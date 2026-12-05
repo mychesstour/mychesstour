@@ -8,6 +8,7 @@ import {
   RELATIONSHIP_LABELS,
 } from "@/lib/guardianship/dependent-options";
 import type { DependentView } from "@/services/guardianship/dependents";
+import OkuVerificationCard from "@/app/settings/_components/OkuVerificationCard";
 import {
   revokeDependent,
   updateDependent,
@@ -434,6 +435,22 @@ export default function DependentCard({
             <Detail label="Their email" value={dependent.contact_email ?? ""} />
           )}
         </dl>
+      )}
+
+      {mode === "view" && (
+        <OkuVerificationCard
+          key={`${dependent.oku_status}-${dependent.oku_rejection_reason ?? ""}`}
+          userId={dependent.id}
+          status={dependent.oku_status}
+          rejectionReason={dependent.oku_rejection_reason}
+          dependent={{
+            firstName: dependent.first_name,
+            basis: dependent.basis,
+          }}
+          onStatusChange={(oku_status) =>
+            onUpdated({ ...dependent, oku_status, oku_rejection_reason: null })
+          }
+        />
       )}
 
       {mode === "edit" && (

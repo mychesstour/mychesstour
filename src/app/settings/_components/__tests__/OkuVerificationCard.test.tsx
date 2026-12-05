@@ -8,7 +8,7 @@ import {
   screen,
   waitFor,
 } from "@testing-library/react";
-import { currentConsent } from "@/lib/reference/legal";
+import { currentConsent, onBehalfConsent } from "@/lib/reference/legal";
 
 const { mockUpload } = vi.hoisted(() => ({ mockUpload: vi.fn() }));
 
@@ -174,5 +174,97 @@ describe("OkuVerificationCard — health data consent (#451)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Keep my OKU card" }));
     expect(mockFetch).not.toHaveBeenCalled();
     expect(screen.getByText(/your oku card is under review/i)).toBeTruthy();
+  });
+});
+
+describe("OkuVerificationCard — for a dependent (#830)", () => {
+  const CHILD = "child-1";
+  const onStatusChange = vi.fn();
+
+  beforeEach(() => {
+    mockFetch.mockReset();
+    mockUpload.mockReset();
+    mockUpload.mockResolvedValue({ error: null });
+    onStatusChange.mockReset();
+  });
+  afterEach(cleanup);
+
+  function renderForChild(status: "none" | "verified" = "none") {
+    render(
+      <OkuVerificationCard
+        userId={CHILD}
+        status={status}
+        rejectionReason={null}
+        dependent={{ firstName: "Aina", basis: "minor" }}
+        onStatusChange={onStatusChange}
+      />,
+    );
+  }
+
+  const childConsentBox = () =>
+    screen.getByRole("checkbox", {
+      name: new RegExp(
+        onBehalfConsent("health", "minor").statement.slice(0, 40),
+      ),
+    });
+
+  it("asks for the guardian's on-behalf consent, not the player's own", () => {
+    renderForChild();
+    expect(childConsentBox()).toBeTruthy();
+    expect(
+      screen.queryByRole("checkbox", {
+        name: new RegExp(currentConsent("health").statement.slice(0, 40)),
+      }),
+    ).toBe(null);
+    expect(screen.getByText(/does aina hold a valid oku/i)).toBeTruthy();
+  });
+
+  it("records consent, uploads and submits for the dependent", async () => {
+    mockFetch.mockResolvedValue(ok());
+    renderForChild();
+    const file = new File(["card"], "card.png", { type: "image/png" });
+    fireEvent.change(screen.getByLabelText("Aina's OKU card file"), {
+      target: { files: [file] },
+    });
+    fireEvent.click(childConsentBox());
+    fireEvent.click(submitButton());
+
+    expect(
+      await screen.findByText(/aina's oku card is under review/i),
+    ).toBeTruthy();
+    expect(mockFetch.mock.calls[0][0]).toBe(
+      `/api/v1/me/dependents/${CHILD}/consents`,
+    );
+    expect(mockUpload.mock.calls[0][0]).toMatch(
+      new RegExp(`^users/${CHILD}/oku/\\d+\\.png$`),
+    );
+    expect(mockFetch.mock.calls[1][0]).toBe(
+      `/api/v1/me/dependents/${CHILD}/oku`,
+    );
+    expect(onStatusChange).toHaveBeenCalledWith("pending");
+  });
+
+  it("withdraws through the dependent's endpoint", async () => {
+    mockFetch.mockResolvedValue(ok());
+    renderForChild("verified");
+    expect(
+      screen.getByText(/you can register aina for oku fee categories/i),
+    ).toBeTruthy();
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "Withdraw consent and delete Aina's OKU card",
+      }),
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: "Withdraw and delete" }),
+    );
+
+    await waitFor(() =>
+      expect(mockFetch).toHaveBeenCalledWith(
+        `/api/v1/me/dependents/${CHILD}/oku`,
+        { method: "DELETE" },
+      ),
+    );
+    expect(onStatusChange).toHaveBeenCalledWith("none");
   });
 });

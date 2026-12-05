@@ -23,6 +23,7 @@ interface DependentProfile {
   title: ChessTitle | null;
   national_rating: number | null;
   oku_status: OkuStatus;
+  oku_rejection_reason: string | null;
 }
 
 export interface DependentView extends DependentProfile {
@@ -64,7 +65,7 @@ interface DependentRow {
 const DEPENDENT_SELECT = `id, relationship, basis, authorisation_method,
   terms_version, terms_accepted_at, created_at,
   dependent:users!dependent_user_id(id, first_name, last_name, account_type, contact_email,
-    player_profiles!user_id(date_of_birth, gender, nationality, fide_id, mcf_id, title, national_rating, oku_status))`;
+    player_profiles!user_id(date_of_birth, gender, nationality, fide_id, mcf_id, title, national_rating, oku_status, oku_rejection_reason))`;
 
 function toDependentView(row: DependentRow): DependentView | null {
   if (!row.dependent) return null;
@@ -91,6 +92,7 @@ function toDependentView(row: DependentRow): DependentView | null {
     title: profile.title ?? null,
     national_rating: profile.national_rating ?? null,
     oku_status: profile.oku_status ?? "none",
+    oku_rejection_reason: profile.oku_rejection_reason ?? null,
   };
 }
 

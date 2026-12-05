@@ -10,6 +10,8 @@ interface Props {
   checked: boolean;
   onChange: (checked: boolean) => void;
   disabled?: boolean;
+  statement?: string;
+  id?: string;
 }
 
 export default function SensitiveDataConsent({
@@ -17,8 +19,9 @@ export default function SensitiveDataConsent({
   checked,
   onChange,
   disabled,
+  statement,
+  id = `sensitive-data-consent-${category}`,
 }: Props) {
-  const id = `sensitive-data-consent-${category}`;
   return (
     <div className="check-row">
       <input
@@ -30,7 +33,7 @@ export default function SensitiveDataConsent({
         onChange={(e) => onChange(e.target.checked)}
       />
       <label className="check-label mb-0" htmlFor={id}>
-        {currentConsent(category).statement}{" "}
+        {statement ?? currentConsent(category).statement}{" "}
         <a href="/privacy" target="_blank" rel="noopener noreferrer">
           Privacy Policy
         </a>
@@ -41,9 +44,10 @@ export default function SensitiveDataConsent({
 
 export async function recordSensitiveDataConsent(
   category: SensitiveDataCategory,
+  endpoint = "/api/v1/profile/consents",
 ): Promise<string | null> {
   try {
-    const res = await fetch("/api/v1/profile/consents", {
+    const res = await fetch(endpoint, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ category }),

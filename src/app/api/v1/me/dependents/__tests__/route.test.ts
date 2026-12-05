@@ -101,6 +101,7 @@ function view(overrides: Partial<DependentView> = {}): DependentView {
     title: null,
     national_rating: null,
     oku_status: "none",
+    oku_rejection_reason: null,
     ...overrides,
   };
 }

@@ -42,6 +42,7 @@ const ROW = {
       title: null,
       national_rating: null,
       oku_status: "verified",
+      oku_rejection_reason: null,
     },
   },
 };
@@ -82,6 +83,7 @@ describe("listDependents", () => {
           title: null,
           national_rating: null,
           oku_status: "verified",
+          oku_rejection_reason: null,
         },
       ],
     });
@@ -100,6 +102,7 @@ describe("listDependents", () => {
     expect(select).toContain("users!dependent_user_id(");
     expect(select).toContain("player_profiles!user_id(");
     expect(select).not.toMatch(/player_profiles\(/);
+    expect(select).toContain("oku_rejection_reason");
   });
 });
 
@@ -117,6 +120,7 @@ describe("getDependent", () => {
       id: "u1",
       date_of_birth: null,
       oku_status: "none",
+      oku_rejection_reason: null,
     });
   });
 

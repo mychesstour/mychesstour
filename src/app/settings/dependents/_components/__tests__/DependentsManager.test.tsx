@@ -39,6 +39,7 @@ function dependent(overrides: Partial<DependentView> = {}): DependentView {
     title: null,
     national_rating: null,
     oku_status: "none",
+    oku_rejection_reason: null,
     ...overrides,
   };
 }
@@ -124,6 +125,36 @@ describe("DependentsManager", () => {
       expect(within(card).getByText("Parent · Under 18")).toBeDefined();
       expect(within(card).getByText("12345")).toBeDefined();
       expect(within(card).queryByText("Their email")).toBeNull();
+    });
+
+    it("offers an OKU card upload for each dependent (#830)", async () => {
+      await renderWith([dependent()]);
+      const card = screen.getByRole("listitem");
+      expect(
+        within(card).getByRole("region", { name: "OKU Verification" }),
+      ).toBeDefined();
+      expect(within(card).getByLabelText("Aina's OKU card file")).toBeDefined();
+    });
+
+    it("shows why a dependent's OKU card was rejected", async () => {
+      await renderWith([
+        dependent({
+          oku_status: "rejected",
+          oku_rejection_reason: "The card has expired.",
+        }),
+      ]);
+      expect(screen.getByText("The card has expired.")).toBeDefined();
+    });
+
+    it("hides the OKU section while editing", async () => {
+      await renderWith([dependent({ oku_status: "verified" })]);
+      expect(
+        screen.getByText(/you can register Aina for OKU fee categories/),
+      ).toBeDefined();
+      fireEvent.click(screen.getByRole("button", { name: "Edit Aina Rahman" }));
+      expect(
+        screen.queryByRole("region", { name: "OKU Verification" }),
+      ).toBeNull();
     });
 
     it("explains what dependents are when there are none", async () => {
