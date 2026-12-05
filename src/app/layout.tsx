@@ -11,6 +11,7 @@ import { WhatsNew } from "@/components/WhatsNew";
 import { getNavUser } from "@/services/supabase/permission";
 import { toAuthUser } from "@/lib/auth/auth-user";
 import { isPreLaunch } from "@/lib/pre-launch";
+import { isIndexableDeploy, NOINDEX } from "@/lib/seo/indexing";
 
 const themeScript = `(function(){try{var t=localStorage.getItem("theme");if(t==="light")document.documentElement.setAttribute("data-theme","light")}catch(e){}})();`;
 
@@ -37,7 +38,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const headersList = await headers();
   const host = headersList.get("host") || "";
 
-  const noindex = host.startsWith("admin.") || host.startsWith("staging");
+  const indexable = isIndexableDeploy(host);
   const preLaunch = isPreLaunch();
   const title = preLaunch ? COMING_SOON_TITLE : SITE_NAME;
   const description = preLaunch ? COMING_SOON_DESCRIPTION : SITE_DESCRIPTION;
@@ -49,9 +50,7 @@ export async function generateMetadata(): Promise<Metadata> {
     },
     applicationName: SITE_NAME,
     description,
-    robots: noindex
-      ? { index: false, follow: false }
-      : { index: true, follow: true },
+    robots: indexable ? { index: true, follow: true } : NOINDEX,
     icons: {
       icon: "/mct-logo-square.svg",
     },

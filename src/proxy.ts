@@ -9,11 +9,23 @@ import {
   isPreLaunch,
 } from "@/lib/pre-launch";
 import { enforceApiBaseline } from "@/services/rate-limit/limiter";
+import { isIndexableDeploy, NOINDEX_HEADER } from "@/lib/seo/indexing";
 
 export async function proxy(request: NextRequest) {
   const refused = enforceApiOrigin(request);
-  if (refused) return refused;
-  return applyCorsHeaders(request, await handleRequest(request));
+  const response =
+    refused ?? applyCorsHeaders(request, await handleRequest(request));
+  return withRobotsTag(request, response);
+}
+
+function withRobotsTag(
+  request: NextRequest,
+  response: NextResponse,
+): NextResponse {
+  if (!isIndexableDeploy(request.headers.get("host") ?? "")) {
+    response.headers.set("X-Robots-Tag", NOINDEX_HEADER);
+  }
+  return response;
 }
 
 function preLaunchResponse(request: NextRequest): NextResponse | null {

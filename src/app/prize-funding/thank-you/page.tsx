@@ -1,9 +1,11 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 import NavBar from "@/components/NavBar";
+import { NOINDEX } from "@/lib/seo/indexing";
 
 export const metadata: Metadata = {
   title: "Prize Fund Payment | MY Chess Tour",
+  robots: NOINDEX,
 };
 
 // Where CHIP returns a sponsor after paying into a platform-distributed prize

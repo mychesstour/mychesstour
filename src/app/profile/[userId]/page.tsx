@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import NavBar from "@/components/NavBar";
+import { NOINDEX } from "@/lib/seo/indexing";
 import { getAuthClaims } from "@/services/supabase/permission";
 import PublicProfile from "../_components/PublicProfile";
 import { getPublicProfile } from "../_data/getPublicProfile";
@@ -14,7 +15,7 @@ export async function generateMetadata({
   const profile = await getPublicProfile(userId);
 
   if (!profile) {
-    return { title: "Player Not Found" };
+    return { title: "Player Not Found", robots: NOINDEX };
   }
 
   const fullName = [profile.first_name, profile.last_name]
@@ -24,6 +25,7 @@ export async function generateMetadata({
   return {
     title: `${fullName} — Player Profile`,
     description: `View ${fullName}'s chess player profile and stats.`,
+    robots: NOINDEX,
   };
 }
 

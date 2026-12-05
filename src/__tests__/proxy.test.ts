@@ -169,3 +169,32 @@ describe("proxy pre-launch mode (#822)", () => {
     expect(res.headers.get("location")).toBeNull();
   });
 });
+
+describe("proxy X-Robots-Tag (#653)", () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  it("marks every response on a non-production deploy noindex", async () => {
+    vi.stubEnv("NEXT_PUBLIC_ENVIRONMENT", "staging");
+    const page = await proxy(request("/tournaments", "GET"));
+    expect(page.headers.get("x-robots-tag")).toBe("noindex, nofollow");
+
+    const refused = await proxy(
+      request("/api/v1/tournaments/merdeka-open/checkout", "POST", {
+        origin: EVIL,
+        "content-type": "application/x-www-form-urlencoded",
+      }),
+    );
+    expect(refused.status).toBe(403);
+    expect(refused.headers.get("x-robots-tag")).toBe("noindex, nofollow");
+  });
+
+  it("leaves production responses alone", async () => {
+    vi.stubEnv("NEXT_PUBLIC_ENVIRONMENT", "production");
+    const res = await proxy(
+      new NextRequest("https://www.mychesstour.com/tournaments", {
+        headers: { host: "www.mychesstour.com" },
+      }),
+    );
+    expect(res.headers.get("x-robots-tag")).toBeNull();
+  });
+});

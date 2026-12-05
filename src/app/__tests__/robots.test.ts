@@ -13,14 +13,23 @@ afterEach(() => {
 });
 
 describe("robots", () => {
-  it("keeps staging out of search engines", async () => {
-    mockGet.mockReturnValue("staging.mychesstour.com");
-    expect(await robots()).toEqual({
-      rules: { userAgent: "*", disallow: "/" },
-    });
-  });
+  it.each([
+    ["staging", "staging.mychesstour.com"],
+    ["staging", "deploy-preview-12--staging-mychesstour.netlify.app"],
+    ["production", "admin.mychesstour.com"],
+  ])(
+    "lets crawlers into a %s deploy on %s so they read its noindex (#653)",
+    async (environment, host) => {
+      vi.stubEnv("NEXT_PUBLIC_ENVIRONMENT", environment);
+      mockGet.mockReturnValue(host);
+      expect(await robots()).toEqual({
+        rules: { userAgent: "*", allow: "/" },
+      });
+    },
+  );
 
   it("allows the whole launched site", async () => {
+    vi.stubEnv("NEXT_PUBLIC_ENVIRONMENT", "production");
     mockGet.mockReturnValue("www.mychesstour.com");
     expect(await robots()).toEqual({
       rules: { userAgent: "*", allow: "/" },
@@ -30,6 +39,7 @@ describe("robots", () => {
 
   it("allows only the coming-soon page in pre-launch mode", async () => {
     vi.stubEnv("PRE_LAUNCH", "true");
+    vi.stubEnv("NEXT_PUBLIC_ENVIRONMENT", "production");
     mockGet.mockReturnValue("www.mychesstour.com");
     expect(await robots()).toEqual({
       rules: { userAgent: "*", allow: "/$", disallow: "/" },

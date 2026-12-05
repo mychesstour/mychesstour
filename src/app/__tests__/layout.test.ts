@@ -22,6 +22,16 @@ import { generateMetadata } from "../layout";
 
 describe("generateMetadata", () => {
   beforeEach(() => vi.clearAllMocks());
+  afterEach(() => vi.unstubAllEnvs());
+
+  it("returns noindex on any deploy that isn't production (#653)", async () => {
+    vi.stubEnv("NEXT_PUBLIC_ENVIRONMENT", "staging");
+    mockGet.mockReturnValue(
+      "deploy-preview-12--staging-mychesstour.netlify.app",
+    );
+    const meta = await generateMetadata();
+    expect(meta.robots).toEqual({ index: false, follow: false });
+  });
 
   it.each([["admin.mychessour.com"], ["staging.mychessour.com"]])(
     "returns noindex for %s",
@@ -35,6 +45,7 @@ describe("generateMetadata", () => {
   it.each([["mychessour.com"], ["www.mychessour.com"]])(
     "returns index:true for %s",
     async (host) => {
+      vi.stubEnv("NEXT_PUBLIC_ENVIRONMENT", "production");
       mockGet.mockReturnValue(host);
       const meta = await generateMetadata();
       expect(meta.robots).toEqual({ index: true, follow: true });
@@ -42,6 +53,7 @@ describe("generateMetadata", () => {
   );
 
   it("returns index:true when host header is absent", async () => {
+    vi.stubEnv("NEXT_PUBLIC_ENVIRONMENT", "production");
     mockGet.mockReturnValue(null);
     const meta = await generateMetadata();
     expect(meta.robots).toEqual({ index: true, follow: true });
@@ -81,6 +93,7 @@ describe("generateMetadata", () => {
     afterEach(() => vi.unstubAllEnvs());
 
     it("titles and describes the coming-soon page", async () => {
+      vi.stubEnv("NEXT_PUBLIC_ENVIRONMENT", "production");
       mockGet.mockReturnValue("www.mychesstour.com");
       const meta = await generateMetadata();
       expect(meta.title).toEqual({
