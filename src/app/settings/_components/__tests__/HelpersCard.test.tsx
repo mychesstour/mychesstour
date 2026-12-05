@@ -19,6 +19,7 @@ const FUTURE = "2026-11-27T00:00:00.000Z";
 function overview(overrides: Partial<HelpersOverview> = {}): HelpersOverview {
   return {
     can_invite: true,
+    acts_for_others: false,
     helpers: [
       {
         guardianship_id: "g1",
@@ -212,6 +213,31 @@ describe("HelpersCard", () => {
       await screen.findByText(/available to players aged 18 or over/),
     ).toBeTruthy();
     expect(screen.queryByLabelText("Their email address")).toBeNull();
+  });
+
+  it("explains that a player who acts for others can't appoint a helper (#834)", async () => {
+    routeFetch(
+      overview({
+        can_invite: false,
+        acts_for_others: true,
+        helpers: [],
+        invitations: [],
+        helping: [],
+      }),
+    );
+    render(<HelpersCard />);
+    expect(
+      await screen.findByText(
+        /can't appoint a helper while you act for other players/,
+      ),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole("link", { name: "dependents" }).getAttribute("href"),
+    ).toBe("/settings/dependents");
+    expect(screen.queryByLabelText("Their email address")).toBeNull();
+    expect(
+      screen.queryByText(/available to players aged 18 or over/),
+    ).toBeNull();
   });
 
   it("says so when the overview can't be loaded", async () => {

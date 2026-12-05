@@ -171,6 +171,13 @@ export function dependentErrorResponse(
       422,
     );
   }
+  if (is("GUARDIAN_HAS_HELPER")) {
+    return respond(
+      "GUARDIAN_HAS_HELPER",
+      "You have a helper on your account, so you can't add dependents. End that helper relationship in Settings first.",
+      409,
+    );
+  }
   if (is("GUARDIAN_NOT_ELIGIBLE")) {
     return respond(
       "FORBIDDEN",

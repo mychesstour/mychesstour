@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import { formatInstantDate } from "@/lib/tournaments/datetime";
 import {
   HELPER_RELATIONSHIPS,
@@ -430,12 +431,28 @@ export default function HelpersCard() {
             </section>
           )}
 
-          {!overview.can_invite && overview.helping.length === 0 && (
+          {!overview.can_invite && overview.acts_for_others && (
             <p className="font-lato text-text-muted text-sm">
-              Helpers are available to players aged 18 or over who sign in to
-              their own account.
+              You can&apos;t appoint a helper while you act for other players.
+              Remove your{" "}
+              <Link
+                href="/settings/dependents"
+                className="text-gold-muted hover:text-gold-bright underline"
+              >
+                dependents
+              </Link>{" "}
+              and step down for any players you help first.
             </p>
           )}
+
+          {!overview.can_invite &&
+            !overview.acts_for_others &&
+            overview.helping.length === 0 && (
+              <p className="font-lato text-text-muted text-sm">
+                Helpers are available to players aged 18 or over who sign in to
+                their own account.
+              </p>
+            )}
         </div>
       )}
     </div>

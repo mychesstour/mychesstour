@@ -93,6 +93,7 @@ export interface PendingHelperInvitation {
 
 export interface HelpersOverview {
   can_invite: boolean;
+  acts_for_others: boolean;
   helpers: HelperView[];
   invitations: PendingHelperInvitation[];
   helping: HelperView[];
@@ -164,15 +165,19 @@ export async function loadHelpersOverview(
         : ("pending" as const),
   }));
 
+  const helpingRows = (helpingRes.data ?? []) as unknown as GuardianshipRow[];
+  const actsForOthers = helpingRows.length > 0;
+
   return {
     ok: true,
     data: {
-      can_invite: canInvite,
+      can_invite: canInvite && !actsForOthers,
+      acts_for_others: actsForOthers,
       helpers: ((helpersRes.data ?? []) as unknown as GuardianshipRow[]).map(
         toHelperView,
       ),
       invitations,
-      helping: ((helpingRes.data ?? []) as unknown as GuardianshipRow[])
+      helping: helpingRows
         .filter((row) => row.person?.account_type === "self")
         .map(toHelperView),
     },
@@ -229,6 +234,20 @@ export function helperErrorResponse(
       "FORBIDDEN",
       "Only players aged 18 or over who sign in to their own account can invite a helper.",
       403,
+    );
+  }
+  if (is("HELPER_HAS_DEPENDENTS")) {
+    return respond(
+      "HELPER_HAS_DEPENDENTS",
+      "A player who acts for others, for dependents or as someone's helper, can't have a helper.",
+      409,
+    );
+  }
+  if (is("GUARDIAN_HAS_HELPER")) {
+    return respond(
+      "GUARDIAN_HAS_HELPER",
+      "You have a helper on your own account, so you can't act for another player.",
+      409,
     );
   }
   if (is("HELPER_NOT_ELIGIBLE")) {

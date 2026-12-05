@@ -135,6 +135,7 @@ describe("dependentErrorResponse", () => {
     ["DEPENDENT_EXISTS: x", 409],
     ["DEPENDENT_HAS_PENDING_PAYMENT: x", 422],
     ["GUARDIANSHIP_LIMIT_REACHED: x", 422],
+    ["GUARDIAN_HAS_HELPER: x", 409],
     ["GUARDIAN_NOT_ELIGIBLE: x", 403],
     ["BASIS_AGE_MISMATCH: x", 422],
     ["BASIS_NOT_SUPPORTED: x", 422],

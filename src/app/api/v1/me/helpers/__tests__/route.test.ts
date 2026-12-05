@@ -66,6 +66,7 @@ const ID = "cccccccc-0000-0000-0000-000000000001";
 
 const OVERVIEW = {
   can_invite: true,
+  acts_for_others: false,
   helpers: [],
   invitations: [],
   helping: [],
