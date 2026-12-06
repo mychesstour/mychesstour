@@ -1129,28 +1129,21 @@ describe("RegisterForm", () => {
         />,
       );
       expect(screen.getByText("Summary")).toBeDefined();
-      expect(screen.getByText("Processing Fee")).toBeDefined();
       expect(screen.getByText("Total")).toBeDefined();
     });
 
-    it("displays the server-computed processing fee and total", () => {
-      // RM30 entry, 10% commission, organizer absorbs 0 → fee RM3.00, total RM33.00
+    it("totals the entry fee with no fee added on top", () => {
       render(
         <RegisterForm
           tournament={makeTournament()}
           userId="u1"
           playerProfile={MALE_PROFILE}
-          feeBreakdown={{
-            standard: {
-              entry_cents: 3000,
-              processing_fee_cents: 300,
-              gross_cents: 3300,
-            },
-          }}
         />,
       );
-      expect(screen.getByText("RM3.00")).toBeDefined();
-      expect(screen.getByText("RM33.00")).toBeDefined();
+      expect(screen.queryByText("Processing Fee")).toBeNull();
+      expect(screen.getByText("Total").nextElementSibling?.textContent).toBe(
+        "RM30.00",
+      );
     });
 
     it("updates the summary entry fee when the selection changes", async () => {
@@ -1535,14 +1528,6 @@ describe("RegisterForm for several players", () => {
   const JUNIOR = [
     { type: "junior", amount_cents: 1000, age_max: 12 },
   ] as TournamentDetail["entry_fees"]["additional"];
-  const BREAKDOWN = {
-    standard: {
-      entry_cents: 3000,
-      processing_fee_cents: 300,
-      gross_cents: 3300,
-    },
-    junior: { entry_cents: 1000, processing_fee_cents: 100, gross_cents: 1100 },
-  };
 
   function players(overrides: { liaUnavailable?: string | null } = {}) {
     return [
@@ -1583,7 +1568,6 @@ describe("RegisterForm for several players", () => {
         userId="u1"
         players={players(overrides)}
         initialSelected={selected}
-        feeBreakdown={BREAKDOWN}
       />,
     );
   }
@@ -1607,8 +1591,7 @@ describe("RegisterForm for several players", () => {
     renderCart();
     expect(screen.getByText("Myself — Standard")).toBeDefined();
     expect(screen.getByText("Kai Kid — Junior")).toBeDefined();
-    expect(screen.getByText("RM4.00")).toBeDefined();
-    expect(screen.getByText("RM44.00")).toBeDefined();
+    expect(screen.getByText("RM40.00")).toBeDefined();
   });
 
   it("sends one checkout with every player and their tier", async () => {
@@ -1670,7 +1653,6 @@ describe("RegisterForm for several players", () => {
         players={players()}
         initialSelected={["u1", "kai"]}
         restrictions={{ max_age: 12 } as never}
-        feeBreakdown={BREAKDOWN}
       />,
     );
     const confirm = screen.getByRole("button", { name: "Confirm & Pay" });

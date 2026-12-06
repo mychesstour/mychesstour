@@ -1,5 +1,3 @@
-const SUMMARY_ROWS = ["entry", "processing"];
-
 export default function RegisterFormSkeleton() {
   return (
     <div
@@ -20,12 +18,10 @@ export default function RegisterFormSkeleton() {
 
         <div className="card flex flex-col gap-2 p-6">
           <div className="bg-border mb-1 h-3 w-1/4 animate-pulse rounded" />
-          {SUMMARY_ROWS.map((row) => (
-            <div key={row} className="flex justify-between">
-              <div className="bg-border h-4 w-1/3 animate-pulse rounded" />
-              <div className="bg-border h-4 w-16 animate-pulse rounded" />
-            </div>
-          ))}
+          <div className="flex justify-between">
+            <div className="bg-border h-4 w-1/3 animate-pulse rounded" />
+            <div className="bg-border h-4 w-16 animate-pulse rounded" />
+          </div>
           <div className="border-border mt-1 flex justify-between border-t pt-2">
             <div className="bg-border h-4 w-1/5 animate-pulse rounded" />
             <div className="bg-border h-4 w-20 animate-pulse rounded" />
