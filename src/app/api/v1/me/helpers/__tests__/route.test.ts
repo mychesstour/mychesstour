@@ -67,6 +67,7 @@ const ID = "cccccccc-0000-0000-0000-000000000001";
 const OVERVIEW = {
   can_invite: true,
   acts_for_others: false,
+  has_helper: false,
   helpers: [],
   invitations: [],
   helping: [],
@@ -226,6 +227,7 @@ describe("POST /api/v1/me/helpers", () => {
     ["HELPER_INVITE_NOT_ALLOWED: x", 403],
     ["HELPER_SELF: x", 400],
     ["HELPER_ALREADY_ACTIVE: x", 409],
+    ["PLAYER_HAS_HELPER: x", 409],
     ["INVALID_HELPER_INVITATION: x", 400],
   ])("maps %s to %i and sends no email", async (message, status) => {
     mockRpc.mockResolvedValue({

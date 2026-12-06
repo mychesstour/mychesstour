@@ -94,6 +94,7 @@ export interface PendingHelperInvitation {
 export interface HelpersOverview {
   can_invite: boolean;
   acts_for_others: boolean;
+  has_helper: boolean;
   helpers: HelperView[];
   invitations: PendingHelperInvitation[];
   helping: HelperView[];
@@ -165,6 +166,7 @@ export async function loadHelpersOverview(
         : ("pending" as const),
   }));
 
+  const helperRows = (helpersRes.data ?? []) as unknown as GuardianshipRow[];
   const helpingRows = (helpingRes.data ?? []) as unknown as GuardianshipRow[];
   const actsForOthers = helpingRows.length > 0;
 
@@ -173,9 +175,10 @@ export async function loadHelpersOverview(
     data: {
       can_invite: canInvite && !actsForOthers,
       acts_for_others: actsForOthers,
-      helpers: ((helpersRes.data ?? []) as unknown as GuardianshipRow[]).map(
-        toHelperView,
+      has_helper: helperRows.some(
+        (row) => row.authorisation_method === "player_invite",
       ),
+      helpers: helperRows.map(toHelperView),
       invitations,
       helping: helpingRows
         .filter((row) => row.person?.account_type === "self")
@@ -226,6 +229,13 @@ export function helperErrorResponse(
     return respond(
       "HELPER_ALREADY_ACTIVE",
       "This person already helps with this account.",
+      409,
+    );
+  }
+  if (is("PLAYER_HAS_HELPER")) {
+    return respond(
+      "PLAYER_HAS_HELPER",
+      "A player can have only one helper at a time. The current helper must be removed before someone else can help.",
       409,
     );
   }

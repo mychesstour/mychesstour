@@ -155,6 +155,7 @@ describe("loadHelpersOverview", () => {
     if (!result.ok) return;
     expect(result.data.can_invite).toBe(false);
     expect(result.data.acts_for_others).toBe(true);
+    expect(result.data.has_helper).toBe(true);
     expect(result.data.helpers).toEqual([
       {
         guardianship_id: "g1",
@@ -181,7 +182,34 @@ describe("loadHelpersOverview", () => {
     expect(result.ok && result.data).toMatchObject({
       can_invite: true,
       acts_for_others: false,
+      has_helper: false,
     });
+  });
+
+  it("counts only a player_invite guardianship as having a helper (#867)", async () => {
+    queues.guardianships = [
+      {
+        data: [
+          {
+            id: "g4",
+            relationship: "coach",
+            authorisation_method: "guardian_attestation",
+            created_at: "2026-11-04T00:00:00Z",
+            terms_accepted_at: "2026-11-04T00:00:00Z",
+            person: { first_name: "Gus", last_name: "Guardian" },
+          },
+        ],
+        error: null,
+      },
+      { data: [], error: null },
+    ];
+    queues.helper_invitations = [{ data: [], error: null }];
+    const result = await loadHelpersOverview("player", true);
+    expect(result.ok && result.data).toMatchObject({
+      can_invite: true,
+      has_helper: false,
+    });
+    expect(result.ok && result.data.helpers).toHaveLength(1);
   });
 
   it("counts a managed dependent as acting for others", async () => {
@@ -247,6 +275,7 @@ describe("helperErrorResponse", () => {
     ["HELPER_NOT_ELIGIBLE: x", 403],
     ["HELPER_HAS_DEPENDENTS: x", 409],
     ["GUARDIAN_HAS_HELPER: x", 409],
+    ["PLAYER_HAS_HELPER: x", 409],
     ["GUARDIANSHIP_LIMIT_REACHED: x", 422],
     ["INVALID_HELPER_INVITATION: x", 400],
   ])("maps %s to %i", (message, status) => {

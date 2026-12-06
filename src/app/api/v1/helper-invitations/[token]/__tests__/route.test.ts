@@ -96,6 +96,7 @@ describe("POST /api/v1/helper-invitations/[token]/accept", () => {
     ["HELPER_NOT_ELIGIBLE: x", 403],
     ["HELPER_SELF: x", 400],
     ["HELPER_ALREADY_ACTIVE: x", 409],
+    ["PLAYER_HAS_HELPER: x", 409],
     ["GUARDIANSHIP_LIMIT_REACHED: x", 422],
   ])("maps %s to %i", async (message, status) => {
     mockRpc.mockResolvedValue({

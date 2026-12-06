@@ -24,6 +24,9 @@
 --   H9  clients can't call the functions or write invitations; the player
 --       reads their own invitations, nobody else does
 --
+-- H4 and H5 run before H3: they invite a second address, which a player may
+-- only do while they have no helper (#867).
+--
 -- HOW TO RUN: paste into the Supabase SQL editor AFTER applying the current
 -- migrations. Runs inside a transaction that ROLLBACKs, so it builds throwaway
 -- fixtures and persists NOTHING. A failing assertion RAISEs; on success it
@@ -128,64 +131,6 @@ BEGIN
   END;
   RAISE NOTICE 'H2 PASS: only an adult self-managed player invites someone else';
 
-  -- ===== H3 ===============================================================
-  BEGIN
-    PERFORM accept_helper_invitation(repeat('b', 64), v_other, '2026-11-24');
-    RAISE EXCEPTION 'H3 FAIL: a different account accepted';
-  EXCEPTION WHEN insufficient_privilege THEN
-    IF SQLERRM NOT LIKE 'INVITATION_WRONG_ACCOUNT%' THEN RAISE; END IF;
-  END;
-  BEGIN
-    PERFORM accept_helper_invitation(repeat('9', 64), v_helper, '2026-11-24');
-    RAISE EXCEPTION 'H3 FAIL: an unknown token was accepted';
-  EXCEPTION WHEN no_data_found THEN
-    IF SQLERRM NOT LIKE 'INVITATION_NOT_FOUND%' THEN RAISE; END IF;
-  END;
-
-  v_res := accept_helper_invitation(repeat('b', 64), v_helper, '2026-11-24');
-  v_guardianship := (v_res->>'guardianship_id')::uuid;
-  SELECT * INTO v_row FROM guardianships WHERE id = v_guardianship;
-  IF v_row.guardian_user_id <> v_helper OR v_row.dependent_user_id <> v_player
-     OR v_row.status <> 'active' OR v_row.basis <> 'authorised'
-     OR v_row.authorisation_method <> 'player_invite' OR v_row.relationship <> 'coach'
-     OR v_row.terms_version <> '2026-11-24' THEN
-    RAISE EXCEPTION 'H3 FAIL: guardianship is %', row_to_json(v_row);
-  END IF;
-  IF NOT EXISTS (SELECT 1 FROM users WHERE id = v_player AND account_type = 'self'
-                 AND auth_user_id = v_player_auth) THEN
-    RAISE EXCEPTION 'H3 FAIL: the player''s account changed';
-  END IF;
-  SELECT * INTO v_row FROM helper_invitations WHERE id = v_inv;
-  IF v_row.status <> 'accepted' OR v_row.responded_by <> v_helper
-     OR v_row.guardianship_id <> v_guardianship OR v_row.responded_at IS NULL THEN
-    RAISE EXCEPTION 'H3 FAIL: invitation after accept is %', row_to_json(v_row);
-  END IF;
-
-  BEGIN
-    PERFORM accept_helper_invitation(repeat('b', 64), v_helper, '2026-11-24');
-    RAISE EXCEPTION 'H3 FAIL: the invitation was used twice';
-  EXCEPTION WHEN raise_exception THEN
-    IF SQLERRM NOT LIKE 'INVITATION_CLOSED%' THEN RAISE; END IF;
-  END;
-
-  BEGIN
-    PERFORM create_helper_invitation(v_player, 'HELPER.ONE@gmail.com', 'carer', repeat('c', 64));
-    RAISE EXCEPTION 'H3 FAIL: re-invited someone already helping';
-  EXCEPTION WHEN raise_exception THEN
-    IF SQLERRM NOT LIKE 'HELPER_ALREADY_ACTIVE%' THEN RAISE; END IF;
-  END;
-
-  PERFORM set_config('request.jwt.claims',
-    json_build_object('sub', v_helper_auth, 'role', 'authenticated')::text, true);
-  SET LOCAL ROLE authenticated;
-  SELECT count(*) INTO v_count FROM player_profiles WHERE user_id = v_player;
-  RESET ROLE;
-  PERFORM set_config('request.jwt.claims', '{}', true);
-  IF v_count <> 1 THEN
-    RAISE EXCEPTION 'H3 FAIL: the helper can''t act for the player';
-  END IF;
-  RAISE NOTICE 'H3 PASS: accepting creates the guardianship once';
-
   -- ===== H4 ===============================================================
   v_res := create_helper_invitation(v_player, 'helper-other@test.local', 'other', repeat('d', 64));
   v_inv2 := (v_res->>'invitation_id')::uuid;
@@ -246,6 +191,64 @@ BEGIN
     IF SQLERRM NOT LIKE 'INVITATION_CLOSED%' THEN RAISE; END IF;
   END;
   RAISE NOTICE 'H5 PASS: the player withdraws a pending invitation';
+
+  -- ===== H3 ===============================================================
+  BEGIN
+    PERFORM accept_helper_invitation(repeat('b', 64), v_other, '2026-11-24');
+    RAISE EXCEPTION 'H3 FAIL: a different account accepted';
+  EXCEPTION WHEN insufficient_privilege THEN
+    IF SQLERRM NOT LIKE 'INVITATION_WRONG_ACCOUNT%' THEN RAISE; END IF;
+  END;
+  BEGIN
+    PERFORM accept_helper_invitation(repeat('9', 64), v_helper, '2026-11-24');
+    RAISE EXCEPTION 'H3 FAIL: an unknown token was accepted';
+  EXCEPTION WHEN no_data_found THEN
+    IF SQLERRM NOT LIKE 'INVITATION_NOT_FOUND%' THEN RAISE; END IF;
+  END;
+
+  v_res := accept_helper_invitation(repeat('b', 64), v_helper, '2026-11-24');
+  v_guardianship := (v_res->>'guardianship_id')::uuid;
+  SELECT * INTO v_row FROM guardianships WHERE id = v_guardianship;
+  IF v_row.guardian_user_id <> v_helper OR v_row.dependent_user_id <> v_player
+     OR v_row.status <> 'active' OR v_row.basis <> 'authorised'
+     OR v_row.authorisation_method <> 'player_invite' OR v_row.relationship <> 'coach'
+     OR v_row.terms_version <> '2026-11-24' THEN
+    RAISE EXCEPTION 'H3 FAIL: guardianship is %', row_to_json(v_row);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM users WHERE id = v_player AND account_type = 'self'
+                 AND auth_user_id = v_player_auth) THEN
+    RAISE EXCEPTION 'H3 FAIL: the player''s account changed';
+  END IF;
+  SELECT * INTO v_row FROM helper_invitations WHERE id = v_inv;
+  IF v_row.status <> 'accepted' OR v_row.responded_by <> v_helper
+     OR v_row.guardianship_id <> v_guardianship OR v_row.responded_at IS NULL THEN
+    RAISE EXCEPTION 'H3 FAIL: invitation after accept is %', row_to_json(v_row);
+  END IF;
+
+  BEGIN
+    PERFORM accept_helper_invitation(repeat('b', 64), v_helper, '2026-11-24');
+    RAISE EXCEPTION 'H3 FAIL: the invitation was used twice';
+  EXCEPTION WHEN raise_exception THEN
+    IF SQLERRM NOT LIKE 'INVITATION_CLOSED%' THEN RAISE; END IF;
+  END;
+
+  BEGIN
+    PERFORM create_helper_invitation(v_player, 'HELPER.ONE@gmail.com', 'carer', repeat('c', 64));
+    RAISE EXCEPTION 'H3 FAIL: re-invited someone already helping';
+  EXCEPTION WHEN raise_exception THEN
+    IF SQLERRM NOT LIKE 'HELPER_ALREADY_ACTIVE%' THEN RAISE; END IF;
+  END;
+
+  PERFORM set_config('request.jwt.claims',
+    json_build_object('sub', v_helper_auth, 'role', 'authenticated')::text, true);
+  SET LOCAL ROLE authenticated;
+  SELECT count(*) INTO v_count FROM player_profiles WHERE user_id = v_player;
+  RESET ROLE;
+  PERFORM set_config('request.jwt.claims', '{}', true);
+  IF v_count <> 1 THEN
+    RAISE EXCEPTION 'H3 FAIL: the helper can''t act for the player';
+  END IF;
+  RAISE NOTICE 'H3 PASS: accepting creates the guardianship once';
 
   -- ===== H6 ===============================================================
   BEGIN

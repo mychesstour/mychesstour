@@ -20,6 +20,7 @@ function overview(overrides: Partial<HelpersOverview> = {}): HelpersOverview {
   return {
     can_invite: true,
     acts_for_others: false,
+    has_helper: false,
     helpers: [
       {
         guardianship_id: "g1",
@@ -228,6 +229,18 @@ describe("HelpersCard", () => {
         relationship: "other",
       });
     });
+  });
+
+  it("replaces the invite form with how to change helpers once the player has one (#867)", async () => {
+    routeFetch(overview({ has_helper: true, invitations: [], helping: [] }));
+    render(<HelpersCard />);
+    expect(await screen.findByText("Hal Helper")).toBeTruthy();
+    expect(screen.getByText("Your helper")).toBeTruthy();
+    expect(screen.getByText(/remove your current helper first/)).toBeTruthy();
+    expect(screen.queryByLabelText("Their email address")).toBeNull();
+    expect(
+      screen.getByRole("button", { name: "Remove: Hal Helper" }),
+    ).toBeTruthy();
   });
 
   it("hides the invite form from someone who can't invite", async () => {
