@@ -39,8 +39,8 @@ describe("loadRegisterParticipants", () => {
         { id: "dep-1", firstName: "Aina", name: "Aina Rahman", isSelf: false },
       ],
       options: [
-        { id: "u1", label: "Myself", isSelf: true, disabled: false },
-        { id: "dep-1", label: "Aina Rahman", isSelf: false, disabled: false },
+        { id: "u1", name: "Myself", isSelf: true, disabled: false },
+        { id: "dep-1", name: "Aina Rahman", isSelf: false, disabled: false },
       ],
       selected: { id: "u1", firstName: "You", name: "Myself", isSelf: true },
     });
@@ -70,7 +70,7 @@ describe("loadRegisterParticipants", () => {
     expect(choice.ok && choice.selected).toBeNull();
   });
 
-  it("still shows a minor who has turned 18 in the picker, disabled and explained", async () => {
+  it("still shows a minor who has turned 18 in the picker, disabled", async () => {
     mockListDependents.mockResolvedValue({
       ok: true,
       data: [AINA, { ...AINA, id: "dep-2", date_of_birth: "2008-11-26" }],
@@ -85,7 +85,9 @@ describe("loadRegisterParticipants", () => {
       ["dep-1", false],
       ["dep-2", true],
     ]);
-    expect(choice.ok && choice.options[2].label).toMatch(/turned 18/);
+    expect(choice.ok && choice.options[2].name).toMatch(
+      /^Aina Rahman \(born .*2008\)$/,
+    );
   });
 
   it("tells dependents who share a name apart by date of birth", async () => {
@@ -119,11 +121,32 @@ describe("loadRegisterParticipants", () => {
       "dep-2",
       "dep-3",
     ]);
-    const labels = choice.ok ? choice.options.map((o) => o.label) : [];
-    expect(labels[1]).toMatch(/^Aina Rahman \(born .*2012\)$/);
-    expect(labels[2]).toMatch(/\(born .*2015\)$/);
-    expect(labels[1]).not.toBe(labels[2]);
-    expect(labels[3]).toBe("Siti Rahman");
+    const names = choice.ok ? choice.options.map((o) => o.name) : [];
+    expect(names[1]).toMatch(/^Aina Rahman \(born .*2012\)$/);
+    expect(names[2]).toMatch(/\(born .*2015\)$/);
+    expect(names[1]).not.toBe(names[2]);
+    expect(names[3]).toBe("Siti Rahman");
+  });
+
+  it("names same-named players apart on the checkout form too (#862)", async () => {
+    mockListDependents.mockResolvedValue({
+      ok: true,
+      data: [
+        { ...AINA, id: "dep-1", date_of_birth: "2012-05-01" },
+        { ...AINA, id: "dep-2", date_of_birth: "2015-03-09" },
+      ],
+    });
+    const choice = await loadRegisterParticipants(
+      "u1",
+      undefined,
+      "2026-11-26",
+    );
+    const players = choice.ok ? choice.participants.slice(1) : [];
+    expect(players.map((p) => p.name)).toEqual([
+      "Aina Rahman (born 1 May 2012)",
+      "Aina Rahman (born 9 Mar 2015)",
+    ]);
+    expect(players.map((p) => p.firstName)).toEqual(["Aina", "Aina"]);
   });
 
   it("reports a failed lookup", async () => {

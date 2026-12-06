@@ -117,7 +117,7 @@ async function RegisterPageContent({
   }
   const options = choice.ok
     ? choice.options
-    : [{ id: claims.id, label: "Myself", isSelf: true, disabled: false }];
+    : [{ id: claims.id, name: "Myself", isSelf: true, disabled: false }];
   const participantById = new Map(
     (choice.ok ? choice.participants : []).map((p) => [p.id, p]),
   );
@@ -193,8 +193,8 @@ async function RegisterPageContent({
         : unavailableReason(cart.statusByPlayer.get(option.id));
     return {
       id: option.id,
-      firstName: option.isSelf ? "You" : (known?.firstName ?? option.label),
-      name: option.isSelf ? "Myself" : (known?.name ?? option.label),
+      firstName: option.isSelf ? "You" : (known?.firstName ?? option.name),
+      name: option.isSelf ? "Myself" : option.name,
       isSelf: option.isSelf,
       profile: profileById.get(option.id) ?? null,
       unavailable,
