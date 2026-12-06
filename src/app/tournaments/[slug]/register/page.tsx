@@ -117,7 +117,7 @@ async function RegisterPageContent({
   }
   const options = choice.ok
     ? choice.options
-    : [{ id: claims.id, label: "Myself", isSelf: true, disabled: false }];
+    : [{ id: claims.id, name: "Myself", isSelf: true, disabled: false }];
   const participantById = new Map(
     (choice.ok ? choice.participants : []).map((p) => [p.id, p]),
   );
@@ -143,11 +143,15 @@ async function RegisterPageContent({
     (a) => a.payerUserId === claims.id && a.checkoutUrl,
   );
   if (ownLive) {
+    const nameById = new Map(options.map((o) => [o.id, o.name]));
     return (
       <PaymentInProgress
         tournamentSlug={slug}
         lines={ownLive.lines.map((line) => ({
-          name: line.participantId === claims.id ? "You" : line.name,
+          name:
+            line.participantId === claims.id
+              ? "You"
+              : (nameById.get(line.participantId) ?? line.name),
           feeTier: line.feeTier,
           grossCents: line.grossCents,
         }))}
@@ -193,8 +197,8 @@ async function RegisterPageContent({
         : unavailableReason(cart.statusByPlayer.get(option.id));
     return {
       id: option.id,
-      firstName: option.isSelf ? "You" : (known?.firstName ?? option.label),
-      name: option.isSelf ? "Myself" : (known?.name ?? option.label),
+      firstName: option.isSelf ? "You" : (known?.firstName ?? option.name),
+      name: option.isSelf ? "Myself" : option.name,
       isSelf: option.isSelf,
       profile: profileById.get(option.id) ?? null,
       unavailable,

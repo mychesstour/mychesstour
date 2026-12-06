@@ -18,7 +18,7 @@ export interface RegisterParticipant {
 
 interface ParticipantOption {
   id: string;
-  label: string;
+  name: string;
   isSelf: boolean;
   disabled: boolean;
 }
@@ -45,23 +45,10 @@ const fullName = (d: Pick<DependentView, "first_name" | "last_name">) =>
 const nameKey = (d: Pick<DependentView, "first_name" | "last_name">) =>
   fullName(d).trim().toLowerCase().replace(/\s+/g, " ");
 
-function dependentOption(
-  dependent: DependentView,
-  sharesName: boolean,
-  agedOut: boolean,
-): ParticipantOption {
-  const notes: string[] = [];
-  if (sharesName && dependent.date_of_birth) {
-    notes.push(`born ${formatCalendarDate(dependent.date_of_birth)}`);
-  }
-  if (agedOut) notes.push("turned 18, registers themselves");
-  const suffix = notes.length > 0 ? ` (${notes.join(", ")})` : "";
-  return {
-    id: dependent.id,
-    label: `${fullName(dependent)}${suffix}`,
-    isSelf: false,
-    disabled: agedOut,
-  };
+function distinctName(dependent: DependentView, sharesName: boolean): string {
+  return sharesName && dependent.date_of_birth
+    ? `${fullName(dependent)} (born ${formatCalendarDate(dependent.date_of_birth)})`
+    : fullName(dependent);
 }
 
 export async function loadRegisterParticipants(
@@ -80,18 +67,17 @@ export async function loadRegisterParticipants(
   const self = selfParticipant(userId);
   const participants: RegisterParticipant[] = [self];
   const options: ParticipantOption[] = [
-    { id: self.id, label: self.name, isSelf: true, disabled: false },
+    { id: self.id, name: self.name, isSelf: true, disabled: false },
   ];
   for (const d of dependents.data) {
     const agedOut = minorAgeOut(d, today).state === "grace";
-    options.push(
-      dependentOption(d, (nameCounts.get(nameKey(d)) ?? 0) > 1, agedOut),
-    );
+    const name = distinctName(d, (nameCounts.get(nameKey(d)) ?? 0) > 1);
+    options.push({ id: d.id, name, isSelf: false, disabled: agedOut });
     if (agedOut) continue;
     participants.push({
       id: d.id,
       firstName: d.first_name,
-      name: fullName(d),
+      name,
       isSelf: false,
     });
   }

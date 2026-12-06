@@ -275,7 +275,12 @@ export default function RegisterForm({
             return {
               id: item.registration_id,
               fee_tier: entry?.tier.type ?? "standard",
-              name: several && entry ? entry.player.firstName : null,
+              name:
+                several && entry
+                  ? entry.player.isSelf
+                    ? entry.player.firstName
+                    : entry.player.name
+                  : null,
             };
           }),
         );
