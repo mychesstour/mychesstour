@@ -144,7 +144,7 @@ export async function createMissingFundingLinks({
   for (const id of new Set(rows.map((r) => r.tournament_id))) {
     const { data: t, error: tErr } = await supabaseAdmin
       .from("tournaments")
-      .select("name, prizes, organization:organizations(name)")
+      .select("name, prizes, organization:organizations!organization_id(name)")
       .eq("id", id)
       .maybeSingle();
     if (tErr) console.error(`Prize funding: failed to load tournament ${id}`, tErr.message);
@@ -252,7 +252,7 @@ async function notifyTournamentListed(tournamentId: string): Promise<void> {
   try {
     const { data, error } = await supabaseAdmin
       .from("tournaments")
-      .select("name, slug, organization_id, organization:organizations(name)")
+      .select("name, slug, organization_id, organization:organizations!organization_id(name)")
       .eq("id", tournamentId)
       .maybeSingle();
     if (error || !data) {
