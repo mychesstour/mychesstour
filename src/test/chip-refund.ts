@@ -1,0 +1,65 @@
+export const SANDBOX_REFUNDED_PURCHASE_ID =
+  "ce799768-4a53-43dc-a30a-c4fbb496b1e3";
+export const SANDBOX_REFUND_PAYMENT_ID = "6e7d8260-46b7-47d4-a1e1-60b7cf3ec516";
+
+export function sandboxRefundPayment() {
+  return {
+    client: {
+      client_type: null,
+      email: "receipt-check@example.com",
+      full_name: "Test Guardian",
+      cc: [],
+      bcc: [],
+      delivery_methods: [{ method: "email", options: {} }],
+      client_id: null,
+    },
+    payment: {
+      is_outgoing: true,
+      payment_type: "refund",
+      amount: 100,
+      currency: "MYR",
+      net_amount: 0,
+      fee_amount: 100,
+      pending_amount: 0,
+      pending_unfreeze_on: null,
+      description: "Refund: sandbox-check-849",
+      paid_on: 1796522329,
+      remote_paid_on: 1796522329,
+      owned_bank_account_id: null,
+      owned_bank_account: null,
+      owned_bank_code: null,
+      metadata: {},
+    },
+    transaction_data: {
+      payment_method: "fpx",
+      flow: "payform",
+      extra: { amount: 100 },
+      country: "MY",
+      processing_tx_id: "",
+    },
+    related_to: {
+      type: "purchase",
+      id: SANDBOX_REFUNDED_PURCHASE_ID,
+      reference: "sandbox-check-849",
+    },
+    reference_generated: "4",
+    reference: "",
+    fee_amount: 100,
+    status: "success",
+    currency_conversion: null,
+    refund_availability: "none",
+    account_extra: {},
+    account_fx_rate: null,
+    account_fx_buy_amount: null,
+    account_fx_currency: null,
+    tags: [],
+    company_id: "00000000-0000-4000-8000-000000000000",
+    is_test: true,
+    user_id: null,
+    created_on: 1796522329,
+    updated_on: 1796522329,
+    type: "payment",
+    id: SANDBOX_REFUND_PAYMENT_ID,
+    audit_log_entries: [],
+  };
+}

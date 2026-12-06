@@ -2,8 +2,9 @@ import type { Client, Payment, RelatedObject, TransactionData } from "./common";
 import type { PurchasesResponse } from "./purchases-response";
 
 interface RefundPayment {
-  type: string;
+  type: "payment";
   id: string;
+  status: string;
   created_on: number;
   updated_on: number;
   client: Client;
@@ -24,5 +25,5 @@ export type RefundResponse = RefundPayment | PurchasesResponse;
 export function isPendingRefund(
   response: RefundResponse,
 ): response is PurchasesResponse {
-  return "status" in response;
+  return response.type !== "payment";
 }
