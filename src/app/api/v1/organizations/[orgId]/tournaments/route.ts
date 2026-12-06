@@ -13,6 +13,7 @@ import {
 import { NextRequest, NextResponse } from "next/server";
 import { internalErrorResponse } from "@/lib/http/internal-error";
 import { withAuditContext } from "@/services/supabase/audit-context";
+import type { Json } from "@/services/supabase/database";
 
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -29,22 +30,22 @@ interface TimeControlInput {
   delay_seconds?: number;
 }
 
-interface EntryFeesInput {
+type EntryFeesInput = {
   standard?: { amount_cents?: number };
-  additional?: unknown[];
-}
+  additional?: Json[];
+};
 
-interface Restriction {
+type Restriction = {
   type: string;
   value?: string;
   min?: number | null;
   max?: number | null;
-}
+};
 
-interface PrizesInput {
-  categories?: unknown[];
-  special?: unknown[];
-}
+type PrizesInput = {
+  categories?: Json[];
+  special?: Json[];
+};
 
 interface CreateTournamentBody {
   name?: unknown;
@@ -140,8 +141,7 @@ async function handlePost(
     );
   }
 
-  const roleName = (membership as unknown as { roles: { name: string } }).roles
-    ?.name;
+  const roleName = membership.roles?.name;
   if (roleName !== "owner" && roleName !== "admin") {
     return NextResponse.json(
       {

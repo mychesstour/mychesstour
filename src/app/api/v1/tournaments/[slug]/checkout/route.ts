@@ -295,13 +295,6 @@ interface LiveAttempt {
   lines: { registrationId: string; userId: string; feeTier: string }[];
 }
 
-interface AttemptLineRow {
-  checkout_attempt_id: string;
-  registration_id: string;
-  fee_tier: string | null;
-  registration: { user_id: string | null } | null;
-}
-
 async function loadLiveAttempts(
   existing: ExistingRegistration[],
 ): Promise<LiveAttempt[]> {
@@ -321,9 +314,9 @@ async function loadLiveAttempts(
       live.map((r) => r.current_payment_id as string),
     );
   const attemptOfPayment = new Map(
-    ((current ?? []) as { id: string; checkout_attempt_id: string | null }[])
-      .filter((p) => p.checkout_attempt_id)
-      .map((p) => [p.id, p.checkout_attempt_id as string]),
+    (current ?? []).flatMap((p) =>
+      p.checkout_attempt_id ? [[p.id, p.checkout_attempt_id] as const] : [],
+    ),
   );
   const attemptIds = [...new Set(attemptOfPayment.values())];
   if (attemptIds.length === 0) return [];
@@ -341,14 +334,7 @@ async function loadLiveAttempts(
       .in("checkout_attempt_id", attemptIds),
   ]);
 
-  return (
-    (attempts ?? []) as {
-      id: string;
-      payer_user_id: string | null;
-      checkout_url: string | null;
-      status: string;
-    }[]
-  )
+  return (attempts ?? [])
     .filter((a) => a.status === "pending")
     .map((a) => {
       const heldSince = live
@@ -362,13 +348,17 @@ async function loadLiveAttempts(
         payerUserId: a.payer_user_id,
         checkoutUrl: a.checkout_url,
         unlockAt: unlockAt(heldSince),
-        lines: ((lines ?? []) as unknown as AttemptLineRow[])
-          .filter((l) => l.checkout_attempt_id === a.id)
-          .map((l) => ({
-            registrationId: l.registration_id,
-            userId: l.registration?.user_id ?? "",
-            feeTier: l.fee_tier ?? "standard",
-          })),
+        lines: (lines ?? []).flatMap((l) =>
+          l.checkout_attempt_id === a.id && l.registration_id
+            ? [
+                {
+                  registrationId: l.registration_id,
+                  userId: l.registration?.user_id ?? "",
+                  feeTier: l.fee_tier ?? "standard",
+                },
+              ]
+            : [],
+        ),
       };
     });
 }

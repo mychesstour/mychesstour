@@ -12,28 +12,12 @@ import { expectedPlayerHolderName } from "./player-holder";
 
 const NOTIFY_ROLES = ["owner", "admin"];
 
-interface MembershipRecipient {
-  user: { email: string | null; first_name: string | null } | null;
-  roles: { name: string } | null;
-}
-
 export type BankAccountOwner = "organization" | "player";
 
-const BANK_ACCOUNT_TABLE: Record<BankAccountOwner, string> = {
+const BANK_ACCOUNT_TABLE = {
   organization: "organization_bank_accounts",
   player: "player_bank_accounts",
-};
-
-interface BankAccountRow {
-  id: string;
-  bank_code: string;
-  bank_name: string;
-  account_holder: string;
-  account_number: string;
-  status: BankAccountStatus;
-  is_active: boolean;
-  chip_bank_account_id: number | null;
-}
+} as const satisfies Record<BankAccountOwner, string>;
 
 export type BankAccountStatus = "pending" | "verified" | "rejected" | "name_mismatch";
 
@@ -65,14 +49,14 @@ export interface SettleBankAccountResult {
   playerVerdict?: { userId: string; verified: boolean };
 }
 
-interface BankVerdictRow {
+type BankVerdictRow = {
   owner?: BankAccountOwner;
   organization_id: string | null;
   user_id?: string | null;
   already_processed: boolean;
   is_active: boolean;
   status?: BankAccountStatus;
-}
+};
 
 const toDbError = (e: { code?: string; message: string }): DbError => ({
   code: e.code,
@@ -246,7 +230,7 @@ export async function notifyBankVerification(
   const orgName = org?.name ?? "your organization";
 
   const recipients = new Map<string, { email: string; name: string }>();
-  for (const m of membersRes.data as unknown as MembershipRecipient[]) {
+  for (const m of membersRes.data) {
     if (!m.roles || !NOTIFY_ROLES.includes(m.roles.name)) continue;
     const email = m.user?.email;
     if (!email) continue;
@@ -326,7 +310,7 @@ async function registerBankAccount(
       return "error";
     }
 
-    const row = data as BankAccountRow | null;
+    const row = data;
     if (!row) {
       console.warn(`Bank account ${bankAccountId}: not found; not registered`);
       return "skipped";

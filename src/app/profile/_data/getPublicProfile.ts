@@ -1,5 +1,5 @@
 import { supabaseAdmin } from "@/services/supabase/admin";
-import type { PublicPlayerProfile } from "@/app/profile/types";
+import type { FideRating, PublicPlayerProfile } from "@/app/profile/types";
 
 // Whole-year age from a YYYY-MM-DD date of birth, or null when absent/invalid.
 // Computed server-side so the raw date_of_birth never leaves this module.
@@ -65,7 +65,7 @@ export async function getPublicProfile(
     age: computeAge(profileData?.date_of_birth),
     is_oku: profileData?.oku_status === "verified",
     fide_id: profileData?.fide_id ?? null,
-    fide_rating: profileData?.fide_rating ?? null,
+    fide_rating: (profileData?.fide_rating ?? null) as FideRating | null,
     title: profileData?.title ?? null,
     mcf_id: profileData?.mcf_id ?? null,
     national_rating: profileData?.national_rating ?? null,

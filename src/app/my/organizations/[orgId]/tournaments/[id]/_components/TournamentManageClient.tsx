@@ -50,7 +50,7 @@ interface Tournament {
   venue: Venue;
   format: Format | null;
   max_participants: number;
-  organization?: { id: string; name: string | null };
+  organization?: { id: string | null; name: string | null };
   /** The declared prizes; `distribution: "platform"` means we pay the winners (#523). */
   prizes?: PrizesJson | null;
 }

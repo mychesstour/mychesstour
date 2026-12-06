@@ -75,7 +75,7 @@ export default async function AmendApplicationPage({
     rejectionReason: org.rejection_reason,
     name: org.name,
     description: org.description,
-    links: org.links,
+    links: org.links as AmendApplication["links"],
     email: org.email,
     phone: org.phone,
     pastTournamentRefs: org.past_tournament_refs,

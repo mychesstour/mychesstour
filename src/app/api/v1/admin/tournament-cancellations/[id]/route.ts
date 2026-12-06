@@ -18,6 +18,7 @@ import { afterResponse } from "@/lib/http/after-response";
 import { syncPrizeFundingRequests } from "@/services/prizes/funding-requests";
 import { withAuditContext } from "@/services/supabase/audit-context";
 import { addRecipient } from "@/services/email/recipients";
+import type { Enums } from "@/services/supabase/database";
 import {
   loadParticipantRecipientsFor,
   nameForRecipient,
@@ -29,14 +30,10 @@ const UUID_RE =
 // Registration states that still represent an active spot in the tournament and
 // therefore warrant a cancellation notice. Players whose registration already
 // failed, expired, or was forfeited are intentionally excluded.
-const NOTIFIABLE_STATUSES = ["confirmed", "pending_payment"];
-
-interface RegistrationRecipient {
-  user_id: string | null;
-  payment: {
-    payer: { email: string | null; first_name: string | null } | null;
-  } | null;
-}
+const NOTIFIABLE_STATUSES: Enums<"registration_status">[] = [
+  "confirmed",
+  "pending_payment",
+];
 
 // Emails every player with an active registration that the tournament has been
 // cancelled. Best-effort: a failure to load recipients or send an email is
@@ -61,7 +58,7 @@ async function notifyRegisteredPlayers(
     return;
   }
 
-  const registrations = data as unknown as RegistrationRecipient[];
+  const registrations = data;
   const contactsById = await loadParticipantRecipientsFor(
     registrations.flatMap((r) => (r.user_id ? [r.user_id] : [])),
   );
@@ -104,11 +101,6 @@ async function notifyRegisteredPlayers(
 // These members are the ones notified of the admin's review decision.
 const CANCEL_REVIEWER_ROLES = ["owner", "admin"];
 
-interface MembershipRecipient {
-  user: { email: string | null; first_name: string | null } | null;
-  roles: { name: string } | null;
-}
-
 // Emails the organization about the outcome of their cancellation request
 // (approved or declined). Recipients are the owner/admin members who can cancel
 // tournaments, plus the organization's own contact email (organizations.email) —
@@ -148,7 +140,7 @@ async function notifyCancellationReviewers(
   // member already covers that address.
   const recipients = new Map<string, { email: string; name: string }>();
 
-  for (const m of membersRes.data as unknown as MembershipRecipient[]) {
+  for (const m of membersRes.data) {
     if (!m.roles || !CANCEL_REVIEWER_ROLES.includes(m.roles.name)) continue;
     const email = m.user?.email;
     if (!email) continue;

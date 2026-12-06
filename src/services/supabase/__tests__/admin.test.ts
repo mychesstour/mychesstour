@@ -63,7 +63,7 @@ describe("supabaseAdmin", () => {
     const { supabaseAdmin, runWithAuditContext } = await loadAdmin();
 
     await runWithAuditContext("webhook.chip", () =>
-      supabaseAdmin.rpc("settle_refund", { p_refund_id: "r1" }),
+      supabaseAdmin.rpc("app_user_id"),
     );
 
     const headers = lastRequestHeaders();

@@ -27,12 +27,12 @@ export interface SyncPrizeFundingResult {
   missingContacts: string[];
 }
 
-interface ReconcileResult {
+type ReconcileResult = {
   created: string[];
   cancelled: { id: string; chip_transaction_id: string | null }[];
   missing_contacts: string[];
   released: boolean;
-}
+};
 
 export async function syncPrizeFundingRequests(
   tournamentId: string,
