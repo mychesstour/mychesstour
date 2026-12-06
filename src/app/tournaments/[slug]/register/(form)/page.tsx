@@ -10,17 +10,17 @@ import { computeEntryFeeBreakdown } from "@/services/payments/fees";
 import { normalizeRestrictions } from "@/app/api/v1/tournaments/[slug]/registrations/validators";
 import { GET as getTournament } from "@/app/api/v1/tournaments/[slug]/route";
 import { callRoute } from "@/lib/http/call-route";
-import type { TournamentDetail } from "../types";
-import type { PlayerProfile } from "./types";
+import type { TournamentDetail } from "../../types";
+import type { PlayerProfile } from "../types";
 import type {
   CartPlayer,
   FeeBreakdownByTier,
-} from "./_components/RegisterForm";
-import RegisterForm from "./_components/RegisterForm";
-import RegisterFormSkeleton from "./_components/RegisterFormSkeleton";
-import PaymentInProgress from "./_components/PaymentInProgress";
-import { loadRegisterParticipants } from "./_lib/participant";
-import { loadCartState } from "./_lib/cart";
+} from "../_components/RegisterForm";
+import RegisterForm from "../_components/RegisterForm";
+import RegisterFormSkeleton from "../_components/RegisterFormSkeleton";
+import PaymentInProgress from "../_components/PaymentInProgress";
+import { loadRegisterParticipants } from "../_lib/participant";
+import { loadCartState } from "../_lib/cart";
 
 export const dynamic = "force-dynamic";
 
