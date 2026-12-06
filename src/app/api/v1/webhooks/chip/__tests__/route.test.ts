@@ -1,5 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { runAfterCallbacks } from "@/test/after";
+import {
+  SANDBOX_REFUND_PAYMENT_ID,
+  SANDBOX_REFUNDED_PURCHASE_ID,
+  sandboxRefundPayment,
+} from "@/test/chip-refund";
 import { NextRequest } from "next/server";
 import crypto from "node:crypto";
 import { revalidateTag } from "next/cache";
@@ -236,7 +241,7 @@ describe("POST /api/v1/webhooks/chip", () => {
         id: "refund-pay-1",
         status: "refunded",
         event_type: "payment.refunded",
-        related_to: { id: "chip-orig-1" },
+        related_to: { type: "purchase", id: "chip-orig-1" },
         amount: 2100,
         transaction_data: { payment_method: "fpx_b2c" },
       }),
@@ -253,17 +258,40 @@ describe("POST /api/v1/webhooks/chip", () => {
     expect(mockSettleAttempt).not.toHaveBeenCalled();
   });
 
-  it("resolves related_to given as a URL string", async () => {
-    await POST(
+  it("settles from the refund Payment CHIP really sends (#495)", async () => {
+    const res = await POST(makeRequest({ ...sandboxRefundPayment(), event_type: "payment.refunded" }));
+
+    expect(res.status).toBe(200);
+    expect(mockFindRefund).toHaveBeenCalledWith(SANDBOX_REFUNDED_PURCHASE_ID, SANDBOX_REFUND_PAYMENT_ID, null);
+    expect(mockRpc).toHaveBeenCalledWith("settle_refund", {
+      p_refund_id: "rf-1",
+      p_chip_refund_id: SANDBOX_REFUND_PAYMENT_ID,
+      p_paid: true,
+      p_payment_method: "fpx",
+    });
+  });
+
+  it.each([
+    ["a bare id", "chip-orig-1"],
+    ["a URL", "https://gate.chip-in.asia/api/v1/purchases/chip-orig-1/"],
+    ["an object that isn't a purchase", { type: "payment", id: "chip-orig-1" }],
+    ["an object with no id", { type: "purchase" }],
+  ])("logs related_to given as %s and doesn't guess at it, nor use the refund's own id", async (_shape, relatedTo) => {
+    const res = await POST(
       makeRequest({
         id: "refund-pay-1",
-        status: "refunded",
+        status: "success",
         event_type: "payment.refunded",
-        related_to: "https://gate.chip-in.asia/api/v1/purchases/chip-orig-1/",
+        related_to: relatedTo,
       }),
     );
 
-    expect(mockFindRefund).toHaveBeenCalledWith("chip-orig-1", "refund-pay-1", null);
+    expect(res.status).toBe(200);
+    expect(console.warn).toHaveBeenCalledWith("CHIP webhook: unrecognised related_to on a refund event", {
+      relatedTo,
+    });
+    expect(mockFindRefund).not.toHaveBeenCalled();
+    expect(mockRpc).not.toHaveBeenCalled();
   });
 
   it("acks a pending_refund without settling", async () => {
@@ -296,7 +324,7 @@ describe("POST /api/v1/webhooks/chip", () => {
         id: "refund-pay-1",
         status: "refunded",
         event_type: "payment.refunded",
-        related_to: { id: "chip-orig-1" },
+        related_to: { type: "purchase", id: "chip-orig-1" },
       }),
     );
 
@@ -312,7 +340,7 @@ describe("POST /api/v1/webhooks/chip", () => {
         id: "refund-pay-1",
         status: "refunded",
         event_type: "payment.refunded",
-        related_to: { id: "chip-orig-1" },
+        related_to: { type: "purchase", id: "chip-orig-1" },
       }),
     );
 
@@ -371,7 +399,7 @@ describe("refund outcome email", () => {
     id: "refund-pay-1",
     status: "refunded",
     event_type: "payment.refunded",
-    related_to: { id: "chip-orig-1" },
+    related_to: { type: "purchase", id: "chip-orig-1" },
   };
 
   it("hands settle_refund's result to the notifier, which decides whether to send", async () => {

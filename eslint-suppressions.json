@@ -696,7 +696,7 @@
   },
   "src/app/api/v1/webhooks/chip/route.ts": {
     "local/no-comments": {
-      "count": 41
+      "count": 33
     }
   },
   "src/app/api/v1/webhooks/github/route.ts": {
