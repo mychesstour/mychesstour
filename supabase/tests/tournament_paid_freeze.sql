@@ -18,6 +18,9 @@
 --   M7  name, venue name/address and the registration deadline stay editable
 --   M8  capacity can still be raised after payment (but M3: not lowered)
 --
+-- commission_rate is not here: it is fixed from publish, not from the first
+-- payment (fix_commission_rate, commission_schedule.sql).
+--
 -- HOW TO RUN: paste into the Supabase SQL editor (service role) AFTER applying
 -- the current migrations. Runs inside a transaction that ROLLBACKs, so it persists
 -- NOTHING. A failing assertion RAISEs; on success it prints "ALL SCENARIOS PASSED"
@@ -54,12 +57,10 @@ BEGIN
   UPDATE tournaments
     SET entry_fees = '{"standard": {"amount_cents": 12000}}',
         prizes = '{"categories": []}',
-        max_participants = 120,
-        commission_rate = 9
+        max_participants = 120
     WHERE id = v_t;
   UPDATE tournaments
-    SET entry_fees = '{"standard": {"amount_cents": 10000}}',
-        commission_rate = 8
+    SET entry_fees = '{"standard": {"amount_cents": 10000}}'
     WHERE id = v_t;
   RAISE NOTICE 'M1 PASS — money fields editable before any payment';
 
