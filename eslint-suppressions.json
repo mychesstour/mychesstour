@@ -279,11 +279,6 @@
       "count": 2
     }
   },
-  "src/app/api/v1/cron/fide-ratings/__tests__/route.test.ts": {
-    "local/no-comments": {
-      "count": 1
-    }
-  },
   "src/app/api/v1/cron/fide-ratings/route.ts": {
     "local/no-comments": {
       "count": 7
