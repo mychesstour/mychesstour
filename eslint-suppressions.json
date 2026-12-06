@@ -1249,11 +1249,6 @@
       "count": 4
     }
   },
-  "src/app/tournaments/[slug]/register/_components/RegisterFormSkeleton.tsx": {
-    "local/no-comments": {
-      "count": 5
-    }
-  },
   "src/app/tournaments/[slug]/register/_components/__tests__/RegisterForm.test.tsx": {
     "local/no-comments": {
       "count": 60
