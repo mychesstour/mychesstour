@@ -7,6 +7,7 @@
 --     rounded down to the sen and taken from the organizer's net
 --   * a tournament that kept an older rate (frozen by a paid registration)
 --     charging the entry fee too, with its own rate from the organizer
+--   * decimal rates (#856): exact, still rounded down to the sen
 --
 -- HOW TO RUN: paste into the Supabase SQL editor (service role) AFTER applying
 -- the current migrations. The whole thing runs inside a transaction that
@@ -106,6 +107,34 @@ BEGIN
       v_pay.gross_amount_cents, v_pay.platform_fee_cents, v_pay.net_amount_cents;
   END IF;
   RAISE NOTICE 'C3 PASS — a 10%% tournament charges the entry fee and takes 10%% from the organizer';
+
+  -- ===== C4: a decimal rate is exact and still rounds down (#856) ===========
+  -- 7.5% of 2501 sen is 187.575; floating point would also get cases like
+  -- 4.35% of 6000 (261) and 2.3% of 3000 (69) wrong.
+  FOR v_case IN
+    SELECT * FROM (VALUES
+      (2501, 7.5,  187),
+      (6000, 4.35, 261),
+      (3000, 2.3,  69),
+      (10000, 7.25, 725)
+    ) AS c(fee, rate, platform_fee)
+  LOOP
+    IF (SELECT platform_fee_cents FROM compute_registration_amounts(v_case.fee, v_case.rate))
+       <> v_case.platform_fee THEN
+      RAISE EXCEPTION 'C4 FAIL: % sen at a rate of % gave % (expected %)', v_case.fee, v_case.rate,
+        (SELECT platform_fee_cents FROM compute_registration_amounts(v_case.fee, v_case.rate)),
+        v_case.platform_fee;
+    END IF;
+  END LOOP;
+  v_t := pg_temp.new_tournament(v_org, 'COMMISSION DECIMAL', 2501);
+  UPDATE tournaments SET commission_rate = 7.5 WHERE id = v_t;
+  v_res := create_registration_with_payment(v_user_a, v_t, 'standard', 2501);
+  SELECT * INTO v_pay FROM payments WHERE id = (v_res->>'payment_id')::uuid;
+  IF v_pay.platform_fee_cents <> 187 OR v_pay.net_amount_cents <> 2314 THEN
+    RAISE EXCEPTION 'C4 FAIL: a 7.5%% checkout of 2501 took fee % / net % (expected 187 / 2314)',
+      v_pay.platform_fee_cents, v_pay.net_amount_cents;
+  END IF;
+  RAISE NOTICE 'C4 PASS — 7.5%% of RM25.01 is 187 sen, at checkout too';
 
   RAISE NOTICE 'ALL SCENARIOS PASSED';
 END $$;
