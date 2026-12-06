@@ -346,6 +346,12 @@ export default function AdminDashboardClient({ data }: Props) {
         >
           Stuck refunds →
         </Link>
+        <Link
+          href="/admin/commission"
+          className="card hover:border-gold-dim font-lato text-text-primary flex-1 rounded-md px-4 py-3 text-sm font-semibold transition-colors"
+        >
+          Platform commission →
+        </Link>
       </div>
 
       {/* Pending org applications */}
