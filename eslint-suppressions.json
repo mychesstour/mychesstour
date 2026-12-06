@@ -1251,7 +1251,7 @@
   },
   "src/app/tournaments/[slug]/register/_components/__tests__/RegisterForm.test.tsx": {
     "local/no-comments": {
-      "count": 60
+      "count": 59
     }
   },
   "src/app/tournaments/[slug]/register/failure/page.tsx": {

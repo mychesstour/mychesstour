@@ -5,17 +5,12 @@ import type { Metadata } from "next";
 import NavBar from "@/components/NavBar";
 import { createClient } from "@/services/supabase/server";
 import { getAuthClaims } from "@/services/supabase/permission";
-import { supabaseAdmin } from "@/services/supabase/admin";
-import { computeEntryFeeBreakdown } from "@/services/payments/fees";
 import { normalizeRestrictions } from "@/app/api/v1/tournaments/[slug]/registrations/validators";
 import { GET as getTournament } from "@/app/api/v1/tournaments/[slug]/route";
 import { callRoute } from "@/lib/http/call-route";
 import type { TournamentDetail } from "../../types";
 import type { PlayerProfile } from "../types";
-import type {
-  CartPlayer,
-  FeeBreakdownByTier,
-} from "../_components/RegisterForm";
+import type { CartPlayer } from "../_components/RegisterForm";
 import RegisterForm from "../_components/RegisterForm";
 import RegisterFormSkeleton from "../_components/RegisterFormSkeleton";
 import PaymentInProgress from "../_components/PaymentInProgress";
@@ -124,20 +119,10 @@ async function RegisterPageContent({
   const ids = options.map((o) => o.id);
 
   const supabase = await createClient();
-  const [{ data: profileRows }, { data: commission }, cart] = await Promise.all(
-    [
-      supabase
-        .from("player_profiles")
-        .select(PROFILE_COLUMNS)
-        .in("user_id", ids),
-      supabaseAdmin
-        .from("tournaments")
-        .select("commission_rate, organizer_commission_pct")
-        .eq("id", tournamentId)
-        .single(),
-      loadCartState(tournamentId, ids),
-    ],
-  );
+  const [{ data: profileRows }, cart] = await Promise.all([
+    supabase.from("player_profiles").select(PROFILE_COLUMNS).in("user_id", ids),
+    loadCartState(tournamentId, ids),
+  ]);
 
   const ownLive = cart.live.find(
     (a) => a.payerUserId === claims.id && a.checkoutUrl,
@@ -160,21 +145,6 @@ async function RegisterPageContent({
         unlockAt={ownLive.unlockAt}
       />
     );
-  }
-
-  const commissionRate = commission?.commission_rate ?? 10;
-  const organizerCommissionPct = commission?.organizer_commission_pct ?? 0;
-  const breakdownFor = (entryCents: number) =>
-    computeEntryFeeBreakdown(
-      entryCents,
-      commissionRate,
-      organizerCommissionPct,
-    );
-  const feeBreakdown: FeeBreakdownByTier = {
-    standard: breakdownFor(tournament.entry_fees.standard.amount_cents),
-  };
-  for (const tier of tournament.entry_fees.additional ?? []) {
-    feeBreakdown[tier.type] = breakdownFor(tier.amount_cents);
   }
 
   const profileById = new Map(
@@ -217,7 +187,6 @@ async function RegisterPageContent({
         players={players}
         initialSelected={requested}
         restrictions={normalizeRestrictions(tournament.restrictions)}
-        feeBreakdown={feeBreakdown}
       />
     </Suspense>
   );

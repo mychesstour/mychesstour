@@ -4,7 +4,6 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import type { TournamentDetail, Restrictions } from "../../types";
 import { formatRm, formatRmExact, toTitleCase } from "@/app/tournaments/utils";
-import type { EntryFeeBreakdown } from "@/services/payments/fees";
 import type {
   CheckoutResponse,
   PlayerProfile,
@@ -21,8 +20,6 @@ import type { PendingRegistration } from "./RegistrationPending";
 import RegistrationPending from "./RegistrationPending";
 import PlayerEntry from "./PlayerEntry";
 import type { CompletableField } from "./CompleteProfilePrompt";
-
-export type FeeBreakdownByTier = Record<string, EntryFeeBreakdown>;
 
 export interface CartPlayer {
   id: string;
@@ -47,7 +44,6 @@ interface Props {
   players?: CartPlayer[];
   initialSelected?: string[];
   restrictions?: Restrictions | null;
-  feeBreakdown?: FeeBreakdownByTier;
 }
 
 type FormStatus = "idle" | "submitting" | "redirecting" | "success" | "error";
@@ -56,7 +52,6 @@ interface Entry {
   player: CartPlayer;
   tiers: TierOption[];
   tier: TierOption;
-  breakdown: EntryFeeBreakdown;
   eligibilityError: string | null;
   missingFields: CompletableField[];
 }
@@ -114,7 +109,6 @@ export default function RegisterForm({
   players: givenPlayers,
   initialSelected,
   restrictions = null,
-  feeBreakdown = {},
 }: Props) {
   const [players] = useState<CartPlayer[]>(
     () => givenPlayers ?? [singlePlayer(userId, participant, playerProfile)],
@@ -172,11 +166,6 @@ export default function RegisterForm({
           player,
           tiers,
           tier,
-          breakdown: feeBreakdown[tier.type] ?? {
-            entry_cents: tier.amount_cents,
-            processing_fee_cents: 0,
-            gross_cents: tier.amount_cents,
-          },
           eligibilityError,
           missingFields: eligibilityError
             ? []
@@ -191,18 +180,10 @@ export default function RegisterForm({
     profiles,
     tournament,
     restrictions,
-    feeBreakdown,
     now,
   ]);
 
-  const totalCents = entries.reduce(
-    (sum, e) => sum + e.breakdown.gross_cents,
-    0,
-  );
-  const processingCents = entries.reduce(
-    (sum, e) => sum + e.breakdown.processing_fee_cents,
-    0,
-  );
+  const totalCents = entries.reduce((sum, e) => sum + e.tier.amount_cents, 0);
   const anyIneligible = entries.some((e) => e.eligibilityError);
   const anyMissing = entries.some((e) => e.missingFields.length > 0);
   const busy = status === "submitting" || status === "redirecting";
@@ -422,10 +403,6 @@ export default function RegisterForm({
                 </span>
               </div>
             ))}
-            <div className="font-lato text-text-secondary flex justify-between text-sm">
-              <span>Processing Fee</span>
-              <span>{formatRmExact(processingCents)}</span>
-            </div>
             <div className="font-cinzel text-text-primary border-border mt-1 flex justify-between border-t pt-2 text-sm font-bold">
               <span>Total</span>
               <span>

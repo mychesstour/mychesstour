@@ -165,7 +165,7 @@ screens are now the reference.*
 
 - **Tournament summary** at the top (name, date, venue).
 - **Fee tier selector:** Radio-style cards showing all available fee tiers. The applicable tier is auto-selected based on the current date (early bird check) and the player's profile (titled player check). Player can override.
-- **Order summary:** Line items showing entry fee, processing fee, and total.
+- **Order summary:** Line items showing each entry fee, and the total. The player pays the entry fee only: the platform commission comes out of the organizer's revenue.
 - **Payment method selector:** Cards for FPX, DuitNow QR, Credit/Debit Card, and E-Wallet. These map to CHIP's available payment methods.
 - **"Pay" button** with the total amount displayed. Clicking initiates the CHIP payment flow (redirect to CHIP's payment page or modal, depending on integration method).
 - On successful payment, CHIP redirects back to the confirmation page. A webhook also fires server-side to confirm the registration.
