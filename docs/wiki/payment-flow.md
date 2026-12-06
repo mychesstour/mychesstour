@@ -9,7 +9,7 @@ One checkout can cover several players in the same tournament (#506): a guardian
 Three tables track the money (`supabase/migrations/001_tables.sql`, `20261206090000_checkout_attempts.sql`):
 
 - **`checkout_attempts`**: one row per CHIP purchase. The payer (`payer_user_id`), the tournament, `total_gross_cents`, the CHIP purchase id (`chip_purchase_id`, unique) and link (`checkout_url`), the `payment_method` CHIP reports, `due_at`, and the attempt's `status` (`payment_status`: `pending` → `paid` | `failed`). A cart never spans tournaments, so one purchase never pays two organisers.
-- **`payments`** `type='registration'`: one line item per player per attempt, pointing at its attempt through `checkout_attempt_id`. It carries the commission split for that player (`gross/platform_fee/organizer_commission/player_commission/net`), its own `status`, and `fee_tier`, the tier that player was charged at, which never changes. Tier history and tier counts come from here, not from `registrations`. Registration rows don't carry `chip_transaction_id` or `checkout_url`: the purchase is on the attempt (`chk_registration_purchase_on_attempt`). Other payment types (refunds, payouts, prize money) still use those columns.
+- **`payments`** `type='registration'`: one line item per player per attempt, pointing at its attempt through `checkout_attempt_id`. It carries that player's amounts (`gross/platform_fee/net`), its own `status`, and `fee_tier`, the tier that player was charged at, which never changes. Tier history and tier counts come from here, not from `registrations`. Registration rows don't carry `chip_transaction_id` or `checkout_url`: the purchase is on the attempt (`chk_registration_purchase_on_attempt`). Other payment types (refunds, payouts, prize money) still use those columns.
 - **`registrations.status`** (`registration_status` enum): `pending_payment` → `confirmed` | `failed_payment` | `cancelled_payment`; plus `forfeited` (paid then forfeited). Key timestamps: `registered_at`, `confirmed_at`, `cancelled_at`, and `cancellation_reason` (text). `cancelled_at` is set exactly when the status is `cancelled_payment` or `forfeited` (`chk_cancelled_fields_consistent`), so anything that cancels a registration must stamp it and anything that revives one must clear it. `fee_tier` is the tier of the *current* attempt and is overwritten on retry. `current_payment_id` points at the registration's live line item.
 
 **Payer and participant are different columns (#708).** `registrations.user_id` is the participant, the person who plays. `checkout_attempts.payer_user_id` and `payments.user_id` are the payer, whose money it is. A guardian or helper paying for a dependent is the payer of every line. Anything that follows the money reads the payer: the refund ledger row, the refund outcome email and the admin stuck-refunds list. The "You're registered" email is about the seat, so it goes to the participant. `registrations.registered_by` is still written but no longer read; a later migration drops it.
@@ -23,14 +23,12 @@ Two consequences of that three-value enum worth knowing before reading `status` 
 
 ## Pricing (commission math)
 
-`compute_registration_amounts(amount, commission_rate, organizer_commission_pct)` (`supabase/migrations/006_payment_functions.sql`) is the single source of truth for what a player pays, per line:
+`compute_registration_amounts(amount, commission_rate)` (`supabase/migrations/20261206110000_organizer_borne_commission.sql`) is the single source of truth for each line's amounts. The player pays the entry fee and nothing more; MCT's commission (8% by default) comes out of the organizer's share (#851):
 
 ```
-platform_fee         = floor(amount * commission_rate / 100)
-organizer_commission = floor(platform_fee * organizer_commission_pct / 10)
-player_commission    = platform_fee - organizer_commission
-gross  = amount + player_commission   -- what the player is charged
-net    = gross - platform_fee         -- what the organizer nets
+platform_fee = floor(amount * commission_rate / 100)   -- MCT's commission, rounded down to the sen
+gross        = amount                                  -- what the player is charged
+net          = amount - platform_fee                   -- what the organizer nets
 ```
 
 An attempt's `total_gross_cents` is the sum of its lines' `gross`. A cart's payout to the organiser is exactly what the same players would have produced checking out separately (`supabase/tests/checkout_attempts.sql` C10).
