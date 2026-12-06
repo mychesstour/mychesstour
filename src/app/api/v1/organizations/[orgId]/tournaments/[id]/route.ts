@@ -37,6 +37,7 @@ import { loadPrizePoolPosition } from "@/services/prizes/pool";
 import { syncPrizeFundingRequests } from "@/services/prizes/funding-requests";
 import type { PrizesJson } from "@/lib/tournaments/prize-funding";
 import { withAuditContext } from "@/services/supabase/audit-context";
+import type { Json, TablesUpdate } from "@/services/supabase/database";
 
 /** Live to the organizer: published, or published and waiting for its prize pool. */
 const isOutOfDraft = (status: string) =>
@@ -74,22 +75,22 @@ interface TimeControlInput {
   delay_seconds?: number;
 }
 
-interface EntryFeesInput {
+type EntryFeesInput = {
   standard?: { amount_cents?: number };
-  additional?: unknown[];
-}
+  additional?: Json[];
+};
 
-interface Restriction {
+type Restriction = {
   type: string;
   value?: string;
   min?: number | null;
   max?: number | null;
-}
+};
 
-interface PrizesInput {
-  categories?: unknown[];
-  special?: unknown[];
-}
+type PrizesInput = {
+  categories?: Json[];
+  special?: Json[];
+};
 
 interface UpdateTournamentBody {
   name?: unknown;
@@ -430,6 +431,22 @@ function isPrizesInCheckout(error: { code?: string; message: string }): boolean 
   return error.code === "P0001" && PRIZES_IN_CHECKOUT.test(error.message);
 }
 
+function isFilled(value: unknown): value is string {
+  return typeof value === "string" && value !== "";
+}
+
+function emptyFieldResponse(label: string): NextResponse {
+  return NextResponse.json(
+    {
+      error: {
+        code: "VALIDATION_ERROR",
+        message: `${label} cannot be empty`,
+      },
+    },
+    { status: 400 },
+  );
+}
+
 async function handlePatch(
   request: NextRequest,
   { params }: { params: Promise<{ orgId: string; id: string }> },
@@ -509,7 +526,7 @@ async function handlePatch(
     );
   }
 
-  const patch: Record<string, unknown> = {};
+  const patch: TablesUpdate<"tournaments"> = {};
 
   if ("name" in body) {
     const name = typeof body.name === "string" ? body.name.trim() : "";
@@ -608,23 +625,20 @@ async function handlePatch(
   }
 
   if ("start_date" in body) {
-    patch.start_date =
-      typeof body.start_date === "string" && body.start_date
-        ? body.start_date
-        : null;
+    if (!isFilled(body.start_date)) return emptyFieldResponse("Start date");
+    patch.start_date = body.start_date;
   }
 
   if ("end_date" in body) {
-    patch.end_date =
-      typeof body.end_date === "string" && body.end_date ? body.end_date : null;
+    if (!isFilled(body.end_date)) return emptyFieldResponse("End date");
+    patch.end_date = body.end_date;
   }
 
   if ("registration_deadline" in body) {
-    const newDeadline =
-      typeof body.registration_deadline === "string" &&
-      body.registration_deadline
-        ? body.registration_deadline
-        : null;
+    if (!isFilled(body.registration_deadline)) {
+      return emptyFieldResponse("Registration deadline");
+    }
+    const newDeadline = body.registration_deadline;
     patch.registration_deadline = newDeadline;
 
     // registration_closed_at is the effective close time, defaulted to the
