@@ -7,11 +7,6 @@ import {
   nameForRecipient,
 } from "@/services/email/participant-recipients";
 
-interface ReviewedOkuRow {
-  oku_status: "none" | "pending" | "verified" | "rejected";
-  oku_rejection_reason: string | null;
-}
-
 export async function notifyOkuReviewed(userId: string): Promise<void> {
   try {
     const { data, error } = await supabaseAdmin
@@ -26,7 +21,7 @@ export async function notifyOkuReviewed(userId: string): Promise<void> {
       );
       return;
     }
-    const profile = data as unknown as ReviewedOkuRow;
+    const profile = data;
     if (profile.oku_status !== "verified" && profile.oku_status !== "rejected") {
       console.error(
         `User ${userId}: OKU review email requested for status ${profile.oku_status}`,

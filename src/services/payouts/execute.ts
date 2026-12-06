@@ -187,7 +187,7 @@ async function execute(payoutId: string): Promise<ExecutePayoutResult> {
     return "error";
   }
 
-  const payout = data as unknown as PayoutRow | null;
+  const payout = data;
   if (!payout) {
     console.warn(`Payout ${payoutId}: not found; not executed`);
     return "skipped";

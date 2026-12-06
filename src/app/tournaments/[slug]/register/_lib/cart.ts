@@ -82,15 +82,7 @@ export async function loadCartState(
       .order("id"),
   ]);
 
-  const lineRows = (lines ?? []) as unknown as {
-    checkout_attempt_id: string;
-    fee_tier: string | null;
-    gross_amount_cents: number;
-    registration: {
-      user_id: string | null;
-      participant: { first_name: string | null } | null;
-    } | null;
-  }[];
+  const lineRows = lines ?? [];
 
   const live = (
     (attempts ?? []) as {

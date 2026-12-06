@@ -217,11 +217,11 @@ export default async function AdminApplicationDetailPage({
     (documentRows ?? []).map(async (doc) => {
       const { data: signed } = await supabaseAdmin.storage
         .from("organization-documents")
-        .createSignedUrl(doc.storage_path as string, DOCUMENT_URL_TTL_SECONDS);
+        .createSignedUrl(doc.storage_path, DOCUMENT_URL_TTL_SECONDS);
       return {
-        id: doc.id as string,
-        doc_type: doc.doc_type as string,
-        original_filename: doc.original_filename as string | null,
+        id: doc.id,
+        doc_type: doc.doc_type,
+        original_filename: doc.original_filename,
         url: signed?.signedUrl ?? null,
       };
     }),
@@ -238,7 +238,7 @@ export default async function AdminApplicationDetailPage({
             bank_account: bankAccount,
             documents,
             history: historyRows ?? [],
-          } as unknown as ApplicationDetail
+          } as ApplicationDetail
         }
       />
     </div>

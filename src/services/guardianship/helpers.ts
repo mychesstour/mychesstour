@@ -63,7 +63,7 @@ export async function getHelperInvitationByToken(
   }
   if (!data) return null;
 
-  const row = data as unknown as HelperInvitationRow;
+  const row = data as HelperInvitationRow;
   return {
     id: row.id,
     email: row.email,
@@ -154,7 +154,7 @@ export async function loadHelpersOverview(
   if (error) return { ok: false, error };
 
   const invitations = (
-    (invitationsRes.data ?? []) as unknown as HelperInvitationRow[]
+    (invitationsRes.data ?? []) as HelperInvitationRow[]
   ).map((row) => ({
     id: row.id,
     email: row.email,
@@ -166,8 +166,8 @@ export async function loadHelpersOverview(
         : ("pending" as const),
   }));
 
-  const helperRows = (helpersRes.data ?? []) as unknown as GuardianshipRow[];
-  const helpingRows = (helpingRes.data ?? []) as unknown as GuardianshipRow[];
+  const helperRows = helpersRes.data ?? [];
+  const helpingRows = helpingRes.data ?? [];
   const actsForOthers = helpingRows.length > 0;
 
   return {

@@ -44,38 +44,6 @@ export interface AdminPayoutQueue {
   payouts: AdminPayout[];
 }
 
-interface Named {
-  id: string;
-  name: string;
-}
-
-interface RawBank {
-  bank_name: string;
-  account_number: string;
-  status: string;
-}
-
-interface RawPayout {
-  id: string;
-  kind: AdminPayout["kind"];
-  status: PayoutStatus;
-  approval: AdminPayout["approval"];
-  amount_cents: number;
-  settled_amount_cents: number | null;
-  failure_reason: string | null;
-  chip_receipt_url: string | null;
-  chip_send_instruction_id: number | null;
-  chip_send_limit_id: number | null;
-  requested_at: string;
-  processed_at: string | null;
-  organization_id: string;
-  recipient_organization_id: string;
-  tournament: Named | Named[] | null;
-  organizer: Named | Named[] | null;
-  recipient: Named | Named[] | null;
-  bank: RawBank | RawBank[] | null;
-}
-
 interface RawCandidate {
   tournament_id: string;
   tournament_name: string;
@@ -86,11 +54,6 @@ interface RawCandidate {
   available_cents: number;
   block_reason: string | null;
   recipient_problem: string | null;
-}
-
-function one<T>(value: T | T[] | null | undefined): T | null {
-  if (Array.isArray(value)) return value[0] ?? null;
-  return value ?? null;
 }
 
 const QUEUE_SIZE = 200;
@@ -118,9 +81,9 @@ export async function loadAdminPayoutQueue(): Promise<
   const error = payoutsRes.error ?? candidatesRes.error;
   if (error) return { data: null, error: error.message };
 
-  const payouts = ((payoutsRes.data ?? []) as unknown as RawPayout[]).map(
+  const payouts = ((payoutsRes.data ?? [])).map(
     (p): AdminPayout => {
-      const bank = one(p.bank);
+      const bank = p.bank;
       return {
         id: p.id,
         kind: p.kind,
@@ -135,9 +98,9 @@ export async function loadAdminPayoutQueue(): Promise<
         can_resend: canResend(p),
         requested_at: p.requested_at,
         processed_at: p.processed_at,
-        tournament: one(p.tournament),
-        organizer: one(p.organizer),
-        recipient: one(p.recipient),
+        tournament: p.tournament,
+        organizer: p.organizer,
+        recipient: p.recipient,
         is_beneficiary: p.recipient_organization_id !== p.organization_id,
         bank: bank
           ? {

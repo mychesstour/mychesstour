@@ -79,8 +79,7 @@ export async function authorizeTournamentManager(
     return err("FORBIDDEN", "Access denied", 403);
   }
 
-  const roleName = (membership as unknown as { roles: { name: string } }).roles
-    ?.name;
+  const roleName = membership.roles?.name;
   if (roleName !== "owner" && roleName !== "admin") {
     return err("FORBIDDEN", `Admin or owner role required to ${action}`, 403);
   }

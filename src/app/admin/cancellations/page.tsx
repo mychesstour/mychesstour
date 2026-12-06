@@ -28,7 +28,7 @@ interface TournamentRef {
 interface Requester {
   first_name: string;
   last_name: string;
-  email: string;
+  email: string | null;
 }
 
 export interface CancellationRequest {
@@ -47,31 +47,6 @@ export interface CancellationCounts {
   approved: number;
   rejected: number;
   total: number;
-}
-
-// PostgREST embeds a single-FK relation as an object, but the untyped client
-// widens it to `object | object[]`; collapse either shape to the first element.
-function one<T>(value: T | T[] | null | undefined): T | null {
-  if (Array.isArray(value)) return (value[0] as T) ?? null;
-  return value ?? null;
-}
-
-interface RawTournament {
-  id: string;
-  name: string;
-  start_date: string;
-  organization: Organization | Organization[] | null;
-}
-
-interface RawRow {
-  id: string;
-  reason: string;
-  status: RequestStatus;
-  rejection_reason: string | null;
-  created_at: string;
-  reviewed_at: string | null;
-  tournament: RawTournament | RawTournament[] | null;
-  requester: Requester | Requester[] | null;
 }
 
 export default async function AdminCancellationsPage() {
@@ -104,28 +79,7 @@ export default async function AdminCancellationsPage() {
     redirect("/");
   }
 
-  const requests: CancellationRequest[] = ((rows as RawRow[]) ?? []).map(
-    (r) => {
-      const t = one(r.tournament);
-      return {
-        id: r.id,
-        reason: r.reason,
-        status: r.status,
-        rejection_reason: r.rejection_reason,
-        created_at: r.created_at,
-        reviewed_at: r.reviewed_at,
-        tournament: t
-          ? {
-              id: t.id,
-              name: t.name,
-              start_date: t.start_date,
-              organization: one(t.organization),
-            }
-          : null,
-        requester: one(r.requester),
-      };
-    },
-  );
+  const requests: CancellationRequest[] = rows ?? [];
 
   const counts: CancellationCounts = {
     pending: requests.filter((r) => r.status === "pending").length,

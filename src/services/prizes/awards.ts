@@ -154,7 +154,7 @@ export async function listTournamentAwards(tournamentId: string): Promise<Awards
     .eq("tournament_id", tournamentId)
     .order("entered_at", { ascending: false });
   if (error) return { ok: false, error: { code: error.code, message: error.message } };
-  return toViews((data ?? []) as unknown as AwardRow[]);
+  return toViews((data ?? []));
 }
 
 export async function listAdminAwards(): Promise<AwardsResult> {
@@ -174,7 +174,7 @@ export async function listAdminAwards(): Promise<AwardsResult> {
   ]);
   const error = open.error ?? recent.error;
   if (error) return { ok: false, error: { code: error.code, message: error.message } };
-  return toViews([...(open.data ?? []), ...(recent.data ?? [])] as unknown as AwardRow[], {
+  return toViews([...(open.data ?? []), ...(recent.data ?? [])], {
     withHolderNames: true,
   });
 }
