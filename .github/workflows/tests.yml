@@ -75,3 +75,23 @@ jobs:
 
       - name: Run the SQL suites
         run: bash supabase/tests/run.sh
+
+      # The app's Supabase clients are typed from this file (#677), so it must
+      # match the migrations. Regenerate it with `npm run db:types` against a
+      # database built from supabase/migrations whenever a migration changes
+      # the public schema. Runs after the suites so a stale file doesn't hide
+      # their results; reads the schema the migrations built, before the seed
+      # or suites could matter, since neither changes it.
+      - name: Check src/services/supabase/database.types.ts is current
+        if: ${{ !cancelled() }}
+        run: |
+          supabase gen types typescript --local --schema public > "$RUNNER_TEMP/database.types.ts"
+          git diff --no-index --exit-code src/services/supabase/database.types.ts "$RUNNER_TEMP/database.types.ts"
+
+      - name: Upload the regenerated types
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: database-types
+          path: ${{ runner.temp }}/database.types.ts
+          if-no-files-found: ignore

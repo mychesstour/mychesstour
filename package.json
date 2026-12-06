@@ -12,7 +12,8 @@
     "dev:vinext": "vite dev --port 3001",
     "build:vinext": "vite build --mode staging",
     "start:vinext": "vite preview",
-    "deploy:vinext": "vinext-cloudflare deploy --env staging"
+    "deploy:vinext": "vinext-cloudflare deploy --env staging",
+    "db:types": "supabase gen types typescript --local --schema public > src/services/supabase/database.types.ts"
   },
   "dependencies": {
     "@octokit/rest": "^22.0.1",

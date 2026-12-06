@@ -1,4 +1,5 @@
 {
   "entry": ["src/app/**/page.tsx"],
-  "project": ["src/**/*.{ts,tsx}"]
+  "project": ["src/**/*.{ts,tsx}"],
+  "ignore": ["src/services/supabase/database.types.ts"]
 }
