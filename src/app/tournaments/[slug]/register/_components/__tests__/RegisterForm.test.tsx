@@ -1083,7 +1083,7 @@ describe("RegisterForm", () => {
         fireEvent.submit(container.querySelector("form")!);
       });
       const body = JSON.parse(mockFetch.mock.calls[0][1].body);
-      expect(body.fee_tier).toBe("early_bird");
+      expect(body.items).toEqual([{ fee_tier: "early_bird" }]);
     });
   });
 
@@ -1318,7 +1318,9 @@ describe("RegisterForm", () => {
         fireEvent.submit(container.querySelector("form")!);
       });
       const body = JSON.parse(mockFetch.mock.calls[0][1].body);
-      expect(body).toEqual({ fee_tier: "standard", participant_id: "dep-1" });
+      expect(body).toEqual({
+        items: [{ fee_tier: "standard", participant_id: "dep-1" }],
+      });
     });
 
     it("sends no participant_id when registering yourself", async () => {
@@ -1335,7 +1337,7 @@ describe("RegisterForm", () => {
         fireEvent.submit(container.querySelector("form")!);
       });
       const body = JSON.parse(mockFetch.mock.calls[0][1].body);
-      expect(body).toEqual({ fee_tier: "standard" });
+      expect(body).toEqual({ items: [{ fee_tier: "standard" }] });
     });
 
     it("completes the dependent's profile, not the guardian's", async () => {
@@ -1526,5 +1528,171 @@ describe("RegisterForm", () => {
         "Registration Submitted",
       );
     });
+  });
+});
+
+describe("RegisterForm for several players", () => {
+  const JUNIOR = [
+    { type: "junior", amount_cents: 1000, age_max: 12 },
+  ] as TournamentDetail["entry_fees"]["additional"];
+  const BREAKDOWN = {
+    standard: {
+      entry_cents: 3000,
+      processing_fee_cents: 300,
+      gross_cents: 3300,
+    },
+    junior: { entry_cents: 1000, processing_fee_cents: 100, gross_cents: 1100 },
+  };
+
+  function players(overrides: { liaUnavailable?: string | null } = {}) {
+    return [
+      {
+        id: "u1",
+        firstName: "You",
+        name: "Myself",
+        isSelf: true,
+        profile: MALE_PROFILE,
+        unavailable: null,
+      },
+      {
+        id: "kai",
+        firstName: "Kai",
+        name: "Kai Kid",
+        isSelf: false,
+        profile: YOUNG_PROFILE,
+        unavailable: null,
+      },
+      {
+        id: "lia",
+        firstName: "Lia",
+        name: "Lia Kid",
+        isSelf: false,
+        profile: YOUNG_PROFILE,
+        unavailable: overrides.liaUnavailable ?? null,
+      },
+    ];
+  }
+
+  function renderCart(
+    selected: string[] = ["u1", "kai"],
+    overrides: { liaUnavailable?: string | null } = {},
+  ) {
+    return render(
+      <RegisterForm
+        tournament={makeTournament(JUNIOR)}
+        userId="u1"
+        players={players(overrides)}
+        initialSelected={selected}
+        feeBreakdown={BREAKDOWN}
+      />,
+    );
+  }
+
+  it("lists who can play, with the ones who can't disabled", () => {
+    renderCart(["u1"], { liaUnavailable: "already registered" });
+    expect(screen.getByRole("checkbox", { name: /Myself/ })).toHaveProperty(
+      "checked",
+      true,
+    );
+    expect(screen.getByRole("checkbox", { name: /Kai Kid/ })).toHaveProperty(
+      "checked",
+      false,
+    );
+    const lia = screen.getByRole("checkbox", { name: /Lia Kid/ });
+    expect(lia).toHaveProperty("disabled", true);
+    expect(screen.getByText("(already registered)")).toBeDefined();
+  });
+
+  it("adds up everyone ticked into one total", () => {
+    renderCart();
+    expect(screen.getByText("Myself — Standard")).toBeDefined();
+    expect(screen.getByText("Kai Kid — Junior")).toBeDefined();
+    expect(screen.getByText("RM4.00")).toBeDefined();
+    expect(screen.getByText("RM44.00")).toBeDefined();
+  });
+
+  it("sends one checkout with every player and their tier", async () => {
+    mockFetch.mockResolvedValueOnce(makeSuccessFetch());
+    const { container } = renderCart();
+    await act(async () => {
+      fireEvent.submit(container.querySelector("form")!);
+    });
+    const body = JSON.parse(mockFetch.mock.calls[0][1].body);
+    expect(body).toEqual({
+      items: [
+        { fee_tier: "standard" },
+        { fee_tier: "junior", participant_id: "kai" },
+      ],
+    });
+  });
+
+  it("drops a player when they're unticked", async () => {
+    mockFetch.mockResolvedValueOnce(makeSuccessFetch());
+    const { container } = renderCart(["u1", "kai", "lia"]);
+    fireEvent.click(screen.getByRole("checkbox", { name: /Lia Kid/ }));
+    await act(async () => {
+      fireEvent.submit(container.querySelector("form")!);
+    });
+    const body = JSON.parse(mockFetch.mock.calls[0][1].body);
+    expect(
+      body.items.map((i: { participant_id?: string }) => i.participant_id),
+    ).toEqual([undefined, "kai"]);
+  });
+
+  it("lets an ineligible player be left out instead of dead-ending", () => {
+    render(
+      <RegisterForm
+        tournament={makeTournament(JUNIOR)}
+        userId="u1"
+        players={players()}
+        initialSelected={["u1", "kai"]}
+        restrictions={{ max_age: 12 } as never}
+        feeBreakdown={BREAKDOWN}
+      />,
+    );
+    const confirm = screen.getByRole("button", { name: "Confirm & Pay" });
+    expect(confirm).toHaveProperty("disabled", true);
+    fireEvent.click(
+      screen.getByRole("button", { name: "Leave yourself out and continue" }),
+    );
+    expect(screen.getByRole("checkbox", { name: /Myself/ })).toHaveProperty(
+      "checked",
+      false,
+    );
+    expect(
+      screen.getByRole("button", { name: "Confirm & Pay" }),
+    ).toHaveProperty("disabled", false);
+  });
+
+  it("shows the server's reason next to the player it's about", async () => {
+    mockFetch.mockResolvedValueOnce({
+      ok: false,
+      json: vi.fn().mockResolvedValue({
+        error: {
+          code: "CART_INVALID",
+          message: "Some of these players can't be registered",
+          items: [
+            {
+              participant_id: "kai",
+              code: "ALREADY_REGISTERED",
+              message: "Kai is already registered for this tournament",
+            },
+          ],
+        },
+      }),
+    });
+    const { container } = renderCart();
+    await act(async () => {
+      fireEvent.submit(container.querySelector("form")!);
+    });
+    expect(
+      screen.getByText("Kai is already registered for this tournament"),
+    ).toBeDefined();
+    expect(
+      screen.getByText("Some of these players can't be registered"),
+    ).toBeDefined();
+    expect(
+      screen.getByRole("button", { name: "Leave Kai out and continue" }),
+    ).toBeDefined();
   });
 });

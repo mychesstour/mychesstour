@@ -16,7 +16,7 @@ export interface RegisterParticipant {
   isSelf: boolean;
 }
 
-export interface ParticipantOption {
+interface ParticipantOption {
   id: string;
   label: string;
   isSelf: boolean;

@@ -18,6 +18,14 @@
 
 BEGIN;
 
+-- A registration payment is a line item on a checkout attempt (#506).
+CREATE FUNCTION pg_temp.new_attempt(p_tournament uuid, p_payer uuid, p_total integer)
+RETURNS uuid LANGUAGE sql AS $$
+  INSERT INTO checkout_attempts (tournament_id, payer_user_id, total_gross_cents, due_at)
+  VALUES (p_tournament, p_payer, p_total, now() + interval '10 minutes')
+  RETURNING id;
+$$;
+
 -- A tournament with a declared RM500 prize pool and one paid registration (net 10000).
 CREATE FUNCTION pg_temp.paid_tournament(p_org uuid, p_player uuid) RETURNS uuid
 LANGUAGE plpgsql AS $$
@@ -1062,9 +1070,11 @@ BEGIN
     VALUES (v_player, v_t, 'standard', 'confirmed', now()) RETURNING id INTO v_reg;
   INSERT INTO payments (
     type, tournament_id, registration_id, user_id, organization_id,
-    gross_amount_cents, platform_fee_cents, net_amount_cents, status, paid_at
+    gross_amount_cents, platform_fee_cents, net_amount_cents, status, paid_at,
+    checkout_attempt_id
   ) VALUES (
-    'registration', v_t, v_reg, v_player, p_org, 11000, 1000, 10000, 'paid', now()
+    'registration', v_t, v_reg, v_player, p_org, 11000, 1000, 10000, 'paid', now(),
+    pg_temp.new_attempt(v_t, v_player, 11000)
   ) RETURNING id INTO v_pay;
   UPDATE registrations SET current_payment_id = v_pay WHERE id = v_reg;
   RETURN v_t;

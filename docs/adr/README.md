@@ -54,3 +54,4 @@ old one `Superseded by NNNN`, and link both ways.
 | 0029 | [FIDE players come from the Lichess API](0029-fide-players-come-from-the-lichess-api.md)               | Accepted           |
 | 0030 | [Host on Cloudflare Workers with vinext](0030-host-on-cloudflare-workers-with-vinext.md)               | Proposed           |
 | 0031 | [Send email through Cloudflare Email Service](0031-send-email-through-cloudflare-email-service.md)     | Proposed           |
+| 0032 | [One checkout attempt per CHIP purchase](0032-one-checkout-attempt-per-chip-purchase.md)               | Accepted           |

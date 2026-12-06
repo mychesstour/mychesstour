@@ -669,14 +669,9 @@
       "count": 24
     }
   },
-  "src/app/api/v1/tournaments/[slug]/checkout/__tests__/route.test.ts": {
-    "local/no-comments": {
-      "count": 70
-    }
-  },
   "src/app/api/v1/tournaments/[slug]/checkout/route.ts": {
     "local/no-comments": {
-      "count": 84
+      "count": 13
     }
   },
   "src/app/api/v1/tournaments/[slug]/registrations/__tests__/validators.test.ts": {
@@ -699,14 +694,9 @@
       "count": 13
     }
   },
-  "src/app/api/v1/webhooks/chip/__tests__/route.test.ts": {
-    "local/no-comments": {
-      "count": 33
-    }
-  },
   "src/app/api/v1/webhooks/chip/route.ts": {
     "local/no-comments": {
-      "count": 65
+      "count": 41
     }
   },
   "src/app/api/v1/webhooks/github/route.ts": {
@@ -1259,21 +1249,6 @@
       "count": 4
     }
   },
-  "src/app/tournaments/[slug]/register/_components/PaymentInProgress.tsx": {
-    "local/no-comments": {
-      "count": 2
-    }
-  },
-  "src/app/tournaments/[slug]/register/_components/PaymentStatusView.tsx": {
-    "local/no-comments": {
-      "count": 2
-    }
-  },
-  "src/app/tournaments/[slug]/register/_components/RegisterForm.tsx": {
-    "local/no-comments": {
-      "count": 34
-    }
-  },
   "src/app/tournaments/[slug]/register/_components/RegisterFormSkeleton.tsx": {
     "local/no-comments": {
       "count": 5
@@ -1284,24 +1259,9 @@
       "count": 60
     }
   },
-  "src/app/tournaments/[slug]/register/_lib/__tests__/resolvePaymentState.test.ts": {
-    "local/no-comments": {
-      "count": 12
-    }
-  },
-  "src/app/tournaments/[slug]/register/_lib/resolvePaymentState.ts": {
-    "local/no-comments": {
-      "count": 24
-    }
-  },
   "src/app/tournaments/[slug]/register/failure/page.tsx": {
     "local/no-comments": {
       "count": 1
-    }
-  },
-  "src/app/tournaments/[slug]/register/page.tsx": {
-    "local/no-comments": {
-      "count": 11
     }
   },
   "src/app/tournaments/[slug]/register/success/page.tsx": {

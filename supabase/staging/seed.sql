@@ -100,6 +100,7 @@ DECLARE
   v_reg_at     timestamptz;
   v_settled_at timestamptz;
   new_pay_id   uuid;
+  new_att_id   uuid;
   n_confirmed  integer := 0;
   n_failed     integer := 0;
   n_expired    integer := 0;
@@ -1059,11 +1060,36 @@ BEGIN
         NULLIF(payer_user_ids[i], player_user_ids[i])
       ) RETURNING id INTO new_reg_id;
 
+      -- One checkout attempt per registration (#506): the CHIP purchase, its
+      -- link and its status live there, and the payment row is its line item.
+      INSERT INTO public.checkout_attempts (
+        tournament_id, payer_user_id, status, total_gross_cents, currency,
+        chip_purchase_id, payment_method, due_at, paid_at, created_at
+      ) VALUES (
+        v_t.id, payer_user_ids[i],
+        CASE reg_status
+          WHEN 'confirmed'      THEN 'paid'::payment_status
+          WHEN 'failed_payment' THEN 'failed'::payment_status
+          ELSE                       'pending'::payment_status
+        END,
+        v_amounts.gross_amount_cents,
+        'MYR',
+        -- Every attempt had a CHIP purchase created for it, paid or not.
+        'SEED-' || upper(substring(md5(new_reg_id::text), 1, 12)),
+        -- CHIP's transaction_data.payment_method values, as the webhook records them.
+        CASE WHEN reg_status = 'confirmed'
+          THEN (ARRAY['fpx_b2c','visa','mastercard','dnqr','fpx_b2c'])[(reg_idx % 5) + 1]
+        END,
+        v_reg_at + interval '10 minutes',
+        CASE WHEN reg_status = 'confirmed' THEN v_settled_at END,
+        v_reg_at
+      ) RETURNING id INTO new_att_id;
+
       INSERT INTO public.payments (
         type, tournament_id, registration_id, user_id, organization_id,
         gross_amount_cents, platform_fee_cents,
         organizer_commission_cents, player_commission_cents, net_amount_cents,
-        fee_tier, currency, payment_method, chip_transaction_id,
+        fee_tier, currency, payment_method, checkout_attempt_id,
         status, paid_at, created_at
       ) VALUES (
         'registration', v_t.id, new_reg_id, payer_user_ids[i], v_t.organization_id,
@@ -1072,12 +1098,10 @@ BEGIN
         v_amounts.net_amount_cents,
         v_tier,
         'MYR',
-        -- CHIP's transaction_data.payment_method values, as the webhook records them.
         CASE WHEN reg_status = 'confirmed'
           THEN (ARRAY['fpx_b2c','visa','mastercard','dnqr','fpx_b2c'])[(reg_idx % 5) + 1]
         END,
-        -- Every attempt had a CHIP purchase created for it, paid or not.
-        'SEED-' || upper(substring(md5(new_reg_id::text), 1, 12)),
+        new_att_id,
         CASE reg_status
           WHEN 'confirmed'      THEN 'paid'::payment_status
           WHEN 'failed_payment' THEN 'failed'::payment_status

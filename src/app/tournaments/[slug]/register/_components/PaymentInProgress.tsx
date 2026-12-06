@@ -5,12 +5,17 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { formatRmExact, toTitleCase } from "@/app/tournaments/utils";
 
-interface Props {
-  tournamentSlug: string;
+export interface InProgressLine {
+  name: string | null;
   feeTier: string;
   grossCents: number;
+}
+
+interface Props {
+  tournamentSlug: string;
+  lines: InProgressLine[];
+  totalCents: number;
   checkoutUrl: string;
-  /** When the seat hold lapses and the tier unlocks (ISO). */
   unlockAt: string;
 }
 
@@ -25,23 +30,20 @@ function formatCountdown(ms: number): string {
   return `${m}:${s.toString().padStart(2, "0")}`;
 }
 
-/**
- * Shown on the register page when the user has a still-live pending payment.
- * Resuming reuses the *same* CHIP link (no timer reset), and the fee tier is
- * locked until the hold lapses — so we surface a "Continue payment" action
- * instead of the tier form. Once the countdown ends we refresh so the page
- * reverts to the normal form (the registration has expired and any tier is
- * selectable again).
- */
+function money(cents: number): string {
+  return cents === 0 ? "Free" : formatRmExact(cents);
+}
+
 export default function PaymentInProgress({
   tournamentSlug,
-  feeTier,
-  grossCents,
+  lines,
+  totalCents,
   checkoutUrl,
   unlockAt,
 }: Props) {
   const router = useRouter();
   const [left, setLeft] = useState(() => remainingMs(unlockAt));
+  const several = lines.length > 1;
 
   useEffect(() => {
     const id = setInterval(() => {
@@ -63,30 +65,45 @@ export default function PaymentInProgress({
         </div>
         <h1 className="confirm-title">Payment in Progress</h1>
         <p className="confirm-body">
-          You have a payment in progress for this tournament. Continue with your
-          existing payment link to confirm your spot.
+          {several
+            ? "You have a payment in progress for these players. Continue with your existing payment link to confirm their spots."
+            : "You have a payment in progress for this tournament. Continue with your existing payment link to confirm your spot."}
         </p>
         <div className="session-info mt-2 text-left">
-          <div className="session-row">
-            <span className="session-key">Fee Tier</span>
-            <span className="session-val">{toTitleCase(feeTier)}</span>
-          </div>
+          {several ? (
+            lines.map((line, i) => (
+              <div key={`${line.name}-${i}`} className="session-row">
+                <span className="session-key">
+                  {line.name ?? "Player"} · {toTitleCase(line.feeTier)}
+                </span>
+                <span className="session-val">{money(line.grossCents)}</span>
+              </div>
+            ))
+          ) : (
+            <div className="session-row">
+              <span className="session-key">Fee Tier</span>
+              <span className="session-val">
+                {toTitleCase(lines[0]?.feeTier ?? "standard")}
+              </span>
+            </div>
+          )}
           <div className="session-row">
             <span className="session-key">Total</span>
-            <span className="session-val">
-              {grossCents === 0 ? "Free" : formatRmExact(grossCents)}
-            </span>
+            <span className="session-val">{money(totalCents)}</span>
           </div>
           <div className="session-row">
-            <span className="session-key">Tier locked for</span>
+            <span className="session-key">
+              {several ? "Locked for" : "Tier locked for"}
+            </span>
             <span className="session-val font-mono">
               {formatCountdown(left)}
             </span>
           </div>
         </div>
         <p className="confirm-body mt-2 text-xs">
-          To choose a different fee tier, let this payment window expire — the
-          page will refresh when the timer ends.
+          {several
+            ? "To change who's playing or their fees, let this payment window expire — the page will refresh when the timer ends."
+            : "To choose a different fee tier, let this payment window expire — the page will refresh when the timer ends."}
         </p>
         <a
           href={checkoutUrl}

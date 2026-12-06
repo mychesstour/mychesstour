@@ -49,9 +49,58 @@ type RegistrationRow = {
   status: string;
   registered_at: string;
   confirmed_at: string | null;
+  current_payment_id: string | null;
   tournaments: TournamentRow;
   refunds: RefundRow[] | null;
 };
+
+async function paidTogether(
+  rows: RegistrationRow[],
+  callerId: string,
+  dependentNames: Map<string, string>,
+): Promise<Map<string, string[]>> {
+  const paymentIds = rows
+    .map((r) => r.current_payment_id)
+    .filter((id): id is string => !!id);
+  if (paymentIds.length === 0) return new Map();
+
+  const { data } = await supabaseAdmin
+    .from("payments")
+    .select("id, checkout_attempt_id")
+    .in("id", paymentIds);
+  const attemptOf = new Map(
+    ((data ?? []) as { id: string; checkout_attempt_id: string | null }[])
+      .filter((p) => p.checkout_attempt_id)
+      .map((p) => [p.id, p.checkout_attempt_id as string]),
+  );
+
+  const byAttempt = new Map<string, RegistrationRow[]>();
+  for (const row of rows) {
+    const attempt = row.current_payment_id
+      ? attemptOf.get(row.current_payment_id)
+      : undefined;
+    if (!attempt) continue;
+    byAttempt.set(attempt, [...(byAttempt.get(attempt) ?? []), row]);
+  }
+
+  const result = new Map<string, string[]>();
+  for (const group of byAttempt.values()) {
+    if (group.length < 2) continue;
+    for (const row of group) {
+      result.set(
+        row.id,
+        group
+          .filter((other) => other.id !== row.id)
+          .map((other) =>
+            other.user_id === callerId
+              ? "you"
+              : (dependentNames.get(other.user_id) ?? "another player"),
+          ),
+      );
+    }
+  }
+  return result;
+}
 
 async function handleGet(request: NextRequest): Promise<NextResponse> {
   const claims = await getAuthClaims();
@@ -146,7 +195,7 @@ async function handleGet(request: NextRequest): Promise<NextResponse> {
   let query = supabaseAdmin
     .from("registrations")
     .select(
-      `id, user_id, fee_tier, status, registered_at, confirmed_at,
+      `id, user_id, fee_tier, status, registered_at, confirmed_at, current_payment_id,
       tournaments!inner (
         id, slug, name, start_date, end_date, timezone, venue_name, venue_state, format, time_control, entry_fees, status
       ),
@@ -173,6 +222,7 @@ async function handleGet(request: NextRequest): Promise<NextResponse> {
   }
 
   const rows = (data ?? []) as unknown as RegistrationRow[];
+  const paidWith = await paidTogether(rows, claims.id, dependentNames);
 
   const formatted = rows.map((row) => {
     const fees = row.tournaments.entry_fees;
@@ -217,6 +267,7 @@ async function handleGet(request: NextRequest): Promise<NextResponse> {
       status: row.status,
       registered_at: row.registered_at,
       confirmed_at: row.confirmed_at,
+      paid_with: paidWith.get(row.id) ?? [],
       refund: refund
         ? {
             state: refundState(refund),

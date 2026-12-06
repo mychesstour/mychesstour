@@ -58,6 +58,8 @@ DECLARE
     'cancel_account_claim',
     'link_claimed_account',
     'settle_registration_payment',
+    'start_checkout',
+    'settle_checkout_attempt',
     'expire_stale_pending_payments',
     'list_unfired_cancellation_refunds',
     'settle_refund',

@@ -12,6 +12,11 @@ import {
 } from "@/lib/tournaments/cache-tags";
 import { notifyRegistrationConfirmed } from "@/services/registrations/notify";
 import {
+  findCheckoutAttempt,
+  settleCheckoutAttempt,
+} from "@/services/checkout/settle";
+import { findRefundForPurchase } from "@/services/refunds/correlate";
+import {
   notifyRefundSettlement,
   type SettleRefundResult,
 } from "@/services/refunds/notify";
@@ -30,9 +35,6 @@ import { withAuditContext } from "@/services/supabase/audit-context";
 // Needs the Node.js runtime for `crypto` and access to the raw request body.
 export const runtime = "nodejs";
 
-// CHIP delivers the Purchase object. `id` is the CHIP purchase id we stored as
-// payments.chip_transaction_id; `reference` is our payments.id (set as the
-// purchase `reference`). Webhook deliveries also include `event_type`.
 interface ChipCallbackPayload {
   id?: string;
   reference?: string;
@@ -49,6 +51,7 @@ interface ChipCallbackPayload {
   // we parse it defensively (object with id, bare id, or URL) — see
   // extractRelatedPurchaseId.
   related_to?: { id?: string } | string | null;
+  amount?: number;
 }
 
 // Extracts the original purchase id from a `payment.refunded` payload's
@@ -100,49 +103,25 @@ async function handleRefundEvent(
     return ack();
   }
 
-  // original purchase id → the paid registration payment → its registration.
-  const { data: regPayment, error: regErr } = await supabaseAdmin
-    .from("payments")
-    .select("registration_id")
-    .eq("chip_transaction_id", originalPurchaseId)
-    .eq("type", "registration")
-    .maybeSingle();
-  if (regErr) {
+  const match = await findRefundForPurchase(
+    originalPurchaseId,
+    paid ? (payload.id ?? null) : null,
+    payload.amount ?? null,
+  );
+  if ("error" in match) {
     return internalErrorResponse(
-      `CHIP webhook: failed to look up the registration payment for refunded purchase ${originalPurchaseId}; asking CHIP to redeliver`,
-      regErr,
+      `CHIP webhook: failed to look up the refund for refunded purchase ${originalPurchaseId}; asking CHIP to redeliver`,
+      match.error,
     );
   }
-  if (!regPayment?.registration_id) {
-    console.warn("CHIP webhook: refund event, no matching registration payment", {
+  if (!match.refundId) {
+    console.warn("CHIP webhook: refund event, no matching refund row", {
       originalPurchaseId,
       event: payload.event_type,
     });
     return ack();
   }
-
-  // → the live (non-rejected) refund row for that registration.
-  const { data: refund, error: refundErr } = await supabaseAdmin
-    .from("refunds")
-    .select("id")
-    .eq("registration_id", regPayment.registration_id)
-    .neq("status", "rejected")
-    .maybeSingle();
-  if (refundErr) {
-    return internalErrorResponse(
-      `CHIP webhook: failed to look up the refund for registration ${regPayment.registration_id}; asking CHIP to redeliver`,
-      refundErr,
-    );
-  }
-  if (!refund?.id) {
-    // No pending refund row — e.g. a refund issued out-of-band from CHIP's
-    // dashboard. Ack and surface for ops rather than fabricate a refund.
-    console.warn("CHIP webhook: refund event, no matching refund row", {
-      registrationId: regPayment.registration_id,
-      event: payload.event_type,
-    });
-    return ack();
-  }
+  const refund = { id: match.refundId };
 
   // On success the refund Payment id (payload.id) is the CHIP refund id; a failure
   // event has none.
@@ -256,7 +235,7 @@ async function handlePost(request: NextRequest): Promise<NextResponse> {
 
   // A sponsor paying into a platform-distributed prize pool (#523) uses this
   // same webhook. Its purchase is a prize_fundings row, not a registration
-  // payment, and must never reach settle_registration_payment: routed out
+  // payment, and must never reach settle_checkout_attempt: routed out
   // first, the way refunds are.
   const funding = await findPrizeFundingForPurchase(purchaseId, reference);
   if ("error" in funding) {
@@ -288,107 +267,55 @@ async function handlePost(request: NextRequest): Promise<NextResponse> {
     return ack();
   }
 
-  // Correlate on the CHIP purchase id (stored as chip_transaction_id), which is
-  // always set after checkout; fall back to our reference (payments.id).
-  let payment: { id: string; chip_transaction_id: string | null } | null = null;
-  if (purchaseId) {
-    const { data, error } = await supabaseAdmin
-      .from("payments")
-      .select("id, chip_transaction_id")
-      .eq("chip_transaction_id", purchaseId)
-      .maybeSingle();
-    if (error) {
-      // Transient DB error — return 5xx so CHIP retries delivery.
-      return internalErrorResponse(
-        `CHIP webhook: failed to look up payment for purchase ${purchaseId}; asking CHIP to redeliver`,
-        error,
-      );
-    }
-    payment = data;
+  const found = await findCheckoutAttempt(purchaseId, reference);
+  if ("error" in found) {
+    return internalErrorResponse(
+      `CHIP webhook: failed to look up the checkout attempt for purchase ${purchaseId ?? reference}; asking CHIP to redeliver`,
+      found.error,
+    );
   }
-
-  if (!payment && reference) {
-    const { data, error } = await supabaseAdmin
-      .from("payments")
-      .select("id, chip_transaction_id")
-      .eq("id", reference)
-      .maybeSingle();
-    if (error) {
-      return internalErrorResponse(
-        `CHIP webhook: failed to look up payment ${reference}; asking CHIP to redeliver`,
-        error,
-      );
-    }
-    // Each attempt is its own immutable payment row whose id is its `reference`,
-    // and settlement only terminalizes the registration for its *current*
-    // attempt — so settling a superseded attempt here is a harmless no-op on the
-    // registration. No stale-purchase guard needed.
-    payment = data;
-  }
-
-  if (!payment) {
-    console.warn("CHIP webhook: no matching payment", {
+  const attempt = found.attempt;
+  if (!attempt) {
+    console.warn("CHIP webhook: no matching checkout attempt", {
       purchaseId,
       reference,
     });
-    return NextResponse.json({ data: { received: true } }, { status: 200 });
+    return ack();
   }
 
-  const { data: settled, error: rpcErr } = await supabaseAdmin.rpc(
-    "settle_registration_payment",
-    {
-      p_payment_id: payment.id,
-      p_paid: paid,
-      p_amount_cents: payload.purchase?.total ?? null,
-      p_payment_method: payload.transaction_data?.payment_method ?? null,
-    },
-  );
-
-  if (rpcErr) {
+  const settled = await settleCheckoutAttempt({
+    attemptId: attempt.id,
+    paid,
+    amountCents: payload.purchase?.total ?? null,
+    paymentMethod: payload.transaction_data?.payment_method ?? null,
+  });
+  if ("error" in settled) {
     return internalErrorResponse(
-      `CHIP webhook: settle_registration_payment failed for payment ${payment.id} (${paid ? "paid" : "failed"}); asking CHIP to redeliver`,
-      rpcErr,
+      `CHIP webhook: settle_checkout_attempt failed for attempt ${attempt.id} (${paid ? "paid" : "failed"}); asking CHIP to redeliver`,
+      settled.error,
     );
   }
+  const result = settled.result;
 
-  const result = settled as {
-    amount_mismatch?: boolean;
-    registration_id?: string;
-    newly_confirmed?: boolean;
-  } | null;
-
-  if (result?.amount_mismatch) {
-    // Paid amount didn't match the recorded total — left pending for manual
-    // reconciliation. Ack so CHIP stops retrying; surface loudly for ops.
-    console.error("CHIP webhook: amount mismatch, payment left pending", {
-      paymentId: payment.id,
+  if (result.amount_mismatch) {
+    console.error("CHIP webhook: amount mismatch, checkout left pending", {
+      checkoutAttemptId: attempt.id,
       purchaseId,
       paidAmount: payload.purchase?.total,
     });
-  } else if (paid && result?.registration_id) {
-    // A paid settlement moves the registration to `confirmed`, which is the only
-    // transition that changes the (confirmed-only) capacity shown on the public
-    // pages. This webhook is the authoritative settlement path (CHIP retries on
-    // failure), so it's where we broadcast the cache invalidation. Resolve the
-    // tournament slug from the settled registration to target its detail tag.
-    const { data: reg } = await supabaseAdmin
-      .from("registrations")
-      .select("tournaments(slug)")
-      .eq("id", result.registration_id)
+  } else if (paid) {
+    const { data: tournament } = await supabaseAdmin
+      .from("tournaments")
+      .select("slug")
+      .eq("id", attempt.tournament_id)
       .maybeSingle();
-    const tRaw = (
-      reg as { tournaments?: { slug: string } | { slug: string }[] } | null
-    )?.tournaments;
-    const slug = Array.isArray(tRaw) ? tRaw[0]?.slug : tRaw?.slug;
 
     revalidateTag(TOURNAMENTS_LIST_TAG, PURGE_PROFILE);
-    if (slug) revalidateTag(tournamentTag(slug), PURGE_PROFILE);
+    if (tournament?.slug) {
+      revalidateTag(tournamentTag(tournament.slug), PURGE_PROFILE);
+    }
 
-    // Only the settle that confirmed the registration reports it, so a retried
-    // webhook or the success page's reconcile can't email the player twice.
-    // Sent after the 200, since settlement has already committed. Never throws.
-    if (result.newly_confirmed) {
-      const registrationId = result.registration_id;
+    for (const registrationId of result.newly_confirmed) {
       afterResponse(() => notifyRegistrationConfirmed(registrationId));
     }
   }

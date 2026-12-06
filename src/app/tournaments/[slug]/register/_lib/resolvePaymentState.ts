@@ -9,6 +9,11 @@ import type { RegistrationRow } from "../types";
 import { notifyRegistrationConfirmed } from "@/services/registrations/notify";
 import { afterResponse } from "@/lib/http/after-response";
 import { runWithAuditContext } from "@/services/supabase/audit-context";
+import {
+  getCheckoutAttempt,
+  settleCheckoutAttempt,
+  type CheckoutAttemptRow,
+} from "@/services/checkout/settle";
 
 export type PaymentState = "confirmed" | "pending" | "failed" | "none";
 
@@ -17,49 +22,84 @@ export interface ResolvedPayment {
   registration: RegistrationRow | null;
 }
 
-function isExpired(registeredAt: string): boolean {
+export interface ResolvedCheckout {
+  state: PaymentState;
+  tournamentId: string | null;
+  registrations: RegistrationRow[];
+}
+
+type Reconciled = "paid" | "failed" | "pending" | "unsettled";
+
+const REGISTRATION_COLUMNS =
+  "id, user_id, tournament_id, fee_tier, status, registered_at, confirmed_at, cancelled_at, cancellation_reason, current_payment_id";
+
+function isPastHold(since: string): boolean {
   return (
-    Date.now() - new Date(registeredAt).getTime() >
-    PAYMENT_TIMEOUT_MINUTES * 60_000
+    Date.now() - new Date(since).getTime() > PAYMENT_TIMEOUT_MINUTES * 60_000
   );
 }
 
-/**
- * Terminalizes a still-pending registration whose payment window has lapsed.
- * The DB function re-checks the TTL + status, so it's authoritative: if it
- * expired nothing (e.g. a concurrent confirm), we stay pending rather than
- * wrongly reporting a failure. It leaves the payment row pending so a late
- * `paid` webhook can still rescue the registration; the CHIP `due` already made
- * the link unpayable, so no cancel is needed here.
- */
-async function expireIfStale(reg: RegistrationRow): Promise<ResolvedPayment> {
-  const { data } = await supabaseAdmin.rpc("expire_stale_pending_payments", {
-    p_ttl: PAYMENT_TIMEOUT_INTERVAL,
-    p_registration_id: reg.id,
-  });
+async function reconcileAttempt(
+  attempt: CheckoutAttemptRow,
+): Promise<Reconciled> {
+  if (!attempt.chip_purchase_id) return "unsettled";
+  try {
+    const purchase = await getChipPurchase(attempt.chip_purchase_id);
+    const outcome = chipOutcome(purchase.status);
+    const amountCents = purchase.purchase?.total ?? null;
 
-  if (!Array.isArray(data) || data.length === 0) {
-    return { state: "pending", registration: reg };
+    if (outcome === "pending") return "pending";
+    if (outcome === "failed") {
+      if (attempt.status === "pending") {
+        await settleCheckoutAttempt({
+          attemptId: attempt.id,
+          paid: false,
+          amountCents,
+        });
+      }
+      return "failed";
+    }
+
+    const settled = await settleCheckoutAttempt({
+      attemptId: attempt.id,
+      paid: true,
+      amountCents,
+      paymentMethod: purchase.transaction_data?.payment_method ?? null,
+    });
+    if ("error" in settled || settled.result.amount_mismatch) {
+      return "unsettled";
+    }
+    for (const registrationId of settled.result.newly_confirmed) {
+      afterResponse(() => notifyRegistrationConfirmed(registrationId));
+    }
+    return "paid";
+  } catch {
+    return "unsettled";
   }
-
-  return {
-    state: "failed",
-    registration: { ...reg, status: "cancelled_payment" },
-  };
 }
 
-/**
- * Determines the true payment state for a user's registration in a tournament.
- *
- * The CHIP browser redirect to the success/failure pages can land before the
- * webhook has processed, so a `pending_payment` registration is reconciled
- * against CHIP (via getChipPurchase) and settled idempotently through the same
- * RPC the webhook uses. Network/CHIP errors degrade gracefully to "pending".
- *
- * Runs on a page render rather than in a route handler, so it opens its own
- * audit scope (#470): whatever it settles or expires is attributed to the
- * player whose return page this is.
- */
+async function expireIfStale(registrationId: string): Promise<boolean> {
+  const { data } = await supabaseAdmin.rpc("expire_stale_pending_payments", {
+    p_ttl: PAYMENT_TIMEOUT_INTERVAL,
+    p_registration_id: registrationId,
+  });
+  return Array.isArray(data) && data.length > 0;
+}
+
+async function attemptOfPayment(
+  paymentId: string | null,
+): Promise<CheckoutAttemptRow | null> {
+  if (!paymentId) return null;
+  const { data: payment } = await supabaseAdmin
+    .from("payments")
+    .select("checkout_attempt_id")
+    .eq("id", paymentId)
+    .maybeSingle();
+  const attemptId = (payment as { checkout_attempt_id: string | null } | null)
+    ?.checkout_attempt_id;
+  return attemptId ? getCheckoutAttempt(attemptId) : null;
+}
+
 export function resolvePaymentState(
   tournamentId: string,
   userId: string,
@@ -67,138 +107,134 @@ export function resolvePaymentState(
 ): Promise<ResolvedPayment> {
   return runWithAuditContext(
     "registration.payment-return",
-    () => resolvePaymentStateInScope(tournamentId, userId),
+    () => resolveRegistrationInScope(tournamentId, userId),
     actorId,
   );
 }
 
-async function resolvePaymentStateInScope(
+async function resolveRegistrationInScope(
   tournamentId: string,
   userId: string,
 ): Promise<ResolvedPayment> {
-  const { data: registration } = await supabaseAdmin
+  const { data } = await supabaseAdmin
     .from("registrations")
-    .select(
-      "id, user_id, tournament_id, fee_tier, status, registered_at, confirmed_at, cancelled_at, cancellation_reason, current_payment_id",
-    )
+    .select(REGISTRATION_COLUMNS)
     .eq("user_id", userId)
     .eq("tournament_id", tournamentId)
     .maybeSingle();
 
-  if (!registration) {
-    return { state: "none", registration: null };
-  }
-
-  const reg = registration as RegistrationRow;
-  const currentPaymentId = (
-    registration as { current_payment_id: string | null }
-  ).current_payment_id;
+  if (!data) return { state: "none", registration: null };
+  const reg = data as RegistrationRow & { current_payment_id: string | null };
 
   if (reg.status === "confirmed") {
     return { state: "confirmed", registration: reg };
   }
   if (reg.status !== "pending_payment" && reg.status !== "failed_payment") {
-    // cancelled_payment / forfeited — nothing actionable on these pages.
     return { state: "none", registration: reg };
   }
 
-  // Reconcile the *current* attempt with CHIP so the page is authoritative even
-  // if the webhook hasn't arrived. We do this for `failed_payment` too: a payer
-  // can retry on the *same* CHIP purchase after a decline, and settle now treats
-  // a matching `paid` as authoritative over the failed row — so a retry-success
-  // should surface here as `confirmed` rather than a stale `failed`. A failed row
-  // is otherwise terminal on this page (no expiry, no pending fallback).
-  const isTerminalFailed = reg.status === "failed_payment";
+  const wasFailed = reg.status === "failed_payment";
+  const attempt = await attemptOfPayment(reg.current_payment_id);
+  const outcome = attempt ? await reconcileAttempt(attempt) : "unsettled";
 
-  const { data: payment } = currentPaymentId
-    ? await supabaseAdmin
-        .from("payments")
-        .select("id, status, chip_transaction_id")
-        .eq("id", currentPaymentId)
-        .maybeSingle()
-    : { data: null };
-
-  if (!payment?.chip_transaction_id) {
-    if (isTerminalFailed) return { state: "failed", registration: reg };
-    if (isExpired(reg.registered_at)) {
-      return expireIfStale(reg);
-    }
-    return { state: "pending", registration: reg };
-  }
-
-  try {
-    const chipPurchase = await getChipPurchase(payment.chip_transaction_id);
-    const outcome = chipOutcome(chipPurchase.status);
-    // Read defensively despite the interface marking these required — this is
-    // untrusted network JSON and settle_registration_payment accepts null for
-    // both params.
-    const amountCents = chipPurchase.purchase?.total ?? null;
-
-    if (outcome !== "paid") {
-      // Not cleared. A failed row stays failed; a pending row either expires
-      // (past the window) or settles to failed on a terminal CHIP failure.
-      if (isTerminalFailed) return { state: "failed", registration: reg };
-      if (outcome === "pending") {
-        // CHIP reconcile ran first, so a late payment was already caught above.
-        // Still non-terminal and past the window → expire.
-        if (isExpired(reg.registered_at)) {
-          return expireIfStale(reg);
-        }
-        return { state: "pending", registration: reg };
-      }
-      // outcome === "failed": terminalize the pending registration.
-      await supabaseAdmin.rpc("settle_registration_payment", {
-        p_payment_id: payment.id,
-        p_paid: false,
-        p_amount_cents: amountCents,
-      });
-      return {
-        state: "failed",
-        registration: { ...reg, status: "failed_payment" },
-      };
-    }
-
-    // CHIP reports paid — settle authoritatively (rescues a failed row too).
-    const { data: settled } = await supabaseAdmin.rpc(
-      "settle_registration_payment",
-      {
-        p_payment_id: payment.id,
-        p_paid: true,
-        p_amount_cents: amountCents,
-        p_payment_method: chipPurchase.transaction_data?.payment_method ?? null,
-      },
-    );
-
-    const result = settled as {
-      amount_mismatch?: boolean;
-      newly_confirmed?: boolean;
-    } | null;
-
-    // The amount CHIP charged didn't match what we recorded — settlement left
-    // the payment as-is for manual reconciliation, so don't claim success.
-    if (result?.amount_mismatch) {
-      return {
-        state: isTerminalFailed ? "failed" : "pending",
-        registration: reg,
-      };
-    }
-
-    // This reconcile beat the webhook to the confirmation, so the email is ours
-    // to send (the webhook's settle will then report nothing new). Sent once the
-    // page has rendered, so the player isn't kept waiting for it. Never throws.
-    if (result?.newly_confirmed) {
-      afterResponse(() => notifyRegistrationConfirmed(reg.id));
-    }
-
+  if (outcome === "paid") {
     return {
       state: "confirmed",
       registration: { ...reg, status: "confirmed" },
     };
-  } catch {
-    // Reconcile failed (CHIP/network) — reflect the pre-existing state.
+  }
+  if (wasFailed) return { state: "failed", registration: reg };
+  if (outcome === "failed") {
     return {
-      state: isTerminalFailed ? "failed" : "pending",
-      registration: reg,
+      state: "failed",
+      registration: { ...reg, status: "failed_payment" },
     };
   }
+  if (
+    (outcome === "pending" || !attempt?.chip_purchase_id) &&
+    isPastHold(reg.registered_at) &&
+    (await expireIfStale(reg.id))
+  ) {
+    return {
+      state: "failed",
+      registration: { ...reg, status: "cancelled_payment" },
+    };
+  }
+  return { state: "pending", registration: reg };
+}
+
+export function resolveCheckoutState(
+  attemptId: string,
+  actorId: string,
+): Promise<ResolvedCheckout> {
+  return runWithAuditContext(
+    "registration.payment-return",
+    () => resolveCheckoutInScope(attemptId, actorId),
+    actorId,
+  );
+}
+
+async function registrationsOf(attemptId: string): Promise<RegistrationRow[]> {
+  const { data: lines } = await supabaseAdmin
+    .from("payments")
+    .select("id, registration_id")
+    .eq("checkout_attempt_id", attemptId)
+    .order("id");
+  const ids = ((lines ?? []) as { registration_id: string }[]).map(
+    (l) => l.registration_id,
+  );
+  if (ids.length === 0) return [];
+  const { data } = await supabaseAdmin
+    .from("registrations")
+    .select(REGISTRATION_COLUMNS)
+    .in("id", ids);
+  const byId = new Map(
+    ((data ?? []) as RegistrationRow[]).map((r) => [r.id, r]),
+  );
+  return ids.map((id) => byId.get(id)).filter((r): r is RegistrationRow => !!r);
+}
+
+async function resolveCheckoutInScope(
+  attemptId: string,
+  actorId: string,
+): Promise<ResolvedCheckout> {
+  const attempt = await getCheckoutAttempt(attemptId);
+  if (!attempt || attempt.payer_user_id !== actorId) {
+    return { state: "none", tournamentId: null, registrations: [] };
+  }
+
+  const outcome =
+    attempt.status === "paid" ? "paid" : await reconcileAttempt(attempt);
+
+  let state: PaymentState = "pending";
+  if (outcome === "paid") {
+    state = "confirmed";
+  } else if (outcome === "failed" || attempt.status === "failed") {
+    state = "failed";
+  } else if (outcome === "pending" || !attempt.chip_purchase_id) {
+    const held = (await registrationsOf(attemptId)).find(
+      (r) => r.status === "pending_payment",
+    );
+    if (
+      held &&
+      isPastHold(held.registered_at) &&
+      (await expireIfStale(held.id))
+    ) {
+      state = "failed";
+    }
+  }
+
+  const registrations = await registrationsOf(attemptId);
+  if (
+    state === "pending" &&
+    !registrations.some((r) => r.status === "pending_payment")
+  ) {
+    state =
+      registrations.length > 0 &&
+      registrations.every((r) => r.status === "confirmed")
+        ? "confirmed"
+        : "failed";
+  }
+
+  return { state, tournamentId: attempt.tournament_id, registrations };
 }

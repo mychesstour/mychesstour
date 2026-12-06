@@ -199,6 +199,51 @@ describe("GET /api/v1/me/registrations", () => {
       });
     });
 
+    it("names who each registration was paid for with in one checkout", async () => {
+      setQueryResult([
+        makeRegistration({
+          id: "own",
+          user_id: appIdFor(AUTHENTICATED_USER.id),
+          current_payment_id: "pay-own",
+        }),
+        makeRegistration({
+          id: "theirs",
+          user_id: DEPENDENT_ID,
+          current_payment_id: "pay-theirs",
+        }),
+        makeRegistration({
+          id: "alone",
+          user_id: DEPENDENT_ID,
+          current_payment_id: "pay-alone",
+        }),
+      ]);
+      const payments = {
+        select: vi.fn(() => payments),
+        in: vi.fn(() =>
+          Promise.resolve({
+            data: [
+              { id: "pay-own", checkout_attempt_id: "cart-1" },
+              { id: "pay-theirs", checkout_attempt_id: "cart-1" },
+              { id: "pay-alone", checkout_attempt_id: "cart-2" },
+            ],
+            error: null,
+          }),
+        ),
+      };
+      mockFrom.mockImplementation(((table: string) =>
+        table === "payments" ? payments : mockRegistrationsBuilder) as never);
+
+      const res = await GET(makeRequest());
+      const json = await res.json();
+      const byId = Object.fromEntries(
+        json.data.map((r: { id: string; paid_with: string[] }) => [r.id, r.paid_with]),
+      );
+      mockFrom.mockImplementation(() => mockRegistrationsBuilder);
+
+      expect(payments.in).toHaveBeenCalledWith("id", ["pay-own", "pay-theirs", "pay-alone"]);
+      expect(byId).toEqual({ own: ["Aina Rahman"], theirs: ["you"], alone: [] });
+    });
+
     it("returns 500 when the dependents can't be loaded", async () => {
       mockListDependents.mockResolvedValue({ ok: false, error: { message: "boom" } });
       vi.spyOn(console, "error").mockImplementation(() => {});

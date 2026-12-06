@@ -2,49 +2,63 @@ import Link from "next/link";
 import type { RegistrationRow } from "../types";
 import { toTitleCase } from "@/app/tournaments/utils";
 
-export type PendingRegistration = Pick<RegistrationRow, "id" | "fee_tier">;
+export type PendingRegistration = Pick<RegistrationRow, "id" | "fee_tier"> & {
+  name?: string | null;
+};
 
 interface Props {
-  registration: PendingRegistration;
+  registrations: PendingRegistration[];
   tournamentSlug: string;
 }
 
 export default function RegistrationPending({
-  registration,
+  registrations,
   tournamentSlug,
 }: Props) {
+  const several = registrations.length > 1;
   return (
-    <div className="max-w-lg mx-auto">
-      <div className="card card--featured p-8 flex flex-col text-center">
+    <div className="mx-auto max-w-lg">
+      <div className="card card--featured flex flex-col p-8 text-center">
         <div className="confirm-icon" aria-hidden="true">
           ♟
         </div>
         <h1 className="confirm-title">Registration Submitted</h1>
         <p className="confirm-body">
-          Your spot is reserved. Your registration is pending payment
-          confirmation.
+          {several
+            ? "Their spots are reserved. These registrations are pending payment confirmation."
+            : "Your spot is reserved. Your registration is pending payment confirmation."}
         </p>
-        <div className="session-info text-left mt-2">
-          <div className="session-row">
-            <span className="session-key">Reference</span>
-            <span className="session-val font-mono text-xs">
-              {registration.id}
-            </span>
+        {registrations.map((registration) => (
+          <div key={registration.id} className="session-info mt-2 text-left">
+            {registration.name && (
+              <div className="session-row">
+                <span className="session-key">Player</span>
+                <span className="session-val">{registration.name}</span>
+              </div>
+            )}
+            <div className="session-row">
+              <span className="session-key">Reference</span>
+              <span className="session-val font-mono text-xs">
+                {registration.id}
+              </span>
+            </div>
+            <div className="session-row">
+              <span className="session-key">Fee Tier</span>
+              <span className="session-val">
+                {toTitleCase(registration.fee_tier)}
+              </span>
+            </div>
+            <div className="session-row">
+              <span className="session-key">Status</span>
+              <span className="session-val text-amber-400">
+                Pending Payment
+              </span>
+            </div>
           </div>
-          <div className="session-row">
-            <span className="session-key">Fee Tier</span>
-            <span className="session-val">
-              {toTitleCase(registration.fee_tier)}
-            </span>
-          </div>
-          <div className="session-row">
-            <span className="session-key">Status</span>
-            <span className="session-val text-amber-400">Pending Payment</span>
-          </div>
-        </div>
+        ))}
         <Link
           href={`/tournaments/${tournamentSlug}`}
-          className="btn-secondary rounded-md text-center mt-2"
+          className="btn-secondary mt-2 rounded-md text-center"
         >
           Back to Tournament
         </Link>

@@ -34,6 +34,7 @@ function registration(
     status: "confirmed",
     registered_at: "2026-02-22T12:00:00Z",
     confirmed_at: "2026-02-22T12:01:30Z",
+    paid_with: [],
     refund: null,
     ...rest,
   };
@@ -197,6 +198,24 @@ describe("RegistrationsClient", () => {
     expect(screen.getAllByText("KL Open")).toHaveLength(2);
     expect(screen.getAllByText(/^For /)).toHaveLength(1);
     expect(screen.getByText("For Aina Rahman")).toBeTruthy();
+  });
+
+  it("says which registrations were paid for together", () => {
+    render(
+      <RegistrationsClient
+        registrations={[
+          registration({ id: "mine", paid_with: ["Aina Rahman"] }),
+          registration({
+            id: "theirs",
+            participant: { id: "dep-1", name: "Aina Rahman" },
+            paid_with: ["you"],
+          }),
+        ]}
+      />,
+    );
+
+    expect(screen.getByText("Paid together with Aina Rahman")).toBeTruthy();
+    expect(screen.getByText("Paid together with you")).toBeTruthy();
   });
 
   it("says the list couldn't load instead of showing it empty", () => {

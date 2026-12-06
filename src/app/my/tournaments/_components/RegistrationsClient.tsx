@@ -7,6 +7,7 @@ import type { TournamentFormat, TimeControl } from "@/app/tournaments/types";
 import { formatRinggit } from "@/services/payouts/format";
 import { formatInstantDate } from "@/lib/tournaments/datetime";
 import { SUPPORT_EMAIL } from "@/lib/reference/contact";
+import { joinNames } from "@/lib/text/join-names";
 import { classifyRegistration, type RegistrationTab as Tab } from "../classify";
 
 interface Props {
@@ -142,6 +143,11 @@ function RegistrationCard({ registration, dimmed }: RegistrationCardProps) {
         {registration.participant && (
           <p className="font-lato text-gold-bright mt-0.5 text-xs font-semibold">
             For {registration.participant.name}
+          </p>
+        )}
+        {registration.paid_with.length > 0 && (
+          <p className="font-lato text-text-muted mt-0.5 text-xs">
+            Paid together with {joinNames(registration.paid_with)}
           </p>
         )}
         <p className="font-lato text-xs text-text-muted mt-0.5">

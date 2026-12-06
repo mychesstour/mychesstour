@@ -205,7 +205,7 @@ Resend), not Supabase's built-in confirmation link, and **email/password only** 
 - **Gaps:** logic is intentionally duplicated (server authoritative) — keep the two in sync. OKU eligibility depends on P6, which has no notification.
 
 ### P9. Registration + checkout — ✅ Built
-- **Entry:** `/tournaments/[slug]/register` → `POST /api/v1/tournaments/[slug]/checkout` — the **single** register-and-pay entry point (there is no separate registration POST). RPC `create_registration_with_payment` atomically creates the registration + first payment row; capacity is enforced by a Postgres trigger.
+- **Entry:** `/tournaments/[slug]/register` → `POST /api/v1/tournaments/[slug]/checkout` — the **single** register-and-pay entry point (there is no separate registration POST). RPC `start_checkout` atomically creates (or resumes) the registrations and one checkout attempt with a line per player (#506); capacity is enforced by a Postgres trigger plus a final count.
 - **States:** `pending_payment` → `confirmed` | `failed_payment` | `cancelled_payment`. (`forfeited` exists in the enum but **is never set by any code**.)
 - **Scenarios:** already confirmed → 409; concurrent double-submit (`23505`) → re-read the winner and resume; **zero-fee tier** bypasses CHIP and confirms directly; deadline passed → 422; capacity full → 422.
 - See **[payment-flow.md](./payment-flow.md)** for the money mechanics.
@@ -248,11 +248,11 @@ Resend), not Supabase's built-in confirmation link, and **email/password only** 
 - **Key constraint:** claim-**first** only. Merging two independently-created player identities after the fact is a genuine reconciliation (conflicting set-once fields, possibly two seats in the same tournament against `UNIQUE (user_id, tournament_id)`) with no correct automatic answer — detect and route to support instead.
 - **Priority:** 🟢 post-launch (#505), after P15.
 
-### P17. Multi-participant checkout (one payment, N seats) — ❌ Not built (deferred)
-- One CHIP purchase cannot cover several registrations. With P15 shipped, three children means three separate FPX redirects.
-- **The expensive one.** `payments` currently does three jobs in one row — the CHIP purchase, the attempt state machine, and the per-registration line item. Splitting purchase/attempt out into `checkout_attempts` makes the webhook, supersede, expiry, and late-`paid` rescue paths **set-based**, and that is the highest-risk code in the system. `supabase/tests/settle_registration_payment.sql` — the only safety net on the money path — needs rewriting scenario by scenario.
-- **Prerequisite decision:** a cart must be scoped to **one tournament**. Spanning tournaments means one settlement paying multiple organizers, which turns this into a payout-system rewrite.
-- **Deliberately unstarted:** nothing done today makes it cheaper, so it waits for a real guardian or organizer to ask. **Priority:** 🟢 (#506).
+### P17. Multi-participant checkout (one payment, N seats) — ✅ Built (#506)
+- A guardian ticks themselves and their dependents on the register page, picks a fee per player, and pays once: one CHIP purchase with a line per player, one receipt.
+- `checkout_attempts` holds the CHIP purchase and the attempt; each `registration` payment is a line item on one. `start_checkout` creates or resumes the whole cart under the tournament lock (capacity all or nothing), `settle_checkout_attempt` settles it as a whole (late `paid` still rescues every line), and expiry treats a cart as a unit. A refund returns one player's line. See [payment-flow.md](./payment-flow.md) and [ADR 0032](../adr/0032-one-checkout-attempt-per-chip-purchase.md).
+- A cart is scoped to **one tournament**, so one settlement never pays two organizers.
+- Tests: `supabase/tests/checkout_attempts.sql` (C1–C12) alongside the unchanged `settle_registration_payment.sql`, which now runs through the one-registration forms of the new functions.
 
 ---
 

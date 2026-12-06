@@ -74,19 +74,22 @@ BEGIN
   v_pay := (v_res->>'payment_id')::uuid;
   SELECT gross_amount_cents INTO v_gross FROM payments WHERE id = v_pay;
   PERFORM settle_registration_payment(v_pay, true, v_gross, 'fpx_b2c');
-  UPDATE payments SET chip_transaction_id = 'sweep-purchase-a' WHERE id = v_pay;
+  UPDATE checkout_attempts SET chip_purchase_id = 'sweep-purchase-a'
+    WHERE id = (SELECT checkout_attempt_id FROM payments WHERE id = v_pay);
 
   v_res := create_registration_with_payment(v_user_b, v_cancelled, 'standard', 10000);
   v_reg_b := (v_res->>'registration_id')::uuid;
   v_pay := (v_res->>'payment_id')::uuid;
   PERFORM settle_registration_payment(v_pay, true, v_gross, 'visa');
-  UPDATE payments SET chip_transaction_id = 'sweep-purchase-b' WHERE id = v_pay;
+  UPDATE checkout_attempts SET chip_purchase_id = 'sweep-purchase-b'
+    WHERE id = (SELECT checkout_attempt_id FROM payments WHERE id = v_pay);
 
   v_res := create_registration_with_payment(v_user_c, v_cancelled, 'standard', 10000);
   v_reg_c := (v_res->>'registration_id')::uuid;
   v_pay := (v_res->>'payment_id')::uuid;
   PERFORM settle_registration_payment(v_pay, true, v_gross, 'visa');
-  UPDATE payments SET chip_transaction_id = NULL WHERE id = v_pay;
+  UPDATE checkout_attempts SET chip_purchase_id = NULL
+    WHERE id = (SELECT checkout_attempt_id FROM payments WHERE id = v_pay);
 
   -- D paid for a tournament that is still on, and has a pending refund on it:
   -- the shape a player-requested refund awaiting review (#509) would have.
@@ -94,7 +97,8 @@ BEGIN
   v_reg_d := (v_res->>'registration_id')::uuid;
   v_pay := (v_res->>'payment_id')::uuid;
   PERFORM settle_registration_payment(v_pay, true, v_gross, 'visa');
-  UPDATE payments SET chip_transaction_id = 'sweep-purchase-d' WHERE id = v_pay;
+  UPDATE checkout_attempts SET chip_purchase_id = 'sweep-purchase-d'
+    WHERE id = (SELECT checkout_attempt_id FROM payments WHERE id = v_pay);
   INSERT INTO refunds (registration_id, refund_amount_cents, reason, requested_by, requested_at)
     VALUES (v_reg_d, v_gross, 'Player asked', v_user_d, now() - interval '1 hour')
     RETURNING id INTO v_refund_d;

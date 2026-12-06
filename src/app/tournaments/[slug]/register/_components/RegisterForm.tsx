@@ -3,161 +3,34 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import type { TournamentDetail, Restrictions } from "../../types";
-import {
-  formatRm,
-  formatRmExact,
-  toTitleCase,
-  checkAgeEligibility,
-  checkRatingEligibility,
-  describeRatingList,
-  resolvePlayerRating,
-} from "@/app/tournaments/utils";
-import type { RatingContext } from "@/app/tournaments/utils";
+import { formatRm, formatRmExact, toTitleCase } from "@/app/tournaments/utils";
 import type { EntryFeeBreakdown } from "@/services/payments/fees";
-import { nationalityMatches, resolveCountry } from "@/lib/reference/countries";
-import { formatInstantDate, resolveTimeZone } from "@/lib/tournaments/datetime";
-import type { CheckoutResponse, PlayerProfile } from "../types";
+import type {
+  CheckoutResponse,
+  PlayerProfile,
+  RegistrationRequest,
+} from "../types";
+import {
+  buildTiers,
+  checkHardEligibility,
+  getMissingProfileFields,
+  ratingContextOf,
+  type TierOption,
+} from "../_lib/tiers";
 import type { PendingRegistration } from "./RegistrationPending";
 import RegistrationPending from "./RegistrationPending";
-import CompleteProfilePrompt, {
-  type CompletableField,
-} from "./CompleteProfilePrompt";
+import PlayerEntry from "./PlayerEntry";
+import type { CompletableField } from "./CompleteProfilePrompt";
 
-/** Server-computed fee totals keyed by tier type (e.g. "standard", "junior"). */
 export type FeeBreakdownByTier = Record<string, EntryFeeBreakdown>;
 
-interface TierRestrictions {
-  gender?: "female";
-  oku?: boolean;
-  titles?: string[];
-  age_min?: number;
-  age_max?: number;
-  rating_min?: number;
-  rating_max?: number;
-}
-
-/**
- * Hard eligibility: reasons the player can NEVER satisfy by filling in the prompt
- * (wrong gender, age out of range, missing OKU/title/rating). A field that is
- * simply *null* is not a hard block — it's collected via CompleteProfilePrompt and
- * surfaced by getMissingProfileFields instead.
- */
-function checkHardEligibility(
-  tier: TierRestrictions,
-  restrictions: Restrictions | null,
-  profile: PlayerProfile | null,
-  startDate: Date,
-  rating: RatingContext,
-): string | null {
-  // Gender mismatch only blocks when gender is actually set; a null gender is
-  // "missing" (collectable), not ineligible.
-  if (tier.gender === "female" && profile?.gender === "male")
-    return "This fee is for female players only.";
-  if (
-    restrictions?.gender != null &&
-    profile?.gender != null &&
-    profile.gender !== restrictions.gender
-  )
-    return `This tournament is for ${restrictions.gender} players only.`;
-
-  // Nationality mismatch is a hard block; a null nationality is collectable.
-  if (
-    restrictions?.nationality != null &&
-    profile?.nationality != null &&
-    !nationalityMatches(restrictions.nationality, profile.nationality)
-  ) {
-    const label =
-      resolveCountry(restrictions.nationality)?.name ??
-      restrictions.nationality;
-    return `This tournament is for ${label} players only.`;
-  }
-
-  // OKU and titles are not self-serviceable, so a shortfall is a hard block.
-  // OKU requires admin-verified status — direct the player to Settings.
-  if (tier.oku && profile?.oku_status !== "verified")
-    return "This fee is for verified OKU players only — get verified in Settings.";
-
-  if (
-    tier.titles?.length &&
-    (!profile?.title || !tier.titles.includes(profile.title))
-  )
-    return `This fee is for titled players only (${tier.titles.join(", ")}).`;
-  if (
-    restrictions?.titles?.length &&
-    (!profile?.title || !restrictions.titles.includes(profile.title))
-  )
-    return `This tournament is for titled players only (${restrictions.titles.join(", ")}).`;
-
-  // Ratings are synced from FIDE/MCF rather than typed in, so a shortfall — or
-  // holding no rating on the list this tournament is rated under — is a hard
-  // block. Which list that is: see resolvePlayerRating.
-  const ratingMin = tier.rating_min ?? restrictions?.min_rating ?? null;
-  const ratingMax = tier.rating_max ?? restrictions?.max_rating ?? null;
-  if (ratingMin != null || ratingMax != null) {
-    const playerRating = resolvePlayerRating(profile, rating);
-    const ratingResult = checkRatingEligibility(
-      playerRating,
-      ratingMin,
-      ratingMax,
-    );
-    if (ratingResult === "below_min")
-      return playerRating == null
-        ? `This fee requires a rating of at least ${ratingMin}, and your profile has no ${describeRatingList(rating)} rating.`
-        : `This fee requires a minimum rating of ${ratingMin}.`;
-    if (ratingResult === "above_max")
-      return `Your rating exceeds the maximum for this fee (${ratingMax}).`;
-  }
-
-  // Age only resolves once the date of birth is known; a null DOB is collectable.
-  // Judged as of the tournament start date (see checkAgeEligibility), not today.
-  const ageMin = tier.age_min ?? restrictions?.min_age ?? null;
-  const ageMax = tier.age_max ?? restrictions?.max_age ?? null;
-  if ((ageMin != null || ageMax != null) && profile?.date_of_birth) {
-    const ageResult = checkAgeEligibility(
-      new Date(profile.date_of_birth),
-      startDate,
-      ageMin,
-      ageMax,
-    );
-    if (ageResult === "too_young")
-      return `You must be at least ${ageMin} years old on the tournament start date for this tier.`;
-    if (ageResult === "too_old")
-      return `You must not turn ${ageMax} before the tournament start date for this tier.`;
-  }
-
-  return null;
-}
-
-/**
- * Self-serviceable profile fields this registration requires but the player hasn't
- * set yet — collected inline so the user never leaves the registration flow.
- */
-function getMissingProfileFields(
-  tier: TierRestrictions,
-  tournament: Pick<TournamentDetail, "is_fide_rated" | "is_mcf_rated">,
-  restrictions: Restrictions | null,
-  profile: PlayerProfile | null,
-): CompletableField[] {
-  const missing = new Set<CompletableField>();
-
-  const needsDob =
-    tier.age_min != null ||
-    tier.age_max != null ||
-    restrictions?.min_age != null ||
-    restrictions?.max_age != null;
-  if (needsDob && !profile?.date_of_birth) missing.add("date_of_birth");
-
-  const needsGender = tier.gender === "female" || restrictions?.gender != null;
-  if (needsGender && !profile?.gender) missing.add("gender");
-
-  if (restrictions?.nationality != null && !profile?.nationality)
-    missing.add("nationality");
-
-  if (tournament.is_fide_rated && profile?.fide_id == null)
-    missing.add("fide_id");
-  if (tournament.is_mcf_rated && profile?.mcf_id == null) missing.add("mcf_id");
-
-  return Array.from(missing);
+export interface CartPlayer {
+  id: string;
+  firstName: string;
+  name: string;
+  isSelf: boolean;
+  profile: PlayerProfile | null;
+  unavailable: string | null;
 }
 
 interface FormParticipant {
@@ -169,193 +42,202 @@ interface FormParticipant {
 interface Props {
   tournament: TournamentDetail;
   userId: string;
-  playerProfile: PlayerProfile | null;
+  playerProfile?: PlayerProfile | null;
+  participant?: FormParticipant | null;
+  players?: CartPlayer[];
+  initialSelected?: string[];
   restrictions?: Restrictions | null;
   feeBreakdown?: FeeBreakdownByTier;
-  participant?: FormParticipant | null;
 }
 
 type FormStatus = "idle" | "submitting" | "redirecting" | "success" | "error";
 
+interface Entry {
+  player: CartPlayer;
+  tiers: TierOption[];
+  tier: TierOption;
+  breakdown: EntryFeeBreakdown;
+  eligibilityError: string | null;
+  missingFields: CompletableField[];
+}
+
+interface CheckoutErrorBody {
+  error?: {
+    message?: string;
+    items?: { participant_id: string; message: string }[];
+  };
+}
+
+function singlePlayer(
+  userId: string,
+  participant: FormParticipant | null,
+  profile: PlayerProfile | null,
+): CartPlayer {
+  return {
+    id: participant?.id ?? userId,
+    firstName: participant?.firstName ?? "You",
+    name: participant?.isSelf === false ? participant.firstName : "Myself",
+    isSelf: participant ? participant.isSelf : true,
+    profile,
+    unavailable: null,
+  };
+}
+
+function mergeProfile(
+  prev: PlayerProfile | null,
+  updated: Partial<PlayerProfile>,
+): PlayerProfile {
+  return {
+    gender: updated.gender ?? prev?.gender ?? null,
+    oku_status: prev?.oku_status ?? "none",
+    date_of_birth: updated.date_of_birth ?? prev?.date_of_birth ?? null,
+    title: prev?.title ?? null,
+    fide_rating: prev?.fide_rating ?? null,
+    national_rating: prev?.national_rating ?? null,
+    fide_id: updated.fide_id ?? prev?.fide_id ?? null,
+    mcf_id: updated.mcf_id ?? prev?.mcf_id ?? null,
+    nationality: updated.nationality ?? prev?.nationality ?? null,
+  };
+}
+
+function without<T>(record: Record<string, T>, key: string): Record<string, T> {
+  const next = { ...record };
+  delete next[key];
+  return next;
+}
+
 export default function RegisterForm({
   tournament,
-  playerProfile,
+  userId,
+  playerProfile = null,
+  participant = null,
+  players: givenPlayers,
+  initialSelected,
   restrictions = null,
   feeBreakdown = {},
-  participant = null,
 }: Props) {
-  const forSomeoneElse = participant !== null && !participant.isSelf;
-  const now = new Date();
-  // Age eligibility is judged as of the tournament start date, not today (see
-  // checkAgeEligibility). `now` is still used below for tier valid_until expiry.
-  const startDate = new Date(tournament.start_date);
-
-  // Profile is held in state (seeded from the server prop) so the inline
-  // CompleteProfilePrompt can update it and re-run eligibility without a reload.
-  const [profile, setProfile] = useState<PlayerProfile | null>(playerProfile);
-
-  const additional = tournament.entry_fees.additional ?? [];
-
-  // Which rating list rating-based tiers/restrictions are judged against — the
-  // same context the checkout route applies server-side.
-  const ratingContext: RatingContext = {
-    formatType: tournament.format.type,
-    isFideRated: tournament.is_fide_rated,
-    isMcfRated: tournament.is_mcf_rated,
-  };
-
-  const tiers = useMemo(() => {
-    const raw = [
-      {
-        type: "standard",
-        amount_cents: tournament.entry_fees.standard.amount_cents,
-        label: "Standard",
-        subtitle: null as string | null,
-        expired: false,
-        gender: undefined as "female" | undefined,
-        oku: undefined as boolean | undefined,
-        titles: undefined as string[] | undefined,
-        age_min: undefined as number | undefined,
-        age_max: undefined as number | undefined,
-        rating_min: undefined as number | undefined,
-        rating_max: undefined as number | undefined,
-      },
-      ...additional.map((t) => {
-        const expired = !!t.valid_until && new Date(t.valid_until) < now;
-        const parts: string[] = [];
-        if (t.valid_until)
-          parts.push(
-            `until ${formatInstantDate(t.valid_until, resolveTimeZone(tournament.timezone))}`,
-          );
-        if (t.age_min != null && t.age_max != null)
-          parts.push(`age ${t.age_min}–${t.age_max}`);
-        else if (t.age_min != null) parts.push(`age ${t.age_min}+`);
-        else if (t.age_max != null) parts.push(`up to age ${t.age_max}`);
-        if (t.rating_min != null && t.rating_max != null)
-          parts.push(`rating ${t.rating_min}–${t.rating_max}`);
-        else if (t.rating_min != null) parts.push(`rating ${t.rating_min}+`);
-        else if (t.rating_max != null)
-          parts.push(`rating up to ${t.rating_max}`);
-        if (t.gender === "female") parts.push("female only");
-        if (t.oku) parts.push("OKU");
-        if (t.titles?.length) parts.push(t.titles.join(", "));
-        return {
-          type: t.type,
-          amount_cents: t.amount_cents,
-          label: toTitleCase(t.type),
-          subtitle: parts.length > 0 ? parts.join(" · ") : null,
-          expired,
-          gender: t.gender,
-          oku: t.oku,
-          titles: t.titles,
-          age_min: t.age_min,
-          age_max: t.age_max,
-          rating_min: t.rating_min,
-          rating_max: t.rating_max,
-        };
-      }),
-    ];
-
-    return raw
-      .map((t) => ({
-        ...t,
-        // A tier is "eligible" (selectable) unless there's a hard block. A merely
-        // missing self-serviceable field keeps it selectable — the prompt collects it.
-        eligible:
-          !t.expired &&
-          checkHardEligibility(
-            t,
-            restrictions,
-            profile,
-            startDate,
-            ratingContext,
-          ) === null,
-      }))
-      .sort((a, b) => {
-        if (a.eligible !== b.eligible) return a.eligible ? -1 : 1;
-        return a.amount_cents - b.amount_cents;
-      });
-    // now is stable for the lifetime of this render; profile is the real dep
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tournament, restrictions, profile]);
-
-  const [selectedTier, setSelectedTier] = useState<string>(
-    () => tiers[0]?.type ?? "standard",
+  const [players] = useState<CartPlayer[]>(
+    () => givenPlayers ?? [singlePlayer(userId, participant, playerProfile)],
   );
+  const several = players.length > 1;
+
+  const [profiles, setProfiles] = useState<
+    Record<string, PlayerProfile | null>
+  >(() => Object.fromEntries(players.map((p) => [p.id, p.profile])));
+  const [selected, setSelected] = useState<string[]>(() => {
+    const available = players.filter((p) => !p.unavailable).map((p) => p.id);
+    const wanted = (initialSelected ?? []).filter((id) =>
+      available.includes(id),
+    );
+    return wanted.length > 0 ? wanted : available.slice(0, 1);
+  });
+  const [now] = useState(() => new Date());
+  const [initialTiers] = useState<Record<string, string | undefined>>(() =>
+    Object.fromEntries(
+      players.map((p) => [
+        p.id,
+        buildTiers(tournament, restrictions, p.profile, now)[0]?.type,
+      ]),
+    ),
+  );
+  const [tierBy, setTierBy] = useState<Record<string, string>>({});
+  const [serverErrors, setServerErrors] = useState<Record<string, string>>({});
   const [status, setStatus] = useState<FormStatus>("idle");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [registration, setRegistration] = useState<PendingRegistration | null>(
-    null,
-  );
-  const [focusSubmit, setFocusSubmit] = useState(false);
+  const [pending, setPending] = useState<PendingRegistration[] | null>(null);
+  const focusAfterSave = useRef(false);
   const submitRef = useRef<HTMLButtonElement>(null);
   const pendingRef = useRef<HTMLDivElement>(null);
 
-  const selected = tiers.find((t) => t.type === selectedTier) ?? tiers[0];
-  const breakdown = feeBreakdown[selected.type] ?? {
-    entry_cents: selected.amount_cents,
-    processing_fee_cents: 0,
-    gross_cents: selected.amount_cents,
-  };
+  const entries: Entry[] = useMemo(() => {
+    const startDate = new Date(tournament.start_date);
+    const rating = ratingContextOf(tournament);
+    return players
+      .filter((p) => selected.includes(p.id))
+      .map((player) => {
+        const profile = profiles[player.id] ?? null;
+        const tiers = buildTiers(tournament, restrictions, profile, now);
+        const wanted = tierBy[player.id] ?? initialTiers[player.id];
+        const tier = tiers.find((t) => t.type === wanted) ?? tiers[0];
+        const eligibilityError = tier.expired
+          ? "This fee tier has expired."
+          : checkHardEligibility(
+              tier,
+              restrictions,
+              profile,
+              startDate,
+              rating,
+            );
+        return {
+          player,
+          tiers,
+          tier,
+          breakdown: feeBreakdown[tier.type] ?? {
+            entry_cents: tier.amount_cents,
+            processing_fee_cents: 0,
+            gross_cents: tier.amount_cents,
+          },
+          eligibilityError,
+          missingFields: eligibilityError
+            ? []
+            : getMissingProfileFields(tier, tournament, restrictions, profile),
+        };
+      });
+  }, [
+    players,
+    selected,
+    tierBy,
+    initialTiers,
+    profiles,
+    tournament,
+    restrictions,
+    feeBreakdown,
+    now,
+  ]);
 
-  const eligibilityError = useMemo<string | null>(() => {
-    if (selected.expired) return "This fee tier has expired.";
-    // startDate, not `now` — the same anchor the dropdown's eligible flag uses,
-    // so the message can't disagree with which options are selectable.
-    return checkHardEligibility(
-      selected,
-      restrictions,
-      profile,
-      startDate,
-      ratingContext,
-    );
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selected, restrictions, profile]);
-
-  // Self-serviceable fields missing for the selected tier — only when there's no
-  // hard block (an unfixable error takes precedence over the completion prompt).
-  const missingFields = useMemo<CompletableField[]>(() => {
-    if (selected.expired || eligibilityError) return [];
-    return getMissingProfileFields(selected, tournament, restrictions, profile);
-  }, [selected, eligibilityError, tournament, restrictions, profile]);
-
-  // Merge inline-completed fields into local profile state so eligibility and the
-  // missing-field list recompute and the normal Confirm & Pay button returns.
-  function handleProfileSaved(updated: Partial<PlayerProfile>) {
-    setFocusSubmit(true);
-    setProfile((prev) => ({
-      gender: updated.gender ?? prev?.gender ?? null,
-      oku_status: prev?.oku_status ?? "none",
-      date_of_birth: updated.date_of_birth ?? prev?.date_of_birth ?? null,
-      title: prev?.title ?? null,
-      fide_rating: prev?.fide_rating ?? null,
-      national_rating: prev?.national_rating ?? null,
-      fide_id: updated.fide_id ?? prev?.fide_id ?? null,
-      mcf_id: updated.mcf_id ?? prev?.mcf_id ?? null,
-      nationality: updated.nationality ?? prev?.nationality ?? null,
-    }));
-  }
+  const totalCents = entries.reduce(
+    (sum, e) => sum + e.breakdown.gross_cents,
+    0,
+  );
+  const processingCents = entries.reduce(
+    (sum, e) => sum + e.breakdown.processing_fee_cents,
+    0,
+  );
+  const anyIneligible = entries.some((e) => e.eligibilityError);
+  const anyMissing = entries.some((e) => e.missingFields.length > 0);
+  const busy = status === "submitting" || status === "redirecting";
 
   useEffect(() => {
-    if (!focusSubmit || !submitRef.current) return;
-    if (submitRef.current.disabled) {
-      document.getElementById("register-fee-tier")?.focus();
-    } else {
+    if (!focusAfterSave.current) return;
+    focusAfterSave.current = false;
+    if (submitRef.current && !submitRef.current.disabled) {
       submitRef.current.focus();
+    } else {
+      document.getElementById("register-fee-tier")?.focus();
     }
-    setFocusSubmit(false);
-  }, [focusSubmit, missingFields]);
+  }, [profiles]);
 
   useEffect(() => {
     if (status === "success") pendingRef.current?.focus();
   }, [status]);
 
+  function toggle(id: string, on: boolean) {
+    setSelected((prev) =>
+      on
+        ? players
+            .filter((p) => prev.includes(p.id) || p.id === id)
+            .map((p) => p.id)
+        : prev.filter((x) => x !== id),
+    );
+    setServerErrors((prev) => without(prev, id));
+  }
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (status === "submitting" || status === "redirecting" || eligibilityError)
-      return;
+    if (busy || entries.length === 0 || anyIneligible || anyMissing) return;
     setStatus("submitting");
     setErrorMessage(null);
+    setServerErrors({});
 
     try {
       const res = await fetch(
@@ -363,147 +245,191 @@ export default function RegisterForm({
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(
-            forSomeoneElse
-              ? { fee_tier: selectedTier, participant_id: participant.id }
-              : { fee_tier: selectedTier },
-          ),
+          body: JSON.stringify({
+            items: entries.map((entry) =>
+              entry.player.id === userId
+                ? { fee_tier: entry.tier.type }
+                : {
+                    fee_tier: entry.tier.type,
+                    participant_id: entry.player.id,
+                  },
+            ),
+          } satisfies RegistrationRequest),
         },
       );
-      const json: Partial<CheckoutResponse> & {
-        error?: { message?: string };
-      } = await res.json();
-      // A paid tier returns a CHIP checkout_url; a free (RM0.00) tier is
-      // confirmed server-side and returns a redirect_url to the success page.
+      const json: Partial<CheckoutResponse> & CheckoutErrorBody =
+        await res.json();
       const nextUrl = json.data?.checkout_url ?? json.data?.redirect_url;
       if (res.ok && nextUrl) {
         setStatus("redirecting");
         window.location.href = nextUrl;
         return;
       }
-      const registrationId = json.data?.items?.[0]?.registration_id;
-      if (res.ok && registrationId) {
-        setRegistration({ id: registrationId, fee_tier: selectedTier });
-        setStatus("success");
-      } else {
-        setErrorMessage(
-          json.error?.message ?? "Registration failed. Please try again.",
+      const items = json.data?.items ?? [];
+      if (res.ok && items.length > 0) {
+        setPending(
+          items.map((item, i) => {
+            const entry =
+              entries.find((en) => en.player.id === item.participant_id) ??
+              entries[i];
+            return {
+              id: item.registration_id,
+              fee_tier: entry?.tier.type ?? "standard",
+              name: several && entry ? entry.player.firstName : null,
+            };
+          }),
         );
-        setStatus("error");
+        setStatus("success");
+        return;
       }
+      setServerErrors(
+        Object.fromEntries(
+          (json.error?.items ?? []).map((item) => [
+            item.participant_id,
+            item.message,
+          ]),
+        ),
+      );
+      setErrorMessage(
+        json.error?.message ?? "Registration failed. Please try again.",
+      );
+      setStatus("error");
     } catch {
       setErrorMessage("A network error occurred. Please try again.");
       setStatus("error");
     }
   }
 
-  if (status === "success" && registration) {
+  if (status === "success" && pending) {
     return (
       <div ref={pendingRef} tabIndex={-1} className="outline-none">
         <RegistrationPending
-          registration={registration}
+          registrations={pending}
           tournamentSlug={tournament.slug}
         />
       </div>
     );
   }
 
+  const onlyPlayer = several ? null : players[0];
+  const heading =
+    onlyPlayer && !onlyPlayer.isSelf
+      ? `Register ${onlyPlayer.firstName} — ${tournament.name}`
+      : `Register — ${tournament.name}`;
+
   return (
     <div className="mx-auto max-w-lg">
       <h1 className="font-cinzel text-text-primary mb-4 text-xl font-semibold tracking-wider">
-        {forSomeoneElse
-          ? `Register ${participant.firstName} — ${tournament.name}`
-          : `Register — ${tournament.name}`}
+        {heading}
       </h1>
 
       <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-        {/* Fee tier selector */}
-        <div className="card card--featured flex flex-col gap-3 p-6">
-          <label
-            htmlFor="register-fee-tier"
-            className="font-cinzel text-text-muted text-xs font-semibold tracking-widest uppercase"
-          >
-            Select Entry Fee
-          </label>
+        {several && (
+          <fieldset className="card flex flex-col gap-2 p-6">
+            <legend className="font-cinzel text-text-muted px-1 text-xs font-semibold tracking-widest uppercase">
+              Who is playing?
+            </legend>
+            {players.map((player) => (
+              <label
+                key={player.id}
+                className="font-lato text-text-secondary flex items-start gap-2 text-sm"
+              >
+                <input
+                  type="checkbox"
+                  className="mt-0.5"
+                  checked={selected.includes(player.id)}
+                  disabled={!!player.unavailable || busy}
+                  onChange={(e) => toggle(player.id, e.target.checked)}
+                />
+                <span>
+                  {player.name}
+                  {player.unavailable && (
+                    <span className="text-text-muted">
+                      {" "}
+                      ({player.unavailable})
+                    </span>
+                  )}
+                </span>
+              </label>
+            ))}
+            <p className="font-lato text-text-muted text-xs">
+              Everyone you tick is paid for in one payment. Manage the players
+              you look after under Settings, Dependents.
+            </p>
+          </fieldset>
+        )}
 
-          <div className="relative">
-            <select
-              id="register-fee-tier"
-              aria-describedby="register-fee-tier-note"
-              aria-invalid={!!eligibilityError}
-              value={selectedTier}
-              onChange={(e) => setSelectedTier(e.target.value)}
-              className="border-border bg-bg-raised font-lato text-text-primary focus:border-gold-bright w-full cursor-pointer appearance-none rounded-md border px-3 py-2.5 pr-8 text-sm transition-colors focus:outline-none"
-            >
-              {tiers.map((tier) => (
-                <option
-                  key={tier.type}
-                  value={tier.type}
-                  disabled={!tier.eligible}
-                >
-                  {tier.label} —{" "}
-                  {tier.amount_cents === 0
+        {entries.map((entry, index) => (
+          <PlayerEntry
+            key={entry.player.id}
+            index={index}
+            heading={several ? entry.player.name : null}
+            playerName={entry.player.isSelf ? null : entry.player.firstName}
+            saveUrl={
+              entry.player.isSelf
+                ? undefined
+                : `/api/v1/me/dependents/${entry.player.id}`
+            }
+            tiers={entry.tiers}
+            selectedTier={entry.tier.type}
+            eligibilityError={entry.eligibilityError}
+            serverError={serverErrors[entry.player.id] ?? null}
+            missingFields={entry.missingFields}
+            onTierChange={(tier) => {
+              setTierBy((prev) => ({ ...prev, [entry.player.id]: tier }));
+              setServerErrors((prev) => without(prev, entry.player.id));
+            }}
+            onProfileSaved={(updated) => {
+              focusAfterSave.current = true;
+              setProfiles((prev) => ({
+                ...prev,
+                [entry.player.id]: mergeProfile(
+                  prev[entry.player.id] ?? null,
+                  updated,
+                ),
+              }));
+            }}
+            onLeaveOut={
+              entries.length > 1 ? () => toggle(entry.player.id, false) : null
+            }
+          />
+        ))}
+
+        {entries.length > 0 && (
+          <div className="card flex flex-col gap-2 p-6">
+            <h2 className="font-cinzel text-text-muted mb-1 text-xs font-semibold tracking-widest uppercase">
+              Summary
+            </h2>
+            {entries.map((entry) => (
+              <div
+                key={entry.player.id}
+                className="font-lato text-text-secondary flex justify-between text-sm"
+              >
+                <span>
+                  {several
+                    ? `${entry.player.name} — ${toTitleCase(entry.tier.label)}`
+                    : `Entry Fee (${toTitleCase(entry.tier.label)})`}
+                </span>
+                <span>
+                  {entry.tier.amount_cents === 0
                     ? "Free"
-                    : formatRm(tier.amount_cents)}
-                  {tier.expired
-                    ? " (Expired)"
-                    : !tier.eligible
-                      ? " (Ineligible)"
-                      : ""}
-                </option>
-              ))}
-            </select>
-            <span
-              className="text-text-muted pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-xs"
-              aria-hidden="true"
-            >
-              ▾
-            </span>
+                    : formatRm(entry.tier.amount_cents)}
+                </span>
+              </div>
+            ))}
+            <div className="font-lato text-text-secondary flex justify-between text-sm">
+              <span>Processing Fee</span>
+              <span>{formatRmExact(processingCents)}</span>
+            </div>
+            <div className="font-cinzel text-text-primary border-border mt-1 flex justify-between border-t pt-2 text-sm font-bold">
+              <span>Total</span>
+              <span>
+                {totalCents === 0 ? "Free" : formatRmExact(totalCents)}
+              </span>
+            </div>
           </div>
+        )}
 
-          <div id="register-fee-tier-note" aria-live="polite">
-            {selected.subtitle && !eligibilityError && (
-              <p className="font-lato text-text-muted text-xs">
-                {selected.subtitle}
-              </p>
-            )}
-
-            {eligibilityError && (
-              <p className="font-lato text-xs text-amber-400">
-                {eligibilityError}
-              </p>
-            )}
-          </div>
-        </div>
-
-        {/* Cost breakdown */}
-        <div className="card flex flex-col gap-2 p-6">
-          <h2 className="font-cinzel text-text-muted mb-1 text-xs font-semibold tracking-widest uppercase">
-            Summary
-          </h2>
-          <div className="font-lato text-text-secondary flex justify-between text-sm">
-            <span>Entry Fee ({toTitleCase(selected.label)})</span>
-            <span>
-              {selected.amount_cents === 0
-                ? "Free"
-                : formatRm(selected.amount_cents)}
-            </span>
-          </div>
-          <div className="font-lato text-text-secondary flex justify-between text-sm">
-            <span>Processing Fee</span>
-            <span>{formatRmExact(breakdown.processing_fee_cents)}</span>
-          </div>
-          <div className="font-cinzel text-text-primary border-border mt-1 flex justify-between border-t pt-2 text-sm font-bold">
-            <span>Total</span>
-            <span>
-              {breakdown.gross_cents === 0
-                ? "Free"
-                : formatRmExact(breakdown.gross_cents)}
-            </span>
-          </div>
-        </div>
-
-        {/* Error */}
         {status === "error" && errorMessage && (
           <p
             className="font-lato text-center text-sm text-red-400"
@@ -513,21 +439,9 @@ export default function RegisterForm({
           </p>
         )}
 
-        {/* Inline profile completion, or the submit button once nothing's missing */}
-        {missingFields.length > 0 ? (
-          <CompleteProfilePrompt
-            missing={missingFields}
-            onSaved={handleProfileSaved}
-            saveUrl={
-              forSomeoneElse
-                ? `/api/v1/me/dependents/${participant.id}`
-                : undefined
-            }
-            playerName={forSomeoneElse ? participant.firstName : null}
-          />
-        ) : (
+        {!anyMissing && (
           <>
-            {breakdown.gross_cents > 0 && (
+            {totalCents > 0 && (
               <p
                 id="register-payment-note"
                 className="font-lato text-text-secondary text-center text-xs"
@@ -541,13 +455,9 @@ export default function RegisterForm({
               type="submit"
               className="btn-primary w-full rounded-md"
               aria-describedby={
-                breakdown.gross_cents > 0 ? "register-payment-note" : undefined
+                totalCents > 0 ? "register-payment-note" : undefined
               }
-              disabled={
-                status === "submitting" ||
-                status === "redirecting" ||
-                !!eligibilityError
-              }
+              disabled={busy || entries.length === 0 || anyIneligible}
             >
               {status === "submitting"
                 ? "Submitting…"
@@ -562,7 +472,7 @@ export default function RegisterForm({
           {status === "submitting"
             ? "Submitting your registration…"
             : status === "redirecting"
-              ? breakdown.gross_cents > 0
+              ? totalCents > 0
                 ? "Taking you to CHIP to pay…"
                 : "Confirming your registration…"
               : ""}

@@ -31,6 +31,7 @@ export interface PlayerRegistration {
   status: RegistrationStatus;
   registered_at: string;
   confirmed_at: string | null;
+  paid_with: string[];
   /** The live refund on this registration, if one has been issued. */
   refund: {
     state: RefundState;

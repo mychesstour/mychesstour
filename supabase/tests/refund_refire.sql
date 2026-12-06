@@ -64,19 +64,22 @@ BEGIN
   v_pay_a := (v_res->>'payment_id')::uuid;
   SELECT gross_amount_cents INTO v_gross FROM payments WHERE id = v_pay_a;
   PERFORM settle_registration_payment(v_pay_a, true, v_gross, 'fpx_b2c');
-  UPDATE payments SET chip_transaction_id = 'refire-purchase-a' WHERE id = v_pay_a;
+  UPDATE checkout_attempts SET chip_purchase_id = 'refire-purchase-a'
+    WHERE id = (SELECT checkout_attempt_id FROM payments WHERE id = v_pay_a);
 
   v_res := create_registration_with_payment(v_user_b, v_tournament, 'standard', 10000);
   v_reg_b := (v_res->>'registration_id')::uuid;
   v_pay_b := (v_res->>'payment_id')::uuid;
   PERFORM settle_registration_payment(v_pay_b, true, v_gross, 'visa');
-  UPDATE payments SET chip_transaction_id = 'refire-purchase-b' WHERE id = v_pay_b;
+  UPDATE checkout_attempts SET chip_purchase_id = 'refire-purchase-b'
+    WHERE id = (SELECT checkout_attempt_id FROM payments WHERE id = v_pay_b);
 
   v_res := create_registration_with_payment(v_user_c, v_tournament, 'standard', 10000);
   v_reg_c := (v_res->>'registration_id')::uuid;
   v_pay_c := (v_res->>'payment_id')::uuid;
   PERFORM settle_registration_payment(v_pay_c, true, v_gross, 'visa');
-  UPDATE payments SET chip_transaction_id = NULL WHERE id = v_pay_c;
+  UPDATE checkout_attempts SET chip_purchase_id = NULL
+    WHERE id = (SELECT checkout_attempt_id FROM payments WHERE id = v_pay_c);
 
   INSERT INTO tournament_cancellation_requests (tournament_id, requested_by, reason)
     VALUES (v_tournament, v_user_a, 'Venue fell through')

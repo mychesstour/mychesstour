@@ -54,6 +54,7 @@ DECLARE
       WHERE tournament_id = %1$L;
     UPDATE registrations SET current_payment_id = NULL WHERE tournament_id = %1$L;
     DELETE FROM payments       WHERE tournament_id = %1$L;
+    DELETE FROM checkout_attempts WHERE tournament_id = %1$L;
     DELETE FROM prize_fundings WHERE tournament_id = %1$L;
     DELETE FROM registrations  WHERE tournament_id = %1$L;
     DELETE FROM tournaments    WHERE id = %1$L;

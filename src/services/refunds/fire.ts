@@ -29,9 +29,30 @@ export type RefundFireOutcome =
   | "needs_attention"
   | RefundFireRefusal;
 
-type ClaimResult =
-  | { claimed: true; original_chip_purchase_id: string }
-  | { claimed: false; reason: RefundFireRefusal };
+interface Claim {
+  claimed: true;
+  original_chip_purchase_id: string;
+  refund_amount_cents?: number;
+  purchase_total_cents?: number;
+  already_refunded_cents?: number;
+}
+
+type ClaimResult = Claim | { claimed: false; reason: RefundFireRefusal };
+
+function isPartial(claim: Claim): boolean {
+  return (
+    typeof claim.refund_amount_cents === "number" &&
+    typeof claim.purchase_total_cents === "number" &&
+    claim.refund_amount_cents < claim.purchase_total_cents
+  );
+}
+
+function refundedAtChip(purchase: PurchasesResponse): number | null {
+  const total = purchase.purchase?.total;
+  const refundable = purchase.refundable_amount;
+  if (typeof total !== "number" || typeof refundable !== "number") return null;
+  return total - refundable;
+}
 
 async function settlePaid(
   refundId: string,
@@ -63,8 +84,9 @@ function refundPaymentIdOf(purchase: PurchasesResponse): string | null {
 
 async function reconcileWithChip(
   refundId: string,
-  purchaseId: string,
+  claim: Claim,
 ): Promise<RefundFireOutcome | null> {
+  const purchaseId = claim.original_chip_purchase_id;
   let purchase: PurchasesResponse;
   try {
     purchase = await getChipPurchase(purchaseId);
@@ -81,6 +103,29 @@ async function reconcileWithChip(
       `Refund ${refundId}: CHIP is still processing the refund (pending_refund); not re-fired`,
     );
     return "processing";
+  }
+
+  if (isPartial(claim)) {
+    const refunded = refundedAtChip(purchase);
+    const before = claim.already_refunded_cents ?? 0;
+    if (refunded === before) return null;
+    if (refunded !== before + (claim.refund_amount_cents ?? 0)) {
+      console.error(
+        `Refund ${refundId}: purchase ${purchaseId} has ${refunded ?? "an unknown amount"} refunded at CHIP, ` +
+          `expected ${before} before this refund; left for a person to resolve`,
+      );
+      return "needs_attention";
+    }
+    const settled = await settlePaid(
+      refundId,
+      refundPaymentIdOf(purchase),
+      purchase.transaction_data?.payment_method ?? null,
+    );
+    if (!settled) return "error";
+    console.info(
+      `Refund ${refundId}: CHIP had already refunded this line of purchase ${purchaseId}; settled from its record`,
+    );
+    return "reconciled";
   }
 
   if (purchase.status === "refunded") {
@@ -128,13 +173,17 @@ export async function fireRefund(
   const purchaseId = claim.original_chip_purchase_id;
 
   if (reconcile) {
-    const known = await reconcileWithChip(refundId, purchaseId);
+    const known = await reconcileWithChip(refundId, claim);
     if (known) return known;
   }
 
   let result;
   try {
-    result = await refundChipPurchase(purchaseId);
+    result = isPartial(claim)
+      ? await refundChipPurchase(purchaseId, {
+          amount: claim.refund_amount_cents,
+        })
+      : await refundChipPurchase(purchaseId);
   } catch (err) {
     console.error(`Refund ${refundId}: CHIP refund call failed; left pending`, err);
     return "error";

@@ -13,9 +13,13 @@ export interface PlayerProfile {
   nationality: string | null;
 }
 
-export interface RegistrationRequest {
+interface CheckoutItemRequest {
   fee_tier: string;
   participant_id?: string | null;
+}
+
+export interface RegistrationRequest {
+  items: CheckoutItemRequest[];
 }
 
 type RegistrationStatus =
@@ -39,6 +43,7 @@ export interface RegistrationRow {
 
 interface CheckoutItem {
   registration_id: string;
+  participant_id?: string;
 }
 
 export type CheckoutResponse = {

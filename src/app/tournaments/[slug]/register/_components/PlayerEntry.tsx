@@ -1,0 +1,126 @@
+"use client";
+
+import { formatRm } from "@/app/tournaments/utils";
+import type { TierOption } from "../_lib/tiers";
+import type { PlayerProfile } from "../types";
+import CompleteProfilePrompt, {
+  type CompletableField,
+} from "./CompleteProfilePrompt";
+
+interface Props {
+  index: number;
+  heading: string | null;
+  playerName: string | null;
+  saveUrl: string | undefined;
+  tiers: TierOption[];
+  selectedTier: string;
+  eligibilityError: string | null;
+  serverError: string | null;
+  missingFields: CompletableField[];
+  onTierChange: (tier: string) => void;
+  onProfileSaved: (updated: Partial<PlayerProfile>) => void;
+  onLeaveOut: (() => void) | null;
+}
+
+export default function PlayerEntry({
+  index,
+  heading,
+  playerName,
+  saveUrl,
+  tiers,
+  selectedTier,
+  eligibilityError,
+  serverError,
+  missingFields,
+  onTierChange,
+  onProfileSaved,
+  onLeaveOut,
+}: Props) {
+  const selected = tiers.find((t) => t.type === selectedTier) ?? tiers[0];
+  const selectId =
+    index === 0 ? "register-fee-tier" : `register-fee-tier-${index}`;
+  const noteId = `${selectId}-note`;
+  const problem = eligibilityError ?? serverError;
+
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="card card--featured flex flex-col gap-3 p-6">
+        {heading && (
+          <h2 className="font-cinzel text-text-primary text-sm font-semibold tracking-wider">
+            {heading}
+          </h2>
+        )}
+        <label
+          htmlFor={selectId}
+          className="font-cinzel text-text-muted text-xs font-semibold tracking-widest uppercase"
+        >
+          Select Entry Fee
+        </label>
+
+        <div className="relative">
+          <select
+            id={selectId}
+            aria-describedby={noteId}
+            aria-invalid={!!problem}
+            value={selectedTier}
+            onChange={(e) => onTierChange(e.target.value)}
+            className="border-border bg-bg-raised font-lato text-text-primary focus:border-gold-bright w-full cursor-pointer appearance-none rounded-md border px-3 py-2.5 pr-8 text-sm transition-colors focus:outline-none"
+          >
+            {tiers.map((tier) => (
+              <option
+                key={tier.type}
+                value={tier.type}
+                disabled={!tier.eligible}
+              >
+                {tier.label} —{" "}
+                {tier.amount_cents === 0 ? "Free" : formatRm(tier.amount_cents)}
+                {tier.expired
+                  ? " (Expired)"
+                  : !tier.eligible
+                    ? " (Ineligible)"
+                    : ""}
+              </option>
+            ))}
+          </select>
+          <span
+            className="text-text-muted pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-xs"
+            aria-hidden="true"
+          >
+            ▾
+          </span>
+        </div>
+
+        <div id={noteId} aria-live="polite">
+          {selected.subtitle && !problem && (
+            <p className="font-lato text-text-muted text-xs">
+              {selected.subtitle}
+            </p>
+          )}
+
+          {problem && (
+            <p className="font-lato text-xs text-amber-400">{problem}</p>
+          )}
+
+          {problem && onLeaveOut && (
+            <button
+              type="button"
+              onClick={onLeaveOut}
+              className="font-lato text-text-muted hover:text-text-secondary mt-1 text-xs underline"
+            >
+              Leave {playerName ?? "yourself"} out and continue
+            </button>
+          )}
+        </div>
+      </div>
+
+      {!eligibilityError && missingFields.length > 0 && (
+        <CompleteProfilePrompt
+          missing={missingFields}
+          onSaved={onProfileSaved}
+          saveUrl={saveUrl}
+          playerName={playerName}
+        />
+      )}
+    </div>
+  );
+}

@@ -32,9 +32,17 @@
 
 BEGIN;
 
+-- A registration payment is a line item on a checkout attempt (#506).
+CREATE FUNCTION pg_temp.new_attempt(p_tournament uuid, p_payer uuid, p_total integer)
+RETURNS uuid LANGUAGE sql AS $$
+  INSERT INTO checkout_attempts (tournament_id, payer_user_id, total_gross_cents, due_at)
+  VALUES (p_tournament, p_payer, p_total, now() + interval '10 minutes')
+  RETURNING id;
+$$;
+
 DO $$
 DECLARE
-  c_financial  constant text[] := ARRAY['payments', 'refunds', 'payouts', 'registrations'];
+  c_financial  constant text[] := ARRAY['payments', 'refunds', 'payouts', 'registrations', 'checkout_attempts'];
   v_auth_a     uuid := gen_random_uuid();
   v_auth_b     uuid := gen_random_uuid();
   v_a          uuid;
@@ -99,8 +107,9 @@ BEGIN
   INSERT INTO registrations (user_id, tournament_id, fee_tier)
     VALUES (v_a, v_tour, 'standard') RETURNING id INTO v_reg;
   INSERT INTO payments (type, tournament_id, registration_id, user_id, organization_id,
-                        gross_amount_cents, net_amount_cents)
-    VALUES ('registration', v_tour, v_reg, v_a, v_org, 10000, 10000);
+                        gross_amount_cents, net_amount_cents, checkout_attempt_id)
+    VALUES ('registration', v_tour, v_reg, v_a, v_org, 10000, 10000,
+            pg_temp.new_attempt(v_tour, v_a, 10000));
 
   PERFORM set_config('request.jwt.claims', json_build_object('sub', v_auth_b)::text, true);
   UPDATE player_profiles SET nationality = 'Malaysian' WHERE user_id = v_b;

@@ -33,7 +33,7 @@ change touches all three, plus a new migration.
   once its tournament closed registration
   (`COALESCE(registration_closed_at, registration_deadline)`) more than 30 days
   ago. Before the close an unpaid registration isn't dead: checkout reuses a
-  failed or cancelled row for the same player (`start_new_payment_attempt`), so
+  failed or cancelled row for the same player (`start_checkout`), so
   someone who abandons on day 0 can pay on day 40 and keep their whole history.
 - After the close, a `paid` result can still arrive only for a purchase paid
   before `due_strict` expired it whose webhooks were all lost (CHIP stops

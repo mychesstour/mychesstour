@@ -135,12 +135,52 @@ describe("axe finds no WCAG A/AA problems in", () => {
     await expectNoViolations(container);
   });
 
+  it("the registration form for several players at once", async () => {
+    const { container } = render(
+      <RegisterForm
+        tournament={TOURNAMENT}
+        userId="u1"
+        players={[
+          {
+            id: "u1",
+            firstName: "You",
+            name: "Myself",
+            isSelf: true,
+            profile: null,
+            unavailable: null,
+          },
+          {
+            id: "kai",
+            firstName: "Kai",
+            name: "Kai Kid",
+            isSelf: false,
+            profile: null,
+            unavailable: null,
+          },
+          {
+            id: "lia",
+            firstName: "Lia",
+            name: "Lia Kid",
+            isSelf: false,
+            profile: null,
+            unavailable: "already registered",
+          },
+        ]}
+        initialSelected={["u1", "kai"]}
+      />,
+    );
+    await expectNoViolations(container);
+  });
+
   it("the payment pages around the CHIP redirect", async () => {
     const pending = render(
       <PaymentInProgress
         tournamentSlug="kl-open"
-        feeTier="standard"
-        grossCents={5150}
+        lines={[
+          { name: "You", feeTier: "standard", grossCents: 5150 },
+          { name: "Kai", feeTier: "junior", grossCents: 2100 },
+        ]}
+        totalCents={7250}
         checkoutUrl="https://gate.chip-in.asia/p/abc/"
         unlockAt={new Date(Date.now() + 5 * 60 * 1000).toISOString()}
       />,
@@ -152,7 +192,10 @@ describe("axe finds no WCAG A/AA problems in", () => {
       const { container, unmount } = render(
         <PaymentStatusView
           state={state}
-          registration={null}
+          players={[
+            { id: "u1", firstName: "You", isSelf: true, registration: null },
+            { id: "kai", firstName: "Kai", isSelf: false, registration: null },
+          ]}
           tournamentSlug="kl-open"
         />,
       );

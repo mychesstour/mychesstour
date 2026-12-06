@@ -227,3 +227,74 @@ describe("fireRefund with reconcile (the ops re-fire)", () => {
     expect(mockGetChipPurchase).not.toHaveBeenCalled();
   });
 });
+
+describe("fireRefund for one player's line of a shared purchase (#506)", () => {
+  const LINE = {
+    claimed: true,
+    original_chip_purchase_id: "purchase-cart",
+    refund_amount_cents: 2100,
+    purchase_total_cents: 7300,
+    already_refunded_cents: 0,
+  };
+
+  beforeEach(() => {
+    claimResult = { data: LINE, error: null };
+  });
+
+  it("refunds only that line's amount", async () => {
+    await expect(fireRefund("rf-kai")).resolves.toBe("refunded");
+
+    expect(mockRefundChipPurchase).toHaveBeenCalledWith("purchase-cart", { amount: 2100 });
+  });
+
+  it("refunds the whole purchase when the line is all of it", async () => {
+    claimResult = { data: { ...LINE, refund_amount_cents: 7300 }, error: null };
+
+    await fireRefund("rf-solo");
+
+    expect(mockRefundChipPurchase).toHaveBeenCalledWith("purchase-cart");
+  });
+
+  it("fires when CHIP shows only the other players' refunds", async () => {
+    claimResult = { data: { ...LINE, already_refunded_cents: 3100 }, error: null };
+    mockGetChipPurchase.mockResolvedValue({
+      id: "purchase-cart",
+      status: "refunded",
+      purchase: { total: 7300 },
+      refundable_amount: 4200,
+    });
+
+    await expect(fireRefund("rf-kai", { reconcile: true })).resolves.toBe("refunded");
+    expect(mockRefundChipPurchase).toHaveBeenCalledWith("purchase-cart", { amount: 2100 });
+  });
+
+  it("settles from CHIP's record when this line is already refunded there", async () => {
+    claimResult = { data: { ...LINE, already_refunded_cents: 3100 }, error: null };
+    mockGetChipPurchase.mockResolvedValue({
+      id: "purchase-cart",
+      status: "refunded",
+      purchase: { total: 7300 },
+      refundable_amount: 2100,
+      status_history: [{ status: "refunded", related_object: { id: "refund-pay-kai" } }],
+    });
+
+    await expect(fireRefund("rf-kai", { reconcile: true })).resolves.toBe("reconciled");
+    expect(mockRefundChipPurchase).not.toHaveBeenCalled();
+    expect(mockRpc).toHaveBeenCalledWith(
+      "settle_refund",
+      expect.objectContaining({ p_refund_id: "rf-kai", p_chip_refund_id: "refund-pay-kai" }),
+    );
+  });
+
+  it("leaves it for a person when CHIP's refunded total matches neither", async () => {
+    mockGetChipPurchase.mockResolvedValue({
+      id: "purchase-cart",
+      status: "refunded",
+      purchase: { total: 7300 },
+      refundable_amount: 7000,
+    });
+
+    await expect(fireRefund("rf-kai", { reconcile: true })).resolves.toBe("needs_attention");
+    expect(mockRefundChipPurchase).not.toHaveBeenCalled();
+  });
+});

@@ -22,8 +22,8 @@ describe("PaymentInProgress", () => {
     render(
       <PaymentInProgress
         tournamentSlug="kl-open"
-        feeTier="standard"
-        grossCents={3150}
+        lines={[{ name: "You", feeTier: "standard", grossCents: 3150 }]}
+        totalCents={3150}
         checkoutUrl="https://gate.chip-in.asia/p/abc/"
         unlockAt={new Date(Date.now() + 5 * 60 * 1000).toISOString()}
       />,
@@ -36,5 +36,26 @@ describe("PaymentInProgress", () => {
       link.getAttribute("aria-describedby")!,
     );
     expect(note?.textContent).toMatch(/This opens CHIP, our payment provider/);
+  });
+
+  it("lists every player on a cart and its total", () => {
+    render(
+      <PaymentInProgress
+        tournamentSlug="kl-open"
+        lines={[
+          { name: "You", feeTier: "standard", grossCents: 3150 },
+          { name: "Kai", feeTier: "junior", grossCents: 2100 },
+        ]}
+        totalCents={5250}
+        checkoutUrl="https://gate.chip-in.asia/p/abc/"
+        unlockAt={new Date(Date.now() + 5 * 60 * 1000).toISOString()}
+      />,
+    );
+    expect(screen.getByText("You · Standard")).toBeDefined();
+    expect(screen.getByText("Kai · Junior")).toBeDefined();
+    expect(screen.getByText("RM52.50")).toBeDefined();
+    expect(
+      screen.getByText(/To change who's playing or their fees/),
+    ).toBeDefined();
   });
 });

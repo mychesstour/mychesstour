@@ -4,8 +4,7 @@ import type { Metadata } from "next";
 import NavBar from "@/components/NavBar";
 import { getAuthClaims } from "@/services/supabase/permission";
 import { supabaseAdmin } from "@/services/supabase/admin";
-import { resolvePaymentState } from "../_lib/resolvePaymentState";
-import { resolveReturnParticipant } from "../_lib/participant";
+import { loadPaymentReturn } from "../_lib/paymentReturn";
 import PaymentStatusView from "../_components/PaymentStatusView";
 
 export const dynamic = "force-dynamic";
@@ -28,10 +27,13 @@ export default async function PaymentFailurePage({
   searchParams,
 }: {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ participant?: string | string[] }>;
+  searchParams: Promise<{
+    checkout?: string | string[];
+    participant?: string | string[];
+  }>;
 }) {
   const { slug } = await params;
-  const { participant: requested } = await searchParams;
+  const query = await searchParams;
 
   const claims = await getAuthClaims();
 
@@ -65,24 +67,18 @@ export default async function PaymentFailurePage({
 
   if (!tournament) notFound();
 
-  const participant = await resolveReturnParticipant(
-    claims.id,
-    typeof requested === "string" ? requested : undefined,
-  );
-
-  const { state, registration } = await resolvePaymentState(
+  const { state, players } = await loadPaymentReturn(
     tournament.id,
-    participant.id,
     claims.id,
+    query,
   );
 
   return (
     <Shell>
       <PaymentStatusView
         state={state}
-        registration={registration}
+        players={players}
         tournamentSlug={slug}
-        participant={participant.isSelf ? null : participant}
       />
     </Shell>
   );

@@ -23,8 +23,9 @@ sent, so the inviter can be told, and the invitation can be resent.
 
 **Once per event.** Where several paths can race to the same outcome, only
 the one that changed it emails. The registration confirmation goes out only
-when `settle_registration_payment` reports `newly_confirmed`, which exactly one
-of the webhook, the success page's reconcile and a free checkout sees.
+for the registrations `settle_checkout_attempt` lists in `newly_confirmed`
+(#506), which exactly one of the webhook, the success page's reconcile and a
+free checkout sees.
 Invitation answers notify the inviter only for a fresh answer, not an
 `already_accepted` / `already_declined` repeat.
 
