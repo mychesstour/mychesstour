@@ -79,6 +79,7 @@ vi.mock("@/services/chip/chip", () => ({
 }));
 
 import { POST } from "../route";
+import { chipReceiptNotes } from "../_lib/purchase";
 import { lookupAppUserId } from "@/services/supabase/identity";
 import { appIdFor } from "@/test/identity";
 import { hitWindow } from "@/services/rate-limit/window";
@@ -130,6 +131,11 @@ function makeTournament(overrides: Record<string, unknown> = {}) {
     registration_deadline: "2099-12-31T23:59:59Z",
     registration_closed_at: null,
     start_date: "2027-06-01",
+    end_date: "2027-06-02",
+    timezone: "Asia/Kuala_Lumpur",
+    venue_name: "Dewan Orang Ramai",
+    venue_address: "Jalan Sultan Idris, 30000 Ipoh",
+    venue_state: "Perak",
     restrictions: null,
     format: { type: "rapid" },
     is_fide_rated: false,
@@ -334,6 +340,25 @@ describe("checkout — one player", () => {
     const purchase = mockCreateChipPurchase.mock.calls[0][0];
     expect(purchase.client).toEqual({ email: "p@example.com", full_name: "Pat Player" });
     expect(purchase.purchase.products[0].name).toBe("Test Open · Player: Kai Kid · Junior entry");
+  });
+
+  it("puts the tournament's dates and venue in the CHIP receipt notes (#849)", async () => {
+    await checkout();
+
+    const purchase = mockCreateChipPurchase.mock.calls[0][0];
+    expect(purchase.purchase.notes).toBe(
+      "1 Jun – 2 Jun 2027 (MYT) · Dewan Orang Ramai, Jalan Sultan Idris, 30000 Ipoh, Perak",
+    );
+    expect(purchase.purchase.timezone).toBe("Asia/Kuala_Lumpur");
+  });
+
+  it("dates the CHIP receipt in the venue's timezone (#849)", async () => {
+    tournament = makeTournament({ timezone: "Asia/Jakarta", start_date: "2027-06-01", end_date: "2027-06-01" });
+    await checkout();
+
+    const purchase = mockCreateChipPurchase.mock.calls[0][0];
+    expect(purchase.purchase.timezone).toBe("Asia/Jakarta");
+    expect(purchase.purchase.notes).toMatch(/^1 Jun 2027 \(WIB\) · /);
   });
 
   it("leaves the payer's name for CHIP to ask when the account has none (#849)", async () => {
@@ -848,5 +873,37 @@ describe("checkout — identity, audit and rate limit", () => {
     const res = await checkout();
 
     expect(res.status).toBe(401);
+  });
+});
+
+describe("chipReceiptNotes (#849)", () => {
+  const base = {
+    name: "Test Open",
+    start_date: "2027-06-01",
+    end_date: "2027-06-02",
+    timezone: "Asia/Kuala_Lumpur",
+    venue_name: "Dewan Orang Ramai",
+    venue_address: "Jalan Sultan Idris, 30000 Ipoh",
+    venue_state: "Perak",
+  };
+
+  it("doesn't repeat the state when the address already names it", () => {
+    expect(chipReceiptNotes({ ...base, venue_address: "Jalan Sultan Idris, 30000 Ipoh, Perak" })).toBe(
+      "1 Jun – 2 Jun 2027 (MYT) · Dewan Orang Ramai, Jalan Sultan Idris, 30000 Ipoh, Perak",
+    );
+  });
+
+  it("joins a multi-line address onto one line", () => {
+    expect(chipReceiptNotes({ ...base, venue_address: "Jalan Sultan Idris,\r\n30000 Ipoh\n" })).toBe(
+      "1 Jun – 2 Jun 2027 (MYT) · Dewan Orang Ramai, Jalan Sultan Idris, 30000 Ipoh, Perak",
+    );
+  });
+
+  it("falls back to Malaysia time for an unknown timezone", () => {
+    expect(chipReceiptNotes({ ...base, timezone: null })).toMatch(/^1 Jun – 2 Jun 2027 \(MYT\) · /);
+  });
+
+  it("stays within CHIP's 10,000-character notes limit", () => {
+    expect(chipReceiptNotes({ ...base, venue_address: "x".repeat(20_000) })).toHaveLength(10_000);
   });
 });

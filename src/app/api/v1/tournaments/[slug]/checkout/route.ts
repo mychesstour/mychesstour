@@ -28,6 +28,7 @@ import {
   payForCheckout,
   returnPathsFor,
   type CheckoutLine,
+  type ReceiptTournament,
   type StartedCheckout,
 } from "./_lib/purchase";
 
@@ -595,7 +596,7 @@ async function handlePost(
   const { data: tournament, error: tErr } = await supabaseAdmin
     .from("tournaments")
     .select(
-      "id, name, entry_fees, prizes, max_participants, registration_deadline, registration_closed_at, start_date, restrictions, format, is_fide_rated, is_mcf_rated",
+      "id, name, entry_fees, prizes, max_participants, registration_deadline, registration_closed_at, start_date, end_date, timezone, venue_name, venue_address, venue_state, restrictions, format, is_fide_rated, is_mcf_rated",
     )
     .eq("slug", slug)
     .eq("status", "published")
@@ -713,7 +714,7 @@ async function handlePost(
     return payForCheckout(
       started.checkout,
       returnPathsFor(slug, started.checkout.attemptId),
-      tournament.name as string,
+      tournament as ReceiptTournament,
       { email: user.email!, name: loaded.payerName },
     );
   }
