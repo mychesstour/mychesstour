@@ -5,8 +5,12 @@ import type { FeesData, FeeTier, TierType } from "../../types";
 import { useTournamentWizard } from "../TournamentWizardContext";
 import LockedFieldset from "../LockedFieldset";
 import { TIER_LABELS, TIER_TYPES } from "../entryFees";
-
-const COMMISSION = 0.1;
+import {
+  organizerReceivesCents,
+  commissionCents,
+} from "@/lib/commission/amounts";
+import { formatRate } from "@/lib/commission/rate";
+import { describeTerms } from "@/lib/commission/terms";
 
 const CHESS_TITLES = ["GM", "IM", "FM", "WGM", "WIM", "WFM", "CM", "WCM", "NM"];
 
@@ -98,42 +102,50 @@ function validate(data: FeesData): FeesErrors {
   return errors;
 }
 
-function NetBreakdown({ amount }: { amount: number | "" }) {
-  const revenue = numAmt(amount);
-  const commission = Math.round(revenue * COMMISSION * 100) / 100;
-  const playerPays = revenue + commission;
-  const isFree = revenue === 0;
+function NetBreakdown({
+  amount,
+  rate,
+}: {
+  amount: number | "";
+  rate: number | null;
+}) {
+  if (rate === null) return null;
+  const feeCents = Math.round(numAmt(amount) * 100);
+  const isFree = feeCents === 0;
 
   return (
-    <div className="bg-bg-base border-border mt-3 flex flex-wrap items-center gap-5 rounded-md border px-3.5 py-2.5">
+    <div
+      data-testid="net-breakdown"
+      className="bg-bg-base border-border mt-3 flex flex-wrap items-center gap-5 rounded-md border px-3.5 py-2.5"
+    >
       <div className="flex flex-col gap-0.5">
         <span className="font-cinzel text-text-muted text-[10px] tracking-widest uppercase">
-          Your revenue
+          Player pays
         </span>
         <span className="font-lato text-text-body text-sm tabular-nums">
-          {fmtRM(revenue)}
+          {isFree ? "Free" : fmtRM(feeCents / 100)}
         </span>
       </div>
-      <span className="text-text-disabled text-sm">+</span>
+      <span className="text-text-disabled text-sm">−</span>
       <div className="flex flex-col gap-0.5">
         <span className="font-cinzel text-text-muted text-[10px] tracking-widest uppercase">
-          Commission (10%)
+          Commission ({formatRate(rate)})
         </span>
         <span className="font-lato text-text-body text-sm tabular-nums">
-          {fmtRM(commission)}
+          {fmtRM(commissionCents(feeCents, rate) / 100)}
         </span>
       </div>
       <span className="text-text-disabled text-sm">=</span>
       <div className="flex flex-col gap-0.5">
         <span className="font-cinzel text-text-muted text-[10px] tracking-widest uppercase">
-          Player pays
+          You receive
         </span>
         <span
           className={`font-lato text-sm font-semibold tabular-nums ${
             isFree ? "text-success" : "text-gold-bright"
           }`}
         >
-          {isFree ? "Free" : fmtRM(playerPays)}
+          {fmtRM(organizerReceivesCents(feeCents, rate) / 100)}
         </span>
       </div>
     </div>
@@ -214,8 +226,15 @@ function SectionHeader({ children }: { children: React.ReactNode }) {
 }
 
 export default function FeesStep() {
-  const { feesData, setFeesData, goNext, registerStepHandler, isLocked } =
-    useTournamentWizard();
+  const {
+    feesData,
+    setFeesData,
+    goNext,
+    registerStepHandler,
+    isLocked,
+    commission,
+  } = useTournamentWizard();
+  const rate = commission?.rate ?? null;
   const locked = isLocked("entry_fees");
 
   // WizardShell only mounts steps after the context has hydrated, so the
@@ -302,14 +321,23 @@ export default function FeesStep() {
       {/* Commission info banner */}
       <div className="bg-bg-raised border-border mb-5 flex items-start gap-2.5 rounded-md border px-3.5 py-3">
         <span className="shrink-0 text-base leading-snug">ℹ️</span>
-        <p className="font-lato text-text-muted text-xs leading-relaxed">
-          A{" "}
-          <strong className="text-text-secondary font-semibold">
-            10% platform commission
-          </strong>{" "}
-          is added on top of the fee you set. You receive the full amount you
-          enter — the commission is charged to the player.
-        </p>
+        <div className="font-lato text-text-muted text-xs leading-relaxed">
+          <p>
+            MY Chess Tour deducts its platform commission
+            {rate !== null && (
+              <>
+                {" of "}
+                <strong className="text-text-secondary font-semibold">
+                  {formatRate(rate)}
+                </strong>
+              </>
+            )}{" "}
+            from each entry fee. Players pay the fee you set, and you receive
+            the rest. To keep your margin, raise your fee to cover it.
+          </p>
+          {commission &&
+            describeTerms(commission).map((line) => <p key={line}>{line}</p>)}
+        </div>
       </div>
 
       {/* Standard Fee */}
@@ -335,7 +363,7 @@ export default function FeesStep() {
           The base entry fee applied to all players by default. This tier cannot
           be removed.
         </p>
-        <NetBreakdown amount={form.standardFee} />
+        <NetBreakdown amount={form.standardFee} rate={rate} />
       </div>
 
       {/* Additional Fee Tiers */}
@@ -389,7 +417,7 @@ export default function FeesStep() {
                     Players who register on or before this date will pay this
                     fee instead of the standard fee.
                   </p>
-                  <NetBreakdown amount={tier.amount} />
+                  <NetBreakdown amount={tier.amount} rate={rate} />
                 </TierCard>
               );
             }
@@ -440,7 +468,7 @@ export default function FeesStep() {
                       )}
                     </div>
                   </div>
-                  <NetBreakdown amount={tier.amount} />
+                  <NetBreakdown amount={tier.amount} rate={rate} />
                 </TierCard>
               );
             }
@@ -511,7 +539,7 @@ export default function FeesStep() {
                     Players with a rating within this range will see this fee
                     option.
                   </p>
-                  <NetBreakdown amount={tier.amount} />
+                  <NetBreakdown amount={tier.amount} rate={rate} />
                 </TierCard>
               );
             }
@@ -580,7 +608,7 @@ export default function FeesStep() {
                   <p className="font-lato text-text-disabled text-xs">
                     Players within this age range will see this fee option.
                   </p>
-                  <NetBreakdown amount={tier.amount} />
+                  <NetBreakdown amount={tier.amount} rate={rate} />
                 </TierCard>
               );
             }
