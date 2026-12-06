@@ -189,6 +189,28 @@ describe("TournamentManageClient refunds", () => {
     expect(screen.getByText("11 Aug 2099")).toBeTruthy();
     expect(screen.getByText(/RM 55\.00 refunded · RM 40\.00 failed\./)).toBeTruthy();
     expect(screen.getByText(/still owed to the player/)).toBeTruthy();
+    expect(
+      screen.getByText(
+        /Each player gets their entry fee back in full, and MY Chess Tour gives up its commission on it\./,
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByText(/platform fee/)).toBeNull();
+  });
+
+  it("shows the commission rate a published tournament was fixed at", () => {
+    renderClient("organizer", {
+      ...TOURNAMENT,
+      status: "published",
+      commission_rate: 7.5,
+    });
+    expect(screen.getByText("Commission")).toBeTruthy();
+    expect(screen.getByText("7.5%")).toBeTruthy();
+    expect(screen.getByText("Fixed when published")).toBeTruthy();
+  });
+
+  it("shows no commission rate on a draft, whose rate isn't fixed yet", () => {
+    renderClient("organizer", { ...TOURNAMENT, commission_rate: null });
+    expect(screen.queryByText("Fixed when published")).toBeNull();
   });
 
   it.each([
