@@ -26,6 +26,11 @@ export interface CheckoutLine {
   grossCents: number;
 }
 
+export interface Payer {
+  email: string;
+  name: string | null;
+}
+
 export interface StartedCheckout {
   attemptId: string;
   totalCents: number;
@@ -94,7 +99,7 @@ export async function payForCheckout(
   checkout: StartedCheckout,
   returnTo: ReturnPaths,
   tournamentName: string,
-  payerEmail: string,
+  payer: Payer,
 ): Promise<NextResponse> {
   if (checkout.totalCents === 0) return settleFreeCheckout(checkout, returnTo);
 
@@ -112,7 +117,9 @@ export async function payForCheckout(
           quantity: "1",
         })),
       },
-      client: { email: payerEmail },
+      client: payer.name
+        ? { email: payer.email, full_name: payer.name }
+        : { email: payer.email },
       reference: checkout.attemptId,
       success_redirect: `${siteUrl}${returnTo.success}`,
       failure_redirect: `${siteUrl}${returnTo.failure}`,

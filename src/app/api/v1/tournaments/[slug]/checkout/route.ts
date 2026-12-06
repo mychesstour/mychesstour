@@ -207,14 +207,18 @@ async function loadParticipants(
   callerId: string,
   ids: string[],
 ): Promise<
-  | { ok: true; byId: Map<string, LoadedParticipant> }
+  | {
+      ok: true;
+      byId: Map<string, LoadedParticipant>;
+      payerName: string | null;
+    }
   | { ok: false; response: NextResponse }
 > {
   const [accounts, profiles] = await Promise.all([
     supabaseAdmin
       .from("users")
       .select("id, account_type, first_name, last_name")
-      .in("id", ids),
+      .in("id", [...new Set([callerId, ...ids])]),
     supabaseAdmin
       .from("player_profiles")
       .select(PROFILE_COLUMNS)
@@ -263,7 +267,11 @@ async function loadParticipants(
       name: personName(account),
     });
   }
-  return { ok: true, byId };
+  return {
+    ok: true,
+    byId,
+    payerName: personName(accountById.get(callerId) ?? null),
+  };
 }
 
 async function loadExisting(
@@ -706,7 +714,7 @@ async function handlePost(
       started.checkout,
       returnPathsFor(slug, started.checkout.attemptId),
       tournament.name as string,
-      user.email!,
+      { email: user.email!, name: loaded.payerName },
     );
   }
 

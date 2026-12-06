@@ -324,8 +324,23 @@ describe("checkout — one player", () => {
     expect(purchase.purchase.products).toEqual([
       { name: "Test Open · Player: Pat Player · Standard entry", price: gross(5000), quantity: "1" },
     ]);
-    expect(purchase.client).toEqual({ email: "p@example.com" });
+    expect(purchase.client).toEqual({ email: "p@example.com", full_name: "Pat Player" });
     expect(purchase.reference).toBe(ATTEMPT_ID);
+  });
+
+  it("names the paying account on the CHIP receipt when a guardian pays for a dependent (#849)", async () => {
+    await checkout({ fee_tier: "junior", participant_id: KAI });
+
+    const purchase = mockCreateChipPurchase.mock.calls[0][0];
+    expect(purchase.client).toEqual({ email: "p@example.com", full_name: "Pat Player" });
+    expect(purchase.purchase.products[0].name).toBe("Test Open · Player: Kai Kid · Junior entry");
+  });
+
+  it("leaves the payer's name for CHIP to ask when the account has none (#849)", async () => {
+    people[0] = { ...people[0], first_name: null, last_name: null };
+    await checkout();
+
+    expect(mockCreateChipPurchase.mock.calls[0][0].client).toEqual({ email: "p@example.com" });
   });
 
   it("builds the CHIP redirects from the slug and the checkout attempt", async () => {
