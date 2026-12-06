@@ -196,12 +196,6 @@ DECLARE
   -- SWIFT codes must exist in MALAYSIAN_BANKS (src/lib/reference/malaysian-banks.ts).
   org_bank_codes   text[] := ARRAY['MBBEMYKL','CIBBMYKL','PBBEMYKL','RHBBMYKL','HLBBMYKL'];
   org_bank_names   text[] := ARRAY['Maybank','CIMB Bank','Public Bank','RHB Bank','Hong Leong Bank'];
-  -- tournaments.organizer_commission_pct per organizer: how much of the
-  -- platform fee the organizer absorbs (0 = player pays it all, 10 = organizer
-  -- absorbs it all). Varied so seeded payments exercise every split
-  -- compute_registration_amounts can produce.
-  org_commission_pct smallint[] := ARRAY[0, 3, 10, 0, 5];
-
   -- Venues carry their own state/region and timezone: a tournament's dates are
   -- calendar dates at its venue, so the two have to agree (tournaments.timezone;
   -- picklist in VENUE_TIME_ZONES, src/lib/tournaments/datetime.ts).
@@ -744,7 +738,7 @@ BEGIN
       format, time_control,
       is_fide_rated, is_mcf_rated,
       entry_fees, prizes, restrictions,
-      max_participants, organizer_commission_pct, status,
+      max_participants, status,
       published_by, published_at, registration_closed_at
     ) VALUES (
       org_profile_ids[i],
@@ -839,7 +833,6 @@ BEGIN
       ),
       t_restrictions,
       max_parts[((idx - 1) % 5) + 1],
-      org_commission_pct[i],
       t_status,
       CASE WHEN t_status <> 'draft'::tournament_status THEN org_user_ids[i] ELSE NULL END,
       CASE WHEN t_status <> 'draft'::tournament_status THEN t_published_at ELSE NULL END,

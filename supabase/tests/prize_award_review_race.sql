@@ -112,11 +112,11 @@ BEGIN
 
     PERFORM * FROM dblink('race_a', format(
       $q$SELECT settle_registration_payment(
-           (create_registration_with_payment(%L, %L, 'standard', 4000) ->> 'payment_id')::uuid, true, 4400)::text$q$,
+           (create_registration_with_payment(%L, %L, 'standard', 4000) ->> 'payment_id')::uuid, true, 4000)::text$q$,
       v_users[1], v_t)) AS r(res text);
     PERFORM * FROM dblink('race_a', format(
       $q$SELECT settle_registration_payment(
-           (create_registration_with_payment(%L, %L, 'standard', 4000) ->> 'payment_id')::uuid, true, 4400)::text$q$,
+           (create_registration_with_payment(%L, %L, 'standard', 4000) ->> 'payment_id')::uuid, true, 4000)::text$q$,
       v_users[2], v_t)) AS r(res text);
 
     PERFORM dblink_exec('race_a', format(

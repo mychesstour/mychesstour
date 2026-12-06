@@ -22,8 +22,8 @@
 -- failing assertion RAISEs (and rolls back); on success it prints
 -- "ALL SCENARIOS PASSED" via NOTICE.
 --
--- Pricing: entry RM100 (10000c), commission_rate 10, organizer_commission_pct 0
--- => a paid registration is gross 11000 / fee 1000 / net 10000 (table defaults).
+-- Pricing: entry RM100 (10000c), commission_rate 8, organizer_commission_pct 10
+-- => a paid registration is gross 10000 / fee 800 / net 9200 (table defaults).
 -- Prizes on the platform tournament: Open 1st RM300, Open 2nd RM150, special
 -- "Best Junior" RM50 => RM500 (50000c) declared.
 -- =============================================================================
@@ -71,7 +71,7 @@ DECLARE
   v_res jsonb;
 BEGIN
   v_res := create_registration_with_payment(p_player, p_t, 'standard', 10000);
-  PERFORM settle_registration_payment((v_res->>'payment_id')::uuid, true, 11000);
+  PERFORM settle_registration_payment((v_res->>'payment_id')::uuid, true, 10000);
 END $$;
 
 -- Runs a statement and returns the error it raised, or NULL if it didn't.
@@ -248,11 +248,11 @@ BEGIN
   PERFORM pg_temp.register_paid(v_p[4], v_t);
 
   SELECT * INTO v_sum FROM tournament_payout_summary WHERE tournament_id = v_t;
-  IF v_sum.net_revenue_cents <> 40000 OR v_sum.net_payout_cents <> 40000 THEN
-    RAISE EXCEPTION 'F3 FAIL: revenue %/payout % (expected 40000/40000; funding must not count)',
+  IF v_sum.net_revenue_cents <> 36800 OR v_sum.net_payout_cents <> 36800 THEN
+    RAISE EXCEPTION 'F3 FAIL: revenue %/payout % (expected 36800/36800; funding must not count)',
       v_sum.net_revenue_cents, v_sum.net_payout_cents;
   END IF;
-  IF v_sum.prize_pool_balance_cents <> 50000 OR available_payout_cents(v_t) <> 40000 THEN
+  IF v_sum.prize_pool_balance_cents <> 50000 OR available_payout_cents(v_t) <> 36800 THEN
     RAISE EXCEPTION 'F3 FAIL: pool %, available payout %', v_sum.prize_pool_balance_cents, available_payout_cents(v_t);
   END IF;
   v_net_before := v_sum.net_payout_cents;
