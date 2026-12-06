@@ -40,9 +40,10 @@ export type EditableField =
   | "beneficiary";
 
 const LOCKS_AT: Record<EditableField, OrderedStage> = {
+  commission_rate: "published",
+
   entry_fees: "paid",
   prizes: "paid",
-  commission_rate: "paid",
   beneficiary: "paid",
 
   start_date: "paid",

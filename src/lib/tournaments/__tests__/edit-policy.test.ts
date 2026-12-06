@@ -78,18 +78,19 @@ describe("resolveEditStage", () => {
 });
 
 describe("isFieldEditable", () => {
-  it("leaves everything editable on a draft and on an unpaid listing", () => {
-    for (const f of EDITABLE_FIELDS) {
-      expect(isFieldEditable(f, "draft")).toBe(true);
-      expect(isFieldEditable(f, "published")).toBe(true);
-    }
+  it("leaves everything editable on a draft", () => {
+    expect(lockedFields("draft")).toEqual([]);
+  });
+
+  it("locks only the commission rate at publish", () => {
+    expect(lockedFields("published")).toEqual(["commission_rate"]);
   });
 
   it("locks what the player paid for at the first payment", () => {
     expect(lockedFields("paid")).toEqual([
+      "commission_rate",
       "entry_fees",
       "prizes",
-      "commission_rate",
       "beneficiary",
       "start_date",
       "end_date",
