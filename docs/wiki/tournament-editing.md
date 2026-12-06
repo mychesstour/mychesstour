@@ -9,7 +9,7 @@ A tournament moves through these stages, in this order. A field locked at one st
 | Stage | When | What it means for editing |
 |---|---|---|
 | `draft` | `status = 'draft'` | Everything is editable. Placeholder dates don't count as "past". |
-| `published` | published (or `pending_funding`, a platform-distributed tournament waiting for its prize pool), start date not reached, no paid registration | Everything is editable, but the tournament has to **stay publishable** (see below). A prize edit on a platform-distributed pool re-asks the funders ([prize-flow.md](./prize-flow.md#keeping-the-requests-in-line-with-the-prizes)). |
+| `published` | published (or `pending_funding`, a platform-distributed tournament waiting for its prize pool), start date not reached, no paid registration | Everything but the commission rate is editable, but the tournament has to **stay publishable** (see below). A prize edit on a platform-distributed pool re-asks the funders ([prize-flow.md](./prize-flow.md#keeping-the-requests-in-line-with-the-prizes)). |
 | `paid` | published, start date not reached, at least one `payments` row with `type='registration'` and `status='paid'` | What the player paid for is locked. Capacity can only go up. |
 | `ongoing` | the venue's today is between the start and end dates | Only the description is editable. |
 | `completed` | the venue's today is after the end date | Nothing is editable. |
@@ -34,7 +34,7 @@ A tournament moves through these stages, in this order. A field locked at one st
 | `restrictions` (eligibility) | ✓ | ✓ | ✗ | ✗ | ✗ |
 | `max_participants` (capacity) | ✓ | ✓ | ↑ | ✗ | ✗ |
 | `entry_fees`, `prizes` | ✓ | ✓ | ✗ | ✗ | ✗ |
-| `commission_rate` (not organizer-editable through the API at all) | ✓ | ✓ | ✗ | ✗ | ✗ |
+| `commission_rate` (not organizer-editable through the API at all; NULL on a draft, fixed at publish) | ✓ | ✗ | ✗ | ✗ | ✗ |
 | payout beneficiary (nomination) | ✓ | ✓ | ✗ | ✗ | ✗ |
 
 ### Why
@@ -46,7 +46,7 @@ A tournament moves through these stages, in this order. A field locked at one st
 - **Once started**, only the description is editable, so it can carry notices (pairings links, changes on the day).
 - **Ended and cancelled** tournaments are records.
 
-Nothing locks *at* publish. What publishing adds is the publishable bar below.
+Only the commission rate locks *at* publish: publishing fixes it to the rate in effect at that moment, and it never changes after that, whether or not anyone has registered ([payment-flow.md](./payment-flow.md#commission-schedule), #856). Otherwise, what publishing adds is the publishable bar below.
 
 ## Published tournaments stay publishable
 
