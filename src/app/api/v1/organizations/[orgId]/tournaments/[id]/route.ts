@@ -480,7 +480,7 @@ async function handlePatch(
       // row as it will be after the patch, so both need the current values.
       // venue_country/venue_state are also needed because the timezone is
       // derived from the pair, and a patch may only carry one half of it.
-      "id, status, name, description, venue_name, venue_address, venue_state, venue_country, timezone, start_date, end_date, registration_deadline, registration_closed_at, format, time_control, is_fide_rated, is_mcf_rated, restrictions, entry_fees, prizes, max_participants, commission_rate, organizer_commission_pct",
+      "id, status, name, description, venue_name, venue_address, venue_state, venue_country, timezone, start_date, end_date, registration_deadline, registration_closed_at, format, time_control, is_fide_rated, is_mcf_rated, restrictions, entry_fees, prizes, max_participants, commission_rate",
     )
     .eq("id", id)
     .eq("organization_id", orgId)

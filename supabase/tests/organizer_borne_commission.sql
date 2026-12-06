@@ -1,0 +1,113 @@
+-- =============================================================================
+-- DB regression test for the organizer-borne 8% commission (#851):
+--   * the commission_rate default (8), and the commission split columns
+--     (tournaments.organizer_commission_pct, payments.organizer/player_commission_cents)
+--     being gone
+--   * what a registration is charged: the entry fee, with MCT's commission
+--     rounded down to the sen and taken from the organizer's net
+--   * a tournament that kept an older rate (frozen by a paid registration)
+--     charging the entry fee too, with its own rate from the organizer
+--
+-- HOW TO RUN: paste into the Supabase SQL editor (service role) AFTER applying
+-- the current migrations. The whole thing runs inside a transaction that
+-- ROLLBACKs at the end, so it builds throwaway fixtures and persists NOTHING.
+-- A failing assertion RAISEs an exception (and rolls back); on success it prints
+-- "ALL SCENARIOS PASSED" via NOTICE.
+-- =============================================================================
+
+BEGIN;
+
+CREATE FUNCTION pg_temp.new_tournament(p_org uuid, p_name text, p_fee integer) RETURNS uuid
+LANGUAGE sql AS $$
+  INSERT INTO tournaments (
+    organization_id, name, venue_name, venue_state, venue_address,
+    start_date, end_date, registration_deadline,
+    format, time_control, entry_fees, max_participants, status
+  ) VALUES (
+    p_org, p_name, 'Venue', 'Selangor', 'Address',
+    current_date + 30, current_date + 31, now() + interval '20 days',
+    '{"type":"classical","rounds":9,"system":"swiss"}',
+    '{"base_minutes":90,"increment_seconds":30}',
+    jsonb_build_object('standard', jsonb_build_object('amount_cents', p_fee)),
+    100, 'published'
+  ) RETURNING id;
+$$;
+
+DO $$
+DECLARE
+  v_org    uuid;
+  v_user_a uuid;
+  v_user_b uuid;
+  v_t      uuid;
+  v_res    jsonb;
+  v_pay    payments;
+  v_case   record;
+BEGIN
+  INSERT INTO organizations (name) VALUES ('COMMISSION ORG') RETURNING id INTO v_org;
+  INSERT INTO users (email, first_name, last_name) VALUES ('commission-a@test.local','A','T') RETURNING id INTO v_user_a;
+  INSERT INTO users (email, first_name, last_name) VALUES ('commission-b@test.local','B','T') RETURNING id INTO v_user_b;
+
+  -- ===== C1: a new tournament is 8%; the organizer's share is gone ==========
+  v_t := pg_temp.new_tournament(v_org, 'COMMISSION T1', 10000);
+  IF (SELECT commission_rate FROM tournaments WHERE id = v_t) <> 8 THEN
+    RAISE EXCEPTION 'C1 FAIL: commission_rate default is % (expected 8)',
+      (SELECT commission_rate FROM tournaments WHERE id = v_t);
+  END IF;
+  IF EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_schema = 'public' AND table_name = 'tournaments'
+      AND column_name = 'organizer_commission_pct'
+  ) THEN
+    RAISE EXCEPTION 'C1 FAIL: tournaments.organizer_commission_pct still exists';
+  END IF;
+  IF EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_schema = 'public' AND table_name = 'payments'
+      AND column_name IN ('organizer_commission_cents', 'player_commission_cents')
+  ) THEN
+    RAISE EXCEPTION 'C1 FAIL: payments still has a commission split column';
+  END IF;
+  RAISE NOTICE 'C1 PASS — new tournaments default to 8%%, with no commission split to set or record';
+
+  -- ===== C2: the player pays the entry fee; MCT's 8% rounds down ============
+  FOR v_case IN
+    SELECT * FROM (VALUES
+      (10000, 800, 9200),
+      (2501,  200, 2301),
+      (2200,  176, 2024)
+    ) AS c(fee, platform_fee, net)
+  LOOP
+    v_t := pg_temp.new_tournament(v_org, 'COMMISSION FEE ' || v_case.fee, v_case.fee);
+    v_res := create_registration_with_payment(v_user_a, v_t, 'standard', v_case.fee);
+    SELECT * INTO v_pay FROM payments WHERE id = (v_res->>'payment_id')::uuid;
+    IF v_pay.gross_amount_cents <> v_case.fee
+       OR v_pay.platform_fee_cents <> v_case.platform_fee
+       OR v_pay.net_amount_cents <> v_case.net THEN
+      RAISE EXCEPTION 'C2 FAIL (fee %): got gross % / fee % / net % (expected % / % / %)',
+        v_case.fee, v_pay.gross_amount_cents, v_pay.platform_fee_cents, v_pay.net_amount_cents,
+        v_case.fee, v_case.platform_fee, v_case.net;
+    END IF;
+    PERFORM settle_registration_payment(v_pay.id, true, v_case.fee);
+    IF (SELECT status FROM registrations WHERE id = v_pay.registration_id) <> 'confirmed' THEN
+      RAISE EXCEPTION 'C2 FAIL (fee %): paying the entry fee did not confirm the registration', v_case.fee;
+    END IF;
+  END LOOP;
+  RAISE NOTICE 'C2 PASS — RM100, RM25.01 and RM22.00 charge the entry fee, commission floored to the sen';
+
+  -- ===== C3: an older rate is still taken from the organizer ================
+  -- Like a staging tournament whose 10% froze at its first payment before #851.
+  v_t := pg_temp.new_tournament(v_org, 'COMMISSION OLD RATE', 10000);
+  UPDATE tournaments SET commission_rate = 10 WHERE id = v_t;
+  v_res := create_registration_with_payment(v_user_b, v_t, 'standard', 10000);
+  SELECT * INTO v_pay FROM payments WHERE id = (v_res->>'payment_id')::uuid;
+  IF v_pay.gross_amount_cents <> 10000 OR v_pay.platform_fee_cents <> 1000
+     OR v_pay.net_amount_cents <> 9000 THEN
+    RAISE EXCEPTION 'C3 FAIL: got gross % / fee % / net % (expected 10000 / 1000 / 9000)',
+      v_pay.gross_amount_cents, v_pay.platform_fee_cents, v_pay.net_amount_cents;
+  END IF;
+  RAISE NOTICE 'C3 PASS — a 10%% tournament charges the entry fee and takes 10%% from the organizer';
+
+  RAISE NOTICE 'ALL SCENARIOS PASSED';
+END $$;
+
+ROLLBACK;

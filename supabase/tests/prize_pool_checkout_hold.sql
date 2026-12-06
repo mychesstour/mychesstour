@@ -163,7 +163,7 @@ BEGIN
 
   -- ===== H5: the paid lock reports first =====================================
   v_res := create_registration_with_payment(v_p[4], v_t5, 'standard', 10000);
-  PERFORM settle_registration_payment((v_res->>'payment_id')::uuid, true, 11000);
+  PERFORM settle_registration_payment((v_res->>'payment_id')::uuid, true, 10000);
   PERFORM create_registration_with_payment(v_p[5], v_t5, 'standard', 10000);
   v_err := pg_temp.error_of(format('SELECT pg_temp.set_first(%L, 90000)', v_t5));
   IF v_err IS NULL OR v_err NOT LIKE 'P0001 tournament % has paid registrations; these fields are locked: prizes' THEN

@@ -37,14 +37,12 @@ export type EditableField =
   | "prizes"
   | "max_participants"
   | "commission_rate"
-  | "organizer_commission_pct"
   | "beneficiary";
 
 const LOCKS_AT: Record<EditableField, OrderedStage> = {
   entry_fees: "paid",
   prizes: "paid",
   commission_rate: "paid",
-  organizer_commission_pct: "paid",
   beneficiary: "paid",
 
   start_date: "paid",

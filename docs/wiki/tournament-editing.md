@@ -34,7 +34,7 @@ A tournament moves through these stages, in this order. A field locked at one st
 | `restrictions` (eligibility) | ✓ | ✓ | ✗ | ✗ | ✗ |
 | `max_participants` (capacity) | ✓ | ✓ | ↑ | ✗ | ✗ |
 | `entry_fees`, `prizes` | ✓ | ✓ | ✗ | ✗ | ✗ |
-| `commission_rate`, `organizer_commission_pct` (not organizer-editable through the API at all) | ✓ | ✓ | ✗ | ✗ | ✗ |
+| `commission_rate` (not organizer-editable through the API at all) | ✓ | ✓ | ✗ | ✗ | ✗ |
 | payout beneficiary (nomination) | ✓ | ✓ | ✗ | ✗ | ✗ |
 
 ### Why

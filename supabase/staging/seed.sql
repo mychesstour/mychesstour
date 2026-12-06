@@ -196,12 +196,6 @@ DECLARE
   -- SWIFT codes must exist in MALAYSIAN_BANKS (src/lib/reference/malaysian-banks.ts).
   org_bank_codes   text[] := ARRAY['MBBEMYKL','CIBBMYKL','PBBEMYKL','RHBBMYKL','HLBBMYKL'];
   org_bank_names   text[] := ARRAY['Maybank','CIMB Bank','Public Bank','RHB Bank','Hong Leong Bank'];
-  -- tournaments.organizer_commission_pct per organizer: how much of the
-  -- platform fee the organizer absorbs (0 = player pays it all, 10 = organizer
-  -- absorbs it all). Varied so seeded payments exercise every split
-  -- compute_registration_amounts can produce.
-  org_commission_pct smallint[] := ARRAY[0, 3, 10, 0, 5];
-
   -- Venues carry their own state/region and timezone: a tournament's dates are
   -- calendar dates at its venue, so the two have to agree (tournaments.timezone;
   -- picklist in VENUE_TIME_ZONES, src/lib/tournaments/datetime.ts).
@@ -744,7 +738,7 @@ BEGIN
       format, time_control,
       is_fide_rated, is_mcf_rated,
       entry_fees, prizes, restrictions,
-      max_participants, organizer_commission_pct, status,
+      max_participants, status,
       published_by, published_at, registration_closed_at
     ) VALUES (
       org_profile_ids[i],
@@ -839,7 +833,6 @@ BEGIN
       ),
       t_restrictions,
       max_parts[((idx - 1) % 5) + 1],
-      org_commission_pct[i],
       t_status,
       CASE WHEN t_status <> 'draft'::tournament_status THEN org_user_ids[i] ELSE NULL END,
       CASE WHEN t_status <> 'draft'::tournament_status THEN t_published_at ELSE NULL END,
@@ -894,13 +887,11 @@ BEGIN
 
       INSERT INTO public.payments (
         type, tournament_id, user_id, organization_id,
-        gross_amount_cents, platform_fee_cents, organizer_commission_cents,
-        player_commission_cents, net_amount_cents, currency,
+        gross_amount_cents, platform_fee_cents, net_amount_cents, currency,
         payment_method, chip_transaction_id, status, paid_at, created_at
       ) VALUES (
         'prize_funding', v_t.id, NULL, v_t.organization_id,
-        v_funder.amount_cents, 0, 0,
-        0, v_funder.amount_cents, 'MYR',
+        v_funder.amount_cents, 0, v_funder.amount_cents, 'MYR',
         'fpx_b2c', v_chip_id, 'paid', v_settled_at, v_settled_at
       ) RETURNING id INTO new_pay_id;
 
@@ -933,7 +924,7 @@ BEGIN
   --     registration is the junior's (registrations.user_id), made and paid
   --     for by their parent (registered_by, payments.user_id);
   --   * amounts come from compute_registration_amounts on the tournament's own
-  --     fee for the tier, under its commission settings;
+  --     fee for the tier, at its commission rate;
   --   * end states only, because a pending_payment row older than the 10-minute
   --     hold is something the expiry sweep would immediately cancel:
   --       confirmed          payment 'paid'   (settle_registration_payment, paid)
@@ -1044,7 +1035,7 @@ BEGIN
                WHERE e->>'type' = 'early_bird')
       END;
       SELECT * INTO v_amounts FROM compute_registration_amounts(
-        v_base_cents, v_t.commission_rate, v_t.organizer_commission_pct
+        v_base_cents, v_t.commission_rate
       );
 
       INSERT INTO public.registrations (
@@ -1087,14 +1078,12 @@ BEGIN
 
       INSERT INTO public.payments (
         type, tournament_id, registration_id, user_id, organization_id,
-        gross_amount_cents, platform_fee_cents,
-        organizer_commission_cents, player_commission_cents, net_amount_cents,
+        gross_amount_cents, platform_fee_cents, net_amount_cents,
         fee_tier, currency, payment_method, checkout_attempt_id,
         status, paid_at, created_at
       ) VALUES (
         'registration', v_t.id, new_reg_id, payer_user_ids[i], v_t.organization_id,
         v_amounts.gross_amount_cents, v_amounts.platform_fee_cents,
-        v_amounts.organizer_commission_cents, v_amounts.player_commission_cents,
         v_amounts.net_amount_cents,
         v_tier,
         'MYR',

@@ -55,13 +55,11 @@ BEGIN
     SET entry_fees = '{"standard": {"amount_cents": 12000}}',
         prizes = '{"categories": []}',
         max_participants = 120,
-        commission_rate = 9,
-        organizer_commission_pct = 1
+        commission_rate = 9
     WHERE id = v_t;
   UPDATE tournaments
     SET entry_fees = '{"standard": {"amount_cents": 10000}}',
-        commission_rate = 10,
-        organizer_commission_pct = 0
+        commission_rate = 8
     WHERE id = v_t;
   RAISE NOTICE 'M1 PASS — money fields editable before any payment';
 
@@ -71,7 +69,7 @@ BEGIN
   RAISE NOTICE 'M2 PASS — a pending payment does not freeze money fields';
 
   -- ===== M3: the first paid registration freezes them =======================
-  PERFORM settle_registration_payment((v_res->>'payment_id')::uuid, true, 11000);
+  PERFORM settle_registration_payment((v_res->>'payment_id')::uuid, true, 10000);
   BEGIN
     UPDATE tournaments SET max_participants = 90 WHERE id = v_t;
     RAISE EXCEPTION 'M3 FAIL: max_participants changed after a player paid';

@@ -8,6 +8,9 @@
 --   * tournament_payout_summary reversing a fully-refunded tournament to zero
 --   * settle_refund's newly_settled / newly_failed flags, which gate the refund
 --     outcome emails to exactly one send per outcome (#512)
+--   * an organizer-borne commission (#851) being reversed in full: the player
+--     gets back what they paid, and MCT's commission and the organizer's net
+--     both go to zero
 --
 -- HOW TO RUN: paste into the Supabase SQL editor (service role) AFTER applying
 -- the current migrations. The whole thing runs inside a transaction that
@@ -15,8 +18,9 @@
 -- A failing assertion RAISEs an exception (and rolls back); on success it prints
 -- "ALL SCENARIOS PASSED" via NOTICE.
 --
--- Pricing: entry RM100 (10000c), commission_rate 10, organizer_commission_pct 0
--- => a paid registration is gross 11000 / fee 1000 / net 10000 (table defaults).
+-- Pricing: entry RM100 (10000c), commission_rate 8 (the default, borne by the
+-- organizer) => a paid registration is gross 10000 / fee 800 / organizer
+-- commission 800 / player commission 0 / net 9200.
 -- =============================================================================
 
 BEGIN;
@@ -77,6 +81,15 @@ BEGIN
   v_pay_b := (v_res->>'payment_id')::uuid;
   PERFORM settle_registration_payment(v_pay_b, true, v_gross, 'visa');
 
+  -- ===== R0: the payment is organizer-borne ==================================
+  SELECT * INTO v_src FROM payments WHERE id = v_pay_a;
+  IF v_src.gross_amount_cents <> 10000 OR v_src.platform_fee_cents <> 800
+     OR v_src.net_amount_cents <> 9200 THEN
+    RAISE EXCEPTION 'R0 FAIL: expected gross 10000 / fee 800 / net 9200, got % / % / %',
+      v_src.gross_amount_cents, v_src.platform_fee_cents, v_src.net_amount_cents;
+  END IF;
+  RAISE NOTICE 'R0 PASS — the player paid the entry fee; the organizer bears the 8%%';
+
   -- C: pending_payment (never settled) — no money, no refund.
   v_res := create_registration_with_payment(v_user_c, v_tournament, 'standard', 10000);
   v_reg_c := (v_res->>'registration_id')::uuid;
@@ -113,8 +126,8 @@ BEGIN
   SELECT refund_amount_cents, status, reason, requested_by
     INTO v_amount, v_status, v_reason, v_reqby
   FROM refunds WHERE id = v_refund_a;
-  IF v_amount <> 11000 THEN
-    RAISE EXCEPTION 'R1 FAIL: refund_amount_cents=% (expected 11000 gross)', v_amount;
+  IF v_amount <> 10000 THEN
+    RAISE EXCEPTION 'R1 FAIL: refund_amount_cents=% (expected 10000 gross)', v_amount;
   END IF;
   IF v_status <> 'pending' THEN
     RAISE EXCEPTION 'R1 FAIL: refund status=% (expected pending)', v_status;
@@ -140,8 +153,6 @@ BEGIN
     WHERE registration_id = v_reg_a AND type = 'refund' AND status = 'paid';
   IF v_ledger.gross_amount_cents <> v_src.gross_amount_cents
      OR v_ledger.platform_fee_cents <> v_src.platform_fee_cents
-     OR v_ledger.organizer_commission_cents <> v_src.organizer_commission_cents
-     OR v_ledger.player_commission_cents <> v_src.player_commission_cents
      OR v_ledger.net_amount_cents <> v_src.net_amount_cents THEN
     RAISE EXCEPTION 'R2 FAIL: refund ledger amounts do not mirror the registration payment';
   END IF;
@@ -221,15 +232,22 @@ BEGIN
   IF v_row.effective_platform_fee_cents <> 0 THEN
     RAISE EXCEPTION 'R5 FAIL: effective_platform_fee_cents=% (expected 0 — fees returned)', v_row.effective_platform_fee_cents;
   END IF;
-  IF v_row.total_refunded_cents <> 22000 THEN
-    RAISE EXCEPTION 'R5 FAIL: total_refunded_cents=% (expected 22000)', v_row.total_refunded_cents;
+  IF v_row.total_refunded_cents <> 20000 THEN
+    RAISE EXCEPTION 'R5 FAIL: total_refunded_cents=% (expected 20000)', v_row.total_refunded_cents;
+  END IF;
+  SELECT sum(platform_fee_cents), sum(net_amount_cents) INTO v_amount, v_count
+  FROM payments
+  WHERE tournament_id = v_tournament AND type = 'refund' AND status = 'paid';
+  IF v_amount <> 1600 OR v_count <> 18400 THEN
+    RAISE EXCEPTION 'R5 FAIL: refunds returned commission %/net % (expected 1600/18400 — MCT gives up its 8%%)',
+      v_amount, v_count;
   END IF;
   RAISE NOTICE 'R5 PASS — retried refund settled; payout summary reversed to zero';
 
   -- ===== R6: uniq_active_refund_per_registration blocks a second live refund =
   BEGIN
     INSERT INTO refunds (registration_id, refund_amount_cents, reason, status, requested_by)
-      VALUES (v_reg_b, 11000, 'dup', 'pending', v_user_b);
+      VALUES (v_reg_b, 10000, 'dup', 'pending', v_user_b);
     RAISE EXCEPTION 'R6 FAIL: a second live refund for one registration was allowed';
   EXCEPTION WHEN unique_violation THEN
     RAISE NOTICE 'R6 PASS — duplicate active refund rejected (23505)';

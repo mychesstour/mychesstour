@@ -15,6 +15,7 @@ ALTER TABLE organization_invitations ENABLE ROW LEVEL SECURITY;
 ALTER TABLE tournaments ENABLE ROW LEVEL SECURITY;
 ALTER TABLE tournament_cancellation_requests ENABLE ROW LEVEL SECURITY;
 ALTER TABLE registrations ENABLE ROW LEVEL SECURITY;
+ALTER TABLE checkout_attempts ENABLE ROW LEVEL SECURITY;
 ALTER TABLE payments ENABLE ROW LEVEL SECURITY;
 ALTER TABLE refunds ENABLE ROW LEVEL SECURITY;
 ALTER TABLE payouts ENABLE ROW LEVEL SECURITY;
@@ -31,6 +32,7 @@ ALTER TABLE guardianships ENABLE ROW LEVEL SECURITY;
 ALTER TABLE guardianship_age_out_notices ENABLE ROW LEVEL SECURITY;
 ALTER TABLE helper_invitations ENABLE ROW LEVEL SECURITY;
 ALTER TABLE account_claims ENABLE ROW LEVEL SECURITY;
+ALTER TABLE waitlist ENABLE ROW LEVEL SECURITY;
 
 -- =============================================
 -- RBAC REFERENCE TABLES (read-only for all authenticated)
@@ -340,6 +342,39 @@ USING (
 CREATE POLICY "Platform admins full access to payments"
 ON payments FOR ALL
 USING (has_global_permission(app_user_id(), 'platform.manage'));
+
+-- =============================================
+-- CHECKOUT ATTEMPTS
+-- Same readers as payments: the payer (and whoever acts for them), the
+-- organising org's payment viewers, and platform admins. Writes go through the
+-- service role only.
+-- =============================================
+CREATE POLICY "Payers can view own checkout attempts"
+ON checkout_attempts FOR SELECT
+USING (can_act_for(payer_user_id));
+
+CREATE POLICY "Org members can view tournament checkout attempts"
+ON checkout_attempts FOR SELECT
+USING (
+  EXISTS (
+    SELECT 1 FROM tournaments t
+    WHERE t.id = checkout_attempts.tournament_id
+      AND has_org_permission(app_user_id(), t.organization_id, 'payment.view')
+  )
+);
+
+CREATE POLICY "Platform admins full access to checkout attempts"
+ON checkout_attempts FOR ALL
+USING (has_global_permission(app_user_id(), 'platform.manage'));
+
+-- =============================================
+-- WAITLIST
+-- Only the server writes it, with the service role
+-- (src/app/coming-soon/_actions/joinWaitlist.ts). RLS is on with no policy and
+-- the client roles hold no privilege, so the public key can't read, change or
+-- delete the list.
+-- =============================================
+REVOKE ALL ON waitlist FROM anon, authenticated;
 
 -- =============================================
 -- REFUNDS

@@ -529,7 +529,7 @@ BEGIN
     'organization_invitations'
   ) THEN
     v_org_id := (COALESCE(v_new, v_old) ->> 'organization_id')::uuid;
-  ELSIF TG_TABLE_NAME IN ('registrations', 'prize_fundings') THEN
+  ELSIF TG_TABLE_NAME IN ('registrations', 'prize_fundings', 'checkout_attempts') THEN
     SELECT t.organization_id INTO v_org_id
     FROM tournaments t
     WHERE t.id = (COALESCE(v_new, v_old) ->> 'tournament_id')::uuid;
@@ -606,6 +606,9 @@ CREATE TRIGGER audit_trail AFTER INSERT OR UPDATE OR DELETE ON user_global_roles
 CREATE TRIGGER audit_trail AFTER INSERT OR UPDATE OR DELETE ON payments
   FOR EACH ROW EXECUTE FUNCTION audit_trigger_func();
 
+CREATE TRIGGER audit_trail AFTER INSERT OR UPDATE OR DELETE ON checkout_attempts
+  FOR EACH ROW EXECUTE FUNCTION audit_trigger_func();
+
 CREATE TRIGGER audit_trail AFTER INSERT OR UPDATE OR DELETE ON refunds
   FOR EACH ROW EXECUTE FUNCTION audit_trigger_func();
 
@@ -668,8 +671,9 @@ CREATE TRIGGER audit_trail AFTER INSERT OR UPDATE OR DELETE ON account_claims
 --      hard delete of the users row does this by itself; this covers a soft
 --      delete, where the row survives.
 --
--- What it deliberately leaves alone: payments, refunds, payouts, prize awards,
--- prize fundings and registrations audit rows, including their changed_by. They are financial
+-- What it deliberately leaves alone: payments, checkout attempts, refunds,
+-- payouts, prize awards, prize fundings and registrations audit rows, including
+-- their changed_by. They are financial
 -- records under the 7-year obligation, which overrides the deletion request.
 -- Their snapshots hold ids and amounts, not profile data, and once the account
 -- is deleted a changed_by there resolves to nothing personal.
@@ -720,7 +724,8 @@ DECLARE
     'expires_at', 'responded_at', 'responded_by'
   ];
   c_financial            constant text[] := ARRAY[
-    'payments', 'refunds', 'payouts', 'registrations', 'prize_awards', 'prize_fundings'
+    'payments', 'refunds', 'payouts', 'registrations', 'prize_awards', 'prize_fundings',
+    'checkout_attempts'
   ];
   v_bank_rows            integer;
   v_invitation_rows      integer;
@@ -1018,9 +1023,6 @@ BEGIN
   END IF;
   IF NEW.commission_rate IS DISTINCT FROM OLD.commission_rate THEN
     v_changed := array_append(v_changed, 'commission_rate');
-  END IF;
-  IF NEW.organizer_commission_pct IS DISTINCT FROM OLD.organizer_commission_pct THEN
-    v_changed := array_append(v_changed, 'organizer_commission_pct');
   END IF;
   -- Who the money goes to. Players who paid did so knowing who was running the
   -- event, so a nomination still unaccepted at the first payment simply lapses:
@@ -2925,6 +2927,85 @@ CREATE TRIGGER enforce_guardianship_limit
   FOR EACH ROW EXECUTE FUNCTION enforce_guardianship_limit();
 
 -- =============================================
+-- HELPER / GUARDIAN EXCLUSIVITY (#834)
+-- =============================================
+-- A helper acts for a player who needs help with their own account. Letting
+-- that player also act for dependents, or help another player, would make the
+-- helper the effective manager of people who never chose them. So nobody may
+-- hold an active guardianship as a guardian (dependents, or players they help)
+-- while an active helper guardianship (authorisation_method 'player_invite')
+-- exists over their own account.
+--
+-- Whenever a guardianship becomes active, or its parties or method change
+-- while active:
+--   - a helper guardianship is refused if the player it is over already acts
+--     for anyone (HELPER_HAS_DEPENDENTS). This is the accept step.
+--   - any guardianship is refused if its guardian already has a helper
+--     (GUARDIAN_HAS_HELPER). This covers create_dependent, re-adding a
+--     dependent, and accepting a helper invitation for someone else.
+-- A row naming the same user on both sides is left to the table's CHECK.
+-- It locks both parties' users rows in id order first. create_dependent and
+-- create_helper_invitation already lock the player's row, and
+-- enforce_guardianship_limit locks the guardian's, so a dependent being added
+-- and a helper being accepted for the same player can't both pass. The name
+-- sorts before enforce_guardianship_limit, so this trigger takes the locks
+-- before that one does and the order stays the same.
+CREATE FUNCTION enforce_helper_guardian_exclusive()
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = public
+AS $$
+BEGIN
+  IF NEW.status <> 'active' OR NEW.guardian_user_id = NEW.dependent_user_id THEN
+    RETURN NEW;
+  END IF;
+  IF TG_OP = 'UPDATE'
+     AND OLD.status = 'active'
+     AND OLD.guardian_user_id = NEW.guardian_user_id
+     AND OLD.dependent_user_id = NEW.dependent_user_id
+     AND OLD.authorisation_method IS NOT DISTINCT FROM NEW.authorisation_method THEN
+    RETURN NEW;
+  END IF;
+
+  PERFORM 1
+  FROM users
+  WHERE id IN (NEW.guardian_user_id, NEW.dependent_user_id)
+  ORDER BY id
+  FOR NO KEY UPDATE;
+
+  IF NEW.authorisation_method = 'player_invite' AND EXISTS (
+    SELECT 1
+    FROM guardianships
+    WHERE guardian_user_id = NEW.dependent_user_id
+      AND status = 'active'
+      AND id <> NEW.id
+  ) THEN
+    RAISE EXCEPTION 'HELPER_HAS_DEPENDENTS: a player who acts for others can''t appoint a helper'
+      USING ERRCODE = 'P0001';
+  END IF;
+
+  IF EXISTS (
+    SELECT 1
+    FROM guardianships
+    WHERE dependent_user_id = NEW.guardian_user_id
+      AND status = 'active'
+      AND authorisation_method = 'player_invite'
+      AND id <> NEW.id
+  ) THEN
+    RAISE EXCEPTION 'GUARDIAN_HAS_HELPER: a player who has a helper can''t act for others'
+      USING ERRCODE = 'P0001';
+  END IF;
+
+  RETURN NEW;
+END;
+$$;
+
+CREATE TRIGGER enforce_helper_guardian_exclusive
+  BEFORE INSERT OR UPDATE OF status, guardian_user_id, dependent_user_id, authorisation_method
+  ON guardianships
+  FOR EACH ROW EXECUTE FUNCTION enforce_helper_guardian_exclusive();
+
+-- =============================================
 -- HELPER INVITATIONS (#719)
 -- All called by the API with the service role. Errors are RAISEd with a CODE:
 -- prefix, which the routes map to responses.
@@ -2933,7 +3014,10 @@ CREATE TRIGGER enforce_guardianship_limit
 -- account with a login that isn't under 18 can (HELPER_INVITE_NOT_ALLOWED);
 -- not to their own mailbox (HELPER_SELF); not to someone already helping them
 -- (HELPER_ALREADY_ACTIVE). Inviting the same address again replaces the token
--- and restarts the 72 hours.
+-- and restarts the 72 hours. A player who acts for others can't appoint a
+-- helper (HELPER_HAS_DEPENDENTS, #834), and a player who already has one can't
+-- invite another (PLAYER_HAS_HELPER, #867), so nobody is sent an invitation
+-- that could never be accepted. HELPER_ALREADY_ACTIVE is checked first.
 -- =============================================
 CREATE FUNCTION create_helper_invitation(
   p_player_user_id uuid,
@@ -2965,6 +3049,16 @@ BEGIN
       USING ERRCODE = 'P0001';
   END IF;
 
+  IF EXISTS (
+    SELECT 1
+    FROM guardianships
+    WHERE guardian_user_id = p_player_user_id
+      AND status = 'active'
+  ) THEN
+    RAISE EXCEPTION 'HELPER_HAS_DEPENDENTS: a player who acts for others can''t appoint a helper'
+      USING ERRCODE = 'P0001';
+  END IF;
+
   IF coalesce(v_email, '') = '' OR strpos(v_email, '@') < 2 THEN
     RAISE EXCEPTION 'INVALID_HELPER_INVITATION: a valid email address is required'
       USING ERRCODE = 'P0001';
@@ -2989,6 +3083,17 @@ BEGIN
       AND h.email_canonical = canonical_email(v_email)
   ) THEN
     RAISE EXCEPTION 'HELPER_ALREADY_ACTIVE: this person already helps you'
+      USING ERRCODE = 'P0001';
+  END IF;
+
+  IF EXISTS (
+    SELECT 1
+    FROM guardianships
+    WHERE dependent_user_id = p_player_user_id
+      AND status = 'active'
+      AND authorisation_method = 'player_invite'
+  ) THEN
+    RAISE EXCEPTION 'PLAYER_HAS_HELPER: a player can have only one helper at a time'
       USING ERRCODE = 'P0001';
   END IF;
 
@@ -3028,6 +3133,13 @@ $$;
 -- an earlier revoked or claimed row for the same pair. The helper accepts the
 -- Terms version the server passes in. The cap of 10 active guardianships per
 -- helper still applies. A second accept is refused (INVITATION_CLOSED).
+-- A player has one helper at a time (#867): the accept is refused while the
+-- player has a different one (PLAYER_HAS_HELPER), and the invitation stays
+-- open. It locks the helper's and the player's users rows in id order (as
+-- enforce_helper_guardian_exclusive does), so two invitations accepted at once
+-- for the same player can't both pass; uq_guardianships_one_active_helper
+-- catches anything that gets past it. A successful accept revokes the player's
+-- other pending invitations (responded_by NULL: the system closed them).
 CREATE FUNCTION accept_helper_invitation(
   p_token_hash     text,
   p_helper_user_id uuid,
@@ -3095,18 +3207,35 @@ BEGIN
       USING ERRCODE = 'P0001';
   END IF;
 
+  PERFORM 1
+  FROM users
+  WHERE id IN (v_helper.id, v_inv.player_user_id)
+  ORDER BY id
+  FOR NO KEY UPDATE;
+
   SELECT * INTO v_existing
   FROM guardianships
   WHERE guardian_user_id = v_helper.id
     AND dependent_user_id = v_inv.player_user_id
   FOR UPDATE;
 
-  IF FOUND THEN
-    IF v_existing.status = 'active' THEN
-      RAISE EXCEPTION 'HELPER_ALREADY_ACTIVE: you already help this player'
-        USING ERRCODE = 'P0001';
-    END IF;
+  IF FOUND AND v_existing.status = 'active' THEN
+    RAISE EXCEPTION 'HELPER_ALREADY_ACTIVE: you already help this player'
+      USING ERRCODE = 'P0001';
+  END IF;
 
+  IF EXISTS (
+    SELECT 1
+    FROM guardianships
+    WHERE dependent_user_id = v_inv.player_user_id
+      AND status = 'active'
+      AND authorisation_method = 'player_invite'
+  ) THEN
+    RAISE EXCEPTION 'PLAYER_HAS_HELPER: this player already has a helper'
+      USING ERRCODE = 'P0001';
+  END IF;
+
+  IF v_existing.id IS NOT NULL THEN
     UPDATE guardianships
     SET status               = 'active',
         revoked_at           = NULL,
@@ -3134,6 +3263,14 @@ BEGIN
       responded_by    = v_helper.id,
       guardianship_id = v_guardianship
   WHERE id = v_inv.id;
+
+  UPDATE helper_invitations
+  SET status       = 'revoked',
+      responded_at = now(),
+      responded_by = NULL
+  WHERE player_user_id = v_inv.player_user_id
+    AND status = 'pending'
+    AND id <> v_inv.id;
 
   RETURN jsonb_build_object(
     'invitation_id', v_inv.id,
@@ -3945,6 +4082,7 @@ REVOKE EXECUTE ON FUNCTION audit_log_retention() FROM PUBLIC, anon, authenticate
 REVOKE EXECUTE ON FUNCTION prune_audit_logs(boolean, integer) FROM PUBLIC, anon, authenticated;
 REVOKE EXECUTE ON FUNCTION audit_logs_storage() FROM PUBLIC, anon, authenticated;
 REVOKE EXECUTE ON FUNCTION enforce_guardianship_limit() FROM PUBLIC, anon, authenticated;
+REVOKE EXECUTE ON FUNCTION enforce_helper_guardian_exclusive() FROM PUBLIC, anon, authenticated;
 REVOKE EXECUTE ON FUNCTION create_helper_invitation(uuid, text, guardianship_relationship, text) FROM PUBLIC, anon, authenticated;
 REVOKE EXECUTE ON FUNCTION accept_helper_invitation(text, uuid, text) FROM PUBLIC, anon, authenticated;
 REVOKE EXECUTE ON FUNCTION decline_helper_invitation(text, uuid) FROM PUBLIC, anon, authenticated;

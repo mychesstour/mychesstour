@@ -10,11 +10,29 @@ CREATE UNIQUE INDEX idx_users_email_canonical_active
   ON users (email_canonical)
   WHERE deleted_at IS NULL;
 
+-- Player profiles: one per FIDE ID and one per MCF ID (#781). Partial, so any
+-- number of profiles can leave the ID empty. PATCH /api/v1/profile and PATCH
+-- /api/v1/me/dependents/[id] check for a taken ID first and map a 23505 from
+-- these (two saves racing) to a 409.
+CREATE UNIQUE INDEX player_profiles_fide_id_key
+  ON player_profiles (fide_id)
+  WHERE fide_id IS NOT NULL;
+CREATE UNIQUE INDEX player_profiles_mcf_id_key
+  ON player_profiles (mcf_id)
+  WHERE mcf_id IS NOT NULL;
+
 -- Guardianships
 CREATE INDEX idx_guardianships_dependent ON guardianships (dependent_user_id);
 CREATE INDEX idx_guardianships_guardian_active
   ON guardianships (guardian_user_id)
   WHERE status = 'active';
+-- A player has at most one active helper (#867): an active guardianship over
+-- their own account with authorisation_method 'player_invite'. Guardianships
+-- established another way don't count. accept_helper_invitation checks first
+-- (PLAYER_HAS_HELPER); this catches anything that gets past it.
+CREATE UNIQUE INDEX uq_guardianships_one_active_helper
+  ON guardianships (dependent_user_id)
+  WHERE status = 'active' AND authorisation_method = 'player_invite';
 
 -- Helper invitations: one pending invitation per player and address; the
 -- player's page lists theirs, newest first.
@@ -121,13 +139,22 @@ CREATE INDEX idx_audit_logs_created_at ON audit_logs (created_at);
 -- prune_audit_logs deletes per table, oldest first.
 CREATE INDEX idx_audit_logs_table_created ON audit_logs (table_name, created_at);
 
+-- Checkout attempts: one attempt per CHIP purchase id (webhook correlation).
+CREATE UNIQUE INDEX idx_checkout_attempts_chip_purchase ON checkout_attempts (chip_purchase_id)
+  WHERE chip_purchase_id IS NOT NULL;
+CREATE INDEX idx_checkout_attempts_tournament_status ON checkout_attempts (tournament_id, status);
+CREATE INDEX idx_checkout_attempts_payer ON checkout_attempts (payer_user_id);
+
 -- Payments
 -- Unique so one CHIP purchase id maps to at most one payment row (webhook
--- correlation can't fan out). NULLs allowed: a payment has no chip_transaction_id
--- until checkout creates the purchase.
+-- correlation can't fan out). NULLs allowed: registration rows never carry one
+-- (their purchase is on checkout_attempts), and refunds and payouts have none
+-- until CHIP answers.
 CREATE UNIQUE INDEX idx_payments_chip_transaction ON payments (chip_transaction_id)
   WHERE chip_transaction_id IS NOT NULL;
 CREATE INDEX idx_payments_registration ON payments (registration_id);
+CREATE INDEX idx_payments_checkout_attempt ON payments (checkout_attempt_id)
+  WHERE checkout_attempt_id IS NOT NULL;
 CREATE INDEX idx_payments_payout_summary ON payments (tournament_id, organization_id, type)
   INCLUDE (gross_amount_cents)
   WHERE status = 'paid'
