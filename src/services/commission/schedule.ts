@@ -1,5 +1,6 @@
 import { supabaseAdmin } from "@/services/supabase/admin";
 import { personName } from "@/services/organizations/invitations";
+import { currentTerms, type CommissionTerms } from "@/lib/commission/terms";
 
 export interface CommissionChange {
   id: string;
@@ -132,6 +133,24 @@ export async function loadCommissionSchedule(
     toChange,
   );
   return { data: summarizeSchedule(changes, now), error: null };
+}
+
+export async function loadCommissionTerms(
+  now: Date = new Date(),
+): Promise<CommissionTerms | null> {
+  const { data, error } = await supabaseAdmin
+    .from("commission_rates")
+    .select("id, rate, effective_at, created_at, cancelled_at")
+    .is("cancelled_at", null);
+  if (error) {
+    console.error("Failed to load the commission rate:", error.message);
+    return null;
+  }
+  const { current, pending } = summarizeSchedule(
+    ((data ?? []) as CommissionRateRow[]).map(toChange),
+    now,
+  );
+  return currentTerms(current, pending);
 }
 
 export async function scheduleCommissionChange(params: {
