@@ -638,8 +638,20 @@ BEGIN
   -- 3. TOURNAMENTS
   -- Planned first, then inserted in one loop. The six relative ones come
   -- first, then the 2027 calendar.
+  --
+  -- Each one leaving draft takes the commission in effect now (8%, from the
+  -- schedule's first row, 20261207090100_commission_schedule.sql). That row
+  -- is dated when the migration ran, though, after the published_at the
+  -- seeded tournaments are given, so it is moved back a year: then
+  -- commission_rate_at(published_at) agrees with each tournament's rate.
   -- ===========================================================================
   RAISE NOTICE '[3/5] Seeding tournaments...';
+
+  UPDATE commission_rates
+  SET effective_at = now() - interval '1 year'
+  WHERE created_by IS NULL
+    AND cancelled_at IS NULL
+    AND effective_at = (SELECT min(effective_at) FROM commission_rates);
 
   -- Relative to the day the seed runs.
   pl_name     := ARRAY['Klang Valley Weekend Swiss', 'Penang Heritage Rapid',
