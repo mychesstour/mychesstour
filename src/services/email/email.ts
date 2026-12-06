@@ -1,6 +1,8 @@
 import { SUPPORT_EMAIL } from "@/lib/reference/contact";
 import { loadTemplate } from "./template-source";
 import { deliverEmail } from "./transport";
+import { formatRate } from "@/lib/commission/rate";
+import { formatInstantDate } from "@/lib/tournaments/datetime";
 
 function escapeHtml(value: string): string {
   return value
@@ -1200,5 +1202,71 @@ export async function sendNominationResponseEmail(
   if (error) {
     console.error("Failed to send nomination response email:", error);
     throw new Error(`Failed to send nomination response email: ${error.message}`);
+  }
+}
+
+export type CommissionChangeEmailKind = "scheduled" | "cancelled";
+
+function formatMalaysiaDateTime(iso: string): string {
+  return `${new Date(iso).toLocaleString("en-MY", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+    timeZone: "Asia/Kuala_Lumpur",
+  })} Malaysia time`;
+}
+
+export async function sendCommissionChangeEmail(
+  email: string,
+  params: {
+    recipientName: string;
+    kind: CommissionChangeEmailKind;
+    currentRate: number;
+    newRate: number;
+    effectiveAt: string;
+  },
+) {
+  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
+  const currentRate = formatRate(params.currentRate);
+  const newRate = formatRate(params.newRate);
+  const effectiveDate = formatInstantDate(params.effectiveAt, "Asia/Kuala_Lumpur", {
+    withZone: false,
+  });
+  const increase = params.newRate > params.currentRate;
+  const cancelled = params.kind === "cancelled";
+
+  const html = loadTemplate(
+    cancelled ? "commission-change-cancelled.html" : "commission-change.html",
+  )
+    .replace(
+      /\{\{headline\}\}/g,
+      increase ? "Platform Commission Increase" : "Platform Commission Reduction",
+    )
+    .replace(
+      /\{\{noticeLine\}\}/g,
+      increase
+        ? "This is the 4 weeks' notice of an increase that the Organizer Agreement promises."
+        : "A reduction can take effect straight away, so it needs no notice.",
+    )
+    .replace(/\{\{recipientName\}\}/g, escapeHtml(params.recipientName))
+    .replace(/\{\{currentRate\}\}/g, currentRate)
+    .replace(/\{\{newRate\}\}/g, newRate)
+    .replace(/\{\{effectiveDate\}\}/g, effectiveDate)
+    .replace(/\{\{effectiveWhen\}\}/g, formatMalaysiaDateTime(params.effectiveAt))
+    .replace(/\{\{ctaUrl\}\}/g, `${siteUrl}/my/organizations`)
+    .replace(/\{\{siteUrl\}\}/g, siteUrl);
+
+  const subject = cancelled
+    ? `The commission change to ${newRate} has been cancelled`
+    : `The MY Chess Tour commission is changing to ${newRate} from ${effectiveDate}`;
+
+  const { error } = await deliverEmail({ to: email, subject, html });
+
+  if (error) {
+    console.error("Failed to send commission change email:", error);
+    throw new Error(`Failed to send commission change email: ${error.message}`);
   }
 }

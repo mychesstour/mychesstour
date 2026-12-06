@@ -18,6 +18,7 @@ import {
   sendBankVerificationEmail,
   sendBeneficiaryNominationEmail,
   sendCancellationReviewEmail,
+  sendCommissionChangeEmail,
   sendHelperInvitationEmail,
   sendAccountClaimEmail,
   sendGuardianshipAgeOutEmail,
@@ -1635,5 +1636,164 @@ describe("sendAccountClaimEmail (#720)", () => {
     await expect(sendAccountClaimEmail("ada@example.com", base)).rejects.toThrow(
       "Failed to send account claim email: down",
     );
+  });
+});
+
+describe("sendCommissionChangeEmail", () => {
+  const TEMPLATE =
+    "{{recipientName}}|{{headline}}|{{currentRate}}|{{newRate}}|{{effectiveDate}}|{{effectiveWhen}}|{{noticeLine}}|{{ctaUrl}}";
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    process.env.NEXT_PUBLIC_SITE_URL = "https://mychesstour.com";
+    mockLoadTemplate.mockReturnValue(TEMPLATE);
+    mockSend.mockResolvedValue({ error: null });
+  });
+
+  it("announces an increase with its 4 weeks' notice", async () => {
+    await sendCommissionChangeEmail("owner@org.test", {
+      recipientName: "Aina",
+      kind: "scheduled",
+      currentRate: 8,
+      newRate: 10,
+      effectiveAt: "2027-03-01T00:00:00+08:00",
+    });
+    expect(mockLoadTemplate).toHaveBeenCalledWith("commission-change.html");
+    const sent = mockSend.mock.calls[0][0];
+    expect(sent.to).toBe("owner@org.test");
+    expect(sent.subject).toBe(
+      "The MY Chess Tour commission is changing to 10% from 1 Mar 2027",
+    );
+    expect(sent.html).toBe(
+      "Aina|Platform Commission Increase|8%|10%|1 Mar 2027|1 Mar 2027, 00:00 Malaysia time|This is the 4 weeks' notice of an increase that the Organizer Agreement promises.|https://mychesstour.com/my/organizations",
+    );
+  });
+
+  it("announces a reduction effective now, with decimal rates as entered", async () => {
+    await sendCommissionChangeEmail("owner@org.test", {
+      recipientName: "Aina",
+      kind: "scheduled",
+      currentRate: 8,
+      newRate: 7.25,
+      effectiveAt: "2026-12-07T07:12:00Z",
+    });
+    const sent = mockSend.mock.calls[0][0];
+    expect(sent.subject).toBe(
+      "The MY Chess Tour commission is changing to 7.25% from 7 Dec 2026",
+    );
+    expect(sent.html).toBe(
+      "Aina|Platform Commission Reduction|8%|7.25%|7 Dec 2026|7 Dec 2026, 15:12 Malaysia time|A reduction can take effect straight away, so it needs no notice.|https://mychesstour.com/my/organizations",
+    );
+  });
+
+  it("uses the cancellation template for a cancelled change", async () => {
+    mockLoadTemplate.mockReturnValue("{{currentRate}}|{{newRate}}|{{effectiveDate}}");
+    await sendCommissionChangeEmail("owner@org.test", {
+      recipientName: "Aina",
+      kind: "cancelled",
+      currentRate: 8,
+      newRate: 10,
+      effectiveAt: "2027-03-01T00:00:00+08:00",
+    });
+    expect(mockLoadTemplate).toHaveBeenCalledWith("commission-change-cancelled.html");
+    const sent = mockSend.mock.calls[0][0];
+    expect(sent.subject).toBe("The commission change to 10% has been cancelled");
+    expect(sent.html).toBe("8%|10%|1 Mar 2027");
+  });
+
+  it("escapes the recipient's name", async () => {
+    await sendCommissionChangeEmail("owner@org.test", {
+      recipientName: "<b>Aina</b>",
+      kind: "scheduled",
+      currentRate: 8,
+      newRate: 7,
+      effectiveAt: "2026-12-07T07:12:00Z",
+    });
+    expect(mockSend.mock.calls[0][0].html).toContain("&lt;b&gt;Aina&lt;/b&gt;");
+  });
+
+  it("throws when delivery fails", async () => {
+    mockSend.mockResolvedValue({ error: { message: "daily quota reached" } });
+    await expect(
+      sendCommissionChangeEmail("owner@org.test", {
+        recipientName: "Aina",
+        kind: "scheduled",
+        currentRate: 8,
+        newRate: 7,
+        effectiveAt: "2026-12-07T07:12:00Z",
+      }),
+    ).rejects.toThrow(/daily quota reached/);
+  });
+});
+
+describe("commission change templates", () => {
+  async function render(params: {
+    kind: "scheduled" | "cancelled";
+    currentRate: number;
+    newRate: number;
+    effectiveAt: string;
+  }): Promise<string> {
+    const actual = await vi.importActual<typeof import("../template-source")>(
+      "../template-source",
+    );
+    mockLoadTemplate.mockImplementation(actual.loadTemplate);
+    mockSend.mockResolvedValue({ error: null });
+    await sendCommissionChangeEmail("owner@org.test", {
+      recipientName: "Aina",
+      ...params,
+    });
+    const html: string = mockSend.mock.calls.at(-1)?.[0].html;
+    return html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+  }
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("renders an increase in full", async () => {
+    const text = await render({
+      kind: "scheduled",
+      currentRate: 8,
+      newRate: 10,
+      effectiveAt: "2027-03-01T00:00:00+08:00",
+    });
+    expect(text).toContain("Platform Commission Increase");
+    expect(text).toContain("changing from 8% to 10% for tournaments published from 1 Mar 2027");
+    expect(text).toContain("Takes effect: 1 Mar 2027, 00:00 Malaysia time");
+    expect(text).toContain(
+      "Tournaments you've already published keep the rate they were published at, whether or not anyone has registered.",
+    );
+    expect(text).toContain(
+      "Tournaments published from 1 Mar 2027 pay 10%, so you may want to review your entry fees before you publish.",
+    );
+    expect(text).toContain("4 weeks' notice");
+    expect(text).not.toContain("{{");
+  });
+
+  it("renders a reduction in full", async () => {
+    const text = await render({
+      kind: "scheduled",
+      currentRate: 8,
+      newRate: 7.5,
+      effectiveAt: "2026-12-07T07:12:00Z",
+    });
+    expect(text).toContain("Platform Commission Reduction");
+    expect(text).toContain("changing from 8% to 7.5% for tournaments published from 7 Dec 2026");
+    expect(text).toContain("Takes effect: 7 Dec 2026, 15:12 Malaysia time");
+    expect(text).not.toContain("4 weeks");
+    expect(text).not.toContain("{{");
+  });
+
+  it("renders a cancellation in full", async () => {
+    const text = await render({
+      kind: "cancelled",
+      currentRate: 8,
+      newRate: 10,
+      effectiveAt: "2027-03-01T00:00:00+08:00",
+    });
+    expect(text).toContain("Commission Change Cancelled");
+    expect(text).toContain("Cancelled: 10% from 1 Mar 2027");
+    expect(text).toContain("The commission stays at: 8%");
+    expect(text).not.toContain("{{");
   });
 });
