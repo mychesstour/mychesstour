@@ -1626,6 +1626,29 @@ describe("RegisterForm for several players", () => {
     });
   });
 
+  it("names each dependent in full on the pending registrations (#862)", async () => {
+    mockFetch.mockResolvedValueOnce({
+      ok: true,
+      json: vi.fn().mockResolvedValue({
+        data: {
+          items: [
+            { registration_id: "reg-u1", participant_id: "u1" },
+            { registration_id: "reg-kai", participant_id: "kai" },
+          ],
+        },
+      }),
+    });
+    const { container } = renderCart();
+    await act(async () => {
+      fireEvent.submit(container.querySelector("form")!);
+    });
+    expect(
+      [...container.querySelectorAll(".session-val")]
+        .map((el) => el.textContent)
+        .filter((text) => text === "You" || text?.startsWith("Kai")),
+    ).toEqual(["You", "Kai Kid"]);
+  });
+
   it("drops a player when they're unticked", async () => {
     mockFetch.mockResolvedValueOnce(makeSuccessFetch());
     const { container } = renderCart(["u1", "kai", "lia"]);

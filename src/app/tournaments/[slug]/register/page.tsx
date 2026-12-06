@@ -143,11 +143,15 @@ async function RegisterPageContent({
     (a) => a.payerUserId === claims.id && a.checkoutUrl,
   );
   if (ownLive) {
+    const nameById = new Map(options.map((o) => [o.id, o.name]));
     return (
       <PaymentInProgress
         tournamentSlug={slug}
         lines={ownLive.lines.map((line) => ({
-          name: line.participantId === claims.id ? "You" : line.name,
+          name:
+            line.participantId === claims.id
+              ? "You"
+              : (nameById.get(line.participantId) ?? line.name),
           feeTier: line.feeTier,
           grossCents: line.grossCents,
         }))}
