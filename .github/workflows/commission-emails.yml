@@ -1,0 +1,29 @@
+name: Commission change emails
+
+# Sends commission change emails still queued after the admin's action
+# (src/app/api/v1/cron/commission-emails/route.ts, #858). The first batch goes
+# out straight after a change is scheduled or cancelled; this run sends what's
+# left when Cloudflare Email Service's daily quota cut that short, or a send
+# failed. Each email is recorded once it goes out, so a missed or repeated run
+# is harmless. One batch a day, so a large organizer list spreads across days
+# instead of using up the quota for everything else. Daily at 03:30 UTC
+# (11:30 MYT), after the guardianship run. Also runnable on demand from the
+# Actions tab.
+on:
+  schedule:
+    - cron: "30 3 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: commission-emails
+  cancel-in-progress: false
+
+jobs:
+  emails:
+    name: Send queued commission change emails
+    uses: ./.github/workflows/cron-call.yml
+    secrets: inherit
+    with:
+      route: commission-emails
