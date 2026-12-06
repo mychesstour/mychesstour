@@ -1037,7 +1037,7 @@ BEGIN
                WHERE e->>'type' = 'early_bird')
       END;
       SELECT * INTO v_amounts FROM compute_registration_amounts(
-        v_base_cents, v_t.commission_rate, v_t.organizer_commission_pct
+        v_base_cents, v_t.commission_rate
       );
 
       INSERT INTO public.registrations (

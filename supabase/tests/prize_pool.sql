@@ -22,8 +22,8 @@
 -- failing assertion RAISEs (and rolls back); on success it prints
 -- "ALL SCENARIOS PASSED" via NOTICE.
 --
--- Pricing: entry RM100 (10000c), commission_rate 8, organizer_commission_pct 10
--- => a paid registration is gross 10000 / fee 800 / net 9200 (table defaults).
+-- Pricing: entry RM100 (10000c), commission_rate 8 (the default, borne by the
+-- organizer) => a paid registration is gross 10000 / fee 800 / net 9200.
 -- Prizes on the platform tournament: Open 1st RM300, Open 2nd RM150, special
 -- "Best Junior" RM50 => RM500 (50000c) declared.
 -- =============================================================================

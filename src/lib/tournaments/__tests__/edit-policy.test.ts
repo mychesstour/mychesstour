@@ -90,7 +90,6 @@ describe("isFieldEditable", () => {
       "entry_fees",
       "prizes",
       "commission_rate",
-      "organizer_commission_pct",
       "beneficiary",
       "start_date",
       "end_date",

@@ -118,11 +118,9 @@ BEGIN
 
   v_t := pg_temp.tournament(v_org, 'CART T1', 100);
   SELECT gross_amount_cents INTO v_std
-    FROM compute_registration_amounts(4000, (SELECT commission_rate FROM tournaments WHERE id = v_t),
-                                      (SELECT organizer_commission_pct FROM tournaments WHERE id = v_t));
+    FROM compute_registration_amounts(4000, (SELECT commission_rate FROM tournaments WHERE id = v_t));
   SELECT gross_amount_cents INTO v_jun
-    FROM compute_registration_amounts(2000, (SELECT commission_rate FROM tournaments WHERE id = v_t),
-                                      (SELECT organizer_commission_pct FROM tournaments WHERE id = v_t));
+    FROM compute_registration_amounts(2000, (SELECT commission_rate FROM tournaments WHERE id = v_t));
 
   -- ===== C1 ===============================================================
   v_res := start_checkout(v_gwen, v_t, pg_temp.cart(v_gwen, v_kid1, v_kid2));

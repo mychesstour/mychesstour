@@ -30,9 +30,9 @@ DECLARE
   v_row    tournament_payout_summary%ROWTYPE;
 BEGIN
   -- ---- fixtures -----------------------------------------------------------
-  -- Each tournament is priced at entry RM100 (10000c), commission_rate 8,
-  -- organizer_commission_pct 10 (organizer-borne, #851) => a paid
-  -- registration is gross 10000 / fee 800 / net 9200.
+  -- Each tournament is priced at entry RM100 (10000c), commission_rate 8
+  -- (borne by the organizer, #851) => a paid registration is gross 10000 /
+  -- fee 800 / net 9200.
   INSERT INTO organizations (name) VALUES ('PAYOUT VIEW ORG') RETURNING id INTO v_org;
 
   INSERT INTO users (email, first_name, last_name) VALUES ('payout-a@test.local','A','T') RETURNING id INTO v_user_a;
@@ -41,7 +41,7 @@ BEGIN
   INSERT INTO users (email, first_name, last_name) VALUES ('payout-d@test.local','D','T') RETURNING id INTO v_user_d;
   INSERT INTO users (email, first_name, last_name) VALUES ('payout-e@test.local','E','T') RETURNING id INTO v_user_e;
 
-  -- commission_rate (8) and organizer_commission_pct (10) use table defaults.
+  -- commission_rate (8) uses the table default.
   INSERT INTO tournaments (
     organization_id, name, venue_name, venue_state, venue_address,
     start_date, end_date, registration_deadline,

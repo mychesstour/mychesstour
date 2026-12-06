@@ -1,10 +1,10 @@
 -- =============================================================================
 -- DB regression test for the organizer-borne 8% commission (#851):
---   * the tournaments defaults (commission_rate 8, organizer_commission_pct 10)
---   * what create_registration_with_payment charges under them: the entry fee,
---     with MCT's commission rounded down to the sen
---   * guard_organizer_borne_commission refusing any commission passed to the
---     player, while a tournament that kept its old terms stays editable
+--   * the commission_rate default (8), and organizer_commission_pct being gone
+--   * what a registration is charged: the entry fee, with MCT's commission
+--     rounded down to the sen and taken from the organizer's net
+--   * a tournament that kept an older rate (frozen by a paid registration)
+--     charging the entry fee too, with its own rate from the organizer
 --
 -- HOW TO RUN: paste into the Supabase SQL editor (service role) AFTER applying
 -- the current migrations. The whole thing runs inside a transaction that
@@ -37,7 +37,6 @@ DECLARE
   v_user_a uuid;
   v_user_b uuid;
   v_t      uuid;
-  v_old    uuid;
   v_res    jsonb;
   v_pay    payments;
   v_case   record;
@@ -46,15 +45,20 @@ BEGIN
   INSERT INTO users (email, first_name, last_name) VALUES ('commission-a@test.local','A','T') RETURNING id INTO v_user_a;
   INSERT INTO users (email, first_name, last_name) VALUES ('commission-b@test.local','B','T') RETURNING id INTO v_user_b;
 
-  -- ===== C1: a new tournament is 8%, all of it borne by the organizer =======
+  -- ===== C1: a new tournament is 8%; the organizer's share is gone ==========
   v_t := pg_temp.new_tournament(v_org, 'COMMISSION T1', 10000);
-  IF (SELECT commission_rate FROM tournaments WHERE id = v_t) <> 8
-     OR (SELECT organizer_commission_pct FROM tournaments WHERE id = v_t) <> 10 THEN
-    RAISE EXCEPTION 'C1 FAIL: defaults are %/% (expected 8/10)',
-      (SELECT commission_rate FROM tournaments WHERE id = v_t),
-      (SELECT organizer_commission_pct FROM tournaments WHERE id = v_t);
+  IF (SELECT commission_rate FROM tournaments WHERE id = v_t) <> 8 THEN
+    RAISE EXCEPTION 'C1 FAIL: commission_rate default is % (expected 8)',
+      (SELECT commission_rate FROM tournaments WHERE id = v_t);
   END IF;
-  RAISE NOTICE 'C1 PASS — new tournaments default to an organizer-borne 8%%';
+  IF EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_schema = 'public' AND table_name = 'tournaments'
+      AND column_name = 'organizer_commission_pct'
+  ) THEN
+    RAISE EXCEPTION 'C1 FAIL: tournaments.organizer_commission_pct still exists';
+  END IF;
+  RAISE NOTICE 'C1 PASS — new tournaments default to 8%%, with no organizer share to set';
 
   -- ===== C2: the player pays the entry fee; MCT's 8% rounds down ============
   FOR v_case IN
@@ -84,66 +88,19 @@ BEGIN
   END LOOP;
   RAISE NOTICE 'C2 PASS — RM100, RM25.01 and RM22.00 charge the entry fee, commission floored to the sen';
 
-  -- ===== C3: a new tournament cannot pass commission to the player ==========
-  BEGIN
-    INSERT INTO tournaments (
-      organization_id, name, venue_name, venue_state, venue_address,
-      start_date, end_date, registration_deadline,
-      format, time_control, entry_fees, max_participants, status, organizer_commission_pct
-    ) VALUES (
-      v_org, 'COMMISSION PASSED ON', 'Venue', 'Selangor', 'Address',
-      current_date + 30, current_date + 31, now() + interval '20 days',
-      '{"type":"classical"}', '{"base_minutes":90}', '{"standard": {"amount_cents": 10000}}',
-      100, 'draft', 0
-    );
-    RAISE EXCEPTION 'C3 FAIL: a tournament passing the commission to players was created';
-  EXCEPTION WHEN check_violation THEN
-    IF SQLERRM NOT LIKE 'organizer_commission_pct must be 10%' THEN RAISE; END IF;
-  END;
-  RAISE NOTICE 'C3 PASS — inserting organizer_commission_pct 0 is refused (23514)';
-
-  -- ===== C4: nor can an existing one start to; the rate itself may change ===
-  v_t := pg_temp.new_tournament(v_org, 'COMMISSION T4', 10000);
-  BEGIN
-    UPDATE tournaments SET organizer_commission_pct = 5 WHERE id = v_t;
-    RAISE EXCEPTION 'C4 FAIL: a tournament was changed to split the commission';
-  EXCEPTION WHEN check_violation THEN
-    NULL;
-  END;
-  UPDATE tournaments SET commission_rate = 7, organizer_commission_pct = 10 WHERE id = v_t;
-  IF (SELECT commission_rate FROM tournaments WHERE id = v_t) <> 7 THEN
-    RAISE EXCEPTION 'C4 FAIL: the rate change did not land';
-  END IF;
-  RAISE NOTICE 'C4 PASS — a split is refused; the rate and an unchanged share are writable';
-
-  -- ===== C5: a tournament on its old terms stays writable ===================
-  -- Built as staging's paid tournaments were before #851: player-borne, with a
-  -- paid registration.
-  ALTER TABLE tournaments DISABLE TRIGGER guard_organizer_borne_commission;
-  v_old := pg_temp.new_tournament(v_org, 'COMMISSION OLD TERMS', 10000);
-  UPDATE tournaments SET commission_rate = 10, organizer_commission_pct = 0 WHERE id = v_old;
-  ALTER TABLE tournaments ENABLE TRIGGER guard_organizer_borne_commission;
-
-  v_res := create_registration_with_payment(v_user_b, v_old, 'standard', 10000);
+  -- ===== C3: an older rate is still taken from the organizer ================
+  -- Like a staging tournament whose 10% froze at its first payment before #851.
+  v_t := pg_temp.new_tournament(v_org, 'COMMISSION OLD RATE', 10000);
+  UPDATE tournaments SET commission_rate = 10 WHERE id = v_t;
+  v_res := create_registration_with_payment(v_user_b, v_t, 'standard', 10000);
   SELECT * INTO v_pay FROM payments WHERE id = (v_res->>'payment_id')::uuid;
-  IF v_pay.gross_amount_cents <> 11000 OR v_pay.player_commission_cents <> 1000 THEN
-    RAISE EXCEPTION 'C5 FAIL: old terms not honoured: gross % player %',
-      v_pay.gross_amount_cents, v_pay.player_commission_cents;
+  IF v_pay.gross_amount_cents <> 10000 OR v_pay.platform_fee_cents <> 1000
+     OR v_pay.player_commission_cents <> 0 OR v_pay.net_amount_cents <> 9000 THEN
+    RAISE EXCEPTION 'C3 FAIL: got gross % / fee % / player % / net % (expected 10000 / 1000 / 0 / 9000)',
+      v_pay.gross_amount_cents, v_pay.platform_fee_cents,
+      v_pay.player_commission_cents, v_pay.net_amount_cents;
   END IF;
-  PERFORM settle_registration_payment(v_pay.id, true, 11000);
-
-  UPDATE tournaments
-    SET description = 'Now with parking',
-        registration_closed_at = now() - interval '1 minute'
-    WHERE id = v_old;
-  UPDATE tournaments SET organizer_commission_pct = 0 WHERE id = v_old;
-  BEGIN
-    UPDATE tournaments SET organizer_commission_pct = 3 WHERE id = v_old;
-    RAISE EXCEPTION 'C5 FAIL: an old-terms tournament moved to a different split';
-  EXCEPTION WHEN check_violation THEN
-    NULL;
-  END;
-  RAISE NOTICE 'C5 PASS — old terms are charged as before, and the row stays editable';
+  RAISE NOTICE 'C3 PASS — a 10%% tournament charges the entry fee and takes 10%% from the organizer';
 
   RAISE NOTICE 'ALL SCENARIOS PASSED';
 END $$;

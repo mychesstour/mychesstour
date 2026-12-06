@@ -162,7 +162,6 @@ const EXISTING_TOURNAMENT = {
   prizes: null,
   max_participants: 32,
   commission_rate: 10,
-  organizer_commission_pct: 0,
 };
 
 const UPDATED_TOURNAMENT = {

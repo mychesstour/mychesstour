@@ -18,9 +18,9 @@
 -- A failing assertion RAISEs an exception (and rolls back); on success it prints
 -- "ALL SCENARIOS PASSED" via NOTICE.
 --
--- Pricing: entry RM100 (10000c), commission_rate 8, organizer_commission_pct 10
--- (table defaults, organizer-borne) => a paid registration is gross 10000 /
--- fee 800 / organizer commission 800 / player commission 0 / net 9200.
+-- Pricing: entry RM100 (10000c), commission_rate 8 (the default, borne by the
+-- organizer) => a paid registration is gross 10000 / fee 800 / organizer
+-- commission 800 / player commission 0 / net 9200.
 -- =============================================================================
 
 BEGIN;
