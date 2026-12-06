@@ -58,7 +58,7 @@ async function handlePost(request: NextRequest): Promise<NextResponse> {
   for (let from = 0; ; from += PAGE_SIZE) {
     const { data, error } = await supabaseAdmin
       .from("player_profiles")
-      .select("user_id, fide_id, users!inner(first_name, last_name)")
+      .select("user_id, fide_id, users!user_id!inner(first_name, last_name)")
       .not("fide_id", "is", null)
       .order("user_id", { ascending: true })
       .range(from, from + PAGE_SIZE - 1);
