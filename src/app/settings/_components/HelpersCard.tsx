@@ -304,13 +304,18 @@ export default function HelpersCard() {
               <p className="font-lato text-text-muted mb-4 text-sm">
                 A helper, such as a carer, can register you for tournaments, pay
                 for your entries and update your player profile for you. You
-                stay in charge of your account and can remove a helper at any
-                time. Your helper needs their own MY Chess Tour account.
+                stay in charge of your account and can remove your helper at any
+                time. You can have one helper at a time, and they need their own
+                MY Chess Tour account.
               </p>
 
               {overview.helpers.length > 0 && (
                 <div className="mb-4">
-                  <SectionHeading>Your helpers</SectionHeading>
+                  <SectionHeading>
+                    {overview.helpers.length === 1
+                      ? "Your helper"
+                      : "Your helpers"}
+                  </SectionHeading>
                   <ul>
                     {overview.helpers.map((helper) => (
                       <PersonRow
@@ -354,56 +359,63 @@ export default function HelpersCard() {
                 </div>
               )}
 
-              <form onSubmit={handleInvite} className="flex flex-col gap-3">
-                <SectionHeading>Invite a helper</SectionHeading>
-                <label className="font-lato text-text-secondary flex flex-col gap-1 text-sm">
-                  Their email address
-                  <input
-                    type="email"
-                    required
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    className="input"
-                    autoComplete="off"
-                  />
-                </label>
-                <label className="font-lato text-text-secondary flex flex-col gap-1 text-sm">
-                  They are your
-                  <select
-                    value={relationship}
-                    onChange={(e) =>
-                      setRelationship(e.target.value as HelperRelationship)
-                    }
-                    className="input"
+              {overview.has_helper ? (
+                <p className="font-lato text-text-muted text-sm">
+                  To change helpers, remove your current helper first, then
+                  invite someone else.
+                </p>
+              ) : (
+                <form onSubmit={handleInvite} className="flex flex-col gap-3">
+                  <SectionHeading>Invite a helper</SectionHeading>
+                  <label className="font-lato text-text-secondary flex flex-col gap-1 text-sm">
+                    Their email address
+                    <input
+                      type="email"
+                      required
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      className="input"
+                      autoComplete="off"
+                    />
+                  </label>
+                  <label className="font-lato text-text-secondary flex flex-col gap-1 text-sm">
+                    They are your
+                    <select
+                      value={relationship}
+                      onChange={(e) =>
+                        setRelationship(e.target.value as HelperRelationship)
+                      }
+                      className="input"
+                    >
+                      {HELPER_RELATIONSHIPS.map((value) => (
+                        <option key={value} value={value}>
+                          {RELATIONSHIP_OPTION_LABELS[value]}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  {inviteError && (
+                    <p className="font-lato text-sm text-red-400" role="alert">
+                      {inviteError}
+                    </p>
+                  )}
+                  {inviteNotice && (
+                    <p
+                      className="font-lato text-sm text-emerald-400"
+                      role="status"
+                    >
+                      {inviteNotice}
+                    </p>
+                  )}
+                  <button
+                    type="submit"
+                    className="btn-primary w-fit rounded-md"
+                    disabled={sending || !email.trim()}
                   >
-                    {HELPER_RELATIONSHIPS.map((value) => (
-                      <option key={value} value={value}>
-                        {RELATIONSHIP_OPTION_LABELS[value]}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                {inviteError && (
-                  <p className="font-lato text-sm text-red-400" role="alert">
-                    {inviteError}
-                  </p>
-                )}
-                {inviteNotice && (
-                  <p
-                    className="font-lato text-sm text-emerald-400"
-                    role="status"
-                  >
-                    {inviteNotice}
-                  </p>
-                )}
-                <button
-                  type="submit"
-                  className="btn-primary w-fit rounded-md"
-                  disabled={sending || !email.trim()}
-                >
-                  {sending ? "Sending…" : "Send invitation"}
-                </button>
-              </form>
+                    {sending ? "Sending…" : "Send invitation"}
+                  </button>
+                </form>
+              )}
             </section>
           )}
 
