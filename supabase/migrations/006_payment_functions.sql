@@ -1,8 +1,10 @@
 -- =============================================
 -- REGISTRATION + PAYMENT MONEY FUNCTIONS
--- payments is an append-only ledger: each checkout attempt is its own immutable
--- row, never mutated/re-priced. registrations.current_payment_id (001) points at
--- the active attempt. Settlement only terminalizes the registration for its
+-- A checkout attempt (checkout_attempts, 001) is one CHIP purchase for one or
+-- more registrations in a tournament (#506). payments is an append-only ledger:
+-- each registration gets one immutable line item per attempt, never
+-- mutated/re-priced. registrations.current_payment_id (001) points at the
+-- active line item. Settlement only terminalizes the registration for its
 -- *current* attempt, so a stale/superseded purchase's webhook can't flip the live
 -- attempt. A single payment-timeout window (10 min) governs the CHIP `due`, the
 -- seat hold (assert_tournament_capacity), resume "is-live", and expiry; a late
@@ -10,35 +12,30 @@
 -- =============================================
 
 -- =============================================
--- SHARED COMMISSION MATH
--- Single source of truth for what a player is charged. Used by both
--- create_registration_with_payment and start_new_payment_attempt.
+-- SHARED COMMISSION MATH (#851)
+-- Single source of truth for each registration line item's amounts, used by
+-- start_checkout. The player pays the entry fee and nothing more; MCT's
+-- commission comes out of the organizer's share, rounded down to the sen
+-- (RM25.01 at 8% is 200 sen, RM22.00 is 176).
 --
---   platform_fee         = floor(amount * commission_rate / 100)
---   organizer_commission = floor(platform_fee * organizer_commission_pct / 10)
---   player_commission    = platform_fee - organizer_commission
---   gross                = amount + player_commission   (what the player pays)
---   net                  = gross - platform_fee          (what the organizer nets)
+--   platform_fee = floor(amount * commission_rate / 100)
+--   gross        = amount                  (what the player pays)
+--   net          = amount - platform_fee   (what the organizer nets)
 -- =============================================
 CREATE OR REPLACE FUNCTION compute_registration_amounts(
-  p_amount_cents             integer,
-  p_commission_rate          smallint,
-  p_organizer_commission_pct smallint,
-  OUT platform_fee_cents         integer,
-  OUT organizer_commission_cents integer,
-  OUT player_commission_cents    integer,
-  OUT gross_amount_cents         integer,
-  OUT net_amount_cents           integer
+  p_amount_cents    integer,
+  p_commission_rate smallint,
+  OUT platform_fee_cents integer,
+  OUT gross_amount_cents integer,
+  OUT net_amount_cents   integer
 )
 LANGUAGE plpgsql
 IMMUTABLE
 AS $$
 BEGIN
-  platform_fee_cents         := FLOOR(p_amount_cents::numeric * p_commission_rate / 100)::integer;
-  organizer_commission_cents := FLOOR(platform_fee_cents::numeric * p_organizer_commission_pct / 10)::integer;
-  player_commission_cents    := platform_fee_cents - organizer_commission_cents;
-  gross_amount_cents         := p_amount_cents + player_commission_cents;
-  net_amount_cents           := gross_amount_cents - platform_fee_cents;
+  platform_fee_cents := FLOOR(p_amount_cents::numeric * p_commission_rate / 100)::integer;
+  gross_amount_cents := p_amount_cents;
+  net_amount_cents   := p_amount_cents - platform_fee_cents;
 END;
 $$;
 
@@ -146,17 +143,376 @@ END;
 $$;
 
 -- =============================================
--- CREATE: first attempt. Atomically inserts the registration + its first payment
--- row, points the registration at it, and returns {registration_id, payment_id}
--- so the caller can initiate CHIP on that exact row. Capacity is enforced by the
--- check_tournament_capacity INSERT trigger (003).
--- The payer is kept apart from the participant (#708): registrations.user_id is
--- who plays, payments.user_id whose money it is (p_payer_user_id; NULL means
--- the participant pays). Mixing them up would send a refund to the wrong
--- person, or hand a guardian's payment history to the dependent on a claim.
--- Both are checked first: assert_payer_acts_for and
--- assert_participant_not_self_managed_minor. registered_by is set to the payer
--- when the payer isn't the participant.
+-- START CHECKOUT
+-- p_items: [{"user_id": uuid, "fee_tier": text, "amount_cents": int}, ...],
+-- one per participant, at most 10, no participant twice. amount_cents is the
+-- tier's entry fee, which is what the player pays; compute_registration_amounts
+-- works out MCT's commission and the organizer's net.
+--
+-- In order, all under the tournament row lock:
+--   1. the prize pool must be funded (PRIZE_POOL_NOT_FUNDED)
+--   2. every participant: assert_participant_not_self_managed_minor and
+--      assert_payer_acts_for
+--   3. the pending attempts the participants' registrations are on are
+--      locked, then the registrations. A settle locks an attempt before its
+--      registrations too, so the two can't deadlock.
+--   4. a confirmed or forfeited registration refuses the cart
+--      (ALREADY_REGISTERED: <user id>)
+--   5. those pending attempts are superseded: marked failed with their pending
+--      line items, so their webhooks can't settle the live attempt (a late
+--      paid still can: real money wins). A registration on a superseded
+--      attempt that isn't in this cart is released (cancelled_payment,
+--      'checkout_superseded'), so it doesn't keep holding a seat. Their CHIP
+--      purchase ids are returned for the caller to cancel.
+--   6. one attempt, then per participant: resume the existing registration
+--      (pending_payment, failed_payment or cancelled_payment) or insert one,
+--      insert its line item and point current_payment_id at it
+--   7. capacity: inserts are checked by the capacity trigger; a final count
+--      covers resumed rows. Anything over the limit rolls the whole cart back.
+--
+-- Returns {checkout_attempt_id, total_gross_cents, superseded_purchase_ids,
+-- items: [{user_id, registration_id, payment_id, fee_tier,
+-- gross_amount_cents}]} in the order given.
+-- =============================================
+CREATE FUNCTION start_checkout(
+  p_payer_user_id uuid,
+  p_tournament_id uuid,
+  p_items         jsonb
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  c_max_items                constant integer := 10;
+  v_item                     jsonb;
+  v_user_id                  uuid;
+  v_fee_tier                 varchar(50);
+  v_amount_cents             integer;
+  v_user_ids                 uuid[] := ARRAY[]::uuid[];
+  v_max                      integer;
+  v_commission_rate          smallint;
+  v_organization_id          uuid;
+  v_amounts                  record;
+  v_reg                      registrations;
+  v_superseded               uuid[];
+  v_superseded_purchases     jsonb;
+  v_attempt_id               uuid;
+  v_registration_id          uuid;
+  v_payment_id               uuid;
+  v_total                    integer := 0;
+  v_lines                    jsonb := '[]'::jsonb;
+  v_taken                    integer;
+BEGIN
+  IF p_payer_user_id IS NULL THEN
+    RAISE EXCEPTION 'INVALID_CART: a payer is required' USING ERRCODE = 'P0001';
+  END IF;
+  IF jsonb_typeof(p_items) IS DISTINCT FROM 'array'
+     OR jsonb_array_length(p_items) = 0
+     OR jsonb_array_length(p_items) > c_max_items THEN
+    RAISE EXCEPTION 'INVALID_CART: between 1 and % participants are required', c_max_items
+      USING ERRCODE = 'P0001';
+  END IF;
+
+  FOR v_item IN SELECT value FROM jsonb_array_elements(p_items) LOOP
+    v_user_id      := (v_item ->> 'user_id')::uuid;
+    v_fee_tier     := v_item ->> 'fee_tier';
+    v_amount_cents := (v_item ->> 'amount_cents')::integer;
+    IF v_user_id IS NULL OR coalesce(v_fee_tier, '') = ''
+       OR v_amount_cents IS NULL OR v_amount_cents < 0 THEN
+      RAISE EXCEPTION 'INVALID_CART: every participant needs a user_id, a fee_tier and an amount_cents of 0 or more'
+        USING ERRCODE = 'P0001';
+    END IF;
+    IF v_user_id = ANY (v_user_ids) THEN
+      RAISE EXCEPTION 'INVALID_CART: participant % is in the cart twice', v_user_id
+        USING ERRCODE = 'P0001';
+    END IF;
+    v_user_ids := v_user_ids || v_user_id;
+  END LOOP;
+
+  SELECT max_participants, commission_rate, organization_id
+  INTO v_max, v_commission_rate, v_organization_id
+  FROM tournaments
+  WHERE id = p_tournament_id
+  FOR UPDATE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'tournament % not found', p_tournament_id USING ERRCODE = 'P0002';
+  END IF;
+
+  IF prize_pool_blocks_registration(p_tournament_id) THEN
+    RAISE EXCEPTION 'PRIZE_POOL_NOT_FUNDED: registration opens once the prize pool is funded'
+      USING ERRCODE = 'P0001';
+  END IF;
+
+  FOREACH v_user_id IN ARRAY v_user_ids LOOP
+    PERFORM assert_participant_not_self_managed_minor(v_user_id);
+    PERFORM assert_payer_acts_for(p_payer_user_id, v_user_id);
+  END LOOP;
+
+  SELECT array_agg(DISTINCT p.checkout_attempt_id) INTO v_superseded
+  FROM registrations r
+  JOIN payments p          ON p.id = r.current_payment_id
+  JOIN checkout_attempts a ON a.id = p.checkout_attempt_id
+  WHERE r.tournament_id = p_tournament_id
+    AND r.user_id = ANY (v_user_ids)
+    AND a.status = 'pending';
+
+  IF v_superseded IS NOT NULL THEN
+    PERFORM 1 FROM checkout_attempts
+    WHERE id = ANY (v_superseded)
+    ORDER BY id
+    FOR UPDATE;
+  END IF;
+
+  FOR v_reg IN
+    SELECT * FROM registrations
+    WHERE tournament_id = p_tournament_id
+      AND user_id = ANY (v_user_ids)
+    ORDER BY id
+    FOR UPDATE
+  LOOP
+    IF v_reg.status IN ('confirmed', 'forfeited') THEN
+      RAISE EXCEPTION 'ALREADY_REGISTERED: participant % is already registered for this tournament', v_reg.user_id
+        USING ERRCODE = 'P0001';
+    END IF;
+  END LOOP;
+
+  IF v_superseded IS NOT NULL THEN
+    WITH failed AS (
+      UPDATE checkout_attempts
+      SET status = 'failed'
+      WHERE id = ANY (v_superseded)
+        AND status = 'pending'
+      RETURNING chip_purchase_id
+    )
+    SELECT coalesce(jsonb_agg(chip_purchase_id) FILTER (WHERE chip_purchase_id IS NOT NULL), '[]'::jsonb)
+    INTO v_superseded_purchases
+    FROM failed;
+
+    UPDATE payments
+    SET status = 'failed'
+    WHERE checkout_attempt_id = ANY (v_superseded)
+      AND status = 'pending';
+
+    UPDATE registrations r
+    SET status              = 'cancelled_payment',
+        cancelled_at        = now(),
+        cancellation_reason = 'checkout_superseded'
+    FROM payments p
+    WHERE p.id = r.current_payment_id
+      AND p.checkout_attempt_id = ANY (v_superseded)
+      AND r.status = 'pending_payment'
+      AND (r.user_id IS NULL OR NOT (r.user_id = ANY (v_user_ids)));
+  END IF;
+
+  INSERT INTO checkout_attempts (tournament_id, payer_user_id, total_gross_cents, due_at)
+  VALUES (p_tournament_id, p_payer_user_id, 0, now() + interval '10 minutes')
+  RETURNING id INTO v_attempt_id;
+
+  FOR v_item IN SELECT value FROM jsonb_array_elements(p_items) LOOP
+    v_user_id      := (v_item ->> 'user_id')::uuid;
+    v_fee_tier     := v_item ->> 'fee_tier';
+    v_amount_cents := (v_item ->> 'amount_cents')::integer;
+
+    SELECT * INTO v_amounts
+    FROM compute_registration_amounts(v_amount_cents, v_commission_rate);
+
+    SELECT id INTO v_registration_id
+    FROM registrations
+    WHERE tournament_id = p_tournament_id
+      AND user_id = v_user_id;
+
+    IF v_registration_id IS NULL THEN
+      INSERT INTO registrations (user_id, tournament_id, fee_tier, status, registered_by)
+      VALUES (v_user_id, p_tournament_id, v_fee_tier, 'pending_payment',
+              NULLIF(p_payer_user_id, v_user_id))
+      RETURNING id INTO v_registration_id;
+    ELSE
+      UPDATE registrations
+      SET registered_by       = NULLIF(p_payer_user_id, v_user_id),
+          fee_tier            = v_fee_tier,
+          status              = 'pending_payment',
+          registered_at       = now(),
+          cancelled_at        = NULL,
+          cancellation_reason = NULL
+      WHERE id = v_registration_id;
+    END IF;
+
+    INSERT INTO payments (
+      type, tournament_id, registration_id, user_id, organization_id,
+      gross_amount_cents, platform_fee_cents, net_amount_cents, fee_tier, currency, status,
+      checkout_attempt_id
+    ) VALUES (
+      'registration', p_tournament_id, v_registration_id, p_payer_user_id, v_organization_id,
+      v_amounts.gross_amount_cents, v_amounts.platform_fee_cents,
+      v_amounts.net_amount_cents, v_fee_tier, 'MYR', 'pending',
+      v_attempt_id
+    )
+    RETURNING id INTO v_payment_id;
+
+    UPDATE registrations SET current_payment_id = v_payment_id WHERE id = v_registration_id;
+
+    v_total := v_total + v_amounts.gross_amount_cents;
+    v_lines := v_lines || jsonb_build_object(
+      'user_id', v_user_id,
+      'registration_id', v_registration_id,
+      'payment_id', v_payment_id,
+      'fee_tier', v_fee_tier,
+      'gross_amount_cents', v_amounts.gross_amount_cents
+    );
+  END LOOP;
+
+  v_taken := count_taken_seats(p_tournament_id);
+  IF v_taken > v_max THEN
+    RAISE EXCEPTION 'Tournament is full (% / % participants)', v_taken, v_max
+      USING ERRCODE = 'P0001';
+  END IF;
+
+  UPDATE checkout_attempts SET total_gross_cents = v_total WHERE id = v_attempt_id;
+
+  RETURN jsonb_build_object(
+    'checkout_attempt_id', v_attempt_id,
+    'total_gross_cents', v_total,
+    'superseded_purchase_ids', coalesce(v_superseded_purchases, '[]'::jsonb),
+    'items', v_lines
+  );
+END;
+$$;
+
+-- =============================================
+-- SETTLE CHECKOUT ATTEMPT (idempotent, keyed by the attempt)
+--   paid  → if the attempt isn't paid yet and p_amount_cents (CHIP's total)
+--           matches total_gross_cents: the attempt and every line item not yet
+--           paid become paid, and each registration not yet confirmed is
+--           confirmed and pointed at its line item. That includes a
+--           registration whose attempt was superseded or expired: real money
+--           wins. A mismatch changes nothing and is reported for ops.
+--   !paid → only a still-pending attempt fails, with its pending line items.
+--           A registration becomes failed_payment only where that line item is
+--           its current payment.
+-- Locks the attempt, then its line items, then their registrations.
+--
+-- Returns {checkout_attempt_id, registration_ids, already_processed,
+-- amount_mismatch, newly_confirmed: [registration ids]}. newly_confirmed lists
+-- only the registrations this call confirmed, so the "You're registered" email
+-- goes out once per participant however many paths settle.
+-- =============================================
+CREATE FUNCTION settle_checkout_attempt(
+  p_checkout_attempt_id uuid,
+  p_paid                boolean,
+  p_amount_cents        integer DEFAULT NULL,
+  p_payment_method      varchar(50) DEFAULT NULL
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_attempt         checkout_attempts;
+  v_line            payments;
+  v_amount_mismatch boolean := false;
+  v_newly           uuid[] := ARRAY[]::uuid[];
+  v_registrations   uuid[];
+BEGIN
+  SELECT * INTO v_attempt
+  FROM checkout_attempts
+  WHERE id = p_checkout_attempt_id
+  FOR UPDATE;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'checkout attempt % not found', p_checkout_attempt_id USING ERRCODE = 'P0002';
+  END IF;
+
+  SELECT coalesce(array_agg(registration_id ORDER BY id), ARRAY[]::uuid[])
+  INTO v_registrations
+  FROM payments
+  WHERE checkout_attempt_id = p_checkout_attempt_id;
+
+  IF p_paid THEN
+    IF v_attempt.status <> 'paid' THEN
+      IF p_amount_cents IS NOT NULL
+         AND p_amount_cents <> v_attempt.total_gross_cents THEN
+        v_amount_mismatch := true;
+      ELSE
+        UPDATE checkout_attempts
+        SET status         = 'paid',
+            paid_at        = now(),
+            payment_method = coalesce(p_payment_method, payment_method)
+        WHERE id = p_checkout_attempt_id;
+
+        FOR v_line IN
+          SELECT * FROM payments
+          WHERE checkout_attempt_id = p_checkout_attempt_id
+            AND status <> 'paid'
+          ORDER BY id
+          FOR UPDATE
+        LOOP
+          UPDATE payments
+          SET status         = 'paid',
+              paid_at        = now(),
+              payment_method = coalesce(p_payment_method, payment_method)
+          WHERE id = v_line.id;
+
+          UPDATE registrations
+          SET status              = 'confirmed',
+              confirmed_at        = now(),
+              current_payment_id  = v_line.id,
+              cancelled_at        = NULL,
+              cancellation_reason = NULL
+          WHERE id = v_line.registration_id
+            AND status <> 'confirmed';
+          IF FOUND THEN
+            v_newly := v_newly || v_line.registration_id;
+          END IF;
+        END LOOP;
+      END IF;
+    END IF;
+  ELSIF v_attempt.status = 'pending' THEN
+    UPDATE checkout_attempts SET status = 'failed' WHERE id = p_checkout_attempt_id;
+
+    FOR v_line IN
+      SELECT * FROM payments
+      WHERE checkout_attempt_id = p_checkout_attempt_id
+        AND status = 'pending'
+      ORDER BY id
+      FOR UPDATE
+    LOOP
+      UPDATE payments SET status = 'failed' WHERE id = v_line.id;
+
+      UPDATE registrations
+      SET status = 'failed_payment'
+      WHERE id = v_line.registration_id
+        AND current_payment_id = v_line.id
+        AND status = 'pending_payment';
+    END LOOP;
+  END IF;
+
+  RETURN jsonb_build_object(
+    'checkout_attempt_id', p_checkout_attempt_id,
+    'registration_ids', to_jsonb(v_registrations),
+    'already_processed', v_attempt.status = 'paid',
+    'amount_mismatch', v_amount_mismatch,
+    'newly_confirmed', to_jsonb(v_newly)
+  );
+END;
+$$;
+
+-- =============================================
+-- ONE-REGISTRATION FORMS
+-- A cart of one, through start_checkout / settle_checkout_attempt. Scripts and
+-- the SQL tests use these; the app calls the cart functions.
+--   create_registration_with_payment  first attempt. Refuses a participant who
+--     already has a registration here (23505). The payer is kept apart from
+--     the participant (#708): registrations.user_id is who plays,
+--     payments.user_id whose money it is (p_payer_user_id; NULL means the
+--     participant pays).
+--   start_new_payment_attempt  a retry after a lapsed link, a decline or an
+--     expiry. Refuses a registration that isn't pending_payment,
+--     failed_payment or cancelled_payment.
+--   settle_registration_payment  settles the attempt the given line item
+--     belongs to.
 -- =============================================
 CREATE OR REPLACE FUNCTION create_registration_with_payment(
   p_user_id        uuid,
@@ -171,92 +527,32 @@ SECURITY DEFINER
 SET search_path = public
 AS $$
 DECLARE
-  v_registration             registrations;
-  v_commission_rate          smallint;
-  v_organizer_commission_pct smallint;
-  v_organization_id          uuid;
-  v_amounts                  record;
-  v_payment_id               uuid;
-  v_payer_user_id            uuid := COALESCE(p_payer_user_id, p_user_id);
+  v_result jsonb;
 BEGIN
-  -- A platform-distributed prize pool must be fully funded before anyone can
-  -- enter (#523). The checkout route checks first; this is the backstop.
-  -- Checked under the tournament row lock (the capacity trigger takes the same
-  -- lock again on insert), so a prize edit either commits first and is seen
-  -- here, or waits and sees this hold (guard_tournament_prizes_in_checkout).
-  PERFORM 1 FROM tournaments WHERE id = p_tournament_id FOR UPDATE;
-  IF prize_pool_blocks_registration(p_tournament_id) THEN
-    RAISE EXCEPTION 'PRIZE_POOL_NOT_FUNDED: registration opens once the prize pool is funded'
-      USING ERRCODE = 'P0001';
+  IF EXISTS (
+    SELECT 1 FROM registrations
+    WHERE user_id = p_user_id AND tournament_id = p_tournament_id
+  ) THEN
+    RAISE EXCEPTION 'duplicate key value violates unique constraint "registrations_user_id_tournament_id_key"'
+      USING ERRCODE = 'unique_violation';
   END IF;
 
-  PERFORM assert_participant_not_self_managed_minor(p_user_id);
-  PERFORM assert_payer_acts_for(v_payer_user_id, p_user_id);
-
-  INSERT INTO registrations (user_id, tournament_id, fee_tier, status, registered_by)
-  VALUES (p_user_id, p_tournament_id, p_fee_tier, 'pending_payment',
-          NULLIF(v_payer_user_id, p_user_id))
-  RETURNING * INTO v_registration;
-
-  SELECT commission_rate, organizer_commission_pct, organization_id
-  INTO v_commission_rate, v_organizer_commission_pct, v_organization_id
-  FROM tournaments
-  WHERE id = p_tournament_id;
-
-  SELECT * INTO v_amounts
-  FROM compute_registration_amounts(
-    p_amount_cents, v_commission_rate, v_organizer_commission_pct
+  v_result := start_checkout(
+    coalesce(p_payer_user_id, p_user_id),
+    p_tournament_id,
+    jsonb_build_array(jsonb_build_object(
+      'user_id', p_user_id, 'fee_tier', p_fee_tier, 'amount_cents', p_amount_cents
+    ))
   );
 
-  INSERT INTO payments (
-    type,
-    tournament_id,
-    registration_id,
-    user_id,
-    organization_id,
-    gross_amount_cents,
-    platform_fee_cents,
-    organizer_commission_cents,
-    player_commission_cents,
-    net_amount_cents,
-    fee_tier,
-    currency,
-    status
-  ) VALUES (
-    'registration',
-    p_tournament_id,
-    v_registration.id,
-    v_payer_user_id,
-    v_organization_id,
-    v_amounts.gross_amount_cents,
-    v_amounts.platform_fee_cents,
-    v_amounts.organizer_commission_cents,
-    v_amounts.player_commission_cents,
-    v_amounts.net_amount_cents,
-    p_fee_tier,
-    'MYR',
-    'pending'
-  )
-  RETURNING id INTO v_payment_id;
-
-  UPDATE registrations SET current_payment_id = v_payment_id WHERE id = v_registration.id;
-
   RETURN jsonb_build_object(
-    'registration_id', v_registration.id,
-    'payment_id', v_payment_id
+    'registration_id', v_result -> 'items' -> 0 -> 'registration_id',
+    'payment_id', v_result -> 'items' -> 0 -> 'payment_id',
+    'checkout_attempt_id', v_result -> 'checkout_attempt_id'
   );
 END;
 $$;
 
--- =============================================
--- START A NEW ATTEMPT (resume after the link lapsed / a decline / an expiry).
--- Re-checks capacity excluding this row, supersedes the prior attempt (marks it
--- failed so its webhooks can't settle the registration), appends a fresh pending
--- payment, re-arms the hold, and points current_payment_id at the new row.
--- The payer is whoever retries, checked as on create, and registered_by is
--- rewritten on every attempt: a retry by the player clears it and a retry by a
--- guardian records them.
--- =============================================
 CREATE OR REPLACE FUNCTION start_new_payment_attempt(
   p_registration_id uuid,
   p_fee_tier        varchar(50),
@@ -269,15 +565,10 @@ SECURITY DEFINER
 SET search_path = public
 AS $$
 DECLARE
-  v_reg                      registrations;
-  v_commission_rate          smallint;
-  v_organizer_commission_pct smallint;
-  v_organization_id          uuid;
-  v_amounts                  record;
-  v_payment_id               uuid;
-  v_payer_user_id            uuid;
+  v_reg    registrations;
+  v_result jsonb;
 BEGIN
-  SELECT * INTO v_reg FROM registrations WHERE id = p_registration_id FOR UPDATE;
+  SELECT * INTO v_reg FROM registrations WHERE id = p_registration_id;
 
   IF NOT FOUND THEN
     RAISE EXCEPTION 'registration % not found', p_registration_id USING ERRCODE = 'P0002';
@@ -288,89 +579,21 @@ BEGIN
       USING ERRCODE = 'P0001';
   END IF;
 
-  PERFORM assert_participant_not_self_managed_minor(v_reg.user_id);
-
-  v_payer_user_id := COALESCE(p_payer_user_id, v_reg.user_id);
-  PERFORM assert_payer_acts_for(v_payer_user_id, v_reg.user_id);
-
-  -- Under the tournament row lock, for the same reason as the first attempt.
-  -- assert_tournament_capacity below takes it again.
-  PERFORM 1 FROM tournaments WHERE id = v_reg.tournament_id FOR UPDATE;
-  IF prize_pool_blocks_registration(v_reg.tournament_id) THEN
-    RAISE EXCEPTION 'PRIZE_POOL_NOT_FUNDED: registration opens once the prize pool is funded'
-      USING ERRCODE = 'P0001';
-  END IF;
-
-  -- A lapsed/failed/expired row may have lost its slot in the meantime.
-  PERFORM assert_tournament_capacity(v_reg.tournament_id, p_registration_id);
-
-  -- Supersede the prior attempt so a late webhook for it can't settle the
-  -- registration (the double-charge guard cancels its CHIP link separately).
-  IF v_reg.current_payment_id IS NOT NULL THEN
-    UPDATE payments SET status = 'failed'
-      WHERE id = v_reg.current_payment_id AND status = 'pending';
-  END IF;
-
-  SELECT commission_rate, organizer_commission_pct, organization_id
-  INTO v_commission_rate, v_organizer_commission_pct, v_organization_id
-  FROM tournaments
-  WHERE id = v_reg.tournament_id;
-
-  SELECT * INTO v_amounts
-  FROM compute_registration_amounts(
-    p_amount_cents, v_commission_rate, v_organizer_commission_pct
+  v_result := start_checkout(
+    coalesce(p_payer_user_id, v_reg.user_id),
+    v_reg.tournament_id,
+    jsonb_build_array(jsonb_build_object(
+      'user_id', v_reg.user_id, 'fee_tier', p_fee_tier, 'amount_cents', p_amount_cents
+    ))
   );
-
-  INSERT INTO payments (
-    type, tournament_id, registration_id, user_id, organization_id,
-    gross_amount_cents, platform_fee_cents, organizer_commission_cents,
-    player_commission_cents, net_amount_cents, fee_tier, currency, status
-  ) VALUES (
-    'registration', v_reg.tournament_id, v_reg.id, v_payer_user_id, v_organization_id,
-    v_amounts.gross_amount_cents, v_amounts.platform_fee_cents,
-    v_amounts.organizer_commission_cents, v_amounts.player_commission_cents,
-    v_amounts.net_amount_cents, p_fee_tier, 'MYR', 'pending'
-  )
-  RETURNING id INTO v_payment_id;
-
-  -- registered_by follows whoever started this attempt, not only the first
-  -- one. It is a stopgap: payments.user_id already records the payer of each
-  -- attempt, and if checkout ever covers several participants in one payment,
-  -- a per-attempt payer record should replace this column.
-  UPDATE registrations
-    SET registered_by       = NULLIF(v_payer_user_id, v_reg.user_id),
-        fee_tier            = p_fee_tier,
-        status              = 'pending_payment',
-        registered_at       = now(),
-        cancelled_at        = NULL,
-        cancellation_reason = NULL,
-        current_payment_id  = v_payment_id
-    WHERE id = p_registration_id;
 
   RETURN jsonb_build_object(
     'registration_id', p_registration_id,
-    'payment_id', v_payment_id
+    'payment_id', v_result -> 'items' -> 0 -> 'payment_id',
+    'checkout_attempt_id', v_result -> 'checkout_attempt_id'
   );
 END;
 $$;
-
--- =============================================
--- SETTLE: keyed by a specific payment row (idempotent).
---   paid  → that payment paid; confirm the registration, pointing it at the paid
---           attempt. "Real money wins": a `paid` outcome is honored over ANY
---           non-`paid` state — a row already marked `failed` by supersession (a
---           newer attempt) or by an earlier decline the payer then retried on the
---           SAME purchase — so a genuine late `paid` can't be silently dropped.
---           Idempotent: a row already `paid` is untouched. Only honored if
---           p_amount_cents matches the recorded gross (guards a stale/re-priced
---           purchase); a mismatch is left as-is and reported back. The CHIP-
---           reported instrument (p_payment_method) is back-filled here — it isn't
---           known at insert time, only once the payer picks one at checkout.
---   !paid → that payment failed; only terminalizes a still-`pending` row (never
---           overrides a `paid` one), and flips the registration ONLY if this is
---           its current attempt (a superseded/old attempt's failure is a no-op on
---           the registration).
--- =============================================
 
 CREATE OR REPLACE FUNCTION settle_registration_payment(
   p_payment_id     uuid,
@@ -384,72 +607,28 @@ SECURITY DEFINER
 SET search_path = public
 AS $$
 DECLARE
-  v_payment         payments;
-  v_amount_mismatch boolean := false;
-  v_newly_confirmed boolean := false;
+  v_payment payments;
+  v_result  jsonb;
 BEGIN
-  SELECT * INTO v_payment FROM payments WHERE id = p_payment_id FOR UPDATE;
+  SELECT * INTO v_payment FROM payments WHERE id = p_payment_id;
 
   IF NOT FOUND THEN
     RAISE EXCEPTION 'payment % not found', p_payment_id USING ERRCODE = 'P0002';
   END IF;
-
-  IF p_paid THEN
-    -- A `paid` outcome wins over any non-`paid` state (pending, or a row already
-    -- `failed` by supersession / a retried decline) — real money wins. A row
-    -- already `paid` is left untouched (idempotent). The amount guard blocks a
-    -- stale/re-priced purchase from confirming at the wrong price.
-    IF v_payment.status <> 'paid' THEN
-      IF p_amount_cents IS NOT NULL
-         AND p_amount_cents <> v_payment.gross_amount_cents THEN
-        v_amount_mismatch := true;
-      ELSE
-        -- COALESCE keeps any already-recorded method if a later settling call
-        -- omits it (this UPDATE only runs on the first `paid` transition, so the
-        -- method is written once by whichever path — webhook or reconciliation —
-        -- settles first).
-        UPDATE payments
-          SET status = 'paid',
-              paid_at = now(),
-              payment_method = COALESCE(p_payment_method, payment_method)
-          WHERE id = p_payment_id;
-
-        UPDATE registrations
-          SET status              = 'confirmed',
-              confirmed_at        = now(),
-              current_payment_id  = p_payment_id,
-              cancelled_at        = NULL,
-              cancellation_reason = NULL
-          WHERE id = v_payment.registration_id
-            AND status <> 'confirmed';
-        -- Only the call that actually confirms the registration reports it, so
-        -- the confirmation email goes out once however many paths settle (webhook,
-        -- success-page reconcile, a second paid attempt on the same registration).
-        v_newly_confirmed := FOUND;
-      END IF;
-    END IF;
-  ELSE
-    -- Failure only terminalizes a still-`pending` row (never overrides a `paid`
-    -- one) and only flips the registration when this is its current attempt.
-    IF v_payment.status = 'pending' THEN
-      UPDATE payments
-        SET status = 'failed'
-        WHERE id = p_payment_id;
-
-      UPDATE registrations
-        SET status = 'failed_payment'
-        WHERE id = v_payment.registration_id
-          AND current_payment_id = p_payment_id
-          AND status = 'pending_payment';
-    END IF;
+  IF v_payment.checkout_attempt_id IS NULL THEN
+    RAISE EXCEPTION 'payment % is not a registration payment', p_payment_id USING ERRCODE = 'P0001';
   END IF;
+
+  v_result := settle_checkout_attempt(
+    v_payment.checkout_attempt_id, p_paid, p_amount_cents, p_payment_method
+  );
 
   RETURN jsonb_build_object(
     'payment_id', p_payment_id,
     'registration_id', v_payment.registration_id,
-    'already_processed', v_payment.status = 'paid',
-    'amount_mismatch', v_amount_mismatch,
-    'newly_confirmed', v_newly_confirmed
+    'already_processed', v_result -> 'already_processed',
+    'amount_mismatch', v_result -> 'amount_mismatch',
+    'newly_confirmed', (v_result -> 'newly_confirmed') ? v_payment.registration_id::text
   );
 END;
 $$;
@@ -463,6 +642,11 @@ $$;
 -- it doubles as a future pg_cron backstop. Leaves the payment row pending so a
 -- late `paid` webhook can still rescue the registration. FOR UPDATE SKIP LOCKED
 -- so concurrent callers don't block. Returns the expired registration ids.
+-- A cart expires as a unit: a registration whose current payment is on the
+-- same checkout attempt as one being expired is expired with it. Every
+-- registration in a cart shares registered_at (start_checkout runs in one
+-- transaction), so the siblings are past the TTL too; the TTL is still checked
+-- on each row.
 -- =============================================
 CREATE OR REPLACE FUNCTION expire_stale_pending_payments(
   p_ttl             interval,
@@ -477,14 +661,31 @@ SET search_path = public
 AS $$
 BEGIN
   RETURN QUERY
-  WITH stale AS (
-    SELECT r.id
+  WITH seed AS (
+    SELECT r.id, p.checkout_attempt_id
     FROM registrations r
+    LEFT JOIN payments p ON p.id = r.current_payment_id
     WHERE r.status = 'pending_payment'
       AND r.registered_at < now() - p_ttl
       AND (p_tournament_id   IS NULL OR r.tournament_id = p_tournament_id)
       AND (p_registration_id IS NULL OR r.id            = p_registration_id)
       AND (p_user_id         IS NULL OR r.user_id       = p_user_id)
+  ),
+  stale AS (
+    SELECT r.id
+    FROM registrations r
+    WHERE r.status = 'pending_payment'
+      AND r.registered_at < now() - p_ttl
+      AND (
+        r.id IN (SELECT s.id FROM seed s)
+        OR r.current_payment_id IN (
+          SELECT p.id
+          FROM payments p
+          WHERE p.checkout_attempt_id IN (
+            SELECT s.checkout_attempt_id FROM seed s WHERE s.checkout_attempt_id IS NOT NULL
+          )
+        )
+      )
     FOR UPDATE SKIP LOCKED
   )
   UPDATE registrations r
@@ -535,12 +736,13 @@ SET search_path = public
 AS $$
   SELECT rf.id, t.id, rf.requested_at
   FROM refunds rf
-  JOIN registrations r ON r.id = rf.registration_id
-  JOIN tournaments t   ON t.id = r.tournament_id
-  JOIN payments p      ON p.id = r.current_payment_id
+  JOIN registrations r     ON r.id = rf.registration_id
+  JOIN tournaments t       ON t.id = r.tournament_id
+  JOIN payments p          ON p.id = r.current_payment_id
    AND p.type = 'registration'
    AND p.status = 'paid'
-   AND p.chip_transaction_id IS NOT NULL
+  JOIN checkout_attempts a ON a.id = p.checkout_attempt_id
+   AND a.chip_purchase_id IS NOT NULL
   WHERE t.status = 'cancelled'
     AND rf.status = 'pending'
     AND rf.processed_at IS NULL
@@ -598,7 +800,14 @@ $$;
 --     for someone to resolve by hand.
 --   * doesn't exist → 'not_found'.
 --
--- Returns {"claimed": true, "original_chip_purchase_id": ...} once claimed, or
+-- One CHIP purchase may have paid for several registrations (#506), and a
+-- refund returns its own registration's money only. So a claim also hands back
+-- the amount to refund, the purchase's total, and how much of that purchase
+-- has already been refunded through other registrations: the caller sends a
+-- partial refund and can tell whether CHIP already holds this one.
+--
+-- Returns {"claimed": true, "original_chip_purchase_id", "refund_amount_cents",
+-- "purchase_total_cents", "already_refunded_cents"} once claimed, or
 -- {"claimed": false, "reason": <one of the above>}.
 -- =============================================
 CREATE OR REPLACE FUNCTION claim_refund_fire(
@@ -611,8 +820,9 @@ SECURITY DEFINER
 SET search_path = public
 AS $$
 DECLARE
-  v_refund      refunds;
-  v_purchase_id varchar(255);
+  v_refund   refunds;
+  v_attempt  checkout_attempts;
+  v_refunded integer;
 BEGIN
   SELECT * INTO v_refund FROM refunds WHERE id = p_refund_id FOR UPDATE;
 
@@ -634,22 +844,33 @@ BEGIN
     RETURN jsonb_build_object('claimed', false, 'reason', 'in_flight');
   END IF;
 
-  SELECT p.chip_transaction_id INTO v_purchase_id
+  SELECT a.* INTO v_attempt
   FROM registrations r
-  JOIN payments p ON p.id = r.current_payment_id
+  JOIN payments p          ON p.id = r.current_payment_id
    AND p.type = 'registration'
    AND p.status = 'paid'
+  JOIN checkout_attempts a ON a.id = p.checkout_attempt_id
   WHERE r.id = v_refund.registration_id;
 
-  IF v_purchase_id IS NULL THEN
+  IF v_attempt.chip_purchase_id IS NULL THEN
     RETURN jsonb_build_object('claimed', false, 'reason', 'no_purchase');
   END IF;
+
+  SELECT coalesce(sum(rf.refund_amount_cents), 0)::integer INTO v_refunded
+  FROM payments p
+  JOIN refunds rf ON rf.registration_id = p.registration_id
+  WHERE p.checkout_attempt_id = v_attempt.id
+    AND rf.id <> v_refund.id
+    AND rf.processed_at IS NOT NULL;
 
   UPDATE refunds SET last_fired_at = now() WHERE id = p_refund_id;
 
   RETURN jsonb_build_object(
     'claimed', true,
-    'original_chip_purchase_id', v_purchase_id
+    'original_chip_purchase_id', v_attempt.chip_purchase_id,
+    'refund_amount_cents', v_refund.refund_amount_cents,
+    'purchase_total_cents', v_attempt.total_gross_cents,
+    'already_refunded_cents', v_refunded
   );
 END;
 $$;
@@ -695,13 +916,14 @@ AS $$
          NULLIF(trim(concat_ws(' ', u.first_name, u.last_name)), ''),
          u.email,
          rf.refund_amount_cents, rf.requested_at, rf.last_fired_at, rf.failed_at,
-         p.chip_transaction_id
+         a.chip_purchase_id
   FROM refunds rf
   JOIN registrations r ON r.id = rf.registration_id
   JOIN tournaments t   ON t.id = r.tournament_id
   LEFT JOIN payments p ON p.id = r.current_payment_id
    AND p.type = 'registration'
    AND p.status = 'paid'
+  LEFT JOIN checkout_attempts a ON a.id = p.checkout_attempt_id
   LEFT JOIN payments cp ON cp.id = r.current_payment_id
   LEFT JOIN users u     ON u.id = cp.user_id
   WHERE rf.status = 'pending'
@@ -789,13 +1011,11 @@ BEGIN
 
     INSERT INTO payments (
       type, tournament_id, registration_id, user_id, organization_id,
-      gross_amount_cents, platform_fee_cents, organizer_commission_cents,
-      player_commission_cents, net_amount_cents, currency,
+      gross_amount_cents, platform_fee_cents, net_amount_cents, currency,
       payment_method, chip_transaction_id, status, paid_at
     ) VALUES (
       'refund', v_src.tournament_id, v_src.registration_id, v_src.user_id, v_src.organization_id,
-      v_src.gross_amount_cents, v_src.platform_fee_cents, v_src.organizer_commission_cents,
-      v_src.player_commission_cents, v_src.net_amount_cents, v_src.currency,
+      v_src.gross_amount_cents, v_src.platform_fee_cents, v_src.net_amount_cents, v_src.currency,
       p_payment_method, p_chip_refund_id, 'paid', now()
     );
 
@@ -1838,13 +2058,11 @@ BEGIN
 
     INSERT INTO payments (
       type, tournament_id, user_id, organization_id,
-      gross_amount_cents, platform_fee_cents, organizer_commission_cents,
-      player_commission_cents, net_amount_cents, currency,
+      gross_amount_cents, platform_fee_cents, net_amount_cents, currency,
       payment_method, chip_transaction_id, status, paid_at
     ) VALUES (
       'organizer_payout', v_payout.tournament_id, NULL, v_payout.organization_id,
-      v_settled, 0, 0,
-      0, v_settled, 'MYR',
+      v_settled, 0, v_settled, 'MYR',
       'chip_send', 'send_' || v_instruction, 'paid', now()
     )
     RETURNING id INTO v_payment_id;
@@ -2698,13 +2916,11 @@ BEGIN
 
         INSERT INTO payments (
           type, tournament_id, user_id, organization_id,
-          gross_amount_cents, platform_fee_cents, organizer_commission_cents,
-          player_commission_cents, net_amount_cents, currency,
+          gross_amount_cents, platform_fee_cents, net_amount_cents, currency,
           payment_method, chip_transaction_id, status, paid_at
         ) VALUES (
           'prize_funding', v_funding.tournament_id, NULL, v_org_id,
-          v_funding.amount_cents, 0, 0,
-          0, v_funding.amount_cents, 'MYR',
+          v_funding.amount_cents, 0, v_funding.amount_cents, 'MYR',
           p_payment_method, v_funding.chip_transaction_id, 'paid', now()
         )
         RETURNING id INTO v_payment_id;
@@ -3228,13 +3444,11 @@ BEGIN
 
     INSERT INTO payments (
       type, tournament_id, user_id, organization_id,
-      gross_amount_cents, platform_fee_cents, organizer_commission_cents,
-      player_commission_cents, net_amount_cents, currency,
+      gross_amount_cents, platform_fee_cents, net_amount_cents, currency,
       payment_method, chip_transaction_id, status, paid_at
     ) VALUES (
       'player_prize', v_award.tournament_id, v_award.user_id, v_award.organization_id,
-      v_settled, 0, 0,
-      0, v_settled, 'MYR',
+      v_settled, 0, v_settled, 'MYR',
       'chip_send', 'send_' || v_instruction, 'paid', now()
     )
     RETURNING id INTO v_payment_id;
@@ -3283,6 +3497,8 @@ $$;
 -- compute_registration_amounts is not SECURITY DEFINER (pure arithmetic) and is
 -- left as is.
 -- =============================================
+REVOKE EXECUTE ON FUNCTION start_checkout(uuid, uuid, jsonb)  FROM PUBLIC, anon, authenticated;
+REVOKE EXECUTE ON FUNCTION settle_checkout_attempt           FROM PUBLIC, anon, authenticated;
 REVOKE EXECUTE ON FUNCTION create_registration_with_payment  FROM PUBLIC, anon, authenticated;
 REVOKE EXECUTE ON FUNCTION start_new_payment_attempt         FROM PUBLIC, anon, authenticated;
 REVOKE EXECUTE ON FUNCTION settle_registration_payment       FROM PUBLIC, anon, authenticated;
@@ -3323,6 +3539,8 @@ REVOKE EXECUTE ON FUNCTION assert_payer_acts_for FROM PUBLIC, anon, authenticate
 REVOKE EXECUTE ON FUNCTION withdraw_prize_award FROM PUBLIC, anon, authenticated;
 REVOKE EXECUTE ON FUNCTION prize_payees FROM PUBLIC, anon, authenticated;
 
+GRANT EXECUTE ON FUNCTION start_checkout(uuid, uuid, jsonb)  TO service_role;
+GRANT EXECUTE ON FUNCTION settle_checkout_attempt           TO service_role;
 GRANT EXECUTE ON FUNCTION create_registration_with_payment  TO service_role;
 GRANT EXECUTE ON FUNCTION start_new_payment_attempt         TO service_role;
 GRANT EXECUTE ON FUNCTION settle_registration_payment       TO service_role;

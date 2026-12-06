@@ -700,8 +700,7 @@ CREATE TABLE tournaments (
   prizes                      jsonb,
   restrictions                jsonb,          -- {"age": {"max": 18}} or {"gender": "female"}
   max_participants            integer NOT NULL,
-  commission_rate             smallint NOT NULL DEFAULT 10, -- platform's cut (%)
-  organizer_commission_pct    smallint NOT NULL DEFAULT 0,  -- % organizer absorbs (0=pass all to player, 10=absorb all, 3=split 3%/7%)
+  commission_rate             smallint NOT NULL DEFAULT 8,  -- MCT's commission (%), taken from the organizer's revenue; players pay the entry fee alone (#851)
   status                      tournament_status NOT NULL DEFAULT 'draft',
   published_by                uuid REFERENCES users(id) ON DELETE SET NULL,
   published_at                timestamptz,
@@ -724,8 +723,6 @@ CREATE TABLE tournaments (
     CHECK (registration_deadline <= start_date::timestamptz),
   CONSTRAINT chk_commission_rate
     CHECK (commission_rate BETWEEN 0 AND 10),
-  CONSTRAINT chk_organizer_commission_pct
-    CHECK (organizer_commission_pct BETWEEN 0 AND 10),
   CONSTRAINT chk_published_at
     CHECK (published_at IS NULL OR (published_at <= registration_deadline AND published_at <= start_date::timestamptz)),
   -- The effective close time can never be after the deadline. Sync-on-edit
@@ -808,23 +805,50 @@ CREATE TABLE registrations (
 
 -- =============================================
 -- PAYMENTS
--- Generic ledger for all money movements.
--- gross = base_fee + player_commission
--- platform_fee = commission_rate% of base_fee
--- organizer_commission = organizer's absorbed share
--- player_commission = player's share of platform fee
--- net = gross - platform_fee
+-- Generic ledger for all money movements. For a registration (#851):
+-- gross = the entry fee (what the player pays)
+-- platform_fee = floor(entry fee * commission_rate / 100), MCT's commission
+-- net = gross - platform_fee (what the organizer nets)
 -- =============================================
 -- prize_funding: sponsor money paid IN for a prize pool. Ring-fenced: it never
 -- touches an organizer's revenue, see tournament_payout_summary below.
 CREATE TYPE payment_type AS ENUM ('registration', 'refund', 'organizer_payout', 'player_prize', 'prize_funding', 'adjustment');
 CREATE TYPE payment_status AS ENUM ('pending', 'paid', 'failed');
 
+-- CHECKOUT ATTEMPTS (#506)
+-- One row per CHIP purchase, covering one or more registrations in a single
+-- tournament: who pays, the total, the CHIP purchase id and link, and the
+-- attempt's status (pending -> paid | failed, superseded on a retry, rescued by
+-- a late paid). Each registration's line item is a payments row pointing here
+-- through checkout_attempt_id. One purchase never pays two organisers, so
+-- tournament_payout_summary, refunds and registrations.current_payment_id stay
+-- per registration.
+CREATE TABLE checkout_attempts (
+  id                uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  tournament_id     uuid NOT NULL REFERENCES tournaments(id) ON DELETE RESTRICT,
+  payer_user_id     uuid REFERENCES users(id) ON DELETE SET NULL,
+  status            payment_status NOT NULL DEFAULT 'pending',
+  total_gross_cents integer NOT NULL CHECK (total_gross_cents >= 0),
+  currency          varchar(3) NOT NULL DEFAULT 'MYR',
+  chip_purchase_id  varchar(255),
+  checkout_url      text,
+  payment_method    varchar(50),
+  due_at            timestamptz NOT NULL,
+  paid_at           timestamptz,
+  created_at        timestamptz NOT NULL DEFAULT now()
+);
+
+COMMENT ON TABLE checkout_attempts IS
+  'One CHIP purchase for one or more registrations in a single tournament (#506). Line items are the payments rows with this checkout_attempt_id.';
+COMMENT ON COLUMN checkout_attempts.payer_user_id IS
+  'Who started this attempt and whose money it is. Same person as payments.user_id on every line item.';
+
 CREATE TABLE payments (
   id                          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   type                        payment_type NOT NULL,
   tournament_id               uuid NOT NULL REFERENCES tournaments(id) ON DELETE RESTRICT,
   registration_id             uuid REFERENCES registrations(id)        ON DELETE RESTRICT,                          -- for registration/refund types
+  checkout_attempt_id         uuid REFERENCES checkout_attempts(id)    ON DELETE RESTRICT,                          -- registration rows only: the purchase this line item belongs to
   user_id                     uuid REFERENCES users(id)                ON DELETE SET NULL,                          -- player paying or receiving prize/refund
   -- ALWAYS the ORGANIZING org, on every row, even when a payout goes to a
   -- beneficiary. tournament_payout_summary groups by (tournament_id,
@@ -833,9 +857,7 @@ CREATE TABLE payments (
   -- actually received the money lives on payouts.recipient_organization_id.
   organization_id             uuid REFERENCES organizations(id)        ON DELETE SET NULL,
   gross_amount_cents          integer NOT NULL,                   -- what the payer actually paid
-  platform_fee_cents          integer NOT NULL DEFAULT 0,         -- platform's cut. platform_fee = organizer_commission + player_commission
-  organizer_commission_cents  integer NOT NULL DEFAULT 0,         -- organizer's absorbed share of commission
-  player_commission_cents     integer NOT NULL DEFAULT 0,         -- player's share of commission
+  platform_fee_cents          integer NOT NULL DEFAULT 0,         -- MCT's commission, borne by the organizer
   net_amount_cents            integer NOT NULL,                   -- what the recipient nets. net_amount = gross_amount - platform_fee
   -- The fee tier this attempt was priced at, so the ledger records why it
   -- charged what it did. registrations.fee_tier is the tier of the CURRENT
@@ -850,7 +872,15 @@ CREATE TABLE payments (
   checkout_url                text,                               -- CHIP checkout link, reused while the attempt is live
   status                      payment_status NOT NULL DEFAULT 'pending',
   paid_at                     timestamptz,
-  created_at                  timestamptz NOT NULL DEFAULT now()
+  created_at                  timestamptz NOT NULL DEFAULT now(),
+
+  -- A registration line item always belongs to an attempt, and its purchase id
+  -- and link live on that attempt only. Other types (refunds, payouts, prize
+  -- money) carry their own chip_transaction_id.
+  CONSTRAINT chk_registration_payment_attempt
+    CHECK ((type = 'registration') = (checkout_attempt_id IS NOT NULL)),
+  CONSTRAINT chk_registration_purchase_on_attempt
+    CHECK (type <> 'registration' OR (chip_transaction_id IS NULL AND checkout_url IS NULL))
 );
 
 COMMENT ON COLUMN payments.user_id IS
@@ -1128,14 +1158,17 @@ CREATE TABLE audit_logs (
 
 -- =============================================
 -- WAITLIST
--- Pre-launch email capture. user_type segments players vs organizers.
+-- Pre-launch email capture, written by the pre-launch page with the service
+-- role (#822). user_type is the role picked on the form, from the six in
+-- src/lib/waitlist-roles.ts; it has no default, so a missing role fails rather
+-- than being filed as a player. RLS and privileges: 004_rls.sql.
 -- =============================================
-CREATE TYPE waitlist_user_type AS ENUM ('player', 'organizer');
+CREATE TYPE waitlist_user_type AS ENUM ('player', 'organizer', 'parent', 'coach', 'arbiter', 'other');
 
 CREATE TABLE waitlist (
   id         uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   email      varchar(255) UNIQUE NOT NULL,
-  user_type  waitlist_user_type NOT NULL DEFAULT 'player',
+  user_type  waitlist_user_type NOT NULL,
   created_at timestamptz NOT NULL DEFAULT now()
 );
 
