@@ -25,6 +25,7 @@ import {
   type EditStage,
   type EditableField,
 } from "@/lib/tournaments/edit-policy";
+import type { CommissionTerms } from "@/lib/commission/terms";
 
 export const WIZARD_STEPS: WizardStep[] = [
   { id: "basic-info", label: "Basic Info" },
@@ -138,6 +139,7 @@ interface TournamentWizardContextType {
    * beyond the usual minimum.
    */
   capacityFloor: number | null;
+  commission: CommissionTerms | null;
   orgId: string;
   tournamentId: string | null;
   setTournamentId: React.Dispatch<React.SetStateAction<string | null>>;
@@ -160,6 +162,7 @@ export function TournamentWizardProvider({
   canNominate = false,
   editStage = "draft",
   savedCapacity = null,
+  commission = null,
 }: {
   orgId: string;
   children: React.ReactNode;
@@ -170,6 +173,7 @@ export function TournamentWizardProvider({
   editStage?: EditStage;
   /** The capacity on the server, when editing. Not taken from sessionStorage. */
   savedCapacity?: number | null;
+  commission?: CommissionTerms | null;
 }) {
   const [currentStepIndex, setCurrentStepIndex] = useState(0);
   const [completedSteps, setCompletedSteps] = useState<Set<number>>(new Set());
@@ -338,6 +342,7 @@ export function TournamentWizardProvider({
         editStage,
         isLocked,
         capacityFloor,
+        commission,
         orgId,
         tournamentId,
         setTournamentId,

@@ -1,7 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { mockRedirect, mockNotFound, mockCallRoute, mockGetClaims, mockHasOrgPermission } =
-  vi.hoisted(() => ({
+const {
+  mockRedirect,
+  mockNotFound,
+  mockCallRoute,
+  mockGetClaims,
+  mockHasOrgPermission,
+  mockLoadTerms,
+} = vi.hoisted(() => ({
+    mockLoadTerms: vi.fn(),
     mockRedirect: vi.fn((url: string) => {
       throw new Error(`NEXT_REDIRECT:${url}`);
     }),
@@ -30,6 +37,9 @@ vi.mock(
 vi.mock("@/services/supabase/permission", () => ({
   getAuthClaims: mockGetClaims,
   hasOrgPermission: mockHasOrgPermission,
+}));
+vi.mock("@/services/commission/schedule", () => ({
+  loadCommissionTerms: mockLoadTerms,
 }));
 vi.mock(
   "@/app/my/organizations/[orgId]/tournaments/create/_components/TournamentWizardContext",
@@ -67,6 +77,7 @@ const TOURNAMENT = {
   is_fide_rated: true,
   is_mcf_rated: false,
   max_participants: 64,
+  commission_rate: 7.5,
   entry_fees: null,
   prizes: {
     categories: [
@@ -210,6 +221,26 @@ describe("EditTournamentPage edit stage", () => {
 
   it("passes the saved capacity from the server", async () => {
     expect((await render()).provider.savedCapacity).toBe(64);
+  });
+
+  it("shows a published tournament's own rate, fixed when it was published", async () => {
+    expect((await render()).provider.commission).toEqual({
+      rate: 7.5,
+      fixed: true,
+      next: null,
+    });
+    expect(mockLoadTerms).not.toHaveBeenCalled();
+  });
+
+  it("shows a draft the current rate and the change scheduled after it", async () => {
+    const terms = {
+      rate: 8,
+      fixed: false,
+      next: { rate: 10, effectiveAt: "2027-03-01T00:00:00+08:00" },
+    };
+    mockLoadTerms.mockResolvedValue(terms);
+    serve({ tournament: { ...TOURNAMENT, status: "draft", commission_rate: null } });
+    expect((await render()).provider.commission).toEqual(terms);
   });
 });
 
