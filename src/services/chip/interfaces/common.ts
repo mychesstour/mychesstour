@@ -92,6 +92,7 @@ export interface Payment {
 export interface RelatedObject {
   type: string;
   id: string;
+  reference?: string;
 }
 
 type Flow =

@@ -1,5 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { runAfterCallbacks } from "@/test/after";
+import {
+  SANDBOX_REFUND_PAYMENT_ID,
+  sandboxRefundPayment,
+} from "@/test/chip-refund";
 
 const { mockRpc, mockRefundChipPurchase, mockGetChipPurchase, mockNotify } =
   vi.hoisted(() => ({
@@ -76,6 +80,18 @@ describe("fireRefund", () => {
     });
     await runAfterCallbacks();
     expect(mockNotify).toHaveBeenCalledWith("rf-1", SETTLED);
+  });
+
+  it("settles straight away from the Payment CHIP really returns, status and all (#495)", async () => {
+    mockRefundChipPurchase.mockResolvedValue(sandboxRefundPayment());
+
+    await expect(fireRefund("rf-1")).resolves.toBe("refunded");
+    expect(mockRpc).toHaveBeenCalledWith("settle_refund", {
+      p_refund_id: "rf-1",
+      p_chip_refund_id: SANDBOX_REFUND_PAYMENT_ID,
+      p_paid: true,
+      p_payment_method: null,
+    });
   });
 
   it.each(["settled", "rejected", "in_flight", "no_purchase", "not_found"])(

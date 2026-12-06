@@ -28,6 +28,7 @@ import { onTournamentListed } from "@/services/prizes/funding-requests";
 import { revalidateTag } from "next/cache";
 import { NextRequest, NextResponse } from "next/server";
 import crypto from "node:crypto";
+import type { RelatedObject } from "@/services/chip/interfaces/common";
 import { internalErrorResponse } from "@/lib/http/internal-error";
 import { afterResponse } from "@/lib/http/after-response";
 import { withAuditContext } from "@/services/supabase/audit-context";
@@ -46,30 +47,25 @@ interface ChipCallbackPayload {
   // The instrument the payer used (raw CHIP value, e.g. "fpx_b2c", "visa"),
   // recorded on the payment at settlement.
   transaction_data?: { payment_method?: string };
-  // On a `payment.refunded` event the payload is a refund Payment object whose
-  // `related_to` links back to the original purchase. Shape is undocumented, so
-  // we parse it defensively (object with id, bare id, or URL) — see
-  // extractRelatedPurchaseId.
-  related_to?: { id?: string } | string | null;
-  amount?: number;
+  related_to?: unknown;
+  payment?: { amount?: number } | null;
 }
 
-// Extracts the original purchase id from a `payment.refunded` payload's
-// `related_to`. Tolerates the three plausible shapes: an object `{ id }`, a bare
-// id string, or a URL whose last path segment is the id. Returns null if none fit
-// so the caller can warn rather than mis-correlate.
-function extractRelatedPurchaseId(
-  relatedTo: ChipCallbackPayload["related_to"],
-): string | null {
-  if (!relatedTo) return null;
-  if (typeof relatedTo === "object") return relatedTo.id ?? null;
-  const value = relatedTo.trim();
-  if (!value) return null;
-  if (value.includes("/")) {
-    const segments = value.split("/").filter(Boolean);
-    return segments[segments.length - 1] ?? null;
+function extractRelatedPurchaseId(relatedTo: unknown): string | null {
+  if (relatedTo == null) return null;
+  const related = relatedTo as Partial<RelatedObject>;
+  if (
+    typeof relatedTo === "object" &&
+    related.type === "purchase" &&
+    typeof related.id === "string" &&
+    related.id
+  ) {
+    return related.id;
   }
-  return value;
+  console.warn("CHIP webhook: unrecognised related_to on a refund event", {
+    relatedTo,
+  });
+  return null;
 }
 
 const ack = () =>
@@ -93,9 +89,10 @@ async function handleRefundEvent(
 
   // The success event carries a refund Payment whose `related_to` points at the
   // original purchase; the failure/pending events carry the original Purchase
-  // directly (payload.id). Prefer related_to, fall back to payload.id.
-  const originalPurchaseId =
-    extractRelatedPurchaseId(payload.related_to) ?? payload.id ?? null;
+  // directly (payload.id). A Payment's own id is never the purchase's.
+  const originalPurchaseId = paid
+    ? extractRelatedPurchaseId(payload.related_to)
+    : (payload.id ?? null);
   if (!originalPurchaseId) {
     console.warn("CHIP webhook: refund event with no correlatable purchase id", {
       event: payload.event_type,
@@ -106,7 +103,7 @@ async function handleRefundEvent(
   const match = await findRefundForPurchase(
     originalPurchaseId,
     paid ? (payload.id ?? null) : null,
-    payload.amount ?? null,
+    paid ? (payload.payment?.amount ?? null) : null,
   );
   if ("error" in match) {
     return internalErrorResponse(

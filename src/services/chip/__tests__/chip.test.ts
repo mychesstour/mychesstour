@@ -9,6 +9,7 @@ import {
   refundChipPurchase,
 } from "../chip";
 import { isPendingRefund } from "../interfaces/refund-response";
+import { sandboxRefundPayment } from "@/test/chip-refund";
 
 const CHIP_API_URL = "https://gate.chip-in.asia/api/v1";
 
@@ -172,12 +173,7 @@ describe("refundChipPurchase", () => {
   });
 
   it("issues a full refund with no body and returns the refund Payment", async () => {
-    const payment = {
-      type: "payment",
-      id: "refund-pay-1",
-      payment: { payment_type: "refund", is_outgoing: true, amount: 5500 },
-      related_to: { type: "purchase", id: "chip-orig-1" },
-    };
+    const payment = sandboxRefundPayment();
     fetchMock.mockResolvedValue({ ok: true, json: async () => payment });
 
     const result = await refundChipPurchase("chip-orig-1");
@@ -210,10 +206,24 @@ describe("refundChipPurchase", () => {
     );
   });
 
+  it("treats a completed refund as done even though its Payment carries a status (#495)", async () => {
+    const payment = sandboxRefundPayment();
+    expect(payment.status).toBe("success");
+    fetchMock.mockResolvedValue({ ok: true, json: async () => payment });
+
+    const result = await refundChipPurchase("chip-orig-1");
+
+    expect(isPendingRefund(result)).toBe(false);
+  });
+
   it("returns the Purchase shape when the acquirer is still processing", async () => {
     fetchMock.mockResolvedValue({
       ok: true,
-      json: async () => ({ id: "chip-orig-5", status: "pending_refund" }),
+      json: async () => ({
+        type: "purchase",
+        id: "chip-orig-5",
+        status: "pending_refund",
+      }),
     });
 
     const result = await refundChipPurchase("chip-orig-5");

@@ -41,10 +41,12 @@ rather than guess. In particular:
   invented them, and we used to match them.
 
 **Refunds come back in two shapes.** A refund that cleared returns the refund
-Payment, whose `id` is a new Payment id and which has no `status`; one still
-processing returns the original Purchase with `status: "pending_refund"`, so
-`result.id` is the purchase id and there's no refund id to record yet. Narrow
-with `isPendingRefund`. A full refund omits the body entirely. A
+Payment (`type: "payment"`), whose `id` is a new Payment id; one still
+processing returns the original Purchase (`type: "purchase"`) with
+`status: "pending_refund"`, so `result.id` is the purchase id and there's no
+refund id to record yet. Narrow with `isPendingRefund`, which looks at `type`:
+the Payment carries a `status` too (`"success"`, seen in a sandbox refund,
+#495), so the presence of `status` can't tell them apart. A full refund omits the body entirely. A
 `400 purchase_refund_error` carries no detail; the reason is on the Purchase at
 `transaction_data.attempts[0].error`.
 
