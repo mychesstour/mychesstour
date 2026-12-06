@@ -341,6 +341,23 @@ describe("PATCH /api/v1/organizations/[orgId]/tournaments/[id]", () => {
       expect(body.error.message).toMatch(/name/i);
     });
 
+    it.each([
+      ["start_date", /start date/i],
+      ["end_date", /end date/i],
+      ["registration_deadline", /registration deadline/i],
+    ])("returns 400 when %s is cleared, since it can't be empty", async (field, message) => {
+      setUser();
+      for (const value of ["", null]) {
+        const res = await PATCH(makeRequest(ORG_ID, TOUR_ID, { [field]: value }), {
+          params: Promise.resolve({ orgId: ORG_ID, id: TOUR_ID }),
+        });
+        expect(res.status).toBe(400);
+        const body = await res.json();
+        expect(body.error.code).toBe("VALIDATION_ERROR");
+        expect(body.error.message).toMatch(message);
+      }
+    });
+
     it("returns 400 when no fields are provided", async () => {
       setUser();
       const res = await PATCH(makeRequest(ORG_ID, TOUR_ID, {}), {
