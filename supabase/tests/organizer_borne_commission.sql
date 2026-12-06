@@ -1,6 +1,8 @@
 -- =============================================================================
 -- DB regression test for the organizer-borne 8% commission (#851):
---   * the commission_rate default (8), and organizer_commission_pct being gone
+--   * the commission_rate default (8), and the commission split columns
+--     (tournaments.organizer_commission_pct, payments.organizer/player_commission_cents)
+--     being gone
 --   * what a registration is charged: the entry fee, with MCT's commission
 --     rounded down to the sen and taken from the organizer's net
 --   * a tournament that kept an older rate (frozen by a paid registration)
@@ -58,7 +60,14 @@ BEGIN
   ) THEN
     RAISE EXCEPTION 'C1 FAIL: tournaments.organizer_commission_pct still exists';
   END IF;
-  RAISE NOTICE 'C1 PASS — new tournaments default to 8%%, with no organizer share to set';
+  IF EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_schema = 'public' AND table_name = 'payments'
+      AND column_name IN ('organizer_commission_cents', 'player_commission_cents')
+  ) THEN
+    RAISE EXCEPTION 'C1 FAIL: payments still has a commission split column';
+  END IF;
+  RAISE NOTICE 'C1 PASS — new tournaments default to 8%%, with no commission split to set or record';
 
   -- ===== C2: the player pays the entry fee; MCT's 8% rounds down ============
   FOR v_case IN
@@ -73,13 +82,10 @@ BEGIN
     SELECT * INTO v_pay FROM payments WHERE id = (v_res->>'payment_id')::uuid;
     IF v_pay.gross_amount_cents <> v_case.fee
        OR v_pay.platform_fee_cents <> v_case.platform_fee
-       OR v_pay.organizer_commission_cents <> v_case.platform_fee
-       OR v_pay.player_commission_cents <> 0
        OR v_pay.net_amount_cents <> v_case.net THEN
-      RAISE EXCEPTION 'C2 FAIL (fee %): got gross % / fee % / organizer % / player % / net % (expected % / % / % / 0 / %)',
-        v_case.fee, v_pay.gross_amount_cents, v_pay.platform_fee_cents,
-        v_pay.organizer_commission_cents, v_pay.player_commission_cents, v_pay.net_amount_cents,
-        v_case.fee, v_case.platform_fee, v_case.platform_fee, v_case.net;
+      RAISE EXCEPTION 'C2 FAIL (fee %): got gross % / fee % / net % (expected % / % / %)',
+        v_case.fee, v_pay.gross_amount_cents, v_pay.platform_fee_cents, v_pay.net_amount_cents,
+        v_case.fee, v_case.platform_fee, v_case.net;
     END IF;
     PERFORM settle_registration_payment(v_pay.id, true, v_case.fee);
     IF (SELECT status FROM registrations WHERE id = v_pay.registration_id) <> 'confirmed' THEN
@@ -95,10 +101,9 @@ BEGIN
   v_res := create_registration_with_payment(v_user_b, v_t, 'standard', 10000);
   SELECT * INTO v_pay FROM payments WHERE id = (v_res->>'payment_id')::uuid;
   IF v_pay.gross_amount_cents <> 10000 OR v_pay.platform_fee_cents <> 1000
-     OR v_pay.player_commission_cents <> 0 OR v_pay.net_amount_cents <> 9000 THEN
-    RAISE EXCEPTION 'C3 FAIL: got gross % / fee % / player % / net % (expected 10000 / 1000 / 0 / 9000)',
-      v_pay.gross_amount_cents, v_pay.platform_fee_cents,
-      v_pay.player_commission_cents, v_pay.net_amount_cents;
+     OR v_pay.net_amount_cents <> 9000 THEN
+    RAISE EXCEPTION 'C3 FAIL: got gross % / fee % / net % (expected 10000 / 1000 / 9000)',
+      v_pay.gross_amount_cents, v_pay.platform_fee_cents, v_pay.net_amount_cents;
   END IF;
   RAISE NOTICE 'C3 PASS — a 10%% tournament charges the entry fee and takes 10%% from the organizer';
 

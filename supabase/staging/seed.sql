@@ -887,13 +887,11 @@ BEGIN
 
       INSERT INTO public.payments (
         type, tournament_id, user_id, organization_id,
-        gross_amount_cents, platform_fee_cents, organizer_commission_cents,
-        player_commission_cents, net_amount_cents, currency,
+        gross_amount_cents, platform_fee_cents, net_amount_cents, currency,
         payment_method, chip_transaction_id, status, paid_at, created_at
       ) VALUES (
         'prize_funding', v_t.id, NULL, v_t.organization_id,
-        v_funder.amount_cents, 0, 0,
-        0, v_funder.amount_cents, 'MYR',
+        v_funder.amount_cents, 0, v_funder.amount_cents, 'MYR',
         'fpx_b2c', v_chip_id, 'paid', v_settled_at, v_settled_at
       ) RETURNING id INTO new_pay_id;
 
@@ -926,7 +924,7 @@ BEGIN
   --     registration is the junior's (registrations.user_id), made and paid
   --     for by their parent (registered_by, payments.user_id);
   --   * amounts come from compute_registration_amounts on the tournament's own
-  --     fee for the tier, under its commission settings;
+  --     fee for the tier, at its commission rate;
   --   * end states only, because a pending_payment row older than the 10-minute
   --     hold is something the expiry sweep would immediately cancel:
   --       confirmed          payment 'paid'   (settle_registration_payment, paid)
@@ -1080,14 +1078,12 @@ BEGIN
 
       INSERT INTO public.payments (
         type, tournament_id, registration_id, user_id, organization_id,
-        gross_amount_cents, platform_fee_cents,
-        organizer_commission_cents, player_commission_cents, net_amount_cents,
+        gross_amount_cents, platform_fee_cents, net_amount_cents,
         fee_tier, currency, payment_method, checkout_attempt_id,
         status, paid_at, created_at
       ) VALUES (
         'registration', v_t.id, new_reg_id, payer_user_ids[i], v_t.organization_id,
         v_amounts.gross_amount_cents, v_amounts.platform_fee_cents,
-        v_amounts.organizer_commission_cents, v_amounts.player_commission_cents,
         v_amounts.net_amount_cents,
         v_tier,
         'MYR',

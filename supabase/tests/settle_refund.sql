@@ -84,11 +84,9 @@ BEGIN
   -- ===== R0: the payment is organizer-borne ==================================
   SELECT * INTO v_src FROM payments WHERE id = v_pay_a;
   IF v_src.gross_amount_cents <> 10000 OR v_src.platform_fee_cents <> 800
-     OR v_src.organizer_commission_cents <> 800 OR v_src.player_commission_cents <> 0
      OR v_src.net_amount_cents <> 9200 THEN
-    RAISE EXCEPTION 'R0 FAIL: expected gross 10000 / fee 800 / organizer 800 / player 0 / net 9200, got % / % / % / % / %',
-      v_src.gross_amount_cents, v_src.platform_fee_cents, v_src.organizer_commission_cents,
-      v_src.player_commission_cents, v_src.net_amount_cents;
+    RAISE EXCEPTION 'R0 FAIL: expected gross 10000 / fee 800 / net 9200, got % / % / %',
+      v_src.gross_amount_cents, v_src.platform_fee_cents, v_src.net_amount_cents;
   END IF;
   RAISE NOTICE 'R0 PASS — the player paid the entry fee; the organizer bears the 8%%';
 
@@ -155,8 +153,6 @@ BEGIN
     WHERE registration_id = v_reg_a AND type = 'refund' AND status = 'paid';
   IF v_ledger.gross_amount_cents <> v_src.gross_amount_cents
      OR v_ledger.platform_fee_cents <> v_src.platform_fee_cents
-     OR v_ledger.organizer_commission_cents <> v_src.organizer_commission_cents
-     OR v_ledger.player_commission_cents <> v_src.player_commission_cents
      OR v_ledger.net_amount_cents <> v_src.net_amount_cents THEN
     RAISE EXCEPTION 'R2 FAIL: refund ledger amounts do not mirror the registration payment';
   END IF;

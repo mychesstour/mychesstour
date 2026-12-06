@@ -135,8 +135,7 @@ BEGIN
 
   SELECT * INTO v_ledger FROM payments WHERE tournament_id = v_t AND type = 'organizer_payout';
   IF v_ledger.gross_amount_cents <> 9200 OR v_ledger.net_amount_cents <> 9200
-     OR v_ledger.platform_fee_cents <> 0 OR v_ledger.organizer_commission_cents <> 0
-     OR v_ledger.player_commission_cents <> 0 THEN
+     OR v_ledger.platform_fee_cents <> 0 THEN
     RAISE EXCEPTION '3 FAIL: ledger amounts wrong: gross=% net=% fee=%',
       v_ledger.gross_amount_cents, v_ledger.net_amount_cents, v_ledger.platform_fee_cents;
   END IF;
@@ -1070,10 +1069,10 @@ BEGIN
     VALUES (v_player, v_t, 'standard', 'confirmed', now()) RETURNING id INTO v_reg;
   INSERT INTO payments (
     type, tournament_id, registration_id, user_id, organization_id,
-    gross_amount_cents, platform_fee_cents, organizer_commission_cents, net_amount_cents,
+    gross_amount_cents, platform_fee_cents, net_amount_cents,
     status, paid_at, checkout_attempt_id
   ) VALUES (
-    'registration', v_t, v_reg, v_player, p_org, 10000, 800, 800, 9200,
+    'registration', v_t, v_reg, v_player, p_org, 10000, 800, 9200,
     'paid', now(), pg_temp.new_attempt(v_t, v_player, 10000)
   ) RETURNING id INTO v_pay;
   UPDATE registrations SET current_payment_id = v_pay WHERE id = v_reg;

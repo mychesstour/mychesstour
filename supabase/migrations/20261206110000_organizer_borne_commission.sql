@@ -3,41 +3,37 @@
 --
 -- Players pay exactly the entry fee. The commission is deducted from the
 -- organizer's revenue, and organizers no longer choose whether to pass it on
--- or split it, so tournaments.organizer_commission_pct is dropped. MCT's
--- commission still rounds down to the sen: floor(entry_fee_cents * 8 / 100),
--- so RM25.01 gives 200 sen and RM22.00 gives 176.
+-- or split it. MCT's commission still rounds down to the sen:
+-- floor(entry_fee_cents * 8 / 100), so RM25.01 gives 200 sen and RM22.00
+-- gives 176.
 --
---   commission_rate  defaults to 8 (was 10). Every tournament with no paid
---     registration (drafts, unpaid published ones, pending_funding) moves to
---     8. A tournament with a paid registration keeps its rate, which
---     guard_tournament_paid_fields freezes. #856 replaces the fixed default
---     with a commission schedule and fixes each tournament's rate when it's
---     published.
+--   commission_rate  defaults to 8 (was 10), and every tournament with no
+--     paid registration moves to 8. A tournament with a paid registration
+--     keeps its rate, which guard_tournament_paid_fields freezes. #856
+--     replaces the fixed default with a commission schedule and fixes each
+--     tournament's rate when it's published.
 --
---   organizer_commission_pct  dropped, with its CHECK. Tournaments that had
---     passed some of the commission to players (59 on staging when this was
---     written, all with paid registrations) charge any later registration the
---     entry fee alone, with the commission at their frozen rate coming out of
---     the organizer's revenue. Payments already made keep their own amounts:
---     the ledger is a snapshot, and refunds copy it. Production had no
---     tournaments.
+--   tournaments.organizer_commission_pct  dropped, with its CHECK.
+--
+--   payments.organizer_commission_cents, payments.player_commission_cents
+--     dropped. With no player share, platform_fee_cents is the whole
+--     commission and always the organizer's, so the split columns would only
+--     repeat it. Existing rows aren't migrated: staging is reset and reseeded,
+--     and production had no payments.
 --
 --   compute_registration_amounts(amount, rate)  loses the organizer-share
---     parameter. It still returns the five ledger amounts:
---       platform_fee         = floor(amount * commission_rate / 100)
---       organizer_commission = platform_fee
---       player_commission    = 0
---       gross                = amount   (what the player pays)
---       net                  = amount - platform_fee   (what the organizer nets)
---     The payments columns organizer_commission_cents and
---     player_commission_cents stay: older rows carry a player share, refund
---     rows copy them, and tournament_payout_summary reads the ledger.
+--     parameter and returns three amounts:
+--       platform_fee = floor(amount * commission_rate / 100)
+--       gross        = amount                  (what the player pays)
+--       net          = amount - platform_fee   (what the organizer nets)
 --
---   start_checkout, the only function that calls it, and
---   guard_tournament_paid_fields, which listed the dropped column, are
---   redefined without it. create_registration_with_payment and
---   start_new_payment_attempt are wrappers around start_checkout
---   (20261206090000_checkout_attempts.sql) and don't change.
+-- Redefined because they named a dropped column:
+--   start_checkout (the only caller of compute_registration_amounts;
+--     create_registration_with_payment and start_new_payment_attempt wrap it
+--     and don't change), guard_tournament_paid_fields, settle_refund,
+--     settle_payout, settle_prize_funding and settle_prize_award. Bodies are
+--     otherwise unchanged from 20261206090000_checkout_attempts.sql,
+--     003_functions_triggers.sql and 006_payment_functions.sql.
 -- =============================================================================
 
 ALTER TABLE tournaments ALTER COLUMN commission_rate SET DEFAULT 8;
@@ -57,21 +53,17 @@ DROP FUNCTION compute_registration_amounts(integer, smallint, smallint);
 CREATE FUNCTION compute_registration_amounts(
   p_amount_cents    integer,
   p_commission_rate smallint,
-  OUT platform_fee_cents         integer,
-  OUT organizer_commission_cents integer,
-  OUT player_commission_cents    integer,
-  OUT gross_amount_cents         integer,
-  OUT net_amount_cents           integer
+  OUT platform_fee_cents integer,
+  OUT gross_amount_cents integer,
+  OUT net_amount_cents   integer
 )
 LANGUAGE plpgsql
 IMMUTABLE
 AS $$
 BEGIN
-  platform_fee_cents         := FLOOR(p_amount_cents::numeric * p_commission_rate / 100)::integer;
-  organizer_commission_cents := platform_fee_cents;
-  player_commission_cents    := 0;
-  gross_amount_cents         := p_amount_cents;
-  net_amount_cents           := p_amount_cents - platform_fee_cents;
+  platform_fee_cents := FLOOR(p_amount_cents::numeric * p_commission_rate / 100)::integer;
+  gross_amount_cents := p_amount_cents;
+  net_amount_cents   := p_amount_cents - platform_fee_cents;
 END;
 $$;
 
@@ -242,13 +234,11 @@ BEGIN
 
     INSERT INTO payments (
       type, tournament_id, registration_id, user_id, organization_id,
-      gross_amount_cents, platform_fee_cents, organizer_commission_cents,
-      player_commission_cents, net_amount_cents, fee_tier, currency, status,
+      gross_amount_cents, platform_fee_cents, net_amount_cents, fee_tier, currency, status,
       checkout_attempt_id
     ) VALUES (
       'registration', p_tournament_id, v_registration_id, p_payer_user_id, v_organization_id,
       v_amounts.gross_amount_cents, v_amounts.platform_fee_cents,
-      v_amounts.organizer_commission_cents, v_amounts.player_commission_cents,
       v_amounts.net_amount_cents, v_fee_tier, 'MYR', 'pending',
       v_attempt_id
     )
@@ -370,4 +360,360 @@ BEGIN
 END;
 $$;
 
+CREATE OR REPLACE FUNCTION settle_refund(
+  p_refund_id      uuid,
+  p_chip_refund_id varchar(255),
+  p_paid           boolean,
+  p_payment_method varchar(50) DEFAULT NULL
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_refund   refunds;
+  v_src      payments;
+  v_settled  boolean := false;
+BEGIN
+  SELECT * INTO v_refund FROM refunds WHERE id = p_refund_id FOR UPDATE;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'refund % not found', p_refund_id USING ERRCODE = 'P0002';
+  END IF;
+
+  -- Already processed → idempotent no-op (a late/duplicate webhook or a
+  -- sync+webhook race). Report back without touching the ledger.
+  IF v_refund.processed_at IS NOT NULL THEN
+    RETURN jsonb_build_object(
+      'refund_id', v_refund.id,
+      'registration_id', v_refund.registration_id,
+      'already_processed', true,
+      'settled', true,
+      'newly_settled', false,
+      'newly_failed', false
+    );
+  END IF;
+
+  IF p_paid THEN
+    -- Source the original paid registration payment to mirror its amounts. If it
+    -- can't be found the money model is inconsistent — fail loudly rather than
+    -- book a malformed refund row.
+    SELECT p.* INTO v_src
+    FROM registrations r
+    JOIN payments p ON p.id = r.current_payment_id
+    WHERE r.id = v_refund.registration_id
+      AND p.type = 'registration'
+      AND p.status = 'paid';
+
+    IF NOT FOUND THEN
+      RAISE EXCEPTION 'no paid registration payment for refund %', p_refund_id USING ERRCODE = 'P0002';
+    END IF;
+
+    INSERT INTO payments (
+      type, tournament_id, registration_id, user_id, organization_id,
+      gross_amount_cents, platform_fee_cents, net_amount_cents, currency,
+      payment_method, chip_transaction_id, status, paid_at
+    ) VALUES (
+      'refund', v_src.tournament_id, v_src.registration_id, v_src.user_id, v_src.organization_id,
+      v_src.gross_amount_cents, v_src.platform_fee_cents, v_src.net_amount_cents, v_src.currency,
+      p_payment_method, p_chip_refund_id, 'paid', now()
+    );
+
+    UPDATE refunds
+      SET status         = 'approved',
+          chip_refund_id = p_chip_refund_id,
+          reviewed_at    = COALESCE(reviewed_at, now()),
+          processed_at   = now()
+      WHERE id = p_refund_id;
+
+    v_settled := true;
+  ELSE
+    -- Failure: record the CHIP refund id for traceability but leave the refund
+    -- pending/unprocessed so a retry can re-fire it.
+    UPDATE refunds
+      SET chip_refund_id = COALESCE(p_chip_refund_id, chip_refund_id),
+          failed_at      = COALESCE(failed_at, now())
+      WHERE id = p_refund_id;
+  END IF;
+
+  RETURN jsonb_build_object(
+    'refund_id', v_refund.id,
+    'registration_id', v_refund.registration_id,
+    'already_processed', false,
+    'settled', v_settled,
+    'newly_settled', v_settled,
+    'newly_failed', NOT p_paid AND v_refund.failed_at IS NULL
+  );
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION settle_payout(
+  p_payout_id                uuid,
+  p_chip_send_instruction_id bigint,
+  p_paid                     boolean,
+  p_amount_cents             integer DEFAULT NULL,
+  p_receipt_url              text DEFAULT NULL,
+  p_failure_reason           text DEFAULT NULL
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_payout      payouts;
+  v_instruction bigint;
+  v_settled     integer;
+  v_payment_id  uuid;
+  v_over_payout boolean := false;
+BEGIN
+  SELECT * INTO v_payout FROM payouts WHERE id = p_payout_id FOR UPDATE;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'payout % not found', p_payout_id USING ERRCODE = 'P0002';
+  END IF;
+
+  IF v_payout.processed_at IS NOT NULL THEN
+    RETURN jsonb_build_object(
+      'payout_id',         v_payout.id,
+      'tournament_id',     v_payout.tournament_id,
+      'already_processed', true,
+      'settled',           true,
+      'paid',              v_payout.status = 'paid',
+      'paid_after_failed', p_paid AND v_payout.status = 'failed'
+    );
+  END IF;
+
+  v_instruction := COALESCE(p_chip_send_instruction_id, v_payout.chip_send_instruction_id);
+
+  IF p_paid THEN
+    IF v_instruction IS NULL THEN
+      RAISE EXCEPTION 'payout % settled as paid with no send instruction id', p_payout_id
+        USING ERRCODE = 'P0001';
+    END IF;
+
+    v_settled := COALESCE(p_amount_cents, v_payout.amount_cents);
+    IF v_settled <= 0 THEN
+      RAISE EXCEPTION 'payout % settled with a non-positive amount (%)', p_payout_id, v_settled
+        USING ERRCODE = 'P0001';
+    END IF;
+
+    v_over_payout := v_settled > available_payout_cents(v_payout.tournament_id, p_payout_id);
+
+    INSERT INTO payments (
+      type, tournament_id, user_id, organization_id,
+      gross_amount_cents, platform_fee_cents, net_amount_cents, currency,
+      payment_method, chip_transaction_id, status, paid_at
+    ) VALUES (
+      'organizer_payout', v_payout.tournament_id, NULL, v_payout.organization_id,
+      v_settled, 0, v_settled, 'MYR',
+      'chip_send', 'send_' || v_instruction, 'paid', now()
+    )
+    RETURNING id INTO v_payment_id;
+
+    UPDATE payouts
+      SET status                   = 'paid',
+          payment_id               = v_payment_id,
+          settled_amount_cents     = v_settled,
+          chip_send_instruction_id = v_instruction,
+          chip_receipt_url         = COALESCE(p_receipt_url, chip_receipt_url),
+          failure_reason           = NULL,
+          processed_at             = now()
+      WHERE id = p_payout_id;
+  ELSE
+    UPDATE payouts
+      SET status                   = 'failed',
+          chip_send_instruction_id = v_instruction,
+          failure_reason           = COALESCE(NULLIF(btrim(p_failure_reason), ''), 'send_instruction_failed'),
+          processed_at             = now()
+      WHERE id = p_payout_id;
+  END IF;
+
+  RETURN jsonb_build_object(
+    'payout_id',         v_payout.id,
+    'tournament_id',     v_payout.tournament_id,
+    'already_processed', false,
+    'settled',           true,
+    'paid',              p_paid,
+    'amount_cents',      v_settled,
+    'over_payout',       v_over_payout
+  );
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION settle_prize_funding(
+  p_funding_id     uuid,
+  p_paid           boolean,
+  p_amount_cents   integer DEFAULT NULL,
+  p_payment_method varchar(50) DEFAULT NULL
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_funding         prize_fundings;
+  v_tournament_id   uuid;
+  v_org_id          uuid;
+  v_payment_id      uuid;
+  v_amount_mismatch boolean := false;
+  v_newly_paid      boolean := false;
+  v_went_live       boolean := false;
+BEGIN
+  -- Tournament lock first, then the row, as everywhere else:
+  -- reconcile_prize_funding_requests locks in that order, and this may release
+  -- the tournament.
+  SELECT tournament_id INTO v_tournament_id FROM prize_fundings WHERE id = p_funding_id;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'prize funding % not found', p_funding_id USING ERRCODE = 'P0002';
+  END IF;
+  PERFORM 1 FROM tournaments WHERE id = v_tournament_id FOR UPDATE;
+
+  SELECT * INTO v_funding FROM prize_fundings WHERE id = p_funding_id FOR UPDATE;
+
+  IF p_paid THEN
+    IF v_funding.status <> 'paid' THEN
+      IF p_amount_cents IS NOT NULL AND p_amount_cents <> v_funding.amount_cents THEN
+        v_amount_mismatch := true;
+      ELSE
+        SELECT organization_id INTO v_org_id FROM tournaments WHERE id = v_funding.tournament_id;
+
+        INSERT INTO payments (
+          type, tournament_id, user_id, organization_id,
+          gross_amount_cents, platform_fee_cents, net_amount_cents, currency,
+          payment_method, chip_transaction_id, status, paid_at
+        ) VALUES (
+          'prize_funding', v_funding.tournament_id, NULL, v_org_id,
+          v_funding.amount_cents, 0, v_funding.amount_cents, 'MYR',
+          p_payment_method, v_funding.chip_transaction_id, 'paid', now()
+        )
+        RETURNING id INTO v_payment_id;
+
+        UPDATE prize_fundings
+          SET status         = 'paid',
+              payment_id     = v_payment_id,
+              paid_at        = now(),
+              payment_method = COALESCE(p_payment_method, payment_method)
+          WHERE id = p_funding_id;
+
+        v_newly_paid := true;
+        -- The payment that completes the pool lists the tournament.
+        v_went_live := release_funded_tournament(v_funding.tournament_id);
+      END IF;
+    END IF;
+  ELSIF v_funding.status = 'pending' THEN
+    UPDATE prize_fundings SET status = 'failed' WHERE id = p_funding_id;
+  END IF;
+
+  RETURN jsonb_build_object(
+    'funding_id',        p_funding_id,
+    'tournament_id',     v_funding.tournament_id,
+    'already_processed', v_funding.status = 'paid',
+    'amount_mismatch',   v_amount_mismatch,
+    'newly_paid',        v_newly_paid,
+    'went_live',         v_went_live
+  );
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION settle_prize_award(
+  p_award_id                 uuid,
+  p_chip_send_instruction_id bigint,
+  p_paid                     boolean,
+  p_amount_cents             integer DEFAULT NULL,
+  p_receipt_url              text DEFAULT NULL,
+  p_failure_reason           text DEFAULT NULL
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_award       prize_awards;
+  v_instruction bigint;
+  v_settled     integer;
+  v_payment_id  uuid;
+  v_over_award  boolean := false;
+BEGIN
+  SELECT * INTO v_award FROM prize_awards WHERE id = p_award_id FOR UPDATE;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'prize award % not found', p_award_id USING ERRCODE = 'P0002';
+  END IF;
+
+  IF v_award.processed_at IS NOT NULL THEN
+    RETURN jsonb_build_object(
+      'award_id',          v_award.id,
+      'tournament_id',     v_award.tournament_id,
+      'already_processed', true,
+      'settled',           true,
+      'paid',              v_award.status = 'paid',
+      'paid_after_failed', p_paid AND v_award.status = 'failed'
+    );
+  END IF;
+
+  v_instruction := COALESCE(p_chip_send_instruction_id, v_award.chip_send_instruction_id);
+
+  IF p_paid THEN
+    IF v_instruction IS NULL THEN
+      RAISE EXCEPTION 'prize award % settled as paid with no send instruction id', p_award_id
+        USING ERRCODE = 'P0001';
+    END IF;
+
+    v_settled := COALESCE(p_amount_cents, v_award.amount_cents);
+    IF v_settled <= 0 THEN
+      RAISE EXCEPTION 'prize award % settled with a non-positive amount (%)', p_award_id, v_settled
+        USING ERRCODE = 'P0001';
+    END IF;
+
+    v_over_award := v_settled > available_prize_pool_cents(v_award.tournament_id, p_award_id);
+
+    INSERT INTO payments (
+      type, tournament_id, user_id, organization_id,
+      gross_amount_cents, platform_fee_cents, net_amount_cents, currency,
+      payment_method, chip_transaction_id, status, paid_at
+    ) VALUES (
+      'player_prize', v_award.tournament_id, v_award.user_id, v_award.organization_id,
+      v_settled, 0, v_settled, 'MYR',
+      'chip_send', 'send_' || v_instruction, 'paid', now()
+    )
+    RETURNING id INTO v_payment_id;
+
+    UPDATE prize_awards
+      SET status                   = 'paid',
+          payment_id               = v_payment_id,
+          settled_amount_cents     = v_settled,
+          chip_send_instruction_id = v_instruction,
+          chip_receipt_url         = COALESCE(p_receipt_url, chip_receipt_url),
+          failure_reason           = NULL,
+          processed_at             = now()
+      WHERE id = p_award_id;
+  ELSE
+    UPDATE prize_awards
+      SET status                   = 'failed',
+          chip_send_instruction_id = v_instruction,
+          failure_reason           = COALESCE(NULLIF(btrim(p_failure_reason), ''), 'send_instruction_failed'),
+          processed_at             = now()
+      WHERE id = p_award_id;
+  END IF;
+
+  RETURN jsonb_build_object(
+    'award_id',          v_award.id,
+    'tournament_id',     v_award.tournament_id,
+    'already_processed', false,
+    'settled',           true,
+    'paid',              p_paid,
+    'amount_cents',      v_settled,
+    'over_award',        v_over_award
+  );
+END;
+$$;
+
 ALTER TABLE tournaments DROP COLUMN organizer_commission_pct;
+
+ALTER TABLE payments
+  DROP COLUMN organizer_commission_cents,
+  DROP COLUMN player_commission_cents;
