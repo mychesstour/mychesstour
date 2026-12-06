@@ -183,7 +183,7 @@ async function handlePut(
     {
       p_org_id: orgId,
       p_bank_code: body.bank_code,
-      p_bank_name: bankNameForSwift(body.bank_code),
+      p_bank_name: bankNameForSwift(body.bank_code) ?? null,
       p_account_holder: body.account_holder,
       p_account_number: body.account_number,
       p_actor_id: auth.userId,

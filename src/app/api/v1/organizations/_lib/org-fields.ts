@@ -4,10 +4,10 @@
 // originally submitted is a bug, and the only way to guarantee that is one copy
 // of each rule.
 
-export interface OrgLink {
+export type OrgLink = {
   url: string;
   label: string;
-}
+};
 
 /**
  * Returns an error message, or null when `value` is an acceptable links array.

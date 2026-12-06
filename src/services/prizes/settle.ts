@@ -16,11 +16,11 @@ export interface SettlePrizeAwardResult {
   settled: boolean;
 }
 
-interface SettlePrizeAwardRpcResult {
+type SettlePrizeAwardRpcResult = {
   already_processed: boolean;
   over_award?: boolean;
   paid_after_failed?: boolean;
-}
+};
 
 export async function settlePrizeAward(
   input: SettlePrizeAwardInput,

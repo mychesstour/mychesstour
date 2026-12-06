@@ -8,14 +8,17 @@ import { liveRefund, refundState } from "@/lib/refunds/state";
 import { resolveTimeZone } from "@/lib/tournaments/datetime";
 import { withAuditContext } from "@/services/supabase/audit-context";
 import { listDependents } from "@/services/guardianship/dependents";
+import { Constants, type Enums } from "@/services/supabase/database";
 
-const VALID_STATUSES = new Set([
-  "pending_payment",
-  "failed_payment",
-  "cancelled_payment",
-  "confirmed",
-  "forfeited",
-]);
+type RegistrationStatus = Enums<"registration_status">;
+
+const VALID_STATUSES: ReadonlySet<string> = new Set(
+  Constants.public.Enums.registration_status,
+);
+
+function isRegistrationStatus(value: string): value is RegistrationStatus {
+  return VALID_STATUSES.has(value);
+}
 const VALID_SORT = new Set(["start_date", "registered_at", "confirmed_at"]);
 const VALID_ORDER = new Set(["asc", "desc"]);
 
@@ -115,10 +118,10 @@ async function handleGet(request: NextRequest): Promise<NextResponse> {
   const { searchParams } = request.nextUrl;
 
   const statusParam = searchParams.get("status");
-  let statuses: string[] | null = null;
+  let statuses: RegistrationStatus[] | null = null;
   if (statusParam) {
     const requested = statusParam.split(",").map((s) => s.trim());
-    const invalid = requested.filter((s) => !VALID_STATUSES.has(s));
+    const invalid = requested.filter((s) => !isRegistrationStatus(s));
     if (invalid.length > 0) {
       return NextResponse.json(
         {
@@ -130,7 +133,7 @@ async function handleGet(request: NextRequest): Promise<NextResponse> {
         { status: 400 },
       );
     }
-    statuses = requested;
+    statuses = requested.filter(isRegistrationStatus);
   }
 
   const sort = searchParams.get("sort") ?? "start_date";
@@ -221,7 +224,7 @@ async function handleGet(request: NextRequest): Promise<NextResponse> {
     );
   }
 
-  const rows = (data ?? []) as unknown as RegistrationRow[];
+  const rows = (data ?? []) as RegistrationRow[];
   const paidWith = await paidTogether(rows, claims.id, dependentNames);
 
   const formatted = rows.map((row) => {

@@ -12,6 +12,7 @@ import {
   applicationRpcErrorResponse,
   checkUploadedDocuments,
 } from "../application-rpc";
+import type { Json } from "@/services/supabase/database";
 
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -26,6 +27,10 @@ const UUID_RE =
  * accepted again at the current version, and the application returns to
  * pending. Only the caller's own rejected application can be amended.
  */
+type ResubmitResult = { removed_storage_paths?: string[] } & {
+  [key: string]: Json | undefined;
+};
+
 async function handlePut(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> },
@@ -110,7 +115,8 @@ async function handlePut(
   // already gone, so a failure only leaves an unreferenced file behind; it is
   // logged and never fails the resubmission. SQL can't delete storage objects
   // on Supabase, which is why this happens here.
-  const removed: string[] = data?.removed_storage_paths ?? [];
+  const { removed_storage_paths: removed = [], ...application } = (data ??
+    {}) as ResubmitResult;
   if (removed.length > 0) {
     afterResponse(async () => {
       const { error: removeError } = await supabaseAdmin.storage
@@ -127,8 +133,6 @@ async function handlePut(
   }
 
   // Storage paths stay server-side.
-  const application = { ...(data ?? {}) };
-  delete application.removed_storage_paths;
   return NextResponse.json({ data: application }, { status: 200 });
 }
 

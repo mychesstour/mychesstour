@@ -42,15 +42,6 @@ interface ManageRefund {
   processed_at: string | null;
 }
 
-interface RefundRow {
-  id: string;
-  registration_id: string;
-  refund_amount_cents: number;
-  requested_at: string;
-  processed_at: string | null;
-  failed_at: string | null;
-}
-
 interface TournamentManageData {
   tournament: {
     id: string;
@@ -86,7 +77,7 @@ interface TournamentManageData {
     prizes: PrizesJson | null;
     restrictions: unknown;
     /** The organization that runs the tournament. */
-    organization: { id: string; name: string | null };
+    organization: { id: string | null; name: string | null };
     /** The nominated payout recipient, if any. See nominate_payout_beneficiary. */
     beneficiary: {
       organization_id: string;
@@ -189,8 +180,7 @@ async function checkManageAccess(
     };
   }
 
-  const roleName = (membership as unknown as { roles: { name: string } }).roles
-    ?.name;
+  const roleName = membership.roles?.name;
   if (roleName !== "owner" && roleName !== "admin") {
     return {
       ok: false,
@@ -309,7 +299,7 @@ async function loadTournamentManageData(
 
     // A refunded registration stays confirmed, so its player is on the roster.
     const names = new Map(participants.map((p) => [p.id, p.name]));
-    refunds = ((refundRows ?? []) as unknown as RefundRow[]).map((r) => ({
+    refunds = (refundRows ?? []).map((r) => ({
       id: r.id,
       registration_id: r.registration_id,
       player_name: names.get(r.registration_id) ?? "Player",
@@ -339,7 +329,8 @@ async function loadTournamentManageData(
           country: tournament.venue_country,
         },
         timezone: resolveTimeZone(tournament.timezone),
-        format: tournament.format,
+        format:
+          tournament.format as TournamentManageData["tournament"]["format"],
         time_control: tournament.time_control,
         is_fide_rated: tournament.is_fide_rated,
         is_mcf_rated: tournament.is_mcf_rated,
@@ -349,20 +340,16 @@ async function loadTournamentManageData(
             ? null
             : Number(tournament.commission_rate),
         entry_fees: tournament.entry_fees,
-        prizes: tournament.prizes ?? null,
+        prizes: (tournament.prizes ?? null) as PrizesJson | null,
         restrictions: tournament.restrictions ?? null,
         organization: {
           id: tournament.organization_id,
-          name:
-            (tournament.organization as unknown as { name: string } | null)
-              ?.name ?? null,
+          name: tournament.organization?.name ?? null,
         },
         beneficiary: tournament.beneficiary_organization_id
           ? {
               organization_id: tournament.beneficiary_organization_id,
-              name:
-                (tournament.beneficiary as unknown as { name: string } | null)
-                  ?.name ?? null,
+              name: tournament.beneficiary?.name ?? null,
               accepted: tournament.beneficiary_accepted_at !== null,
             }
           : null,

@@ -31,11 +31,11 @@ const MAX_DOCUMENTS = 10;
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-interface OrgDocumentInput {
+type OrgDocumentInput = {
   doc_type: OrgDocumentType;
   storage_path: string;
   original_filename: string | null;
-}
+};
 
 /** The organization's own details: the same on a first submission and an amendment. */
 interface OrgFields {

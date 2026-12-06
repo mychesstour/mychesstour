@@ -22,11 +22,11 @@ export interface SettlePayoutResult {
   settled: boolean;
 }
 
-interface SettlePayoutRpcResult {
+type SettlePayoutRpcResult = {
   already_processed: boolean;
   over_payout?: boolean;
   paid_after_failed?: boolean;
-}
+};
 
 export async function settlePayout(
   input: SettlePayoutInput,
@@ -82,20 +82,6 @@ export async function settlePayout(
   return { error: null, settled: true };
 }
 
-interface PayoutEmailRow {
-  id: string;
-  kind: "automatic" | "early";
-  status: string;
-  amount_cents: number;
-  settled_amount_cents: number | null;
-  failure_reason: string | null;
-  chip_receipt_url: string | null;
-  organization_id: string;
-  recipient_organization_id: string;
-  tournament: { name: string | null } | null;
-  bank: { account_number: string } | null;
-}
-
 async function notifyPayoutSettled(payoutId: string): Promise<void> {
   const { data, error } = await supabaseAdmin
     .from("payouts")
@@ -116,7 +102,7 @@ async function notifyPayoutSettled(payoutId: string): Promise<void> {
     return;
   }
 
-  const payout = data as unknown as PayoutEmailRow;
+  const payout = data;
   const recipients = await loadOrganizationRecipients([
     ...new Set([payout.organization_id, payout.recipient_organization_id]),
   ]);
