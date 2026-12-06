@@ -242,7 +242,7 @@ describe("POST /api/v1/webhooks/chip", () => {
         status: "refunded",
         event_type: "payment.refunded",
         related_to: { type: "purchase", id: "chip-orig-1" },
-        amount: 2100,
+        payment: { amount: 2100 },
         transaction_data: { payment_method: "fpx_b2c" },
       }),
     );
@@ -262,7 +262,7 @@ describe("POST /api/v1/webhooks/chip", () => {
     const res = await POST(makeRequest({ ...sandboxRefundPayment(), event_type: "payment.refunded" }));
 
     expect(res.status).toBe(200);
-    expect(mockFindRefund).toHaveBeenCalledWith(SANDBOX_REFUNDED_PURCHASE_ID, SANDBOX_REFUND_PAYMENT_ID, null);
+    expect(mockFindRefund).toHaveBeenCalledWith(SANDBOX_REFUNDED_PURCHASE_ID, SANDBOX_REFUND_PAYMENT_ID, 100);
     expect(mockRpc).toHaveBeenCalledWith("settle_refund", {
       p_refund_id: "rf-1",
       p_chip_refund_id: SANDBOX_REFUND_PAYMENT_ID,
@@ -314,6 +314,20 @@ describe("POST /api/v1/webhooks/chip", () => {
       p_paid: false,
       p_payment_method: null,
     });
+  });
+
+  it("doesn't match a refund failure on the purchase's own payment amount", async () => {
+    await POST(
+      makeRequest({
+        id: "chip-orig-1",
+        type: "purchase",
+        status: "error",
+        event_type: "purchase.refund_failure",
+        payment: { amount: 5500 },
+      }),
+    );
+
+    expect(mockFindRefund).toHaveBeenCalledWith("chip-orig-1", null, null);
   });
 
   it("acks a refund event with no matching refund row (e.g. out-of-band refund)", async () => {

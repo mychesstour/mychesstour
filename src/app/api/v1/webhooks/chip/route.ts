@@ -48,7 +48,7 @@ interface ChipCallbackPayload {
   // recorded on the payment at settlement.
   transaction_data?: { payment_method?: string };
   related_to?: unknown;
-  amount?: number;
+  payment?: { amount?: number } | null;
 }
 
 function extractRelatedPurchaseId(relatedTo: unknown): string | null {
@@ -103,7 +103,7 @@ async function handleRefundEvent(
   const match = await findRefundForPurchase(
     originalPurchaseId,
     paid ? (payload.id ?? null) : null,
-    payload.amount ?? null,
+    paid ? (payload.payment?.amount ?? null) : null,
   );
   if ("error" in match) {
     return internalErrorResponse(
