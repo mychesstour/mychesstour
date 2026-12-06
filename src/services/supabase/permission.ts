@@ -53,15 +53,6 @@ export type NavUser = {
   organizations: UserOrganization[];
 };
 
-type MembershipOrgRow = {
-  organizations: {
-    id: string;
-    name: string;
-    avatar_url: string | null;
-  };
-  roles: { name: string };
-};
-
 const getUserOrganizations = cache(
   async (userId: string): Promise<UserOrganization[]> => {
     const { data } = await supabaseAdmin
@@ -72,7 +63,7 @@ const getUserOrganizations = cache(
       .is("organizations.deleted_at", null)
       .order("joined_at", { ascending: true });
 
-    const rows = (data ?? []) as unknown as MembershipOrgRow[];
+    const rows = data ?? [];
     return rows.map((m) => ({
       id: m.organizations.id,
       name: m.organizations.name,

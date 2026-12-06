@@ -7,24 +7,6 @@ import {
 } from "@/services/email/participant-recipients";
 import { formatCalendarDateRange, resolveTimeZone } from "@/lib/tournaments/datetime";
 
-interface ConfirmedRegistrationRow {
-  status: string;
-  user_id: string | null;
-  tournament: {
-    name: string | null;
-    slug: string | null;
-    start_date: string;
-    end_date: string;
-    timezone: string | null;
-    venue_name: string | null;
-    venue_state: string | null;
-  } | null;
-  payment: {
-    gross_amount_cents: number;
-    payer: { email: string | null; first_name: string | null } | null;
-  } | null;
-}
-
 export async function notifyRegistrationConfirmed(registrationId: string): Promise<void> {
   try {
     const { data, error } = await supabaseAdmin
@@ -43,7 +25,7 @@ export async function notifyRegistrationConfirmed(registrationId: string): Promi
       );
       return;
     }
-    const reg = data as unknown as ConfirmedRegistrationRow;
+    const reg = data;
     if (reg.status !== "confirmed") {
       console.error(
         `Registration ${registrationId}: confirmation email requested for status ${reg.status}`,

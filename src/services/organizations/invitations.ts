@@ -117,7 +117,7 @@ export async function getInvitationByToken(
   }
   if (!data) return null;
 
-  return toInvitationView(data as unknown as InvitationRow);
+  return toInvitationView(data);
 }
 
 export async function listInvitationsForUser(
@@ -148,7 +148,7 @@ export async function listInvitationsForUser(
     throw new Error(`Failed to load invitations: ${error.message}`);
   }
 
-  return (data as unknown as InvitationRow[])
+  return (data)
     .map(toInvitationView)
     .filter(
       (view): view is InvitationView =>

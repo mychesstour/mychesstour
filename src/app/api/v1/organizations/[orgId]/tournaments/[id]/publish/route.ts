@@ -129,8 +129,7 @@ async function handlePost(
     );
   }
 
-  const roleName = (membership as unknown as { roles: { name: string } }).roles
-    ?.name;
+  const roleName = membership.roles?.name;
   if (roleName !== "owner" && roleName !== "admin") {
     return NextResponse.json(
       {

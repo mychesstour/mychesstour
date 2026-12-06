@@ -54,11 +54,6 @@
       "count": 4
     }
   },
-  "src/app/admin/cancellations/page.tsx": {
-    "local/no-comments": {
-      "count": 2
-    }
-  },
   "src/app/admin/dashboard/__tests__/page.test.ts": {
     "local/no-comments": {
       "count": 3

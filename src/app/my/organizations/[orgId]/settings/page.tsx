@@ -143,7 +143,7 @@ export default async function OrganizationSettingsPage({
     <div className="bg-bg-base flex-1">
       <NavBar />
       <OrgSettingsClient
-        organization={org as unknown as OrgProfile}
+        organization={org as OrgProfile}
         bankAccount={bankAccount}
         registeredName={
           (registeredNameRow as { registered_name: string } | null)

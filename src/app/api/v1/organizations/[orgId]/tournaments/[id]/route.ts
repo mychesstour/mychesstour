@@ -163,7 +163,7 @@ async function resolvePermission(
     );
   }
 
-  const roleName = (membership as unknown as { roles: { name: string } }).roles
+  const roleName = membership.roles
     ?.name;
   if (roleName !== "owner" && roleName !== "admin") {
     return NextResponse.json(

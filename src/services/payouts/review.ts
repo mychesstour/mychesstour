@@ -92,11 +92,6 @@ interface RawBank {
   bank_holder_name: string | null;
 }
 
-function one<T>(value: T | T[] | null | undefined): T | null {
-  if (Array.isArray(value)) return value[0] ?? null;
-  return value ?? null;
-}
-
 function mask(
   bank: RawBank | null,
   registeredName: string | null,
@@ -146,35 +141,10 @@ export async function loadPayoutReview(
   if (error) return { data: null, error: error.message };
   if (!row) return { data: null, error: null };
 
-  const p = row as unknown as {
-    id: string;
-    kind: PayoutReview["kind"];
-    approval: PayoutReview["approval"];
-    status: PayoutReview["status"];
-    amount_cents: number;
-    settled_amount_cents: number | null;
-    request_seq: number | null;
-    reason: string | null;
-    rejection_reason: string | null;
-    failure_reason: string | null;
-    requested_at: string;
-    reviewed_at: string | null;
-    processed_at: string | null;
-    chip_send_instruction_id: number | null;
-    tournament_id: string;
-    recipient_organization_id: string;
-    requester: RawUser | RawUser[] | null;
-    reviewer: RawUser | RawUser[] | null;
-    tournament: PayoutReview["tournament"] | PayoutReview["tournament"][] | null;
-    recipient:
-      | Omit<PayoutReview["organization"], "agreement_current" | "registered_name">
-      | Omit<PayoutReview["organization"], "agreement_current" | "registered_name">[]
-      | null;
-    bank: RawBank | RawBank[] | null;
-  };
+  const p = row;
 
-  const tournament = one(p.tournament);
-  const recipient = one(p.recipient);
+  const tournament = p.tournament;
+  const recipient = p.recipient;
   if (!tournament || !recipient) {
     return { data: null, error: "payout is missing its tournament or recipient" };
   }
@@ -220,7 +190,7 @@ export async function loadPayoutReview(
     registeredNameRes.error;
   if (loadError) return { data: null, error: loadError.message };
 
-  const cap = one(capRes.data as EarlyPayoutCap | EarlyPayoutCap[] | null);
+  const cap = capRes.data?.[0] ?? null;
   if (!cap) return { data: null, error: "early_payout_cap returned nothing" };
 
   const documents = await Promise.all(
@@ -244,8 +214,8 @@ export async function loadPayoutReview(
 
   const registeredName =
     (registeredNameRes.data as { registered_name: string } | null)?.registered_name ?? null;
-  const requester = one(p.requester);
-  const reviewer = one(p.reviewer);
+  const requester = p.requester;
+  const reviewer = p.reviewer;
   const problem = problemRes.data as string | null;
 
   return {
@@ -274,7 +244,7 @@ export async function loadPayoutReview(
         registered_name: registeredName,
       },
       bank_account: mask(
-        pending ? (activeBankRes.data as RawBank | null) : one(p.bank),
+        pending ? (activeBankRes.data as RawBank | null) : p.bank,
         registeredName,
       ),
       documents,

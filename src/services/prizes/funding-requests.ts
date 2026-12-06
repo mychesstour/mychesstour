@@ -98,11 +98,11 @@ interface UnlinkedRow {
   amount_cents: number;
 }
 
-interface RequestTournament {
+type RequestTournament = {
   name: string;
   prizes: PrizesJson | null;
   organization: { name: string | null } | null;
-}
+};
 
 export function prizesFundedBy(prizes: PrizesJson | null, funderName: string): string {
   const key = funderKey(funderName);
@@ -148,7 +148,7 @@ export async function createMissingFundingLinks({
       .eq("id", id)
       .maybeSingle();
     if (tErr) console.error(`Prize funding: failed to load tournament ${id}`, tErr.message);
-    tournaments.set(id, (t as unknown as RequestTournament | null) ?? null);
+    tournaments.set(id, (t as RequestTournament | null) ?? null);
   }
 
   let linked = 0;
@@ -259,12 +259,7 @@ async function notifyTournamentListed(tournamentId: string): Promise<void> {
       console.error(`Tournament ${tournamentId}: failed to load listed email data`, error?.message);
       return;
     }
-    const t = data as unknown as {
-      name: string;
-      slug: string | null;
-      organization_id: string | null;
-      organization: { name: string | null } | null;
-    };
+    const t = data;
     if (!t.organization_id) return;
 
     const pool = await loadPrizePoolPosition(tournamentId);

@@ -12,15 +12,6 @@ import {
 } from "@/services/email/recipients";
 import { personName } from "./invitations";
 
-interface ReviewedApplicationRow {
-  id: string;
-  name: string | null;
-  email: string | null;
-  approval_status: "pending" | "approved" | "rejected";
-  rejection_reason: string | null;
-  applicant: { email: string | null; first_name: string | null } | null;
-}
-
 export async function notifyApplicationReviewed(orgId: string): Promise<void> {
   try {
     const { data, error } = await supabaseAdmin
@@ -38,7 +29,7 @@ export async function notifyApplicationReviewed(orgId: string): Promise<void> {
       );
       return;
     }
-    const org = data as unknown as ReviewedApplicationRow;
+    const org = data;
     if (org.approval_status === "pending") {
       console.error(
         `Organization ${orgId}: review email requested for an unreviewed application`,
@@ -133,21 +124,6 @@ export async function notifyMemberInvited(params: {
   }
 }
 
-interface RespondedInvitationRow {
-  id: string;
-  email: string;
-  status: "pending" | "accepted" | "declined" | "revoked";
-  organization_id: string;
-  roles: { name: string } | null;
-  organizations: { name: string } | null;
-  inviter: {
-    email: string | null;
-    first_name: string | null;
-    deleted_at: string | null;
-  } | null;
-  responder: { first_name: string | null; last_name: string | null } | null;
-}
-
 export async function notifyInvitationResponded(invitationId: string): Promise<void> {
   try {
     const { data, error } = await supabaseAdmin
@@ -169,7 +145,7 @@ export async function notifyInvitationResponded(invitationId: string): Promise<v
       return;
     }
 
-    const inv = data as unknown as RespondedInvitationRow;
+    const inv = data;
     if (inv.status !== "accepted" && inv.status !== "declined") {
       console.error(
         `Invitation ${invitationId}: response email requested for a ${inv.status} invitation`,

@@ -19,12 +19,6 @@ const CHUNK_DELAY_MS = 200;
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-interface PlayerRow {
-  user_id: string;
-  fide_id: number;
-  users: { first_name: string; last_name: string } | { first_name: string; last_name: string }[] | null;
-}
-
 /**
  * Refreshes FIDE ratings/title for every player with a FIDE ID. Triggered
  * monthly by a GitHub Actions schedule (see .github/workflows/fide-ratings.yml)
@@ -70,19 +64,18 @@ async function handlePost(request: NextRequest): Promise<NextResponse> {
       );
     }
 
-    const rows = (data ?? []) as unknown as PlayerRow[];
+    const rows = data ?? [];
     if (rows.length === 0) break;
 
     for (let i = 0; i < rows.length; i += CONCURRENCY) {
       const chunk = rows.slice(i, i + CONCURRENCY);
       const results = await Promise.all(
         chunk.map((row) => {
-          const user = Array.isArray(row.users) ? row.users[0] : row.users;
           return syncFidePlayer(
             row.user_id,
             row.fide_id,
-            user?.first_name ?? "",
-            user?.last_name ?? "",
+            row.users.first_name,
+            row.users.last_name,
             syncedAt,
           );
         }),
