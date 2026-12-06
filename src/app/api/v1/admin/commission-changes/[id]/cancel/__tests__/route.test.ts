@@ -1,8 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 import { appIdFor } from "@/test/identity";
+import { resetAfterCallbacks, runAfterCallbacks } from "@/test/after";
 
-const { mockGetClaims, mockRpc, mockCancel } = vi.hoisted(() => ({
+const { mockGetClaims, mockRpc, mockCancel, mockNotify } = vi.hoisted(() => ({
+  mockNotify: vi.fn(),
   mockGetClaims: vi.fn(),
   mockRpc: vi.fn(),
   mockCancel: vi.fn(),
@@ -23,6 +25,9 @@ vi.mock("next/headers", () => ({
 }));
 
 vi.mock("@/services/supabase/admin", () => ({ supabaseAdmin: {} }));
+vi.mock("@/services/commission/notify", () => ({
+  sendCommissionChangeEmails: mockNotify,
+}));
 vi.mock("@/services/commission/schedule", () => ({
   cancelCommissionChange: mockCancel,
 }));
@@ -55,6 +60,8 @@ const cancel = (id = CHANGE_ID) =>
 
 beforeEach(() => {
   vi.clearAllMocks();
+  resetAfterCallbacks();
+  mockNotify.mockResolvedValue({ claimed: 0, sent: 0, failed: 0, more: false });
   mockGetClaims.mockResolvedValue({
     data: { claims: { sub: ADMIN_USER_ID } },
     error: null,
@@ -89,6 +96,9 @@ describe("POST /api/v1/admin/commission-changes/[id]/cancel", () => {
       changeId: CHANGE_ID,
       adminId: appIdFor(ADMIN_USER_ID),
     });
+    expect(mockNotify).not.toHaveBeenCalled();
+    await runAfterCallbacks();
+    expect(mockNotify).toHaveBeenCalledOnce();
   });
 
   it.each([
@@ -106,6 +116,8 @@ describe("POST /api/v1/admin/commission-changes/[id]/cancel", () => {
       const res = await cancel();
       expect(res.status).toBe(status);
       expect((await res.json()).error.code).toBe(code);
+      await runAfterCallbacks();
+      expect(mockNotify).not.toHaveBeenCalled();
     },
   );
 });
