@@ -14,6 +14,7 @@ import {
   fetchFidePlayer,
   matchesFideName,
   syncFidePlayer,
+  userAgent,
   type LichessFidePlayer,
 } from "../fide";
 
@@ -70,8 +71,36 @@ describe("matchesFideName", () => {
   });
 });
 
+describe("userAgent", () => {
+  it("names the release, without the tag's leading v", () => {
+    expect(userAgent("v0.11.0-alpha")).toBe(
+      "MyChessTour/0.11.0-alpha (+https://mychesstour.com)",
+    );
+  });
+
+  it("is dev on a build without a release version", () => {
+    expect(userAgent("")).toBe("MyChessTour/dev (+https://mychesstour.com)");
+    expect(userAgent(undefined)).toBe(
+      "MyChessTour/dev (+https://mychesstour.com)",
+    );
+  });
+});
+
 describe("fetchFidePlayer", () => {
-  afterEach(() => vi.unstubAllGlobals());
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+  });
+
+  it("identifies itself to Lichess by the app's release", async () => {
+    vi.stubEnv("APP_VERSION", "v0.12.0-alpha");
+    const fetchSpy = vi.fn().mockResolvedValue(okResponse(UNTITLED));
+    vi.stubGlobal("fetch", fetchSpy);
+    await fetchFidePlayer(2309114);
+    expect(fetchSpy.mock.calls[0][1].headers["User-Agent"]).toBe(
+      "MyChessTour/0.12.0-alpha (+https://mychesstour.com)",
+    );
+  });
 
   it("asks the Lichess FIDE player API for the ID", async () => {
     const fetchSpy = vi.fn().mockResolvedValue(okResponse(UNTITLED));
