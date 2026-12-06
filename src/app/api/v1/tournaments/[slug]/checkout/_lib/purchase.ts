@@ -6,6 +6,10 @@ import {
 } from "@/services/chip/chip";
 import type { PurchasesResponse } from "@/services/chip/interfaces/purchases-response";
 import { toTitleCase } from "@/app/tournaments/utils";
+import {
+  formatCalendarDateRange,
+  resolveTimeZone,
+} from "@/lib/tournaments/datetime";
 import { afterResponse } from "@/lib/http/after-response";
 import { internalErrorResponse } from "@/lib/http/internal-error";
 import { notifyRegistrationConfirmed } from "@/services/registrations/notify";
@@ -24,6 +28,21 @@ export interface CheckoutLine {
   participantName: string | null;
   feeTier: string;
   grossCents: number;
+}
+
+export interface ReceiptTournament {
+  name: string;
+  start_date: string;
+  end_date: string;
+  timezone: string | null;
+  venue_name: string | null;
+  venue_address: string | null;
+  venue_state: string | null;
+}
+
+export interface Payer {
+  email: string;
+  name: string | null;
 }
 
 export interface StartedCheckout {
@@ -54,6 +73,37 @@ export function chipProductName(
   ]
     .filter(Boolean)
     .join(" · ");
+}
+
+const CHIP_NOTES_MAX_LENGTH = 10_000;
+
+function oneLine(text: string | null): string {
+  return (text ?? "")
+    .split("\n")
+    .map((line) => line.trim().replace(/,+$/, ""))
+    .filter(Boolean)
+    .join(", ");
+}
+
+export function chipReceiptNotes(tournament: ReceiptTournament): string {
+  const dates = formatCalendarDateRange(
+    tournament.start_date,
+    tournament.end_date,
+    resolveTimeZone(tournament.timezone),
+  );
+  const address = oneLine(tournament.venue_address);
+  const state = oneLine(tournament.venue_state);
+  const venue = [
+    oneLine(tournament.venue_name),
+    address,
+    address.toLowerCase().includes(state.toLowerCase()) ? "" : state,
+  ]
+    .filter(Boolean)
+    .join(", ");
+  return [dates, venue]
+    .filter(Boolean)
+    .join(" · ")
+    .slice(0, CHIP_NOTES_MAX_LENGTH);
 }
 
 function itemsOf(checkout: StartedCheckout): CheckoutResponse["data"]["items"] {
@@ -93,8 +143,8 @@ async function settleFreeCheckout(
 export async function payForCheckout(
   checkout: StartedCheckout,
   returnTo: ReturnPaths,
-  tournamentName: string,
-  payerEmail: string,
+  tournament: ReceiptTournament,
+  payer: Payer,
 ): Promise<NextResponse> {
   if (checkout.totalCents === 0) return settleFreeCheckout(checkout, returnTo);
 
@@ -106,13 +156,17 @@ export async function payForCheckout(
       purchase: {
         currency: "MYR",
         due_strict: true,
+        notes: chipReceiptNotes(tournament),
+        timezone: resolveTimeZone(tournament.timezone),
         products: checkout.lines.map((line) => ({
-          name: chipProductName(tournamentName, line),
+          name: chipProductName(tournament.name, line),
           price: line.grossCents,
           quantity: "1",
         })),
       },
-      client: { email: payerEmail },
+      client: payer.name
+        ? { email: payer.email, full_name: payer.name }
+        : { email: payer.email },
       reference: checkout.attemptId,
       success_redirect: `${siteUrl}${returnTo.success}`,
       failure_redirect: `${siteUrl}${returnTo.failure}`,

@@ -28,6 +28,7 @@ import {
   payForCheckout,
   returnPathsFor,
   type CheckoutLine,
+  type ReceiptTournament,
   type StartedCheckout,
 } from "./_lib/purchase";
 
@@ -207,14 +208,18 @@ async function loadParticipants(
   callerId: string,
   ids: string[],
 ): Promise<
-  | { ok: true; byId: Map<string, LoadedParticipant> }
+  | {
+      ok: true;
+      byId: Map<string, LoadedParticipant>;
+      payerName: string | null;
+    }
   | { ok: false; response: NextResponse }
 > {
   const [accounts, profiles] = await Promise.all([
     supabaseAdmin
       .from("users")
       .select("id, account_type, first_name, last_name")
-      .in("id", ids),
+      .in("id", [...new Set([callerId, ...ids])]),
     supabaseAdmin
       .from("player_profiles")
       .select(PROFILE_COLUMNS)
@@ -263,7 +268,11 @@ async function loadParticipants(
       name: personName(account),
     });
   }
-  return { ok: true, byId };
+  return {
+    ok: true,
+    byId,
+    payerName: personName(accountById.get(callerId) ?? null),
+  };
 }
 
 async function loadExisting(
@@ -587,7 +596,7 @@ async function handlePost(
   const { data: tournament, error: tErr } = await supabaseAdmin
     .from("tournaments")
     .select(
-      "id, name, entry_fees, prizes, max_participants, registration_deadline, registration_closed_at, start_date, restrictions, format, is_fide_rated, is_mcf_rated",
+      "id, name, entry_fees, prizes, max_participants, registration_deadline, registration_closed_at, start_date, end_date, timezone, venue_name, venue_address, venue_state, restrictions, format, is_fide_rated, is_mcf_rated",
     )
     .eq("slug", slug)
     .eq("status", "published")
@@ -705,8 +714,8 @@ async function handlePost(
     return payForCheckout(
       started.checkout,
       returnPathsFor(slug, started.checkout.attemptId),
-      tournament.name as string,
-      user.email!,
+      tournament as ReceiptTournament,
+      { email: user.email!, name: loaded.payerName },
     );
   }
 
