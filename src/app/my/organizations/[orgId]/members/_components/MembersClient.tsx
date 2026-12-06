@@ -149,7 +149,7 @@ function PendingInvitationRow({
           disabled={busy !== null}
           className="font-lato border-border text-text-secondary hover:border-gold-dim hover:text-gold-bright rounded-md border px-2 py-1 text-xs transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-40"
         >
-          {busy === "resend" ? "Sending…" : "Resend"}
+          {busy === "resend" ? "Sending…" : "Send again"}
         </button>
         <button
           type="button"
@@ -299,10 +299,10 @@ function InviteBar({
       const { data } = result;
       onInvited(data);
       // The invitation stands either way; email_sent says whether it reached
-      // them. Resend from the pending list tries the email again.
+      // them. Send again on the pending list tries the email again.
       if (data.email_sent === false) {
         setWarningMsg(
-          `Invitation saved for ${data.email}, but the email couldn't be sent. Use Resend below to try again.`,
+          `Invitation saved for ${data.email}, but the email couldn't be sent. Check the address, then use Send again on the invitation below.`,
         );
       } else {
         setSuccessMsg(
@@ -418,7 +418,7 @@ export default function MembersClient({
     const result = await sendInvite(orgId, invitation.email, invitation.role);
     if (!result.ok) return result.message;
     upsertInvitation(result.data);
-    return result.data.email_sent ? null : "The invitation email couldn't be sent. Try again.";
+    return result.data.email_sent ? null : "The invitation email couldn't be sent. Check the address, then try again.";
   }
 
   async function handleRevoke(invitation: PendingInvitation): Promise<string | null> {

@@ -259,7 +259,7 @@ The wizard footer shows "Back", "Save as Draft", and "Next" buttons. Steps are s
 
 - **Invite bar:** Email input, role selector (Admin/Member), and "Invite" button.
 - **Role permissions reference:** Displayed inline so the owner understands what each role can do.
-- **Member list:** Cards for each member showing avatar initials, name, email, and role. The owner sees a non-editable "Owner" badge on their own card. Other members have a role dropdown (to change role) and a "Remove" button. Pending invitations are shown in a dashed/dimmed card with a "Resend" option.
+- **Member list:** Cards for each member showing avatar initials, name, email, and role. The owner sees a non-editable "Owner" badge on their own card. Other members have a role dropdown (to change role) and a "Remove" button. Pending invitations are shown in a dashed/dimmed card with a "Send again" option.
 
 ### Admin Flows
 

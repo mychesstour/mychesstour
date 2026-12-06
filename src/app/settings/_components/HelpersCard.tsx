@@ -175,16 +175,15 @@ function InvitationRow({
           </p>
         </div>
         <div className="flex gap-3">
-          {expired && (
-            <button
-              type="button"
-              className="font-lato text-text-muted hover:text-text-secondary text-sm underline"
-              disabled={busy}
-              onClick={() => run(onResend)}
-            >
-              Resend
-            </button>
-          )}
+          <button
+            type="button"
+            className="font-lato text-text-muted hover:text-text-secondary text-sm underline"
+            disabled={busy}
+            onClick={() => run(onResend)}
+            aria-label={`Send the invitation to ${invitation.email} again`}
+          >
+            Send again
+          </button>
           <button
             type="button"
             className="font-lato text-text-muted hover:text-text-secondary text-sm underline"
@@ -248,7 +247,7 @@ export default function HelpersCard() {
       setInviteNotice(
         json.data.email_sent
           ? `Invitation sent to ${json.data.email}. It expires in 72 hours.`
-          : `The invitation to ${json.data.email} was saved, but the email didn't go out. Use Resend to try again.`,
+          : `The invitation to ${json.data.email} was saved, but the email didn't go out. Check the address, then use Send again under Invitations.`,
       );
       await load();
       return null;

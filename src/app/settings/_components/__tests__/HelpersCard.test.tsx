@@ -99,7 +99,34 @@ describe("HelpersCard", () => {
     expect(screen.getByText("pending@example.com")).toBeTruthy();
     expect(screen.getByText("lapsed@example.com")).toBeTruthy();
     expect(screen.getByText("Ada Adult")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Resend" })).toBeTruthy();
+    expect(
+      screen.getByRole("button", {
+        name: "Send the invitation to pending@example.com again",
+      }),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole("button", {
+        name: "Send the invitation to lapsed@example.com again",
+      }),
+    ).toBeTruthy();
+  });
+
+  it("points to Send again when the invitation email didn't go out", async () => {
+    routeFetch(overview({ helpers: [], invitations: [], helping: [] }));
+    render(<HelpersCard />);
+    const input = await screen.findByLabelText("Their email address");
+    mockFetch.mockImplementationOnce(async () =>
+      reply(201, {
+        data: { id: "new", email: "nobody@example.com", email_sent: false },
+      }),
+    );
+    fireEvent.change(input, { target: { value: "nobody@example.com" } });
+    fireEvent.click(screen.getByRole("button", { name: "Send invitation" }));
+    await waitFor(() =>
+      expect(screen.getByRole("status").textContent).toBe(
+        "The invitation to nobody@example.com was saved, but the email didn't go out. Check the address, then use Send again under Invitations.",
+      ),
+    );
   });
 
   it("invites a helper by email and relationship", async () => {
@@ -187,7 +214,11 @@ describe("HelpersCard", () => {
       ),
     );
 
-    fireEvent.click(screen.getByRole("button", { name: "Resend" }));
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "Send the invitation to lapsed@example.com again",
+      }),
+    );
     await waitFor(() => {
       const post = mockFetch.mock.calls.find(
         ([, init]) => init?.method === "POST",

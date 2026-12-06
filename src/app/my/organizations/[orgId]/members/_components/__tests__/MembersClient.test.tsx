@@ -115,7 +115,7 @@ describe("MembersClient invite", () => {
 
     expect(
       await screen.findByText(
-        "Invitation saved for new@example.com, but the email couldn't be sent. Use Resend below to try again.",
+        "Invitation saved for new@example.com, but the email couldn't be sent. Check the address, then use Send again on the invitation below.",
       ),
     ).toBeTruthy();
     expect(screen.queryByText("Invitation sent to new@example.com")).toBeNull();
@@ -151,7 +151,7 @@ describe("MembersClient pending invitations", () => {
     respondWith(inviteResponse({ id: "inv-1", email: "pending@example.com", role: "member", resent: true }));
     renderMembers({ invitations: [{ ...PENDING, expired: true, days_left: 0 }] });
 
-    fireEvent.click(screen.getByRole("button", { name: "Resend" }));
+    fireEvent.click(screen.getByRole("button", { name: "Send again" }));
 
     expect(await screen.findByText("Expires in 30 days")).toBeTruthy();
     expect(JSON.parse(mockFetch.mock.calls[0][1].body)).toEqual({
