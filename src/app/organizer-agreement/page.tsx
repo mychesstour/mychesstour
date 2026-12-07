@@ -80,27 +80,39 @@ export default function OrganizerAgreementPage() {
             <section>
               <h2 className={H2}>3. Commission and Fees</h2>
               <p className="text-text-secondary mb-2">
-                MCT charges a platform commission of up to <strong>10%</strong>{" "}
-                of the entry fee you set. For each tournament you choose how
-                that commission is borne, by setting the share your organization
-                absorbs against the share added to the player&apos;s price:
+                MCT charges a platform commission of <strong>8%</strong> of the
+                entry fee you set, unless the rate is changed as set out below.
+                The commission is always deducted from your revenue: players pay
+                exactly your entry fee, and nothing is added at checkout. MCT&apos;s
+                commission on each entry is rounded down to the nearest sen.
               </p>
-              <ul className={UL}>
-                <li>
-                  absorb none, and the full commission is added on top of your
-                  entry fee at checkout;
-                </li>
-                <li>
-                  absorb all of it, and the player pays exactly your entry fee
-                  while the commission is deducted from your revenue; or
-                </li>
-                <li>any split between the two.</li>
-              </ul>
-              <p className="text-text-secondary mt-2">
-                The price a player pays is always shown in full before they pay.
+              <p className="text-text-secondary mb-2">
                 Payment processing charges levied by our payment processor are
                 borne by MCT out of the commission, except where a transfer
                 fails because of details you supplied (see clause 11).
+              </p>
+              <p className="text-text-secondary mb-2">
+                MCT may change the commission rate:
+              </p>
+              <ul className={UL}>
+                <li>
+                  an <strong>increase</strong> takes effect no earlier than{" "}
+                  <strong>4 weeks</strong> after MCT notifies you of it by
+                  email;
+                </li>
+                <li>
+                  a <strong>reduction</strong> may take effect immediately; and
+                </li>
+                <li>
+                  a tournament&apos;s rate is <strong>fixed when it is
+                  published</strong>, including when it is published to await
+                  prize funding. Later changes never apply to it, whether or not
+                  anyone has registered.
+                </li>
+              </ul>
+              <p className="text-text-secondary mt-2">
+                The rate that applies is shown when you create a tournament and,
+                once it is published, on its management page.
               </p>
             </section>
 
@@ -196,8 +208,8 @@ export default function OrganizerAgreementPage() {
               <ul className={UL}>
                 <li>
                   every confirmed player is refunded{" "}
-                  <strong>in full, including commission</strong> — the player is
-                  made whole for everything they paid;
+                  <strong>in full</strong> — the player is made whole for
+                  everything they paid;
                 </li>
                 <li>
                   your revenue for that tournament goes to zero, and no payout
@@ -297,8 +309,9 @@ export default function OrganizerAgreementPage() {
               <ul className={UL}>
                 <li>
                   as soon as one player has paid, the{" "}
-                  <strong>money fields lock</strong> — entry fees, commission
-                  settings, and declared prizes can no longer be changed; and
+                  <strong>money fields lock</strong> — entry fees and declared
+                  prizes can no longer be changed (the commission rate is
+                  already fixed at publication, see clause 3); and
                 </li>
                 <li>
                   when the tournament starts,{" "}
