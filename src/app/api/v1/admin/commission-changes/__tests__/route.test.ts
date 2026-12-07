@@ -26,7 +26,7 @@ vi.mock("next/headers", () => ({
 
 vi.mock("@/services/supabase/admin", () => ({ supabaseAdmin: {} }));
 vi.mock("@/services/commission/notify", () => ({
-  sendCommissionChangeEmails: mockNotify,
+  notifyCommissionChange: mockNotify,
 }));
 vi.mock("@/services/commission/schedule", () => ({
   scheduleCommissionChange: mockSchedule,
@@ -58,7 +58,7 @@ function schedule(body: unknown) {
 beforeEach(() => {
   vi.clearAllMocks();
   resetAfterCallbacks();
-  mockNotify.mockResolvedValue({ claimed: 0, sent: 0, failed: 0, more: false });
+  mockNotify.mockResolvedValue(undefined);
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date("2026-12-07T07:00:00Z"));
   mockGetClaims.mockResolvedValue({
@@ -121,7 +121,7 @@ describe("POST /api/v1/admin/commission-changes", () => {
     });
     expect(mockNotify).not.toHaveBeenCalled();
     await runAfterCallbacks();
-    expect(mockNotify).toHaveBeenCalledOnce();
+    expect(mockNotify).toHaveBeenCalledExactlyOnceWith(CHANGE, "scheduled");
   });
 
   it.each([

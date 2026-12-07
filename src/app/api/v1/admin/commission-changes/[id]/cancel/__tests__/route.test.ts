@@ -26,7 +26,7 @@ vi.mock("next/headers", () => ({
 
 vi.mock("@/services/supabase/admin", () => ({ supabaseAdmin: {} }));
 vi.mock("@/services/commission/notify", () => ({
-  sendCommissionChangeEmails: mockNotify,
+  notifyCommissionChange: mockNotify,
 }));
 vi.mock("@/services/commission/schedule", () => ({
   cancelCommissionChange: mockCancel,
@@ -61,7 +61,7 @@ const cancel = (id = CHANGE_ID) =>
 beforeEach(() => {
   vi.clearAllMocks();
   resetAfterCallbacks();
-  mockNotify.mockResolvedValue({ claimed: 0, sent: 0, failed: 0, more: false });
+  mockNotify.mockResolvedValue(undefined);
   mockGetClaims.mockResolvedValue({
     data: { claims: { sub: ADMIN_USER_ID } },
     error: null,
@@ -98,7 +98,7 @@ describe("POST /api/v1/admin/commission-changes/[id]/cancel", () => {
     });
     expect(mockNotify).not.toHaveBeenCalled();
     await runAfterCallbacks();
-    expect(mockNotify).toHaveBeenCalledOnce();
+    expect(mockNotify).toHaveBeenCalledExactlyOnceWith(CANCELLED, "cancelled");
   });
 
   it.each([

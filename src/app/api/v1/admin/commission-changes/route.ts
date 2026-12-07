@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { withAuditContext } from "@/services/supabase/audit-context";
 import { afterResponse } from "@/lib/http/after-response";
-import { sendCommissionChangeEmails } from "@/services/commission/notify";
+import { notifyCommissionChange } from "@/services/commission/notify";
 import { scheduleCommissionChange } from "@/services/commission/schedule";
 import {
   effectiveInstant,
@@ -62,7 +62,8 @@ async function handlePost(request: NextRequest): Promise<NextResponse> {
     );
   }
 
-  afterResponse(() => sendCommissionChangeEmails());
+  const change = result.data;
+  afterResponse(() => notifyCommissionChange(change, "scheduled"));
 
   return NextResponse.json({ data: result.data }, { status: 201 });
 }
