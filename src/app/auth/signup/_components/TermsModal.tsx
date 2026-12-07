@@ -164,12 +164,14 @@ export default function TermsModal({ onClose }: TermsModalProps) {
               part of it is paid out to another player as prize money.
             </li>
             <li>
-              MY Chess Tour collects a platform service fee of up to 10%. The
-              total you pay is always shown in full before you pay.
+              You pay the entry fee the organiser sets and nothing more. MY
+              Chess Tour&apos;s commission is deducted from the organiser&apos;s
+              revenue, never added to your price. The total you pay is always
+              shown in full before you pay.
             </li>
             <li>
               If an event is cancelled with our approval, every confirmed player
-              is refunded in full, including the service fee.
+              is refunded in full.
             </li>
             <li>
               All fees are in Malaysian Ringgit (MYR) unless stated otherwise.

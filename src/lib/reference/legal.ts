@@ -5,15 +5,15 @@ export interface LegalVersion {
 
 export const TERMS_HISTORY: readonly LegalVersion[] = [
   {
-    version: "2026-11-24",
+    version: "2026-12-07",
     changes: [
       "Accounts you hold yourself are for people aged 18 and over. Someone under 18 takes part only as a dependent of a parent or legal guardian, who accepts these terms for them and is responsible for their use of the platform, including payments. An adult player may authorise a helper to act as their agent, and stays the party to these terms. A legally appointed guardian may act for an adult who lacks capacity. Your name must match your MyKad or passport — it is used for official tournament records and FIDE/MCF registration.",
       "Tournaments follow the FIDE Laws of Chess. You agree to abide by the arbiter's decisions, to compete without computer assistance, and to accept results as final unless you appeal within the time the arbiter sets.",
       "Entry fees are collected by MY Chess Tour on the organiser's behalf and paid out to them under a written Organizer Agreement.",
       "Your entry fee pays for running the event — venue, arbiters, equipment and rating fees. It is not a stake, and no part of it is paid out to another player as prize money.",
       "Prizes are set by the organiser, shown on the event page and funded by the organiser, a sponsor or a grant. They are awarded on the arbiter's certified results, and a disqualified player, or one who entered a category on inaccurate profile details, is not entitled to one. The organiser pays its own winners unless it appoints MY Chess Tour, in which case the pool is fully funded before the event is listed and we pay winners by bank transfer. A prize won by a player under 18 is paid to their parent or legal guardian; an adult's is paid to their own bank account, even when someone acts for them. A prize we distribute that is unclaimed twelve months after the event is forfeited and returned to its funders. Prizes are paid in Malaysian Ringgit, and any tax due on them is yours.",
-      "MY Chess Tour collects a platform service fee of up to 10%. The total you pay is always shown in full before you pay, in Malaysian Ringgit.",
-      "If an event is cancelled with our approval, every confirmed player is refunded in full, including the service fee. Refunds outside a cancellation follow the organiser's policy shown at registration.",
+      "You pay the entry fee the organiser sets and nothing more: MY Chess Tour's commission is deducted from the organiser's revenue, never added to your price. The total you pay is always shown in full before you pay, in Malaysian Ringgit.",
+      "If an event is cancelled with our approval, every confirmed player is refunded in full. Refunds outside a cancellation follow the organiser's policy shown at registration.",
       "Organising tournaments requires an approved organization and acceptance of the versioned Organizer Agreement. Nothing in that agreement reduces our obligations to players.",
       "A code of conduct covering respect, harassment, cheating and rating manipulation, enforced by suspension, disqualification, or reporting to the MCF and FIDE.",
       "Platform content is ours or licensed to us, liability is limited as far as Malaysian law permits, and disputes are governed by Malaysian law and heard in the courts of Malaysia.",
