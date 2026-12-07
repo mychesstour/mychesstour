@@ -1,0 +1,1494 @@
+
+export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[]
+
+export type Database = {
+  
+  "public": {
+          Tables: {
+            "account_claims": {
+                  Row: {
+                    "accepted_at": string | null,"auth_user_id": string | null,"cancelled_at": string | null,"created_at": string,"dependent_user_id": string,"email": string,"expires_at": string,"guardian_user_id": string,"id": string,"status": Database["public"]['Enums']["account_claim_status"],"token_hash": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "accepted_at"?: string | null,"auth_user_id"?: string | null,"cancelled_at"?: string | null,"created_at"?: string,"dependent_user_id": string,"email": string,"expires_at": string,"guardian_user_id": string,"id"?: string,"status"?: Database["public"]['Enums']["account_claim_status"],"token_hash": string
+                  }
+                  Update: {
+                    "accepted_at"?: string | null,"auth_user_id"?: string | null,"cancelled_at"?: string | null,"created_at"?: string,"dependent_user_id"?: string,"email"?: string,"expires_at"?: string,"guardian_user_id"?: string,"id"?: string,"status"?: Database["public"]['Enums']["account_claim_status"],"token_hash"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "account_claims_dependent_user_id_fkey"
+      columns: ["dependent_user_id"]
+isOneToOne: false
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "account_claims_guardian_user_id_fkey"
+      columns: ["guardian_user_id"]
+isOneToOne: false
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"audit_logs": {
+                  Row: {
+                    "action": Database["public"]['Enums']["audit_action"],"changed_by": string | null,"context": string,"created_at": string,"id": number,"new_data": Json | null,"old_data": Json | null,"organization_id": string | null,"record_id": string,"table_name": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "action": Database["public"]['Enums']["audit_action"],"changed_by"?: string | null,"context"?: string,"created_at"?: string,"id"?: never,"new_data"?: Json | null,"old_data"?: Json | null,"organization_id"?: string | null,"record_id": string,"table_name": string
+                  }
+                  Update: {
+                    "action"?: Database["public"]['Enums']["audit_action"],"changed_by"?: string | null,"context"?: string,"created_at"?: string,"id"?: never,"new_data"?: Json | null,"old_data"?: Json | null,"organization_id"?: string | null,"record_id"?: string,"table_name"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "audit_logs_changed_by_fkey"
+      columns: ["changed_by"]
+isOneToOne: false
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "audit_logs_organization_id_fkey"
+      columns: ["organization_id"]
+isOneToOne: false
+      referencedRelation: "organizations"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"bug_reports": {
+                  Row: {
+                    "context": NonNullable<Json>,"created_at": string,"description": string,"details": string | null,"filed_at": string | null,"filing_error": string | null,"github_issue_number": number | null,"id": string,"user_id": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "context"?: NonNullable<Json>,"created_at"?: string,"description": string,"details"?: string | null,"filed_at"?: string | null,"filing_error"?: string | null,"github_issue_number"?: number | null,"id"?: string,"user_id"?: string | null
+                  }
+                  Update: {
+                    "context"?: NonNullable<Json>,"created_at"?: string,"description"?: string,"details"?: string | null,"filed_at"?: string | null,"filing_error"?: string | null,"github_issue_number"?: number | null,"id"?: string,"user_id"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "bug_reports_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"checkout_attempts": {
+                  Row: {
+                    "checkout_url": string | null,"chip_purchase_id": string | null,"created_at": string,"currency": string,"due_at": string,"id": string,"paid_at": string | null,"payer_user_id": string | null,"payment_method": string | null,"status": Database["public"]['Enums']["payment_status"],"total_gross_cents": number,"tournament_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "checkout_url"?: string | null,"chip_purchase_id"?: string | null,"created_at"?: string,"currency"?: string,"due_at": string,"id"?: string,"paid_at"?: string | null,"payer_user_id"?: string | null,"payment_method"?: string | null,"status"?: Database["public"]['Enums']["payment_status"],"total_gross_cents": number,"tournament_id": string
+                  }
+                  Update: {
+                    "checkout_url"?: string | null,"chip_purchase_id"?: string | null,"created_at"?: string,"currency"?: string,"due_at"?: string,"id"?: string,"paid_at"?: string | null,"payer_user_id"?: string | null,"payment_method"?: string | null,"status"?: Database["public"]['Enums']["payment_status"],"total_gross_cents"?: number,"tournament_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "checkout_attempts_payer_user_id_fkey"
+      columns: ["payer_user_id"]
+isOneToOne: false
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "checkout_attempts_tournament_id_fkey"
+      columns: ["tournament_id"]
+isOneToOne: false
+      referencedRelation: "tournaments"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"commission_rates": {
+                  Row: {
+                    "cancelled_at": string | null,"cancelled_by": string | null,"created_at": string,"created_by": string | null,"effective_at": string,"id": string,"rate": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "cancelled_at"?: string | null,"cancelled_by"?: string | null,"created_at"?: string,"created_by"?: string | null,"effective_at": string,"id"?: string,"rate": number
+                  }
+                  Update: {
+                    "cancelled_at"?: string | null,"cancelled_by"?: string | null,"created_at"?: string,"created_by"?: string | null,"effective_at"?: string,"id"?: string,"rate"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "commission_rates_cancelled_by_fkey"
+      columns: ["cancelled_by"]
+isOneToOne: false
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "commission_rates_created_by_fkey"
+      columns: ["created_by"]
+isOneToOne: false
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"guardianship_age_out_notices": {
+                  Row: {
+                    "guardianship_id": string,"sent_at": string,"stage": Database["public"]['Enums']["guardianship_age_out_stage"]
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "guardianship_id": string,"sent_at"?: string,"stage": Database["public"]['Enums']["guardianship_age_out_stage"]
+                  }
+                  Update: {
+                    "guardianship_id"?: string,"sent_at"?: string,"stage"?: Database["public"]['Enums']["guardianship_age_out_stage"]
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "guardianship_age_out_notices_guardianship_id_fkey"
+      columns: ["guardianship_id"]
+isOneToOne: false
+      referencedRelation: "guardianships"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"guardianships": {
+                  Row: {
+                    "authorisation_method": Database["public"]['Enums']["guardianship_authorisation_method"] | null,"basis": Database["public"]['Enums']["guardianship_basis"],"created_at": string,"dependent_user_id": string,"guardian_user_id": string,"id": string,"relationship": Database["public"]['Enums']["guardianship_relationship"],"revoked_at": string | null,"status": Database["public"]['Enums']["guardianship_status"],"terms_accepted_at": string,"terms_version": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "authorisation_method"?: Database["public"]['Enums']["guardianship_authorisation_method"] | null,"basis": Database["public"]['Enums']["guardianship_basis"],"created_at"?: string,"dependent_user_id": string,"guardian_user_id": string,"id"?: string,"relationship": Database["public"]['Enums']["guardianship_relationship"],"revoked_at"?: string | null,"status"?: Database["public"]['Enums']["guardianship_status"],"terms_accepted_at": string,"terms_version": string
+                  }
+                  Update: {
+                    "authorisation_method"?: Database["public"]['Enums']["guardianship_authorisation_method"] | null,"basis"?: Database["public"]['Enums']["guardianship_basis"],"created_at"?: string,"dependent_user_id"?: string,"guardian_user_id"?: string,"id"?: string,"relationship"?: Database["public"]['Enums']["guardianship_relationship"],"revoked_at"?: string | null,"status"?: Database["public"]['Enums']["guardianship_status"],"terms_accepted_at"?: string,"terms_version"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "guardianships_dependent_user_id_fkey"
+      columns: ["dependent_user_id"]
+isOneToOne: false
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "guardianships_guardian_user_id_fkey"
+      columns: ["guardian_user_id"]
+isOneToOne: false
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"helper_invitations": {
+                  Row: {
+                    "created_at": string,"email": string,"expires_at": string,"guardianship_id": string | null,"id": string,"player_user_id": string,"relationship": Database["public"]['Enums']["guardianship_relationship"],"responded_at": string | null,"responded_by": string | null,"status": Database["public"]['Enums']["invitation_status"],"token_hash": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"email": string,"expires_at": string,"guardianship_id"?: string | null,"id"?: string,"player_user_id": string,"relationship": Database["public"]['Enums']["guardianship_relationship"],"responded_at"?: string | null,"responded_by"?: string | null,"status"?: Database["public"]['Enums']["invitation_status"],"token_hash": string
+                  }
+                  Update: {
+                    "created_at"?: string,"email"?: string,"expires_at"?: string,"guardianship_id"?: string | null,"id"?: string,"player_user_id"?: string,"relationship"?: Database["public"]['Enums']["guardianship_relationship"],"responded_at"?: string | null,"responded_by"?: string | null,"status"?: Database["public"]['Enums']["invitation_status"],"token_hash"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "helper_invitations_guardianship_id_fkey"
+      columns: ["guardianship_id"]
+isOneToOne: false
+      referencedRelation: "guardianships"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "helper_invitations_player_user_id_fkey"
+      columns: ["player_user_id"]
+isOneToOne: false
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "helper_invitations_responded_by_fkey"
+      columns: ["responded_by"]
+isOneToOne: false
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"organization_application_events": {
+                  Row: {
+                    "actor_id": string | null,"created_at": string,"event": Database["public"]['Enums']["org_application_event"],"id": string,"organization_id": string,"reason": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "actor_id"?: string | null,"created_at"?: string,"event": Database["public"]['Enums']["org_application_event"],"id"?: string,"organization_id": string,"reason"?: string | null
+                  }
+                  Update: {
+                    "actor_id"?: string | null,"created_at"?: string,"event"?: Database["public"]['Enums']["org_application_event"],"id"?: string,"organization_id"?: string,"reason"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "organization_application_events_actor_id_fkey"
+      columns: ["actor_id"]
+isOneToOne: false
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "organization_application_events_organization_id_fkey"
+      columns: ["organization_id"]
+isOneToOne: false
+      referencedRelation: "organizations"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"organization_bank_accounts": {
+                  Row: {
+                    "account_holder": string,"account_number": string,"bank_code": string,"bank_holder_name": string | null,"bank_name": string,"chip_bank_account_id": number | null,"created_at": string,"created_by": string | null,"id": string,"is_active": boolean,"name_review_note": string | null,"name_reviewed_at": string | null,"name_reviewed_by": string | null,"organization_id": string,"rejection_reason": string | null,"status": Database["public"]['Enums']["bank_account_status"],"updated_at": string,"verified_at": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "account_holder": string,"account_number": string,"bank_code": string,"bank_holder_name"?: string | null,"bank_name": string,"chip_bank_account_id"?: number | null,"created_at"?: string,"created_by"?: string | null,"id"?: string,"is_active"?: boolean,"name_review_note"?: string | null,"name_reviewed_at"?: string | null,"name_reviewed_by"?: string | null,"organization_id": string,"rejection_reason"?: string | null,"status"?: Database["public"]['Enums']["bank_account_status"],"updated_at"?: string,"verified_at"?: string | null
+                  }
+                  Update: {
+                    "account_holder"?: string,"account_number"?: string,"bank_code"?: string,"bank_holder_name"?: string | null,"bank_name"?: string,"chip_bank_account_id"?: number | null,"created_at"?: string,"created_by"?: string | null,"id"?: string,"is_active"?: boolean,"name_review_note"?: string | null,"name_reviewed_at"?: string | null,"name_reviewed_by"?: string | null,"organization_id"?: string,"rejection_reason"?: string | null,"status"?: Database["public"]['Enums']["bank_account_status"],"updated_at"?: string,"verified_at"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "organization_bank_accounts_created_by_fkey"
+      columns: ["created_by"]
+isOneToOne: false
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "organization_bank_accounts_name_reviewed_by_fkey"
+      columns: ["name_reviewed_by"]
+isOneToOne: false
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "organization_bank_accounts_organization_id_fkey"
+      columns: ["organization_id"]
+isOneToOne: false
+      referencedRelation: "organizations"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"organization_documents": {
+                  Row: {
+                    "created_at": string,"doc_type": Database["public"]['Enums']["org_document_type"],"id": string,"organization_id": string,"original_filename": string | null,"storage_path": string,"uploaded_by": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"doc_type": Database["public"]['Enums']["org_document_type"],"id"?: string,"organization_id": string,"original_filename"?: string | null,"storage_path": string,"uploaded_by"?: string | null
+                  }
+                  Update: {
+                    "created_at"?: string,"doc_type"?: Database["public"]['Enums']["org_document_type"],"id"?: string,"organization_id"?: string,"original_filename"?: string | null,"storage_path"?: string,"uploaded_by"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "organization_documents_organization_id_fkey"
+      columns: ["organization_id"]
+isOneToOne: false
+      referencedRelation: "organizations"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "organization_documents_uploaded_by_fkey"
+      columns: ["uploaded_by"]
+isOneToOne: false
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"organization_invitations": {
+                  Row: {
+                    "created_at": string,"email": string,"expires_at": string,"id": string,"invited_by": string | null,"organization_id": string,"responded_at": string | null,"responded_by": string | null,"role_id": number,"status": Database["public"]['Enums']["invitation_status"],"token_hash": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"email": string,"expires_at": string,"id"?: string,"invited_by"?: string | null,"organization_id": string,"responded_at"?: string | null,"responded_by"?: string | null,"role_id": number,"status"?: Database["public"]['Enums']["invitation_status"],"token_hash": string
+                  }
+                  Update: {
+                    "created_at"?: string,"email"?: string,"expires_at"?: string,"id"?: string,"invited_by"?: string | null,"organization_id"?: string,"responded_at"?: string | null,"responded_by"?: string | null,"role_id"?: number,"status"?: Database["public"]['Enums']["invitation_status"],"token_hash"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "organization_invitations_invited_by_fkey"
+      columns: ["invited_by"]
+isOneToOne: false
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "organization_invitations_organization_id_fkey"
+      columns: ["organization_id"]
+isOneToOne: false
+      referencedRelation: "organizations"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "organization_invitations_responded_by_fkey"
+      columns: ["responded_by"]
+isOneToOne: false
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "organization_invitations_role_id_fkey"
+      columns: ["role_id"]
+isOneToOne: false
+      referencedRelation: "roles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"organization_memberships": {
+                  Row: {
+                    "joined_at": string,"organization_id": string,"role_id": number,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "joined_at"?: string,"organization_id": string,"role_id": number,"user_id": string
+                  }
+                  Update: {
+                    "joined_at"?: string,"organization_id"?: string,"role_id"?: number,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "organization_memberships_organization_id_fkey"
+      columns: ["organization_id"]
+isOneToOne: false
+      referencedRelation: "organizations"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "organization_memberships_role_id_fkey"
+      columns: ["role_id"]
+isOneToOne: false
+      referencedRelation: "roles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "organization_memberships_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"organization_registered_names": {
+                  Row: {
+                    "created_at": string,"organization_id": string,"registered_name": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"organization_id": string,"registered_name": string,"updated_at"?: string
+                  }
+                  Update: {
+                    "created_at"?: string,"organization_id"?: string,"registered_name"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "organization_registered_names_organization_id_fkey"
+      columns: ["organization_id"]
+isOneToOne: true
+      referencedRelation: "organizations"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"organizations": {
+                  Row: {
+                    "agreement_accepted_at": string | null,"agreement_accepted_by": string | null,"agreement_version": string | null,"approval_status": Database["public"]['Enums']["approval_status"],"avatar_url": string | null,"created_at": string,"created_by": string | null,"deleted_at": string | null,"description": string | null,"email": string | null,"entity_type": Database["public"]['Enums']["org_entity_type"] | null,"id": string,"links": Json | null,"name": string,"past_tournament_refs": string | null,"phone": string | null,"registration_number": string | null,"rejection_reason": string | null,"reviewed_at": string | null,"reviewed_by": string | null,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "agreement_accepted_at"?: string | null,"agreement_accepted_by"?: string | null,"agreement_version"?: string | null,"approval_status"?: Database["public"]['Enums']["approval_status"],"avatar_url"?: string | null,"created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"description"?: string | null,"email"?: string | null,"entity_type"?: Database["public"]['Enums']["org_entity_type"] | null,"id"?: string,"links"?: Json | null,"name": string,"past_tournament_refs"?: string | null,"phone"?: string | null,"registration_number"?: string | null,"rejection_reason"?: string | null,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"updated_at"?: string
+                  }
+                  Update: {
+                    "agreement_accepted_at"?: string | null,"agreement_accepted_by"?: string | null,"agreement_version"?: string | null,"approval_status"?: Database["public"]['Enums']["approval_status"],"avatar_url"?: string | null,"created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"description"?: string | null,"email"?: string | null,"entity_type"?: Database["public"]['Enums']["org_entity_type"] | null,"id"?: string,"links"?: Json | null,"name"?: string,"past_tournament_refs"?: string | null,"phone"?: string | null,"registration_number"?: string | null,"rejection_reason"?: string | null,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "organizations_agreement_accepted_by_fkey"
+      columns: ["agreement_accepted_by"]
+isOneToOne: false
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "organizations_created_by_fkey"
+      columns: ["created_by"]
+isOneToOne: false
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "organizations_reviewed_by_fkey"
+      columns: ["reviewed_by"]
+isOneToOne: false
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"payments": {
+                  Row: {
+                    "checkout_attempt_id": string | null,"checkout_url": string | null,"chip_transaction_id": string | null,"created_at": string,"currency": string,"fee_tier": string | null,"gross_amount_cents": number,"id": string,"net_amount_cents": number,"organization_id": string | null,"paid_at": string | null,"payment_method": string | null,"platform_fee_cents": number,"registration_id": string | null,"status": Database["public"]['Enums']["payment_status"],"tournament_id": string,"type": Database["public"]['Enums']["payment_type"],"user_id": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "checkout_attempt_id"?: string | null,"checkout_url"?: string | null,"chip_transaction_id"?: string | null,"created_at"?: string,"currency"?: string,"fee_tier"?: string | null,"gross_amount_cents": number,"id"?: string,"net_amount_cents": number,"organization_id"?: string | null,"paid_at"?: string | null,"payment_method"?: string | null,"platform_fee_cents"?: number,"registration_id"?: string | null,"status"?: Database["public"]['Enums']["payment_status"],"tournament_id": string,"type": Database["public"]['Enums']["payment_type"],"user_id"?: string | null
+                  }
+                  Update: {
+                    "checkout_attempt_id"?: string | null,"checkout_url"?: string | null,"chip_transaction_id"?: string | null,"created_at"?: string,"currency"?: string,"fee_tier"?: string | null,"gross_amount_cents"?: number,"id"?: string,"net_amount_cents"?: number,"organization_id"?: string | null,"paid_at"?: string | null,"payment_method"?: string | null,"platform_fee_cents"?: number,"registration_id"?: string | null,"status"?: Database["public"]['Enums']["payment_status"],"tournament_id"?: string,"type"?: Database["public"]['Enums']["payment_type"],"user_id"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "payments_checkout_attempt_id_fkey"
+      columns: ["checkout_attempt_id"]
+isOneToOne: false
+      referencedRelation: "checkout_attempts"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "payments_organization_id_fkey"
+      columns: ["organization_id"]
+isOneToOne: false
+      referencedRelation: "organizations"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "payments_registration_id_fkey"
+      columns: ["registration_id"]
+isOneToOne: false
+      referencedRelation: "registrations"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "payments_tournament_id_fkey"
+      columns: ["tournament_id"]
+isOneToOne: false
+      referencedRelation: "tournaments"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "payments_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"payouts": {
+                  Row: {
+                    "amount_cents": number,"approval": Database["public"]['Enums']["approval_status"],"bank_account_id": string | null,"chip_receipt_url": string | null,"chip_send_instruction_id": number | null,"chip_send_limit_id": number | null,"created_at": string,"failure_reason": string | null,"id": string,"kind": Database["public"]['Enums']["payout_kind"],"organization_id": string,"payment_id": string | null,"processed_at": string | null,"reason": string | null,"recipient_organization_id": string,"rejection_reason": string | null,"request_seq": number | null,"requested_at": string,"requested_by": string | null,"reviewed_at": string | null,"reviewed_by": string | null,"settled_amount_cents": number | null,"status": Database["public"]['Enums']["payout_status"],"superseded_by": string | null,"tournament_id": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "amount_cents": number,"approval"?: Database["public"]['Enums']["approval_status"],"bank_account_id"?: string | null,"chip_receipt_url"?: string | null,"chip_send_instruction_id"?: number | null,"chip_send_limit_id"?: number | null,"created_at"?: string,"failure_reason"?: string | null,"id"?: string,"kind": Database["public"]['Enums']["payout_kind"],"organization_id": string,"payment_id"?: string | null,"processed_at"?: string | null,"reason"?: string | null,"recipient_organization_id": string,"rejection_reason"?: string | null,"request_seq"?: number | null,"requested_at"?: string,"requested_by"?: string | null,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"settled_amount_cents"?: number | null,"status"?: Database["public"]['Enums']["payout_status"],"superseded_by"?: string | null,"tournament_id": string,"updated_at"?: string
+                  }
+                  Update: {
+                    "amount_cents"?: number,"approval"?: Database["public"]['Enums']["approval_status"],"bank_account_id"?: string | null,"chip_receipt_url"?: string | null,"chip_send_instruction_id"?: number | null,"chip_send_limit_id"?: number | null,"created_at"?: string,"failure_reason"?: string | null,"id"?: string,"kind"?: Database["public"]['Enums']["payout_kind"],"organization_id"?: string,"payment_id"?: string | null,"processed_at"?: string | null,"reason"?: string | null,"recipient_organization_id"?: string,"rejection_reason"?: string | null,"request_seq"?: number | null,"requested_at"?: string,"requested_by"?: string | null,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"settled_amount_cents"?: number | null,"status"?: Database["public"]['Enums']["payout_status"],"superseded_by"?: string | null,"tournament_id"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "payouts_bank_account_id_fkey"
+      columns: ["bank_account_id"]
+isOneToOne: false
+      referencedRelation: "organization_bank_accounts"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "payouts_organization_id_fkey"
+      columns: ["organization_id"]
+isOneToOne: false
+      referencedRelation: "organizations"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "payouts_payment_id_fkey"
+      columns: ["payment_id"]
+isOneToOne: false
+      referencedRelation: "payments"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "payouts_recipient_organization_id_fkey"
+      columns: ["recipient_organization_id"]
+isOneToOne: false
+      referencedRelation: "organizations"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "payouts_requested_by_fkey"
+      columns: ["requested_by"]
+isOneToOne: false
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "payouts_reviewed_by_fkey"
+      columns: ["reviewed_by"]
+isOneToOne: false
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "payouts_superseded_by_fkey"
+      columns: ["superseded_by"]
+isOneToOne: false
+      referencedRelation: "payouts"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "payouts_tournament_id_fkey"
+      columns: ["tournament_id"]
+isOneToOne: false
+      referencedRelation: "tournaments"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"permissions": {
+                  Row: {
+                    "id": number,"key": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "id"?: never,"key": string
+                  }
+                  Update: {
+                    "id"?: never,"key"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"player_bank_accounts": {
+                  Row: {
+                    "account_holder": string,"account_number": string,"bank_code": string,"bank_holder_name": string | null,"bank_name": string,"chip_bank_account_id": number | null,"created_at": string,"entered_by": string | null,"id": string,"is_active": boolean,"name_review_note": string | null,"name_reviewed_at": string | null,"name_reviewed_by": string | null,"redacted_at": string | null,"rejection_reason": string | null,"status": Database["public"]['Enums']["bank_account_status"],"updated_at": string,"user_id": string,"verified_at": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "account_holder": string,"account_number": string,"bank_code": string,"bank_holder_name"?: string | null,"bank_name": string,"chip_bank_account_id"?: number | null,"created_at"?: string,"entered_by"?: string | null,"id"?: string,"is_active"?: boolean,"name_review_note"?: string | null,"name_reviewed_at"?: string | null,"name_reviewed_by"?: string | null,"redacted_at"?: string | null,"rejection_reason"?: string | null,"status"?: Database["public"]['Enums']["bank_account_status"],"updated_at"?: string,"user_id": string,"verified_at"?: string | null
+                  }
+                  Update: {
+                    "account_holder"?: string,"account_number"?: string,"bank_code"?: string,"bank_holder_name"?: string | null,"bank_name"?: string,"chip_bank_account_id"?: number | null,"created_at"?: string,"entered_by"?: string | null,"id"?: string,"is_active"?: boolean,"name_review_note"?: string | null,"name_reviewed_at"?: string | null,"name_reviewed_by"?: string | null,"redacted_at"?: string | null,"rejection_reason"?: string | null,"status"?: Database["public"]['Enums']["bank_account_status"],"updated_at"?: string,"user_id"?: string,"verified_at"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "player_bank_accounts_entered_by_fkey"
+      columns: ["entered_by"]
+isOneToOne: false
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "player_bank_accounts_name_reviewed_by_fkey"
+      columns: ["name_reviewed_by"]
+isOneToOne: false
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "player_bank_accounts_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"player_profiles": {
+                  Row: {
+                    "created_at": string,"date_of_birth": string | null,"fide_id": number | null,"fide_name_verified": boolean | null,"fide_rating": Json | null,"fide_rating_synced_at": string | null,"fide_verified_name": string | null,"gender": Database["public"]['Enums']["gender"] | null,"mcf_id": number | null,"national_rating": number | null,"nationality": string | null,"oku_document_path": string | null,"oku_rejection_reason": string | null,"oku_reviewed_at": string | null,"oku_reviewed_by": string | null,"oku_status": Database["public"]['Enums']["oku_status"],"title": Database["public"]['Enums']["chess_title"] | null,"updated_at": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"date_of_birth"?: string | null,"fide_id"?: number | null,"fide_name_verified"?: boolean | null,"fide_rating"?: Json | null,"fide_rating_synced_at"?: string | null,"fide_verified_name"?: string | null,"gender"?: Database["public"]['Enums']["gender"] | null,"mcf_id"?: number | null,"national_rating"?: number | null,"nationality"?: string | null,"oku_document_path"?: string | null,"oku_rejection_reason"?: string | null,"oku_reviewed_at"?: string | null,"oku_reviewed_by"?: string | null,"oku_status"?: Database["public"]['Enums']["oku_status"],"title"?: Database["public"]['Enums']["chess_title"] | null,"updated_at"?: string,"user_id": string
+                  }
+                  Update: {
+                    "created_at"?: string,"date_of_birth"?: string | null,"fide_id"?: number | null,"fide_name_verified"?: boolean | null,"fide_rating"?: Json | null,"fide_rating_synced_at"?: string | null,"fide_verified_name"?: string | null,"gender"?: Database["public"]['Enums']["gender"] | null,"mcf_id"?: number | null,"national_rating"?: number | null,"nationality"?: string | null,"oku_document_path"?: string | null,"oku_rejection_reason"?: string | null,"oku_reviewed_at"?: string | null,"oku_reviewed_by"?: string | null,"oku_status"?: Database["public"]['Enums']["oku_status"],"title"?: Database["public"]['Enums']["chess_title"] | null,"updated_at"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "player_profiles_oku_reviewed_by_fkey"
+      columns: ["oku_reviewed_by"]
+isOneToOne: false
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "player_profiles_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: true
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"prize_awards": {
+                  Row: {
+                    "amount_cents": number,"approval": Database["public"]['Enums']["approval_status"],"bank_account_id": string | null,"category": string,"chip_receipt_url": string | null,"chip_send_instruction_id": number | null,"chip_send_limit_id": number | null,"created_at": string,"entered_at": string,"entered_by": string | null,"failure_reason": string | null,"id": string,"organization_id": string,"payee_reason": Database["public"]['Enums']["prize_payee_reason"] | null,"payee_user_id": string | null,"payment_id": string | null,"place": string | null,"processed_at": string | null,"rejection_reason": string | null,"reviewed_at": string | null,"reviewed_by": string | null,"settled_amount_cents": number | null,"status": Database["public"]['Enums']["payout_status"],"tournament_id": string,"updated_at": string,"user_id": string | null,"withdrawn_at": string | null,"withdrawn_by": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "amount_cents": number,"approval"?: Database["public"]['Enums']["approval_status"],"bank_account_id"?: string | null,"category": string,"chip_receipt_url"?: string | null,"chip_send_instruction_id"?: number | null,"chip_send_limit_id"?: number | null,"created_at"?: string,"entered_at"?: string,"entered_by"?: string | null,"failure_reason"?: string | null,"id"?: string,"organization_id": string,"payee_reason"?: Database["public"]['Enums']["prize_payee_reason"] | null,"payee_user_id"?: string | null,"payment_id"?: string | null,"place"?: string | null,"processed_at"?: string | null,"rejection_reason"?: string | null,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"settled_amount_cents"?: number | null,"status"?: Database["public"]['Enums']["payout_status"],"tournament_id": string,"updated_at"?: string,"user_id"?: string | null,"withdrawn_at"?: string | null,"withdrawn_by"?: string | null
+                  }
+                  Update: {
+                    "amount_cents"?: number,"approval"?: Database["public"]['Enums']["approval_status"],"bank_account_id"?: string | null,"category"?: string,"chip_receipt_url"?: string | null,"chip_send_instruction_id"?: number | null,"chip_send_limit_id"?: number | null,"created_at"?: string,"entered_at"?: string,"entered_by"?: string | null,"failure_reason"?: string | null,"id"?: string,"organization_id"?: string,"payee_reason"?: Database["public"]['Enums']["prize_payee_reason"] | null,"payee_user_id"?: string | null,"payment_id"?: string | null,"place"?: string | null,"processed_at"?: string | null,"rejection_reason"?: string | null,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"settled_amount_cents"?: number | null,"status"?: Database["public"]['Enums']["payout_status"],"tournament_id"?: string,"updated_at"?: string,"user_id"?: string | null,"withdrawn_at"?: string | null,"withdrawn_by"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "prize_awards_bank_account_id_fkey"
+      columns: ["bank_account_id"]
+isOneToOne: false
+      referencedRelation: "player_bank_accounts"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "prize_awards_entered_by_fkey"
+      columns: ["entered_by"]
+isOneToOne: false
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "prize_awards_organization_id_fkey"
+      columns: ["organization_id"]
+isOneToOne: false
+      referencedRelation: "organizations"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "prize_awards_payee_user_id_fkey"
+      columns: ["payee_user_id"]
+isOneToOne: false
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "prize_awards_payment_id_fkey"
+      columns: ["payment_id"]
+isOneToOne: false
+      referencedRelation: "payments"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "prize_awards_reviewed_by_fkey"
+      columns: ["reviewed_by"]
+isOneToOne: false
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "prize_awards_tournament_id_fkey"
+      columns: ["tournament_id"]
+isOneToOne: false
+      referencedRelation: "tournaments"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "prize_awards_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "prize_awards_withdrawn_by_fkey"
+      columns: ["withdrawn_by"]
+isOneToOne: false
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"prize_funder_contacts": {
+                  Row: {
+                    "created_at": string,"funder_email": string,"funder_name": string,"id": string,"tournament_id": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"funder_email": string,"funder_name": string,"id"?: string,"tournament_id": string,"updated_at"?: string
+                  }
+                  Update: {
+                    "created_at"?: string,"funder_email"?: string,"funder_name"?: string,"id"?: string,"tournament_id"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "prize_funder_contacts_tournament_id_fkey"
+      columns: ["tournament_id"]
+isOneToOne: false
+      referencedRelation: "tournaments"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"prize_fundings": {
+                  Row: {
+                    "amount_cents": number,"cancelled_at": string | null,"checkout_url": string | null,"chip_transaction_id": string | null,"created_at": string,"created_by": string | null,"funder_email": string,"funder_name": string,"id": string,"paid_at": string | null,"payment_id": string | null,"payment_method": string | null,"status": Database["public"]['Enums']["payment_status"],"tournament_id": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "amount_cents": number,"cancelled_at"?: string | null,"checkout_url"?: string | null,"chip_transaction_id"?: string | null,"created_at"?: string,"created_by"?: string | null,"funder_email": string,"funder_name": string,"id"?: string,"paid_at"?: string | null,"payment_id"?: string | null,"payment_method"?: string | null,"status"?: Database["public"]['Enums']["payment_status"],"tournament_id": string,"updated_at"?: string
+                  }
+                  Update: {
+                    "amount_cents"?: number,"cancelled_at"?: string | null,"checkout_url"?: string | null,"chip_transaction_id"?: string | null,"created_at"?: string,"created_by"?: string | null,"funder_email"?: string,"funder_name"?: string,"id"?: string,"paid_at"?: string | null,"payment_id"?: string | null,"payment_method"?: string | null,"status"?: Database["public"]['Enums']["payment_status"],"tournament_id"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "prize_fundings_created_by_fkey"
+      columns: ["created_by"]
+isOneToOne: false
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "prize_fundings_payment_id_fkey"
+      columns: ["payment_id"]
+isOneToOne: false
+      referencedRelation: "payments"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "prize_fundings_tournament_id_fkey"
+      columns: ["tournament_id"]
+isOneToOne: false
+      referencedRelation: "tournaments"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"refunds": {
+                  Row: {
+                    "chip_refund_id": string | null,"failed_at": string | null,"id": string,"last_fired_at": string | null,"processed_at": string | null,"reason": string,"refund_amount_cents": number,"registration_id": string,"requested_at": string,"requested_by": string | null,"reviewed_at": string | null,"reviewed_by": string | null,"status": Database["public"]['Enums']["refund_status"]
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "chip_refund_id"?: string | null,"failed_at"?: string | null,"id"?: string,"last_fired_at"?: string | null,"processed_at"?: string | null,"reason": string,"refund_amount_cents": number,"registration_id": string,"requested_at"?: string,"requested_by"?: string | null,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"status"?: Database["public"]['Enums']["refund_status"]
+                  }
+                  Update: {
+                    "chip_refund_id"?: string | null,"failed_at"?: string | null,"id"?: string,"last_fired_at"?: string | null,"processed_at"?: string | null,"reason"?: string,"refund_amount_cents"?: number,"registration_id"?: string,"requested_at"?: string,"requested_by"?: string | null,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"status"?: Database["public"]['Enums']["refund_status"]
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "refunds_registration_id_fkey"
+      columns: ["registration_id"]
+isOneToOne: false
+      referencedRelation: "registrations"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "refunds_requested_by_fkey"
+      columns: ["requested_by"]
+isOneToOne: false
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "refunds_reviewed_by_fkey"
+      columns: ["reviewed_by"]
+isOneToOne: false
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"registrations": {
+                  Row: {
+                    "cancellation_reason": string | null,"cancelled_at": string | null,"confirmed_at": string | null,"current_payment_id": string | null,"fee_tier": string,"id": string,"registered_at": string,"registered_by": string | null,"status": Database["public"]['Enums']["registration_status"],"tournament_id": string,"user_id": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "cancellation_reason"?: string | null,"cancelled_at"?: string | null,"confirmed_at"?: string | null,"current_payment_id"?: string | null,"fee_tier": string,"id"?: string,"registered_at"?: string,"registered_by"?: string | null,"status"?: Database["public"]['Enums']["registration_status"],"tournament_id": string,"user_id"?: string | null
+                  }
+                  Update: {
+                    "cancellation_reason"?: string | null,"cancelled_at"?: string | null,"confirmed_at"?: string | null,"current_payment_id"?: string | null,"fee_tier"?: string,"id"?: string,"registered_at"?: string,"registered_by"?: string | null,"status"?: Database["public"]['Enums']["registration_status"],"tournament_id"?: string,"user_id"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "registrations_current_payment_id_fkey"
+      columns: ["current_payment_id"]
+isOneToOne: false
+      referencedRelation: "payments"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "registrations_registered_by_fkey"
+      columns: ["registered_by"]
+isOneToOne: false
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "registrations_tournament_id_fkey"
+      columns: ["tournament_id"]
+isOneToOne: false
+      referencedRelation: "tournaments"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "registrations_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"role_permissions": {
+                  Row: {
+                    "permission_id": number,"role_id": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "permission_id": number,"role_id": number
+                  }
+                  Update: {
+                    "permission_id"?: number,"role_id"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "role_permissions_permission_id_fkey"
+      columns: ["permission_id"]
+isOneToOne: false
+      referencedRelation: "permissions"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "role_permissions_role_id_fkey"
+      columns: ["role_id"]
+isOneToOne: false
+      referencedRelation: "roles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"roles": {
+                  Row: {
+                    "id": number,"name": string,"scope": Database["public"]['Enums']["role_scope"]
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "id"?: never,"name": string,"scope": Database["public"]['Enums']["role_scope"]
+                  }
+                  Update: {
+                    "id"?: never,"name"?: string,"scope"?: Database["public"]['Enums']["role_scope"]
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"sensitive_data_consents": {
+                  Row: {
+                    "category": Database["public"]['Enums']["sensitive_data_category"],"created_at": string,"granted": boolean,"granted_by": string | null,"id": number,"on_behalf_basis": Database["public"]['Enums']["guardianship_basis"] | null,"user_id": string,"version": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "category": Database["public"]['Enums']["sensitive_data_category"],"created_at"?: string,"granted": boolean,"granted_by"?: string | null,"id"?: never,"on_behalf_basis"?: Database["public"]['Enums']["guardianship_basis"] | null,"user_id": string,"version"?: string | null
+                  }
+                  Update: {
+                    "category"?: Database["public"]['Enums']["sensitive_data_category"],"created_at"?: string,"granted"?: boolean,"granted_by"?: string | null,"id"?: never,"on_behalf_basis"?: Database["public"]['Enums']["guardianship_basis"] | null,"user_id"?: string,"version"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "sensitive_data_consents_granted_by_fkey"
+      columns: ["granted_by"]
+isOneToOne: false
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "sensitive_data_consents_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"tournament_cancellation_requests": {
+                  Row: {
+                    "created_at": string,"id": string,"reason": string,"rejection_reason": string | null,"requested_by": string | null,"reviewed_at": string | null,"reviewed_by": string | null,"status": Database["public"]['Enums']["approval_status"],"tournament_id": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"id"?: string,"reason": string,"rejection_reason"?: string | null,"requested_by"?: string | null,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"status"?: Database["public"]['Enums']["approval_status"],"tournament_id": string,"updated_at"?: string
+                  }
+                  Update: {
+                    "created_at"?: string,"id"?: string,"reason"?: string,"rejection_reason"?: string | null,"requested_by"?: string | null,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"status"?: Database["public"]['Enums']["approval_status"],"tournament_id"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "tournament_cancellation_requests_requested_by_fkey"
+      columns: ["requested_by"]
+isOneToOne: false
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "tournament_cancellation_requests_reviewed_by_fkey"
+      columns: ["reviewed_by"]
+isOneToOne: false
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "tournament_cancellation_requests_tournament_id_fkey"
+      columns: ["tournament_id"]
+isOneToOne: false
+      referencedRelation: "tournaments"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"tournaments": {
+                  Row: {
+                    "beneficiary_accepted_at": string | null,"beneficiary_organization_id": string | null,"commission_rate": number | null,"created_at": string,"description": string | null,"end_date": string,"entry_fees": NonNullable<Json>,"format": NonNullable<Json>,"id": string,"is_fide_rated": boolean,"is_mcf_rated": boolean,"max_participants": number,"name": string,"organization_id": string | null,"prizes": Json | null,"published_at": string | null,"published_by": string | null,"registration_closed_at": string | null,"registration_deadline": string,"restrictions": Json | null,"slug": string | null,"start_date": string,"status": Database["public"]['Enums']["tournament_status"],"time_control": NonNullable<Json>,"timezone": string,"updated_at": string,"venue_address": string,"venue_country": string,"venue_name": string,"venue_state": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "beneficiary_accepted_at"?: string | null,"beneficiary_organization_id"?: string | null,"commission_rate"?: number | null,"created_at"?: string,"description"?: string | null,"end_date": string,"entry_fees": NonNullable<Json>,"format": NonNullable<Json>,"id"?: string,"is_fide_rated"?: boolean,"is_mcf_rated"?: boolean,"max_participants": number,"name": string,"organization_id"?: string | null,"prizes"?: Json | null,"published_at"?: string | null,"published_by"?: string | null,"registration_closed_at"?: string | null,"registration_deadline": string,"restrictions"?: Json | null,"slug"?: string | null,"start_date": string,"status"?: Database["public"]['Enums']["tournament_status"],"time_control": NonNullable<Json>,"timezone"?: string,"updated_at"?: string,"venue_address": string,"venue_country"?: string,"venue_name": string,"venue_state": string
+                  }
+                  Update: {
+                    "beneficiary_accepted_at"?: string | null,"beneficiary_organization_id"?: string | null,"commission_rate"?: number | null,"created_at"?: string,"description"?: string | null,"end_date"?: string,"entry_fees"?: NonNullable<Json>,"format"?: NonNullable<Json>,"id"?: string,"is_fide_rated"?: boolean,"is_mcf_rated"?: boolean,"max_participants"?: number,"name"?: string,"organization_id"?: string | null,"prizes"?: Json | null,"published_at"?: string | null,"published_by"?: string | null,"registration_closed_at"?: string | null,"registration_deadline"?: string,"restrictions"?: Json | null,"slug"?: string | null,"start_date"?: string,"status"?: Database["public"]['Enums']["tournament_status"],"time_control"?: NonNullable<Json>,"timezone"?: string,"updated_at"?: string,"venue_address"?: string,"venue_country"?: string,"venue_name"?: string,"venue_state"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "tournaments_beneficiary_organization_id_fkey"
+      columns: ["beneficiary_organization_id"]
+isOneToOne: false
+      referencedRelation: "organizations"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "tournaments_organization_id_fkey"
+      columns: ["organization_id"]
+isOneToOne: false
+      referencedRelation: "organizations"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "tournaments_published_by_fkey"
+      columns: ["published_by"]
+isOneToOne: false
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"user_global_roles": {
+                  Row: {
+                    "role_id": number,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "role_id": number,"user_id": string
+                  }
+                  Update: {
+                    "role_id"?: number,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "user_global_roles_role_id_fkey"
+      columns: ["role_id"]
+isOneToOne: false
+      referencedRelation: "roles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "user_global_roles_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"users": {
+                  Row: {
+                    "account_type": Database["public"]['Enums']["account_type"],"auth_user_id": string | null,"avatar_url": string | null,"contact_email": string | null,"created_at": string,"deleted_at": string | null,"email": string | null,"email_canonical": string | null,"first_name": string,"id": string,"is_verified": boolean,"last_name": string,"terms_accepted_at": string | null,"terms_version": string | null,"updated_at": string,"verified_at": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "account_type"?: Database["public"]['Enums']["account_type"],"auth_user_id"?: string | null,"avatar_url"?: string | null,"contact_email"?: string | null,"created_at"?: string,"deleted_at"?: string | null,"email"?: string | null,"email_canonical"?: string | null,"first_name": string,"id"?: string,"is_verified"?: boolean,"last_name": string,"terms_accepted_at"?: string | null,"terms_version"?: string | null,"updated_at"?: string,"verified_at"?: string | null
+                  }
+                  Update: {
+                    "account_type"?: Database["public"]['Enums']["account_type"],"auth_user_id"?: string | null,"avatar_url"?: string | null,"contact_email"?: string | null,"created_at"?: string,"deleted_at"?: string | null,"email"?: string | null,"email_canonical"?: string | null,"first_name"?: string,"id"?: string,"is_verified"?: boolean,"last_name"?: string,"terms_accepted_at"?: string | null,"terms_version"?: string | null,"updated_at"?: string,"verified_at"?: string | null
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"waitlist": {
+                  Row: {
+                    "created_at": string,"email": string,"id": string,"user_type": Database["public"]['Enums']["waitlist_user_type"]
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"email": string,"id"?: string,"user_type": Database["public"]['Enums']["waitlist_user_type"]
+                  }
+                  Update: {
+                    "created_at"?: string,"email"?: string,"id"?: string,"user_type"?: Database["public"]['Enums']["waitlist_user_type"]
+                  }
+                  Relationships: [
+                    
+                  ]
+                }
+          }
+          Views: {
+            "tournament_payout_summary": {
+                  Row: {
+                    "effective_platform_fee_cents": number | null,"net_collected_cents": number | null,"net_payout_cents": number | null,"net_revenue_cents": number | null,"organization_id": string | null,"prize_pool_balance_cents": number | null,"total_payouts_cents": number | null,"total_prize_funding_cents": number | null,"total_prizes_cents": number | null,"total_refunded_cents": number | null,"total_registration_cents": number | null,"tournament_id": string
+                  }
+                  ComputedFields: never
+                  Relationships: [
+                    {
+      foreignKeyName: "payments_organization_id_fkey"
+      columns: ["organization_id"]
+isOneToOne: false
+      referencedRelation: "organizations"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "payments_tournament_id_fkey"
+      columns: ["tournament_id"]
+isOneToOne: false
+      referencedRelation: "tournaments"
+      referencedColumns: ["id"]
+    }
+                  ]
+                }
+          }
+          Functions: {
+            "accept_helper_invitation":
+{ Args: { "p_helper_user_id": string,"p_terms_version": string,"p_token_hash": string }; Returns: Json
+                           },
+"accept_organization_invitation":
+{ Args: { "p_token_hash": string,"p_user_id": string }; Returns: Json
+                           },
+"accept_organization_invitation_by_id":
+{ Args: { "p_invitation_id": string,"p_user_id": string }; Returns: Json
+                           },
+"accept_payout_nomination":
+{ Args: { "p_tournament_id": string,"p_user_id": string }; Returns: Json
+                           },
+"anonymise_jsonb_except":
+{ Args: { "p_data": Json,"p_keep": (string)[] }; Returns: Json
+                           },
+"anonymise_user_audit_logs":
+{ Args: { "p_user_id": string }; Returns: {
+              "changed_by_cleared": number,"snapshots_anonymised": number
+            }[]
+                           },
+"app_user_id":
+{ Args: Record<PropertyKey, never>; Returns: string
+                           },
+"assert_org_entity_documents":
+{ Args: { "p_doc_types": (string)[],"p_entity_type": Database["public"]['Enums']["org_entity_type"],"p_registration_number": string }; Returns: string
+                           },
+"assert_org_name_available":
+{ Args: { "p_except_org_id"?: string,"p_name": string }; Returns: undefined
+                           },
+"assert_participant_not_self_managed_minor":
+{ Args: { "p_user_id": string }; Returns: undefined
+                           },
+"assert_payer_acts_for":
+{ Args: { "p_participant_user_id": string,"p_payer_user_id": string }; Returns: undefined
+                           },
+"assert_tournament_capacity":
+{ Args: { "p_exclude_registration_id"?: string,"p_tournament_id": string }; Returns: undefined
+                           },
+"audit_log_retention":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "audited_table": string,"keep_for": string,"scope": string
+            }[]
+                           },
+"audit_logs_storage":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "estimated_rows": number,"total_bytes": number
+            }[]
+                           },
+"available_payout_cents":
+{ Args: { "p_exclude_payout_id"?: string,"p_tournament_id": string }; Returns: number
+                           },
+"available_prize_pool_cents":
+{ Args: { "p_exclude_award_id"?: string,"p_tournament_id": string }; Returns: number
+                           },
+"can_act_for":
+{ Args: { "p_user_id": string }; Returns: boolean
+                           },
+"cancel_account_claim":
+{ Args: { "p_dependent_user_id": string,"p_guardian_user_id": string }; Returns: boolean
+                           },
+"cancel_commission_change":
+{ Args: { "p_admin_id": string,"p_change_id": string }; Returns: {
+              "cancelled_at": string | null,
+"cancelled_by": string | null,
+"created_at": string,
+"created_by": string | null,
+"effective_at": string,
+"id": string,
+"rate": number
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "commission_rates"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
+"canonical_email":
+{ Args: { "p_email": string }; Returns: string
+                           },
+"claim_guardianship_age_out_notices":
+{ Args: { "p_grace_days": number,"p_notice_days": number }; Returns: {
+              "access_ends_on": string,"dependent_user_id": string,"guardian_user_id": string,"guardianship_id": string,"stage": Database["public"]['Enums']["guardianship_age_out_stage"],"turns_18_on": string
+            }[]
+                           },
+"claim_payout_send":
+{ Args: { "p_payout_id": string }; Returns: string
+                           },
+"claim_prize_award_send":
+{ Args: { "p_award_id": string }; Returns: string
+                           },
+"claim_refund_fire":
+{ Args: { "p_min_age": string,"p_refund_id": string }; Returns: Json
+                           },
+"commission_rate_at":
+{ Args: { "p_at": string }; Returns: number
+                           },
+"compute_registration_amounts":
+{ Args: { "p_amount_cents": number,"p_commission_rate": number }; Returns: Record<string, unknown>
+                           },
+"count_taken_seats":
+{ Args: { "p_exclude_registration_id"?: string,"p_tournament_id": string }; Returns: number
+                           },
+"create_account_claim":
+{ Args: { "p_dependent_user_id": string,"p_email": string,"p_guardian_user_id": string,"p_token_hash": string }; Returns: Json
+                           },
+"create_dependent":
+{ Args: { "p_basis": Database["public"]['Enums']["guardianship_basis"],"p_contact_email"?: string,"p_date_of_birth": string,"p_first_name": string,"p_gender"?: Database["public"]['Enums']["gender"],"p_guardian_user_id": string,"p_last_name": string,"p_nationality"?: string,"p_relationship": Database["public"]['Enums']["guardianship_relationship"],"p_terms_version": string }; Returns: Json
+                           },
+"create_helper_invitation":
+{ Args: { "p_email": string,"p_player_user_id": string,"p_relationship": Database["public"]['Enums']["guardianship_relationship"],"p_token_hash": string }; Returns: Json
+                           },
+"create_organization_application":
+{ Args: { "p_agreement_version": string,"p_created_by": string,"p_description"?: string,"p_documents": Json,"p_email": string,"p_entity_type": Database["public"]['Enums']["org_entity_type"],"p_links"?: Json,"p_name": string,"p_past_tournament_refs"?: string,"p_phone"?: string,"p_registered_name"?: string,"p_registration_number"?: string }; Returns: Json
+                           },
+"create_organization_invitation":
+{ Args: { "p_email": string,"p_invited_by": string,"p_org_id": string,"p_role": string,"p_token_hash": string }; Returns: Json
+                           },
+"create_registration_with_payment":
+{ Args: { "p_amount_cents": number,"p_fee_tier": string,"p_payer_user_id"?: string,"p_tournament_id": string,"p_user_id": string }; Returns: Json
+                           },
+"current_organizer_agreement_version":
+{ Args: Record<PropertyKey, never>; Returns: string
+                           },
+"declared_prize_amount_cents":
+{ Args: { "p_category": string,"p_place": string,"p_prizes": Json }; Returns: number
+                           },
+"declared_prize_funders":
+{ Args: { "p_prizes": Json }; Returns: {
+              "amount_cents": number,"funder_key": string,"funder_name": string
+            }[]
+                           },
+"declared_prize_total_cents":
+{ Args: { "p_prizes": Json }; Returns: number
+                           },
+"decline_helper_invitation":
+{ Args: { "p_token_hash": string,"p_user_id"?: string }; Returns: Json
+                           },
+"decline_organization_invitation":
+{ Args: { "p_token_hash": string,"p_user_id"?: string }; Returns: Json
+                           },
+"decline_organization_invitation_by_id":
+{ Args: { "p_invitation_id": string,"p_require_invitee"?: boolean,"p_user_id": string }; Returns: Json
+                           },
+"decline_payout_nomination":
+{ Args: { "p_tournament_id": string,"p_user_id": string }; Returns: Json
+                           },
+"early_payout_cap":
+{ Args: { "p_exclude_payout_id"?: string,"p_tournament_id": string }; Returns: {
+              "available_cents": number,"cap_cents": number,"ceiling_cents": number,"early_committed_cents": number,"live_refund_cents": number,"max_pct": number,"net_revenue_cents": number,"paid_payouts_cents": number
+            }[]
+                           },
+"early_payout_problem":
+{ Args: { "p_exclude_payout_id"?: string,"p_tournament_id": string }; Returns: string
+                           },
+"email_registered":
+{ Args: { "p_email": string }; Returns: boolean
+                           },
+"end_aged_out_minor_guardianships":
+{ Args: { "p_grace_days": number }; Returns: {
+              "dependent_user_id": string,"guardian_user_id": string,"guardianship_id": string,"turns_18_on": string
+            }[]
+                           },
+"end_helper_guardianship":
+{ Args: { "p_guardianship_id": string,"p_user_id": string }; Returns: Json
+                           },
+"enter_prize_award":
+{ Args: { "p_amount_cents": number,"p_category": string,"p_entered_by": string,"p_place": string,"p_tournament_id": string,"p_user_id": string }; Returns: string
+                           },
+"expire_stale_pending_payments":
+{ Args: { "p_registration_id"?: string,"p_tournament_id"?: string,"p_ttl": string,"p_user_id"?: string }; Returns: {
+              "registration_id": string
+            }[]
+                           },
+"get_participant_counts":
+{ Args: { "tournament_ids": (string)[] }; Returns: {
+              "count": number,"tournament_id": string
+            }[]
+                           },
+"has_global_permission":
+{ Args: { "p_permission": string,"p_user_id": string }; Returns: boolean
+                           },
+"has_org_permission":
+{ Args: { "p_org_id": string,"p_permission": string,"p_user_id": string }; Returns: boolean
+                           },
+"has_sensitive_data_consent":
+{ Args: { "p_category": Database["public"]['Enums']["sensitive_data_category"],"p_user_id": string }; Returns: boolean
+                           },
+"is_org_approved":
+{ Args: { "p_org_id": string }; Returns: boolean
+                           },
+"is_org_member":
+{ Args: { "p_org_id": string,"p_user_id": string }; Returns: boolean
+                           },
+"link_claimed_account":
+{ Args: { "p_auth_user_id": string,"p_email": string,"p_email_confirmed_at": string,"p_terms_version": string,"p_token_hash": string }; Returns: string
+                           },
+"list_admin_payout_candidates":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "available_cents": number,"block_reason": string,"end_date": string,"is_beneficiary": boolean,"organizing_organization": string,"recipient_organization": string,"recipient_organization_id": string,"recipient_problem": string,"tournament_id": string,"tournament_name": string
+            }[]
+                           },
+"list_global_permission_holders":
+{ Args: { "p_permission": string }; Returns: {
+              "email": string,"first_name": string,"user_id": string
+            }[]
+                           },
+"list_organization_payout_overview":
+{ Args: { "p_org_id": string }; Returns: {
+              "available_cents": number,"early_payout_cap_cents": number,"early_payout_problem": string,"early_requests_used": number,"is_beneficiary": boolean,"net_revenue_cents": number,"organizing_organization": string,"organizing_organization_id": string,"paid_payouts_cents": number,"recipient_organization": string,"recipient_organization_id": string,"recipient_problem": string,"tournament_id": string,"tournament_name": string,"tournament_status": Database["public"]['Enums']["tournament_status"]
+            }[]
+                           },
+"list_payable_tournaments":
+{ Args: { "p_as_of"?: string,"p_hold_days": number,"p_min_cents": number }; Returns: {
+              "available_cents": number,"end_instant": string,"recipient_organization_id": string,"tournament_id": string,"tournament_name": string
+            }[]
+                           },
+"list_pending_payout_nominations":
+{ Args: { "p_org_id": string }; Returns: {
+              "organizing_organization": string,"start_date": string,"tournament_id": string,"tournament_name": string
+            }[]
+                           },
+"list_stuck_refunds":
+{ Args: { "p_min_age": string }; Returns: {
+              "amount_cents": number,"failed_at": string,"last_fired_at": string,"original_chip_purchase_id": string,"payer_email": string,"payer_name": string,"refund_id": string,"registration_id": string,"requested_at": string,"tournament_id": string,"tournament_name": string
+            }[]
+                           },
+"list_unfired_cancellation_refunds":
+{ Args: { "p_limit": number,"p_min_age": string }; Returns: {
+              "refund_id": string,"requested_at": string,"tournament_id": string
+            }[]
+                           },
+"minor_guardianship_aged_out":
+{ Args: { "p_basis": Database["public"]['Enums']["guardianship_basis"],"p_date_of_birth": string }; Returns: boolean
+                           },
+"nominate_payout_beneficiary":
+{ Args: { "p_beneficiary_org_id": string,"p_tournament_id": string,"p_user_id": string }; Returns: Json
+                           },
+"payout_recipient_problem":
+{ Args: { "p_org_id": string }; Returns: string
+                           },
+"prize_payees":
+{ Args: { "p_winners": (string)[] }; Returns: {
+              "payee_user_id": string,"reason": Database["public"]['Enums']["prize_payee_reason"],"winner_user_id": string
+            }[]
+                           },
+"prize_pool_blocks_registration":
+{ Args: { "p_tournament_id": string }; Returns: boolean
+                           },
+"prize_pool_position":
+{ Args: { "p_tournament_id": string }; Returns: {
+              "available_cents": number,"balance_cents": number,"declared_cents": number,"distribution": string,"fully_funded": boolean,"funded_cents": number,"paid_out_cents": number,"pending_review_cents": number,"reserved_cents": number
+            }[]
+                           },
+"prune_audit_logs":
+{ Args: { "p_dry_run"?: boolean,"p_limit"?: number }; Returns: {
+              "audited_table": string,"deleted": number,"eligible": number
+            }[]
+                           },
+"queue_payout":
+{ Args: { "p_amount_cents": number,"p_kind": Database["public"]['Enums']["payout_kind"],"p_requested_by": string,"p_tournament_id": string }; Returns: string
+                           },
+"reconcile_prize_funding_requests":
+{ Args: { "p_actor"?: string,"p_tournament_id": string }; Returns: Json
+                           },
+"record_sensitive_data_consent":
+{ Args: { "p_category": Database["public"]['Enums']["sensitive_data_category"],"p_granted": boolean,"p_recorded_by"?: string,"p_user_id": string,"p_version"?: string }; Returns: boolean
+                           },
+"redact_audit_snapshot":
+{ Args: { "p_data": Json,"p_table_name": string }; Returns: Json
+                           },
+"redact_jsonb_columns":
+{ Args: { "p_cols": (string)[],"p_data": Json }; Returns: Json
+                           },
+"redact_jsonb_filenames":
+{ Args: { "p_cols": (string)[],"p_data": Json }; Returns: Json
+                           },
+"refund_fire_due":
+{ Args: { "p_last_fired_at": string,"p_min_age": string }; Returns: boolean
+                           },
+"release_funded_tournament":
+{ Args: { "p_tournament_id": string }; Returns: boolean
+                           },
+"request_early_payout":
+{ Args: { "p_amount_cents": number,"p_reason": string,"p_tournament_id": string,"p_user_id": string }; Returns: string
+                           },
+"resubmit_organization_application":
+{ Args: { "p_agreement_version": string,"p_description"?: string,"p_email": string,"p_entity_type": Database["public"]['Enums']["org_entity_type"],"p_keep_document_ids": (string)[],"p_links"?: Json,"p_name": string,"p_new_documents": Json,"p_org_id": string,"p_past_tournament_refs"?: string,"p_phone"?: string,"p_registered_name"?: string,"p_registration_number"?: string,"p_user_id": string }; Returns: Json
+                           },
+"review_bank_account_name":
+{ Args: { "p_action": string,"p_bank_account_id": string,"p_note": string,"p_reviewer_id": string }; Returns: Json
+                           },
+"review_organization_application":
+{ Args: { "p_action": string,"p_org_id": string,"p_rejection_reason": string,"p_reviewer_id": string }; Returns: Json
+                           },
+"review_payout_request":
+{ Args: { "p_action": string,"p_payout_id": string,"p_rejection_reason": string,"p_reviewer_id": string }; Returns: Json
+                           },
+"review_prize_award":
+{ Args: { "p_action": string,"p_award_id": string,"p_rejection_reason": string,"p_reviewer_id": string }; Returns: Json
+                           },
+"review_tournament_cancellation":
+{ Args: { "p_action": string,"p_rejection_reason": string,"p_request_id": string,"p_reviewer_id": string }; Returns: Json
+                           },
+"revoke_dependent":
+{ Args: { "p_dependent_user_id": string,"p_guardian_user_id": string }; Returns: Json
+                           },
+"revoke_helper_invitation":
+{ Args: { "p_invitation_id": string,"p_player_user_id": string }; Returns: Json
+                           },
+"revoke_organization_invitation":
+{ Args: { "p_invitation_id": string,"p_org_id": string,"p_user_id": string }; Returns: Json
+                           },
+"schedule_commission_change":
+{ Args: { "p_admin_id": string,"p_effective_at": string,"p_rate": number }; Returns: {
+              "cancelled_at": string | null,
+"cancelled_by": string | null,
+"created_at": string,
+"created_by": string | null,
+"effective_at": string,
+"id": string,
+"rate": number
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "commission_rates"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
+"self_managed_minor":
+{ Args: { "p_user_id": string }; Returns: boolean
+                           },
+"set_organization_bank_account":
+{ Args: { "p_account_holder": string,"p_account_number": string,"p_actor_id"?: string,"p_bank_code": string,"p_bank_name": string,"p_org_id": string }; Returns: Json
+                           },
+"set_organization_registered_name":
+{ Args: { "p_name": string,"p_org_id": string }; Returns: undefined
+                           },
+"set_player_bank_account":
+{ Args: { "p_account_holder": string,"p_account_number": string,"p_bank_code": string,"p_bank_name": string,"p_entered_by"?: string,"p_user_id": string }; Returns: Json
+                           },
+"set_prize_funder_contacts":
+{ Args: { "p_contacts": Json,"p_tournament_id": string }; Returns: number
+                           },
+"settle_bank_account_verification":
+{ Args: { "p_bank_account_id": string,"p_bank_holder_name"?: string,"p_chip_bank_account_id": number,"p_name_matched"?: boolean,"p_reason"?: string,"p_verified": boolean }; Returns: Json
+                           },
+"settle_checkout_attempt":
+{ Args: { "p_amount_cents"?: number,"p_checkout_attempt_id": string,"p_paid": boolean,"p_payment_method"?: string }; Returns: Json
+                           },
+"settle_payout":
+{ Args: { "p_amount_cents"?: number,"p_chip_send_instruction_id": number,"p_failure_reason"?: string,"p_paid": boolean,"p_payout_id": string,"p_receipt_url"?: string }; Returns: Json
+                           },
+"settle_prize_award":
+{ Args: { "p_amount_cents"?: number,"p_award_id": string,"p_chip_send_instruction_id": number,"p_failure_reason"?: string,"p_paid": boolean,"p_receipt_url"?: string }; Returns: Json
+                           },
+"settle_prize_funding":
+{ Args: { "p_amount_cents"?: number,"p_funding_id": string,"p_paid": boolean,"p_payment_method"?: string }; Returns: Json
+                           },
+"settle_refund":
+{ Args: { "p_chip_refund_id": string,"p_paid": boolean,"p_payment_method"?: string,"p_refund_id": string }; Returns: Json
+                           },
+"settle_registration_payment":
+{ Args: { "p_amount_cents"?: number,"p_paid": boolean,"p_payment_id": string,"p_payment_method"?: string }; Returns: Json
+                           },
+"start_checkout":
+{ Args: { "p_items": Json,"p_payer_user_id": string,"p_tournament_id": string }; Returns: Json
+                           },
+"start_new_payment_attempt":
+{ Args: { "p_amount_cents": number,"p_fee_tier": string,"p_payer_user_id"?: string,"p_registration_id": string }; Returns: Json
+                           },
+"tournament_end_instant":
+{ Args: { "p_tournament_id": string }; Returns: string
+                           },
+"tournament_payout_block_reason":
+{ Args: { "p_tournament_id": string }; Returns: string
+                           },
+"withdraw_prize_award":
+{ Args: { "p_award_id": string,"p_tournament_id": string,"p_withdrawn_by": string }; Returns: Json
+                           }
+          }
+          Enums: {
+            "account_claim_status": "pending"|"accepted"|"cancelled","account_type": "self"|"managed","approval_status": "pending"|"approved"|"rejected","audit_action": "INSERT"|"UPDATE"|"DELETE","bank_account_status": "pending"|"verified"|"rejected"|"name_mismatch","chess_title": "GM"|"WGM"|"IM"|"WIM"|"FM"|"WFM"|"CM"|"WCM","gender": "male"|"female","guardianship_age_out_stage": "upcoming"|"turned_18"|"ended","guardianship_authorisation_method": "player_invite"|"guardian_attestation"|"document","guardianship_basis": "minor"|"authorised"|"appointed","guardianship_relationship": "parent"|"legal_guardian"|"carer"|"coach"|"other","guardianship_status": "active"|"revoked"|"claimed","invitation_status": "pending"|"accepted"|"declined"|"revoked","oku_status": "none"|"pending"|"verified"|"rejected","org_application_event": "submitted"|"resubmitted"|"approved"|"rejected","org_document_type": "ssm"|"ros"|"authorization_letter"|"identity_document"|"other","org_entity_type": "company"|"society"|"individual","payment_status": "pending"|"paid"|"failed","payment_type": "registration"|"refund"|"organizer_payout"|"player_prize"|"prize_funding"|"adjustment","payout_kind": "automatic"|"early","payout_status": "pending"|"processing"|"paid"|"failed","prize_payee_reason": "winner"|"guardian_of_minor","refund_status": "pending"|"approved"|"rejected","registration_status": "pending_payment"|"failed_payment"|"cancelled_payment"|"confirmed"|"forfeited","role_scope": "global"|"organization","sensitive_data_category": "health"|"financial","tournament_status": "draft"|"pending_funding"|"published"|"cancelled","waitlist_user_type": "player"|"organizer"|"parent"|"coach"|"arbiter"|"other"
+          }
+          CompositeTypes: {
+            [_ in never]: never
+          }
+        }
+}
+
+type DatabaseWithoutInternals = Omit<Database, '__InternalSupabase'>
+
+type DefaultSchema = DatabaseWithoutInternals[Extract<keyof Database, "public">]
+
+export type Tables<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+        DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])
+    : never = never
+> = DefaultSchemaTableNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+  ? (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+      DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])[TableName] extends {
+      Row: infer R
+    }
+    ? R
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
+  ? (DefaultSchema["Tables"] & DefaultSchema["Views"])[DefaultSchemaTableNameOrOptions] extends {
+      Row: infer R
+    }
+    ? R
+    : never
+  : never
+
+export type TablesInsert<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never = never
+> = DefaultSchemaTableNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Insert: infer I
+    }
+    ? I
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+  ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+      Insert: infer I
+    }
+    ? I
+    : never
+  : never
+
+export type TablesUpdate<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never = never
+> = DefaultSchemaTableNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Update: infer U
+    }
+    ? U
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+  ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+      Update: infer U
+    }
+    ? U
+    : never
+  : never
+
+export type Enums<
+  DefaultSchemaEnumNameOrOptions extends
+    | keyof DefaultSchema["Enums"]
+    | { schema: keyof DatabaseWithoutInternals },
+  EnumName extends DefaultSchemaEnumNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"]
+    : never = never
+> = DefaultSchemaEnumNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+  ? DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"][EnumName]
+  : DefaultSchemaEnumNameOrOptions extends keyof DefaultSchema["Enums"]
+  ? DefaultSchema["Enums"][DefaultSchemaEnumNameOrOptions]
+  : never
+
+export type CompositeTypes<
+  PublicCompositeTypeNameOrOptions extends
+    | keyof DefaultSchema["CompositeTypes"]
+    | { schema: keyof DatabaseWithoutInternals },
+  CompositeTypeName extends PublicCompositeTypeNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"]
+    : never = never
+> = PublicCompositeTypeNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+  ? DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"][CompositeTypeName]
+  : PublicCompositeTypeNameOrOptions extends keyof DefaultSchema["CompositeTypes"]
+  ? DefaultSchema["CompositeTypes"][PublicCompositeTypeNameOrOptions]
+  : never
+
+export const Constants = {
+  "public": {
+          Enums: {
+            "account_claim_status": ["pending", "accepted", "cancelled"],"account_type": ["self", "managed"],"approval_status": ["pending", "approved", "rejected"],"audit_action": ["INSERT", "UPDATE", "DELETE"],"bank_account_status": ["pending", "verified", "rejected", "name_mismatch"],"chess_title": ["GM", "WGM", "IM", "WIM", "FM", "WFM", "CM", "WCM"],"gender": ["male", "female"],"guardianship_age_out_stage": ["upcoming", "turned_18", "ended"],"guardianship_authorisation_method": ["player_invite", "guardian_attestation", "document"],"guardianship_basis": ["minor", "authorised", "appointed"],"guardianship_relationship": ["parent", "legal_guardian", "carer", "coach", "other"],"guardianship_status": ["active", "revoked", "claimed"],"invitation_status": ["pending", "accepted", "declined", "revoked"],"oku_status": ["none", "pending", "verified", "rejected"],"org_application_event": ["submitted", "resubmitted", "approved", "rejected"],"org_document_type": ["ssm", "ros", "authorization_letter", "identity_document", "other"],"org_entity_type": ["company", "society", "individual"],"payment_status": ["pending", "paid", "failed"],"payment_type": ["registration", "refund", "organizer_payout", "player_prize", "prize_funding", "adjustment"],"payout_kind": ["automatic", "early"],"payout_status": ["pending", "processing", "paid", "failed"],"prize_payee_reason": ["winner", "guardian_of_minor"],"refund_status": ["pending", "approved", "rejected"],"registration_status": ["pending_payment", "failed_payment", "cancelled_payment", "confirmed", "forfeited"],"role_scope": ["global", "organization"],"sensitive_data_category": ["health", "financial"],"tournament_status": ["draft", "pending_funding", "published", "cancelled"],"waitlist_user_type": ["player", "organizer", "parent", "coach", "arbiter", "other"]
+          }
+        }
+} as const

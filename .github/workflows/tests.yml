@@ -62,6 +62,15 @@ jobs:
           SUPABASE_INTERNAL_IMAGE_REGISTRY: ghcr.io
         run: supabase db start
 
+      # The app's Supabase clients are typed from
+      # src/services/supabase/database.types.ts (#677), so it must match the
+      # migrations. Generated here, before the staging scripts and suites:
+      # the suites create extensions such as dblink in public, which would
+      # add their functions to the types. Checked after the suites so a stale
+      # file doesn't hide their results.
+      - name: Generate the database types from the migrations
+        run: supabase gen types typescript --local --schema public > "$RUNNER_TEMP/database.types.ts"
+
       # What staging has on top of the migrations. qa_readonly_access.sql
       # needs the role; the seed is checked here so it doesn't break unnoticed.
       # The role script is a dry run that ends in ROLLBACK until edited, so
@@ -75,3 +84,18 @@ jobs:
 
       - name: Run the SQL suites
         run: bash supabase/tests/run.sh
+
+      # Regenerate it with `npm run db:types` against a database built from
+      # supabase/migrations whenever a migration changes the public schema,
+      # or commit the artifact this job uploads when the check fails.
+      - name: Check src/services/supabase/database.types.ts is current
+        if: ${{ !cancelled() }}
+        run: git diff --no-index --exit-code src/services/supabase/database.types.ts "$RUNNER_TEMP/database.types.ts"
+
+      - name: Upload the regenerated types
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: database-types
+          path: ${{ runner.temp }}/database.types.ts
+          if-no-files-found: ignore
