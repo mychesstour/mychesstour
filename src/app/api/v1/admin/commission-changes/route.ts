@@ -1,0 +1,66 @@
+import { NextRequest, NextResponse } from "next/server";
+import { withAuditContext } from "@/services/supabase/audit-context";
+import { scheduleCommissionChange } from "@/services/commission/schedule";
+import {
+  effectiveInstant,
+  isCalendarDate,
+  parseRate,
+  todayInMalaysia,
+} from "@/lib/commission/rate";
+import { commissionErrorResponse, fail, requirePlatformAdmin } from "./respond";
+
+export const runtime = "nodejs";
+
+const CONTEXT = "POST /api/v1/admin/commission-changes";
+
+async function handlePost(request: NextRequest): Promise<NextResponse> {
+  const admin = await requirePlatformAdmin(CONTEXT);
+  if (admin.response) return admin.response;
+
+  let body: { rate?: unknown; effective_date?: unknown };
+  try {
+    body = await request.json();
+  } catch {
+    return fail(400, "VALIDATION_ERROR", "Invalid request body");
+  }
+
+  const rate = parseRate(body?.rate);
+  if (rate === null) {
+    return fail(
+      400,
+      "VALIDATION_ERROR",
+      "The rate must be between 0 and 100, with at most 2 decimal places.",
+    );
+  }
+  const date = body?.effective_date;
+  if (!isCalendarDate(date)) {
+    return fail(
+      400,
+      "VALIDATION_ERROR",
+      "The effective date must be a date (YYYY-MM-DD).",
+    );
+  }
+  if (date < todayInMalaysia()) {
+    return fail(
+      400,
+      "VALIDATION_ERROR",
+      "The effective date can't be in the past.",
+    );
+  }
+
+  const result = await scheduleCommissionChange({
+    rate,
+    effectiveAt: effectiveInstant(date),
+    adminId: admin.adminId,
+  });
+  if (result.error) {
+    return commissionErrorResponse(
+      result.error,
+      `${CONTEXT}: schedule_commission_change failed`,
+    );
+  }
+
+  return NextResponse.json({ data: result.data }, { status: 201 });
+}
+
+export const POST = withAuditContext("admin.commission.schedule", handlePost);
