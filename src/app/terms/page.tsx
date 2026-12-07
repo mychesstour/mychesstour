@@ -144,10 +144,8 @@ export default function TermsPage() {
                   part of it is paid out to another player as prize money.
                 </li>
                 <li>
-                  You pay the entry fee the organiser sets and nothing more. MY
-                  Chess Tour&apos;s commission is deducted from the
-                  organiser&apos;s revenue, never added to your price. The total
-                  you pay is always shown in full before you pay.
+                  You pay the entry fee the organiser sets and nothing more. The
+                  total you pay is always shown in full before you pay.
                 </li>
                 <li>
                   If an event is cancelled with our approval, every confirmed
