@@ -4,6 +4,11 @@ import type { ChessTitle, FideRating } from "@/app/profile/types";
 const LICHESS_FIDE_PLAYER_URL = "https://lichess.org/api/fide/player";
 const LOOKUP_TIMEOUT_MS = 8000;
 
+export function userAgent(version = process.env.APP_VERSION): string {
+  const release = version?.replace(/^v(?=\d)/, "") || "dev";
+  return `MyChessTour/${release} (+https://mychesstour.com)`;
+}
+
 const CHESS_TITLES: ReadonlySet<string> = new Set<ChessTitle>([
   "GM",
   "IM",
@@ -86,7 +91,7 @@ export async function fetchFidePlayer(
   const res = await fetch(`${LICHESS_FIDE_PLAYER_URL}/${fideId}`, {
     headers: {
       Accept: "application/json",
-      "User-Agent": "MyChessTour/1.0 (+https://mychesstour.com)",
+      "User-Agent": userAgent(),
     },
     cache: "no-store",
     signal: AbortSignal.timeout(LOOKUP_TIMEOUT_MS),
