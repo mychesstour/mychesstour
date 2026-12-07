@@ -23,13 +23,25 @@ Two consequences of that three-value enum worth knowing before reading `status` 
 
 ## Pricing (commission math)
 
-`compute_registration_amounts(amount, commission_rate)` (`supabase/migrations/006_payment_functions.sql`) is the single source of truth for each line's amounts. The player pays the entry fee and nothing more; MCT's commission (8% by default) comes out of the organizer's share (#851):
+`compute_registration_amounts(amount, commission_rate)` (`supabase/migrations/20261207090000_decimal_commission_rates.sql`) is the single source of truth for each line's amounts. The player pays the entry fee and nothing more; MCT's commission comes out of the organizer's share (#851). The rate is the tournament's own `commission_rate`, fixed when it was published (see [Commission schedule](#commission-schedule)), and can have two decimal places. `numeric` is exact, so 7.5% of RM25.01 (187.575 sen) is 187 sen:
 
 ```
 platform_fee = floor(amount * commission_rate / 100)   -- MCT's commission, rounded down to the sen
 gross        = amount                                  -- what the player is charged
 net          = amount - platform_fee                   -- what the organizer nets
 ```
+
+### Commission schedule
+
+Platform admins change the commission through a schedule (#856, `supabase/migrations/20261207090100_commission_schedule.sql`), never by editing a tournament:
+
+- `commission_rates` holds one row per change: `rate`, `effective_at`, who scheduled it, and who cancelled it if anyone did. The first row is 8%. `commission_rate_at(at)` is the rate in effect at a moment: the latest uncancelled change effective at or before it.
+- `schedule_commission_change(rate, effective_at, admin_id)` and `cancel_commission_change(id, admin_id)` are server-only and refuse anyone without `platform.manage` (`COMMISSION_FORBIDDEN`, 42501).
+  - Only one change can be pending at a time (`COMMISSION_CHANGE_PENDING`): cancel it before scheduling another. So "increase" always means higher than the rate in effect now.
+  - An increase takes effect at least 28 days (28 × 24 hours) after it's scheduled (`COMMISSION_INCREASE_TOO_SOON`). A form offering calendar dates at 00:00 Malaysia time has to offer the first midnight that is still 28 full days away.
+  - A reduction takes effect at any time. A NULL date, or one in the past, means now; the stored `effective_at` is never earlier than when the change was made.
+  - Only a change that hasn't taken effect can be cancelled (`COMMISSION_CHANGE_IN_EFFECT`).
+- **A tournament's rate is fixed when it leaves draft.** The `fix_commission_rate` trigger sets `tournaments.commission_rate = commission_rate_at(now())` when a tournament is published, or parked in `pending_funding` for its prize pool, and refuses any change to it afterwards (`COMMISSION_RATE_FIXED`), whether or not anyone has registered. A draft's rate is NULL. A change therefore applies only to tournaments published after it takes effect.
 
 An attempt's `total_gross_cents` is the sum of its lines' `gross`. A cart's payout to the organiser is exactly what the same players would have produced checking out separately (`supabase/tests/checkout_attempts.sql` C10).
 

@@ -1,12 +1,13 @@
 -- =============================================================================
 -- DB regression test for the organizer-borne 8% commission (#851):
---   * the commission_rate default (8), and the commission split columns
+--   * a published tournament taking the 8% in effect, and the commission split columns
 --     (tournaments.organizer_commission_pct, payments.organizer/player_commission_cents)
 --     being gone
 --   * what a registration is charged: the entry fee, with MCT's commission
 --     rounded down to the sen and taken from the organizer's net
---   * a tournament that kept an older rate (frozen by a paid registration)
---     charging the entry fee too, with its own rate from the organizer
+--   * a tournament published at an older rate charging the entry fee too,
+--     with its own rate from the organizer
+--   * decimal rates (#856): exact, still rounded down to the sen
 --
 -- HOW TO RUN: paste into the Supabase SQL editor (service role) AFTER applying
 -- the current migrations. The whole thing runs inside a transaction that
@@ -47,10 +48,10 @@ BEGIN
   INSERT INTO users (email, first_name, last_name) VALUES ('commission-a@test.local','A','T') RETURNING id INTO v_user_a;
   INSERT INTO users (email, first_name, last_name) VALUES ('commission-b@test.local','B','T') RETURNING id INTO v_user_b;
 
-  -- ===== C1: a new tournament is 8%; the organizer's share is gone ==========
+  -- ===== C1: a published tournament is 8%; the organizer's share is gone ====
   v_t := pg_temp.new_tournament(v_org, 'COMMISSION T1', 10000);
   IF (SELECT commission_rate FROM tournaments WHERE id = v_t) <> 8 THEN
-    RAISE EXCEPTION 'C1 FAIL: commission_rate default is % (expected 8)',
+    RAISE EXCEPTION 'C1 FAIL: published at a commission_rate of % (expected 8)',
       (SELECT commission_rate FROM tournaments WHERE id = v_t);
   END IF;
   IF EXISTS (
@@ -67,7 +68,7 @@ BEGIN
   ) THEN
     RAISE EXCEPTION 'C1 FAIL: payments still has a commission split column';
   END IF;
-  RAISE NOTICE 'C1 PASS — new tournaments default to 8%%, with no commission split to set or record';
+  RAISE NOTICE 'C1 PASS — tournaments are published at 8%%, with no commission split to set or record';
 
   -- ===== C2: the player pays the entry fee; MCT's 8% rounds down ============
   FOR v_case IN
@@ -95,9 +96,11 @@ BEGIN
   RAISE NOTICE 'C2 PASS — RM100, RM25.01 and RM22.00 charge the entry fee, commission floored to the sen';
 
   -- ===== C3: an older rate is still taken from the organizer ================
-  -- Like a staging tournament whose 10% froze at its first payment before #851.
+  -- Published at 10%, before the rate came down to 8%. Rows written straight
+  -- into the schedule: commission_schedule.sql covers the functions' rules.
+  INSERT INTO commission_rates (rate, effective_at) VALUES (10, now());
   v_t := pg_temp.new_tournament(v_org, 'COMMISSION OLD RATE', 10000);
-  UPDATE tournaments SET commission_rate = 10 WHERE id = v_t;
+  INSERT INTO commission_rates (rate, effective_at) VALUES (8, now());
   v_res := create_registration_with_payment(v_user_b, v_t, 'standard', 10000);
   SELECT * INTO v_pay FROM payments WHERE id = (v_res->>'payment_id')::uuid;
   IF v_pay.gross_amount_cents <> 10000 OR v_pay.platform_fee_cents <> 1000
@@ -106,6 +109,34 @@ BEGIN
       v_pay.gross_amount_cents, v_pay.platform_fee_cents, v_pay.net_amount_cents;
   END IF;
   RAISE NOTICE 'C3 PASS — a 10%% tournament charges the entry fee and takes 10%% from the organizer';
+
+  -- ===== C4: a decimal rate is exact and still rounds down (#856) ===========
+  -- 7.5% of 2501 sen is 187.575; floating point would also get cases like
+  -- 4.35% of 6000 (261) and 2.3% of 3000 (69) wrong.
+  FOR v_case IN
+    SELECT * FROM (VALUES
+      (2501, 7.5,  187),
+      (6000, 4.35, 261),
+      (3000, 2.3,  69),
+      (10000, 7.25, 725)
+    ) AS c(fee, rate, platform_fee)
+  LOOP
+    IF (SELECT platform_fee_cents FROM compute_registration_amounts(v_case.fee, v_case.rate))
+       <> v_case.platform_fee THEN
+      RAISE EXCEPTION 'C4 FAIL: % sen at a rate of % gave % (expected %)', v_case.fee, v_case.rate,
+        (SELECT platform_fee_cents FROM compute_registration_amounts(v_case.fee, v_case.rate)),
+        v_case.platform_fee;
+    END IF;
+  END LOOP;
+  INSERT INTO commission_rates (rate, effective_at) VALUES (7.5, now());
+  v_t := pg_temp.new_tournament(v_org, 'COMMISSION DECIMAL', 2501);
+  v_res := create_registration_with_payment(v_user_a, v_t, 'standard', 2501);
+  SELECT * INTO v_pay FROM payments WHERE id = (v_res->>'payment_id')::uuid;
+  IF v_pay.platform_fee_cents <> 187 OR v_pay.net_amount_cents <> 2314 THEN
+    RAISE EXCEPTION 'C4 FAIL: a 7.5%% checkout of 2501 took fee % / net % (expected 187 / 2314)',
+      v_pay.platform_fee_cents, v_pay.net_amount_cents;
+  END IF;
+  RAISE NOTICE 'C4 PASS — 7.5%% of RM25.01 is 187 sen, at checkout too';
 
   RAISE NOTICE 'ALL SCENARIOS PASSED';
 END $$;
