@@ -28,7 +28,7 @@ This platform eliminates the back-and-forth by centralizing discovery, registrat
 
 ## Revenue Model
 
-- **MVP:** 10% platform commission added on top of the organizer's entry fee and charged to the player. The organizer sets their desired revenue per registration; the player pays that amount plus the platform fee. For example, if the organizer sets RM 50, the player pays RM 55 (RM 50 to organizer + RM 5 platform fee). The organizer receives 100% of their set fee.
+- **MVP:** 8% platform commission, always borne by the organizer (#850). The player pays exactly the entry fee the organizer sets, and the commission is deducted from the organizer's revenue, rounded down to the sen. For example, if the organizer sets RM 50, the player pays RM 50, MY Chess Tour keeps RM 4 and the organizer receives RM 46. An organizer who wants to keep their margin raises the entry fee. Platform admins can change the rate (an increase needs 4 weeks' notice to organizers by email), and each tournament keeps the rate it was published at ([payment-flow.md](./payment-flow.md#commission-schedule)).
 - **Future:** Subscription plans for organizers and players, unlocking premium features as the platform matures.
 
 ## MVP Scope
@@ -52,7 +52,7 @@ This platform eliminates the back-and-forth by centralizing discovery, registrat
 | Manage tournament       | Edit tournament details, close registration manually, or cancel a tournament.                                                                                                      |
 | View participants       | See list of registered and paid players for each tournament.                                                                                                                       |
 | Export participant list | Download participant list as CSV/Excel for use in pairing software.                                                                                                                |
-| Payout tracking         | View expected and completed payouts (organizer receives full entry fee amount; platform commission is charged separately to players).                                              |
+| Payout tracking         | View expected and completed payouts (organizer receives the entry fees less the platform commission and any refunds).                                                              |
 
 ### Admin Features
 
@@ -68,7 +68,7 @@ This platform eliminates the back-and-forth by centralizing discovery, registrat
 - **Supported methods:** FPX (online banking), credit/debit cards, e-wallets (Touch 'n Go, GrabPay), DuitNow QR, and cross-border QR payments (Indonesia, Thailand, Singapore).
 - **Developer experience:** RESTful API with detailed documentation, sandbox testing environment, and open-source API docs on GitHub.
 - **Why CHIP:** Malaysian-first, budget-friendly (no upfront cost), supports regional SEA expansion via cross-border QR, and PCI-DSS Level 1 compliant.
-- **Flow:** Player pays during registration (entry fee + 10% platform commission) → CHIP confirms payment via webhook → player automatically added to participant list → organizer receives full entry fee amount → platform retains commission.
+- **Flow:** Player pays the entry fee during registration → CHIP confirms payment via webhook → player automatically added to participant list → organizer receives the entry fee less the tournament's commission → platform retains the commission.
 
 ## Tech Stack
 
@@ -268,7 +268,7 @@ The admin panel uses a dark sidebar with a distinct "Admin Panel" label to visua
 #### Screen 1: Admin Dashboard
 
 - **Dark sidebar navigation:** Dashboard, Applications (with pending count badge), Tournaments, Transactions, Users, Settings.
-- **Stats row:** Total Players (with month-over-month growth), Active Organizers, Total Tournaments (broken down by published/draft), Commission Earned at 10% (with growth trend).
+- **Stats row:** Total Players (with month-over-month growth), Active Organizers, Total Tournaments (broken down by published/draft), Commission Earned (with growth trend).
 - **Revenue detail row:** Total Registration Volume (all amounts charged to players) and Net Revenue (commission earned minus CHIP's transaction fee) side by side.
 - **Registrations chart:** Bar chart showing registration trend over the past 30 days.
 - **Quick action panels:** Two side-by-side tables — Pending Applications (clickable rows to review) and Recent Transactions.
@@ -296,7 +296,7 @@ cancellations, refunds and prizes pages.)*
 
 - **Full-width search bar** on its own line, indexing by tournament name or organizer name.
 - **Status filter** below the search bar as a dropdown with checkboxes for multi-select (Published, Draft).
-- **Table:** All tournaments across the platform with columns: Tournament name + format/rating details, Organizer name, Date, Registrations (current/max), Revenue (organizer's total), Commission (platform's 10%), and Status badge.
+- **Table:** All tournaments across the platform with columns: Tournament name + format/rating details, Organizer name, Date, Registrations (current/max), Revenue (organizer's total), Commission (the platform's share, at the tournament's rate), and Status badge.
 - Draft tournaments are visually dimmed.
 
 #### Screen 5: Transactions
@@ -305,7 +305,7 @@ cancellations, refunds and prizes pages.)*
 until it exists an operator sees one tournament's refunds at a time, on its read-only manage page
 (#511).)*
 
-- **Stats row:** Total Transactions (count), Total Volume (amount charged to players), Platform Commission (10% earned), Refunds (count + amount).
+- **Stats row:** Total Transactions (count), Total Volume (amount charged to players), Platform Commission (earned), Refunds (count + amount).
 - **Full-width search bar** on its own line, searchable by player name or CHIP reference.
 - **Table:** All payment transactions with columns: Date + time, Player name, Tournament, Fee Tier, Player Paid (total charged), Organizer share, Commission (platform's share, highlighted in accent green), Payment Method, Status badge, and CHIP Reference. Refunded transactions show the original amount with a strikethrough.
 
