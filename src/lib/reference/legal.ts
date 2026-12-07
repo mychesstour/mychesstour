@@ -28,16 +28,17 @@ export const TERMS_HISTORY: readonly LegalVersion[] = [
 
 export const ORGANIZER_AGREEMENT_HISTORY: readonly LegalVersion[] = [
   {
-    version: "2026-11-20",
+    version: "2026-12-07",
     changes: [
       "Entry fees are an administration fee for running the event. They never fund prizes, and every declared prize must name an external source — a sponsor, a grant, or your own funds.",
-      "Commission is up to 10%, and you choose per tournament how much your organization absorbs against how much is added to the player's price.",
+      "MY Chess Tour's commission is 8% of the entry fee, rounded down to the sen, and always deducted from your revenue. Players pay exactly your entry fee.",
+      "MY Chess Tour may change the commission rate. An increase takes effect no earlier than 4 weeks after we email you about it, and a reduction may take effect immediately. A tournament's rate is fixed when it is published, and later changes never apply to it, whether or not anyone has registered.",
       "Payouts are your net revenue in full, disbursed automatically three days after the tournament's final scheduled session in the venue's timezone. MYR only, minimum RM 10.",
       "Early payouts are capped at 50% of net revenue, limited to two per tournament, available even while registration is still open, and granted at the platform's discretion.",
       "Early payouts are advances: if a tournament is later cancelled or refunded, the shortfall is repayable, and if a significant amount is not repaid on demand we may take legal action to recover it.",
       "You may nominate another approved organization to receive a payout, but you remain fully liable regardless of who is paid.",
       "If you appoint MY Chess Tour to distribute a sponsor-funded prize pool, each funder is sent a payment request when you publish, the tournament is listed and opens for registration only once the pool is fully funded, each winner you enter is reviewed before payment, and anything not awarded is returned to the funders pro rata.",
-      "On an approved cancellation, every confirmed player is refunded in full including commission, and your revenue for that tournament goes to zero.",
+      "On an approved cancellation, every confirmed player is refunded in full, your revenue for that tournament goes to zero, and MY Chess Tour gives up its commission.",
       "Entry fees and prizes lock once a player has paid; everything else locks at tournament start.",
       "Bank details and verification documents are your responsibility, and failed transfers caused by wrong details are your cost.",
     ],
