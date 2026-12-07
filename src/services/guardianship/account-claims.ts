@@ -28,16 +28,6 @@ export interface AccountClaimView {
 
 type Person = { first_name: string | null; last_name: string | null } | null;
 
-interface ClaimRow {
-  status: "pending" | "accepted" | "cancelled";
-  email: string;
-  expires_at: string;
-  guardian_user_id: string;
-  dependent_user_id: string;
-  dependent: Person & { account_type?: string };
-  guardian: Person;
-}
-
 function nameOf(person: Person): string {
   return (
     [person?.first_name, person?.last_name].filter(Boolean).join(" ") ||
@@ -63,7 +53,7 @@ export async function getAccountClaimByToken(
     .maybeSingle();
   if (error) throw new Error(`account claim lookup failed: ${error.message}`);
   if (!data) return null;
-  const row = data as unknown as ClaimRow;
+  const row = data;
 
   let state: AccountClaimState =
     row.status === "accepted"

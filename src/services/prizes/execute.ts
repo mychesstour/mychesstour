@@ -70,7 +70,7 @@ async function loadAward(
     .eq("id", awardId)
     .maybeSingle();
   if (error) return { error: describeDbError(error) };
-  return { award: data as unknown as AwardRow | null };
+  return { award: data };
 }
 
 async function releaseClaim(awardId: string): Promise<void> {

@@ -15,15 +15,25 @@ const {
   mockPool,
 } = vi.hoisted(() => {
   const results: Array<{ data: unknown; error: unknown }> = [];
-  const calls: Array<{ table: string; update?: unknown; filters: Record<string, unknown> }> = [];
+  type Call = {
+    table: string;
+    select?: string;
+    update?: unknown;
+    filters: Record<string, unknown>;
+  };
+  const calls: Call[] = [];
   function makeBuilder(table: string) {
-    const call: { table: string; update?: unknown; filters: Record<string, unknown> } = {
+    const call: Call = {
       table,
       filters: {},
     };
     calls.push(call);
     const b: Record<string, unknown> = {};
-    for (const m of ["select", "order", "maybeSingle"]) b[m] = vi.fn(() => b);
+    for (const m of ["order", "maybeSingle"]) b[m] = vi.fn(() => b);
+    b.select = vi.fn((columns: string) => {
+      call.select = columns;
+      return b;
+    });
     b.update = vi.fn((payload: unknown) => {
       call.update = payload;
       return b;
@@ -188,6 +198,17 @@ describe("createMissingFundingLinks", () => {
       prizeList: "Open — 1st, Open — 2nd, Best Junior",
       checkoutUrl: "https://gate.test/p/1",
     });
+  });
+
+  it("names which of the tournament's organizations to embed, or PostgREST refuses", async () => {
+    results.push(
+      { data: [ROW], error: null },
+      { data: { name: "Merdeka Open", prizes: PRIZES, organization: { name: "KL Chess" } }, error: null },
+      { data: [{ id: "f-1" }], error: null },
+    );
+    await createMissingFundingLinks({ tournamentId: "t-1" });
+    expect(calls[1].table).toBe("tournaments");
+    expect(calls[1].select).toContain("organization:organizations!organization_id(name)");
   });
 
   it("leaves the request open for a retry when CHIP fails", async () => {
@@ -398,6 +419,8 @@ describe("onTournamentListed", () => {
       tournamentUrl: expect.stringContaining("/tournaments/merdeka-open"),
       fundedCents: 52000,
     });
+    const listed = calls.find((c) => c.select?.includes("organization_id,"));
+    expect(listed?.select).toContain("organization:organizations!organization_id(name)");
   });
 
   it("refreshes only the list when the slug can't be read", async () => {

@@ -129,9 +129,7 @@ export async function loadCommissionSchedule(
     .order("effective_at", { ascending: false })
     .order("created_at", { ascending: false });
   if (error) return { data: null, error };
-  const changes = ((data ?? []) as unknown as CommissionRateRow[]).map(
-    toChange,
-  );
+  const changes = (data ?? []).map(toChange);
   return { data: summarizeSchedule(changes, now), error: null };
 }
 
@@ -147,7 +145,7 @@ export async function loadCommissionTerms(
     return null;
   }
   const { current, pending } = summarizeSchedule(
-    ((data ?? []) as CommissionRateRow[]).map(toChange),
+    (data ?? []).map(toChange),
     now,
   );
   return currentTerms(current, pending);
@@ -167,7 +165,7 @@ export async function scheduleCommissionChange(params: {
     },
   );
   if (error) return { data: null, error: toError(error) };
-  return { data: toChange(data as CommissionRateRow), error: null };
+  return { data: toChange(data), error: null };
 }
 
 export async function cancelCommissionChange(params: {
@@ -179,5 +177,5 @@ export async function cancelCommissionChange(params: {
     p_admin_id: params.adminId,
   });
   if (error) return { data: null, error: toError(error) };
-  return { data: toChange(data as CommissionRateRow), error: null };
+  return { data: toChange(data), error: null };
 }

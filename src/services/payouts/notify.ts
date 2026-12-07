@@ -12,15 +12,6 @@ import {
   loadPlatformAdminRecipients,
 } from "./recipients";
 
-interface AlertPayoutRow {
-  id: string;
-  kind: "automatic" | "early";
-  amount_cents: number;
-  reason: string | null;
-  tournament: { name: string | null } | null;
-  organizer: { name: string | null } | null;
-}
-
 export async function notifyAdminsOfPayout(
   payoutId: string,
   alert: AdminPayoutAlert,
@@ -43,7 +34,7 @@ export async function notifyAdminsOfPayout(
       );
       return;
     }
-    const payout = data as unknown as AlertPayoutRow;
+    const payout = data;
 
     const recipients = await loadPlatformAdminRecipients();
     if (recipients.size === 0) {
@@ -101,10 +92,7 @@ export async function notifyBeneficiaryNominated(
       );
       return;
     }
-    const tournament = tournamentRes.data as unknown as {
-      name: string | null;
-      organizer: { name: string | null } | null;
-    };
+    const tournament = tournamentRes.data;
     const nominee = nomineeRes.data as { name: string | null };
 
     const recipients = await loadOrganizationRecipients([nomineeOrgId]);
@@ -144,13 +132,7 @@ export async function notifyPayoutReviewed(payoutId: string): Promise<void> {
       );
       return;
     }
-    const payout = data as unknown as {
-      approval: string;
-      amount_cents: number;
-      rejection_reason: string | null;
-      organization_id: string;
-      tournament: { name: string | null } | null;
-    };
+    const payout = data;
     if (payout.approval === "pending") {
       console.error(`Payout ${payoutId}: review email requested for an unreviewed payout`);
       return;

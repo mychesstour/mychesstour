@@ -1,13 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
-const { mockRange, mockFrom, mockSyncFidePlayer } = vi.hoisted(() => {
+const { mockRange, mockSelect, mockFrom, mockSyncFidePlayer } = vi.hoisted(() => {
   const mockRange = vi.fn();
   const order = vi.fn(() => ({ range: mockRange }));
   const not = vi.fn(() => ({ order }));
-  const select = vi.fn(() => ({ not }));
-  const mockFrom = vi.fn(() => ({ select }));
-  return { mockRange, mockFrom, mockSyncFidePlayer: vi.fn() };
+  const mockSelect = vi.fn(() => ({ not }));
+  const mockFrom = vi.fn(() => ({ select: mockSelect }));
+  return { mockRange, mockSelect, mockFrom, mockSyncFidePlayer: vi.fn() };
 });
 
 vi.mock("@/services/supabase/admin", () => ({
@@ -68,7 +68,7 @@ describe("POST /api/v1/cron/fide-ratings", () => {
         {
           user_id: "u2",
           fide_id: 2016192,
-          users: [{ first_name: "Hikaru", last_name: "Nakamura" }],
+          users: { first_name: "Hikaru", last_name: "Nakamura" },
         },
       ],
       error: null,
@@ -76,6 +76,9 @@ describe("POST /api/v1/cron/fide-ratings", () => {
 
     const res = await POST(makeReq(`Bearer ${SECRET}`));
     expect(res.status).toBe(200);
+    expect(mockSelect).toHaveBeenCalledWith(
+      "user_id, fide_id, users!user_id!inner(first_name, last_name)",
+    );
     expect(mockSyncFidePlayer).toHaveBeenCalledTimes(2);
     expect(mockSyncFidePlayer).toHaveBeenCalledWith(
       "u1",
@@ -84,7 +87,6 @@ describe("POST /api/v1/cron/fide-ratings", () => {
       "Carlsen",
       expect.any(String),
     );
-    // Handles the array-shaped embedded relation too.
     expect(mockSyncFidePlayer).toHaveBeenCalledWith(
       "u2",
       2016192,

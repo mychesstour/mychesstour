@@ -4,43 +4,6 @@ import { normalizeRestrictions } from "@/app/api/v1/tournaments/[slug]/registrat
 import { resolveTimeZone } from "@/lib/tournaments/datetime";
 import { internalErrorResponse } from "@/lib/http/internal-error";
 
-interface Organization {
-  id: string;
-  name: string;
-  description?: string;
-  avatar_url?: string;
-  links: unknown;
-  email: string;
-  phone?: string;
-}
-
-interface TournamentRow {
-  id: string;
-  slug: string;
-  name: string;
-  description?: string;
-  venue_name: string;
-  venue_state: string;
-  venue_address: string;
-  timezone: string;
-  start_date: string;
-  end_date: string;
-  registration_deadline: string;
-  registration_closed_at: string | null;
-  format: unknown;
-  time_control: unknown;
-  is_fide_rated: boolean;
-  is_mcf_rated: boolean;
-  entry_fees: unknown;
-  prizes: unknown;
-  restrictions: unknown;
-  max_participants: number;
-  status: string;
-  published_at: string;
-  updated_at: string;
-  organizations: Organization[] | Organization;
-}
-
 export async function GET(
   _request: NextRequest,
   { params }: { params: Promise<{ slug: string }> },
@@ -75,7 +38,7 @@ export async function GET(
     );
   }
 
-  const t = row as TournamentRow;
+  const t = row;
 
   const { count: currentParticipants } = await supabaseAdmin
     .from("registrations")
@@ -83,8 +46,7 @@ export async function GET(
     .eq("tournament_id", t.id)
     .eq("status", "confirmed");
 
-  const orgRaw = t.organizations;
-  const org = Array.isArray(orgRaw) ? orgRaw[0] : orgRaw;
+  const org = t.organizations;
 
   const data = {
     id: t.id,

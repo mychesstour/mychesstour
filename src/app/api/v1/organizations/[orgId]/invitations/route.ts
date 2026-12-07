@@ -8,16 +8,6 @@ import {
 import { NextRequest, NextResponse } from "next/server";
 import { internalErrorResponse } from "@/lib/http/internal-error";
 
-interface PendingRow {
-  id: string;
-  email: string;
-  status: "pending";
-  created_at: string;
-  expires_at: string;
-  roles: { name: string } | null;
-  inviter: { first_name: string | null; last_name: string | null } | null;
-}
-
 /**
  * The organization's pending invitations, newest first, for the members page.
  * Includes ones that have expired without an answer (expired: true), so the
@@ -51,7 +41,7 @@ export async function GET(
     );
   }
 
-  const invitations = (data as unknown as PendingRow[]).map((row) => ({
+  const invitations = data.map((row) => ({
     id: row.id,
     email: row.email,
     role: row.roles?.name ?? "member",

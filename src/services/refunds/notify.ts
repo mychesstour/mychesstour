@@ -8,20 +8,6 @@ export interface SettleRefundResult {
   newly_failed?: boolean;
 }
 
-interface RefundEmailRow {
-  refund_amount_cents: number;
-  registration: {
-    user_id: string | null;
-    participant: { first_name: string | null; last_name: string | null } | null;
-    tournament: { name: string | null } | null;
-    payment: {
-      payment_method: string | null;
-      user_id: string | null;
-      payer: { email: string | null; first_name: string | null } | null;
-    } | null;
-  } | null;
-}
-
 export async function notifyRefundSettlement(
   refundId: string,
   result: SettleRefundResult | null | undefined,
@@ -55,7 +41,7 @@ export async function notifyRefundSettlement(
       return;
     }
 
-    const row = data as unknown as RefundEmailRow;
+    const row = data;
     const payer = row.registration?.payment?.payer;
     const email = payer?.email;
     if (!email) {

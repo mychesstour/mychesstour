@@ -43,7 +43,7 @@ async function loadAward(awardId: string): Promise<AwardEmailRow | null> {
     console.error(`Prize award ${awardId}: failed to load email data`, error?.message);
     return null;
   }
-  return data as unknown as AwardEmailRow;
+  return data;
 }
 
 export async function notifyPrizeAwarded(
@@ -145,11 +145,6 @@ export async function notifyPrizePaid(awardId: string): Promise<void> {
   }
 }
 
-interface TournamentAlertRow {
-  name: string | null;
-  organizer: { name: string | null } | null;
-}
-
 export async function notifyAdminsOfPrizes(
   tournamentId: string,
   alert: "prize_review" | "awaiting_budget",
@@ -169,7 +164,7 @@ export async function notifyAdminsOfPrizes(
       );
       return;
     }
-    const tournament = data as unknown as TournamentAlertRow;
+    const tournament = data;
 
     const recipients: Map<string, EmailRecipient> = await loadPlatformAdminRecipients();
     if (recipients.size === 0) {

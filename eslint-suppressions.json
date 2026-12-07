@@ -54,11 +54,6 @@
       "count": 4
     }
   },
-  "src/app/admin/cancellations/page.tsx": {
-    "local/no-comments": {
-      "count": 2
-    }
-  },
   "src/app/admin/dashboard/__tests__/page.test.ts": {
     "local/no-comments": {
       "count": 3
@@ -277,11 +272,6 @@
   "src/app/api/v1/changelog/route.ts": {
     "local/no-comments": {
       "count": 2
-    }
-  },
-  "src/app/api/v1/cron/fide-ratings/__tests__/route.test.ts": {
-    "local/no-comments": {
-      "count": 1
     }
   },
   "src/app/api/v1/cron/fide-ratings/route.ts": {

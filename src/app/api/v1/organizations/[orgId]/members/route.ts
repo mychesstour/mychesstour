@@ -6,20 +6,6 @@ import { internalErrorResponse } from "@/lib/http/internal-error";
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-type MemberRow = {
-  user_id: string;
-  joined_at: string;
-  users: {
-    email: string;
-    first_name: string;
-    last_name: string;
-    avatar_url: string | null;
-  };
-  roles: {
-    name: string;
-  };
-};
-
 export async function GET(
   _request: NextRequest,
   { params }: { params: Promise<{ orgId: string }> },
@@ -118,7 +104,7 @@ export async function GET(
     );
   }
 
-  const rows = (members ?? []) as unknown as MemberRow[];
+  const rows = members ?? [];
 
   return NextResponse.json(
     {

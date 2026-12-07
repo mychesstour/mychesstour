@@ -105,7 +105,7 @@ export async function loadParticipantRecipientsFor(
   }
 
   const guardiansOf = new Map<string, GuardianRow[]>();
-  for (const row of (guardians.data ?? []) as unknown as GuardianRow[]) {
+  for (const row of guardians.data ?? []) {
     const list = guardiansOf.get(row.dependent_user_id) ?? [];
     list.push(row);
     guardiansOf.set(row.dependent_user_id, list);

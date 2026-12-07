@@ -54,7 +54,7 @@ export default async function AdminOkuPage() {
 
   const usersById = new Map<
     string,
-    { first_name: string; last_name: string; email: string }
+    { first_name: string; last_name: string; email: string | null }
   >();
   if (userIds.length > 0) {
     const { data: users } = await supabaseAdmin

@@ -32,11 +32,11 @@ interface SpecialPrizeJson {
   amount_cents?: number;
 }
 
-export interface PrizesJson {
+export type PrizesJson = {
   categories?: PrizeCategoryJson[];
   special?: SpecialPrizeJson[];
   distribution?: PrizeDistribution;
-}
+};
 
 export function isPrizeFundingSource(v: unknown): v is PrizeFundingSource {
   return (
@@ -134,10 +134,10 @@ export function validatePrizeFunding(
   return errors;
 }
 
-export interface FunderContact {
+export type FunderContact = {
   funder_name: string;
   funder_email: string;
-}
+};
 
 export const FUNDER_EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 

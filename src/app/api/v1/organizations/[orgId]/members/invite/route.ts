@@ -16,14 +16,14 @@ import { withAuditContext } from "@/services/supabase/audit-context";
 // Inviting emails the invitee, and email templates are read from disk.
 export const runtime = "nodejs";
 
-interface CreatedInvitation {
+type CreatedInvitation = {
   id: string;
   email: string;
   role: string;
   created_at: string;
   expires_at: string;
   resent: boolean;
-}
+};
 
 /**
  * Invites an email address to join the organization. Nothing is granted here:

@@ -55,10 +55,7 @@ interface DependentRow {
     last_name: string;
     account_type: "self" | "managed";
     contact_email: string | null;
-    player_profiles:
-      | Partial<DependentProfile>
-      | Partial<DependentProfile>[]
-      | null;
+    player_profiles: Partial<DependentProfile> | null;
   } | null;
 }
 
@@ -69,8 +66,7 @@ const DEPENDENT_SELECT = `id, relationship, basis, authorisation_method,
 
 function toDependentView(row: DependentRow): DependentView | null {
   if (!row.dependent) return null;
-  const profiles = row.dependent.player_profiles;
-  const profile = (Array.isArray(profiles) ? profiles[0] : profiles) ?? {};
+  const profile = row.dependent.player_profiles ?? {};
   return {
     id: row.dependent.id,
     guardianship_id: row.id,
@@ -112,7 +108,7 @@ export async function listDependents(
   if (error) return { ok: false, error };
   return {
     ok: true,
-    data: ((data ?? []) as unknown as DependentRow[])
+    data: (data ?? [])
       .map(toDependentView)
       .filter((view): view is DependentView => view !== null),
   };
@@ -132,7 +128,7 @@ export async function getDependent(
   if (error) return { ok: false, error };
   return {
     ok: true,
-    data: data ? toDependentView(data as unknown as DependentRow) : null,
+    data: data ? toDependentView(data) : null,
   };
 }
 

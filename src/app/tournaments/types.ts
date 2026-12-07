@@ -20,7 +20,7 @@ export type ChessTitle =
   | "CM"
   | "WCM";
 
-export interface EntryFees {
+export type EntryFees = {
   standard: { amount_cents: number };
   additional?: Array<{
     type: string;
@@ -36,7 +36,7 @@ export interface EntryFees {
     oku?: boolean;
     titles?: ChessTitle[];
   }>;
-}
+};
 
 export interface Tournament {
   id: string;

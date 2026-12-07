@@ -5,21 +5,6 @@ import { NextRequest, NextResponse } from "next/server";
 import { internalErrorResponse } from "@/lib/http/internal-error";
 import { loadStuckRefunds } from "@/services/refunds/stuck";
 
-type OrgStatusRow = { approval_status: string };
-type TournamentStatusRow = { status: string };
-type PayoutSummaryRow = { effective_platform_fee_cents: number };
-type PendingOrgRow = { id: string; name: string; email: string | null; created_at: string };
-type RecentTournamentRow = {
-  id: string;
-  name: string;
-  start_date: string;
-  status: string;
-  max_participants: number;
-  organization_id: string | null;
-};
-type RegistrationRow = { tournament_id: string };
-type OrgNameRow = { id: string; name: string };
-
 export async function GET(_request: NextRequest): Promise<NextResponse> {
   const claims = await getAuthClaims();
 
@@ -143,7 +128,7 @@ export async function GET(_request: NextRequest): Promise<NextResponse> {
     );
   }
 
-  const allOrgStatuses = (orgStatusRows ?? []) as OrgStatusRow[];
+  const allOrgStatuses = orgStatusRows ?? [];
   const pendingOrgCount = allOrgStatuses.filter(
     (o) => o.approval_status === "pending",
   ).length;
@@ -154,7 +139,7 @@ export async function GET(_request: NextRequest): Promise<NextResponse> {
     (o) => o.approval_status === "rejected",
   ).length;
 
-  const allTournamentStatuses = (tournamentStatusRows ?? []) as TournamentStatusRow[];
+  const allTournamentStatuses = tournamentStatusRows ?? [];
   const publishedCount = allTournamentStatuses.filter(
     (t) => t.status === "published",
   ).length;
@@ -166,16 +151,20 @@ export async function GET(_request: NextRequest): Promise<NextResponse> {
   ).length;
 
   const platformRevenueCents = (payoutRows ?? []).reduce(
-    (sum: number, row: PayoutSummaryRow) =>
+    (sum, row) =>
       sum + (row.effective_platform_fee_cents ?? 0),
     0,
   );
 
-  const recentTours = (recentTournamentRows ?? []) as RecentTournamentRow[];
+  const recentTours = recentTournamentRows ?? [];
   const recentIds = recentTours.map((t) => t.id);
   const orgIds = [
-    ...new Set(recentTours.map((t) => t.organization_id).filter(Boolean)),
-  ] as string[];
+    ...new Set(
+      recentTours
+        .map((t) => t.organization_id)
+        .filter((id): id is string => id !== null),
+    ),
+  ];
 
   const participantCounts: Record<string, number> = {};
   const orgNameMap: Record<string, string> = {};
@@ -209,12 +198,12 @@ export async function GET(_request: NextRequest): Promise<NextResponse> {
       );
     }
 
-    for (const reg of (recentRegs ?? []) as RegistrationRow[]) {
+    for (const reg of recentRegs ?? []) {
       participantCounts[reg.tournament_id] =
         (participantCounts[reg.tournament_id] ?? 0) + 1;
     }
 
-    for (const org of (orgs ?? []) as OrgNameRow[]) {
+    for (const org of orgs ?? []) {
       orgNameMap[org.id] = org.name;
     }
   }
@@ -241,7 +230,7 @@ export async function GET(_request: NextRequest): Promise<NextResponse> {
         },
         // Refunds still owed that nothing is moving (#497); null = couldn't check.
         stuck_refunds: stuckRefunds ? stuckRefunds.length : null,
-        pending_organizations: (pendingOrgs ?? []).map((o: PendingOrgRow) => ({
+        pending_organizations: (pendingOrgs ?? []).map((o) => ({
           id: o.id,
           name: o.name,
           email: o.email,

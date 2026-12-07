@@ -44,24 +44,6 @@ type CommonRow = Omit<
   | "account_number_last4"
 > & { account_number: string };
 
-interface OrgRow extends CommonRow {
-  organization_id: string;
-  organization: { name: string | null } | { name: string | null }[] | null;
-}
-
-interface PlayerRow extends CommonRow {
-  user_id: string;
-  entered_by: string | null;
-  user:
-    | { first_name: string | null; last_name: string | null }
-    | { first_name: string | null; last_name: string | null }[]
-    | null;
-}
-
-function one<T>(value: T | T[] | null): T | null {
-  return Array.isArray(value) ? (value[0] ?? null) : value;
-}
-
 function base({ account_number, ...row }: CommonRow) {
   return { ...row, account_number_last4: account_number.slice(-4) };
 }
@@ -89,8 +71,8 @@ export async function loadBankNameReviews(): Promise<{
   const error = orgRes.error ?? playerRes.error;
   if (error) return { data: null, error: error.message };
 
-  const orgRows = (orgRes.data ?? []) as unknown as OrgRow[];
-  const playerRows = (playerRes.data ?? []) as unknown as PlayerRow[];
+  const orgRows = orgRes.data ?? [];
+  const playerRows = playerRes.data ?? [];
 
   const registered = new Map<string, string>();
   const orgIds = [...new Set(orgRows.map((r) => r.organization_id))];
@@ -115,13 +97,13 @@ export async function loadBankNameReviews(): Promise<{
         ...base(row),
         owner: "organization" as const,
         owner_id: organization_id,
-        owner_name: one(organization)?.name ?? "Deleted organization",
+        owner_name: organization?.name ?? "Deleted organization",
         expected_name: registeredName ?? row.account_holder,
         expected_is_registered_name: registeredName !== undefined,
       };
     }),
     ...playerRows.map(({ user_id, user, entered_by, ...row }) => {
-      const u = one(user);
+      const u = user;
       const ownerName =
         [u?.first_name, u?.last_name].filter(Boolean).join(" ") ||
         "Deleted account";

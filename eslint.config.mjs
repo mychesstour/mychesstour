@@ -70,6 +70,7 @@ const eslintConfig = defineConfig([
     "dist/**",
     "build/**",
     "next-env.d.ts",
+    "src/services/supabase/database.types.ts",
     "out/**",
   ]),
 ]);

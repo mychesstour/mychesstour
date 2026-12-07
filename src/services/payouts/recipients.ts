@@ -3,11 +3,6 @@ import type { EmailRecipient } from "@/services/email/recipients";
 
 const NOTIFY_ROLES = ["owner", "admin"];
 
-interface MembershipRecipient {
-  user: { email: string | null; first_name: string | null } | null;
-  roles: { name: string } | null;
-}
-
 export async function loadOrganizationRecipients(
   organizationIds: string[],
 ): Promise<Map<string, EmailRecipient>> {
@@ -31,7 +26,7 @@ export async function loadOrganizationRecipients(
   }
 
   const recipients = new Map<string, EmailRecipient>();
-  for (const m of membersRes.data as unknown as MembershipRecipient[]) {
+  for (const m of membersRes.data) {
     if (!m.roles || !NOTIFY_ROLES.includes(m.roles.name)) continue;
     const email = m.user?.email;
     if (!email) continue;

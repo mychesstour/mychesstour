@@ -42,7 +42,7 @@ export default async function AdminTournamentPage({
     <div className="bg-bg-base min-h-screen">
       <NavBar />
       <TournamentManageClient
-        orgId={tournament.organization.id}
+        orgId={tournament.organization.id ?? ""}
         tournament={tournament}
         stats={stats}
         participants={participants}
