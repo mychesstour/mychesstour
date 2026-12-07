@@ -17,6 +17,7 @@ import type { RefundState } from "@/lib/refunds/state";
 import { formatRinggit } from "@/services/payouts/format";
 import type { PrizesJson } from "@/lib/tournaments/prize-funding";
 import PrizePoolPanel from "./PrizePoolPanel";
+import { formatRate } from "@/lib/commission/rate";
 
 type TournamentStatus =
   | "draft"
@@ -50,6 +51,7 @@ interface Tournament {
   venue: Venue;
   format: Format | null;
   max_participants: number;
+  commission_rate?: number | null;
   organization?: { id: string; name: string | null };
   /** The declared prizes; `distribution: "platform"` means we pay the winners (#523). */
   prizes?: PrizesJson | null;
@@ -192,9 +194,9 @@ function RefundsSection({
         Refunds ({refunds.length})
       </h2>
       <p className="font-lato text-text-muted mb-3 text-xs">
-        {summary}. Each player gets back what they paid, platform fee included.
-        Refunds that have cleared are deducted from this tournament&apos;s
-        revenue.
+        {summary}. Each player gets their entry fee back in full, and MY Chess
+        Tour gives up its commission on it. Refunds that have cleared are
+        deducted from this tournament&apos;s revenue.
         {totals.failed > 0 &&
           " A failed refund is still owed to the player, and MY Chess Tour support will arrange it with them."}
       </p>
@@ -369,7 +371,13 @@ export default function TournamentManageClient({
       </div>
 
       {/* Stats */}
-      <div className="mb-8 grid grid-cols-2 gap-3 sm:grid-cols-3">
+      <div
+        className={`mb-8 grid grid-cols-2 gap-3 ${
+          typeof tournament.commission_rate === "number"
+            ? "sm:grid-cols-4"
+            : "sm:grid-cols-3"
+        }`}
+      >
         <StatCard
           label="Registered"
           value={stats.total}
@@ -381,6 +389,13 @@ export default function TournamentManageClient({
           value={stats.pending}
           note="Awaiting payment"
         />
+        {typeof tournament.commission_rate === "number" && (
+          <StatCard
+            label="Commission"
+            value={formatRate(tournament.commission_rate)}
+            note="Fixed when published"
+          />
+        )}
       </div>
 
       {/* The organizer funds the pool and names the winners; admins work from

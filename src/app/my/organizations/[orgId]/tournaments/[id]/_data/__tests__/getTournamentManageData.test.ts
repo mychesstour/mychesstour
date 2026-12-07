@@ -90,6 +90,7 @@ const DRAFT_TOURNAMENT = {
   is_fide_rated: false,
   is_mcf_rated: false,
   max_participants: 64,
+  commission_rate: null,
   entry_fees: null,
   prizes: null,
   restrictions: null,
@@ -181,6 +182,22 @@ describe("getAdminTournamentManageData", () => {
     };
     const result = await getAdminTournamentManageData(TOUR_ID);
     expect(result).toMatchObject({ ok: false, status: 404 });
+  });
+});
+
+describe("commission_rate", () => {
+  it("is null on a draft, whose rate isn't fixed yet", async () => {
+    const result = await getAdminTournamentManageData(TOUR_ID);
+    expect(result.ok && result.data.tournament.commission_rate).toBeNull();
+  });
+
+  it("is the rate fixed when the tournament was published, as a number", async () => {
+    builders.tournaments.result = {
+      data: { ...DRAFT_TOURNAMENT, status: "published", commission_rate: "7.50" },
+      error: null,
+    };
+    const result = await getAdminTournamentManageData(TOUR_ID);
+    expect(result.ok && result.data.tournament.commission_rate).toBe(7.5);
   });
 });
 

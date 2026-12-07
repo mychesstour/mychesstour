@@ -4,6 +4,7 @@ import NavBar from "@/components/NavBar";
 import { GET as getOrgDashboard } from "@/app/api/v1/organizations/[orgId]/dashboard/route";
 import { callRoute } from "@/lib/http/call-route";
 import { getAuthClaims, hasOrgPermission } from "@/services/supabase/permission";
+import { loadCommissionTerms } from "@/services/commission/schedule";
 import { TournamentWizardProvider } from "./_components/TournamentWizardContext";
 import WizardShell from "./_components/WizardShell";
 
@@ -44,9 +45,10 @@ export default async function CreateTournamentPage({
     redirect("/auth/login");
   }
 
-  const [data, canNominate] = await Promise.all([
+  const [data, canNominate, commission] = await Promise.all([
     fetchOrg(orgId),
     hasOrgPermission(claims.id, orgId, "payout.request"),
+    loadCommissionTerms(),
   ]);
 
   if (!data) {
@@ -58,7 +60,11 @@ export default async function CreateTournamentPage({
   return (
     <div className="bg-bg-base flex-1">
       <NavBar />
-      <TournamentWizardProvider orgId={orgId} canNominate={canNominate}>
+      <TournamentWizardProvider
+        orgId={orgId}
+        canNominate={canNominate}
+        commission={commission}
+      >
         <WizardShell orgId={orgId} orgName={orgName} />
       </TournamentWizardProvider>
     </div>

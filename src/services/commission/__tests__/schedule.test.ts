@@ -13,6 +13,7 @@ vi.mock("@/services/supabase/admin", () => ({
 import {
   cancelCommissionChange,
   loadCommissionSchedule,
+  loadCommissionTerms,
   scheduleCommissionChange,
   summarizeSchedule,
   type CommissionChange,
@@ -82,6 +83,52 @@ describe("summarizeSchedule", () => {
 
   it("has no pending change when nothing is scheduled", () => {
     expect(summarizeSchedule([change({})], NOW).pending).toBeNull();
+  });
+});
+
+describe("loadCommissionTerms", () => {
+  function rows(result: { data: unknown; error: unknown }) {
+    const is = vi.fn().mockResolvedValue(result);
+    const select = vi.fn(() => ({ is }));
+    mockFrom.mockReturnValue({ select });
+    return { select, is };
+  }
+
+  it("is the rate in effect and the change scheduled after it, without who made them", async () => {
+    const { select, is } = rows({
+      data: [
+        {
+          id: "a",
+          rate: "8.00",
+          effective_at: "2025-12-07T00:00:00Z",
+          created_at: "2025-12-07T00:00:00Z",
+          cancelled_at: null,
+        },
+        {
+          id: "b",
+          rate: "10.00",
+          effective_at: "2027-03-01T00:00:00+08:00",
+          created_at: "2026-12-01T00:00:00Z",
+          cancelled_at: null,
+        },
+      ],
+      error: null,
+    });
+    expect(await loadCommissionTerms(NOW)).toEqual({
+      rate: 8,
+      fixed: false,
+      next: { rate: 10, effectiveAt: "2027-03-01T00:00:00+08:00" },
+    });
+    expect(select).toHaveBeenCalledWith(
+      "id, rate, effective_at, created_at, cancelled_at",
+    );
+    expect(is).toHaveBeenCalledWith("cancelled_at", null);
+  });
+
+  it("is nothing when the rates can't be read", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    rows({ data: null, error: { message: "db down" } });
+    expect(await loadCommissionTerms(NOW)).toBeNull();
   });
 });
 

@@ -81,6 +81,7 @@ interface TournamentManageData {
     is_fide_rated: boolean;
     is_mcf_rated: boolean;
     max_participants: number;
+    commission_rate: number | null;
     entry_fees: unknown;
     prizes: PrizesJson | null;
     restrictions: unknown;
@@ -229,7 +230,7 @@ async function loadTournamentManageData(
   let query = supabaseAdmin
     .from("tournaments")
     .select(
-      "id, name, description, status, start_date, end_date, registration_deadline, registration_closed_at, venue_name, venue_state, venue_address, venue_country, timezone, format, time_control, is_fide_rated, is_mcf_rated, max_participants, entry_fees, prizes, restrictions, organization_id, organization:organizations!organization_id(name), beneficiary_organization_id, beneficiary_accepted_at, beneficiary:organizations!beneficiary_organization_id(name)",
+      "id, name, description, status, start_date, end_date, registration_deadline, registration_closed_at, venue_name, venue_state, venue_address, venue_country, timezone, format, time_control, is_fide_rated, is_mcf_rated, max_participants, commission_rate, entry_fees, prizes, restrictions, organization_id, organization:organizations!organization_id(name), beneficiary_organization_id, beneficiary_accepted_at, beneficiary:organizations!beneficiary_organization_id(name)",
     )
     .eq("id", id);
   if (orgId) query = query.eq("organization_id", orgId);
@@ -343,6 +344,10 @@ async function loadTournamentManageData(
         is_fide_rated: tournament.is_fide_rated,
         is_mcf_rated: tournament.is_mcf_rated,
         max_participants: tournament.max_participants,
+        commission_rate:
+          tournament.commission_rate === null
+            ? null
+            : Number(tournament.commission_rate),
         entry_fees: tournament.entry_fees,
         prizes: tournament.prizes ?? null,
         restrictions: tournament.restrictions ?? null,

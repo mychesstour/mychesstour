@@ -28,6 +28,8 @@ import {
   resolveEditStage,
   type EditStage,
 } from "@/lib/tournaments/edit-policy";
+import { fixedTerms } from "@/lib/commission/terms";
+import { loadCommissionTerms } from "@/services/commission/schedule";
 import { DEFAULT_COUNTRY_CODE } from "@/lib/tournaments/venues";
 import {
   funderKey,
@@ -66,6 +68,7 @@ interface TournamentForEdit {
   is_fide_rated: boolean;
   is_mcf_rated: boolean;
   max_participants: number;
+  commission_rate: number | null;
   entry_fees: StoredEntryFees | null;
   prizes: PrizesJson | null;
   restrictions: PersistedRestriction[] | null;
@@ -285,6 +288,10 @@ export default async function EditTournamentPage({
   }
 
   const initialData = buildInitialData(tournament, funderContacts);
+  const commission =
+    typeof tournament.commission_rate === "number"
+      ? fixedTerms(tournament.commission_rate)
+      : await loadCommissionTerms();
 
   return (
     <div className="bg-bg-base flex-1">
@@ -297,6 +304,7 @@ export default async function EditTournamentPage({
         canNominate={canNominate}
         editStage={editStage}
         savedCapacity={tournament.max_participants}
+        commission={commission}
       >
         <WizardShell
           orgId={orgId}

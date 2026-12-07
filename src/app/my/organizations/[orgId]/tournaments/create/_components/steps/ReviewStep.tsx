@@ -11,8 +11,9 @@ import {
   timeZoneAbbreviation,
 } from "@/lib/tournaments/datetime";
 import { timeZoneForRegion } from "@/lib/tournaments/venues";
-
-const COMMISSION = 0.1;
+import { organizerReceivesCents } from "@/lib/commission/amounts";
+import { formatRate } from "@/lib/commission/rate";
+import { describeTerms } from "@/lib/commission/terms";
 
 function fmtRM(val: number): string {
   return `RM ${val.toFixed(2)}`;
@@ -106,8 +107,15 @@ function InfoGrid({ rows }: { rows: [string, React.ReactNode][] }) {
 }
 
 export default function ReviewStep() {
-  const { basicInfoData, formatData, feesData, prizesData, payoutData, goToStep } =
-    useTournamentWizard();
+  const {
+    basicInfoData,
+    formatData,
+    feesData,
+    prizesData,
+    payoutData,
+    goToStep,
+    commission,
+  } = useTournamentWizard();
 
   // ── Basic Info ────────────────────────────────────────────
 
@@ -246,16 +254,16 @@ export default function ReviewStep() {
             Tier
           </span>
           <span className="text-text-disabled text-right text-xs font-semibold tracking-wide uppercase">
-            Your Revenue
+            Player Pays
           </span>
           <span className="text-text-disabled text-right text-xs font-semibold tracking-wide uppercase">
-            Player Pays
+            You Receive
           </span>
 
           {/* Data rows */}
           {allTiers.map((tier) => {
-            const playerPays = tier.organiserFee * (1 + COMMISSION);
-            const isFree = tier.organiserFee === 0;
+            const feeCents = Math.round(tier.organiserFee * 100);
+            const isFree = feeCents === 0;
             return (
               <React.Fragment key={tier.id}>
                 <span>
@@ -267,21 +275,30 @@ export default function ReviewStep() {
                   )}
                 </span>
                 <span className="text-right font-mono tabular-nums">
-                  {fmtRM(tier.organiserFee)}
+                  {isFree ? "Free" : fmtRM(tier.organiserFee)}
                 </span>
                 <span
                   className={`text-right font-mono font-semibold tabular-nums ${isFree ? "text-text-muted" : "text-gold-bright"}`}
                 >
-                  {isFree ? "Free" : fmtRM(playerPays)}
+                  {commission
+                    ? fmtRM(
+                        organizerReceivesCents(feeCents, commission.rate) / 100,
+                      )
+                    : "—"}
                 </span>
               </React.Fragment>
             );
           })}
         </div>
-        <p className="font-lato text-text-disabled mt-2 text-xs">
-          10% platform commission is added to your fee and charged to the
-          player.
-        </p>
+        <div className="font-lato text-text-disabled mt-2 text-xs">
+          <p>
+            {commission
+              ? `MY Chess Tour deducts its platform commission of ${formatRate(commission.rate)} from each entry fee. Players pay the fee you set.`
+              : "MY Chess Tour deducts its platform commission from each entry fee. Players pay the fee you set."}
+          </p>
+          {commission &&
+            describeTerms(commission).map((line) => <p key={line}>{line}</p>)}
+        </div>
       </SectionCard>
 
       {/* Prizes */}
