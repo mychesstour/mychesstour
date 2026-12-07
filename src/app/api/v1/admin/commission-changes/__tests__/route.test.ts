@@ -1,8 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 import { appIdFor } from "@/test/identity";
+import { resetAfterCallbacks, runAfterCallbacks } from "@/test/after";
 
-const { mockGetClaims, mockRpc, mockSchedule } = vi.hoisted(() => ({
+const { mockGetClaims, mockRpc, mockSchedule, mockNotify } = vi.hoisted(() => ({
+  mockNotify: vi.fn(),
   mockGetClaims: vi.fn(),
   mockRpc: vi.fn(),
   mockSchedule: vi.fn(),
@@ -23,6 +25,9 @@ vi.mock("next/headers", () => ({
 }));
 
 vi.mock("@/services/supabase/admin", () => ({ supabaseAdmin: {} }));
+vi.mock("@/services/commission/notify", () => ({
+  notifyCommissionChange: mockNotify,
+}));
 vi.mock("@/services/commission/schedule", () => ({
   scheduleCommissionChange: mockSchedule,
 }));
@@ -52,6 +57,8 @@ function schedule(body: unknown) {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  resetAfterCallbacks();
+  mockNotify.mockResolvedValue(undefined);
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date("2026-12-07T07:00:00Z"));
   mockGetClaims.mockResolvedValue({
@@ -112,6 +119,9 @@ describe("POST /api/v1/admin/commission-changes", () => {
       effectiveAt: "2026-12-07T00:00:00+08:00",
       adminId: appIdFor(ADMIN_USER_ID),
     });
+    expect(mockNotify).not.toHaveBeenCalled();
+    await runAfterCallbacks();
+    expect(mockNotify).toHaveBeenCalledExactlyOnceWith(CHANGE, "scheduled");
   });
 
   it.each([
@@ -131,6 +141,8 @@ describe("POST /api/v1/admin/commission-changes", () => {
       const res = await schedule({ rate: 9, effective_date: "2027-01-04" });
       expect(res.status).toBe(status);
       expect((await res.json()).error.code).toBe(code);
+      await runAfterCallbacks();
+      expect(mockNotify).not.toHaveBeenCalled();
     },
   );
 

@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { withAuditContext } from "@/services/supabase/audit-context";
+import { afterResponse } from "@/lib/http/after-response";
+import { notifyCommissionChange } from "@/services/commission/notify";
 import { cancelCommissionChange } from "@/services/commission/schedule";
 import {
   commissionErrorResponse,
@@ -36,6 +38,9 @@ async function handlePost(
       `${CONTEXT}: cancel_commission_change failed`,
     );
   }
+
+  const change = result.data;
+  afterResponse(() => notifyCommissionChange(change, "cancelled"));
 
   return NextResponse.json({ data: result.data }, { status: 200 });
 }
