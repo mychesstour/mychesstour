@@ -64,7 +64,7 @@ beforeEach(() => {
     data: [member("aina@org.test"), member("bob@org.test", "Bob")],
     error: null,
   };
-  results.commission_rates = { data: { rate: "8.00" }, error: null };
+  results.commission_rates = { data: { rate: 8 }, error: null };
   mockSend.mockResolvedValue(undefined);
   vi.spyOn(console, "error").mockImplementation(() => {});
 });

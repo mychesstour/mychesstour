@@ -12,10 +12,6 @@ import type { CommissionChange } from "@/services/commission/schedule";
 
 const NOTIFY_ROLES = ["owner", "admin"];
 
-interface OrganizerMembership {
-  user: { email: string | null; first_name: string | null } | null;
-}
-
 export async function loadOrganizerRecipients(): Promise<
   Map<string, EmailRecipient>
 > {
@@ -33,7 +29,7 @@ export async function loadOrganizerRecipients(): Promise<
   }
 
   const recipients = new Map<string, EmailRecipient>();
-  for (const m of (data ?? []) as unknown as OrganizerMembership[]) {
+  for (const m of data ?? []) {
     addRecipient(recipients, m.user?.email, m.user?.first_name?.trim() || null);
   }
   return recipients;
@@ -56,7 +52,7 @@ async function rateBefore(change: CommissionChange): Promise<number> {
       `Loading the rate before commission change ${change.id} failed: ${error.message}`,
     );
   }
-  return data ? Number(data.rate) : change.rate;
+  return data ? data.rate : change.rate;
 }
 
 export async function notifyCommissionChange(
