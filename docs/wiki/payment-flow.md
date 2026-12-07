@@ -31,6 +31,8 @@ gross        = amount                                  -- what the player is cha
 net          = amount - platform_fee                   -- what the organizer nets
 ```
 
+**What each side sees.** At checkout (`RegisterForm.tsx`) the player sees one line per entry fee and the total: there's no processing fee line (#852). The organizer sees the commission and what they receive per tier in the wizard's Fees and Review steps (`FeesStep.tsx`, `ReviewStep.tsx`, at the rate in effect and any scheduled change), and on the manage page once the tournament is published, at its own fixed rate (`TournamentManageClient.tsx`, #853). Organizer Agreement §3 promises the rate, the rounding and the rules for changing it, and the Terms tell players they pay the entry fee and nothing more (#854).
+
 ### Commission schedule
 
 Platform admins change the commission through a schedule (#856, `supabase/migrations/20261207090100_commission_schedule.sql`), never by editing a tournament:

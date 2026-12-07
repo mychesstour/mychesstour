@@ -15,7 +15,7 @@ Refunds are initiated only when a platform admin **approves** an organizer's can
 
 ## Amount
 
-**Full refund of what the player paid** — the registration payment's `gross_amount_cents`, which is the entry fee. Because the refund ledger row mirrors the registration row exactly, the platform fee is returned too (the platform eats its own commission on a cancellation).
+**Full refund of what the player paid** — the registration payment's `gross_amount_cents`, which is the entry fee. Because the refund ledger row mirrors the registration row exactly, the platform fee is reversed too: on an approved cancellation MCT gives up its commission, the organizer's revenue for the tournament goes to zero, and the player gets back everything they paid (#850, Organizer Agreement §7). The player never paid the commission itself; it was always the organizer's share.
 
 **One player's line of a shared purchase (#506).** A guardian can pay for several players in one CHIP purchase (a checkout attempt, see [payment-flow.md](./payment-flow.md)). Each player's refund returns only their own line: `claim_refund_fire` hands back the line's `refund_amount_cents`, the purchase total and what other refunds on that purchase have already returned, and `fireRefund` sends `refundChipPurchase(purchase, { amount })` when the line is less than the whole purchase. A single-player purchase is still refunded whole, with no amount. The other players' lines and registrations are untouched ([ADR 0032](../adr/0032-one-checkout-attempt-per-chip-purchase.md)).
 
