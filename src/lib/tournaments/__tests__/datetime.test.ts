@@ -221,3 +221,30 @@ describe("formatInstantDate", () => {
     expect(formatInstantDate("whenever", "Asia/Kuala_Lumpur")).toBe("whenever");
   });
 });
+
+describe("date formatting in Bahasa Malaysia", () => {
+  it("names the month in BM for a calendar date", () => {
+    expect(formatCalendarDate("2026-12-09", undefined, "ms")).toBe(
+      "9 Dis 2026",
+    );
+  });
+
+  it("names both months in BM for a date range", () => {
+    expect(
+      formatCalendarDateRange(
+        "2026-08-30",
+        "2026-09-01",
+        "Asia/Kuala_Lumpur",
+        "ms",
+      ),
+    ).toBe("30 Ogo – 1 Sep 2026 (MYT)");
+  });
+
+  it("names the month in BM for an instant", () => {
+    expect(
+      formatInstantDate("2026-12-09T02:00:00Z", "Asia/Kuala_Lumpur", {
+        locale: "ms",
+      }),
+    ).toBe("9 Dis 2026 (MYT)");
+  });
+});

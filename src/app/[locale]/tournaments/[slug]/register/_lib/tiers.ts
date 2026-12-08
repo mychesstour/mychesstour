@@ -1,14 +1,13 @@
 import type { TournamentDetail, Restrictions } from "../../types";
+import type messages from "@/i18n/messages/en.json";
 import {
-  toTitleCase,
   checkAgeEligibility,
   checkRatingEligibility,
-  describeRatingList,
+  ratingListForFormat,
   resolvePlayerRating,
 } from "@/app/[locale]/tournaments/utils";
 import type { RatingContext } from "@/app/[locale]/tournaments/utils";
 import { nationalityMatches, resolveCountry } from "@/lib/reference/countries";
-import { formatInstantDate, resolveTimeZone } from "@/lib/tournaments/datetime";
 import type { PlayerProfile } from "../types";
 import type { CompletableField } from "../_components/CompleteProfilePrompt";
 
@@ -20,6 +19,23 @@ interface TierRestrictions {
   age_max?: number;
   rating_min?: number;
   rating_max?: number;
+}
+
+export type IneligibilityKey =
+  keyof (typeof messages)["Register"]["ineligible"];
+
+export interface Ineligibility {
+  key: IneligibilityKey;
+  values?: Record<string, string | number>;
+}
+
+type AdditionalTier = NonNullable<
+  TournamentDetail["entry_fees"]["additional"]
+>[number];
+
+export interface TierDescriber {
+  label: (type: string) => string;
+  subtitle: (tier: AdditionalTier) => string | null;
 }
 
 export interface TierOption extends TierRestrictions {
@@ -37,15 +53,18 @@ export function checkHardEligibility(
   profile: PlayerProfile | null,
   startDate: Date,
   rating: RatingContext,
-): string | null {
+): Ineligibility | null {
   if (tier.gender === "female" && profile?.gender === "male")
-    return "This fee is for female players only.";
+    return { key: "femaleTier" };
   if (
     restrictions?.gender != null &&
     profile?.gender != null &&
     profile.gender !== restrictions.gender
   )
-    return `This tournament is for ${restrictions.gender} players only.`;
+    return {
+      key: "tournamentGender",
+      values: { gender: restrictions.gender },
+    };
 
   if (
     restrictions?.nationality != null &&
@@ -55,22 +74,24 @@ export function checkHardEligibility(
     const label =
       resolveCountry(restrictions.nationality)?.name ??
       restrictions.nationality;
-    return `This tournament is for ${label} players only.`;
+    return { key: "tournamentNationality", values: { country: label } };
   }
 
-  if (tier.oku && profile?.oku_status !== "verified")
-    return "This fee is for verified OKU players only — get verified in Settings.";
+  if (tier.oku && profile?.oku_status !== "verified") return { key: "oku" };
 
   if (
     tier.titles?.length &&
     (!profile?.title || !tier.titles.includes(profile.title))
   )
-    return `This fee is for titled players only (${tier.titles.join(", ")}).`;
+    return { key: "tierTitles", values: { titles: tier.titles.join(", ") } };
   if (
     restrictions?.titles?.length &&
     (!profile?.title || !restrictions.titles.includes(profile.title))
   )
-    return `This tournament is for titled players only (${restrictions.titles.join(", ")}).`;
+    return {
+      key: "tournamentTitles",
+      values: { titles: restrictions.titles.join(", ") },
+    };
 
   const ratingMin = tier.rating_min ?? restrictions?.min_rating ?? null;
   const ratingMax = tier.rating_max ?? restrictions?.max_rating ?? null;
@@ -83,10 +104,21 @@ export function checkHardEligibility(
     );
     if (ratingResult === "below_min")
       return playerRating == null
-        ? `This fee requires a rating of at least ${ratingMin}, and your profile has no ${describeRatingList(rating)} rating.`
-        : `This fee requires a minimum rating of ${ratingMin}.`;
+        ? {
+            key: "ratingMissing",
+            values: {
+              min: ratingMin ?? 0,
+              list: rating.isFideRated
+                ? "fide"
+                : rating.isMcfRated
+                  ? "national"
+                  : "either",
+              format: ratingListForFormat(rating.formatType),
+            },
+          }
+        : { key: "ratingMin", values: { min: ratingMin ?? 0 } };
     if (ratingResult === "above_max")
-      return `Your rating exceeds the maximum for this fee (${ratingMax}).`;
+      return { key: "ratingMax", values: { max: ratingMax ?? 0 } };
   }
 
   const ageMin = tier.age_min ?? restrictions?.min_age ?? null;
@@ -99,9 +131,9 @@ export function checkHardEligibility(
       ageMax,
     );
     if (ageResult === "too_young")
-      return `You must be at least ${ageMin} years old on the tournament start date for this tier.`;
+      return { key: "tooYoung", values: { min: ageMin ?? 0 } };
     if (ageResult === "too_old")
-      return `You must not turn ${ageMax} before the tournament start date for this tier.`;
+      return { key: "tooOld", values: { max: ageMax ?? 0 } };
   }
 
   return null;
@@ -143,35 +175,12 @@ export function ratingContextOf(tournament: TournamentDetail): RatingContext {
   };
 }
 
-function tierSubtitle(
-  tier: NonNullable<TournamentDetail["entry_fees"]["additional"]>[number],
-  timezone: string,
-): string | null {
-  const parts: string[] = [];
-  if (tier.valid_until)
-    parts.push(
-      `until ${formatInstantDate(tier.valid_until, resolveTimeZone(timezone))}`,
-    );
-  if (tier.age_min != null && tier.age_max != null)
-    parts.push(`age ${tier.age_min}–${tier.age_max}`);
-  else if (tier.age_min != null) parts.push(`age ${tier.age_min}+`);
-  else if (tier.age_max != null) parts.push(`up to age ${tier.age_max}`);
-  if (tier.rating_min != null && tier.rating_max != null)
-    parts.push(`rating ${tier.rating_min}–${tier.rating_max}`);
-  else if (tier.rating_min != null) parts.push(`rating ${tier.rating_min}+`);
-  else if (tier.rating_max != null)
-    parts.push(`rating up to ${tier.rating_max}`);
-  if (tier.gender === "female") parts.push("female only");
-  if (tier.oku) parts.push("OKU");
-  if (tier.titles?.length) parts.push(tier.titles.join(", "));
-  return parts.length > 0 ? parts.join(" · ") : null;
-}
-
 export function buildTiers(
   tournament: TournamentDetail,
   restrictions: Restrictions | null,
   profile: PlayerProfile | null,
   now: Date,
+  describe: TierDescriber,
 ): TierOption[] {
   const startDate = new Date(tournament.start_date);
   const rating = ratingContextOf(tournament);
@@ -179,15 +188,15 @@ export function buildTiers(
     {
       type: "standard",
       amount_cents: tournament.entry_fees.standard.amount_cents,
-      label: "Standard",
+      label: describe.label("standard"),
       subtitle: null,
       expired: false,
     },
     ...(tournament.entry_fees.additional ?? []).map((t) => ({
       type: t.type,
       amount_cents: t.amount_cents,
-      label: toTitleCase(t.type),
-      subtitle: tierSubtitle(t, tournament.timezone),
+      label: describe.label(t.type),
+      subtitle: describe.subtitle(t),
       expired: !!t.valid_until && new Date(t.valid_until) < now,
       gender: t.gender,
       oku: t.oku,

@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { useTranslations } from "next-intl";
 import type { Tournament } from "../types";
 import { paginate } from "../utils";
 import TournamentCard from "./TournamentCard";
@@ -20,6 +21,7 @@ export default function TournamentSection({
   now,
   dimmed,
 }: Props) {
+  const t = useTranslations("Pagination");
   const [page, setPage] = useState(1);
   const sectionRef = useRef<HTMLElement>(null);
   const {
@@ -48,7 +50,7 @@ export default function TournamentSection({
       </div>
       {pageCount > 1 && (
         <nav
-          aria-label={`${label} pages`}
+          aria-label={t("pages", { label })}
           className="mt-6 flex items-center justify-between gap-4"
         >
           <button
@@ -57,10 +59,10 @@ export default function TournamentSection({
             onClick={() => goTo(shownPage - 1)}
             disabled={shownPage <= 1}
           >
-            Previous
+            {t("previous")}
           </button>
           <p className="font-lato text-text-muted text-sm" aria-live="polite">
-            Page {shownPage} of {pageCount}
+            {t("pageOf", { page: shownPage, count: pageCount })}
           </p>
           <button
             type="button"
@@ -68,7 +70,7 @@ export default function TournamentSection({
             onClick={() => goTo(shownPage + 1)}
             disabled={shownPage >= pageCount}
           >
-            Next
+            {t("next")}
           </button>
         </nav>
       )}

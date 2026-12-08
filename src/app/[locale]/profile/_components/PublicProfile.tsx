@@ -1,3 +1,4 @@
+import { useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
 import Image from "next/image";
 import { CircleFlag } from "react-circle-flags";
@@ -29,6 +30,8 @@ interface Props {
 }
 
 export default function PublicProfile({ profile, isOwner }: Props) {
+  const t = useTranslations("PublicProfile");
+  const tChess = useTranslations("Chess");
   const initials =
     `${profile.first_name[0] ?? ""}${profile.last_name[0] ?? ""}`.toUpperCase() ||
     "?";
@@ -51,7 +54,7 @@ export default function PublicProfile({ profile, isOwner }: Props) {
           {profile.avatar_url ? (
             <Image
               src={profile.avatar_url}
-              alt={`${fullName || "Profile"} avatar`}
+              alt={t("avatar", { name: fullName || t("profile") })}
               fill
               unoptimized
               className="object-cover"
@@ -66,11 +69,11 @@ export default function PublicProfile({ profile, isOwner }: Props) {
             {profile.gender && (
               <span
                 className="inline-flex items-center align-middle"
-                title={profile.gender === "male" ? "Male" : "Female"}
+                title={tChess(`gender.${profile.gender}`)}
               >
                 {profile.gender === "male" ? <MaleIcon /> : <FemaleIcon />}
                 <span className="sr-only">
-                  {profile.gender === "male" ? "Male" : "Female"}
+                  {tChess(`gender.${profile.gender}`)}
                 </span>
               </span>
             )}
@@ -93,10 +96,12 @@ export default function PublicProfile({ profile, isOwner }: Props) {
             profile.fide_id != null ||
             profile.mcf_id != null) && (
             <p className="font-lato text-text-muted mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm">
-              {profile.age != null && <span>{profile.age} years old</span>}
+              {profile.age != null && (
+                <span>{t("age", { age: profile.age })}</span>
+              )}
               {profile.fide_id != null && (
                 <span>
-                  FIDE ID:{" "}
+                  {t("fideId")}{" "}
                   <Link
                     href={`https://ratings.fide.com/profile/${profile.fide_id}`}
                     target="_blank"
@@ -107,7 +112,9 @@ export default function PublicProfile({ profile, isOwner }: Props) {
                   </Link>
                 </span>
               )}
-              {profile.mcf_id != null && <span>MCF ID: {profile.mcf_id}</span>}
+              {profile.mcf_id != null && (
+                <span>{t("mcfId", { id: profile.mcf_id })}</span>
+              )}
             </p>
           )}
           {(profile.title || profile.is_oku) && (
@@ -130,7 +137,7 @@ export default function PublicProfile({ profile, isOwner }: Props) {
             href="/settings"
             className="btn-secondary shrink-0 px-4 py-2 text-xs"
           >
-            Edit Profile
+            {t("edit")}
           </Link>
         )}
       </div>
@@ -138,14 +145,14 @@ export default function PublicProfile({ profile, isOwner }: Props) {
       {/* Stats */}
       <div className="mb-4 grid grid-cols-2 gap-4 sm:grid-cols-3">
         <StatCard
-          label="Tournaments Joined"
+          label={t("tournamentsJoined")}
           value={profile.tournaments_joined}
         />
-        <StatCard label="FIDE Standard" value={fmt(fide?.standard)} />
-        <StatCard label="FIDE Rapid" value={fmt(fide?.rapid)} />
-        <StatCard label="FIDE Blitz" value={fmt(fide?.blitz)} />
+        <StatCard label={t("fideStandard")} value={fmt(fide?.standard)} />
+        <StatCard label={t("fideRapid")} value={fmt(fide?.rapid)} />
+        <StatCard label={t("fideBlitz")} value={fmt(fide?.blitz)} />
         <StatCard
-          label="National Rating"
+          label={t("nationalRating")}
           value={fmt(profile.national_rating)}
         />
       </div>

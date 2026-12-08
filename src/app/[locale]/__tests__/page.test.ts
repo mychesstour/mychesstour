@@ -29,7 +29,7 @@ vi.mock("next/cache", () => ({
   unstable_cache: <T>(fn: T) => fn,
 }));
 
-import HomePage, { metadata } from "../page";
+import HomePage, { generateMetadata } from "../page";
 
 describe("HomePage (tournament list at /)", () => {
   beforeEach(() => vi.clearAllMocks());
@@ -45,7 +45,8 @@ describe("HomePage (tournament list at /)", () => {
     expect(result).toBeDefined();
   });
 
-  it("uses the tournament list metadata", () => {
+  it("uses the tournament list metadata", async () => {
+    const metadata = await generateMetadata();
     expect(metadata.title).toEqual({
       absolute: "Upcoming Chess Tournaments in Malaysia | MY Chess Tour",
     });

@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { usePathname, useRouter } from "@/i18n/navigation";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useRef } from "react";
@@ -13,20 +14,21 @@ interface Props {
   winnersContent?: ReactNode;
 }
 
-const ALL_TABS: Array<{ key: Tab; label: string }> = [
-  { key: "details", label: "Tournament Details" },
-  { key: "starting-rank", label: "Starting Rank" },
-  { key: "winners", label: "Winners" },
-];
+const ALL_TABS = [
+  { key: "details", label: "tabDetails" },
+  { key: "starting-rank", label: "tabStartingRank" },
+  { key: "winners", label: "tabWinners" },
+] as const satisfies ReadonlyArray<{ key: Tab; label: string }>;
 
 export default function TournamentTabs({
   tournamentDetailsContent,
   startingRankContent,
   winnersContent,
 }: Props) {
+  const t = useTranslations("TournamentDetail");
   const TABS = winnersContent
     ? ALL_TABS
-    : ALL_TABS.filter((t) => t.key !== "winners");
+    : ALL_TABS.filter((tab) => tab.key !== "winners");
   const content: Record<Tab, ReactNode> = {
     details: tournamentDetailsContent,
     "starting-rank": startingRankContent,
@@ -38,7 +40,8 @@ export default function TournamentTabs({
   const tabRefs = useRef<Partial<Record<Tab, HTMLButtonElement | null>>>({});
 
   const tabParam = searchParams.get("tab");
-  const activeTab: Tab = TABS.find((t) => t.key === tabParam)?.key ?? "details";
+  const activeTab: Tab =
+    TABS.find((tab) => tab.key === tabParam)?.key ?? "details";
 
   const setTab = useCallback(
     (tab: Tab) => {
@@ -57,7 +60,7 @@ export default function TournamentTabs({
   );
 
   function handleKeyDown(e: KeyboardEvent<HTMLButtonElement>) {
-    const index = TABS.findIndex((t) => t.key === activeTab);
+    const index = TABS.findIndex((tab) => tab.key === activeTab);
     let next: number;
     if (e.key === "ArrowRight") next = (index + 1) % TABS.length;
     else if (e.key === "ArrowLeft")
@@ -75,7 +78,7 @@ export default function TournamentTabs({
     <div>
       <div
         role="tablist"
-        aria-label="Tournament sections"
+        aria-label={t("tabs")}
         className="border-border mb-6 flex border-b"
       >
         {TABS.map(({ key, label }) => {
@@ -100,7 +103,7 @@ export default function TournamentTabs({
                   : "text-text-muted hover:text-text-secondary border-transparent"
               }`}
             >
-              {label}
+              {t(label)}
             </button>
           );
         })}

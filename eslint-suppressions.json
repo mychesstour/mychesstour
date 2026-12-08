@@ -516,7 +516,7 @@
   },
   "src/app/[locale]/tournaments/[slug]/_components/TournamentDetail.tsx": {
     "local/no-comments": {
-      "count": 31
+      "count": 30
     }
   },
   "src/app/[locale]/tournaments/[slug]/_components/__tests__/StartingRankTab.test.tsx": {

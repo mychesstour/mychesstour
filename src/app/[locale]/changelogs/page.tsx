@@ -1,7 +1,10 @@
 import { Link } from "@/i18n/navigation";
 import type { Metadata } from "next";
+import { getTranslations } from "next-intl/server";
+import { useLocale, useTranslations } from "next-intl";
 import { notFound } from "next/navigation";
 import NavBar from "@/components/NavBar";
+import { currentLocale } from "@/i18n/server";
 import { ChangelogChanges } from "@/components/ChangelogChanges";
 import {
   paginateEntries,
@@ -12,11 +15,10 @@ import {
 import { formatLegalVersion } from "@/lib/reference/legal";
 import { loadChangelog } from "@/services/github/releases";
 
-export const metadata: Metadata = {
-  title: "Changelog",
-  description:
-    "What's new in MY Chess Tour: every release, newest first, with what was added, improved and fixed.",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("Changelog");
+  return { title: t("metaTitle"), description: t("metaDescription") };
+}
 
 const RELEASES_URL = "https://github.com/mychesstour/mychesstour/releases";
 
@@ -47,6 +49,8 @@ export default async function ChangelogsPage({
       page,
     );
   if (changelog && !current) notFound();
+  const t = await getTranslations("Changelog");
+  const locale = await currentLocale();
 
   return (
     <div className="bg-bg-base flex-1">
@@ -54,28 +58,30 @@ export default async function ChangelogsPage({
       <main className="mx-auto max-w-3xl px-4 py-12 sm:px-6 sm:py-16">
         <header className="mb-10 text-center">
           <span className="auth-logo">MY Chess Tour</span>
-          <h1 className="auth-heading">Changelog</h1>
-          <p className="auth-subheading">
-            What changed in each release, newest first.
-          </p>
+          <h1 className="auth-heading">{t("heading")}</h1>
+          <p className="auth-subheading">{t("subheading")}</p>
+          {locale !== "en" && (
+            <p className="auth-subheading">{t("englishOnly")}</p>
+          )}
           <hr className="divider-gold" />
         </header>
 
         {!current ? (
           <p className="font-lato text-text-secondary text-center text-sm">
-            We couldn&apos;t load the changelog right now. Please try again
-            later, or{" "}
-            <a
-              href={RELEASES_URL}
-              className="text-gold-muted hover:text-gold-bright transition-colors"
-            >
-              see the releases on GitHub
-            </a>
-            .
+            {t.rich("loadFailed", {
+              link: (chunks) => (
+                <a
+                  href={RELEASES_URL}
+                  className="text-gold-muted hover:text-gold-bright transition-colors"
+                >
+                  {chunks}
+                </a>
+              ),
+            })}
           </p>
         ) : current.entries.length === 0 ? (
           <p className="font-lato text-text-secondary text-center text-sm">
-            No releases yet.
+            {t("none")}
           </p>
         ) : (
           <>
@@ -103,6 +109,8 @@ function Release({
   entry: ChangelogEntry;
   latest: boolean;
 }) {
+  const t = useTranslations("Changelog");
+  const locale = useLocale();
   const hasChanges = Boolean(
     entry.new?.length || entry.improved?.length || entry.fixed?.length,
   );
@@ -128,11 +136,11 @@ function Release({
           dateTime={entry.date}
           className="font-lato text-text-muted text-xs tracking-wide"
         >
-          {formatLegalVersion(entry.date)}
+          {formatLegalVersion(entry.date, locale)}
         </time>
         {latest && (
           <span className="font-cinzel border-gold-muted text-gold-bright rounded-md border px-2 py-0.5 text-[0.625rem] font-semibold tracking-widest uppercase">
-            Latest
+            {t("latest")}
           </span>
         )}
       </div>
@@ -146,7 +154,7 @@ function Release({
       ) : (
         !entry.headline && (
           <p className="font-lato text-text-muted text-sm">
-            Behind-the-scenes improvements.
+            {t("behindTheScenes")}
           </p>
         )
       )}
@@ -156,9 +164,11 @@ function Release({
 
 /** Newer releases come first, so "Newer" is the previous page. */
 function Pagination({ page, pageCount }: { page: number; pageCount: number }) {
+  const t = useTranslations("Changelog");
+  const tPagination = useTranslations("Pagination");
   return (
     <nav
-      aria-label="Changelog pages"
+      aria-label={t("pages")}
       className="mt-10 flex items-center justify-between gap-4"
     >
       {page > 1 ? (
@@ -167,13 +177,13 @@ function Pagination({ page, pageCount }: { page: number; pageCount: number }) {
           rel="prev"
           className="btn-secondary px-4"
         >
-          Newer
+          {t("newer")}
         </Link>
       ) : (
         <span aria-hidden="true" />
       )}
       <p className="font-lato text-text-muted text-sm">
-        Page {page} of {pageCount}
+        {tPagination("pageOf", { page, count: pageCount })}
       </p>
       {page < pageCount ? (
         <Link
@@ -181,7 +191,7 @@ function Pagination({ page, pageCount }: { page: number; pageCount: number }) {
           rel="next"
           className="btn-secondary px-4"
         >
-          Older
+          {t("older")}
         </Link>
       ) : (
         <span aria-hidden="true" />

@@ -19,7 +19,7 @@ vi.mock("next/navigation", () => ({
   },
 }));
 
-import ChangelogsPage, { metadata } from "../page";
+import ChangelogsPage, { generateMetadata } from "../page";
 
 const ENTRIES: ChangelogEntry[] = [
   {
@@ -65,7 +65,8 @@ describe("/changelogs", () => {
     vi.unstubAllEnvs();
   });
 
-  it("has page metadata", () => {
+  it("has page metadata", async () => {
+    const metadata = await generateMetadata();
     expect(metadata.title).toBe("Changelog");
     expect(metadata.description).toBeTruthy();
   });

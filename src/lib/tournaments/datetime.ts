@@ -1,3 +1,5 @@
+import { DEFAULT_LOCALE, intlLocale, type Locale } from "@/i18n/locales";
+
 export const DEFAULT_TIME_ZONE = "Asia/Kuala_Lumpur";
 
 export interface VenueTimeZone {
@@ -161,38 +163,47 @@ const DAY_MONTH_YEAR: Intl.DateTimeFormatOptions = {
 export function formatCalendarDate(
   date: string,
   options: Intl.DateTimeFormatOptions = DAY_MONTH_YEAR,
+  locale: Locale = DEFAULT_LOCALE,
 ): string {
   const parsed = calendarDateAsUtc(date);
   if (!parsed) return date;
-  return parsed.toLocaleDateString("en-MY", { ...options, timeZone: "UTC" });
+  return parsed.toLocaleDateString(intlLocale(locale), {
+    ...options,
+    timeZone: "UTC",
+  });
 }
 
 export function formatCalendarDateRange(
   start: string,
   end: string,
   timeZone?: string,
+  locale: Locale = DEFAULT_LOCALE,
 ): string {
   const suffix = timeZone ? ` (${timeZoneAbbreviation(timeZone)})` : "";
   const startParsed = calendarDateAsUtc(start);
   const endParsed = calendarDateAsUtc(end);
   if (!startParsed || !endParsed) return `${start} – ${end}`;
-  if (start === end) return `${formatCalendarDate(start)}${suffix}`;
-  const startLabel = startParsed.toLocaleDateString("en-MY", {
+  if (start === end)
+    return `${formatCalendarDate(start, DAY_MONTH_YEAR, locale)}${suffix}`;
+  const startLabel = startParsed.toLocaleDateString(intlLocale(locale), {
     day: "numeric",
     month: "short",
     timeZone: "UTC",
   });
-  return `${startLabel} – ${formatCalendarDate(end)}${suffix}`;
+  return `${startLabel} – ${formatCalendarDate(end, DAY_MONTH_YEAR, locale)}${suffix}`;
 }
 
 export function formatInstantDate(
   iso: string,
   timeZone: string = DEFAULT_TIME_ZONE,
-  { withZone = true }: { withZone?: boolean } = {},
+  {
+    withZone = true,
+    locale = DEFAULT_LOCALE,
+  }: { withZone?: boolean; locale?: Locale } = {},
 ): string {
   const parsed = new Date(iso);
   if (Number.isNaN(parsed.getTime())) return iso;
-  const label = parsed.toLocaleDateString("en-MY", {
+  const label = parsed.toLocaleDateString(intlLocale(locale), {
     ...DAY_MONTH_YEAR,
     timeZone,
   });

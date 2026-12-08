@@ -2,6 +2,8 @@ import { Suspense } from "react";
 import { unstable_cache } from "next/cache";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
+import { getTranslations } from "next-intl/server";
+import { currentLocale } from "@/i18n/server";
 import NavBar from "@/components/NavBar";
 import TournamentDetail from "./_components/TournamentDetail";
 import DetailSkeleton from "./_components/DetailSkeleton";
@@ -174,9 +176,13 @@ export async function generateMetadata({
   const { slug } = await params;
   const tournament = await fetchTournament(slug);
 
+  const t = await getTranslations("TournamentDetail");
+  const tChess = await getTranslations("Chess");
+  const locale = await currentLocale();
+
   if (!tournament) {
     return {
-      title: "Tournament Not Found",
+      title: t("notFound"),
     };
   }
 
@@ -188,12 +194,30 @@ export async function generateMetadata({
     month: "long",
     year: "numeric",
   };
-  const startDate = formatCalendarDate(tournament.start_date, LONG_DATE);
-  const endDate = formatCalendarDate(tournament.end_date, LONG_DATE);
+  const startDate = formatCalendarDate(
+    tournament.start_date,
+    LONG_DATE,
+    locale,
+  );
+  const endDate = formatCalendarDate(tournament.end_date, LONG_DATE, locale);
+  const formatType = tournament.format.type?.toLowerCase();
+  const format =
+    formatType === "rapid" ||
+    formatType === "blitz" ||
+    formatType === "classical"
+      ? tChess(`format.${formatType}`).toLowerCase()
+      : tournament.format.type;
 
   const description =
     tournament.description?.trim() ||
-    `${tournament.name} — a ${tournament.format.type} chess tournament held at ${tournament.venue.name}, ${tournament.venue.state} from ${startDate} to ${endDate}.${tournament.is_fide_rated ? " FIDE rated." : ""}${tournament.is_mcf_rated ? " MCF rated." : ""}`;
+    `${t("metaDescription", {
+      name: tournament.name,
+      format,
+      venue: tournament.venue.name,
+      state: tournament.venue.state,
+      start: startDate,
+      end: endDate,
+    })}${tournament.is_fide_rated ? t("metaFide") : ""}${tournament.is_mcf_rated ? t("metaMcf") : ""}`;
 
   const ogTitle = `${tournament.name} | MY Chess Tour`;
 

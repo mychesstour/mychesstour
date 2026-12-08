@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
-import { TAGLINE } from "@/lib/brand";
+import { getTranslations } from "next-intl/server";
 import { isPreLaunch } from "@/lib/pre-launch";
 import WaitlistForm from "./_components/WaitlistForm";
 import BuildProgress from "./_components/BuildProgress";
@@ -16,36 +16,17 @@ import {
 } from "./_components/Icons";
 
 const FEATURES = [
-  {
-    icon: BrowseIcon,
-    title: "Browse Tournaments",
-    body: "All upcoming events in one place, filterable by state, format, and rating.",
-  },
-  {
-    icon: PayIcon,
-    title: "Register & Pay Online",
-    body: "Pay with FPX or DuitNow. Complete registration in just 4 clicks.",
-  },
-  {
-    icon: ProfileCardIcon,
-    title: "One Player Profile",
-    body: "Fill your details once. No more repetitive Google Forms during registration.",
-  },
-  {
-    icon: FamilyIcon,
-    title: "For Parents",
-    body: "One account for the whole family: enter your kids into tournaments and pay for them in one go.",
-  },
-  {
-    icon: TrophyIcon,
-    title: "For Organizers",
-    body: "Publish tournaments, manage registrations, and track payouts from one dashboard.",
-  },
-];
+  { icon: BrowseIcon, key: "browse" },
+  { icon: PayIcon, key: "pay" },
+  { icon: ProfileCardIcon, key: "profile" },
+  { icon: FamilyIcon, key: "parents" },
+  { icon: TrophyIcon, key: "organizers" },
+] as const;
 
 export default async function ComingSoonPage() {
   await connection();
   if (!isPreLaunch()) notFound();
+  const t = await getTranslations("ComingSoon");
 
   return (
     <main className="bg-bg-base flex min-h-dvh flex-col justify-center">
@@ -59,23 +40,19 @@ export default async function ComingSoonPage() {
       </div>
 
       <div className="mx-auto w-full max-w-2xl px-6 pb-8">
-        <p className="text--eyebrow">♟ Coming Soon 2027</p>
-        <h1 className="my-2">{TAGLINE}</h1>
-        <p className="text--body mb-2">
-          MY Chess Tour is a dedicated platform for discovering, registering,
-          and managing chess tournaments across Malaysia — built for the chess
-          community.
-        </p>
+        <p className="text--eyebrow">{t("eyebrow")}</p>
+        <h1 className="my-2">{t("tagline")}</h1>
+        <p className="text--body mb-2">{t("intro")}</p>
         <div className="my-6 grid gap-4 sm:grid-cols-3">
-          {FEATURES.map(({ icon: Icon, title, body }) => (
-            <div key={title} className="card flex flex-col p-4">
+          {FEATURES.map(({ icon: Icon, key }) => (
+            <div key={key} className="card flex flex-col p-4">
               <span className="icon--landing-page">
                 <Icon />
               </span>
               <p className="text--ui-label text-gold-bright mb-2 grow">
-                {title}
+                {t(`features.${key}.title`)}
               </p>
-              <p className="text--small">{body}</p>
+              <p className="text--small">{t(`features.${key}.body`)}</p>
             </div>
           ))}
           <div className="card flex flex-col border-dashed p-4">
@@ -83,12 +60,9 @@ export default async function ComingSoonPage() {
               <SparklesIcon />
             </span>
             <p className="text--ui-label text-gold-bright mb-2 grow">
-              More Coming Soon
+              {t("features.more.title")}
             </p>
-            <p className="text--small">
-              More exciting features are on the way. Join the waitlist to hear
-              about them first.
-            </p>
+            <p className="text--small">{t("features.more.body")}</p>
           </div>
         </div>
         <WaitlistForm />

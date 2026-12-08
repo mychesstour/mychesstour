@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useTranslations } from "next-intl";
 import { calculateAge } from "@/app/[locale]/tournaments/utils";
 import { CountryDropdown } from "@/components/ui/country-dropdown";
 import type { PlayerProfile } from "../types";
@@ -12,14 +13,6 @@ export type CompletableField =
   | "fide_id"
   | "mcf_id"
   | "nationality";
-
-const FIELD_LABELS: Record<CompletableField, string> = {
-  date_of_birth: "Date of Birth",
-  gender: "Gender",
-  fide_id: "FIDE ID",
-  mcf_id: "MCF ID",
-  nationality: "Nationality",
-};
 
 const inputClass =
   "border-border bg-bg-raised font-lato text-text-primary focus:border-gold-bright w-full rounded-md border px-3 py-2.5 text-sm transition-colors focus:outline-none";
@@ -38,7 +31,9 @@ export default function CompleteProfilePrompt({
   saveUrl = "/api/v1/profile",
   playerName = null,
 }: Props) {
-  const whose = playerName ? `${playerName}'s` : "your";
+  const t = useTranslations("Register.profile");
+  const tChess = useTranslations("Chess");
+  const tRegister = useTranslations("Register");
   const [gender, setGender] = useState("");
   const [dob, setDob] = useState("");
   const [fideId, setFideId] = useState("");
@@ -52,29 +47,33 @@ export default function CompleteProfilePrompt({
 
   function validate(): string | null {
     if (needs("gender") && gender !== "male" && gender !== "female") {
-      return `Please select ${whose} gender.`;
+      return playerName
+        ? t("genderRequiredFor", { name: playerName })
+        : t("genderRequired");
     }
     if (needs("nationality") && !nationality) {
-      return `Please select ${whose} nationality.`;
+      return playerName
+        ? t("nationalityRequiredFor", { name: playerName })
+        : t("nationalityRequired");
     }
     if (needs("date_of_birth")) {
       if (!/^\d{4}-\d{2}-\d{2}$/.test(dob)) {
-        return "Please enter a valid date of birth.";
+        return t("dobInvalid");
       }
       const d = new Date(dob);
       const now = new Date();
       if (Number.isNaN(d.getTime()) || d > now) {
-        return "Date of birth cannot be in the future.";
+        return t("dobFuture");
       }
       if (calculateAge(d, now) > 120) {
-        return "Please enter a valid date of birth.";
+        return t("dobInvalid");
       }
     }
     if (needs("fide_id") && !/^\d+$/.test(fideId)) {
-      return "FIDE ID must contain digits only.";
+      return t("fideDigits");
     }
     if (needs("mcf_id") && !/^\d+$/.test(mcfId)) {
-      return "MCF ID must contain digits only.";
+      return t("mcfDigits");
     }
     return null;
   }
@@ -123,12 +122,12 @@ export default function CompleteProfilePrompt({
       });
       const json = await res.json();
       if (!res.ok) {
-        setError(json.error?.message ?? "Failed to save. Please try again.");
+        setError(json.error?.message ?? t("saveFailed"));
         return;
       }
       onSaved(updated);
     } catch {
-      setError("A network error occurred. Please try again.");
+      setError(tRegister("networkError"));
     } finally {
       setSaving(false);
     }
@@ -137,24 +136,22 @@ export default function CompleteProfilePrompt({
   return (
     <div className="card card--featured flex flex-col gap-3 p-6">
       <h2 className="font-cinzel text-text-muted text-xs font-semibold tracking-widest uppercase">
-        {playerName
-          ? `A few of ${playerName}'s details are needed for this tournament`
-          : "A few details are needed for this tournament"}
+        {playerName ? t("headingFor", { name: playerName }) : t("heading")}
       </h2>
 
       {needs("gender") && (
         <label className="flex flex-col gap-1">
           <span className="font-lato text-text-secondary text-sm">
-            {FIELD_LABELS.gender}
+            {t("gender")}
           </span>
           <select
             value={gender}
             onChange={(e) => setGender(e.target.value)}
             className={`${inputClass} cursor-pointer appearance-none`}
           >
-            <option value="">Select…</option>
-            <option value="male">Male</option>
-            <option value="female">Female</option>
+            <option value="">{t("select")}</option>
+            <option value="male">{tChess("gender.male")}</option>
+            <option value="female">{tChess("gender.female")}</option>
           </select>
         </label>
       )}
@@ -162,7 +159,7 @@ export default function CompleteProfilePrompt({
       {needs("date_of_birth") && (
         <label className="flex flex-col gap-1">
           <span className="font-lato text-text-secondary text-sm">
-            {FIELD_LABELS.date_of_birth}
+            {t("dateOfBirth")}
           </span>
           <input
             type="date"
@@ -179,11 +176,15 @@ export default function CompleteProfilePrompt({
             htmlFor="complete-profile-nationality"
             className="font-lato text-text-secondary text-sm"
           >
-            {FIELD_LABELS.nationality}
+            {t("nationality")}
           </label>
           <CountryDropdown
             id="complete-profile-nationality"
-            placeholder={`Select ${whose} nationality`}
+            placeholder={
+              playerName
+                ? t("selectNationalityFor", { name: playerName })
+                : t("selectNationality")
+            }
             onChange={(c) => setNationality(c.name)}
           />
         </div>
@@ -192,7 +193,7 @@ export default function CompleteProfilePrompt({
       {needs("fide_id") && (
         <label className="flex flex-col gap-1">
           <span className="font-lato text-text-secondary text-sm">
-            {FIELD_LABELS.fide_id}
+            {t("fideId")}
           </span>
           <input
             type="text"
@@ -201,7 +202,7 @@ export default function CompleteProfilePrompt({
             onChange={(e) =>
               setFideId(e.target.value.replace(/\D/g, "").slice(0, 10))
             }
-            placeholder="e.g. 5834567"
+            placeholder={t("example", { example: "5834567" })}
             aria-describedby="complete-profile-id-note"
             className={inputClass}
           />
@@ -211,7 +212,7 @@ export default function CompleteProfilePrompt({
       {needs("mcf_id") && (
         <label className="flex flex-col gap-1">
           <span className="font-lato text-text-secondary text-sm">
-            {FIELD_LABELS.mcf_id}
+            {t("mcfId")}
           </span>
           <input
             type="text"
@@ -220,7 +221,7 @@ export default function CompleteProfilePrompt({
             onChange={(e) =>
               setMcfId(e.target.value.replace(/\D/g, "").slice(0, 10))
             }
-            placeholder="e.g. 12345"
+            placeholder={t("example", { example: "12345" })}
             aria-describedby="complete-profile-id-note"
             className={inputClass}
           />
@@ -232,8 +233,7 @@ export default function CompleteProfilePrompt({
           id="complete-profile-id-note"
           className="font-lato text-text-muted text-xs"
         >
-          These IDs can only be set once — contact support if you need to change
-          them later.
+          {t("idsOnce")}
         </p>
       )}
 
@@ -249,7 +249,7 @@ export default function CompleteProfilePrompt({
         disabled={saving}
         className="btn-primary w-full rounded-md"
       >
-        {saving ? "Saving…" : "Save & Continue"}
+        {saving ? t("saving") : t("save")}
       </button>
     </div>
   );

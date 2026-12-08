@@ -17,7 +17,7 @@ vi.mock("@/app/[locale]/profile/_data/getPublicProfile", () => ({
 
 import { metadata as authMetadata } from "../auth/layout";
 import { metadata as registerMetadata } from "../tournaments/[slug]/register/layout";
-import { metadata as thankYouMetadata } from "../prize-funding/thank-you/page";
+import { generateMetadata as thankYouMetadata } from "../prize-funding/thank-you/page";
 import { generateMetadata as profileMetadata } from "../profile/[userId]/page";
 
 const APP = join(process.cwd(), "src", "app", "[locale]");
@@ -50,8 +50,8 @@ describe("pages kept out of search results (#653)", () => {
     for (const page of pages) expect(definesRobots(page)).toBe(false);
   });
 
-  it("marks the sponsor thank-you page noindex", () => {
-    expect(thankYouMetadata.robots).toEqual(NOINDEX);
+  it("marks the sponsor thank-you page noindex", async () => {
+    expect((await thankYouMetadata()).robots).toEqual(NOINDEX);
   });
 
   it("marks a public player profile noindex, found or not", async () => {

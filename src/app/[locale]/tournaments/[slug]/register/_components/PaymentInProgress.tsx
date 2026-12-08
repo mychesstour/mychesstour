@@ -1,8 +1,13 @@
 "use client";
 
+import { useLocale, useTranslations } from "next-intl";
 import { Link, useRouter } from "@/i18n/navigation";
 import { useEffect, useState } from "react";
-import { formatRmExact, toTitleCase } from "@/app/[locale]/tournaments/utils";
+import {
+  formatRm,
+  formatRmExact,
+  toTitleCase,
+} from "@/app/[locale]/tournaments/utils";
 
 export interface InProgressLine {
   name: string | null;
@@ -29,10 +34,6 @@ function formatCountdown(ms: number): string {
   return `${m}:${s.toString().padStart(2, "0")}`;
 }
 
-function money(cents: number): string {
-  return cents === 0 ? "Free" : formatRmExact(cents);
-}
-
 export default function PaymentInProgress({
   tournamentSlug,
   lines,
@@ -41,6 +42,15 @@ export default function PaymentInProgress({
   unlockAt,
 }: Props) {
   const router = useRouter();
+  const t = useTranslations("Register.inProgress");
+  const tRegister = useTranslations("Register");
+  const tPending = useTranslations("Register.pending");
+  const tChess = useTranslations("Chess");
+  const locale = useLocale();
+  const money = (cents: number) =>
+    cents === 0 ? formatRm(0, locale) : formatRmExact(cents, locale);
+  const tier = (feeTier: string) =>
+    feeTier === "standard" ? tChess("standardFee") : toTitleCase(feeTier);
   const [left, setLeft] = useState(() => remainingMs(unlockAt));
   const several = lines.length > 1;
 
@@ -62,37 +72,33 @@ export default function PaymentInProgress({
         <div className="confirm-icon" aria-hidden="true">
           ♟
         </div>
-        <h1 className="confirm-title">Payment in Progress</h1>
-        <p className="confirm-body">
-          {several
-            ? "You have a payment in progress for these players. Continue with your existing payment link to confirm their spots."
-            : "You have a payment in progress for this tournament. Continue with your existing payment link to confirm your spot."}
-        </p>
+        <h1 className="confirm-title">{t("title")}</h1>
+        <p className="confirm-body">{several ? t("several") : t("single")}</p>
         <div className="session-info mt-2 text-left">
           {several ? (
             lines.map((line, i) => (
               <div key={`${line.name}-${i}`} className="session-row">
                 <span className="session-key">
-                  {line.name ?? "Player"} · {toTitleCase(line.feeTier)}
+                  {line.name ?? t("player")} · {tier(line.feeTier)}
                 </span>
                 <span className="session-val">{money(line.grossCents)}</span>
               </div>
             ))
           ) : (
             <div className="session-row">
-              <span className="session-key">Fee Tier</span>
+              <span className="session-key">{tPending("feeTier")}</span>
               <span className="session-val">
-                {toTitleCase(lines[0]?.feeTier ?? "standard")}
+                {tier(lines[0]?.feeTier ?? "standard")}
               </span>
             </div>
           )}
           <div className="session-row">
-            <span className="session-key">Total</span>
+            <span className="session-key">{tRegister("total")}</span>
             <span className="session-val">{money(totalCents)}</span>
           </div>
           <div className="session-row">
             <span className="session-key">
-              {several ? "Locked for" : "Tier locked for"}
+              {several ? t("lockedFor") : t("tierLockedFor")}
             </span>
             <span className="session-val font-mono">
               {formatCountdown(left)}
@@ -100,26 +106,23 @@ export default function PaymentInProgress({
           </div>
         </div>
         <p className="confirm-body mt-2 text-xs">
-          {several
-            ? "To change who's playing or their fees, let this payment window expire — the page will refresh when the timer ends."
-            : "To choose a different fee tier, let this payment window expire — the page will refresh when the timer ends."}
+          {several ? t("changeSeveral") : t("changeSingle")}
         </p>
         <a
           href={checkoutUrl}
           className="btn-primary mt-2 rounded-md text-center"
           aria-describedby="payment-in-progress-chip"
         >
-          Continue Payment
+          {t("continue")}
         </a>
         <p id="payment-in-progress-chip" className="confirm-body mt-2 text-xs">
-          This opens CHIP, our payment provider. You&apos;ll come back here once
-          you&apos;ve paid.
+          {t("chipNote")}
         </p>
         <Link
           href={`/tournaments/${tournamentSlug}`}
           className="btn-secondary mt-4 rounded-md text-center"
         >
-          Back to Tournament
+          {tRegister("backToTournament")}
         </Link>
       </div>
     </div>

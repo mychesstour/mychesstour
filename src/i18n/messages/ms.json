@@ -2,7 +2,9 @@
   "Metadata": {
     "siteDescription": "Cari dan daftar untuk kejohanan catur di seluruh Malaysia. Bayar dalam talian dengan FPX atau DuitNow QR.",
     "comingSoonTitle": "MY Chess Tour — Akan Datang",
-    "comingSoonDescription": "Hab kejohanan catur terbaik di Malaysia. Sertai senarai menunggu."
+    "comingSoonDescription": "Hab kejohanan catur terbaik di Malaysia. Sertai senarai menunggu.",
+    "homeTitle": "Kejohanan Catur Akan Datang di Malaysia | MY Chess Tour",
+    "homeDescription": "Lihat semua kejohanan catur terbuka yang akan datang di Malaysia. Tapis mengikut negeri, format dan rating. Daftar dalam talian dan bayar dengan selamat melalui FPX atau DuitNow QR."
   },
   "LanguageSwitcher": {
     "label": "Bahasa"
@@ -348,5 +350,394 @@
     "done": "selesai",
     "current": "langkah semasa",
     "pending": "belum bermula"
+  },
+  "Chess": {
+    "format": {
+      "rapid": "Rapid",
+      "blitz": "Blitz",
+      "classical": "Klasik"
+    },
+    "unrated": "Tanpa rating",
+    "fideRated": "Rating FIDE",
+    "mcfRated": "Rating MCF",
+    "timeControl": "{base} min{increment, plural, =0 {} other { + {increment} saat}}",
+    "rounds": "{count} pusingan",
+    "standardFee": "Standard",
+    "system": "Sistem {system}",
+    "gender": {
+      "male": "Lelaki",
+      "female": "Perempuan"
+    },
+    "openToAll": "Terbuka kepada Semua",
+    "ageRange": "Umur {min}–{max}",
+    "ageMin": "Umur {min}+",
+    "ageMax": "Umur sehingga {max}",
+    "ratingRange": "Rating {min}–{max}",
+    "ratingMin": "Rating {min}+",
+    "ratingMax": "Rating sehingga {max}"
+  },
+  "Pagination": {
+    "previous": "Sebelumnya",
+    "next": "Seterusnya",
+    "pageOf": "Halaman {page} daripada {count}",
+    "pages": "Halaman {label}"
+  },
+  "Tournaments": {
+    "noneTitle": "Tiada kejohanan diterbitkan buat masa ini. Sila semak semula nanti.",
+    "noMatch": "Tiada kejohanan sepadan dengan penapis anda.",
+    "ongoing": "Sedang Berlangsung",
+    "upcoming": "Akan Datang",
+    "past": "Kejohanan Lepas",
+    "search": "Cari kejohanan…",
+    "searchLabel": "Cari kejohanan",
+    "format": "Format",
+    "state": "Negeri",
+    "rating": "Rating",
+    "dateFilter": "Tarikh",
+    "anyDate": "Sebarang Tarikh",
+    "thisWeek": "Minggu Ini",
+    "thisMonth": "Bulan Ini",
+    "nextMonth": "Bulan Depan",
+    "clearFilters": "Kosongkan penapis",
+    "selectedCount": "{label} ({count})",
+    "spotsLeft": "{count} tempat lagi",
+    "full": "Penuh",
+    "startingFrom": "bermula dari",
+    "view": "Lihat →"
+  },
+  "ProfileNudge": {
+    "body": "Lengkapkan profil pemain anda untuk mempercepat pendaftaran kejohanan dan membuka penyertaan mengikut umur, rating dan kategori.",
+    "cta": "Lengkapkan profil →",
+    "dismiss": "Tutup"
+  },
+  "TournamentDetail": {
+    "notFound": "Kejohanan Tidak Ditemui",
+    "metaDescription": "{name} — kejohanan catur {format} di {venue}, {state} dari {start} hingga {end}.",
+    "metaFide": " Rating FIDE.",
+    "metaMcf": " Rating MCF.",
+    "tabs": "Bahagian kejohanan",
+    "tabDetails": "Butiran Kejohanan",
+    "tabStartingRank": "Kedudukan Permulaan",
+    "tabWinners": "Pemenang",
+    "organizedBy": "Dianjurkan oleh <name>{org}</name>",
+    "details": "Butiran Kejohanan",
+    "date": "Tarikh",
+    "venue": "Tempat",
+    "format": "Format",
+    "formatValue": "{format} — {system}, {rounds}",
+    "timeControl": "Kawalan Masa",
+    "deadline": "Tarikh Tutup Pendaftaran",
+    "capacity": "Kapasiti",
+    "players": "{count} pemain",
+    "entryFees": "Yuran Penyertaan",
+    "category": "Kategori",
+    "fee": "Yuran",
+    "endedOn": "tamat {date}",
+    "before": "sebelum {date}",
+    "prizes": "Hadiah",
+    "special": "Khas",
+    "platformAwaiting": "Hadiah dibayar oleh MY Chess Tour daripada dana yang dibiayai penaja. Pendaftaran dibuka sebaik sahaja dana penuh telah dibayar.",
+    "platformFunded": "Hadiah dibayar oleh MY Chess Tour daripada dana yang telah dibiayai sepenuhnya, disimpan berasingan daripada yuran penyertaan.",
+    "restrictions": "Sekatan",
+    "rating": "Rating",
+    "upTo": "Sehingga {max}",
+    "age": "Umur",
+    "years": "{min} – {max} tahun",
+    "yearsMin": "{min}+ tahun",
+    "yearsMax": "Sehingga {max} tahun",
+    "gender": "Jantina",
+    "nationality": "Kewarganegaraan",
+    "titles": "Gelaran",
+    "description": "Penerangan",
+    "registerHeading": "Daftar untuk kejohanan ini",
+    "tierPrice": "Harga {tier}",
+    "tierEnds": " (tamat {date})",
+    "freeEntry": "Penyertaan percuma untuk pemain yang layak — lihat Yuran Penyertaan.",
+    "fromForEligible": "Dari {amount} untuk pemain yang layak — lihat Yuran Penyertaan.",
+    "youreRegistered": "Anda telah berdaftar untuk kejohanan ini.",
+    "registerDependent": "Daftarkan Tanggungan",
+    "registered": "Berdaftar",
+    "closed": "Pendaftaran Ditutup",
+    "awaitingFunding": "Dibuka Selepas Hadiah Dibiayai",
+    "completePayment": "Lengkapkan Pembayaran",
+    "fullCapacity": "Kapasiti Penuh",
+    "signInToRegister": "Log Masuk untuk Mendaftar",
+    "registerNow": "Daftar Sekarang",
+    "spotsRemaining": "<count>{left}</count> daripada {total} tempat masih ada",
+    "closedEarly": "Pendaftaran telah ditutup oleh penganjur",
+    "closedOn": "Pendaftaran ditutup {date}",
+    "closesOn": "Pendaftaran ditutup pada {date}"
+  },
+  "StartingRank": {
+    "registerToView": "Daftar untuk kejohanan ini bagi melihat kedudukan permulaan sebelum kejohanan bermula.",
+    "signInToView": "Log masuk dan daftar untuk kejohanan ini bagi melihat kedudukan permulaan sebelum ia bermula.",
+    "empty": "Belum ada pendaftaran yang disahkan.",
+    "nationality": "Warga.",
+    "name": "Nama",
+    "gender": "Jantina",
+    "registeredCount": "{count} pemain berdaftar"
+  },
+  "Register": {
+    "metaTitle": "Daftar – {name} | MY Chess Tour",
+    "myself": "Diri saya",
+    "you": "Anda",
+    "unavailable": {
+      "confirmed": "sudah berdaftar",
+      "forfeited": "tidak boleh mendaftar semula",
+      "agedOut": "sudah 18 tahun, mendaftar sendiri",
+      "paidElsewhere": "orang lain sedang membayar untuk mereka"
+    },
+    "alreadyRegistered": "Anda sudah berdaftar",
+    "noOneLeft": "Tiada sesiapa lagi untuk didaftarkan",
+    "confirmedPlace": "Anda mempunyai tempat yang disahkan dalam kejohanan ini.",
+    "everyoneRegistered": "Semua orang yang boleh anda daftarkan untuk kejohanan ini sudah berdaftar atau mempunyai pembayaran yang sedang diproses.",
+    "backToTournament": "Kembali ke Kejohanan",
+    "backLink": "← Kembali ke kejohanan",
+    "headingFor": "Daftar {name} — {tournament}",
+    "heading": "Daftar — {tournament}",
+    "whoIsPlaying": "Siapa yang bermain?",
+    "onePayment": "Semua yang anda tandakan dibayar dalam satu pembayaran. Urus pemain di bawah jagaan anda di Tetapan, Tanggungan.",
+    "summary": "Ringkasan",
+    "entryFeeFor": "Yuran Penyertaan ({tier})",
+    "total": "Jumlah",
+    "failed": "Pendaftaran gagal. Sila cuba lagi.",
+    "networkError": "Ralat rangkaian berlaku. Sila cuba lagi.",
+    "payOnChip": "Anda akan membayar di CHIP, penyedia pembayaran kami, kemudian kembali ke sini untuk melihat pendaftaran anda.",
+    "submitting": "Menghantar…",
+    "redirecting": "Mengalihkan ke pembayaran…",
+    "confirmPay": "Sahkan & Bayar",
+    "statusSubmitting": "Menghantar pendaftaran anda…",
+    "statusToChip": "Membawa anda ke CHIP untuk membayar…",
+    "statusConfirming": "Mengesahkan pendaftaran anda…",
+    "selectFee": "Pilih Yuran Penyertaan",
+    "expiredOption": " (Tamat)",
+    "ineligibleOption": " (Tidak layak)",
+    "leaveOut": "Keluarkan {name} dan teruskan",
+    "leaveYourselfOut": "Keluarkan diri anda dan teruskan",
+    "tier": {
+      "until": "sehingga {date}",
+      "ageRange": "umur {min}–{max}",
+      "ageMin": "umur {min}+",
+      "ageMax": "sehingga umur {max}",
+      "ratingRange": "rating {min}–{max}",
+      "ratingMin": "rating {min}+",
+      "ratingMax": "rating sehingga {max}",
+      "femaleOnly": "perempuan sahaja"
+    },
+    "ineligible": {
+      "expired": "Kategori yuran ini telah tamat.",
+      "femaleTier": "Yuran ini untuk pemain perempuan sahaja.",
+      "tournamentGender": "Kejohanan ini untuk pemain {gender, select, female {perempuan} male {lelaki} other {{gender}}} sahaja.",
+      "tournamentNationality": "Kejohanan ini untuk pemain {country} sahaja.",
+      "oku": "Yuran ini untuk pemain OKU yang disahkan sahaja — dapatkan pengesahan di Tetapan.",
+      "tierTitles": "Yuran ini untuk pemain bergelar sahaja ({titles}).",
+      "tournamentTitles": "Kejohanan ini untuk pemain bergelar sahaja ({titles}).",
+      "ratingMissing": "Yuran ini memerlukan rating sekurang-kurangnya {min}, dan profil anda tiada rating {list, select, fide {FIDE {format}} national {kebangsaan (MCF)} other {FIDE {format} atau kebangsaan}}.",
+      "ratingMin": "Yuran ini memerlukan rating minimum {min}.",
+      "ratingMax": "Rating anda melebihi had maksimum untuk yuran ini ({max}).",
+      "tooYoung": "Anda mesti berumur sekurang-kurangnya {min} tahun pada tarikh kejohanan bermula untuk kategori ini.",
+      "tooOld": "Anda tidak boleh mencapai umur {max} tahun sebelum tarikh kejohanan bermula untuk kategori ini."
+    },
+    "profile": {
+      "heading": "Beberapa butiran diperlukan untuk kejohanan ini",
+      "headingFor": "Beberapa butiran {name} diperlukan untuk kejohanan ini",
+      "dateOfBirth": "Tarikh Lahir",
+      "gender": "Jantina",
+      "fideId": "ID FIDE",
+      "mcfId": "ID MCF",
+      "nationality": "Kewarganegaraan",
+      "select": "Pilih…",
+      "selectNationality": "Pilih kewarganegaraan anda",
+      "selectNationalityFor": "Pilih kewarganegaraan {name}",
+      "genderRequired": "Sila pilih jantina anda.",
+      "genderRequiredFor": "Sila pilih jantina {name}.",
+      "nationalityRequired": "Sila pilih kewarganegaraan anda.",
+      "nationalityRequiredFor": "Sila pilih kewarganegaraan {name}.",
+      "dobInvalid": "Sila masukkan tarikh lahir yang sah.",
+      "dobFuture": "Tarikh lahir tidak boleh pada masa hadapan.",
+      "fideDigits": "ID FIDE mesti mengandungi digit sahaja.",
+      "mcfDigits": "ID MCF mesti mengandungi digit sahaja.",
+      "example": "cth. {example}",
+      "idsOnce": "ID ini hanya boleh ditetapkan sekali — hubungi sokongan jika anda perlu menukarnya kemudian.",
+      "saveFailed": "Gagal menyimpan. Sila cuba lagi.",
+      "saving": "Menyimpan…",
+      "save": "Simpan & Teruskan"
+    },
+    "pending": {
+      "title": "Pendaftaran Dihantar",
+      "several": "Tempat mereka telah ditempah. Pendaftaran ini menunggu pengesahan pembayaran.",
+      "single": "Tempat anda telah ditempah. Pendaftaran anda menunggu pengesahan pembayaran.",
+      "player": "Pemain",
+      "reference": "Rujukan",
+      "feeTier": "Kategori Yuran",
+      "status": "Status",
+      "pendingPayment": "Menunggu Pembayaran"
+    },
+    "inProgress": {
+      "title": "Pembayaran Sedang Diproses",
+      "several": "Anda mempunyai pembayaran yang sedang diproses untuk pemain ini. Teruskan dengan pautan pembayaran sedia ada untuk mengesahkan tempat mereka.",
+      "single": "Anda mempunyai pembayaran yang sedang diproses untuk kejohanan ini. Teruskan dengan pautan pembayaran sedia ada untuk mengesahkan tempat anda.",
+      "player": "Pemain",
+      "lockedFor": "Dikunci selama",
+      "tierLockedFor": "Kategori dikunci selama",
+      "changeSeveral": "Untuk menukar pemain atau yuran mereka, biarkan tempoh pembayaran ini tamat — halaman akan dimuat semula apabila pemasa tamat.",
+      "changeSingle": "Untuk memilih kategori yuran lain, biarkan tempoh pembayaran ini tamat — halaman akan dimuat semula apabila pemasa tamat.",
+      "continue": "Teruskan Pembayaran",
+      "chipNote": "Ini membuka CHIP, penyedia pembayaran kami. Anda akan kembali ke sini selepas membayar."
+    },
+    "result": {
+      "metaTitle": "Pembayaran | MY Chess Tour",
+      "signInTitle": "Log masuk untuk melihat pendaftaran anda",
+      "signInBody": "Log masuk untuk menyemak status pembayaran dan pendaftaran anda.",
+      "signIn": "Log Masuk",
+      "you": "anda",
+      "thisPlayer": "Pemain ini",
+      "successTitle": "Pembayaran Berjaya",
+      "confirmedSeveral": "Pembayaran anda telah disahkan. {players} kini telah berdaftar. Kami menantikan kehadiran {audience, select, you {anda} other {mereka}} di kejohanan.",
+      "confirmedOther": "Pembayaran anda telah disahkan. Pendaftaran {name} kini aktif. Kami menantikan kehadirannya di kejohanan.",
+      "confirmedSelf": "Pembayaran anda telah disahkan. Pendaftaran anda kini aktif. Kami menantikan kehadiran anda di kejohanan.",
+      "failedTitle": "Pembayaran Tidak Selesai",
+      "failedSeveral": "Pembayaran anda tidak selesai, jadi pendaftaran untuk {players} belum disahkan. Sila cuba lagi.",
+      "failedOther": "Pembayaran anda tidak selesai, jadi pendaftaran {name} belum disahkan. Sila cuba lagi.",
+      "failedSelf": "Pembayaran anda tidak selesai, jadi pendaftaran anda belum disahkan. Sila cuba lagi.",
+      "tryAgain": "Cuba Lagi",
+      "noneTitle": "Tiada pendaftaran ditemui",
+      "noneOther": "Kami tidak menemui pendaftaran untuk {name} dalam kejohanan ini.",
+      "noneSeveral": "Kami tidak menemui pembayaran ini di bawah akaun anda.",
+      "noneSelf": "Kami tidak menemui pendaftaran untuk kejohanan ini di bawah akaun anda."
+    },
+    "bornOn": "{name} (lahir {date})"
+  },
+  "ComingSoon": {
+    "eyebrow": "♟ Akan Datang 2027",
+    "tagline": "Hab kejohanan catur terbaik Malaysia.",
+    "intro": "MY Chess Tour ialah platform khusus untuk mencari, mendaftar dan mengurus kejohanan catur di seluruh Malaysia — dibina untuk komuniti catur.",
+    "features": {
+      "browse": {
+        "title": "Layari Kejohanan",
+        "body": "Semua acara akan datang di satu tempat, boleh ditapis mengikut negeri, format dan rating."
+      },
+      "pay": {
+        "title": "Daftar & Bayar Dalam Talian",
+        "body": "Bayar dengan FPX atau DuitNow. Lengkapkan pendaftaran dalam hanya 4 klik."
+      },
+      "profile": {
+        "title": "Satu Profil Pemain",
+        "body": "Isi butiran anda sekali sahaja. Tiada lagi Google Form berulang semasa pendaftaran."
+      },
+      "parents": {
+        "title": "Untuk Ibu Bapa",
+        "body": "Satu akaun untuk seisi keluarga: daftarkan anak-anak anda ke kejohanan dan bayar sekali gus."
+      },
+      "organizers": {
+        "title": "Untuk Penganjur",
+        "body": "Terbitkan kejohanan, urus pendaftaran dan jejak pembayaran dari satu papan pemuka."
+      },
+      "more": {
+        "title": "Lebih Banyak Akan Datang",
+        "body": "Lebih banyak ciri menarik sedang dalam perjalanan. Sertai senarai menunggu untuk mengetahuinya dahulu."
+      }
+    },
+    "joined": "Anda sudah dalam senarai. Kami akan menghubungi anda.",
+    "emailPlaceholder": "Alamat e-mel anda",
+    "role": "Peranan anda",
+    "roles": {
+      "player": "Pemain",
+      "organizer": "Penganjur / Kelab catur / Akademi catur",
+      "parent": "Ibu bapa",
+      "coach": "Jurulatih",
+      "arbiter": "Pengadil",
+      "other": "Lain-lain"
+    },
+    "joining": "Menyertai…",
+    "join": "Sertai Senarai Menunggu",
+    "noSpam": "Tiada spam. Kami hanya akan menghubungi anda apabila platform sedia — atau untuk meminta maklum balas anda sebelum pelancaran.",
+    "buildProgress": "Kemajuan Pembinaan",
+    "closed": "Senarai menunggu telah ditutup.",
+    "emailRequired": "Sila masukkan alamat e-mel anda.",
+    "emailInvalid": "Sila masukkan alamat e-mel yang sah.",
+    "roleRequired": "Sila pilih peranan anda.",
+    "failed": "Sesuatu tidak kena. Sila hubungi kami di support@mychesstour.com untuk bantuan."
+  },
+  "OrganizerHub": {
+    "metaTitle": "Hab Penganjur | MY Chess Tour",
+    "metaDescription": "Terbit dan urus kejohanan catur dengan mudah. MY Chess Tour memberi penganjur alat untuk menjalankan kejohanan, mengutip bayaran dan mengurus pendaftaran — semuanya di satu tempat.",
+    "eyebrow": "Untuk Penganjur",
+    "heading": "Jalankan kejohanan catur dengan lebih baik, dalam talian.",
+    "intro": "MY Chess Tour memberi penganjur segala yang diperlukan untuk menerbitkan acara, mengutip yuran penyertaan dan mengurus pemain — semuanya di satu tempat. Tiada hamparan. Tiada pindahan bank. Tiada kekecohan.",
+    "apply": "Mohon Sekarang",
+    "everything": "Segala yang anda perlukan",
+    "builtFor": "Dibina untuk penganjur catur Malaysia, daripada kelab akar umbi hingga acara peringkat kebangsaan.",
+    "features": {
+      "publish": {
+        "title": "Terbitkan Kejohanan",
+        "body": "Cipta dan terbitkan kejohanan dalam beberapa minit. Tetapkan format, pusingan, kawalan masa dan struktur hadiah dari papan pemuka yang ringkas."
+      },
+      "registrations": {
+        "title": "Urus Pendaftaran",
+        "body": "Lihat, luluskan dan jejak pendaftaran pemain secara masa nyata. Eksport senarai dan pantau kapasiti dengan sekali pandang."
+      },
+      "payments": {
+        "title": "Kutip Bayaran Dalam Talian",
+        "body": "Terima yuran penyertaan melalui FPX dan DuitNow QR. Tiada lagi resit pindahan bank atau penyesuaian manual."
+      },
+      "analytics": {
+        "title": "Analitik Papan Pemuka",
+        "body": "Jejak trend pendaftaran, hasil dan status pembayaran dari satu papan pemuka penganjur."
+      },
+      "communication": {
+        "title": "Komunikasi Pemain",
+        "body": "Hantar pengumuman dan kemas kini jadual terus kepada semua pemain berdaftar dengan satu klik."
+      },
+      "verified": {
+        "title": "Disahkan & Dipercayai",
+        "body": "Akaun penganjur disemak sebelum diluluskan, memberi keyakinan kepada pemain apabila mendaftar untuk acara anda."
+      }
+    },
+    "ready": "Sedia untuk bermula?",
+    "readyBody": "Hantar permohonan penganjur anda dan pasukan kami akan menyemaknya dalam beberapa hari bekerja."
+  },
+  "PublicProfile": {
+    "notFound": "Pemain Tidak Ditemui",
+    "metaTitle": "{name} — Profil Pemain",
+    "metaDescription": "Lihat profil dan statistik pemain catur {name}.",
+    "avatar": "Avatar {name}",
+    "profile": "Profil",
+    "age": "{age} tahun",
+    "fideId": "ID FIDE:",
+    "mcfId": "ID MCF: {id}",
+    "edit": "Sunting Profil",
+    "tournamentsJoined": "Kejohanan Disertai",
+    "fideStandard": "FIDE Standard",
+    "fideRapid": "FIDE Rapid",
+    "fideBlitz": "FIDE Blitz",
+    "nationalRating": "Rating Kebangsaan"
+  },
+  "PrizeFunding": {
+    "metaTitle": "Pembayaran Dana Hadiah | MY Chess Tour",
+    "failedTitle": "Pembayaran tidak selesai",
+    "failedBody": "Pembayaran anda kepada dana hadiah tidak berjaya, dan tiada caj dikenakan. Anda boleh cuba lagi daripada pautan yang sama, atau minta pautan baharu daripada penganjur.",
+    "thanksTitle": "Terima kasih kerana membiayai hadiah",
+    "thanksBody": "Sebaik sahaja pembayaran anda diterima, ia disimpan oleh MY Chess Tour dalam dana hadiah kejohanan, berasingan daripada wang penganjur, dan dibayar kepada pemenang sahaja. Resit sedang dihantar ke e-mel anda. Sebarang baki yang tidak diberikan akan dipulangkan kepada anda.",
+    "browse": "Layari Kejohanan"
+  },
+  "Changelog": {
+    "metaTitle": "Log Perubahan",
+    "metaDescription": "Apa yang baharu di MY Chess Tour: setiap keluaran, yang terbaharu dahulu, dengan apa yang ditambah, ditambah baik dan dibaiki.",
+    "heading": "Log Perubahan",
+    "subheading": "Apa yang berubah dalam setiap keluaran, yang terbaharu dahulu.",
+    "englishOnly": "Nota keluaran ditulis dalam bahasa Inggeris.",
+    "loadFailed": "Kami tidak dapat memuatkan log perubahan sekarang. Sila cuba lagi nanti, atau <link>lihat keluaran di GitHub</link>.",
+    "none": "Belum ada keluaran.",
+    "latest": "Terkini",
+    "behindTheScenes": "Penambahbaikan di sebalik tabir.",
+    "pages": "Halaman log perubahan",
+    "newer": "Lebih Baharu",
+    "older": "Lebih Lama",
+    "groups": {
+      "new": "Baharu",
+      "improved": "Ditambah Baik",
+      "fixed": "Dibaiki"
+    }
   }
 }

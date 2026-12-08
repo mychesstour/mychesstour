@@ -1,3 +1,4 @@
+import { useLocale, useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
 import type {
   TournamentDetail as TournamentDetailType,
@@ -21,8 +22,7 @@ import TournamentTabs from "./TournamentTabs";
 import StartingRankTab from "./StartingRankTab";
 import WinnersTab from "./WinnersTab";
 import type { PublicPrizeWinners } from "@/services/prizes/public-winners";
-
-// ── Formatting helpers ────────────────────────────────────────
+import { useFormatLabel } from "../../_components/useFormatLabel";
 
 function capitalise(s: string): string {
   if (!s) return "";
@@ -92,9 +92,24 @@ export default function TournamentDetail({
   winners = [],
   now,
 }: Props) {
+  const tr = useTranslations("TournamentDetail");
+  const tChess = useTranslations("Chess");
+  const tTournaments = useTranslations("Tournaments");
+  const tCommon = useTranslations("Common");
+  const locale = useLocale();
+  const formatLabel = useFormatLabel();
+  const money = (cents: number) => formatRm(cents, locale);
+  const tierLabel = (type: string) =>
+    type === "standard" ? tChess("standardFee") : toTitleCase(type);
+  const genderLabel = (gender: string) =>
+    gender === "male" || gender === "female"
+      ? tChess(`gender.${gender}`)
+      : capitalise(gender);
   // Every date on this page is the venue's, shown in the venue's zone to every
   // viewer — a Bangkok event reads in ICT whether you open it from KL or Lisbon.
   const timeZone = resolveTimeZone(t.timezone);
+  const instant = (iso: string) =>
+    formatInstantDate(iso, timeZone, { locale });
   const spotsLeft = t.max_participants - t.current_participants;
   const spotsRatio =
     t.max_participants > 0 ? spotsLeft / t.max_participants : 0;
@@ -136,18 +151,19 @@ export default function TournamentDetail({
       {/* ── Left: scrollable detail ── */}
       <div className="flex flex-col gap-4">
         {/* Tournament Details */}
-        <Section title="Tournament Details">
+        <Section title={tr("details")}>
           <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <InfoRow
-              label="Date"
+              label={tr("date")}
               value={formatCalendarDateRange(
                 t.start_date,
                 t.end_date,
                 timeZone,
+                locale,
               )}
             />
             <InfoRow
-              label="Venue"
+              label={tr("venue")}
               value={
                 <>
                   {t.venue.name}, {t.venue.state}
@@ -160,28 +176,41 @@ export default function TournamentDetail({
               }
             />
             <InfoRow
-              label="Format"
-              value={`${capitalise(t.format?.type ?? "")} — ${capitalise(t.format?.system ?? "")} System, ${t.format?.rounds} rounds`}
+              label={tr("format")}
+              value={tr("formatValue", {
+                format: formatLabel(t.format?.type),
+                system: tChess("system", {
+                  system: capitalise(t.format?.system ?? ""),
+                }),
+                rounds: tChess("rounds", { count: t.format?.rounds ?? 0 }),
+              })}
             />
             <InfoRow
-              label="Time Control"
+              label={tr("timeControl")}
               value={
                 t.time_control
-                  ? `${t.time_control.base_minutes} min${t.time_control.increment_seconds > 0 ? ` + ${t.time_control.increment_seconds} sec` : ""}`
+                  ? tChess("timeControl", {
+                      base: t.time_control.base_minutes,
+                      increment: t.time_control.increment_seconds,
+                    })
                   : "—"
               }
             />
             <InfoRow
-              label="Registration Deadline"
-              value={formatInstantDate(t.registration_deadline, timeZone)}
+              label={tr("deadline")}
+              value={instant(t.registration_deadline)}
             />
             <InfoRow
-              label="Capacity"
+              label={tr("capacity")}
               value={
                 <>
-                  {t.max_participants} players{" "}
+                  {tr("players", { count: t.max_participants })}{" "}
                   <span className={spotsClass}>
-                    ({spotsLeft > 0 ? `${spotsLeft} spots left` : "Full"})
+                    (
+                    {spotsLeft > 0
+                      ? tTournaments("spotsLeft", { count: spotsLeft })
+                      : tTournaments("full")}
+                    )
                   </span>
                 </>
               }
@@ -190,47 +219,54 @@ export default function TournamentDetail({
         </Section>
 
         {/* Entry Fees */}
-        <Section title="Entry Fees">
+        <Section title={tr("entryFees")}>
           <table className="table w-full">
             <thead>
               <tr>
-                <th className="text-left">Category</th>
-                <th className="text-right">Fee</th>
+                <th className="text-left">{tr("category")}</th>
+                <th className="text-right">{tr("fee")}</th>
               </tr>
             </thead>
             <tbody>
               {feeRows.map(({ tier: fee, amount_cents, expired }, i) => (
                 <tr key={i} className={expired ? "opacity-50" : undefined}>
                   <td>
-                    {fee ? toTitleCase(fee.type) : "Standard"}
+                    {fee ? tierLabel(fee.type) : tChess("standardFee")}
                     {fee?.valid_until && (
                       <span className="text-text-muted block text-xs">
-                        {expired ? "ended" : "before"}{" "}
-                        {formatInstantDate(fee.valid_until, timeZone)}
+                        {tr(expired ? "endedOn" : "before", {
+                          date: instant(fee.valid_until),
+                        })}
                       </span>
                     )}
                     {fee && (fee.age_min != null || fee.age_max != null) && (
                       <span className="text-text-muted block text-xs">
                         {fee.age_min != null && fee.age_max != null
-                          ? `Age ${fee.age_min}–${fee.age_max}`
+                          ? tChess("ageRange", {
+                              min: fee.age_min,
+                              max: fee.age_max,
+                            })
                           : fee.age_min != null
-                            ? `Age ${fee.age_min}+`
-                            : `Age up to ${fee.age_max}`}
+                            ? tChess("ageMin", { min: fee.age_min })
+                            : tChess("ageMax", { max: fee.age_max ?? 0 })}
                       </span>
                     )}
                     {fee &&
                       (fee.rating_min != null || fee.rating_max != null) && (
                       <span className="text-text-muted block text-xs">
                         {fee.rating_min != null && fee.rating_max != null
-                          ? `Rating ${fee.rating_min}–${fee.rating_max}`
+                          ? tChess("ratingRange", {
+                              min: fee.rating_min,
+                              max: fee.rating_max,
+                            })
                           : fee.rating_min != null
-                            ? `Rating ${fee.rating_min}+`
-                            : `Rating up to ${fee.rating_max}`}
+                            ? tChess("ratingMin", { min: fee.rating_min })
+                            : tChess("ratingMax", { max: fee.rating_max ?? 0 })}
                       </span>
                     )}
                   </td>
                   <td className="font-cinzel text-text-primary text-right font-semibold">
-                    {expired ? <s>{formatRm(amount_cents)}</s> : formatRm(amount_cents)}
+                    {expired ? <s>{money(amount_cents)}</s> : money(amount_cents)}
                   </td>
                 </tr>
               ))}
@@ -240,7 +276,7 @@ export default function TournamentDetail({
 
         {/* Prizes */}
         {(prizeCategories.length > 0 || specialPrizes.length > 0) && (
-          <Section title="Prizes">
+          <Section title={tr("prizes")}>
             <ul className="flex flex-col gap-3">
               {prizeCategories.map((cat, ci) => (
                 <li key={ci}>
@@ -255,7 +291,7 @@ export default function TournamentDetail({
                       >
                         <span>{entry.place}</span>
                         <span className="font-cinzel text-text-primary font-semibold">
-                          {formatRm(entry.amount_cents)}
+                          {money(entry.amount_cents)}
                         </span>
                       </li>
                     ))}
@@ -268,7 +304,7 @@ export default function TournamentDetail({
               {specialPrizes.length > 0 && (
                 <li>
                   <p className="font-cinzel text-gold-muted mb-2 text-xs font-semibold tracking-widest uppercase">
-                    Special
+                    {tr("special")}
                   </p>
                   <ul className="flex flex-col gap-1">
                     {specialPrizes.map((sp, si) => (
@@ -278,7 +314,7 @@ export default function TournamentDetail({
                       >
                         <span>{sp.name}</span>
                         <span className="font-cinzel text-text-primary font-semibold">
-                          {formatRm(sp.amount_cents)}
+                          {money(sp.amount_cents)}
                         </span>
                       </li>
                     ))}
@@ -289,8 +325,8 @@ export default function TournamentDetail({
             {t.prizes?.distribution === "platform" && (
               <p className="font-lato text-text-muted mt-3 text-xs">
                 {awaitingPrizeFunding
-                  ? "Prizes are paid by MY Chess Tour from a sponsor-funded pool. Registration opens once the full pool has been paid in."
-                  : "Prizes are paid by MY Chess Tour from a fully funded pool, held separately from entry fees."}
+                  ? tr("platformAwaiting")
+                  : tr("platformFunded")}
               </p>
             )}
           </Section>
@@ -298,45 +334,48 @@ export default function TournamentDetail({
 
         {/* Restrictions */}
         {t.restrictions && (
-          <Section title="Restrictions">
+          <Section title={tr("restrictions")}>
             <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               {(t.restrictions.min_rating != null ||
                 t.restrictions.max_rating != null) && (
                 <InfoRow
-                  label="Rating"
+                  label={tr("rating")}
                   value={
                     t.restrictions.min_rating != null &&
                     t.restrictions.max_rating != null
                       ? `${t.restrictions.min_rating} – ${t.restrictions.max_rating}`
                       : t.restrictions.min_rating != null
                         ? `${t.restrictions.min_rating}+`
-                        : `Up to ${t.restrictions.max_rating}`
+                        : tr("upTo", { max: t.restrictions.max_rating ?? 0 })
                   }
                 />
               )}
               {(t.restrictions.min_age != null ||
                 t.restrictions.max_age != null) && (
                 <InfoRow
-                  label="Age"
+                  label={tr("age")}
                   value={
                     t.restrictions.min_age != null &&
                     t.restrictions.max_age != null
-                      ? `${t.restrictions.min_age} – ${t.restrictions.max_age} years`
+                      ? tr("years", {
+                          min: t.restrictions.min_age,
+                          max: t.restrictions.max_age,
+                        })
                       : t.restrictions.min_age != null
-                        ? `${t.restrictions.min_age}+ years`
-                        : `Up to ${t.restrictions.max_age} years`
+                        ? tr("yearsMin", { min: t.restrictions.min_age })
+                        : tr("yearsMax", { max: t.restrictions.max_age ?? 0 })
                   }
                 />
               )}
               {t.restrictions.gender && (
                 <InfoRow
-                  label="Gender"
-                  value={capitalise(t.restrictions.gender)}
+                  label={tr("gender")}
+                  value={genderLabel(t.restrictions.gender)}
                 />
               )}
               {t.restrictions.nationality && (
                 <InfoRow
-                  label="Nationality"
+                  label={tr("nationality")}
                   value={
                     resolveCountry(t.restrictions.nationality)?.name ??
                     t.restrictions.nationality
@@ -345,7 +384,7 @@ export default function TournamentDetail({
               )}
               {(t.restrictions.titles?.length ?? 0) > 0 && (
                 <InfoRow
-                  label="Titles"
+                  label={tr("titles")}
                   value={t.restrictions.titles!.join(", ")}
                 />
               )}
@@ -355,7 +394,7 @@ export default function TournamentDetail({
 
         {/* Description */}
         {t.description && (
-          <Section title="Description">
+          <Section title={tr("description")}>
             <p className="font-lato text-text-body text-sm leading-relaxed">
               {t.description}
             </p>
@@ -395,7 +434,7 @@ export default function TournamentDetail({
                     className="hover:text-gold-bright transition-colors"
                   >
                     <span aria-hidden="true">↗</span> {link.label}
-                    <span className="sr-only"> (opens in a new tab)</span>
+                    <span className="sr-only"> {tCommon("opensInNewTab")}</span>
                   </a>
                 ))}
               </div>
@@ -408,27 +447,30 @@ export default function TournamentDetail({
       <aside className="md:sticky md:top-24">
         <div className="card card--featured flex flex-col gap-4 p-6">
           <h2 className="font-cinzel text-text-primary text-lg font-semibold tracking-wider">
-            Register for this tournament
+            {tr("registerHeading")}
           </h2>
 
           {/* Price */}
           <div>
             <div className="font-cinzel text-text-primary text-3xl font-bold">
-              {formatRm(startingFee.amount_cents)}
+              {money(startingFee.amount_cents)}
             </div>
             {startingFee.row?.tier && (
               <p className="font-lato text-text-muted text-sm">
-                {toTitleCase(startingFee.row.tier.type)} price
+                {tr("tierPrice", { tier: tierLabel(startingFee.row.tier.type) })}
                 {startingFee.row.tier.valid_until &&
-                  ` (ends ${formatInstantDate(startingFee.row.tier.valid_until, timeZone)})`}
+                  tr("tierEnds", {
+                    date: instant(startingFee.row.tier.valid_until),
+                  })}
               </p>
             )}
             {startingFee.cheaperRestricted && (
               <p className="font-lato text-text-muted mt-1 text-xs">
                 {startingFee.cheaperRestricted.amount_cents === 0
-                  ? "Free entry"
-                  : `From ${formatRm(startingFee.cheaperRestricted.amount_cents)}`}{" "}
-                for eligible players — see Entry Fees.
+                  ? tr("freeEntry")
+                  : tr("fromForEligible", {
+                      amount: money(startingFee.cheaperRestricted.amount_cents),
+                    })}
               </p>
             )}
           </div>
@@ -441,13 +483,13 @@ export default function TournamentDetail({
           spotsLeft > 0 ? (
             <div className="flex flex-col gap-2">
               <p className="font-lato text-text-secondary text-sm">
-                You&apos;re registered for this tournament.
+                {tr("youreRegistered")}
               </p>
               <Link
                 href={`/tournaments/${t.slug}/register?participant=${encodeURIComponent(dependentToRegisterId)}`}
                 className="btn-primary block w-full rounded-md text-center"
               >
-                Register a Dependent
+                {tr("registerDependent")}
               </Link>
             </div>
           ) : registrationStatus === "confirmed" ? (
@@ -455,66 +497,73 @@ export default function TournamentDetail({
               className="btn-primary w-full rounded-md opacity-50"
               disabled
             >
-              Registered
+              {tr("registered")}
             </button>
           ) : isRegistrationClosed ? (
             <button
               className="btn-primary w-full rounded-md opacity-50"
               disabled
             >
-              Registration Closed
+              {tr("closed")}
             </button>
           ) : awaitingPrizeFunding ? (
             <button
               className="btn-primary w-full rounded-md opacity-50"
               disabled
             >
-              Opens Once Prizes Are Funded
+              {tr("awaitingFunding")}
             </button>
           ) : registrationStatus === "pending_payment" ? (
             <Link
               href={`/tournaments/${t.slug}/register`}
               className="btn-primary block w-full rounded-md text-center"
             >
-              Complete Payment
+              {tr("completePayment")}
             </Link>
           ) : spotsLeft === 0 ? (
             <button
               className="btn-primary w-full rounded-md opacity-50"
               disabled
             >
-              Full Capacity
+              {tr("fullCapacity")}
             </button>
           ) : !isAuthenticated ? (
             <Link
               href={`/auth/login?redirectTo=${encodeURIComponent(`/tournaments/${t.slug}/register`)}&message=login-required`}
               className="btn-primary block w-full rounded-md text-center"
             >
-              Sign In to Register
+              {tr("signInToRegister")}
             </Link>
           ) : (
             <Link
               href={`/tournaments/${t.slug}/register`}
               className="btn-primary block w-full rounded-md text-center"
             >
-              Register Now
+              {tr("registerNow")}
             </Link>
           )}
 
           {/* Spots */}
           <div className="font-lato text-text-secondary text-sm">
             <p>
-              <span className={`font-semibold ${spotsClass}`}>{spotsLeft}</span>{" "}
-              of {t.max_participants} spots remaining
+              {tr.rich("spotsRemaining", {
+                left: spotsLeft,
+                total: t.max_participants,
+                count: (chunks) => (
+                  <span className={`font-semibold ${spotsClass}`}>
+                    {chunks}
+                  </span>
+                ),
+              })}
             </p>
             {/* Deadline */}
             <p className="font-lato text-text-muted text-sm">
               <span aria-hidden="true">⏰ </span>
               {closedEarly
-                ? "Registration has been closed by the organizer"
-                : isRegistrationClosed
-                  ? `Registration closed ${formatInstantDate(t.registration_deadline, timeZone)}`
-                  : `Registration closes ${formatInstantDate(t.registration_deadline, timeZone)}`}
+                ? tr("closedEarly")
+                : tr(isRegistrationClosed ? "closedOn" : "closesOn", {
+                    date: instant(t.registration_deadline),
+                  })}
             </p>
           </div>
         </div>
@@ -541,22 +590,30 @@ export default function TournamentDetail({
           </h1>
           {t.organization && (
             <p className="font-lato text-text-secondary text-sm">
-              Organized by{" "}
-              <span className="text-gold-bright">{t.organization.name}</span>
+              {tr.rich("organizedBy", {
+                org: t.organization.name,
+                name: (chunks) => (
+                  <span className="text-gold-bright">{chunks}</span>
+                ),
+              })}
             </p>
           )}
 
           {/* Badges */}
           <div className="mt-2 flex flex-wrap gap-2">
-            <span className="badge-format">
-              {capitalise(t.format?.type ?? "") || "—"}
-            </span>
-            {t.is_fide_rated && <span className="badge-fide">FIDE Rated</span>}
-            {t.is_mcf_rated && <span className="badge-mcf">MCF Rated</span>}
-            {!t.is_fide_rated && !t.is_mcf_rated && (
-              <span className="badge-unrated">Unrated</span>
+            <span className="badge-format">{formatLabel(t.format?.type)}</span>
+            {t.is_fide_rated && (
+              <span className="badge-fide">{tChess("fideRated")}</span>
             )}
-            {!t.restrictions && <span className="badge-open">Open to All</span>}
+            {t.is_mcf_rated && (
+              <span className="badge-mcf">{tChess("mcfRated")}</span>
+            )}
+            {!t.is_fide_rated && !t.is_mcf_rated && (
+              <span className="badge-unrated">{tChess("unrated")}</span>
+            )}
+            {!t.restrictions && (
+              <span className="badge-open">{tChess("openToAll")}</span>
+            )}
           </div>
         </div>
 

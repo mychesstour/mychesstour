@@ -1,3 +1,4 @@
+import { useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
 import type { RegistrationRow } from "../types";
 import { toTitleCase } from "@/app/[locale]/tournaments/utils";
@@ -15,6 +16,9 @@ export default function RegistrationPending({
   registrations,
   tournamentSlug,
 }: Props) {
+  const t = useTranslations("Register.pending");
+  const tRegister = useTranslations("Register");
+  const tChess = useTranslations("Chess");
   const several = registrations.length > 1;
   return (
     <div className="mx-auto max-w-lg">
@@ -22,36 +26,34 @@ export default function RegistrationPending({
         <div className="confirm-icon" aria-hidden="true">
           ♟
         </div>
-        <h1 className="confirm-title">Registration Submitted</h1>
-        <p className="confirm-body">
-          {several
-            ? "Their spots are reserved. These registrations are pending payment confirmation."
-            : "Your spot is reserved. Your registration is pending payment confirmation."}
-        </p>
+        <h1 className="confirm-title">{t("title")}</h1>
+        <p className="confirm-body">{several ? t("several") : t("single")}</p>
         {registrations.map((registration) => (
           <div key={registration.id} className="session-info mt-2 text-left">
             {registration.name && (
               <div className="session-row">
-                <span className="session-key">Player</span>
+                <span className="session-key">{t("player")}</span>
                 <span className="session-val">{registration.name}</span>
               </div>
             )}
             <div className="session-row">
-              <span className="session-key">Reference</span>
+              <span className="session-key">{t("reference")}</span>
               <span className="session-val font-mono text-xs">
                 {registration.id}
               </span>
             </div>
             <div className="session-row">
-              <span className="session-key">Fee Tier</span>
+              <span className="session-key">{t("feeTier")}</span>
               <span className="session-val">
-                {toTitleCase(registration.fee_tier)}
+                {registration.fee_tier === "standard"
+                  ? tChess("standardFee")
+                  : toTitleCase(registration.fee_tier)}
               </span>
             </div>
             <div className="session-row">
-              <span className="session-key">Status</span>
+              <span className="session-key">{t("status")}</span>
               <span className="session-val text-amber-400">
-                Pending Payment
+                {t("pendingPayment")}
               </span>
             </div>
           </div>
@@ -60,7 +62,7 @@ export default function RegistrationPending({
           href={`/tournaments/${tournamentSlug}`}
           className="btn-secondary mt-2 rounded-md text-center"
         >
-          Back to Tournament
+          {tRegister("backToTournament")}
         </Link>
       </div>
     </div>
