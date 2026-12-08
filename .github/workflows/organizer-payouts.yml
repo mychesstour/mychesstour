@@ -1,8 +1,9 @@
 name: Organizer payout sweep
 
 # Pays every tournament whose automatic payout has fallen due, reconciles stuck
-# and pending payouts, and re-registers any bank account still waiting on a
-# CHIP Send verdict (src/app/api/v1/cron/payouts/route.ts).
+# and pending payouts, re-registers any bank account still waiting on a CHIP
+# Send verdict, and reminds organizers to enter the winners of finished
+# tournaments (src/app/api/v1/cron/payouts/route.ts).
 #
 # GitHub cron is always UTC. 01:00 UTC is 09:00 MYT and 10:00 at GMT+9, banking
 # hours across ASEAN. Eligibility is an instant comparison in the database, so

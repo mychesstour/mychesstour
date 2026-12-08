@@ -3,11 +3,13 @@ import type { Metadata } from "next";
 import NavBar from "@/components/NavBar";
 import { GET as getOrgDashboard } from "@/app/api/v1/organizations/[orgId]/dashboard/route";
 import { GET as listNominations } from "@/app/api/v1/organizations/[orgId]/nominations/route";
+import { GET as listWinnersDue } from "@/app/api/v1/organizations/[orgId]/winners-due/route";
 import { callRoute } from "@/lib/http/call-route";
 import { getAuthClaims } from "@/services/supabase/permission";
 import type { BankAccountStatus } from "@/services/payouts/bank-account";
 import DashboardClient from "./_components/DashboardClient";
 import type { PendingNomination } from "./_components/PendingNominations";
+import type { WinnersDueTournament } from "./_components/WinnersDue";
 
 export const metadata: Metadata = {
   title: "Organizer Dashboard",
@@ -86,6 +88,21 @@ async function fetchPendingNominations(
   }
 }
 
+async function fetchWinnersDue(orgId: string): Promise<WinnersDueTournament[]> {
+  try {
+    const res = await callRoute(
+      listWinnersDue,
+      `/api/v1/organizations/${orgId}/winners-due`,
+      { orgId },
+    );
+    if (!res.ok) return [];
+    const json = await res.json();
+    return json.data ?? [];
+  } catch {
+    return [];
+  }
+}
+
 export default async function OrganizerDashboardPage({
   params,
 }: {
@@ -99,9 +116,10 @@ export default async function OrganizerDashboardPage({
     redirect("/auth/login");
   }
 
-  const [data, pendingNominations] = await Promise.all([
+  const [data, pendingNominations, winnersDue] = await Promise.all([
     fetchDashboard(orgId),
     fetchPendingNominations(orgId),
+    fetchWinnersDue(orgId),
   ]);
 
   if (!data) {
@@ -111,7 +129,11 @@ export default async function OrganizerDashboardPage({
   return (
     <div className="bg-bg-base flex-1">
       <NavBar />
-      <DashboardClient data={data} pendingNominations={pendingNominations} />
+      <DashboardClient
+        data={data}
+        pendingNominations={pendingNominations}
+        winnersDue={winnersDue}
+      />
     </div>
   );
 }

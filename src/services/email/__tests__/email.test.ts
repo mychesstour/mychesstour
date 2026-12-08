@@ -39,6 +39,7 @@ import {
   sendRegistrationConfirmationEmail,
   sendTournamentCancellationEmail,
   sendVerificationEmail,
+  sendWinnersReminderEmail,
 } from "../email";
 
 describe("sendVerificationEmail", () => {
@@ -1468,6 +1469,62 @@ describe("sendTournamentListedEmail", () => {
       fundedCents: 50000,
     });
     expect(mockSend.mock.calls[0][0].html).toContain("/my/organizations");
+  });
+});
+
+describe("sendWinnersReminderEmail", () => {
+  const base = {
+    recipientName: "Hafiz",
+    orgName: "KL Chess",
+    tournamentName: "Merdeka <Open>",
+    endDate: "2026-12-06",
+    finalAfter: "2027-01-05",
+    stage: "first" as const,
+    platformPrizes: false,
+    manageUrl: "https://mychesstour.com/my/organizations/o/tournaments/t#winners",
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockLoadTemplate.mockReturnValue(
+      "{{headline}}|{{recipientName}}|{{orgName}}|{{tournamentName}}|{{endDate}}|{{intro}}|{{noticeLabel}}|{{notice}}|{{ctaUrl}}",
+    );
+    mockSend.mockResolvedValue({ error: null });
+  });
+
+  it("asks for the winners and says when the results become final", async () => {
+    await sendWinnersReminderEmail("owner@org.test", base);
+    expect(mockLoadTemplate).toHaveBeenCalledWith("winners-reminder.html");
+    const sent = mockSend.mock.calls[0][0];
+    expect(sent.to).toBe("owner@org.test");
+    expect(sent.subject).toBe("Enter the winners of Merdeka <Open>");
+    expect(sent.html).toContain("Enter Your Winners|Hafiz|KL Chess|Merdeka &lt;Open&gt;|6 Dec 2026|");
+    expect(sent.html).toContain("Results become final:|You can correct the results until 5 Jan 2027.");
+    expect(sent.html).toContain(
+      "|https://mychesstour.com/my/organizations/o/tournaments/t#winners",
+    );
+    expect(sent.html).not.toContain("{{");
+  });
+
+  it("says the prize money is waiting on a platform-distributed tournament", async () => {
+    await sendWinnersReminderEmail("owner@org.test", {
+      ...base,
+      stage: "second",
+      platformPrizes: true,
+    });
+    const sent = mockSend.mock.calls[0][0];
+    expect(sent.subject).toBe("Reminder: enter the winners of Merdeka <Open>");
+    expect(sent.html).toContain("Your Winners Are Still Missing");
+    expect(sent.html).toContain("still haven't been entered");
+    expect(sent.html).toContain("Prize money is waiting:|MY Chess Tour can only check and pay");
+  });
+
+  it("throws when the email can't be sent", async () => {
+    mockSend.mockResolvedValue({ error: { message: "rate limited" } });
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    await expect(sendWinnersReminderEmail("owner@org.test", base)).rejects.toThrow(
+      "Failed to send winners reminder email: rate limited",
+    );
   });
 });
 

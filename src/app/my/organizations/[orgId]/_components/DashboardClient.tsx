@@ -8,6 +8,7 @@ import BankAccountNotice from "./BankAccountNotice";
 import PendingNominations, {
   type PendingNomination,
 } from "./PendingNominations";
+import WinnersDue, { type WinnersDueTournament } from "./WinnersDue";
 
 type TournamentStatus =
   | "draft"
@@ -47,6 +48,7 @@ interface Props {
   data: DashboardData;
   /** Empty unless this user can accept them. See PendingNominations. */
   pendingNominations?: PendingNomination[];
+  winnersDue?: WinnersDueTournament[];
 }
 
 const STATUS_CONFIG: Record<
@@ -190,6 +192,7 @@ function TournamentRow({ tournament: t, orgId }: TournamentRowProps) {
 export default function DashboardClient({
   data,
   pendingNominations = [],
+  winnersDue = [],
 }: Props) {
   const { organization, bank_account, stats, recent_tournaments } = data;
 
@@ -234,6 +237,8 @@ export default function DashboardClient({
         organizationId={organization.id}
         nominations={pendingNominations}
       />
+
+      <WinnersDue organizationId={organization.id} tournaments={winnersDue} />
 
       {/* Stats */}
       <div className="mb-8 grid grid-cols-2 gap-3">

@@ -1,7 +1,7 @@
 import type { PrizesJson } from "./prize-funding";
 import { addCalendarDays } from "./datetime";
 
-const RESULTS_CORRECTION_DAYS = 30;
+export const RESULTS_CORRECTION_DAYS = 30;
 
 export interface DeclaredPrizeOption {
   key: string;

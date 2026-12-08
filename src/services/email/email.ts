@@ -2,7 +2,10 @@ import { SUPPORT_EMAIL } from "@/lib/reference/contact";
 import { loadTemplate } from "./template-source";
 import { deliverEmail } from "./transport";
 import { formatRate } from "@/lib/commission/rate";
-import { formatInstantDate } from "@/lib/tournaments/datetime";
+import {
+  formatCalendarDate,
+  formatInstantDate,
+} from "@/lib/tournaments/datetime";
 
 function escapeHtml(value: string): string {
   return value
@@ -484,6 +487,63 @@ export async function sendTournamentListedEmail(
   if (error) {
     console.error("Failed to send tournament listed email:", error);
     throw new Error(`Failed to send tournament listed email: ${error.message}`);
+  }
+}
+
+export async function sendWinnersReminderEmail(
+  email: string,
+  params: {
+    recipientName: string;
+    orgName: string;
+    tournamentName: string;
+    endDate: string;
+    finalAfter: string;
+    stage: "first" | "second";
+    platformPrizes: boolean;
+    manageUrl: string;
+  },
+) {
+  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
+  const finalDate = formatCalendarDate(params.finalAfter);
+
+  const html = loadTemplate("winners-reminder.html")
+    .replace(
+      /\{\{headline\}\}/g,
+      params.stage === "first" ? "Enter Your Winners" : "Your Winners Are Still Missing",
+    )
+    .replace(/\{\{recipientName\}\}/g, escapeHtml(params.recipientName))
+    .replace(/\{\{orgName\}\}/g, escapeHtml(params.orgName))
+    .replace(/\{\{tournamentName\}\}/g, escapeHtml(params.tournamentName))
+    .replace(/\{\{endDate\}\}/g, formatCalendarDate(params.endDate))
+    .replace(
+      /\{\{intro\}\}/g,
+      params.stage === "first"
+        ? "Enter its winners from the arbiter's final results on the tournament's manage page, so they're on record."
+        : "Its winners still haven't been entered. Enter them from the arbiter's final results on the tournament's manage page.",
+    )
+    .replace(
+      /\{\{noticeLabel\}\}/g,
+      params.platformPrizes ? "Prize money is waiting:" : "Results become final:",
+    )
+    .replace(
+      /\{\{notice\}\}/g,
+      params.platformPrizes
+        ? `MY Chess Tour can only check and pay the winners' prize money once you enter them. You can correct the results until ${finalDate}.`
+        : `You can correct the results until ${finalDate}. After that they're final.`,
+    )
+    .replace(/\{\{ctaUrl\}\}/g, escapeHtml(params.manageUrl))
+    .replace(/\{\{siteUrl\}\}/g, siteUrl);
+
+  const subject =
+    params.stage === "first"
+      ? `Enter the winners of ${params.tournamentName}`
+      : `Reminder: enter the winners of ${params.tournamentName}`;
+
+  const { error } = await deliverEmail({ to: email, subject, html });
+
+  if (error) {
+    console.error("Failed to send winners reminder email:", error);
+    throw new Error(`Failed to send winners reminder email: ${error.message}`);
   }
 }
 

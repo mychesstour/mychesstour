@@ -94,7 +94,9 @@ DECLARE
     'schedule_commission_change',
     'cancel_commission_change',
     'record_tournament_winner',
-    'remove_tournament_winner'
+    'remove_tournament_winner',
+    'tournaments_awaiting_winners',
+    'claim_winner_reminders'
   ];
   -- SECURITY DEFINER functions clients may call. Adding to this list is a
   -- security decision: the function must check the caller itself or expose

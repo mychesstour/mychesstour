@@ -83,6 +83,13 @@ Every published tournament that declares prizes gets a **Winners** section on th
 - **Permission.** `tournament.edit` (owner and admin), since no money moves. Prize awards stay `payout.request` (owner only); the section offers those prizes to the owner only.
 - **Audit.** Entries and removals are audited under `tournament-winner.record` and `tournament-winner.remove`, scoped to the organization through the tournament.
 
+### Reminding the organizer (#832)
+
+`tournaments_awaiting_winners(organization)` lists the published tournaments that declare a prize (`declares_prizes`), have a confirmed player and no cancellation under review, are inside the results window, and have no winner yet: no `tournament_winners` row and no live prize award (one not rejected, withdrawn or failed).
+
+- **Email.** The daily run's last pass (`winnerReminders`, `src/services/prizes/winner-reminders.ts`) calls `claim_winner_reminders(7)` and emails the organization's owners and admins `winners-reminder`, linking to the manage page's Winners section. The first goes out the day after the last day of play; a second goes 7 days later if the winners are still missing; then no more. Each is recorded in `winner_reminders` before it is sent, so a rerun never sends it twice, and a failed send isn't retried. For a platform-distributed pool the email says the winners' prize money is waiting for these entries.
+- **Dashboard.** The organization dashboard shows "Enter the winners of …" for the same tournaments from the last day of play (`GET /api/v1/organizations/[orgId]/winners-due`, `tournament.edit`).
+
 ## Money out: awards
 
 1. **Enter.** After the event (from the last day of play, in the venue's timezone), the organizer names each winner in the manage page's Winners section, with the amount: `POST .../prize-awards` → `enter_prize_award`. The winner must hold a **confirmed registration** for the tournament. The prize must be one the tournament declares: a category's place, or a special prize by name. Several awards may share one prize (a tie), but together they can't exceed its declared amount, and the same player can't hold one prize twice. Entering reserves nothing and emails every platform admin.
@@ -136,11 +143,12 @@ Registration with CHIP Send reuses `src/services/payouts/bank-account.ts` (`regi
 
 ## The daily run
 
-`POST /api/v1/cron/payouts` (see [payout-flow.md](./payout-flow.md#the-daily-run)) ends with three prize passes. Their counts are `stuckPrizes`, `retriedPrizes` and `prizeFunding`:
+`POST /api/v1/cron/payouts` (see [payout-flow.md](./payout-flow.md#the-daily-run)) ends with four prize passes. Their counts are `stuckPrizes`, `retriedPrizes`, `prizeFunding` and `winnerReminders`:
 
 1. **Stuck awards** (`src/services/prizes/sweep.ts`). An award `processing` for over `PAYOUT_STUCK_HOURS` is handled one of two ways. One with an instruction is settled from CHIP's single-instruction GET. One claimed without an instruction is resumed.
 2. **Pending awards.** Every approved, unsettled `pending` award goes back through `executePrizeAward`. This is also what registers a waiting winner's account.
 3. **Funding** (`sweepPrizeFundingRequests`). Every `pending_funding` tournament is reconciled. That asks again, with a fresh link, any sponsor whose payment failed, and retries any link CHIP refused at publish. Then any link still missing elsewhere is created (a top-up on a listed tournament).
+4. **Winner reminders** (`sendWinnerReminders`). Emails the organizers of finished tournaments with no winners yet ([Reminding the organizer](#reminding-the-organizer-832)).
 
 ## Residual funds: returned to the funders
 
@@ -158,6 +166,7 @@ The return itself is an **operations step today**, not automated. Once the remai
 | Prize paid | Winner | Settlement, with CHIP's receipt |
 | Admin alert: prize winners to review | Every platform admin | A winner is entered |
 | Admin alert: awaiting budget | Every platform admin | An award is parked on CHIP Send budget |
+| Enter your winners | Organization owners and admins | The day after the last day of play, and 7 days later, while a tournament that declares prizes has no winners (any distribution) |
 
 Best-effort and after the response, following the `Promise.allSettled` discipline in `src/services/email/email.ts`. **No email carries more than the last 4 digits of an account number.**
 
