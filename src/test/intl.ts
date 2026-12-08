@@ -1,10 +1,14 @@
-import { createTranslator } from "next-intl";
+import {
+  createTranslator,
+  type NamespaceKeys,
+  type NestedKeyOf,
+} from "next-intl";
 import ms from "@/i18n/messages/ms.json";
 
-export function malayTranslator(namespace?: string) {
-  return createTranslator({
-    locale: "ms",
-    messages: ms,
-    namespace: namespace as never,
-  });
+type Messages = typeof ms;
+
+export function malayTranslator<
+  Namespace extends NamespaceKeys<Messages, NestedKeyOf<Messages>> = never,
+>(namespace?: Namespace) {
+  return createTranslator({ locale: "ms", messages: ms, namespace });
 }

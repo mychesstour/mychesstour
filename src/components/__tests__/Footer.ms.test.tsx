@@ -5,7 +5,7 @@ import { malayTranslator } from "@/test/intl";
 
 vi.mock("next-intl", async (importOriginal) => ({
   ...(await importOriginal<typeof import("next-intl")>()),
-  useTranslations: (namespace: string) => malayTranslator(namespace),
+  useTranslations: (namespace: string) => malayTranslator(namespace as never),
   useLocale: () => "ms",
 }));
 
