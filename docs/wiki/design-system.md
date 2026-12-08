@@ -28,16 +28,16 @@ MY Chess Tour is Malaysia's premier competitive chess circuit. The visual identi
 
 The logo is a 2×2 board: two gold squares (`#C9A84C` → `#B5923C` and `#B5923C` → `#A07C2C`) and two ink squares. The horizontal logo adds the wordmark. The files are in `public/`:
 
-| File                            | Ink                | Used for                          |
-| ------------------------------- | ------------------ | --------------------------------- |
-| `mct-logo-horizontal-light.svg` | `#282828`          | Navbar in the light theme         |
-| `mct-logo-horizontal-dark.svg`  | `#EBE5DB`          | Navbar in the dark theme          |
-| `mct-logo-square-light.svg`     | `#282828`          | Square logo on a light background |
-| `mct-logo-square-dark.svg`      | `#EBE5DB`          | Square logo on a dark background  |
-| `mct-logo-square.svg`           | `#282828` on cream | Favicon and the BIMI email logo   |
+| File                            | Ink                | Used for                                           |
+| ------------------------------- | ------------------ | -------------------------------------------------- |
+| `mct-logo-horizontal-light.svg` | `#282828`          | Navbar in the light theme                          |
+| `mct-logo-horizontal-dark.svg`  | `#EBE5DB`          | Navbar in the dark theme                           |
+| `mct-logo-square-light.svg`     | `#282828`          | Favicon, and the square logo on a light background |
+| `mct-logo-square-dark.svg`      | `#EBE5DB`          | Square logo on a dark background                   |
+| `mct-logo-square.svg`           | `#282828` on cream | BIMI email logo (the DNS record points here)       |
 
 - **The navbar renders both horizontal logos** and hides one with `dark:hidden` / `hidden dark:block`, so the logo follows the theme toggle rather than the OS setting.
-- **The favicon sits on its own cream (`#EBE5DB`) tile.** A browser tab doesn't know the in-app theme, and the tile keeps the ink squares visible on both light and dark tabs.
+- **The favicon is the light square logo, with no background.** A browser tab doesn't know the in-app theme, so on a dark tab the `#282828` ink squares fade and the gold squares carry the mark.
 - **Every file has its own gradient `id`s** (`mct-horizontal-dark-gold-0`, …). Keep them unique if a logo is ever inlined into a page: with duplicate ids, hiding the first copy breaks the gradient fill of the second.
 
 ---
