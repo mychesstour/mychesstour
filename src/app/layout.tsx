@@ -30,7 +30,7 @@ const lato = Lato({
 
 const SITE_NAME = "MY Chess Tour";
 const SITE_DESCRIPTION =
-  "Find and register for chess tournaments across Malaysia. Pay online with FPX, DuitNow QR, or e-wallet.";
+  "Find and register for chess tournaments across Malaysia. Pay online with FPX or DuitNow QR.";
 const COMING_SOON_TITLE = "MY Chess Tour — Coming Soon";
 const COMING_SOON_DESCRIPTION = `${TAGLINE} Join the waitlist.`;
 

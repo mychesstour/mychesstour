@@ -74,7 +74,7 @@ const FEATURES = [
     icon: <PayIcon />,
     title: "Collect Payments Online",
     description:
-      "Accept entry fees via FPX, DuitNow QR, and e-wallets. No more bank-transfer receipts or manual reconciliation.",
+      "Accept entry fees via FPX and DuitNow QR. No more bank-transfer receipts or manual reconciliation.",
   },
   {
     icon: <ChartIcon />,
