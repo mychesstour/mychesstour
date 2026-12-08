@@ -15,7 +15,7 @@ import {
 } from "@/lib/tournaments/cache-tags";
 import { funderKey, type PrizesJson } from "@/lib/tournaments/prize-funding";
 import { loadPrizePoolPosition } from "./pool";
-import { prizeLabel } from "./notify";
+import { prizeLabel } from "@/lib/tournaments/winners";
 
 type DbError = { code?: string; message: string };
 

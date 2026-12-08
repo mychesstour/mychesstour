@@ -74,9 +74,6 @@ vi.mock("@/services/email/email", () => ({
 }));
 vi.mock("@/services/payouts/recipients", () => ({ loadOrganizationRecipients: mockRecipients }));
 vi.mock("../pool", () => ({ loadPrizePoolPosition: mockPool }));
-vi.mock("../notify", () => ({
-  prizeLabel: (category: string, place: string | null) => (place ? `${category} — ${place}` : category),
-}));
 vi.mock("next/cache", () => ({ revalidateTag: mockRevalidate }));
 
 import {
