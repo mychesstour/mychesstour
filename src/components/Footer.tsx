@@ -28,8 +28,9 @@ export default function Footer() {
         <div className="grid grid-cols-1 gap-8 sm:grid-cols-3">
           <div className="flex flex-col gap-3">
             <span className="text--brand">MY Chess Tour</span>
-            <p className="text--meta max-w-48>Malaysia&apos;s finest chess tournament hub.</p>
-            <p className="text--meta max-w-48>MY Chess Tour is owned by Abstrct Strat Ventures (SSM no. 202603137384 (003854916-A))</p>
+            <p className="text--meta max-w-48">Malaysia&apos;s finest chess tournament hub.</p>
+            <p className="text--meta max-w-48">MY Chess Tour is owned by Abstrct Strat Ventures</p>
+            <p className="text--meta max-w-48">202603137384 (003854916-A)</p>
             <Link href="/changelogs" className="footer-link">
               Changelog
             </Link>
@@ -89,7 +90,7 @@ export default function Footer() {
       </div>
       <div className="border-border border-t-2 py-4">
         <p className="text--meta text-center">
-          &copy; {year} MY Chess Tour. All rights reserved.
+          &copy; {year} Abstrct Strat Ventures. All rights reserved.
         </p>
         {release && (
           <p className="text--meta mt-1 text-center">
