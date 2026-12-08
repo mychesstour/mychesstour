@@ -52,7 +52,7 @@ export async function generateMetadata(): Promise<Metadata> {
     description,
     robots: indexable ? { index: true, follow: true } : NOINDEX,
     icons: {
-      icon: "/mct-logo-square.svg",
+      icon: "/mct-logo-square-light.svg",
     },
     openGraph: {
       title,

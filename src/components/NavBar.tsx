@@ -57,11 +57,20 @@ export default function NavBar() {
         <div className="mx-auto flex h-16 max-w-300 items-center justify-between px-10">
           <Link href="/" className="flex shrink-0 items-center">
             <Image
-              src="/mct-logo-horizontal.svg"
+              src="/mct-logo-horizontal-light.svg"
               alt="MY Chess Tour"
-              width={148}
-              height={60}
+              width={419}
+              height={160}
               priority
+              className="h-11 w-auto dark:hidden"
+            />
+            <Image
+              src="/mct-logo-horizontal-dark.svg"
+              alt="MY Chess Tour"
+              width={419}
+              height={160}
+              priority
+              className="hidden h-11 w-auto dark:block"
             />
           </Link>
 
