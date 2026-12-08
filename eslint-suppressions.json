@@ -921,7 +921,7 @@
   },
   "src/app/my/organizations/[orgId]/tournaments/[id]/_components/PrizePoolPanel.tsx": {
     "local/no-comments": {
-      "count": 17
+      "count": 14
     }
   },
   "src/app/my/organizations/[orgId]/tournaments/[id]/_components/TournamentActions.tsx": {
@@ -932,11 +932,6 @@
   "src/app/my/organizations/[orgId]/tournaments/[id]/_components/TournamentManageClient.tsx": {
     "local/no-comments": {
       "count": 22
-    }
-  },
-  "src/app/my/organizations/[orgId]/tournaments/[id]/_components/__tests__/PrizePoolPanel.test.tsx": {
-    "local/no-comments": {
-      "count": 1
     }
   },
   "src/app/my/organizations/[orgId]/tournaments/[id]/_components/__tests__/TournamentActions.test.tsx": {

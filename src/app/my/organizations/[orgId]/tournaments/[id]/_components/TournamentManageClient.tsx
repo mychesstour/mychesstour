@@ -17,6 +17,8 @@ import type { RefundState } from "@/lib/refunds/state";
 import { formatRinggit } from "@/services/payouts/format";
 import type { PrizesJson } from "@/lib/tournaments/prize-funding";
 import PrizePoolPanel from "./PrizePoolPanel";
+import WinnersPanel from "./WinnersPanel";
+import { declaredPrizeOptions, resultsWindow } from "@/lib/tournaments/winners";
 import { formatRate } from "@/lib/commission/rate";
 
 type TournamentStatus =
@@ -98,6 +100,7 @@ interface Props {
    * registration, cancel) — those belong to the organization.
    */
   viewer?: "organizer" | "admin";
+  canEnterPrizeAwards?: boolean;
 }
 
 const STATUS_CONFIG: Record<
@@ -288,6 +291,7 @@ export default function TournamentManageClient({
   cancellationPending,
   refunds = null,
   viewer = "organizer",
+  canEnterPrizeAwards = false,
 }: Props) {
   const isAdminView = viewer === "admin";
   const [search, setSearch] = useState("");
@@ -311,6 +315,15 @@ export default function TournamentManageClient({
         hasPaidRegistration: false,
       }),
     );
+
+  const results = resultsWindow(
+    tournament.end_date,
+    getTodayInTimeZone(tournament.timezone),
+  );
+  const showWinners =
+    !isAdminView &&
+    tournament.status === "published" &&
+    declaredPrizeOptions(tournament.prizes).length > 0;
 
   // The whole roster, whatever the search box holds: it seeds pairing software.
   const exportUrl = `/api/v1/organizations/${orgId}/tournaments/${tournament.id}/participants/export`;
@@ -398,14 +411,20 @@ export default function TournamentManageClient({
         )}
       </div>
 
-      {/* The organizer funds the pool and names the winners; admins work from
-          /admin/prizes. Not shown on drafts' read-only admin view. */}
+      {/* The organizer funds the pool; admins work from /admin/prizes. Not
+          shown on drafts' read-only admin view. */}
       {!isAdminView && tournament.prizes?.distribution === "platform" && (
-        <PrizePoolPanel
+        <PrizePoolPanel orgId={orgId} tournamentId={tournament.id} />
+      )}
+
+      {showWinners && results.state !== "not_finished" && (
+        <WinnersPanel
           orgId={orgId}
           tournamentId={tournament.id}
-          prizes={tournament.prizes}
+          prizes={tournament.prizes ?? null}
           participants={participants}
+          results={results}
+          canEnterPrizeAwards={canEnterPrizeAwards}
         />
       )}
 

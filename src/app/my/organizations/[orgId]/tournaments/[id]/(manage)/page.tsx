@@ -34,8 +34,14 @@ export default async function TournamentManagePage({
     notFound();
   }
 
-  const { tournament, stats, participants, cancellationPending, refunds } =
-    result.data;
+  const {
+    tournament,
+    stats,
+    participants,
+    cancellationPending,
+    refunds,
+    canEnterPrizeAwards,
+  } = result.data;
 
   return (
     <div className="bg-bg-base flex-1">
@@ -47,6 +53,7 @@ export default async function TournamentManagePage({
         participants={participants}
         cancellationPending={cancellationPending}
         refunds={refunds}
+        canEnterPrizeAwards={canEnterPrizeAwards}
       />
     </div>
   );
