@@ -11,6 +11,7 @@ import {
   validateRegistrationForm,
   type RegistrationErrors,
 } from "@/services/auth/auth-validation";
+import { TAGLINE } from "@/lib/brand";
 import StepTracker from "./StepTracker";
 import { useSignUpForm } from "./SignUpContext";
 import TermsModal from "./TermsModal";
@@ -118,9 +119,7 @@ export default function SignUpForm() {
           <div className="auth-card-header">
             <span className="auth-logo">MY Chess Tour</span>
             <h1 className="auth-heading">Create Account</h1>
-            <p className="auth-subheading">
-              Join Malaysia&apos;s premier competitive chess circuit
-            </p>
+            <p className="auth-subheading">{TAGLINE}</p>
             <hr className="divider-gold" />
           </div>
 

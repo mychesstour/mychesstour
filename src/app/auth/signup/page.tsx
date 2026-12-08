@@ -1,12 +1,12 @@
 import { Suspense } from "react";
 import NavBar from "@/components/NavBar";
+import { TAGLINE } from "@/lib/brand";
 import SignUpForm from "./_components/SignUpForm";
 import AuthCardSkeleton from "./_components/AuthCardSkeleton";
 
 export const metadata = {
   title: "Create Account",
-  description:
-    "Sign up for MY Chess Tour — Malaysia's premier competitive chess circuit.",
+  description: `Sign up for MY Chess Tour — ${TAGLINE}`,
 };
 
 export default async function SignUpPage() {

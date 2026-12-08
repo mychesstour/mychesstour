@@ -4,6 +4,7 @@ import {
   InstagramIcon,
   LinkedInIcon,
 } from "@/app/components/Icons";
+import { TAGLINE } from "@/lib/brand";
 import { isReleaseVersion } from "@/lib/changelog";
 
 function releaseLabel(): { text: string; href: string } | null {
@@ -28,7 +29,8 @@ export default function Footer() {
         <div className="grid grid-cols-1 gap-8 sm:grid-cols-3">
           <div className="flex flex-col">
             <span className="text--brand">MY Chess Tour</span>
-            <div className="text--meta mt-0.5 leading-snug">
+            <p className="text--meta mt-0.5">{TAGLINE}</p>
+            <div className="text--meta mt-1 leading-snug italic">
               <p>Owned by Abstrct Strat Ventures</p>
               <p>202603137384 (003854916-A)</p>
             </div>
@@ -92,13 +94,16 @@ export default function Footer() {
         </p>
         <p className="text--meta mt-1 flex flex-wrap justify-center gap-x-3">
           {release && (
-            <Link
-              href={release.href}
-              className="hover:text-gold-bright transition-colors"
-              aria-label={`Version ${release.text}: see what changed`}
-            >
-              {release.text}
-            </Link>
+            <>
+              <Link
+                href={release.href}
+                className="hover:text-gold-bright transition-colors"
+                aria-label={`Version ${release.text}: see what changed`}
+              >
+                {release.text}
+              </Link>
+              <span aria-hidden="true">|</span>
+            </>
           )}
           <Link
             href="/changelogs"

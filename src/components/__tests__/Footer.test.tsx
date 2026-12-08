@@ -42,10 +42,17 @@ describe("Footer", () => {
     expect(html).toContain("202603137384 (003854916-A)");
   });
 
-  it("does not render the tagline", () => {
+  it("renders the tagline instead of the old one", () => {
     const html = renderToStaticMarkup(<Footer />);
+    expect(html).toContain("Malaysia&#x27;s finest chess tournament hub.");
     expect(html).not.toContain("premier competitive chess circuit");
-    expect(html).not.toContain("finest chess tournament hub");
+  });
+
+  it("sets the owner and registration number in italics", () => {
+    const html = renderToStaticMarkup(<Footer />);
+    expect(html).toMatch(
+      /class="[^"]*italic[^"]*"><p>Owned by Abstrct Strat Ventures/,
+    );
   });
 
   it("renders the Terms and Conditions link", () => {
@@ -163,12 +170,12 @@ describe("Footer", () => {
       expect(html).not.toContain('href="/changelogs#');
     });
 
-    it("puts the Full changelog link next to the version", () => {
+    it("puts the Full changelog link next to the version, after a pipe", () => {
       vi.stubEnv("APP_VERSION", "v0.10.0-alpha");
       vi.stubEnv("APP_COMMIT", "");
       const html = renderToStaticMarkup(<Footer />);
       expect(html).toMatch(
-        /v0\.10\.0-alpha<\/a><a href="\/changelogs"[^>]*>Full changelog<\/a>/,
+        /v0\.10\.0-alpha<\/a><span aria-hidden="true">\|<\/span><a href="\/changelogs"[^>]*>Full changelog<\/a>/,
       );
     });
 
@@ -178,6 +185,7 @@ describe("Footer", () => {
       const html = renderToStaticMarkup(<Footer />);
       expect(html).not.toContain("2579032");
       expect(html).toContain("Full changelog</a>");
+      expect(html).not.toContain('<span aria-hidden="true">|</span>');
     });
   });
 });
