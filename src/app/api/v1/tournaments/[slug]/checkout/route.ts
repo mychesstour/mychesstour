@@ -2,13 +2,13 @@ import { supabaseAdmin } from "@/services/supabase/admin";
 import { createClient } from "@/services/supabase/server";
 import { lookupAppUserId } from "@/services/supabase/identity";
 import { NextRequest, NextResponse } from "next/server";
-import type { EntryFees } from "@/app/tournaments/types";
+import type { EntryFees } from "@/app/[locale]/tournaments/types";
 import type {
   EligibilityProfile,
   PlayerSubject,
 } from "@/app/api/v1/tournaments/[slug]/registrations/validators";
-import type { CheckoutResponse } from "@/app/tournaments/[slug]/register/types";
-import type { AccountType } from "@/app/profile/types";
+import type { CheckoutResponse } from "@/app/[locale]/tournaments/[slug]/register/types";
+import type { AccountType } from "@/app/[locale]/profile/types";
 import { registrationStatus } from "@/lib/tournaments/registration-status";
 import {
   cancelChipPurchase,
@@ -31,6 +31,7 @@ import {
   type ReceiptTournament,
   type StartedCheckout,
 } from "./_lib/purchase";
+import { requestLocale } from "@/i18n/request-locale";
 
 const PROFILE_COLUMNS =
   "user_id, date_of_birth, gender, oku_status, title, fide_rating, national_rating, fide_id, mcf_id, nationality";
@@ -703,7 +704,7 @@ async function handlePost(
 
     return payForCheckout(
       started.checkout,
-      returnPathsFor(slug, started.checkout.attemptId),
+      returnPathsFor(slug, started.checkout.attemptId, requestLocale(request)),
       tournament as ReceiptTournament,
       { email: user.email!, name: loaded.payerName },
     );

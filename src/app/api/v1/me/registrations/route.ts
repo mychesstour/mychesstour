@@ -1,7 +1,7 @@
 import { getAuthClaims } from "@/services/supabase/permission";
 import { supabaseAdmin } from "@/services/supabase/admin";
 import { NextRequest, NextResponse } from "next/server";
-import type { EntryFees } from "@/app/tournaments/types";
+import type { EntryFees } from "@/app/[locale]/tournaments/types";
 import { PAYMENT_TIMEOUT_INTERVAL } from "@/services/chip/chip";
 import { internalErrorResponse } from "@/lib/http/internal-error";
 import { liveRefund, refundState } from "@/lib/refunds/state";

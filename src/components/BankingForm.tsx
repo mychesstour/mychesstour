@@ -7,7 +7,7 @@ import BankAccountFields, {
   type BankAccountValues,
 } from "@/components/BankAccountFields";
 import { MALAYSIAN_BANKS } from "@/lib/reference/malaysian-banks";
-import type { BankAccountStatus } from "@/app/profile/types";
+import type { BankAccountStatus } from "@/app/[locale]/profile/types";
 import SensitiveDataConsent, {
   recordSensitiveDataConsent,
 } from "@/components/SensitiveDataConsent";

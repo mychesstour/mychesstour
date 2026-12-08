@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { Link } from "@/i18n/navigation";
 import type { HolderNameCheck } from "@/services/payouts/holder-name";
 
 const CHECK_CONFIG: Record<

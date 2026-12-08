@@ -1,14 +1,14 @@
 import { NextResponse } from "next/server";
-import type { ChessTitle } from "@/app/tournaments/types";
-import type { Restrictions } from "@/app/tournaments/[slug]/types";
-import type { AccountType, OkuStatus } from "@/app/profile/types";
+import type { ChessTitle } from "@/app/[locale]/tournaments/types";
+import type { Restrictions } from "@/app/[locale]/tournaments/[slug]/types";
+import type { AccountType, OkuStatus } from "@/app/[locale]/profile/types";
 import {
   checkAgeEligibility,
   checkRatingEligibility,
   describeRatingList,
   resolvePlayerRating,
-} from "@/app/tournaments/utils";
-import type { RatingContext } from "@/app/tournaments/utils";
+} from "@/app/[locale]/tournaments/utils";
+import type { RatingContext } from "@/app/[locale]/tournaments/utils";
 import { nationalityMatches, resolveCountry } from "@/lib/reference/countries";
 import {
   UNDER_18_SELF_ACCOUNT_MESSAGE,

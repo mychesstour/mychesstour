@@ -1,0 +1,73 @@
+import { redirect, notFound } from "next/navigation";
+import { localePath } from "@/i18n/server";
+import type { Metadata } from "next";
+import NavBar from "@/components/NavBar";
+import { GET as getOrgDashboard } from "@/app/api/v1/organizations/[orgId]/dashboard/route";
+import { callRoute } from "@/lib/http/call-route";
+import { getAuthClaims, hasOrgPermission } from "@/services/supabase/permission";
+import { loadCommissionTerms } from "@/services/commission/schedule";
+import { TournamentWizardProvider } from "./_components/TournamentWizardContext";
+import WizardShell from "./_components/WizardShell";
+
+export const metadata: Metadata = {
+  title: "Create Tournament",
+  description: "Create a new chess tournament for your organization.",
+};
+
+interface OrgData {
+  organization: { id: string; name: string; approval_status: string };
+}
+
+async function fetchOrg(orgId: string): Promise<OrgData | null> {
+  try {
+    const res = await callRoute(
+      getOrgDashboard,
+      `/api/v1/organizations/${orgId}/dashboard`,
+      { orgId },
+    );
+    if (!res.ok) return null;
+    const json = await res.json();
+    return json.data ?? null;
+  } catch {
+    return null;
+  }
+}
+
+export default async function CreateTournamentPage({
+  params,
+}: {
+  params: Promise<{ orgId: string }>;
+}) {
+  const { orgId } = await params;
+
+  const claims = await getAuthClaims();
+
+  if (!claims) {
+    redirect(await localePath("/auth/login"));
+  }
+
+  const [data, canNominate, commission] = await Promise.all([
+    fetchOrg(orgId),
+    hasOrgPermission(claims.id, orgId, "payout.request"),
+    loadCommissionTerms(),
+  ]);
+
+  if (!data) {
+    notFound();
+  }
+
+  const orgName = data!.organization.name;
+
+  return (
+    <div className="bg-bg-base flex-1">
+      <NavBar />
+      <TournamentWizardProvider
+        orgId={orgId}
+        canNominate={canNominate}
+        commission={commission}
+      >
+        <WizardShell orgId={orgId} orgName={orgName} />
+      </TournamentWizardProvider>
+    </div>
+  );
+}

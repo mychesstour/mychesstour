@@ -1,4 +1,5 @@
 import type { CaptureResult } from "posthog-js";
+import { LOCALES } from "@/i18n/locales";
 
 const ALLOWED_QUERY_PARAMS = new Set([
   "tab",
@@ -13,11 +14,16 @@ const ALLOWED_QUERY_PARAMS = new Set([
   "utm_content",
 ]);
 
+const LOCALE_PREFIX = `(/(?:${LOCALES.join("|")}))?`;
+
 const SECRET_PATH_SEGMENTS: ReadonlyArray<[RegExp, string]> = [
-  [/^\/invitations\/[^/]+/, "/invitations/:token"],
-  [/^\/helper-invitations\/[^/]+/, "/helper-invitations/:token"],
-  [/^\/claim\/[^/]+/, "/claim/:token"],
-];
+  "invitations",
+  "helper-invitations",
+  "claim",
+].map((segment): [RegExp, string] => [
+  new RegExp(`^${LOCALE_PREFIX}/${segment}/[^/]+`),
+  `$1/${segment}/:token`,
+]);
 
 const URL_PROPERTIES = [
   "$current_url",

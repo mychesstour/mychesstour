@@ -110,7 +110,9 @@ describe("proxy pre-launch mode (#822)", () => {
 
   it("serves the coming-soon page at / without touching the session", async () => {
     const res = await proxy(request("/", "GET"));
-    expect(res.headers.get("x-middleware-rewrite")).toBe(`${SITE}/coming-soon`);
+    expect(res.headers.get("x-middleware-rewrite")).toBe(
+      `${SITE}/en/coming-soon`,
+    );
     expect(mockCreateServerClient).not.toHaveBeenCalled();
   });
 
@@ -118,7 +120,9 @@ describe("proxy pre-launch mode (#822)", () => {
     const res = await proxy(
       request("/", "POST", { origin: SITE, "next-action": "abc123" }),
     );
-    expect(res.headers.get("x-middleware-rewrite")).toBe(`${SITE}/coming-soon`);
+    expect(res.headers.get("x-middleware-rewrite")).toBe(
+      `${SITE}/en/coming-soon`,
+    );
   });
 
   it.each([
@@ -164,7 +168,7 @@ describe("proxy pre-launch mode (#822)", () => {
 
   it("leaves the app alone when PRE_LAUNCH is anything but 'true'", async () => {
     vi.stubEnv("PRE_LAUNCH", "");
-    const res = await proxy(request("/tournaments", "GET"));
+    const res = await proxy(request("/en/tournaments", "GET"));
     expect(res.status).toBe(200);
     expect(res.headers.get("location")).toBeNull();
   });
@@ -175,7 +179,7 @@ describe("proxy X-Robots-Tag (#653)", () => {
 
   it("marks every response on a non-production deploy noindex", async () => {
     vi.stubEnv("NEXT_PUBLIC_ENVIRONMENT", "staging");
-    const page = await proxy(request("/tournaments", "GET"));
+    const page = await proxy(request("/en/tournaments", "GET"));
     expect(page.headers.get("x-robots-tag")).toBe("noindex, nofollow");
 
     const refused = await proxy(
@@ -191,10 +195,108 @@ describe("proxy X-Robots-Tag (#653)", () => {
   it("leaves production responses alone", async () => {
     vi.stubEnv("NEXT_PUBLIC_ENVIRONMENT", "production");
     const res = await proxy(
-      new NextRequest("https://www.mychesstour.com/tournaments", {
+      new NextRequest("https://www.mychesstour.com/en/tournaments", {
         headers: { host: "www.mychesstour.com" },
       }),
     );
     expect(res.headers.get("x-robots-tag")).toBeNull();
+  });
+});
+
+describe("proxy locale routing (#892)", () => {
+  function signedIn() {
+    mockGetClaims.mockResolvedValue({
+      data: { claims: { sub: "user-1", amr: [{ method: "password" }] } },
+    });
+  }
+
+  it("sends / to /en by default", async () => {
+    const res = await proxy(request("/", "GET"));
+    expect(res.status).toBe(307);
+    expect(res.headers.get("location")).toBe(`${SITE}/en`);
+  });
+
+  it("sends / to /ms for a Malay browser", async () => {
+    const res = await proxy(
+      request("/", "GET", { "accept-language": "ms-MY,ms;q=0.9,en;q=0.5" }),
+    );
+    expect(res.headers.get("location")).toBe(`${SITE}/ms`);
+  });
+
+  it("prefers the saved language over the browser's", async () => {
+    const res = await proxy(
+      request("/privacy", "GET", {
+        "accept-language": "en",
+        cookie: "NEXT_LOCALE=ms",
+      }),
+    );
+    expect(res.headers.get("location")).toBe(`${SITE}/ms/privacy`);
+  });
+
+  it("serves a prefixed page in place and remembers its language", async () => {
+    const res = await proxy(request("/ms/privacy", "GET"));
+    expect(res.status).toBe(200);
+    expect(res.headers.get("location")).toBeNull();
+    expect(res.cookies.get("NEXT_LOCALE")?.value).toBe("ms");
+  });
+
+  it("advertises the other language with hreflang links", async () => {
+    const res = await proxy(request("/en/privacy", "GET"));
+    const link = res.headers.get("link") ?? "";
+    expect(link).toContain(
+      `<${SITE}/en/privacy>; rel="alternate"; hreflang="en"`,
+    );
+    expect(link).toContain(
+      `<${SITE}/ms/privacy>; rel="alternate"; hreflang="ms"`,
+    );
+  });
+
+  it.each(["/api/v1/tournaments", "/robots.txt"])(
+    "leaves %s unprefixed",
+    async (path) => {
+      const res = await proxy(request(path, "GET"));
+      expect(res.status).toBe(200);
+      expect(res.headers.get("location")).toBeNull();
+    },
+  );
+
+  it("leaves /admin unprefixed for a signed-in user", async () => {
+    signedIn();
+    const res = await proxy(request("/admin/dashboard", "GET"));
+    expect(res.status).toBe(200);
+    expect(res.headers.get("location")).toBeNull();
+  });
+
+  it("sends a signed-out visitor to the login page in their language", async () => {
+    const res = await proxy(request("/ms/my", "GET"));
+    expect(res.status).toBe(307);
+    const location = new URL(res.headers.get("location")!);
+    expect(location.pathname).toBe("/ms/auth/login");
+    expect(location.searchParams.get("redirectTo")).toBe("/my");
+  });
+
+  it("sends a signed-out admin visit to the login page in the saved language", async () => {
+    const res = await proxy(
+      request("/admin/payouts", "GET", { cookie: "NEXT_LOCALE=ms" }),
+    );
+    const location = new URL(res.headers.get("location")!);
+    expect(location.pathname).toBe("/ms/auth/login");
+    expect(location.searchParams.get("redirectTo")).toBe("/admin/payouts");
+  });
+
+  it("sends a signed-in user away from a guest-only page in their language", async () => {
+    signedIn();
+    const res = await proxy(request("/ms/auth/login", "GET"));
+    expect(res.headers.get("location")).toBe(`${SITE}/ms`);
+  });
+
+  it("keeps the signup verify step gated under a prefix", async () => {
+    const res = await proxy(request("/ms/auth/signup/verify", "GET"));
+    expect(res.headers.get("location")).toBe(`${SITE}/ms/auth/signup`);
+  });
+
+  it("keeps password updates to recovery sessions under a prefix", async () => {
+    const res = await proxy(request("/en/auth/update-password", "GET"));
+    expect(res.headers.get("location")).toBe(`${SITE}/en/auth/forgot-password`);
   });
 });

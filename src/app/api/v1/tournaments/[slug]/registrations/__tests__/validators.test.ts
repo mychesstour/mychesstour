@@ -7,7 +7,7 @@ import {
   normalizeRestrictions,
 } from "../validators";
 import type { EligibilityProfile, FeeTier } from "../validators";
-import type { RatingContext } from "@/app/tournaments/utils";
+import type { RatingContext } from "@/app/[locale]/tournaments/utils";
 
 // ---------------------------------------------------------------------------
 // Fixtures

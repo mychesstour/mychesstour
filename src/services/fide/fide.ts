@@ -1,5 +1,5 @@
 import { supabaseAdmin } from "@/services/supabase/admin";
-import type { ChessTitle, FideRating } from "@/app/profile/types";
+import type { ChessTitle, FideRating } from "@/app/[locale]/profile/types";
 
 const LICHESS_FIDE_PLAYER_URL = "https://lichess.org/api/fide/player";
 const LOOKUP_TIMEOUT_MS = 8000;

@@ -95,17 +95,19 @@ Staging and production are separate Netlify sites, each with its own values, so 
 ```
 src/
   app/               Pages and API routes (App Router)
+    [locale]/        Every page, served at /en/... and /ms/... (docs/wiki/i18n.md)
+      my/            Signed-in player and organizer dashboards
+      tournaments/   Tournament detail, registration and checkout pages
     api/v1/          The HTTP API, see docs/wiki/api-design.md
-    admin/           Platform admin pages
-    my/              Signed-in player and organizer dashboards
-    tournaments/     Tournament detail, registration and checkout pages
+    admin/           Platform admin pages (English only, no locale prefix)
+  i18n/              Locales, messages, locale-aware links and redirects
   components/        Shared UI (components/ui: Radix/shadcn primitives)
   services/          Server-side integrations: supabase, chip, email, payouts,
                      prizes, refunds, rate-limit, fide, sentry, ...
   lib/               Framework-agnostic helpers (may not import app, components or stores)
   stores/            Zustand stores
   styles/globals.css Design tokens and component classes
-  proxy.ts           Session refresh, route protection, rate limits, origin policy
+  proxy.ts           Locale redirects, session refresh, route protection, rate limits, origin policy
 supabase/
   migrations/        Append-only schema history (Supabase CLI)
   tests/             SQL regression suites and run.sh
@@ -122,6 +124,7 @@ docs/adr/            Architecture decision records: the why behind non-obvious c
 - **Money state lives in Postgres.** Payments, refunds, payouts and prizes change state only through `SECURITY DEFINER` functions with row locks, and every settlement is idempotent. Calls to CHIP happen outside those transactions. Read the flow doc before touching one.
 - **Never show a database error to a user.** Return `internalErrorResponse()` from `@/lib/http/internal-error`; ESLint enforces this.
 - **Emails go out after the response**, through `afterResponse()` / `inOrderAfterResponse()` in `@/lib/http/after-response`.
+- **Pages are bilingual.** Write locale-free paths with `Link`/`useRouter` from `@/i18n/navigation` (ESLint enforces it), `redirect(await localePath(...))` on the server and `pageUrl()` for absolute links, and add every new string to both `en.json` and `ms.json`. See [docs/wiki/i18n.md](docs/wiki/i18n.md).
 - **Dates:** a tournament's dates and "today" are in the venue's timezone (`tournaments.timezone`), never the server's.
 - **Schema changes are new migration files.** Never edit one that has been applied. See [docs/wiki/database-migrations.md](docs/wiki/database-migrations.md).
 - **A new sensitive column** must be added to `redact_audit_snapshot()` in the same PR.
@@ -271,6 +274,7 @@ Until launch the [scheduled jobs](#scheduled-jobs) call staging, using the stagi
 | Database migrations and the SQL test suites                     | [database-migrations.md](docs/wiki/database-migrations.md)                                                                                                                                                                                                         |
 | Releases, the version and the changelog                         | [releases.md](docs/wiki/releases.md)                                                                                                                                                                                                                               |
 | Public links vs internal API calls                              | [site-url.md](docs/wiki/site-url.md)                                                                                                                                                                                                                               |
+| English and Bahasa Malaysia                                     | [i18n.md](docs/wiki/i18n.md)                                                                                                                                                                                                                                       |
 | Error monitoring                                                | [error-monitoring.md](docs/wiki/error-monitoring.md)                                                                                                                                                                                                               |
 | Product analytics                                               | [analytics.md](docs/wiki/analytics.md)                                                                                                                                                                                                                             |
 | Third-party services and their server regions                   | [infrastructure.md](docs/wiki/infrastructure.md)                                                                                                                                                                                                                   |

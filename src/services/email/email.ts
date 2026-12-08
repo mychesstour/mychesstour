@@ -3,6 +3,7 @@ import { loadTemplate } from "./template-source";
 import { deliverEmail } from "./transport";
 import { formatRate } from "@/lib/commission/rate";
 import { formatInstantDate } from "@/lib/tournaments/datetime";
+import { pageUrl } from "@/i18n/urls";
 
 function escapeHtml(value: string): string {
   return value
@@ -57,7 +58,6 @@ export async function sendTournamentCancellationEmail(
     aboutPlayer?: string | null;
   },
 ) {
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
   const about = params.aboutPlayer ?? null;
   const html = loadTemplate("tournament-cancellation.html")
     .replace(
@@ -78,7 +78,7 @@ export async function sendTournamentCancellationEmail(
     )
     .replace(/\{\{recipientName\}\}/g, escapeHtml(params.recipientName))
     .replace(/\{\{tournamentName\}\}/g, escapeHtml(params.tournamentName))
-    .replace(/\{\{browseUrl\}\}/g, `${siteUrl}/`);
+    .replace(/\{\{browseUrl\}\}/g, pageUrl("/"));
 
   const { error } = await deliverEmail({
     to: email,
@@ -105,8 +105,7 @@ export async function sendCancellationReviewEmail(
     rejectionReason?: string;
   },
 ) {
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
-  const dashboardUrl = `${siteUrl}/my/organizations`;
+  const dashboardUrl = pageUrl("/my/organizations");
 
   const template = params.approved
     ? "tournament-cancellation-approved.html"
@@ -154,8 +153,7 @@ export async function sendBankVerificationEmail(
     rejectionReason?: string;
   },
 ) {
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
-  const settingsUrl = `${siteUrl}/my/organizations/${encodeURIComponent(params.orgId)}/settings`;
+  const settingsUrl = pageUrl(`/my/organizations/${encodeURIComponent(params.orgId)}/settings`);
 
   const template = params.verified
     ? "bank-account-verified.html"
@@ -220,8 +218,7 @@ export async function sendPayoutProcessedEmail(
     early?: boolean;
   },
 ) {
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
-  const dashboardUrl = `${siteUrl}/my/organizations`;
+  const dashboardUrl = pageUrl("/my/organizations");
   const receiptUrl = safeHttpsUrl(params.receiptUrl);
   const last4 = params.accountLast4.replace(/\D/g, "").slice(-4);
 
@@ -259,14 +256,13 @@ export async function sendPayoutFailedEmail(
     failureReason: string;
   },
 ) {
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
 
   const html = loadTemplate("payout-failed.html")
     .replace(/\{\{recipientName\}\}/g, escapeHtml(params.recipientName))
     .replace(/\{\{tournamentName\}\}/g, escapeHtml(params.tournamentName))
     .replace(/\{\{amount\}\}/g, formatRinggit(params.amountCents))
     .replace(/\{\{failureReason\}\}/g, escapeHtml(params.failureReason))
-    .replace(/\{\{dashboardUrl\}\}/g, `${siteUrl}/my/organizations`);
+    .replace(/\{\{dashboardUrl\}\}/g, pageUrl("/my/organizations"));
 
   const { error } = await deliverEmail({
     to: email,
@@ -294,8 +290,7 @@ export async function sendPrizeAwardedEmail(
     paidToRecipientAsGuardian?: boolean;
   },
 ) {
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
-  const settingsUrl = `${siteUrl}/settings`;
+  const settingsUrl = pageUrl("/settings");
   const last4 = params.accountLast4?.replace(/\D/g, "").slice(-4) || null;
   const about = params.aboutPlayer ?? null;
   const guardianPayee =
@@ -378,8 +373,7 @@ export async function sendPrizePaidEmail(
     aboutPlayer?: string | null;
   },
 ) {
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
-  const settingsUrl = `${siteUrl}/settings`;
+  const settingsUrl = pageUrl("/settings");
   const receiptUrl = safeHttpsUrl(params.receiptUrl);
   const last4 = params.accountLast4.replace(/\D/g, "").slice(-4);
   const about = params.aboutPlayer ?? null;
@@ -472,7 +466,7 @@ export async function sendTournamentListedEmail(
     .replace(/\{\{orgName\}\}/g, escapeHtml(params.orgName))
     .replace(/\{\{tournamentName\}\}/g, escapeHtml(params.tournamentName))
     .replace(/\{\{amount\}\}/g, formatRinggit(params.fundedCents))
-    .replace(/\{\{ctaUrl\}\}/g, escapeHtml(params.tournamentUrl ?? `${siteUrl}/my/organizations`))
+    .replace(/\{\{ctaUrl\}\}/g, escapeHtml(params.tournamentUrl ?? pageUrl("/my/organizations")))
     .replace(/\{\{siteUrl\}\}/g, siteUrl);
 
   const { error } = await deliverEmail({
@@ -497,7 +491,6 @@ export async function sendPayoutReviewEmail(
     rejectionReason?: string;
   },
 ) {
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
 
   const template = params.approved
     ? "payout-request-approved.html"
@@ -507,7 +500,7 @@ export async function sendPayoutReviewEmail(
     .replace(/\{\{recipientName\}\}/g, escapeHtml(params.recipientName))
     .replace(/\{\{tournamentName\}\}/g, escapeHtml(params.tournamentName))
     .replace(/\{\{amount\}\}/g, formatRinggit(params.amountCents))
-    .replace(/\{\{dashboardUrl\}\}/g, `${siteUrl}/my/organizations`);
+    .replace(/\{\{dashboardUrl\}\}/g, pageUrl("/my/organizations"));
 
   if (!params.approved) {
     html = html.replace(
@@ -583,7 +576,7 @@ export async function sendAdminPayoutAlertEmail(
     .replace(/\{\{organizationName\}\}/g, escapeHtml(params.organizationName))
     .replace(/\{\{amount\}\}/g, formatRinggit(params.amountCents))
     .replace(/\{\{detail\}\}/g, escapeHtml(params.detail ?? ""))
-    .replace(/\{\{ctaUrl\}\}/g, escapeHtml(`${siteUrl}${params.path}`))
+    .replace(/\{\{ctaUrl\}\}/g, escapeHtml(pageUrl(params.path)))
     .replace(/\{\{ctaLabel\}\}/g, copy.ctaLabel)
     .replace(/\{\{siteUrl\}\}/g, siteUrl);
 
@@ -609,8 +602,7 @@ export async function sendBeneficiaryNominationEmail(
     tournamentName: string;
   },
 ) {
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
-  const dashboardUrl = `${siteUrl}/my/organizations/${encodeURIComponent(params.nomineeOrgId)}`;
+  const dashboardUrl = pageUrl(`/my/organizations/${encodeURIComponent(params.nomineeOrgId)}`);
 
   const html = loadTemplate("beneficiary-nomination.html")
     .replace(/\{\{recipientName\}\}/g, escapeHtml(params.recipientName))
@@ -652,9 +644,9 @@ export async function sendOrganizerApplicationReviewEmail(
     .replace(/\{\{organizationName\}\}/g, escapeHtml(params.organizationName))
     .replace(
       /\{\{dashboardUrl\}\}/g,
-      `${siteUrl}/my/organizations/${encodeURIComponent(params.orgId)}`,
+      pageUrl(`/my/organizations/${encodeURIComponent(params.orgId)}`),
     )
-    .replace(/\{\{applicationsUrl\}\}/g, `${siteUrl}/my/organizations/applications`)
+    .replace(/\{\{applicationsUrl\}\}/g, pageUrl("/my/organizations/applications"))
     .replace(/\{\{siteUrl\}\}/g, siteUrl);
 
   if (!params.approved) {
@@ -757,7 +749,7 @@ export async function sendInvitationResponseEmail(
     .replace(/\{\{roleLabel\}\}/g, MEMBER_ROLE_COPY[params.role].label)
     .replace(
       /\{\{membersUrl\}\}/g,
-      `${siteUrl}/my/organizations/${encodeURIComponent(params.orgId)}/members`,
+      pageUrl(`/my/organizations/${encodeURIComponent(params.orgId)}/members`),
     )
     .replace(/\{\{siteUrl\}\}/g, siteUrl);
 
@@ -949,7 +941,7 @@ export async function sendGuardianshipAgeOutEmail(
     .replace(/\{\{message\}\}/g, escapeHtml(copy.message))
     .replace(/\{\{noticeMain\}\}/g, escapeHtml(copy.noticeMain))
     .replace(/\{\{noticeReason\}\}/g, escapeHtml(copy.noticeReason))
-    .replace(/\{\{ctaUrl\}\}/g, escapeHtml(`${siteUrl}${copy.ctaPath}`))
+    .replace(/\{\{ctaUrl\}\}/g, escapeHtml(pageUrl(copy.ctaPath)))
     .replace(/\{\{ctaLabel\}\}/g, escapeHtml(copy.ctaLabel))
     .replace(/\{\{footerReason\}\}/g, escapeHtml(copy.footerReason))
     .replace(/\{\{siteUrl\}\}/g, siteUrl);
@@ -976,7 +968,6 @@ export async function sendOkuReviewEmail(
     canActInSettings?: boolean;
   },
 ) {
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
   const about = params.aboutPlayer ?? null;
   const selfService = !about && params.canActInSettings !== false;
 
@@ -1002,7 +993,7 @@ export async function sendOkuReviewEmail(
     )
     .replace(
       /\{\{ctaUrl\}\}/g,
-      selfService ? `${siteUrl}/settings` : `mailto:${SUPPORT_EMAIL}`,
+      selfService ? pageUrl("/settings") : `mailto:${SUPPORT_EMAIL}`,
     )
     .replace(
       /\{\{ctaLabel\}\}/g,
@@ -1017,8 +1008,8 @@ export async function sendOkuReviewEmail(
       ),
     )
     .replace(/\{\{recipientName\}\}/g, escapeHtml(params.recipientName))
-    .replace(/\{\{settingsUrl\}\}/g, `${siteUrl}/settings`)
-    .replace(/\{\{browseUrl\}\}/g, `${siteUrl}/`);
+    .replace(/\{\{settingsUrl\}\}/g, pageUrl("/settings"))
+    .replace(/\{\{browseUrl\}\}/g, pageUrl("/"));
 
   if (!params.verified) {
     html = html.replace(
@@ -1062,8 +1053,8 @@ export async function sendRegistrationConfirmationEmail(
   const about = params.aboutPlayer ?? null;
   const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
   const tournamentUrl = params.tournamentSlug
-    ? `${siteUrl}/tournaments/${encodeURIComponent(params.tournamentSlug)}`
-    : `${siteUrl}/`;
+    ? pageUrl(`/tournaments/${encodeURIComponent(params.tournamentSlug)}`)
+    : pageUrl("/");
 
   const html = loadTemplate("registration-confirmed.html")
     .replace(
@@ -1144,7 +1135,7 @@ export async function sendRefundOutcomeEmail(
     .replace(/\{\{tournamentName\}\}/g, escapeHtml(params.tournamentName))
     .replace(/\{\{amount\}\}/g, formatRinggit(params.amountCents))
     .replace(/\{\{paymentMethod\}\}/g, escapeHtml(params.paymentMethod))
-    .replace(/\{\{dashboardUrl\}\}/g, `${siteUrl}/my`)
+    .replace(/\{\{dashboardUrl\}\}/g, pageUrl("/my"))
     .replace(/\{\{siteUrl\}\}/g, siteUrl);
 
   const subject = params.completed
@@ -1178,8 +1169,7 @@ export async function sendNominationResponseEmail(
     accepted: boolean;
   },
 ) {
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
-  const tournamentUrl = `${siteUrl}/my/organizations/${encodeURIComponent(params.organizerOrgId)}/tournaments/${encodeURIComponent(params.tournamentId)}`;
+  const tournamentUrl = pageUrl(`/my/organizations/${encodeURIComponent(params.organizerOrgId)}/tournaments/${encodeURIComponent(params.tournamentId)}`);
 
   const html = loadTemplate(
     params.accepted ? "nomination-accepted.html" : "nomination-declined.html",
@@ -1256,7 +1246,7 @@ export async function sendCommissionChangeEmail(
     .replace(/\{\{newRate\}\}/g, newRate)
     .replace(/\{\{effectiveDate\}\}/g, effectiveDate)
     .replace(/\{\{effectiveWhen\}\}/g, formatMalaysiaDateTime(params.effectiveAt))
-    .replace(/\{\{ctaUrl\}\}/g, `${siteUrl}/my/organizations`)
+    .replace(/\{\{ctaUrl\}\}/g, pageUrl("/my/organizations"))
     .replace(/\{\{siteUrl\}\}/g, siteUrl);
 
   const subject = cancelled

@@ -1,22 +1,632 @@
 {
-  "src/app/__tests__/RootLayout.test.tsx": {
+  "src/app/[locale]/__tests__/RootLayout.test.tsx": {
     "local/no-comments": {
       "count": 1
     }
   },
-  "src/app/__tests__/layout.test.ts": {
+  "src/app/[locale]/__tests__/layout.test.ts": {
     "local/no-comments": {
       "count": 3
     }
   },
-  "src/app/__tests__/not-found.test.tsx": {
+  "src/app/[locale]/__tests__/not-found.test.tsx": {
     "local/no-comments": {
       "count": 1
     }
   },
-  "src/app/__tests__/page.test.ts": {
+  "src/app/[locale]/__tests__/page.test.ts": {
     "local/no-comments": {
       "count": 1
+    }
+  },
+  "src/app/[locale]/auth/forgot-password/__tests__/actions.test.ts": {
+    "local/no-comments": {
+      "count": 16
+    }
+  },
+  "src/app/[locale]/auth/forgot-password/_actions/__tests__/forgotPassword.test.ts": {
+    "local/no-comments": {
+      "count": 12
+    }
+  },
+  "src/app/[locale]/auth/forgot-password/_actions/forgotPassword.ts": {
+    "local/no-comments": {
+      "count": 7
+    }
+  },
+  "src/app/[locale]/auth/forgot-password/_components/ForgotPasswordForm.tsx": {
+    "local/no-comments": {
+      "count": 4
+    }
+  },
+  "src/app/[locale]/auth/forgot-password/_components/__tests__/ForgotPasswordForm.test.tsx": {
+    "local/no-comments": {
+      "count": 13
+    }
+  },
+  "src/app/[locale]/auth/login/__tests__/actions.test.ts": {
+    "local/no-comments": {
+      "count": 20
+    }
+  },
+  "src/app/[locale]/auth/login/_actions/login.ts": {
+    "local/no-comments": {
+      "count": 11
+    }
+  },
+  "src/app/[locale]/auth/login/_components/LoginForm.tsx": {
+    "local/no-comments": {
+      "count": 11
+    }
+  },
+  "src/app/[locale]/auth/login/_components/__tests__/LoginForm.test.tsx": {
+    "local/no-comments": {
+      "count": 24
+    }
+  },
+  "src/app/[locale]/auth/login/types.ts": {
+    "local/no-comments": {
+      "count": 2
+    }
+  },
+  "src/app/[locale]/auth/logout/__tests__/actions.test.ts": {
+    "local/no-comments": {
+      "count": 6
+    }
+  },
+  "src/app/[locale]/auth/logout/_actions/logout.ts": {
+    "local/no-comments": {
+      "count": 2
+    }
+  },
+  "src/app/[locale]/auth/signup/_components/AuthCardSkeleton.tsx": {
+    "local/no-comments": {
+      "count": 4
+    }
+  },
+  "src/app/[locale]/auth/signup/_components/SignUpContext.tsx": {
+    "local/no-comments": {
+      "count": 15
+    }
+  },
+  "src/app/[locale]/auth/signup/_components/SignUpForm.tsx": {
+    "local/no-comments": {
+      "count": 9
+    }
+  },
+  "src/app/[locale]/auth/signup/_components/VerifyForm.tsx": {
+    "local/no-comments": {
+      "count": 11
+    }
+  },
+  "src/app/[locale]/auth/signup/_components/__tests__/SignUpContext.test.tsx": {
+    "local/no-comments": {
+      "count": 6
+    }
+  },
+  "src/app/[locale]/auth/signup/_components/__tests__/SignUpForm.test.tsx": {
+    "local/no-comments": {
+      "count": 14
+    }
+  },
+  "src/app/[locale]/auth/signup/_components/__tests__/VerifyForm.test.ts": {
+    "local/no-comments": {
+      "count": 3
+    }
+  },
+  "src/app/[locale]/auth/signup/_components/__tests__/VerifyForm.test.tsx": {
+    "local/no-comments": {
+      "count": 31
+    }
+  },
+  "src/app/[locale]/auth/update-password/__tests__/actions.test.ts": {
+    "local/no-comments": {
+      "count": 13
+    }
+  },
+  "src/app/[locale]/auth/update-password/_actions/__tests__/updatePassword.test.ts": {
+    "local/no-comments": {
+      "count": 13
+    }
+  },
+  "src/app/[locale]/auth/update-password/_actions/updatePassword.ts": {
+    "local/no-comments": {
+      "count": 7
+    }
+  },
+  "src/app/[locale]/auth/update-password/_components/UpdatePasswordForm.tsx": {
+    "local/no-comments": {
+      "count": 4
+    }
+  },
+  "src/app/[locale]/auth/update-password/_components/__tests__/UpdatePasswordForm.test.tsx": {
+    "local/no-comments": {
+      "count": 15
+    }
+  },
+  "src/app/[locale]/changelogs/__tests__/page.test.tsx": {
+    "local/no-comments": {
+      "count": 1
+    }
+  },
+  "src/app/[locale]/changelogs/page.tsx": {
+    "local/no-comments": {
+      "count": 2
+    }
+  },
+  "src/app/[locale]/invitations/[token]/_components/InvitationClient.tsx": {
+    "local/no-comments": {
+      "count": 4
+    }
+  },
+  "src/app/[locale]/invitations/[token]/page.tsx": {
+    "local/no-comments": {
+      "count": 4
+    }
+  },
+  "src/app/[locale]/my/_components/InvitationsPanel.tsx": {
+    "local/no-comments": {
+      "count": 3
+    }
+  },
+  "src/app/[locale]/my/_components/PlayerDashboardShell.tsx": {
+    "local/no-comments": {
+      "count": 5
+    }
+  },
+  "src/app/[locale]/my/organizations/[orgId]/_components/AgreementGate.tsx": {
+    "local/no-comments": {
+      "count": 2
+    }
+  },
+  "src/app/[locale]/my/organizations/[orgId]/_components/DashboardClient.tsx": {
+    "local/no-comments": {
+      "count": 7
+    }
+  },
+  "src/app/[locale]/my/organizations/[orgId]/_components/PendingNominations.tsx": {
+    "local/no-comments": {
+      "count": 2
+    }
+  },
+  "src/app/[locale]/my/organizations/[orgId]/_components/__tests__/AgreementGate.test.tsx": {
+    "local/no-comments": {
+      "count": 6
+    }
+  },
+  "src/app/[locale]/my/organizations/[orgId]/members/_components/MembersClient.tsx": {
+    "local/no-comments": {
+      "count": 7
+    }
+  },
+  "src/app/[locale]/my/organizations/[orgId]/members/page.tsx": {
+    "local/no-comments": {
+      "count": 1
+    }
+  },
+  "src/app/[locale]/my/organizations/[orgId]/page.tsx": {
+    "local/no-comments": {
+      "count": 5
+    }
+  },
+  "src/app/[locale]/my/organizations/[orgId]/payouts/_components/EarlyPayoutRequest.tsx": {
+    "local/no-comments": {
+      "count": 2
+    }
+  },
+  "src/app/[locale]/my/organizations/[orgId]/payouts/_components/PayoutsClient.tsx": {
+    "local/no-comments": {
+      "count": 5
+    }
+  },
+  "src/app/[locale]/my/organizations/[orgId]/payouts/page.tsx": {
+    "local/no-comments": {
+      "count": 2
+    }
+  },
+  "src/app/[locale]/my/organizations/[orgId]/settings/_components/OrgSettingsClient.tsx": {
+    "local/no-comments": {
+      "count": 8
+    }
+  },
+  "src/app/[locale]/my/organizations/[orgId]/settings/page.tsx": {
+    "local/no-comments": {
+      "count": 3
+    }
+  },
+  "src/app/[locale]/my/organizations/[orgId]/tournaments/[id]/_components/PrizePoolPanel.tsx": {
+    "local/no-comments": {
+      "count": 17
+    }
+  },
+  "src/app/[locale]/my/organizations/[orgId]/tournaments/[id]/_components/TournamentActions.tsx": {
+    "local/no-comments": {
+      "count": 20
+    }
+  },
+  "src/app/[locale]/my/organizations/[orgId]/tournaments/[id]/_components/TournamentManageClient.tsx": {
+    "local/no-comments": {
+      "count": 22
+    }
+  },
+  "src/app/[locale]/my/organizations/[orgId]/tournaments/[id]/_components/__tests__/PrizePoolPanel.test.tsx": {
+    "local/no-comments": {
+      "count": 1
+    }
+  },
+  "src/app/[locale]/my/organizations/[orgId]/tournaments/[id]/_components/__tests__/TournamentActions.test.tsx": {
+    "local/no-comments": {
+      "count": 2
+    }
+  },
+  "src/app/[locale]/my/organizations/[orgId]/tournaments/[id]/_components/__tests__/TournamentManageClient.test.tsx": {
+    "local/no-comments": {
+      "count": 2
+    }
+  },
+  "src/app/[locale]/my/organizations/[orgId]/tournaments/[id]/_data/__tests__/getTournamentManageData.test.ts": {
+    "local/no-comments": {
+      "count": 12
+    }
+  },
+  "src/app/[locale]/my/organizations/[orgId]/tournaments/[id]/_data/getTournamentManageData.ts": {
+    "local/no-comments": {
+      "count": 35
+    }
+  },
+  "src/app/[locale]/my/organizations/[orgId]/tournaments/[id]/edit/__tests__/page.test.ts": {
+    "local/no-comments": {
+      "count": 6
+    }
+  },
+  "src/app/[locale]/my/organizations/[orgId]/tournaments/[id]/edit/page.tsx": {
+    "local/no-comments": {
+      "count": 13
+    }
+  },
+  "src/app/[locale]/my/organizations/[orgId]/tournaments/create/_components/LockedFieldset.tsx": {
+    "local/no-comments": {
+      "count": 1
+    }
+  },
+  "src/app/[locale]/my/organizations/[orgId]/tournaments/create/_components/TournamentWizardContext.tsx": {
+    "local/no-comments": {
+      "count": 20
+    }
+  },
+  "src/app/[locale]/my/organizations/[orgId]/tournaments/create/_components/WizardShell.tsx": {
+    "local/no-comments": {
+      "count": 42
+    }
+  },
+  "src/app/[locale]/my/organizations/[orgId]/tournaments/create/_components/__tests__/LockedSteps.test.tsx": {
+    "local/no-comments": {
+      "count": 5
+    }
+  },
+  "src/app/[locale]/my/organizations/[orgId]/tournaments/create/_components/__tests__/PayoutStep.test.tsx": {
+    "local/no-comments": {
+      "count": 2
+    }
+  },
+  "src/app/[locale]/my/organizations/[orgId]/tournaments/create/_components/__tests__/PrizesStep.test.tsx": {
+    "local/no-comments": {
+      "count": 2
+    }
+  },
+  "src/app/[locale]/my/organizations/[orgId]/tournaments/create/_components/__tests__/WizardShell.test.tsx": {
+    "local/no-comments": {
+      "count": 30
+    }
+  },
+  "src/app/[locale]/my/organizations/[orgId]/tournaments/create/_components/__tests__/entryFees.test.ts": {
+    "local/no-comments": {
+      "count": 14
+    }
+  },
+  "src/app/[locale]/my/organizations/[orgId]/tournaments/create/_components/__tests__/restrictions.test.ts": {
+    "local/no-comments": {
+      "count": 2
+    }
+  },
+  "src/app/[locale]/my/organizations/[orgId]/tournaments/create/_components/entryFees.ts": {
+    "local/no-comments": {
+      "count": 26
+    }
+  },
+  "src/app/[locale]/my/organizations/[orgId]/tournaments/create/_components/restrictions.ts": {
+    "local/no-comments": {
+      "count": 15
+    }
+  },
+  "src/app/[locale]/my/organizations/[orgId]/tournaments/create/_components/rowId.ts": {
+    "local/no-comments": {
+      "count": 6
+    }
+  },
+  "src/app/[locale]/my/organizations/[orgId]/tournaments/create/_components/steps/BasicInfoStep.tsx": {
+    "local/no-comments": {
+      "count": 13
+    }
+  },
+  "src/app/[locale]/my/organizations/[orgId]/tournaments/create/_components/steps/FeesStep.tsx": {
+    "local/no-comments": {
+      "count": 10
+    }
+  },
+  "src/app/[locale]/my/organizations/[orgId]/tournaments/create/_components/steps/FormatStep.tsx": {
+    "local/no-comments": {
+      "count": 19
+    }
+  },
+  "src/app/[locale]/my/organizations/[orgId]/tournaments/create/_components/steps/PayoutStep.tsx": {
+    "local/no-comments": {
+      "count": 3
+    }
+  },
+  "src/app/[locale]/my/organizations/[orgId]/tournaments/create/_components/steps/PrizesStep.tsx": {
+    "local/no-comments": {
+      "count": 25
+    }
+  },
+  "src/app/[locale]/my/organizations/[orgId]/tournaments/create/_components/steps/ReviewStep.tsx": {
+    "local/no-comments": {
+      "count": 16
+    }
+  },
+  "src/app/[locale]/my/organizations/[orgId]/tournaments/create/types.ts": {
+    "local/no-comments": {
+      "count": 42
+    }
+  },
+  "src/app/[locale]/my/organizations/__tests__/navigationLinks.test.tsx": {
+    "local/no-comments": {
+      "count": 22
+    }
+  },
+  "src/app/[locale]/my/organizations/applications/[id]/amend/__tests__/page.test.ts": {
+    "local/no-comments": {
+      "count": 4
+    }
+  },
+  "src/app/[locale]/my/organizations/applications/[id]/amend/page.tsx": {
+    "local/no-comments": {
+      "count": 1
+    }
+  },
+  "src/app/[locale]/my/organizations/applications/_components/ApplicationsClient.tsx": {
+    "local/no-comments": {
+      "count": 4
+    }
+  },
+  "src/app/[locale]/my/page.tsx": {
+    "local/no-comments": {
+      "count": 3
+    }
+  },
+  "src/app/[locale]/my/tournaments/__tests__/classify.test.ts": {
+    "local/no-comments": {
+      "count": 8
+    }
+  },
+  "src/app/[locale]/my/tournaments/_components/RegistrationsClient.tsx": {
+    "local/no-comments": {
+      "count": 13
+    }
+  },
+  "src/app/[locale]/my/tournaments/_components/__tests__/RegistrationsClient.test.tsx": {
+    "local/no-comments": {
+      "count": 1
+    }
+  },
+  "src/app/[locale]/my/tournaments/classify.ts": {
+    "local/no-comments": {
+      "count": 7
+    }
+  },
+  "src/app/[locale]/my/tournaments/page.tsx": {
+    "local/no-comments": {
+      "count": 2
+    }
+  },
+  "src/app/[locale]/my/tournaments/types.ts": {
+    "local/no-comments": {
+      "count": 4
+    }
+  },
+  "src/app/[locale]/organizations/apply/__tests__/page.test.ts": {
+    "local/no-comments": {
+      "count": 2
+    }
+  },
+  "src/app/[locale]/organizations/apply/_components/ApplyForm.tsx": {
+    "local/no-comments": {
+      "count": 27
+    }
+  },
+  "src/app/[locale]/organizations/apply/_components/__tests__/ApplyForm.test.tsx": {
+    "local/no-comments": {
+      "count": 25
+    }
+  },
+  "src/app/[locale]/organizations/page.tsx": {
+    "local/no-comments": {
+      "count": 4
+    }
+  },
+  "src/app/[locale]/page.tsx": {
+    "local/no-comments": {
+      "count": 11
+    }
+  },
+  "src/app/[locale]/prize-funding/thank-you/page.tsx": {
+    "local/no-comments": {
+      "count": 4
+    }
+  },
+  "src/app/[locale]/profile/_components/PublicProfile.tsx": {
+    "local/no-comments": {
+      "count": 2
+    }
+  },
+  "src/app/[locale]/profile/_data/getPublicProfile.ts": {
+    "local/no-comments": {
+      "count": 7
+    }
+  },
+  "src/app/[locale]/profile/types.ts": {
+    "local/no-comments": {
+      "count": 15
+    }
+  },
+  "src/app/[locale]/settings/_components/BankingCard.tsx": {
+    "local/no-comments": {
+      "count": 10
+    }
+  },
+  "src/app/[locale]/settings/_components/OkuVerificationCard.tsx": {
+    "local/no-comments": {
+      "count": 12
+    }
+  },
+  "src/app/[locale]/settings/_components/ProfileClient.tsx": {
+    "local/no-comments": {
+      "count": 37
+    }
+  },
+  "src/app/[locale]/settings/_components/__tests__/BankingCard.test.tsx": {
+    "local/no-comments": {
+      "count": 1
+    }
+  },
+  "src/app/[locale]/settings/_components/__tests__/OkuVerificationCard.test.tsx": {
+    "local/no-comments": {
+      "count": 3
+    }
+  },
+  "src/app/[locale]/tournaments/[slug]/__tests__/page.test.ts": {
+    "local/no-comments": {
+      "count": 32
+    }
+  },
+  "src/app/[locale]/tournaments/[slug]/_components/DetailSkeleton.tsx": {
+    "local/no-comments": {
+      "count": 7
+    }
+  },
+  "src/app/[locale]/tournaments/[slug]/_components/StartingRankTab.tsx": {
+    "local/no-comments": {
+      "count": 9
+    }
+  },
+  "src/app/[locale]/tournaments/[slug]/_components/TournamentDetail.tsx": {
+    "local/no-comments": {
+      "count": 31
+    }
+  },
+  "src/app/[locale]/tournaments/[slug]/_components/__tests__/StartingRankTab.test.tsx": {
+    "local/no-comments": {
+      "count": 10
+    }
+  },
+  "src/app/[locale]/tournaments/[slug]/_components/__tests__/TournamentDetail.test.tsx": {
+    "local/no-comments": {
+      "count": 25
+    }
+  },
+  "src/app/[locale]/tournaments/[slug]/_components/__tests__/TournamentTabs.test.tsx": {
+    "local/no-comments": {
+      "count": 4
+    }
+  },
+  "src/app/[locale]/tournaments/[slug]/page.tsx": {
+    "local/no-comments": {
+      "count": 13
+    }
+  },
+  "src/app/[locale]/tournaments/[slug]/register/_components/CompleteProfilePrompt.tsx": {
+    "local/no-comments": {
+      "count": 4
+    }
+  },
+  "src/app/[locale]/tournaments/[slug]/register/_components/__tests__/RegisterForm.test.tsx": {
+    "local/no-comments": {
+      "count": 59
+    }
+  },
+  "src/app/[locale]/tournaments/[slug]/register/failure/page.tsx": {
+    "local/no-comments": {
+      "count": 1
+    }
+  },
+  "src/app/[locale]/tournaments/[slug]/register/success/page.tsx": {
+    "local/no-comments": {
+      "count": 1
+    }
+  },
+  "src/app/[locale]/tournaments/[slug]/types.ts": {
+    "local/no-comments": {
+      "count": 3
+    }
+  },
+  "src/app/[locale]/tournaments/__tests__/utils.test.ts": {
+    "local/no-comments": {
+      "count": 11
+    }
+  },
+  "src/app/[locale]/tournaments/_components/FilterBar.tsx": {
+    "local/no-comments": {
+      "count": 3
+    }
+  },
+  "src/app/[locale]/tournaments/_components/ProfileNudge.tsx": {
+    "local/no-comments": {
+      "count": 7
+    }
+  },
+  "src/app/[locale]/tournaments/_components/TournamentCard.tsx": {
+    "local/no-comments": {
+      "count": 8
+    }
+  },
+  "src/app/[locale]/tournaments/_components/TournamentCardSkeleton.tsx": {
+    "local/no-comments": {
+      "count": 5
+    }
+  },
+  "src/app/[locale]/tournaments/_components/TournamentsClient.tsx": {
+    "local/no-comments": {
+      "count": 22
+    }
+  },
+  "src/app/[locale]/tournaments/_components/TournamentsGridSkeleton.tsx": {
+    "local/no-comments": {
+      "count": 4
+    }
+  },
+  "src/app/[locale]/tournaments/_components/__tests__/FilterBar.test.tsx": {
+    "local/no-comments": {
+      "count": 11
+    }
+  },
+  "src/app/[locale]/tournaments/_components/__tests__/TournamentCard.test.tsx": {
+    "local/no-comments": {
+      "count": 9
+    }
+  },
+  "src/app/[locale]/tournaments/_components/__tests__/TournamentsClient.test.tsx": {
+    "local/no-comments": {
+      "count": 67
+    }
+  },
+  "src/app/[locale]/tournaments/types.ts": {
+    "local/no-comments": {
+      "count": 3
+    }
+  },
+  "src/app/[locale]/tournaments/utils.ts": {
+    "local/no-comments": {
+      "count": 54
     }
   },
   "src/app/__tests__/redirects.test.ts": {
@@ -694,629 +1304,9 @@
       "count": 7
     }
   },
-  "src/app/auth/forgot-password/__tests__/actions.test.ts": {
-    "local/no-comments": {
-      "count": 16
-    }
-  },
-  "src/app/auth/forgot-password/_actions/__tests__/forgotPassword.test.ts": {
-    "local/no-comments": {
-      "count": 12
-    }
-  },
-  "src/app/auth/forgot-password/_actions/forgotPassword.ts": {
-    "local/no-comments": {
-      "count": 7
-    }
-  },
-  "src/app/auth/forgot-password/_components/ForgotPasswordForm.tsx": {
-    "local/no-comments": {
-      "count": 4
-    }
-  },
-  "src/app/auth/forgot-password/_components/__tests__/ForgotPasswordForm.test.tsx": {
-    "local/no-comments": {
-      "count": 13
-    }
-  },
-  "src/app/auth/login/__tests__/actions.test.ts": {
-    "local/no-comments": {
-      "count": 20
-    }
-  },
-  "src/app/auth/login/_actions/login.ts": {
-    "local/no-comments": {
-      "count": 11
-    }
-  },
-  "src/app/auth/login/_components/LoginForm.tsx": {
-    "local/no-comments": {
-      "count": 11
-    }
-  },
-  "src/app/auth/login/_components/__tests__/LoginForm.test.tsx": {
-    "local/no-comments": {
-      "count": 24
-    }
-  },
-  "src/app/auth/login/types.ts": {
-    "local/no-comments": {
-      "count": 2
-    }
-  },
-  "src/app/auth/logout/__tests__/actions.test.ts": {
-    "local/no-comments": {
-      "count": 6
-    }
-  },
-  "src/app/auth/logout/_actions/logout.ts": {
-    "local/no-comments": {
-      "count": 2
-    }
-  },
-  "src/app/auth/signup/_components/AuthCardSkeleton.tsx": {
-    "local/no-comments": {
-      "count": 4
-    }
-  },
-  "src/app/auth/signup/_components/SignUpContext.tsx": {
-    "local/no-comments": {
-      "count": 15
-    }
-  },
-  "src/app/auth/signup/_components/SignUpForm.tsx": {
-    "local/no-comments": {
-      "count": 9
-    }
-  },
-  "src/app/auth/signup/_components/VerifyForm.tsx": {
-    "local/no-comments": {
-      "count": 11
-    }
-  },
-  "src/app/auth/signup/_components/__tests__/SignUpContext.test.tsx": {
-    "local/no-comments": {
-      "count": 6
-    }
-  },
-  "src/app/auth/signup/_components/__tests__/SignUpForm.test.tsx": {
-    "local/no-comments": {
-      "count": 14
-    }
-  },
-  "src/app/auth/signup/_components/__tests__/VerifyForm.test.ts": {
-    "local/no-comments": {
-      "count": 3
-    }
-  },
-  "src/app/auth/signup/_components/__tests__/VerifyForm.test.tsx": {
-    "local/no-comments": {
-      "count": 31
-    }
-  },
-  "src/app/auth/update-password/__tests__/actions.test.ts": {
-    "local/no-comments": {
-      "count": 13
-    }
-  },
-  "src/app/auth/update-password/_actions/__tests__/updatePassword.test.ts": {
-    "local/no-comments": {
-      "count": 13
-    }
-  },
-  "src/app/auth/update-password/_actions/updatePassword.ts": {
-    "local/no-comments": {
-      "count": 7
-    }
-  },
-  "src/app/auth/update-password/_components/UpdatePasswordForm.tsx": {
-    "local/no-comments": {
-      "count": 4
-    }
-  },
-  "src/app/auth/update-password/_components/__tests__/UpdatePasswordForm.test.tsx": {
-    "local/no-comments": {
-      "count": 15
-    }
-  },
-  "src/app/changelogs/__tests__/page.test.tsx": {
-    "local/no-comments": {
-      "count": 1
-    }
-  },
-  "src/app/changelogs/page.tsx": {
-    "local/no-comments": {
-      "count": 2
-    }
-  },
   "src/app/global-error.tsx": {
     "local/no-comments": {
       "count": 1
-    }
-  },
-  "src/app/invitations/[token]/_components/InvitationClient.tsx": {
-    "local/no-comments": {
-      "count": 4
-    }
-  },
-  "src/app/invitations/[token]/page.tsx": {
-    "local/no-comments": {
-      "count": 4
-    }
-  },
-  "src/app/layout.tsx": {
-    "local/no-comments": {
-      "count": 4
-    }
-  },
-  "src/app/my/_components/InvitationsPanel.tsx": {
-    "local/no-comments": {
-      "count": 3
-    }
-  },
-  "src/app/my/_components/PlayerDashboardShell.tsx": {
-    "local/no-comments": {
-      "count": 5
-    }
-  },
-  "src/app/my/organizations/[orgId]/_components/AgreementGate.tsx": {
-    "local/no-comments": {
-      "count": 2
-    }
-  },
-  "src/app/my/organizations/[orgId]/_components/DashboardClient.tsx": {
-    "local/no-comments": {
-      "count": 7
-    }
-  },
-  "src/app/my/organizations/[orgId]/_components/PendingNominations.tsx": {
-    "local/no-comments": {
-      "count": 2
-    }
-  },
-  "src/app/my/organizations/[orgId]/_components/__tests__/AgreementGate.test.tsx": {
-    "local/no-comments": {
-      "count": 6
-    }
-  },
-  "src/app/my/organizations/[orgId]/members/_components/MembersClient.tsx": {
-    "local/no-comments": {
-      "count": 7
-    }
-  },
-  "src/app/my/organizations/[orgId]/members/page.tsx": {
-    "local/no-comments": {
-      "count": 1
-    }
-  },
-  "src/app/my/organizations/[orgId]/page.tsx": {
-    "local/no-comments": {
-      "count": 5
-    }
-  },
-  "src/app/my/organizations/[orgId]/payouts/_components/EarlyPayoutRequest.tsx": {
-    "local/no-comments": {
-      "count": 2
-    }
-  },
-  "src/app/my/organizations/[orgId]/payouts/_components/PayoutsClient.tsx": {
-    "local/no-comments": {
-      "count": 5
-    }
-  },
-  "src/app/my/organizations/[orgId]/payouts/page.tsx": {
-    "local/no-comments": {
-      "count": 2
-    }
-  },
-  "src/app/my/organizations/[orgId]/settings/_components/OrgSettingsClient.tsx": {
-    "local/no-comments": {
-      "count": 8
-    }
-  },
-  "src/app/my/organizations/[orgId]/settings/page.tsx": {
-    "local/no-comments": {
-      "count": 3
-    }
-  },
-  "src/app/my/organizations/[orgId]/tournaments/[id]/_components/PrizePoolPanel.tsx": {
-    "local/no-comments": {
-      "count": 17
-    }
-  },
-  "src/app/my/organizations/[orgId]/tournaments/[id]/_components/TournamentActions.tsx": {
-    "local/no-comments": {
-      "count": 20
-    }
-  },
-  "src/app/my/organizations/[orgId]/tournaments/[id]/_components/TournamentManageClient.tsx": {
-    "local/no-comments": {
-      "count": 22
-    }
-  },
-  "src/app/my/organizations/[orgId]/tournaments/[id]/_components/__tests__/PrizePoolPanel.test.tsx": {
-    "local/no-comments": {
-      "count": 1
-    }
-  },
-  "src/app/my/organizations/[orgId]/tournaments/[id]/_components/__tests__/TournamentActions.test.tsx": {
-    "local/no-comments": {
-      "count": 2
-    }
-  },
-  "src/app/my/organizations/[orgId]/tournaments/[id]/_components/__tests__/TournamentManageClient.test.tsx": {
-    "local/no-comments": {
-      "count": 2
-    }
-  },
-  "src/app/my/organizations/[orgId]/tournaments/[id]/_data/__tests__/getTournamentManageData.test.ts": {
-    "local/no-comments": {
-      "count": 12
-    }
-  },
-  "src/app/my/organizations/[orgId]/tournaments/[id]/_data/getTournamentManageData.ts": {
-    "local/no-comments": {
-      "count": 35
-    }
-  },
-  "src/app/my/organizations/[orgId]/tournaments/[id]/edit/__tests__/page.test.ts": {
-    "local/no-comments": {
-      "count": 6
-    }
-  },
-  "src/app/my/organizations/[orgId]/tournaments/[id]/edit/page.tsx": {
-    "local/no-comments": {
-      "count": 13
-    }
-  },
-  "src/app/my/organizations/[orgId]/tournaments/create/_components/LockedFieldset.tsx": {
-    "local/no-comments": {
-      "count": 1
-    }
-  },
-  "src/app/my/organizations/[orgId]/tournaments/create/_components/TournamentWizardContext.tsx": {
-    "local/no-comments": {
-      "count": 20
-    }
-  },
-  "src/app/my/organizations/[orgId]/tournaments/create/_components/WizardShell.tsx": {
-    "local/no-comments": {
-      "count": 42
-    }
-  },
-  "src/app/my/organizations/[orgId]/tournaments/create/_components/__tests__/LockedSteps.test.tsx": {
-    "local/no-comments": {
-      "count": 5
-    }
-  },
-  "src/app/my/organizations/[orgId]/tournaments/create/_components/__tests__/PayoutStep.test.tsx": {
-    "local/no-comments": {
-      "count": 2
-    }
-  },
-  "src/app/my/organizations/[orgId]/tournaments/create/_components/__tests__/PrizesStep.test.tsx": {
-    "local/no-comments": {
-      "count": 2
-    }
-  },
-  "src/app/my/organizations/[orgId]/tournaments/create/_components/__tests__/WizardShell.test.tsx": {
-    "local/no-comments": {
-      "count": 30
-    }
-  },
-  "src/app/my/organizations/[orgId]/tournaments/create/_components/__tests__/entryFees.test.ts": {
-    "local/no-comments": {
-      "count": 14
-    }
-  },
-  "src/app/my/organizations/[orgId]/tournaments/create/_components/__tests__/restrictions.test.ts": {
-    "local/no-comments": {
-      "count": 2
-    }
-  },
-  "src/app/my/organizations/[orgId]/tournaments/create/_components/entryFees.ts": {
-    "local/no-comments": {
-      "count": 26
-    }
-  },
-  "src/app/my/organizations/[orgId]/tournaments/create/_components/restrictions.ts": {
-    "local/no-comments": {
-      "count": 15
-    }
-  },
-  "src/app/my/organizations/[orgId]/tournaments/create/_components/rowId.ts": {
-    "local/no-comments": {
-      "count": 6
-    }
-  },
-  "src/app/my/organizations/[orgId]/tournaments/create/_components/steps/BasicInfoStep.tsx": {
-    "local/no-comments": {
-      "count": 13
-    }
-  },
-  "src/app/my/organizations/[orgId]/tournaments/create/_components/steps/FeesStep.tsx": {
-    "local/no-comments": {
-      "count": 10
-    }
-  },
-  "src/app/my/organizations/[orgId]/tournaments/create/_components/steps/FormatStep.tsx": {
-    "local/no-comments": {
-      "count": 19
-    }
-  },
-  "src/app/my/organizations/[orgId]/tournaments/create/_components/steps/PayoutStep.tsx": {
-    "local/no-comments": {
-      "count": 3
-    }
-  },
-  "src/app/my/organizations/[orgId]/tournaments/create/_components/steps/PrizesStep.tsx": {
-    "local/no-comments": {
-      "count": 25
-    }
-  },
-  "src/app/my/organizations/[orgId]/tournaments/create/_components/steps/ReviewStep.tsx": {
-    "local/no-comments": {
-      "count": 16
-    }
-  },
-  "src/app/my/organizations/[orgId]/tournaments/create/types.ts": {
-    "local/no-comments": {
-      "count": 42
-    }
-  },
-  "src/app/my/organizations/__tests__/navigationLinks.test.tsx": {
-    "local/no-comments": {
-      "count": 22
-    }
-  },
-  "src/app/my/organizations/applications/[id]/amend/__tests__/page.test.ts": {
-    "local/no-comments": {
-      "count": 4
-    }
-  },
-  "src/app/my/organizations/applications/[id]/amend/page.tsx": {
-    "local/no-comments": {
-      "count": 1
-    }
-  },
-  "src/app/my/organizations/applications/_components/ApplicationsClient.tsx": {
-    "local/no-comments": {
-      "count": 4
-    }
-  },
-  "src/app/my/page.tsx": {
-    "local/no-comments": {
-      "count": 3
-    }
-  },
-  "src/app/my/tournaments/__tests__/classify.test.ts": {
-    "local/no-comments": {
-      "count": 8
-    }
-  },
-  "src/app/my/tournaments/_components/RegistrationsClient.tsx": {
-    "local/no-comments": {
-      "count": 13
-    }
-  },
-  "src/app/my/tournaments/_components/__tests__/RegistrationsClient.test.tsx": {
-    "local/no-comments": {
-      "count": 1
-    }
-  },
-  "src/app/my/tournaments/classify.ts": {
-    "local/no-comments": {
-      "count": 7
-    }
-  },
-  "src/app/my/tournaments/page.tsx": {
-    "local/no-comments": {
-      "count": 2
-    }
-  },
-  "src/app/my/tournaments/types.ts": {
-    "local/no-comments": {
-      "count": 4
-    }
-  },
-  "src/app/not-found.tsx": {
-    "local/no-comments": {
-      "count": 6
-    }
-  },
-  "src/app/organizations/apply/__tests__/page.test.ts": {
-    "local/no-comments": {
-      "count": 2
-    }
-  },
-  "src/app/organizations/apply/_components/ApplyForm.tsx": {
-    "local/no-comments": {
-      "count": 27
-    }
-  },
-  "src/app/organizations/apply/_components/__tests__/ApplyForm.test.tsx": {
-    "local/no-comments": {
-      "count": 25
-    }
-  },
-  "src/app/organizations/page.tsx": {
-    "local/no-comments": {
-      "count": 4
-    }
-  },
-  "src/app/page.tsx": {
-    "local/no-comments": {
-      "count": 11
-    }
-  },
-  "src/app/prize-funding/thank-you/page.tsx": {
-    "local/no-comments": {
-      "count": 4
-    }
-  },
-  "src/app/profile/_components/PublicProfile.tsx": {
-    "local/no-comments": {
-      "count": 2
-    }
-  },
-  "src/app/profile/_data/getPublicProfile.ts": {
-    "local/no-comments": {
-      "count": 7
-    }
-  },
-  "src/app/profile/types.ts": {
-    "local/no-comments": {
-      "count": 15
-    }
-  },
-  "src/app/settings/_components/BankingCard.tsx": {
-    "local/no-comments": {
-      "count": 10
-    }
-  },
-  "src/app/settings/_components/OkuVerificationCard.tsx": {
-    "local/no-comments": {
-      "count": 12
-    }
-  },
-  "src/app/settings/_components/ProfileClient.tsx": {
-    "local/no-comments": {
-      "count": 37
-    }
-  },
-  "src/app/settings/_components/__tests__/BankingCard.test.tsx": {
-    "local/no-comments": {
-      "count": 1
-    }
-  },
-  "src/app/settings/_components/__tests__/OkuVerificationCard.test.tsx": {
-    "local/no-comments": {
-      "count": 3
-    }
-  },
-  "src/app/tournaments/[slug]/__tests__/page.test.ts": {
-    "local/no-comments": {
-      "count": 32
-    }
-  },
-  "src/app/tournaments/[slug]/_components/DetailSkeleton.tsx": {
-    "local/no-comments": {
-      "count": 7
-    }
-  },
-  "src/app/tournaments/[slug]/_components/StartingRankTab.tsx": {
-    "local/no-comments": {
-      "count": 9
-    }
-  },
-  "src/app/tournaments/[slug]/_components/TournamentDetail.tsx": {
-    "local/no-comments": {
-      "count": 31
-    }
-  },
-  "src/app/tournaments/[slug]/_components/__tests__/StartingRankTab.test.tsx": {
-    "local/no-comments": {
-      "count": 10
-    }
-  },
-  "src/app/tournaments/[slug]/_components/__tests__/TournamentDetail.test.tsx": {
-    "local/no-comments": {
-      "count": 25
-    }
-  },
-  "src/app/tournaments/[slug]/_components/__tests__/TournamentTabs.test.tsx": {
-    "local/no-comments": {
-      "count": 4
-    }
-  },
-  "src/app/tournaments/[slug]/page.tsx": {
-    "local/no-comments": {
-      "count": 13
-    }
-  },
-  "src/app/tournaments/[slug]/register/_components/CompleteProfilePrompt.tsx": {
-    "local/no-comments": {
-      "count": 4
-    }
-  },
-  "src/app/tournaments/[slug]/register/_components/__tests__/RegisterForm.test.tsx": {
-    "local/no-comments": {
-      "count": 59
-    }
-  },
-  "src/app/tournaments/[slug]/register/failure/page.tsx": {
-    "local/no-comments": {
-      "count": 1
-    }
-  },
-  "src/app/tournaments/[slug]/register/success/page.tsx": {
-    "local/no-comments": {
-      "count": 1
-    }
-  },
-  "src/app/tournaments/[slug]/types.ts": {
-    "local/no-comments": {
-      "count": 3
-    }
-  },
-  "src/app/tournaments/__tests__/utils.test.ts": {
-    "local/no-comments": {
-      "count": 11
-    }
-  },
-  "src/app/tournaments/_components/FilterBar.tsx": {
-    "local/no-comments": {
-      "count": 3
-    }
-  },
-  "src/app/tournaments/_components/ProfileNudge.tsx": {
-    "local/no-comments": {
-      "count": 7
-    }
-  },
-  "src/app/tournaments/_components/TournamentCard.tsx": {
-    "local/no-comments": {
-      "count": 8
-    }
-  },
-  "src/app/tournaments/_components/TournamentCardSkeleton.tsx": {
-    "local/no-comments": {
-      "count": 5
-    }
-  },
-  "src/app/tournaments/_components/TournamentsClient.tsx": {
-    "local/no-comments": {
-      "count": 22
-    }
-  },
-  "src/app/tournaments/_components/TournamentsGridSkeleton.tsx": {
-    "local/no-comments": {
-      "count": 4
-    }
-  },
-  "src/app/tournaments/_components/__tests__/FilterBar.test.tsx": {
-    "local/no-comments": {
-      "count": 11
-    }
-  },
-  "src/app/tournaments/_components/__tests__/TournamentCard.test.tsx": {
-    "local/no-comments": {
-      "count": 9
-    }
-  },
-  "src/app/tournaments/_components/__tests__/TournamentsClient.test.tsx": {
-    "local/no-comments": {
-      "count": 67
-    }
-  },
-  "src/app/tournaments/types.ts": {
-    "local/no-comments": {
-      "count": 3
-    }
-  },
-  "src/app/tournaments/utils.ts": {
-    "local/no-comments": {
-      "count": 54
     }
   },
   "src/components/ui/country-dropdown.tsx": {

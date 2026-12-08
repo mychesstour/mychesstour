@@ -9,10 +9,10 @@ import {
   type InvitationState,
 } from "@/services/organizations/invitations";
 import type { HelperRelationship } from "@/lib/guardianship/helper-relationships";
+import { pageUrl } from "@/i18n/urls";
 
 export function helperInvitationUrl(token: string): string {
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
-  return `${siteUrl}/helper-invitations/${token}`;
+  return pageUrl(`/helper-invitations/${token}`);
 }
 
 const HOUR_MS = 60 * 60 * 1000;

@@ -6,10 +6,10 @@ import {
   INVITATION_TOKEN_RE,
   hashInvitationToken,
 } from "@/services/organizations/invitations";
+import { pageUrl } from "@/i18n/urls";
 
 export function accountClaimUrl(token: string): string {
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
-  return `${siteUrl}/claim/${token}`;
+  return pageUrl(`/claim/${token}`);
 }
 
 export const EMAIL_TAKEN_MESSAGE = `This email address already has a MY Chess Tour account. We don't merge accounts automatically, so ask the player to contact ${SUPPORT_EMAIL} and we'll help.`;

@@ -5,7 +5,7 @@ import {
   PAYMENT_TIMEOUT_MINUTES,
 } from "@/services/chip/chip";
 import type { PurchasesResponse } from "@/services/chip/interfaces/purchases-response";
-import { toTitleCase } from "@/app/tournaments/utils";
+import { toTitleCase } from "@/app/[locale]/tournaments/utils";
 import {
   formatCalendarDateRange,
   resolveTimeZone,
@@ -14,7 +14,9 @@ import { afterResponse } from "@/lib/http/after-response";
 import { internalErrorResponse } from "@/lib/http/internal-error";
 import { notifyRegistrationConfirmed } from "@/services/registrations/notify";
 import { settleCheckoutAttempt } from "@/services/checkout/settle";
-import type { CheckoutResponse } from "@/app/tournaments/[slug]/register/types";
+import type { CheckoutResponse } from "@/app/[locale]/tournaments/[slug]/register/types";
+import type { Locale } from "@/i18n/locales";
+import { localizePath } from "@/i18n/paths";
 
 export interface ReturnPaths {
   register: string;
@@ -51,8 +53,12 @@ export interface StartedCheckout {
   lines: CheckoutLine[];
 }
 
-export function returnPathsFor(slug: string, attemptId: string): ReturnPaths {
-  const base = `/tournaments/${slug}/register`;
+export function returnPathsFor(
+  slug: string,
+  attemptId: string,
+  locale: Locale,
+): ReturnPaths {
+  const base = localizePath(`/tournaments/${slug}/register`, locale);
   const query = `?checkout=${encodeURIComponent(attemptId)}`;
   return {
     register: base,

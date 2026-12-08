@@ -13,6 +13,11 @@ export default defineConfig({
       NEXT_PUBLIC_ENVIRONMENT: "development",
     },
     css: false,
+    server: {
+      deps: {
+        inline: ["next-intl"],
+      },
+    },
     coverage: {
       provider: "v8",
       reporter: ["text"],

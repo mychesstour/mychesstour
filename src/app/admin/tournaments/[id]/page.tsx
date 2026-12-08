@@ -1,8 +1,8 @@
 import { redirect, notFound } from "next/navigation";
 import type { Metadata } from "next";
 import NavBar from "@/components/NavBar";
-import TournamentManageClient from "@/app/my/organizations/[orgId]/tournaments/[id]/_components/TournamentManageClient";
-import { getAdminTournamentManageData } from "@/app/my/organizations/[orgId]/tournaments/[id]/_data/getTournamentManageData";
+import TournamentManageClient from "@/app/[locale]/my/organizations/[orgId]/tournaments/[id]/_components/TournamentManageClient";
+import { getAdminTournamentManageData } from "@/app/[locale]/my/organizations/[orgId]/tournaments/[id]/_data/getTournamentManageData";
 
 export async function generateMetadata({
   params,

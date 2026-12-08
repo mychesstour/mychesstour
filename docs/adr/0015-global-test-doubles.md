@@ -2,7 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-11-21
-- Issue: #504, #505, #613, #675
+- Issue: #504, #505, #613, #675, #892
 
 ## Context
 
@@ -13,7 +13,7 @@ bugs unless the double is built a particular way.
 
 ## Decision
 
-`src/test/setup.ts` installs three doubles for the whole Vitest suite.
+`src/test/setup.ts` installs these doubles for the whole Vitest suite.
 
 **Auth ids and app user ids differ.** Resolving a session costs one lookup on
 `users.auth_user_id` (`lookupAppUserId`, `src/services/supabase/identity.ts`).
@@ -43,8 +43,19 @@ that expects work after the response calls `runAfterCallbacks()` once the
 handler has returned, which also proves the handler didn't wait for it.
 Callbacks run concurrently, like Next's, including any they schedule.
 
+**Translations are English, and navigation passes through** (#892).
+`next-intl` and `next-intl/server` translate with the real `en.json` messages
+and the locale is always `en`. `@/i18n/navigation`
+hands `Link`, `useRouter` and `usePathname` to `next/link` and
+`next/navigation`, and `@/i18n/server`'s `localePath` returns the path
+unchanged. A component test can still assert on English text and on plain
+paths (`href="/terms"`), and an existing mock of `next/link` or
+`next/navigation` still applies. The prefixing itself is tested in
+`src/i18n/__tests__`, which unmocks those modules. Bahasa Malaysia wording is
+checked with `malayTranslator()` from `src/test/intl.ts`.
+
 `src/test/appRoutes.ts` derives the real App Router routes from the
-filesystem, so a test asserting that a link resolves fails as soon as a page
+filesystem, leaving out the `[locale]` segment, so a test asserting that a link resolves fails as soon as a page
 moves or a dynamic segment is renamed.
 
 ## Consequences

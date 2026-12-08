@@ -1,5 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
-import type { Gender, UpdateProfilePayload } from "@/app/profile/types";
+import type {
+  Gender,
+  UpdateProfilePayload,
+} from "@/app/[locale]/profile/types";
 import {
   buildFideProfileUpdate,
   fetchFidePlayer,
