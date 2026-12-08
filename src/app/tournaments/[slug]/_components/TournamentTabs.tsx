@@ -4,30 +4,40 @@ import { useRouter, usePathname, useSearchParams } from "next/navigation";
 import { useCallback, useRef } from "react";
 import type { KeyboardEvent, ReactNode } from "react";
 
-type Tab = "details" | "starting-rank";
+type Tab = "details" | "starting-rank" | "winners";
 
 interface Props {
   tournamentDetailsContent: ReactNode;
   startingRankContent: ReactNode;
+  winnersContent?: ReactNode;
 }
 
-const TABS: Array<{ key: Tab; label: string }> = [
+const ALL_TABS: Array<{ key: Tab; label: string }> = [
   { key: "details", label: "Tournament Details" },
   { key: "starting-rank", label: "Starting Rank" },
+  { key: "winners", label: "Winners" },
 ];
 
 export default function TournamentTabs({
   tournamentDetailsContent,
   startingRankContent,
+  winnersContent,
 }: Props) {
+  const TABS = winnersContent
+    ? ALL_TABS
+    : ALL_TABS.filter((t) => t.key !== "winners");
+  const content: Record<Tab, ReactNode> = {
+    details: tournamentDetailsContent,
+    "starting-rank": startingRankContent,
+    winners: winnersContent,
+  };
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const tabRefs = useRef<Partial<Record<Tab, HTMLButtonElement | null>>>({});
 
   const tabParam = searchParams.get("tab");
-  const activeTab: Tab =
-    tabParam === "starting-rank" ? "starting-rank" : "details";
+  const activeTab: Tab = TABS.find((t) => t.key === tabParam)?.key ?? "details";
 
   const setTab = useCallback(
     (tab: Tab) => {
@@ -100,9 +110,7 @@ export default function TournamentTabs({
         id={`tabpanel-${activeTab}`}
         aria-labelledby={`tab-${activeTab}`}
       >
-        {activeTab === "details"
-          ? tournamentDetailsContent
-          : startingRankContent}
+        {content[activeTab]}
       </div>
     </div>
   );

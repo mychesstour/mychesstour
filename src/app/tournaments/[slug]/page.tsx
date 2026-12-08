@@ -15,7 +15,12 @@ import { GET as getTournament } from "@/app/api/v1/tournaments/[slug]/route";
 import { callRoute } from "@/lib/http/call-route";
 import { loadRegisterParticipants } from "./register/_lib/participant";
 import { registrationStatus as computeRegistrationStatus } from "@/lib/tournaments/registration-status";
-import { formatCalendarDate } from "@/lib/tournaments/datetime";
+import {
+  formatCalendarDate,
+  getTodayInTimeZone,
+  resolveTimeZone,
+} from "@/lib/tournaments/datetime";
+import { loadPublicWinners } from "@/services/prizes/public-winners";
 import {
   ONE_DAY_SECONDS,
   TOURNAMENTS_LIST_TAG,
@@ -311,6 +316,17 @@ export async function TournamentDetailData({ slug }: { slug: string }) {
     ? await fetchStartingRank(tournamentId, tournament.format.type)
     : null;
 
+  const finished =
+    tournament.end_date <=
+    getTodayInTimeZone(resolveTimeZone(tournament.timezone));
+  const winners = finished
+    ? await loadPublicWinners(tournamentId, {
+        categories: tournament.prizes?.categories,
+        special: tournament.prizes?.special ?? undefined,
+        distribution: tournament.prizes?.distribution,
+      })
+    : [];
+
   return (
     <TournamentDetail
       tournament={tournament}
@@ -320,6 +336,7 @@ export async function TournamentDetailData({ slug }: { slug: string }) {
       awaitingPrizeFunding={awaitingPrizeFunding}
       canViewStartingRank={canViewStartingRank}
       startingRank={startingRank}
+      winners={winners}
       now={now.toISOString()}
     />
   );
