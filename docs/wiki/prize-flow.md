@@ -83,6 +83,15 @@ Every published tournament that declares prizes gets a **Winners** section on th
 - **Permission.** `tournament.edit` (owner and admin), since no money moves. Prize awards stay `payout.request` (owner only); the section offers those prizes to the owner only.
 - **Audit.** Entries and removals are audited under `tournament-winner.record` and `tournament-winner.remove`, scoped to the organization through the tournament.
 
+### Showing the winners to players (#833)
+
+The public tournament page (`/tournaments/[slug]`) gets a **Winners** tab once at least one winner is recorded (`loadPublicWinners`, `src/services/prizes/public-winners.ts`). It lists each declared prize in the order the tournament declares them, its winners in the order they were entered, and the declared prize money where there is some.
+
+- **Names only.** Each winner is shown by the name the starting rank shows (first and last name). No account details, amounts paid or award states.
+- **A platform money prize appears once an admin approves its award**, since the admin checks it against the arbiter's results. A pending, rejected, withdrawn or failed award isn't shown. Results recorded in `tournament_winners` appear as soon as they are entered.
+- **Read live.** The winners are read on each request, outside the cached tournament document (as the starting rank and the prize-pool gate are), so entering, removing, approving or failing a winner shows at once and there is no cache entry to invalidate. They are only read from the last day of play.
+- **Past tournaments.** The tab works on any published tournament's page, so it covers the 30-day past list now and the archive later (#620).
+
 ### Reminding the organizer (#832)
 
 `tournaments_awaiting_winners(organization)` lists the published tournaments that declare a prize (`declares_prizes`), have a confirmed player and no cancellation under review, are inside the results window, and have no winner yet: no `tournament_winners` row and no live prize award (one not rejected, withdrawn or failed).
