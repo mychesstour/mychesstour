@@ -28,10 +28,8 @@ export default function Footer() {
         <div className="grid grid-cols-1 gap-8 sm:grid-cols-3">
           <div className="flex flex-col gap-3">
             <span className="text--brand">MY Chess Tour</span>
-            <div className="text--meta">
-              <p>Abstrct Strat Ventures</p>
-              <p>SSM no. 202603137384 (003854916-A)</p>
-            </div>
+            <p className="text--meta max-w-48>Malaysia&apos;s finest chess tournament hub.</p>
+            <p className="text--meta max-w-48>MY Chess Tour is owned by Abstrct Strat Ventures (SSM no. 202603137384 (003854916-A))</p>
             <Link href="/changelogs" className="footer-link">
               Changelog
             </Link>
