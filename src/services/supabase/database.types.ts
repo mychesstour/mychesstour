@@ -1290,11 +1290,11 @@ isOneToOne: false
 "reconcile_prize_funding_requests":
 { Args: { "p_actor"?: string,"p_tournament_id": string }; Returns: Json
                            },
-"record_tournament_winner":
-{ Args: { "p_category": string,"p_entered_by": string,"p_place": string,"p_tournament_id": string,"p_user_id": string }; Returns: string
-                           },
 "record_sensitive_data_consent":
 { Args: { "p_category": Database["public"]['Enums']["sensitive_data_category"],"p_granted": boolean,"p_recorded_by"?: string,"p_user_id": string,"p_version"?: string }; Returns: boolean
+                           },
+"record_tournament_winner":
+{ Args: { "p_category": string,"p_entered_by": string,"p_place": string,"p_tournament_id": string,"p_user_id": string }; Returns: string
                            },
 "redact_audit_snapshot":
 { Args: { "p_data": Json,"p_table_name": string }; Returns: Json
