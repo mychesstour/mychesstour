@@ -10,6 +10,7 @@ import { HideOnAdmin } from "@/components/HideOnAdmin";
 import { WhatsNew } from "@/components/WhatsNew";
 import { getNavUser } from "@/services/supabase/permission";
 import { toAuthUser } from "@/lib/auth/auth-user";
+import { TAGLINE } from "@/lib/brand";
 import { isPreLaunch } from "@/lib/pre-launch";
 import { isIndexableDeploy, NOINDEX } from "@/lib/seo/indexing";
 
@@ -29,10 +30,9 @@ const lato = Lato({
 
 const SITE_NAME = "MY Chess Tour";
 const SITE_DESCRIPTION =
-  "Find and register for chess tournaments across Malaysia. Pay online with FPX, DuitNow QR, or e-wallet.";
+  "Find and register for chess tournaments across Malaysia. Pay online with FPX or DuitNow QR.";
 const COMING_SOON_TITLE = "MY Chess Tour — Coming Soon";
-const COMING_SOON_DESCRIPTION =
-  "Malaysia's finest chess tournament hub. Join the waitlist.";
+const COMING_SOON_DESCRIPTION = `${TAGLINE} Join the waitlist.`;
 
 export async function generateMetadata(): Promise<Metadata> {
   const headersList = await headers();

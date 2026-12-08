@@ -72,7 +72,7 @@ describe("generateMetadata", () => {
     mockGet.mockReturnValue("example.com");
     const meta = await generateMetadata();
     expect(meta.description).toBe(
-      "Find and register for chess tournaments across Malaysia. Pay online with FPX, DuitNow QR, or e-wallet.",
+      "Find and register for chess tournaments across Malaysia. Pay online with FPX or DuitNow QR.",
     );
   });
 

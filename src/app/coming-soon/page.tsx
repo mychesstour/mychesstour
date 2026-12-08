@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
+import { TAGLINE } from "@/lib/brand";
 import { isPreLaunch } from "@/lib/pre-launch";
 import WaitlistForm from "./_components/WaitlistForm";
 import BuildProgress from "./_components/BuildProgress";
@@ -59,7 +60,7 @@ export default async function ComingSoonPage() {
 
       <div className="mx-auto w-full max-w-2xl px-6 pb-8">
         <p className="text--eyebrow">♟ Coming Soon 2027</p>
-        <h1 className="my-2">Malaysia&apos;s finest chess tournament hub.</h1>
+        <h1 className="my-2">{TAGLINE}</h1>
         <p className="text--body mb-2">
           MY Chess Tour is a dedicated platform for discovering, registering,
           and managing chess tournaments across Malaysia — built for the chess

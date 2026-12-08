@@ -4,6 +4,7 @@ import {
   InstagramIcon,
   LinkedInIcon,
 } from "@/app/components/Icons";
+import { TAGLINE } from "@/lib/brand";
 import { isReleaseVersion } from "@/lib/changelog";
 
 function releaseLabel(): { text: string; href: string } | null {
@@ -26,14 +27,13 @@ export default function Footer() {
     <footer className="bg-bg-sunken border-border border-t-2 [body:has([data-no-footer])_&]:hidden">
       <div className="mx-auto max-w-300 px-6 py-8">
         <div className="grid grid-cols-1 gap-8 sm:grid-cols-3">
-          <div className="flex flex-col gap-3">
+          <div className="flex flex-col">
             <span className="text--brand">MY Chess Tour</span>
-            <p className="text--meta max-w-48">
-              Malaysia&apos;s premier competitive chess circuit.
-            </p>
-            <Link href="/changelogs" className="footer-link">
-              Changelog
-            </Link>
+            <p className="text--meta mt-0.5">{TAGLINE}</p>
+            <div className="text--meta mt-1 leading-snug italic">
+              <p>Owned by Abstrct Strat Ventures</p>
+              <p>202603137384 (003854916-A)</p>
+            </div>
           </div>
 
           <div className="flex flex-col gap-3">
@@ -90,19 +90,28 @@ export default function Footer() {
       </div>
       <div className="border-border border-t-2 py-4">
         <p className="text--meta text-center">
-          &copy; {year} MY Chess Tour. All rights reserved.
+          &copy; {year} Abstrct Strat Ventures. All rights reserved.
         </p>
-        {release && (
-          <p className="text--meta mt-1 text-center">
-            <Link
-              href={release.href}
-              className="hover:text-gold-bright transition-colors"
-              aria-label={`Version ${release.text}: see what changed`}
-            >
-              {release.text}
-            </Link>
-          </p>
-        )}
+        <p className="text--meta mt-1 flex flex-wrap justify-center gap-x-3">
+          {release && (
+            <>
+              <Link
+                href={release.href}
+                className="hover:text-gold-bright transition-colors"
+                aria-label={`Version ${release.text}: see what changed`}
+              >
+                {release.text}
+              </Link>
+              <span aria-hidden="true">|</span>
+            </>
+          )}
+          <Link
+            href="/changelogs"
+            className="hover:text-gold-bright transition-colors"
+          >
+            Full changelog
+          </Link>
+        </p>
       </div>
     </footer>
   );

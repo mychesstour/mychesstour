@@ -1,11 +1,11 @@
 import NavBar from "@/components/NavBar";
+import { TAGLINE } from "@/lib/brand";
 import { SUPPORT_EMAIL } from "@/lib/reference/contact";
 import { TERMS_VERSION, formatLegalVersion } from "@/lib/reference/legal";
 
 export const metadata = {
   title: "Terms of Service",
-  description:
-    "Terms of Service for MY Chess Tour — Malaysia's premier competitive chess circuit.",
+  description: `Terms of Service for MY Chess Tour — ${TAGLINE}`,
 };
 
 export default function TermsPage() {

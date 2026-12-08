@@ -20,11 +20,11 @@ export const metadata: Metadata = {
   // segments, not this root page, so the brand suffix is written out here.
   title: { absolute: "Upcoming Chess Tournaments in Malaysia | MY Chess Tour" },
   description:
-    "See all upcoming open chess tournaments in Malaysia. Filter by state, format, and rating. Register online and pay securely with FPX, DuitNow QR, or e-wallet.",
+    "See all upcoming open chess tournaments in Malaysia. Filter by state, format, and rating. Register online and pay securely with FPX or DuitNow QR.",
   openGraph: {
     title: "Upcoming Chess Tournaments in Malaysia | MY Chess Tour",
     description:
-      "See all upcoming open chess tournaments in Malaysia. Filter by state, format, and rating. Register online and pay securely with FPX, DuitNow QR, or e-wallet.",
+      "See all upcoming open chess tournaments in Malaysia. Filter by state, format, and rating. Register online and pay securely with FPX or DuitNow QR.",
     type: "website",
     siteName: "MY Chess Tour",
   },
@@ -32,7 +32,7 @@ export const metadata: Metadata = {
     card: "summary",
     title: "Upcoming Chess Tournaments in Malaysia | MY Chess Tour",
     description:
-      "See all upcoming open chess tournaments in Malaysia. Filter by state, format, and rating. Register online and pay securely with FPX, DuitNow QR, or e-wallet.",
+      "See all upcoming open chess tournaments in Malaysia. Filter by state, format, and rating. Register online and pay securely with FPX or DuitNow QR.",
   },
 };
 

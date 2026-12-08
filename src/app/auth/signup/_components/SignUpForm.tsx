@@ -118,9 +118,6 @@ export default function SignUpForm() {
           <div className="auth-card-header">
             <span className="auth-logo">MY Chess Tour</span>
             <h1 className="auth-heading">Create Account</h1>
-            <p className="auth-subheading">
-              Join Malaysia&apos;s premier competitive chess circuit
-            </p>
             <hr className="divider-gold" />
           </div>
 

@@ -12,7 +12,7 @@
 
 ## 1. Brand Identity
 
-MY Chess Tour is Malaysia's premier competitive chess circuit. The visual identity draws from the classical tradition of chess — regal, precise, and timeless — expressed through a dark luxury palette, gold accents, and refined serif typography. Every surface should feel like it belongs in a grand tournament hall.
+MY Chess Tour is Malaysia's finest chess tournament hub. The visual identity draws from the classical tradition of chess — regal, precise, and timeless — expressed through a dark luxury palette, gold accents, and refined serif typography. Every surface should feel like it belongs in a grand tournament hall.
 
 **Core brand values:** Prestige · Precision · Heritage · Community
 
