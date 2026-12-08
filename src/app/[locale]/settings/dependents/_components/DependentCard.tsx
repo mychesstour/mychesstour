@@ -1,17 +1,16 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useLocale, useTranslations } from "next-intl";
 import { CountryDropdown } from "@/components/ui/country-dropdown";
 import { formatCalendarDate } from "@/lib/tournaments/datetime";
-import {
-  CONTACT_EMAIL_RE,
-  RELATIONSHIP_LABELS,
-} from "@/lib/guardianship/dependent-options";
+import { CONTACT_EMAIL_RE } from "@/lib/guardianship/dependent-options";
 import type { DependentView } from "@/services/guardianship/dependents";
 import OkuVerificationCard from "@/app/[locale]/settings/_components/OkuVerificationCard";
 import {
   revokeDependent,
   updateDependent,
+  useApiErrorText,
   type RevokeResult,
 } from "./dependents-api";
 
@@ -21,29 +20,32 @@ function fullName(dependent: DependentView): string {
   return `${dependent.first_name} ${dependent.last_name}`;
 }
 
-function genderLabel(gender: DependentView["gender"]): string {
-  return gender ? gender.charAt(0).toUpperCase() + gender.slice(1) : "";
+function useGenderLabel(): (gender: DependentView["gender"]) => string {
+  const t = useTranslations("Chess.gender");
+  return (gender) => (gender ? t(gender) : "");
 }
 
 function Detail({ label, value }: { label: string; value: string }) {
+  const t = useTranslations("Dependents");
   return (
     <div className="flex flex-col gap-0.5">
       <dt className="font-cinzel text-gold-muted text-xs font-semibold tracking-widest uppercase">
         {label}
       </dt>
       <dd className="font-lato text-text-body text-sm">
-        {value || <span className="text-text-disabled">Not set</span>}
+        {value || <span className="text-text-disabled">{t("notSet")}</span>}
       </dd>
     </div>
   );
 }
 
 function LockedValue({ label, value }: { label: string; value: string }) {
+  const t = useTranslations("Dependents");
   return (
     <div className="form-group">
       <p className="input-label mb-1.5">{label}</p>
       <p className="font-lato text-text-body text-sm">{value}</p>
-      <p className="input-hint">Contact support to change.</p>
+      <p className="input-hint">{t("contactSupport")}</p>
     </div>
   );
 }
@@ -65,6 +67,9 @@ function EditForm({
   onSaved: (updated: DependentView) => void;
   onCancel: () => void;
 }) {
+  const t = useTranslations("Dependents");
+  const genderLabel = useGenderLabel();
+  const apiErrorText = useApiErrorText();
   const [gender, setGender] = useState("");
   const [nationality, setNationality] = useState("");
   const [fideId, setFideId] = useState("");
@@ -89,18 +94,18 @@ function EditForm({
     if (dependent.nationality == null && nationality)
       body.nationality = nationality;
     for (const [key, raw, label] of [
-      ["fide_id", fideId, "FIDE ID"],
-      ["mcf_id", mcfId, "MCF ID"],
+      ["fide_id", fideId, t("fideId")],
+      ["mcf_id", mcfId, t("mcfId")],
     ] as const) {
       if (dependent[key] != null) continue;
       const parsed = parseId(raw);
-      if (parsed === "invalid") return `The ${label} must be a number.`;
+      if (parsed === "invalid") return t("idNotNumber", { label });
       if (parsed !== null) body[key] = parsed;
     }
     if (adultWithoutLogin) {
       const email = contactEmail.trim().toLowerCase();
       if (email && !CONTACT_EMAIL_RE.test(email)) {
-        return "Enter a valid email address, or leave it empty.";
+        return t("invalidEmail");
       }
       if (email !== (dependent.contact_email ?? "")) {
         body.contact_email = email || null;
@@ -126,7 +131,7 @@ function EditForm({
     const result = await updateDependent(dependent.id, body);
     setSaving(false);
     if (result.ok) onSaved(result.data);
-    else setError(result.error);
+    else setError(apiErrorText(result));
   }
 
   const idPrefix = `dep-${dependent.id}`;
@@ -138,17 +143,14 @@ function EditForm({
         tabIndex={-1}
         className="font-cinzel text-text-secondary mb-3 text-sm font-semibold tracking-wider outline-none"
       >
-        Edit {name}
+        {t("editHeading", { name })}
       </h4>
       {error && (
         <div className="error-banner" role="alert">
           <p className="error-text">{error}</p>
         </div>
       )}
-      <p className="font-lato text-text-muted mb-4 text-xs">
-        Each detail can be set once. To correct one that is already set, contact
-        support.
-      </p>
+      <p className="font-lato text-text-muted mb-4 text-xs">{t("editIntro")}</p>
 
       <div className="input-row">
         {dependent.gender == null ? (
@@ -157,7 +159,7 @@ function EditForm({
               className="input-label mb-1.5 block"
               htmlFor={`${idPrefix}-gender`}
             >
-              Gender
+              {t("gender")}
             </label>
             <select
               id={`${idPrefix}-gender`}
@@ -165,13 +167,16 @@ function EditForm({
               value={gender}
               onChange={(e) => setGender(e.target.value)}
             >
-              <option value="">Select…</option>
-              <option value="male">Male</option>
-              <option value="female">Female</option>
+              <option value="">{t("select")}</option>
+              <option value="male">{genderLabel("male")}</option>
+              <option value="female">{genderLabel("female")}</option>
             </select>
           </div>
         ) : (
-          <LockedValue label="Gender" value={genderLabel(dependent.gender)} />
+          <LockedValue
+            label={t("gender")}
+            value={genderLabel(dependent.gender)}
+          />
         )}
 
         {dependent.nationality == null ? (
@@ -180,16 +185,16 @@ function EditForm({
               className="input-label mb-1.5 block"
               htmlFor={`${idPrefix}-nationality`}
             >
-              Nationality
+              {t("nationality")}
             </label>
             <CountryDropdown
               id={`${idPrefix}-nationality`}
-              placeholder="Select country"
+              placeholder={t("selectCountry")}
               onChange={(c) => setNationality(c.name)}
             />
           </div>
         ) : (
-          <LockedValue label="Nationality" value={dependent.nationality} />
+          <LockedValue label={t("nationality")} value={dependent.nationality} />
         )}
       </div>
 
@@ -200,7 +205,7 @@ function EditForm({
               className="input-label mb-1.5 block"
               htmlFor={`${idPrefix}-fide`}
             >
-              FIDE ID
+              {t("fideId")}
             </label>
             <input
               id={`${idPrefix}-fide`}
@@ -211,7 +216,7 @@ function EditForm({
             />
           </div>
         ) : (
-          <LockedValue label="FIDE ID" value={String(dependent.fide_id)} />
+          <LockedValue label={t("fideId")} value={String(dependent.fide_id)} />
         )}
 
         {dependent.mcf_id == null ? (
@@ -220,7 +225,7 @@ function EditForm({
               className="input-label mb-1.5 block"
               htmlFor={`${idPrefix}-mcf`}
             >
-              MCF ID
+              {t("mcfId")}
             </label>
             <input
               id={`${idPrefix}-mcf`}
@@ -231,7 +236,7 @@ function EditForm({
             />
           </div>
         ) : (
-          <LockedValue label="MCF ID" value={String(dependent.mcf_id)} />
+          <LockedValue label={t("mcfId")} value={String(dependent.mcf_id)} />
         )}
       </div>
 
@@ -241,7 +246,7 @@ function EditForm({
             className="input-label mb-1.5 block"
             htmlFor={`${idPrefix}-contact-email`}
           >
-            Their email
+            {t("theirEmail")}
           </label>
           <input
             id={`${idPrefix}-contact-email`}
@@ -253,8 +258,7 @@ function EditForm({
             aria-describedby={`${idPrefix}-contact-email-hint`}
           />
           <p id={`${idPrefix}-contact-email-hint`} className="input-hint">
-            Optional. We copy them on emails about their entries. Leave it empty
-            to stop.
+            {t("contactEmailEditHint")}
           </p>
         </div>
       )}
@@ -266,14 +270,14 @@ function EditForm({
           onClick={onCancel}
           disabled={saving}
         >
-          Cancel
+          {t("cancel")}
         </button>
         <button
           type="submit"
           className="btn-primary px-6 sm:w-fit"
           disabled={saving}
         >
-          {saving ? "Saving…" : "Save Changes"}
+          {saving ? t("saving") : t("save")}
         </button>
       </div>
     </form>
@@ -289,6 +293,8 @@ function RemovePanel({
   onRemoved: (result: RevokeResult) => void;
   onCancel: () => void;
 }) {
+  const t = useTranslations("Dependents");
+  const apiErrorText = useApiErrorText();
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const promptRef = useRef<HTMLParagraphElement>(null);
@@ -304,7 +310,7 @@ function RemovePanel({
     const result = await revokeDependent(dependent.id);
     setBusy(false);
     if (result.ok) onRemoved(result.data);
-    else setError(result.error);
+    else setError(apiErrorText(result));
   }
 
   return (
@@ -314,9 +320,7 @@ function RemovePanel({
         tabIndex={-1}
         className="font-lato text-text-secondary mb-3 text-sm outline-none"
       >
-        Remove {name} from your account? You will no longer be able to register
-        them or edit their profile. Their registrations and payment history stay
-        as they are.
+        {t("removePrompt", { name })}
       </p>
       {error && (
         <div className="error-banner" role="alert">
@@ -330,7 +334,7 @@ function RemovePanel({
           onClick={onCancel}
           disabled={busy}
         >
-          Keep {dependent.first_name}
+          {t("keep", { name: dependent.first_name })}
         </button>
         <button
           type="button"
@@ -338,7 +342,7 @@ function RemovePanel({
           onClick={confirm}
           disabled={busy}
         >
-          {busy ? "Removing…" : "Remove Dependent"}
+          {busy ? t("removing") : t("removeDependent")}
         </button>
       </div>
     </div>
@@ -354,6 +358,9 @@ export default function DependentCard({
   onUpdated: (updated: DependentView) => void;
   onRemoved: (dependent: DependentView, result: RevokeResult) => void;
 }) {
+  const t = useTranslations("Dependents");
+  const locale = useLocale();
+  const genderLabel = useGenderLabel();
   const [mode, setMode] = useState<Mode>("view");
   const editButtonRef = useRef<HTMLButtonElement>(null);
   const name = fullName(dependent);
@@ -384,8 +391,8 @@ export default function DependentCard({
             {name}
           </h3>
           <p className="font-lato text-text-muted mt-0.5 text-xs">
-            {RELATIONSHIP_LABELS[dependent.relationship]} ·{" "}
-            {isMinor ? "Under 18" : "Adult, with their permission"}
+            {t(`relationship.${dependent.relationship}`)} ·{" "}
+            {isMinor ? t("under18") : t("adultWithPermission")}
           </p>
         </div>
         {mode === "view" && (
@@ -395,17 +402,17 @@ export default function DependentCard({
               type="button"
               className="font-lato text-gold-muted hover:text-gold-bright text-sm underline"
               onClick={() => setMode("edit")}
-              aria-label={`Edit ${name}`}
+              aria-label={t("editLabel", { name })}
             >
-              Edit
+              {t("edit")}
             </button>
             <button
               type="button"
               className="font-lato text-text-muted hover:text-danger text-sm underline"
               onClick={() => setMode("remove")}
-              aria-label={`Remove ${name}`}
+              aria-label={t("removeLabel", { name })}
             >
-              Remove
+              {t("remove")}
             </button>
           </div>
         )}
@@ -414,25 +421,31 @@ export default function DependentCard({
       {mode !== "edit" && (
         <dl className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
           <Detail
-            label="Date of birth"
+            label={t("dateOfBirth")}
             value={
               dependent.date_of_birth
-                ? formatCalendarDate(dependent.date_of_birth)
+                ? formatCalendarDate(dependent.date_of_birth, undefined, locale)
                 : ""
             }
           />
-          <Detail label="Gender" value={genderLabel(dependent.gender)} />
-          <Detail label="Nationality" value={dependent.nationality ?? ""} />
+          <Detail label={t("gender")} value={genderLabel(dependent.gender)} />
           <Detail
-            label="FIDE ID"
+            label={t("nationality")}
+            value={dependent.nationality ?? ""}
+          />
+          <Detail
+            label={t("fideId")}
             value={dependent.fide_id != null ? String(dependent.fide_id) : ""}
           />
           <Detail
-            label="MCF ID"
+            label={t("mcfId")}
             value={dependent.mcf_id != null ? String(dependent.mcf_id) : ""}
           />
           {!isMinor && (
-            <Detail label="Their email" value={dependent.contact_email ?? ""} />
+            <Detail
+              label={t("theirEmail")}
+              value={dependent.contact_email ?? ""}
+            />
           )}
         </dl>
       )}

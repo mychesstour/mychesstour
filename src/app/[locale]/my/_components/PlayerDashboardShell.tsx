@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { Link, usePathname } from "@/i18n/navigation";
 import { Trophy, User, Users, Settings, Building2 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -18,30 +19,30 @@ function isDependentsPath(p: string) {
 const NAV = [
   {
     href: "/my",
-    label: "My Tournaments",
+    label: "myTournaments",
     icon: Trophy,
     isActive: (p: string) => p === "/my",
   },
   {
     href: "/profile",
-    label: "Profile",
+    label: "profile",
     icon: User,
     isActive: (p: string) => p === "/profile",
   },
   {
     href: DEPENDENTS_PATH,
-    label: "Dependents",
+    label: "dependents",
     icon: Users,
     isActive: isDependentsPath,
   },
   {
     href: "/settings",
-    label: "Settings",
+    label: "settings",
     icon: Settings,
     isActive: (p: string) =>
       (p === "/settings" || p.startsWith("/settings/")) && !isDependentsPath(p),
   },
-];
+] as const;
 
 export default function PlayerDashboardShell({
   children,
@@ -49,11 +50,13 @@ export default function PlayerDashboardShell({
   children: React.ReactNode;
 }) {
   const pathname = usePathname() ?? "";
+  const tNav = useTranslations("NavBar");
+  const t = useTranslations("PlayerDashboard");
 
   return (
     <div className="mx-auto flex max-w-300 gap-0 sm:px-6">
       <aside className="border-border hidden w-56 shrink-0 border-r py-6 sm:block">
-        <nav className="flex flex-col gap-1">
+        <nav className="flex flex-col gap-1" aria-label={t("nav")}>
           {NAV.map(({ href, label, icon: Icon, isActive }) => {
             const active = isActive(pathname);
             return (
@@ -68,7 +71,7 @@ export default function PlayerDashboardShell({
                 )}
               >
                 <Icon className="h-4 w-4 shrink-0" />
-                {label}
+                {label === "profile" ? t("profile") : tNav(label)}
               </Link>
             );
           })}
@@ -80,7 +83,7 @@ export default function PlayerDashboardShell({
             className="text-gold-bright font-lato hover:bg-bg-raised flex items-center gap-3 px-4 py-2.5 text-sm font-semibold transition-colors"
           >
             <Building2 className="h-4 w-4 shrink-0" />
-            Become an Organizer
+            {tNav("becomeOrganizer")}
           </Link>
         </nav>
       </aside>

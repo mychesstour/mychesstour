@@ -1,6 +1,11 @@
+import { useTranslations } from "next-intl";
 import type { DependentView } from "@/services/guardianship/dependents";
 
-export type ApiResult<T> = { ok: true; data: T } | { ok: false; error: string };
+type ApiFailure = "load" | "create" | "update" | "revoke" | "network";
+
+export type ApiResult<T> =
+  | { ok: true; data: T }
+  | { ok: false; error: string | null; fallback: ApiFailure };
 
 export interface UpcomingRegistration {
   registration_id: string;
@@ -16,22 +21,27 @@ export interface RevokeResult {
 
 export type CreatedDependent = DependentView & { reactivated: boolean };
 
-const NETWORK_ERROR = "A network error occurred. Please try again.";
+export function useApiErrorText(): (
+  result: Extract<ApiResult<unknown>, { ok: false }>,
+) => string {
+  const t = useTranslations("Dependents.api");
+  return (result) => result.error ?? t(result.fallback);
+}
 
 async function send<T>(
   url: string,
   init: RequestInit,
-  fallback: string,
+  fallback: ApiFailure,
 ): Promise<ApiResult<T>> {
   try {
     const res = await fetch(url, { cache: "no-store", ...init });
     const json = await res.json().catch(() => null);
     if (!res.ok) {
-      return { ok: false, error: json?.error?.message ?? fallback };
+      return { ok: false, error: json?.error?.message ?? null, fallback };
     }
     return { ok: true, data: json?.data as T };
   } catch {
-    return { ok: false, error: NETWORK_ERROR };
+    return { ok: false, error: null, fallback: "network" };
   }
 }
 
@@ -44,34 +54,22 @@ function jsonBody(method: string, body: unknown): RequestInit {
 }
 
 export function fetchDependents(): Promise<ApiResult<DependentView[]>> {
-  return send("/api/v1/me/dependents", {}, "We couldn't load your dependents.");
+  return send("/api/v1/me/dependents", {}, "load");
 }
 
 export function createDependent(
   body: Record<string, unknown>,
 ): Promise<ApiResult<CreatedDependent>> {
-  return send(
-    "/api/v1/me/dependents",
-    jsonBody("POST", body),
-    "The dependent couldn't be added.",
-  );
+  return send("/api/v1/me/dependents", jsonBody("POST", body), "create");
 }
 
 export function updateDependent(
   id: string,
   body: Record<string, unknown>,
 ): Promise<ApiResult<DependentView>> {
-  return send(
-    `/api/v1/me/dependents/${id}`,
-    jsonBody("PATCH", body),
-    "The changes couldn't be saved.",
-  );
+  return send(`/api/v1/me/dependents/${id}`, jsonBody("PATCH", body), "update");
 }
 
 export function revokeDependent(id: string): Promise<ApiResult<RevokeResult>> {
-  return send(
-    `/api/v1/me/dependents/${id}`,
-    { method: "DELETE" },
-    "The dependent couldn't be removed.",
-  );
+  return send(`/api/v1/me/dependents/${id}`, { method: "DELETE" }, "revoke");
 }

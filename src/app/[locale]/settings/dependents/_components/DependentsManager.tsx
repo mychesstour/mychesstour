@@ -1,12 +1,15 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useLocale, useTranslations } from "next-intl";
 import { formatCalendarDate } from "@/lib/tournaments/datetime";
 import type { DependentView } from "@/services/guardianship/dependents";
 import AddDependentForm from "./AddDependentForm";
 import DependentCard from "./DependentCard";
 import {
   fetchDependents,
+  useApiErrorText,
+  type ApiResult,
   type CreatedDependent,
   type RevokeResult,
   type UpcomingRegistration,
@@ -18,8 +21,14 @@ interface Notice {
 }
 
 export default function DependentsManager() {
+  const t = useTranslations("Dependents");
+  const locale = useLocale();
+  const apiErrorText = useApiErrorText();
   const [dependents, setDependents] = useState<DependentView[] | null>(null);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<Extract<
+    ApiResult<unknown>,
+    { ok: false }
+  > | null>(null);
   const [adding, setAdding] = useState(false);
   const [notice, setNotice] = useState<Notice | null>(null);
   const noticeRef = useRef<HTMLDivElement>(null);
@@ -31,7 +40,7 @@ export default function DependentsManager() {
         setDependents(result.data);
         setLoadError(null);
       } else {
-        setLoadError(result.error);
+        setLoadError(result);
       }
     },
     [],
@@ -67,9 +76,9 @@ export default function DependentsManager() {
       created,
     ]);
     setNotice({
-      message: created.reactivated
-        ? `${created.first_name} ${created.last_name} is back on your account, with their earlier registrations.`
-        : `${created.first_name} ${created.last_name} was added. You can now register them for tournaments.`,
+      message: t(created.reactivated ? "reactivated" : "added", {
+        name: `${created.first_name} ${created.last_name}`,
+      }),
       upcoming: [],
     });
   }
@@ -85,7 +94,7 @@ export default function DependentsManager() {
     setNotice({
       message:
         result.warning ??
-        `${removed.first_name} ${removed.last_name} was removed from your account.`,
+        t("removed", { name: `${removed.first_name} ${removed.last_name}` }),
       upcoming: result.upcoming_registrations,
     });
   }
@@ -117,8 +126,14 @@ export default function DependentsManager() {
                   <ul className="font-lato text-info mt-2 list-disc pl-5 text-sm">
                     {notice.upcoming.map((r) => (
                       <li key={r.registration_id}>
-                        {r.tournament_name}, starting{" "}
-                        {formatCalendarDate(r.start_date)}
+                        {t("upcomingItem", {
+                          tournament: r.tournament_name,
+                          date: formatCalendarDate(
+                            r.start_date,
+                            undefined,
+                            locale,
+                          ),
+                        })}
                       </li>
                     ))}
                   </ul>
@@ -132,29 +147,25 @@ export default function DependentsManager() {
       {loadError && (
         <div className="error-banner" role="alert">
           <p className="error-text">
-            {loadError} Refresh the page to try again.
+            {t("loadFailed", { error: apiErrorText(loadError) })}
           </p>
         </div>
       )}
 
       {!dependents && !loadError && (
         <p className="font-lato text-text-muted text-sm" role="status">
-          Loading your dependents…
+          {t("loading")}
         </p>
       )}
 
       {dependents && dependents.length === 0 && !adding && (
         <div className="card p-6">
-          <p className="font-lato text-text-secondary text-sm">
-            You haven&apos;t added anyone yet. Add your child, or an adult who
-            has asked you to manage their chess, to register them for
-            tournaments from your account.
-          </p>
+          <p className="font-lato text-text-secondary text-sm">{t("empty")}</p>
         </div>
       )}
 
       {dependents && dependents.length > 0 && (
-        <ul className="flex flex-col gap-4" aria-label="Your dependents">
+        <ul className="flex flex-col gap-4" aria-label={t("listLabel")}>
           {dependents.map((dependent) => (
             <DependentCard
               key={dependent.id}
@@ -180,7 +191,7 @@ export default function DependentsManager() {
             setAdding(true);
           }}
         >
-          Add a Dependent
+          {t("addButton")}
         </button>
       )}
     </div>

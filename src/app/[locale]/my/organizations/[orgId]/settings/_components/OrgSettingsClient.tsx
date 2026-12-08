@@ -6,6 +6,7 @@ import Image from "next/image";
 import { createClient } from "@/services/supabase/client";
 import BankAccountFields, {
   normalizeAccountNumber,
+  useBankAccountProblemText,
   validateBankAccount,
   type BankAccountValues,
 } from "@/components/BankAccountFields";
@@ -99,6 +100,7 @@ export default function OrgSettingsClient({
   const router = useRouter();
 
   // ---- Profile -------------------------------------------------------------
+  const bankProblemText = useBankAccountProblemText();
   const [name, setName] = useState(organization.name);
   const [description, setDescription] = useState(organization.description ?? "");
   const [email, setEmail] = useState(organization.email ?? "");
@@ -203,7 +205,7 @@ export default function OrgSettingsClient({
       requireBankCode: true,
     });
     if (validationError) {
-      setBankError(validationError);
+      setBankError(bankProblemText(validationError));
       return;
     }
 

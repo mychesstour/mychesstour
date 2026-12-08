@@ -88,15 +88,25 @@ export function bankNameForSwift(swift: string): string | undefined {
   return MALAYSIAN_BANKS.find((bank) => bank.swift === swift)?.name;
 }
 
-export function accountNumberLengthError(
+export function accountNumberLengthMismatch(
   swift: string,
   accountNumber: string,
-): string | null {
+): { bank: string; min: number; max: number } | null {
   const bank = MALAYSIAN_BANKS.find((b) => b.swift === swift);
   if (!bank) return null;
   const [min, max] = bank.accountDigits;
   const length = accountNumber.length;
   if (length >= min && length <= max) return null;
+  return { bank: bank.name, min, max };
+}
+
+export function accountNumberLengthError(
+  swift: string,
+  accountNumber: string,
+): string | null {
+  const mismatch = accountNumberLengthMismatch(swift, accountNumber);
+  if (!mismatch) return null;
+  const { bank, min, max } = mismatch;
   const expected = min === max ? `${min}` : `${min} to ${max}`;
-  return `${bank.name} account numbers have ${expected} digits`;
+  return `${bank} account numbers have ${expected} digits`;
 }
