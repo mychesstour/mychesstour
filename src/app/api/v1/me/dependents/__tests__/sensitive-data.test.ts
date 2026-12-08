@@ -133,7 +133,7 @@ describe("POST /api/v1/me/dependents/[id]/consents", () => {
       category: "health",
       basis: "minor",
       version: onBehalfConsent("health", "minor").version,
-      statement: onBehalfConsent("health", "minor").statement,
+      statement: onBehalfConsent("health", "minor").statement.en,
       changed: true,
     });
   });
@@ -163,7 +163,7 @@ describe("POST /api/v1/me/dependents/[id]/consents", () => {
     );
 
     expect((await res.json()).data.statement).toBe(
-      onBehalfConsent("financial", "authorised").statement,
+      onBehalfConsent("financial", "authorised").statement.en,
     );
   });
 

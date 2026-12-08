@@ -46,5 +46,26 @@
   "ThemeToggle": {
     "toLight": "Switch to light theme",
     "toDark": "Switch to dark theme"
+  },
+  "Legal": {
+    "effectiveDate": "Effective Date: {date}",
+    "agreementVersion": "Version {version} — Effective {date}",
+    "close": "Close",
+    "terms": {
+      "title": "Terms of Service",
+      "description": "Terms of Service for MY Chess Tour — Malaysia's finest chess tournament hub.",
+      "closeLabel": "Close Terms of Service",
+      "textLabel": "Terms of Service text"
+    },
+    "privacy": {
+      "title": "Privacy Policy",
+      "description": "Privacy Policy for MY Chess Tour — how we collect, use, and protect your personal data under the PDPA Malaysia.",
+      "closeLabel": "Close Privacy Policy",
+      "textLabel": "Privacy Policy text"
+    },
+    "organizerAgreement": {
+      "title": "Organizer Agreement",
+      "description": "The agreement between MY Chess Tour and tournament organizers — entry fees, commission, payouts, refunds and liability."
+    }
   }
 }

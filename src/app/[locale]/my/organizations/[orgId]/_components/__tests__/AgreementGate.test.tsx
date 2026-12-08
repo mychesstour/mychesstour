@@ -91,7 +91,7 @@ describe("AgreementGate", () => {
     // for what it is: what the agreement covers, not a list of changes.
     renderGate("2025-01-01");
 
-    const expected = changesSince(ORGANIZER_AGREEMENT_HISTORY, "2025-01-01");
+    const expected = changesSince(ORGANIZER_AGREEMENT_HISTORY, "2025-01-01", "en");
     expect(expected.length).toBeGreaterThan(0);
     for (const change of expected) {
       expect(screen.getByText(change)).toBeDefined();
@@ -107,7 +107,7 @@ describe("AgreementGate", () => {
     expect(screen.queryByText(/What changed since/)).toBeNull();
     const items = document.querySelectorAll("li");
     expect(items).toHaveLength(
-      changesSince(ORGANIZER_AGREEMENT_HISTORY, null).length,
+      changesSince(ORGANIZER_AGREEMENT_HISTORY, null, "en").length,
     );
   });
 

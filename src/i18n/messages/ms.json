@@ -46,5 +46,26 @@
   "ThemeToggle": {
     "toLight": "Tukar ke tema cerah",
     "toDark": "Tukar ke tema gelap"
+  },
+  "Legal": {
+    "effectiveDate": "Tarikh Berkuat Kuasa: {date}",
+    "agreementVersion": "Versi {version} — Berkuat kuasa {date}",
+    "close": "Tutup",
+    "terms": {
+      "title": "Terma Perkhidmatan",
+      "description": "Terma Perkhidmatan MY Chess Tour — hab kejohanan catur terbaik di Malaysia.",
+      "closeLabel": "Tutup Terma Perkhidmatan",
+      "textLabel": "Teks Terma Perkhidmatan"
+    },
+    "privacy": {
+      "title": "Dasar Privasi",
+      "description": "Dasar Privasi MY Chess Tour — cara kami mengumpul, menggunakan dan melindungi data peribadi anda di bawah PDPA Malaysia.",
+      "closeLabel": "Tutup Dasar Privasi",
+      "textLabel": "Teks Dasar Privasi"
+    },
+    "organizerAgreement": {
+      "title": "Perjanjian Penganjur",
+      "description": "Perjanjian antara MY Chess Tour dan penganjur kejohanan — yuran penyertaan, komisen, pembayaran, bayaran balik dan liabiliti."
+    }
   }
 }

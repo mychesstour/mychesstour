@@ -924,6 +924,38 @@
     @apply border-b-0;
   }
 
+  .legal-text {
+    @apply font-lato text-text-secondary text-sm leading-relaxed;
+  }
+  .legal-text > * + * {
+    @apply mt-6;
+  }
+  .legal-text section > * + * {
+    @apply mt-2;
+  }
+  .legal-text h2,
+  .legal-text h3 {
+    @apply font-cinzel text-gold-muted mb-3 text-sm font-semibold tracking-widest uppercase;
+  }
+  .legal-text ul {
+    @apply list-disc space-y-1 pl-5;
+  }
+  .legal-text .legal-label {
+    @apply mt-4 font-semibold;
+  }
+  .legal-text table {
+    @apply w-full border-collapse text-xs;
+  }
+  .legal-text th {
+    @apply font-cinzel text-gold-muted border-border border-b px-3 py-2 text-left tracking-widest uppercase;
+  }
+  .legal-text td {
+    @apply border-border border-b px-3 py-2;
+  }
+  .legal-text tr:last-child td {
+    @apply border-b-0;
+  }
+
   .modal-trigger-link {
     @apply text-gold-muted font-lato cursor-pointer border-0 bg-transparent p-0 text-sm no-underline transition-colors duration-200;
   }

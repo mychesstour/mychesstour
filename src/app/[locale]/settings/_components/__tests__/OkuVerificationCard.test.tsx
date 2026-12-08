@@ -31,7 +31,7 @@ function ok(body: unknown = {}) {
 
 const consentBox = () =>
   screen.getByRole("checkbox", {
-    name: new RegExp(currentConsent("health").statement.slice(0, 40)),
+    name: new RegExp(currentConsent("health").statement.en.slice(0, 40)),
   });
 const submitButton = () =>
   screen.getByRole("button", {
@@ -204,7 +204,7 @@ describe("OkuVerificationCard — for a dependent (#830)", () => {
   const childConsentBox = () =>
     screen.getByRole("checkbox", {
       name: new RegExp(
-        onBehalfConsent("health", "minor").statement.slice(0, 40),
+        onBehalfConsent("health", "minor").statement.en.slice(0, 40),
       ),
     });
 
@@ -213,7 +213,7 @@ describe("OkuVerificationCard — for a dependent (#830)", () => {
     expect(childConsentBox()).toBeTruthy();
     expect(
       screen.queryByRole("checkbox", {
-        name: new RegExp(currentConsent("health").statement.slice(0, 40)),
+        name: new RegExp(currentConsent("health").statement.en.slice(0, 40)),
       }),
     ).toBe(null);
     expect(screen.getByText(/does aina hold a valid oku/i)).toBeTruthy();
