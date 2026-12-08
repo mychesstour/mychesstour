@@ -85,7 +85,9 @@ describe("generateMetadata", () => {
   it("includes the svg icon path", async () => {
     mockGet.mockReturnValue("example.com");
     const meta = await generateMetadata();
-    expect((meta.icons as { icon: string }).icon).toBe("/mct-logo-square.svg");
+    expect((meta.icons as { icon: string }).icon).toBe(
+      "/mct-logo-square-light.svg",
+    );
   });
 
   describe("in pre-launch mode (#822)", () => {
