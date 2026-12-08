@@ -101,6 +101,7 @@ interface TournamentManageData {
    * `refund.manage`, which hides the section rather than showing it empty.
    */
   refunds: ManageRefund[] | null;
+  canEnterPrizeAwards: boolean;
 }
 
 export type TournamentManageResult =
@@ -216,6 +217,7 @@ async function loadTournamentManageData(
   id: string,
   orgId: string | null,
   canViewRefunds: boolean,
+  canEnterPrizeAwards: boolean,
 ): Promise<TournamentManageResult> {
   let query = supabaseAdmin
     .from("tournaments")
@@ -359,6 +361,7 @@ async function loadTournamentManageData(
       participants,
       cancellationPending: (pendingCancellationCount ?? 0) > 0,
       refunds,
+      canEnterPrizeAwards,
     },
   };
 }
@@ -388,13 +391,17 @@ export const getTournamentManageData = cache(
 
     // The "Org refund managers can view tournament refunds" RLS policy's gate.
     // Owners and admins hold it today, but the role mapping is data.
-    const canViewRefunds = await hasOrgPermission(
-      claims.id,
-      orgId,
-      "refund.manage",
-    );
+    const [canViewRefunds, canEnterPrizeAwards] = await Promise.all([
+      hasOrgPermission(claims.id, orgId, "refund.manage"),
+      hasOrgPermission(claims.id, orgId, "payout.request"),
+    ]);
 
-    return loadTournamentManageData(id, orgId, canViewRefunds);
+    return loadTournamentManageData(
+      id,
+      orgId,
+      canViewRefunds,
+      canEnterPrizeAwards,
+    );
   },
 );
 
@@ -418,6 +425,6 @@ export const getAdminTournamentManageData = cache(
       };
     }
 
-    return loadTournamentManageData(id, null, true);
+    return loadTournamentManageData(id, null, true, false);
   },
 );

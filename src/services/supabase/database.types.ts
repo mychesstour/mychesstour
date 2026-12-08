@@ -879,6 +879,38 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"tournament_winners": {
+                  Row: {
+                    "category": string,"entered_at": string,"entered_by": string | null,"id": string,"place": string | null,"tournament_id": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "category": string,"entered_at"?: string,"entered_by"?: string | null,"id"?: string,"place"?: string | null,"tournament_id": string,"user_id": string
+                  }
+                  Update: {
+                    "category"?: string,"entered_at"?: string,"entered_by"?: string | null,"id"?: string,"place"?: string | null,"tournament_id"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "tournament_winners_entered_by_fkey"
+      columns: ["entered_by"]
+isOneToOne: false
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "tournament_winners_tournament_id_fkey"
+      columns: ["tournament_id"]
+isOneToOne: false
+      referencedRelation: "tournaments"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "tournament_winners_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"tournaments": {
                   Row: {
                     "beneficiary_accepted_at": string | null,"beneficiary_organization_id": string | null,"commission_rate": number | null,"created_at": string,"description": string | null,"end_date": string,"entry_fees": NonNullable<Json>,"format": NonNullable<Json>,"id": string,"is_fide_rated": boolean,"is_mcf_rated": boolean,"max_participants": number,"name": string,"organization_id": string | null,"prizes": Json | null,"published_at": string | null,"published_by": string | null,"registration_closed_at": string | null,"registration_deadline": string,"restrictions": Json | null,"slug": string | null,"start_date": string,"status": Database["public"]['Enums']["tournament_status"],"time_control": NonNullable<Json>,"timezone": string,"updated_at": string,"venue_address": string,"venue_country": string,"venue_name": string,"venue_state": string
@@ -1178,6 +1210,9 @@ isOneToOne: false
 "has_sensitive_data_consent":
 { Args: { "p_category": Database["public"]['Enums']["sensitive_data_category"],"p_user_id": string }; Returns: boolean
                            },
+"is_declared_prize":
+{ Args: { "p_category": string,"p_place": string,"p_prizes": Json }; Returns: boolean
+                           },
 "is_org_approved":
 { Args: { "p_org_id": string }; Returns: boolean
                            },
@@ -1258,6 +1293,9 @@ isOneToOne: false
 "record_sensitive_data_consent":
 { Args: { "p_category": Database["public"]['Enums']["sensitive_data_category"],"p_granted": boolean,"p_recorded_by"?: string,"p_user_id": string,"p_version"?: string }; Returns: boolean
                            },
+"record_tournament_winner":
+{ Args: { "p_category": string,"p_entered_by": string,"p_place": string,"p_tournament_id": string,"p_user_id": string }; Returns: string
+                           },
 "redact_audit_snapshot":
 { Args: { "p_data": Json,"p_table_name": string }; Returns: Json
                            },
@@ -1272,6 +1310,9 @@ isOneToOne: false
                            },
 "release_funded_tournament":
 { Args: { "p_tournament_id": string }; Returns: boolean
+                           },
+"remove_tournament_winner":
+{ Args: { "p_tournament_id": string,"p_winner_id": string }; Returns: undefined
                            },
 "request_early_payout":
 { Args: { "p_amount_cents": number,"p_reason": string,"p_tournament_id": string,"p_user_id": string }; Returns: string

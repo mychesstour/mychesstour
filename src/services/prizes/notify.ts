@@ -12,10 +12,7 @@ import {
 } from "@/services/email/participant-recipients";
 import { loadPlatformAdminRecipients } from "@/services/payouts/recipients";
 import { loadPrizePayees } from "./payee";
-
-export function prizeLabel(category: string, place: string | null): string {
-  return place ? `${category} — ${place}` : category;
-}
+import { prizeLabel } from "@/lib/tournaments/winners";
 
 interface AwardEmailRow {
   id: string;

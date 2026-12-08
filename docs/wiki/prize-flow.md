@@ -72,9 +72,20 @@ Once listed, a tournament can still have its prizes **raised** until the first p
 
 One case is left uncovered. A payment made just before its link lapsed may have its webhook arrive after a raise that was saved once the window had passed. That player paid while the pool still covered the prizes. The raise still asks the funders for the top-up and pauses further registration.
 
+## Winners of every tournament (#831)
+
+Every published tournament that declares prizes gets a **Winners** section on the manage page from its last day of play (venue timezone). It covers organizer-paid prizes and prizes with no money (trophies, medals, certificates, a place with no amount), not just the platform's prize pool.
+
+- **One source per prize.** A platform-distributed prize **with money** is entered as a prize award (below) and its winners are its `prize_awards` rows. Every other prize is entered with `POST .../winners` → `record_tournament_winner` and stored in `tournament_winners` (tournament, category and place, player, who entered it and when). The function refuses a platform money prize (`prize_paid_by_platform`), so a prize's winners never live in both tables and the results can't disagree with what was paid. `tournament_winners` moves no money and nothing reviews it.
+- **Checks.** The same as entering an award, apart from the money: published, not cancelled, no cancellation under review, from the last day of play, a declared prize (`is_declared_prize`, any amount), a winner with a confirmed registration. Ties are several winners for one prize; the same player can't hold one prize twice (`23505`).
+- **Corrections.** `DELETE .../winners/[winnerId]` → `remove_tournament_winner` takes a result back so the right player can be entered.
+- **Final after 30 days.** Both functions refuse with `results_final` once 30 days have passed since the last day of play (venue timezone), so published results stop changing. After that a wrong result is a support request. Prize awards keep their own review and are unaffected.
+- **Permission.** `tournament.edit` (owner and admin), since no money moves. Prize awards stay `payout.request` (owner only); the section offers those prizes to the owner only.
+- **Audit.** Entries and removals are audited under `tournament-winner.record` and `tournament-winner.remove`, scoped to the organization through the tournament.
+
 ## Money out: awards
 
-1. **Enter.** After the event (from the last day of play, in the venue's timezone), the organizer names each winner on the manage page: `POST .../prize-awards` → `enter_prize_award`. The winner must hold a **confirmed registration** for the tournament. The prize must be one the tournament declares: a category's place, or a special prize by name. Several awards may share one prize (a tie), but together they can't exceed its declared amount, and the same player can't hold one prize twice. Entering reserves nothing and emails every platform admin.
+1. **Enter.** After the event (from the last day of play, in the venue's timezone), the organizer names each winner in the manage page's Winners section, with the amount: `POST .../prize-awards` → `enter_prize_award`. The winner must hold a **confirmed registration** for the tournament. The prize must be one the tournament declares: a category's place, or a special prize by name. Several awards may share one prize (a tie), but together they can't exceed its declared amount, and the same player can't hold one prize twice. Entering reserves nothing and emails every platform admin.
 2. **Review.** A platform admin checks the award against the arbiter's results at `/admin/prizes` (`PATCH /api/v1/admin/prize-awards/[id]`). A wrong name here would be an irreversible transfer. `review_prize_award` is **the hard guard**. Under the tournament row lock it refuses unless the pool is fully funded and
    ```
    amount <= available_prize_pool_cents(tournament, this award)

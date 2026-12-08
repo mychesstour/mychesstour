@@ -3,10 +3,18 @@ import React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 import TournamentManageClient from "../TournamentManageClient";
-import { getTodayInTimeZone } from "@/lib/tournaments/datetime";
+import {
+  addCalendarDays,
+  getTodayInTimeZone,
+} from "@/lib/tournaments/datetime";
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ refresh: vi.fn() }),
+}));
+vi.mock("../WinnersPanel", () => ({
+  default: ({ results }: { results: { state: string } }) => (
+    <div>Winners panel ({results.state})</div>
+  ),
 }));
 
 const ORG_ID = "11111111-1111-4111-8111-111111111111";
@@ -220,5 +228,40 @@ describe("TournamentManageClient refunds", () => {
     renderWithRefunds(refunds);
 
     expect(screen.queryByText(/^Refunds \(/)).toBeNull();
+  });
+  describe("the Winners section", () => {
+    const today = getTodayInTimeZone(TOURNAMENT.timezone);
+    const ended = (endOffset: number, over = {}) => ({
+      ...TOURNAMENT,
+      status: "published" as const,
+      start_date: addCalendarDays(today, endOffset - 1),
+      end_date: addCalendarDays(today, endOffset),
+      prizes: { categories: [{ name: "Open", entries: [{ place: "1st" }] }] },
+      ...over,
+    });
+
+    it("opens on the last day of play of a published tournament with prizes", () => {
+      renderClient("organizer", ended(0));
+      expect(screen.getByText("Winners panel (open)")).toBeTruthy();
+    });
+
+    it("stays read-only once the results are final", () => {
+      renderClient("organizer", ended(-31));
+      expect(screen.getByText("Winners panel (final)")).toBeTruthy();
+    });
+
+    it.each([
+      ["before the last day of play", ended(1)],
+      ["without declared prizes", ended(-1, { prizes: null })],
+      ["on a cancelled tournament", ended(-1, { status: "cancelled" })],
+    ])("is hidden %s", (_label, tournament) => {
+      renderClient("organizer", tournament);
+      expect(screen.queryByText(/Winners panel/)).toBeNull();
+    });
+
+    it("is not part of the admin's read-only view", () => {
+      renderClient("admin", ended(-1));
+      expect(screen.queryByText(/Winners panel/)).toBeNull();
+    });
   });
 });
