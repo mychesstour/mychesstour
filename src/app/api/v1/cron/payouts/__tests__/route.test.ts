@@ -76,6 +76,10 @@ vi.mock("@/services/payouts/bank-account", () => ({
   registerPendingBankAccounts: mockRegisterBanks,
 }));
 const { mockFundingSweep } = vi.hoisted(() => ({ mockFundingSweep: vi.fn() }));
+const { mockWinnerReminders } = vi.hoisted(() => ({ mockWinnerReminders: vi.fn() }));
+vi.mock("@/services/prizes/winner-reminders", () => ({
+  sendWinnerReminders: mockWinnerReminders,
+}));
 vi.mock("@/services/prizes/funding-requests", () => ({
   sweepPrizeFundingRequests: mockFundingSweep,
 }));
@@ -167,6 +171,7 @@ describe("POST /api/v1/cron/payouts", () => {
     mockStuckPrizes.mockResolvedValue({ checked: 0, ...ZERO });
     mockRetryPrizes.mockResolvedValue({ checked: 0, ...ZERO });
     mockFundingSweep.mockResolvedValue({ tournaments: 0, linked: 0, unlinked: 0, released: 0 });
+    mockWinnerReminders.mockResolvedValue({ reminders: 0, emailed: 0, failed: 0 });
     vi.spyOn(console, "info").mockImplementation(() => {});
     vi.spyOn(console, "warn").mockImplementation(() => {});
     vi.spyOn(console, "error").mockImplementation(() => {});
@@ -541,6 +546,34 @@ describe("POST /api/v1/cron/payouts", () => {
     const res = await authed();
     expect(res.status).toBe(500);
     expect((await res.json()).data.prizeFunding).toBeNull();
+  });
+
+  it("reminds organizers to enter winners after the funding sweep, and reports it", async () => {
+    const order: string[] = [];
+    mockFundingSweep.mockImplementation(async () => {
+      order.push("funding");
+      return { tournaments: 0, linked: 0, unlinked: 0, released: 0 };
+    });
+    mockWinnerReminders.mockImplementation(async () => {
+      order.push("winners");
+      return { reminders: 2, emailed: 3, failed: 0 };
+    });
+    setRpcs([]);
+
+    const res = await authed();
+    expect(res.status).toBe(200);
+    expect((await res.json()).data.winnerReminders).toEqual({ reminders: 2, emailed: 3, failed: 0 });
+    expect(order).toEqual(["funding", "winners"]);
+  });
+
+  it("500s when the winner reminder pass can't run, after running everything else", async () => {
+    mockWinnerReminders.mockRejectedValue(new Error("claim_winner_reminders failed"));
+    setRpcs([]);
+    const res = await authed();
+    expect(res.status).toBe(500);
+    const body = await res.json();
+    expect(body.data.winnerReminders).toBeNull();
+    expect(body.data.prizeFunding).toEqual({ tournaments: 0, linked: 0, unlinked: 0, released: 0 });
   });
 
   it("500s when a prize pass can't load its work, after running everything else", async () => {
