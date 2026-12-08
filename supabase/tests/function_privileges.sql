@@ -92,7 +92,9 @@ DECLARE
     'end_aged_out_minor_guardianships',
     'anonymise_user_audit_logs',
     'schedule_commission_change',
-    'cancel_commission_change'
+    'cancel_commission_change',
+    'record_tournament_winner',
+    'remove_tournament_winner'
   ];
   -- SECURITY DEFINER functions clients may call. Adding to this list is a
   -- security decision: the function must check the caller itself or expose
