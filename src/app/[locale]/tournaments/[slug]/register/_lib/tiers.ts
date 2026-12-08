@@ -21,7 +21,7 @@ interface TierRestrictions {
   rating_max?: number;
 }
 
-export type IneligibilityKey =
+type IneligibilityKey =
   keyof (typeof messages)["Register"]["ineligible"];
 
 export interface Ineligibility {
