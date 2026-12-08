@@ -28,13 +28,12 @@ MY Chess Tour is Malaysia's premier competitive chess circuit. The visual identi
 
 The logo is a 2×2 board: two gold squares (`#C9A84C` → `#B5923C` and `#B5923C` → `#A07C2C`) and two ink squares. The horizontal logo adds the wordmark. The files are in `public/`:
 
-| File                            | Ink                | Used for                                           |
-| ------------------------------- | ------------------ | -------------------------------------------------- |
-| `mct-logo-horizontal-light.svg` | `#282828`          | Navbar in the light theme                          |
-| `mct-logo-horizontal-dark.svg`  | `#EBE5DB`          | Navbar in the dark theme                           |
-| `mct-logo-square-light.svg`     | `#282828`          | Favicon, and the square logo on a light background |
-| `mct-logo-square-dark.svg`      | `#EBE5DB`          | Square logo on a dark background                   |
-| `mct-logo-square.svg`           | `#282828` on cream | BIMI email logo (the DNS record points here)       |
+| File                            | Ink       | Used for                                           |
+| ------------------------------- | --------- | -------------------------------------------------- |
+| `mct-logo-horizontal-light.svg` | `#282828` | Navbar in the light theme                          |
+| `mct-logo-horizontal-dark.svg`  | `#EBE5DB` | Navbar in the dark theme                           |
+| `mct-logo-square-light.svg`     | `#282828` | Favicon, and the square logo on a light background |
+| `mct-logo-square-dark.svg`      | `#EBE5DB` | Square logo on a dark background                   |
 
 - **The navbar renders both horizontal logos** and hides one with `dark:hidden` / `hidden dark:block`, so the logo follows the theme toggle rather than the OS setting.
 - **The favicon is the light square logo, with no background.** A browser tab doesn't know the in-app theme, so on a dark tab the `#282828` ink squares fade and the gold squares carry the mark.
