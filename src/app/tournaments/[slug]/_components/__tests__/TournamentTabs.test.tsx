@@ -258,3 +258,58 @@ describe("TournamentTabs — accessibility", () => {
     expect(mockReplace).not.toHaveBeenCalled();
   });
 });
+
+describe("TournamentTabs — Winners", () => {
+  const winnersContent = <div data-testid="winners">Winners Content</div>;
+
+  function renderWithWinners(withWinners: boolean) {
+    render(
+      <TournamentTabs
+        tournamentDetailsContent={detailsContent}
+        startingRankContent={startingRankContent}
+        winnersContent={withWinners ? winnersContent : undefined}
+      />,
+    );
+  }
+
+  it("has no Winners tab until a winner is recorded", () => {
+    renderWithWinners(false);
+    expect(screen.queryByRole("tab", { name: "Winners" })).toBeNull();
+  });
+
+  it("shows the Winners tab and its content when selected", () => {
+    mockTabParam = "winners";
+    renderWithWinners(true);
+    expect(
+      screen
+        .getByRole("tab", { name: "Winners" })
+        .getAttribute("aria-selected"),
+    ).toBe("true");
+    expect(screen.getByTestId("winners")).toBeTruthy();
+  });
+
+  it("falls back to the details when ?tab=winners has nothing to show", () => {
+    mockTabParam = "winners";
+    renderWithWinners(false);
+    expect(screen.getByTestId("details")).toBeTruthy();
+  });
+
+  it("opens the Winners tab from the tab bar", () => {
+    renderWithWinners(true);
+    fireEvent.click(screen.getByRole("tab", { name: "Winners" }));
+    expect(mockReplace).toHaveBeenCalledWith("/tournaments/t1?tab=winners", {
+      scroll: false,
+    });
+  });
+
+  it("wraps from the last tab to the first with ArrowRight", () => {
+    mockTabParam = "winners";
+    renderWithWinners(true);
+    fireEvent.keyDown(screen.getByRole("tab", { name: "Winners" }), {
+      key: "ArrowRight",
+    });
+    expect(mockReplace).toHaveBeenCalledWith("/tournaments/t1", {
+      scroll: false,
+    });
+  });
+});

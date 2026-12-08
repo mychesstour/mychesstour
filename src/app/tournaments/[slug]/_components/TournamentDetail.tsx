@@ -19,6 +19,8 @@ import { resolveCountry } from "@/lib/reference/countries";
 import { registrationStatus as computeRegistrationStatus } from "@/lib/tournaments/registration-status";
 import TournamentTabs from "./TournamentTabs";
 import StartingRankTab from "./StartingRankTab";
+import WinnersTab from "./WinnersTab";
+import type { PublicPrizeWinners } from "@/services/prizes/public-winners";
 
 // ── Formatting helpers ────────────────────────────────────────
 
@@ -71,6 +73,7 @@ interface Props {
   awaitingPrizeFunding?: boolean;
   canViewStartingRank: boolean;
   startingRank: StartingRankPlayer[] | null;
+  winners?: PublicPrizeWinners[];
   /**
    * ISO instant from the server: which fee tiers have ended is judged against
    * it, so the page renders the same on the server and in the browser.
@@ -86,6 +89,7 @@ export default function TournamentDetail({
   awaitingPrizeFunding = false,
   canViewStartingRank,
   startingRank,
+  winners = [],
   now,
 }: Props) {
   // Every date on this page is the venue's, shown in the venue's zone to every
@@ -560,6 +564,9 @@ export default function TournamentDetail({
         <TournamentTabs
           tournamentDetailsContent={detailsContent}
           startingRankContent={startingRankContent}
+          winnersContent={
+            winners.length > 0 ? <WinnersTab winners={winners} /> : undefined
+          }
         />
       </main>
     </div>

@@ -60,6 +60,12 @@ vi.mock("@/app/api/v1/tournaments/[slug]/route", () => ({ GET: vi.fn() }));
 
 const mockUnstableCache = vi.hoisted(() => vi.fn(<T>(fn: T) => fn));
 
+const mockLoadWinners = vi.hoisted(() => vi.fn().mockResolvedValue([]));
+
+vi.mock("@/services/prizes/public-winners", () => ({
+  loadPublicWinners: mockLoadWinners,
+}));
+
 vi.mock("next/cache", () => ({ unstable_cache: mockUnstableCache }));
 
 // ── Helpers ───────────────────────────────────────────────────
@@ -1027,5 +1033,76 @@ describe("dependent to register (#774)", () => {
 
     expect(await dependentProp()).toBeNull();
     expect(mockLoadParticipants).not.toHaveBeenCalled();
+  });
+});
+
+describe("winners", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockLoadWinners.mockResolvedValue([]);
+  });
+
+  const PRIZES = {
+    categories: [
+      { name: "Open", entries: [{ place: "1st", amount_cents: 0 }] },
+    ],
+    special: null,
+    distribution: "organizer",
+  };
+
+  function winnersProp(element: unknown) {
+    return (element as { props: { winners: unknown } }).props.winners;
+  }
+
+  it("reads the winners of a tournament whose last day of play has arrived", async () => {
+    const winners = [
+      {
+        key: "Open|1st",
+        category: "Open",
+        place: "1st",
+        amount_cents: 0,
+        winners: [{ user_id: "u1", name: "Aisyah Rahman" }],
+      },
+    ];
+    mockLoadWinners.mockResolvedValue(winners);
+    mockCallRoute.mockResolvedValue({
+      ok: true,
+      json: async () =>
+        makeTournamentPayload({
+          start_date: "2000-01-01",
+          end_date: "2000-01-02",
+          registration_deadline: "1999-12-31T00:00:00Z",
+          prizes: PRIZES,
+        }),
+    });
+
+    const { TournamentDetailData } = await import("../page");
+    const result = await TournamentDetailData({ slug: SLUG });
+
+    expect(mockLoadWinners).toHaveBeenCalledWith("t1", {
+      categories: PRIZES.categories,
+      special: undefined,
+      distribution: "organizer",
+    });
+    expect(winnersProp(result)).toEqual(winners);
+  });
+
+  it("doesn't look for winners before the last day of play", async () => {
+    mockCallRoute.mockResolvedValue({
+      ok: true,
+      json: async () =>
+        makeTournamentPayload({
+          start_date: "2999-01-01",
+          end_date: "2999-01-02",
+          registration_deadline: "2999-01-01T00:00:00Z",
+          prizes: PRIZES,
+        }),
+    });
+
+    const { TournamentDetailData } = await import("../page");
+    const result = await TournamentDetailData({ slug: SLUG });
+
+    expect(mockLoadWinners).not.toHaveBeenCalled();
+    expect(winnersProp(result)).toEqual([]);
   });
 });
