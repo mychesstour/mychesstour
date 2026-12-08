@@ -38,13 +38,14 @@ describe("Footer", () => {
 
   it("renders the company name and SSM registration number", () => {
     const html = renderToStaticMarkup(<Footer />);
-    expect(html).toContain("Abstrct Strat Ventures");
-    expect(html).toContain("SSM no. 202603137384 (003854916-A)");
+    expect(html).toContain("Owned by Abstrct Strat Ventures");
+    expect(html).toContain("202603137384 (003854916-A)");
   });
 
   it("does not render the tagline", () => {
     const html = renderToStaticMarkup(<Footer />);
     expect(html).not.toContain("premier competitive chess circuit");
+    expect(html).not.toContain("finest chess tournament hub");
   });
 
   it("renders the Terms and Conditions link", () => {
@@ -65,10 +66,10 @@ describe("Footer", () => {
     expect(html).toContain("Organizer Agreement");
   });
 
-  it("renders the Changelog link", () => {
+  it("renders the Full changelog link", () => {
     const html = renderToStaticMarkup(<Footer />);
     expect(html).toContain('href="/changelogs"');
-    expect(html).toContain("Changelog");
+    expect(html).toContain("Full changelog</a>");
   });
 
   it("renders the Facebook social link", () => {
@@ -101,7 +102,7 @@ describe("Footer", () => {
 
   it("renders a copyright notice", () => {
     const html = renderToStaticMarkup(<Footer />);
-    expect(html).toContain("MY Chess Tour. All rights reserved.");
+    expect(html).toContain("Abstrct Strat Ventures. All rights reserved.");
   });
 
   it("renders the current year in the copyright notice", () => {
@@ -158,15 +159,25 @@ describe("Footer", () => {
     it("links a non-release version to the changelog page", () => {
       vi.stubEnv("APP_VERSION", "dev");
       const html = renderToStaticMarkup(<Footer />);
-      expect(html).toContain('href="/changelogs"');
+      expect(html).toMatch(/href="\/changelogs"[^>]*>dev<\/a>/);
       expect(html).not.toContain('href="/changelogs#');
     });
 
-    it("renders no version line when none was inlined", () => {
+    it("puts the Full changelog link next to the version", () => {
+      vi.stubEnv("APP_VERSION", "v0.10.0-alpha");
+      vi.stubEnv("APP_COMMIT", "");
+      const html = renderToStaticMarkup(<Footer />);
+      expect(html).toMatch(
+        /v0\.10\.0-alpha<\/a><a href="\/changelogs"[^>]*>Full changelog<\/a>/,
+      );
+    });
+
+    it("shows only the Full changelog link when no version was inlined", () => {
       vi.stubEnv("APP_VERSION", "");
       vi.stubEnv("APP_COMMIT", "2579032");
       const html = renderToStaticMarkup(<Footer />);
       expect(html).not.toContain("2579032");
+      expect(html).toContain("Full changelog</a>");
     });
   });
 });

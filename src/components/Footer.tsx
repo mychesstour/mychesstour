@@ -26,14 +26,12 @@ export default function Footer() {
     <footer className="bg-bg-sunken border-border border-t-2 [body:has([data-no-footer])_&]:hidden">
       <div className="mx-auto max-w-300 px-6 py-8">
         <div className="grid grid-cols-1 gap-8 sm:grid-cols-3">
-          <div className="flex flex-col gap-3">
+          <div className="flex flex-col">
             <span className="text--brand">MY Chess Tour</span>
-            <p className="text--meta max-w-48">Malaysia&apos;s finest chess tournament hub.</p>
-            <p className="text--meta max-w-48">MY Chess Tour is owned by Abstrct Strat Ventures</p>
-            <p className="text--meta max-w-48">202603137384 (003854916-A)</p>
-            <Link href="/changelogs" className="footer-link">
-              Changelog
-            </Link>
+            <div className="text--meta mt-0.5 leading-snug">
+              <p>Owned by Abstrct Strat Ventures</p>
+              <p>202603137384 (003854916-A)</p>
+            </div>
           </div>
 
           <div className="flex flex-col gap-3">
@@ -92,8 +90,8 @@ export default function Footer() {
         <p className="text--meta text-center">
           &copy; {year} Abstrct Strat Ventures. All rights reserved.
         </p>
-        {release && (
-          <p className="text--meta mt-1 text-center">
+        <p className="text--meta mt-1 flex flex-wrap justify-center gap-x-3">
+          {release && (
             <Link
               href={release.href}
               className="hover:text-gold-bright transition-colors"
@@ -101,8 +99,14 @@ export default function Footer() {
             >
               {release.text}
             </Link>
-          </p>
-        )}
+          )}
+          <Link
+            href="/changelogs"
+            className="hover:text-gold-bright transition-colors"
+          >
+            Full changelog
+          </Link>
+        </p>
       </div>
     </footer>
   );
