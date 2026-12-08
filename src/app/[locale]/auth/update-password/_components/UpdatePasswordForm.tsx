@@ -1,6 +1,10 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useActionState, useState } from "react";
+import PasswordRequirements, {
+  PasswordStrength,
+} from "@/components/PasswordRequirements";
 import {
   checkPasswordRequirements,
   getPasswordStrength,
@@ -9,6 +13,9 @@ import { updatePassword } from "../_actions/updatePassword";
 import { INITIAL_UPDATE_PASSWORD_STATE } from "../types";
 
 export default function UpdatePasswordForm() {
+  const t = useTranslations("Auth.updatePassword");
+  const tField = useTranslations("Auth.fields");
+  const tCommon = useTranslations("Common");
   const [state, formAction, pending] = useActionState(
     updatePassword,
     INITIAL_UPDATE_PASSWORD_STATE,
@@ -19,7 +26,6 @@ export default function UpdatePasswordForm() {
 
   const passwordReqs = checkPasswordRequirements(password);
   const passwordStrength = getPasswordStrength(password);
-  const strengthPercent = (passwordStrength / 5) * 100;
 
   return (
     <div className="auth-page">
@@ -27,10 +33,8 @@ export default function UpdatePasswordForm() {
         <div className="auth-card card card--featured">
           <div className="auth-card-header">
             <span className="auth-logo">MY Chess Tour</span>
-            <h1 className="auth-heading">New Password</h1>
-            <p className="auth-subheading">
-              Choose a strong password for your account
-            </p>
+            <h1 className="auth-heading">{t("heading")}</h1>
+            <p className="auth-subheading">{t("subheading")}</p>
             <hr className="divider-gold" />
           </div>
 
@@ -48,7 +52,7 @@ export default function UpdatePasswordForm() {
             <div className="form-group">
               <div className="label-row">
                 <label className="input-label" htmlFor="password">
-                  New Password
+                  {t("newPassword")}
                 </label>
               </div>
               <div className="input-wrap">
@@ -57,7 +61,7 @@ export default function UpdatePasswordForm() {
                   name="password"
                   className={`input input--icon${state.fieldErrors.password ? " input-error" : ""}`}
                   type={showPassword ? "text" : "password"}
-                  placeholder="At least 8 characters"
+                  placeholder={t("placeholder")}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   autoComplete="new-password"
@@ -69,7 +73,11 @@ export default function UpdatePasswordForm() {
                   type="button"
                   className="eye-btn"
                   onClick={() => setShowPassword((v) => !v)}
-                  aria-label={showPassword ? "Hide password" : "Show password"}
+                  aria-label={
+                    showPassword
+                      ? tCommon("hidePassword")
+                      : tCommon("showPassword")
+                  }
                 >
                   <span
                     className={showPassword ? "eye-off-icon" : "eye-icon"}
@@ -78,56 +86,13 @@ export default function UpdatePasswordForm() {
                 </button>
               </div>
 
-              {/* Strength bar */}
-              <div
-                className="strength-bar"
-                role="meter"
-                aria-label="Password strength"
-                aria-valuenow={passwordStrength}
-                aria-valuemin={0}
-                aria-valuemax={5}
-              >
-                <div
-                  className="strength-fill"
-                  style={{ width: `${strengthPercent}%` }}
-                />
-              </div>
+              <PasswordStrength met={passwordStrength} />
 
-              {/* Requirements */}
-              <div
+              <PasswordRequirements
                 id="password-requirements"
-                className={`pw-requirements${state.fieldErrors.password ? "pw-requirements--error" : ""}`}
-              >
-                <p className="pw-req-title">Password must contain</p>
-                <div className="pw-req-grid">
-                  <div
-                    className={`pw-req${passwordReqs.minLength ? "pw-req--met" : ""}`}
-                  >
-                    <div className="pw-req-dot" />
-                    8+ characters
-                  </div>
-                  <div
-                    className={`pw-req${passwordReqs.hasUppercase ? "pw-req--met" : ""}`}
-                  >
-                    <div className="pw-req-dot" />1 uppercase letter
-                  </div>
-                  <div
-                    className={`pw-req${passwordReqs.hasNumber ? "pw-req--met" : ""}`}
-                  >
-                    <div className="pw-req-dot" />1 number
-                  </div>
-                  <div
-                    className={`pw-req${passwordReqs.hasLowercase ? "pw-req--met" : ""}`}
-                  >
-                    <div className="pw-req-dot" />1 lowercase letter
-                  </div>
-                  <div
-                    className={`pw-req${passwordReqs.hasSymbol ? "pw-req--met" : ""}`}
-                  >
-                    <div className="pw-req-dot" />1 symbol (!@#$…)
-                  </div>
-                </div>
-              </div>
+                requirements={passwordReqs}
+                error={!!state.fieldErrors.password}
+              />
 
               {state.fieldErrors.password && (
                 <p className="input-hint error">{state.fieldErrors.password}</p>
@@ -138,7 +103,7 @@ export default function UpdatePasswordForm() {
             <div className="form-group">
               <div className="label-row">
                 <label className="input-label" htmlFor="confirmPassword">
-                  Confirm Password
+                  {tField("confirmPassword")}
                 </label>
               </div>
               <div className="input-wrap">
@@ -147,7 +112,7 @@ export default function UpdatePasswordForm() {
                   name="confirmPassword"
                   className={`input input--icon${state.fieldErrors.confirmPassword ? " input-error" : ""}`}
                   type={showConfirm ? "text" : "password"}
-                  placeholder="Repeat your new password"
+                  placeholder={t("confirmPlaceholder")}
                   autoComplete="new-password"
                   required
                 />
@@ -155,7 +120,11 @@ export default function UpdatePasswordForm() {
                   type="button"
                   className="eye-btn"
                   onClick={() => setShowConfirm((v) => !v)}
-                  aria-label={showConfirm ? "Hide password" : "Show password"}
+                  aria-label={
+                    showConfirm
+                      ? tCommon("hidePassword")
+                      : tCommon("showPassword")
+                  }
                 >
                   <span
                     className={showConfirm ? "eye-off-icon" : "eye-icon"}
@@ -176,7 +145,7 @@ export default function UpdatePasswordForm() {
               disabled={pending}
               aria-disabled={pending}
             >
-              {pending ? "Updating\u2026" : "Update Password"}
+              {pending ? t("submitting") : t("submit")}
             </button>
           </form>
         </div>

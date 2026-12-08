@@ -76,12 +76,13 @@ const validBody = {
 
 const NEW_USER_ID = "new-user-id";
 
-function makeRequest(body: unknown): NextRequest {
+function makeRequest(body: unknown, cookie?: string): NextRequest {
   return new NextRequest("http://localhost/api/v1/auth/signup/create-account", {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
       "x-nf-client-connection-ip": "203.0.113.7",
+      ...(cookie ? { cookie } : {}),
     },
     body: JSON.stringify(body),
   });
@@ -218,6 +219,20 @@ describe("POST /api/v1/auth/signup/create-account", () => {
     expect(json.error.message).toMatch(/18 or over/);
     expect(json.error.message).toMatch(/parent or guardian/);
     expect(mockCreateUser).not.toHaveBeenCalled();
+  });
+
+  it("explains the under-18 refusal in Bahasa Malaysia to a BM visitor", async () => {
+    const tenYearsAgo = new Date().getUTCFullYear() - 10;
+    const res = await POST(
+      makeRequest(
+        { ...validBody, dateOfBirth: `${tenYearsAgo}-01-01` },
+        "NEXT_LOCALE=ms",
+      ),
+    );
+    const json = await res.json();
+
+    expect(json.error.code).toBe("UNDER_18");
+    expect(json.error.message).toMatch(/18 tahun ke atas/);
   });
 
   it("passes the date of birth to handle_new_user", async () => {

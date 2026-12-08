@@ -1,6 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { getTranslations } from "next-intl/server";
 import { localePath } from "@/i18n/server";
 import { cookies } from "next/headers";
 import { validateLoginForm } from "@/services/auth/auth-validation";
@@ -39,11 +40,14 @@ export async function login(
     keepSignedIn,
   });
 
+  const t = await getTranslations();
+
   if (!isValid) {
-    const firstError =
-      errors.email ?? errors.password ?? "Please fill in all required fields.";
+    const firstError = errors.email ?? errors.password;
     return {
-      error: firstError,
+      error: firstError
+        ? t(`Validation.${firstError}`)
+        : t("Auth.login.fillRequired"),
       attemptsRemaining: null,
       locked: false,
       lockedSeconds: null,
@@ -80,7 +84,7 @@ export async function login(
     }
 
     return {
-      error: "Incorrect email or password.",
+      error: t("Auth.login.incorrect"),
       attemptsRemaining: remaining,
       locked: false,
       lockedSeconds: null,

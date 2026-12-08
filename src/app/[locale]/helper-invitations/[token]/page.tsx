@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { getTranslations } from "next-intl/server";
 import NavBar from "@/components/NavBar";
 import { getAuthClaims } from "@/services/supabase/permission";
 import {
@@ -7,12 +8,15 @@ import {
 } from "@/services/guardianship/helpers";
 import HelperInvitationClient from "./_components/HelperInvitationClient";
 
-export const metadata: Metadata = {
-  title: "Helper Invitation",
-  description: "Accept or decline an invitation to help a player.",
-  robots: { index: false, follow: false },
-  referrer: "no-referrer",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("HelperInvitation");
+  return {
+    title: t("metaTitle"),
+    description: t("metaDescription"),
+    robots: { index: false, follow: false },
+    referrer: "no-referrer",
+  };
+}
 
 export default async function HelperInvitationPage({
   params,

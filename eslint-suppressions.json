@@ -91,7 +91,7 @@
   },
   "src/app/[locale]/auth/signup/_components/SignUpForm.tsx": {
     "local/no-comments": {
-      "count": 9
+      "count": 7
     }
   },
   "src/app/[locale]/auth/signup/_components/VerifyForm.tsx": {
@@ -136,7 +136,7 @@
   },
   "src/app/[locale]/auth/update-password/_components/UpdatePasswordForm.tsx": {
     "local/no-comments": {
-      "count": 4
+      "count": 2
     }
   },
   "src/app/[locale]/auth/update-password/_components/__tests__/UpdatePasswordForm.test.tsx": {

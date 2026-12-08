@@ -10,11 +10,11 @@ const words = (name: string) => name.trim().toUpperCase().split(/\s+/);
 
 describe("NAME_GROUPS", () => {
   it("covers Malay, Chinese, Indian and other names", () => {
-    expect(NAME_GROUPS.map((g) => g.heading)).toEqual([
-      "Malay names",
-      "Chinese names",
-      "Indian names",
-      "Other names",
+    expect(NAME_GROUPS.map((g) => g.id)).toEqual([
+      "malay",
+      "chinese",
+      "indian",
+      "other",
     ]);
     for (const group of NAME_GROUPS) {
       expect(group.examples.length).toBeGreaterThan(0);
@@ -40,9 +40,7 @@ describe("NAME_GROUPS", () => {
 
   it("keeps every other word of the ID name", () => {
     for (const { onId, firstName, lastName } of examples) {
-      const idWords = words(onId.replace(/\(.*\)/, "")).filter(
-        (w) => !CONNECTORS.includes(w),
-      );
+      const idWords = words(onId).filter((w) => !CONNECTORS.includes(w));
       const enteredWords = words(`${firstName} ${lastName}`);
       expect(enteredWords.toSorted()).toEqual(idWords.toSorted());
     }

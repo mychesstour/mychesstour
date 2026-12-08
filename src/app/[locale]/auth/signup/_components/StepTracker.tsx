@@ -1,3 +1,5 @@
+import { useTranslations } from "next-intl";
+
 export type Step = {
   label: string;
   state: "pending" | "current" | "done";
@@ -7,15 +9,11 @@ type StepTrackerProps = {
   steps: Step[];
 };
 
-const STATE_TEXT: Record<Step["state"], string> = {
-  done: "completed",
-  current: "current step",
-  pending: "not started",
-};
-
 export default function StepTracker({ steps }: StepTrackerProps) {
+  const t = useTranslations("StepTracker");
+  const tSignup = useTranslations("Auth.signup");
   return (
-    <ol className="step-tracker" aria-label="Sign-up progress">
+    <ol className="step-tracker" aria-label={tSignup("progress")}>
       {steps.map((step, index) => (
         <li
           key={step.label}
@@ -33,10 +31,10 @@ export default function StepTracker({ steps }: StepTrackerProps) {
               className={`step-label${step.state === "current" ? " step-label--current" : ""}`}
             >
               <span className="sr-only">
-                Step {index + 1} of {steps.length}:{" "}
+                {t("stepOf", { current: index + 1, total: steps.length })}{" "}
               </span>
               {step.label}
-              <span className="sr-only">, {STATE_TEXT[step.state]}</span>
+              <span className="sr-only">, {t(step.state)}</span>
             </span>
           </div>
           {index < steps.length - 1 && (

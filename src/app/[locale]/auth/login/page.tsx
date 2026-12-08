@@ -1,10 +1,12 @@
+import type { Metadata } from "next";
+import { getTranslations } from "next-intl/server";
 import NavBar from "@/components/NavBar";
 import LoginForm from "./_components/LoginForm";
 
-export const metadata = {
-  title: "Sign In",
-  description: "Sign in to your MY Chess Tour account.",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("Auth.login");
+  return { title: t("metaTitle"), description: t("metaDescription") };
+}
 
 export default async function LoginPage({
   searchParams,
@@ -12,14 +14,11 @@ export default async function LoginPage({
   searchParams: Promise<{ message?: string; redirectTo?: string }>;
 }) {
   const { message, redirectTo } = await searchParams;
+  const t = await getTranslations("Auth.login");
   const successMessage =
-    message === "password-updated"
-      ? "Password updated successfully. Please log in again with your new password."
-      : undefined;
+    message === "password-updated" ? t("passwordUpdated") : undefined;
   const infoMessage =
-    message === "login-required"
-      ? "Please log in to your account to continue."
-      : undefined;
+    message === "login-required" ? t("loginRequired") : undefined;
 
   return (
     <div className="bg-bg-base flex-1">

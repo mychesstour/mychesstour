@@ -14,12 +14,57 @@ function leaves(tree: Tree, prefix = ""): Map<string, string> {
   return out;
 }
 
+const BRANCHED = new Set(["plural", "select", "selectordinal"]);
+
 function placeholders(message: string): string[] {
-  return [...message.matchAll(/\{(\w+)/g)].map((m) => m[1]).sort();
+  const names = new Set<string>();
+  let i = 0;
+  const read = (pattern: RegExp) => {
+    const match = pattern.exec(message.slice(i));
+    if (!match) throw new Error(`Unparseable message: ${message}`);
+    i += match[0].length;
+    return match[1];
+  };
+  const text = (nested: boolean) => {
+    while (i < message.length) {
+      const char = message[i++];
+      if (char === "{") argument();
+      else if (char === "}" && nested) return;
+    }
+  };
+  const argument = () => {
+    names.add(read(/^\s*(\w+)\s*/));
+    if (message[i++] === "}") return;
+    const type = read(/^\s*(\w+)\s*/);
+    if (!BRANCHED.has(type)) {
+      read(/^([^}]*)\}/);
+      return;
+    }
+    i++;
+    while (message[i] !== "}") {
+      read(/^\s*([^\s{}]+)\s*/);
+      i++;
+      text(true);
+      read(/^(\s*)/);
+    }
+    i++;
+  };
+  text(false);
+  return [...names].sort();
 }
 
 const english = leaves(en);
 const malay = leaves(ms);
+
+describe("placeholders", () => {
+  it("finds plain, plural and select arguments but not branch text", () => {
+    expect(
+      placeholders(
+        "{name} has {count, plural, one {# game} other {# games}} as {role, select, admin {an admin} other {a {label}}}",
+      ),
+    ).toEqual(["count", "label", "name", "role"]);
+  });
+});
 
 describe("message catalogues", () => {
   it("have the same keys in English and Bahasa Malaysia", () => {

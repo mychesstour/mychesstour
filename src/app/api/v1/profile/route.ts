@@ -1,3 +1,5 @@
+import { requestLocale } from "@/i18n/request-locale";
+import { translatorFor } from "@/i18n/translator";
 import { supabaseAdmin } from "@/services/supabase/admin";
 import { getAuthClaims } from "@/services/supabase/permission";
 import { enforceRateLimit } from "@/services/rate-limit/limiter";
@@ -13,7 +15,7 @@ import {
 import { internalErrorResponse } from "@/lib/http/internal-error";
 import { withAuditContext } from "@/services/supabase/audit-context";
 import {
-  UNDER_18_SELF_ACCOUNT_MESSAGE,
+
   isUnderAdultAge,
 } from "@/lib/auth/adult-age";
 
@@ -180,7 +182,9 @@ async function handlePatch(request: NextRequest): Promise<NextResponse> {
         {
           error: {
             code: "UNDER_18",
-            message: UNDER_18_SELF_ACCOUNT_MESSAGE,
+            message: translatorFor(requestLocale(request))(
+              "Validation.under18SelfAccount",
+            ),
           },
         },
         { status: 422 },

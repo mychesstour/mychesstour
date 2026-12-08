@@ -2,18 +2,17 @@ type NameExample = {
   onId: string;
   firstName: string;
   lastName: string;
+  passport?: true;
 };
 
 type NameGroup = {
-  heading: string;
-  note: string;
+  id: "malay" | "chinese" | "indian" | "other";
   examples: NameExample[];
 };
 
 export const NAME_GROUPS: NameGroup[] = [
   {
-    heading: "Malay names",
-    note: "Your own name goes in First name and your father's name in Last name. Leave out bin or binti. Keep short forms such as Mohd or Abd as your IC writes them.",
+    id: "malay",
     examples: [
       { onId: "AHMAD BIN ISMAIL", firstName: "Ahmad", lastName: "Ismail" },
       {
@@ -29,8 +28,7 @@ export const NAME_GROUPS: NameGroup[] = [
     ],
   },
   {
-    heading: "Chinese names",
-    note: "Your IC puts your surname first. Put it in Last name and your given name in First name. If your IC also shows an English name, add it to First name.",
+    id: "chinese",
     examples: [
       { onId: "TAN WEI MING", firstName: "Wei Ming", lastName: "Tan" },
       { onId: "LIM MEI LING", firstName: "Mei Ling", lastName: "Lim" },
@@ -42,8 +40,7 @@ export const NAME_GROUPS: NameGroup[] = [
     ],
   },
   {
-    heading: "Indian names",
-    note: "Your own name goes in First name and your father's name in Last name. Leave out a/l, a/p, s/o or d/o.",
+    id: "indian",
     examples: [
       { onId: "MUTHU A/L RAJAN", firstName: "Muthu", lastName: "Rajan" },
       {
@@ -59,8 +56,7 @@ export const NAME_GROUPS: NameGroup[] = [
     ],
   },
   {
-    heading: "Other names",
-    note: "If your name has a family name, it goes in Last name. If it has anak and your father's name instead, your father's name goes in Last name, without anak. On a passport, Given names go in First name and Surname in Last name.",
+    id: "other",
     examples: [
       { onId: "JIMMY ANAK JUGAH", firstName: "Jimmy", lastName: "Jugah" },
       {
@@ -70,9 +66,10 @@ export const NAME_GROUPS: NameGroup[] = [
       },
       { onId: "SARAH D'CRUZ", firstName: "Sarah", lastName: "D'Cruz" },
       {
-        onId: "NGUYEN VAN AN (passport)",
+        onId: "NGUYEN VAN AN",
         firstName: "Van An",
         lastName: "Nguyen",
+        passport: true,
       },
     ],
   },

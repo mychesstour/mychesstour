@@ -15,7 +15,7 @@ import {
   PAYMENT_TIMEOUT_MINUTES,
 } from "@/services/chip/chip";
 import { internalErrorResponse } from "@/lib/http/internal-error";
-import { UNDER_18_SELF_ACCOUNT_MESSAGE } from "@/lib/auth/adult-age";
+import { translatorFor } from "@/i18n/translator";
 import { enforceRateLimit } from "@/services/rate-limit/limiter";
 import { personName } from "@/services/organizations/invitations";
 import {
@@ -83,7 +83,11 @@ function errorResponse(
 const validationError = (message: string) =>
   errorResponse("VALIDATION_ERROR", message, 400);
 const under18Response = () =>
-  errorResponse("UNDER_18", UNDER_18_SELF_ACCOUNT_MESSAGE, 422);
+  errorResponse(
+    "UNDER_18",
+    translatorFor("en")("Validation.under18SelfAccount"),
+    422,
+  );
 const notYourPlayerResponse = () =>
   errorResponse(
     "FORBIDDEN",

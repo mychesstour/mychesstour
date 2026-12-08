@@ -1,12 +1,11 @@
+import { requestLocale } from "@/i18n/request-locale";
+import { translatorFor } from "@/i18n/translator";
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/services/supabase/admin";
 import { enforceRateLimit } from "@/services/rate-limit/limiter";
 import { withAuditContext } from "@/services/supabase/audit-context";
 import { internalErrorResponse } from "@/lib/http/internal-error";
-import {
-  UNDER_18_SELF_ACCOUNT_MESSAGE,
-  isUnderAdultAge,
-} from "@/lib/auth/adult-age";
+import { isUnderAdultAge } from "@/lib/auth/adult-age";
 import {
   checkPlayerIdsAvailable,
   playerIdConflictResponse,
@@ -110,7 +109,14 @@ async function handlePatch(
     isUnderAdultAge(update.date_of_birth)
   ) {
     return NextResponse.json(
-      { error: { code: "UNDER_18", message: UNDER_18_SELF_ACCOUNT_MESSAGE } },
+      {
+        error: {
+          code: "UNDER_18",
+          message: translatorFor(requestLocale(request))(
+            "Validation.under18SelfAccount",
+          ),
+        },
+      },
       { status: 422 },
     );
   }

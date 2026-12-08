@@ -32,8 +32,8 @@ describe("LoginPage", () => {
 
   it("exports metadata with title 'Sign In'", async () => {
     const mod = await import("../page");
-    expect(mod.metadata).toBeDefined();
-    expect((mod.metadata as { title: string }).title).toBe("Sign In");
+    const metadata = await mod.generateMetadata();
+    expect(metadata.title).toBe("Sign In");
   });
 
   it("passes successMessage when message is 'password-updated'", async () => {

@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { Link, useRouter } from "@/i18n/navigation";
 import { useActionState, useEffect, useState } from "react";
 import { login } from "../_actions/login";
@@ -20,6 +21,9 @@ export default function LoginForm({
   redirectTo?: string;
 }) {
   const router = useRouter();
+  const t = useTranslations("Auth.login");
+  const tField = useTranslations("Auth.fields");
+  const tCommon = useTranslations("Common");
   const [state, formAction, pending] = useActionState(
     login,
     INITIAL_LOGIN_STATE,
@@ -64,25 +68,24 @@ export default function LoginForm({
             >
               ♙
             </div>
-            <h1 className="confirm-title">Account Locked</h1>
+            <h1 className="confirm-title">{t("lockedTitle")}</h1>
             <p className="confirm-body">
-              Too many failed sign-in attempts. Your account has been
-              temporarily locked.
+              {t("lockedBody")}
               <br />
               <br />
               <strong className="font-cinzel text-gold-muted tracking-wider">
-                Unlocks in ~{minutes} minute{minutes !== 1 ? "s" : ""}
+                {t("unlocksIn", { minutes })}
               </strong>
             </p>
             <div className="confirm-actions">
               <Link href="/auth/forgot-password" className="btn-primary">
-                Reset Password
+                {t("resetPassword")}
               </Link>
               <a
                 href={`mailto:${SUPPORT_EMAIL}`}
                 className="btn-secondary mt-2 block text-center"
               >
-                Contact Support
+                {t("contactSupport")}
               </a>
             </div>
           </div>
@@ -98,10 +101,8 @@ export default function LoginForm({
         <div className="auth-card card card--featured">
           <div className="auth-card-header">
             <span className="auth-logo">MY Chess Tour</span>
-            <h1 className="auth-heading">Welcome Back</h1>
-            <p className="auth-subheading">
-              Enter your credentials to continue
-            </p>
+            <h1 className="auth-heading">{t("heading")}</h1>
+            <p className="auth-subheading">{t("subheading")}</p>
             <hr className="divider-gold" />
           </div>
 
@@ -134,11 +135,10 @@ export default function LoginForm({
                   state.attemptsRemaining > 0 && (
                     <>
                       {" "}
-                      <strong>
-                        {state.attemptsRemaining} attempt
-                        {state.attemptsRemaining !== 1 ? "s" : ""} remaining
-                      </strong>{" "}
-                      before your account is temporarily locked.
+                      {t.rich("attemptsRemaining", {
+                        count: state.attemptsRemaining,
+                        strong: (chunks) => <strong>{chunks}</strong>,
+                      })}
                     </>
                   )}
               </p>
@@ -153,7 +153,7 @@ export default function LoginForm({
             <div className="form-group">
               <div className="label-row">
                 <label className="input-label" htmlFor="email">
-                  Email Address
+                  {tField("email")}
                 </label>
               </div>
               <input
@@ -175,7 +175,7 @@ export default function LoginForm({
             <div className="form-group mb-1">
               <div className="label-row">
                 <label className="input-label" htmlFor="password">
-                  Password
+                  {tField("password")}
                 </label>
               </div>
               <div className="input-wrap">
@@ -184,7 +184,7 @@ export default function LoginForm({
                   name="password"
                   className={`input input--icon${state.error ? " input-error" : ""}`}
                   type={showPassword ? "text" : "password"}
-                  placeholder="Your password"
+                  placeholder={t("passwordPlaceholder")}
                   autoComplete="current-password"
                   required
                   aria-invalid={!!state.error}
@@ -196,7 +196,11 @@ export default function LoginForm({
                   type="button"
                   className="eye-btn"
                   onClick={() => setShowPassword((v) => !v)}
-                  aria-label={showPassword ? "Hide password" : "Show password"}
+                  aria-label={
+                    showPassword
+                      ? tCommon("hidePassword")
+                      : tCommon("showPassword")
+                  }
                 >
                   <span
                     className={showPassword ? "eye-off-icon" : "eye-icon"}
@@ -219,11 +223,11 @@ export default function LoginForm({
                   htmlFor="keepSignedIn"
                   className="check-label m-auto text-xs"
                 >
-                  Keep me signed in
+                  {t("keepSignedIn")}
                 </label>
               </div>
               <Link href="/auth/forgot-password" className="forgot-link">
-                Forgot password?
+                {t("forgot")}
               </Link>
             </div>
 
@@ -233,13 +237,13 @@ export default function LoginForm({
               disabled={pending}
               aria-disabled={pending}
             >
-              {pending ? "Signing In\u2026" : "Sign In"}
+              {pending ? t("submitting") : t("submit")}
             </button>
           </form>
 
           <p className="auth-footer mt-lg">
-            New to MY Chess Tour?{" "}
-            <Link href="/auth/signup">Create an account</Link>
+            {t("newHere")}{" "}
+            <Link href="/auth/signup">{t("createAccount")}</Link>
           </p>
         </div>
       </div>

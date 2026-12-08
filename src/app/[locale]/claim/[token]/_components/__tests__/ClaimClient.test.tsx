@@ -128,7 +128,7 @@ describe("ClaimClient", () => {
       target: { value: "abcdefgh" },
     });
     expect(screen.getByText("8+ characters").textContent).toContain("(met)");
-    expect(screen.getByText("1 number").textContent).toContain("(not met yet)");
+    expect(screen.getByText("1 number").textContent).toContain("(not met)");
     expect(
       screen.getByLabelText("Password").getAttribute("aria-describedby"),
     ).toBe("claim-password-requirements");

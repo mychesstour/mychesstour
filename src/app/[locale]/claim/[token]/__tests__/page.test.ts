@@ -15,7 +15,7 @@ vi.mock("@/app/[locale]/claim/[token]/_components/ClaimClient", () => ({
   default: mockClient,
 }));
 
-import AccountClaimPage, { metadata } from "../page";
+import AccountClaimPage, { generateMetadata } from "../page";
 
 const TOKEN = "T".repeat(43);
 
@@ -65,7 +65,8 @@ describe("AccountClaimPage", () => {
     expect(clientProps(tree)).toMatchObject({ claim: null, loadFailed: true });
   });
 
-  it("keeps the page out of search results and referrers", () => {
+  it("keeps the page out of search results and referrers", async () => {
+    const metadata = await generateMetadata();
     expect(metadata.robots).toEqual({ index: false, follow: false });
     expect(metadata.referrer).toBe("no-referrer");
   });

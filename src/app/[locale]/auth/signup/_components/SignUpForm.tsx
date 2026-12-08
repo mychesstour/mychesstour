@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { Link, useRouter } from "@/i18n/navigation";
 import { useState } from "react";
 import { ExternalLink } from "lucide-react";
@@ -10,6 +11,9 @@ import {
   validateRegistrationForm,
   type RegistrationErrors,
 } from "@/services/auth/auth-validation";
+import PasswordRequirements, {
+  PasswordStrength,
+} from "@/components/PasswordRequirements";
 import StepTracker from "./StepTracker";
 import { useSignUpForm } from "./SignUpContext";
 import TermsModal from "./TermsModal";
@@ -25,20 +29,14 @@ const FIELD_ORDER: (keyof RegistrationErrors)[] = [
   "terms",
 ];
 
-const PASSWORD_REQUIREMENTS: {
-  key: keyof ReturnType<typeof checkPasswordRequirements>;
-  label: string;
-}[] = [
-  { key: "minLength", label: "8+ characters" },
-  { key: "hasUppercase", label: "1 uppercase letter" },
-  { key: "hasNumber", label: "1 number" },
-  { key: "hasLowercase", label: "1 lowercase letter" },
-  { key: "hasSymbol", label: "1 symbol (!@#$…)" },
-];
 
 export default function SignUpForm() {
   const { form, setForm } = useSignUpForm();
   const router = useRouter();
+  const t = useTranslations("Auth.signup");
+  const tField = useTranslations("Auth.fields");
+  const tValidation = useTranslations("Validation");
+  const tCommon = useTranslations("Common");
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [errors, setErrors] = useState<RegistrationErrors>({});
@@ -50,7 +48,6 @@ export default function SignUpForm() {
 
   const passwordReqs = checkPasswordRequirements(form.password);
   const passwordStrength = getPasswordStrength(form.password);
-  const strengthPercent = (passwordStrength / 5) * 100;
 
   const submittable = isRegistrationFormSubmittable(form);
 
@@ -88,14 +85,12 @@ export default function SignUpForm() {
       });
       const data = await res.json();
       if (!res.ok) {
-        setSubmitError(
-          data.error?.message ?? "Something went wrong. Please try again.",
-        );
+        setSubmitError(data.error?.message ?? tCommon("somethingWentWrong"));
         return;
       }
       router.push("/auth/signup/verify");
     } catch {
-      setSubmitError("Network error. Please try again.");
+      setSubmitError(tCommon("networkError"));
     } finally {
       setIsSubmitting(false);
     }
@@ -109,23 +104,21 @@ export default function SignUpForm() {
         <div className="auth-card card card--featured">
           <StepTracker
             steps={[
-              { label: "Account", state: "current" },
-              { label: "Verify", state: "pending" },
+              { label: t("stepAccount"), state: "current" },
+              { label: t("stepVerify"), state: "pending" },
             ]}
           />
 
           <div className="auth-card-header">
             <span className="auth-logo">MY Chess Tour</span>
-            <h1 className="auth-heading">Create Account</h1>
+            <h1 className="auth-heading">{t("heading")}</h1>
             <hr className="divider-gold" />
           </div>
 
           {hasErrors && (
             <div className="error-banner" role="alert">
               <span className="mt-px shrink-0 text-sm">&#9888;</span>
-              <p className="error-text">
-                Please correct the errors below before continuing.
-              </p>
+              <p className="error-text">{t("fixErrors")}</p>
             </div>
           )}
 
@@ -142,12 +135,12 @@ export default function SignUpForm() {
               <div className="form-group">
                 <div className="label-row">
                   <label className="input-label" htmlFor="firstName">
-                    First Name
+                    {tField("firstName")}
                   </label>
                   <button
                     type="button"
                     className="help-icon"
-                    aria-label="First name help"
+                    aria-label={t("firstNameHelpLabel")}
                     aria-describedby="firstName-help"
                   >
                     ?
@@ -156,8 +149,7 @@ export default function SignUpForm() {
                       className="tooltip"
                       role="tooltip"
                     >
-                      Your own name, as it appears on your IC or passport. It
-                      goes on your tournament entries and FIDE records.
+                      {t("firstNameHelp")}
                     </span>
                   </button>
                 </div>
@@ -179,7 +171,7 @@ export default function SignUpForm() {
                 />
                 {errors.firstName && (
                   <p id="firstName-error" className="input-hint error">
-                    {errors.firstName}
+                    {tValidation(errors.firstName)}
                   </p>
                 )}
               </div>
@@ -187,18 +179,17 @@ export default function SignUpForm() {
               <div className="form-group">
                 <div className="label-row">
                   <label className="input-label" htmlFor="lastName">
-                    Last Name
+                    {tField("lastName")}
                   </label>
                   <button
                     type="button"
                     className="help-icon"
-                    aria-label="Last name help"
+                    aria-label={t("lastNameHelpLabel")}
                     aria-describedby="lastName-help"
                   >
                     ?
                     <span id="lastName-help" className="tooltip" role="tooltip">
-                      Your surname, or your father&apos;s name without bin,
-                      binti, a/l, a/p or anak, as on your IC or passport.
+                      {t("lastNameHelp")}
                     </span>
                   </button>
                 </div>
@@ -220,32 +211,32 @@ export default function SignUpForm() {
                 />
                 {errors.lastName && (
                   <p id="lastName-error" className="input-hint error">
-                    {errors.lastName}
+                    {tValidation(errors.lastName)}
                   </p>
                 )}
               </div>
             </div>
             <p className="input-hint -mt-2 mb-4">
-              Not sure which part of your name goes where?{" "}
+              {t("nameUnsure")}{" "}
               <Link
                 href="/name-guide"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="text-gold-muted hover:text-gold-bright underline"
               >
-                See examples
+                {t("seeExamples")}
                 <ExternalLink
                   aria-hidden="true"
                   className="ml-0.5 inline size-3 align-[-1px]"
                 />
-                <span className="sr-only"> (opens in a new tab)</span>
+                <span className="sr-only"> {tCommon("opensInNewTab")}</span>
               </Link>
             </p>
 
             <div className="form-group">
               <div className="label-row">
                 <label className="input-label" htmlFor="dateOfBirth">
-                  Date of Birth
+                  {tField("dateOfBirth")}
                 </label>
               </div>
               <input
@@ -264,7 +255,7 @@ export default function SignUpForm() {
               />
               {errors.dateOfBirth && (
                 <p id="dateOfBirth-error" className="input-hint error">
-                  {errors.dateOfBirth}
+                  {tValidation(errors.dateOfBirth)}
                 </p>
               )}
             </div>
@@ -273,7 +264,7 @@ export default function SignUpForm() {
             <div className="form-group">
               <div className="label-row">
                 <label className="input-label" htmlFor="email">
-                  Email Address
+                  {tField("email")}
                 </label>
               </div>
               <input
@@ -291,7 +282,7 @@ export default function SignUpForm() {
               />
               {errors.email && (
                 <p id="email-error" className="input-hint error">
-                  {errors.email}
+                  {tValidation(errors.email)}
                 </p>
               )}
             </div>
@@ -300,7 +291,7 @@ export default function SignUpForm() {
             <div className="form-group">
               <div className="label-row">
                 <label className="input-label" htmlFor="password">
-                  Password
+                  {tField("password")}
                 </label>
               </div>
               <div className="input-wrap">
@@ -308,7 +299,7 @@ export default function SignUpForm() {
                   id="password"
                   className={`input input--icon${errors.password ? " input-error" : ""}`}
                   type={showPassword ? "text" : "password"}
-                  placeholder="Create a password"
+                  placeholder={t("passwordPlaceholder")}
                   value={form.password}
                   onChange={(e) =>
                     setForm((f) => ({ ...f, password: e.target.value }))
@@ -324,7 +315,11 @@ export default function SignUpForm() {
                   type="button"
                   className="eye-btn"
                   onClick={() => setShowPassword((v) => !v)}
-                  aria-label={showPassword ? "Hide password" : "Show password"}
+                  aria-label={
+                    showPassword
+                      ? tCommon("hidePassword")
+                      : tCommon("showPassword")
+                  }
                 >
                   <span
                     className={showPassword ? "eye-off-icon" : "eye-icon"}
@@ -333,56 +328,26 @@ export default function SignUpForm() {
                 </button>
               </div>
 
-              {/* Strength bar */}
-              <div
-                className="strength-bar"
-                role="meter"
-                aria-label="Password strength"
-                aria-valuenow={passwordStrength}
-                aria-valuemin={0}
-                aria-valuemax={5}
-                aria-valuetext={`${passwordStrength} of 5 requirements met`}
-              >
-                <div
-                  className="strength-fill"
-                  style={{ width: `${strengthPercent}%` }}
-                />
-              </div>
+              <PasswordStrength met={passwordStrength} />
 
               {errors.password && (
                 <p id="password-error" className="input-hint error">
-                  {errors.password}
+                  {tValidation(errors.password)}
                 </p>
               )}
 
-              {/* Requirements */}
-              <div
+              <PasswordRequirements
                 id="password-requirements"
-                className={`pw-requirements${submitted && errors.password ? " pw-requirements--error" : ""}`}
-              >
-                <p className="pw-req-title">Password must contain</p>
-                <ul className="pw-req-grid">
-                  {PASSWORD_REQUIREMENTS.map(({ key, label }) => (
-                    <li
-                      key={key}
-                      className={`pw-req${passwordReqs[key] ? " pw-req--met" : ""}`}
-                    >
-                      <div className="pw-req-dot" aria-hidden="true" />
-                      {label}
-                      <span className="sr-only">
-                        {passwordReqs[key] ? " (met)" : " (not met)"}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
+                requirements={passwordReqs}
+                error={submitted && !!errors.password}
+              />
             </div>
 
             {/* Confirm Password */}
             <div className="form-group">
               <div className="label-row">
                 <label className="input-label" htmlFor="confirmPassword">
-                  Confirm Password
+                  {tField("confirmPassword")}
                 </label>
               </div>
               <div className="input-wrap">
@@ -390,7 +355,7 @@ export default function SignUpForm() {
                   id="confirmPassword"
                   className={`input input--icon${errors.confirmPassword ? " input-error" : ""}`}
                   type={showConfirmPassword ? "text" : "password"}
-                  placeholder="Repeat password"
+                  placeholder={t("confirmPlaceholder")}
                   value={form.confirmPassword}
                   onChange={(e) =>
                     setForm((f) => ({ ...f, confirmPassword: e.target.value }))
@@ -407,8 +372,8 @@ export default function SignUpForm() {
                   onClick={() => setShowConfirmPassword((v) => !v)}
                   aria-label={
                     showConfirmPassword
-                      ? "Hide confirm password"
-                      : "Show confirm password"
+                      ? tField("hideConfirmPassword")
+                      : tField("showConfirmPassword")
                   }
                 >
                   <span
@@ -421,7 +386,7 @@ export default function SignUpForm() {
               </div>
               {errors.confirmPassword && (
                 <p id="confirmPassword-error" className="input-hint error">
-                  {errors.confirmPassword}
+                  {tValidation(errors.confirmPassword)}
                 </p>
               )}
             </div>
@@ -436,7 +401,7 @@ export default function SignUpForm() {
                 onChange={(e) =>
                   setForm((f) => ({ ...f, termsAccepted: e.target.checked }))
                 }
-                aria-label="I agree to the Terms of Service and Privacy Policy"
+                aria-label={t("termsAria")}
                 aria-invalid={!!errors.terms}
                 aria-describedby={errors.terms ? "terms-error" : undefined}
               />
@@ -444,27 +409,31 @@ export default function SignUpForm() {
                 className={`check-label ${errors.terms ? "" : "mb-2"}`}
                 htmlFor="terms"
               >
-                I agree to the{" "}
-                <button
-                  type="button"
-                  className="modal-trigger-link"
-                  onClick={() => setShowTermsModal(true)}
-                >
-                  Terms of Service
-                </button>{" "}
-                and{" "}
-                <button
-                  type="button"
-                  className="modal-trigger-link"
-                  onClick={() => setShowPrivacyModal(true)}
-                >
-                  Privacy Policy
-                </button>
+                {t.rich("termsLabel", {
+                  terms: (chunks) => (
+                    <button
+                      type="button"
+                      className="modal-trigger-link"
+                      onClick={() => setShowTermsModal(true)}
+                    >
+                      {chunks}
+                    </button>
+                  ),
+                  privacy: (chunks) => (
+                    <button
+                      type="button"
+                      className="modal-trigger-link"
+                      onClick={() => setShowPrivacyModal(true)}
+                    >
+                      {chunks}
+                    </button>
+                  ),
+                })}
               </label>
             </div>
             {errors.terms && (
               <p id="terms-error" className="input-hint error mb-2">
-                {errors.terms}
+                {tValidation(errors.terms)}
               </p>
             )}
 
@@ -474,13 +443,13 @@ export default function SignUpForm() {
               disabled={isSubmitting || (submitted && !submittable)}
               aria-disabled={isSubmitting || (submitted && !submittable)}
             >
-              {isSubmitting ? "Creating account…" : "Create Account"}
+              {isSubmitting ? t("submitting") : t("submit")}
             </button>
           </form>
 
-          <div className="divider-text">Already have an account?</div>
+          <div className="divider-text">{t("haveAccount")}</div>
           <p className="auth-footer">
-            <Link href="/auth/login">Sign in instead</Link>
+            <Link href="/auth/login">{t("signInInstead")}</Link>
           </p>
         </div>
       </div>

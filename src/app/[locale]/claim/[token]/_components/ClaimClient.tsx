@@ -1,6 +1,8 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
+import PasswordRequirements from "@/components/PasswordRequirements";
 import { useRef, useState } from "react";
 import { checkPasswordRequirements } from "@/services/auth/auth-validation";
 import type { AccountClaimState } from "@/services/guardianship/account-claims";
@@ -17,17 +19,6 @@ interface Props {
   claim: ClaimSummary | null;
   loadFailed: boolean;
 }
-
-const REQUIREMENTS: {
-  key: keyof ReturnType<typeof checkPasswordRequirements>;
-  label: string;
-}[] = [
-  { key: "minLength", label: "8+ characters" },
-  { key: "hasUppercase", label: "1 uppercase letter" },
-  { key: "hasNumber", label: "1 number" },
-  { key: "hasLowercase", label: "1 lowercase letter" },
-  { key: "hasSymbol", label: "1 symbol (!@#$…)" },
-];
 
 function Card({
   heading,
@@ -61,6 +52,9 @@ function Message({ children }: { children: React.ReactNode }) {
 }
 
 export default function ClaimClient({ token, claim, loadFailed }: Props) {
+  const t = useTranslations("Claim");
+  const tField = useTranslations("Auth.fields");
+  const tCommon = useTranslations("Common");
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -72,36 +66,31 @@ export default function ClaimClient({ token, claim, loadFailed }: Props) {
 
   if (loadFailed) {
     return (
-      <Card heading="Something Went Wrong">
-        <Message>
-          We couldn&apos;t load this link. Please try again in a moment.
-        </Message>
+      <Card heading={tCommon("errorTitle")}>
+        <Message>{t("loadFailed")}</Message>
       </Card>
     );
   }
 
   if (!claim) {
     return (
-      <Card heading="Link Not Found">
-        <Message>
-          This link isn&apos;t valid. Check that you copied the whole link from
-          the email.
-        </Message>
+      <Card heading={t("notFoundTitle")}>
+        <Message>{t("notFound")}</Message>
       </Card>
     );
   }
 
   if (done || claim.state === "accepted") {
     return (
-      <Card heading={done ? "Your Account Is Ready" : "Already Set Up"}>
+      <Card heading={done ? t("readyTitle") : t("alreadyTitle")}>
         <Message>
-          {done
-            ? "Your player record is now yours. "
-            : "This link has already been used. "}
-          Sign in with <strong>{claim.email}</strong>.
+          {t.rich(done ? "ready" : "already", {
+            email: claim.email,
+            strong: (chunks) => <strong>{chunks}</strong>,
+          })}
         </Message>
         <Link href="/auth/login" className="btn-primary">
-          Sign In
+          {t("signIn")}
         </Link>
       </Card>
     );
@@ -109,22 +98,16 @@ export default function ClaimClient({ token, claim, loadFailed }: Props) {
 
   if (claim.state === "expired") {
     return (
-      <Card heading="Link Expired">
-        <Message>
-          This link has expired. Links last 72 hours. Ask {claim.guardianName}{" "}
-          to send a new one.
-        </Message>
+      <Card heading={t("expiredTitle")}>
+        <Message>{t("expired", { guardian: claim.guardianName })}</Message>
       </Card>
     );
   }
 
   if (claim.state === "closed") {
     return (
-      <Card heading="Link No Longer Valid">
-        <Message>
-          This link can&apos;t be used any more. Ask {claim.guardianName} for a
-          new one.
-        </Message>
+      <Card heading={t("closedTitle")}>
+        <Message>{t("closed", { guardian: claim.guardianName })}</Message>
       </Card>
     );
   }
@@ -136,11 +119,11 @@ export default function ClaimClient({ token, claim, loadFailed }: Props) {
     e.preventDefault();
     if (busy) return;
     const problem = !passwordOk
-      ? "Your password doesn't meet the requirements yet."
+      ? t("passwordNotMet")
       : password !== confirm
-        ? "The passwords don't match."
+        ? t("mismatch")
         : !agreed
-          ? "Please accept the Terms of Service and Privacy Policy."
+          ? t("acceptTerms")
           : null;
     if (problem) {
       setError(problem);
@@ -157,15 +140,13 @@ export default function ClaimClient({ token, claim, loadFailed }: Props) {
       });
       const json = await res.json().catch(() => null);
       if (!res.ok) {
-        setError(
-          json?.error?.message ?? "Something went wrong. Please try again.",
-        );
+        setError(json?.error?.message ?? tCommon("somethingWentWrong"));
         errorRef.current?.focus();
         return;
       }
       setDone(true);
     } catch {
-      setError("Network error. Please try again.");
+      setError(tCommon("networkError"));
       errorRef.current?.focus();
     } finally {
       setBusy(false);
@@ -173,17 +154,18 @@ export default function ClaimClient({ token, claim, loadFailed }: Props) {
   }
 
   return (
-    <Card heading="Set Up Your Account">
+    <Card heading={t("heading")}>
       <Message>
-        Hi {claim.playerFirstName}, <strong>{claim.guardianName}</strong> is
-        handing your MY Chess Tour player record over to you. You&apos;ll sign
-        in with <strong>{claim.email}</strong>.
+        {t.rich("intro", {
+          player: claim.playerFirstName,
+          guardian: claim.guardianName,
+          email: claim.email,
+          strong: (chunks) => <strong>{chunks}</strong>,
+        })}
       </Message>
       <div className="info-banner">
         <p className="info-text">
-          You keep your registrations, results, player profile and public
-          profile page. Once you set your password, {claim.guardianName} can no
-          longer manage your record. Payments they made stay with them.
+          {t("keep", { guardian: claim.guardianName })}
         </p>
       </div>
 
@@ -199,7 +181,7 @@ export default function ClaimClient({ token, claim, loadFailed }: Props) {
         <div className="form-group">
           <div className="label-row">
             <label className="input-label" htmlFor="claim-password">
-              Password
+              {tField("password")}
             </label>
           </div>
           <div className="input-wrap">
@@ -217,7 +199,9 @@ export default function ClaimClient({ token, claim, loadFailed }: Props) {
               type="button"
               className="eye-btn"
               onClick={() => setShowPassword((v) => !v)}
-              aria-label={showPassword ? "Hide password" : "Show password"}
+              aria-label={
+                showPassword ? tCommon("hidePassword") : tCommon("showPassword")
+              }
             >
               <span
                 className={showPassword ? "eye-off-icon" : "eye-icon"}
@@ -225,29 +209,16 @@ export default function ClaimClient({ token, claim, loadFailed }: Props) {
               />
             </button>
           </div>
-          <div id="claim-password-requirements" className="pw-requirements">
-            <p className="pw-req-title">Password must contain</p>
-            <ul className="pw-req-grid">
-              {REQUIREMENTS.map(({ key, label }) => (
-                <li
-                  key={key}
-                  className={`pw-req${requirements[key] ? "pw-req--met" : ""}`}
-                >
-                  <div className="pw-req-dot" aria-hidden="true" />
-                  {label}
-                  <span className="sr-only">
-                    {requirements[key] ? " (met)" : " (not met yet)"}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </div>
+          <PasswordRequirements
+            id="claim-password-requirements"
+            requirements={requirements}
+          />
         </div>
 
         <div className="form-group">
           <div className="label-row">
             <label className="input-label" htmlFor="claim-confirm">
-              Confirm Password
+              {tField("confirmPassword")}
             </label>
           </div>
           <input
@@ -270,20 +241,23 @@ export default function ClaimClient({ token, claim, loadFailed }: Props) {
             onChange={(e) => setAgreed(e.target.checked)}
           />
           <label className="check-label" htmlFor="claim-terms">
-            I accept the{" "}
-            <Link href="/terms" target="_blank">
-              Terms of Service
-            </Link>{" "}
-            and{" "}
-            <Link href="/privacy" target="_blank">
-              Privacy Policy
-            </Link>
-            .
+            {t.rich("terms", {
+              terms: (chunks) => (
+                <Link href="/terms" target="_blank">
+                  {chunks}
+                </Link>
+              ),
+              privacy: (chunks) => (
+                <Link href="/privacy" target="_blank">
+                  {chunks}
+                </Link>
+              ),
+            })}
           </label>
         </div>
 
         <button type="submit" className="btn-primary" disabled={busy}>
-          {busy ? "Setting Up…" : "Create My Account"}
+          {busy ? t("submitting") : t("submit")}
         </button>
       </form>
     </Card>

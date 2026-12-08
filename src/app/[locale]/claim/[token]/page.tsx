@@ -1,14 +1,18 @@
 import type { Metadata } from "next";
+import { getTranslations } from "next-intl/server";
 import NavBar from "@/components/NavBar";
 import { getAccountClaimByToken } from "@/services/guardianship/account-claims";
 import ClaimClient, { type ClaimSummary } from "./_components/ClaimClient";
 
-export const metadata: Metadata = {
-  title: "Set Up Your Account",
-  description: "Take over the player record someone set up for you.",
-  robots: { index: false, follow: false },
-  referrer: "no-referrer",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("Claim");
+  return {
+    title: t("metaTitle"),
+    description: t("metaDescription"),
+    robots: { index: false, follow: false },
+    referrer: "no-referrer",
+  };
+}
 
 export default async function AccountClaimPage({
   params,

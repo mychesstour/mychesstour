@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { getTranslations } from "next-intl/server";
 import NavBar from "@/components/NavBar";
 import { getAuthClaims } from "@/services/supabase/permission";
 import {
@@ -7,13 +8,16 @@ import {
 } from "@/services/organizations/invitations";
 import InvitationClient from "./_components/InvitationClient";
 
-export const metadata: Metadata = {
-  title: "Organization Invitation",
-  description: "Accept or decline an invitation to join an organization.",
-  // The URL is a bearer link; keep it out of search results and referrers.
-  robots: { index: false, follow: false },
-  referrer: "no-referrer",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("OrgInvitation");
+  return {
+    title: t("metaTitle"),
+    description: t("metaDescription"),
+    // The URL is a bearer link; keep it out of search results and referrers.
+    robots: { index: false, follow: false },
+    referrer: "no-referrer",
+  };
+}
 
 // Public on purpose (not under a protected prefix): the person may not have an
 // account yet, and declining needs none. Accepting requires signing in as the

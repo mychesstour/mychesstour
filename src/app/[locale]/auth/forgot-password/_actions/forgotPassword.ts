@@ -1,5 +1,6 @@
 "use server";
 
+import { getTranslations } from "next-intl/server";
 import { validateForgotPasswordForm } from "@/services/auth/auth-validation";
 import { supabaseAdmin } from "@/services/supabase/admin";
 import { sendPasswordResetEmail } from "@/services/email/email";
@@ -15,8 +16,8 @@ export async function forgotPassword(
   const { errors, isValid } = validateForgotPasswordForm(email);
 
   if (!isValid) {
-    const firstError = errors.email ?? "Please enter a valid email address.";
-    return { error: firstError, submitted: false };
+    const t = await getTranslations("Validation");
+    return { error: t(errors.email ?? "emailInvalid"), submitted: false };
   }
 
   // Generate only the recovery token (no email is sent by Supabase). We build
