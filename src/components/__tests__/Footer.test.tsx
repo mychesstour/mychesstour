@@ -36,10 +36,15 @@ describe("Footer", () => {
     expect(html).toContain("MY Chess Tour");
   });
 
-  it("renders the tagline", () => {
+  it("renders the company name and SSM registration number", () => {
     const html = renderToStaticMarkup(<Footer />);
-    expect(html).toContain("Malaysia");
-    expect(html).toContain("premier competitive chess circuit");
+    expect(html).toContain("Abstrct Strat Ventures");
+    expect(html).toContain("SSM no. 202603137384 (003854916-A)");
+  });
+
+  it("does not render the tagline", () => {
+    const html = renderToStaticMarkup(<Footer />);
+    expect(html).not.toContain("premier competitive chess circuit");
   });
 
   it("renders the Terms and Conditions link", () => {
