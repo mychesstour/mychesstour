@@ -3,6 +3,7 @@ import { sendWinnersReminderEmail } from "@/services/email/email";
 import { loadOrganizationRecipients } from "@/services/payouts/recipients";
 import { addCalendarDays } from "@/lib/tournaments/datetime";
 import { RESULTS_CORRECTION_DAYS } from "@/lib/tournaments/winners";
+import { pageUrl } from "@/i18n/urls";
 
 const SECOND_REMINDER_AFTER_DAYS = 7;
 
@@ -13,8 +14,9 @@ export interface WinnerReminderStats {
 }
 
 function winnersUrl(organizationId: string, tournamentId: string) {
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
-  return `${siteUrl}/my/organizations/${organizationId}/tournaments/${tournamentId}#winners`;
+  return pageUrl(
+    `/my/organizations/${organizationId}/tournaments/${tournamentId}#winners`,
+  );
 }
 
 export async function sendWinnerReminders(): Promise<WinnerReminderStats> {

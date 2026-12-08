@@ -1,0 +1,50 @@
+{
+  "Metadata": {
+    "siteDescription": "Cari dan daftar untuk kejohanan catur di seluruh Malaysia. Bayar dalam talian dengan FPX atau DuitNow QR.",
+    "comingSoonTitle": "MY Chess Tour — Akan Datang",
+    "comingSoonDescription": "Hab kejohanan catur terbaik di Malaysia. Sertai senarai menunggu."
+  },
+  "LanguageSwitcher": {
+    "label": "Bahasa"
+  },
+  "NavBar": {
+    "becomeOrganizer": "Jadi Penganjur",
+    "login": "Log Masuk",
+    "signUp": "Daftar",
+    "openMenu": "Buka menu navigasi",
+    "menu": "Menu navigasi",
+    "closeMenu": "Tutup menu navigasi",
+    "theme": "Tema",
+    "myProfile": "Profil Saya",
+    "myTournaments": "Kejohanan Saya",
+    "dependents": "Tanggungan",
+    "organizations": "Organisasi",
+    "noOrganizations": "Anda belum mengurus sebarang organisasi.",
+    "becomeOrganizerDrawer": "+ Jadi penganjur",
+    "createOrganization": "+ Cipta / mohon organisasi",
+    "settings": "Tetapan",
+    "signOut": "Log Keluar"
+  },
+  "Footer": {
+    "tagline": "Hab kejohanan catur terbaik di Malaysia.",
+    "ownedBy": "Dimiliki oleh {company}",
+    "fullChangelog": "Log perubahan penuh",
+    "legal": "Perundangan",
+    "legalNavigation": "Navigasi perundangan",
+    "terms": "Terma dan Syarat",
+    "privacy": "Dasar Privasi",
+    "organizerAgreement": "Perjanjian Penganjur",
+    "followUs": "Ikuti Kami",
+    "copyright": "© {year} {company}. Hak cipta terpelihara.",
+    "versionLabel": "Versi {version}: lihat perubahan"
+  },
+  "NotFound": {
+    "title": "Halaman Tidak Ditemui",
+    "body": "Halaman yang anda cari telah dipindahkan, dibuang atau tidak pernah wujud. Mari kembali ke papan catur.",
+    "home": "Kembali ke Laman Utama"
+  },
+  "ThemeToggle": {
+    "toLight": "Tukar ke tema cerah",
+    "toDark": "Tukar ke tema gelap"
+  }
+}

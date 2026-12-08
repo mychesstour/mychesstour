@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from "crypto";
 import { supabaseAdmin } from "@/services/supabase/admin";
 import type { MemberInvitationRole } from "@/services/email/email";
+import { pageUrl } from "@/i18n/urls";
 
 export const INVITATION_TOKEN_RE = /^[A-Za-z0-9_-]{43}$/;
 
@@ -13,8 +14,7 @@ export function hashInvitationToken(token: string): string {
 }
 
 export function invitationUrl(token: string): string {
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
-  return `${siteUrl}/invitations/${token}`;
+  return pageUrl(`/invitations/${token}`);
 }
 
 export type InvitationState =

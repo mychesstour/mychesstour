@@ -1,0 +1,50 @@
+{
+  "Metadata": {
+    "siteDescription": "Find and register for chess tournaments across Malaysia. Pay online with FPX or DuitNow QR.",
+    "comingSoonTitle": "MY Chess Tour — Coming Soon",
+    "comingSoonDescription": "Malaysia's finest chess tournament hub. Join the waitlist."
+  },
+  "LanguageSwitcher": {
+    "label": "Language"
+  },
+  "NavBar": {
+    "becomeOrganizer": "Become an Organizer",
+    "login": "Login",
+    "signUp": "Sign Up",
+    "openMenu": "Open navigation menu",
+    "menu": "Navigation menu",
+    "closeMenu": "Close navigation menu",
+    "theme": "Theme",
+    "myProfile": "My Profile",
+    "myTournaments": "My Tournaments",
+    "dependents": "Dependents",
+    "organizations": "Organizations",
+    "noOrganizations": "You don't manage any organizations yet.",
+    "becomeOrganizerDrawer": "+ Become an organizer",
+    "createOrganization": "+ Create / apply for organization",
+    "settings": "Settings",
+    "signOut": "Sign Out"
+  },
+  "Footer": {
+    "tagline": "Malaysia's finest chess tournament hub.",
+    "ownedBy": "Owned by {company}",
+    "fullChangelog": "Full changelog",
+    "legal": "Legal",
+    "legalNavigation": "Legal navigation",
+    "terms": "Terms and Conditions",
+    "privacy": "Privacy Policy",
+    "organizerAgreement": "Organizer Agreement",
+    "followUs": "Follow Us",
+    "copyright": "© {year} {company}. All rights reserved.",
+    "versionLabel": "Version {version}: see what changed"
+  },
+  "NotFound": {
+    "title": "Page Not Found",
+    "body": "The page you're looking for has moved, been removed, or never existed. Let's get you back on the board.",
+    "home": "Return Home"
+  },
+  "ThemeToggle": {
+    "toLight": "Switch to light theme",
+    "toDark": "Switch to dark theme"
+  }
+}

@@ -16,6 +16,7 @@ import {
 import { funderKey, type PrizesJson } from "@/lib/tournaments/prize-funding";
 import { loadPrizePoolPosition } from "./pool";
 import { prizeLabel } from "@/lib/tournaments/winners";
+import { pageUrl } from "@/i18n/urls";
 
 type DbError = { code?: string; message: string };
 
@@ -185,7 +186,6 @@ export async function createMissingFundingLinks({
 }
 
 async function createLink(row: UnlinkedRow, tournamentName: string): Promise<string | null> {
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
   let purchase: { id: string; checkout_url: string };
   try {
     purchase = await createChipPurchase({
@@ -195,8 +195,8 @@ async function createLink(row: UnlinkedRow, tournamentName: string): Promise<str
       },
       client: { email: row.funder_email, full_name: row.funder_name },
       reference: row.id,
-      success_redirect: `${siteUrl}/prize-funding/thank-you`,
-      failure_redirect: `${siteUrl}/prize-funding/thank-you?status=failed`,
+      success_redirect: pageUrl("/prize-funding/thank-you"),
+      failure_redirect: pageUrl("/prize-funding/thank-you?status=failed"),
       send_receipt: true,
     });
   } catch (err) {
@@ -264,7 +264,6 @@ async function notifyTournamentListed(tournamentId: string): Promise<void> {
 
     const pool = await loadPrizePoolPosition(tournamentId);
     const fundedCents = pool.ok ? pool.position.funded_cents : 0;
-    const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
     const recipients = await loadOrganizationRecipients([t.organization_id]);
 
     await sendToAll(
@@ -274,7 +273,7 @@ async function notifyTournamentListed(tournamentId: string): Promise<void> {
           recipientName: r.name,
           orgName: t.organization?.name ?? "your organization",
           tournamentName: t.name,
-          tournamentUrl: t.slug ? `${siteUrl}/tournaments/${t.slug}` : null,
+          tournamentUrl: t.slug ? pageUrl(`/tournaments/${t.slug}`) : null,
           fundedCents,
         }),
       `tournament listed (${tournamentId})`,

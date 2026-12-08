@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import type { EntryFees } from "@/app/tournaments/types";
+import type { EntryFees } from "@/app/[locale]/tournaments/types";
 import {
   checkFeeTierEligibility,
   checkParticipantAge,
@@ -10,7 +10,7 @@ import {
   type FeeTier,
   type PlayerSubject,
 } from "@/app/api/v1/tournaments/[slug]/registrations/validators";
-import type { AccountType } from "@/app/profile/types";
+import type { AccountType } from "@/app/[locale]/profile/types";
 
 export interface CheckoutTournament {
   id: string;

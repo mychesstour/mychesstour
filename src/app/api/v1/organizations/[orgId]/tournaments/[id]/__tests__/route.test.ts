@@ -7,7 +7,7 @@ import { getTodayInTimeZone } from "@/lib/tournaments/datetime";
 import {
   fromPersistedEntryFees,
   toPersistedEntryFees,
-} from "@/app/my/organizations/[orgId]/tournaments/create/_components/entryFees";
+} from "@/app/[locale]/my/organizations/[orgId]/tournaments/create/_components/entryFees";
 
 // ---------------------------------------------------------------------------
 // Mocks

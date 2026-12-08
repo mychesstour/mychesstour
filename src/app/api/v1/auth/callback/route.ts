@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import type { EmailOtpType } from "@supabase/supabase-js";
 import { createClient } from "@/services/supabase/server";
+import { localizePath } from "@/i18n/paths";
+import { requestLocale } from "@/i18n/request-locale";
 
 export async function GET(request: Request) {
   const { searchParams, origin } = new URL(request.url);
@@ -29,7 +31,9 @@ export async function GET(request: Request) {
     }
   }
 
-  return NextResponse.redirect(
-    `${origin}/auth/forgot-password?error=invalid_link`,
+  const forgotPassword = localizePath(
+    "/auth/forgot-password",
+    requestLocale(request),
   );
+  return NextResponse.redirect(`${origin}${forgotPassword}?error=invalid_link`);
 }

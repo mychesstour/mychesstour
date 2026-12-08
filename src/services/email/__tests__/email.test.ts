@@ -230,7 +230,7 @@ describe("sendTournamentCancellationEmail", () => {
     const { html } = mockSend.mock.calls[0][0];
     expect(html).toContain("Ali");
     expect(html).toContain("KL Open 2026");
-    expect(html).toContain('href="https://mychesstour.com/"');
+    expect(html).toContain('href="https://mychesstour.com/en"');
     expect(html).not.toContain("{{recipientName}}");
     expect(html).not.toContain("{{tournamentName}}");
     expect(html).not.toContain("{{browseUrl}}");
@@ -340,7 +340,7 @@ describe("sendCancellationReviewEmail", () => {
     expect(html).toContain("Olivia");
     expect(html).toContain("KL Open 2026");
     expect(html).toContain("Event is proceeding");
-    expect(html).toContain("https://mychesstour.com/my/organizations");
+    expect(html).toContain("https://mychesstour.com/en/my/organizations");
     expect(html).not.toContain("{{recipientName}}");
     expect(html).not.toContain("{{rejectionReason}}");
     expect(html).not.toContain("{{dashboardUrl}}");
@@ -447,7 +447,7 @@ describe("sendBankVerificationEmail", () => {
     });
     const { html } = mockSend.mock.calls[0][0];
     expect(html).toContain(
-      `https://mychesstour.com/my/organizations/${base.orgId}/settings`,
+      `https://mychesstour.com/en/my/organizations/${base.orgId}/settings`,
     );
   });
 
@@ -802,7 +802,7 @@ describe("sendOkuReviewEmail", () => {
     expect(sent().to).toBe("p@example.com");
     expect(sent().subject).toBe("Your OKU status is verified");
     expect(sent().html).toContain("Farid|");
-    expect(sent().html).toMatch(/\/settings\|https?:\/\/[^|/]+\/\|/);
+    expect(sent().html).toMatch(/\/settings\|https?:\/\/[^|/]+\/en\|/);
   });
 
   it("uses the rejected template with the escaped reason and a link to settings", async () => {
@@ -915,9 +915,9 @@ describe("sendRegistrationConfirmationEmail", () => {
     expect(sent().html).toContain("|Free|");
   });
 
-  it("falls back to the tournament list at / without a slug", async () => {
+  it("falls back to the tournament list at /en without a slug", async () => {
     await sendRegistrationConfirmationEmail("p@example.com", { ...base, tournamentSlug: null });
-    expect(sent().html).toMatch(/\|https?:\/\/[^|/]+\/\|/);
+    expect(sent().html).toMatch(/\|https?:\/\/[^|/]+\/en\|/);
     expect(sent().html).not.toContain("/tournaments");
   });
 
@@ -1722,7 +1722,7 @@ describe("sendCommissionChangeEmail", () => {
       "The MY Chess Tour commission is changing to 10% from 1 Mar 2027",
     );
     expect(sent.html).toBe(
-      "Aina|Platform Commission Increase|8%|10%|1 Mar 2027|1 Mar 2027, 00:00 Malaysia time|This is the 4 weeks' notice of an increase that the Organizer Agreement promises.|https://mychesstour.com/my/organizations",
+      "Aina|Platform Commission Increase|8%|10%|1 Mar 2027|1 Mar 2027, 00:00 Malaysia time|This is the 4 weeks' notice of an increase that the Organizer Agreement promises.|https://mychesstour.com/en/my/organizations",
     );
   });
 
@@ -1739,7 +1739,7 @@ describe("sendCommissionChangeEmail", () => {
       "The MY Chess Tour commission is changing to 7.25% from 7 Dec 2026",
     );
     expect(sent.html).toBe(
-      "Aina|Platform Commission Reduction|8%|7.25%|7 Dec 2026|7 Dec 2026, 15:12 Malaysia time|A reduction can take effect straight away, so it needs no notice.|https://mychesstour.com/my/organizations",
+      "Aina|Platform Commission Reduction|8%|7.25%|7 Dec 2026|7 Dec 2026, 15:12 Malaysia time|A reduction can take effect straight away, so it needs no notice.|https://mychesstour.com/en/my/organizations",
     );
   });
 

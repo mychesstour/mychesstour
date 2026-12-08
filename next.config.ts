@@ -10,6 +10,9 @@ const nextConfig: NextConfig = {
     APP_VERSION: resolveReleaseVersion(),
     APP_COMMIT: resolveReleaseCommit(),
   },
+  experimental: {
+    globalNotFound: true,
+  },
   turbopack: {
     rules: {
       "*.html": { condition: { query: "?raw" }, type: "text" },
@@ -18,8 +21,8 @@ const nextConfig: NextConfig = {
   async redirects() {
     return [
       {
-        source: "/tournaments",
-        destination: "/",
+        source: "/:locale(en|ms)/tournaments",
+        destination: "/:locale",
         permanent: true,
       },
     ];

@@ -194,16 +194,16 @@ function rpcDefaults(overrides: Record<string, (args: Record<string, unknown>) =
   });
 }
 
-function request(body: unknown = { fee_tier: "standard" }) {
+function request(body: unknown = { fee_tier: "standard" }, headers: Record<string, string> = {}) {
   return new NextRequest(`http://localhost/api/v1/tournaments/${SLUG}/checkout`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", ...headers },
     body: JSON.stringify(body),
   });
 }
 
-function checkout(body?: unknown) {
-  return POST(request(body), { params: Promise.resolve({ slug: SLUG }) });
+function checkout(body?: unknown, headers?: Record<string, string>) {
+  return POST(request(body, headers), { params: Promise.resolve({ slug: SLUG }) });
 }
 
 function liveAttempt({
@@ -374,12 +374,27 @@ describe("checkout — one player", () => {
 
     const purchase = mockCreateChipPurchase.mock.calls[0][0];
     expect(purchase.success_redirect).toBe(
-      `https://example.test/tournaments/${SLUG}/register/success?checkout=${ATTEMPT_ID}`,
+      `https://example.test/en/tournaments/${SLUG}/register/success?checkout=${ATTEMPT_ID}`,
     );
     expect(purchase.failure_redirect).toBe(
-      `https://example.test/tournaments/${SLUG}/register/failure?checkout=${ATTEMPT_ID}`,
+      `https://example.test/en/tournaments/${SLUG}/register/failure?checkout=${ATTEMPT_ID}`,
     );
-    expect(purchase.cancel_redirect).toBe(`https://example.test/tournaments/${SLUG}/register`);
+    expect(purchase.cancel_redirect).toBe(`https://example.test/en/tournaments/${SLUG}/register`);
+    vi.unstubAllEnvs();
+  });
+
+  it("brings the payer back from CHIP in the language they paid in (#892)", async () => {
+    vi.stubEnv("NEXT_PUBLIC_SITE_URL", "https://example.test");
+    await checkout(undefined, { cookie: "NEXT_LOCALE=ms" });
+
+    const purchase = mockCreateChipPurchase.mock.calls[0][0];
+    expect(purchase.success_redirect).toBe(
+      `https://example.test/ms/tournaments/${SLUG}/register/success?checkout=${ATTEMPT_ID}`,
+    );
+    expect(purchase.failure_redirect).toBe(
+      `https://example.test/ms/tournaments/${SLUG}/register/failure?checkout=${ATTEMPT_ID}`,
+    );
+    expect(purchase.cancel_redirect).toBe(`https://example.test/ms/tournaments/${SLUG}/register`);
     vi.unstubAllEnvs();
   });
 
@@ -417,7 +432,7 @@ describe("checkout — one player", () => {
     expect(rpcCalls("settle_checkout_attempt")).toEqual([
       { p_checkout_attempt_id: ATTEMPT_ID, p_paid: true, p_amount_cents: 0, p_payment_method: "free" },
     ]);
-    expect(json.data.redirect_url).toBe(`/tournaments/${SLUG}/register/success?checkout=${ATTEMPT_ID}`);
+    expect(json.data.redirect_url).toBe(`/en/tournaments/${SLUG}/register/success?checkout=${ATTEMPT_ID}`);
     expect(mockNotifyConfirmed).toHaveBeenCalledWith(`reg-${ME}`);
   });
 

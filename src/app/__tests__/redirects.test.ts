@@ -14,25 +14,37 @@ async function findRedirect(source: string) {
 }
 
 describe("next.config redirects", () => {
-  it("permanently redirects the old /tournaments list to /", async () => {
-    const redirect = await findRedirect("/tournaments");
-    expect(redirect).toMatchObject({ destination: "/", permanent: true });
+  it("permanently redirects the old /tournaments list to the home page in each locale", async () => {
+    const redirect = await findRedirect("/:locale(en|ms)/tournaments");
+    expect(redirect).toMatchObject({
+      destination: "/:locale",
+      permanent: true,
+    });
   });
 
   // Same matcher Next uses for custom routes, so this checks real matching
   // rather than the literal source string.
-  const matches = getPathMatch("/tournaments", { strict: true });
+  const matches = getPathMatch("/:locale(en|ms)/tournaments", {
+    strict: true,
+  });
 
-  it("matches the exact /tournaments path", () => {
-    expect(matches("/tournaments")).not.toBe(false);
+  it.each(["/en/tournaments", "/ms/tournaments"])(
+    "matches the exact %s path",
+    (path) => {
+      expect(matches(path)).not.toBe(false);
+    },
+  );
+
+  it("does not match an unsupported locale", () => {
+    expect(matches("/fr/tournaments")).toBe(false);
   });
 
   it.each([
-    "/tournaments/archived",
-    "/tournaments/kl-open-2026",
-    "/tournaments/kl-open-2026/register",
-    "/tournaments/kl-open-2026/register/success",
-    "/tournaments/kl-open-2026/register/failure",
+    "/en/tournaments/archived",
+    "/en/tournaments/kl-open-2026",
+    "/en/tournaments/kl-open-2026/register",
+    "/en/tournaments/kl-open-2026/register/success",
+    "/en/tournaments/kl-open-2026/register/failure",
   ])("does not redirect %s", (path) => {
     expect(matches(path)).toBe(false);
   });

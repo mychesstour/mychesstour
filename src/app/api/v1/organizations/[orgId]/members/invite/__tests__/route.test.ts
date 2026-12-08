@@ -153,7 +153,7 @@ describe("POST /api/v1/organizations/:orgId/members/invite", () => {
         role: "admin",
       });
       const url = new URL(args.invitationUrl);
-      const token = url.pathname.replace("/invitations/", "");
+      const token = url.pathname.replace("/en/invitations/", "");
       expect(token).toMatch(INVITATION_TOKEN_RE);
       expect(mockRpc.mock.calls[0][1].p_token_hash).toBe(hashInvitationToken(token));
     });

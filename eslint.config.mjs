@@ -3,6 +3,20 @@ import nextVitals from "eslint-config-next/core-web-vitals";
 import nextTs from "eslint-config-next/typescript";
 import local from "./eslint-rules/no-comments.mjs";
 
+const LOCALE_AWARE_NAVIGATION = [
+  {
+    name: "next/link",
+    message:
+      "Use Link from @/i18n/navigation so the link keeps the reader's language.",
+  },
+  {
+    name: "next/navigation",
+    importNames: ["useRouter", "usePathname"],
+    message:
+      "Use useRouter and usePathname from @/i18n/navigation so navigation keeps the reader's language.",
+  },
+];
+
 const eslintConfig = defineConfig([
   ...nextVitals,
   ...nextTs,
@@ -25,11 +39,26 @@ const eslintConfig = defineConfig([
     },
   },
   {
+    files: ["src/**/*.{ts,tsx}"],
+    ignores: [
+      "src/app/admin/**",
+      "src/app/api/**",
+      "src/app/global-not-found.tsx",
+      "src/i18n/**",
+      "src/test/**",
+      "**/__tests__/**",
+    ],
+    rules: {
+      "no-restricted-imports": ["error", { paths: LOCALE_AWARE_NAVIGATION }],
+    },
+  },
+  {
     files: ["src/lib/**"],
     rules: {
       "no-restricted-imports": [
         "error",
         {
+          paths: LOCALE_AWARE_NAVIGATION,
           patterns: [
             {
               regex: "^(@/|(\.\./)+)(components|stores|app)(/|$)",

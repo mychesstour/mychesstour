@@ -9,7 +9,7 @@ import {
   screen,
 } from "@testing-library/react";
 import { axeViolations } from "../axe";
-import type { TournamentDetail as TournamentDetailType } from "@/app/tournaments/[slug]/types";
+import type { TournamentDetail as TournamentDetailType } from "@/app/[locale]/tournaments/[slug]/types";
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
@@ -32,18 +32,18 @@ vi.mock("next/link", () => ({
   ),
 }));
 
-vi.mock("@/app/auth/login/_actions/login", () => ({ login: vi.fn() }));
+vi.mock("@/app/[locale]/auth/login/_actions/login", () => ({ login: vi.fn() }));
 
-import { SignUpProvider } from "@/app/auth/signup/_components/SignUpContext";
-import SignUpForm from "@/app/auth/signup/_components/SignUpForm";
-import VerifyForm from "@/app/auth/signup/_components/VerifyForm";
-import TermsModal from "@/app/auth/signup/_components/TermsModal";
-import PrivacyModal from "@/app/auth/signup/_components/PrivacyModal";
-import LoginForm from "@/app/auth/login/_components/LoginForm";
-import TournamentDetail from "@/app/tournaments/[slug]/_components/TournamentDetail";
-import RegisterForm from "@/app/tournaments/[slug]/register/_components/RegisterForm";
-import PaymentInProgress from "@/app/tournaments/[slug]/register/_components/PaymentInProgress";
-import PaymentStatusView from "@/app/tournaments/[slug]/register/_components/PaymentStatusView";
+import { SignUpProvider } from "@/app/[locale]/auth/signup/_components/SignUpContext";
+import SignUpForm from "@/app/[locale]/auth/signup/_components/SignUpForm";
+import VerifyForm from "@/app/[locale]/auth/signup/_components/VerifyForm";
+import TermsModal from "@/app/[locale]/auth/signup/_components/TermsModal";
+import PrivacyModal from "@/app/[locale]/auth/signup/_components/PrivacyModal";
+import LoginForm from "@/app/[locale]/auth/login/_components/LoginForm";
+import TournamentDetail from "@/app/[locale]/tournaments/[slug]/_components/TournamentDetail";
+import RegisterForm from "@/app/[locale]/tournaments/[slug]/register/_components/RegisterForm";
+import PaymentInProgress from "@/app/[locale]/tournaments/[slug]/register/_components/PaymentInProgress";
+import PaymentStatusView from "@/app/[locale]/tournaments/[slug]/register/_components/PaymentStatusView";
 
 afterEach(cleanup);
 

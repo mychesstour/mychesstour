@@ -1,5 +1,14 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import createIntlMiddleware from "next-intl/middleware";
+import { routing } from "@/i18n/routing";
+import {
+  DEFAULT_LOCALE,
+  isLocale,
+  LOCALE_COOKIE,
+  type Locale,
+} from "@/i18n/locales";
+import { isUnlocalizedPath, localizePath, splitLocale } from "@/i18n/paths";
 import { SIGNUP_STEP_COOKIE } from "@/lib/auth/signup-cookie";
 import { SESSION_ONLY_COOKIE, stripPersistence } from "@/lib/auth/session-cookie";
 import { applyCorsHeaders, enforceApiOrigin } from "@/lib/http/origin-policy";
@@ -28,11 +37,26 @@ function withRobotsTag(
   return response;
 }
 
+const intlMiddleware = createIntlMiddleware(routing);
+
+const UNROUTED_PATHS = ["/robots.txt", "/sitemap.xml"];
+
+function isLocalizedPage(pathname: string): boolean {
+  return !isUnlocalizedPath(pathname) && !UNROUTED_PATHS.includes(pathname);
+}
+
+function preferredLocale(request: NextRequest): Locale {
+  const cookie = request.cookies.get(LOCALE_COOKIE)?.value;
+  return isLocale(cookie) ? cookie : DEFAULT_LOCALE;
+}
+
 function preLaunchResponse(request: NextRequest): NextResponse | null {
   const { pathname } = request.nextUrl;
   if (isOpenDuringPreLaunch(pathname)) return null;
   if (pathname === "/") {
-    return NextResponse.rewrite(new URL(COMING_SOON_PATH, request.url));
+    return NextResponse.rewrite(
+      new URL(localizePath(COMING_SOON_PATH, DEFAULT_LOCALE), request.url),
+    );
   }
   if (pathname.startsWith("/api/")) {
     return NextResponse.json(
@@ -82,27 +106,34 @@ async function handleRequest(request: NextRequest): Promise<NextResponse> {
   if (limited) return limited;
 
   const { pathname } = request.nextUrl;
-  const signupStep = request.cookies.get(SIGNUP_STEP_COOKIE)?.value;
+  const localized = isLocalizedPage(pathname);
+  const { locale: pathLocale, path } = splitLocale(pathname);
 
-  if (pathname.startsWith("/auth/signup/verify")) {
-    if (signupStep !== "verify") {
-      return NextResponse.redirect(new URL("/auth/signup", request.url));
-    }
+  if (localized && !pathLocale) {
+    return withCookies(intlMiddleware(request), supabaseResponse);
   }
 
-  if (pathname.startsWith("/auth/update-password")) {
-    if (!user) {
-      return NextResponse.redirect(
-        new URL("/auth/forgot-password", request.url),
-      );
-    }
+  const locale = pathLocale ?? preferredLocale(request);
+  const redirectTo = (target: string) =>
+    withCookies(
+      NextResponse.redirect(
+        new URL(localizePath(target, locale), request.url),
+      ),
+      supabaseResponse,
+    );
+  const signupStep = request.cookies.get(SIGNUP_STEP_COOKIE)?.value;
+
+  if (path.startsWith("/auth/signup/verify")) {
+    if (signupStep !== "verify") return redirectTo("/auth/signup");
+  }
+
+  if (path.startsWith("/auth/update-password")) {
+    if (!user) return redirectTo("/auth/forgot-password");
     const amr = (user.amr ?? []) as Array<{ method: string } | string>;
     const isRecovery = amr.some(
       (e) => (typeof e === "string" ? e : e.method) === "otp",
     );
-    if (!isRecovery) {
-      return NextResponse.redirect(new URL("/", request.url));
-    }
+    if (!isRecovery) return redirectTo("/");
   }
 
   const guestOnlyPaths = [
@@ -111,23 +142,32 @@ async function handleRequest(request: NextRequest): Promise<NextResponse> {
     "/auth/logout",
     "/auth/signup",
   ];
-  if (user && guestOnlyPaths.some((p) => pathname.startsWith(p))) {
-    return NextResponse.redirect(new URL("/", request.url));
+  if (user && guestOnlyPaths.some((p) => path.startsWith(p))) {
+    return redirectTo("/");
   }
 
   const protectedPaths = ["/admin", "/my", "/organizations/", "/settings"];
-  const isProtected = protectedPaths.some((path) =>
-    request.nextUrl.pathname.startsWith(path),
-  );
+  const isProtected = protectedPaths.some((p) => path.startsWith(p));
 
   if (isProtected && !user) {
-    const url = request.nextUrl.clone();
-    url.pathname = "/auth/login";
-    url.searchParams.set("redirectTo", request.nextUrl.pathname);
-    return NextResponse.redirect(url);
+    const url = new URL(localizePath("/auth/login", locale), request.url);
+    url.searchParams.set("redirectTo", path);
+    return withCookies(NextResponse.redirect(url), supabaseResponse);
   }
 
-  return supabaseResponse;
+  return localized
+    ? withCookies(intlMiddleware(request), supabaseResponse)
+    : supabaseResponse;
+}
+
+function withCookies(
+  response: NextResponse,
+  supabaseResponse: NextResponse,
+): NextResponse {
+  supabaseResponse.cookies
+    .getAll()
+    .forEach((cookie) => response.cookies.set(cookie));
+  return response;
 }
 
 export const config = {
