@@ -650,7 +650,11 @@ export async function sendPayoutReviewEmail(
   }
 }
 
-export type AdminPayoutAlert = "early_request" | "awaiting_budget" | "prize_review";
+export type AdminPayoutAlert =
+  | "early_request"
+  | "awaiting_budget"
+  | "prize_review"
+  | "prizes_forfeited";
 
 const ADMIN_ALERTS: Record<
   AdminPayoutAlert,
@@ -675,6 +679,13 @@ const ADMIN_ALERTS: Record<
       "An organizer has entered prize winners for a tournament whose prizes MY Chess Tour distributes. No money moves until you approve each award.",
     subject: "Prize winners to review",
     ctaLabel: "Review Prizes",
+  },
+  prizes_forfeited: {
+    headline: "Unclaimed Prizes Forfeited",
+    intro:
+      "Prize money MY Chess Tour was holding for winners went unclaimed for twelve months after the tournament ended, so it has been forfeited. It is now residual in the tournament's prize pool, to be returned to the funders pro rata to what each paid in, less transfer costs, once every award for the tournament is settled.",
+    subject: "Unclaimed prizes forfeited",
+    ctaLabel: "View Prizes",
   },
 };
 

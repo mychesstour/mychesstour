@@ -145,7 +145,7 @@ export async function notifyPrizePaid(awardId: string): Promise<void> {
 
 export async function notifyAdminsOfPrizes(
   tournamentId: string,
-  alert: "prize_review" | "awaiting_budget",
+  alert: "prize_review" | "awaiting_budget" | "prizes_forfeited",
   amountCents: number,
   detail?: string,
 ): Promise<void> {

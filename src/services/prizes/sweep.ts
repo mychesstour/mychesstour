@@ -7,7 +7,9 @@ import {
 import { PAYOUT_CONCURRENCY, PAYOUT_STUCK_HOURS } from "@/services/payouts/constants";
 import { PayoutPassError, type PassStats } from "@/services/payouts/sweep";
 import { describeSendError } from "@/services/payouts/send-errors";
+import { formatRinggit } from "@/services/payouts/format";
 import { executePrizeAward, type ExecutePrizeAwardResult } from "./execute";
+import { notifyAdminsOfPrizes } from "./notify";
 import { settlePrizeAward } from "./settle";
 
 function emptyStats(checked: number): PassStats {
@@ -111,4 +113,37 @@ export async function retryPendingPrizeAwards(): Promise<PassStats> {
   if (error) throw new PayoutPassError("failed to load pending prize awards", error);
 
   return tally(((data ?? []) as { id: string }[]).map((r) => r.id), executePrizeAward);
+}
+
+export interface ForfeitStats {
+  forfeited: number;
+  tournaments: number;
+}
+
+export async function forfeitExpiredPrizeAwards(): Promise<ForfeitStats> {
+  const { data, error } = await supabaseAdmin.rpc("forfeit_expired_prize_awards", {});
+  if (error) throw new PayoutPassError("failed to forfeit expired prize awards", error);
+
+  const rows = data ?? [];
+  const forfeitedCents = new Map<string, number>();
+  for (const row of rows) {
+    console.warn(
+      `Prize award ${row.award_id}: forfeited, unclaimed twelve months after tournament ${row.tournament_id} ended`,
+    );
+    forfeitedCents.set(
+      row.tournament_id,
+      (forfeitedCents.get(row.tournament_id) ?? 0) + row.amount_cents,
+    );
+  }
+
+  for (const [tournamentId, cents] of forfeitedCents) {
+    await notifyAdminsOfPrizes(
+      tournamentId,
+      "prizes_forfeited",
+      cents,
+      `${formatRinggit(cents)} of this tournament's prizes went unclaimed and is forfeited.`,
+    );
+  }
+
+  return { forfeited: rows.length, tournaments: forfeitedCents.size };
 }

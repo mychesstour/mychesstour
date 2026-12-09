@@ -676,6 +676,18 @@ describe("sendAdminPayoutAlertEmail", () => {
     expect(sent().html).toContain("/admin/payouts|View Payouts");
   });
 
+  it("renders a forfeited-prizes alert (#668)", async () => {
+    await sendAdminPayoutAlertEmail("admin@example.com", {
+      ...base,
+      alert: "prizes_forfeited",
+      path: "/admin/prizes",
+    });
+    expect(sent().subject).toBe("Unclaimed prizes forfeited: KL Open");
+    expect(sent().html).toContain("Unclaimed Prizes Forfeited|");
+    expect(sent().html).toContain("returned to the funders pro rata");
+    expect(sent().html).toContain("/admin/prizes|View Prizes");
+  });
+
   it("escapes organizer-supplied values", async () => {
     await sendAdminPayoutAlertEmail("admin@example.com", {
       ...base,

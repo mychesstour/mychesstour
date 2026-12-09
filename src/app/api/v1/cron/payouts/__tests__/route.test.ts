@@ -77,6 +77,7 @@ vi.mock("@/services/payouts/bank-account", () => ({
 }));
 const { mockFundingSweep } = vi.hoisted(() => ({ mockFundingSweep: vi.fn() }));
 const { mockWinnerReminders } = vi.hoisted(() => ({ mockWinnerReminders: vi.fn() }));
+const { mockForfeitPrizes } = vi.hoisted(() => ({ mockForfeitPrizes: vi.fn() }));
 vi.mock("@/services/prizes/winner-reminders", () => ({
   sendWinnerReminders: mockWinnerReminders,
 }));
@@ -84,6 +85,7 @@ vi.mock("@/services/prizes/funding-requests", () => ({
   sweepPrizeFundingRequests: mockFundingSweep,
 }));
 vi.mock("@/services/prizes/sweep", () => ({
+  forfeitExpiredPrizeAwards: mockForfeitPrizes,
   reconcileStuckPrizeAwards: mockStuckPrizes,
   retryPendingPrizeAwards: mockRetryPrizes,
 }));
@@ -170,6 +172,7 @@ describe("POST /api/v1/cron/payouts", () => {
     mockRegisterBanks.mockResolvedValue(BANK_ZERO);
     mockStuckPrizes.mockResolvedValue({ checked: 0, ...ZERO });
     mockRetryPrizes.mockResolvedValue({ checked: 0, ...ZERO });
+    mockForfeitPrizes.mockResolvedValue({ forfeited: 0, tournaments: 0 });
     mockFundingSweep.mockResolvedValue({ tournaments: 0, linked: 0, unlinked: 0, released: 0 });
     mockWinnerReminders.mockResolvedValue({ reminders: 0, emailed: 0, failed: 0 });
     vi.spyOn(console, "info").mockImplementation(() => {});
@@ -515,6 +518,39 @@ describe("POST /api/v1/cron/payouts", () => {
     expect(body.data.stuckPrizes).toEqual({ ...ZERO, checked: 1, paid: 1 });
     expect(body.data.retriedPrizes).toEqual({ ...ZERO, checked: 2, blocked: 2 });
     expect(order).toEqual(["payout", "stuck-prizes", "retry-prizes"]);
+  });
+
+  it("forfeits expired prize awards before retrying pending ones (#668)", async () => {
+    const order: string[] = [];
+    mockStuckPrizes.mockImplementation(async () => {
+      order.push("stuck-prizes");
+      return { ...ZERO, checked: 0 };
+    });
+    mockForfeitPrizes.mockImplementation(async () => {
+      order.push("forfeit-prizes");
+      return { forfeited: 3, tournaments: 2 };
+    });
+    mockRetryPrizes.mockImplementation(async () => {
+      order.push("retry-prizes");
+      return { ...ZERO, checked: 0 };
+    });
+    setRpcs([]);
+
+    const res = await authed();
+    expect(res.status).toBe(200);
+    expect((await res.json()).data.forfeitedPrizes).toEqual({ forfeited: 3, tournaments: 2 });
+    expect(order).toEqual(["stuck-prizes", "forfeit-prizes", "retry-prizes"]);
+  });
+
+  it("500s when the forfeit pass fails, after running everything else", async () => {
+    mockForfeitPrizes.mockRejectedValue(new Error("failed to forfeit expired prize awards"));
+    setRpcs([]);
+
+    const res = await authed();
+    expect(res.status).toBe(500);
+    const body = await res.json();
+    expect(body.data.forfeitedPrizes).toBeNull();
+    expect(body.data.retriedPrizes).toEqual({ checked: 0, ...ZERO });
   });
 
   it("sweeps the pools still being collected last, and reports it", async () => {
