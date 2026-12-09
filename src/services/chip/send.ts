@@ -166,6 +166,13 @@ export async function registerChipBankAccount(
   return chipSendRequest("POST", "/send/bank_accounts", request);
 }
 
+export async function getChipBankAccount(id: number): Promise<ChipBankAccount> {
+  return chipSendRequest(
+    "GET",
+    `/send/bank_accounts/${encodeURIComponent(String(id))}`,
+  );
+}
+
 const DESCRIPTION_DISALLOWED = /[^A-Za-z0-9 ._\-/@()]+/g;
 const DESCRIPTION_MAX_LENGTH = 140;
 
