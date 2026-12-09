@@ -11,6 +11,10 @@ import {
   sweepPayableTournaments,
 } from "@/services/payouts/sweep";
 import {
+  type BalanceCheckStats,
+  checkChipSendBalance,
+} from "@/services/payouts/balance";
+import {
   type BankRegistrationStats,
   registerPendingBankAccounts,
 } from "@/services/payouts/bank-account";
@@ -43,6 +47,7 @@ export const runtime = "nodejs";
 export const maxDuration = 300;
 
 interface RunStats {
+  balance: BalanceCheckStats | null;
   bankAccounts: BankRegistrationStats | null;
   stuck: PassStats | null;
   retried: PassStats | null;
@@ -108,6 +113,7 @@ async function handlePost(request: NextRequest): Promise<NextResponse> {
   // run's sweep, and a payout the sweep parks on budget shouldn't be retried a
   // moment later by the pending pass.
   const stats: RunStats = {
+    balance: await runPass("CHIP Send balance", checkChipSendBalance),
     bankAccounts: await runPass("pending bank account", () =>
       registerPendingBankAccounts(),
     ),
@@ -129,6 +135,7 @@ async function handlePost(request: NextRequest): Promise<NextResponse> {
   console.info(`Payout cron: ${JSON.stringify(stats)}`);
 
   if (
+    !stats.balance ||
     !stats.bankAccounts ||
     !stats.stuck ||
     !stats.retried ||

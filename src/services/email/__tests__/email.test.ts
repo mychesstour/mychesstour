@@ -647,7 +647,7 @@ describe("sendAdminPayoutAlertEmail", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockLoadTemplate.mockReturnValue(
-      "{{headline}}|{{intro}}|{{recipientName}}|{{tournamentName}}|{{organizationName}}|{{amount}}|{{detail}}|{{ctaUrl}}|{{ctaLabel}}|{{siteUrl}}",
+      "{{headline}}|{{intro}}|{{recipientName}}|{{facts}}|{{detail}}|{{ctaUrl}}|{{ctaLabel}}|{{siteUrl}}",
     );
     mockSend.mockResolvedValue({ error: null });
   });
@@ -689,6 +689,31 @@ describe("sendAdminPayoutAlertEmail", () => {
     expect(sent().html).toContain("Unclaimed Prizes Forfeited|");
     expect(sent().html).toContain("returns it to the funders, pro rata");
     expect(sent().html).toContain("/admin/prizes|View Prizes");
+  });
+
+  it("lists the tournament, organization and amount it was given", async () => {
+    await sendAdminPayoutAlertEmail("admin@example.com", {
+      ...base,
+      alert: "early_request",
+    });
+    expect(sent().html).toContain(
+      "<p><strong>Tournament:</strong> KL Open</p><p><strong>Organization:</strong> KL Chess Club</p><p><strong>Amount:</strong> RM 4,000.00</p>",
+    );
+  });
+
+  it("renders a balance alert with no tournament (#552)", async () => {
+    await sendAdminPayoutAlertEmail("admin@example.com", {
+      alert: "send_balance_low",
+      recipientName: "Hafiz",
+      amountCents: 500,
+      detail: "RM needed: RM 20.00",
+      path: "/admin/payouts",
+    });
+    expect(sent().subject).toBe("CHIP Send balance low");
+    expect(sent().html).toContain(
+      "|<p><strong>Amount:</strong> RM 5.00</p>|RM needed: RM 20.00|",
+    );
+    expect(sent().html).not.toContain("Tournament:");
   });
 
   it("escapes organizer-supplied values", async () => {

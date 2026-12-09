@@ -75,6 +75,10 @@ vi.mock("@/services/payouts/settle", () => ({
 vi.mock("@/services/payouts/bank-account", () => ({
   registerPendingBankAccounts: mockRegisterBanks,
 }));
+const { mockCheckBalance } = vi.hoisted(() => ({ mockCheckBalance: vi.fn() }));
+vi.mock("@/services/payouts/balance", () => ({
+  checkChipSendBalance: mockCheckBalance,
+}));
 const { mockFundingSweep } = vi.hoisted(() => ({ mockFundingSweep: vi.fn() }));
 const { mockWinnerReminders } = vi.hoisted(() => ({ mockWinnerReminders: vi.fn() }));
 const { mockForfeitPrizes } = vi.hoisted(() => ({ mockForfeitPrizes: vi.fn() }));
@@ -174,6 +178,7 @@ describe("POST /api/v1/cron/payouts", () => {
     mockExecute.mockResolvedValue("sent");
     mockSettle.mockResolvedValue({ error: null, settled: true });
     mockRegisterBanks.mockResolvedValue(BANK_ZERO);
+    mockCheckBalance.mockResolvedValue({ balance_cents: 50000, threshold_cents: 2000, low: false });
     mockStuckPrizes.mockResolvedValue({ checked: 0, ...ZERO });
     mockRetryPrizes.mockResolvedValue({ checked: 0, ...ZERO });
     mockForfeitPrizes.mockResolvedValue({ forfeited: 0, tournaments: 0 });
@@ -461,6 +466,32 @@ describe("POST /api/v1/cron/payouts", () => {
     expect(mockRegisterBanks.mock.invocationCallOrder[0]).toBeLessThan(
       mockExecute.mock.invocationCallOrder[0],
     );
+  });
+
+  it("checks the CHIP Send balance first, and reports it (#552)", async () => {
+    setRpcs(["t1"]);
+
+    const res = await authed();
+    expect(res.status).toBe(200);
+    expect((await res.json()).data.balance).toEqual({
+      balance_cents: 50000,
+      threshold_cents: 2000,
+      low: false,
+    });
+    expect(mockCheckBalance.mock.invocationCallOrder[0]).toBeLessThan(
+      mockRegisterBanks.mock.invocationCallOrder[0],
+    );
+  });
+
+  it("500s when the balance can't be read, after running every other pass", async () => {
+    mockCheckBalance.mockRejectedValue(new Error("CHIP Send API error 503"));
+    setRpcs(["t1"]);
+
+    const res = await authed();
+    expect(res.status).toBe(500);
+    const body = await res.json();
+    expect(body.data.balance).toBeNull();
+    expect(body.data.sweep).toEqual({ ...ZERO, swept: 1, queued: 1, sent: 1 });
   });
 
   it("500s when the bank account pass can't load its work, after running the payout passes", async () => {
