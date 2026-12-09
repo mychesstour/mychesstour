@@ -26,6 +26,7 @@ vi.mock("@/services/email/email", () => ({
 
 vi.mock("@/i18n/server", () => ({
   localePath: async (path: string) => `/ms${path}`,
+  currentLocale: async () => "ms",
 }));
 
 import { forgotPassword } from "../forgotPassword";
@@ -128,9 +129,10 @@ describe("forgotPassword action", () => {
     expect(result.submitted).toBe(true);
     expect(result.error).toBeNull();
 
-    const [sentEmail, sentLink] =
+    const [sentEmail, sentLink, sentLocale] =
       mocks.sendPasswordResetEmail.mock.calls[0] ?? [];
     expect(sentEmail).toBe("user@example.com");
+    expect(sentLocale).toBe("ms");
     expect(sentLink).toContain("https://mychesstour.com/api/v1/auth/callback?");
     expect(sentLink).toContain("token_hash=hash-abc");
     expect(sentLink).toContain("type=recovery");

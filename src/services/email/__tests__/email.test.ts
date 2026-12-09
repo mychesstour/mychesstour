@@ -50,21 +50,21 @@ describe("sendVerificationEmail", () => {
   });
 
   it("loads the verification.html template", async () => {
-    await sendVerificationEmail("player@example.com", "ABC123");
+    await sendVerificationEmail("player@example.com", "ABC123", "en");
 
     expect(mockLoadTemplate).toHaveBeenCalledOnce();
-    expect(mockLoadTemplate).toHaveBeenCalledWith("verification.html");
+    expect(mockLoadTemplate).toHaveBeenCalledWith("verification.html", "en");
   });
 
   it("injects the code into the template", async () => {
-    await sendVerificationEmail("player@example.com", "ABC123");
+    await sendVerificationEmail("player@example.com", "ABC123", "en");
 
     const { html } = mockSend.mock.calls[0][0];
     expect(html).toBe("<html>ABC123</html>");
   });
 
   it("removes the {{code}} placeholder from the sent HTML", async () => {
-    await sendVerificationEmail("player@example.com", "ABC123");
+    await sendVerificationEmail("player@example.com", "ABC123", "en");
 
     const { html } = mockSend.mock.calls[0][0];
     expect(html).not.toContain("{{code}}");
@@ -74,14 +74,14 @@ describe("sendVerificationEmail", () => {
     process.env.NEXT_PUBLIC_SITE_URL = "https://mychesstour.com";
     mockLoadTemplate.mockReturnValue('{{code}} <a href="{{siteUrl}}">site</a>');
 
-    await sendVerificationEmail("player@example.com", "ABC123");
+    await sendVerificationEmail("player@example.com", "ABC123", "en");
 
     const { html } = mockSend.mock.calls[0][0];
-    expect(html).toBe('ABC123 <a href="https://mychesstour.com">site</a>');
+    expect(html).toBe('ABC123 <a href="https://mychesstour.com/en">site</a>');
   });
 
   it("sends to the correct email address", async () => {
-    await sendVerificationEmail("player@example.com", "ABC123");
+    await sendVerificationEmail("player@example.com", "ABC123", "en");
 
     expect(mockSend).toHaveBeenCalledWith(
       expect.objectContaining({ to: "player@example.com" }),
@@ -89,7 +89,7 @@ describe("sendVerificationEmail", () => {
   });
 
   it("includes a subject line mentioning verification code", async () => {
-    await sendVerificationEmail("player@example.com", "ABC123");
+    await sendVerificationEmail("player@example.com", "ABC123", "en");
 
     const { subject } = mockSend.mock.calls[0][0];
     expect(subject).toMatch(/verification code/i);
@@ -99,13 +99,13 @@ describe("sendVerificationEmail", () => {
     mockSend.mockResolvedValue({ error: { message: "Sending failed" } });
 
     await expect(
-      sendVerificationEmail("player@example.com", "ABC123"),
+      sendVerificationEmail("player@example.com", "ABC123", "en"),
     ).rejects.toThrow(/sending failed/i);
   });
 
   it("resolves without a value when send succeeds", async () => {
     await expect(
-      sendVerificationEmail("player@example.com", "ABC123"),
+      sendVerificationEmail("player@example.com", "ABC123", "en"),
     ).resolves.toBeUndefined();
   });
 });
@@ -122,16 +122,16 @@ describe("sendPasswordResetEmail", () => {
   it("loads the reset-password.html template", async () => {
     await sendPasswordResetEmail(
       "player@example.com",
-      "https://example.com/reset",
+      "https://example.com/reset", "en",
     );
 
     expect(mockLoadTemplate).toHaveBeenCalledOnce();
-    expect(mockLoadTemplate).toHaveBeenCalledWith("reset-password.html");
+    expect(mockLoadTemplate).toHaveBeenCalledWith("reset-password.html", "en");
   });
 
   it("replaces all {{resetLink}} placeholders with the actual link", async () => {
     const link = "https://example.com/reset?token=abc";
-    await sendPasswordResetEmail("player@example.com", link);
+    await sendPasswordResetEmail("player@example.com", link, "en");
 
     const { html } = mockSend.mock.calls[0][0];
     expect(html).not.toContain("{{resetLink}}");
@@ -144,17 +144,17 @@ describe("sendPasswordResetEmail", () => {
 
     await sendPasswordResetEmail(
       "player@example.com",
-      "https://example.com/reset",
+      "https://example.com/reset", "en",
     );
 
     const { html } = mockSend.mock.calls[0][0];
-    expect(html).toBe('<a href="https://mychesstour.com">site</a>');
+    expect(html).toBe('<a href="https://mychesstour.com/en">site</a>');
   });
 
   it("sends to the correct email address", async () => {
     await sendPasswordResetEmail(
       "player@example.com",
-      "https://example.com/reset",
+      "https://example.com/reset", "en",
     );
 
     expect(mockSend).toHaveBeenCalledWith(
@@ -165,7 +165,7 @@ describe("sendPasswordResetEmail", () => {
   it("includes a subject mentioning reset (case-insensitive)", async () => {
     await sendPasswordResetEmail(
       "player@example.com",
-      "https://example.com/reset",
+      "https://example.com/reset", "en",
     );
 
     const { subject } = mockSend.mock.calls[0][0];
@@ -176,13 +176,13 @@ describe("sendPasswordResetEmail", () => {
     mockSend.mockResolvedValue({ error: { message: "Sending failed" } });
 
     await expect(
-      sendPasswordResetEmail("player@example.com", "https://example.com/reset"),
+      sendPasswordResetEmail("player@example.com", "https://example.com/reset", "en"),
     ).rejects.toThrow(/sending failed/i);
   });
 
   it("resolves without a value when send succeeds", async () => {
     await expect(
-      sendPasswordResetEmail("player@example.com", "https://example.com/reset"),
+      sendPasswordResetEmail("player@example.com", "https://example.com/reset", "en"),
     ).resolves.toBeUndefined();
   });
 });
@@ -193,7 +193,7 @@ describe("sendTournamentCancellationEmail", () => {
       recipientName: "Siti",
       tournamentName: "KL Open 2026",
       aboutPlayer: "Aina Rahman",
-    });
+    }, "en");
 
     const { html, subject } = mockSend.mock.calls[0][0];
     expect(subject).toBe("KL Open 2026, which Aina Rahman entered, has been cancelled");
@@ -216,16 +216,16 @@ describe("sendTournamentCancellationEmail", () => {
     await sendTournamentCancellationEmail("player@example.com", {
       recipientName: "Ali",
       tournamentName: "KL Open 2026",
-    });
+    }, "en");
 
-    expect(mockLoadTemplate).toHaveBeenCalledWith("tournament-cancellation.html");
+    expect(mockLoadTemplate).toHaveBeenCalledWith("tournament-cancellation.html", "en");
   });
 
   it("injects player name, tournament name, and browse URL", async () => {
     await sendTournamentCancellationEmail("player@example.com", {
       recipientName: "Ali",
       tournamentName: "KL Open 2026",
-    });
+    }, "en");
 
     const { html } = mockSend.mock.calls[0][0];
     expect(html).toContain("Ali");
@@ -240,7 +240,7 @@ describe("sendTournamentCancellationEmail", () => {
     await sendTournamentCancellationEmail("player@example.com", {
       recipientName: "<script>x</script>",
       tournamentName: "Rook & Roll <b>2026</b>",
-    });
+    }, "en");
 
     const { html } = mockSend.mock.calls[0][0];
     expect(html).not.toContain("<script>");
@@ -252,7 +252,7 @@ describe("sendTournamentCancellationEmail", () => {
     await sendTournamentCancellationEmail("player@example.com", {
       recipientName: "Ali",
       tournamentName: "KL Open 2026",
-    });
+    }, "en");
 
     expect(mockSend).toHaveBeenCalledWith(
       expect.objectContaining({ to: "player@example.com" }),
@@ -263,7 +263,7 @@ describe("sendTournamentCancellationEmail", () => {
     await sendTournamentCancellationEmail("player@example.com", {
       recipientName: "Ali",
       tournamentName: "KL Open 2026",
-    });
+    }, "en");
 
     const { subject } = mockSend.mock.calls[0][0];
     expect(subject).toMatch(/KL Open 2026/);
@@ -277,7 +277,7 @@ describe("sendTournamentCancellationEmail", () => {
       sendTournamentCancellationEmail("player@example.com", {
         recipientName: "Ali",
         tournamentName: "KL Open 2026",
-      }),
+      }, "en"),
     ).rejects.toThrow(/sending failed/i);
   });
 
@@ -286,7 +286,7 @@ describe("sendTournamentCancellationEmail", () => {
       sendTournamentCancellationEmail("player@example.com", {
         recipientName: "Ali",
         tournamentName: "KL Open 2026",
-      }),
+      }, "en"),
     ).resolves.toBeUndefined();
   });
 });
@@ -307,9 +307,9 @@ describe("sendCancellationReviewEmail", () => {
       recipientName: "Olivia",
       tournamentName: "KL Open 2026",
       approved: true,
-    });
+    }, "en");
 
-    expect(mockLoadTemplate).toHaveBeenCalledWith("tournament-cancellation-approved.html");
+    expect(mockLoadTemplate).toHaveBeenCalledWith("tournament-cancellation-approved.html", "en");
     const { subject } = mockSend.mock.calls[0][0];
     expect(subject).toMatch(/approved/i);
     expect(subject).toMatch(/KL Open 2026/);
@@ -321,9 +321,9 @@ describe("sendCancellationReviewEmail", () => {
       tournamentName: "KL Open 2026",
       approved: false,
       rejectionReason: "Event is proceeding",
-    });
+    }, "en");
 
-    expect(mockLoadTemplate).toHaveBeenCalledWith("tournament-cancellation-rejected.html");
+    expect(mockLoadTemplate).toHaveBeenCalledWith("tournament-cancellation-rejected.html", "en");
     const { subject } = mockSend.mock.calls[0][0];
     expect(subject).toMatch(/declined/i);
   });
@@ -334,7 +334,7 @@ describe("sendCancellationReviewEmail", () => {
       tournamentName: "KL Open 2026",
       approved: false,
       rejectionReason: "Event is proceeding",
-    });
+    }, "en");
 
     const { html } = mockSend.mock.calls[0][0];
     expect(html).toContain("Olivia");
@@ -352,7 +352,7 @@ describe("sendCancellationReviewEmail", () => {
       tournamentName: "Rook & Roll",
       approved: false,
       rejectionReason: "<script>x</script>",
-    });
+    }, "en");
 
     const { html } = mockSend.mock.calls[0][0];
     expect(html).not.toContain("<script>");
@@ -365,7 +365,7 @@ describe("sendCancellationReviewEmail", () => {
       recipientName: "Olivia",
       tournamentName: "KL Open 2026",
       approved: true,
-    });
+    }, "en");
 
     expect(mockSend).toHaveBeenCalledWith(
       expect.objectContaining({ to: "owner@example.com" }),
@@ -380,7 +380,7 @@ describe("sendCancellationReviewEmail", () => {
         recipientName: "Olivia",
         tournamentName: "KL Open 2026",
         approved: true,
-      }),
+      }, "en"),
     ).rejects.toThrow(/sending failed/i);
   });
 
@@ -390,7 +390,7 @@ describe("sendCancellationReviewEmail", () => {
         recipientName: "Olivia",
         tournamentName: "KL Open 2026",
         approved: true,
-      }),
+      }, "en"),
     ).resolves.toBeUndefined();
   });
 });
@@ -418,9 +418,9 @@ describe("sendBankVerificationEmail", () => {
     await sendBankVerificationEmail("owner@example.com", {
       ...base,
       verified: true,
-    });
+    }, "en");
 
-    expect(mockLoadTemplate).toHaveBeenCalledWith("bank-account-verified.html");
+    expect(mockLoadTemplate).toHaveBeenCalledWith("bank-account-verified.html", "en");
     const { subject, to } = mockSend.mock.calls[0][0];
     expect(to).toBe("owner@example.com");
     expect(subject).toMatch(/verified/i);
@@ -432,9 +432,9 @@ describe("sendBankVerificationEmail", () => {
       ...base,
       verified: false,
       rejectionReason: "Name does not match",
-    });
+    }, "en");
 
-    expect(mockLoadTemplate).toHaveBeenCalledWith("bank-account-verification-failed.html");
+    expect(mockLoadTemplate).toHaveBeenCalledWith("bank-account-verification-failed.html", "en");
     const { html, subject } = mockSend.mock.calls[0][0];
     expect(subject).toMatch(/couldn't verify/i);
     expect(html).toContain("Name does not match");
@@ -444,7 +444,7 @@ describe("sendBankVerificationEmail", () => {
     await sendBankVerificationEmail("owner@example.com", {
       ...base,
       verified: false,
-    });
+    }, "en");
     const { html } = mockSend.mock.calls[0][0];
     expect(html).toContain(
       `https://mychesstour.com/en/my/organizations/${base.orgId}/settings`,
@@ -456,7 +456,7 @@ describe("sendBankVerificationEmail", () => {
       ...base,
       accountLast4: "157380112229",
       verified: true,
-    });
+    }, "en");
     const { html } = mockSend.mock.calls[0][0];
     expect(html).toContain("*2229");
     expect(html).not.toContain("157380112229");
@@ -468,7 +468,7 @@ describe("sendBankVerificationEmail", () => {
       orgName: "<script>x</script>",
       verified: false,
       rejectionReason: "<b>bad</b>",
-    });
+    }, "en");
     const { html } = mockSend.mock.calls[0][0];
     expect(html).not.toContain("<script>");
     expect(html).toContain("&lt;b&gt;bad&lt;/b&gt;");
@@ -478,7 +478,7 @@ describe("sendBankVerificationEmail", () => {
     mockSend.mockResolvedValue({ error: { message: "boom" } });
     vi.spyOn(console, "error").mockImplementation(() => {});
     await expect(
-      sendBankVerificationEmail("owner@example.com", { ...base, verified: true }),
+      sendBankVerificationEmail("owner@example.com", { ...base, verified: true }, "en"),
     ).rejects.toThrow(/boom/);
   });
 });
@@ -502,8 +502,8 @@ describe("sendPayoutProcessedEmail", () => {
   const sentHtml = () => mockSend.mock.calls[0][0].html as string;
 
   it("loads the template and renders the amount in ringgit", async () => {
-    await sendPayoutProcessedEmail("o@example.com", base);
-    expect(mockLoadTemplate).toHaveBeenCalledWith("payout-processed.html");
+    await sendPayoutProcessedEmail("o@example.com", base, "en");
+    expect(mockLoadTemplate).toHaveBeenCalledWith("payout-processed.html", "en");
     expect(sentHtml()).toContain("RM 1,234.50");
   });
 
@@ -511,7 +511,7 @@ describe("sendPayoutProcessedEmail", () => {
     await sendPayoutProcessedEmail("o@example.com", {
       ...base,
       receiptUrl: "https://chip.test/receipt/1",
-    });
+    }, "en");
     expect(sentHtml()).toContain("https://chip.test/receipt/1|View Receipt");
   });
 
@@ -520,7 +520,7 @@ describe("sendPayoutProcessedEmail", () => {
     ["not a URL", "nope"],
     ["not https", "javascript:alert(1)"],
   ])("falls back to the dashboard when the receipt is %s", async (_l, receiptUrl) => {
-    await sendPayoutProcessedEmail("o@example.com", { ...base, receiptUrl });
+    await sendPayoutProcessedEmail("o@example.com", { ...base, receiptUrl }, "en");
     expect(sentHtml()).toContain("/my/organizations|View Payouts");
     expect(sentHtml()).not.toContain("javascript:");
   });
@@ -529,7 +529,7 @@ describe("sendPayoutProcessedEmail", () => {
     await sendPayoutProcessedEmail("o@example.com", {
       ...base,
       accountLast4: "514000001234",
-    });
+    }, "en");
     expect(sentHtml()).toContain("|1234|");
     expect(sentHtml()).not.toContain("514000001234");
   });
@@ -538,19 +538,19 @@ describe("sendPayoutProcessedEmail", () => {
     await sendPayoutProcessedEmail("o@example.com", {
       ...base,
       tournamentName: "<b>Open</b>",
-    });
+    }, "en");
     expect(sentHtml()).toContain("&lt;b&gt;Open&lt;/b&gt;");
   });
 
   it("uses a different subject for an early payout", async () => {
-    await sendPayoutProcessedEmail("o@example.com", { ...base, early: true });
+    await sendPayoutProcessedEmail("o@example.com", { ...base, early: true }, "en");
     expect(mockSend.mock.calls[0][0].subject).toMatch(/early payout/i);
   });
 
   it("throws when the send fails", async () => {
     mockSend.mockResolvedValue({ error: { message: "nope" } });
     vi.spyOn(console, "error").mockImplementation(() => {});
-    await expect(sendPayoutProcessedEmail("o@example.com", base)).rejects.toThrow(
+    await expect(sendPayoutProcessedEmail("o@example.com", base, "en")).rejects.toThrow(
       /nope/,
     );
   });
@@ -571,9 +571,9 @@ describe("sendPayoutFailedEmail", () => {
       tournamentName: "KL Open",
       amountCents: 5000,
       failureReason: "Bank <said> no",
-    });
+    }, "en");
     const html = mockSend.mock.calls[0][0].html as string;
-    expect(mockLoadTemplate).toHaveBeenCalledWith("payout-failed.html");
+    expect(mockLoadTemplate).toHaveBeenCalledWith("payout-failed.html", "en");
     expect(html).toContain("RM 50.00");
     expect(html).toContain("Bank &lt;said&gt; no");
   });
@@ -597,8 +597,8 @@ describe("sendPayoutReviewEmail", () => {
   const sent = () => mockSend.mock.calls[0][0] as { html: string; subject: string };
 
   it("uses the approved template and subject when approved", async () => {
-    await sendPayoutReviewEmail("o@example.com", { ...base, approved: true });
-    expect(mockLoadTemplate).toHaveBeenCalledWith("payout-request-approved.html");
+    await sendPayoutReviewEmail("o@example.com", { ...base, approved: true }, "en");
+    expect(mockLoadTemplate).toHaveBeenCalledWith("payout-request-approved.html", "en");
     expect(sent().subject).toMatch(/early payout request for KL Open was approved/);
     expect(sent().html).toContain("RM 2,500.00");
   });
@@ -608,8 +608,8 @@ describe("sendPayoutReviewEmail", () => {
       ...base,
       approved: false,
       rejectionReason: "Send <the> invoice",
-    });
-    expect(mockLoadTemplate).toHaveBeenCalledWith("payout-request-rejected.html");
+    }, "en");
+    expect(mockLoadTemplate).toHaveBeenCalledWith("payout-request-rejected.html", "en");
     expect(sent().subject).toMatch(/was declined/);
     expect(sent().html).toContain("Send &lt;the&gt; invoice");
   });
@@ -619,7 +619,7 @@ describe("sendPayoutReviewEmail", () => {
       ...base,
       tournamentName: "<b>Open</b>",
       approved: true,
-    });
+    }, "en");
     expect(sent().html).toContain("&lt;b&gt;Open&lt;/b&gt;");
   });
 
@@ -627,7 +627,7 @@ describe("sendPayoutReviewEmail", () => {
     mockSend.mockResolvedValue({ error: { message: "nope" } });
     vi.spyOn(console, "error").mockImplementation(() => {});
     await expect(
-      sendPayoutReviewEmail("o@example.com", { ...base, approved: true }),
+      sendPayoutReviewEmail("o@example.com", { ...base, approved: true }, "en"),
     ).rejects.toThrow(/nope/);
   });
 });
@@ -657,7 +657,7 @@ describe("sendAdminPayoutAlertEmail", () => {
       alert: "early_request",
       detail: "Venue deposit",
     });
-    expect(mockLoadTemplate).toHaveBeenCalledWith("admin-payout-alert.html");
+    expect(mockLoadTemplate).toHaveBeenCalledWith("admin-payout-alert.html", "en");
     expect(sent().subject).toBe("Early payout request to review: KL Open");
     expect(sent().html).toContain("Early Payout Request|");
     expect(sent().html).toContain("RM 4,000.00");
@@ -708,8 +708,8 @@ describe("sendBeneficiaryNominationEmail", () => {
   const sent = () => mockSend.mock.calls[0][0] as { html: string; subject: string };
 
   it("links the nominee to its own dashboard", async () => {
-    await sendBeneficiaryNominationEmail("n@example.com", base);
-    expect(mockLoadTemplate).toHaveBeenCalledWith("beneficiary-nomination.html");
+    await sendBeneficiaryNominationEmail("n@example.com", base, "en");
+    expect(mockLoadTemplate).toHaveBeenCalledWith("beneficiary-nomination.html", "en");
     expect(sent().html).toContain("/my/organizations/org%2F1");
     expect(sent().subject).toBe(
       "KL Chess Club nominated Selangor Chess to receive a tournament payout",
@@ -721,7 +721,7 @@ describe("sendBeneficiaryNominationEmail", () => {
       ...base,
       organizerName: "<b>Org</b>",
       tournamentName: "A & B",
-    });
+    }, "en");
     expect(sent().html).toContain("&lt;b&gt;Org&lt;/b&gt;");
     expect(sent().html).toContain("A &amp; B");
   });
@@ -745,8 +745,8 @@ describe("sendOrganizerApplicationReviewEmail", () => {
   const sent = () => mockSend.mock.calls[0][0] as { html: string; subject: string; to: string };
 
   it("uses the approved template, linking to the new organization's dashboard", async () => {
-    await sendOrganizerApplicationReviewEmail("a@example.com", { ...base, approved: true });
-    expect(mockLoadTemplate).toHaveBeenCalledWith("organizer-application-approved.html");
+    await sendOrganizerApplicationReviewEmail("a@example.com", { ...base, approved: true }, "en");
+    expect(mockLoadTemplate).toHaveBeenCalledWith("organizer-application-approved.html", "en");
     expect(sent().to).toBe("a@example.com");
     expect(sent().subject).toBe("KL Chess Club is approved on MY Chess Tour");
     expect(sent().html).toContain(
@@ -759,8 +759,8 @@ describe("sendOrganizerApplicationReviewEmail", () => {
       ...base,
       approved: false,
       rejectionReason: "Attach the <SSM> certificate",
-    });
-    expect(mockLoadTemplate).toHaveBeenCalledWith("organizer-application-rejected.html");
+    }, "en");
+    expect(mockLoadTemplate).toHaveBeenCalledWith("organizer-application-rejected.html", "en");
     expect(sent().subject).toBe("Your application for KL Chess Club was declined");
     expect(sent().html).toContain("Attach the &lt;SSM&gt; certificate");
     expect(sent().html).toContain("/my/organizations/applications|");
@@ -771,7 +771,7 @@ describe("sendOrganizerApplicationReviewEmail", () => {
       ...base,
       organizationName: "<b>Club</b>",
       approved: true,
-    });
+    }, "en");
     expect(sent().html).toContain("&lt;b&gt;Club&lt;/b&gt;");
     expect(sent().html).not.toContain("<b>");
   });
@@ -780,7 +780,7 @@ describe("sendOrganizerApplicationReviewEmail", () => {
     mockSend.mockResolvedValue({ error: { message: "nope" } });
     vi.spyOn(console, "error").mockImplementation(() => {});
     await expect(
-      sendOrganizerApplicationReviewEmail("a@example.com", { ...base, approved: true }),
+      sendOrganizerApplicationReviewEmail("a@example.com", { ...base, approved: true }, "en"),
     ).rejects.toThrow(/nope/);
   });
 });
@@ -797,8 +797,8 @@ describe("sendOkuReviewEmail", () => {
   const sent = () => mockSend.mock.calls[0][0] as { html: string; subject: string; to: string };
 
   it("uses the verified template", async () => {
-    await sendOkuReviewEmail("p@example.com", { recipientName: "Farid", verified: true });
-    expect(mockLoadTemplate).toHaveBeenCalledWith("oku-verified.html");
+    await sendOkuReviewEmail("p@example.com", { recipientName: "Farid", verified: true }, "en");
+    expect(mockLoadTemplate).toHaveBeenCalledWith("oku-verified.html", "en");
     expect(sent().to).toBe("p@example.com");
     expect(sent().subject).toBe("Your OKU status is verified");
     expect(sent().html).toContain("Farid|");
@@ -810,15 +810,15 @@ describe("sendOkuReviewEmail", () => {
       recipientName: "Farid",
       verified: false,
       rejectionReason: "Card <expired>",
-    });
-    expect(mockLoadTemplate).toHaveBeenCalledWith("oku-rejected.html");
+    }, "en");
+    expect(mockLoadTemplate).toHaveBeenCalledWith("oku-rejected.html", "en");
     expect(sent().subject).toBe("We couldn't verify your OKU card");
     expect(sent().html).toContain("Card &lt;expired&gt;");
     expect(sent().html).toContain("/settings|");
   });
 
   it("escapes the player's name", async () => {
-    await sendOkuReviewEmail("p@example.com", { recipientName: "<i>F</i>", verified: true });
+    await sendOkuReviewEmail("p@example.com", { recipientName: "<i>F</i>", verified: true }, "en");
     expect(sent().html).toContain("&lt;i&gt;F&lt;/i&gt;");
   });
 
@@ -827,7 +827,7 @@ describe("sendOkuReviewEmail", () => {
       recipientName: "Siti",
       verified: true,
       aboutPlayer: "Aina Rahman",
-    });
+    }, "en");
     expect(sent().subject).toBe("Aina Rahman's OKU status is verified");
     expect(sent().html).toContain(
       "We have checked Aina Rahman&#39;s OKU card, and their OKU status is now verified.",
@@ -841,7 +841,7 @@ describe("sendOkuReviewEmail", () => {
       verified: false,
       rejectionReason: "Blurry",
       aboutPlayer: "Aina Rahman",
-    });
+    }, "en");
     expect(sent().subject).toBe("We couldn't verify Aina Rahman's OKU card");
     expect(sent().html).toContain("We were unable to verify Aina Rahman&#39;s OKU card.");
     expect(sent().html).toContain(
@@ -855,7 +855,7 @@ describe("sendOkuReviewEmail", () => {
       recipientName: "Farid",
       verified: false,
       rejectionReason: "Blurry",
-    });
+    }, "en");
     expect(sent().html).toContain("from your settings");
     expect(sent().html).toMatch(/\|https?:\/\/[^|]+\/settings\|Upload Again$/);
   });
@@ -866,7 +866,7 @@ describe("sendOkuReviewEmail", () => {
       verified: false,
       rejectionReason: "Blurry",
       canActInSettings: false,
-    });
+    }, "en");
     expect(sent().subject).toBe("We couldn't verify your OKU card");
     expect(sent().html).toContain("To send a new copy of your card, email support@mychesstour.com");
     expect(sent().html).not.toContain("from your settings");
@@ -876,7 +876,7 @@ describe("sendOkuReviewEmail", () => {
     mockSend.mockResolvedValue({ error: { message: "nope" } });
     vi.spyOn(console, "error").mockImplementation(() => {});
     await expect(
-      sendOkuReviewEmail("p@example.com", { recipientName: "Farid", verified: true }),
+      sendOkuReviewEmail("p@example.com", { recipientName: "Farid", verified: true }, "en"),
     ).rejects.toThrow(/nope/);
   });
 });
@@ -902,8 +902,8 @@ describe("sendRegistrationConfirmationEmail", () => {
   const sent = () => mockSend.mock.calls[0][0] as { html: string; subject: string; to: string };
 
   it("renders the tournament, dates, venue and fee paid", async () => {
-    await sendRegistrationConfirmationEmail("p@example.com", base);
-    expect(mockLoadTemplate).toHaveBeenCalledWith("registration-confirmed.html");
+    await sendRegistrationConfirmationEmail("p@example.com", base, "en");
+    expect(mockLoadTemplate).toHaveBeenCalledWith("registration-confirmed.html", "en");
     expect(sent().to).toBe("p@example.com");
     expect(sent().subject).toBe("You're registered for KL Open");
     expect(sent().html).toContain("Farid|KL Open|10 Aug – 12 Aug 2026 (MYT)|Dewan Besar, Selangor|RM 55.00|");
@@ -911,12 +911,12 @@ describe("sendRegistrationConfirmationEmail", () => {
   });
 
   it("shows a free entry as Free", async () => {
-    await sendRegistrationConfirmationEmail("p@example.com", { ...base, feePaidCents: 0 });
+    await sendRegistrationConfirmationEmail("p@example.com", { ...base, feePaidCents: 0 }, "en");
     expect(sent().html).toContain("|Free|");
   });
 
   it("falls back to the tournament list at /en without a slug", async () => {
-    await sendRegistrationConfirmationEmail("p@example.com", { ...base, tournamentSlug: null });
+    await sendRegistrationConfirmationEmail("p@example.com", { ...base, tournamentSlug: null }, "en");
     expect(sent().html).toMatch(/\|https?:\/\/[^|/]+\/en\|/);
     expect(sent().html).not.toContain("/tournaments");
   });
@@ -926,7 +926,7 @@ describe("sendRegistrationConfirmationEmail", () => {
       ...base,
       tournamentName: "<b>Open</b>",
       venue: "<script>x</script>",
-    });
+    }, "en");
     expect(sent().html).toContain("&lt;b&gt;Open&lt;/b&gt;");
     expect(sent().html).not.toContain("<script>");
   });
@@ -934,11 +934,11 @@ describe("sendRegistrationConfirmationEmail", () => {
   it("throws when the send fails", async () => {
     mockSend.mockResolvedValue({ error: { message: "nope" } });
     vi.spyOn(console, "error").mockImplementation(() => {});
-    await expect(sendRegistrationConfirmationEmail("p@example.com", base)).rejects.toThrow(/nope/);
+    await expect(sendRegistrationConfirmationEmail("p@example.com", base, "en")).rejects.toThrow(/nope/);
   });
 
   it("speaks to the player when they are the recipient", async () => {
-    await sendRegistrationConfirmationEmail("p@example.com", base);
+    await sendRegistrationConfirmationEmail("p@example.com", base, "en");
     expect(sent().html).toContain(
       "|You are registered for|You received this email because you registered for a tournament",
     );
@@ -949,7 +949,7 @@ describe("sendRegistrationConfirmationEmail", () => {
       ...base,
       recipientName: "Siti",
       aboutPlayer: "Aina <Rahman>",
-    });
+    }, "en");
     expect(sent().subject).toBe("Aina <Rahman> is registered for KL Open");
     expect(sent().html).toMatch(/^Siti\|/);
     expect(sent().html).toContain("|Aina &lt;Rahman&gt; is registered for|");
@@ -977,8 +977,8 @@ describe("sendNominationResponseEmail", () => {
   const sent = () => mockSend.mock.calls[0][0] as { html: string; subject: string; to: string };
 
   it("uses the accepted template, linking to the organizer's tournament", async () => {
-    await sendNominationResponseEmail("o@example.com", { ...base, accepted: true });
-    expect(mockLoadTemplate).toHaveBeenCalledWith("nomination-accepted.html");
+    await sendNominationResponseEmail("o@example.com", { ...base, accepted: true }, "en");
+    expect(mockLoadTemplate).toHaveBeenCalledWith("nomination-accepted.html", "en");
     expect(sent().to).toBe("o@example.com");
     expect(sent().subject).toBe(
       "Selangor Chess Association accepted the payout nomination for KL Open",
@@ -987,8 +987,8 @@ describe("sendNominationResponseEmail", () => {
   });
 
   it("uses the declined template", async () => {
-    await sendNominationResponseEmail("o@example.com", { ...base, accepted: false });
-    expect(mockLoadTemplate).toHaveBeenCalledWith("nomination-declined.html");
+    await sendNominationResponseEmail("o@example.com", { ...base, accepted: false }, "en");
+    expect(mockLoadTemplate).toHaveBeenCalledWith("nomination-declined.html", "en");
     expect(sent().subject).toMatch(/declined the payout nomination for KL Open/);
   });
 
@@ -997,7 +997,7 @@ describe("sendNominationResponseEmail", () => {
       ...base,
       nomineeName: "<b>Club</b>",
       accepted: true,
-    });
+    }, "en");
     expect(sent().html).toContain("&lt;b&gt;Club&lt;/b&gt;");
     expect(sent().html).not.toContain("<b>");
   });
@@ -1006,7 +1006,7 @@ describe("sendNominationResponseEmail", () => {
     mockSend.mockResolvedValue({ error: { message: "nope" } });
     vi.spyOn(console, "error").mockImplementation(() => {});
     await expect(
-      sendNominationResponseEmail("o@example.com", { ...base, accepted: true }),
+      sendNominationResponseEmail("o@example.com", { ...base, accepted: true }, "en"),
     ).rejects.toThrow(/nope/);
   });
 });
@@ -1030,16 +1030,16 @@ describe("sendRefundOutcomeEmail", () => {
   const sent = () => mockSend.mock.calls[0][0] as { html: string; subject: string; to: string };
 
   it("renders a completed refund from refund-completed.html", async () => {
-    await sendRefundOutcomeEmail("p@example.com", { ...base, completed: true });
-    expect(mockLoadTemplate).toHaveBeenCalledWith("refund-completed.html");
+    await sendRefundOutcomeEmail("p@example.com", { ...base, completed: true }, "en");
+    expect(mockLoadTemplate).toHaveBeenCalledWith("refund-completed.html", "en");
     expect(sent().to).toBe("p@example.com");
     expect(sent().subject).toBe("Your refund for KL Open is on its way");
     expect(sent().html).toMatch(/^Farid\|KL Open\|RM 110\.00\|GrabPay\|.*\/my\|/);
   });
 
   it("renders a failed refund from refund-failed.html", async () => {
-    await sendRefundOutcomeEmail("p@example.com", { ...base, completed: false });
-    expect(mockLoadTemplate).toHaveBeenCalledWith("refund-failed.html");
+    await sendRefundOutcomeEmail("p@example.com", { ...base, completed: false }, "en");
+    expect(mockLoadTemplate).toHaveBeenCalledWith("refund-failed.html", "en");
     expect(sent().subject).toMatch(/^Action needed: your refund for KL Open/);
     expect(sent().html).toContain("|We tried to refund RM 110.00 for|");
   });
@@ -1050,7 +1050,7 @@ describe("sendRefundOutcomeEmail", () => {
       recipientName: "Siti",
       aboutPlayer: "Aina Rahman",
       completed: true,
-    });
+    }, "en");
     expect(sent().subject).toBe(
       "The refund for Aina Rahman's entry to KL Open is on its way",
     );
@@ -1064,7 +1064,7 @@ describe("sendRefundOutcomeEmail", () => {
       recipientName: "Siti",
       aboutPlayer: "Aina Rahman",
       completed: false,
-    });
+    }, "en");
     expect(sent().subject).toBe(
       "Action needed: the refund for Aina Rahman's entry to KL Open was not completed",
     );
@@ -1079,7 +1079,7 @@ describe("sendRefundOutcomeEmail", () => {
       recipientName: "<i>Farid</i>",
       tournamentName: "<b>Open</b>",
       completed: true,
-    });
+    }, "en");
     expect(sent().html).toContain("&lt;i&gt;Farid&lt;/i&gt;");
     expect(sent().html).toContain("&lt;b&gt;Open&lt;/b&gt;");
   });
@@ -1088,7 +1088,7 @@ describe("sendRefundOutcomeEmail", () => {
     mockSend.mockResolvedValue({ error: { message: "nope" } });
     vi.spyOn(console, "error").mockImplementation(() => {});
     await expect(
-      sendRefundOutcomeEmail("p@example.com", { ...base, completed: true }),
+      sendRefundOutcomeEmail("p@example.com", { ...base, completed: true }, "en"),
     ).rejects.toThrow(/nope/);
   });
 });
@@ -1114,8 +1114,8 @@ describe("sendMemberInvitationEmail", () => {
     mockSend.mock.calls[0][0] as { html: string; subject: string; to: string };
 
   it("links to the invitation, naming the inviter, organization and role", async () => {
-    await sendMemberInvitationEmail("f@example.com", base);
-    expect(mockLoadTemplate).toHaveBeenCalledWith("member-invitation.html");
+    await sendMemberInvitationEmail("f@example.com", base, "en");
+    expect(mockLoadTemplate).toHaveBeenCalledWith("member-invitation.html", "en");
     expect(sent().to).toBe("f@example.com");
     expect(sent().subject).toBe(
       "Aisha Rahman invited you to join KL Chess Club on MY Chess Tour",
@@ -1127,7 +1127,7 @@ describe("sendMemberInvitationEmail", () => {
   });
 
   it("describes what a member can do", async () => {
-    await sendMemberInvitationEmail("f@example.com", { ...base, role: "member" });
+    await sendMemberInvitationEmail("f@example.com", { ...base, role: "member" }, "en");
     expect(sent().html).toContain(
       "|a member|view the organization&#39;s tournaments and registrations|",
     );
@@ -1138,7 +1138,7 @@ describe("sendMemberInvitationEmail", () => {
       ...base,
       inviterName: "<i>Aisha</i>",
       organizationName: "A & B <Club>",
-    });
+    }, "en");
     expect(sent().html).toContain("&lt;i&gt;Aisha&lt;/i&gt;");
     expect(sent().html).toContain("A &amp; B &lt;Club&gt;");
   });
@@ -1146,7 +1146,7 @@ describe("sendMemberInvitationEmail", () => {
   it("throws when the send fails", async () => {
     mockSend.mockResolvedValue({ error: { message: "nope" } });
     vi.spyOn(console, "error").mockImplementation(() => {});
-    await expect(sendMemberInvitationEmail("f@example.com", base)).rejects.toThrow(
+    await expect(sendMemberInvitationEmail("f@example.com", base, "en")).rejects.toThrow(
       /nope/,
     );
   });
@@ -1175,8 +1175,8 @@ describe("sendInvitationResponseEmail", () => {
     mockSend.mock.calls[0][0] as { html: string; subject: string; to: string };
 
   it("tells the inviter the invitation was accepted", async () => {
-    await sendInvitationResponseEmail("aisha@example.com", { ...base, accepted: true });
-    expect(mockLoadTemplate).toHaveBeenCalledWith("invitation-accepted.html");
+    await sendInvitationResponseEmail("aisha@example.com", { ...base, accepted: true }, "en");
+    expect(mockLoadTemplate).toHaveBeenCalledWith("invitation-accepted.html", "en");
     expect(sent().to).toBe("aisha@example.com");
     expect(sent().subject).toBe("Farid Ali joined KL Chess Club");
     expect(sent().html).toContain(
@@ -1190,8 +1190,8 @@ describe("sendInvitationResponseEmail", () => {
       ...base,
       inviteeName: "farid@example.com",
       accepted: false,
-    });
-    expect(mockLoadTemplate).toHaveBeenCalledWith("invitation-declined.html");
+    }, "en");
+    expect(mockLoadTemplate).toHaveBeenCalledWith("invitation-declined.html", "en");
     expect(sent().subject).toBe(
       "farid@example.com declined your invitation to KL Chess Club",
     );
@@ -1203,7 +1203,7 @@ describe("sendInvitationResponseEmail", () => {
       inviteeName: "<b>Farid</b>",
       organizationName: "A & B",
       accepted: true,
-    });
+    }, "en");
     expect(sent().html).toContain("&lt;b&gt;Farid&lt;/b&gt;");
     expect(sent().html).toContain("A &amp; B");
   });
@@ -1212,7 +1212,7 @@ describe("sendInvitationResponseEmail", () => {
     mockSend.mockResolvedValue({ error: { message: "nope" } });
     vi.spyOn(console, "error").mockImplementation(() => {});
     await expect(
-      sendInvitationResponseEmail("aisha@example.com", { ...base, accepted: true }),
+      sendInvitationResponseEmail("aisha@example.com", { ...base, accepted: true }, "en"),
     ).rejects.toThrow(/nope/);
   });
 });
@@ -1237,8 +1237,8 @@ describe("sendPrizeAwardedEmail", () => {
   const sent = () => mockSend.mock.calls[0][0] as { subject: string; html: string };
 
   it("loads the template and says where the prize will go", async () => {
-    await sendPrizeAwardedEmail("w@example.com", base);
-    expect(mockLoadTemplate).toHaveBeenCalledWith("prize-awarded.html");
+    await sendPrizeAwardedEmail("w@example.com", base, "en");
+    expect(mockLoadTemplate).toHaveBeenCalledWith("prize-awarded.html", "en");
     expect(sent().html).toContain("RM 300.00");
     expect(sent().html).toContain("account ending in 0101");
     expect(sent().subject).toBe("You've been awarded a prize at Merdeka Open");
@@ -1250,7 +1250,7 @@ describe("sendPrizeAwardedEmail", () => {
       aboutPlayer: "Cara",
       canActInSettings: true,
       paidToRecipientAsGuardian: true,
-    });
+    }, "en");
     expect(sent().html).toContain("As Cara&#39;s guardian, it will be sent to your account ending in 0101.");
     expect(sent().html).toContain("View Settings");
   });
@@ -1262,13 +1262,13 @@ describe("sendPrizeAwardedEmail", () => {
       aboutPlayer: "Cara",
       canActInSettings: true,
       paidToRecipientAsGuardian: true,
-    });
+    }, "en");
     expect(sent().html).toContain("paid into their guardian&#39;s account");
     expect(sent().html).toContain("Add Bank Details");
   });
 
   it("asks for bank details when there is no verified account", async () => {
-    await sendPrizeAwardedEmail("w@example.com", { ...base, accountLast4: null });
+    await sendPrizeAwardedEmail("w@example.com", { ...base, accountLast4: null }, "en");
     expect(sent().html).toContain("Please add your bank details");
     expect(sent().html).toContain("/settings|Add Bank Details");
     expect(sent().subject).toMatch(/^Action needed/);
@@ -1279,12 +1279,12 @@ describe("sendPrizeAwardedEmail", () => {
       ...base,
       accountLast4: null,
       accountRejected: true,
-    });
+    }, "en");
     expect(sent().html).toContain("couldn&#39;t be verified");
   });
 
   it("never renders more than the last 4 digits", async () => {
-    await sendPrizeAwardedEmail("w@example.com", { ...base, accountLast4: "514100000101" });
+    await sendPrizeAwardedEmail("w@example.com", { ...base, accountLast4: "514100000101" }, "en");
     expect(sent().html).not.toContain("514100000101");
     expect(sent().html).toContain("ending in 0101");
   });
@@ -1294,14 +1294,14 @@ describe("sendPrizeAwardedEmail", () => {
       ...base,
       prizeName: "<i>Best</i>",
       tournamentName: "<b>Open</b>",
-    });
+    }, "en");
     expect(sent().html).toContain("&lt;i&gt;Best&lt;/i&gt;");
     expect(sent().html).toContain("&lt;b&gt;Open&lt;/b&gt;");
   });
 
   it("throws when the email can't be sent", async () => {
     mockSend.mockResolvedValue({ error: { message: "rate limited" } });
-    await expect(sendPrizeAwardedEmail("w@example.com", base)).rejects.toThrow(
+    await expect(sendPrizeAwardedEmail("w@example.com", base, "en")).rejects.toThrow(
       "rate limited",
     );
   });
@@ -1312,7 +1312,7 @@ describe("sendPrizeAwardedEmail", () => {
       recipientName: "Siti",
       accountLast4: null,
       aboutPlayer: "Aina Rahman",
-    });
+    }, "en");
     expect(sent().subject).toBe("Aina Rahman has been awarded a prize at Merdeka Open");
     expect(sent().html).toContain("|Congratulations! Aina Rahman has been awarded|");
     expect(sent().html).toContain("We will contact you about where to send the prize.");
@@ -1326,7 +1326,7 @@ describe("sendPrizeAwardedEmail", () => {
       recipientName: "Badrul",
       accountLast4: null,
       canActInSettings: false,
-    });
+    }, "en");
     expect(sent().subject).toBe("You've been awarded a prize at Merdeka Open");
     expect(sent().html).toContain("We will contact you about where to send the prize.");
     expect(sent().html).not.toContain("Add Bank Details");
@@ -1356,20 +1356,20 @@ describe("sendPrizePaidEmail", () => {
     await sendPrizePaidEmail("w@example.com", {
       ...base,
       receiptUrl: "https://chip.test/receipt/7001",
-    });
-    expect(mockLoadTemplate).toHaveBeenCalledWith("prize-paid.html");
+    }, "en");
+    expect(mockLoadTemplate).toHaveBeenCalledWith("prize-paid.html", "en");
     expect(sentHtml()).toContain("https://chip.test/receipt/7001|View Receipt");
     expect(sentHtml()).toContain("RM 300.00");
   });
 
   it("falls back to settings when the receipt isn't a safe https URL", async () => {
-    await sendPrizePaidEmail("w@example.com", { ...base, receiptUrl: "javascript:alert(1)" });
+    await sendPrizePaidEmail("w@example.com", { ...base, receiptUrl: "javascript:alert(1)" }, "en");
     expect(sentHtml()).toContain("/settings|View Settings");
     expect(sentHtml()).not.toContain("javascript:");
   });
 
   it("never renders more than the last 4 digits", async () => {
-    await sendPrizePaidEmail("w@example.com", { ...base, accountLast4: "514100000101" });
+    await sendPrizePaidEmail("w@example.com", { ...base, accountLast4: "514100000101" }, "en");
     expect(sentHtml()).toContain("|0101|");
     expect(sentHtml()).not.toContain("514100000101");
   });
@@ -1379,7 +1379,7 @@ describe("sendPrizePaidEmail", () => {
       ...base,
       recipientName: "Siti",
       aboutPlayer: "Aina Rahman",
-    });
+    }, "en");
     expect(mockSend.mock.calls[0][0].subject).toBe(
       "Aina Rahman's prize from Merdeka Open has been sent",
     );
@@ -1387,7 +1387,7 @@ describe("sendPrizePaidEmail", () => {
   });
 
   it("speaks to the winner when they are the recipient", async () => {
-    await sendPrizePaidEmail("w@example.com", base);
+    await sendPrizePaidEmail("w@example.com", base, "en");
     expect(sentHtml()).toContain("|Your prize for|");
   });
 });
@@ -1411,9 +1411,9 @@ describe("sendPrizeFundingRequestEmail", () => {
   });
 
   it("sends the sponsor their share and the CHIP link", async () => {
-    await sendPrizeFundingRequestEmail("pay@acme.test", base);
+    await sendPrizeFundingRequestEmail("pay@acme.test", base, "en");
     const sent = mockSend.mock.calls[0][0];
-    expect(mockLoadTemplate).toHaveBeenCalledWith("prize-funding-request.html");
+    expect(mockLoadTemplate).toHaveBeenCalledWith("prize-funding-request.html", "en");
     expect(sent.to).toBe("pay@acme.test");
     expect(sent.subject).toBe("Prize fund payment for Merdeka Open");
     expect(sent.html).toContain("RM 450.00");
@@ -1423,14 +1423,14 @@ describe("sendPrizeFundingRequestEmail", () => {
 
   it("refuses a link that isn't https", async () => {
     await expect(
-      sendPrizeFundingRequestEmail("pay@acme.test", { ...base, checkoutUrl: "javascript:alert(1)" }),
+      sendPrizeFundingRequestEmail("pay@acme.test", { ...base, checkoutUrl: "javascript:alert(1)" }, "en"),
     ).rejects.toThrow(/https/);
     expect(mockSend).not.toHaveBeenCalled();
   });
 
   it("throws when the email can't be sent", async () => {
     mockSend.mockResolvedValue({ error: { message: "rate limited" } });
-    await expect(sendPrizeFundingRequestEmail("pay@acme.test", base)).rejects.toThrow(
+    await expect(sendPrizeFundingRequestEmail("pay@acme.test", base, "en")).rejects.toThrow(
       /rate limited/,
     );
   });
@@ -1452,7 +1452,7 @@ describe("sendTournamentListedEmail", () => {
       tournamentName: "Merdeka Open",
       tournamentUrl: "https://mychesstour.com/tournaments/merdeka-open",
       fundedCents: 50000,
-    });
+    }, "en");
     const sent = mockSend.mock.calls[0][0];
     expect(sent.subject).toBe("Merdeka Open is now open for registration");
     expect(sent.html).toBe(
@@ -1467,7 +1467,7 @@ describe("sendTournamentListedEmail", () => {
       tournamentName: "Merdeka Open",
       tournamentUrl: null,
       fundedCents: 50000,
-    });
+    }, "en");
     expect(mockSend.mock.calls[0][0].html).toContain("/my/organizations");
   });
 });
@@ -1493,8 +1493,8 @@ describe("sendWinnersReminderEmail", () => {
   });
 
   it("asks for the winners and says when the results become final", async () => {
-    await sendWinnersReminderEmail("owner@org.test", base);
-    expect(mockLoadTemplate).toHaveBeenCalledWith("winners-reminder.html");
+    await sendWinnersReminderEmail("owner@org.test", base, "en");
+    expect(mockLoadTemplate).toHaveBeenCalledWith("winners-reminder.html", "en");
     const sent = mockSend.mock.calls[0][0];
     expect(sent.to).toBe("owner@org.test");
     expect(sent.subject).toBe("Enter the winners of Merdeka <Open>");
@@ -1511,7 +1511,7 @@ describe("sendWinnersReminderEmail", () => {
       ...base,
       stage: "second",
       platformPrizes: true,
-    });
+    }, "en");
     const sent = mockSend.mock.calls[0][0];
     expect(sent.subject).toBe("Reminder: enter the winners of Merdeka <Open>");
     expect(sent.html).toContain("Your Winners Are Still Missing");
@@ -1522,7 +1522,7 @@ describe("sendWinnersReminderEmail", () => {
   it("throws when the email can't be sent", async () => {
     mockSend.mockResolvedValue({ error: { message: "rate limited" } });
     vi.spyOn(console, "error").mockImplementation(() => {});
-    await expect(sendWinnersReminderEmail("owner@org.test", base)).rejects.toThrow(
+    await expect(sendWinnersReminderEmail("owner@org.test", base, "en")).rejects.toThrow(
       "Failed to send winners reminder email: rate limited",
     );
   });
@@ -1547,8 +1547,8 @@ describe("sendHelperInvitationEmail", () => {
     mockSend.mock.calls[0][0] as { html: string; subject: string; to: string };
 
   it("links to the invitation, naming the player and relationship", async () => {
-    await sendHelperInvitationEmail("h@example.com", base);
-    expect(mockLoadTemplate).toHaveBeenCalledWith("helper-invitation.html");
+    await sendHelperInvitationEmail("h@example.com", base, "en");
+    expect(mockLoadTemplate).toHaveBeenCalledWith("helper-invitation.html", "en");
     expect(sent().to).toBe("h@example.com");
     expect(sent().subject).toBe(
       "Bea Player asked you to help them on MY Chess Tour",
@@ -1562,14 +1562,14 @@ describe("sendHelperInvitationEmail", () => {
     await sendHelperInvitationEmail("h@example.com", {
       ...base,
       playerName: "<b>Bea</b> & co",
-    });
+    }, "en");
     expect(sent().html).toContain("&lt;b&gt;Bea&lt;/b&gt; &amp; co");
   });
 
   it("throws when the email can't be sent", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     mockSend.mockResolvedValue({ error: { message: "down" } });
-    await expect(sendHelperInvitationEmail("h@example.com", base)).rejects.toThrow(
+    await expect(sendHelperInvitationEmail("h@example.com", base, "en")).rejects.toThrow(
       "Failed to send helper invitation email: down",
     );
   });
@@ -1600,8 +1600,8 @@ describe("sendGuardianshipAgeOutEmail (#721)", () => {
       ...base,
       audience: "guardian",
       stage: "upcoming",
-    });
-    expect(mockLoadTemplate).toHaveBeenCalledWith("guardianship-age-out.html");
+    }, "en");
+    expect(mockLoadTemplate).toHaveBeenCalledWith("guardianship-age-out.html", "en");
     expect(sent().to).toBe("gwen@example.com");
     expect(sent().subject).toBe(
       "Sara Child turns 18 on 5 Dec 2026: hand over their MY Chess Tour record",
@@ -1616,7 +1616,7 @@ describe("sendGuardianshipAgeOutEmail (#721)", () => {
       ...base,
       audience: "guardian",
       stage: "ended",
-    });
+    }, "en");
     expect(sent().subject).toBe(
       "Your access to Sara Child's MY Chess Tour record has ended",
     );
@@ -1629,7 +1629,7 @@ describe("sendGuardianshipAgeOutEmail (#721)", () => {
       recipientName: "Sara",
       audience: "player",
       stage: "turned_18",
-    });
+    }, "en");
     expect(sent().subject).toBe(
       "You've turned 18: take over your MY Chess Tour record",
     );
@@ -1644,7 +1644,7 @@ describe("sendGuardianshipAgeOutEmail (#721)", () => {
         ...base,
         audience: "guardian",
         stage: "turned_18",
-      }),
+      }, "en"),
     ).rejects.toThrow("rate limited");
   });
 });
@@ -1668,8 +1668,8 @@ describe("sendAccountClaimEmail (#720)", () => {
     mockSend.mock.calls[0][0] as { html: string; subject: string; to: string };
 
   it("sends the player the link, naming who is handing the record over", async () => {
-    await sendAccountClaimEmail("ada@example.com", base);
-    expect(mockLoadTemplate).toHaveBeenCalledWith("account-claim.html");
+    await sendAccountClaimEmail("ada@example.com", base, "en");
+    expect(mockLoadTemplate).toHaveBeenCalledWith("account-claim.html", "en");
     expect(sent().to).toBe("ada@example.com");
     expect(sent().subject).toBe(
       "Gwen Guardian is handing your MY Chess Tour record over to you",
@@ -1683,14 +1683,14 @@ describe("sendAccountClaimEmail (#720)", () => {
     await sendAccountClaimEmail("ada@example.com", {
       ...base,
       guardianName: "<b>Gwen</b>",
-    });
+    }, "en");
     expect(sent().html).toContain("&lt;b&gt;Gwen&lt;/b&gt;");
   });
 
   it("throws when the email can't be sent", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     mockSend.mockResolvedValue({ error: { message: "down" } });
-    await expect(sendAccountClaimEmail("ada@example.com", base)).rejects.toThrow(
+    await expect(sendAccountClaimEmail("ada@example.com", base, "en")).rejects.toThrow(
       "Failed to send account claim email: down",
     );
   });
@@ -1714,8 +1714,8 @@ describe("sendCommissionChangeEmail", () => {
       currentRate: 8,
       newRate: 10,
       effectiveAt: "2027-03-01T00:00:00+08:00",
-    });
-    expect(mockLoadTemplate).toHaveBeenCalledWith("commission-change.html");
+    }, "en");
+    expect(mockLoadTemplate).toHaveBeenCalledWith("commission-change.html", "en");
     const sent = mockSend.mock.calls[0][0];
     expect(sent.to).toBe("owner@org.test");
     expect(sent.subject).toBe(
@@ -1733,7 +1733,7 @@ describe("sendCommissionChangeEmail", () => {
       currentRate: 8,
       newRate: 7.25,
       effectiveAt: "2026-12-07T07:12:00Z",
-    });
+    }, "en");
     const sent = mockSend.mock.calls[0][0];
     expect(sent.subject).toBe(
       "The MY Chess Tour commission is changing to 7.25% from 7 Dec 2026",
@@ -1751,8 +1751,8 @@ describe("sendCommissionChangeEmail", () => {
       currentRate: 8,
       newRate: 10,
       effectiveAt: "2027-03-01T00:00:00+08:00",
-    });
-    expect(mockLoadTemplate).toHaveBeenCalledWith("commission-change-cancelled.html");
+    }, "en");
+    expect(mockLoadTemplate).toHaveBeenCalledWith("commission-change-cancelled.html", "en");
     const sent = mockSend.mock.calls[0][0];
     expect(sent.subject).toBe("The commission change to 10% has been cancelled");
     expect(sent.html).toBe("8%|10%|1 Mar 2027");
@@ -1765,7 +1765,7 @@ describe("sendCommissionChangeEmail", () => {
       currentRate: 8,
       newRate: 7,
       effectiveAt: "2026-12-07T07:12:00Z",
-    });
+    }, "en");
     expect(mockSend.mock.calls[0][0].html).toContain("&lt;b&gt;Aina&lt;/b&gt;");
   });
 
@@ -1778,7 +1778,7 @@ describe("sendCommissionChangeEmail", () => {
         currentRate: 8,
         newRate: 7,
         effectiveAt: "2026-12-07T07:12:00Z",
-      }),
+      }, "en"),
     ).rejects.toThrow(/daily quota reached/);
   });
 });
@@ -1798,7 +1798,7 @@ describe("commission change templates", () => {
     await sendCommissionChangeEmail("owner@org.test", {
       recipientName: "Aina",
       ...params,
-    });
+    }, "en");
     const html: string = mockSend.mock.calls.at(-1)?.[0].html;
     return html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
   }
@@ -1852,5 +1852,83 @@ describe("commission change templates", () => {
     expect(text).toContain("Cancelled: 10% from 1 Mar 2027");
     expect(text).toContain("The commission stays at: 8%");
     expect(text).not.toContain("{{");
+  });
+});
+
+describe("emails in Bahasa Malaysia", () => {
+  const sent = () => mockSend.mock.calls[0][0] as { html: string; subject: string };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    process.env.NEXT_PUBLIC_SITE_URL = "https://mychesstour.com";
+    mockSend.mockResolvedValue({ error: null });
+  });
+
+  it("loads the Malay template and writes the subject, lead and links in Malay", async () => {
+    mockLoadTemplate.mockReturnValue(
+      "{{recipientName}}|{{lead}}|{{feePaid}}|{{tournamentUrl}}|{{siteUrl}}|{{tournamentDates}}",
+    );
+    await sendRegistrationConfirmationEmail(
+      "p@example.com",
+      {
+        recipientName: "Farid",
+        tournamentName: "KL Open",
+        tournamentSlug: "kl-open-2026",
+        tournamentDates: "10 Ogo 2026",
+        venue: "Dewan Besar",
+        feePaidCents: 0,
+      },
+      "ms",
+    );
+    expect(mockLoadTemplate).toHaveBeenCalledWith("registration-confirmed.html", "ms");
+    expect(sent().subject).toBe("Anda telah berdaftar untuk KL Open");
+    expect(sent().html).toBe(
+      "Farid|Anda telah berdaftar untuk|Percuma|https://mychesstour.com/ms/tournaments/kl-open-2026|https://mychesstour.com/ms|10 Ogo 2026",
+    );
+  });
+
+  it("greets someone with no name on file in Malay", async () => {
+    mockLoadTemplate.mockReturnValue("{{recipientName}}");
+    await sendTournamentCancellationEmail(
+      "p@example.com",
+      { recipientName: "", tournamentName: "KL Open" },
+      "ms",
+    );
+    expect(sent().html).toBe("tuan/puan");
+  });
+
+  it("greets someone with no name on file in English", async () => {
+    mockLoadTemplate.mockReturnValue("{{recipientName}}");
+    await sendTournamentCancellationEmail(
+      "p@example.com",
+      { recipientName: "  ", tournamentName: "KL Open" },
+      "en",
+    );
+    expect(sent().html).toBe("there");
+  });
+
+  it("sends the verification code with a Malay subject", async () => {
+    mockLoadTemplate.mockReturnValue("{{code}}");
+    await sendVerificationEmail("p@example.com", "ABC123", "ms");
+    expect(mockLoadTemplate).toHaveBeenCalledWith("verification.html", "ms");
+    expect(sent().subject).toBe("Kod pengesahan MY Chess Tour anda");
+  });
+
+  it("writes a prize amount the Malaysian way", async () => {
+    mockLoadTemplate.mockReturnValue("{{amount}}");
+    await sendPrizeAwardedEmail(
+      "w@example.com",
+      {
+        recipientName: "Farid",
+        tournamentName: "KL Open",
+        prizeName: "Open — 1st",
+        amountCents: 123456,
+        accountLast4: "1234",
+        aboutPlayer: null,
+      },
+      "ms",
+    );
+    expect(sent().subject).toBe("Anda telah dianugerahkan hadiah di KL Open");
+    expect(sent().html).toBe("RM 1,234.56");
   });
 });

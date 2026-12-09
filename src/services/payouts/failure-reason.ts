@@ -1,4 +1,6 @@
-import { errorText, type ErrorKey } from "@/i18n/api-locale";
+import { apiLocale, type ErrorKey } from "@/i18n/api-locale";
+import { translatorFor } from "@/i18n/translator";
+import type { Locale } from "@/i18n/locales";
 
 const REASONS: Record<string, ErrorKey> = {
   insufficient_available_balance: "payoutInsufficientBalance",
@@ -9,6 +11,10 @@ const REASONS: Record<string, ErrorKey> = {
   send_instruction_failed: "payoutTransferFailed",
 };
 
-export function describePayoutFailure(reason: string | null | undefined): string {
-  return errorText((reason && REASONS[reason]) || "payoutTransferFailed");
+export function describePayoutFailure(
+  reason: string | null | undefined,
+  locale: Locale = apiLocale(),
+): string {
+  const key = (reason && REASONS[reason]) || "payoutTransferFailed";
+  return translatorFor(locale)(`Errors.${key}`);
 }

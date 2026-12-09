@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="ms">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Anda telah dijemput – MY Chess Tour</title>
+    <style>
+      @import url("https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700&family=Lato:wght@300;400&display=swap");
+
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+
+      body {
+        background-color: #0e0e0e;
+        font-family: "Lato", sans-serif;
+        color: #d4c5a0;
+        padding: 40px 16px;
+      }
+
+      .wrapper {
+        max-width: 560px;
+        margin: 0 auto;
+        background: #141414;
+        border: 1px solid #2e2a1e;
+        border-radius: 4px;
+        overflow: hidden;
+      }
+
+      /* ── Header ── */
+      .header {
+        background: #0a0a0a;
+        border-bottom: 2px solid #c9a84c;
+        padding: 36px 40px 28px;
+        text-align: center;
+        position: relative;
+      }
+
+      .board-strip {
+        display: flex;
+        height: 8px;
+      }
+      .board-strip span {
+        flex: 1;
+      }
+      .board-strip span:nth-child(odd) {
+        background: #c9a84c;
+      }
+      .board-strip span:nth-child(even) {
+        background: #1a1a1a;
+      }
+
+      .logo-icon {
+        font-size: 42px;
+        line-height: 1;
+        margin-bottom: 12px;
+        display: block;
+      }
+
+      .brand-name {
+        font-family: "Cinzel", serif;
+        font-size: 22px;
+        font-weight: 700;
+        letter-spacing: 0.14em;
+        color: #c9a84c;
+        text-transform: uppercase;
+      }
+
+      /* ── Body ── */
+      .body {
+        padding: 44px 40px 36px;
+        text-align: center;
+      }
+
+      .headline {
+        font-family: "Cinzel", serif;
+        font-size: 20px;
+        font-weight: 600;
+        color: #e8d9b4;
+        letter-spacing: 0.05em;
+        margin-bottom: 18px;
+      }
+
+      .divider {
+        width: 48px;
+        height: 2px;
+        background: linear-gradient(90deg, transparent, #c9a84c, transparent);
+        margin: 0 auto 24px;
+      }
+
+      .message {
+        font-size: 15px;
+        line-height: 1.75;
+        color: #a89878;
+        font-weight: 300;
+        margin-bottom: 28px;
+      }
+
+      .tournament {
+        font-family: "Cinzel", serif;
+        font-size: 16px;
+        font-weight: 600;
+        color: #e8d9b4;
+      }
+
+      .notice {
+        background: #0f0f0f;
+        border: 1px solid #2e2a1e;
+        border-radius: 3px;
+        padding: 20px 24px;
+        margin: 0 0 32px;
+        text-align: left;
+      }
+
+      .notice p {
+        font-size: 14px;
+        line-height: 1.7;
+        color: #a89878;
+        font-weight: 300;
+      }
+
+      .notice strong {
+        color: #c9a84c;
+        font-weight: 400;
+      }
+
+      .reason {
+        margin-top: 10px;
+        color: #d4c5a0;
+        font-style: italic;
+      }
+
+      .cta-btn {
+        display: inline-block;
+        background: linear-gradient(135deg, #c9a84c 0%, #a07c2c 100%);
+        color: #0e0e0e;
+        font-family: "Cinzel", serif;
+        font-size: 13px;
+        font-weight: 700;
+        letter-spacing: 0.15em;
+        text-transform: uppercase;
+        text-decoration: none;
+        padding: 14px 36px;
+        border-radius: 2px;
+        box-shadow: 0 4px 20px rgba(201, 168, 76, 0.25);
+      }
+
+      .fallback {
+        margin-top: 28px;
+        font-size: 12px;
+        color: #5a5040;
+        line-height: 1.7;
+      }
+
+      .fallback a {
+        color: #8a7040;
+        word-break: break-all;
+      }
+
+      /* ── Footer ── */
+      .footer {
+        background: #0a0a0a;
+        border-top: 1px solid #2e2a1e;
+        padding: 24px 40px;
+        text-align: center;
+      }
+
+      .footer-board {
+        display: flex;
+        height: 4px;
+        margin-bottom: 20px;
+      }
+      .footer-board span {
+        flex: 1;
+      }
+      .footer-board span:nth-child(odd) {
+        background: #2e2a1e;
+      }
+      .footer-board span:nth-child(even) {
+        background: #0a0a0a;
+      }
+
+      .footer p {
+        font-size: 11px;
+        color: #4a4030;
+        letter-spacing: 0.06em;
+        line-height: 1.7;
+      }
+
+      .footer a {
+        color: #6a5830;
+        text-decoration: none;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrapper">
+      <!-- Decorative chessboard strip -->
+      <div class="board-strip">
+        <span></span><span></span><span></span><span></span> <span></span
+        ><span></span><span></span><span></span> <span></span><span></span
+        ><span></span><span></span> <span></span><span></span><span></span
+        ><span></span>
+      </div>
+
+      <!-- Header -->
+      <div class="header">
+        <span class="logo-icon">♔</span>
+        <div class="brand-name">MY Chess Tour</div>
+      </div>
+
+      <!-- Body -->
+      <div class="body">
+        <h1 class="headline">Anda Telah Dijemput</h1>
+        <div class="divider"></div>
+
+        <p class="message">
+          Hai {{recipientName}},<br /><br />
+          {{inviterName}} telah menjemput anda menyertai
+          <span class="tournament">{{organizationName}}</span> di MY Chess Tour
+          sebagai {{roleLabel}}.
+        </p>
+
+        <div class="notice">
+          <p>
+            <strong>Apa yang anda akan lakukan:</strong> sebagai {{roleLabel}},
+            anda boleh {{roleSummary}}.
+          </p>
+          <p class="reason">
+            Buka jemputan untuk menerima atau menolaknya. Jika anda belum
+            mempunyai akaun MY Chess Tour, anda boleh menciptanya dengan alamat
+            e-mel ini terlebih dahulu. Jemputan ini tamat tempoh dalam 30 hari.
+          </p>
+        </div>
+
+        <a href="{{invitationUrl}}" class="cta-btn">Lihat Jemputan</a>
+
+        <p class="fallback">
+          Jika butang di atas tidak berfungsi, salin dan tampal<br />
+          pautan di bawah ke dalam pelayar anda:<br />
+          <a href="{{invitationUrl}}">{{invitationUrl}}</a>
+        </p>
+      </div>
+
+      <!-- Footer -->
+      <div class="footer">
+        <div class="footer-board">
+          <span></span><span></span><span></span><span></span> <span></span
+          ><span></span><span></span><span></span> <span></span><span></span
+          ><span></span><span></span> <span></span><span></span><span></span
+          ><span></span>
+        </div>
+        <p>
+          Anda menerima e-mel ini kerana {{inviterName}} menjemput anda ke
+          {{organizationName}} di <a href="{{siteUrl}}">mychesstour.com</a>.<br />
+          Jika anda tidak menjangkakan e-mel ini, anda boleh mengabaikannya.
+        </p>
+        <p style="margin-top: 8px">
+          Ada soalan? E-mel
+          <a href="mailto:support@mychesstour.com">support@mychesstour.com</a>.
+        </p>
+      </div>
+    </div>
+  </body>
+</html>

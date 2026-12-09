@@ -45,20 +45,27 @@ describe("generateCode", () => {
 
 describe("sendSignupVerificationCode", () => {
   it("stores and emails a code when not on cooldown", async () => {
-    await sendSignupVerificationCode("user@example.com");
+    await sendSignupVerificationCode("user@example.com", "en");
 
     expect(mockStartResendCooldown).toHaveBeenCalledWith("user@example.com");
     expect(mockStoreVerificationCode).toHaveBeenCalledOnce();
     expect(mockSendVerificationEmail).toHaveBeenCalledOnce();
     expect(mockClearResendCooldown).not.toHaveBeenCalled();
 
-    const [emailArg, codeArg] = mockSendVerificationEmail.mock.calls[0];
+    const [emailArg, codeArg, localeArg] =
+      mockSendVerificationEmail.mock.calls[0];
     expect(emailArg).toBe("user@example.com");
     expect(codeArg).toHaveLength(6);
+    expect(localeArg).toBe("en");
+  });
+
+  it("emails the code in the given language", async () => {
+    await sendSignupVerificationCode("user@example.com", "ms");
+    expect(mockSendVerificationEmail.mock.calls[0][2]).toBe("ms");
   });
 
   it("passes the same code to store and send", async () => {
-    await sendSignupVerificationCode("user@example.com");
+    await sendSignupVerificationCode("user@example.com", "en");
     expect(mockStoreVerificationCode.mock.calls[0][1]).toBe(
       mockSendVerificationEmail.mock.calls[0][1],
     );
@@ -67,7 +74,7 @@ describe("sendSignupVerificationCode", () => {
   it("is a no-op while on cooldown", async () => {
     mockStartResendCooldown.mockResolvedValue(900);
 
-    await sendSignupVerificationCode("user@example.com");
+    await sendSignupVerificationCode("user@example.com", "en");
 
     expect(mockStoreVerificationCode).not.toHaveBeenCalled();
     expect(mockSendVerificationEmail).not.toHaveBeenCalled();
@@ -77,7 +84,7 @@ describe("sendSignupVerificationCode", () => {
     mockStoreVerificationCode.mockRejectedValue(new Error("redis down"));
 
     await expect(
-      sendSignupVerificationCode("user@example.com"),
+      sendSignupVerificationCode("user@example.com", "en"),
     ).rejects.toThrow("redis down");
 
     expect(mockClearResendCooldown).toHaveBeenCalledWith("user@example.com");
@@ -88,7 +95,7 @@ describe("sendSignupVerificationCode", () => {
     mockSendVerificationEmail.mockRejectedValue(new Error("smtp down"));
 
     await expect(
-      sendSignupVerificationCode("user@example.com"),
+      sendSignupVerificationCode("user@example.com", "en"),
     ).rejects.toThrow("smtp down");
 
     expect(mockClearResendCooldown).toHaveBeenCalledWith("user@example.com");

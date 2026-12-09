@@ -48,7 +48,8 @@ shouldn't land there.
 - A URL from CHIP (a receipt, a checkout link) comes from a webhook or API
   body, so it becomes a link only if it's really `https`.
 
-**Templates are static HTML** in `src/services/email/templates`.
+**Templates are static HTML** in `src/services/email/templates/{en,ms}`
+(one folder per language, see #899).
 `templates.test.ts` reads each from disk to catch one cut short, a placeholder
 the template doesn't have (which silently drops what the caller passed), and
 any support address other than `SUPPORT_EMAIL`, which they can't import. The

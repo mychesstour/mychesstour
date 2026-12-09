@@ -18,7 +18,7 @@ export async function loadOrganizerRecipients(): Promise<
   const { data, error } = await supabaseAdmin
     .from("organization_memberships")
     .select(
-      "user:users!inner(email, first_name), roles!inner(name), organization:organizations!inner(id)",
+      "user:users!inner(email, first_name, locale), roles!inner(name), organization:organizations!inner(id)",
     )
     .in("roles.name", NOTIFY_ROLES)
     .eq("organization.approval_status", "approved")
@@ -30,7 +30,12 @@ export async function loadOrganizerRecipients(): Promise<
 
   const recipients = new Map<string, EmailRecipient>();
   for (const m of data ?? []) {
-    addRecipient(recipients, m.user?.email, m.user?.first_name?.trim() || null);
+    addRecipient(
+      recipients,
+      m.user?.email,
+      m.user?.first_name?.trim() || null,
+      m.user?.locale,
+    );
   }
   return recipients;
 }
@@ -66,13 +71,17 @@ export async function notifyCommissionChange(
   await sendToAll(
     recipients,
     (recipient) =>
-      sendCommissionChangeEmail(recipient.email, {
-        recipientName: recipient.name,
-        kind,
-        currentRate,
-        newRate: change.rate,
-        effectiveAt: change.effective_at,
-      }),
+      sendCommissionChangeEmail(
+        recipient.email,
+        {
+          recipientName: recipient.name,
+          kind,
+          currentRate,
+          newRate: change.rate,
+          effectiveAt: change.effective_at,
+        },
+        recipient.locale,
+      ),
     `commission change emails (${kind}, change ${change.id})`,
   );
 }

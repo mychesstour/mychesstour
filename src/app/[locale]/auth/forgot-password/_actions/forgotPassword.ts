@@ -5,7 +5,7 @@ import { validateForgotPasswordForm } from "@/services/auth/auth-validation";
 import { supabaseAdmin } from "@/services/supabase/admin";
 import { sendPasswordResetEmail } from "@/services/email/email";
 import { ForgotPasswordState } from "../types";
-import { localePath } from "@/i18n/server";
+import { currentLocale, localePath } from "@/i18n/server";
 
 export async function forgotPassword(
   _prevState: ForgotPasswordState,
@@ -41,7 +41,7 @@ export async function forgotPassword(
     const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
     const resetLink = `${siteUrl}/api/v1/auth/callback?${params.toString()}`;
     try {
-      await sendPasswordResetEmail(email, resetLink);
+      await sendPasswordResetEmail(email, resetLink, await currentLocale());
     } catch (sendError) {
       console.error("Failed to send password reset email:", sendError);
     }

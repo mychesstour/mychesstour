@@ -151,9 +151,9 @@ describe("POST /api/v1/organizations/:orgId/members/invite", () => {
         inviterId: USER_ID,
         email: "new@example.com",
         role: "admin",
+        inviterLocale: "en",
       });
-      const url = new URL(args.invitationUrl);
-      const token = url.pathname.replace("/en/invitations/", "");
+      const token = args.token;
       expect(token).toMatch(INVITATION_TOKEN_RE);
       expect(mockRpc.mock.calls[0][1].p_token_hash).toBe(hashInvitationToken(token));
     });

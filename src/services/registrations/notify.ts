@@ -6,6 +6,8 @@ import {
   nameForRecipient,
 } from "@/services/email/participant-recipients";
 import { formatCalendarDateRange, resolveTimeZone } from "@/lib/tournaments/datetime";
+import { translatorFor } from "@/i18n/translator";
+import type { Locale } from "@/i18n/locales";
 
 export async function notifyRegistrationConfirmed(registrationId: string): Promise<void> {
   try {
@@ -14,7 +16,7 @@ export async function notifyRegistrationConfirmed(registrationId: string): Promi
       .select(
         `status, user_id,
          tournament:tournaments(name, slug, start_date, end_date, timezone, venue_name, venue_state),
-         payment:payments!current_payment_id(gross_amount_cents, payer:users!user_id(email, first_name))`,
+         payment:payments!current_payment_id(gross_amount_cents, payer:users!user_id(email, first_name, locale))`,
       )
       .eq("id", registrationId)
       .single();
@@ -41,7 +43,12 @@ export async function notifyRegistrationConfirmed(registrationId: string): Promi
 
     const contacts = await loadParticipantRecipients(reg.user_id);
     if (!contacts) return;
-    addRecipient(contacts.recipients, reg.payment?.payer?.email, reg.payment?.payer?.first_name);
+    addRecipient(
+      contacts.recipients,
+      reg.payment?.payer?.email,
+      reg.payment?.payer?.first_name,
+      reg.payment?.payer?.locale,
+    );
     if (contacts.recipients.size === 0) {
       console.error(
         `Registration ${registrationId}: no player, guardian or payer address for the confirmation email`,
@@ -50,25 +57,27 @@ export async function notifyRegistrationConfirmed(registrationId: string): Promi
     }
 
     const t = reg.tournament;
-    const details = {
-      tournamentName: t.name ?? "your tournament",
+    const details = (locale: Locale) => ({
+      tournamentName:
+        t.name ?? translatorFor(locale)("Emails.tournamentFallback"),
       tournamentSlug: t.slug,
       tournamentDates: formatCalendarDateRange(
         t.start_date,
         t.end_date,
         resolveTimeZone(t.timezone),
+        locale,
       ),
       venue: [t.venue_name, t.venue_state].filter(Boolean).join(", "),
       feePaidCents: reg.payment?.gross_amount_cents ?? 0,
-    };
+    });
     await sendToAll(
       contacts.recipients,
       (r) =>
         sendRegistrationConfirmationEmail(r.email, {
-          ...details,
+          ...details(r.locale),
           recipientName: r.name,
           aboutPlayer: nameForRecipient(contacts, r),
-        }),
+        }, r.locale),
       `confirmation email(s) for registration ${registrationId}`,
     );
   } catch (err) {

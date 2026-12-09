@@ -1,4 +1,5 @@
 import { supabaseAdmin } from "@/services/supabase/admin";
+import { translatorFor } from "@/i18n/translator";
 import {
   type AdminPayoutAlert,
   sendAdminPayoutAlertEmail,
@@ -102,10 +103,10 @@ export async function notifyBeneficiaryNominated(
         sendBeneficiaryNominationEmail(r.email, {
           recipientName: r.name,
           nomineeOrgId,
-          nomineeName: nominee.name ?? "your organization",
-          organizerName: tournament.organizer?.name ?? "An organization",
-          tournamentName: tournament.name ?? "a tournament",
-        }),
+          nomineeName: nominee.name ?? translatorFor(r.locale)("Emails.organizationFallback"),
+          organizerName: tournament.organizer?.name ?? translatorFor(r.locale)("Emails.anOrganizationFallback"),
+          tournamentName: tournament.name ?? translatorFor(r.locale)("Emails.aTournamentFallback"),
+        }, r.locale),
       `nomination email(s) for tournament ${tournamentId}`,
     );
   } catch (err) {
@@ -144,11 +145,11 @@ export async function notifyPayoutReviewed(payoutId: string): Promise<void> {
       (r) =>
         sendPayoutReviewEmail(r.email, {
           recipientName: r.name,
-          tournamentName: payout.tournament?.name ?? "your tournament",
+          tournamentName: payout.tournament?.name ?? translatorFor(r.locale)("Emails.tournamentFallback"),
           amountCents: payout.amount_cents,
           approved: payout.approval === "approved",
           rejectionReason: payout.rejection_reason ?? undefined,
-        }),
+        }, r.locale),
       `payout review email(s) for payout ${payoutId}`,
     );
   } catch (err) {
@@ -195,10 +196,10 @@ export async function notifyNominationResponded(
           recipientName: r.name,
           organizerOrgId: tournament.organization_id,
           tournamentId,
-          nomineeName: nominee.name ?? "The nominated organization",
-          tournamentName: tournament.name ?? "your tournament",
+          nomineeName: nominee.name ?? translatorFor(r.locale)("Emails.nomineeFallback"),
+          tournamentName: tournament.name ?? translatorFor(r.locale)("Emails.tournamentFallback"),
           accepted,
-        }),
+        }, r.locale),
       `nomination response email(s) for tournament ${tournamentId}`,
     );
   } catch (err) {

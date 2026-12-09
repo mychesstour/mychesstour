@@ -76,7 +76,7 @@ describe("loadOrganizerRecipients", () => {
       [
         "select",
         [
-          "user:users!inner(email, first_name), roles!inner(name), organization:organizations!inner(id)",
+          "user:users!inner(email, first_name, locale), roles!inner(name), organization:organizations!inner(id)",
         ],
       ],
       ["in", ["roles.name", ["owner", "admin"]]],
@@ -98,8 +98,8 @@ describe("loadOrganizerRecipients", () => {
     };
     const recipients = await loadOrganizerRecipients();
     expect([...recipients.values()]).toEqual([
-      { email: "aina@org.test", name: "Aina" },
-      { email: "cara@org.test", name: "there" },
+      { email: "aina@org.test", name: "Aina", locale: "en" },
+      { email: "cara@org.test", name: "", locale: "en" },
     ]);
   });
 
@@ -116,16 +116,21 @@ describe("notifyCommissionChange", () => {
   it("emails every organizer the new rate, the rate before it and when it takes effect", async () => {
     await notifyCommissionChange(CHANGE, "scheduled");
     expect(mockSend).toHaveBeenCalledTimes(2);
-    expect(mockSend).toHaveBeenCalledWith("aina@org.test", {
-      recipientName: "Aina",
-      kind: "scheduled",
-      currentRate: 8,
-      newRate: 10,
-      effectiveAt: "2027-03-01T00:00:00+08:00",
-    });
+    expect(mockSend).toHaveBeenCalledWith(
+      "aina@org.test",
+      {
+        recipientName: "Aina",
+        kind: "scheduled",
+        currentRate: 8,
+        newRate: 10,
+        effectiveAt: "2027-03-01T00:00:00+08:00",
+      },
+      "en",
+    );
     expect(mockSend).toHaveBeenCalledWith(
       "bob@org.test",
       expect.objectContaining({ recipientName: "Bob" }),
+      "en",
     );
   });
 
@@ -150,6 +155,7 @@ describe("notifyCommissionChange", () => {
     expect(mockSend).toHaveBeenCalledWith(
       "aina@org.test",
       expect.objectContaining({ currentRate: 10, newRate: 10 }),
+      "en",
     );
   });
 
@@ -165,6 +171,7 @@ describe("notifyCommissionChange", () => {
         currentRate: 8,
         newRate: 10,
       }),
+      "en",
     );
   });
 

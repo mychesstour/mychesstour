@@ -2163,5 +2163,197 @@
     "awardAlreadyRejected": "MY Chess Tour telah menolak anugerah ini.",
     "awardAlreadyWithdrawn": "Anugerah ini telah ditarik balik.",
     "awardNotWithdrawable": "Anugerah ini tidak lagi boleh ditarik balik."
+  },
+  "Emails": {
+    "greetingFallback": "tuan/puan",
+    "free": "Percuma",
+    "cta": {
+      "viewReceipt": "Lihat Resit",
+      "viewPayouts": "Lihat Pembayaran",
+      "viewSettings": "Lihat Tetapan",
+      "addBankDetails": "Tambah Butiran Bank",
+      "uploadAgain": "Muat Naik Semula",
+      "contactSupport": "Hubungi Sokongan",
+      "handOver": "Serahkan Rekod",
+      "visitSite": "Lawati MY Chess Tour"
+    },
+    "verification": {
+      "subject": "Kod pengesahan MY Chess Tour anda"
+    },
+    "resetPassword": {
+      "subject": "Tetapkan semula kata laluan MY Chess Tour anda"
+    },
+    "tournamentCancellation": {
+      "lead": "{subject, select, self {Dukacita kami memaklumkan bahawa} other {Dukacita kami memaklumkan bahawa kejohanan yang disertai {player},}}",
+      "footerReason": "{subject, select, self {Anda menerima e-mel ini kerana anda telah mendaftar untuk} other {Anda menerima e-mel ini kerana {player} telah mendaftar untuk}}",
+      "subject": "{subject, select, self {{tournament} telah dibatalkan} other {{tournament}, yang disertai {player}, telah dibatalkan}}"
+    },
+    "cancellationReview": {
+      "subject": "{approved, select, yes {Permohonan pembatalan anda untuk {tournament} telah diluluskan} other {Permohonan pembatalan anda untuk {tournament} telah ditolak}}"
+    },
+    "bankVerification": {
+      "subject": "{verified, select, yes {Akaun pembayaran anda untuk {org} telah disahkan} other {Tindakan diperlukan: kami tidak dapat mengesahkan akaun pembayaran untuk {org}}}"
+    },
+    "payoutProcessed": {
+      "subject": "{early, select, yes {Pembayaran awal anda untuk {tournament} telah dihantar} other {Pembayaran anda untuk {tournament} telah dihantar}}"
+    },
+    "payoutFailed": {
+      "subject": "Tindakan diperlukan: pembayaran anda untuk {tournament} gagal"
+    },
+    "prize": {
+      "footerReason": "{subject, select, self {Anda menerima e-mel ini kerana anda memenangi hadiah dalam sebuah kejohanan} other {Anda menerima e-mel ini kerana {player} memenangi hadiah dalam sebuah kejohanan}}"
+    },
+    "prizeAwarded": {
+      "lead": "{subject, select, self {Tahniah! Anda telah dianugerahkan} other {Tahniah! {player} telah dianugerahkan}}",
+      "subjectPlayer": "{player} telah dianugerahkan hadiah di {tournament}",
+      "subjectNeedsBank": "Tindakan diperlukan: tambah butiran bank anda untuk menerima hadiah daripada {tournament}",
+      "subjectSelf": "Anda telah dianugerahkan hadiah di {tournament}",
+      "bankGuardianRejected": "Hadiah pemain bawah umur dibayar ke akaun penjaganya, dan akaun anda tidak dapat disahkan. Sila semak butiran bank anda dalam Tetapan supaya kami boleh menghantar hadiah {player}.",
+      "bankGuardianAccount": "Sebagai penjaga {player}, ia akan dihantar ke akaun anda yang berakhir dengan {last4}.",
+      "bankGuardianMissing": "Hadiah pemain bawah umur dibayar ke akaun penjaganya. Sila tambah butiran bank anda dalam Tetapan supaya kami boleh menghantar hadiah {player}.",
+      "bankOtherAccount": "Ia akan dihantar ke akaun yang berakhir dengan {last4}.",
+      "bankOtherMissing": "Kami akan menghubungi anda tentang ke mana hadiah perlu dihantar.",
+      "bankSelfRejected": "Akaun bank anda tidak dapat disahkan. Sila semak butiran bank anda dalam Tetapan supaya kami boleh menghantar hadiah anda.",
+      "bankSelfAccount": "Ia akan dihantar ke akaun anda yang berakhir dengan {last4}.",
+      "bankSelfMissing": "Sila tambah butiran bank anda dalam Tetapan supaya kami boleh menghantar hadiah anda."
+    },
+    "prizePaid": {
+      "lead": "{subject, select, self {Hadiah anda untuk} other {Hadiah {player} untuk}}",
+      "subject": "{subject, select, self {Hadiah anda daripada {tournament} telah dihantar} other {Hadiah {player} daripada {tournament} telah dihantar}}"
+    },
+    "prizeFundingRequest": {
+      "subject": "Bayaran dana hadiah untuk {tournament}"
+    },
+    "tournamentListed": {
+      "subject": "{tournament} kini dibuka untuk pendaftaran"
+    },
+    "winnersReminder": {
+      "headlineFirst": "Masukkan Pemenang Anda",
+      "headlineSecond": "Pemenang Anda Masih Belum Dimasukkan",
+      "introFirst": "Masukkan pemenangnya berdasarkan keputusan akhir pengadil di halaman pengurusan kejohanan, supaya ia direkodkan.",
+      "introSecond": "Pemenangnya masih belum dimasukkan. Masukkannya berdasarkan keputusan akhir pengadil di halaman pengurusan kejohanan.",
+      "noticeLabelPrize": "Wang hadiah sedang menunggu:",
+      "noticeLabelFinal": "Keputusan menjadi muktamad:",
+      "noticePrize": "MY Chess Tour hanya boleh menyemak dan membayar wang hadiah pemenang selepas anda memasukkan mereka. Anda boleh membetulkan keputusan sehingga {date}.",
+      "noticeFinal": "Anda boleh membetulkan keputusan sehingga {date}. Selepas itu ia muktamad.",
+      "subject": "{stage, select, first {Masukkan pemenang {tournament}} other {Peringatan: masukkan pemenang {tournament}}}"
+    },
+    "payoutReview": {
+      "subject": "{approved, select, yes {Permohonan pembayaran awal anda untuk {tournament} telah diluluskan} other {Permohonan pembayaran awal anda untuk {tournament} telah ditolak}}"
+    },
+    "beneficiaryNomination": {
+      "subject": "{organizer} telah mencalonkan {nominee} untuk menerima pembayaran kejohanan"
+    },
+    "applicationReview": {
+      "subject": "{approved, select, yes {{org} telah diluluskan di MY Chess Tour} other {Permohonan anda untuk {org} telah ditolak}}"
+    },
+    "memberRole": {
+      "adminLabel": "pentadbir",
+      "adminSummary": "mencipta dan menyunting kejohanan, melihat pendaftaran dan pembayaran, menguruskan bayaran balik dan menjemput ahli baharu",
+      "memberLabel": "ahli",
+      "memberSummary": "melihat kejohanan dan pendaftaran organisasi"
+    },
+    "memberInvitation": {
+      "subject": "{inviter} menjemput anda menyertai {org} di MY Chess Tour"
+    },
+    "invitationResponse": {
+      "subject": "{accepted, select, yes {{invitee} telah menyertai {org}} other {{invitee} menolak jemputan anda ke {org}}}"
+    },
+    "helperInvitation": {
+      "subject": "{player} meminta anda membantunya di MY Chess Tour"
+    },
+    "accountClaim": {
+      "subject": "{guardian} sedang menyerahkan rekod MY Chess Tour anda kepada anda"
+    },
+    "ageOut": {
+      "guardian": {
+        "waysForward": "Serahkan rekod {player} kepadanya supaya dia boleh log masuk ke rekod itu sendiri. Jika {player} mahu anda terus membantu, dia boleh menjemput anda semula sebagai pembantu dari akaunnya sendiri selepas dia memilikinya.",
+        "footerReason": "Anda menerima e-mel ini kerana anda menjaga rekod pemain {player}",
+        "upcoming": {
+          "subject": "{player} berumur 18 tahun pada {turns18On}: serahkan rekod MY Chess Tour mereka",
+          "headline": "{player} Akan Berumur 18 Tahun",
+          "message": "{player} berumur 18 tahun pada {turns18On}. Kuasa ibu bapa atau penjaga ke atas rekod pemain tamat pada umur 18 tahun, jadi tiba masanya untuk memutuskan apa yang berlaku kepada rekod itu.",
+          "noticeReason": "Mulai {turns18On} anda hanya boleh melihat rekod {player} dan menyerahkannya: tiada pendaftaran atau pembayaran baharu. Akses anda tamat pada {accessEndsOn} melainkan penyerahan sedang berjalan."
+        },
+        "turned18": {
+          "subject": "{player} telah berumur 18 tahun: serahkan rekod MY Chess Tour mereka",
+          "headline": "{player} Telah Berumur 18 Tahun",
+          "message": "{player} berumur 18 tahun pada {turns18On}. Anda kini hanya boleh melihat rekodnya dan menyerahkannya: pendaftaran dan pembayaran baharu untuknya telah ditutup.",
+          "noticeReason": "Akses anda ke rekod {player} tamat pada {accessEndsOn} melainkan penyerahan sedang berjalan."
+        },
+        "ended": {
+          "subject": "Akses anda ke rekod MY Chess Tour {player} telah tamat",
+          "headline": "Akses Anda Telah Tamat",
+          "message": "{player} berumur 18 tahun pada {turns18On} dan tempoh untuk menyerahkan rekodnya telah berlalu, jadi anda tidak lagi menguruskannya. Pendaftaran dan sejarahnya kekal dalam rekod.",
+          "noticeMain": "Jika {player} mahu mengambil alih rekod itu, atau mahukan bantuan anda, dia boleh menghubungi {email}.",
+          "noticeReason": "Pembayaran yang anda buat kekal milik anda.",
+          "footerReason": "Anda menerima e-mel ini kerana anda pernah menjaga rekod pemain {player}"
+        }
+      },
+      "player": {
+        "footerReason": "Anda menerima e-mel ini kerana alamat ini ialah alamat hubungan untuk rekod pemain anda",
+        "ended": {
+          "subject": "{guardian} tidak lagi menguruskan rekod MY Chess Tour anda",
+          "headline": "Rekod Anda Sedia untuk Diambil Alih",
+          "message": "Anda berumur 18 tahun pada {turns18On}, jadi {guardian} tidak lagi menguruskan rekod pemain MY Chess Tour anda.",
+          "noticeMain": "Untuk mengambil alih dan log masuk sendiri, hubungi {email}. Pendaftaran, keputusan dan profil anda masih ada."
+        },
+        "noticeReasonEnded": "Jika anda mahu {guardian} terus membantu, anda boleh menjemputnya sebagai pembantu selepas anda memiliki rekod itu.",
+        "handover": {
+          "subject": "{stage, select, upcoming {Anda berumur 18 tahun pada {turns18On}: ambil alih rekod MY Chess Tour anda} other {Anda telah berumur 18 tahun: ambil alih rekod MY Chess Tour anda}}",
+          "headline": "Ambil Alih Rekod Pemain Anda",
+          "message": "{guardian} telah menjaga rekod pemain MY Chess Tour anda. {stage, select, upcoming {Anda berumur 18 tahun pada {turns18On}} other {Anda telah berumur 18 tahun pada {turns18On}}}, jadi tiba masanya untuk anda mengambil alihnya.",
+          "noticeMain": "Minta {guardian} menyerahkan rekod itu kepada anda. Anda akan menerima pautan untuk menetapkan kata laluan, dan pendaftaran, keputusan serta profil anda dikekalkan.",
+          "noticeReason": "Jika anda mahu {guardian} terus membantu, anda boleh menjemputnya sebagai pembantu selepas rekod itu milik anda."
+        }
+      }
+    },
+    "oku": {
+      "lead": "{verified, select, yes {{subject, select, self {Kami telah menyemak kad OKU yang anda muat naik, dan status OKU anda kini disahkan.} other {Kami telah menyemak kad OKU {player}, dan status OKUnya kini disahkan.}}} other {{subject, select, self {Kami tidak dapat mengesahkan kad OKU yang anda muat naik.} other {Kami tidak dapat mengesahkan kad OKU {player}.}}}}",
+      "retrySelf": "Anda boleh memuat naik salinan baharu kad anda dari tetapan dan kami akan menyemaknya semula.",
+      "retryEmail": "Untuk menghantar salinan baharu kad {subject, select, self {anda} other {{player}}}, e-mel {email} dan kami akan menyemaknya semula.",
+      "footerReason": "{subject, select, self {Anda menerima e-mel ini kerana anda telah menghantar kad OKU untuk pengesahan} other {Anda menerima e-mel ini kerana kad OKU untuk {player} telah dihantar untuk pengesahan}}",
+      "subject": "{verified, select, yes {{subject, select, self {Status OKU anda telah disahkan} other {Status OKU {player} telah disahkan}}} other {{subject, select, self {Kami tidak dapat mengesahkan kad OKU anda} other {Kami tidak dapat mengesahkan kad OKU {player}}}}}"
+    },
+    "registration": {
+      "lead": "{subject, select, self {Anda telah berdaftar untuk} other {{player} telah berdaftar untuk}}",
+      "footerReason": "{subject, select, self {Anda menerima e-mel ini kerana anda telah mendaftar untuk sebuah kejohanan} other {Anda menerima e-mel ini kerana anda menguruskan penyertaan {player}}}",
+      "subject": "{subject, select, self {Anda telah berdaftar untuk {tournament}} other {{player} telah berdaftar untuk {tournament}}}"
+    },
+    "refund": {
+      "lead": "{completed, select, yes {{subject, select, self {Bayaran balik anda untuk} other {Bayaran balik bagi penyertaan {player} ke}}} other {{subject, select, self {Kami cuba membayar balik {amount} untuk} other {Kami cuba membayar balik {amount} bagi penyertaan {player} ke}}}}",
+      "footerReason": "{subject, select, self {Anda menerima e-mel ini kerana anda telah mendaftar untuk} other {Anda menerima e-mel ini kerana anda telah membayar penyertaan {player} ke}}",
+      "subject": "{completed, select, yes {{subject, select, self {Bayaran balik anda untuk {tournament} sedang diproses} other {Bayaran balik bagi penyertaan {player} ke {tournament} sedang diproses}}} other {{subject, select, self {Tindakan diperlukan: bayaran balik anda untuk {tournament} tidak berjaya} other {Tindakan diperlukan: bayaran balik bagi penyertaan {player} ke {tournament} tidak berjaya}}}}"
+    },
+    "nominationResponse": {
+      "subject": "{accepted, select, yes {{nominee} menerima pencalonan pembayaran untuk {tournament}} other {{nominee} menolak pencalonan pembayaran untuk {tournament}}}"
+    },
+    "commission": {
+      "headlineIncrease": "Kenaikan Komisen Platform",
+      "headlineReduction": "Pengurangan Komisen Platform",
+      "noticeIncrease": "Ini ialah notis 4 minggu bagi kenaikan seperti yang dijanjikan dalam Perjanjian Penganjur.",
+      "noticeReduction": "Pengurangan boleh berkuat kuasa serta-merta, jadi ia tidak memerlukan notis.",
+      "malaysiaTime": "{when} waktu Malaysia",
+      "subjectCancelled": "Perubahan komisen kepada {rate} telah dibatalkan",
+      "subjectScheduled": "Komisen MY Chess Tour akan berubah kepada {rate} mulai {date}"
+    },
+    "playerFallback": "Seorang pemain MY Chess Tour",
+    "teammateFallback": "Seorang rakan sepasukan",
+    "dependentFallback": "Tanggungan anda",
+    "guardianFallback": "Penjaga anda",
+    "paymentMethod": {
+      "fpx": "perbankan dalam talian FPX",
+      "fpxBusiness": "perbankan perniagaan FPX",
+      "crypto": "mata wang kripto",
+      "card": "{card, select, mastercard {Mastercard anda} maestro {kad Maestro anda} other {kad Visa anda}}",
+      "fallback": "kaedah pembayaran asal anda"
+    },
+    "organizerFallback": "Penganjur",
+    "tournamentFallback": "kejohanan anda",
+    "organizationFallback": "organisasi anda",
+    "anOrganizationFallback": "Sebuah organisasi",
+    "aTournamentFallback": "sebuah kejohanan",
+    "nomineeFallback": "Organisasi yang dicalonkan",
+    "yourPlayerFallback": "pemain anda"
   }
 }

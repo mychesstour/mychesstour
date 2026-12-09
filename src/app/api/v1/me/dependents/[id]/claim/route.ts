@@ -20,7 +20,7 @@ import {
   accountClaimErrorResponse,
   accountClaimUrl,
 } from "@/services/guardianship/account-claims";
-import { errorText, withRequestLocale } from "@/i18n/api-locale";
+import { apiLocale, errorText, withRequestLocale } from "@/i18n/api-locale";
 
 type RouteContext = { params: Promise<{ id: string }> };
 
@@ -123,11 +123,15 @@ async function handlePost(
 
   let emailSent = true;
   try {
-    await sendAccountClaimEmail(claim.email, {
-      playerName: dependent.first_name,
-      guardianName: await guardianName(guardianId),
-      claimUrl: accountClaimUrl(token),
-    });
+    await sendAccountClaimEmail(
+      claim.email,
+      {
+        playerName: dependent.first_name,
+        guardianName: await guardianName(guardianId),
+        claimUrl: accountClaimUrl(token, apiLocale()),
+      },
+      apiLocale(),
+    );
   } catch (err) {
     emailSent = false;
     console.error(`${label}: handover email failed`, err);

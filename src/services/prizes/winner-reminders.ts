@@ -4,6 +4,8 @@ import { loadOrganizationRecipients } from "@/services/payouts/recipients";
 import { addCalendarDays } from "@/lib/tournaments/datetime";
 import { RESULTS_CORRECTION_DAYS } from "@/lib/tournaments/winners";
 import { pageUrl } from "@/i18n/urls";
+import { translatorFor } from "@/i18n/translator";
+import type { Locale } from "@/i18n/locales";
 
 const SECOND_REMINDER_AFTER_DAYS = 7;
 
@@ -13,9 +15,14 @@ export interface WinnerReminderStats {
   failed: number;
 }
 
-function winnersUrl(organizationId: string, tournamentId: string) {
+function winnersUrl(
+  organizationId: string,
+  tournamentId: string,
+  locale: Locale,
+) {
   return pageUrl(
     `/my/organizations/${organizationId}/tournaments/${tournamentId}#winners`,
+    locale,
   );
 }
 
@@ -62,16 +69,26 @@ export async function sendWinnerReminders(): Promise<WinnerReminderStats> {
     }
     for (const recipient of recipients.values()) {
       sends.push(
-        sendWinnersReminderEmail(recipient.email, {
-          recipientName: recipient.name,
-          orgName: orgNames.get(row.organization_id) ?? "your organization",
-          tournamentName: row.name,
-          endDate: row.end_date,
-          finalAfter: addCalendarDays(row.end_date, RESULTS_CORRECTION_DAYS),
-          stage: row.stage,
-          platformPrizes: row.distribution === "platform",
-          manageUrl: winnersUrl(row.organization_id, row.tournament_id),
-        }),
+        sendWinnersReminderEmail(
+          recipient.email,
+          {
+            recipientName: recipient.name,
+            orgName:
+              orgNames.get(row.organization_id) ??
+              translatorFor(recipient.locale)("Emails.organizationFallback"),
+            tournamentName: row.name,
+            endDate: row.end_date,
+            finalAfter: addCalendarDays(row.end_date, RESULTS_CORRECTION_DAYS),
+            stage: row.stage,
+            platformPrizes: row.distribution === "platform",
+            manageUrl: winnersUrl(
+              row.organization_id,
+              row.tournament_id,
+              recipient.locale,
+            ),
+          },
+          recipient.locale,
+        ),
       );
     }
   }

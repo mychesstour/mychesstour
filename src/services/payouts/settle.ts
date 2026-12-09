@@ -1,4 +1,6 @@
 import { supabaseAdmin } from "@/services/supabase/admin";
+import { translatorFor } from "@/i18n/translator";
+import type { Locale } from "@/i18n/locales";
 import {
   sendPayoutFailedEmail,
   sendPayoutProcessedEmail,
@@ -107,7 +109,8 @@ async function notifyPayoutSettled(payoutId: string): Promise<void> {
     ...new Set([payout.organization_id, payout.recipient_organization_id]),
   ]);
 
-  const tournamentName = payout.tournament?.name ?? "your tournament";
+  const tournamentName = (locale: Locale) =>
+    payout.tournament?.name ?? translatorFor(locale)("Emails.tournamentFallback");
   const paid = payout.status === "paid";
   const accountLast4 = payout.bank?.account_number.slice(-4) ?? "";
 
@@ -117,18 +120,18 @@ async function notifyPayoutSettled(payoutId: string): Promise<void> {
       paid
         ? sendPayoutProcessedEmail(r.email, {
             recipientName: r.name,
-            tournamentName,
+            tournamentName: tournamentName(r.locale),
             amountCents: payout.settled_amount_cents ?? payout.amount_cents,
             accountLast4,
             receiptUrl: payout.chip_receipt_url,
             early: payout.kind === "early",
-          })
+          }, r.locale)
         : sendPayoutFailedEmail(r.email, {
             recipientName: r.name,
-            tournamentName,
+            tournamentName: tournamentName(r.locale),
             amountCents: payout.amount_cents,
-            failureReason: describePayoutFailure(payout.failure_reason),
-          }),
+            failureReason: describePayoutFailure(payout.failure_reason, r.locale),
+          }, r.locale),
     `payout email(s) for payout ${payoutId}`,
   );
 }

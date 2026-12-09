@@ -258,7 +258,12 @@ describe("loadHelpersOverview", () => {
 
 describe("helperInvitationUrl", () => {
   it("points at the public invitation page", () => {
-    expect(helperInvitationUrl("tok")).toMatch(/\/helper-invitations\/tok$/);
+    expect(helperInvitationUrl("tok", "en")).toMatch(
+      /\/en\/helper-invitations\/tok$/,
+    );
+    expect(helperInvitationUrl("tok", "ms")).toMatch(
+      /\/ms\/helper-invitations\/tok$/,
+    );
   });
 });
 

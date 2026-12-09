@@ -44,7 +44,7 @@ export async function notifyOkuReviewed(userId: string): Promise<void> {
           rejectionReason: profile.oku_rejection_reason ?? undefined,
           aboutPlayer: nameForRecipient(contacts, r),
           canActInSettings: canActInSettings(contacts, r),
-        }),
+        }, r.locale),
       `OKU review email(s) for user ${userId}`,
     );
   } catch (err) {

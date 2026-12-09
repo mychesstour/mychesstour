@@ -3,8 +3,18 @@
 import { useLocale, useTranslations } from "next-intl";
 import { getPathname, Link, usePathname } from "@/i18n/navigation";
 import { LOCALES, LOCALE_NAMES, type Locale } from "@/i18n/locales";
+import { useAuthStore } from "@/stores/auth-store";
 
 const SHORT_NAMES: Readonly<Record<Locale, string>> = { en: "EN", ms: "BM" };
+
+function saveLocale(locale: Locale) {
+  void fetch("/api/v1/me/locale", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ locale }),
+    keepalive: true,
+  }).catch(() => undefined);
+}
 
 export function LanguageSwitcher({
   variant = "full",
@@ -16,8 +26,10 @@ export function LanguageSwitcher({
   const t = useTranslations("LanguageSwitcher");
   const current = useLocale();
   const pathname = usePathname();
+  const signedIn = useAuthStore((s) => s.user !== null);
 
-  function keepQuery(event: React.MouseEvent, locale: Locale) {
+  function switchTo(event: React.MouseEvent, locale: Locale) {
+    if (signedIn) saveLocale(locale);
     const { search, hash } = window.location;
     if (!search && !hash) return;
     event.preventDefault();
@@ -58,7 +70,7 @@ export function LanguageSwitcher({
               lang={locale}
               hrefLang={locale}
               title={LOCALE_NAMES[locale]}
-              onClick={(event) => keepQuery(event, locale)}
+              onClick={(event) => switchTo(event, locale)}
               className="footer-link font-lato text-sm"
             >
               {variant === "compact"

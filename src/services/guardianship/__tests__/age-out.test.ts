@@ -151,6 +151,7 @@ describe("runGuardianshipAgeOuts", () => {
         turns18On: "1 Oct 2026",
         accessEndsOn: "31 Oct 2026",
       }),
+      "en",
     );
     expect(mockSend).toHaveBeenCalledWith(
       "sara@test.local",
@@ -159,6 +160,7 @@ describe("runGuardianshipAgeOuts", () => {
         stage: "upcoming",
         guardianName: "Gwen Guardian",
       }),
+      "en",
     );
   });
 

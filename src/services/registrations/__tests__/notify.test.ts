@@ -53,10 +53,10 @@ function contacts(
   participantCanSignIn = true,
 ): ParticipantRecipients {
   const recipients = new Map(
-    [...guardians, ...own].map(([email, name]) => [email.toLowerCase(), { email, name }]),
+    [...guardians, ...own].map(([email, name]) => [email.toLowerCase(), { email, name, locale: "en" as const }]),
   );
   return {
-    participantName,
+    participant: { first_name: participantName, last_name: null },
     participantCanSignIn,
     recipients,
     participantAddresses: new Set(own.map(([email]) => email.toLowerCase())),
@@ -114,7 +114,7 @@ describe("notifyRegistrationConfirmed", () => {
       tournamentDates: "10 Aug – 12 Aug 2026 (MYT)",
       venue: "Dewan Besar, Selangor",
       feePaidCents: 5500,
-    });
+    }, "en");
   });
 
   it("emails a dependent's guardians, naming the dependent (#716)", async () => {
@@ -135,11 +135,11 @@ describe("notifyRegistrationConfirmed", () => {
     expect(mockConfirm).toHaveBeenCalledTimes(2);
     expect(mockConfirm).toHaveBeenCalledWith(
       "mum@example.com",
-      expect.objectContaining({ recipientName: "Siti", aboutPlayer: "Aina Rahman" }),
+      expect.objectContaining({ recipientName: "Siti", aboutPlayer: "Aina Rahman" }), "en",
     );
     expect(mockConfirm).toHaveBeenCalledWith(
       "dad@example.com",
-      expect.objectContaining({ recipientName: "Rahman", aboutPlayer: "Aina Rahman" }),
+      expect.objectContaining({ recipientName: "Rahman", aboutPlayer: "Aina Rahman" }), "en",
     );
   });
 
@@ -157,11 +157,11 @@ describe("notifyRegistrationConfirmed", () => {
 
     expect(mockConfirm).toHaveBeenCalledWith(
       "badrul@example.com",
-      expect.objectContaining({ recipientName: "Badrul", aboutPlayer: null }),
+      expect.objectContaining({ recipientName: "Badrul", aboutPlayer: null }), "en",
     );
     expect(mockConfirm).toHaveBeenCalledWith(
       "carer@example.com",
-      expect.objectContaining({ aboutPlayer: "Badrul Hisham" }),
+      expect.objectContaining({ aboutPlayer: "Badrul Hisham" }), "en",
     );
   });
 
@@ -177,7 +177,7 @@ describe("notifyRegistrationConfirmed", () => {
 
     expect(mockConfirm).toHaveBeenCalledWith(
       "Former@Example.com",
-      expect.objectContaining({ recipientName: "Fiona", aboutPlayer: "Aina Rahman" }),
+      expect.objectContaining({ recipientName: "Fiona", aboutPlayer: "Aina Rahman" }), "en",
     );
   });
 
@@ -197,7 +197,7 @@ describe("notifyRegistrationConfirmed", () => {
 
     expect(mockConfirm).toHaveBeenCalledWith(
       "farid@example.com",
-      expect.objectContaining({ tournamentDates: "5 Sept 2026 (ICT)", venue: "Hall" }),
+      expect.objectContaining({ tournamentDates: "5 Sept 2026 (ICT)", venue: "Hall" }), "en",
     );
   });
 
@@ -206,7 +206,7 @@ describe("notifyRegistrationConfirmed", () => {
     await notifyRegistrationConfirmed(REG);
     expect(mockConfirm).toHaveBeenCalledWith(
       "farid@example.com",
-      expect.objectContaining({ feePaidCents: 0 }),
+      expect.objectContaining({ feePaidCents: 0 }), "en",
     );
   });
 

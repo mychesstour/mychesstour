@@ -68,6 +68,31 @@ beforeEach(() => {
 });
 
 describe("notifyRefundSettlement", () => {
+  it("writes to the payer in their saved language", async () => {
+    givenRefund({
+      registration: {
+        user_id: "farid-id",
+        participant: { first_name: "Farid", last_name: "Hamzah" },
+        tournament: null,
+        payment: {
+          payment_method: "visa",
+          user_id: "farid-id",
+          payer: { email: "farid@example.com", first_name: "Farid", locale: "ms" },
+        },
+      },
+    });
+    await notifyRefundSettlement(REFUND, { newly_settled: true });
+
+    expect(mockSendOutcome).toHaveBeenCalledWith(
+      "farid@example.com",
+      expect.objectContaining({
+        tournamentName: "kejohanan anda",
+        paymentMethod: "kad Visa anda",
+      }),
+      "ms",
+    );
+  });
+
   it("emails a completed refund when this call settled it", async () => {
     givenRefund();
     await notifyRefundSettlement(REFUND, { newly_settled: true, newly_failed: false });
@@ -79,7 +104,7 @@ describe("notifyRefundSettlement", () => {
       amountCents: 11000,
       paymentMethod: "GrabPay",
       completed: true,
-    });
+    }, "en");
   });
 
   it("emails a guardian who paid, naming the dependent (#716)", async () => {
@@ -100,7 +125,7 @@ describe("notifyRefundSettlement", () => {
     expect(mockSendOutcome).toHaveBeenCalledTimes(1);
     expect(mockSendOutcome).toHaveBeenCalledWith(
       "mum@example.com",
-      expect.objectContaining({ recipientName: "Siti", aboutPlayer: "Aina Rahman" }),
+      expect.objectContaining({ recipientName: "Siti", aboutPlayer: "Aina Rahman" }), "en",
     );
   });
 
@@ -111,7 +136,7 @@ describe("notifyRefundSettlement", () => {
     const builder = mockFrom.mock.results[0].value as { select: ReturnType<typeof vi.fn> };
     const columns = (builder.select.mock.calls[0][0] as string).replace(/\s+/g, " ");
     expect(columns).toContain(
-      "payment:payments!current_payment_id( payment_method, user_id, payer:users!user_id(email, first_name) )",
+      "payment:payments!current_payment_id( payment_method, user_id, payer:users!user_id(email, first_name, locale) )",
     );
     expect(columns).not.toMatch(/registrations!registration_id\( user:/);
   });
@@ -122,7 +147,7 @@ describe("notifyRefundSettlement", () => {
 
     expect(mockSendOutcome).toHaveBeenCalledWith(
       "farid@example.com",
-      expect.objectContaining({ completed: false }),
+      expect.objectContaining({ completed: false }), "en",
     );
   });
 
@@ -154,13 +179,13 @@ describe("notifyRefundSettlement", () => {
     await notifyRefundSettlement(REFUND, { newly_settled: true });
 
     expect(mockSendOutcome).toHaveBeenCalledWith("farid@example.com", {
-      recipientName: "Player",
+      recipientName: "",
       aboutPlayer: null,
       tournamentName: "your tournament",
       amountCents: 11000,
       paymentMethod: "your original payment method",
       completed: true,
-    });
+    }, "en");
   });
 
   it("sends nothing when the payer has no address", async () => {

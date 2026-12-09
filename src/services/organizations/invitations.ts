@@ -1,3 +1,4 @@
+import type { Locale } from "@/i18n/locales";
 import { createHash, randomBytes } from "crypto";
 import { supabaseAdmin } from "@/services/supabase/admin";
 import type { MemberInvitationRole } from "@/services/email/email";
@@ -13,8 +14,8 @@ export function hashInvitationToken(token: string): string {
   return createHash("sha256").update(token).digest("hex");
 }
 
-export function invitationUrl(token: string): string {
-  return pageUrl(`/invitations/${token}`);
+export function invitationUrl(token: string, locale: Locale): string {
+  return pageUrl(`/invitations/${token}`, locale);
 }
 
 export type InvitationState =

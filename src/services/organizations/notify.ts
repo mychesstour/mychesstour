@@ -8,9 +8,12 @@ import {
 import {
   addRecipient,
   type EmailRecipient,
+  recipientLocale,
   sendToAll,
 } from "@/services/email/recipients";
-import { personName } from "./invitations";
+import { invitationUrl, personName } from "./invitations";
+import { translatorFor } from "@/i18n/translator";
+import type { Locale } from "@/i18n/locales";
 
 export async function notifyApplicationReviewed(orgId: string): Promise<void> {
   try {
@@ -18,7 +21,7 @@ export async function notifyApplicationReviewed(orgId: string): Promise<void> {
       .from("organizations")
       .select(
         `id, name, email, approval_status, rejection_reason,
-         applicant:users!created_by(email, first_name)`,
+         applicant:users!created_by(email, first_name, locale)`,
       )
       .eq("id", orgId)
       .single();
@@ -39,8 +42,14 @@ export async function notifyApplicationReviewed(orgId: string): Promise<void> {
 
     const approved = org.approval_status === "approved";
     const recipients = new Map<string, EmailRecipient>();
-    addRecipient(recipients, org.applicant?.email, org.applicant?.first_name);
-    if (approved) addRecipient(recipients, org.email, org.name);
+    const applicantLocale = org.applicant?.locale;
+    addRecipient(
+      recipients,
+      org.applicant?.email,
+      org.applicant?.first_name,
+      applicantLocale,
+    );
+    if (approved) addRecipient(recipients, org.email, org.name, applicantLocale);
     if (recipients.size === 0) {
       console.error(`Organization ${orgId}: no address to send the review email to`);
       return;
@@ -49,13 +58,17 @@ export async function notifyApplicationReviewed(orgId: string): Promise<void> {
     await sendToAll(
       recipients,
       (r) =>
-        sendOrganizerApplicationReviewEmail(r.email, {
-          recipientName: r.name,
-          organizationName: org.name ?? "your organization",
-          orgId: org.id,
-          approved,
-          rejectionReason: org.rejection_reason ?? undefined,
-        }),
+        sendOrganizerApplicationReviewEmail(
+          r.email,
+          {
+            recipientName: r.name,
+            organizationName: org.name ?? "",
+            orgId: org.id,
+            approved,
+            rejectionReason: org.rejection_reason ?? undefined,
+          },
+          r.locale,
+        ),
       `application review email(s) for organization ${orgId}`,
     );
   } catch (err) {
@@ -71,9 +84,10 @@ export async function notifyMemberInvited(params: {
   inviterId: string;
   email: string;
   role: MemberInvitationRole;
-  invitationUrl: string;
+  token: string;
+  inviterLocale: Locale;
 }): Promise<boolean> {
-  const { orgId, inviterId, email, role, invitationUrl } = params;
+  const { orgId, inviterId, email, role, token, inviterLocale } = params;
   try {
     const [
       { data: org, error: orgError },
@@ -88,7 +102,7 @@ export async function notifyMemberInvited(params: {
         .maybeSingle(),
       supabaseAdmin
         .from("users")
-        .select("first_name")
+        .select("first_name, locale")
         .eq("email", email)
         .is("deleted_at", null)
         .maybeSingle(),
@@ -102,18 +116,23 @@ export async function notifyMemberInvited(params: {
       return false;
     }
 
-    await sendMemberInvitationEmail(email, {
-      recipientName:
-        (recipient as { first_name: string | null } | null)?.first_name?.trim() ||
-        "there",
-      inviterName:
-        personName(
-          inviter as { first_name: string | null; last_name: string | null } | null,
-        ) ?? "A teammate",
-      organizationName: (org as { name: string }).name,
-      role,
-      invitationUrl,
-    });
+    const locale = recipient
+      ? recipientLocale(recipient.locale)
+      : inviterLocale;
+    await sendMemberInvitationEmail(
+      email,
+      {
+        recipientName: recipient?.first_name?.trim() ?? "",
+        inviterName:
+          personName(
+            inviter as { first_name: string | null; last_name: string | null } | null,
+          ) ?? translatorFor(locale)("Emails.teammateFallback"),
+        organizationName: (org as { name: string }).name,
+        role,
+        invitationUrl: invitationUrl(token, locale),
+      },
+      locale,
+    );
     return true;
   } catch (err) {
     console.error(
@@ -132,7 +151,7 @@ export async function notifyInvitationResponded(invitationId: string): Promise<v
         `id, email, status, organization_id,
          roles(name),
          organizations(name),
-         inviter:users!invited_by(email, first_name, deleted_at),
+         inviter:users!invited_by(email, first_name, deleted_at, locale),
          responder:users!responded_by(first_name, last_name)`,
       )
       .eq("id", invitationId)
@@ -154,15 +173,19 @@ export async function notifyInvitationResponded(invitationId: string): Promise<v
     }
     if (!inv.inviter?.email || inv.inviter.deleted_at) return;
 
-    await sendInvitationResponseEmail(inv.inviter.email, {
-      recipientName: inv.inviter.first_name?.trim() || "there",
-      inviteeName: personName(inv.responder) ?? inv.email,
-      inviteeEmail: inv.email,
-      organizationName: inv.organizations?.name ?? "your organization",
-      orgId: inv.organization_id,
-      role: (inv.roles?.name ?? "member") as MemberInvitationRole,
-      accepted: inv.status === "accepted",
-    });
+    await sendInvitationResponseEmail(
+      inv.inviter.email,
+      {
+        recipientName: inv.inviter.first_name?.trim() ?? "",
+        inviteeName: personName(inv.responder) ?? inv.email,
+        inviteeEmail: inv.email,
+        organizationName: inv.organizations?.name ?? "",
+        orgId: inv.organization_id,
+        role: (inv.roles?.name ?? "member") as MemberInvitationRole,
+        accepted: inv.status === "accepted",
+      },
+      recipientLocale(inv.inviter.locale),
+    );
   } catch (err) {
     console.error(
       `Invitation ${invitationId}: response email failed`,

@@ -84,10 +84,10 @@ describe("notifyApplicationReviewed", () => {
       orgId: ORG,
       approved: true,
       rejectionReason: undefined,
-    });
+    }, "en");
     expect(mockReview).toHaveBeenCalledWith(
       "club@example.com",
-      expect.objectContaining({ recipientName: "KL Chess Club", approved: true }),
+      expect.objectContaining({ recipientName: "KL Chess Club", approved: true }), "en",
     );
   });
 
@@ -102,7 +102,7 @@ describe("notifyApplicationReviewed", () => {
       orgId: ORG,
       approved: false,
       rejectionReason: "Missing SSM document",
-    });
+    }, "en");
   });
 
   it("doesn't fall back to the contact address when a rejected applicant has no email", async () => {
@@ -124,7 +124,7 @@ describe("notifyApplicationReviewed", () => {
     expect(mockReview).toHaveBeenCalledOnce();
     expect(mockReview).toHaveBeenCalledWith(
       "aisha@example.com",
-      expect.objectContaining({ recipientName: "Aisha" }),
+      expect.objectContaining({ recipientName: "Aisha" }), "en",
     );
   });
 
@@ -151,7 +151,6 @@ describe("notifyApplicationReviewed", () => {
 
 describe("notifyMemberInvited", () => {
   const INVITER = "aaaaaaaa-0000-0000-0000-000000000001";
-  const URL = "https://example.com/invitations/tok";
 
   function givenData(
     inviter: Record<string, unknown> | null = { first_name: "Aisha", last_name: "Rahman" },
@@ -170,7 +169,8 @@ describe("notifyMemberInvited", () => {
       inviterId: INVITER,
       email: "farid@example.com",
       role: "member",
-      invitationUrl: URL,
+      token: "tok",
+      inviterLocale: "en",
       ...extra,
     });
 
@@ -183,8 +183,35 @@ describe("notifyMemberInvited", () => {
       inviterName: "Aisha Rahman",
       organizationName: "KL Chess Club",
       role: "member",
-      invitationUrl: URL,
-    });
+      invitationUrl: expect.stringMatching(/\/en\/invitations\/tok$/),
+    }, "en");
+  });
+
+  it("writes to an existing account in its saved language", async () => {
+    givenData(undefined, { first_name: "Farid", locale: "ms" });
+    await invite();
+
+    expect(mockInvitation).toHaveBeenCalledWith(
+      "farid@example.com",
+      expect.objectContaining({
+        invitationUrl: expect.stringMatching(/\/ms\/invitations\/tok$/),
+      }),
+      "ms",
+    );
+  });
+
+  it("writes to an address with no account in the inviter's language", async () => {
+    givenData({ first_name: "", last_name: "" }, null);
+    await invite({ inviterLocale: "ms" });
+
+    expect(mockInvitation).toHaveBeenCalledWith(
+      "farid@example.com",
+      expect.objectContaining({
+        recipientName: "",
+        inviterName: "Seorang rakan sepasukan",
+      }),
+      "ms",
+    );
   });
 
   it("greets an address with no account generically", async () => {
@@ -193,7 +220,7 @@ describe("notifyMemberInvited", () => {
 
     expect(mockInvitation).toHaveBeenCalledWith(
       "new@example.com",
-      expect.objectContaining({ recipientName: "there", role: "admin" }),
+      expect.objectContaining({ recipientName: "", role: "admin" }), "en",
     );
   });
 
@@ -203,7 +230,7 @@ describe("notifyMemberInvited", () => {
 
     expect(mockInvitation).toHaveBeenCalledWith(
       "farid@example.com",
-      expect.objectContaining({ inviterName: "A teammate" }),
+      expect.objectContaining({ inviterName: "A teammate" }), "en",
     );
   });
 
@@ -256,7 +283,7 @@ describe("notifyInvitationResponded", () => {
       orgId: ORG,
       role: "admin",
       accepted: true,
-    });
+    }, "en");
   });
 
   it("names a decliner without an account by their address", async () => {
@@ -265,7 +292,7 @@ describe("notifyInvitationResponded", () => {
 
     expect(mockResponse).toHaveBeenCalledWith(
       "aisha@example.com",
-      expect.objectContaining({ inviteeName: "farid@example.com", accepted: false }),
+      expect.objectContaining({ inviteeName: "farid@example.com", accepted: false }), "en",
     );
   });
 

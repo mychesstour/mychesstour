@@ -5,7 +5,9 @@ import {
   sendPrizeFundingRequestEmail,
   sendTournamentListedEmail,
 } from "@/services/email/email";
-import { sendToAll } from "@/services/email/recipients";
+import { recipientLocale, sendToAll } from "@/services/email/recipients";
+import { translatorFor } from "@/i18n/translator";
+import type { Locale } from "@/i18n/locales";
 import { loadOrganizationRecipients } from "@/services/payouts/recipients";
 import { afterResponse } from "@/lib/http/after-response";
 import {
@@ -102,7 +104,10 @@ interface UnlinkedRow {
 type RequestTournament = {
   name: string;
   prizes: PrizesJson | null;
-  organization: { name: string | null } | null;
+  organization: {
+    name: string | null;
+    creator: { locale: string } | null;
+  } | null;
 };
 
 export function prizesFundedBy(prizes: PrizesJson | null, funderName: string): string {
@@ -145,7 +150,9 @@ export async function createMissingFundingLinks({
   for (const id of new Set(rows.map((r) => r.tournament_id))) {
     const { data: t, error: tErr } = await supabaseAdmin
       .from("tournaments")
-      .select("name, prizes, organization:organizations!organization_id(name)")
+      .select(
+        "name, prizes, organization:organizations!organization_id(name, creator:users!created_by(locale))",
+      )
       .eq("id", id)
       .maybeSingle();
     if (tErr) console.error(`Prize funding: failed to load tournament ${id}`, tErr.message);
@@ -160,21 +167,28 @@ export async function createMissingFundingLinks({
       failed++;
       continue;
     }
-    const checkoutUrl = await createLink(row, tournament.name);
+    const locale = recipientLocale(tournament.organization?.creator?.locale);
+    const checkoutUrl = await createLink(row, tournament.name, locale);
     if (!checkoutUrl) {
       failed++;
       continue;
     }
     linked++;
     afterResponse(() =>
-      sendPrizeFundingRequestEmail(row.funder_email, {
-        funderName: row.funder_name,
-        organizerName: tournament.organization?.name ?? "The organizer",
-        tournamentName: tournament.name,
-        amountCents: row.amount_cents,
-        prizeList: prizesFundedBy(tournament.prizes, row.funder_name),
-        checkoutUrl,
-      }).catch((err) =>
+      sendPrizeFundingRequestEmail(
+        row.funder_email,
+        {
+          funderName: row.funder_name,
+          organizerName:
+            tournament.organization?.name ??
+            translatorFor(locale)("Emails.organizerFallback"),
+          tournamentName: tournament.name,
+          amountCents: row.amount_cents,
+          prizeList: prizesFundedBy(tournament.prizes, row.funder_name),
+          checkoutUrl,
+        },
+        locale,
+      ).catch((err) =>
         console.error(
           `Prize funding ${row.id}: failed to email the funder`,
           err instanceof Error ? err.message : err,
@@ -185,7 +199,11 @@ export async function createMissingFundingLinks({
   return { linked, failed };
 }
 
-async function createLink(row: UnlinkedRow, tournamentName: string): Promise<string | null> {
+async function createLink(
+  row: UnlinkedRow,
+  tournamentName: string,
+  locale: Locale,
+): Promise<string | null> {
   let purchase: { id: string; checkout_url: string };
   try {
     purchase = await createChipPurchase({
@@ -195,8 +213,8 @@ async function createLink(row: UnlinkedRow, tournamentName: string): Promise<str
       },
       client: { email: row.funder_email, full_name: row.funder_name },
       reference: row.id,
-      success_redirect: pageUrl("/prize-funding/thank-you"),
-      failure_redirect: pageUrl("/prize-funding/thank-you?status=failed"),
+      success_redirect: pageUrl("/prize-funding/thank-you", locale),
+      failure_redirect: pageUrl("/prize-funding/thank-you?status=failed", locale),
       send_receipt: true,
     });
   } catch (err) {
@@ -271,11 +289,15 @@ async function notifyTournamentListed(tournamentId: string): Promise<void> {
       (r) =>
         sendTournamentListedEmail(r.email, {
           recipientName: r.name,
-          orgName: t.organization?.name ?? "your organization",
+          orgName:
+            t.organization?.name ??
+            translatorFor(r.locale)("Emails.organizationFallback"),
           tournamentName: t.name,
-          tournamentUrl: t.slug ? pageUrl(`/tournaments/${t.slug}`) : null,
+          tournamentUrl: t.slug
+            ? pageUrl(`/tournaments/${t.slug}`, r.locale)
+            : null,
           fundedCents,
-        }),
+        }, r.locale),
       `tournament listed (${tournamentId})`,
     );
   } catch (err) {

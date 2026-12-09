@@ -46,7 +46,11 @@ const PLAYER = "dddddddd-0000-4000-8000-000000000001";
 
 function given(
   participant: Record<string, unknown> | null,
-  guardians: Array<{ email: string | null; first_name: string | null }> = [],
+  guardians: Array<{
+    email: string | null;
+    first_name: string | null;
+    locale?: string;
+  }> = [],
 ) {
   tables.users = {
     data: participant ? [{ id: PLAYER, ...participant }] : [],
@@ -87,12 +91,15 @@ describe("loadParticipantRecipients", () => {
     const contacts = await loadParticipantRecipients(PLAYER);
 
     expect([...contacts!.recipients.values()]).toEqual([
-      { email: "mum@example.com", name: "Siti" },
-      { email: "dad@example.com", name: "Rahman" },
+      { email: "mum@example.com", name: "Siti", locale: "en" },
+      { email: "dad@example.com", name: "Rahman", locale: "en" },
     ]);
-    expect(contacts!.participantName).toBe("Aina Rahman");
     expect(
-      nameForRecipient(contacts!, { email: "mum@example.com", name: "Siti" }),
+      nameForRecipient(contacts!, {
+        email: "mum@example.com",
+        name: "Siti",
+        locale: "en",
+      }),
     ).toBe("Aina Rahman");
     expect(eqCalls).toContainEqual(["guardianships", "status", "active"]);
     expect(eqCalls).toContainEqual([
@@ -124,6 +131,7 @@ describe("loadParticipantRecipients", () => {
       nameForRecipient(contacts!, {
         email: "Badrul@example.com",
         name: "Badrul",
+        locale: "en",
       }),
     ).toBeNull();
   });
@@ -181,9 +189,58 @@ describe("loadParticipantRecipients", () => {
     const contacts = await loadParticipantRecipients(PLAYER);
 
     expect([...contacts!.recipients.values()]).toEqual([
-      { email: "farid@example.com", name: "Farid" },
+      { email: "farid@example.com", name: "Farid", locale: "en" },
     ]);
-    expect(contacts!.participantName).toBe("Farid");
+    expect(contacts!.participant).toEqual({
+      first_name: "Farid",
+      last_name: null,
+    });
+  });
+
+  it("writes to each person in their own language", async () => {
+    given(
+      {
+        email: null,
+        contact_email: "badrul@example.com",
+        first_name: null,
+        last_name: null,
+        account_type: "managed",
+        locale: "en",
+      },
+      [{ email: "carer@example.com", first_name: "Hana", locale: "ms" }],
+    );
+
+    const contacts = await loadParticipantRecipients(PLAYER);
+
+    expect([...contacts!.recipients.values()]).toEqual([
+      { email: "carer@example.com", name: "Hana", locale: "ms" },
+      { email: "badrul@example.com", name: "", locale: "ms" },
+    ]);
+    expect(
+      nameForRecipient(
+        contacts!,
+        contacts!.recipients.get("carer@example.com")!,
+      ),
+    ).toBe("pemain anda");
+  });
+
+  it("uses a self-managed player's own language for them", async () => {
+    given(
+      {
+        email: "adam@example.com",
+        contact_email: null,
+        first_name: "Adam",
+        last_name: null,
+        account_type: "self",
+        locale: "ms",
+      },
+      [{ email: "helper@example.com", first_name: "Hana", locale: "en" }],
+    );
+
+    const contacts = await loadParticipantRecipients(PLAYER);
+
+    expect(contacts!.recipients.get("adam@example.com")!.locale).toBe("ms");
+    expect(contacts!.recipients.get("helper@example.com")!.locale).toBe("en");
   });
 
   it("returns null and logs when the player can't be loaded", async () => {
@@ -267,10 +324,18 @@ describe("canActInSettings (#716)", () => {
     const contacts = (await loadParticipantRecipients(PLAYER))!;
     expect(contacts.participantCanSignIn).toBe(true);
     expect(
-      canActInSettings(contacts, { email: "adam@example.com", name: "Adam" }),
+      canActInSettings(contacts, {
+        email: "adam@example.com",
+        name: "Adam",
+        locale: "en",
+      }),
     ).toBe(true);
     expect(
-      canActInSettings(contacts, { email: "helper@example.com", name: "Hana" }),
+      canActInSettings(contacts, {
+        email: "helper@example.com",
+        name: "Hana",
+        locale: "en",
+      }),
     ).toBe(false);
   });
 
@@ -288,6 +353,7 @@ describe("canActInSettings (#716)", () => {
       canActInSettings(contacts, {
         email: "badrul@example.com",
         name: "Badrul",
+        locale: "en",
       }),
     ).toBe(false);
   });

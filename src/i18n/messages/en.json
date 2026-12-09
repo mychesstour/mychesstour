@@ -2163,5 +2163,197 @@
     "awardAlreadyRejected": "MY Chess Tour has already rejected this award.",
     "awardAlreadyWithdrawn": "This award has already been withdrawn.",
     "awardNotWithdrawable": "This award can no longer be withdrawn."
+  },
+  "Emails": {
+    "greetingFallback": "there",
+    "free": "Free",
+    "cta": {
+      "viewReceipt": "View Receipt",
+      "viewPayouts": "View Payouts",
+      "viewSettings": "View Settings",
+      "addBankDetails": "Add Bank Details",
+      "uploadAgain": "Upload Again",
+      "contactSupport": "Contact Support",
+      "handOver": "Hand Over the Record",
+      "visitSite": "Visit MY Chess Tour"
+    },
+    "verification": {
+      "subject": "Your MY Chess Tour verification code"
+    },
+    "resetPassword": {
+      "subject": "Reset your MY Chess Tour password"
+    },
+    "tournamentCancellation": {
+      "lead": "{subject, select, self {We're sorry to let you know that} other {We're sorry to let you know that {player}''s tournament}}",
+      "footerReason": "{subject, select, self {You received this email because you were registered for} other {You received this email because {player} was registered for}}",
+      "subject": "{subject, select, self {{tournament} has been cancelled} other {{tournament}, which {player} entered, has been cancelled}}"
+    },
+    "cancellationReview": {
+      "subject": "{approved, select, yes {Your cancellation request for {tournament} was approved} other {Your cancellation request for {tournament} was declined}}"
+    },
+    "bankVerification": {
+      "subject": "{verified, select, yes {Your payout account for {org} is verified} other {Action needed: we couldn''t verify the payout account for {org}}}"
+    },
+    "payoutProcessed": {
+      "subject": "{early, select, yes {Your early payout for {tournament} has been sent} other {Your payout for {tournament} has been sent}}"
+    },
+    "payoutFailed": {
+      "subject": "Action needed: your payout for {tournament} failed"
+    },
+    "prize": {
+      "footerReason": "{subject, select, self {You received this email because you won a prize in a tournament} other {You received this email because {player} won a prize in a tournament}}"
+    },
+    "prizeAwarded": {
+      "lead": "{subject, select, self {Congratulations! You have been awarded} other {Congratulations! {player} has been awarded}}",
+      "subjectPlayer": "{player} has been awarded a prize at {tournament}",
+      "subjectNeedsBank": "Action needed: add your bank details to receive your prize from {tournament}",
+      "subjectSelf": "You''ve been awarded a prize at {tournament}",
+      "bankGuardianRejected": "A minor''s prize is paid into their guardian''s account, and yours couldn''t be verified. Please check your bank details in Settings so we can send {player}''s prize.",
+      "bankGuardianAccount": "As {player}''s guardian, it will be sent to your account ending in {last4}.",
+      "bankGuardianMissing": "A minor''s prize is paid into their guardian''s account. Please add your bank details in Settings so we can send {player}''s prize.",
+      "bankOtherAccount": "It will be sent to the account ending in {last4}.",
+      "bankOtherMissing": "We will contact you about where to send the prize.",
+      "bankSelfRejected": "Your bank account couldn''t be verified. Please check your bank details in Settings so we can send your prize.",
+      "bankSelfAccount": "It will be sent to your account ending in {last4}.",
+      "bankSelfMissing": "Please add your bank details in Settings so we can send your prize."
+    },
+    "prizePaid": {
+      "lead": "{subject, select, self {Your prize for} other {{player}''s prize for}}",
+      "subject": "{subject, select, self {Your prize from {tournament} has been sent} other {{player}''s prize from {tournament} has been sent}}"
+    },
+    "prizeFundingRequest": {
+      "subject": "Prize fund payment for {tournament}"
+    },
+    "tournamentListed": {
+      "subject": "{tournament} is now open for registration"
+    },
+    "winnersReminder": {
+      "headlineFirst": "Enter Your Winners",
+      "headlineSecond": "Your Winners Are Still Missing",
+      "introFirst": "Enter its winners from the arbiter''s final results on the tournament''s manage page, so they''re on record.",
+      "introSecond": "Its winners still haven''t been entered. Enter them from the arbiter''s final results on the tournament''s manage page.",
+      "noticeLabelPrize": "Prize money is waiting:",
+      "noticeLabelFinal": "Results become final:",
+      "noticePrize": "MY Chess Tour can only check and pay the winners'' prize money once you enter them. You can correct the results until {date}.",
+      "noticeFinal": "You can correct the results until {date}. After that they''re final.",
+      "subject": "{stage, select, first {Enter the winners of {tournament}} other {Reminder: enter the winners of {tournament}}}"
+    },
+    "payoutReview": {
+      "subject": "{approved, select, yes {Your early payout request for {tournament} was approved} other {Your early payout request for {tournament} was declined}}"
+    },
+    "beneficiaryNomination": {
+      "subject": "{organizer} nominated {nominee} to receive a tournament payout"
+    },
+    "applicationReview": {
+      "subject": "{approved, select, yes {{org} is approved on MY Chess Tour} other {Your application for {org} was declined}}"
+    },
+    "memberRole": {
+      "adminLabel": "an admin",
+      "adminSummary": "create and edit tournaments, view registrations and payments, handle refunds and invite new members",
+      "memberLabel": "a member",
+      "memberSummary": "view the organization''s tournaments and registrations"
+    },
+    "memberInvitation": {
+      "subject": "{inviter} invited you to join {org} on MY Chess Tour"
+    },
+    "invitationResponse": {
+      "subject": "{accepted, select, yes {{invitee} joined {org}} other {{invitee} declined your invitation to {org}}}"
+    },
+    "helperInvitation": {
+      "subject": "{player} asked you to help them on MY Chess Tour"
+    },
+    "accountClaim": {
+      "subject": "{guardian} is handing your MY Chess Tour record over to you"
+    },
+    "ageOut": {
+      "guardian": {
+        "waysForward": "Hand {player}''s record over to them so they sign in to it themselves. If {player} would like you to keep helping, they can invite you back as a helper from their own account once they have it.",
+        "footerReason": "You received this email because you look after {player}''s player record",
+        "upcoming": {
+          "subject": "{player} turns 18 on {turns18On}: hand over their MY Chess Tour record",
+          "headline": "{player} Turns 18 Soon",
+          "message": "{player} turns 18 on {turns18On}. A parent''s or guardian''s authority over a player''s record ends at 18, so it''s time to decide what happens to it.",
+          "noticeReason": "From {turns18On} you can only view {player}''s record and hand it over: no new registrations or payments. Your access ends on {accessEndsOn} unless a handover is under way."
+        },
+        "turned18": {
+          "subject": "{player} has turned 18: hand over their MY Chess Tour record",
+          "headline": "{player} Has Turned 18",
+          "message": "{player} turned 18 on {turns18On}. You can now only view their record and hand it over: new registrations and payments for them are closed.",
+          "noticeReason": "Your access to {player}''s record ends on {accessEndsOn} unless a handover is under way."
+        },
+        "ended": {
+          "subject": "Your access to {player}''s MY Chess Tour record has ended",
+          "headline": "Your Access Has Ended",
+          "message": "{player} turned 18 on {turns18On} and the grace period to hand their record over has passed, so you no longer manage it. Their registrations and history stay on the record.",
+          "noticeMain": "If {player} wants to take the record over, or would like your help with it, they can contact {email}.",
+          "noticeReason": "Payments you made stay with you.",
+          "footerReason": "You received this email because you looked after {player}''s player record"
+        }
+      },
+      "player": {
+        "footerReason": "You received this email because this address is the contact for your player record",
+        "ended": {
+          "subject": "{guardian} no longer manages your MY Chess Tour record",
+          "headline": "Your Record Is Yours to Take Over",
+          "message": "You turned 18 on {turns18On}, so {guardian} no longer manages your MY Chess Tour player record.",
+          "noticeMain": "To take it over and sign in to it yourself, contact {email}. Your registrations, results and profile are all still there."
+        },
+        "noticeReasonEnded": "If you''d like {guardian} to keep helping, you can invite them as a helper once you have the record.",
+        "handover": {
+          "subject": "{stage, select, upcoming {You turn 18 on {turns18On}: take over your MY Chess Tour record} other {You''ve turned 18: take over your MY Chess Tour record}}",
+          "headline": "Take Over Your Player Record",
+          "message": "{guardian} has been looking after your MY Chess Tour player record. {stage, select, upcoming {You turn 18 on {turns18On}} other {You turned 18 on {turns18On}}}, so it''s time for you to take it over.",
+          "noticeMain": "Ask {guardian} to hand the record over to you. You''ll get a link to set a password, and you keep your registrations, results and profile.",
+          "noticeReason": "If you''d like {guardian} to keep helping, you can invite them as a helper once the record is yours."
+        }
+      }
+    },
+    "oku": {
+      "lead": "{verified, select, yes {{subject, select, self {We have checked the OKU card you uploaded, and your OKU status is now verified.} other {We have checked {player}''s OKU card, and their OKU status is now verified.}}} other {{subject, select, self {We were unable to verify the OKU card you uploaded.} other {We were unable to verify {player}''s OKU card.}}}}",
+      "retrySelf": "You can upload a new copy of your card from your settings and we will review it again.",
+      "retryEmail": "To send a new copy of {subject, select, self {your} other {{player}''s}} card, email {email} and we will review it again.",
+      "footerReason": "{subject, select, self {You received this email because you submitted an OKU card for verification} other {You received this email because an OKU card for {player} was submitted for verification}}",
+      "subject": "{verified, select, yes {{subject, select, self {Your OKU status is verified} other {{player}''s OKU status is verified}}} other {{subject, select, self {We couldn''t verify your OKU card} other {We couldn''t verify {player}''s OKU card}}}}"
+    },
+    "registration": {
+      "lead": "{subject, select, self {You are registered for} other {{player} is registered for}}",
+      "footerReason": "{subject, select, self {You received this email because you registered for a tournament} other {You received this email because you look after {player}''s entries}}",
+      "subject": "{subject, select, self {You''re registered for {tournament}} other {{player} is registered for {tournament}}}"
+    },
+    "refund": {
+      "lead": "{completed, select, yes {{subject, select, self {Your refund for} other {The refund for {player}''s entry to}}} other {{subject, select, self {We tried to refund {amount} for} other {We tried to refund {amount} for {player}''s entry to}}}}",
+      "footerReason": "{subject, select, self {You received this email because you were registered for} other {You received this email because you paid for {player}''s entry to}}",
+      "subject": "{completed, select, yes {{subject, select, self {Your refund for {tournament} is on its way} other {The refund for {player}''s entry to {tournament} is on its way}}} other {{subject, select, self {Action needed: your refund for {tournament} was not completed} other {Action needed: the refund for {player}''s entry to {tournament} was not completed}}}}"
+    },
+    "nominationResponse": {
+      "subject": "{accepted, select, yes {{nominee} accepted the payout nomination for {tournament}} other {{nominee} declined the payout nomination for {tournament}}}"
+    },
+    "commission": {
+      "headlineIncrease": "Platform Commission Increase",
+      "headlineReduction": "Platform Commission Reduction",
+      "noticeIncrease": "This is the 4 weeks'' notice of an increase that the Organizer Agreement promises.",
+      "noticeReduction": "A reduction can take effect straight away, so it needs no notice.",
+      "malaysiaTime": "{when} Malaysia time",
+      "subjectCancelled": "The commission change to {rate} has been cancelled",
+      "subjectScheduled": "The MY Chess Tour commission is changing to {rate} from {date}"
+    },
+    "playerFallback": "A MY Chess Tour player",
+    "teammateFallback": "A teammate",
+    "dependentFallback": "Your dependent",
+    "guardianFallback": "Your guardian",
+    "paymentMethod": {
+      "fpx": "FPX online banking",
+      "fpxBusiness": "FPX business banking",
+      "crypto": "cryptocurrency",
+      "card": "{card, select, mastercard {your Mastercard} maestro {your Maestro card} other {your Visa card}}",
+      "fallback": "your original payment method"
+    },
+    "organizerFallback": "The organizer",
+    "tournamentFallback": "your tournament",
+    "organizationFallback": "your organization",
+    "anOrganizationFallback": "An organization",
+    "aTournamentFallback": "a tournament",
+    "nomineeFallback": "The nominated organization",
+    "yourPlayerFallback": "your player"
   }
 }

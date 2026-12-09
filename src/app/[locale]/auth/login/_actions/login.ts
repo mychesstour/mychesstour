@@ -2,7 +2,9 @@
 
 import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
-import { localePath } from "@/i18n/server";
+import { LOCALE_COOKIE, LOCALE_COOKIE_MAX_AGE, isLocale } from "@/i18n/locales";
+import { localizePath, splitLocale } from "@/i18n/paths";
+import { currentLocale } from "@/i18n/server";
 import { cookies } from "next/headers";
 import { validateLoginForm } from "@/services/auth/auth-validation";
 import { createClient } from "@/services/supabase/server";
@@ -94,7 +96,7 @@ export async function login(
   // Check that the account has been verified
   const { data: userRecord } = await supabaseAdmin
     .from("users")
-    .select("is_verified")
+    .select("is_verified, locale")
     .eq("email", email.toLowerCase().trim())
     .maybeSingle();
 
@@ -108,7 +110,12 @@ export async function login(
     await supabase.auth.signOut({ scope: "local" });
 
     try {
-      await sendSignupVerificationCode(email.toLowerCase().trim());
+      await sendSignupVerificationCode(
+        email.toLowerCase().trim(),
+        isLocale(userRecord?.locale)
+          ? userRecord.locale
+          : await currentLocale(),
+      );
     } catch (err) {
       console.error("Failed to send verification code during login:", err);
     }
@@ -147,5 +154,14 @@ export async function login(
     });
   }
 
-  redirect(await localePath(safeRedirectTo));
+  const savedLocale = isLocale(userRecord.locale)
+    ? userRecord.locale
+    : await currentLocale();
+  cookieStore.set(LOCALE_COOKIE, savedLocale, {
+    sameSite: "lax",
+    path: "/",
+    maxAge: LOCALE_COOKIE_MAX_AGE,
+  });
+
+  redirect(localizePath(splitLocale(safeRedirectTo).path, savedLocale));
 }
