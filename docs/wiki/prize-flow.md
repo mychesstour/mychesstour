@@ -57,10 +57,24 @@ If CHIP fails while a link is being created, the request stays open with no link
 A platform-distributed tournament with prize money **is not visible to the public until its pool is fully funded** (`funded >= declared`). Otherwise players would see, and pay into, an event whose advertised prizes have no money behind them.
 
 - **Publishing** sets `status = 'pending_funding'`. The slug, `published_at` and `registration_closed_at` are stamped as for any publish, but the "Public can view published tournaments" policy and every public query read `status = 'published'` only, so the tournament stays hidden. The organizer sees it as "Awaiting Prize Funding". They can still edit it under the published rules, and they can request its cancellation (a sponsor who never pays is the usual reason). There is no registration to close.
-- **Listing.** `release_funded_tournament` moves it to `published` once the pool is complete. It is called by `settle_prize_funding` (reported as `went_live`) and at the end of every reconcile. That covers an edit that lowers the prizes to what has been paid, and a switch to the organizer paying the winners before anything was paid in. The webhook (or route) then refreshes the public pages, and `tournament-listed` tells the organization's owners and admins.
+- **Listing.** `release_funded_tournament` moves it to `published` once the pool is complete, but never once its first day has begun at the venue (`tournament_start_instant`, the start-side twin of `tournament_end_instant`). It is called by `settle_prize_funding` (reported as `went_live`) and at the end of every reconcile. That covers an edit that lowers the prizes to what has been paid, and a switch to the organizer paying the winners before anything was paid in. The webhook (or route) then refreshes the public pages, and `tournament-listed` tells the organization's owners and admins.
+- **Dates passing while it waits (#612).** See [below](#when-the-dates-pass-while-it-waits-612).
 - **Organizer-paid tournaments** (`distribution = "organizer"`) and tournaments with no prize money are listed the moment they are published, as before.
 
 Taking distribution away from the platform is refused once any sponsor has paid in, because that money is held for the winners.
+
+### When the dates pass while it waits (#612)
+
+The daily run's funding pass looks at each `pending_funding` tournament's dates, with today resolved at the venue in the app (`fundingDeadlineStage` in `src/lib/tournaments/funding-deadline.ts`, built on `getTodayInTimeZone`):
+
+| Stage | When | What happens |
+|---|---|---|
+| Collecting | More than 7 days before the registration deadline (venue calendar dates) | Reconciled as usual |
+| Deadline near | From 7 days before the deadline | The organization's owners and admins are emailed **Prize fund still incomplete** once (`claim_funding_reminder` stamps `funding_reminder_sent_at`), and the manage page shows a banner. Both say what is still owed and what the organizer can do: remind the sponsors, move the deadline, lower the prizes, pay the winners themselves (only while nothing has been paid in), or cancel. Still reconciled |
+| Deadline passed | From the deadline instant | The same, worded for registration having closed: once funded, the tournament lists with registration closed unless the organizer moves the deadline. The reminder is not sent again if it already went out |
+| Start reached | The venue's today is the start date | `cancel_unfunded_tournament` cancels it and closes any cancellation request still under review (approved, no reviewer). The pass then reconciles once more, which withdraws every open payment link, and nothing else is asked. Anything already paid in is queued back to the sponsors ([below](#returning-money-to-the-funders-610)). The organizer gets **Tournament cancelled** and the admins get an alert |
+
+`cancel_unfunded_tournament` re-checks `tournament_start_instant` itself, so the database never cancels a tournament early on the app's word. A tournament awaiting funding has no registrations (checkout requires `published`), so nobody is refunded. The reminder is sent once: moving the deadline later doesn't send it again.
 
 ### The registration gate (backstop)
 
@@ -170,7 +184,7 @@ A prize still unclaimed three months after the tournament ends is forfeited and 
 1. **Stuck awards** (`src/services/prizes/sweep.ts`). An award `processing` for over `PAYOUT_STUCK_HOURS` is handled one of two ways. One with an instruction is settled from CHIP's single-instruction GET. One claimed without an instruction is resumed.
 2. **Expired awards** (`forfeitExpiredPrizeAwards`). Forfeits approved awards still unclaimed three months after their tournament ended and alerts the admins ([Unclaimed after three months](#unclaimed-after-three-months-668)). It runs before the retry, so an expired award is forfeited rather than retried.
 3. **Pending awards.** Every approved, unsettled `pending` award goes back through `executePrizeAward`. This is also what registers a waiting winner's account.
-4. **Funding** (`sweepPrizeFundingRequests`). Every `pending_funding` tournament is reconciled. That asks again, with a fresh link, any sponsor whose payment failed, and retries any link CHIP refused at publish. Then any link still missing elsewhere is created (a top-up on a listed tournament).
+4. **Funding** (`sweepPrizeFundingRequests`). Every `pending_funding` tournament is reconciled, after its dates are checked: a reminder near the registration deadline, and cancellation once its first day has come ([above](#when-the-dates-pass-while-it-waits-612)). The counts include `reminded` and `cancelled`. That asks again, with a fresh link, any sponsor whose payment failed, and retries any link CHIP refused at publish. Then any link still missing elsewhere is created (a top-up on a listed tournament).
 5. **Returns** (`queuePrizePoolReturns`). Queues what every pool can give back to its funders ([Returning money to the funders](#returning-money-to-the-funders-610)). The 5-minute refund sweep sends it.
 6. **Winner reminders** (`sendWinnerReminders`). Emails the organizers of finished tournaments with no winners yet ([Reminding the organizer](#reminding-the-organizer-832)).
 
@@ -218,6 +232,9 @@ The funder is emailed **Prize fund returned** once their share settles, in the o
 |---|---|---|
 | Prize fund payment | Each funder | Publish; again with a fresh link when their share or address changes, or their payment failed |
 | Tournament is open | Organization owners and admins | The payment that completes the pool lists the tournament |
+| Prize fund still incomplete | Organization owners and admins | Once, from 7 days before the registration deadline, while the tournament awaits funding |
+| Tournament cancelled (unfunded) | Organization owners and admins | The daily run cancels a tournament whose first day came before its pool was funded |
+| Admin alert: unfunded tournament cancelled | Every platform admin | The same |
 | Prize awarded | Winner | Admin approval; again if their account is rejected while the award waits |
 | Prize paid | Winner | Settlement, with CHIP's receipt |
 | Admin alert: prize winners to review | Every platform admin | A winner is entered |
@@ -234,5 +251,5 @@ Best-effort and after the response, following the `Promise.allSettled` disciplin
 - The money for a declared prize with no eligible winner goes back only at the claim deadline, three months after the tournament's end date ([above](#how-much-goes-back-and-when)).
 - **The legal text still says twelve months.** Organizer Agreement clause 9 and Terms section 5 (and their summaries in `src/lib/reference/legal.ts`) promise a twelve-month claim window; the app enforces three. They need a new version of both documents.
 - No reminder goes to a winner before their prize is forfeited. The awarded email asks them for bank details when they win, and again if their account is rejected. Cancelling withdraws the open payment links automatically, and money already paid in goes back to the funders.
-- A tournament still waiting for funding when its registration deadline passes is listed once funded, but with registration already closed. The organizer should move the deadline or cancel.
+- A tournament still waiting for funding when its registration deadline passes is listed once funded, but with registration already closed. The organizer is reminded and the manage page says so; moving the deadline is up to them.
 - A minor's prize goes to one guardian's account, chosen by `prize_payees()`. Guardians can't pick between themselves.
