@@ -77,6 +77,44 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"chargebacks": {
+                  Row: {
+                    "amount_cents": number,"checkout_attempt_id": string | null,"chip_payment_id": string,"chip_purchase_id": string,"id": string,"opened_at": string,"payment_method": string | null,"prize_funding_id": string | null,"resolved_at": string | null,"resolved_by": string | null,"reversal_chip_payment_id": string | null,"status": Database["public"]['Enums']["chargeback_status"],"tournament_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "amount_cents": number,"checkout_attempt_id"?: string | null,"chip_payment_id": string,"chip_purchase_id": string,"id"?: string,"opened_at"?: string,"payment_method"?: string | null,"prize_funding_id"?: string | null,"resolved_at"?: string | null,"resolved_by"?: string | null,"reversal_chip_payment_id"?: string | null,"status"?: Database["public"]['Enums']["chargeback_status"],"tournament_id": string
+                  }
+                  Update: {
+                    "amount_cents"?: number,"checkout_attempt_id"?: string | null,"chip_payment_id"?: string,"chip_purchase_id"?: string,"id"?: string,"opened_at"?: string,"payment_method"?: string | null,"prize_funding_id"?: string | null,"resolved_at"?: string | null,"resolved_by"?: string | null,"reversal_chip_payment_id"?: string | null,"status"?: Database["public"]['Enums']["chargeback_status"],"tournament_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "chargebacks_checkout_attempt_id_fkey"
+      columns: ["checkout_attempt_id"]
+isOneToOne: false
+      referencedRelation: "checkout_attempts"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "chargebacks_prize_funding_id_fkey"
+      columns: ["prize_funding_id"]
+isOneToOne: false
+      referencedRelation: "prize_fundings"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "chargebacks_resolved_by_fkey"
+      columns: ["resolved_by"]
+isOneToOne: false
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "chargebacks_tournament_id_fkey"
+      columns: ["tournament_id"]
+isOneToOne: false
+      referencedRelation: "tournaments"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"checkout_attempts": {
                   Row: {
                     "checkout_url": string | null,"chip_purchase_id": string | null,"created_at": string,"currency": string,"due_at": string,"id": string,"paid_at": string | null,"payer_user_id": string | null,"payment_method": string | null,"status": Database["public"]['Enums']["payment_status"],"total_gross_cents": number,"tournament_id": string
@@ -441,17 +479,23 @@ isOneToOne: false
                   ]
                 },"payments": {
                   Row: {
-                    "checkout_attempt_id": string | null,"checkout_url": string | null,"chip_transaction_id": string | null,"created_at": string,"currency": string,"fee_tier": string | null,"gross_amount_cents": number,"id": string,"net_amount_cents": number,"organization_id": string | null,"paid_at": string | null,"payment_method": string | null,"platform_fee_cents": number,"registration_id": string | null,"status": Database["public"]['Enums']["payment_status"],"tournament_id": string,"type": Database["public"]['Enums']["payment_type"],"user_id": string | null
+                    "chargeback_id": string | null,"checkout_attempt_id": string | null,"checkout_url": string | null,"chip_transaction_id": string | null,"created_at": string,"currency": string,"fee_tier": string | null,"gross_amount_cents": number,"id": string,"net_amount_cents": number,"organization_id": string | null,"paid_at": string | null,"payment_method": string | null,"platform_fee_cents": number,"registration_id": string | null,"status": Database["public"]['Enums']["payment_status"],"tournament_id": string,"type": Database["public"]['Enums']["payment_type"],"user_id": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "checkout_attempt_id"?: string | null,"checkout_url"?: string | null,"chip_transaction_id"?: string | null,"created_at"?: string,"currency"?: string,"fee_tier"?: string | null,"gross_amount_cents": number,"id"?: string,"net_amount_cents": number,"organization_id"?: string | null,"paid_at"?: string | null,"payment_method"?: string | null,"platform_fee_cents"?: number,"registration_id"?: string | null,"status"?: Database["public"]['Enums']["payment_status"],"tournament_id": string,"type": Database["public"]['Enums']["payment_type"],"user_id"?: string | null
+                    "chargeback_id"?: string | null,"checkout_attempt_id"?: string | null,"checkout_url"?: string | null,"chip_transaction_id"?: string | null,"created_at"?: string,"currency"?: string,"fee_tier"?: string | null,"gross_amount_cents": number,"id"?: string,"net_amount_cents": number,"organization_id"?: string | null,"paid_at"?: string | null,"payment_method"?: string | null,"platform_fee_cents"?: number,"registration_id"?: string | null,"status"?: Database["public"]['Enums']["payment_status"],"tournament_id": string,"type": Database["public"]['Enums']["payment_type"],"user_id"?: string | null
                   }
                   Update: {
-                    "checkout_attempt_id"?: string | null,"checkout_url"?: string | null,"chip_transaction_id"?: string | null,"created_at"?: string,"currency"?: string,"fee_tier"?: string | null,"gross_amount_cents"?: number,"id"?: string,"net_amount_cents"?: number,"organization_id"?: string | null,"paid_at"?: string | null,"payment_method"?: string | null,"platform_fee_cents"?: number,"registration_id"?: string | null,"status"?: Database["public"]['Enums']["payment_status"],"tournament_id"?: string,"type"?: Database["public"]['Enums']["payment_type"],"user_id"?: string | null
+                    "chargeback_id"?: string | null,"checkout_attempt_id"?: string | null,"checkout_url"?: string | null,"chip_transaction_id"?: string | null,"created_at"?: string,"currency"?: string,"fee_tier"?: string | null,"gross_amount_cents"?: number,"id"?: string,"net_amount_cents"?: number,"organization_id"?: string | null,"paid_at"?: string | null,"payment_method"?: string | null,"platform_fee_cents"?: number,"registration_id"?: string | null,"status"?: Database["public"]['Enums']["payment_status"],"tournament_id"?: string,"type"?: Database["public"]['Enums']["payment_type"],"user_id"?: string | null
                   }
                   Relationships: [
                     {
+      foreignKeyName: "payments_chargeback_id_fkey"
+      columns: ["chargeback_id"]
+isOneToOne: false
+      referencedRelation: "chargebacks"
+      referencedColumns: ["id"]
+    },{
       foreignKeyName: "payments_checkout_attempt_id_fkey"
       columns: ["checkout_attempt_id"]
 isOneToOne: false
@@ -1086,7 +1130,7 @@ isOneToOne: false
           Views: {
             "tournament_payout_summary": {
                   Row: {
-                    "effective_platform_fee_cents": number | null,"net_collected_cents": number | null,"net_payout_cents": number | null,"net_revenue_cents": number | null,"organization_id": string | null,"prize_pool_balance_cents": number | null,"total_payouts_cents": number | null,"total_prize_funding_cents": number | null,"total_prize_returned_cents": number | null,"total_prizes_cents": number | null,"total_refunded_cents": number | null,"total_registration_cents": number | null,"tournament_id": string
+                    "effective_platform_fee_cents": number | null,"net_collected_cents": number | null,"net_payout_cents": number | null,"net_revenue_cents": number | null,"organization_id": string | null,"prize_pool_balance_cents": number | null,"total_charged_back_cents": number | null,"total_payouts_cents": number | null,"total_prize_charged_back_cents": number | null,"total_prize_funding_cents": number | null,"total_prize_returned_cents": number | null,"total_prizes_cents": number | null,"total_refunded_cents": number | null,"total_registration_cents": number | null,"tournament_id": string
                   }
                   ComputedFields: never
                   Relationships: [
@@ -1217,6 +1261,9 @@ isOneToOne: false
               "distribution": string,"end_date": string,"name": string,"organization_id": string,"stage": Database["public"]['Enums']["winner_reminder_stage"],"tournament_id": string
             }[]
                            },
+"close_chargeback":
+{ Args: { "p_admin_id": string,"p_chargeback_id": string }; Returns: string
+                           },
 "commission_rate_at":
 { Args: { "p_at": string }; Returns: number
                            },
@@ -1339,6 +1386,11 @@ isOneToOne: false
               "available_cents": number,"block_reason": string,"end_date": string,"is_beneficiary": boolean,"organizing_organization": string,"recipient_organization": string,"recipient_organization_id": string,"recipient_problem": string,"tournament_id": string,"tournament_name": string
             }[]
                            },
+"list_chargebacks":
+{ Args: { "p_tournament_id"?: string }; Returns: {
+              "amount_cents": number,"booked_cents": number,"id": string,"kind": string,"opened_at": string,"organization_name": string,"organizer_loss_cents": number,"payer_name": string,"payment_method": string,"player_names": string[],"resolved_at": string,"shortfall_cents": number,"status": Database["public"]['Enums']["chargeback_status"],"tournament_id": string,"tournament_name": string
+            }[]
+                           },
 "list_global_permission_holders":
 { Args: { "p_permission": string }; Returns: {
               "email": string,"first_name": string,"user_id": string
@@ -1399,6 +1451,9 @@ isOneToOne: false
 "prize_claim_deadline":
 { Args: { "p_tournament_id": string }; Returns: string
                            },
+"prize_funding_charged_back_cents":
+{ Args: { "p_prize_funding_id": string }; Returns: number
+                           },
 "prize_payees":
 { Args: { "p_winners": (string)[] }; Returns: {
               "payee_user_id": string,"reason": Database["public"]['Enums']["prize_payee_reason"],"winner_user_id": string
@@ -1433,6 +1488,12 @@ isOneToOne: false
                            },
 "reconcile_prize_funding_requests":
 { Args: { "p_actor"?: string,"p_tournament_id": string }; Returns: Json
+                           },
+"record_chargeback":
+{ Args: { "p_amount_cents": number,"p_chip_payment_id": string,"p_chip_purchase_id": string,"p_payment_method"?: string }; Returns: Json
+                           },
+"record_chargeback_reversal":
+{ Args: { "p_chip_payment_id": string,"p_chip_purchase_id": string }; Returns: Json
                            },
 "record_manual_prize_return":
 { Args: { "p_admin_id": string,"p_min_age": string,"p_reference": string,"p_return_id": string }; Returns: Json
@@ -1574,7 +1635,7 @@ isOneToOne: false
                            }
           }
           Enums: {
-            "account_claim_status": "pending"|"accepted"|"cancelled","account_type": "self"|"managed","app_locale": "en"|"ms","approval_status": "pending"|"approved"|"rejected","audit_action": "INSERT"|"UPDATE"|"DELETE","bank_account_status": "pending"|"verified"|"rejected"|"name_mismatch","chess_title": "GM"|"WGM"|"IM"|"WIM"|"FM"|"WFM"|"CM"|"WCM","gender": "male"|"female","guardianship_age_out_stage": "upcoming"|"turned_18"|"ended","guardianship_authorisation_method": "player_invite"|"guardian_attestation"|"document","guardianship_basis": "minor"|"authorised"|"appointed","guardianship_relationship": "parent"|"legal_guardian"|"carer"|"coach"|"other","guardianship_status": "active"|"revoked"|"claimed","invitation_status": "pending"|"accepted"|"declined"|"revoked","oku_status": "none"|"pending"|"verified"|"rejected","org_application_event": "submitted"|"resubmitted"|"approved"|"rejected","org_document_type": "ssm"|"ros"|"authorization_letter"|"identity_document"|"other","org_entity_type": "company"|"society"|"individual","payment_status": "pending"|"paid"|"failed","payment_type": "registration"|"refund"|"organizer_payout"|"player_prize"|"prize_funding"|"adjustment"|"prize_return","payout_kind": "automatic"|"early","payout_status": "pending"|"processing"|"paid"|"failed","prize_payee_reason": "winner"|"guardian_of_minor","prize_return_reason": "tournament_cancelled"|"not_awarded","refund_status": "pending"|"approved"|"rejected","registration_status": "pending_payment"|"failed_payment"|"cancelled_payment"|"confirmed"|"forfeited","role_scope": "global"|"organization","sensitive_data_category": "health"|"financial","tournament_status": "draft"|"pending_funding"|"published"|"cancelled","waitlist_user_type": "player"|"organizer"|"parent"|"coach"|"arbiter"|"other","winner_reminder_stage": "first"|"second"
+            "account_claim_status": "pending"|"accepted"|"cancelled","account_type": "self"|"managed","app_locale": "en"|"ms","approval_status": "pending"|"approved"|"rejected","audit_action": "INSERT"|"UPDATE"|"DELETE","bank_account_status": "pending"|"verified"|"rejected"|"name_mismatch","chargeback_status": "open"|"reversed"|"lost","chess_title": "GM"|"WGM"|"IM"|"WIM"|"FM"|"WFM"|"CM"|"WCM","gender": "male"|"female","guardianship_age_out_stage": "upcoming"|"turned_18"|"ended","guardianship_authorisation_method": "player_invite"|"guardian_attestation"|"document","guardianship_basis": "minor"|"authorised"|"appointed","guardianship_relationship": "parent"|"legal_guardian"|"carer"|"coach"|"other","guardianship_status": "active"|"revoked"|"claimed","invitation_status": "pending"|"accepted"|"declined"|"revoked","oku_status": "none"|"pending"|"verified"|"rejected","org_application_event": "submitted"|"resubmitted"|"approved"|"rejected","org_document_type": "ssm"|"ros"|"authorization_letter"|"identity_document"|"other","org_entity_type": "company"|"society"|"individual","payment_status": "pending"|"paid"|"failed","payment_type": "registration"|"refund"|"organizer_payout"|"player_prize"|"prize_funding"|"adjustment"|"prize_return"|"chargeback","payout_kind": "automatic"|"early","payout_status": "pending"|"processing"|"paid"|"failed","prize_payee_reason": "winner"|"guardian_of_minor","prize_return_reason": "tournament_cancelled"|"not_awarded","refund_status": "pending"|"approved"|"rejected","registration_status": "pending_payment"|"failed_payment"|"cancelled_payment"|"confirmed"|"forfeited","role_scope": "global"|"organization","sensitive_data_category": "health"|"financial","tournament_status": "draft"|"pending_funding"|"published"|"cancelled","waitlist_user_type": "player"|"organizer"|"parent"|"coach"|"arbiter"|"other","winner_reminder_stage": "first"|"second"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -1690,7 +1751,7 @@ export type CompositeTypes<
 export const Constants = {
   "public": {
           Enums: {
-            "account_claim_status": ["pending", "accepted", "cancelled"],"account_type": ["self", "managed"],"app_locale": ["en", "ms"],"approval_status": ["pending", "approved", "rejected"],"audit_action": ["INSERT", "UPDATE", "DELETE"],"bank_account_status": ["pending", "verified", "rejected", "name_mismatch"],"chess_title": ["GM", "WGM", "IM", "WIM", "FM", "WFM", "CM", "WCM"],"gender": ["male", "female"],"guardianship_age_out_stage": ["upcoming", "turned_18", "ended"],"guardianship_authorisation_method": ["player_invite", "guardian_attestation", "document"],"guardianship_basis": ["minor", "authorised", "appointed"],"guardianship_relationship": ["parent", "legal_guardian", "carer", "coach", "other"],"guardianship_status": ["active", "revoked", "claimed"],"invitation_status": ["pending", "accepted", "declined", "revoked"],"oku_status": ["none", "pending", "verified", "rejected"],"org_application_event": ["submitted", "resubmitted", "approved", "rejected"],"org_document_type": ["ssm", "ros", "authorization_letter", "identity_document", "other"],"org_entity_type": ["company", "society", "individual"],"payment_status": ["pending", "paid", "failed"],"payment_type": ["registration", "refund", "organizer_payout", "player_prize", "prize_funding", "adjustment", "prize_return"],"payout_kind": ["automatic", "early"],"payout_status": ["pending", "processing", "paid", "failed"],"prize_payee_reason": ["winner", "guardian_of_minor"],"prize_return_reason": ["tournament_cancelled", "not_awarded"],"refund_status": ["pending", "approved", "rejected"],"registration_status": ["pending_payment", "failed_payment", "cancelled_payment", "confirmed", "forfeited"],"role_scope": ["global", "organization"],"sensitive_data_category": ["health", "financial"],"tournament_status": ["draft", "pending_funding", "published", "cancelled"],"waitlist_user_type": ["player", "organizer", "parent", "coach", "arbiter", "other"],"winner_reminder_stage": ["first", "second"]
+            "account_claim_status": ["pending", "accepted", "cancelled"],"account_type": ["self", "managed"],"app_locale": ["en", "ms"],"approval_status": ["pending", "approved", "rejected"],"audit_action": ["INSERT", "UPDATE", "DELETE"],"bank_account_status": ["pending", "verified", "rejected", "name_mismatch"],"chargeback_status": ["open", "reversed", "lost"],"chess_title": ["GM", "WGM", "IM", "WIM", "FM", "WFM", "CM", "WCM"],"gender": ["male", "female"],"guardianship_age_out_stage": ["upcoming", "turned_18", "ended"],"guardianship_authorisation_method": ["player_invite", "guardian_attestation", "document"],"guardianship_basis": ["minor", "authorised", "appointed"],"guardianship_relationship": ["parent", "legal_guardian", "carer", "coach", "other"],"guardianship_status": ["active", "revoked", "claimed"],"invitation_status": ["pending", "accepted", "declined", "revoked"],"oku_status": ["none", "pending", "verified", "rejected"],"org_application_event": ["submitted", "resubmitted", "approved", "rejected"],"org_document_type": ["ssm", "ros", "authorization_letter", "identity_document", "other"],"org_entity_type": ["company", "society", "individual"],"payment_status": ["pending", "paid", "failed"],"payment_type": ["registration", "refund", "organizer_payout", "player_prize", "prize_funding", "adjustment", "prize_return", "chargeback"],"payout_kind": ["automatic", "early"],"payout_status": ["pending", "processing", "paid", "failed"],"prize_payee_reason": ["winner", "guardian_of_minor"],"prize_return_reason": ["tournament_cancelled", "not_awarded"],"refund_status": ["pending", "approved", "rejected"],"registration_status": ["pending_payment", "failed_payment", "cancelled_payment", "confirmed", "forfeited"],"role_scope": ["global", "organization"],"sensitive_data_category": ["health", "financial"],"tournament_status": ["draft", "pending_funding", "published", "cancelled"],"waitlist_user_type": ["player", "organizer", "parent", "coach", "arbiter", "other"],"winner_reminder_stage": ["first", "second"]
           }
         }
 } as const

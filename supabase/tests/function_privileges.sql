@@ -109,7 +109,12 @@ DECLARE
     'list_prize_returns',
     'claim_funding_reminder',
     'cancel_unfunded_tournament',
-    'record_out_of_band_refund'
+    'record_out_of_band_refund',
+    'prize_funding_charged_back_cents',
+    'record_chargeback',
+    'record_chargeback_reversal',
+    'close_chargeback',
+    'list_chargebacks'
   ];
   -- SECURITY DEFINER functions clients may call. Adding to this list is a
   -- security decision: the function must check the caller itself or expose
