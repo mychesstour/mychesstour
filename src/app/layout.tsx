@@ -32,7 +32,7 @@ export async function generateMetadata(): Promise<Metadata> {
       ? { index: false, follow: false }
       : { index: true, follow: true },
     icons: {
-      icon: "/mct-logo-square.svg",
+      icon: "/mct-logo-square-light.svg",
     },
     openGraph: {
       title: "MY Chess Tour — Coming Soon",
