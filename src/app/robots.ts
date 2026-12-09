@@ -2,6 +2,7 @@ import { headers } from "next/headers";
 import { MetadataRoute } from "next";
 import { isPreLaunch } from "@/lib/pre-launch";
 import { isIndexableDeploy } from "@/lib/seo/indexing";
+import { siteOrigin } from "@/i18n/urls";
 
 export default async function robots(): Promise<MetadataRoute.Robots> {
   const headersList = await headers();
@@ -21,6 +22,6 @@ export default async function robots(): Promise<MetadataRoute.Robots> {
 
   return {
     rules: { userAgent: "*", allow: "/" },
-    sitemap: "https://www.mychesstour.com/sitemap.xml",
+    sitemap: `${siteOrigin()}/sitemap.xml`,
   };
 }
