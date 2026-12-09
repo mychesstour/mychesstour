@@ -789,7 +789,10 @@ export type AdminPayoutAlert =
   | "prize_return_failed"
   | "unfunded_cancelled"
   | "out_of_band_refund"
-  | "out_of_band_refund_unmatched";
+  | "out_of_band_refund_unmatched"
+  | "chargeback_opened"
+  | "chargeback_unmatched"
+  | "chargeback_reversed";
 
 const ADMIN_ALERTS: Record<
   AdminPayoutAlert,
@@ -849,6 +852,27 @@ const ADMIN_ALERTS: Record<
       "A refund was issued from the CHIP dashboard, not through MY Chess Tour, and it doesn't match a whole registration in its purchase, so nothing was booked. The money has left the CHIP account but the organizer's payout still counts it. Correct the ledger by hand before the tournament is paid out.",
     subject: "Unrecorded CHIP dashboard refund",
     ctaLabel: "View Tournament",
+  },
+  chargeback_opened: {
+    headline: "Payment Charged Back",
+    intro:
+      "A payer disputed a payment with their card issuer or e-wallet, and CHIP has taken the money back out of the account. It has been booked against the purchase below. A chargeback on a registration comes off the organizer's payout, and payouts for the tournament are held until it is resolved; one on a sponsor's prize funding comes off the prize pool. Send CHIP your evidence before its deadline, then close the chargeback as lost if the dispute fails.",
+    subject: "Payment charged back",
+    ctaLabel: "View Chargebacks",
+  },
+  chargeback_unmatched: {
+    headline: "Unbooked Chargeback",
+    intro:
+      "A payer disputed a payment and CHIP has taken the money back, but the amount doesn't match whole registrations in the purchase, so nothing was booked. Payouts for the tournament are held until it is resolved. Correct the ledger by hand, send CHIP your evidence, then close the chargeback.",
+    subject: "Unbooked chargeback",
+    ctaLabel: "View Chargebacks",
+  },
+  chargeback_reversed: {
+    headline: "Chargeback Reversed",
+    intro:
+      "CHIP has reversed a chargeback: the dispute was decided for MY Chess Tour and the money is back in the account. The booking has been undone, and the tournament's figures count the money again.",
+    subject: "Chargeback reversed",
+    ctaLabel: "View Chargebacks",
   },
 };
 

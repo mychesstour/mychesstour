@@ -26,6 +26,17 @@ export function chipOutcome(status?: string, eventType?: string): ChipOutcome {
   return "pending";
 }
 
+export type ChipChargebackEvent = "charged_back" | "chargeback_reversed";
+
+export function chipChargebackEvent(
+  eventType?: string,
+): ChipChargebackEvent | null {
+  const e = (eventType ?? "").toLowerCase();
+  if (e === "payment.charged_back") return "charged_back";
+  if (e === "payment.chargeback_reversed") return "chargeback_reversed";
+  return null;
+}
+
 const REFUND_SUCCESS_STATUSES = new Set(["refunded"]);
 const REFUND_SUCCESS_EVENTS = new Set(["payment.refunded"]);
 const REFUND_FAILURE_EVENTS = new Set(["purchase.refund_failure"]);

@@ -12,6 +12,7 @@ const BLOCK_REASONS: Record<string, ErrorKey> = {
   tournament_cancelled: "blockTournamentCancelled",
   cancellation_pending: "blockCancellationPending",
   refund_pending: "blockRefundPending",
+  chargeback_open: "blockChargebackOpen",
 };
 
 export function describeRecipientProblem(code: string): string {

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  chipChargebackEvent,
   chipOutcome,
   chipRefundOutcome,
   cancelChipPurchase,
@@ -34,6 +35,21 @@ describe("chipOutcome", () => {
     for (const s of ["created", "viewed", "expired", "pending_execute", undefined]) {
       expect(chipOutcome(s)).toBe("pending");
     }
+  });
+});
+
+describe("chipChargebackEvent", () => {
+  it("names the two chargeback events, in any case", () => {
+    expect(chipChargebackEvent("payment.charged_back")).toBe("charged_back");
+    expect(chipChargebackEvent("PAYMENT.CHARGEBACK_REVERSED")).toBe(
+      "chargeback_reversed",
+    );
+  });
+
+  it("is null for anything else", () => {
+    expect(chipChargebackEvent("payment.refunded")).toBeNull();
+    expect(chipChargebackEvent("purchase.paid")).toBeNull();
+    expect(chipChargebackEvent(undefined)).toBeNull();
   });
 });
 

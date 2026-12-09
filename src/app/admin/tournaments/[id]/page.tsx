@@ -35,8 +35,14 @@ export default async function AdminTournamentPage({
     notFound();
   }
 
-  const { tournament, stats, participants, cancellationPending, refunds } =
-    result.data;
+  const {
+    tournament,
+    stats,
+    participants,
+    cancellationPending,
+    refunds,
+    chargebacks,
+  } = result.data;
 
   return (
     <div className="bg-bg-base min-h-screen">
@@ -48,6 +54,7 @@ export default async function AdminTournamentPage({
         participants={participants}
         cancellationPending={cancellationPending}
         refunds={refunds}
+        chargebacks={chargebacks}
         viewer="admin"
       />
     </div>
