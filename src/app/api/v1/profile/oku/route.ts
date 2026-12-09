@@ -5,10 +5,11 @@ import {
   submitOkuDocument,
 } from "@/services/oku/document";
 import { withAuditContext } from "@/services/supabase/audit-context";
+import { errorText, withRequestLocale } from "@/i18n/api-locale";
 
 function unauthorized(): NextResponse {
   return NextResponse.json(
-    { error: { code: "UNAUTHORIZED", message: "Authentication required" } },
+    { error: { code: "UNAUTHORIZED", message: errorText("authRequired") } },
     { status: 401 },
   );
 }
@@ -62,5 +63,5 @@ async function handleDelete(): Promise<NextResponse> {
   });
 }
 
-export const DELETE = withAuditContext("profile.oku.remove", handleDelete);
-export const POST = withAuditContext("profile.oku.submit", handlePost);
+export const DELETE = withRequestLocale(withAuditContext("profile.oku.remove", handleDelete));
+export const POST = withRequestLocale(withAuditContext("profile.oku.submit", handlePost));

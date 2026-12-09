@@ -14,6 +14,7 @@ import {
 import { NextRequest, NextResponse } from "next/server";
 import { internalErrorResponse } from "@/lib/http/internal-error";
 import { withAuditContext } from "@/services/supabase/audit-context";
+import { errorText, withRequestLocale } from "@/i18n/api-locale";
 
 // The platform-managed prize pool, money in (#523). Only for a tournament whose
 // prizes.distribution is "platform". Each funder named in the prizes is sent a
@@ -38,7 +39,7 @@ async function loadTournament(
   id: string,
 ): Promise<{ tournament: FundingTournament } | { response: NextResponse }> {
   if (!UUID_RE.test(id)) {
-    return { response: errorResponse("VALIDATION_ERROR", "Invalid tournament ID", 400) };
+    return { response: errorResponse("VALIDATION_ERROR", errorText("invalidTournamentId"), 400) };
   }
   const { data, error } = await supabaseAdmin
     .from("tournaments")
@@ -55,7 +56,7 @@ async function loadTournament(
     };
   }
   if (!data) {
-    return { response: errorResponse("NOT_FOUND", "Tournament not found", 404) };
+    return { response: errorResponse("NOT_FOUND", errorText("tournamentNotFound"), 404) };
   }
   return { tournament: data as FundingTournament };
 }
@@ -66,7 +67,7 @@ async function loadTournament(
  * no address to send a link to. Readable by anyone who can see the
  * organization's payouts.
  */
-export async function GET(
+async function handleGet(
   _request: NextRequest,
   { params }: { params: Promise<{ orgId: string; id: string }> },
 ): Promise<NextResponse> {
@@ -156,17 +157,17 @@ async function handlePost(
   if (tournament.prizes?.distribution !== "platform") {
     return errorResponse(
       "NOT_PLATFORM_DISTRIBUTED",
-      "This tournament's winners are paid by the organizer, so there is no prize pool to fund",
+      errorText("noPrizePool"),
       409,
     );
   }
   if (tournament.status === "cancelled") {
-    return errorResponse("TOURNAMENT_CANCELLED", "This tournament has been cancelled", 409);
+    return errorResponse("TOURNAMENT_CANCELLED", errorText("tournamentCancelled"), 409);
   }
   if (tournament.status === "draft") {
     return errorResponse(
       "NOT_PUBLISHED",
-      "Payment links are sent to the sponsors when the tournament is published",
+      errorText("linksOnPublish"),
       409,
     );
   }
@@ -181,7 +182,7 @@ async function handlePost(
   if (funding.unlinked > 0) {
     return errorResponse(
       "PAYMENT_GATEWAY_ERROR",
-      "Some payment links couldn't be created. Please try again shortly.",
+      errorText("linksPartlyFailed"),
       503,
     );
   }
@@ -195,4 +196,5 @@ async function handlePost(
   });
 }
 
-export const POST = withAuditContext("prize-funding.request", handlePost);
+export const POST = withRequestLocale(withAuditContext("prize-funding.request", handlePost));
+export const GET = withRequestLocale(handleGet);

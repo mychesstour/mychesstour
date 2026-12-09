@@ -7,6 +7,7 @@ import { internalErrorResponse } from "@/lib/http/internal-error";
 import { afterResponse } from "@/lib/http/after-response";
 import { sendAwardsAwaitingBank } from "@/services/prizes/execute";
 import { withAuditContext } from "@/services/supabase/audit-context";
+import { errorText, withRequestLocale } from "@/i18n/api-locale";
 
 // The player's prize destination (player_bank_accounts, #523). Freely editable
 // (bank accounts change), but never updated in place: set_player_bank_account
@@ -29,7 +30,7 @@ async function handlePatch(request: NextRequest): Promise<NextResponse> {
 
   if (!claims) {
     return NextResponse.json(
-      { error: { code: "UNAUTHORIZED", message: "Authentication required" } },
+      { error: { code: "UNAUTHORIZED", message: errorText("authRequired") } },
       { status: 401 },
     );
   }
@@ -39,7 +40,7 @@ async function handlePatch(request: NextRequest): Promise<NextResponse> {
     body = await request.json();
   } catch {
     return NextResponse.json(
-      { error: { code: "INVALID_JSON", message: "Invalid JSON body" } },
+      { error: { code: "INVALID_JSON", message: errorText("invalidJson") } },
       { status: 400 },
     );
   }
@@ -86,7 +87,7 @@ async function handlePatch(request: NextRequest): Promise<NextResponse> {
   if (error) {
     if (error.code === "P0002") {
       return NextResponse.json(
-        { error: { code: "NOT_FOUND", message: "User not found" } },
+        { error: { code: "NOT_FOUND", message: errorText("userNotFound") } },
         { status: 404 },
       );
     }
@@ -96,7 +97,7 @@ async function handlePatch(request: NextRequest): Promise<NextResponse> {
           error: {
             code: "MINOR_DEPENDENT",
             message:
-              "Your prizes are paid into your guardian's bank account while you are under 18",
+              errorText("minorPrizesToGuardian"),
           },
         },
         { status: 409 },
@@ -108,7 +109,7 @@ async function handlePatch(request: NextRequest): Promise<NextResponse> {
           error: {
             code: "CONSENT_REQUIRED",
             message:
-              "Please consent to us storing your bank details before saving them",
+              errorText("bankConsentSelf"),
           },
         },
         { status: 409 },
@@ -135,4 +136,4 @@ async function handlePatch(request: NextRequest): Promise<NextResponse> {
   );
 }
 
-export const PATCH = withAuditContext("profile.banking.set", handlePatch);
+export const PATCH = withRequestLocale(withAuditContext("profile.banking.set", handlePatch));

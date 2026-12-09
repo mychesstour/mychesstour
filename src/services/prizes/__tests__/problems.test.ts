@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { describePrizeAwardRefusal, prizeAwardStateLabel } from "../problems";
+import { describePrizeAwardRefusal } from "../award-refusal";
+import { prizeAwardStateLabel } from "../problems";
 
 describe("describePrizeAwardRefusal", () => {
   it.each([

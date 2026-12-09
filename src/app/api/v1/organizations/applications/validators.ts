@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { validateEmail } from "@/services/auth/auth-validation";
 import { validateOrgLinks, type OrgLink } from "../_lib/org-fields";
+import { errorText } from "@/i18n/api-locale";
 
 type OrgEntityType = "company" | "society" | "individual";
 
@@ -99,22 +100,22 @@ function asObject(body: unknown): Record<string, unknown> | null {
 
 function validateOrgFields(b: Record<string, unknown>): Validated<OrgFields> {
   if (!b.name || typeof b.name !== "string" || b.name.trim() === "") {
-    return invalid("Organization name is required");
+    return invalid(errorText("orgNameRequired"));
   }
 
   if (!b.email || typeof b.email !== "string" || b.email.trim() === "") {
-    return invalid("Email is required");
+    return invalid(errorText("emailRequired"));
   }
 
   if (!validateEmail(b.email as string)) {
-    return invalid("Invalid email address");
+    return invalid(errorText("invalidEmail"));
   }
 
   // The agreement governs money movement and carries a claw-back obligation, so
   // an application without an explicit acceptance is not an application. An
   // amendment accepts it again: the version may have changed since.
   if (b.agreement_accepted !== true) {
-    return invalid("You must accept the Organizer Agreement");
+    return invalid(errorText("acceptOrganizerAgreement"));
   }
 
   const linksError = validateOrgLinks(b.links);
@@ -124,7 +125,7 @@ function validateOrgFields(b: Record<string, unknown>): Validated<OrgFields> {
     typeof b.entity_type !== "string" ||
     !ENTITY_TYPES.includes(b.entity_type as OrgEntityType)
   ) {
-    return invalid("Please choose the type of entity you are applying as");
+    return invalid(errorText("chooseEntityType"));
   }
   const entityType = b.entity_type as OrgEntityType;
 
@@ -142,7 +143,7 @@ function validateOrgFields(b: Record<string, unknown>): Validated<OrgFields> {
   }
 
   if (registrationNumber && registrationNumber.length > 100) {
-    return invalid("Registration number must be 100 characters or fewer");
+    return invalid(errorText("registrationNumberTooLong"));
   }
 
   const registeredName =
@@ -157,7 +158,7 @@ function validateOrgFields(b: Record<string, unknown>): Validated<OrgFields> {
     );
   }
   if (registeredName.length > 255) {
-    return invalid("Registered name must be 255 characters or fewer");
+    return invalid(errorText("registeredNameTooLong"));
   }
 
   return {
@@ -190,11 +191,11 @@ function validateDocuments(
   appUserId: string,
 ): Validated<OrgDocumentInput[]> {
   if (!Array.isArray(value)) {
-    return invalid("Documents must be a list");
+    return invalid(errorText("documentsNotList"));
   }
 
   if (value.length > MAX_DOCUMENTS) {
-    return invalid(`At most ${MAX_DOCUMENTS} documents can be submitted`);
+    return invalid(errorText("documentsMax", { max: MAX_DOCUMENTS }));
   }
 
   const allowedPrefix = orgDocumentPrefix(appUserId);
@@ -203,14 +204,14 @@ function validateDocuments(
   for (const entry of value) {
     const d = asObject(entry);
     if (!d) {
-      return invalid("Each document must be an object");
+      return invalid(errorText("documentNotObject"));
     }
 
     if (
       typeof d.doc_type !== "string" ||
       !DOCUMENT_TYPES.includes(d.doc_type as OrgDocumentType)
     ) {
-      return invalid("Each document must have a valid type");
+      return invalid(errorText("documentType"));
     }
 
     // SECURITY-CRITICAL. Storage RLS stops a user writing outside their own
@@ -224,7 +225,7 @@ function validateDocuments(
       !d.storage_path.startsWith(allowedPrefix) ||
       d.storage_path.includes("..")
     ) {
-      return invalid("Each document must point to your own uploaded file");
+      return invalid(errorText("documentOwnFile"));
     }
 
     documents.push({
@@ -278,13 +279,13 @@ export function validateApplyRequest(
   appUserId: string,
 ): Validated<ApplyRequest> {
   const b = asObject(body);
-  if (!b) return invalid("Invalid request body");
+  if (!b) return invalid(errorText("invalidRequestBody"));
 
   const fields = validateOrgFields(b);
   if ("error" in fields) return fields;
 
   if (!Array.isArray(b.documents) || b.documents.length === 0) {
-    return invalid("At least one verification document is required");
+    return invalid(errorText("documentRequired"));
   }
   const documents = validateDocuments(b.documents, appUserId);
   if ("error" in documents) return documents;
@@ -312,7 +313,7 @@ export function validateResubmitRequest(
   appUserId: string,
 ): Validated<ResubmitRequest> {
   const b = asObject(body);
-  if (!b) return invalid("Invalid request body");
+  if (!b) return invalid(errorText("invalidRequestBody"));
 
   const fields = validateOrgFields(b);
   if ("error" in fields) return fields;
@@ -322,17 +323,17 @@ export function validateResubmitRequest(
     !Array.isArray(keep) ||
     !keep.every((id) => typeof id === "string" && UUID_RE.test(id))
   ) {
-    return invalid("Kept documents must be a list of document ids");
+    return invalid(errorText("keptDocumentsNotList"));
   }
 
   const newDocuments = validateDocuments(b.new_documents ?? [], appUserId);
   if ("error" in newDocuments) return newDocuments;
 
   if (keep.length + newDocuments.data.length === 0) {
-    return invalid("At least one verification document is required");
+    return invalid(errorText("documentRequired"));
   }
   if (keep.length + newDocuments.data.length > MAX_DOCUMENTS) {
-    return invalid(`At most ${MAX_DOCUMENTS} documents can be submitted`);
+    return invalid(errorText("documentsMax", { max: MAX_DOCUMENTS }));
   }
 
   return {

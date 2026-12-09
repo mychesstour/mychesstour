@@ -6,6 +6,7 @@ import {
 import { invitationErrorResponse } from "@/app/api/v1/organizations/_lib/invitation-errors";
 import { NextRequest, NextResponse } from "next/server";
 import { withAuditContext } from "@/services/supabase/audit-context";
+import { errorText, withRequestLocale } from "@/i18n/api-locale";
 
 /**
  * Revokes a pending invitation, so its link stops working now rather than at
@@ -22,7 +23,7 @@ async function handleDelete(
 
   if (!UUID_RE.test(id)) {
     return NextResponse.json(
-      { error: { code: "VALIDATION_ERROR", message: "Invalid invitation ID" } },
+      { error: { code: "VALIDATION_ERROR", message: errorText("invalidInvitationId") } },
       { status: 400 },
     );
   }
@@ -40,4 +41,4 @@ async function handleDelete(
   return NextResponse.json({ data }, { status: 200 });
 }
 
-export const DELETE = withAuditContext("invitation.revoke", handleDelete);
+export const DELETE = withRequestLocale(withAuditContext("invitation.revoke", handleDelete));

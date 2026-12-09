@@ -18,6 +18,7 @@ import {
   type IssueContext,
 } from "@/services/bug-reports/format";
 import { createBugReportIssue } from "@/services/bug-reports/github";
+import { errorText, withRequestLocale } from "@/i18n/api-locale";
 
 /**
  * POST /api/v1/feedback — the in-app bug report (#616).
@@ -61,25 +62,27 @@ function validationError(message: string) {
 
 function parseReport(body: unknown): ParsedReport | string {
   if (typeof body !== "object" || body === null || Array.isArray(body)) {
-    return "Invalid request body";
+    return errorText("invalidRequestBody");
   }
   const input = body as Record<string, unknown>;
 
   if (typeof input.description !== "string") {
-    return "Tell us what happened";
+    return errorText("reportDescriptionRequired");
   }
   const description = cleanText(input.description);
-  if (!description) return "Tell us what happened";
+  if (!description) return errorText("reportDescriptionRequired");
   if (description.length > DESCRIPTION_MAX_LENGTH) {
-    return `Keep the description under ${DESCRIPTION_MAX_LENGTH} characters`;
+    return errorText("reportDescriptionTooLong", {
+      max: DESCRIPTION_MAX_LENGTH,
+    });
   }
 
   if (input.details !== undefined && typeof input.details !== "string") {
-    return "Invalid steps to reproduce";
+    return errorText("reportStepsInvalid");
   }
   const details = input.details ? cleanText(input.details) : "";
   if (details.length > DETAILS_MAX_LENGTH) {
-    return `Keep the steps under ${DETAILS_MAX_LENGTH} characters`;
+    return errorText("reportStepsTooLong", { max: DETAILS_MAX_LENGTH });
   }
 
   // Context is best-effort: anything malformed is dropped, not refused, so a
@@ -126,12 +129,12 @@ function appVersion(): string {
   return commit ? `${version} (${commit})` : version;
 }
 
-export async function POST(request: NextRequest): Promise<NextResponse> {
+async function handlePost(request: NextRequest): Promise<NextResponse> {
   let body: unknown;
   try {
     body = await request.json();
   } catch {
-    return validationError("Invalid JSON body");
+    return validationError(errorText("invalidJson"));
   }
 
   const parsed = parseReport(body);
@@ -226,8 +229,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
         reference,
         error: {
           code: "FILING_FAILED",
-          message:
-            "We saved your report but couldn't pass it to the team just now. We'll pick it up from here.",
+          message: errorText("reportSavedNotForwarded"),
         },
       },
       { status: 502 },
@@ -253,3 +255,5 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
 
   return NextResponse.json({ reference }, { status: 201 });
 }
+
+export const POST = withRequestLocale(handlePost);

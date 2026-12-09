@@ -2,6 +2,7 @@ import { supabaseAdmin } from "@/services/supabase/admin";
 import { getAuthClaims } from "@/services/supabase/permission";
 import { NextRequest, NextResponse } from "next/server";
 import { internalErrorResponse } from "@/lib/http/internal-error";
+import { errorText, withRequestLocale } from "@/i18n/api-locale";
 
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -23,7 +24,7 @@ type RegistrationRow = {
   tournament_id: string;
 };
 
-export async function GET(
+async function handleGet(
   _request: NextRequest,
   { params }: { params: Promise<{ orgId: string }> },
 ): Promise<NextResponse> {
@@ -34,7 +35,7 @@ export async function GET(
       {
         error: {
           code: "VALIDATION_ERROR",
-          message: "Invalid organization ID",
+          message: errorText("invalidOrgId"),
         },
       },
       { status: 400 },
@@ -45,7 +46,7 @@ export async function GET(
 
   if (!claims) {
     return NextResponse.json(
-      { error: { code: "UNAUTHORIZED", message: "Authentication required" } },
+      { error: { code: "UNAUTHORIZED", message: errorText("authRequired") } },
       { status: 401 },
     );
   }
@@ -70,7 +71,7 @@ export async function GET(
   if (orgError) {
     if (orgError.code === "PGRST116") {
       return NextResponse.json(
-        { error: { code: "NOT_FOUND", message: "Organization not found" } },
+        { error: { code: "NOT_FOUND", message: errorText("orgNotFound") } },
         { status: 404 },
       );
     }
@@ -92,7 +93,7 @@ export async function GET(
       {
         error: {
           code: "FORBIDDEN",
-          message: "Organization is not approved",
+          message: errorText("orgNotApproved"),
         },
       },
       { status: 403 },
@@ -101,7 +102,7 @@ export async function GET(
 
   if (!memberCount) {
     return NextResponse.json(
-      { error: { code: "FORBIDDEN", message: "Access denied" } },
+      { error: { code: "FORBIDDEN", message: errorText("accessDenied") } },
       { status: 403 },
     );
   }
@@ -252,3 +253,5 @@ export async function GET(
     { status: 200 },
   );
 }
+
+export const GET = withRequestLocale(handleGet);

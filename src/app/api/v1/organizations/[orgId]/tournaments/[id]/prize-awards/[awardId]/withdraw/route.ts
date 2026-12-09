@@ -3,10 +3,11 @@ import {
   authorizeOrgPermission,
   UUID_RE,
 } from "@/app/api/v1/organizations/_lib/authorize-org";
-import { describePrizeAwardRefusal } from "@/services/prizes/problems";
+import { describePrizeAwardRefusal } from "@/services/prizes/award-refusal";
 import { NextRequest, NextResponse } from "next/server";
 import { internalErrorResponse } from "@/lib/http/internal-error";
 import { withAuditContext } from "@/services/supabase/audit-context";
+import { errorText, withRequestLocale } from "@/i18n/api-locale";
 
 const errorResponse = (code: string, message: string, status: number) =>
   NextResponse.json({ error: { code, message } }, { status });
@@ -23,9 +24,17 @@ async function handlePost(
   if (!auth.ok) return auth.response;
 
   if (!UUID_RE.test(id))
-    return errorResponse("VALIDATION_ERROR", "Invalid tournament ID", 400);
+    return errorResponse(
+      "VALIDATION_ERROR",
+      errorText("invalidTournamentId"),
+      400,
+    );
   if (!UUID_RE.test(awardId))
-    return errorResponse("VALIDATION_ERROR", "Invalid prize award ID", 400);
+    return errorResponse(
+      "VALIDATION_ERROR",
+      errorText("invalidPrizeAwardId"),
+      400,
+    );
 
   const { data: tournament, error: tournamentError } = await supabaseAdmin
     .from("tournaments")
@@ -40,7 +49,7 @@ async function handlePost(
     );
   }
   if (!tournament)
-    return errorResponse("NOT_FOUND", "Tournament not found", 404);
+    return errorResponse("NOT_FOUND", errorText("tournamentNotFound"), 404);
 
   const { data, error } = await supabaseAdmin.rpc("withdraw_prize_award", {
     p_tournament_id: id,
@@ -50,7 +59,7 @@ async function handlePost(
 
   if (error) {
     if (error.code === "P0002")
-      return errorResponse("NOT_FOUND", "Prize award not found", 404);
+      return errorResponse("NOT_FOUND", errorText("prizeAwardNotFound"), 404);
     if (error.code === "P0001") {
       console.warn(
         `Prize awards: refused to withdraw award ${awardId}`,
@@ -72,4 +81,6 @@ async function handlePost(
   return NextResponse.json({ data });
 }
 
-export const POST = withAuditContext("prize-award.withdraw", handlePost);
+export const POST = withRequestLocale(
+  withAuditContext("prize-award.withdraw", handlePost),
+);

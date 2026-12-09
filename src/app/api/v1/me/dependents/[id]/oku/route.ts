@@ -3,6 +3,7 @@ import { removeOkuDocument, submitOkuDocument } from "@/services/oku/document";
 import { resolveDependentForCaller } from "@/services/guardianship/resolve-dependent";
 import { withAuditContext } from "@/services/supabase/audit-context";
 import { agedOutResponse } from "@/services/guardianship/aged-out-response";
+import { withRequestLocale } from "@/i18n/api-locale";
 
 type RouteContext = { params: Promise<{ id: string }> };
 
@@ -38,5 +39,9 @@ async function handleDelete(
   });
 }
 
-export const POST = withAuditContext("dependent.oku.submit", handlePost);
-export const DELETE = withAuditContext("dependent.oku.remove", handleDelete);
+export const POST = withRequestLocale(
+  withAuditContext("dependent.oku.submit", handlePost),
+);
+export const DELETE = withRequestLocale(
+  withAuditContext("dependent.oku.remove", handleDelete),
+);

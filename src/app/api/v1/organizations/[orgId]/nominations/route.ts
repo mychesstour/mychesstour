@@ -7,6 +7,7 @@ import {
 } from "@/app/api/v1/organizations/_lib/beneficiary-lock";
 import { NextRequest, NextResponse } from "next/server";
 import { internalErrorResponse } from "@/lib/http/internal-error";
+import { withRequestLocale } from "@/i18n/api-locale";
 
 /**
  * Payout nominations waiting on this organization. Gated on payout.request, the
@@ -18,7 +19,7 @@ import { internalErrorResponse } from "@/lib/http/internal-error";
  * which the accept and decline routes refuse. The date stages aren't in SQL
  * (see src/lib/tournaments/edit-policy.ts), so that filter is here.
  */
-export async function GET(
+async function handleGet(
   _request: NextRequest,
   { params }: { params: Promise<{ orgId: string }> },
 ): Promise<NextResponse> {
@@ -69,3 +70,5 @@ export async function GET(
     { status: 200 },
   );
 }
+
+export const GET = withRequestLocale(handleGet);

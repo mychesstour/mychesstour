@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { resolveRequestOrigin } from "./self-fetch";
 import { isBrowserApiPath } from "./server-to-server";
+import { errorText } from "@/i18n/api-locale";
 
 const STATE_CHANGING_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 
@@ -93,7 +94,7 @@ function forbiddenOrigin(): NextResponse {
     {
       error: {
         code: "FORBIDDEN_ORIGIN",
-        message: "Requests from this origin are not allowed.",
+        message: errorText("originNotAllowed"),
       },
     },
     { status: 403, headers: { Vary: "Origin" } },

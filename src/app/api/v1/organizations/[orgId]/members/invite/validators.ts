@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { validateEmail } from "@/services/auth/auth-validation";
+import { errorText } from "@/i18n/api-locale";
 
 const VALID_ROLES = ["admin", "member"] as const;
 type InviteRole = (typeof VALID_ROLES)[number];
@@ -16,7 +17,10 @@ export function validateInviteRequest(
     return {
       error: NextResponse.json(
         {
-          error: { code: "VALIDATION_ERROR", message: "Invalid request body" },
+          error: {
+            code: "VALIDATION_ERROR",
+            message: errorText("invalidRequestBody"),
+          },
         },
         { status: 400 },
       ),
@@ -28,7 +32,12 @@ export function validateInviteRequest(
   if (!b.email || typeof b.email !== "string" || b.email.trim() === "") {
     return {
       error: NextResponse.json(
-        { error: { code: "VALIDATION_ERROR", message: "Email is required" } },
+        {
+          error: {
+            code: "VALIDATION_ERROR",
+            message: errorText("emailRequired"),
+          },
+        },
         { status: 400 },
       ),
     };
@@ -38,7 +47,10 @@ export function validateInviteRequest(
     return {
       error: NextResponse.json(
         {
-          error: { code: "VALIDATION_ERROR", message: "Invalid email address" },
+          error: {
+            code: "VALIDATION_ERROR",
+            message: errorText("invalidEmail"),
+          },
         },
         { status: 400 },
       ),
@@ -51,7 +63,7 @@ export function validateInviteRequest(
         {
           error: {
             code: "VALIDATION_ERROR",
-            message: "Role must be 'admin' or 'member'",
+            message: errorText("roleAdminOrMember"),
           },
         },
         { status: 400 },

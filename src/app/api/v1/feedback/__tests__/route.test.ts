@@ -296,6 +296,16 @@ describe("POST /api/v1/feedback", () => {
       expect(mockInsert).not.toHaveBeenCalled();
     });
 
+    it("explains the problem in Bahasa Malaysia to a Malay reader", async () => {
+      const request = makeRequest({ description: "x".repeat(4001) });
+      request.headers.set("cookie", "NEXT_LOCALE=ms");
+      const res = await POST(request);
+      expect(res.status).toBe(400);
+      expect((await res.json()).error.message).toBe(
+        "Pastikan penerangan kurang daripada 4000 aksara",
+      );
+    });
+
     it("rejects non-string steps", async () => {
       const res = await POST(makeRequest({ description: "ok", details: 5 }));
       expect(res.status).toBe(400);

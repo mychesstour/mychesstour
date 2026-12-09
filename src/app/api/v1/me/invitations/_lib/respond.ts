@@ -5,6 +5,7 @@ import { invitationErrorResponse } from "@/app/api/v1/organizations/_lib/invitat
 import { notifyInvitationResponded } from "@/services/organizations/notify";
 import { NextResponse } from "next/server";
 import { afterResponse } from "@/lib/http/after-response";
+import { errorText } from "@/i18n/api-locale";
 
 /**
  * Accepts or declines one of the signed-in user's own invitations, by id. The
@@ -18,7 +19,12 @@ export async function respondToOwnInvitation(
 ): Promise<NextResponse> {
   if (!UUID_RE.test(id)) {
     return NextResponse.json(
-      { error: { code: "VALIDATION_ERROR", message: "Invalid invitation ID" } },
+      {
+        error: {
+          code: "VALIDATION_ERROR",
+          message: errorText("invalidInvitationId"),
+        },
+      },
       { status: 400 },
     );
   }
@@ -26,7 +32,7 @@ export async function respondToOwnInvitation(
   const claims = await getAuthClaims();
   if (!claims) {
     return NextResponse.json(
-      { error: { code: "UNAUTHORIZED", message: "Authentication required" } },
+      { error: { code: "UNAUTHORIZED", message: errorText("authRequired") } },
       { status: 401 },
     );
   }

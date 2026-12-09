@@ -8,6 +8,7 @@ import { validateOrgUpdate } from "./validators";
 import { internalErrorResponse } from "@/lib/http/internal-error";
 import { enforceRateLimit } from "@/services/rate-limit/limiter";
 import { withAuditContext } from "@/services/supabase/audit-context";
+import { errorText, withRequestLocale } from "@/i18n/api-locale";
 
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -34,7 +35,7 @@ async function handlePatch(
   if (!UUID_RE.test(orgId)) {
     return NextResponse.json(
       {
-        error: { code: "VALIDATION_ERROR", message: "Invalid organization ID" },
+        error: { code: "VALIDATION_ERROR", message: errorText("invalidOrgId") },
       },
       { status: 400 },
     );
@@ -44,7 +45,7 @@ async function handlePatch(
 
   if (!claims) {
     return NextResponse.json(
-      { error: { code: "UNAUTHORIZED", message: "Authentication required" } },
+      { error: { code: "UNAUTHORIZED", message: errorText("authRequired") } },
       { status: 401 },
     );
   }
@@ -61,7 +62,12 @@ async function handlePatch(
     rawBody = await request.json();
   } catch {
     return NextResponse.json(
-      { error: { code: "VALIDATION_ERROR", message: "Invalid request body" } },
+      {
+        error: {
+          code: "VALIDATION_ERROR",
+          message: errorText("invalidRequestBody"),
+        },
+      },
       { status: 400 },
     );
   }
@@ -85,7 +91,7 @@ async function handlePatch(
       );
     }
     return NextResponse.json(
-      { error: { code: "NOT_FOUND", message: "Organization not found" } },
+      { error: { code: "NOT_FOUND", message: errorText("orgNotFound") } },
       { status: 404 },
     );
   }
@@ -93,7 +99,12 @@ async function handlePatch(
   const allowed = await hasOrgPermission(claims.id, orgId, "org.manage");
   if (!allowed) {
     return NextResponse.json(
-      { error: { code: "FORBIDDEN", message: "Insufficient permissions" } },
+      {
+        error: {
+          code: "FORBIDDEN",
+          message: errorText("insufficientPermissions"),
+        },
+      },
       { status: 403 },
     );
   }
@@ -115,7 +126,7 @@ async function handlePatch(
         {
           error: {
             code: "NAME_TAKEN",
-            message: "An organization with this name already exists",
+            message: errorText("orgNameTaken"),
           },
         },
         { status: 409 },
@@ -152,4 +163,6 @@ async function handlePatch(
   return NextResponse.json({ data: updated }, { status: 200 });
 }
 
-export const PATCH = withAuditContext("org.update", handlePatch);
+export const PATCH = withRequestLocale(
+  withAuditContext("org.update", handlePatch),
+);

@@ -1,3 +1,4 @@
+import { errorText } from "@/i18n/api-locale";
 // Field rules shared by the two surfaces that write an organization's public
 // profile: the application POST (which creates the row) and the settings PATCH
 // (which edits it). They must agree — an organizer who cannot re-save what they
@@ -16,21 +17,21 @@ export type OrgLink = {
 export function validateOrgLinks(value: unknown): string | null {
   if (value == null) return null;
 
-  if (!Array.isArray(value)) return "links must be an array";
+  if (!Array.isArray(value)) return errorText("linksNotArray");
 
   for (const link of value) {
     if (!link || typeof link !== "object" || Array.isArray(link)) {
-      return "Each link must be an object with label and url";
+      return errorText("linkNotObject");
     }
 
     const l = link as Record<string, unknown>;
 
     if (typeof l.label !== "string" || l.label.trim() === "") {
-      return "Each link must have a non-empty label";
+      return errorText("linkLabelRequired");
     }
 
     if (typeof l.url !== "string" || l.url.trim() === "") {
-      return "Each link must have a non-empty url";
+      return errorText("linkUrlRequired");
     }
   }
 

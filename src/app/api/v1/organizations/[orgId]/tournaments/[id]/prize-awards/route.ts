@@ -6,11 +6,12 @@ import {
 import { listTournamentAwards } from "@/services/prizes/awards";
 import { notifyAdminsOfPrizes } from "@/services/prizes/notify";
 import { loadPrizePoolPosition } from "@/services/prizes/pool";
-import { describePrizeAwardRefusal } from "@/services/prizes/problems";
+import { describePrizeAwardRefusal } from "@/services/prizes/award-refusal";
 import { NextRequest, NextResponse } from "next/server";
 import { internalErrorResponse } from "@/lib/http/internal-error";
 import { afterResponse } from "@/lib/http/after-response";
 import { withAuditContext } from "@/services/supabase/audit-context";
+import { errorText, withRequestLocale } from "@/i18n/api-locale";
 
 // Entering a winner alerts the platform admins, and templates are read from disk.
 export const runtime = "nodejs";
@@ -27,7 +28,7 @@ async function tournamentInOrg(
   orgId: string,
   id: string,
 ): Promise<NextResponse | null> {
-  if (!UUID_RE.test(id)) return errorResponse("VALIDATION_ERROR", "Invalid tournament ID", 400);
+  if (!UUID_RE.test(id)) return errorResponse("VALIDATION_ERROR", errorText("invalidTournamentId"), 400);
   const { data, error } = await supabaseAdmin
     .from("tournaments")
     .select("id")
@@ -37,11 +38,11 @@ async function tournamentInOrg(
   if (error) {
     return internalErrorResponse(`Prize awards: failed to load tournament ${id}`, error);
   }
-  return data ? null : errorResponse("NOT_FOUND", "Tournament not found", 404);
+  return data ? null : errorResponse("NOT_FOUND", errorText("tournamentNotFound"), 404);
 }
 
 /** The tournament's awards and pool position, for payout viewers. */
-export async function GET(
+async function handleGet(
   _request: NextRequest,
   { params }: { params: Promise<{ orgId: string; id: string }> },
 ): Promise<NextResponse> {
@@ -82,7 +83,7 @@ async function handlePost(
   try {
     body = await request.json();
   } catch {
-    return errorResponse("VALIDATION_ERROR", "Invalid request body", 400);
+    return errorResponse("VALIDATION_ERROR", errorText("invalidRequestBody"), 400);
   }
 
   if (typeof body.user_id !== "string" || !UUID_RE.test(body.user_id)) {
@@ -118,7 +119,7 @@ async function handlePost(
 
   if (error) {
     if (error.code === "23505") {
-      return errorResponse("ALREADY_AWARDED", "This player already holds that prize", 409);
+      return errorResponse("ALREADY_AWARDED", errorText("prizeAlreadyHeld"), 409);
     }
     if (error.code === "P0001") {
       console.warn(`Prize awards: refused an award for tournament ${id}`, error.message);
@@ -128,7 +129,7 @@ async function handlePost(
         409,
       );
     }
-    if (error.code === "P0002") return errorResponse("NOT_FOUND", "Tournament not found", 404);
+    if (error.code === "P0002") return errorResponse("NOT_FOUND", errorText("tournamentNotFound"), 404);
     return internalErrorResponse(`Prize awards: enter_prize_award failed for ${id}`, error);
   }
 
@@ -144,4 +145,5 @@ async function handlePost(
   return NextResponse.json({ data: { id: data as string } }, { status: 201 });
 }
 
-export const POST = withAuditContext("prize-award.enter", handlePost);
+export const POST = withRequestLocale(withAuditContext("prize-award.enter", handlePost));
+export const GET = withRequestLocale(handleGet);

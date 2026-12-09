@@ -12,6 +12,7 @@ import {
 import { NextRequest, NextResponse } from "next/server";
 import { validateInviteRequest } from "./validators";
 import { withAuditContext } from "@/services/supabase/audit-context";
+import { errorText, withRequestLocale } from "@/i18n/api-locale";
 
 // Inviting emails the invitee, and email templates are read from disk.
 export const runtime = "nodejs";
@@ -50,7 +51,12 @@ async function handlePost(
     body = await request.json();
   } catch {
     return NextResponse.json(
-      { error: { code: "VALIDATION_ERROR", message: "Invalid request body" } },
+      {
+        error: {
+          code: "VALIDATION_ERROR",
+          message: errorText("invalidRequestBody"),
+        },
+      },
       { status: 400 },
     );
   }
@@ -108,4 +114,6 @@ async function handlePost(
   );
 }
 
-export const POST = withAuditContext("invitation.create", handlePost);
+export const POST = withRequestLocale(
+  withAuditContext("invitation.create", handlePost),
+);

@@ -10,13 +10,14 @@ import {
   applicationRpcErrorResponse,
   checkUploadedDocuments,
 } from "./application-rpc";
+import { errorText, withRequestLocale } from "@/i18n/api-locale";
 
-export async function GET(_request: NextRequest): Promise<NextResponse> {
+async function handleGet(_request: NextRequest): Promise<NextResponse> {
   const claims = await getAuthClaims();
 
   if (!claims) {
     return NextResponse.json(
-      { error: { code: "UNAUTHORIZED", message: "Authentication required" } },
+      { error: { code: "UNAUTHORIZED", message: errorText("authRequired") } },
       { status: 401 },
     );
   }
@@ -45,7 +46,7 @@ async function handlePost(request: NextRequest): Promise<NextResponse> {
 
   if (!claims) {
     return NextResponse.json(
-      { error: { code: "UNAUTHORIZED", message: "Authentication required" } },
+      { error: { code: "UNAUTHORIZED", message: errorText("authRequired") } },
       { status: 401 },
     );
   }
@@ -62,7 +63,12 @@ async function handlePost(request: NextRequest): Promise<NextResponse> {
     rawBody = await request.json();
   } catch {
     return NextResponse.json(
-      { error: { code: "VALIDATION_ERROR", message: "Invalid request body" } },
+      {
+        error: {
+          code: "VALIDATION_ERROR",
+          message: errorText("invalidRequestBody"),
+        },
+      },
       { status: 400 },
     );
   }
@@ -111,4 +117,7 @@ async function handlePost(request: NextRequest): Promise<NextResponse> {
   return NextResponse.json({ data: org }, { status: 201 });
 }
 
-export const POST = withAuditContext("org.application.create", handlePost);
+export const POST = withRequestLocale(
+  withAuditContext("org.application.create", handlePost),
+);
+export const GET = withRequestLocale(handleGet);

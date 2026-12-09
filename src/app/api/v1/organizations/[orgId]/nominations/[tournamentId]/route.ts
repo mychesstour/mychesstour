@@ -10,6 +10,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { internalErrorResponse } from "@/lib/http/internal-error";
 import { afterResponse } from "@/lib/http/after-response";
 import { withAuditContext } from "@/services/supabase/audit-context";
+import { errorText, withRequestLocale } from "@/i18n/api-locale";
 
 // Responding emails the organizer, and email templates are read from disk.
 export const runtime = "nodejs";
@@ -42,7 +43,7 @@ async function authorizeNominee(
     return {
       ok: false,
       response: NextResponse.json(
-        { error: { code: "VALIDATION_ERROR", message: "Invalid tournament ID" } },
+        { error: { code: "VALIDATION_ERROR", message: errorText("invalidTournamentId") } },
         { status: 400 },
       ),
     };
@@ -70,7 +71,7 @@ async function authorizeNominee(
     return {
       ok: false,
       response: NextResponse.json(
-        { error: { code: "NOT_FOUND", message: "Nomination not found" } },
+        { error: { code: "NOT_FOUND", message: errorText("nominationNotFound") } },
         { status: 404 },
       ),
     };
@@ -135,5 +136,5 @@ async function handleDelete(_request: NextRequest, { params }: Params): Promise<
   return NextResponse.json({ data }, { status: 200 });
 }
 
-export const DELETE = withAuditContext("payout-nomination.decline", handleDelete);
-export const POST = withAuditContext("payout-nomination.accept", handlePost);
+export const DELETE = withRequestLocale(withAuditContext("payout-nomination.decline", handleDelete));
+export const POST = withRequestLocale(withAuditContext("payout-nomination.accept", handlePost));

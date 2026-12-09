@@ -17,6 +17,7 @@ import { settleCheckoutAttempt } from "@/services/checkout/settle";
 import type { CheckoutResponse } from "@/app/[locale]/tournaments/[slug]/register/types";
 import type { Locale } from "@/i18n/locales";
 import { localizePath } from "@/i18n/paths";
+import { errorText } from "@/i18n/api-locale";
 
 export interface ReturnPaths {
   register: string;
@@ -186,7 +187,7 @@ export async function payForCheckout(
       {
         error: {
           code: "PAYMENT_GATEWAY_ERROR",
-          message: "Unable to initiate payment. Please try again.",
+          message: errorText("paymentFailed"),
         },
       },
       { status: 503 },

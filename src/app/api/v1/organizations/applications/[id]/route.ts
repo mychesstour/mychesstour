@@ -13,6 +13,7 @@ import {
   checkUploadedDocuments,
 } from "../application-rpc";
 import type { Json } from "@/services/supabase/database";
+import { errorText, withRequestLocale } from "@/i18n/api-locale";
 
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -40,14 +41,16 @@ async function handlePut(
   const claims = await getAuthClaims();
   if (!claims) {
     return NextResponse.json(
-      { error: { code: "UNAUTHORIZED", message: "Authentication required" } },
+      { error: { code: "UNAUTHORIZED", message: errorText("authRequired") } },
       { status: 401 },
     );
   }
 
   if (!UUID_RE.test(id)) {
     return NextResponse.json(
-      { error: { code: "NOT_FOUND", message: "Application not found" } },
+      {
+        error: { code: "NOT_FOUND", message: errorText("applicationNotFound") },
+      },
       { status: 404 },
     );
   }
@@ -65,7 +68,12 @@ async function handlePut(
     rawBody = await request.json();
   } catch {
     return NextResponse.json(
-      { error: { code: "VALIDATION_ERROR", message: "Invalid request body" } },
+      {
+        error: {
+          code: "VALIDATION_ERROR",
+          message: errorText("invalidRequestBody"),
+        },
+      },
       { status: 400 },
     );
   }
@@ -136,4 +144,6 @@ async function handlePut(
   return NextResponse.json({ data: application }, { status: 200 });
 }
 
-export const PUT = withAuditContext("org.application.resubmit", handlePut);
+export const PUT = withRequestLocale(
+  withAuditContext("org.application.resubmit", handlePut),
+);

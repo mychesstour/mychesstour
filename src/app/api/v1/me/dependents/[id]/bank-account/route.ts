@@ -9,6 +9,7 @@ import { sendAwardsAwaitingBank } from "@/services/prizes/execute";
 import { dependentNotFoundResponse } from "@/services/guardianship/dependents";
 import { resolveDependentForCaller } from "@/services/guardianship/resolve-dependent";
 import { withAuditContext } from "@/services/supabase/audit-context";
+import { errorText, withRequestLocale } from "@/i18n/api-locale";
 
 type RouteContext = { params: Promise<{ id: string }> };
 
@@ -60,7 +61,7 @@ async function saveDetails(
       ok: false,
       response: errorResponse(
         "CONSENT_REQUIRED",
-        "Record the player's consent to storing their bank details before saving them",
+        errorText("bankConsentForPlayer"),
         409,
       ),
     };
@@ -92,7 +93,7 @@ async function handlePut(
   try {
     body = await request.json();
   } catch {
-    return errorResponse("INVALID_JSON", "Invalid JSON body", 400);
+    return errorResponse("INVALID_JSON", errorText("invalidJson"), 400);
   }
   const validated = validateBankAccountRequest(body);
   if ("error" in validated) return validated.error;
@@ -101,7 +102,7 @@ async function handlePut(
   if (!holderNamesMatch(validated.data.account_holder, playerName)) {
     return errorResponse(
       "HOLDER_NOT_PLAYER",
-      `The account must be in ${playerName}'s name. A prize is only paid into the player's own account.`,
+      errorText("bankAccountPlayerName", { name: playerName }),
       422,
     );
   }
@@ -142,5 +143,9 @@ async function handleDelete(
   return NextResponse.json({ data: null });
 }
 
-export const PUT = withAuditContext("dependent.banking.set", handlePut);
-export const DELETE = withAuditContext("dependent.banking.clear", handleDelete);
+export const PUT = withRequestLocale(
+  withAuditContext("dependent.banking.set", handlePut),
+);
+export const DELETE = withRequestLocale(
+  withAuditContext("dependent.banking.clear", handleDelete),
+);

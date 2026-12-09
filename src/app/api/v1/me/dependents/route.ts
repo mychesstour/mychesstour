@@ -22,10 +22,11 @@ import {
   getDependent,
   listDependents,
 } from "@/services/guardianship/dependents";
+import { errorText, withRequestLocale } from "@/i18n/api-locale";
 
 function unauthorized(): NextResponse {
   return NextResponse.json(
-    { error: { code: "UNAUTHORIZED", message: "Authentication required" } },
+    { error: { code: "UNAUTHORIZED", message: errorText("authRequired") } },
     { status: 401 },
   );
 }
@@ -175,8 +176,7 @@ function parseCreateBody(
         {
           error: {
             code: "BASIS_NOT_SUPPORTED",
-            message:
-              "Appointed guardianships aren't available yet. Contact support.",
+            message: errorText("appointedGuardianshipUnavailable"),
           },
         },
         { status: 422 },
@@ -208,19 +208,14 @@ function parseCreateBody(
   ) {
     return {
       ok: false,
-      response: validationError(
-        "Only a parent or legal guardian can add a dependent under 18",
-        422,
-      ),
+      response: validationError(errorText("minorNeedsParent"), 422),
     };
   }
 
   if (input.basis === "minor" && input.contact_email !== null) {
     return {
       ok: false,
-      response: validationError(
-        "Only a dependent aged 18 or over can have a contact email",
-      ),
+      response: validationError(errorText("contactEmailAdultOnly")),
     };
   }
 
@@ -248,12 +243,12 @@ async function handlePost(request: NextRequest): Promise<NextResponse> {
     body = await request.json();
   } catch {
     return NextResponse.json(
-      { error: { code: "INVALID_JSON", message: "Invalid JSON body" } },
+      { error: { code: "INVALID_JSON", message: errorText("invalidJson") } },
       { status: 400 },
     );
   }
   if (typeof body !== "object" || body === null || Array.isArray(body)) {
-    return validationError("Body must be a JSON object");
+    return validationError(errorText("bodyNotObject"));
   }
 
   const parsed = parseCreateBody(body);
@@ -289,5 +284,7 @@ async function handlePost(request: NextRequest): Promise<NextResponse> {
   );
 }
 
-export const GET = handleGet;
-export const POST = withAuditContext("dependent.create", handlePost);
+export const GET = withRequestLocale(handleGet);
+export const POST = withRequestLocale(
+  withAuditContext("dependent.create", handlePost),
+);

@@ -7,6 +7,7 @@ import {
   getDependent,
   type DependentView,
 } from "@/services/guardianship/dependents";
+import { errorText } from "@/i18n/api-locale";
 
 export type ResolvedDependent =
   | { ok: true; guardianId: string; dependent: DependentView }
@@ -22,7 +23,7 @@ export async function resolveDependentForCaller(
       ok: false,
       response: NextResponse.json(
         {
-          error: { code: "UNAUTHORIZED", message: "Authentication required" },
+          error: { code: "UNAUTHORIZED", message: errorText("authRequired") },
         },
         { status: 401 },
       ),

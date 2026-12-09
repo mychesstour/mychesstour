@@ -13,6 +13,7 @@ import {
 } from "@/services/rate-limit/auth";
 import { SIGNUP_STEP_COOKIE } from "@/lib/auth/signup-cookie";
 import { withAuditContext } from "@/services/supabase/audit-context";
+import { errorText, withRequestLocale } from "@/i18n/api-locale";
 
 async function handlePost(request: NextRequest) {
   let body: unknown;
@@ -22,7 +23,9 @@ async function handlePost(request: NextRequest) {
   } catch (err) {
     console.error("Failed to parse JSON body in verify-code endpoint", err);
     return NextResponse.json(
-      { error: { code: "VALIDATION_ERROR", message: "Invalid JSON body" } },
+      {
+        error: { code: "VALIDATION_ERROR", message: errorText("invalidJson") },
+      },
       { status: 400 },
     );
   }
@@ -34,14 +37,21 @@ async function handlePost(request: NextRequest) {
 
   if (!email || typeof email !== "string") {
     return NextResponse.json(
-      { error: { code: "VALIDATION_ERROR", message: "Email is required" } },
+      {
+        error: {
+          code: "VALIDATION_ERROR",
+          message: errorText("emailRequired"),
+        },
+      },
       { status: 400 },
     );
   }
 
   if (!code || typeof code !== "string") {
     return NextResponse.json(
-      { error: { code: "VALIDATION_ERROR", message: "Code is required" } },
+      {
+        error: { code: "VALIDATION_ERROR", message: errorText("codeRequired") },
+      },
       { status: 400 },
     );
   }
@@ -56,7 +66,7 @@ async function handlePost(request: NextRequest) {
       {
         error: {
           code: "TOO_MANY_ATTEMPTS",
-          message: "Too many incorrect attempts. Please request a new code.",
+          message: errorText("codeTooManyAttempts"),
         },
       },
       { status: 429 },
@@ -69,7 +79,7 @@ async function handlePost(request: NextRequest) {
       {
         error: {
           code: "CODE_EXPIRED",
-          message: "Code has expired. Please request a new one.",
+          message: errorText("codeExpired"),
         },
       },
       { status: 410 },
@@ -83,7 +93,7 @@ async function handlePost(request: NextRequest) {
         {
           error: {
             code: "TOO_MANY_ATTEMPTS",
-            message: "Too many incorrect attempts. Please request a new code.",
+            message: errorText("codeTooManyAttempts"),
           },
         },
         { status: 429 },
@@ -94,7 +104,7 @@ async function handlePost(request: NextRequest) {
       {
         error: {
           code: "CODE_INVALID",
-          message: `Incorrect code. ${remaining} attempt${remaining === 1 ? "" : "s"} remaining.`,
+          message: errorText("codeIncorrect", { remaining }),
         },
       },
       { status: 422 },
@@ -120,7 +130,7 @@ async function handlePost(request: NextRequest) {
       {
         error: {
           code: "INTERNAL_ERROR",
-          message: "Failed to verify account",
+          message: errorText("verifyFailed"),
         },
       },
       { status: 500 },
@@ -147,7 +157,7 @@ async function handlePost(request: NextRequest) {
       {
         error: {
           code: "INTERNAL_ERROR",
-          message: "Account verified but failed to sign in",
+          message: errorText("verifiedSignInFailed"),
         },
       },
       { status: 500 },
@@ -170,7 +180,7 @@ async function handlePost(request: NextRequest) {
       {
         error: {
           code: "INTERNAL_ERROR",
-          message: "Account verified but failed to sign in",
+          message: errorText("verifiedSignInFailed"),
         },
       },
       { status: 500 },
@@ -193,11 +203,13 @@ async function handlePost(request: NextRequest) {
   // Email is verified and the user is signed in — onboarding is complete.
   // Clear the now-stale signup step cookie; the client redirects into the app.
   const response = NextResponse.json(
-    { message: "Email verified successfully" },
+    { message: errorText("emailVerified") },
     { status: 200 },
   );
   response.cookies.delete(SIGNUP_STEP_COOKIE);
   return response;
 }
 
-export const POST = withAuditContext("auth.signup.verify-code", handlePost);
+export const POST = withRequestLocale(
+  withAuditContext("auth.signup.verify-code", handlePost),
+);

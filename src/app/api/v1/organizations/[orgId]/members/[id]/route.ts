@@ -6,6 +6,7 @@ import {
 import { NextRequest, NextResponse } from "next/server";
 import { internalErrorResponse } from "@/lib/http/internal-error";
 import { withAuditContext } from "@/services/supabase/audit-context";
+import { errorText, withRequestLocale } from "@/i18n/api-locale";
 
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -37,7 +38,7 @@ async function resolveOrgAccess(
   if (orgError) {
     if (orgError.code === "PGRST116") {
       return NextResponse.json(
-        { error: { code: "NOT_FOUND", message: "Organization not found" } },
+        { error: { code: "NOT_FOUND", message: errorText("orgNotFound") } },
         { status: 404 },
       );
     }
@@ -59,7 +60,7 @@ async function resolveOrgAccess(
       {
         error: {
           code: "FORBIDDEN",
-          message: "Organization is not approved",
+          message: errorText("orgNotApproved"),
         },
       },
       { status: 403 },
@@ -68,7 +69,7 @@ async function resolveOrgAccess(
 
   if (!memberCount) {
     return NextResponse.json(
-      { error: { code: "FORBIDDEN", message: "Access denied" } },
+      { error: { code: "FORBIDDEN", message: errorText("accessDenied") } },
       { status: 403 },
     );
   }
@@ -87,7 +88,7 @@ async function handlePatch(
       {
         error: {
           code: "VALIDATION_ERROR",
-          message: "Invalid organization ID",
+          message: errorText("invalidOrgId"),
         },
       },
       { status: 400 },
@@ -99,7 +100,7 @@ async function handlePatch(
       {
         error: {
           code: "VALIDATION_ERROR",
-          message: "Invalid member ID",
+          message: errorText("invalidMemberId"),
         },
       },
       { status: 400 },
@@ -110,7 +111,7 @@ async function handlePatch(
 
   if (!claims) {
     return NextResponse.json(
-      { error: { code: "UNAUTHORIZED", message: "Authentication required" } },
+      { error: { code: "UNAUTHORIZED", message: errorText("authRequired") } },
       { status: 401 },
     );
   }
@@ -120,7 +121,7 @@ async function handlePatch(
       {
         error: {
           code: "FORBIDDEN",
-          message: "Cannot change your own role",
+          message: errorText("cannotChangeOwnRole"),
         },
       },
       { status: 403 },
@@ -133,7 +134,12 @@ async function handlePatch(
   const allowed = await hasOrgPermission(claims.id, orgId, "org.manage");
   if (!allowed) {
     return NextResponse.json(
-      { error: { code: "FORBIDDEN", message: "Insufficient permissions" } },
+      {
+        error: {
+          code: "FORBIDDEN",
+          message: errorText("insufficientPermissions"),
+        },
+      },
       { status: 403 },
     );
   }
@@ -143,14 +149,24 @@ async function handlePatch(
     body = await request.json();
   } catch {
     return NextResponse.json(
-      { error: { code: "VALIDATION_ERROR", message: "Invalid request body" } },
+      {
+        error: {
+          code: "VALIDATION_ERROR",
+          message: errorText("invalidRequestBody"),
+        },
+      },
       { status: 400 },
     );
   }
 
   if (!body || typeof body !== "object" || Array.isArray(body)) {
     return NextResponse.json(
-      { error: { code: "VALIDATION_ERROR", message: "Invalid request body" } },
+      {
+        error: {
+          code: "VALIDATION_ERROR",
+          message: errorText("invalidRequestBody"),
+        },
+      },
       { status: 400 },
     );
   }
@@ -161,7 +177,7 @@ async function handlePatch(
       {
         error: {
           code: "VALIDATION_ERROR",
-          message: "Role must be 'admin' or 'member'",
+          message: errorText("roleAdminOrMember"),
         },
       },
       { status: 400 },
@@ -180,7 +196,7 @@ async function handlePatch(
   if (membershipError) {
     if (membershipError.code === "PGRST116") {
       return NextResponse.json(
-        { error: { code: "NOT_FOUND", message: "Member not found" } },
+        { error: { code: "NOT_FOUND", message: errorText("memberNotFound") } },
         { status: 404 },
       );
     }
@@ -192,7 +208,7 @@ async function handlePatch(
 
   if (!membership) {
     return NextResponse.json(
-      { error: { code: "NOT_FOUND", message: "Member not found" } },
+      { error: { code: "NOT_FOUND", message: errorText("memberNotFound") } },
       { status: 404 },
     );
   }
@@ -205,7 +221,7 @@ async function handlePatch(
 
   if (roleError || !roleData) {
     return NextResponse.json(
-      { error: { code: "INTERNAL_ERROR", message: "Role not found" } },
+      { error: { code: "INTERNAL_ERROR", message: errorText("roleNotFound") } },
       { status: 500 },
     );
   }
@@ -237,7 +253,7 @@ async function handleDelete(
       {
         error: {
           code: "VALIDATION_ERROR",
-          message: "Invalid organization ID",
+          message: errorText("invalidOrgId"),
         },
       },
       { status: 400 },
@@ -249,7 +265,7 @@ async function handleDelete(
       {
         error: {
           code: "VALIDATION_ERROR",
-          message: "Invalid member ID",
+          message: errorText("invalidMemberId"),
         },
       },
       { status: 400 },
@@ -260,7 +276,7 @@ async function handleDelete(
 
   if (!claims) {
     return NextResponse.json(
-      { error: { code: "UNAUTHORIZED", message: "Authentication required" } },
+      { error: { code: "UNAUTHORIZED", message: errorText("authRequired") } },
       { status: 401 },
     );
   }
@@ -270,7 +286,7 @@ async function handleDelete(
       {
         error: {
           code: "FORBIDDEN",
-          message: "Cannot remove yourself from the organization",
+          message: errorText("cannotRemoveSelf"),
         },
       },
       { status: 403 },
@@ -283,7 +299,12 @@ async function handleDelete(
   const allowed = await hasOrgPermission(claims.id, orgId, "org.manage");
   if (!allowed) {
     return NextResponse.json(
-      { error: { code: "FORBIDDEN", message: "Insufficient permissions" } },
+      {
+        error: {
+          code: "FORBIDDEN",
+          message: errorText("insufficientPermissions"),
+        },
+      },
       { status: 403 },
     );
   }
@@ -298,7 +319,7 @@ async function handleDelete(
   if (membershipError) {
     if (membershipError.code === "PGRST116") {
       return NextResponse.json(
-        { error: { code: "NOT_FOUND", message: "Member not found" } },
+        { error: { code: "NOT_FOUND", message: errorText("memberNotFound") } },
         { status: 404 },
       );
     }
@@ -310,7 +331,7 @@ async function handleDelete(
 
   if (!membership) {
     return NextResponse.json(
-      { error: { code: "NOT_FOUND", message: "Member not found" } },
+      { error: { code: "NOT_FOUND", message: errorText("memberNotFound") } },
       { status: 404 },
     );
   }
@@ -331,5 +352,9 @@ async function handleDelete(
   return new NextResponse(null, { status: 204 });
 }
 
-export const DELETE = withAuditContext("org.member.remove", handleDelete);
-export const PATCH = withAuditContext("org.member.change-role", handlePatch);
+export const DELETE = withRequestLocale(
+  withAuditContext("org.member.remove", handleDelete),
+);
+export const PATCH = withRequestLocale(
+  withAuditContext("org.member.change-role", handlePatch),
+);

@@ -22,6 +22,7 @@ import {
   type ResolvedDependent,
 } from "@/services/guardianship/resolve-dependent";
 import { agedOutResponse } from "@/services/guardianship/aged-out-response";
+import { errorText, withRequestLocale } from "@/i18n/api-locale";
 
 type RouteContext = { params: Promise<{ id: string }> };
 
@@ -60,7 +61,7 @@ async function handlePatch(
     body = await request.json();
   } catch {
     return NextResponse.json(
-      { error: { code: "INVALID_JSON", message: "Invalid JSON body" } },
+      { error: { code: "INVALID_JSON", message: errorText("invalidJson") } },
       { status: 400 },
     );
   }
@@ -69,7 +70,7 @@ async function handlePatch(
       {
         error: {
           code: "VALIDATION_ERROR",
-          message: "Body must be a JSON object",
+          message: errorText("bodyNotObject"),
         },
       },
       { status: 400 },
@@ -126,7 +127,7 @@ async function handlePatch(
       {
         error: {
           code: "VALIDATION_ERROR",
-          message: "No valid fields provided",
+          message: errorText("noValidFields"),
         },
       },
       { status: 400 },
@@ -236,6 +237,10 @@ async function handleDelete(
   });
 }
 
-export const GET = handleGet;
-export const PATCH = withAuditContext("dependent.update", handlePatch);
-export const DELETE = withAuditContext("dependent.revoke", handleDelete);
+export const GET = withRequestLocale(handleGet);
+export const PATCH = withRequestLocale(
+  withAuditContext("dependent.update", handlePatch),
+);
+export const DELETE = withRequestLocale(
+  withAuditContext("dependent.revoke", handleDelete),
+);

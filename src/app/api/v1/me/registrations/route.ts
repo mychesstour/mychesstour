@@ -9,6 +9,7 @@ import { resolveTimeZone } from "@/lib/tournaments/datetime";
 import { withAuditContext } from "@/services/supabase/audit-context";
 import { listDependents } from "@/services/guardianship/dependents";
 import { Constants, type Enums } from "@/services/supabase/database";
+import { errorText, withRequestLocale } from "@/i18n/api-locale";
 
 type RegistrationStatus = Enums<"registration_status">;
 
@@ -110,7 +111,7 @@ async function handleGet(request: NextRequest): Promise<NextResponse> {
 
   if (!claims) {
     return NextResponse.json(
-      { error: { code: "UNAUTHORIZED", message: "Authentication required" } },
+      { error: { code: "UNAUTHORIZED", message: errorText("authRequired") } },
       { status: 401 },
     );
   }
@@ -297,4 +298,4 @@ async function handleGet(request: NextRequest): Promise<NextResponse> {
   );
 }
 
-export const GET = withAuditContext("payment.expire-stale", handleGet);
+export const GET = withRequestLocale(withAuditContext("payment.expire-stale", handleGet));

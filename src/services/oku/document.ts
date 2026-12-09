@@ -10,6 +10,7 @@ import {
   hasSensitiveDataConsent,
   withdrawSensitiveDataConsent,
 } from "@/services/consent/sensitive-data";
+import { errorText } from "@/i18n/api-locale";
 
 const OKU_BUCKET = "oku-documents";
 
@@ -41,7 +42,9 @@ export async function submitOkuDocument(
     body = await request.json();
   } catch {
     return NextResponse.json(
-      { error: { code: "VALIDATION_ERROR", message: "Invalid JSON body" } },
+      {
+        error: { code: "VALIDATION_ERROR", message: errorText("invalidJson") },
+      },
       { status: 400 },
     );
   }
@@ -79,8 +82,8 @@ export async function submitOkuDocument(
         error: {
           code: "CONSENT_REQUIRED",
           message: self
-            ? "Please consent to the processing of your health data before submitting your OKU card"
-            : "Please record consent to the processing of this player's health data before submitting their OKU card",
+            ? errorText("okuConsentSelf")
+            : errorText("okuConsentPlayer"),
         },
       },
       { status: 409 },
@@ -114,7 +117,7 @@ export async function submitOkuDocument(
   }
 
   return NextResponse.json(
-    { message: "OKU document submitted for verification" },
+    { message: errorText("okuSubmitted") },
     { status: 200 },
   );
 }
@@ -162,7 +165,7 @@ export async function removeOkuDocument({
   }
 
   return NextResponse.json(
-    { message: "Consent withdrawn and OKU card deleted" },
+    { message: errorText("okuWithdrawn") },
     { status: 200 },
   );
 }

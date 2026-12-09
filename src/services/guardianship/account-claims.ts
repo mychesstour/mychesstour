@@ -7,12 +7,15 @@ import {
   hashInvitationToken,
 } from "@/services/organizations/invitations";
 import { pageUrl } from "@/i18n/urls";
+import { errorText } from "@/i18n/api-locale";
 
 export function accountClaimUrl(token: string): string {
   return pageUrl(`/claim/${token}`);
 }
 
-export const EMAIL_TAKEN_MESSAGE = `This email address already has a MY Chess Tour account. We don't merge accounts automatically, so ask the player to contact ${SUPPORT_EMAIL} and we'll help.`;
+export function emailTakenMessage(): string {
+  return errorText("claimEmailTaken", { email: SUPPORT_EMAIL });
+}
 
 export type AccountClaimState = "pending" | "expired" | "accepted" | "closed";
 
@@ -105,45 +108,33 @@ export function accountClaimErrorResponse(
     error.code === "23505" &&
     message.includes("uq_account_claims_one_pending")
   ) {
-    return respond(
-      "CLAIM_IN_PROGRESS",
-      "A handover for this player was just started. Refresh and try again.",
-      409,
-    );
+    return respond("CLAIM_IN_PROGRESS", errorText("claimInProgress"), 409);
   }
   if (message.includes("DEPENDENT_NOT_FOUND")) {
-    return respond("NOT_FOUND", "Dependent not found", 404);
+    return respond("NOT_FOUND", errorText("dependentNotFound"), 404);
   }
   if (message.includes("EMAIL_TAKEN")) {
-    return respond("EMAIL_TAKEN", EMAIL_TAKEN_MESSAGE, 409);
+    return respond("EMAIL_TAKEN", emailTakenMessage(), 409);
   }
   if (message.includes("UNDER_18")) {
-    return respond(
-      "UNDER_18",
-      "A player must be 18 or over to hold their own account.",
-      422,
-    );
+    return respond("UNDER_18", errorText("claimMustBeAdult"), 422);
   }
   if (message.includes("CLAIM_NOT_ALLOWED")) {
     return respond(
       "CLAIM_NOT_ALLOWED",
-      "This player already signs in to their own account.",
+      errorText("claimAlreadyOwnAccount"),
       422,
     );
   }
   if (message.includes("INVALID_EMAIL")) {
-    return respond("VALIDATION_ERROR", "Enter a valid email address.", 400);
+    return respond("VALIDATION_ERROR", errorText("validEmail"), 400);
   }
   if (
     message.includes("CLAIM_INVALID") ||
     message.includes("CLAIM_EMAIL_MISMATCH") ||
     message.includes("CLAIM_EMAIL_UNVERIFIED")
   ) {
-    return respond(
-      "CLAIM_CLOSED",
-      "This link can't be used any more. Ask whoever sent it for a new one.",
-      410,
-    );
+    return respond("CLAIM_CLOSED", errorText("claimLinkUsed"), 410);
   }
   return internalErrorResponse(
     `Account claims: unexpected error ${action}`,

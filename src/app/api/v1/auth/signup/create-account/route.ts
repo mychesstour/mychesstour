@@ -20,6 +20,7 @@ import { TERMS_VERSION } from "@/lib/reference/legal";
 import { generateCode } from "@/services/auth/verification-code";
 import { internalErrorResponse } from "@/lib/http/internal-error";
 import { withAuditContext } from "@/services/supabase/audit-context";
+import { errorText, withRequestLocale } from "@/i18n/api-locale";
 
 // Undo a freshly-created account when a post-creation step (storing/sending the
 // verification code) fails — otherwise the half-provisioned account would block
@@ -69,7 +70,9 @@ async function handlePost(request: NextRequest) {
   } catch (err) {
     console.error("Failed to parse JSON body in create-account endpoint", err);
     return NextResponse.json(
-      { error: { code: "VALIDATION_ERROR", message: "Invalid JSON body" } },
+      {
+        error: { code: "VALIDATION_ERROR", message: errorText("invalidJson") },
+      },
       { status: 400 },
     );
   }
@@ -86,14 +89,24 @@ async function handlePost(request: NextRequest) {
 
   if (!email || typeof email !== "string") {
     return NextResponse.json(
-      { error: { code: "VALIDATION_ERROR", message: "Email is required" } },
+      {
+        error: {
+          code: "VALIDATION_ERROR",
+          message: errorText("emailRequired"),
+        },
+      },
       { status: 400 },
     );
   }
 
   if (!password || typeof password !== "string") {
     return NextResponse.json(
-      { error: { code: "VALIDATION_ERROR", message: "Password is required" } },
+      {
+        error: {
+          code: "VALIDATION_ERROR",
+          message: errorText("passwordRequired"),
+        },
+      },
       { status: 400 },
     );
   }
@@ -101,7 +114,10 @@ async function handlePost(request: NextRequest) {
   if (!firstName || typeof firstName !== "string") {
     return NextResponse.json(
       {
-        error: { code: "VALIDATION_ERROR", message: "First name is required" },
+        error: {
+          code: "VALIDATION_ERROR",
+          message: errorText("firstNameRequired"),
+        },
       },
       { status: 400 },
     );
@@ -109,7 +125,12 @@ async function handlePost(request: NextRequest) {
 
   if (!lastName || typeof lastName !== "string") {
     return NextResponse.json(
-      { error: { code: "VALIDATION_ERROR", message: "Last name is required" } },
+      {
+        error: {
+          code: "VALIDATION_ERROR",
+          message: errorText("lastNameRequired"),
+        },
+      },
       { status: 400 },
     );
   }
@@ -159,7 +180,12 @@ async function handlePost(request: NextRequest) {
 
   if (!validateEmail(normalized)) {
     return NextResponse.json(
-      { error: { code: "VALIDATION_ERROR", message: "Invalid email format" } },
+      {
+        error: {
+          code: "VALIDATION_ERROR",
+          message: errorText("invalidEmailFormat"),
+        },
+      },
       { status: 400 },
     );
   }
@@ -195,8 +221,7 @@ async function handlePost(request: NextRequest) {
       {
         error: {
           code: "VALIDATION_ERROR",
-          message:
-            "Password must be at least 8 characters and include uppercase, lowercase, a number, and a symbol",
+          message: errorText("passwordRules"),
         },
       },
       { status: 400 },
@@ -216,7 +241,10 @@ async function handlePost(request: NextRequest) {
     );
     return NextResponse.json(
       {
-        error: { code: "INTERNAL_ERROR", message: "Failed to validate email" },
+        error: {
+          code: "INTERNAL_ERROR",
+          message: errorText("emailCheckFailed"),
+        },
       },
       { status: 500 },
     );
@@ -227,7 +255,7 @@ async function handlePost(request: NextRequest) {
       {
         error: {
           code: "EMAIL_EXISTS",
-          message: "An account with this email already exists",
+          message: errorText("emailTaken"),
         },
       },
       { status: 409 },
@@ -263,7 +291,7 @@ async function handlePost(request: NextRequest) {
         {
           error: {
             code: "EMAIL_EXISTS",
-            message: "An account with this email already exists",
+            message: errorText("emailTaken"),
           },
         },
         { status: 409 },
@@ -286,7 +314,7 @@ async function handlePost(request: NextRequest) {
       {
         error: {
           code: "INTERNAL_ERROR",
-          message: "Failed to store verification code",
+          message: errorText("codeStoreFailed"),
         },
       },
       { status: 500 },
@@ -304,7 +332,7 @@ async function handlePost(request: NextRequest) {
       {
         error: {
           code: "INTERNAL_ERROR",
-          message: "Failed to send verification email",
+          message: errorText("codeSendFailed"),
         },
       },
       { status: 500 },
@@ -312,7 +340,7 @@ async function handlePost(request: NextRequest) {
   }
 
   const response = NextResponse.json(
-    { message: "Account created. Verification code sent." },
+    { message: errorText("accountCreated") },
     { status: 201 },
   );
   response.cookies.set(SIGNUP_STEP_COOKIE, "verify", {
@@ -324,4 +352,6 @@ async function handlePost(request: NextRequest) {
   return response;
 }
 
-export const POST = withAuditContext("auth.signup.create-account", handlePost);
+export const POST = withRequestLocale(
+  withAuditContext("auth.signup.create-account", handlePost),
+);

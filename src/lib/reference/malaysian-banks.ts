@@ -99,14 +99,3 @@ export function accountNumberLengthMismatch(
   if (length >= min && length <= max) return null;
   return { bank: bank.name, min, max };
 }
-
-export function accountNumberLengthError(
-  swift: string,
-  accountNumber: string,
-): string | null {
-  const mismatch = accountNumberLengthMismatch(swift, accountNumber);
-  if (!mismatch) return null;
-  const { bank, min, max } = mismatch;
-  const expected = min === max ? `${min}` : `${min} to ${max}`;
-  return `${bank} account numbers have ${expected} digits`;
-}

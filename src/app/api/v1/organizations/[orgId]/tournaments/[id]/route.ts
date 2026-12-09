@@ -13,7 +13,6 @@ import {
 import {
   EDITABLE_FIELDS,
   isChangeAllowed,
-  lockReason,
   needsPaymentCheck,
   resolveEditStage,
   type EditableField,
@@ -38,6 +37,7 @@ import { syncPrizeFundingRequests } from "@/services/prizes/funding-requests";
 import type { PrizesJson } from "@/lib/tournaments/prize-funding";
 import { withAuditContext } from "@/services/supabase/audit-context";
 import type { Json, TablesUpdate } from "@/services/supabase/database";
+import { errorText, lockMessage, withRequestLocale } from "@/i18n/api-locale";
 
 /** Live to the organizer: published, or published and waiting for its prize pool. */
 const isOutOfDraft = (status: string) =>
@@ -46,7 +46,7 @@ const isOutOfDraft = (status: string) =>
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export async function GET(
+async function handleGet(
   _request: NextRequest,
   { params }: { params: Promise<{ orgId: string; id: string }> },
 ): Promise<NextResponse> {
@@ -127,7 +127,7 @@ async function resolvePermission(
   if (orgError) {
     if (orgError.code === "PGRST116") {
       return NextResponse.json(
-        { error: { code: "NOT_FOUND", message: "Organization not found" } },
+        { error: { code: "NOT_FOUND", message: errorText("orgNotFound") } },
         { status: 404 },
       );
     }
@@ -142,7 +142,7 @@ async function resolvePermission(
       {
         error: {
           code: "FORBIDDEN",
-          message: "Organization is not approved",
+          message: errorText("orgNotApproved"),
         },
       },
       { status: 403 },
@@ -158,7 +158,7 @@ async function resolvePermission(
 
   if (memberError || !membership) {
     return NextResponse.json(
-      { error: { code: "FORBIDDEN", message: "Access denied" } },
+      { error: { code: "FORBIDDEN", message: errorText("accessDenied") } },
       { status: 403 },
     );
   }
@@ -170,7 +170,7 @@ async function resolvePermission(
       {
         error: {
           code: "FORBIDDEN",
-          message: "Admin or owner role required to update tournaments",
+          message: errorText("updateTournamentRole"),
         },
       },
       { status: 403 },
@@ -305,7 +305,7 @@ async function checkEditFreeze(
     {
       error: {
         code: "CONFLICT",
-        message: lockReason(stage),
+        message: lockMessage(stage),
         // The organizer needs to know WHICH fields were refused.
         details: refused,
       },
@@ -391,7 +391,7 @@ async function checkDistributionSwitch(
       error: {
         code: "CONFLICT",
         message:
-          "Sponsors have already paid prize money to MY Chess Tour, so the platform has to distribute the prizes. Contact us if this needs to change.",
+          errorText("sponsorsPaidPlatform"),
       },
     },
     { status: 409 },
@@ -435,12 +435,14 @@ function isFilled(value: unknown): value is string {
   return typeof value === "string" && value !== "";
 }
 
-function emptyFieldResponse(label: string): NextResponse {
+function emptyFieldResponse(
+  key: "startDateEmpty" | "endDateEmpty" | "deadlineEmpty",
+): NextResponse {
   return NextResponse.json(
     {
       error: {
         code: "VALIDATION_ERROR",
-        message: `${label} cannot be empty`,
+        message: errorText(key),
       },
     },
     { status: 400 },
@@ -458,7 +460,7 @@ async function handlePatch(
       {
         error: {
           code: "VALIDATION_ERROR",
-          message: "Invalid organization ID",
+          message: errorText("invalidOrgId"),
         },
       },
       { status: 400 },
@@ -470,7 +472,7 @@ async function handlePatch(
       {
         error: {
           code: "VALIDATION_ERROR",
-          message: "Invalid tournament ID",
+          message: errorText("invalidTournamentId"),
         },
       },
       { status: 400 },
@@ -481,7 +483,7 @@ async function handlePatch(
 
   if (!claims) {
     return NextResponse.json(
-      { error: { code: "UNAUTHORIZED", message: "Authentication required" } },
+      { error: { code: "UNAUTHORIZED", message: errorText("authRequired") } },
       { status: 401 },
     );
   }
@@ -506,7 +508,7 @@ async function handlePatch(
   if (tournamentError) {
     if (tournamentError.code === "PGRST116") {
       return NextResponse.json(
-        { error: { code: "NOT_FOUND", message: "Tournament not found" } },
+        { error: { code: "NOT_FOUND", message: errorText("tournamentNotFound") } },
         { status: 404 },
       );
     }
@@ -521,7 +523,7 @@ async function handlePatch(
     body = (await request.json()) as UpdateTournamentBody;
   } catch {
     return NextResponse.json(
-      { error: { code: "VALIDATION_ERROR", message: "Invalid JSON body" } },
+      { error: { code: "VALIDATION_ERROR", message: errorText("invalidJson") } },
       { status: 400 },
     );
   }
@@ -535,7 +537,7 @@ async function handlePatch(
         {
           error: {
             code: "VALIDATION_ERROR",
-            message: "Tournament name cannot be empty",
+            message: errorText("tournamentNameEmpty"),
           },
         },
         { status: 400 },
@@ -594,7 +596,7 @@ async function handlePatch(
         {
           error: {
             code: "VALIDATION_ERROR",
-            message: `"${state}" is not a state of the selected country`,
+            message: errorText("stateNotInCountry", { state }),
           },
         },
         { status: 400 },
@@ -625,18 +627,18 @@ async function handlePatch(
   }
 
   if ("start_date" in body) {
-    if (!isFilled(body.start_date)) return emptyFieldResponse("Start date");
+    if (!isFilled(body.start_date)) return emptyFieldResponse("startDateEmpty");
     patch.start_date = body.start_date;
   }
 
   if ("end_date" in body) {
-    if (!isFilled(body.end_date)) return emptyFieldResponse("End date");
+    if (!isFilled(body.end_date)) return emptyFieldResponse("endDateEmpty");
     patch.end_date = body.end_date;
   }
 
   if ("registration_deadline" in body) {
     if (!isFilled(body.registration_deadline)) {
-      return emptyFieldResponse("Registration deadline");
+      return emptyFieldResponse("deadlineEmpty");
     }
     const newDeadline = body.registration_deadline;
     patch.registration_deadline = newDeadline;
@@ -703,7 +705,7 @@ async function handlePatch(
       {
         error: {
           code: "VALIDATION_ERROR",
-          message: "No fields provided to update",
+          message: errorText("noFieldsToUpdate"),
         },
       },
       { status: 400 },
@@ -736,7 +738,7 @@ async function handlePatch(
         {
           error: {
             code: "VALIDATION_ERROR",
-            message: `${taken} places are already taken, so capacity can't go below ${taken}.`,
+            message: errorText("capacityBelowTaken", { taken }),
           },
         },
         { status: 422 },
@@ -748,7 +750,7 @@ async function handlePatch(
           error: {
             code: "CONFLICT",
             message:
-              "A player is paying for this tournament right now, and these prizes are more than the sponsors have paid in. Try again in 10 minutes, once their checkout has finished.",
+              errorText("prizesCheckoutInProgress"),
             details: ["prizes"],
           },
         },
@@ -786,4 +788,5 @@ async function handlePatch(
   return NextResponse.json({ data: { ...updated, status } }, { status: 200 });
 }
 
-export const PATCH = withAuditContext("tournament.update", handlePatch);
+export const PATCH = withRequestLocale(withAuditContext("tournament.update", handlePatch));
+export const GET = withRequestLocale(handleGet);

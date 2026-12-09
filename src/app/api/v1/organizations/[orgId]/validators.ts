@@ -5,6 +5,7 @@ import {
   validateOrgLinks,
   type OrgLink,
 } from "../_lib/org-fields";
+import { errorText } from "@/i18n/api-locale";
 
 export interface OrgUpdate {
   name?: string;
@@ -39,7 +40,7 @@ export function validateOrgUpdate(
   });
 
   if (!body || typeof body !== "object" || Array.isArray(body)) {
-    return fail("Invalid request body");
+    return fail(errorText("invalidRequestBody"));
   }
 
   const b = body as Record<string, unknown>;
@@ -47,17 +48,17 @@ export function validateOrgUpdate(
 
   if ("name" in b) {
     if (typeof b.name !== "string" || b.name.trim() === "") {
-      return fail("Organization name is required");
+      return fail(errorText("orgNameRequired"));
     }
     if (b.name.trim().length > 255) {
-      return fail("Organization name must be 255 characters or fewer");
+      return fail(errorText("orgNameTooLong"));
     }
     update.name = b.name.trim();
   }
 
   if ("email" in b) {
     if (typeof b.email !== "string" || !validateEmail(b.email)) {
-      return fail("Invalid email address");
+      return fail(errorText("invalidEmail"));
     }
     update.email = b.email.trim();
   }
@@ -78,7 +79,7 @@ export function validateOrgUpdate(
 
   if ("phone" in b) {
     if (typeof b.phone === "string" && b.phone.trim().length > 20) {
-      return fail("Phone number must be 20 characters or fewer");
+      return fail(errorText("phoneTooLong"));
     }
     update.phone = typeof b.phone === "string" ? b.phone.trim() || null : null;
   }
@@ -104,7 +105,7 @@ export function validateOrgUpdate(
   }
 
   if (Object.keys(update).length === 0) {
-    return fail("No valid fields provided");
+    return fail(errorText("noValidFields"));
   }
 
   return { data: update };

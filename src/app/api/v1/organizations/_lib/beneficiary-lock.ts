@@ -1,3 +1,4 @@
+import { lockMessage } from "@/i18n/api-locale";
 import { NextResponse } from "next/server";
 import {
   getTodayInTimeZone,
@@ -5,7 +6,6 @@ import {
 } from "@/lib/tournaments/datetime";
 import {
   isFieldEditable,
-  lockReason,
   resolveEditStage,
 } from "@/lib/tournaments/edit-policy";
 
@@ -51,7 +51,7 @@ export function beneficiaryLockResponse(
   const { stage, editable } = beneficiaryStage(t);
   if (editable) return null;
   return NextResponse.json(
-    { error: { code: "CONFLICT", message: lockReason(stage) } },
+    { error: { code: "CONFLICT", message: lockMessage(stage) } },
     { status: 409 },
   );
 }

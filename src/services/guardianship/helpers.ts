@@ -10,6 +10,7 @@ import {
 } from "@/services/organizations/invitations";
 import type { HelperRelationship } from "@/lib/guardianship/helper-relationships";
 import { pageUrl } from "@/i18n/urls";
+import { errorText } from "@/i18n/api-locale";
 
 export function helperInvitationUrl(token: string): string {
   return pageUrl(`/helper-invitations/${token}`);
@@ -196,88 +197,52 @@ export function helperErrorResponse(
   const is = (sentinel: string) => error.message.startsWith(sentinel);
 
   if (is("INVITATION_NOT_FOUND")) {
-    return respond("NOT_FOUND", "Invitation not found", 404);
+    return respond("NOT_FOUND", errorText("invitationNotFound"), 404);
   }
   if (is("INVITATION_WRONG_ACCOUNT")) {
-    return respond(
-      "WRONG_ACCOUNT",
-      "This invitation was sent to a different email address. Sign in with that address to accept it.",
-      403,
-    );
+    return respond("WRONG_ACCOUNT", errorText("invitationWrongEmail"), 403);
   }
   if (is("INVITATION_EXPIRED")) {
-    return respond("INVITATION_EXPIRED", "This invitation has expired", 410);
+    return respond("INVITATION_EXPIRED", errorText("invitationExpired"), 410);
   }
   if (is("INVITATION_CLOSED")) {
-    return respond(
-      "INVITATION_CLOSED",
-      "This invitation is no longer open",
-      409,
-    );
+    return respond("INVITATION_CLOSED", errorText("invitationClosed"), 409);
   }
   if (is("HELPER_NOT_FOUND")) {
-    return respond("NOT_FOUND", "Helper not found", 404);
+    return respond("NOT_FOUND", errorText("helperNotFound"), 404);
   }
   if (is("HELPER_SELF")) {
-    return respond(
-      "VALIDATION_ERROR",
-      "You can't be your own helper. Invite someone else's email address.",
-      400,
-    );
+    return respond("VALIDATION_ERROR", errorText("helperSelf"), 400);
   }
   if (is("HELPER_ALREADY_ACTIVE")) {
-    return respond(
-      "HELPER_ALREADY_ACTIVE",
-      "This person already helps with this account.",
-      409,
-    );
+    return respond("HELPER_ALREADY_ACTIVE", errorText("helperAlready"), 409);
   }
   if (is("PLAYER_HAS_HELPER")) {
-    return respond(
-      "PLAYER_HAS_HELPER",
-      "A player can have only one helper at a time. The current helper must be removed before someone else can help.",
-      409,
-    );
+    return respond("PLAYER_HAS_HELPER", errorText("helperOnlyOne"), 409);
   }
   if (is("HELPER_INVITE_NOT_ALLOWED")) {
-    return respond(
-      "FORBIDDEN",
-      "Only players aged 18 or over who sign in to their own account can invite a helper.",
-      403,
-    );
+    return respond("FORBIDDEN", errorText("helperInviterAdult"), 403);
   }
   if (is("HELPER_HAS_DEPENDENTS")) {
     return respond(
       "HELPER_HAS_DEPENDENTS",
-      "A player who acts for others, for dependents or as someone's helper, can't have a helper.",
+      errorText("helperActorCannotHave"),
       409,
     );
   }
   if (is("GUARDIAN_HAS_HELPER")) {
-    return respond(
-      "GUARDIAN_HAS_HELPER",
-      "You have a helper on your own account, so you can't act for another player.",
-      409,
-    );
+    return respond("GUARDIAN_HAS_HELPER", errorText("helperHasHelper"), 409);
   }
   if (is("HELPER_NOT_ELIGIBLE")) {
-    return respond(
-      "FORBIDDEN",
-      "A helper must sign in to their own account and be 18 or over.",
-      403,
-    );
+    return respond("FORBIDDEN", errorText("helperMustBeAdult"), 403);
   }
   if (is("GUARDIANSHIP_LIMIT_REACHED")) {
-    return respond(
-      "HELPER_LIMIT_REACHED",
-      "You already act for the most players allowed (10). Step down for one before accepting.",
-      422,
-    );
+    return respond("HELPER_LIMIT_REACHED", errorText("helperActsForMax"), 422);
   }
   if (is("INVALID_HELPER_INVITATION")) {
     return respond(
       "VALIDATION_ERROR",
-      "Some of the invitation's details are missing or invalid.",
+      errorText("invitationDetailsInvalid"),
       400,
     );
   }

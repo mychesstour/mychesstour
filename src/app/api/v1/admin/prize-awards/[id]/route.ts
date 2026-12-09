@@ -1,7 +1,7 @@
 import { supabaseAdmin } from "@/services/supabase/admin";
 import { executePrizeAward } from "@/services/prizes/execute";
 import { notifyPrizeAwarded } from "@/services/prizes/notify";
-import { describePrizeAwardRefusal } from "@/services/prizes/problems";
+import { describePrizeAwardRefusal } from "@/services/prizes/award-refusal";
 import { NextRequest, NextResponse } from "next/server";
 import { internalErrorResponse } from "@/lib/http/internal-error";
 import { afterResponse, inOrderAfterResponse } from "@/lib/http/after-response";

@@ -6,11 +6,12 @@ import { internalErrorResponse } from "@/lib/http/internal-error";
 import { checkPasswordRequirements } from "@/services/auth/auth-validation";
 import { TERMS_VERSION } from "@/lib/reference/legal";
 import {
-  EMAIL_TAKEN_MESSAGE,
+  emailTakenMessage,
   accountClaimErrorResponse,
   getAccountClaimByToken,
   type AccountClaimView,
 } from "@/services/guardianship/account-claims";
+import { errorText, withRequestLocale } from "@/i18n/api-locale";
 
 type RouteContext = { params: Promise<{ token: string }> };
 
@@ -22,8 +23,7 @@ const CLOSED_MESSAGES: Record<
     "This link has expired. Ask whoever sent it to send a new one from their dependents page.",
   accepted:
     "This link has already been used. Sign in with the email address it was sent to.",
-  closed:
-    "This link can't be used any more. Ask whoever sent it for a new one.",
+  closed: errorText("claimLinkUsed"),
 };
 
 function respond(code: string, message: string, status: number): NextResponse {
@@ -48,7 +48,7 @@ async function handlePost(
       err,
     );
   }
-  if (!claim) return respond("NOT_FOUND", "This link isn't valid.", 404);
+  if (!claim) return respond("NOT_FOUND", errorText("invalidLink"), 404);
   if (claim.state !== "pending") {
     return respond("CLAIM_CLOSED", CLOSED_MESSAGES[claim.state], 410);
   }
@@ -57,23 +57,15 @@ async function handlePost(
   try {
     body = await request.json();
   } catch {
-    return respond("INVALID_JSON", "Invalid JSON body", 400);
+    return respond("INVALID_JSON", errorText("invalidJson"), 400);
   }
 
   if (body?.accept_terms !== true) {
-    return respond(
-      "VALIDATION_ERROR",
-      "You must accept the Terms of Service and Privacy Policy",
-      400,
-    );
+    return respond("VALIDATION_ERROR", errorText("acceptTerms"), 400);
   }
   const password = typeof body.password === "string" ? body.password : "";
   if (!Object.values(checkPasswordRequirements(password)).every(Boolean)) {
-    return respond(
-      "VALIDATION_ERROR",
-      "Password must be at least 8 characters and include uppercase, lowercase, a number, and a symbol",
-      400,
-    );
+    return respond("VALIDATION_ERROR", errorText("passwordRules"), 400);
   }
 
   const { data: registered, error: lookupError } = await supabaseAdmin.rpc(
@@ -87,7 +79,7 @@ async function handlePost(
     );
   }
   if (registered === true) {
-    return respond("EMAIL_TAKEN", EMAIL_TAKEN_MESSAGE, 409);
+    return respond("EMAIL_TAKEN", emailTakenMessage(), 409);
   }
 
   const { error: authError } = await supabaseAdmin.auth.admin.createUser({
@@ -106,7 +98,7 @@ async function handlePost(
       authError.code === "email_exists" ||
       authError.message?.toLowerCase().includes("already registered")
     ) {
-      return respond("EMAIL_TAKEN", EMAIL_TAKEN_MESSAGE, 409);
+      return respond("EMAIL_TAKEN", emailTakenMessage(), 409);
     }
     return accountClaimErrorResponse(authError, "accepting a handover");
   }
@@ -114,4 +106,6 @@ async function handlePost(
   return NextResponse.json({ data: { email: claim.email } }, { status: 200 });
 }
 
-export const POST = withAuditContext("account.claim.accept", handlePost);
+export const POST = withRequestLocale(
+  withAuditContext("account.claim.accept", handlePost),
+);

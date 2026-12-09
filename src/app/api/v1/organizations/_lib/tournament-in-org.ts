@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/services/supabase/admin";
 import { UUID_RE } from "./authorize-org";
 import { internalErrorResponse } from "@/lib/http/internal-error";
+import { errorText } from "@/i18n/api-locale";
 
 export async function tournamentInOrg(
   orgId: string,
@@ -10,7 +11,12 @@ export async function tournamentInOrg(
 ): Promise<NextResponse | null> {
   if (!UUID_RE.test(id)) {
     return NextResponse.json(
-      { error: { code: "VALIDATION_ERROR", message: "Invalid tournament ID" } },
+      {
+        error: {
+          code: "VALIDATION_ERROR",
+          message: errorText("invalidTournamentId"),
+        },
+      },
       { status: 400 },
     );
   }
@@ -29,7 +35,12 @@ export async function tournamentInOrg(
   return data
     ? null
     : NextResponse.json(
-        { error: { code: "NOT_FOUND", message: "Tournament not found" } },
+        {
+          error: {
+            code: "NOT_FOUND",
+            message: errorText("tournamentNotFound"),
+          },
+        },
         { status: 404 },
       );
 }

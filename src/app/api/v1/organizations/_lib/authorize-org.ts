@@ -5,6 +5,7 @@ import {
 } from "@/services/supabase/permission";
 import { NextResponse } from "next/server";
 import { internalErrorResponse } from "@/lib/http/internal-error";
+import { errorText } from "@/i18n/api-locale";
 
 export const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -27,12 +28,12 @@ export async function authorizeOrgPermission(
   permission: string,
 ): Promise<AuthorizeResult> {
   if (!UUID_RE.test(orgId)) {
-    return fail("VALIDATION_ERROR", "Invalid organization ID", 400);
+    return fail("VALIDATION_ERROR", errorText("invalidOrgId"), 400);
   }
 
   const claims = await getAuthClaims();
   if (!claims) {
-    return fail("UNAUTHORIZED", "Authentication required", 401);
+    return fail("UNAUTHORIZED", errorText("authRequired"), 401);
   }
 
   const { data: org, error } = await supabaseAdmin
@@ -51,13 +52,13 @@ export async function authorizeOrgPermission(
       ),
     };
   }
-  if (!org) return fail("NOT_FOUND", "Organization not found", 404);
+  if (!org) return fail("NOT_FOUND", errorText("orgNotFound"), 404);
   if ((org as { approval_status: string }).approval_status !== "approved") {
-    return fail("FORBIDDEN", "Organization is not approved", 403);
+    return fail("FORBIDDEN", errorText("orgNotApproved"), 403);
   }
 
   if (!(await hasOrgPermission(claims.id, orgId, permission))) {
-    return fail("FORBIDDEN", "Access denied", 403);
+    return fail("FORBIDDEN", errorText("accessDenied"), 403);
   }
 
   return { ok: true, userId: claims.id };

@@ -3,8 +3,9 @@ import { NextRequest, NextResponse } from "next/server";
 import { normalizeRestrictions } from "@/app/api/v1/tournaments/[slug]/registrations/validators";
 import { resolveTimeZone } from "@/lib/tournaments/datetime";
 import { internalErrorResponse } from "@/lib/http/internal-error";
+import { errorText, withRequestLocale } from "@/i18n/api-locale";
 
-export async function GET(
+async function handleGet(
   _request: NextRequest,
   { params }: { params: Promise<{ slug: string }> },
 ) {
@@ -28,7 +29,12 @@ export async function GET(
   if (error) {
     if (error.code === "PGRST116") {
       return NextResponse.json(
-        { error: { code: "NOT_FOUND", message: "Tournament not found" } },
+        {
+          error: {
+            code: "NOT_FOUND",
+            message: errorText("tournamentNotFound"),
+          },
+        },
         { status: 404 },
       );
     }
@@ -80,3 +86,5 @@ export async function GET(
 
   return NextResponse.json({ data });
 }
+
+export const GET = withRequestLocale(handleGet);

@@ -1,6 +1,7 @@
 import { respondToOwnInvitation } from "@/app/api/v1/me/invitations/_lib/respond";
 import { NextRequest, NextResponse } from "next/server";
 import { withAuditContext } from "@/services/supabase/audit-context";
+import { withRequestLocale } from "@/i18n/api-locale";
 
 // Answering emails the inviter, and email templates are read from disk.
 export const runtime = "nodejs";
@@ -14,4 +15,6 @@ async function handlePost(
   return respondToOwnInvitation(id, false);
 }
 
-export const POST = withAuditContext("invitation.decline", handlePost);
+export const POST = withRequestLocale(
+  withAuditContext("invitation.decline", handlePost),
+);

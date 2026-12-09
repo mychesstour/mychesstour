@@ -14,6 +14,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { internalErrorResponse } from "@/lib/http/internal-error";
 import { withAuditContext } from "@/services/supabase/audit-context";
 import type { Json } from "@/services/supabase/database";
+import { errorText, withRequestLocale } from "@/i18n/api-locale";
 
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -79,7 +80,7 @@ async function handlePost(
       {
         error: {
           code: "VALIDATION_ERROR",
-          message: "Invalid organization ID",
+          message: errorText("invalidOrgId"),
         },
       },
       { status: 400 },
@@ -90,7 +91,7 @@ async function handlePost(
 
   if (!claims) {
     return NextResponse.json(
-      { error: { code: "UNAUTHORIZED", message: "Authentication required" } },
+      { error: { code: "UNAUTHORIZED", message: errorText("authRequired") } },
       { status: 401 },
     );
   }
@@ -105,7 +106,7 @@ async function handlePost(
   if (orgError) {
     if (orgError.code === "PGRST116") {
       return NextResponse.json(
-        { error: { code: "NOT_FOUND", message: "Organization not found" } },
+        { error: { code: "NOT_FOUND", message: errorText("orgNotFound") } },
         { status: 404 },
       );
     }
@@ -120,7 +121,7 @@ async function handlePost(
       {
         error: {
           code: "FORBIDDEN",
-          message: "Organization is not approved",
+          message: errorText("orgNotApproved"),
         },
       },
       { status: 403 },
@@ -136,7 +137,7 @@ async function handlePost(
 
   if (memberError || !membership) {
     return NextResponse.json(
-      { error: { code: "FORBIDDEN", message: "Access denied" } },
+      { error: { code: "FORBIDDEN", message: errorText("accessDenied") } },
       { status: 403 },
     );
   }
@@ -147,7 +148,7 @@ async function handlePost(
       {
         error: {
           code: "FORBIDDEN",
-          message: "Admin or owner role required to create tournaments",
+          message: errorText("createTournamentRole"),
         },
       },
       { status: 403 },
@@ -159,7 +160,9 @@ async function handlePost(
     body = (await request.json()) as CreateTournamentBody;
   } catch {
     return NextResponse.json(
-      { error: { code: "VALIDATION_ERROR", message: "Invalid JSON body" } },
+      {
+        error: { code: "VALIDATION_ERROR", message: errorText("invalidJson") },
+      },
       { status: 400 },
     );
   }
@@ -170,7 +173,7 @@ async function handlePost(
       {
         error: {
           code: "VALIDATION_ERROR",
-          message: "Tournament name is required",
+          message: errorText("tournamentNameRequired"),
         },
       },
       { status: 400 },
@@ -205,7 +208,7 @@ async function handlePost(
       {
         error: {
           code: "VALIDATION_ERROR",
-          message: `"${venue_state}" is not a state of the selected country`,
+          message: errorText("stateNotInCountry", { state: venue_state }),
         },
       },
       { status: 400 },
@@ -312,4 +315,6 @@ async function handlePost(
   return NextResponse.json({ data: tournament }, { status: 201 });
 }
 
-export const POST = withAuditContext("tournament.create", handlePost);
+export const POST = withRequestLocale(
+  withAuditContext("tournament.create", handlePost),
+);

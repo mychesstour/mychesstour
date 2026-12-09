@@ -7,6 +7,7 @@ import {
 } from "@/services/organizations/invitations";
 import { NextRequest, NextResponse } from "next/server";
 import { internalErrorResponse } from "@/lib/http/internal-error";
+import { withRequestLocale } from "@/i18n/api-locale";
 
 /**
  * The organization's pending invitations, newest first, for the members page.
@@ -14,7 +15,7 @@ import { internalErrorResponse } from "@/lib/http/internal-error";
  * inviter can resend or revoke them. Answered and revoked ones are history and
  * aren't listed.
  */
-export async function GET(
+async function handleGet(
   _request: NextRequest,
   { params }: { params: Promise<{ orgId: string }> },
 ): Promise<NextResponse> {
@@ -54,3 +55,5 @@ export async function GET(
 
   return NextResponse.json({ data: invitations }, { status: 200 });
 }
+
+export const GET = withRequestLocale(handleGet);

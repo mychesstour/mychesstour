@@ -1,3 +1,4 @@
+import type { ErrorKey } from "@/i18n/api-locale";
 import { getTournamentDateState } from "@/lib/tournaments/datetime";
 
 export type EditStage =
@@ -141,17 +142,13 @@ export function resolveEditStage({
   return hasPaidRegistration ? "paid" : "published";
 }
 
-export function lockReason(stage: EditStage): string {
-  switch (stage) {
-    case "paid":
-      return "A player has already paid, so the fee, prizes, dates, region, format and eligibility are locked, and capacity can only be increased.";
-    case "ongoing":
-      return "This tournament has started. Only the description can still be edited.";
-    case "completed":
-      return "This tournament has ended and can no longer be edited.";
-    case "cancelled":
-      return "This tournament was cancelled and can no longer be edited.";
-    default:
-      return "";
-  }
+const LOCK_REASON: Partial<Record<EditStage, ErrorKey>> = {
+  paid: "lockPaid",
+  ongoing: "lockOngoing",
+  completed: "lockCompleted",
+  cancelled: "lockCancelled",
+};
+
+export function lockReasonKey(stage: EditStage): ErrorKey | null {
+  return LOCK_REASON[stage] ?? null;
 }

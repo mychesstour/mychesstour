@@ -1,3 +1,4 @@
+import { errorText, type ErrorKey } from "@/i18n/api-locale";
 import { supabaseAdmin } from "@/services/supabase/admin";
 import { parseSentinel } from "@/services/payouts/format";
 
@@ -46,19 +47,15 @@ export async function listTournamentWinners(
   };
 }
 
-const NOT_ALLOWED: Record<string, string> = {
-  tournament_not_published: "The tournament isn't published.",
-  tournament_cancelled: "The tournament has been cancelled.",
-  cancellation_pending:
-    "A cancellation request for this tournament is under review.",
-  tournament_not_finished: "Winners can be entered from the last day of play.",
-  results_final:
-    "The results are final. Contact support if one of them is wrong.",
-  prize_not_declared: "That prize isn't one this tournament declares.",
-  prize_paid_by_platform:
-    "MY Chess Tour pays this prize, so enter its winner with the amount instead.",
-  winner_not_registered:
-    "The winner must be a confirmed participant of this tournament.",
+const NOT_ALLOWED: Record<string, ErrorKey> = {
+  tournament_not_published: "winnerTournamentNotPublished",
+  tournament_cancelled: "winnerTournamentCancelled",
+  cancellation_pending: "winnerCancellationPending",
+  tournament_not_finished: "winnerNotFinished",
+  results_final: "winnerResultsFinal",
+  prize_not_declared: "winnerPrizeNotDeclared",
+  prize_paid_by_platform: "winnerPlatformPrize",
+  winner_not_registered: "winnerNotParticipant",
 };
 
 export function describeWinnerRefusal(
@@ -68,7 +65,5 @@ export function describeWinnerRefusal(
   if (!parsed || parsed.sentinel !== "TOURNAMENT_WINNER_NOT_ALLOWED") {
     return null;
   }
-  return (
-    NOT_ALLOWED[parsed.detail.trim()] ?? "This winner can't be entered now."
-  );
+  return errorText(NOT_ALLOWED[parsed.detail.trim()] ?? "winnerNotAllowed");
 }

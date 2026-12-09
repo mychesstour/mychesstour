@@ -10,6 +10,7 @@ import type {
   GuardianshipBasis,
   GuardianshipRelationship,
 } from "@/lib/guardianship/dependent-options";
+import { errorText } from "@/i18n/api-locale";
 
 const MAX_ACTIVE_DEPENDENTS = 10;
 
@@ -138,7 +139,7 @@ export async function getDependent(
 
 export function dependentNotFoundResponse(): NextResponse {
   return NextResponse.json(
-    { error: { code: "NOT_FOUND", message: "Dependent not found" } },
+    { error: { code: "NOT_FOUND", message: errorText("dependentNotFound") } },
     { status: 404 },
   );
 }
@@ -153,58 +154,50 @@ export function dependentErrorResponse(
 
   if (is("DEPENDENT_NOT_FOUND")) return dependentNotFoundResponse();
   if (is("DEPENDENT_EXISTS")) {
-    return respond(
-      "DEPENDENT_EXISTS",
-      "This dependent is already on your account.",
-      409,
-    );
+    return respond("DEPENDENT_EXISTS", errorText("dependentAlreadyYours"), 409);
   }
   if (is("DEPENDENT_HAS_PENDING_PAYMENT")) {
     return respond(
       "PENDING_PAYMENT",
-      "This dependent has a registration waiting for payment. Finish or cancel that checkout before removing them.",
+      errorText("dependentPaymentPending"),
       422,
     );
   }
   if (is("GUARDIANSHIP_LIMIT_REACHED")) {
     return respond(
       "DEPENDENT_LIMIT_REACHED",
-      `You can act for at most ${MAX_ACTIVE_DEPENDENTS} players at a time. Remove one before adding another.`,
+      errorText("dependentsMax", { max: MAX_ACTIVE_DEPENDENTS }),
       422,
     );
   }
   if (is("GUARDIAN_HAS_HELPER")) {
     return respond(
       "GUARDIAN_HAS_HELPER",
-      "You have a helper on your account, so you can't add dependents. End that helper relationship in Settings first.",
+      errorText("dependentsHelperBlocks"),
       409,
     );
   }
   if (is("GUARDIAN_NOT_ELIGIBLE")) {
-    return respond(
-      "FORBIDDEN",
-      "Only an account you sign in to yourself can add dependents.",
-      403,
-    );
+    return respond("FORBIDDEN", errorText("dependentsOwnAccountOnly"), 403);
   }
   if (is("BASIS_AGE_MISMATCH")) {
     return respond(
       "BASIS_AGE_MISMATCH",
-      "A dependent under 18 must be added as a minor, and one aged 18 or over as an adult.",
+      errorText("dependentAgeMismatch"),
       422,
     );
   }
   if (is("BASIS_NOT_SUPPORTED")) {
     return respond(
       "BASIS_NOT_SUPPORTED",
-      "Appointed guardianships aren't available yet. Contact support.",
+      errorText("appointedGuardianshipUnavailable"),
       422,
     );
   }
   if (is("INVALID_DEPENDENT")) {
     return respond(
       "VALIDATION_ERROR",
-      "Some of the dependent's details are missing or invalid.",
+      errorText("dependentDetailsInvalid"),
       400,
     );
   }

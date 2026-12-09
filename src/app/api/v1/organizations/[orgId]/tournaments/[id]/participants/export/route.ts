@@ -11,6 +11,7 @@ import {
 import { resolveCountry } from "@/lib/reference/countries";
 import { internalErrorResponse } from "@/lib/http/internal-error";
 import { NextRequest, NextResponse } from "next/server";
+import { errorText, withRequestLocale } from "@/i18n/api-locale";
 
 const FORMATS = {
   csv: { contentType: "text/csv; charset=utf-8", extension: "csv" },
@@ -96,7 +97,7 @@ function rosterRows(entries: RosterEntry[], timeZone: string): Row[] {
  * Owner/admin only, like the manage page itself. Never cached: it is a list of
  * people, and pending rows come and go by the minute.
  */
-export async function GET(
+async function handleGet(
   request: NextRequest,
   { params }: { params: Promise<{ orgId: string; id: string }> },
 ): Promise<NextResponse> {
@@ -133,7 +134,12 @@ export async function GET(
   if (tErr) {
     if (tErr.code === "PGRST116") {
       return NextResponse.json(
-        { error: { code: "NOT_FOUND", message: "Tournament not found" } },
+        {
+          error: {
+            code: "NOT_FOUND",
+            message: errorText("tournamentNotFound"),
+          },
+        },
         { status: 404 },
       );
     }
@@ -169,3 +175,5 @@ export async function GET(
     },
   });
 }
+
+export const GET = withRequestLocale(handleGet);

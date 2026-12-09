@@ -13,6 +13,7 @@ import { enforceRateLimit } from "@/services/rate-limit/limiter";
 import { SUPPORT_EMAIL } from "@/lib/reference/contact";
 import { supabaseAdmin } from "@/services/supabase/admin";
 import { internalErrorResponse } from "@/lib/http/internal-error";
+import { errorText } from "@/i18n/api-locale";
 
 const VALID_GENDERS = new Set<string>(["male", "female"]);
 
@@ -197,8 +198,7 @@ export async function resolveNewFideId(
         {
           error: {
             code: "FIDE_UNAVAILABLE",
-            message:
-              "We couldn't reach FIDE to check this FIDE ID. Please try again in a few minutes.",
+            message: errorText("fideUnavailable"),
           },
         },
         { status: 503 },
@@ -213,7 +213,7 @@ export async function resolveNewFideId(
         {
           error: {
             code: "VALIDATION_ERROR",
-            message: `FIDE ID ${fideId} was not found on FIDE. Please check the number.`,
+            message: errorText("fideNotFound", { id: fideId }),
           },
         },
         { status: 400 },
@@ -231,7 +231,11 @@ export async function resolveNewFideId(
         {
           error: {
             code: "FIDE_NAME_MISMATCH",
-            message: `FIDE ID ${fideId} is registered to ${player.name}, which doesn't match the name on this profile. Please check the number. If it is the right ID, contact ${SUPPORT_EMAIL}.`,
+            message: errorText("fideNameMismatch", {
+              id: fideId,
+              name: player.name,
+              email: SUPPORT_EMAIL,
+            }),
           },
         },
         { status: 422 },
@@ -268,13 +272,16 @@ function playerIdTakenResponse(
   field: PlayerIdField,
   value: number | null | undefined,
 ): NextResponse {
-  const label = PLAYER_ID_LABELS[field];
-  const id = value != null ? `${label} ${value}` : `This ${label}`;
   return NextResponse.json(
     {
       error: {
         code: "PLAYER_ID_TAKEN",
-        message: `${id} is already linked to another player. If it's yours, contact ${SUPPORT_EMAIL}.`,
+        message: errorText("playerIdTaken", {
+          known: value != null ? "yes" : "no",
+          label: PLAYER_ID_LABELS[field],
+          value: value ?? "",
+          email: SUPPORT_EMAIL,
+        }),
       },
     },
     { status: 409 },
