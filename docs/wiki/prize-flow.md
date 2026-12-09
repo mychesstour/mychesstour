@@ -226,6 +226,10 @@ A refused or failed refund emails every platform admin ("Prize fund return faile
 
 The funder is emailed **Prize fund returned** once their share settles, in the organizing organization's language, with the amount, why it came back and where it went.
 
+## Chargebacks on prize funding (#916)
+
+A sponsor can dispute their funding payment after the pool counted it. `record_chargeback` books a `type='chargeback'` payments row against the tournament with no registration, up to what is left of that funding, and the pool counts as funded only what is still collected: `prize_pool_position.funded_cents` subtracts it, so `balance_cents` and `available_cents` drop and no award can be approved beyond the money held. A platform pool that is no longer fully funded stops new registrations (`prize_pool_blocks_registration`) until it is made good. The charged-back funder is left out of any [return to funders](#returning-money-to-the-funders-610) (`prize_funding_charged_back_cents` comes off their share), since they already have the money back. The organizer's payout isn't held: the loss is the pool's, not the organizer's. If winners were already paid more than the pool now holds, `/admin/chargebacks` shows the shortfall, which is MCT's to recover from the sponsor. A reversal books the funding back. See [payout-flow.md](./payout-flow.md#chargebacks-916) for the webhook and admin side.
+
 ## Emails
 
 | Email | To | When |

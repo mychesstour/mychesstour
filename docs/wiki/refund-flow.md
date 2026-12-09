@@ -133,7 +133,7 @@ If that subscription is ever narrowed, phase 4 dies silently.
 4. ~~**No automatic retry for stuck refunds.**~~ **Resolved (#497)** with an ops re-fire: stuck refunds are listed at `/admin/refunds` and flagged on the admin dashboard, and each can be retried. The claim skips refunds with `chip_refund_id`/`processed_at`, and the retry checks the purchase at CHIP before re-POSTing. See [Stuck refunds](#stuck-refunds-and-the-re-fire-497). Still manual: the refund sweep (#496) fires each refund once and never retries it. It could take on stuck refunds too (with the re-fire's CHIP check) if hand-retrying becomes a chore.
 5. ~~**Out-of-band CHIP-dashboard refunds.**~~ **Resolved (#498):** reconciled automatically against the purchase's registration lines, and the admins are emailed. See [Refunds made in the CHIP dashboard](#refunds-made-in-the-chip-dashboard-498).
 
-Adjacent (out of scope, don't route into the refund path): `payment.charged_back` chargebacks; the registration status is intentionally **left `confirmed`** (the enum has no `refunded` value; `tournament.status='cancelled'` + the `refunds`/`payments` ledger are the authoritative refund state).
+Chargebacks (`payment.charged_back`, `payment.chargeback_reversed`) are routed out before the refund path and booked on their own (#916, see [payout-flow.md](./payout-flow.md#chargebacks-916)). The registration status is intentionally **left `confirmed`** (the enum has no `refunded` value; `tournament.status='cancelled'` + the `refunds`/`payments` ledger are the authoritative refund state).
 
 ## Files
 
