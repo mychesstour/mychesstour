@@ -1,34 +1,28 @@
-import type { ComponentType } from "react";
 import type { Locale } from "@/i18n/locales";
-import OrganizerAgreementEn from "./OrganizerAgreementEn";
-import OrganizerAgreementMs from "./OrganizerAgreementMs";
-import PrivacyEn from "./PrivacyEn";
-import PrivacyMs from "./PrivacyMs";
-import TermsEn from "./TermsEn";
-import TermsMs from "./TermsMs";
-import type { LegalContentProps, LegalVariant } from "./shared";
+import { currentLegalVersion, type LegalDocument } from "@/lib/reference/legal";
+import type { LegalVariant } from "./shared";
+import { legalBody } from "./versions";
 
-export type LegalDocument = "terms" | "privacy" | "organizerAgreement";
-
-const CONTENT: Readonly<
-  Record<
-    LegalDocument,
-    Readonly<Record<Locale, ComponentType<LegalContentProps>>>
-  >
-> = {
-  terms: { en: TermsEn, ms: TermsMs },
-  privacy: { en: PrivacyEn, ms: PrivacyMs },
-  organizerAgreement: { en: OrganizerAgreementEn, ms: OrganizerAgreementMs },
-};
+export type { LegalDocument };
 
 interface Props {
   document: LegalDocument;
   locale: Locale;
   variant: LegalVariant;
+  version?: string;
 }
 
-export default function LegalContent({ document, locale, variant }: Props) {
-  const Content = CONTENT[document][locale];
+export default function LegalContent({
+  document,
+  locale,
+  variant,
+  version = currentLegalVersion(document),
+}: Props) {
+  const body = legalBody(document, version);
+  if (!body) {
+    throw new Error(`No archived ${document} text for version ${version}`);
+  }
+  const Content = body[locale];
   return (
     <div className="legal-text">
       <Content variant={variant} />

@@ -1,6 +1,6 @@
 import { Link } from "@/i18n/navigation";
 import { SUPPORT_EMAIL } from "@/lib/reference/contact";
-import { linkTarget, type LegalContentProps } from "./shared";
+import { linkTarget, type LegalContentProps } from "@/components/legal/shared";
 
 export default function TermsMs({ variant }: LegalContentProps) {
   const Heading = variant === "page" ? "h2" : "h3";

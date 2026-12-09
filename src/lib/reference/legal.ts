@@ -94,6 +94,82 @@ export const TERMS_VERSION = TERMS_HISTORY[0].version;
 export const ORGANIZER_AGREEMENT_VERSION =
   ORGANIZER_AGREEMENT_HISTORY[0].version;
 
+export type LegalDocument = "terms" | "privacy" | "organizerAgreement";
+
+export const LEGAL_DOCUMENTS: readonly LegalDocument[] = [
+  "terms",
+  "privacy",
+  "organizerAgreement",
+];
+
+const LEGAL_PATHS: Readonly<Record<LegalDocument, string>> = {
+  terms: "/terms",
+  privacy: "/privacy",
+  organizerAgreement: "/organizer-agreement",
+};
+
+export function legalHistory(document: LegalDocument): readonly LegalVersion[] {
+  return document === "organizerAgreement"
+    ? ORGANIZER_AGREEMENT_HISTORY
+    : TERMS_HISTORY;
+}
+
+export function currentLegalVersion(document: LegalDocument): string {
+  return legalHistory(document)[0].version;
+}
+
+export interface LegalVersionPeriod {
+  version: string;
+  from: string;
+  until: string | null;
+}
+
+export function versionPeriod(
+  history: readonly LegalVersion[],
+  version: string,
+): LegalVersionPeriod | null {
+  const index = history.findIndex((entry) => entry.version === version);
+  if (index === -1) return null;
+  return {
+    version,
+    from: version,
+    until: index === 0 ? null : history[index - 1].version,
+  };
+}
+
+export function legalVersionPeriod(
+  document: LegalDocument,
+  version: string,
+): LegalVersionPeriod | null {
+  return versionPeriod(legalHistory(document), version);
+}
+
+export function supersededLegalVersions(
+  document: LegalDocument,
+): LegalVersionPeriod[] {
+  const history = legalHistory(document);
+  return history.slice(1).map((entry, i) => ({
+    version: entry.version,
+    from: entry.version,
+    until: history[i].version,
+  }));
+}
+
+export function legalPath(document: LegalDocument, version?: string): string {
+  const base = LEGAL_PATHS[document];
+  return version === undefined || version === currentLegalVersion(document)
+    ? base
+    : `${base}/${version}`;
+}
+
+export function acceptedLegalVersionPath(
+  document: LegalDocument,
+  version: string | null,
+): string | null {
+  if (version === null || !legalVersionPeriod(document, version)) return null;
+  return legalPath(document, version);
+}
+
 export function changesSince(
   history: readonly LegalVersion[],
   acceptedVersion: string | null,

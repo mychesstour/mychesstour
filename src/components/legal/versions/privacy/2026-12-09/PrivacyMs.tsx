@@ -1,4 +1,4 @@
-import type { LegalContentProps } from "./shared";
+import type { LegalContentProps } from "@/components/legal/shared";
 
 export default function PrivacyMs({ variant }: LegalContentProps) {
   const Heading = variant === "page" ? "h2" : "h3";

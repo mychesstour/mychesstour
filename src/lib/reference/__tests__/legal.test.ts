@@ -9,8 +9,14 @@ import {
   SENSITIVE_DATA_CONSENT_HISTORY,
   TERMS_HISTORY,
   TERMS_VERSION,
+  acceptedLegalVersionPath,
   changesSince,
   currentConsent,
+  currentLegalVersion,
+  legalPath,
+  legalVersionPeriod,
+  supersededLegalVersions,
+  versionPeriod,
   formatLegalVersion,
   onBehalfConsent,
   isSensitiveDataCategory,
@@ -224,6 +230,80 @@ describe("changesSince", () => {
         "en",
       ),
     ).toEqual([]);
+  });
+});
+
+describe("legal document versions", () => {
+  const history = [
+    { version: "2027-03-01", changes: { en: [], ms: [] } },
+    { version: "2027-01-15", changes: { en: [], ms: [] } },
+    { version: "2026-12-09", changes: { en: [], ms: [] } },
+  ];
+
+  it("gives each version the dates it was in force", () => {
+    expect(versionPeriod(history, "2027-03-01")).toEqual({
+      version: "2027-03-01",
+      from: "2027-03-01",
+      until: null,
+    });
+    expect(versionPeriod(history, "2026-12-09")).toEqual({
+      version: "2026-12-09",
+      from: "2026-12-09",
+      until: "2027-01-15",
+    });
+    expect(versionPeriod(history, "2026-11-18")).toBeNull();
+  });
+
+  it("versions the Privacy Policy with the Terms", () => {
+    expect(currentLegalVersion("terms")).toBe(TERMS_VERSION);
+    expect(currentLegalVersion("privacy")).toBe(TERMS_VERSION);
+    expect(currentLegalVersion("organizerAgreement")).toBe(
+      ORGANIZER_AGREEMENT_VERSION,
+    );
+  });
+
+  it("knows the current version is still in force", () => {
+    expect(
+      legalVersionPeriod("organizerAgreement", ORGANIZER_AGREEMENT_VERSION),
+    ).toEqual({
+      version: ORGANIZER_AGREEMENT_VERSION,
+      from: ORGANIZER_AGREEMENT_VERSION,
+      until: null,
+    });
+    expect(legalVersionPeriod("terms", "2026-11-18")).toBeNull();
+  });
+
+  it("lists every version but the current one as superseded", () => {
+    expect(supersededLegalVersions("terms")).toHaveLength(
+      TERMS_HISTORY.length - 1,
+    );
+    expect(
+      supersededLegalVersions("organizerAgreement").map((p) => p.version),
+    ).not.toContain(ORGANIZER_AGREEMENT_VERSION);
+  });
+
+  it("links the current version to the document's own page", () => {
+    expect(legalPath("terms")).toBe("/terms");
+    expect(legalPath("privacy", TERMS_VERSION)).toBe("/privacy");
+    expect(legalPath("organizerAgreement", ORGANIZER_AGREEMENT_VERSION)).toBe(
+      "/organizer-agreement",
+    );
+    expect(legalPath("organizerAgreement", "2026-01-01")).toBe(
+      "/organizer-agreement/2026-01-01",
+    );
+  });
+
+  it("links an accepted version only when its wording is archived", () => {
+    expect(
+      acceptedLegalVersionPath(
+        "organizerAgreement",
+        ORGANIZER_AGREEMENT_VERSION,
+      ),
+    ).toBe("/organizer-agreement");
+    expect(
+      acceptedLegalVersionPath("organizerAgreement", "2026-11-18"),
+    ).toBeNull();
+    expect(acceptedLegalVersionPath("organizerAgreement", null)).toBeNull();
   });
 });
 
