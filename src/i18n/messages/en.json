@@ -1880,6 +1880,7 @@
     "withdraw": "Withdraw",
     "awardState": {
       "withdrawn": "Withdrawn",
+      "forfeited": "Forfeited",
       "rejected": "Rejected",
       "awaiting": "Awaiting review",
       "paid": "Paid",
@@ -2152,6 +2153,7 @@
     "awardNotPlatform": "This tournament's winners are paid by the organizer, not through MY Chess Tour.",
     "awardPoolNotFunded": "The prize pool isn't fully funded yet.",
     "awardWinnerMissing": "The winner's account no longer exists.",
+    "awardClaimDeadlinePassed": "The 12 months to claim this prize after the tournament ended have passed.",
     "awardNotAllowed": "This prize award isn't allowed now.",
     "awardExceedsPrizeLeft": "Only {amount} of this prize is left to award.",
     "awardExceedsPrize": "That is more than this prize is worth.",

@@ -34,7 +34,7 @@ export async function loadPublicWinners(
       )
       .eq("tournament_id", tournamentId)
       .eq("approval", "approved")
-      .neq("status", "failed"),
+      .or("status.neq.failed,forfeited_at.not.is.null"),
   ]);
   if (results.error) {
     console.error(

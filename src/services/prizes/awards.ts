@@ -25,6 +25,7 @@ export interface PrizeAwardView {
   entered_at: string;
   reviewed_at: string | null;
   withdrawn_at: string | null;
+  forfeited_at: string | null;
   processed_at: string | null;
   payee_user_id: string | null;
   payee_reason: PrizePayeeReason | null;
@@ -48,7 +49,7 @@ interface AwardRow extends Omit<
 
 const COLUMNS = `id, tournament_id, user_id, category, place, amount_cents, settled_amount_cents,
   approval, status, rejection_reason, failure_reason, chip_receipt_url,
-  entered_at, reviewed_at, withdrawn_at, processed_at, payee_user_id,
+  entered_at, reviewed_at, withdrawn_at, forfeited_at, processed_at, payee_user_id,
   payee_reason,
   tournament:tournaments(name, organization:organizations!organization_id(name)),
   winner:users!user_id(first_name, last_name)`;

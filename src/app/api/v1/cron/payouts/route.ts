@@ -15,6 +15,8 @@ import {
   registerPendingBankAccounts,
 } from "@/services/payouts/bank-account";
 import {
+  type ForfeitStats,
+  forfeitExpiredPrizeAwards,
   reconcileStuckPrizeAwards,
   retryPendingPrizeAwards,
 } from "@/services/prizes/sweep";
@@ -42,6 +44,7 @@ interface RunStats {
   retried: PassStats | null;
   sweep: SweepStats | null;
   stuckPrizes: PassStats | null;
+  forfeitedPrizes: ForfeitStats | null;
   retriedPrizes: PassStats | null;
   prizeFunding: FundingSweepStats | null;
   winnerReminders: WinnerReminderStats | null;
@@ -109,6 +112,7 @@ async function handlePost(request: NextRequest): Promise<NextResponse> {
     // Prize awards from platform-distributed pools (#523): same reconciler and
     // retry as payouts. The retry also registers a winner's pending account.
     stuckPrizes: await runPass("stuck prize award", () => reconcileStuckPrizeAwards()),
+    forfeitedPrizes: await runPass("expired prize award", forfeitExpiredPrizeAwards),
     retriedPrizes: await runPass("pending prize award", retryPendingPrizeAwards),
     // Sponsors of pools still being collected: re-ask after a failed payment,
     // and retry any payment link CHIP refused at publish.
@@ -124,6 +128,7 @@ async function handlePost(request: NextRequest): Promise<NextResponse> {
     !stats.retried ||
     !stats.sweep ||
     !stats.stuckPrizes ||
+    !stats.forfeitedPrizes ||
     !stats.retriedPrizes ||
     !stats.prizeFunding ||
     !stats.winnerReminders

@@ -37,6 +37,7 @@ function award(overrides: Partial<PrizeAwardView> = {}): PrizeAwardView {
     entered_at: "2026-11-15T10:00:00Z",
     reviewed_at: null,
     withdrawn_at: null,
+    forfeited_at: null,
     processed_at: null,
     payee_user_id: null,
     payee_reason: null,
@@ -141,6 +142,26 @@ describe("AdminPrizesClient", () => {
     expect(screen.getByText("To Review (0)")).toBeTruthy();
     expect(screen.getByText("Paid")).toBeTruthy();
     expect(screen.getByText("Rejected: Wrong player")).toBeTruthy();
+  });
+
+  it("files a forfeited award as settled and says its money is residual (#668)", () => {
+    render(
+      <AdminPrizesClient
+        awards={[
+          award({
+            approval: "approved",
+            status: "failed",
+            failure_reason: "forfeited: unclaimed twelve months after the tournament ended",
+            forfeited_at: "2027-12-10T00:00:00Z",
+            processed_at: "2027-12-10T00:00:00Z",
+          }),
+        ]}
+      />,
+    );
+    expect(screen.getByText("Forfeited")).toBeTruthy();
+    expect(screen.getByText(/Its money is residual, to return to the funders/)).toBeTruthy();
+    expect(screen.queryByText(/^Failed:/)).toBeNull();
+    expect(screen.queryByRole("button", { name: "Retry send" })).toBeNull();
   });
 
   it("says when a minor's prize goes to a guardian's account", () => {

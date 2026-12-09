@@ -1,5 +1,6 @@
 export type PrizeAwardState =
   | "withdrawn"
+  | "forfeited"
   | "rejected"
   | "awaiting"
   | "paid"
@@ -11,8 +12,10 @@ export function prizeAwardState(award: {
   approval: string;
   status: string;
   withdrawn_at?: string | null;
+  forfeited_at?: string | null;
 }): PrizeAwardState {
   if (award.withdrawn_at) return "withdrawn";
+  if (award.forfeited_at) return "forfeited";
   if (award.approval === "rejected") return "rejected";
   if (award.approval === "pending") return "awaiting";
   switch (award.status) {
@@ -29,6 +32,7 @@ export function prizeAwardState(award: {
 
 const PRIZE_AWARD_STATE_LABEL: Record<PrizeAwardState, string> = {
   withdrawn: "Withdrawn",
+  forfeited: "Forfeited",
   rejected: "Rejected",
   awaiting: "Awaiting review",
   paid: "Paid",
@@ -41,6 +45,7 @@ export function prizeAwardStateLabel(award: {
   approval: string;
   status: string;
   withdrawn_at?: string | null;
+  forfeited_at?: string | null;
 }): string {
   return PRIZE_AWARD_STATE_LABEL[prizeAwardState(award)];
 }

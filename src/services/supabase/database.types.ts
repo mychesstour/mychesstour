@@ -593,14 +593,14 @@ isOneToOne: true
                   ]
                 },"prize_awards": {
                   Row: {
-                    "amount_cents": number,"approval": Database["public"]['Enums']["approval_status"],"bank_account_id": string | null,"category": string,"chip_receipt_url": string | null,"chip_send_instruction_id": number | null,"chip_send_limit_id": number | null,"created_at": string,"entered_at": string,"entered_by": string | null,"failure_reason": string | null,"id": string,"organization_id": string,"payee_reason": Database["public"]['Enums']["prize_payee_reason"] | null,"payee_user_id": string | null,"payment_id": string | null,"place": string | null,"processed_at": string | null,"rejection_reason": string | null,"reviewed_at": string | null,"reviewed_by": string | null,"settled_amount_cents": number | null,"status": Database["public"]['Enums']["payout_status"],"tournament_id": string,"updated_at": string,"user_id": string | null,"withdrawn_at": string | null,"withdrawn_by": string | null
+                    "amount_cents": number,"approval": Database["public"]['Enums']["approval_status"],"bank_account_id": string | null,"category": string,"chip_receipt_url": string | null,"chip_send_instruction_id": number | null,"chip_send_limit_id": number | null,"created_at": string,"entered_at": string,"entered_by": string | null,"failure_reason": string | null,"forfeited_at": string | null,"id": string,"organization_id": string,"payee_reason": Database["public"]['Enums']["prize_payee_reason"] | null,"payee_user_id": string | null,"payment_id": string | null,"place": string | null,"processed_at": string | null,"rejection_reason": string | null,"reviewed_at": string | null,"reviewed_by": string | null,"settled_amount_cents": number | null,"status": Database["public"]['Enums']["payout_status"],"tournament_id": string,"updated_at": string,"user_id": string | null,"withdrawn_at": string | null,"withdrawn_by": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "amount_cents": number,"approval"?: Database["public"]['Enums']["approval_status"],"bank_account_id"?: string | null,"category": string,"chip_receipt_url"?: string | null,"chip_send_instruction_id"?: number | null,"chip_send_limit_id"?: number | null,"created_at"?: string,"entered_at"?: string,"entered_by"?: string | null,"failure_reason"?: string | null,"id"?: string,"organization_id": string,"payee_reason"?: Database["public"]['Enums']["prize_payee_reason"] | null,"payee_user_id"?: string | null,"payment_id"?: string | null,"place"?: string | null,"processed_at"?: string | null,"rejection_reason"?: string | null,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"settled_amount_cents"?: number | null,"status"?: Database["public"]['Enums']["payout_status"],"tournament_id": string,"updated_at"?: string,"user_id"?: string | null,"withdrawn_at"?: string | null,"withdrawn_by"?: string | null
+                    "amount_cents": number,"approval"?: Database["public"]['Enums']["approval_status"],"bank_account_id"?: string | null,"category": string,"chip_receipt_url"?: string | null,"chip_send_instruction_id"?: number | null,"chip_send_limit_id"?: number | null,"created_at"?: string,"entered_at"?: string,"entered_by"?: string | null,"failure_reason"?: string | null,"forfeited_at"?: string | null,"id"?: string,"organization_id": string,"payee_reason"?: Database["public"]['Enums']["prize_payee_reason"] | null,"payee_user_id"?: string | null,"payment_id"?: string | null,"place"?: string | null,"processed_at"?: string | null,"rejection_reason"?: string | null,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"settled_amount_cents"?: number | null,"status"?: Database["public"]['Enums']["payout_status"],"tournament_id": string,"updated_at"?: string,"user_id"?: string | null,"withdrawn_at"?: string | null,"withdrawn_by"?: string | null
                   }
                   Update: {
-                    "amount_cents"?: number,"approval"?: Database["public"]['Enums']["approval_status"],"bank_account_id"?: string | null,"category"?: string,"chip_receipt_url"?: string | null,"chip_send_instruction_id"?: number | null,"chip_send_limit_id"?: number | null,"created_at"?: string,"entered_at"?: string,"entered_by"?: string | null,"failure_reason"?: string | null,"id"?: string,"organization_id"?: string,"payee_reason"?: Database["public"]['Enums']["prize_payee_reason"] | null,"payee_user_id"?: string | null,"payment_id"?: string | null,"place"?: string | null,"processed_at"?: string | null,"rejection_reason"?: string | null,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"settled_amount_cents"?: number | null,"status"?: Database["public"]['Enums']["payout_status"],"tournament_id"?: string,"updated_at"?: string,"user_id"?: string | null,"withdrawn_at"?: string | null,"withdrawn_by"?: string | null
+                    "amount_cents"?: number,"approval"?: Database["public"]['Enums']["approval_status"],"bank_account_id"?: string | null,"category"?: string,"chip_receipt_url"?: string | null,"chip_send_instruction_id"?: number | null,"chip_send_limit_id"?: number | null,"created_at"?: string,"entered_at"?: string,"entered_by"?: string | null,"failure_reason"?: string | null,"forfeited_at"?: string | null,"id"?: string,"organization_id"?: string,"payee_reason"?: Database["public"]['Enums']["prize_payee_reason"] | null,"payee_user_id"?: string | null,"payment_id"?: string | null,"place"?: string | null,"processed_at"?: string | null,"rejection_reason"?: string | null,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"settled_amount_cents"?: number | null,"status"?: Database["public"]['Enums']["payout_status"],"tournament_id"?: string,"updated_at"?: string,"user_id"?: string | null,"withdrawn_at"?: string | null,"withdrawn_by"?: string | null
                   }
                   Relationships: [
                     {
@@ -1224,6 +1224,11 @@ isOneToOne: false
               "registration_id": string
             }[]
                            },
+"forfeit_expired_prize_awards":
+{ Args: { "p_now"?: string }; Returns: {
+              "amount_cents": number,"award_id": string,"tournament_id": string
+            }[]
+                           },
 "get_participant_counts":
 { Args: { "tournament_ids": (string)[] }; Returns: {
               "count": number,"tournament_id": string
@@ -1294,6 +1299,9 @@ isOneToOne: false
 "payout_recipient_problem":
 { Args: { "p_org_id": string }; Returns: string
                            },
+"prize_claim_deadline":
+{ Args: { "p_tournament_id": string }; Returns: string
+                           },
 "prize_payees":
 { Args: { "p_winners": (string)[] }; Returns: {
               "payee_user_id": string,"reason": Database["public"]['Enums']["prize_payee_reason"],"winner_user_id": string
@@ -1304,7 +1312,7 @@ isOneToOne: false
                            },
 "prize_pool_position":
 { Args: { "p_tournament_id": string }; Returns: {
-              "available_cents": number,"balance_cents": number,"declared_cents": number,"distribution": string,"fully_funded": boolean,"funded_cents": number,"paid_out_cents": number,"pending_review_cents": number,"reserved_cents": number
+              "available_cents": number,"balance_cents": number,"declared_cents": number,"distribution": string,"forfeited_cents": number,"fully_funded": boolean,"funded_cents": number,"paid_out_cents": number,"pending_review_cents": number,"reserved_cents": number
             }[]
                            },
 "prune_audit_logs":

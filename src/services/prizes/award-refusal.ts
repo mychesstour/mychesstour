@@ -11,6 +11,7 @@ const NOT_ALLOWED: Record<string, ErrorKey> = {
   prize_not_declared: "winnerPrizeNotDeclared",
   pool_not_funded: "awardPoolNotFunded",
   winner_missing: "awardWinnerMissing",
+  claim_deadline_passed: "awardClaimDeadlinePassed",
 };
 
 const NOT_WITHDRAWABLE: Record<string, ErrorKey> = {

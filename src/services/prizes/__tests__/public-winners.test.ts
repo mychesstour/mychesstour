@@ -5,7 +5,7 @@ const { mockFrom, results } = vi.hoisted(() => {
   const calls: Record<string, unknown[][]> = {};
   function builder(table: string) {
     const b: Record<string, unknown> = {};
-    for (const m of ["select", "eq", "neq"]) {
+    for (const m of ["select", "eq", "or"]) {
       b[m] = vi.fn((...args: unknown[]) => {
         (calls[table] ??= []).push([m, ...args]);
         return b;
@@ -107,7 +107,7 @@ describe("loadPublicWinners", () => {
     ]);
   });
 
-  it("shows a platform award only once an admin has approved it, and not after a failed send", async () => {
+  it("shows a platform award once an admin has approved it, not after a failed send, but still once forfeited", async () => {
     await loadPublicWinners("t-1", PRIZES);
     const awards = mockFrom.mock.results[1].value as Record<
       string,
@@ -116,7 +116,9 @@ describe("loadPublicWinners", () => {
     expect(mockFrom.mock.calls[1][0]).toBe("prize_awards");
     expect(awards.eq).toHaveBeenCalledWith("tournament_id", "t-1");
     expect(awards.eq).toHaveBeenCalledWith("approval", "approved");
-    expect(awards.neq).toHaveBeenCalledWith("status", "failed");
+    expect(awards.or).toHaveBeenCalledWith(
+      "status.neq.failed,forfeited_at.not.is.null",
+    );
   });
 
   it("leaves out results for prizes the tournament no longer declares", async () => {
