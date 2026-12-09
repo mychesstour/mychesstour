@@ -27,6 +27,7 @@ export interface OrgProfile {
   avatar_url: string | null;
   entity_type: "company" | "society" | "individual" | null;
   registration_number: string | null;
+  agreement_version: string | null;
 }
 
 export interface MaskedBankAccount {
@@ -91,7 +92,7 @@ export default async function OrganizationSettingsPage({
     .from("organizations")
     .select(
       `id, name, description, links, email, phone, past_tournament_refs,
-       avatar_url, entity_type, registration_number`,
+       avatar_url, entity_type, registration_number, agreement_version`,
     )
     .eq("id", orgId)
     .is("deleted_at", null)

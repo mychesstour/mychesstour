@@ -11,6 +11,7 @@ import BankAccountFields, {
   validateBankAccount,
   type BankAccountValues,
 } from "@/components/BankAccountFields";
+import { acceptedLegalVersionPath } from "@/lib/reference/legal";
 import { MALAYSIAN_BANKS } from "@/lib/reference/malaysian-banks";
 import type {
   MaskedBankAccount,
@@ -546,12 +547,18 @@ export default function OrgSettingsClient({
                 : "—"}
             </dd>
           </div>
-          <div className="grid grid-cols-[140px_1fr] py-2">
+          <div className="border-border grid grid-cols-[140px_1fr] border-b py-2">
             <dt className="text-text-muted text-xs">
               {t("registrationNo")}
             </dt>
             <dd className="text-text-primary">
               {organization.registration_number ?? "—"}
+            </dd>
+          </div>
+          <div className="grid grid-cols-[140px_1fr] py-2">
+            <dt className="text-text-muted text-xs">{t("agreement")}</dt>
+            <dd className="text-text-primary">
+              <AcceptedAgreement version={organization.agreement_version} />
             </dd>
           </div>
         </dl>
@@ -581,5 +588,23 @@ export default function OrgSettingsClient({
         </p>
       </Card>
     </div>
+  );
+}
+
+function AcceptedAgreement({ version }: { version: string | null }) {
+  const t = useTranslations("OrgSettings");
+  if (version === null) return <>{t("agreementNotAccepted")}</>;
+  const path = acceptedLegalVersionPath("organizerAgreement", version);
+  const label = t("agreementAccepted", { version });
+  if (path === null) return <>{label}</>;
+  return (
+    <Link
+      href={path}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="modal-trigger-link"
+    >
+      {label}
+    </Link>
   );
 }

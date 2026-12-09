@@ -3,6 +3,8 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { localizePath } from "@/i18n/paths";
+import { acceptedLegalVersionPath } from "@/lib/reference/legal";
 import BankHolderNameCheck from "@/components/BankHolderNameCheck";
 import { formatRinggit } from "@/services/payouts/format";
 import type { PayoutReview } from "@/services/payouts/review";
@@ -453,7 +455,7 @@ export default function PayoutReviewClient({ review }: { review: PayoutReview })
           {org.registered_name ?? <span className="text-text-muted">Not given</span>}
         </DetailRow>
         <DetailRow label="Agreement">
-          {org.agreement_version ?? "Not accepted"}
+          <AcceptedAgreement version={org.agreement_version} />
           {org.agreement_accepted_at && (
             <span className="text-text-muted">
               {" "}
@@ -533,5 +535,21 @@ export default function PayoutReviewClient({ review }: { review: PayoutReview })
         </p>
       </Section>
     </div>
+  );
+}
+
+function AcceptedAgreement({ version }: { version: string | null }) {
+  if (version === null) return <>Not accepted</>;
+  const path = acceptedLegalVersionPath("organizerAgreement", version);
+  if (path === null) return <>{version}</>;
+  return (
+    <a
+      href={localizePath(path, "en")}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="text-gold-bright hover:underline"
+    >
+      {version}
+    </a>
   );
 }

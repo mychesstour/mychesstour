@@ -1288,6 +1288,7 @@
     "accept": "Accept the Organizer Agreement",
     "intro": "Version {version} covers how entry fees are collected, how and when payouts are made, and what you owe back if a tournament is cancelled after you have been paid. <strong>Payouts are held until it is accepted.</strong>",
     "changedSince": "What changed since version {version}",
+    "readAccepted": "Read the version you accepted ({version})",
     "covers": "What it covers",
     "recordFailed": "Could not record your acceptance. Try again.",
     "networkError": "A network error occurred. Please try again.",
@@ -1447,6 +1448,9 @@
     "verificationHint": "Reviewed when your application was approved.",
     "entityType": "Entity Type",
     "registrationNo": "Registration No.",
+    "agreement": "Organizer Agreement",
+    "agreementAccepted": "Version {version} accepted",
+    "agreementNotAccepted": "Not accepted",
     "uploadedDocument": "Uploaded document",
     "noDocuments": "No documents on file.",
     "fixedNote": "These details are fixed once your application has been reviewed — changing them would invalidate that review. Contact support if something here is wrong."
