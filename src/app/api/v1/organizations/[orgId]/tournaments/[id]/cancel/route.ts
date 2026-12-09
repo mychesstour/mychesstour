@@ -1,5 +1,5 @@
 import { supabaseAdmin } from "@/services/supabase/admin";
-import { getTournamentDateState } from "@/app/tournaments/utils";
+import { getTournamentDateState } from "@/app/[locale]/tournaments/utils";
 import { getTodayInTimeZone, resolveTimeZone } from "@/lib/tournaments/datetime";
 import { authorizeTournamentManager } from "../_lib/authorize";
 import { NextRequest, NextResponse } from "next/server";

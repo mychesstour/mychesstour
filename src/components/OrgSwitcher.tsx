@@ -1,7 +1,7 @@
 "use client";
 
+import { usePathname, useRouter } from "@/i18n/navigation";
 import Image from "next/image";
-import { usePathname, useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { Check, ChevronsUpDown, LogOut, Plus, Settings } from "lucide-react";
 import {
@@ -19,7 +19,7 @@ import {
 import { RoleBadge } from "@/components/RoleBadge";
 import { getRoleConfig, type UserOrganization } from "@/lib/auth/roles";
 import { useAuthStore } from "@/stores/auth-store";
-import { logout } from "@/app/auth/logout/_actions/logout";
+import { logout } from "@/app/[locale]/auth/logout/_actions/logout";
 import { cn } from "@/lib/utils";
 
 function orgInitials(name: string): string {

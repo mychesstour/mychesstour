@@ -21,14 +21,14 @@ vi.mock("@/components/NavBar", () => ({
 }));
 
 vi.mock(
-  "@/app/my/organizations/[orgId]/tournaments/[id]/_components/TournamentManageClient",
+  "@/app/[locale]/my/organizations/[orgId]/tournaments/[id]/_components/TournamentManageClient",
   () => ({ default: vi.fn().mockReturnValue(null) }),
 );
 
 const mockGetData = vi.hoisted(() => vi.fn());
 
 vi.mock(
-  "@/app/my/organizations/[orgId]/tournaments/[id]/_data/getTournamentManageData",
+  "@/app/[locale]/my/organizations/[orgId]/tournaments/[id]/_data/getTournamentManageData",
   () => ({ getAdminTournamentManageData: mockGetData }),
 );
 

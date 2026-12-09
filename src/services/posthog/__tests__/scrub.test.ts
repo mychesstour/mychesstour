@@ -47,6 +47,26 @@ describe("scrubUrl", () => {
     );
   });
 
+  it.each(["en", "ms"])(
+    "masks tokens behind the /%s language prefix (#892)",
+    (locale) => {
+      expect(scrubUrl(`${SITE}/${locale}/invitations/9f8e7d6c5b4a`)).toBe(
+        `${SITE}/${locale}/invitations/:token`,
+      );
+      expect(scrubUrl(`${SITE}/${locale}/claim/9f8e7d6c5b4a`)).toBe(
+        `${SITE}/${locale}/claim/:token`,
+      );
+      expect(
+        scrubUrl(`/${locale}/helper-invitations/9f8e7d6c5b4a?next=%2Fmy`),
+      ).toBe(`/${locale}/helper-invitations/:token`);
+    },
+  );
+
+  it("leaves a path that only looks like a token page alone", () => {
+    expect(scrubUrl("/fr/invitations/abc")).toBe("/fr/invitations/abc");
+    expect(scrubUrl("/en/my/invitations/abc")).toBe("/en/my/invitations/abc");
+  });
+
   it("scrubs bare paths too", () => {
     expect(scrubUrl("/invitations/9f8e7d6c5b4a")).toBe("/invitations/:token");
     expect(scrubUrl("/?status=open&q=ahmad")).toBe("/?status=open");

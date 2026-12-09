@@ -1,7 +1,11 @@
 import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/services/supabase/admin";
 import { internalErrorResponse } from "@/lib/http/internal-error";
-import type { ChessTitle, Gender, OkuStatus } from "@/app/profile/types";
+import type {
+  ChessTitle,
+  Gender,
+  OkuStatus,
+} from "@/app/[locale]/profile/types";
 import type {
   GuardianshipBasis,
   GuardianshipRelationship,

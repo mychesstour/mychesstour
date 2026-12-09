@@ -1,10 +1,12 @@
-import Link from "next/link";
+import { useTranslations } from "next-intl";
+import { Link } from "@/i18n/navigation";
+import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import {
   FacebookIcon,
   InstagramIcon,
   LinkedInIcon,
 } from "@/app/components/Icons";
-import { TAGLINE } from "@/lib/brand";
+import { COMPANY_NAME } from "@/lib/brand";
 import { isReleaseVersion } from "@/lib/changelog";
 
 function releaseLabel(): { text: string; href: string } | null {
@@ -20,6 +22,7 @@ function releaseLabel(): { text: string; href: string } | null {
 }
 
 export default function Footer() {
+  const t = useTranslations("Footer");
   const year = new Date().getFullYear();
   const release = releaseLabel();
 
@@ -29,30 +32,33 @@ export default function Footer() {
         <div className="grid grid-cols-1 gap-8 sm:grid-cols-3">
           <div className="flex flex-col">
             <span className="text--brand">MY Chess Tour</span>
-            <p className="text--meta mt-0.5">{TAGLINE}</p>
+            <p className="text--meta mt-0.5">{t("tagline")}</p>
             <div className="text--meta mt-1 leading-snug italic">
-              <p>Owned by Abstrct Strat Ventures</p>
+              <p>{t("ownedBy", { company: COMPANY_NAME })}</p>
               <p>202603137384 (003854916-A)</p>
             </div>
           </div>
 
           <div className="flex flex-col gap-3">
-            <h3>Legal</h3>
-            <nav aria-label="Legal navigation" className="flex flex-col gap-2">
+            <h3>{t("legal")}</h3>
+            <nav
+              aria-label={t("legalNavigation")}
+              className="flex flex-col gap-2"
+            >
               <Link href="/terms" className="footer-link">
-                Terms and Conditions
+                {t("terms")}
               </Link>
               <Link href="/privacy" className="footer-link">
-                Privacy Policy
+                {t("privacy")}
               </Link>
               <Link href="/organizer-agreement" className="footer-link">
-                Organizer Agreement
+                {t("organizerAgreement")}
               </Link>
             </nav>
           </div>
 
           <div className="flex flex-col gap-3">
-            <h3>Follow Us</h3>
+            <h3>{t("followUs")}</h3>
             <div className="flex flex-col gap-2">
               <a
                 href="https://www.facebook.com/mychesstour"
@@ -89,8 +95,9 @@ export default function Footer() {
         </div>
       </div>
       <div className="border-border border-t-2 py-4">
+        <LanguageSwitcher className="mb-3 justify-center" />
         <p className="text--meta text-center">
-          &copy; {year} Abstrct Strat Ventures. All rights reserved.
+          {t("copyright", { year, company: COMPANY_NAME })}
         </p>
         <p className="text--meta mt-1 flex flex-wrap justify-center gap-x-3">
           {release && (
@@ -98,7 +105,7 @@ export default function Footer() {
               <Link
                 href={release.href}
                 className="hover:text-gold-bright transition-colors"
-                aria-label={`Version ${release.text}: see what changed`}
+                aria-label={t("versionLabel", { version: release.text })}
               >
                 {release.text}
               </Link>
@@ -109,7 +116,7 @@ export default function Footer() {
             href="/changelogs"
             className="hover:text-gold-bright transition-colors"
           >
-            Full changelog
+            {t("fullChangelog")}
           </Link>
         </p>
       </div>

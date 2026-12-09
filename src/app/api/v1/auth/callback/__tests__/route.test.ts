@@ -23,8 +23,11 @@ vi.mock("next/server", () => ({
 
 import { GET } from "../route";
 
-function makeRequest(path: string): Request {
-  return new Request(`https://mychessstour.com${path}`);
+function makeRequest(
+  path: string,
+  headers: Record<string, string> = {},
+): Request {
+  return new Request(`https://mychessstour.com${path}`, { headers });
 }
 
 beforeEach(() => {
@@ -39,7 +42,17 @@ describe("GET /api/v1/auth/callback", () => {
     await GET(makeRequest("/api/v1/auth/callback"));
 
     expect(mocks.redirect).toHaveBeenCalledWith(
-      expect.stringContaining("/auth/forgot-password?error=invalid_link"),
+      expect.stringContaining("/en/auth/forgot-password?error=invalid_link"),
+    );
+  });
+
+  it("sends an invalid link back to the reset page in the saved language (#892)", async () => {
+    await GET(
+      makeRequest("/api/v1/auth/callback", { cookie: "NEXT_LOCALE=ms" }),
+    );
+
+    expect(mocks.redirect).toHaveBeenCalledWith(
+      "https://mychessstour.com/ms/auth/forgot-password?error=invalid_link",
     );
   });
 
@@ -75,7 +88,7 @@ describe("GET /api/v1/auth/callback", () => {
     await GET(makeRequest("/api/v1/auth/callback?code=badcode"));
 
     expect(mocks.redirect).toHaveBeenCalledWith(
-      expect.stringContaining("/auth/forgot-password?error=invalid_link"),
+      expect.stringContaining("/en/auth/forgot-password?error=invalid_link"),
     );
   });
 
@@ -110,7 +123,7 @@ describe("GET /api/v1/auth/callback", () => {
     );
 
     expect(mocks.redirect).toHaveBeenCalledWith(
-      expect.stringContaining("/auth/forgot-password?error=invalid_link"),
+      expect.stringContaining("/en/auth/forgot-password?error=invalid_link"),
     );
   });
 });

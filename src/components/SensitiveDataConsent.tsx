@@ -1,5 +1,6 @@
 "use client";
 
+import { Link } from "@/i18n/navigation";
 import {
   currentConsent,
   type SensitiveDataCategory,
@@ -34,9 +35,9 @@ export default function SensitiveDataConsent({
       />
       <label className="check-label mb-0" htmlFor={id}>
         {statement ?? currentConsent(category).statement}{" "}
-        <a href="/privacy" target="_blank" rel="noopener noreferrer">
+        <Link href="/privacy" target="_blank" rel="noopener noreferrer">
           Privacy Policy
-        </a>
+        </Link>
       </label>
     </div>
   );

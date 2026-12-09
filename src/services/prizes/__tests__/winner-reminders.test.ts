@@ -87,7 +87,7 @@ describe("sendWinnerReminders", () => {
       stage: "first",
       platformPrizes: false,
       manageUrl:
-        "https://mychesstour.com/my/organizations/org-1/tournaments/t-1#winners",
+        "https://mychesstour.com/en/my/organizations/org-1/tournaments/t-1#winners",
     });
     expect(mockSend).toHaveBeenCalledWith(
       "admin@kl.test",

@@ -1,22 +1,24 @@
 "use client";
 
+import { Link, usePathname } from "@/i18n/navigation";
 import Image from "next/image";
-import Link from "next/link";
-import { usePathname } from "next/navigation";
 import { useState, useEffect, useRef, useTransition } from "react";
+import { useTranslations } from "next-intl";
 import { closeDrawer, getIsDrawerOpen, openDrawer } from "./nav-bar-state";
 import { useAuthStore } from "@/stores/auth-store";
-import { logout } from "@/app/auth/logout/_actions/logout";
+import { logout } from "@/app/[locale]/auth/logout/_actions/logout";
 import { ThemeToggle } from "./ThemeToggle";
+import { LanguageSwitcher } from "./LanguageSwitcher";
 import OrgSwitcher from "./OrgSwitcher";
 import { RoleBadge } from "@/components/RoleBadge";
 import { MenuIcon, CloseIcon } from "@/app/components/Icons";
 
 const NAV_LINKS = [
-  { href: "/organizations", label: "Become an Organizer", ghost: true },
-];
+  { href: "/organizations", labelKey: "becomeOrganizer", ghost: true },
+] as const;
 
 export default function NavBar() {
+  const t = useTranslations("NavBar");
   const pathname = usePathname();
   const [drawerState, setDrawerState] = useState(() =>
     closeDrawer(openDrawer(pathname ?? "")),
@@ -75,7 +77,7 @@ export default function NavBar() {
           </Link>
 
           <div className="hidden items-center gap-2 sm:flex">
-            {NAV_LINKS.map(({ href, label, ghost }) => (
+            {NAV_LINKS.map(({ href, labelKey, ghost }) => (
               <Link
                 key={href}
                 href={href}
@@ -85,10 +87,11 @@ export default function NavBar() {
                     : `nav-link ${pathname === href ? "nav-link--active" : ""}`
                 }
               >
-                {label}
+                {t(labelKey)}
               </Link>
             ))}
 
+            <LanguageSwitcher variant="compact" />
             <ThemeToggle />
 
             {authUser ? (
@@ -96,10 +99,10 @@ export default function NavBar() {
             ) : (
               <>
                 <Link href="/auth/login" className="nav-btn-login">
-                  Login
+                  {t("login")}
                 </Link>
                 <Link href="/auth/signup" className="nav-btn-signup">
-                  Sign Up
+                  {t("signUp")}
                 </Link>
               </>
             )}
@@ -108,7 +111,7 @@ export default function NavBar() {
           <button
             className="text-text-secondary flex cursor-pointer items-center border-0 bg-transparent p-2 sm:hidden"
             onClick={() => setDrawerState(openDrawer(pathname ?? ""))}
-            aria-label="Open navigation menu"
+            aria-label={t("openMenu")}
             aria-expanded={drawerOpen}
             aria-controls="nav-drawer"
           >
@@ -130,12 +133,12 @@ export default function NavBar() {
         className={drawerOpen ? "nav-drawer nav-drawer--open" : "nav-drawer"}
         aria-modal={drawerOpen ? "true" : undefined}
         role="dialog"
-        aria-label="Navigation menu"
+        aria-label={t("menu")}
       >
         <div className="mb-8 flex justify-end">
           <button
             onClick={() => setDrawerState((current) => closeDrawer(current))}
-            aria-label="Close navigation menu"
+            aria-label={t("closeMenu")}
             className="text-text-secondary cursor-pointer border-0 bg-transparent p-2"
           >
             <CloseIcon />
@@ -145,19 +148,21 @@ export default function NavBar() {
         <div className="mb-4 flex items-center gap-3 px-1">
           <ThemeToggle />
           <span className="text-text-muted) font-lato text-sm tracking-widest uppercase">
-            Theme
+            {t("theme")}
           </span>
         </div>
 
+        <LanguageSwitcher className="mb-4 px-1" />
+
         <div className="flex flex-col gap-1">
-          {NAV_LINKS.map(({ href, label }) => (
+          {NAV_LINKS.map(({ href, labelKey }) => (
             <Link
               key={href}
               href={href}
               onClick={() => setDrawerState((current) => closeDrawer(current))}
               className={`nav-drawer-link ${pathname === href ? "nav-drawer-link--active" : ""}`}
             >
-              {label}
+              {t(labelKey)}
             </Link>
           ))}
 
@@ -170,7 +175,7 @@ export default function NavBar() {
                 }
                 className={`nav-drawer-link ${pathname === "/profile" ? "nav-drawer-link--active" : ""}`}
               >
-                My Profile
+                {t("myProfile")}
               </Link>
               <Link
                 href="/my"
@@ -179,7 +184,7 @@ export default function NavBar() {
                 }
                 className={`nav-drawer-link ${pathname === "/my" ? "nav-drawer-link--active" : ""}`}
               >
-                My Tournaments
+                {t("myTournaments")}
               </Link>
               <Link
                 href="/settings/dependents"
@@ -188,15 +193,15 @@ export default function NavBar() {
                 }
                 className={`nav-drawer-link ${pathname === "/settings/dependents" ? "nav-drawer-link--active" : ""}`}
               >
-                Dependents
+                {t("dependents")}
               </Link>
 
               <p className="font-cinzel text-text-muted mt-2 px-1 text-xs font-bold tracking-widest uppercase">
-                Organizations
+                {t("organizations")}
               </p>
               {organizations.length === 0 ? (
                 <p className="font-lato text-text-muted px-1 text-sm">
-                  You don&apos;t manage any organizations yet.
+                  {t("noOrganizations")}
                 </p>
               ) : (
                 organizations.map((org) => {
@@ -226,8 +231,8 @@ export default function NavBar() {
                 className="nav-drawer-link"
               >
                 {organizations.length === 0
-                  ? "+ Become an organizer"
-                  : "+ Create / apply for organization"}
+                  ? t("becomeOrganizerDrawer")
+                  : t("createOrganization")}
               </Link>
 
               <Link
@@ -237,7 +242,7 @@ export default function NavBar() {
                 }
                 className={`nav-drawer-link ${pathname === "/settings" ? "nav-drawer-link--active" : ""}`}
               >
-                Settings
+                {t("settings")}
               </Link>
               <button
                 type="button"
@@ -247,7 +252,7 @@ export default function NavBar() {
                   handleSignOut();
                 }}
               >
-                Sign Out
+                {t("signOut")}
               </button>
             </>
           ) : (
@@ -259,7 +264,7 @@ export default function NavBar() {
                   setDrawerState((current) => closeDrawer(current))
                 }
               >
-                Login
+                {t("login")}
               </Link>
               <Link
                 href="/auth/signup"
@@ -268,7 +273,7 @@ export default function NavBar() {
                   setDrawerState((current) => closeDrawer(current))
                 }
               >
-                Sign Up
+                {t("signUp")}
               </Link>
             </>
           )}

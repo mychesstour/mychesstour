@@ -21,15 +21,17 @@ It is set per environment and stored verbatim on Netlify:
 
 Use it whenever the URL leaves the request and someone follows it later. The request's own host is wrong for that job: it could be a deploy-preview hostname, an internal proxy host or `*.netlify.app` (which `netlify.toml` 301-redirects anyway). None of those should end up in a user's inbox or in a payment provider's records.
 
+Page links are built with `pageUrl(path, locale)` from `src/i18n/urls.ts`, which adds the `/en` or `/ms` prefix (and leaves `/admin/...` alone). See [i18n.md](./i18n.md). Emails link to `/en/...` until the recipient's language is stored (#899).
+
 Current uses:
 
 | Where                                                            | URL built                                                                                                             |
 | ---------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| `src/services/email/email.ts`, every template with a link        | e.g. `{{browseUrl}}` → `/` (the tournament list, #615), dashboard link → `/my/organizations`, Settings link → `/settings` |
-| `src/app/auth/forgot-password/_actions/forgotPassword.ts`        | Reset link → `/api/v1/auth/callback?token_hash=…&type=recovery&next=/auth/update-password`                            |
-| `src/services/organizations/invitations.ts`, `invitationUrl`     | Invitation link → `/invitations/{token}`                                                                              |
-| `src/app/api/v1/tournaments/[slug]/checkout/route.ts`            | CHIP `success_redirect` / `failure_redirect` / `cancel_redirect` → `/tournaments/{slug}/register[/success\|/failure]` |
-| `src/services/prizes/funding-requests.ts`, `createLink`          | A sponsor's CHIP redirect → `/prize-funding/thank-you`, and the "tournament is open" email's links                    |
+| `src/services/email/email.ts`, every template with a link        | e.g. `{{browseUrl}}` → `/en` (the tournament list, #615), dashboard link → `/en/my/organizations`, Settings link → `/en/settings` |
+| `src/app/[locale]/auth/forgot-password/_actions/forgotPassword.ts` | Reset link → `/api/v1/auth/callback?token_hash=…&type=recovery&next=/{locale}/auth/update-password`                   |
+| `src/services/organizations/invitations.ts`, `invitationUrl`     | Invitation link → `/en/invitations/{token}`                                                                           |
+| `src/app/api/v1/tournaments/[slug]/checkout/route.ts`            | CHIP `success_redirect` / `failure_redirect` / `cancel_redirect` → `/{locale}/tournaments/{slug}/register[/success\|/failure]`, in the payer's `NEXT_LOCALE` |
+| `src/services/prizes/funding-requests.ts`, `createLink`          | A sponsor's CHIP redirect → `/en/prize-funding/thank-you`, and the "tournament is open" email's links                 |
 
 One use isn't a link: `src/lib/http/origin-policy.ts` derives the API's allowed cross-origin callers from it (the site and its `admin.` subdomain, #614).
 
@@ -71,10 +73,10 @@ const res = await selfApiFetch(`/api/v1/organizations/${orgId}/dashboard`);
 
 Current callers:
 
-- `src/app/my/organizations/[orgId]/page.tsx`: dashboard data
-- `src/app/my/organizations/[orgId]/payouts/page.tsx`: payouts data
-- `src/app/my/organizations/[orgId]/tournaments/create/page.tsx`: org lookup
-- `src/app/my/organizations/[orgId]/tournaments/[id]/edit/page.tsx`: tournament and org name
+- `src/app/[locale]/my/organizations/[orgId]/page.tsx`: dashboard data
+- `src/app/[locale]/my/organizations/[orgId]/payouts/page.tsx`: payouts data
+- `src/app/[locale]/my/organizations/[orgId]/tournaments/create/page.tsx`: org lookup
+- `src/app/[locale]/my/organizations/[orgId]/tournaments/[id]/edit/page.tsx`: tournament and org name
 
 Tests: `src/lib/__tests__/self-fetch.test.ts`.
 
