@@ -265,6 +265,32 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"organization_document_holds": {
+                  Row: {
+                    "held_at": string,"held_by": string | null,"organization_id": string,"reason": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "held_at"?: string,"held_by"?: string | null,"organization_id": string,"reason": string
+                  }
+                  Update: {
+                    "held_at"?: string,"held_by"?: string | null,"organization_id"?: string,"reason"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "organization_document_holds_held_by_fkey"
+      columns: ["held_by"]
+isOneToOne: false
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "organization_document_holds_organization_id_fkey"
+      columns: ["organization_id"]
+isOneToOne: true
+      referencedRelation: "organizations"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"organization_documents": {
                   Row: {
                     "created_at": string,"doc_type": Database["public"]['Enums']["org_document_type"],"id": string,"organization_id": string,"original_filename": string | null,"storage_path": string,"uploaded_by": string | null
@@ -383,14 +409,14 @@ isOneToOne: true
                   ]
                 },"organizations": {
                   Row: {
-                    "agreement_accepted_at": string | null,"agreement_accepted_by": string | null,"agreement_version": string | null,"approval_status": Database["public"]['Enums']["approval_status"],"avatar_url": string | null,"created_at": string,"created_by": string | null,"deleted_at": string | null,"description": string | null,"email": string | null,"entity_type": Database["public"]['Enums']["org_entity_type"] | null,"id": string,"links": Json | null,"name": string,"past_tournament_refs": string | null,"phone": string | null,"registration_number": string | null,"rejection_reason": string | null,"reviewed_at": string | null,"reviewed_by": string | null,"updated_at": string
+                    "agreement_accepted_at": string | null,"agreement_accepted_by": string | null,"agreement_version": string | null,"approval_status": Database["public"]['Enums']["approval_status"],"avatar_url": string | null,"created_at": string,"created_by": string | null,"deleted_at": string | null,"description": string | null,"email": string | null,"entity_type": Database["public"]['Enums']["org_entity_type"] | null,"id": string,"links": Json | null,"name": string,"partnership_ended_at": string | null,"past_tournament_refs": string | null,"phone": string | null,"registration_number": string | null,"rejection_reason": string | null,"reviewed_at": string | null,"reviewed_by": string | null,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "agreement_accepted_at"?: string | null,"agreement_accepted_by"?: string | null,"agreement_version"?: string | null,"approval_status"?: Database["public"]['Enums']["approval_status"],"avatar_url"?: string | null,"created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"description"?: string | null,"email"?: string | null,"entity_type"?: Database["public"]['Enums']["org_entity_type"] | null,"id"?: string,"links"?: Json | null,"name": string,"past_tournament_refs"?: string | null,"phone"?: string | null,"registration_number"?: string | null,"rejection_reason"?: string | null,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"updated_at"?: string
+                    "agreement_accepted_at"?: string | null,"agreement_accepted_by"?: string | null,"agreement_version"?: string | null,"approval_status"?: Database["public"]['Enums']["approval_status"],"avatar_url"?: string | null,"created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"description"?: string | null,"email"?: string | null,"entity_type"?: Database["public"]['Enums']["org_entity_type"] | null,"id"?: string,"links"?: Json | null,"name": string,"partnership_ended_at"?: string | null,"past_tournament_refs"?: string | null,"phone"?: string | null,"registration_number"?: string | null,"rejection_reason"?: string | null,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"updated_at"?: string
                   }
                   Update: {
-                    "agreement_accepted_at"?: string | null,"agreement_accepted_by"?: string | null,"agreement_version"?: string | null,"approval_status"?: Database["public"]['Enums']["approval_status"],"avatar_url"?: string | null,"created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"description"?: string | null,"email"?: string | null,"entity_type"?: Database["public"]['Enums']["org_entity_type"] | null,"id"?: string,"links"?: Json | null,"name"?: string,"past_tournament_refs"?: string | null,"phone"?: string | null,"registration_number"?: string | null,"rejection_reason"?: string | null,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"updated_at"?: string
+                    "agreement_accepted_at"?: string | null,"agreement_accepted_by"?: string | null,"agreement_version"?: string | null,"approval_status"?: Database["public"]['Enums']["approval_status"],"avatar_url"?: string | null,"created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"description"?: string | null,"email"?: string | null,"entity_type"?: Database["public"]['Enums']["org_entity_type"] | null,"id"?: string,"links"?: Json | null,"name"?: string,"partnership_ended_at"?: string | null,"past_tournament_refs"?: string | null,"phone"?: string | null,"registration_number"?: string | null,"rejection_reason"?: string | null,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -1216,6 +1242,9 @@ isOneToOne: false
 "end_helper_guardianship":
 { Args: { "p_guardianship_id": string,"p_user_id": string }; Returns: Json
                            },
+"end_organization_partnership":
+{ Args: { "p_ended_at"?: string,"p_org_id": string }; Returns: string
+                           },
 "enter_prize_award":
 { Args: { "p_amount_cents": number,"p_category": string,"p_entered_by": string,"p_place": string,"p_tournament_id": string,"p_user_id": string }; Returns: string
                            },
@@ -1295,6 +1324,11 @@ isOneToOne: false
                            },
 "nominate_payout_beneficiary":
 { Args: { "p_beneficiary_org_id": string,"p_tournament_id": string,"p_user_id": string }; Returns: Json
+                           },
+"organization_documents_due_for_purge":
+{ Args: { "p_limit"?: number,"p_now"?: string }; Returns: {
+              "document_id": string,"organization_id": string,"storage_path": string
+            }[]
                            },
 "payout_recipient_problem":
 { Args: { "p_org_id": string }; Returns: string

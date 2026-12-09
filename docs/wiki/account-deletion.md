@@ -15,7 +15,7 @@ How support deletes a player's account when they ask. There is no self-serve del
 | `users` / `player_profiles` audit history | Kept as rows, every personal field replaced with `[anonymised]` | The history of *when* the account changed survives; the content does not |
 | Other audit rows the user wrote (`changed_by`) | Kept, `changed_by` cleared | They record changes to other records, not to the user |
 | `registrations`, `payments`, `refunds`, `payouts` and their audit rows | Kept, `user_id` set to NULL by the foreign key | Financial records, kept 7 years (Income Tax Act). This overrides the deletion request |
-| Organisation documents the user uploaded | Kept | Business verification documents, kept for up to 1 year after the organiser partnership ends |
+| Organisation documents the user uploaded | Kept | Business verification documents belong to the organisation, not the uploader. The daily purge removes them 1 year after the organiser partnership ends or the application was turned down ([organization-offboarding.md](./organization-offboarding.md)) |
 | Bug reports they sent (`bug_reports`) | Kept, `user_id` set to NULL by the foreign key | The report itself was written for publication on GitHub and names no one; only the link to the account is personal |
 | `waitlist` entry for their email | Deleted | Pre-launch email capture (removed from the app in #615; production serves the form again until launch, #822) |
 | `organization_invitations` addressed to their email | Deleted | An invitation holds the invitee's address, whether or not they ever had an account |
@@ -76,7 +76,7 @@ Supabase dashboard → **Storage**:
 - `avatars` → delete the folder `users/<users.id>/`
 - `oku-documents` → delete the folder `users/<users.id>/`
 
-Use the dashboard or the Storage API, not SQL: Supabase blocks direct deletes from `storage.objects`. Leave `organization-documents` alone (see the table above).
+Use the dashboard or the Storage API, not SQL: Supabase blocks direct deletes from `storage.objects`. Leave `organization-documents` alone: the retention purge removes those on its own schedule (see the table above).
 
 ## 5. Delete the rows and anonymise the audit history
 

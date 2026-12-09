@@ -1,0 +1,34 @@
+name: Verification document retention
+
+# Removes business verification documents (SSM/ROS registrations and their
+# supporting evidence) once an organiser partnership has been over for a year
+# (src/app/api/v1/cron/organization-documents/route.ts, #669). The policy
+# lives in organization_documents_due_for_purge() and
+# docs/wiki/organization-offboarding.md.
+#
+# Each call purges up to 20 organizations and answers `more: true` while a
+# full batch made progress, so this keeps calling up to MAX_CALLS per run.
+# What a run doesn't finish, the next one picks up. Daily at 03:30 UTC
+# (11:30 MYT), clear of the payout, audit-log and age-out runs. Also runnable
+# on demand from the Actions tab.
+on:
+  schedule:
+    - cron: "30 3 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: organization-document-retention
+  cancel-in-progress: false
+
+jobs:
+  purge:
+    name: Purge verification documents past retention
+    uses: ./.github/workflows/cron-call.yml
+    secrets: inherit
+    with:
+      route: organization-documents
+      max-time: 70
+      max-calls: 10
+      timeout-minutes: 10
