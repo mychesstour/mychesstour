@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { requestLocale } from "@/i18n/request-locale";
 import { internalErrorResponse } from "@/lib/http/internal-error";
 import { isSensitiveDataCategory } from "@/lib/reference/legal";
 import {
@@ -73,7 +74,7 @@ async function handlePost(
         category,
         basis: dependent.basis,
         version: wording.version,
-        statement: wording.statement,
+        statement: wording.statement[requestLocale(request)],
         changed: result.changed,
       },
     },

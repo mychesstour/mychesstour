@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { describe, it, expect } from "vitest";
+import { LOCALES } from "@/i18n/locales";
 import {
   ON_BEHALF_CONSENT_HISTORY,
   ORGANIZER_AGREEMENT_HISTORY,
@@ -88,6 +89,11 @@ describe("formatLegalVersion", () => {
     }
   });
 
+  it("names the month in Bahasa Malaysia", () => {
+    expect(formatLegalVersion("2026-08-02", "ms")).toBe("2 Ogos 2026");
+    expect(formatLegalVersion("2026-12-09", "ms")).toBe("9 Disember 2026");
+  });
+
   it("returns malformed input unchanged rather than throwing", () => {
     expect(formatLegalVersion("v1.2.3")).toBe("v1.2.3");
     expect(formatLegalVersion("")).toBe("");
@@ -115,11 +121,34 @@ describe("version histories", () => {
     (_name, history) => {
       for (const entry of history) {
         expect(entry.version).toMatch(/^\d{4}-\d{2}-\d{2}$/);
-        expect(entry.changes.length).toBeGreaterThan(0);
-        for (const change of entry.changes) {
-          expect(change.trim().length).toBeGreaterThan(0);
+        for (const locale of LOCALES) {
+          expect(entry.changes[locale].length).toBeGreaterThan(0);
+          for (const change of entry.changes[locale]) {
+            expect(change.trim().length).toBeGreaterThan(0);
+          }
         }
       }
+    },
+  );
+
+  it.each(Object.entries(HISTORIES))(
+    "%s summarises each version in the same number of points in every language",
+    (_name, history) => {
+      for (const entry of history) {
+        expect(entry.changes.ms).toHaveLength(entry.changes.en.length);
+      }
+    },
+  );
+
+  it.each(Object.entries(HISTORIES))(
+    "%s says the English version prevails, in both languages",
+    (_name, history) => {
+      expect(history[0].changes.en.join(" ")).toMatch(
+        /English version prevails/,
+      );
+      expect(history[0].changes.ms.join(" ")).toMatch(
+        /versi bahasa Inggeris hendaklah diguna pakai/,
+      );
     },
   );
 
@@ -132,26 +161,30 @@ describe("version histories", () => {
 });
 
 describe("changesSince", () => {
+  const both = (...changes: string[]) => ({
+    en: changes,
+    ms: changes.map((change) => `${change}-ms`),
+  });
   const HISTORY = [
-    { version: "2026-08-02", changes: ["c3a", "c3b"] },
-    { version: "2026-03-01", changes: ["c2"] },
-    { version: "2025-06-01", changes: ["c1"] },
+    { version: "2026-08-02", changes: both("c3a", "c3b") },
+    { version: "2026-03-01", changes: both("c2") },
+    { version: "2025-06-01", changes: both("c1") },
   ];
 
   it("returns nothing for a reader already on the current version", () => {
-    expect(changesSince(HISTORY, "2026-08-02")).toEqual([]);
+    expect(changesSince(HISTORY, "2026-08-02", "en")).toEqual([]);
   });
 
   it("covers every version a reader skipped, not just the latest", () => {
-    expect(changesSince(HISTORY, "2025-06-01")).toEqual(["c3a", "c3b", "c2"]);
+    expect(changesSince(HISTORY, "2025-06-01", "en")).toEqual([
+      "c3a",
+      "c3b",
+      "c2",
+    ]);
   });
 
   it("returns the whole history when no version was ever accepted", () => {
-    expect(changesSince(HISTORY, null)).toEqual(["c3a", "c3b", "c2", "c1"]);
-  });
-
-  it("treats an unknown older version as behind everything after it", () => {
-    expect(changesSince(HISTORY, "2020-01-01")).toEqual([
+    expect(changesSince(HISTORY, null, "en")).toEqual([
       "c3a",
       "c3b",
       "c2",
@@ -159,16 +192,37 @@ describe("changesSince", () => {
     ]);
   });
 
+  it("treats an unknown older version as behind everything after it", () => {
+    expect(changesSince(HISTORY, "2020-01-01", "en")).toEqual([
+      "c3a",
+      "c3b",
+      "c2",
+      "c1",
+    ]);
+  });
+
+  it("returns the changes in the reader's language", () => {
+    expect(changesSince(HISTORY, "2025-06-01", "ms")).toEqual([
+      "c3a-ms",
+      "c3b-ms",
+      "c2-ms",
+    ]);
+  });
+
   it("orders changes newest first", () => {
-    const [first] = changesSince(HISTORY, "2025-06-01");
+    const [first] = changesSince(HISTORY, "2025-06-01", "en");
     expect(first).toBe("c3a");
   });
 
   it("works on the real histories without throwing", () => {
-    expect(changesSince(TERMS_HISTORY, TERMS_VERSION)).toEqual([]);
-    expect(changesSince(TERMS_HISTORY, null).length).toBeGreaterThan(0);
+    expect(changesSince(TERMS_HISTORY, TERMS_VERSION, "en")).toEqual([]);
+    expect(changesSince(TERMS_HISTORY, null, "en").length).toBeGreaterThan(0);
     expect(
-      changesSince(ORGANIZER_AGREEMENT_HISTORY, ORGANIZER_AGREEMENT_VERSION),
+      changesSince(
+        ORGANIZER_AGREEMENT_HISTORY,
+        ORGANIZER_AGREEMENT_VERSION,
+        "en",
+      ),
     ).toEqual([]);
   });
 });
@@ -184,7 +238,9 @@ describe("sensitive data consent statements", () => {
       for (const entry of history) {
         expect(entry.version).toMatch(/^\d{4}-\d{2}-\d{2}$/);
         expect(formatLegalVersion(entry.version)).not.toBe(entry.version);
-        expect(entry.statement.trim().length).toBeGreaterThan(0);
+        for (const locale of LOCALES) {
+          expect(entry.statement[locale].trim().length).toBeGreaterThan(0);
+        }
       }
     },
   );
@@ -199,8 +255,10 @@ describe("sensitive data consent statements", () => {
   });
 
   it("each statement says how to withdraw", () => {
-    expect(currentConsent("health").statement).toMatch(/withdraw/i);
-    expect(currentConsent("financial").statement).toMatch(/withdraw/i);
+    expect(currentConsent("health").statement.en).toMatch(/withdraw/i);
+    expect(currentConsent("financial").statement.en).toMatch(/withdraw/i);
+    expect(currentConsent("health").statement.ms).toMatch(/menarik balik/);
+    expect(currentConsent("financial").statement.ms).toMatch(/menarik balik/);
   });
 
   it("isSensitiveDataCategory accepts exactly the database enum values", () => {
@@ -239,7 +297,9 @@ describe("consent recorded on a player's behalf (#717)", () => {
       expect(history.length).toBeGreaterThan(0);
       for (const entry of history) {
         expect(entry.version).toMatch(/^\d{4}-\d{2}-\d{2}$/);
-        expect(entry.statement.trim().length).toBeGreaterThan(0);
+        for (const locale of LOCALES) {
+          expect(entry.statement[locale].trim().length).toBeGreaterThan(0);
+        }
       }
       const versions = history.map((entry) => entry.version);
       expect(versions).toEqual([...versions].sort().reverse());
@@ -250,13 +310,13 @@ describe("consent recorded on a player's behalf (#717)", () => {
   it.each(["health", "financial"] as const)(
     "a guardian of a minor consents on the child's behalf, a helper records the player's agreement (%s)",
     (category) => {
-      expect(onBehalfConsent(category, "minor").statement).toMatch(
+      expect(onBehalfConsent(category, "minor").statement.en).toMatch(
         /^As this player's parent or legal guardian, I consent on their behalf/,
       );
-      expect(onBehalfConsent(category, "authorised").statement).toMatch(
+      expect(onBehalfConsent(category, "authorised").statement.en).toMatch(
         /^This player has agreed to/,
       );
-      expect(onBehalfConsent(category, "authorised").statement).toMatch(
+      expect(onBehalfConsent(category, "authorised").statement.en).toMatch(
         /asked me to record that for them/,
       );
     },

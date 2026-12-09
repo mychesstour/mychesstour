@@ -1,8 +1,11 @@
 "use client";
 
+import { useLocale } from "next-intl";
 import { Link } from "@/i18n/navigation";
 import {
   currentConsent,
+  onBehalfConsent,
+  type ConsentBasis,
   type SensitiveDataCategory,
 } from "@/lib/reference/legal";
 
@@ -11,7 +14,7 @@ interface Props {
   checked: boolean;
   onChange: (checked: boolean) => void;
   disabled?: boolean;
-  statement?: string;
+  basis?: ConsentBasis;
   id?: string;
 }
 
@@ -20,9 +23,13 @@ export default function SensitiveDataConsent({
   checked,
   onChange,
   disabled,
-  statement,
+  basis,
   id = `sensitive-data-consent-${category}`,
 }: Props) {
+  const locale = useLocale();
+  const wording = basis
+    ? onBehalfConsent(category, basis)
+    : currentConsent(category);
   return (
     <div className="check-row">
       <input
@@ -34,7 +41,7 @@ export default function SensitiveDataConsent({
         onChange={(e) => onChange(e.target.checked)}
       />
       <label className="check-label mb-0" htmlFor={id}>
-        {statement ?? currentConsent(category).statement}{" "}
+        {wording.statement[locale]}{" "}
         <Link href="/privacy" target="_blank" rel="noopener noreferrer">
           Privacy Policy
         </Link>

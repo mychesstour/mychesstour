@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { createClient } from "@/services/supabase/client";
 import type { OkuStatus } from "@/app/[locale]/profile/types";
-import { onBehalfConsent, type ConsentBasis } from "@/lib/reference/legal";
+import type { ConsentBasis } from "@/lib/reference/legal";
 import SensitiveDataConsent, {
   recordSensitiveDataConsent,
 } from "@/components/SensitiveDataConsent";
@@ -228,11 +228,7 @@ export default function OkuVerificationCard({
           <SensitiveDataConsent
             category="health"
             id={dependent ? `oku-consent-${userId}` : undefined}
-            statement={
-              dependent
-                ? onBehalfConsent("health", dependent.basis).statement
-                : undefined
-            }
+            basis={dependent?.basis}
             checked={consented}
             disabled={submitting}
             onChange={(checked) => {

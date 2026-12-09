@@ -42,7 +42,7 @@ function fillValidDetails() {
 
 const consentBox = () =>
   screen.getByRole("checkbox", {
-    name: new RegExp(currentConsent("financial").statement.slice(0, 40)),
+    name: new RegExp(currentConsent("financial").statement.en.slice(0, 40)),
   });
 const saveButton = () => screen.getByRole("button", { name: "Save" });
 

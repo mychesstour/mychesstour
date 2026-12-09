@@ -1,5 +1,6 @@
 "use client";
 
+import { useLocale } from "next-intl";
 import { Link, useRouter } from "@/i18n/navigation";
 import { useState } from "react";
 import {
@@ -42,13 +43,18 @@ export default function AgreementGate({
   agreementVersion,
 }: Props) {
   const router = useRouter();
+  const locale = useLocale();
   const [accepted, setAccepted] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   if (agreementVersion === ORGANIZER_AGREEMENT_VERSION) return null;
 
-  const changes = changesSince(ORGANIZER_AGREEMENT_HISTORY, agreementVersion);
+  const changes = changesSince(
+    ORGANIZER_AGREEMENT_HISTORY,
+    agreementVersion,
+    locale,
+  );
   const acceptedRecordedVersion =
     agreementVersion !== null &&
     ORGANIZER_AGREEMENT_HISTORY.some(
