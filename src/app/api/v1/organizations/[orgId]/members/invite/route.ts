@@ -7,12 +7,11 @@ import {
   daysUntil,
   generateInvitationToken,
   hashInvitationToken,
-  invitationUrl,
 } from "@/services/organizations/invitations";
 import { NextRequest, NextResponse } from "next/server";
 import { validateInviteRequest } from "./validators";
 import { withAuditContext } from "@/services/supabase/audit-context";
-import { errorText, withRequestLocale } from "@/i18n/api-locale";
+import { apiLocale, errorText, withRequestLocale } from "@/i18n/api-locale";
 
 // Inviting emails the invitee, and email templates are read from disk.
 export const runtime = "nodejs";
@@ -93,7 +92,8 @@ async function handlePost(
     inviterId: auth.userId,
     email,
     role,
-    invitationUrl: invitationUrl(token),
+    token,
+    inviterLocale: apiLocale(),
   });
 
   return NextResponse.json(

@@ -1,3 +1,4 @@
+import type { Locale } from "@/i18n/locales";
 import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/services/supabase/admin";
 import { internalErrorResponse } from "@/lib/http/internal-error";
@@ -9,8 +10,8 @@ import {
 import { pageUrl } from "@/i18n/urls";
 import { errorText } from "@/i18n/api-locale";
 
-export function accountClaimUrl(token: string): string {
-  return pageUrl(`/claim/${token}`);
+export function accountClaimUrl(token: string, locale: Locale): string {
+  return pageUrl(`/claim/${token}`, locale);
 }
 
 export function emailTakenMessage(): string {

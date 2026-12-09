@@ -81,6 +81,7 @@ describe("POST /api/v1/account-claims/[token]/accept", () => {
         terms_version: TERMS_VERSION,
         first_name: "Ada",
         last_name: "Adult",
+        locale: "en",
       },
     });
   });

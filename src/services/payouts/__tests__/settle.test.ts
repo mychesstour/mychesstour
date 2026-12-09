@@ -263,7 +263,7 @@ describe("settlePayout", () => {
       expect.stringContaining("failed to load organization contact addresses"),
       "orgs down",
     );
-    expect(mockProcessed).toHaveBeenCalledWith("owner@x.test", expect.anything());
+    expect(mockProcessed).toHaveBeenCalledWith("owner@x.test", expect.anything(), "en");
   });
 
   it("logs which way a payout settled", async () => {

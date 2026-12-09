@@ -194,7 +194,7 @@ describe("createMissingFundingLinks", () => {
       amountCents: 50000,
       prizeList: "Open — 1st, Open — 2nd, Best Junior",
       checkoutUrl: "https://gate.test/p/1",
-    });
+    }, "en");
   });
 
   it("names which of the tournament's organizations to embed, or PostgREST refuses", async () => {
@@ -205,7 +205,9 @@ describe("createMissingFundingLinks", () => {
     );
     await createMissingFundingLinks({ tournamentId: "t-1" });
     expect(calls[1].table).toBe("tournaments");
-    expect(calls[1].select).toContain("organization:organizations!organization_id(name)");
+    expect(calls[1].select).toContain(
+      "organization:organizations!organization_id(name, creator:users!created_by(locale))",
+    );
   });
 
   it("leaves the request open for a retry when CHIP fails", async () => {
@@ -402,7 +404,7 @@ describe("onTournamentListed", () => {
       },
     );
     mockPool.mockResolvedValue({ ok: true, position: { funded_cents: 52000 } });
-    mockRecipients.mockResolvedValue(new Map([["o@kl.test", { email: "o@kl.test", name: "Hafiz" }]]));
+    mockRecipients.mockResolvedValue(new Map([["o@kl.test", { email: "o@kl.test", name: "Hafiz", locale: "en" }]]));
 
     await onTournamentListed("t-1");
     expect(mockSendListed).not.toHaveBeenCalled();
@@ -415,7 +417,7 @@ describe("onTournamentListed", () => {
       tournamentName: "Merdeka Open",
       tournamentUrl: expect.stringContaining("/tournaments/merdeka-open"),
       fundedCents: 52000,
-    });
+    }, "en");
     const listed = calls.find((c) => c.select?.includes("organization_id,"));
     expect(listed?.select).toContain("organization:organizations!organization_id(name)");
   });
@@ -438,7 +440,7 @@ describe("onTournamentListed", () => {
       { data: { name: "Merdeka Open", slug: null, organization_id: "org-1", organization: null }, error: null },
     );
     mockPool.mockResolvedValue({ ok: false, error: { message: "down" } });
-    mockRecipients.mockResolvedValue(new Map([["o@kl.test", { email: "o@kl.test", name: "Hafiz" }]]));
+    mockRecipients.mockResolvedValue(new Map([["o@kl.test", { email: "o@kl.test", name: "Hafiz", locale: "en" }]]));
 
     await onTournamentListed("t-1");
     await runAfterCallbacks();
@@ -447,7 +449,7 @@ describe("onTournamentListed", () => {
       orgName: "your organization",
       tournamentUrl: null,
       fundedCents: 0,
-    }));
+    }), "en");
   });
 
   it.each([

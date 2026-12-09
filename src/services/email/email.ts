@@ -1,3 +1,4 @@
+import { createTranslator } from "next-intl";
 import { SUPPORT_EMAIL } from "@/lib/reference/contact";
 import { loadTemplate } from "./template-source";
 import { deliverEmail } from "./transport";
@@ -6,7 +7,32 @@ import {
   formatCalendarDate,
   formatInstantDate,
 } from "@/lib/tournaments/datetime";
+import { formatRinggit } from "@/services/payouts/format";
 import { pageUrl } from "@/i18n/urls";
+import { intlLocale, type Locale } from "@/i18n/locales";
+import { MESSAGES } from "@/i18n/messages";
+
+function emailCopy(locale: Locale) {
+  return createTranslator({
+    locale,
+    messages: MESSAGES[locale],
+    namespace: "Emails",
+  });
+}
+
+function whom(about: string | null) {
+  return about
+    ? { subject: "other", player: about }
+    : { subject: "self", player: "" };
+}
+
+function greeting(name: string, t: ReturnType<typeof emailCopy>): string {
+  return name.trim() || t("greetingFallback");
+}
+
+function yesNo(value: boolean): "yes" | "no" {
+  return value ? "yes" : "no";
+}
 
 function escapeHtml(value: string): string {
   return value
@@ -17,15 +43,16 @@ function escapeHtml(value: string): string {
     .replace(/'/g, "&#39;");
 }
 
-export async function sendVerificationEmail(email: string, code: string) {
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
-  const html = loadTemplate("verification.html")
+export async function sendVerificationEmail(email: string, code: string, locale: Locale) {
+  const t = emailCopy(locale);
+  const siteUrl = pageUrl("/", locale);
+  const html = loadTemplate("verification.html", locale)
     .replace("{{code}}", code)
     .replace(/\{\{siteUrl\}\}/g, siteUrl);
 
   const { error } = await deliverEmail({
     to: email,
-    subject: "Your MY Chess Tour verification code",
+    subject: t("verification.subject"),
     html,
   });
 
@@ -35,15 +62,16 @@ export async function sendVerificationEmail(email: string, code: string) {
   }
 }
 
-export async function sendPasswordResetEmail(email: string, resetLink: string) {
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
-  const html = loadTemplate("reset-password.html")
+export async function sendPasswordResetEmail(email: string, resetLink: string, locale: Locale) {
+  const t = emailCopy(locale);
+  const siteUrl = pageUrl("/", locale);
+  const html = loadTemplate("reset-password.html", locale)
     .replace(/\{\{resetLink\}\}/g, resetLink)
     .replace(/\{\{siteUrl\}\}/g, siteUrl);
 
   const { error } = await deliverEmail({
     to: email,
-    subject: "Reset your MY Chess Tour password",
+    subject: t("resetPassword.subject"),
     html,
   });
 
@@ -60,34 +88,29 @@ export async function sendTournamentCancellationEmail(
     tournamentName: string;
     aboutPlayer?: string | null;
   },
+  locale: Locale,
 ) {
+  const t = emailCopy(locale);
   const about = params.aboutPlayer ?? null;
-  const html = loadTemplate("tournament-cancellation.html")
+  const html = loadTemplate("tournament-cancellation.html", locale)
     .replace(
       /\{\{lead\}\}/g,
-      escapeHtml(
-        about
-          ? `We're sorry to let you know that ${about}'s tournament`
-          : "We're sorry to let you know that",
-      ),
+      escapeHtml(t("tournamentCancellation.lead", whom(about))),
     )
     .replace(
       /\{\{footerReason\}\}/g,
-      escapeHtml(
-        about
-          ? `You received this email because ${about} was registered for`
-          : "You received this email because you were registered for",
-      ),
+      escapeHtml(t("tournamentCancellation.footerReason", whom(about))),
     )
-    .replace(/\{\{recipientName\}\}/g, escapeHtml(params.recipientName))
+    .replace(/\{\{recipientName\}\}/g, escapeHtml(greeting(params.recipientName, t)))
     .replace(/\{\{tournamentName\}\}/g, escapeHtml(params.tournamentName))
-    .replace(/\{\{browseUrl\}\}/g, pageUrl("/"));
+    .replace(/\{\{browseUrl\}\}/g, pageUrl("/", locale));
 
   const { error } = await deliverEmail({
     to: email,
-    subject: about
-      ? `${params.tournamentName}, which ${about} entered, has been cancelled`
-      : `${params.tournamentName} has been cancelled`,
+    subject: t("tournamentCancellation.subject", {
+      ...whom(about),
+      tournament: params.tournamentName,
+    }),
     html,
   });
 
@@ -107,15 +130,17 @@ export async function sendCancellationReviewEmail(
     approved: boolean;
     rejectionReason?: string;
   },
+  locale: Locale,
 ) {
-  const dashboardUrl = pageUrl("/my/organizations");
+  const t = emailCopy(locale);
+  const dashboardUrl = pageUrl("/my/organizations", locale);
 
   const template = params.approved
     ? "tournament-cancellation-approved.html"
     : "tournament-cancellation-rejected.html";
 
-  let html = loadTemplate(template)
-    .replace(/\{\{recipientName\}\}/g, escapeHtml(params.recipientName))
+  let html = loadTemplate(template, locale)
+    .replace(/\{\{recipientName\}\}/g, escapeHtml(greeting(params.recipientName, t)))
     .replace(/\{\{tournamentName\}\}/g, escapeHtml(params.tournamentName))
     .replace(/\{\{dashboardUrl\}\}/g, dashboardUrl);
 
@@ -126,9 +151,10 @@ export async function sendCancellationReviewEmail(
     );
   }
 
-  const subject = params.approved
-    ? `Your cancellation request for ${params.tournamentName} was approved`
-    : `Your cancellation request for ${params.tournamentName} was declined`;
+  const subject = t("cancellationReview.subject", {
+    approved: yesNo(params.approved),
+    tournament: params.tournamentName,
+  });
 
   const { error } = await deliverEmail({
     to: email,
@@ -155,8 +181,10 @@ export async function sendBankVerificationEmail(
     verified: boolean;
     rejectionReason?: string;
   },
+  locale: Locale,
 ) {
-  const settingsUrl = pageUrl(`/my/organizations/${encodeURIComponent(params.orgId)}/settings`);
+  const t = emailCopy(locale);
+  const settingsUrl = pageUrl(`/my/organizations/${encodeURIComponent(params.orgId)}/settings`, locale);
 
   const template = params.verified
     ? "bank-account-verified.html"
@@ -164,8 +192,8 @@ export async function sendBankVerificationEmail(
 
   const last4 = params.accountLast4.replace(/\D/g, "").slice(-4);
 
-  let html = loadTemplate(template)
-    .replace(/\{\{recipientName\}\}/g, escapeHtml(params.recipientName))
+  let html = loadTemplate(template, locale)
+    .replace(/\{\{recipientName\}\}/g, escapeHtml(greeting(params.recipientName, t)))
     .replace(/\{\{orgName\}\}/g, escapeHtml(params.orgName))
     .replace(/\{\{bankName\}\}/g, escapeHtml(params.bankName))
     .replace(/\{\{accountLast4\}\}/g, last4)
@@ -178,9 +206,10 @@ export async function sendBankVerificationEmail(
     );
   }
 
-  const subject = params.verified
-    ? `Your payout account for ${params.orgName} is verified`
-    : `Action needed: we couldn't verify the payout account for ${params.orgName}`;
+  const subject = t("bankVerification.subject", {
+    verified: yesNo(params.verified),
+    org: params.orgName,
+  });
 
   const { error } = await deliverEmail({
     to: email,
@@ -192,13 +221,6 @@ export async function sendBankVerificationEmail(
     console.error("Failed to send bank verification email:", error);
     throw new Error(`Failed to send bank verification email: ${error.message}`);
   }
-}
-
-function formatRinggit(cents: number): string {
-  return `RM ${(cents / 100).toLocaleString("en-MY", {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  })}`;
 }
 
 function safeHttpsUrl(value: string | null | undefined): string | null {
@@ -220,23 +242,29 @@ export async function sendPayoutProcessedEmail(
     receiptUrl?: string | null;
     early?: boolean;
   },
+  locale: Locale,
 ) {
-  const dashboardUrl = pageUrl("/my/organizations");
+  const t = emailCopy(locale);
+  const dashboardUrl = pageUrl("/my/organizations", locale);
   const receiptUrl = safeHttpsUrl(params.receiptUrl);
   const last4 = params.accountLast4.replace(/\D/g, "").slice(-4);
 
-  const html = loadTemplate("payout-processed.html")
-    .replace(/\{\{recipientName\}\}/g, escapeHtml(params.recipientName))
+  const html = loadTemplate("payout-processed.html", locale)
+    .replace(/\{\{recipientName\}\}/g, escapeHtml(greeting(params.recipientName, t)))
     .replace(/\{\{tournamentName\}\}/g, escapeHtml(params.tournamentName))
-    .replace(/\{\{amount\}\}/g, formatRinggit(params.amountCents))
+    .replace(/\{\{amount\}\}/g, formatRinggit(params.amountCents, locale))
     .replace(/\{\{accountLast4\}\}/g, last4)
     .replace(/\{\{ctaUrl\}\}/g, escapeHtml(receiptUrl ?? dashboardUrl))
-    .replace(/\{\{ctaLabel\}\}/g, receiptUrl ? "View Receipt" : "View Payouts")
+    .replace(
+      /\{\{ctaLabel\}\}/g,
+      t(receiptUrl ? "cta.viewReceipt" : "cta.viewPayouts"),
+    )
     .replace(/\{\{dashboardUrl\}\}/g, dashboardUrl);
 
-  const subject = params.early
-    ? `Your early payout for ${params.tournamentName} has been sent`
-    : `Your payout for ${params.tournamentName} has been sent`;
+  const subject = t("payoutProcessed.subject", {
+    early: yesNo(params.early === true),
+    tournament: params.tournamentName,
+  });
 
   const { error } = await deliverEmail({
     to: email,
@@ -258,18 +286,20 @@ export async function sendPayoutFailedEmail(
     amountCents: number;
     failureReason: string;
   },
+  locale: Locale,
 ) {
+  const t = emailCopy(locale);
 
-  const html = loadTemplate("payout-failed.html")
-    .replace(/\{\{recipientName\}\}/g, escapeHtml(params.recipientName))
+  const html = loadTemplate("payout-failed.html", locale)
+    .replace(/\{\{recipientName\}\}/g, escapeHtml(greeting(params.recipientName, t)))
     .replace(/\{\{tournamentName\}\}/g, escapeHtml(params.tournamentName))
-    .replace(/\{\{amount\}\}/g, formatRinggit(params.amountCents))
+    .replace(/\{\{amount\}\}/g, formatRinggit(params.amountCents, locale))
     .replace(/\{\{failureReason\}\}/g, escapeHtml(params.failureReason))
-    .replace(/\{\{dashboardUrl\}\}/g, pageUrl("/my/organizations"));
+    .replace(/\{\{dashboardUrl\}\}/g, pageUrl("/my/organizations", locale));
 
   const { error } = await deliverEmail({
     to: email,
-    subject: `Action needed: your payout for ${params.tournamentName} failed`,
+    subject: t("payoutFailed.subject", { tournament: params.tournamentName }),
     html,
   });
 
@@ -292,8 +322,10 @@ export async function sendPrizeAwardedEmail(
     canActInSettings?: boolean;
     paidToRecipientAsGuardian?: boolean;
   },
+  locale: Locale,
 ) {
-  const settingsUrl = pageUrl("/settings");
+  const t = emailCopy(locale);
+  const settingsUrl = pageUrl("/settings", locale);
   const last4 = params.accountLast4?.replace(/\D/g, "").slice(-4) || null;
   const about = params.aboutPlayer ?? null;
   const guardianPayee =
@@ -303,54 +335,56 @@ export async function sendPrizeAwardedEmail(
   const selfService =
     guardianPayee || (!about && params.canActInSettings !== false);
 
-  const bankLine = guardianPayee
-    ? params.accountRejected
-      ? `A minor's prize is paid into their guardian's account, and yours couldn't be verified. Please check your bank details in Settings so we can send ${about}'s prize.`
-      : last4
-        ? `As ${about}'s guardian, it will be sent to your account ending in ${last4}.`
-        : `A minor's prize is paid into their guardian's account. Please add your bank details in Settings so we can send ${about}'s prize.`
-    : !selfService
-    ? last4
-      ? `It will be sent to the account ending in ${last4}.`
-      : "We will contact you about where to send the prize."
-    : params.accountRejected
-      ? "Your bank account couldn't be verified. Please check your bank details in Settings so we can send your prize."
-      : last4
-        ? `It will be sent to your account ending in ${last4}.`
-        : "Please add your bank details in Settings so we can send your prize.";
+  const bankValues = { player: about ?? "", last4: last4 ?? "" };
+  const bankLine = t(
+    guardianPayee
+      ? params.accountRejected
+        ? "prizeAwarded.bankGuardianRejected"
+        : last4
+          ? "prizeAwarded.bankGuardianAccount"
+          : "prizeAwarded.bankGuardianMissing"
+      : !selfService
+        ? last4
+          ? "prizeAwarded.bankOtherAccount"
+          : "prizeAwarded.bankOtherMissing"
+        : params.accountRejected
+          ? "prizeAwarded.bankSelfRejected"
+          : last4
+            ? "prizeAwarded.bankSelfAccount"
+            : "prizeAwarded.bankSelfMissing",
+    bankValues,
+  );
   const needsAction = selfService && (params.accountRejected || !last4);
 
-  const html = loadTemplate("prize-awarded.html")
+  const html = loadTemplate("prize-awarded.html", locale)
     .replace(
       /\{\{lead\}\}/g,
-      escapeHtml(
-        about
-          ? `Congratulations! ${about} has been awarded`
-          : "Congratulations! You have been awarded",
-      ),
+      escapeHtml(t("prizeAwarded.lead", whom(about))),
     )
     .replace(
       /\{\{footerReason\}\}/g,
-      escapeHtml(
-        about
-          ? `You received this email because ${about} won a prize in a tournament`
-          : "You received this email because you won a prize in a tournament",
-      ),
+      escapeHtml(t("prize.footerReason", whom(about))),
     )
-    .replace(/\{\{recipientName\}\}/g, escapeHtml(params.recipientName))
+    .replace(/\{\{recipientName\}\}/g, escapeHtml(greeting(params.recipientName, t)))
     .replace(/\{\{tournamentName\}\}/g, escapeHtml(params.tournamentName))
     .replace(/\{\{prizeName\}\}/g, escapeHtml(params.prizeName))
-    .replace(/\{\{amount\}\}/g, formatRinggit(params.amountCents))
+    .replace(/\{\{amount\}\}/g, formatRinggit(params.amountCents, locale))
     .replace(/\{\{bankLine\}\}/g, escapeHtml(bankLine))
     .replace(/\{\{ctaUrl\}\}/g, escapeHtml(settingsUrl))
-    .replace(/\{\{ctaLabel\}\}/g, needsAction ? "Add Bank Details" : "View Settings")
+    .replace(
+      /\{\{ctaLabel\}\}/g,
+      t(needsAction ? "cta.addBankDetails" : "cta.viewSettings"),
+    )
     .replace(/\{\{settingsUrl\}\}/g, settingsUrl);
 
-  const subject = about
-    ? `${about} has been awarded a prize at ${params.tournamentName}`
-    : needsAction
-      ? `Action needed: add your bank details to receive your prize from ${params.tournamentName}`
-      : `You've been awarded a prize at ${params.tournamentName}`;
+  const subject = t(
+    about
+      ? "prizeAwarded.subjectPlayer"
+      : needsAction
+        ? "prizeAwarded.subjectNeedsBank"
+        : "prizeAwarded.subjectSelf",
+    { player: about ?? "", tournament: params.tournamentName },
+  );
 
   const { error } = await deliverEmail({
     to: email,
@@ -375,36 +409,38 @@ export async function sendPrizePaidEmail(
     receiptUrl?: string | null;
     aboutPlayer?: string | null;
   },
+  locale: Locale,
 ) {
-  const settingsUrl = pageUrl("/settings");
+  const t = emailCopy(locale);
+  const settingsUrl = pageUrl("/settings", locale);
   const receiptUrl = safeHttpsUrl(params.receiptUrl);
   const last4 = params.accountLast4.replace(/\D/g, "").slice(-4);
   const about = params.aboutPlayer ?? null;
 
-  const html = loadTemplate("prize-paid.html")
-    .replace(/\{\{lead\}\}/g, escapeHtml(about ? `${about}'s prize for` : "Your prize for"))
+  const html = loadTemplate("prize-paid.html", locale)
+    .replace(/\{\{lead\}\}/g, escapeHtml(t("prizePaid.lead", whom(about))))
     .replace(
       /\{\{footerReason\}\}/g,
-      escapeHtml(
-        about
-          ? `You received this email because ${about} won a prize in a tournament`
-          : "You received this email because you won a prize in a tournament",
-      ),
+      escapeHtml(t("prize.footerReason", whom(about))),
     )
-    .replace(/\{\{recipientName\}\}/g, escapeHtml(params.recipientName))
+    .replace(/\{\{recipientName\}\}/g, escapeHtml(greeting(params.recipientName, t)))
     .replace(/\{\{tournamentName\}\}/g, escapeHtml(params.tournamentName))
     .replace(/\{\{prizeName\}\}/g, escapeHtml(params.prizeName))
-    .replace(/\{\{amount\}\}/g, formatRinggit(params.amountCents))
+    .replace(/\{\{amount\}\}/g, formatRinggit(params.amountCents, locale))
     .replace(/\{\{accountLast4\}\}/g, last4)
     .replace(/\{\{ctaUrl\}\}/g, escapeHtml(receiptUrl ?? settingsUrl))
-    .replace(/\{\{ctaLabel\}\}/g, receiptUrl ? "View Receipt" : "View Settings")
+    .replace(
+      /\{\{ctaLabel\}\}/g,
+      t(receiptUrl ? "cta.viewReceipt" : "cta.viewSettings"),
+    )
     .replace(/\{\{settingsUrl\}\}/g, settingsUrl);
 
   const { error } = await deliverEmail({
     to: email,
-    subject: about
-      ? `${about}'s prize from ${params.tournamentName} has been sent`
-      : `Your prize from ${params.tournamentName} has been sent`,
+    subject: t("prizePaid.subject", {
+      ...whom(about),
+      tournament: params.tournamentName,
+    }),
     html,
   });
 
@@ -424,25 +460,29 @@ export async function sendPrizeFundingRequestEmail(
     prizeList: string;
     checkoutUrl: string;
   },
+  locale: Locale,
 ) {
+  const t = emailCopy(locale);
   const checkoutUrl = safeHttpsUrl(params.checkoutUrl);
   if (!checkoutUrl) {
     throw new Error("Prize funding request email: the checkout link is not an https URL");
   }
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
+  const siteUrl = pageUrl("/", locale);
 
-  const html = loadTemplate("prize-funding-request.html")
+  const html = loadTemplate("prize-funding-request.html", locale)
     .replace(/\{\{funderName\}\}/g, escapeHtml(params.funderName))
     .replace(/\{\{organizerName\}\}/g, escapeHtml(params.organizerName))
     .replace(/\{\{tournamentName\}\}/g, escapeHtml(params.tournamentName))
-    .replace(/\{\{amount\}\}/g, formatRinggit(params.amountCents))
+    .replace(/\{\{amount\}\}/g, formatRinggit(params.amountCents, locale))
     .replace(/\{\{prizeList\}\}/g, escapeHtml(params.prizeList))
     .replace(/\{\{checkoutUrl\}\}/g, escapeHtml(checkoutUrl))
     .replace(/\{\{siteUrl\}\}/g, siteUrl);
 
   const { error } = await deliverEmail({
     to: email,
-    subject: `Prize fund payment for ${params.tournamentName}`,
+    subject: t("prizeFundingRequest.subject", {
+      tournament: params.tournamentName,
+    }),
     html,
   });
 
@@ -461,20 +501,24 @@ export async function sendTournamentListedEmail(
     tournamentUrl: string | null;
     fundedCents: number;
   },
+  locale: Locale,
 ) {
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
+  const t = emailCopy(locale);
+  const siteUrl = pageUrl("/", locale);
 
-  const html = loadTemplate("tournament-listed.html")
-    .replace(/\{\{recipientName\}\}/g, escapeHtml(params.recipientName))
+  const html = loadTemplate("tournament-listed.html", locale)
+    .replace(/\{\{recipientName\}\}/g, escapeHtml(greeting(params.recipientName, t)))
     .replace(/\{\{orgName\}\}/g, escapeHtml(params.orgName))
     .replace(/\{\{tournamentName\}\}/g, escapeHtml(params.tournamentName))
-    .replace(/\{\{amount\}\}/g, formatRinggit(params.fundedCents))
-    .replace(/\{\{ctaUrl\}\}/g, escapeHtml(params.tournamentUrl ?? pageUrl("/my/organizations")))
+    .replace(/\{\{amount\}\}/g, formatRinggit(params.fundedCents, locale))
+    .replace(/\{\{ctaUrl\}\}/g, escapeHtml(params.tournamentUrl ?? pageUrl("/my/organizations", locale)))
     .replace(/\{\{siteUrl\}\}/g, siteUrl);
 
   const { error } = await deliverEmail({
     to: email,
-    subject: `${params.tournamentName} is now open for registration`,
+    subject: t("tournamentListed.subject", {
+      tournament: params.tournamentName,
+    }),
     html,
   });
 
@@ -496,42 +540,60 @@ export async function sendWinnersReminderEmail(
     platformPrizes: boolean;
     manageUrl: string;
   },
+  locale: Locale,
 ) {
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
-  const finalDate = formatCalendarDate(params.finalAfter);
+  const t = emailCopy(locale);
+  const siteUrl = pageUrl("/", locale);
+  const finalDate = formatCalendarDate(params.finalAfter, undefined, locale);
 
-  const html = loadTemplate("winners-reminder.html")
+  const html = loadTemplate("winners-reminder.html", locale)
     .replace(
       /\{\{headline\}\}/g,
-      params.stage === "first" ? "Enter Your Winners" : "Your Winners Are Still Missing",
+      t(
+        params.stage === "first"
+          ? "winnersReminder.headlineFirst"
+          : "winnersReminder.headlineSecond",
+      ),
     )
-    .replace(/\{\{recipientName\}\}/g, escapeHtml(params.recipientName))
+    .replace(/\{\{recipientName\}\}/g, escapeHtml(greeting(params.recipientName, t)))
     .replace(/\{\{orgName\}\}/g, escapeHtml(params.orgName))
     .replace(/\{\{tournamentName\}\}/g, escapeHtml(params.tournamentName))
-    .replace(/\{\{endDate\}\}/g, formatCalendarDate(params.endDate))
+    .replace(
+      /\{\{endDate\}\}/g,
+      formatCalendarDate(params.endDate, undefined, locale),
+    )
     .replace(
       /\{\{intro\}\}/g,
-      params.stage === "first"
-        ? "Enter its winners from the arbiter's final results on the tournament's manage page, so they're on record."
-        : "Its winners still haven't been entered. Enter them from the arbiter's final results on the tournament's manage page.",
+      t(
+        params.stage === "first"
+          ? "winnersReminder.introFirst"
+          : "winnersReminder.introSecond",
+      ),
     )
     .replace(
       /\{\{noticeLabel\}\}/g,
-      params.platformPrizes ? "Prize money is waiting:" : "Results become final:",
+      t(
+        params.platformPrizes
+          ? "winnersReminder.noticeLabelPrize"
+          : "winnersReminder.noticeLabelFinal",
+      ),
     )
     .replace(
       /\{\{notice\}\}/g,
-      params.platformPrizes
-        ? `MY Chess Tour can only check and pay the winners' prize money once you enter them. You can correct the results until ${finalDate}.`
-        : `You can correct the results until ${finalDate}. After that they're final.`,
+      t(
+        params.platformPrizes
+          ? "winnersReminder.noticePrize"
+          : "winnersReminder.noticeFinal",
+        { date: finalDate },
+      ),
     )
     .replace(/\{\{ctaUrl\}\}/g, escapeHtml(params.manageUrl))
     .replace(/\{\{siteUrl\}\}/g, siteUrl);
 
-  const subject =
-    params.stage === "first"
-      ? `Enter the winners of ${params.tournamentName}`
-      : `Reminder: enter the winners of ${params.tournamentName}`;
+  const subject = t("winnersReminder.subject", {
+    stage: params.stage,
+    tournament: params.tournamentName,
+  });
 
   const { error } = await deliverEmail({ to: email, subject, html });
 
@@ -550,17 +612,19 @@ export async function sendPayoutReviewEmail(
     approved: boolean;
     rejectionReason?: string;
   },
+  locale: Locale,
 ) {
+  const t = emailCopy(locale);
 
   const template = params.approved
     ? "payout-request-approved.html"
     : "payout-request-rejected.html";
 
-  let html = loadTemplate(template)
-    .replace(/\{\{recipientName\}\}/g, escapeHtml(params.recipientName))
+  let html = loadTemplate(template, locale)
+    .replace(/\{\{recipientName\}\}/g, escapeHtml(greeting(params.recipientName, t)))
     .replace(/\{\{tournamentName\}\}/g, escapeHtml(params.tournamentName))
-    .replace(/\{\{amount\}\}/g, formatRinggit(params.amountCents))
-    .replace(/\{\{dashboardUrl\}\}/g, pageUrl("/my/organizations"));
+    .replace(/\{\{amount\}\}/g, formatRinggit(params.amountCents, locale))
+    .replace(/\{\{dashboardUrl\}\}/g, pageUrl("/my/organizations", locale));
 
   if (!params.approved) {
     html = html.replace(
@@ -569,9 +633,10 @@ export async function sendPayoutReviewEmail(
     );
   }
 
-  const subject = params.approved
-    ? `Your early payout request for ${params.tournamentName} was approved`
-    : `Your early payout request for ${params.tournamentName} was declined`;
+  const subject = t("payoutReview.subject", {
+    approved: yesNo(params.approved),
+    tournament: params.tournamentName,
+  });
 
   const { error } = await deliverEmail({
     to: email,
@@ -628,7 +693,7 @@ export async function sendAdminPayoutAlertEmail(
   const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
   const copy = ADMIN_ALERTS[params.alert];
 
-  const html = loadTemplate("admin-payout-alert.html")
+  const html = loadTemplate("admin-payout-alert.html", "en")
     .replace(/\{\{headline\}\}/g, copy.headline)
     .replace(/\{\{intro\}\}/g, copy.intro)
     .replace(/\{\{recipientName\}\}/g, escapeHtml(params.recipientName))
@@ -661,11 +726,13 @@ export async function sendBeneficiaryNominationEmail(
     organizerName: string;
     tournamentName: string;
   },
+  locale: Locale,
 ) {
-  const dashboardUrl = pageUrl(`/my/organizations/${encodeURIComponent(params.nomineeOrgId)}`);
+  const t = emailCopy(locale);
+  const dashboardUrl = pageUrl(`/my/organizations/${encodeURIComponent(params.nomineeOrgId)}`, locale);
 
-  const html = loadTemplate("beneficiary-nomination.html")
-    .replace(/\{\{recipientName\}\}/g, escapeHtml(params.recipientName))
+  const html = loadTemplate("beneficiary-nomination.html", locale)
+    .replace(/\{\{recipientName\}\}/g, escapeHtml(greeting(params.recipientName, t)))
     .replace(/\{\{nomineeName\}\}/g, escapeHtml(params.nomineeName))
     .replace(/\{\{organizerName\}\}/g, escapeHtml(params.organizerName))
     .replace(/\{\{tournamentName\}\}/g, escapeHtml(params.tournamentName))
@@ -673,7 +740,10 @@ export async function sendBeneficiaryNominationEmail(
 
   const { error } = await deliverEmail({
     to: email,
-    subject: `${params.organizerName} nominated ${params.nomineeName} to receive a tournament payout`,
+    subject: t("beneficiaryNomination.subject", {
+      organizer: params.organizerName,
+      nominee: params.nomineeName,
+    }),
     html,
   });
 
@@ -692,21 +762,23 @@ export async function sendOrganizerApplicationReviewEmail(
     approved: boolean;
     rejectionReason?: string;
   },
+  locale: Locale,
 ) {
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
+  const t = emailCopy(locale);
+  const siteUrl = pageUrl("/", locale);
 
   const template = params.approved
     ? "organizer-application-approved.html"
     : "organizer-application-rejected.html";
 
-  let html = loadTemplate(template)
-    .replace(/\{\{recipientName\}\}/g, escapeHtml(params.recipientName))
+  let html = loadTemplate(template, locale)
+    .replace(/\{\{recipientName\}\}/g, escapeHtml(greeting(params.recipientName, t)))
     .replace(/\{\{organizationName\}\}/g, escapeHtml(params.organizationName))
     .replace(
       /\{\{dashboardUrl\}\}/g,
-      pageUrl(`/my/organizations/${encodeURIComponent(params.orgId)}`),
+      pageUrl(`/my/organizations/${encodeURIComponent(params.orgId)}`, locale),
     )
-    .replace(/\{\{applicationsUrl\}\}/g, pageUrl("/my/organizations/applications"))
+    .replace(/\{\{applicationsUrl\}\}/g, pageUrl("/my/organizations/applications", locale))
     .replace(/\{\{siteUrl\}\}/g, siteUrl);
 
   if (!params.approved) {
@@ -716,9 +788,10 @@ export async function sendOrganizerApplicationReviewEmail(
     );
   }
 
-  const subject = params.approved
-    ? `${params.organizationName} is approved on MY Chess Tour`
-    : `Your application for ${params.organizationName} was declined`;
+  const subject = t("applicationReview.subject", {
+    approved: yesNo(params.approved),
+    org: params.organizationName,
+  });
 
   const { error } = await deliverEmail({
     to: email,
@@ -736,20 +809,16 @@ export async function sendOrganizerApplicationReviewEmail(
 
 export type MemberInvitationRole = "admin" | "member";
 
-const MEMBER_ROLE_COPY: Record<
+const MEMBER_ROLE_COPY = {
+  admin: { label: "memberRole.adminLabel", summary: "memberRole.adminSummary" },
+  member: {
+    label: "memberRole.memberLabel",
+    summary: "memberRole.memberSummary",
+  },
+} as const satisfies Record<
   MemberInvitationRole,
   { label: string; summary: string }
-> = {
-  admin: {
-    label: "an admin",
-    summary:
-      "create and edit tournaments, view registrations and payments, handle refunds and invite new members",
-  },
-  member: {
-    label: "a member",
-    summary: "view the organization's tournaments and registrations",
-  },
-};
+>;
 
 export async function sendMemberInvitationEmail(
   email: string,
@@ -760,22 +829,27 @@ export async function sendMemberInvitationEmail(
     role: MemberInvitationRole;
     invitationUrl: string;
   },
+  locale: Locale,
 ) {
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
+  const t = emailCopy(locale);
+  const siteUrl = pageUrl("/", locale);
   const role = MEMBER_ROLE_COPY[params.role];
 
-  const html = loadTemplate("member-invitation.html")
-    .replace(/\{\{recipientName\}\}/g, escapeHtml(params.recipientName))
+  const html = loadTemplate("member-invitation.html", locale)
+    .replace(/\{\{recipientName\}\}/g, escapeHtml(greeting(params.recipientName, t)))
     .replace(/\{\{inviterName\}\}/g, escapeHtml(params.inviterName))
     .replace(/\{\{organizationName\}\}/g, escapeHtml(params.organizationName))
-    .replace(/\{\{roleLabel\}\}/g, role.label)
-    .replace(/\{\{roleSummary\}\}/g, escapeHtml(role.summary))
+    .replace(/\{\{roleLabel\}\}/g, escapeHtml(t(role.label)))
+    .replace(/\{\{roleSummary\}\}/g, escapeHtml(t(role.summary)))
     .replace(/\{\{invitationUrl\}\}/g, escapeHtml(params.invitationUrl))
     .replace(/\{\{siteUrl\}\}/g, siteUrl);
 
   const { error } = await deliverEmail({
     to: email,
-    subject: `${params.inviterName} invited you to join ${params.organizationName} on MY Chess Tour`,
+    subject: t("memberInvitation.subject", {
+      inviter: params.inviterName,
+      org: params.organizationName,
+    }),
     html,
   });
 
@@ -796,26 +870,33 @@ export async function sendInvitationResponseEmail(
     role: MemberInvitationRole;
     accepted: boolean;
   },
+  locale: Locale,
 ) {
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
+  const t = emailCopy(locale);
+  const siteUrl = pageUrl("/", locale);
 
   const html = loadTemplate(
-    params.accepted ? "invitation-accepted.html" : "invitation-declined.html",
+    params.accepted ? "invitation-accepted.html" : "invitation-declined.html", locale
   )
-    .replace(/\{\{recipientName\}\}/g, escapeHtml(params.recipientName))
+    .replace(/\{\{recipientName\}\}/g, escapeHtml(greeting(params.recipientName, t)))
     .replace(/\{\{inviteeName\}\}/g, escapeHtml(params.inviteeName))
     .replace(/\{\{inviteeEmail\}\}/g, escapeHtml(params.inviteeEmail))
     .replace(/\{\{organizationName\}\}/g, escapeHtml(params.organizationName))
-    .replace(/\{\{roleLabel\}\}/g, MEMBER_ROLE_COPY[params.role].label)
+    .replace(
+      /\{\{roleLabel\}\}/g,
+      escapeHtml(t(MEMBER_ROLE_COPY[params.role].label)),
+    )
     .replace(
       /\{\{membersUrl\}\}/g,
-      pageUrl(`/my/organizations/${encodeURIComponent(params.orgId)}/members`),
+      pageUrl(`/my/organizations/${encodeURIComponent(params.orgId)}/members`, locale),
     )
     .replace(/\{\{siteUrl\}\}/g, siteUrl);
 
-  const subject = params.accepted
-    ? `${params.inviteeName} joined ${params.organizationName}`
-    : `${params.inviteeName} declined your invitation to ${params.organizationName}`;
+  const subject = t("invitationResponse.subject", {
+    accepted: yesNo(params.accepted),
+    invitee: params.inviteeName,
+    org: params.organizationName,
+  });
 
   const { error } = await deliverEmail({
     to: email,
@@ -836,10 +917,12 @@ export async function sendHelperInvitationEmail(
     relationshipLabel: string;
     invitationUrl: string;
   },
+  locale: Locale,
 ) {
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
+  const t = emailCopy(locale);
+  const siteUrl = pageUrl("/", locale);
 
-  const html = loadTemplate("helper-invitation.html")
+  const html = loadTemplate("helper-invitation.html", locale)
     .replace(/\{\{playerName\}\}/g, escapeHtml(params.playerName))
     .replace(/\{\{relationshipLabel\}\}/g, escapeHtml(params.relationshipLabel))
     .replace(/\{\{invitationUrl\}\}/g, escapeHtml(params.invitationUrl))
@@ -847,7 +930,7 @@ export async function sendHelperInvitationEmail(
 
   const { error } = await deliverEmail({
     to: email,
-    subject: `${params.playerName} asked you to help them on MY Chess Tour`,
+    subject: t("helperInvitation.subject", { player: params.playerName }),
     html,
   });
 
@@ -864,10 +947,12 @@ export async function sendAccountClaimEmail(
     guardianName: string;
     claimUrl: string;
   },
+  locale: Locale,
 ) {
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
+  const t = emailCopy(locale);
+  const siteUrl = pageUrl("/", locale);
 
-  const html = loadTemplate("account-claim.html")
+  const html = loadTemplate("account-claim.html", locale)
     .replace(/\{\{playerName\}\}/g, escapeHtml(params.playerName))
     .replace(/\{\{guardianName\}\}/g, escapeHtml(params.guardianName))
     .replace(/\{\{claimUrl\}\}/g, escapeHtml(params.claimUrl))
@@ -875,7 +960,7 @@ export async function sendAccountClaimEmail(
 
   const { error } = await deliverEmail({
     to: email,
-    subject: `${params.guardianName} is handing your MY Chess Tour record over to you`,
+    subject: t("accountClaim.subject", { guardian: params.guardianName }),
     html,
   });
 
@@ -898,82 +983,69 @@ interface GuardianshipAgeOutCopy {
   footerReason: string;
 }
 
+type EmailCopy = ReturnType<typeof emailCopy>;
+
 function guardianAgeOutCopy(
+  t: EmailCopy,
   stage: GuardianshipAgeOutStage,
   player: string,
   turns18On: string,
   accessEndsOn: string,
 ): GuardianshipAgeOutCopy {
-  const waysForward = `Hand ${player}'s record over to them so they sign in to it themselves. If ${player} would like you to keep helping, they can invite you back as a helper from their own account once they have it.`;
-  const footerReason = `You received this email because you look after ${player}'s player record`;
-  if (stage === "upcoming") {
+  const values = { player, turns18On, accessEndsOn, email: SUPPORT_EMAIL };
+  if (stage === "ended") {
     return {
-      subject: `${player} turns 18 on ${turns18On}: hand over their MY Chess Tour record`,
-      headline: `${player} Turns 18 Soon`,
-      message: `${player} turns 18 on ${turns18On}. A parent's or guardian's authority over a player's record ends at 18, so it's time to decide what happens to it.`,
-      noticeMain: waysForward,
-      noticeReason: `From ${turns18On} you can only view ${player}'s record and hand it over: no new registrations or payments. Your access ends on ${accessEndsOn} unless a handover is under way.`,
-      ctaLabel: "Hand Over the Record",
-      ctaPath: "/settings/dependents",
-      footerReason,
+      subject: t("ageOut.guardian.ended.subject", values),
+      headline: t("ageOut.guardian.ended.headline"),
+      message: t("ageOut.guardian.ended.message", values),
+      noticeMain: t("ageOut.guardian.ended.noticeMain", values),
+      noticeReason: t("ageOut.guardian.ended.noticeReason"),
+      ctaLabel: t("cta.viewSettings"),
+      ctaPath: "/settings",
+      footerReason: t("ageOut.guardian.ended.footerReason", values),
     };
   }
-  if (stage === "turned_18") {
-    return {
-      subject: `${player} has turned 18: hand over their MY Chess Tour record`,
-      headline: `${player} Has Turned 18`,
-      message: `${player} turned 18 on ${turns18On}. You can now only view their record and hand it over: new registrations and payments for them are closed.`,
-      noticeMain: waysForward,
-      noticeReason: `Your access to ${player}'s record ends on ${accessEndsOn} unless a handover is under way.`,
-      ctaLabel: "Hand Over the Record",
-      ctaPath: "/settings/dependents",
-      footerReason,
-    };
-  }
+  const key = stage === "upcoming" ? "upcoming" : "turned18";
   return {
-    subject: `Your access to ${player}'s MY Chess Tour record has ended`,
-    headline: "Your Access Has Ended",
-    message: `${player} turned 18 on ${turns18On} and the grace period to hand their record over has passed, so you no longer manage it. Their registrations and history stay on the record.`,
-    noticeMain: `If ${player} wants to take the record over, or would like your help with it, they can contact support@mychesstour.com.`,
-    noticeReason: "Payments you made stay with you.",
-    ctaLabel: "View Settings",
-    ctaPath: "/settings",
-    footerReason: `You received this email because you looked after ${player}'s player record`,
+    subject: t(`ageOut.guardian.${key}.subject`, values),
+    headline: t(`ageOut.guardian.${key}.headline`, values),
+    message: t(`ageOut.guardian.${key}.message`, values),
+    noticeMain: t("ageOut.guardian.waysForward", values),
+    noticeReason: t(`ageOut.guardian.${key}.noticeReason`, values),
+    ctaLabel: t("cta.handOver"),
+    ctaPath: "/settings/dependents",
+    footerReason: t("ageOut.guardian.footerReason", values),
   };
 }
 
 function playerAgeOutCopy(
+  t: EmailCopy,
   stage: GuardianshipAgeOutStage,
   guardian: string,
   turns18On: string,
 ): GuardianshipAgeOutCopy {
-  const footerReason =
-    "You received this email because this address is the contact for your player record";
+  const values = { guardian, turns18On, stage, email: SUPPORT_EMAIL };
   if (stage === "ended") {
     return {
-      subject: `${guardian} no longer manages your MY Chess Tour record`,
-      headline: "Your Record Is Yours to Take Over",
-      message: `You turned 18 on ${turns18On}, so ${guardian} no longer manages your MY Chess Tour player record.`,
-      noticeMain:
-        "To take it over and sign in to it yourself, contact support@mychesstour.com. Your registrations, results and profile are all still there.",
-      noticeReason: `If you'd like ${guardian} to keep helping, you can invite them as a helper once you have the record.`,
-      ctaLabel: "Visit MY Chess Tour",
+      subject: t("ageOut.player.ended.subject", values),
+      headline: t("ageOut.player.ended.headline"),
+      message: t("ageOut.player.ended.message", values),
+      noticeMain: t("ageOut.player.ended.noticeMain", values),
+      noticeReason: t("ageOut.player.noticeReasonEnded", values),
+      ctaLabel: t("cta.visitSite"),
       ctaPath: "/",
-      footerReason,
+      footerReason: t("ageOut.player.footerReason"),
     };
   }
   return {
-    subject:
-      stage === "upcoming"
-        ? `You turn 18 on ${turns18On}: take over your MY Chess Tour record`
-        : "You've turned 18: take over your MY Chess Tour record",
-    headline: "Take Over Your Player Record",
-    message: `${guardian} has been looking after your MY Chess Tour player record. ${stage === "upcoming" ? `You turn 18 on ${turns18On}` : `You turned 18 on ${turns18On}`}, so it's time for you to take it over.`,
-    noticeMain: `Ask ${guardian} to hand the record over to you. You'll get a link to set a password, and you keep your registrations, results and profile.`,
-    noticeReason: `If you'd like ${guardian} to keep helping, you can invite them as a helper once the record is yours.`,
-    ctaLabel: "Visit MY Chess Tour",
+    subject: t("ageOut.player.handover.subject", values),
+    headline: t("ageOut.player.handover.headline"),
+    message: t("ageOut.player.handover.message", values),
+    noticeMain: t("ageOut.player.handover.noticeMain", values),
+    noticeReason: t("ageOut.player.handover.noticeReason", values),
+    ctaLabel: t("cta.visitSite"),
     ctaPath: "/",
-    footerReason,
+    footerReason: t("ageOut.player.footerReason"),
   };
 }
 
@@ -988,20 +1060,28 @@ export async function sendGuardianshipAgeOutEmail(
     turns18On: string;
     accessEndsOn: string;
   },
+  locale: Locale,
 ) {
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
+  const t = emailCopy(locale);
+  const siteUrl = pageUrl("/", locale);
   const copy =
     params.audience === "guardian"
-      ? guardianAgeOutCopy(params.stage, params.playerName, params.turns18On, params.accessEndsOn)
-      : playerAgeOutCopy(params.stage, params.guardianName, params.turns18On);
+      ? guardianAgeOutCopy(
+          t,
+          params.stage,
+          params.playerName,
+          params.turns18On,
+          params.accessEndsOn,
+        )
+      : playerAgeOutCopy(t, params.stage, params.guardianName, params.turns18On);
 
-  const html = loadTemplate("guardianship-age-out.html")
+  const html = loadTemplate("guardianship-age-out.html", locale)
     .replace(/\{\{headline\}\}/g, escapeHtml(copy.headline))
-    .replace(/\{\{recipientName\}\}/g, escapeHtml(params.recipientName))
+    .replace(/\{\{recipientName\}\}/g, escapeHtml(greeting(params.recipientName, t)))
     .replace(/\{\{message\}\}/g, escapeHtml(copy.message))
     .replace(/\{\{noticeMain\}\}/g, escapeHtml(copy.noticeMain))
     .replace(/\{\{noticeReason\}\}/g, escapeHtml(copy.noticeReason))
-    .replace(/\{\{ctaUrl\}\}/g, escapeHtml(pageUrl(copy.ctaPath)))
+    .replace(/\{\{ctaUrl\}\}/g, escapeHtml(pageUrl(copy.ctaPath, locale)))
     .replace(/\{\{ctaLabel\}\}/g, escapeHtml(copy.ctaLabel))
     .replace(/\{\{footerReason\}\}/g, escapeHtml(copy.footerReason))
     .replace(/\{\{siteUrl\}\}/g, siteUrl);
@@ -1027,49 +1107,46 @@ export async function sendOkuReviewEmail(
     aboutPlayer?: string | null;
     canActInSettings?: boolean;
   },
+  locale: Locale,
 ) {
+  const t = emailCopy(locale);
   const about = params.aboutPlayer ?? null;
   const selfService = !about && params.canActInSettings !== false;
 
   const template = params.verified ? "oku-verified.html" : "oku-rejected.html";
 
-  const lead = params.verified
-    ? about
-      ? `We have checked ${about}'s OKU card, and their OKU status is now verified.`
-      : "We have checked the OKU card you uploaded, and your OKU status is now verified."
-    : about
-      ? `We were unable to verify ${about}'s OKU card.`
-      : "We were unable to verify the OKU card you uploaded.";
+  const okuValues = {
+    ...whom(about),
+    verified: yesNo(params.verified),
+    email: SUPPORT_EMAIL,
+  };
+  const lead = t("oku.lead", okuValues);
 
-  let html = loadTemplate(template)
+  let html = loadTemplate(template, locale)
     .replace(/\{\{lead\}\}/g, escapeHtml(lead))
     .replace(
       /\{\{retryLine\}\}/g,
       escapeHtml(
         selfService
-          ? "You can upload a new copy of your card from your settings and we will review it again."
-          : `To send a new copy of ${about ? `${about}'s` : "your"} card, email ${SUPPORT_EMAIL} and we will review it again.`,
+          ? t("oku.retrySelf")
+          : t("oku.retryEmail", okuValues),
       ),
     )
     .replace(
       /\{\{ctaUrl\}\}/g,
-      selfService ? pageUrl("/settings") : `mailto:${SUPPORT_EMAIL}`,
+      selfService ? pageUrl("/settings", locale) : `mailto:${SUPPORT_EMAIL}`,
     )
     .replace(
       /\{\{ctaLabel\}\}/g,
-      selfService ? "Upload Again" : "Contact Support",
+      t(selfService ? "cta.uploadAgain" : "cta.contactSupport"),
     )
     .replace(
       /\{\{footerReason\}\}/g,
-      escapeHtml(
-        about
-          ? `You received this email because an OKU card for ${about} was submitted for verification`
-          : "You received this email because you submitted an OKU card for verification",
-      ),
+      escapeHtml(t("oku.footerReason", okuValues)),
     )
-    .replace(/\{\{recipientName\}\}/g, escapeHtml(params.recipientName))
-    .replace(/\{\{settingsUrl\}\}/g, pageUrl("/settings"))
-    .replace(/\{\{browseUrl\}\}/g, pageUrl("/"));
+    .replace(/\{\{recipientName\}\}/g, escapeHtml(greeting(params.recipientName, t)))
+    .replace(/\{\{settingsUrl\}\}/g, pageUrl("/settings", locale))
+    .replace(/\{\{browseUrl\}\}/g, pageUrl("/", locale));
 
   if (!params.verified) {
     html = html.replace(
@@ -1078,13 +1155,7 @@ export async function sendOkuReviewEmail(
     );
   }
 
-  const subject = params.verified
-    ? about
-      ? `${about}'s OKU status is verified`
-      : "Your OKU status is verified"
-    : about
-      ? `We couldn't verify ${about}'s OKU card`
-      : "We couldn't verify your OKU card";
+  const subject = t("oku.subject", okuValues);
 
   const { error } = await deliverEmail({
     to: email,
@@ -1109,42 +1180,43 @@ export async function sendRegistrationConfirmationEmail(
     feePaidCents: number;
     aboutPlayer?: string | null;
   },
+  locale: Locale,
 ) {
+  const t = emailCopy(locale);
   const about = params.aboutPlayer ?? null;
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
+  const siteUrl = pageUrl("/", locale);
   const tournamentUrl = params.tournamentSlug
-    ? pageUrl(`/tournaments/${encodeURIComponent(params.tournamentSlug)}`)
-    : pageUrl("/");
+    ? pageUrl(`/tournaments/${encodeURIComponent(params.tournamentSlug)}`, locale)
+    : pageUrl("/", locale);
 
-  const html = loadTemplate("registration-confirmed.html")
+  const html = loadTemplate("registration-confirmed.html", locale)
     .replace(
       /\{\{lead\}\}/g,
-      escapeHtml(about ? `${about} is registered for` : "You are registered for"),
+      escapeHtml(t("registration.lead", whom(about))),
     )
     .replace(
       /\{\{footerReason\}\}/g,
-      escapeHtml(
-        about
-          ? `You received this email because you look after ${about}'s entries`
-          : "You received this email because you registered for a tournament",
-      ),
+      escapeHtml(t("registration.footerReason", whom(about))),
     )
-    .replace(/\{\{recipientName\}\}/g, escapeHtml(params.recipientName))
+    .replace(/\{\{recipientName\}\}/g, escapeHtml(greeting(params.recipientName, t)))
     .replace(/\{\{tournamentName\}\}/g, escapeHtml(params.tournamentName))
     .replace(/\{\{tournamentDates\}\}/g, escapeHtml(params.tournamentDates))
     .replace(/\{\{venue\}\}/g, escapeHtml(params.venue))
     .replace(
       /\{\{feePaid\}\}/g,
-      params.feePaidCents > 0 ? formatRinggit(params.feePaidCents) : "Free",
+      params.feePaidCents > 0
+        ? formatRinggit(params.feePaidCents, locale)
+        : t("free"),
     )
     .replace(/\{\{tournamentUrl\}\}/g, tournamentUrl)
     .replace(/\{\{siteUrl\}\}/g, siteUrl);
 
   const { error } = await deliverEmail({
     to: email,
-    subject: about
-      ? `${about} is registered for ${params.tournamentName}`
-      : `You're registered for ${params.tournamentName}`,
+    subject: t("registration.subject", {
+      ...whom(about),
+      tournament: params.tournamentName,
+    }),
     html,
   });
 
@@ -1166,45 +1238,37 @@ export async function sendRefundOutcomeEmail(
     completed: boolean;
     aboutPlayer?: string | null;
   },
+  locale: Locale,
 ) {
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
+  const t = emailCopy(locale);
+  const siteUrl = pageUrl("/", locale);
   const about = params.aboutPlayer ?? null;
-  const amount = formatRinggit(params.amountCents);
+  const amount = formatRinggit(params.amountCents, locale);
 
-  const lead = params.completed
-    ? about
-      ? `The refund for ${about}'s entry to`
-      : "Your refund for"
-    : about
-      ? `We tried to refund ${amount} for ${about}'s entry to`
-      : `We tried to refund ${amount} for`;
+  const refundValues = {
+    ...whom(about),
+    completed: yesNo(params.completed),
+    amount,
+    tournament: params.tournamentName,
+  };
+  const lead = t("refund.lead", refundValues);
 
   const html = loadTemplate(
-    params.completed ? "refund-completed.html" : "refund-failed.html",
+    params.completed ? "refund-completed.html" : "refund-failed.html", locale
   )
     .replace(/\{\{lead\}\}/g, escapeHtml(lead))
     .replace(
       /\{\{footerReason\}\}/g,
-      escapeHtml(
-        about
-          ? `You received this email because you paid for ${about}'s entry to`
-          : "You received this email because you were registered for",
-      ),
+      escapeHtml(t("refund.footerReason", refundValues)),
     )
-    .replace(/\{\{recipientName\}\}/g, escapeHtml(params.recipientName))
+    .replace(/\{\{recipientName\}\}/g, escapeHtml(greeting(params.recipientName, t)))
     .replace(/\{\{tournamentName\}\}/g, escapeHtml(params.tournamentName))
-    .replace(/\{\{amount\}\}/g, formatRinggit(params.amountCents))
+    .replace(/\{\{amount\}\}/g, formatRinggit(params.amountCents, locale))
     .replace(/\{\{paymentMethod\}\}/g, escapeHtml(params.paymentMethod))
-    .replace(/\{\{dashboardUrl\}\}/g, pageUrl("/my"))
+    .replace(/\{\{dashboardUrl\}\}/g, pageUrl("/my", locale))
     .replace(/\{\{siteUrl\}\}/g, siteUrl);
 
-  const subject = params.completed
-    ? about
-      ? `The refund for ${about}'s entry to ${params.tournamentName} is on its way`
-      : `Your refund for ${params.tournamentName} is on its way`
-    : about
-      ? `Action needed: the refund for ${about}'s entry to ${params.tournamentName} was not completed`
-      : `Action needed: your refund for ${params.tournamentName} was not completed`;
+  const subject = t("refund.subject", refundValues);
 
   const { error } = await deliverEmail({
     to: email,
@@ -1228,20 +1292,24 @@ export async function sendNominationResponseEmail(
     tournamentName: string;
     accepted: boolean;
   },
+  locale: Locale,
 ) {
-  const tournamentUrl = pageUrl(`/my/organizations/${encodeURIComponent(params.organizerOrgId)}/tournaments/${encodeURIComponent(params.tournamentId)}`);
+  const t = emailCopy(locale);
+  const tournamentUrl = pageUrl(`/my/organizations/${encodeURIComponent(params.organizerOrgId)}/tournaments/${encodeURIComponent(params.tournamentId)}`, locale);
 
   const html = loadTemplate(
-    params.accepted ? "nomination-accepted.html" : "nomination-declined.html",
+    params.accepted ? "nomination-accepted.html" : "nomination-declined.html", locale
   )
-    .replace(/\{\{recipientName\}\}/g, escapeHtml(params.recipientName))
+    .replace(/\{\{recipientName\}\}/g, escapeHtml(greeting(params.recipientName, t)))
     .replace(/\{\{nomineeName\}\}/g, escapeHtml(params.nomineeName))
     .replace(/\{\{tournamentName\}\}/g, escapeHtml(params.tournamentName))
     .replace(/\{\{tournamentUrl\}\}/g, tournamentUrl);
 
-  const subject = params.accepted
-    ? `${params.nomineeName} accepted the payout nomination for ${params.tournamentName}`
-    : `${params.nomineeName} declined the payout nomination for ${params.tournamentName}`;
+  const subject = t("nominationResponse.subject", {
+    accepted: yesNo(params.accepted),
+    nominee: params.nomineeName,
+    tournament: params.tournamentName,
+  });
 
   const { error } = await deliverEmail({
     to: email,
@@ -1257,16 +1325,18 @@ export async function sendNominationResponseEmail(
 
 export type CommissionChangeEmailKind = "scheduled" | "cancelled";
 
-function formatMalaysiaDateTime(iso: string): string {
-  return `${new Date(iso).toLocaleString("en-MY", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-    hourCycle: "h23",
-    timeZone: "Asia/Kuala_Lumpur",
-  })} Malaysia time`;
+function formatMalaysiaDateTime(iso: string, locale: Locale): string {
+  return emailCopy(locale)("commission.malaysiaTime", {
+    when: new Date(iso).toLocaleString(intlLocale(locale), {
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+      timeZone: "Asia/Kuala_Lumpur",
+    }),
+  });
 }
 
 export async function sendCommissionChangeEmail(
@@ -1278,40 +1348,44 @@ export async function sendCommissionChangeEmail(
     newRate: number;
     effectiveAt: string;
   },
+  locale: Locale,
 ) {
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
+  const t = emailCopy(locale);
+  const siteUrl = pageUrl("/", locale);
   const currentRate = formatRate(params.currentRate);
   const newRate = formatRate(params.newRate);
   const effectiveDate = formatInstantDate(params.effectiveAt, "Asia/Kuala_Lumpur", {
     withZone: false,
+    locale,
   });
   const increase = params.newRate > params.currentRate;
   const cancelled = params.kind === "cancelled";
 
   const html = loadTemplate(
-    cancelled ? "commission-change-cancelled.html" : "commission-change.html",
+    cancelled ? "commission-change-cancelled.html" : "commission-change.html", locale
   )
     .replace(
       /\{\{headline\}\}/g,
-      increase ? "Platform Commission Increase" : "Platform Commission Reduction",
+      t(increase ? "commission.headlineIncrease" : "commission.headlineReduction"),
     )
     .replace(
       /\{\{noticeLine\}\}/g,
-      increase
-        ? "This is the 4 weeks' notice of an increase that the Organizer Agreement promises."
-        : "A reduction can take effect straight away, so it needs no notice.",
+      t(increase ? "commission.noticeIncrease" : "commission.noticeReduction"),
     )
-    .replace(/\{\{recipientName\}\}/g, escapeHtml(params.recipientName))
+    .replace(/\{\{recipientName\}\}/g, escapeHtml(greeting(params.recipientName, t)))
     .replace(/\{\{currentRate\}\}/g, currentRate)
     .replace(/\{\{newRate\}\}/g, newRate)
     .replace(/\{\{effectiveDate\}\}/g, effectiveDate)
-    .replace(/\{\{effectiveWhen\}\}/g, formatMalaysiaDateTime(params.effectiveAt))
-    .replace(/\{\{ctaUrl\}\}/g, pageUrl("/my/organizations"))
+    .replace(
+      /\{\{effectiveWhen\}\}/g,
+      formatMalaysiaDateTime(params.effectiveAt, locale),
+    )
+    .replace(/\{\{ctaUrl\}\}/g, pageUrl("/my/organizations", locale))
     .replace(/\{\{siteUrl\}\}/g, siteUrl);
 
   const subject = cancelled
-    ? `The commission change to ${newRate} has been cancelled`
-    : `The MY Chess Tour commission is changing to ${newRate} from ${effectiveDate}`;
+    ? t("commission.subjectCancelled", { rate: newRate })
+    : t("commission.subjectScheduled", { rate: newRate, date: effectiveDate });
 
   const { error } = await deliverEmail({ to: email, subject, html });
 

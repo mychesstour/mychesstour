@@ -1,8 +1,10 @@
 import { supabaseAdmin } from "@/services/supabase/admin";
 import { addRecipient, type EmailRecipient } from "@/services/email/recipients";
+import { translatorFor } from "@/i18n/translator";
+import { DEFAULT_LOCALE, type Locale } from "@/i18n/locales";
 
 export interface ParticipantRecipients {
-  participantName: string;
+  participant: { first_name: string | null; last_name: string | null };
   participantCanSignIn: boolean;
   recipients: Map<string, EmailRecipient>;
   participantAddresses: Set<string>;
@@ -15,19 +17,25 @@ interface ParticipantRow {
   first_name: string | null;
   last_name: string | null;
   account_type: "self" | "managed";
+  locale: string;
 }
 
 interface GuardianRow {
   dependent_user_id: string;
-  guardian: { email: string | null; first_name: string | null } | null;
+  guardian: {
+    email: string | null;
+    first_name: string | null;
+    locale: string;
+  } | null;
 }
 
 export function fullName(
   person: { first_name: string | null; last_name: string | null } | null,
+  locale: Locale = DEFAULT_LOCALE,
 ): string {
   return (
     [person?.first_name, person?.last_name].filter(Boolean).join(" ") ||
-    "your player"
+    translatorFor(locale)("Emails.yourPlayerFallback")
   );
 }
 
@@ -37,7 +45,7 @@ export function nameForRecipient(
 ): string | null {
   return contacts.participantAddresses.has(recipient.email.toLowerCase())
     ? null
-    : contacts.participantName;
+    : fullName(contacts.participant, recipient.locale);
 }
 
 function recipientsFor(
@@ -46,7 +54,12 @@ function recipientsFor(
 ): ParticipantRecipients {
   const recipients = new Map<string, EmailRecipient>();
   for (const { guardian } of guardians) {
-    addRecipient(recipients, guardian?.email, guardian?.first_name);
+    addRecipient(
+      recipients,
+      guardian?.email,
+      guardian?.first_name,
+      guardian?.locale,
+    );
   }
 
   const participantAddresses = new Set<string>();
@@ -55,12 +68,20 @@ function recipientsFor(
       ? participant.contact_email
       : participant.email;
   if (own && !recipients.has(own.toLowerCase())) {
-    addRecipient(recipients, own, participant.first_name);
+    const ownLocale =
+      participant.account_type === "managed"
+        ? (guardians.find((g) => g.guardian)?.guardian?.locale ??
+          participant.locale)
+        : participant.locale;
+    addRecipient(recipients, own, participant.first_name, ownLocale);
     participantAddresses.add(own.toLowerCase());
   }
 
   return {
-    participantName: fullName(participant),
+    participant: {
+      first_name: participant.first_name,
+      last_name: participant.last_name,
+    },
     participantCanSignIn: participant.account_type === "self",
     recipients,
     participantAddresses,
@@ -86,12 +107,14 @@ export async function loadParticipantRecipientsFor(
   const [participants, guardians] = await Promise.all([
     supabaseAdmin
       .from("users")
-      .select("id, email, contact_email, first_name, last_name, account_type")
+      .select(
+        "id, email, contact_email, first_name, last_name, account_type, locale",
+      )
       .in("id", ids),
     supabaseAdmin
       .from("guardianships")
       .select(
-        "dependent_user_id, guardian:users!guardian_user_id(email, first_name)",
+        "dependent_user_id, guardian:users!guardian_user_id(email, first_name, locale)",
       )
       .in("dependent_user_id", ids)
       .eq("status", "active"),

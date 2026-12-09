@@ -443,10 +443,10 @@ All email templates share the same structural shell. Use the following base layo
 
 ### Available email templates
 
-All templates are in `src/services/email/templates/`. There are two kinds:
+All templates are in `src/services/email/templates/`, one folder per language: `en/` and `ms/` (Bahasa Malaysia). There are two kinds:
 
-- **Sent by the app through Cloudflare Email Service** (`src/services/email/email.ts`): `{{placeholder}}` values are substituted, HTML-escaped, by the sending function. These cover signup verification and password reset, registration confirmation, organizer application results, member invitations and their answers, OKU results, tournament cancellation and its review, bank-account verification, payouts and early-payout reviews, payout nominations, refunds, the prize pool (funding request, tournament listed, prize awarded, prize paid) and admin payout alerts. `src/services/email/__tests__/templates.test.ts` checks each one is complete.
-- **Copies of Supabase Auth dashboard templates**, kept here for version control and not sent by the app: `change-email-address`, `invite-user`, `magic-link` and `reauthentication`. These use Supabase's Go-template tokens (`{{ .ConfirmationURL }}`, `{{ .Token }}`, `{{ .SiteURL }}`). Edit them here, then paste them into the dashboard.
+- **Sent by the app through Cloudflare Email Service** (`src/services/email/email.ts`): `{{placeholder}}` values are substituted, HTML-escaped, by the sending function. These cover signup verification and password reset, registration confirmation, organizer application results, member invitations and their answers, OKU results, tournament cancellation and its review, bank-account verification, payouts and early-payout reviews, payout nominations, refunds, the prize pool (funding request, tournament listed, prize awarded, prize paid) and admin payout alerts. Each has an `en/` and an `ms/` copy with the same placeholders, except the admin payout alert, which is English only. Subjects and the sentences the sender builds (leads, footer reasons, notices) come from the `Emails` messages in `src/i18n/messages/`. Every email goes out in its recipient's language (`users.locale`), and its links go to that language's `/{locale}/` pages. `src/services/email/__tests__/templates.test.ts` checks each one is complete, and that the two copies match.
+- **Copies of Supabase Auth dashboard templates**, in `en/` only, kept here for version control and not sent by the app: `change-email-address`, `invite-user`, `magic-link` and `reauthentication`. These use Supabase's Go-template tokens (`{{ .ConfirmationURL }}`, `{{ .Token }}`, `{{ .SiteURL }}`). Edit them here, then paste them into the dashboard.
 
 Not built yet: tournament reminders.
 

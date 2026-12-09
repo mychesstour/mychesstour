@@ -2,16 +2,35 @@ import fs from "fs";
 import path from "path";
 import { describe, expect, it } from "vitest";
 import { SUPPORT_EMAIL } from "@/lib/reference/contact";
+import { LOCALES } from "@/i18n/locales";
 
 const TEMPLATES_DIR = path.join(process.cwd(), "src/services/email/templates");
 
-const templates = fs
-  .readdirSync(TEMPLATES_DIR)
-  .filter((name) => name.endsWith(".html"))
-  .sort();
+const ENGLISH_ONLY = [
+  "admin-payout-alert.html",
+  "change-email-address.html",
+  "invite-user.html",
+  "magic-link.html",
+  "reauthentication.html",
+];
+
+function list(locale: string): string[] {
+  return fs
+    .readdirSync(path.join(TEMPLATES_DIR, locale))
+    .filter((name) => name.endsWith(".html"))
+    .sort();
+}
+
+const templates = LOCALES.flatMap((locale) =>
+  list(locale).map((name) => `${locale}/${name}`),
+);
 
 function read(name: string): string {
   return fs.readFileSync(path.join(TEMPLATES_DIR, name), "utf-8");
+}
+
+function placeholders(html: string): string[] {
+  return [...new Set(html.match(/\{\{\w+\}\}/g) ?? [])].sort();
 }
 
 function count(html: string, needle: string): number {
@@ -21,6 +40,24 @@ function count(html: string, needle: string): number {
 describe("email templates", () => {
   it("finds the templates", () => {
     expect(templates.length).toBeGreaterThan(0);
+  });
+
+  it("has a Malay version of every template the app sends", () => {
+    expect(list("ms")).toEqual(
+      list("en").filter((name) => !ENGLISH_ONLY.includes(name)),
+    );
+  });
+
+  describe.each(list("ms"))("ms/%s", (name) => {
+    it("fills the same placeholders as the English version", () => {
+      expect(placeholders(read(`ms/${name}`))).toEqual(
+        placeholders(read(`en/${name}`)),
+      );
+    });
+
+    it("is marked as Malay", () => {
+      expect(read(`ms/${name}`)).toContain('<html lang="ms">');
+    });
   });
 
   describe.each(templates)("%s", (name) => {
@@ -120,6 +157,6 @@ describe("email templates", () => {
     ["verification.html", "{{siteUrl}}"],
     ["verification.html", "{{code}}"],
   ])("%s renders %s", (name, placeholder) => {
-    expect(read(name)).toContain(placeholder);
+    expect(read(`en/${name}`)).toContain(placeholder);
   });
 });

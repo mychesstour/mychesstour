@@ -1,5 +1,8 @@
 import { supabaseAdmin } from "@/services/supabase/admin";
 import { sendGuardianshipAgeOutEmail } from "@/services/email/email";
+import { recipientLocale } from "@/services/email/recipients";
+import { translatorFor } from "@/i18n/translator";
+import type { Locale } from "@/i18n/locales";
 import {
   AGE_OUT_GRACE_DAYS,
   AGE_OUT_NOTICE_DAYS,
@@ -26,6 +29,7 @@ interface Person {
   contact_email: string | null;
   first_name: string | null;
   last_name: string | null;
+  locale: string;
 }
 
 export interface AgeOutRunStats {
@@ -79,7 +83,7 @@ export async function runGuardianshipAgeOuts(): Promise<AgeOutRunStats> {
   ];
   const { data, error } = await supabaseAdmin
     .from("users")
-    .select("id, email, contact_email, first_name, last_name")
+    .select("id, email, contact_email, first_name, last_name, locale")
     .in("id", ids);
   if (error) {
     console.error(
@@ -95,35 +99,49 @@ export async function runGuardianshipAgeOuts(): Promise<AgeOutRunStats> {
   for (const row of rows) {
     const guardian = people.get(row.guardian_user_id);
     const player = people.get(row.dependent_user_id);
-    const playerName =
-      [player?.first_name, player?.last_name].filter(Boolean).join(" ") ||
-      "Your dependent";
-    const guardianName =
-      [guardian?.first_name, guardian?.last_name].filter(Boolean).join(" ") ||
-      "Your guardian";
-    const base = {
-      stage: row.stage,
-      playerName,
-      guardianName,
-      turns18On: formatCalendarDate(row.turns_18_on),
-      accessEndsOn: formatCalendarDate(row.access_ends_on),
+    const base = (locale: Locale) => {
+      const t = translatorFor(locale);
+      return {
+        stage: row.stage,
+        playerName:
+          [player?.first_name, player?.last_name].filter(Boolean).join(" ") ||
+          t("Emails.dependentFallback"),
+        guardianName:
+          [guardian?.first_name, guardian?.last_name]
+            .filter(Boolean)
+            .join(" ") || t("Emails.guardianFallback"),
+        turns18On: formatCalendarDate(row.turns_18_on, undefined, locale),
+        accessEndsOn: formatCalendarDate(row.access_ends_on, undefined, locale),
+      };
     };
+    const guardianLocale = recipientLocale(guardian?.locale);
     if (guardian?.email) {
       sends.push(
-        sendGuardianshipAgeOutEmail(guardian.email, {
-          ...base,
-          audience: "guardian",
-          recipientName: guardian.first_name || "there",
-        }),
+        sendGuardianshipAgeOutEmail(
+          guardian.email,
+          {
+            ...base(guardianLocale),
+            audience: "guardian",
+            recipientName: guardian.first_name ?? "",
+          },
+          guardianLocale,
+        ),
       );
     }
     if (player?.contact_email) {
+      const playerLocale = guardian
+        ? guardianLocale
+        : recipientLocale(player.locale);
       sends.push(
-        sendGuardianshipAgeOutEmail(player.contact_email, {
-          ...base,
-          audience: "player",
-          recipientName: player.first_name || "there",
-        }),
+        sendGuardianshipAgeOutEmail(
+          player.contact_email,
+          {
+            ...base(playerLocale),
+            audience: "player",
+            recipientName: player.first_name ?? "",
+          },
+          playerLocale,
+        ),
       );
     }
   }

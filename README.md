@@ -13,7 +13,7 @@ A platform for chess tournaments in Malaysia. Organizers list their events, play
 | App             | Next.js 16 (App Router, TypeScript), Tailwind CSS v4, React 19, Zustand                  |
 | Database & auth | Supabase: Postgres (RLS, `SECURITY DEFINER` functions), Auth (email + password), Storage |
 | Payments        | CHIP Collect (money in, refunds) and CHIP Send (payouts, prizes)                         |
-| Email           | Cloudflare Email Service, with HTML templates in `src/services/email/templates/`         |
+| Email           | Cloudflare Email Service, with HTML templates in `src/services/email/templates/{en,ms}/` |
 | Rate limits     | Upstash Redis                                                                            |
 | Monitoring      | Sentry (inert until a DSN is set)                                                        |
 | Analytics       | PostHog, cookieless (inert until a project key is set)                                   |

@@ -5,6 +5,10 @@ import {
   registerChipBankAccount,
 } from "@/services/chip/send";
 import { sendBankVerificationEmail } from "@/services/email/email";
+import {
+  recipientLocale,
+  type EmailRecipient,
+} from "@/services/email/recipients";
 import { afterResponse } from "@/lib/http/after-response";
 import { BANK_REGISTRATION_GRACE_MINUTES, PAYOUT_CONCURRENCY } from "./constants";
 import { holderNamesMatch } from "./holder-name";
@@ -196,7 +200,7 @@ export async function notifyBankVerification(
   const [membersRes, orgRes, bankRes] = await Promise.all([
     supabaseAdmin
       .from("organization_memberships")
-      .select("user:users(email, first_name), roles!inner(name)")
+      .select("user:users(email, first_name, locale), roles!inner(name)")
       .eq("organization_id", organizationId),
     supabaseAdmin
       .from("organizations")
@@ -227,20 +231,28 @@ export async function notifyBankVerification(
   if (bank.status !== "verified" && bank.status !== "rejected") return;
 
   const org = orgRes.data as { name: string | null; email: string | null } | null;
-  const orgName = org?.name ?? "your organization";
+  const orgName = org?.name ?? "";
 
-  const recipients = new Map<string, { email: string; name: string }>();
+  const recipients = new Map<string, EmailRecipient>();
+  let ownerLocale = recipientLocale(null);
   for (const m of membersRes.data) {
     if (!m.roles || !NOTIFY_ROLES.includes(m.roles.name)) continue;
+    const locale = recipientLocale(m.user?.locale);
+    if (m.roles.name === "owner") ownerLocale = locale;
     const email = m.user?.email;
     if (!email) continue;
     recipients.set(email.toLowerCase(), {
       email,
-      name: m.user?.first_name ?? "there",
+      name: m.user?.first_name ?? "",
+      locale,
     });
   }
   if (org?.email && !recipients.has(org.email.toLowerCase())) {
-    recipients.set(org.email.toLowerCase(), { email: org.email, name: orgName });
+    recipients.set(org.email.toLowerCase(), {
+      email: org.email,
+      name: orgName,
+      locale: ownerLocale,
+    });
   }
 
   const accountLast4 = bank.account_number.slice(-4);
@@ -256,7 +268,7 @@ export async function notifyBankVerification(
         accountLast4,
         verified,
         rejectionReason: verified ? undefined : (bank.rejection_reason ?? undefined),
-      }),
+      }, r.locale),
     ),
   );
 

@@ -65,12 +65,12 @@ function contacts(
   participantCanSignIn = true,
 ): ParticipantRecipients {
   return {
-    participantName,
+    participant: { first_name: participantName, last_name: null },
     participantCanSignIn,
     recipients: new Map(
       [...guardians, ...own].map(([email, name]) => [
         email.toLowerCase(),
-        { email, name },
+        { email, name, locale: "en" as const },
       ]),
     ),
     participantAddresses: new Set(own.map(([email]) => email.toLowerCase())),
@@ -137,7 +137,7 @@ describe("notifyPrizeAwarded", () => {
       aboutPlayer: null,
       canActInSettings: true,
       paidToRecipientAsGuardian: false,
-    });
+    }, "en");
   });
 
   it("tells a dependent's guardians, naming the dependent (#716)", async () => {
@@ -157,14 +157,14 @@ describe("notifyPrizeAwarded", () => {
       expect.objectContaining({
         recipientName: "Siti",
         aboutPlayer: "Aina Rahman",
-      }),
+      }), "en",
     );
     expect(mockAwarded).toHaveBeenCalledWith(
       "dad@example.com",
       expect.objectContaining({
         recipientName: "Rahman",
         aboutPlayer: "Aina Rahman",
-      }),
+      }), "en",
     );
   });
 
@@ -178,7 +178,7 @@ describe("notifyPrizeAwarded", () => {
 
     expect(mockAwarded).toHaveBeenCalledWith(
       "badrul@example.com",
-      expect.objectContaining({ aboutPlayer: null, canActInSettings: false }),
+      expect.objectContaining({ aboutPlayer: null, canActInSettings: false }), "en",
     );
   });
 
@@ -194,7 +194,7 @@ describe("notifyPrizeAwarded", () => {
 
     expect(mockAwarded).toHaveBeenCalledWith(
       "aisyah@example.com",
-      expect.objectContaining({ accountLast4: null, accountRejected: true }),
+      expect.objectContaining({ accountLast4: null, accountRejected: true }), "en",
     );
   });
 
@@ -277,7 +277,7 @@ describe("notifyPrizePaid", () => {
       accountLast4: "0101",
       receiptUrl: "https://chip.test/r/1",
       aboutPlayer: null,
-    });
+    }, "en");
   });
 
   it("tells a dependent's guardian and their contact email (#716)", async () => {
@@ -293,11 +293,11 @@ describe("notifyPrizePaid", () => {
 
     expect(mockPaid).toHaveBeenCalledWith(
       "carer@example.com",
-      expect.objectContaining({ aboutPlayer: "Badrul Hisham" }),
+      expect.objectContaining({ aboutPlayer: "Badrul Hisham" }), "en",
     );
     expect(mockPaid).toHaveBeenCalledWith(
       "badrul@example.com",
-      expect.objectContaining({ recipientName: "Badrul", aboutPlayer: null }),
+      expect.objectContaining({ recipientName: "Badrul", aboutPlayer: null }), "en",
     );
   });
 

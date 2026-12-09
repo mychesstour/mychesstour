@@ -42,7 +42,12 @@ const row = (over: Record<string, unknown> = {}) => ({
 });
 
 const recipients = (...emails: string[]) =>
-  new Map(emails.map((email) => [email, { email, name: email.split("@")[0] }]));
+  new Map(
+    emails.map((email) => [
+      email,
+      { email, name: email.split("@")[0], locale: "en" as const },
+    ]),
+  );
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -78,20 +83,25 @@ describe("sendWinnerReminders", () => {
       p_second_after_days: 7,
     });
     expect(mockRecipients).toHaveBeenCalledWith(["org-1"]);
-    expect(mockSend).toHaveBeenCalledWith("owner@kl.test", {
-      recipientName: "owner",
-      orgName: "KL Chess",
-      tournamentName: "Merdeka Open",
-      endDate: "2026-12-06",
-      finalAfter: "2027-01-05",
-      stage: "first",
-      platformPrizes: false,
-      manageUrl:
-        "https://mychesstour.com/en/my/organizations/org-1/tournaments/t-1#winners",
-    });
+    expect(mockSend).toHaveBeenCalledWith(
+      "owner@kl.test",
+      {
+        recipientName: "owner",
+        orgName: "KL Chess",
+        tournamentName: "Merdeka Open",
+        endDate: "2026-12-06",
+        finalAfter: "2027-01-05",
+        stage: "first",
+        platformPrizes: false,
+        manageUrl:
+          "https://mychesstour.com/en/my/organizations/org-1/tournaments/t-1#winners",
+      },
+      "en",
+    );
     expect(mockSend).toHaveBeenCalledWith(
       "admin@kl.test",
       expect.objectContaining({ stage: "second", platformPrizes: true }),
+      "en",
     );
   });
 

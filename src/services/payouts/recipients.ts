@@ -1,5 +1,9 @@
 import { supabaseAdmin } from "@/services/supabase/admin";
-import type { EmailRecipient } from "@/services/email/recipients";
+import {
+  recipientLocale,
+  type EmailRecipient,
+} from "@/services/email/recipients";
+import type { Locale } from "@/i18n/locales";
 
 const NOTIFY_ROLES = ["owner", "admin"];
 
@@ -9,11 +13,13 @@ export async function loadOrganizationRecipients(
   const [membersRes, orgsRes] = await Promise.all([
     supabaseAdmin
       .from("organization_memberships")
-      .select("user:users(email, first_name), roles!inner(name)")
+      .select(
+        "organization_id, user:users(email, first_name, locale), roles!inner(name)",
+      )
       .in("organization_id", organizationIds),
     supabaseAdmin
       .from("organizations")
-      .select("name, email")
+      .select("id, name, email")
       .in("id", organizationIds),
   ]);
 
@@ -26,22 +32,28 @@ export async function loadOrganizationRecipients(
   }
 
   const recipients = new Map<string, EmailRecipient>();
+  const ownerLocale = new Map<string, Locale>();
   for (const m of membersRes.data) {
     if (!m.roles || !NOTIFY_ROLES.includes(m.roles.name)) continue;
+    const locale = recipientLocale(m.user?.locale);
+    if (m.roles.name === "owner" && !ownerLocale.has(m.organization_id)) {
+      ownerLocale.set(m.organization_id, locale);
+    }
     const email = m.user?.email;
     if (!email) continue;
     recipients.set(email.toLowerCase(), {
       email,
-      name: m.user?.first_name ?? "there",
+      name: m.user?.first_name ?? "",
+      locale,
     });
   }
 
-  const orgs = (orgsRes.data ?? []) as { name: string | null; email: string | null }[];
-  for (const org of orgs) {
+  for (const org of orgsRes.data ?? []) {
     if (org.email && !recipients.has(org.email.toLowerCase())) {
       recipients.set(org.email.toLowerCase(), {
         email: org.email,
-        name: org.name ?? "there",
+        name: org.name ?? "",
+        locale: ownerLocale.get(org.id) ?? recipientLocale(null),
       });
     }
   }
@@ -60,6 +72,7 @@ export async function loadPlatformAdminRecipients(): Promise<Map<string, EmailRe
     recipients.set(row.email.toLowerCase(), {
       email: row.email,
       name: row.first_name ?? "there",
+      locale: "en",
     });
   }
   return recipients;

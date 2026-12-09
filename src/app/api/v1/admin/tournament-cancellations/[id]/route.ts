@@ -17,7 +17,11 @@ import { internalErrorResponse } from "@/lib/http/internal-error";
 import { afterResponse } from "@/lib/http/after-response";
 import { syncPrizeFundingRequests } from "@/services/prizes/funding-requests";
 import { withAuditContext } from "@/services/supabase/audit-context";
-import { addRecipient } from "@/services/email/recipients";
+import {
+  addRecipient,
+  recipientLocale,
+  type EmailRecipient,
+} from "@/services/email/recipients";
 import type { Enums } from "@/services/supabase/database";
 import {
   loadParticipantRecipientsFor,
@@ -45,7 +49,7 @@ async function notifyRegisteredPlayers(
   const { data, error } = await supabaseAdmin
     .from("registrations")
     .select(
-      "user_id, payment:payments!current_payment_id(payer:users!user_id(email, first_name))",
+      "user_id, payment:payments!current_payment_id(payer:users!user_id(email, first_name, locale))",
     )
     .eq("tournament_id", tournamentId)
     .in("status", NOTIFIABLE_STATUSES);
@@ -75,6 +79,7 @@ async function notifyRegisteredPlayers(
       recipients,
       registration.payment?.payer?.email,
       registration.payment?.payer?.first_name,
+      registration.payment?.payer?.locale,
     );
     for (const recipient of recipients.values()) {
       sends.push(
@@ -82,7 +87,7 @@ async function notifyRegisteredPlayers(
           recipientName: recipient.name,
           tournamentName,
           aboutPlayer: nameForRecipient(contacts, recipient),
-        }),
+        }, recipient.locale),
       );
     }
   }
@@ -118,7 +123,7 @@ async function notifyCancellationReviewers(
   const [membersRes, orgRes] = await Promise.all([
     supabaseAdmin
       .from("organization_memberships")
-      .select("user:users(email, first_name), roles!inner(name)")
+      .select("user:users(email, first_name, locale), roles!inner(name)")
       .eq("organization_id", organizationId),
     supabaseAdmin
       .from("organizations")
@@ -138,15 +143,19 @@ async function notifyCancellationReviewers(
   // Deduplicate recipients by lowercased email. Owner/admin members are added
   // first (keyed by their name); the org contact email is added only if no
   // member already covers that address.
-  const recipients = new Map<string, { email: string; name: string }>();
+  const recipients = new Map<string, EmailRecipient>();
+  let ownerLocale = recipientLocale(null);
 
   for (const m of membersRes.data) {
     if (!m.roles || !CANCEL_REVIEWER_ROLES.includes(m.roles.name)) continue;
+    const locale = recipientLocale(m.user?.locale);
+    if (m.roles.name === "owner") ownerLocale = locale;
     const email = m.user?.email;
     if (!email) continue;
     recipients.set(email.toLowerCase(), {
       email,
-      name: m.user?.first_name ?? "there",
+      name: m.user?.first_name ?? "",
+      locale,
     });
   }
 
@@ -154,7 +163,8 @@ async function notifyCancellationReviewers(
   if (org?.email && !recipients.has(org.email.toLowerCase())) {
     recipients.set(org.email.toLowerCase(), {
       email: org.email,
-      name: org.name ?? "there",
+      name: org.name ?? "",
+      locale: ownerLocale,
     });
   }
 
@@ -165,7 +175,7 @@ async function notifyCancellationReviewers(
         tournamentName: params.tournamentName,
         approved: params.approved,
         rejectionReason: params.rejectionReason,
-      }),
+      }, r.locale),
     ),
   );
 

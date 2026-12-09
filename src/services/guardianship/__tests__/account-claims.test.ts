@@ -166,7 +166,12 @@ describe("accountClaimErrorResponse", () => {
 });
 
 describe("accountClaimUrl", () => {
-  it("points at the claim page", () => {
-    expect(accountClaimUrl(TOKEN)).toMatch(new RegExp(`/claim/${TOKEN}$`));
+  it("points at the claim page in the given language", () => {
+    expect(accountClaimUrl(TOKEN, "en")).toMatch(
+      new RegExp(`/en/claim/${TOKEN}$`),
+    );
+    expect(accountClaimUrl(TOKEN, "ms")).toMatch(
+      new RegExp(`/ms/claim/${TOKEN}$`),
+    );
   });
 });

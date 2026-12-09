@@ -93,11 +93,11 @@ function contactsOf(
   own: Array<[string, string]> = [],
 ) {
   return {
-    participantName,
+    participant: { first_name: participantName, last_name: null },
     recipients: new Map(
       [...guardians, ...own].map(([email, name]) => [
         email.toLowerCase(),
-        { email, name },
+        { email, name, locale: "en" as const },
       ]),
     ),
     participantAddresses: new Set(own.map(([email]) => email.toLowerCase())),
@@ -398,12 +398,12 @@ describe("PATCH /api/v1/admin/tournament-cancellations/[id]", () => {
       recipientName: "Ali",
       tournamentName: "KL Open 2026",
       aboutPlayer: null,
-    });
+    }, "en");
     expect(mockSendCancellationEmail).toHaveBeenCalledWith("siti@example.com", {
       recipientName: "Siti",
       tournamentName: "KL Open 2026",
       aboutPlayer: null,
-    });
+    }, "en");
   });
 
   it("emails a dependent's guardians and payer, naming the dependent (#716)", async () => {
@@ -436,17 +436,17 @@ describe("PATCH /api/v1/admin/tournament-cancellations/[id]", () => {
       recipientName: "Siti",
       tournamentName: "KL Open 2026",
       aboutPlayer: "Aina Rahman",
-    });
+    }, "en");
     expect(mockSendCancellationEmail).toHaveBeenCalledWith("mum@example.com", {
       recipientName: "Siti",
       tournamentName: "KL Open 2026",
       aboutPlayer: "Nur Rahman",
-    });
+    }, "en");
     expect(mockSendCancellationEmail).toHaveBeenCalledWith("uncle@example.com", {
       recipientName: "Hadi",
       tournamentName: "KL Open 2026",
       aboutPlayer: "Nur Rahman",
-    });
+    }, "en");
   });
 
   it("does not email players when the request is rejected", async () => {
@@ -486,7 +486,7 @@ describe("PATCH /api/v1/admin/tournament-cancellations/[id]", () => {
     expect(mockSendCancellationEmail).toHaveBeenCalledTimes(1);
     expect(mockSendCancellationEmail).toHaveBeenCalledWith(
       "ali@example.com",
-      expect.anything(),
+      expect.anything(), "en",
     );
   });
 
@@ -531,11 +531,11 @@ describe("PATCH /api/v1/admin/tournament-cancellations/[id]", () => {
         recipientName: "Olivia",
         tournamentName: "KL Open 2026",
         approved: true,
-      }),
+      }), "en",
     );
     expect(mockSendReviewEmail).toHaveBeenCalledWith(
       "admin@example.com",
-      expect.objectContaining({ recipientName: "Adam", approved: true }),
+      expect.objectContaining({ recipientName: "Adam", approved: true }), "en",
     );
     expect(mockSendReviewEmail).not.toHaveBeenCalledWith(
       "member@example.com",
@@ -557,7 +557,7 @@ describe("PATCH /api/v1/admin/tournament-cancellations/[id]", () => {
         recipientName: "KL Chess Club",
         tournamentName: "KL Open 2026",
         approved: true,
-      }),
+      }), "en",
     );
   });
 
@@ -610,7 +610,7 @@ describe("PATCH /api/v1/admin/tournament-cancellations/[id]", () => {
         approved: false,
         rejectionReason: "Event is proceeding",
         tournamentName: "KL Open 2026",
-      }),
+      }), "en",
     );
     await runAfterCallbacks();
     expect(mockSendReviewEmail).toHaveBeenCalledWith(
@@ -618,7 +618,7 @@ describe("PATCH /api/v1/admin/tournament-cancellations/[id]", () => {
       expect.objectContaining({
         approved: false,
         rejectionReason: "Event is proceeding",
-      }),
+      }), "en",
     );
   });
 
@@ -643,12 +643,12 @@ describe("PATCH /api/v1/admin/tournament-cancellations/[id]", () => {
     expect(mockSendReviewEmail).toHaveBeenCalledTimes(2);
     expect(mockSendReviewEmail).toHaveBeenCalledWith(
       "owner@example.com",
-      expect.anything(),
+      expect.anything(), "en",
     );
     await runAfterCallbacks();
     expect(mockSendReviewEmail).toHaveBeenCalledWith(
       "contact@klchess.org",
-      expect.anything(),
+      expect.anything(), "en",
     );
   });
 

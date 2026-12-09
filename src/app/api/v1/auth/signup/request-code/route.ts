@@ -9,7 +9,7 @@ import {
 import { sendVerificationEmail } from "@/services/email/email";
 import { validateEmail } from "@/services/auth/auth-validation";
 import { generateCode } from "@/services/auth/verification-code";
-import { errorText, withRequestLocale } from "@/i18n/api-locale";
+import { apiLocale, errorText, withRequestLocale } from "@/i18n/api-locale";
 
 // A single response shared by every account-state outcome (missing account,
 // already verified, code sent, or silently throttled) so this endpoint can't
@@ -130,7 +130,7 @@ async function handlePost(request: NextRequest) {
   }
 
   try {
-    await sendVerificationEmail(normalized, code);
+    await sendVerificationEmail(normalized, code, apiLocale());
   } catch (err) {
     console.error(
       `Failed to send verification email for: ${normalized} with error: ${err}`,

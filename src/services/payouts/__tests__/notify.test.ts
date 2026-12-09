@@ -210,10 +210,10 @@ describe("notifyBeneficiaryNominated", () => {
       nomineeName: "Selangor Chess",
       organizerName: "KL Chess Club",
       tournamentName: "KL Open",
-    });
+    }, "en");
     expect(mockNomination).toHaveBeenCalledWith(
       "hello@selangor.test",
-      expect.objectContaining({ recipientName: "Selangor Chess" }),
+      expect.objectContaining({ recipientName: "Selangor Chess" }), "en",
     );
     expect(mockNomination).not.toHaveBeenCalledWith("member@selangor.test", expect.anything());
   });
@@ -267,10 +267,10 @@ describe("notifyNominationResponded", () => {
         nomineeName: "Selangor Chess",
         tournamentName: "KL Open",
         accepted,
-      });
+      }, "en");
       expect(mockResponse).toHaveBeenCalledWith(
         "hello@klchess.test",
-        expect.objectContaining({ recipientName: "KL Chess Club", accepted }),
+        expect.objectContaining({ recipientName: "KL Chess Club", accepted }), "en",
       );
       expect(mockResponse).not.toHaveBeenCalledWith("member@klchess.test", expect.anything());
     },
@@ -327,7 +327,7 @@ describe("notifyPayoutReviewed", () => {
       amountCents: 250000,
       approved: false,
       rejectionReason: "Send the invoice first",
-    });
+    }, "en");
   });
 
   it("emails an approval", async () => {
@@ -335,7 +335,7 @@ describe("notifyPayoutReviewed", () => {
     await notifyPayoutReviewed(ID);
     expect(mockReview).toHaveBeenCalledWith(
       "owner@x.test",
-      expect.objectContaining({ approved: true, rejectionReason: undefined }),
+      expect.objectContaining({ approved: true, rejectionReason: undefined }), "en",
     );
   });
 

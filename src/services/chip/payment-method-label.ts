@@ -1,27 +1,42 @@
 import type { PaymentMethod } from "./interfaces/common";
+import { translatorFor } from "@/i18n/translator";
+import { DEFAULT_LOCALE, type Locale } from "@/i18n/locales";
 
-const LABELS: Record<PaymentMethod, string> = {
-  fpx: "FPX online banking",
-  fpx_b2b1: "FPX business banking",
-  crypto_coin: "cryptocurrency",
-  dnqr: "DuitNow QR",
-  duitnow_qr: "DuitNow QR",
-  maestro: "your Maestro card",
-  mastercard: "your Mastercard",
-  mpgs_apple_pay: "Apple Pay",
-  mpgs_google_pay: "Google Pay",
-  razer_atome: "Atome",
-  razer_grabpay: "GrabPay",
-  razer_maybankqr: "Maybank QR",
-  razer_shopeepay: "ShopeePay",
-  razer_tng: "Touch 'n Go eWallet",
-  shopee_pay: "ShopeePay",
-  visa: "your Visa card",
+type Label =
+  | { brand: string }
+  | { card: "visa" | "mastercard" | "maestro" }
+  | { key: "fpx" | "fpxBusiness" | "crypto" };
+
+const LABELS: Record<PaymentMethod, Label> = {
+  fpx: { key: "fpx" },
+  fpx_b2b1: { key: "fpxBusiness" },
+  crypto_coin: { key: "crypto" },
+  dnqr: { brand: "DuitNow QR" },
+  duitnow_qr: { brand: "DuitNow QR" },
+  maestro: { card: "maestro" },
+  mastercard: { card: "mastercard" },
+  mpgs_apple_pay: { brand: "Apple Pay" },
+  mpgs_google_pay: { brand: "Google Pay" },
+  razer_atome: { brand: "Atome" },
+  razer_grabpay: { brand: "GrabPay" },
+  razer_maybankqr: { brand: "Maybank QR" },
+  razer_shopeepay: { brand: "ShopeePay" },
+  razer_tng: { brand: "Touch 'n Go eWallet" },
+  shopee_pay: { brand: "ShopeePay" },
+  visa: { card: "visa" },
 };
 
-const FALLBACK = "your original payment method";
-
-export function describePaymentMethod(raw: string | null | undefined): string {
-  if (!raw) return FALLBACK;
-  return Object.hasOwn(LABELS, raw) ? LABELS[raw as PaymentMethod] : FALLBACK;
+export function describePaymentMethod(
+  raw: string | null | undefined,
+  locale: Locale = DEFAULT_LOCALE,
+): string {
+  const t = translatorFor(locale);
+  if (!raw || !Object.hasOwn(LABELS, raw)) {
+    return t("Emails.paymentMethod.fallback");
+  }
+  const label = LABELS[raw as PaymentMethod];
+  if ("brand" in label) return label.brand;
+  if ("card" in label)
+    return t("Emails.paymentMethod.card", { card: label.card });
+  return t(`Emails.paymentMethod.${label.key}`);
 }

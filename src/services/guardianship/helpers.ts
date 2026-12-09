@@ -1,3 +1,4 @@
+import type { Locale } from "@/i18n/locales";
 import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/services/supabase/admin";
 import { internalErrorResponse } from "@/lib/http/internal-error";
@@ -12,8 +13,8 @@ import type { HelperRelationship } from "@/lib/guardianship/helper-relationships
 import { pageUrl } from "@/i18n/urls";
 import { errorText } from "@/i18n/api-locale";
 
-export function helperInvitationUrl(token: string): string {
-  return pageUrl(`/helper-invitations/${token}`);
+export function helperInvitationUrl(token: string, locale: Locale): string {
+  return pageUrl(`/helper-invitations/${token}`, locale);
 }
 
 const HOUR_MS = 60 * 60 * 1000;

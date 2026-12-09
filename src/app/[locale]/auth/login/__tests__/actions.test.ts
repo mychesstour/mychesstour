@@ -207,7 +207,9 @@ describe("login action", () => {
       data: { user: { id: "abc-123" }, session: {} },
       error: null,
     });
-    mocks.maybeSingle.mockResolvedValue({ data: { is_verified: false } });
+    mocks.maybeSingle.mockResolvedValue({
+      data: { is_verified: false, locale: "ms" },
+    });
 
     const fd = makeFormData(VALID);
     const result = await login(INITIAL_LOGIN_STATE, fd);
@@ -219,6 +221,7 @@ describe("login action", () => {
     expect(mocks.signOut).toHaveBeenCalled();
     expect(mocks.sendSignupVerificationCode).toHaveBeenCalledWith(
       "user@example.com",
+      "ms",
     );
     expect(mocks.cookieSet).toHaveBeenCalledWith(
       "signup_step",
@@ -268,7 +271,48 @@ describe("login action", () => {
     await login(INITIAL_LOGIN_STATE, fd);
 
     expect(mocks.clearLoginAttempts).toHaveBeenCalledWith("user@example.com");
-    expect(mocks.redirect).toHaveBeenCalledWith("/");
+    expect(mocks.redirect).toHaveBeenCalledWith("/en");
+  });
+
+  it("switches to the language saved on the account", async () => {
+    mocks.signInWithPassword.mockResolvedValue({
+      data: { user: { id: "abc-123" }, session: {} },
+      error: null,
+    });
+    mocks.maybeSingle.mockResolvedValue({
+      data: { is_verified: true, locale: "ms" },
+    });
+
+    await login(
+      INITIAL_LOGIN_STATE,
+      makeFormData({ ...VALID, redirectTo: "/en/tournaments?page=2" }),
+    );
+
+    expect(mocks.cookieSet).toHaveBeenCalledWith(
+      "NEXT_LOCALE",
+      "ms",
+      expect.objectContaining({ path: "/", maxAge: 60 * 60 * 24 * 365 }),
+    );
+    expect(mocks.redirect).toHaveBeenCalledWith("/ms/tournaments?page=2");
+  });
+
+  it("keeps the page's language when the account has none saved", async () => {
+    mocks.signInWithPassword.mockResolvedValue({
+      data: { user: { id: "abc-123" }, session: {} },
+      error: null,
+    });
+
+    await login(
+      INITIAL_LOGIN_STATE,
+      makeFormData({ ...VALID, redirectTo: "/my/registrations" }),
+    );
+
+    expect(mocks.cookieSet).toHaveBeenCalledWith(
+      "NEXT_LOCALE",
+      "en",
+      expect.anything(),
+    );
+    expect(mocks.redirect).toHaveBeenCalledWith("/en/my/registrations");
   });
 
   // --- "Keep me signed in" -------------------------------------------------

@@ -9,6 +9,7 @@ const {
   mockGetClaims,
   mockLoadOverview,
   mockSendEmail,
+  mockLocaleForAddress,
 } = vi.hoisted(() => {
   const mockSingle = vi.fn();
   const mockMaybeSingle = vi.fn();
@@ -25,8 +26,13 @@ const {
     mockGetClaims: vi.fn(),
     mockLoadOverview: vi.fn(),
     mockSendEmail: vi.fn(),
+    mockLocaleForAddress: vi.fn(),
   };
 });
+
+vi.mock("@/services/email/recipients", () => ({
+  localeForAddress: mockLocaleForAddress,
+}));
 
 vi.mock("@/services/supabase/admin", () => ({
   supabaseAdmin: { from: mockFrom, rpc: mockRpc },
@@ -87,6 +93,9 @@ function ctx(id: string) {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  mockLocaleForAddress.mockImplementation(
+    async (_email: string, fallback: string) => fallback,
+  );
   mockGetClaims.mockResolvedValue({
     data: { claims: { sub: AUTH_SUB } },
     error: null,
@@ -198,6 +207,24 @@ describe("POST /api/v1/me/helpers", () => {
     const token = params.invitationUrl.split("/helper-invitations/")[1];
     expect(hashInvitationToken(token)).toBe(args.p_token_hash);
     expect(JSON.stringify(await res.json())).not.toContain(token);
+  });
+
+  it("writes to an invitee with an account in their saved language", async () => {
+    mockLocaleForAddress.mockResolvedValue("ms");
+    await POST(
+      jsonReq("/api/v1/me/helpers", "POST", {
+        email: "carer@example.com",
+        relationship: "parent",
+      }),
+    );
+    expect(mockLocaleForAddress).toHaveBeenCalledWith(
+      "carer@example.com",
+      "en",
+    );
+    const [, params, locale] = mockSendEmail.mock.calls[0];
+    expect(locale).toBe("ms");
+    expect(params.relationshipLabel).toBe("ibu bapa");
+    expect(params.invitationUrl).toMatch(/\/ms\/helper-invitations\//);
   });
 
   it("reports email_sent: false when the email fails, keeping the invitation", async () => {

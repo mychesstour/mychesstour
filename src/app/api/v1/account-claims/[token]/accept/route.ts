@@ -11,7 +11,7 @@ import {
   getAccountClaimByToken,
   type AccountClaimView,
 } from "@/services/guardianship/account-claims";
-import { errorText, withRequestLocale } from "@/i18n/api-locale";
+import { apiLocale, errorText, withRequestLocale } from "@/i18n/api-locale";
 
 type RouteContext = { params: Promise<{ token: string }> };
 
@@ -91,6 +91,7 @@ async function handlePost(
       terms_version: TERMS_VERSION,
       first_name: claim.playerFirstName,
       last_name: claim.playerLastName,
+      locale: apiLocale(),
     },
   });
   if (authError) {

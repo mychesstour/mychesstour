@@ -52,10 +52,10 @@ function contacts(
   participantCanSignIn = true,
 ): ParticipantRecipients {
   return {
-    participantName,
+    participant: { first_name: participantName, last_name: null },
     participantCanSignIn,
     recipients: new Map(
-      [...guardians, ...own].map(([email, name]) => [email.toLowerCase(), { email, name }]),
+      [...guardians, ...own].map(([email, name]) => [email.toLowerCase(), { email, name, locale: "en" as const }]),
     ),
     participantAddresses: new Set(own.map(([email]) => email.toLowerCase())),
   };
@@ -95,7 +95,7 @@ describe("notifyOkuReviewed", () => {
       rejectionReason: undefined,
       aboutPlayer: null,
       canActInSettings: true,
-    });
+    }, "en");
   });
 
   it("passes the reason on a rejection", async () => {
@@ -107,7 +107,7 @@ describe("notifyOkuReviewed", () => {
       rejectionReason: "Blurry scan",
       aboutPlayer: null,
       canActInSettings: true,
-    });
+    }, "en");
   });
 
   it("tells a dependent's guardian, naming the dependent (#716)", async () => {
@@ -120,7 +120,7 @@ describe("notifyOkuReviewed", () => {
       rejectionReason: undefined,
       aboutPlayer: "Aina Rahman",
       canActInSettings: false,
-    });
+    }, "en");
   });
 
   it("doesn't point a dependent with no login to Settings (#716)", async () => {
@@ -137,11 +137,11 @@ describe("notifyOkuReviewed", () => {
 
     expect(mockReview).toHaveBeenCalledWith(
       "badrul@example.com",
-      expect.objectContaining({ aboutPlayer: null, canActInSettings: false }),
+      expect.objectContaining({ aboutPlayer: null, canActInSettings: false }), "en",
     );
     expect(mockReview).toHaveBeenCalledWith(
       "carer@example.com",
-      expect.objectContaining({ aboutPlayer: "Badrul Hisham", canActInSettings: false }),
+      expect.objectContaining({ aboutPlayer: "Badrul Hisham", canActInSettings: false }), "en",
     );
   });
 

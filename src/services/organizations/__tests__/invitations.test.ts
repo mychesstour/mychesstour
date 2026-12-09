@@ -75,7 +75,12 @@ describe("invitation tokens", () => {
   });
 
   it("links to the invitation page", () => {
-    expect(invitationUrl(TOKEN)).toMatch(new RegExp(`/invitations/${TOKEN}$`));
+    expect(invitationUrl(TOKEN, "en")).toMatch(
+      new RegExp(`/en/invitations/${TOKEN}$`),
+    );
+    expect(invitationUrl(TOKEN, "ms")).toMatch(
+      new RegExp(`/ms/invitations/${TOKEN}$`),
+    );
   });
 });
 

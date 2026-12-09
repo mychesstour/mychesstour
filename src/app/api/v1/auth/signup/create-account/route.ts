@@ -20,7 +20,7 @@ import { TERMS_VERSION } from "@/lib/reference/legal";
 import { generateCode } from "@/services/auth/verification-code";
 import { internalErrorResponse } from "@/lib/http/internal-error";
 import { withAuditContext } from "@/services/supabase/audit-context";
-import { errorText, withRequestLocale } from "@/i18n/api-locale";
+import { apiLocale, errorText, withRequestLocale } from "@/i18n/api-locale";
 
 // Undo a freshly-created account when a post-creation step (storing/sending the
 // verification code) fails — otherwise the half-provisioned account would block
@@ -279,6 +279,7 @@ async function handlePost(request: NextRequest) {
         // nothing.
         terms_version: TERMS_VERSION,
         date_of_birth: dob,
+        locale: apiLocale(),
       },
     });
 
@@ -322,7 +323,7 @@ async function handlePost(request: NextRequest) {
   }
 
   try {
-    await sendVerificationEmail(normalized, code);
+    await sendVerificationEmail(normalized, code, apiLocale());
   } catch (err) {
     console.error(
       `Failed to send verification email for: ${normalized} with error: ${err}`,

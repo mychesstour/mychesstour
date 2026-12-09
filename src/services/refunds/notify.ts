@@ -2,6 +2,8 @@ import { supabaseAdmin } from "@/services/supabase/admin";
 import { sendRefundOutcomeEmail } from "@/services/email/email";
 import { describePaymentMethod } from "@/services/chip/payment-method-label";
 import { fullName } from "@/services/email/participant-recipients";
+import { recipientLocale } from "@/services/email/recipients";
+import { translatorFor } from "@/i18n/translator";
 
 export interface SettleRefundResult {
   newly_settled?: boolean;
@@ -27,7 +29,7 @@ export async function notifyRefundSettlement(
            payment:payments!current_payment_id(
              payment_method,
              user_id,
-             payer:users!user_id(email, first_name)
+             payer:users!user_id(email, first_name, locale)
            )
          )`,
       )
@@ -54,14 +56,26 @@ export async function notifyRefundSettlement(
       registration?.payment?.user_id != null &&
       registration.payment.user_id !== registration.user_id;
 
-    await sendRefundOutcomeEmail(email, {
-      recipientName: payer?.first_name ?? "Player",
-      aboutPlayer: paidForSomeoneElse ? fullName(registration.participant) : null,
-      tournamentName: row.registration?.tournament?.name ?? "your tournament",
-      amountCents: row.refund_amount_cents,
-      paymentMethod: describePaymentMethod(row.registration?.payment?.payment_method),
-      completed,
-    });
+    const locale = recipientLocale(payer?.locale);
+    await sendRefundOutcomeEmail(
+      email,
+      {
+        recipientName: payer?.first_name ?? "",
+        aboutPlayer: paidForSomeoneElse
+          ? fullName(registration.participant, locale)
+          : null,
+        tournamentName:
+          row.registration?.tournament?.name ??
+          translatorFor(locale)("Emails.tournamentFallback"),
+        amountCents: row.refund_amount_cents,
+        paymentMethod: describePaymentMethod(
+          row.registration?.payment?.payment_method,
+          locale,
+        ),
+        completed,
+      },
+      locale,
+    );
   } catch (err) {
     console.error(
       `Refund ${refundId}: refund outcome email failed`,

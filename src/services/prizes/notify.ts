@@ -1,4 +1,5 @@
 import { supabaseAdmin } from "@/services/supabase/admin";
+import { translatorFor } from "@/i18n/translator";
 import {
   sendAdminPayoutAlertEmail,
   sendPrizeAwardedEmail,
@@ -89,7 +90,7 @@ export async function notifyPrizeAwarded(
       (r) =>
         sendPrizeAwardedEmail(r.email, {
           recipientName: r.name,
-          tournamentName: award.tournament?.name ?? "your tournament",
+          tournamentName: award.tournament?.name ?? translatorFor(r.locale)("Emails.tournamentFallback"),
           prizeName: prizeLabel(award.category, award.place),
           amountCents: award.amount_cents,
           accountLast4: rejected || !account ? null : account.account_number.slice(-4),
@@ -99,7 +100,7 @@ export async function notifyPrizeAwarded(
           paidToRecipientAsGuardian:
             payeeEmail !== null &&
             r.email.toLowerCase() === payeeEmail.toLowerCase(),
-        }),
+        }, r.locale),
       `prize awarded email(s) for award ${awardId}`,
     );
   } catch (err) {
@@ -125,13 +126,13 @@ export async function notifyPrizePaid(awardId: string): Promise<void> {
       (r) =>
         sendPrizePaidEmail(r.email, {
           recipientName: r.name,
-          tournamentName: award.tournament?.name ?? "your tournament",
+          tournamentName: award.tournament?.name ?? translatorFor(r.locale)("Emails.tournamentFallback"),
           prizeName: prizeLabel(award.category, award.place),
           amountCents: award.settled_amount_cents ?? award.amount_cents,
           accountLast4: award.bank?.account_number.slice(-4) ?? "",
           receiptUrl: award.chip_receipt_url,
           aboutPlayer: nameForRecipient(contacts, r),
-        }),
+        }, r.locale),
       `prize paid email(s) for award ${awardId}`,
     );
   } catch (err) {

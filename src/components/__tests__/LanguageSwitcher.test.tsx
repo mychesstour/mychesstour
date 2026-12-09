@@ -26,8 +26,10 @@ vi.mock("@/i18n/navigation", () => ({
 }));
 
 import { LanguageSwitcher } from "../LanguageSwitcher";
+import { useAuthStore } from "@/stores/auth-store";
 
 const assign = vi.fn();
+const fetchMock = vi.fn(() => Promise.resolve(new Response(null)));
 
 beforeEach(() => {
   vi.stubGlobal("location", {
@@ -37,9 +39,11 @@ beforeEach(() => {
     hash: "",
     assign,
   });
+  vi.stubGlobal("fetch", fetchMock);
 });
 
 afterEach(() => {
+  useAuthStore.getState().reset();
   cleanup();
   vi.unstubAllGlobals();
   vi.clearAllMocks();
@@ -87,5 +91,30 @@ describe("LanguageSwitcher", () => {
     expect(assign).toHaveBeenCalledWith(
       "https://staging.mychesstour.com/ms/tournaments/kl-open?tab=winners#prizes",
     );
+  });
+
+  it("saves the choice on a signed-in account", () => {
+    useAuthStore.getState().setUser({
+      id: "user-1",
+      email: "siti@example.com",
+      fullName: "Siti Aminah",
+      initials: "SA",
+    });
+    render(<LanguageSwitcher />);
+    fireEvent.click(screen.getByRole("link", { name: "Bahasa Malaysia" }));
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/api/v1/me/locale",
+      expect.objectContaining({
+        method: "PUT",
+        body: JSON.stringify({ locale: "ms" }),
+        keepalive: true,
+      }),
+    );
+  });
+
+  it("saves nothing for a signed-out visitor", () => {
+    render(<LanguageSwitcher />);
+    fireEvent.click(screen.getByRole("link", { name: "Bahasa Malaysia" }));
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });

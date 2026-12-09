@@ -4,6 +4,7 @@ import {
   clearResendCooldown,
 } from "@/services/rate-limit/auth";
 import { sendVerificationEmail } from "@/services/email/email";
+import type { Locale } from "@/i18n/locales";
 
 export function generateCode(): string {
   const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
@@ -12,14 +13,17 @@ export function generateCode(): string {
   return Array.from(bytes, (b) => chars[b % chars.length]).join("");
 }
 
-export async function sendSignupVerificationCode(email: string): Promise<void> {
+export async function sendSignupVerificationCode(
+  email: string,
+  locale: Locale,
+): Promise<void> {
   const cooldown = await startResendCooldown(email);
   if (cooldown > 0) return;
 
   const code = generateCode();
   try {
     await storeVerificationCode(email, code);
-    await sendVerificationEmail(email, code);
+    await sendVerificationEmail(email, code, locale);
   } catch (err) {
     await clearResendCooldown(email);
     throw err;

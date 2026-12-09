@@ -6,6 +6,8 @@ import { withAuditContext } from "@/services/supabase/audit-context";
 import { internalErrorResponse } from "@/lib/http/internal-error";
 import { isUnderAdultAge } from "@/lib/auth/adult-age";
 import { sendHelperInvitationEmail } from "@/services/email/email";
+import { localeForAddress } from "@/services/email/recipients";
+import { translatorFor } from "@/i18n/translator";
 import {
   generateInvitationToken,
   hashInvitationToken,
@@ -18,10 +20,9 @@ import {
 } from "@/services/guardianship/helpers";
 import {
   HELPER_RELATIONSHIPS,
-  HELPER_RELATIONSHIP_LABELS,
   isHelperRelationship,
 } from "@/lib/guardianship/helper-relationships";
-import { errorText, withRequestLocale } from "@/i18n/api-locale";
+import { apiLocale, errorText, withRequestLocale } from "@/i18n/api-locale";
 
 export const runtime = "nodejs";
 
@@ -134,11 +135,17 @@ async function handlePost(request: NextRequest): Promise<NextResponse> {
 
   let emailSent = true;
   try {
-    await sendHelperInvitationEmail(invitation.email, {
-      playerName: personName(player) ?? "A MY Chess Tour player",
-      relationshipLabel: HELPER_RELATIONSHIP_LABELS[relationship],
-      invitationUrl: helperInvitationUrl(token),
-    });
+    const locale = await localeForAddress(invitation.email, apiLocale());
+    const t = translatorFor(locale);
+    await sendHelperInvitationEmail(
+      invitation.email,
+      {
+        playerName: personName(player) ?? t("Emails.playerFallback"),
+        relationshipLabel: t(`HelperRelationship.${relationship}`),
+        invitationUrl: helperInvitationUrl(token, locale),
+      },
+      locale,
+    );
   } catch (err) {
     emailSent = false;
     console.error(
