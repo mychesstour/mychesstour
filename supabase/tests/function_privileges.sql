@@ -106,7 +106,9 @@ DECLARE
     'book_prize_return',
     'settle_prize_return',
     'record_manual_prize_return',
-    'list_prize_returns'
+    'list_prize_returns',
+    'claim_funding_reminder',
+    'cancel_unfunded_tournament'
   ];
   -- SECURITY DEFINER functions clients may call. Adding to this list is a
   -- security decision: the function must check the caller itself or expose

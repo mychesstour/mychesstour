@@ -977,14 +977,14 @@ isOneToOne: false
                   ]
                 },"tournaments": {
                   Row: {
-                    "beneficiary_accepted_at": string | null,"beneficiary_organization_id": string | null,"commission_rate": number | null,"created_at": string,"description": string | null,"end_date": string,"entry_fees": NonNullable<Json>,"format": NonNullable<Json>,"id": string,"is_fide_rated": boolean,"is_mcf_rated": boolean,"max_participants": number,"name": string,"organization_id": string | null,"prizes": Json | null,"published_at": string | null,"published_by": string | null,"registration_closed_at": string | null,"registration_deadline": string,"restrictions": Json | null,"slug": string | null,"start_date": string,"status": Database["public"]['Enums']["tournament_status"],"time_control": NonNullable<Json>,"timezone": string,"updated_at": string,"venue_address": string,"venue_country": string,"venue_name": string,"venue_state": string
+                    "beneficiary_accepted_at": string | null,"beneficiary_organization_id": string | null,"commission_rate": number | null,"created_at": string,"description": string | null,"end_date": string,"entry_fees": NonNullable<Json>,"format": NonNullable<Json>,"funding_reminder_sent_at": string | null,"id": string,"is_fide_rated": boolean,"is_mcf_rated": boolean,"max_participants": number,"name": string,"organization_id": string | null,"prizes": Json | null,"published_at": string | null,"published_by": string | null,"registration_closed_at": string | null,"registration_deadline": string,"restrictions": Json | null,"slug": string | null,"start_date": string,"status": Database["public"]['Enums']["tournament_status"],"time_control": NonNullable<Json>,"timezone": string,"updated_at": string,"venue_address": string,"venue_country": string,"venue_name": string,"venue_state": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "beneficiary_accepted_at"?: string | null,"beneficiary_organization_id"?: string | null,"commission_rate"?: number | null,"created_at"?: string,"description"?: string | null,"end_date": string,"entry_fees": NonNullable<Json>,"format": NonNullable<Json>,"id"?: string,"is_fide_rated"?: boolean,"is_mcf_rated"?: boolean,"max_participants": number,"name": string,"organization_id"?: string | null,"prizes"?: Json | null,"published_at"?: string | null,"published_by"?: string | null,"registration_closed_at"?: string | null,"registration_deadline": string,"restrictions"?: Json | null,"slug"?: string | null,"start_date": string,"status"?: Database["public"]['Enums']["tournament_status"],"time_control": NonNullable<Json>,"timezone"?: string,"updated_at"?: string,"venue_address": string,"venue_country"?: string,"venue_name": string,"venue_state": string
+                    "beneficiary_accepted_at"?: string | null,"beneficiary_organization_id"?: string | null,"commission_rate"?: number | null,"created_at"?: string,"description"?: string | null,"end_date": string,"entry_fees": NonNullable<Json>,"format": NonNullable<Json>,"funding_reminder_sent_at"?: string | null,"id"?: string,"is_fide_rated"?: boolean,"is_mcf_rated"?: boolean,"max_participants": number,"name": string,"organization_id"?: string | null,"prizes"?: Json | null,"published_at"?: string | null,"published_by"?: string | null,"registration_closed_at"?: string | null,"registration_deadline": string,"restrictions"?: Json | null,"slug"?: string | null,"start_date": string,"status"?: Database["public"]['Enums']["tournament_status"],"time_control": NonNullable<Json>,"timezone"?: string,"updated_at"?: string,"venue_address": string,"venue_country"?: string,"venue_name": string,"venue_state": string
                   }
                   Update: {
-                    "beneficiary_accepted_at"?: string | null,"beneficiary_organization_id"?: string | null,"commission_rate"?: number | null,"created_at"?: string,"description"?: string | null,"end_date"?: string,"entry_fees"?: NonNullable<Json>,"format"?: NonNullable<Json>,"id"?: string,"is_fide_rated"?: boolean,"is_mcf_rated"?: boolean,"max_participants"?: number,"name"?: string,"organization_id"?: string | null,"prizes"?: Json | null,"published_at"?: string | null,"published_by"?: string | null,"registration_closed_at"?: string | null,"registration_deadline"?: string,"restrictions"?: Json | null,"slug"?: string | null,"start_date"?: string,"status"?: Database["public"]['Enums']["tournament_status"],"time_control"?: NonNullable<Json>,"timezone"?: string,"updated_at"?: string,"venue_address"?: string,"venue_country"?: string,"venue_name"?: string,"venue_state"?: string
+                    "beneficiary_accepted_at"?: string | null,"beneficiary_organization_id"?: string | null,"commission_rate"?: number | null,"created_at"?: string,"description"?: string | null,"end_date"?: string,"entry_fees"?: NonNullable<Json>,"format"?: NonNullable<Json>,"funding_reminder_sent_at"?: string | null,"id"?: string,"is_fide_rated"?: boolean,"is_mcf_rated"?: boolean,"max_participants"?: number,"name"?: string,"organization_id"?: string | null,"prizes"?: Json | null,"published_at"?: string | null,"published_by"?: string | null,"registration_closed_at"?: string | null,"registration_deadline"?: string,"restrictions"?: Json | null,"slug"?: string | null,"start_date"?: string,"status"?: Database["public"]['Enums']["tournament_status"],"time_control"?: NonNullable<Json>,"timezone"?: string,"updated_at"?: string,"venue_address"?: string,"venue_country"?: string,"venue_name"?: string,"venue_state"?: string
                   }
                   Relationships: [
                     {
@@ -1186,8 +1186,14 @@ isOneToOne: false
         isOneToOne: true
         isSetofReturn: false
       } },
+"cancel_unfunded_tournament":
+{ Args: { "p_tournament_id": string }; Returns: boolean
+                           },
 "canonical_email":
 { Args: { "p_email": string }; Returns: string
+                           },
+"claim_funding_reminder":
+{ Args: { "p_tournament_id": string }; Returns: boolean
                            },
 "claim_guardianship_age_out_notices":
 { Args: { "p_grace_days": number,"p_notice_days": number }; Returns: {
@@ -1550,6 +1556,9 @@ isOneToOne: false
 { Args: { "p_tournament_id": string }; Returns: string
                            },
 "tournament_payout_block_reason":
+{ Args: { "p_tournament_id": string }; Returns: string
+                           },
+"tournament_start_instant":
 { Args: { "p_tournament_id": string }; Returns: string
                            },
 "tournaments_awaiting_winners":
