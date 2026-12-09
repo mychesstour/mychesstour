@@ -1,5 +1,6 @@
 "use client";
 
+import { useLocale, useTranslations } from "next-intl";
 import { useRouter } from "@/i18n/navigation";
 import { useState, useTransition } from "react";
 import { formatCalendarDate } from "@/lib/tournaments/datetime";
@@ -19,6 +20,8 @@ function NominationRow({
   nomination: PendingNomination;
 }) {
   const router = useRouter();
+  const t = useTranslations("OrgDashboard.nominations");
+  const locale = useLocale();
   const [isPending, startTransition] = useTransition();
   const [action, setAction] = useState<"accept" | "decline" | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -34,7 +37,7 @@ function NominationRow({
       );
       if (!res.ok) {
         const json = await res.json().catch(() => ({}));
-        setError(json.error?.message ?? `Failed to ${next} this nomination.`);
+        setError(json.error?.message ?? t(`${next}Failed`));
         return;
       }
       router.refresh();
@@ -48,8 +51,10 @@ function NominationRow({
           {n.tournament_name}
         </p>
         <p className="font-lato text-text-muted mt-0.5 text-xs">
-          Organized by {n.organizing_organization ?? "another organization"} ·
-          starts {formatCalendarDate(n.start_date)}
+          {t("organizedBy", {
+            org: n.organizing_organization ?? t("anotherOrg"),
+            date: formatCalendarDate(n.start_date, undefined, locale),
+          })}
         </p>
         {error && <p className="font-lato text-danger mt-1 text-xs">{error}</p>}
       </div>
@@ -60,7 +65,7 @@ function NominationRow({
           disabled={isPending}
           className="btn-secondary rounded-md disabled:opacity-50"
         >
-          {isPending && action === "decline" ? "Declining…" : "Decline"}
+          {isPending && action === "decline" ? t("declining") : t("decline")}
         </button>
         <button
           type="button"
@@ -68,7 +73,7 @@ function NominationRow({
           disabled={isPending}
           className="btn-primary rounded-md disabled:opacity-50"
         >
-          {isPending && action === "accept" ? "Accepting…" : "Accept"}
+          {isPending && action === "accept" ? t("accepting") : t("accept")}
         </button>
       </div>
     </div>
@@ -88,19 +93,15 @@ export default function PendingNominations({
   organizationId: string;
   nominations: PendingNomination[];
 }) {
+  const t = useTranslations("OrgDashboard.nominations");
   if (nominations.length === 0) return null;
 
   return (
     <section className="border-gold-dim bg-bg-raised mb-8 rounded-md border p-5">
       <h2 className="font-cinzel text-text-primary mb-2 text-base font-bold tracking-wide">
-        Payout nominations
+        {t("heading")}
       </h2>
-      <p className="font-lato text-text-secondary mb-4 text-sm">
-        These tournaments have nominated your organization to receive their
-        payout, to your verified bank account. Accept only if you expect the
-        money; decline and it stays with the organizer. Early payouts
-        aren&apos;t available for these tournaments.
-      </p>
+      <p className="font-lato text-text-secondary mb-4 text-sm">{t("intro")}</p>
       <div className="flex flex-col gap-4">
         {nominations.map((n) => (
           <NominationRow

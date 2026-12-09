@@ -1,8 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useLocale, useTranslations } from "next-intl";
+import type { Locale } from "@/i18n/locales";
 import { formatRinggit } from "@/services/payouts/format";
-import { prizeAwardStateLabel } from "@/services/prizes/problems";
+import {
+  prizeAwardState,
+  type PrizeAwardState,
+} from "@/services/prizes/problems";
 import type { PrizeAwardView } from "@/services/prizes/awards";
 import type { TournamentWinnerView } from "@/services/prizes/winners";
 import type { PrizesJson } from "@/lib/tournaments/prize-funding";
@@ -21,11 +26,11 @@ interface Participant {
   status: string;
 }
 
-const AWARD_CLASS: Record<string, string> = {
-  Paid: "text-success",
-  Failed: "text-danger",
-  Rejected: "text-danger",
-  Withdrawn: "text-text-muted",
+const AWARD_CLASS: Partial<Record<PrizeAwardState, string>> = {
+  paid: "text-success",
+  failed: "text-danger",
+  rejected: "text-danger",
+  withdrawn: "text-text-muted",
 };
 
 async function readJson(res: Response) {
@@ -34,7 +39,7 @@ async function readJson(res: Response) {
 
 type Loaded =
   | { winners: TournamentWinnerView[]; awards: PrizeAwardView[] }
-  | { error: string };
+  | { error: string | null; fallback: "loadFailed" | "loadNetwork" };
 
 async function fetchResults(
   base: string,
@@ -53,10 +58,8 @@ async function fetchResults(
     ]);
     if (!wRes.ok || (aRes && !aRes.ok)) {
       return {
-        error:
-          wJson?.error?.message ??
-          aJson?.error?.message ??
-          "Couldn't load the winners.",
+        error: wJson?.error?.message ?? aJson?.error?.message ?? null,
+        fallback: "loadFailed",
       };
     }
     return {
@@ -64,18 +67,25 @@ async function fetchResults(
       awards: aJson?.data?.awards ?? [],
     };
   } catch {
-    return { error: "A network error occurred while loading the winners." };
+    return { error: null, fallback: "loadNetwork" };
   }
 }
 
-function optionText(o: DeclaredPrizeOption, canEnterPrizeAwards: boolean) {
+function optionText(
+  o: DeclaredPrizeOption,
+  canEnterPrizeAwards: boolean,
+  t: ReturnType<typeof useTranslations<"OrgWinners">>,
+  locale: Locale,
+) {
   const label = prizeLabel(o.category, o.place);
+  const amount = formatRinggit(o.amount_cents, locale);
   if (o.awardedByPlatform) {
-    return `${label} (${formatRinggit(o.amount_cents)}, paid by MY Chess Tour${canEnterPrizeAwards ? "" : ", owner only"})`;
+    return t(canEnterPrizeAwards ? "optionPlatform" : "optionPlatformOwner", {
+      label,
+      amount,
+    });
   }
-  return o.amount_cents > 0
-    ? `${label} (${formatRinggit(o.amount_cents)})`
-    : label;
+  return o.amount_cents > 0 ? t("optionAmount", { label, amount }) : label;
 }
 
 export default function WinnersPanel({
@@ -93,6 +103,8 @@ export default function WinnersPanel({
   results: Exclude<ResultsWindow, { state: "not_finished" }>;
   canEnterPrizeAwards: boolean;
 }) {
+  const t = useTranslations("OrgWinners");
+  const locale = useLocale() as Locale;
   const base = `/api/v1/organizations/${orgId}/tournaments/${tournamentId}`;
   const options = declaredPrizeOptions(prizes);
   const withAwards = options.some((o) => o.awardedByPlatform);
@@ -102,7 +114,10 @@ export default function WinnersPanel({
   const [winners, setWinners] = useState<TournamentWinnerView[]>([]);
   const [awards, setAwards] = useState<PrizeAwardView[]>([]);
   const [loaded, setLoaded] = useState(false);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<{
+    error: string | null;
+    fallback: "loadFailed" | "loadNetwork";
+  } | null>(null);
   const [version, setVersion] = useState(0);
   const reload = () => setVersion((v) => v + 1);
 
@@ -111,7 +126,7 @@ export default function WinnersPanel({
     fetchResults(base, withAwards).then((result) => {
       if (cancelled) return;
       if ("error" in result) {
-        setLoadError(result.error);
+        setLoadError(result);
         return;
       }
       setLoadError(null);
@@ -155,16 +170,14 @@ export default function WinnersPanel({
     setError(null);
     setMessage(null);
     if (!winnerId || !chosen) {
-      setError("Choose the prize and the winner.");
+      setError(t("chooseBoth"));
       return;
     }
     let cents = 0;
     if (chosen.awardedByPlatform) {
       cents = Math.round(Number(amount.trim()) * 100);
       if (!Number.isSafeInteger(cents) || cents <= 0) {
-        setError(
-          "Enter the amount in ringgit. Split a tied prize by entering each share.",
-        );
+        setError(t("enterAmount"));
         return;
       }
     }
@@ -183,20 +196,18 @@ export default function WinnersPanel({
             place: chosen.place,
           });
       if (!res.ok) {
-        setError(json?.error?.message ?? "Couldn't enter the winner.");
+        setError(json?.error?.message ?? t("enterFailed"));
         return;
       }
       setMessage(
-        chosen.awardedByPlatform
-          ? "Entered. MY Chess Tour will check it against the results and send the prize."
-          : "Entered.",
+        chosen.awardedByPlatform ? t("enteredPlatform") : t("entered"),
       );
       setWinnerId("");
       setChosenKey("");
       setAmount("");
       reload();
     } catch {
-      setError("A network error occurred. Please try again.");
+      setError(t("network"));
     } finally {
       setBusy(false);
     }
@@ -222,7 +233,7 @@ export default function WinnersPanel({
       }
       reload();
     } catch {
-      setError("A network error occurred. Please try again.");
+      setError(t("network"));
     } finally {
       setActingId(null);
     }
@@ -239,18 +250,21 @@ export default function WinnersPanel({
   return (
     <div className="mb-8" id="winners">
       <h2 className="font-cinzel text-text-primary mb-1 text-base font-bold tracking-wide">
-        Winners
+        {t("heading")}
       </h2>
       <p className="font-lato text-text-muted mb-3 text-xs">
         {results.state === "open"
-          ? `Enter each winner from the arbiter's final results. Ties are fine: enter every player who shares a prize. You can remove a wrong entry and enter the right player until ${formatCalendarDate(results.finalAfter)}, when the results become final.`
-          : "The results are final. Contact support if one of them is wrong."}
-        {withAwards &&
-          " A prize MY Chess Tour pays is checked against the results before the money is sent, and can be withdrawn while it awaits review."}
+          ? t("open", {
+              date: formatCalendarDate(results.finalAfter, undefined, locale),
+            })
+          : t("final")}
+        {withAwards && ` ${t("platformCheck")}`}
       </p>
 
       {loadError && (
-        <p className="font-lato text-danger mb-3 text-sm">{loadError}</p>
+        <p className="font-lato text-danger mb-3 text-sm">
+          {loadError.error ?? t(loadError.fallback)}
+        </p>
       )}
 
       <div className="card flex flex-col gap-3 px-5 py-4">
@@ -258,30 +272,30 @@ export default function WinnersPanel({
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
             <select
               className="input text-sm"
-              aria-label="Prize"
+              aria-label={t("prize")}
               value={chosenKey}
               onChange={(e) => choosePrize(e.target.value)}
               disabled={busy}
             >
-              <option value="">Prize…</option>
+              <option value="">{t("prizePlaceholder")}</option>
               {options.map((o) => (
                 <option
                   key={o.key}
                   value={o.key}
                   disabled={o.awardedByPlatform && !canEnterPrizeAwards}
                 >
-                  {optionText(o, canEnterPrizeAwards)}
+                  {optionText(o, canEnterPrizeAwards, t, locale)}
                 </option>
               ))}
             </select>
             <select
               className="input text-sm"
-              aria-label="Winner"
+              aria-label={t("winner")}
               value={winnerId}
               onChange={(e) => setWinnerId(e.target.value)}
               disabled={busy}
             >
-              <option value="">Winner…</option>
+              <option value="">{t("winnerPlaceholder")}</option>
               {players.map((p) => (
                 <option key={p.user_id} value={p.user_id}>
                   {p.name}
@@ -292,8 +306,8 @@ export default function WinnersPanel({
               <input
                 className="input text-sm"
                 inputMode="decimal"
-                placeholder="Amount (RM)"
-                aria-label="Award amount in ringgit"
+                placeholder={t("amountPlaceholder")}
+                aria-label={t("amountAria")}
                 value={amount}
                 onChange={(e) => setAmount(e.target.value)}
                 disabled={busy}
@@ -305,7 +319,7 @@ export default function WinnersPanel({
               onClick={enterWinner}
               disabled={busy}
             >
-              {busy ? "Entering…" : "Enter winner"}
+              {busy ? t("entering") : t("enter")}
             </button>
           </div>
         )}
@@ -313,9 +327,7 @@ export default function WinnersPanel({
         {message && <p className="font-lato text-success text-xs">{message}</p>}
 
         {loaded && rows.length === 0 && (
-          <p className="font-lato text-text-muted text-xs">
-            No winners entered yet.
-          </p>
+          <p className="font-lato text-text-muted text-xs">{t("none")}</p>
         )}
         {rows.length > 0 && (
           <ul className="flex flex-col gap-3">
@@ -340,20 +352,23 @@ export default function WinnersPanel({
                               w.id,
                               `${base}/winners/${w.id}`,
                               "DELETE",
-                              "Removed. You can enter the right player above.",
-                              "Couldn't remove the winner.",
+                              t("removed"),
+                              t("removeFailed"),
                             )
                           }
                           disabled={actingId !== null}
-                          aria-label={`Remove ${w.winner_name} as a winner of ${prizeLabel(option.category, option.place)}`}
+                          aria-label={t("removeAria", {
+                            name: w.winner_name,
+                            prize: prizeLabel(option.category, option.place),
+                          })}
                         >
-                          {actingId === w.id ? "Removing…" : "Remove"}
+                          {actingId === w.id ? t("removing") : t("remove")}
                         </button>
                       )}
                     </li>
                   ))}
                   {as.map((a) => {
-                    const state = prizeAwardStateLabel(a);
+                    const state = prizeAwardState(a);
                     const withdrawable =
                       a.approval === "pending" && !a.withdrawn_at;
                     return (
@@ -362,12 +377,13 @@ export default function WinnersPanel({
                         className="font-lato flex flex-wrap items-center justify-between gap-2 text-sm"
                       >
                         <span className="text-text-body">
-                          {a.winner_name} · {formatRinggit(a.amount_cents)}
+                          {a.winner_name} ·{" "}
+                          {formatRinggit(a.amount_cents, locale)}
                         </span>
                         <span
                           className={`text-xs ${AWARD_CLASS[state] ?? "text-text-muted"}`}
                         >
-                          {state}
+                          {t(`awardState.${state}`)}
                           {a.approval === "rejected" &&
                             !a.withdrawn_at &&
                             a.rejection_reason &&
@@ -376,8 +392,8 @@ export default function WinnersPanel({
                             a.status === "pending" &&
                             !a.winner_bank_status &&
                             (a.payee_reason === "guardian_of_minor"
-                              ? " — waiting for the guardian's bank details"
-                              : " — waiting for the winner's bank details")}
+                              ? t("awaitingGuardianBank")
+                              : t("awaitingWinnerBank"))}
                           {withdrawable && canEnterPrizeAwards && (
                             <button
                               type="button"
@@ -387,14 +403,18 @@ export default function WinnersPanel({
                                   a.id,
                                   `${base}/prize-awards/${a.id}/withdraw`,
                                   "POST",
-                                  "Withdrawn. You can enter the corrected winner for that prize above.",
-                                  "Couldn't withdraw the award.",
+                                  t("withdrawn"),
+                                  t("withdrawFailed"),
                                 )
                               }
                               disabled={actingId !== null}
-                              aria-label={`Withdraw the award to ${a.winner_name}`}
+                              aria-label={t("withdrawAria", {
+                                name: a.winner_name,
+                              })}
                             >
-                              {actingId === a.id ? "Withdrawing…" : "Withdraw"}
+                              {actingId === a.id
+                                ? t("withdrawing")
+                                : t("withdraw")}
                             </button>
                           )}
                         </span>

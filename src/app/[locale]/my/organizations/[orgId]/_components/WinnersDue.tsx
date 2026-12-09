@@ -1,3 +1,4 @@
+import { useLocale, useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
 import { formatCalendarDate } from "@/lib/tournaments/datetime";
 
@@ -15,38 +16,37 @@ export default function WinnersDue({
   organizationId: string;
   tournaments: WinnersDueTournament[];
 }) {
+  const t = useTranslations("OrgDashboard.winners");
+  const locale = useLocale();
   if (tournaments.length === 0) return null;
 
   return (
     <section className="border-gold-dim bg-bg-raised mb-8 rounded-md border p-5">
       <h2 className="font-cinzel text-text-primary mb-2 text-base font-bold tracking-wide">
-        Winners to enter
+        {t("heading")}
       </h2>
-      <p className="font-lato text-text-secondary mb-4 text-sm">
-        These tournaments have finished, but their winners haven&apos;t been
-        entered yet.
-      </p>
+      <p className="font-lato text-text-secondary mb-4 text-sm">{t("intro")}</p>
       <ul className="flex flex-col gap-3">
-        {tournaments.map((t) => (
+        {tournaments.map((due) => (
           <li
-            key={t.tournament_id}
+            key={due.tournament_id}
             className="flex flex-wrap items-center justify-between gap-3"
           >
             <div className="min-w-0">
               <p className="font-lato text-text-primary text-sm font-semibold">
-                Enter the winners of {t.name}
+                {t("enterFor", { name: due.name })}
               </p>
               <p className="font-lato text-text-muted mt-0.5 text-xs">
-                Finished {formatCalendarDate(t.end_date)}
-                {t.platform_prizes &&
-                  " · the prize money is waiting for these entries"}
+                {t(due.platform_prizes ? "finishedWaiting" : "finished", {
+                  date: formatCalendarDate(due.end_date, undefined, locale),
+                })}
               </p>
             </div>
             <Link
-              href={`/my/organizations/${organizationId}/tournaments/${t.tournament_id}#winners`}
+              href={`/my/organizations/${organizationId}/tournaments/${due.tournament_id}#winners`}
               className="btn-primary shrink-0 rounded-md"
             >
-              Enter Winners
+              {t("enter")}
             </Link>
           </li>
         ))}

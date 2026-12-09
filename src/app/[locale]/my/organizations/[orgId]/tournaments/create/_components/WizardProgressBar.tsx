@@ -1,8 +1,10 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { WIZARD_STEPS, useTournamentWizard } from "./TournamentWizardContext";
 
 export default function WizardProgressBar() {
+  const t = useTranslations("Wizard.steps");
   const { currentStepIndex, completedSteps, goToStep } = useTournamentWizard();
 
   return (
@@ -60,7 +62,7 @@ export default function WizardProgressBar() {
                     : "text-text-disabled"
               }`}
             >
-              {step.label}
+              {t(step.id)}
             </span>
           </div>
         );

@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useRouter } from "@/i18n/navigation";
 import { useState } from "react";
 import { WIZARD_STEPS, useTournamentWizard } from "./TournamentWizardContext";
@@ -9,7 +10,7 @@ import { toPersistedRestrictions } from "./restrictions";
 import { toPersistedEntryFees } from "./entryFees";
 import { toInstantInTimeZone } from "@/lib/tournaments/datetime";
 import { timeZoneForRegion } from "@/lib/tournaments/venues";
-import { lockReason, lockedFields } from "@/lib/tournaments/edit-policy";
+import { lockedFields } from "@/lib/tournaments/edit-policy";
 import BasicInfoStep from "./steps/BasicInfoStep";
 import FormatStep from "./steps/FormatStep";
 import FeesStep from "./steps/FeesStep";
@@ -43,12 +44,13 @@ interface WizardShellProps {
 export default function WizardShell({
   orgId,
   orgName,
-  title = "Create Tournament",
+  title,
   redirectPath,
   mode = "create",
   status,
 }: WizardShellProps) {
   const router = useRouter();
+  const t = useTranslations("Wizard");
   const {
     currentStepIndex,
     goBack,
@@ -84,7 +86,13 @@ export default function WizardShell({
   // Shown on every step while anything is locked, so a disabled field is
   // never a mystery.
   const editLockReason =
-    lockedFields(editStage).length > 0 ? lockReason(editStage) : null;
+    lockedFields(editStage).length > 0 &&
+    (editStage === "paid" ||
+      editStage === "ongoing" ||
+      editStage === "completed" ||
+      editStage === "cancelled")
+      ? t(`lockReason.${editStage}`)
+      : null;
 
   function buildDraftBody(): Record<string, unknown> {
     // Everything dated in the wizard is dated at the venue, so the venue's
@@ -236,10 +244,7 @@ export default function WizardShell({
       if (!res.ok) {
         return {
           ok: false,
-          message: await errorMessageFrom(
-            res,
-            "Failed to save your changes. Please try again.",
-          ),
+          message: await errorMessageFrom(res, t("saveChangesFailed")),
         };
       }
       return { ok: true, id: tournamentId };
@@ -254,10 +259,7 @@ export default function WizardShell({
     if (!res.ok) {
       return {
         ok: false,
-        message: await errorMessageFrom(
-          res,
-          "Failed to save this tournament. Please try again.",
-        ),
+        message: await errorMessageFrom(res, t("saveFailed")),
       };
     }
     const json = (await res.json()) as { data: { id: string } };
@@ -289,10 +291,7 @@ export default function WizardShell({
     if (!res.ok) {
       return {
         ok: false,
-        message: await errorMessageFrom(
-          res,
-          "Your tournament was saved, but the payout nomination failed.",
-        ),
+        message: await errorMessageFrom(res, t("nominationFailed")),
       };
     }
     setPayoutData((prev) => ({
@@ -333,10 +332,7 @@ export default function WizardShell({
     if (!res.ok) {
       return {
         ok: false,
-        message: await errorMessageFrom(
-          res,
-          "Your tournament was saved, but the sponsors' email addresses weren't.",
-        ),
+        message: await errorMessageFrom(res, t("fundersFailed")),
       };
     }
     return { ok: true, id };
@@ -397,9 +393,7 @@ export default function WizardShell({
         { method: "POST" },
       );
       if (!res.ok) {
-        setFormError(
-          await errorMessageFrom(res, "Failed to publish tournament."),
-        );
+        setFormError(await errorMessageFrom(res, t("publishFailed")));
         return;
       }
       clearWizardStorage();
@@ -428,7 +422,7 @@ export default function WizardShell({
           {orgName}
         </p>
         <h1 className="font-cinzel text-text-primary text-xl font-bold tracking-wide">
-          {title}
+          {title ?? t("createTitle")}
         </h1>
       </div>
 
@@ -466,7 +460,7 @@ export default function WizardShell({
               onClick={goBack}
               aria-hidden={isFirstStep}
             >
-              ← Back
+              {t("back")}
             </button>
 
             {/* Only when editing: a new tournament's wizard is meant to
@@ -478,7 +472,7 @@ export default function WizardShell({
                 onClick={handleCancel}
                 disabled={isSaving || isPublishing}
               >
-                Cancel
+                {t("cancel")}
               </button>
             )}
           </div>
@@ -496,10 +490,10 @@ export default function WizardShell({
                 disabled={isSaving}
               >
                 {isSaving
-                  ? "Saving…"
+                  ? t("saving")
                   : canPublish
-                    ? "Save Draft"
-                    : "Save Changes"}
+                    ? t("saveDraft")
+                    : t("saveChanges")}
               </button>
             )}
 
@@ -514,7 +508,7 @@ export default function WizardShell({
                 onClick={handleSaveDraft}
                 disabled={isSaving}
               >
-                {isSaving ? "Saving…" : "Save Changes"}
+                {isSaving ? t("saving") : t("saveChanges")}
               </button>
             ) : isLastStep ? (
               <button
@@ -527,7 +521,7 @@ export default function WizardShell({
                 onClick={handlePublish}
                 disabled={isPublishing || isSaving}
               >
-                {isPublishing ? "Publishing…" : "Publish"}
+                {isPublishing ? t("publishing") : t("publish")}
               </button>
             ) : (
               <button
@@ -539,7 +533,7 @@ export default function WizardShell({
                 }}
                 onClick={handleNext}
               >
-                Next →
+                {t("next")}
               </button>
             )}
           </div>

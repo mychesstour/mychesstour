@@ -1,6 +1,8 @@
 "use client";
 
+import { useLocale, useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
+import { intlLocale } from "@/i18n/locales";
 import type { OrgApplication, ApprovalStatus } from "../types";
 
 interface Props {
@@ -8,22 +10,16 @@ interface Props {
 }
 
 function StatusBadge({ status }: { status: ApprovalStatus }) {
-  const config: Record<ApprovalStatus, { label: string; className: string }> = {
-    pending: {
-      label: "Under Review",
-      className: "bg-warning/15 text-warning border border-warning/20",
-    },
-    approved: {
-      label: "Approved",
-      className: "bg-success/10 text-success border border-success/20",
-    },
-    rejected: {
-      label: "Rejected",
-      className: "bg-danger/15 text-danger border border-danger/20",
-    },
+  const t = useTranslations("OrgApplications.status");
+  const config: Record<ApprovalStatus, string> = {
+    pending: "bg-warning/15 text-warning border border-warning/20",
+    approved: "bg-success/10 text-success border border-success/20",
+    rejected: "bg-danger/15 text-danger border border-danger/20",
   };
 
-  const { label, className } = config[status] ?? config.pending;
+  const known = status in config ? status : "pending";
+  const label = t(known);
+  const className = config[known];
 
   return (
     <span
@@ -39,9 +35,11 @@ function ApplicationCardContent({
 }: {
   application: OrgApplication;
 }) {
+  const t = useTranslations("OrgApplications");
+  const locale = intlLocale(useLocale());
   const submittedDate = new Date(application.created_at);
   const month = submittedDate
-    .toLocaleString("en-MY", { month: "short" })
+    .toLocaleString(locale, { month: "short" })
     .toUpperCase();
   const day = submittedDate.getDate();
 
@@ -69,9 +67,14 @@ function ApplicationCardContent({
         ) : (
           <p className="font-lato text-text-muted mt-0.5 text-xs">
             {application.approval_status === "pending"
-              ? "Typically reviewed within 1–2 business days"
+              ? t("reviewTime")
               : application.reviewed_at
-                ? `Reviewed on ${new Date(application.reviewed_at).toLocaleDateString("en-MY", { day: "numeric", month: "short", year: "numeric" })}`
+                ? t("reviewedOn", {
+                    date: new Date(application.reviewed_at).toLocaleDateString(
+                      locale,
+                      { day: "numeric", month: "short", year: "numeric" },
+                    ),
+                  })
                 : ""}
           </p>
         )}
@@ -84,6 +87,7 @@ function ApplicationCardContent({
 }
 
 function ApplicationCard({ application }: { application: OrgApplication }) {
+  const t = useTranslations("OrgApplications");
   if (application.approval_status === "approved") {
     return (
       <Link
@@ -106,7 +110,7 @@ function ApplicationCard({ application }: { application: OrgApplication }) {
           href={`/my/organizations/applications/${application.id}/amend`}
           className="btn-secondary self-end px-4 py-2 text-xs"
         >
-          Amend &amp; Resubmit
+          {t("amend")}
         </Link>
       </div>
     );
@@ -120,41 +124,41 @@ function ApplicationCard({ application }: { application: OrgApplication }) {
 }
 
 function EmptyState() {
+  const t = useTranslations("OrgApplications");
   return (
     <div className="px-5 py-16 text-center">
       <div className="mb-4 text-4xl opacity-20">♟</div>
       <p className="font-lato text-text-muted text-sm leading-relaxed">
-        You haven&apos;t applied to become an organizer yet.
+        {t("empty")}
       </p>
       <Link
         href="/organizations/apply"
         className="btn-secondary mt-4 inline-block px-5 py-2 text-xs"
       >
-        Apply as Organizer
+        {t("apply")}
       </Link>
     </div>
   );
 }
 
 export default function ApplicationsClient({ applications }: Props) {
+  const t = useTranslations("OrgApplications");
   return (
     <div className="mx-auto max-w-3xl px-6 py-8">
       <div className="mb-1 flex items-center justify-between">
         <h1 className="font-cinzel text-text-primary text-2xl font-bold tracking-wide">
-          My Organizations
+          {t("heading")}
         </h1>
         {applications.length > 0 && (
           <Link
             href="/organizations/apply"
             className="btn-secondary px-4 py-2 text-xs"
           >
-            New Application
+            {t("newApplication")}
           </Link>
         )}
       </div>
-      <p className="font-lato text-text-muted mb-6 text-sm">
-        Track your organizer applications and their review status.
-      </p>
+      <p className="font-lato text-text-muted mb-6 text-sm">{t("intro")}</p>
 
       {applications.length === 0 ? (
         <EmptyState />

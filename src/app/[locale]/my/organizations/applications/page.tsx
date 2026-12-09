@@ -1,16 +1,17 @@
 import { redirect } from "next/navigation";
 import { localePath } from "@/i18n/server";
 import type { Metadata } from "next";
+import { getTranslations } from "next-intl/server";
 import NavBar from "@/components/NavBar";
 import { getAuthClaims } from "@/services/supabase/permission";
 import { supabaseAdmin } from "@/services/supabase/admin";
 import ApplicationsClient from "./_components/ApplicationsClient";
 import type { OrgApplication } from "./types";
 
-export const metadata: Metadata = {
-  title: "My Organizations",
-  description: "Track your organizer applications and their review status.",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("OrgApplications");
+  return { title: t("metaTitle"), description: t("metaDescription") };
+}
 
 export default async function MyOrganizationsPage() {
   const claims = await getAuthClaims();

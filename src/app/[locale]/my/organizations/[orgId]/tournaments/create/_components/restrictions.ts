@@ -23,14 +23,6 @@ export const RESTRICTION_KINDS: RestrictionKind[] = [
   "nationality",
 ];
 
-export const RESTRICTION_LABELS: Record<RestrictionKind, string> = {
-  max_age: "Max Age",
-  max_rating: "Max Rating",
-  min_rating: "Min Rating",
-  gender: "Gender",
-  nationality: "Nationality",
-};
-
 function toNumberOrNull(value: string): number | null {
   if (value.trim() === "") return null;
   const n = Number(value);

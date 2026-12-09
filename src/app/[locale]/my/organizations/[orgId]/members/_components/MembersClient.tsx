@@ -1,8 +1,24 @@
 "use client";
 
+import { useLocale, useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
 import { useState, type FormEvent } from "react";
+import { intlLocale } from "@/i18n/locales";
 import { ROLE_CONFIG, getRoleConfig, type Role } from "@/lib/auth/roles";
+
+type SendInviteResult =
+  | { ok: true; data: InviteResponse }
+  | { ok: false; message: string | null };
+
+const SHORT_DATE: Intl.DateTimeFormatOptions = {
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+};
+
+function knownRole(role: string): Role {
+  return role in ROLE_CONFIG ? (role as Role) : "member";
+}
 
 interface Member {
   user_id: string;
@@ -49,7 +65,7 @@ async function sendInvite(
   orgId: string,
   email: string,
   role: string,
-): Promise<{ ok: true; data: InviteResponse } | { ok: false; message: string }> {
+): Promise<SendInviteResult> {
   try {
     const res = await fetch(`/api/v1/organizations/${orgId}/members/invite`, {
       method: "POST",
@@ -58,11 +74,11 @@ async function sendInvite(
     });
     const json = await res.json();
     if (!res.ok) {
-      return { ok: false, message: json.error?.message ?? "Failed to send invitation" };
+      return { ok: false, message: json.error?.message ?? null };
     }
     return { ok: true, data: json.data };
   } catch {
-    return { ok: false, message: "An unexpected error occurred. Please try again." };
+    return { ok: false, message: null };
   }
 }
 
@@ -88,21 +104,22 @@ function PendingInvitationRow({
   onResend: (invitation: PendingInvitation) => Promise<string | null>;
   onRevoke: (invitation: PendingInvitation) => Promise<string | null>;
 }) {
+  const t = useTranslations("OrgMembers");
+  const locale = intlLocale(useLocale());
   const [busy, setBusy] = useState<"resend" | "revoke" | null>(null);
   const [message, setMessage] = useState<{ text: string; error: boolean } | null>(
     null,
   );
   const roleConfig = getRoleConfig(invitation.role);
-  const invitedDate = new Date(invitation.invited_at).toLocaleDateString("en-MY", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  });
+  const invitedDate = new Date(invitation.invited_at).toLocaleDateString(
+    locale,
+    SHORT_DATE,
+  );
   const expiry = invitation.expired
-    ? "Expired"
+    ? t("expired")
     : invitation.days_left <= 1
-      ? "Expires within a day"
-      : `Expires in ${invitation.days_left} days`;
+      ? t("expiresSoon")
+      : t("expiresIn", { days: invitation.days_left });
 
   async function run(action: "resend" | "revoke") {
     setBusy(action);
@@ -123,12 +140,14 @@ function PendingInvitationRow({
           <span
             className={`font-cinzel rounded px-1.5 py-0.5 text-xs font-bold tracking-widest uppercase ${roleConfig.className}`}
           >
-            {roleConfig.label}
+            {t(`roles.${knownRole(invitation.role)}`)}
           </span>
         </div>
         <p className="font-lato text-text-disabled mt-0.5 text-xs">
-          Invited {invitedDate}
-          {invitation.invited_by ? ` by ${invitation.invited_by}` : ""} ·{" "}
+          {invitation.invited_by
+            ? t("invitedBy", { date: invitedDate, name: invitation.invited_by })
+            : t("invited", { date: invitedDate })}{" "}
+          ·{" "}
           <span className={invitation.expired ? "text-amber-400" : undefined}>
             {expiry}
           </span>
@@ -149,7 +168,7 @@ function PendingInvitationRow({
           disabled={busy !== null}
           className="font-lato border-border text-text-secondary hover:border-gold-dim hover:text-gold-bright rounded-md border px-2 py-1 text-xs transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-40"
         >
-          {busy === "resend" ? "Sending…" : "Send again"}
+          {busy === "resend" ? t("sending") : t("sendAgain")}
         </button>
         <button
           type="button"
@@ -157,7 +176,7 @@ function PendingInvitationRow({
           disabled={busy !== null}
           className="font-lato rounded-md border border-red-900/40 px-2 py-1 text-xs text-red-400 transition-colors duration-150 hover:border-red-400/60 hover:text-red-300 disabled:cursor-not-allowed disabled:opacity-40"
         >
-          {busy === "revoke" ? "Revoking…" : "Revoke"}
+          {busy === "revoke" ? t("revoking") : t("revoke")}
         </button>
       </div>
     </div>
@@ -177,6 +196,8 @@ function MemberCard({
   onRoleChange: (userId: string, newRole: "admin" | "member") => Promise<void>;
   onRemove: (userId: string) => void;
 }) {
+  const t = useTranslations("OrgMembers");
+  const locale = intlLocale(useLocale());
   const [roleLoading, setRoleLoading] = useState(false);
   const [roleError, setRoleError] = useState<string | null>(null);
 
@@ -188,11 +209,10 @@ function MemberCard({
     member.email[0]?.toUpperCase() ||
     "?";
 
-  const joinedDate = new Date(member.joined_at).toLocaleDateString("en-MY", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  });
+  const joinedDate = new Date(member.joined_at).toLocaleDateString(
+    locale,
+    SHORT_DATE,
+  );
 
   const roleConfig = getRoleConfig(member.role);
 
@@ -204,7 +224,9 @@ function MemberCard({
       await onRoleChange(member.user_id, newRole);
     } catch (err) {
       setRoleError(
-        err instanceof Error ? err.message : "Failed to update role",
+        err instanceof Error && err.message
+          ? err.message
+          : t("updateRoleFailed"),
       );
     } finally {
       setRoleLoading(false);
@@ -224,7 +246,7 @@ function MemberCard({
           </span>
           {isCurrentUser && (
             <span className="font-cinzel bg-bg-raised text-text-muted border-border rounded border px-1.5 py-0.5 text-xs font-bold tracking-widest uppercase">
-              You
+              {t("you")}
             </span>
           )}
         </div>
@@ -232,7 +254,7 @@ function MemberCard({
           {member.email}
         </p>
         <p className="font-lato text-text-disabled mt-0.5 text-xs">
-          Joined {joinedDate}
+          {t("joined", { date: joinedDate })}
         </p>
         {roleError && (
           <p className="font-lato mt-1 text-xs text-red-400">{roleError}</p>
@@ -249,22 +271,22 @@ function MemberCard({
             disabled={roleLoading}
             className="border-border bg-bg-base font-cinzel text-text-secondary focus:border-gold-dim rounded-md border px-2 py-1 text-xs font-bold tracking-widest uppercase focus:outline-none disabled:opacity-50"
           >
-            <option value="admin">Admin</option>
-            <option value="member">Member</option>
+            <option value="admin">{t("roles.admin")}</option>
+            <option value="member">{t("roles.member")}</option>
           </select>
           <button
             onClick={() => onRemove(member.user_id)}
             disabled={roleLoading}
             className="font-lato rounded-md border border-red-900/40 px-2 py-1 text-xs text-red-400 transition-colors duration-150 hover:border-red-400/60 hover:text-red-300 disabled:cursor-not-allowed disabled:opacity-40"
           >
-            Remove
+            {t("remove")}
           </button>
         </div>
       ) : (
         <span
           className={`font-cinzel rounded-md px-2.5 py-1 text-xs font-bold tracking-widest whitespace-nowrap uppercase ${roleConfig.className}`}
         >
-          {roleConfig.label}
+          {t(`roles.${knownRole(member.role)}`)}
         </span>
       )}
     </div>
@@ -278,6 +300,7 @@ function InviteBar({
   orgId: string;
   onInvited: (data: InviteResponse) => void;
 }) {
+  const t = useTranslations("OrgMembers");
   const [email, setEmail] = useState("");
   const [role, setRole] = useState<"admin" | "member">("member");
   const [loading, setLoading] = useState(false);
@@ -294,21 +317,17 @@ function InviteBar({
 
     const result = await sendInvite(orgId, email, role);
     if (!result.ok) {
-      setError(result.message);
+      setError(result.message ?? t("sendFailed"));
     } else {
       const { data } = result;
       onInvited(data);
       // The invitation stands either way; email_sent says whether it reached
       // them. Send again on the pending list tries the email again.
       if (data.email_sent === false) {
-        setWarningMsg(
-          `Invitation saved for ${data.email}, but the email couldn't be sent. Check the address, then use Send again on the invitation below.`,
-        );
+        setWarningMsg(t("savedNotSent", { email: data.email }));
       } else {
         setSuccessMsg(
-          data.resent
-            ? `Invitation re-sent to ${data.email}`
-            : `Invitation sent to ${data.email}`,
+          t(data.resent ? "resent" : "sent", { email: data.email }),
         );
       }
       setEmail("");
@@ -320,7 +339,7 @@ function InviteBar({
   return (
     <div className="bg-bg-raised border-border mb-6 rounded-lg border px-5 py-4">
       <p className="font-cinzel text-gold-muted mb-3 text-xs font-bold tracking-widest uppercase">
-        Invite Member
+        {t("inviteMember")}
       </p>
       <form
         onSubmit={handleSubmit}
@@ -331,7 +350,7 @@ function InviteBar({
             htmlFor="invite-email"
             className="font-lato text-text-muted mb-1 block text-xs"
           >
-            Email address
+            {t("emailAddress")}
           </label>
           <input
             id="invite-email"
@@ -350,7 +369,7 @@ function InviteBar({
             htmlFor="invite-role"
             className="font-lato text-text-muted mb-1 block text-xs"
           >
-            Role
+            {t("role")}
           </label>
           <select
             id="invite-role"
@@ -359,8 +378,8 @@ function InviteBar({
             disabled={loading}
             className="border-border bg-bg-base font-lato text-text-primary focus:border-gold-dim w-full rounded-md border px-3 py-2 text-sm focus:outline-none disabled:opacity-50"
           >
-            <option value="admin">Admin</option>
-            <option value="member">Member</option>
+            <option value="admin">{t("roles.admin")}</option>
+            <option value="member">{t("roles.member")}</option>
           </select>
         </div>
 
@@ -369,7 +388,7 @@ function InviteBar({
           disabled={loading || !email.trim()}
           className="font-cinzel bg-gold-ghost border-gold-dim text-gold-bright hover:bg-gold-dim hover:text-bg-base rounded-md border px-4 py-2 text-xs font-bold tracking-widest whitespace-nowrap uppercase transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-40"
         >
-          {loading ? "Sending…" : "Send Invite"}
+          {loading ? t("sending") : t("sendInvite")}
         </button>
       </form>
 
@@ -393,6 +412,7 @@ export default function MembersClient({
   invitations = [],
   currentUserId,
 }: Props) {
+  const t = useTranslations("OrgMembers");
   const [memberList, setMemberList] = useState<Member[]>(members);
   const [invitationList, setInvitationList] =
     useState<PendingInvitation[]>(invitations);
@@ -416,9 +436,9 @@ export default function MembersClient({
 
   async function handleResend(invitation: PendingInvitation): Promise<string | null> {
     const result = await sendInvite(orgId, invitation.email, invitation.role);
-    if (!result.ok) return result.message;
+    if (!result.ok) return result.message ?? t("sendFailed");
     upsertInvitation(result.data);
-    return result.data.email_sent ? null : "The invitation email couldn't be sent. Check the address, then try again.";
+    return result.data.email_sent ? null : t("resendFailed");
   }
 
   async function handleRevoke(invitation: PendingInvitation): Promise<string | null> {
@@ -429,12 +449,12 @@ export default function MembersClient({
       );
       if (!res.ok) {
         const json = await res.json().catch(() => ({}));
-        return json.error?.message ?? "Failed to revoke invitation";
+        return json.error?.message ?? t("revokeFailed");
       }
       setInvitationList((prev) => prev.filter((i) => i.id !== invitation.id));
       return null;
     } catch {
-      return "An unexpected error occurred. Please try again.";
+      return t("unexpected");
     }
   }
 
@@ -450,7 +470,7 @@ export default function MembersClient({
 
     const json = await res.json();
     if (!res.ok) {
-      throw new Error(json.error?.message ?? "Failed to update role");
+      throw new Error(json.error?.message ?? t("updateRoleFailed"));
     }
 
     setMemberList((prev) =>
@@ -463,9 +483,9 @@ export default function MembersClient({
     const name = member
       ? [member.first_name, member.last_name].filter(Boolean).join(" ") ||
         member.email
-      : "this member";
+      : t("thisMember");
 
-    if (!confirm(`Remove ${name} from the organization?`)) return;
+    if (!confirm(t("confirmRemove", { name }))) return;
 
     setRemoveError(null);
     fetch(`/api/v1/organizations/${orgId}/members/${userId}`, {
@@ -477,11 +497,11 @@ export default function MembersClient({
           return;
         }
         return res.json().then((j: { error?: { message?: string } }) => {
-          setRemoveError(j.error?.message ?? "Failed to remove member");
+          setRemoveError(j.error?.message ?? t("removeFailed"));
         });
       })
       .catch(() => {
-        setRemoveError("An unexpected error occurred. Please try again.");
+        setRemoveError(t("unexpected"));
       });
   }
 
@@ -492,14 +512,13 @@ export default function MembersClient({
           href={`/my/organizations/${orgId}`}
           className="font-lato text-text-muted hover:text-text-secondary mb-3 inline-flex items-center gap-1 text-xs transition-colors duration-150"
         >
-          ← Back to Dashboard
+          {t("back")}
         </Link>
         <h1 className="font-cinzel text-text-primary text-2xl font-bold tracking-wide">
           {orgName}
         </h1>
         <p className="font-lato text-text-muted mt-1 text-sm">
-          Members · {memberList.length}{" "}
-          {memberList.length === 1 ? "person" : "people"}
+          {t("count", { count: memberList.length })}
         </p>
       </div>
 
@@ -508,7 +527,7 @@ export default function MembersClient({
       {isOwner && invitationList.length > 0 && (
         <div className="mb-6">
           <p className="font-cinzel text-gold-muted mb-3 text-xs font-bold tracking-widest uppercase">
-            Pending Invitations · {invitationList.length}
+            {t("pending", { count: invitationList.length })}
           </p>
           <div className="flex flex-col gap-2">
             {invitationList.map((invitation) => (
@@ -532,26 +551,20 @@ export default function MembersClient({
       {/* Role permissions reference */}
       <div className="bg-bg-raised border-border mb-6 rounded-lg border px-5 py-4">
         <p className="font-cinzel text-gold-muted mb-2 text-xs font-bold tracking-widest uppercase">
-          Role Permissions
+          {t("permissions")}
         </p>
         <div className="flex flex-col gap-1.5">
           {(["owner", "admin", "member"] as Role[]).map((role) => {
             const config = ROLE_CONFIG[role];
-            const descriptions: Record<Role, string> = {
-              owner: "Full control: tournaments, members, payouts, settings.",
-              admin:
-                "Create and manage tournaments, view participants and payouts.",
-              member: "View tournaments and participants only.",
-            };
             return (
               <div key={role} className="flex items-start gap-2">
                 <span
                   className={`font-cinzel shrink-0 rounded px-2 py-0.5 text-xs font-bold tracking-widest uppercase ${config.className}`}
                 >
-                  {config.label}
+                  {t(`roles.${role}`)}
                 </span>
                 <span className="font-lato text-text-muted text-xs leading-relaxed">
-                  {descriptions[role]}
+                  {t(`roleDescriptions.${role}`)}
                 </span>
               </div>
             );
@@ -564,7 +577,7 @@ export default function MembersClient({
         <div className="px-5 py-12 text-center">
           <div className="mb-4 text-4xl opacity-20">♟</div>
           <p className="font-lato text-text-muted text-sm leading-relaxed">
-            No members yet.
+            {t("empty")}
           </p>
         </div>
       ) : (

@@ -1,6 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useTranslations } from "next-intl";
+import type messages from "@/i18n/messages/en.json";
 import {
   SUPPORTED_COUNTRIES,
   regionsForCountry,
@@ -12,11 +14,13 @@ import { timeZoneAbbreviation } from "@/lib/tournaments/datetime";
 
 type NameStatus = "idle" | "checking" | "available" | "taken" | "error";
 
+type ErrorKey = keyof (typeof messages)["Wizard"]["basic"]["errors"];
+
 type FieldErrors = {
-  name?: string;
-  venueName?: string;
-  venueState?: string;
-  venueAddress?: string;
+  name?: ErrorKey;
+  venueName?: ErrorKey;
+  venueState?: ErrorKey;
+  venueAddress?: ErrorKey;
 };
 
 const NO_ERRORS: FieldErrors = {};
@@ -45,27 +49,29 @@ function validate(data: BasicInfoData, nameStatus: NameStatus): FieldErrors {
   const errors: FieldErrors = {};
 
   if (!data.name.trim()) {
-    errors.name = "Tournament name is required.";
+    errors.name = "nameRequired";
   } else if (nameStatus === "taken") {
-    errors.name = "A tournament with this name already exists.";
+    errors.name = "nameTaken";
   } else if (nameStatus === "error") {
-    errors.name = "Could not verify name uniqueness. Please try again.";
+    errors.name = "nameError";
   }
 
   if (!data.venueName.trim()) {
-    errors.venueName = "Venue name is required.";
+    errors.venueName = "venueNameRequired";
   }
   if (!data.venueState) {
-    errors.venueState = "State is required.";
+    errors.venueState = "stateRequired";
   }
   if (!data.venueAddress.trim()) {
-    errors.venueAddress = "Venue address is required.";
+    errors.venueAddress = "venueAddressRequired";
   }
 
   return errors;
 }
 
 export default function BasicInfoStep() {
+  const t = useTranslations("Wizard.basic");
+  const tWizard = useTranslations("Wizard");
   const {
     setBasicInfoData,
     basicInfoData,
@@ -152,17 +158,15 @@ export default function BasicInfoStep() {
   return (
     <div>
       <h2 className="font-cinzel text-text-primary mb-1 text-lg font-bold tracking-wide">
-        Basic Information
+        {t("heading")}
       </h2>
-      <p className="font-lato text-text-muted mb-6 text-sm">
-        Tell players what your tournament is about and where it&apos;s held.
-      </p>
+      <p className="font-lato text-text-muted mb-6 text-sm">{t("intro")}</p>
 
       {/* Tournament Name */}
       <div className="form-group">
         <div className="label-row">
           <label htmlFor="tournament-name" className="input-label">
-            Tournament Name
+            {t("name")}
           </label>
           <span aria-hidden="true" className="text-danger ml-0.5 text-sm">
             *
@@ -173,7 +177,7 @@ export default function BasicInfoStep() {
             id="tournament-name"
             type="text"
             className={`input pr-8 ${showErrors && errors.name ? "input-error" : ""}`}
-            placeholder="e.g., KL Open Rapid Championship 2026"
+            placeholder={t("namePlaceholder")}
             value={form.name}
             onChange={(e) => handleNameChange(e.target.value)}
             disabled={nameLocked}
@@ -192,11 +196,11 @@ export default function BasicInfoStep() {
           )}
         </div>
         {showErrors && errors.name && (
-          <p className="input-hint error">{errors.name}</p>
+          <p className="input-hint error">{t(`errors.${errors.name}`)}</p>
         )}
         {nameStatus === "available" && form.name.trim() && !errors.name && (
           <p className="input-hint" style={{ color: "var(--color-success)" }}>
-            Name is available.
+            {t("nameAvailable")}
           </p>
         )}
       </div>
@@ -205,14 +209,14 @@ export default function BasicInfoStep() {
       <div className="form-group">
         <div className="label-row">
           <label htmlFor="tournament-description" className="input-label">
-            Description
+            {t("description")}
           </label>
-          <span className="label-optional">(optional)</span>
+          <span className="label-optional">{tWizard("optional")}</span>
         </div>
         <textarea
           id="tournament-description"
           className="input min-h-24 resize-y"
-          placeholder="Full description, rules, what to bring, parking info, etc."
+          placeholder={t("descriptionPlaceholder")}
           value={form.description}
           onChange={(e) => field("description", e.target.value)}
           disabled={isLocked("description")}
@@ -225,7 +229,7 @@ export default function BasicInfoStep() {
         <div className="form-group">
           <div className="label-row">
             <label htmlFor="venue-name" className="input-label">
-              Venue Name
+              {t("venueName")}
             </label>
             <span aria-hidden="true" className="text-danger ml-0.5 text-sm">
               *
@@ -235,21 +239,23 @@ export default function BasicInfoStep() {
             id="venue-name"
             type="text"
             className={`input ${showErrors && errors.venueName ? "input-error" : ""}`}
-            placeholder="e.g., Dewan Bandaraya KL"
+            placeholder={t("venueNamePlaceholder")}
             value={form.venueName}
             onChange={(e) => field("venueName", e.target.value)}
             disabled={isLocked("venue_name")}
             maxLength={255}
           />
           {showErrors && errors.venueName && (
-            <p className="input-hint error">{errors.venueName}</p>
+            <p className="input-hint error">
+              {t(`errors.${errors.venueName}`)}
+            </p>
           )}
         </div>
 
         <div className="form-group">
           <div className="label-row">
             <label htmlFor="venue-country" className="input-label">
-              Country
+              {t("country")}
             </label>
             <span aria-hidden="true" className="text-danger ml-0.5 text-sm">
               *
@@ -268,15 +274,13 @@ export default function BasicInfoStep() {
               </option>
             ))}
           </select>
-          <p className="input-hint">
-            Decides how players pay and are paid out.
-          </p>
+          <p className="input-hint">{t("countryHint")}</p>
         </div>
 
         <div className="form-group">
           <div className="label-row">
             <label htmlFor="venue-state" className="input-label">
-              State
+              {t("state")}
             </label>
             <span aria-hidden="true" className="text-danger ml-0.5 text-sm">
               *
@@ -289,7 +293,7 @@ export default function BasicInfoStep() {
             onChange={(e) => field("venueState", e.target.value)}
             disabled={isLocked("venue_state")}
           >
-            <option value="">Select state…</option>
+            <option value="">{t("selectState")}</option>
             {regions.map((r) => (
               <option key={r.name} value={r.name}>
                 {r.name}
@@ -297,11 +301,16 @@ export default function BasicInfoStep() {
             ))}
           </select>
           {showErrors && errors.venueState ? (
-            <p className="input-hint error">{errors.venueState}</p>
+            <p className="input-hint error">
+              {t(`errors.${errors.venueState}`)}
+            </p>
           ) : (
             form.venueState && (
               <p className="input-hint">
-                Times are {timeZoneAbbreviation(timeZone)} ({timeZone}).
+                {t("times", {
+                  abbreviation: timeZoneAbbreviation(timeZone),
+                  zone: timeZone,
+                })}
               </p>
             )
           )}
@@ -312,7 +321,7 @@ export default function BasicInfoStep() {
       <div className="form-group">
         <div className="label-row">
           <label htmlFor="venue-address" className="input-label">
-            Venue Address
+            {t("venueAddress")}
           </label>
           <span aria-hidden="true" className="text-danger ml-0.5 text-sm">
             *
@@ -322,13 +331,15 @@ export default function BasicInfoStep() {
           id="venue-address"
           type="text"
           className={`input ${showErrors && errors.venueAddress ? "input-error" : ""}`}
-          placeholder="Full address"
+          placeholder={t("venueAddressPlaceholder")}
           value={form.venueAddress}
           onChange={(e) => field("venueAddress", e.target.value)}
           disabled={isLocked("venue_address")}
         />
         {showErrors && errors.venueAddress && (
-          <p className="input-hint error">{errors.venueAddress}</p>
+          <p className="input-hint error">
+            {t(`errors.${errors.venueAddress}`)}
+          </p>
         )}
       </div>
     </div>

@@ -1,6 +1,7 @@
 import { redirect, notFound } from "next/navigation";
 import { localePath } from "@/i18n/server";
 import type { Metadata } from "next";
+import { getTranslations } from "next-intl/server";
 import NavBar from "@/components/NavBar";
 import { GET as getOrgDashboard } from "@/app/api/v1/organizations/[orgId]/dashboard/route";
 import { GET as getOrgTournament } from "@/app/api/v1/organizations/[orgId]/tournaments/[id]/route";
@@ -40,10 +41,10 @@ import {
   type PrizesJson,
 } from "@/lib/tournaments/prize-funding";
 
-export const metadata: Metadata = {
-  title: "Edit Tournament",
-  description: "Edit your tournament details.",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("Wizard");
+  return { title: t("editMetaTitle"), description: t("editMetaDescription") };
+}
 
 interface TournamentForEdit {
   id: string;
@@ -242,17 +243,18 @@ async function fetchFunderContacts(
 }
 
 async function fetchOrgName(orgId: string): Promise<string> {
+  const fallback = (await getTranslations("OrgMembers"))("fallbackOrgName");
   try {
     const res = await callRoute(
       getOrgDashboard,
       `/api/v1/organizations/${orgId}/dashboard`,
       { orgId },
     );
-    if (!res.ok) return "Organization";
+    if (!res.ok) return fallback;
     const json = await res.json();
-    return (json.data?.organization?.name as string) ?? "Organization";
+    return (json.data?.organization?.name as string) ?? fallback;
   } catch {
-    return "Organization";
+    return fallback;
   }
 }
 
@@ -310,7 +312,7 @@ export default async function EditTournamentPage({
         <WizardShell
           orgId={orgId}
           orgName={orgName}
-          title="Edit Tournament"
+          title={(await getTranslations("Wizard"))("editTitle")}
           redirectPath={`/my/organizations/${orgId}/tournaments/${id}`}
           mode="edit"
           status={tournament.status}

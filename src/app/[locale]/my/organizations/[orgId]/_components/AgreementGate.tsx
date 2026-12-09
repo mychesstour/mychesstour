@@ -1,6 +1,6 @@
 "use client";
 
-import { useLocale } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { Link, useRouter } from "@/i18n/navigation";
 import { useState } from "react";
 import {
@@ -44,6 +44,8 @@ export default function AgreementGate({
 }: Props) {
   const router = useRouter();
   const locale = useLocale();
+  const t = useTranslations("AgreementGate");
+  const tApply = useTranslations("OrgApply");
   const [accepted, setAccepted] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -78,15 +80,13 @@ export default function AgreementGate({
 
       if (!res.ok) {
         const json = await res.json();
-        setError(
-          json.error?.message ?? "Could not record your acceptance. Try again.",
-        );
+        setError(json.error?.message ?? t("recordFailed"));
         return;
       }
 
       router.refresh();
     } catch {
-      setError("A network error occurred. Please try again.");
+      setError(t("networkError"));
     } finally {
       setSubmitting(false);
     }
@@ -101,26 +101,24 @@ export default function AgreementGate({
         id="agreement-gate-heading"
         className="font-cinzel text-text-primary mb-2 text-base font-bold tracking-wide"
       >
-        {agreementVersion
-          ? "The Organizer Agreement has been updated"
-          : "Accept the Organizer Agreement"}
+        {agreementVersion ? t("updated") : t("accept")}
       </h2>
 
       <p className="font-lato text-text-secondary mb-3 text-sm">
-        Version {ORGANIZER_AGREEMENT_VERSION} covers how entry fees are
-        collected, how and when payouts are made, and what you owe back if a
-        tournament is cancelled after you have been paid.{" "}
-        <strong className="text-text-primary">
-          Payouts are held until it is accepted.
-        </strong>
+        {t.rich("intro", {
+          version: ORGANIZER_AGREEMENT_VERSION,
+          strong: (chunks) => (
+            <strong className="text-text-primary">{chunks}</strong>
+          ),
+        })}
       </p>
 
       {changes.length > 0 && (
         <div className="border-border bg-bg-sunken mb-4 rounded-md border p-4">
           <p className="font-lato text-text-primary mb-2 text-sm font-semibold">
             {acceptedRecordedVersion
-              ? `What changed since version ${agreementVersion}`
-              : "What it covers"}
+              ? t("changedSince", { version: agreementVersion })
+              : t("covers")}
           </p>
           <ul className="font-lato text-text-secondary list-disc space-y-1 pl-5 text-sm">
             {changes.map((change) => (
@@ -137,19 +135,21 @@ export default function AgreementGate({
           className="checkbox"
           checked={accepted}
           onChange={(e) => setAccepted(e.target.checked)}
-          aria-label="I have read and accept the Organizer Agreement"
+          aria-label={tApply("agreementAria")}
         />
         <label className="check-label" htmlFor="agreement-gate">
-          I have read and accept the{" "}
-          <Link
-            href="/organizer-agreement"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="modal-trigger-link"
-          >
-            Organizer Agreement
-          </Link>{" "}
-          on behalf of this organization.
+          {tApply.rich("agreement", {
+            link: (chunks) => (
+              <Link
+                href="/organizer-agreement"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="modal-trigger-link"
+              >
+                {chunks}
+              </Link>
+            ),
+          })}
         </label>
       </div>
 
@@ -165,7 +165,7 @@ export default function AgreementGate({
         disabled={!accepted || submitting}
         className="btn-primary mt-4 rounded-md"
       >
-        {submitting ? "Recording…" : "Accept Agreement"}
+        {submitting ? t("recording") : t("acceptButton")}
       </button>
     </section>
   );

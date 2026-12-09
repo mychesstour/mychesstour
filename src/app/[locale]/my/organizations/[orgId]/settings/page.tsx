@@ -1,17 +1,17 @@
 import { redirect, notFound } from "next/navigation";
 import { localePath } from "@/i18n/server";
 import type { Metadata } from "next";
+import { getTranslations } from "next-intl/server";
 import NavBar from "@/components/NavBar";
 import { createClient } from "@/services/supabase/server";
 import { getAuthClaims } from "@/services/supabase/permission";
 import { supabaseAdmin } from "@/services/supabase/admin";
 import OrgSettingsClient from "./_components/OrgSettingsClient";
 
-export const metadata: Metadata = {
-  title: "Organization Settings",
-  description:
-    "Manage your organization's profile, payout bank account and verification.",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("OrgSettings");
+  return { title: t("metaTitle"), description: t("metaDescription") };
+}
 
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
