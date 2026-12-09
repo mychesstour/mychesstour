@@ -1,5 +1,10 @@
-export function formatRinggit(cents: number): string {
-  return `RM ${(cents / 100).toLocaleString("en-MY", {
+import { DEFAULT_LOCALE, intlLocale, type Locale } from "@/i18n/locales";
+
+export function formatRinggit(
+  cents: number,
+  locale: Locale = DEFAULT_LOCALE,
+): string {
+  return `RM ${(cents / 100).toLocaleString(intlLocale(locale), {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   })}`;

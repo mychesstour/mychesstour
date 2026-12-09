@@ -1,15 +1,17 @@
 "use client";
 
 import { useState } from "react";
+import { useTranslations } from "next-intl";
 import BankAccountFields, {
   normalizeAccountNumber,
+  useBankAccountProblemText,
   validateBankAccount,
   type BankAccountValues,
 } from "@/components/BankAccountFields";
 import { MALAYSIAN_BANKS } from "@/lib/reference/malaysian-banks";
 import type { BankAccountStatus } from "@/app/[locale]/profile/types";
 import SensitiveDataConsent, {
-  recordSensitiveDataConsent,
+  useRecordSensitiveDataConsent,
 } from "@/components/SensitiveDataConsent";
 
 export type BankingDisplay = {
@@ -41,8 +43,11 @@ export default function BankingForm({
   initial,
   onSaved,
   onCancel,
-  submitLabel = "Save",
+  submitLabel,
 }: Props) {
+  const t = useTranslations("Banking");
+  const problemText = useBankAccountProblemText();
+  const recordSensitiveDataConsent = useRecordSensitiveDataConsent();
   const [values, setValues] = useState<BankAccountValues>({
     bankName: initial?.bank_name ?? "",
     bankCode: initial?.bank_code ?? "",
@@ -63,11 +68,11 @@ export default function BankingForm({
       requireBankCode: true,
     });
     if (validationError) {
-      setError(validationError);
+      setError(problemText(validationError));
       return;
     }
     if (!consented) {
-      setError("Please tick the consent box to save your bank details.");
+      setError(t("consentRequired"));
       return;
     }
     setSubmitting(true);
@@ -91,7 +96,7 @@ export default function BankingForm({
       });
       const json = await res.json().catch(() => null);
       if (!res.ok) {
-        setError(json?.error?.message ?? "Save failed. Please try again.");
+        setError(json?.error?.message ?? t("saveFailed"));
         return;
       }
       const saved = json?.data as SavedBankAccount | null;
@@ -105,7 +110,7 @@ export default function BankingForm({
         bank_account_rejection_reason: saved?.rejection_reason ?? null,
       });
     } catch {
-      setError("A network error occurred. Please try again.");
+      setError(t("networkError"));
     } finally {
       setSubmitting(false);
     }
@@ -141,7 +146,7 @@ export default function BankingForm({
             onClick={onCancel}
             disabled={submitting}
           >
-            Cancel
+            {t("cancel")}
           </button>
         )}
         <button
@@ -151,7 +156,7 @@ export default function BankingForm({
           disabled={submitting || !consented}
           aria-disabled={submitting || !consented}
         >
-          {submitting ? "Saving…" : submitLabel}
+          {submitting ? t("saving") : (submitLabel ?? t("save"))}
         </button>
       </div>
     </div>

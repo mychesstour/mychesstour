@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "next-intl";
+import type messages from "@/i18n/messages/en.json";
 import { Link } from "@/i18n/navigation";
 import { useEffect, useRef, useState } from "react";
 import { CountryDropdown } from "@/components/ui/country-dropdown";
@@ -10,28 +12,25 @@ import {
   CONTACT_EMAIL_RE,
   MAX_DEPENDENT_NAME_LENGTH,
   MINOR_RELATIONSHIPS,
-  RELATIONSHIP_LABELS,
   type GuardianshipBasis,
   type GuardianshipRelationship,
 } from "@/lib/guardianship/dependent-options";
-import { createDependent, type CreatedDependent } from "./dependents-api";
+import {
+  createDependent,
+  useApiErrorText,
+  type CreatedDependent,
+} from "./dependents-api";
 
-const BASIS_CHOICES: {
+const BASIS_CHOICES = [
+  { value: "minor", label: "minorLabel", hint: "minorHint" },
+  { value: "authorised", label: "authorisedLabel", hint: "authorisedHint" },
+] as const satisfies readonly {
   value: GuardianshipBasis;
   label: string;
   hint: string;
-}[] = [
-  {
-    value: "minor",
-    label: "My child under 18",
-    hint: "You are their parent or legal guardian.",
-  },
-  {
-    value: "authorised",
-    label: "An adult I help, with their permission",
-    hint: "For example, you are a carer and the player has asked you to manage their entries.",
-  },
-];
+}[];
+
+type ErrorKey = keyof (typeof messages)["Dependents"]["add"]["errors"];
 
 interface FormState {
   basis: GuardianshipBasis | null;
@@ -68,7 +67,7 @@ type FieldErrors = Partial<
     | "contactEmail"
     | "acceptTerms"
     | "authorisedByPlayer",
-    string
+    ErrorKey
   >
 >;
 
@@ -80,39 +79,32 @@ function relationshipsFor(
 
 function validate(form: FormState): FieldErrors {
   const errors: FieldErrors = {};
-  if (!form.relationship) errors.relationship = "Choose who they are to you.";
-  for (const [key, label] of [
-    ["firstName", "first name"],
-    ["lastName", "last name"],
-  ] as const) {
+  if (!form.relationship) errors.relationship = "relationship";
+  for (const key of ["firstName", "lastName"] as const) {
     const value = form[key].trim();
-    if (!value) errors[key] = `Enter their ${label}.`;
+    if (!value) errors[key] = `${key}Required`;
     else if (value.length > MAX_DEPENDENT_NAME_LENGTH)
-      errors[key] =
-        `Their ${label} must be ${MAX_DEPENDENT_NAME_LENGTH} characters or fewer.`;
+      errors[key] = `${key}TooLong`;
   }
   if (!form.dateOfBirth) {
-    errors.dateOfBirth = "Enter their date of birth.";
+    errors.dateOfBirth = "dobRequired";
   } else if (form.dateOfBirth > getTodayInTimeZone()) {
-    errors.dateOfBirth = "The date of birth can't be in the future.";
+    errors.dateOfBirth = "dobFuture";
   } else if (form.basis === "minor" && !isUnderAdultAge(form.dateOfBirth)) {
-    errors.dateOfBirth =
-      "This date of birth makes them 18 or over. Add them as an adult you help instead.";
+    errors.dateOfBirth = "dobAdult";
   } else if (form.basis === "authorised" && isUnderAdultAge(form.dateOfBirth)) {
-    errors.dateOfBirth =
-      "This date of birth makes them under 18. Only their parent or legal guardian can add them, as a child under 18.";
+    errors.dateOfBirth = "dobMinor";
   }
   if (
     form.basis === "authorised" &&
     form.contactEmail.trim() &&
     !CONTACT_EMAIL_RE.test(form.contactEmail.trim())
   ) {
-    errors.contactEmail = "Enter a valid email address, or leave it empty.";
+    errors.contactEmail = "contactEmail";
   }
-  if (!form.acceptTerms) errors.acceptTerms = "Accept the Terms to continue.";
+  if (!form.acceptTerms) errors.acceptTerms = "acceptTerms";
   if (form.basis === "authorised" && !form.authorisedByPlayer) {
-    errors.authorisedByPlayer =
-      "Confirm that the player has authorised you to act for them.";
+    errors.authorisedByPlayer = "authorisedByPlayer";
   }
   return errors;
 }
@@ -139,13 +131,14 @@ function FieldError({
   className = "",
 }: {
   id: string;
-  message?: string;
+  message?: ErrorKey;
   className?: string;
 }) {
+  const t = useTranslations("Dependents.add.errors");
   if (!message) return null;
   return (
     <p id={id} className={`input-hint error ${className}`.trim()}>
-      {message}
+      {t(message, { max: MAX_DEPENDENT_NAME_LENGTH })}
     </p>
   );
 }
@@ -157,6 +150,9 @@ export default function AddDependentForm({
   onAdded: (dependent: CreatedDependent) => void;
   onCancel: () => void;
 }) {
+  const t = useTranslations("Dependents");
+  const tGender = useTranslations("Chess.gender");
+  const apiErrorText = useApiErrorText();
   const [form, setForm] = useState<FormState>(EMPTY);
   const [errors, setErrors] = useState<FieldErrors>({});
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -192,7 +188,7 @@ export default function AddDependentForm({
     const found = validate(form);
     setErrors(found);
     if (Object.keys(found).length > 0) {
-      setSubmitError("Please fix the highlighted fields.");
+      setSubmitError(t("add.fixFields"));
       summaryRef.current?.focus();
       return;
     }
@@ -203,12 +199,12 @@ export default function AddDependentForm({
     if (result.ok) {
       onAdded(result.data);
     } else {
-      setSubmitError(result.error);
+      setSubmitError(apiErrorText(result));
       summaryRef.current?.focus();
     }
   }
 
-  const playerName = form.firstName.trim() || "this player";
+  const playerName = form.firstName.trim() || t("add.thisPlayer");
   const isMinor = form.basis === "minor";
   const isAdult = form.basis === "authorised";
   const describedBy = (field: keyof FieldErrors, hint?: string) =>
@@ -226,7 +222,7 @@ export default function AddDependentForm({
         id="add-dependent-heading"
         className="font-cinzel text-text-primary border-border mb-4 border-b pb-3 text-base font-semibold tracking-wider"
       >
-        Add a Dependent
+        {t("add.heading")}
       </h2>
 
       <div ref={summaryRef} tabIndex={-1} className="outline-none">
@@ -243,7 +239,7 @@ export default function AddDependentForm({
           tabIndex={-1}
           className="input-label mb-2 outline-none"
         >
-          Who is the player to you?
+          {t("add.who")}
         </legend>
         <div className="flex flex-col gap-3">
           {BASIS_CHOICES.map((choice) => (
@@ -262,13 +258,13 @@ export default function AddDependentForm({
               />
               <span>
                 <span className="font-lato text-text-primary block text-sm">
-                  {choice.label}
+                  {t(`add.${choice.label}`)}
                 </span>
                 <span
                   id={`basis-${choice.value}-hint`}
                   className="font-lato text-text-muted block text-xs"
                 >
-                  {choice.hint}
+                  {t(`add.${choice.hint}`)}
                 </span>
               </span>
             </label>
@@ -281,7 +277,7 @@ export default function AddDependentForm({
           <div className="form-group">
             <div className="label-row">
               <label className="input-label" htmlFor="dep-relationship">
-                You are their
+                {t("add.youAreTheir")}
               </label>
             </div>
             <select
@@ -297,10 +293,10 @@ export default function AddDependentForm({
               aria-invalid={Boolean(errors.relationship)}
               aria-describedby={describedBy("relationship")}
             >
-              <option value="">Select…</option>
+              <option value="">{t("select")}</option>
               {relationshipsFor(form.basis).map((value) => (
                 <option key={value} value={value}>
-                  {RELATIONSHIP_LABELS[value]}
+                  {t(`relationship.${value}`)}
                 </option>
               ))}
             </select>
@@ -311,7 +307,7 @@ export default function AddDependentForm({
             <div className="form-group">
               <div className="label-row">
                 <label className="input-label" htmlFor="dep-first-name">
-                  First name
+                  {t("add.firstName")}
                 </label>
               </div>
               <input
@@ -329,7 +325,7 @@ export default function AddDependentForm({
             <div className="form-group">
               <div className="label-row">
                 <label className="input-label" htmlFor="dep-last-name">
-                  Last name
+                  {t("add.lastName")}
                 </label>
               </div>
               <input
@@ -346,14 +342,13 @@ export default function AddDependentForm({
             </div>
           </div>
           <p id="dep-name-hint" className="input-hint -mt-2 mb-4">
-            As on their MyKad, MyKid or passport. Names can&apos;t be changed
-            later without contacting support.
+            {t("add.nameHint")}
           </p>
 
           <div className="form-group">
             <div className="label-row">
               <label className="input-label" htmlFor="dep-dob">
-                Date of birth
+                {t("dateOfBirth")}
               </label>
             </div>
             <input
@@ -367,7 +362,7 @@ export default function AddDependentForm({
               aria-describedby={describedBy("dateOfBirth", "dep-dob-hint")}
             />
             <p id="dep-dob-hint" className="input-hint">
-              Used for age categories. It can&apos;t be changed later.
+              {t("add.dobHint")}
             </p>
             <FieldError id="dateOfBirth-error" message={errors.dateOfBirth} />
           </div>
@@ -376,9 +371,9 @@ export default function AddDependentForm({
             <div className="form-group">
               <div className="label-row">
                 <label className="input-label" htmlFor="dep-gender">
-                  Gender
+                  {t("gender")}
                 </label>
-                <span className="label-optional">(Optional)</span>
+                <span className="label-optional">{t("add.optional")}</span>
               </div>
               <select
                 id="dep-gender"
@@ -388,21 +383,21 @@ export default function AddDependentForm({
                   set("gender", e.target.value as FormState["gender"])
                 }
               >
-                <option value="">Select…</option>
-                <option value="male">Male</option>
-                <option value="female">Female</option>
+                <option value="">{t("select")}</option>
+                <option value="male">{tGender("male")}</option>
+                <option value="female">{tGender("female")}</option>
               </select>
             </div>
             <div className="form-group">
               <div className="label-row">
                 <label className="input-label" htmlFor="dep-nationality">
-                  Nationality
+                  {t("nationality")}
                 </label>
-                <span className="label-optional">(Optional)</span>
+                <span className="label-optional">{t("add.optional")}</span>
               </div>
               <CountryDropdown
                 id="dep-nationality"
-                placeholder="Select country"
+                placeholder={t("selectCountry")}
                 onChange={(c) => set("nationality", c.name)}
               />
             </div>
@@ -412,9 +407,9 @@ export default function AddDependentForm({
             <div className="form-group">
               <div className="label-row">
                 <label className="input-label" htmlFor="dep-contact-email">
-                  Their email
+                  {t("theirEmail")}
                 </label>
-                <span className="label-optional">(Optional)</span>
+                <span className="label-optional">{t("add.optional")}</span>
               </div>
               <input
                 id="dep-contact-email"
@@ -430,8 +425,7 @@ export default function AddDependentForm({
                 )}
               />
               <p id="dep-contact-email-hint" className="input-hint">
-                We copy them on emails about their entries. It doesn&apos;t give
-                them a login.
+                {t("add.contactEmailHint")}
               </p>
               <FieldError
                 id="contactEmail-error"
@@ -455,8 +449,7 @@ export default function AddDependentForm({
                 className={`check-label ${errors.authorisedByPlayer ? "mb-0" : ""}`}
                 htmlFor="dep-authorised"
               >
-                {playerName} has authorised me to register them for tournaments,
-                pay for their entries and manage their player profile for them.
+                {t("add.authorised", { name: playerName })}
               </label>
             </div>
           )}
@@ -482,19 +475,19 @@ export default function AddDependentForm({
               className={`check-label ${errors.acceptTerms ? "mb-0" : ""}`}
               htmlFor="dep-terms"
             >
-              {isMinor
-                ? `As ${playerName}'s parent or legal guardian, I accept the `
-                : `I'll act for ${playerName} under the `}
-              <Link href="/terms" target="_blank">
-                Terms
-              </Link>{" "}
-              and{" "}
-              <Link href="/privacy" target="_blank">
-                Privacy Policy
-              </Link>
-              {isMinor
-                ? " on their behalf, and I'm responsible for their use of MY Chess Tour."
-                : ", only as they authorise."}
+              {t.rich(isMinor ? "add.termsMinor" : "add.termsAdult", {
+                name: playerName,
+                terms: (chunks) => (
+                  <Link href="/terms" target="_blank">
+                    {chunks}
+                  </Link>
+                ),
+                privacy: (chunks) => (
+                  <Link href="/privacy" target="_blank">
+                    {chunks}
+                  </Link>
+                ),
+              })}
             </label>
           </div>
           <FieldError
@@ -512,7 +505,7 @@ export default function AddDependentForm({
           onClick={onCancel}
           disabled={saving}
         >
-          Cancel
+          {t("cancel")}
         </button>
         {(isMinor || isAdult) && (
           <button
@@ -520,7 +513,7 @@ export default function AddDependentForm({
             className="btn-primary px-6 sm:w-fit"
             disabled={saving}
           >
-            {saving ? "Adding…" : "Add Dependent"}
+            {saving ? t("add.adding") : t("add.submit")}
           </button>
         )}
       </div>

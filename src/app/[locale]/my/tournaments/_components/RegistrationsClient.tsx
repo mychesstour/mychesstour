@@ -1,14 +1,17 @@
 "use client";
 
+import { useLocale, useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
 import { useState, useMemo } from "react";
 import type { PlayerRegistration, RegistrationStatus } from "../types";
 import type { TournamentFormat, TimeControl } from "@/app/[locale]/tournaments/types";
 import { formatRinggit } from "@/services/payouts/format";
 import { formatInstantDate } from "@/lib/tournaments/datetime";
+import { intlLocale } from "@/i18n/locales";
 import { SUPPORT_EMAIL } from "@/lib/reference/contact";
 import { joinNames } from "@/lib/text/join-names";
 import { classifyRegistration, type RegistrationTab as Tab } from "../classify";
+import { useFormatLabel } from "@/app/[locale]/tournaments/_components/useFormatLabel";
 
 interface Props {
   registrations: PlayerRegistration[] | null;
@@ -18,9 +21,6 @@ function formatTimeControl(tc: TimeControl): string {
   return `${tc.base_minutes}+${tc.increment_seconds}`;
 }
 
-function formatTournamentType(format: TournamentFormat): string {
-  return format.type.charAt(0).toUpperCase() + format.type.slice(1);
-}
 
 function StatusBadge({
   status,
@@ -29,38 +29,22 @@ function StatusBadge({
   status: RegistrationStatus;
   tournamentCancelled: boolean;
 }) {
-  const config: Record<
-    RegistrationStatus,
-    { label: string; className: string }
-  > = {
-    confirmed: {
-      label: "Confirmed",
-      className: "bg-success/10 text-success border border-success/20",
-    },
-    pending_payment: {
-      label: "Pending Payment",
-      className: "bg-warning/15 text-warning border border-warning/20",
-    },
-    failed_payment: {
-      label: "Payment Failed",
-      className: "bg-danger/15 text-danger border border-danger/20",
-    },
-    cancelled_payment: {
-      label: "Cancelled",
-      className: "bg-bg-raised text-text-muted border border-border",
-    },
-    forfeited: {
-      label: "Forfeited",
-      className: "bg-bg-raised text-text-muted border border-border",
-    },
+  const t = useTranslations("MyTournaments.status");
+  const config: Record<RegistrationStatus, string> = {
+    confirmed: "bg-success/10 text-success border border-success/20",
+    pending_payment: "bg-warning/15 text-warning border border-warning/20",
+    failed_payment: "bg-danger/15 text-danger border border-danger/20",
+    cancelled_payment: "bg-bg-raised text-text-muted border border-border",
+    forfeited: "bg-bg-raised text-text-muted border border-border",
   };
 
+  const known = status in config ? status : "cancelled_payment";
   const { label, className } = tournamentCancelled
     ? {
-        label: "Tournament Cancelled",
+        label: t("tournamentCancelled"),
         className: "bg-bg-raised text-text-muted border border-border",
       }
-    : (config[status] ?? config.cancelled_payment);
+    : { label: t(known), className: config[known] };
 
   return (
     <span
@@ -78,13 +62,21 @@ function RefundLine({
 }: {
   refund: NonNullable<PlayerRegistration["refund"]>;
 }) {
-  const amount = formatRinggit(refund.amount_cents);
+  const t = useTranslations("MyTournaments");
+  const locale = useLocale();
+  const amount = formatRinggit(refund.amount_cents, locale);
 
   if (refund.state === "refunded") {
     return (
       <p className="font-lato text-xs text-success mt-1">
-        Refunded {amount}
-        {refund.processed_at && ` on ${formatInstantDate(refund.processed_at)}`}
+        {refund.processed_at
+          ? t("refundedOn", {
+              amount,
+              date: formatInstantDate(refund.processed_at, undefined, {
+                locale,
+              }),
+            })
+          : t("refunded", { amount })}
       </p>
     );
   }
@@ -92,15 +84,14 @@ function RefundLine({
   if (refund.state === "failed") {
     return (
       <p className="font-lato text-xs text-danger mt-1">
-        Refund of {amount} could not be completed. Contact {SUPPORT_EMAIL} and
-        we will arrange it.
+        {t("refundFailed", { amount, email: SUPPORT_EMAIL })}
       </p>
     );
   }
 
   return (
     <p className="font-lato text-xs text-warning mt-1">
-      Refund of {amount} processing
+      {t("refundProcessing", { amount })}
     </p>
   );
 }
@@ -111,10 +102,13 @@ interface RegistrationCardProps {
 }
 
 function RegistrationCard({ registration, dimmed }: RegistrationCardProps) {
+  const t = useTranslations("MyTournaments");
+  const locale = useLocale();
+  const formatLabel = useFormatLabel();
   const { tournament, status } = registration;
   const startDate = new Date(tournament.start_date + "T00:00:00");
   const month = startDate
-    .toLocaleString("en-MY", { month: "short" })
+    .toLocaleString(intlLocale(locale), { month: "short" })
     .toUpperCase();
   const day = startDate.getDate();
   const format = tournament.format as TournamentFormat;
@@ -142,12 +136,14 @@ function RegistrationCard({ registration, dimmed }: RegistrationCardProps) {
         </h4>
         {registration.participant && (
           <p className="font-lato text-gold-bright mt-0.5 text-xs font-semibold">
-            For {registration.participant.name}
+            {t("for", { name: registration.participant.name })}
           </p>
         )}
         {registration.paid_with.length > 0 && (
           <p className="font-lato text-text-muted mt-0.5 text-xs">
-            Paid together with {joinNames(registration.paid_with)}
+            {t("paidWith", {
+              names: joinNames(registration.paid_with, locale),
+            })}
           </p>
         )}
         <p className="font-lato text-xs text-text-muted mt-0.5">
@@ -155,7 +151,7 @@ function RegistrationCard({ registration, dimmed }: RegistrationCardProps) {
           {format && tc && (
             <>
               {" · "}
-              {formatTournamentType(format)}
+              {formatLabel(format.type)}
               {" · "}
               {formatTimeControl(tc)}
             </>
@@ -174,26 +170,19 @@ function RegistrationCard({ registration, dimmed }: RegistrationCardProps) {
 }
 
 function EmptyState({ tab }: { tab: Tab }) {
-  const messages: Record<Tab, string> = {
-    ongoing: "No tournaments in progress right now.",
-    upcoming:
-      "No upcoming tournaments. Browse available tournaments to register.",
-    past: "No past tournaments yet.",
-    cancelled: "No cancelled registrations or tournaments.",
-  };
-
+  const t = useTranslations("MyTournaments");
   return (
     <div className="text-center py-16 px-5">
       <div className="text-4xl mb-4 opacity-20">♟</div>
       <p className="font-lato text-sm text-text-muted leading-relaxed">
-        {messages[tab]}
+        {t(`empty.${tab}`)}
       </p>
       {tab === "upcoming" && (
         <Link
           href="/"
           className="btn-secondary mt-4 inline-block px-5 py-2 text-xs"
         >
-          Browse Tournaments
+          {t("browse")}
         </Link>
       )}
     </div>
@@ -201,6 +190,7 @@ function EmptyState({ tab }: { tab: Tab }) {
 }
 
 export default function RegistrationsClient({ registrations }: Props) {
+  const t = useTranslations("MyTournaments");
   const loadFailed = registrations === null;
   const categorised = useMemo(() => {
     const ongoing: PlayerRegistration[] = [];
@@ -240,15 +230,11 @@ export default function RegistrationsClient({ registrations }: Props) {
     categorised.ongoing.length > 0 ? "ongoing" : "upcoming",
   );
 
-  const tabs: Array<{ key: Tab; label: string; count: number }> = [
-    { key: "ongoing", label: "Ongoing", count: categorised.ongoing.length },
-    { key: "upcoming", label: "Upcoming", count: categorised.upcoming.length },
-    { key: "past", label: "Past", count: categorised.past.length },
-    {
-      key: "cancelled",
-      label: "Cancelled",
-      count: categorised.cancelled.length,
-    },
+  const tabs: Array<{ key: Tab; count: number }> = [
+    { key: "ongoing", count: categorised.ongoing.length },
+    { key: "upcoming", count: categorised.upcoming.length },
+    { key: "past", count: categorised.past.length },
+    { key: "cancelled", count: categorised.cancelled.length },
   ];
 
   const items = categorised[activeTab];
@@ -256,25 +242,19 @@ export default function RegistrationsClient({ registrations }: Props) {
   return (
     <div className="max-w-3xl mx-auto px-6 py-8">
       <h1 className="font-cinzel text-2xl font-bold text-text-primary tracking-wide mb-1">
-        My Tournaments
+        {t("heading")}
       </h1>
-      <p className="font-lato text-sm text-text-muted mb-6">
-        Manage your registrations, and those of players you look after, and
-        view upcoming events.
-      </p>
+      <p className="font-lato text-sm text-text-muted mb-6">{t("intro")}</p>
 
       {loadFailed ? (
         <div className="error-banner" role="alert">
-          <p className="error-text">
-            We couldn&apos;t load your tournaments. Refresh the page to try
-            again.
-          </p>
+          <p className="error-text">{t("loadFailed")}</p>
         </div>
       ) : (
         <>
           {/* Tabs */}
           <div className="flex border-b border-border mb-5">
-            {tabs.map(({ key, label, count }) => (
+            {tabs.map(({ key, count }) => (
               <button
                 key={key}
                 onClick={() => setActiveTab(key)}
@@ -284,7 +264,7 @@ export default function RegistrationsClient({ registrations }: Props) {
                     : "text-text-muted border-transparent hover:text-text-secondary"
                 }`}
               >
-                {label}
+                {t(`tabs.${key}`)}
                 {count > 0 && (
                   <span
                     className={`ml-1.5 font-cinzel text-xs font-bold px-1.5 py-0.5 rounded-full ${

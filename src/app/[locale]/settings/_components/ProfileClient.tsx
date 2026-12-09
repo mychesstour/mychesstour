@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { useLocale, useTranslations } from "next-intl";
 import Image from "next/image";
 import type { PlayerProfile, Gender } from "@/app/[locale]/profile/types";
 import { CountryDropdown } from "@/components/ui/country-dropdown";
@@ -12,6 +13,7 @@ import BankingCard from "./BankingCard";
 import HelpersCard from "./HelpersCard";
 import { broadcastAvatar } from "@/lib/auth/avatar-cache";
 import { useAuthStore } from "@/stores/auth-store";
+import { intlLocale } from "@/i18n/locales";
 import {
   Dialog,
   DialogContent,
@@ -21,10 +23,13 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 
-const GENDERS: { value: Gender; label: string }[] = [
-  { value: "male", label: "Male" },
-  { value: "female", label: "Female" },
-];
+const GENDERS: Gender[] = ["male", "female"];
+
+const LONG_DATE: Intl.DateTimeFormatOptions = {
+  day: "numeric",
+  month: "long",
+  year: "numeric",
+};
 
 type EditForm = {
   date_of_birth: string;
@@ -56,6 +61,7 @@ interface LockedFieldProps {
 }
 
 function LockedField({ label, value }: LockedFieldProps) {
+  const t = useTranslations("Settings");
   return (
     <div className="bg-bg-sunken border-border mb-4 rounded-md border px-4 py-3">
       <p className="font-cinzel text-gold-dim mb-1 text-xs font-semibold tracking-widest uppercase">
@@ -63,7 +69,7 @@ function LockedField({ label, value }: LockedFieldProps) {
       </p>
       <p className="font-lato text-text-secondary text-sm">{value || "—"}</p>
       <p className="font-lato text-text-muted mt-1 text-xs">
-        Contact {SUPPORT_EMAIL} to change.
+        {t("contactToChange", { email: SUPPORT_EMAIL })}
       </p>
     </div>
   );
@@ -90,6 +96,16 @@ interface Props {
 }
 
 export default function ProfileClient({ profile }: Props) {
+  const t = useTranslations("Settings");
+  const tChess = useTranslations("Chess");
+  const tCommon = useTranslations("Common");
+  const locale = useLocale();
+  const calendarDate = (date: string) =>
+    new Date(date + "T00:00:00").toLocaleDateString(
+      intlLocale(locale),
+      LONG_DATE,
+    );
+  const genderLabel = (gender: Gender) => tChess(`gender.${gender}`);
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -133,12 +149,12 @@ export default function ProfileClient({ profile }: Props) {
     if (!file) return;
 
     if (!["image/jpeg", "image/png"].includes(file.type)) {
-      setSaveError("Please upload a JPG or PNG image.");
+      setSaveError(t("photoType"));
       e.target.value = "";
       return;
     }
     if (file.size > 2 * 1024 * 1024) {
-      setSaveError("Image must be under 2 MB.");
+      setSaveError(t("photoSize"));
       e.target.value = "";
       return;
     }
@@ -182,12 +198,12 @@ export default function ProfileClient({ profile }: Props) {
   // once saved these become locked, so we ask for confirmation first.
   function getLockingFields() {
     const fields: string[] = [];
-    if (canEditDob && form.date_of_birth) fields.push("Date of Birth");
-    if (canEditGender && form.gender) fields.push("Gender");
+    if (canEditDob && form.date_of_birth) fields.push(t("dateOfBirth"));
+    if (canEditGender && form.gender) fields.push(t("gender"));
     if (canEditNationality && form.nationality.trim())
-      fields.push("Nationality");
-    if (canEditFideId && form.fide_id) fields.push("FIDE ID");
-    if (canEditMcfId && form.mcf_id) fields.push("MCF ID");
+      fields.push(t("nationality"));
+    if (canEditFideId && form.fide_id) fields.push(t("fideId"));
+    if (canEditMcfId && form.mcf_id) fields.push(t("mcfId"));
     return fields;
   }
 
@@ -234,7 +250,7 @@ export default function ProfileClient({ profile }: Props) {
         } = await supabase.auth.getUser();
 
         if (!user) {
-          setSaveError("Your session has expired. Please sign in again.");
+          setSaveError(t("sessionExpired"));
           return;
         }
 
@@ -254,7 +270,7 @@ export default function ProfileClient({ profile }: Props) {
           });
 
         if (uploadError) {
-          setSaveError("Failed to upload photo. Please try again.");
+          setSaveError(t("uploadFailed"));
           return;
         }
 
@@ -278,9 +294,7 @@ export default function ProfileClient({ profile }: Props) {
       const data = await res.json();
 
       if (!res.ok) {
-        setSaveError(
-          data.error?.message ?? "Something went wrong. Please try again.",
-        );
+        setSaveError(data.error?.message ?? tCommon("somethingWentWrong"));
         return;
       }
 
@@ -313,7 +327,7 @@ export default function ProfileClient({ profile }: Props) {
       setSaveSuccess(true);
       setEditing(false);
     } catch {
-      setSaveError("Network error. Please try again.");
+      setSaveError(tCommon("networkError"));
     } finally {
       setSaving(false);
     }
@@ -341,7 +355,7 @@ export default function ProfileClient({ profile }: Props) {
           {current.avatar_url ? (
             <Image
               src={current.avatar_url}
-              alt={`${fullName || "Profile"} avatar`}
+              alt={t("avatar", { name: fullName || t("profile") })}
               fill
               unoptimized
               className="object-cover"
@@ -368,7 +382,7 @@ export default function ProfileClient({ profile }: Props) {
             onClick={handleEdit}
             className="btn-secondary shrink-0 px-4 py-2 text-xs"
           >
-            Edit Profile
+            {t("editProfile")}
           </button>
         )}
       </div>
@@ -376,9 +390,7 @@ export default function ProfileClient({ profile }: Props) {
       {saveSuccess && (
         <div className="border-success-border bg-success-bg mb-5 flex items-center gap-2 rounded-md border px-4 py-2.5">
           <span className="text-success text-sm">&#10003;</span>
-          <p className="font-lato text-success text-sm">
-            Profile updated successfully.
-          </p>
+          <p className="font-lato text-success text-sm">{t("updated")}</p>
         </div>
       )}
 
@@ -394,7 +406,7 @@ export default function ProfileClient({ profile }: Props) {
           {/* Personal Info */}
           <div className="card mb-4 p-6">
             <h2 className="font-cinzel text-text-primary border-border mb-4 border-b pb-3 text-base font-semibold tracking-wider">
-              Personal Information
+              {t("personal")}
             </h2>
 
             {/* Avatar upload */}
@@ -403,7 +415,7 @@ export default function ProfileClient({ profile }: Props) {
                 className="avatar-preview"
                 role="button"
                 tabIndex={0}
-                aria-label="Upload profile photo"
+                aria-label={t("uploadPhoto")}
                 onClick={handleAvatarClick}
                 onKeyDown={(e) => {
                   if (e.key === "Enter" || e.key === " ") {
@@ -415,7 +427,7 @@ export default function ProfileClient({ profile }: Props) {
                 {shownAvatar ? (
                   <Image
                     src={shownAvatar}
-                    alt="Profile photo preview"
+                    alt={t("photoPreview")}
                     fill
                     unoptimized
                     className="rounded-full object-cover"
@@ -425,9 +437,12 @@ export default function ProfileClient({ profile }: Props) {
                 )}
                 <div className="avatar-overlay">
                   <span className="avatar-overlay-text">
-                    {shownAvatar ? "Change" : "Upload"}
-                    <br />
-                    Photo
+                    {t.rich(
+                      shownAvatar ? "changePhoto" : "uploadPhotoOverlay",
+                      {
+                        br: () => <br />,
+                      },
+                    )}
                   </span>
                 </div>
               </div>
@@ -437,16 +452,16 @@ export default function ProfileClient({ profile }: Props) {
                 accept="image/jpeg,image/png"
                 className="sr-only"
                 onChange={handleFileChange}
-                aria-label="Profile photo file input"
+                aria-label={t("photoInput")}
               />
-              <p className="avatar-hint">JPG or PNG, max 2 MB</p>
+              <p className="avatar-hint">{t("photoHint")}</p>
               {shownAvatar && (
                 <button
                   type="button"
                   className="font-lato text-error cursor-pointer text-xs underline underline-offset-2 hover:opacity-80"
                   onClick={handleRemoveAvatar}
                 >
-                  Remove photo
+                  {t("removePhoto")}
                 </button>
               )}
             </div>
@@ -454,13 +469,13 @@ export default function ProfileClient({ profile }: Props) {
             {/* Read-only name + email */}
             <div className="bg-bg-sunken border-border mb-4 rounded-md border px-4 py-3">
               <p className="font-cinzel text-gold-dim mb-1 text-xs font-semibold tracking-widest uppercase">
-                Name &amp; Email
+                {t("nameEmail")}
               </p>
               <p className="font-lato text-text-secondary text-sm">
                 {fullName} · {current.email}
               </p>
               <p className="font-lato text-text-muted mt-1 text-xs">
-                Contact {SUPPORT_EMAIL} to change your name or email.
+                {t("contactToChangeNameEmail", { email: SUPPORT_EMAIL })}
               </p>
             </div>
 
@@ -469,9 +484,9 @@ export default function ProfileClient({ profile }: Props) {
               <div className="form-group">
                 <div className="label-row">
                   <label className="input-label" htmlFor="dob">
-                    Date of Birth
+                    {t("dateOfBirth")}
                   </label>
-                  <span className="label-optional">(Optional)</span>
+                  <span className="label-optional">{t("optional")}</span>
                 </div>
                 <input
                   id="dob"
@@ -485,16 +500,10 @@ export default function ProfileClient({ profile }: Props) {
               </div>
             ) : (
               <LockedField
-                label="Date of Birth"
+                label={t("dateOfBirth")}
                 value={
                   current.date_of_birth
-                    ? new Date(
-                        current.date_of_birth + "T00:00:00",
-                      ).toLocaleDateString("en-MY", {
-                        day: "numeric",
-                        month: "long",
-                        year: "numeric",
-                      })
+                    ? calendarDate(current.date_of_birth)
                     : ""
                 }
               />
@@ -505,9 +514,9 @@ export default function ProfileClient({ profile }: Props) {
               <div className="form-group">
                 <div className="label-row">
                   <label className="input-label" htmlFor="gender">
-                    Gender
+                    {t("gender")}
                   </label>
-                  <span className="label-optional">(Optional)</span>
+                  <span className="label-optional">{t("optional")}</span>
                 </div>
                 <select
                   id="gender"
@@ -520,23 +529,18 @@ export default function ProfileClient({ profile }: Props) {
                     }))
                   }
                 >
-                  <option value="">Select…</option>
-                  {GENDERS.map(({ value, label }) => (
+                  <option value="">{t("select")}</option>
+                  {GENDERS.map((value) => (
                     <option key={value} value={value}>
-                      {label}
+                      {genderLabel(value)}
                     </option>
                   ))}
                 </select>
               </div>
             ) : (
               <LockedField
-                label="Gender"
-                value={
-                  current.gender
-                    ? current.gender.charAt(0).toUpperCase() +
-                      current.gender.slice(1)
-                    : ""
-                }
+                label={t("gender")}
+                value={current.gender ? genderLabel(current.gender) : ""}
               />
             )}
 
@@ -545,12 +549,12 @@ export default function ProfileClient({ profile }: Props) {
               <div className="form-group">
                 <div className="label-row">
                   <label className="input-label" htmlFor="nationality">
-                    Nationality
+                    {t("nationality")}
                   </label>
-                  <span className="label-optional">(Optional)</span>
+                  <span className="label-optional">{t("optional")}</span>
                 </div>
                 <CountryDropdown
-                  placeholder="Select country"
+                  placeholder={t("selectCountry")}
                   defaultValue={nameToAlpha3(form.nationality)}
                   onChange={(c) =>
                     setForm((f) => ({ ...f, nationality: c.name }))
@@ -559,7 +563,7 @@ export default function ProfileClient({ profile }: Props) {
               </div>
             ) : (
               <LockedField
-                label="Nationality"
+                label={t("nationality")}
                 value={current.nationality ?? ""}
               />
             )}
@@ -568,7 +572,7 @@ export default function ProfileClient({ profile }: Props) {
           {/* Chess Details */}
           <div className="card mb-6 p-6">
             <h2 className="font-cinzel text-text-primary border-border mb-4 border-b pb-3 text-base font-semibold tracking-wider">
-              Chess Details
+              {t("chess")}
             </h2>
 
             {/* FIDE ID */}
@@ -576,20 +580,17 @@ export default function ProfileClient({ profile }: Props) {
               <div className="form-group">
                 <div className="label-row">
                   <label className="input-label" htmlFor="fide_id">
-                    FIDE ID
+                    {t("fideId")}
                   </label>
-                  <span className="label-optional">(Optional)</span>
+                  <span className="label-optional">{t("optional")}</span>
                   <span
                     className="help-icon"
                     tabIndex={0}
-                    aria-label="FIDE ID help"
+                    aria-label={t("fideHelpLabel")}
                   >
                     ?
                     <div className="tooltip" role="tooltip">
-                      Your FIDE player ID number. The name on your FIDE profile
-                      must match yours. Your standard, rapid and blitz ratings
-                      and title are fetched from FIDE when you save your ID,
-                      then refreshed automatically every month.
+                      {t("fideHelp")}
                     </div>
                   </span>
                 </div>
@@ -598,7 +599,7 @@ export default function ProfileClient({ profile }: Props) {
                   className="input"
                   type="text"
                   inputMode="numeric"
-                  placeholder="e.g. 36095765"
+                  placeholder={t("example", { example: "36095765" })}
                   value={form.fide_id}
                   onChange={(e) =>
                     setForm((f) => ({
@@ -610,7 +611,7 @@ export default function ProfileClient({ profile }: Props) {
               </div>
             ) : (
               <LockedField
-                label="FIDE ID"
+                label={t("fideId")}
                 value={current.fide_id != null ? String(current.fide_id) : ""}
               />
             )}
@@ -620,18 +621,17 @@ export default function ProfileClient({ profile }: Props) {
               <div className="form-group">
                 <div className="label-row">
                   <label className="input-label" htmlFor="mcf_id">
-                    MCF ID
+                    {t("mcfId")}
                   </label>
-                  <span className="label-optional">(Optional)</span>
+                  <span className="label-optional">{t("optional")}</span>
                   <span
                     className="help-icon"
                     tabIndex={0}
-                    aria-label="MCF ID help"
+                    aria-label={t("mcfHelpLabel")}
                   >
                     ?
                     <div className="tooltip" role="tooltip">
-                      Your Malaysian Chess Federation membership ID. Used for
-                      MCF-rated tournaments.
+                      {t("mcfHelp")}
                     </div>
                   </span>
                 </div>
@@ -640,7 +640,7 @@ export default function ProfileClient({ profile }: Props) {
                   className="input"
                   type="text"
                   inputMode="numeric"
-                  placeholder="e.g. 1234567"
+                  placeholder={t("example", { example: "1234567" })}
                   value={form.mcf_id}
                   onChange={(e) =>
                     setForm((f) => ({
@@ -652,7 +652,7 @@ export default function ProfileClient({ profile }: Props) {
               </div>
             ) : (
               <LockedField
-                label="MCF ID"
+                label={t("mcfId")}
                 value={current.mcf_id != null ? String(current.mcf_id) : ""}
               />
             )}
@@ -666,7 +666,7 @@ export default function ProfileClient({ profile }: Props) {
               onClick={handleCancel}
               disabled={saving}
             >
-              Cancel
+              {t("cancel")}
             </button>
             <button
               type="submit"
@@ -674,41 +674,28 @@ export default function ProfileClient({ profile }: Props) {
               disabled={saving}
               aria-disabled={saving}
             >
-              {saving ? "Saving…" : "Save Changes"}
+              {saving ? t("saving") : t("save")}
             </button>
           </div>
         </form>
       ) : (
         <div className="flex flex-col gap-4">
           {/* Personal Info */}
-          <SectionCard title="Personal Information">
-            <ProfileField label="Full Name" value={fullName} />
-            <ProfileField label="Email" value={current.email} />
+          <SectionCard title={t("personal")}>
+            <ProfileField label={t("fullName")} value={fullName} />
+            <ProfileField label={t("email")} value={current.email} />
             <ProfileField
-              label="Date of Birth"
+              label={t("dateOfBirth")}
               value={
-                current.date_of_birth
-                  ? new Date(
-                      current.date_of_birth + "T00:00:00",
-                    ).toLocaleDateString("en-MY", {
-                      day: "numeric",
-                      month: "long",
-                      year: "numeric",
-                    })
-                  : ""
+                current.date_of_birth ? calendarDate(current.date_of_birth) : ""
               }
             />
             <ProfileField
-              label="Gender"
-              value={
-                current.gender
-                  ? current.gender.charAt(0).toUpperCase() +
-                    current.gender.slice(1)
-                  : ""
-              }
+              label={t("gender")}
+              value={current.gender ? genderLabel(current.gender) : ""}
             />
             <ProfileField
-              label="Nationality"
+              label={t("nationality")}
               value={current.nationality ?? ""}
             />
           </SectionCard>
@@ -732,22 +719,22 @@ export default function ProfileClient({ profile }: Props) {
           <HelpersCard />
 
           {/* Chess Details */}
-          <SectionCard title="Chess Details">
-            <ProfileField label="Chess Title" value={current.title ?? ""} />
+          <SectionCard title={t("chess")}>
+            <ProfileField label={t("chessTitle")} value={current.title ?? ""} />
             <ProfileField
-              label="FIDE ID"
+              label={t("fideId")}
               value={current.fide_id != null ? String(current.fide_id) : ""}
             />
             <div className="border-border flex flex-col gap-0.5 border-b py-3">
               <span className="font-cinzel text-gold-muted text-xs font-semibold tracking-widest uppercase">
-                FIDE Rating
+                {t("fideRating")}
               </span>
               {current.fide_rating ? (
                 <div className="mt-1 flex flex-wrap gap-3">
                   {current.fide_rating.standard != null && (
                     <div className="bg-bg-raised border-border flex min-w-16 flex-col items-center rounded-md border px-4 py-2">
                       <span className="font-cinzel text-text-muted text-xs tracking-widest uppercase">
-                        Std
+                        {t("std")}
                       </span>
                       <span className="font-lato text-text-primary text-lg font-semibold">
                         {current.fide_rating.standard}
@@ -757,7 +744,7 @@ export default function ProfileClient({ profile }: Props) {
                   {current.fide_rating.rapid != null && (
                     <div className="bg-bg-raised border-border flex min-w-16 flex-col items-center rounded-md border px-4 py-2">
                       <span className="font-cinzel text-text-muted text-xs tracking-widest uppercase">
-                        Rpd
+                        {t("rpd")}
                       </span>
                       <span className="font-lato text-text-primary text-lg font-semibold">
                         {current.fide_rating.rapid}
@@ -767,7 +754,7 @@ export default function ProfileClient({ profile }: Props) {
                   {current.fide_rating.blitz != null && (
                     <div className="bg-bg-raised border-border flex min-w-16 flex-col items-center rounded-md border px-4 py-2">
                       <span className="font-cinzel text-text-muted text-xs tracking-widest uppercase">
-                        Blz
+                        {t("blz")}
                       </span>
                       <span className="font-lato text-text-primary text-lg font-semibold">
                         {current.fide_rating.blitz}
@@ -787,24 +774,20 @@ export default function ProfileClient({ profile }: Props) {
               )}
               {current.fide_rating_synced_at && (
                 <span className="font-lato text-text-muted mt-1 text-xs">
-                  As of{" "}
-                  {new Date(current.fide_rating_synced_at).toLocaleDateString(
-                    "en-MY",
-                    {
-                      day: "numeric",
-                      month: "long",
-                      year: "numeric",
-                    },
-                  )}
+                  {t("asOf", {
+                    date: new Date(
+                      current.fide_rating_synced_at,
+                    ).toLocaleDateString(intlLocale(locale), LONG_DATE),
+                  })}
                 </span>
               )}
             </div>
             <ProfileField
-              label="MCF ID"
+              label={t("mcfId")}
               value={current.mcf_id != null ? String(current.mcf_id) : ""}
             />
             <ProfileField
-              label="National Rating"
+              label={t("nationalRating")}
               value={
                 current.national_rating != null
                   ? String(current.national_rating)
@@ -824,12 +807,10 @@ export default function ProfileClient({ profile }: Props) {
         <DialogContent className="bg-bg-raised border-border">
           <DialogHeader>
             <DialogTitle className="font-cinzel text-text-primary">
-              Confirm your details
+              {t("confirmTitle")}
             </DialogTitle>
             <DialogDescription className="font-lato text-text-secondary">
-              The following can only be set ONCE. After saving, you won&apos;t
-              be able to change them again - you&apos;ll need to contact
-              support.
+              {t("confirmBody")}
             </DialogDescription>
           </DialogHeader>
           <ul className="font-lato text-text-body list-disc space-y-1 pl-5 text-sm">
@@ -843,14 +824,14 @@ export default function ProfileClient({ profile }: Props) {
               className="btn-secondary w-full sm:w-auto"
               onClick={() => setConfirmFields(null)}
             >
-              Go back
+              {t("goBack")}
             </button>
             <button
               type="button"
               className="btn-primary w-full sm:w-auto"
               onClick={() => void doSave()}
             >
-              Confirm &amp; Save
+              {t("confirmSave")}
             </button>
           </DialogFooter>
         </DialogContent>

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useTranslations } from "next-intl";
 import BankingForm, { type BankingDisplay } from "@/components/BankingForm";
 import type { BankAccountStatus } from "@/app/[locale]/profile/types";
 
@@ -16,27 +17,11 @@ interface Props {
 
 // A player's account is checked with their bank only when a prize is to be
 // sent to it, so "pending" is the normal resting state, not a problem.
-const STATUS_COPY: Record<BankAccountStatus, { label: string; note: string; className: string }> = {
-  pending: {
-    label: "Not yet verified",
-    note: "We verify it with your bank when you win a prize paid through MY Chess Tour.",
-    className: "text-text-muted",
-  },
-  verified: {
-    label: "Verified",
-    note: "Prizes paid through MY Chess Tour are sent to this account.",
-    className: "text-success",
-  },
-  rejected: {
-    label: "Could not be verified",
-    note: "Please check the details and save them again, or prizes can't be sent to you.",
-    className: "text-danger",
-  },
-  name_mismatch: {
-    label: "Under review",
-    note: "Your bank holds this account under a different name from the account holder you gave. We're checking it before any prize is sent.",
-    className: "text-warning",
-  },
+const STATUS_CLASS: Record<BankAccountStatus, string> = {
+  pending: "text-text-muted",
+  verified: "text-success",
+  rejected: "text-danger",
+  name_mismatch: "text-warning",
 };
 
 // Banking / payout details card. Kept outside the main profile edit form because
@@ -56,6 +41,7 @@ export default function BankingCard({
   rejectionReason: initialRejectionReason,
   bankHolderName: initialBankHolderName,
 }: Props) {
+  const t = useTranslations("Banking");
   const [bankHolderName, setBankHolderName] = useState(initialBankHolderName);
   const [display, setDisplay] = useState<BankingDisplay>({
     bank_name: initialBankName,
@@ -66,7 +52,11 @@ export default function BankingCard({
     bank_account_rejection_reason: initialRejectionReason,
   });
   const statusCopy = display.bank_account_status
-    ? STATUS_COPY[display.bank_account_status]
+    ? {
+        label: t(`status.${display.bank_account_status}.label`),
+        note: t(`status.${display.bank_account_status}.note`),
+        className: STATUS_CLASS[display.bank_account_status],
+      }
     : null;
   const [editing, setEditing] = useState(false);
   const [confirmingRemove, setConfirmingRemove] = useState(false);
@@ -100,9 +90,7 @@ export default function BankingCard({
       });
       if (!res.ok) {
         const json = await res.json().catch(() => null);
-        setRemoveError(
-          json?.error?.message ?? "Removal failed. Please try again.",
-        );
+        setRemoveError(json?.error?.message ?? t("removeFailed"));
         return;
       }
       setDisplay({
@@ -116,7 +104,7 @@ export default function BankingCard({
       setBankHolderName(null);
       setConfirmingRemove(false);
     } catch {
-      setRemoveError("A network error occurred. Please try again.");
+      setRemoveError(t("networkError"));
     } finally {
       setRemoving(false);
     }
@@ -125,21 +113,19 @@ export default function BankingCard({
   return (
     <div className="card p-6">
       <h2 className="font-cinzel text-text-primary border-border mb-4 border-b pb-3 text-base font-semibold tracking-wider">
-        Banking / Payouts
+        {t("heading")}
       </h2>
 
       {editing ? (
         <>
           <p className="font-lato text-text-muted mb-4 text-sm">
-            Where prizes paid through MY Chess Tour are sent. Changing these
-            details means they are verified again before the next prize. Only
-            you can see them.
+            {t("editIntro")}
           </p>
           <BankingForm
             initial={display}
             onSaved={handleSaved}
             onCancel={() => setEditing(false)}
-            submitLabel="Save banking details"
+            submitLabel={t("saveDetails")}
           />
         </>
       ) : hasDetails ? (
@@ -147,7 +133,7 @@ export default function BankingCard({
           <div className="flex flex-col gap-3">
             <div className="border-border flex flex-col gap-0.5 border-b py-3">
               <span className="font-cinzel text-gold-muted text-xs font-semibold tracking-widest uppercase">
-                Bank Name
+                {t("bankName")}
               </span>
               <span className="font-lato text-text-body text-sm">
                 {display.bank_name || "—"}
@@ -155,7 +141,7 @@ export default function BankingCard({
             </div>
             <div className="border-border flex flex-col gap-0.5 border-b py-3">
               <span className="font-cinzel text-gold-muted text-xs font-semibold tracking-widest uppercase">
-                Account Holder
+                {t("accountHolder")}
               </span>
               <span className="font-lato text-text-body text-sm">
                 {display.bank_account_holder || "—"}
@@ -164,7 +150,7 @@ export default function BankingCard({
             {bankHolderName && (
               <div className="border-border flex flex-col gap-0.5 border-b py-3">
                 <span className="font-cinzel text-gold-muted text-xs font-semibold tracking-widest uppercase">
-                  Name at Your Bank
+                  {t("nameAtBank")}
                 </span>
                 <span className="font-lato text-text-body text-sm">
                   {bankHolderName}
@@ -173,7 +159,7 @@ export default function BankingCard({
             )}
             <div className="border-border flex flex-col gap-0.5 border-b py-3">
               <span className="font-cinzel text-gold-muted text-xs font-semibold tracking-widest uppercase">
-                Account Number
+                {t("accountNumber")}
               </span>
               <span className="font-lato text-text-body text-sm">
                 {display.bank_account_number_last4
@@ -184,7 +170,7 @@ export default function BankingCard({
             {statusCopy && (
               <div className="flex flex-col gap-0.5 py-3">
                 <span className="font-cinzel text-gold-muted text-xs font-semibold tracking-widest uppercase">
-                  Verification
+                  {t("verification")}
                 </span>
                 <span className={`font-lato text-sm ${statusCopy.className}`}>
                   {statusCopy.label}
@@ -201,11 +187,7 @@ export default function BankingCard({
           {confirmingRemove ? (
             <div className="flex flex-col gap-3">
               <p className="font-lato text-text-secondary text-sm">
-                This deletes your bank details and withdraws your consent to us
-                storing them. Prizes paid through MY Chess Tour can&apos;t be
-                sent to you until you add them again. For an account a prize
-                was sent to, only the bank, account holder name and last 4
-                digits are kept, for 7 years, as the law requires.
+                {t("removeWarning")}
               </p>
               {removeError && (
                 <p className="font-lato text-sm text-red-400">{removeError}</p>
@@ -220,7 +202,7 @@ export default function BankingCard({
                   }}
                   disabled={removing}
                 >
-                  Keep my details
+                  {t("keep")}
                 </button>
                 <button
                   type="button"
@@ -228,7 +210,7 @@ export default function BankingCard({
                   onClick={handleRemove}
                   disabled={removing}
                 >
-                  {removing ? "Removing…" : "Remove and withdraw consent"}
+                  {removing ? t("removing") : t("removeConfirm")}
                 </button>
               </div>
             </div>
@@ -239,14 +221,14 @@ export default function BankingCard({
                 className="btn-secondary w-fit rounded-md"
                 onClick={() => setEditing(true)}
               >
-                Edit
+                {t("edit")}
               </button>
               <button
                 type="button"
                 className="font-lato text-text-muted hover:text-text-secondary w-fit text-sm underline"
                 onClick={() => setConfirmingRemove(true)}
               >
-                Remove bank details and withdraw consent
+                {t("remove")}
               </button>
             </div>
           )}
@@ -254,15 +236,14 @@ export default function BankingCard({
       ) : (
         <div className="flex flex-col gap-3">
           <p className="font-lato text-text-muted text-sm">
-            Add your bank details so we can send you prizes paid through MY
-            Chess Tour. Only you can see these details.
+            {t("emptyIntro")}
           </p>
           <button
             type="button"
             className="btn-primary w-fit rounded-md"
             onClick={() => setEditing(true)}
           >
-            Add banking details
+            {t("add")}
           </button>
         </div>
       )}

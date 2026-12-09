@@ -1,11 +1,12 @@
 "use client";
 
 import { useState } from "react";
+import { useTranslations } from "next-intl";
 import { createClient } from "@/services/supabase/client";
 import type { OkuStatus } from "@/app/[locale]/profile/types";
 import type { ConsentBasis } from "@/lib/reference/legal";
 import SensitiveDataConsent, {
-  recordSensitiveDataConsent,
+  useRecordSensitiveDataConsent,
 } from "@/components/SensitiveDataConsent";
 
 const ACCEPT = "image/png,image/jpeg,image/webp,application/pdf";
@@ -24,35 +25,23 @@ export interface OkuDependent {
   basis: ConsentBasis;
 }
 
-function copyFor(dependent: OkuDependent | undefined) {
-  if (!dependent) {
-    return {
-      chooseFile: "Please choose your OKU card first.",
-      tickConsent: "Please tick the consent box to submit your OKU card.",
-      verified: "✓ Verified OKU — you can register for OKU fee categories.",
-      pending:
-        "Your OKU card is under review. We'll update your status once a reviewer has checked it.",
-      rejectedFallback: "Please upload a clearer copy of your OKU card.",
-      intro:
-        "Hold a valid OKU (Orang Kurang Upaya) card? Upload it to get verified and unlock OKU fee tiers and prize categories.",
-      withdrawWarning:
-        "This deletes your OKU card and removes your OKU verification. You won't be able to register for OKU fee categories until you upload a card and are verified again. Entries you have already paid for are not affected.",
-      keep: "Keep my OKU card",
-      withdrawLink: "Withdraw consent and delete my OKU card",
-    };
-  }
-  const name = dependent.firstName;
-  return {
-    chooseFile: `Please choose ${name}'s OKU card first.`,
-    tickConsent: `Please tick the consent box to submit ${name}'s OKU card.`,
-    verified: `✓ Verified OKU — you can register ${name} for OKU fee categories.`,
-    pending: `${name}'s OKU card is under review. We'll update their status once a reviewer has checked it.`,
-    rejectedFallback: `Please upload a clearer copy of ${name}'s OKU card.`,
-    intro: `Does ${name} hold a valid OKU (Orang Kurang Upaya) card? Upload it to get them verified and unlock OKU fee tiers and prize categories.`,
-    withdrawWarning: `This deletes ${name}'s OKU card and removes their OKU verification. You won't be able to register them for OKU fee categories until you upload a card and they are verified again. Entries you have already paid for are not affected.`,
-    keep: `Keep ${name}'s OKU card`,
-    withdrawLink: `Withdraw consent and delete ${name}'s OKU card`,
-  };
+type CopyKey =
+  | "chooseFile"
+  | "tickConsent"
+  | "verified"
+  | "pending"
+  | "rejectedFallback"
+  | "intro"
+  | "withdrawWarning"
+  | "keep"
+  | "withdrawLink"
+  | "fileLabel";
+
+function useCopy(dependent: OkuDependent | undefined) {
+  const tSelf = useTranslations("Oku.self");
+  const tDependent = useTranslations("Oku.dependent");
+  return (key: CopyKey) =>
+    dependent ? tDependent(key, { name: dependent.firstName }) : tSelf(key);
 }
 
 // OKU verification lives outside the main profile edit form because it's an
@@ -72,7 +61,9 @@ export default function OkuVerificationCard({
   dependent,
   onStatusChange,
 }: Props) {
-  const copy = copyFor(dependent);
+  const t = useTranslations("Oku");
+  const copy = useCopy(dependent);
+  const recordSensitiveDataConsent = useRecordSensitiveDataConsent();
   const apiBase = dependent
     ? `/api/v1/me/dependents/${userId}`
     : "/api/v1/profile";
@@ -86,15 +77,15 @@ export default function OkuVerificationCard({
 
   async function handleSubmit() {
     if (!file) {
-      setError(copy.chooseFile);
+      setError(copy("chooseFile"));
       return;
     }
     if (!consented) {
-      setError(copy.tickConsent);
+      setError(copy("tickConsent"));
       return;
     }
     if (file.size > MAX_BYTES) {
-      setError("File must be 5MB or smaller.");
+      setError(t("fileTooBig"));
       return;
     }
     setSubmitting(true);
@@ -116,7 +107,7 @@ export default function OkuVerificationCard({
         .from("oku-documents")
         .upload(path, file, { upsert: true });
       if (uploadError) {
-        setError("Upload failed. Please try again.");
+        setError(t("uploadFailed"));
         return;
       }
 
@@ -127,7 +118,7 @@ export default function OkuVerificationCard({
       });
       if (!res.ok) {
         const json = await res.json();
-        setError(json.error?.message ?? "Submission failed. Please try again.");
+        setError(json.error?.message ?? t("submitFailed"));
         return;
       }
       setFile(null);
@@ -135,7 +126,7 @@ export default function OkuVerificationCard({
       setStatus("pending");
       onStatusChange?.("pending");
     } catch {
-      setError("A network error occurred. Please try again.");
+      setError(t("networkError"));
     } finally {
       setSubmitting(false);
     }
@@ -148,16 +139,14 @@ export default function OkuVerificationCard({
       const res = await fetch(`${apiBase}/oku`, { method: "DELETE" });
       if (!res.ok) {
         const json = await res.json().catch(() => null);
-        setError(
-          json?.error?.message ?? "Withdrawal failed. Please try again.",
-        );
+        setError(json?.error?.message ?? t("withdrawFailed"));
         return;
       }
       setConfirmingWithdraw(false);
       setStatus("none");
       onStatusChange?.("none");
     } catch {
-      setError("A network error occurred. Please try again.");
+      setError(t("networkError"));
     } finally {
       setWithdrawing(false);
     }
@@ -179,29 +168,31 @@ export default function OkuVerificationCard({
           id={`oku-${userId}-heading`}
           className="font-cinzel text-text-secondary mb-3 text-sm font-semibold tracking-wider"
         >
-          OKU Verification
+          {t("heading")}
         </h4>
       ) : (
         <h2 className="font-cinzel text-text-primary border-border mb-4 border-b pb-3 text-base font-semibold tracking-wider">
-          OKU Verification
+          {t("heading")}
         </h2>
       )}
 
       {status === "verified" && (
-        <p className="font-lato text-sm text-emerald-400">{copy.verified}</p>
+        <p className="font-lato text-sm text-emerald-400">{copy("verified")}</p>
       )}
 
       {status === "pending" && (
-        <p className="font-lato text-text-secondary text-sm">{copy.pending}</p>
+        <p className="font-lato text-text-secondary text-sm">
+          {copy("pending")}
+        </p>
       )}
 
       {status === "rejected" && (
         <div className="border-danger-border bg-danger-bg mb-4 rounded-md border px-4 py-3">
           <p className="font-cinzel text-danger mb-1 text-xs font-semibold tracking-widest uppercase">
-            Verification rejected
+            {t("rejected")}
           </p>
           <p className="font-lato text-text-secondary text-sm">
-            {rejectionReason || copy.rejectedFallback}
+            {rejectionReason || copy("rejectedFallback")}
           </p>
         </div>
       )}
@@ -209,16 +200,12 @@ export default function OkuVerificationCard({
       {showUploader && (
         <div className="flex flex-col gap-3">
           {status === "none" && (
-            <p className="font-lato text-text-muted text-sm">{copy.intro}</p>
+            <p className="font-lato text-text-muted text-sm">{copy("intro")}</p>
           )}
           <input
             type="file"
             accept={ACCEPT}
-            aria-label={
-              dependent
-                ? `${dependent.firstName}'s OKU card file`
-                : "OKU card file"
-            }
+            aria-label={copy("fileLabel")}
             onChange={(e) => {
               setFile(e.target.files?.[0] ?? null);
               setError(null);
@@ -245,7 +232,7 @@ export default function OkuVerificationCard({
             disabled={submitting || !file || !consented}
             className="btn-primary w-fit rounded-md"
           >
-            {submitting ? "Submitting…" : "Submit for verification"}
+            {submitting ? t("submitting") : t("submit")}
           </button>
         </div>
       )}
@@ -255,7 +242,7 @@ export default function OkuVerificationCard({
           {confirmingWithdraw ? (
             <div className="flex flex-col gap-3">
               <p className="font-lato text-text-secondary text-sm">
-                {copy.withdrawWarning}
+                {copy("withdrawWarning")}
               </p>
               {error && (
                 <p className="font-lato text-sm text-red-400">{error}</p>
@@ -270,7 +257,7 @@ export default function OkuVerificationCard({
                   }}
                   disabled={withdrawing}
                 >
-                  {copy.keep}
+                  {copy("keep")}
                 </button>
                 <button
                   type="button"
@@ -278,7 +265,7 @@ export default function OkuVerificationCard({
                   onClick={handleWithdraw}
                   disabled={withdrawing}
                 >
-                  {withdrawing ? "Withdrawing…" : "Withdraw and delete"}
+                  {withdrawing ? t("withdrawing") : t("withdraw")}
                 </button>
               </div>
             </div>
@@ -291,7 +278,7 @@ export default function OkuVerificationCard({
                 setError(null);
               }}
             >
-              {copy.withdrawLink}
+              {copy("withdrawLink")}
             </button>
           )}
         </div>

@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { localePath } from "@/i18n/server";
 import type { Metadata } from "next";
+import { getTranslations } from "next-intl/server";
 import NavBar from "@/components/NavBar";
 import PlayerDashboardShell from "@/app/[locale]/my/_components/PlayerDashboardShell";
 import { getAuthClaims } from "@/services/supabase/permission";
@@ -9,10 +10,10 @@ import { callRoute } from "@/lib/http/call-route";
 import ProfileClient from "./_components/ProfileClient";
 import type { PlayerProfile } from "@/app/[locale]/profile/types";
 
-export const metadata: Metadata = {
-  title: "Settings",
-  description: "View and edit your chess player profile.",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("Settings");
+  return { title: t("metaTitle"), description: t("metaDescription") };
+}
 
 async function fetchProfile(): Promise<PlayerProfile | null> {
   try {

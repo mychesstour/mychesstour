@@ -1,7 +1,9 @@
 "use client";
 
+import { useTranslations } from "next-intl";
+import type messages from "@/i18n/messages/en.json";
 import {
-  accountNumberLengthError,
+  accountNumberLengthMismatch,
   type MalaysianBank,
 } from "@/lib/reference/malaysian-banks";
 
@@ -18,29 +20,42 @@ export function normalizeAccountNumber(raw: string): string {
 
 const ACCOUNT_NUMBER_PATTERN = /^\d{5,20}$/;
 
+export interface BankAccountProblem {
+  key: keyof (typeof messages)["BankAccount"]["errors"];
+  values?: Record<string, string | number>;
+}
+
 export function validateBankAccount(
   values: BankAccountValues,
   { requireBankCode }: { requireBankCode: boolean },
-): string | null {
+): BankAccountProblem | null {
   if (requireBankCode) {
-    if (!values.bankCode) return "Please choose your bank.";
+    if (!values.bankCode) return { key: "chooseBank" };
   } else {
-    if (!values.bankName.trim()) return "Please enter your bank name.";
-    if (values.bankName.trim().length > 100)
-      return "Bank name must be 100 characters or fewer.";
+    if (!values.bankName.trim()) return { key: "bankNameRequired" };
+    if (values.bankName.trim().length > 100) return { key: "bankNameTooLong" };
   }
-  if (!values.accountHolder.trim())
-    return "Please enter the account holder name.";
+  if (!values.accountHolder.trim()) return { key: "holderRequired" };
   if (values.accountHolder.trim().length > 255)
-    return "Account holder name must be 255 characters or fewer.";
+    return { key: "holderTooLong" };
   const accountNumber = normalizeAccountNumber(values.accountNumber);
   if (!ACCOUNT_NUMBER_PATTERN.test(accountNumber))
-    return "Account number must contain 5 to 20 digits.";
+    return { key: "accountDigits" };
   if (requireBankCode) {
-    const lengthError = accountNumberLengthError(values.bankCode, accountNumber);
-    if (lengthError) return `${lengthError}.`;
+    const mismatch = accountNumberLengthMismatch(values.bankCode, accountNumber);
+    if (mismatch)
+      return mismatch.min === mismatch.max
+        ? { key: "accountLengthExact", values: mismatch }
+        : { key: "accountLengthRange", values: mismatch };
   }
   return null;
+}
+
+export function useBankAccountProblemText(): (
+  problem: BankAccountProblem,
+) => string {
+  const t = useTranslations("BankAccount.errors");
+  return (problem) => t(problem.key, problem.values);
 }
 
 interface Props {
@@ -60,12 +75,13 @@ export default function BankAccountFields({
   idPrefix = "bank",
   disabled = false,
 }: Props) {
+  const t = useTranslations("BankAccount");
   return (
     <>
       <div className="form-group">
         <div className="label-row">
           <label className="input-label" htmlFor={`${idPrefix}_name`}>
-            Bank
+            {t("bank")}
           </label>
         </div>
         {banks ? (
@@ -76,7 +92,7 @@ export default function BankAccountFields({
             disabled={disabled}
             onChange={(e) => onChange({ bankCode: e.target.value })}
           >
-            <option value="">Select your bank…</option>
+            <option value="">{t("selectBank")}</option>
             {banks.map((bank) => (
               <option key={bank.swift} value={bank.swift}>
                 {bank.name}
@@ -88,7 +104,7 @@ export default function BankAccountFields({
             id={`${idPrefix}_name`}
             className="input"
             type="text"
-            placeholder="e.g. Maybank"
+            placeholder={t("bankPlaceholder")}
             value={values.bankName}
             maxLength={100}
             disabled={disabled}
@@ -100,14 +116,14 @@ export default function BankAccountFields({
       <div className="form-group">
         <div className="label-row">
           <label className="input-label" htmlFor={`${idPrefix}_account_holder`}>
-            Account Holder Name
+            {t("holder")}
           </label>
         </div>
         <input
           id={`${idPrefix}_account_holder`}
           className="input"
           type="text"
-          placeholder="Name as it appears on the account"
+          placeholder={t("holderPlaceholder")}
           value={values.accountHolder}
           maxLength={255}
           disabled={disabled}
@@ -118,7 +134,7 @@ export default function BankAccountFields({
       <div className="form-group">
         <div className="label-row">
           <label className="input-label" htmlFor={`${idPrefix}_account_number`}>
-            Account Number
+            {t("number")}
           </label>
         </div>
         <input
@@ -129,8 +145,8 @@ export default function BankAccountFields({
           autoComplete="off"
           placeholder={
             existingLast4
-              ? `•••• ${existingLast4} — re-enter to change`
-              : "e.g. 1234567890"
+              ? t("numberExisting", { last4: existingLast4 })
+              : t("numberPlaceholder")
           }
           value={values.accountNumber}
           disabled={disabled}

@@ -1,6 +1,6 @@
 "use client";
 
-import { useLocale } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
 import {
   currentConsent,
@@ -27,6 +27,7 @@ export default function SensitiveDataConsent({
   id = `sensitive-data-consent-${category}`,
 }: Props) {
   const locale = useLocale();
+  const t = useTranslations("SensitiveDataConsent");
   const wording = basis
     ? onBehalfConsent(category, basis)
     : currentConsent(category);
@@ -43,30 +44,30 @@ export default function SensitiveDataConsent({
       <label className="check-label mb-0" htmlFor={id}>
         {wording.statement[locale]}{" "}
         <Link href="/privacy" target="_blank" rel="noopener noreferrer">
-          Privacy Policy
+          {t("privacyPolicy")}
         </Link>
       </label>
     </div>
   );
 }
 
-export async function recordSensitiveDataConsent(
+export function useRecordSensitiveDataConsent(): (
   category: SensitiveDataCategory,
-  endpoint = "/api/v1/profile/consents",
-): Promise<string | null> {
-  try {
-    const res = await fetch(endpoint, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ category }),
-    });
-    if (res.ok) return null;
-    const json = await res.json().catch(() => null);
-    return (
-      json?.error?.message ??
-      "We couldn't record your consent. Please try again."
-    );
-  } catch {
-    return "A network error occurred. Please try again.";
-  }
+  endpoint?: string,
+) => Promise<string | null> {
+  const t = useTranslations("SensitiveDataConsent");
+  return async (category, endpoint = "/api/v1/profile/consents") => {
+    try {
+      const res = await fetch(endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ category }),
+      });
+      if (res.ok) return null;
+      const json = await res.json().catch(() => null);
+      return json?.error?.message ?? t("recordFailed");
+    } catch {
+      return t("networkError");
+    }
+  };
 }

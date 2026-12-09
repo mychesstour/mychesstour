@@ -1,11 +1,11 @@
 "use client";
 
+import { useLocale, useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { formatInstantDate } from "@/lib/tournaments/datetime";
 import {
   HELPER_RELATIONSHIPS,
-  HELPER_RELATIONSHIP_LABELS,
   isHelperRelationship,
   type HelperRelationship,
 } from "@/lib/guardianship/helper-relationships";
@@ -15,21 +15,17 @@ import type {
   PendingHelperInvitation,
 } from "@/services/guardianship/helpers";
 
-const RELATIONSHIP_OPTION_LABELS: Record<HelperRelationship, string> = {
-  carer: "Carer",
-  parent: "Parent",
-  coach: "Coach",
-  other: "Someone else",
-};
-
-function relationshipLabel(relationship: string): string {
-  return isHelperRelationship(relationship)
-    ? HELPER_RELATIONSHIP_LABELS[relationship]
-    : relationship.replace("_", " ");
-}
-
-function date(iso: string): string {
-  return formatInstantDate(iso, undefined, { withZone: false });
+function useHelperFormat() {
+  const tRelationship = useTranslations("HelperRelationship");
+  const locale = useLocale();
+  return {
+    relationship: (relationship: string) =>
+      isHelperRelationship(relationship)
+        ? tRelationship(relationship)
+        : relationship.replace("_", " "),
+    date: (iso: string) =>
+      formatInstantDate(iso, undefined, { withZone: false, locale }),
+  };
 }
 
 async function errorMessage(res: Response, fallback: string): Promise<string> {
@@ -69,10 +65,12 @@ function PersonRow({
   confirmLabel: string;
   onConfirm: () => Promise<string | null>;
 }) {
+  const t = useTranslations("Helpers");
+  const format = useHelperFormat();
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const name = person.name ?? "Unnamed player";
+  const name = person.name ?? t("unnamed");
 
   async function confirm() {
     setBusy(true);
@@ -88,8 +86,10 @@ function PersonRow({
         <div>
           <p className="font-lato text-text-primary text-sm">{name}</p>
           <p className="font-lato text-text-muted text-xs">
-            {relationshipLabel(person.relationship)} · since{" "}
-            {date(person.since)}
+            {t("since", {
+              relationship: format.relationship(person.relationship),
+              date: format.date(person.since),
+            })}
           </p>
         </div>
         {!confirming && (
@@ -97,7 +97,7 @@ function PersonRow({
             type="button"
             className="font-lato text-text-muted hover:text-text-secondary text-sm underline"
             onClick={() => setConfirming(true)}
-            aria-label={`${actionLabel}: ${name}`}
+            aria-label={t("actionFor", { action: actionLabel, name })}
           >
             {actionLabel}
           </button>
@@ -121,7 +121,7 @@ function PersonRow({
               }}
               disabled={busy}
             >
-              Cancel
+              {t("cancel")}
             </button>
             <button
               type="button"
@@ -129,7 +129,7 @@ function PersonRow({
               onClick={confirm}
               disabled={busy}
             >
-              {busy ? "Working…" : confirmLabel}
+              {busy ? t("working") : confirmLabel}
             </button>
           </div>
         </div>
@@ -147,6 +147,8 @@ function InvitationRow({
   onWithdraw: () => Promise<string | null>;
   onResend: () => Promise<string | null>;
 }) {
+  const t = useTranslations("Helpers");
+  const format = useHelperFormat();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -168,10 +170,14 @@ function InvitationRow({
             {invitation.email}
           </p>
           <p className="font-lato text-text-muted text-xs">
-            {relationshipLabel(invitation.relationship)} ·{" "}
             {expired
-              ? "expired"
-              : `waiting for an answer until ${date(invitation.expires_at)}`}
+              ? t("expired", {
+                  relationship: format.relationship(invitation.relationship),
+                })
+              : t("waiting", {
+                  relationship: format.relationship(invitation.relationship),
+                  date: format.date(invitation.expires_at),
+                })}
           </p>
         </div>
         <div className="flex gap-3">
@@ -180,18 +186,18 @@ function InvitationRow({
             className="font-lato text-text-muted hover:text-text-secondary text-sm underline"
             disabled={busy}
             onClick={() => run(onResend)}
-            aria-label={`Send the invitation to ${invitation.email} again`}
+            aria-label={t("resendLabel", { email: invitation.email })}
           >
-            Send again
+            {t("resend")}
           </button>
           <button
             type="button"
             className="font-lato text-text-muted hover:text-text-secondary text-sm underline"
             disabled={busy}
             onClick={() => run(onWithdraw)}
-            aria-label={`Withdraw the invitation to ${invitation.email}`}
+            aria-label={t("withdrawLabel", { email: invitation.email })}
           >
-            Withdraw
+            {t("withdraw")}
           </button>
         </div>
       </div>
@@ -205,6 +211,7 @@ function InvitationRow({
 }
 
 export default function HelpersCard() {
+  const t = useTranslations("Helpers");
   const [overview, setOverview] = useState<HelpersOverview | null>(null);
   const [loadError, setLoadError] = useState(false);
   const [email, setEmail] = useState("");
@@ -241,18 +248,18 @@ export default function HelpersCard() {
         body: JSON.stringify({ email: to, relationship: as }),
       });
       if (!res.ok) {
-        return errorMessage(res, "The invitation couldn't be sent.");
+        return errorMessage(res, t("sendFailed"));
       }
       const json = await res.json();
       setInviteNotice(
         json.data.email_sent
-          ? `Invitation sent to ${json.data.email}. It expires in 72 hours.`
-          : `The invitation to ${json.data.email} was saved, but the email didn't go out. Check the address, then use Send again under Invitations.`,
+          ? t("sent", { email: json.data.email })
+          : t("savedNotSent", { email: json.data.email }),
       );
       await load();
       return null;
     } catch {
-      return "A network error occurred. Please try again.";
+      return t("networkError");
     }
   }
 
@@ -277,24 +284,24 @@ export default function HelpersCard() {
       await load();
       return null;
     } catch {
-      return "A network error occurred. Please try again.";
+      return t("networkError");
     }
   }
 
   return (
     <div className="card p-6">
       <h2 className="font-cinzel text-text-primary border-border mb-4 border-b pb-3 text-base font-semibold tracking-wider">
-        Helpers
+        {t("heading")}
       </h2>
 
       {loadError && (
         <p className="font-lato text-sm text-red-400" role="alert">
-          We couldn&apos;t load your helpers. Refresh the page to try again.
+          {t("loadFailed")}
         </p>
       )}
 
       {!overview && !loadError && (
-        <p className="font-lato text-text-muted text-sm">Loading…</p>
+        <p className="font-lato text-text-muted text-sm">{t("loading")}</p>
       )}
 
       {overview && (
@@ -302,32 +309,28 @@ export default function HelpersCard() {
           {overview.can_invite && (
             <section>
               <p className="font-lato text-text-muted mb-4 text-sm">
-                A helper, such as a carer, can register you for tournaments, pay
-                for your entries and update your player profile for you. You
-                stay in charge of your account and can remove your helper at any
-                time. You can have one helper at a time, and they need their own
-                MY Chess Tour account.
+                {t("intro")}
               </p>
 
               {overview.helpers.length > 0 && (
                 <div className="mb-4">
                   <SectionHeading>
-                    {overview.helpers.length === 1
-                      ? "Your helper"
-                      : "Your helpers"}
+                    {t("yourHelpers", { count: overview.helpers.length })}
                   </SectionHeading>
                   <ul>
                     {overview.helpers.map((helper) => (
                       <PersonRow
                         key={helper.guardianship_id}
                         person={helper}
-                        actionLabel="Remove"
-                        confirmText={`${helper.name ?? "This helper"} will no longer be able to act for you. Registrations and payments they already made stay as they are.`}
-                        confirmLabel="Remove helper"
+                        actionLabel={t("remove")}
+                        confirmText={t("removeConfirm", {
+                          name: helper.name ?? t("thisHelper"),
+                        })}
+                        confirmLabel={t("removeHelper")}
                         onConfirm={() =>
                           remove(
                             `/api/v1/me/helpers/${helper.guardianship_id}`,
-                            "The helper couldn't be removed.",
+                            t("removeFailed"),
                           )
                         }
                       />
@@ -338,7 +341,7 @@ export default function HelpersCard() {
 
               {overview.invitations.length > 0 && (
                 <div className="mb-4">
-                  <SectionHeading>Invitations</SectionHeading>
+                  <SectionHeading>{t("invitations")}</SectionHeading>
                   <ul>
                     {overview.invitations.map((invitation) => (
                       <InvitationRow
@@ -347,7 +350,7 @@ export default function HelpersCard() {
                         onWithdraw={() =>
                           remove(
                             `/api/v1/me/helper-invitations/${invitation.id}`,
-                            "The invitation couldn't be withdrawn.",
+                            t("withdrawFailed"),
                           )
                         }
                         onResend={() =>
@@ -361,14 +364,13 @@ export default function HelpersCard() {
 
               {overview.has_helper ? (
                 <p className="font-lato text-text-muted text-sm">
-                  To change helpers, remove your current helper first, then
-                  invite someone else.
+                  {t("changeHelper")}
                 </p>
               ) : (
                 <form onSubmit={handleInvite} className="flex flex-col gap-3">
-                  <SectionHeading>Invite a helper</SectionHeading>
+                  <SectionHeading>{t("invite")}</SectionHeading>
                   <label className="font-lato text-text-secondary flex flex-col gap-1 text-sm">
-                    Their email address
+                    {t("theirEmail")}
                     <input
                       type="email"
                       required
@@ -379,7 +381,7 @@ export default function HelpersCard() {
                     />
                   </label>
                   <label className="font-lato text-text-secondary flex flex-col gap-1 text-sm">
-                    They are your
+                    {t("theyAre")}
                     <select
                       value={relationship}
                       onChange={(e) =>
@@ -389,7 +391,7 @@ export default function HelpersCard() {
                     >
                       {HELPER_RELATIONSHIPS.map((value) => (
                         <option key={value} value={value}>
-                          {RELATIONSHIP_OPTION_LABELS[value]}
+                          {t(`options.${value}`)}
                         </option>
                       ))}
                     </select>
@@ -412,7 +414,7 @@ export default function HelpersCard() {
                     className="btn-primary w-fit rounded-md"
                     disabled={sending || !email.trim()}
                   >
-                    {sending ? "Sending…" : "Send invitation"}
+                    {sending ? t("sending") : t("send")}
                   </button>
                 </form>
               )}
@@ -421,19 +423,21 @@ export default function HelpersCard() {
 
           {overview.helping.length > 0 && (
             <section>
-              <SectionHeading>Players you help</SectionHeading>
+              <SectionHeading>{t("helping")}</SectionHeading>
               <ul>
                 {overview.helping.map((player) => (
                   <PersonRow
                     key={player.guardianship_id}
                     person={player}
-                    actionLabel="Step down"
-                    confirmText={`You will no longer be able to act for ${player.name ?? "this player"}. Registrations and payments you already made stay as they are.`}
-                    confirmLabel="Step down"
+                    actionLabel={t("stepDown")}
+                    confirmText={t("stepDownConfirm", {
+                      name: player.name ?? t("thisPlayer"),
+                    })}
+                    confirmLabel={t("stepDown")}
                     onConfirm={() =>
                       remove(
                         `/api/v1/me/helpers/${player.guardianship_id}`,
-                        "You couldn't step down. Please try again.",
+                        t("stepDownFailed"),
                       )
                     }
                   />
@@ -444,15 +448,16 @@ export default function HelpersCard() {
 
           {!overview.can_invite && overview.acts_for_others && (
             <p className="font-lato text-text-muted text-sm">
-              You can&apos;t appoint a helper while you act for other players.
-              Remove your{" "}
-              <Link
-                href="/settings/dependents"
-                className="text-gold-muted hover:text-gold-bright underline"
-              >
-                dependents
-              </Link>{" "}
-              and step down for any players you help first.
+              {t.rich("actsForOthers", {
+                link: (chunks) => (
+                  <Link
+                    href="/settings/dependents"
+                    className="text-gold-muted hover:text-gold-bright underline"
+                  >
+                    {chunks}
+                  </Link>
+                ),
+              })}
             </p>
           )}
 
@@ -460,8 +465,7 @@ export default function HelpersCard() {
             !overview.acts_for_others &&
             overview.helping.length === 0 && (
               <p className="font-lato text-text-muted text-sm">
-                Helpers are available to players aged 18 or over who sign in to
-                their own account.
+                {t("adultsOnly")}
               </p>
             )}
         </div>
