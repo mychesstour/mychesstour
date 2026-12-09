@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useTranslations } from "next-intl";
 import { useTournamentWizard } from "../TournamentWizardContext";
 
 interface OrgResult {
@@ -18,9 +19,10 @@ const SEARCH_DEBOUNCE_MS = 250;
 export default function PayoutStep() {
   const { payoutData, setPayoutData, canNominate, orgId, editStage, isLocked } =
     useTournamentWizard();
+  const t = useTranslations("Wizard.payout");
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<OrgResult[]>([]);
-  const [searchError, setSearchError] = useState<string | null>(null);
+  const [searchError, setSearchError] = useState(false);
 
   const chosenId = payoutData.beneficiaryOrgId;
   // From the stage, never from saved wizard state: a session saved before the
@@ -43,10 +45,10 @@ export default function PayoutStep() {
         if (!res.ok) throw new Error("search failed");
         const json = (await res.json()) as { data: OrgResult[] };
         setResults(json.data.filter((o) => o.id !== orgId));
-        setSearchError(null);
+        setSearchError(false);
       } catch {
         if (!controller.signal.aborted) {
-          setSearchError("Could not search organizations. Please try again.");
+          setSearchError(true);
         }
       }
     }, SEARCH_DEBOUNCE_MS);
@@ -80,26 +82,22 @@ export default function PayoutStep() {
   return (
     <div>
       <h2 className="font-cinzel text-text-primary mb-1 text-lg font-bold tracking-wide">
-        Payout Recipient
+        {t("heading")}
       </h2>
-      <p className="font-lato text-text-muted mb-6 text-sm">
-        Your organization receives this tournament&apos;s payout. You can nominate
-        another approved organization to receive it instead. This is optional, and
-        most tournaments won&apos;t need it.
-      </p>
+      <p className="font-lato text-text-muted mb-6 text-sm">{t("intro")}</p>
 
       {chosenId ? (
         <div className="border-border bg-bg-base mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border p-4">
           <div className="min-w-0">
             <p className="font-lato text-text-primary text-sm font-semibold">
-              {payoutData.beneficiaryOrgName || "Nominated organization"}
+              {payoutData.beneficiaryOrgName || t("nominatedOrg")}
             </p>
             <p className="font-lato text-text-muted mt-0.5 text-xs">
               {!isSaved
-                ? "Will be nominated when you save."
+                ? t("willNominate")
                 : payoutData.accepted
-                  ? "Accepted. The payout goes to this organization."
-                  : "Waiting for this organization to accept. Until it does, the payout stays with you."}
+                  ? t("accepted")
+                  : t("waiting")}
             </p>
           </div>
           {editable && (
@@ -108,13 +106,13 @@ export default function PayoutStep() {
               onClick={clear}
               className="font-lato border-border text-text-muted hover:border-gold-muted hover:text-text-primary cursor-pointer rounded-md border bg-transparent px-3 py-1 text-xs transition duration-200"
             >
-              Remove
+              {t("remove")}
             </button>
           )}
         </div>
       ) : (
         <p className="font-lato text-text-secondary mb-4 text-sm">
-          No beneficiary. The payout goes to your organization.
+          {t("none")}
         </p>
       )}
 
@@ -124,19 +122,21 @@ export default function PayoutStep() {
             htmlFor="beneficiary-search"
             className="font-lato text-text-secondary mb-1 block text-xs font-semibold"
           >
-            Search approved organizations
+            {t("search")}
           </label>
           <input
             id="beneficiary-search"
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Organization name"
+            placeholder={t("searchPlaceholder")}
             autoComplete="off"
             className="font-lato bg-bg-base border-border text-text-primary placeholder:text-text-muted focus:border-gold-bright w-full rounded-lg border px-3 py-2 text-sm focus:outline-none"
           />
           {searchError && (
-            <p className="font-lato text-danger mt-2 text-xs">{searchError}</p>
+            <p className="font-lato text-danger mt-2 text-xs">
+              {t("searchFailed")}
+            </p>
           )}
           {showResults && results.length > 0 && (
             <ul className="border-border bg-bg-base mt-2 overflow-hidden rounded-lg border">
@@ -158,24 +158,18 @@ export default function PayoutStep() {
 
       {!canNominate && (
         <p className="font-lato text-text-muted text-xs">
-          Only an organization owner can change who receives the payout.
+          {t("ownerOnly")}
         </p>
       )}
       {canNominate && locked && (
         <p className="font-lato text-text-muted text-xs">
-          {editStage === "paid"
-            ? "The payout recipient is locked because a player has already paid."
-            : "The payout recipient can no longer be changed."}
+          {editStage === "paid" ? t("lockedPaid") : t("locked")}
         </p>
       )}
 
       <div className="bg-warning/10 border-warning/30 mt-4 rounded-md border p-3">
         <p className="font-lato text-text-secondary text-xs leading-relaxed">
-          The nominated organization must accept before anything changes, and its
-          bank account and agreement must be in order. Nominating a beneficiary
-          rules out early payouts for this tournament, and your organization stays
-          fully liable for the money, whoever receives it. The choice locks once a
-          player has paid.
+          {t("warning")}
         </p>
       </div>
     </div>

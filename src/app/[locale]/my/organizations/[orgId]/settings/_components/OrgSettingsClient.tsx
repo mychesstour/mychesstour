@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { Link, useRouter } from "@/i18n/navigation";
 import { useState } from "react";
 import Image from "next/image";
@@ -20,41 +21,29 @@ import type {
 const AVATAR_ACCEPT = "image/png,image/jpeg,image/webp";
 const AVATAR_MAX_BYTES = 2 * 1024 * 1024;
 
-const ENTITY_LABELS: Record<string, string> = {
-  company: "Company (Sdn Bhd / Enterprise)",
-  society: "Society / Association",
-  individual: "Individual organizer",
+const ENTITY_TYPES = ["company", "society", "individual"] as const;
+
+const DOC_TYPES = [
+  "ssm",
+  "ros",
+  "authorization_letter",
+  "identity_document",
+  "other",
+] as const;
+
+const BANK_STATUS_CLASS: Record<MaskedBankAccount["status"], string> = {
+  pending: "bg-warning/15 text-warning border border-warning/20",
+  verified: "bg-success/10 text-success border border-success/20",
+  rejected: "bg-danger/15 text-danger border border-danger/20",
+  name_mismatch: "bg-warning/15 text-warning border border-warning/20",
 };
 
-const DOC_LABELS: Record<string, string> = {
-  ssm: "SSM registration",
-  ros: "ROS registration",
-  authorization_letter: "Authorization letter",
-  identity_document: "Identity document",
-  other: "Other supporting document",
-};
-
-const BANK_STATUS: Record<
-  MaskedBankAccount["status"],
-  { label: string; className: string }
-> = {
-  pending: {
-    label: "Awaiting verification",
-    className: "bg-warning/15 text-warning border border-warning/20",
-  },
-  verified: {
-    label: "Verified",
-    className: "bg-success/10 text-success border border-success/20",
-  },
-  rejected: {
-    label: "Rejected",
-    className: "bg-danger/15 text-danger border border-danger/20",
-  },
-  name_mismatch: {
-    label: "Under review",
-    className: "bg-warning/15 text-warning border border-warning/20",
-  },
-};
+function isOneOf<T extends string>(
+  values: readonly T[],
+  value: string,
+): value is T {
+  return (values as readonly string[]).includes(value);
+}
 
 interface Props {
   organization: OrgProfile;
@@ -98,6 +87,8 @@ export default function OrgSettingsClient({
   documents,
 }: Props) {
   const router = useRouter();
+  const t = useTranslations("OrgSettings");
+  const tApply = useTranslations("OrgApply");
 
   // ---- Profile -------------------------------------------------------------
   const bankProblemText = useBankAccountProblemText();
@@ -144,7 +135,7 @@ export default function OrgSettingsClient({
 
       if (avatarFile) {
         if (avatarFile.size > AVATAR_MAX_BYTES) {
-          setProfileError("Logo must be 2MB or smaller.");
+          setProfileError(t("logoTooBig"));
           return;
         }
         const supabase = createClient();
@@ -160,7 +151,7 @@ export default function OrgSettingsClient({
           });
 
         if (uploadError) {
-          setProfileError("Failed to upload the logo. Please try again.");
+          setProfileError(t("logoUploadFailed"));
           return;
         }
 
@@ -179,9 +170,7 @@ export default function OrgSettingsClient({
       const json = await res.json().catch(() => null);
 
       if (!res.ok) {
-        setProfileError(
-          json?.error?.message ?? "Save failed. Please try again.",
-        );
+        setProfileError(json?.error?.message ?? t("saveFailed"));
         return;
       }
 
@@ -192,7 +181,7 @@ export default function OrgSettingsClient({
       setProfileSaved(true);
       router.refresh();
     } catch {
-      setProfileError("A network error occurred. Please try again.");
+      setProfileError(t("networkError"));
     } finally {
       setProfileSaving(false);
     }
@@ -228,7 +217,7 @@ export default function OrgSettingsClient({
 
       if (!res.ok) {
         const json = await res.json().catch(() => null);
-        setBankError(json?.error?.message ?? "Save failed. Please try again.");
+        setBankError(json?.error?.message ?? t("saveFailed"));
         return;
       }
 
@@ -236,7 +225,7 @@ export default function OrgSettingsClient({
       setBank((prev) => ({ ...prev, accountNumber: "" }));
       router.refresh();
     } catch {
-      setBankError("A network error occurred. Please try again.");
+      setBankError(t("networkError"));
     } finally {
       setBankSaving(false);
     }
@@ -249,17 +238,17 @@ export default function OrgSettingsClient({
           href={`/my/organizations/${organization.id}`}
           className="font-lato text-text-muted hover:text-text-primary text-sm transition-colors"
         >
-          ← Back
+          {t("back")}
         </Link>
         <h1 className="font-cinzel text-text-primary text-2xl font-bold tracking-wide">
-          Settings
+          {t("heading")}
         </h1>
       </div>
 
       {/* ---- Organization profile ---- */}
       <Card
-        title="Organization Profile"
-        description="What players see on your tournaments and your public page."
+        title={t("profile")}
+        description={t("profileHint")}
       >
         <form onSubmit={handleProfileSave}>
           {/* Image is `unoptimized` like every other remote avatar here: there
@@ -283,7 +272,7 @@ export default function OrgSettingsClient({
               <input
                 type="file"
                 accept={AVATAR_ACCEPT}
-                aria-label="Organization logo"
+                aria-label={t("logo")}
                 onChange={(e) => {
                   setAvatarFile(e.target.files?.[0] ?? null);
                   setProfileError(null);
@@ -291,7 +280,7 @@ export default function OrgSettingsClient({
                 className="font-lato text-text-secondary text-sm"
               />
               <p className="font-lato text-text-muted text-xs">
-                PNG, JPEG or WebP, up to 2MB.
+                {t("logoHint")}
               </p>
             </div>
           </div>
@@ -299,7 +288,7 @@ export default function OrgSettingsClient({
           <div className="form-group">
             <div className="label-row">
               <label className="input-label" htmlFor="org_name">
-                Organization Name
+                {t("name")}
               </label>
             </div>
             <input
@@ -318,7 +307,7 @@ export default function OrgSettingsClient({
           <div className="form-group">
             <div className="label-row">
               <label className="input-label" htmlFor="org_description">
-                Description
+                {t("description")}
               </label>
             </div>
             <textarea
@@ -334,7 +323,7 @@ export default function OrgSettingsClient({
             <div className="form-group">
               <div className="label-row">
                 <label className="input-label" htmlFor="org_email">
-                  Email
+                  {t("email")}
                 </label>
               </div>
               <input
@@ -351,7 +340,7 @@ export default function OrgSettingsClient({
             <div className="form-group">
               <div className="label-row">
                 <label className="input-label" htmlFor="org_phone">
-                  Phone
+                  {t("phone")}
                 </label>
               </div>
               <input
@@ -368,7 +357,7 @@ export default function OrgSettingsClient({
           <div className="form-group">
             <div className="label-row">
               <label className="input-label" htmlFor="org_past_refs">
-                Past Tournament References
+                {t("pastRefs")}
               </label>
             </div>
             <textarea
@@ -387,7 +376,7 @@ export default function OrgSettingsClient({
           )}
           {profileSaved && !profileError && (
             <p className="font-lato mb-3 text-sm text-emerald-400">
-              Changes saved.
+              {t("saved")}
             </p>
           )}
 
@@ -396,7 +385,7 @@ export default function OrgSettingsClient({
             className="btn-primary rounded-md"
             disabled={profileSaving}
           >
-            {profileSaving ? "Saving…" : "Save Profile"}
+            {profileSaving ? t("saving") : t("saveProfile")}
           </button>
         </form>
       </Card>
@@ -404,16 +393,16 @@ export default function OrgSettingsClient({
       {/* ---- Payout bank account ---- */}
       {canManageBank && (
         <Card
-          title="Payout Bank Account"
-          description="Where your entry-fee revenue is paid out."
+          title={t("bank")}
+          description={t("bankHint")}
         >
           {!editingBank && bankAccount && (
             <div className="mb-4">
               <div className="mb-3 flex items-center gap-3">
                 <span
-                  className={`font-cinzel rounded-md px-2.5 py-1 text-xs font-bold tracking-widest uppercase ${BANK_STATUS[bankAccount.status].className}`}
+                  className={`font-cinzel rounded-md px-2.5 py-1 text-xs font-bold tracking-widest uppercase ${BANK_STATUS_CLASS[bankAccount.status]}`}
                 >
-                  {BANK_STATUS[bankAccount.status].label}
+                  {t(`bankStatus.${bankAccount.status}`)}
                 </span>
               </div>
               {bankAccount.status === "rejected" &&
@@ -424,34 +413,38 @@ export default function OrgSettingsClient({
                 )}
               {bankAccount.status === "name_mismatch" && (
                 <p className="font-lato text-warning mb-3 text-sm">
-                  Your bank holds this account under a different name from{" "}
-                  {registeredName ?? bankAccount.account_holder}. Our team is
-                  checking it, and payouts wait until then. If the account
-                  isn&apos;t in your organization&apos;s name, change it to one
-                  that is.
+                  {t("mismatch", {
+                    name: registeredName ?? bankAccount.account_holder,
+                  })}
                 </p>
               )}
               <dl className="font-lato text-sm">
                 <div className="border-border grid grid-cols-[140px_1fr] border-b py-2">
-                  <dt className="text-text-muted text-xs">Bank</dt>
+                  <dt className="text-text-muted text-xs">{t("bankName")}</dt>
                   <dd className="text-text-primary">{bankAccount.bank_name}</dd>
                 </div>
                 <div className="border-border grid grid-cols-[140px_1fr] border-b py-2">
-                  <dt className="text-text-muted text-xs">Account Holder</dt>
+                  <dt className="text-text-muted text-xs">
+                    {t("accountHolder")}
+                  </dt>
                   <dd className="text-text-primary">
                     {bankAccount.account_holder}
                   </dd>
                 </div>
                 {bankAccount.bank_holder_name && (
                   <div className="border-border grid grid-cols-[140px_1fr] border-b py-2">
-                    <dt className="text-text-muted text-xs">Name at the bank</dt>
+                    <dt className="text-text-muted text-xs">
+                      {t("nameAtBank")}
+                    </dt>
                     <dd className="text-text-primary">
                       {bankAccount.bank_holder_name}
                     </dd>
                   </div>
                 )}
                 <div className="grid grid-cols-[140px_1fr] py-2">
-                  <dt className="text-text-muted text-xs">Account Number</dt>
+                  <dt className="text-text-muted text-xs">
+                    {t("accountNumber")}
+                  </dt>
                   <dd className="text-text-primary">
                     •••• {bankAccount.account_number_last4}
                   </dd>
@@ -462,15 +455,18 @@ export default function OrgSettingsClient({
 
           {registeredName && (
             <p className="font-lato text-text-muted mb-4 text-xs">
-              Payouts only go to an account held in the name of{" "}
-              <span className="text-text-primary">{registeredName}</span>.
+              {t.rich("onlyTo", {
+                name: registeredName,
+                holder: (chunks) => (
+                  <span className="text-text-primary">{chunks}</span>
+                ),
+              })}
             </p>
           )}
 
           {!editingBank && !bankAccount && (
             <p className="font-lato text-text-muted mb-4 text-sm">
-              No bank account on file. Payouts cannot be made until one is
-              added.
+              {t("noBank")}
             </p>
           )}
 
@@ -483,15 +479,12 @@ export default function OrgSettingsClient({
                 setBankError(null);
               }}
             >
-              {bankAccount ? "Change bank account" : "Add bank account"}
+              {bankAccount ? t("changeBank") : t("addBank")}
             </button>
           ) : (
             <>
               <p className="font-lato text-text-muted mb-4 text-xs">
-                The account holder name must match your bank&apos;s records
-                exactly — payouts fail otherwise, and the failed transfer is at
-                your cost. Changing any detail sends the account back for
-                verification.
+                {t("bankWarning")}
               </p>
               <BankAccountFields
                 values={bank}
@@ -521,7 +514,7 @@ export default function OrgSettingsClient({
                   }}
                   disabled={bankSaving}
                 >
-                  Cancel
+                  {t("cancel")}
                 </button>
                 <button
                   type="button"
@@ -529,7 +522,7 @@ export default function OrgSettingsClient({
                   onClick={handleBankSave}
                   disabled={bankSaving}
                 >
-                  {bankSaving ? "Saving…" : "Save Bank Account"}
+                  {bankSaving ? t("saving") : t("saveBank")}
                 </button>
               </div>
             </>
@@ -539,21 +532,24 @@ export default function OrgSettingsClient({
 
       {/* ---- Business verification (read-only) ---- */}
       <Card
-        title="Business Verification"
-        description="Reviewed when your application was approved."
+        title={t("verification")}
+        description={t("verificationHint")}
       >
         <dl className="font-lato mb-4 text-sm">
           <div className="border-border grid grid-cols-[140px_1fr] border-b py-2">
-            <dt className="text-text-muted text-xs">Entity Type</dt>
+            <dt className="text-text-muted text-xs">{t("entityType")}</dt>
             <dd className="text-text-primary">
               {organization.entity_type
-                ? (ENTITY_LABELS[organization.entity_type] ??
-                  organization.entity_type)
+                ? isOneOf(ENTITY_TYPES, organization.entity_type)
+                  ? tApply(`entity.${organization.entity_type}.label`)
+                  : organization.entity_type
                 : "—"}
             </dd>
           </div>
           <div className="grid grid-cols-[140px_1fr] py-2">
-            <dt className="text-text-muted text-xs">Registration No.</dt>
+            <dt className="text-text-muted text-xs">
+              {t("registrationNo")}
+            </dt>
             <dd className="text-text-primary">
               {organization.registration_number ?? "—"}
             </dd>
@@ -565,22 +561,23 @@ export default function OrgSettingsClient({
             {documents.map((doc) => (
               <li key={doc.id}>
                 <span className="text-text-muted">
-                  {DOC_LABELS[doc.doc_type] ?? doc.doc_type}:
+                  {isOneOf(DOC_TYPES, doc.doc_type)
+                    ? tApply(`docTypes.${doc.doc_type}`)
+                    : doc.doc_type}
+                  :
                 </span>{" "}
-                {doc.original_filename ?? "Uploaded document"}
+                {doc.original_filename ?? t("uploadedDocument")}
               </li>
             ))}
           </ul>
         ) : (
           <p className="font-lato text-text-muted text-sm">
-            No documents on file.
+            {t("noDocuments")}
           </p>
         )}
 
         <p className="font-lato text-text-muted mt-4 text-xs">
-          These details are fixed once your application has been reviewed —
-          changing them would invalidate that review. Contact support if
-          something here is wrong.
+          {t("fixedNote")}
         </p>
       </Card>
     </div>

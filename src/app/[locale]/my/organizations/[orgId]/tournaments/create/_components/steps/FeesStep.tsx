@@ -1,32 +1,36 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useTranslations } from "next-intl";
+import type messages from "@/i18n/messages/en.json";
 import type { FeesData, FeeTier, TierType } from "../../types";
 import { useTournamentWizard } from "../TournamentWizardContext";
 import LockedFieldset from "../LockedFieldset";
-import { TIER_LABELS, TIER_TYPES } from "../entryFees";
+import { TIER_TYPES } from "../entryFees";
 import {
   organizerReceivesCents,
   commissionCents,
 } from "@/lib/commission/amounts";
 import { formatRate } from "@/lib/commission/rate";
-import { describeTerms } from "@/lib/commission/terms";
+import { useCommissionTerms } from "../useCommissionTerms";
 
 const CHESS_TITLES = ["GM", "IM", "FM", "WGM", "WIM", "WFM", "CM", "WCM", "NM"];
 
+type ErrorKey = keyof (typeof messages)["Wizard"]["fees"]["errors"];
+
 type TierErrors = Partial<{
-  amount: string;
-  validUntil: string;
-  titles: string;
-  ratingFrom: string;
-  ratingTo: string;
-  ageFrom: string;
-  ageTo: string;
+  amount: ErrorKey;
+  validUntil: ErrorKey;
+  titles: ErrorKey;
+  ratingFrom: ErrorKey;
+  ratingTo: ErrorKey;
+  ageFrom: ErrorKey;
+  ageTo: ErrorKey;
 }>;
 
 // Keyed by tier type — a tournament can hold at most one tier of each.
 type FeesErrors = {
-  standardFee?: string;
+  standardFee?: ErrorKey;
   tiers: Partial<Record<TierType, TierErrors>>;
 };
 
@@ -44,53 +48,53 @@ function validate(data: FeesData): FeesErrors {
   const errors: FeesErrors = { tiers: {} };
 
   if (data.standardFee === "") {
-    errors.standardFee = "Standard fee is required.";
+    errors.standardFee = "standardRequired";
   } else if (Number(data.standardFee) < 0) {
-    errors.standardFee = "Fee cannot be negative.";
+    errors.standardFee = "negative";
   }
 
   for (const tier of data.tiers) {
     const te: TierErrors = {};
 
     if (tier.amount === "") {
-      te.amount = "Fee amount is required.";
+      te.amount = "amountRequired";
     } else if (Number(tier.amount) < 0) {
-      te.amount = "Fee cannot be negative.";
+      te.amount = "negative";
     }
 
     if (tier.type === "early_bird") {
-      if (!tier.validUntil) te.validUntil = "Valid-until date is required.";
+      if (!tier.validUntil) te.validUntil = "validUntilRequired";
     } else if (tier.type === "titled_players") {
-      if (tier.titles.length === 0) te.titles = "Select at least one title.";
+      if (tier.titles.length === 0) te.titles = "titlesRequired";
     } else if (tier.type === "rating_based") {
       if (tier.ratingFrom === "") {
-        te.ratingFrom = "Rating from is required.";
+        te.ratingFrom = "ratingFromRequired";
       } else if (Number(tier.ratingFrom) < 0) {
-        te.ratingFrom = "Must be 0 or above.";
+        te.ratingFrom = "atLeastZero";
       }
       if (tier.ratingTo === "") {
-        te.ratingTo = "Rating to is required.";
+        te.ratingTo = "ratingToRequired";
       } else if (
         typeof tier.ratingFrom === "number" &&
         typeof tier.ratingTo === "number" &&
         tier.ratingTo < tier.ratingFrom
       ) {
-        te.ratingTo = "Must be ≥ rating from.";
+        te.ratingTo = "ratingOrder";
       }
     } else if (tier.type === "age_based") {
       if (tier.ageFrom === "") {
-        te.ageFrom = "Age from is required.";
+        te.ageFrom = "ageFromRequired";
       } else if (Number(tier.ageFrom) < 0) {
-        te.ageFrom = "Must be 0 or above.";
+        te.ageFrom = "atLeastZero";
       }
       if (tier.ageTo === "") {
-        te.ageTo = "Age to is required.";
+        te.ageTo = "ageToRequired";
       } else if (
         typeof tier.ageFrom === "number" &&
         typeof tier.ageTo === "number" &&
         tier.ageTo < tier.ageFrom
       ) {
-        te.ageTo = "Must be ≥ age from.";
+        te.ageTo = "ageOrder";
       }
     }
 
@@ -109,6 +113,7 @@ function NetBreakdown({
   amount: number | "";
   rate: number | null;
 }) {
+  const t = useTranslations("Wizard.fees");
   if (rate === null) return null;
   const feeCents = Math.round(numAmt(amount) * 100);
   const isFree = feeCents === 0;
@@ -120,16 +125,16 @@ function NetBreakdown({
     >
       <div className="flex flex-col gap-0.5">
         <span className="font-cinzel text-text-muted text-[10px] tracking-widest uppercase">
-          Player pays
+          {t("playerPays")}
         </span>
         <span className="font-lato text-text-body text-sm tabular-nums">
-          {isFree ? "Free" : fmtRM(feeCents / 100)}
+          {isFree ? t("free") : fmtRM(feeCents / 100)}
         </span>
       </div>
       <span className="text-text-disabled text-sm">−</span>
       <div className="flex flex-col gap-0.5">
         <span className="font-cinzel text-text-muted text-[10px] tracking-widest uppercase">
-          Commission ({formatRate(rate)})
+          {t("commission", { rate: formatRate(rate) })}
         </span>
         <span className="font-lato text-text-body text-sm tabular-nums">
           {fmtRM(commissionCents(feeCents, rate) / 100)}
@@ -138,7 +143,7 @@ function NetBreakdown({
       <span className="text-text-disabled text-sm">=</span>
       <div className="flex flex-col gap-0.5">
         <span className="font-cinzel text-text-muted text-[10px] tracking-widest uppercase">
-          You receive
+          {t("youReceive")}
         </span>
         <span
           className={`font-lato text-sm font-semibold tabular-nums ${
@@ -161,8 +166,9 @@ function AmountField({
   id: string;
   value: number | "";
   onChange: (v: number | "") => void;
-  error?: string;
+  error?: ErrorKey;
 }) {
+  const t = useTranslations("Wizard.fees");
   return (
     <div>
       <div className="flex items-center gap-2">
@@ -182,7 +188,7 @@ function AmountField({
           }}
         />
       </div>
-      {error && <p className="input-hint error mt-1">{error}</p>}
+      {error && <p className="input-hint error mt-1">{t(`errors.${error}`)}</p>}
     </div>
   );
 }
@@ -196,6 +202,7 @@ function TierCard({
   onRemove: () => void;
   children: React.ReactNode;
 }) {
+  const t = useTranslations("Wizard.fees");
   return (
     <div className="bg-bg-raised border-border rounded-lg border p-4">
       <div className="mb-3 flex items-center justify-between">
@@ -204,7 +211,7 @@ function TierCard({
         </span>
         <button
           type="button"
-          aria-label={`Remove ${label} tier`}
+          aria-label={t("removeTier", { label })}
           className="border-border text-text-muted hover:text-danger hover:border-danger-border flex cursor-pointer items-center justify-center rounded-md border bg-transparent transition duration-200"
           style={{ width: "28px", height: "28px", flexShrink: 0 }}
           onClick={onRemove}
@@ -226,6 +233,9 @@ function SectionHeader({ children }: { children: React.ReactNode }) {
 }
 
 export default function FeesStep() {
+  const t = useTranslations("Wizard.fees");
+  const tWizard = useTranslations("Wizard");
+  const describeTerms = useCommissionTerms();
   const {
     feesData,
     setFeesData,
@@ -260,8 +270,8 @@ export default function FeesStep() {
     return () => document.removeEventListener("mousedown", handler);
   }, [dropdownOpen]);
 
-  const existingTypes = new Set(form.tiers.map((t) => t.type));
-  const availableTypes = TIER_TYPES.filter((t) => !existingTypes.has(t));
+  const existingTypes = new Set(form.tiers.map((tier) => tier.type));
+  const availableTypes = TIER_TYPES.filter((type) => !existingTypes.has(type));
 
   const addTier = (type: TierType) => {
     const newTier: FeeTier = {
@@ -311,29 +321,25 @@ export default function FeesStep() {
   return (
     <LockedFieldset locked={locked}>
       <h2 className="font-cinzel text-text-primary mb-1 text-lg font-bold tracking-wide">
-        Entry Fees
+        {t("heading")}
       </h2>
-      <p className="font-lato text-text-muted mb-6 text-sm">
-        Set the standard fee, then add optional tiers for early bird, titled
-        players, rating-based, or age-based discounts.
-      </p>
+      <p className="font-lato text-text-muted mb-6 text-sm">{t("intro")}</p>
 
       {/* Commission info banner */}
       <div className="bg-bg-raised border-border mb-5 flex items-start gap-2.5 rounded-md border px-3.5 py-3">
         <span className="shrink-0 text-base leading-snug">ℹ️</span>
         <div className="font-lato text-text-muted text-xs leading-relaxed">
           <p>
-            MY Chess Tour deducts its platform commission
-            {rate !== null && (
-              <>
-                {" of "}
-                <strong className="text-text-secondary font-semibold">
-                  {formatRate(rate)}
-                </strong>
-              </>
-            )}{" "}
-            from each entry fee. Players pay the fee you set, and you receive
-            the rest. To keep your margin, raise your fee to cover it.
+            {rate === null
+              ? t("commissionBanner")
+              : t.rich("commissionBannerRate", {
+                  rate: formatRate(rate),
+                  strong: (chunks) => (
+                    <strong className="text-text-secondary font-semibold">
+                      {chunks}
+                    </strong>
+                  ),
+                })}
           </p>
           {commission &&
             describeTerms(commission).map((line) => <p key={line}>{line}</p>)}
@@ -342,7 +348,7 @@ export default function FeesStep() {
 
       {/* Standard Fee */}
       <h3 className="font-cinzel text-gold-muted mb-3 text-xs font-bold tracking-widest uppercase">
-        Standard Fee
+        {t("standardFee")}
       </h3>
       <div className="bg-bg-raised border-border mb-6 rounded-lg border p-4">
         <div className="mb-1.5 flex flex-wrap items-center gap-3">
@@ -350,7 +356,7 @@ export default function FeesStep() {
             className="font-cinzel text-text-secondary text-sm font-semibold"
             style={{ minWidth: "90px" }}
           >
-            Standard
+            {t("standard")}
           </span>
           <AmountField
             id="standard-fee"
@@ -360,17 +366,15 @@ export default function FeesStep() {
           />
         </div>
         <p className="font-lato text-text-disabled text-xs">
-          The base entry fee applied to all players by default. This tier cannot
-          be removed.
+          {t("standardHint")}
         </p>
         <NetBreakdown amount={form.standardFee} rate={rate} />
       </div>
 
       {/* Additional Fee Tiers */}
-      <SectionHeader>Additional Fee Tiers</SectionHeader>
+      <SectionHeader>{t("additional")}</SectionHeader>
       <p className="font-lato text-text-muted mb-4 text-xs">
-        Optional. Players who qualify will see these options during
-        registration.
+        {t("additionalHint")}
       </p>
 
       {form.tiers.length > 0 && (
@@ -382,7 +386,7 @@ export default function FeesStep() {
               return (
                 <TierCard
                   key={tier.type}
-                  label={TIER_LABELS[tier.type]}
+                  label={tWizard(`tierTypes.${tier.type}`)}
                   onRemove={() => removeTier(tier.type)}
                 >
                   <div className="mb-1.5 flex flex-wrap items-start gap-3">
@@ -395,7 +399,7 @@ export default function FeesStep() {
                     <div>
                       <div className="flex items-center gap-2">
                         <span className="font-lato text-text-muted text-sm">
-                          Valid until
+                          {t("validUntil")}
                         </span>
                         <input
                           type="date"
@@ -409,13 +413,14 @@ export default function FeesStep() {
                         />
                       </div>
                       {showErrors && te.validUntil && (
-                        <p className="input-hint error mt-1">{te.validUntil}</p>
+                        <p className="input-hint error mt-1">
+                          {t(`errors.${te.validUntil}`)}
+                        </p>
                       )}
                     </div>
                   </div>
                   <p className="font-lato text-text-disabled text-xs">
-                    Players who register on or before this date will pay this
-                    fee instead of the standard fee.
+                    {t("earlyBirdHint")}
                   </p>
                   <NetBreakdown amount={tier.amount} rate={rate} />
                 </TierCard>
@@ -426,7 +431,7 @@ export default function FeesStep() {
               return (
                 <TierCard
                   key={tier.type}
-                  label={TIER_LABELS[tier.type]}
+                  label={tWizard(`tierTypes.${tier.type}`)}
                   onRemove={() => removeTier(tier.type)}
                 >
                   <div className="mb-3 flex flex-wrap items-start gap-3">
@@ -438,7 +443,7 @@ export default function FeesStep() {
                     />
                     <div className="min-w-55 flex-1">
                       <p className="font-lato text-text-muted mb-2 text-xs">
-                        Applies to titles:
+                        {t("appliesToTitles")}
                       </p>
                       <div className="flex flex-wrap gap-x-4 gap-y-2">
                         {CHESS_TITLES.map((title) => (
@@ -464,7 +469,9 @@ export default function FeesStep() {
                         ))}
                       </div>
                       {showErrors && te.titles && (
-                        <p className="input-hint error mt-1">{te.titles}</p>
+                        <p className="input-hint error mt-1">
+                          {t(`errors.${te.titles}`)}
+                        </p>
                       )}
                     </div>
                   </div>
@@ -477,7 +484,7 @@ export default function FeesStep() {
               return (
                 <TierCard
                   key={tier.type}
-                  label={TIER_LABELS[tier.type]}
+                  label={tWizard(`tierTypes.${tier.type}`)}
                   onRemove={() => removeTier(tier.type)}
                 >
                   <div className="mb-1.5 flex flex-wrap items-start gap-3">
@@ -490,7 +497,7 @@ export default function FeesStep() {
                     <div>
                       <div className="flex items-center gap-2">
                         <span className="font-lato text-text-muted text-sm">
-                          Rating from
+                          {t("ratingFrom")}
                         </span>
                         <input
                           type="number"
@@ -530,14 +537,13 @@ export default function FeesStep() {
                       </div>
                       {showErrors && (te.ratingFrom ?? te.ratingTo) && (
                         <p className="input-hint error mt-1">
-                          {te.ratingFrom ?? te.ratingTo}
+                          {t(`errors.${(te.ratingFrom ?? te.ratingTo)!}`)}
                         </p>
                       )}
                     </div>
                   </div>
                   <p className="font-lato text-text-disabled text-xs">
-                    Players with a rating within this range will see this fee
-                    option.
+                    {t("ratingHint")}
                   </p>
                   <NetBreakdown amount={tier.amount} rate={rate} />
                 </TierCard>
@@ -548,7 +554,7 @@ export default function FeesStep() {
               return (
                 <TierCard
                   key={tier.type}
-                  label={TIER_LABELS[tier.type]}
+                  label={tWizard(`tierTypes.${tier.type}`)}
                   onRemove={() => removeTier(tier.type)}
                 >
                   <div className="mb-1.5 flex flex-wrap items-start gap-3">
@@ -561,7 +567,7 @@ export default function FeesStep() {
                     <div>
                       <div className="flex items-center gap-2">
                         <span className="font-lato text-text-muted text-sm">
-                          Age from
+                          {t("ageFrom")}
                         </span>
                         <input
                           type="number"
@@ -595,18 +601,18 @@ export default function FeesStep() {
                           }}
                         />
                         <span className="font-lato text-text-disabled text-xs">
-                          years old
+                          {t("yearsOld")}
                         </span>
                       </div>
                       {showErrors && (te.ageFrom ?? te.ageTo) && (
                         <p className="input-hint error mt-1">
-                          {te.ageFrom ?? te.ageTo}
+                          {t(`errors.${(te.ageFrom ?? te.ageTo)!}`)}
                         </p>
                       )}
                     </div>
                   </div>
                   <p className="font-lato text-text-disabled text-xs">
-                    Players within this age range will see this fee option.
+                    {t("ageHint")}
                   </p>
                   <NetBreakdown amount={tier.amount} rate={rate} />
                 </TierCard>
@@ -626,21 +632,21 @@ export default function FeesStep() {
             className="font-cinzel border-border text-text-secondary hover:border-gold-muted hover:text-text-primary cursor-pointer rounded-md border bg-transparent px-4 py-2 text-xs font-bold tracking-widest uppercase transition duration-200"
             onClick={() => setDropdownOpen((o) => !o)}
           >
-            + Add Fee Tier
+            {t("addTier")}
           </button>
           {dropdownOpen && (
             <div
               className="bg-bg-surface border-border absolute top-[calc(100%+4px)] left-0 z-10 min-w-44 rounded-lg border py-1.5"
               style={{ boxShadow: "0 4px 16px rgba(0,0,0,0.4)" }}
             >
-              {availableTypes.map((t) => (
+              {availableTypes.map((type) => (
                 <button
-                  key={t}
+                  key={type}
                   type="button"
                   className="font-lato text-text-body hover:bg-int-gold-bg w-full cursor-pointer border-0 bg-transparent px-3.5 py-2 text-left text-sm transition duration-100"
-                  onClick={() => addTier(t)}
+                  onClick={() => addTier(type)}
                 >
-                  {TIER_LABELS[t]}
+                  {tWizard(`tierTypes.${type}`)}
                 </button>
               ))}
             </div>
@@ -651,9 +657,7 @@ export default function FeesStep() {
       {/* Tip */}
       <div className="bg-int-gold-bg border-gold-ghost mt-5 rounded-md border px-3.5 py-3">
         <p className="font-lato text-gold-muted text-xs leading-relaxed">
-          💡 Players will see the fee tiers they qualify for during
-          registration. The breakdown updates automatically as you change
-          amounts.
+          {t("tip")}
         </p>
       </div>
     </LockedFieldset>

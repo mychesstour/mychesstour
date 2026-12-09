@@ -1,6 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useLocale, useTranslations } from "next-intl";
+import type { Locale } from "@/i18n/locales";
+import { joinNames } from "@/lib/text/join-names";
 import { formatRinggit } from "@/services/payouts/format";
 import type { PrizePoolPosition } from "@/services/prizes/pool";
 
@@ -25,13 +28,10 @@ interface Funding {
   created_at: string;
 }
 
-const FUNDING_STATUS: Record<
-  Funding["status"],
-  { label: string; className: string }
-> = {
-  pending: { label: "Awaiting payment", className: "text-warning" },
-  paid: { label: "Paid", className: "text-success" },
-  failed: { label: "Failed", className: "text-danger" },
+const FUNDING_STATUS_CLASS: Record<Funding["status"], string> = {
+  pending: "text-warning",
+  paid: "text-success",
+  failed: "text-danger",
 };
 
 function Stat({ label, value }: { label: string; value: string }) {
@@ -56,16 +56,14 @@ type PanelData =
       fundings: Funding[];
       missingContacts: string[];
     }
-  | { error: string };
+  | { error: string | null; fallback: "loadFailed" | "loadNetwork" };
 
 async function fetchPanel(base: string): Promise<PanelData> {
   try {
     const fRes = await fetch(`${base}/prize-funding`, { cache: "no-store" });
     const fJson = await readJson(fRes);
     if (!fRes.ok) {
-      return {
-        error: fJson?.error?.message ?? "Couldn't load the prize pool.",
-      };
+      return { error: fJson?.error?.message ?? null, fallback: "loadFailed" };
     }
     return {
       pool: fJson.data.pool,
@@ -74,7 +72,7 @@ async function fetchPanel(base: string): Promise<PanelData> {
       missingContacts: fJson.data.missing_contacts ?? [],
     };
   } catch {
-    return { error: "A network error occurred while loading the prize pool." };
+    return { error: null, fallback: "loadNetwork" };
   }
 }
 
@@ -85,12 +83,17 @@ export default function PrizePoolPanel({
   orgId: string;
   tournamentId: string;
 }) {
+  const t = useTranslations("OrgPrizePool");
+  const locale = useLocale() as Locale;
   const base = `/api/v1/organizations/${orgId}/tournaments/${tournamentId}`;
   const [pool, setPool] = useState<PrizePoolPosition | null>(null);
   const [status, setStatus] = useState<string>("");
   const [fundings, setFundings] = useState<Funding[]>([]);
   const [missingContacts, setMissingContacts] = useState<string[]>([]);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<{
+    error: string | null;
+    fallback: "loadFailed" | "loadNetwork";
+  } | null>(null);
 
   // Bumped after a successful write, to re-read the pool.
   const [version, setVersion] = useState(0);
@@ -101,7 +104,7 @@ export default function PrizePoolPanel({
     fetchPanel(base).then((result) => {
       if (cancelled) return;
       if ("error" in result) {
-        setLoadError(result.error);
+        setLoadError(result);
         return;
       }
       setLoadError(null);
@@ -132,7 +135,7 @@ export default function PrizePoolPanel({
       if (!res.ok) {
         setRetryMessage({
           ok: false,
-          text: json?.error?.message ?? "Couldn't send the links.",
+          text: json?.error?.message ?? t("sendFailed"),
         });
         return;
       }
@@ -140,14 +143,14 @@ export default function PrizePoolPanel({
         ok: true,
         text:
           json.data.linked > 0
-            ? `Sent ${json.data.linked} payment link${json.data.linked === 1 ? "" : "s"}.`
-            : "Nothing outstanding to send.",
+            ? t("sent", { count: json.data.linked })
+            : t("nothingToSend"),
       });
       reload();
     } catch {
       setRetryMessage({
         ok: false,
-        text: "A network error occurred. Please try again.",
+        text: t("network"),
       });
     } finally {
       setRetryBusy(false);
@@ -169,9 +172,11 @@ export default function PrizePoolPanel({
     return (
       <div className="mb-8">
         <h2 className="font-cinzel text-text-primary mb-2 text-base font-bold tracking-wide">
-          Prize Pool
+          {t("heading")}
         </h2>
-        <p className="font-lato text-danger text-sm">{loadError}</p>
+        <p className="font-lato text-danger text-sm">
+          {loadError.error ?? t(loadError.fallback)}
+        </p>
       </div>
     );
   }
@@ -186,45 +191,50 @@ export default function PrizePoolPanel({
   return (
     <div className="mb-8">
       <h2 className="font-cinzel text-text-primary mb-1 text-base font-bold tracking-wide">
-        Prize Pool
+        {t("heading")}
       </h2>
       <p className="font-lato text-text-muted mb-3 text-xs">
-        MY Chess Tour holds this tournament&apos;s prize money apart from your
-        entry-fee revenue and pays the winners.{" "}
+        {t("intro")}{" "}
         {pending
-          ? `Each sponsor has been emailed a payment link for their share. The tournament stays hidden from players until the full pool is paid in: ${formatRinggit(unfunded)} still to come.`
+          ? t("pending", { amount: formatRinggit(unfunded, locale) })
           : pool.fully_funded
-            ? "The pool is fully funded, so the tournament is listed and registration is open."
-            : `The prizes were raised, so registration is paused until the top-up is paid: ${formatRinggit(unfunded)} still to come.`}{" "}
-        Anything not awarded is returned to the funders.
+            ? t("funded")
+            : t("topUp", { amount: formatRinggit(unfunded, locale) })}{" "}
+        {t("returned")}
       </p>
 
       <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <Stat label="Declared" value={formatRinggit(pool.declared_cents)} />
-        <Stat label="Funded" value={formatRinggit(pool.funded_cents)} />
         <Stat
-          label="Paid to winners"
-          value={formatRinggit(pool.paid_out_cents)}
+          label={t("declared")}
+          value={formatRinggit(pool.declared_cents, locale)}
         />
-        <Stat label="Uncommitted" value={formatRinggit(pool.available_cents)} />
+        <Stat
+          label={t("fundedStat")}
+          value={formatRinggit(pool.funded_cents, locale)}
+        />
+        <Stat
+          label={t("paidOut")}
+          value={formatRinggit(pool.paid_out_cents, locale)}
+        />
+        <Stat
+          label={t("uncommitted")}
+          value={formatRinggit(pool.available_cents, locale)}
+        />
       </div>
 
       {/* Funding */}
       <div className="card mb-4 flex flex-col gap-3 px-5 py-4">
         <h3 className="font-cinzel text-text-primary text-sm font-bold tracking-wide">
-          Sponsors
+          {t("sponsors")}
         </h3>
         {missingContacts.length > 0 && (
           <p className="font-lato text-warning text-xs">
-            No email address for {missingContacts.join(", ")}, so no payment
-            link has been sent. Add it under Edit Tournament, Prizes, and the
-            link goes out when you save.
+            {t("missing", { names: joinNames(missingContacts, locale) })}
           </p>
         )}
         {shown.length === 0 && missingContacts.length === 0 && (
           <p className="font-lato text-text-muted text-xs">
-            Payment links are sent to the sponsors when the tournament is
-            published.
+            {t("linksOnPublish")}
           </p>
         )}
         {shown.length > 0 && (
@@ -235,24 +245,24 @@ export default function PrizePoolPanel({
                 className="font-lato flex flex-wrap items-center justify-between gap-2 text-sm"
               >
                 <span className="text-text-body">
-                  {f.funder_name} · {formatRinggit(f.amount_cents)}
+                  {f.funder_name} · {formatRinggit(f.amount_cents, locale)}
                   <span className="text-text-muted block text-xs">
                     {f.funder_email}
                   </span>
                 </span>
                 <span
-                  className={`${FUNDING_STATUS[f.status].className} flex items-center gap-2 text-xs`}
+                  className={`${FUNDING_STATUS_CLASS[f.status]} flex items-center gap-2 text-xs`}
                 >
                   {f.status === "pending" && !f.checkout_url
-                    ? "Link not sent yet"
-                    : FUNDING_STATUS[f.status].label}
+                    ? t("notSent")
+                    : t(`status.${f.status}`)}
                   {f.status === "pending" && f.checkout_url && (
                     <button
                       type="button"
                       className="text-accent cursor-pointer underline"
                       onClick={() => copyLink(f)}
                     >
-                      {copiedId === f.id ? "Copied" : "Copy link"}
+                      {copiedId === f.id ? t("copied") : t("copy")}
                     </button>
                   )}
                 </span>
@@ -267,7 +277,7 @@ export default function PrizePoolPanel({
             onClick={retryLinks}
             disabled={retryBusy}
           >
-            {retryBusy ? "Sending…" : "Retry sending links"}
+            {retryBusy ? t("sending") : t("retry")}
           </button>
         )}
         {retryMessage && (

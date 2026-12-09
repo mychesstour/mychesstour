@@ -27,14 +27,14 @@ import {
 } from "@/lib/tournaments/edit-policy";
 import type { CommissionTerms } from "@/lib/commission/terms";
 
-export const WIZARD_STEPS: WizardStep[] = [
-  { id: "basic-info", label: "Basic Info" },
-  { id: "format", label: "Format" },
-  { id: "fees", label: "Fees" },
-  { id: "prizes", label: "Prizes" },
-  { id: "payout", label: "Payout" },
-  { id: "review", label: "Review" },
-];
+export const WIZARD_STEPS = [
+  { id: "basic-info" },
+  { id: "format" },
+  { id: "fees" },
+  { id: "prizes" },
+  { id: "payout" },
+  { id: "review" },
+] as const satisfies readonly WizardStep[];
 
 const initialBasicInfo: BasicInfoData = {
   name: "",

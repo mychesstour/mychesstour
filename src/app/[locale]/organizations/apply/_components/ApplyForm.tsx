@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { Link, useRouter } from "@/i18n/navigation";
 import { useEffect, useState } from "react";
 import { createClient } from "@/services/supabase/client";
@@ -32,68 +33,36 @@ interface PendingOrg {
 
 type EntityType = "company" | "society" | "individual";
 
-const ENTITY_TYPES: {
-  value: EntityType;
-  label: string;
-  hint: string;
-  registrationLabel: string | null;
-  registeredNameLabel: string;
-  registeredNameHint: string;
-  docLabel: string;
-}[] = [
-  {
-    value: "company",
-    label: "Company (Sdn Bhd / Enterprise)",
-    hint: "Registered with SSM.",
-    registrationLabel: "SSM Registration Number",
-    registeredNameLabel: "Registered Company Name",
-    registeredNameHint:
-      "Exactly as on your SSM registration. Payouts only go to a bank account in this name.",
-    docLabel: "SSM registration document",
-  },
-  {
-    value: "society",
-    label: "Society / Association",
-    hint: "Registered with the Registry of Societies (ROS).",
-    registrationLabel: "ROS Registration Number",
-    registeredNameLabel: "Registered Society Name",
-    registeredNameHint:
-      "Exactly as on your ROS registration. Payouts only go to a bank account in this name.",
-    docLabel: "ROS registration document",
-  },
-  {
-    value: "individual",
-    label: "Individual organizer",
-    hint: "Organising in your own name, with no registered entity.",
-    registrationLabel: null,
-    registeredNameLabel: "Full Name",
-    registeredNameHint:
-      "Exactly as on your identity document. Payouts only go to a bank account in this name.",
-    docLabel: "identity document or authorization letter",
-  },
-];
+const ENTITY_TYPES: EntityType[] = ["company", "society", "individual"];
 
-// Document types offered per entity, first entry being the expected one.
+type DocTypeLabel =
+  | "ssm"
+  | "ros"
+  | "authorization_letter"
+  | "identity_document"
+  | "identity_document_individual"
+  | "other";
+
 const DOC_TYPES_BY_ENTITY: Record<
   EntityType,
-  { value: string; label: string }[]
+  { value: string; label: DocTypeLabel }[]
 > = {
   company: [
-    { value: "ssm", label: "SSM registration" },
-    { value: "authorization_letter", label: "Authorization letter" },
-    { value: "identity_document", label: "Identity document" },
-    { value: "other", label: "Other supporting document" },
+    { value: "ssm", label: "ssm" },
+    { value: "authorization_letter", label: "authorization_letter" },
+    { value: "identity_document", label: "identity_document" },
+    { value: "other", label: "other" },
   ],
   society: [
-    { value: "ros", label: "ROS registration" },
-    { value: "authorization_letter", label: "Authorization letter" },
-    { value: "identity_document", label: "Identity document" },
-    { value: "other", label: "Other supporting document" },
+    { value: "ros", label: "ros" },
+    { value: "authorization_letter", label: "authorization_letter" },
+    { value: "identity_document", label: "identity_document" },
+    { value: "other", label: "other" },
   ],
   individual: [
-    { value: "identity_document", label: "Identity document (MyKad/passport)" },
-    { value: "authorization_letter", label: "Authorization letter" },
-    { value: "other", label: "Other supporting document" },
+    { value: "identity_document", label: "identity_document_individual" },
+    { value: "authorization_letter", label: "authorization_letter" },
+    { value: "other", label: "other" },
   ],
 };
 
@@ -139,21 +108,25 @@ function linkEntriesFrom(
   }));
 }
 
-const DOC_TYPE_LABELS: Record<string, string> = Object.fromEntries(
-  Object.values(DOC_TYPES_BY_ENTITY)
+function kybStoragePath(userId: string, index: number, ext: string): string {
+  return `users/${userId}/org-kyb/${Date.now()}-${index}.${ext}`;
+}
+
+function isDocTypeLabel(value: string): value is DocTypeLabel {
+  return Object.values(DOC_TYPES_BY_ENTITY)
     .flat()
-    .map((t) => [t.value, t.label]),
-);
+    .some((t) => t.label === value);
+}
 
-const NAME_TAKEN_MESSAGE =
-  "An approved organization already uses this name. Please choose another.";
-
-const NAME_STATUS_TEXT: Record<NameAvailability, string> = {
-  idle: "",
-  checking: "Checking availability…",
-  available: "This name is available.",
-  taken: NAME_TAKEN_MESSAGE,
-  unknown: "",
+const NAME_STATUS_TEXT: Record<
+  NameAvailability,
+  "nameChecking" | "nameAvailable" | "nameTaken" | null
+> = {
+  idle: null,
+  checking: "nameChecking",
+  available: "nameAvailable",
+  taken: "nameTaken",
+  unknown: null,
 };
 
 const NAME_STATUS_CLASS: Record<NameAvailability, string> = {
@@ -166,6 +139,13 @@ const NAME_STATUS_CLASS: Record<NameAvailability, string> = {
 
 export default function ApplyForm({ amend }: { amend?: AmendApplication }) {
   const router = useRouter();
+  const t = useTranslations("OrgApply");
+  const linkLabel = (type: (typeof LINK_TYPES)[number]) =>
+    type.value === "website" || type.value === "other"
+      ? t(`linkTypes.${type.value}`)
+      : type.label;
+  const docTypeLabel = (docType: string) =>
+    isDocTypeLabel(docType) ? t(`docTypes.${docType}`) : docType;
   const [name, setName] = useState(amend?.name ?? "");
   const nameAvailability = useOrgNameAvailability(name);
   const [description, setDescription] = useState(amend?.description ?? "");
@@ -220,8 +200,15 @@ export default function ApplyForm({ amend }: { amend?: AmendApplication }) {
     );
   }
 
-  const entityConfig =
-    ENTITY_TYPES.find((t) => t.value === entityType) ?? ENTITY_TYPES[0];
+  const entityConfig = {
+    registrationLabel:
+      entityType === "individual"
+        ? null
+        : t(`entity.${entityType}.registrationLabel`),
+    registeredNameLabel: t(`entity.${entityType}.registeredNameLabel`),
+    registeredNameHint: t(`entity.${entityType}.registeredNameHint`),
+    docLabel: t(`entity.${entityType}.docLabel`),
+  };
 
   function addDocuments(files: FileList | null) {
     if (!files || files.length === 0) return;
@@ -230,7 +217,7 @@ export default function ApplyForm({ amend }: { amend?: AmendApplication }) {
 
     for (const file of Array.from(files)) {
       if (file.size > DOC_MAX_BYTES) {
-        setErrorMessage(`${file.name} is larger than 5MB.`);
+        setErrorMessage(t("fileTooBig", { file: file.name }));
         continue;
       }
       accepted.push({ docType: defaultType, file });
@@ -259,7 +246,7 @@ export default function ApplyForm({ amend }: { amend?: AmendApplication }) {
   // is told what's missing before a round trip and an upload.
   function missingRequiredDocument(): string | null {
     if (documents.length + keptDocuments.length === 0)
-      return `Please upload your ${entityConfig.docLabel}.`;
+      return t("uploadDoc", { doc: entityConfig.docLabel });
     const types = [
       ...keptDocuments.map((d) => d.docType),
       ...documents.map((d) => d.docType),
@@ -269,12 +256,12 @@ export default function ApplyForm({ amend }: { amend?: AmendApplication }) {
         (t) => t === "identity_document" || t === "authorization_letter",
       )
         ? null
-        : "Please include an identity document or authorization letter.";
+        : t("includeIdentity");
     }
     const required = entityType === "company" ? "ssm" : "ros";
     return types.includes(required)
       ? null
-      : `Please include your ${entityConfig.docLabel}.`;
+      : t("includeDoc", { doc: entityConfig.docLabel });
   }
 
   async function handleSubmit(e: React.FormEvent) {
@@ -282,21 +269,23 @@ export default function ApplyForm({ amend }: { amend?: AmendApplication }) {
     if (status === "submitting") return;
 
     if (nameAvailability === "taken") {
-      setErrorMessage(NAME_TAKEN_MESSAGE);
+      setErrorMessage(t("nameTaken"));
       setStatus("error");
       return;
     }
 
     if (entityType !== "individual" && !registrationNumber.trim()) {
-      setErrorMessage(`Please enter your ${entityConfig.registrationLabel}.`);
+      setErrorMessage(
+        t("registrationRequired", {
+          label: entityConfig.registrationLabel ?? "",
+        }),
+      );
       setStatus("error");
       return;
     }
 
     if (!registeredName.trim()) {
-      setErrorMessage(
-        `Please enter your ${entityConfig.registeredNameLabel.toLowerCase()}.`,
-      );
+      setErrorMessage(t(`entity.${entityType}.registeredNameRequired`));
       setStatus("error");
       return;
     }
@@ -315,7 +304,7 @@ export default function ApplyForm({ amend }: { amend?: AmendApplication }) {
       .filter((l) => l.url.trim() !== "")
       .map((l) => ({
         url: l.url.trim(),
-        label: LINK_TYPES.find((t) => t.value === l.type)?.label ?? l.type,
+        label: LINK_TYPES.find((lt) => lt.value === l.type)?.label ?? l.type,
       }));
 
     try {
@@ -330,7 +319,7 @@ export default function ApplyForm({ amend }: { amend?: AmendApplication }) {
       } = await supabase.auth.getUser();
 
       if (!user) {
-        setErrorMessage("Your session has expired. Please sign in again.");
+        setErrorMessage(t("sessionExpired"));
         setStatus("error");
         return;
       }
@@ -347,13 +336,13 @@ export default function ApplyForm({ amend }: { amend?: AmendApplication }) {
         // compares against via app_user_id(), which is what the session cookie
         // resolves to server-side. It equals the auth id for self-signup
         // accounts, which is every account that can reach this form.
-        const path = `users/${user.id}/org-kyb/${Date.now()}-${index}.${ext}`;
+        const path = kybStoragePath(user.id, index, ext);
         const { error: uploadError } = await supabase.storage
           .from("organization-documents")
           .upload(path, doc.file, { upsert: true });
 
         if (uploadError) {
-          setErrorMessage(`Failed to upload ${doc.file.name}. Please retry.`);
+          setErrorMessage(t("uploadFailed", { file: doc.file.name }));
           setStatus("error");
           return;
         }
@@ -405,13 +394,11 @@ export default function ApplyForm({ amend }: { amend?: AmendApplication }) {
         setPendingOrg({ name: json.data.name });
         setStatus("success");
       } else {
-        setErrorMessage(
-          json.error?.message ?? "Submission failed. Please try again.",
-        );
+        setErrorMessage(json.error?.message ?? t("submitFailed"));
         setStatus("error");
       }
     } catch {
-      setErrorMessage("A network error occurred. Please try again.");
+      setErrorMessage(t("networkError"));
       setStatus("error");
     }
   }
@@ -423,33 +410,34 @@ export default function ApplyForm({ amend }: { amend?: AmendApplication }) {
           ⏳
         </div>
         <h1 className="font-cinzel text-text-primary mb-2 text-xl font-semibold">
-          {amend ? "Application Resubmitted" : "Application Submitted"}
+          {amend ? t("resubmitted") : t("submitted")}
         </h1>
         <p className="font-lato text-text-secondary mb-2 text-sm">
-          Your application for{" "}
-          <strong className="text-text-primary">{pendingOrg.name}</strong> is
-          under review. We&apos;ll notify you by email once it&apos;s been
-          processed.
+          {t.rich("underReview", {
+            name: pendingOrg.name,
+            strong: (chunks) => (
+              <strong className="text-text-primary">{chunks}</strong>
+            ),
+          })}
         </p>
         <p className="font-lato text-text-muted mb-8 text-xs">
-          Typically reviewed within 1–2 business days. Once approved, add your
-          payout bank account in your organization&apos;s settings.
+          {t("reviewTime")}
         </p>
         <div className="flex flex-col gap-3">
           <button
             onClick={() => router.push("/my/organizations/applications")}
             className="btn-primary w-full rounded-md"
           >
-            View My Organizations
+            {t("viewOrganizations")}
             <span className="font-lato ml-2 text-xs opacity-70">
-              ({countdown}s)
+              {t("countdown", { seconds: countdown })}
             </span>
           </button>
           <button
             onClick={() => router.push("/")}
             className="btn-secondary w-full rounded-md"
           >
-            Back to Tournaments
+            {t("backToTournaments")}
           </button>
         </div>
       </div>
@@ -460,19 +448,17 @@ export default function ApplyForm({ amend }: { amend?: AmendApplication }) {
     <div className="mx-auto max-w-lg">
       <div className="mb-6">
         <h1 className="font-cinzel text-text-primary text-xl font-semibold tracking-wider">
-          {amend ? "Amend Your Application" : "Apply as Tournament Organizer"}
+          {amend ? t("amendHeading") : t("heading")}
         </h1>
         <p className="font-lato text-text-muted mt-1 text-sm">
-          {amend
-            ? "Fix what the review asked for and resubmit. Your application goes back to our admin team for another review."
-            : "Fill in your organization details. Your application will be reviewed by our admin team."}
+          {amend ? t("amendIntro") : t("intro")}
         </p>
       </div>
 
       {amend?.rejectionReason && (
         <div className="bg-danger/10 border-danger/20 mb-6 rounded-lg border p-4">
           <p className="font-lato text-danger mb-1 text-xs font-semibold tracking-wide uppercase">
-            Why it was declined
+            {t("whyDeclined")}
           </p>
           <p className="font-lato text-text-primary text-sm">
             {amend.rejectionReason}
@@ -487,14 +473,14 @@ export default function ApplyForm({ amend }: { amend?: AmendApplication }) {
             htmlFor="org_name"
             className="font-lato text-text-secondary text-sm font-medium"
           >
-            Organization Name <span className="text-error">*</span>
+            {t("orgName")} <span className="text-error">*</span>
           </label>
           <input
             id="org_name"
             type="text"
             value={name}
             onChange={(e) => setName(e.target.value)}
-            placeholder="e.g., KL Chess Association"
+            placeholder={t("orgNamePlaceholder")}
             required
             aria-invalid={nameAvailability === "taken"}
             aria-describedby="org_name_status"
@@ -505,19 +491,20 @@ export default function ApplyForm({ amend }: { amend?: AmendApplication }) {
             aria-live="polite"
             className={`font-lato min-h-4 text-xs ${NAME_STATUS_CLASS[nameAvailability]}`}
           >
-            {NAME_STATUS_TEXT[nameAvailability]}
+            {NAME_STATUS_TEXT[nameAvailability] &&
+              t(NAME_STATUS_TEXT[nameAvailability])}
           </p>
         </div>
 
         {/* Description */}
         <div className="flex flex-col gap-1.5">
           <label className="font-lato text-text-secondary text-sm font-medium">
-            Description
+            {t("description")}
           </label>
           <textarea
             value={description}
             onChange={(e) => setDescription(e.target.value)}
-            placeholder="Tell us about your organization and chess activities..."
+            placeholder={t("descriptionPlaceholder")}
             rows={3}
             className="border-border bg-bg-raised font-lato text-text-primary placeholder:text-text-disabled focus:border-gold-bright w-full resize-y rounded-md border px-3 py-2.5 text-sm transition-colors focus:outline-none"
           />
@@ -526,20 +513,20 @@ export default function ApplyForm({ amend }: { amend?: AmendApplication }) {
         {/* Links */}
         <div className="flex flex-col gap-1.5">
           <label className="font-lato text-text-secondary text-sm font-medium">
-            Links
+            {t("links")}
           </label>
           <div className="flex flex-col gap-2">
             {links.map((link, index) => (
               <div key={index} className="flex items-center gap-2">
                 <select
                   value={link.type}
-                  aria-label={`Link type ${index + 1}`}
+                  aria-label={t("linkType", { index: index + 1 })}
                   onChange={(e) => updateLink(index, "type", e.target.value)}
                   className="border-border bg-bg-raised font-lato text-text-primary focus:border-gold-bright w-36 shrink-0 cursor-pointer appearance-none rounded-md border px-2 py-2.5 text-sm transition-colors focus:outline-none"
                 >
-                  {LINK_TYPES.map((t) => (
-                    <option key={t.value} value={t.value}>
-                      {t.label}
+                  {LINK_TYPES.map((type) => (
+                    <option key={type.value} value={type.value}>
+                      {linkLabel(type)}
                     </option>
                   ))}
                 </select>
@@ -554,7 +541,7 @@ export default function ApplyForm({ amend }: { amend?: AmendApplication }) {
                   type="button"
                   onClick={() => removeLink(index)}
                   className="border-border text-text-muted hover:border-danger hover:text-danger hover:bg-danger-bg flex h-10 w-9 shrink-0 items-center justify-center rounded-md border text-base transition-colors"
-                  aria-label="Remove link"
+                  aria-label={t("removeLink")}
                 >
                   ×
                 </button>
@@ -566,7 +553,7 @@ export default function ApplyForm({ amend }: { amend?: AmendApplication }) {
             onClick={addLink}
             className="font-lato text-gold-bright border-border hover:border-gold-bright hover:bg-gold-ghost self-start rounded-md border border-dashed px-3 py-2 text-sm font-medium transition-colors"
           >
-            + Add Link
+            {t("addLink")}
           </button>
         </div>
 
@@ -574,7 +561,7 @@ export default function ApplyForm({ amend }: { amend?: AmendApplication }) {
         <div className="grid grid-cols-2 gap-4">
           <div className="flex flex-col gap-1.5">
             <label className="font-lato text-text-secondary text-sm font-medium">
-              Email <span className="text-error">*</span>
+              {t("email")} <span className="text-error">*</span>
             </label>
             <input
               type="email"
@@ -587,7 +574,7 @@ export default function ApplyForm({ amend }: { amend?: AmendApplication }) {
           </div>
           <div className="flex flex-col gap-1.5">
             <label className="font-lato text-text-secondary text-sm font-medium">
-              Phone
+              {t("phone")}
             </label>
             <input
               type="tel"
@@ -602,51 +589,50 @@ export default function ApplyForm({ amend }: { amend?: AmendApplication }) {
         {/* Past tournament references */}
         <div className="flex flex-col gap-1.5">
           <label className="font-lato text-text-secondary text-sm font-medium">
-            Past Tournament References
+            {t("pastRefs")}
           </label>
           <textarea
             value={pastTournamentRefs}
             onChange={(e) => setPastTournamentRefs(e.target.value)}
-            placeholder="List any tournaments you've previously organized (names, dates, approximate participants)..."
+            placeholder={t("pastRefsPlaceholder")}
             rows={3}
             className="border-border bg-bg-raised font-lato text-text-primary placeholder:text-text-disabled focus:border-gold-bright w-full resize-y rounded-md border px-3 py-2.5 text-sm transition-colors focus:outline-none"
           />
           <p className="font-lato text-text-muted text-xs">
-            Optional — helps speed up the approval process.
+            {t("pastRefsHint")}
           </p>
         </div>
 
         {/* Entity & verification documents */}
         <fieldset className="border-border rounded-md border p-4">
           <legend className="font-cinzel text-text-primary px-2 text-sm font-semibold tracking-wider">
-            Entity &amp; Documents
+            {t("entityDocs")}
           </legend>
           <p className="font-lato text-text-muted mb-4 text-xs">
-            We verify who is receiving the money before any payout is made.
-            These documents are private, visible only to our review team.
+            {t("entityIntro")}
           </p>
 
           <div className="mb-4 flex flex-col gap-2">
             {ENTITY_TYPES.map((type) => (
               <label
-                key={type.value}
+                key={type}
                 className="font-lato text-text-secondary flex cursor-pointer items-start gap-2 text-sm"
               >
                 <input
                   type="radio"
                   name="entity_type"
-                  value={type.value}
-                  checked={entityType === type.value}
+                  value={type}
+                  checked={entityType === type}
                   onChange={() => {
-                    setEntityType(type.value);
+                    setEntityType(type);
                     setErrorMessage(null);
                   }}
                   className="mt-1"
                 />
                 <span>
-                  {type.label}
+                  {t(`entity.${type}.label`)}
                   <span className="text-text-muted block text-xs">
-                    {type.hint}
+                    {t(`entity.${type}.hint`)}
                   </span>
                 </span>
               </label>
@@ -670,7 +656,7 @@ export default function ApplyForm({ amend }: { amend?: AmendApplication }) {
                   setRegistrationNumber(e.target.value);
                   setErrorMessage(null);
                 }}
-                placeholder="e.g. 202001234567 (1234567-A)"
+                placeholder={t("registrationPlaceholder")}
                 maxLength={100}
                 className="border-border bg-bg-raised font-lato text-text-primary placeholder:text-text-disabled focus:border-gold-bright w-full rounded-md border px-3 py-2.5 text-sm transition-colors focus:outline-none"
               />
@@ -710,22 +696,24 @@ export default function ApplyForm({ amend }: { amend?: AmendApplication }) {
               className="font-lato text-text-secondary text-sm font-medium"
               htmlFor="kyb_documents"
             >
-              Verification Documents <span className="text-error">*</span>
+              {t("verificationDocs")} <span className="text-error">*</span>
             </label>
 
             {keptDocuments.map((doc) => (
               <div key={doc.id} className="flex items-center gap-2">
                 <span className="font-lato text-text-muted w-44 shrink-0 text-sm">
-                  {DOC_TYPE_LABELS[doc.docType] ?? doc.docType}
+                  {docTypeLabel(doc.docType)}
                 </span>
                 <span className="font-lato text-text-secondary flex-1 truncate text-sm">
-                  {doc.originalFilename ?? "Uploaded document"}
+                  {doc.originalFilename ?? t("uploadedDocument")}
                 </span>
                 <button
                   type="button"
                   onClick={() => removeKeptDocument(doc.id)}
                   className="border-border text-text-muted hover:border-danger hover:text-danger hover:bg-danger-bg flex h-10 w-9 shrink-0 items-center justify-center rounded-md border text-base transition-colors"
-                  aria-label={`Remove ${doc.originalFilename ?? "uploaded document"}`}
+                  aria-label={t("removeFile", {
+                    file: doc.originalFilename ?? t("uploadedDocument"),
+                  })}
                 >
                   ×
                 </button>
@@ -736,13 +724,13 @@ export default function ApplyForm({ amend }: { amend?: AmendApplication }) {
               <div key={index} className="flex items-center gap-2">
                 <select
                   value={doc.docType}
-                  aria-label={`Document type for ${doc.file.name}`}
+                  aria-label={t("docTypeFor", { file: doc.file.name })}
                   onChange={(e) => updateDocumentType(index, e.target.value)}
                   className="border-border bg-bg-raised font-lato text-text-primary focus:border-gold-bright w-44 shrink-0 cursor-pointer appearance-none rounded-md border px-2 py-2.5 text-sm transition-colors focus:outline-none"
                 >
-                  {DOC_TYPES_BY_ENTITY[entityType].map((t) => (
-                    <option key={t.value} value={t.value}>
-                      {t.label}
+                  {DOC_TYPES_BY_ENTITY[entityType].map((type) => (
+                    <option key={type.value} value={type.value}>
+                      {t(`docTypes.${type.label}`)}
                     </option>
                   ))}
                 </select>
@@ -753,7 +741,7 @@ export default function ApplyForm({ amend }: { amend?: AmendApplication }) {
                   type="button"
                   onClick={() => removeDocument(index)}
                   className="border-border text-text-muted hover:border-danger hover:text-danger hover:bg-danger-bg flex h-10 w-9 shrink-0 items-center justify-center rounded-md border text-base transition-colors"
-                  aria-label={`Remove ${doc.file.name}`}
+                  aria-label={t("removeFile", { file: doc.file.name })}
                 >
                   ×
                 </button>
@@ -765,7 +753,7 @@ export default function ApplyForm({ amend }: { amend?: AmendApplication }) {
               type="file"
               multiple
               accept={DOC_ACCEPT}
-              aria-label="Verification documents"
+              aria-label={t("verificationDocsInput")}
               disabled={
                 documents.length + keptDocuments.length >= MAX_DOCUMENTS
               }
@@ -777,8 +765,7 @@ export default function ApplyForm({ amend }: { amend?: AmendApplication }) {
               className="font-lato text-text-secondary text-sm"
             />
             <p className="font-lato text-text-muted text-xs">
-              PDF or image, up to 5MB each. Required: your{" "}
-              {entityConfig.docLabel}.
+              {t("docHint", { doc: entityConfig.docLabel })}
             </p>
           </div>
         </fieldset>
@@ -791,25 +778,25 @@ export default function ApplyForm({ amend }: { amend?: AmendApplication }) {
             className="checkbox"
             checked={agreementAccepted}
             onChange={(e) => setAgreementAccepted(e.target.checked)}
-            aria-label="I have read and accept the Organizer Agreement"
+            aria-label={t("agreementAria")}
           />
           <label className="check-label" htmlFor="agreement">
-            I have read and accept the{" "}
-            <Link
-              href="/organizer-agreement"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="modal-trigger-link"
-            >
-              Organizer Agreement
-            </Link>{" "}
-            on behalf of this organization.
+            {t.rich("agreement", {
+              link: (chunks) => (
+                <Link
+                  href="/organizer-agreement"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="modal-trigger-link"
+                >
+                  {chunks}
+                </Link>
+              ),
+            })}
           </label>
         </div>
         <p className="font-lato text-text-muted -mt-3 text-xs">
-          It covers how entry fees are collected, how and when payouts are made,
-          and what happens if a tournament is cancelled after you have been
-          paid.
+          {t("agreementHint")}
         </p>
 
         {/* Error */}
@@ -826,10 +813,10 @@ export default function ApplyForm({ amend }: { amend?: AmendApplication }) {
           className="btn-primary w-full rounded-md"
         >
           {status === "submitting"
-            ? "Submitting…"
+            ? t("submitting")
             : amend
-              ? "Resubmit Application"
-              : "Submit Application"}
+              ? t("resubmit")
+              : t("submit")}
         </button>
       </form>
     </div>

@@ -1,6 +1,8 @@
 "use client";
 
+import { useLocale, useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
+import { intlLocale } from "@/i18n/locales";
 import { formatCalendarDate } from "@/lib/tournaments/datetime";
 import type { BankAccountStatus } from "@/services/payouts/bank-account";
 import AgreementGate from "./AgreementGate";
@@ -51,58 +53,30 @@ interface Props {
   winnersDue?: WinnersDueTournament[];
 }
 
-const STATUS_CONFIG: Record<
-  TournamentStatus,
-  { label: string; className: string }
-> = {
-  draft: {
-    label: "Draft",
-    className: "bg-bg-raised text-text-muted border border-border",
-  },
-  pending_funding: {
-    label: "Awaiting Prize Funding",
-    className: "bg-warning/15 text-warning border border-warning/20",
-  },
-  published: {
-    label: "Published",
-    className: "bg-success/10 text-success border border-success/20",
-  },
-  ongoing: {
-    label: "Ongoing",
-    className: "bg-warning/15 text-warning border border-warning/20",
-  },
-  completed: {
-    label: "Completed",
-    className: "bg-bg-raised text-text-muted border border-border",
-  },
-  cancelled: {
-    label: "Cancelled",
-    className: "bg-danger/15 text-danger border border-danger/20",
-  },
+const STATUS_CLASS: Record<TournamentStatus, string> = {
+  draft: "bg-bg-raised text-text-muted border border-border",
+  pending_funding: "bg-warning/15 text-warning border border-warning/20",
+  published: "bg-success/10 text-success border border-success/20",
+  ongoing: "bg-warning/15 text-warning border border-warning/20",
+  completed: "bg-bg-raised text-text-muted border border-border",
+  cancelled: "bg-danger/15 text-danger border border-danger/20",
 };
 
-function formatCents(cents: number): string {
-  return `MYR ${(cents / 100).toLocaleString("en-MY", {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  })}`;
-}
-
 function getActionConfig(status: TournamentStatus): {
-  label: string;
+  label: "edit" | "manage" | "view";
   pathSuffix: string;
 } {
   switch (status) {
     case "draft":
-      return { label: "Edit", pathSuffix: "/edit" };
+      return { label: "edit", pathSuffix: "/edit" };
     case "pending_funding":
     case "published":
     case "ongoing":
-      return { label: "Manage", pathSuffix: "" };
+      return { label: "manage", pathSuffix: "" };
     case "completed":
     case "cancelled":
     default:
-      return { label: "View", pathSuffix: "" };
+      return { label: "view", pathSuffix: "" };
   }
 }
 
@@ -146,7 +120,14 @@ interface TournamentRowProps {
 }
 
 function TournamentRow({ tournament: t, orgId }: TournamentRowProps) {
-  const statusConfig = STATUS_CONFIG[t.status] ?? STATUS_CONFIG.draft;
+  const tDashboard = useTranslations("OrgDashboard");
+  const tStatus = useTranslations("OrgTournamentStatus");
+  const locale = useLocale();
+  const status = t.status in STATUS_CLASS ? t.status : "draft";
+  const statusConfig = {
+    label: tStatus(status),
+    className: STATUS_CLASS[status],
+  };
   const actionConfig = getActionConfig(t.status);
   const basePath = `/my/organizations/${orgId}/tournaments/${t.id}`;
   const isDimmed = t.status === "completed" || t.status === "cancelled";
@@ -162,7 +143,7 @@ function TournamentRow({ tournament: t, orgId }: TournamentRowProps) {
       </td>
       <td className="px-5 py-3.5 whitespace-nowrap">
         <span className="font-lato text-text-secondary text-sm">
-          {formatCalendarDate(t.start_date)}
+          {formatCalendarDate(t.start_date, undefined, locale)}
         </span>
       </td>
       <td className="px-5 py-3.5 whitespace-nowrap">
@@ -182,7 +163,7 @@ function TournamentRow({ tournament: t, orgId }: TournamentRowProps) {
           href={`${basePath}${actionConfig.pathSuffix}`}
           className="font-cinzel text-gold-bright border-gold-bright/40 hover:border-gold-bright hover:bg-int-gold-bg inline-flex cursor-pointer items-center rounded-md border bg-transparent px-3 py-1.5 text-xs font-bold tracking-widest uppercase transition duration-150"
         >
-          {actionConfig.label}
+          {tDashboard(`action.${actionConfig.label}`)}
         </Link>
       </td>
     </tr>
@@ -195,6 +176,15 @@ export default function DashboardClient({
   winnersDue = [],
 }: Props) {
   const { organization, bank_account, stats, recent_tournaments } = data;
+  const t = useTranslations("OrgDashboard");
+  const locale = useLocale();
+  const formatCents = (cents: number) =>
+    t("money", {
+      amount: (cents / 100).toLocaleString(intlLocale(locale), {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+      }),
+    });
 
   return (
     <div className="mx-auto max-w-4xl px-6 py-8">
@@ -205,7 +195,7 @@ export default function DashboardClient({
             {organization.name}
           </h1>
           <p className="font-lato text-text-muted mt-1 text-sm">
-            Organizer Dashboard
+            {t("subtitle")}
           </p>
         </div>
         <Link
@@ -216,7 +206,7 @@ export default function DashboardClient({
               "linear-gradient(135deg, var(--color-gold-bright), var(--color-gold-deep))",
           }}
         >
-          + Create
+          {t("create")}
         </Link>
       </div>
 
@@ -242,17 +232,17 @@ export default function DashboardClient({
 
       {/* Stats */}
       <div className="mb-8 grid grid-cols-2 gap-3">
-        <StatCard label="Active Tournaments" value={stats.active_tournaments} />
+        <StatCard label={t("stats.active")} value={stats.active_tournaments} />
         <StatCard
-          label="Total Registrations"
+          label={t("stats.registrations")}
           value={stats.total_registrations}
         />
         <StatCard
-          label="Total Revenue"
+          label={t("stats.revenue")}
           value={formatCents(stats.total_revenue_cents)}
         />
         <StatCard
-          label="Pending Payout"
+          label={t("stats.pendingPayout")}
           value={formatCents(stats.pending_payout_cents)}
           href={`/my/organizations/${organization.id}/payouts`}
         />
@@ -261,7 +251,7 @@ export default function DashboardClient({
       {/* Quick Links */}
       <div className="mb-8">
         <h2 className="font-cinzel text-text-primary mb-3 text-base font-bold tracking-wide">
-          Manage
+          {t("manage")}
         </h2>
         <div className="flex flex-col gap-3">
           <Link
@@ -272,10 +262,10 @@ export default function DashboardClient({
               <span className="text-gold-bright text-xl">♟</span>
               <div>
                 <p className="font-lato text-text-primary text-sm font-semibold">
-                  Members
+                  {t("members")}
                 </p>
                 <p className="font-lato text-text-muted mt-0.5 text-xs">
-                  View and manage organization members
+                  {t("membersHint")}
                 </p>
               </div>
             </div>
@@ -290,10 +280,10 @@ export default function DashboardClient({
               <span className="text-gold-bright text-xl">♜</span>
               <div>
                 <p className="font-lato text-text-primary text-sm font-semibold">
-                  Settings
+                  {t("settings")}
                 </p>
                 <p className="font-lato text-text-muted mt-0.5 text-xs">
-                  Organization profile, payout bank account and verification
+                  {t("settingsHint")}
                 </p>
               </div>
             </div>
@@ -305,14 +295,14 @@ export default function DashboardClient({
       {/* Tournament Table */}
       <div>
         <h2 className="font-cinzel text-text-primary mb-3 text-base font-bold tracking-wide">
-          Your Tournaments
+          {t("yourTournaments")}
         </h2>
 
         {recent_tournaments.length === 0 ? (
           <div className="card px-5 py-12 text-center">
             <div className="mb-4 text-4xl opacity-20">♟</div>
             <p className="font-lato text-text-muted text-sm leading-relaxed">
-              No tournaments yet. Create your first tournament to get started.
+              {t("noTournaments")}
             </p>
           </div>
         ) : (
@@ -321,16 +311,16 @@ export default function DashboardClient({
               <thead>
                 <tr className="border-border bg-bg-raised border-b">
                   <th className="font-cinzel text-text-muted px-5 py-3 text-left text-xs font-semibold tracking-widest uppercase">
-                    Tournament
+                    {t("columns.tournament")}
                   </th>
                   <th className="font-cinzel text-text-muted px-5 py-3 text-left text-xs font-semibold tracking-widest whitespace-nowrap uppercase">
-                    Date
+                    {t("columns.date")}
                   </th>
                   <th className="font-cinzel text-text-muted px-5 py-3 text-left text-xs font-semibold tracking-widest whitespace-nowrap uppercase">
-                    Registrations
+                    {t("columns.registrations")}
                   </th>
                   <th className="font-cinzel text-text-muted px-5 py-3 text-left text-xs font-semibold tracking-widest uppercase">
-                    Status
+                    {t("columns.status")}
                   </th>
                   <th className="px-5 py-3" />
                 </tr>

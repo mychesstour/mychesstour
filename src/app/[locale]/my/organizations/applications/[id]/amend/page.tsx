@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { getTranslations } from "next-intl/server";
 import { redirect } from "next/navigation";
 import { localePath } from "@/i18n/server";
 import NavBar from "@/components/NavBar";
@@ -8,9 +9,10 @@ import ApplyForm, {
   type AmendApplication,
 } from "@/app/[locale]/organizations/apply/_components/ApplyForm";
 
-export const metadata: Metadata = {
-  title: "Amend Application | MY Chess Tour",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("OrgApplications");
+  return { title: t("amendMetaTitle") };
+}
 
 export const dynamic = "force-dynamic";
 

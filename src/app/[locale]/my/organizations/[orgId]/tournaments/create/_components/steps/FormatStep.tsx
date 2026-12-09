@@ -1,18 +1,27 @@
 "use client";
 
 import { useCallback, useEffect, useId, useMemo, useState } from "react";
+import { useTranslations } from "next-intl";
+import type messages from "@/i18n/messages/en.json";
 import type { FormatData, Restriction, RestrictionKind } from "../../types";
 import { useTournamentWizard } from "../TournamentWizardContext";
 import LockedFieldset from "../LockedFieldset";
 import { newRowId } from "../rowId";
-import { RESTRICTION_KINDS, RESTRICTION_LABELS } from "../restrictions";
+import { RESTRICTION_KINDS } from "../restrictions";
+import { useFormatLabel } from "@/app/[locale]/tournaments/_components/useFormatLabel";
 import { CountryDropdown } from "@/components/ui/country-dropdown";
 import { nameToAlpha3 } from "@/lib/reference/countries";
 import { getTodayInTimeZone } from "@/lib/tournaments/datetime";
 import { timeZoneForRegion } from "@/lib/tournaments/venues";
 
 const FORMAT_TYPES = ["Rapid", "Blitz", "Classical"];
-const SYSTEMS = ["Swiss", "Round Robin", "Knockout"];
+const SYSTEMS = [
+  { value: "Swiss", label: "swiss" },
+  { value: "Round Robin", label: "roundRobin" },
+  { value: "Knockout", label: "knockout" },
+] as const;
+
+type ErrorKey = keyof (typeof messages)["Wizard"]["format"]["errors"];
 
 type FieldErrors = Partial<
   Record<
@@ -24,8 +33,8 @@ type FieldErrors = Partial<
     | "endDate"
     | "registrationDeadline"
     | "maxParticipants",
-    string
-  > & { restrictions: Record<string, string> }
+    ErrorKey
+  > & { restrictions: Record<string, ErrorKey> }
 >;
 
 const NO_ERRORS: FieldErrors = {};
@@ -40,26 +49,26 @@ function validate(
 ): FieldErrors {
   const errors: FieldErrors = {};
 
-  if (!data.formatType) errors.formatType = "Format type is required.";
-  if (!data.system) errors.system = "System is required.";
+  if (!data.formatType) errors.formatType = "formatTypeRequired";
+  if (!data.system) errors.system = "systemRequired";
 
   if (data.rounds === "") {
-    errors.rounds = "Number of rounds is required.";
+    errors.rounds = "roundsRequired";
   } else if (Number(data.rounds) < 1 || Number(data.rounds) > 20) {
-    errors.rounds = "Rounds must be between 1 and 20.";
+    errors.rounds = "roundsRange";
   }
 
   if (data.baseTime === "") {
-    errors.baseTime = "Base time is required.";
+    errors.baseTime = "baseTimeRequired";
   } else if (Number(data.baseTime) < 1) {
-    errors.baseTime = "Base time must be at least 1 minute.";
+    errors.baseTime = "baseTimeMin";
   }
 
   // "Today" is today at the venue, not wherever the organizer's browser is: a
   // Bangkok tournament starting tomorrow is not in the past because the editor
   // is an hour ahead. Same zone the publish route and the edit freeze use.
   if (!data.startDate) {
-    errors.startDate = "Start date is required.";
+    errors.startDate = "startDateRequired";
   } else if (
     // A start date the organizer can no longer move is not theirs to fix, and
     // once the tournament has started it is in the past by definition.
@@ -71,39 +80,38 @@ function validate(
     // field instead of at the end of the wizard. It also matters more now that
     // edits freeze at tournament start — a draft saved with a past date would
     // be unpublishable and uneditable at the same time.
-    errors.startDate = "Start date must be in the future.";
+    errors.startDate = "startDateFuture";
   }
   if (!data.endDate) {
-    errors.endDate = "End date is required.";
+    errors.endDate = "endDateRequired";
   } else if (data.startDate && data.endDate < data.startDate) {
-    errors.endDate = "End date must be on or after the start date.";
+    errors.endDate = "endDateOrder";
   }
 
   if (!data.registrationDeadline) {
-    errors.registrationDeadline = "Registration deadline is required.";
+    errors.registrationDeadline = "deadlineRequired";
   } else if (
     data.startDate &&
     data.registrationDeadline.slice(0, 10) > data.startDate
   ) {
-    errors.registrationDeadline =
-      "Registration deadline must be before the start date.";
+    errors.registrationDeadline = "deadlineOrder";
   }
 
   if (data.maxParticipants === "") {
-    errors.maxParticipants = "Maximum participants is required.";
+    errors.maxParticipants = "maxRequired";
   } else if (Number(data.maxParticipants) < 2) {
-    errors.maxParticipants = "Must allow at least 2 participants.";
+    errors.maxParticipants = "maxMin";
   } else if (
     capacityFloor !== null &&
     Number(data.maxParticipants) < capacityFloor
   ) {
-    errors.maxParticipants = `A player has already paid, so capacity can't go below ${capacityFloor}.`;
+    errors.maxParticipants = "maxFloor";
   }
 
-  const restrictionErrors: Record<string, string> = {};
+  const restrictionErrors: Record<string, ErrorKey> = {};
   data.restrictions.forEach((r) => {
     if (!r.value.trim()) {
-      restrictionErrors[r.id] = "Value is required.";
+      restrictionErrors[r.id] = "valueRequired";
     }
   });
   if (Object.keys(restrictionErrors).length > 0) {
@@ -144,12 +152,18 @@ export default function FormatStep() {
   const [form, setForm] = useState<FormatData>(formatData);
   const [showErrors, setShowErrors] = useState(false);
   const uid = useId();
-  const startDateLocked = isLocked("start_date");
+  const t = useTranslations("Wizard.format");
+  const tWizard = useTranslations("Wizard");
+  const tChess = useTranslations("Chess");
+  const formatLabel = useFormatLabel();
+  const startDateLocked = useMemo(() => isLocked("start_date"), [isLocked]);
 
   // Errors are derived from the form — no need to mirror them into state.
   const errors = showErrors
     ? validate(form, timeZone, { startDateLocked, capacityFloor })
     : NO_ERRORS;
+  const errorText = (key: ErrorKey | undefined) =>
+    key ? t(`errors.${key}`, { floor: capacityFloor ?? 0 }) : null;
 
   const field = <K extends keyof FormatData>(key: K, value: FormatData[K]) => {
     setForm((f) => ({ ...f, [key]: value }));
@@ -213,11 +227,9 @@ export default function FormatStep() {
   return (
     <div>
       <h2 className="font-cinzel text-text-primary mb-1 text-lg font-bold tracking-wide">
-        Format &amp; Schedule
+        {t("heading")}
       </h2>
-      <p className="font-lato text-text-muted mb-6 text-sm">
-        Define the tournament format, time control, and schedule.
-      </p>
+      <p className="font-lato text-text-muted mb-6 text-sm">{t("intro")}</p>
 
       <LockedFieldset locked={isLocked("format")}>
         {/* Format Type + System */}
@@ -225,7 +237,7 @@ export default function FormatStep() {
           <div className="form-group">
             <div className="label-row">
               <label htmlFor={`${uid}-format-type`} className="input-label">
-                Format Type
+                {t("formatType")}
               </label>
               <span aria-hidden="true" className="text-danger ml-0.5 text-sm">
                 *
@@ -237,22 +249,22 @@ export default function FormatStep() {
               value={form.formatType}
               onChange={(e) => field("formatType", e.target.value)}
             >
-              <option value="">Select format…</option>
-              {FORMAT_TYPES.map((t) => (
-                <option key={t} value={t}>
-                  {t}
+              <option value="">{t("selectFormat")}</option>
+              {FORMAT_TYPES.map((type) => (
+                <option key={type} value={type}>
+                  {formatLabel(type)}
                 </option>
               ))}
             </select>
             {showErrors && errors.formatType && (
-              <p className="input-hint error">{errors.formatType}</p>
+              <p className="input-hint error">{errorText(errors.formatType)}</p>
             )}
           </div>
 
           <div className="form-group">
             <div className="label-row">
               <label htmlFor={`${uid}-system`} className="input-label">
-                System
+                {t("system")}
               </label>
               <span aria-hidden="true" className="text-danger ml-0.5 text-sm">
                 *
@@ -264,15 +276,15 @@ export default function FormatStep() {
               value={form.system}
               onChange={(e) => field("system", e.target.value)}
             >
-              <option value="">Select system…</option>
+              <option value="">{t("selectSystem")}</option>
               {SYSTEMS.map((s) => (
-                <option key={s} value={s}>
-                  {s}
+                <option key={s.value} value={s.value}>
+                  {tChess(`systems.${s.label}`)}
                 </option>
               ))}
             </select>
             {showErrors && errors.system && (
-              <p className="input-hint error">{errors.system}</p>
+              <p className="input-hint error">{errorText(errors.system)}</p>
             )}
           </div>
         </div>
@@ -281,7 +293,7 @@ export default function FormatStep() {
         <div className="form-group">
           <div className="label-row">
             <label htmlFor={`${uid}-rounds`} className="input-label">
-              Number of Rounds
+              {t("rounds")}
             </label>
             <span aria-hidden="true" className="text-danger ml-0.5 text-sm">
               *
@@ -300,19 +312,19 @@ export default function FormatStep() {
             }}
           />
           {showErrors && errors.rounds && (
-            <p className="input-hint error">{errors.rounds}</p>
+            <p className="input-hint error">{errorText(errors.rounds)}</p>
           )}
         </div>
       </LockedFieldset>
 
-      <SectionHeader>Time Control</SectionHeader>
+      <SectionHeader>{t("timeControl")}</SectionHeader>
 
       <LockedFieldset locked={isLocked("time_control")}>
         <div className="input-row">
           <div className="form-group">
             <div className="label-row">
               <label htmlFor={`${uid}-base-time`} className="input-label">
-                Base Time (min)
+                {t("baseTime")}
               </label>
               <span aria-hidden="true" className="text-danger ml-0.5 text-sm">
                 *
@@ -330,16 +342,16 @@ export default function FormatStep() {
               }}
             />
             {showErrors && errors.baseTime && (
-              <p className="input-hint error">{errors.baseTime}</p>
+              <p className="input-hint error">{errorText(errors.baseTime)}</p>
             )}
           </div>
 
           <div className="form-group">
             <div className="label-row">
               <label htmlFor={`${uid}-increment`} className="input-label">
-                Increment (sec)
+                {t("increment")}
               </label>
-              <span className="label-optional">(optional)</span>
+              <span className="label-optional">{tWizard("optional")}</span>
             </div>
             <input
               id={`${uid}-increment`}
@@ -358,9 +370,9 @@ export default function FormatStep() {
         <div className="form-group">
           <div className="label-row">
             <label htmlFor={`${uid}-delay`} className="input-label">
-              Delay (sec)
+              {t("delay")}
             </label>
-            <span className="label-optional">(optional)</span>
+            <span className="label-optional">{tWizard("optional")}</span>
           </div>
           <input
             id={`${uid}-delay`}
@@ -373,19 +385,17 @@ export default function FormatStep() {
               field("delay", raw === "" ? "" : Number(raw));
             }}
           />
-          <p className="input-hint">
-            Most rapid tournaments use increment only.
-          </p>
+          <p className="input-hint">{t("delayHint")}</p>
         </div>
       </LockedFieldset>
 
-      <SectionHeader>Schedule &amp; Capacity</SectionHeader>
+      <SectionHeader>{t("scheduleCapacity")}</SectionHeader>
 
       <div className="input-row">
         <div className="form-group">
           <div className="label-row">
             <label htmlFor={`${uid}-start-date`} className="input-label">
-              Start Date
+              {t("startDate")}
             </label>
             <span aria-hidden="true" className="text-danger ml-0.5 text-sm">
               *
@@ -400,14 +410,14 @@ export default function FormatStep() {
             disabled={startDateLocked}
           />
           {showErrors && errors.startDate && (
-            <p className="input-hint error">{errors.startDate}</p>
+            <p className="input-hint error">{errorText(errors.startDate)}</p>
           )}
         </div>
 
         <div className="form-group">
           <div className="label-row">
             <label htmlFor={`${uid}-end-date`} className="input-label">
-              End Date
+              {t("endDate")}
             </label>
             <span aria-hidden="true" className="text-danger ml-0.5 text-sm">
               *
@@ -422,7 +432,7 @@ export default function FormatStep() {
             disabled={isLocked("end_date")}
           />
           {showErrors && errors.endDate && (
-            <p className="input-hint error">{errors.endDate}</p>
+            <p className="input-hint error">{errorText(errors.endDate)}</p>
           )}
         </div>
       </div>
@@ -431,7 +441,7 @@ export default function FormatStep() {
         <div className="form-group">
           <div className="label-row">
             <label htmlFor={`${uid}-reg-deadline`} className="input-label">
-              Registration Deadline
+              {t("registrationDeadline")}
             </label>
             <span aria-hidden="true" className="text-danger ml-0.5 text-sm">
               *
@@ -446,14 +456,16 @@ export default function FormatStep() {
             disabled={isLocked("registration_deadline")}
           />
           {showErrors && errors.registrationDeadline && (
-            <p className="input-hint error">{errors.registrationDeadline}</p>
+            <p className="input-hint error">
+              {errorText(errors.registrationDeadline)}
+            </p>
           )}
         </div>
 
         <div className="form-group">
           <div className="label-row">
             <label htmlFor={`${uid}-max-participants`} className="input-label">
-              Max Participants
+              {t("maxParticipants")}
             </label>
             <span aria-hidden="true" className="text-danger ml-0.5 text-sm">
               *
@@ -474,19 +486,20 @@ export default function FormatStep() {
             disabled={isLocked("max_participants")}
           />
           {showErrors && errors.maxParticipants ? (
-            <p className="input-hint error">{errors.maxParticipants}</p>
+            <p className="input-hint error">
+              {errorText(errors.maxParticipants)}
+            </p>
           ) : (
             capacityFloor !== null && (
               <p className="input-hint">
-                Players have paid, so capacity can only go up from{" "}
-                {capacityFloor}.
+                {t("capacityFloor", { floor: capacityFloor })}
               </p>
             )
           )}
         </div>
       </div>
 
-      <SectionHeader>Rating</SectionHeader>
+      <SectionHeader>{t("rating")}</SectionHeader>
 
       <div className="mb-2 flex gap-6">
         <label className="font-lato text-text-body flex cursor-pointer items-center gap-2 text-sm select-none">
@@ -497,7 +510,7 @@ export default function FormatStep() {
             onChange={(e) => field("fideRated", e.target.checked)}
             disabled={isLocked("is_fide_rated")}
           />
-          FIDE Rated
+          {tChess("fideRated")}
         </label>
         <label className="font-lato text-text-body flex cursor-pointer items-center gap-2 text-sm select-none">
           <input
@@ -507,15 +520,15 @@ export default function FormatStep() {
             onChange={(e) => field("mcfRated", e.target.checked)}
             disabled={isLocked("is_mcf_rated")}
           />
-          MCF Rated
+          {tChess("mcfRated")}
         </label>
       </div>
 
-      <SectionHeader>Restrictions</SectionHeader>
+      <SectionHeader>{t("restrictions")}</SectionHeader>
 
       <LockedFieldset locked={isLocked("restrictions")}>
         <p className="font-lato text-text-muted -mt-1 mb-3 text-xs">
-          Optional. Leave empty if the tournament is open to all players.
+          {t("restrictionsHint")}
         </p>
 
         {form.restrictions.length > 0 && (
@@ -532,18 +545,18 @@ export default function FormatStep() {
                       e.target.value as RestrictionKind,
                     )
                   }
-                  aria-label="Restriction type"
+                  aria-label={t("restrictionType")}
                 >
                   {RESTRICTION_KINDS.map((k) => (
                     <option key={k} value={k}>
-                      {RESTRICTION_LABELS[k]}
+                      {tWizard(`restrictionKinds.${k}`)}
                     </option>
                   ))}
                 </select>
                 <div className="min-w-0 flex-1">
                   {r.kind === "nationality" ? (
                     <CountryDropdown
-                      placeholder="Select country"
+                      placeholder={t("selectCountry")}
                       defaultValue={nameToAlpha3(r.value)}
                       onChange={(c) => updateRestrictionValue(r.id, c.name)}
                     />
@@ -555,14 +568,14 @@ export default function FormatStep() {
                           : ""
                       }`}
                       value={r.value}
-                      aria-label="Restriction value"
+                      aria-label={t("restrictionValue")}
                       onChange={(e) =>
                         updateRestrictionValue(r.id, e.target.value)
                       }
                     >
-                      <option value="">Select…</option>
-                      <option value="male">Male</option>
-                      <option value="female">Female</option>
+                      <option value="">{t("select")}</option>
+                      <option value="male">{tChess("gender.male")}</option>
+                      <option value="female">{tChess("gender.female")}</option>
                     </select>
                   ) : (
                     <input
@@ -572,9 +585,9 @@ export default function FormatStep() {
                           ? "input-error"
                           : ""
                       }`}
-                      placeholder="Value"
+                      placeholder={t("value")}
                       value={r.value}
-                      aria-label="Restriction value"
+                      aria-label={t("restrictionValue")}
                       onChange={(e) =>
                         updateRestrictionValue(r.id, e.target.value)
                       }
@@ -582,13 +595,13 @@ export default function FormatStep() {
                   )}
                   {showErrors && errors.restrictions?.[r.id] && (
                     <p className="input-hint error">
-                      {errors.restrictions[r.id]}
+                      {errorText(errors.restrictions[r.id])}
                     </p>
                   )}
                 </div>
                 <button
                   type="button"
-                  aria-label="Remove restriction"
+                  aria-label={t("removeRestriction")}
                   className="font-lato border-border text-text-muted hover:text-danger hover:border-danger-border flex cursor-pointer items-center justify-center rounded-md border bg-transparent transition duration-200"
                   style={{ width: "36px", height: "38px", flexShrink: 0 }}
                   onClick={() => removeRestriction(r.id)}
@@ -605,7 +618,7 @@ export default function FormatStep() {
           className="font-cinzel border-border text-text-secondary hover:border-gold-muted hover:text-text-primary cursor-pointer rounded-md border bg-transparent px-4 py-2 text-xs font-bold tracking-widest uppercase transition duration-200"
           onClick={addRestriction}
         >
-          + Add Restriction
+          {t("addRestriction")}
         </button>
       </LockedFieldset>
     </div>

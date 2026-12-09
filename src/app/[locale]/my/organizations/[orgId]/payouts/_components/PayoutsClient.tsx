@@ -1,4 +1,6 @@
+import { useLocale, useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
+import { intlLocale } from "@/i18n/locales";
 import EarlyPayoutRequest from "./EarlyPayoutRequest";
 
 export interface PayoutTournament {
@@ -45,41 +47,31 @@ export interface PayoutsData {
   can_request_early_payout: boolean;
 }
 
-const STATUS_CONFIG: Record<
-  PayoutHistoryItem["status"],
-  { label: string; className: string }
-> = {
-  pending: {
-    label: "Pending",
-    className: "bg-warning/15 text-warning border border-warning/20",
-  },
-  processing: {
-    label: "Processing",
-    className: "bg-warning/15 text-warning border border-warning/20",
-  },
-  paid: {
-    label: "Paid",
-    className: "bg-success/10 text-success border border-success/20",
-  },
-  failed: {
-    label: "Failed",
-    className: "bg-danger/15 text-danger border border-danger/20",
-  },
+const STATUS_CLASS: Record<PayoutHistoryItem["status"], string> = {
+  pending: "bg-warning/15 text-warning border border-warning/20",
+  processing: "bg-warning/15 text-warning border border-warning/20",
+  paid: "bg-success/10 text-success border border-success/20",
+  failed: "bg-danger/15 text-danger border border-danger/20",
 };
 
-function formatCents(cents: number): string {
-  return `MYR ${(cents / 100).toLocaleString("en-MY", {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  })}`;
-}
-
-function formatInstant(iso: string): string {
-  return new Date(iso).toLocaleDateString("en-MY", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  });
+function useFormatters() {
+  const t = useTranslations("OrgPayouts");
+  const locale = intlLocale(useLocale());
+  return {
+    cents: (cents: number) =>
+      t("money", {
+        amount: (cents / 100).toLocaleString(locale, {
+          minimumFractionDigits: 2,
+          maximumFractionDigits: 2,
+        }),
+      }),
+    instant: (iso: string) =>
+      new Date(iso).toLocaleDateString(locale, {
+        day: "numeric",
+        month: "short",
+        year: "numeric",
+      }),
+  };
 }
 
 function Figure({ label, value }: { label: string; value: string }) {
@@ -104,6 +96,8 @@ function TournamentCard({
   orgId: string;
   canRequest: boolean;
 }) {
+  const tr = useTranslations("OrgPayouts");
+  const format = useFormatters();
   return (
     <div className="card flex flex-col gap-3 px-5 py-4">
       <div>
@@ -112,34 +106,43 @@ function TournamentCard({
         </h3>
         {t.is_beneficiary ? (
           <p className="font-lato text-text-muted mt-0.5 text-xs">
-            Organized by {t.organizer ?? "another organization"}. This
-            organization receives the payout.
+            {tr("organizedBy", { org: t.organizer ?? tr("anotherOrg") })}
           </p>
         ) : (
           t.recipient.organization_id !== orgId && (
             <p className="font-lato text-text-muted mt-0.5 text-xs">
-              Paid to your beneficiary, {t.recipient.name ?? "another organization"}.
-              Your organization remains liable for this money.
+              {tr("paidToBeneficiary", {
+                name: t.recipient.name ?? tr("anotherOrg"),
+              })}
             </p>
           )
         )}
       </div>
 
       <div className="grid grid-cols-3 gap-3">
-        <Figure label="Net revenue" value={formatCents(t.net_revenue_cents)} />
-        <Figure label="Paid out" value={formatCents(t.paid_payouts_cents)} />
-        <Figure label="Available" value={formatCents(t.available_cents)} />
+        <Figure
+          label={tr("netRevenue")}
+          value={format.cents(t.net_revenue_cents)}
+        />
+        <Figure
+          label={tr("paidOut")}
+          value={format.cents(t.paid_payouts_cents)}
+        />
+        <Figure
+          label={tr("available")}
+          value={format.cents(t.available_cents)}
+        />
       </div>
 
       {t.available_cents === 0 && (
         <p className="font-lato text-text-muted text-xs">
-          Nothing is payable for this tournament yet.
+          {tr("nothingPayable")}
         </p>
       )}
 
       {t.recipient.problem && (
         <p className="font-lato text-warning text-xs">
-          This payout can&apos;t be sent to {t.recipient.name ?? "the recipient"}.{" "}
+          {tr("cantSend", { name: t.recipient.name ?? tr("theRecipient") })}{" "}
           {t.recipient.problem}
         </p>
       )}
@@ -160,38 +163,37 @@ function TournamentCard({
 
 // An early request's review comes before its transfer, so it is labelled by the
 // review until it is approved.
-const AWAITING_REVIEW = {
-  label: "Awaiting review",
-  className: "bg-warning/15 text-warning border border-warning/20",
-};
-const DECLINED = {
-  label: "Declined",
-  className: "bg-danger/15 text-danger border border-danger/20",
-};
-
 function HistoryRow({ payout: p }: { payout: PayoutHistoryItem }) {
+  const t = useTranslations("OrgPayouts");
+  const format = useFormatters();
   const status =
     p.approval === "pending"
-      ? AWAITING_REVIEW
+      ? {
+          label: t("status.awaitingReview"),
+          className: "bg-warning/15 text-warning border border-warning/20",
+        }
       : p.approval === "rejected"
-        ? DECLINED
-        : STATUS_CONFIG[p.status];
+        ? {
+            label: t("status.declined"),
+            className: "bg-danger/15 text-danger border border-danger/20",
+          }
+        : { label: t(`status.${p.status}`), className: STATUS_CLASS[p.status] };
   return (
     <div className="border-border flex flex-col gap-1 border-b px-5 py-3.5 last:border-b-0">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
           <p className="font-lato text-text-primary text-sm font-semibold">
-            {p.tournament_name ?? "Tournament"}
+            {p.tournament_name ?? t("tournament")}
           </p>
           <p className="font-lato text-text-muted mt-0.5 text-xs">
-            {p.kind === "early" ? "Early payout" : "Payout"}
-            {p.is_beneficiary && " · as beneficiary"} ·{" "}
-            {formatInstant(p.processed_at ?? p.requested_at)}
+            {p.kind === "early" ? t("early") : t("payout")}
+            {p.is_beneficiary && t("asBeneficiary")} ·{" "}
+            {format.instant(p.processed_at ?? p.requested_at)}
           </p>
         </div>
         <div className="flex items-center gap-3">
           <span className="font-cinzel text-text-primary text-sm font-bold whitespace-nowrap">
-            {formatCents(p.amount_cents)}
+            {format.cents(p.amount_cents)}
           </span>
           <span
             className={`font-cinzel rounded-md px-2.5 py-1 text-xs font-bold tracking-widest whitespace-nowrap uppercase ${status.className}`}
@@ -201,11 +203,13 @@ function HistoryRow({ payout: p }: { payout: PayoutHistoryItem }) {
         </div>
       </div>
       {p.reason && (
-        <p className="font-lato text-text-muted text-xs">For: {p.reason}</p>
+        <p className="font-lato text-text-muted text-xs">
+          {t("for", { reason: p.reason })}
+        </p>
       )}
       {p.rejection_reason && (
         <p className="font-lato text-danger text-xs">
-          Declined: {p.rejection_reason}
+          {t("declinedReason", { reason: p.rejection_reason })}
         </p>
       )}
       {p.failure_reason && (
@@ -218,7 +222,7 @@ function HistoryRow({ payout: p }: { payout: PayoutHistoryItem }) {
           rel="noreferrer"
           className="font-lato text-gold-bright text-xs hover:underline"
         >
-          View receipt
+          {t("receipt")}
         </a>
       )}
     </div>
@@ -233,6 +237,7 @@ export default function PayoutsClient({
   data: PayoutsData;
 }) {
   const { tournaments, payouts } = data;
+  const t = useTranslations("OrgPayouts");
 
   return (
     <div className="mx-auto max-w-4xl px-6 py-8">
@@ -240,36 +245,32 @@ export default function PayoutsClient({
         href={`/my/organizations/${orgId}`}
         className="font-lato text-text-muted hover:text-text-primary text-xs transition-colors"
       >
-        ‹ Back to dashboard
+        {t("back")}
       </Link>
 
       <div className="mt-3 mb-6">
         <h1 className="font-cinzel text-text-primary text-2xl font-bold tracking-wide">
-          Payouts
+          {t("heading")}
         </h1>
-        <p className="font-lato text-text-muted mt-1 text-sm">
-          Your net revenue from each tournament, and what has been sent to your
-          bank account.
-        </p>
+        <p className="font-lato text-text-muted mt-1 text-sm">{t("intro")}</p>
       </div>
 
       <h2 className="font-cinzel text-text-primary mb-3 text-base font-bold tracking-wide">
-        By tournament
+        {t("byTournament")}
       </h2>
       {tournaments.length === 0 ? (
         <div className="card mb-8 px-5 py-12 text-center">
           <div className="mb-4 text-4xl opacity-20">♟</div>
           <p className="font-lato text-text-muted text-sm leading-relaxed">
-            Nothing to show yet. Revenue appears here once a tournament is
-            published and players have paid.
+            {t("empty")}
           </p>
         </div>
       ) : (
         <div className="mb-8 flex flex-col gap-3">
-          {tournaments.map((t) => (
+          {tournaments.map((tournament) => (
             <TournamentCard
-              key={t.tournament_id}
-              tournament={t}
+              key={tournament.tournament_id}
+              tournament={tournament}
               orgId={orgId}
               canRequest={data.can_request_early_payout}
             />
@@ -278,10 +279,10 @@ export default function PayoutsClient({
       )}
 
       <h2 className="font-cinzel text-text-primary mb-3 text-base font-bold tracking-wide">
-        History
+        {t("history")}
       </h2>
       {payouts.length === 0 ? (
-        <p className="font-lato text-text-muted text-sm">No payouts yet.</p>
+        <p className="font-lato text-text-muted text-sm">{t("noPayouts")}</p>
       ) : (
         <div className="card overflow-hidden">
           {payouts.map((p) => (

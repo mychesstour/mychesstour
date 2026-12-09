@@ -1,6 +1,7 @@
 import { redirect, notFound } from "next/navigation";
 import { localePath } from "@/i18n/server";
 import type { Metadata } from "next";
+import { getTranslations } from "next-intl/server";
 import NavBar from "@/components/NavBar";
 import { GET as getOrgDashboard } from "@/app/api/v1/organizations/[orgId]/dashboard/route";
 import { GET as listNominations } from "@/app/api/v1/organizations/[orgId]/nominations/route";
@@ -12,10 +13,10 @@ import DashboardClient from "./_components/DashboardClient";
 import type { PendingNomination } from "./_components/PendingNominations";
 import type { WinnersDueTournament } from "./_components/WinnersDue";
 
-export const metadata: Metadata = {
-  title: "Organizer Dashboard",
-  description: "Manage your organization, tournaments, and registrations.",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("OrgDashboard");
+  return { title: t("metaTitle"), description: t("metaDescription") };
+}
 
 interface DashboardData {
   organization: {

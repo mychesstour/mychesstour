@@ -1,10 +1,11 @@
 "use client";
 
 import React from "react";
+import { useLocale, useTranslations } from "next-intl";
+import type { Locale } from "@/i18n/locales";
 import { useTournamentWizard } from "../TournamentWizardContext";
 import type { FeeTier } from "../../types";
-import { TIER_LABELS } from "../entryFees";
-import { RESTRICTION_LABELS } from "../restrictions";
+import { useFormatLabel } from "@/app/[locale]/tournaments/_components/useFormatLabel";
 import {
   VENUE_TIME_ZONES,
   formatCalendarDate,
@@ -13,7 +14,7 @@ import {
 import { timeZoneForRegion } from "@/lib/tournaments/venues";
 import { organizerReceivesCents } from "@/lib/commission/amounts";
 import { formatRate } from "@/lib/commission/rate";
-import { describeTerms } from "@/lib/commission/terms";
+import { useCommissionTerms } from "../useCommissionTerms";
 
 function fmtRM(val: number): string {
   return `RM ${val.toFixed(2)}`;
@@ -22,23 +23,29 @@ function fmtRM(val: number): string {
 // Wizard dates are calendar dates at the venue ("2026-08-10"), formatted from
 // their own parts so the preview shows the day the organizer picked rather than
 // what new Date() makes of it in the browser's timezone.
-function fmtDate(date: string): string {
+function fmtDate(date: string, locale: Locale): string {
   if (!date) return "—";
-  return formatCalendarDate(date);
+  return formatCalendarDate(date, undefined, locale);
 }
 
 // The deadline input is a wall-clock time at the venue, so it is echoed back
 // verbatim and labelled with the zone it belongs to.
-function fmtDateTime(local: string, timeZone: string): string {
+function fmtDateTime(local: string, timeZone: string, locale: Locale): string {
   if (!local) return "—";
   const [date, time = ""] = local.split("T");
-  return `${formatCalendarDate(date)}${time ? `, ${time}` : ""} (${timeZoneAbbreviation(timeZone)})`;
+  return `${formatCalendarDate(date, undefined, locale)}${time ? `, ${time}` : ""} (${timeZoneAbbreviation(timeZone)})`;
 }
 
-function tierSubLabel(tier: FeeTier): string {
+function tierSubLabel(
+  tier: FeeTier,
+  t: ReturnType<typeof useTranslations<"Wizard.review">>,
+  locale: Locale,
+): string {
   switch (tier.type) {
     case "early_bird":
-      return tier.validUntil ? `until ${fmtDate(tier.validUntil)}` : "";
+      return tier.validUntil
+        ? t("until", { date: fmtDate(tier.validUntil, locale) })
+        : "";
     case "titled_players":
       return tier.titles.length > 0 ? tier.titles.join(", ") : "";
     case "rating_based":
@@ -48,7 +55,7 @@ function tierSubLabel(tier: FeeTier): string {
       return "";
     case "age_based":
       if (tier.ageFrom !== "" && tier.ageTo !== "") {
-        return `${tier.ageFrom}–${tier.ageTo} yrs`;
+        return t("ageYears", { from: tier.ageFrom, to: tier.ageTo });
       }
       return "";
   }
@@ -65,6 +72,7 @@ function SectionCard({
   children: React.ReactNode;
   last?: boolean;
 }) {
+  const t = useTranslations("Wizard.review");
   return (
     <div
       className={`border-border bg-bg-base rounded-lg border p-5 ${last ? "" : "mb-4"}`}
@@ -78,7 +86,7 @@ function SectionCard({
           className="font-lato border-border text-text-muted hover:border-gold-muted hover:text-text-primary cursor-pointer rounded-md border bg-transparent px-3 py-1 text-xs transition duration-200"
           onClick={onEdit}
         >
-          Edit
+          {t("edit")}
         </button>
       </div>
       {children}
@@ -116,6 +124,12 @@ export default function ReviewStep() {
     goToStep,
     commission,
   } = useTournamentWizard();
+  const t = useTranslations("Wizard.review");
+  const tWizard = useTranslations("Wizard");
+  const tChess = useTranslations("Chess");
+  const locale = useLocale() as Locale;
+  const formatLabel = useFormatLabel();
+  const describeTerms = useCommissionTerms();
 
   // ── Basic Info ────────────────────────────────────────────
 
@@ -128,41 +142,52 @@ export default function ReviewStep() {
   } (${timeZoneAbbreviation(timeZone)})`;
 
   const basicRows: [string, React.ReactNode][] = [
-    ["Name", basicInfoData.name || "—"],
+    [t("rows.name"), basicInfoData.name || "—"],
     ...(basicInfoData.description
-      ? ([["Description", basicInfoData.description]] as [
+      ? ([[t("rows.description"), basicInfoData.description]] as [
           string,
           React.ReactNode,
         ][])
       : []),
-    ["Venue", basicInfoData.venueName || "—"],
-    ["State", basicInfoData.venueState || "—"],
-    ["Address", basicInfoData.venueAddress || "—"],
-    ["Timezone", timeZoneLabel],
+    [t("rows.venue"), basicInfoData.venueName || "—"],
+    [t("rows.state"), basicInfoData.venueState || "—"],
+    [t("rows.address"), basicInfoData.venueAddress || "—"],
+    [t("rows.timezone"), timeZoneLabel],
   ];
 
   // ── Format & Schedule ─────────────────────────────────────
 
+  const systemKey = (
+    {
+      Swiss: "swiss",
+      "Round Robin": "roundRobin",
+      Knockout: "knockout",
+    } as const
+  )[formatData.system as "Swiss" | "Round Robin" | "Knockout"];
   const formatSummary = [
-    formatData.formatType,
-    formatData.system,
-    formatData.rounds ? `${formatData.rounds} rounds` : "",
+    formatData.formatType ? formatLabel(formatData.formatType) : "",
+    systemKey ? tChess(`systems.${systemKey}`) : formatData.system,
+    formatData.rounds
+      ? tChess("rounds", { count: Number(formatData.rounds) })
+      : "",
   ]
     .filter(Boolean)
     .join(" · ");
 
   const timeControl = (() => {
     const parts: string[] = [];
-    if (formatData.baseTime !== "") parts.push(`${formatData.baseTime} min`);
+    if (formatData.baseTime !== "")
+      parts.push(t("baseMinutes", { minutes: formatData.baseTime }));
     if (formatData.increment)
-      parts.push(`${formatData.increment} sec increment`);
-    if (formatData.delay) parts.push(`${formatData.delay} sec delay`);
+      parts.push(t("incrementSeconds", { seconds: formatData.increment }));
+    if (formatData.delay)
+      parts.push(t("delaySeconds", { seconds: formatData.delay }));
     return parts.join(" + ") || "—";
   })();
 
   const dates = (() => {
-    const start = fmtDate(formatData.startDate);
-    const end = fmtDate(formatData.endDate);
+    const start = fmtDate(formatData.startDate, locale);
+    const end = fmtDate(formatData.endDate, locale);
     if (!formatData.startDate) return "—";
     if (formatData.startDate === formatData.endDate || !formatData.endDate)
       return start;
@@ -171,33 +196,39 @@ export default function ReviewStep() {
 
   const ratingLabels =
     [
-      formatData.fideRated ? "FIDE Rated" : null,
-      formatData.mcfRated ? "MCF Rated" : null,
+      formatData.fideRated ? tChess("fideRated") : null,
+      formatData.mcfRated ? tChess("mcfRated") : null,
     ]
       .filter(Boolean)
-      .join(", ") || "Unrated";
+      .join(", ") || tChess("unrated");
 
   const restrictionsSummary =
     formatData.restrictions.length > 0
       ? formatData.restrictions
-          .map((r) => `${RESTRICTION_LABELS[r.kind]} ${r.value}`)
+          .map((r) => `${tWizard(`restrictionKinds.${r.kind}`)} ${r.value}`)
           .join(", ")
       : null;
 
   const formatRows: [string, React.ReactNode][] = [
-    ["Format", formatSummary || "—"],
-    ["Time Control", timeControl],
-    ["Dates", dates],
-    ["Deadline", fmtDateTime(formatData.registrationDeadline, timeZone)],
+    [t("rows.format"), formatSummary || "—"],
+    [t("rows.timeControl"), timeControl],
+    [t("rows.dates"), dates],
     [
-      "Capacity",
+      t("rows.deadline"),
+      fmtDateTime(formatData.registrationDeadline, timeZone, locale),
+    ],
+    [
+      t("rows.capacity"),
       formatData.maxParticipants
-        ? `${formatData.maxParticipants} players`
+        ? t("players", { count: Number(formatData.maxParticipants) })
         : "—",
     ],
-    ["Rating", ratingLabels],
+    [t("rows.rating"), ratingLabels],
     ...(restrictionsSummary
-      ? ([["Restrictions", restrictionsSummary]] as [string, React.ReactNode][])
+      ? ([[t("rows.restrictions"), restrictionsSummary]] as [
+          string,
+          React.ReactNode,
+        ][])
       : []),
   ];
 
@@ -205,12 +236,17 @@ export default function ReviewStep() {
 
   const stdFee = Number(feesData.standardFee) || 0;
   const allTiers = [
-    { id: "standard", label: "Standard", subLabel: "", organiserFee: stdFee },
-    ...feesData.tiers.map((t) => ({
-      id: t.type,
-      label: TIER_LABELS[t.type],
-      subLabel: tierSubLabel(t),
-      organiserFee: Number(t.amount) || 0,
+    {
+      id: "standard",
+      label: tChess("standardFee"),
+      subLabel: "",
+      organiserFee: stdFee,
+    },
+    ...feesData.tiers.map((tier) => ({
+      id: tier.type,
+      label: tWizard(`tierTypes.${tier.type}`),
+      subLabel: tierSubLabel(tier, t, locale),
+      organiserFee: Number(tier.amount) || 0,
     })),
   ];
 
@@ -222,24 +258,22 @@ export default function ReviewStep() {
   return (
     <div>
       <h2 className="font-cinzel text-text-primary mb-1 text-lg font-bold tracking-wide">
-        Review &amp; Publish
+        {t("heading")}
       </h2>
-      <p className="font-lato text-text-muted mb-6 text-sm">
-        Review your tournament details before publishing or saving as a draft.
-      </p>
+      <p className="font-lato text-text-muted mb-6 text-sm">{t("intro")}</p>
 
       {/* Basic Information */}
-      <SectionCard title="Basic Information" onEdit={() => goToStep(0)}>
+      <SectionCard title={t("basicInfo")} onEdit={() => goToStep(0)}>
         <InfoGrid rows={basicRows} />
       </SectionCard>
 
       {/* Format & Schedule */}
-      <SectionCard title="Format &amp; Schedule" onEdit={() => goToStep(1)}>
+      <SectionCard title={t("formatSchedule")} onEdit={() => goToStep(1)}>
         <InfoGrid rows={formatRows} />
       </SectionCard>
 
       {/* Entry Fees */}
-      <SectionCard title="Entry Fees" onEdit={() => goToStep(2)}>
+      <SectionCard title={t("entryFees")} onEdit={() => goToStep(2)}>
         <div
           className="font-lato text-text-muted text-sm"
           style={{
@@ -251,13 +285,13 @@ export default function ReviewStep() {
         >
           {/* Header row */}
           <span className="text-text-disabled text-xs font-semibold tracking-wide uppercase">
-            Tier
+            {t("tier")}
           </span>
           <span className="text-text-disabled text-right text-xs font-semibold tracking-wide uppercase">
-            Player Pays
+            {t("playerPays")}
           </span>
           <span className="text-text-disabled text-right text-xs font-semibold tracking-wide uppercase">
-            You Receive
+            {t("youReceive")}
           </span>
 
           {/* Data rows */}
@@ -275,7 +309,7 @@ export default function ReviewStep() {
                   )}
                 </span>
                 <span className="text-right font-mono tabular-nums">
-                  {isFree ? "Free" : fmtRM(tier.organiserFee)}
+                  {isFree ? tWizard("fees.free") : fmtRM(tier.organiserFee)}
                 </span>
                 <span
                   className={`text-right font-mono font-semibold tabular-nums ${isFree ? "text-text-muted" : "text-gold-bright"}`}
@@ -293,8 +327,8 @@ export default function ReviewStep() {
         <div className="font-lato text-text-disabled mt-2 text-xs">
           <p>
             {commission
-              ? `MY Chess Tour deducts its platform commission of ${formatRate(commission.rate)} from each entry fee. Players pay the fee you set.`
-              : "MY Chess Tour deducts its platform commission from each entry fee. Players pay the fee you set."}
+              ? t("commissionRate", { rate: formatRate(commission.rate) })
+              : t("commission")}
           </p>
           {commission &&
             describeTerms(commission).map((line) => <p key={line}>{line}</p>)}
@@ -302,17 +336,17 @@ export default function ReviewStep() {
       </SectionCard>
 
       {/* Prizes */}
-      <SectionCard title="Prizes" onEdit={() => goToStep(3)}>
+      <SectionCard title={t("prizes")} onEdit={() => goToStep(3)}>
         <div className="font-lato text-text-muted text-sm">
           {!hasCategories && !hasSpecialPrizes && (
-            <p className="text-text-disabled">No prizes defined.</p>
+            <p className="text-text-disabled">{t("noPrizes")}</p>
           )}
 
           {hasCategories &&
             prizesData.categories.map((cat, catIdx) => (
               <div key={cat.id} className={catIdx > 0 ? "mt-4" : ""}>
                 <p className="text-text-disabled mb-1 text-xs font-semibold tracking-widest uppercase">
-                  {cat.name || "Unnamed Category"}
+                  {cat.name || t("unnamedCategory")}
                 </p>
                 {cat.prizes.map((row) => (
                   <div key={row.id} className="flex justify-between py-0.5">
@@ -328,7 +362,7 @@ export default function ReviewStep() {
           {hasSpecialPrizes && (
             <div className={hasCategories ? "mt-4" : ""}>
               <p className="text-text-disabled mb-1 text-xs font-semibold tracking-widest uppercase">
-                Special
+                {t("special")}
               </p>
               {prizesData.specialPrizes.map((sp) => (
                 <div key={sp.id} className="flex justify-between py-0.5">
@@ -344,13 +378,17 @@ export default function ReviewStep() {
       </SectionCard>
 
       {/* Payout */}
-      <SectionCard title="Payout Recipient" onEdit={() => goToStep(4)} last>
+      <SectionCard
+        title={t("payoutRecipient")}
+        onEdit={() => goToStep(4)}
+        last
+      >
         <p className="font-lato text-text-muted text-sm">
           {payoutData.beneficiaryOrgId
-            ? `${payoutData.beneficiaryOrgName || "Nominated organization"} (${
-                payoutData.accepted ? "accepted" : "must accept before anything changes"
-              })`
-            : "Your organization"}
+            ? t(payoutData.accepted ? "nominatedAccepted" : "nominatedPending", {
+                name: payoutData.beneficiaryOrgName || t("nominatedOrg"),
+              })
+            : t("yourOrg")}
         </p>
       </SectionCard>
     </div>

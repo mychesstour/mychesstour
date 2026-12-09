@@ -2,6 +2,8 @@
 
 import { useRouter } from "@/i18n/navigation";
 import { useState, useTransition } from "react";
+import { useLocale, useTranslations } from "next-intl";
+import type { Locale } from "@/i18n/locales";
 import { getTournamentDateState } from "@/app/[locale]/tournaments/utils";
 import {
   formatInstantDate,
@@ -58,6 +60,7 @@ async function errorLinesFrom(res: Response, fallback: string) {
 // saves the organizer a trip through the wizard when the draft is already
 // complete; when it isn't, the publish route's validation says what's missing.
 function DraftActions({ orgId, tournamentId }: Props) {
+  const t = useTranslations("OrgActions");
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [confirmPublish, setConfirmPublish] = useState(false);
@@ -75,7 +78,7 @@ function DraftActions({ orgId, tournamentId }: Props) {
       );
       if (!res.ok) {
         setIncomplete(res.status === 422);
-        setErrors(await errorLinesFrom(res, "Failed to publish tournament."));
+        setErrors(await errorLinesFrom(res, t("publishFailed")));
         setConfirmPublish(false);
         return;
       }
@@ -87,20 +90,17 @@ function DraftActions({ orgId, tournamentId }: Props) {
   return (
     <div className="mt-10">
       <h2 className="font-cinzel text-text-primary mb-3 text-base font-bold tracking-wide">
-        Tournament Actions
+        {t("heading")}
       </h2>
 
       <div className="border-border flex flex-col gap-4 rounded-lg border px-5 py-5">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div className="max-w-md">
             <h3 className="font-lato text-text-primary text-sm font-semibold">
-              Publish this tournament
+              {t("publishTitle")}
             </h3>
             <p className="font-lato text-text-muted mt-1 text-sm">
-              This tournament is a draft and is not visible to players.
-              Publishing lists it publicly and opens registration. If MY Chess
-              Tour distributes its prizes, each sponsor is emailed a payment
-              link, and it is listed once they have all paid.
+              {t("publishBody")}
             </p>
           </div>
 
@@ -118,7 +118,7 @@ function DraftActions({ orgId, tournamentId }: Props) {
                   "linear-gradient(135deg, var(--color-gold-bright), var(--color-gold-deep))",
               }}
             >
-              Publish
+              {t("publish")}
             </button>
           )}
         </div>
@@ -126,8 +126,9 @@ function DraftActions({ orgId, tournamentId }: Props) {
         {confirmPublish && (
           <div className="bg-warning/10 border-warning/20 rounded-lg border p-4">
             <p className="font-lato text-text-primary text-sm">
-              Publish now? Players will be able to find and register for this
-              tournament, and <strong>it cannot be returned to a draft</strong>.
+              {t.rich("publishConfirm", {
+                strong: (chunks) => <strong>{chunks}</strong>,
+              })}
             </p>
             <div className="mt-3 flex justify-end gap-2">
               <button
@@ -136,7 +137,7 @@ function DraftActions({ orgId, tournamentId }: Props) {
                 disabled={isPending}
                 className="font-lato bg-bg-raised border-border text-text-primary hover:border-gold-dim rounded-md border px-4 py-2 text-sm font-semibold transition-colors disabled:opacity-50"
               >
-                Not Yet
+                {t("notYet")}
               </button>
               <button
                 type="button"
@@ -144,7 +145,7 @@ function DraftActions({ orgId, tournamentId }: Props) {
                 disabled={isPending}
                 className="font-lato bg-success/15 text-success border-success/30 hover:bg-success/25 rounded-md border px-4 py-2 text-sm font-semibold transition-colors disabled:opacity-50"
               >
-                {isPending ? "Publishing…" : "Yes, Publish"}
+                {isPending ? t("publishing") : t("yesPublish")}
               </button>
             </div>
           </div>
@@ -153,9 +154,7 @@ function DraftActions({ orgId, tournamentId }: Props) {
         {errors.length > 0 && (
           <div role="alert" className="font-lato text-danger text-xs">
             <p className="font-semibold">
-              {incomplete
-                ? "This draft isn’t ready to publish yet:"
-                : "Couldn’t publish this tournament:"}
+              {incomplete ? t("notReady") : t("couldNotPublish")}
             </p>
             <ul className="mt-1 list-disc pl-5">
               {errors.map((e) => (
@@ -163,9 +162,7 @@ function DraftActions({ orgId, tournamentId }: Props) {
               ))}
             </ul>
             {incomplete && (
-              <p className="text-text-muted mt-2">
-                Use Edit Tournament to fill in what&rsquo;s missing.
-              </p>
+              <p className="text-text-muted mt-2">{t("useEdit")}</p>
             )}
           </div>
         )}
@@ -185,6 +182,8 @@ function PublishedActions({
   registrationDeadline,
   cancellationPending,
 }: Props) {
+  const t = useTranslations("OrgActions");
+  const locale = useLocale() as Locale;
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [confirmClose, setConfirmClose] = useState(false);
@@ -214,7 +213,7 @@ function PublishedActions({
       const res = await fetch(`${base}/close-registration`, { method: "POST" });
       if (!res.ok) {
         const json = await res.json().catch(() => ({}));
-        setError(json.error?.message ?? "Failed to close registration.");
+        setError(json.error?.message ?? t("closeFailed"));
         return;
       }
       setConfirmClose(false);
@@ -224,7 +223,7 @@ function PublishedActions({
 
   function requestCancellation() {
     if (!cancelReason.trim()) {
-      setError("Please provide a reason for cancelling.");
+      setError(t("reasonRequired"));
       return;
     }
     setError(null);
@@ -236,9 +235,7 @@ function PublishedActions({
       });
       if (!res.ok) {
         const json = await res.json().catch(() => ({}));
-        setError(
-          json.error?.message ?? "Failed to submit cancellation request.",
-        );
+        setError(json.error?.message ?? t("cancelFailed"));
         return;
       }
       setShowCancelForm(false);
@@ -250,7 +247,7 @@ function PublishedActions({
   return (
     <div className="mt-10">
       <h2 className="font-cinzel text-text-primary mb-3 text-base font-bold tracking-wide">
-        Tournament Actions
+        {t("heading")}
       </h2>
 
       <div className="border-danger/25 flex flex-col gap-6 rounded-lg border px-5 py-5">
@@ -260,14 +257,22 @@ function PublishedActions({
             <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
               <div className="max-w-md">
                 <h3 className="font-lato text-text-primary text-sm font-semibold">
-                  Close registration early
+                  {t("closeTitle")}
                 </h3>
                 <p className="font-lato text-text-muted mt-1 text-sm">
                   {closedEarly && registrationClosedAt
-                    ? `Registration was closed early on ${formatInstantDate(registrationClosedAt, timeZone)}.`
+                    ? t("closedEarly", {
+                        date: formatInstantDate(
+                          registrationClosedAt,
+                          timeZone,
+                          {
+                            locale,
+                          },
+                        ),
+                      })
                     : registrationClosed
-                      ? "Registration has already closed at its deadline."
-                      : "Stop accepting new registrations before the deadline. This cannot be undone — registration cannot be re-opened."}
+                      ? t("closedAtDeadline")
+                      : t("closeBody")}
                 </p>
               </div>
 
@@ -281,7 +286,7 @@ function PublishedActions({
                   disabled={isPending}
                   className="font-lato bg-bg-raised border-border text-text-primary hover:border-gold-dim shrink-0 rounded-md border px-4 py-2 text-sm font-semibold transition-colors disabled:opacity-50"
                 >
-                  Close Registration
+                  {t("closeRegistration")}
                 </button>
               )}
             </div>
@@ -289,8 +294,9 @@ function PublishedActions({
             {confirmClose && !registrationClosed && (
               <div className="bg-warning/10 border-warning/20 rounded-lg border p-4">
                 <p className="font-lato text-text-primary text-sm">
-                  Close registration now? Players will no longer be able to
-                  register, and <strong>this cannot be reversed</strong>.
+                  {t.rich("closeConfirm", {
+                    strong: (chunks) => <strong>{chunks}</strong>,
+                  })}
                 </p>
                 <div className="mt-3 flex justify-end gap-2">
                   <button
@@ -302,7 +308,7 @@ function PublishedActions({
                     disabled={isPending}
                     className="font-lato bg-bg-raised border-border text-text-primary hover:border-gold-dim rounded-md border px-4 py-2 text-sm font-semibold transition-colors disabled:opacity-50"
                   >
-                    Keep Open
+                    {t("keepOpen")}
                   </button>
                   <button
                     type="button"
@@ -310,7 +316,7 @@ function PublishedActions({
                     disabled={isPending}
                     className="font-lato bg-warning/20 text-warning border-warning/30 hover:bg-warning/30 rounded-md border px-4 py-2 text-sm font-semibold transition-colors disabled:opacity-50"
                   >
-                    {isPending ? "Closing…" : "Yes, Close Registration"}
+                    {isPending ? t("closing") : t("yesClose")}
                   </button>
                 </div>
               </div>
@@ -324,14 +330,14 @@ function PublishedActions({
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div className="max-w-md">
             <h3 className="font-lato text-text-primary text-sm font-semibold">
-              Cancel this tournament
+              {t("cancelTitle")}
             </h3>
             <p className="font-lato text-text-muted mt-1 text-sm">
               {cancellationPending
-                ? "A cancellation request has been submitted and is awaiting platform-admin approval."
+                ? t("cancelPendingBody")
                 : !cancellable
-                  ? "This tournament has already started or finished and can no longer be cancelled."
-                  : "Request to cancel this tournament. A platform admin must approve it; once approved the tournament is cancelled and refunds are initiated for registered players."}
+                  ? t("notCancellable")
+                  : t("cancelBody")}
             </p>
           </div>
 
@@ -345,7 +351,7 @@ function PublishedActions({
               disabled={isPending}
               className="font-lato bg-danger/10 text-danger border-danger/20 hover:bg-danger/20 shrink-0 rounded-md border px-4 py-2 text-sm font-semibold transition-colors disabled:opacity-50"
             >
-              Request Cancellation
+              {t("requestCancellation")}
             </button>
           )}
         </div>
@@ -353,7 +359,7 @@ function PublishedActions({
         {cancellationPending && (
           <div className="bg-warning/10 border-warning/20 rounded-lg border px-4 py-3">
             <p className="font-lato text-warning text-sm font-semibold">
-              Cancellation pending admin approval
+              {t("cancelPending")}
             </p>
           </div>
         )}
@@ -361,17 +367,15 @@ function PublishedActions({
         {showCancelForm && !cancellationPending && (
           <div className="bg-danger/10 border-danger/20 rounded-lg border p-4">
             <p className="font-lato text-text-primary mb-1 text-sm font-semibold">
-              Reason for cancellation
+              {t("reason")}
             </p>
             <p className="font-lato text-text-muted mb-3 text-xs">
-              This request goes to platform admins for approval. Once approved,
-              the tournament is cancelled and refunds are initiated for
-              registered players.
+              {t("reasonHint")}
             </p>
             <textarea
               value={cancelReason}
               onChange={(e) => setCancelReason(e.target.value)}
-              placeholder="e.g. Venue is no longer available for the scheduled dates."
+              placeholder={t("reasonPlaceholder")}
               rows={3}
               className="font-lato bg-bg-base border-border text-text-primary placeholder:text-text-muted focus:border-danger mb-3 w-full resize-y rounded-lg border px-3 py-2 text-sm focus:outline-none"
             />
@@ -386,7 +390,7 @@ function PublishedActions({
                 disabled={isPending}
                 className="font-lato bg-bg-base border-border text-text-primary hover:border-gold-dim rounded-md border px-4 py-2 text-sm font-semibold transition-colors disabled:opacity-50"
               >
-                Never Mind
+                {t("neverMind")}
               </button>
               <button
                 type="button"
@@ -394,7 +398,7 @@ function PublishedActions({
                 disabled={isPending}
                 className="font-lato bg-danger hover:bg-danger/80 rounded-md px-4 py-2 text-sm font-semibold text-white transition-colors disabled:opacity-50"
               >
-                {isPending ? "Submitting…" : "Submit Cancellation Request"}
+                {isPending ? t("submitting") : t("submitCancellation")}
               </button>
             </div>
           </div>

@@ -1,6 +1,7 @@
 import { redirect, notFound } from "next/navigation";
 import { localePath } from "@/i18n/server";
 import type { Metadata } from "next";
+import { getTranslations } from "next-intl/server";
 import NavBar from "@/components/NavBar";
 import { GET as getOrgDashboard } from "@/app/api/v1/organizations/[orgId]/dashboard/route";
 import { callRoute } from "@/lib/http/call-route";
@@ -9,10 +10,10 @@ import { loadCommissionTerms } from "@/services/commission/schedule";
 import { TournamentWizardProvider } from "./_components/TournamentWizardContext";
 import WizardShell from "./_components/WizardShell";
 
-export const metadata: Metadata = {
-  title: "Create Tournament",
-  description: "Create a new chess tournament for your organization.",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("Wizard");
+  return { title: t("createMetaTitle"), description: t("createMetaDescription") };
+}
 
 interface OrgData {
   organization: { id: string; name: string; approval_status: string };

@@ -1,5 +1,6 @@
 "use client";
 
+import { useLocale, useTranslations } from "next-intl";
 import { useRouter } from "@/i18n/navigation";
 import { useId, useState, useTransition } from "react";
 import { EARLY_PAYOUT_MAX_PCT, MIN_PAYOUT_CENTS } from "@/services/payouts/constants";
@@ -30,6 +31,8 @@ export default function EarlyPayoutRequest({
   canRequest: boolean;
 }) {
   const router = useRouter();
+  const t = useTranslations("OrgPayouts.earlyRequest");
+  const locale = useLocale();
   const ids = useId();
   const [isPending, startTransition] = useTransition();
   const [open, setOpen] = useState(false);
@@ -43,11 +46,13 @@ export default function EarlyPayoutRequest({
   let amountError: string | null = null;
   if (cents !== null) {
     if (!Number.isSafeInteger(cents) || cents <= 0) {
-      amountError = "Enter an amount in ringgit, e.g. 500.00.";
+      amountError = t("amountInvalid");
     } else if (cents > capCents) {
-      amountError = `That is more than the ${formatRinggit(capCents)} that can be paid early.`;
+      amountError = t("overCap", { cap: formatRinggit(capCents, locale) });
     } else if (cents < MIN_PAYOUT_CENTS) {
-      amountError = `The minimum payout is ${formatRinggit(MIN_PAYOUT_CENTS)}.`;
+      amountError = t("belowMinimum", {
+        min: formatRinggit(MIN_PAYOUT_CENTS, locale),
+      });
     }
   }
   const canSubmit =
@@ -68,15 +73,13 @@ export default function EarlyPayoutRequest({
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setError(json.error?.message ?? "Failed to request the early payout.");
+        setError(json.error?.message ?? t("failed"));
         return;
       }
       setOpen(false);
       setAmount("");
       setReason("");
-      setMessage(
-        "Requested. A platform admin will review it, and you'll get an email with the decision.",
-      );
+      setMessage(t("requested"));
       router.refresh();
     });
   }
@@ -85,14 +88,15 @@ export default function EarlyPayoutRequest({
     <div className="border-border flex flex-col gap-2 border-t pt-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="font-lato text-text-secondary text-xs">
-          Early payout · {requestsUsed} of 2 used
-          {blocked === null && (
-            <>
-              {" "}
-              · up to{" "}
-              <strong className="text-text-primary">{formatRinggit(capCents)}</strong> now
-            </>
-          )}
+          {blocked === null
+            ? t.rich("upTo", {
+                used: requestsUsed,
+                cap: formatRinggit(capCents, locale),
+                strong: (chunks) => (
+                  <strong className="text-text-primary">{chunks}</strong>
+                ),
+              })
+            : t("used", { used: requestsUsed })}
         </p>
         {canRequest && blocked === null && !open && (
           <button
@@ -103,7 +107,7 @@ export default function EarlyPayoutRequest({
             }}
             className="font-lato text-gold-bright text-xs font-semibold hover:underline"
           >
-            Request early payout
+            {t("request")}
           </button>
         )}
       </div>
@@ -113,19 +117,17 @@ export default function EarlyPayoutRequest({
       )}
       {blocked === null && !canRequest && (
         <p className="font-lato text-text-muted text-xs">
-          An organization owner can request it.
+          {t("ownerOnly")}
         </p>
       )}
 
       {open && (
         <div className="flex flex-col gap-2">
           <p className="font-lato text-text-muted text-xs">
-            Up to {EARLY_PAYOUT_MAX_PCT}% of net revenue can be paid before the
-            tournament ends, twice at most. A platform admin reviews each
-            request. The rest is paid automatically after the tournament.
+            {t("explain", { pct: EARLY_PAYOUT_MAX_PCT })}
           </p>
           <label htmlFor={`${ids}-amount`} className="font-lato text-text-secondary text-xs">
-            Amount (RM)
+            {t("amount")}
           </label>
           <input
             id={`${ids}-amount`}
@@ -147,7 +149,7 @@ export default function EarlyPayoutRequest({
             </p>
           )}
           <label htmlFor={`${ids}-reason`} className="font-lato text-text-secondary text-xs">
-            What is it for?
+            {t("whatFor")}
           </label>
           <textarea
             id={`${ids}-reason`}
@@ -155,7 +157,7 @@ export default function EarlyPayoutRequest({
             onChange={(e) => setReason(e.target.value)}
             maxLength={MAX_REASON_LENGTH}
             rows={2}
-            placeholder="e.g. Venue deposit due before the event"
+            placeholder={t("reasonPlaceholder")}
             className="font-lato bg-bg-base border-border text-text-primary placeholder:text-text-muted focus:border-gold-bright resize-vertical rounded-lg border px-3 py-2 text-sm focus:outline-none"
           />
           {error && (
@@ -173,7 +175,7 @@ export default function EarlyPayoutRequest({
               disabled={isPending}
               className="font-lato bg-bg-raised border-border text-text-primary hover:border-gold-dim rounded-md border px-4 py-2 text-xs font-semibold transition-colors disabled:opacity-50"
             >
-              Cancel
+              {t("cancel")}
             </button>
             <button
               type="button"
@@ -181,7 +183,7 @@ export default function EarlyPayoutRequest({
               disabled={!canSubmit}
               className="btn-primary rounded-md text-xs disabled:opacity-50"
             >
-              {isPending ? "Requesting…" : "Send request"}
+              {isPending ? t("requesting") : t("send")}
             </button>
           </div>
         </div>

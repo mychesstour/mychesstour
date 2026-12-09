@@ -1,6 +1,3 @@
-import { formatRate } from "./rate";
-import { formatInstantDate } from "@/lib/tournaments/datetime";
-
 export interface CommissionTerms {
   rate: number;
   fixed: boolean;
@@ -23,29 +20,4 @@ export function currentTerms(
 
 export function fixedTerms(rate: number | string): CommissionTerms {
   return { rate: Number(rate), fixed: true, next: null };
-}
-
-export function describeTerms(terms: CommissionTerms): string[] {
-  const rate = formatRate(terms.rate);
-  if (terms.fixed) {
-    return [
-      `This tournament's rate was fixed at ${rate} when it was published.`,
-    ];
-  }
-  const lines = [
-    "The rate is fixed when you publish. Tournaments already published keep theirs.",
-  ];
-  if (terms.next) {
-    const from = formatInstantDate(
-      terms.next.effectiveAt,
-      "Asia/Kuala_Lumpur",
-      {
-        withZone: false,
-      },
-    );
-    lines.unshift(
-      `${rate} now. ${formatRate(terms.next.rate)} for tournaments published from ${from}.`,
-    );
-  }
-  return lines;
 }

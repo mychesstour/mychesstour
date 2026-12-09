@@ -1,6 +1,7 @@
 import { redirect, notFound } from "next/navigation";
 import { localePath } from "@/i18n/server";
 import type { Metadata } from "next";
+import { getTranslations } from "next-intl/server";
 import NavBar from "@/components/NavBar";
 import { getAuthClaims } from "@/services/supabase/permission";
 import { GET as listMembers } from "@/app/api/v1/organizations/[orgId]/members/route";
@@ -11,10 +12,10 @@ import MembersClient, {
   type PendingInvitation,
 } from "./_components/MembersClient";
 
-export const metadata: Metadata = {
-  title: "Organization Members",
-  description: "View and manage your organization's members.",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("OrgMembers");
+  return { title: t("metaTitle"), description: t("metaDescription") };
+}
 
 interface Member {
   user_id: string;
@@ -53,7 +54,7 @@ async function fetchMembers(orgId: string): Promise<MembersData | null> {
     const membersJson = await membersRes.json();
     const members: Member[] = membersJson.data ?? [];
 
-    let orgName = "Organization";
+    let orgName = (await getTranslations("OrgMembers"))("fallbackOrgName");
     if (dashboardRes.ok) {
       const dashJson = await dashboardRes.json();
       orgName = dashJson.data?.organization?.name ?? orgName;

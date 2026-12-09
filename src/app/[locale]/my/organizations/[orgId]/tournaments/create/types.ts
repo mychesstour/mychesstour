@@ -26,7 +26,6 @@ type WizardStepId =
 
 export interface WizardStep {
   id: WizardStepId;
-  label: string;
 }
 
 export interface BasicInfoData {
@@ -92,8 +91,8 @@ export interface FormatData {
 /**
  * Tier discriminator, shared by the wizard and the stored JSON. These strings
  * are also what `registrations.fee_tier` records and what checkout matches a
- * registration against, so they are not a display concern — see TIER_LABELS in
- * entryFees.ts for the UI copy.
+ * registration against, so they are not a display concern — see
+ * Wizard.tierTypes in the message catalogues for the UI copy.
  */
 export type TierType =
   | "early_bird"

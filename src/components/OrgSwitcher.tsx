@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { usePathname, useRouter } from "@/i18n/navigation";
 import Image from "next/image";
 import { useState, useTransition } from "react";
@@ -17,7 +18,11 @@ import {
   CommandSeparator,
 } from "@/components/ui/command";
 import { RoleBadge } from "@/components/RoleBadge";
-import { getRoleConfig, type UserOrganization } from "@/lib/auth/roles";
+import {
+  ROLE_CONFIG,
+  type Role,
+  type UserOrganization,
+} from "@/lib/auth/roles";
 import { useAuthStore } from "@/stores/auth-store";
 import { logout } from "@/app/[locale]/auth/logout/_actions/logout";
 import { cn } from "@/lib/utils";
@@ -79,6 +84,9 @@ export default function OrgSwitcher() {
   const user = useAuthStore((s) => s.user);
   const avatarUrl = useAuthStore((s) => s.avatarUrl);
   const organizations = useAuthStore((s) => s.organizations);
+  const t = useTranslations("OrgSwitcher");
+  const tNav = useTranslations("NavBar");
+  const tRole = useTranslations("OrgMembers.roles");
 
   if (!user) return null;
 
@@ -107,7 +115,7 @@ export default function OrgSwitcher() {
       <PopoverTrigger asChild>
         <button
           type="button"
-          aria-label="Switch account or organization"
+          aria-label={t("switch")}
           className={cn(
             "border-border bg-bg-surface hover:border-gold-dim flex max-w-52 cursor-pointer items-center gap-2 rounded-md border px-2 py-1 transition-colors",
             open && "border-gold-dim",
@@ -135,8 +143,12 @@ export default function OrgSwitcher() {
             </span>
             <span className="font-lato text-text-muted truncate text-[0.625rem]">
               {activeOrg
-                ? getRoleConfig(activeOrg.role).label
-                : "Personal account"}
+                ? tRole(
+                    activeOrg.role in ROLE_CONFIG
+                      ? (activeOrg.role as Role)
+                      : "member",
+                  )
+                : t("personal")}
             </span>
           </span>
           <ChevronsUpDown className="text-text-muted ml-auto h-3.5 w-3.5 shrink-0" />
@@ -150,7 +162,7 @@ export default function OrgSwitcher() {
         <Command className="bg-bg-surface">
           <CommandList className="max-h-80">
             <CommandGroup
-              heading="Account"
+              heading={t("account")}
               className="**:[[cmdk-group-heading]]:font-cinzel **:[[cmdk-group-heading]]:text-text-muted **:[[cmdk-group-heading]]:tracking-widest **:[[cmdk-group-heading]]:uppercase"
             >
               <CommandItem
@@ -168,7 +180,7 @@ export default function OrgSwitcher() {
                     {user.fullName}
                   </span>
                   <span className="font-lato text-text-muted text-xs">
-                    Personal account
+                    {t("personal")}
                   </span>
                 </span>
                 {activeOrgId === null && (
@@ -178,7 +190,7 @@ export default function OrgSwitcher() {
             </CommandGroup>
 
             <CommandGroup
-              heading="Organizations"
+              heading={tNav("organizations")}
               className="**:[[cmdk-group-heading]]:font-cinzel **:[[cmdk-group-heading]]:text-text-muted **:[[cmdk-group-heading]]:tracking-widest **:[[cmdk-group-heading]]:uppercase"
             >
               {hasOrgs ? (
@@ -206,7 +218,7 @@ export default function OrgSwitcher() {
                 ))
               ) : (
                 <p className="font-lato text-text-muted px-3 py-2 text-xs">
-                  You don&apos;t manage any organizations yet.
+                  {tNav("noOrganizations")}
                 </p>
               )}
             </CommandGroup>
@@ -220,9 +232,7 @@ export default function OrgSwitcher() {
               className="border-border text-text-primary font-lato hover:text-gold-bright flex w-full cursor-pointer items-center gap-2 border-t px-3 py-2.5 text-left text-sm transition-colors"
             >
               <Plus className="h-4 w-4 shrink-0" />
-              {hasOrgs
-                ? "Create / apply for organization"
-                : "Become an organizer"}
+              {hasOrgs ? t("create") : t("become")}
             </button>
             <button
               type="button"
@@ -230,7 +240,7 @@ export default function OrgSwitcher() {
               className="border-border text-text-primary font-lato hover:text-gold-bright flex w-full cursor-pointer items-center gap-2 border-t px-3 py-2.5 text-left text-sm transition-colors"
             >
               <Settings className="h-4 w-4 shrink-0" />
-              Settings
+              {tNav("settings")}
             </button>
             <button
               type="button"
@@ -238,7 +248,7 @@ export default function OrgSwitcher() {
               className="border-border text-danger font-lato hover:text-danger flex w-full cursor-pointer items-center gap-2 border-t px-3 py-2.5 text-left text-sm transition-colors"
             >
               <LogOut className="h-4 w-4 shrink-0" />
-              Sign Out
+              {tNav("signOut")}
             </button>
           </div>
         </Command>

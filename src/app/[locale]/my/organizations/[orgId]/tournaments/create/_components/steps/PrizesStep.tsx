@@ -1,6 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { useTranslations } from "next-intl";
+import type messages from "@/i18n/messages/en.json";
 import type {
   PrizeCategory,
   PrizeRow,
@@ -12,27 +14,28 @@ import LockedFieldset from "../LockedFieldset";
 import { newRowId } from "../rowId";
 import {
   FUNDER_EMAIL_RE,
-  PRIZE_FUNDING_LABELS,
   PRIZE_FUNDING_SOURCES,
   funderKey,
   type PrizeDistribution,
   type PrizeFundingSource,
 } from "@/lib/tournaments/prize-funding";
 
-type PrizeRowErrors = Partial<{ placement: string; amount: string }>;
+type ErrorKey = keyof (typeof messages)["Wizard"]["prizes"]["errors"];
+
+type PrizeRowErrors = Partial<{ placement: ErrorKey; amount: ErrorKey }>;
 type CategoryErrors = Partial<{
-  name: string;
+  name: ErrorKey;
   prizes: Record<string, PrizeRowErrors>;
 }>;
-type SpecialPrizeErrors = Partial<{ name: string; amount: string }>;
+type SpecialPrizeErrors = Partial<{ name: ErrorKey; amount: ErrorKey }>;
 
 type PrizesErrors = {
   categories: Record<string, CategoryErrors>;
   specialPrizes: Record<string, SpecialPrizeErrors>;
   /** A funder's address that isn't one, keyed by funderKey. */
-  contacts?: Record<string, string>;
+  contacts?: Record<string, ErrorKey>;
   /** Step-level error: special prizes declared with no category to attach to. */
-  structure?: string;
+  structure?: ErrorKey;
 };
 
 const NO_ERRORS: PrizesErrors = { categories: {}, specialPrizes: {} };
@@ -67,14 +70,14 @@ function validate(data: PrizesData): PrizesErrors {
 
   for (const cat of data.categories) {
     const ce: CategoryErrors = {};
-    if (!cat.name.trim()) ce.name = "Category name is required.";
+    if (!cat.name.trim()) ce.name = "categoryNameRequired";
 
     const prizeErrors: Record<string, PrizeRowErrors> = {};
     for (const row of cat.prizes) {
       const re: PrizeRowErrors = {};
-      if (!row.placement.trim()) re.placement = "Placement is required.";
-      if (row.amount === "") re.amount = "Amount is required.";
-      else if (Number(row.amount) < 0) re.amount = "Amount cannot be negative.";
+      if (!row.placement.trim()) re.placement = "placementRequired";
+      if (row.amount === "") re.amount = "amountRequired";
+      else if (Number(row.amount) < 0) re.amount = "amountNegative";
       if (Object.keys(re).length > 0) prizeErrors[row.id] = re;
     }
     if (Object.keys(prizeErrors).length > 0) ce.prizes = prizeErrors;
@@ -83,9 +86,9 @@ function validate(data: PrizesData): PrizesErrors {
 
   for (const sp of data.specialPrizes) {
     const se: SpecialPrizeErrors = {};
-    if (!sp.name.trim()) se.name = "Prize name is required.";
-    if (sp.amount === "") se.amount = "Amount is required.";
-    else if (Number(sp.amount) < 0) se.amount = "Amount cannot be negative.";
+    if (!sp.name.trim()) se.name = "prizeNameRequired";
+    if (sp.amount === "") se.amount = "amountRequired";
+    else if (Number(sp.amount) < 0) se.amount = "amountNegative";
     if (Object.keys(se).length > 0) errors.specialPrizes[sp.id] = se;
   }
 
@@ -96,18 +99,17 @@ function validate(data: PrizesData): PrizesErrors {
     data.specialPrizes.length > 0 &&
     !data.categories.some((cat) => cat.prizes.length > 0)
   ) {
-    errors.structure =
-      "Add at least one prize category with a placing — special prizes cannot be the only prizes you award.";
+    errors.structure = "structure";
   }
 
   // A blank address is left for publish to report (a draft may not have it
   // yet); one that isn't an address is caught here.
   if (data.distribution === "platform") {
-    const contacts: Record<string, string> = {};
+    const contacts: Record<string, ErrorKey> = {};
     for (const f of formFunders(data)) {
       const email = (data.funderEmails?.[f.key] ?? "").trim();
       if (email && !FUNDER_EMAIL_RE.test(email)) {
-        contacts[f.key] = "Enter a valid email address.";
+        contacts[f.key] = "email";
       }
     }
     if (Object.keys(contacts).length > 0) errors.contacts = contacts;
@@ -187,6 +189,7 @@ function PrizeCategoryBlock({
     funderName?: string;
   }) => void;
 }) {
+  const t = useTranslations("Wizard.prizes");
   const prizeErrors = catErrors.prizes ?? {};
 
   return (
@@ -197,12 +200,14 @@ function PrizeCategoryBlock({
             type="text"
             className={`input font-semibold ${showErrors && catErrors.name ? "input-error" : ""}`}
             style={{ width: "200px", maxWidth: "100%" }}
-            placeholder="Category name"
+            placeholder={t("categoryName")}
             value={category.name}
             onChange={(e) => onUpdateName(e.target.value)}
           />
           {showErrors && catErrors.name && (
-            <p className="input-hint error mt-1">{catErrors.name}</p>
+            <p className="input-hint error mt-1">
+              {t(`errors.${catErrors.name}`)}
+            </p>
           )}
         </div>
         <button
@@ -210,7 +215,7 @@ function PrizeCategoryBlock({
           className="font-lato border-border text-text-muted hover:text-danger hover:border-danger-border shrink-0 cursor-pointer rounded-md border bg-transparent px-3 py-1 text-xs transition duration-200"
           onClick={onRemoveCategory}
         >
-          Remove
+          {t("remove")}
         </button>
       </div>
 
@@ -223,14 +228,16 @@ function PrizeCategoryBlock({
                 <input
                   type="text"
                   className={`input w-full ${showErrors && re.placement ? "input-error" : ""}`}
-                  placeholder="Placement (e.g. 1st Place)"
+                  placeholder={t("placement")}
                   value={row.placement}
                   onChange={(e) =>
                     onUpdatePrize(row.id, { placement: e.target.value })
                   }
                 />
                 {showErrors && re.placement && (
-                  <p className="input-hint error mt-0.5">{re.placement}</p>
+                  <p className="input-hint error mt-0.5">
+                    {t(`errors.${re.placement}`)}
+                  </p>
                 )}
               </div>
               <div style={{ width: "130px", flexShrink: 0 }}>
@@ -253,19 +260,21 @@ function PrizeCategoryBlock({
                   />
                 </div>
                 {showErrors && re.amount && (
-                  <p className="input-hint error mt-0.5">{re.amount}</p>
+                  <p className="input-hint error mt-0.5">
+                    {t(`errors.${re.amount}`)}
+                  </p>
                 )}
               </div>
               <RemoveButton
                 onClick={() => onRemovePrize(row.id)}
-                label="Remove prize row"
+                label={t("removePrizeRow")}
               />
             </div>
           );
         })}
       </div>
 
-      <AddRowButton onClick={onAddPrize}>+ Add Prize</AddRowButton>
+      <AddRowButton onClick={onAddPrize}>{t("addPrize")}</AddRowButton>
 
       <PrizeFundingFields
         idPrefix={`cat-${category.id}`}
@@ -294,11 +303,12 @@ function PrizeFundingFields({
     funderName?: string;
   }) => void;
 }) {
+  const t = useTranslations("Wizard.prizes");
   return (
     <div className="border-border mt-3 grid grid-cols-1 gap-2 border-t pt-3 sm:grid-cols-2">
       <div>
         <label className="input-label" htmlFor={`${idPrefix}-source`}>
-          Prize funded by
+          {t("fundedBy")}
         </label>
         <select
           id={`${idPrefix}-source`}
@@ -310,23 +320,23 @@ function PrizeFundingFields({
             })
           }
         >
-          <option value="">Select source…</option>
+          <option value="">{t("selectSource")}</option>
           {PRIZE_FUNDING_SOURCES.map((s) => (
             <option key={s} value={s}>
-              {PRIZE_FUNDING_LABELS[s]}
+              {t(`sources.${s}`)}
             </option>
           ))}
         </select>
       </div>
       <div>
         <label className="input-label" htmlFor={`${idPrefix}-funder`}>
-          Funder name
+          {t("funderName")}
         </label>
         <input
           id={`${idPrefix}-funder`}
           type="text"
           className="input w-full"
-          placeholder="e.g. ACME Sdn Bhd"
+          placeholder={t("funderPlaceholder")}
           value={funderName}
           onChange={(e) => onChange({ funderName: e.target.value })}
         />
@@ -346,29 +356,26 @@ function FunderContactsFields({
 }: {
   funders: { key: string; name: string }[];
   emails: Record<string, string>;
-  errors: Record<string, string>;
+  errors: Record<string, ErrorKey>;
   onChange: (key: string, email: string) => void;
 }) {
+  const t = useTranslations("Wizard.prizes");
   return (
     <div className="mt-4">
       <h3 className="font-cinzel text-gold-muted mb-2 text-xs font-bold tracking-widest uppercase">
-        Sponsor Payment Links
+        {t("sponsorLinks")}
       </h3>
       <p className="font-lato text-text-muted mb-3 text-xs">
-        When you publish, each funder is emailed a payment link for their share.
-        Your tournament stays hidden from players until every share is paid.
-        These addresses are never shown publicly.
+        {t("sponsorLinksHint")}
       </p>
       {funders.length === 0 ? (
-        <p className="font-lato text-text-muted text-xs">
-          Name a funder on each prize with money to add their email here.
-        </p>
+        <p className="font-lato text-text-muted text-xs">{t("noFunders")}</p>
       ) : (
         <div className="flex flex-col gap-2">
           {funders.map((f) => (
             <div key={f.key}>
               <label className="input-label" htmlFor={`funder-email-${f.key}`}>
-                {f.name} email
+                {t("funderEmail", { name: f.name })}
               </label>
               <input
                 id={`funder-email-${f.key}`}
@@ -379,7 +386,9 @@ function FunderContactsFields({
                 onChange={(e) => onChange(f.key, e.target.value)}
               />
               {errors[f.key] && (
-                <p className="input-hint error mt-0.5">{errors[f.key]}</p>
+                <p className="input-hint error mt-0.5">
+                  {t(`errors.${errors[f.key]}`)}
+                </p>
               )}
             </div>
           ))}
@@ -392,6 +401,7 @@ function FunderContactsFields({
 export default function PrizesStep() {
   const { prizesData, setPrizesData, goNext, registerStepHandler, isLocked } =
     useTournamentWizard();
+  const t = useTranslations("Wizard.prizes");
   const locked = isLocked("prizes");
 
   // WizardShell only mounts steps after the context has hydrated, so the
@@ -537,12 +547,9 @@ export default function PrizesStep() {
   return (
     <LockedFieldset locked={locked}>
       <h2 className="font-cinzel text-text-primary mb-1 text-lg font-bold tracking-wide">
-        Prizes
+        {t("heading")}
       </h2>
-      <p className="font-lato text-text-muted mb-6 text-sm">
-        Define prize categories and amounts. Add as many categories and
-        placements as needed.
-      </p>
+      <p className="font-lato text-text-muted mb-6 text-sm">{t("intro")}</p>
 
       {/* Prize Categories */}
       {form.categories.map((cat) => {
@@ -567,19 +574,20 @@ export default function PrizesStep() {
         );
       })}
 
-      <AddRowButton onClick={addCategory}>+ Add Prize Category</AddRowButton>
+      <AddRowButton onClick={addCategory}>{t("addCategory")}</AddRowButton>
 
       {/* Special Prizes */}
       <h3 className="font-cinzel text-gold-muted border-border mt-6 mb-3 border-t pt-4 text-xs font-bold tracking-widest uppercase">
-        Special Prizes
+        {t("special")}
       </h3>
       <p className="font-lato text-text-muted mb-4 text-xs">
-        Optional. Awards for specific achievements (e.g. Best Female Player,
-        Best Veteran).
+        {t("specialHint")}
       </p>
 
       {showErrors && errors.structure && (
-        <p className="input-hint error mb-4">{errors.structure}</p>
+        <p className="input-hint error mb-4">
+          {t(`errors.${errors.structure}`)}
+        </p>
       )}
 
       {form.specialPrizes.length > 0 && (
@@ -596,14 +604,16 @@ export default function PrizesStep() {
                     <input
                       type="text"
                       className={`input w-full ${showErrors && se.name ? "input-error" : ""}`}
-                      placeholder="Prize name (e.g. Best Female Player)"
+                      placeholder={t("specialName")}
                       value={sp.name}
                       onChange={(e) =>
                         updateSpecialPrize(sp.id, { name: e.target.value })
                       }
                     />
                     {showErrors && se.name && (
-                      <p className="input-hint error mt-0.5">{se.name}</p>
+                      <p className="input-hint error mt-0.5">
+                        {t(`errors.${se.name}`)}
+                      </p>
                     )}
                   </div>
                   <div style={{ width: "130px", flexShrink: 0 }}>
@@ -626,12 +636,14 @@ export default function PrizesStep() {
                       />
                     </div>
                     {showErrors && se.amount && (
-                      <p className="input-hint error mt-0.5">{se.amount}</p>
+                      <p className="input-hint error mt-0.5">
+                        {t(`errors.${se.amount}`)}
+                      </p>
                     )}
                   </div>
                   <RemoveButton
                     onClick={() => removeSpecialPrize(sp.id)}
-                    label="Remove special prize"
+                    label={t("removeSpecial")}
                   />
                 </div>
                 <PrizeFundingFields
@@ -646,29 +658,27 @@ export default function PrizesStep() {
         </div>
       )}
 
-      <AddRowButton onClick={addSpecialPrize}>+ Add Special Prize</AddRowButton>
+      <AddRowButton onClick={addSpecialPrize}>{t("addSpecial")}</AddRowButton>
 
       {/* Distribution */}
       <h3 className="font-cinzel text-gold-muted border-border mt-6 mb-3 border-t pt-4 text-xs font-bold tracking-widest uppercase">
-        Prize Distribution
+        {t("distribution")}
       </h3>
       <p className="font-lato text-text-muted mb-3 text-xs">
-        Entry fees cover the cost of running your tournament and are never used
-        to pay prizes — prize money must come from a sponsor, a grant, or your
-        own funds.
+        {t("distributionHint")}
       </p>
       <div className="flex flex-col gap-2">
         {(
           [
             [
               "organizer",
-              "I'll pay the winners myself",
-              "You collect the prize money and hand it out. Nothing extra to do here.",
+              t("distributionOrganizer"),
+              t("distributionOrganizerHint"),
             ],
             [
               "platform",
-              "MY Chess Tour distributes the prizes",
-              "You or your sponsor pay the prize pool to us up front; we transfer it to the winners after the event.",
+              t("distributionPlatform"),
+              t("distributionPlatformHint"),
             ],
           ] as const
         ).map(([value, label, hint]) => (

@@ -38,13 +38,6 @@ export const TIER_TYPES: TierType[] = [
   "age_based",
 ];
 
-export const TIER_LABELS: Record<TierType, string> = {
-  early_bird: "Early Bird",
-  titled_players: "Titled Players",
-  rating_based: "Rating-Based",
-  age_based: "Age-Based",
-};
-
 const EDITABLE_TIER_TYPES = new Set<string>(TIER_TYPES);
 
 function toCents(amount: number | ""): number {

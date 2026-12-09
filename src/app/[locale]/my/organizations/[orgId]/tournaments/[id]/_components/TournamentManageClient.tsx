@@ -2,6 +2,9 @@
 
 import { Link } from "@/i18n/navigation";
 import { useState } from "react";
+import { useLocale, useTranslations } from "next-intl";
+import type { Locale } from "@/i18n/locales";
+import { TIER_TYPES } from "@/app/[locale]/my/organizations/[orgId]/tournaments/create/_components/entryFees";
 import TournamentActions from "./TournamentActions";
 import {
   canEditAnything,
@@ -103,64 +106,34 @@ interface Props {
   canEnterPrizeAwards?: boolean;
 }
 
-const STATUS_CONFIG: Record<
-  TournamentStatus,
-  { label: string; className: string }
-> = {
-  draft: {
-    label: "Draft",
-    className: "bg-bg-raised text-text-muted border border-border",
-  },
-  pending_funding: {
-    label: "Awaiting Prize Funding",
-    className: "bg-warning/15 text-warning border border-warning/20",
-  },
-  published: {
-    label: "Published",
-    className: "bg-success/10 text-success border border-success/20",
-  },
-  ongoing: {
-    label: "Ongoing",
-    className: "bg-warning/15 text-warning border border-warning/20",
-  },
-  completed: {
-    label: "Completed",
-    className: "bg-bg-raised text-text-muted border border-border",
-  },
-  cancelled: {
-    label: "Cancelled",
-    className: "bg-danger/15 text-danger border border-danger/20",
-  },
+const STATUS_CLASS: Record<TournamentStatus, string> = {
+  draft: "bg-bg-raised text-text-muted border border-border",
+  pending_funding: "bg-warning/15 text-warning border border-warning/20",
+  published: "bg-success/10 text-success border border-success/20",
+  ongoing: "bg-warning/15 text-warning border border-warning/20",
+  completed: "bg-bg-raised text-text-muted border border-border",
+  cancelled: "bg-danger/15 text-danger border border-danger/20",
 };
 
-const REG_STATUS_CONFIG: Record<string, { label: string; className: string }> =
-  {
-    confirmed: {
-      label: "Confirmed",
-      className: "bg-success/10 text-success border border-success/20",
-    },
-    pending_payment: {
-      label: "Pending",
-      className: "bg-warning/15 text-warning border border-warning/20",
-    },
-  };
+const REG_STATUSES = ["confirmed", "pending_payment"] as const;
+type RegStatus = (typeof REG_STATUSES)[number];
 
-const REFUND_STATE_CONFIG: Record<
-  RefundState,
-  { label: string; className: string }
-> = {
-  refunded: {
-    label: "Refunded",
-    className: "bg-success/10 text-success border border-success/20",
-  },
-  processing: {
-    label: "Processing",
-    className: "bg-warning/15 text-warning border border-warning/20",
-  },
-  failed: {
-    label: "Failed",
-    className: "bg-danger/15 text-danger border border-danger/20",
-  },
+const REG_STATUS_CLASS: Record<RegStatus, string> = {
+  confirmed: "bg-success/10 text-success border border-success/20",
+  pending_payment: "bg-warning/15 text-warning border border-warning/20",
+};
+
+function isOneOf<T extends string>(
+  values: readonly T[],
+  value: string,
+): value is T {
+  return (values as readonly string[]).includes(value);
+}
+
+const REFUND_STATE_CLASS: Record<RefundState, string> = {
+  refunded: "bg-success/10 text-success border border-success/20",
+  processing: "bg-warning/15 text-warning border border-warning/20",
+  failed: "bg-danger/15 text-danger border border-danger/20",
 };
 
 const EXPORT_LINK_CLASS =
@@ -180,50 +153,49 @@ function RefundsSection({
   refunds: Refund[];
   timeZone: string;
 }) {
+  const t = useTranslations("OrgManage");
+  const locale = useLocale() as Locale;
   const totals = { refunded: 0, processing: 0, failed: 0 };
   for (const r of refunds) totals[r.state] += r.amount_cents;
 
   const summary = (["refunded", "processing", "failed"] as const)
     .filter((state) => totals[state] > 0)
-    .map(
-      (state) =>
-        `${formatRinggit(totals[state])} ${REFUND_STATE_CONFIG[state].label.toLowerCase()}`,
+    .map((state) =>
+      t(`refundTotal.${state}`, {
+        amount: formatRinggit(totals[state], locale),
+      }),
     )
     .join(" · ");
 
   return (
     <div className="mb-8">
       <h2 className="font-cinzel text-text-primary mb-1 text-base font-bold tracking-wide">
-        Refunds ({refunds.length})
+        {t("refunds", { count: refunds.length })}
       </h2>
       <p className="font-lato text-text-muted mb-3 text-xs">
-        {summary}. Each player gets their entry fee back in full, and MY Chess
-        Tour gives up its commission on it. Refunds that have cleared are
-        deducted from this tournament&apos;s revenue.
-        {totals.failed > 0 &&
-          " A failed refund is still owed to the player, and MY Chess Tour support will arrange it with them."}
+        {t("refundsExplain", { summary })}
+        {totals.failed > 0 && ` ${t("refundsFailed")}`}
       </p>
       <div className="card overflow-hidden overflow-x-auto">
         <table className="w-full min-w-120 border-collapse">
           <thead>
             <tr className="border-border bg-bg-raised border-b">
               <th className="font-cinzel text-text-muted px-4 py-3 text-left text-xs font-semibold tracking-widest uppercase">
-                Player
+                {t("columns.player")}
               </th>
               <th className="font-cinzel text-text-muted px-4 py-3 text-right text-xs font-semibold tracking-widest uppercase">
-                Amount
+                {t("columns.amount")}
               </th>
               <th className="font-cinzel text-text-muted px-4 py-3 text-left text-xs font-semibold tracking-widest uppercase">
-                Status
+                {t("columns.status")}
               </th>
               <th className="font-cinzel text-text-muted px-4 py-3 text-left text-xs font-semibold tracking-widest uppercase">
-                Date
+                {t("columns.date")}
               </th>
             </tr>
           </thead>
           <tbody>
             {refunds.map((r) => {
-              const state = REFUND_STATE_CONFIG[r.state];
               return (
                 <tr
                   key={r.id}
@@ -233,13 +205,13 @@ function RefundsSection({
                     {r.player_name}
                   </td>
                   <td className="font-lato text-text-secondary px-4 py-3 text-right text-sm whitespace-nowrap">
-                    {formatRinggit(r.amount_cents)}
+                    {formatRinggit(r.amount_cents, locale)}
                   </td>
                   <td className="px-4 py-3">
                     <span
-                      className={`font-cinzel rounded-md px-2 py-0.5 text-xs font-bold tracking-widest uppercase ${state.className}`}
+                      className={`font-cinzel rounded-md px-2 py-0.5 text-xs font-bold tracking-widest uppercase ${REFUND_STATE_CLASS[r.state]}`}
                     >
-                      {state.label}
+                      {t(`refundState.${r.state}`)}
                     </span>
                   </td>
                   <td className="font-lato text-text-secondary px-4 py-3 text-sm whitespace-nowrap">
@@ -248,6 +220,7 @@ function RefundsSection({
                       timeZone,
                       {
                         withZone: false,
+                        locale,
                       },
                     )}
                   </td>
@@ -294,8 +267,20 @@ export default function TournamentManageClient({
   canEnterPrizeAwards = false,
 }: Props) {
   const isAdminView = viewer === "admin";
+  const t = useTranslations("OrgManage");
+  const tStatus = useTranslations("OrgTournamentStatus");
+  const tWizard = useTranslations("Wizard");
+  const tChess = useTranslations("Chess");
+  const locale = useLocale() as Locale;
   const [search, setSearch] = useState("");
-  const statusConfig = STATUS_CONFIG[tournament.status] ?? STATUS_CONFIG.draft;
+  const status: TournamentStatus =
+    tournament.status in STATUS_CLASS ? tournament.status : "draft";
+  const feeTierLabel = (tier: string) =>
+    tier === "standard"
+      ? tChess("standardFee")
+      : isOneOf(TIER_TYPES, tier)
+        ? tWizard(`tierTypes.${tier}`)
+        : toTitleCase(tier);
   // Offered while the edit policy leaves anything editable: up to the end date
   // (only the description, once started), never once cancelled. Past the end
   // date the PATCH route refuses every field, so offering the button would
@@ -342,7 +327,7 @@ export default function TournamentManageClient({
           href={isAdminView ? "/admin/dashboard" : `/my/organizations/${orgId}`}
           className="font-lato text-text-muted hover:text-text-primary text-sm transition-colors"
         >
-          {isAdminView ? "← Back to Admin Dashboard" : "← Back to Dashboard"}
+          {isAdminView ? t("backAdmin") : t("back")}
         </Link>
       </div>
 
@@ -357,19 +342,20 @@ export default function TournamentManageClient({
               tournament.start_date,
               tournament.end_date,
               tournament.timezone,
+              locale,
             )}
             {" · "}
             {tournament.venue.name}, {tournament.venue.state}
             {" · "}
             <span
-              className={`font-cinzel rounded-md px-2 py-0.5 text-xs font-bold tracking-widest uppercase ${statusConfig.className}`}
+              className={`font-cinzel rounded-md px-2 py-0.5 text-xs font-bold tracking-widest uppercase ${STATUS_CLASS[status]}`}
             >
-              {statusConfig.label}
+              {tStatus(status)}
             </span>
           </p>
           {isAdminView && tournament.organization?.name && (
             <p className="font-lato text-text-muted mt-1 text-sm">
-              Organized by {tournament.organization.name}
+              {t("organizedBy", { name: tournament.organization.name })}
             </p>
           )}
         </div>
@@ -378,7 +364,7 @@ export default function TournamentManageClient({
             href={`/my/organizations/${orgId}/tournaments/${tournament.id}/edit`}
             className="font-cinzel text-gold-bright border-gold-bright/40 hover:border-gold-bright hover:bg-int-gold-bg inline-flex shrink-0 cursor-pointer items-center rounded-md border bg-transparent px-4 py-2 text-xs font-bold tracking-widest uppercase transition duration-150"
           >
-            Edit Tournament
+            {t("edit")}
           </Link>
         )}
       </div>
@@ -392,21 +378,25 @@ export default function TournamentManageClient({
         }`}
       >
         <StatCard
-          label="Registered"
+          label={t("stats.registered")}
           value={stats.total}
-          note={`of ${tournament.max_participants} capacity`}
+          note={t("stats.capacity", { count: tournament.max_participants })}
         />
-        <StatCard label="Confirmed" value={stats.confirmed} note="Paid" />
         <StatCard
-          label="Pending"
+          label={t("stats.confirmed")}
+          value={stats.confirmed}
+          note={t("stats.paid")}
+        />
+        <StatCard
+          label={t("stats.pending")}
           value={stats.pending}
-          note="Awaiting payment"
+          note={t("stats.awaitingPayment")}
         />
         {typeof tournament.commission_rate === "number" && (
           <StatCard
-            label="Commission"
+            label={t("stats.commission")}
             value={formatRate(tournament.commission_rate)}
-            note="Fixed when published"
+            note={t("stats.fixedWhenPublished")}
           />
         )}
       </div>
@@ -439,13 +429,13 @@ export default function TournamentManageClient({
       <div>
         <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
           <h2 className="font-cinzel text-text-primary text-base font-bold tracking-wide">
-            Participants ({stats.total})
+            {t("participants", { count: stats.total })}
           </h2>
           {participants.length > 0 && (
             <div className="flex flex-wrap items-center gap-2">
               <input
                 type="text"
-                placeholder="Search by name or FIDE ID…"
+                placeholder={t("search")}
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 className="input w-56 text-sm"
@@ -458,14 +448,14 @@ export default function TournamentManageClient({
                     download
                     className={EXPORT_LINK_CLASS}
                   >
-                    Export CSV
+                    {t("exportCsv")}
                   </a>
                   <a
                     href={`${exportUrl}?format=xlsx`}
                     download
                     className={EXPORT_LINK_CLASS}
                   >
-                    Export Excel
+                    {t("exportExcel")}
                   </a>
                 </>
               )}
@@ -476,7 +466,7 @@ export default function TournamentManageClient({
         {participants.length === 0 ? (
           <div className="card px-5 py-10 text-center">
             <p className="font-lato text-text-muted text-sm">
-              No registrations yet.
+              {t("noRegistrations")}
             </p>
           </div>
         ) : (
@@ -488,22 +478,22 @@ export default function TournamentManageClient({
                     #
                   </th>
                   <th className="font-cinzel text-text-muted px-4 py-3 text-left text-xs font-semibold tracking-widest uppercase">
-                    Player
+                    {t("columns.player")}
                   </th>
                   <th className="font-cinzel text-text-muted px-4 py-3 text-left text-xs font-semibold tracking-widest whitespace-nowrap uppercase">
-                    FIDE ID
+                    {t("columns.fideId")}
                   </th>
                   <th className="font-cinzel text-text-muted px-4 py-3 text-left text-xs font-semibold tracking-widest uppercase">
-                    Rating
+                    {t("columns.rating")}
                   </th>
                   <th className="font-cinzel text-text-muted px-4 py-3 text-left text-xs font-semibold tracking-widest whitespace-nowrap uppercase">
-                    Fee Tier
+                    {t("columns.feeTier")}
                   </th>
                   <th className="font-cinzel text-text-muted px-4 py-3 text-left text-xs font-semibold tracking-widest uppercase">
-                    Status
+                    {t("columns.status")}
                   </th>
                   <th className="font-cinzel text-text-muted px-4 py-3 text-left text-xs font-semibold tracking-widest whitespace-nowrap uppercase">
-                    Registered
+                    {t("columns.registered")}
                   </th>
                 </tr>
               </thead>
@@ -514,16 +504,21 @@ export default function TournamentManageClient({
                       colSpan={7}
                       className="font-lato text-text-muted px-4 py-8 text-center text-sm"
                     >
-                      No participants match your search.
+                      {t("noMatch")}
                     </td>
                   </tr>
                 ) : (
                   filtered.map((p) => {
-                    const regStatus = REG_STATUS_CONFIG[p.status] ?? {
-                      label: toTitleCase(p.status),
-                      className:
-                        "bg-bg-raised text-text-muted border border-border",
-                    };
+                    const regStatus = isOneOf(REG_STATUSES, p.status)
+                      ? {
+                          label: t(`regStatus.${p.status}`),
+                          className: REG_STATUS_CLASS[p.status],
+                        }
+                      : {
+                          label: toTitleCase(p.status),
+                          className:
+                            "bg-bg-raised text-text-muted border border-border",
+                        };
                     return (
                       <tr
                         key={p.id}
@@ -551,7 +546,7 @@ export default function TournamentManageClient({
                         </td>
                         <td className="px-4 py-3 whitespace-nowrap">
                           <span className="font-lato text-text-secondary text-sm">
-                            {toTitleCase(p.fee_tier)}
+                            {feeTierLabel(p.fee_tier)}
                           </span>
                         </td>
                         <td className="px-4 py-3">
@@ -566,7 +561,7 @@ export default function TournamentManageClient({
                             {formatInstantDate(
                               p.registered_at,
                               resolveTimeZone(tournament.timezone),
-                              { withZone: false },
+                              { withZone: false, locale },
                             )}
                           </span>
                         </td>

@@ -1,6 +1,7 @@
 import { redirect, notFound } from "next/navigation";
 import { localePath } from "@/i18n/server";
 import type { Metadata } from "next";
+import { getTranslations } from "next-intl/server";
 import NavBar from "@/components/NavBar";
 import TournamentManageClient from "../_components/TournamentManageClient";
 import { getTournamentManageData } from "../_data/getTournamentManageData";
@@ -12,10 +13,13 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { orgId, id } = await params;
   const result = await getTournamentManageData(orgId, id);
+  const t = await getTranslations("OrgManage");
 
   return {
-    title: result.ok ? `Manage: ${result.data.tournament.name}` : "Tournament",
-    description: "Manage your tournament registrations and participants.",
+    title: result.ok
+      ? t("metaTitle", { name: result.data.tournament.name })
+      : t("metaFallback"),
+    description: t("metaDescription"),
   };
 }
 

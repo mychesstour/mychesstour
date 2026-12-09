@@ -1,12 +1,6 @@
 export const PRIZE_FUNDING_SOURCES = ["sponsor", "grant", "organizer"] as const;
 export type PrizeFundingSource = (typeof PRIZE_FUNDING_SOURCES)[number];
 
-export const PRIZE_FUNDING_LABELS: Record<PrizeFundingSource, string> = {
-  sponsor: "Sponsor",
-  grant: "Grant / government funding",
-  organizer: "Organizer's own funds",
-};
-
 const PRIZE_DISTRIBUTION_MODES = ["organizer", "platform"] as const;
 export type PrizeDistribution = (typeof PRIZE_DISTRIBUTION_MODES)[number];
 

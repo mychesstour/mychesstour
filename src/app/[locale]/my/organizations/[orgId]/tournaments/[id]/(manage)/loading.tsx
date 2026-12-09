@@ -1,9 +1,11 @@
+import { useTranslations } from "next-intl";
 import NavBar from "@/components/NavBar";
 
 const STAT_CARDS = ["registered", "confirmed", "pending"];
 const PARTICIPANT_ROWS = [0, 1, 2, 3, 4];
 
 export default function TournamentManageLoading() {
+  const t = useTranslations("OrgManage");
   return (
     <div className="bg-bg-base flex-1">
       <NavBar />
@@ -13,7 +15,7 @@ export default function TournamentManageLoading() {
         aria-busy="true"
         aria-live="polite"
       >
-        <span className="sr-only">Loading tournament…</span>
+        <span className="sr-only">{t("loading")}</span>
 
         <div className="mb-4">
           <div className="bg-border h-4 w-36 animate-pulse rounded" />

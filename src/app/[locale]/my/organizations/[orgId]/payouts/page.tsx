@@ -1,16 +1,17 @@
 import { redirect } from "next/navigation";
 import { localePath } from "@/i18n/server";
 import type { Metadata } from "next";
+import { getTranslations } from "next-intl/server";
 import NavBar from "@/components/NavBar";
 import { GET as getPayouts } from "@/app/api/v1/organizations/[orgId]/payouts/route";
 import { callRoute } from "@/lib/http/call-route";
 import { getAuthClaims } from "@/services/supabase/permission";
 import PayoutsClient, { type PayoutsData } from "./_components/PayoutsClient";
 
-export const metadata: Metadata = {
-  title: "Payouts",
-  description: "What your organization has earned and been paid.",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("OrgPayouts");
+  return { title: t("metaTitle"), description: t("metaDescription") };
+}
 
 export default async function OrganizationPayoutsPage({
   params,
