@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useMemo } from "react";
+import { useTranslations } from "next-intl";
 import { SUPPORTED_COUNTRIES } from "@/lib/tournaments/venues";
 import type { Tournament } from "../types";
 import { getTournamentDateState } from "../utils";
@@ -28,6 +29,7 @@ interface Props {
 }
 
 export default function TournamentsClient({ tournaments, now }: Props) {
+  const t = useTranslations("Tournaments");
   const [search, setSearch] = useState("");
   const [formats, setFormats] = useState<string[]>([]);
   const [states, setStates] = useState<string[]>([]);
@@ -49,12 +51,12 @@ export default function TournamentsClient({ tournaments, now }: Props) {
   }, [now, tournaments]);
 
   const filtered = useMemo(() => {
-    return tournaments.filter((t) => {
-      const today = todayByZone.get(resolveTimeZone(t.timezone)) ?? "";
+    return tournaments.filter((tournament) => {
+      const today = todayByZone.get(resolveTimeZone(tournament.timezone)) ?? "";
       // Search
       if (search.trim()) {
         const q = search.toLowerCase();
-        if (!t.name.toLowerCase().includes(q)) {
+        if (!tournament.name.toLowerCase().includes(q)) {
           return false;
         }
       }
@@ -62,42 +64,38 @@ export default function TournamentsClient({ tournaments, now }: Props) {
       // Format
       if (
         formats.length > 0 &&
-        !formats.includes(t.format?.type?.toLowerCase() ?? "")
+        !formats.includes(tournament.format?.type?.toLowerCase() ?? "")
       ) {
         return false;
       }
 
       // State
-      if (states.length > 0 && !states.includes(t.venue.state)) {
+      if (states.length > 0 && !states.includes(tournament.venue.state)) {
         return false;
       }
 
       // Rating
       if (ratings.length > 0) {
-        const matchFide = ratings.includes("fide") && t.is_fide_rated;
-        const matchMcf = ratings.includes("mcf") && t.is_mcf_rated;
+        const matchFide = ratings.includes("fide") && tournament.is_fide_rated;
+        const matchMcf = ratings.includes("mcf") && tournament.is_mcf_rated;
         const matchUnrated =
-          ratings.includes("unrated") && !t.is_fide_rated && !t.is_mcf_rated;
+          ratings.includes("unrated") &&
+          !tournament.is_fide_rated &&
+          !tournament.is_mcf_rated;
         if (!matchFide && !matchMcf && !matchUnrated) return false;
       }
 
       // Date — "YYYY-MM-DD" strings compare chronologically as strings, so the
       // windows are built from the venue's today without ever constructing a
       // Date (which would re-introduce a runtime-timezone day shift).
+      const { start_date: start, end_date: end } = tournament;
       if (dateFilter === "this-week") {
-        if (t.start_date > addCalendarDays(today, 7) || t.end_date < today)
-          return false;
+        if (start > addCalendarDays(today, 7) || end < today) return false;
       } else if (dateFilter === "this-month") {
-        if (
-          t.start_date > endOfMonth(today) ||
-          t.end_date < startOfMonth(today)
-        )
+        if (start > endOfMonth(today) || end < startOfMonth(today))
           return false;
       } else if (dateFilter === "next-month") {
-        if (
-          t.start_date > endOfMonth(today, 1) ||
-          t.end_date < startOfMonth(today, 1)
-        )
+        if (start > endOfMonth(today, 1) || end < startOfMonth(today, 1))
           return false;
       }
 
@@ -171,9 +169,7 @@ export default function TournamentsClient({ tournaments, now }: Props) {
           <div className="text-text-muted px-5 py-20 text-center">
             <div className="mb-4 text-4xl opacity-30">♟</div>
             <p className="text-sm leading-relaxed">
-              {tournaments.length === 0
-                ? "No tournaments are currently published. Check back soon."
-                : "No tournaments match your current filters."}
+              {tournaments.length === 0 ? t("noneTitle") : t("noMatch")}
             </p>
           </div>
         ) : (
@@ -181,7 +177,7 @@ export default function TournamentsClient({ tournaments, now }: Props) {
             {ongoing.length > 0 && (
               <TournamentSection
                 key={`ongoing-${filterKey}`}
-                label="Ongoing"
+                label={t("ongoing")}
                 tournaments={ongoing}
                 now={now}
               />
@@ -189,7 +185,7 @@ export default function TournamentsClient({ tournaments, now }: Props) {
             {upcoming.length > 0 && (
               <TournamentSection
                 key={`upcoming-${filterKey}`}
-                label="Upcoming"
+                label={t("upcoming")}
                 tournaments={upcoming}
                 now={now}
               />
@@ -197,7 +193,7 @@ export default function TournamentsClient({ tournaments, now }: Props) {
             {past.length > 0 && (
               <TournamentSection
                 key={`past-${filterKey}`}
-                label="Past Tournaments"
+                label={t("past")}
                 tournaments={past}
                 now={now}
                 dimmed

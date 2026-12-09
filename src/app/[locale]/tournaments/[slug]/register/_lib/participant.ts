@@ -32,6 +32,9 @@ export type ParticipantChoice =
     }
   | { ok: false; error: unknown };
 
+import { translatorFor } from "@/i18n/translator";
+import { DEFAULT_LOCALE, type Locale } from "@/i18n/locales";
+
 const selfParticipant = (userId: string): RegisterParticipant => ({
   id: userId,
   firstName: "You",
@@ -45,9 +48,16 @@ const fullName = (d: Pick<DependentView, "first_name" | "last_name">) =>
 const nameKey = (d: Pick<DependentView, "first_name" | "last_name">) =>
   fullName(d).trim().toLowerCase().replace(/\s+/g, " ");
 
-function distinctName(dependent: DependentView, sharesName: boolean): string {
+function distinctName(
+  dependent: DependentView,
+  sharesName: boolean,
+  locale: Locale,
+): string {
   return sharesName && dependent.date_of_birth
-    ? `${fullName(dependent)} (born ${formatCalendarDate(dependent.date_of_birth)})`
+    ? translatorFor(locale)("Register.bornOn", {
+        name: fullName(dependent),
+        date: formatCalendarDate(dependent.date_of_birth, undefined, locale),
+      })
     : fullName(dependent);
 }
 
@@ -55,6 +65,7 @@ export async function loadRegisterParticipants(
   userId: string,
   requested: string | undefined,
   today: string = getTodayInTimeZone(),
+  locale: Locale = DEFAULT_LOCALE,
 ): Promise<ParticipantChoice> {
   const dependents = await listDependents(userId);
   if (!dependents.ok) return { ok: false, error: dependents.error };
@@ -71,7 +82,7 @@ export async function loadRegisterParticipants(
   ];
   for (const d of dependents.data) {
     const agedOut = minorAgeOut(d, today).state === "grace";
-    const name = distinctName(d, (nameCounts.get(nameKey(d)) ?? 0) > 1);
+    const name = distinctName(d, (nameCounts.get(nameKey(d)) ?? 0) > 1, locale);
     options.push({ id: d.id, name, isSelf: false, disabled: agedOut });
     if (agedOut) continue;
     participants.push({

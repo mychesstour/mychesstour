@@ -1,3 +1,4 @@
+import { DEFAULT_LOCALE, intlLocale, type Locale } from "@/i18n/locales";
 import type { EntryFees } from "./types";
 
 export function calculateAge(dob: Date, now: Date): number {
@@ -76,7 +77,7 @@ export interface RatingContext {
 }
 
 /** The FIDE rating list a tournament format is played under. */
-function ratingListForFormat(
+export function ratingListForFormat(
   formatType: string,
 ): "standard" | "rapid" | "blitz" {
   return formatType === "blitz"
@@ -152,16 +153,24 @@ export function checkRatingEligibility(
 // Display RM formatting for tournament listings: renders a zero fee as "Free"
 // and otherwise always shows two decimal places so cents are never truncated
 // (e.g. RM0.10 stays "RM0.10", not "RM0"). See #359.
-export function formatRm(cents: number): string {
-  if (cents === 0) return "Free";
-  return formatRmExact(cents);
+const FREE: Readonly<Record<Locale, string>> = { en: "Free", ms: "Percuma" };
+
+export function formatRm(
+  cents: number,
+  locale: Locale = DEFAULT_LOCALE,
+): string {
+  if (cents === 0) return FREE[locale];
+  return formatRmExact(cents, locale);
 }
 
 // Exact (sen-precision) RM formatting for checkout/payment summaries where the
 // displayed amount must match what the player is actually charged. Always
 // numeric (e.g. "RM0.00") — callers decide whether to show "Free" for a zero total.
-export function formatRmExact(cents: number): string {
-  return `RM${(cents / 100).toLocaleString("en-MY", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+export function formatRmExact(
+  cents: number,
+  locale: Locale = DEFAULT_LOCALE,
+): string {
+  return `RM${(cents / 100).toLocaleString(intlLocale(locale), { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
 export function toTitleCase(s: string): string {

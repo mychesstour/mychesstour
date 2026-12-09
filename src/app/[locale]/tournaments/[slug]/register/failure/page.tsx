@@ -1,6 +1,7 @@
 import { Link } from "@/i18n/navigation";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
+import { getTranslations } from "next-intl/server";
 import NavBar from "@/components/NavBar";
 import { getAuthClaims } from "@/services/supabase/permission";
 import { supabaseAdmin } from "@/services/supabase/admin";
@@ -9,9 +10,10 @@ import PaymentStatusView from "../_components/PaymentStatusView";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  title: "Payment | MY Chess Tour",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("Register.result");
+  return { title: { absolute: t("metaTitle") } };
+}
 
 function Shell({ children }: { children: React.ReactNode }) {
   return (
@@ -38,19 +40,18 @@ export default async function PaymentFailurePage({
   const claims = await getAuthClaims();
 
   if (!claims) {
+    const t = await getTranslations("Register.result");
     return (
       <Shell>
         <div className="mx-auto max-w-lg">
           <div className="card card--featured flex flex-col p-8 text-center">
-            <h1 className="confirm-title">Sign in to view your registration</h1>
-            <p className="confirm-body">
-              Sign in to check the status of your payment and registration.
-            </p>
+            <h1 className="confirm-title">{t("signInTitle")}</h1>
+            <p className="confirm-body">{t("signInBody")}</p>
             <Link
               href={`/auth/login?redirectTo=${encodeURIComponent(`/tournaments/${slug}/register/failure`)}`}
               className="btn-primary mt-2 rounded-md text-center"
             >
-              Sign In
+              {t("signIn")}
             </Link>
           </div>
         </div>

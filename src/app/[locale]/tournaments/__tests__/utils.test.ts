@@ -560,3 +560,13 @@ describe("paginate", () => {
     expect(paginate([], 1, 10)).toEqual({ items: [], page: 1, pageCount: 1 });
   });
 });
+
+describe("formatRm in Bahasa Malaysia", () => {
+  it("reads a zero fee as Percuma", () => {
+    expect(formatRm(0, "ms")).toBe("Percuma");
+  });
+
+  it("formats ringgit the same way in both languages", () => {
+    expect(formatRm(123450, "ms")).toBe(formatRm(123450, "en"));
+  });
+});

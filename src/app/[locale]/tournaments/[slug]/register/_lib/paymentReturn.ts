@@ -33,7 +33,7 @@ async function firstNames(ids: string[]): Promise<Map<string, string>> {
   return new Map(
     ((data ?? []) as { id: string; first_name: string | null }[]).map((u) => [
       u.id,
-      u.first_name || "This player",
+      u.first_name ?? "",
     ]),
   );
 }
@@ -61,8 +61,8 @@ export async function loadPaymentReturn(
           id: registration.user_id,
           firstName:
             registration.user_id === callerId
-              ? "You"
-              : (names.get(registration.user_id) ?? "This player"),
+              ? ""
+              : (names.get(registration.user_id) ?? ""),
           isSelf: registration.user_id === callerId,
           registration,
         })),

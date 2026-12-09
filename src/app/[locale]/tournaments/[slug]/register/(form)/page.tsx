@@ -1,8 +1,9 @@
 import { Link } from "@/i18n/navigation";
 import { Suspense } from "react";
 import { notFound, redirect } from "next/navigation";
-import { localePath } from "@/i18n/server";
+import { currentLocale, localePath } from "@/i18n/server";
 import type { Metadata } from "next";
+import { getTranslations } from "next-intl/server";
 import NavBar from "@/components/NavBar";
 import { createClient } from "@/services/supabase/server";
 import { getAuthClaims } from "@/services/supabase/permission";
@@ -11,7 +12,10 @@ import { GET as getTournament } from "@/app/api/v1/tournaments/[slug]/route";
 import { callRoute } from "@/lib/http/call-route";
 import type { TournamentDetail } from "../../types";
 import type { PlayerProfile } from "../types";
-import type { CartPlayer } from "../_components/RegisterForm";
+import type {
+  CartPlayer,
+  UnavailableReason,
+} from "../_components/RegisterForm";
 import RegisterForm from "../_components/RegisterForm";
 import RegisterFormSkeleton from "../_components/RegisterFormSkeleton";
 import PaymentInProgress from "../_components/PaymentInProgress";
@@ -43,41 +47,46 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { slug } = await params;
   const tournament = await fetchTournament(slug);
-  if (!tournament) return { title: "Tournament Not Found" };
+  if (!tournament) {
+    const t = await getTranslations("TournamentDetail");
+    return { title: t("notFound") };
+  }
+  const t = await getTranslations("Register");
   return {
-    title: `Register – ${tournament.name} | MY Chess Tour`,
+    title: { absolute: t("metaTitle", { name: tournament.name }) },
   };
 }
 
-function unavailableReason(status: string | undefined): string | null {
-  if (status === "confirmed") return "already registered";
-  if (status === "forfeited") return "can't re-register";
+function unavailableReason(
+  status: string | undefined,
+): UnavailableReason | null {
+  if (status === "confirmed") return "confirmed";
+  if (status === "forfeited") return "forfeited";
   return null;
 }
 
-function NothingToRegister({
+async function NothingToRegister({
   slug,
   onlySelf,
 }: {
   slug: string;
   onlySelf: boolean;
 }) {
+  const t = await getTranslations("Register");
   return (
     <div className="mx-auto max-w-lg">
       <div className="card card--featured flex flex-col p-8 text-center">
         <h1 className="confirm-title">
-          {onlySelf ? "You're already registered" : "No one left to register"}
+          {onlySelf ? t("alreadyRegistered") : t("noOneLeft")}
         </h1>
         <p className="confirm-body">
-          {onlySelf
-            ? "You have a confirmed place in this tournament."
-            : "Everyone you can register for this tournament is already registered or has a payment in progress."}
+          {onlySelf ? t("confirmedPlace") : t("everyoneRegistered")}
         </p>
         <Link
           href={`/tournaments/${slug}`}
           className="btn-secondary mt-2 rounded-md text-center"
         >
-          Back to Tournament
+          {t("backToTournament")}
         </Link>
       </div>
     </div>
@@ -106,7 +115,13 @@ async function RegisterPageContent({
     );
   }
 
-  const choice = await loadRegisterParticipants(claims.id, undefined);
+  const t = await getTranslations("Register");
+  const choice = await loadRegisterParticipants(
+    claims.id,
+    undefined,
+    undefined,
+    await currentLocale(),
+  );
   if (!choice.ok) {
     console.error(
       "Register page: failed to load the caller's dependents",
@@ -115,7 +130,7 @@ async function RegisterPageContent({
   }
   const options = choice.ok
     ? choice.options
-    : [{ id: claims.id, name: "Myself", isSelf: true, disabled: false }];
+    : [{ id: claims.id, name: t("myself"), isSelf: true, disabled: false }];
   const participantById = new Map(
     (choice.ok ? choice.participants : []).map((p) => [p.id, p]),
   );
@@ -138,7 +153,7 @@ async function RegisterPageContent({
         lines={ownLive.lines.map((line) => ({
           name:
             line.participantId === claims.id
-              ? "You"
+              ? t("you")
               : (nameById.get(line.participantId) ?? line.name),
           feeTier: line.feeTier,
           grossCents: line.grossCents,
@@ -163,15 +178,15 @@ async function RegisterPageContent({
 
   const players: CartPlayer[] = options.map((option) => {
     const known = participantById.get(option.id);
-    const unavailable = option.disabled
-      ? "turned 18, registers themselves"
+    const unavailable: UnavailableReason | null = option.disabled
+      ? "agedOut"
       : paidForElsewhere.has(option.id)
-        ? "someone else is paying for them"
+        ? "paidElsewhere"
         : unavailableReason(cart.statusByPlayer.get(option.id));
     return {
       id: option.id,
-      firstName: option.isSelf ? "You" : (known?.firstName ?? option.name),
-      name: option.isSelf ? "Myself" : option.name,
+      firstName: option.isSelf ? t("you") : (known?.firstName ?? option.name),
+      name: option.isSelf ? t("myself") : option.name,
       isSelf: option.isSelf,
       profile: profileById.get(option.id) ?? null,
       unavailable,

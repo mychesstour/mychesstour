@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { unstable_cache } from "next/cache";
 import type { Metadata } from "next";
+import { getTranslations } from "next-intl/server";
 import NavBar from "@/components/NavBar";
 import TournamentsClient from "./tournaments/_components/TournamentsClient";
 import TournamentsGridSkeleton from "./tournaments/_components/TournamentsGridSkeleton";
@@ -15,26 +16,19 @@ import { callRoute } from "@/lib/http/call-route";
 // Must be a literal — Next statically analyzes this export. Mirrors ONE_DAY_SECONDS (86400).
 export const revalidate = 86400;
 
-export const metadata: Metadata = {
-  // The layout's "%s | MY Chess Tour" template only applies to child
-  // segments, not this root page, so the brand suffix is written out here.
-  title: { absolute: "Upcoming Chess Tournaments in Malaysia | MY Chess Tour" },
-  description:
-    "See all upcoming open chess tournaments in Malaysia. Filter by state, format, and rating. Register online and pay securely with FPX or DuitNow QR.",
-  openGraph: {
-    title: "Upcoming Chess Tournaments in Malaysia | MY Chess Tour",
-    description:
-      "See all upcoming open chess tournaments in Malaysia. Filter by state, format, and rating. Register online and pay securely with FPX or DuitNow QR.",
-    type: "website",
-    siteName: "MY Chess Tour",
-  },
-  twitter: {
-    card: "summary",
-    title: "Upcoming Chess Tournaments in Malaysia | MY Chess Tour",
-    description:
-      "See all upcoming open chess tournaments in Malaysia. Filter by state, format, and rating. Register online and pay securely with FPX or DuitNow QR.",
-  },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("Metadata");
+  const title = t("homeTitle");
+  const description = t("homeDescription");
+  return {
+    // The layout's "%s | MY Chess Tour" template only applies to child
+    // segments, not this root page, so the brand suffix is written out here.
+    title: { absolute: title },
+    description,
+    openGraph: { title, description, type: "website", siteName: "MY Chess Tour" },
+    twitter: { card: "summary", title, description },
+  };
+}
 
 const loadTournaments = unstable_cache(
   async (): Promise<Tournament[]> => {

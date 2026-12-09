@@ -2,7 +2,9 @@
   "Metadata": {
     "siteDescription": "Find and register for chess tournaments across Malaysia. Pay online with FPX or DuitNow QR.",
     "comingSoonTitle": "MY Chess Tour — Coming Soon",
-    "comingSoonDescription": "Malaysia's finest chess tournament hub. Join the waitlist."
+    "comingSoonDescription": "Malaysia's finest chess tournament hub. Join the waitlist.",
+    "homeTitle": "Upcoming Chess Tournaments in Malaysia | MY Chess Tour",
+    "homeDescription": "See all upcoming open chess tournaments in Malaysia. Filter by state, format, and rating. Register online and pay securely with FPX or DuitNow QR."
   },
   "LanguageSwitcher": {
     "label": "Language"
@@ -348,5 +350,394 @@
     "done": "completed",
     "current": "current step",
     "pending": "not started"
+  },
+  "Chess": {
+    "format": {
+      "rapid": "Rapid",
+      "blitz": "Blitz",
+      "classical": "Classical"
+    },
+    "unrated": "Unrated",
+    "fideRated": "FIDE Rated",
+    "mcfRated": "MCF Rated",
+    "timeControl": "{base} min{increment, plural, =0 {} other { + {increment} sec}}",
+    "rounds": "{count, plural, one {# round} other {# rounds}}",
+    "standardFee": "Standard",
+    "system": "{system} System",
+    "gender": {
+      "male": "Male",
+      "female": "Female"
+    },
+    "openToAll": "Open to All",
+    "ageRange": "Age {min}–{max}",
+    "ageMin": "Age {min}+",
+    "ageMax": "Age up to {max}",
+    "ratingRange": "Rating {min}–{max}",
+    "ratingMin": "Rating {min}+",
+    "ratingMax": "Rating up to {max}"
+  },
+  "Pagination": {
+    "previous": "Previous",
+    "next": "Next",
+    "pageOf": "Page {page} of {count}",
+    "pages": "{label} pages"
+  },
+  "Tournaments": {
+    "noneTitle": "No tournaments are currently published. Check back soon.",
+    "noMatch": "No tournaments match your current filters.",
+    "ongoing": "Ongoing",
+    "upcoming": "Upcoming",
+    "past": "Past Tournaments",
+    "search": "Search tournaments…",
+    "searchLabel": "Search tournaments",
+    "format": "Format",
+    "state": "State",
+    "rating": "Rating",
+    "dateFilter": "Date",
+    "anyDate": "Any Date",
+    "thisWeek": "This Week",
+    "thisMonth": "This Month",
+    "nextMonth": "Next Month",
+    "clearFilters": "Clear filters",
+    "selectedCount": "{label} ({count})",
+    "spotsLeft": "{count, plural, one {# spot left} other {# spots left}}",
+    "full": "Full",
+    "startingFrom": "starting from",
+    "view": "View →"
+  },
+  "ProfileNudge": {
+    "body": "Complete your player profile to speed up tournament registration and unlock age, rated, and category entries.",
+    "cta": "Complete profile →",
+    "dismiss": "Dismiss"
+  },
+  "TournamentDetail": {
+    "notFound": "Tournament Not Found",
+    "metaDescription": "{name} — a {format} chess tournament held at {venue}, {state} from {start} to {end}.",
+    "metaFide": " FIDE rated.",
+    "metaMcf": " MCF rated.",
+    "tabs": "Tournament sections",
+    "tabDetails": "Tournament Details",
+    "tabStartingRank": "Starting Rank",
+    "tabWinners": "Winners",
+    "organizedBy": "Organized by <name>{org}</name>",
+    "details": "Tournament Details",
+    "date": "Date",
+    "venue": "Venue",
+    "format": "Format",
+    "formatValue": "{format} — {system}, {rounds}",
+    "timeControl": "Time Control",
+    "deadline": "Registration Deadline",
+    "capacity": "Capacity",
+    "players": "{count, plural, one {# player} other {# players}}",
+    "entryFees": "Entry Fees",
+    "category": "Category",
+    "fee": "Fee",
+    "endedOn": "ended {date}",
+    "before": "before {date}",
+    "prizes": "Prizes",
+    "special": "Special",
+    "platformAwaiting": "Prizes are paid by MY Chess Tour from a sponsor-funded pool. Registration opens once the full pool has been paid in.",
+    "platformFunded": "Prizes are paid by MY Chess Tour from a fully funded pool, held separately from entry fees.",
+    "restrictions": "Restrictions",
+    "rating": "Rating",
+    "upTo": "Up to {max}",
+    "age": "Age",
+    "years": "{min} – {max} years",
+    "yearsMin": "{min}+ years",
+    "yearsMax": "Up to {max} years",
+    "gender": "Gender",
+    "nationality": "Nationality",
+    "titles": "Titles",
+    "description": "Description",
+    "registerHeading": "Register for this tournament",
+    "tierPrice": "{tier} price",
+    "tierEnds": " (ends {date})",
+    "freeEntry": "Free entry for eligible players — see Entry Fees.",
+    "fromForEligible": "From {amount} for eligible players — see Entry Fees.",
+    "youreRegistered": "You're registered for this tournament.",
+    "registerDependent": "Register a Dependent",
+    "registered": "Registered",
+    "closed": "Registration Closed",
+    "awaitingFunding": "Opens Once Prizes Are Funded",
+    "completePayment": "Complete Payment",
+    "fullCapacity": "Full Capacity",
+    "signInToRegister": "Sign In to Register",
+    "registerNow": "Register Now",
+    "spotsRemaining": "<count>{left}</count> of {total} spots remaining",
+    "closedEarly": "Registration has been closed by the organizer",
+    "closedOn": "Registration closed {date}",
+    "closesOn": "Registration closes {date}"
+  },
+  "StartingRank": {
+    "registerToView": "Register for this tournament to view the starting rank before the tournament begins.",
+    "signInToView": "Sign in and register for this tournament to view the starting rank before it begins.",
+    "empty": "No confirmed registrations yet.",
+    "nationality": "Nat.",
+    "name": "Name",
+    "gender": "Gender",
+    "registeredCount": "{count, plural, one {# player registered} other {# players registered}}"
+  },
+  "Register": {
+    "metaTitle": "Register – {name} | MY Chess Tour",
+    "myself": "Myself",
+    "you": "You",
+    "unavailable": {
+      "confirmed": "already registered",
+      "forfeited": "can't re-register",
+      "agedOut": "turned 18, registers themselves",
+      "paidElsewhere": "someone else is paying for them"
+    },
+    "alreadyRegistered": "You're already registered",
+    "noOneLeft": "No one left to register",
+    "confirmedPlace": "You have a confirmed place in this tournament.",
+    "everyoneRegistered": "Everyone you can register for this tournament is already registered or has a payment in progress.",
+    "backToTournament": "Back to Tournament",
+    "backLink": "← Back to tournament",
+    "headingFor": "Register {name} — {tournament}",
+    "heading": "Register — {tournament}",
+    "whoIsPlaying": "Who is playing?",
+    "onePayment": "Everyone you tick is paid for in one payment. Manage the players you look after under Settings, Dependents.",
+    "summary": "Summary",
+    "entryFeeFor": "Entry Fee ({tier})",
+    "total": "Total",
+    "failed": "Registration failed. Please try again.",
+    "networkError": "A network error occurred. Please try again.",
+    "payOnChip": "You'll pay on CHIP, our payment provider, then come back here to see your registration.",
+    "submitting": "Submitting…",
+    "redirecting": "Redirecting to payment…",
+    "confirmPay": "Confirm & Pay",
+    "statusSubmitting": "Submitting your registration…",
+    "statusToChip": "Taking you to CHIP to pay…",
+    "statusConfirming": "Confirming your registration…",
+    "selectFee": "Select Entry Fee",
+    "expiredOption": " (Expired)",
+    "ineligibleOption": " (Ineligible)",
+    "leaveOut": "Leave {name} out and continue",
+    "leaveYourselfOut": "Leave yourself out and continue",
+    "tier": {
+      "until": "until {date}",
+      "ageRange": "age {min}–{max}",
+      "ageMin": "age {min}+",
+      "ageMax": "up to age {max}",
+      "ratingRange": "rating {min}–{max}",
+      "ratingMin": "rating {min}+",
+      "ratingMax": "rating up to {max}",
+      "femaleOnly": "female only"
+    },
+    "ineligible": {
+      "expired": "This fee tier has expired.",
+      "femaleTier": "This fee is for female players only.",
+      "tournamentGender": "This tournament is for {gender, select, female {female} male {male} other {{gender}}} players only.",
+      "tournamentNationality": "This tournament is for {country} players only.",
+      "oku": "This fee is for verified OKU players only — get verified in Settings.",
+      "tierTitles": "This fee is for titled players only ({titles}).",
+      "tournamentTitles": "This tournament is for titled players only ({titles}).",
+      "ratingMissing": "This fee requires a rating of at least {min}, and your profile has no {list, select, fide {FIDE {format}} national {national (MCF)} other {FIDE {format} or national}} rating.",
+      "ratingMin": "This fee requires a minimum rating of {min}.",
+      "ratingMax": "Your rating exceeds the maximum for this fee ({max}).",
+      "tooYoung": "You must be at least {min} years old on the tournament start date for this tier.",
+      "tooOld": "You must not turn {max} before the tournament start date for this tier."
+    },
+    "profile": {
+      "heading": "A few details are needed for this tournament",
+      "headingFor": "A few of {name}'s details are needed for this tournament",
+      "dateOfBirth": "Date of Birth",
+      "gender": "Gender",
+      "fideId": "FIDE ID",
+      "mcfId": "MCF ID",
+      "nationality": "Nationality",
+      "select": "Select…",
+      "selectNationality": "Select your nationality",
+      "selectNationalityFor": "Select {name}'s nationality",
+      "genderRequired": "Please select your gender.",
+      "genderRequiredFor": "Please select {name}'s gender.",
+      "nationalityRequired": "Please select your nationality.",
+      "nationalityRequiredFor": "Please select {name}'s nationality.",
+      "dobInvalid": "Please enter a valid date of birth.",
+      "dobFuture": "Date of birth cannot be in the future.",
+      "fideDigits": "FIDE ID must contain digits only.",
+      "mcfDigits": "MCF ID must contain digits only.",
+      "example": "e.g. {example}",
+      "idsOnce": "These IDs can only be set once — contact support if you need to change them later.",
+      "saveFailed": "Failed to save. Please try again.",
+      "saving": "Saving…",
+      "save": "Save & Continue"
+    },
+    "pending": {
+      "title": "Registration Submitted",
+      "several": "Their spots are reserved. These registrations are pending payment confirmation.",
+      "single": "Your spot is reserved. Your registration is pending payment confirmation.",
+      "player": "Player",
+      "reference": "Reference",
+      "feeTier": "Fee Tier",
+      "status": "Status",
+      "pendingPayment": "Pending Payment"
+    },
+    "inProgress": {
+      "title": "Payment in Progress",
+      "several": "You have a payment in progress for these players. Continue with your existing payment link to confirm their spots.",
+      "single": "You have a payment in progress for this tournament. Continue with your existing payment link to confirm your spot.",
+      "player": "Player",
+      "lockedFor": "Locked for",
+      "tierLockedFor": "Tier locked for",
+      "changeSeveral": "To change who's playing or their fees, let this payment window expire — the page will refresh when the timer ends.",
+      "changeSingle": "To choose a different fee tier, let this payment window expire — the page will refresh when the timer ends.",
+      "continue": "Continue Payment",
+      "chipNote": "This opens CHIP, our payment provider. You'll come back here once you've paid."
+    },
+    "result": {
+      "metaTitle": "Payment | MY Chess Tour",
+      "signInTitle": "Sign in to view your registration",
+      "signInBody": "Sign in to check the status of your payment and registration.",
+      "signIn": "Sign In",
+      "you": "you",
+      "thisPlayer": "This player",
+      "successTitle": "Payment Successful",
+      "confirmedSeveral": "Your payment has been confirmed. {players} are now registered. We look forward to seeing {audience, select, you {you} other {them}} at the tournament.",
+      "confirmedOther": "Your payment has been confirmed. {name}'s registration is now active. We look forward to seeing them at the tournament.",
+      "confirmedSelf": "Your payment has been confirmed. Your registration is now active. We look forward to seeing you at the tournament.",
+      "failedTitle": "Payment Not Completed",
+      "failedSeveral": "Your payment was not completed, so the registrations for {players} are not yet confirmed. Please try again.",
+      "failedOther": "Your payment was not completed, so {name}'s registration is not yet confirmed. Please try again.",
+      "failedSelf": "Your payment was not completed, so your registration is not yet confirmed. Please try again.",
+      "tryAgain": "Try Again",
+      "noneTitle": "No registration found",
+      "noneOther": "We couldn't find a registration for {name} in this tournament.",
+      "noneSeveral": "We couldn't find this payment under your account.",
+      "noneSelf": "We couldn't find a registration for this tournament under your account."
+    },
+    "bornOn": "{name} (born {date})"
+  },
+  "ComingSoon": {
+    "eyebrow": "♟ Coming Soon 2027",
+    "tagline": "Malaysia's finest chess tournament hub.",
+    "intro": "MY Chess Tour is a dedicated platform for discovering, registering, and managing chess tournaments across Malaysia — built for the chess community.",
+    "features": {
+      "browse": {
+        "title": "Browse Tournaments",
+        "body": "All upcoming events in one place, filterable by state, format, and rating."
+      },
+      "pay": {
+        "title": "Register & Pay Online",
+        "body": "Pay with FPX or DuitNow. Complete registration in just 4 clicks."
+      },
+      "profile": {
+        "title": "One Player Profile",
+        "body": "Fill your details once. No more repetitive Google Forms during registration."
+      },
+      "parents": {
+        "title": "For Parents",
+        "body": "One account for the whole family: enter your kids into tournaments and pay for them in one go."
+      },
+      "organizers": {
+        "title": "For Organizers",
+        "body": "Publish tournaments, manage registrations, and track payouts from one dashboard."
+      },
+      "more": {
+        "title": "More Coming Soon",
+        "body": "More exciting features are on the way. Join the waitlist to hear about them first."
+      }
+    },
+    "joined": "You're on the list. We'll be in touch.",
+    "emailPlaceholder": "Your email address",
+    "role": "Your role",
+    "roles": {
+      "player": "Player",
+      "organizer": "Organizer / Chess club / Chess academy",
+      "parent": "Parent",
+      "coach": "Coach",
+      "arbiter": "Arbiter",
+      "other": "Other"
+    },
+    "joining": "Joining…",
+    "join": "Join the Waitlist",
+    "noSpam": "No spam. We will only reach out when the platform is ready — or to ask for your feedback before launch.",
+    "buildProgress": "Build Progress",
+    "closed": "The waitlist is closed.",
+    "emailRequired": "Please enter your email address.",
+    "emailInvalid": "Please enter a valid email address.",
+    "roleRequired": "Please choose your role.",
+    "failed": "Something went wrong. Please contact us at support@mychesstour.com for support."
+  },
+  "OrganizerHub": {
+    "metaTitle": "Organizer Hub | MY Chess Tour",
+    "metaDescription": "Publish and manage chess tournaments with ease. MY Chess Tour gives organizers the tools to run tournaments, collect payments, and manage registrations — all in one place.",
+    "eyebrow": "For Organizers",
+    "heading": "Run better chess tournaments, online.",
+    "intro": "MY Chess Tour gives organizers everything they need to publish events, collect entry fees, and manage players — all in one place. No spreadsheets. No bank transfers. No chaos.",
+    "apply": "Apply Now",
+    "everything": "Everything you need",
+    "builtFor": "Built for Malaysian chess organizers, from grassroots clubs to national-level events.",
+    "features": {
+      "publish": {
+        "title": "Publish Tournaments",
+        "body": "Create and publish tournaments in minutes. Set formats, rounds, time controls, and prize structures from a simple dashboard."
+      },
+      "registrations": {
+        "title": "Manage Registrations",
+        "body": "View, approve, and track player registrations in real time. Export lists and monitor capacity at a glance."
+      },
+      "payments": {
+        "title": "Collect Payments Online",
+        "body": "Accept entry fees via FPX and DuitNow QR. No more bank-transfer receipts or manual reconciliation."
+      },
+      "analytics": {
+        "title": "Dashboard Analytics",
+        "body": "Track registration trends, revenue, and payout status from a single organizer dashboard."
+      },
+      "communication": {
+        "title": "Player Communication",
+        "body": "Send announcements and schedule updates directly to all registered players with one click."
+      },
+      "verified": {
+        "title": "Verified & Trusted",
+        "body": "Organizer accounts are reviewed before approval, giving players confidence when signing up for your events."
+      }
+    },
+    "ready": "Ready to get started?",
+    "readyBody": "Submit your organizer application and our team will review it within a few business days."
+  },
+  "PublicProfile": {
+    "notFound": "Player Not Found",
+    "metaTitle": "{name} — Player Profile",
+    "metaDescription": "View {name}'s chess player profile and stats.",
+    "avatar": "{name} avatar",
+    "profile": "Profile",
+    "age": "{age} years old",
+    "fideId": "FIDE ID:",
+    "mcfId": "MCF ID: {id}",
+    "edit": "Edit Profile",
+    "tournamentsJoined": "Tournaments Joined",
+    "fideStandard": "FIDE Standard",
+    "fideRapid": "FIDE Rapid",
+    "fideBlitz": "FIDE Blitz",
+    "nationalRating": "National Rating"
+  },
+  "PrizeFunding": {
+    "metaTitle": "Prize Fund Payment | MY Chess Tour",
+    "failedTitle": "Payment not completed",
+    "failedBody": "Your payment to the prize fund didn't go through, and nothing was charged. You can try again from the same link, or ask the organizer for a new one.",
+    "thanksTitle": "Thank you for funding the prizes",
+    "thanksBody": "Once your payment clears it is held by MY Chess Tour in the tournament's prize pool, separate from the organizer's money, and paid only to the winners. A receipt is on its way to your email. Anything not awarded is returned to you.",
+    "browse": "Browse Tournaments"
+  },
+  "Changelog": {
+    "metaTitle": "Changelog",
+    "metaDescription": "What's new in MY Chess Tour: every release, newest first, with what was added, improved and fixed.",
+    "heading": "Changelog",
+    "subheading": "What changed in each release, newest first.",
+    "englishOnly": "Release notes are written in English.",
+    "loadFailed": "We couldn't load the changelog right now. Please try again later, or <link>see the releases on GitHub</link>.",
+    "none": "No releases yet.",
+    "latest": "Latest",
+    "behindTheScenes": "Behind-the-scenes improvements.",
+    "pages": "Changelog pages",
+    "newer": "Newer",
+    "older": "Older",
+    "groups": {
+      "new": "New",
+      "improved": "Improved",
+      "fixed": "Fixed"
+    }
   }
 }

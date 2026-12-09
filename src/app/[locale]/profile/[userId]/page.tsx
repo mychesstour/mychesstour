@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
+import { getTranslations } from "next-intl/server";
 import NavBar from "@/components/NavBar";
 import { NOINDEX } from "@/lib/seo/indexing";
 import { getAuthClaims } from "@/services/supabase/permission";
@@ -13,9 +14,10 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { userId } = await params;
   const profile = await getPublicProfile(userId);
+  const t = await getTranslations("PublicProfile");
 
   if (!profile) {
-    return { title: "Player Not Found", robots: NOINDEX };
+    return { title: t("notFound"), robots: NOINDEX };
   }
 
   const fullName = [profile.first_name, profile.last_name]
@@ -23,8 +25,8 @@ export async function generateMetadata({
     .join(" ");
 
   return {
-    title: `${fullName} — Player Profile`,
-    description: `View ${fullName}'s chess player profile and stats.`,
+    title: t("metaTitle", { name: fullName }),
+    description: t("metaDescription", { name: fullName }),
     robots: NOINDEX,
   };
 }

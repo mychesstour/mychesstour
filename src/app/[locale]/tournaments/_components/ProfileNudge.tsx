@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
 import { useState, useSyncExternalStore } from "react";
 
@@ -29,6 +30,7 @@ function getServerSnapshot() {
  * dismissal is remembered per-browser.
  */
 export default function ProfileNudge() {
+  const t = useTranslations("ProfileNudge");
   const storedDismissed = useSyncExternalStore(
     subscribe,
     getSnapshot,
@@ -52,19 +54,18 @@ export default function ProfileNudge() {
   return (
     <div className="card card--featured flex items-center gap-4 p-4 my-4">
       <p className="font-lato text-text-secondary flex-1 text-sm">
-        Complete your player profile to speed up tournament registration and
-        unlock age, rated, and category entries.{" "}
+        {t("body")}{" "}
         <Link
           href="/settings"
           className="text-gold-bright whitespace-nowrap hover:underline"
         >
-          Complete profile →
+          {t("cta")}
         </Link>
       </p>
       <button
         type="button"
         onClick={dismiss}
-        aria-label="Dismiss"
+        aria-label={t("dismiss")}
         className="text-text-muted hover:text-text-secondary shrink-0 text-lg leading-none transition-colors"
       >
         ×

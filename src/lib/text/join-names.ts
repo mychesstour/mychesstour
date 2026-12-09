@@ -1,4 +1,11 @@
-export function joinNames(names: string[]): string {
-  if (names.length <= 1) return names.join("");
-  return `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+import { DEFAULT_LOCALE, intlLocale, type Locale } from "@/i18n/locales";
+
+export function joinNames(
+  names: string[],
+  locale: Locale = DEFAULT_LOCALE,
+): string {
+  return new Intl.ListFormat(intlLocale(locale), {
+    style: "long",
+    type: "conjunction",
+  }).format(names);
 }

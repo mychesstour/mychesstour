@@ -1,3 +1,4 @@
+import { useLocale } from "next-intl";
 import type { PublicPrizeWinners } from "@/services/prizes/public-winners";
 import { formatRm } from "../../utils";
 
@@ -6,6 +7,7 @@ export default function WinnersTab({
 }: {
   winners: PublicPrizeWinners[];
 }) {
+  const locale = useLocale();
   return (
     <ul className="flex max-w-2xl flex-col gap-3">
       {winners.map((prize) => (
@@ -18,7 +20,7 @@ export default function WinnersTab({
             </p>
             {prize.amount_cents > 0 && (
               <span className="font-cinzel text-text-primary text-sm font-semibold">
-                {formatRm(prize.amount_cents)}
+                {formatRm(prize.amount_cents, locale)}
               </span>
             )}
           </div>

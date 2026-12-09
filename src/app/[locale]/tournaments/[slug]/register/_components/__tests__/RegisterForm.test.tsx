@@ -50,7 +50,7 @@ afterAll(() => {
   vi.useRealTimers();
 });
 
-import RegisterForm from "../RegisterForm";
+import RegisterForm, { type UnavailableReason } from "../RegisterForm";
 
 // ---------------------------------------------------------------------------
 // Fixtures
@@ -1529,7 +1529,9 @@ describe("RegisterForm for several players", () => {
     { type: "junior", amount_cents: 1000, age_max: 12 },
   ] as TournamentDetail["entry_fees"]["additional"];
 
-  function players(overrides: { liaUnavailable?: string | null } = {}) {
+  function players(
+    overrides: { liaUnavailable?: UnavailableReason | null } = {},
+  ) {
     return [
       {
         id: "u1",
@@ -1560,7 +1562,7 @@ describe("RegisterForm for several players", () => {
 
   function renderCart(
     selected: string[] = ["u1", "kai"],
-    overrides: { liaUnavailable?: string | null } = {},
+    overrides: { liaUnavailable?: UnavailableReason | null } = {},
   ) {
     return render(
       <RegisterForm
@@ -1573,7 +1575,7 @@ describe("RegisterForm for several players", () => {
   }
 
   it("lists who can play, with the ones who can't disabled", () => {
-    renderCart(["u1"], { liaUnavailable: "already registered" });
+    renderCart(["u1"], { liaUnavailable: "confirmed" });
     expect(screen.getByRole("checkbox", { name: /Myself/ })).toHaveProperty(
       "checked",
       true,

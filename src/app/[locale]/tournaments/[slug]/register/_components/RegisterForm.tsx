@@ -1,13 +1,10 @@
 "use client";
 
+import { useLocale, useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { TournamentDetail, Restrictions } from "../../types";
-import {
-  formatRm,
-  formatRmExact,
-  toTitleCase,
-} from "@/app/[locale]/tournaments/utils";
+import { formatRm, formatRmExact } from "@/app/[locale]/tournaments/utils";
 import type {
   CheckoutResponse,
   PlayerProfile,
@@ -24,6 +21,13 @@ import type { PendingRegistration } from "./RegistrationPending";
 import RegistrationPending from "./RegistrationPending";
 import PlayerEntry from "./PlayerEntry";
 import type { CompletableField } from "./CompleteProfilePrompt";
+import { useTierDescriber } from "./useTierDescriber";
+
+export type UnavailableReason =
+  | "confirmed"
+  | "forfeited"
+  | "agedOut"
+  | "paidElsewhere";
 
 export interface CartPlayer {
   id: string;
@@ -31,7 +35,7 @@ export interface CartPlayer {
   name: string;
   isSelf: boolean;
   profile: PlayerProfile | null;
-  unavailable: string | null;
+  unavailable: UnavailableReason | null;
 }
 
 interface FormParticipant {
@@ -71,11 +75,12 @@ function singlePlayer(
   userId: string,
   participant: FormParticipant | null,
   profile: PlayerProfile | null,
+  labels: { you: string; myself: string },
 ): CartPlayer {
   return {
     id: participant?.id ?? userId,
-    firstName: participant?.firstName ?? "You",
-    name: participant?.isSelf === false ? participant.firstName : "Myself",
+    firstName: participant?.firstName ?? labels.you,
+    name: participant?.isSelf === false ? participant.firstName : labels.myself,
     isSelf: participant ? participant.isSelf : true,
     profile,
     unavailable: null,
@@ -114,8 +119,18 @@ export default function RegisterForm({
   initialSelected,
   restrictions = null,
 }: Props) {
+  const t = useTranslations("Register");
+  const tIneligible = useTranslations("Register.ineligible");
+  const locale = useLocale();
+  const describe = useTierDescriber(tournament.timezone);
   const [players] = useState<CartPlayer[]>(
-    () => givenPlayers ?? [singlePlayer(userId, participant, playerProfile)],
+    () =>
+      givenPlayers ?? [
+        singlePlayer(userId, participant, playerProfile, {
+          you: t("you"),
+          myself: t("myself"),
+        }),
+      ],
   );
   const several = players.length > 1;
 
@@ -134,7 +149,7 @@ export default function RegisterForm({
     Object.fromEntries(
       players.map((p) => [
         p.id,
-        buildTiers(tournament, restrictions, p.profile, now)[0]?.type,
+        buildTiers(tournament, restrictions, p.profile, now, describe)[0]?.type,
       ]),
     ),
   );
@@ -154,11 +169,17 @@ export default function RegisterForm({
       .filter((p) => selected.includes(p.id))
       .map((player) => {
         const profile = profiles[player.id] ?? null;
-        const tiers = buildTiers(tournament, restrictions, profile, now);
+        const tiers = buildTiers(
+          tournament,
+          restrictions,
+          profile,
+          now,
+          describe,
+        );
         const wanted = tierBy[player.id] ?? initialTiers[player.id];
-        const tier = tiers.find((t) => t.type === wanted) ?? tiers[0];
-        const eligibilityError = tier.expired
-          ? "This fee tier has expired."
+        const tier = tiers.find((option) => option.type === wanted) ?? tiers[0];
+        const ineligibility = tier.expired
+          ? { key: "expired" as const }
           : checkHardEligibility(
               tier,
               restrictions,
@@ -166,6 +187,9 @@ export default function RegisterForm({
               startDate,
               rating,
             );
+        const eligibilityError = ineligibility
+          ? tIneligible(ineligibility.key, ineligibility.values)
+          : null;
         return {
           player,
           tiers,
@@ -185,6 +209,8 @@ export default function RegisterForm({
     tournament,
     restrictions,
     now,
+    describe,
+    tIneligible,
   ]);
 
   const totalCents = entries.reduce((sum, e) => sum + e.tier.amount_cents, 0);
@@ -280,12 +306,10 @@ export default function RegisterForm({
           ]),
         ),
       );
-      setErrorMessage(
-        json.error?.message ?? "Registration failed. Please try again.",
-      );
+      setErrorMessage(json.error?.message ?? t("failed"));
       setStatus("error");
     } catch {
-      setErrorMessage("A network error occurred. Please try again.");
+      setErrorMessage(t("networkError"));
       setStatus("error");
     }
   }
@@ -304,8 +328,11 @@ export default function RegisterForm({
   const onlyPlayer = several ? null : players[0];
   const heading =
     onlyPlayer && !onlyPlayer.isSelf
-      ? `Register ${onlyPlayer.firstName} — ${tournament.name}`
-      : `Register — ${tournament.name}`;
+      ? t("headingFor", {
+          name: onlyPlayer.firstName,
+          tournament: tournament.name,
+        })
+      : t("heading", { tournament: tournament.name });
 
   return (
     <div className="mx-auto max-w-lg">
@@ -317,7 +344,7 @@ export default function RegisterForm({
         {several && (
           <fieldset className="card flex flex-col gap-2 p-6">
             <legend className="font-cinzel text-text-muted px-1 text-xs font-semibold tracking-widest uppercase">
-              Who is playing?
+              {t("whoIsPlaying")}
             </legend>
             {players.map((player) => (
               <label
@@ -336,15 +363,14 @@ export default function RegisterForm({
                   {player.unavailable && (
                     <span className="text-text-muted">
                       {" "}
-                      ({player.unavailable})
+                      ({t(`unavailable.${player.unavailable}`)})
                     </span>
                   )}
                 </span>
               </label>
             ))}
             <p className="font-lato text-text-muted text-xs">
-              Everyone you tick is paid for in one payment. Manage the players
-              you look after under Settings, Dependents.
+              {t("onePayment")}
             </p>
           </fieldset>
         )}
@@ -388,7 +414,7 @@ export default function RegisterForm({
         {entries.length > 0 && (
           <div className="card flex flex-col gap-2 p-6">
             <h2 className="font-cinzel text-text-muted mb-1 text-xs font-semibold tracking-widest uppercase">
-              Summary
+              {t("summary")}
             </h2>
             {entries.map((entry) => (
               <div
@@ -397,20 +423,18 @@ export default function RegisterForm({
               >
                 <span>
                   {several
-                    ? `${entry.player.name} — ${toTitleCase(entry.tier.label)}`
-                    : `Entry Fee (${toTitleCase(entry.tier.label)})`}
+                    ? `${entry.player.name} — ${entry.tier.label}`
+                    : t("entryFeeFor", { tier: entry.tier.label })}
                 </span>
-                <span>
-                  {entry.tier.amount_cents === 0
-                    ? "Free"
-                    : formatRm(entry.tier.amount_cents)}
-                </span>
+                <span>{formatRm(entry.tier.amount_cents, locale)}</span>
               </div>
             ))}
             <div className="font-cinzel text-text-primary border-border mt-1 flex justify-between border-t pt-2 text-sm font-bold">
-              <span>Total</span>
+              <span>{t("total")}</span>
               <span>
-                {totalCents === 0 ? "Free" : formatRmExact(totalCents)}
+                {totalCents === 0
+                  ? formatRm(0, locale)
+                  : formatRmExact(totalCents, locale)}
               </span>
             </div>
           </div>
@@ -432,8 +456,7 @@ export default function RegisterForm({
                 id="register-payment-note"
                 className="font-lato text-text-secondary text-center text-xs"
               >
-                You&apos;ll pay on CHIP, our payment provider, then come back
-                here to see your registration.
+                {t("payOnChip")}
               </p>
             )}
             <button
@@ -446,21 +469,21 @@ export default function RegisterForm({
               disabled={busy || entries.length === 0 || anyIneligible}
             >
               {status === "submitting"
-                ? "Submitting…"
+                ? t("submitting")
                 : status === "redirecting"
-                  ? "Redirecting to payment…"
-                  : "Confirm & Pay"}
+                  ? t("redirecting")
+                  : t("confirmPay")}
             </button>
           </>
         )}
 
         <p className="sr-only" role="status">
           {status === "submitting"
-            ? "Submitting your registration…"
+            ? t("statusSubmitting")
             : status === "redirecting"
               ? totalCents > 0
-                ? "Taking you to CHIP to pay…"
-                : "Confirming your registration…"
+                ? t("statusToChip")
+                : t("statusConfirming")
               : ""}
         </p>
 
@@ -468,7 +491,7 @@ export default function RegisterForm({
           href={`/tournaments/${tournament.slug}`}
           className="font-lato text-text-muted hover:text-text-secondary text-center text-sm transition-colors"
         >
-          ← Back to tournament
+          {t("backLink")}
         </Link>
       </form>
     </div>

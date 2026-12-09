@@ -1,14 +1,17 @@
 import { Link } from "@/i18n/navigation";
 import type { Metadata } from "next";
+import { getTranslations } from "next-intl/server";
 import NavBar from "@/components/NavBar";
 import { TrophyIcon, PayIcon, BrowseIcon } from "@/app/components/Icons";
 import { getAuthClaims } from "@/services/supabase/permission";
 
-export const metadata: Metadata = {
-  title: "Organizer Hub | MY Chess Tour",
-  description:
-    "Publish and manage chess tournaments with ease. MY Chess Tour gives organizers the tools to run tournaments, collect payments, and manage registrations — all in one place.",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("OrganizerHub");
+  return {
+    title: { absolute: t("metaTitle") },
+    description: t("metaDescription"),
+  };
+}
 
 function ChartIcon() {
   return (
@@ -58,46 +61,17 @@ function ShieldIcon() {
 }
 
 const FEATURES = [
-  {
-    icon: <TrophyIcon />,
-    title: "Publish Tournaments",
-    description:
-      "Create and publish tournaments in minutes. Set formats, rounds, time controls, and prize structures from a simple dashboard.",
-  },
-  {
-    icon: <BrowseIcon />,
-    title: "Manage Registrations",
-    description:
-      "View, approve, and track player registrations in real time. Export lists and monitor capacity at a glance.",
-  },
-  {
-    icon: <PayIcon />,
-    title: "Collect Payments Online",
-    description:
-      "Accept entry fees via FPX and DuitNow QR. No more bank-transfer receipts or manual reconciliation.",
-  },
-  {
-    icon: <ChartIcon />,
-    title: "Dashboard Analytics",
-    description:
-      "Track registration trends, revenue, and payout status from a single organizer dashboard.",
-  },
-  {
-    icon: <BellIcon />,
-    title: "Player Communication",
-    description:
-      "Send announcements and schedule updates directly to all registered players with one click.",
-  },
-  {
-    icon: <ShieldIcon />,
-    title: "Verified & Trusted",
-    description:
-      "Organizer accounts are reviewed before approval, giving players confidence when signing up for your events.",
-  },
-];
+  { icon: <TrophyIcon />, key: "publish" },
+  { icon: <BrowseIcon />, key: "registrations" },
+  { icon: <PayIcon />, key: "payments" },
+  { icon: <ChartIcon />, key: "analytics" },
+  { icon: <BellIcon />, key: "communication" },
+  { icon: <ShieldIcon />, key: "verified" },
+] as const;
 
 export default async function OrganizerLandingPage() {
   const claims = await getAuthClaims();
+  const t = await getTranslations("OrganizerHub");
   const applyHref = claims
     ? "/organizations/apply"
     : "/auth/login?redirectTo=/organizations/apply&message=login-required";
@@ -109,18 +83,16 @@ export default async function OrganizerLandingPage() {
       <main>
         {/* Hero */}
         <section className="mx-auto max-w-3xl px-6 py-16 text-center md:px-10">
-          <p className="text--eyebrow mb-4">For Organizers</p>
-          <h1 className="mb-4">Run better chess tournaments, online.</h1>
+          <p className="text--eyebrow mb-4">{t("eyebrow")}</p>
+          <h1 className="mb-4">{t("heading")}</h1>
           <p className="text--body text-text-secondary mx-auto mb-8 max-w-xl">
-            MY Chess Tour gives organizers everything they need to publish
-            events, collect entry fees, and manage players — all in one place.
-            No spreadsheets. No bank transfers. No chaos.
+            {t("intro")}
           </p>
           <Link
             href={applyHref}
             className="btn-primary inline-block w-auto px-10 py-3"
           >
-            Apply Now
+            {t("apply")}
           </Link>
         </section>
 
@@ -136,17 +108,18 @@ export default async function OrganizerLandingPage() {
 
         {/* Features */}
         <section className="mx-auto max-w-3xl px-6 py-12 md:px-10">
-          <h2 className="mb-2 text-center">Everything you need</h2>
+          <h2 className="mb-2 text-center">{t("everything")}</h2>
           <p className="text--body text-text-muted mb-10 text-center">
-            Built for Malaysian chess organizers, from grassroots clubs to
-            national-level events.
+            {t("builtFor")}
           </p>
           <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            {FEATURES.map(({ icon, title, description }) => (
-              <div key={title} className="card flex flex-col p-5">
+            {FEATURES.map(({ icon, key }) => (
+              <div key={key} className="card flex flex-col p-5">
                 <span className="icon--landing-page">{icon}</span>
-                <p className="text--ui-label mb-2">{title}</p>
-                <p className="text--small">{description}</p>
+                <p className="text--ui-label mb-2">
+                  {t(`features.${key}.title`)}
+                </p>
+                <p className="text--small">{t(`features.${key}.body`)}</p>
               </div>
             ))}
           </div>
@@ -154,16 +127,15 @@ export default async function OrganizerLandingPage() {
 
         {/* CTA banner */}
         <section className="border-border mx-auto max-w-3xl border-t px-6 py-12 text-center md:px-10">
-          <h2 className="mb-3">Ready to get started?</h2>
+          <h2 className="mb-3">{t("ready")}</h2>
           <p className="text--body text-text-secondary mb-8">
-            Submit your organizer application and our team will review it within
-            a few business days.
+            {t("readyBody")}
           </p>
           <Link
             href={applyHref}
             className="btn-primary inline-block w-auto px-10 py-3"
           >
-            Apply Now
+            {t("apply")}
           </Link>
         </section>
       </main>

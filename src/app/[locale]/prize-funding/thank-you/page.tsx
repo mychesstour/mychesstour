@@ -1,12 +1,13 @@
 import { Link } from "@/i18n/navigation";
 import type { Metadata } from "next";
+import { getTranslations } from "next-intl/server";
 import NavBar from "@/components/NavBar";
 import { NOINDEX } from "@/lib/seo/indexing";
 
-export const metadata: Metadata = {
-  title: "Prize Fund Payment | MY Chess Tour",
-  robots: NOINDEX,
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("PrizeFunding");
+  return { title: { absolute: t("metaTitle") }, robots: NOINDEX };
+}
 
 // Where CHIP returns a sponsor after paying into a platform-distributed prize
 // pool (#523). The sponsor usually has no account here, and the payment's
@@ -19,6 +20,7 @@ export default async function PrizeFundingThankYouPage({
 }) {
   const { status } = await searchParams;
   const failed = status === "failed";
+  const t = await getTranslations("PrizeFunding");
 
   return (
     <div className="bg-bg-base flex-1">
@@ -28,26 +30,17 @@ export default async function PrizeFundingThankYouPage({
           <div className="card card--featured flex flex-col p-8 text-center">
             {failed ? (
               <>
-                <h1 className="confirm-title">Payment not completed</h1>
-                <p className="confirm-body">
-                  Your payment to the prize fund didn&apos;t go through, and
-                  nothing was charged. You can try again from the same link, or
-                  ask the organizer for a new one.
-                </p>
+                <h1 className="confirm-title">{t("failedTitle")}</h1>
+                <p className="confirm-body">{t("failedBody")}</p>
               </>
             ) : (
               <>
-                <h1 className="confirm-title">Thank you for funding the prizes</h1>
-                <p className="confirm-body">
-                  Once your payment clears it is held by MY Chess Tour in the
-                  tournament&apos;s prize pool, separate from the organizer&apos;s
-                  money, and paid only to the winners. A receipt is on its way
-                  to your email. Anything not awarded is returned to you.
-                </p>
+                <h1 className="confirm-title">{t("thanksTitle")}</h1>
+                <p className="confirm-body">{t("thanksBody")}</p>
               </>
             )}
             <Link href="/" className="btn-primary mt-2 rounded-md text-center">
-              Browse Tournaments
+              {t("browse")}
             </Link>
           </div>
         </div>

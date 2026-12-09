@@ -163,7 +163,7 @@ describe("axe finds no WCAG A/AA problems in", () => {
             name: "Lia Kid",
             isSelf: false,
             profile: null,
-            unavailable: "already registered",
+            unavailable: "confirmed",
           },
         ]}
         initialSelected={["u1", "kai"]}

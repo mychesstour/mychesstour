@@ -1,3 +1,4 @@
+import { useTranslations } from "next-intl";
 import { FemaleIcon, MaleIcon } from "@/app/components/Icons";
 import type { StartingRankPlayer } from "../types";
 
@@ -126,11 +127,10 @@ function AccessMessage({
   tournamentStarted: boolean;
   isAuthenticated: boolean;
 }) {
+  const t = useTranslations("StartingRank");
   if (tournamentStarted) return null;
 
-  const message = isAuthenticated
-    ? "Register for this tournament to view the starting rank before the tournament begins."
-    : "Sign in and register for this tournament to view the starting rank before it begins.";
+  const message = isAuthenticated ? t("registerToView") : t("signInToView");
 
   return (
     <div className="flex flex-col items-center justify-center py-16 px-4 text-center">
@@ -143,29 +143,31 @@ function AccessMessage({
 }
 
 function EmptyState() {
+  const t = useTranslations("StartingRank");
   return (
     <div className="flex flex-col items-center justify-center py-16 px-4 text-center">
       <div className="text-4xl mb-4 opacity-20">♟</div>
       <p className="font-lato text-sm text-text-muted leading-relaxed">
-        No confirmed registrations yet.
+        {t("empty")}
       </p>
     </div>
   );
 }
 
 function GenderIcon({ gender }: { gender: "male" | "female" | null }) {
+  const t = useTranslations("Chess");
   if (gender === "male")
     return (
-      <span className="inline-flex align-middle" title="Male">
+      <span className="inline-flex align-middle" title={t("gender.male")}>
         <MaleIcon />
-        <span className="sr-only">Male</span>
+        <span className="sr-only">{t("gender.male")}</span>
       </span>
     );
   if (gender === "female")
     return (
-      <span className="inline-flex align-middle" title="Female">
+      <span className="inline-flex align-middle" title={t("gender.female")}>
         <FemaleIcon />
-        <span className="sr-only">Female</span>
+        <span className="sr-only">{t("gender.female")}</span>
       </span>
     );
   return <span className="text-text-disabled">—</span>;
@@ -177,6 +179,7 @@ export default function StartingRankTab({
   tournamentStarted,
   isAuthenticated,
 }: Props) {
+  const t = useTranslations("StartingRank");
   if (!canViewStartingRank) {
     return (
       <AccessMessage
@@ -197,13 +200,13 @@ export default function StartingRankTab({
           <thead>
             <tr className="font-cinzel text-xs uppercase tracking-widest text-text-muted">
               <th className="text-left w-10">#</th>
-              <th className="text-left w-10">Nat.</th>
-              <th className="text-left">Name</th>
+              <th className="text-left w-10">{t("nationality")}</th>
+              <th className="text-left">{t("name")}</th>
               <th className="text-right">FIDE ID</th>
               <th className="text-right">MCF ID</th>
               <th className="text-right">FIDE</th>
               <th className="text-right">MCF</th>
-              <th className="text-center w-10">Gender</th>
+              <th className="text-center w-10">{t("gender")}</th>
             </tr>
           </thead>
           <tbody>
@@ -295,8 +298,7 @@ export default function StartingRankTab({
         </table>
       </div>
       <p className="font-lato text-xs text-text-muted mt-4 text-right">
-        {startingRank.length} player{startingRank.length !== 1 ? "s" : ""}{" "}
-        registered
+        {t("registeredCount", { count: startingRank.length })}
       </p>
     </div>
   );

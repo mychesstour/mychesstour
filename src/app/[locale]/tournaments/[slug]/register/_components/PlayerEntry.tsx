@@ -1,5 +1,6 @@
 "use client";
 
+import { useLocale, useTranslations } from "next-intl";
 import { formatRm } from "@/app/[locale]/tournaments/utils";
 import type { TierOption } from "../_lib/tiers";
 import type { PlayerProfile } from "../types";
@@ -36,7 +37,9 @@ export default function PlayerEntry({
   onProfileSaved,
   onLeaveOut,
 }: Props) {
-  const selected = tiers.find((t) => t.type === selectedTier) ?? tiers[0];
+  const t = useTranslations("Register");
+  const locale = useLocale();
+  const selected = tiers.find((tier) => tier.type === selectedTier) ?? tiers[0];
   const selectId =
     index === 0 ? "register-fee-tier" : `register-fee-tier-${index}`;
   const noteId = `${selectId}-note`;
@@ -54,7 +57,7 @@ export default function PlayerEntry({
           htmlFor={selectId}
           className="font-cinzel text-text-muted text-xs font-semibold tracking-widest uppercase"
         >
-          Select Entry Fee
+          {t("selectFee")}
         </label>
 
         <div className="relative">
@@ -72,12 +75,11 @@ export default function PlayerEntry({
                 value={tier.type}
                 disabled={!tier.eligible}
               >
-                {tier.label} —{" "}
-                {tier.amount_cents === 0 ? "Free" : formatRm(tier.amount_cents)}
+                {tier.label} — {formatRm(tier.amount_cents, locale)}
                 {tier.expired
-                  ? " (Expired)"
+                  ? t("expiredOption")
                   : !tier.eligible
-                    ? " (Ineligible)"
+                    ? t("ineligibleOption")
                     : ""}
               </option>
             ))}
@@ -107,7 +109,9 @@ export default function PlayerEntry({
               onClick={onLeaveOut}
               className="font-lato text-text-muted hover:text-text-secondary mt-1 text-xs underline"
             >
-              Leave {playerName ?? "yourself"} out and continue
+              {playerName
+                ? t("leaveOut", { name: playerName })
+                : t("leaveYourselfOut")}
             </button>
           )}
         </div>

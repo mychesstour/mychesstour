@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useEffect, useState } from "react";
+import { useTranslations } from "next-intl";
 
 interface MultiSelectProps {
   label: string;
@@ -17,6 +18,7 @@ function MultiSelectDropdown({
   onChange,
   multiColumn = false,
 }: MultiSelectProps) {
+  const t = useTranslations("Tournaments");
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
@@ -45,7 +47,7 @@ function MultiSelectDropdown({
           .filter((o) => selected.includes(o.value))
           .map((o) => o.label)
           .join(", ")
-      : `${label} (${selected.length})`
+      : t("selectedCount", { label, count: selected.length })
     : label;
 
   return (
@@ -84,24 +86,14 @@ function MultiSelectDropdown({
 
 // ─────────────────────────────────────────────────────────────
 
-const FORMAT_OPTIONS = [
-  { value: "rapid", label: "Rapid" },
-  { value: "blitz", label: "Blitz" },
-  { value: "classical", label: "Classical" },
-];
+const FORMATS = ["rapid", "blitz", "classical"] as const;
 
-const RATING_OPTIONS = [
-  { value: "fide", label: "FIDE Rated" },
-  { value: "mcf", label: "MCF Rated" },
-  { value: "unrated", label: "Unrated" },
-];
-
-const DATE_OPTIONS = [
-  { value: "any", label: "Any Date" },
-  { value: "this-week", label: "This Week" },
-  { value: "this-month", label: "This Month" },
-  { value: "next-month", label: "Next Month" },
-];
+const DATES = [
+  { value: "any", key: "anyDate" },
+  { value: "this-week", key: "thisWeek" },
+  { value: "this-month", key: "thisMonth" },
+  { value: "next-month", key: "nextMonth" },
+] as const;
 
 interface FilterBarProps {
   search: string;
@@ -130,6 +122,17 @@ export default function FilterBar({
   onDateFilterChange,
   allStates,
 }: FilterBarProps) {
+  const t = useTranslations("Tournaments");
+  const tChess = useTranslations("Chess");
+  const formatOptions = FORMATS.map((value) => ({
+    value,
+    label: tChess(`format.${value}`),
+  }));
+  const ratingOptions = [
+    { value: "fide", label: tChess("fideRated") },
+    { value: "mcf", label: tChess("mcfRated") },
+    { value: "unrated", label: tChess("unrated") },
+  ];
   const stateOptions = allStates.map((s) => ({ value: s, label: s }));
   const hasActiveFilters =
     !!search ||
@@ -153,7 +156,8 @@ export default function FilterBar({
         <input
           id="search-tournaments"
           type="text"
-          placeholder="Search tournaments…"
+          placeholder={t("search")}
+          aria-label={t("searchLabel")}
           value={search}
           onChange={(e) => onSearchChange(e.target.value)}
           className="input"
@@ -162,21 +166,21 @@ export default function FilterBar({
         {/* Filter row */}
         <div className="mt-3 flex flex-wrap items-center gap-2.5">
           <MultiSelectDropdown
-            label="Format"
-            options={FORMAT_OPTIONS}
+            label={t("format")}
+            options={formatOptions}
             selected={formats}
             onChange={onFormatsChange}
           />
           <MultiSelectDropdown
-            label="State"
+            label={t("state")}
             options={stateOptions}
             selected={states}
             onChange={onStatesChange}
             multiColumn
           />
           <MultiSelectDropdown
-            label="Rating"
-            options={RATING_OPTIONS}
+            label={t("rating")}
+            options={ratingOptions}
             selected={ratings}
             onChange={onRatingsChange}
           />
@@ -185,15 +189,16 @@ export default function FilterBar({
             id="date-filter"
             value={dateFilter}
             onChange={(e) => onDateFilterChange(e.target.value)}
+            aria-label={t("dateFilter")}
             className={
               dateFilter !== "any"
                 ? "filter-btn filter-btn--active"
                 : "filter-btn"
             }
           >
-            {DATE_OPTIONS.map((opt) => (
+            {DATES.map((opt) => (
               <option key={opt.value} value={opt.value}>
-                {opt.label}
+                {t(opt.key)}
               </option>
             ))}
           </select>
@@ -202,7 +207,7 @@ export default function FilterBar({
 
           {hasActiveFilters && (
             <button onClick={handleReset} className="filter-clear-btn">
-              Clear filters
+              {t("clearFilters")}
             </button>
           )}
         </div>
