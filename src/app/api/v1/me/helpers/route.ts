@@ -21,6 +21,7 @@ import {
   HELPER_RELATIONSHIP_LABELS,
   isHelperRelationship,
 } from "@/lib/guardianship/helper-relationships";
+import { errorText, withRequestLocale } from "@/i18n/api-locale";
 
 export const runtime = "nodejs";
 
@@ -28,7 +29,7 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 function unauthorized(): NextResponse {
   return NextResponse.json(
-    { error: { code: "UNAUTHORIZED", message: "Authentication required" } },
+    { error: { code: "UNAUTHORIZED", message: errorText("authRequired") } },
     { status: 401 },
   );
 }
@@ -85,7 +86,7 @@ async function handlePost(request: NextRequest): Promise<NextResponse> {
     body = await request.json();
   } catch {
     return NextResponse.json(
-      { error: { code: "INVALID_JSON", message: "Invalid JSON body" } },
+      { error: { code: "INVALID_JSON", message: errorText("invalidJson") } },
       { status: 400 },
     );
   }
@@ -161,5 +162,7 @@ async function handlePost(request: NextRequest): Promise<NextResponse> {
   );
 }
 
-export const GET = handleGet;
-export const POST = withAuditContext("helper.invite", handlePost);
+export const GET = withRequestLocale(handleGet);
+export const POST = withRequestLocale(
+  withAuditContext("helper.invite", handlePost),
+);

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { internalErrorResponse } from "@/lib/http/internal-error";
+import { errorText } from "@/i18n/api-locale";
 
 /**
  * Turns an error from create_ / accept_ / decline_ / revoke_organization_invitation
@@ -17,46 +18,46 @@ export function invitationErrorResponse(
   const is = (sentinel: string) => error.message.startsWith(sentinel);
 
   if (is("INVITATION_NOT_FOUND")) {
-    return respond("NOT_FOUND", "Invitation not found", 404);
+    return respond("NOT_FOUND", errorText("invitationNotFound"), 404);
   }
   if (is("INVITATION_WRONG_ACCOUNT")) {
     return respond(
       "WRONG_ACCOUNT",
-      "This invitation was sent to a different email address. Sign in with that address to accept it.",
+      errorText("invitationWrongEmail"),
       403,
     );
   }
   if (is("INVITATION_FORBIDDEN")) {
-    return respond("FORBIDDEN", "Insufficient permissions", 403);
+    return respond("FORBIDDEN", errorText("insufficientPermissions"), 403);
   }
   if (is("INVITATION_ALREADY_MEMBER")) {
     return respond(
       "CONFLICT",
-      "User is already a member of this organization",
+      errorText("alreadyMember"),
       409,
     );
   }
   if (is("INVITATION_INVALID_ROLE")) {
     return respond(
       "VALIDATION_ERROR",
-      "Role must be 'admin' or 'member'",
+      errorText("roleAdminOrMember"),
       400,
     );
   }
   if (is("INVITATION_EXPIRED")) {
-    return respond("INVITATION_EXPIRED", "This invitation has expired", 410);
+    return respond("INVITATION_EXPIRED", errorText("invitationExpired"), 410);
   }
   if (is("INVITATION_CLOSED")) {
     return respond(
       "INVITATION_CLOSED",
-      "This invitation is no longer open",
+      errorText("invitationClosed"),
       409,
     );
   }
   if (is("INVITATION_ORG_UNAVAILABLE")) {
     return respond(
       "FORBIDDEN",
-      "This organization isn't accepting members right now",
+      errorText("orgNotAcceptingMembers"),
       403,
     );
   }

@@ -1,40 +1,40 @@
-const RECIPIENT_PROBLEMS: Record<string, string> = {
-  organization_not_approved: "The organization is not approved.",
-  entity_type_missing: "The organization has no entity type on file.",
-  agreement_not_current:
-    "The organization has not accepted the current Organizer Agreement.",
-  bank_account_not_verified:
-    "The organization does not have a verified payout bank account.",
+import { errorText, type ErrorKey } from "@/i18n/api-locale";
+
+const RECIPIENT_PROBLEMS: Record<string, ErrorKey> = {
+  organization_not_approved: "recipientNotApproved",
+  entity_type_missing: "recipientEntityTypeMissing",
+  agreement_not_current: "recipientAgreementNotCurrent",
+  bank_account_not_verified: "recipientBankNotVerified",
 };
 
-const BLOCK_REASONS: Record<string, string> = {
-  tournament_not_found: "The tournament could not be found.",
-  tournament_cancelled: "The tournament is cancelled.",
-  cancellation_pending: "A cancellation request is under review.",
-  refund_pending: "A player refund has not settled yet.",
+const BLOCK_REASONS: Record<string, ErrorKey> = {
+  tournament_not_found: "blockTournamentNotFound",
+  tournament_cancelled: "blockTournamentCancelled",
+  cancellation_pending: "blockCancellationPending",
+  refund_pending: "blockRefundPending",
 };
 
 export function describeRecipientProblem(code: string): string {
-  return RECIPIENT_PROBLEMS[code] ?? "The organization cannot receive payouts right now.";
+  return errorText(RECIPIENT_PROBLEMS[code] ?? "recipientFallback");
 }
 
 export function describeBlockReason(code: string): string {
-  return BLOCK_REASONS[code] ?? "This tournament cannot be paid out right now.";
+  return errorText(BLOCK_REASONS[code] ?? "blockFallback");
 }
 
-const EARLY_PAYOUT_PROBLEMS: Record<string, string> = {
-  tournament_not_published: "Early payouts are only available for published tournaments.",
-  beneficiary_set:
-    "This tournament pays out to a nominated organization, so it can only be paid out in full after it ends.",
-  early_payout_limit_reached: "Both early payouts for this tournament have been used.",
-  early_payout_in_flight:
-    "An early payout for this tournament is already waiting for review or being sent.",
-  nothing_payable_early: "There is nothing left that can be paid out early yet.",
+const EARLY_PAYOUT_PROBLEMS: Record<string, ErrorKey> = {
+  tournament_not_published: "earlyNotPublished",
+  beneficiary_set: "earlyBeneficiarySet",
+  early_payout_limit_reached: "earlyLimitReached",
+  early_payout_in_flight: "earlyInFlight",
+  nothing_payable_early: "earlyNothingPayable",
 };
 
 export function describeEarlyPayoutProblem(code: string): string {
-  if (EARLY_PAYOUT_PROBLEMS[code]) return EARLY_PAYOUT_PROBLEMS[code];
-  if (BLOCK_REASONS[code]) return BLOCK_REASONS[code];
-  if (RECIPIENT_PROBLEMS[code]) return RECIPIENT_PROBLEMS[code];
-  return "An early payout can't be requested for this tournament right now.";
+  return errorText(
+    EARLY_PAYOUT_PROBLEMS[code] ??
+      BLOCK_REASONS[code] ??
+      RECIPIENT_PROBLEMS[code] ??
+      "earlyFallback",
+  );
 }

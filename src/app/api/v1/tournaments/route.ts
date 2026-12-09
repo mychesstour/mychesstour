@@ -2,6 +2,7 @@ import { supabaseAdmin } from "@/services/supabase/admin";
 import { resolveTimeZone } from "@/lib/tournaments/datetime";
 import { NextResponse } from "next/server";
 import { internalErrorResponse } from "@/lib/http/internal-error";
+import { withRequestLocale } from "@/i18n/api-locale";
 
 interface TournamentRow {
   id: string;
@@ -28,7 +29,7 @@ interface ParticipantCount {
   count: number;
 }
 
-export async function GET() {
+async function handleGet() {
   const { data: rows, error } = await supabaseAdmin
     .from("tournaments")
     .select(
@@ -88,3 +89,5 @@ export async function GET() {
 
   return NextResponse.json({ data });
 }
+
+export const GET = withRequestLocale(handleGet);

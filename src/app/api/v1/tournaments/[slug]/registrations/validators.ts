@@ -12,6 +12,7 @@ import type { RatingContext } from "@/app/[locale]/tournaments/utils";
 import { nationalityMatches, resolveCountry } from "@/lib/reference/countries";
 import { isUnderAdultAge } from "@/lib/auth/adult-age";
 import { translatorFor } from "@/i18n/translator";
+import { apiLocale, errorText } from "@/i18n/api-locale";
 
 export interface EligibilityProfile {
   date_of_birth: string | null;
@@ -29,12 +30,10 @@ export interface PlayerSubject {
   name: string;
 }
 
-function you(subject: PlayerSubject | null): string {
-  return subject ? subject.name : "You";
-}
-
-function your(subject: PlayerSubject | null): string {
-  return subject ? `${subject.name}'s` : "Your";
+function about(subject: PlayerSubject | null) {
+  return subject
+    ? { subject: "other", name: subject.name }
+    : { subject: "self", name: "" };
 }
 
 export interface FeeTier {
@@ -114,7 +113,7 @@ export function checkParticipantAge(
     {
       error: {
         code: "UNDER_18",
-        message: translatorFor("en")("Validation.under18SelfAccount"),
+        message: translatorFor(apiLocale())("Validation.under18SelfAccount"),
       },
     },
     { status: 422 },
@@ -133,7 +132,9 @@ export function checkRestrictions(
       {
         error: {
           code: "ELIGIBILITY_ERROR",
-          message: `This tournament is for ${restrictions.gender} players only`,
+          message: errorText("eligibilityGender", {
+            gender: restrictions.gender,
+          }),
         },
       },
       { status: 422 },
@@ -148,7 +149,7 @@ export function checkRestrictions(
         {
           error: {
             code: "VALIDATION_ERROR",
-            message: `${your(subject)} profile is missing a nationality required for this tournament`,
+            message: errorText("eligibilityNationalityMissing", about(subject)),
           },
         },
         { status: 422 },
@@ -162,7 +163,7 @@ export function checkRestrictions(
         {
           error: {
             code: "ELIGIBILITY_ERROR",
-            message: `This tournament is for ${label} players only`,
+            message: errorText("eligibilityNationality", { country: label }),
           },
         },
         { status: 422 },
@@ -179,7 +180,9 @@ export function checkRestrictions(
         {
           error: {
             code: "ELIGIBILITY_ERROR",
-            message: `This tournament is for titled players only (${restrictions.titles!.join(", ")})`,
+            message: errorText("eligibilityTitles", {
+              titles: restrictions.titles!.join(", "),
+            }),
           },
         },
         { status: 422 },
@@ -199,7 +202,9 @@ export function checkRestrictions(
         {
           error: {
             code: "ELIGIBILITY_ERROR",
-            message: `A minimum rating of ${restrictions.min_rating} is required`,
+            message: errorText("eligibilityMinRating", {
+              rating: restrictions.min_rating ?? 0,
+            }),
           },
         },
         { status: 422 },
@@ -211,7 +216,10 @@ export function checkRestrictions(
         {
           error: {
             code: "ELIGIBILITY_ERROR",
-            message: `${your(subject)} rating exceeds the maximum allowed (${restrictions.max_rating})`,
+            message: errorText("eligibilityMaxRating", {
+              ...about(subject),
+              rating: restrictions.max_rating ?? 0,
+            }),
           },
         },
         { status: 422 },
@@ -225,7 +233,7 @@ export function checkRestrictions(
         {
           error: {
             code: "VALIDATION_ERROR",
-            message: `${your(subject)} player profile is missing a date of birth required for this tournament`,
+            message: errorText("eligibilityDobMissing", about(subject)),
           },
         },
         { status: 422 },
@@ -244,7 +252,10 @@ export function checkRestrictions(
         {
           error: {
             code: "ELIGIBILITY_ERROR",
-            message: `${you(subject)} must be at least ${restrictions.min_age} years old on the tournament start date to enter`,
+            message: errorText("eligibilityTooYoung", {
+              ...about(subject),
+              age: restrictions.min_age ?? 0,
+            }),
           },
         },
         { status: 422 },
@@ -256,7 +267,10 @@ export function checkRestrictions(
         {
           error: {
             code: "ELIGIBILITY_ERROR",
-            message: `${you(subject)} must not turn ${restrictions.max_age} before the tournament start date to enter`,
+            message: errorText("eligibilityTooOld", {
+              ...about(subject),
+              age: restrictions.max_age ?? 0,
+            }),
           },
         },
         { status: 422 },
@@ -285,7 +299,7 @@ export function checkFeeTierEligibility(
       {
         error: {
           code: "INVALID_FEE_TIER",
-          message: "This fee tier is for female players only",
+          message: errorText("tierFemale"),
         },
       },
       { status: 400 },
@@ -297,7 +311,7 @@ export function checkFeeTierEligibility(
       {
         error: {
           code: "INVALID_FEE_TIER",
-          message: "This fee tier is for verified OKU players only",
+          message: errorText("tierOku"),
         },
       },
       { status: 400 },
@@ -312,7 +326,7 @@ export function checkFeeTierEligibility(
       {
         error: {
           code: "INVALID_FEE_TIER",
-          message: `This fee tier is for titled players only (${tier.titles.join(", ")})`,
+          message: errorText("tierTitles", { titles: tier.titles.join(", ") }),
         },
       },
       { status: 400 },
@@ -337,8 +351,12 @@ export function checkFeeTierEligibility(
             code: "INVALID_FEE_TIER",
             message:
               playerRating == null
-                ? `This fee tier requires a rating of at least ${tier.rating_min}, and ${subject ? `${subject.name}'s` : "your"} profile has no ${describeRatingList(rating)} rating`
-                : `This fee tier requires a minimum rating of ${tier.rating_min}`,
+                ? errorText("tierMinRatingNone", {
+                    ...about(subject),
+                    rating: tier.rating_min ?? 0,
+                    list: describeRatingList(rating),
+                  })
+                : errorText("tierMinRating", { rating: tier.rating_min ?? 0 }),
           },
         },
         { status: 400 },
@@ -350,7 +368,10 @@ export function checkFeeTierEligibility(
         {
           error: {
             code: "INVALID_FEE_TIER",
-            message: `${your(subject)} rating exceeds this fee tier's maximum (${tier.rating_max})`,
+            message: errorText("tierMaxRating", {
+              ...about(subject),
+              rating: tier.rating_max ?? 0,
+            }),
           },
         },
         { status: 400 },
@@ -364,7 +385,7 @@ export function checkFeeTierEligibility(
         {
           error: {
             code: "VALIDATION_ERROR",
-            message: `${your(subject)} player profile is missing a date of birth required for this fee tier`,
+            message: errorText("tierDobMissing", about(subject)),
           },
         },
         { status: 422 },
@@ -383,7 +404,10 @@ export function checkFeeTierEligibility(
         {
           error: {
             code: "INVALID_FEE_TIER",
-            message: `${you(subject)} must be at least ${tier.age_min} years old on the tournament start date for this tier`,
+            message: errorText("tierTooYoung", {
+              ...about(subject),
+              age: tier.age_min ?? 0,
+            }),
           },
         },
         { status: 400 },
@@ -395,7 +419,10 @@ export function checkFeeTierEligibility(
         {
           error: {
             code: "INVALID_FEE_TIER",
-            message: `${you(subject)} must not turn ${tier.age_max} before the tournament start date for this tier`,
+            message: errorText("tierTooOld", {
+              ...about(subject),
+              age: tier.age_max ?? 0,
+            }),
           },
         },
         { status: 400 },
@@ -422,7 +449,7 @@ export function checkRatedRequirements(
       {
         error: {
           code: "VALIDATION_ERROR",
-          message: `${your(subject)} profile is missing a FIDE ID required for this FIDE-rated tournament`,
+          message: errorText("fideIdMissing", about(subject)),
         },
       },
       { status: 422 },
@@ -434,7 +461,7 @@ export function checkRatedRequirements(
       {
         error: {
           code: "VALIDATION_ERROR",
-          message: `${your(subject)} profile is missing an MCF ID required for this MCF-rated tournament`,
+          message: errorText("mcfIdMissing", about(subject)),
         },
       },
       { status: 422 },

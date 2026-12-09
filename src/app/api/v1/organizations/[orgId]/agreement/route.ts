@@ -7,6 +7,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { ORGANIZER_AGREEMENT_VERSION } from "@/lib/reference/legal";
 import { internalErrorResponse } from "@/lib/http/internal-error";
 import { withAuditContext } from "@/services/supabase/audit-context";
+import { errorText, withRequestLocale } from "@/i18n/api-locale";
 
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -32,7 +33,7 @@ async function handlePost(
   if (!UUID_RE.test(orgId)) {
     return NextResponse.json(
       {
-        error: { code: "VALIDATION_ERROR", message: "Invalid organization ID" },
+        error: { code: "VALIDATION_ERROR", message: errorText("invalidOrgId") },
       },
       { status: 400 },
     );
@@ -43,7 +44,12 @@ async function handlePost(
     body = await request.json();
   } catch {
     return NextResponse.json(
-      { error: { code: "VALIDATION_ERROR", message: "Invalid request body" } },
+      {
+        error: {
+          code: "VALIDATION_ERROR",
+          message: errorText("invalidRequestBody"),
+        },
+      },
       { status: 400 },
     );
   }
@@ -57,7 +63,7 @@ async function handlePost(
       {
         error: {
           code: "VALIDATION_ERROR",
-          message: "You must accept the Organizer Agreement",
+          message: errorText("acceptOrganizerAgreement"),
         },
       },
       { status: 400 },
@@ -68,7 +74,7 @@ async function handlePost(
 
   if (!claims) {
     return NextResponse.json(
-      { error: { code: "UNAUTHORIZED", message: "Authentication required" } },
+      { error: { code: "UNAUTHORIZED", message: errorText("authRequired") } },
       { status: 401 },
     );
   }
@@ -93,7 +99,7 @@ async function handlePost(
   if (orgError) {
     if (orgError.code === "PGRST116") {
       return NextResponse.json(
-        { error: { code: "NOT_FOUND", message: "Organization not found" } },
+        { error: { code: "NOT_FOUND", message: errorText("orgNotFound") } },
         { status: 404 },
       );
     }
@@ -112,7 +118,7 @@ async function handlePost(
 
   if (!memberCount) {
     return NextResponse.json(
-      { error: { code: "FORBIDDEN", message: "Access denied" } },
+      { error: { code: "FORBIDDEN", message: errorText("accessDenied") } },
       { status: 403 },
     );
   }
@@ -123,7 +129,12 @@ async function handlePost(
   const allowed = await hasOrgPermission(claims.id, orgId, "org.manage");
   if (!allowed) {
     return NextResponse.json(
-      { error: { code: "FORBIDDEN", message: "Insufficient permissions" } },
+      {
+        error: {
+          code: "FORBIDDEN",
+          message: errorText("insufficientPermissions"),
+        },
+      },
       { status: 403 },
     );
   }
@@ -163,4 +174,6 @@ async function handlePost(
   return NextResponse.json({ data: updated }, { status: 200 });
 }
 
-export const POST = withAuditContext("org.agreement.accept", handlePost);
+export const POST = withRequestLocale(
+  withAuditContext("org.agreement.accept", handlePost),
+);

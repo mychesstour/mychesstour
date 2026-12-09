@@ -3,8 +3,9 @@ import type { EmailOtpType } from "@supabase/supabase-js";
 import { createClient } from "@/services/supabase/server";
 import { localizePath } from "@/i18n/paths";
 import { requestLocale } from "@/i18n/request-locale";
+import { withRequestLocale } from "@/i18n/api-locale";
 
-export async function GET(request: Request) {
+async function handleGet(request: Request) {
   const { searchParams, origin } = new URL(request.url);
   const tokenHash = searchParams.get("token_hash");
   const type = searchParams.get("type") as EmailOtpType | null;
@@ -37,3 +38,5 @@ export async function GET(request: Request) {
   );
   return NextResponse.redirect(`${origin}${forgotPassword}?error=invalid_link`);
 }
+
+export const GET = withRequestLocale(handleGet);

@@ -2,8 +2,9 @@ import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/services/supabase/admin";
 import { authorizeOrgPermission } from "@/app/api/v1/organizations/_lib/authorize-org";
 import { internalErrorResponse } from "@/lib/http/internal-error";
+import { withRequestLocale } from "@/i18n/api-locale";
 
-export async function GET(
+async function handleGet(
   _request: NextRequest,
   { params }: { params: Promise<{ orgId: string }> },
 ): Promise<NextResponse> {
@@ -32,3 +33,5 @@ export async function GET(
     })),
   });
 }
+
+export const GET = withRequestLocale(handleGet);

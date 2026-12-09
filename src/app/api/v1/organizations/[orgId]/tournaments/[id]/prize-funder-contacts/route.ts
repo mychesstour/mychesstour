@@ -13,6 +13,7 @@ import { enforceRateLimit } from "@/services/rate-limit/limiter";
 import { NextRequest, NextResponse } from "next/server";
 import { internalErrorResponse } from "@/lib/http/internal-error";
 import { withAuditContext } from "@/services/supabase/audit-context";
+import { errorText, withRequestLocale } from "@/i18n/api-locale";
 
 // Where each prize funder's payment link is sent (#523). Separate from the
 // tournament body on purpose: tournaments.prizes is publicly readable once the
@@ -34,7 +35,7 @@ async function loadTournament(
   id: string,
 ): Promise<{ status: string } | NextResponse> {
   if (!UUID_RE.test(id)) {
-    return errorResponse("VALIDATION_ERROR", "Invalid tournament ID", 400);
+    return errorResponse("VALIDATION_ERROR", errorText("invalidTournamentId"), 400);
   }
   const { data, error } = await supabaseAdmin
     .from("tournaments")
@@ -45,12 +46,12 @@ async function loadTournament(
   if (error) {
     return internalErrorResponse(`Funder contacts: failed to load tournament ${id}`, error);
   }
-  if (!data) return errorResponse("NOT_FOUND", "Tournament not found", 404);
+  if (!data) return errorResponse("NOT_FOUND", errorText("tournamentNotFound"), 404);
   return data as { status: string };
 }
 
 /** The tournament's funder contacts, for the edit wizard. */
-export async function GET(
+async function handleGet(
   _request: NextRequest,
   { params }: { params: Promise<{ orgId: string; id: string }> },
 ): Promise<NextResponse> {
@@ -76,7 +77,7 @@ export async function GET(
 function parseContacts(body: unknown): FunderContact[] | string {
   const raw = (body as { contacts?: unknown } | null)?.contacts;
   if (!Array.isArray(raw)) return "contacts must be a list";
-  if (raw.length > MAX_CONTACTS) return `At most ${MAX_CONTACTS} funders`;
+  if (raw.length > MAX_CONTACTS) return errorText("fundersMax", { max: MAX_CONTACTS });
 
   const contacts: FunderContact[] = [];
   const seen = new Set<string>();
@@ -89,12 +90,12 @@ function parseContacts(body: unknown): FunderContact[] | string {
       typeof (item as { funder_email?: unknown })?.funder_email === "string"
         ? (item as { funder_email: string }).funder_email.trim().toLowerCase()
         : "";
-    if (!name || name.length > 255) return "Every funder needs a name";
+    if (!name || name.length > 255) return errorText("funderNameRequired");
     if (!FUNDER_EMAIL_RE.test(email) || email.length > 255) {
-      return `${name}: enter a valid email address`;
+      return errorText("funderEmailInvalid", { name });
     }
     const key = funderKey(name);
-    if (seen.has(key)) return `${name} is listed twice`;
+    if (seen.has(key)) return errorText("funderListedTwice", { name });
     seen.add(key);
     contacts.push({ funder_name: name, funder_email: email });
   }
@@ -119,7 +120,7 @@ async function handlePut(
   try {
     body = await request.json();
   } catch {
-    return errorResponse("VALIDATION_ERROR", "Invalid request body", 400);
+    return errorResponse("VALIDATION_ERROR", errorText("invalidRequestBody"), 400);
   }
   const contacts = parseContacts(body);
   if (typeof contacts === "string") {
@@ -129,7 +130,7 @@ async function handlePut(
   const tournament = await loadTournament(orgId, id);
   if (tournament instanceof NextResponse) return tournament;
   if (tournament.status === "cancelled") {
-    return errorResponse("TOURNAMENT_CANCELLED", "This tournament has been cancelled", 409);
+    return errorResponse("TOURNAMENT_CANCELLED", errorText("tournamentCancelled"), 409);
   }
 
   // Only a tournament already asking for money emails the funders on save;
@@ -147,7 +148,7 @@ async function handlePut(
   });
   if (error) {
     if (error.code === "P0001" && error.message.startsWith("PRIZE_FUNDER_CONTACT_INVALID")) {
-      return errorResponse("VALIDATION_ERROR", "Check the funders' names and email addresses", 400);
+      return errorResponse("VALIDATION_ERROR", errorText("checkFunders"), 400);
     }
     return internalErrorResponse(`Funder contacts: failed to save for tournament ${id}`, error);
   }
@@ -167,4 +168,5 @@ async function handlePut(
   return NextResponse.json({ data: contacts });
 }
 
-export const PUT = withAuditContext("prize-funder-contacts.set", handlePut);
+export const PUT = withRequestLocale(withAuditContext("prize-funder-contacts.set", handlePut));
+export const GET = withRequestLocale(handleGet);

@@ -4,6 +4,7 @@ import { internalErrorResponse } from "@/lib/http/internal-error";
 import { currentConsent, isSensitiveDataCategory } from "@/lib/reference/legal";
 import { grantSensitiveDataConsent } from "@/services/consent/sensitive-data";
 import { withAuditContext } from "@/services/supabase/audit-context";
+import { errorText, withRequestLocale } from "@/i18n/api-locale";
 
 // Records the user's separate consent to the processing of their health or
 // financial data (#451), from the checkbox shown beside the OKU uploader or the
@@ -21,7 +22,7 @@ async function handlePost(request: NextRequest): Promise<NextResponse> {
 
   if (!claims) {
     return NextResponse.json(
-      { error: { code: "UNAUTHORIZED", message: "Authentication required" } },
+      { error: { code: "UNAUTHORIZED", message: errorText("authRequired") } },
       { status: 401 },
     );
   }
@@ -31,7 +32,9 @@ async function handlePost(request: NextRequest): Promise<NextResponse> {
     body = await request.json();
   } catch {
     return NextResponse.json(
-      { error: { code: "VALIDATION_ERROR", message: "Invalid JSON body" } },
+      {
+        error: { code: "VALIDATION_ERROR", message: errorText("invalidJson") },
+      },
       { status: 400 },
     );
   }
@@ -69,4 +72,6 @@ async function handlePost(request: NextRequest): Promise<NextResponse> {
   );
 }
 
-export const POST = withAuditContext("profile.consent.grant", handlePost);
+export const POST = withRequestLocale(
+  withAuditContext("profile.consent.grant", handlePost),
+);

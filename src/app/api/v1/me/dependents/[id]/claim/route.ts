@@ -20,6 +20,7 @@ import {
   accountClaimErrorResponse,
   accountClaimUrl,
 } from "@/services/guardianship/account-claims";
+import { errorText, withRequestLocale } from "@/i18n/api-locale";
 
 type RouteContext = { params: Promise<{ id: string }> };
 
@@ -38,7 +39,7 @@ async function resolve(
       ok: false,
       response: NextResponse.json(
         {
-          error: { code: "UNAUTHORIZED", message: "Authentication required" },
+          error: { code: "UNAUTHORIZED", message: errorText("authRequired") },
         },
         { status: 401 },
       ),
@@ -91,7 +92,7 @@ async function handlePost(
     body = await request.json();
   } catch {
     return NextResponse.json(
-      { error: { code: "INVALID_JSON", message: "Invalid JSON body" } },
+      { error: { code: "INVALID_JSON", message: errorText("invalidJson") } },
       { status: 400 },
     );
   }
@@ -103,7 +104,7 @@ async function handlePost(
       {
         error: {
           code: "VALIDATION_ERROR",
-          message: "Enter the player's own email address.",
+          message: errorText("playerOwnEmail"),
         },
       },
       { status: 400 },
@@ -161,5 +162,9 @@ async function handleDelete(
   return NextResponse.json({ data: { cancelled: data === true } });
 }
 
-export const POST = withAuditContext("dependent.claim.start", handlePost);
-export const DELETE = withAuditContext("dependent.claim.cancel", handleDelete);
+export const POST = withRequestLocale(
+  withAuditContext("dependent.claim.start", handlePost),
+);
+export const DELETE = withRequestLocale(
+  withAuditContext("dependent.claim.cancel", handleDelete),
+);

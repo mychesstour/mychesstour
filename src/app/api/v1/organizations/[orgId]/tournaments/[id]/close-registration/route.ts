@@ -10,6 +10,7 @@ import { registrationStatus } from "@/lib/tournaments/registration-status";
 import { NextRequest, NextResponse } from "next/server";
 import { internalErrorResponse } from "@/lib/http/internal-error";
 import { withAuditContext } from "@/services/supabase/audit-context";
+import { errorText, withRequestLocale } from "@/i18n/api-locale";
 
 // Manually closes registration for a published tournament before its deadline.
 // This is IRREVERSIBLE — there is no re-open action; once closed, the only way
@@ -34,7 +35,7 @@ async function handlePost(
   if (tErr) {
     if (tErr.code === "PGRST116") {
       return NextResponse.json(
-        { error: { code: "NOT_FOUND", message: "Tournament not found" } },
+        { error: { code: "NOT_FOUND", message: errorText("tournamentNotFound") } },
         { status: 404 },
       );
     }
@@ -49,7 +50,7 @@ async function handlePost(
       {
         error: {
           code: "CONFLICT",
-          message: "Only published tournaments can have registration closed",
+          message: errorText("onlyPublishedClosable"),
         },
       },
       { status: 409 },
@@ -70,7 +71,7 @@ async function handlePost(
       {
         error: {
           code: "CONFLICT",
-          message: "Registration is already closed",
+          message: errorText("registrationAlreadyClosed"),
         },
       },
       { status: 409 },
@@ -101,4 +102,4 @@ async function handlePost(
   return NextResponse.json({ data: updated }, { status: 200 });
 }
 
-export const POST = withAuditContext("tournament.close-registration", handlePost);
+export const POST = withRequestLocale(withAuditContext("tournament.close-registration", handlePost));

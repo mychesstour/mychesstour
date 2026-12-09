@@ -9,6 +9,7 @@ import { notifyInvitationResponded } from "@/services/organizations/notify";
 import { NextRequest, NextResponse } from "next/server";
 import { afterResponse } from "@/lib/http/after-response";
 import { withAuditContext } from "@/services/supabase/audit-context";
+import { errorText, withRequestLocale } from "@/i18n/api-locale";
 
 // Answering emails the inviter, and email templates are read from disk.
 export const runtime = "nodejs";
@@ -25,7 +26,7 @@ async function handlePost(_request: NextRequest, { params }: Params): Promise<Ne
 
   if (!INVITATION_TOKEN_RE.test(token)) {
     return NextResponse.json(
-      { error: { code: "NOT_FOUND", message: "Invitation not found" } },
+      { error: { code: "NOT_FOUND", message: errorText("invitationNotFound") } },
       { status: 404 },
     );
   }
@@ -33,7 +34,7 @@ async function handlePost(_request: NextRequest, { params }: Params): Promise<Ne
   const claims = await getAuthClaims();
   if (!claims) {
     return NextResponse.json(
-      { error: { code: "UNAUTHORIZED", message: "Authentication required" } },
+      { error: { code: "UNAUTHORIZED", message: errorText("authRequired") } },
       { status: 401 },
     );
   }
@@ -56,4 +57,4 @@ async function handlePost(_request: NextRequest, { params }: Params): Promise<Ne
   return NextResponse.json({ data }, { status: 200 });
 }
 
-export const POST = withAuditContext("invitation.accept", handlePost);
+export const POST = withRequestLocale(withAuditContext("invitation.accept", handlePost));

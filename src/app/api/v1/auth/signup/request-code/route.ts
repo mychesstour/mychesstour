@@ -9,6 +9,7 @@ import {
 import { sendVerificationEmail } from "@/services/email/email";
 import { validateEmail } from "@/services/auth/auth-validation";
 import { generateCode } from "@/services/auth/verification-code";
+import { errorText, withRequestLocale } from "@/i18n/api-locale";
 
 // A single response shared by every account-state outcome (missing account,
 // already verified, code sent, or silently throttled) so this endpoint can't
@@ -16,13 +17,13 @@ import { generateCode } from "@/services/auth/verification-code";
 function genericOk() {
   return NextResponse.json(
     {
-      message: "If your account needs verification, a new code has been sent.",
+      message: errorText("codeResent"),
     },
     { status: 200 },
   );
 }
 
-export async function POST(request: NextRequest) {
+async function handlePost(request: NextRequest) {
   // Per-IP rate limit (consistent with the other signup endpoints) to cap
   // cross-email probing.
   const limited = await enforceRateLimit("signup", request, null);
@@ -35,7 +36,9 @@ export async function POST(request: NextRequest) {
   } catch (err) {
     console.error("Failed to parse JSON body in request-code endpoint", err);
     return NextResponse.json(
-      { error: { code: "VALIDATION_ERROR", message: "Invalid JSON body" } },
+      {
+        error: { code: "VALIDATION_ERROR", message: errorText("invalidJson") },
+      },
       { status: 400 },
     );
   }
@@ -44,7 +47,12 @@ export async function POST(request: NextRequest) {
 
   if (!email || typeof email !== "string") {
     return NextResponse.json(
-      { error: { code: "VALIDATION_ERROR", message: "Email is required" } },
+      {
+        error: {
+          code: "VALIDATION_ERROR",
+          message: errorText("emailRequired"),
+        },
+      },
       { status: 400 },
     );
   }
@@ -53,7 +61,12 @@ export async function POST(request: NextRequest) {
 
   if (!validateEmail(normalized)) {
     return NextResponse.json(
-      { error: { code: "VALIDATION_ERROR", message: "Invalid email format" } },
+      {
+        error: {
+          code: "VALIDATION_ERROR",
+          message: errorText("invalidEmailFormat"),
+        },
+      },
       { status: 400 },
     );
   }
@@ -72,7 +85,10 @@ export async function POST(request: NextRequest) {
     );
     return NextResponse.json(
       {
-        error: { code: "INTERNAL_ERROR", message: "Failed to look up account" },
+        error: {
+          code: "INTERNAL_ERROR",
+          message: errorText("accountLookupFailed"),
+        },
       },
       { status: 500 },
     );
@@ -106,7 +122,7 @@ export async function POST(request: NextRequest) {
       {
         error: {
           code: "INTERNAL_ERROR",
-          message: "Failed to store verification code",
+          message: errorText("codeStoreFailed"),
         },
       },
       { status: 500 },
@@ -124,7 +140,7 @@ export async function POST(request: NextRequest) {
       {
         error: {
           code: "INTERNAL_ERROR",
-          message: "Failed to send verification email",
+          message: errorText("codeSendFailed"),
         },
       },
       { status: 500 },
@@ -133,3 +149,5 @@ export async function POST(request: NextRequest) {
 
   return genericOk();
 }
+
+export const POST = withRequestLocale(handlePost);

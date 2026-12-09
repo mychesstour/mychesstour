@@ -10,6 +10,7 @@ import { dependentNotFoundResponse } from "@/services/guardianship/dependents";
 import { resolveDependentForCaller } from "@/services/guardianship/resolve-dependent";
 import { withAuditContext } from "@/services/supabase/audit-context";
 import { agedOutResponse } from "@/services/guardianship/aged-out-response";
+import { errorText, withRequestLocale } from "@/i18n/api-locale";
 
 type RouteContext = { params: Promise<{ id: string }> };
 
@@ -31,7 +32,9 @@ async function handlePost(
     body = await request.json();
   } catch {
     return NextResponse.json(
-      { error: { code: "VALIDATION_ERROR", message: "Invalid JSON body" } },
+      {
+        error: { code: "VALIDATION_ERROR", message: errorText("invalidJson") },
+      },
       { status: 400 },
     );
   }
@@ -82,4 +85,6 @@ async function handlePost(
   );
 }
 
-export const POST = withAuditContext("dependent.consent.grant", handlePost);
+export const POST = withRequestLocale(
+  withAuditContext("dependent.consent.grant", handlePost),
+);

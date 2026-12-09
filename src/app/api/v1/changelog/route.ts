@@ -4,8 +4,8 @@ import {
   isReleaseVersion,
   releasedEntries,
 } from "@/lib/changelog";
-import { INTERNAL_ERROR_MESSAGE } from "@/lib/http/internal-error";
 import { loadChangelog } from "@/services/github/releases";
+import { errorText, withRequestLocale } from "@/i18n/api-locale";
 
 /**
  * GET /api/v1/changelog?after=v0.10.0-alpha
@@ -15,7 +15,7 @@ import { loadChangelog } from "@/services/github/releases";
  * saw, only when that's older than the build's own version, so it never
  * downloads the whole changelog. Public: the releases are public on GitHub.
  */
-export async function GET(request: NextRequest): Promise<NextResponse> {
+async function handleGet(request: NextRequest): Promise<NextResponse> {
   const after = request.nextUrl.searchParams.get("after");
   if (!after || !isReleaseVersion(after)) {
     return NextResponse.json(
@@ -33,7 +33,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
   const changelog = await loadChangelog();
   if (!changelog) {
     return NextResponse.json(
-      { error: { code: "INTERNAL_ERROR", message: INTERNAL_ERROR_MESSAGE } },
+      { error: { code: "INTERNAL_ERROR", message: errorText("internal") } },
       { status: 503 },
     );
   }
@@ -44,3 +44,5 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
   ).filter((entry) => compareVersions(entry.version, after) > 0);
   return NextResponse.json({ data: { entries } });
 }
+
+export const GET = withRequestLocale(handleGet);

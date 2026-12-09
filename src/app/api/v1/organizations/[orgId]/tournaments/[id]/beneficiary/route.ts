@@ -11,6 +11,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { internalErrorResponse } from "@/lib/http/internal-error";
 import { afterResponse } from "@/lib/http/after-response";
 import { withAuditContext } from "@/services/supabase/audit-context";
+import { errorText, withRequestLocale } from "@/i18n/api-locale";
 
 // Nominating emails the nominee, and email templates are read from disk.
 export const runtime = "nodejs";
@@ -39,7 +40,7 @@ async function handlePut(
 
   if (!UUID_RE.test(id)) {
     return NextResponse.json(
-      { error: { code: "VALIDATION_ERROR", message: "Invalid tournament ID" } },
+      { error: { code: "VALIDATION_ERROR", message: errorText("invalidTournamentId") } },
       { status: 400 },
     );
   }
@@ -49,7 +50,7 @@ async function handlePut(
     body = await request.json();
   } catch {
     return NextResponse.json(
-      { error: { code: "VALIDATION_ERROR", message: "Invalid request body" } },
+      { error: { code: "VALIDATION_ERROR", message: errorText("invalidRequestBody") } },
       { status: 400 },
     );
   }
@@ -84,7 +85,7 @@ async function handlePut(
   }
   if (!tournament) {
     return NextResponse.json(
-      { error: { code: "NOT_FOUND", message: "Tournament not found" } },
+      { error: { code: "NOT_FOUND", message: errorText("tournamentNotFound") } },
       { status: 404 },
     );
   }
@@ -112,4 +113,4 @@ async function handlePut(
   return NextResponse.json({ data }, { status: 200 });
 }
 
-export const PUT = withAuditContext("payout-nomination.nominate", handlePut);
+export const PUT = withRequestLocale(withAuditContext("payout-nomination.nominate", handlePut));

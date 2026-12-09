@@ -1,6 +1,7 @@
 import { describeRecipientProblem } from "@/services/payouts/recipient-problem";
 import { NextResponse } from "next/server";
 import { internalErrorResponse } from "@/lib/http/internal-error";
+import { errorText } from "@/i18n/api-locale";
 
 /**
  * Turns an error from nominate_payout_beneficiary / accept_payout_nomination /
@@ -20,18 +21,18 @@ export function nominationErrorResponse(
   if (error.code === "42501") {
     return respond(
       "FORBIDDEN",
-      "Only an organization owner can do this",
+      errorText("ownerOnly"),
       403,
     );
   }
   if (error.code === "P0002") {
-    return respond("NOT_FOUND", "Nomination not found", 404);
+    return respond("NOT_FOUND", errorText("nominationNotFound"), 404);
   }
   if (error.code === "P0001") {
     if (error.message.includes("these fields are locked")) {
       return respond(
         "CONFLICT",
-        "The payout recipient is locked once a player has paid",
+        errorText("beneficiaryLocked"),
         409,
       );
     }
@@ -43,15 +44,15 @@ export function nominationErrorResponse(
       );
     }
     if (error.message.startsWith("NOMINATION_SELF")) {
-      return respond("CONFLICT", "An organization cannot nominate itself", 409);
+      return respond("CONFLICT", errorText("cannotNominateSelf"), 409);
     }
     if (error.message.startsWith("NOMINATION_CLOSED")) {
-      return respond("CONFLICT", "This tournament is cancelled", 409);
+      return respond("CONFLICT", errorText("tournamentIsCancelled"), 409);
     }
     if (error.message.startsWith("NOMINATION_ACCEPTED")) {
       return respond(
         "CONFLICT",
-        "This nomination has already been accepted. Ask the organizer to withdraw it.",
+        errorText("nominationAccepted"),
         409,
       );
     }
@@ -60,7 +61,7 @@ export function nominationErrorResponse(
     console.warn(`Payout nomination: unmapped refusal ${action}`, error.message);
     return respond(
       "CONFLICT",
-      "This nomination can't be changed right now",
+      errorText("nominationLocked"),
       409,
     );
   }

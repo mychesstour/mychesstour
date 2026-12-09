@@ -4,6 +4,7 @@ import { getAuthClaims } from "@/services/supabase/permission";
 import { withAuditContext } from "@/services/supabase/audit-context";
 import { UUID_RE } from "@/app/api/v1/organizations/_lib/authorize-org";
 import { helperErrorResponse } from "@/services/guardianship/helpers";
+import { errorText, withRequestLocale } from "@/i18n/api-locale";
 
 async function handleDelete(
   _request: NextRequest,
@@ -14,14 +15,16 @@ async function handleDelete(
   const claims = await getAuthClaims();
   if (!claims) {
     return NextResponse.json(
-      { error: { code: "UNAUTHORIZED", message: "Authentication required" } },
+      { error: { code: "UNAUTHORIZED", message: errorText("authRequired") } },
       { status: 401 },
     );
   }
 
   if (!UUID_RE.test(id)) {
     return NextResponse.json(
-      { error: { code: "NOT_FOUND", message: "Invitation not found" } },
+      {
+        error: { code: "NOT_FOUND", message: errorText("invitationNotFound") },
+      },
       { status: 404 },
     );
   }
@@ -36,4 +39,6 @@ async function handleDelete(
   return NextResponse.json({ data });
 }
 
-export const DELETE = withAuditContext("helper.invite.revoke", handleDelete);
+export const DELETE = withRequestLocale(
+  withAuditContext("helper.invite.revoke", handleDelete),
+);

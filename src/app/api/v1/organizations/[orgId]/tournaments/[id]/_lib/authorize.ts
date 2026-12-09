@@ -2,6 +2,7 @@ import { supabaseAdmin } from "@/services/supabase/admin";
 import { getAuthClaims } from "@/services/supabase/permission";
 import { NextResponse } from "next/server";
 import { internalErrorResponse } from "@/lib/http/internal-error";
+import { errorText } from "@/i18n/api-locale";
 
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -33,15 +34,15 @@ export async function authorizeTournamentManager(
   });
 
   if (!UUID_RE.test(orgId)) {
-    return err("VALIDATION_ERROR", "Invalid organization ID", 400);
+    return err("VALIDATION_ERROR", errorText("invalidOrgId"), 400);
   }
   if (!UUID_RE.test(id)) {
-    return err("VALIDATION_ERROR", "Invalid tournament ID", 400);
+    return err("VALIDATION_ERROR", errorText("invalidTournamentId"), 400);
   }
 
   const claims = await getAuthClaims();
   if (!claims) {
-    return err("UNAUTHORIZED", "Authentication required", 401);
+    return err("UNAUTHORIZED", errorText("authRequired"), 401);
   }
 
   const { data: org, error: orgError } = await supabaseAdmin
@@ -53,7 +54,7 @@ export async function authorizeTournamentManager(
 
   if (orgError) {
     if (orgError.code === "PGRST116") {
-      return err("NOT_FOUND", "Organization not found", 404);
+      return err("NOT_FOUND", errorText("orgNotFound"), 404);
     }
     return {
       ok: false,
@@ -65,7 +66,7 @@ export async function authorizeTournamentManager(
   }
 
   if (org.approval_status !== "approved") {
-    return err("FORBIDDEN", "Organization is not approved", 403);
+    return err("FORBIDDEN", errorText("orgNotApproved"), 403);
   }
 
   const { data: membership, error: memberError } = await supabaseAdmin
@@ -76,7 +77,7 @@ export async function authorizeTournamentManager(
     .single();
 
   if (memberError || !membership) {
-    return err("FORBIDDEN", "Access denied", 403);
+    return err("FORBIDDEN", errorText("accessDenied"), 403);
   }
 
   const roleName = membership.roles?.name;

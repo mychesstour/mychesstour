@@ -3,14 +3,16 @@ import {
   PRIZE_FUNDING_SOURCES,
   declaredFunders,
   needsPrizeFunding,
-  validateFunderContacts,
   isPrizeDistribution,
   isPrizeFundingSource,
   totalDeclaredPrizeCents,
-  validatePrizeFunding,
-  validatePrizeStructure,
   type PrizesJson,
 } from "../prize-funding";
+import {
+  validateFunderContacts,
+  validatePrizeFunding,
+  validatePrizeStructure,
+} from "../prize-validation";
 
 const SPONSORED = { source: "sponsor" as const, funder_name: "ACME Sdn Bhd" };
 

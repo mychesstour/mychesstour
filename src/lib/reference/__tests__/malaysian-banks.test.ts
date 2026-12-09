@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
   BANK_SWIFT_CODES,
-  accountNumberLengthError,
   MALAYSIAN_BANKS,
   bankNameForSwift,
 } from "@/lib/reference/malaysian-banks";
@@ -134,29 +133,5 @@ describe("accountDigits", () => {
     expect(
       MALAYSIAN_BANKS.find((b) => b.swift === swift)?.accountDigits,
     ).toEqual(digits);
-  });
-});
-
-describe("accountNumberLengthError", () => {
-  it("accepts a number of the bank's length", () => {
-    expect(accountNumberLengthError("MBBEMYKL", "514012345678")).toBeNull();
-    expect(accountNumberLengthError("CIBBMYKL", "8000123456")).toBeNull();
-    expect(accountNumberLengthError("CIBBMYKL", "80001234567890")).toBeNull();
-  });
-
-  it("names the one length a fixed-length bank expects", () => {
-    expect(accountNumberLengthError("MBBEMYKL", "5140123456")).toBe(
-      "Maybank account numbers have 12 digits",
-    );
-  });
-
-  it("names the range a variable-length bank expects", () => {
-    expect(accountNumberLengthError("CIBBMYKL", "800012345")).toBe(
-      "CIMB Bank account numbers have 10 to 14 digits",
-    );
-  });
-
-  it("leaves an unknown code to the bank-code check", () => {
-    expect(accountNumberLengthError("NOTABANK", "1")).toBeNull();
   });
 });

@@ -14,6 +14,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { internalErrorResponse } from "@/lib/http/internal-error";
 import { afterResponse } from "@/lib/http/after-response";
 import { withAuditContext } from "@/services/supabase/audit-context";
+import { apiLocale, errorText, withRequestLocale } from "@/i18n/api-locale";
 
 // Filing a request emails the platform admins, and templates are read from disk.
 export const runtime = "nodejs";
@@ -64,7 +65,7 @@ interface PayoutHistoryRow {
  * `early_payout` says how much could be requested early and, if nothing can, why.
  * `can_request_early_payout` is whether this viewer holds payout.request (owners).
  */
-export async function GET(
+async function handleGet(
   _request: NextRequest,
   { params }: { params: Promise<{ orgId: string }> },
 ): Promise<NextResponse> {
@@ -157,12 +158,12 @@ function requestErrorResponse(error: {
   message: string;
 }): NextResponse | null {
   if (error.code === "P0002") {
-    return errorResponse("NOT_FOUND", "Tournament not found", 404);
+    return errorResponse("NOT_FOUND", errorText("tournamentNotFound"), 404);
   }
   if (error.code === "42501") {
     return errorResponse(
       "FORBIDDEN",
-      "Only an organization owner can request an early payout",
+      errorText("earlyPayoutOwnerOnly"),
       403,
     );
   }
@@ -214,7 +215,9 @@ function requestErrorResponse(error: {
     case "PAYOUT_BELOW_MINIMUM":
       return errorResponse(
         "PAYOUT_BELOW_MINIMUM",
-        `The minimum payout is ${formatRinggit(MIN_PAYOUT_CENTS)}.`,
+        errorText("minimumPayout", {
+          amount: formatRinggit(MIN_PAYOUT_CENTS, apiLocale()),
+        }),
         400,
       );
     case "EARLY_PAYOUT_INVALID":
@@ -245,7 +248,7 @@ async function handlePost(
   try {
     body = await request.json();
   } catch {
-    return errorResponse("VALIDATION_ERROR", "Invalid request body", 400);
+    return errorResponse("VALIDATION_ERROR", errorText("invalidRequestBody"), 400);
   }
 
   const validated = validateEarlyPayoutRequest(body);
@@ -268,7 +271,7 @@ async function handlePost(
     );
   }
   if (!tournament) {
-    return errorResponse("NOT_FOUND", "Tournament not found", 404);
+    return errorResponse("NOT_FOUND", errorText("tournamentNotFound"), 404);
   }
 
   const { data: payoutId, error } = await supabaseAdmin.rpc("request_early_payout", {
@@ -303,4 +306,5 @@ async function handlePost(
   return NextResponse.json({ data: { payout_id: payoutId } }, { status: 201 });
 }
 
-export const POST = withAuditContext("payout.request-early", handlePost);
+export const POST = withRequestLocale(withAuditContext("payout.request-early", handlePost));
+export const GET = withRequestLocale(handleGet);

@@ -1,4 +1,5 @@
 import { UUID_RE } from "@/app/api/v1/organizations/_lib/authorize-org";
+import { errorText } from "@/i18n/api-locale";
 
 export const MAX_CHECKOUT_ITEMS = 10;
 
@@ -29,7 +30,7 @@ function parseItem(entry: unknown): RequestedItem | string {
 
 export function parseCheckoutItems(body: unknown): ItemsParse {
   if (!body || typeof body !== "object") {
-    return { ok: false, message: "Invalid request body" };
+    return { ok: false, message: errorText("invalidRequestBody") };
   }
   const listed = (body as { items?: unknown }).items;
   const entries = listed === undefined ? [body] : listed;

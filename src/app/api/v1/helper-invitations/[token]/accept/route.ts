@@ -8,6 +8,7 @@ import {
   hashInvitationToken,
 } from "@/services/organizations/invitations";
 import { helperErrorResponse } from "@/services/guardianship/helpers";
+import { errorText, withRequestLocale } from "@/i18n/api-locale";
 
 type Params = { params: Promise<{ token: string }> };
 
@@ -19,7 +20,9 @@ async function handlePost(
 
   if (!INVITATION_TOKEN_RE.test(token)) {
     return NextResponse.json(
-      { error: { code: "NOT_FOUND", message: "Invitation not found" } },
+      {
+        error: { code: "NOT_FOUND", message: errorText("invitationNotFound") },
+      },
       { status: 404 },
     );
   }
@@ -27,7 +30,7 @@ async function handlePost(
   const claims = await getAuthClaims();
   if (!claims) {
     return NextResponse.json(
-      { error: { code: "UNAUTHORIZED", message: "Authentication required" } },
+      { error: { code: "UNAUTHORIZED", message: errorText("authRequired") } },
       { status: 401 },
     );
   }
@@ -61,4 +64,6 @@ async function handlePost(
   return NextResponse.json({ data }, { status: 200 });
 }
 
-export const POST = withAuditContext("helper.accept", handlePost);
+export const POST = withRequestLocale(
+  withAuditContext("helper.accept", handlePost),
+);

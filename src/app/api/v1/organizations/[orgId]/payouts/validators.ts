@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { UUID_RE } from "@/app/api/v1/organizations/_lib/authorize-org";
+import { errorText } from "@/i18n/api-locale";
 
 export interface EarlyPayoutRequest {
   tournament_id: string;
@@ -23,7 +24,7 @@ export function validateEarlyPayoutRequest(
   });
 
   if (!body || typeof body !== "object" || Array.isArray(body)) {
-    return fail("Invalid request body");
+    return fail(errorText("invalidRequestBody"));
   }
 
   const b = body as Record<string, unknown>;
@@ -41,10 +42,12 @@ export function validateEarlyPayoutRequest(
   }
 
   if (typeof b.reason !== "string" || b.reason.trim() === "") {
-    return fail("Please say what the early payout is for");
+    return fail(errorText("earlyPayoutReasonRequired"));
   }
   if (b.reason.trim().length > MAX_REASON_LENGTH) {
-    return fail(`The reason must be ${MAX_REASON_LENGTH} characters or fewer`);
+    return fail(
+      errorText("earlyPayoutReasonTooLong", { max: MAX_REASON_LENGTH }),
+    );
   }
 
   return {

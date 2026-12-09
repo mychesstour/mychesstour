@@ -18,13 +18,14 @@ import {
 
   isUnderAdultAge,
 } from "@/lib/auth/adult-age";
+import { errorText, withRequestLocale } from "@/i18n/api-locale";
 
-export async function GET(): Promise<NextResponse> {
+async function handleGet(): Promise<NextResponse> {
   const claims = await getAuthClaims();
 
   if (!claims) {
     return NextResponse.json(
-      { error: { code: "UNAUTHORIZED", message: "Authentication required" } },
+      { error: { code: "UNAUTHORIZED", message: errorText("authRequired") } },
       { status: 401 },
     );
   }
@@ -59,7 +60,7 @@ export async function GET(): Promise<NextResponse> {
 
   if (userError || !userData) {
     return NextResponse.json(
-      { error: { code: "NOT_FOUND", message: "User not found" } },
+      { error: { code: "NOT_FOUND", message: errorText("userNotFound") } },
       { status: 404 },
     );
   }
@@ -103,7 +104,7 @@ async function handlePatch(request: NextRequest): Promise<NextResponse> {
 
   if (!claims) {
     return NextResponse.json(
-      { error: { code: "UNAUTHORIZED", message: "Authentication required" } },
+      { error: { code: "UNAUTHORIZED", message: errorText("authRequired") } },
       { status: 401 },
     );
   }
@@ -116,7 +117,7 @@ async function handlePatch(request: NextRequest): Promise<NextResponse> {
     body = await request.json();
   } catch {
     return NextResponse.json(
-      { error: { code: "INVALID_JSON", message: "Invalid JSON body" } },
+      { error: { code: "INVALID_JSON", message: errorText("invalidJson") } },
       { status: 400 },
     );
   }
@@ -197,7 +198,7 @@ async function handlePatch(request: NextRequest): Promise<NextResponse> {
       {
         error: {
           code: "VALIDATION_ERROR",
-          message: "No valid fields provided",
+          message: errorText("noValidFields"),
         },
       },
       { status: 400 },
@@ -294,4 +295,5 @@ async function handlePatch(request: NextRequest): Promise<NextResponse> {
   return NextResponse.json({ success: true }, { status: 200 });
 }
 
-export const PATCH = withAuditContext("profile.update", handlePatch);
+export const PATCH = withRequestLocale(withAuditContext("profile.update", handlePatch));
+export const GET = withRequestLocale(handleGet);

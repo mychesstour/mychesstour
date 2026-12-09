@@ -8,6 +8,7 @@ import { tournamentInOrg } from "@/app/api/v1/organizations/_lib/tournament-in-o
 import { describeWinnerRefusal } from "@/services/prizes/winners";
 import { internalErrorResponse } from "@/lib/http/internal-error";
 import { withAuditContext } from "@/services/supabase/audit-context";
+import { errorText, withRequestLocale } from "@/i18n/api-locale";
 
 const errorResponse = (code: string, message: string, status: number) =>
   NextResponse.json({ error: { code, message } }, { status });
@@ -24,7 +25,7 @@ async function handleDelete(
   if (!auth.ok) return auth.response;
 
   if (!UUID_RE.test(winnerId)) {
-    return errorResponse("VALIDATION_ERROR", "Invalid winner ID", 400);
+    return errorResponse("VALIDATION_ERROR", errorText("invalidWinnerId"), 400);
   }
   const missing = await tournamentInOrg(orgId, id, "Tournament winners");
   if (missing) return missing;
@@ -36,7 +37,7 @@ async function handleDelete(
 
   if (error) {
     if (error.code === "P0002") {
-      return errorResponse("NOT_FOUND", "Winner not found", 404);
+      return errorResponse("NOT_FOUND", errorText("winnerNotFound"), 404);
     }
     if (error.code === "P0001") {
       console.warn(
@@ -59,7 +60,6 @@ async function handleDelete(
   return NextResponse.json({ data: { id: winnerId } });
 }
 
-export const DELETE = withAuditContext(
-  "tournament-winner.remove",
-  handleDelete,
+export const DELETE = withRequestLocale(
+  withAuditContext("tournament-winner.remove", handleDelete),
 );

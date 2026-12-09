@@ -1,10 +1,13 @@
+import type {
+  FunderContact,
+  PrizesJson,
+} from "@/lib/tournaments/prize-funding";
 import {
   validateFunderContacts,
   validatePrizeFunding,
   validatePrizeStructure,
-  type FunderContact,
-  type PrizesJson,
-} from "@/lib/tournaments/prize-funding";
+} from "@/lib/tournaments/prize-validation";
+import { errorText } from "@/i18n/api-locale";
 
 export const PLACEHOLDER_DATE = "2099-12-31";
 export const PLACEHOLDER_DEADLINE = "2099-12-30T23:59:59Z";
@@ -44,16 +47,16 @@ export function validatePublishable(
   const errors: string[] = [];
 
   if (!t.name?.trim()) {
-    errors.push("Tournament name is required");
+    errors.push(errorText("tournamentNameRequired"));
   }
   if (!t.venue_name?.trim()) {
-    errors.push("Venue name is required");
+    errors.push(errorText("publishVenueNameRequired"));
   }
   if (!t.venue_state?.trim()) {
-    errors.push("Venue state is required");
+    errors.push(errorText("publishVenueStateRequired"));
   }
   if (!t.venue_address?.trim()) {
-    errors.push("Venue address is required");
+    errors.push(errorText("publishVenueAddressRequired"));
   }
 
   if (
@@ -61,10 +64,10 @@ export function validatePublishable(
     t.start_date === PLACEHOLDER_DATE ||
     (requireFutureStartDate && t.start_date <= today)
   ) {
-    errors.push("Start date must be a future date");
+    errors.push(errorText("publishStartDateFuture"));
   }
   if (!t.end_date || t.end_date === PLACEHOLDER_DATE) {
-    errors.push("End date is required");
+    errors.push(errorText("publishEndDateRequired"));
   }
   if (
     !t.registration_deadline ||
@@ -72,27 +75,27 @@ export function validatePublishable(
     (requireFutureDeadline &&
       new Date(t.registration_deadline).getTime() <= new Date(now).getTime())
   ) {
-    errors.push("Registration deadline must be a future date");
+    errors.push(errorText("publishDeadlineFuture"));
   }
 
   const fmt = t.format;
   if (!fmt?.type?.trim()) {
-    errors.push("Tournament format type is required");
+    errors.push(errorText("publishFormatRequired"));
   }
   if (!fmt?.system?.trim()) {
-    errors.push("Tournament system is required");
+    errors.push(errorText("publishSystemRequired"));
   }
   if (!fmt?.rounds || fmt.rounds < 1) {
-    errors.push("Number of rounds must be at least 1");
+    errors.push(errorText("publishRoundsMin"));
   }
 
   const tc = t.time_control;
   if (!tc?.base_minutes || tc.base_minutes < 1) {
-    errors.push("Time control base time is required");
+    errors.push(errorText("publishBaseTimeRequired"));
   }
 
   if (!t.entry_fees?.standard) {
-    errors.push("Standard entry fee is required");
+    errors.push(errorText("publishStandardFeeRequired"));
   }
 
   errors.push(...validatePrizeFunding(t.prizes));

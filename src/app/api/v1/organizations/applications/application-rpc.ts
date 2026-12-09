@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import type { PostgrestError } from "@supabase/supabase-js";
 import { assertUploadedObject } from "@/services/supabase/storage";
+import { errorText } from "@/i18n/api-locale";
 
 /**
  * Shared by POST /api/v1/organizations/applications (apply) and
@@ -44,7 +45,10 @@ export async function checkUploadedDocuments(
         {
           error: {
             code: "VALIDATION_ERROR",
-            message: `${doc.original_filename ?? "Document"}: ${check.reason}`,
+            message: errorText("documentProblem", {
+              file: doc.original_filename ?? errorText("documentFallback"),
+              problem: check.reason,
+            }),
           },
         },
         { status: 400 },
@@ -71,28 +75,27 @@ export function applicationRpcErrorResponse(
 
   if (message.includes("APPLICATION_NOT_FOUND")) {
     return NextResponse.json(
-      { error: { code: "NOT_FOUND", message: "Application not found" } },
+      {
+        error: { code: "NOT_FOUND", message: errorText("applicationNotFound") },
+      },
       { status: 404 },
     );
   }
   if (message.includes("APPLICATION_NOT_REJECTED")) {
     return conflict(
       "APPLICATION_NOT_REJECTED",
-      "Only a rejected application can be amended",
+      errorText("onlyRejectedAmendable"),
     );
   }
   if (message.includes("NAME_TAKEN")) {
-    return conflict(
-      "NAME_TAKEN",
-      "An approved organization already uses this name",
-    );
+    return conflict("NAME_TAKEN", errorText("orgNameTakenApproved"));
   }
   if (message.includes("TOO_MANY_DOCUMENTS")) {
     return NextResponse.json(
       {
         error: {
           code: "VALIDATION_ERROR",
-          message: "At most 10 documents can be submitted",
+          message: errorText("documentsMax", { max: 10 }),
         },
       },
       { status: 400 },
@@ -103,8 +106,7 @@ export function applicationRpcErrorResponse(
       {
         error: {
           code: "VALIDATION_ERROR",
-          message:
-            "The verification documents do not match the entity type selected",
+          message: errorText("documentsWrongEntity"),
         },
       },
       { status: 400 },

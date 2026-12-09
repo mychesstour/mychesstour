@@ -10,6 +10,7 @@ import { validateBankAccountRequest } from "./validators";
 import { internalErrorResponse } from "@/lib/http/internal-error";
 import { afterResponse } from "@/lib/http/after-response";
 import { withAuditContext } from "@/services/supabase/audit-context";
+import { errorText, withRequestLocale } from "@/i18n/api-locale";
 
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -35,7 +36,7 @@ async function authorize(
         {
           error: {
             code: "VALIDATION_ERROR",
-            message: "Invalid organization ID",
+            message: errorText("invalidOrgId"),
           },
         },
         { status: 400 },
@@ -48,7 +49,7 @@ async function authorize(
   if (!claims) {
     return {
       error: NextResponse.json(
-        { error: { code: "UNAUTHORIZED", message: "Authentication required" } },
+        { error: { code: "UNAUTHORIZED", message: errorText("authRequired") } },
         { status: 401 },
       ),
     };
@@ -72,7 +73,7 @@ async function authorize(
     }
     return {
       error: NextResponse.json(
-        { error: { code: "NOT_FOUND", message: "Organization not found" } },
+        { error: { code: "NOT_FOUND", message: errorText("orgNotFound") } },
         { status: 404 },
       ),
     };
@@ -90,7 +91,12 @@ async function authorize(
   if (!allowed) {
     return {
       error: NextResponse.json(
-        { error: { code: "FORBIDDEN", message: "Insufficient permissions" } },
+        {
+          error: {
+            code: "FORBIDDEN",
+            message: errorText("insufficientPermissions"),
+          },
+        },
         { status: 403 },
       ),
     };
@@ -103,7 +109,7 @@ async function authorize(
   };
 }
 
-export async function GET(
+async function handleGet(
   _request: NextRequest,
   { params }: { params: Promise<{ orgId: string }> },
 ): Promise<NextResponse> {
@@ -169,7 +175,12 @@ async function handlePut(
     rawBody = await request.json();
   } catch {
     return NextResponse.json(
-      { error: { code: "VALIDATION_ERROR", message: "Invalid request body" } },
+      {
+        error: {
+          code: "VALIDATION_ERROR",
+          message: errorText("invalidRequestBody"),
+        },
+      },
       { status: 400 },
     );
   }
@@ -193,7 +204,7 @@ async function handlePut(
   if (error) {
     if (error.code === "P0002") {
       return NextResponse.json(
-        { error: { code: "NOT_FOUND", message: "Organization not found" } },
+        { error: { code: "NOT_FOUND", message: errorText("orgNotFound") } },
         { status: 404 },
       );
     }
@@ -204,8 +215,7 @@ async function handlePut(
         {
           error: {
             code: "BANK_ACCOUNT_IN_USE",
-            message:
-              "This bank account is already the payout destination for another organization",
+            message: errorText("bankAccountInUse"),
           },
         },
         { status: 409 },
@@ -242,4 +252,7 @@ async function handlePut(
   return NextResponse.json({ data: result }, { status: 200 });
 }
 
-export const PUT = withAuditContext("org.bank-account.set", handlePut);
+export const PUT = withRequestLocale(
+  withAuditContext("org.bank-account.set", handlePut),
+);
+export const GET = withRequestLocale(handleGet);

@@ -32,6 +32,7 @@ import {
   type StartedCheckout,
 } from "./_lib/purchase";
 import { requestLocale } from "@/i18n/request-locale";
+import { apiLocale, errorText, withRequestLocale } from "@/i18n/api-locale";
 
 const PROFILE_COLUMNS =
   "user_id, date_of_birth, gender, oku_status, title, fide_rating, national_rating, fide_id, mcf_id, nationality";
@@ -85,35 +86,23 @@ const validationError = (message: string) =>
 const under18Response = () =>
   errorResponse(
     "UNDER_18",
-    translatorFor("en")("Validation.under18SelfAccount"),
+    translatorFor(apiLocale())("Validation.under18SelfAccount"),
     422,
   );
 const notYourPlayerResponse = () =>
-  errorResponse(
-    "FORBIDDEN",
-    "You can only register yourself or a player you act for",
-    403,
-  );
+  errorResponse("FORBIDDEN", errorText("registerSelfOrDependent"), 403);
 const agedOutResponse = () =>
-  errorResponse(
-    "AGED_OUT",
-    "This player has turned 18, so you can no longer register them. Hand their record over to them in Settings, under Dependents.",
-    403,
-  );
+  errorResponse("AGED_OUT", errorText("playerTurned18"), 403);
 const capacityFullResponse = () =>
-  errorResponse("CAPACITY_FULL", "Tournament is full", 422);
+  errorResponse("CAPACITY_FULL", errorText("tournamentFull"), 422);
 const prizePoolNotFundedResponse = () =>
   errorResponse(
     "PRIZE_POOL_NOT_FUNDED",
-    "Registration opens once this tournament's prize pool has been fully funded",
+    errorText("awaitingPrizeFunding"),
     422,
   );
 const raceResponse = () =>
-  errorResponse(
-    "ALREADY_REGISTERED",
-    "This registration changed while you were checking out. Please try again.",
-    409,
-  );
+  errorResponse("ALREADY_REGISTERED", errorText("registrationChanged"), 409);
 
 function alreadyRegisteredMessage(subject: PlayerSubject | null): string {
   return subject
@@ -184,7 +173,7 @@ async function resolveParticipants(
   if (new Set(ids).size !== ids.length) {
     return {
       ok: false,
-      response: validationError("Each player can only be listed once"),
+      response: validationError(errorText("playerListedOnce")),
     };
   }
 
@@ -389,11 +378,14 @@ function liveAttemptResponse(
       const covered = cart.find((item) =>
         attempt.lines.some((l) => l.userId === item.participantId),
       );
-      const who = covered?.participant.subject?.name ?? "this player";
+      const who = covered?.participant.subject?.name;
       return errorResponse(
         "PAYMENT_IN_PROGRESS",
-        `Someone else has a payment in progress for ${who}. ` +
-          `Try again after ${attempt.unlockAt} if it isn't completed.`,
+        errorText("paymentInProgressOther", {
+          named: who ? "yes" : "no",
+          who: who ?? "",
+          until: attempt.unlockAt,
+        }),
         409,
         { unlock_at: attempt.unlockAt },
       );
@@ -433,10 +425,11 @@ function liveAttemptResponse(
   return errorResponse(
     "PAYMENT_IN_PROGRESS",
     single
-      ? `You have a payment in progress for the '${linked[0].lines[0].feeTier}' fee. ` +
-          `Complete it, or wait until ${until} to choose a different tier.`
-      : `You have a payment in progress for this tournament. ` +
-          `Complete it, or wait until ${until} to change who's playing or their fees.`,
+      ? errorText("paymentInProgressTier", {
+          tier: linked[0].lines[0].feeTier,
+          until,
+        })
+      : errorText("paymentInProgressTournament", { until }),
     409,
     { unlock_at: until },
   );
@@ -463,7 +456,7 @@ function startError(error: { code?: string; message?: string }): StartResult {
   if (message.startsWith("NOT_GUARDIAN")) return fail(notYourPlayerResponse());
   if (message.startsWith("AGED_OUT")) return fail(agedOutResponse());
   if (message.startsWith("ALREADY_REGISTERED")) return fail(raceResponse());
-  if (message.includes("Tournament is full")) {
+  if (message.includes(errorText("tournamentFull"))) {
     return fail(capacityFullResponse());
   }
   if (message.startsWith("INVALID_CART")) {
@@ -553,7 +546,7 @@ async function handlePost(
   } = await supabase.auth.getUser();
 
   if (!user) {
-    return errorResponse("UNAUTHORIZED", "Authentication required", 401);
+    return errorResponse("UNAUTHORIZED", errorText("authRequired"), 401);
   }
 
   // getUser() returns an AUTH id. Every table below keys off public.users.id, so
@@ -564,7 +557,7 @@ async function handlePost(
 
   if (!userId) {
     console.error("Checkout: authenticated session has no users row", user.id);
-    return errorResponse("UNAUTHORIZED", "Authentication required", 401);
+    return errorResponse("UNAUTHORIZED", errorText("authRequired"), 401);
   }
 
   // getAuthClaims() names the audit actor on every other route; skipping it
@@ -579,7 +572,7 @@ async function handlePost(
   try {
     body = await request.json();
   } catch {
-    return validationError("Invalid request body");
+    return validationError(errorText("invalidRequestBody"));
   }
 
   const parsed = parseCheckoutItems(body);
@@ -599,7 +592,7 @@ async function handlePost(
 
   if (tErr) {
     if (tErr.code === "PGRST116") {
-      return errorResponse("NOT_FOUND", "Tournament not found", 404);
+      return errorResponse("NOT_FOUND", errorText("tournamentNotFound"), 404);
     }
     return internalErrorResponse(
       "POST /api/v1/tournaments/[slug]/checkout: tErr",
@@ -717,4 +710,6 @@ async function handlePost(
   return lastResponse;
 }
 
-export const POST = withAuditContext("registration.checkout", handlePost);
+export const POST = withRequestLocale(
+  withAuditContext("registration.checkout", handlePost),
+);

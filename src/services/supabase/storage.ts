@@ -1,3 +1,4 @@
+import { errorText } from "@/i18n/api-locale";
 import { supabaseAdmin } from "@/services/supabase/admin";
 
 export interface UploadConstraints {
@@ -15,18 +16,18 @@ export async function assertUploadedObject(
   const { data, error } = await supabaseAdmin.storage.from(bucket).info(path);
 
   if (error || !data) {
-    return { ok: false, reason: "the uploaded file could not be found" };
+    return { ok: false, reason: errorText("uploadMissing") };
   }
 
   if (typeof data.size === "number" && data.size > maxBytes) {
     const limitMb = Math.round(maxBytes / (1024 * 1024));
-    return { ok: false, reason: `each file must be ${limitMb}MB or smaller` };
+    return { ok: false, reason: errorText("uploadTooLarge", { mb: limitMb }) };
   }
 
   if (!data.contentType || !mimeTypes.includes(data.contentType)) {
     return {
       ok: false,
-      reason: `unsupported file type (allowed: ${mimeTypes.join(", ")})`,
+      reason: errorText("uploadType", { types: mimeTypes.join(", ") }),
     };
   }
 

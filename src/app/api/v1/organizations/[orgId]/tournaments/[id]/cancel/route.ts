@@ -5,6 +5,7 @@ import { authorizeTournamentManager } from "../_lib/authorize";
 import { NextRequest, NextResponse } from "next/server";
 import { internalErrorResponse } from "@/lib/http/internal-error";
 import { withAuditContext } from "@/services/supabase/audit-context";
+import { errorText, withRequestLocale } from "@/i18n/api-locale";
 
 interface CancelBody {
   reason?: unknown;
@@ -33,7 +34,7 @@ async function handlePost(
     body = (await request.json()) as CancelBody;
   } catch {
     return NextResponse.json(
-      { error: { code: "VALIDATION_ERROR", message: "Invalid JSON body" } },
+      { error: { code: "VALIDATION_ERROR", message: errorText("invalidJson") } },
       { status: 400 },
     );
   }
@@ -44,7 +45,7 @@ async function handlePost(
       {
         error: {
           code: "VALIDATION_ERROR",
-          message: "A cancellation reason is required",
+          message: errorText("cancellationReasonRequired"),
         },
       },
       { status: 400 },
@@ -61,7 +62,7 @@ async function handlePost(
   if (tErr) {
     if (tErr.code === "PGRST116") {
       return NextResponse.json(
-        { error: { code: "NOT_FOUND", message: "Tournament not found" } },
+        { error: { code: "NOT_FOUND", message: errorText("tournamentNotFound") } },
         { status: 404 },
       );
     }
@@ -79,7 +80,7 @@ async function handlePost(
       {
         error: {
           code: "CONFLICT",
-          message: "Only published tournaments can be cancelled",
+          message: errorText("onlyPublishedCancellable"),
         },
       },
       { status: 409 },
@@ -100,7 +101,7 @@ async function handlePost(
       {
         error: {
           code: "CONFLICT",
-          message: "Ongoing or completed tournaments cannot be cancelled",
+          message: errorText("startedNotCancellable"),
         },
       },
       { status: 409 },
@@ -125,7 +126,7 @@ async function handlePost(
           error: {
             code: "CONFLICT",
             message:
-              "A cancellation request for this tournament is already pending review",
+              errorText("cancellationPending"),
           },
         },
         { status: 409 },
@@ -140,4 +141,4 @@ async function handlePost(
   return NextResponse.json({ data: created }, { status: 201 });
 }
 
-export const POST = withAuditContext("tournament.cancel-request", handlePost);
+export const POST = withRequestLocale(withAuditContext("tournament.cancel-request", handlePost));

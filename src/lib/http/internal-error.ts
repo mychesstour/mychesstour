@@ -1,3 +1,4 @@
+import { errorText } from "@/i18n/api-locale";
 import { NextResponse } from "next/server";
 
 export const INTERNAL_ERROR_MESSAGE =
@@ -9,7 +10,7 @@ export function internalErrorResponse(
 ): NextResponse {
   logInternalError(context, cause);
   return NextResponse.json(
-    { error: { code: "INTERNAL_ERROR", message: INTERNAL_ERROR_MESSAGE } },
+    { error: { code: "INTERNAL_ERROR", message: errorText("internal") } },
     { status: 500 },
   );
 }

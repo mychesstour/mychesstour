@@ -4,7 +4,7 @@ export type PrizeFundingSource = (typeof PRIZE_FUNDING_SOURCES)[number];
 const PRIZE_DISTRIBUTION_MODES = ["organizer", "platform"] as const;
 export type PrizeDistribution = (typeof PRIZE_DISTRIBUTION_MODES)[number];
 
-interface PrizeFunding {
+export interface PrizeFunding {
   source: PrizeFundingSource;
   funder_name: string;
 }
@@ -46,7 +46,7 @@ export function isPrizeDistribution(v: unknown): v is PrizeDistribution {
   );
 }
 
-function categoryTotal(cat: PrizeCategoryJson): number {
+export function categoryTotal(cat: PrizeCategoryJson): number {
   return (cat.entries ?? []).reduce(
     (sum, e) => sum + (typeof e.amount_cents === "number" ? e.amount_cents : 0),
     0,
@@ -66,66 +66,6 @@ export function totalDeclaredPrizeCents(
     0,
   );
   return cats + special;
-}
-
-export function validatePrizeStructure(
-  prizes: PrizesJson | null | undefined,
-): string[] {
-  if (!prizes) return [];
-  if ((prizes.special ?? []).length === 0) return [];
-
-  const hasFilledCategory = (prizes.categories ?? []).some(
-    (cat) => (cat.entries ?? []).length > 0,
-  );
-  if (hasFilledCategory) return [];
-
-  return [
-    "Add at least one prize category with a placing — special prizes cannot be the only prizes a tournament awards",
-  ];
-}
-
-function fundingErrorsFor(
-  label: string,
-  funding: PrizeFunding | null | undefined,
-): string[] {
-  if (!funding || !isPrizeFundingSource(funding.source)) {
-    return [`${label}: choose where the prize money comes from`];
-  }
-  if (!funding.funder_name?.trim()) {
-    return [`${label}: name the sponsor or funder`];
-  }
-  return [];
-}
-
-export function validatePrizeFunding(
-  prizes: PrizesJson | null | undefined,
-): string[] {
-  if (!prizes) return [];
-
-  const errors: string[] = [];
-
-  for (const cat of prizes.categories ?? []) {
-    if (categoryTotal(cat) <= 0) continue;
-    errors.push(
-      ...fundingErrorsFor(cat.name?.trim() || "Prize category", cat.funding),
-    );
-  }
-
-  for (const sp of prizes.special ?? []) {
-    if (!sp.amount_cents || sp.amount_cents <= 0) continue;
-    errors.push(
-      ...fundingErrorsFor(sp.name?.trim() || "Special prize", sp.funding),
-    );
-  }
-
-  if (
-    prizes.distribution !== undefined &&
-    !isPrizeDistribution(prizes.distribution)
-  ) {
-    errors.push("Prize distribution must be either organizer or platform");
-  }
-
-  return errors;
 }
 
 export type FunderContact = {
@@ -167,17 +107,4 @@ export function declaredFunders(
 
 export function needsPrizeFunding(prizes: PrizesJson | null | undefined): boolean {
   return prizes?.distribution === "platform" && totalDeclaredPrizeCents(prizes) > 0;
-}
-
-export function validateFunderContacts(
-  prizes: PrizesJson | null | undefined,
-  contacts: readonly FunderContact[],
-): string[] {
-  if (prizes?.distribution !== "platform") return [];
-  const emails = new Map(
-    contacts.map((c) => [funderKey(c.funder_name), c.funder_email.trim()]),
-  );
-  return declaredFunders(prizes)
-    .filter((f) => !FUNDER_EMAIL_RE.test(emails.get(f.key) ?? ""))
-    .map((f) => `${f.name}: add the email address their payment link is sent to`);
 }

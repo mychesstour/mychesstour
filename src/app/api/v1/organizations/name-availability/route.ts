@@ -2,14 +2,15 @@ import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/services/supabase/admin";
 import { getAuthClaims } from "@/services/supabase/permission";
 import { internalErrorResponse } from "@/lib/http/internal-error";
+import { errorText, withRequestLocale } from "@/i18n/api-locale";
 
 const MAX_NAME_LENGTH = 255;
 
-export async function GET(request: NextRequest): Promise<NextResponse> {
+async function handleGet(request: NextRequest): Promise<NextResponse> {
   const claims = await getAuthClaims();
   if (!claims) {
     return NextResponse.json(
-      { error: { code: "UNAUTHORIZED", message: "Authentication required" } },
+      { error: { code: "UNAUTHORIZED", message: errorText("authRequired") } },
       { status: 401 },
     );
   }
@@ -49,3 +50,5 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     { status: 200 },
   );
 }
+
+export const GET = withRequestLocale(handleGet);

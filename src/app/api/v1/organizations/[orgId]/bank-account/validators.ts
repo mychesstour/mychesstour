@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
 import {
   BANK_SWIFT_CODES,
-  accountNumberLengthError,
+  accountNumberLengthMismatch,
 } from "@/lib/reference/malaysian-banks";
+import { errorText } from "@/i18n/api-locale";
 
 export interface BankAccountRequest {
   bank_code: string;
@@ -26,7 +27,7 @@ export function validateBankAccountRequest(
   });
 
   if (!body || typeof body !== "object" || Array.isArray(body)) {
-    return fail("Invalid request body");
+    return fail(errorText("invalidRequestBody"));
   }
 
   const b = body as Record<string, unknown>;
@@ -34,29 +35,36 @@ export function validateBankAccountRequest(
   // An unknown SWIFT code is one CHIP Send will not recognise either, so it is
   // rejected here rather than becoming a failed payout later.
   if (typeof b.bank_code !== "string" || !BANK_SWIFT_CODES.has(b.bank_code)) {
-    return fail("Please choose your bank from the list");
+    return fail(errorText("chooseBank"));
   }
 
   if (typeof b.account_holder !== "string" || b.account_holder.trim() === "") {
-    return fail("Account holder name is required");
+    return fail(errorText("holderNameRequired"));
   }
 
   if (b.account_holder.trim().length > 255) {
-    return fail("Account holder name must be 255 characters or fewer");
+    return fail(errorText("holderNameTooLong"));
   }
 
   // Same normalization as PATCH /api/v1/profile/banking.
   if (typeof b.account_number !== "string") {
-    return fail("Account number is required");
+    return fail(errorText("accountNumberRequired"));
   }
   const accountNumber = b.account_number.replace(/[\s-]/g, "");
   if (!/^\d{5,20}$/.test(accountNumber)) {
+    return fail(errorText("accountNumberDigits"));
+  }
+  const mismatch = accountNumberLengthMismatch(b.bank_code, accountNumber);
+  if (mismatch) {
     return fail(
-      "Account number must contain 5 to 20 digits (spaces and dashes allowed)",
+      errorText("accountNumberLength", {
+        bank: mismatch.bank,
+        min: mismatch.min,
+        max: mismatch.max,
+        exact: mismatch.min === mismatch.max ? "yes" : "no",
+      }),
     );
   }
-  const lengthError = accountNumberLengthError(b.bank_code, accountNumber);
-  if (lengthError) return fail(lengthError);
 
   return {
     data: {

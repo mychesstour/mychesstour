@@ -11,13 +11,14 @@ import {
 } from "@/services/prizes/winners";
 import { internalErrorResponse } from "@/lib/http/internal-error";
 import { withAuditContext } from "@/services/supabase/audit-context";
+import { errorText, withRequestLocale } from "@/i18n/api-locale";
 
 const CONTEXT = "Tournament winners";
 
 const errorResponse = (code: string, message: string, status: number) =>
   NextResponse.json({ error: { code, message } }, { status });
 
-export async function GET(
+async function handleGet(
   _request: NextRequest,
   { params }: { params: Promise<{ orgId: string; id: string }> },
 ): Promise<NextResponse> {
@@ -51,7 +52,11 @@ async function handlePost(
   try {
     body = await request.json();
   } catch {
-    return errorResponse("VALIDATION_ERROR", "Invalid request body", 400);
+    return errorResponse(
+      "VALIDATION_ERROR",
+      errorText("invalidRequestBody"),
+      400,
+    );
   }
 
   if (typeof body.user_id !== "string" || !UUID_RE.test(body.user_id)) {
@@ -94,11 +99,7 @@ async function handlePost(
 
   if (error) {
     if (error.code === "23505") {
-      return errorResponse(
-        "ALREADY_RECORDED",
-        "This player is already a winner of that prize",
-        409,
-      );
+      return errorResponse("ALREADY_RECORDED", errorText("alreadyWinner"), 409);
     }
     if (error.code === "P0001") {
       console.warn(
@@ -107,13 +108,12 @@ async function handlePost(
       );
       return errorResponse(
         "WINNER_REFUSED",
-        describeWinnerRefusal(error.message) ??
-          "This winner can't be entered now.",
+        describeWinnerRefusal(error.message) ?? errorText("winnerNotAllowed"),
         409,
       );
     }
     if (error.code === "P0002") {
-      return errorResponse("NOT_FOUND", "Tournament not found", 404);
+      return errorResponse("NOT_FOUND", errorText("tournamentNotFound"), 404);
     }
     return internalErrorResponse(
       `Tournament winners: record_tournament_winner failed for ${id}`,
@@ -124,4 +124,7 @@ async function handlePost(
   return NextResponse.json({ data: { id: data as string } }, { status: 201 });
 }
 
-export const POST = withAuditContext("tournament-winner.record", handlePost);
+export const POST = withRequestLocale(
+  withAuditContext("tournament-winner.record", handlePost),
+);
+export const GET = withRequestLocale(handleGet);
