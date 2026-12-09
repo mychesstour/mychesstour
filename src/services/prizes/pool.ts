@@ -10,6 +10,9 @@ export interface PrizePoolPosition {
   pending_review_cents: number;
   available_cents: number;
   fully_funded: boolean;
+  forfeited_cents?: number;
+  returned_cents?: number;
+  returning_cents?: number;
 }
 
 export type PrizePoolResult =

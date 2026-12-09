@@ -128,6 +128,11 @@ vi.mock("@/services/prizes/funding-requests", () => ({
   syncPrizeFundingRequests: mockSyncFunding,
 }));
 
+const { mockQueueReturn } = vi.hoisted(() => ({ mockQueueReturn: vi.fn() }));
+vi.mock("@/services/prizes/returns", () => ({
+  queuePrizePoolReturn: mockQueueReturn,
+}));
+
 vi.mock("next/cache", () => ({
   revalidateTag: vi.fn(),
 }));
@@ -192,6 +197,12 @@ beforeEach(() => {
     linked: 0,
     unlinked: 0,
     missingContacts: [],
+  });
+  mockQueueReturn.mockResolvedValue({
+    tournamentId: TOUR_ID,
+    reason: "tournament_cancelled",
+    queued: 0,
+    totalCents: 0,
   });
   // Would refund on the spot, if anything called it: the route must not.
   mockRefundChipPurchase.mockResolvedValue({
@@ -301,6 +312,22 @@ describe("PATCH /api/v1/admin/tournament-cancellations/[id]", () => {
     });
     expect(res.status).toBe(200);
     expect(mockSyncFunding).toHaveBeenCalledWith(TOUR_ID, null);
+  });
+
+  it("queues the prize pool's return to its funders when it approves", async () => {
+    const res = await PATCH(makeRequest({ action: "approve" }), {
+      params: Promise.resolve({ id: REQ_ID }),
+    });
+    expect(res.status).toBe(200);
+    expect(mockQueueReturn).toHaveBeenCalledWith(TOUR_ID);
+  });
+
+  it("still approves when the prize pool return can't be queued", async () => {
+    mockQueueReturn.mockResolvedValue({ error: { message: "boom" } });
+    const res = await PATCH(makeRequest({ action: "approve" }), {
+      params: Promise.resolve({ id: REQ_ID }),
+    });
+    expect(res.status).toBe(200);
   });
 
   it("rejects a request with a reason", async () => {

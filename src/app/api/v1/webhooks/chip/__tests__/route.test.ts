@@ -77,6 +77,15 @@ vi.mock("@/services/prizes/funding-requests", () => ({
   onTournamentListed: mockOnTournamentListed,
 }));
 
+const { mockFindPrizeReturn, mockSettlePrizeReturn } = vi.hoisted(() => ({
+  mockFindPrizeReturn: vi.fn(),
+  mockSettlePrizeReturn: vi.fn(),
+}));
+vi.mock("@/services/prizes/returns", () => ({
+  findPrizeReturnForPurchase: mockFindPrizeReturn,
+  settlePrizeReturn: mockSettlePrizeReturn,
+}));
+
 import { POST } from "../route";
 
 const { publicKey, privateKey } = crypto.generateKeyPairSync("rsa", {
@@ -134,6 +143,8 @@ beforeEach(() => {
   mockFindAttempt.mockResolvedValue({ attempt: ATTEMPT });
   mockSettleAttempt.mockResolvedValue(settled());
   mockFindRefund.mockResolvedValue({ refundId: "rf-1" });
+  mockFindPrizeReturn.mockResolvedValue({ isPrizeFunding: false, returnId: null });
+  mockSettlePrizeReturn.mockResolvedValue({ result: { newly_settled: true } });
   vi.spyOn(console, "warn").mockImplementation(() => {});
   vi.spyOn(console, "error").mockImplementation(() => {});
 });
@@ -587,5 +598,90 @@ describe("POST /api/v1/webhooks/chip — prize funding", () => {
 
     expect(mockSettleAttempt).toHaveBeenCalledWith(expect.objectContaining({ attemptId: "attempt-1" }));
     expect(mockRpc).not.toHaveBeenCalledWith("settle_prize_funding", expect.anything());
+  });
+});
+
+describe("POST /api/v1/webhooks/chip — prize pool returns", () => {
+  const RETURN_ID = "55555555-5555-4555-8555-555555555555";
+
+  it("settles a refund of a prize funding purchase as a prize return, not a player refund", async () => {
+    mockFindPrizeReturn.mockResolvedValue({ isPrizeFunding: true, returnId: RETURN_ID });
+
+    const res = await POST(
+      makeRequest({
+        id: "refund-pay-9",
+        status: "refunded",
+        event_type: "payment.refunded",
+        related_to: { type: "purchase", id: "chip-fund-1" },
+        payment: { amount: 12000 },
+        transaction_data: { payment_method: "visa" },
+      }),
+    );
+
+    expect(res.status).toBe(200);
+    expect(mockFindPrizeReturn).toHaveBeenCalledWith("chip-fund-1", "refund-pay-9", 12000);
+    expect(mockSettlePrizeReturn).toHaveBeenCalledWith(RETURN_ID, "refund-pay-9", true, "visa");
+    expect(mockFindRefund).not.toHaveBeenCalled();
+    expect(mockRpc).not.toHaveBeenCalledWith("settle_refund", expect.anything());
+  });
+
+  it("records a failed prize return with no refund id", async () => {
+    mockFindPrizeReturn.mockResolvedValue({ isPrizeFunding: true, returnId: RETURN_ID });
+
+    const res = await POST(
+      makeRequest({ id: "chip-fund-1", status: "refund_failure", event_type: "purchase.refund_failure" }),
+    );
+
+    expect(res.status).toBe(200);
+    expect(mockFindPrizeReturn).toHaveBeenCalledWith("chip-fund-1", null, null);
+    expect(mockSettlePrizeReturn).toHaveBeenCalledWith(RETURN_ID, null, false, null);
+  });
+
+  it("acks a refund of a funding purchase with no matching return", async () => {
+    mockFindPrizeReturn.mockResolvedValue({ isPrizeFunding: true, returnId: null });
+
+    const res = await POST(
+      makeRequest({
+        id: "refund-pay-9",
+        status: "refunded",
+        event_type: "payment.refunded",
+        related_to: { type: "purchase", id: "chip-fund-1" },
+      }),
+    );
+
+    expect(res.status).toBe(200);
+    expect(mockSettlePrizeReturn).not.toHaveBeenCalled();
+    expect(mockFindRefund).not.toHaveBeenCalled();
+  });
+
+  it("returns 500 when the prize return lookup fails, so CHIP redelivers", async () => {
+    mockFindPrizeReturn.mockResolvedValue({ error: new Error("db down") });
+
+    const res = await POST(
+      makeRequest({
+        id: "refund-pay-9",
+        status: "refunded",
+        event_type: "payment.refunded",
+        related_to: { type: "purchase", id: "chip-fund-1" },
+      }),
+    );
+
+    expect(res.status).toBe(500);
+  });
+
+  it("returns 500 when settle_prize_return fails, so CHIP redelivers", async () => {
+    mockFindPrizeReturn.mockResolvedValue({ isPrizeFunding: true, returnId: RETURN_ID });
+    mockSettlePrizeReturn.mockResolvedValue({ error: new Error("db down") });
+
+    const res = await POST(
+      makeRequest({
+        id: "refund-pay-9",
+        status: "refunded",
+        event_type: "payment.refunded",
+        related_to: { type: "purchase", id: "chip-fund-1" },
+      }),
+    );
+
+    expect(res.status).toBe(500);
   });
 });

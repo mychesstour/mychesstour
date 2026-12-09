@@ -2234,6 +2234,12 @@
     "prizeFundingRequest": {
       "subject": "Prize fund payment for {tournament}"
     },
+    "prizeReturned": {
+      "subject": "Prize fund returned: {tournament}",
+      "reason": "{reason, select, tournament_cancelled {{tournament} has been cancelled, so MY Chess Tour is returning the prize money you paid in.} other {Part of the prize fund you paid into for {tournament} was not awarded, so MY Chess Tour is returning your share of it, in proportion to what you paid in.}}",
+      "method": "It goes back to the {method} you paid with. Depending on your bank or card issuer, it can take 5 to 14 working days to show.",
+      "manual": "We returned it to you directly, as CHIP could no longer refund your original payment."
+    },
     "tournamentListed": {
       "subject": "{tournament} is now open for registration"
     },

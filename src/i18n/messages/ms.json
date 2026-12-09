@@ -2234,6 +2234,12 @@
     "prizeFundingRequest": {
       "subject": "Bayaran dana hadiah untuk {tournament}"
     },
+    "prizeReturned": {
+      "subject": "Dana hadiah dipulangkan: {tournament}",
+      "reason": "{reason, select, tournament_cancelled {{tournament} telah dibatalkan, jadi MY Chess Tour memulangkan wang hadiah yang anda bayar.} other {Sebahagian dana hadiah yang anda bayar untuk {tournament} tidak dianugerahkan, jadi MY Chess Tour memulangkan bahagian anda mengikut kadar sumbangan anda.}}",
+      "method": "Wang ini dipulangkan ke {method} yang anda gunakan untuk membayar. Bergantung pada bank atau pengeluar kad anda, ia boleh mengambil masa 5 hingga 14 hari bekerja untuk muncul.",
+      "manual": "Kami memulangkannya terus kepada anda kerana CHIP tidak lagi dapat membayar balik bayaran asal anda."
+    },
     "tournamentListed": {
       "subject": "{tournament} kini dibuka untuk pendaftaran"
     },

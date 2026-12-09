@@ -3,7 +3,7 @@ import { fireRefund, type RefundFireOutcome } from "@/services/refunds/fire";
 
 export const REFUND_SWEEP_GRACE_INTERVAL = "1 minute";
 
-const REFUND_SWEEP_BUDGET_MS = 6_000;
+export const REFUND_SWEEP_BUDGET_MS = 6_000;
 
 const REFUND_CONCURRENCY = 5;
 

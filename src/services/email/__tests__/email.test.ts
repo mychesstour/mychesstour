@@ -684,7 +684,7 @@ describe("sendAdminPayoutAlertEmail", () => {
     });
     expect(sent().subject).toBe("Unclaimed prizes forfeited: KL Open");
     expect(sent().html).toContain("Unclaimed Prizes Forfeited|");
-    expect(sent().html).toContain("returned to the funders pro rata");
+    expect(sent().html).toContain("returns it to the funders, pro rata");
     expect(sent().html).toContain("/admin/prizes|View Prizes");
   });
 

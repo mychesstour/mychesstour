@@ -145,7 +145,7 @@ export async function notifyPrizePaid(awardId: string): Promise<void> {
 
 export async function notifyAdminsOfPrizes(
   tournamentId: string,
-  alert: "prize_review" | "awaiting_budget" | "prizes_forfeited",
+  alert: "prize_review" | "awaiting_budget" | "prizes_forfeited" | "prize_return_failed",
   amountCents: number,
   detail?: string,
 ): Promise<void> {
@@ -180,7 +180,7 @@ export async function notifyAdminsOfPrizes(
           organizationName: tournament.organizer?.name ?? "Unknown organization",
           amountCents,
           detail,
-          path: "/admin/prizes",
+          path: alert === "prize_return_failed" ? "/admin/prize-returns" : "/admin/prizes",
         }),
       `admin prize alert(s) for tournament ${tournamentId}`,
     );
