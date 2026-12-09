@@ -96,7 +96,17 @@ DECLARE
     'record_tournament_winner',
     'remove_tournament_winner',
     'tournaments_awaiting_winners',
-    'claim_winner_reminders'
+    'claim_winner_reminders',
+    'prize_returns_in_flight_cents',
+    'prize_pool_returnable',
+    'queue_prize_pool_return',
+    'list_prize_pool_return_candidates',
+    'list_unfired_prize_returns',
+    'claim_prize_return_fire',
+    'book_prize_return',
+    'settle_prize_return',
+    'record_manual_prize_return',
+    'list_prize_returns'
   ];
   -- SECURITY DEFINER functions clients may call. Adding to this list is a
   -- security decision: the function must check the caller itself or expose
