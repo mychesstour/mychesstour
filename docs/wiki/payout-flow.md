@@ -10,7 +10,7 @@ Scope: the payout machine and the admin trigger (#520), early payouts and their 
 
 ```
 net_payout_cents         = (net_registration - net_refunded) - total_payouts
-prize_pool_balance_cents = total_prize_funding - total_prizes
+prize_pool_balance_cents = total_prize_funding - total_prizes - total_prize_returned
 ```
 
 Prizes are not in the first line. Entry fees never fund prizes, so prize money is ring-fenced in the second.

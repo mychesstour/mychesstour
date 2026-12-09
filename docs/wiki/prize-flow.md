@@ -11,12 +11,14 @@ Entry fees never fund prizes (`src/lib/tournaments/prize-funding.ts`). Every dec
 ```
 funded    = prize_funding paid in             tournament_payout_summary
 paid out  = player_prize paid out             tournament_payout_summary
-balance   = funded - paid out                 prize_pool_balance_cents
+returned  = prize_return paid back            tournament_payout_summary
+balance   = funded - paid out - returned      prize_pool_balance_cents
+returning = returns queued, not yet settled   prize_returns
 reserved  = APPROVED awards not yet settled   prize_awards
-available = balance - reserved                available_prize_pool_cents
+available = balance - returning - reserved    available_prize_pool_cents
 ```
 
-`net_payout_cents` never reads either prize type, so prize money moves the organizer's revenue by nothing, in either direction. Both ledger rows carry the **organizing** org's id, like every `payments` row, so they group with the tournament in the summary view. `prize_pool_position(tournament)` returns all of the above plus `declared_cents`, `fully_funded` and `forfeited_cents` (awards forfeited after twelve months, below). Every caller reads it from there.
+`net_payout_cents` never reads any prize type, so prize money moves the organizer's revenue by nothing, in either direction. Both ledger rows carry the **organizing** org's id, like every `payments` row, so they group with the tournament in the summary view. `prize_pool_position(tournament)` returns all of the above (`returned_cents`, `returning_cents`) plus `declared_cents`, `fully_funded` and `forfeited_cents` (awards forfeited after twelve months, below). Every caller reads it from there.
 
 ## Money in: funding
 
@@ -163,19 +165,52 @@ A prize still unclaimed twelve months after the tournament ends is forfeited and
 
 ## The daily run
 
-`POST /api/v1/cron/payouts` (see [payout-flow.md](./payout-flow.md#the-daily-run)) ends with five prize passes. Their counts are `stuckPrizes`, `forfeitedPrizes`, `retriedPrizes`, `prizeFunding` and `winnerReminders`:
+`POST /api/v1/cron/payouts` (see [payout-flow.md](./payout-flow.md#the-daily-run)) ends with six prize passes. Their counts are `stuckPrizes`, `forfeitedPrizes`, `retriedPrizes`, `prizeFunding`, `prizeReturns` and `winnerReminders`:
 
 1. **Stuck awards** (`src/services/prizes/sweep.ts`). An award `processing` for over `PAYOUT_STUCK_HOURS` is handled one of two ways. One with an instruction is settled from CHIP's single-instruction GET. One claimed without an instruction is resumed.
 2. **Expired awards** (`forfeitExpiredPrizeAwards`). Forfeits approved awards still unclaimed twelve months after their tournament ended and alerts the admins ([Unclaimed after twelve months](#unclaimed-after-twelve-months-668)). It runs before the retry, so an expired award is forfeited rather than retried.
 3. **Pending awards.** Every approved, unsettled `pending` award goes back through `executePrizeAward`. This is also what registers a waiting winner's account.
 4. **Funding** (`sweepPrizeFundingRequests`). Every `pending_funding` tournament is reconciled. That asks again, with a fresh link, any sponsor whose payment failed, and retries any link CHIP refused at publish. Then any link still missing elsewhere is created (a top-up on a listed tournament).
-5. **Winner reminders** (`sendWinnerReminders`). Emails the organizers of finished tournaments with no winners yet ([Reminding the organizer](#reminding-the-organizer-832)).
+5. **Returns** (`queuePrizePoolReturns`). Queues what every pool can give back to its funders ([Returning money to the funders](#returning-money-to-the-funders-610)). The 5-minute refund sweep sends it.
+6. **Winner reminders** (`sendWinnerReminders`). Emails the organizers of finished tournaments with no winners yet ([Reminding the organizer](#reminding-the-organizer-832)).
 
-## Residual funds: returned to the funders
+## Returning money to the funders (#610)
 
-**Decision (#523):** any part of a pool that isn't awarded (a prize with no eligible winner, a forfeit, anything paid in beyond the declared prizes) is **returned to the funders, pro rata to what each paid in, less transfer costs, once every award for the tournament has been settled**. A prize unclaimed twelve months after the tournament ends is treated the same way, and a tournament cancelled before results are certified returns the whole pool. Section 9 of the Organizer Agreement says exactly this (version 2026-11-20). If the two ever disagree, the agreement is what will be held against us, so change them together.
+**Decision (#523):** any part of a pool that isn't awarded (a prize with no eligible winner, a forfeit, anything paid in beyond the declared prizes) is **returned to the funders, pro rata to what each paid in, less transfer costs, once every award for the tournament has been settled**. A prize unclaimed twelve months after the tournament ends is treated the same way, and a tournament cancelled before results are certified returns the whole pool. Section 9 of the Organizer Agreement says exactly this. If the two ever disagree, the agreement is what will be held against us, so change them together.
 
-Forfeiting a prize unclaimed after twelve months is automatic ([above](#unclaimed-after-twelve-months-668)): it moves the money into the residual and tells the admins. The return itself is an **operations step today**, not automated. Once the remaining `prize_pool_balance_cents` is known, an admin refunds each funder's CHIP purchase (partial refunds are supported) and records the money with a `payment_type='adjustment'` row, so the pool balance goes to zero. Automating this, and the full return on cancellation, is a follow-up.
+The return is automatic and runs like a cancellation refund ([refund-flow.md](./refund-flow.md)): queue in the database, refund through CHIP, settle, with the webhook as the authoritative settle.
+
+### How much goes back, and when
+
+`prize_pool_returnable(tournament)` decides. Money already returned, and returns still in flight, are taken off first.
+
+| The tournament | Held back | So what goes back |
+|---|---|---|
+| Cancelled | Approved awards already being sent (`processing`). An approved award still `pending` is never sent once the tournament is cancelled. | The whole pool |
+| Published, past the claim deadline | The same | Everything unclaimed, forfeits included |
+| Published, after the last day of play | Every declared prize not yet paid, and any award entered or approved beyond that | Only money paid in beyond the declared prizes |
+| Not distributed by the platform (distribution was taken back before anything was paid, and a cancelled link was paid anyway) | Awards being sent | Everything |
+| Before the last day of play, awaiting funding, or with a cancellation under review | Everything | Nothing |
+
+**Why a prize with no winner waits for the claim deadline.** Winners can be entered until twelve months after the tournament ends, and nothing records that a prize has no eligible winner. So the money for a declared prize stays held until its claim deadline, then goes back with the other unclaimed money. Anything paid in beyond the declared prizes goes back as soon as the tournament is over.
+
+### The four phases
+
+1. **Queue.** `queue_prize_pool_return(tournament)` takes the tournament lock and splits what is returnable across the paid `prize_fundings` rows: pro rata to what each purchase paid in, never more than a purchase has left to refund, and the rounding remainder to the earliest payments, so the shares always add up exactly. One `prize_returns` row per purchase per return. A funder who paid in more than one purchase gets a share on each. In-flight returns are already counted, so calling it again queues nothing. It is called when an admin approves a cancellation and by the daily run, which also catches a link paid after the tournament was cancelled ("real money wins").
+2. **Fire.** The refund sweep (`POST /api/v1/cron/refunds`, every 5 minutes) fires returns after cancellation refunds, inside the same time budget (`sweepUnfiredPrizeReturns`). `claim_prize_return_fire` stamps `last_fired_at` and hands back the funder's CHIP purchase, the share and what earlier returns already took back from it. `firePrizeReturn` sends a partial refund (`refundChipPurchase(purchase, { amount })`), or a full one when the share is the whole purchase.
+3. **Settle.** `settle_prize_return` books one `type='prize_return'` ledger row (the CHIP refund Payment id as `chip_transaction_id`, the organizing org's id, no user) and stamps the return. It follows `settle_refund`'s rules: a repeat does nothing, a failure leaves the return pending with `failed_at`, and a late success beats an earlier failure.
+4. **Webhook.** A refund event on a purchase that belongs to a `prize_fundings` row goes to the return, never to a player refund: matched by the CHIP refund id (a redelivery), else the open return for the refunded amount, else the most recently fired.
+
+**Transfer costs.** A CHIP Collect refund passes no transfer cost on, so nothing is deducted.
+
+### When CHIP can't refund
+
+A refused or failed refund emails every platform admin ("Prize fund return failed") and shows on **`/admin/prize-returns`**, with the funder, tournament, amount and state. Once nothing has been sent for 15 minutes, an admin can:
+
+- **Retry return.** Checks the purchase at CHIP first, as the stuck-refund re-fire does: a share CHIP already refunded is settled from CHIP's record, and a refunded total that doesn't match ours is left for a person.
+- **Record a return made another way.** For a purchase CHIP will no longer refund (CHIP's refund window, a closed card), ops send the money another way (a CHIP Send or bank transfer) and record its reference. `record_manual_prize_return` books the ledger row with `payment_method = 'manual'` and no CHIP id. It is refused while a refund is in flight, so a late webhook can't settle the same share twice.
+
+The funder is emailed **Prize fund returned** once their share settles, in the organizing organization's language, with the amount, why it came back and where it went.
 
 ## Emails
 
@@ -188,13 +223,15 @@ Forfeiting a prize unclaimed after twelve months is automatic ([above](#unclaime
 | Admin alert: prize winners to review | Every platform admin | A winner is entered |
 | Admin alert: awaiting budget | Every platform admin | An award is parked on CHIP Send budget |
 | Admin alert: unclaimed prizes forfeited | Every platform admin | The daily run forfeits awards unclaimed twelve months after their tournament ended, once per tournament |
+| Prize fund returned | Each funder | Their share of a return settles, through CHIP or recorded by hand |
+| Admin alert: prize fund return failed | Every platform admin | CHIP refuses or fails a return, once per return |
 | Enter your winners | Organization owners and admins | The day after the last day of play, and 7 days later, while a tournament that declares prizes has no winners (any distribution) |
 
 Best-effort and after the response, following the `Promise.allSettled` discipline in `src/services/email/email.ts`. **No email carries more than the last 4 digits of an account number.**
 
 ## Known limits
 
-- Returning residual funds, and the whole pool on cancellation, is manual (above). That includes forfeited prizes.
-- No reminder goes to a winner before their prize is forfeited. The awarded email asks them for bank details when they win, and again if their account is rejected. Cancelling withdraws the open payment links automatically; money already paid in is returned by hand.
+- The money for a declared prize with no eligible winner goes back only at the claim deadline, twelve months after the tournament ends ([above](#how-much-goes-back-and-when)).
+- No reminder goes to a winner before their prize is forfeited. The awarded email asks them for bank details when they win, and again if their account is rejected. Cancelling withdraws the open payment links automatically, and money already paid in goes back to the funders.
 - A tournament still waiting for funding when its registration deadline passes is listed once funded, but with registration already closed. The organizer should move the deadline or cancel.
 - A minor's prize goes to one guardian's account, chosen by `prize_payees()`. Guardians can't pick between themselves.
