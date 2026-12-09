@@ -19,6 +19,12 @@ import { funderKey, type PrizesJson } from "@/lib/tournaments/prize-funding";
 import { loadPrizePoolPosition } from "./pool";
 import { prizeLabel } from "@/lib/tournaments/winners";
 import { pageUrl } from "@/i18n/urls";
+import { fundingDeadlineStage } from "@/lib/tournaments/funding-deadline";
+import {
+  cancelUnfundedTournament,
+  remindUnfundedTournament,
+  type PendingFundingTournament,
+} from "./unfunded";
 
 type DbError = { code?: string; message: string };
 
@@ -313,17 +319,61 @@ export interface FundingSweepStats {
   linked: number;
   unlinked: number;
   released: number;
+  reminded: number;
+  cancelled: number;
 }
 
-export async function sweepPrizeFundingRequests(): Promise<FundingSweepStats> {
+export async function sweepPrizeFundingRequests({
+  now = new Date(),
+}: { now?: Date } = {}): Promise<FundingSweepStats> {
   const { data, error } = await supabaseAdmin
     .from("tournaments")
-    .select("id")
+    .select(
+      "id, name, organization_id, timezone, start_date, registration_deadline, funding_reminder_sent_at, organization:organizations!organization_id(name)",
+    )
     .eq("status", "pending_funding");
   if (error) throw new Error(`failed to list tournaments pending funding: ${error.message}`);
 
-  const stats: FundingSweepStats = { tournaments: 0, linked: 0, unlinked: 0, released: 0 };
-  for (const { id } of (data ?? []) as { id: string }[]) {
+  const stats: FundingSweepStats = {
+    tournaments: 0,
+    linked: 0,
+    unlinked: 0,
+    released: 0,
+    reminded: 0,
+    cancelled: 0,
+  };
+  for (const tournament of (data ?? []) as PendingFundingTournament[]) {
+    const { id } = tournament;
+    const stage = fundingDeadlineStage(
+      {
+        registrationDeadline: tournament.registration_deadline,
+        startDate: tournament.start_date,
+        timeZone: tournament.timezone,
+      },
+      now,
+    );
+
+    if (stage === "start_reached") {
+      if (!(await cancelUnfundedTournament(tournament))) continue;
+      stats.cancelled++;
+      const withdrawn = await syncPrizeFundingRequests(id, null);
+      if (withdrawn.error) {
+        console.error(
+          `Funding sweep: tournament ${id} was cancelled but its payment links weren't withdrawn`,
+          withdrawn.error.message,
+        );
+      }
+      continue;
+    }
+
+    if (
+      (stage === "deadline_near" || stage === "deadline_passed") &&
+      !tournament.funding_reminder_sent_at &&
+      (await remindUnfundedTournament(tournament, stage)) === "reminded"
+    ) {
+      stats.reminded++;
+    }
+
     const result = await syncPrizeFundingRequests(id, null);
     if (result.error) {
       console.error(`Funding sweep: tournament ${id} failed to reconcile`, result.error.message);

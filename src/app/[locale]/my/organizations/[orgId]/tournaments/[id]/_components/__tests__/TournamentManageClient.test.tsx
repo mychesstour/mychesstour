@@ -264,4 +264,46 @@ describe("TournamentManageClient refunds", () => {
       expect(screen.queryByText(/Winners panel/)).toBeNull();
     });
   });
+
+  describe("prize fund deadline banner", () => {
+    const today = getTodayInTimeZone("Asia/Kuala_Lumpur");
+    const awaiting = (deadlineOffset: number, startOffset: number, over = {}) => ({
+      ...TOURNAMENT,
+      status: "pending_funding" as const,
+      start_date: addCalendarDays(today, startOffset),
+      end_date: addCalendarDays(today, startOffset + 1),
+      registration_deadline: `${addCalendarDays(today, deadlineOffset)}T15:59:00Z`,
+      ...over,
+    });
+
+    it("isn't shown more than a week before the deadline", () => {
+      renderClient("organizer", awaiting(10, 12));
+      expect(screen.queryByRole("status")).toBeNull();
+    });
+
+    it("warns within a week of the deadline and lists what the organizer can do", () => {
+      renderClient("organizer", awaiting(3, 5));
+      const banner = screen.getByRole("status");
+      expect(banner.textContent).toMatch(/still waiting for its prize fund, and registration closes on/);
+      expect(banner.textContent).toMatch(/move the registration deadline, lower the prizes/);
+    });
+
+    it("says registration has closed once the deadline has passed", () => {
+      renderClient("organizer", awaiting(-2, 3));
+      expect(screen.getByRole("status").textContent).toMatch(/Registration closed on/);
+    });
+
+    it("says the tournament is about to be cancelled once its first day has come", () => {
+      renderClient("organizer", awaiting(-1, 0));
+      expect(screen.getByRole("status").textContent).toMatch(/cancelled in the next daily run/);
+    });
+
+    it("isn't shown on a listed tournament or to an admin", () => {
+      renderClient("organizer", awaiting(3, 5, { status: "published" }));
+      expect(screen.queryByRole("status")).toBeNull();
+      cleanup();
+      renderClient("admin", awaiting(3, 5));
+      expect(screen.queryByRole("status")).toBeNull();
+    });
+  });
 });

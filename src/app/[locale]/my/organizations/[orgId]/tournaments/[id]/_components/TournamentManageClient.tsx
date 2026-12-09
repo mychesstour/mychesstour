@@ -11,6 +11,7 @@ import {
   resolveEditStage,
 } from "@/lib/tournaments/edit-policy";
 import {
+  formatCalendarDate,
   formatCalendarDateRange,
   formatInstantDate,
   getTodayInTimeZone,
@@ -23,6 +24,7 @@ import PrizePoolPanel from "./PrizePoolPanel";
 import WinnersPanel from "./WinnersPanel";
 import { declaredPrizeOptions, resultsWindow } from "@/lib/tournaments/winners";
 import { formatRate } from "@/lib/commission/rate";
+import { fundingDeadlineStage } from "@/lib/tournaments/funding-deadline";
 
 type TournamentStatus =
   | "draft"
@@ -305,6 +307,16 @@ export default function TournamentManageClient({
     tournament.end_date,
     getTodayInTimeZone(tournament.timezone),
   );
+  const fundingStage =
+    !isAdminView &&
+    tournament.status === "pending_funding" &&
+    tournament.registration_deadline
+      ? fundingDeadlineStage({
+          registrationDeadline: tournament.registration_deadline,
+          startDate: tournament.start_date,
+          timeZone: tournament.timezone,
+        })
+      : "collecting";
   const showWinners =
     !isAdminView &&
     tournament.status === "published" &&
@@ -403,6 +415,34 @@ export default function TournamentManageClient({
 
       {/* The organizer funds the pool; admins work from /admin/prizes. Not
           shown on drafts' read-only admin view. */}
+      {fundingStage !== "collecting" && (
+        <div
+          role="status"
+          className="card border-warning/30 mb-6 border px-5 py-4"
+        >
+          <p className="font-lato text-warning text-sm">
+            {t(`fundingDeadline.${fundingStage}`, {
+              deadline: formatInstantDate(
+                tournament.registration_deadline ?? "",
+                resolveTimeZone(tournament.timezone),
+                { locale },
+              ),
+            })}
+          </p>
+          {fundingStage !== "start_reached" && (
+            <p className="font-lato text-text-muted mt-1 text-xs">
+              {t("fundingDeadline.options", {
+                start: formatCalendarDate(
+                  tournament.start_date,
+                  undefined,
+                  locale,
+                ),
+              })}
+            </p>
+          )}
+        </div>
+      )}
+
       {!isAdminView && tournament.prizes?.distribution === "platform" && (
         <PrizePoolPanel orgId={orgId} tournamentId={tournament.id} />
       )}

@@ -571,6 +571,94 @@ export async function sendTournamentListedEmail(
   }
 }
 
+export async function sendFundingDeadlineReminderEmail(
+  email: string,
+  params: {
+    recipientName: string;
+    orgName: string;
+    tournamentName: string;
+    stage: "deadline_near" | "deadline_passed";
+    unfundedCents: number;
+    registrationDeadline: string;
+    startDate: string;
+    timeZone: string;
+    manageUrl: string;
+  },
+  locale: Locale,
+) {
+  const t = emailCopy(locale);
+  const siteUrl = pageUrl("/", locale);
+
+  const html = loadTemplate("funding-deadline-reminder.html", locale)
+    .replace(/\{\{recipientName\}\}/g, escapeHtml(greeting(params.recipientName, t)))
+    .replace(/\{\{orgName\}\}/g, escapeHtml(params.orgName))
+    .replace(
+      /\{\{intro\}\}/g,
+      escapeHtml(
+        t("fundingReminder.intro", { stage: params.stage, tournament: params.tournamentName }),
+      ),
+    )
+    .replace(/\{\{amount\}\}/g, formatRinggit(params.unfundedCents, locale))
+    .replace(
+      /\{\{deadline\}\}/g,
+      escapeHtml(formatInstantDate(params.registrationDeadline, params.timeZone, { locale })),
+    )
+    .replace(/\{\{startDate\}\}/g, escapeHtml(formatCalendarDate(params.startDate, undefined, locale)))
+    .replace(/\{\{ctaUrl\}\}/g, escapeHtml(params.manageUrl))
+    .replace(/\{\{siteUrl\}\}/g, siteUrl);
+
+  const { error } = await deliverEmail({
+    to: email,
+    subject: t("fundingReminder.subject", { tournament: params.tournamentName }),
+    html,
+  });
+
+  if (error) {
+    console.error("Failed to send funding deadline reminder email:", error);
+    throw new Error(`Failed to send funding deadline reminder email: ${error.message}`);
+  }
+}
+
+export async function sendUnfundedTournamentCancelledEmail(
+  email: string,
+  params: {
+    recipientName: string;
+    orgName: string;
+    tournamentName: string;
+    startDate: string;
+    fundedCents: number;
+    tournamentsUrl: string;
+  },
+  locale: Locale,
+) {
+  const t = emailCopy(locale);
+  const siteUrl = pageUrl("/", locale);
+  const moneyText =
+    params.fundedCents > 0
+      ? t("unfundedCancelled.returned", { amount: formatRinggit(params.fundedCents, locale) })
+      : t("unfundedCancelled.nothingPaid");
+
+  const html = loadTemplate("unfunded-tournament-cancelled.html", locale)
+    .replace(/\{\{recipientName\}\}/g, escapeHtml(greeting(params.recipientName, t)))
+    .replace(/\{\{orgName\}\}/g, escapeHtml(params.orgName))
+    .replace(/\{\{tournamentName\}\}/g, escapeHtml(params.tournamentName))
+    .replace(/\{\{startDate\}\}/g, escapeHtml(formatCalendarDate(params.startDate, undefined, locale)))
+    .replace(/\{\{moneyText\}\}/g, escapeHtml(moneyText))
+    .replace(/\{\{ctaUrl\}\}/g, escapeHtml(params.tournamentsUrl))
+    .replace(/\{\{siteUrl\}\}/g, siteUrl);
+
+  const { error } = await deliverEmail({
+    to: email,
+    subject: t("unfundedCancelled.subject", { tournament: params.tournamentName }),
+    html,
+  });
+
+  if (error) {
+    console.error("Failed to send unfunded tournament cancelled email:", error);
+    throw new Error(`Failed to send unfunded tournament cancelled email: ${error.message}`);
+  }
+}
+
 export async function sendWinnersReminderEmail(
   email: string,
   params: {
@@ -698,7 +786,8 @@ export type AdminPayoutAlert =
   | "awaiting_budget"
   | "prize_review"
   | "prizes_forfeited"
-  | "prize_return_failed";
+  | "prize_return_failed"
+  | "unfunded_cancelled";
 
 const ADMIN_ALERTS: Record<
   AdminPayoutAlert,
@@ -736,6 +825,13 @@ const ADMIN_ALERTS: Record<
     intro:
       "CHIP couldn't refund a funder's share of a prize pool. The money is still owed to them. Retry the return, or return it another way and record it.",
     subject: "Prize fund return failed",
+    ctaLabel: "View Prize Returns",
+  },
+  unfunded_cancelled: {
+    headline: "Unfunded Tournament Cancelled",
+    intro:
+      "A tournament reached its first day before its prize pool was paid in full, so the daily run cancelled it and withdrew the sponsors' payment links. Anything already paid in is being returned to the sponsors.",
+    subject: "Unfunded tournament cancelled",
     ctaLabel: "View Prize Returns",
   },
 };
