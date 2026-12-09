@@ -52,6 +52,10 @@
   "Legal": {
     "effectiveDate": "Effective Date: {date}",
     "agreementVersion": "Version {version} — Effective {date}",
+    "versionTitle": "{title}, version {version}",
+    "superseded": "This version was in force from {from} until {until}. <link>Read the current version</link>.",
+    "previousVersions": "Previous versions",
+    "versionPeriod": "Version {version}, in force {from} – {until}",
     "close": "Close",
     "terms": {
       "title": "Terms of Service",

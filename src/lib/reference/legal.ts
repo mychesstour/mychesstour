@@ -146,7 +146,7 @@ export function legalVersionPeriod(
 
 export function supersededLegalVersions(
   document: LegalDocument,
-): LegalVersionPeriod[] {
+): (LegalVersionPeriod & { until: string })[] {
   const history = legalHistory(document);
   return history.slice(1).map((entry, i) => ({
     version: entry.version,

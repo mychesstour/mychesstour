@@ -52,6 +52,10 @@
   "Legal": {
     "effectiveDate": "Tarikh Berkuat Kuasa: {date}",
     "agreementVersion": "Versi {version} — Berkuat kuasa {date}",
+    "versionTitle": "{title}, versi {version}",
+    "superseded": "Versi ini berkuat kuasa dari {from} hingga {until}. <link>Baca versi semasa</link>.",
+    "previousVersions": "Versi terdahulu",
+    "versionPeriod": "Versi {version}, berkuat kuasa {from} – {until}",
     "close": "Tutup",
     "terms": {
       "title": "Terma Perkhidmatan",
