@@ -214,7 +214,7 @@ async function payTournament(
 
   if (!payoutId) {
     console.info(
-      `Payout sweep: tournament ${tournamentId} already has an automatic payout`,
+      `Payout sweep: tournament ${tournamentId} already has an automatic payout in progress`,
     );
     return "skipped";
   }

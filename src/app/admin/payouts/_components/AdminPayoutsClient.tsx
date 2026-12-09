@@ -208,8 +208,8 @@ function CandidateCard({ candidate }: { candidate: AdminPayoutCandidate }) {
           ) : (
             cents !== null && (
               <p className="font-lato text-warning text-right text-xs">
-                A tournament gets one automatic payout, so paying part of it
-                leaves the rest with no way to be paid.
+                The rest is paid by the next daily run, if it is at least the
+                minimum, or you can pay it here.
               </p>
             )
           )}
