@@ -56,3 +56,4 @@ old one `Superseded by NNNN`, and link both ways.
 | 0031 | [Send email through Cloudflare Email Service](0031-send-email-through-cloudflare-email-service.md)     | Proposed           |
 | 0032 | [One checkout attempt per CHIP purchase](0032-one-checkout-attempt-per-chip-purchase.md)               | Accepted           |
 | 0033 | [Locale-prefixed routing with next-intl](0033-locale-prefixed-routing-with-next-intl.md)               | Accepted           |
+| 0034 | [Every published legal version stays readable](0034-every-published-legal-version-stays-readable.md)   | Accepted           |

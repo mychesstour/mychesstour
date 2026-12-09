@@ -52,6 +52,10 @@
   "Legal": {
     "effectiveDate": "Tarikh Berkuat Kuasa: {date}",
     "agreementVersion": "Versi {version} — Berkuat kuasa {date}",
+    "versionTitle": "{title}, versi {version}",
+    "superseded": "Versi ini berkuat kuasa dari {from} hingga {until}. <link>Baca versi semasa</link>.",
+    "previousVersions": "Versi terdahulu",
+    "versionPeriod": "Versi {version}, berkuat kuasa {from} – {until}",
     "close": "Tutup",
     "terms": {
       "title": "Terma Perkhidmatan",
@@ -1284,6 +1288,7 @@
     "accept": "Terima Perjanjian Penganjur",
     "intro": "Versi {version} merangkumi cara yuran penyertaan dikutip, cara dan bila pembayaran dibuat, dan apa yang perlu anda pulangkan jika kejohanan dibatalkan selepas anda dibayar. <strong>Pembayaran ditahan sehingga ia diterima.</strong>",
     "changedSince": "Apa yang berubah sejak versi {version}",
+    "readAccepted": "Baca versi yang anda terima ({version})",
     "covers": "Apa yang dirangkumi",
     "recordFailed": "Penerimaan anda tidak dapat direkodkan. Cuba lagi.",
     "networkError": "Ralat rangkaian berlaku. Sila cuba lagi.",
@@ -1443,6 +1448,9 @@
     "verificationHint": "Disemak semasa permohonan anda diluluskan.",
     "entityType": "Jenis Entiti",
     "registrationNo": "No. Pendaftaran",
+    "agreement": "Perjanjian Penganjur",
+    "agreementAccepted": "Versi {version} diterima",
+    "agreementNotAccepted": "Belum diterima",
     "uploadedDocument": "Dokumen yang dimuat naik",
     "noDocuments": "Tiada dokumen dalam rekod.",
     "fixedNote": "Butiran ini tetap setelah permohonan anda disemak — menukarnya akan membatalkan semakan itu. Hubungi sokongan jika ada yang salah di sini."

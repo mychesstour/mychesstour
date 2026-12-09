@@ -1,5 +1,5 @@
 import { SUPPORT_EMAIL } from "@/lib/reference/contact";
-import type { LegalContentProps } from "./shared";
+import type { LegalContentProps } from "@/components/legal/shared";
 
 export default function OrganizerAgreementMs({ variant }: LegalContentProps) {
   const Heading = variant === "page" ? "h2" : "h3";

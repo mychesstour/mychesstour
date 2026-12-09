@@ -6,6 +6,7 @@ import { useState } from "react";
 import {
   ORGANIZER_AGREEMENT_HISTORY,
   ORGANIZER_AGREEMENT_VERSION,
+  acceptedLegalVersionPath,
   changesSince,
 } from "@/lib/reference/legal";
 
@@ -62,6 +63,10 @@ export default function AgreementGate({
     ORGANIZER_AGREEMENT_HISTORY.some(
       (entry) => entry.version === agreementVersion,
     );
+  const acceptedPath = acceptedLegalVersionPath(
+    "organizerAgreement",
+    agreementVersion,
+  );
 
   async function handleAccept() {
     if (submitting || !accepted) return;
@@ -125,6 +130,18 @@ export default function AgreementGate({
               <li key={change}>{change}</li>
             ))}
           </ul>
+          {acceptedPath && agreementVersion && (
+            <p className="font-lato mt-3 text-sm">
+              <Link
+                href={acceptedPath}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="modal-trigger-link"
+              >
+                {t("readAccepted", { version: agreementVersion })}
+              </Link>
+            </p>
+          )}
         </div>
       )}
 

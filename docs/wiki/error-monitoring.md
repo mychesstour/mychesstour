@@ -149,7 +149,7 @@ If a team chat is used for ops, add it under **Settings → Integrations** and r
 
 ### 8. Privacy policy (wording added; review before launch)
 
-Sentry is a processor that receives personal data: error messages can contain a user id, an email in a validation error, or a quoted row value. The policy now discloses it in `src/components/legal/PrivacyEn.tsx` and `PrivacyMs.tsx`, which both `/privacy` and the signup modal render:
+Sentry is a processor that receives personal data: error messages can contain a user id, an email in a validation error, or a quoted row value. The policy now discloses it in the current version's `src/components/legal/versions/privacy/<version>/PrivacyEn.tsx` and `PrivacyMs.tsx`, which both `/privacy` and the signup modal render:
 
 - **§7 Sharing of Data:** a Sentry entry covering what it receives, that its servers are in the **United States** (so reports are processed outside Malaysia), that IPs and cookies aren't sent, and that reports are deleted after **30 days**.
 - **§4 Data Retention:** a row for *Error reports (Sentry): 30 days, then deleted automatically*.

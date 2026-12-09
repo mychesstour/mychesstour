@@ -11,7 +11,8 @@ This page covers how long rows are kept and how they're removed (#507).
 
 The policy is `audit_log_retention()` in
 `supabase/migrations/003_functions_triggers.sql`. This table
-describes it, and the Privacy Policy (`src/components/legal/PrivacyEn.tsx` and
+describes it, and the Privacy Policy (the current version's
+`src/components/legal/versions/privacy/<version>/PrivacyEn.tsx` and
 `PrivacyMs.tsx`, shown on `/privacy` and in the signup modal) publishes it. A
 change touches all of them, plus a new migration.
 

@@ -101,7 +101,7 @@ Repeat 1–4 on production after its first deploy with the key (expect `environm
 
 ### 7. Privacy policy (wording added; review before launch)
 
-PostHog is a processor that receives personal data (an IP address at ingestion, and browsing behaviour). The policy discloses it in `src/components/legal/PrivacyEn.tsx` and `PrivacyMs.tsx`, which both `/privacy` and the signup modal render:
+PostHog is a processor that receives personal data (an IP address at ingestion, and browsing behaviour). The policy discloses it in the current version's `src/components/legal/versions/privacy/<version>/PrivacyEn.tsx` and `PrivacyMs.tsx`, which both `/privacy` and the signup modal render:
 
 - **§7 Sharing of Data:** a PostHog entry: what it receives, that the IP is used for approximate location and not stored, no cookies or device storage, not linked to the account, URLs scrubbed, servers in the **United States**.
 - **§4 Data Retention:** _Usage analytics (PostHog): 1 year, then deleted automatically._

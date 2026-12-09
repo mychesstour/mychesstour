@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import PayoutReviewClient from "../PayoutReviewClient";
 import type { PayoutReview } from "@/services/payouts/review";
+import { ORGANIZER_AGREEMENT_VERSION } from "@/lib/reference/legal";
 
 const mockRefresh = vi.fn();
 vi.mock("next/navigation", () => ({
@@ -146,6 +147,27 @@ describe("PayoutReviewClient", () => {
     );
     expect(screen.getByText(/not the current version/)).toBeTruthy();
     expect(screen.getByText("Awaiting verification")).toBeTruthy();
+  });
+
+  it("links an archived agreement version to its page, and leaves older ones as text", () => {
+    render(
+      <PayoutReviewClient
+        review={makeReview({
+          organization: {
+            ...makeReview().organization,
+            agreement_version: ORGANIZER_AGREEMENT_VERSION,
+          },
+        })}
+      />,
+    );
+    expect(
+      screen.getByRole("link", { name: ORGANIZER_AGREEMENT_VERSION }).getAttribute("href"),
+    ).toBe("/en/organizer-agreement");
+    cleanup();
+
+    render(<PayoutReviewClient review={makeReview()} />);
+    expect(screen.getByText("2026-08-02")).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "2026-08-02" })).toBeNull();
   });
 
   it("shows the bank's holder name next to the registered name, with the match result", () => {
