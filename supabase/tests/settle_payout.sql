@@ -249,7 +249,7 @@ BEGIN
   EXCEPTION WHEN unique_violation THEN
     NULL;
   END;
-  RAISE NOTICE '8 PASS — uniq_automatic_payout_per_tournament holds; failed may re-queue';
+  RAISE NOTICE '8 PASS — uniq_automatic_payout_per_tournament holds while one is in progress; failed may re-queue';
 
   -- ===== 7: over_payout — refund to zero, then settle a stale in-flight payout
   -- v_id2 is in flight for 9200 when the only registration is fully refunded.
@@ -1192,13 +1192,13 @@ BEGIN
   v_t := pg_temp.ended_tournament(v_lapsed, v_ended);
   IF pg_temp.payable(v_t) THEN RAISE EXCEPTION 'S3 FAIL: payable to an unverified bank account'; END IF;
 
-  -- An automatic payout already live: queued, in flight, or paid.
+  -- An automatic payout in progress. Once it is paid, the 4200 left is payable
+  -- as a top-up (#915, supabase/tests/automatic_payout_top_ups.sql).
   v_t := pg_temp.ended_tournament(v_org, v_ended);
   v_id := queue_payout(v_t, 'automatic', 5000, NULL);
   IF pg_temp.payable(v_t) THEN RAISE EXCEPTION 'S3 FAIL: payable with an automatic payout queued'; END IF;
   PERFORM settle_payout(v_id, 9101, true, 5000, NULL, NULL);
-  -- 4200 is still available, but the one automatic payout has been made.
-  IF pg_temp.payable(v_t) THEN RAISE EXCEPTION 'S3 FAIL: payable after its automatic payout was paid'; END IF;
+  IF NOT pg_temp.payable(v_t) THEN RAISE EXCEPTION 'S3 FAIL: the rest is not payable after a paid automatic payout'; END IF;
 
   -- An early payout in flight.
   v_t := pg_temp.ended_tournament(v_org, v_ended);
