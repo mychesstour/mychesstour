@@ -7,13 +7,11 @@ import {
   NAME_PATTERN,
   checkPasswordRequirements,
   invalidDateOfBirthError,
-  nameCharactersError,
   validateEmail,
 } from "@/services/auth/auth-validation";
-import {
-  UNDER_18_SELF_ACCOUNT_MESSAGE,
-  isUnderAdultAge,
-} from "@/lib/auth/adult-age";
+import { isUnderAdultAge } from "@/lib/auth/adult-age";
+import { requestLocale } from "@/i18n/request-locale";
+import { translatorFor } from "@/i18n/translator";
 import {
   SIGNUP_STEP_COOKIE,
   SIGNUP_STEP_MAX_AGE,
@@ -58,6 +56,7 @@ async function rollbackAccount(authUserId: string): Promise<void> {
 }
 
 async function handlePost(request: NextRequest) {
+  const t = translatorFor(requestLocale(request));
   // Per-IP rate limit so the email-existence response can't be used to probe
   // which addresses are registered at scale.
   const limited = await enforceRateLimit("signup", request, null);
@@ -123,7 +122,7 @@ async function handlePost(request: NextRequest) {
       {
         error: {
           code: "VALIDATION_ERROR",
-          message: "You must accept the Terms of Service and Privacy Policy",
+          message: t("Validation.termsRequired"),
         },
       },
       { status: 400 },
@@ -134,14 +133,24 @@ async function handlePost(request: NextRequest) {
   const dobError = invalidDateOfBirthError(dob);
   if (dobError) {
     return NextResponse.json(
-      { error: { code: "VALIDATION_ERROR", message: dobError } },
+      {
+        error: {
+          code: "VALIDATION_ERROR",
+          message: t(`Validation.${dobError}`),
+        },
+      },
       { status: 400 },
     );
   }
 
   if (isUnderAdultAge(dob)) {
     return NextResponse.json(
-      { error: { code: "UNDER_18", message: UNDER_18_SELF_ACCOUNT_MESSAGE } },
+      {
+        error: {
+          code: "UNDER_18",
+          message: t("Validation.under18SelfAccount"),
+        },
+      },
       { status: 422 },
     );
   }
@@ -160,7 +169,7 @@ async function handlePost(request: NextRequest) {
       {
         error: {
           code: "VALIDATION_ERROR",
-          message: nameCharactersError("First name"),
+          message: t("Validation.firstNameCharacters"),
         },
       },
       { status: 400 },
@@ -171,7 +180,7 @@ async function handlePost(request: NextRequest) {
       {
         error: {
           code: "VALIDATION_ERROR",
-          message: nameCharactersError("Last name"),
+          message: t("Validation.lastNameCharacters"),
         },
       },
       { status: 400 },

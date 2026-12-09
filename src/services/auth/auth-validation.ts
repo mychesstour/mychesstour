@@ -1,8 +1,8 @@
-import {
-  UNDER_18_SELF_ACCOUNT_MESSAGE,
-  isUnderAdultAge,
-} from "@/lib/auth/adult-age";
+import { isUnderAdultAge } from "@/lib/auth/adult-age";
 import { getTodayInTimeZone } from "@/lib/tournaments/datetime";
+import type messages from "@/i18n/messages/en.json";
+
+export type ValidationMessage = keyof (typeof messages)["Validation"];
 
 export type PasswordRequirements = {
   minLength: boolean;
@@ -38,18 +38,14 @@ export function validateEmail(email: string): boolean {
 
 export const NAME_PATTERN = /^[a-zA-ZÀ-ɏ\s'.\-/]+$/;
 
-export function nameCharactersError(field: "First name" | "Last name"): string {
-  return `${field} can only contain letters, spaces, hyphens, apostrophes, full stops and slashes`;
-}
-
 export type RegistrationErrors = {
-  firstName?: string;
-  lastName?: string;
-  email?: string;
-  password?: string;
-  confirmPassword?: string;
-  terms?: string;
-  dateOfBirth?: string;
+  firstName?: ValidationMessage;
+  lastName?: ValidationMessage;
+  email?: ValidationMessage;
+  password?: ValidationMessage;
+  confirmPassword?: ValidationMessage;
+  terms?: ValidationMessage;
+  dateOfBirth?: ValidationMessage;
 };
 
 export type RegistrationFields = {
@@ -78,15 +74,15 @@ function isCalendarDate(value: string): boolean {
 export function invalidDateOfBirthError(
   dateOfBirth: string,
   today: string = getTodayInTimeZone(),
-): string | undefined {
-  if (!dateOfBirth) return "Date of birth is required";
+): ValidationMessage | undefined {
+  if (!dateOfBirth) return "dateOfBirthRequired";
   const oldest = `${Number(today.slice(0, 4)) - OLDEST_PLAUSIBLE_AGE}${today.slice(4)}`;
   if (
     !isCalendarDate(dateOfBirth) ||
     dateOfBirth > today ||
     dateOfBirth < oldest
   ) {
-    return "Please enter a valid date of birth";
+    return "dateOfBirthInvalid";
   }
   return undefined;
 }
@@ -94,12 +90,10 @@ export function invalidDateOfBirthError(
 function dateOfBirthError(
   dateOfBirth: string,
   today: string = getTodayInTimeZone(),
-): string | undefined {
+): ValidationMessage | undefined {
   const invalid = invalidDateOfBirthError(dateOfBirth, today);
   if (invalid) return invalid;
-  return isUnderAdultAge(dateOfBirth, today)
-    ? UNDER_18_SELF_ACCOUNT_MESSAGE
-    : undefined;
+  return isUnderAdultAge(dateOfBirth, today) ? "under18SelfAccount" : undefined;
 }
 
 export function validateRegistrationForm(fields: RegistrationFields): {
@@ -109,37 +103,37 @@ export function validateRegistrationForm(fields: RegistrationFields): {
   const errors: RegistrationErrors = {};
 
   if (!fields.firstName.trim()) {
-    errors.firstName = "First name is required";
+    errors.firstName = "firstNameRequired";
   } else if (!NAME_PATTERN.test(fields.firstName.trim())) {
-    errors.firstName = nameCharactersError("First name");
+    errors.firstName = "firstNameCharacters";
   }
   if (!fields.lastName.trim()) {
-    errors.lastName = "Last name is required";
+    errors.lastName = "lastNameRequired";
   } else if (!NAME_PATTERN.test(fields.lastName.trim())) {
-    errors.lastName = nameCharactersError("Last name");
+    errors.lastName = "lastNameCharacters";
   }
   if (!fields.email.trim()) {
-    errors.email = "Email address is required";
+    errors.email = "emailRequired";
   } else if (!validateEmail(fields.email)) {
-    errors.email = "Please enter a valid email address";
+    errors.email = "emailInvalid";
   }
 
   const reqs = checkPasswordRequirements(fields.password);
   const allReqsMet = Object.values(reqs).every(Boolean);
   if (!fields.password) {
-    errors.password = "Password is required";
+    errors.password = "passwordRequired";
   } else if (!allReqsMet) {
-    errors.password = "Password does not meet the requirements";
+    errors.password = "passwordRequirements";
   }
 
   if (!fields.confirmPassword) {
-    errors.confirmPassword = "Please confirm your password";
+    errors.confirmPassword = "confirmPasswordRequired";
   } else if (fields.password !== fields.confirmPassword) {
-    errors.confirmPassword = "Passwords do not match";
+    errors.confirmPassword = "passwordsMismatch";
   }
 
   if (!fields.termsAccepted) {
-    errors.terms = "You must accept the Terms of Service and Privacy Policy";
+    errors.terms = "termsRequired";
   }
 
   const dobError = dateOfBirthError(fields.dateOfBirth);
@@ -173,8 +167,8 @@ export type LoginFields = {
 };
 
 export type LoginErrors = {
-  email?: string;
-  password?: string;
+  email?: ValidationMessage;
+  password?: ValidationMessage;
 };
 
 export function validateLoginForm(fields: LoginFields): {
@@ -184,13 +178,13 @@ export function validateLoginForm(fields: LoginFields): {
   const errors: LoginErrors = {};
 
   if (!fields.email.trim()) {
-    errors.email = "Email address is required";
+    errors.email = "emailRequired";
   } else if (!validateEmail(fields.email)) {
-    errors.email = "Please enter a valid email address";
+    errors.email = "emailInvalid";
   }
 
   if (!fields.password) {
-    errors.password = "Password is required";
+    errors.password = "passwordRequired";
   }
 
   return { errors, isValid: Object.keys(errors).length === 0 };
@@ -201,8 +195,8 @@ export function isLoginFormSubmittable(fields: LoginFields): boolean {
 }
 
 export type UpdatePasswordErrors = {
-  password?: string;
-  confirmPassword?: string;
+  password?: ValidationMessage;
+  confirmPassword?: ValidationMessage;
 };
 
 export function validateUpdatePasswordForm(
@@ -214,22 +208,22 @@ export function validateUpdatePasswordForm(
   const reqs = checkPasswordRequirements(password);
   const allReqsMet = Object.values(reqs).every(Boolean);
   if (!password) {
-    errors.password = "Password is required";
+    errors.password = "passwordRequired";
   } else if (!allReqsMet) {
-    errors.password = "Password does not meet the requirements";
+    errors.password = "passwordRequirements";
   }
 
   if (!confirmPassword) {
-    errors.confirmPassword = "Please confirm your password";
+    errors.confirmPassword = "confirmPasswordRequired";
   } else if (password !== confirmPassword) {
-    errors.confirmPassword = "Passwords do not match";
+    errors.confirmPassword = "passwordsMismatch";
   }
 
   return { errors, isValid: Object.keys(errors).length === 0 };
 }
 
 export type ForgotPasswordErrors = {
-  email?: string;
+  email?: ValidationMessage;
 };
 
 export function validateForgotPasswordForm(email: string): {
@@ -239,9 +233,9 @@ export function validateForgotPasswordForm(email: string): {
   const errors: ForgotPasswordErrors = {};
 
   if (!email.trim()) {
-    errors.email = "Email address is required";
+    errors.email = "emailRequired";
   } else if (!validateEmail(email)) {
-    errors.email = "Please enter a valid email address";
+    errors.email = "emailInvalid";
   }
 
   return { errors, isValid: Object.keys(errors).length === 0 };

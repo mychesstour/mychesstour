@@ -23,11 +23,9 @@ describe("UpdatePasswordPage", () => {
     expect(props.className).toContain("flex-1");
   });
 
-  it("exports metadata with title containing MY Chess Tour", async () => {
+  it("exports metadata titled 'New Password', which the layout template brands", async () => {
     const mod = await import("../page");
-    expect(mod.metadata).toBeDefined();
-    expect((mod.metadata as { title: string }).title).toContain(
-      "MY Chess Tour",
-    );
+    const metadata = await mod.generateMetadata();
+    expect(metadata.title).toBe("New Password");
   });
 });

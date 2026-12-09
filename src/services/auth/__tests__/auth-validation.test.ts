@@ -6,7 +6,6 @@ import {
   invalidDateOfBirthError,
   isLoginFormSubmittable,
   isRegistrationFormSubmittable,
-  nameCharactersError,
   validateEmail,
   validateForgotPasswordForm,
   validateLoginForm,
@@ -177,8 +176,8 @@ describe("validateRegistrationForm", () => {
       firstName: "Ahmad123",
       lastName: "R@zif",
     });
-    expect(errors.firstName).toBe(nameCharactersError("First name"));
-    expect(errors.lastName).toBe(nameCharactersError("Last name"));
+    expect(errors.firstName).toBe("firstNameCharacters");
+    expect(errors.lastName).toBe("lastNameCharacters");
   });
 
   it("returns email error for invalid email", () => {
@@ -225,7 +224,7 @@ describe("validateRegistrationForm", () => {
       dateOfBirth: "",
     });
     expect(isValid).toBe(false);
-    expect(errors.dateOfBirth).toBe("Date of birth is required");
+    expect(errors.dateOfBirth).toBe("dateOfBirthRequired");
   });
 
   it("returns a dateOfBirth error for a date that isn't real or is in the future", () => {
@@ -234,7 +233,7 @@ describe("validateRegistrationForm", () => {
         ...validFields,
         dateOfBirth,
       });
-      expect(errors.dateOfBirth).toBe("Please enter a valid date of birth");
+      expect(errors.dateOfBirth).toBe("dateOfBirthInvalid");
     }
   });
 
@@ -245,8 +244,7 @@ describe("validateRegistrationForm", () => {
       dateOfBirth: `${tenYearsAgo}-01-01`,
     });
     expect(isValid).toBe(false);
-    expect(errors.dateOfBirth).toMatch(/18 or over/);
-    expect(errors.dateOfBirth).toMatch(/parent or guardian/);
+    expect(errors.dateOfBirth).toBe("under18SelfAccount");
   });
 
   it("returns isValid false when any field is invalid", () => {
@@ -329,17 +327,17 @@ describe("invalidDateOfBirthError", () => {
     expect(invalidDateOfBirthError("2026-11-24", "2026-11-24")).toBeUndefined();
     expect(invalidDateOfBirthError("1906-11-24", "2026-11-24")).toBeUndefined();
     expect(invalidDateOfBirthError("1906-11-23", "2026-11-24")).toBe(
-      "Please enter a valid date of birth",
+      "dateOfBirthInvalid",
     );
     expect(invalidDateOfBirthError("2026-11-25", "2026-11-24")).toBe(
-      "Please enter a valid date of birth",
+      "dateOfBirthInvalid",
     );
   });
 
   it("accepts 29 February only in a leap year", () => {
     expect(invalidDateOfBirthError("2000-02-29", "2026-11-24")).toBeUndefined();
     expect(invalidDateOfBirthError("2001-02-29", "2026-11-24")).toBe(
-      "Please enter a valid date of birth",
+      "dateOfBirthInvalid",
     );
   });
 });

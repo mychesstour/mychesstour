@@ -1,13 +1,14 @@
 import { Suspense } from "react";
+import type { Metadata } from "next";
+import { getTranslations } from "next-intl/server";
 import NavBar from "@/components/NavBar";
-import { TAGLINE } from "@/lib/brand";
 import SignUpForm from "./_components/SignUpForm";
 import AuthCardSkeleton from "./_components/AuthCardSkeleton";
 
-export const metadata = {
-  title: "Create Account",
-  description: `Sign up for MY Chess Tour — ${TAGLINE}`,
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("Auth.signup");
+  return { title: t("metaTitle"), description: t("metaDescription") };
+}
 
 export default async function SignUpPage() {
   return (

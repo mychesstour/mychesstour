@@ -1,8 +1,8 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { Link, useRouter } from "@/i18n/navigation";
 import { useState } from "react";
-import { ROLE_CONFIG } from "@/lib/auth/roles";
 import {
   rememberSignupReturnTo,
   SIGNUP_FORM_STORAGE_KEY,
@@ -54,34 +54,32 @@ export default function InvitationClient({
   viewerEmail,
 }: Props) {
   const router = useRouter();
+  const t = useTranslations("OrgInvitation");
+  const tInvite = useTranslations("Invite");
+  const tCommon = useTranslations("Common");
+  const strong = (chunks: React.ReactNode) => <strong>{chunks}</strong>;
   const [busy, setBusy] = useState<"accept" | "decline" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [declined, setDeclined] = useState(false);
 
   if (loadFailed) {
     return (
-      <Card heading="Something Went Wrong">
-        <Message>
-          We couldn&apos;t load this invitation. Please try again in a moment.
-        </Message>
+      <Card heading={tCommon("errorTitle")}>
+        <Message>{tInvite("loadFailed")}</Message>
       </Card>
     );
   }
 
   if (!invitation) {
     return (
-      <Card heading="Invitation Not Found">
-        <Message>
-          This invitation link isn&apos;t valid. Check that you copied the whole
-          link from the email.
-        </Message>
+      <Card heading={tInvite("notFoundTitle")}>
+        <Message>{tInvite("notFound")}</Message>
       </Card>
     );
   }
 
   const org = invitation.organization;
-  const invitedBy = invitation.inviterName ?? "Someone";
-  const roleLabel = ROLE_CONFIG[invitation.role].label.toLowerCase();
+  const invitedBy = invitation.inviterName ?? t("someone");
   const signedInAsInvitee =
     viewerEmail !== null &&
     viewerEmail.toLowerCase() === invitation.email.toLowerCase();
@@ -89,25 +87,19 @@ export default function InvitationClient({
 
   if (declined || invitation.state === "declined") {
     return (
-      <Card heading="Invitation Declined">
-        <Message>
-          You declined the invitation to join <strong>{org.name}</strong>.
-          Nothing else is needed.
-        </Message>
+      <Card heading={tInvite("declinedTitle")}>
+        <Message>{t.rich("declined", { org: org.name, strong })}</Message>
       </Card>
     );
   }
 
   if (invitation.state === "accepted") {
     return (
-      <Card heading="Already Accepted">
-        <Message>
-          This invitation to join <strong>{org.name}</strong> has already been
-          accepted.
-        </Message>
+      <Card heading={tInvite("acceptedTitle")}>
+        <Message>{t.rich("accepted", { org: org.name, strong })}</Message>
         {signedInAsInvitee && (
           <Link href={`/my/organizations/${org.id}`} className="btn-primary">
-            Go to Dashboard
+            {t("dashboard")}
           </Link>
         )}
       </Card>
@@ -116,21 +108,17 @@ export default function InvitationClient({
 
   if (invitation.state === "revoked") {
     return (
-      <Card heading="Invitation Withdrawn">
-        <Message>
-          {org.name} withdrew this invitation. If you think that&apos;s a
-          mistake, ask them to send a new one.
-        </Message>
+      <Card heading={tInvite("revokedTitle")}>
+        <Message>{t("revoked", { org: org.name })}</Message>
       </Card>
     );
   }
 
   if (invitation.state === "expired") {
     return (
-      <Card heading="Invitation Expired">
+      <Card heading={tInvite("expiredTitle")}>
         <Message>
-          This invitation to join <strong>{org.name}</strong> has expired.
-          Invitations last 30 days. Ask {invitedBy} to send a new one.
+          {t.rich("expired", { org: org.name, inviter: invitedBy, strong })}
         </Message>
       </Card>
     );
@@ -138,10 +126,8 @@ export default function InvitationClient({
 
   if (!org.available) {
     return (
-      <Card heading="Invitation Unavailable">
-        <Message>
-          {org.name} isn&apos;t accepting new members right now.
-        </Message>
+      <Card heading={t("unavailableTitle")}>
+        <Message>{t("unavailable", { org: org.name })}</Message>
       </Card>
     );
   }
@@ -155,7 +141,7 @@ export default function InvitationClient({
       });
       const json = await res.json();
       if (!res.ok) {
-        setError(json.error?.message ?? "Something went wrong. Please try again.");
+        setError(json.error?.message ?? tCommon("somethingWentWrong"));
         return;
       }
       if (action === "accept") {
@@ -165,7 +151,7 @@ export default function InvitationClient({
         setDeclined(true);
       }
     } catch {
-      setError("Network error. Please try again.");
+      setError(tCommon("networkError"));
     } finally {
       setBusy(null);
     }
@@ -189,17 +175,21 @@ export default function InvitationClient({
   // daysLeft is computed on the server, so both renders show the same text.
   const expiry =
     invitation.daysLeft <= 1
-      ? "It expires within a day."
-      : `It expires in ${invitation.daysLeft} days.`;
+      ? t("expiresSoon")
+      : t("expiresIn", { days: invitation.daysLeft });
 
   return (
-    <Card heading="You're Invited">
+    <Card heading={t("heading")}>
       <Message>
-        {invitedBy} invited you to join <strong>{org.name}</strong> on MY Chess
-        Tour as {roleLabel === "admin" ? "an" : "a"} {roleLabel}.
+        {t.rich("intro", {
+          inviter: invitedBy,
+          org: org.name,
+          role: invitation.role,
+          strong,
+        })}
       </Message>
       <p className="font-lato text-text-muted mb-6 text-center text-xs">
-        Sent to {invitation.email}. {expiry}
+        {tInvite("sentTo", { email: invitation.email, expiry })}
       </p>
 
       {error && (
@@ -214,8 +204,7 @@ export default function InvitationClient({
       {viewerEmail !== null && !signedInAsInvitee && (
         <div className="info-banner" role="status">
           <p className="info-text">
-            You&apos;re signed in as {viewerEmail}. To accept, log out and sign
-            in as {invitation.email}.
+            {t("signedInAs", { viewer: viewerEmail, email: invitation.email })}
           </p>
         </div>
       )}
@@ -229,7 +218,7 @@ export default function InvitationClient({
             aria-disabled={busy !== null}
             onClick={() => respond("accept")}
           >
-            {busy === "accept" ? "Joining…" : "Accept Invitation"}
+            {busy === "accept" ? t("joining") : tInvite("accept")}
           </button>
         )}
 
@@ -239,10 +228,10 @@ export default function InvitationClient({
               href={`/auth/login?redirectTo=${encodeURIComponent(path)}`}
               className="btn-primary"
             >
-              Log In to Accept
+              {tInvite("logInToAccept")}
             </Link>
             <button type="button" className="btn-secondary" onClick={createAccount}>
-              Create an Account
+              {tInvite("createAccount")}
             </button>
           </>
         )}
@@ -254,7 +243,7 @@ export default function InvitationClient({
           aria-disabled={busy !== null}
           onClick={() => respond("decline")}
         >
-          {busy === "decline" ? "Declining…" : "Decline"}
+          {busy === "decline" ? tInvite("declining") : tInvite("decline")}
         </button>
       </div>
     </Card>

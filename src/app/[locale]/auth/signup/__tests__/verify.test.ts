@@ -27,11 +27,9 @@ describe("SignUpVerifyPage", () => {
     expect(props.className).toContain("flex-1");
   });
 
-  it("exports metadata with a title", async () => {
+  it("exports metadata titled 'Verify Email', which the layout template brands", async () => {
     const mod = await import("../verify/page");
-    expect(mod.metadata).toBeDefined();
-    expect((mod.metadata as { title: string }).title).toContain(
-      "MY Chess Tour",
-    );
+    const metadata = await mod.generateMetadata();
+    expect(metadata.title).toBe("Verify Email");
   });
 });

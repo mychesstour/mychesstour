@@ -10,10 +10,8 @@ import {
 } from "@/app/[locale]/tournaments/utils";
 import type { RatingContext } from "@/app/[locale]/tournaments/utils";
 import { nationalityMatches, resolveCountry } from "@/lib/reference/countries";
-import {
-  UNDER_18_SELF_ACCOUNT_MESSAGE,
-  isUnderAdultAge,
-} from "@/lib/auth/adult-age";
+import { isUnderAdultAge } from "@/lib/auth/adult-age";
+import { translatorFor } from "@/i18n/translator";
 
 export interface EligibilityProfile {
   date_of_birth: string | null;
@@ -113,7 +111,12 @@ export function checkParticipantAge(
     return null;
   }
   return NextResponse.json(
-    { error: { code: "UNDER_18", message: UNDER_18_SELF_ACCOUNT_MESSAGE } },
+    {
+      error: {
+        code: "UNDER_18",
+        message: translatorFor("en")("Validation.under18SelfAccount"),
+      },
+    },
     { status: 422 },
   );
 }

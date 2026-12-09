@@ -56,7 +56,7 @@ describe("updatePassword action", () => {
 
   it("returns fieldErrors and no redirect when validation fails", async () => {
     mocks.validateUpdatePasswordForm.mockReturnValue({
-      errors: { password: "Password is required" },
+      errors: { password: "passwordRequired" },
       isValid: false,
     });
 
@@ -70,7 +70,7 @@ describe("updatePassword action", () => {
 
   it("handles missing password and confirmPassword keys in FormData", async () => {
     mocks.validateUpdatePasswordForm.mockReturnValue({
-      errors: { password: "Password is required" },
+      errors: { password: "passwordRequired" },
       isValid: false,
     });
 

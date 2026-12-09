@@ -1,12 +1,13 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { Link, useRouter } from "@/i18n/navigation";
 import { useState } from "react";
 import {
   rememberSignupReturnTo,
   SIGNUP_FORM_STORAGE_KEY,
 } from "@/lib/auth/signup-storage";
-import { HELPER_RELATIONSHIP_LABELS } from "@/lib/guardianship/helper-relationships";
+
 import type { HelperInvitationView } from "@/services/guardianship/helpers";
 
 interface Props {
@@ -56,6 +57,11 @@ export default function HelperInvitationClient({
   viewerEmail,
 }: Props) {
   const router = useRouter();
+  const t = useTranslations("HelperInvitation");
+  const tInvite = useTranslations("Invite");
+  const tCommon = useTranslations("Common");
+  const tRelationship = useTranslations("HelperRelationship");
+  const strong = (chunks: React.ReactNode) => <strong>{chunks}</strong>;
   const [busy, setBusy] = useState<"accept" | "decline" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [outcome, setOutcome] = useState<"accepted" | "declined" | null>(null);
@@ -63,37 +69,29 @@ export default function HelperInvitationClient({
 
   if (loadFailed) {
     return (
-      <Card heading="Something Went Wrong">
-        <Message>
-          We couldn&apos;t load this invitation. Please try again in a moment.
-        </Message>
+      <Card heading={tCommon("errorTitle")}>
+        <Message>{tInvite("loadFailed")}</Message>
       </Card>
     );
   }
 
   if (!invitation) {
     return (
-      <Card heading="Invitation Not Found">
-        <Message>
-          This invitation link isn&apos;t valid. Check that you copied the whole
-          link from the email.
-        </Message>
+      <Card heading={tInvite("notFoundTitle")}>
+        <Message>{tInvite("notFound")}</Message>
       </Card>
     );
   }
 
-  const player = invitation.playerName ?? "This player";
-  const role = HELPER_RELATIONSHIP_LABELS[invitation.relationship];
+  const player = invitation.playerName ?? t("thisPlayer");
+  const role = tRelationship(invitation.relationship);
 
   if (outcome === "accepted") {
     return (
-      <Card heading="You're Now a Helper">
-        <Message>
-          You can now help <strong>{player}</strong> as their {role}. They can
-          remove you at any time, and you can step down from Settings.
-        </Message>
+      <Card heading={t("nowHelperTitle")}>
+        <Message>{t.rich("nowHelping", { player, role, strong })}</Message>
         <Link href="/settings" className="btn-primary">
-          Go to Settings
+          {t("goToSettings")}
         </Link>
       </Card>
     );
@@ -101,43 +99,32 @@ export default function HelperInvitationClient({
 
   if (outcome === "declined" || invitation.state === "declined") {
     return (
-      <Card heading="Invitation Declined">
-        <Message>
-          You declined to help <strong>{player}</strong>. Nothing else is
-          needed.
-        </Message>
+      <Card heading={tInvite("declinedTitle")}>
+        <Message>{t.rich("declined", { player, strong })}</Message>
       </Card>
     );
   }
 
   if (invitation.state === "accepted") {
     return (
-      <Card heading="Already Accepted">
-        <Message>
-          This invitation has already been used. Each invitation works once.
-        </Message>
+      <Card heading={tInvite("acceptedTitle")}>
+        <Message>{t("accepted")}</Message>
       </Card>
     );
   }
 
   if (invitation.state === "revoked") {
     return (
-      <Card heading="Invitation Withdrawn">
-        <Message>
-          {player} withdrew this invitation. Ask them to send a new one if you
-          think that&apos;s a mistake.
-        </Message>
+      <Card heading={tInvite("revokedTitle")}>
+        <Message>{t("revoked", { player })}</Message>
       </Card>
     );
   }
 
   if (invitation.state === "expired") {
     return (
-      <Card heading="Invitation Expired">
-        <Message>
-          This invitation has expired. Invitations last 72 hours. Ask {player}{" "}
-          to send a new one.
-        </Message>
+      <Card heading={tInvite("expiredTitle")}>
+        <Message>{t("expired", { player })}</Message>
       </Card>
     );
   }
@@ -153,15 +140,13 @@ export default function HelperInvitationClient({
       });
       const json = await res.json();
       if (!res.ok) {
-        setError(
-          json.error?.message ?? "Something went wrong. Please try again.",
-        );
+        setError(json.error?.message ?? tCommon("somethingWentWrong"));
         return;
       }
       setOutcome(action === "accept" ? "accepted" : "declined");
       router.refresh();
     } catch {
-      setError("Network error. Please try again.");
+      setError(tCommon("networkError"));
     } finally {
       setBusy(null);
     }
@@ -180,21 +165,15 @@ export default function HelperInvitationClient({
 
   const expiry =
     invitation.hoursLeft <= 1
-      ? "It expires within the hour."
-      : `It expires in ${invitation.hoursLeft} hours.`;
+      ? t("expiresSoon")
+      : t("expiresIn", { hours: invitation.hoursLeft });
   const path = `/helper-invitations/${token}`;
 
   return (
-    <Card heading="Help a Player">
-      <Message>
-        <strong>{player}</strong> asked you to help with their MY Chess Tour
-        account as their {role}. You&apos;d be able to register them for
-        tournaments, pay for their entries and keep their player profile up to
-        date, acting for them. {player} stays in charge of their account and can
-        remove you at any time.
-      </Message>
+    <Card heading={t("heading")}>
+      <Message>{t.rich("intro", { player, role, strong })}</Message>
       <p className="font-lato text-text-muted mb-6 text-center text-xs">
-        Sent to {invitation.email}. {expiry}
+        {tInvite("sentTo", { email: invitation.email, expiry })}
       </p>
 
       {error && (
@@ -208,8 +187,7 @@ export default function HelperInvitationClient({
 
       {signedIn && viewerEmail && (
         <p className="font-lato text-text-muted mb-4 text-center text-xs">
-          You&apos;re signed in as {viewerEmail}. Accepting works only from the
-          account this invitation was sent to.
+          {t("signedInAs", { viewer: viewerEmail })}
         </p>
       )}
 
@@ -224,11 +202,14 @@ export default function HelperInvitationClient({
                 onChange={(e) => setAgreed(e.target.checked)}
               />
               <span>
-                I&apos;m 18 or over, and I&apos;ll act for {player} under the{" "}
-                <Link href="/terms" className="underline" target="_blank">
-                  Terms
-                </Link>
-                , only as they authorise.
+                {t.rich("agree", {
+                  player,
+                  terms: (chunks) => (
+                    <Link href="/terms" className="underline" target="_blank">
+                      {chunks}
+                    </Link>
+                  ),
+                })}
               </span>
             </label>
             <button
@@ -238,7 +219,7 @@ export default function HelperInvitationClient({
               aria-disabled={busy !== null || !agreed}
               onClick={() => respond("accept")}
             >
-              {busy === "accept" ? "Accepting…" : "Accept Invitation"}
+              {busy === "accept" ? t("accepting") : tInvite("accept")}
             </button>
           </>
         )}
@@ -249,14 +230,14 @@ export default function HelperInvitationClient({
               href={`/auth/login?redirectTo=${encodeURIComponent(path)}`}
               className="btn-primary"
             >
-              Log In to Accept
+              {tInvite("logInToAccept")}
             </Link>
             <button
               type="button"
               className="btn-secondary"
               onClick={createAccount}
             >
-              Create an Account
+              {tInvite("createAccount")}
             </button>
           </>
         )}
@@ -268,7 +249,7 @@ export default function HelperInvitationClient({
           aria-disabled={busy !== null}
           onClick={() => respond("decline")}
         >
-          {busy === "decline" ? "Declining…" : "Decline"}
+          {busy === "decline" ? tInvite("declining") : tInvite("decline")}
         </button>
       </div>
     </Card>

@@ -61,7 +61,7 @@ describe("forgotPassword action", () => {
 
   it("returns validation error and submitted:false when email is invalid", async () => {
     mocks.validateForgotPasswordForm.mockReturnValue({
-      errors: { email: "Email address is required" },
+      errors: { email: "emailRequired" },
       isValid: false,
     });
 
@@ -80,13 +80,13 @@ describe("forgotPassword action", () => {
 
     const result = await forgotPassword(INITIAL, makeFormData({ email: "x" }));
 
-    expect(result.error).toBe("Please enter a valid email address.");
+    expect(result.error).toBe("Please enter a valid email address");
     expect(result.submitted).toBe(false);
   });
 
   it("handles missing email key in FormData (passes empty string to validator)", async () => {
     mocks.validateForgotPasswordForm.mockReturnValue({
-      errors: { email: "Email address is required" },
+      errors: { email: "emailRequired" },
       isValid: false,
     });
 

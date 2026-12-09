@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { Link, useRouter } from "@/i18n/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import StepTracker from "./StepTracker";
@@ -25,6 +26,9 @@ function formatTime(seconds: number): string {
 export default function VerifyForm() {
   const { form, clearForm } = useSignUpForm();
   const router = useRouter();
+  const t = useTranslations("Auth.verify");
+  const tSignup = useTranslations("Auth.signup");
+  const tCommon = useTranslations("Common");
   const email = form.email;
   const [code, setCode] = useState("");
   const [timeLeft, setTimeLeft] = useState(CODE_EXPIRY_SECONDS);
@@ -87,9 +91,7 @@ export default function VerifyForm() {
       });
       const data = await res.json();
       if (!res.ok) {
-        setVerifyError(
-          data.error?.message ?? "Verification failed. Please try again.",
-        );
+        setVerifyError(data.error?.message ?? t("failed"));
         return;
       }
       // Onboarding is done — clear the in-progress signup state and drop the
@@ -104,7 +106,7 @@ export default function VerifyForm() {
       router.push(returnTo);
       router.refresh();
     } catch {
-      setVerifyError("Network error. Please try again.");
+      setVerifyError(tCommon("networkError"));
     } finally {
       setIsVerifying(false);
     }
@@ -150,7 +152,7 @@ export default function VerifyForm() {
       });
     }, 1000);
     startCooldown();
-    setResendNotice(`We sent a new code to ${email}.`);
+    setResendNotice(t("resent", { email }));
   }
 
   const expired = timeLeft === 0;
@@ -163,18 +165,18 @@ export default function VerifyForm() {
         <div className="auth-card card card--featured">
           <StepTracker
             steps={[
-              { label: "Account", state: "done" },
-              { label: "Verify", state: "current" },
+              { label: tSignup("stepAccount"), state: "done" },
+              { label: tSignup("stepVerify"), state: "current" },
             ]}
           />
 
           <div className="auth-card-header">
-            <div className="text-3xl" role="img" aria-label="Email">
+            <div className="text-3xl" role="img" aria-label={t("emailIcon")}>
               &#128236;
             </div>
-            <h1 className="auth-heading">Check Your Email</h1>
+            <h1 className="auth-heading">{t("heading")}</h1>
             <p className="auth-subheading">
-              We sent a 6-character code to
+              {t("sentTo")}
               <br />
               <strong className="text-gold-muted">{email}</strong>
             </p>
@@ -184,7 +186,7 @@ export default function VerifyForm() {
           <div className="form-group">
             <div className="label-row">
               <label className="input-label" htmlFor="verificationCode">
-                Verification Code
+                {t("codeLabel")}
               </label>
             </div>
             <input
@@ -206,15 +208,15 @@ export default function VerifyForm() {
             <p id="code-expiry" className="input-hint">
               {expired ? (
                 <span className="text-error" role="alert">
-                  Code has expired. Request a new one below.
+                  {t("expired")}
                 </span>
               ) : (
-                <>
-                  Code expires in{" "}
-                  <strong className="text-gold-muted">
-                    {formatTime(timeLeft)}
-                  </strong>
-                </>
+                t.rich("expiresIn", {
+                  time: formatTime(timeLeft),
+                  strong: (chunks) => (
+                    <strong className="text-gold-muted">{chunks}</strong>
+                  ),
+                })
               )}
             </p>
             {verifyError && (
@@ -230,11 +232,11 @@ export default function VerifyForm() {
             disabled={!canVerify}
             aria-disabled={!canVerify}
           >
-            {isVerifying ? "Verifying…" : "Verify Email"}
+            {isVerifying ? t("verifying") : t("verify")}
           </button>
 
           <p className="auth-footer mt-4">
-            Didn&apos;t receive it?{" "}
+            {t("notReceived")}{" "}
             <button
               type="button"
               className={
@@ -244,17 +246,17 @@ export default function VerifyForm() {
               aria-disabled={!canResend}
             >
               {isResending
-                ? "Sending…"
+                ? t("sending")
                 : cooldownLeft > 0
-                  ? `Resend again in ${formatTime(cooldownLeft)}`
-                  : "Resend code"}
+                  ? t("resendIn", { time: formatTime(cooldownLeft) })
+                  : t("resend")}
             </button>
           </p>
           <p className="sr-only" role="status">
             {resendNotice}
           </p>
           <p className="auth-footer">
-            <Link href="/auth/signup">Change email</Link>
+            <Link href="/auth/signup">{t("changeEmail")}</Link>
           </p>
         </div>
       </div>

@@ -29,7 +29,7 @@ describe("RegisterPage", () => {
 
   it("exports metadata with title 'Create Account'", async () => {
     const mod = await import("../page");
-    expect(mod.metadata).toBeDefined();
-    expect((mod.metadata as { title: string }).title).toBe("Create Account");
+    const metadata = await mod.generateMetadata();
+    expect(metadata.title).toBe("Create Account");
   });
 });

@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
 import { useActionState } from "react";
 import { forgotPassword } from "../_actions/forgotPassword";
@@ -10,6 +11,8 @@ export default function ForgotPasswordForm({
 }: {
   initialError?: string | null;
 }) {
+  const t = useTranslations("Auth.forgot");
+  const tField = useTranslations("Auth.fields");
   const [state, formAction, pending] = useActionState(
     forgotPassword,
     INITIAL_FORGOT_PASSWORD_STATE,
@@ -28,17 +31,14 @@ export default function ForgotPasswordForm({
             <div
               className="text-gold-bright mb-4 text-3xl"
               role="img"
-              aria-label="Email sent"
+              aria-label={t("sentLabel")}
             >
               ♖
             </div>
-            <h1 className="auth-heading mb-2">Check Your Email</h1>
-            <p className="auth-subheading mb-10">
-              If an account with that email exists, we&apos;ve sent a password
-              reset link. It expires in 1 hour.
-            </p>
+            <h1 className="auth-heading mb-2">{t("checkEmail")}</h1>
+            <p className="auth-subheading mb-10">{t("sentBody")}</p>
             <Link href="/auth/login" className="btn-primary">
-              Back to Sign In
+              {t("backToSignIn")}
             </Link>
           </div>
         </div>
@@ -53,10 +53,8 @@ export default function ForgotPasswordForm({
         <div className="auth-card card card--featured">
           <div className="auth-card-header">
             <span className="auth-logo">MY Chess Tour</span>
-            <h1 className="auth-heading">Reset Password</h1>
-            <p className="auth-subheading">
-              Enter your email to receive a reset link
-            </p>
+            <h1 className="auth-heading">{t("heading")}</h1>
+            <p className="auth-subheading">{t("subheading")}</p>
             <hr className="divider-gold" />
           </div>
 
@@ -73,7 +71,7 @@ export default function ForgotPasswordForm({
             <div className="form-group">
               <div className="label-row">
                 <label className="input-label" htmlFor="email">
-                  Email Address
+                  {tField("email")}
                 </label>
               </div>
               <input
@@ -85,9 +83,7 @@ export default function ForgotPasswordForm({
                 autoComplete="email"
                 required
               />
-              <p className="input-hint">
-                A secure reset link will be sent — valid for 1 hour
-              </p>
+              <p className="input-hint">{t("hint")}</p>
             </div>
 
             <button
@@ -96,12 +92,12 @@ export default function ForgotPasswordForm({
               disabled={pending}
               aria-disabled={pending}
             >
-              {pending ? "Sending\u2026" : "Send Reset Link"}
+              {pending ? t("submitting") : t("submit")}
             </button>
           </form>
 
           <p className="auth-footer mt-lg">
-            <Link href="/auth/login">Back to sign in</Link>
+            <Link href="/auth/login">{t("backLink")}</Link>
           </p>
         </div>
       </div>

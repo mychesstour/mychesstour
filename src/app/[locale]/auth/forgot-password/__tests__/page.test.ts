@@ -51,7 +51,7 @@ describe("ForgotPasswordPage", () => {
 
   it("exports metadata with title 'Reset Password'", async () => {
     const mod = await import("../page");
-    expect(mod.metadata).toBeDefined();
-    expect((mod.metadata as { title: string }).title).toBe("Reset Password");
+    const metadata = await mod.generateMetadata();
+    expect(metadata.title).toBe("Reset Password");
   });
 });
