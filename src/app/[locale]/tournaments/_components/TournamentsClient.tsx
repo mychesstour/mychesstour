@@ -12,6 +12,7 @@ import {
   resolveTimeZone,
   startOfMonth,
 } from "@/lib/tournaments/datetime";
+import { isPubliclyListed } from "@/lib/tournaments/listing";
 import FilterBar from "./FilterBar";
 import TournamentSection from "./TournamentSection";
 
@@ -104,10 +105,6 @@ export default function TournamentsClient({ tournaments, now }: Props) {
   }, [tournaments, search, formats, states, ratings, dateFilter, todayByZone]);
 
   const { ongoing, upcoming, past } = useMemo(() => {
-    // Past section shows tournaments that ended within the last 30 days; older
-    // ones will be reachable via a future archive search.
-    const PAST_WINDOW_DAYS = 30;
-
     const ongoing: Tournament[] = [];
     const upcoming: Tournament[] = [];
     const past: Tournament[] = [];
@@ -128,10 +125,9 @@ export default function TournamentsClient({ tournaments, now }: Props) {
         ongoing.push(t);
       } else if (state === "upcoming") {
         upcoming.push(t);
-      } else if (t.end_date >= addCalendarDays(today, -PAST_WINDOW_DAYS)) {
+      } else if (isPubliclyListed(t.end_date, today)) {
         past.push(t);
       }
-      // else: ended more than 30 days ago — hidden (use archive search)
     }
 
     return { ongoing, upcoming, past };
