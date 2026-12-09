@@ -73,6 +73,7 @@ const award = (over: Record<string, unknown>) => ({
   entered_at: "2026-12-07T00:00:00Z",
   reviewed_at: null,
   withdrawn_at: null,
+  forfeited_at: null,
   processed_at: null,
   payee_user_id: null,
   payee_reason: null,

@@ -19,6 +19,7 @@ const STATE_CLASS: Record<string, string> = {
   Sending: "bg-warning/15 text-warning border border-warning/20",
   Paid: "bg-success/10 text-success border border-success/20",
   Failed: "bg-danger/15 text-danger border border-danger/20",
+  Forfeited: "bg-danger/15 text-danger border border-danger/20",
   Rejected: "bg-danger/15 text-danger border border-danger/20",
 };
 
@@ -157,7 +158,13 @@ function AwardCard({ award }: { award: PrizeAwardView }) {
       {award.rejection_reason && (
         <p className="font-lato text-text-muted text-xs">Rejected: {award.rejection_reason}</p>
       )}
-      {award.status === "failed" && award.failure_reason && (
+      {award.forfeited_at && (
+        <p className="font-lato text-danger text-xs">
+          Unclaimed twelve months after the tournament ended, forfeited {formatInstant(award.forfeited_at)}.
+          Its money is residual, to return to the funders.
+        </p>
+      )}
+      {award.status === "failed" && !award.forfeited_at && award.failure_reason && (
         <p className="font-lato text-danger text-xs">Failed: {award.failure_reason}</p>
       )}
       {award.status === "paid" && award.chip_receipt_url && (

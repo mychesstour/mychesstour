@@ -6,6 +6,10 @@ describe("describePrizeAwardRefusal", () => {
   it.each([
     ["PRIZE_AWARD_NOT_ALLOWED: pool_not_funded", "The prize pool isn't fully funded yet."],
     ["PRIZE_AWARD_NOT_ALLOWED: tournament_not_finished", "Winners can be entered from the last day of play."],
+    [
+      "PRIZE_AWARD_NOT_ALLOWED: claim_deadline_passed",
+      "The 12 months to claim this prize after the tournament ended have passed.",
+    ],
     ["PRIZE_AWARD_NOT_ALLOWED: something_new", "This prize award isn't allowed now."],
     [
       "PRIZE_AWARD_EXCEEDS_PRIZE: 1 cents requested, 0 cents of this prize is left",
@@ -43,6 +47,8 @@ describe("prizeAwardStateLabel", () => {
     [{ approval: "approved", status: "processing" }, "Sending"],
     [{ approval: "approved", status: "paid" }, "Paid"],
     [{ approval: "approved", status: "failed" }, "Failed"],
+    [{ approval: "approved", status: "failed", forfeited_at: null }, "Failed"],
+    [{ approval: "approved", status: "failed", forfeited_at: "2027-12-10T00:00:00Z" }, "Forfeited"],
   ])("%o reads %s", (award, label) => {
     expect(prizeAwardStateLabel(award)).toBe(label);
   });
