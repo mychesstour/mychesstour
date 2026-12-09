@@ -16,6 +16,7 @@ import {
   settleCheckoutAttempt,
 } from "@/services/checkout/settle";
 import { findRefundForPurchase } from "@/services/refunds/correlate";
+import { recordOutOfBandRefund } from "@/services/refunds/out-of-band";
 import {
   notifyRefundSettlement,
   type SettleRefundResult,
@@ -80,6 +81,39 @@ const ack = () =>
 // and settles it via settle_refund. Mirrors the main handler's ack/500 discipline:
 // ack (200) so CHIP stops retrying once we've either settled or found nothing to
 // correlate; 500 only on a transient DB error so CHIP re-delivers.
+async function handleOutOfBandRefund(
+  payload: ChipCallbackPayload,
+  originalPurchaseId: string,
+  chipRefundId: string,
+): Promise<NextResponse> {
+  const result = await recordOutOfBandRefund(
+    originalPurchaseId,
+    chipRefundId,
+    payload.payment?.amount ?? null,
+    payload.transaction_data?.payment_method ?? null,
+  );
+  if ("error" in result) {
+    return internalErrorResponse(
+      `CHIP webhook: failed to record out-of-band refund ${chipRefundId} on purchase ${originalPurchaseId}; asking CHIP to redeliver`,
+      result.error,
+    );
+  }
+  if (result.recorded) {
+    console.warn("CHIP webhook: recorded a refund made in the CHIP dashboard", {
+      originalPurchaseId,
+      chipRefundId,
+      registrations: result.registration_ids.length,
+    });
+  } else {
+    console.warn("CHIP webhook: refund made in the CHIP dashboard was not recorded", {
+      originalPurchaseId,
+      chipRefundId,
+      reason: result.reason,
+    });
+  }
+  return ack();
+}
+
 async function handleRefundEvent(
   payload: ChipCallbackPayload,
 ): Promise<NextResponse> {
@@ -131,6 +165,9 @@ async function handleRefundEvent(
     );
   }
   if (!match.refundId) {
+    if (paid && payload.id) {
+      return handleOutOfBandRefund(payload, originalPurchaseId, payload.id);
+    }
     console.warn("CHIP webhook: refund event, no matching refund row", {
       originalPurchaseId,
       event: payload.event_type,

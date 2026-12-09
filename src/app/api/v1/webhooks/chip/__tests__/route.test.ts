@@ -60,6 +60,11 @@ vi.mock("@/services/refunds/correlate", () => ({
   findRefundForPurchase: mockFindRefund,
 }));
 
+const { mockRecordOutOfBand } = vi.hoisted(() => ({ mockRecordOutOfBand: vi.fn() }));
+vi.mock("@/services/refunds/out-of-band", () => ({
+  recordOutOfBandRefund: mockRecordOutOfBand,
+}));
+
 const { mockNotifyConfirmed } = vi.hoisted(() => ({ mockNotifyConfirmed: vi.fn() }));
 vi.mock("@/services/registrations/notify", () => ({
   notifyRegistrationConfirmed: mockNotifyConfirmed,
@@ -341,20 +346,53 @@ describe("POST /api/v1/webhooks/chip", () => {
     expect(mockFindRefund).toHaveBeenCalledWith("chip-orig-1", null, null);
   });
 
-  it("acks a refund event with no matching refund row (e.g. out-of-band refund)", async () => {
-    mockFindRefund.mockResolvedValue({ refundId: null });
+  describe("a refund made in the CHIP dashboard (#498)", () => {
+    const refunded = {
+      id: "refund-pay-1",
+      status: "refunded",
+      event_type: "payment.refunded",
+      related_to: { type: "purchase", id: "chip-orig-1" },
+      payment: { amount: 5500 },
+      transaction_data: { payment_method: "fpx_b2c" },
+    };
 
-    const res = await POST(
-      makeRequest({
-        id: "refund-pay-1",
-        status: "refunded",
-        event_type: "payment.refunded",
-        related_to: { type: "purchase", id: "chip-orig-1" },
-      }),
-    );
+    beforeEach(() => {
+      mockFindRefund.mockResolvedValue({ refundId: null });
+      mockRecordOutOfBand.mockResolvedValue({
+        recorded: true,
+        tournament_id: "t-1",
+        refund_ids: ["rf-9"],
+        registration_ids: ["reg-1"],
+        amount_cents: 5500,
+      });
+    });
 
-    expect(res.status).toBe(200);
-    expect(mockRpc).not.toHaveBeenCalled();
+    it("records it against the purchase's registrations, never through settle_refund", async () => {
+      const res = await POST(makeRequest(refunded));
+
+      expect(res.status).toBe(200);
+      expect(mockRecordOutOfBand).toHaveBeenCalledWith("chip-orig-1", "refund-pay-1", 5500, "fpx_b2c");
+      expect(mockRpc).not.toHaveBeenCalled();
+    });
+
+    it("acks when it can't be attributed, leaving it to the admins it alerted", async () => {
+      mockRecordOutOfBand.mockResolvedValue({ recorded: false, reason: "unmatched", tournament_id: "t-1" });
+      expect((await POST(makeRequest(refunded))).status).toBe(200);
+    });
+
+    it("returns 500 when it can't be recorded, so CHIP redelivers", async () => {
+      mockRecordOutOfBand.mockResolvedValue({ error: new Error("db down") });
+      expect((await POST(makeRequest(refunded))).status).toBe(500);
+    });
+
+    it("only acks a refund failure with no matching refund row", async () => {
+      const res = await POST(
+        makeRequest({ id: "chip-orig-1", status: "refund_failure", event_type: "purchase.refund_failure" }),
+      );
+      expect(res.status).toBe(200);
+      expect(mockRecordOutOfBand).not.toHaveBeenCalled();
+      expect(mockRpc).not.toHaveBeenCalled();
+    });
   });
 
   it("returns 500 when the refund correlation lookup errors", async () => {

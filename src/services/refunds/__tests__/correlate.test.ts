@@ -114,6 +114,24 @@ describe("findRefundForPurchase", () => {
     );
   });
 
+  it("doesn't take a second CHIP refund for the only refund, settled by another one", async () => {
+    tables.payments = { data: [{ registration_id: "reg-me" }], error: null };
+    tables.refunds = {
+      data: [
+        refund("rf-me", {
+          status: "approved",
+          chip_refund_id: "chip-r-1",
+          processed_at: "2026-12-02T00:00:00Z",
+        }),
+      ],
+      error: null,
+    };
+
+    await expect(findRefundForPurchase("p", "chip-r-9", null)).resolves.toEqual(
+      { refundId: null },
+    );
+  });
+
   it("won't guess between settled refunds on a shared purchase", async () => {
     tables.refunds = {
       data: [
