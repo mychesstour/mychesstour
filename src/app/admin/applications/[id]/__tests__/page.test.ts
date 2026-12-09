@@ -259,6 +259,41 @@ describe("AdminApplicationDetailPage", () => {
     expect(rendered).not.toContain("514012345678");
   });
 
+  it("tells the client how long an active pending account has waited and whether CHIP has it (#554)", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-09T12:00:00Z"));
+    mockGetClaims.mockResolvedValue({ data: { claims: { sub: "admin-1" } } });
+    mockRpc.mockResolvedValue({ data: true, error: null });
+    mockSingle.mockResolvedValue({ data: makeApplicationDetail(), error: null });
+    mockMaybeSingle.mockResolvedValue({
+      data: {
+        id: "bbbbbbbb-0000-0000-0000-000000000001",
+        is_active: true,
+        chip_bank_account_id: null,
+        verified_at: null,
+        created_at: "2026-12-05T08:00:00Z",
+        bank_name: "Maybank",
+        bank_code: "MBBEMYKL",
+        account_holder: "Penang Chess Club",
+        account_number: "514012345678",
+        status: "pending",
+        rejection_reason: null,
+        bank_holder_name: null,
+      },
+      error: null,
+    });
+
+    const AdminApplicationDetailPage = await importPage();
+    const result = await AdminApplicationDetailPage({
+      params: Promise.resolve({ id: APP_ID }),
+    });
+    vi.useRealTimers();
+
+    const rendered = JSON.stringify(result);
+    expect(rendered).toContain('"waiting":"4 days"');
+    expect(rendered).toContain('"registered_with_chip":false');
+  });
+
   it("shows the newest bank account, so a rejected application's deactivated one still appears", async () => {
     // Rejecting an application deactivates its account (#582); filtering on
     // is_active would show the reviewer "No bank account on file".

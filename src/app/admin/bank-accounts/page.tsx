@@ -4,12 +4,14 @@ import NavBar from "@/components/NavBar";
 import { createClient } from "@/services/supabase/server";
 import { getAuthClaims } from "@/services/supabase/permission";
 import { loadBankNameReviews } from "@/services/payouts/name-review";
+import { loadUnverifiedBankAccounts } from "@/services/payouts/unverified";
 import BankNameReviewClient from "./_components/BankNameReviewClient";
+import UnverifiedBankAccounts from "./_components/UnverifiedBankAccounts";
 
 export const metadata: Metadata = {
-  title: "Bank Account Name Review",
+  title: "Bank Accounts",
   description:
-    "Review payout accounts whose bank holder name doesn't match the recipient.",
+    "Payout accounts that aren't verified, and accounts whose bank holder name doesn't match the recipient.",
 };
 
 export default async function AdminBankAccountsPage() {
@@ -23,12 +25,21 @@ export default async function AdminBankAccountsPage() {
   );
   if (permissionError || !isAdmin) redirect("/");
 
-  const { data, error } = await loadBankNameReviews();
+  const [{ data, error }, unverified] = await Promise.all([
+    loadBankNameReviews(),
+    loadUnverifiedBankAccounts(),
+  ]);
 
   return (
     <div className="bg-bg-base min-h-screen">
       <NavBar />
-      <BankNameReviewClient reviews={data} loadFailed={!!error} />
+      <BankNameReviewClient
+        reviews={data}
+        loadFailed={!!error}
+        unverified={
+          <UnverifiedBankAccounts accounts={unverified.data} now={new Date()} />
+        }
+      />
     </div>
   );
 }

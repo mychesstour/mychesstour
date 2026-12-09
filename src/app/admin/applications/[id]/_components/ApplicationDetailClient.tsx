@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import BankHolderNameCheck from "@/components/BankHolderNameCheck";
+import RetryRegistrationButton from "@/app/admin/bank-accounts/_components/RetryRegistrationButton";
 import type {
   ApplicationDetail,
   ApplicationEvent,
@@ -410,7 +411,38 @@ export default function ApplicationDetailClient({ application }: Props) {
                     — {application.bank_account.rejection_reason}
                   </span>
                 )}
+                {!application.bank_account.is_active && (
+                  <span className="text-text-muted"> (inactive)</span>
+                )}
               </DetailRow>
+              {application.bank_account.verified_at && (
+                <DetailRow label="Verified On">
+                  {new Date(
+                    application.bank_account.verified_at,
+                  ).toLocaleDateString("en-MY", {
+                    day: "numeric",
+                    month: "long",
+                    year: "numeric",
+                  })}
+                </DetailRow>
+              )}
+              {application.bank_account.waiting && (
+                <DetailRow label="Waiting">
+                  {application.bank_account.waiting},{" "}
+                  {application.bank_account.registered_with_chip
+                    ? "registered with CHIP, no verdict yet"
+                    : "not registered with CHIP yet"}
+                </DetailRow>
+              )}
+              {application.bank_account.waiting &&
+                application.approval_status === "approved" && (
+                  <div className="pt-2">
+                    <RetryRegistrationButton
+                      bankAccountId={application.bank_account.id}
+                      registered={application.bank_account.registered_with_chip}
+                    />
+                  </div>
+                )}
             </>
           ) : (
             <p className="font-lato text-text-muted text-sm">
