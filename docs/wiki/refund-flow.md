@@ -93,10 +93,32 @@ The first fire, from the sweep, skips this read: nothing can have moved yet, and
 
 **Where admins see it.** `/admin/refunds` (`StuckRefundsClient`) lists stuck refunds, oldest first, with player, tournament, amount, when it was requested / last sent / first failed, why it is stuck (never sent, no answer, failed, no CHIP purchase) and a **Retry refund** button (`POST /api/v1/admin/refunds/[id]/refire`, answers 200 with the outcome, 404 for an unknown refund). The admin dashboard shows a red banner linking there while any refund is stuck, and says so if it couldn't check rather than showing nothing. `GET /api/v1/admin/refunds` returns the same list.
 
+## Refunds made in the CHIP dashboard (#498)
+
+**Decision:** a refund issued by hand from CHIP's merchant portal is **reconciled automatically**, and the platform admins are told after. CHIP signs the `payment.refunded` webhook, so it records money that really left; it can't move any itself.
+
+When a refund success event matches no `refunds` row (`findRefundForPurchase`), the webhook calls `record_out_of_band_refund(purchase, chip refund id, amount, method)`, which works under the tournament lock:
+
+| The refunded amount is | Booked against |
+|---|---|
+| The sum of every line of the purchase still refundable (a paid registration line, the registration's current payment, with no live refund) | Every one of those lines |
+| One such line's amount | That line (the first by creation, then id, when several have the same amount) |
+| Anything else: a partial refund of a line, or a total we don't recognise | Nothing. The ledger only models whole-registration refunds, so the admins are alerted to correct it by hand |
+
+Each line booked gets a `refunds` row with `reason = 'chip_dashboard'` and no requester, settled at once through `settle_refund`, so the mirrored `type='refund'` ledger row is exactly a cancellation refund's and the organizer's payout stops counting the money. Every row carries the CHIP refund id; only the first line's ledger row carries it as `chip_transaction_id` (that index is unique). A redelivery matches the `refunds` row by its CHIP refund id and does nothing, and the function refuses an id it has already recorded.
+
+- The **registration stays confirmed**, as after a cancellation refund. Whether a player refunded by hand keeps their seat is ops' call, and the admin email says so.
+- The **player isn't emailed**: whoever refunded them in the portal is the one who told them.
+- A refund **failure** with no matching row is still only acked and logged.
+- The webhook no longer takes a new CHIP refund for a purchase's only refund when that refund was already settled by a different CHIP refund id; it records it as out-of-band instead.
+- Prize-funding purchases go to the prize return path first (#610); a portal refund of one that matches no return is acked and logged.
+
+Emails: **Refund made in the CHIP dashboard** (booked) and **Unrecorded CHIP dashboard refund** (not attributable) go to every platform admin, linking to the tournament's admin page.
+
 ## Open risks / TODO
 
 These are known gaps carried from implementation. Track before relying on this in production. Each
-has an issue: #498 (5), plus **#499** for refund monitoring/metrics. 1 and 2 are resolved by #495. A refund
+has an issue: **#499** for refund monitoring/metrics. 5 is resolved by #498. 1 and 2 are resolved by #495. A refund
 stuck in `pending` is no longer silent (4, resolved by #497): it shows on the admin dashboard. The
 inline fan-out (3) is resolved by #496: refunds are fired by a scheduled sweep.
 
@@ -109,7 +131,7 @@ If that subscription is ever narrowed, phase 4 dies silently.
 2. ~~**Synchronous `POST /refund/` response shape.**~~ **Resolved (#495), confirmed against a sandbox refund.** A completed refund returns the refund **Payment** (`type: "payment"`). Unlike what the API reference implied, it **does** carry a `status`: `"success"`. The in-flight case returns the **Purchase** (`type: "purchase"`, `status: "pending_refund"`). `isPendingRefund` discriminates on `type`. It used to check whether a `status` field existed, which sent every completed refund down the pending path to wait for the webhook. Anything that isn't a Payment is still treated as pending, so an unknown shape never settles a refund.
 3. ~~**Inline fan-out / serverless timeout.**~~ **Resolved (#496).** The approval only queues refunds; the [refund sweep](#the-refund-sweep-496) fires them off the request in time-boxed, concurrency-capped chunks that a 5-minute GitHub Actions schedule drains. Remaining caveat: a CHIP refund call has no client-side timeout, so a hung call can still hold one sweep call past its budget; the claimed refund then surfaces on the stuck list after 15 minutes.
 4. ~~**No automatic retry for stuck refunds.**~~ **Resolved (#497)** with an ops re-fire: stuck refunds are listed at `/admin/refunds` and flagged on the admin dashboard, and each can be retried. The claim skips refunds with `chip_refund_id`/`processed_at`, and the retry checks the purchase at CHIP before re-POSTing. See [Stuck refunds](#stuck-refunds-and-the-re-fire-497). Still manual: the refund sweep (#496) fires each refund once and never retries it. It could take on stuck refunds too (with the re-fire's CHIP check) if hand-retrying becomes a chore.
-5. **Out-of-band CHIP-dashboard refunds.** A refund issued manually from CHIP's portal emits `payment.refunded` with no matching pending `refunds` row; the webhook currently **acks + logs loudly** rather than fabricating a refund. Decide whether to auto-reconcile.
+5. ~~**Out-of-band CHIP-dashboard refunds.**~~ **Resolved (#498):** reconciled automatically against the purchase's registration lines, and the admins are emailed. See [Refunds made in the CHIP dashboard](#refunds-made-in-the-chip-dashboard-498).
 
 Adjacent (out of scope, don't route into the refund path): `payment.charged_back` chargebacks; the registration status is intentionally **left `confirmed`** (the enum has no `refunded` value; `tournament.status='cancelled'` + the `refunds`/`payments` ledger are the authoritative refund state).
 
@@ -120,7 +142,7 @@ Adjacent (out of scope, don't route into the refund path): `payment.charged_back
 - `src/app/api/v1/cron/refunds/route.ts` + `.github/workflows/cancellation-refunds.yml` — the refund sweep's trigger; `src/services/refunds/sweep.ts` — `sweepUnfiredRefunds` (time-boxed, concurrency-capped first fire).
 - `src/services/refunds/fire.ts` — `fireRefund` (claim → optional CHIP reconcile → refund → sync settle); `src/lib/refunds/stuck-after.ts` — the stuck threshold.
 - `src/services/refunds/stuck.ts` — `loadStuckRefunds`; `src/app/api/v1/admin/refunds/route.ts` (list) and `[id]/refire/route.ts` (retry); `src/app/admin/refunds/` — the Stuck refunds page; the admin dashboard's `stuck_refunds` count and banner.
-- `src/app/api/v1/webhooks/chip/route.ts` — `handleRefundEvent` (correlate + async settle).
+- `src/app/api/v1/webhooks/chip/route.ts` — `handleRefundEvent` (correlate + async settle) and `handleOutOfBandRefund`; `src/services/refunds/out-of-band.ts` — `recordOutOfBandRefund` and its admin alerts; `supabase/migrations/20261214090000_out_of_band_refunds.sql` — `record_out_of_band_refund`.
 - `supabase/migrations/003_functions_triggers.sql` — `review_tournament_cancellation` (queues refunds on approve).
 - `supabase/migrations/006_payment_functions.sql` — `settle_refund`, `list_unfired_cancellation_refunds`, `refund_fire_due`, `claim_refund_fire`, `list_stuck_refunds`.
 - `supabase/migrations/004_rls.sql` — "Players can view refunds of own registrations", "Org refund managers can view tournament refunds".
@@ -128,7 +150,7 @@ Adjacent (out of scope, don't route into the refund path): `payment.charged_back
 - `src/lib/refunds/state.ts` — `refundState`, `liveRefund`.
 - `src/app/api/v1/me/registrations/route.ts` + `src/app/my/tournaments/_components/RegistrationsClient.tsx` — player view; `src/app/my/organizations/[orgId]/tournaments/[id]/_data/getTournamentManageData.ts` + `_components/TournamentManageClient.tsx` — organizer view.
 - `supabase/migrations/002_indexes.sql` — `uniq_active_refund_per_registration`, `uniq_paid_refund_per_registration`.
-- `supabase/tests/settle_refund.sql` — transaction-wrapped DB money-state regression test (queue-on-approve, mirrored ledger row, idempotent re-settle, failure-stays-pending, `newly_settled`/`newly_failed` once each, retry + payout reverses to zero, duplicate-refund guard). `supabase/tests/refund_writes.sql` F5 — a player reads their own cancellation refund, not another player's. `supabase/tests/refund_refire.sql` — stuck vs. in flight, the claim's refusals (settled / chip id / rejected / in flight / no purchase), and the list matching the claim. `supabase/tests/refund_sweep.sql` — the sweep's work list (grace period, order, limit; fired / settled / rejected / no purchase / not cancelled left out).
+- `supabase/tests/settle_refund.sql` — transaction-wrapped DB money-state regression test (queue-on-approve, mirrored ledger row, idempotent re-settle, failure-stays-pending, `newly_settled`/`newly_failed` once each, retry + payout reverses to zero, duplicate-refund guard). `supabase/tests/refund_writes.sql` F5 — a player reads their own cancellation refund, not another player's. `supabase/tests/refund_refire.sql` — stuck vs. in flight, the claim's refusals (settled / chip id / rejected / in flight / no purchase), and the list matching the claim. `supabase/tests/out_of_band_refunds.sql` — CHIP-dashboard refunds (single line, one line of several, a whole purchase, unmatched, redelivery). `supabase/tests/refund_sweep.sql` — the sweep's work list (grace period, order, limit; fired / settled / rejected / no purchase / not cancelled left out).
 
 ## Testing
 
