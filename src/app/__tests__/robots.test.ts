@@ -30,10 +30,20 @@ describe("robots", () => {
 
   it("allows the whole launched site", async () => {
     vi.stubEnv("NEXT_PUBLIC_ENVIRONMENT", "production");
+    vi.stubEnv("NEXT_PUBLIC_SITE_URL", "https://www.mychesstour.com");
     mockGet.mockReturnValue("www.mychesstour.com");
     expect(await robots()).toEqual({
       rules: { userAgent: "*", allow: "/" },
       sitemap: "https://www.mychesstour.com/sitemap.xml",
+    });
+  });
+
+  it("advertises the sitemap on the configured site URL", async () => {
+    vi.stubEnv("NEXT_PUBLIC_ENVIRONMENT", "production");
+    vi.stubEnv("NEXT_PUBLIC_SITE_URL", "https://mychesstour.example");
+    mockGet.mockReturnValue("mychesstour.example");
+    expect(await robots()).toMatchObject({
+      sitemap: "https://mychesstour.example/sitemap.xml",
     });
   });
 
