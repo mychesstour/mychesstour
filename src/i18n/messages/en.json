@@ -1763,6 +1763,12 @@
     "back": "← Back to Dashboard",
     "organizedBy": "Organized by {name}",
     "edit": "Edit Tournament",
+    "fundingDeadline": {
+      "deadline_near": "This tournament is still waiting for its prize fund, and registration closes on {deadline}. It isn't listed until the fund is complete, so nobody can register yet.",
+      "deadline_passed": "Registration closed on {deadline} while this tournament was still waiting for its prize fund. If the fund is completed, move the registration deadline so players can enter.",
+      "start_reached": "This tournament has reached its first day without its prize fund. It is cancelled in the next daily run, and anything paid in goes back to the sponsors.",
+      "options": "If the fund isn't complete by the first day, {start}, the tournament is cancelled and anything paid in goes back to the sponsors. You can remind your sponsors, move the registration deadline, lower the prizes, pay the winners yourselves (only while nothing has been paid in), or cancel."
+    },
     "stats": {
       "registered": "Registered",
       "capacity": "of {count} capacity",
@@ -2239,6 +2245,15 @@
       "reason": "{reason, select, tournament_cancelled {{tournament} has been cancelled, so MY Chess Tour is returning the prize money you paid in.} other {Part of the prize fund you paid into for {tournament} was not awarded, so MY Chess Tour is returning your share of it, in proportion to what you paid in.}}",
       "method": "It goes back to the {method} you paid with. Depending on your bank or card issuer, it can take 5 to 14 working days to show.",
       "manual": "We returned it to you directly, as CHIP could no longer refund your original payment."
+    },
+    "fundingReminder": {
+      "subject": "{tournament} is still waiting for its prize fund",
+      "intro": "{stage, select, deadline_passed {Registration for {tournament} has closed, and the tournament is still waiting for its prize fund. It isn't listed, so nobody could register. If you want players to enter, move the registration deadline once the fund is complete.} other {{tournament} is still waiting for its prize fund, so it isn't listed yet and nobody can register. Registration closes soon.}}"
+    },
+    "unfundedCancelled": {
+      "subject": "{tournament} has been cancelled",
+      "returned": "The {amount} your sponsors paid in is going back to them. Each sponsor is emailed when their share arrives.",
+      "nothingPaid": "Nothing had been paid in, and the sponsors' payment links have been withdrawn."
     },
     "tournamentListed": {
       "subject": "{tournament} is now open for registration"

@@ -1763,6 +1763,12 @@
     "back": "← Kembali ke Papan Pemuka",
     "organizedBy": "Dianjurkan oleh {name}",
     "edit": "Sunting Kejohanan",
+    "fundingDeadline": {
+      "deadline_near": "Kejohanan ini masih menunggu tabung hadiahnya, dan pendaftaran ditutup pada {deadline}. Ia tidak disenaraikan sehingga tabung lengkap, jadi belum ada sesiapa boleh mendaftar.",
+      "deadline_passed": "Pendaftaran telah ditutup pada {deadline} ketika kejohanan ini masih menunggu tabung hadiahnya. Jika tabung dilengkapkan, anjakkan tarikh tutup pendaftaran supaya pemain boleh menyertai.",
+      "start_reached": "Kejohanan ini telah sampai ke hari pertamanya tanpa tabung hadiah. Ia akan dibatalkan dalam larian harian seterusnya, dan apa-apa yang telah dibayar akan dipulangkan kepada penaja.",
+      "options": "Jika tabung belum lengkap pada hari pertama, {start}, kejohanan akan dibatalkan dan apa-apa yang telah dibayar akan dipulangkan kepada penaja. Anda boleh mengingatkan penaja, menganjakkan tarikh tutup pendaftaran, mengurangkan hadiah, membayar sendiri kepada pemenang (hanya selagi belum ada bayaran masuk), atau membatalkan kejohanan."
+    },
     "stats": {
       "registered": "Didaftarkan",
       "capacity": "daripada kapasiti {count}",
@@ -2239,6 +2245,15 @@
       "reason": "{reason, select, tournament_cancelled {{tournament} telah dibatalkan, jadi MY Chess Tour memulangkan wang hadiah yang anda bayar.} other {Sebahagian dana hadiah yang anda bayar untuk {tournament} tidak dianugerahkan, jadi MY Chess Tour memulangkan bahagian anda mengikut kadar sumbangan anda.}}",
       "method": "Wang ini dipulangkan ke {method} yang anda gunakan untuk membayar. Bergantung pada bank atau pengeluar kad anda, ia boleh mengambil masa 5 hingga 14 hari bekerja untuk muncul.",
       "manual": "Kami memulangkannya terus kepada anda kerana CHIP tidak lagi dapat membayar balik bayaran asal anda."
+    },
+    "fundingReminder": {
+      "subject": "{tournament} masih menunggu tabung hadiahnya",
+      "intro": "{stage, select, deadline_passed {Pendaftaran untuk {tournament} telah ditutup, dan kejohanan ini masih menunggu tabung hadiahnya. Ia tidak disenaraikan, jadi tiada sesiapa dapat mendaftar. Jika anda mahu pemain menyertai, anjakkan tarikh tutup pendaftaran sebaik sahaja tabung lengkap.} other {{tournament} masih menunggu tabung hadiahnya, jadi ia belum disenaraikan dan tiada sesiapa boleh mendaftar. Pendaftaran akan ditutup tidak lama lagi.}}"
+    },
+    "unfundedCancelled": {
+      "subject": "{tournament} telah dibatalkan",
+      "returned": "{amount} yang telah dibayar oleh penaja anda sedang dipulangkan kepada mereka. Setiap penaja akan dimaklumkan melalui e-mel apabila bahagian mereka diterima.",
+      "nothingPaid": "Tiada bayaran yang telah dibuat, dan pautan pembayaran penaja telah ditarik balik."
     },
     "tournamentListed": {
       "subject": "{tournament} kini dibuka untuk pendaftaran"

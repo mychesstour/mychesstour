@@ -36,6 +36,8 @@ import {
   sendPrizeFundingRequestEmail,
   sendPrizeReturnedEmail,
   sendTournamentListedEmail,
+  sendFundingDeadlineReminderEmail,
+  sendUnfundedTournamentCancelledEmail,
   sendRefundOutcomeEmail,
   sendRegistrationConfirmationEmail,
   sendTournamentCancellationEmail,
@@ -1532,6 +1534,85 @@ describe("sendTournamentListedEmail", () => {
       fundedCents: 50000,
     }, "en");
     expect(mockSend.mock.calls[0][0].html).toContain("/my/organizations");
+  });
+});
+
+describe("sendFundingDeadlineReminderEmail", () => {
+  const base = {
+    recipientName: "Hafiz",
+    orgName: "KL Chess",
+    tournamentName: "Merdeka <Open>",
+    stage: "deadline_near" as const,
+    unfundedCents: 20000,
+    registrationDeadline: "2026-12-20T15:59:00Z",
+    startDate: "2026-12-22",
+    timeZone: "Asia/Kuala_Lumpur",
+    manageUrl: "https://mychesstour.com/my/organizations/o/tournaments/t",
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockLoadTemplate.mockReturnValue(
+      "{{recipientName}}|{{intro}}|{{amount}}|{{deadline}}|{{startDate}}|{{ctaUrl}}",
+    );
+    mockSend.mockResolvedValue({ error: null });
+  });
+
+  it("says what is still owed, when registration closes and when the tournament starts", async () => {
+    await sendFundingDeadlineReminderEmail("owner@org.test", base, "en");
+    const sent = mockSend.mock.calls[0][0];
+    expect(mockLoadTemplate).toHaveBeenCalledWith("funding-deadline-reminder.html", "en");
+    expect(sent.subject).toBe("Merdeka <Open> is still waiting for its prize fund");
+    const [, intro, amount, deadline, start, cta] = sent.html.split("|");
+    expect(intro).toContain("Merdeka &lt;Open&gt; is still waiting for its prize fund");
+    expect(amount).toBe("RM 200.00");
+    expect(deadline).toMatch(/20 Dec(ember)? 2026/);
+    expect(start).toMatch(/22 Dec(ember)? 2026/);
+    expect(cta).toBe(base.manageUrl);
+  });
+
+  it("says registration has closed when the deadline has passed", async () => {
+    await sendFundingDeadlineReminderEmail("owner@org.test", { ...base, stage: "deadline_passed" }, "ms");
+    expect(mockLoadTemplate).toHaveBeenCalledWith("funding-deadline-reminder.html", "ms");
+    expect(mockSend.mock.calls[0][0].html).toContain("Pendaftaran untuk Merdeka &lt;Open&gt; telah ditutup");
+  });
+
+  it("throws when the email can't be sent", async () => {
+    mockSend.mockResolvedValue({ error: { message: "rate limited" } });
+    await expect(sendFundingDeadlineReminderEmail("owner@org.test", base, "en")).rejects.toThrow(
+      /rate limited/,
+    );
+  });
+});
+
+describe("sendUnfundedTournamentCancelledEmail", () => {
+  const base = {
+    recipientName: "Hafiz",
+    orgName: "KL Chess",
+    tournamentName: "Merdeka Open",
+    startDate: "2026-12-22",
+    fundedCents: 10000,
+    tournamentsUrl: "https://mychesstour.com/my/organizations/o",
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockLoadTemplate.mockReturnValue("{{tournamentName}}|{{startDate}}|{{moneyText}}|{{ctaUrl}}");
+    mockSend.mockResolvedValue({ error: null });
+  });
+
+  it("says the money paid in goes back to the sponsors", async () => {
+    await sendUnfundedTournamentCancelledEmail("owner@org.test", base, "en");
+    const sent = mockSend.mock.calls[0][0];
+    expect(mockLoadTemplate).toHaveBeenCalledWith("unfunded-tournament-cancelled.html", "en");
+    expect(sent.subject).toBe("Merdeka Open has been cancelled");
+    expect(sent.html).toContain("The RM 100.00 your sponsors paid in is going back to them.");
+    expect(sent.html).toContain(base.tournamentsUrl);
+  });
+
+  it("says nothing was paid in when nothing was", async () => {
+    await sendUnfundedTournamentCancelledEmail("owner@org.test", { ...base, fundedCents: 0 }, "en");
+    expect(mockSend.mock.calls[0][0].html).toContain("Nothing had been paid in");
   });
 });
 

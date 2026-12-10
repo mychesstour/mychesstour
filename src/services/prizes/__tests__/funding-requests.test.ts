@@ -76,6 +76,15 @@ vi.mock("@/services/payouts/recipients", () => ({ loadOrganizationRecipients: mo
 vi.mock("../pool", () => ({ loadPrizePoolPosition: mockPool }));
 vi.mock("next/cache", () => ({ revalidateTag: mockRevalidate }));
 
+const { mockRemind, mockCancelUnfunded } = vi.hoisted(() => ({
+  mockRemind: vi.fn(),
+  mockCancelUnfunded: vi.fn(),
+}));
+vi.mock("../unfunded", () => ({
+  remindUnfundedTournament: mockRemind,
+  cancelUnfundedTournament: mockCancelUnfunded,
+}));
+
 import {
   createMissingFundingLinks,
   onTournamentListed,
@@ -505,7 +514,113 @@ describe("sweepPrizeFundingRequests", () => {
 
     expect(calls[0]).toMatchObject({ table: "tournaments", filters: { "eq:status": "pending_funding" } });
     expect(mockRpc).toHaveBeenCalledTimes(2);
-    expect(stats).toEqual({ tournaments: 1, linked: 0, unlinked: 0, released: 1 });
+    expect(stats).toEqual({
+      tournaments: 1,
+      linked: 0,
+      unlinked: 0,
+      released: 1,
+      reminded: 0,
+      cancelled: 0,
+    });
+    expect(mockRemind).not.toHaveBeenCalled();
+    expect(mockCancelUnfunded).not.toHaveBeenCalled();
+  });
+
+  describe("dates at the venue (#612)", () => {
+    const NOW = new Date("2026-12-15T04:00:00Z");
+    const tournament = (overrides: Record<string, unknown> = {}) => ({
+      id: "t-1",
+      name: "KL Open",
+      organization_id: "org-1",
+      timezone: "Asia/Kuala_Lumpur",
+      start_date: "2026-12-30",
+      registration_deadline: "2026-12-28T15:59:00Z",
+      funding_reminder_sent_at: null,
+      organization: { name: "KL Club" },
+      ...overrides,
+    });
+    const RECONCILED = {
+      data: { created: [], cancelled: [], missing_contacts: [], released: false },
+      error: null,
+    };
+
+    beforeEach(() => {
+      mockRpc.mockResolvedValue(RECONCILED);
+      mockRemind.mockResolvedValue("reminded");
+      mockCancelUnfunded.mockResolvedValue(true);
+    });
+
+    it("only reconciles a tournament more than a week before its deadline", async () => {
+      results.push({ data: [tournament()], error: null }, { data: [], error: null }, { data: [], error: null });
+      const stats = await sweepPrizeFundingRequests({ now: NOW });
+      expect(mockRemind).not.toHaveBeenCalled();
+      expect(stats).toMatchObject({ tournaments: 1, reminded: 0, cancelled: 0 });
+    });
+
+    it("reminds the organizer within a week of the deadline, then still reconciles", async () => {
+      results.push(
+        { data: [tournament({ registration_deadline: "2026-12-20T15:59:00Z" })], error: null },
+        { data: [], error: null },
+        { data: [], error: null },
+      );
+      const stats = await sweepPrizeFundingRequests({ now: NOW });
+      expect(mockRemind).toHaveBeenCalledWith(expect.objectContaining({ id: "t-1" }), "deadline_near");
+      expect(mockRpc).toHaveBeenCalledWith("reconcile_prize_funding_requests", expect.anything());
+      expect(stats).toMatchObject({ tournaments: 1, reminded: 1 });
+    });
+
+    it("tells a reminder after the deadline apart, and never reminds twice", async () => {
+      results.push(
+        {
+          data: [
+            tournament({ id: "t-1", registration_deadline: "2026-12-14T15:59:00Z" }),
+            tournament({
+              id: "t-2",
+              registration_deadline: "2026-12-14T15:59:00Z",
+              funding_reminder_sent_at: "2026-12-10T00:00:00Z",
+            }),
+          ],
+          error: null,
+        },
+        { data: [], error: null },
+        { data: [], error: null },
+        { data: [], error: null },
+      );
+      const stats = await sweepPrizeFundingRequests({ now: NOW });
+      expect(mockRemind).toHaveBeenCalledTimes(1);
+      expect(mockRemind).toHaveBeenCalledWith(expect.objectContaining({ id: "t-1" }), "deadline_passed");
+      expect(stats).toMatchObject({ tournaments: 2, reminded: 1 });
+    });
+
+    it("cancels a tournament whose first day has come at the venue, then withdraws its links", async () => {
+      results.push(
+        {
+          data: [tournament({ start_date: "2026-12-15", registration_deadline: "2026-12-14T15:59:00Z" })],
+          error: null,
+        },
+        { data: [], error: null },
+        { data: [], error: null },
+      );
+      const stats = await sweepPrizeFundingRequests({ now: NOW });
+      expect(mockCancelUnfunded).toHaveBeenCalledWith(expect.objectContaining({ id: "t-1" }));
+      expect(mockRemind).not.toHaveBeenCalled();
+      expect(mockRpc).toHaveBeenCalledWith("reconcile_prize_funding_requests", {
+        p_tournament_id: "t-1",
+        p_actor: null,
+      });
+      expect(stats).toMatchObject({ tournaments: 0, cancelled: 1 });
+    });
+
+    it("leaves a tournament it couldn't cancel alone until the next run", async () => {
+      mockCancelUnfunded.mockResolvedValue(false);
+      results.push(
+        { data: [tournament({ start_date: "2026-12-15", registration_deadline: "2026-12-14T15:59:00Z" })], error: null },
+        { data: [], error: null },
+      );
+      const stats = await sweepPrizeFundingRequests({ now: NOW });
+      expect(mockRpc).not.toHaveBeenCalled();
+      expect(stats).toMatchObject({ tournaments: 0, cancelled: 0 });
+    });
   });
 
   it("throws when it can't list its work", async () => {
