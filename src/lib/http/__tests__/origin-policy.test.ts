@@ -88,7 +88,7 @@ describe("isAllowedOrigin", () => {
   });
 
   it("allows the host serving the request, e.g. a deploy preview", () => {
-    const preview = "deploy-preview-42--staging-mychesstour.netlify.app";
+    const preview = "pr-42-staging.mychesstour.workers.dev";
     expect(
       isAllowedOrigin(
         `https://${preview}`,
@@ -101,10 +101,7 @@ describe("isAllowedOrigin", () => {
 
   it("does not allow a deploy preview to call another deployment", () => {
     expect(
-      isAllowedOrigin(
-        "https://deploy-preview-42--staging-mychesstour.netlify.app",
-        request,
-      ),
+      isAllowedOrigin("https://pr-42-staging.mychesstour.workers.dev", request),
     ).toBe(false);
   });
 

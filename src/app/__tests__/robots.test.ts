@@ -15,7 +15,7 @@ afterEach(() => {
 describe("robots", () => {
   it.each([
     ["staging", "staging.mychesstour.com"],
-    ["staging", "deploy-preview-12--staging-mychesstour.netlify.app"],
+    ["staging", "pr-12-staging.mychesstour.workers.dev"],
     ["production", "admin.mychesstour.com"],
   ])(
     "lets crawlers into a %s deploy on %s so they read its noindex (#653)",

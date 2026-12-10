@@ -22,7 +22,7 @@ describe("isIndexableDeploy", () => {
 
   it.each([
     ["staging", "staging.mychesstour.com"],
-    ["staging", "deploy-preview-12--staging-mychesstour.netlify.app"],
+    ["staging", "pr-12-staging.mychesstour.workers.dev"],
     ["staging", "abc123-staging.mychesstour.workers.dev"],
     ["development", "localhost:3000"],
     [undefined, "www.mychesstour.com"],
