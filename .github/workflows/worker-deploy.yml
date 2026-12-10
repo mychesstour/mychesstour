@@ -88,8 +88,8 @@ jobs:
 
       # A release event checks out staging's head, which can be newer than
       # the event's commit, so the commit comes from git rather than
-      # GITHUB_SHA. COMMIT_REF feeds the footer's commit (as Netlify's does);
-      # SENTRY_RELEASE names the Sentry release the build injects and uploads.
+      # GITHUB_SHA. COMMIT_REF feeds the footer's commit; SENTRY_RELEASE
+      # names the Sentry release the build injects and uploads.
       # A build with no reachable v* tag fails here instead of shipping "dev".
       - name: Resolve the release and URL
         id: release

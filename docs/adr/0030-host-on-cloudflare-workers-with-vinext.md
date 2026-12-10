@@ -5,10 +5,14 @@
 - Date: 2026-11-28
 - Issue: #795
 - Update (2026-12-10): staging and production have run on Workers since #800
-  (2026-12-04), and Netlify is no longer used; #934 removes what's left of it.
-  Of the checks under "Still to confirm", the payment scenarios are on the
-  beta run sheet (#673), and whether `flush-after-response.ts` is still needed
-  is part of #934.
+  (2026-12-04), and Netlify is no longer used; #934 removed what was left of
+  it. Of the checks under "Still to confirm", the payment scenarios are on the
+  beta run sheet (#673). `flush-after-response.ts` stays (#934):
+  `@sentry/nextjs` only keeps a request alive to flush through Vercel's
+  `waitUntil`, so on Workers nothing waits for an event captured during a
+  request. The integration's `after(() => flush())` is what keeps it alive,
+  because vinext's `after()` hands the task to the Worker's
+  `ctx.waitUntil`.
 
 ## Context
 

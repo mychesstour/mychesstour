@@ -55,16 +55,16 @@ describe("resolveReleaseVersion", () => {
     expect(resolveReleaseVersion(run, {})).toBe("dev");
   });
 
-  describe("on Netlify", () => {
+  describe("on Workers Builds", () => {
+    const env = { WORKERS_CI: "1" };
+
     it("unshallows and fetches tags before describing", () => {
       const run = fakeGit({
         "rev-parse": "true",
         "fetch origin": "",
-        describe: "v0.10.0-alpha",
+        describe: "v0.12.0-alpha",
       });
-      expect(resolveReleaseVersion(run, { NETLIFY: "true" })).toBe(
-        "v0.10.0-alpha",
-      );
+      expect(resolveReleaseVersion(run, env)).toBe("v0.12.0-alpha");
       expect(run).toHaveBeenCalledWith([
         "fetch",
         "--quiet",
@@ -81,9 +81,9 @@ describe("resolveReleaseVersion", () => {
       const run = fakeGit({
         "rev-parse": "false",
         "fetch origin": "",
-        describe: "v0.10.0-alpha",
+        describe: "v0.12.0-alpha",
       });
-      resolveReleaseVersion(run, { NETLIFY: "true" });
+      resolveReleaseVersion(run, env);
       expect(run).toHaveBeenCalledWith([
         "fetch",
         "--quiet",
@@ -93,32 +93,14 @@ describe("resolveReleaseVersion", () => {
       ]);
     });
 
-    it("falls back to the repository URL when origin fails", () => {
-      const url = "https://github.com/nzmksk/my-chess-tour";
-      const run = fakeGit({
-        "rev-parse": "true",
-        "fetch origin": new Error("auth failed"),
-        [`fetch ${url}`]: "",
-        describe: "v0.10.0-alpha",
-      });
-      expect(
-        resolveReleaseVersion(run, { NETLIFY: "true", REPOSITORY_URL: url }),
-      ).toBe("v0.10.0-alpha");
-      expect(run).toHaveBeenCalledWith(
-        expect.arrayContaining(["fetch", "--unshallow", url]),
-      );
-    });
-
-    it("warns but still uses a local tag when every fetch fails", () => {
+    it("warns but still uses a local tag when the fetch fails", () => {
       const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
       const run = fakeGit({
         "rev-parse": "false",
         "fetch origin": new Error("offline"),
         describe: "v0.9.6-alpha",
       });
-      expect(resolveReleaseVersion(run, { NETLIFY: "true" })).toBe(
-        "v0.9.6-alpha",
-      );
+      expect(resolveReleaseVersion(run, env)).toBe("v0.9.6-alpha");
       expect(warn).toHaveBeenCalledOnce();
     });
 
@@ -128,41 +110,13 @@ describe("resolveReleaseVersion", () => {
         "fetch origin": "",
         describe: new Error("No names found"),
       });
-      expect(() => resolveReleaseVersion(run, { NETLIFY: "true" })).toThrow(
-        /No v\* git tag/,
-      );
-    });
-  });
-
-  describe("on Workers Builds", () => {
-    it("fetches tags before describing", () => {
-      const run = fakeGit({
-        "rev-parse": "true",
-        "fetch origin": "",
-        describe: "v0.12.0-alpha",
-      });
-      expect(resolveReleaseVersion(run, { WORKERS_CI: "1" })).toBe(
-        "v0.12.0-alpha",
-      );
-      const order = run.mock.calls.map(([args]) => args[0]);
-      expect(order.indexOf("fetch")).toBeLessThan(order.indexOf("describe"));
-    });
-
-    it("fails the build when no tag is reachable", () => {
-      const run = fakeGit({
-        "rev-parse": "false",
-        "fetch origin": "",
-        describe: new Error("No names found"),
-      });
-      expect(() => resolveReleaseVersion(run, { WORKERS_CI: "1" })).toThrow(
-        /No v\* git tag/,
-      );
+      expect(() => resolveReleaseVersion(run, env)).toThrow(/No v\* git tag/);
     });
   });
 });
 
 describe("resolveReleaseCommit", () => {
-  it("shortens Netlify's COMMIT_REF", () => {
+  it("shortens the COMMIT_REF the deploy workflow sets", () => {
     expect(resolveReleaseCommit({ COMMIT_REF: "328669df0123456789" })).toBe(
       "328669d",
     );

@@ -15,7 +15,7 @@ The code is in place and does **nothing** until `NEXT_PUBLIC_SENTRY_DSN` is set 
 
 The `console.error` row matters most. Most failures in this app never throw: a route catches the error, logs it, and returns a 4xx/5xx. Without that integration none of them would show up. A `console.error` that includes an `Error` becomes an exception event with a stack trace; one without becomes a message event. Either way, every argument that was logged is attached as `extra.arguments`.
 
-**Flushing after the response.** Sentry sends events in the background. `src/services/sentry/flush-after-response.ts` schedules `Sentry.flush()` with Next's `after()` for every captured event, so the runtime stays alive until the event is sent. It was added for Netlify, where Sentry didn't flush on its own; #934 checks whether the Workers still need it. Step 9 below verifies delivery on real infrastructure. It is the one part that tests can't cover.
+**Flushing after the response.** Sentry sends events in the background. `src/services/sentry/flush-after-response.ts` schedules `Sentry.flush()` with Next's `after()` for every captured event, so the runtime stays alive until the event is sent. It was added for Netlify, and the Workers still need it (#934): `@sentry/nextjs` only waits for a flush through Vercel's `waitUntil`, while vinext's `after()` hands the flush to the Worker's `ctx.waitUntil`. Step 9 below verifies delivery on real infrastructure. It is the one part that tests can't cover.
 
 **Deliberately off:**
 

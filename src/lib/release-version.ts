@@ -17,23 +17,18 @@ function attempt(run: RunGit, args: string[]): string | null {
   }
 }
 
-function syncTags(run: RunGit, env: Env): boolean {
+function syncTags(run: RunGit): boolean {
   const shallow =
     attempt(run, ["rev-parse", "--is-shallow-repository"]) === "true";
-  const remotes = ["origin", env.REPOSITORY_URL].filter(
-    (remote): remote is string => Boolean(remote),
-  );
-
-  for (const remote of remotes) {
-    const args = ["fetch", "--quiet", "--force", "--tags"];
-    if (shallow) args.push("--unshallow");
-    args.push(remote);
-    try {
-      run(args);
-      return true;
-    } catch {}
+  const args = ["fetch", "--quiet", "--force", "--tags"];
+  if (shallow) args.push("--unshallow");
+  args.push("origin");
+  try {
+    run(args);
+    return true;
+  } catch {
+    return false;
   }
-  return false;
 }
 
 export function resolveReleaseVersion(
@@ -42,8 +37,8 @@ export function resolveReleaseVersion(
 ): string {
   if (env.APP_VERSION) return env.APP_VERSION;
 
-  const onBuildHost = env.NETLIFY === "true" || env.WORKERS_CI === "1";
-  if (onBuildHost && !syncTags(run, env)) {
+  const onBuildHost = env.WORKERS_CI === "1";
+  if (onBuildHost && !syncTags(run)) {
     console.warn(
       "[release-version] Could not fetch git tags; the version may be stale.",
     );

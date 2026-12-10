@@ -1,13 +1,12 @@
 # 0006. Rate limiting
 
-- Status: Accepted
+- Status: Accepted; the client-IP source is superseded by [0035](0035-client-ip-comes-from-cf-connecting-ip.md)
 - Date: 2026-11-21
 - Issue: #675
 - Update (2026-12-10): since #800 the app runs on Cloudflare Workers, which
-  don't send `x-nf-client-connection-ip`. Per-IP limits are therefore skipped
-  in production today (the missing-header case below). #934 switches to
-  `cf-connecting-ip`, which Cloudflare sets and a client can't forge, and
-  should record that in a record superseding this one.
+  don't send `x-nf-client-connection-ip`. #934 switched `getClientIp` to
+  `cf-connecting-ip` ([0035](0035-client-ip-comes-from-cf-connecting-ip.md)).
+  The rest of this record (null without the header, how limits count) stands.
 
 ## Context
 

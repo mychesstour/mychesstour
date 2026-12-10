@@ -28,9 +28,7 @@ describe("generateMetadata", () => {
 
   it("returns noindex on any deploy that isn't production (#653)", async () => {
     vi.stubEnv("NEXT_PUBLIC_ENVIRONMENT", "staging");
-    mockGet.mockReturnValue(
-      "deploy-preview-12--staging-mychesstour.netlify.app",
-    );
+    mockGet.mockReturnValue("pr-12-staging.mychesstour.workers.dev");
     const meta = await generateMetadata(EN);
     expect(meta.robots).toEqual({ index: false, follow: false });
   });

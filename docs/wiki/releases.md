@@ -104,8 +104,6 @@ A push deploys staging, but creating a tag doesn't. So the **Deploy on release**
 
 A release event runs the workflow file in the tagged commit, so this works for any release tagged on `staging` once the workflow is there. Run by hand from the Actions tab, the workflow only deploys the staging Worker when **Use workflow from** is `staging`: a called workflow keeps the ref it was started from, and the `staging` environment refuses other branches. To redeploy only the Worker, use **Deploy Workers** ([below](#redeploying-by-hand)).
 
-The workflow still has a `redeploy` job from the Netlify days, which POSTs to the `NETLIFY_STAGING_BUILD_HOOK` build hook. #934 removes it with the hook.
-
 ### Promoting to production
 
 Production runs tagged releases only (#821). A **full release** deploys its tag to the production Worker; a pre-release never does. So test a release on staging as a pre-release, then promote it by editing the release and unticking **Set as a pre-release** (or publish a full release straight away). Either fires GitHub's `released` event, and the **Deploy on release** workflow then:
