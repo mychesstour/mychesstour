@@ -1388,7 +1388,7 @@ isOneToOne: false
                            },
 "list_chargebacks":
 { Args: { "p_tournament_id"?: string }; Returns: {
-              "amount_cents": number,"booked_cents": number,"id": string,"kind": string,"opened_at": string,"organization_name": string,"organizer_loss_cents": number,"payer_name": string,"payment_method": string,"player_names": string[],"resolved_at": string,"shortfall_cents": number,"status": Database["public"]['Enums']["chargeback_status"],"tournament_id": string,"tournament_name": string
+              "amount_cents": number,"booked_cents": number,"id": string,"kind": string,"opened_at": string,"organization_name": string,"organizer_loss_cents": number,"payer_name": string,"payment_method": string,"player_names": (string)[],"resolved_at": string,"shortfall_cents": number,"status": Database["public"]['Enums']["chargeback_status"],"tournament_id": string,"tournament_name": string
             }[]
                            },
 "list_global_permission_holders":
