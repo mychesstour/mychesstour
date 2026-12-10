@@ -30,7 +30,7 @@ export async function forgotPassword(
   });
 
   // Always succeed to prevent email enumeration attacks. A failure to send
-  // (e.g. Resend outage) must not surface a different response than success,
+  // (e.g. an email outage) must not surface a different response than success,
   // so swallow the error here and log it for observability.
   if (!error && data.properties?.hashed_token) {
     const params = new URLSearchParams({

@@ -181,7 +181,7 @@ describe("forgotPassword action", () => {
       errors: {},
       isValid: true,
     });
-    mocks.sendPasswordResetEmail.mockRejectedValue(new Error("Resend down"));
+    mocks.sendPasswordResetEmail.mockRejectedValue(new Error("email down"));
     const consoleSpy = vi.spyOn(console, "error").mockImplementation(() => {});
 
     const result = await forgotPassword(
