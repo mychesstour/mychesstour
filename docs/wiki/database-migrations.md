@@ -32,7 +32,7 @@ touch "supabase/migrations/$(date -u +%Y%m%d%H%M%S)_short_description.sql"
 
 ### Ordering against the deploy
 
-The migration workflow and the Netlify staging deploy start from the same push and run side by side, and a failed migration doesn't stop the deploy. So **a migration must leave the database working for the app version currently deployed**:
+The migration workflow and the staging Worker deploy start from the same push and run side by side, and a failed migration doesn't stop the deploy. So **a migration must leave the database working for the app version currently deployed**:
 
 - Adding a column, table, function or policy: one migration.
 - Removing or renaming something the deployed app uses: add the new thing in one PR, then drop the old one in a later PR once the app no longer uses it.
@@ -108,8 +108,9 @@ To migrate by hand (Actions is down, or the job must be bypassed), run the same 
 
 Until its first push, production's database holds only the coming-soon site's `waitlist` table and `waitlist_user_type` enum, created outside the CLI, with no migration history. `001_tables.sql` creates both, so `db push` fails on them. Move them aside, push, then copy the sign-ups back:
 
-1. **Take `www` off Netlify first** (#800). The Netlify site writes the table with the public key, which the pushed schema refuses (`004_rls.sql` revokes the client roles' privileges on it), and step 2 removes the table from under it. The production Worker's form is down from step 2 until step 3 finishes, so run the three steps together.
-2. In the production SQL editor, move the table and enum into a schema the API doesn't expose:
+The production Worker's waitlist form is down from step 1 until step 2 finishes, so run the three steps together.
+
+1. In the production SQL editor, move the table and enum into a schema the API doesn't expose:
 
    ```sql
    CREATE SCHEMA waitlist_import;
@@ -117,8 +118,8 @@ Until its first push, production's database holds only the coming-soon site's `w
    ALTER TYPE public.waitlist_user_type SET SCHEMA waitlist_import;
    ```
 
-3. Push by hand from the repo root, as above (`--dry-run` first, then without). It applies every migration from `001`.
-4. Copy the sign-ups into the new table, check the counts match, and drop the old copy:
+2. Push by hand from the repo root, as above (`--dry-run` first, then without). It applies every migration from `001`.
+3. Copy the sign-ups into the new table, check the counts match, and drop the old copy:
 
    ```sql
    INSERT INTO public.waitlist (id, email, user_type, created_at)
