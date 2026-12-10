@@ -19,4 +19,7 @@ chip_send() {
 
 read -rp 'PR number: ' PR_NUMBER;
 export PR_NUMBER;
-chip_send POST /webhooks '{"name": "MCT Staging - DP #'$PR_NUMBER'", "callback_url": "https://deploy-preview-'$PR_NUMBER'--staging-mychesstour.netlify.app/api/v1/webhooks/chip/send", "email": "admin@mychesstour.com", "event_hooks": ["bank_account_status","send_instruction_status","budget_allocation_status"]}'
+: "${WORKERS_DEV_SUBDOMAIN:=$(gh variable get WORKERS_DEV_SUBDOMAIN 2>/dev/null)}"
+[[ -n $WORKERS_DEV_SUBDOMAIN ]] || read -rp 'workers.dev subdomain (WORKERS_DEV_SUBDOMAIN): ' WORKERS_DEV_SUBDOMAIN;
+export WORKERS_DEV_SUBDOMAIN;
+chip_send POST /webhooks '{"name": "MCT Staging - Preview #'$PR_NUMBER'", "callback_url": "https://pr-'$PR_NUMBER'-staging.'$WORKERS_DEV_SUBDOMAIN'.workers.dev/api/v1/webhooks/chip/send", "email": "admin@mychesstour.com", "event_hooks": ["bank_account_status","send_instruction_status","budget_allocation_status"]}'
