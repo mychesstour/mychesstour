@@ -5,7 +5,7 @@
 --   * record_tournament_winner: every refusal (not published, cancelled,
 --     cancellation pending, before the last day, results final, undeclared
 --     prize, a platform-distributed money prize, no confirmed registration),
---     ties, the duplicate guard, both window boundaries
+--     ties, one prize per player (#901), both window boundaries
 --   * remove_tournament_winner: the wrong tournament, results final, re-entry
 --   * the audit trail scoping each row to the organization
 --   * RLS: org members and the winner read, an outsider reads nothing, no
@@ -131,7 +131,7 @@ BEGIN
     VALUES (v_winner_auth, 'tw-player-1@test.local', 'P1', 'T');
   WITH ins AS (
     INSERT INTO users (email, first_name, last_name)
-    SELECT format('tw-player-%s@test.local', i), 'P' || i, 'T' FROM generate_series(2, 4) i
+    SELECT format('tw-player-%s@test.local', i), 'P' || i, 'T' FROM generate_series(2, 5) i
     RETURNING id
   )
   SELECT count(*) INTO v_count FROM ins;
@@ -153,16 +153,18 @@ BEGIN
   v_last_day   := pg_temp.make_tournament(v_org, 'TW LAST DAY',   'organizer', -30, 'published');
   v_final      := pg_temp.make_tournament(v_org, 'TW FINAL',      'organizer', -31, 'published');
 
-  -- P1..P3 play everywhere they need to; P4 only starts a checkout on v_t.
+  -- P1..P3 and P5 play everywhere they need to; P4 only starts a checkout on v_t.
   PERFORM pg_temp.register_paid(v_p[1], v_t);
   PERFORM pg_temp.register_paid(v_p[2], v_t);
   PERFORM pg_temp.register_paid(v_p[3], v_t);
+  PERFORM pg_temp.register_paid(v_p[5], v_t);
   PERFORM create_registration_with_payment(v_p[4], v_t, 'standard', 10000);
   -- The platform pool must be funded before anyone can register.
   INSERT INTO prize_fundings (tournament_id, funder_name, funder_email, amount_cents, chip_transaction_id, created_by)
     VALUES (v_tp, 'Acme', 'acme@sponsor.test', 30000, 'tw_purchase', v_owner) RETURNING id INTO v_fund;
   PERFORM settle_prize_funding(v_fund, true, 30000, NULL);
   PERFORM pg_temp.register_paid(v_p[1], v_tp);
+  PERFORM pg_temp.register_paid(v_p[2], v_tp);
   PERFORM pg_temp.register_paid(v_p[1], v_today_end);
   PERFORM pg_temp.register_paid(v_p[1], v_future);
   PERFORM pg_temp.register_paid(v_p[1], v_cancelled);
@@ -192,7 +194,7 @@ BEGIN
   -- A tie on the money prize the organizer pays, then the no-money ones.
   PERFORM record_tournament_winner(v_t, ' Open ', ' 1st ', v_p[2], v_owner);
   v_w2 := record_tournament_winner(v_t, 'Open', '2nd', v_p[3], v_owner);
-  PERFORM record_tournament_winner(v_t, 'Best Junior', '', v_p[3], v_owner);
+  PERFORM record_tournament_winner(v_t, 'Best Junior', '', v_p[5], v_owner);
 
   SELECT count(*) INTO v_count FROM tournament_winners WHERE tournament_id = v_t;
   IF v_count <> 4 THEN
@@ -208,7 +210,16 @@ BEGIN
   IF v_err IS NULL OR v_err NOT LIKE '23505%' THEN
     RAISE EXCEPTION 'R1 FAIL: the same player on the same prize gave %', COALESCE(v_err, 'no error');
   END IF;
-  RAISE NOTICE 'R1 PASS — winners recorded with ties; a duplicate is refused';
+  -- Prizes are not cumulative (#901): another place, or a special prize.
+  v_err := pg_temp.record(v_t, 'Open', '2nd', v_p[1]);
+  IF v_err IS NULL OR v_err NOT LIKE '23505%' THEN
+    RAISE EXCEPTION 'R1 FAIL: a second place for one player gave %', COALESCE(v_err, 'no error');
+  END IF;
+  v_err := pg_temp.record(v_t, 'Best Junior', NULL, v_p[3]);
+  IF v_err IS NULL OR v_err NOT LIKE '23505%' THEN
+    RAISE EXCEPTION 'R1 FAIL: a special prize on top of a place gave %', COALESCE(v_err, 'no error');
+  END IF;
+  RAISE NOTICE 'R1 PASS — winners recorded with ties; a second prize for one player is refused';
 
   -- ===== R2: what is refused ===============================================
   PERFORM pg_temp.expect_refusal('R2 undeclared place', pg_temp.record(v_t, 'Open', '3rd', v_p[1]), 'prize_not_declared');
@@ -239,7 +250,7 @@ BEGIN
   -- ===== P1: platform-distributed prizes ===================================
   PERFORM pg_temp.expect_refusal('P1 money prize', pg_temp.record(v_tp, 'Open', '1st', v_p[1]), 'prize_paid_by_platform');
   PERFORM record_tournament_winner(v_tp, 'Open', '2nd', v_p[1], NULL);
-  PERFORM record_tournament_winner(v_tp, 'Best Junior', NULL, v_p[1], NULL);
+  PERFORM record_tournament_winner(v_tp, 'Best Junior', NULL, v_p[2], NULL);
   RAISE NOTICE 'P1 PASS — a platform money prize goes through enter_prize_award; its trophies are recorded here';
 
   -- ===== X1: corrections ===================================================
@@ -251,7 +262,7 @@ BEGIN
   IF EXISTS (SELECT 1 FROM tournament_winners WHERE id = v_w2) THEN
     RAISE EXCEPTION 'X1 FAIL: the winner was not removed';
   END IF;
-  PERFORM record_tournament_winner(v_t, 'Open', '2nd', v_p[2], v_owner);
+  PERFORM record_tournament_winner(v_t, 'Open', '2nd', v_p[3], v_owner);
   v_err := pg_temp.error_of(format('SELECT remove_tournament_winner(%L, %L)', v_t, v_w2));
   IF v_err IS NULL OR v_err NOT LIKE 'P0002%' THEN
     RAISE EXCEPTION 'X1 FAIL: removing twice gave %', COALESCE(v_err, 'no error');
@@ -297,9 +308,9 @@ BEGIN
   PERFORM set_config('request.jwt.claims',
     json_build_object('sub', v_winner_auth, 'role', 'authenticated')::text, true);
   SELECT count(*) INTO v_count FROM tournament_winners;
-  IF v_count <> 5 OR EXISTS (SELECT 1 FROM tournament_winners WHERE user_id <> v_p[1]) THEN
+  IF v_count <> 4 OR EXISTS (SELECT 1 FROM tournament_winners WHERE user_id <> v_p[1]) THEN
     RESET ROLE;
-    RAISE EXCEPTION 'S1 FAIL: the winner saw % rows (expected their own 5)', v_count;
+    RAISE EXCEPTION 'S1 FAIL: the winner saw % rows (expected their own 4)', v_count;
   END IF;
 
   PERFORM set_config('request.jwt.claims',
