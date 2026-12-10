@@ -195,8 +195,8 @@ to `getAuthClaims()`.
 | File | Reason it keeps `getUser()` |
 | --- | --- |
 | `src/app/api/v1/tournaments/[slug]/checkout/route.ts` | **Payment initiation.** Needs an immediate server-side **revocation check** right before taking money — the ~1h local-verification window is unacceptable here. Worth the round trip. |
-| `src/app/settings/_components/ProfileClient.tsx` | **Client component.** `getAuthClaims()` is server-only; this needs the live browser session. |
-| `src/app/organizations/apply/_components/ApplyForm.tsx` | **Client component.** Uploads KYB documents browser→storage before the POST, and needs the live session to confirm it is still signed in. |
+| `src/app/[locale]/settings/_components/ProfileClient.tsx` | **Client component.** `getAuthClaims()` is server-only; this needs the live browser session. |
+| `src/app/[locale]/organizations/apply/_components/ApplyForm.tsx` | **Client component.** Uploads KYB documents browser→storage before the POST, and needs the live session to confirm it is still signed in. |
 
 If you're adding a money-movement or account-takeover-sensitive server action,
 consider `getUser()` for the immediate revocation guarantee. Otherwise default to
@@ -270,7 +270,7 @@ state in a Zustand store:
 
 ## 10. Login & "Keep me signed in"
 
-`src/app/auth/login/_actions/login.ts`:
+`src/app/[locale]/auth/login/_actions/login.ts`:
 
 - Validates input, then rate-limits with Redis: **5 attempts**, **15-minute
   lockout** per email (`src/services/rate-limit/auth.ts`).
@@ -320,4 +320,4 @@ await supabase.rpc("has_global_permission", { p_user_id: claims.id, p_permission
 - `src/lib/auth/session-cookie.ts` — "Keep me signed in" persistence
 - `src/lib/auth/auth-user.ts` — claims/session → store identity
 - `src/components/AuthProvider.tsx` — client auth state
-- `src/app/auth/login/_actions/login.ts` — login + rate limiting
+- `src/app/[locale]/auth/login/_actions/login.ts` — login + rate limiting

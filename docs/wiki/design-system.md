@@ -19,7 +19,7 @@ MY Chess Tour is Malaysia's finest chess tournament hub. The visual identity dra
 ### How it is implemented
 
 - **Tailwind CSS v4.** The tokens are `@theme` variables in `src/styles/globals.css`, so each one is also a utility class: `--color-bg-surface` → `bg-bg-surface`, `--color-gold-bright` → `text-gold-bright` / `border-gold-bright`, `--font-cinzel` → `font-cinzel`. Prefer the utility over a hand-written `var(...)`.
-- **Two themes.** Dark is the default (`<html data-theme="dark">`). `[data-theme="light"]` redefines the same tokens, so components never branch on the theme. `ThemeToggle` saves the choice in `localStorage` under `theme`, and an inline script in `src/app/layout.tsx` applies it before first paint. Tailwind's `dark:` variant follows `data-theme`, not the OS setting.
+- **Two themes.** Dark is the default (`<html data-theme="dark">`). `[data-theme="light"]` redefines the same tokens, so components never branch on the theme. `ThemeToggle` saves the choice in `localStorage` under `theme`, and an inline script in `src/app/[locale]/layout.tsx` applies it before first paint. Tailwind's `dark:` variant follows `data-theme`, not the OS setting.
 - **Shared component classes** live in the stylesheet's `@layer components`: buttons (`.btn-primary`, `.btn-secondary`, `.btn-gold`, `.btn-danger`), `.card`, form controls (`.input`, `.input-label`, `.checkbox`), `.modal`, badges (`.badge-fide`, `.badge-mcf`, `.badge-format`, …), banners (`.error-banner`, `.info-banner`, `.success-banner`), navigation (`.nav-*`), the wizard step tracker (`.step-*`) and `.skeleton-shimmer`.
 - **Primitives** (`src/components/ui/`: button, dialog, popover, command, country dropdown) follow the shadcn/Radix pattern. Their semantic names (`--background`, `--primary`, `--muted`, …) are mapped onto the brand tokens in the stylesheet's `@theme inline` block.
 - **Emails** don't use any of this: they are standalone HTML with inline styles and the dark palette in px ([§6](#6-email-templates)).
@@ -128,7 +128,7 @@ Every text token from `--color-text-muted` up meets 4.5:1 on all three dark back
 
 ## 3. Typography
 
-Both families are loaded with `next/font/google` in `src/app/layout.tsx` (Cinzel 400/600/700, Lato 300/400), self-hosted at build time, and exposed as the `font-cinzel` and `font-lato` utilities. `body` defaults to Lato; `h1`–`h3` default to Cinzel in the stylesheet's base layer.
+Both families are loaded with `next/font/google` in `src/app/[locale]/layout.tsx` (Cinzel 400/600/700, Lato 300/400), self-hosted at build time, and exposed as the `font-cinzel` and `font-lato` utilities. `body` defaults to Lato; `h1`–`h3` default to Cinzel in the stylesheet's base layer.
 
 | Role                         | Family | Weight  | Size                              | Letter-spacing     |
 | ---------------------------- | ------ | ------- | --------------------------------- | ------------------ |

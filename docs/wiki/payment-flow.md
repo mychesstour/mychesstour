@@ -75,7 +75,7 @@ An attempt's `total_gross_cents` is the sum of its lines' `gross`. A cart's payo
 
 ## Browser return (reconciliation)
 
-The CHIP redirect to `…/register/success?checkout=<attempt id>` or `…/register/failure?checkout=<attempt id>` can land _before_ the webhook. Both pages call `loadPaymentReturn` (`src/app/tournaments/[slug]/register/_lib/paymentReturn.ts`), which uses `resolveCheckoutState(attemptId, callerId)` (`_lib/resolvePaymentState.ts`):
+The CHIP redirect to `…/register/success?checkout=<attempt id>` or `…/register/failure?checkout=<attempt id>` can land _before_ the webhook. Both pages call `loadPaymentReturn` (`src/app/[locale]/tournaments/[slug]/register/_lib/paymentReturn.ts`), which uses `resolveCheckoutState(attemptId, callerId)` (`_lib/resolvePaymentState.ts`):
 
 - only the attempt's payer sees it; anyone else gets "No registration found";
 - a paid attempt short-circuits to `confirmed`;
@@ -211,7 +211,7 @@ Drive a real checkout and inspect the rows (`registrations.status`, `payments.st
 - `src/app/api/v1/tournaments/[slug]/checkout/route.ts` — parses the cart, checks every player, reuses or refuses a live attempt, calls `start_checkout`, cancels superseded purchases. `_lib/items.ts` (request parsing), `_lib/eligibility.ts` (per-player checks), `_lib/purchase.ts` (CHIP purchase with one line per player, or the free settle).
 - `src/services/checkout/settle.ts` — `settleCheckoutAttempt`, `findCheckoutAttempt`, `getCheckoutAttempt`.
 - `src/app/api/v1/webhooks/chip/route.ts` — signature verify + settle.
-- `src/app/tournaments/[slug]/register/(form)/page.tsx` + `_lib/cart.ts` + `_components/RegisterForm.tsx` / `PlayerEntry.tsx` — the cart; `_components/PaymentInProgress.tsx` — Continue Payment screen for a live attempt.
-- `src/app/tournaments/[slug]/register/_lib/resolvePaymentState.ts` + `paymentReturn.ts` — return-page reconcile + lazy expiry.
+- `src/app/[locale]/tournaments/[slug]/register/(form)/page.tsx` + `_lib/cart.ts` + `_components/RegisterForm.tsx` / `PlayerEntry.tsx` — the cart; `_components/PaymentInProgress.tsx` — Continue Payment screen for a live attempt.
+- `src/app/[locale]/tournaments/[slug]/register/_lib/resolvePaymentState.ts` + `paymentReturn.ts` — return-page reconcile + lazy expiry.
 - `supabase/migrations/001_tables.sql` — `checkout_attempts` and `payments`. `006_payment_functions.sql` — `compute_registration_amounts`, `start_checkout`, `settle_checkout_attempt`, the one-registration forms, cart-aware `expire_stale_pending_payments`, and the refund functions' attempt lookups. `assert_tournament_capacity`, `count_taken_seats` and the `check_tournament_capacity` INSERT trigger are in `003_functions_triggers.sql`.
 - `supabase/tests/settle_registration_payment.sql`, `supabase/tests/checkout_attempts.sql` — transaction-wrapped DB money-state regression tests, run in CI (see [Regression testing](#regression-testing) §B).

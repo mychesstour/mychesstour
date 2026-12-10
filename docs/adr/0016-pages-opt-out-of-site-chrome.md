@@ -3,6 +3,10 @@
 - Status: Accepted
 - Date: 2026-11-21
 - Issue: #643, #675
+- Update (2026-12-10): `HideOnAdmin` is gone since #892. `/admin` sits
+  outside `[locale]` with a root layout of its own (`src/app/admin/layout.tsx`),
+  which renders `AppShell` (`src/app/components/AppShell.tsx`) with
+  `withFooter={false}`. The `data-no-footer` rule stands.
 
 ## Context
 
