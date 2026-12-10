@@ -222,7 +222,7 @@ The return is automatic and runs like a cancellation refund ([refund-flow.md](./
 A refused or failed refund emails every platform admin ("Prize fund return failed") and shows on **`/admin/prize-returns`**, with the funder, tournament, amount and state. Once nothing has been sent for 15 minutes, an admin can:
 
 - **Retry return.** Checks the purchase at CHIP first, as the stuck-refund re-fire does: a share CHIP already refunded is settled from CHIP's record, and a refunded total that doesn't match ours is left for a person.
-- **Record a return made another way.** For a purchase CHIP will no longer refund (CHIP's refund window, a closed card), ops send the money another way (a CHIP Send or bank transfer) and record its reference. `record_manual_prize_return` books the ledger row with `payment_method = 'manual'` and no CHIP id. It is refused while a refund is in flight, so a late webhook can't settle the same share twice.
+- **Record a return made another way.** For a purchase CHIP will no longer refund (CHIP's refund window, a closed bank account), ops send the money another way (a CHIP Send or bank transfer) and record its reference. `record_manual_prize_return` books the ledger row with `payment_method = 'manual'` and no CHIP id. It is refused while a refund is in flight, so a late webhook can't settle the same share twice.
 
 The funder is emailed **Prize fund returned** once their share settles, in the organizing organization's language, with the amount, why it came back and where it went.
 

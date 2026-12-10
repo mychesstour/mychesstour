@@ -1,6 +1,6 @@
 # Payment flow
 
-How a player pays to register for a tournament, end to end. Payments go through **CHIP** (gate.chip-in.asia). Money state is enforced authoritatively in Postgres (SECURITY DEFINER functions + row locks) so concurrent webhooks, browser returns, and resumes can't corrupt it. For webhook signing/events see [chip-webhook.md](./chip-webhook.md). For money going back to players when a tournament is cancelled, see [refund-flow.md](./refund-flow.md).
+How a player pays to register for a tournament, end to end. Payments go through **CHIP** (gate.chip-in.asia), by **FPX or DuitNow QR**; there are no card or e-wallet payments. Checkout sends no `payment_method_whitelist`, so the CHIP brand's enabled methods decide what the payform offers: keep only those two switched on. Money state is enforced authoritatively in Postgres (SECURITY DEFINER functions + row locks) so concurrent webhooks, browser returns, and resumes can't corrupt it. For webhook signing/events see [chip-webhook.md](./chip-webhook.md). For money going back to players when a tournament is cancelled, see [refund-flow.md](./refund-flow.md).
 
 One checkout can cover several players in the same tournament (#506): a guardian entering themselves and two dependents pays once, through one CHIP purchase. A single player is simply a cart of one. Why it is shaped this way: [ADR 0032](../adr/0032-one-checkout-attempt-per-chip-purchase.md).
 
@@ -169,7 +169,7 @@ Drive a real checkout and inspect the rows (`registrations.status`, `payments.st
 
 1. **Happy path** — register → pay on CHIP → land on `/register/success`. Expect `confirmed`/`paid` (webhook **and** the return-page reconcile agree).
 2. **Cart** — as a guardian, tick yourself and two dependents → one CHIP purchase with three lines → pay. Expect three `confirmed` registrations, one `paid` attempt, three confirmation emails, and "Paid together with …" on My Tournaments.
-3. **Decline → retry** — on the CHIP payform, fail once (test-decline card) then retry successfully on the **same** purchase. Expect `confirmed`/`paid` — verifies CHIP allows same-purchase retry (the premise of S1).
+3. **Decline → retry** — on the CHIP payform, fail once (choose the failure outcome on the FPX test bank) then retry successfully on the **same** purchase. Expect `confirmed`/`paid` — verifies CHIP allows same-purchase retry (the premise of S1).
 4. **Cancel on CHIP** — start checkout, cancel on the payform. Expect `failed_payment`/`failed`.
 5. **Abandon, resume live** — start checkout, close the tab, return to the register page within 10 min. Expect the **Continue Payment** card with every player and the same link, and a different cart blocked (`409`).
 6. **Abandon, resume after expiry** — wait out the 10-min hold, reload. Expect the form back (rows swept to `cancelled_payment`), and a fresh checkout issues a new link/timer.
