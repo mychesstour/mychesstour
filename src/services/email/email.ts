@@ -792,7 +792,9 @@ export type AdminPayoutAlert =
   | "out_of_band_refund_unmatched"
   | "chargeback_opened"
   | "chargeback_unmatched"
-  | "chargeback_reversed";
+  | "chargeback_reversed"
+  | "send_balance_low"
+  | "send_balance_empty";
 
 const ADMIN_ALERTS: Record<
   AdminPayoutAlert,
@@ -874,6 +876,20 @@ const ADMIN_ALERTS: Record<
     subject: "Chargeback reversed",
     ctaLabel: "View Chargebacks",
   },
+  send_balance_low: {
+    headline: "CHIP Send Balance Low",
+    intro:
+      "The CHIP Send balance is below what the next bank account verifications and the payouts waiting to go out need. Every new or changed bank account costs a verification fee from this balance, and with too little each one stays pending. To top it up, request a Send limit increase in CHIP and have an approver click Approve in CHIP's email.",
+    subject: "CHIP Send balance low",
+    ctaLabel: "View Payouts",
+  },
+  send_balance_empty: {
+    headline: "Bank Account Verification Refused",
+    intro:
+      "CHIP refused to verify a bank account because the CHIP Send balance can't cover the verification fee. The account stays pending, and so will every other new or changed account, until the balance is topped up. Request a Send limit increase in CHIP and have an approver click Approve in CHIP's email; the daily run registers the account again once there is money.",
+    subject: "CHIP Send balance too low to verify bank accounts",
+    ctaLabel: "View Payouts",
+  },
 };
 
 export async function sendAdminPayoutAlertEmail(
@@ -881,23 +897,31 @@ export async function sendAdminPayoutAlertEmail(
   params: {
     alert: AdminPayoutAlert;
     recipientName: string;
-    tournamentName: string;
-    organizationName: string;
-    amountCents: number;
+    tournamentName?: string;
+    organizationName?: string;
+    amountCents?: number;
     detail?: string;
     path: string;
   },
 ) {
   const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
   const copy = ADMIN_ALERTS[params.alert];
+  const facts = [
+    params.tournamentName !== undefined &&
+      `<p><strong>Tournament:</strong> ${escapeHtml(params.tournamentName)}</p>`,
+    params.organizationName !== undefined &&
+      `<p><strong>Organization:</strong> ${escapeHtml(params.organizationName)}</p>`,
+    params.amountCents !== undefined &&
+      `<p><strong>Amount:</strong> ${formatRinggit(params.amountCents)}</p>`,
+  ]
+    .filter(Boolean)
+    .join("");
 
   const html = loadTemplate("admin-payout-alert.html", "en")
     .replace(/\{\{headline\}\}/g, copy.headline)
     .replace(/\{\{intro\}\}/g, copy.intro)
     .replace(/\{\{recipientName\}\}/g, escapeHtml(params.recipientName))
-    .replace(/\{\{tournamentName\}\}/g, escapeHtml(params.tournamentName))
-    .replace(/\{\{organizationName\}\}/g, escapeHtml(params.organizationName))
-    .replace(/\{\{amount\}\}/g, formatRinggit(params.amountCents))
+    .replace(/\{\{facts\}\}/g, facts)
     .replace(/\{\{detail\}\}/g, escapeHtml(params.detail ?? ""))
     .replace(/\{\{ctaUrl\}\}/g, escapeHtml(pageUrl(params.path)))
     .replace(/\{\{ctaLabel\}\}/g, copy.ctaLabel)
@@ -905,7 +929,10 @@ export async function sendAdminPayoutAlertEmail(
 
   const { error } = await deliverEmail({
     to: email,
-    subject: `${copy.subject}: ${params.tournamentName}`,
+    subject:
+      params.tournamentName === undefined
+        ? copy.subject
+        : `${copy.subject}: ${params.tournamentName}`,
     html,
   });
 

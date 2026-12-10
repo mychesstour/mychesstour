@@ -12,6 +12,7 @@ import {
 import { afterResponse } from "@/lib/http/after-response";
 import { BANK_REGISTRATION_GRACE_MINUTES, PAYOUT_CONCURRENCY } from "./constants";
 import { holderNamesMatch } from "./holder-name";
+import { alertVerificationRefusedForBalance } from "./balance";
 import { expectedPlayerHolderName } from "./player-holder";
 
 const NOTIFY_ROLES = ["owner", "admin"];
@@ -286,12 +287,18 @@ export type BankRegistrationOutcome =
   | "name_mismatch"
   | "pending"
   | "skipped"
+  | "insufficient_balance"
   | "error";
 
-export function registerOrganizationBankAccount(
+export async function registerOrganizationBankAccount(
   bankAccountId: string,
+  options: { alertOnLowBalance?: boolean } = {},
 ): Promise<BankRegistrationOutcome> {
-  return registerBankAccount("organization", bankAccountId);
+  const outcome = await registerBankAccount("organization", bankAccountId);
+  if (outcome === "insufficient_balance" && options.alertOnLowBalance !== false) {
+    await alertVerificationRefusedForBalance(bankAccountId);
+  }
+  return outcome;
 }
 
 export function registerPlayerBankAccount(
@@ -343,6 +350,13 @@ async function registerBankAccount(
         reference: row.id,
       });
     } catch (err) {
+      if (err instanceof ChipSendError && err.insufficientBalance) {
+        console.error(
+          `Bank account ${bankAccountId}: CHIP Send balance too low for the verification fee; left pending`,
+          describeError(err),
+        );
+        return "insufficient_balance";
+      }
       console.error(
         `Bank account ${bankAccountId}: CHIP registration failed; left pending`,
         describeError(err),
@@ -445,14 +459,23 @@ export async function registerPendingBankAccounts(
     name_mismatch: 0,
     pending: 0,
     skipped: 0,
+    insufficient_balance: 0,
     error: 0,
   };
   for (let i = 0; i < rows.length; i += PAYOUT_CONCURRENCY) {
     const batch = rows.slice(i, i + PAYOUT_CONCURRENCY);
     const outcomes = await Promise.all(
-      batch.map((row) => registerOrganizationBankAccount(row.id)),
+      batch.map((row) =>
+        registerOrganizationBankAccount(row.id, { alertOnLowBalance: false }),
+      ),
     );
     for (const outcome of outcomes) stats[outcome]++;
+    if (stats.insufficient_balance > 0) {
+      console.error(
+        `Pending bank accounts: CHIP Send balance too low; ${rows.length - i - batch.length} left for the next run`,
+      );
+      break;
+    }
   }
   return stats;
 }

@@ -11,3 +11,5 @@ export const PAYOUT_CONCURRENCY = 3;
 export const PAYOUT_STUCK_HOURS = 24;
 
 export const BANK_REGISTRATION_GRACE_MINUTES = 15;
+
+export const LOW_BALANCE_VERIFICATIONS = 20;

@@ -48,6 +48,11 @@ vi.mock("@/services/email/email", () => ({
   sendBankVerificationEmail: mockSendEmail,
 }));
 
+const { mockBalanceAlert } = vi.hoisted(() => ({ mockBalanceAlert: vi.fn() }));
+vi.mock("../balance", () => ({
+  alertVerificationRefusedForBalance: mockBalanceAlert,
+}));
+
 import { ChipSendError } from "@/services/chip/send";
 import {
   notifyBankVerification,
@@ -295,6 +300,68 @@ describe("registerOrganizationBankAccount", () => {
   });
 });
 
+describe("registerOrganizationBankAccount with too little CHIP Send balance (#552)", () => {
+  const empty = new ChipSendError(
+    400,
+    '{"message":"Balance not enough. Please increase your Send Limit","code":400,"data":{}}',
+    true,
+  );
+
+  it("reports it as its own outcome, leaves the row pending and alerts the admins", async () => {
+    queue("organization_bank_accounts", { data: pendingRow, error: null });
+    mockRegister.mockRejectedValue(empty);
+
+    await expect(registerOrganizationBankAccount(BANK_ID)).resolves.toBe(
+      "insufficient_balance",
+    );
+
+    expect(updates).toEqual([]);
+    expect(mockBalanceAlert).toHaveBeenCalledWith(BANK_ID);
+    expect(console.error).toHaveBeenCalledWith(
+      `Bank account ${BANK_ID}: CHIP Send balance too low for the verification fee; left pending`,
+      expect.any(String),
+    );
+  });
+
+  it("leaves the alert to the caller when asked", async () => {
+    queue("organization_bank_accounts", { data: pendingRow, error: null });
+    mockRegister.mockRejectedValue(empty);
+
+    await registerOrganizationBankAccount(BANK_ID, { alertOnLowBalance: false });
+
+    expect(mockBalanceAlert).not.toHaveBeenCalled();
+  });
+
+  it("treats any other CHIP error as an error, with no balance alert", async () => {
+    queue("organization_bank_accounts", { data: pendingRow, error: null });
+    mockRegister.mockRejectedValue(new ChipSendError(500, "oops"));
+
+    await expect(registerOrganizationBankAccount(BANK_ID)).resolves.toBe("error");
+    expect(mockBalanceAlert).not.toHaveBeenCalled();
+  });
+
+  it("stops the pending pass at the first refusal, without alerting per account", async () => {
+    const ids = [1, 2, 3, 4, 5].map(
+      (n) => `2222222${n}-2222-4222-8222-222222222222`,
+    );
+    queue(
+      "organization_bank_accounts",
+      { data: ids.map((id) => ({ id })), error: null },
+      ...ids.slice(0, 3).map((id) => ({ data: { ...pendingRow, id }, error: null })),
+    );
+    mockRegister.mockRejectedValue(empty);
+
+    const stats = await registerPendingBankAccounts(new Date("2026-11-17T01:00:00Z"));
+
+    expect(stats).toMatchObject({ checked: 5, insufficient_balance: 3 });
+    expect(mockRegister).toHaveBeenCalledTimes(3);
+    expect(mockBalanceAlert).not.toHaveBeenCalled();
+    expect(console.error).toHaveBeenCalledWith(
+      "Pending bank accounts: CHIP Send balance too low; 2 left for the next run",
+    );
+  });
+});
+
 describe("registerActiveOrganizationBankAccount", () => {
   it("registers the organization's active row", async () => {
     queue("organization_bank_accounts", { data: { id: BANK_ID }, error: null });
@@ -353,6 +420,7 @@ describe("registerPendingBankAccounts", () => {
       name_mismatch: 0,
       pending: 1,
       skipped: 0,
+      insufficient_balance: 0,
       error: 1,
     });
     expect(mockRegister).toHaveBeenCalledOnce();
@@ -398,6 +466,7 @@ describe("registerPendingBankAccounts", () => {
       name_mismatch: 0,
       pending: 0,
       skipped: 0,
+      insufficient_balance: 0,
       error: 0,
     });
     expect(mockRegister).not.toHaveBeenCalled();
