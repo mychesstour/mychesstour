@@ -1,9 +1,9 @@
 # MY Chess Tour
 
-A platform for chess tournaments in Malaysia. Organizers list their events, players find them, register and pay online (FPX, DuitNow QR, e-wallets and cards through CHIP), and the platform pays organizers out and, when it manages a sponsored prize pool, pays the winners.
+A platform for chess tournaments in Malaysia. Organizers list their events, players find them, register and pay online (FPX or DuitNow QR, through CHIP), and the platform pays organizers out and, when it manages a sponsored prize pool, pays the winners.
 
-- **Production:** https://www.mychesstour.com (`master`) [![Netlify Status](https://api.netlify.com/api/v1/badges/7d2e3981-41f9-46ab-922f-910dff27099c/deploy-status)](https://app.netlify.com/projects/mychesstour/deploys)
-- **Staging:** https://staging.mychesstour.com (`staging`) [![Netlify Status](https://api.netlify.com/api/v1/badges/8d005ceb-0d6d-4ac8-ba30-9ad393f85293/deploy-status)](https://app.netlify.com/projects/staging-mychesstour/deploys)
+- **Production:** https://www.mychesstour.com (full releases; the waitlist page until launch)
+- **Staging:** https://staging.mychesstour.com (`staging`)
 
 ## Stack
 
@@ -16,7 +16,7 @@ A platform for chess tournaments in Malaysia. Organizers list their events, play
 | Rate limits     | Upstash Redis                                                                            |
 | Monitoring      | Sentry (inert until a DSN is set)                                                        |
 | Analytics       | PostHog, cookieless (inert until a project key is set)                                   |
-| Hosting         | Netlify (`next build` / `next start`); scheduled jobs are GitHub Actions                 |
+| Hosting         | Cloudflare Workers, built with vinext; scheduled jobs are GitHub Actions                 |
 
 > **Next.js 16 differs from older versions** (`src/proxy.ts` replaces `middleware.ts`, among other changes). Read the relevant guide in `node_modules/next/dist/docs/` before writing framework code. See [AGENTS.md](AGENTS.md).
 
@@ -32,7 +32,7 @@ npm run dev        # http://localhost:3000
 
 ### Environment
 
-`.env*` files are git-ignored except [`.env.example`](.env.example): copy it to `.env.local` and get the values from a maintainer. Local development uses the **staging** Supabase project and CHIP's sandbox, so treat staging data as shared. Netlify holds each site's real values; [On Netlify](#on-netlify) says how to set them.
+`.env*` files are git-ignored except [`.env.example`](.env.example): copy it to `.env.local` and get the values from a maintainer. Local development uses the **staging** Supabase project and CHIP's sandbox, so treat staging data as shared. The deployed values live on the Workers and in GitHub; [Deployed values](#deployed-values) says where.
 
 | Variable                                                                                                        | Used for                                                                                                                                                |
 | --------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -52,42 +52,43 @@ npm run dev        # http://localhost:3000
 
 `APP_VERSION` and `APP_COMMIT` aren't set anywhere: the build works them out from git.
 
-### On Netlify
+### Deployed values
 
-Staging and production are separate Netlify sites, each with its own values, so every variable is added on both. Go to **Project configuration → Environment variables → Add a variable → Add a single variable** (older Netlify screens call it Site configuration). Netlify stores values verbatim: paste them **without quotes**, and PEM keys as raw multi-line text.
+Staging and production are two Cloudflare Workers, `staging` and `production`, configured by `cloudflare.config.ts` and deployed from GitHub Actions ([releases.md](docs/wiki/releases.md#deploying-the-cloudflare-workers)). Each value lives in one of three places:
 
-| Variables                                                                                                                                                                                                      | Contains secret values                                                              | Scopes               |
-| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- | -------------------- |
-| `SUPABASE_SECRET_KEY`, `CHIP_API_KEY`, `CHIP_SEND_API_KEY`, `CHIP_SEND_API_SECRET`, `CLOUDFLARE_EMAIL_API_TOKEN`, `UPSTASH_REDIS_REST_TOKEN`, `CRON_SECRET`, `GITHUB_TOKEN`, `GITHUB_WEBHOOK_SECRET`           | **Yes**                                                                             | Builds and Functions |
-| `SENTRY_AUTH_TOKEN`                                                                                                                                                                                            | **Yes**                                                                             | Builds only          |
-| Every `NEXT_PUBLIC_*` variable                                                                                                                                                                                 | No. They end up in the browser's JavaScript, so a secret one fails the secrets scan | All scopes           |
-| `CHIP_BRAND_ID`, `CHIP_WEBHOOK_PUBLIC_KEY`, `CHIP_SEND_API_URL`, `CHIP_SEND_WEBHOOK_PUBLIC_KEY`, `CLOUDFLARE_EMAIL_ACCOUNT_ID`, `EMAIL_FROM_ADDRESS`, `UPSTASH_REDIS_REST_URL`, `SENTRY_ORG`, `SENTRY_PROJECT` | No: ids, URLs and public keys                                                       | All scopes           |
+| Values                                                                                                                                                                                                    | Where                                                                                                                                                                                        | Set with                                                                                                 |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| Every `NEXT_PUBLIC_*` value                                                                                                                                                                               | Variables of the GitHub environment of the same name (`staging`, `production`, `preview`). The build inlines them, so they're public                                                         | GitHub → Settings → Environments                                                                         |
+| Server secrets: `SUPABASE_SECRET_KEY`, the CHIP keys and webhook public keys, `CLOUDFLARE_EMAIL_API_TOKEN`, `UPSTASH_REDIS_REST_URL` and `_TOKEN`, `CRON_SECRET`, `GITHUB_TOKEN`, `GITHUB_WEBHOOK_SECRET` | Secrets on each Worker, and on the staging Worker's **Previews Base** for PR previews. Each must be declared with `bindings.secret()` in `cloudflare.config.ts`, or it never reaches the app | Cloudflare dashboard → the Worker → Settings → Variables and secrets, or `npx cf workers secrets update` |
+| `CHIP_SEND_API_URL`, `AUDIT_LOG_PRUNE`, `PRE_LAUNCH`, `CLOUDFLARE_EMAIL_ACCOUNT_ID`, `EMAIL_FROM_ADDRESS`                                                                                                 | In `cloudflare.config.ts` itself, per target where they differ                                                                                                                               | A pull request                                                                                           |
 
-- **Secret values** are write-only: once saved, nobody can read them back from Netlify, so keep the originals in a password manager. Netlify then scans every build and fails it if one of them turns up in the code or the build output.
-- **Scopes.** Functions covers the server: Netlify runs the Next.js server, its route handlers and `src/proxy.ts` as functions and edge functions. Builds covers `next build`. A secret can't have the Post processing scope, so "All scopes" isn't offered for one. Runtime only covers Netlify Forms and signed proxy redirects, which the app doesn't use. Choosing scopes needs a Pro plan; on other plans every variable has every scope, which works too.
-- **Deploy contexts on the staging site.** Non-secret variables: "Same value for all deploy contexts". Secrets have to name their contexts: tick Production, Deploy Previews and Branch deploys. On this site, Production means the `staging` branch at `staging.mychesstour.com`. Leave Local development and Preview server empty: developers use `.env.local`, and Netlify doesn't hide secret values in the local development context.
-- **Deploy contexts on the production site.** Secrets: Production only. Then, under **Project configuration → Build & deploy → Continuous deployment → Branches and deploy contexts**, set Deploy Previews to "Don't deploy pull requests" and Branch deploys to "Deploy only the production branch". That way the live CHIP keys and the production database are only used by builds of `master`.
-- **Pull requests from forks.** The repo is public, so a fork's pull request into `staging` gets a deploy preview built from code nobody has reviewed. Keep Netlify's untrusted deploys policy from passing sensitive variables to those builds. Variables marked secret always count as sensitive.
-- **Changes take effect on the next deploy**, for server variables as well as `NEXT_PUBLIC_*` ones: **Deploys → Trigger deploy → Deploy site**.
+- **Paste values without quotes**, and PEM keys as raw multi-line text.
+- **Don't change a Worker's variables or bindings in the dashboard.** Every deploy replaces them with the config's. Secrets are kept across deploys.
+- **Build-only values** are repository settings: the secrets `CLOUDFLARE_API_TOKEN` and `SENTRY_AUTH_TOKEN`, and the variables `SENTRY_ORG`, `SENTRY_PROJECT`, `WORKERS_DEV_SUBDOMAIN` and `WORKERS_DEPLOY_TARGETS`.
+- **Locally, the Worker build** (`npm run dev:vinext`, `vite preview`) reads its server values from `.dev.vars`, with the same keys as `.env.local`.
 
 ### Local quirks
 
 - **CHIP webhooks can't reach localhost.** A local checkout still completes: the success and failure pages read the purchase from CHIP and settle it through the same database function the webhook uses.
-- **Per-IP rate limits are skipped locally.** The client IP comes only from Netlify's `x-nf-client-connection-ip` header; per-user limits still apply.
-- **Outbound links use `NEXT_PUBLIC_SITE_URL`**, so an email sent from a branch deploy links to staging. Test full round trips on staging itself.
+- **Per-IP rate limits are skipped.** The client IP is read only from `x-nf-client-connection-ip`, a Netlify header that neither `next dev` nor Cloudflare sends, so per-IP limits are skipped locally and, until #934, on the Workers too. Per-user limits still apply.
+- **Outbound links use `NEXT_PUBLIC_SITE_URL`**: `localhost` locally, and the preview's own URL on a Worker Preview. CHIP's webhooks are registered for staging only, so test full payment round trips on staging itself.
 
 ## Scripts
 
-| Command                        | What                                                                                                 |
-| ------------------------------ | ---------------------------------------------------------------------------------------------------- |
-| `npm run dev`                  | Dev server                                                                                           |
-| `npm run build`                | Production build (also resolves the release version from git tags)                                   |
-| `npm run lint`                 | ESLint (CI runs it with `--max-warnings 0`)                                                          |
-| `npm run test`                 | Vitest, once                                                                                         |
-| `npm run test:watch`           | Vitest in watch mode                                                                                 |
-| `npm run test:coverage`        | Vitest with coverage (what CI runs)                                                                  |
-| `npx knip`                     | Unused files, exports and dependencies                                                               |
-| `npx prettier --write <files>` | Format. The repo isn't fully Prettier-clean, so format the files you touch rather than whole folders |
+| Command                        | What                                                                                                             |
+| ------------------------------ | ---------------------------------------------------------------------------------------------------------------- |
+| `npm run dev`                  | Dev server                                                                                                       |
+| `npm run build`                | Next.js production build (also resolves the release version from git tags)                                       |
+| `npm run dev:vinext`           | The Worker build's dev server, on port 3001, reading `.dev.vars`                                                 |
+| `npm run build:vinext`         | Build for Cloudflare Workers (staging mode), as CI does. Uploads source maps when `SENTRY_AUTH_TOKEN` is set     |
+| `npm run deploy:vinext`        | Build and deploy the staging Worker from your machine ([releases.md](docs/wiki/releases.md#redeploying-by-hand)) |
+| `npm run db:types`             | Regenerate `src/services/supabase/database.types.ts` from a local Supabase stack                                 |
+| `npm run lint`                 | ESLint (CI runs it with `--max-warnings 0`)                                                                      |
+| `npm run test`                 | Vitest, once                                                                                                     |
+| `npm run test:watch`           | Vitest in watch mode                                                                                             |
+| `npm run test:coverage`        | Vitest with coverage (what CI runs)                                                                              |
+| `npx knip`                     | Unused files, exports and dependencies                                                                           |
+| `npx prettier --write <files>` | Format. The repo isn't fully Prettier-clean, so format the files you touch rather than whole folders             |
 
 ## Project layout
 
@@ -141,21 +142,21 @@ docs/adr/            Architecture decision records: the why behind non-obvious c
 
 1. Branch from `staging`, named after the issue (`633-automate-db-tests`), and reference the issue in commit messages (`… (#633)`).
 2. Open a PR into `staging`; it is squash-merged once CI is green.
-3. A merge to `staging` deploys the staging site and applies any new migrations to the staging database.
-4. To release: publish a pre-release on `staging` with notes written for users (they are the changelog), migrate production's database by hand, then **merge** (not squash) `staging` into `master`. Step by step: [docs/wiki/releases.md](docs/wiki/releases.md).
+3. A pull request gets a Worker Preview of its own. A merge to `staging` deploys the staging Worker and applies any new migrations to the staging database.
+4. To release: publish a pre-release tagged on `staging`, with notes written for users (they are the changelog); that redeploys staging. To ship it, untick **Set as a pre-release**: that migrates production's database and deploys the tag to the production Worker. Then **merge** (not squash) `staging` into `master`, which keeps the released history and deploys nothing. Step by step: [docs/wiki/releases.md](docs/wiki/releases.md).
 
 ## Scheduled jobs
 
 There is no `pg_cron` and no platform scheduler. Each job is a GitHub Actions workflow that hands its route to the shared `cron-call.yml`, which POSTs it with `Authorization: Bearer $CRON_SECRET`. GitHub cron is always UTC; Malaysia is UTC+8.
 
-| Job                    | Workflow                              | Schedule (UTC) | Frequency                                 | Route (time limit)                           | What it does                                                                                                                                                                                                                                                                                                                                               |
-| ---------------------- | ------------------------------------- | -------------- | ----------------------------------------- | -------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Cancellation refunds   | `cancellation-refunds.yml`            | `*/5 * * * *`  | Every 5 minutes                           | `/api/v1/cron/refunds` (60 s)                | Sends the refunds an approved cancellation queued to CHIP, then the prize pool money queued to go back to its funders. Each call fires a time-boxed chunk; the workflow keeps calling while the route answers `more: true`, up to 40 calls a run, and the next run picks up the rest. See [refund-flow.md](docs/wiki/refund-flow.md#the-refund-sweep-496). |
-| Payouts and prizes     | `organizer-payouts.yml`               | `0 1 * * *`    | Daily, 01:00 UTC (09:00 MYT)              | `/api/v1/cron/payouts` (300 s)               | Re-registers bank accounts still waiting on a CHIP Send verdict, settles stuck payouts, retries pending ones, pays every tournament 3 days past its end, then the same passes for prize awards and sponsor funding links, then reminds organizers to enter missing winners. See [payout-flow.md](docs/wiki/payout-flow.md#the-daily-run).                  |
-| FIDE ratings           | `fide-ratings.yml`                    | `0 0 2 * *`    | Monthly, the 2nd at 00:00 UTC (08:00 MYT) | `/api/v1/cron/fide-ratings` (300 s)          | Refreshes every player's FIDE ratings and title after FIDE publishes its monthly list.                                                                                                                                                                                                                                                                     |
-| Audit-log retention    | `audit-log-retention.yml`             | `30 2 * * *`   | Daily, 02:30 UTC (10:30 MYT)              | `/api/v1/cron/audit-logs` (60 s)             | Deletes `audit_logs` rows past their retention, a batch per call, up to 20 calls a run. Only reports what it would delete until the Worker's `AUDIT_LOG_PRUNE` is `delete`. See [audit-logs.md](docs/wiki/audit-logs.md).                                                                                                                                  |
-| Guardianship age-outs  | `guardianship-age-outs.yml`           | `0 3 * * *`    | Daily, 03:00 UTC (11:00 MYT)              | `/api/v1/cron/guardianships` (60 s)          | Emails guardians whose dependent turns 18 within 30 days or has just turned 18, and ends `minor` guardianships whose 30-day grace period is over (#721).                                                                                                                                                                                                   |
-| Verification documents | `organization-document-retention.yml` | `30 3 * * *`   | Daily, 03:30 UTC (11:30 MYT)              | `/api/v1/cron/organization-documents` (60 s) | Removes business verification documents a year after the organiser partnership ended or the application was turned down, unless held, 20 organizations a call, up to 10 calls a run (#669). See [organization-offboarding.md](docs/wiki/organization-offboarding.md).                                                                                      |
+| Job                    | Workflow                              | Schedule (UTC) | Frequency                                 | Route (time limit)                           | What it does                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| ---------------------- | ------------------------------------- | -------------- | ----------------------------------------- | -------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Cancellation refunds   | `cancellation-refunds.yml`            | `*/5 * * * *`  | Every 5 minutes                           | `/api/v1/cron/refunds` (60 s)                | Sends to CHIP the refunds queued by an approved cancellation or by a player taking a refund after new dates (#592), then the prize pool money queued to go back to its funders. Each call fires a time-boxed chunk; the workflow keeps calling while the route answers `more: true`, up to 40 calls a run, and the next run picks up the rest. See [refund-flow.md](docs/wiki/refund-flow.md#the-refund-sweep-496).                                                                                 |
+| Payouts and prizes     | `organizer-payouts.yml`               | `0 1 * * *`    | Daily, 01:00 UTC (09:00 MYT)              | `/api/v1/cron/payouts` (300 s)               | Checks the CHIP Send balance, registers or looks up bank accounts still waiting on CHIP Send, settles stuck payouts, retries pending ones and pays every tournament 3 days past its end. Then the prize passes: stuck and expired awards (unclaimed three months after the tournament), pending awards, funding reminders and auto-cancellation for unfunded tournaments, prize pool returns, and reminders to enter missing winners. See [payout-flow.md](docs/wiki/payout-flow.md#the-daily-run). |
+| FIDE ratings           | `fide-ratings.yml`                    | `0 0 2 * *`    | Monthly, the 2nd at 00:00 UTC (08:00 MYT) | `/api/v1/cron/fide-ratings` (300 s)          | Refreshes every player's FIDE ratings and title after FIDE publishes its monthly list.                                                                                                                                                                                                                                                                                                                                                                                                              |
+| Audit-log retention    | `audit-log-retention.yml`             | `30 2 * * *`   | Daily, 02:30 UTC (10:30 MYT)              | `/api/v1/cron/audit-logs` (60 s)             | Deletes `audit_logs` rows past their retention, a batch per call, up to 20 calls a run. Only reports what it would delete until the Worker's `AUDIT_LOG_PRUNE` is `delete`. See [audit-logs.md](docs/wiki/audit-logs.md).                                                                                                                                                                                                                                                                           |
+| Guardianship age-outs  | `guardianship-age-outs.yml`           | `0 3 * * *`    | Daily, 03:00 UTC (11:00 MYT)              | `/api/v1/cron/guardianships` (60 s)          | Emails guardians whose dependent turns 18 within 30 days or has just turned 18, and ends `minor` guardianships whose 30-day grace period is over (#721).                                                                                                                                                                                                                                                                                                                                            |
+| Verification documents | `organization-document-retention.yml` | `30 3 * * *`   | Daily, 03:30 UTC (11:30 MYT)              | `/api/v1/cron/organization-documents` (60 s) | Removes business verification documents a year after the organiser partnership ended or the application was turned down, unless held, 20 organizations a call, up to 10 calls a run (#669). See [organization-offboarding.md](docs/wiki/organization-offboarding.md).                                                                                                                                                                                                                               |
 
 - **Staging until launch (#835).** Production only serves the waitlist, so every job calls staging. `cron-call.yml` reads the **staging** GitHub environment's `CRON_SECRET` secret (the same value as the staging Worker's) and `NEXT_PUBLIC_SITE_URL` variable, with `deployment: false` so the runs don't fill its deployment history. A run missing either fails with an error naming it, and a refused call prints the route's answer.
 - **At launch, switch to production in `cron-call.yml` only.** The `production` environment admits only `master`, and GitHub runs schedules from the default branch (`staging`), so give the jobs an environment of their own that admits `staging` and holds only production's `CRON_SECRET` and `NEXT_PUBLIC_SITE_URL`, then name it in `cron-call.yml`. To exercise a route by hand meanwhile:
@@ -169,9 +170,9 @@ There is no `pg_cron` and no platform scheduler. Each job is a GitHub Actions wo
 
 ## Pre-launch checklists
 
-These assume nothing is configured yet: no services, no Netlify variables, no GitHub secrets. Do staging first; production repeats most of it with live credentials. The details live in the linked pages. The flows to test by hand before a beta are in #673.
+These assume nothing is configured yet: no services, no Worker secrets, no GitHub secrets. Do staging first; production repeats most of it with live credentials. The details live in the linked pages. The flows to test by hand before a beta are in #673.
 
-Set every Netlify variable as described in [On Netlify](#on-netlify): secret or not, its scopes, and its deploy contexts. Generate each `CRON_SECRET` and `GITHUB_WEBHOOK_SECRET` with `openssl rand -hex 32`, separately per environment.
+Put every value where [Deployed values](#deployed-values) says. Generate each `CRON_SECRET` and `GITHUB_WEBHOOK_SECRET` with `openssl rand -hex 32`, separately per environment.
 
 ### Staging
 
@@ -187,12 +188,12 @@ Set every Netlify variable as described in [On Netlify](#on-netlify): secret or 
 - [ ] **Sentry** (optional on staging, needed before launch): steps 1–7 of [error-monitoring.md](docs/wiki/error-monitoring.md#setup).
 - [ ] **PostHog** (optional on staging, needed before launch): steps 1–5 of [analytics.md](docs/wiki/analytics.md#setup).
 
-**Netlify (staging site)**
+**Cloudflare Workers (staging)**
 
-- [ ] The site builds `staging` and serves `staging.mychesstour.com`.
-- [ ] Every variable from [Environment](#environment), set as in [On Netlify](#on-netlify) (secrets for Production, Deploy Previews and Branch deploys), with `NEXT_PUBLIC_SITE_URL=https://staging.mychesstour.com`, `NEXT_PUBLIC_ENVIRONMENT=staging` and staging's own `CRON_SECRET`.
-- [ ] A release tag (`v…`) is reachable from `staging`. Without one the build fails ([releases.md](docs/wiki/releases.md)).
-- [ ] A build hook for `staging`, saved as the repository secret `NETLIFY_STAGING_BUILD_HOOK`, so publishing a release rebuilds staging ([releases.md](docs/wiki/releases.md#redeploying-staging-on-release)).
+- [ ] The one-time setup in [releases.md](docs/wiki/releases.md#setting-it-up-once): API token, `workers.dev` subdomain, the GitHub environments and `WORKERS_DEPLOY_TARGETS`.
+- [ ] Every server secret on the `staging` Worker and on its Previews Base, and every `NEXT_PUBLIC_*` value in the `staging` and `preview` GitHub environments ([Deployed values](#deployed-values)), with `NEXT_PUBLIC_SITE_URL=https://staging.mychesstour.com`, `NEXT_PUBLIC_ENVIRONMENT=staging` and staging's own `CRON_SECRET`.
+- [ ] The `staging` Worker serves `staging.mychesstour.com` (a custom domain on the Worker).
+- [ ] A release tag (`v…`) is reachable from `staging`. Without one the deploy fails ([releases.md](docs/wiki/releases.md)).
 
 **Database**
 
@@ -230,11 +231,10 @@ Until launch the [scheduled jobs](#scheduled-jobs) call staging, using the stagi
 - [ ] **CHIP Send production** (`CHIP_SEND_API_URL=https://api.chip-in.asia/api`), webhook registered to the production callback, and the Send balance funded with budget approvers in place.
 - [ ] **Uptime monitor** on `https://www.mychesstour.com` (#572).
 
-**Netlify (production site)**
+**Cloudflare Workers (production)**
 
-- [ ] The site builds `master` and serves `www.mychesstour.com`.
-- [ ] Deploy Previews off and branch deploys limited to `master` ([On Netlify](#on-netlify)).
-- [ ] Every variable with production values, set as in [On Netlify](#on-netlify) (secrets for Production only), with `NEXT_PUBLIC_SITE_URL=https://www.mychesstour.com`, `NEXT_PUBLIC_ENVIRONMENT=production` and its own `CRON_SECRET`.
+- [ ] The `production` Worker's first deploy, by hand with its secrets file ([releases.md](docs/wiki/releases.md#setting-it-up-once), step 3). It serves `www.mychesstour.com`.
+- [ ] Every `NEXT_PUBLIC_*` value in the `production` GitHub environment, with `NEXT_PUBLIC_SITE_URL=https://www.mychesstour.com` and `NEXT_PUBLIC_ENVIRONMENT=production`, and the secret `PRODUCTION_DATABASE_URL` for the release's migrations. The Worker has its own `CRON_SECRET`.
 
 **GitHub**
 
@@ -244,16 +244,13 @@ Until launch the [scheduled jobs](#scheduled-jobs) call staging, using the stagi
 
 **Database**
 
-- [ ] Migrate by hand, dry run first ([database-migrations.md](docs/wiki/database-migrations.md#production), #161):
-  ```sh
-  npx supabase@2.122.1 db push --db-url "$PROD_DB_URL" --include-all --dry-run
-  npx supabase@2.122.1 db push --db-url "$PROD_DB_URL" --include-all
-  ```
+- [ ] The first push, by hand, moving the waitlist sign-ups aside and back ([database-migrations.md](docs/wiki/database-migrations.md#first-push-once)). After that, every full release migrates production before it deploys.
 - [ ] Grant the admin account `platform_admin` with the SQL above (#127).
 
 **Go live**
 
-- [ ] Publish the release on `staging` with its notes for users, then **merge** (not squash) `staging` into `master` ([releases.md](docs/wiki/releases.md)).
+- [ ] Turn pre-launch mode off: production's `PRE_LAUNCH` to `""` in `cloudflare.config.ts` ([releases.md](docs/wiki/releases.md#pre-launch-mode)).
+- [ ] Publish a full release (or promote the pre-release), which migrates production and deploys the tag, then **merge** (not squash) `staging` into `master` ([releases.md](docs/wiki/releases.md)).
 - [ ] Run each scheduled workflow once from the Actions tab (refunds, payouts, FIDE ratings) and check it succeeds.
 - [ ] Smoke-test with a real small payment, then refund it (#129).
 - [ ] Sentry: repeat step 9.1 against production.
