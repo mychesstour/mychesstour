@@ -5,7 +5,7 @@
 --       purchase paid in, the shares adding up exactly; a second queue adds
 --       nothing
 --   R2  the rounding remainder goes to the earliest payment
---   R3  after the last day of play, before the entry deadline, only money
+--   R3  after the last day of play, before the claim deadline, only money
 --       beyond the declared prizes goes back; nothing before the last day,
 --       nothing while a cancellation is under review
 --   R4  past the claim deadline, everything not being sent to a winner
@@ -18,9 +18,6 @@
 --   R8  money paid into a pool the platform no longer distributes goes back
 --   R9  the daily work lists: list_prize_pool_return_candidates and
 --       list_unfired_prize_returns (grace period, fired, no purchase)
---   R10 three months after the tournament: winner entry closes, and a
---       declared prize nobody was entered for goes back; awards entered and
---       not yet paid stay held
 --
 -- HOW TO RUN: paste into the Supabase SQL editor (service role) AFTER applying
 -- the current migrations. It runs inside a transaction that ROLLBACKs at the
@@ -376,52 +373,6 @@ BEGIN
     RAISE EXCEPTION 'R9 FAIL: the admin list shows open returns';
   END IF;
   RAISE NOTICE 'R9 PASS';
-
-  -- ===== R10: the three-month winner entry deadline ========================
-  v_t  := pg_temp.make_tournament(v_org, 'PPR ENTRY OPEN', current_date - 61, current_date - 60);
-  v_f1 := pg_temp.fund(v_t, 'Acme', 60000, now() - interval '61 days');
-  INSERT INTO prize_awards (
-    tournament_id, organization_id, user_id, category, place, amount_cents, entered_by
-  ) VALUES (v_t, v_org, v_player, 'Open', '2nd', 5000, v_admin);
-  IF pg_temp.returnable(v_t) <> 10000 THEN
-    RAISE EXCEPTION 'R10 FAIL: inside three months every declared prize stays held, got %', pg_temp.returnable(v_t);
-  END IF;
-  IF prize_winner_entry_deadline(v_t)
-     <> (((current_date - 60) + 1)::timestamp + interval '3 months') AT TIME ZONE 'Asia/Kuala_Lumpur' THEN
-    RAISE EXCEPTION 'R10 FAIL: the entry deadline is three calendar months after the last day, got %', prize_winner_entry_deadline(v_t);
-  END IF;
-
-  v_t  := pg_temp.make_tournament(v_org, 'PPR ENTRY CLOSED', current_date - 125, current_date - 124);
-  v_f1 := pg_temp.fund(v_t, 'Acme', 60000, now() - interval '125 days');
-  IF pg_temp.returnable(v_t) <> 60000 THEN
-    RAISE EXCEPTION 'R10 FAIL: past three months with no winner entered, the whole pool goes back, got %', pg_temp.returnable(v_t);
-  END IF;
-  INSERT INTO prize_awards (
-    tournament_id, organization_id, user_id, category, place, amount_cents,
-    approval, status, entered_by, reviewed_by, reviewed_at
-  ) VALUES (
-    v_t, v_org, v_player, 'Open', '1st', 30000, 'approved', 'pending', v_admin, v_admin, now()
-  );
-  INSERT INTO prize_awards (
-    tournament_id, organization_id, user_id, category, place, amount_cents, entered_by
-  ) VALUES (v_t, v_org, v_player, 'Open', '2nd', 5000, v_admin);
-  IF pg_temp.returnable(v_t) <> 25000 THEN
-    RAISE EXCEPTION 'R10 FAIL: an approved unclaimed award and one under review stay held (35000), got %', pg_temp.returnable(v_t);
-  END IF;
-  IF (SELECT reason FROM prize_pool_returnable(v_t)) <> 'not_awarded' THEN
-    RAISE EXCEPTION 'R10 FAIL: reason should be not_awarded';
-  END IF;
-  v_text := pg_temp.error_of(format(
-    'SELECT enter_prize_award(%L, %L, %L, %L, 1000, %L)', v_t, v_player, 'Open', '2nd', v_admin));
-  IF v_text IS NULL OR v_text NOT LIKE '%PRIZE_AWARD_NOT_ALLOWED: winner_entry_closed%' THEN
-    RAISE EXCEPTION 'R10 FAIL: entering a winner after three months is refused, got %', v_text;
-  END IF;
-  PERFORM queue_prize_pool_return(v_t);
-  SELECT COALESCE(SUM(amount_cents), 0) INTO v_sum FROM prize_returns WHERE tournament_id = v_t;
-  IF v_sum <> 25000 THEN
-    RAISE EXCEPTION 'R10 FAIL: the queued return should be 25000, got %', v_sum;
-  END IF;
-  RAISE NOTICE 'R10 PASS';
 
   RAISE NOTICE 'ALL SCENARIOS PASSED';
 END $$;

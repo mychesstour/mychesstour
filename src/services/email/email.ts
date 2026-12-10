@@ -727,7 +727,7 @@ const ADMIN_ALERTS: Record<
   prizes_forfeited: {
     headline: "Unclaimed Prizes Forfeited",
     intro:
-      "Prize money MY Chess Tour was holding for winners went unclaimed for twelve months after the tournament ended, so it has been forfeited. The daily run returns it to the funders, pro rata to what each paid in. Returns that CHIP can't make are listed on the Prize returns page.",
+      "Prize money MY Chess Tour was holding for winners went unclaimed for three months after the tournament ended, so it has been forfeited. The daily run returns it to the funders, pro rata to what each paid in. Returns that CHIP can't make are listed on the Prize returns page.",
     subject: "Unclaimed prizes forfeited",
     ctaLabel: "View Prizes",
   },

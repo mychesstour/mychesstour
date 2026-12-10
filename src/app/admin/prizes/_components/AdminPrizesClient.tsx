@@ -160,7 +160,7 @@ function AwardCard({ award }: { award: PrizeAwardView }) {
       )}
       {award.forfeited_at && (
         <p className="font-lato text-danger text-xs">
-          Unclaimed twelve months after the tournament ended, forfeited {formatInstant(award.forfeited_at)}.
+          Unclaimed three months after the tournament ended, forfeited {formatInstant(award.forfeited_at)}.
           Its money is residual, to return to the funders.
         </p>
       )}

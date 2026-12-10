@@ -129,7 +129,6 @@ A **failed** award is terminal, as a failed payout is. CHIP requires a send inst
 | Winner has no account, or it is pending or rejected | send | Held `pending`, money reserved (see below) |
 | CHIP Send balance below prize + fee | send | Budget requested, held `pending`, admins emailed |
 | Tournament cancelled | claim | Terminal |
-| Three months since the tournament ended | enter | Refused (`PRIZE_AWARD_NOT_ALLOWED: winner_entry_closed`). An award entered before then can still be reviewed and claimed. |
 | Twelve months since the tournament ended | enter, review, claim | Refused (`PRIZE_AWARD_NOT_ALLOWED: claim_deadline_passed`); the claim returns `claim_deadline_passed` and the daily run forfeits the award |
 
 There is no minimum. A RM20 prize is a real prize, and the RM1 CHIP fee comes from the platform's Send balance, not from the winner.
@@ -189,12 +188,11 @@ The return is automatic and runs like a cancellation refund ([refund-flow.md](./
 |---|---|---|
 | Cancelled | Approved awards already being sent (`processing`). An approved award still `pending` is never sent once the tournament is cancelled. | The whole pool |
 | Published, past the claim deadline | The same | Everything unclaimed, forfeits included |
-| Published, three months after the tournament ended | Awards entered and not yet paid or refused: approved `pending` or `processing`, or waiting for review | Every declared prize nobody was entered for, and money paid in beyond the declared prizes |
 | Published, after the last day of play | Every declared prize not yet paid, and any award entered or approved beyond that | Only money paid in beyond the declared prizes |
 | Not distributed by the platform (distribution was taken back before anything was paid, and a cancelled link was paid anyway) | Awards being sent | Everything |
 | Before the last day of play, awaiting funding, or with a cancellation under review | Everything | Nothing |
 
-**Why a prize with no winner waits three months.** Nothing records that a prize has no eligible winner, so the only sign is that nobody was entered for it. Winners can be entered for three months after the tournament ends (`prize_winner_entry_deadline`, three calendar months after `tournament_end_instant` in the venue's timezone). After that, `enter_prize_award` refuses and the money for every declared prize with no award goes back with the daily run. A winner entered in time keeps the full twelve months to claim. Anything paid in beyond the declared prizes goes back as soon as the tournament is over.
+**Why a prize with no winner waits for the claim deadline.** Winners can be entered until twelve months after the tournament ends, and nothing records that a prize has no eligible winner. So the money for a declared prize stays held until its claim deadline, then goes back with the other unclaimed money. Anything paid in beyond the declared prizes goes back as soon as the tournament is over.
 
 ### The four phases
 
@@ -233,7 +231,7 @@ Best-effort and after the response, following the `Promise.allSettled` disciplin
 
 ## Known limits
 
-- The money for a declared prize with no eligible winner goes back three months after the tournament ends, not as soon as the organizer knows there is no winner ([above](#how-much-goes-back-and-when)). There is no "no eligible winner" action.
+- The money for a declared prize with no eligible winner goes back only at the claim deadline, twelve months after the tournament ends ([above](#how-much-goes-back-and-when)).
 - No reminder goes to a winner before their prize is forfeited. The awarded email asks them for bank details when they win, and again if their account is rejected. Cancelling withdraws the open payment links automatically, and money already paid in goes back to the funders.
 - A tournament still waiting for funding when its registration deadline passes is listed once funded, but with registration already closed. The organizer should move the deadline or cancel.
 - A minor's prize goes to one guardian's account, chosen by `prize_payees()`. Guardians can't pick between themselves.

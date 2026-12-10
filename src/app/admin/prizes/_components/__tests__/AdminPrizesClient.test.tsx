@@ -151,7 +151,7 @@ describe("AdminPrizesClient", () => {
           award({
             approval: "approved",
             status: "failed",
-            failure_reason: "forfeited: unclaimed twelve months after the tournament ended",
+            failure_reason: "forfeited: unclaimed three months after the tournament ended",
             forfeited_at: "2027-12-10T00:00:00Z",
             processed_at: "2027-12-10T00:00:00Z",
           }),

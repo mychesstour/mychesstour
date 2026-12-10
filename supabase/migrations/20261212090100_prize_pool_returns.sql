@@ -13,28 +13,14 @@
 --     purchase), settled here. The same four phases as a cancellation refund
 --     (docs/wiki/refund-flow.md): queue, fire, settle, webhook.
 --
---   prize_winner_entry_deadline(tournament)  three calendar months after
---     tournament_end_instant, in the venue's timezone, as prize_claim_deadline
---     counts its twelve. Winners can be entered until then; after it a
---     declared prize with no winner entered is released to the funders
---     instead of waiting out the claim deadline. A winner already entered
---     keeps the full twelve months to claim.
---   enter_prize_award  refuses with PRIZE_AWARD_NOT_ALLOWED:
---     winner_entry_closed from the entry deadline on. Reviewing an award
---     entered before it is unaffected.
---
 --   prize_pool_returnable(tournament)  how much may go back now, and why:
 --     * cancelled: everything not already being sent to a winner (an approved
 --       award 'processing'). An approved award still 'pending' is never sent:
 --       claim_prize_award_send refuses a cancelled tournament.
 --     * published, past prize_claim_deadline: the same. Awards still 'pending'
 --       are forfeited by the daily run; they can't be claimed.
---     * published, past prize_winner_entry_deadline: everything but the
---       awards entered and not yet paid or refused (approved 'pending' or
---       'processing', or waiting for review). A declared prize nobody was
---       entered for goes back.
 --     * published, after the last day of play: what the declared prizes no
---       longer need. Winners can still be entered until the entry deadline,
+--       longer need. Winners can still be entered until the claim deadline,
 --       so every declared prize not yet paid stays held, as does any award
 --       entered or approved beyond them. Before the deadline that leaves
 --       only money paid in beyond the declared prizes.
@@ -317,116 +303,6 @@ AS $$
   )::integer;
 $$;
 
-CREATE OR REPLACE FUNCTION prize_winner_entry_deadline(p_tournament_id uuid)
-RETURNS timestamptz
-LANGUAGE sql
-STABLE
-SET search_path = public
-AS $$
-  SELECT ((tournament_end_instant(t.id) AT TIME ZONE t.timezone) + interval '3 months')
-         AT TIME ZONE t.timezone
-  FROM tournaments t
-  WHERE t.id = p_tournament_id;
-$$;
-
--- enter_prize_award: as in 20261211090000_prize_claim_deadline.sql apart from
--- the winner_entry_closed check.
-CREATE OR REPLACE FUNCTION enter_prize_award(
-  p_tournament_id uuid,
-  p_user_id       uuid,
-  p_category      text,
-  p_place         text,
-  p_amount_cents  integer,
-  p_entered_by    uuid
-)
-RETURNS uuid
-LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path = public
-AS $$
-DECLARE
-  v_tournament tournaments;
-  v_category   text := btrim(p_category);
-  v_place      text := NULLIF(btrim(p_place), '');
-  v_declared   integer;
-  v_committed  integer;
-  v_id         uuid;
-BEGIN
-  IF p_amount_cents IS NULL OR p_amount_cents <= 0 THEN
-    RAISE EXCEPTION 'amount_cents must be positive' USING ERRCODE = '22023';
-  END IF;
-  IF v_category IS NULL OR v_category = '' THEN
-    RAISE EXCEPTION 'category is required' USING ERRCODE = '22023';
-  END IF;
-
-  SELECT * INTO v_tournament FROM tournaments WHERE id = p_tournament_id FOR UPDATE;
-  IF NOT FOUND THEN
-    RAISE EXCEPTION 'tournament % not found', p_tournament_id USING ERRCODE = 'P0002';
-  END IF;
-
-  IF COALESCE(v_tournament.prizes->>'distribution', 'organizer') <> 'platform' THEN
-    RAISE EXCEPTION 'PRIZE_AWARD_NOT_ALLOWED: not_platform_distributed' USING ERRCODE = 'P0001';
-  END IF;
-  IF v_tournament.status = 'cancelled' THEN
-    RAISE EXCEPTION 'PRIZE_AWARD_NOT_ALLOWED: tournament_cancelled' USING ERRCODE = 'P0001';
-  END IF;
-  IF v_tournament.status <> 'published' THEN
-    RAISE EXCEPTION 'PRIZE_AWARD_NOT_ALLOWED: tournament_not_published' USING ERRCODE = 'P0001';
-  END IF;
-  IF EXISTS (
-    SELECT 1 FROM tournament_cancellation_requests c
-    WHERE c.tournament_id = p_tournament_id AND c.status = 'pending'
-  ) THEN
-    RAISE EXCEPTION 'PRIZE_AWARD_NOT_ALLOWED: cancellation_pending' USING ERRCODE = 'P0001';
-  END IF;
-  -- The final round is played on end_date, so results exist from that day on.
-  IF (v_tournament.end_date::timestamp AT TIME ZONE v_tournament.timezone) > now() THEN
-    RAISE EXCEPTION 'PRIZE_AWARD_NOT_ALLOWED: tournament_not_finished' USING ERRCODE = 'P0001';
-  END IF;
-  IF now() >= prize_claim_deadline(p_tournament_id) THEN
-    RAISE EXCEPTION 'PRIZE_AWARD_NOT_ALLOWED: claim_deadline_passed' USING ERRCODE = 'P0001';
-  END IF;
-  IF now() >= prize_winner_entry_deadline(p_tournament_id) THEN
-    RAISE EXCEPTION 'PRIZE_AWARD_NOT_ALLOWED: winner_entry_closed' USING ERRCODE = 'P0001';
-  END IF;
-  IF p_user_id IS NULL OR NOT EXISTS (
-    SELECT 1 FROM registrations r
-    WHERE r.tournament_id = p_tournament_id AND r.user_id = p_user_id AND r.status = 'confirmed'
-  ) THEN
-    RAISE EXCEPTION 'PRIZE_AWARD_NOT_ALLOWED: winner_not_registered' USING ERRCODE = 'P0001';
-  END IF;
-
-  v_declared := declared_prize_amount_cents(v_tournament.prizes, v_category, v_place);
-  IF v_declared IS NULL OR v_declared <= 0 THEN
-    RAISE EXCEPTION 'PRIZE_AWARD_NOT_ALLOWED: prize_not_declared' USING ERRCODE = 'P0001';
-  END IF;
-
-  SELECT COALESCE(SUM(a.amount_cents), 0) INTO v_committed
-    FROM prize_awards a
-    WHERE a.tournament_id = p_tournament_id
-      AND a.category = v_category
-      AND a.place IS NOT DISTINCT FROM v_place
-      AND a.approval <> 'rejected'
-      AND a.status <> 'failed';
-
-  IF v_committed + p_amount_cents > v_declared THEN
-    RAISE EXCEPTION 'PRIZE_AWARD_EXCEEDS_PRIZE: % cents requested, % cents of this prize is left',
-      p_amount_cents, v_declared - v_committed
-      USING ERRCODE = 'P0001';
-  END IF;
-
-  INSERT INTO prize_awards (
-    tournament_id, organization_id, user_id, category, place, amount_cents, entered_by
-  ) VALUES (
-    p_tournament_id, v_tournament.organization_id, p_user_id, v_category, v_place,
-    p_amount_cents, p_entered_by
-  )
-  RETURNING id INTO v_id;
-
-  RETURN v_id;
-END;
-$$;
-
 CREATE OR REPLACE FUNCTION prize_pool_returnable(p_tournament_id uuid)
 RETURNS TABLE (
   reason           prize_return_reason,
@@ -489,8 +365,6 @@ BEGIN
     v_hold := NULL;
   ELSIF NOT v_platform OR now() >= prize_claim_deadline(p_tournament_id) THEN
     v_hold := v_sending;
-  ELSIF now() >= prize_winner_entry_deadline(p_tournament_id) THEN
-    v_hold := v_reserved + v_reviewing;
   ELSIF now() >= tournament_end_instant(p_tournament_id) THEN
     v_hold := GREATEST(v_declared - v_paid_out, v_reserved + v_reviewing);
   ELSE
@@ -879,7 +753,6 @@ $$;
 REVOKE EXECUTE ON FUNCTION prize_returns_in_flight_cents      FROM PUBLIC, anon, authenticated;
 REVOKE EXECUTE ON FUNCTION prize_pool_position                FROM PUBLIC, anon, authenticated;
 REVOKE EXECUTE ON FUNCTION available_prize_pool_cents         FROM PUBLIC, anon, authenticated;
-REVOKE EXECUTE ON FUNCTION prize_winner_entry_deadline        FROM PUBLIC, anon, authenticated;
 REVOKE EXECUTE ON FUNCTION prize_pool_returnable              FROM PUBLIC, anon, authenticated;
 REVOKE EXECUTE ON FUNCTION queue_prize_pool_return            FROM PUBLIC, anon, authenticated;
 REVOKE EXECUTE ON FUNCTION list_prize_pool_return_candidates  FROM PUBLIC, anon, authenticated;
@@ -892,7 +765,6 @@ REVOKE EXECUTE ON FUNCTION list_prize_returns                 FROM PUBLIC, anon,
 GRANT EXECUTE ON FUNCTION prize_returns_in_flight_cents      TO service_role;
 GRANT EXECUTE ON FUNCTION prize_pool_position                TO service_role;
 GRANT EXECUTE ON FUNCTION available_prize_pool_cents         TO service_role;
-GRANT EXECUTE ON FUNCTION prize_winner_entry_deadline        TO service_role;
 GRANT EXECUTE ON FUNCTION prize_pool_returnable              TO service_role;
 GRANT EXECUTE ON FUNCTION queue_prize_pool_return            TO service_role;
 GRANT EXECUTE ON FUNCTION list_prize_pool_return_candidates  TO service_role;
