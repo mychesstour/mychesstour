@@ -4,6 +4,7 @@ import type {
   TimeControl,
   ChessTitle,
 } from "../types";
+import type { ScheduleItem } from "@/lib/tournaments/schedule";
 
 const enum NonMonetaryPrize {
   Trophy = "Trophy",
@@ -94,6 +95,7 @@ export interface TournamentDetail {
   entry_fees: EntryFees;
   prizes?: PrizesData | null;
   restrictions?: Restrictions | null;
+  schedule?: ScheduleItem[];
   max_participants: number;
   current_participants: number;
   status: string;

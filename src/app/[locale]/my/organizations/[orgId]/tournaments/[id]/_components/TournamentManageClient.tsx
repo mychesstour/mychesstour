@@ -6,6 +6,8 @@ import { useLocale, useTranslations } from "next-intl";
 import type { Locale } from "@/i18n/locales";
 import { TIER_TYPES } from "@/app/[locale]/my/organizations/[orgId]/tournaments/create/_components/entryFees";
 import TournamentActions from "./TournamentActions";
+import ManageSchedule from "./ManageSchedule";
+import type { ScheduleItem } from "@/lib/tournaments/schedule";
 import type { ManageReschedule } from "@/services/reschedules/manage";
 import {
   canEditAnything,
@@ -63,6 +65,7 @@ interface Tournament {
   organization?: { id: string | null; name: string | null };
   /** The declared prizes; `distribution: "platform"` means we pay the winners (#523). */
   prizes?: PrizesJson | null;
+  schedule?: ScheduleItem[];
 }
 
 interface Stats {
@@ -554,6 +557,13 @@ export default function TournamentManageClient({
           canEnterPrizeAwards={canEnterPrizeAwards}
         />
       )}
+
+      <ManageSchedule
+        items={tournament.schedule ?? []}
+        startDate={tournament.start_date}
+        endDate={tournament.end_date}
+        timeZone={resolveTimeZone(tournament.timezone)}
+      />
 
       {refunds && refunds.length > 0 && (
         <RefundsSection

@@ -1057,6 +1057,26 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"tournament_schedule_items": {
+                  Row: {
+                    "created_at": string,"ends_at": string,"id": string,"sort_order": number,"starts_at": string,"title": string,"tournament_id": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"ends_at": string,"id"?: string,"sort_order": number,"starts_at": string,"title": string,"tournament_id": string,"updated_at"?: string
+                  }
+                  Update: {
+                    "created_at"?: string,"ends_at"?: string,"id"?: string,"sort_order"?: number,"starts_at"?: string,"title"?: string,"tournament_id"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "tournament_schedule_items_tournament_id_fkey"
+      columns: ["tournament_id"]
+isOneToOne: false
+      referencedRelation: "tournaments"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"tournament_winners": {
                   Row: {
                     "category": string,"entered_at": string,"entered_by": string | null,"id": string,"place": string | null,"tournament_id": string,"user_id": string
@@ -1600,6 +1620,9 @@ isOneToOne: false
                            },
 "remove_tournament_winner":
 { Args: { "p_tournament_id": string,"p_winner_id": string }; Returns: undefined
+                           },
+"replace_tournament_schedule":
+{ Args: { "p_items": Json,"p_tournament_id": string }; Returns: number
                            },
 "request_early_payout":
 { Args: { "p_amount_cents": number,"p_reason": string,"p_tournament_id": string,"p_user_id": string }; Returns: string

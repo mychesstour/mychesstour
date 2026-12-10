@@ -38,6 +38,7 @@ const INITIAL = {
     fideRated: false,
     mcfRated: true,
     restrictions: [],
+    schedule: [],
   },
   feesData: { standardFee: 22, tiers: [], preservedTiers: [] },
   prizesData: { categories: [], specialPrizes: [], distribution: "organizer" },

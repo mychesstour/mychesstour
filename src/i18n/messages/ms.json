@@ -475,7 +475,9 @@
     "spotsRemaining": "<count>{left}</count> daripada {total} tempat masih ada",
     "closedEarly": "Pendaftaran telah ditutup oleh penganjur",
     "closedOn": "Pendaftaran ditutup {date}",
-    "closesOn": "Pendaftaran ditutup pada {date}"
+    "closesOn": "Pendaftaran ditutup pada {date}",
+    "schedule": "Jadual",
+    "scheduleZone": "Masa adalah mengikut waktu tempat ({zone})."
   },
   "StartingRank": {
     "registerToView": "Daftar untuk kejohanan ini bagi melihat kedudukan permulaan sebelum kejohanan bermula.",
@@ -1580,8 +1582,23 @@
         "maxRequired": "Bilangan peserta maksimum diperlukan.",
         "maxMin": "Mesti membenarkan sekurang-kurangnya 2 peserta.",
         "maxFloor": "Seorang pemain telah membayar, jadi kapasiti tidak boleh kurang daripada {floor}.",
-        "valueRequired": "Nilai diperlukan."
-      }
+        "valueRequired": "Nilai diperlukan.",
+        "scheduleTitleRequired": "Berikan tajuk untuk item ini.",
+        "scheduleDayRequired": "Pilih hari dalam tarikh kejohanan.",
+        "scheduleTimeRequired": "Masukkan kedua-dua masa.",
+        "scheduleEndBeforeStart": "Item ini tamat sebelum ia bermula."
+      },
+      "scheduleTitle": "Jadual",
+      "scheduleIntro": "Pilihan. Senaraikan pusingan dan sesi lain supaya pemain tahu bila perlu tiba. Masa adalah mengikut waktu tempat ({zone}).",
+      "scheduleNeedsDates": "Tetapkan tarikh mula dan tamat dahulu.",
+      "scheduleItem": "Item",
+      "scheduleItemPlaceholder": "Pusingan 1",
+      "scheduleDay": "Hari",
+      "scheduleStart": "Mula",
+      "scheduleEnd": "Tamat",
+      "scheduleRemove": "Buang item",
+      "scheduleAdd": "Tambah Item Jadual",
+      "scheduleMax": "Jadual boleh mempunyai paling banyak {max} item."
     },
     "tierTypes": {
       "early_bird": "Awal",
@@ -1676,7 +1693,9 @@
       "nominatedOrg": "Organisasi yang dicalonkan",
       "nominatedAccepted": "{name} (diterima)",
       "nominatedPending": "{name} (mesti menerima sebelum apa-apa berubah)",
-      "yourOrg": "Organisasi anda"
+      "yourOrg": "Organisasi anda",
+      "schedule": "Jadual",
+      "scheduleItems": "{count, plural, =0 {Tiada jadual} other {# item}}"
     },
     "payout": {
       "heading": "Penerima Pembayaran",
@@ -1740,7 +1759,8 @@
     },
     "editMetaTitle": "Sunting Kejohanan",
     "editMetaDescription": "Sunting butiran kejohanan anda.",
-    "editTitle": "Sunting Kejohanan"
+    "editTitle": "Sunting Kejohanan",
+    "scheduleFailed": "Kejohanan telah disimpan, tetapi jadualnya tidak."
   },
   "OrgManage": {
     "metaTitle": "Urus: {name}",
@@ -1807,7 +1827,10 @@
     "exportCsv": "Eksport CSV",
     "exportExcel": "Eksport Excel",
     "noRegistrations": "Belum ada pendaftaran.",
-    "noMatch": "Tiada peserta yang sepadan dengan carian anda."
+    "noMatch": "Tiada peserta yang sepadan dengan carian anda.",
+    "schedule": "Jadual",
+    "noSchedule": "Belum ada jadual. Sunting kejohanan untuk menambahnya.",
+    "scheduleOutsideDates": "{count, plural, other {# item}} berada di luar tarikh kejohanan. Sunting kejohanan untuk membetulkan jadual."
   },
   "OrgActions": {
     "heading": "Tindakan Kejohanan",
@@ -2235,7 +2258,13 @@
     "rescheduleChoiceRefunded": "Bayaran balik telah pun diminta untuk pendaftaran ini",
     "rescheduleChoiceCancelled": "Kejohanan ini telah dibatalkan, jadi setiap pemain yang membayar akan menerima bayaran balik",
     "rescheduleChoiceNotConfirmed": "Pendaftaran ini tidak lagi disahkan",
-    "blockReschedulePending": "Perubahan tarikh sedang disemak, atau pemain masih boleh memilih bayaran balik."
+    "blockReschedulePending": "Perubahan tarikh sedang disemak, atau pemain masih boleh memilih bayaran balik.",
+    "scheduleTitleInvalid": "Setiap item jadual memerlukan tajuk sehingga 120 aksara.",
+    "scheduleTimesInvalid": "\"{title}\" mempunyai masa mula atau tamat yang tidak dapat dibaca.",
+    "scheduleEndBeforeStart": "\"{title}\" tamat sebelum ia bermula.",
+    "scheduleOutsideDates": "\"{title}\" berada di luar tarikh kejohanan.",
+    "scheduleTooMany": "Jadual boleh mempunyai paling banyak {max} item.",
+    "scheduleInvalid": "Jadual tidak dapat disimpan. Pastikan setiap item mempunyai tajuk dan berada dalam tarikh kejohanan."
   },
   "Emails": {
     "greetingFallback": "tuan/puan",

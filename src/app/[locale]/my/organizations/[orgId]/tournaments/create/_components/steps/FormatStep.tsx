@@ -6,6 +6,8 @@ import type messages from "@/i18n/messages/en.json";
 import type { FormatData, Restriction, RestrictionKind } from "../../types";
 import { useTournamentWizard } from "../TournamentWizardContext";
 import LockedFieldset from "../LockedFieldset";
+import ScheduleEditor from "../ScheduleEditor";
+import { scheduleRowErrors } from "../schedule";
 import { newRowId } from "../rowId";
 import { RESTRICTION_KINDS } from "../restrictions";
 import { useFormatLabel } from "@/app/[locale]/tournaments/_components/useFormatLabel";
@@ -214,7 +216,10 @@ export default function FormatStep() {
     });
     const hasErrors =
       Object.keys(fieldErrors).filter((k) => k !== "restrictions").length > 0 ||
-      Object.keys(fieldErrors.restrictions ?? {}).length > 0;
+      Object.keys(fieldErrors.restrictions ?? {}).length > 0 ||
+      Object.keys(
+        scheduleRowErrors(form.schedule, form.startDate, form.endDate),
+      ).length > 0;
     if (hasErrors) return;
     setFormatData(form);
     goNext();
@@ -621,6 +626,18 @@ export default function FormatStep() {
           {t("addRestriction")}
         </button>
       </LockedFieldset>
+
+      <SectionHeader>{t("scheduleTitle")}</SectionHeader>
+
+      <ScheduleEditor
+        rows={form.schedule}
+        onChange={(rows) => field("schedule", rows)}
+        startDate={form.startDate}
+        endDate={form.endDate}
+        timeZone={timeZone}
+        locked={isLocked("schedule")}
+        showErrors={showErrors}
+      />
     </div>
   );
 }

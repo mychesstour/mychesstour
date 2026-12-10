@@ -205,6 +205,29 @@ describe("commission_rate", () => {
     const result = await getAdminTournamentManageData(TOUR_ID);
     expect(result.ok && result.data.tournament.commission_rate).toBe(7.5);
   });
+
+  it("returns the schedule in its stored order", async () => {
+    builders.tournaments.result = {
+      data: {
+        ...DRAFT_TOURNAMENT,
+        schedule: [
+          { title: "Round 2", starts_at: "b1", ends_at: "b2", sort_order: 1 },
+          { title: "Round 1", starts_at: "a1", ends_at: "a2", sort_order: 0 },
+        ],
+      },
+      error: null,
+    };
+    const result = await getAdminTournamentManageData(TOUR_ID);
+    expect(result.ok && result.data.tournament.schedule).toEqual([
+      { title: "Round 1", starts_at: "a1", ends_at: "a2" },
+      { title: "Round 2", starts_at: "b1", ends_at: "b2" },
+    ]);
+  });
+
+  it("has an empty schedule when none was added", async () => {
+    const result = await getAdminTournamentManageData(TOUR_ID);
+    expect(result.ok && result.data.tournament.schedule).toEqual([]);
+  });
 });
 
 describe("getTournamentManageData", () => {

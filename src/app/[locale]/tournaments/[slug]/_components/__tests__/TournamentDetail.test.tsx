@@ -839,3 +839,21 @@ describe("platform prize pool", () => {
     expect(html).not.toContain("funded pool");
   });
 });
+
+describe("schedule", () => {
+  it("is left out when the organizer hasn't added one", () => {
+    expect(render()).not.toContain(">Schedule<");
+    expect(render({ schedule: [] })).not.toContain(">Schedule<");
+  });
+
+  it("lists the items at the venue's clock", () => {
+    const html = render({
+      schedule: [
+        { title: "Round 1", starts_at: "2026-05-10T01:00:00Z", ends_at: "2026-05-10T05:00:00Z" },
+      ],
+    });
+    expect(html).toContain(">Schedule<");
+    expect(html).toContain("Round 1");
+    expect(html).toContain("9:00 am – 1:00 pm");
+  });
+});

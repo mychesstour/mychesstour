@@ -475,7 +475,9 @@
     "spotsRemaining": "<count>{left}</count> of {total} spots remaining",
     "closedEarly": "Registration has been closed by the organizer",
     "closedOn": "Registration closed {date}",
-    "closesOn": "Registration closes {date}"
+    "closesOn": "Registration closes {date}",
+    "schedule": "Schedule",
+    "scheduleZone": "Times are at the venue ({zone})."
   },
   "StartingRank": {
     "registerToView": "Register for this tournament to view the starting rank before the tournament begins.",
@@ -1580,8 +1582,23 @@
         "maxRequired": "Maximum participants is required.",
         "maxMin": "Must allow at least 2 participants.",
         "maxFloor": "A player has already paid, so capacity can't go below {floor}.",
-        "valueRequired": "Value is required."
-      }
+        "valueRequired": "Value is required.",
+        "scheduleTitleRequired": "Give the item a title.",
+        "scheduleDayRequired": "Pick a day within the tournament's dates.",
+        "scheduleTimeRequired": "Enter both times.",
+        "scheduleEndBeforeStart": "The item ends before it starts."
+      },
+      "scheduleTitle": "Schedule",
+      "scheduleIntro": "Optional. List the rounds and other sessions so players know when to arrive. Times are at the venue ({zone}).",
+      "scheduleNeedsDates": "Set the start and end dates first.",
+      "scheduleItem": "Item",
+      "scheduleItemPlaceholder": "Round 1",
+      "scheduleDay": "Day",
+      "scheduleStart": "Starts",
+      "scheduleEnd": "Ends",
+      "scheduleRemove": "Remove item",
+      "scheduleAdd": "Add Schedule Item",
+      "scheduleMax": "A schedule can have at most {max} items."
     },
     "tierTypes": {
       "early_bird": "Early Bird",
@@ -1676,7 +1693,9 @@
       "nominatedOrg": "Nominated organization",
       "nominatedAccepted": "{name} (accepted)",
       "nominatedPending": "{name} (must accept before anything changes)",
-      "yourOrg": "Your organization"
+      "yourOrg": "Your organization",
+      "schedule": "Schedule",
+      "scheduleItems": "{count, plural, =0 {No schedule} one {# item} other {# items}}"
     },
     "payout": {
       "heading": "Payout Recipient",
@@ -1740,7 +1759,8 @@
     },
     "editMetaTitle": "Edit Tournament",
     "editMetaDescription": "Edit your tournament details.",
-    "editTitle": "Edit Tournament"
+    "editTitle": "Edit Tournament",
+    "scheduleFailed": "The tournament was saved, but its schedule wasn't."
   },
   "OrgManage": {
     "metaTitle": "Manage: {name}",
@@ -1807,7 +1827,10 @@
     "exportCsv": "Export CSV",
     "exportExcel": "Export Excel",
     "noRegistrations": "No registrations yet.",
-    "noMatch": "No participants match your search."
+    "noMatch": "No participants match your search.",
+    "schedule": "Schedule",
+    "noSchedule": "No schedule yet. Edit the tournament to add one.",
+    "scheduleOutsideDates": "{count, plural, one {# item falls} other {# items fall}} outside the tournament's dates. Edit the tournament to fix the schedule."
   },
   "OrgActions": {
     "heading": "Tournament Actions",
@@ -2235,7 +2258,13 @@
     "rescheduleChoiceRefunded": "A refund has already been requested for this registration",
     "rescheduleChoiceCancelled": "This tournament has been cancelled, so every player who paid is refunded",
     "rescheduleChoiceNotConfirmed": "This registration is no longer confirmed",
-    "blockReschedulePending": "A change of dates is under review, or players can still choose a refund."
+    "blockReschedulePending": "A change of dates is under review, or players can still choose a refund.",
+    "scheduleTitleInvalid": "Each schedule item needs a title of up to 120 characters.",
+    "scheduleTimesInvalid": "\"{title}\" has a start or end time that can't be read.",
+    "scheduleEndBeforeStart": "\"{title}\" ends before it starts.",
+    "scheduleOutsideDates": "\"{title}\" falls outside the tournament's dates.",
+    "scheduleTooMany": "A schedule can have at most {max} items.",
+    "scheduleInvalid": "The schedule couldn't be saved. Check that every item has a title and falls within the tournament's dates."
   },
   "Emails": {
     "greetingFallback": "there",
