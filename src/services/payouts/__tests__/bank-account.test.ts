@@ -41,12 +41,18 @@ vi.mock("@/services/supabase/admin", () => ({
 
 vi.mock("@/services/chip/send", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/services/chip/send")>();
-  return { ...actual, registerChipBankAccount: mockRegister };
+  return {
+    ...actual,
+    registerChipBankAccount: mockRegister,
+    getChipBankAccount: mockGetBank,
+  };
 });
 
 vi.mock("@/services/email/email", () => ({
   sendBankVerificationEmail: mockSendEmail,
 }));
+
+const { mockGetBank } = vi.hoisted(() => ({ mockGetBank: vi.fn() }));
 
 const { mockBalanceAlert } = vi.hoisted(() => ({ mockBalanceAlert: vi.fn() }));
 vi.mock("../balance", () => ({
@@ -362,6 +368,64 @@ describe("registerOrganizationBankAccount with too little CHIP Send balance (#55
   });
 });
 
+describe("registerOrganizationBankAccount on an account CHIP already has (#553)", () => {
+  const registered = { ...pendingRow, chip_bank_account_id: 84 };
+
+  it("leaves one CHIP is still verifying pending, writing nothing", async () => {
+    queue("organization_bank_accounts", { data: registered, error: null });
+    mockGetBank.mockResolvedValue({
+      id: 84,
+      status: "reviewing",
+      reference: BANK_ID,
+      rejection_reason: null,
+    });
+
+    await expect(registerOrganizationBankAccount(BANK_ID)).resolves.toBe("pending");
+    expect(mockRegister).not.toHaveBeenCalled();
+    expect(updates).toEqual([]);
+    expect(mockRpc).not.toHaveBeenCalled();
+  });
+
+  it("registers it again when CHIP no longer has it, and keeps the new id", async () => {
+    queue(
+      "organization_bank_accounts",
+      { data: registered, error: null },
+      { data: null, error: null },
+    );
+    mockGetBank.mockRejectedValue(new ChipSendError(404, "Not found"));
+    mockRegister.mockResolvedValue({ id: 91, status: "pending", rejection_reason: null });
+
+    await expect(registerOrganizationBankAccount(BANK_ID)).resolves.toBe("pending");
+    expect(mockRegister).toHaveBeenCalledWith(
+      expect.objectContaining({ reference: BANK_ID }),
+    );
+    expect(updates).toEqual([
+      { table: "organization_bank_accounts", values: { chip_bank_account_id: 91 } },
+    ]);
+  });
+
+  it("refuses an id that belongs to another reference", async () => {
+    queue("organization_bank_accounts", { data: registered, error: null });
+    mockGetBank.mockResolvedValue({
+      id: 84,
+      status: "verified",
+      reference: "someone-else",
+      rejection_reason: null,
+    });
+
+    await expect(registerOrganizationBankAccount(BANK_ID)).resolves.toBe("error");
+    expect(mockRpc).not.toHaveBeenCalled();
+  });
+
+  it("is an error, left pending, when the lookup fails", async () => {
+    queue("organization_bank_accounts", { data: registered, error: null });
+    mockGetBank.mockRejectedValue(new ChipSendError(503, "down"));
+
+    await expect(registerOrganizationBankAccount(BANK_ID)).resolves.toBe("error");
+    expect(mockRegister).not.toHaveBeenCalled();
+  });
+});
+
 describe("registerActiveOrganizationBankAccount", () => {
   it("registers the organization's active row", async () => {
     queue("organization_bank_accounts", { data: { id: BANK_ID }, error: null });
@@ -429,16 +493,16 @@ describe("registerPendingBankAccounts", () => {
     );
   });
 
-  it("settles an account CHIP already has from its current verdict", async () => {
+  it("settles an account CHIP already has from its current verdict, looked up rather than registered again (#553)", async () => {
     queue(
       "organization_bank_accounts",
       { data: [{ id: BANK_ID }], error: null },
       { data: { ...pendingRow, chip_bank_account_id: 84 }, error: null },
-      { data: null, error: null },
     );
-    mockRegister.mockResolvedValue({
+    mockGetBank.mockResolvedValue({
       id: 84,
       status: "verified",
+      reference: BANK_ID,
       rejection_reason: null,
       name: "KL CHESS CLUB",
     });
@@ -448,9 +512,9 @@ describe("registerPendingBankAccounts", () => {
     const stats = await registerPendingBankAccounts(NOW);
 
     expect(stats.verified).toBe(1);
-    expect(mockRegister).toHaveBeenCalledWith(
-      expect.objectContaining({ reference: BANK_ID }),
-    );
+    expect(mockGetBank).toHaveBeenCalledWith(84);
+    expect(mockRegister).not.toHaveBeenCalled();
+    expect(updates).toEqual([]);
     expect(mockRpc).toHaveBeenCalledWith(
       "settle_bank_account_verification",
       expect.objectContaining({ p_bank_account_id: BANK_ID, p_verified: true }),

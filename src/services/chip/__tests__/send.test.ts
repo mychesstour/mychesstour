@@ -12,6 +12,7 @@ import {
   getChipSendInstruction,
   getChipSendLimit,
   increaseChipSendLimit,
+  getChipBankAccount,
   registerChipBankAccount,
   resendChipSendLimitApproval,
   toChipSendDescription,
@@ -337,6 +338,13 @@ describe("CHIP Send HTTP calls", () => {
       reference: "r",
     }).catch((e: unknown) => e)) as ChipSendError;
     expect(err.insufficientBalance).toBe(false);
+  });
+
+  it("getChipBankAccount fetches by id (#553)", async () => {
+    await getChipBankAccount(84);
+    const { url, init } = lastCall();
+    expect(url).toBe(`${STAGING_URL}/send/bank_accounts/84`);
+    expect(init.method).toBe("GET");
   });
 
   it("getChipSendLimit fetches by id", async () => {

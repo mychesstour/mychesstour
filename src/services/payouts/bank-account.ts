@@ -2,6 +2,7 @@ import { supabaseAdmin } from "@/services/supabase/admin";
 import {
   ChipSendError,
   chipBankAccountOutcome,
+  getChipBankAccount,
   registerChipBankAccount,
 } from "@/services/chip/send";
 import { sendBankVerificationEmail } from "@/services/email/email";
@@ -341,14 +342,35 @@ async function registerBankAccount(
       return "skipped";
     }
 
-    let chipAccount;
-    try {
-      chipAccount = await registerChipBankAccount({
+    const register = () =>
+      registerChipBankAccount({
         account_number: row.account_number,
         bank_code: row.bank_code,
         name: row.account_holder,
         reference: row.id,
       });
+    let chipAccount;
+    try {
+      if (row.chip_bank_account_id === null) {
+        chipAccount = await register();
+      } else {
+        let lookedUp;
+        try {
+          lookedUp = await getChipBankAccount(row.chip_bank_account_id);
+        } catch (err) {
+          if (!(err instanceof ChipSendError && err.status === 404)) throw err;
+          console.warn(
+            `Bank account ${bankAccountId}: CHIP has no bank account ${row.chip_bank_account_id}; registering again`,
+          );
+        }
+        if (lookedUp?.reference != null && lookedUp.reference !== row.id) {
+          console.error(
+            `Bank account ${bankAccountId}: CHIP bank account ${lookedUp.id} belongs to reference ${lookedUp.reference}; left pending`,
+          );
+          return "error";
+        }
+        chipAccount = lookedUp ?? (await register());
+      }
     } catch (err) {
       if (err instanceof ChipSendError && err.insufficientBalance) {
         console.error(
@@ -364,15 +386,17 @@ async function registerBankAccount(
       return "error";
     }
 
-    const { error: updateError } = await supabaseAdmin
-      .from(table)
-      .update({ chip_bank_account_id: chipAccount.id })
-      .eq("id", row.id);
-    if (updateError) {
-      console.error(
-        `Bank account ${bankAccountId}: failed to persist chip_bank_account_id ${chipAccount.id}`,
-        updateError.message,
-      );
+    if (chipAccount.id !== row.chip_bank_account_id) {
+      const { error: updateError } = await supabaseAdmin
+        .from(table)
+        .update({ chip_bank_account_id: chipAccount.id })
+        .eq("id", row.id);
+      if (updateError) {
+        console.error(
+          `Bank account ${bankAccountId}: failed to persist chip_bank_account_id ${chipAccount.id}`,
+          updateError.message,
+        );
+      }
     }
 
     const outcome = chipBankAccountOutcome(chipAccount.status);
