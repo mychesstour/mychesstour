@@ -323,6 +323,12 @@ export default function AdminDashboardClient({ data }: Props) {
           Tournament cancellations →
         </Link>
         <Link
+          href="/admin/reschedules"
+          className="card hover:border-gold-dim font-lato text-text-primary flex-1 rounded-md px-4 py-3 text-sm font-semibold transition-colors"
+        >
+          Tournament reschedules →
+        </Link>
+        <Link
           href="/admin/payouts"
           className="card hover:border-gold-dim font-lato text-text-primary flex-1 rounded-md px-4 py-3 text-sm font-semibold transition-colors"
         >

@@ -48,6 +48,12 @@ const {
     };
   });
 
+vi.mock("@/services/reschedules/manage", () => ({
+  loadManageReschedule: vi
+    .fn()
+    .mockResolvedValue({ data: { pending: null, approved: null } }),
+}));
+
 vi.mock("@/services/supabase/admin", () => ({
   supabaseAdmin: { from: mockFrom, rpc: mockRpc },
 }));

@@ -1,9 +1,13 @@
 // @vitest-environment jsdom
 import React from "react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import RegistrationsClient from "../RegistrationsClient";
 import type { PlayerRegistration } from "../../types";
+
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ refresh: vi.fn() }),
+}));
 
 afterEach(cleanup);
 
@@ -233,5 +237,35 @@ describe("RegistrationsClient", () => {
 
     expect(screen.queryByRole("alert")).toBeNull();
     expect(screen.getByText(/No upcoming tournaments/)).toBeTruthy();
+  });
+});
+
+describe("RegistrationsClient reschedules", () => {
+  const reschedule = {
+    old_start_date: "2099-02-01",
+    old_end_date: "2099-02-01",
+    new_start_date: "2099-03-15",
+    new_end_date: "2099-03-15",
+    choice_deadline: "2099-01-17T04:00:00Z",
+    choice: null,
+  };
+
+  it("asks for a choice while the window is open", () => {
+    render(
+      <RegistrationsClient
+        registrations={[registration({ reschedule: { ...reschedule, open: true } })]}
+      />,
+    );
+    expect(screen.getByRole("button", { name: "Keep My Place" })).toBeTruthy();
+  });
+
+  it("just notes the move once the window has closed", () => {
+    render(
+      <RegistrationsClient
+        registrations={[registration({ reschedule: { ...reschedule, open: false } })]}
+      />,
+    );
+    expect(screen.queryByRole("button", { name: "Keep My Place" })).toBeNull();
+    expect(screen.getByText(/^Moved from 1 Feb 2099/)).toBeTruthy();
   });
 });

@@ -6,6 +6,10 @@ import {
   hasOrgPermission,
 } from "@/services/supabase/permission";
 import { hasPaidRegistration } from "@/services/payments/paid-registration";
+import {
+  loadManageReschedule,
+  type ManageReschedule,
+} from "@/services/reschedules/manage";
 import { loadRoster, rosterDisplayName } from "@/services/registrations/roster";
 import { resolveTimeZone } from "@/lib/tournaments/datetime";
 import { refundState, type RefundState } from "@/lib/refunds/state";
@@ -105,6 +109,7 @@ interface TournamentManageData {
   participants: ManageParticipant[];
   // A cancellation request awaiting platform-admin review, if one is open.
   cancellationPending: boolean;
+  reschedule: ManageReschedule | null;
   /**
    * Refunds to this tournament's players, oldest first, so the organizer can
    * see why its revenue dropped (#511). null when the viewer lacks
@@ -296,6 +301,14 @@ async function loadTournamentManageData(
     .eq("tournament_id", id)
     .eq("status", "pending");
 
+  const rescheduleResult = await loadManageReschedule(id);
+  if ("error" in rescheduleResult) {
+    return internalError(
+      `failed to load reschedule requests for ${id}`,
+      rescheduleResult.error,
+    );
+  }
+
   let refunds: ManageRefund[] | null = null;
   if (canViewRefunds) {
     const { data: refundRows, error: refundErr } = await supabaseAdmin
@@ -392,6 +405,7 @@ async function loadTournamentManageData(
       hasPaidRegistration: paid.paid,
       participants,
       cancellationPending: (pendingCancellationCount ?? 0) > 0,
+      reschedule: rescheduleResult.data,
       refunds,
       chargebacks,
       canEnterPrizeAwards,

@@ -9,7 +9,8 @@ export type RegistrationStatus =
   | "failed_payment"
   | "cancelled_payment"
   | "confirmed"
-  | "forfeited";
+  | "forfeited"
+  | "withdrawn";
 
 export interface PlayerRegistration {
   id: string;
@@ -35,6 +36,15 @@ export interface PlayerRegistration {
   registered_at: string;
   confirmed_at: string | null;
   paid_with: string[];
+  reschedule?: {
+    old_start_date: string;
+    old_end_date: string;
+    new_start_date: string;
+    new_end_date: string;
+    choice_deadline: string;
+    choice: "keep" | "refund" | null;
+    open: boolean;
+  } | null;
   /** The live refund on this registration, if one has been issued. */
   refund: {
     state: RefundState;

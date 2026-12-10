@@ -11,6 +11,7 @@ const BLOCK_REASONS: Record<string, ErrorKey> = {
   tournament_not_found: "blockTournamentNotFound",
   tournament_cancelled: "blockTournamentCancelled",
   cancellation_pending: "blockCancellationPending",
+  reschedule_pending: "blockReschedulePending",
   refund_pending: "blockRefundPending",
   chargeback_open: "blockChargebackOpen",
 };

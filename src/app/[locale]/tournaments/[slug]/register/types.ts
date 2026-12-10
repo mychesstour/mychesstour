@@ -27,7 +27,8 @@ type RegistrationStatus =
   | "failed_payment"
   | "cancelled_payment"
   | "confirmed"
-  | "forfeited";
+  | "forfeited"
+  | "withdrawn";
 
 export interface RegistrationRow {
   id: string;

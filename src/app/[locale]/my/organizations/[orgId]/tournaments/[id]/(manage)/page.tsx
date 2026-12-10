@@ -44,6 +44,8 @@ export default async function TournamentManagePage({
     stats,
     participants,
     cancellationPending,
+    reschedule,
+    hasPaidRegistration,
     refunds,
     chargebacks,
     canEnterPrizeAwards,
@@ -58,6 +60,8 @@ export default async function TournamentManagePage({
         stats={stats}
         participants={participants}
         cancellationPending={cancellationPending}
+        reschedule={reschedule}
+        hasPaidRegistration={hasPaidRegistration}
         refunds={refunds}
         chargebacks={chargebacks}
         canEnterPrizeAwards={canEnterPrizeAwards}

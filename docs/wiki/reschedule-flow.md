@@ -1,0 +1,53 @@
+# Reschedule flow (moving a paid tournament to new dates)
+
+Issue #592. Once a player has paid, the tournament's dates are locked ([tournament-editing.md](./tournament-editing.md)). An organizer who has to move the event asks for new dates. A platform admin reviews the request. If it is approved, the tournament moves and every paid player chooses whether to keep their place or take a full refund. Apart from a cancellation, this is the only way a player gets a refund ([refund-flow.md](./refund-flow.md)).
+
+Only the dates move. The venue country and state stay locked, because the country decides which payout rails the money moves on. A move to another hall in the same venue is an ordinary edit.
+
+## Decisions
+
+| Question                        | Answer                                                                                                                                                                                         |
+| ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A player who doesn't answer     | Keeps their place.                                                                                                                                                                             |
+| How long players have to choose | 7 days from approval, cut short at the new start (midnight at the venue) if that comes first.                                                                                                  |
+| How far the tournament can move | The new start must be after today at the venue and no more than 6 calendar months after the original start (clamped to month end, e.g. 31 Aug + 6 months = 28 Feb). Earlier dates are allowed. |
+| Changing one's mind             | A player who chose to keep can switch to a refund until the deadline. A refund is final.                                                                                                       |
+| Who chooses                     | The participant or their active guardian (the same `can_act_for` rule as everywhere else). The payer is emailed but can't choose unless they are one of those.                                 |
+
+## Flow
+
+1. **Request.** `POST /api/v1/organizations/[orgId]/tournaments/[id]/reschedule` with `start_date`, `end_date` and `reason`. Owners and admins only. Refused when the tournament isn't published (409), has started (409), has no paid registration (409, edit it instead), has a cancellation under review (409), or already has a pending reschedule (409, `uniq_pending_reschedule_per_tournament`). Bad dates are a 422 that names the latest allowed start. The request stores the current dates alongside the new ones.
+2. **Review.** `/admin/reschedules` → `PATCH /api/v1/admin/tournament-reschedules/[id]` (`approve`, or `reject` with a reason). Both outcomes email the organization's owners and admins plus its contact address.
+3. **Approve (one DB transaction).** `review_tournament_reschedule()` locks the tournament and checks again that it is published, hasn't started, still has the dates the request was made against, and that the new start is still in the future and within 6 months. It refuses while an organizer payout is in flight (`RESCHEDULE_BLOCKED_BY_PAYOUT`). It then:
+   - moves `start_date` / `end_date`;
+   - shifts the registration deadline, `registration_closed_at` and every fee tier's `valid_until` by the same number of days (the deadline is clamped between `published_at` and the new start);
+   - sets `choice_deadline`;
+   - inserts one `tournament_reschedule_choices` row (choice NULL) per **confirmed** registration with a paid registration payment.
+     The paid-fields guard lets those columns change only while `app.reschedule_tournament_id` names this tournament, which the function sets for that one UPDATE.
+4. **Notify.** After the response, every paid player (participant, guardian, payer) gets the "tournament rescheduled" email with both date ranges, the reason and the deadline. The listing and the tournament page are revalidated.
+5. **Choose.** `/my` shows the choice on the registration card. `POST /api/v1/me/registrations/[id]/reschedule-choice` → `choose_reschedule_option()`:
+   - `keep` records the answer.
+   - `refund` inserts a `refunds` row (`reason = 'tournament_rescheduled'`, full gross, like a cancellation refund) and sets the registration to **`withdrawn`**, which frees the seat.
+     Refused after the deadline, after a refund, once the tournament is cancelled, or when the registration is no longer confirmed.
+6. **Fire.** The refund sweep fires the refund. `list_unfired_cancellation_refunds` lists refunds on cancelled tournaments **or** with `reason = 'tournament_rescheduled'`. Settlement, outcome emails and the stuck-refund tools are the cancellation flow's ([refund-flow.md](./refund-flow.md)).
+
+## Guards
+
+- **`withdrawn` is final.** The `guard_withdrawn_registration` trigger refuses any change to a withdrawn registration's status or `current_payment_id`. Checkout resumes a failed or cancelled registration row by pointing it at a new payment. Doing that to a withdrawn row would hang its refund on the new payment, and the sweep (which joins `current_payment_id`) would refund the new purchase. The checkout route already refuses a withdrawn registration; the register page explains why.
+- **Payouts wait.** `tournament_payout_block_reason` returns `reschedule_pending` while a request is pending or while an approved request's choice window is open, so the organizer isn't paid out money a player may still take back.
+
+## Known limits
+
+- A player who is mid-checkout at the moment of approval (payment not yet settled) gets no choice row, so they can't take a refund. The checkout window is 10 minutes, so this is rare; a follow-up could add a choice row when such a payment settles.
+- The organizer's refund list names a withdrawn player "Player", because names come from the roster, which leaves withdrawn registrations out.
+- Organizer Agreement §7/§10 and Terms §4 still describe refunds as cancellation-only. The legal text needs rewording separately.
+
+## Files
+
+- `supabase/migrations/20261217090000_registration_withdrawn_status.sql`, `20261217090100_reschedule_paid_tournaments.sql`
+- `supabase/tests/tournament_reschedule.sql`
+- `src/lib/tournaments/reschedule.ts` (date rules shared by the route and the form)
+- `src/app/api/v1/organizations/[orgId]/tournaments/[id]/reschedule/route.ts`, `src/app/api/v1/admin/tournament-reschedules/[id]/route.ts`, `src/app/api/v1/me/registrations/[id]/reschedule-choice/route.ts`
+- `src/services/reschedules/` (notifications, the manage-page summary, the `/my` lookup)
+- `src/app/admin/reschedules/`, `RescheduleTournament.tsx` (manage page), `RescheduleChoice.tsx` (`/my`)
+- Email templates `tournament-rescheduled`, `tournament-reschedule-approved`, `tournament-reschedule-rejected`
