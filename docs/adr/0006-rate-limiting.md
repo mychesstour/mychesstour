@@ -3,6 +3,11 @@
 - Status: Accepted
 - Date: 2026-11-21
 - Issue: #675
+- Update (2026-12-10): since #800 the app runs on Cloudflare Workers, which
+  don't send `x-nf-client-connection-ip`. Per-IP limits are therefore skipped
+  in production today (the missing-header case below). #934 switches to
+  `cf-connecting-ip`, which Cloudflare sets and a client can't forge, and
+  should record that in a record superseding this one.
 
 ## Context
 

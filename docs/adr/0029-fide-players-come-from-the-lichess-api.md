@@ -3,6 +3,9 @@
 - Status: Accepted; supersedes [0019](0019-fide-ratings-are-scraped.md)
 - Date: 2026-11-25
 - Issue: #767
+- Update (2026-12-10): the app has run on Cloudflare Workers since #800.
+  Whether ratings.fide.com answers requests from Workers hasn't been checked;
+  the Lichess source stays either way.
 
 ## Context
 

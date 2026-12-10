@@ -4,6 +4,9 @@
   through Cloudflare and they land in the inbox (#243).
 - Date: 2026-12-04
 - Issue: #243
+- Update (2026-12-10): shipped in PR #837. Resend is no longer used and its
+  DNS records are deleted; #934 covers its account and secrets. The inbox
+  check for every template is on the beta run sheet (#673).
 
 ## Context
 
