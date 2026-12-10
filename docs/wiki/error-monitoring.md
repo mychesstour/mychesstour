@@ -180,7 +180,7 @@ After the staging deploy from step 5:
 
 Then repeat step 9.1 against production once, right after its first deploy with the DSN.
 
-**On a Worker deploy** (staging's `*.workers.dev` URL until #800), repeat 9.1 and 9.2 against that URL, and also check:
+**On every Worker build** (staging, production, or a `pr-<number>` Preview), repeat 9.1 and 9.2 against its URL, and also check:
 
 - Both issues show original file names and line numbers (`src/app/...`, `src/services/...`), and their **Release** is the deployed commit's full SHA. A frame marked *"missing source map"* or a release that doesn't match the commit means the build didn't upload: look for `sentry-vite-plugin` errors in the build log.
 - No map is served. Take any chunk the page loads (DevTools → Network, `/_next/static/chunks/<name>.js`) and request its map:

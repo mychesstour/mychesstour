@@ -115,10 +115,10 @@ Each line booked gets a `refunds` row with `reason = 'chip_dashboard'` and no re
 
 Emails: **Refund made in the CHIP dashboard** (booked) and **Unrecorded CHIP dashboard refund** (not attributable) go to every platform admin, linking to the tournament's admin page.
 
-## Open risks / TODO
+## Resolved risks
 
-These are known gaps carried from implementation. Track before relying on this in production. Each
-has an issue: **#499** for refund monitoring/metrics. 5 is resolved by #498. 1 and 2 are resolved by #495. A refund
+These were the known gaps carried from implementation. All five are resolved; refund monitoring
+beyond the stuck list and Sentry (#499) was closed as not planned. 5 is resolved by #498. 1 and 2 are resolved by #495. A refund
 stuck in `pending` is no longer silent (4, resolved by #497): it shows on the admin dashboard. The
 inline fan-out (3) is resolved by #496: refunds are fired by a scheduled sweep.
 
