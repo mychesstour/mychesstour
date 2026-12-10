@@ -86,6 +86,32 @@ describe("ThemeProvider", () => {
     });
     expect(document.documentElement.getAttribute("data-theme")).toBe("light");
   });
+
+  it("applies the stored light theme to documentElement on mount", () => {
+    renderWithProvider("light");
+    expect(document.documentElement.getAttribute("data-theme")).toBe("light");
+  });
+
+  it("restores the stored theme after a remount resets data-theme", () => {
+    const first = renderWithProvider("light");
+    first.unmount();
+    document.documentElement.setAttribute("data-theme", "dark");
+
+    renderWithProvider();
+
+    expect(screen.getByTestId("theme").textContent).toBe("light");
+    expect(document.documentElement.getAttribute("data-theme")).toBe("light");
+  });
+
+  it("follows a theme change made in another tab", async () => {
+    renderWithProvider();
+    await act(async () => {
+      localStorage.setItem("theme", "light");
+      window.dispatchEvent(new StorageEvent("storage", { key: "theme" }));
+    });
+    expect(screen.getByTestId("theme").textContent).toBe("light");
+    expect(document.documentElement.getAttribute("data-theme")).toBe("light");
+  });
 });
 
 describe("useTheme outside ThemeProvider", () => {
