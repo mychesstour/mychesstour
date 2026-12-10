@@ -266,7 +266,7 @@ describe("signature verification", () => {
     expect(mockSettle).not.toHaveBeenCalled();
   });
 
-  it("accepts a key stored quoted with literal \\n (Netlify-style)", async () => {
+  it("accepts a key stored quoted with literal \\n, as some env UIs keep it", async () => {
     lookups.push({ data: { id: BANK_ID }, error: null });
     vi.stubEnv(
       "CHIP_SEND_WEBHOOK_PUBLIC_KEY",

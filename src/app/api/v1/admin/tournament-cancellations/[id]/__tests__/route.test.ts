@@ -518,7 +518,7 @@ describe("PATCH /api/v1/admin/tournament-cancellations/[id]", () => {
   });
 
   it("still succeeds (200) when sending an email fails", async () => {
-    mockSendCancellationEmail.mockRejectedValueOnce(new Error("Resend down"));
+    mockSendCancellationEmail.mockRejectedValueOnce(new Error("email down"));
     const res = await PATCH(makeRequest({ action: "approve" }), {
       params: Promise.resolve({ id: REQ_ID }),
     });
@@ -680,7 +680,7 @@ describe("PATCH /api/v1/admin/tournament-cancellations/[id]", () => {
   });
 
   it("still succeeds (200) when a review email fails", async () => {
-    mockSendReviewEmail.mockRejectedValueOnce(new Error("Resend down"));
+    mockSendReviewEmail.mockRejectedValueOnce(new Error("email down"));
     const res = await PATCH(makeRequest({ action: "approve" }), {
       params: Promise.resolve({ id: REQ_ID }),
     });
