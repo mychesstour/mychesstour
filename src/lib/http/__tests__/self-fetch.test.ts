@@ -16,9 +16,9 @@ describe("resolveRequestOrigin", () => {
     process.env.NEXT_PUBLIC_SITE_URL = "https://staging.mychesstour.com";
     expect(
       resolveRequestOrigin(
-        h({ host: "deploy-preview-12--staging-mychesstour.netlify.app" }),
+        h({ host: "pr-12-staging.mychesstour.workers.dev" }),
       ),
-    ).toBe("https://deploy-preview-12--staging-mychesstour.netlify.app");
+    ).toBe("https://pr-12-staging.mychesstour.workers.dev");
   });
 
   it("prefers forwarded host and proto", () => {
