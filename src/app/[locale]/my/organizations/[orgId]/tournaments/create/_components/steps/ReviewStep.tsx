@@ -224,6 +224,7 @@ export default function ReviewStep() {
         : "—",
     ],
     [t("rows.rating"), ratingLabels],
+    [t("schedule"), t("scheduleItems", { count: formatData.schedule?.length ?? 0 })],
     ...(restrictionsSummary
       ? ([[t("rows.restrictions"), restrictionsSummary]] as [
           string,

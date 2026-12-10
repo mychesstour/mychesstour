@@ -78,6 +78,7 @@ const initialFormatData: FormatData = {
   fideRated: false,
   mcfRated: false,
   restrictions: [],
+  schedule: [],
 };
 
 function storageKey(orgId: string, suffix?: string) {
@@ -206,7 +207,7 @@ export function TournamentWizardProvider({
     // mount effect is intentional and runs exactly once.
     if (saved) {
       setBasicInfoData(saved.basicInfoData ?? initialBasicInfo);
-      setFormatData(saved.formatData ?? initialFormatData);
+      setFormatData({ ...initialFormatData, ...saved.formatData });
       setFeesData(saved.feesData ?? initialFeesData);
       setPrizesData(saved.prizesData ?? initialPrizesData);
       // Once the nomination is locked, the server's copy wins over a session

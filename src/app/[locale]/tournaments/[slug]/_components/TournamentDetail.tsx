@@ -23,6 +23,7 @@ import StartingRankTab from "./StartingRankTab";
 import WinnersTab from "./WinnersTab";
 import type { PublicPrizeWinners } from "@/services/prizes/public-winners";
 import { useFormatLabel } from "../../_components/useFormatLabel";
+import ScheduleList from "../../_components/ScheduleList";
 
 function capitalise(s: string): string {
   if (!s) return "";
@@ -217,6 +218,12 @@ export default function TournamentDetail({
             />
           </dl>
         </Section>
+
+        {t.schedule && t.schedule.length > 0 && (
+          <Section title={tr("schedule")}>
+            <ScheduleList items={t.schedule} timeZone={timeZone} />
+          </Section>
+        )}
 
         {/* Entry Fees */}
         <Section title={tr("entryFees")}>

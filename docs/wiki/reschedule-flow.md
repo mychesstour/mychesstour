@@ -19,7 +19,7 @@ Only the dates move. The venue country and state stay locked, because the countr
 1. **Request.** `POST /api/v1/organizations/[orgId]/tournaments/[id]/reschedule` with `start_date`, `end_date` and `reason`. Owners and admins only. Refused when the tournament isn't published (409), has started (409), has no paid registration (409, edit it instead), has a cancellation under review (409), or already has a pending reschedule (409, `uniq_pending_reschedule_per_tournament`). Bad dates are a 422 that names the latest allowed start. The request stores the current dates alongside the new ones.
 2. **Review.** `/admin/reschedules` → `PATCH /api/v1/admin/tournament-reschedules/[id]` (`approve`, or `reject` with a reason). Both outcomes email the organization's owners and admins plus its contact address.
 3. **Approve (one DB transaction).** `review_tournament_reschedule()` locks the tournament and checks again that it is published, hasn't started, still has the dates the request was made against, and that the new start is still in the future and within 6 months. It refuses while an organizer payout is in flight (`RESCHEDULE_BLOCKED_BY_PAYOUT`). It then:
-   - moves `start_date` / `end_date`;
+   - moves `start_date` / `end_date` (the schedule, if there is one, moves with the start: a trigger from #524 shifts every item by the same number of days);
    - shifts the registration deadline, `registration_closed_at` and every fee tier's `valid_until` by the same number of days (the deadline is clamped between `published_at` and the new start);
    - sets `choice_deadline`;
    - inserts one `tournament_reschedule_choices` row (choice NULL) per **confirmed** registration with a paid registration payment.

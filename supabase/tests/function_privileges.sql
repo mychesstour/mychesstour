@@ -64,6 +64,7 @@ DECLARE
     'list_unfired_cancellation_refunds',
     'review_tournament_reschedule',
     'choose_reschedule_option',
+    'replace_tournament_schedule',
     'settle_refund',
     'claim_refund_fire',
     'list_stuck_refunds',

@@ -8,6 +8,7 @@ import { formFunders } from "./steps/PrizesStep";
 import WizardProgressBar from "./WizardProgressBar";
 import { toPersistedRestrictions } from "./restrictions";
 import { toPersistedEntryFees } from "./entryFees";
+import { toScheduleItems } from "./schedule";
 import { toInstantInTimeZone } from "@/lib/tournaments/datetime";
 import { timeZoneForRegion } from "@/lib/tournaments/venues";
 import { lockedFields } from "@/lib/tournaments/edit-policy";
@@ -340,12 +341,39 @@ export default function WizardShell({
 
   // Remembers the id before nominating: if the nomination fails on a new tournament,
   // the next attempt must update that tournament rather than create a second one.
+  async function syncSchedule(id: string): Promise<SaveResult> {
+    if (isLocked("schedule")) return { ok: true, id };
+    const timeZone = timeZoneForRegion(
+      basicInfoData.venueCountry,
+      basicInfoData.venueState,
+    );
+    const res = await fetch(
+      `/api/v1/organizations/${orgId}/tournaments/${id}/schedule`,
+      {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          items: toScheduleItems(formatData.schedule ?? [], timeZone),
+        }),
+      },
+    );
+    if (!res.ok) {
+      return {
+        ok: false,
+        message: await errorMessageFrom(res, t("scheduleFailed")),
+      };
+    }
+    return { ok: true, id };
+  }
+
   async function saveAll(): Promise<SaveResult> {
     const saved = await saveDraftToApi();
     if (!saved.ok) return saved;
     setTournamentId(saved.id);
     const contacts = await syncFunderContacts(saved.id);
     if (!contacts.ok) return contacts;
+    const schedule = await syncSchedule(saved.id);
+    if (!schedule.ok) return schedule;
     return syncBeneficiary(saved.id);
   }
 

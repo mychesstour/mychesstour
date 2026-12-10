@@ -15,6 +15,7 @@ import { resolveTimeZone } from "@/lib/tournaments/datetime";
 import { refundState, type RefundState } from "@/lib/refunds/state";
 import { loadChargebacks } from "@/services/chargebacks/chargebacks";
 import type { PrizesJson } from "@/lib/tournaments/prize-funding";
+import type { ScheduleItem } from "@/lib/tournaments/schedule";
 import {
   INTERNAL_ERROR_MESSAGE,
   logInternalError,
@@ -90,6 +91,7 @@ interface TournamentManageData {
     entry_fees: unknown;
     prizes: PrizesJson | null;
     restrictions: unknown;
+    schedule: ScheduleItem[];
     /** The organization that runs the tournament. */
     organization: { id: string | null; name: string | null };
     /** The nominated payout recipient, if any. See nominate_payout_beneficiary. */
@@ -238,7 +240,7 @@ async function loadTournamentManageData(
   let query = supabaseAdmin
     .from("tournaments")
     .select(
-      "id, name, description, status, start_date, end_date, registration_deadline, registration_closed_at, venue_name, venue_state, venue_address, venue_country, timezone, format, time_control, is_fide_rated, is_mcf_rated, max_participants, commission_rate, entry_fees, prizes, restrictions, organization_id, organization:organizations!organization_id(name), beneficiary_organization_id, beneficiary_accepted_at, beneficiary:organizations!beneficiary_organization_id(name)",
+      "id, name, description, status, start_date, end_date, registration_deadline, registration_closed_at, venue_name, venue_state, venue_address, venue_country, timezone, format, time_control, is_fide_rated, is_mcf_rated, max_participants, commission_rate, entry_fees, prizes, restrictions, organization_id, organization:organizations!organization_id(name), beneficiary_organization_id, beneficiary_accepted_at, beneficiary:organizations!beneficiary_organization_id(name), schedule:tournament_schedule_items(title, starts_at, ends_at, sort_order)",
     )
     .eq("id", id);
   if (orgId) query = query.eq("organization_id", orgId);
@@ -389,6 +391,13 @@ async function loadTournamentManageData(
         entry_fees: tournament.entry_fees,
         prizes: (tournament.prizes ?? null) as PrizesJson | null,
         restrictions: tournament.restrictions ?? null,
+        schedule: [...(tournament.schedule ?? [])]
+          .sort((a, b) => a.sort_order - b.sort_order)
+          .map(({ title, starts_at, ends_at }) => ({
+            title,
+            starts_at,
+            ends_at,
+          })),
         organization: {
           id: tournament.organization_id,
           name: tournament.organization?.name ?? null,

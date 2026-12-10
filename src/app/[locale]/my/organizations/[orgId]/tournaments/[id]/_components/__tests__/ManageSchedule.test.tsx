@@ -1,0 +1,72 @@
+// @vitest-environment jsdom
+import React from "react";
+import { afterEach, describe, expect, it } from "vitest";
+import { cleanup, render, screen } from "@testing-library/react";
+import ManageSchedule from "../ManageSchedule";
+
+afterEach(cleanup);
+
+const props = {
+  startDate: "2099-03-06",
+  endDate: "2099-03-07",
+  timeZone: "Asia/Kuala_Lumpur",
+};
+
+describe("ManageSchedule", () => {
+  it("invites the organizer to add a schedule", () => {
+    render(<ManageSchedule items={[]} {...props} />);
+    expect(screen.getByText(/No schedule yet/)).toBeTruthy();
+  });
+
+  it("lists the schedule by day at the venue's clock", () => {
+    render(
+      <ManageSchedule
+        items={[
+          {
+            title: "Round 2",
+            starts_at: "2099-03-06T06:00:00Z",
+            ends_at: "2099-03-06T10:00:00Z",
+          },
+          {
+            title: "Round 1",
+            starts_at: "2099-03-06T01:00:00Z",
+            ends_at: "2099-03-06T05:00:00Z",
+          },
+          {
+            title: "Prize giving",
+            starts_at: "2099-03-07T10:00:00Z",
+            ends_at: "2099-03-07T10:00:00Z",
+          },
+        ]}
+        {...props}
+      />,
+    );
+    const items = screen.getAllByRole("listitem").map((li) => li.textContent);
+    expect(items).toEqual([
+      "9:00 am – 1:00 pm" + "Round 1",
+      "2:00 pm – 6:00 pm" + "Round 2",
+      "6:00 pm" + "Prize giving",
+    ]);
+    expect(screen.getByText(/Friday, 6 Mar 2099/)).toBeTruthy();
+    expect(screen.getByText("Times are at the venue (MYT).")).toBeTruthy();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("warns about items a reschedule left outside the dates", () => {
+    render(
+      <ManageSchedule
+        items={[
+          {
+            title: "Round 5",
+            starts_at: "2099-03-08T01:00:00Z",
+            ends_at: "2099-03-08T05:00:00Z",
+          },
+        ]}
+        {...props}
+      />,
+    );
+    expect(screen.getByRole("alert").textContent).toMatch(
+      /1 item falls outside/,
+    );
+  });
+});

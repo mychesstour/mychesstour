@@ -238,6 +238,30 @@ describe("GET /api/v1/tournaments/:slug", () => {
       expect(json.data.prizes).toBeNull();
     });
 
+    it("returns the schedule in its stored order, and an empty one when there is none", async () => {
+      setTournamentResult(
+        makeTournament({
+          schedule: [
+            { title: "Round 2", starts_at: "b1", ends_at: "b2", sort_order: 1 },
+            { title: "Round 1", starts_at: "a1", ends_at: "a2", sort_order: 0 },
+          ],
+        }),
+      );
+      const res = await GET(makeRequest(SLUG), {
+        params: Promise.resolve({ slug: SLUG }),
+      });
+      expect((await res.json()).data.schedule).toEqual([
+        { title: "Round 1", starts_at: "a1", ends_at: "a2" },
+        { title: "Round 2", starts_at: "b1", ends_at: "b2" },
+      ]);
+
+      setTournamentResult(makeTournament());
+      const empty = await GET(makeRequest(SLUG), {
+        params: Promise.resolve({ slug: SLUG }),
+      });
+      expect((await empty.json()).data.schedule).toEqual([]);
+    });
+
     it("sets restrictions to null when restrictions is null", async () => {
       setTournamentResult(makeTournament({ restrictions: null }));
 

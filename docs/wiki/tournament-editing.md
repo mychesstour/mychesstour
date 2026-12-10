@@ -27,6 +27,7 @@ A tournament moves through these stages, in this order. A field locked at one st
 | `name` | ✓ | ✓ | ✓ | ✗ | ✗ |
 | `venue_name`, `venue_address` | ✓ | ✓ | ✓ | ✗ | ✗ |
 | `registration_deadline` | ✓ | ✓ | ✓ | ✗ | ✗ |
+| schedule (`tournament_schedule_items`, #524) | ✓ | ✓ | ✓ | ✗ | ✗ |
 | `venue_country`, `venue_state` (and the derived `timezone`) | ✓ | ✓ | ✗ | ✗ | ✗ |
 | `start_date`, `end_date` | ✓ | ✓ | ✗ | ✗ | ✗ |
 | `format`, `time_control` | ✓ | ✓ | ✗ | ✗ | ✗ |
@@ -42,6 +43,7 @@ A tournament moves through these stages, in this order. A field locked at one st
 - **At the first payment**, the fields that define what the player bought into lock: the price and prizes, who receives the money, when and where it runs, what kind of event it is, and who may enter. Changing any of them rewrites a transaction that has already happened. Tightening eligibility could disqualify someone who already paid. Moving the dates could make the event impossible for them to attend. The venue country decides which payout rails the money moves on. **A tournament that has to move after taking payment goes through a reschedule request** (see [reschedule-flow.md](./reschedule-flow.md)), not an edit: an admin approves the new dates and each paid player can keep their place or take a full refund.
 - **Capacity can still go up after the first payment, but not down.** More places harms nobody who has paid, and lets an organizer whose event sells out open more. Fewer places could leave a paid player without a seat. Once the tournament starts, registration has closed, so capacity locks with everything else. The rule lives in `INCREASE_ONLY_FROM` in the policy module; `isChangeAllowed` combines it with the locks.
 - **Capacity never goes below the seats already taken**, at any stage (#591). Settlement doesn't re-check capacity, because a player mid-checkout was promised the seat when the hold was taken. So before this, an organizer could lower capacity under live holds and all of them would still confirm: five players against a capacity of three. The floor is confirmed registrations plus live holds. It matters before the first payment; after it, increase-only already covers it.
+- **The schedule stays editable until the start**, after a payment too. The dates are what a player paid for and they lock; the times inside those days are logistics, like the hall. Items must fall within the dates at the venue (`replace_tournament_schedule` refuses anything else), and they move with the start date when it changes, keeping their wall-clock times, so an approved reschedule carries the schedule along.
 - **Cosmetic fields stay editable until the start**: correcting a typo in the name, or moving to another hall at the same venue, doesn't change what anyone paid for. The registration deadline can still move too, because extending or shortening it doesn't touch an existing entry (and `chk_registration_deadline` keeps it on or before the start date).
 - **Once started**, only the description is editable, so it can carry notices (pairings links, changes on the day).
 - **Ended and cancelled** tournaments are records.

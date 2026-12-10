@@ -72,6 +72,14 @@ export interface Restriction {
   value: string;
 }
 
+export interface ScheduleRow {
+  id: string;
+  title: string;
+  date: string;
+  startTime: string;
+  endTime: string;
+}
+
 export interface FormatData {
   formatType: string;
   system: string;
@@ -86,6 +94,7 @@ export interface FormatData {
   fideRated: boolean;
   mcfRated: boolean;
   restrictions: Restriction[];
+  schedule: ScheduleRow[];
 }
 
 /**

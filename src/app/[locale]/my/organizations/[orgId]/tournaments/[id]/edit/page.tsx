@@ -12,6 +12,8 @@ import {
   hasOrgPermission,
 } from "@/services/supabase/permission";
 import { TournamentWizardProvider } from "@/app/[locale]/my/organizations/[orgId]/tournaments/create/_components/TournamentWizardContext";
+import type { ScheduleItem } from "@/lib/tournaments/schedule";
+import { toScheduleRows } from "@/app/[locale]/my/organizations/[orgId]/tournaments/create/_components/schedule";
 import type {
   PersistedRestriction,
   PersistedState,
@@ -74,6 +76,7 @@ interface TournamentForEdit {
   entry_fees: StoredEntryFees | null;
   prizes: PrizesJson | null;
   restrictions: PersistedRestriction[] | null;
+  schedule?: ScheduleItem[];
   beneficiary: {
     organization_id: string;
     name: string | null;
@@ -163,6 +166,7 @@ function buildInitialData(
     fideRated: t.is_fide_rated,
     mcfRated: t.is_mcf_rated,
     restrictions,
+    schedule: toScheduleRows(t.schedule ?? [], timeZone),
   };
 
   const feesData = fromPersistedEntryFees(t.entry_fees, timeZone);

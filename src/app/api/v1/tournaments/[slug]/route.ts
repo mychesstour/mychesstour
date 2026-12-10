@@ -20,7 +20,8 @@ async function handleGet(
        timezone, start_date, end_date, registration_deadline, registration_closed_at,
        format, time_control, is_fide_rated, is_mcf_rated, entry_fees, prizes,
        restrictions, max_participants, status, published_at, updated_at,
-       organizations!organization_id(id, name, description, avatar_url, links, email, phone)`,
+       organizations!organization_id(id, name, description, avatar_url, links, email, phone),
+       schedule:tournament_schedule_items(title, starts_at, ends_at, sort_order)`,
     )
     .eq("slug", slug)
     .eq("status", "published")
@@ -76,6 +77,9 @@ async function handleGet(
     entry_fees: t.entry_fees,
     prizes: t.prizes,
     restrictions: normalizeRestrictions(t.restrictions),
+    schedule: [...(t.schedule ?? [])]
+      .sort((a, b) => a.sort_order - b.sort_order)
+      .map(({ title, starts_at, ends_at }) => ({ title, starts_at, ends_at })),
     max_participants: t.max_participants,
     current_participants: currentParticipants ?? 0,
     status: t.status,

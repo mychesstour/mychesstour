@@ -237,3 +237,17 @@ export function formatInstantDateTime(
   });
   return `${label} (${timeZoneAbbreviation(timeZone)})`;
 }
+
+export function formatInstantTime(
+  iso: string,
+  timeZone: string = DEFAULT_TIME_ZONE,
+  locale: Locale = DEFAULT_LOCALE,
+): string {
+  const parsed = new Date(iso);
+  if (Number.isNaN(parsed.getTime())) return iso;
+  return parsed.toLocaleTimeString(intlLocale(locale), {
+    hour: "numeric",
+    minute: "2-digit",
+    timeZone,
+  });
+}
