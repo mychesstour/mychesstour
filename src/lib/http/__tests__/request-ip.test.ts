@@ -26,23 +26,23 @@ describe("getClientIp in production", () => {
     vi.stubEnv("NODE_ENV", "production");
   });
 
-  it("reads the IP Netlify records for the connection", async () => {
+  it("reads the IP Cloudflare records for the connection", async () => {
     const getClientIp = await loadGetClientIp();
     expect(
-      getClientIp(requestWith({ "x-nf-client-connection-ip": "203.0.113.7" })),
+      getClientIp(requestWith({ "cf-connecting-ip": "203.0.113.7" })),
     ).toBe("203.0.113.7");
   });
 
-  it("ignores client-supplied cf-connecting-ip and x-forwarded-for", async () => {
+  it("ignores client-supplied x-forwarded-for and other IP headers", async () => {
     const getClientIp = await loadGetClientIp();
-    const real = { "x-nf-client-connection-ip": "203.0.113.7" };
+    const real = { "cf-connecting-ip": "203.0.113.7" };
 
     for (const spoofed of ["198.51.100.1", "198.51.100.2"]) {
       expect(
         getClientIp(
           requestWith({
             ...real,
-            "cf-connecting-ip": spoofed,
+            "x-nf-client-connection-ip": spoofed,
             "x-forwarded-for": `${spoofed}, 203.0.113.7`,
             "x-real-ip": spoofed,
           }),
@@ -56,8 +56,9 @@ describe("getClientIp in production", () => {
     expect(
       getClientIp(
         requestWith({
-          "cf-connecting-ip": "198.51.100.1",
           "x-forwarded-for": "198.51.100.1",
+          "x-real-ip": "198.51.100.1",
+          "x-nf-client-connection-ip": "198.51.100.1",
         }),
       ),
     ).toBeNull();
@@ -81,7 +82,7 @@ describe("getClientIp in development", () => {
     expect(
       getClientIp(
         requestWith({
-          "x-nf-client-connection-ip": "203.0.113.7",
+          "cf-connecting-ip": "203.0.113.7",
           "x-forwarded-for": "198.51.100.1",
         }),
       ),

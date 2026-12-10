@@ -70,7 +70,7 @@ function makeRequest(body: unknown): NextRequest {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
-      "x-nf-client-connection-ip": "203.0.113.7",
+      "cf-connecting-ip": "203.0.113.7",
     },
     body: JSON.stringify(body),
   });
