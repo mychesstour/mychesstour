@@ -199,16 +199,22 @@ function DecidedCard({ review }: { review: BankNameReview }) {
 export default function BankNameReviewClient({
   reviews,
   loadFailed,
+  unverified,
 }: {
   reviews: BankNameReviews | null;
   loadFailed: boolean;
+  unverified?: React.ReactNode;
 }) {
   return (
     <div className="mx-auto max-w-3xl px-4 py-8 sm:px-6">
       <AdminBackLink />
-      <h1 className="font-cinzel text-text-primary mb-2 text-2xl font-bold tracking-wide">
-        Bank Account Names
+      <h1 className="font-cinzel text-text-primary mb-6 text-2xl font-bold tracking-wide">
+        Bank Accounts
       </h1>
+      {unverified}
+      <h2 className="font-cinzel text-text-primary mb-1 text-base font-bold tracking-wide">
+        Holder names
+      </h2>
       <p className="font-lato text-text-muted mb-6 text-sm">
         CHIP confirms a payout account exists and returns the holder name the
         bank has. These accounts are in a name that doesn&apos;t match who the

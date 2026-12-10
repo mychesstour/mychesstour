@@ -4,6 +4,7 @@ import NavBar from "@/components/NavBar";
 import { createClient } from "@/services/supabase/server";
 import { getAuthClaims } from "@/services/supabase/permission";
 import { supabaseAdmin } from "@/services/supabase/admin";
+import { waitingFor } from "@/lib/bank-accounts/waiting-for";
 import ApplicationDetailClient from "./_components/ApplicationDetailClient";
 import {
   checkHolderName,
@@ -48,6 +49,11 @@ export type OrgEntityType = "company" | "society" | "individual";
 
 /** Masked. The full account number is never sent to the browser. */
 export interface ApplicationBankAccount {
+  id: string;
+  is_active: boolean;
+  registered_with_chip: boolean;
+  verified_at: string | null;
+  waiting: string | null;
   bank_name: string;
   bank_code: string;
   account_holder: string;
@@ -158,7 +164,7 @@ export default async function AdminApplicationDetailPage({
     supabaseAdmin
       .from("organization_bank_accounts")
       .select(
-        "bank_name, bank_code, account_holder, account_number, status, rejection_reason, bank_holder_name",
+        "id, is_active, chip_bank_account_id, verified_at, created_at, bank_name, bank_code, account_holder, account_number, status, rejection_reason, bank_holder_name",
       )
       .eq("organization_id", id)
       // The newest row, not the active one: rejecting an application
@@ -197,6 +203,14 @@ export default async function AdminApplicationDetailPage({
 
   const bankAccount = bankRow
     ? {
+        id: bankRow.id,
+        is_active: bankRow.is_active,
+        registered_with_chip: bankRow.chip_bank_account_id !== null,
+        verified_at: bankRow.verified_at,
+        waiting:
+          bankRow.status === "pending" && bankRow.is_active
+            ? waitingFor(bankRow.created_at, new Date())
+            : null,
         bank_name: bankRow.bank_name,
         bank_code: bankRow.bank_code,
         account_holder: bankRow.account_holder,
