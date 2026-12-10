@@ -493,6 +493,7 @@
     "unavailable": {
       "confirmed": "already registered",
       "forfeited": "can't re-register",
+      "withdrawn": "took a refund after the date change",
       "agedOut": "turned 18, registers themselves",
       "paidElsewhere": "someone else is paying for them"
     },
@@ -788,14 +789,28 @@
       "failed_payment": "Payment Failed",
       "cancelled_payment": "Cancelled",
       "forfeited": "Forfeited",
-      "tournamentCancelled": "Tournament Cancelled"
+      "tournamentCancelled": "Tournament Cancelled",
+      "withdrawn": "Withdrawn"
     },
     "for": "For {name}",
     "paidWith": "Paid together with {names}",
     "refunded": "Refunded {amount}",
     "refundedOn": "Refunded {amount} on {date}",
     "refundFailed": "Refund of {amount} could not be completed. Contact {email} and we will arrange it.",
-    "refundProcessing": "Refund of {amount} processing"
+    "refundProcessing": "Refund of {amount} processing",
+    "rescheduled": {
+      "title": "New dates: {dates}",
+      "body": "This tournament moved from {oldDates}. Keep the place on the new dates, or take a full refund of the entry fee. Choose by {deadline}. With no choice, the place is kept.",
+      "keep": "Keep My Place",
+      "refund": "Take a Refund",
+      "kept": "The place is kept. You can still switch to a refund until {deadline}.",
+      "confirmRefund": "Take a full refund? This withdraws the registration and can't be undone.",
+      "confirmRefundYes": "Yes, Refund",
+      "back": "Back",
+      "saving": "Saving…",
+      "failed": "Couldn't save the choice. Try again.",
+      "movedFrom": "Moved from {oldDates}"
+    }
   },
   "Settings": {
     "metaTitle": "Settings",
@@ -1830,7 +1845,22 @@
     "reasonPlaceholder": "e.g. Venue is no longer available for the scheduled dates.",
     "neverMind": "Never Mind",
     "submitting": "Submitting…",
-    "submitCancellation": "Submit Cancellation Request"
+    "submitCancellation": "Submit Cancellation Request",
+    "rescheduleTitle": "Move to new dates",
+    "rescheduleBody": "Players have paid, so the dates can't be edited. Request new dates instead: a platform admin reviews the request, and once it is approved each player who paid can keep their place or take a full refund.",
+    "reschedulePendingBody": "A request to move this tournament to {dates} is awaiting platform-admin approval.",
+    "rescheduleChoiceOpen": "Moved from {oldDates}. Players can choose until {deadline}: {kept} keeping their place, {refunded} refunded, {waiting} not answered yet.",
+    "rescheduleChoiceClosed": "Moved from {oldDates}. {refunded, plural, =0 {No player took a refund} one {# player took a refund} other {# players took a refund}}, and everyone else kept their place.",
+    "requestReschedule": "Request New Dates",
+    "newStartDate": "New start date",
+    "newEndDate": "New end date",
+    "rescheduleReason": "Reason for the new dates",
+    "rescheduleHint": "Players see this reason in the email about the new dates. The new start can be at most 6 months after the current one, so no later than {latest}.",
+    "rescheduleReasonPlaceholder": "e.g. The hall is being renovated and the venue has offered us a later weekend.",
+    "rescheduleReasonRequired": "Please give a reason for the new dates.",
+    "rescheduleDatesRequired": "Please choose the new start and end dates.",
+    "rescheduleFailed": "Failed to submit the reschedule request.",
+    "submitReschedule": "Submit Request"
   },
   "OrgPrizePool": {
     "status": {
@@ -2105,7 +2135,7 @@
     "tierTooOld": "{subject, select, self {You} other {{name}}} must not turn {age} before the tournament start date for this tier",
     "fideIdMissing": "{subject, select, self {Your} other {{name}'s}} profile is missing a FIDE ID required for this FIDE-rated tournament",
     "mcfIdMissing": "{subject, select, self {Your} other {{name}'s}} profile is missing an MCF ID required for this MCF-rated tournament",
-    "lockPaid": "A player has already paid, so the fee, prizes, dates, region, format and eligibility are locked, and capacity can only be increased.",
+    "lockPaid": "A player has already paid, so the fee, prizes, dates, region, format and eligibility are locked, and capacity can only be increased. To move the dates, request new dates from the tournament's page.",
     "lockOngoing": "This tournament has started. Only the description can still be edited.",
     "lockCompleted": "This tournament has ended and can no longer be edited.",
     "lockCancelled": "This tournament was cancelled and can no longer be edited.",
@@ -2187,7 +2217,25 @@
     "awardApprovedNoWithdraw": "MY Chess Tour has already approved this award, so it can't be withdrawn. Contact support to reverse it.",
     "awardAlreadyRejected": "MY Chess Tour has already rejected this award.",
     "awardAlreadyWithdrawn": "This award has already been withdrawn.",
-    "awardNotWithdrawable": "This award can no longer be withdrawn."
+    "awardNotWithdrawable": "This award can no longer be withdrawn.",
+    "rescheduleReasonRequired": "A reason for the new dates is required",
+    "rescheduleDatesInvalid": "Give the new start and end dates as YYYY-MM-DD",
+    "rescheduleEndBeforeStart": "The new end date can't be before the new start date",
+    "rescheduleUnchanged": "The new dates are the same as the current ones",
+    "rescheduleNotFuture": "The new start date must be after today at the venue",
+    "rescheduleTooLate": "The new start date can be at most 6 months after the current start, so no later than {latest}",
+    "rescheduleOnlyPublished": "Only a published tournament can be rescheduled",
+    "rescheduleStarted": "A tournament that has started can't be rescheduled",
+    "rescheduleNotPaid": "No player has paid yet, so change the dates by editing the tournament",
+    "rescheduleCancellationPending": "This tournament has a cancellation request under review",
+    "reschedulePending": "A reschedule request for this tournament is already pending review",
+    "rescheduleChoiceInvalid": "Choose keep or refund",
+    "rescheduleChoiceNotFound": "There is no change of dates to answer for this registration",
+    "rescheduleChoiceClosed": "The time to choose has passed, so the place is kept",
+    "rescheduleChoiceRefunded": "A refund has already been requested for this registration",
+    "rescheduleChoiceCancelled": "This tournament has been cancelled, so every player who paid is refunded",
+    "rescheduleChoiceNotConfirmed": "This registration is no longer confirmed",
+    "blockReschedulePending": "A change of dates is under review, or players can still choose a refund."
   },
   "Emails": {
     "greetingFallback": "there",
@@ -2394,6 +2442,15 @@
     "anOrganizationFallback": "An organization",
     "aTournamentFallback": "a tournament",
     "nomineeFallback": "The nominated organization",
-    "yourPlayerFallback": "your player"
+    "yourPlayerFallback": "your player",
+    "tournamentRescheduled": {
+      "lead": "{subject, select, self {We're writing to let you know that} other {We're writing to let you know that {player}''s tournament}}",
+      "choice": "{subject, select, self {You can keep your place on the new dates or take a full refund of your entry fee.} other {You can keep {player}''s place on the new dates or take a full refund of the entry fee.}}",
+      "footerReason": "{subject, select, self {You received this email because you are registered for} other {You received this email because {player} is registered for}}",
+      "subject": "{subject, select, self {{tournament} has new dates} other {{tournament}, which {player} entered, has new dates}}"
+    },
+    "rescheduleReview": {
+      "subject": "{approved, select, yes {Your request to reschedule {tournament} was approved} other {Your request to reschedule {tournament} was declined}}"
+    }
   }
 }

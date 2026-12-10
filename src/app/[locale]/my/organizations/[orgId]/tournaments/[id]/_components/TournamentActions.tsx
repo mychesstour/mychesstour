@@ -10,6 +10,8 @@ import {
   getTodayInTimeZone,
 } from "@/lib/tournaments/datetime";
 import { registrationStatus as computeRegistrationStatus } from "@/lib/tournaments/registration-status";
+import type { ManageReschedule } from "@/services/reschedules/manage";
+import RescheduleTournament from "./RescheduleTournament";
 
 interface Props {
   orgId: string;
@@ -22,6 +24,8 @@ interface Props {
   registrationClosedAt: string | null;
   registrationDeadline: string | null;
   cancellationPending: boolean;
+  reschedule?: ManageReschedule | null;
+  hasPaidRegistration?: boolean;
 }
 
 // Which actions apply depends on the stored status. Guard here, before any
@@ -181,6 +185,8 @@ function PublishedActions({
   registrationClosedAt,
   registrationDeadline,
   cancellationPending,
+  reschedule = null,
+  hasPaidRegistration = false,
 }: Props) {
   const t = useTranslations("OrgActions");
   const locale = useLocale() as Locale;
@@ -325,6 +331,18 @@ function PublishedActions({
             <div className="border-border border-t" />
           </>
         )}
+
+        <RescheduleTournament
+          orgId={orgId}
+          tournamentId={tournamentId}
+          status={status}
+          startDate={startDate}
+          endDate={endDate}
+          timeZone={timeZone}
+          hasPaidRegistration={hasPaidRegistration}
+          cancellationPending={cancellationPending}
+          reschedule={reschedule}
+        />
 
         {/* Cancel tournament */}
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">

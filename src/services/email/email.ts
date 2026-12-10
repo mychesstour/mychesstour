@@ -5,7 +5,9 @@ import { deliverEmail } from "./transport";
 import { formatRate } from "@/lib/commission/rate";
 import {
   formatCalendarDate,
+  formatCalendarDateRange,
   formatInstantDate,
+  formatInstantDateTime,
 } from "@/lib/tournaments/datetime";
 import { formatRinggit } from "@/services/payouts/format";
 import { pageUrl } from "@/i18n/urls";
@@ -167,6 +169,122 @@ export async function sendCancellationReviewEmail(
     throw new Error(
       `Failed to send cancellation review email: ${error.message}`,
     );
+  }
+}
+
+export interface RescheduleDates {
+  oldStart: string;
+  oldEnd: string;
+  newStart: string;
+  newEnd: string;
+  timeZone: string;
+}
+
+export async function sendTournamentRescheduledEmail(
+  email: string,
+  params: {
+    recipientName: string;
+    tournamentName: string;
+    aboutPlayer?: string | null;
+    dates: RescheduleDates;
+    choiceDeadline: string;
+    reason: string;
+  },
+  locale: Locale,
+) {
+  const t = emailCopy(locale);
+  const about = params.aboutPlayer ?? null;
+  const { dates } = params;
+  const html = loadTemplate("tournament-rescheduled.html", locale)
+    .replace(/\{\{lead\}\}/g, escapeHtml(t("tournamentRescheduled.lead", whom(about))))
+    .replace(/\{\{choice\}\}/g, escapeHtml(t("tournamentRescheduled.choice", whom(about))))
+    .replace(
+      /\{\{footerReason\}\}/g,
+      escapeHtml(t("tournamentRescheduled.footerReason", whom(about))),
+    )
+    .replace(/\{\{recipientName\}\}/g, escapeHtml(greeting(params.recipientName, t)))
+    .replace(/\{\{tournamentName\}\}/g, escapeHtml(params.tournamentName))
+    .replace(
+      /\{\{oldDates\}\}/g,
+      escapeHtml(formatCalendarDateRange(dates.oldStart, dates.oldEnd, dates.timeZone, locale)),
+    )
+    .replace(
+      /\{\{newDates\}\}/g,
+      escapeHtml(formatCalendarDateRange(dates.newStart, dates.newEnd, dates.timeZone, locale)),
+    )
+    .replace(
+      /\{\{choiceDeadline\}\}/g,
+      escapeHtml(formatInstantDateTime(params.choiceDeadline, dates.timeZone, locale)),
+    )
+    .replace(/\{\{reason\}\}/g, escapeHtml(params.reason))
+    .replace(/\{\{myTournamentsUrl\}\}/g, pageUrl("/my", locale))
+    .replace(/\{\{browseUrl\}\}/g, pageUrl("/", locale));
+
+  const { error } = await deliverEmail({
+    to: email,
+    subject: t("tournamentRescheduled.subject", {
+      ...whom(about),
+      tournament: params.tournamentName,
+    }),
+    html,
+  });
+
+  if (error) {
+    console.error("Failed to send tournament rescheduled email:", error);
+    throw new Error(`Failed to send tournament rescheduled email: ${error.message}`);
+  }
+}
+
+export async function sendRescheduleReviewEmail(
+  email: string,
+  params: {
+    recipientName: string;
+    tournamentName: string;
+    approved: boolean;
+    dates: RescheduleDates;
+    choiceDeadline?: string | null;
+    rejectionReason?: string;
+  },
+  locale: Locale,
+) {
+  const t = emailCopy(locale);
+  const { dates } = params;
+  const template = params.approved
+    ? "tournament-reschedule-approved.html"
+    : "tournament-reschedule-rejected.html";
+
+  let html = loadTemplate(template, locale)
+    .replace(/\{\{recipientName\}\}/g, escapeHtml(greeting(params.recipientName, t)))
+    .replace(/\{\{tournamentName\}\}/g, escapeHtml(params.tournamentName))
+    .replace(
+      /\{\{newDates\}\}/g,
+      escapeHtml(formatCalendarDateRange(dates.newStart, dates.newEnd, dates.timeZone, locale)),
+    )
+    .replace(/\{\{dashboardUrl\}\}/g, pageUrl("/my/organizations", locale));
+
+  html = params.approved
+    ? html.replace(
+        /\{\{choiceDeadline\}\}/g,
+        escapeHtml(
+          params.choiceDeadline
+            ? formatInstantDateTime(params.choiceDeadline, dates.timeZone, locale)
+            : "",
+        ),
+      )
+    : html.replace(/\{\{rejectionReason\}\}/g, escapeHtml(params.rejectionReason ?? ""));
+
+  const { error } = await deliverEmail({
+    to: email,
+    subject: t("rescheduleReview.subject", {
+      approved: yesNo(params.approved),
+      tournament: params.tournamentName,
+    }),
+    html,
+  });
+
+  if (error) {
+    console.error("Failed to send reschedule review email:", error);
+    throw new Error(`Failed to send reschedule review email: ${error.message}`);
   }
 }
 

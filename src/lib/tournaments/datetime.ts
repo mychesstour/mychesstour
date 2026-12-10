@@ -221,3 +221,19 @@ export function getTournamentDateState(
   if (endDate >= today) return "ongoing";
   return "completed";
 }
+
+export function formatInstantDateTime(
+  iso: string,
+  timeZone: string = DEFAULT_TIME_ZONE,
+  locale: Locale = DEFAULT_LOCALE,
+): string {
+  const parsed = new Date(iso);
+  if (Number.isNaN(parsed.getTime())) return iso;
+  const label = parsed.toLocaleString(intlLocale(locale), {
+    ...DAY_MONTH_YEAR,
+    hour: "numeric",
+    minute: "2-digit",
+    timeZone,
+  });
+  return `${label} (${timeZoneAbbreviation(timeZone)})`;
+}

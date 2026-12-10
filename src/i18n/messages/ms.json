@@ -493,6 +493,7 @@
     "unavailable": {
       "confirmed": "sudah berdaftar",
       "forfeited": "tidak boleh mendaftar semula",
+      "withdrawn": "telah mengambil bayaran balik selepas perubahan tarikh",
       "agedOut": "sudah 18 tahun, mendaftar sendiri",
       "paidElsewhere": "orang lain sedang membayar untuk mereka"
     },
@@ -788,14 +789,28 @@
       "failed_payment": "Pembayaran Gagal",
       "cancelled_payment": "Dibatalkan",
       "forfeited": "Dilucutkan",
-      "tournamentCancelled": "Kejohanan Dibatalkan"
+      "tournamentCancelled": "Kejohanan Dibatalkan",
+      "withdrawn": "Menarik Diri"
     },
     "for": "Untuk {name}",
     "paidWith": "Dibayar bersama {names}",
     "refunded": "Dibayar balik {amount}",
     "refundedOn": "Dibayar balik {amount} pada {date}",
     "refundFailed": "Bayaran balik {amount} tidak dapat diselesaikan. Hubungi {email} dan kami akan menguruskannya.",
-    "refundProcessing": "Bayaran balik {amount} sedang diproses"
+    "refundProcessing": "Bayaran balik {amount} sedang diproses",
+    "rescheduled": {
+      "title": "Tarikh baharu: {dates}",
+      "body": "Kejohanan ini dipindahkan dari {oldDates}. Kekalkan tempat pada tarikh baharu, atau ambil bayaran balik penuh yuran penyertaan. Pilih sebelum {deadline}. Jika tiada pilihan, tempat itu dikekalkan.",
+      "keep": "Kekalkan Tempat",
+      "refund": "Ambil Bayaran Balik",
+      "kept": "Tempat itu dikekalkan. Anda masih boleh menukar kepada bayaran balik sehingga {deadline}.",
+      "confirmRefund": "Ambil bayaran balik penuh? Pendaftaran ini akan ditarik balik dan tidak boleh dibatalkan.",
+      "confirmRefundYes": "Ya, Bayar Balik",
+      "back": "Kembali",
+      "saving": "Menyimpan…",
+      "failed": "Pilihan tidak dapat disimpan. Cuba lagi.",
+      "movedFrom": "Dipindahkan dari {oldDates}"
+    }
   },
   "Settings": {
     "metaTitle": "Tetapan",
@@ -1830,7 +1845,22 @@
     "reasonPlaceholder": "cth. Tempat tidak lagi tersedia pada tarikh yang dijadualkan.",
     "neverMind": "Tidak Mengapa",
     "submitting": "Menghantar…",
-    "submitCancellation": "Hantar Permintaan Pembatalan"
+    "submitCancellation": "Hantar Permintaan Pembatalan",
+    "rescheduleTitle": "Pindah ke tarikh baharu",
+    "rescheduleBody": "Pemain telah membayar, jadi tarikh tidak boleh disunting. Sebaliknya, mohon tarikh baharu: pentadbir platform akan menyemak permohonan itu, dan selepas diluluskan setiap pemain yang membayar boleh mengekalkan tempat mereka atau mengambil bayaran balik penuh.",
+    "reschedulePendingBody": "Permohonan untuk memindahkan kejohanan ini ke {dates} sedang menunggu kelulusan pentadbir platform.",
+    "rescheduleChoiceOpen": "Dipindahkan dari {oldDates}. Pemain boleh memilih sehingga {deadline}: {kept} kekal, {refunded} dibayar balik, {waiting} belum menjawab.",
+    "rescheduleChoiceClosed": "Dipindahkan dari {oldDates}. {refunded, plural, =0 {Tiada pemain mengambil bayaran balik} other {# pemain mengambil bayaran balik}}, dan selebihnya mengekalkan tempat mereka.",
+    "requestReschedule": "Mohon Tarikh Baharu",
+    "newStartDate": "Tarikh mula baharu",
+    "newEndDate": "Tarikh tamat baharu",
+    "rescheduleReason": "Sebab untuk tarikh baharu",
+    "rescheduleHint": "Pemain akan melihat sebab ini dalam e-mel tentang tarikh baharu. Tarikh mula baharu boleh paling lewat 6 bulan selepas tarikh mula sedia ada, iaitu tidak lewat daripada {latest}.",
+    "rescheduleReasonPlaceholder": "cth. Dewan sedang diubah suai dan pihak lokasi menawarkan hujung minggu yang lebih lewat.",
+    "rescheduleReasonRequired": "Sila berikan sebab untuk tarikh baharu.",
+    "rescheduleDatesRequired": "Sila pilih tarikh mula dan tamat baharu.",
+    "rescheduleFailed": "Gagal menghantar permohonan penjadualan semula.",
+    "submitReschedule": "Hantar Permohonan"
   },
   "OrgPrizePool": {
     "status": {
@@ -2105,7 +2135,7 @@
     "tierTooOld": "{subject, select, self {Anda} other {{name}}} tidak boleh mencapai umur {age} tahun sebelum tarikh mula kejohanan untuk peringkat ini",
     "fideIdMissing": "Profil {subject, select, self {anda} other {{name}}} tiada ID FIDE yang diperlukan untuk kejohanan bertaraf FIDE ini",
     "mcfIdMissing": "Profil {subject, select, self {anda} other {{name}}} tiada ID MCF yang diperlukan untuk kejohanan bertaraf MCF ini",
-    "lockPaid": "Seorang pemain telah membayar, jadi yuran, hadiah, tarikh, wilayah, format dan kelayakan dikunci, dan kapasiti hanya boleh ditambah.",
+    "lockPaid": "Seorang pemain telah membayar, jadi yuran, hadiah, tarikh, wilayah, format dan kelayakan dikunci, dan kapasiti hanya boleh ditambah. Untuk memindahkan tarikh, mohon tarikh baharu dari halaman kejohanan.",
     "lockOngoing": "Kejohanan ini telah bermula. Hanya penerangan masih boleh disunting.",
     "lockCompleted": "Kejohanan ini telah tamat dan tidak boleh disunting lagi.",
     "lockCancelled": "Kejohanan ini telah dibatalkan dan tidak boleh disunting lagi.",
@@ -2187,7 +2217,25 @@
     "awardApprovedNoWithdraw": "MY Chess Tour telah meluluskan anugerah ini, jadi ia tidak boleh ditarik balik. Hubungi sokongan untuk membatalkannya.",
     "awardAlreadyRejected": "MY Chess Tour telah menolak anugerah ini.",
     "awardAlreadyWithdrawn": "Anugerah ini telah ditarik balik.",
-    "awardNotWithdrawable": "Anugerah ini tidak lagi boleh ditarik balik."
+    "awardNotWithdrawable": "Anugerah ini tidak lagi boleh ditarik balik.",
+    "rescheduleReasonRequired": "Sebab untuk tarikh baharu diperlukan",
+    "rescheduleDatesInvalid": "Berikan tarikh mula dan tamat baharu dalam format YYYY-MM-DD",
+    "rescheduleEndBeforeStart": "Tarikh tamat baharu tidak boleh sebelum tarikh mula baharu",
+    "rescheduleUnchanged": "Tarikh baharu sama dengan tarikh sedia ada",
+    "rescheduleNotFuture": "Tarikh mula baharu mestilah selepas hari ini di lokasi kejohanan",
+    "rescheduleTooLate": "Tarikh mula baharu boleh paling lewat 6 bulan selepas tarikh mula sedia ada, iaitu tidak lewat daripada {latest}",
+    "rescheduleOnlyPublished": "Hanya kejohanan yang diterbitkan boleh dijadualkan semula",
+    "rescheduleStarted": "Kejohanan yang telah bermula tidak boleh dijadualkan semula",
+    "rescheduleNotPaid": "Belum ada pemain yang membayar, jadi tukar tarikh dengan menyunting kejohanan",
+    "rescheduleCancellationPending": "Kejohanan ini mempunyai permintaan pembatalan yang sedang disemak",
+    "reschedulePending": "Permintaan penjadualan semula untuk kejohanan ini sudah menunggu semakan",
+    "rescheduleChoiceInvalid": "Pilih kekal atau bayaran balik",
+    "rescheduleChoiceNotFound": "Tiada perubahan tarikh untuk dijawab bagi pendaftaran ini",
+    "rescheduleChoiceClosed": "Tempoh untuk memilih telah tamat, jadi tempat itu dikekalkan",
+    "rescheduleChoiceRefunded": "Bayaran balik telah pun diminta untuk pendaftaran ini",
+    "rescheduleChoiceCancelled": "Kejohanan ini telah dibatalkan, jadi setiap pemain yang membayar akan menerima bayaran balik",
+    "rescheduleChoiceNotConfirmed": "Pendaftaran ini tidak lagi disahkan",
+    "blockReschedulePending": "Perubahan tarikh sedang disemak, atau pemain masih boleh memilih bayaran balik."
   },
   "Emails": {
     "greetingFallback": "tuan/puan",
@@ -2394,6 +2442,15 @@
     "anOrganizationFallback": "Sebuah organisasi",
     "aTournamentFallback": "sebuah kejohanan",
     "nomineeFallback": "Organisasi yang dicalonkan",
-    "yourPlayerFallback": "pemain anda"
+    "yourPlayerFallback": "pemain anda",
+    "tournamentRescheduled": {
+      "lead": "{subject, select, self {Kami ingin memaklumkan bahawa} other {Kami ingin memaklumkan bahawa kejohanan {player}}}",
+      "choice": "{subject, select, self {Anda boleh mengekalkan tempat anda pada tarikh baharu atau mengambil bayaran balik penuh yuran penyertaan anda.} other {Anda boleh mengekalkan tempat {player} pada tarikh baharu atau mengambil bayaran balik penuh yuran penyertaan.}}",
+      "footerReason": "{subject, select, self {Anda menerima e-mel ini kerana anda berdaftar untuk} other {Anda menerima e-mel ini kerana {player} berdaftar untuk}}",
+      "subject": "{subject, select, self {{tournament} mempunyai tarikh baharu} other {{tournament}, yang disertai {player}, mempunyai tarikh baharu}}"
+    },
+    "rescheduleReview": {
+      "subject": "{approved, select, yes {Permintaan anda untuk menjadualkan semula {tournament} telah diluluskan} other {Permintaan anda untuk menjadualkan semula {tournament} telah ditolak}}"
+    }
   }
 }

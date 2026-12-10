@@ -62,6 +62,7 @@ function unavailableReason(
 ): UnavailableReason | null {
   if (status === "confirmed") return "confirmed";
   if (status === "forfeited") return "forfeited";
+  if (status === "withdrawn") return "withdrawn";
   return null;
 }
 

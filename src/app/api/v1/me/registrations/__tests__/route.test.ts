@@ -13,6 +13,10 @@ const { mockGetClaims } = vi.hoisted(() => {
   return { mockGetClaims };
 });
 
+vi.mock("@/services/reschedules/registrations", () => ({
+  reschedulesFor: vi.fn().mockResolvedValue(new Map()),
+}));
+
 vi.mock("@/services/supabase/server", () => ({
   createClient: vi.fn().mockResolvedValue({
     auth: { getClaims: mockGetClaims },

@@ -10,6 +10,7 @@ import { withAuditContext } from "@/services/supabase/audit-context";
 import { listDependents } from "@/services/guardianship/dependents";
 import { Constants, type Enums } from "@/services/supabase/database";
 import { errorText, withRequestLocale } from "@/i18n/api-locale";
+import { reschedulesFor } from "@/services/reschedules/registrations";
 
 type RegistrationStatus = Enums<"registration_status">;
 
@@ -226,7 +227,17 @@ async function handleGet(request: NextRequest): Promise<NextResponse> {
   }
 
   const rows = (data ?? []) as RegistrationRow[];
-  const paidWith = await paidTogether(rows, claims.id, dependentNames);
+  const [paidWith, reschedules] = await Promise.all([
+    paidTogether(rows, claims.id, dependentNames),
+    reschedulesFor(
+      rows.map((r) => ({
+        id: r.id,
+        status: r.status,
+        tournamentStatus: r.tournaments.status,
+      })),
+      new Date(),
+    ),
+  ]);
 
   const formatted = rows.map((row) => {
     const fees = row.tournaments.entry_fees;
@@ -272,6 +283,7 @@ async function handleGet(request: NextRequest): Promise<NextResponse> {
       registered_at: row.registered_at,
       confirmed_at: row.confirmed_at,
       paid_with: paidWith.get(row.id) ?? [],
+      reschedule: reschedules.get(row.id) ?? null,
       refund: refund
         ? {
             state: refundState(refund),

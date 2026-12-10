@@ -40,6 +40,8 @@ import {
   sendUnfundedTournamentCancelledEmail,
   sendRefundOutcomeEmail,
   sendRegistrationConfirmationEmail,
+  sendRescheduleReviewEmail,
+  sendTournamentRescheduledEmail,
   sendTournamentCancellationEmail,
   sendVerificationEmail,
   sendWinnersReminderEmail,
@@ -2099,5 +2101,142 @@ describe("emails in Bahasa Malaysia", () => {
     );
     expect(sent().subject).toBe("Anda telah dianugerahkan hadiah di KL Open");
     expect(sent().html).toBe("RM 1,234.56");
+  });
+});
+
+const RESCHEDULE_DATES = {
+  oldStart: "2027-03-06",
+  oldEnd: "2027-03-07",
+  newStart: "2027-04-10",
+  newEnd: "2027-04-11",
+  timeZone: "Asia/Kuala_Lumpur",
+};
+
+describe("sendTournamentRescheduledEmail", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockLoadTemplate.mockReturnValue(
+      "<html>{{recipientName}} {{lead}} {{choice}} {{footerReason}} {{tournamentName}} " +
+        "{{oldDates}} → {{newDates}} by {{choiceDeadline}}: {{reason}} " +
+        '<a href="{{myTournamentsUrl}}">mine</a> <a href="{{browseUrl}}">browse</a></html>',
+    );
+    mockSend.mockResolvedValue({ error: null });
+    process.env.NEXT_PUBLIC_SITE_URL = "https://mychesstour.com";
+  });
+
+  it("tells the player both date ranges, the deadline and the reason", async () => {
+    await sendTournamentRescheduledEmail(
+      "p@example.com",
+      {
+        recipientName: "Aina",
+        tournamentName: "KL Open",
+        dates: RESCHEDULE_DATES,
+        choiceDeadline: "2027-01-17T04:00:00Z",
+        reason: "Hall <flooded>",
+      },
+      "en",
+    );
+    expect(mockLoadTemplate).toHaveBeenCalledWith("tournament-rescheduled.html", "en");
+    const { to, subject, html } = mockSend.mock.calls[0][0];
+    expect(to).toBe("p@example.com");
+    expect(subject).toMatch(/KL Open/);
+    expect(html).toContain("Aina");
+    expect(html).toMatch(/6 Mar – 7 Mar 2027/);
+    expect(html).toMatch(/10 Apr – 11 Apr 2027/);
+    expect(html).toMatch(/17 Jan 2027/);
+    expect(html).toContain("Hall &lt;flooded&gt;");
+    expect(html).toContain("https://mychesstour.com/en/my");
+    expect(html).not.toMatch(/\{\{/);
+  });
+
+  it("speaks about the dependent when written to their guardian", async () => {
+    await sendTournamentRescheduledEmail(
+      "g@example.com",
+      {
+        recipientName: "Hafiz",
+        tournamentName: "KL Open",
+        aboutPlayer: "Adam",
+        dates: RESCHEDULE_DATES,
+        choiceDeadline: "2027-01-17T04:00:00Z",
+        reason: "Hall flooded",
+      },
+      "en",
+    );
+    const { html } = mockSend.mock.calls[0][0];
+    expect(html).toContain("Adam");
+  });
+
+  it("throws when delivery fails", async () => {
+    mockSend.mockResolvedValue({ error: { message: "down" } });
+    await expect(
+      sendTournamentRescheduledEmail(
+        "p@example.com",
+        {
+          recipientName: "Aina",
+          tournamentName: "KL Open",
+          dates: RESCHEDULE_DATES,
+          choiceDeadline: "2027-01-17T04:00:00Z",
+          reason: "x",
+        },
+        "en",
+      ),
+    ).rejects.toThrow();
+  });
+});
+
+describe("sendRescheduleReviewEmail", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockLoadTemplate.mockReturnValue(
+      "<html>{{recipientName}} {{tournamentName}} {{newDates}} {{choiceDeadline}} " +
+        '{{rejectionReason}} <a href="{{dashboardUrl}}">dashboard</a></html>',
+    );
+    mockSend.mockResolvedValue({ error: null });
+    process.env.NEXT_PUBLIC_SITE_URL = "https://mychesstour.com";
+  });
+
+  it("sends the approved template with the choice deadline", async () => {
+    await sendRescheduleReviewEmail(
+      "o@example.com",
+      {
+        recipientName: "Olivia",
+        tournamentName: "KL Open",
+        approved: true,
+        dates: RESCHEDULE_DATES,
+        choiceDeadline: "2027-01-17T04:00:00Z",
+      },
+      "en",
+    );
+    expect(mockLoadTemplate).toHaveBeenCalledWith("tournament-reschedule-approved.html", "en");
+    const { subject, html } = mockSend.mock.calls[0][0];
+    expect(subject).toMatch(/approved/i);
+    expect(html).toMatch(/17 Jan 2027/);
+    expect(html).toContain("https://mychesstour.com/en/my/organizations");
+  });
+
+  it("sends the rejected template with the reason", async () => {
+    await sendRescheduleReviewEmail(
+      "o@example.com",
+      {
+        recipientName: "Olivia",
+        tournamentName: "KL Open",
+        approved: false,
+        dates: RESCHEDULE_DATES,
+        rejectionReason: "Too far out",
+      },
+      "ms",
+    );
+    expect(mockLoadTemplate).toHaveBeenCalledWith("tournament-reschedule-rejected.html", "ms");
+    const { html } = mockSend.mock.calls[0][0];
+    expect(html).toContain("Too far out");
+  });
+
+  it("leaves the deadline blank when none was given", async () => {
+    await sendRescheduleReviewEmail(
+      "o@example.com",
+      { recipientName: "Olivia", tournamentName: "KL Open", approved: true, dates: RESCHEDULE_DATES },
+      "en",
+    );
+    expect(mockSend.mock.calls[0][0].html).not.toMatch(/\{\{choiceDeadline/);
   });
 });

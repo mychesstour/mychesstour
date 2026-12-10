@@ -132,7 +132,7 @@ describe("classifyRegistration", () => {
       expect(classifyRegistration(reg, klNoon("2026-04-01"))).toBe("cancelled");
     });
 
-    it.each(["cancelled_payment", "failed_payment"] as const)(
+    it.each(["cancelled_payment", "failed_payment", "withdrawn"] as const)(
       "puts %s under Cancelled, upcoming or past",
       (status) => {
         const reg = registration({}, status);

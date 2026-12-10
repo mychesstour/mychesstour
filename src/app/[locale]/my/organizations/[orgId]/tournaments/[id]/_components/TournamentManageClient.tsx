@@ -6,6 +6,7 @@ import { useLocale, useTranslations } from "next-intl";
 import type { Locale } from "@/i18n/locales";
 import { TIER_TYPES } from "@/app/[locale]/my/organizations/[orgId]/tournaments/create/_components/entryFees";
 import TournamentActions from "./TournamentActions";
+import type { ManageReschedule } from "@/services/reschedules/manage";
 import {
   canEditAnything,
   resolveEditStage,
@@ -112,6 +113,8 @@ interface Props {
   stats: Stats;
   participants: Participant[];
   cancellationPending: boolean;
+  reschedule?: ManageReschedule | null;
+  hasPaidRegistration?: boolean;
   /** null when the viewer can't see refunds (no refund.manage). */
   refunds?: Refund[] | null;
   chargebacks?: Chargeback[] | null;
@@ -355,6 +358,8 @@ export default function TournamentManageClient({
   stats,
   participants,
   cancellationPending,
+  reschedule = null,
+  hasPaidRegistration = false,
   refunds = null,
   chargebacks = null,
   viewer = "organizer",
@@ -726,6 +731,8 @@ export default function TournamentManageClient({
           registrationClosedAt={tournament.registration_closed_at}
           registrationDeadline={tournament.registration_deadline}
           cancellationPending={cancellationPending}
+          reschedule={reschedule}
+          hasPaidRegistration={hasPaidRegistration}
         />
       )}
     </div>

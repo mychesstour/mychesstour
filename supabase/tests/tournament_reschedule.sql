@@ -1,0 +1,367 @@
+-- =============================================================================
+-- DB regression test for rescheduling a paid tournament (#592):
+--   * guard_tournament_paid_fields still refuses a date edit once a player has
+--     paid, and lets only review_tournament_reschedule's own UPDATE through
+--   * review_tournament_reschedule refuses a request that no longer applies,
+--     moves the dates, deadline, early close and fee validity together, opens
+--     a choice for each confirmed paid player, and sets the choice deadline
+--   * choose_reschedule_option: keep, then refund (queued, registration
+--     withdrawn, seat freed), refused after a refund, for a stranger, and
+--     after the deadline
+--   * the refund sweep's work list picks up a reschedule refund on a live
+--     tournament, and an open choice blocks payouts
+--
+-- HOW TO RUN: paste into the Supabase SQL editor (service role) AFTER applying
+-- the current migrations. Runs inside a transaction that ROLLBACKs. A failing
+-- assertion RAISEs; on success it prints "ALL SCENARIOS PASSED" via NOTICE.
+-- =============================================================================
+
+BEGIN;
+
+DO $$
+DECLARE
+  v_org       uuid;
+  v_admin     uuid;
+  v_t         uuid;
+  v_soon      uuid;
+  v_user_a uuid; v_user_b uuid; v_user_c uuid; v_stranger uuid;
+  v_reg_a  uuid; v_reg_b  uuid; v_reg_c  uuid;
+  v_pay    uuid;
+  v_res    jsonb;
+  v_gross  integer;
+  v_request uuid;
+  v_t_row  tournaments;
+  v_old_deadline timestamptz;
+  v_early  timestamptz := date_trunc('second', now()) + interval '5 days';
+  v_refund uuid;
+  v_seats  integer;
+  v_failed boolean;
+BEGIN
+  INSERT INTO organizations (name) VALUES ('RESCHEDULE ORG') RETURNING id INTO v_org;
+  INSERT INTO users (email, first_name, last_name) VALUES ('rs-admin@test.local','Ad','T') RETURNING id INTO v_admin;
+  INSERT INTO users (email, first_name, last_name) VALUES ('rs-a@test.local','Aina','T') RETURNING id INTO v_user_a;
+  INSERT INTO users (email, first_name, last_name) VALUES ('rs-b@test.local','Badrul','T') RETURNING id INTO v_user_b;
+  INSERT INTO users (email, first_name, last_name) VALUES ('rs-c@test.local','Chen','T') RETURNING id INTO v_user_c;
+  INSERT INTO users (email, first_name, last_name) VALUES ('rs-x@test.local','Xavier','T') RETURNING id INTO v_stranger;
+
+  INSERT INTO tournaments (
+    organization_id, name, venue_name, venue_state, venue_address,
+    start_date, end_date, registration_deadline,
+    format, time_control, entry_fees, max_participants, status
+  ) VALUES (
+    v_org, 'RESCHEDULE ME', 'Venue', 'Selangor', 'Address',
+    current_date + 30, current_date + 31, date_trunc('second', now()) + interval '20 days',
+    '{"type":"classical","rounds":9,"system":"swiss"}',
+    '{"base_minutes":90,"increment_seconds":30}',
+    jsonb_build_object(
+      'standard', jsonb_build_object('amount_cents', 10000),
+      'additional', jsonb_build_array(
+        jsonb_build_object('type', 'early_bird', 'amount_cents', 8000,
+          'valid_until', to_char(v_early AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"+00:00"')),
+        jsonb_build_object('type', 'age_based', 'amount_cents', 6000, 'age_max', 12)
+      )
+    ),
+    100, 'published'
+  ) RETURNING id INTO v_t;
+
+  INSERT INTO tournaments (
+    organization_id, name, venue_name, venue_state, venue_address,
+    start_date, end_date, registration_deadline,
+    format, time_control, entry_fees, max_participants, status
+  ) VALUES (
+    v_org, 'RESCHEDULE SOON', 'Venue', 'Selangor', 'Address',
+    current_date + 30, current_date + 30, date_trunc('second', now()) + interval '20 days',
+    '{"type":"classical","rounds":9,"system":"swiss"}',
+    '{"base_minutes":90,"increment_seconds":30}',
+    '{"standard": {"amount_cents": 10000}}',
+    100, 'published'
+  ) RETURNING id INTO v_soon;
+
+  -- A and B paid; C is still mid-checkout.
+  v_res := create_registration_with_payment(v_user_a, v_t, 'standard', 10000);
+  v_reg_a := (v_res->>'registration_id')::uuid;
+  v_pay := (v_res->>'payment_id')::uuid;
+  SELECT gross_amount_cents INTO v_gross FROM payments WHERE id = v_pay;
+  PERFORM settle_registration_payment(v_pay, true, v_gross, 'fpx_b2c');
+  UPDATE checkout_attempts SET chip_purchase_id = 'rs-purchase-a'
+    WHERE id = (SELECT checkout_attempt_id FROM payments WHERE id = v_pay);
+
+  v_res := create_registration_with_payment(v_user_b, v_t, 'standard', 10000);
+  v_reg_b := (v_res->>'registration_id')::uuid;
+  v_pay := (v_res->>'payment_id')::uuid;
+  PERFORM settle_registration_payment(v_pay, true, v_gross, 'visa');
+  UPDATE checkout_attempts SET chip_purchase_id = 'rs-purchase-b'
+    WHERE id = (SELECT checkout_attempt_id FROM payments WHERE id = v_pay);
+
+  v_res := create_registration_with_payment(v_user_c, v_t, 'standard', 10000);
+  v_reg_c := (v_res->>'registration_id')::uuid;
+
+  v_res := create_registration_with_payment(v_user_a, v_soon, 'standard', 10000);
+  v_pay := (v_res->>'payment_id')::uuid;
+  PERFORM settle_registration_payment(v_pay, true, v_gross, 'visa');
+
+  -- ===== R1: a paid tournament's dates can't be edited ======================
+  v_failed := false;
+  BEGIN
+    UPDATE tournaments SET start_date = start_date + 7, end_date = end_date + 7 WHERE id = v_t;
+  EXCEPTION WHEN SQLSTATE 'P0001' THEN
+    v_failed := true;
+  END;
+  IF NOT v_failed THEN
+    RAISE EXCEPTION 'R1 FAIL: a paid tournament''s dates were edited directly';
+  END IF;
+  RAISE NOTICE 'R1 PASS — dates stay locked to a plain edit after the first payment';
+
+  -- ===== R2: the bypass lets through only the dates and fee validity ========
+  PERFORM set_config('app.reschedule_tournament_id', v_t::text, true);
+  v_failed := false;
+  BEGIN
+    UPDATE tournaments
+      SET entry_fees = jsonb_set(entry_fees, '{standard,amount_cents}', '1')
+      WHERE id = v_t;
+  EXCEPTION WHEN SQLSTATE 'P0001' THEN
+    v_failed := true;
+  END;
+  IF NOT v_failed THEN
+    RAISE EXCEPTION 'R2 FAIL: the reschedule bypass let a fee amount change';
+  END IF;
+  v_failed := false;
+  BEGIN
+    UPDATE tournaments SET format = '{"type":"rapid","rounds":7,"system":"swiss"}' WHERE id = v_t;
+  EXCEPTION WHEN SQLSTATE 'P0001' THEN
+    v_failed := true;
+  END;
+  IF NOT v_failed THEN
+    RAISE EXCEPTION 'R2 FAIL: the reschedule bypass let the format change';
+  END IF;
+  PERFORM set_config('app.reschedule_tournament_id', '', true);
+  RAISE NOTICE 'R2 PASS — the bypass covers the dates and fee validity only';
+
+  -- ===== R3: a request that no longer applies is refused ====================
+  INSERT INTO tournament_reschedule_requests
+    (tournament_id, requested_by, reason, old_start_date, old_end_date, new_start_date, new_end_date)
+    VALUES (v_t, v_user_a, 'Too far', current_date + 30, current_date + 31,
+            (current_date + 30 + interval '6 months')::date + 1, (current_date + 30 + interval '6 months')::date + 2)
+    RETURNING id INTO v_request;
+  v_failed := false;
+  BEGIN
+    PERFORM review_tournament_reschedule(v_request, v_admin, 'approve', NULL);
+  EXCEPTION WHEN SQLSTATE 'P0001' THEN
+    IF SQLERRM <> 'RESCHEDULE_NOT_ALLOWED: new_start_too_late' THEN
+      RAISE EXCEPTION 'R3 FAIL: too-late start refused with %', SQLERRM;
+    END IF;
+    v_failed := true;
+  END;
+  IF NOT v_failed THEN
+    RAISE EXCEPTION 'R3 FAIL: a start more than 6 months later was approved';
+  END IF;
+
+  BEGIN
+    INSERT INTO tournament_reschedule_requests
+      (tournament_id, requested_by, reason, old_start_date, old_end_date, new_start_date, new_end_date)
+      VALUES (v_t, v_user_a, 'Duplicate', current_date + 30, current_date + 31, current_date + 40, current_date + 41);
+    RAISE EXCEPTION 'R3 FAIL: a second pending request was accepted';
+  EXCEPTION WHEN unique_violation THEN
+    NULL;
+  END;
+
+  UPDATE tournament_reschedule_requests
+    SET new_start_date = current_date - 1, new_end_date = current_date
+    WHERE id = v_request;
+  v_failed := false;
+  BEGIN
+    PERFORM review_tournament_reschedule(v_request, v_admin, 'approve', NULL);
+  EXCEPTION WHEN SQLSTATE 'P0001' THEN
+    IF SQLERRM <> 'RESCHEDULE_NOT_ALLOWED: new_start_not_future' THEN
+      RAISE EXCEPTION 'R3 FAIL: past start refused with %', SQLERRM;
+    END IF;
+    v_failed := true;
+  END;
+  IF NOT v_failed THEN
+    RAISE EXCEPTION 'R3 FAIL: a start in the past was approved';
+  END IF;
+
+  UPDATE tournament_reschedule_requests
+    SET old_start_date = current_date + 29, new_start_date = current_date + 44, new_end_date = current_date + 45
+    WHERE id = v_request;
+  v_failed := false;
+  BEGIN
+    PERFORM review_tournament_reschedule(v_request, v_admin, 'approve', NULL);
+  EXCEPTION WHEN SQLSTATE 'P0001' THEN
+    IF SQLERRM <> 'RESCHEDULE_NOT_ALLOWED: dates_changed' THEN
+      RAISE EXCEPTION 'R3 FAIL: stale request refused with %', SQLERRM;
+    END IF;
+    v_failed := true;
+  END;
+  IF NOT v_failed THEN
+    RAISE EXCEPTION 'R3 FAIL: a request filed against other dates was approved';
+  END IF;
+  RAISE NOTICE 'R3 PASS — too late, in the past, stale and duplicate requests are refused';
+
+  -- ===== R4: reject records the reason and moves nothing ====================
+  BEGIN
+    PERFORM review_tournament_reschedule(v_request, v_admin, 'reject', '  ');
+    RAISE EXCEPTION 'R4 FAIL: a blank rejection reason was accepted';
+  EXCEPTION WHEN SQLSTATE '22023' THEN
+    NULL;
+  END;
+  PERFORM review_tournament_reschedule(v_request, v_admin, 'reject', 'Pick a closer date');
+  IF (SELECT status FROM tournament_reschedule_requests WHERE id = v_request) <> 'rejected'
+     OR (SELECT rejection_reason FROM tournament_reschedule_requests WHERE id = v_request) <> 'Pick a closer date'
+     OR (SELECT start_date FROM tournaments WHERE id = v_t) <> current_date + 30 THEN
+    RAISE EXCEPTION 'R4 FAIL: reject did not record the reason, or moved the tournament';
+  END IF;
+  BEGIN
+    PERFORM review_tournament_reschedule(v_request, v_admin, 'approve', NULL);
+    RAISE EXCEPTION 'R4 FAIL: a reviewed request was reviewed again';
+  EXCEPTION WHEN SQLSTATE 'P0001' THEN
+    IF SQLERRM NOT LIKE '%already reviewed' THEN RAISE; END IF;
+  END;
+  RAISE NOTICE 'R4 PASS — reject keeps the dates and closes the request';
+
+  -- ===== R5: approve moves everything by the start date's shift =============
+  SELECT registration_deadline INTO v_old_deadline FROM tournaments WHERE id = v_t;
+  INSERT INTO tournament_reschedule_requests
+    (tournament_id, requested_by, reason, old_start_date, old_end_date, new_start_date, new_end_date)
+    VALUES (v_t, v_user_a, 'Venue flooded', current_date + 30, current_date + 31, current_date + 44, current_date + 46)
+    RETURNING id INTO v_request;
+
+  IF tournament_payout_block_reason(v_t) IS DISTINCT FROM 'reschedule_pending' THEN
+    RAISE EXCEPTION 'R5 FAIL: a pending request did not block payouts (got %)', tournament_payout_block_reason(v_t);
+  END IF;
+
+  v_res := review_tournament_reschedule(v_request, v_admin, 'approve', NULL);
+  SELECT * INTO v_t_row FROM tournaments WHERE id = v_t;
+
+  IF v_t_row.start_date <> current_date + 44 OR v_t_row.end_date <> current_date + 46 THEN
+    RAISE EXCEPTION 'R5 FAIL: dates are % – %', v_t_row.start_date, v_t_row.end_date;
+  END IF;
+  IF v_t_row.registration_deadline <> v_old_deadline + interval '14 days' THEN
+    RAISE EXCEPTION 'R5 FAIL: deadline % did not move 14 days from %', v_t_row.registration_deadline, v_old_deadline;
+  END IF;
+  IF (v_t_row.entry_fees #>> '{additional,0,valid_until}')::timestamptz <> v_early + interval '14 days' THEN
+    RAISE EXCEPTION 'R5 FAIL: early bird valid_until is %', v_t_row.entry_fees #>> '{additional,0,valid_until}';
+  END IF;
+  IF v_t_row.entry_fees -> 'additional' -> 1 <> '{"type":"age_based","amount_cents":6000,"age_max":12}'::jsonb
+     OR (v_t_row.entry_fees #>> '{standard,amount_cents}')::integer <> 10000 THEN
+    RAISE EXCEPTION 'R5 FAIL: fees other than valid_until changed: %', v_t_row.entry_fees;
+  END IF;
+  IF (v_res->>'choice_deadline')::timestamptz <> now() + interval '7 days' THEN
+    RAISE EXCEPTION 'R5 FAIL: choice deadline is %', v_res->>'choice_deadline';
+  END IF;
+  IF (SELECT array_agg(registration_id ORDER BY registration_id) FROM tournament_reschedule_choices WHERE request_id = v_request)
+     IS DISTINCT FROM (SELECT array_agg(id ORDER BY id) FROM registrations WHERE id IN (v_reg_a, v_reg_b)) THEN
+    RAISE EXCEPTION 'R5 FAIL: choices should open for A and B only';
+  END IF;
+  IF tournament_payout_block_reason(v_t) IS DISTINCT FROM 'reschedule_pending' THEN
+    RAISE EXCEPTION 'R5 FAIL: an open choice did not block payouts';
+  END IF;
+  IF COALESCE(current_setting('app.reschedule_tournament_id', true), '') <> '' THEN
+    RAISE EXCEPTION 'R5 FAIL: the bypass was left set after approval';
+  END IF;
+  v_failed := false;
+  BEGIN
+    UPDATE tournaments SET start_date = start_date + 1, end_date = end_date + 1 WHERE id = v_t;
+  EXCEPTION WHEN SQLSTATE 'P0001' THEN
+    v_failed := true;
+  END;
+  IF NOT v_failed THEN
+    RAISE EXCEPTION 'R5 FAIL: dates were editable after the reschedule';
+  END IF;
+  RAISE NOTICE 'R5 PASS — approval moves dates, deadline and fee validity, and opens choices';
+
+  -- ===== R6: a near new start caps the choice deadline ======================
+  INSERT INTO tournament_reschedule_requests
+    (tournament_id, requested_by, reason, old_start_date, old_end_date, new_start_date, new_end_date)
+    VALUES (v_soon, v_user_a, 'Earlier hall', current_date + 30, current_date + 30, current_date + 3, current_date + 3)
+    RETURNING id INTO v_request;
+  v_res := review_tournament_reschedule(v_request, v_admin, 'approve', NULL);
+  IF (v_res->>'choice_deadline')::timestamptz <> ((current_date + 3)::timestamp AT TIME ZONE 'Asia/Kuala_Lumpur') THEN
+    RAISE EXCEPTION 'R6 FAIL: choice deadline % should be the new start', v_res->>'choice_deadline';
+  END IF;
+  IF (SELECT registration_deadline FROM tournaments WHERE id = v_soon) > (current_date + 3)::timestamptz THEN
+    RAISE EXCEPTION 'R6 FAIL: the deadline is after the new start';
+  END IF;
+  RAISE NOTICE 'R6 PASS — the choice closes at the new start when that is sooner';
+
+  -- ===== R7: keep, then refund ==============================================
+  BEGIN
+    PERFORM choose_reschedule_option(v_reg_a, v_stranger, 'refund');
+    RAISE EXCEPTION 'R7 FAIL: a stranger chose for A';
+  EXCEPTION WHEN SQLSTATE 'P0001' THEN
+    IF SQLERRM <> 'RESCHEDULE_CHOICE_FORBIDDEN' THEN RAISE; END IF;
+  END;
+
+  v_res := choose_reschedule_option(v_reg_a, v_user_a, 'keep');
+  IF (SELECT choice FROM tournament_reschedule_choices WHERE registration_id = v_reg_a) <> 'keep'
+     OR (SELECT status FROM registrations WHERE id = v_reg_a) <> 'confirmed' THEN
+    RAISE EXCEPTION 'R7 FAIL: keep was not recorded, or changed the registration';
+  END IF;
+
+  v_seats := count_taken_seats(v_t);
+  v_res := choose_reschedule_option(v_reg_a, v_user_a, 'refund');
+  v_refund := (v_res->>'refund_id')::uuid;
+  IF v_refund IS NULL
+     OR (SELECT refund_amount_cents FROM refunds WHERE id = v_refund) <> v_gross
+     OR (SELECT reason FROM refunds WHERE id = v_refund) <> 'tournament_rescheduled'
+     OR (SELECT status FROM refunds WHERE id = v_refund) <> 'pending' THEN
+    RAISE EXCEPTION 'R7 FAIL: the refund was not queued in full';
+  END IF;
+  IF (SELECT status FROM registrations WHERE id = v_reg_a) <> 'withdrawn'
+     OR (SELECT cancelled_at FROM registrations WHERE id = v_reg_a) IS NULL THEN
+    RAISE EXCEPTION 'R7 FAIL: A was not withdrawn';
+  END IF;
+  IF count_taken_seats(v_t) <> v_seats - 1 THEN
+    RAISE EXCEPTION 'R7 FAIL: the seat was not freed (% then %)', v_seats, count_taken_seats(v_t);
+  END IF;
+  BEGIN
+    PERFORM choose_reschedule_option(v_reg_a, v_user_a, 'keep');
+    RAISE EXCEPTION 'R7 FAIL: a refunded player changed their choice';
+  EXCEPTION WHEN SQLSTATE 'P0001' THEN
+    IF SQLERRM <> 'RESCHEDULE_CHOICE_CLOSED: already_refunded' THEN RAISE; END IF;
+  END;
+  BEGIN
+    PERFORM choose_reschedule_option(v_reg_c, v_user_c, 'refund');
+    RAISE EXCEPTION 'R7 FAIL: an unpaid registration was given a choice';
+  EXCEPTION WHEN SQLSTATE 'P0002' THEN
+    NULL;
+  END;
+  BEGIN
+    UPDATE registrations SET status = 'pending_payment', cancelled_at = NULL WHERE id = v_reg_a;
+    RAISE EXCEPTION 'R7 FAIL: a withdrawn registration was revived';
+  EXCEPTION WHEN SQLSTATE 'P0001' THEN
+    IF SQLERRM NOT LIKE 'ALREADY_REGISTERED:%' THEN RAISE; END IF;
+  END;
+  RAISE NOTICE 'R7 PASS — keep can become refund, and a refund withdraws the player for good';
+
+  -- ===== R8: the sweep fires it on a live tournament ========================
+  IF EXISTS (SELECT 1 FROM list_unfired_cancellation_refunds(interval '1 minute', 100) WHERE refund_id = v_refund) THEN
+    RAISE EXCEPTION 'R8 FAIL: a refund inside the grace period was listed';
+  END IF;
+  UPDATE refunds SET requested_at = now() - interval '5 minutes' WHERE id = v_refund;
+  IF NOT EXISTS (SELECT 1 FROM list_unfired_cancellation_refunds(interval '1 minute', 100) WHERE refund_id = v_refund) THEN
+    RAISE EXCEPTION 'R8 FAIL: the reschedule refund is not on the sweep''s list';
+  END IF;
+  RAISE NOTICE 'R8 PASS — the refund sweep fires a reschedule refund';
+
+  -- ===== R9: after the deadline nothing can be chosen =======================
+  UPDATE tournament_reschedule_requests SET choice_deadline = now() - interval '1 second'
+    WHERE tournament_id = v_t AND status = 'approved';
+  BEGIN
+    PERFORM choose_reschedule_option(v_reg_b, v_user_b, 'refund');
+    RAISE EXCEPTION 'R9 FAIL: a choice was taken after the deadline';
+  EXCEPTION WHEN SQLSTATE 'P0001' THEN
+    IF SQLERRM <> 'RESCHEDULE_CHOICE_CLOSED: deadline_passed' THEN RAISE; END IF;
+  END;
+  IF (SELECT status FROM registrations WHERE id = v_reg_b) <> 'confirmed' THEN
+    RAISE EXCEPTION 'R9 FAIL: B, who never answered, lost their place';
+  END IF;
+  IF tournament_payout_block_reason(v_t) IS DISTINCT FROM 'refund_pending' THEN
+    RAISE EXCEPTION 'R9 FAIL: block reason after the deadline is %', tournament_payout_block_reason(v_t);
+  END IF;
+  RAISE NOTICE 'R9 PASS — no answer by the deadline keeps the place';
+
+  RAISE NOTICE 'ALL SCENARIOS PASSED';
+END $$;
+
+ROLLBACK;
