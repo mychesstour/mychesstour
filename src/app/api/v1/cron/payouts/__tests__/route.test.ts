@@ -78,6 +78,10 @@ vi.mock("@/services/payouts/bank-account", () => ({
 const { mockFundingSweep } = vi.hoisted(() => ({ mockFundingSweep: vi.fn() }));
 const { mockWinnerReminders } = vi.hoisted(() => ({ mockWinnerReminders: vi.fn() }));
 const { mockForfeitPrizes } = vi.hoisted(() => ({ mockForfeitPrizes: vi.fn() }));
+const { mockQueueReturns } = vi.hoisted(() => ({ mockQueueReturns: vi.fn() }));
+vi.mock("@/services/prizes/returns", () => ({
+  queuePrizePoolReturns: mockQueueReturns,
+}));
 vi.mock("@/services/prizes/winner-reminders", () => ({
   sendWinnerReminders: mockWinnerReminders,
 }));
@@ -174,6 +178,7 @@ describe("POST /api/v1/cron/payouts", () => {
     mockRetryPrizes.mockResolvedValue({ checked: 0, ...ZERO });
     mockForfeitPrizes.mockResolvedValue({ forfeited: 0, tournaments: 0 });
     mockFundingSweep.mockResolvedValue({ tournaments: 0, linked: 0, unlinked: 0, released: 0 });
+    mockQueueReturns.mockResolvedValue({ tournaments: 0, queued: 0, totalCents: 0, failed: 0 });
     mockWinnerReminders.mockResolvedValue({ reminders: 0, emailed: 0, failed: 0 });
     vi.spyOn(console, "info").mockImplementation(() => {});
     vi.spyOn(console, "warn").mockImplementation(() => {});
@@ -574,6 +579,37 @@ describe("POST /api/v1/cron/payouts", () => {
       released: 1,
     });
     expect(order).toEqual(["retry-prizes", "funding"]);
+  });
+
+  it("queues prize pool returns after the funding sweep, and reports it", async () => {
+    const order: string[] = [];
+    mockFundingSweep.mockImplementation(async () => {
+      order.push("funding");
+      return { tournaments: 0, linked: 0, unlinked: 0, released: 0 };
+    });
+    mockQueueReturns.mockImplementation(async () => {
+      order.push("returns");
+      return { tournaments: 1, queued: 2, totalCents: 5000, failed: 0 };
+    });
+    setRpcs([]);
+
+    const res = await authed();
+    expect(res.status).toBe(200);
+    expect((await res.json()).data.prizeReturns).toEqual({
+      tournaments: 1,
+      queued: 2,
+      totalCents: 5000,
+      failed: 0,
+    });
+    expect(order).toEqual(["funding", "returns"]);
+  });
+
+  it("500s when the prize return pass can't load its work", async () => {
+    mockQueueReturns.mockRejectedValue(new Error("failed to list prize pools to return"));
+    setRpcs([]);
+    const res = await authed();
+    expect(res.status).toBe(500);
+    expect((await res.json()).data.prizeReturns).toBeNull();
   });
 
   it("500s when the funding pass can't load its work", async () => {

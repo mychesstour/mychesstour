@@ -28,6 +28,10 @@ import {
   type WinnerReminderStats,
   sendWinnerReminders,
 } from "@/services/prizes/winner-reminders";
+import {
+  type PrizeReturnQueueStats,
+  queuePrizePoolReturns,
+} from "@/services/prizes/returns";
 import { withAuditContext } from "@/services/supabase/audit-context";
 
 // Session-less background job (mirrors the CHIP webhook and the FIDE cron): uses
@@ -47,6 +51,7 @@ interface RunStats {
   forfeitedPrizes: ForfeitStats | null;
   retriedPrizes: PassStats | null;
   prizeFunding: FundingSweepStats | null;
+  prizeReturns: PrizeReturnQueueStats | null;
   winnerReminders: WinnerReminderStats | null;
 }
 
@@ -117,6 +122,7 @@ async function handlePost(request: NextRequest): Promise<NextResponse> {
     // Sponsors of pools still being collected: re-ask after a failed payment,
     // and retry any payment link CHIP refused at publish.
     prizeFunding: await runPass("prize funding", sweepPrizeFundingRequests),
+    prizeReturns: await runPass("prize return", queuePrizePoolReturns),
     winnerReminders: await runPass("winner reminder", sendWinnerReminders),
   };
 
@@ -131,6 +137,7 @@ async function handlePost(request: NextRequest): Promise<NextResponse> {
     !stats.forfeitedPrizes ||
     !stats.retriedPrizes ||
     !stats.prizeFunding ||
+    !stats.prizeReturns ||
     !stats.winnerReminders
   ) {
     return NextResponse.json(

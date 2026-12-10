@@ -1,5 +1,5 @@
 -- =============================================================================
--- Concurrency test for the 12-month prize cutoff (#668,
+-- Concurrency test for the prize claim cutoff (#668,
 -- 20261211090000_prize_claim_deadline.sql): the daily forfeit running while a
 -- winner's late bank-details save claims the same award for sending, in two
 -- real sessions.

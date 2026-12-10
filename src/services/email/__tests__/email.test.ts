@@ -34,6 +34,7 @@ import {
   sendPrizeAwardedEmail,
   sendPrizePaidEmail,
   sendPrizeFundingRequestEmail,
+  sendPrizeReturnedEmail,
   sendTournamentListedEmail,
   sendRefundOutcomeEmail,
   sendRegistrationConfirmationEmail,
@@ -684,7 +685,7 @@ describe("sendAdminPayoutAlertEmail", () => {
     });
     expect(sent().subject).toBe("Unclaimed prizes forfeited: KL Open");
     expect(sent().html).toContain("Unclaimed Prizes Forfeited|");
-    expect(sent().html).toContain("returned to the funders pro rata");
+    expect(sent().html).toContain("returns it to the funders, pro rata");
     expect(sent().html).toContain("/admin/prizes|View Prizes");
   });
 
@@ -1445,6 +1446,56 @@ describe("sendPrizeFundingRequestEmail", () => {
     await expect(sendPrizeFundingRequestEmail("pay@acme.test", base, "en")).rejects.toThrow(
       /rate limited/,
     );
+  });
+});
+
+describe("sendPrizeReturnedEmail", () => {
+  const base = {
+    funderName: "Acme <Sdn Bhd>",
+    organizerName: "KL Chess",
+    tournamentName: "Merdeka Open",
+    amountCents: 12000,
+    reason: "tournament_cancelled" as const,
+    paymentMethod: "FPX online banking",
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockLoadTemplate.mockReturnValue(
+      "{{funderName}}|{{reasonText}}|{{organizerName}}|{{tournamentName}}|{{amount}}|{{methodText}}",
+    );
+    mockSend.mockResolvedValue({ error: null });
+  });
+
+  it("says why the money came back, how much and where it went", async () => {
+    await sendPrizeReturnedEmail("pay@acme.test", base, "en");
+    const sent = mockSend.mock.calls[0][0];
+    expect(mockLoadTemplate).toHaveBeenCalledWith("prize-pool-returned.html", "en");
+    expect(sent.to).toBe("pay@acme.test");
+    expect(sent.subject).toBe("Prize fund returned: Merdeka Open");
+    const [funder, reason, organizer, tournament, amount, method] = sent.html.split("|");
+    expect(funder).toBe("Acme &lt;Sdn Bhd&gt;");
+    expect(reason).toContain("Merdeka Open has been cancelled");
+    expect(organizer).toBe("KL Chess");
+    expect(tournament).toBe("Merdeka Open");
+    expect(amount).toBe("RM 120.00");
+    expect(method).toContain("FPX online banking");
+  });
+
+  it("explains a share of unawarded money in Malay too", async () => {
+    await sendPrizeReturnedEmail("pay@acme.test", { ...base, reason: "not_awarded" }, "ms");
+    expect(mockLoadTemplate).toHaveBeenCalledWith("prize-pool-returned.html", "ms");
+    expect(mockSend.mock.calls[0][0].html).not.toContain("not_awarded");
+  });
+
+  it("names no payment method for a return recorded by hand", async () => {
+    await sendPrizeReturnedEmail("pay@acme.test", { ...base, paymentMethod: null }, "en");
+    expect(mockSend.mock.calls[0][0].html).not.toContain("FPX");
+  });
+
+  it("throws when the email can't be sent", async () => {
+    mockSend.mockResolvedValue({ error: { message: "rate limited" } });
+    await expect(sendPrizeReturnedEmail("pay@acme.test", base, "en")).rejects.toThrow(/rate limited/);
   });
 });
 

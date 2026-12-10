@@ -1,8 +1,9 @@
 -- =============================================================================
--- The 12-month cutoff for unclaimed platform-distributed prizes (#668,
--- 20261211090000_prize_claim_deadline.sql):
---   * prize_claim_deadline: twelve calendar months after the tournament ends,
---     in the venue's timezone
+-- The claim cutoff for unclaimed platform-distributed prizes (#668,
+-- 20261211090000_prize_claim_deadline.sql; three months since
+-- 20261212090200_three_month_prize_claim.sql):
+--   * prize_claim_deadline: the midnight after the same calendar date three
+--     months after end_date, in the venue's timezone, month ends included
 --   * enter_prize_award and review_prize_award (approve) refuse after it
 --   * claim_prize_award_send refuses after it, whatever the bank account
 --   * forfeit_expired_prize_awards forfeits only approved, unclaimed awards
@@ -19,7 +20,7 @@
 -- "ALL SCENARIOS PASSED" via NOTICE.
 --
 -- Fixtures: an "old" tournament that ended on 2025-02-28 in Kuala Lumpur
--- (deadline 2026-03-01 00:00 +08, long past) and a "recent" one that ended
+-- (deadline 2025-05-29 00:00 +08, long past) and a "recent" one that ended
 -- two days ago. Both are platform-distributed with a funded RM500 pool:
 -- Open 1st RM300, Open 2nd RM150, Open 3rd RM50.
 -- =============================================================================
@@ -116,6 +117,7 @@ DECLARE
   v_pos       record;
   v_award     prize_awards;
   v_deadline  timestamptz;
+  v_month_end uuid;
 BEGIN
   INSERT INTO users (email, first_name, last_name) VALUES ('pcd-admin@test.local', 'A', 'T') RETURNING id INTO v_admin;
   WITH ins AS (
@@ -137,14 +139,22 @@ BEGIN
 
   -- ===== D1: the deadline ===================================================
   v_deadline := prize_claim_deadline(v_old);
-  IF v_deadline IS DISTINCT FROM '2026-03-01 00:00:00+08'::timestamptz THEN
-    RAISE EXCEPTION 'D1 FAIL: deadline for a tournament ending 2025-02-28 in KL is % (expected 2026-03-01 00:00 +08)', v_deadline;
+  IF v_deadline IS DISTINCT FROM '2025-05-29 00:00:00+08'::timestamptz THEN
+    RAISE EXCEPTION 'D1 FAIL: deadline for a tournament ending 2025-02-28 in KL is % (expected 2025-05-29 00:00 +08)', v_deadline;
   END IF;
   IF prize_claim_deadline(v_recent) IS DISTINCT FROM
-     (((current_date - 1)::timestamp + interval '12 months') AT TIME ZONE 'Asia/Kuala_Lumpur') THEN
+     ((((current_date - 2) + interval '3 months')::date + 1)::timestamp AT TIME ZONE 'Asia/Kuala_Lumpur') THEN
     RAISE EXCEPTION 'D1 FAIL: deadline for the recent tournament is %', prize_claim_deadline(v_recent);
   END IF;
-  RAISE NOTICE 'D1 PASS — the deadline is twelve calendar months after the last day of play, venue time';
+  v_month_end := pg_temp.make_tournament(v_org, 'PCD JAN', '2025-01-29', '2025-01-30');
+  IF prize_claim_deadline(v_month_end) IS DISTINCT FROM '2025-05-01 00:00:00+08'::timestamptz THEN
+    RAISE EXCEPTION 'D1 FAIL: a tournament ending 30 January is claimable through 30 April, got %', prize_claim_deadline(v_month_end);
+  END IF;
+  v_month_end := pg_temp.make_tournament(v_org, 'PCD NOV', '2025-11-29', '2025-11-30');
+  IF prize_claim_deadline(v_month_end) IS DISTINCT FROM '2026-03-01 00:00:00+08'::timestamptz THEN
+    RAISE EXCEPTION 'D1 FAIL: a tournament ending 30 November is claimable through the end of February, got %', prize_claim_deadline(v_month_end);
+  END IF;
+  RAISE NOTICE 'D1 PASS — claimable through the same date three months after end_date, venue time';
 
   -- ===== D2: no new award after the deadline =================================
   v_err := pg_temp.error_of(format(

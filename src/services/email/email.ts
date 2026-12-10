@@ -492,6 +492,49 @@ export async function sendPrizeFundingRequestEmail(
   }
 }
 
+export async function sendPrizeReturnedEmail(
+  email: string,
+  params: {
+    funderName: string;
+    organizerName: string;
+    tournamentName: string;
+    amountCents: number;
+    reason: "tournament_cancelled" | "not_awarded";
+    paymentMethod: string | null;
+  },
+  locale: Locale,
+) {
+  const t = emailCopy(locale);
+  const siteUrl = pageUrl("/", locale);
+  const reasonText = t("prizeReturned.reason", {
+    reason: params.reason,
+    tournament: params.tournamentName,
+  });
+  const methodText = params.paymentMethod
+    ? t("prizeReturned.method", { method: params.paymentMethod })
+    : t("prizeReturned.manual");
+
+  const html = loadTemplate("prize-pool-returned.html", locale)
+    .replace(/\{\{funderName\}\}/g, escapeHtml(params.funderName))
+    .replace(/\{\{reasonText\}\}/g, escapeHtml(reasonText))
+    .replace(/\{\{organizerName\}\}/g, escapeHtml(params.organizerName))
+    .replace(/\{\{tournamentName\}\}/g, escapeHtml(params.tournamentName))
+    .replace(/\{\{amount\}\}/g, formatRinggit(params.amountCents, locale))
+    .replace(/\{\{methodText\}\}/g, escapeHtml(methodText))
+    .replace(/\{\{siteUrl\}\}/g, siteUrl);
+
+  const { error } = await deliverEmail({
+    to: email,
+    subject: t("prizeReturned.subject", { tournament: params.tournamentName }),
+    html,
+  });
+
+  if (error) {
+    console.error("Failed to send prize returned email:", error);
+    throw new Error(`Failed to send prize returned email: ${error.message}`);
+  }
+}
+
 export async function sendTournamentListedEmail(
   email: string,
   params: {
@@ -654,7 +697,8 @@ export type AdminPayoutAlert =
   | "early_request"
   | "awaiting_budget"
   | "prize_review"
-  | "prizes_forfeited";
+  | "prizes_forfeited"
+  | "prize_return_failed";
 
 const ADMIN_ALERTS: Record<
   AdminPayoutAlert,
@@ -683,9 +727,16 @@ const ADMIN_ALERTS: Record<
   prizes_forfeited: {
     headline: "Unclaimed Prizes Forfeited",
     intro:
-      "Prize money MY Chess Tour was holding for winners went unclaimed for twelve months after the tournament ended, so it has been forfeited. It is now residual in the tournament's prize pool, to be returned to the funders pro rata to what each paid in, less transfer costs, once every award for the tournament is settled.",
+      "Prize money MY Chess Tour was holding for winners went unclaimed for three months after the tournament ended, so it has been forfeited. The daily run returns it to the funders, pro rata to what each paid in. Returns that CHIP can't make are listed on the Prize returns page.",
     subject: "Unclaimed prizes forfeited",
     ctaLabel: "View Prizes",
+  },
+  prize_return_failed: {
+    headline: "Prize Fund Return Failed",
+    intro:
+      "CHIP couldn't refund a funder's share of a prize pool. The money is still owed to them. Retry the return, or return it another way and record it.",
+    subject: "Prize fund return failed",
+    ctaLabel: "View Prize Returns",
   },
 };
 

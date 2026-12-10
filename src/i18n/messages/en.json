@@ -2161,7 +2161,7 @@
     "awardNotPlatform": "This tournament's winners are paid by the organizer, not through MY Chess Tour.",
     "awardPoolNotFunded": "The prize pool isn't fully funded yet.",
     "awardWinnerMissing": "The winner's account no longer exists.",
-    "awardClaimDeadlinePassed": "The 12 months to claim this prize after the tournament ended have passed.",
+    "awardClaimDeadlinePassed": "The 3 months to claim this prize after the tournament ended have passed.",
     "awardNotAllowed": "This prize award isn't allowed now.",
     "awardExceedsPrizeLeft": "Only {amount} of this prize is left to award.",
     "awardExceedsPrize": "That is more than this prize is worth.",
@@ -2233,6 +2233,12 @@
     },
     "prizeFundingRequest": {
       "subject": "Prize fund payment for {tournament}"
+    },
+    "prizeReturned": {
+      "subject": "Prize fund returned: {tournament}",
+      "reason": "{reason, select, tournament_cancelled {{tournament} has been cancelled, so MY Chess Tour is returning the prize money you paid in.} other {Part of the prize fund you paid into for {tournament} was not awarded, so MY Chess Tour is returning your share of it, in proportion to what you paid in.}}",
+      "method": "It goes back to the {method} you paid with. Depending on your bank or card issuer, it can take 5 to 14 working days to show.",
+      "manual": "We returned it to you directly, as CHIP could no longer refund your original payment."
     },
     "tournamentListed": {
       "subject": "{tournament} is now open for registration"

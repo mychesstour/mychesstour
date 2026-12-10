@@ -25,6 +25,10 @@ import {
   settlePrizeFunding,
 } from "@/services/prizes/funding";
 import { onTournamentListed } from "@/services/prizes/funding-requests";
+import {
+  findPrizeReturnForPurchase,
+  settlePrizeReturn,
+} from "@/services/prizes/returns";
 import { revalidateTag } from "next/cache";
 import { NextRequest, NextResponse } from "next/server";
 import crypto from "node:crypto";
@@ -100,6 +104,21 @@ async function handleRefundEvent(
     return ack();
   }
 
+  const prizeReturn = await findPrizeReturnForPurchase(
+    originalPurchaseId,
+    paid ? (payload.id ?? null) : null,
+    paid ? (payload.payment?.amount ?? null) : null,
+  );
+  if ("error" in prizeReturn) {
+    return internalErrorResponse(
+      `CHIP webhook: failed to look up a prize return for refunded purchase ${originalPurchaseId}; asking CHIP to redeliver`,
+      prizeReturn.error,
+    );
+  }
+  if (prizeReturn.isPrizeFunding) {
+    return handlePrizeReturnEvent(payload, originalPurchaseId, prizeReturn.returnId, paid);
+  }
+
   const match = await findRefundForPurchase(
     originalPurchaseId,
     paid ? (payload.id ?? null) : null,
@@ -153,6 +172,41 @@ async function handleRefundEvent(
     notifyRefundSettlement(refund.id, settled as SettleRefundResult | null),
   );
 
+  return ack();
+}
+
+async function handlePrizeReturnEvent(
+  payload: ChipCallbackPayload,
+  originalPurchaseId: string,
+  returnId: string | null,
+  paid: boolean,
+): Promise<NextResponse> {
+  if (!returnId) {
+    console.warn("CHIP webhook: refund event on a prize funding purchase, no matching prize return", {
+      originalPurchaseId,
+      event: payload.event_type,
+    });
+    return ack();
+  }
+  const settled = await settlePrizeReturn(
+    returnId,
+    paid ? (payload.id ?? null) : null,
+    paid,
+    payload.transaction_data?.payment_method ?? null,
+  );
+  if ("error" in settled) {
+    return internalErrorResponse(
+      `CHIP webhook: settle_prize_return failed for return ${returnId} (${paid ? "refunded" : "failed"}); asking CHIP to redeliver`,
+      settled.error,
+    );
+  }
+  if (!paid) {
+    console.error("CHIP webhook: prize return failed", {
+      returnId,
+      originalPurchaseId,
+      event: payload.event_type,
+    });
+  }
   return ack();
 }
 

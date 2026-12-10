@@ -8,7 +8,7 @@ describe("describePrizeAwardRefusal", () => {
     ["PRIZE_AWARD_NOT_ALLOWED: tournament_not_finished", "Winners can be entered from the last day of play."],
     [
       "PRIZE_AWARD_NOT_ALLOWED: claim_deadline_passed",
-      "The 12 months to claim this prize after the tournament ended have passed.",
+      "The 3 months to claim this prize after the tournament ended have passed.",
     ],
     ["PRIZE_AWARD_NOT_ALLOWED: something_new", "This prize award isn't allowed now."],
     [

@@ -16,6 +16,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { internalErrorResponse } from "@/lib/http/internal-error";
 import { afterResponse } from "@/lib/http/after-response";
 import { syncPrizeFundingRequests } from "@/services/prizes/funding-requests";
+import { queuePrizePoolReturn } from "@/services/prizes/returns";
 import { withAuditContext } from "@/services/supabase/audit-context";
 import {
   addRecipient,
@@ -379,13 +380,20 @@ async function handlePatch(
     if (t?.slug) revalidateTag(tournamentTag(t.slug), PURGE_PROFILE);
 
     // A platform-distributed pool stops collecting: every open sponsor link is
-    // withdrawn (and its CHIP purchase cancelled). Money already paid in is
-    // returned to the funders by the residual-funds step (docs/wiki/prize-flow.md).
+    // withdrawn (and its CHIP purchase cancelled), and money already paid in is
+    // queued to go back to the funders (docs/wiki/prize-flow.md).
     const funding = await syncPrizeFundingRequests(tournamentId, null);
     if (funding.error) {
       console.error(
         `Cancellation of tournament ${tournamentId}: failed to withdraw its prize-funding requests`,
         funding.error.message,
+      );
+    }
+    const returned = await queuePrizePoolReturn(tournamentId);
+    if ("error" in returned) {
+      console.error(
+        `Cancellation of tournament ${tournamentId}: failed to queue the prize pool return; the daily run retries it`,
+        returned.error.message,
       );
     }
 

@@ -128,7 +128,7 @@ export async function forfeitExpiredPrizeAwards(): Promise<ForfeitStats> {
   const forfeitedCents = new Map<string, number>();
   for (const row of rows) {
     console.warn(
-      `Prize award ${row.award_id}: forfeited, unclaimed twelve months after tournament ${row.tournament_id} ended`,
+      `Prize award ${row.award_id}: forfeited, unclaimed three months after tournament ${row.tournament_id} ended`,
     );
     forfeitedCents.set(
       row.tournament_id,
