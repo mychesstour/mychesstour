@@ -148,6 +148,12 @@ export default function WinnersPanel({
   const [actingId, setActingId] = useState<string | null>(null);
 
   const chosen = options.find((o) => o.key === chosenKey) ?? null;
+  const prizeHolders = new Set([
+    ...winners.map((w) => w.user_id),
+    ...awards
+      .filter((a) => a.approval !== "rejected" && a.status !== "failed")
+      .map((a) => a.user_id),
+  ]);
 
   function choosePrize(key: string) {
     setChosenKey(key);
@@ -297,8 +303,14 @@ export default function WinnersPanel({
             >
               <option value="">{t("winnerPlaceholder")}</option>
               {players.map((p) => (
-                <option key={p.user_id} value={p.user_id}>
-                  {p.name}
+                <option
+                  key={p.user_id}
+                  value={p.user_id}
+                  disabled={prizeHolders.has(p.user_id)}
+                >
+                  {prizeHolders.has(p.user_id)
+                    ? t("winnerTaken", { name: p.name })
+                    : p.name}
                 </option>
               ))}
             </select>
