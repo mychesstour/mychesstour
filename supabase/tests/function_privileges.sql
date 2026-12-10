@@ -99,6 +99,7 @@ DECLARE
     'claim_winner_reminders',
     'prize_returns_in_flight_cents',
     'prize_pool_returnable',
+    'prize_winner_entry_deadline',
     'queue_prize_pool_return',
     'list_prize_pool_return_candidates',
     'list_unfired_prize_returns',

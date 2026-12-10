@@ -1414,6 +1414,9 @@ isOneToOne: false
 "prize_returns_in_flight_cents":
 { Args: { "p_tournament_id": string }; Returns: number
                            },
+"prize_winner_entry_deadline":
+{ Args: { "p_tournament_id": string }; Returns: string
+                           },
 "prune_audit_logs":
 { Args: { "p_dry_run"?: boolean,"p_limit"?: number }; Returns: {
               "audited_table": string,"deleted": number,"eligible": number

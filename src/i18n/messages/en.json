@@ -2162,6 +2162,7 @@
     "awardPoolNotFunded": "The prize pool isn't fully funded yet.",
     "awardWinnerMissing": "The winner's account no longer exists.",
     "awardClaimDeadlinePassed": "The 12 months to claim this prize after the tournament ended have passed.",
+    "awardWinnerEntryClosed": "Winners can only be entered within 3 months of the tournament ending. Prize money not awarded goes back to the funders.",
     "awardNotAllowed": "This prize award isn't allowed now.",
     "awardExceedsPrizeLeft": "Only {amount} of this prize is left to award.",
     "awardExceedsPrize": "That is more than this prize is worth.",

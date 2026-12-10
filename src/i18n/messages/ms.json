@@ -2162,6 +2162,7 @@
     "awardPoolNotFunded": "Tabung hadiah belum dibiayai sepenuhnya.",
     "awardWinnerMissing": "Akaun pemenang tidak lagi wujud.",
     "awardClaimDeadlinePassed": "Tempoh 12 bulan untuk menuntut hadiah ini selepas kejohanan tamat telah berlalu.",
+    "awardWinnerEntryClosed": "Pemenang hanya boleh dimasukkan dalam tempoh 3 bulan selepas kejohanan tamat. Wang hadiah yang tidak diberikan dikembalikan kepada pembiaya.",
     "awardNotAllowed": "Anugerah hadiah ini tidak dibenarkan sekarang.",
     "awardExceedsPrizeLeft": "Hanya {amount} daripada hadiah ini yang tinggal untuk dianugerahkan.",
     "awardExceedsPrize": "Jumlah itu melebihi nilai hadiah ini.",
