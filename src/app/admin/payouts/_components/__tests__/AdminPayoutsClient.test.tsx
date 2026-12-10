@@ -72,6 +72,12 @@ describe("AdminPayoutsClient amount", () => {
     },
   );
 
+  it("says the rest of a partial payout is paid later", () => {
+    const { input } = renderClient();
+    fireEvent.change(input, { target: { value: "32.50" } });
+    expect(screen.getByText(/The rest is paid by the next daily run/)).toBeTruthy();
+  });
+
   it("pays the full amount when left blank", () => {
     const { payOut } = renderClient();
 

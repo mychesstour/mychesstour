@@ -158,11 +158,11 @@ async function handlePost(request: NextRequest): Promise<NextResponse> {
 
   if (!payoutId) {
     console.warn(
-      `Admin payouts: tournament ${tournament_id} already has a live automatic payout`,
+      `Admin payouts: tournament ${tournament_id} already has an automatic payout in progress`,
     );
     return errorResponse(
       "PAYOUT_EXISTS",
-      "This tournament already has an automatic payout",
+      "An automatic payout for this tournament is already being sent",
       409,
     );
   }
