@@ -28,7 +28,7 @@ old one `Superseded by NNNN`, and link both ways.
 | 0003 | [No database error text in responses](0003-no-database-error-text-in-responses.md)                     | Accepted           |
 | 0004 | [Spreadsheet exports are hand-written CSV and XLSX](0004-spreadsheet-exports.md)                       | Accepted           |
 | 0005 | [Browser API origin policy](0005-browser-api-origin-policy.md)                                         | Accepted           |
-| 0006 | [Rate limiting](0006-rate-limiting.md)                                                                 | Accepted           |
+| 0006 | [Rate limiting](0006-rate-limiting.md)                                                                 | Superseded in part |
 | 0007 | [Server components call their own build's API](0007-server-components-call-their-own-build.md)         | Accepted           |
 | 0008 | [Side effects run after the response](0008-side-effects-run-after-the-response.md)                     | Accepted           |
 | 0009 | [Refund states and stuck refunds](0009-refund-states.md)                                               | Accepted           |
@@ -57,3 +57,4 @@ old one `Superseded by NNNN`, and link both ways.
 | 0032 | [One checkout attempt per CHIP purchase](0032-one-checkout-attempt-per-chip-purchase.md)               | Accepted           |
 | 0033 | [Locale-prefixed routing with next-intl](0033-locale-prefixed-routing-with-next-intl.md)               | Accepted           |
 | 0034 | [Every published legal version stays readable](0034-every-published-legal-version-stays-readable.md)   | Accepted           |
+| 0035 | [Client IP comes from `cf-connecting-ip`](0035-client-ip-comes-from-cf-connecting-ip.md)               | Accepted           |

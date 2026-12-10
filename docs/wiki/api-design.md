@@ -249,7 +249,7 @@ The message is written for the user and the UI shows it as is.
 
 - **Exempt:** `/api/v1/webhooks/*` (CHIP) and `/api/v1/cron/*` (`CRON_SECRET`).
 - **Redis down:** requests go through and the failure is logged to Sentry, except `signup` and `feedback`, which fail closed with a 500.
-- **Client IP** comes only from `x-nf-client-connection-ip` (`src/lib/http/request-ip.ts`), a header Netlify set. Cloudflare doesn't send it, so **per-IP buckets are skipped on the Workers until #934** switches to `cf-connecting-ip`. `x-forwarded-for` is ignored outside development. Without the header, per-IP buckets are skipped, never shared.
+- **Client IP** comes only from `cf-connecting-ip` (`src/lib/http/request-ip.ts`), which Cloudflare sets on every request to the Worker and overwrites if the client sent it (ADR 0035). `x-forwarded-for` is ignored outside development. Without the header, per-IP buckets are skipped, never shared.
 - **No signed-out baseline:** server components fetch the app's own API from the server's address (e.g. the home page's tournament list), so an IP-keyed baseline would throttle every visitor together.
 - The per-email auth counters (login lockout, verify-code attempts, resend cooldown) use the same primitive, in `src/services/rate-limit/auth.ts`, but answer with their own UX rather than this 429.
 

@@ -70,7 +70,7 @@ Staging and production are two Cloudflare Workers, `staging` and `production`, c
 ### Local quirks
 
 - **CHIP webhooks can't reach localhost.** A local checkout still completes: the success and failure pages read the purchase from CHIP and settle it through the same database function the webhook uses.
-- **Per-IP rate limits are skipped.** The client IP is read only from `x-nf-client-connection-ip`, a Netlify header that neither `next dev` nor Cloudflare sends, so per-IP limits are skipped locally and, until #934, on the Workers too. Per-user limits still apply.
+- **Per-IP rate limits share one bucket.** The client IP is read only from `cf-connecting-ip`, which Cloudflare sets on the Workers. Outside production `getClientIp` falls back to `x-forwarded-for`, then a single `local` bucket, so every local request counts against the same per-IP limit. Per-user limits still apply.
 - **Outbound links use `NEXT_PUBLIC_SITE_URL`**: `localhost` locally, and the preview's own URL on a Worker Preview. CHIP's webhooks are registered for staging only, so test full payment round trips on staging itself.
 
 ## Scripts
