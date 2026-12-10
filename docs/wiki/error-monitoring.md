@@ -15,7 +15,7 @@ The code is in place and does **nothing** until `NEXT_PUBLIC_SENTRY_DSN` is set 
 
 The `console.error` row matters most. Most failures in this app never throw: a route catches the error, logs it, and returns a 4xx/5xx. Without that integration none of them would show up. A `console.error` that includes an `Error` becomes an exception event with a stack trace; one without becomes a message event. Either way, every argument that was logged is attached as `extra.arguments`.
 
-**Netlify flush.** Sentry sends events in the background and only forces a flush before the function freezes on Vercel and Cloudflare. `src/services/sentry/flush-after-response.ts` schedules `Sentry.flush()` with Next's `after()` for every captured event, so Netlify keeps the function alive until the event is sent. Step 9 below verifies this on real infrastructure. It is the one part that tests can't cover.
+**Flushing after the response.** Sentry sends events in the background. `src/services/sentry/flush-after-response.ts` schedules `Sentry.flush()` with Next's `after()` for every captured event, so the runtime stays alive until the event is sent. It was added for Netlify, where Sentry didn't flush on its own; #934 checks whether the Workers still need it. Step 9 below verifies delivery on real infrastructure. It is the one part that tests can't cover.
 
 **Deliberately off:**
 
@@ -38,17 +38,17 @@ The `console.error` row matters most. Most failures in this app never throw: a r
 - Without `SENTRY_AUTH_TOKEN` the build skips source maps entirely (`next.config.ts` for `next build`, `vite.config.ts` for the Worker build). Errors still report, but stack traces point at minified code. See [Source maps](#source-maps).
 - The three `SENTRY_*` build values belong to whatever runs the build, never to the running site. On Cloudflare they are **not** Worker secrets: don't add them to `cloudflare.config.ts`.
 - If `NEXT_PUBLIC_SENTRY_ENVIRONMENT` is unset, it falls back to `NODE_ENV`, which is `production` on both sites. Set it on staging so staging noise doesn't page anyone.
-- Netlify stores values verbatim. Paste them **without quotes**.
+- GitHub variables and Worker secrets store values verbatim. Paste them **without quotes**.
 - Locally: leave the DSN unset (the default) and nothing is sent. To test locally, put the DSN in `.env.local` with `NEXT_PUBLIC_SENTRY_ENVIRONMENT=development`.
 
 ## Source maps
 
 Both builds upload source maps during the build itself, so there is no separate upload step to forget.
 
-| | Netlify (`next build`) | Cloudflare Workers (`vite build`, ADR 0030) |
+| | `next build` | Cloudflare Workers (`vite build`, ADR 0030) |
 | -- | -- | -- |
 | Configured in | `withSentryConfig` in `next.config.ts` | `@sentry/vite-plugin` in `vite.config.ts` (vinext ignores `withSentryConfig`'s build options) |
-| Runs during | every Netlify build | every `npm run build:vinext` and `npm run deploy:vinext`, and the CI deploy jobs (#799) |
+| Runs during | `npm run build`, which nothing deploys since #800 | every `npm run build:vinext` and `npm run deploy:vinext`, and the CI deploy jobs (#799) |
 | Uploads | client and server maps | client chunks and the Worker's `rsc` and `ssr` bundles (three uploads per build) |
 | Release | the commit SHA | the commit SHA (`GITHUB_SHA` on Actions, otherwise `git rev-parse HEAD`) |
 
@@ -81,24 +81,13 @@ One project serves both sites. Staging and production are told apart by the `env
 
 ### 4. Create the build token
 
-**Settings → Developer Settings → Organization Tokens → Create New Token** (name: `netlify-build`). Organization tokens are scoped to source-map upload and release management, which is all the build needs. Copy it once; it's shown only at creation.
+**Settings → Developer Settings → Organization Tokens → Create New Token** (name: `cloudflare-build`). Organization tokens are scoped to source-map upload and release management, which is all the build needs. Copy it once; it's shown only at creation. Revoke the old `netlify-build` token if it's still listed.
 
-Create a second one named `cloudflare-build` for the Worker builds (step 5b), so either host's token can be revoked without breaking the other.
-
-### 5. Configure Netlify (both sites)
-
-For the **production** site, then the **staging** site: **Site configuration → Environment variables → Add a variable**, using the table above.
-
-- `SENTRY_AUTH_TOKEN`: tick **"Contains secret values"** and set the scope to **Builds** only. Nothing at runtime needs it.
-- Everything else: all scopes.
-
-Then **Deploys → Trigger deploy → Clear cache and deploy site** on each site. The build log should show `Running next.config.js provided runAfterProductionCompile` followed by a source-map upload. In Sentry, **Settings → Projects → my-chess-tour → Source Maps** should list an artifact bundle for the release.
-
-### 5b. Configure the Cloudflare Worker builds
+### 5. Configure the Worker builds
 
 The upload runs wherever `vite build` runs, so the token goes into the build environment, not into the Worker.
 
-- **CI deploy jobs (#799).** Add `SENTRY_AUTH_TOKEN` (the `cloudflare-build` token) as a GitHub Actions secret, and `SENTRY_ORG` and `SENTRY_PROJECT` as variables, and pass all three to the build step's `env`. The deploy job also needs the two `NEXT_PUBLIC_SENTRY_*` values for each environment, as Netlify does.
+- **CI deploy jobs (#799).** Add `SENTRY_AUTH_TOKEN` (the `cloudflare-build` token) as a GitHub Actions secret, and `SENTRY_ORG` and `SENTRY_PROJECT` as variables, and pass all three to the build step's `env`. The deploy job also needs the two `NEXT_PUBLIC_SENTRY_*` values, as variables of each GitHub environment (`staging`, `production`, `preview`).
 - **A deploy by hand** (`npm run deploy:vinext`). Export the three values in the shell first. `.dev.vars` doesn't work: it only feeds the local Worker's runtime, and `vite.config.ts` reads the token when it loads.
 
   ```bash
@@ -171,14 +160,14 @@ Sentry is a processor that receives personal data: error messages can contain a 
 
 After the staging deploy from step 5:
 
-1. **Server, handled error (also proves the Netlify flush).** Send a malformed body to an endpoint that logs and returns 400:
+1. **Server, handled error (also proves the flush).** Send a malformed body to an endpoint that logs and returns 400:
 
    ```bash
    curl -i -X POST https://staging.mychesstour.com/api/v1/auth/signup/request-code \
      -H 'content-type: application/json' --data 'not json'
    ```
 
-   Expect a 400 (a 429 means the per-IP signup rate limit tripped, since each call counts as an attempt; wait it out). Within a minute you should see a `SyntaxError` issue in Sentry tagged `environment:staging`, with the message *"Failed to parse JSON body in request-code endpoint"* in its extra data. If the 400 arrives but the event never does, the `after()` flush isn't being honoured on Netlify. Check `flush-after-response.ts` before going further.
+   Expect a 400 (a 429 means the per-IP signup rate limit tripped, since each call counts as an attempt; wait it out). Within a minute you should see a `SyntaxError` issue in Sentry tagged `environment:staging`, with the message *"Failed to parse JSON body in request-code endpoint"* in its extra data. If the 400 arrives but the event never does, the `after()` flush isn't being honoured on the Worker. Check `flush-after-response.ts` before going further.
 2. **Browser.** On any staging page, open DevTools and run:
 
    ```js

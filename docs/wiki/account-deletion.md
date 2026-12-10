@@ -133,4 +133,4 @@ Reply to the requester that their account has been deleted, and note that paymen
 These hold some of the same data under their own retention and are not touched by this runbook:
 
 - **CHIP** keeps payment records under its own obligations as the payment processor.
-- **Cloudflare Email Service** keeps delivery logs for emails we sent the user. **Resend** keeps its logs of emails sent before #243 until the Resend account is deleted.
+- **Cloudflare Email Service** keeps delivery logs for emails we sent the user. **Resend** keeps its logs of emails sent before #243 until the Resend account is deleted (#934).

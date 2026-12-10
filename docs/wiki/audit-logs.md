@@ -117,8 +117,7 @@ returns the counts. To turn deletion on:
    counts in its log. Check that they're plausible: no financial table should
    appear, and registrations should only be abandoned checkouts.
 2. Set the target's `AUDIT_LOG_PRUNE` to `"delete"` in `cloudflare.config.ts` and
-   merge; the deploy applies it. (While a site is still on Netlify: set it in
-   the Netlify environment and redeploy.)
+   merge; the deploy applies it.
 3. Check the next run's log. `deleted` should match the previous day's
    `eligible`, and later runs should delete only what aged past retention since.
 

@@ -36,7 +36,7 @@ The privacy policy says we use no tracking cookies, and the platform asks for no
 
 **Deliberately not done:**
 
-- **Reverse proxy.** Ad-blockers block `*.posthog.com`, so some visits go uncounted. A proxy would route events through our own domain. Through a Next.js rewrite that means a Netlify function invocation per event, and the proxy matcher in `src/proxy.ts` would need to exclude the path. Revisit if the numbers look low: point `NEXT_PUBLIC_POSTHOG_HOST` at the proxy and no code changes.
+- **Reverse proxy.** Ad-blockers block `*.posthog.com`, so some visits go uncounted. A proxy would route events through our own domain. Through a Next.js rewrite that means a Worker request per event, and the proxy matcher in `src/proxy.ts` would need to exclude the path. Revisit if the numbers look low: point `NEXT_PUBLIC_POSTHOG_HOST` at the proxy and no code changes.
 - **Consent banner.** Not needed while analytics stays cookieless and anonymous. If cookies or identification are ever wanted, switch to `cookieless_mode: "on_reject"` with a banner, and update the policy.
 
 ## Environment variables
@@ -48,7 +48,7 @@ The privacy policy says we use no tracking cookies, and the platform asks for no
 
 - `NEXT_PUBLIC_ENVIRONMENT` (already set on both sites) tags each event. Make sure it is `staging` on staging.
 - `NEXT_PUBLIC_` values are **inlined at build time**. Changing them needs a redeploy.
-- Netlify stores values verbatim. Paste them **without quotes**.
+- GitHub environment variables store values verbatim. Paste them **without quotes**.
 - Locally: leave the key unset (the default) and nothing is sent. To try it locally, put the key in `.env.local`; events arrive tagged `environment: development`.
 
 ## Setup
@@ -81,11 +81,11 @@ The privacy policy says we use no tracking cookies, and the platform asks for no
 
 Then leave **"Filter out internal and test users"** ticked (the default) on insights and dashboards, and staging and local traffic won't count. Untick it on an insight to see staging, e.g. during step 6.
 
-### 5. Configure Netlify (both sites)
+### 5. Configure the deploys
 
-For the **production** site, then the **staging** site: **Project configuration → Environment variables → Add a variable**: `NEXT_PUBLIC_POSTHOG_KEY` = the `phc_…` key, **not** marked secret (it ends up in the browser bundle, so a secret one fails the build's secret scan), all scopes, same value for all deploy contexts. Add `NEXT_PUBLIC_POSTHOG_HOST` only for an EU project.
+GitHub → Settings → Environments → `production`, `staging` and `preview` → **Add variable**: `NEXT_PUBLIC_POSTHOG_KEY` = the `phc_…` key. It's a variable, not a secret: it ends up in the browser bundle. Add `NEXT_PUBLIC_POSTHOG_HOST` only for an EU project. The build inlines both, so a Worker doesn't need them.
 
-Then **Deploys → Trigger deploy → Deploy site** on each.
+Then redeploy: **Deploy Workers** → **Run workflow** from `staging` for staging; production picks them up at its next release ([releases.md](./releases.md#redeploying-by-hand)).
 
 ### 6. Verify on staging
 
@@ -93,7 +93,7 @@ Then **Deploys → Trigger deploy → Deploy site** on each.
 2. DevTools → **Network**, filter `posthog`. Click around: there should be requests to `us.i.posthog.com/e/` (or `/i/v0/e/`) returning 200.
 3. DevTools → **Application**: there must be **no** `ph_…` cookie and **no** `ph_…` entries in Local or Session Storage. If there are, cookieless mode isn't active.
 4. In PostHog, **Activity** (live events), with _Filter out internal and test users_ **unticked**: `$pageview` events appear with `environment = staging`.
-5. Scrubbing: visit `https://staging.mychesstour.com/auth/login?redirectTo=/my&message=x` and `https://staging.mychesstour.com/invitations/test-token-123`. In Activity the URLs must show as `/auth/login` and `/invitations/:token`.
+5. Scrubbing: visit `https://staging.mychesstour.com/en/auth/login?redirectTo=/my&message=x` and `https://staging.mychesstour.com/en/invitations/test-token-123`. In Activity the URLs must show as `/en/auth/login` and `/en/invitations/:token` (`helper-invitations` and `claim` tokens are scrubbed the same way).
 6. Open one event and check its properties: no `$ip`, and a `$geoip_country_name`.
 7. Tick _Filter out internal and test users_ again: the staging events disappear from insights.
 
