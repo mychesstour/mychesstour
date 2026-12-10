@@ -41,9 +41,6 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
-# Local Netlify folder
-.netlify
-
 # Supabase CLI local state
 supabase/.temp
 /dist/
