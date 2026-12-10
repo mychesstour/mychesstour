@@ -18,34 +18,10 @@ on:
 permissions: {}
 
 jobs:
-  redeploy:
-    name: Trigger a staging build
-    if: >-
-      github.event.action == 'published' ||
-      (github.event_name == 'workflow_dispatch' && github.ref_type != 'tag')
-    runs-on: ubuntu-latest
-    concurrency:
-      group: staging-release-deploy
-      cancel-in-progress: true
-    steps:
-      - name: Call the Netlify build hook
-        env:
-          BUILD_HOOK: ${{ secrets.NETLIFY_STAGING_BUILD_HOOK }}
-          TITLE: ${{ github.event.release.tag_name && format('Release {0}', github.event.release.tag_name) || 'Manual redeploy from GitHub Actions' }}
-        run: |
-          if [ -z "$BUILD_HOOK" ]; then
-            echo "::error::NETLIFY_STAGING_BUILD_HOOK is not set. See docs/wiki/releases.md."
-            exit 1
-          fi
-          curl --fail-with-body --silent --show-error --retry 3 \
-            --request POST --data '{}' \
-            --url "$BUILD_HOOK" --url-query "trigger_title=$TITLE"
-
-  # The staging Worker, deployed beside Netlify until the switch-over (#799).
-  # #800 removes the Netlify job above. Like the build hook, it builds
-  # staging's head, never the tag itself, so a release tagged on an older
-  # commit can't roll staging back. Release events run on the tag, so the
-  # staging environment must admit v* tags (docs/wiki/releases.md).
+  # The staging Worker. It builds staging's head, never the tag itself, so a
+  # release tagged on an older commit can't roll staging back. Release events
+  # run on the tag, so the staging environment must admit v* tags
+  # (docs/wiki/releases.md).
   # A reusable workflow keeps the caller's ref, whatever it checks out, so a
   # manual run from anywhere but staging would be refused by the staging
   # environment.
