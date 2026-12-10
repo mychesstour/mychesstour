@@ -1,8 +1,7 @@
 name: Deploy Workers
 
-# Deploys the Cloudflare Workers alongside Netlify until the switch-over
-# (#799, #800): staging on every push to staging, and a Worker Preview for
-# each pull request against staging. Release deploys, production's included,
+# Deploys the Cloudflare Workers: staging on every push to staging, and a
+# Worker Preview for each pull request against staging. Release deploys, production's included,
 # live in release-deploy.yml (#821).
 #
 # Each target only runs once it is listed in the WORKERS_DEPLOY_TARGETS
