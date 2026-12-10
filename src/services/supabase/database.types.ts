@@ -1437,6 +1437,9 @@ isOneToOne: false
 "record_manual_prize_return":
 { Args: { "p_admin_id": string,"p_min_age": string,"p_reference": string,"p_return_id": string }; Returns: Json
                            },
+"record_out_of_band_refund":
+{ Args: { "p_amount_cents": number,"p_chip_purchase_id": string,"p_chip_refund_id": string,"p_payment_method"?: string }; Returns: Json
+                           },
 "record_sensitive_data_consent":
 { Args: { "p_category": Database["public"]['Enums']["sensitive_data_category"],"p_granted": boolean,"p_recorded_by"?: string,"p_user_id": string,"p_version"?: string }; Returns: boolean
                            },

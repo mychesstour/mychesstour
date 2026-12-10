@@ -787,7 +787,9 @@ export type AdminPayoutAlert =
   | "prize_review"
   | "prizes_forfeited"
   | "prize_return_failed"
-  | "unfunded_cancelled";
+  | "unfunded_cancelled"
+  | "out_of_band_refund"
+  | "out_of_band_refund_unmatched";
 
 const ADMIN_ALERTS: Record<
   AdminPayoutAlert,
@@ -833,6 +835,20 @@ const ADMIN_ALERTS: Record<
       "A tournament reached its first day before its prize pool was paid in full, so the daily run cancelled it and withdrew the sponsors' payment links. Anything already paid in is being returned to the sponsors.",
     subject: "Unfunded tournament cancelled",
     ctaLabel: "View Prize Returns",
+  },
+  out_of_band_refund: {
+    headline: "Refund Made in the CHIP Dashboard",
+    intro:
+      "A refund was issued from the CHIP dashboard, not through MY Chess Tour. It has been booked against the registrations below, so the organizer's payout no longer counts that money. The players are still registered: withdraw them by hand if the refund meant they are out.",
+    subject: "Refund made in the CHIP dashboard",
+    ctaLabel: "View Tournament",
+  },
+  out_of_band_refund_unmatched: {
+    headline: "Unrecorded CHIP Dashboard Refund",
+    intro:
+      "A refund was issued from the CHIP dashboard, not through MY Chess Tour, and it doesn't match a whole registration in its purchase, so nothing was booked. The money has left the CHIP account but the organizer's payout still counts it. Correct the ledger by hand before the tournament is paid out.",
+    subject: "Unrecorded CHIP dashboard refund",
+    ctaLabel: "View Tournament",
   },
 };
 

@@ -67,5 +67,11 @@ export async function findRefundForPurchase(
   );
   if (candidates.length > 0) return { refundId: candidates[0].id };
 
-  return { refundId: all.length === 1 ? all[0].id : null };
+  const only = all.length === 1 ? all[0] : null;
+  const anotherRefund =
+    only?.processed_at &&
+    chipRefundId &&
+    only.chip_refund_id &&
+    only.chip_refund_id !== chipRefundId;
+  return { refundId: only && !anotherRefund ? only.id : null };
 }
