@@ -1,11 +1,7 @@
 import type { MetadataRoute } from "next";
 import { LOCALES } from "@/i18n/locales";
 import { pageUrl } from "@/i18n/urls";
-import {
-  getTodayInTimeZone,
-  resolveTimeZone,
-} from "@/lib/tournaments/datetime";
-import { isPubliclyListed } from "@/lib/tournaments/listing";
+import { isArchived } from "@/lib/tournaments/listing";
 
 export const SITEMAP_STATIC_PATHS = [
   "/",
@@ -40,8 +36,7 @@ function localizedEntries(
 
 export function isInSitemap(tournament: SitemapTournament, now: Date): boolean {
   if (tournament.status !== "published" || !tournament.slug) return false;
-  const today = getTodayInTimeZone(resolveTimeZone(tournament.timezone), now);
-  return isPubliclyListed(tournament.end_date, today);
+  return !isArchived(tournament, now);
 }
 
 export function buildSitemap(

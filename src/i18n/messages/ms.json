@@ -412,7 +412,8 @@
     "spotsLeft": "{count} tempat lagi",
     "full": "Penuh",
     "startingFrom": "bermula dari",
-    "view": "Lihat →"
+    "view": "Lihat →",
+    "viewArchived": "Lihat kejohanan lama →"
   },
   "ProfileNudge": {
     "body": "Lengkapkan profil pemain anda untuk mempercepat pendaftaran kejohanan dan membuka penyertaan mengikut umur, rating dan kategori.",
@@ -2481,5 +2482,29 @@
     "rescheduleReview": {
       "subject": "{approved, select, yes {Permintaan anda untuk menjadualkan semula {tournament} telah diluluskan} other {Permintaan anda untuk menjadualkan semula {tournament} telah ditolak}}"
     }
+  },
+  "ArchivedTournaments": {
+    "metaTitle": "Arkib Kejohanan",
+    "metaDescription": "Kejohanan catur yang tamat lebih daripada 30 hari lalu.",
+    "back": "← Semua kejohanan",
+    "heading": "Arkib Kejohanan",
+    "intro": "Kejohanan yang tamat lebih daripada 30 hari lalu. Kejohanan yang dibatalkan tidak disenaraikan.",
+    "search": "Kejohanan atau penganjur",
+    "searchPlaceholder": "Cari mengikut nama",
+    "state": "Negeri",
+    "format": "Format",
+    "year": "Tahun tamat",
+    "any": "Semua",
+    "apply": "Cari",
+    "clear": "Kosongkan penapis",
+    "failed": "Arkib tidak dapat dimuatkan. Sila cuba lagi.",
+    "empty": "Belum ada kejohanan yang diarkibkan.",
+    "noMatch": "Tiada kejohanan arkib yang sepadan dengan penapis ini.",
+    "count": "{count, plural, other {# kejohanan}}",
+    "organizedBy": "oleh {name}",
+    "pagination": "Halaman",
+    "previous": "← Lebih baharu",
+    "next": "Lebih lama →",
+    "pageOf": "Halaman {page} daripada {pages}"
   }
 }

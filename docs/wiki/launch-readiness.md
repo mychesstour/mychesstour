@@ -135,9 +135,9 @@ Organizer payouts (#519–#522) and the platform prize pool (#523) moved from �
 - The "Coming Soon" page and its form are gone; `/` is now the tournament list (V2). The `waitlist` table stays, so earlier entries survive, and the deletion runbook still clears a user's entry ([account-deletion.md](./account-deletion.md)). Until launch, the production Worker serves only the waitlist page again, in pre-launch mode (#822, [releases.md](./releases.md#pre-launch-mode)); launching turns it off.
 
 ### V2. Browse & discover tournaments — ✅ Built
-- **Entry:** `/` (`src/app/page.tsx`, list components under `src/app/tournaments/_components/`) → `GET /api/v1/tournaments` (returns `status='published'` only, revalidated daily and on change); live spot counts via RPC `get_participant_counts`. `/tournaments` 301-redirects to `/`, keeping filter query strings.
+- **Entry:** `/` (`src/app/page.tsx`, list components under `src/app/tournaments/_components/`) → `GET /api/v1/tournaments` (returns `status='published'` tournaments that are upcoming, ongoing or ended up to 30 days ago at their venue, revalidated daily and on change); live spot counts via RPC `get_participant_counts`. `/tournaments` 301-redirects to `/`, keeping filter query strings.
 - **Scenarios:** full tournaments show a "Full" badge/disabled state; filters by format/state/rating/date, applied in the browser; a signed-in player with an incomplete profile sees a nudge.
-- **Gaps:** no archive of past tournaments yet (#620) 🟢.
+- **Archive (#620):** ✅ a tournament that ended more than 30 days ago at its venue (`PAST_WINDOW_DAYS`; `isArchived` in `src/lib/tournaments/listing.ts`, `tournament_is_archived` in SQL, same boundary) leaves the list and the sitemap and is listed on `/tournaments/archived`, linked from the end of the list. That page filters by name or organizer, state, format and year ending (in the URL), newest first, 24 per page, through `search_archived_tournaments`; cancelled tournaments aren't shown. The archive page and archived detail pages carry `noindex` (robots.txt doesn't disallow them, so crawlers can see it). `archived` is a reserved slug.
 
 ### V3. View tournament details — ✅ Built
 - **Entry:** `/tournaments/[slug]`. Fee tiers, prizes, eligibility, capacity, deadline; "Register" CTA.

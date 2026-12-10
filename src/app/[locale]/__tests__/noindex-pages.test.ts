@@ -7,6 +7,7 @@ vi.mock("@/components/NavBar", () => ({ default: () => null }));
 vi.mock("@/services/supabase/permission", () => ({
   getAuthClaims: vi.fn().mockResolvedValue(null),
 }));
+vi.mock("@/services/supabase/admin", () => ({ supabaseAdmin: {} }));
 vi.mock("@/app/[locale]/profile/_components/PublicProfile", () => ({
   default: () => null,
 }));
@@ -19,6 +20,7 @@ import { metadata as authMetadata } from "../auth/layout";
 import { metadata as registerMetadata } from "../tournaments/[slug]/register/layout";
 import { generateMetadata as thankYouMetadata } from "../prize-funding/thank-you/page";
 import { generateMetadata as profileMetadata } from "../profile/[userId]/page";
+import { generateMetadata as archiveMetadata } from "../tournaments/archived/page";
 
 const APP = join(process.cwd(), "src", "app", "[locale]");
 
@@ -50,6 +52,10 @@ describe("pages kept out of search results (#653)", () => {
     for (const page of pages) expect(definesRobots(page)).toBe(false);
   });
 
+  it("marks the tournament archive noindex", async () => {
+    expect((await archiveMetadata()).robots).toEqual(NOINDEX);
+  });
+
   it("marks the sponsor thank-you page noindex", async () => {
     expect((await thankYouMetadata()).robots).toEqual(NOINDEX);
   });
@@ -67,7 +73,6 @@ describe("pages kept out of search results (#653)", () => {
 
   it.each([
     "page.tsx",
-    "tournaments/[slug]/page.tsx",
     "changelogs/page.tsx",
     "organizations/page.tsx",
     "terms/page.tsx",

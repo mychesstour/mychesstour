@@ -5,6 +5,7 @@ import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 import { currentLocale } from "@/i18n/server";
 import NavBar from "@/components/NavBar";
+import { isArchived } from "@/lib/tournaments/listing";
 import TournamentDetail from "./_components/TournamentDetail";
 import DetailSkeleton from "./_components/DetailSkeleton";
 import type {
@@ -224,6 +225,7 @@ export async function generateMetadata({
   return {
     title: tournament.name,
     description,
+    ...(isArchived(tournament) ? { robots: { index: false } } : {}),
     openGraph: {
       title: ogTitle,
       description,

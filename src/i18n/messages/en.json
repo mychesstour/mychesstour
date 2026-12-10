@@ -412,7 +412,8 @@
     "spotsLeft": "{count, plural, one {# spot left} other {# spots left}}",
     "full": "Full",
     "startingFrom": "starting from",
-    "view": "View →"
+    "view": "View →",
+    "viewArchived": "View older tournaments →"
   },
   "ProfileNudge": {
     "body": "Complete your player profile to speed up tournament registration and unlock age, rated, and category entries.",
@@ -2481,5 +2482,29 @@
     "rescheduleReview": {
       "subject": "{approved, select, yes {Your request to reschedule {tournament} was approved} other {Your request to reschedule {tournament} was declined}}"
     }
+  },
+  "ArchivedTournaments": {
+    "metaTitle": "Archived Tournaments",
+    "metaDescription": "Chess tournaments that ended more than 30 days ago.",
+    "back": "← All tournaments",
+    "heading": "Archived Tournaments",
+    "intro": "Tournaments that ended more than 30 days ago. Cancelled tournaments aren't listed.",
+    "search": "Tournament or organizer",
+    "searchPlaceholder": "Search by name",
+    "state": "State",
+    "format": "Format",
+    "year": "Year ended",
+    "any": "Any",
+    "apply": "Search",
+    "clear": "Clear filters",
+    "failed": "The archive couldn't be loaded. Please try again.",
+    "empty": "No tournaments have been archived yet.",
+    "noMatch": "No archived tournaments match these filters.",
+    "count": "{count, plural, one {# tournament} other {# tournaments}}",
+    "organizedBy": "by {name}",
+    "pagination": "Pages",
+    "previous": "← Newer",
+    "next": "Older →",
+    "pageOf": "Page {page} of {pages}"
   }
 }

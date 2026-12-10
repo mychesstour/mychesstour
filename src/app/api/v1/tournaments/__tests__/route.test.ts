@@ -9,7 +9,7 @@ import { INTERNAL_ERROR_MESSAGE } from "@/lib/http/internal-error";
 const { mockTournamentsBuilder, mockRpc, mockFrom } = vi.hoisted(() => {
   function makeBuilder(finalResult: { data: unknown; error: unknown }) {
     const chain: Record<string, unknown> = {};
-    const methods = ["select", "eq", "in", "order"];
+    const methods = ["select", "eq", "gte", "in", "order"];
     for (const m of methods) {
       chain[m] = vi.fn(() => chain);
     }
@@ -73,11 +73,14 @@ function setTournamentsResult(data: unknown, error: unknown = null) {
 describe("GET /api/v1/tournaments", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-03-10T04:00:00Z"));
     setTournamentsResult([]);
     mockRpc.mockResolvedValue({ data: [] });
   });
 
   afterEach(() => {
+    vi.useRealTimers();
     vi.restoreAllMocks();
   });
 
@@ -150,6 +153,38 @@ describe("GET /api/v1/tournaments", () => {
         typeof vi.fn
       >;
       expect(orderMock).toHaveBeenCalledWith("start_date", { ascending: true });
+    });
+  });
+
+  describe("archived tournaments", () => {
+    it("asks only for tournaments that ended inside the listing window", async () => {
+      await GET();
+
+      const gteMock = mockTournamentsBuilder.gte as ReturnType<typeof vi.fn>;
+      expect(gteMock).toHaveBeenCalledWith("end_date", "2026-02-07");
+    });
+
+    it("drops a tournament that ended 31 days ago at its venue", async () => {
+      setTournamentsResult([
+        makeTournament({
+          id: "recent",
+          end_date: "2026-02-08",
+          timezone: "Asia/Kuala_Lumpur",
+        }),
+        makeTournament({
+          id: "archived",
+          end_date: "2026-02-07",
+          timezone: "Asia/Kuala_Lumpur",
+        }),
+      ]);
+
+      const res = await GET();
+      const json = await res.json();
+
+      expect(json.data.map((t: { id: string }) => t.id)).toEqual(["recent"]);
+      expect(mockRpc).toHaveBeenCalledWith("get_participant_counts", {
+        tournament_ids: ["recent"],
+      });
     });
   });
 
