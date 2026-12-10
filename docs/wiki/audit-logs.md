@@ -2,10 +2,40 @@
 
 `audit_logs` holds a snapshot of every insert, update and delete on the audited
 tables (`audit_trigger_func`, one `audit_trail` trigger per table), with the
-actor and request context. What's redacted on the way in is described in
-[launch-readiness.md §S3](./launch-readiness.md). What happens to a deleted
+actor and request context. This page covers what's redacted on the way in,
+how long rows are kept and how they're removed (#507). What happens to a deleted
 account's history is described in [account-deletion.md](./account-deletion.md).
-This page covers how long rows are kept and how they're removed (#507).
+
+## Redaction
+
+`redact_audit_snapshot()` (`003_functions_triggers.sql`) masks sensitive
+columns before the snapshot is written: enough to answer "did this change?",
+never enough to rebuild the value (#516, #518, #503).
+
+| Table                        | Columns                             | Kept                                               |
+| ---------------------------- | ----------------------------------- | -------------------------------------------------- |
+| `organization_bank_accounts` | `account_number`                    | Last 4 characters (`redact_jsonb_columns`)         |
+| `player_bank_accounts`       | `account_number`                    | Last 4 characters                                  |
+| `organization_invitations`   | `token_hash`                        | Last 4 characters (#470)                           |
+| `player_profiles`            | `oku_document_path`                 | The file extension only (`redact_jsonb_filenames`) |
+| `organization_documents`     | `storage_path`, `original_filename` | The file extension only                            |
+
+Filenames keep only an accepted extension (png, jpg, jpeg, webp, pdf), because
+the last 4 characters of a name with no extension can be the end of an IC
+number. **A new sensitive column must be added to `redact_audit_snapshot()` in
+the same PR that adds it.** Tests: `supabase/tests/audit_redaction.sql`.
+
+`date_of_birth`, `gender`, `oku_status`, `nationality` and `fide_id` are kept on
+purpose: an eligibility dispute ("I was entered in the wrong age band") turns on
+them. They go when the account is deleted instead
+(`anonymise_user_audit_logs`, [account-deletion.md](./account-deletion.md)).
+
+Who made a change comes from `withAuditContext` / `runWithAuditContext`
+(`src/services/supabase/audit-context.ts`, #470): the server sends
+`x-audit-actor` and `x-audit-context` on every service-role request inside one,
+and the trigger trusts them only on a service-role request. SQL run by hand can
+set `app.audit_actor` / `app.audit_context`. Tests:
+`supabase/tests/audit_attribution.sql`.
 
 ## Retention
 
@@ -29,7 +59,11 @@ change touches all of them, plus a new migration.
   applies to them. Disposal after 7 years isn't automated; it'll be a separate
   job when the first rows reach that age.
 - A table not in `audit_log_retention()` is never pruned. A newly audited table
-  is kept until someone adds it to the policy.
+  is kept until someone adds it to the policy. Audited today but not in the
+  policy, so kept indefinitely: `checkout_attempts`, `guardianships`,
+  `helper_invitations`, `commission_rates`, `tournament_winners`,
+  `prize_returns`, `tournament_reschedule_requests` and
+  `tournament_schedule_items`.
 - A registration's rows qualify for the 30-day rule only while the registration
   exists, isn't `confirmed` or `forfeited`, and has no `paid` payment, and only
   once its tournament closed registration

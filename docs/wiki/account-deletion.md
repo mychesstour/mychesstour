@@ -1,6 +1,6 @@
 # Account deletion runbook
 
-How support deletes a player's account when they ask. There is no self-serve deletion yet ([launch-readiness](./launch-readiness.md) P5), so this is a manual process run by a platform admin with Supabase dashboard access.
+How support deletes a player's account when they ask. There is no self-serve deletion yet, so this is a manual process run by a platform admin with Supabase dashboard access.
 
 `/privacy` promises that personal profile data is gone **within 30 days of the request**. Start the clock when the request arrives.
 

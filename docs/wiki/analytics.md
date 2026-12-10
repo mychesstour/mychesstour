@@ -1,6 +1,6 @@
 # Product analytics (PostHog)
 
-How we measure what people do on the site (which pages they reach, where they drop out of registration) and the one-time setup that turns it on. Issue #126; [launch-readiness](./launch-readiness.md) S6.
+How we measure what people do on the site (which pages they reach, where they drop out of registration) and the one-time setup that turns it on. Issue #126.
 
 The code is in place and does **nothing** until `NEXT_PUBLIC_POSTHOG_KEY` is set in a site's environment. Everything under [Setup](#setup) is account and dashboard work: no code changes.
 

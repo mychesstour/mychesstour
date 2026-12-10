@@ -6,8 +6,8 @@
 
 ## Context
 
-[launch-readiness](../wiki/launch-readiness.md) (S3 and the identity
-indirection under S7) records the database side: `users.auth_user_id` is the
+[roles-and-permissions.md](../wiki/roles-and-permissions.md#whose-id-is-being-checked-501)
+and [audit-logs.md](../wiki/audit-logs.md#redaction) record the database side: `users.auth_user_id` is the
 only link to Supabase Auth, every policy goes through `app_user_id()`, and the
 audit trigger trusts `x-audit-actor` and `x-audit-context` headers on
 service-role requests. This record covers the app side.

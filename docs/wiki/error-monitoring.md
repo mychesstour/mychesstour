@@ -1,6 +1,6 @@
 # Error monitoring (Sentry)
 
-How production and staging errors reach us, and the one-time setup that turns it on. Issue #125; [launch-readiness](./launch-readiness.md) S6.
+How production and staging errors reach us, and the one-time setup that turns it on. Issue #125.
 
 The code is in place and does **nothing** until `NEXT_PUBLIC_SENTRY_DSN` is set in a site's environment. Everything under [Setup](#setup) is account and dashboard work: no code changes.
 
