@@ -21,7 +21,7 @@ What the HTTP API under `src/app/api/v1` actually is: every route, who may call 
 ## 1. Authentication & authorization
 
 - **Sessions** are Supabase Auth cookies (`sb-*`), email + password only. The proxy (`src/proxy.ts`) verifies and refreshes the JWT on every matched request, including `/api`. Routes read the caller with `getAuthClaims()`, which returns the `public.users.id` as `id`. The one exception is checkout, which also calls `getUser()` for an immediate revocation check before taking money.
-- **Sign-in, sign-out and password reset are server actions, not API routes:** `src/app/auth/login/_actions/login.ts`, `logout/_actions/logout.ts`, `forgot-password/_actions/forgotPassword.ts` and `update-password/_actions/updatePassword.ts`. Only signup (three steps) and the email-link callback are routes.
+- **Sign-in, sign-out and password reset are server actions, not API routes:** `src/app/[locale]/auth/login/_actions/login.ts`, `logout/_actions/logout.ts`, `forgot-password/_actions/forgotPassword.ts` and `update-password/_actions/updatePassword.ts`. Only signup (three steps) and the email-link callback are routes.
 - **Authorization** is data-driven: roles map to permission keys (`roles`, `permissions`, `role_permissions`), checked with `has_org_permission` / `has_global_permission`. In a route that is `hasOrgPermission`, `authorizeOrgPermission`, or `hasGlobalPermission(…, "platform.manage")`. RLS enforces the same keys underneath.
 - **Some organizer routes check the role name**, not a key: tournament create, edit, publish, close registration, cancel and participant export require an `owner` or `admin` membership of an **approved** organization (`authorizeTournamentManager` in `organizations/[orgId]/tournaments/[id]/_lib/authorize.ts`, or the same check inline). See the warning in [roles-and-permissions.md](./roles-and-permissions.md) §5.2.
 - **Machine callers:** the CHIP webhooks verify an RSA signature, and the cron routes require `Authorization: Bearer $CRON_SECRET`.
@@ -249,7 +249,7 @@ The message is written for the user and the UI shows it as is.
 
 - **Exempt:** `/api/v1/webhooks/*` (CHIP) and `/api/v1/cron/*` (`CRON_SECRET`).
 - **Redis down:** requests go through and the failure is logged to Sentry, except `signup` and `feedback`, which fail closed with a 500.
-- **Client IP** comes only from `x-nf-client-connection-ip`, which Netlify sets (`src/lib/http/request-ip.ts`). `cf-connecting-ip` and `x-forwarded-for` are client-supplied on Netlify and ignored. Without the header, per-IP buckets are skipped, never shared.
+- **Client IP** comes only from `x-nf-client-connection-ip` (`src/lib/http/request-ip.ts`), a header Netlify set. Cloudflare doesn't send it, so **per-IP buckets are skipped on the Workers until #934** switches to `cf-connecting-ip`. `x-forwarded-for` is ignored outside development. Without the header, per-IP buckets are skipped, never shared.
 - **No signed-out baseline:** server components fetch the app's own API from the server's address (e.g. the home page's tournament list), so an IP-keyed baseline would throttle every visitor together.
 - The per-email auth counters (login lockout, verify-code attempts, resend cooldown) use the same primitive, in `src/services/rate-limit/auth.ts`, but answer with their own UX rather than this 429.
 

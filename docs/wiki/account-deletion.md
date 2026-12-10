@@ -1,6 +1,6 @@
 # Account deletion runbook
 
-How support deletes a player's account when they ask. There is no self-serve deletion yet ([launch-readiness](./launch-readiness.md) P5), so this is a manual process run by a platform admin with Supabase dashboard access.
+How support deletes a player's account when they ask. There is no self-serve deletion yet, so this is a manual process run by a platform admin with Supabase dashboard access.
 
 `/privacy` promises that personal profile data is gone **within 30 days of the request**. Start the clock when the request arrives.
 
@@ -133,4 +133,4 @@ Reply to the requester that their account has been deleted, and note that paymen
 These hold some of the same data under their own retention and are not touched by this runbook:
 
 - **CHIP** keeps payment records under its own obligations as the payment processor.
-- **Cloudflare Email Service** keeps delivery logs for emails we sent the user. **Resend** keeps its logs of emails sent before #243 until the Resend account is deleted.
+- **Cloudflare Email Service** keeps delivery logs for emails we sent the user. **Resend** keeps its logs of emails sent before #243 until the Resend account is deleted (#934).

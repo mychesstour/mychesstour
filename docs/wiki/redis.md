@@ -32,7 +32,7 @@ ACL RESTTOKEN staging STAGING_PASSWORD
 ACL RESTTOKEN production PRODUCTION_PASSWORD
 ```
 
-Put each token in that site's `UPSTASH_REDIS_REST_TOKEN` (a secret, see the README's [On Netlify](../../README.md#on-netlify)). `UPSTASH_REDIS_REST_URL` is the same database URL on both. Local development uses the `staging` user's token with `NEXT_PUBLIC_ENVIRONMENT=development`. The default user's token is for the console only: no site, `.env` file or QA machine should hold it.
+Put each token in that site's `UPSTASH_REDIS_REST_TOKEN` (a secret on each Worker, see the README's [Deployed values](../../README.md#deployed-values)). `UPSTASH_REDIS_REST_URL` is the same database URL on both. Local development uses the `staging` user's token with `NEXT_PUBLIC_ENVIRONMENT=development`. The default user's token is for the console only: no site, `.env` file or QA machine should hold it.
 
 Run the commands in the Upstash console (database → CLI) as the default user. To check a user, connect with its token and try a key outside its prefix: the command should fail with `NOPERM`.
 

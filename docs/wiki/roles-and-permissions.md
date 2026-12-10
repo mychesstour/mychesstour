@@ -241,7 +241,7 @@ In application code, `AuthIdentity.id` is the **`users.id`** and
 | Role | How a user gets it |
 |---|---|
 | `platform_admin` | Inserted into `user_global_roles` directly (no self-serve path). The seed grants it to `chip-review@gmail.com`; in production it's a manual grant. |
-| `owner` | Granted **atomically on organizer-application approval**: `review_organization_application()` inserts the applicant's `owner` membership when a platform admin approves the org (see [launch-readiness.md](./launch-readiness.md) O1). |
+| `owner` | Granted **atomically on organizer-application approval**: `review_organization_application()` inserts the applicant's `owner` membership when a platform admin approves the org. |
 | `admin` / `member` | Granted via the org's member-invite flow (`POST .../members/invite`) — needs `org.invite`. It creates an invitation, not a membership: the invitee gets the role only by accepting it, signed in as the invited address, within 30 days (#121). Role changes go through `PATCH .../members/[id]` (needs `org.manage`). |
 
 Constraints worth knowing: you cannot change or remove **yourself**, and `owner`

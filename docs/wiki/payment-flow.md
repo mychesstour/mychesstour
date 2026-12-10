@@ -1,6 +1,6 @@
 # Payment flow
 
-How a player pays to register for a tournament, end to end. Payments go through **CHIP** (gate.chip-in.asia). Money state is enforced authoritatively in Postgres (SECURITY DEFINER functions + row locks) so concurrent webhooks, browser returns, and resumes can't corrupt it. For webhook signing/events see [chip-webhook.md](./chip-webhook.md). For money going back to players when a tournament is cancelled, see [refund-flow.md](./refund-flow.md).
+How a player pays to register for a tournament, end to end. Payments go through **CHIP** (gate.chip-in.asia), by **FPX or DuitNow QR**; there are no card or e-wallet payments. Checkout sends no `payment_method_whitelist`, so the CHIP brand's enabled methods decide what the payform offers: keep only those two switched on. Money state is enforced authoritatively in Postgres (SECURITY DEFINER functions + row locks) so concurrent webhooks, browser returns, and resumes can't corrupt it. For webhook signing/events see [chip-webhook.md](./chip-webhook.md). For money going back to players when a tournament is cancelled, see [refund-flow.md](./refund-flow.md).
 
 One checkout can cover several players in the same tournament (#506): a guardian entering themselves and two dependents pays once, through one CHIP purchase. A single player is simply a cart of one. Why it is shaped this way: [ADR 0032](../adr/0032-one-checkout-attempt-per-chip-purchase.md).
 
@@ -75,7 +75,7 @@ An attempt's `total_gross_cents` is the sum of its lines' `gross`. A cart's payo
 
 ## Browser return (reconciliation)
 
-The CHIP redirect to `…/register/success?checkout=<attempt id>` or `…/register/failure?checkout=<attempt id>` can land _before_ the webhook. Both pages call `loadPaymentReturn` (`src/app/tournaments/[slug]/register/_lib/paymentReturn.ts`), which uses `resolveCheckoutState(attemptId, callerId)` (`_lib/resolvePaymentState.ts`):
+The CHIP redirect to `…/register/success?checkout=<attempt id>` or `…/register/failure?checkout=<attempt id>` can land _before_ the webhook. Both pages call `loadPaymentReturn` (`src/app/[locale]/tournaments/[slug]/register/_lib/paymentReturn.ts`), which uses `resolveCheckoutState(attemptId, callerId)` (`_lib/resolvePaymentState.ts`):
 
 - only the attempt's payer sees it; anyone else gets "No registration found";
 - a paid attempt short-circuits to `confirmed`;
@@ -169,7 +169,7 @@ Drive a real checkout and inspect the rows (`registrations.status`, `payments.st
 
 1. **Happy path** — register → pay on CHIP → land on `/register/success`. Expect `confirmed`/`paid` (webhook **and** the return-page reconcile agree).
 2. **Cart** — as a guardian, tick yourself and two dependents → one CHIP purchase with three lines → pay. Expect three `confirmed` registrations, one `paid` attempt, three confirmation emails, and "Paid together with …" on My Tournaments.
-3. **Decline → retry** — on the CHIP payform, fail once (test-decline card) then retry successfully on the **same** purchase. Expect `confirmed`/`paid` — verifies CHIP allows same-purchase retry (the premise of S1).
+3. **Decline → retry** — on the CHIP payform, fail once (choose the failure outcome on the FPX test bank) then retry successfully on the **same** purchase. Expect `confirmed`/`paid` — verifies CHIP allows same-purchase retry (the premise of S1).
 4. **Cancel on CHIP** — start checkout, cancel on the payform. Expect `failed_payment`/`failed`.
 5. **Abandon, resume live** — start checkout, close the tab, return to the register page within 10 min. Expect the **Continue Payment** card with every player and the same link, and a different cart blocked (`409`).
 6. **Abandon, resume after expiry** — wait out the 10-min hold, reload. Expect the form back (rows swept to `cancelled_payment`), and a fresh checkout issues a new link/timer.
@@ -211,7 +211,7 @@ Drive a real checkout and inspect the rows (`registrations.status`, `payments.st
 - `src/app/api/v1/tournaments/[slug]/checkout/route.ts` — parses the cart, checks every player, reuses or refuses a live attempt, calls `start_checkout`, cancels superseded purchases. `_lib/items.ts` (request parsing), `_lib/eligibility.ts` (per-player checks), `_lib/purchase.ts` (CHIP purchase with one line per player, or the free settle).
 - `src/services/checkout/settle.ts` — `settleCheckoutAttempt`, `findCheckoutAttempt`, `getCheckoutAttempt`.
 - `src/app/api/v1/webhooks/chip/route.ts` — signature verify + settle.
-- `src/app/tournaments/[slug]/register/(form)/page.tsx` + `_lib/cart.ts` + `_components/RegisterForm.tsx` / `PlayerEntry.tsx` — the cart; `_components/PaymentInProgress.tsx` — Continue Payment screen for a live attempt.
-- `src/app/tournaments/[slug]/register/_lib/resolvePaymentState.ts` + `paymentReturn.ts` — return-page reconcile + lazy expiry.
+- `src/app/[locale]/tournaments/[slug]/register/(form)/page.tsx` + `_lib/cart.ts` + `_components/RegisterForm.tsx` / `PlayerEntry.tsx` — the cart; `_components/PaymentInProgress.tsx` — Continue Payment screen for a live attempt.
+- `src/app/[locale]/tournaments/[slug]/register/_lib/resolvePaymentState.ts` + `paymentReturn.ts` — return-page reconcile + lazy expiry.
 - `supabase/migrations/001_tables.sql` — `checkout_attempts` and `payments`. `006_payment_functions.sql` — `compute_registration_amounts`, `start_checkout`, `settle_checkout_attempt`, the one-registration forms, cart-aware `expire_stale_pending_payments`, and the refund functions' attempt lookups. `assert_tournament_capacity`, `count_taken_seats` and the `check_tournament_capacity` INSERT trigger are in `003_functions_triggers.sql`.
 - `supabase/tests/settle_registration_payment.sql`, `supabase/tests/checkout_attempts.sql` — transaction-wrapped DB money-state regression tests, run in CI (see [Regression testing](#regression-testing) §B).

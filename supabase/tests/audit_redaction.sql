@@ -1,5 +1,5 @@
 -- =============================================================================
--- Regression test for audit-snapshot redaction (#516 / launch-readiness S3).
+-- Regression test for audit-snapshot redaction (#516, docs/wiki/audit-logs.md).
 --
 -- audit_trigger_func (003_functions_triggers.sql) writes full row snapshots into
 -- audit_logs, a table retained far longer than the rows it mirrors. Sensitive

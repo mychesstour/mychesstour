@@ -4,7 +4,7 @@ How a release is cut, how the footer and bug reports know which release a deploy
 
 ## Git tags are the source of truth
 
-The release version exists in exactly one place: the git tag of the GitHub release (`v0.10.0-alpha`, for example). `package.json` carries no version, so there is nothing to forget to bump and nothing to drift.
+The release version exists in exactly one place: the git tag of the GitHub release (`v0.18.0-beta`, for example). `package.json` carries no version, so there is nothing to forget to bump and nothing to drift.
 
 At build time, `next.config.ts` calls `resolveReleaseVersion()` (`src/lib/release-version.ts`), which runs:
 
@@ -12,26 +12,19 @@ At build time, `next.config.ts` calls `resolveReleaseVersion()` (`src/lib/releas
 git describe --tags --abbrev=0 --match "v[0-9]*"
 ```
 
-That is the nearest release tag reachable from the commit being built. The result is inlined as `APP_VERSION`, next to `APP_COMMIT` (the short `COMMIT_REF` Netlify sets during the build). Nothing reads git at runtime; Netlify functions have no repository.
+That is the nearest release tag reachable from the commit being built. The result is inlined as `APP_VERSION`, next to `APP_COMMIT` (the short `COMMIT_REF` the deploy job passes in). Nothing reads git at runtime; the Worker has no repository.
 
 | Where | What it shows |
 | -- | -- |
-| Footer, production | `v0.10.0-alpha` |
-| Footer, staging, branch deploys, deploy previews, local | `v0.10.0-alpha · 2579032` (commit appended when `COMMIT_REF` is set, so builds between two releases can be told apart) |
-| Bug reports (`/api/v1/feedback`, #616) | `v0.10.0-alpha (2579032)` |
-
-### On Netlify
-
-Netlify clones shallow and without tags, and a cached clone can hold stale ones. So when `NETLIFY=true`, the resolver first runs `git fetch --force --tags` (plus `--unshallow` on a shallow clone) against `origin`, falling back to `REPOSITORY_URL`. Then:
-
-- If the fetch fails but a tag is still found locally, the build continues with a warning in the build log (`Could not fetch git tags`). The version may be stale.
-- If no tag is reachable at all, **the build fails**, and Netlify keeps serving the previous deploy. Showing testers the wrong version is worse than a failed deploy.
-
-**Override.** Setting `APP_VERSION` in the site's environment skips git entirely and uses that value. It is for an emergency deploy when git can't be reached. Remove it afterwards, or every later build will show the same version.
+| Footer, production | `v0.18.0-beta` |
+| Footer, staging, Worker Previews, local | `v0.18.0-beta · 2579032` (commit appended when `COMMIT_REF` is set, so builds between two releases can be told apart) |
+| Bug reports (`/api/v1/feedback`, #616) | `v0.18.0-beta (2579032)` |
 
 ### On GitHub Actions (Cloudflare Workers)
 
-The Worker deploy job ([below](#deploying-the-cloudflare-workers)) checks out the full history with tags (`fetch-depth: 0`) and runs the same `git describe` itself before building. It passes the result in as `APP_VERSION`, and the checked-out commit as `COMMIT_REF` (the footer's commit) and `SENTRY_RELEASE`. If no tag is reachable, the step fails with `No v* git tag is reachable`, nothing is uploaded, and the Worker keeps serving the previous version, as on Netlify.
+The Worker deploy job ([below](#deploying-the-cloudflare-workers)) checks out the full history with tags (`fetch-depth: 0`) and runs the same `git describe` itself before building. It passes the result in as `APP_VERSION`, and the checked-out commit as `COMMIT_REF` (the footer's commit) and `SENTRY_RELEASE`. If no tag is reachable, the step fails with `No v* git tag is reachable`, nothing is uploaded, and the Worker keeps serving the previous version. Showing testers the wrong version is worse than a failed deploy.
+
+**Override.** `APP_VERSION`, when set, skips git entirely and is used as the version. It is for an emergency build from a machine when git can't be reached.
 
 ### Locally
 
@@ -72,7 +65,7 @@ Where it shows up:
 
 | Where | What |
 | -- | -- |
-| `/changelogs` | Every release, newest first, 10 per page (`/changelogs?page=2`), with an anchor per version (`/changelogs#v0.11.0-alpha`) |
+| `/changelogs` | Every release, newest first, 10 per page (`/changelogs?page=2`), with an anchor per version (`/changelogs#v0.18.0-beta`) |
 | Footer | A "Changelog" link, and the version text links to that release's entry, which is always first on page 1 |
 | "What's new" dialog | Once per browser after a new release, on the first ordinary page view (see below) |
 
@@ -87,7 +80,7 @@ Where it shows up:
 
 - Payload URL: `https://staging.mychesstour.com/api/v1/webhooks/github`, or `https://www.mychesstour.com/api/v1/webhooks/github` for production.
 - Content type: `application/json`.
-- Secret: generate one with `openssl rand -hex 32` and set the same value as `GITHUB_WEBHOOK_SECRET` on that Netlify site. A delivery with a missing or wrong signature gets a 401; with the variable unset, every delivery gets a 500.
+- Secret: generate one with `openssl rand -hex 32` and set the same value as the `GITHUB_WEBHOOK_SECRET` secret on that site's Worker. A delivery with a missing or wrong signature gets a 401; with the variable unset, every delivery gets a 500.
 - Events: "Let me select individual events" → **Releases** only.
 
 GitHub sends a `ping` when the webhook is created; its Recent Deliveries tab should show a 200. Without a working webhook, a site keeps serving the releases it already cached, so edits and new releases don't reach it.
@@ -97,9 +90,9 @@ GitHub sends a `ping` when the webhook is created; its Recent Deliveries tab sho
 ## Cutting a release
 
 1. Merge the release's PRs into `staging` and wait for the staging deploy to finish.
-2. Draft a GitHub pre-release with a new tag on `staging`. The tag must start with `v` and a digit (`vMAJOR.MINOR.PATCH-alpha`), or the resolver and the changelog ignore it. Press **Generate release notes**, then write the notes for users above the generated list, with `<!-- developer notes -->` between them ([format](#writing-the-notes)). Drafts never show on the site, so take your time.
+2. Draft a GitHub pre-release with a new tag on `staging`. The tag must start with `v` and a digit (`vMAJOR.MINOR.PATCH-beta`), or the resolver and the changelog ignore it. Press **Generate release notes**, then write the notes for users above the generated list, with `<!-- developer notes -->` between them ([format](#writing-the-notes)). Drafts never show on the site, so take your time.
 3. **Publish** the release.
-4. **Wait for the staging redeploy.** The deploy from step 1 was built before the tag existed, so until staging is rebuilt the footer still shows the previous release plus the commit, and the new release stays hidden. Publishing the release starts that rebuild on its own ([below](#redeploying-staging-on-release)); it shows in Netlify's deploy list as "Release v…".
+4. **Wait for the staging redeploy.** The deploy from step 1 was built before the tag existed, so until staging is rebuilt the footer still shows the previous release plus the commit, and the new release stays hidden. Publishing the release starts that rebuild on its own ([below](#redeploying-staging-on-release)); it shows in the Actions tab as a **Deploy on release** run.
 5. On `staging.mychesstour.com`, check that the footer shows the new tag, that `/changelogs` lists it with your notes, and that the "What's new" dialog appears (set `mct:lastSeenVersion` to the previous version first).
 6. To ship it to production, edit the release and untick **Set as a pre-release** ([Promoting to production](#promoting-to-production)).
 
@@ -107,20 +100,11 @@ To fix the notes later, edit the release on GitHub. Both sites pick up the chang
 
 ### Redeploying staging on release
 
-Netlify only builds on branch pushes and pull requests; it can't build when a tag is created. So the **Deploy on release** workflow (`.github/workflows/release-deploy.yml`, #689) runs when a release is published, pre-releases included, and POSTs to a Netlify build hook that builds `staging`'s head. If `staging` has moved past the tag, the footer shows the tag plus the newer commit, as for any build between releases.
+A push deploys staging, but creating a tag doesn't. So the **Deploy on release** workflow (`.github/workflows/release-deploy.yml`, #689) runs when a release is published, pre-releases included, and its `worker` job deploys the **staging Worker** from `staging`'s head ([below](#deploying-the-cloudflare-workers)). It builds `staging`'s head, never the tag itself, so a release tagged on an older commit can't roll staging back. If `staging` has moved past the tag, the footer shows the tag plus the newer commit, as for any build between releases.
 
-A release event runs the workflow file in the tagged commit, so this works for any release tagged on `staging` once the workflow is there. To redeploy by hand, use Netlify → staging site → Deploys → **Trigger deploy → Deploy site**, or run the workflow from the Actions tab with **Use workflow from** set to `staging`.
+A release event runs the workflow file in the tagged commit, so this works for any release tagged on `staging` once the workflow is there. Run by hand from the Actions tab, the workflow only deploys the staging Worker when **Use workflow from** is `staging`: a called workflow keeps the ref it was started from, and the `staging` environment refuses other branches. To redeploy only the Worker, use **Deploy Workers** ([below](#redeploying-by-hand)).
 
-**Never use "Publish deploy" on an existing deploy to pick up a new tag.** It serves that deploy's old build, whose version was fixed when it was built, so the footer keeps the previous release. It also locks auto-publishing, so later builds finish but never go live until you click **Unlock to start auto publishing** on the Deploys page.
-
-**Setting up the hook**, once:
-
-1. Netlify → staging site → Site configuration → Build & deploy → Continuous deployment → Build hooks → **Add build hook**, branch `staging`.
-2. Save its URL as the repository secret `NETLIFY_STAGING_BUILD_HOOK` (GitHub → Settings → Secrets and variables → Actions). It's a repository secret, not a secret of the `staging` environment, because that environment only admits the `staging` branch and a release event runs on the tag. Anyone holding the URL can start a staging build, nothing more.
-
-Without the secret, the workflow fails with an error naming it, and staging has to be redeployed by hand.
-
-The same workflow also deploys the **staging Worker** from `staging`'s head, through its `worker` job ([below](#deploying-the-cloudflare-workers)). Until the switch-over (#800) both run on every release; #800 removes the Netlify job and the hook. Run by hand, the workflow only deploys the staging Worker when you pick the `staging` branch: a called workflow keeps the ref it was started from, and the `staging` environment refuses other branches. To redeploy only the Worker, use **Deploy Workers** ([below](#redeploying-by-hand)).
+The workflow still has a `redeploy` job from the Netlify days, which POSTs to the `NETLIFY_STAGING_BUILD_HOOK` build hook. #934 removes it with the hook.
 
 ### Promoting to production
 
@@ -133,11 +117,11 @@ If the migration fails, the deploy is skipped and production keeps the previous 
 
 **Rolling back or redeploying.** Actions → **Deploy on release** → **Run workflow**, with **Use workflow from** set to the release's tag (under **Tags**). It deploys that tag to production and skips the migration, so the schema stays at the newest release's, which is fine as long as migrations only add things ([Ordering against the deploy](database-migrations.md#ordering-against-the-deploy)). Only tags cut after #821 can be picked: older ones don't have the production job.
 
-**`master` is a record.** After promoting, merge `staging` into `master` with a **merge** (not a squash or a rebase), so `master` keeps the released history. Merging deploys nothing. Until #800 takes `www` off Netlify, don't merge: Netlify builds `master` for `www` and would put the full app there.
+**`master` is a record.** After promoting, merge `staging` into `master` with a **merge** (not a squash or a rebase), so `master` keeps the released history. Merging deploys nothing: production only ever runs release tags. `master` still holds a temporary `production-worker-deploy.yml` from before #821, which runs only when that file itself changes on `master`.
 
 ## Deploying the Cloudflare Workers
 
-The app is moving from Netlify to Cloudflare Workers (#795, ADR 0030). Until the switch-over (#800), Netlify stays the live host for `www.` and `staging.mychesstour.com`, and GitHub Actions deploys the Workers beside it, to their `*.workers.dev` URLs (#799).
+Staging and production run on Cloudflare Workers (#795, #800, [ADR 0030](../adr/0030-host-on-cloudflare-workers-with-vinext.md)), at `staging.mychesstour.com` and `www.mychesstour.com`. GitHub Actions deploys them (#799).
 
 | Target | Worker | Deploys | Workflow |
 | -- | -- | -- | -- |
@@ -149,9 +133,9 @@ All three call `.github/workflows/worker-deploy.yml`, which builds with `vite bu
 
 - **One config, two Workers.** `cloudflare.config.ts` picks the Worker and its Response Store bucket from cf's mode: `production` → production, anything else → staging. They never share a cache. A preview build uses the staging Worker with its own bucket (`preview-response-store-cache-bodies`), and a preview of production is refused.
 - **Runtime values are declared in `cloudflare.config.ts`.** A server-side `process.env` value reaches the Worker only if the config declares it. Secrets use `bindings.secret()` and get their value on the Worker (dashboard or `npx cf workers secrets update`); a new one needs a value on the staging Worker, its Previews Base and the production Worker before the change that declares it is merged. Plain values use `bindings.text()`: per target in the config's `targets` (`CHIP_SEND_API_URL`, `AUDIT_LOG_PRUNE`, `PRE_LAUNCH`), or once for both (`CLOUDFLARE_EMAIL_ACCOUNT_ID`, `EMAIL_FROM_ADDRESS`). Don't change the Worker's configuration in the dashboard (variables, bindings): CI deploys with `cf deploy --force`, which replaces it with the config's, and Cloudflare's prompt to copy variables into `wrangler.toml` doesn't apply to this project. Secrets are kept across deploys.
-- **Previews never touch production.** They run with the staging Worker's Previews secrets (staging's Supabase project and CHIP sandbox keys) and get their own Durable Object namespace. Their `workers.dev` URL sends `X-Robots-Tag: noindex`, as Netlify's deploy previews do (#653). Forks and Dependabot get no preview: their runs can't read the Cloudflare token.
+- **Previews never touch production.** They run with the staging Worker's Previews secrets (staging's Supabase project and CHIP sandbox keys) and get their own Durable Object namespace. Their `workers.dev` URL sends `X-Robots-Tag: noindex` (#653). Forks and Dependabot get no preview: their runs can't read the Cloudflare token.
 - **Build-time values.** `NEXT_PUBLIC_*` values are inlined by the build, so each target reads them from the GitHub environment of the same name (`staging`, `production`, `preview`). A preview's `NEXT_PUBLIC_SITE_URL` is computed from its URL instead. A missing required value fails the build with an error naming it.
-- **A failed run changes nothing.** The build finishes before anything is uploaded, and cf only moves traffic to a new version after the whole upload succeeds, so the previous version keeps serving, as with a failed Netlify build. The run's summary and the environment link on the commit or PR show the deployed URL.
+- **A failed run changes nothing.** The build finishes before anything is uploaded, and cf only moves traffic to a new version after the whole upload succeeds, so the previous version keeps serving. The run's summary and the environment link on the commit or PR show the deployed URL.
 - **Concurrency.** A newer push cancels a staging or preview deploy still in progress. Production deploys queue instead.
 - **Version.** See [On GitHub Actions](#on-github-actions-cloudflare-workers).
 
@@ -163,7 +147,7 @@ With it on, `src/proxy.ts` decides every request before the app sees it:
 
 | Request | Answer |
 | -- | -- |
-| `/` | The waitlist page (`src/app/coming-soon/page.tsx`), served at `/` |
+| `/` | The waitlist page (`src/app/[locale]/coming-soon/page.tsx`), served at `/` |
 | `/api/v1/webhooks/*`, `/api/v1/cron/*`, `/robots.txt` | Handled as usual |
 | Any other `/api/*` | 404 |
 | Any other page, `/coming-soon` included | 307 redirect to `/` |
@@ -193,7 +177,7 @@ The form writes the `waitlist` table with the service role. No client role can r
 
 1. **API token.** My Profile → API Tokens → Create Token, custom: *Account → Workers Scripts → Edit* and *Account → Workers R2 Storage → Edit*, for this account only. Save it as the repository secret `CLOUDFLARE_API_TOKEN`. `CLOUDFLARE_ACCOUNT_ID` isn't needed: `cloudflare.config.ts` sets `accountId`.
 2. **workers.dev subdomain.** Workers & Pages → Account details → Subdomain. Save the part before `.workers.dev` as the repository variable `WORKERS_DEV_SUBDOMAIN`. Previews build their URL from it.
-3. **Production Worker.** A Worker's first deploy fails until every `bindings.secret()` in `cloudflare.config.ts` has a value, and Actions doesn't upload secrets. So deploy production once by hand, with production's values for all 14 secrets in a JSON file (JSON, not `.env`: cf expands `$VAR` in `.env` files). Delete the file afterwards:
+3. **Production Worker.** A Worker's first deploy fails until every `bindings.secret()` in `cloudflare.config.ts` has a value, and Actions doesn't upload secrets. So deploy production once by hand, with production's values for all 13 secrets in a JSON file (JSON, not `.env`: cf expands `$VAR` in `.env` files). Delete the file afterwards:
 
    ```bash
    npx vite build --mode production
@@ -206,7 +190,7 @@ The form writes the `waitlist` table with the service role. No client role can r
 **GitHub** (Settings → Environments, and Settings → Secrets and variables → Actions)
 
 5. **Environments.** `staging` already exists (it holds the migration secret). Add **Deployment branches and tags → tag `v*`** to it, because a release event runs on its tag, and without the rule the release's Worker deploy is refused. Create `production` (branch `master` and tag `v*`: a full release deploys from its tag, and `master` only for the temporary `production-worker-deploy.yml` there) and `preview` (no restriction: pull request runs use `refs/pull/...`).
-6. **Variables of each environment:** `NEXT_PUBLIC_SITE_URL` (staging and production only; the Worker's `workers.dev` URL until #800 moves the domains), `NEXT_PUBLIC_ENVIRONMENT` (`staging` for staging and preview, `production`), `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLIC_KEY`, `NEXT_PUBLIC_SENTRY_DSN`, `NEXT_PUBLIC_SENTRY_ENVIRONMENT`, `NEXT_PUBLIC_POSTHOG_KEY`, `NEXT_PUBLIC_POSTHOG_HOST`. `preview` gets staging's values. Paste them without quotes.
+6. **Variables of each environment:** `NEXT_PUBLIC_SITE_URL` (staging and production only: `https://staging.mychesstour.com` and `https://www.mychesstour.com`), `NEXT_PUBLIC_ENVIRONMENT` (`staging` for staging and preview, `production`), `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLIC_KEY`, `NEXT_PUBLIC_SENTRY_DSN`, `NEXT_PUBLIC_SENTRY_ENVIRONMENT`, `NEXT_PUBLIC_POSTHOG_KEY`, `NEXT_PUBLIC_POSTHOG_HOST`. `preview` gets staging's values. Paste them without quotes.
    Add the secret `PRODUCTION_DATABASE_URL` to `production`, for the release's migrations ([database-migrations.md](database-migrations.md#setup-admin-once)).
 7. **Repository secrets and variables for source maps** ([error-monitoring.md](error-monitoring.md)): secret `SENTRY_AUTH_TOKEN`, variables `SENTRY_ORG` and `SENTRY_PROJECT`. Without the token, builds still deploy, with minified stack traces.
 8. **Supabase redirect URLs.** Add each Worker's URL, and `https://*-staging.<subdomain>.workers.dev/**` to the staging project, so sign-in links work there.

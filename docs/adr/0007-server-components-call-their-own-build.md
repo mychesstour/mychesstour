@@ -3,6 +3,12 @@
 - Status: Accepted
 - Date: 2026-11-21
 - Issue: #675
+- Update (2026-12-10): #795 replaced `selfApiFetch` with `callRoute`
+  (`src/lib/http/call-route.ts`), which runs the route handler in-process,
+  because a Worker can't fetch its own hostname. The aim stands: a page reads
+  its own build's API. `resolveRequestOrigin` remains for the origin policy
+  ([0005](0005-browser-api-origin-policy.md)). See
+  [site-url](../wiki/site-url.md#internal-api-calls-callroute).
 
 ## Context
 

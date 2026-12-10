@@ -57,7 +57,7 @@ The admin route sends the cancellation notice after its response, and the sweep 
 Approving a cancellation used to fire every refund inside the admin's PATCH. For a tournament with hundreds of confirmed players that can outlast the serverless function's time limit, leaving the remainder unfired. Now the approval only queues the refunds (phase 1) and a scheduled sweep fires them.
 
 - **Trigger.** `.github/workflows/cancellation-refunds.yml` runs every 5 minutes (GitHub's shortest schedule, and runs can start late) and POSTs `/api/v1/cron/refunds` with `CRON_SECRET`, like the payout and FIDE crons. Also runnable on demand from the Actions tab.
-- **Chunked.** One call loads up to 100 refunds and stops starting new CHIP calls once `REFUND_SWEEP_BUDGET_MS` (6s) has passed. That budget fits the tightest synchronous limit the app may run under (Netlify can hold functions to 10s). The response is `{ fired, outcomes, more }`, and the workflow calls again while `more` is true, up to 40 calls a run. A run that doesn't finish leaves the rest to the next.
+- **Chunked.** One call loads up to 100 refunds and stops starting new CHIP calls once `REFUND_SWEEP_BUDGET_MS` (6s) has passed. That budget leaves room inside the route's 60-second limit and Cloudflare's per-request limits. The response is `{ fired, outcomes, more }`, and the workflow calls again while `more` is true, up to 40 calls a run. A run that doesn't finish leaves the rest to the next.
 - **The work list.** `list_unfired_cancellation_refunds(p_min_age, p_limit)` returns pending, unsettled refunds with `last_fired_at` NULL on **cancelled** tournaments, or with `reason = 'tournament_rescheduled'` (#592), oldest first. It leaves out refunds queued inside the grace period, ones with no CHIP purchase (the claim refuses those unstamped, so every run would retry them; they reach the stuck list instead), and refunds on tournaments that aren't cancelled, so a future player-requested refund awaiting review (#509) is never fired by it.
 - **One shot.** A refund leaves the list the moment it is claimed. If it then doesn't settle (CHIP down, refused, failed, the function stopped mid-call), the sweep never retries it: once it is `REFUND_STUCK_AFTER_MINUTES` old it is on the Stuck refunds page below. The first fire skips the CHIP read the re-fire does: nothing can have moved on a refund nobody has fired.
 - **Overlap is safe.** Two sweeps, or a sweep and an admin's Retry, both go through `claim_refund_fire`, so CHIP is called once.
@@ -115,10 +115,10 @@ Each line booked gets a `refunds` row with `reason = 'chip_dashboard'` and no re
 
 Emails: **Refund made in the CHIP dashboard** (booked) and **Unrecorded CHIP dashboard refund** (not attributable) go to every platform admin, linking to the tournament's admin page.
 
-## Open risks / TODO
+## Resolved risks
 
-These are known gaps carried from implementation. Track before relying on this in production. Each
-has an issue: **#499** for refund monitoring/metrics. 5 is resolved by #498. 1 and 2 are resolved by #495. A refund
+These were the known gaps carried from implementation. All five are resolved; refund monitoring
+beyond the stuck list and Sentry (#499) was closed as not planned. 5 is resolved by #498. 1 and 2 are resolved by #495. A refund
 stuck in `pending` is no longer silent (4, resolved by #497): it shows on the admin dashboard. The
 inline fan-out (3) is resolved by #496: refunds are fired by a scheduled sweep.
 
@@ -148,7 +148,7 @@ Chargebacks (`payment.charged_back`, `payment.chargeback_reversed`) are routed o
 - `supabase/migrations/004_rls.sql` — "Players can view refunds of own registrations", "Org refund managers can view tournament refunds".
 - `src/services/refunds/notify.ts` — `notifyRefundSettlement` (outcome emails); `src/services/chip/payment-method-label.ts` — `describePaymentMethod`.
 - `src/lib/refunds/state.ts` — `refundState`, `liveRefund`.
-- `src/app/api/v1/me/registrations/route.ts` + `src/app/my/tournaments/_components/RegistrationsClient.tsx` — player view; `src/app/my/organizations/[orgId]/tournaments/[id]/_data/getTournamentManageData.ts` + `_components/TournamentManageClient.tsx` — organizer view.
+- `src/app/api/v1/me/registrations/route.ts` + `src/app/[locale]/my/tournaments/_components/RegistrationsClient.tsx` — player view; `src/app/[locale]/my/organizations/[orgId]/tournaments/[id]/_data/getTournamentManageData.ts` + `_components/TournamentManageClient.tsx` — organizer view.
 - `supabase/migrations/002_indexes.sql` — `uniq_active_refund_per_registration`, `uniq_paid_refund_per_registration`.
 - `supabase/tests/settle_refund.sql` — transaction-wrapped DB money-state regression test (queue-on-approve, mirrored ledger row, idempotent re-settle, failure-stays-pending, `newly_settled`/`newly_failed` once each, retry + payout reverses to zero, duplicate-refund guard). `supabase/tests/refund_writes.sql` F5 — a player reads their own cancellation refund, not another player's. `supabase/tests/refund_refire.sql` — stuck vs. in flight, the claim's refusals (settled / chip id / rejected / in flight / no purchase), and the list matching the claim. `supabase/tests/out_of_band_refunds.sql` — CHIP-dashboard refunds (single line, one line of several, a whole purchase, unmatched, redelivery). `supabase/tests/refund_sweep.sql` — the sweep's work list (grace period, order, limit; fired / settled / rejected / no purchase / not cancelled left out).
 
