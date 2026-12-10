@@ -112,7 +112,7 @@ supabase/
   migrations/        Append-only schema history (Supabase CLI)
   tests/             SQL regression suites and run.sh
   staging/           Seed data and staging-only scripts (never run on production)
-docs/wiki/           Design docs and runbooks (index below)
+docs/wiki/           Design docs and runbooks
 docs/adr/            Architecture decision records: the why behind non-obvious code
 .github/workflows/   CI, staging migrations and the scheduled jobs
 ```
@@ -255,25 +255,3 @@ Until launch the [scheduled jobs](#scheduled-jobs) call staging, using the stagi
 - [ ] Smoke-test with a real small payment, then refund it (#129).
 - [ ] Sentry: repeat step 9.1 against production.
 - [ ] PostHog: repeat step 6 against production.
-
-## Docs
-
-| Topic                                            | Page                                                                                                                                                                                                                                                               |
-| ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| API routes, errors, rate limits, CORS            | [api-design.md](docs/wiki/api-design.md)                                                                                                                                                                                                                           |
-| Sessions and auth                                | [authentication-flow.md](docs/wiki/authentication-flow.md)                                                                                                                                                                                                         |
-| Roles and permissions                            | [roles-and-permissions.md](docs/wiki/roles-and-permissions.md)                                                                                                                                                                                                     |
-| Money: payments, refunds, payouts, prizes        | [payment-flow.md](docs/wiki/payment-flow.md), [refund-flow.md](docs/wiki/refund-flow.md), [payout-flow.md](docs/wiki/payout-flow.md), [prize-flow.md](docs/wiki/prize-flow.md), [chip-webhook.md](docs/wiki/chip-webhook.md), [chip-api.md](docs/wiki/chip-api.md) |
-| Editing a tournament after publish               | [tournament-editing.md](docs/wiki/tournament-editing.md)                                                                                                                                                                                                           |
-| Database migrations and the SQL test suites      | [database-migrations.md](docs/wiki/database-migrations.md)                                                                                                                                                                                                         |
-| Releases, the version and the changelog          | [releases.md](docs/wiki/releases.md)                                                                                                                                                                                                                               |
-| Public links vs internal API calls               | [site-url.md](docs/wiki/site-url.md)                                                                                                                                                                                                                               |
-| English and Bahasa Malaysia                      | [i18n.md](docs/wiki/i18n.md)                                                                                                                                                                                                                                       |
-| Error monitoring                                 | [error-monitoring.md](docs/wiki/error-monitoring.md)                                                                                                                                                                                                               |
-| Product analytics                                | [analytics.md](docs/wiki/analytics.md)                                                                                                                                                                                                                             |
-| Third-party services and their server regions    | [infrastructure.md](docs/wiki/infrastructure.md)                                                                                                                                                                                                                   |
-| Redis keys and the shared database               | [redis.md](docs/wiki/redis.md)                                                                                                                                                                                                                                     |
-| Account deletion runbook                         | [account-deletion.md](docs/wiki/account-deletion.md)                                                                                                                                                                                                               |
-| QA access to the staging database                | [staging-db-access.md](docs/wiki/staging-db-access.md)                                                                                                                                                                                                             |
-| Visual design                                    | [design-system.md](docs/wiki/design-system.md)                                                                                                                                                                                                                     |
-| Why the code is the way it is (decision records) | [docs/adr/](docs/adr/README.md)                                                                                                                                                                                                                                    |
