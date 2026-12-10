@@ -2,6 +2,7 @@
 
 import { useState, useMemo } from "react";
 import { useTranslations } from "next-intl";
+import { Link } from "@/i18n/navigation";
 import { SUPPORTED_COUNTRIES } from "@/lib/tournaments/venues";
 import type { Tournament } from "../types";
 import { getTournamentDateState } from "../utils";
@@ -197,6 +198,14 @@ export default function TournamentsClient({ tournaments, now }: Props) {
             )}
           </div>
         )}
+        <p className="mt-10 text-center">
+          <Link
+            href="/tournaments/archived"
+            className="font-lato text-text-muted hover:text-gold-bright text-sm transition-colors"
+          >
+            {t("viewArchived")}
+          </Link>
+        </p>
       </div>
     </>
   );

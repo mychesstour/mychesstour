@@ -44,3 +44,11 @@ describe("ensureUniqueSlug", () => {
     expect(result).toBe("penang-open-3");
   });
 });
+
+describe("reserved slugs", () => {
+  it("never hands out a slug a static route uses", async () => {
+    expect(await ensureUniqueSlug("archived", async () => false)).toBe(
+      "archived-2",
+    );
+  });
+});

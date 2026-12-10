@@ -1,5 +1,6 @@
 import { supabaseAdmin } from "@/services/supabase/admin";
 import { resolveTimeZone } from "@/lib/tournaments/datetime";
+import { isArchived, listedEndDateFloor } from "@/lib/tournaments/listing";
 import { NextResponse } from "next/server";
 import { internalErrorResponse } from "@/lib/http/internal-error";
 import { withRequestLocale } from "@/i18n/api-locale";
@@ -30,7 +31,8 @@ interface ParticipantCount {
 }
 
 async function handleGet() {
-  const { data: rows, error } = await supabaseAdmin
+  const now = new Date();
+  const { data: found, error } = await supabaseAdmin
     .from("tournaments")
     .select(
       `id, slug, organization_id, name, venue_name, venue_state, timezone,
@@ -38,6 +40,7 @@ async function handleGet() {
       restrictions, max_participants, status`,
     )
     .eq("status", "published")
+    .gte("end_date", listedEndDateFloor(now))
     .order("start_date", { ascending: true });
 
   if (error) {
@@ -47,8 +50,10 @@ async function handleGet() {
     );
   }
 
+  const rows = (found as TournamentRow[]).filter((t) => !isArchived(t, now));
+
   const participantCounts: Record<string, number> = {};
-  const ids = (rows as TournamentRow[]).map((t) => t.id);
+  const ids = rows.map((t) => t.id);
 
   if (ids.length > 0) {
     const { data: countsData } = await supabaseAdmin.rpc(
@@ -62,7 +67,7 @@ async function handleGet() {
     }
   }
 
-  const data = (rows as TournamentRow[]).map((t) => {
+  const data = rows.map((t) => {
     return {
       id: t.id,
       slug: t.slug,

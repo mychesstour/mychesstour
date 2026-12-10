@@ -1,6 +1,8 @@
 const MAX_SLUG_LENGTH = 50;
 const FALLBACK_SLUG = "tournament";
 
+const RESERVED_SLUGS = new Set(["archived"]);
+
 const COMBINING_MARKS = /[̀-ͯ]/g;
 
 export function slugify(text: string): string {
@@ -20,7 +22,7 @@ export async function ensureUniqueSlug(
   base: string,
   exists: (candidate: string) => Promise<boolean>,
 ): Promise<string> {
-  if (!(await exists(base))) return base;
+  if (!RESERVED_SLUGS.has(base) && !(await exists(base))) return base;
 
   for (let n = 2; ; n++) {
     const candidate = `${base}-${n}`;

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 // ── Mocks ─────────────────────────────────────────────────────
 
@@ -257,6 +257,44 @@ describe("generateMetadata", () => {
     });
 
     expect(result.description).toBe("Custom tournament description.");
+  });
+
+  describe("archived tournaments", () => {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it("keeps a tournament that ended 30 days ago indexable", async () => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(new Date("2026-07-02T04:00:00Z"));
+      mockCallRoute.mockResolvedValue({
+        ok: true,
+        json: async () => makeTournamentPayload(),
+      });
+
+      const { generateMetadata } = await import("../page");
+      const result = await generateMetadata({
+        params: Promise.resolve({ slug: SLUG }),
+      });
+
+      expect(result.robots).toBeUndefined();
+    });
+
+    it("asks search engines not to index one that ended 31 days ago", async () => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(new Date("2026-07-03T04:00:00Z"));
+      mockCallRoute.mockResolvedValue({
+        ok: true,
+        json: async () => makeTournamentPayload(),
+      });
+
+      const { generateMetadata } = await import("../page");
+      const result = await generateMetadata({
+        params: Promise.resolve({ slug: SLUG }),
+      });
+
+      expect(result.robots).toEqual({ index: false });
+    });
   });
 
   it("builds auto description with FIDE and MCF labels when both are rated", async () => {

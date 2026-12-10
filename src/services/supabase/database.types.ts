@@ -1673,6 +1673,11 @@ isOneToOne: false
         isOneToOne: true
         isSetofReturn: false
       } },
+"search_archived_tournaments":
+{ Args: { "p_format"?: string,"p_limit"?: number,"p_offset"?: number,"p_query"?: string,"p_state"?: string,"p_year"?: number }; Returns: {
+              "end_date": string,"format": Json,"id": string,"is_fide_rated": boolean,"is_mcf_rated": boolean,"name": string,"organization_name": string,"slug": string,"start_date": string,"time_control": Json,"timezone": string,"total_count": number,"venue_country": string,"venue_name": string,"venue_state": string
+            }[]
+                           },
 "self_managed_minor":
 { Args: { "p_user_id": string }; Returns: boolean
                            },
@@ -1723,6 +1728,9 @@ isOneToOne: false
                            },
 "tournament_end_instant":
 { Args: { "p_tournament_id": string }; Returns: string
+                           },
+"tournament_is_archived":
+{ Args: { "p_end_date": string,"p_timezone": string }; Returns: boolean
                            },
 "tournament_payout_block_reason":
 { Args: { "p_tournament_id": string }; Returns: string
