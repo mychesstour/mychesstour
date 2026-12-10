@@ -1749,6 +1749,14 @@
     "refunds": "Refunds ({count})",
     "refundsExplain": "{summary}. Each player gets their entry fee back in full, and MY Chess Tour gives up its commission on it. Refunds that have cleared are deducted from this tournament's revenue.",
     "refundsFailed": "A failed refund is still owed to the player, and MY Chess Tour support will arrange it with them.",
+    "chargebacks": "Chargebacks ({count})",
+    "chargebacksExplain": "A payer disputed these payments with their card issuer or e-wallet, and the money was taken back. A chargeback comes off this tournament's revenue as a refund would, unless the dispute is reversed. While one is disputed, payouts for this tournament are on hold. The players stay registered.",
+    "chargebacksShortfall": "You have already been paid {amount} more than this tournament has now earned. Under the Organizer Agreement this is owed back to MY Chess Tour, and any later revenue from this tournament goes towards it first.",
+    "chargebackState": {
+      "open": "Disputed",
+      "lost": "Final",
+      "reversed": "Reversed"
+    },
     "columns": {
       "player": "Player",
       "amount": "Amount",
@@ -2151,6 +2159,7 @@
     "blockTournamentCancelled": "The tournament is cancelled.",
     "blockCancellationPending": "A cancellation request is under review.",
     "blockRefundPending": "A player refund has not settled yet.",
+    "blockChargebackOpen": "A player's payment was charged back and the dispute is still open.",
     "blockFallback": "This tournament cannot be paid out right now.",
     "earlyNotPublished": "Early payouts are only available for published tournaments.",
     "earlyBeneficiarySet": "This tournament pays out to a nominated organization, so it can only be paid out in full after it ends.",

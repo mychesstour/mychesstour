@@ -1749,6 +1749,14 @@
     "refunds": "Bayaran Balik ({count})",
     "refundsExplain": "{summary}. Setiap pemain mendapat semula yuran penyertaan mereka sepenuhnya, dan MY Chess Tour melepaskan komisennya. Bayaran balik yang telah selesai ditolak daripada hasil kejohanan ini.",
     "refundsFailed": "Bayaran balik yang gagal masih terhutang kepada pemain, dan sokongan MY Chess Tour akan menguruskannya dengan mereka.",
+    "chargebacks": "Caj balik ({count})",
+    "chargebacksExplain": "Pembayar telah mempertikaikan bayaran ini dengan pengeluar kad atau e-dompet mereka, dan wang itu telah diambil balik. Caj balik ditolak daripada hasil kejohanan ini seperti bayaran balik, melainkan pertikaian itu diterbalikkan. Selagi ada yang masih dipertikaikan, pembayaran kepada anda bagi kejohanan ini ditangguhkan. Pemain kekal berdaftar.",
+    "chargebacksShortfall": "Anda telah dibayar {amount} lebih daripada hasil kejohanan ini sekarang. Di bawah Perjanjian Penganjur, jumlah ini perlu dibayar balik kepada MY Chess Tour, dan sebarang hasil kemudian daripada kejohanan ini akan digunakan untuknya dahulu.",
+    "chargebackState": {
+      "open": "Dipertikai",
+      "lost": "Muktamad",
+      "reversed": "Diterbalikkan"
+    },
     "columns": {
       "player": "Pemain",
       "amount": "Jumlah",
@@ -2151,6 +2159,7 @@
     "blockTournamentCancelled": "Kejohanan ini telah dibatalkan.",
     "blockCancellationPending": "Permohonan pembatalan sedang disemak.",
     "blockRefundPending": "Bayaran balik kepada pemain belum selesai.",
+    "blockChargebackOpen": "Bayaran seorang pemain telah dicaj balik dan pertikaiannya masih belum selesai.",
     "blockFallback": "Kejohanan ini tidak boleh dibayar buat masa ini.",
     "earlyNotPublished": "Pembayaran awal hanya tersedia untuk kejohanan yang diterbitkan.",
     "earlyBeneficiarySet": "Kejohanan ini membuat pembayaran kepada organisasi yang dicalonkan, jadi ia hanya boleh dibayar sepenuhnya selepas tamat.",

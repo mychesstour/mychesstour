@@ -4,6 +4,7 @@ import {
   chipOutcome,
   chipRefundOutcome,
   isChipRefundEvent,
+  chipChargebackEvent,
 } from "@/services/chip/chip";
 import {
   PURGE_PROFILE,
@@ -16,6 +17,10 @@ import {
   settleCheckoutAttempt,
 } from "@/services/checkout/settle";
 import { findRefundForPurchase } from "@/services/refunds/correlate";
+import {
+  recordChargeback,
+  recordChargebackReversal,
+} from "@/services/chargebacks/chargebacks";
 import { recordOutOfBandRefund } from "@/services/refunds/out-of-band";
 import {
   notifyRefundSettlement,
@@ -67,7 +72,7 @@ function extractRelatedPurchaseId(relatedTo: unknown): string | null {
   ) {
     return related.id;
   }
-  console.warn("CHIP webhook: unrecognised related_to on a refund event", {
+  console.warn("CHIP webhook: unrecognised related_to on a refund or chargeback event", {
     relatedTo,
   });
   return null;
@@ -108,6 +113,65 @@ async function handleOutOfBandRefund(
     console.warn("CHIP webhook: refund made in the CHIP dashboard was not recorded", {
       originalPurchaseId,
       chipRefundId,
+      reason: result.reason,
+    });
+  }
+  return ack();
+}
+
+async function handleChargebackEvent(
+  payload: ChipCallbackPayload,
+  event: "charged_back" | "chargeback_reversed",
+): Promise<NextResponse> {
+  const chipPaymentId = payload.id;
+  const purchaseId = extractRelatedPurchaseId(payload.related_to);
+  const amountCents = payload.payment?.amount;
+  if (
+    !chipPaymentId ||
+    !purchaseId ||
+    (event === "charged_back" &&
+      (typeof amountCents !== "number" || amountCents <= 0))
+  ) {
+    console.error("CHIP webhook: chargeback event that can't be recorded", {
+      event: payload.event_type,
+      chipPaymentId,
+      purchaseId,
+      amountCents,
+    });
+    return ack();
+  }
+
+  const result =
+    event === "charged_back"
+      ? await recordChargeback(
+          chipPaymentId,
+          purchaseId,
+          amountCents as number,
+          payload.transaction_data?.payment_method ?? null,
+        )
+      : await recordChargebackReversal(chipPaymentId, purchaseId);
+  if ("error" in result) {
+    return internalErrorResponse(
+      `CHIP webhook: failed to record ${event} ${chipPaymentId} on purchase ${purchaseId}; asking CHIP to redeliver`,
+      result.error,
+    );
+  }
+  if (result.recorded) {
+    console.warn(`CHIP webhook: recorded ${event}`, {
+      chipPaymentId,
+      purchaseId,
+      chargebackId: result.chargeback_id,
+      tournamentId: result.tournament_id,
+    });
+  } else if (result.reason === "already_recorded") {
+    console.info(`CHIP webhook: ${event} already recorded`, {
+      chipPaymentId,
+      purchaseId,
+    });
+  } else {
+    console.error(`CHIP webhook: ${event} not recorded`, {
+      chipPaymentId,
+      purchaseId,
       reason: result.reason,
     });
   }
@@ -300,6 +364,11 @@ async function handlePost(request: NextRequest): Promise<NextResponse> {
 
   // Refund events settle a refund, not a registration — route them out before the
   // registration path so a refund can't be mistaken for a purchase settlement.
+  const chargebackEvent = chipChargebackEvent(payload.event_type);
+  if (chargebackEvent) {
+    return handleChargebackEvent(payload, chargebackEvent);
+  }
+
   if (isChipRefundEvent(payload.event_type, payload.status)) {
     return handleRefundEvent(payload);
   }

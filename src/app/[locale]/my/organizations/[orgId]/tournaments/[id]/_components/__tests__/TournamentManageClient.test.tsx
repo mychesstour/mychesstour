@@ -151,6 +151,78 @@ describe("TournamentManageClient", () => {
   });
 });
 
+describe("TournamentManageClient chargebacks", () => {
+  function renderWithChargebacks(
+    chargebacks: React.ComponentProps<
+      typeof TournamentManageClient
+    >["chargebacks"],
+  ) {
+    return render(
+      <TournamentManageClient
+        orgId={ORG_ID}
+        tournament={TOURNAMENT}
+        stats={{ total: 1, confirmed: 1, pending: 0 }}
+        participants={PARTICIPANTS}
+        cancellationPending={false}
+        chargebacks={chargebacks}
+      />,
+    );
+  }
+
+  it("lists each chargeback with its players, amount, state and date", () => {
+    renderWithChargebacks([
+      {
+        id: "cb-1",
+        player_names: ["Ahmad Ali", "Siti Aminah"],
+        amount_cents: 20000,
+        status: "open",
+        opened_at: "2099-08-10T02:00:00Z",
+        shortfall_cents: 0,
+      },
+      {
+        id: "cb-2",
+        player_names: ["Lim Wei"],
+        amount_cents: 10000,
+        status: "reversed",
+        opened_at: "2099-08-12T02:00:00Z",
+        shortfall_cents: 0,
+      },
+    ]);
+
+    expect(screen.getByText("Chargebacks (2)")).toBeTruthy();
+    expect(screen.getByText("Ahmad Ali, Siti Aminah")).toBeTruthy();
+    expect(screen.getByText("RM 200.00")).toBeTruthy();
+    expect(screen.getByText("Disputed")).toBeTruthy();
+    expect(screen.getByText("Reversed")).toBeTruthy();
+    expect(screen.getByText("10 Aug 2099")).toBeTruthy();
+    expect(screen.getByText(/payouts for this tournament are on hold/)).toBeTruthy();
+    expect(screen.queryByText(/owed back/)).toBeNull();
+  });
+
+  it("says what the organizer owes back after a payout", () => {
+    renderWithChargebacks([
+      {
+        id: "cb-1",
+        player_names: ["Ahmad Ali"],
+        amount_cents: 10000,
+        status: "lost",
+        opened_at: "2099-08-10T02:00:00Z",
+        shortfall_cents: 9200,
+      },
+    ]);
+
+    expect(screen.getByText("Final")).toBeTruthy();
+    expect(screen.getByRole("status").textContent).toMatch(
+      /already been paid RM 92\.00 more than this tournament has now earned/,
+    );
+  });
+
+  it("shows nothing without chargebacks", () => {
+    renderWithChargebacks([]);
+    expect(screen.queryByText(/Chargebacks/)).toBeNull();
+  });
+});
+
 describe("TournamentManageClient refunds", () => {
   const CANCELLED = { ...TOURNAMENT, status: "cancelled" as const };
 

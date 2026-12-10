@@ -65,6 +65,15 @@ vi.mock("@/services/refunds/out-of-band", () => ({
   recordOutOfBandRefund: mockRecordOutOfBand,
 }));
 
+const { mockRecordChargeback, mockRecordReversal } = vi.hoisted(() => ({
+  mockRecordChargeback: vi.fn(),
+  mockRecordReversal: vi.fn(),
+}));
+vi.mock("@/services/chargebacks/chargebacks", () => ({
+  recordChargeback: mockRecordChargeback,
+  recordChargebackReversal: mockRecordReversal,
+}));
+
 const { mockNotifyConfirmed } = vi.hoisted(() => ({ mockNotifyConfirmed: vi.fn() }));
 vi.mock("@/services/registrations/notify", () => ({
   notifyRegistrationConfirmed: mockNotifyConfirmed,
@@ -303,7 +312,7 @@ describe("POST /api/v1/webhooks/chip", () => {
     );
 
     expect(res.status).toBe(200);
-    expect(console.warn).toHaveBeenCalledWith("CHIP webhook: unrecognised related_to on a refund event", {
+    expect(console.warn).toHaveBeenCalledWith("CHIP webhook: unrecognised related_to on a refund or chargeback event", {
       relatedTo,
     });
     expect(mockFindRefund).not.toHaveBeenCalled();
@@ -721,5 +730,92 @@ describe("POST /api/v1/webhooks/chip — prize pool returns", () => {
     );
 
     expect(res.status).toBe(500);
+  });
+});
+
+describe("POST /api/v1/webhooks/chip — chargebacks (#916)", () => {
+  const chargedBack = {
+    id: "cb-pay-1",
+    status: "charged_back",
+    event_type: "payment.charged_back",
+    related_to: { type: "purchase", id: "chip-orig-1" },
+    payment: { amount: 10000 },
+    transaction_data: { payment_method: "visa" },
+  };
+  const reversed = {
+    ...chargedBack,
+    status: "paid",
+    event_type: "payment.chargeback_reversed",
+  };
+
+  beforeEach(() => {
+    mockRecordChargeback.mockResolvedValue({
+      recorded: true,
+      chargeback_id: "cb-1",
+      tournament_id: "t-1",
+      kind: "registration",
+      booked_cents: 10000,
+      organizer_loss_cents: 9200,
+      registration_ids: ["reg-1"],
+      shortfall_cents: 0,
+    });
+    mockRecordReversal.mockResolvedValue({
+      recorded: true,
+      chargeback_id: "cb-1",
+      tournament_id: "t-1",
+      kind: "registration",
+      restored_cents: 10000,
+    });
+  });
+
+  it("records a chargeback against the original purchase, never as a settlement", async () => {
+    const res = await POST(makeRequest(chargedBack));
+
+    expect(res.status).toBe(200);
+    expect(mockRecordChargeback).toHaveBeenCalledWith("cb-pay-1", "chip-orig-1", 10000, "visa");
+    expect(mockSettleAttempt).not.toHaveBeenCalled();
+    expect(mockFindRefund).not.toHaveBeenCalled();
+  });
+
+  it("records a reversal", async () => {
+    const res = await POST(makeRequest(reversed));
+
+    expect(res.status).toBe(200);
+    expect(mockRecordReversal).toHaveBeenCalledWith("cb-pay-1", "chip-orig-1");
+    expect(mockRecordChargeback).not.toHaveBeenCalled();
+  });
+
+  it("acks a redelivery or an unknown purchase", async () => {
+    mockRecordChargeback.mockResolvedValue({ recorded: false, reason: "already_recorded" });
+    expect((await POST(makeRequest(chargedBack))).status).toBe(200);
+    mockRecordChargeback.mockResolvedValue({ recorded: false, reason: "unknown_purchase" });
+    expect((await POST(makeRequest(chargedBack))).status).toBe(200);
+    expect(console.error).toHaveBeenCalledWith("CHIP webhook: charged_back not recorded", {
+      chipPaymentId: "cb-pay-1",
+      purchaseId: "chip-orig-1",
+      reason: "unknown_purchase",
+    });
+  });
+
+  it("returns 500 when it can't be recorded, so CHIP redelivers", async () => {
+    mockRecordChargeback.mockResolvedValue({ error: new Error("db down") });
+    expect((await POST(makeRequest(chargedBack))).status).toBe(500);
+    mockRecordReversal.mockResolvedValue({ error: new Error("db down") });
+    expect((await POST(makeRequest(reversed))).status).toBe(500);
+  });
+
+  it.each([
+    ["no related purchase", { related_to: null }],
+    ["no amount", { payment: null }],
+    ["no payment id", { id: undefined }],
+  ])("logs and acks a chargeback with %s, recording nothing", async (_label, overrides) => {
+    const res = await POST(makeRequest({ ...chargedBack, ...overrides }));
+
+    expect(res.status).toBe(200);
+    expect(mockRecordChargeback).not.toHaveBeenCalled();
+    expect(console.error).toHaveBeenCalledWith(
+      "CHIP webhook: chargeback event that can't be recorded",
+      expect.objectContaining({ event: "payment.charged_back" }),
+    );
   });
 });

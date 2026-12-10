@@ -91,6 +91,21 @@ interface Refund {
   processed_at: string | null;
 }
 
+interface Chargeback {
+  id: string;
+  player_names: string[];
+  amount_cents: number;
+  status: "open" | "reversed" | "lost";
+  opened_at: string;
+  shortfall_cents: number;
+}
+
+const CHARGEBACK_STATE_CLASS: Record<Chargeback["status"], string> = {
+  open: "bg-danger/15 text-danger border border-danger/20",
+  lost: "bg-bg-base text-text-muted border border-border",
+  reversed: "bg-success/15 text-success border border-success/20",
+};
+
 interface Props {
   orgId: string;
   tournament: Tournament;
@@ -99,6 +114,7 @@ interface Props {
   cancellationPending: boolean;
   /** null when the viewer can't see refunds (no refund.manage). */
   refunds?: Refund[] | null;
+  chargebacks?: Chargeback[] | null;
   /**
    * Who is looking. "admin" is the platform admin's read-only view: same
    * details and roster, but no organizer actions (edit, publish, close
@@ -236,6 +252,81 @@ function RefundsSection({
   );
 }
 
+function ChargebacksSection({
+  chargebacks,
+  timeZone,
+}: {
+  chargebacks: Chargeback[];
+  timeZone: string;
+}) {
+  const t = useTranslations("OrgManage");
+  const locale = useLocale() as Locale;
+  const shortfall = Math.max(...chargebacks.map((c) => c.shortfall_cents));
+
+  return (
+    <div className="mb-8">
+      <h2 className="font-cinzel text-text-primary mb-1 text-base font-bold tracking-wide">
+        {t("chargebacks", { count: chargebacks.length })}
+      </h2>
+      <p className="font-lato text-text-muted mb-3 text-xs">
+        {t("chargebacksExplain")}
+      </p>
+      {shortfall > 0 && (
+        <p role="status" className="font-lato text-danger mb-3 text-xs">
+          {t("chargebacksShortfall", {
+            amount: formatRinggit(shortfall, locale),
+          })}
+        </p>
+      )}
+      <div className="card overflow-hidden overflow-x-auto">
+        <table className="w-full min-w-120 border-collapse">
+          <thead>
+            <tr className="border-border bg-bg-raised border-b">
+              <th className="font-cinzel text-text-muted px-4 py-3 text-left text-xs font-semibold tracking-widest uppercase">
+                {t("columns.player")}
+              </th>
+              <th className="font-cinzel text-text-muted px-4 py-3 text-right text-xs font-semibold tracking-widest uppercase">
+                {t("columns.amount")}
+              </th>
+              <th className="font-cinzel text-text-muted px-4 py-3 text-left text-xs font-semibold tracking-widest uppercase">
+                {t("columns.status")}
+              </th>
+              <th className="font-cinzel text-text-muted px-4 py-3 text-left text-xs font-semibold tracking-widest uppercase">
+                {t("columns.date")}
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {chargebacks.map((c) => (
+              <tr key={c.id} className="border-border border-b last:border-b-0">
+                <td className="font-lato text-text-primary px-4 py-3 text-sm font-semibold">
+                  {c.player_names.join(", ")}
+                </td>
+                <td className="font-lato text-text-secondary px-4 py-3 text-right text-sm whitespace-nowrap">
+                  {formatRinggit(c.amount_cents, locale)}
+                </td>
+                <td className="px-4 py-3">
+                  <span
+                    className={`font-cinzel rounded-md px-2 py-0.5 text-xs font-bold tracking-widest uppercase ${CHARGEBACK_STATE_CLASS[c.status]}`}
+                  >
+                    {t(`chargebackState.${c.status}`)}
+                  </span>
+                </td>
+                <td className="font-lato text-text-secondary px-4 py-3 text-sm whitespace-nowrap">
+                  {formatInstantDate(c.opened_at, timeZone, {
+                    withZone: false,
+                    locale,
+                  })}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
 function StatCard({
   label,
   value,
@@ -265,6 +356,7 @@ export default function TournamentManageClient({
   participants,
   cancellationPending,
   refunds = null,
+  chargebacks = null,
   viewer = "organizer",
   canEnterPrizeAwards = false,
 }: Props) {
@@ -461,6 +553,13 @@ export default function TournamentManageClient({
       {refunds && refunds.length > 0 && (
         <RefundsSection
           refunds={refunds}
+          timeZone={resolveTimeZone(tournament.timezone)}
+        />
+      )}
+
+      {chargebacks && chargebacks.length > 0 && (
+        <ChargebacksSection
+          chargebacks={chargebacks}
           timeZone={resolveTimeZone(tournament.timezone)}
         />
       )}

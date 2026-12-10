@@ -113,6 +113,22 @@ What `early_payout_problem` refuses, in order: tournament cancelled or not publi
 
 Cancelling refunds every confirmed player their full **gross** from the Collect balance, but money already sent to the organizer has left through CHIP Send and there is no automated claw-back. So `review_tournament_cancellation` refuses approval (`CANCELLATION_BLOCKED_BY_PAYOUT`, a 409 that names the shortfall) once an organizer payout has been **paid**, or while one is **being sent** (claimed or out with CHIP). A payout approved but not yet claimed doesn't block it: its claim refuses, and `executePayout` fails it on the cancelled tournament. Recovering the money is a manual `payment_type='adjustment'` row and an ops process; then the cancellation can be approved.
 
+## Chargebacks (#916)
+
+When a payer disputes a payment with their card issuer or e-wallet, CHIP takes the money back out of the Collect balance and sends `payment.charged_back`; a dispute decided for us sends `payment.chargeback_reversed`. The webhook routes both before the refund and payment paths (`chipChargebackEvent`, `src/services/chargebacks/chargebacks.ts`) and records them with `record_chargeback` / `record_chargeback_reversal` (`20261216090100_chargebacks.sql`). An event it can't attribute (no payment id, no `related_to` purchase, no amount) is logged as an error and acknowledged; a database error is a 500 so CHIP redelivers.
+
+**Booking.** One `chargebacks` row per CHIP Payment (`chip_payment_id` is unique, so a redelivery is a no-op), linked to the original checkout attempt or prize funding through `related_to`. On an attempt the amount is matched the way a [CHIP dashboard refund](./refund-flow.md#refunds-made-in-the-chip-dashboard-498) is: all the attempt's paid lines not refunded or already charged back, or exactly one of them (the earliest). Each matched line gets a `type='chargeback'` payments row with the line's gross, fee and net, linked by `payments.chargeback_id`. An amount that matches nothing is still recorded, open, and books nothing: the admin corrects the ledger by hand.
+
+**The organizer bears the loss** (Organizer Agreement §8, §12). `tournament_payout_summary` takes registration chargebacks off `net_collected_cents`, `effective_platform_fee_cents`, `net_revenue_cents` and `net_payout_cents`, exactly as a paid refund: the organizer loses the line's net and MCT its commission. If the organizer has already been paid, `net_payout_cents` goes negative. That is the repayable shortfall: `available_payout_cents` stays 0, any later revenue on the tournament nets against it first, and anything beyond that is recovered by hand, as after a cancellation.
+
+**An open chargeback holds payouts.** `tournament_payout_block_reason` returns `chargeback_open` while a registration chargeback is open, so the sweep skips the tournament, `queue_payout` and claims refuse, and early payouts are refused. CHIP sends no event when a dispute is lost, so an admin closes it as lost from `/admin/chargebacks` (`close_chargeback`); the booked loss stands and the block lifts. A reversal sets the chargeback `reversed` and its ledger rows `failed`, which puts the money back in every figure; if the organizer was short, what is now available is paid by the next run as a [top-up](#the-daily-run). CHIP's documentation doesn't say whether the reversal carries the chargeback's own Payment id or a new one, so it matches either, then falls back to the one unreversed chargeback on the purchase.
+
+**The registration stays confirmed.** A chargeback isn't a refund (#592 doesn't cover it). The players are listed against it on `/admin/chargebacks` and in a Chargebacks section on the tournament's manage page, shown to members with `refund.manage`, which also says what the organizer owes back.
+
+**Alerts.** Admins are emailed when a chargeback opens (`chargeback_opened`, or `chargeback_unmatched` when nothing could be booked) and when it is reversed (`chargeback_reversed`), linking to `/admin/chargebacks`. Responding to the dispute (evidence: the registration, attendance, the Terms accepted) is done in the CHIP dashboard before CHIP's deadline.
+
+**Subscription.** CHIP's company-level webhook must include `payment.charged_back` and `payment.chargeback_reversed`. As with refunds, a narrower subscription fails silently.
+
 ## Emails
 
 | Email | To | When |

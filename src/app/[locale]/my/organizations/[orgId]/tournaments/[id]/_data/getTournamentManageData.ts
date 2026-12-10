@@ -9,6 +9,7 @@ import { hasPaidRegistration } from "@/services/payments/paid-registration";
 import { loadRoster, rosterDisplayName } from "@/services/registrations/roster";
 import { resolveTimeZone } from "@/lib/tournaments/datetime";
 import { refundState, type RefundState } from "@/lib/refunds/state";
+import { loadChargebacks } from "@/services/chargebacks/chargebacks";
 import type { PrizesJson } from "@/lib/tournaments/prize-funding";
 import {
   INTERNAL_ERROR_MESSAGE,
@@ -40,6 +41,15 @@ interface ManageRefund {
   requested_at: string;
   /** When it cleared; set exactly when state is "refunded". */
   processed_at: string | null;
+}
+
+interface ManageChargeback {
+  id: string;
+  player_names: string[];
+  amount_cents: number;
+  status: "open" | "reversed" | "lost";
+  opened_at: string;
+  shortfall_cents: number;
 }
 
 interface TournamentManageData {
@@ -101,6 +111,7 @@ interface TournamentManageData {
    * `refund.manage`, which hides the section rather than showing it empty.
    */
   refunds: ManageRefund[] | null;
+  chargebacks: ManageChargeback[] | null;
   canEnterPrizeAwards: boolean;
 }
 
@@ -312,6 +323,27 @@ async function loadTournamentManageData(
     }));
   }
 
+  let chargebacks: ManageChargeback[] | null = null;
+  if (canViewRefunds) {
+    const loaded = await loadChargebacks(id);
+    if (loaded.error) {
+      return internalError(
+        `failed to load chargebacks for ${id}`,
+        loaded.error,
+      );
+    }
+    chargebacks = (loaded.data ?? [])
+      .filter((c) => c.kind === "registration")
+      .map((c) => ({
+        id: c.id,
+        player_names: c.player_names,
+        amount_cents: c.booked_cents > 0 ? c.booked_cents : c.amount_cents,
+        status: c.status,
+        opened_at: c.opened_at,
+        shortfall_cents: c.shortfall_cents,
+      }));
+  }
+
   return {
     ok: true,
     data: {
@@ -361,6 +393,7 @@ async function loadTournamentManageData(
       participants,
       cancellationPending: (pendingCancellationCount ?? 0) > 0,
       refunds,
+      chargebacks,
       canEnterPrizeAwards,
     },
   };

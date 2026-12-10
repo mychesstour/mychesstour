@@ -45,6 +45,7 @@ export default async function TournamentManagePage({
     participants,
     cancellationPending,
     refunds,
+    chargebacks,
     canEnterPrizeAwards,
   } = result.data;
 
@@ -58,6 +59,7 @@ export default async function TournamentManagePage({
         participants={participants}
         cancellationPending={cancellationPending}
         refunds={refunds}
+        chargebacks={chargebacks}
         canEnterPrizeAwards={canEnterPrizeAwards}
       />
     </div>

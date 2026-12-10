@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 // ---------------------------------------------------------------------------
 // Mocks
@@ -334,6 +334,91 @@ describe("refunds", () => {
 
   it("fails the load when refunds can't be read", async () => {
     builders.refunds.result = { data: null, error: { message: "db down" } };
+    vi.spyOn(console, "error").mockImplementation(() => {});
+
+    const result = await getAdminTournamentManageData(TOUR_ID);
+
+    expect(result).toMatchObject({ ok: false, status: 500 });
+  });
+});
+
+describe("chargebacks", () => {
+  const CHARGEBACK = {
+    id: "cb-1",
+    status: "open",
+    kind: "registration",
+    tournament_id: TOUR_ID,
+    tournament_name: "T",
+    organization_name: "O",
+    payer_name: "Payer",
+    player_names: ["Ahmad Ali"],
+    amount_cents: 10000,
+    booked_cents: 10000,
+    organizer_loss_cents: 9200,
+    payment_method: "visa",
+    opened_at: "2099-08-10T02:00:00Z",
+    resolved_at: null,
+    shortfall_cents: 0,
+  };
+
+  afterEach(() => {
+    mockRpc.mockReset();
+    mockRpc.mockResolvedValue({ data: [], error: null });
+  });
+
+  function answerChargebacks(result: { data: unknown; error: unknown }) {
+    mockRpc.mockImplementation((fn: string) =>
+      Promise.resolve(fn === "list_chargebacks" ? result : { data: [], error: null }),
+    );
+  }
+
+  it("lists the tournament's registration chargebacks, at what was booked", async () => {
+    answerChargebacks({
+      data: [
+        CHARGEBACK,
+        { ...CHARGEBACK, id: "cb-2", booked_cents: 0, amount_cents: 4500 },
+        { ...CHARGEBACK, id: "cb-3", kind: "prize_funding" },
+      ],
+      error: null,
+    });
+
+    const result = await getAdminTournamentManageData(TOUR_ID);
+
+    expect(mockRpc).toHaveBeenCalledWith("list_chargebacks", {
+      p_tournament_id: TOUR_ID,
+    });
+    expect(result.ok && result.data.chargebacks).toEqual([
+      {
+        id: "cb-1",
+        player_names: ["Ahmad Ali"],
+        amount_cents: 10000,
+        status: "open",
+        opened_at: "2099-08-10T02:00:00Z",
+        shortfall_cents: 0,
+      },
+      {
+        id: "cb-2",
+        player_names: ["Ahmad Ali"],
+        amount_cents: 4500,
+        status: "open",
+        opened_at: "2099-08-10T02:00:00Z",
+        shortfall_cents: 0,
+      },
+    ]);
+  });
+
+  it("hides them from a manager without refund.manage", async () => {
+    asOrgOwner();
+    mockHasOrg.mockResolvedValue(false);
+
+    const result = await getTournamentManageData(ORG_ID, TOUR_ID);
+
+    expect(result.ok && result.data.chargebacks).toBeNull();
+    expect(mockRpc).not.toHaveBeenCalledWith("list_chargebacks", expect.anything());
+  });
+
+  it("fails the load when they can't be read", async () => {
+    answerChargebacks({ data: null, error: { message: "db down" } });
     vi.spyOn(console, "error").mockImplementation(() => {});
 
     const result = await getAdminTournamentManageData(TOUR_ID);
