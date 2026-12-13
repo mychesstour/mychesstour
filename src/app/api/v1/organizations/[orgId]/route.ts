@@ -9,11 +9,10 @@ import { internalErrorResponse } from "@/lib/http/internal-error";
 import { enforceRateLimit } from "@/services/rate-limit/limiter";
 import { withAuditContext } from "@/services/supabase/audit-context";
 import { errorText, withRequestLocale } from "@/i18n/api-locale";
+import { AVATAR_BUCKET, avatarUrl } from "@/lib/storage/avatar";
 
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-const AVATAR_PUBLIC_PREFIX = `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/avatars/`;
 
 /**
  * Edit an organization's public profile — the write half of the settings page.
@@ -78,7 +77,7 @@ async function handlePatch(
 
   const { data: existing, error: readError } = await supabaseAdmin
     .from("organizations")
-    .select("id, avatar_url")
+    .select("id, avatar_path")
     .eq("id", orgId)
     .is("deleted_at", null)
     .single();
@@ -114,7 +113,7 @@ async function handlePatch(
     .update(update)
     .eq("id", orgId)
     .select(
-      "id, name, description, links, email, phone, past_tournament_refs, avatar_url",
+      "id, name, description, links, email, phone, past_tournament_refs, avatar_path",
     )
     .single();
 
@@ -138,19 +137,11 @@ async function handlePatch(
     );
   }
 
-  // Best-effort cleanup of the replaced avatar: an orphaned object is cheaper
-  // than failing a request whose update already committed. Mirrors the player
-  // avatar path in /api/v1/profile.
-  const oldUrl = existing.avatar_url as string | null;
-  if (
-    "avatar_url" in update &&
-    oldUrl &&
-    oldUrl !== update.avatar_url &&
-    oldUrl.startsWith(AVATAR_PUBLIC_PREFIX)
-  ) {
+  const oldPath = existing.avatar_path;
+  if ("avatar_path" in update && oldPath && oldPath !== update.avatar_path) {
     const { error: removeError } = await supabaseAdmin.storage
-      .from("avatars")
-      .remove([oldUrl.slice(AVATAR_PUBLIC_PREFIX.length)]);
+      .from(AVATAR_BUCKET)
+      .remove([oldPath]);
     if (removeError) {
       console.error(
         "Failed to delete previous avatar for organization ID:",
@@ -160,7 +151,11 @@ async function handlePatch(
     }
   }
 
-  return NextResponse.json({ data: updated }, { status: 200 });
+  const { avatar_path, ...rest } = updated;
+  return NextResponse.json(
+    { data: { ...rest, avatar_url: avatarUrl(avatar_path) } },
+    { status: 200 },
+  );
 }
 
 export const PATCH = withRequestLocale(

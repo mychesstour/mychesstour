@@ -1,10 +1,7 @@
 import { NextResponse } from "next/server";
 import { validateEmail } from "@/services/auth/auth-validation";
-import {
-  orgAvatarPrefix,
-  validateOrgLinks,
-  type OrgLink,
-} from "../_lib/org-fields";
+import { validateOrgLinks, type OrgLink } from "../_lib/org-fields";
+import { isOwnAvatarPath } from "@/lib/storage/avatar";
 import { errorText } from "@/i18n/api-locale";
 
 export interface OrgUpdate {
@@ -14,7 +11,7 @@ export interface OrgUpdate {
   email?: string;
   phone?: string | null;
   past_tournament_refs?: string | null;
-  avatar_url?: string | null;
+  avatar_path?: string | null;
 }
 
 /**
@@ -91,16 +88,15 @@ export function validateOrgUpdate(
         : null;
   }
 
-  if ("avatar_url" in b) {
-    if (b.avatar_url === null) {
-      update.avatar_url = null;
-    } else if (
-      typeof b.avatar_url === "string" &&
-      b.avatar_url.startsWith(orgAvatarPrefix(orgId))
-    ) {
-      update.avatar_url = b.avatar_url;
+  if ("avatar_path" in b) {
+    if (b.avatar_path === null) {
+      update.avatar_path = null;
+    } else if (isOwnAvatarPath(b.avatar_path, "organizations", orgId)) {
+      update.avatar_path = b.avatar_path;
     } else {
-      return fail("avatar_url must be a valid uploaded avatar URL or null");
+      return fail(
+        "avatar_path must be a file in the organization's avatars folder, or null",
+      );
     }
   }
 

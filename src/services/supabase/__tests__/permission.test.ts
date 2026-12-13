@@ -31,7 +31,7 @@ const createClient = vi.mocked(supabaseServer.createClient);
 const mockAdmin = vi.mocked(supabaseAdmin);
 
 function mockAdminNavQueries(
-  avatarData: { avatar_url?: string } | null,
+  avatarData: { avatar_path?: string } | null,
   orgRows: unknown[] = [],
 ) {
   const usersChain = {
@@ -85,7 +85,7 @@ describe("getNavUser", () => {
       role: "authenticated",
     };
     createClient.mockResolvedValue(makeClient({ claims }) as never);
-    mockAdminNavQueries({ avatar_url: "https://example.com/avatar.png" });
+    mockAdminNavQueries({ avatar_path: "users/u1/avatar.png" });
 
     const result = await getNavUser();
 
@@ -97,7 +97,7 @@ describe("getNavUser", () => {
         userMetadata: { first_name: "Alice" },
         role: "authenticated",
       },
-      avatarUrl: "https://example.com/avatar.png",
+      avatarUrl: `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/avatars/users/u1/avatar.png`,
       organizations: [],
     });
   });
@@ -127,7 +127,7 @@ describe("getNavUser", () => {
     createClient.mockResolvedValue(makeClient({ claims }) as never);
     mockAdminNavQueries(null, [
       {
-        organizations: { id: "o1", name: "KL Chess Club", avatar_url: null },
+        organizations: { id: "o1", name: "KL Chess Club", avatar_path: null },
         roles: { name: "owner" },
       },
     ]);

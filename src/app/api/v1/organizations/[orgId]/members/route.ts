@@ -3,6 +3,7 @@ import { getAuthClaims } from "@/services/supabase/permission";
 import { NextRequest, NextResponse } from "next/server";
 import { internalErrorResponse } from "@/lib/http/internal-error";
 import { errorText, withRequestLocale } from "@/i18n/api-locale";
+import { avatarUrl } from "@/lib/storage/avatar";
 
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -93,7 +94,7 @@ async function handleGet(
   const { data: members, error: membersError } = await supabaseAdmin
     .from("organization_memberships")
     .select(
-      "user_id, joined_at, users(email, first_name, last_name, avatar_url), roles(name)",
+      "user_id, joined_at, users(email, first_name, last_name, avatar_path), roles(name)",
     )
     .eq("organization_id", orgId)
     .order("joined_at", { ascending: true });
@@ -114,7 +115,7 @@ async function handleGet(
         email: m.users.email,
         first_name: m.users.first_name,
         last_name: m.users.last_name,
-        avatar_url: m.users.avatar_url,
+        avatar_url: avatarUrl(m.users.avatar_path),
         role: m.roles.name,
         joined_at: m.joined_at,
       })),

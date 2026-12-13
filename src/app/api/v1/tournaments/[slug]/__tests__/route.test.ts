@@ -49,7 +49,7 @@ const mockOrganization = {
   id: "org-1",
   name: "KL Chess Association",
   description: "Premier chess org in KL",
-  avatar_url: null,
+  avatar_path: "organizations/org-1/logo.png",
   links: [{ url: "https://klchess.org", label: "Website" }],
   email: "info@klchess.org",
   phone: "+60123456789",
@@ -206,6 +206,10 @@ describe("GET /api/v1/tournaments/:slug", () => {
       expect(org.links).toEqual(mockOrganization.links);
       expect(org.email).toBe("info@klchess.org");
       expect(org.phone).toBe("+60123456789");
+      expect(org.avatar_url).toBe(
+        `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/avatars/organizations/org-1/logo.png`,
+      );
+      expect(org).not.toHaveProperty("avatar_path");
     });
 
     it("does not expose raw organizations join or organization_id on the tournament item", async () => {

@@ -112,7 +112,7 @@ const MEMBER_ROW = {
     email: "organizer@example.com",
     first_name: "Ahmad",
     last_name: "Kamaruddin",
-    avatar_url: null,
+    avatar_path: null,
   },
   roles: { name: "owner" },
 };
@@ -124,7 +124,7 @@ const SECOND_MEMBER_ROW = {
     email: "member@example.com",
     first_name: "Wei",
     last_name: "Ming",
-    avatar_url: "https://example.com/avatar.png",
+    avatar_path: `users/${OTHER_USER_ID}/avatar.png`,
   },
   roles: { name: "member" },
 };
@@ -359,7 +359,9 @@ describe("GET /api/v1/organizations/:orgId/members", () => {
         params: Promise.resolve({ orgId: ORG_ID }),
       });
       const { data } = await res.json();
-      expect(data[0].avatar_url).toBe("https://example.com/avatar.png");
+      expect(data[0].avatar_url).toBe(
+        `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/avatars/users/${OTHER_USER_ID}/avatar.png`,
+      );
     });
 
     it("returns empty array when org has no members", async () => {
