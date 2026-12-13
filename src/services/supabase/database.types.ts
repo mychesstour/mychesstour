@@ -387,10 +387,10 @@ isOneToOne: false
       referencedColumns: ["id"]
     },{
       foreignKeyName: "organization_invitations_role_fkey"
-      columns: ["role_id", "role_scope"]
+      columns: ["role_id","role_scope"]
 isOneToOne: false
       referencedRelation: "roles"
-      referencedColumns: ["id", "scope"]
+      referencedColumns: ["id","scope"]
     }
                   ]
                 },"organization_memberships": {
@@ -413,10 +413,10 @@ isOneToOne: false
       referencedColumns: ["id"]
     },{
       foreignKeyName: "organization_memberships_role_fkey"
-      columns: ["role_id", "role_scope"]
+      columns: ["role_id","role_scope"]
 isOneToOne: false
       referencedRelation: "roles"
-      referencedColumns: ["id", "scope"]
+      referencedColumns: ["id","scope"]
     },{
       foreignKeyName: "organization_memberships_user_id_fkey"
       columns: ["user_id"]
