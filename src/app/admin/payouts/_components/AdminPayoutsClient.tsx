@@ -249,7 +249,7 @@ function PayoutCard({ payout }: { payout: AdminPayout }) {
           </h3>
           <p className="font-lato text-text-muted mt-0.5 text-xs">
             {payout.organizer?.name ?? "Unknown organizer"} · {payout.kind} ·
-            requested {formatInstant(payout.requested_at)}
+            requested {formatInstant(payout.created_at)}
           </p>
         </div>
         <div className="flex items-center gap-3">

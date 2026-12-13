@@ -73,7 +73,7 @@ function givenPayout(overrides: Record<string, unknown> = {}) {
         reason: "Venue deposit",
         rejection_reason: null,
         failure_reason: null,
-        requested_at: "2026-11-01T00:00:00Z",
+        created_at: "2026-11-01T00:00:00Z",
         reviewed_at: null,
         processed_at: null,
         chip_send_instruction_id: null,

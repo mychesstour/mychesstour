@@ -50,7 +50,7 @@ function row(overrides: Record<string, unknown> = {}) {
     rejection_reason: null,
     failure_reason: null,
     chip_receipt_url: null,
-    entered_at: "2026-11-18T00:00:00Z",
+    created_at: "2026-11-18T00:00:00Z",
     reviewed_at: null,
     withdrawn_at: null,
     forfeited_at: null,

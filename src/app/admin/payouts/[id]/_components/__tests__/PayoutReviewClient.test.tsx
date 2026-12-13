@@ -29,7 +29,7 @@ function makeReview(overrides: Partial<PayoutReview> = {}): PayoutReview {
     rejection_reason: null,
     failure_reason: null,
     failure_detail: null,
-    requested_at: "2026-11-01T02:00:00Z",
+    created_at: "2026-11-01T02:00:00Z",
     reviewed_at: null,
     requested_by: { name: "Olivia Tan", email: "olivia@club.test" },
     reviewed_by: null,

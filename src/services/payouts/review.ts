@@ -47,7 +47,7 @@ export interface PayoutReview {
   rejection_reason: string | null;
   failure_reason: string | null;
   failure_detail: string | null;
-  requested_at: string;
+  created_at: string;
   reviewed_at: string | null;
   requested_by: { name: string; email: string } | null;
   reviewed_by: { name: string } | null;
@@ -124,7 +124,7 @@ export async function loadPayoutReview(
     .from("payouts")
     .select(
       `id, kind, approval, status, amount_cents, settled_amount_cents, request_seq,
-       reason, rejection_reason, failure_reason, requested_at, reviewed_at,
+       reason, rejection_reason, failure_reason, created_at, reviewed_at,
        processed_at, chip_send_instruction_id, tournament_id, recipient_organization_id,
        requester:users!requested_by(first_name, last_name, email),
        reviewer:users!reviewed_by(first_name, last_name),
@@ -231,7 +231,7 @@ export async function loadPayoutReview(
       rejection_reason: p.rejection_reason,
       failure_reason: p.status === "failed" ? describePayoutFailure(p.failure_reason) : null,
       failure_detail: p.status === "failed" ? p.failure_reason : null,
-      requested_at: p.requested_at,
+      created_at: p.created_at,
       reviewed_at: p.reviewed_at,
       requested_by: requester
         ? { name: fullName(requester), email: requester.email ?? "" }

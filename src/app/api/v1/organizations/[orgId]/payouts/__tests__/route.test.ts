@@ -104,7 +104,7 @@ const historyRow = {
   approval: "approved",
   failure_reason: null,
   chip_receipt_url: "https://chip.test/r/1",
-  requested_at: "2026-10-01T00:00:00Z",
+  created_at: "2026-10-01T00:00:00Z",
   processed_at: "2026-10-02T00:00:00Z",
   organization_id: ORG_ID,
   recipient_organization_id: ORG_ID,

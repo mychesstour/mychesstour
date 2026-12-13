@@ -28,7 +28,7 @@ const rawPayout = {
   chip_receipt_url: "https://chip.test/r/1",
   chip_send_instruction_id: 8,
   chip_send_limit_id: null,
-  requested_at: "2026-10-01T00:00:00Z",
+  created_at: "2026-10-01T00:00:00Z",
   processed_at: "2026-10-02T00:00:00Z",
   organization_id: "org-1",
   recipient_organization_id: "org-1",

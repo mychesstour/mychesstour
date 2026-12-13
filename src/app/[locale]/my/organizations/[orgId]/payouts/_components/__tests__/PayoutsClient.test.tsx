@@ -42,7 +42,7 @@ const EARLY: PayoutHistoryItem = {
   rejection_reason: null,
   failure_reason: null,
   receipt_url: null,
-  requested_at: "2026-11-01T00:00:00Z",
+  created_at: "2026-11-01T00:00:00Z",
   processed_at: null,
   is_beneficiary: false,
 };

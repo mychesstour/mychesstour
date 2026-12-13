@@ -220,7 +220,7 @@ export default function PayoutReviewClient({ review }: { review: PayoutReview })
               <strong className="text-text-primary">
                 {formatRinggit(review.amount_cents)}
               </strong>{" "}
-              requested {formatInstant(review.requested_at)}
+              requested {formatInstant(review.created_at)}
               {review.requested_by && (
                 <>
                   {" "}
@@ -348,7 +348,7 @@ export default function PayoutReviewClient({ review }: { review: PayoutReview })
           )}
         </DetailRow>
         <DetailRow label="Requested">
-          {formatInstant(review.requested_at)}
+          {formatInstant(review.created_at)}
           {review.requested_by && (
             <span className="text-text-muted">
               {" "}

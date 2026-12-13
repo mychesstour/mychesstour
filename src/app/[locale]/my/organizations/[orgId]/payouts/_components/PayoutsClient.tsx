@@ -35,7 +35,7 @@ export interface PayoutHistoryItem {
   rejection_reason: string | null;
   failure_reason: string | null;
   receipt_url: string | null;
-  requested_at: string;
+  created_at: string;
   processed_at: string | null;
   is_beneficiary: boolean;
 }
@@ -188,7 +188,7 @@ function HistoryRow({ payout: p }: { payout: PayoutHistoryItem }) {
           <p className="font-lato text-text-muted mt-0.5 text-xs">
             {p.kind === "early" ? t("early") : t("payout")}
             {p.is_beneficiary && t("asBeneficiary")} ·{" "}
-            {format.instant(p.processed_at ?? p.requested_at)}
+            {format.instant(p.processed_at ?? p.created_at)}
           </p>
         </div>
         <div className="flex items-center gap-3">
