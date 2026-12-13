@@ -33,7 +33,7 @@ async function handleGet(
     )
     .eq("organization_id", orgId)
     .eq("status", "pending")
-    .order("created_at", { ascending: false });
+    .order("last_sent_at", { ascending: false });
 
   if (error) {
     return internalErrorResponse(

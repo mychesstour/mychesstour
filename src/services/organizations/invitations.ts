@@ -124,26 +124,10 @@ export async function getInvitationByToken(
 export async function listInvitationsForUser(
   userId: string,
 ): Promise<InvitationView[]> {
-  const { data: user, error: userError } = await supabaseAdmin
-    .from("users")
-    .select("email")
-    .eq("id", userId)
-    .is("deleted_at", null)
-    .maybeSingle();
-
-  if (userError) {
-    throw new Error(`Failed to load user for invitations: ${userError.message}`);
-  }
-  const email = (user as { email: string | null } | null)?.email;
-  if (!email) return [];
-
   const { data, error } = await supabaseAdmin
-    .from("organization_invitations")
+    .rpc("pending_organization_invitations_for_user", { p_user_id: userId })
     .select(INVITATION_VIEW_SELECT)
-    .eq("email", email.toLowerCase())
-    .eq("status", "pending")
-    .gt("expires_at", new Date().toISOString())
-    .order("created_at", { ascending: false });
+    .order("last_sent_at", { ascending: false });
 
   if (error) {
     throw new Error(`Failed to load invitations: ${error.message}`);
