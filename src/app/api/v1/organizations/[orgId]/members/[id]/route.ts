@@ -233,6 +233,9 @@ async function handlePatch(
     .eq("user_id", id);
 
   if (updateError) {
+    if (updateError.message?.startsWith("ORG_OWNER_REQUIRED")) {
+      return ownerRequiredResponse();
+    }
     return internalErrorResponse(
       "PATCH /api/v1/organizations/[orgId]/members/[id]: updateError",
       updateError,
@@ -240,6 +243,13 @@ async function handlePatch(
   }
 
   return NextResponse.json({ data: { user_id: id, role } }, { status: 200 });
+}
+
+function ownerRequiredResponse(): NextResponse {
+  return NextResponse.json(
+    { error: { code: "CONFLICT", message: errorText("ownerRequired") } },
+    { status: 409 },
+  );
 }
 
 async function handleDelete(
@@ -343,6 +353,9 @@ async function handleDelete(
     .eq("user_id", id);
 
   if (deleteError) {
+    if (deleteError.message?.startsWith("ORG_OWNER_REQUIRED")) {
+      return ownerRequiredResponse();
+    }
     return internalErrorResponse(
       "DELETE /api/v1/organizations/[orgId]/members/[id]: deleteError",
       deleteError,

@@ -2080,6 +2080,7 @@
     "roleAdminOrMember": "Role must be 'admin' or 'member'",
     "invalidMemberId": "Invalid member ID",
     "cannotChangeOwnRole": "Cannot change your own role",
+    "ownerRequired": "The owner can't be removed or given another role; the organization must keep its owner",
     "memberNotFound": "Member not found",
     "roleNotFound": "Role not found",
     "cannotRemoveSelf": "Cannot remove yourself from the organization",
