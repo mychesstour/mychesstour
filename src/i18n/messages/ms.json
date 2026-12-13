@@ -1818,6 +1818,7 @@
     "stats": {
       "registered": "Didaftarkan",
       "capacity": "daripada kapasiti {count}",
+      "capacityNotSet": "Kapasiti belum ditetapkan",
       "confirmed": "Disahkan",
       "paid": "Dibayar",
       "pending": "Belum Selesai",
@@ -1833,6 +1834,7 @@
     "noMatch": "Tiada peserta yang sepadan dengan carian anda.",
     "schedule": "Jadual",
     "noSchedule": "Belum ada jadual. Sunting kejohanan untuk menambahnya.",
+    "datesNotSet": "Tarikh belum ditetapkan",
     "scheduleOutsideDates": "{count, plural, other {# item}} berada di luar tarikh kejohanan. Sunting kejohanan untuk membetulkan jadual."
   },
   "OrgActions": {
@@ -2178,6 +2180,7 @@
     "publishRoundsMin": "Bilangan pusingan mestilah sekurang-kurangnya 1",
     "publishBaseTimeRequired": "Masa asas kawalan masa diperlukan",
     "publishStandardFeeRequired": "Yuran penyertaan standard diperlukan",
+    "publishMaxParticipantsRequired": "Bilangan peserta maksimum mestilah sekurang-kurangnya 2",
     "prizeStructure": "Tambah sekurang-kurangnya satu kategori hadiah dengan kedudukan — hadiah khas tidak boleh menjadi satu-satunya hadiah yang diberikan oleh kejohanan",
     "prizeDistributionInvalid": "Pengagihan hadiah mestilah sama ada penganjur atau platform",
     "prizeCategoryFallback": "Kategori hadiah",

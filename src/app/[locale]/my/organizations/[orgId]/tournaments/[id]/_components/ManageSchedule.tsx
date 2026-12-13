@@ -14,16 +14,15 @@ export default function ManageSchedule({
   timeZone,
 }: {
   items: ScheduleItem[];
-  startDate: string;
-  endDate: string;
+  startDate: string | null;
+  endDate: string | null;
   timeZone: string;
 }) {
   const t = useTranslations("OrgManage");
-  const outside = countItemsOutsideDates(items, {
-    startDate,
-    endDate,
-    timeZone,
-  });
+  const outside =
+    startDate && endDate
+      ? countItemsOutsideDates(items, { startDate, endDate, timeZone })
+      : items.length;
 
   return (
     <div>

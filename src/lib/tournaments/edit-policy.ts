@@ -122,8 +122,8 @@ export function needsPaymentCheck(stage: EditStage): boolean {
 
 interface StageInput {
   status: string;
-  startDate: string;
-  endDate: string;
+  startDate: string | null;
+  endDate: string | null;
   today: string;
   hasPaidRegistration: boolean;
 }

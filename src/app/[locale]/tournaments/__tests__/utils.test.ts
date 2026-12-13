@@ -29,6 +29,13 @@ describe("getTournamentDateState", () => {
     ).toBe("completed");
   });
 
+  it("treats a draft with no dates yet as not started", () => {
+    expect(getTournamentDateState(null, null, "2026-08-09")).toBe("upcoming");
+    expect(getTournamentDateState("2026-08-01", null, "2026-08-09")).toBe(
+      "upcoming",
+    );
+  });
+
   it("can differ between two venues at the same instant", () => {
     // 2026-08-09 17:00 UTC: already the 10th in Manila, still the 9th in Yangon,
     // so the same one-day event is ongoing at one venue and upcoming at the other.

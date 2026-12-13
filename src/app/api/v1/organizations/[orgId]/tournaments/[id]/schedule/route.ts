@@ -24,6 +24,7 @@ import {
   scheduleItemProblem,
   type ScheduleItemProblem,
 } from "@/lib/tournaments/schedule";
+import { hasDates } from "@/lib/tournaments/scheduled";
 
 const PROBLEM_KEYS: Record<ScheduleItemProblem, ErrorKey> = {
   title: "scheduleTitleInvalid",
@@ -107,13 +108,15 @@ async function handlePut(
     return errorResponse("CONFLICT", errorText(key), 409);
   }
 
-  const dates = {
-    startDate: tournament.start_date,
-    endDate: tournament.end_date,
-    timeZone,
-  };
+  const dates = hasDates(tournament)
+    ? {
+        startDate: tournament.start_date,
+        endDate: tournament.end_date,
+        timeZone,
+      }
+    : null;
   for (const item of items) {
-    const problem = scheduleItemProblem(item, dates);
+    const problem = dates ? scheduleItemProblem(item, dates) : "outside_dates";
     if (problem) {
       return errorResponse(
         "VALIDATION_ERROR",

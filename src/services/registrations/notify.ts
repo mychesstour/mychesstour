@@ -8,6 +8,7 @@ import {
 import { formatCalendarDateRange, resolveTimeZone } from "@/lib/tournaments/datetime";
 import { translatorFor } from "@/i18n/translator";
 import type { Locale } from "@/i18n/locales";
+import { hasDates } from "@/lib/tournaments/scheduled";
 
 export async function notifyRegistrationConfirmed(registrationId: string): Promise<void> {
   try {
@@ -57,6 +58,12 @@ export async function notifyRegistrationConfirmed(registrationId: string): Promi
     }
 
     const t = reg.tournament;
+    if (!hasDates(t)) {
+      console.error(
+        `Registration ${registrationId}: the tournament has no dates for the confirmation email`,
+      );
+      return;
+    }
     const details = (locale: Locale) => ({
       tournamentName:
         t.name ?? translatorFor(locale)("Emails.tournamentFallback"),

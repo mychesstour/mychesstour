@@ -9,9 +9,6 @@ import {
 } from "@/lib/tournaments/prize-validation";
 import { errorText } from "@/i18n/api-locale";
 
-export const PLACEHOLDER_DATE = "2099-12-31";
-export const PLACEHOLDER_DEADLINE = "2099-12-30T23:59:59Z";
-
 export interface PublishableTournament {
   name: string | null;
   venue_name: string | null;
@@ -24,6 +21,7 @@ export interface PublishableTournament {
   rounds: number | null;
   pairing_system: string | null;
   base_minutes: number | null;
+  max_participants: number | null;
   entry_fees: { standard?: { amount_cents?: number } } | null;
   prizes: PrizesJson | null;
 }
@@ -61,19 +59,14 @@ export function validatePublishable(
     errors.push(errorText("publishVenueAddressRequired"));
   }
 
-  if (
-    !t.start_date ||
-    t.start_date === PLACEHOLDER_DATE ||
-    (requireFutureStartDate && t.start_date <= today)
-  ) {
+  if (!t.start_date || (requireFutureStartDate && t.start_date <= today)) {
     errors.push(errorText("publishStartDateFuture"));
   }
-  if (!t.end_date || t.end_date === PLACEHOLDER_DATE) {
+  if (!t.end_date) {
     errors.push(errorText("publishEndDateRequired"));
   }
   if (
     !t.registration_deadline ||
-    t.registration_deadline === PLACEHOLDER_DEADLINE ||
     (requireFutureDeadline &&
       new Date(t.registration_deadline).getTime() <= new Date(now).getTime())
   ) {
@@ -92,6 +85,10 @@ export function validatePublishable(
 
   if (!t.base_minutes || t.base_minutes < 1) {
     errors.push(errorText("publishBaseTimeRequired"));
+  }
+
+  if (!t.max_participants || t.max_participants < 2) {
+    errors.push(errorText("publishMaxParticipantsRequired"));
   }
 
   if (!t.entry_fees?.standard) {

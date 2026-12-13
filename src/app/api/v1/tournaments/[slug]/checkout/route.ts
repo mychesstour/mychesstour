@@ -33,6 +33,7 @@ import {
 } from "./_lib/purchase";
 import { requestLocale } from "@/i18n/request-locale";
 import { apiLocale, errorText, withRequestLocale } from "@/i18n/api-locale";
+import { hasDates, hasDeadline } from "@/lib/tournaments/scheduled";
 
 const PROFILE_COLUMNS =
   "user_id, date_of_birth, gender, oku_status, title, fide_standard_rating, fide_rapid_rating, fide_blitz_rating, national_rating, fide_id, mcf_id, nationality";
@@ -600,6 +601,14 @@ async function handlePost(
     );
   }
 
+  if (
+    !hasDates(tournament) ||
+    !hasDeadline(tournament) ||
+    tournament.max_participants === null
+  ) {
+    return errorResponse("NOT_FOUND", errorText("tournamentNotFound"), 404);
+  }
+
   const tournamentId = tournament.id as string;
   const now = new Date();
 
@@ -640,6 +649,7 @@ async function handlePost(
 
   const checkoutTournament = {
     ...tournament,
+    max_participants: tournament.max_participants,
     entry_fees: tournament.entry_fees as EntryFees,
   };
   const cart: CartItem[] = [];

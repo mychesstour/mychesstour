@@ -360,7 +360,29 @@ describe("POST /api/v1/organizations/[orgId]/tournaments", () => {
           base_minutes: 0,
           increment_seconds: 0,
           delay_seconds: 0,
+          start_date: null,
+          end_date: null,
+          registration_deadline: null,
+          venue_name: null,
+          venue_state: null,
+          venue_address: null,
+          max_participants: null,
         }),
+      );
+    });
+
+    it("stores blank venue text as unset, not as an empty string", async () => {
+      setUser();
+      await POST(
+        makeRequest(ORG_ID, {
+          name: "My Draft",
+          venue_name: "  ",
+          venue_address: "",
+        }),
+        { params: Promise.resolve({ orgId: ORG_ID }) },
+      );
+      expect(mockInsertBuilder.insert).toHaveBeenCalledWith(
+        expect.objectContaining({ venue_name: null, venue_address: null }),
       );
     });
 

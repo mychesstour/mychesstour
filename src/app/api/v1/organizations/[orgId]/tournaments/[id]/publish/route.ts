@@ -31,17 +31,18 @@ interface TournamentRow {
   organization_id: string;
   slug: string | null;
   name: string;
-  venue_name: string;
-  venue_state: string;
-  venue_address: string;
+  venue_name: string | null;
+  venue_state: string | null;
+  venue_address: string | null;
   timezone: string;
-  start_date: string;
-  end_date: string;
-  registration_deadline: string;
+  start_date: string | null;
+  end_date: string | null;
+  registration_deadline: string | null;
   format_type: string | null;
   rounds: number | null;
   pairing_system: string | null;
   base_minutes: number;
+  max_participants: number | null;
   entry_fees: { standard?: { amount_cents?: number } } | null;
   prizes: PrizesJson | null;
   status: string;
@@ -148,7 +149,7 @@ async function handlePost(
   const { data: tournament, error: tournamentError } = await supabaseAdmin
     .from("tournaments")
     .select(
-      "id, organization_id, slug, name, venue_name, venue_state, venue_address, timezone, start_date, end_date, registration_deadline, format_type, rounds, pairing_system, base_minutes, entry_fees, prizes, status",
+      "id, organization_id, slug, name, venue_name, venue_state, venue_address, timezone, start_date, end_date, registration_deadline, format_type, rounds, pairing_system, base_minutes, max_participants, entry_fees, prizes, status",
     )
     .eq("id", id)
     .eq("organization_id", orgId)

@@ -14,8 +14,8 @@ export const BENEFICIARY_LOCK_COLUMNS = "status, start_date, end_date, timezone"
 
 export interface BeneficiaryLockTournament {
   status: string;
-  start_date: string;
-  end_date: string;
+  start_date: string | null;
+  end_date: string | null;
   timezone: string | null;
 }
 

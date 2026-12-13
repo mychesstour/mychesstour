@@ -54,12 +54,12 @@ interface TournamentForEdit {
   name: string;
   description: string | null;
   status: string;
-  start_date: string;
-  end_date: string;
-  registration_deadline: string;
+  start_date: string | null;
+  end_date: string | null;
+  registration_deadline: string | null;
   venue: {
-    name: string;
-    state: string;
+    name: string | null;
+    state: string | null;
     address?: string | null;
     country?: string | null;
   };
@@ -72,7 +72,7 @@ interface TournamentForEdit {
   } | null;
   is_fide_rated: boolean;
   is_mcf_rated: boolean;
-  max_participants: number;
+  max_participants: number | null;
   commission_rate: number | null;
   entry_fees: StoredEntryFees | null;
   prizes: PrizesJson | null;
@@ -138,8 +138,8 @@ function buildInitialData(
   const basicInfoData = {
     name: t.name,
     description: t.description ?? "",
-    venueName: t.venue.name,
-    venueState: t.venue.state,
+    venueName: t.venue.name ?? "",
+    venueState: t.venue.state ?? "",
     venueAddress: t.venue.address ?? "",
     venueCountry: t.venue.country ?? DEFAULT_COUNTRY_CODE,
   };
@@ -155,13 +155,12 @@ function buildInitialData(
     baseTime: t.time_control?.base_minutes ?? ("" as const),
     increment: t.time_control?.increment_seconds ?? 0,
     delay: t.time_control?.delay_seconds ?? 0,
-    startDate: t.start_date,
-    endDate: t.end_date,
-    registrationDeadline: toLocalDateTimeInput(
-      t.registration_deadline,
-      timeZone,
-    ),
-    maxParticipants: t.max_participants,
+    startDate: t.start_date ?? "",
+    endDate: t.end_date ?? "",
+    registrationDeadline: t.registration_deadline
+      ? toLocalDateTimeInput(t.registration_deadline, timeZone)
+      : "",
+    maxParticipants: t.max_participants ?? ("" as const),
     fideRated: t.is_fide_rated,
     mcfRated: t.is_mcf_rated,
     restrictions,

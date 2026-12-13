@@ -239,7 +239,7 @@ BEGIN
     ) VALUES (
       v_org, 'BEN T2', 'Venue', 'Selangor', 'Address',
       current_date + 30, current_date + 31, now() + interval '20 days',
-      'classical', NULL, NULL, 90, 0, '{"standard": {"amount_cents": 10000}}', 100,
+      'classical', 5, 'swiss', 90, 0, '{"standard": {"amount_cents": 10000}}', 100,
       v_good, now()
     ) RETURNING id INTO v_t2;
     RAISE EXCEPTION 'B7 FAIL: a client session inserted a pre-accepted beneficiary';

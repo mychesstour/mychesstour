@@ -15,6 +15,7 @@ import {
   rescheduleDateProblem,
   type RescheduleDateProblem,
 } from "@/lib/tournaments/reschedule";
+import { hasDates } from "@/lib/tournaments/scheduled";
 
 interface RescheduleBody {
   start_date?: unknown;
@@ -84,7 +85,7 @@ async function handlePost(
     );
   }
 
-  if (tournament.status !== "published") {
+  if (tournament.status !== "published" || !hasDates(tournament)) {
     return failure("CONFLICT", "rescheduleOnlyPublished", 409);
   }
 

@@ -11,6 +11,9 @@
 --       granted consent for someone else, can't be hard-deleted
 --   C5  the exceptions hold: an automatic payout is approved with no review,
 --       and a withdrawn award is rejected with no reviewer or reason
+--   C6  a draft saves with no dates, venue or capacity and can't publish that
+--       way; the deadline and publish time are checked at the venue's midnight
+--       (#988)
 --
 -- HOW TO RUN: paste into the Supabase SQL editor (service role) AFTER applying
 -- the current migrations. Runs inside a transaction that ROLLBACKs and keeps
@@ -176,6 +179,44 @@ BEGIN
   PERFORM pg_temp.expect_check('C5 rejected without reason', 'chk_prize_award_rejection_reason',
     format('UPDATE prize_awards SET withdrawn_at = NULL, reviewed_at = now() WHERE id = %L', v_award));
   RAISE NOTICE 'C5 PASS — an automatic payout needs no review; a withdrawn award needs no reviewer';
+
+  -- ===== C6 ===============================================================
+  INSERT INTO tournaments (organization_id, name, entry_fees)
+    VALUES (v_org, 'SC BARE DRAFT', '{"standard": {"amount_cents": 0}}')
+    RETURNING id INTO v_draft;
+  IF (SELECT start_date IS NOT NULL OR registration_deadline IS NOT NULL OR venue_name IS NOT NULL
+             OR max_participants IS NOT NULL OR commission_rate IS NOT NULL
+        FROM tournaments WHERE id = v_draft) THEN
+    RAISE EXCEPTION 'C6 FAIL: a bare draft was given stand-in values';
+  END IF;
+  PERFORM pg_temp.expect_check('C6 blank venue', 'chk_tournament_venue_not_blank',
+    format('UPDATE tournaments SET venue_name = ''  '' WHERE id = %L', v_draft));
+  PERFORM pg_temp.expect_check('C6 publish without dates', 'chk_tournament_dates_set',
+    format('UPDATE tournaments SET status = ''published'', slug = ''sc-bare'', published_at = now(), registration_closed_at = now() WHERE id = %L', v_draft));
+  UPDATE tournaments
+    SET start_date = current_date + 30, end_date = current_date + 30,
+        registration_deadline = now() + interval '20 days'
+    WHERE id = v_draft;
+  PERFORM pg_temp.expect_check('C6 publish without a format', 'chk_tournament_format_set',
+    format('UPDATE tournaments SET status = ''published'', slug = ''sc-bare'', published_at = now(), registration_closed_at = registration_deadline WHERE id = %L', v_draft));
+  UPDATE tournaments SET format_type = 'classical', rounds = 7, pairing_system = 'swiss', base_minutes = 60 WHERE id = v_draft;
+  PERFORM pg_temp.expect_check('C6 publish without capacity', 'chk_tournament_max_participants_set',
+    format('UPDATE tournaments SET status = ''published'', slug = ''sc-bare'', published_at = now(), registration_closed_at = registration_deadline WHERE id = %L', v_draft));
+  UPDATE tournaments SET max_participants = 50 WHERE id = v_draft;
+  PERFORM pg_temp.expect_check('C6 publish without a venue', 'chk_tournament_venue_set',
+    format('UPDATE tournaments SET status = ''published'', slug = ''sc-bare'', published_at = now(), registration_closed_at = registration_deadline WHERE id = %L', v_draft));
+
+  -- Kuala Lumpur is UTC+8: the first day starts at 16:00 UTC the day before.
+  -- A deadline at 01:00 local on the start date passed the old UTC check.
+  UPDATE tournaments SET timezone = 'Asia/Kuala_Lumpur' WHERE id = v_draft;
+  PERFORM pg_temp.expect_check('C6 deadline after the venue''s midnight', 'chk_registration_deadline',
+    format('UPDATE tournaments SET registration_deadline = (start_date::timestamp + interval ''1 hour'') AT TIME ZONE ''Asia/Kuala_Lumpur'' WHERE id = %L', v_draft));
+  UPDATE tournaments
+    SET registration_deadline = (start_date::timestamp - interval '1 minute') AT TIME ZONE 'Asia/Kuala_Lumpur'
+    WHERE id = v_draft;
+  PERFORM pg_temp.expect_check('C6 published after the venue''s midnight', 'chk_published_at',
+    format('UPDATE tournaments SET published_at = (start_date::timestamp + interval ''1 hour'') AT TIME ZONE ''Asia/Kuala_Lumpur'' WHERE id = %L', v_t));
+  RAISE NOTICE 'C6 PASS — a draft keeps unset fields NULL, can''t publish without them, and dates are checked at the venue';
 
   RAISE NOTICE 'ALL SCENARIOS PASSED';
 END $$;

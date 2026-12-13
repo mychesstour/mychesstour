@@ -176,7 +176,7 @@ BEGIN
   ) VALUES (
     v_org, 'PO BEN T', 'Venue', 'Selangor', 'Address',
     current_date + 30, current_date + 31, now() + interval '20 days',
-    'classical', NULL, NULL, 90, 0, '{"standard": {"amount_cents": 10000}}', 100, 'published', 't-' || gen_random_uuid(), LEAST(now(), (now() + interval '20 days') - interval '1 day'), (now() + interval '20 days')
+    'classical', 5, 'swiss', 90, 0, '{"standard": {"amount_cents": 10000}}', 100, 'published', 't-' || gen_random_uuid(), LEAST(now(), (now() + interval '20 days') - interval '1 day'), (now() + interval '20 days')
   ) RETURNING id INTO v_t;
   PERFORM nominate_payout_beneficiary(v_t, v_ben, v_org_owner);
   PERFORM accept_payout_nomination(v_t, v_ben_owner);
@@ -280,7 +280,7 @@ BEGIN
   ) VALUES (
     v_org, 'PO PENDING NOM', 'Venue', 'Selangor', 'Address',
     current_date + 30, current_date + 31, now() + interval '20 days',
-    'classical', NULL, NULL, 90, 0, '{"standard": {"amount_cents": 10000}}', 100, 'published', 't-' || gen_random_uuid(), LEAST(now(), (now() + interval '20 days') - interval '1 day'), (now() + interval '20 days')
+    'classical', 5, 'swiss', 90, 0, '{"standard": {"amount_cents": 10000}}', 100, 'published', 't-' || gen_random_uuid(), LEAST(now(), (now() + interval '20 days') - interval '1 day'), (now() + interval '20 days')
   ) RETURNING id INTO v_t;
   PERFORM nominate_payout_beneficiary(v_t, v_ben, v_org_owner);
   INSERT INTO users (email, first_name, last_name) VALUES ('po-p9@test.local', 'U', 'T') RETURNING id INTO v_player2;
@@ -390,7 +390,7 @@ BEGIN
   ) VALUES (
     v_org, 'PO READ T', 'Venue', 'Selangor', 'Address',
     current_date + 30, current_date + 31, now() + interval '20 days',
-    'classical', NULL, NULL, 90, 0, '{"standard": {"amount_cents": 10000}}', 100, 'published', 't-' || gen_random_uuid(), LEAST(now(), (now() + interval '20 days') - interval '1 day'), (now() + interval '20 days')
+    'classical', 5, 'swiss', 90, 0, '{"standard": {"amount_cents": 10000}}', 100, 'published', 't-' || gen_random_uuid(), LEAST(now(), (now() + interval '20 days') - interval '1 day'), (now() + interval '20 days')
   ) RETURNING id INTO v_id2;
   PERFORM nominate_payout_beneficiary(v_id2, v_ben, v_org_owner);
 
@@ -471,7 +471,7 @@ BEGIN
   ) VALUES (
     p_org, 'EARLY T', 'Venue', 'Selangor', 'Address',
     current_date + 30, current_date + 31, now() + interval '20 days',
-    'classical', NULL, NULL, 90, 0, '{"standard": {"amount_cents": 10000}}', 100, 'published', 't-' || gen_random_uuid(), LEAST(now(), (now() + interval '20 days') - interval '1 day'), (now() + interval '20 days')
+    'classical', 5, 'swiss', 90, 0, '{"standard": {"amount_cents": 10000}}', 100, 'published', 't-' || gen_random_uuid(), LEAST(now(), (now() + interval '20 days') - interval '1 day'), (now() + interval '20 days')
   ) RETURNING id INTO v_t;
 
   IF p_nominate IS NOT NULL THEN
@@ -1126,7 +1126,7 @@ BEGIN
   ) VALUES (
     p_org, 'SWEEP T', 'Venue', 'Selangor', 'Address', p_tz,
     p_end - 1, p_end, (p_end - 2)::timestamptz,
-    'classical', NULL, NULL, 90, 0, '{"standard": {"amount_cents": 10000}}', 100, 'published', 't-' || gen_random_uuid(), LEAST(now(), ((p_end - 2)::timestamptz) - interval '1 day'), ((p_end - 2)::timestamptz)
+    'classical', 5, 'swiss', 90, 0, '{"standard": {"amount_cents": 10000}}', 100, 'published', 't-' || gen_random_uuid(), LEAST(now(), ((p_end - 2)::timestamptz) - interval '1 day'), ((p_end - 2)::timestamptz)
   ) RETURNING id INTO v_t;
 
   INSERT INTO users (email, first_name, last_name)
@@ -1281,11 +1281,15 @@ BEGIN
   PERFORM settle_payout(v_id, NULL, false, NULL, NULL, 'chip_send_422: bad account');
   IF NOT pg_temp.payable(v_t) THEN RAISE EXCEPTION 'S3 FAIL: a failed automatic payout is not retried'; END IF;
 
-  -- A draft never is, ended or not.
+  -- A draft never is, ended or not. Nothing moves a tournament back to draft,
+  -- and its commission is fixed (#988), so the trigger is set aside for this.
   v_t := pg_temp.ended_tournament(v_org, v_ended);
+  ALTER TABLE tournaments DISABLE TRIGGER fix_commission_rate;
   UPDATE tournaments
-    SET status = 'draft', slug = NULL, published_at = NULL, registration_closed_at = NULL
+    SET status = 'draft', slug = NULL, published_at = NULL, registration_closed_at = NULL,
+        commission_rate = NULL
     WHERE id = v_t;
+  ALTER TABLE tournaments ENABLE TRIGGER fix_commission_rate;
   IF pg_temp.payable(v_t) THEN RAISE EXCEPTION 'S3 FAIL: a draft tournament is payable'; END IF;
   RAISE NOTICE 'S3 PASS — cancelled, cancelling, refunding, unpayable recipient, live payout and draft are all excluded';
 
