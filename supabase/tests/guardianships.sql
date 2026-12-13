@@ -35,9 +35,6 @@ DECLARE
   v_child         uuid;
   v_kids          uuid[] := ARRAY[]::uuid[];
   v_kid           uuid;
-  v_org           uuid;
-  v_tournament    uuid;
-  v_reg           uuid;
   v_g_child       uuid;
   v_g_adult       uuid;
   v_g_tenth       uuid;
@@ -93,24 +90,6 @@ BEGIN
   EXCEPTION WHEN check_violation THEN NULL;
   END;
   RAISE NOTICE 'G1 PASS — account_type, nullable email and no-login rules hold';
-
-  -- ===== G2 ===============================================================
-  INSERT INTO organizations (name) VALUES ('GUARD ORG') RETURNING id INTO v_org;
-  INSERT INTO tournaments (
-    organization_id, name, venue_name, venue_state, venue_address,
-    start_date, end_date, registration_deadline,
-    format, time_control, entry_fees, max_participants, status
-  ) VALUES (
-    v_org, 'GUARD T', 'Venue', 'Selangor', 'Address',
-    current_date + 30, current_date + 31, now() + interval '20 days',
-    '{"type":"classical","rounds":9,"system":"swiss"}',
-    '{"base_minutes":90,"increment_seconds":30}',
-    '{"standard": {"amount_cents": 4000}}',
-    100, 'published'
-  ) RETURNING id INTO v_tournament;
-
-  v_reg := (create_registration_with_payment(v_adult, v_tournament, 'standard', 4000)
-            ->> 'registration_id')::uuid;
 
   -- ===== G3 ===============================================================
   INSERT INTO guardianships (guardian_user_id, dependent_user_id, relationship, basis,
