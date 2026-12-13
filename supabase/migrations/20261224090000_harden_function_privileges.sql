@@ -305,91 +305,48 @@ CREATE OR REPLACE FUNCTION public.accept_payout_nomination(p_tournament_id uuid,
  SECURITY DEFINER
  SET search_path TO 'public'
 AS $function$
-
 DECLARE
-
   v_tournament tournaments;
-
   v_problem    text;
-
   v_accepted   timestamptz := now();
-
 BEGIN
-
   SELECT * INTO v_tournament FROM tournaments WHERE id = p_tournament_id FOR UPDATE;
-
   IF NOT FOUND THEN
-
     RAISE EXCEPTION 'tournament % not found', p_tournament_id USING ERRCODE = 'P0002';
-
   END IF;
-
   IF v_tournament.beneficiary_organization_id IS NULL THEN
-
     RAISE EXCEPTION 'NOMINATION_NOT_FOUND: this tournament has no pending nomination' USING ERRCODE = 'P0002';
-
   END IF;
-
   IF NOT has_org_permission_for_user(p_user_id, v_tournament.beneficiary_organization_id, 'payout.request') THEN
-
     RAISE EXCEPTION 'NOMINATION_FORBIDDEN: payout.request is required on the nominated organization'
-
       USING ERRCODE = '42501';
-
   END IF;
-
   -- Idempotent: a double-click or a retried request is not an error.
-
   IF v_tournament.beneficiary_accepted_at IS NOT NULL THEN
-
     RETURN jsonb_build_object(
-
       'tournament_id',               p_tournament_id,
-
       'beneficiary_organization_id', v_tournament.beneficiary_organization_id,
-
       'beneficiary_accepted_at',     v_tournament.beneficiary_accepted_at,
-
       'already_accepted',            true
-
     );
-
   END IF;
-
   IF v_tournament.status = 'cancelled' THEN
-
     RAISE EXCEPTION 'NOMINATION_CLOSED: this tournament is cancelled' USING ERRCODE = 'P0001';
-
   END IF;
-
   -- Re-checked: the nominee may have lapsed since it was nominated.
-
   v_problem := payout_recipient_problem(v_tournament.beneficiary_organization_id);
-
   IF v_problem IS NOT NULL THEN
-
     RAISE EXCEPTION 'NOMINEE_INELIGIBLE: %', v_problem USING ERRCODE = 'P0001';
-
   END IF;
-
   UPDATE tournaments SET beneficiary_accepted_at = v_accepted WHERE id = p_tournament_id;
-
   RETURN jsonb_build_object(
-
     'tournament_id',               p_tournament_id,
-
     'beneficiary_organization_id', v_tournament.beneficiary_organization_id,
-
     'beneficiary_accepted_at',     v_accepted,
-
     'already_accepted',            false
-
   );
-
 END;
-
-$function$
-;
+$function$;
 
 CREATE OR REPLACE FUNCTION public.cancel_commission_change(p_change_id uuid, p_admin_id uuid)
  RETURNS commission_rates
@@ -397,65 +354,35 @@ CREATE OR REPLACE FUNCTION public.cancel_commission_change(p_change_id uuid, p_a
  SECURITY DEFINER
  SET search_path TO 'public'
 AS $function$
-
 DECLARE
-
   v_row commission_rates;
-
 BEGIN
-
   IF p_admin_id IS NULL OR NOT has_global_permission_for_user(p_admin_id, 'platform.manage') THEN
-
     RAISE EXCEPTION 'COMMISSION_FORBIDDEN: only a platform admin can change the commission'
-
       USING ERRCODE = '42501';
-
   END IF;
-
   SELECT * INTO v_row FROM commission_rates WHERE id = p_change_id FOR UPDATE;
-
   IF NOT FOUND THEN
-
     RAISE EXCEPTION 'commission change % not found', p_change_id USING ERRCODE = 'P0002';
-
   END IF;
-
   IF v_row.cancelled_at IS NOT NULL THEN
-
     RAISE EXCEPTION 'COMMISSION_CHANGE_ALREADY_CANCELLED: the change to % was cancelled at %',
-
       v_row.rate, v_row.cancelled_at
-
       USING ERRCODE = 'P0001';
-
   END IF;
-
   IF v_row.effective_at <= now() THEN
-
     RAISE EXCEPTION 'COMMISSION_CHANGE_IN_EFFECT: the change to % took effect at %; schedule a new change instead',
-
       v_row.rate, v_row.effective_at
-
       USING ERRCODE = 'P0001';
-
   END IF;
-
   UPDATE commission_rates
-
   SET cancelled_at = now(),
-
       cancelled_by = p_admin_id
-
   WHERE id = p_change_id
-
   RETURNING * INTO v_row;
-
   RETURN v_row;
-
 END;
-
-$function$
-;
+$function$;
 
 CREATE OR REPLACE FUNCTION public.create_organization_invitation(p_org_id uuid, p_email text, p_role text, p_invited_by uuid, p_token_hash text)
  RETURNS jsonb
@@ -463,125 +390,65 @@ CREATE OR REPLACE FUNCTION public.create_organization_invitation(p_org_id uuid, 
  SECURITY DEFINER
  SET search_path TO 'public'
 AS $function$
-
 DECLARE
-
   v_email   text := lower(btrim(p_email));
-
   v_role_id integer;
-
   v_id      uuid;
-
   v_created timestamptz;
-
   v_expires timestamptz;
-
   v_resent  boolean;
-
 BEGIN
-
   IF NOT has_org_permission_for_user(p_invited_by, p_org_id, 'org.invite') THEN
-
     RAISE EXCEPTION 'INVITATION_FORBIDDEN: org.invite is required' USING ERRCODE = '42501';
-
   END IF;
-
   IF NOT EXISTS (
-
     SELECT 1 FROM organizations
-
      WHERE id = p_org_id AND approval_status = 'approved' AND deleted_at IS NULL
-
   ) THEN
-
     RAISE EXCEPTION 'INVITATION_ORG_UNAVAILABLE: organization % is not approved', p_org_id
-
       USING ERRCODE = 'P0001';
-
   END IF;
-
   -- Owner is never offered by invitation.
-
   SELECT id INTO v_role_id FROM roles
-
    WHERE name = p_role AND scope = 'organization' AND name IN ('admin', 'member');
-
   IF v_role_id IS NULL THEN
-
     RAISE EXCEPTION 'INVITATION_INVALID_ROLE: % cannot be offered by invitation', p_role
-
       USING ERRCODE = '22023';
-
   END IF;
-
   IF EXISTS (
-
     SELECT 1 FROM organization_memberships m
-
       JOIN users u ON u.id = m.user_id
-
      WHERE m.organization_id = p_org_id
-
        AND u.email = v_email
-
        AND u.deleted_at IS NULL
-
   ) THEN
-
     RAISE EXCEPTION 'INVITATION_ALREADY_MEMBER: % is already a member', v_email
-
       USING ERRCODE = '23505';
-
   END IF;
-
   INSERT INTO organization_invitations AS i
-
     (organization_id, email, role_id, token_hash, invited_by, expires_at)
-
   VALUES
-
     (p_org_id, v_email, v_role_id, p_token_hash, p_invited_by, now() + interval '30 days')
-
   ON CONFLICT (organization_id, email) WHERE status = 'pending'
-
   DO UPDATE SET
-
     role_id    = EXCLUDED.role_id,
-
     token_hash = EXCLUDED.token_hash,
-
     invited_by = EXCLUDED.invited_by,
-
     created_at = now(),
-
     expires_at = EXCLUDED.expires_at
-
   -- xmax is non-zero on the row an ON CONFLICT update rewrote, zero on a fresh insert.
-
   RETURNING i.id, i.created_at, i.expires_at, (i.xmax <> 0)
-
     INTO v_id, v_created, v_expires, v_resent;
-
   RETURN jsonb_build_object(
-
     'id',         v_id,
-
     'email',      v_email,
-
     'role',       p_role,
-
     'created_at', v_created,
-
     'expires_at', v_expires,
-
     'resent',     v_resent
-
   );
-
 END;
-
-$function$
-;
+$function$;
 
 CREATE OR REPLACE FUNCTION public.decline_payout_nomination(p_tournament_id uuid, p_user_id uuid)
  RETURNS jsonb
@@ -589,63 +456,34 @@ CREATE OR REPLACE FUNCTION public.decline_payout_nomination(p_tournament_id uuid
  SECURITY DEFINER
  SET search_path TO 'public'
 AS $function$
-
 DECLARE
-
   v_tournament tournaments;
-
 BEGIN
-
   SELECT * INTO v_tournament FROM tournaments WHERE id = p_tournament_id FOR UPDATE;
-
   IF NOT FOUND THEN
-
     RAISE EXCEPTION 'tournament % not found', p_tournament_id USING ERRCODE = 'P0002';
-
   END IF;
-
   IF v_tournament.beneficiary_organization_id IS NULL THEN
-
     RAISE EXCEPTION 'NOMINATION_NOT_FOUND: this tournament has no pending nomination' USING ERRCODE = 'P0002';
-
   END IF;
-
   IF NOT has_org_permission_for_user(p_user_id, v_tournament.beneficiary_organization_id, 'payout.request') THEN
-
     RAISE EXCEPTION 'NOMINATION_FORBIDDEN: payout.request is required on the nominated organization'
-
       USING ERRCODE = '42501';
-
   END IF;
-
   IF v_tournament.beneficiary_accepted_at IS NOT NULL THEN
-
     RAISE EXCEPTION 'NOMINATION_ACCEPTED: an accepted nomination can only be withdrawn by the organizer'
-
       USING ERRCODE = 'P0001';
-
   END IF;
-
   UPDATE tournaments
-
     SET beneficiary_organization_id = NULL,
-
         beneficiary_accepted_at     = NULL
-
     WHERE id = p_tournament_id;
-
   RETURN jsonb_build_object(
-
     'tournament_id',            p_tournament_id,
-
     'declined_organization_id', v_tournament.beneficiary_organization_id
-
   );
-
 END;
-
-$function$
-;
+$function$;
 
 CREATE OR REPLACE FUNCTION public.nominate_payout_beneficiary(p_tournament_id uuid, p_beneficiary_org_id uuid, p_user_id uuid)
  RETURNS jsonb
@@ -653,77 +491,41 @@ CREATE OR REPLACE FUNCTION public.nominate_payout_beneficiary(p_tournament_id uu
  SECURITY DEFINER
  SET search_path TO 'public'
 AS $function$
-
 DECLARE
-
   v_tournament tournaments;
-
   v_problem    text;
-
 BEGIN
-
   SELECT * INTO v_tournament FROM tournaments WHERE id = p_tournament_id FOR UPDATE;
-
   IF NOT FOUND THEN
-
     RAISE EXCEPTION 'tournament % not found', p_tournament_id USING ERRCODE = 'P0002';
-
   END IF;
-
   IF NOT has_org_permission_for_user(p_user_id, v_tournament.organization_id, 'payout.request') THEN
-
     RAISE EXCEPTION 'NOMINATION_FORBIDDEN: payout.request is required on the organizing organization'
-
       USING ERRCODE = '42501';
-
   END IF;
-
   IF v_tournament.status = 'cancelled' THEN
-
     RAISE EXCEPTION 'NOMINATION_CLOSED: this tournament is cancelled' USING ERRCODE = 'P0001';
-
   END IF;
-
   IF p_beneficiary_org_id IS NOT NULL THEN
-
     IF p_beneficiary_org_id = v_tournament.organization_id THEN
-
       RAISE EXCEPTION 'NOMINATION_SELF: an organization cannot nominate itself' USING ERRCODE = 'P0001';
-
     END IF;
-
     v_problem := payout_recipient_problem(p_beneficiary_org_id);
-
     IF v_problem IS NOT NULL THEN
-
       RAISE EXCEPTION 'NOMINEE_INELIGIBLE: %', v_problem USING ERRCODE = 'P0001';
-
     END IF;
-
   END IF;
-
   UPDATE tournaments
-
     SET beneficiary_organization_id = p_beneficiary_org_id,
-
         beneficiary_accepted_at     = NULL
-
     WHERE id = p_tournament_id;
-
   RETURN jsonb_build_object(
-
     'tournament_id',               p_tournament_id,
-
     'beneficiary_organization_id', p_beneficiary_org_id,
-
     'beneficiary_accepted_at',     NULL
-
   );
-
 END;
-
-$function$
-;
+$function$;
 
 CREATE OR REPLACE FUNCTION public.request_early_payout(p_tournament_id uuid, p_user_id uuid, p_amount_cents integer, p_reason text)
  RETURNS uuid
@@ -731,157 +533,81 @@ CREATE OR REPLACE FUNCTION public.request_early_payout(p_tournament_id uuid, p_u
  SECURITY DEFINER
  SET search_path TO 'public'
 AS $function$
-
 DECLARE
-
   -- Mirrors MIN_PAYOUT_CENTS in src/services/payouts/constants.ts.
-
   c_min_payout_cents CONSTANT integer := 1000;
-
   v_tournament tournaments;
-
   v_problem    text;
-
   v_cap        integer;
-
   v_seq        smallint;
-
   v_bank_id    uuid;
-
   v_id         uuid;
-
 BEGIN
-
   IF p_amount_cents IS NULL OR p_amount_cents <= 0 THEN
-
     RAISE EXCEPTION 'EARLY_PAYOUT_INVALID: the amount must be a positive number of cents'
-
       USING ERRCODE = 'P0001';
-
   END IF;
-
   IF p_reason IS NULL OR btrim(p_reason) = '' THEN
-
     RAISE EXCEPTION 'EARLY_PAYOUT_INVALID: a reason is required' USING ERRCODE = 'P0001';
-
   END IF;
-
   SELECT * INTO v_tournament FROM tournaments WHERE id = p_tournament_id FOR UPDATE;
-
   IF NOT FOUND THEN
-
     RAISE EXCEPTION 'tournament % not found', p_tournament_id USING ERRCODE = 'P0002';
-
   END IF;
-
   IF NOT has_org_permission_for_user(p_user_id, v_tournament.organization_id, 'payout.request') THEN
-
     RAISE EXCEPTION 'PAYOUT_FORBIDDEN: payout.request is required on the organizing organization'
-
       USING ERRCODE = '42501';
-
   END IF;
-
   v_problem := early_payout_problem(p_tournament_id);
-
   IF v_problem IS NOT NULL THEN
-
     RAISE EXCEPTION 'EARLY_PAYOUT_NOT_ALLOWED: %', v_problem USING ERRCODE = 'P0001';
-
   END IF;
-
   SELECT c.cap_cents INTO v_cap FROM early_payout_cap(p_tournament_id) c;
-
   IF p_amount_cents > v_cap THEN
-
     RAISE EXCEPTION 'EARLY_PAYOUT_EXCEEDS_CAP: % cents requested, % cents can be paid early',
-
       p_amount_cents, v_cap
-
       USING ERRCODE = 'P0001';
-
   END IF;
-
   IF p_amount_cents < c_min_payout_cents THEN
-
     RAISE EXCEPTION 'PAYOUT_BELOW_MINIMUM: % cents requested, the minimum is %',
-
       p_amount_cents, c_min_payout_cents
-
       USING ERRCODE = 'P0001';
-
   END IF;
-
   -- early_payout_problem has already refused when both slots are held.
-
   SELECT s INTO v_seq
-
     FROM generate_series(1, 2) s
-
     WHERE NOT EXISTS (
-
       SELECT 1 FROM payouts p
-
       WHERE p.tournament_id = p_tournament_id
-
         AND p.kind = 'early'
-
         AND p.approval <> 'rejected'
-
         AND p.status <> 'failed'
-
         AND p.request_seq = s
-
     )
-
     ORDER BY s
-
     LIMIT 1;
-
   SELECT b.id INTO v_bank_id
-
     FROM organization_bank_accounts b
-
     WHERE b.organization_id = v_tournament.organization_id AND b.is_active AND b.status = 'verified';
-
   INSERT INTO payouts (
-
     tournament_id, organization_id, recipient_organization_id, bank_account_id,
-
     kind, request_seq, amount_cents, approval, reason, requested_by
-
   ) VALUES (
-
     p_tournament_id, v_tournament.organization_id, v_tournament.organization_id, v_bank_id,
-
     'early', v_seq, p_amount_cents, 'pending', btrim(p_reason), p_user_id
-
   )
-
   RETURNING id INTO v_id;
-
   -- This request is the retry of a failed one in the same slot, if there is one.
-
   UPDATE payouts
-
     SET superseded_by = v_id
-
     WHERE tournament_id = p_tournament_id
-
       AND kind = 'early'
-
       AND request_seq = v_seq
-
       AND status = 'failed'
-
       AND superseded_by IS NULL;
-
   RETURN v_id;
-
 END;
-
-$function$
-;
+$function$;
 
 CREATE OR REPLACE FUNCTION public.revoke_organization_invitation(p_invitation_id uuid, p_org_id uuid, p_user_id uuid)
  RETURNS jsonb
@@ -889,49 +615,27 @@ CREATE OR REPLACE FUNCTION public.revoke_organization_invitation(p_invitation_id
  SECURITY DEFINER
  SET search_path TO 'public'
 AS $function$
-
 DECLARE
-
   v_inv organization_invitations;
-
 BEGIN
-
   SELECT * INTO v_inv FROM organization_invitations
-
    WHERE id = p_invitation_id AND organization_id = p_org_id FOR UPDATE;
-
   IF NOT FOUND THEN
-
     RAISE EXCEPTION 'INVITATION_NOT_FOUND: invitation % not found', p_invitation_id
-
       USING ERRCODE = 'P0002';
-
   END IF;
-
   IF NOT has_org_permission_for_user(p_user_id, p_org_id, 'org.invite') THEN
-
     RAISE EXCEPTION 'INVITATION_FORBIDDEN: org.invite is required' USING ERRCODE = '42501';
-
   END IF;
-
   IF v_inv.status <> 'pending' THEN
-
     RAISE EXCEPTION 'INVITATION_CLOSED: this invitation was %', v_inv.status USING ERRCODE = 'P0001';
-
   END IF;
-
   UPDATE organization_invitations
-
      SET status = 'revoked', responded_at = now(), responded_by = p_user_id
-
    WHERE id = v_inv.id;
-
   RETURN jsonb_build_object('id', v_inv.id, 'email', v_inv.email);
-
 END;
-
-$function$
-;
+$function$;
 
 CREATE OR REPLACE FUNCTION public.schedule_commission_change(p_rate numeric, p_effective_at timestamp with time zone, p_admin_id uuid)
  RETURNS commission_rates
@@ -939,93 +643,49 @@ CREATE OR REPLACE FUNCTION public.schedule_commission_change(p_rate numeric, p_e
  SECURITY DEFINER
  SET search_path TO 'public'
 AS $function$
-
 DECLARE
-
   v_pending   commission_rates;
-
   v_current   numeric;
-
   v_effective timestamptz;
-
   v_row       commission_rates;
-
 BEGIN
-
   IF p_admin_id IS NULL OR NOT has_global_permission_for_user(p_admin_id, 'platform.manage') THEN
-
     RAISE EXCEPTION 'COMMISSION_FORBIDDEN: only a platform admin can change the commission'
-
       USING ERRCODE = '42501';
-
   END IF;
-
   IF p_rate IS NULL OR p_rate < 0 OR p_rate > 100 OR p_rate <> round(p_rate, 2) THEN
-
     RAISE EXCEPTION 'INVALID_COMMISSION_RATE: the rate must be between 0 and 100 with at most 2 decimal places, got %', p_rate
-
       USING ERRCODE = '22023';
-
   END IF;
-
   LOCK TABLE commission_rates IN SHARE ROW EXCLUSIVE MODE;
-
   SELECT * INTO v_pending
-
   FROM commission_rates
-
   WHERE cancelled_at IS NULL
-
     AND effective_at > now()
-
   ORDER BY effective_at
-
   LIMIT 1;
-
   IF FOUND THEN
-
     RAISE EXCEPTION 'COMMISSION_CHANGE_PENDING: a change to % takes effect at %; cancel it first',
-
       v_pending.rate, v_pending.effective_at
-
       USING ERRCODE = 'P0001';
-
   END IF;
-
   v_effective := GREATEST(COALESCE(p_effective_at, now()), now());
-
   v_current   := commission_rate_at(now());
-
   IF p_rate = v_current THEN
-
     RAISE EXCEPTION 'COMMISSION_RATE_UNCHANGED: the commission is already %', v_current
-
       USING ERRCODE = 'P0001';
-
   END IF;
-
   IF p_rate > v_current AND v_effective < now() + interval '28 days' THEN
-
     RAISE EXCEPTION 'COMMISSION_INCREASE_TOO_SOON: an increase from % to % can take effect no earlier than %',
-
       v_current, p_rate, now() + interval '28 days'
-
       USING ERRCODE = 'P0001';
-
   END IF;
-
   INSERT INTO commission_rates (rate, effective_at, created_by)
-
   VALUES (p_rate, v_effective, p_admin_id)
-
   RETURNING * INTO v_row;
-
   RETURN v_row;
-
 END;
-
-$function$
-;
+$function$;
 
 -- ---- 5. Drop the user-id signatures, and is_org_approved -------------------
 
