@@ -1,6 +1,6 @@
 -- =============================================================================
--- Retention of business verification documents (#669,
--- 20261211090100_organization_document_retention.sql):
+-- Retention of business verification documents (#669, in
+-- 003_functions_triggers.sql):
 --   * partnership_ended_at follows rejection, resubmission and soft deletion
 --   * end_organization_partnership records an approved organization's end
 --   * organization_documents_due_for_purge lists only organizations past the

@@ -5,8 +5,8 @@
 -- Covers:
 --   K1  ids that never leave the server are identity integers of the right
 --       size, and role_id / permission_id follow roles and permissions
---   K2  tournament_schedule_items, prize_funder_contacts and waitlist have no
---       id; their primary keys are the natural keys
+--   K2  tournament_schedule_items and prize_funder_contacts have no id; their
+--       primary keys are the natural keys
 --   K3  set_prize_funder_contacts upserts on funder_key: a funder re-entered
 --       in another case or with spaces updates the one row
 --   K4  a schedule item's audit row is keyed by its tournament
@@ -68,7 +68,7 @@ BEGIN
   IF EXISTS (
     SELECT 1 FROM information_schema.columns
      WHERE table_schema = 'public' AND column_name = 'id'
-       AND table_name IN ('tournament_schedule_items', 'prize_funder_contacts', 'waitlist')
+       AND table_name IN ('tournament_schedule_items', 'prize_funder_contacts')
   ) THEN
     RAISE EXCEPTION 'K2 FAIL: a natural-key table still has an id';
   END IF;
@@ -77,13 +77,11 @@ BEGIN
       FROM pg_constraint c
      WHERE c.contype = 'p'
        AND c.conrelid IN ('tournament_schedule_items'::regclass,
-                          'prize_funder_contacts'::regclass,
-                          'waitlist'::regclass)
+                          'prize_funder_contacts'::regclass)
   LOOP
     IF v_type <> (CASE v_pk
                     WHEN 'tournament_schedule_items' THEN 'PRIMARY KEY (tournament_id, sort_order)'
                     WHEN 'prize_funder_contacts' THEN 'PRIMARY KEY (tournament_id, funder_key)'
-                    WHEN 'waitlist' THEN 'PRIMARY KEY (email)'
                   END) THEN
       RAISE EXCEPTION 'K2 FAIL: % has %', v_pk, v_type;
     END IF;
@@ -91,8 +89,7 @@ BEGIN
   IF (SELECT count(*) FROM pg_constraint
        WHERE contype = 'p'
          AND conrelid IN ('tournament_schedule_items'::regclass,
-                          'prize_funder_contacts'::regclass,
-                          'waitlist'::regclass)) <> 3 THEN
+                          'prize_funder_contacts'::regclass)) <> 2 THEN
     RAISE EXCEPTION 'K2 FAIL: a natural-key table has no primary key';
   END IF;
   RAISE NOTICE 'K2 PASS — natural keys replace the surrogate ids';

@@ -1,7 +1,6 @@
 -- =============================================================================
--- The claim cutoff for unclaimed platform-distributed prizes (#668,
--- 20261211090000_prize_claim_deadline.sql; three months since
--- 20261212090200_three_month_prize_claim.sql):
+-- The claim cutoff for unclaimed platform-distributed prizes (#668, in
+-- 006_payment_functions.sql):
 --   * prize_claim_deadline: the midnight after the same calendar date three
 --     months after end_date, in the venue's timezone, month ends included
 --   * enter_prize_award and review_prize_award (approve) refuse after it

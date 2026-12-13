@@ -134,7 +134,7 @@ and there is deliberately **no general org-member SELECT** on that table.
 
 ## 5. How a check is evaluated
 
-### 5.1 The DB functions (`20261224090000_harden_function_privileges.sql`)
+### 5.1 The DB functions (`003_functions_triggers.sql`)
 
 ```
 has_global_permission(permission_key)
@@ -234,7 +234,7 @@ or TRIGGER privilege on any table or view in `public`**, and every RLS policy is
 sets the audit context. Browser code only writes to Storage, under the bucket
 policies in `005_bucket_policies.sql`.
 
-- `20261223090000_revoke_client_table_writes.sql` revokes the privileges on every
+- `004_rls.sql` revokes the privileges on every
   table, and in the default privileges, so a table a later migration creates
   starts without them.
 - Platform-admin policies are SELECT only too: an admin's writes go through the

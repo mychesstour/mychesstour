@@ -41,7 +41,7 @@ TO authenticated
 WITH CHECK (
   bucket_id = 'avatars'
   AND (storage.foldername(name))[1] = 'organizations'
-  AND has_org_permission(app_user_id(), ((storage.foldername(name))[2])::uuid, 'org.manage')
+  AND has_org_permission(((storage.foldername(name))[2])::uuid, 'org.manage')
 );
 
 -- Org members with org.manage permission can delete org avatar
@@ -51,7 +51,7 @@ TO authenticated
 USING (
   bucket_id = 'avatars'
   AND (storage.foldername(name))[1] = 'organizations'
-  AND has_org_permission(app_user_id(), ((storage.foldername(name))[2])::uuid, 'org.manage')
+  AND has_org_permission(((storage.foldername(name))[2])::uuid, 'org.manage')
 );
 
 -- =============================================
@@ -121,7 +121,7 @@ USING (
       THEN can_act_for(((storage.foldername(name))[2])::uuid)
       ELSE false
     END
-    OR has_global_permission(app_user_id(), 'platform.manage')
+    OR has_global_permission('platform.manage')
   )
 );
 
@@ -176,6 +176,6 @@ USING (
   bucket_id = 'organization-documents'
   AND (
     (storage.foldername(name))[2] = app_user_id()::text
-    OR has_global_permission(app_user_id(), 'platform.manage')
+    OR has_global_permission('platform.manage')
   )
 );

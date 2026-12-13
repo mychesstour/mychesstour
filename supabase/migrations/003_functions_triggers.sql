@@ -11,7 +11,8 @@ EXCEPTION
     RAISE EXCEPTION 'update_updated_at_column failed on %: % (SQLSTATE: %)', TG_TABLE_NAME, SQLERRM, SQLSTATE
       USING ERRCODE = 'P0001';
 END;
-$$ LANGUAGE plpgsql;
+$$ LANGUAGE plpgsql
+SET search_path = public;
 
 CREATE TRIGGER set_updated_at BEFORE UPDATE ON users
   FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
@@ -46,6 +47,12 @@ CREATE TRIGGER set_updated_at BEFORE UPDATE ON prize_funder_contacts
 CREATE TRIGGER set_updated_at BEFORE UPDATE ON prize_awards
   FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
 
+CREATE TRIGGER set_updated_at BEFORE UPDATE ON tournament_reschedule_requests
+  FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
+
+CREATE TRIGGER set_updated_at BEFORE UPDATE ON tournament_schedule_items
+  FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
+
 CREATE TRIGGER set_updated_at BEFORE UPDATE ON organization_registered_names
   FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
 
@@ -75,12 +82,18 @@ CREATE TRIGGER set_updated_at BEFORE UPDATE ON organization_registered_names
 -- window in which a user exists with no record of what they agreed to.
 -- The timestamp is derived, never taken from metadata, and stays NULL when no
 -- version was supplied so chk_terms_shape holds for rows created outside signup.
+
+
 CREATE OR REPLACE FUNCTION handle_new_user()
 RETURNS TRIGGER AS $$
 DECLARE
   v_terms_version varchar(20) := NULLIF(NEW.raw_user_meta_data->>'terms_version', '');
   v_date_of_birth date        := NULLIF(NEW.raw_user_meta_data->>'date_of_birth', '')::date;
   v_claim_hash    text        := NULLIF(NEW.raw_user_meta_data->>'claim_token_hash', '');
+  v_locale        app_locale  := CASE
+    WHEN NEW.raw_user_meta_data->>'locale' IN ('en', 'ms')
+      THEN (NEW.raw_user_meta_data->>'locale')::app_locale
+  END;
   v_claim_email   text;
 BEGIN
   IF v_claim_hash IS NOT NULL THEN
@@ -101,6 +114,9 @@ BEGIN
     IF NEW.email_confirmed_at IS NOT NULL THEN
       PERFORM link_claimed_account(NEW.id, NEW.email, NEW.email_confirmed_at,
                                    v_claim_hash, v_terms_version);
+      IF v_locale IS NOT NULL THEN
+        UPDATE public.users SET locale = v_locale WHERE auth_user_id = NEW.id;
+      END IF;
     END IF;
     RETURN NEW;
   END IF;
@@ -113,7 +129,7 @@ BEGIN
 
   INSERT INTO public.users (
     id, auth_user_id, email, first_name, last_name,
-    terms_version, terms_accepted_at
+    terms_version, terms_accepted_at, locale
   )
   VALUES (
     NEW.id,
@@ -122,7 +138,8 @@ BEGIN
     COALESCE(NEW.raw_user_meta_data->>'first_name', ''),
     COALESCE(NEW.raw_user_meta_data->>'last_name', ''),
     v_terms_version,
-    CASE WHEN v_terms_version IS NULL THEN NULL ELSE now() END
+    CASE WHEN v_terms_version IS NULL THEN NULL ELSE now() END,
+    COALESCE(v_locale, 'en')
   );
 
   INSERT INTO public.player_profiles (user_id, date_of_birth)
@@ -156,6 +173,7 @@ LANGUAGE plpgsql
 IMMUTABLE
 STRICT
 PARALLEL SAFE
+SET search_path = public
 AS $$
 DECLARE
   v_email  text := lower(btrim(p_email));
@@ -313,12 +331,25 @@ CREATE TRIGGER guard_identity_columns
 -- =============================================
 -- RBAC HELPER FUNCTIONS
 -- All SECURITY DEFINER to bypass RLS when called from policies.
--- All take a public.users.id — pass app_user_id(), never auth.uid().
+--
+-- The client-callable helpers check the caller only (#952): RLS policies and
+-- session-client checks call has_global_permission(p_permission),
+-- has_org_permission(p_org_id, p_permission) and is_org_member(p_org_id),
+-- which always check app_user_id(). Server functions that check a user they
+-- were given (p_user_id, p_admin_id, p_invited_by) call the *_for_user
+-- variants, which take a public.users.id (never auth.uid()) and only
+-- service_role can execute.
 -- =============================================
 
--- Check if user has a global-scope permission (e.g. platform admin)
-CREATE OR REPLACE FUNCTION has_global_permission(p_user_id uuid, p_permission varchar(50))
-RETURNS boolean AS $$
+-- Whether a given user has a global-scope permission (e.g. platform admin).
+-- Server-only.
+CREATE FUNCTION has_global_permission_for_user(p_user_id uuid, p_permission varchar(50))
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
   SELECT EXISTS (
     SELECT 1
     FROM user_global_roles ugr
@@ -327,7 +358,37 @@ RETURNS boolean AS $$
     WHERE ugr.user_id = p_user_id
       AND p.key = p_permission
   );
-$$ LANGUAGE sql SECURITY DEFINER STABLE SET search_path = public;
+$$;
+
+-- Whether a given user has a permission within an organization. Server-only.
+CREATE FUNCTION has_org_permission_for_user(p_user_id uuid, p_org_id uuid, p_permission text)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  SELECT EXISTS (
+    SELECT 1
+    FROM organization_memberships om
+    JOIN role_permissions rp ON rp.role_id = om.role_id
+    JOIN permissions p ON p.id = rp.permission_id
+    WHERE om.user_id = p_user_id
+      AND om.organization_id = p_org_id
+      AND p.key = p_permission
+  );
+$$;
+
+-- Whether the caller has a global-scope permission.
+CREATE FUNCTION has_global_permission(p_permission varchar(50))
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  SELECT has_global_permission_for_user(app_user_id(), p_permission);
+$$;
 
 -- Who to alert when something needs a platform admin (an early payout to review,
 -- a payout parked on CHIP Send budget): every live account holding the given
@@ -343,42 +404,31 @@ RETURNS TABLE (user_id uuid, email varchar(255), first_name varchar(255)) AS $$
     AND u.deleted_at IS NULL;
 $$ LANGUAGE sql SECURITY DEFINER STABLE SET search_path = public;
 
--- Check if user has permission within a specific organization
-CREATE OR REPLACE FUNCTION has_org_permission(p_user_id uuid, p_org_id uuid, p_permission text)
-RETURNS boolean AS $$
-  SELECT EXISTS (
-    SELECT 1
-    FROM organization_memberships om
-    JOIN role_permissions rp ON rp.role_id = om.role_id
-    JOIN permissions p ON p.id = rp.permission_id
-    WHERE om.user_id = p_user_id
-      AND om.organization_id = p_org_id
-      AND p.key = p_permission
-  );
-$$ LANGUAGE sql SECURITY DEFINER STABLE SET search_path = public;
+-- Whether the caller has a permission within an organization.
+CREATE FUNCTION has_org_permission(p_org_id uuid, p_permission text)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  SELECT has_org_permission_for_user(app_user_id(), p_org_id, p_permission);
+$$;
 
--- Check if user is a member of an organization (any role).
+-- Whether the caller is a member of an organization (any role).
 -- Used for RLS on organization_memberships to avoid infinite recursion.
-CREATE OR REPLACE FUNCTION is_org_member(p_user_id uuid, p_org_id uuid)
-RETURNS boolean AS $$
+CREATE FUNCTION is_org_member(p_org_id uuid)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
   SELECT EXISTS (
     SELECT 1 FROM organization_memberships
-    WHERE user_id = p_user_id AND organization_id = p_org_id
+    WHERE user_id = app_user_id() AND organization_id = p_org_id
   );
-$$ LANGUAGE sql SECURITY DEFINER STABLE SET search_path = public;
-
--- Check if an organization is approved (and not soft-deleted). Used by the
--- tournament INSERT policy so the database enforces approval, not just the API.
-CREATE OR REPLACE FUNCTION is_org_approved(p_org_id uuid)
-RETURNS boolean AS $$
-  SELECT EXISTS (
-    SELECT 1
-    FROM organizations
-    WHERE id = p_org_id
-      AND approval_status = 'approved'
-      AND deleted_at IS NULL
-  );
-$$ LANGUAGE sql SECURITY DEFINER STABLE SET search_path = public;
+$$;
 
 -- =============================================
 -- AUDIT SNAPSHOT REDACTION
@@ -400,6 +450,7 @@ CREATE OR REPLACE FUNCTION redact_jsonb_columns(p_data jsonb, p_cols text[])
 RETURNS jsonb
 LANGUAGE sql
 IMMUTABLE
+SET search_path = public
 AS $$
   SELECT CASE
     WHEN p_data IS NULL THEN NULL
@@ -431,6 +482,7 @@ CREATE OR REPLACE FUNCTION redact_jsonb_filenames(p_data jsonb, p_cols text[])
 RETURNS jsonb
 LANGUAGE sql
 IMMUTABLE
+SET search_path = public
 AS $$
   SELECT CASE
     WHEN p_data IS NULL THEN NULL
@@ -466,6 +518,7 @@ CREATE OR REPLACE FUNCTION redact_audit_snapshot(p_table_name text, p_data jsonb
 RETURNS jsonb
 LANGUAGE sql
 IMMUTABLE
+SET search_path = public
 AS $$
   SELECT CASE p_table_name
     WHEN 'player_profiles' THEN
@@ -529,7 +582,9 @@ BEGIN
     'organization_invitations'
   ) THEN
     v_org_id := (COALESCE(v_new, v_old) ->> 'organization_id')::uuid;
-  ELSIF TG_TABLE_NAME IN ('registrations', 'prize_fundings', 'checkout_attempts') THEN
+  ELSIF TG_TABLE_NAME IN (
+    'registrations', 'prize_fundings', 'checkout_attempts', 'tournament_winners'
+  ) THEN
     SELECT t.organization_id INTO v_org_id
     FROM tournaments t
     WHERE t.id = (COALESCE(v_new, v_old) ->> 'tournament_id')::uuid;
@@ -649,6 +704,37 @@ CREATE TRIGGER audit_trail AFTER INSERT OR UPDATE OR DELETE ON helper_invitation
 CREATE TRIGGER audit_trail AFTER INSERT OR UPDATE OR DELETE ON account_claims
   FOR EACH ROW EXECUTE FUNCTION audit_trigger_func();
 
+CREATE TRIGGER audit_trail AFTER INSERT OR UPDATE OR DELETE ON commission_rates
+  FOR EACH ROW EXECUTE FUNCTION audit_trigger_func();
+
+CREATE TRIGGER audit_trail AFTER INSERT OR UPDATE OR DELETE ON tournament_winners
+  FOR EACH ROW EXECUTE FUNCTION audit_trigger_func();
+
+CREATE TRIGGER audit_trail AFTER INSERT OR UPDATE OR DELETE ON prize_returns
+  FOR EACH ROW EXECUTE FUNCTION audit_trigger_func();
+
+CREATE TRIGGER audit_trail AFTER INSERT OR UPDATE OR DELETE ON tournament_reschedule_requests
+  FOR EACH ROW EXECUTE FUNCTION audit_trigger_func();
+
+-- No surrogate id: keyed by the tournament.
+CREATE TRIGGER audit_trail AFTER INSERT OR UPDATE OR DELETE ON tournament_schedule_items
+  FOR EACH ROW EXECUTE FUNCTION audit_trigger_func('tournament_id');
+
+-- Registered names (#374), document holds (#669) and reschedule choices
+-- (#592) (#962). Keyed by organization_id, their primary key, and by
+-- registration_id. audit_trigger_func doesn't scope these rows to an
+-- organization, so only platform admins read them: a hold's reason is an
+-- internal note. None is in audit_log_retention(), so their rows are never
+-- pruned: they are financial and compliance records.
+CREATE TRIGGER audit_trail AFTER INSERT OR UPDATE OR DELETE ON organization_registered_names
+  FOR EACH ROW EXECUTE FUNCTION audit_trigger_func('organization_id');
+
+CREATE TRIGGER audit_trail AFTER INSERT OR UPDATE OR DELETE ON organization_document_holds
+  FOR EACH ROW EXECUTE FUNCTION audit_trigger_func('organization_id');
+
+CREATE TRIGGER audit_trail AFTER INSERT OR UPDATE OR DELETE ON tournament_reschedule_choices
+  FOR EACH ROW EXECUTE FUNCTION audit_trigger_func('registration_id');
+
 -- =============================================
 -- ACCOUNT DELETION: AUDIT-LOG ANONYMISATION (#503)
 --
@@ -688,6 +774,7 @@ CREATE OR REPLACE FUNCTION anonymise_jsonb_except(p_data jsonb, p_keep text[])
 RETURNS jsonb
 LANGUAGE sql
 IMMUTABLE
+SET search_path = public
 AS $$
   SELECT CASE
     WHEN p_data IS NULL THEN NULL
@@ -700,15 +787,14 @@ AS $$
     )
   END;
 $$;
-
 CREATE OR REPLACE FUNCTION anonymise_user_audit_logs(p_user_id uuid)
-RETURNS TABLE (snapshots_anonymised integer, changed_by_cleared integer)
-LANGUAGE plpgsql
-SET search_path = public
-AS $$
+ RETURNS TABLE(snapshots_anonymised integer, changed_by_cleared integer)
+ LANGUAGE plpgsql
+ SET search_path TO 'public'
+AS $function$
 DECLARE
   c_keep_users           constant text[] := ARRAY[
-    'id', 'is_verified', 'verified_at', 'terms_version', 'terms_accepted_at',
+    'id', 'verified_at', 'terms_version', 'terms_accepted_at',
     'created_at', 'updated_at', 'deleted_at'
   ];
   c_keep_player_profiles constant text[] := ARRAY['user_id', 'created_at', 'updated_at'];
@@ -720,8 +806,25 @@ DECLARE
   -- The address is what identifies the invitee; token_hash is already masked
   -- and goes too.
   c_keep_invitations     constant text[] := ARRAY[
-    'id', 'organization_id', 'role_id', 'status', 'invited_by', 'created_at',
-    'expires_at', 'responded_at', 'responded_by'
+    'id', 'organization_id', 'role_id', 'role_scope', 'status', 'invited_by', 'created_at',
+    'last_sent_at', 'expires_at', 'responded_at', 'responded_by'
+  ];
+  -- Guardianship tables (#965): ids, states and times survive. What goes is the
+  -- address (a claim's is the player's, a helper invitation's the helper's),
+  -- the token hash, and what the link says about the person: relationship,
+  -- basis and authorisation method. A guardianship keeps the Terms version and
+  -- time, the evidence of who accepted the Terms for a minor, as users does.
+  c_keep_guardianships   constant text[] := ARRAY[
+    'id', 'guardian_user_id', 'dependent_user_id', 'status', 'terms_version',
+    'terms_accepted_at', 'created_at', 'revoked_at'
+  ];
+  c_keep_account_claims  constant text[] := ARRAY[
+    'id', 'dependent_user_id', 'guardian_user_id', 'status', 'created_at',
+    'expires_at', 'accepted_at', 'cancelled_at'
+  ];
+  c_keep_helper_invites  constant text[] := ARRAY[
+    'id', 'player_user_id', 'status', 'created_at', 'last_sent_at', 'expires_at',
+    'responded_at', 'responded_by', 'guardianship_id'
   ];
   c_financial            constant text[] := ARRAY[
     'payments', 'refunds', 'payouts', 'registrations', 'prize_awards', 'prize_fundings',
@@ -729,7 +832,9 @@ DECLARE
   ];
   v_bank_rows            integer;
   v_invitation_rows      integer;
+  v_guardianship_rows    integer;
   v_emails               text[];
+  v_mailboxes            text[];
 BEGIN
   IF p_user_id IS NULL THEN
     RAISE EXCEPTION 'USER_ID_REQUIRED' USING ERRCODE = 'P0001';
@@ -788,6 +893,35 @@ BEGIN
   GET DIAGNOSTICS v_invitation_rows = ROW_COUNT;
   snapshots_anonymised := snapshots_anonymised + v_invitation_rows;
 
+  -- Guardianships and account claims they were either side of, found by the
+  -- ids inside the snapshot.
+  UPDATE audit_logs a
+  SET old_data = anonymise_jsonb_except(a.old_data, k.keep),
+      new_data = anonymise_jsonb_except(a.new_data, k.keep)
+  FROM (VALUES ('guardianships', c_keep_guardianships),
+               ('account_claims', c_keep_account_claims)) AS k(table_name, keep)
+  WHERE a.table_name = k.table_name
+    AND p_user_id::text IN (COALESCE(a.new_data, a.old_data) ->> 'guardian_user_id',
+                            COALESCE(a.new_data, a.old_data) ->> 'dependent_user_id')
+    AND (   a.old_data IS DISTINCT FROM anonymise_jsonb_except(a.old_data, k.keep)
+         OR a.new_data IS DISTINCT FROM anonymise_jsonb_except(a.new_data, k.keep));
+  GET DIAGNOSTICS v_guardianship_rows = ROW_COUNT;
+  snapshots_anonymised := snapshots_anonymised + v_guardianship_rows;
+
+  -- Helper invitations they sent, or that reached their mailbox at any address
+  -- the account has had.
+  SELECT array_agg(DISTINCT canonical_email(e)) INTO v_mailboxes FROM unnest(v_emails) AS e;
+  UPDATE audit_logs a
+  SET old_data = anonymise_jsonb_except(a.old_data, c_keep_helper_invites),
+      new_data = anonymise_jsonb_except(a.new_data, c_keep_helper_invites)
+  WHERE a.table_name = 'helper_invitations'
+    AND (   COALESCE(a.new_data, a.old_data) ->> 'player_user_id' = p_user_id::text
+         OR canonical_email(COALESCE(a.new_data, a.old_data) ->> 'email') = ANY (v_mailboxes))
+    AND (   a.old_data IS DISTINCT FROM anonymise_jsonb_except(a.old_data, c_keep_helper_invites)
+         OR a.new_data IS DISTINCT FROM anonymise_jsonb_except(a.new_data, c_keep_helper_invites));
+  GET DIAGNOSTICS v_guardianship_rows = ROW_COUNT;
+  snapshots_anonymised := snapshots_anonymised + v_guardianship_rows;
+
   UPDATE audit_logs
   SET changed_by = NULL
   WHERE changed_by = p_user_id
@@ -796,7 +930,7 @@ BEGIN
 
   RETURN NEXT;
 END;
-$$;
+$function$;
 
 -- =============================================
 -- AUDIT LOG RETENTION AND PRUNING (#507)
@@ -831,6 +965,7 @@ CREATE OR REPLACE FUNCTION audit_log_retention()
 RETURNS TABLE (audited_table text, keep_for interval, scope text)
 LANGUAGE sql
 IMMUTABLE
+SET search_path = public
 AS $$
   VALUES
     ('organization_documents',   interval '1 year',  'all'),
@@ -853,14 +988,12 @@ $$;
 -- not name one, and the DELETE excludes them whatever the policy says. The
 -- registration rows it deletes for are locked FOR UPDATE SKIP LOCKED, so a
 -- settlement in flight is skipped.
-CREATE OR REPLACE FUNCTION prune_audit_logs(
-  p_dry_run boolean DEFAULT true,
-  p_limit   integer DEFAULT 5000
-)
-RETURNS TABLE (audited_table text, eligible bigint, deleted bigint)
-LANGUAGE plpgsql
-SET search_path = public
-AS $$
+
+CREATE OR REPLACE FUNCTION public.prune_audit_logs(p_dry_run boolean DEFAULT true, p_limit integer DEFAULT 5000)
+ RETURNS TABLE(audited_table text, eligible bigint, deleted bigint)
+ LANGUAGE plpgsql
+ SET search_path TO 'public'
+AS $function$
 DECLARE
   c_never_pruned constant text[] := ARRAY[
     'payments', 'refunds', 'payouts', 'prize_awards', 'prize_fundings',
@@ -921,7 +1054,7 @@ BEGIN
       WHERE a.table_name = 'registrations'
         AND a.created_at < v_cutoff
         AND COALESCE(t.registration_closed_at, t.registration_deadline) < v_cutoff
-        AND r.status NOT IN ('confirmed', 'forfeited')
+        AND r.status <> 'confirmed'
         AND NOT EXISTS (
           SELECT 1 FROM payments p
           WHERE p.registration_id = r.id AND p.status = 'paid'
@@ -938,7 +1071,7 @@ BEGIN
             AND a.table_name <> ALL (c_never_pruned)
             AND a.created_at < v_cutoff
             AND COALESCE(t.registration_closed_at, t.registration_deadline) < v_cutoff
-            AND r.status NOT IN ('confirmed', 'forfeited')
+            AND r.status <> 'confirmed'
             AND NOT EXISTS (
               SELECT 1 FROM payments p
               WHERE p.registration_id = r.id AND p.status = 'paid'
@@ -956,7 +1089,7 @@ BEGIN
     RETURN NEXT;
   END LOOP;
 END;
-$$;
+$function$;
 
 -- =============================================
 -- AUDIT LOGS STORAGE
@@ -1000,17 +1133,22 @@ $$;
 -- Deliberately allows the write when the value is unchanged, so a client that
 -- re-submits the whole form without touching these fields still succeeds.
 -- =============================================
-CREATE OR REPLACE FUNCTION guard_tournament_paid_fields()
-RETURNS TRIGGER
-LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path = public
-AS $$
+
+
+CREATE OR REPLACE FUNCTION public.guard_tournament_paid_fields()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
 DECLARE
   v_changed text[] := ARRAY[]::text[];
+  v_rescheduling boolean :=
+    COALESCE(current_setting('app.reschedule_tournament_id', true), '') = NEW.id::text;
 BEGIN
   -- What it costs and what can be won.
-  IF NEW.entry_fees IS DISTINCT FROM OLD.entry_fees THEN
+  IF NEW.entry_fees IS DISTINCT FROM OLD.entry_fees
+     AND NOT (v_rescheduling AND entry_fees_without_validity(NEW.entry_fees) IS NOT DISTINCT FROM entry_fees_without_validity(OLD.entry_fees)) THEN
     v_changed := array_append(v_changed, 'entry_fees');
   END IF;
   IF NEW.prizes IS DISTINCT FROM OLD.prizes THEN
@@ -1021,9 +1159,6 @@ BEGIN
   IF NEW.max_participants < OLD.max_participants THEN
     v_changed := array_append(v_changed, 'max_participants (can only increase)');
   END IF;
-  IF NEW.commission_rate IS DISTINCT FROM OLD.commission_rate THEN
-    v_changed := array_append(v_changed, 'commission_rate');
-  END IF;
   -- Who the money goes to. Players who paid did so knowing who was running the
   -- event, so a nomination still unaccepted at the first payment simply lapses:
   -- the payout stays with the organizing org.
@@ -1033,12 +1168,12 @@ BEGIN
   IF NEW.beneficiary_accepted_at IS DISTINCT FROM OLD.beneficiary_accepted_at THEN
     v_changed := array_append(v_changed, 'beneficiary_accepted_at');
   END IF;
-  -- When and where. A tournament that has to move after taking payment is a
-  -- cancellation with refunds, not an edit.
-  IF NEW.start_date IS DISTINCT FROM OLD.start_date THEN
+  -- When and where. Moving the dates after taking payment goes through an
+  -- approved reschedule (review_tournament_reschedule), never an edit.
+  IF NEW.start_date IS DISTINCT FROM OLD.start_date AND NOT v_rescheduling THEN
     v_changed := array_append(v_changed, 'start_date');
   END IF;
-  IF NEW.end_date IS DISTINCT FROM OLD.end_date THEN
+  IF NEW.end_date IS DISTINCT FROM OLD.end_date AND NOT v_rescheduling THEN
     v_changed := array_append(v_changed, 'end_date');
   END IF;
   IF NEW.venue_country IS DISTINCT FROM OLD.venue_country THEN
@@ -1051,10 +1186,12 @@ BEGIN
     v_changed := array_append(v_changed, 'timezone');
   END IF;
   -- What kind of event, and who may enter.
-  IF NEW.format IS DISTINCT FROM OLD.format THEN
+  IF (NEW.format_type, NEW.rounds, NEW.pairing_system)
+     IS DISTINCT FROM (OLD.format_type, OLD.rounds, OLD.pairing_system) THEN
     v_changed := array_append(v_changed, 'format');
   END IF;
-  IF NEW.time_control IS DISTINCT FROM OLD.time_control THEN
+  IF (NEW.base_minutes, NEW.increment_seconds, NEW.delay_seconds)
+     IS DISTINCT FROM (OLD.base_minutes, OLD.increment_seconds, OLD.delay_seconds) THEN
     v_changed := array_append(v_changed, 'time_control');
   END IF;
   IF NEW.is_fide_rated IS DISTINCT FROM OLD.is_fide_rated THEN
@@ -1085,7 +1222,7 @@ BEGIN
 
   RETURN NEW;
 END;
-$$;
+$function$;
 
 CREATE TRIGGER guard_paid_fields BEFORE UPDATE ON tournaments
   FOR EACH ROW EXECUTE FUNCTION guard_tournament_paid_fields();
@@ -1207,7 +1344,8 @@ BEGIN
   PERFORM assert_tournament_capacity(NEW.tournament_id);
   RETURN NEW;
 END;
-$$ LANGUAGE plpgsql;
+$$ LANGUAGE plpgsql
+SET search_path = public;
 
 CREATE TRIGGER enforce_tournament_capacity
   BEFORE INSERT ON registrations
@@ -1578,6 +1716,7 @@ $$;
 CREATE OR REPLACE FUNCTION guard_consent_immutable()
 RETURNS trigger
 LANGUAGE plpgsql
+SET search_path = public
 AS $$
 BEGIN
   RAISE EXCEPTION 'sensitive_data_consents rows are immutable; record a new grant or withdrawal instead'
@@ -2297,12 +2436,14 @@ $$;
 -- constant means changing this too, and src/lib/__tests__/legal.test.ts fails
 -- until the two match.
 -- =============================================
+
 CREATE OR REPLACE FUNCTION current_organizer_agreement_version()
 RETURNS varchar(20)
 LANGUAGE sql
 IMMUTABLE
+SET search_path = public
 AS $$
-  SELECT '2026-11-20'::varchar(20);
+  SELECT '2026-12-09'::varchar(20);
 $$;
 
 -- =============================================
@@ -2313,13 +2454,14 @@ $$;
 -- A chip_bank_account_id is part of the check: without it there is nothing to
 -- put in a send instruction.
 -- =============================================
+
+
 CREATE OR REPLACE FUNCTION payout_recipient_problem(p_org_id uuid)
-RETURNS text
-LANGUAGE plpgsql
-STABLE
-SECURITY DEFINER
-SET search_path = public
-AS $$
+ RETURNS text
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
 DECLARE
   v_org organizations;
 BEGIN
@@ -2327,9 +2469,6 @@ BEGIN
 
   IF NOT FOUND OR v_org.approval_status <> 'approved' THEN
     RETURN 'organization_not_approved';
-  END IF;
-  IF v_org.entity_type IS NULL THEN
-    RETURN 'entity_type_missing';
   END IF;
   IF v_org.agreement_version IS DISTINCT FROM current_organizer_agreement_version() THEN
     RETURN 'agreement_not_current';
@@ -2346,7 +2485,7 @@ BEGIN
 
   RETURN NULL;
 END;
-$$;
+$function$;
 
 -- =============================================
 -- PAYOUT BENEFICIARY NOMINATION
@@ -2364,88 +2503,71 @@ $$;
 -- freeze is left to guard_tournament_paid_fields, the single authority on it.
 -- Failures RAISE with a stable sentinel prefix for the route to map.
 -- =============================================
-CREATE OR REPLACE FUNCTION nominate_payout_beneficiary(
-  p_tournament_id      uuid,
-  p_beneficiary_org_id uuid,
-  p_user_id            uuid
-)
-RETURNS jsonb
-LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path = public
-AS $$
+
+
+CREATE OR REPLACE FUNCTION public.nominate_payout_beneficiary(p_tournament_id uuid, p_beneficiary_org_id uuid, p_user_id uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
 DECLARE
   v_tournament tournaments;
   v_problem    text;
 BEGIN
   SELECT * INTO v_tournament FROM tournaments WHERE id = p_tournament_id FOR UPDATE;
-
   IF NOT FOUND THEN
     RAISE EXCEPTION 'tournament % not found', p_tournament_id USING ERRCODE = 'P0002';
   END IF;
-
-  IF NOT has_org_permission(p_user_id, v_tournament.organization_id, 'payout.request') THEN
+  IF NOT has_org_permission_for_user(p_user_id, v_tournament.organization_id, 'payout.request') THEN
     RAISE EXCEPTION 'NOMINATION_FORBIDDEN: payout.request is required on the organizing organization'
       USING ERRCODE = '42501';
   END IF;
-
   IF v_tournament.status = 'cancelled' THEN
     RAISE EXCEPTION 'NOMINATION_CLOSED: this tournament is cancelled' USING ERRCODE = 'P0001';
   END IF;
-
   IF p_beneficiary_org_id IS NOT NULL THEN
     IF p_beneficiary_org_id = v_tournament.organization_id THEN
       RAISE EXCEPTION 'NOMINATION_SELF: an organization cannot nominate itself' USING ERRCODE = 'P0001';
     END IF;
-
     v_problem := payout_recipient_problem(p_beneficiary_org_id);
     IF v_problem IS NOT NULL THEN
       RAISE EXCEPTION 'NOMINEE_INELIGIBLE: %', v_problem USING ERRCODE = 'P0001';
     END IF;
   END IF;
-
   UPDATE tournaments
     SET beneficiary_organization_id = p_beneficiary_org_id,
         beneficiary_accepted_at     = NULL
     WHERE id = p_tournament_id;
-
   RETURN jsonb_build_object(
     'tournament_id',               p_tournament_id,
     'beneficiary_organization_id', p_beneficiary_org_id,
     'beneficiary_accepted_at',     NULL
   );
 END;
-$$;
-
-CREATE OR REPLACE FUNCTION accept_payout_nomination(
-  p_tournament_id uuid,
-  p_user_id       uuid
-)
-RETURNS jsonb
-LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path = public
-AS $$
+$function$;
+CREATE OR REPLACE FUNCTION public.accept_payout_nomination(p_tournament_id uuid, p_user_id uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
 DECLARE
   v_tournament tournaments;
   v_problem    text;
   v_accepted   timestamptz := now();
 BEGIN
   SELECT * INTO v_tournament FROM tournaments WHERE id = p_tournament_id FOR UPDATE;
-
   IF NOT FOUND THEN
     RAISE EXCEPTION 'tournament % not found', p_tournament_id USING ERRCODE = 'P0002';
   END IF;
-
   IF v_tournament.beneficiary_organization_id IS NULL THEN
     RAISE EXCEPTION 'NOMINATION_NOT_FOUND: this tournament has no pending nomination' USING ERRCODE = 'P0002';
   END IF;
-
-  IF NOT has_org_permission(p_user_id, v_tournament.beneficiary_organization_id, 'payout.request') THEN
+  IF NOT has_org_permission_for_user(p_user_id, v_tournament.beneficiary_organization_id, 'payout.request') THEN
     RAISE EXCEPTION 'NOMINATION_FORBIDDEN: payout.request is required on the nominated organization'
       USING ERRCODE = '42501';
   END IF;
-
   -- Idempotent: a double-click or a retried request is not an error.
   IF v_tournament.beneficiary_accepted_at IS NOT NULL THEN
     RETURN jsonb_build_object(
@@ -2455,19 +2577,15 @@ BEGIN
       'already_accepted',            true
     );
   END IF;
-
   IF v_tournament.status = 'cancelled' THEN
     RAISE EXCEPTION 'NOMINATION_CLOSED: this tournament is cancelled' USING ERRCODE = 'P0001';
   END IF;
-
   -- Re-checked: the nominee may have lapsed since it was nominated.
   v_problem := payout_recipient_problem(v_tournament.beneficiary_organization_id);
   IF v_problem IS NOT NULL THEN
     RAISE EXCEPTION 'NOMINEE_INELIGIBLE: %', v_problem USING ERRCODE = 'P0001';
   END IF;
-
   UPDATE tournaments SET beneficiary_accepted_at = v_accepted WHERE id = p_tournament_id;
-
   RETURN jsonb_build_object(
     'tournament_id',               p_tournament_id,
     'beneficiary_organization_id', v_tournament.beneficiary_organization_id,
@@ -2475,56 +2593,49 @@ BEGIN
     'already_accepted',            false
   );
 END;
-$$;
+$function$;
 
 -- The nominee turning a pending nomination down. Clears it, so the payout stays
 -- with the organizing org exactly as if it had never been made. Only a pending
 -- nomination can be declined: once accepted the organizer is relying on it, and
 -- unwinding it is the organizer's call (nominate NULL). Same actor check as
 -- accept_payout_nomination, and the paid-registration freeze still applies.
-CREATE OR REPLACE FUNCTION decline_payout_nomination(
-  p_tournament_id uuid,
-  p_user_id       uuid
-)
-RETURNS jsonb
-LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path = public
-AS $$
+
+
+CREATE OR REPLACE FUNCTION public.decline_payout_nomination(p_tournament_id uuid, p_user_id uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
 DECLARE
   v_tournament tournaments;
 BEGIN
   SELECT * INTO v_tournament FROM tournaments WHERE id = p_tournament_id FOR UPDATE;
-
   IF NOT FOUND THEN
     RAISE EXCEPTION 'tournament % not found', p_tournament_id USING ERRCODE = 'P0002';
   END IF;
-
   IF v_tournament.beneficiary_organization_id IS NULL THEN
     RAISE EXCEPTION 'NOMINATION_NOT_FOUND: this tournament has no pending nomination' USING ERRCODE = 'P0002';
   END IF;
-
-  IF NOT has_org_permission(p_user_id, v_tournament.beneficiary_organization_id, 'payout.request') THEN
+  IF NOT has_org_permission_for_user(p_user_id, v_tournament.beneficiary_organization_id, 'payout.request') THEN
     RAISE EXCEPTION 'NOMINATION_FORBIDDEN: payout.request is required on the nominated organization'
       USING ERRCODE = '42501';
   END IF;
-
   IF v_tournament.beneficiary_accepted_at IS NOT NULL THEN
     RAISE EXCEPTION 'NOMINATION_ACCEPTED: an accepted nomination can only be withdrawn by the organizer'
       USING ERRCODE = 'P0001';
   END IF;
-
   UPDATE tournaments
     SET beneficiary_organization_id = NULL,
         beneficiary_accepted_at     = NULL
     WHERE id = p_tournament_id;
-
   RETURN jsonb_build_object(
     'tournament_id',            p_tournament_id,
     'declined_organization_id', v_tournament.beneficiary_organization_id
   );
 END;
-$$;
+$function$;
 
 -- =============================================
 -- ORGANIZATION INVITATIONS
@@ -2537,30 +2648,26 @@ $$;
 -- address already has there: new token, role and inviter, and a fresh 30 days.
 -- Refuses an address that already belongs to a member. p_token_hash is the
 -- SHA-256 of the token the caller will email; the token itself never arrives.
-CREATE OR REPLACE FUNCTION create_organization_invitation(
-  p_org_id     uuid,
-  p_email      text,
-  p_role       text,
-  p_invited_by uuid,
-  p_token_hash text
-)
-RETURNS jsonb
-LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path = public
-AS $$
+
+
+CREATE OR REPLACE FUNCTION create_organization_invitation(p_org_id uuid, p_email text, p_role text, p_invited_by uuid, p_token_hash text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
 DECLARE
   v_email   text := lower(btrim(p_email));
   v_role_id integer;
   v_id      uuid;
   v_created timestamptz;
+  v_last_sent timestamptz;
   v_expires timestamptz;
   v_resent  boolean;
 BEGIN
-  IF NOT has_org_permission(p_invited_by, p_org_id, 'org.invite') THEN
+  IF NOT has_org_permission_for_user(p_invited_by, p_org_id, 'org.invite') THEN
     RAISE EXCEPTION 'INVITATION_FORBIDDEN: org.invite is required' USING ERRCODE = '42501';
   END IF;
-
   IF NOT EXISTS (
     SELECT 1 FROM organizations
      WHERE id = p_org_id AND approval_status = 'approved' AND deleted_at IS NULL
@@ -2568,7 +2675,6 @@ BEGIN
     RAISE EXCEPTION 'INVITATION_ORG_UNAVAILABLE: organization % is not approved', p_org_id
       USING ERRCODE = 'P0001';
   END IF;
-
   -- Owner is never offered by invitation.
   SELECT id INTO v_role_id FROM roles
    WHERE name = p_role AND scope = 'organization' AND name IN ('admin', 'member');
@@ -2576,18 +2682,16 @@ BEGIN
     RAISE EXCEPTION 'INVITATION_INVALID_ROLE: % cannot be offered by invitation', p_role
       USING ERRCODE = '22023';
   END IF;
-
   IF EXISTS (
     SELECT 1 FROM organization_memberships m
       JOIN users u ON u.id = m.user_id
      WHERE m.organization_id = p_org_id
-       AND u.email = v_email
+       AND u.email_canonical = canonical_email(v_email)
        AND u.deleted_at IS NULL
   ) THEN
     RAISE EXCEPTION 'INVITATION_ALREADY_MEMBER: % is already a member', v_email
       USING ERRCODE = '23505';
   END IF;
-
   INSERT INTO organization_invitations AS i
     (organization_id, email, role_id, token_hash, invited_by, expires_at)
   VALUES
@@ -2597,22 +2701,22 @@ BEGIN
     role_id    = EXCLUDED.role_id,
     token_hash = EXCLUDED.token_hash,
     invited_by = EXCLUDED.invited_by,
-    created_at = now(),
-    expires_at = EXCLUDED.expires_at
+    last_sent_at = now(),
+    expires_at   = EXCLUDED.expires_at
   -- xmax is non-zero on the row an ON CONFLICT update rewrote, zero on a fresh insert.
-  RETURNING i.id, i.created_at, i.expires_at, (i.xmax <> 0)
-    INTO v_id, v_created, v_expires, v_resent;
-
+  RETURNING i.id, i.created_at, i.last_sent_at, i.expires_at, (i.xmax <> 0)
+    INTO v_id, v_created, v_last_sent, v_expires, v_resent;
   RETURN jsonb_build_object(
     'id',         v_id,
     'email',      v_email,
     'role',       p_role,
-    'created_at', v_created,
+    'created_at',   v_created,
+    'last_sent_at', v_last_sent,
     'expires_at', v_expires,
     'resent',     v_resent
   );
 END;
-$$;
+$function$;
 
 -- The invitee accepting. p_user_id must be signed in with the invited address:
 -- whoever reached the invitation (by the emailed link, or from their own list
@@ -2620,15 +2724,13 @@ $$;
 -- a forwarded link is not enough. Inserts the membership with the offered role.
 -- Accepting twice is not an error, and an invitee who has meanwhile become a
 -- member keeps the role they already hold.
-CREATE OR REPLACE FUNCTION accept_organization_invitation_by_id(
-  p_invitation_id uuid,
-  p_user_id       uuid
-)
-RETURNS jsonb
-LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path = public
-AS $$
+
+CREATE OR REPLACE FUNCTION accept_organization_invitation_by_id(p_invitation_id uuid, p_user_id uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
 DECLARE
   v_inv    organization_invitations;
   v_email  text;
@@ -2642,7 +2744,7 @@ BEGIN
   END IF;
 
   SELECT email INTO v_email FROM users WHERE id = p_user_id AND deleted_at IS NULL;
-  IF v_email IS NULL OR lower(v_email) <> v_inv.email THEN
+  IF v_email IS NULL OR canonical_email(v_email) <> canonical_email(v_inv.email) THEN
     RAISE EXCEPTION 'INVITATION_WRONG_ACCOUNT: this invitation was sent to a different address'
       USING ERRCODE = '42501';
   END IF;
@@ -2688,7 +2790,7 @@ BEGIN
     'already_member',   NOT v_joined
   );
 END;
-$$;
+$function$;
 
 -- Accepting from the emailed link: the token finds the invitation, and
 -- accept_organization_invitation_by_id does the rest (including the address check).
@@ -2718,16 +2820,14 @@ $$;
 -- token is enough: declining grants nothing, and someone who never wants an
 -- account should not need one to say no. p_user_id records who declined when
 -- they were signed in (NULL otherwise). Declining twice is not an error.
-CREATE OR REPLACE FUNCTION decline_organization_invitation_by_id(
-  p_invitation_id   uuid,
-  p_user_id         uuid,
-  p_require_invitee boolean DEFAULT true
-)
-RETURNS jsonb
-LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path = public
-AS $$
+
+
+CREATE OR REPLACE FUNCTION decline_organization_invitation_by_id(p_invitation_id uuid, p_user_id uuid, p_require_invitee boolean DEFAULT true)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
 DECLARE
   v_inv   organization_invitations;
   v_email text;
@@ -2741,7 +2841,7 @@ BEGIN
 
   IF p_require_invitee THEN
     SELECT email INTO v_email FROM users WHERE id = p_user_id AND deleted_at IS NULL;
-    IF v_email IS NULL OR lower(v_email) <> v_inv.email THEN
+    IF v_email IS NULL OR canonical_email(v_email) <> canonical_email(v_inv.email) THEN
       RAISE EXCEPTION 'INVITATION_WRONG_ACCOUNT: this invitation was sent to a different address'
         USING ERRCODE = '42501';
     END IF;
@@ -2774,7 +2874,7 @@ BEGIN
     'already_declined', false
   );
 END;
-$$;
+$function$;
 
 -- Declining from the emailed link: the token is the proof, so no address check.
 CREATE OR REPLACE FUNCTION decline_organization_invitation(
@@ -2799,16 +2899,14 @@ $$;
 
 -- An inviter withdrawing a pending invitation (expired or not), so its link stops
 -- working at once rather than at expiry, e.g. one sent to a mistyped address.
-CREATE OR REPLACE FUNCTION revoke_organization_invitation(
-  p_invitation_id uuid,
-  p_org_id        uuid,
-  p_user_id       uuid
-)
-RETURNS jsonb
-LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path = public
-AS $$
+
+
+CREATE OR REPLACE FUNCTION public.revoke_organization_invitation(p_invitation_id uuid, p_org_id uuid, p_user_id uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
 DECLARE
   v_inv organization_invitations;
 BEGIN
@@ -2818,22 +2916,18 @@ BEGIN
     RAISE EXCEPTION 'INVITATION_NOT_FOUND: invitation % not found', p_invitation_id
       USING ERRCODE = 'P0002';
   END IF;
-
-  IF NOT has_org_permission(p_user_id, p_org_id, 'org.invite') THEN
+  IF NOT has_org_permission_for_user(p_user_id, p_org_id, 'org.invite') THEN
     RAISE EXCEPTION 'INVITATION_FORBIDDEN: org.invite is required' USING ERRCODE = '42501';
   END IF;
-
   IF v_inv.status <> 'pending' THEN
     RAISE EXCEPTION 'INVITATION_CLOSED: this invitation was %', v_inv.status USING ERRCODE = 'P0001';
   END IF;
-
   UPDATE organization_invitations
      SET status = 'revoked', responded_at = now(), responded_by = p_user_id
    WHERE id = v_inv.id;
-
   RETURN jsonb_build_object('id', v_inv.id, 'email', v_inv.email);
 END;
-$$;
+$function$;
 
 -- =============================================
 -- EXECUTE PRIVILEGES — SERVER-ONLY FUNCTIONS
@@ -3019,16 +3113,13 @@ CREATE TRIGGER enforce_helper_guardian_exclusive
 -- invite another (PLAYER_HAS_HELPER, #867), so nobody is sent an invitation
 -- that could never be accepted. HELPER_ALREADY_ACTIVE is checked first.
 -- =============================================
-CREATE FUNCTION create_helper_invitation(
-  p_player_user_id uuid,
-  p_email          text,
-  p_relationship   guardianship_relationship,
-  p_token_hash     text
-)
-RETURNS jsonb
-LANGUAGE plpgsql
-SET search_path = public
-AS $$
+
+
+CREATE OR REPLACE FUNCTION create_helper_invitation(p_player_user_id uuid, p_email text, p_relationship guardianship_relationship, p_token_hash text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SET search_path TO 'public'
+AS $function$
 DECLARE
   v_email      text := lower(btrim(p_email));
   v_expires_at timestamptz := now() + interval '72 hours';
@@ -3100,7 +3191,7 @@ BEGIN
   UPDATE helper_invitations
   SET token_hash   = p_token_hash,
       relationship = p_relationship,
-      created_at   = now(),
+      last_sent_at = now(),
       expires_at   = v_expires_at
   WHERE player_user_id = p_player_user_id
     AND email = v_email
@@ -3122,7 +3213,7 @@ BEGIN
     'expires_at', v_expires_at
   );
 END;
-$$;
+$function$;
 
 -- =============================================
 -- ACCEPT HELPER INVITATION
@@ -3440,22 +3531,13 @@ $$;
 --   - The guardian's users row is locked first, so two concurrent adds of the
 --     same child can't both miss each other.
 -- =============================================
-CREATE FUNCTION create_dependent(
-  p_guardian_user_id uuid,
-  p_first_name       text,
-  p_last_name        text,
-  p_date_of_birth    date,
-  p_relationship     guardianship_relationship,
-  p_basis            guardianship_basis,
-  p_terms_version    text,
-  p_gender           gender DEFAULT NULL,
-  p_nationality      text DEFAULT NULL,
-  p_contact_email    text DEFAULT NULL
-)
-RETURNS jsonb
-LANGUAGE plpgsql
-SET search_path = public
-AS $$
+
+
+CREATE FUNCTION public.create_dependent(p_guardian_user_id uuid, p_first_name text, p_last_name text, p_date_of_birth date, p_relationship guardianship_relationship, p_basis guardianship_basis, p_terms_version text, p_gender gender DEFAULT NULL::gender, p_nationality text DEFAULT NULL::text, p_contact_email text DEFAULT NULL::text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SET search_path TO 'public'
+AS $function$
 DECLARE
   v_today         date := (now() AT TIME ZONE 'Asia/Kuala_Lumpur')::date;
   v_adult_cutoff  date := (v_today - interval '18 years')::date;
@@ -3493,10 +3575,7 @@ BEGIN
       USING ERRCODE = 'P0001';
   END IF;
 
-  IF p_basis = 'appointed' THEN
-    RAISE EXCEPTION 'BASIS_NOT_SUPPORTED: an appointed guardianship needs proof and admin review, which isn''t available yet'
-      USING ERRCODE = 'P0001';
-  ELSIF p_basis = 'minor' THEN
+  IF p_basis = 'minor' THEN
     IF p_date_of_birth <= v_adult_cutoff THEN
       RAISE EXCEPTION 'BASIS_AGE_MISMATCH: basis minor needs a dependent under 18'
         USING ERRCODE = 'P0001';
@@ -3580,7 +3659,7 @@ BEGIN
     'reactivated', false
   );
 END;
-$$;
+$function$;
 
 -- =============================================
 -- REVOKE DEPENDENT
@@ -3785,18 +3864,13 @@ $$;
 --     guardian's access ends at that moment;
 --   - marks the claim accepted.
 -- Payments stay with whoever paid: payments.user_id is the payer.
-CREATE FUNCTION link_claimed_account(
-  p_auth_user_id       uuid,
-  p_email              text,
-  p_email_confirmed_at timestamptz,
-  p_token_hash         text,
-  p_terms_version      varchar(20)
-)
-RETURNS uuid
-LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path = public
-AS $$
+
+CREATE OR REPLACE FUNCTION public.link_claimed_account(p_auth_user_id uuid, p_email text, p_email_confirmed_at timestamp with time zone, p_token_hash text, p_terms_version character varying)
+ RETURNS uuid
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
 DECLARE
   v_claim account_claims;
   v_user  users;
@@ -3851,7 +3925,8 @@ BEGIN
         account_type      = 'self',
         contact_email     = NULL,
         terms_version     = p_terms_version,
-        terms_accepted_at = CASE WHEN p_terms_version IS NULL THEN NULL ELSE now() END
+        terms_accepted_at = CASE WHEN p_terms_version IS NULL THEN NULL ELSE now() END,
+        verified_at       = now()
     WHERE id = v_user.id;
 
   UPDATE guardianships
@@ -3865,7 +3940,7 @@ BEGIN
 
   RETURN v_user.id;
 END;
-$$;
+$function$;
 
 -- =============================================
 -- HANDLE CLAIMED USER CONFIRMED
@@ -3915,20 +3990,19 @@ CREATE TRIGGER on_auth_user_confirmed
 -- minor_guardianship_aged_out: the one test, true when a 'minor'-basis
 -- guardianship's dependent is 18 or over today.
 -- =============================================
-CREATE OR REPLACE FUNCTION minor_guardianship_aged_out(
-  p_basis         guardianship_basis,
-  p_date_of_birth date
-)
-RETURNS boolean
-LANGUAGE sql
-STABLE
-SET search_path = public
-AS $$
+
+
+CREATE FUNCTION public.minor_guardianship_aged_out(p_basis guardianship_basis, p_date_of_birth date)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE
+ SET search_path TO 'public'
+AS $function$
   SELECT p_basis = 'minor'
      AND p_date_of_birth IS NOT NULL
      AND p_date_of_birth <=
          ((now() AT TIME ZONE 'Asia/Kuala_Lumpur')::date - interval '18 years')::date;
-$$;
+$function$;
 
 -- =============================================
 -- CLAIM GUARDIANSHIP AGE OUT NOTICES
@@ -3998,6 +4072,7 @@ $$;
 -- Revokes the guardianships whose grace period is over and returns them, with
 -- their 'ended' notice recorded. Locks follow the established order: the
 -- dependent's pending claim, then the guardianship.
+
 CREATE OR REPLACE FUNCTION end_aged_out_minor_guardianships(p_grace_days integer)
 RETURNS TABLE (
   guardianship_id   uuid,
@@ -4050,9 +4125,812 @@ BEGIN
     turns_18_on       := v_row.turns_18_on;
     RETURN NEXT;
   END LOOP;
+
+  RETURN QUERY
+  WITH retry AS (
+    SELECT g.id, g.guardian_user_id, g.dependent_user_id,
+           (p.date_of_birth + interval '18 years')::date AS turns_18_on
+      FROM guardianships g
+      JOIN player_profiles p ON p.user_id = g.dependent_user_id
+     WHERE g.status = 'revoked'
+       AND g.basis = 'minor'
+       AND p.date_of_birth IS NOT NULL
+       AND (p.date_of_birth + interval '18 years')::date + p_grace_days <= v_today
+       AND (g.revoked_at AT TIME ZONE 'Asia/Kuala_Lumpur')::date
+           >= (p.date_of_birth + interval '18 years')::date + p_grace_days
+       AND NOT EXISTS (
+         SELECT 1 FROM guardianship_age_out_notices n
+          WHERE n.guardianship_id = g.id AND n.stage = 'ended'
+       )
+  ),
+  recorded AS (
+    INSERT INTO guardianship_age_out_notices (guardianship_id, stage)
+    SELECT r.id, 'ended' FROM retry r
+    ON CONFLICT DO NOTHING
+    RETURNING guardianship_age_out_notices.guardianship_id
+  )
+  SELECT r.id, r.guardian_user_id, r.dependent_user_id, r.turns_18_on
+    FROM recorded rec
+    JOIN retry r ON r.id = rec.guardianship_id;
 END;
 $$;
 
+
+
+-- =============================================
+-- TOURNAMENT WINNERS (#831)
+-- record_tournament_winner and remove_tournament_winner write
+-- tournament_winners (001). The routes gate on tournament.edit (owner and
+-- admin): no money moves, so recording results needs no payout permission.
+-- =============================================
+-- =============================================
+-- IS DECLARED PRIZE
+-- Whether the prizes document declares this prize, with or without money: a
+-- category's place, or (place NULL) a special prize by name. Matched the way
+-- declared_prize_amount_cents matches, ignoring surrounding spaces.
+-- =============================================
+CREATE OR REPLACE FUNCTION is_declared_prize(
+  p_prizes   jsonb,
+  p_category text,
+  p_place    text
+)
+RETURNS boolean
+LANGUAGE sql
+IMMUTABLE
+SET search_path = public
+AS $$
+  SELECT CASE
+    WHEN p_place IS NULL THEN EXISTS (
+      SELECT 1
+      FROM jsonb_array_elements(
+             CASE WHEN jsonb_typeof(p_prizes->'special') = 'array'
+                  THEN p_prizes->'special' ELSE '[]'::jsonb END) s
+      WHERE btrim(s->>'name') = btrim(p_category)
+    )
+    ELSE EXISTS (
+      SELECT 1
+      FROM jsonb_array_elements(
+             CASE WHEN jsonb_typeof(p_prizes->'categories') = 'array'
+                  THEN p_prizes->'categories' ELSE '[]'::jsonb END) c,
+           jsonb_array_elements(
+             CASE WHEN jsonb_typeof(c->'entries') = 'array'
+                  THEN c->'entries' ELSE '[]'::jsonb END) e
+      WHERE btrim(c->>'name') = btrim(p_category)
+        AND btrim(e->>'place') = btrim(p_place)
+    )
+  END;
+$$;
+
+-- =============================================
+-- RECORD TOURNAMENT WINNER
+-- Refusals are P0001 'TOURNAMENT_WINNER_NOT_ALLOWED: <code>'; a missing
+-- tournament is P0002; a duplicate is 23505 (uniq_tournament_winner). Takes the
+-- tournament row lock, as enter_prize_award does, so it is ordered against a
+-- prize edit or a cancellation.
+-- =============================================
+CREATE OR REPLACE FUNCTION record_tournament_winner(
+  p_tournament_id uuid,
+  p_category      text,
+  p_place         text,
+  p_user_id       uuid,
+  p_entered_by    uuid
+)
+RETURNS uuid
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_tournament tournaments;
+  v_category   text := btrim(p_category);
+  v_place      text := NULLIF(btrim(p_place), '');
+  v_today      date;
+  v_id         uuid;
+BEGIN
+  IF v_category IS NULL OR v_category = '' THEN
+    RAISE EXCEPTION 'category is required' USING ERRCODE = '22023';
+  END IF;
+
+  SELECT * INTO v_tournament FROM tournaments WHERE id = p_tournament_id FOR UPDATE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'tournament % not found', p_tournament_id USING ERRCODE = 'P0002';
+  END IF;
+
+  IF v_tournament.status = 'cancelled' THEN
+    RAISE EXCEPTION 'TOURNAMENT_WINNER_NOT_ALLOWED: tournament_cancelled' USING ERRCODE = 'P0001';
+  END IF;
+  IF v_tournament.status <> 'published' THEN
+    RAISE EXCEPTION 'TOURNAMENT_WINNER_NOT_ALLOWED: tournament_not_published' USING ERRCODE = 'P0001';
+  END IF;
+  IF EXISTS (
+    SELECT 1 FROM tournament_cancellation_requests c
+    WHERE c.tournament_id = p_tournament_id AND c.status = 'pending'
+  ) THEN
+    RAISE EXCEPTION 'TOURNAMENT_WINNER_NOT_ALLOWED: cancellation_pending' USING ERRCODE = 'P0001';
+  END IF;
+
+  v_today := (now() AT TIME ZONE v_tournament.timezone)::date;
+  IF v_today < v_tournament.end_date THEN
+    RAISE EXCEPTION 'TOURNAMENT_WINNER_NOT_ALLOWED: tournament_not_finished' USING ERRCODE = 'P0001';
+  END IF;
+  IF v_today > v_tournament.end_date + 30 THEN
+    RAISE EXCEPTION 'TOURNAMENT_WINNER_NOT_ALLOWED: results_final' USING ERRCODE = 'P0001';
+  END IF;
+
+  IF NOT is_declared_prize(v_tournament.prizes, v_category, v_place) THEN
+    RAISE EXCEPTION 'TOURNAMENT_WINNER_NOT_ALLOWED: prize_not_declared' USING ERRCODE = 'P0001';
+  END IF;
+  IF COALESCE(v_tournament.prizes->>'distribution', 'organizer') = 'platform'
+     AND COALESCE(declared_prize_amount_cents(v_tournament.prizes, v_category, v_place), 0) > 0 THEN
+    RAISE EXCEPTION 'TOURNAMENT_WINNER_NOT_ALLOWED: prize_paid_by_platform' USING ERRCODE = 'P0001';
+  END IF;
+
+  IF p_user_id IS NULL OR NOT EXISTS (
+    SELECT 1 FROM registrations r
+    WHERE r.tournament_id = p_tournament_id AND r.user_id = p_user_id AND r.status = 'confirmed'
+  ) THEN
+    RAISE EXCEPTION 'TOURNAMENT_WINNER_NOT_ALLOWED: winner_not_registered' USING ERRCODE = 'P0001';
+  END IF;
+
+  INSERT INTO tournament_winners (tournament_id, category, place, user_id, entered_by)
+  VALUES (p_tournament_id, v_category, v_place, p_user_id, p_entered_by)
+  RETURNING id INTO v_id;
+
+  RETURN v_id;
+END;
+$$;
+
+-- =============================================
+-- REMOVE TOURNAMENT WINNER
+-- Takes a result back so the right player can be entered. P0002 when the row
+-- isn't there (or isn't this tournament's); P0001
+-- 'TOURNAMENT_WINNER_NOT_ALLOWED: results_final' once the results are final.
+-- =============================================
+CREATE OR REPLACE FUNCTION remove_tournament_winner(
+  p_tournament_id uuid,
+  p_winner_id     uuid
+)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_tournament tournaments;
+BEGIN
+  SELECT * INTO v_tournament FROM tournaments WHERE id = p_tournament_id FOR UPDATE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'tournament % not found', p_tournament_id USING ERRCODE = 'P0002';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM tournament_winners w
+    WHERE w.id = p_winner_id AND w.tournament_id = p_tournament_id
+  ) THEN
+    RAISE EXCEPTION 'tournament winner % not found', p_winner_id USING ERRCODE = 'P0002';
+  END IF;
+
+  IF (now() AT TIME ZONE v_tournament.timezone)::date > v_tournament.end_date + 30 THEN
+    RAISE EXCEPTION 'TOURNAMENT_WINNER_NOT_ALLOWED: results_final' USING ERRCODE = 'P0001';
+  END IF;
+
+  DELETE FROM tournament_winners WHERE id = p_winner_id;
+END;
+$$;
+
+
+-- =============================================
+-- WINNER REMINDERS (#832)
+-- tournaments_awaiting_winners(organization): published tournaments that
+-- declare a prize, have no cancellation under review, have a confirmed
+-- player, are inside the window record_tournament_winner allows (from the last
+-- day of play to 30 days after it, venue timezone), and have no winner yet: no
+-- tournament_winners row and no live prize award. A NULL organization means
+-- every organization. The organization dashboard's prompt reads it.
+--
+-- claim_winner_reminders(p_second_after_days) records and returns the
+-- reminders due now (winner_reminders, 001). A send that fails isn't retried;
+-- the dashboard prompt is still there.
+-- =============================================
+-- =============================================
+-- DECLARES PRIZES
+-- Whether the prizes document names at least one prize record_tournament_winner
+-- accepts: a named category with a place, or a named special prize.
+-- =============================================
+CREATE OR REPLACE FUNCTION declares_prizes(p_prizes jsonb)
+RETURNS boolean
+LANGUAGE sql
+IMMUTABLE
+SET search_path = public
+AS $$
+  SELECT EXISTS (
+    SELECT 1
+    FROM jsonb_array_elements(
+           CASE WHEN jsonb_typeof(p_prizes->'categories') = 'array'
+                THEN p_prizes->'categories' ELSE '[]'::jsonb END) c,
+         jsonb_array_elements(
+           CASE WHEN jsonb_typeof(c->'entries') = 'array'
+                THEN c->'entries' ELSE '[]'::jsonb END) e
+    WHERE btrim(COALESCE(c->>'name', '')) <> ''
+      AND btrim(COALESCE(e->>'place', '')) <> ''
+  ) OR EXISTS (
+    SELECT 1
+    FROM jsonb_array_elements(
+           CASE WHEN jsonb_typeof(p_prizes->'special') = 'array'
+                THEN p_prizes->'special' ELSE '[]'::jsonb END) s
+    WHERE btrim(COALESCE(s->>'name', '')) <> ''
+  );
+$$;
+
+-- =============================================
+-- TOURNAMENTS AWAITING WINNERS
+-- =============================================
+CREATE OR REPLACE FUNCTION tournaments_awaiting_winners(p_organization_id uuid)
+RETURNS TABLE (
+  tournament_id   uuid,
+  organization_id uuid,
+  name            text,
+  end_date        date,
+  venue_today     date,
+  distribution    text
+)
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  SELECT t.id,
+         t.organization_id,
+         t.name::text,
+         t.end_date,
+         (now() AT TIME ZONE t.timezone)::date,
+         COALESCE(t.prizes->>'distribution', 'organizer')
+    FROM tournaments t
+   WHERE t.status = 'published'
+     AND (p_organization_id IS NULL OR t.organization_id = p_organization_id)
+     AND (now() AT TIME ZONE t.timezone)::date BETWEEN t.end_date AND t.end_date + 30
+     AND declares_prizes(t.prizes)
+     AND NOT EXISTS (
+       SELECT 1 FROM tournament_cancellation_requests c
+        WHERE c.tournament_id = t.id AND c.status = 'pending'
+     )
+     AND EXISTS (
+       SELECT 1 FROM registrations r
+        WHERE r.tournament_id = t.id AND r.status = 'confirmed'
+     )
+     AND NOT EXISTS (SELECT 1 FROM tournament_winners w WHERE w.tournament_id = t.id)
+     AND NOT EXISTS (
+       SELECT 1 FROM prize_awards a
+        WHERE a.tournament_id = t.id AND a.approval <> 'rejected' AND a.status <> 'failed'
+     )
+   ORDER BY t.end_date, t.name;
+$$;
+
+-- =============================================
+-- CLAIM WINNER REMINDERS
+-- =============================================
+CREATE OR REPLACE FUNCTION claim_winner_reminders(p_second_after_days integer)
+RETURNS TABLE (
+  stage           winner_reminder_stage,
+  tournament_id   uuid,
+  organization_id uuid,
+  name            text,
+  end_date        date,
+  distribution    text
+)
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+BEGIN
+  IF p_second_after_days IS NULL OR p_second_after_days < 1 THEN
+    RAISE EXCEPTION 'p_second_after_days must be at least 1' USING ERRCODE = '22023';
+  END IF;
+
+  RETURN QUERY
+  WITH due AS (
+    SELECT a.*,
+           CASE
+             WHEN NOT EXISTS (
+               SELECT 1 FROM winner_reminders r
+                WHERE r.tournament_id = a.tournament_id AND r.stage = 'first'
+             ) THEN 'first'
+             WHEN EXISTS (
+               SELECT 1 FROM winner_reminders r
+                WHERE r.tournament_id = a.tournament_id AND r.stage = 'first'
+                  AND r.sent_at <= now() - make_interval(days => p_second_after_days)
+             ) THEN 'second'
+           END::winner_reminder_stage AS due_stage
+      FROM tournaments_awaiting_winners(NULL) a
+     WHERE a.venue_today > a.end_date
+  ),
+  recorded AS (
+    INSERT INTO winner_reminders (tournament_id, stage)
+    SELECT d.tournament_id, d.due_stage FROM due d WHERE d.due_stage IS NOT NULL
+    ON CONFLICT DO NOTHING
+    RETURNING winner_reminders.tournament_id, winner_reminders.stage
+  )
+  SELECT r.stage, d.tournament_id, d.organization_id, d.name, d.end_date, d.distribution
+    FROM recorded r
+    JOIN due d ON d.tournament_id = r.tournament_id;
+END;
+$$;
+
+
+-- =============================================
+-- BUSINESS DOCUMENT RETENTION (#669)
+-- track_organization_partnership_end keeps organizations.partnership_ended_at
+-- in step (see 001). end_organization_partnership(org, at) records the end of
+-- an approved organization's partnership: there is no termination feature
+-- yet, so operations call it (docs/wiki/organization-offboarding.md).
+--
+-- organization_documents_due_for_purge(p_limit, p_now) is the daily purge's
+-- work list: every document of up to p_limit organizations whose partnership
+-- ended at least 51 weeks ago, with no hold and no payout still in flight (one
+-- not settled and not rejected). 51 weeks rather than 52 leaves a week for a
+-- missed run, so the documents are gone within the year the policy allows.
+-- =============================================
+CREATE OR REPLACE FUNCTION track_organization_partnership_end()
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = public
+AS $$
+BEGIN
+  IF NEW.approval_status = 'rejected' AND OLD.approval_status IS DISTINCT FROM 'rejected' THEN
+    NEW.partnership_ended_at := COALESCE(NEW.reviewed_at, now());
+  ELSIF OLD.approval_status = 'rejected' AND NEW.approval_status <> 'rejected' THEN
+    NEW.partnership_ended_at := NULL;
+  END IF;
+
+  IF NEW.deleted_at IS NOT NULL AND OLD.deleted_at IS NULL THEN
+    NEW.partnership_ended_at := COALESCE(NEW.partnership_ended_at, NEW.deleted_at);
+  END IF;
+
+  RETURN NEW;
+END;
+$$;
+
+CREATE TRIGGER track_partnership_end
+  BEFORE UPDATE OF approval_status, deleted_at ON organizations
+  FOR EACH ROW EXECUTE FUNCTION track_organization_partnership_end();
+
+
+
+CREATE OR REPLACE FUNCTION end_organization_partnership(
+  p_org_id   uuid,
+  p_ended_at timestamptz DEFAULT now()
+)
+RETURNS timestamptz
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_org organizations;
+BEGIN
+  SELECT * INTO v_org FROM organizations WHERE id = p_org_id FOR UPDATE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'organization % not found', p_org_id USING ERRCODE = 'P0002';
+  END IF;
+  IF v_org.partnership_ended_at IS NOT NULL THEN
+    RAISE EXCEPTION 'ORG_PARTNERSHIP_ALREADY_ENDED: %', v_org.partnership_ended_at USING ERRCODE = 'P0001';
+  END IF;
+  IF v_org.approval_status <> 'approved' THEN
+    RAISE EXCEPTION 'ORG_PARTNERSHIP_NOT_ACTIVE: %', v_org.approval_status USING ERRCODE = 'P0001';
+  END IF;
+  IF p_ended_at IS NULL OR p_ended_at > now() THEN
+    RAISE EXCEPTION 'the end of a partnership can''t be in the future' USING ERRCODE = '22023';
+  END IF;
+
+  UPDATE organizations SET partnership_ended_at = p_ended_at WHERE id = p_org_id;
+  RETURN p_ended_at;
+END;
+$$;
+
+
+
+CREATE OR REPLACE FUNCTION organization_documents_due_for_purge(
+  p_limit integer DEFAULT 20,
+  p_now   timestamptz DEFAULT now()
+)
+RETURNS TABLE (
+  organization_id uuid,
+  document_id     uuid,
+  storage_path    text
+)
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  WITH due AS (
+    SELECT o.id
+      FROM organizations o
+      WHERE o.partnership_ended_at <= p_now - interval '51 weeks'
+        AND EXISTS (SELECT 1 FROM organization_documents d WHERE d.organization_id = o.id)
+        AND NOT EXISTS (SELECT 1 FROM organization_document_holds h WHERE h.organization_id = o.id)
+        AND NOT EXISTS (
+          SELECT 1 FROM payouts p
+          WHERE (p.organization_id = o.id OR p.recipient_organization_id = o.id)
+            AND p.processed_at IS NULL
+            AND p.approval <> 'rejected'
+        )
+      ORDER BY o.partnership_ended_at, o.id
+      LIMIT GREATEST(p_limit, 0)
+  )
+  SELECT d.organization_id, d.id, d.storage_path
+    FROM organization_documents d
+    JOIN due ON due.id = d.organization_id
+    ORDER BY d.organization_id, d.id;
+$$;
+
+
+-- =============================================
+-- TOURNAMENT START INSTANT (#612)
+-- The start-side twin of tournament_end_instant (006): midnight starting
+-- start_date at the venue, the same instant at which getTodayInTimeZone
+-- (timezone) reaches start_date. release_funded_tournament and
+-- cancel_unfunded_tournament compare it with now(), so neither needs a "today".
+-- =============================================
+CREATE OR REPLACE FUNCTION tournament_start_instant(p_tournament_id uuid)
+RETURNS timestamptz
+LANGUAGE sql
+STABLE
+SET search_path = public
+AS $$
+  SELECT (t.start_date::timestamp AT TIME ZONE t.timezone)
+  FROM tournaments t
+  WHERE t.id = p_tournament_id;
+$$;
+
+
+-- =============================================
+-- WITHDRAWN REGISTRATIONS ARE FINAL (#592)
+-- =============================================
+-- A withdrawn registration is final. Checkout resumes a failed or cancelled
+-- registration row by pointing it at a new payment; doing that to a withdrawn
+-- one would hang its refund (already queued or settled against the old
+-- payment) on the new payment, and the refund sweep would refund the new
+-- purchase. The checkout route already refuses a withdrawn registration; this
+-- holds for every writer. The sentinel is checkout's own, so start_checkout's
+-- caller maps it to the same "already registered" answer.
+CREATE OR REPLACE FUNCTION guard_withdrawn_registration()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SET search_path = public
+AS $$
+BEGIN
+  IF OLD.status = 'withdrawn'
+     AND (NEW.status IS DISTINCT FROM OLD.status
+          OR NEW.current_payment_id IS DISTINCT FROM OLD.current_payment_id) THEN
+    RAISE EXCEPTION 'ALREADY_REGISTERED: participant % withdrew from this tournament with a refund', OLD.user_id
+      USING ERRCODE = 'P0001';
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+CREATE TRIGGER guard_withdrawn_registration BEFORE UPDATE ON registrations
+  FOR EACH ROW EXECUTE FUNCTION guard_withdrawn_registration();
+
+
+-- =============================================
+-- TOURNAMENT SCHEDULES (#524)
+-- The agenda lives in tournament_schedule_items (001).
+-- =============================================
+-- =============================================
+-- replace_tournament_schedule
+--
+-- Replaces the whole schedule in one transaction. p_items is a JSON array of
+-- { title, starts_at, ends_at }; the array order is ignored and items are
+-- stored in start order (ties by end, then title). An empty array clears it.
+--
+-- Refuses (P0001):
+--   SCHEDULE_LOCKED: cancelled | started
+--   SCHEDULE_INVALID: too_many | title | times | order | outside_dates
+-- The app checks the same rules first and shows them per row; these are the
+-- backstop for any other writer.
+-- =============================================
+CREATE OR REPLACE FUNCTION replace_tournament_schedule(
+  p_tournament_id uuid,
+  p_items jsonb
+)
+RETURNS integer
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_t tournaments%ROWTYPE;
+  v_first timestamptz;
+  v_last timestamptz;
+  v_item jsonb;
+  v_title text;
+  v_starts timestamptz;
+  v_ends timestamptz;
+  v_count integer;
+BEGIN
+  SELECT * INTO v_t FROM tournaments WHERE id = p_tournament_id FOR UPDATE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'tournament % not found', p_tournament_id USING ERRCODE = 'P0002';
+  END IF;
+
+  IF v_t.status = 'cancelled' THEN
+    RAISE EXCEPTION 'SCHEDULE_LOCKED: cancelled' USING ERRCODE = 'P0001';
+  END IF;
+  IF (now() AT TIME ZONE v_t.timezone)::date >= v_t.start_date THEN
+    RAISE EXCEPTION 'SCHEDULE_LOCKED: started' USING ERRCODE = 'P0001';
+  END IF;
+
+  IF p_items IS NULL OR jsonb_typeof(p_items) <> 'array' THEN
+    RAISE EXCEPTION 'SCHEDULE_INVALID: times' USING ERRCODE = 'P0001';
+  END IF;
+  v_count := jsonb_array_length(p_items);
+  IF v_count > 50 THEN
+    RAISE EXCEPTION 'SCHEDULE_INVALID: too_many' USING ERRCODE = 'P0001';
+  END IF;
+
+  v_first := v_t.start_date::timestamp AT TIME ZONE v_t.timezone;
+  v_last := (v_t.end_date + 1)::timestamp AT TIME ZONE v_t.timezone;
+
+  FOR v_item IN SELECT * FROM jsonb_array_elements(p_items) LOOP
+    v_title := btrim(coalesce(v_item->>'title', ''));
+    IF v_title = '' OR length(v_title) > 120 THEN
+      RAISE EXCEPTION 'SCHEDULE_INVALID: title' USING ERRCODE = 'P0001';
+    END IF;
+    BEGIN
+      v_starts := (v_item->>'starts_at')::timestamptz;
+      v_ends := (v_item->>'ends_at')::timestamptz;
+    EXCEPTION WHEN others THEN
+      RAISE EXCEPTION 'SCHEDULE_INVALID: times' USING ERRCODE = 'P0001';
+    END;
+    IF v_starts IS NULL OR v_ends IS NULL THEN
+      RAISE EXCEPTION 'SCHEDULE_INVALID: times' USING ERRCODE = 'P0001';
+    END IF;
+    IF v_ends < v_starts THEN
+      RAISE EXCEPTION 'SCHEDULE_INVALID: order' USING ERRCODE = 'P0001';
+    END IF;
+    IF v_starts < v_first OR v_ends > v_last THEN
+      RAISE EXCEPTION 'SCHEDULE_INVALID: outside_dates' USING ERRCODE = 'P0001';
+    END IF;
+  END LOOP;
+
+  DELETE FROM tournament_schedule_items WHERE tournament_id = p_tournament_id;
+
+  INSERT INTO tournament_schedule_items (tournament_id, title, starts_at, ends_at, sort_order)
+  SELECT p_tournament_id, i.title, i.starts_at, i.ends_at,
+         (row_number() OVER (ORDER BY i.starts_at, i.ends_at, i.title) - 1)::smallint
+  FROM (
+    SELECT btrim(e->>'title') AS title,
+           (e->>'starts_at')::timestamptz AS starts_at,
+           (e->>'ends_at')::timestamptz AS ends_at
+    FROM jsonb_array_elements(p_items) AS e
+  ) i;
+
+  RETURN v_count;
+END;
+$$;
+
+-- =============================================
+-- Items follow the start date.
+--
+-- Shifted by whole days at the venue's wall clock, so "Round 1, 9:00" stays at
+-- 9:00 on the matching day of the new dates, across a DST change too. Runs for
+-- every start_date change: an approved reschedule (#592) moves the schedule
+-- without the organizer re-entering it, and the edit wizard saves the schedule
+-- it shows straight after the dates anyway.
+-- =============================================
+CREATE OR REPLACE FUNCTION shift_tournament_schedule()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_days integer := NEW.start_date - OLD.start_date;
+BEGIN
+  UPDATE tournament_schedule_items
+  SET starts_at = ((starts_at AT TIME ZONE NEW.timezone) + v_days * interval '1 day') AT TIME ZONE NEW.timezone,
+      ends_at   = ((ends_at   AT TIME ZONE NEW.timezone) + v_days * interval '1 day') AT TIME ZONE NEW.timezone
+  WHERE tournament_id = NEW.id;
+  RETURN NULL;
+END;
+$$;
+
+CREATE TRIGGER shift_tournament_schedule
+AFTER UPDATE OF start_date ON tournaments
+FOR EACH ROW
+WHEN (OLD.start_date IS DISTINCT FROM NEW.start_date)
+EXECUTE FUNCTION shift_tournament_schedule();
+
+
+-- =============================================
+-- Archived tournaments (#620)
+--
+-- The tournament list shows tournaments that ended up to 30 days ago at their
+-- venue (PAST_WINDOW_DAYS / isPubliclyListed in src/lib/tournaments/listing.ts).
+-- Older ones are archived: kept out of the list, the sitemap and search engines,
+-- and findable on /tournaments/archived.
+--
+-- tournament_is_archived is the SQL side of that same rule, and the 30 here
+-- must match PAST_WINDOW_DAYS. Both sides are pinned by tests at the boundary:
+-- supabase/tests/archived_tournaments.sql and src/lib/tournaments/__tests__.
+-- The day is the venue's, like everywhere else: a GMT+9 venue archives an
+-- hour before a GMT+8 one that ended the same day.
+--
+-- Cancelled tournaments are not archived; they are left out entirely (only
+-- published tournaments are listed anywhere public).
+-- =============================================
+
+CREATE OR REPLACE FUNCTION tournament_is_archived(p_end_date date, p_timezone text)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SET search_path = public
+AS $$
+  SELECT p_end_date < ((now() AT TIME ZONE p_timezone)::date - 30);
+$$;
+
+-- =============================================
+-- search_archived_tournaments
+--
+-- One page of archived tournaments, newest end first, with the total number of
+-- matches on every row (total_count) for the pager. Filters are optional:
+--   p_query  — part of the tournament's or the organizer's name (case-insensitive;
+--              % and _ are matched literally)
+--   p_state  — the venue's state, exactly
+--   p_format — format type: rapid, blitz or classical
+--   p_year   — the year the tournament ended
+-- p_limit is clamped to 1..100.
+--
+-- The end_date bound before tournament_is_archived is a superset of it (no
+-- venue's day is more than one day off UTC's), there so the index narrows the
+-- scan; tournament_is_archived then decides exactly. Not SECURITY DEFINER: the
+-- app calls it with the service role.
+-- =============================================
+
+
+CREATE FUNCTION public.search_archived_tournaments(p_query text DEFAULT NULL::text, p_state text DEFAULT NULL::text, p_format text DEFAULT NULL::text, p_year integer DEFAULT NULL::integer, p_limit integer DEFAULT 24, p_offset integer DEFAULT 0)
+ RETURNS TABLE(id uuid, slug text, name text, venue_name text, venue_state text, venue_country text, timezone text, start_date date, end_date date, format_type tournament_format_type, rounds smallint, pairing_system pairing_system, base_minutes smallint, increment_seconds smallint, delay_seconds smallint, is_fide_rated boolean, is_mcf_rated boolean, organization_name text, total_count bigint)
+ LANGUAGE sql
+ STABLE
+ SET search_path TO 'public'
+AS $function$
+  WITH pattern AS (
+    SELECT CASE
+      WHEN nullif(btrim(p_query), '') IS NULL THEN NULL
+      ELSE '%' || replace(replace(replace(btrim(p_query), '\', '\\'), '%', '\%'), '_', '\_') || '%'
+    END AS pat
+  )
+  SELECT t.id, t.slug::text, t.name::text, t.venue_name::text, t.venue_state::text,
+         t.venue_country::text, t.timezone::text, t.start_date, t.end_date,
+         t.format_type, t.rounds, t.pairing_system,
+         t.base_minutes, t.increment_seconds, t.delay_seconds, t.is_fide_rated, t.is_mcf_rated,
+         o.name::text, count(*) OVER ()
+  FROM tournaments t
+  LEFT JOIN organizations o ON o.id = t.organization_id
+  CROSS JOIN pattern p
+  WHERE t.status = 'published'
+    AND t.slug IS NOT NULL
+    AND t.end_date < (now() AT TIME ZONE 'UTC')::date - 29
+    AND tournament_is_archived(t.end_date, t.timezone)
+    AND (p.pat IS NULL OR t.name ILIKE p.pat OR o.name ILIKE p.pat)
+    AND (nullif(p_state, '') IS NULL OR t.venue_state = p_state)
+    AND (nullif(p_format, '') IS NULL OR t.format_type::text = lower(p_format))
+    AND (p_year IS NULL OR extract(year FROM t.end_date) = p_year)
+  ORDER BY t.end_date DESC, t.id
+  LIMIT least(greatest(coalesce(p_limit, 24), 1), 100)
+  OFFSET greatest(coalesce(p_offset, 0), 0);
+$function$;
+
+
+-- =============================================
+-- ONE OWNER PER ORGANIZATION (#960)
+-- An organization with members has exactly one owner. The deferred
+-- enforce_single_owner constraint trigger checks each organization a statement
+-- touched, at commit, so a transfer can swap two roles inside one transaction.
+-- It refuses (P0001):
+--   ORG_OWNER_REQUIRED  the last owner is removed or demoted while members
+--                       remain
+--   ORG_SINGLE_OWNER    a second owner is added
+-- An organization with no members (an application not yet approved, or one
+-- whose memberships were all removed) has no owner to check, and neither has
+-- an organization row that is gone. Deleting an owner's account cascades to
+-- their membership, so it is refused while other members remain, until
+-- ownership has moved (#959).
+-- =============================================
+CREATE OR REPLACE FUNCTION assert_organization_single_owner(p_org_id uuid)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_members integer;
+  v_owners  integer;
+BEGIN
+  PERFORM 1 FROM organizations WHERE id = p_org_id;
+  IF NOT FOUND THEN
+    RETURN;
+  END IF;
+
+  SELECT count(*), count(*) FILTER (WHERE r.name = 'owner')
+    INTO v_members, v_owners
+    FROM organization_memberships m
+    JOIN roles r ON r.id = m.role_id
+   WHERE m.organization_id = p_org_id;
+
+  IF v_members > 0 AND v_owners = 0 THEN
+    RAISE EXCEPTION 'ORG_OWNER_REQUIRED: organization % would be left without an owner', p_org_id
+      USING ERRCODE = 'P0001';
+  END IF;
+  IF v_owners > 1 THEN
+    RAISE EXCEPTION 'ORG_SINGLE_OWNER: organization % would have % owners', p_org_id, v_owners
+      USING ERRCODE = 'P0001';
+  END IF;
+END;
+$$;
+
+
+
+CREATE OR REPLACE FUNCTION check_organization_single_owner()
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = public
+AS $$
+BEGIN
+  IF TG_OP IN ('UPDATE', 'DELETE') THEN
+    PERFORM assert_organization_single_owner(OLD.organization_id);
+  END IF;
+  IF TG_OP = 'INSERT'
+     OR (TG_OP = 'UPDATE' AND NEW.organization_id IS DISTINCT FROM OLD.organization_id) THEN
+    PERFORM assert_organization_single_owner(NEW.organization_id);
+  END IF;
+  RETURN NULL;
+END;
+$$;
+
+CREATE CONSTRAINT TRIGGER enforce_single_owner
+  AFTER INSERT OR UPDATE OF role_id, organization_id OR DELETE ON organization_memberships
+  DEFERRABLE INITIALLY DEFERRED
+  FOR EACH ROW EXECUTE FUNCTION check_organization_single_owner();
+
+
+-- =============================================
+-- PENDING ORGANIZATION INVITATIONS FOR A USER (#961)
+-- Behind "my invitations": the pending, unexpired invitations sent to any
+-- address that reaches the user's mailbox (canonical_email()), the way
+-- accepting and declining match them.
+-- =============================================
+CREATE INDEX idx_organization_invitations_pending_canonical
+  ON organization_invitations (canonical_email(email))
+  WHERE status = 'pending';
+
+
+
+
+CREATE OR REPLACE FUNCTION pending_organization_invitations_for_user(p_user_id uuid)
+RETURNS SETOF organization_invitations
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  SELECT i.*
+    FROM organization_invitations i
+   WHERE i.status = 'pending'
+     AND i.expires_at > now()
+     AND canonical_email(i.email) = (
+       SELECT u.email_canonical FROM users u
+        WHERE u.id = p_user_id AND u.deleted_at IS NULL
+     );
+$$;
+
+
+-- =============================================
+-- FUNCTION PRIVILEGES
+-- Server-only functions: the API calls them with the service role, and no
+-- client role may execute them.
+-- =============================================
 REVOKE EXECUTE ON FUNCTION set_organization_bank_account   FROM PUBLIC, anon, authenticated;
 REVOKE EXECUTE ON FUNCTION set_player_bank_account         FROM PUBLIC, anon, authenticated;
 REVOKE EXECUTE ON FUNCTION record_sensitive_data_consent   FROM PUBLIC, anon, authenticated;
@@ -4097,6 +4975,21 @@ REVOKE EXECUTE ON FUNCTION handle_claimed_user_confirmed() FROM PUBLIC, anon, au
 REVOKE EXECUTE ON FUNCTION minor_guardianship_aged_out FROM PUBLIC, anon, authenticated;
 REVOKE EXECUTE ON FUNCTION claim_guardianship_age_out_notices FROM PUBLIC, anon, authenticated;
 REVOKE EXECUTE ON FUNCTION end_aged_out_minor_guardianships FROM PUBLIC, anon, authenticated;
+REVOKE EXECUTE ON FUNCTION has_global_permission_for_user(uuid, varchar) FROM PUBLIC, anon, authenticated;
+REVOKE EXECUTE ON FUNCTION has_org_permission_for_user(uuid, uuid, text) FROM PUBLIC, anon, authenticated;
+REVOKE EXECUTE ON FUNCTION record_tournament_winner FROM PUBLIC, anon, authenticated;
+REVOKE EXECUTE ON FUNCTION remove_tournament_winner FROM PUBLIC, anon, authenticated;
+REVOKE EXECUTE ON FUNCTION tournaments_awaiting_winners FROM PUBLIC, anon, authenticated;
+REVOKE EXECUTE ON FUNCTION claim_winner_reminders FROM PUBLIC, anon, authenticated;
+REVOKE EXECUTE ON FUNCTION track_organization_partnership_end FROM PUBLIC, anon, authenticated;
+REVOKE EXECUTE ON FUNCTION end_organization_partnership FROM PUBLIC, anon, authenticated;
+REVOKE EXECUTE ON FUNCTION organization_documents_due_for_purge FROM PUBLIC, anon, authenticated;
+REVOKE EXECUTE ON FUNCTION replace_tournament_schedule(uuid, jsonb) FROM PUBLIC, anon, authenticated;
+REVOKE EXECUTE ON FUNCTION shift_tournament_schedule() FROM PUBLIC, anon, authenticated;
+REVOKE EXECUTE ON FUNCTION search_archived_tournaments(text, text, text, integer, integer, integer) FROM PUBLIC, anon, authenticated;
+REVOKE EXECUTE ON FUNCTION assert_organization_single_owner(uuid) FROM PUBLIC, anon, authenticated;
+REVOKE EXECUTE ON FUNCTION check_organization_single_owner() FROM PUBLIC, anon, authenticated;
+REVOKE EXECUTE ON FUNCTION pending_organization_invitations_for_user(uuid) FROM PUBLIC, anon, authenticated;
 
 GRANT EXECUTE ON FUNCTION set_organization_bank_account   TO service_role;
 GRANT EXECUTE ON FUNCTION set_player_bank_account         TO service_role;
@@ -4139,3 +5032,37 @@ GRANT EXECUTE ON FUNCTION link_claimed_account TO service_role;
 GRANT EXECUTE ON FUNCTION minor_guardianship_aged_out TO service_role;
 GRANT EXECUTE ON FUNCTION claim_guardianship_age_out_notices TO service_role;
 GRANT EXECUTE ON FUNCTION end_aged_out_minor_guardianships TO service_role;
+GRANT EXECUTE ON FUNCTION has_global_permission_for_user(uuid, varchar) TO service_role;
+GRANT EXECUTE ON FUNCTION has_org_permission_for_user(uuid, uuid, text) TO service_role;
+GRANT EXECUTE ON FUNCTION record_tournament_winner TO service_role;
+GRANT EXECUTE ON FUNCTION remove_tournament_winner TO service_role;
+GRANT EXECUTE ON FUNCTION tournaments_awaiting_winners TO service_role;
+GRANT EXECUTE ON FUNCTION claim_winner_reminders TO service_role;
+GRANT EXECUTE ON FUNCTION end_organization_partnership TO service_role;
+GRANT EXECUTE ON FUNCTION organization_documents_due_for_purge TO service_role;
+GRANT EXECUTE ON FUNCTION replace_tournament_schedule(uuid, jsonb) TO service_role;
+GRANT EXECUTE ON FUNCTION search_archived_tournaments(text, text, text, integer, integer, integer) TO service_role;
+GRANT EXECUTE ON FUNCTION pending_organization_invitations_for_user(uuid) TO service_role;
+
+-- SECURITY DEFINER trigger functions aren't executable by the client roles
+-- (#952). Postgres never runs a trigger function outside a trigger, so this
+-- changes no behaviour; it keeps the grants to the allowlist in
+-- supabase/tests/function_privileges.sql.
+REVOKE EXECUTE ON FUNCTION
+  audit_trigger_func(),
+  guard_tournament_beneficiary_columns(),
+  guard_tournament_paid_fields(),
+  guard_tournament_prizes_in_checkout(),
+  guard_tournament_seats_taken(),
+  guard_users_identity_columns(),
+  handle_new_user()
+FROM PUBLIC, anon, authenticated;
+
+-- The permission helpers RLS policies call must stay executable by the client
+-- roles; they check the caller only.
+REVOKE EXECUTE ON FUNCTION has_global_permission(varchar) FROM PUBLIC;
+REVOKE EXECUTE ON FUNCTION has_org_permission(uuid, text) FROM PUBLIC;
+REVOKE EXECUTE ON FUNCTION is_org_member(uuid)            FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION has_global_permission(varchar) TO anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION has_org_permission(uuid, text) TO anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION is_org_member(uuid)            TO anon, authenticated, service_role;

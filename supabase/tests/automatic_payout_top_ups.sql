@@ -1,5 +1,5 @@
 -- =============================================================================
--- Automatic payout top-ups (#915, 20261215090000_automatic_payout_top_ups.sql):
+-- Automatic payout top-ups (#915, 006_payment_functions.sql):
 --   T1  an admin pays part of the balance; the sweep then lists the rest and
 --       queue_payout pays it as a second automatic payout
 --   T2  a remainder below the minimum is never listed, and queue_payout

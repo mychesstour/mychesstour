@@ -244,7 +244,7 @@ Until launch the [scheduled jobs](#scheduled-jobs) call staging, using the stagi
 
 **Database**
 
-- [ ] The first push, by hand, moving the waitlist sign-ups aside and back ([database-migrations.md](docs/wiki/database-migrations.md#first-push-once)). After that, every full release migrates production before it deploys.
+- [ ] The first push, by hand, then give the waitlist its client INSERT back ([database-migrations.md](docs/wiki/database-migrations.md#first-push-once)). After that, every full release migrates production before it deploys.
 - [ ] Grant the admin account `platform_admin` with the SQL above (#127).
 
 **Go live**

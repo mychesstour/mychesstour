@@ -44,7 +44,7 @@ Only the dates move. The venue country and state stay locked, because the countr
 
 ## Files
 
-- `supabase/migrations/20261217090000_registration_withdrawn_status.sql`, `20261217090100_reschedule_paid_tournaments.sql`
+- `supabase/migrations/001_tables.sql` (`tournament_reschedule_requests`, `tournament_reschedule_choices`, the `withdrawn` status), `006_payment_functions.sql` (`review_tournament_reschedule`, `choose_reschedule_option`)
 - `supabase/tests/tournament_reschedule.sql`
 - `src/lib/tournaments/reschedule.ts` (date rules shared by the route and the form)
 - `src/app/api/v1/organizations/[orgId]/tournaments/[id]/reschedule/route.ts`, `src/app/api/v1/admin/tournament-reschedules/[id]/route.ts`, `src/app/api/v1/me/registrations/[id]/reschedule-choice/route.ts`

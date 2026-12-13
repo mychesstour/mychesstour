@@ -32,10 +32,42 @@ ALTER TABLE guardianships ENABLE ROW LEVEL SECURITY;
 ALTER TABLE guardianship_age_out_notices ENABLE ROW LEVEL SECURITY;
 ALTER TABLE helper_invitations ENABLE ROW LEVEL SECURITY;
 ALTER TABLE account_claims ENABLE ROW LEVEL SECURITY;
-ALTER TABLE waitlist ENABLE ROW LEVEL SECURITY;
+ALTER TABLE commission_rates ENABLE ROW LEVEL SECURITY;
+ALTER TABLE tournament_schedule_items ENABLE ROW LEVEL SECURITY;
+ALTER TABLE tournament_reschedule_requests ENABLE ROW LEVEL SECURITY;
+ALTER TABLE tournament_reschedule_choices ENABLE ROW LEVEL SECURITY;
+ALTER TABLE prize_returns ENABLE ROW LEVEL SECURITY;
+ALTER TABLE chargebacks ENABLE ROW LEVEL SECURITY;
+ALTER TABLE tournament_winners ENABLE ROW LEVEL SECURITY;
+ALTER TABLE winner_reminders ENABLE ROW LEVEL SECURITY;
+ALTER TABLE organization_document_holds ENABLE ROW LEVEL SECURITY;
 
 -- =============================================
--- RBAC REFERENCE TABLES (read-only for all authenticated)
+-- NO CLIENT WRITES (#951)
+-- Clients can't write to any public table. Every write goes through the
+-- service-role client (API routes and the SECURITY DEFINER functions in 003
+-- and 006), and browser code only touches Storage. The client roles keep
+-- SELECT, and RLS decides which rows they read; the default privileges do the
+-- same for any table created later. There are no client INSERT, UPDATE or
+-- DELETE policies, and platform-admin policies are SELECT only: admin writes
+-- go through routes and functions, which check permissions and set the audit
+-- context. supabase/tests/table_privileges.sql fails if a client role holds a
+-- write privilege on any public table or view, or if a client write policy
+-- appears.
+--
+-- The REVOKE UPDATE, INSERT, DELETE statements on individual tables below
+-- predate this and record why each of those tables must never take a client
+-- write.
+-- =============================================
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER
+  ON ALL TABLES IN SCHEMA public FROM anon, authenticated;
+
+ALTER DEFAULT PRIVILEGES IN SCHEMA public
+  REVOKE INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER
+  ON TABLES FROM anon, authenticated;
+
+-- =============================================
+-- RBAC REFERENCE TABLES (read-only for all authenticated, admins included)
 -- =============================================
 CREATE POLICY "Anyone can read roles"
 ON roles FOR SELECT
@@ -52,19 +84,6 @@ ON role_permissions FOR SELECT
 TO authenticated
 USING (true);
 
--- Only platform admins can modify RBAC reference data
-CREATE POLICY "Platform admins manage roles"
-ON roles FOR ALL
-USING (has_global_permission(app_user_id(), 'platform.manage'));
-
-CREATE POLICY "Platform admins manage permissions"
-ON permissions FOR ALL
-USING (has_global_permission(app_user_id(), 'platform.manage'));
-
-CREATE POLICY "Platform admins manage role_permissions"
-ON role_permissions FOR ALL
-USING (has_global_permission(app_user_id(), 'platform.manage'));
-
 -- =============================================
 -- USER GLOBAL ROLES
 -- =============================================
@@ -74,9 +93,9 @@ CREATE POLICY "Users can view own global roles"
 ON user_global_roles FOR SELECT
 USING (app_user_id() = user_id);
 
-CREATE POLICY "Platform admins manage global roles"
-ON user_global_roles FOR ALL
-USING (has_global_permission(app_user_id(), 'platform.manage'));
+CREATE POLICY "Platform admins can view global roles"
+ON user_global_roles FOR SELECT
+USING (has_global_permission('platform.manage'));
 
 -- =============================================
 -- USERS
@@ -100,8 +119,6 @@ USING (app_user_id() = id);
 --   PATCH /rest/v1/users?id=eq.<self>  {"auth_user_id": null}   -> orphans the
 --     record; app_user_id() then returns NULL for that session forever, breaking
 --     the only bridge between Supabase Auth and this table.
---   PATCH /rest/v1/users?id=eq.<self>  {"is_verified": true}    -> self-verify,
---     bypassing the emailed code entirely.
 --
 -- No application code needs the policy: every write to `users` in the codebase
 -- goes through the service-role client (signup, verification, profile PATCH,
@@ -111,23 +128,14 @@ REVOKE UPDATE, INSERT, DELETE ON users FROM anon, authenticated;
 
 CREATE POLICY "Platform admins can view all users"
 ON users FOR SELECT
-USING (has_global_permission(app_user_id(), 'platform.manage'));
+USING (has_global_permission('platform.manage'));
 
 -- =============================================
 -- PLAYER PROFILES
 -- =============================================
--- can_act_for() is currently the self check, so these are unchanged in effect.
--- They widen deliberately when guardianships land (#504).
+-- can_act_for(): the player, or a guardian or helper acting for them (#705).
 CREATE POLICY "Players can view own profile"
 ON player_profiles FOR SELECT
-USING (can_act_for(user_id));
-
-CREATE POLICY "Players can insert own profile"
-ON player_profiles FOR INSERT
-WITH CHECK (can_act_for(user_id));
-
-CREATE POLICY "Players can update own profile"
-ON player_profiles FOR UPDATE
 USING (can_act_for(user_id));
 
 -- Org members can view player profiles (for participant lists)
@@ -139,9 +147,9 @@ USING (
   )
 );
 
-CREATE POLICY "Platform admins full access to player profiles"
-ON player_profiles FOR ALL
-USING (has_global_permission(app_user_id(), 'platform.manage'));
+CREATE POLICY "Platform admins can view player profiles"
+ON player_profiles FOR SELECT
+USING (has_global_permission('platform.manage'));
 
 -- =============================================
 -- ORGANIZATIONS
@@ -153,20 +161,11 @@ USING (approval_status = 'approved');
 -- Org members can view their own org (even if pending/rejected)
 CREATE POLICY "Members can view own org"
 ON organizations FOR SELECT
-USING (is_org_member(app_user_id(), id));
+USING (is_org_member(id));
 
-CREATE POLICY "Authenticated users can apply as organizer"
-ON organizations FOR INSERT
-WITH CHECK (auth.role() = 'authenticated');
-
--- Org managers can update their organization
-CREATE POLICY "Org managers can update org"
-ON organizations FOR UPDATE
-USING (has_org_permission(app_user_id(), id, 'org.manage'));
-
-CREATE POLICY "Platform admins full access to organizations"
-ON organizations FOR ALL
-USING (has_global_permission(app_user_id(), 'platform.manage'));
+CREATE POLICY "Platform admins can view organizations"
+ON organizations FOR SELECT
+USING (has_global_permission('platform.manage'));
 
 -- =============================================
 -- ORGANIZATION BANK ACCOUNTS
@@ -177,11 +176,11 @@ USING (has_global_permission(app_user_id(), 'platform.manage'));
 -- =============================================
 CREATE POLICY "Org bank managers can view own bank accounts"
 ON organization_bank_accounts FOR SELECT
-USING (has_org_permission(app_user_id(), organization_id, 'bank_account.manage'));
+USING (has_org_permission(organization_id, 'bank_account.manage'));
 
-CREATE POLICY "Platform admins full access to bank accounts"
-ON organization_bank_accounts FOR ALL
-USING (has_global_permission(app_user_id(), 'platform.manage'));
+CREATE POLICY "Platform admins can view bank accounts"
+ON organization_bank_accounts FOR SELECT
+USING (has_global_permission('platform.manage'));
 
 -- Following the `users` precedent above: no client write capability at all.
 -- Every write goes through set_organization_bank_account (which supersedes
@@ -196,11 +195,11 @@ REVOKE UPDATE, INSERT, DELETE ON organization_bank_accounts FROM anon, authentic
 -- =============================================
 CREATE POLICY "Org managers can view own documents"
 ON organization_documents FOR SELECT
-USING (has_org_permission(app_user_id(), organization_id, 'org.manage'));
+USING (has_org_permission(organization_id, 'org.manage'));
 
-CREATE POLICY "Platform admins full access to org documents"
-ON organization_documents FOR ALL
-USING (has_global_permission(app_user_id(), 'platform.manage'));
+CREATE POLICY "Platform admins can view org documents"
+ON organization_documents FOR SELECT
+USING (has_global_permission('platform.manage'));
 
 REVOKE UPDATE, INSERT, DELETE ON organization_documents FROM anon, authenticated;
 
@@ -212,23 +211,11 @@ REVOKE UPDATE, INSERT, DELETE ON organization_documents FROM anon, authenticated
 -- Uses is_org_member() (SECURITY DEFINER) to avoid infinite recursion
 CREATE POLICY "Members can view org memberships"
 ON organization_memberships FOR SELECT
-USING (is_org_member(app_user_id(), organization_id));
+USING (is_org_member(organization_id));
 
--- Users can insert their own membership when creating an org.
--- SELF-ONLY BY DESIGN. Must never become can_act_for(): acting on someone's
--- behalf must not let you enrol them in — or inherit — an organization.
-CREATE POLICY "Users can create own membership"
-ON organization_memberships FOR INSERT
-WITH CHECK (app_user_id() = user_id);
-
--- Org inviters can manage members
-CREATE POLICY "Org inviters can manage memberships"
-ON organization_memberships FOR ALL
-USING (has_org_permission(app_user_id(), organization_id, 'org.invite'));
-
-CREATE POLICY "Platform admins full access to memberships"
-ON organization_memberships FOR ALL
-USING (has_global_permission(app_user_id(), 'platform.manage'));
+CREATE POLICY "Platform admins can view memberships"
+ON organization_memberships FOR SELECT
+USING (has_global_permission('platform.manage'));
 
 -- =============================================
 -- ORGANIZATION INVITATIONS
@@ -246,6 +233,9 @@ REVOKE ALL ON organization_invitations FROM anon, authenticated;
 REVOKE ALL ON organization_application_events FROM anon, authenticated;
 REVOKE ALL ON organization_registered_names FROM anon, authenticated;
 
+-- Document holds (#669): service role only.
+REVOKE ALL ON organization_document_holds FROM anon, authenticated;
+
 -- =============================================
 -- TOURNAMENTS
 -- =============================================
@@ -256,31 +246,17 @@ USING (status = 'published');
 -- Org members with tournament.view can see drafts
 CREATE POLICY "Org members can view own tournaments"
 ON tournaments FOR SELECT
-USING (has_org_permission(app_user_id(), organization_id, 'tournament.view'));
+USING (has_org_permission(organization_id, 'tournament.view'));
 
--- Defense-in-depth: requires both the permission and an approved organization,
--- so the database enforces approval, not just the API.
-CREATE POLICY "Org members can create tournaments"
-ON tournaments FOR INSERT
-WITH CHECK (
-  has_org_permission(app_user_id(), organization_id, 'tournament.create')
-  AND is_org_approved(organization_id)
-);
-
-CREATE POLICY "Org members can update tournaments"
-ON tournaments FOR UPDATE
-USING (has_org_permission(app_user_id(), organization_id, 'tournament.edit'));
-
-CREATE POLICY "Platform admins full access to tournaments"
-ON tournaments FOR ALL
-USING (has_global_permission(app_user_id(), 'platform.manage'));
+CREATE POLICY "Platform admins can view tournaments"
+ON tournaments FOR SELECT
+USING (has_global_permission('platform.manage'));
 
 -- =============================================
 -- REGISTRATIONS
 -- =============================================
--- registrations.user_id is the PARTICIPANT. can_act_for() is the self check
--- today; when guardianships land (#504) these widen to the guardian without
--- touching the policies.
+-- registrations.user_id is the PARTICIPANT. can_act_for() widens these to a
+-- guardian or helper acting for them.
 CREATE POLICY "Players can view own registrations"
 ON registrations FOR SELECT
 USING (can_act_for(user_id));
@@ -308,22 +284,21 @@ USING (
   EXISTS (
     SELECT 1 FROM tournaments t
     WHERE t.id = registrations.tournament_id
-      AND has_org_permission(app_user_id(), t.organization_id, 'registration.view')
+      AND has_org_permission(t.organization_id, 'registration.view')
   )
 );
 
-CREATE POLICY "Platform admins full access to registrations"
-ON registrations FOR ALL
-USING (has_global_permission(app_user_id(), 'platform.manage'));
+CREATE POLICY "Platform admins can view registrations"
+ON registrations FOR SELECT
+USING (has_global_permission('platform.manage'));
 
 -- =============================================
 -- PAYMENTS
 -- Note: creation and status updates happen server-side
 -- via service_role key through API routes and Chip webhooks.
 -- =============================================
--- payments.user_id is whoever was charged. Identical to the participant today;
--- #504 settles it as the PAYER, at which point can_act_for() keeps a guardian
--- seeing the payments they made.
+-- payments.user_id is the PAYER; can_act_for() keeps a guardian seeing the
+-- payments they made.
 CREATE POLICY "Players can view own payments"
 ON payments FOR SELECT
 USING (can_act_for(user_id));
@@ -335,13 +310,13 @@ USING (
   EXISTS (
     SELECT 1 FROM tournaments t
     WHERE t.id = payments.tournament_id
-      AND has_org_permission(app_user_id(), t.organization_id, 'payment.view')
+      AND has_org_permission(t.organization_id, 'payment.view')
   )
 );
 
-CREATE POLICY "Platform admins full access to payments"
-ON payments FOR ALL
-USING (has_global_permission(app_user_id(), 'platform.manage'));
+CREATE POLICY "Platform admins can view payments"
+ON payments FOR SELECT
+USING (has_global_permission('platform.manage'));
 
 -- =============================================
 -- CHECKOUT ATTEMPTS
@@ -359,22 +334,13 @@ USING (
   EXISTS (
     SELECT 1 FROM tournaments t
     WHERE t.id = checkout_attempts.tournament_id
-      AND has_org_permission(app_user_id(), t.organization_id, 'payment.view')
+      AND has_org_permission(t.organization_id, 'payment.view')
   )
 );
 
-CREATE POLICY "Platform admins full access to checkout attempts"
-ON checkout_attempts FOR ALL
-USING (has_global_permission(app_user_id(), 'platform.manage'));
-
--- =============================================
--- WAITLIST
--- Only the server writes it, with the service role
--- (src/app/coming-soon/_actions/joinWaitlist.ts). RLS is on with no policy and
--- the client roles hold no privilege, so the public key can't read, change or
--- delete the list.
--- =============================================
-REVOKE ALL ON waitlist FROM anon, authenticated;
+CREATE POLICY "Platform admins can view checkout attempts"
+ON checkout_attempts FOR SELECT
+USING (has_global_permission('platform.manage'));
 
 -- =============================================
 -- REFUNDS
@@ -419,13 +385,13 @@ USING (
     SELECT 1 FROM registrations r
     JOIN tournaments t ON t.id = r.tournament_id
     WHERE r.id = refunds.registration_id
-      AND has_org_permission(app_user_id(), t.organization_id, 'refund.manage')
+      AND has_org_permission(t.organization_id, 'refund.manage')
   )
 );
 
-CREATE POLICY "Platform admins full access to refunds"
-ON refunds FOR ALL
-USING (has_global_permission(app_user_id(), 'platform.manage'));
+CREATE POLICY "Platform admins can view refunds"
+ON refunds FOR SELECT
+USING (has_global_permission('platform.manage'));
 
 -- =============================================
 -- PAYOUTS
@@ -435,13 +401,13 @@ USING (has_global_permission(app_user_id(), 'platform.manage'));
 CREATE POLICY "Org payout viewers can view payouts"
 ON payouts FOR SELECT
 USING (
-  has_org_permission(app_user_id(), organization_id, 'payout.view')
-  OR has_org_permission(app_user_id(), recipient_organization_id, 'payout.view')
+  has_org_permission(organization_id, 'payout.view')
+  OR has_org_permission(recipient_organization_id, 'payout.view')
 );
 
-CREATE POLICY "Platform admins full access to payouts"
-ON payouts FOR ALL
-USING (has_global_permission(app_user_id(), 'platform.manage'));
+CREATE POLICY "Platform admins can view payouts"
+ON payouts FOR SELECT
+USING (has_global_permission('platform.manage'));
 
 -- No client write capability, as for refunds above. An INSERT policy scoped on
 -- payout.request could not check any column of the row, so an org owner could
@@ -465,9 +431,9 @@ CREATE POLICY "Players can view own bank accounts"
 ON player_bank_accounts FOR SELECT
 USING (can_act_for(user_id));
 
-CREATE POLICY "Platform admins full access to player bank accounts"
-ON player_bank_accounts FOR ALL
-USING (has_global_permission(app_user_id(), 'platform.manage'));
+CREATE POLICY "Platform admins can view player bank accounts"
+ON player_bank_accounts FOR SELECT
+USING (has_global_permission('platform.manage'));
 
 REVOKE UPDATE, INSERT, DELETE ON player_bank_accounts FROM anon, authenticated;
 
@@ -486,7 +452,7 @@ USING (can_act_for(user_id));
 
 CREATE POLICY "Platform admins can view sensitive data consents"
 ON sensitive_data_consents FOR SELECT
-USING (has_global_permission(app_user_id(), 'platform.manage'));
+USING (has_global_permission('platform.manage'));
 
 REVOKE UPDATE, INSERT, DELETE ON sensitive_data_consents FROM anon, authenticated;
 
@@ -505,13 +471,13 @@ USING (
   EXISTS (
     SELECT 1 FROM tournaments t
     WHERE t.id = prize_fundings.tournament_id
-      AND has_org_permission(app_user_id(), t.organization_id, 'payout.view')
+      AND has_org_permission(t.organization_id, 'payout.view')
   )
 );
 
-CREATE POLICY "Platform admins full access to prize fundings"
-ON prize_fundings FOR ALL
-USING (has_global_permission(app_user_id(), 'platform.manage'));
+CREATE POLICY "Platform admins can view prize fundings"
+ON prize_fundings FOR SELECT
+USING (has_global_permission('platform.manage'));
 
 REVOKE UPDATE, INSERT, DELETE ON prize_fundings FROM anon, authenticated;
 
@@ -523,59 +489,145 @@ USING (
   EXISTS (
     SELECT 1 FROM tournaments t
     WHERE t.id = prize_funder_contacts.tournament_id
-      AND has_org_permission(app_user_id(), t.organization_id, 'tournament.view')
+      AND has_org_permission(t.organization_id, 'tournament.view')
   )
 );
 
-CREATE POLICY "Platform admins full access to prize funder contacts"
-ON prize_funder_contacts FOR ALL
-USING (has_global_permission(app_user_id(), 'platform.manage'));
+CREATE POLICY "Platform admins can view prize funder contacts"
+ON prize_funder_contacts FOR SELECT
+USING (has_global_permission('platform.manage'));
 
 REVOKE UPDATE, INSERT, DELETE ON prize_funder_contacts FROM anon, authenticated;
 
 CREATE POLICY "Org payout viewers can view prize awards"
 ON prize_awards FOR SELECT
-USING (has_org_permission(app_user_id(), organization_id, 'payout.view'));
+USING (has_org_permission(organization_id, 'payout.view'));
 
 CREATE POLICY "Winners can view own prize awards"
 ON prize_awards FOR SELECT
 USING (can_act_for(user_id));
 
-CREATE POLICY "Platform admins full access to prize awards"
-ON prize_awards FOR ALL
-USING (has_global_permission(app_user_id(), 'platform.manage'));
+CREATE POLICY "Platform admins can view prize awards"
+ON prize_awards FOR SELECT
+USING (has_global_permission('platform.manage'));
 
 REVOKE UPDATE, INSERT, DELETE ON prize_awards FROM anon, authenticated;
 
--- =============================================
--- TOURNAMENT CANCELLATION REQUESTS
--- Org members with tournament.delete (owner) can file and view their org's
--- requests; platform admins review them. Writes in the app go through the
--- service-role client (bypasses RLS), so these are defense-in-depth.
--- =============================================
-CREATE POLICY "Org members can file cancellation requests"
-ON tournament_cancellation_requests FOR INSERT
-WITH CHECK (
+-- Prize pool returns to funders (#610): read like the prize pool itself.
+CREATE POLICY "Org payout viewers can view prize returns"
+ON prize_returns FOR SELECT
+USING (
   EXISTS (
     SELECT 1 FROM tournaments t
-    WHERE t.id = tournament_cancellation_requests.tournament_id
-      AND has_org_permission(app_user_id(), t.organization_id, 'tournament.delete')
+    WHERE t.id = prize_returns.tournament_id
+      AND has_org_permission(t.organization_id, 'payout.view')
   )
 );
 
+CREATE POLICY "Platform admins can view prize returns"
+ON prize_returns FOR SELECT
+USING (has_global_permission('platform.manage'));
+
+-- =============================================
+-- CHARGEBACKS (#916)
+-- RLS on and no policy: no client reads them. The admin page and the
+-- functions in 006 use the service role.
+-- =============================================
+-- =============================================
+-- TOURNAMENT CANCELLATION REQUESTS
+-- Org members with tournament.delete (owner) file them through the API;
+-- platform admins review them. The organization reads its own.
+-- =============================================
 CREATE POLICY "Org members can view own cancellation requests"
 ON tournament_cancellation_requests FOR SELECT
 USING (
   EXISTS (
     SELECT 1 FROM tournaments t
     WHERE t.id = tournament_cancellation_requests.tournament_id
-      AND has_org_permission(app_user_id(), t.organization_id, 'tournament.view')
+      AND has_org_permission(t.organization_id, 'tournament.view')
   )
 );
 
-CREATE POLICY "Platform admins full access to cancellation requests"
-ON tournament_cancellation_requests FOR ALL
-USING (has_global_permission(app_user_id(), 'platform.manage'));
+CREATE POLICY "Platform admins can view cancellation requests"
+ON tournament_cancellation_requests FOR SELECT
+USING (has_global_permission('platform.manage'));
+
+-- =============================================
+-- TOURNAMENT RESCHEDULES (#592)
+-- As for cancellation requests: the organization reads its own requests,
+-- platform admins everything, and a player the choices on their own
+-- registrations (or a dependent's).
+-- =============================================
+CREATE POLICY "Org members can view own reschedule requests"
+ON tournament_reschedule_requests FOR SELECT
+USING (
+  EXISTS (
+    SELECT 1 FROM tournaments t
+    WHERE t.id = tournament_reschedule_requests.tournament_id
+      AND has_org_permission(t.organization_id, 'tournament.view')
+  )
+);
+
+CREATE POLICY "Platform admins can view reschedule requests"
+ON tournament_reschedule_requests FOR SELECT
+USING (has_global_permission('platform.manage'));
+
+CREATE POLICY "Players can view reschedule choices of own registrations"
+ON tournament_reschedule_choices FOR SELECT
+USING (
+  EXISTS (
+    SELECT 1 FROM registrations r
+    WHERE r.id = tournament_reschedule_choices.registration_id
+      AND can_act_for(r.user_id)
+  )
+);
+
+CREATE POLICY "Platform admins can view reschedule choices"
+ON tournament_reschedule_choices FOR SELECT
+USING (has_global_permission('platform.manage'));
+
+-- =============================================
+-- TOURNAMENT SCHEDULE ITEMS (#524)
+-- Readable wherever its tournament is: the subquery runs under the tournaments
+-- policies, so a published tournament's schedule is public and a draft's is
+-- visible to its organization and platform admins only.
+-- =============================================
+CREATE POLICY "Schedule items are visible with their tournament"
+ON tournament_schedule_items FOR SELECT
+USING (
+  EXISTS (SELECT 1 FROM tournaments t WHERE t.id = tournament_schedule_items.tournament_id)
+);
+
+-- =============================================
+-- TOURNAMENT WINNERS (#831)
+-- =============================================
+CREATE POLICY "Org members can view their tournaments' winners"
+ON tournament_winners FOR SELECT
+USING (
+  EXISTS (
+    SELECT 1 FROM tournaments t
+    WHERE t.id = tournament_winners.tournament_id
+      AND has_org_permission(t.organization_id, 'tournament.view')
+  )
+);
+
+CREATE POLICY "Winners can view their own results"
+ON tournament_winners FOR SELECT
+USING (can_act_for(user_id));
+
+CREATE POLICY "Platform admins can view tournament winners"
+ON tournament_winners FOR SELECT
+USING (has_global_permission('platform.manage'));
+
+-- Winner reminders (#832): service role only.
+REVOKE ALL ON winner_reminders FROM anon, authenticated;
+
+-- =============================================
+-- COMMISSION SCHEDULE (#856)
+-- =============================================
+CREATE POLICY "Platform admins can view the commission schedule"
+ON commission_rates FOR SELECT
+USING (has_global_permission('platform.manage'));
 
 -- =============================================
 -- BUG REPORTS
@@ -583,9 +635,9 @@ USING (has_global_permission(app_user_id(), 'platform.manage'));
 -- only the server writes them (service role). Reporters are not given read
 -- access to their own rows; the success screen shows them a reference.
 -- =============================================
-CREATE POLICY "Platform admins full access to bug reports"
-ON bug_reports FOR ALL
-USING (has_global_permission(app_user_id(), 'platform.manage'));
+CREATE POLICY "Platform admins can view bug reports"
+ON bug_reports FOR SELECT
+USING (has_global_permission('platform.manage'));
 
 REVOKE UPDATE, INSERT, DELETE ON bug_reports FROM anon, authenticated;
 
@@ -596,13 +648,13 @@ REVOKE UPDATE, INSERT, DELETE ON bug_reports FROM anon, authenticated;
 -- =============================================
 CREATE POLICY "Platform admins can view all audit logs"
 ON audit_logs FOR SELECT
-USING (has_global_permission(app_user_id(), 'platform.manage'));
+USING (has_global_permission('platform.manage'));
 
 CREATE POLICY "Org admins can view org-scoped audit logs"
 ON audit_logs FOR SELECT
 USING (
   organization_id IS NOT NULL
-  AND has_org_permission(app_user_id(), organization_id, 'org.manage')
+  AND has_org_permission(organization_id, 'org.manage')
 );
 
 -- SELF-ONLY BY DESIGN. record_id here is a users.id, so it resolves through
@@ -631,7 +683,6 @@ USING (
 );
 
 REVOKE ALL ON guardianships FROM anon;
-REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON guardianships FROM authenticated;
 
 -- Service role only: no policies, no client grants.
 REVOKE ALL ON guardianship_age_out_notices FROM anon, authenticated;
@@ -643,19 +694,10 @@ ON helper_invitations FOR SELECT
 USING (player_user_id = app_user_id());
 
 REVOKE ALL ON helper_invitations FROM anon;
-REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON helper_invitations FROM authenticated;
 
--- The guardian who started a claim can read it, every column but token_hash:
--- the hash is what a signup presents to claim the record.
-CREATE POLICY "Guardian can view the claims they started"
-ON account_claims FOR SELECT
-USING (guardian_user_id = app_user_id());
-
-REVOKE ALL ON account_claims FROM anon;
-REVOKE ALL ON account_claims FROM authenticated;
-GRANT SELECT (id, dependent_user_id, guardian_user_id, email, status,
-              created_at, expires_at, accepted_at, auth_user_id, cancelled_at)
-  ON account_claims TO authenticated;
+-- Account claims are server-only: nothing reads them with a user client, and a
+-- row carries the hash a signup presents to claim the record.
+REVOKE ALL ON account_claims FROM anon, authenticated;
 
 -- =============================================
 -- TOURNAMENT PAYOUT SUMMARY VIEW

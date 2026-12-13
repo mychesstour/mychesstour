@@ -1,6 +1,6 @@
 -- =============================================================================
--- Concurrency test for the prize claim cutoff (#668,
--- 20261211090000_prize_claim_deadline.sql): the daily forfeit running while a
+-- Concurrency test for the prize claim cutoff (#668, in
+-- 006_payment_functions.sql): the daily forfeit running while a
 -- winner's late bank-details save claims the same award for sending, in two
 -- real sessions.
 --

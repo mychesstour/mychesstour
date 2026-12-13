@@ -152,7 +152,7 @@ With it on, `src/proxy.ts` decides every request before the app sees it:
 
 The root layout leaves out the footer, the bug report button, the "What's new" dialog and the signed-in user, and titles the site "MY Chess Tour — Coming Soon". `robots.txt` allows only `/`. With the mode off, `/coming-soon` is a 404 and the waitlist action refuses, so staging behaves as before.
 
-The form writes the `waitlist` table with the service role. No client role can read or write that table (`supabase/tests/waitlist.sql`). Its six roles mirror `src/lib/waitlist-roles.ts`.
+The form writes the `waitlist` table with the service role. The table exists only in production, created outside the migrations, so it isn't in the generated database types. RLS lets the client roles insert a sign-up and nothing else (#949, [database-migrations.md](database-migrations.md#first-push-once)). Its six roles mirror `src/lib/waitlist-roles.ts`.
 
 **To launch**, set production's `PRE_LAUNCH` to `""` in `cloudflare.config.ts`, merge, and cut a full release. The release migrates production's database before deploying, so the app's schema is in place when the app goes live.
 
