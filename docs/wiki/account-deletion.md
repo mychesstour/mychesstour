@@ -20,8 +20,19 @@ How support deletes a player's account when they ask. There is no self-serve del
 | `waitlist` entry for their email | Deleted | Pre-launch email capture (removed from the app in #615; production serves the form again until launch, #822) |
 | `organization_invitations` addressed to their email | Deleted | An invitation holds the invitee's address, whether or not they ever had an account |
 | Audit history of invitations addressed to them, at any address the account has had | Kept as rows, the address (and everything but ids, status and timestamps) replaced with `[anonymised]` | Invitations are audited (#470); the organization's record of who was invited when survives, by id |
+| `guardianships`, `account_claims` they are either side of; `helper_invitations` they sent or that reached their mailbox | Deleted by hand in step 5, once support has settled who looks after any dependent | The foreign keys refuse the account's delete while these exist (below) |
+| Audit history of those guardianship rows | Kept as rows, ids, states and timestamps only; the address, token hash and relationship replaced with `[anonymised]` (#965). A guardianship also keeps its Terms version and acceptance time | Who acted for whom, and when, survives by id; what the link said about the person does not |
 
-Every foreign key to `users` is `ON DELETE SET NULL` or `ON DELETE CASCADE`, so the whole thing is one `DELETE` plus the audit-log step. The audit-log step is the part that is easy to forget: deleting the rows does **not** reach `audit_logs`, which still holds full copies of them (#503).
+Most foreign keys to `users` are `ON DELETE SET NULL` or `ON DELETE CASCADE`. Six are `ON DELETE RESTRICT`, so `DELETE FROM users` fails with a foreign key violation while any of these rows exist:
+
+| Foreign key | Why it refuses |
+| -- | -- |
+| `guardianships.guardian_user_id`, `guardianships.dependent_user_id` | A dependent's entries and payments can't lose the person who acted for them by cascade (#706) |
+| `account_claims.guardian_user_id`, `account_claims.dependent_user_id` | A handover in progress belongs to both sides |
+| `helper_invitations.player_user_id` | The invitation is the player's request for a helper |
+| `sensitive_data_consents.granted_by` | A guardian's or helper's grant on someone else's behalf is the evidence that consent was given; it goes with the dependent's account, not the grantor's |
+
+Step 2 counts them, and step 5 deletes what can go. The audit-log step is the part that is easy to forget: deleting the rows does **not** reach `audit_logs`, which still holds full copies of them (#503).
 
 ## 1. Check the request
 
@@ -60,7 +71,23 @@ SELECT
   -- has to be made admin first or the organisation is left unmanaged.
   (SELECT count(*) FROM organization_memberships WHERE user_id = '<users.id>') AS org_memberships,
   -- Platform roles. Remove deliberately rather than as a side effect.
-  (SELECT count(*) FROM user_global_roles WHERE user_id = '<users.id>')        AS global_roles;
+  (SELECT count(*) FROM user_global_roles WHERE user_id = '<users.id>')        AS global_roles,
+  -- Someone they act for, or who acts for them, through an active
+  -- guardianship. Settle who looks after the dependent first: a guardian
+  -- revokes or hands over the account (account claim); a helper is removed by
+  -- the player. Ended guardianships are deleted in step 5.
+  (SELECT count(*) FROM guardianships
+    WHERE '<users.id>' IN (guardian_user_id, dependent_user_id)
+      AND status = 'active')                                                 AS active_guardianships,
+  -- A pending account handover. Let it expire or cancel it first.
+  (SELECT count(*) FROM account_claims
+    WHERE '<users.id>' IN (dependent_user_id, guardian_user_id)
+      AND status = 'pending')                                                AS pending_claims,
+  -- Consent they gave on another account's behalf. That record has to stay
+  -- with the other account: delete theirs only once the dependent's account
+  -- is gone or the consent is withdrawn and re-granted by someone else.
+  (SELECT count(*) FROM sensitive_data_consents
+    WHERE granted_by = '<users.id>' AND user_id <> '<users.id>')             AS consents_for_others;
 ```
 
 ## 3. Delete the auth account
@@ -88,20 +115,32 @@ BEGIN;
 DELETE FROM waitlist WHERE lower(email) = lower('<their email>');
 DELETE FROM organization_invitations WHERE email = lower('<their email>');
 
+-- The guardianship rows the RESTRICT keys protect, now that step 2 found none
+-- active or pending: invitations they sent, invitations to their mailbox,
+-- invitations tied to their ended guardianships, then the claims and the
+-- ended guardianships themselves (age-out notices go by cascade).
+DELETE FROM helper_invitations
+WHERE player_user_id = '<users.id>'
+   OR canonical_email(email) = canonical_email('<their email>')
+   OR guardianship_id IN (SELECT id FROM guardianships
+                          WHERE '<users.id>' IN (guardian_user_id, dependent_user_id));
+DELETE FROM account_claims WHERE '<users.id>' IN (dependent_user_id, guardian_user_id);
+DELETE FROM guardianships
+WHERE '<users.id>' IN (guardian_user_id, dependent_user_id) AND status <> 'active';
+
 -- Cascades to player_profiles, player_bank_accounts, sensitive_data_consents,
 -- organization_memberships
 -- and user_global_roles;
 -- sets user_id / *_by to NULL everywhere else.
--- Refused (foreign key violation) while they are a guardian or a dependent in
--- guardianships: both sides are ON DELETE RESTRICT (#706), so a dependent's
--- payment history can't vanish by cascade. Stop and settle who takes over the
--- dependent before deleting either side.
+-- Still refused (foreign key violation) if step 2 wasn't clean: see the
+-- RESTRICT table above.
 DELETE FROM users WHERE id = '<users.id>';
 
 -- Expect snapshots_anonymised > 0. changed_by_cleared is usually 0 here,
 -- because the delete above already nulled changed_by through the foreign key.
 -- Also anonymises the audit rows of invitations addressed to them, finding
--- every address they've had in their own users audit history.
+-- every address they've had in their own users audit history, and of the
+-- guardianships, account claims and helper invitations they were part of.
 SELECT * FROM anonymise_user_audit_logs('<users.id>');
 
 COMMIT;
@@ -112,7 +151,7 @@ The function refuses (`USER_NOT_DELETED`) if the `users` row still exists withou
 ## 6. Verify
 
 ```sql
--- All four should return 0.
+-- All of these should return 0.
 SELECT count(*) FROM users WHERE id = '<users.id>';
 SELECT count(*) FROM auth.users WHERE id = '<auth_user_id>';
 SELECT count(*) FROM audit_logs
@@ -120,8 +159,14 @@ WHERE table_name IN ('users', 'player_profiles')
   AND record_id = '<users.id>'
   AND concat(old_data::text, new_data::text) ILIKE '%<their email>%';
 SELECT count(*) FROM audit_logs
-WHERE table_name = 'organization_invitations'
+WHERE table_name IN ('organization_invitations', 'helper_invitations', 'account_claims')
   AND concat(old_data::text, new_data::text) ILIKE '%<their email>%';
+SELECT count(*) FROM audit_logs
+WHERE table_name IN ('guardianships', 'account_claims', 'helper_invitations')
+  AND '<users.id>' IN (COALESCE(new_data, old_data) ->> 'guardian_user_id',
+                       COALESCE(new_data, old_data) ->> 'dependent_user_id',
+                       COALESCE(new_data, old_data) ->> 'player_user_id')
+  AND concat(old_data::text, new_data::text) ~ '"relationship": "[a-z_]+"';
 ```
 
 ## 7. Close the request
