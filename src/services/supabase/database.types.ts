@@ -215,14 +215,14 @@ isOneToOne: false
                   ]
                 },"helper_invitations": {
                   Row: {
-                    "created_at": string,"email": string,"expires_at": string,"guardianship_id": string | null,"id": string,"player_user_id": string,"relationship": Database["public"]['Enums']["guardianship_relationship"],"responded_at": string | null,"responded_by": string | null,"status": Database["public"]['Enums']["invitation_status"],"token_hash": string
+                    "created_at": string,"email": string,"expires_at": string,"guardianship_id": string | null,"id": string,"last_sent_at": string,"player_user_id": string,"relationship": Database["public"]['Enums']["guardianship_relationship"],"responded_at": string | null,"responded_by": string | null,"status": Database["public"]['Enums']["invitation_status"],"token_hash": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"email": string,"expires_at": string,"guardianship_id"?: string | null,"id"?: string,"player_user_id": string,"relationship": Database["public"]['Enums']["guardianship_relationship"],"responded_at"?: string | null,"responded_by"?: string | null,"status"?: Database["public"]['Enums']["invitation_status"],"token_hash": string
+                    "created_at"?: string,"email": string,"expires_at": string,"guardianship_id"?: string | null,"id"?: string,"last_sent_at"?: string,"player_user_id": string,"relationship": Database["public"]['Enums']["guardianship_relationship"],"responded_at"?: string | null,"responded_by"?: string | null,"status"?: Database["public"]['Enums']["invitation_status"],"token_hash": string
                   }
                   Update: {
-                    "created_at"?: string,"email"?: string,"expires_at"?: string,"guardianship_id"?: string | null,"id"?: string,"player_user_id"?: string,"relationship"?: Database["public"]['Enums']["guardianship_relationship"],"responded_at"?: string | null,"responded_by"?: string | null,"status"?: Database["public"]['Enums']["invitation_status"],"token_hash"?: string
+                    "created_at"?: string,"email"?: string,"expires_at"?: string,"guardianship_id"?: string | null,"id"?: string,"last_sent_at"?: string,"player_user_id"?: string,"relationship"?: Database["public"]['Enums']["guardianship_relationship"],"responded_at"?: string | null,"responded_by"?: string | null,"status"?: Database["public"]['Enums']["invitation_status"],"token_hash"?: string
                   }
                   Relationships: [
                     {
@@ -357,14 +357,14 @@ isOneToOne: false
                   ]
                 },"organization_invitations": {
                   Row: {
-                    "created_at": string,"email": string,"expires_at": string,"id": string,"invited_by": string | null,"organization_id": string,"responded_at": string | null,"responded_by": string | null,"role_id": number,"role_scope": Database["public"]['Enums']["role_scope"],"status": Database["public"]['Enums']["invitation_status"],"token_hash": string
+                    "created_at": string,"email": string,"expires_at": string,"id": string,"invited_by": string | null,"last_sent_at": string,"organization_id": string,"responded_at": string | null,"responded_by": string | null,"role_id": number,"role_scope": Database["public"]['Enums']["role_scope"],"status": Database["public"]['Enums']["invitation_status"],"token_hash": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"email": string,"expires_at": string,"id"?: string,"invited_by"?: string | null,"organization_id": string,"responded_at"?: string | null,"responded_by"?: string | null,"role_id": number,"role_scope"?: Database["public"]['Enums']["role_scope"],"status"?: Database["public"]['Enums']["invitation_status"],"token_hash": string
+                    "created_at"?: string,"email": string,"expires_at": string,"id"?: string,"invited_by"?: string | null,"last_sent_at"?: string,"organization_id": string,"responded_at"?: string | null,"responded_by"?: string | null,"role_id": number,"role_scope"?: Database["public"]['Enums']["role_scope"],"status"?: Database["public"]['Enums']["invitation_status"],"token_hash": string
                   }
                   Update: {
-                    "created_at"?: string,"email"?: string,"expires_at"?: string,"id"?: string,"invited_by"?: string | null,"organization_id"?: string,"responded_at"?: string | null,"responded_by"?: string | null,"role_id"?: number,"role_scope"?: Database["public"]['Enums']["role_scope"],"status"?: Database["public"]['Enums']["invitation_status"],"token_hash"?: string
+                    "created_at"?: string,"email"?: string,"expires_at"?: string,"id"?: string,"invited_by"?: string | null,"last_sent_at"?: string,"organization_id"?: string,"responded_at"?: string | null,"responded_by"?: string | null,"role_id"?: number,"role_scope"?: Database["public"]['Enums']["role_scope"],"status"?: Database["public"]['Enums']["invitation_status"],"token_hash"?: string
                   }
                   Relationships: [
                     {
@@ -1550,6 +1550,28 @@ isOneToOne: false
 "payout_recipient_problem":
 { Args: { "p_org_id": string }; Returns: string
                            },
+"pending_organization_invitations_for_user":
+{ Args: { "p_user_id": string }; Returns: {
+              "created_at": string,
+"email": string,
+"expires_at": string,
+"id": string,
+"invited_by": string | null,
+"last_sent_at": string,
+"organization_id": string,
+"responded_at": string | null,
+"responded_by": string | null,
+"role_id": number,
+"role_scope": Database["public"]['Enums']["role_scope"],
+"status": Database["public"]['Enums']["invitation_status"],
+"token_hash": string
+            }[]
+                          SetofOptions: {
+        from: "*"
+        to: "organization_invitations"
+        isOneToOne: false
+        isSetofReturn: true
+      } },
 "prize_claim_deadline":
 { Args: { "p_tournament_id": string }; Returns: string
                            },

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { mockFrom, result, builder, queue } = vi.hoisted(() => {
+const { mockFrom, mockRpc, result, builder, queue } = vi.hoisted(() => {
   const result: { data: unknown; error: unknown } = { data: null, error: null };
   const queue: Array<{ data: unknown; error: unknown }> = [];
   const builder: Record<string, unknown> = {};
@@ -11,11 +11,17 @@ const { mockFrom, result, builder, queue } = vi.hoisted(() => {
     onfulfilled: (v: unknown) => unknown,
     onrejected?: (r: unknown) => unknown,
   ) => Promise.resolve(queue.shift() ?? result).then(onfulfilled, onrejected);
-  return { mockFrom: vi.fn(() => builder), result, builder, queue };
+  return {
+    mockFrom: vi.fn(() => builder),
+    mockRpc: vi.fn(() => builder),
+    result,
+    builder,
+    queue,
+  };
 });
 
 vi.mock("@/services/supabase/admin", () => ({
-  supabaseAdmin: { from: mockFrom },
+  supabaseAdmin: { from: mockFrom, rpc: mockRpc },
 }));
 
 import {
@@ -174,55 +180,52 @@ describe("listInvitationsForUser", () => {
     ...overrides,
   });
 
-  it("lists the open invitations addressed to the user's email", async () => {
-    queue.push(
-      { data: { email: "Farid@Example.com" }, error: null },
-      { data: [row()], error: null },
-    );
+  it("lists the open invitations that reach the user's mailbox", async () => {
+    queue.push({ data: [row()], error: null });
     const list = await listInvitationsForUser("user-1");
 
-    expect(builder.eq).toHaveBeenCalledWith("id", "user-1");
-    expect(builder.eq).toHaveBeenCalledWith("email", "farid@example.com");
-    expect(builder.eq).toHaveBeenCalledWith("status", "pending");
-    expect(builder.gt).toHaveBeenCalledWith("expires_at", expect.any(String));
+    expect(mockRpc).toHaveBeenCalledWith(
+      "pending_organization_invitations_for_user",
+      { p_user_id: "user-1" },
+    );
+    expect(builder.order).toHaveBeenCalledWith("last_sent_at", {
+      ascending: false,
+    });
     expect(list).toHaveLength(1);
-    expect(list[0]).toMatchObject({ id: "inv-1", role: "member", inviterName: "Aisha" });
+    expect(list[0]).toMatchObject({
+      id: "inv-1",
+      role: "member",
+      inviterName: "Aisha",
+    });
   });
 
   it("leaves out organizations that can't take members", async () => {
-    queue.push(
-      { data: { email: "farid@example.com" }, error: null },
-      {
-        data: [
-          row(),
-          row({
-            id: "inv-2",
-            organizations: {
-              id: "org-2",
-              name: "Gone",
-              approval_status: "approved",
-              deleted_at: "2026-01-01T00:00:00Z",
-            },
-          }),
-        ],
-        error: null,
-      },
-    );
+    queue.push({
+      data: [
+        row(),
+        row({
+          id: "inv-2",
+          organizations: {
+            id: "org-2",
+            name: "Gone",
+            approval_status: "approved",
+            deleted_at: "2026-01-01T00:00:00Z",
+          },
+        }),
+      ],
+      error: null,
+    });
     const list = await listInvitationsForUser("user-1");
     expect(list.map((i) => i.id)).toEqual(["inv-1"]);
   });
 
-  it("is empty for an account with no email on file", async () => {
-    queue.push({ data: null, error: null });
+  it("is empty when nothing reaches the user's mailbox", async () => {
+    queue.push({ data: [], error: null });
     expect(await listInvitationsForUser("user-1")).toEqual([]);
-    expect(mockFrom).toHaveBeenCalledTimes(1);
   });
 
   it("throws on a database error", async () => {
-    queue.push(
-      { data: { email: "farid@example.com" }, error: null },
-      { data: null, error: { message: "boom" } },
-    );
+    queue.push({ data: null, error: { message: "boom" } });
     await expect(listInvitationsForUser("user-1")).rejects.toThrow(/boom/);
   });
 });
