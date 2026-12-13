@@ -224,6 +224,9 @@ function resetCallIndex() {
 // PATCH Tests
 // ---------------------------------------------------------------------------
 
+const OWNER_REQUIRED =
+  "ORG_OWNER_REQUIRED: organization x would be left without an owner";
+
 describe("PATCH /api/v1/organizations/:orgId/members/:id", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -457,6 +460,15 @@ describe("PATCH /api/v1/organizations/:orgId/members/:id", () => {
       expect(json.error.code).toBe("INTERNAL_ERROR");
     });
 
+    it("returns 409 when the change would leave no owner", async () => {
+      setMembershipUpdateResult(null, { message: OWNER_REQUIRED });
+      const res = await PATCH(makePatchRequest(), {
+        params: Promise.resolve({ orgId: ORG_ID, id: TARGET_ID }),
+      });
+      expect(res.status).toBe(409);
+      expect((await res.json()).error.code).toBe("CONFLICT");
+    });
+
     it("returns 500 when membership update fails", async () => {
       setMembershipUpdateResult(null, { message: "DB error" });
       const res = await PATCH(makePatchRequest(), {
@@ -634,6 +646,15 @@ describe("DELETE /api/v1/organizations/:orgId/members/:id", () => {
         params: Promise.resolve({ orgId: ORG_ID, id: TARGET_ID }),
       });
       expect(res.status).toBe(204);
+    });
+
+    it("returns 409 when removing the last owner", async () => {
+      setMembershipUpdateResult(null, { message: OWNER_REQUIRED });
+      const res = await DELETE(makeDeleteRequest(), {
+        params: Promise.resolve({ orgId: ORG_ID, id: TARGET_ID }),
+      });
+      expect(res.status).toBe(409);
+      expect((await res.json()).error.code).toBe("CONFLICT");
     });
 
     it("returns 500 when delete operation fails", async () => {

@@ -276,6 +276,20 @@ In application code, `AuthIdentity.id` is the **`users.id`** and
 Constraints worth knowing: you cannot change or remove **yourself**, and `owner`
 is **not assignable** through the members UI (it's set only by the approval RPC).
 
+The database holds two of these rules itself (#960):
+
+- A membership or invitation can only carry an `organization`-scope role. Both
+  tables have a `role_scope` column fixed to `organization`, and their FK is
+  `(role_id, role_scope)` → `roles (id, scope)`, so `platform_admin` can't be
+  stored there.
+- An organization with members has exactly one owner. The deferred constraint
+  trigger `enforce_single_owner` checks at commit, so a transfer can swap two
+  roles in one transaction. It refuses removing or demoting the last owner
+  (`ORG_OWNER_REQUIRED`, which `PATCH`/`DELETE .../members/[id]` answer with
+  409) and adding a second one (`ORG_SINGLE_OWNER`). Deleting the owner's
+  account is refused the same way while other members remain, until ownership
+  has moved (#959).
+
 ---
 
 ## 7. Notes, nuances & gaps

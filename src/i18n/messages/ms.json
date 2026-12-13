@@ -2080,6 +2080,7 @@
     "roleAdminOrMember": "Peranan mestilah 'admin' atau 'member'",
     "invalidMemberId": "ID ahli tidak sah",
     "cannotChangeOwnRole": "Tidak boleh menukar peranan anda sendiri",
+    "ownerRequired": "Pemilik tidak boleh dikeluarkan atau diberi peranan lain; organisasi mesti mengekalkan pemiliknya",
     "memberNotFound": "Ahli tidak ditemui",
     "roleNotFound": "Peranan tidak ditemui",
     "cannotRemoveSelf": "Tidak boleh membuang diri anda daripada organisasi",

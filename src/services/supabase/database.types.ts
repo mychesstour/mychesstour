@@ -357,14 +357,14 @@ isOneToOne: false
                   ]
                 },"organization_invitations": {
                   Row: {
-                    "created_at": string,"email": string,"expires_at": string,"id": string,"invited_by": string | null,"organization_id": string,"responded_at": string | null,"responded_by": string | null,"role_id": number,"status": Database["public"]['Enums']["invitation_status"],"token_hash": string
+                    "created_at": string,"email": string,"expires_at": string,"id": string,"invited_by": string | null,"organization_id": string,"responded_at": string | null,"responded_by": string | null,"role_id": number,"role_scope": Database["public"]['Enums']["role_scope"],"status": Database["public"]['Enums']["invitation_status"],"token_hash": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"email": string,"expires_at": string,"id"?: string,"invited_by"?: string | null,"organization_id": string,"responded_at"?: string | null,"responded_by"?: string | null,"role_id": number,"status"?: Database["public"]['Enums']["invitation_status"],"token_hash": string
+                    "created_at"?: string,"email": string,"expires_at": string,"id"?: string,"invited_by"?: string | null,"organization_id": string,"responded_at"?: string | null,"responded_by"?: string | null,"role_id": number,"role_scope"?: Database["public"]['Enums']["role_scope"],"status"?: Database["public"]['Enums']["invitation_status"],"token_hash": string
                   }
                   Update: {
-                    "created_at"?: string,"email"?: string,"expires_at"?: string,"id"?: string,"invited_by"?: string | null,"organization_id"?: string,"responded_at"?: string | null,"responded_by"?: string | null,"role_id"?: number,"status"?: Database["public"]['Enums']["invitation_status"],"token_hash"?: string
+                    "created_at"?: string,"email"?: string,"expires_at"?: string,"id"?: string,"invited_by"?: string | null,"organization_id"?: string,"responded_at"?: string | null,"responded_by"?: string | null,"role_id"?: number,"role_scope"?: Database["public"]['Enums']["role_scope"],"status"?: Database["public"]['Enums']["invitation_status"],"token_hash"?: string
                   }
                   Relationships: [
                     {
@@ -386,23 +386,23 @@ isOneToOne: false
       referencedRelation: "users"
       referencedColumns: ["id"]
     },{
-      foreignKeyName: "organization_invitations_role_id_fkey"
-      columns: ["role_id"]
+      foreignKeyName: "organization_invitations_role_fkey"
+      columns: ["role_id", "role_scope"]
 isOneToOne: false
       referencedRelation: "roles"
-      referencedColumns: ["id"]
+      referencedColumns: ["id", "scope"]
     }
                   ]
                 },"organization_memberships": {
                   Row: {
-                    "joined_at": string,"organization_id": string,"role_id": number,"user_id": string
+                    "joined_at": string,"organization_id": string,"role_id": number,"role_scope": Database["public"]['Enums']["role_scope"],"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "joined_at"?: string,"organization_id": string,"role_id": number,"user_id": string
+                    "joined_at"?: string,"organization_id": string,"role_id": number,"role_scope"?: Database["public"]['Enums']["role_scope"],"user_id": string
                   }
                   Update: {
-                    "joined_at"?: string,"organization_id"?: string,"role_id"?: number,"user_id"?: string
+                    "joined_at"?: string,"organization_id"?: string,"role_id"?: number,"role_scope"?: Database["public"]['Enums']["role_scope"],"user_id"?: string
                   }
                   Relationships: [
                     {
@@ -412,11 +412,11 @@ isOneToOne: false
       referencedRelation: "organizations"
       referencedColumns: ["id"]
     },{
-      foreignKeyName: "organization_memberships_role_id_fkey"
-      columns: ["role_id"]
+      foreignKeyName: "organization_memberships_role_fkey"
+      columns: ["role_id", "role_scope"]
 isOneToOne: false
       referencedRelation: "roles"
-      referencedColumns: ["id"]
+      referencedColumns: ["id", "scope"]
     },{
       foreignKeyName: "organization_memberships_user_id_fkey"
       columns: ["user_id"]
@@ -1269,6 +1269,9 @@ isOneToOne: false
                            },
 "assert_org_name_available":
 { Args: { "p_except_org_id"?: string,"p_name": string }; Returns: undefined
+                           },
+"assert_organization_single_owner":
+{ Args: { "p_org_id": string }; Returns: undefined
                            },
 "assert_participant_not_self_managed_minor":
 { Args: { "p_user_id": string }; Returns: undefined
