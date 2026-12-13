@@ -6,6 +6,7 @@ import { useState } from "react";
 import Image from "next/image";
 import { createClient } from "@/services/supabase/client";
 import { AVATAR_BUCKET } from "@/lib/storage/avatar";
+import { composePhone, splitPhone } from "@/lib/contact/phone";
 import BankAccountFields, {
   normalizeAccountNumber,
   useBankAccountProblemText,
@@ -97,7 +98,9 @@ export default function OrgSettingsClient({
   const [name, setName] = useState(organization.name);
   const [description, setDescription] = useState(organization.description ?? "");
   const [email, setEmail] = useState(organization.email ?? "");
-  const [phone, setPhone] = useState(organization.phone ?? "");
+  const initialPhone = splitPhone(organization.phone);
+  const [phoneCode, setPhoneCode] = useState(initialPhone.countryCode);
+  const [phoneNumber, setPhoneNumber] = useState(initialPhone.number);
   const [pastRefs, setPastRefs] = useState(
     organization.past_tournament_refs ?? "",
   );
@@ -131,7 +134,7 @@ export default function OrgSettingsClient({
         name: name.trim(),
         description: description.trim() || null,
         email: email.trim(),
-        phone: phone.trim() || null,
+        phone: composePhone(phoneCode, phoneNumber),
         past_tournament_refs: pastRefs.trim() || null,
       };
 
@@ -342,14 +345,30 @@ export default function OrgSettingsClient({
                   {t("phone")}
                 </label>
               </div>
-              <input
-                id="org_phone"
-                className="input"
-                type="tel"
-                value={phone}
-                maxLength={20}
-                onChange={(e) => setPhone(e.target.value)}
-              />
+              <div className="flex gap-2">
+                <div className="flex w-24 shrink-0 items-center gap-1">
+                  <span className="font-lato text-text-secondary text-sm">+</span>
+                  <input
+                    className="input"
+                    type="tel"
+                    inputMode="numeric"
+                    value={phoneCode}
+                    maxLength={4}
+                    placeholder="60"
+                    aria-label={t("phoneCountryCode")}
+                    onChange={(e) => setPhoneCode(e.target.value)}
+                  />
+                </div>
+                <input
+                  id="org_phone"
+                  className="input"
+                  type="tel"
+                  value={phoneNumber}
+                  placeholder="12-345 6789"
+                  aria-label={t("phoneNumber")}
+                  onChange={(e) => setPhoneNumber(e.target.value)}
+                />
+              </div>
             </div>
           </div>
 

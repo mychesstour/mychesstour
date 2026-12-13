@@ -85,8 +85,8 @@ BEGIN
     VALUES (gen_random_uuid(), 'onboarding@test.local', 'On', 'Boarding')
     RETURNING id INTO v_user;
 
-  INSERT INTO organizations (name, created_by)
-    VALUES ('ONBOARDING ORG', v_user)
+  INSERT INTO organizations (name, created_by, entity_type)
+    VALUES ('ONBOARDING ORG', v_user, 'individual')
     RETURNING id INTO v_org;
 
   -- ---- B1: unknown organization -------------------------------------------
@@ -211,8 +211,8 @@ BEGIN
   RAISE NOTICE 'B6 PASS — a change supersedes, resets to pending, and keeps history';
 
   -- ---- B7: one account, one active destination ----------------------------
-  INSERT INTO organizations (name, created_by)
-    VALUES ('ONBOARDING ORG TWO', v_user)
+  INSERT INTO organizations (name, created_by, entity_type)
+    VALUES ('ONBOARDING ORG TWO', v_user, 'individual')
     RETURNING id INTO v_org2;
 
   BEGIN

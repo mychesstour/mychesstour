@@ -45,7 +45,7 @@ DECLARE
   v_priv       text;
 BEGIN
   -- ---- fixtures -----------------------------------------------------------
-  INSERT INTO organizations (name) VALUES ('REGWRITE ORG') RETURNING id INTO v_org;
+  INSERT INTO organizations (name, entity_type) VALUES ('REGWRITE ORG', 'individual') RETURNING id INTO v_org;
   INSERT INTO users (auth_user_id, email, first_name, last_name)
     VALUES (v_player_auth, 'regwrite-player@test.local', 'Reg', 'Player')
     RETURNING id INTO v_player;
@@ -56,14 +56,14 @@ BEGIN
   INSERT INTO tournaments (
     organization_id, name, venue_name, venue_state, venue_address,
     start_date, end_date, registration_deadline,
-    format_type, rounds, pairing_system, base_minutes, increment_seconds, entry_fees, max_participants, status
+    format_type, rounds, pairing_system, base_minutes, increment_seconds, entry_fees, max_participants, status, slug, published_at, registration_closed_at
   ) VALUES (
     v_org, 'REGWRITE T', 'Venue', 'Selangor', 'Address',
     current_date + 30, current_date + 31, now() + interval '20 days',
     'classical', 9, 'swiss',
     90, 30,
     '{"standard": {"amount_cents": 4000}}',
-    100, 'published'
+    100, 'published', 't-' || gen_random_uuid(), LEAST(now(), (now() + interval '20 days') - interval '1 day'), (now() + interval '20 days')
   ) RETURNING id INTO v_tournament;
 
   -- A legitimate pending registration for the player, made the real way.

@@ -94,11 +94,11 @@ BEGIN
   UPDATE guardianships SET status = 'revoked', revoked_at = now()
     WHERE guardian_user_id = v_former;
 
-  INSERT INTO organizations (name, approval_status) VALUES ('DPA ORG', 'approved') RETURNING id INTO v_org;
+  INSERT INTO organizations (name, approval_status, entity_type, reviewed_at) VALUES ('DPA ORG', 'approved', 'individual', now()) RETURNING id INTO v_org;
   INSERT INTO tournaments (
     organization_id, name, venue_name, venue_state, venue_address,
     start_date, end_date, registration_deadline,
-    format_type, rounds, pairing_system, base_minutes, increment_seconds, entry_fees, prizes, max_participants, status
+    format_type, rounds, pairing_system, base_minutes, increment_seconds, entry_fees, prizes, max_participants, status, slug, published_at, registration_closed_at
   ) VALUES (
     v_org, 'DPA T', 'Venue', 'Selangor', 'Address',
     current_date - 3, current_date - 2, (current_date - 4)::timestamptz,
@@ -108,7 +108,7 @@ BEGIN
     '{"categories": [{"name": "Open", "funding": {"source": "sponsor", "funder_name": "Acme"},
        "entries": [{"place": "1st", "amount_cents": 30000}, {"place": "2nd", "amount_cents": 15000}]}],
       "special": [], "distribution": "platform"}',
-    10, 'published'
+    10, 'published', 't-' || gen_random_uuid(), LEAST(now(), ((current_date - 4)::timestamptz) - interval '1 day'), ((current_date - 4)::timestamptz)
   ) RETURNING id INTO v_t;
   INSERT INTO prize_fundings (tournament_id, funder_name, funder_email, amount_cents, chip_purchase_id)
     VALUES (v_t, 'Acme', 'acme@sponsor.test', 45000, 'dpa_funding') RETURNING id INTO v_fund;

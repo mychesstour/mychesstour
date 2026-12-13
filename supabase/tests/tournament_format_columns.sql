@@ -25,7 +25,7 @@ DECLARE
   v_ok   boolean;
 BEGIN
   -- ===== F1 ===============================================================
-  INSERT INTO organizations (name) VALUES ('FORMAT ORG') RETURNING id INTO v_org;
+  INSERT INTO organizations (name, entity_type) VALUES ('FORMAT ORG', 'individual') RETURNING id INTO v_org;
   INSERT INTO tournaments (
     organization_id, name, venue_name, venue_state, venue_address,
     start_date, end_date, registration_deadline, entry_fees, max_participants

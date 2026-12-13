@@ -49,7 +49,7 @@ DECLARE
   v_player  uuid;
   v_action  text;
 BEGIN
-  INSERT INTO organizations (name) VALUES ('BANK VERIFY ORG') RETURNING id INTO v_org;
+  INSERT INTO organizations (name, entity_type) VALUES ('BANK VERIFY ORG', 'individual') RETURNING id INTO v_org;
 
   -- ---- V1 -----------------------------------------------------------------
   BEGIN
@@ -144,8 +144,8 @@ BEGIN
 
   -- ---- V9 -----------------------------------------------------------------
   UPDATE organizations
-    SET approval_status = 'approved', entity_type = 'company',
-        agreement_version = current_organizer_agreement_version(), agreement_accepted_at = now()
+    SET approval_status = 'approved', reviewed_at = now(), entity_type = 'company',
+        registration_number = 'TEST-REG-1', agreement_version = current_organizer_agreement_version(), agreement_accepted_at = now()
     WHERE id = v_org;
   v_result := set_organization_bank_account(v_org, 'AMMBMYKL', 'AmBank', 'Bank Verify Org', '4123456789');
   v_bank := (v_result->>'id')::uuid;

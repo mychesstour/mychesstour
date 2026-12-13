@@ -34,7 +34,7 @@ DECLARE
   c_grace   constant interval := interval '1 minute';
 BEGIN
   -- ---- fixtures -----------------------------------------------------------
-  INSERT INTO organizations (name) VALUES ('SWEEP ORG') RETURNING id INTO v_org;
+  INSERT INTO organizations (name, entity_type) VALUES ('SWEEP ORG', 'individual') RETURNING id INTO v_org;
   INSERT INTO users (email, first_name, last_name) VALUES ('sweep-admin@test.local','Ad','T') RETURNING id INTO v_admin;
   INSERT INTO users (email, first_name, last_name) VALUES ('sweep-a@test.local','Aina','T') RETURNING id INTO v_user_a;
   INSERT INTO users (email, first_name, last_name) VALUES ('sweep-b@test.local','Badrul','T') RETURNING id INTO v_user_b;
@@ -44,27 +44,27 @@ BEGIN
   INSERT INTO tournaments (
     organization_id, name, venue_name, venue_state, venue_address,
     start_date, end_date, registration_deadline,
-    format_type, rounds, pairing_system, base_minutes, increment_seconds, entry_fees, max_participants, status
+    format_type, rounds, pairing_system, base_minutes, increment_seconds, entry_fees, max_participants, status, slug, published_at, registration_closed_at
   ) VALUES (
     v_org, 'SWEEP CANCELLED', 'Venue', 'Selangor', 'Address',
     current_date + 30, current_date + 31, now() + interval '20 days',
     'classical', 9, 'swiss',
     90, 30,
     '{"standard": {"amount_cents": 10000}}',
-    100, 'published'
+    100, 'published', 't-' || gen_random_uuid(), LEAST(now(), (now() + interval '20 days') - interval '1 day'), (now() + interval '20 days')
   ) RETURNING id INTO v_cancelled;
 
   INSERT INTO tournaments (
     organization_id, name, venue_name, venue_state, venue_address,
     start_date, end_date, registration_deadline,
-    format_type, rounds, pairing_system, base_minutes, increment_seconds, entry_fees, max_participants, status
+    format_type, rounds, pairing_system, base_minutes, increment_seconds, entry_fees, max_participants, status, slug, published_at, registration_closed_at
   ) VALUES (
     v_org, 'SWEEP LIVE', 'Venue', 'Selangor', 'Address',
     current_date + 30, current_date + 31, now() + interval '20 days',
     'classical', 9, 'swiss',
     90, 30,
     '{"standard": {"amount_cents": 10000}}',
-    100, 'published'
+    100, 'published', 't-' || gen_random_uuid(), LEAST(now(), (now() + interval '20 days') - interval '1 day'), (now() + interval '20 days')
   ) RETURNING id INTO v_live;
 
   -- A, B, C paid for the tournament that gets cancelled. C's payment lost its
@@ -100,7 +100,7 @@ BEGIN
   UPDATE checkout_attempts SET chip_purchase_id = 'sweep-purchase-d'
     WHERE id = (SELECT checkout_attempt_id FROM payments WHERE id = v_pay);
   INSERT INTO refunds (registration_id, refund_amount_cents, reason, requested_by, requested_at)
-    VALUES (v_reg_d, v_gross, 'Player asked', v_user_d, now() - interval '1 hour')
+    VALUES (v_reg_d, v_gross, 'tournament_cancelled', v_user_d, now() - interval '1 hour')
     RETURNING id INTO v_refund_d;
 
   INSERT INTO tournament_cancellation_requests (tournament_id, requested_by, reason)
@@ -169,12 +169,12 @@ BEGIN
   END IF;
 
   -- A refund with a CHIP refund id but no processed_at: money moved.
-  UPDATE refunds SET processed_at = NULL, payment_id = NULL, status = 'pending' WHERE id = v_refund_a;
+  UPDATE refunds SET processed_at = NULL, payment_id = NULL, status = 'pending', reviewed_at = NULL WHERE id = v_refund_a;
   IF EXISTS (SELECT 1 FROM list_unfired_cancellation_refunds(c_grace, 100) WHERE refund_id = v_refund_a) THEN
     RAISE EXCEPTION 'S5 FAIL: a refund with a chip_refund_id is on the unfired list';
   END IF;
 
-  UPDATE refunds SET chip_refund_id = NULL, status = 'rejected' WHERE id = v_refund_a;
+  UPDATE refunds SET chip_refund_id = NULL, status = 'rejected', reviewed_at = now() WHERE id = v_refund_a;
   IF EXISTS (SELECT 1 FROM list_unfired_cancellation_refunds(c_grace, 100) WHERE refund_id = v_refund_a) THEN
     RAISE EXCEPTION 'S5 FAIL: a rejected refund is on the unfired list';
   END IF;

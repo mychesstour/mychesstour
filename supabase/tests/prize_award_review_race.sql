@@ -72,7 +72,7 @@ BEGIN
     -- between two players (RM75 each), a fully funded RM500 pool, and RM400
     -- already paid out, so only RM100 is left: room for one RM75 award, not two.
     SELECT id INTO v_org FROM dblink('race_a', format(
-      $q$INSERT INTO organizations (name, approval_status) VALUES (%L, 'approved') RETURNING id$q$,
+      $q$INSERT INTO organizations (name, approval_status, entity_type, reviewed_at) VALUES (%L, 'approved', 'individual', now()) RETURNING id$q$,
       'PRIZE RACE ORG ' || v_tag)
     ) AS r(id uuid);
 
@@ -88,7 +88,7 @@ BEGIN
       $q$INSERT INTO tournaments (
            organization_id, name, venue_name, venue_state, venue_address,
            start_date, end_date, registration_deadline,
-           format_type, rounds, pairing_system, base_minutes, increment_seconds, entry_fees, prizes, max_participants, status
+           format_type, rounds, pairing_system, base_minutes, increment_seconds, entry_fees, prizes, max_participants, status, slug, published_at, registration_closed_at
          ) VALUES (
            %L, 'PRIZE RACE T', 'Venue', 'Selangor', 'Address',
            current_date - 3, current_date - 2, (current_date - 4)::timestamptz,
@@ -98,7 +98,7 @@ BEGIN
            '{"categories": [{"name": "Open", "funding": {"source": "sponsor", "funder_name": "Acme"},
               "entries": [{"place": "1st", "amount_cents": 35000}, {"place": "2nd", "amount_cents": 15000}]}],
              "special": [], "distribution": "platform"}',
-           10, 'published'
+           10, 'published', 't-' || gen_random_uuid(), LEAST(now(), ((current_date - 4)::timestamptz) - interval '1 day'), ((current_date - 4)::timestamptz)
          ) RETURNING id$q$, v_org)
     ) AS r(id uuid);
 

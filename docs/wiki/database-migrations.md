@@ -39,6 +39,22 @@ The migration workflow and the staging Worker deploy start from the same push an
 
 Production runs the migration first and deploys only if it succeeded ([Production](#production)), but the previous release keeps serving while the migration runs, and a rollback redeploys an older release on the newer schema. The same rule holds there.
 
+## Schema rules
+
+The #861 review settled these for every table, new ones included:
+
+- **Two-way status CHECKs.** A column set in exactly one state is checked both ways, `(status = 'rejected') = (rejection_reason IS NOT NULL)`, not `rejection_reason IS NOT NULL ⇒ status = 'rejected'`. The exception is a `*_by` or user column with `ON DELETE SET NULL`, which stays one-way: deleting the account would break the CHECK. When a state is reached without the usual step, the CHECK says so (an automatic payout is approved with no review, so `reviewed_at` is required only for an early one).
+- **Fixed sets are enums,** not `text` with a CHECK: statuses, reasons, tiers. Remove a value nothing writes; `ALTER TYPE … ADD VALUE` brings it back.
+- **Internal ids are sized to the table.** An id that never leaves the server is an identity `smallint`, `integer` or `bigint`. An id in a URL or an API, or sent to CHIP, stays `uuid`.
+- **No surrogate id** when nothing references the row and a natural key exists: make that the primary key.
+- **`created_at` never changes.** An event that repeats gets its own column (`last_sent_at` on invitations).
+- **Index a foreign key only where it's needed:** queries filter on it, or its parent is deleted in normal use. Skip `*_by` columns on small tables.
+- **Admin RLS is `SELECT` only.** Admin writes go through routes and functions that check and audit them.
+- **Formats:** country codes are ISO 3166-1 alpha-2 (`char(2)`, `^[A-Z]{2}$`), currency is ISO 4217 (`char(3)`, `^[A-Z]{3}$`), and phone numbers are E.164 (`^\+[1-9][0-9]{6,14}$`, any country).
+- **Fixed-shape jsonb becomes columns.** jsonb is for open-ended lists and maps (entry fees, prizes, restrictions, links).
+- **A boolean that only means "this timestamp is set" goes**; keep the timestamp.
+- **Every function pins `search_path`,** and a helper a client can call checks only the caller.
+
 ## The workflow
 
 **Staging database migrations** (`.github/workflows/staging-migrations.yml`) runs `supabase db push --include-all` against staging, applying every migration it hasn't run yet:

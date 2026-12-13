@@ -92,7 +92,7 @@ DECLARE
   v_r          jsonb;
   v_rating     integer;
   v_eligible   boolean;
-  v_tier       text;
+  v_tier       public.registration_fee_tier;
   v_base_cents integer;
   v_amounts    record;
   v_win_start  timestamptz;
@@ -425,7 +425,7 @@ BEGIN
       created_at
     ) VALUES (
       org_names[i], org_descs[i], org_emails[i],
-      '+601' || (i + 1)::text || '-' || (1000000 + i * 123456)::text,
+      '+601' || (i + 1)::text || (1000000 + i * 123456)::text,
       'approved', v_org_reviewed,
       v_admin_id, new_user_id,
       'society', 'PPM-' || lpad(i::text, 3, '0') || '-14-01012020',
@@ -1054,7 +1054,7 @@ BEGIN
         v_reg_at,
         CASE WHEN reg_status = 'confirmed' THEN v_settled_at END,
         CASE WHEN reg_status = 'cancelled_payment' THEN v_reg_at + interval '10 minutes' END,
-        CASE WHEN reg_status = 'cancelled_payment' THEN 'payment_expired' END
+        CASE WHEN reg_status = 'cancelled_payment' THEN 'payment_expired'::public.registration_cancellation_reason END
       ) RETURNING id INTO new_reg_id;
 
       -- One checkout attempt per registration (#506): the CHIP purchase, its

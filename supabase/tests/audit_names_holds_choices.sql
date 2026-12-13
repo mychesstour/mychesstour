@@ -39,7 +39,7 @@ BEGIN
   RAISE NOTICE 'N1 PASS — the three tables are audited, keyed by the right column';
 
   -- ===== N2 ===============================================================
-  INSERT INTO organizations (name) VALUES ('AUDIT NAMES ORG') RETURNING id INTO v_org;
+  INSERT INTO organizations (name, entity_type) VALUES ('AUDIT NAMES ORG', 'individual') RETURNING id INTO v_org;
   INSERT INTO organization_registered_names (organization_id, registered_name)
     VALUES (v_org, 'Audit Names Sdn Bhd');
   UPDATE organization_registered_names SET registered_name = 'Audit Names Berhad'

@@ -36,7 +36,7 @@ BEGIN
   INSERT INTO tournaments (
     organization_id, name, venue_name, venue_state, venue_address,
     start_date, end_date, registration_deadline,
-    format_type, rounds, pairing_system, base_minutes, increment_seconds, entry_fees, prizes, max_participants, status
+    format_type, rounds, pairing_system, base_minutes, increment_seconds, entry_fees, prizes, max_participants, status, slug, published_at, registration_closed_at
   ) VALUES (
     p_org, 'PAYOUT T', 'Venue', 'Selangor', 'Address',
     current_date + 30, current_date + 31, now() + interval '20 days',
@@ -44,7 +44,7 @@ BEGIN
     90, 30,
     '{"standard": {"amount_cents": 10000}}',
     '{"categories": [{"name": "Open", "funding": {"source": "sponsor", "funder_name": "Acme"}, "entries": [{"place": "1st", "amount_cents": 50000}]}], "special": [], "distribution": "organizer"}',
-    100, 'published'
+    100, 'published', 't-' || gen_random_uuid(), LEAST(now(), (now() + interval '20 days') - interval '1 day'), (now() + interval '20 days')
   ) RETURNING id INTO v_t;
 
   v_res := create_registration_with_payment(p_player, v_t, 'standard', 10000);
@@ -81,10 +81,10 @@ BEGIN
   INSERT INTO users (email, first_name, last_name) VALUES ('po-player@test.local', 'P', 'T') RETURNING id INTO v_player;
   INSERT INTO users (email, first_name, last_name) VALUES ('po-player2@test.local', 'Q', 'T') RETURNING id INTO v_player2;
 
-  INSERT INTO organizations (name, email, entity_type, agreement_version, agreement_accepted_at, approval_status)
-    VALUES ('PO ORG', 'org@test.local', 'company', current_organizer_agreement_version(), now(), 'approved') RETURNING id INTO v_org;
-  INSERT INTO organizations (name, email, entity_type, agreement_version, agreement_accepted_at, approval_status)
-    VALUES ('PO BEN', 'ben@test.local', 'society', current_organizer_agreement_version(), now(), 'approved') RETURNING id INTO v_ben;
+  INSERT INTO organizations (name, email, entity_type, agreement_version, agreement_accepted_at, approval_status, registration_number, reviewed_at)
+    VALUES ('PO ORG', 'org@test.local', 'company', current_organizer_agreement_version(), now(), 'approved', 'TEST-REG-1', now()) RETURNING id INTO v_org;
+  INSERT INTO organizations (name, email, entity_type, agreement_version, agreement_accepted_at, approval_status, registration_number, reviewed_at)
+    VALUES ('PO BEN', 'ben@test.local', 'society', current_organizer_agreement_version(), now(), 'approved', 'TEST-REG-1', now()) RETURNING id INTO v_ben;
 
   INSERT INTO organization_bank_accounts (organization_id, bank_name, bank_code, account_holder, account_number, status, chip_bank_account_id, verified_at)
     VALUES (v_org, 'Maybank', 'MBBEMYKL', 'Org', '514100000001', 'verified', 920001, now()),
@@ -97,9 +97,9 @@ BEGIN
   -- ===== 1: available = net payout, unaffected by a declared prize pool =====
   v_t := pg_temp.paid_tournament(v_org, v_player);
   -- The pool is declared on the tournament above; here it is also funded and part-paid.
-  INSERT INTO payments (type, tournament_id, organization_id, gross_amount_cents, net_amount_cents, status)
-    VALUES ('prize_funding', v_t, v_org, 500000, 500000, 'paid'),
-           ('player_prize',  v_t, v_org,   3000,   3000, 'paid');
+  INSERT INTO payments (type, tournament_id, organization_id, gross_amount_cents, net_amount_cents, status, paid_at)
+    VALUES ('prize_funding', v_t, v_org, 500000, 500000, 'paid', now()),
+           ('player_prize',  v_t, v_org,   3000,   3000, 'paid', now());
 
   SELECT * INTO v_row FROM tournament_payout_summary WHERE tournament_id = v_t;
   IF v_row.net_payout_cents <> 9200 THEN
@@ -172,11 +172,11 @@ BEGIN
   INSERT INTO tournaments (
     organization_id, name, venue_name, venue_state, venue_address,
     start_date, end_date, registration_deadline,
-    format_type, rounds, pairing_system, base_minutes, increment_seconds, entry_fees, max_participants, status
+    format_type, rounds, pairing_system, base_minutes, increment_seconds, entry_fees, max_participants, status, slug, published_at, registration_closed_at
   ) VALUES (
     v_org, 'PO BEN T', 'Venue', 'Selangor', 'Address',
     current_date + 30, current_date + 31, now() + interval '20 days',
-    'classical', NULL, NULL, 90, 0, '{"standard": {"amount_cents": 10000}}', 100, 'published'
+    'classical', NULL, NULL, 90, 0, '{"standard": {"amount_cents": 10000}}', 100, 'published', 't-' || gen_random_uuid(), LEAST(now(), (now() + interval '20 days') - interval '1 day'), (now() + interval '20 days')
   ) RETURNING id INTO v_t;
   PERFORM nominate_payout_beneficiary(v_t, v_ben, v_org_owner);
   PERFORM accept_payout_nomination(v_t, v_ben_owner);
@@ -255,7 +255,7 @@ BEGIN
   -- v_id2 is in flight for 9200 when the only registration is fully refunded.
   SELECT r.id INTO v_reg FROM registrations r WHERE r.tournament_id = v_t;
   INSERT INTO refunds (registration_id, refund_amount_cents, reason, status)
-    VALUES (v_reg, 10000, 'test', 'pending') RETURNING id INTO v_refund;
+    VALUES (v_reg, 10000, 'tournament_cancelled', 'pending') RETURNING id INTO v_refund;
   PERFORM settle_refund(v_refund, 'chip-refund-po', true, NULL);
 
   SELECT * INTO v_row FROM tournament_payout_summary WHERE tournament_id = v_t;
@@ -276,11 +276,11 @@ BEGIN
   INSERT INTO tournaments (
     organization_id, name, venue_name, venue_state, venue_address,
     start_date, end_date, registration_deadline,
-    format_type, rounds, pairing_system, base_minutes, increment_seconds, entry_fees, max_participants, status
+    format_type, rounds, pairing_system, base_minutes, increment_seconds, entry_fees, max_participants, status, slug, published_at, registration_closed_at
   ) VALUES (
     v_org, 'PO PENDING NOM', 'Venue', 'Selangor', 'Address',
     current_date + 30, current_date + 31, now() + interval '20 days',
-    'classical', NULL, NULL, 90, 0, '{"standard": {"amount_cents": 10000}}', 100, 'published'
+    'classical', NULL, NULL, 90, 0, '{"standard": {"amount_cents": 10000}}', 100, 'published', 't-' || gen_random_uuid(), LEAST(now(), (now() + interval '20 days') - interval '1 day'), (now() + interval '20 days')
   ) RETURNING id INTO v_t;
   PERFORM nominate_payout_beneficiary(v_t, v_ben, v_org_owner);
   INSERT INTO users (email, first_name, last_name) VALUES ('po-p9@test.local', 'U', 'T') RETURNING id INTO v_player2;
@@ -362,7 +362,7 @@ BEGIN
 
   SELECT r.id INTO v_reg FROM registrations r WHERE r.tournament_id = v_t;
   INSERT INTO refunds (registration_id, refund_amount_cents, reason, status)
-    VALUES (v_reg, 10000, 'test', 'pending') RETURNING id INTO v_refund;
+    VALUES (v_reg, 10000, 'tournament_cancelled', 'pending') RETURNING id INTO v_refund;
   BEGIN
     PERFORM queue_payout(v_t, 'automatic', NULL, v_org_owner);
     RAISE EXCEPTION 'Q FAIL: payout queued with a live refund outstanding';
@@ -386,11 +386,11 @@ BEGIN
   INSERT INTO tournaments (
     organization_id, name, venue_name, venue_state, venue_address,
     start_date, end_date, registration_deadline,
-    format_type, rounds, pairing_system, base_minutes, increment_seconds, entry_fees, max_participants, status
+    format_type, rounds, pairing_system, base_minutes, increment_seconds, entry_fees, max_participants, status, slug, published_at, registration_closed_at
   ) VALUES (
     v_org, 'PO READ T', 'Venue', 'Selangor', 'Address',
     current_date + 30, current_date + 31, now() + interval '20 days',
-    'classical', NULL, NULL, 90, 0, '{"standard": {"amount_cents": 10000}}', 100, 'published'
+    'classical', NULL, NULL, 90, 0, '{"standard": {"amount_cents": 10000}}', 100, 'published', 't-' || gen_random_uuid(), LEAST(now(), (now() + interval '20 days') - interval '1 day'), (now() + interval '20 days')
   ) RETURNING id INTO v_id2;
   PERFORM nominate_payout_beneficiary(v_id2, v_ben, v_org_owner);
 
@@ -467,11 +467,11 @@ BEGIN
   INSERT INTO tournaments (
     organization_id, name, venue_name, venue_state, venue_address,
     start_date, end_date, registration_deadline,
-    format_type, rounds, pairing_system, base_minutes, increment_seconds, entry_fees, max_participants, status
+    format_type, rounds, pairing_system, base_minutes, increment_seconds, entry_fees, max_participants, status, slug, published_at, registration_closed_at
   ) VALUES (
     p_org, 'EARLY T', 'Venue', 'Selangor', 'Address',
     current_date + 30, current_date + 31, now() + interval '20 days',
-    'classical', NULL, NULL, 90, 0, '{"standard": {"amount_cents": 10000}}', 100, 'published'
+    'classical', NULL, NULL, 90, 0, '{"standard": {"amount_cents": 10000}}', 100, 'published', 't-' || gen_random_uuid(), LEAST(now(), (now() + interval '20 days') - interval '1 day'), (now() + interval '20 days')
   ) RETURNING id INTO v_t;
 
   IF p_nominate IS NOT NULL THEN
@@ -531,10 +531,10 @@ BEGIN
   INSERT INTO users (email, first_name, last_name) VALUES ('ep-admin@test.local', 'A', 'E') RETURNING id INTO v_admin;
   INSERT INTO users (email, first_name, last_name) VALUES ('ep-ben@test.local', 'B', 'E') RETURNING id INTO v_ben_owner;
 
-  INSERT INTO organizations (name, email, entity_type, agreement_version, agreement_accepted_at, approval_status)
-    VALUES ('EP ORG', 'ep-org@test.local', 'company', current_organizer_agreement_version(), now(), 'approved') RETURNING id INTO v_org;
-  INSERT INTO organizations (name, email, entity_type, agreement_version, agreement_accepted_at, approval_status)
-    VALUES ('EP BEN', 'ep-ben-org@test.local', 'society', current_organizer_agreement_version(), now(), 'approved') RETURNING id INTO v_ben;
+  INSERT INTO organizations (name, email, entity_type, agreement_version, agreement_accepted_at, approval_status, registration_number, reviewed_at)
+    VALUES ('EP ORG', 'ep-org@test.local', 'company', current_organizer_agreement_version(), now(), 'approved', 'TEST-REG-1', now()) RETURNING id INTO v_org;
+  INSERT INTO organizations (name, email, entity_type, agreement_version, agreement_accepted_at, approval_status, registration_number, reviewed_at)
+    VALUES ('EP BEN', 'ep-ben-org@test.local', 'society', current_organizer_agreement_version(), now(), 'approved', 'TEST-REG-1', now()) RETURNING id INTO v_ben;
   INSERT INTO organization_bank_accounts (organization_id, bank_name, bank_code, account_holder, account_number, status, chip_bank_account_id, verified_at)
     VALUES (v_org, 'Maybank', 'MBBEMYKL', 'Org', '514100000101', 'verified', 930001, now()),
            (v_ben, 'Maybank', 'MBBEMYKL', 'Ben', '514100000102', 'verified', 930002, now());
@@ -617,8 +617,8 @@ BEGIN
   END IF;
   -- The index is the last line of defence. Nothing is live, so only the seq index can fire.
   BEGIN
-    INSERT INTO payouts (tournament_id, organization_id, recipient_organization_id, kind, request_seq, amount_cents, reason, approval)
-      VALUES (v_t, v_org, v_org, 'early', 1, 1000, 'hand-rolled', 'approved');
+    INSERT INTO payouts (tournament_id, organization_id, recipient_organization_id, kind, request_seq, amount_cents, reason, approval, reviewed_at)
+      VALUES (v_t, v_org, v_org, 'early', 1, 1000, 'hand-rolled', 'approved', now());
     RAISE EXCEPTION 'E4 FAIL: a duplicate (tournament, request_seq) was inserted';
   EXCEPTION WHEN unique_violation THEN
     IF SQLERRM NOT LIKE '%uniq_early_payout_seq_per_tournament%' THEN RAISE; END IF;
@@ -673,10 +673,6 @@ BEGIN
   IF early_payout_problem(v_t) IS NOT NULL THEN
     RAISE EXCEPTION 'E6 FAIL: open registration refused an early payout (%)', early_payout_problem(v_t);
   END IF;
-  UPDATE tournaments SET registration_closed_at = NULL WHERE id = v_t;
-  IF early_payout_problem(v_t) IS NOT NULL THEN
-    RAISE EXCEPTION 'E6 FAIL: an unset registration close refused an early payout (%)', early_payout_problem(v_t);
-  END IF;
   UPDATE tournaments SET registration_closed_at = now() - interval '1 minute' WHERE id = v_t;
 
   INSERT INTO tournament_cancellation_requests (tournament_id, requested_by, reason)
@@ -686,7 +682,7 @@ BEGIN
 
   SELECT r.id INTO v_reg FROM registrations r WHERE r.tournament_id = v_t LIMIT 1;
   INSERT INTO refunds (registration_id, refund_amount_cents, reason, status)
-    VALUES (v_reg, 10000, 'test', 'pending') RETURNING id INTO v_refund;
+    VALUES (v_reg, 10000, 'tournament_cancelled', 'pending') RETURNING id INTO v_refund;
   PERFORM pg_temp.expect_early_refusal('E6 live refund', v_t, v_owner, 2000, 'EARLY_PAYOUT_NOT_ALLOWED: refund_pending');
   IF (SELECT c.live_refund_cents FROM early_payout_cap(v_t) c) <> 10000 THEN
     RAISE EXCEPTION 'E6 FAIL: live refund exposure not reported';
@@ -697,9 +693,6 @@ BEGIN
   PERFORM pg_temp.expect_early_refusal('E6 unverified bank', v_t, v_owner, 2000, 'EARLY_PAYOUT_NOT_ALLOWED: bank_account_not_verified');
   UPDATE organization_bank_accounts SET status = 'verified', verified_at = now() WHERE organization_id = v_org;
 
-  UPDATE organizations SET entity_type = NULL WHERE id = v_org;
-  PERFORM pg_temp.expect_early_refusal('E6 entity type', v_t, v_owner, 2000, 'EARLY_PAYOUT_NOT_ALLOWED: entity_type_missing');
-  UPDATE organizations SET entity_type = 'company' WHERE id = v_org;
 
   UPDATE organizations SET agreement_version = '2020-01-01' WHERE id = v_org;
   PERFORM pg_temp.expect_early_refusal('E6 stale agreement', v_t, v_owner, 2000, 'EARLY_PAYOUT_NOT_ALLOWED: agreement_not_current');
@@ -747,8 +740,8 @@ BEGIN
   SELECT id INTO v_owner_role FROM roles WHERE name = 'owner' AND scope = 'organization';
   INSERT INTO users (email, first_name, last_name) VALUES ('rv-owner@test.local', 'O', 'R') RETURNING id INTO v_owner;
   INSERT INTO users (email, first_name, last_name) VALUES ('rv-admin@test.local', 'A', 'R') RETURNING id INTO v_reviewer;
-  INSERT INTO organizations (name, email, entity_type, agreement_version, agreement_accepted_at, approval_status)
-    VALUES ('RV ORG', 'rv-org@test.local', 'company', current_organizer_agreement_version(), now(), 'approved') RETURNING id INTO v_org;
+  INSERT INTO organizations (name, email, entity_type, agreement_version, agreement_accepted_at, approval_status, registration_number, reviewed_at)
+    VALUES ('RV ORG', 'rv-org@test.local', 'company', current_organizer_agreement_version(), now(), 'approved', 'TEST-REG-1', now()) RETURNING id INTO v_org;
   INSERT INTO organization_bank_accounts (organization_id, bank_name, bank_code, account_holder, account_number, status, chip_bank_account_id, verified_at)
     VALUES (v_org, 'Maybank', 'MBBEMYKL', 'Org', '514100000201', 'verified', 940001, now());
   INSERT INTO organization_memberships (organization_id, user_id, role_id) VALUES (v_org, v_owner, v_owner_role);
@@ -820,7 +813,7 @@ BEGIN
   -- A refund that landed while it waited: net 27600 -> 18400, so the ceiling is 9200.
   SELECT r.id INTO v_reg FROM registrations r WHERE r.tournament_id = v_t LIMIT 1;
   INSERT INTO refunds (registration_id, refund_amount_cents, reason, status)
-    VALUES (v_reg, 10000, 'test', 'pending') RETURNING id INTO v_refund;
+    VALUES (v_reg, 10000, 'tournament_cancelled', 'pending') RETURNING id INTO v_refund;
   BEGIN
     PERFORM review_payout_request(v_id, v_reviewer, 'approve', NULL);
     RAISE EXCEPTION 'V3 FAIL: approved with a refund outstanding';
@@ -924,8 +917,8 @@ BEGIN
   SELECT id INTO v_owner_role FROM roles WHERE name = 'owner' AND scope = 'organization';
   INSERT INTO users (email, first_name, last_name) VALUES ('cg-owner@test.local', 'O', 'C') RETURNING id INTO v_owner;
   INSERT INTO users (email, first_name, last_name) VALUES ('cg-admin@test.local', 'A', 'C') RETURNING id INTO v_reviewer;
-  INSERT INTO organizations (name, email, entity_type, agreement_version, agreement_accepted_at, approval_status)
-    VALUES ('CG ORG', 'cg-org@test.local', 'company', current_organizer_agreement_version(), now(), 'approved') RETURNING id INTO v_org;
+  INSERT INTO organizations (name, email, entity_type, agreement_version, agreement_accepted_at, approval_status, registration_number, reviewed_at)
+    VALUES ('CG ORG', 'cg-org@test.local', 'company', current_organizer_agreement_version(), now(), 'approved', 'TEST-REG-1', now()) RETURNING id INTO v_org;
   INSERT INTO organization_bank_accounts (organization_id, bank_name, bank_code, account_holder, account_number, status, chip_bank_account_id, verified_at)
     VALUES (v_org, 'Maybank', 'MBBEMYKL', 'Org', '514100000301', 'verified', 950001, now());
   INSERT INTO organization_memberships (organization_id, user_id, role_id) VALUES (v_org, v_owner, v_owner_role);
@@ -1057,11 +1050,11 @@ BEGIN
   INSERT INTO tournaments (
     organization_id, name, venue_name, venue_state, venue_address, timezone,
     start_date, end_date, registration_deadline,
-    format_type, rounds, pairing_system, base_minutes, increment_seconds, entry_fees, max_participants, status
+    format_type, rounds, pairing_system, base_minutes, increment_seconds, entry_fees, max_participants, status, slug, published_at, registration_closed_at
   ) VALUES (
     p_org, 'SWEEP T', 'Venue', 'Selangor', 'Address', p_tz,
     p_end - 1, p_end, (p_end - 2)::timestamptz,
-    'classical', NULL, NULL, 90, 0, '{"standard": {"amount_cents": 10000}}', 100, 'published'
+    'classical', NULL, NULL, 90, 0, '{"standard": {"amount_cents": 10000}}', 100, 'published', 't-' || gen_random_uuid(), LEAST(now(), ((p_end - 2)::timestamptz) - interval '1 day'), ((p_end - 2)::timestamptz)
   ) RETURNING id INTO v_t;
 
   INSERT INTO users (email, first_name, last_name)
@@ -1109,10 +1102,10 @@ BEGIN
   SELECT id INTO v_owner_role FROM roles WHERE name = 'owner' AND scope = 'organization';
   INSERT INTO users (email, first_name, last_name) VALUES ('sw-owner@test.local', 'O', 'S') RETURNING id INTO v_owner;
   INSERT INTO users (email, first_name, last_name) VALUES ('sw-admin@test.local', 'A', 'S') RETURNING id INTO v_reviewer;
-  INSERT INTO organizations (name, email, entity_type, agreement_version, agreement_accepted_at, approval_status)
-    VALUES ('SW ORG', 'sw-org@test.local', 'company', current_organizer_agreement_version(), now(), 'approved') RETURNING id INTO v_org;
-  INSERT INTO organizations (name, email, entity_type, agreement_version, agreement_accepted_at, approval_status)
-    VALUES ('SW LAPSED', 'sw-lapsed@test.local', 'company', current_organizer_agreement_version(), now(), 'approved') RETURNING id INTO v_lapsed;
+  INSERT INTO organizations (name, email, entity_type, agreement_version, agreement_accepted_at, approval_status, registration_number, reviewed_at)
+    VALUES ('SW ORG', 'sw-org@test.local', 'company', current_organizer_agreement_version(), now(), 'approved', 'TEST-REG-1', now()) RETURNING id INTO v_org;
+  INSERT INTO organizations (name, email, entity_type, agreement_version, agreement_accepted_at, approval_status, registration_number, reviewed_at)
+    VALUES ('SW LAPSED', 'sw-lapsed@test.local', 'company', current_organizer_agreement_version(), now(), 'approved', 'TEST-REG-1', now()) RETURNING id INTO v_lapsed;
   INSERT INTO organization_bank_accounts (organization_id, bank_name, bank_code, account_holder, account_number, status, chip_bank_account_id, verified_at)
     VALUES (v_org, 'Maybank', 'MBBEMYKL', 'Org', '514100000401', 'verified', 960001, now());
   -- Registered with CHIP, not yet verified.
@@ -1186,7 +1179,7 @@ BEGIN
   -- A player refund not yet settled.
   v_t := pg_temp.ended_tournament(v_org, v_ended);
   SELECT id INTO v_reg FROM registrations WHERE tournament_id = v_t;
-  INSERT INTO refunds (registration_id, refund_amount_cents, reason) VALUES (v_reg, 10000, 'Withdrew');
+  INSERT INTO refunds (registration_id, refund_amount_cents, reason) VALUES (v_reg, 10000, 'tournament_cancelled');
   IF pg_temp.payable(v_t) THEN RAISE EXCEPTION 'S3 FAIL: payable with a refund unsettled'; END IF;
 
   -- A recipient whose bank account isn't verified.
@@ -1218,7 +1211,9 @@ BEGIN
 
   -- A draft never is, ended or not.
   v_t := pg_temp.ended_tournament(v_org, v_ended);
-  UPDATE tournaments SET status = 'draft' WHERE id = v_t;
+  UPDATE tournaments
+    SET status = 'draft', slug = NULL, published_at = NULL, registration_closed_at = NULL
+    WHERE id = v_t;
   IF pg_temp.payable(v_t) THEN RAISE EXCEPTION 'S3 FAIL: a draft tournament is payable'; END IF;
   RAISE NOTICE 'S3 PASS — cancelled, cancelling, refunding, unpayable recipient, live payout and draft are all excluded';
 

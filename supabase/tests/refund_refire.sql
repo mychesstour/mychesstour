@@ -39,7 +39,7 @@ DECLARE
   c_age     constant interval := interval '15 minutes';
 BEGIN
   -- ---- fixtures -----------------------------------------------------------
-  INSERT INTO organizations (name) VALUES ('REFIRE ORG') RETURNING id INTO v_org;
+  INSERT INTO organizations (name, entity_type) VALUES ('REFIRE ORG', 'individual') RETURNING id INTO v_org;
   INSERT INTO users (email, first_name, last_name) VALUES ('refire-admin@test.local','Ad','T') RETURNING id INTO v_admin;
   INSERT INTO users (email, first_name, last_name) VALUES ('refire-a@test.local','Aina','Tan') RETURNING id INTO v_user_a;
   INSERT INTO users (email, first_name, last_name) VALUES ('refire-b@test.local','Badrul','T') RETURNING id INTO v_user_b;
@@ -48,14 +48,14 @@ BEGIN
   INSERT INTO tournaments (
     organization_id, name, venue_name, venue_state, venue_address,
     start_date, end_date, registration_deadline,
-    format_type, rounds, pairing_system, base_minutes, increment_seconds, entry_fees, max_participants, status
+    format_type, rounds, pairing_system, base_minutes, increment_seconds, entry_fees, max_participants, status, slug, published_at, registration_closed_at
   ) VALUES (
     v_org, 'REFIRE T', 'Venue', 'Selangor', 'Address',
     current_date + 30, current_date + 31, now() + interval '20 days',
     'classical', 9, 'swiss',
     90, 30,
     '{"standard": {"amount_cents": 10000}}',
-    100, 'published'
+    100, 'published', 't-' || gen_random_uuid(), LEAST(now(), (now() + interval '20 days') - interval '1 day'), (now() + interval '20 days')
   ) RETURNING id INTO v_tournament;
 
   -- A, B, C all paid. C's payment lost its CHIP purchase id (the no_purchase case).
@@ -223,7 +223,7 @@ BEGIN
   RAISE NOTICE 'F7 PASS — a refund with nothing to refund against stays on the list for a hand';
 
   -- ===== F8: rejected and missing refunds ====================================
-  UPDATE refunds SET status = 'rejected' WHERE id = v_refund_c;
+  UPDATE refunds SET status = 'rejected', reviewed_at = now() WHERE id = v_refund_c;
   v_res := claim_refund_fire(v_refund_c, c_age);
   IF v_res->>'reason' IS DISTINCT FROM 'rejected' THEN
     RAISE EXCEPTION 'F8 FAIL: claim of a rejected refund returned %', v_res;

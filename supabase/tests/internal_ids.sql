@@ -98,7 +98,7 @@ BEGIN
   RAISE NOTICE 'K2 PASS — natural keys replace the surrogate ids';
 
   -- ===== K3 ===============================================================
-  INSERT INTO organizations (name) VALUES ('KEYS ORG') RETURNING id INTO v_org;
+  INSERT INTO organizations (name, entity_type) VALUES ('KEYS ORG', 'individual') RETURNING id INTO v_org;
   INSERT INTO tournaments (
     organization_id, name, venue_name, venue_state, venue_address,
     start_date, end_date, registration_deadline, entry_fees, max_participants

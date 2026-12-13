@@ -22,8 +22,11 @@ LANGUAGE plpgsql AS $$
 DECLARE
   v_org uuid;
 BEGIN
-  INSERT INTO organizations (name, email, entity_type, approval_status)
-    VALUES (p_name, lower(replace(p_name, ' ', '-')) || '@test.local', 'company', p_status)
+  INSERT INTO organizations (name, email, entity_type, approval_status, registration_number,
+                             reviewed_at, rejection_reason)
+    VALUES (p_name, lower(replace(p_name, ' ', '-')) || '@test.local', 'company', p_status, 'TEST-REG-1',
+            CASE WHEN p_status <> 'pending' THEN now() END,
+            CASE WHEN p_status = 'rejected' THEN 'Test rejection' END)
     RETURNING id INTO v_org;
   INSERT INTO organization_documents (organization_id, doc_type, storage_path, original_filename)
     SELECT v_org, 'ssm', format('users/%s/org-kyb/%s.pdf', gen_random_uuid(), i), 'ssm.pdf'
@@ -65,12 +68,12 @@ BEGIN
     RAISE EXCEPTION 'P1 FAIL: a rejection did not start the clock at reviewed_at';
   END IF;
 
-  UPDATE organizations SET approval_status = 'pending' WHERE id = v_org;
+  UPDATE organizations SET approval_status = 'pending', reviewed_at = NULL, rejection_reason = NULL WHERE id = v_org;
   IF (SELECT partnership_ended_at FROM organizations WHERE id = v_org) IS NOT NULL THEN
     RAISE EXCEPTION 'P1 FAIL: resubmitting did not stop the clock';
   END IF;
 
-  UPDATE organizations SET approval_status = 'approved', reviewed_at = v_now WHERE id = v_org;
+  UPDATE organizations SET approval_status = 'approved', reviewed_at = v_now, rejection_reason = NULL WHERE id = v_org;
   IF (SELECT partnership_ended_at FROM organizations WHERE id = v_org) IS NOT NULL THEN
     RAISE EXCEPTION 'P1 FAIL: approval started the clock';
   END IF;
@@ -110,7 +113,7 @@ BEGIN
   END IF;
 
   v_org := pg_temp.make_org('ODR REJECTED THEN DELETED', 'pending', 0);
-  UPDATE organizations SET approval_status = 'rejected', reviewed_at = v_now - interval '9 days' WHERE id = v_org;
+  UPDATE organizations SET approval_status = 'rejected', reviewed_at = v_now - interval '9 days', rejection_reason = 'Test rejection' WHERE id = v_org;
   UPDATE organizations SET deleted_at = v_now WHERE id = v_org;
   IF (SELECT partnership_ended_at FROM organizations WHERE id = v_org) IS DISTINCT FROM v_now - interval '9 days' THEN
     RAISE EXCEPTION 'P3 FAIL: soft deletion moved a clock that was already running';
@@ -134,13 +137,13 @@ BEGIN
   INSERT INTO tournaments (
     organization_id, name, venue_name, venue_state, venue_address,
     start_date, end_date, registration_deadline,
-    format_type, rounds, pairing_system, base_minutes, increment_seconds, entry_fees, max_participants, status
+    format_type, rounds, pairing_system, base_minutes, increment_seconds, entry_fees, max_participants, status, slug, published_at, registration_closed_at
   ) VALUES (
     v_paying, 'ODR PAYING T', 'Venue', 'Selangor', 'Address',
     current_date - 400, current_date - 399, (current_date - 401)::timestamptz,
     'classical', 9, 'swiss',
     90, 30,
-    '{"standard": {"amount_cents": 4000}}', 10, 'published'
+    '{"standard": {"amount_cents": 4000}}', 10, 'published', 't-' || gen_random_uuid(), LEAST(now(), ((current_date - 401)::timestamptz) - interval '1 day'), ((current_date - 401)::timestamptz)
   ) RETURNING id INTO v_t;
   INSERT INTO payouts (tournament_id, organization_id, recipient_organization_id, kind, amount_cents, approval)
     VALUES (v_t, v_paying, v_paying, 'automatic', 10000, 'approved');

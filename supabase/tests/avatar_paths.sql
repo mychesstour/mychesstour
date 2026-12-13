@@ -31,7 +31,7 @@ BEGIN
   INSERT INTO users (auth_user_id, email, first_name, last_name)
     VALUES (gen_random_uuid(), 'avatar-b@test.local', 'Avatar', 'B')
     RETURNING id INTO v_other;
-  INSERT INTO organizations (name) VALUES ('AVATAR ORG') RETURNING id INTO v_org;
+  INSERT INTO organizations (name, entity_type) VALUES ('AVATAR ORG', 'individual') RETURNING id INTO v_org;
 
   -- ===== A1 ===============================================================
   UPDATE users SET avatar_path = 'users/' || v_user || '/1700000000000.png' WHERE id = v_user;

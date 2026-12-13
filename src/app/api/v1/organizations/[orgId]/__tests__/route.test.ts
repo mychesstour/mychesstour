@@ -173,6 +173,25 @@ describe("PATCH /api/v1/organizations/[orgId]", () => {
       expect(res.status).toBe(400);
     });
 
+    it("400 for a phone number without its country code", async () => {
+      const res = await PATCH(makePatch({ phone: "012-345 6789" }), params());
+      expect(res.status).toBe(400);
+    });
+
+    it("stores the phone number in E.164", async () => {
+      await PATCH(makePatch({ phone: "+60 12-345 6789" }), params());
+      const written = (builder.update as ReturnType<typeof vi.fn>).mock
+        .calls[0][0];
+      expect(written.phone).toBe("+60123456789");
+    });
+
+    it("clears the phone number when it is blank", async () => {
+      await PATCH(makePatch({ phone: "  " }), params());
+      const written = (builder.update as ReturnType<typeof vi.fn>).mock
+        .calls[0][0];
+      expect(written.phone).toBeNull();
+    });
+
     // Changing these after approval would silently invalidate the admin's KYB
     // decision, so the shape simply has no room for them.
     it.each([

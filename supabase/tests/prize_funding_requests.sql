@@ -80,8 +80,8 @@ DECLARE
   v_auth    uuid := gen_random_uuid();
   v_viewer  uuid;
 BEGIN
-  INSERT INTO organizations (name, email, entity_type, agreement_version, agreement_accepted_at, approval_status)
-    VALUES ('PF ORG', 'pf-org@test.local', 'company', current_organizer_agreement_version(), now(), 'approved')
+  INSERT INTO organizations (name, email, entity_type, agreement_version, agreement_accepted_at, approval_status, registration_number, reviewed_at)
+    VALUES ('PF ORG', 'pf-org@test.local', 'company', current_organizer_agreement_version(), now(), 'approved', 'TEST-REG-1', now())
     RETURNING id INTO v_org;
   INSERT INTO users (auth_user_id, email, first_name, last_name)
     VALUES (v_auth, 'pf-viewer@test.local', 'V', 'T') RETURNING id INTO v_viewer;
@@ -89,23 +89,23 @@ BEGIN
   INSERT INTO tournaments (
     organization_id, name, slug, venue_name, venue_state, venue_address,
     start_date, end_date, registration_deadline,
-    format_type, rounds, pairing_system, base_minutes, increment_seconds, entry_fees, prizes, max_participants, status, published_at
+    format_type, rounds, pairing_system, base_minutes, increment_seconds, entry_fees, prizes, max_participants, status, published_at, registration_closed_at
   ) VALUES (
     v_org, 'PF PLATFORM', 'pf-platform', 'Venue', 'Selangor', 'Address',
     current_date + 30, current_date + 31, (current_date + 30)::timestamptz - interval '1 day',
     'classical', 9, 'swiss', 90, 30,
-    '{"standard": {"amount_cents": 10000}}', pg_temp.prizes('platform'), 100, 'pending_funding', now()
+    '{"standard": {"amount_cents": 10000}}', pg_temp.prizes('platform'), 100, 'pending_funding', now(), ((current_date + 30)::timestamptz - interval '1 day')
   ) RETURNING id INTO v_t;
 
   INSERT INTO tournaments (
     organization_id, name, slug, venue_name, venue_state, venue_address,
     start_date, end_date, registration_deadline,
-    format_type, rounds, pairing_system, base_minutes, increment_seconds, entry_fees, prizes, max_participants, status, published_at
+    format_type, rounds, pairing_system, base_minutes, increment_seconds, entry_fees, prizes, max_participants, status, published_at, registration_closed_at
   ) VALUES (
     v_org, 'PF ORGANIZER', 'pf-organizer', 'Venue', 'Selangor', 'Address',
     current_date + 30, current_date + 31, (current_date + 30)::timestamptz - interval '1 day',
     'classical', 9, 'swiss', 90, 30,
-    '{"standard": {"amount_cents": 10000}}', pg_temp.prizes('organizer'), 100, 'published', now()
+    '{"standard": {"amount_cents": 10000}}', pg_temp.prizes('organizer'), 100, 'published', now(), ((current_date + 30)::timestamptz - interval '1 day')
   ) RETURNING id INTO v_t0;
 
   -- ===== D1: each funder's share ==============================================

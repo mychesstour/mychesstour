@@ -2,7 +2,6 @@ import { errorText, type ErrorKey } from "@/i18n/api-locale";
 
 const RECIPIENT_PROBLEMS: Record<string, ErrorKey> = {
   organization_not_approved: "recipientNotApproved",
-  entity_type_missing: "recipientEntityTypeMissing",
   agreement_not_current: "recipientAgreementNotCurrent",
   bank_account_not_verified: "recipientBankNotVerified",
 };

@@ -38,19 +38,19 @@ DECLARE
   v_gross   integer;
 
 BEGIN
-  INSERT INTO organizations (name) VALUES ('SCHEDULE ORG') RETURNING id INTO v_org;
+  INSERT INTO organizations (name, entity_type) VALUES ('SCHEDULE ORG', 'individual') RETURNING id INTO v_org;
 
   INSERT INTO tournaments (
     organization_id, name, venue_name, venue_state, venue_address,
     start_date, end_date, registration_deadline,
-    format_type, rounds, pairing_system, base_minutes, increment_seconds, entry_fees, max_participants, status
+    format_type, rounds, pairing_system, base_minutes, increment_seconds, entry_fees, max_participants, status, slug, published_at, registration_closed_at
   ) VALUES (
     v_org, 'SCHEDULED', 'Venue', 'Selangor', 'Address',
     v_start, v_start + 1, date_trunc('second', now()) + interval '20 days',
     'classical', 9, 'swiss',
     90, 30,
     '{"standard": {"amount_cents": 10000}}',
-    100, 'published'
+    100, 'published', 't-' || gen_random_uuid(), now(), (date_trunc('second', now()) + interval '20 days')
   ) RETURNING id, timezone INTO v_t, v_tz;
 
   INSERT INTO tournaments (
@@ -145,14 +145,19 @@ BEGIN
     IF SQLERRM <> 'SCHEDULE_LOCKED: started' THEN RAISE; END IF;
   END;
 
-  UPDATE tournaments SET status = 'cancelled' WHERE id = v_draft;
+  UPDATE tournaments
+    SET status = 'cancelled', slug = 't-' || gen_random_uuid(), published_at = now(),
+        registration_closed_at = registration_deadline
+    WHERE id = v_draft;
   BEGIN
     PERFORM replace_tournament_schedule(v_draft, '[]');
     RAISE EXCEPTION 'S2 FAIL: a cancelled tournament''s schedule was written';
   EXCEPTION WHEN SQLSTATE 'P0001' THEN
     IF SQLERRM <> 'SCHEDULE_LOCKED: cancelled' THEN RAISE; END IF;
   END;
-  UPDATE tournaments SET status = 'draft' WHERE id = v_draft;
+  UPDATE tournaments
+    SET status = 'draft', slug = NULL, published_at = NULL, registration_closed_at = NULL
+    WHERE id = v_draft;
   RAISE NOTICE 'S2 PASS — items outside the dates, backwards, untitled, unreadable or too many are refused, as is a started or cancelled tournament';
 
   -- ===== S3: the payout anchor =============================================

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { validateEmail } from "@/services/auth/auth-validation";
 import { validateOrgLinks, type OrgLink } from "../_lib/org-fields";
 import { isOwnAvatarPath } from "@/lib/storage/avatar";
+import { normalizePhone } from "@/lib/contact/phone";
 import { errorText } from "@/i18n/api-locale";
 
 export interface OrgUpdate {
@@ -75,10 +76,13 @@ export function validateOrgUpdate(
   }
 
   if ("phone" in b) {
-    if (typeof b.phone === "string" && b.phone.trim().length > 20) {
-      return fail(errorText("phoneTooLong"));
+    if (typeof b.phone === "string" && b.phone.trim() !== "") {
+      const phone = normalizePhone(b.phone);
+      if (!phone) return fail(errorText("phoneInvalid"));
+      update.phone = phone;
+    } else {
+      update.phone = null;
     }
-    update.phone = typeof b.phone === "string" ? b.phone.trim() || null : null;
   }
 
   if ("past_tournament_refs" in b) {

@@ -76,8 +76,8 @@ BEGIN
 
   -- ---- L4: the same rule on organizations ---------------------------------
   BEGIN
-    INSERT INTO organizations (name, agreement_version)
-      VALUES ('LEGAL ORG L4', '2026-08-02');
+    INSERT INTO organizations (name, agreement_version, entity_type)
+      VALUES ('LEGAL ORG L4', '2026-08-02', 'individual');
     RAISE EXCEPTION 'L4 FAIL: organizations accepted an agreement_version with no timestamp';
   EXCEPTION
     WHEN check_violation THEN
@@ -85,8 +85,8 @@ BEGIN
   END;
 
   BEGIN
-    INSERT INTO organizations (name, agreement_accepted_at)
-      VALUES ('LEGAL ORG L4b', now());
+    INSERT INTO organizations (name, agreement_accepted_at, entity_type)
+      VALUES ('LEGAL ORG L4b', now(), 'individual');
     RAISE EXCEPTION 'L4 FAIL: organizations accepted an agreement_accepted_at with no version';
   EXCEPTION
     WHEN check_violation THEN
@@ -95,8 +95,8 @@ BEGIN
 
   -- ---- L5: a complete acceptance stores -----------------------------------
   INSERT INTO organizations (name, agreement_version, agreement_accepted_at,
-                             agreement_accepted_by)
-    VALUES ('LEGAL ORG', '2026-08-02', now(), v_acceptor)
+                             agreement_accepted_by, entity_type)
+    VALUES ('LEGAL ORG', '2026-08-02', now(), v_acceptor, 'individual')
     RETURNING id INTO v_org;
 
   SELECT agreement_version, agreement_accepted_at, agreement_accepted_by

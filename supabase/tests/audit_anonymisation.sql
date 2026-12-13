@@ -70,10 +70,11 @@ BEGIN
     RETURNING id INTO v_a;
   INSERT INTO player_profiles (
     user_id, date_of_birth, gender, nationality, fide_id, fide_verified_name,
-    oku_status, oku_rejection_reason
+    oku_status, oku_rejection_reason, oku_reviewed_at, oku_document_path
   ) VALUES (
     v_a, '2010-05-17', 'female', 'MY', 98765432, 'Rahmanova, Aisyah',
-    'rejected', 'Card shows a diagnosis of zzcondition'
+    'rejected', 'Card shows a diagnosis of zzcondition', now(),
+    'users/' || v_a || '/oku/card.pdf'
   );
   -- A prize bank account (#523): its audit rows are keyed by the account id,
   -- not the user id, and must be anonymised all the same.
@@ -86,7 +87,7 @@ BEGIN
     RETURNING id INTO v_b;
   INSERT INTO player_profiles (user_id, date_of_birth) VALUES (v_b, '2001-01-01');
 
-  INSERT INTO organizations (name) VALUES ('ANONYMISATION ORG') RETURNING id INTO v_org;
+  INSERT INTO organizations (name, entity_type) VALUES ('ANONYMISATION ORG', 'individual') RETURNING id INTO v_org;
   INSERT INTO tournaments (
     organization_id, name, venue_name, venue_state, venue_address,
     start_date, end_date, registration_deadline, format_type, rounds, pairing_system, base_minutes, increment_seconds,
@@ -280,8 +281,8 @@ BEGIN
   INSERT INTO users (auth_user_id, email, first_name, last_name)
     VALUES (gen_random_uuid(), 'x8-inviter@test.local', 'Ivan', 'Viter')
     RETURNING id INTO v_inviter;
-  INSERT INTO organizations (name, entity_type, agreement_version, agreement_accepted_at, approval_status)
-    VALUES ('X8 ORG', 'society', current_organizer_agreement_version(), now(), 'approved')
+  INSERT INTO organizations (name, entity_type, agreement_version, agreement_accepted_at, approval_status, registration_number, reviewed_at)
+    VALUES ('X8 ORG', 'society', current_organizer_agreement_version(), now(), 'approved', 'TEST-REG-1', now())
     RETURNING id INTO v_inv_org;
   INSERT INTO organization_memberships (organization_id, user_id, role_id)
     SELECT v_inv_org, v_inviter, id FROM roles WHERE name = 'owner' AND scope = 'organization';

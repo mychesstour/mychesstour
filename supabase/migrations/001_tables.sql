@@ -27,8 +27,8 @@ CREATE TABLE role_permissions (
 
 -- =============================================
 -- USERS
--- Core user table linked to Supabase Auth.
--- The id matches auth.users.id
+-- Core user table linked to Supabase Auth through auth_user_id (below); the
+-- id is our own and does not match auth.users.id.
 -- The password itself is managed by Supabase Auth (auth.users.encrypted_password);
 -- we never store our own copy. is_verified gates login until email is confirmed.
 -- =============================================
@@ -281,7 +281,7 @@ CREATE TABLE organizations (
   name                  varchar(255) NOT NULL,
   description           text,
   avatar_url            varchar(255),
-  links                 jsonb,  -- {"website": "https://...", "facebook": "...", "twitter": "..."}
+  links                 jsonb,  -- an array of OrgLink: [{"label": "...", "url": "https://..."}]
   email                 varchar(255),
   phone                 varchar(20),
   -- No bank columns here by design. The "Public can view approved organizations"
@@ -383,8 +383,8 @@ CREATE TABLE organization_registered_names (
 -- The CHIP Send `reference` for registering this account is id::text. It is
 -- deterministic, so a retried POST /send/bank_accounts returns the existing
 -- record instead of creating a second recipient — hence no extra column.
--- chip_bank_account_id and the move to 'verified' are written in Phase 4 (#519);
--- nothing in this phase can leave a row in any state but 'pending'.
+-- chip_bank_account_id and the move to 'verified' or 'rejected' are written by
+-- settle_bank_account_verification (#519), once CHIP Send has checked the account.
 -- =============================================
 -- name_mismatch (#374): CHIP Send verified the account, but the holder name the
 -- bank returned (bank_holder_name) doesn't match who the money is for. Not
@@ -600,7 +600,8 @@ CREATE TABLE organization_invitations (
   expires_at      timestamptz NOT NULL,
   responded_at    timestamptz,
   responded_by    uuid REFERENCES users(id) ON DELETE SET NULL,
-  -- Compared against users.email, which is stored lowercased.
+  -- Stored lowercased. users.email keeps the address as typed, so matching
+  -- goes through canonical_email() on both sides.
   CONSTRAINT chk_invitation_email_lower CHECK (email = lower(email)),
   -- Pending exactly while nobody has answered it.
   CONSTRAINT chk_invitation_responded CHECK ((status = 'pending') = (responded_at IS NULL))
@@ -618,8 +619,8 @@ CREATE TABLE organization_invitations (
 -- Only the SHA-256 of the emailed token is stored, as for organization
 -- invitations. 72-hour expiry (from creation or the last resend), single use.
 -- email is lower-cased; the helper must be signed in with an account reaching
--- the same mailbox (canonical_email). Not 'legal_guardian': that is an
--- appointed guardianship, which needs proof. One pending invitation per player
+-- the same mailbox (canonical_email). Not 'legal_guardian': that relationship
+-- is only for a minor's guardianship (basis 'minor'). One pending invitation per player
 -- and address (idx_helper_invitations_pending, 002). player_user_id is
 -- ON DELETE RESTRICT like guardianships: the evidence of who authorised whom.
 -- =============================================
