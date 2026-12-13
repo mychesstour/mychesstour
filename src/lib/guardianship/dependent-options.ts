@@ -24,5 +24,5 @@ export const ADULT_HELPER_RELATIONSHIPS: readonly GuardianshipRelationship[] = [
   "other",
 ];
 
-export const GUARDIANSHIP_BASES = ["minor", "authorised", "appointed"] as const;
+export const GUARDIANSHIP_BASES = ["minor", "authorised"] as const;
 export type GuardianshipBasis = (typeof GUARDIANSHIP_BASES)[number];

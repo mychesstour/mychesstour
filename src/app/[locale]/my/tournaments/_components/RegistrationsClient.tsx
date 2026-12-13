@@ -36,7 +36,6 @@ function StatusBadge({
     pending_payment: "bg-warning/15 text-warning border border-warning/20",
     failed_payment: "bg-danger/15 text-danger border border-danger/20",
     cancelled_payment: "bg-bg-raised text-text-muted border border-border",
-    forfeited: "bg-bg-raised text-text-muted border border-border",
     withdrawn: "bg-bg-raised text-text-muted border border-border",
   };
 

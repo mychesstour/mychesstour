@@ -21,20 +21,21 @@
 -- -----------------------------------------------------------------------------
 -- 1. Storage (migration 005): policies, objects, bucket
 -- -----------------------------------------------------------------------------
--- avatars bucket (public)
-DROP POLICY IF EXISTS "Avatars are publicly readable" ON storage.objects;
-DROP POLICY IF EXISTS "Users can manage own avatar"    ON storage.objects;
-DROP POLICY IF EXISTS "Users can delete own avatar"    ON storage.objects;
-DROP POLICY IF EXISTS "Org managers can manage org avatar" ON storage.objects;
-DROP POLICY IF EXISTS "Org managers can delete org avatar" ON storage.objects;
-
--- oku-documents bucket (private)
-DROP POLICY IF EXISTS "Players and those acting for them can upload an OKU document" ON storage.objects;
-DROP POLICY IF EXISTS "OKU documents readable by those acting for the player or admin" ON storage.objects;
-
--- organization-documents bucket (private)
-DROP POLICY IF EXISTS "Users can upload own org document"     ON storage.objects;
-DROP POLICY IF EXISTS "Org documents readable by uploader or admin" ON storage.objects;
+-- Every policy on storage.objects that names one of the app's buckets, read
+-- from the catalog: a list of names went stale each time a migration renamed
+-- or replaced a policy, and a missed one survives the teardown.
+DO $$
+DECLARE
+  p record;
+BEGIN
+  FOR p IN
+    SELECT policyname FROM pg_policies
+     WHERE schemaname = 'storage' AND tablename = 'objects'
+       AND concat_ws(' ', qual, with_check) ~ '''(avatars|oku-documents|organization-documents)'''
+  LOOP
+    EXECUTE format('DROP POLICY IF EXISTS %I ON storage.objects', p.policyname);
+  END LOOP;
+END $$;
 
 -- Uploaded files, then the buckets themselves. Dropping the policies alone left
 -- both behind: avatars, OKU documents and organization KYB documents are all

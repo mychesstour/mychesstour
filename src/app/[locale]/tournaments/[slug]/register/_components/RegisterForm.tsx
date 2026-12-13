@@ -25,7 +25,6 @@ import { useTierDescriber } from "./useTierDescriber";
 
 export type UnavailableReason =
   | "confirmed"
-  | "forfeited"
   | "withdrawn"
   | "agedOut"
   | "paidElsewhere";

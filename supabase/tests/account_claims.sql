@@ -232,7 +232,7 @@ BEGIN
     RAISE EXCEPTION 'A4 FAIL: signup created a second users row';
   END IF;
   SELECT u.id, u.auth_user_id, u.email, u.account_type, u.contact_email,
-         u.first_name, u.terms_version, u.terms_accepted_at, u.is_verified, u.verified_at,
+         u.first_name, u.terms_version, u.terms_accepted_at, u.verified_at,
          p.date_of_birth, p.nationality
     INTO v_row
     FROM users u JOIN player_profiles p ON p.user_id = u.id
@@ -240,7 +240,7 @@ BEGIN
   IF v_row.auth_user_id IS DISTINCT FROM v_auth OR v_row.account_type <> 'self'
      OR v_row.email <> 'Ada.Player@test.local' OR v_row.contact_email IS NOT NULL
      OR v_row.first_name <> 'Ada' OR v_row.terms_version <> '2026-11-24'
-     OR v_row.terms_accepted_at IS NULL OR NOT v_row.is_verified OR v_row.verified_at IS NULL
+     OR v_row.terms_accepted_at IS NULL OR v_row.verified_at IS NULL
      OR v_row.date_of_birth <> v_adult_dob
      OR v_row.nationality <> 'Malaysia' THEN
     RAISE EXCEPTION 'A4 FAIL: the record after handover is %', row_to_json(v_row);

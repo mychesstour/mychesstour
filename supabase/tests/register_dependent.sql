@@ -3,15 +3,15 @@
 --
 -- Covers:
 --   R1  a guardian registers a minor dependent: registrations.user_id is the
---       dependent, registered_by the guardian, payments.user_id the guardian;
+--       dependent, payments.user_id the guardian;
 --       the under-18 block (#711) doesn't apply to a managed participant
---   R2  a player registering themselves leaves registered_by NULL
+--   R2  a player registering themselves pays for themselves
 --   R3  someone with no guardianship of the participant is refused with
 --       NOT_GUARDIAN (42501), and nothing is written
 --   R4  a revoked guardianship no longer counts
---   R5  start_new_payment_attempt rewrites registered_by on every attempt:
---       the helper's retry records the helper, the player's own retry clears
---       it, and a stranger's retry is refused without touching the row
+--   R5  start_new_payment_attempt records each attempt's payer: the helper's
+--       retry records the helper, the player's own retry the player, and a
+--       stranger's retry is refused without touching the row
 --   R6  once a guardian's checkout is pending, revoking the guardianship is
 --       refused (the other half of the lock order with revoke_dependent)
 --   R7  clients can't call assert_payer_acts_for
@@ -91,26 +91,25 @@ BEGIN
   v_reg := (v_res->>'registration_id')::uuid;
   v_pay := (v_res->>'payment_id')::uuid;
 
-  SELECT r.user_id, r.registered_by, p.user_id AS payer
+  SELECT r.user_id, p.user_id AS payer
     INTO v_row
     FROM registrations r JOIN payments p ON p.id = r.current_payment_id
     WHERE r.id = v_reg;
   IF v_row.user_id IS DISTINCT FROM v_child
-     OR v_row.registered_by IS DISTINCT FROM v_guardian
      OR v_row.payer IS DISTINCT FROM v_guardian
      OR (SELECT id FROM payments WHERE id = v_pay) IS NULL THEN
     RAISE EXCEPTION 'R1 FAIL: registration/payment rows are %', row_to_json(v_row);
   END IF;
-  RAISE NOTICE 'R1 PASS — dependent on the registration, guardian as registered_by and payer';
+  RAISE NOTICE 'R1 PASS — dependent on the registration, guardian as payer';
 
   -- ===== R2 ===============================================================
   v_res := create_registration_with_payment(v_stranger, v_tournament, 'standard', 4000);
-  SELECT registered_by INTO v_row FROM registrations
-    WHERE id = (v_res->>'registration_id')::uuid;
-  IF v_row.registered_by IS NOT NULL THEN
-    RAISE EXCEPTION 'R2 FAIL: a self registration has registered_by %', v_row.registered_by;
+  SELECT user_id AS payer INTO v_row FROM payments
+    WHERE id = (v_res->>'payment_id')::uuid;
+  IF v_row.payer IS DISTINCT FROM v_stranger THEN
+    RAISE EXCEPTION 'R2 FAIL: a self registration was paid by %', v_row.payer;
   END IF;
-  RAISE NOTICE 'R2 PASS — a player registering themselves leaves registered_by NULL';
+  RAISE NOTICE 'R2 PASS — a player registering themselves pays for themselves';
 
   -- ===== R3 ===============================================================
   SELECT count(*) INTO v_count FROM registrations WHERE user_id = v_adult;
@@ -145,19 +144,19 @@ BEGIN
   PERFORM settle_registration_payment((v_res->>'payment_id')::uuid, false, NULL);
 
   v_res := start_new_payment_attempt(v_reg, 'standard', 4000, p_payer_user_id => v_helper);
-  SELECT r.registered_by, p.user_id AS payer INTO v_row
+  SELECT p.user_id AS payer INTO v_row
     FROM registrations r JOIN payments p ON p.id = r.current_payment_id
     WHERE r.id = v_reg;
-  IF v_row.registered_by IS DISTINCT FROM v_helper OR v_row.payer IS DISTINCT FROM v_helper THEN
+  IF v_row.payer IS DISTINCT FROM v_helper THEN
     RAISE EXCEPTION 'R5 FAIL: after the helper''s retry the row is %', row_to_json(v_row);
   END IF;
 
   PERFORM settle_registration_payment((v_res->>'payment_id')::uuid, false, NULL);
   v_res := start_new_payment_attempt(v_reg, 'standard', 4000, p_payer_user_id => v_adult);
-  SELECT r.registered_by, p.user_id AS payer INTO v_row
+  SELECT p.user_id AS payer INTO v_row
     FROM registrations r JOIN payments p ON p.id = r.current_payment_id
     WHERE r.id = v_reg;
-  IF v_row.registered_by IS NOT NULL OR v_row.payer IS DISTINCT FROM v_adult THEN
+  IF v_row.payer IS DISTINCT FROM v_adult THEN
     RAISE EXCEPTION 'R5 FAIL: after the player''s own retry the row is %', row_to_json(v_row);
   END IF;
 
@@ -172,7 +171,7 @@ BEGIN
   IF (SELECT current_payment_id::text FROM registrations WHERE id = v_reg) IS DISTINCT FROM v_state THEN
     RAISE EXCEPTION 'R5 FAIL: a refused attempt changed the registration';
   END IF;
-  RAISE NOTICE 'R5 PASS — registered_by follows each attempt''s payer';
+  RAISE NOTICE 'R5 PASS — each attempt records its own payer';
 
   -- ===== R6 ===============================================================
   BEGIN

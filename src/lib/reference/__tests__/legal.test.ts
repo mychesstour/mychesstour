@@ -365,7 +365,7 @@ describe("sensitive data consent statements", () => {
 
 describe("consent recorded on a player's behalf (#717)", () => {
   const cases = (["health", "financial"] as const).flatMap((category) =>
-    (["minor", "authorised", "appointed"] as const).map(
+    (["minor", "authorised"] as const).map(
       (basis) => [category, basis] as const,
     ),
   );

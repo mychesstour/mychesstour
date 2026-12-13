@@ -73,7 +73,7 @@ async function handlePost(request: NextRequest) {
 
   const { data: user, error: dbError } = await supabaseAdmin
     .from("users")
-    .select("id, is_verified")
+    .select("id, verified_at")
     .eq("email", normalized)
     .maybeSingle();
 
@@ -97,7 +97,7 @@ async function handlePost(request: NextRequest) {
   // Only actually send for an existing, unverified account. Missing and
   // already-verified accounts fall through to the same generic response so
   // neither case is distinguishable from a successful resend.
-  if (!user || user.is_verified) {
+  if (!user || user.verified_at) {
     return genericOk();
   }
 

@@ -342,11 +342,10 @@ BEGIN
   );
 
   -- Mark verified so the account is immediately login-ready.
-  INSERT INTO public.users (id, auth_user_id, email, first_name, last_name, is_verified, verified_at)
-  VALUES (v_admin_id, v_admin_id, 'review@chip.com', 'CHIP', 'Review', true, now())
+  INSERT INTO public.users (id, auth_user_id, email, first_name, last_name, verified_at)
+  VALUES (v_admin_id, v_admin_id, 'review@chip.com', 'CHIP', 'Review', now())
   ON CONFLICT (id) DO UPDATE SET
     auth_user_id = EXCLUDED.auth_user_id,
-    is_verified = true,
     verified_at = now();
 
   INSERT INTO public.user_global_roles (user_id, role_id)
@@ -400,13 +399,12 @@ BEGIN
       'email', now(), now(), now()
     );
 
-    -- The trigger already created the row (is_verified=false); mark seed
+    -- The trigger already created the row (verified_at NULL); mark seed
     -- accounts verified so they're immediately login-ready.
-    INSERT INTO public.users (id, auth_user_id, email, first_name, last_name, is_verified, verified_at)
-    VALUES (new_user_id, new_user_id, org_emails[i], org_first[i], org_last[i], true, now())
+    INSERT INTO public.users (id, auth_user_id, email, first_name, last_name, verified_at)
+    VALUES (new_user_id, new_user_id, org_emails[i], org_first[i], org_last[i], now())
     ON CONFLICT (id) DO UPDATE SET
       auth_user_id = EXCLUDED.auth_user_id,
-      is_verified = true,
       verified_at = now();
 
     -- Adult organizers: a date of birth, as signup now asks for one.
@@ -572,11 +570,10 @@ BEGIN
     );
 
     -- Mark seed accounts verified so they're immediately login-ready.
-    INSERT INTO public.users (id, auth_user_id, email, first_name, last_name, is_verified, verified_at)
-    VALUES (new_user_id, new_user_id, p_email, p_first, p_last, true, now())
+    INSERT INTO public.users (id, auth_user_id, email, first_name, last_name, verified_at)
+    VALUES (new_user_id, new_user_id, p_email, p_first, p_last, now())
     ON CONFLICT (id) DO UPDATE SET
       auth_user_id = EXCLUDED.auth_user_id,
-      is_verified = true,
       verified_at = now();
 
     player_user_ids := array_append(player_user_ids, new_user_id);
@@ -934,7 +931,7 @@ BEGIN
   --     ledger) and points at it through registrations.current_payment_id;
   --   * the payer is kept apart from the participant (#708): a junior's
   --     registration is the junior's (registrations.user_id), made and paid
-  --     for by their parent (registered_by, payments.user_id);
+  --     for by their parent (checkout_attempts.payer_user_id, payments.user_id);
   --   * amounts come from compute_registration_amounts on the tournament's own
   --     fee for the tier, at its commission rate;
   --   * end states only, because a pending_payment row older than the 10-minute
@@ -1052,15 +1049,13 @@ BEGIN
 
       INSERT INTO public.registrations (
         user_id, tournament_id, fee_tier, status,
-        registered_at, confirmed_at, cancelled_at, cancellation_reason,
-        registered_by
+        registered_at, confirmed_at, cancelled_at, cancellation_reason
       ) VALUES (
         player_user_ids[i], v_t.id, v_tier, reg_status::registration_status,
         v_reg_at,
         CASE WHEN reg_status = 'confirmed' THEN v_settled_at END,
         CASE WHEN reg_status = 'cancelled_payment' THEN v_reg_at + interval '10 minutes' END,
-        CASE WHEN reg_status = 'cancelled_payment' THEN 'payment_expired' END,
-        NULLIF(payer_user_ids[i], player_user_ids[i])
+        CASE WHEN reg_status = 'cancelled_payment' THEN 'payment_expired' END
       ) RETURNING id INTO new_reg_id;
 
       -- One checkout attempt per registration (#506): the CHIP purchase, its

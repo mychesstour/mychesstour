@@ -219,7 +219,7 @@ export function currentConsent(
   return SENSITIVE_DATA_CONSENT_HISTORY[category][0];
 }
 
-export type ConsentBasis = "minor" | "authorised" | "appointed";
+export type ConsentBasis = "minor" | "authorised";
 
 export const ON_BEHALF_CONSENT_HISTORY: Readonly<
   Record<
@@ -246,15 +246,6 @@ export const ON_BEHALF_CONSENT_HISTORY: Readonly<
         },
       },
     ],
-    appointed: [
-      {
-        version: "2026-11-24",
-        statement: {
-          en: "As this player's legally appointed guardian, I consent on their behalf to MY Chess Tour processing their OKU card and disability status to verify them for OKU fee tiers, categories and special prizes. Only platform reviewers see the card. Organisers of tournaments they enter see only that they are verified OKU. I can withdraw this consent at any time, which deletes the card and removes their OKU verification.",
-          ms: "Sebagai penjaga pemain ini yang dilantik di sisi undang-undang, saya bersetuju bagi pihaknya MY Chess Tour memproses kad OKU dan status kurang upayanya untuk mengesahkannya bagi kadar yuran, kategori dan hadiah khas OKU. Hanya penyemak platform yang melihat kad itu. Penganjur kejohanan yang disertainya hanya melihat bahawa dia OKU yang disahkan. Saya boleh menarik balik persetujuan ini pada bila-bila masa, yang akan memadamkan kad itu dan membatalkan pengesahan OKUnya.",
-        },
-      },
-    ],
   },
   financial: {
     minor: [
@@ -272,15 +263,6 @@ export const ON_BEHALF_CONSENT_HISTORY: Readonly<
         statement: {
           en: "This player has agreed to MY Chess Tour storing their bank name, account holder name and account number to pay them prizes, and sharing them with CHIP, its payment processor, to verify the account and make the transfer, and has asked me to record that for them. Organisers never see them. They can withdraw this consent at any time, themselves or through me, by removing the bank details, which deletes them. For an account a prize was sent to, only the bank, account holder name and last 4 digits are kept, for 7 years, as the law requires.",
           ms: "Pemain ini telah bersetuju MY Chess Tour menyimpan nama bank, nama pemegang akaun dan nombor akaunnya untuk membayar hadiah kepadanya, dan berkongsinya dengan CHIP, pemproses pembayarannya, untuk mengesahkan akaun dan membuat pindahan, dan telah meminta saya merekodkannya bagi pihaknya. Penganjur tidak sekali-kali melihatnya. Dia boleh menarik balik persetujuan ini pada bila-bila masa, sendiri atau melalui saya, dengan membuang butiran bank itu, yang akan memadamkannya. Bagi akaun yang pernah menerima hadiah, hanya nama bank, nama pemegang akaun dan 4 digit terakhir disimpan, selama 7 tahun, seperti yang dikehendaki oleh undang-undang.",
-        },
-      },
-    ],
-    appointed: [
-      {
-        version: "2026-11-24",
-        statement: {
-          en: "As this player's legally appointed guardian, I consent on their behalf to MY Chess Tour storing their bank name, account holder name and account number to pay them prizes, and sharing them with CHIP, its payment processor, to verify the account and make the transfer. Organisers never see them. I can withdraw this consent at any time by removing the bank details, which deletes them. For an account a prize was sent to, only the bank, account holder name and last 4 digits are kept, for 7 years, as the law requires.",
-          ms: "Sebagai penjaga pemain ini yang dilantik di sisi undang-undang, saya bersetuju bagi pihaknya MY Chess Tour menyimpan nama bank, nama pemegang akaun dan nombor akaunnya untuk membayar hadiah kepadanya, dan berkongsinya dengan CHIP, pemproses pembayarannya, untuk mengesahkan akaun dan membuat pindahan. Penganjur tidak sekali-kali melihatnya. Saya boleh menarik balik persetujuan ini pada bila-bila masa dengan membuang butiran bank itu, yang akan memadamkannya. Bagi akaun yang pernah menerima hadiah, hanya nama bank, nama pemegang akaun dan 4 digit terakhir disimpan, selama 7 tahun, seperti yang dikehendaki oleh undang-undang.",
         },
       },
     ],

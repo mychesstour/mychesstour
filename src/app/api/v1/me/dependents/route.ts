@@ -169,21 +169,6 @@ function parseCreateBody(
     contact_email,
   };
 
-  if (input.basis === "appointed") {
-    return {
-      ok: false,
-      response: NextResponse.json(
-        {
-          error: {
-            code: "BASIS_NOT_SUPPORTED",
-            message: errorText("appointedGuardianshipUnavailable"),
-          },
-        },
-        { status: 422 },
-      ),
-    };
-  }
-
   const isMinor = isUnderAdultAge(input.date_of_birth);
   if ((input.basis === "minor") !== isMinor) {
     return {

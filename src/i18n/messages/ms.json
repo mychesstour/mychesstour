@@ -495,7 +495,6 @@
     "you": "Anda",
     "unavailable": {
       "confirmed": "sudah berdaftar",
-      "forfeited": "tidak boleh mendaftar semula",
       "withdrawn": "telah mengambil bayaran balik selepas perubahan tarikh",
       "agedOut": "sudah 18 tahun, mendaftar sendiri",
       "paidElsewhere": "orang lain sedang membayar untuk mereka"
@@ -791,7 +790,6 @@
       "pending_payment": "Menunggu Pembayaran",
       "failed_payment": "Pembayaran Gagal",
       "cancelled_payment": "Dibatalkan",
-      "forfeited": "Dilucutkan",
       "tournamentCancelled": "Kejohanan Dibatalkan",
       "withdrawn": "Menarik Diri"
     },
@@ -2011,7 +2009,6 @@
     "invitationClosed": "Jemputan ini tidak lagi terbuka",
     "alreadyMember": "Pengguna sudah menjadi ahli organisasi ini",
     "orgNotAcceptingMembers": "Organisasi ini tidak menerima ahli buat masa ini",
-    "appointedGuardianshipUnavailable": "Penjagaan yang dilantik belum tersedia. Hubungi sokongan.",
     "minorNeedsParent": "Hanya ibu bapa atau penjaga sah boleh menambah tanggungan di bawah 18 tahun",
     "contactEmailAdultOnly": "Hanya tanggungan berumur 18 tahun ke atas boleh mempunyai e-mel hubungan",
     "bankConsentForPlayer": "Rekodkan persetujuan pemain untuk menyimpan butiran bank mereka sebelum menyimpannya",

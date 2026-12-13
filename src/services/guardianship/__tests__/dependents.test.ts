@@ -142,7 +142,6 @@ describe("dependentErrorResponse", () => {
     ["GUARDIAN_HAS_HELPER: x", 409],
     ["GUARDIAN_NOT_ELIGIBLE: x", 403],
     ["BASIS_AGE_MISMATCH: x", 422],
-    ["BASIS_NOT_SUPPORTED: x", 422],
     ["INVALID_DEPENDENT: x", 400],
   ])("maps %s to %i", (message, status) => {
     expect(dependentErrorResponse({ message }, "testing").status).toBe(status);

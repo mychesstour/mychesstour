@@ -9,7 +9,6 @@ export type RegistrationStatus =
   | "failed_payment"
   | "cancelled_payment"
   | "confirmed"
-  | "forfeited"
   | "withdrawn";
 
 export interface PlayerRegistration {

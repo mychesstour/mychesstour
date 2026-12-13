@@ -245,12 +245,13 @@ policies in `005_bucket_policies.sql`.
 #### Why `users` has no UPDATE policy
 
 `users` was the first table locked down. It used to have a blanket
-`USING (app_user_id() = id)` UPDATE policy with no column restriction. Postgres reuses an UPDATE policy's `USING` as its `WITH CHECK` when
-none is given, and `app_user_id()` is `STABLE` (resolved against the pre-update
-snapshot), so that check only ever pinned `id`. Every other column was writable
+`USING (app_user_id() = id)` UPDATE policy with no column restriction. Postgres
+reuses an UPDATE policy's `USING` as its `WITH CHECK` when none is given, and
+`app_user_id()` is `STABLE` (resolved against the pre-update snapshot), so that
+check only ever pinned `id`. Every other column was writable
 through PostgREST by anyone holding that user's JWT — including `auth_user_id`
 (null it and the account is orphaned; app_user_id() returns NULL forever) and
-`is_verified` (self-verify, skipping the emailed code).
+the verification flag (self-verify, skipping the emailed code).
 
 `guard_users_identity_columns` (003) is the backstop: a BEFORE UPDATE trigger
 rejecting changes to `id` or `auth_user_id` whenever `auth.uid()` is non-NULL,

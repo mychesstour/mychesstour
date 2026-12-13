@@ -79,7 +79,9 @@ beforeEach(() => {
   vi.clearAllMocks();
   // Default: account not locked, user is verified
   mocks.getLoginLock.mockResolvedValue(0);
-  mocks.maybeSingle.mockResolvedValue({ data: { is_verified: true } });
+  mocks.maybeSingle.mockResolvedValue({
+    data: { verified_at: "2026-11-01T00:00:00Z" },
+  });
   mocks.createClient.mockResolvedValue({
     auth: {
       signInWithPassword: mocks.signInWithPassword,
@@ -208,7 +210,7 @@ describe("login action", () => {
       error: null,
     });
     mocks.maybeSingle.mockResolvedValue({
-      data: { is_verified: false, locale: "ms" },
+      data: { verified_at: null, locale: "ms" },
     });
 
     const fd = makeFormData(VALID);
@@ -236,7 +238,7 @@ describe("login action", () => {
       data: { user: { id: "abc-123" }, session: {} },
       error: null,
     });
-    mocks.maybeSingle.mockResolvedValue({ data: { is_verified: false } });
+    mocks.maybeSingle.mockResolvedValue({ data: { verified_at: null } });
 
     await login(INITIAL_LOGIN_STATE, makeFormData(VALID));
 
@@ -250,7 +252,7 @@ describe("login action", () => {
       data: { user: { id: "abc-123" }, session: {} },
       error: null,
     });
-    mocks.maybeSingle.mockResolvedValue({ data: { is_verified: false } });
+    mocks.maybeSingle.mockResolvedValue({ data: { verified_at: null } });
     mocks.sendSignupVerificationCode.mockRejectedValue(new Error("email down"));
 
     const result = await login(INITIAL_LOGIN_STATE, makeFormData(VALID));
@@ -280,7 +282,7 @@ describe("login action", () => {
       error: null,
     });
     mocks.maybeSingle.mockResolvedValue({
-      data: { is_verified: true, locale: "ms" },
+      data: { verified_at: "2026-11-01T00:00:00Z", locale: "ms" },
     });
 
     await login(

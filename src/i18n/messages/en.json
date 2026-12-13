@@ -495,7 +495,6 @@
     "you": "You",
     "unavailable": {
       "confirmed": "already registered",
-      "forfeited": "can't re-register",
       "withdrawn": "took a refund after the date change",
       "agedOut": "turned 18, registers themselves",
       "paidElsewhere": "someone else is paying for them"
@@ -791,7 +790,6 @@
       "pending_payment": "Pending Payment",
       "failed_payment": "Payment Failed",
       "cancelled_payment": "Cancelled",
-      "forfeited": "Forfeited",
       "tournamentCancelled": "Tournament Cancelled",
       "withdrawn": "Withdrawn"
     },
@@ -2011,7 +2009,6 @@
     "invitationClosed": "This invitation is no longer open",
     "alreadyMember": "User is already a member of this organization",
     "orgNotAcceptingMembers": "This organization isn't accepting members right now",
-    "appointedGuardianshipUnavailable": "Appointed guardianships aren't available yet. Contact support.",
     "minorNeedsParent": "Only a parent or legal guardian can add a dependent under 18",
     "contactEmailAdultOnly": "Only a dependent aged 18 or over can have a contact email",
     "bankConsentForPlayer": "Record the player's consent to storing their bank details before saving them",
