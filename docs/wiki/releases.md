@@ -94,7 +94,7 @@ GitHub sends a `ping` when the webhook is created; its Recent Deliveries tab sho
 3. **Publish** the release.
 4. **Wait for the staging redeploy.** The deploy from step 1 was built before the tag existed, so until staging is rebuilt the footer still shows the previous release plus the commit, and the new release stays hidden. Publishing the release starts that rebuild on its own ([below](#redeploying-staging-on-release)); it shows in the Actions tab as a **Deploy on release** run.
 5. On `staging.mychesstour.com`, check that the footer shows the new tag, that `/changelogs` lists it with your notes, and that the "What's new" dialog appears (set `mct:lastSeenVersion` to the previous version first).
-6. To ship it to production, edit the release and untick **Set as a pre-release** ([Promoting to production](#promoting-to-production)).
+6. To ship it to production, merge the release into `master`, wait for the production migration, then edit the release and untick **Set as a pre-release** ([Promoting to production](#promoting-to-production)).
 
 To fix the notes later, edit the release on GitHub. Both sites pick up the change through the webhook, without a deploy.
 
@@ -106,16 +106,16 @@ A release event runs the workflow file in the tagged commit, so this works for a
 
 ### Promoting to production
 
-Production runs tagged releases only (#821). A **full release** deploys its tag to the production Worker; a pre-release never does. So test a release on staging as a pre-release, then promote it by editing the release and unticking **Set as a pre-release** (or publish a full release straight away). Either fires GitHub's `released` event, and the **Deploy on release** workflow then:
+Production runs tagged releases only (#821), and its database is migrated from `master` (#632). A **full release** deploys its tag to the production Worker; a pre-release never does. So test a release on staging as a pre-release, then promote it in two steps:
 
-1. **Migrates production's database** (`migrate-production` job): `supabase db push --include-all` with the tag's `supabase/migrations`, as staging's workflow does ([database-migrations.md](database-migrations.md#production)).
-2. **Deploys the tag** to the production Worker (`production` job), built from the tag itself rather than a branch head, so the footer shows exactly that release and `/changelogs` lists it straight away.
+1. **Merge the release into `master`.** Open a pull request into `master` from a branch at the release's tag (`git push origin <tag>:refs/heads/release/<tag>`), not from `staging`, whose head may hold later work. `master` only takes squash merges. If the release adds migrations, the merge starts **Production database migrations**, which applies them ([database-migrations.md](database-migrations.md#production)). Wait for it to succeed. If it fails, stop here: production keeps the previous release, and the fix goes into a new release.
+2. **Promote the release** by editing it and unticking **Set as a pre-release** (or publish a full release straight away). Either fires GitHub's `released` event, and **Deploy on release** deploys the tag to the production Worker (`production` job), built from the tag itself rather than a branch head, so the footer shows exactly that release and `/changelogs` lists it straight away.
 
-If the migration fails, the deploy is skipped and production keeps the previous release. Fix the migration in a new release; the failed file was never recorded, so it may still be edited.
+The deploy doesn't check the migration, so promoting before step 1 has finished runs the new code on the old schema.
 
-**Rolling back or redeploying.** Actions → **Deploy on release** → **Run workflow**, with **Use workflow from** set to the release's tag (under **Tags**). It deploys that tag to production and skips the migration, so the schema stays at the newest release's, which is fine as long as migrations only add things ([Ordering against the deploy](database-migrations.md#ordering-against-the-deploy)). Only tags cut after #821 can be picked: older ones don't have the production job.
+**Rolling back or redeploying.** Actions → **Deploy on release** → **Run workflow**, with **Use workflow from** set to the release's tag (under **Tags**). It deploys that tag to production and never migrates, so the schema stays at the newest release's, which is fine as long as migrations only add things ([Ordering against the deploy](database-migrations.md#ordering-against-the-deploy)). Only tags cut after #821 can be picked: older ones don't have the production job.
 
-**`master` is a record.** After promoting, merge `staging` into `master` with a **merge** (not a squash or a rebase), so `master` keeps the released history. Merging deploys nothing: production only ever runs release tags. `master` still holds a temporary `production-worker-deploy.yml` from before #821, which runs only when that file itself changes on `master`.
+**`master` holds what was released.** Merging into it deploys nothing, because production only ever runs release tags; it only migrates production's database. `master` still holds a temporary `production-worker-deploy.yml` from before #821, which runs only when that file itself changes on `master`.
 
 ## Deploying the Cloudflare Workers
 
@@ -124,7 +124,7 @@ Staging and production run on Cloudflare Workers (#795, #800, [ADR 0030](../adr/
 | Target | Worker | Deploys | Workflow |
 | -- | -- | -- | -- |
 | Staging | `staging` | every push to `staging`, and every published release (built from `staging`'s head) | `workers-deploy.yml`, `release-deploy.yml` |
-| Production | `production` | every full release, after migrating production's database (built from the release's tag) | `release-deploy.yml` |
+| Production | `production` | every full release (built from the release's tag); its database is migrated earlier, when the release is merged into `master` | `release-deploy.yml` |
 | PR previews | a Worker Preview `pr-<number>` of the staging Worker | every push to a pull request against `staging` from a branch of this repository; deleted when the PR closes | `workers-deploy.yml` |
 
 All three call `.github/workflows/worker-deploy.yml`, which builds with `vite build --mode <mode>` and then deploys that build with `cf deploy --prebuilt` (`cf previews deploy` for a preview).
@@ -187,9 +187,9 @@ The form writes the `waitlist` table with the service role. The table exists onl
 
 **GitHub** (Settings → Environments, and Settings → Secrets and variables → Actions)
 
-5. **Environments.** `staging` already exists (it holds the migration secret). Add **Deployment branches and tags → tag `v*`** to it, because a release event runs on its tag, and without the rule the release's Worker deploy is refused. Create `production` (branch `master` and tag `v*`: a full release deploys from its tag, and `master` only for the temporary `production-worker-deploy.yml` there) and `preview` (no restriction: pull request runs use `refs/pull/...`).
+5. **Environments.** `staging` already exists (it holds the migration secret). Add **Deployment branches and tags → tag `v*`** to it, because a release event runs on its tag, and without the rule the release's Worker deploy is refused. Create `production` (branch `master` and tag `v*`: a full release deploys from its tag, and `master` runs the production migrations and the temporary `production-worker-deploy.yml` there) and `preview` (no restriction: pull request runs use `refs/pull/...`).
 6. **Variables of each environment:** `NEXT_PUBLIC_SITE_URL` (staging and production only: `https://staging.mychesstour.com` and `https://www.mychesstour.com`), `NEXT_PUBLIC_ENVIRONMENT` (`staging` for staging and preview, `production`), `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLIC_KEY`, `NEXT_PUBLIC_SENTRY_DSN`, `NEXT_PUBLIC_SENTRY_ENVIRONMENT`, `NEXT_PUBLIC_POSTHOG_KEY`, `NEXT_PUBLIC_POSTHOG_HOST`. `preview` gets staging's values. Paste them without quotes.
-   Add the secret `PRODUCTION_DATABASE_URL` to `production`, for the release's migrations ([database-migrations.md](database-migrations.md#setup-admin-once)).
+   Add the secret `PRODUCTION_DATABASE_URL` to `production`, for the production migrations, once production's first push is done ([database-migrations.md](database-migrations.md#setup-admin-once)).
 7. **Repository secrets and variables for source maps** ([error-monitoring.md](error-monitoring.md)): secret `SENTRY_AUTH_TOKEN`, variables `SENTRY_ORG` and `SENTRY_PROJECT`. Without the token, builds still deploy, with minified stack traces.
 8. **Supabase redirect URLs.** Add each Worker's URL, and `https://*-staging.<subdomain>.workers.dev/**` to the staging project, so sign-in links work there.
 9. **Turn the targets on** with the repository variable `WORKERS_DEPLOY_TARGETS`, a comma-separated list such as `staging,preview`. A target that isn't listed is skipped, so the jobs stay quiet until their secrets exist, and a target can be paused by removing it.
