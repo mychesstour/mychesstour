@@ -479,14 +479,14 @@ isOneToOne: false
                   ]
                 },"payments": {
                   Row: {
-                    "chargeback_id": string | null,"checkout_attempt_id": string | null,"created_at": string,"currency": string,"fee_tier": Database["public"]['Enums']["registration_fee_tier"] | null,"gross_amount_cents": number,"id": string,"net_amount_cents": number,"organization_id": string,"paid_at": string | null,"payment_method": string | null,"platform_fee_cents": number,"registration_id": string | null,"status": Database["public"]['Enums']["payment_status"],"tournament_id": string,"type": Database["public"]['Enums']["payment_type"],"user_id": string | null
+                    "chargeback_id": string | null,"checkout_attempt_id": string | null,"created_at": string,"currency": string,"fee_tier": Database["public"]['Enums']["registration_fee_tier"] | null,"gross_amount_cents": number,"id": string,"manual_reference": string | null,"net_amount_cents": number,"organization_id": string,"paid_at": string | null,"payment_method": string | null,"platform_fee_cents": number,"registration_id": string | null,"status": Database["public"]['Enums']["payment_status"],"tournament_id": string,"type": Database["public"]['Enums']["payment_type"],"user_id": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "chargeback_id"?: string | null,"checkout_attempt_id"?: string | null,"created_at"?: string,"currency"?: string,"fee_tier"?: Database["public"]['Enums']["registration_fee_tier"] | null,"gross_amount_cents": number,"id"?: string,"net_amount_cents": number,"organization_id": string,"paid_at"?: string | null,"payment_method"?: string | null,"platform_fee_cents"?: number,"registration_id"?: string | null,"status"?: Database["public"]['Enums']["payment_status"],"tournament_id": string,"type": Database["public"]['Enums']["payment_type"],"user_id"?: string | null
+                    "chargeback_id"?: string | null,"checkout_attempt_id"?: string | null,"created_at"?: string,"currency"?: string,"fee_tier"?: Database["public"]['Enums']["registration_fee_tier"] | null,"gross_amount_cents": number,"id"?: string,"manual_reference"?: string | null,"net_amount_cents": number,"organization_id": string,"paid_at"?: string | null,"payment_method"?: string | null,"platform_fee_cents"?: number,"registration_id"?: string | null,"status"?: Database["public"]['Enums']["payment_status"],"tournament_id": string,"type": Database["public"]['Enums']["payment_type"],"user_id"?: string | null
                   }
                   Update: {
-                    "chargeback_id"?: string | null,"checkout_attempt_id"?: string | null,"created_at"?: string,"currency"?: string,"fee_tier"?: Database["public"]['Enums']["registration_fee_tier"] | null,"gross_amount_cents"?: number,"id"?: string,"net_amount_cents"?: number,"organization_id"?: string,"paid_at"?: string | null,"payment_method"?: string | null,"platform_fee_cents"?: number,"registration_id"?: string | null,"status"?: Database["public"]['Enums']["payment_status"],"tournament_id"?: string,"type"?: Database["public"]['Enums']["payment_type"],"user_id"?: string | null
+                    "chargeback_id"?: string | null,"checkout_attempt_id"?: string | null,"created_at"?: string,"currency"?: string,"fee_tier"?: Database["public"]['Enums']["registration_fee_tier"] | null,"gross_amount_cents"?: number,"id"?: string,"manual_reference"?: string | null,"net_amount_cents"?: number,"organization_id"?: string,"paid_at"?: string | null,"payment_method"?: string | null,"platform_fee_cents"?: number,"registration_id"?: string | null,"status"?: Database["public"]['Enums']["payment_status"],"tournament_id"?: string,"type"?: Database["public"]['Enums']["payment_type"],"user_id"?: string | null
                   }
                   Relationships: [
                     {
@@ -1200,7 +1200,7 @@ isOneToOne: false
           Views: {
             "tournament_payout_summary": {
                   Row: {
-                    "effective_platform_fee_cents": number | null,"net_collected_cents": number | null,"net_payout_cents": number | null,"net_revenue_cents": number | null,"organization_id": string,"prize_pool_balance_cents": number | null,"total_charged_back_cents": number | null,"total_payouts_cents": number | null,"total_prize_charged_back_cents": number | null,"total_prize_funding_cents": number | null,"total_prize_returned_cents": number | null,"total_prizes_cents": number | null,"total_refunded_cents": number | null,"total_registration_cents": number | null,"tournament_id": string
+                    "effective_platform_fee_cents": number | null,"net_collected_cents": number | null,"net_payout_cents": number | null,"net_revenue_cents": number | null,"organization_id": string,"prize_pool_balance_cents": number | null,"total_adjustment_cents": number | null,"total_charged_back_cents": number | null,"total_payouts_cents": number | null,"total_prize_charged_back_cents": number | null,"total_prize_funding_cents": number | null,"total_prize_returned_cents": number | null,"total_prizes_cents": number | null,"total_refunded_cents": number | null,"total_registration_cents": number | null,"tournament_id": string
                   }
                   ComputedFields: never
                   Relationships: [
@@ -1604,6 +1604,9 @@ isOneToOne: false
                            },
 "record_out_of_band_refund":
 { Args: { "p_amount_cents": number,"p_chip_purchase_id": string,"p_chip_refund_id": string,"p_payment_method"?: string }; Returns: Json
+                           },
+"record_payout_adjustment":
+{ Args: { "p_admin_id": string,"p_amount_cents": number,"p_reference": string,"p_tournament_id": string }; Returns: Json
                            },
 "record_sensitive_data_consent":
 { Args: { "p_category": Database["public"]['Enums']["sensitive_data_category"],"p_granted": boolean,"p_recorded_by"?: string,"p_user_id": string,"p_version"?: string }; Returns: boolean

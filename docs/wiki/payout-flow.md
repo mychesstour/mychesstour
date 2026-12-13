@@ -115,7 +115,26 @@ What `early_payout_problem` refuses, in order: tournament cancelled or not publi
 
 ## Cancellation after a payout
 
-Cancelling refunds every confirmed player their full **gross** from the Collect balance, but money already sent to the organizer has left through CHIP Send and there is no automated claw-back. So `review_tournament_cancellation` refuses approval (`CANCELLATION_BLOCKED_BY_PAYOUT`, a 409 that names the shortfall) once an organizer payout has been **paid**, or while one is **being sent** (claimed or out with CHIP). A payout approved but not yet claimed doesn't block it: its claim refuses, and `executePayout` fails it on the cancelled tournament. Recovering the money is a manual `payment_type='adjustment'` row and an ops process; then the cancellation can be approved.
+Cancelling refunds every confirmed player their full **gross** from the Collect balance, but money already sent to the organizer has left through CHIP Send and there is no automated claw-back. So `review_tournament_cancellation` refuses approval (`CANCELLATION_BLOCKED_BY_PAYOUT`, a 409 that names the shortfall) once an organizer payout has been **paid**, or while one is **being sent** (claimed or out with CHIP). A payout approved but not yet claimed doesn't block it: its claim refuses, and `executePayout` fails it on the cancelled tournament. The shortfall is what the refunds need beyond what the platform still holds: gross collected, less refunds, chargebacks and paid payouts, plus anything the organizer has paid back. Approval goes through once that reaches zero.
+
+### Recording a repayment (#991)
+
+When an organizer pays money back (a payout returned so a cancellation's refunds can go out, or a chargeback shortfall), book it as an **adjustment**: a paid `payments` row with `type='adjustment'`, gross = net, no platform fee, no registration, and the bank or transfer reference in `manual_reference`. `tournament_payout_summary.total_adjustment_cents` sums these rows, and `net_payout_cents` adds them, so a negative balance after a chargeback climbs back to zero.
+
+Write it only through `record_payout_adjustment`, never by hand. It is server-only (service role), refuses anyone without `platform.manage`, and the audit log names the admin:
+
+```sql
+SELECT record_payout_adjustment(
+  '<tournament id>',
+  400000,               -- cents received, positive
+  'MBB 2027-01-05 TRX123',  -- the bank or transfer reference
+  '<admin users.id>'
+);
+```
+
+1. Confirm the money is in the platform's account, and that the amount matches the bank statement.
+2. Record it as above. Errors: `ADJUSTMENT_FORBIDDEN` (not a platform admin), `ADJUSTMENT_AMOUNT_INVALID`, `ADJUSTMENT_REFERENCE_REQUIRED`.
+3. For a blocked cancellation, approve it again from the admin page. A partial repayment leaves it blocked, and the 409 names what is still short.
 
 ## Chargebacks (#916)
 

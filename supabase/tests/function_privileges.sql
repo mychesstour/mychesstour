@@ -121,6 +121,7 @@ DECLARE
     'record_chargeback',
     'record_chargeback_reversal',
     'close_chargeback',
+    'record_payout_adjustment',
     'list_chargebacks',
     'has_global_permission_for_user',
     'has_org_permission_for_user'

@@ -913,6 +913,9 @@ DECLARE
   v_id       uuid;
   v_req      uuid;
   v_claim    text;
+  v_admin_role integer;
+  v_net      bigint;
+  v_pay      uuid;
 BEGIN
   SELECT id INTO v_owner_role FROM roles WHERE name = 'owner' AND scope = 'organization';
   INSERT INTO users (email, first_name, last_name) VALUES ('cg-owner@test.local', 'O', 'C') RETURNING id INTO v_owner;
@@ -1027,6 +1030,75 @@ BEGIN
     RAISE EXCEPTION 'C5 FAIL: claimed the payout of a cancelled tournament';
   END IF;
   RAISE NOTICE 'C5 PASS — a claim refuses a cancelled or cancelling tournament';
+
+  -- ===== C6: an adjustment counts as money the organizer paid back (#991) ===
+  -- 4000 left early, as in C1. The organizer repays 1500, then the other 2500.
+  SELECT id INTO v_admin_role FROM roles WHERE name = 'platform_admin';
+  INSERT INTO user_global_roles (user_id, role_id) VALUES (v_reviewer, v_admin_role);
+  v_t := pg_temp.closed_tournament(v_org, 2);
+  v_id := request_early_payout(v_t, v_owner, 4000, 'Venue deposit');
+  PERFORM review_payout_request(v_id, v_reviewer, 'approve', NULL);
+  PERFORM settle_payout(v_id, 9006, true, 4000, NULL, NULL);
+  SELECT net_payout_cents INTO v_net FROM tournament_payout_summary WHERE tournament_id = v_t;
+
+  BEGIN
+    PERFORM record_payout_adjustment(v_t, 1500, 'TRX-1', v_owner);
+    RAISE EXCEPTION 'C6 FAIL: an organizer recorded their own adjustment';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+  BEGIN
+    PERFORM record_payout_adjustment(v_t, 0, 'TRX-1', v_reviewer);
+    RAISE EXCEPTION 'C6 FAIL: a zero adjustment was recorded';
+  EXCEPTION WHEN invalid_parameter_value THEN NULL;
+  END;
+  BEGIN
+    PERFORM record_payout_adjustment(v_t, 1500, '  ', v_reviewer);
+    RAISE EXCEPTION 'C6 FAIL: an adjustment without a reference was recorded';
+  EXCEPTION WHEN invalid_parameter_value THEN NULL;
+  END;
+  BEGIN
+    INSERT INTO payments (type, tournament_id, organization_id, gross_amount_cents, net_amount_cents, status, paid_at, manual_reference)
+      VALUES ('adjustment', v_t, v_org, -100, -100, 'paid', now(), 'TRX-X');
+    RAISE EXCEPTION 'C6 FAIL: a negative adjustment row was accepted';
+  EXCEPTION WHEN check_violation THEN NULL;
+  END;
+
+  v_pay := (record_payout_adjustment(v_t, 1500, ' TRX-1 ', v_reviewer) ->> 'payment_id')::uuid;
+  IF (SELECT net_payout_cents FROM tournament_payout_summary WHERE tournament_id = v_t) <> v_net + 1500
+     OR (SELECT total_adjustment_cents FROM tournament_payout_summary WHERE tournament_id = v_t) <> 1500 THEN
+    RAISE EXCEPTION 'C6 FAIL: the adjustment did not raise net_payout_cents by 1500';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM payments
+    WHERE id = v_pay AND type = 'adjustment' AND organization_id = v_org AND registration_id IS NULL
+      AND gross_amount_cents = 1500 AND platform_fee_cents = 0 AND net_amount_cents = 1500
+      AND status = 'paid' AND manual_reference = 'TRX-1'
+  ) THEN
+    RAISE EXCEPTION 'C6 FAIL: the adjustment row has the wrong shape';
+  END IF;
+  IF (SELECT changed_by FROM audit_logs WHERE table_name = 'payments' AND record_id = v_pay::text AND action = 'INSERT')
+     IS DISTINCT FROM v_reviewer THEN
+    RAISE EXCEPTION 'C6 FAIL: the audit log does not name the admin';
+  END IF;
+
+  INSERT INTO tournament_cancellation_requests (tournament_id, requested_by, reason)
+    VALUES (v_t, v_owner, 'Venue fell through') RETURNING id INTO v_req;
+  BEGIN
+    PERFORM review_tournament_cancellation(v_req, v_reviewer, 'approve', NULL);
+    RAISE EXCEPTION 'C6 FAIL: cancellation approved while the refunds are still short';
+  EXCEPTION WHEN raise_exception THEN
+    IF SQLERRM NOT LIKE 'CANCELLATION_BLOCKED_BY_PAYOUT: 4000 cents paid out, 2500 cents short of the refunds%' THEN
+      RAISE;
+    END IF;
+  END;
+
+  PERFORM record_payout_adjustment(v_t, 2500, 'TRX-2', v_reviewer);
+  PERFORM review_tournament_cancellation(v_req, v_reviewer, 'approve', NULL);
+  IF (SELECT status FROM tournaments WHERE id = v_t) <> 'cancelled'
+     OR (SELECT count(*) FROM refunds rf JOIN registrations r ON r.id = rf.registration_id WHERE r.tournament_id = v_t) <> 2 THEN
+    RAISE EXCEPTION 'C6 FAIL: the repaid shortfall did not unblock the cancellation';
+  END IF;
+  RAISE NOTICE 'C6 PASS — an adjustment raises net_payout_cents and unblocks a cancellation once repaid';
 END $$;
 
 -- =============================================================================
