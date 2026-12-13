@@ -2,13 +2,15 @@ name: Deploy on release
 
 # Publishing a release, pre-releases included, redeploys staging from
 # staging's head. A full release, or a pre-release later changed to a full
-# release, also migrates production's database and deploys the release's own
-# tag to the production Worker (#821). GitHub sends "published" and
-# "released" together for a full release, as two runs, so staging listens to
-# the first and production to the second. See docs/wiki/releases.md.
+# release, also deploys the release's own tag to the production Worker (#821).
+# GitHub sends "published" and "released" together for a full release, as two
+# runs, so staging listens to the first and production to the second. This
+# workflow never migrates production: merging the release into master does
+# (production-migrations.yml, #632), before the release is promoted. See
+# docs/wiki/releases.md.
 #
 # Run by hand from a v* tag (Run workflow, Use workflow from: the tag), it
-# redeploys that tag to production without migrating: the rollback path.
+# redeploys that tag to production: the rollback path.
 # Run by hand from staging, it redeploys staging.
 on:
   release:
@@ -39,55 +41,13 @@ jobs:
       ref: staging
     secrets: inherit
 
-  # Applies the tag's migrations that production hasn't run yet, before its
-  # code goes live. A failure stops the deploy below, so production keeps the
-  # previous release. The database URL is a secret of the production
-  # environment, which admits v* tags (and master, for the temporary
-  # production-worker-deploy.yml there).
-  migrate-production:
-    name: Migrate production
-    if: >-
-      contains(vars.WORKERS_DEPLOY_TARGETS, 'production') &&
-      github.event.action == 'released'
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    environment: production
-    permissions:
-      contents: read
-    concurrency:
-      group: production-database
-      cancel-in-progress: false
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v7
-        with:
-          ref: ${{ github.event.release.tag_name }}
-          persist-credentials: false
-
-      - name: Set up the Supabase CLI
-        uses: supabase/setup-cli@v3
-        with:
-          version: 2.122.1
-
-      - name: Apply pending migrations
-        env:
-          DATABASE_URL: ${{ secrets.PRODUCTION_DATABASE_URL }}
-        run: |
-          if [ -z "$DATABASE_URL" ]; then
-            echo "::error::PRODUCTION_DATABASE_URL is not set on the production environment. See docs/wiki/database-migrations.md."
-            exit 1
-          fi
-          supabase db push --db-url "$DATABASE_URL" --include-all --yes
-
   # Builds the tag itself, so production always runs a tagged release.
   production:
     name: Deploy the production Worker
-    needs: migrate-production
     if: >-
-      !cancelled() &&
       contains(vars.WORKERS_DEPLOY_TARGETS, 'production') &&
       github.ref_type == 'tag' &&
-      ((github.event.action == 'released' && needs.migrate-production.result == 'success') ||
+      (github.event.action == 'released' ||
        github.event_name == 'workflow_dispatch')
     permissions:
       contents: read
