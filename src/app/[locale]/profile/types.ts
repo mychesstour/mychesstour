@@ -1,3 +1,5 @@
+import type { FideRatings } from "@/lib/fide/rating";
+
 export type ChessTitle =
   | "GM"
   | "WGM"
@@ -12,12 +14,6 @@ export type OkuStatus = "none" | "pending" | "verified" | "rejected";
 
 export type AccountType = "self" | "managed";
 
-export type FideRating = {
-  standard?: number | null;
-  rapid?: number | null;
-  blitz?: number | null;
-};
-
 export type PlayerProfile = {
   id: string;
   email: string;
@@ -30,7 +26,7 @@ export type PlayerProfile = {
   oku_status: OkuStatus;
   oku_rejection_reason: string | null;
   fide_id: number | null;
-  fide_rating: FideRating | null;
+  fide_rating: FideRatings | null;
   // When fide_rating/title were last fetched from FIDE (null = never synced).
   fide_rating_synced_at: string | null;
   // Whether the stored name matched the FIDE profile at last sync (null = unchecked).
@@ -74,7 +70,7 @@ export type PublicPlayerProfile = {
   age: number | null;
   is_oku: boolean;
   fide_id: number | null;
-  fide_rating: FideRating | null;
+  fide_rating: FideRatings | null;
   title: ChessTitle | null;
   mcf_id: number | null;
   national_rating: number | null;

@@ -100,10 +100,10 @@ describe("PATCH /api/v1/profile — FIDE sync", () => {
     expect(mockFetchFidePlayer).toHaveBeenCalledWith(1503014);
     const payload = mockUpsert.mock.calls[0][0];
     expect(payload.fide_id).toBe(1503014);
-    expect(payload.fide_rating).toEqual({
-      standard: 2823,
-      rapid: 2803,
-      blitz: 2860,
+    expect(payload).toMatchObject({
+      fide_standard_rating: 2823,
+      fide_rapid_rating: 2803,
+      fide_blitz_rating: 2860,
     });
     expect(payload.title).toBe("GM");
     expect(payload.fide_name_verified).toBe(true);

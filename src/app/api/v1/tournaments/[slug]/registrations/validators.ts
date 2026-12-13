@@ -19,7 +19,9 @@ export interface EligibilityProfile {
   gender: string | null;
   oku_status: OkuStatus;
   title: string | null;
-  fide_rating: Record<string, number> | null;
+  fide_standard_rating: number | null;
+  fide_rapid_rating: number | null;
+  fide_blitz_rating: number | null;
   national_rating: number | null;
   fide_id: number | null;
   mcf_id: number | null;

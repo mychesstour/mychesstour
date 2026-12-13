@@ -220,10 +220,10 @@ describe("syncFidePlayer", () => {
     expect(result).toBe("updated");
     expect(mockFrom).toHaveBeenCalledWith("player_profiles");
     const payload = mockUpdate.mock.calls[0][0];
-    expect(payload.fide_rating).toEqual({
-      standard: 2823,
-      rapid: 2801,
-      blitz: 2860,
+    expect(payload).toMatchObject({
+      fide_standard_rating: 2823,
+      fide_rapid_rating: 2801,
+      fide_blitz_rating: 2860,
     });
     expect(payload.title).toBe("GM");
     expect(payload.fide_name_verified).toBe(true);
@@ -245,7 +245,11 @@ describe("syncFidePlayer", () => {
     const payload = mockUpdate.mock.calls[0][0];
     expect(payload.fide_name_verified).toBe(false);
     expect(payload.fide_verified_name).toBe("Carlsen, Magnus");
-    expect(payload.fide_rating).toBeNull();
+    expect(payload).toMatchObject({
+      fide_standard_rating: null,
+      fide_rapid_rating: null,
+      fide_blitz_rating: null,
+    });
     expect("title" in payload).toBe(false);
     expect(payload.fide_rating_synced_at).toBe("2026-07-02T00:00:00.000Z");
   });

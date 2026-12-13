@@ -11,6 +11,7 @@ import { listDependents } from "@/services/guardianship/dependents";
 import { Constants, type Enums } from "@/services/supabase/database";
 import { errorText, withRequestLocale } from "@/i18n/api-locale";
 import { reschedulesFor } from "@/services/reschedules/registrations";
+import { formatOf, timeControlOf } from "@/lib/tournaments/format";
 
 type RegistrationStatus = Enums<"registration_status">;
 
@@ -33,8 +34,12 @@ type TournamentRow = {
   timezone: string;
   venue_name: string;
   venue_state: string;
-  format: unknown;
-  time_control: unknown;
+  format_type: string | null;
+  rounds: number | null;
+  pairing_system: string | null;
+  base_minutes: number;
+  increment_seconds: number;
+  delay_seconds: number;
   entry_fees: EntryFees;
   status: string;
 };
@@ -202,7 +207,7 @@ async function handleGet(request: NextRequest): Promise<NextResponse> {
     .select(
       `id, user_id, fee_tier, status, registered_at, confirmed_at, current_payment_id,
       tournaments!inner (
-        id, slug, name, start_date, end_date, timezone, venue_name, venue_state, format, time_control, entry_fees, status
+        id, slug, name, start_date, end_date, timezone, venue_name, venue_state, format_type, rounds, pairing_system, base_minutes, increment_seconds, delay_seconds, entry_fees, status
       ),
       refunds (status, refund_amount_cents, requested_at, processed_at, failed_at)`,
     )
@@ -273,8 +278,8 @@ async function handleGet(request: NextRequest): Promise<NextResponse> {
         timezone: resolveTimeZone(row.tournaments.timezone),
         venue_name: row.tournaments.venue_name,
         venue_state: row.tournaments.venue_state,
-        format: row.tournaments.format,
-        time_control: row.tournaments.time_control,
+        format: formatOf(row.tournaments),
+        time_control: timeControlOf(row.tournaments),
         status: row.tournaments.status,
       },
       fee_tier: row.fee_tier,

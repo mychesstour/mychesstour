@@ -35,7 +35,7 @@ import { requestLocale } from "@/i18n/request-locale";
 import { apiLocale, errorText, withRequestLocale } from "@/i18n/api-locale";
 
 const PROFILE_COLUMNS =
-  "user_id, date_of_birth, gender, oku_status, title, fide_rating, national_rating, fide_id, mcf_id, nationality";
+  "user_id, date_of_birth, gender, oku_status, title, fide_standard_rating, fide_rapid_rating, fide_blitz_rating, national_rating, fide_id, mcf_id, nationality";
 
 const RESUMABLE = new Set([
   "pending_payment",
@@ -584,7 +584,7 @@ async function handlePost(
   const { data: tournament, error: tErr } = await supabaseAdmin
     .from("tournaments")
     .select(
-      "id, name, entry_fees, prizes, max_participants, registration_deadline, registration_closed_at, start_date, end_date, timezone, venue_name, venue_address, venue_state, restrictions, format, is_fide_rated, is_mcf_rated",
+      "id, name, entry_fees, prizes, max_participants, registration_deadline, registration_closed_at, start_date, end_date, timezone, venue_name, venue_address, venue_state, restrictions, format_type, is_fide_rated, is_mcf_rated",
     )
     .eq("slug", slug)
     .eq("status", "published")

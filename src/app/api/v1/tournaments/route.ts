@@ -4,6 +4,7 @@ import { isArchived, listedEndDateFloor } from "@/lib/tournaments/listing";
 import { NextResponse } from "next/server";
 import { internalErrorResponse } from "@/lib/http/internal-error";
 import { withRequestLocale } from "@/i18n/api-locale";
+import { formatOf, timeControlOf } from "@/lib/tournaments/format";
 
 interface TournamentRow {
   id: string;
@@ -15,8 +16,12 @@ interface TournamentRow {
   timezone: string;
   start_date: string;
   end_date: string;
-  format: unknown;
-  time_control: unknown;
+  format_type: string | null;
+  rounds: number | null;
+  pairing_system: string | null;
+  base_minutes: number;
+  increment_seconds: number;
+  delay_seconds: number;
   is_fide_rated: boolean;
   is_mcf_rated: boolean;
   entry_fees: unknown;
@@ -36,7 +41,7 @@ async function handleGet() {
     .from("tournaments")
     .select(
       `id, slug, organization_id, name, venue_name, venue_state, timezone,
-      start_date, end_date, format, time_control, is_fide_rated, is_mcf_rated, entry_fees,
+      start_date, end_date, format_type, rounds, pairing_system, base_minutes, increment_seconds, delay_seconds, is_fide_rated, is_mcf_rated, entry_fees,
       restrictions, max_participants, status`,
     )
     .eq("status", "published")
@@ -80,8 +85,8 @@ async function handleGet() {
       timezone: resolveTimeZone(t.timezone),
       start_date: t.start_date,
       end_date: t.end_date,
-      format: t.format,
-      time_control: t.time_control,
+      format: formatOf(t),
+      time_control: timeControlOf(t),
       is_fide_rated: t.is_fide_rated,
       is_mcf_rated: t.is_mcf_rated,
       entry_fees: t.entry_fees,

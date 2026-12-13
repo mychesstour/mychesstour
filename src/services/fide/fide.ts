@@ -1,5 +1,6 @@
 import { supabaseAdmin } from "@/services/supabase/admin";
-import type { ChessTitle, FideRating } from "@/app/[locale]/profile/types";
+import type { ChessTitle } from "@/app/[locale]/profile/types";
+import type { FideRatingColumns } from "@/lib/fide/rating";
 
 const LICHESS_FIDE_PLAYER_URL = "https://lichess.org/api/fide/player";
 const LOOKUP_TIMEOUT_MS = 8000;
@@ -158,28 +159,22 @@ export function buildFideProfileUpdate(
   firstName: string,
   lastName: string,
   syncedAt: string,
-): {
-  fide_rating: FideRating | null;
+): FideRatingColumns & {
   fide_rating_synced_at: string;
   fide_name_verified: boolean;
   fide_verified_name: string;
   title?: ChessTitle;
 } {
   const nameMatches = matchesFideName(firstName, lastName, player.name);
-  const update: {
-    fide_rating: FideRating | null;
+  const update: FideRatingColumns & {
     fide_rating_synced_at: string;
     fide_name_verified: boolean;
     fide_verified_name: string;
     title?: ChessTitle;
   } = {
-    fide_rating: nameMatches
-      ? {
-          standard: player.standard,
-          rapid: player.rapid,
-          blitz: player.blitz,
-        }
-      : null,
+    fide_standard_rating: nameMatches ? (player.standard ?? null) : null,
+    fide_rapid_rating: nameMatches ? (player.rapid ?? null) : null,
+    fide_blitz_rating: nameMatches ? (player.blitz ?? null) : null,
     fide_rating_synced_at: syncedAt,
     fide_name_verified: nameMatches,
     fide_verified_name: player.name,

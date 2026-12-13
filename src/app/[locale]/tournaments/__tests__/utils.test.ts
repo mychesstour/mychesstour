@@ -215,7 +215,9 @@ describe("resolvePlayerRating", () => {
   });
 
   const profile = {
-    fide_rating: { standard: 2000, rapid: 1900, blitz: 1800 },
+    fide_standard_rating: 2000,
+    fide_rapid_rating: 1900,
+    fide_blitz_rating: 1800,
     national_rating: 1500,
   };
 
@@ -238,7 +240,12 @@ describe("resolvePlayerRating", () => {
   it("does not substitute another FIDE list when the format's own is missing", () => {
     expect(
       resolvePlayerRating(
-        { fide_rating: { standard: 2000 }, national_rating: 1500 },
+        {
+          fide_standard_rating: 2000,
+          fide_rapid_rating: null,
+          fide_blitz_rating: null,
+          national_rating: 1500,
+        },
         fide("blitz"),
       ),
     ).toBeNull();
@@ -247,7 +254,12 @@ describe("resolvePlayerRating", () => {
   it("does not substitute the national rating on a FIDE-rated tournament", () => {
     expect(
       resolvePlayerRating(
-        { fide_rating: null, national_rating: 1500 },
+        {
+          fide_standard_rating: null,
+          fide_rapid_rating: null,
+          fide_blitz_rating: null,
+          national_rating: 1500,
+        },
         fide("classical"),
       ),
     ).toBeNull();
@@ -257,7 +269,12 @@ describe("resolvePlayerRating", () => {
     expect(resolvePlayerRating(profile, mcf("classical"))).toBe(1500);
     expect(
       resolvePlayerRating(
-        { fide_rating: { standard: 2000 }, national_rating: null },
+        {
+          fide_standard_rating: 2000,
+          fide_rapid_rating: null,
+          fide_blitz_rating: null,
+          national_rating: null,
+        },
         mcf("classical"),
       ),
     ).toBeNull();
@@ -267,7 +284,12 @@ describe("resolvePlayerRating", () => {
     expect(resolvePlayerRating(profile, unratedEvent("classical"))).toBe(2000);
     expect(
       resolvePlayerRating(
-        { fide_rating: null, national_rating: 1500 },
+        {
+          fide_standard_rating: null,
+          fide_rapid_rating: null,
+          fide_blitz_rating: null,
+          national_rating: 1500,
+        },
         unratedEvent("classical"),
       ),
     ).toBe(1500);
@@ -276,7 +298,12 @@ describe("resolvePlayerRating", () => {
   it("returns null for a player with no ratings at all", () => {
     expect(
       resolvePlayerRating(
-        { fide_rating: null, national_rating: null },
+        {
+          fide_standard_rating: null,
+          fide_rapid_rating: null,
+          fide_blitz_rating: null,
+          national_rating: null,
+        },
         fide("classical"),
       ),
     ).toBeNull();
@@ -284,21 +311,6 @@ describe("resolvePlayerRating", () => {
 
   it("returns null for a null profile", () => {
     expect(resolvePlayerRating(null, fide("classical"))).toBeNull();
-  });
-
-  it("ignores a non-numeric jsonb rating rather than comparing it as a string", () => {
-    expect(
-      resolvePlayerRating(
-        {
-          fide_rating: { standard: "1800" } as unknown as Record<
-            string,
-            number
-          >,
-          national_rating: 1500,
-        },
-        fide("classical"),
-      ),
-    ).toBeNull();
   });
 });
 

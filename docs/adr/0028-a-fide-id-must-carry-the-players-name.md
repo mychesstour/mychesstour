@@ -3,6 +3,9 @@
 - Status: Accepted
 - Date: 2026-11-25
 - Issue: #755
+- Update (2026-12-13): since #956 the ratings are three columns,
+  `fide_standard_rating`, `fide_rapid_rating` and `fide_blitz_rating`, in
+  place of the `fide_rating` jsonb. A mismatch sets all three to null.
 
 ## Context
 
@@ -30,7 +33,7 @@ name. The matcher stays as 0019 describes it: `matchesFideName` in
     `FIDE_UNAVAILABLE`. An unchecked ID is never stored.
 - **Monthly sync** (`buildFideProfileUpdate` via `syncFidePlayer`): on a
   mismatch it records `fide_name_verified = false` and `fide_verified_name`,
-  sets `fide_rating` to null, and leaves `title` alone, since an admin may
+  sets the three rating columns to null, and leaves `title` alone, since an admin may
   have entered it. `fide_id` is kept, so a FIDE-side rename doesn't wipe a
   player's real ID. Support decides what happens to it.
 

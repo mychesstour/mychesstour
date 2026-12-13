@@ -42,12 +42,12 @@ BEGIN
   INSERT INTO tournaments (
     organization_id, name, slug, venue_name, venue_state, venue_address,
     start_date, end_date, registration_deadline,
-    format, time_control, entry_fees, max_participants, status
+    format_type, rounds, pairing_system, base_minutes, increment_seconds, entry_fees, max_participants, status
   )
   SELECT v_org, n, lower(replace(n, ' ', '-')), 'Venue', st, 'Address',
          e - 1, e, (e - 2)::timestamp AT TIME ZONE 'Asia/Kuala_Lumpur',
-         jsonb_build_object('type', f, 'rounds', 7, 'system', 'swiss'),
-         '{"base_minutes":15,"increment_seconds":10}',
+         f::tournament_format_type, 7, 'swiss',
+         15, 10,
          '{"standard": {"amount_cents": 5000}}', 50, s::tournament_status
   FROM (VALUES
     ('ARCH Old Rapid',   v_kl - 400, 'Penang',   'rapid',     'published'),

@@ -312,6 +312,45 @@ describe("PATCH /api/v1/organizations/[orgId]/tournaments/[id]", () => {
       expect(body.error.code).toBe("VALIDATION_ERROR");
     });
 
+    it.each([
+      { format: { type: "bullet", system: "swiss", rounds: 7 } },
+      { format: { type: "rapid", system: "swiss", rounds: 1.5 } },
+      { time_control: { base_minutes: -5 } },
+    ])("returns 400 for a format or time control outside the lists: %j", async (body) => {
+      setUser();
+      setTournamentFetchResult(EXISTING_TOURNAMENT);
+      const res = await PATCH(makeRequest(ORG_ID, TOUR_ID, body), {
+        params: Promise.resolve({ orgId: ORG_ID, id: TOUR_ID }),
+      });
+      expect(res.status).toBe(400);
+      expect((await res.json()).error.code).toBe("VALIDATION_ERROR");
+      expect(mockTournamentUpdateBuilder.update).not.toHaveBeenCalled();
+    });
+
+    it("writes the format and time control as columns", async () => {
+      setUser();
+      setTournamentFetchResult(EXISTING_TOURNAMENT);
+      setTournamentUpdateResult(UPDATED_TOURNAMENT);
+      const res = await PATCH(
+        makeRequest(ORG_ID, TOUR_ID, {
+          format: { type: "Rapid", system: "Round Robin", rounds: 9 },
+          time_control: { base_minutes: 15, increment_seconds: 10 },
+        }),
+        { params: Promise.resolve({ orgId: ORG_ID, id: TOUR_ID }) },
+      );
+      expect(res.status).toBe(200);
+      expect(mockTournamentUpdateBuilder.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          format_type: "rapid",
+          rounds: 9,
+          pairing_system: "round_robin",
+          base_minutes: 15,
+          increment_seconds: 10,
+          delay_seconds: 0,
+        }),
+      );
+    });
+
     it("returns 400 for invalid JSON body", async () => {
       setUser();
       const req = new NextRequest(
@@ -929,6 +968,33 @@ describe("PATCH /api/v1/organizations/[orgId]/tournaments/[id]", () => {
       expect((await res.json()).error.details).toEqual(["restrictions"]);
     });
 
+    it("409s on a format or time-control change once a registration is paid", async () => {
+      setUser();
+      setTournamentFetchResult({
+        ...PUBLISHED,
+        format_type: "rapid",
+        rounds: 7,
+        pairing_system: "swiss",
+        base_minutes: 15,
+        increment_seconds: 10,
+        delay_seconds: 0,
+      });
+      setPaidRegistrationCount(1);
+      const res = await PATCH(
+        makeRequest(ORG_ID, TOUR_ID, {
+          format: { type: "rapid", system: "swiss", rounds: 9 },
+          time_control: {
+            base_minutes: 15,
+            increment_seconds: 10,
+            delay_seconds: 0,
+          },
+        }),
+        { params: Promise.resolve({ orgId: ORG_ID, id: TOUR_ID }) },
+      );
+      expect(res.status).toBe(409);
+      expect((await res.json()).error.details).toEqual(["format"]);
+    });
+
     it("still allows moving the registration deadline after a payment", async () => {
       setUser();
       setTournamentFetchResult(PUBLISHED);
@@ -1081,12 +1147,12 @@ describe("PATCH /api/v1/organizations/[orgId]/tournaments/[id]", () => {
       description: null,
       venue_name: "Dewan",
       venue_address: "1 Jalan",
-      format: { type: "rapid", system: "swiss", rounds: 7 },
-      time_control: {
-        base_minutes: 15,
-        increment_seconds: 0,
-        delay_seconds: 0,
-      },
+      format_type: "rapid",
+      rounds: 7,
+      pairing_system: "swiss",
+      base_minutes: 15,
+      increment_seconds: 0,
+      delay_seconds: 0,
     };
 
     function patchListed(body: unknown, row: unknown = LISTED) {
@@ -1142,7 +1208,7 @@ describe("PATCH /api/v1/organizations/[orgId]/tournaments/[id]", () => {
     it("lets a listing that predates a rule be edited without fixing it", async () => {
       const res = await patchListed(
         { description: "Now with parking" },
-        { ...LISTED, time_control: null },
+        { ...LISTED, base_minutes: 0 },
       );
       expect(res.status).toBe(200);
     });
@@ -1166,8 +1232,12 @@ describe("PATCH /api/v1/organizations/[orgId]/tournaments/[id]", () => {
       description: null,
       venue_name: "Dewan",
       venue_address: "1 Jalan",
-      format: { type: "rapid", system: "swiss", rounds: 7 },
-      time_control: { base_minutes: 15, increment_seconds: 0, delay_seconds: 0 },
+      format_type: "rapid",
+      rounds: 7,
+      pairing_system: "swiss",
+      base_minutes: 15,
+      increment_seconds: 0,
+      delay_seconds: 0,
       prizes: POOL_PRIZES,
     };
 

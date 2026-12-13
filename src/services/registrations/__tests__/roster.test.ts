@@ -65,10 +65,16 @@ describe("pickFideRating", () => {
   });
 
   it("falls back to slower time controls, never faster", () => {
-    expect(pickFideRating({ standard: 1800 }, "blitz")).toBe(1800);
-    expect(pickFideRating({ rapid: 1750 }, "blitz")).toBe(1750);
-    expect(pickFideRating({ blitz: 1700 }, "rapid")).toBeNull();
-    expect(pickFideRating({ rapid: 1750 }, "standard")).toBeNull();
+    const only = (r: Partial<typeof all>) => ({
+      standard: null,
+      rapid: null,
+      blitz: null,
+      ...r,
+    });
+    expect(pickFideRating(only({ standard: 1800 }), "blitz")).toBe(1800);
+    expect(pickFideRating(only({ rapid: 1750 }), "blitz")).toBe(1750);
+    expect(pickFideRating(only({ blitz: 1700 }), "rapid")).toBeNull();
+    expect(pickFideRating(only({ rapid: 1750 }), "standard")).toBeNull();
   });
 
   it("is null for an unrated player", () => {
@@ -152,7 +158,9 @@ describe("loadRoster", () => {
           nationality: "MY",
           oku_status: "verified",
           fide_id: 5701234,
-          fide_rating: { standard: 1800, rapid: 1750 },
+          fide_standard_rating: 1800,
+          fide_rapid_rating: 1750,
+          fide_blitz_rating: null,
           mcf_id: 1234,
           national_rating: 1690,
         },

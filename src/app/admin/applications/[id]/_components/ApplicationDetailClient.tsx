@@ -569,16 +569,16 @@ export default function ApplicationDetailClient({ application }: Props) {
                     ) : (
                       "No FIDE ID"
                     )}
-                    {profile.fide_rating?.rapid != null && (
-                      <> · Rapid {profile.fide_rating.rapid}</>
+                    {profile.fide_rapid_rating != null && (
+                      <> · Rapid {profile.fide_rapid_rating}</>
                     )}
-                    {profile.fide_rating?.standard != null && (
-                      <> · Standard {profile.fide_rating.standard}</>
+                    {profile.fide_standard_rating != null && (
+                      <> · Standard {profile.fide_standard_rating}</>
                     )}
                     {!profile.fide_id &&
                       !profile.title &&
-                      !profile.fide_rating?.rapid &&
-                      !profile.fide_rating?.standard && (
+                      !profile.fide_rapid_rating &&
+                      !profile.fide_standard_rating && (
                         <span className="text-text-muted">
                           No rating information
                         </span>

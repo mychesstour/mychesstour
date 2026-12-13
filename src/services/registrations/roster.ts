@@ -1,6 +1,7 @@
 import { supabaseAdmin } from "@/services/supabase/admin";
 import { PAYMENT_TIMEOUT_INTERVAL } from "@/services/chip/chip";
 import { runWithAuditContext } from "@/services/supabase/audit-context";
+import { fideRatingOf, type FideRatings } from "@/lib/fide/rating";
 
 export interface RosterEntry {
   index: number;
@@ -29,7 +30,7 @@ export type RosterResult =
 const ROSTER_STATUSES = ["confirmed", "pending_payment"] as const;
 
 export function pickFideRating(
-  ratings: Record<string, number> | null | undefined,
+  ratings: FideRatings | null | undefined,
   formatType: string | null | undefined,
 ): number | null {
   if (!ratings) return null;
@@ -91,7 +92,9 @@ export async function loadRoster(
     nationality: string | null;
     oku_status: string | null;
     fide_id: number | null;
-    fide_rating: Record<string, number> | null;
+    fide_standard_rating: number | null;
+    fide_rapid_rating: number | null;
+    fide_blitz_rating: number | null;
     mcf_id: number | null;
     national_rating: number | null;
   };
@@ -108,7 +111,7 @@ export async function loadRoster(
       supabaseAdmin
         .from("player_profiles")
         .select(
-          "user_id, title, gender, date_of_birth, nationality, oku_status, fide_id, fide_rating, mcf_id, national_rating",
+          "user_id, title, gender, date_of_birth, nationality, oku_status, fide_id, fide_standard_rating, fide_rapid_rating, fide_blitz_rating, mcf_id, national_rating",
         )
         .in("user_id", userIds),
     ]);
@@ -147,7 +150,7 @@ export async function loadRoster(
       nationality: p?.nationality ?? null,
       is_oku: p?.oku_status === "verified",
       fide_id: p?.fide_id ?? null,
-      fide_rating: pickFideRating(p?.fide_rating, formatType),
+      fide_rating: pickFideRating(fideRatingOf(p), formatType),
       mcf_id: p?.mcf_id ?? null,
       national_rating: p?.national_rating ?? null,
       fee_tier: reg.fee_tier,

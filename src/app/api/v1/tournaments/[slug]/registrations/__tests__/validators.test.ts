@@ -47,7 +47,9 @@ function makeProfile(
     gender: "male",
     oku_status: "none",
     title: null,
-    fide_rating: null,
+    fide_standard_rating: null,
+    fide_rapid_rating: null,
+    fide_blitz_rating: null,
     national_rating: null,
     fide_id: null,
     mcf_id: null,
@@ -301,7 +303,11 @@ describe("checkRestrictions", () => {
     it("returns null when player rating is within min/max range", () => {
       const result = checkRestrictions(
         { min_rating: 1000, max_rating: 1800 },
-        makeProfile({ fide_rating: { rapid: 1500 } }),
+        makeProfile({
+          fide_standard_rating: null,
+          fide_rapid_rating: 1500,
+          fide_blitz_rating: null,
+        }),
         FIDE("rapid"),
         NOW,
       );
@@ -311,7 +317,11 @@ describe("checkRestrictions", () => {
     it("returns 422 when player FIDE rapid rating is below min_rating", async () => {
       const result = checkRestrictions(
         { min_rating: 1800 },
-        makeProfile({ fide_rating: { rapid: 1600 } }),
+        makeProfile({
+          fide_standard_rating: null,
+          fide_rapid_rating: 1600,
+          fide_blitz_rating: null,
+        }),
         FIDE("rapid"),
         NOW,
       );
@@ -324,7 +334,12 @@ describe("checkRestrictions", () => {
     it("returns 422 when player has no rating and min_rating is set", async () => {
       const result = checkRestrictions(
         { min_rating: 1800 },
-        makeProfile({ fide_rating: null, national_rating: null }),
+        makeProfile({
+          fide_standard_rating: null,
+          fide_rapid_rating: null,
+          fide_blitz_rating: null,
+          national_rating: null,
+        }),
         FIDE("rapid"),
         NOW,
       );
@@ -334,7 +349,11 @@ describe("checkRestrictions", () => {
     it("returns 422 when player FIDE rating exceeds max_rating", async () => {
       const result = checkRestrictions(
         { max_rating: 1500 },
-        makeProfile({ fide_rating: { rapid: 1800 } }),
+        makeProfile({
+          fide_standard_rating: null,
+          fide_rapid_rating: 1800,
+          fide_blitz_rating: null,
+        }),
         FIDE("rapid"),
         NOW,
       );
@@ -347,7 +366,12 @@ describe("checkRestrictions", () => {
     it("returns null when player has no rating and only max_rating is set", () => {
       const result = checkRestrictions(
         { max_rating: 1500 },
-        makeProfile({ fide_rating: null, national_rating: null }),
+        makeProfile({
+          fide_standard_rating: null,
+          fide_rapid_rating: null,
+          fide_blitz_rating: null,
+          national_rating: null,
+        }),
         FIDE("rapid"),
         NOW,
       );
@@ -357,7 +381,12 @@ describe("checkRestrictions", () => {
     it("does not substitute national_rating on a FIDE-rated tournament", async () => {
       const result = checkRestrictions(
         { min_rating: 1800 },
-        makeProfile({ fide_rating: null, national_rating: 1900 }),
+        makeProfile({
+          fide_standard_rating: null,
+          fide_rapid_rating: null,
+          fide_blitz_rating: null,
+          national_rating: 1900,
+        }),
         FIDE("rapid"),
         NOW,
       );
@@ -367,7 +396,11 @@ describe("checkRestrictions", () => {
     it("does not substitute another FIDE list for the format's own", async () => {
       const result = checkRestrictions(
         { min_rating: 1800 },
-        makeProfile({ fide_rating: { standard: 1900 } }),
+        makeProfile({
+          fide_standard_rating: 1900,
+          fide_rapid_rating: null,
+          fide_blitz_rating: null,
+        }),
         FIDE("rapid"),
         NOW,
       );
@@ -377,7 +410,12 @@ describe("checkRestrictions", () => {
     it("reads the national rating on an MCF-rated tournament", () => {
       const result = checkRestrictions(
         { min_rating: 1800 },
-        makeProfile({ fide_rating: { rapid: 1500 }, national_rating: 1900 }),
+        makeProfile({
+          fide_standard_rating: null,
+          fide_rapid_rating: 1500,
+          fide_blitz_rating: null,
+          national_rating: 1900,
+        }),
         MCF("rapid"),
         NOW,
       );
@@ -388,7 +426,12 @@ describe("checkRestrictions", () => {
       expect(
         checkRestrictions(
           { min_rating: 1800 },
-          makeProfile({ fide_rating: null, national_rating: 1900 }),
+          makeProfile({
+            fide_standard_rating: null,
+            fide_rapid_rating: null,
+            fide_blitz_rating: null,
+            national_rating: 1900,
+          }),
           UNRATED_EVENT("rapid"),
           NOW,
         ),
@@ -397,7 +440,12 @@ describe("checkRestrictions", () => {
       expect(
         checkRestrictions(
           { min_rating: 1800 },
-          makeProfile({ fide_rating: { rapid: 1900 }, national_rating: null }),
+          makeProfile({
+            fide_standard_rating: null,
+            fide_rapid_rating: 1900,
+            fide_blitz_rating: null,
+            national_rating: null,
+          }),
           UNRATED_EVENT("rapid"),
           NOW,
         ),
@@ -408,7 +456,9 @@ describe("checkRestrictions", () => {
       const result = checkRestrictions(
         { min_rating: 1800 },
         makeProfile({
-          fide_rating: { standard: 2000, rapid: 2000, blitz: 1600 },
+          fide_standard_rating: 2000,
+          fide_rapid_rating: 2000,
+          fide_blitz_rating: 1600,
         }),
         FIDE("blitz"),
         NOW,
@@ -419,7 +469,11 @@ describe("checkRestrictions", () => {
     it("uses the standard key for classical format tournaments", () => {
       const result = checkRestrictions(
         { min_rating: 1800 },
-        makeProfile({ fide_rating: { standard: 2000, rapid: 1600 } }),
+        makeProfile({
+          fide_standard_rating: 2000,
+          fide_rapid_rating: 1600,
+          fide_blitz_rating: null,
+        }),
         FIDE("classical"),
         NOW,
       );
@@ -639,7 +693,11 @@ describe("checkFeeTierEligibility", () => {
       expect(
         checkFeeTierEligibility(
           tier,
-          makeProfile({ fide_rating: { standard: 1700 } }),
+          makeProfile({
+            fide_standard_rating: 1700,
+            fide_rapid_rating: null,
+            fide_blitz_rating: null,
+          }),
           NOW,
           FIDE("classical"),
         ),
@@ -650,7 +708,11 @@ describe("checkFeeTierEligibility", () => {
       const tier: FeeTier = { rating_min: 1800 };
       const result = checkFeeTierEligibility(
         tier,
-        makeProfile({ fide_rating: { standard: 1600 } }),
+        makeProfile({
+          fide_standard_rating: 1600,
+          fide_rapid_rating: null,
+          fide_blitz_rating: null,
+        }),
         NOW,
         FIDE("classical"),
       );
@@ -664,7 +726,11 @@ describe("checkFeeTierEligibility", () => {
       const tier: FeeTier = { rating_max: 1799 };
       const result = checkFeeTierEligibility(
         tier,
-        makeProfile({ fide_rating: { standard: 2000 } }),
+        makeProfile({
+          fide_standard_rating: 2000,
+          fide_rapid_rating: null,
+          fide_blitz_rating: null,
+        }),
         NOW,
         FIDE("classical"),
       );
@@ -678,7 +744,11 @@ describe("checkFeeTierEligibility", () => {
       expect(
         checkFeeTierEligibility(
           { rating_min: 1500, rating_max: 1800 },
-          makeProfile({ fide_rating: { standard: 1500 } }),
+          makeProfile({
+            fide_standard_rating: 1500,
+            fide_rapid_rating: null,
+            fide_blitz_rating: null,
+          }),
           NOW,
           FIDE("classical"),
         ),
@@ -687,7 +757,11 @@ describe("checkFeeTierEligibility", () => {
       expect(
         checkFeeTierEligibility(
           { rating_min: 1500, rating_max: 1800 },
-          makeProfile({ fide_rating: { standard: 1800 } }),
+          makeProfile({
+            fide_standard_rating: 1800,
+            fide_rapid_rating: null,
+            fide_blitz_rating: null,
+          }),
           NOW,
           FIDE("classical"),
         ),
@@ -697,7 +771,12 @@ describe("checkFeeTierEligibility", () => {
     it("blocks an unrated player from a tier with a floor", async () => {
       const result = checkFeeTierEligibility(
         { rating_min: 1500 },
-        makeProfile({ fide_rating: null, national_rating: null }),
+        makeProfile({
+          fide_standard_rating: null,
+          fide_rapid_rating: null,
+          fide_blitz_rating: null,
+          national_rating: null,
+        }),
         NOW,
         FIDE("classical"),
       );
@@ -711,7 +790,12 @@ describe("checkFeeTierEligibility", () => {
       expect(
         checkFeeTierEligibility(
           { rating_max: 1500 },
-          makeProfile({ fide_rating: null, national_rating: null }),
+          makeProfile({
+            fide_standard_rating: null,
+            fide_rapid_rating: null,
+            fide_blitz_rating: null,
+            national_rating: null,
+          }),
           NOW,
           FIDE("classical"),
         ),
@@ -722,7 +806,9 @@ describe("checkFeeTierEligibility", () => {
       // Nationally 1600, but no FIDE standard rating → unrated here, so the
       // cap admits them and the floor doesn't.
       const profile = makeProfile({
-        fide_rating: null,
+        fide_standard_rating: null,
+        fide_rapid_rating: null,
+        fide_blitz_rating: null,
         national_rating: 1600,
       });
 
@@ -747,7 +833,9 @@ describe("checkFeeTierEligibility", () => {
 
     it("judges an MCF-rated tournament on the national rating", async () => {
       const profile = makeProfile({
-        fide_rating: { standard: 1400 },
+        fide_standard_rating: 1400,
+        fide_rapid_rating: null,
+        fide_blitz_rating: null,
         national_rating: 1600,
       });
 
@@ -764,7 +852,12 @@ describe("checkFeeTierEligibility", () => {
       expect(
         checkFeeTierEligibility(
           { rating_min: 1500 },
-          makeProfile({ fide_rating: null, national_rating: 1600 }),
+          makeProfile({
+            fide_standard_rating: null,
+            fide_rapid_rating: null,
+            fide_blitz_rating: null,
+            national_rating: 1600,
+          }),
           NOW,
           UNRATED_EVENT("classical"),
         ),
@@ -774,7 +867,9 @@ describe("checkFeeTierEligibility", () => {
     it("judges a blitz tournament on the blitz rating, not the standard one", () => {
       const tier: FeeTier = { rating_max: 1500 };
       const profile = makeProfile({
-        fide_rating: { standard: 2000, blitz: 1400 },
+        fide_standard_rating: 2000,
+        fide_rapid_rating: null,
+        fide_blitz_rating: 1400,
       });
 
       expect(

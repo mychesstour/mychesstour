@@ -152,8 +152,12 @@ const TOURNAMENT_DATA = {
   venue_name: "KL Convention Centre",
   venue_state: "W.P. Kuala Lumpur",
   venue_address: "Jalan Pinang",
-  format: { type: "rapid", system: "swiss", rounds: 7 },
-  time_control: { base_minutes: 15, increment_seconds: 10, delay_seconds: 0 },
+  format_type: "rapid",
+  rounds: 7,
+  pairing_system: "swiss",
+  base_minutes: 15,
+  increment_seconds: 10,
+  delay_seconds: 0,
   is_fide_rated: true,
   is_mcf_rated: false,
   max_participants: 64,
@@ -427,13 +431,17 @@ describe("GET /api/v1/organizations/[orgId]/tournaments/[id]", () => {
         {
           user_id: "u1",
           fide_id: 1234567,
-          fide_rating: { rapid: 1800 },
+          fide_standard_rating: null,
+          fide_rapid_rating: 1800,
+          fide_blitz_rating: null,
           national_rating: null,
         },
         {
           user_id: "u2",
           fide_id: null,
-          fide_rating: null,
+          fide_standard_rating: null,
+          fide_rapid_rating: null,
+          fide_blitz_rating: null,
           national_rating: 1400,
         },
       ]);
@@ -455,7 +463,9 @@ describe("GET /api/v1/organizations/[orgId]/tournaments/[id]", () => {
     it("uses blitz rating when tournament format is blitz", async () => {
       setResult(mockTournamentBuilder, {
         ...TOURNAMENT_DATA,
-        format: { type: "blitz", system: "swiss", rounds: 9 },
+        format_type: "blitz",
+        rounds: 9,
+        pairing_system: "swiss",
       });
       setResult(mockRegistrationsBuilder, [
         {
@@ -473,7 +483,9 @@ describe("GET /api/v1/organizations/[orgId]/tournaments/[id]", () => {
         {
           user_id: "u1",
           fide_id: null,
-          fide_rating: { blitz: 1600, rapid: 1700, standard: 1750 },
+          fide_standard_rating: 1750,
+          fide_rapid_rating: 1700,
+          fide_blitz_rating: 1600,
           national_rating: null,
         },
       ]);
@@ -489,7 +501,9 @@ describe("GET /api/v1/organizations/[orgId]/tournaments/[id]", () => {
     it("falls back to rapid when blitz format has no blitz rating", async () => {
       setResult(mockTournamentBuilder, {
         ...TOURNAMENT_DATA,
-        format: { type: "blitz", system: "swiss", rounds: 9 },
+        format_type: "blitz",
+        rounds: 9,
+        pairing_system: "swiss",
       });
       setResult(mockRegistrationsBuilder, [
         {
@@ -507,7 +521,9 @@ describe("GET /api/v1/organizations/[orgId]/tournaments/[id]", () => {
         {
           user_id: "u1",
           fide_id: null,
-          fide_rating: { rapid: 1700 },
+          fide_standard_rating: null,
+          fide_rapid_rating: 1700,
+          fide_blitz_rating: null,
           national_rating: null,
         },
       ]);
@@ -523,7 +539,9 @@ describe("GET /api/v1/organizations/[orgId]/tournaments/[id]", () => {
     it("uses standard rating when tournament format is classical", async () => {
       setResult(mockTournamentBuilder, {
         ...TOURNAMENT_DATA,
-        format: { type: "classical", system: "swiss", rounds: 9 },
+        format_type: "classical",
+        rounds: 9,
+        pairing_system: "swiss",
       });
       setResult(mockRegistrationsBuilder, [
         {
@@ -541,7 +559,9 @@ describe("GET /api/v1/organizations/[orgId]/tournaments/[id]", () => {
         {
           user_id: "u1",
           fide_id: 9876543,
-          fide_rating: { standard: 2000 },
+          fide_standard_rating: 2000,
+          fide_rapid_rating: null,
+          fide_blitz_rating: null,
           national_rating: null,
         },
       ]);
@@ -571,7 +591,9 @@ describe("GET /api/v1/organizations/[orgId]/tournaments/[id]", () => {
         {
           user_id: "u1",
           fide_id: null,
-          fide_rating: { standard: 1900 },
+          fide_standard_rating: 1900,
+          fide_rapid_rating: null,
+          fide_blitz_rating: null,
           national_rating: null,
         },
       ]);
@@ -601,7 +623,9 @@ describe("GET /api/v1/organizations/[orgId]/tournaments/[id]", () => {
         {
           user_id: "u1",
           fide_id: null,
-          fide_rating: null,
+          fide_standard_rating: null,
+          fide_rapid_rating: null,
+          fide_blitz_rating: null,
           national_rating: null,
         },
       ]);
@@ -635,14 +659,23 @@ describe("GET /api/v1/organizations/[orgId]/tournaments/[id]", () => {
       expect(body.data.participants[0].name).toBe("Unknown");
     });
 
-    it("handles tournament with null format gracefully", async () => {
-      setResult(mockTournamentBuilder, { ...TOURNAMENT_DATA, format: null });
+    it("reads a draft without a format as an empty one", async () => {
+      setResult(mockTournamentBuilder, {
+        ...TOURNAMENT_DATA,
+        format_type: null,
+        rounds: null,
+        pairing_system: null,
+      });
       const res = await GET(makeRequest(), {
         params: Promise.resolve({ orgId: ORG_ID, id: TOUR_ID }),
       });
       expect(res.status).toBe(200);
       const body = await res.json();
-      expect(body.data.tournament.format).toBeNull();
+      expect(body.data.tournament.format).toEqual({
+        type: "",
+        system: "",
+        rounds: 0,
+      });
     });
 
     it("includes correct participant index ordering", async () => {

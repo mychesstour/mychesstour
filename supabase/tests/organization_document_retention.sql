@@ -134,12 +134,12 @@ BEGIN
   INSERT INTO tournaments (
     organization_id, name, venue_name, venue_state, venue_address,
     start_date, end_date, registration_deadline,
-    format, time_control, entry_fees, max_participants, status
+    format_type, rounds, pairing_system, base_minutes, increment_seconds, entry_fees, max_participants, status
   ) VALUES (
     v_paying, 'ODR PAYING T', 'Venue', 'Selangor', 'Address',
     current_date - 400, current_date - 399, (current_date - 401)::timestamptz,
-    '{"type":"classical","rounds":9,"system":"swiss"}',
-    '{"base_minutes":90,"increment_seconds":30}',
+    'classical', 9, 'swiss',
+    90, 30,
     '{"standard": {"amount_cents": 4000}}', 10, 'published'
   ) RETURNING id INTO v_t;
   INSERT INTO payouts (tournament_id, organization_id, recipient_organization_id, kind, amount_cents, approval)

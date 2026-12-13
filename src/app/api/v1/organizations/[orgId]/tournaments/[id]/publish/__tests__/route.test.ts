@@ -142,8 +142,12 @@ const VALID_DRAFT_TOURNAMENT = {
   start_date: "2099-01-15",
   end_date: "2099-01-16",
   registration_deadline: "2099-01-10T23:59:59Z",
-  format: { type: "rapid", system: "swiss", rounds: 7 },
-  time_control: { base_minutes: 10, increment_seconds: 5, delay_seconds: 0 },
+  format_type: "rapid",
+  rounds: 7,
+  pairing_system: "swiss",
+  base_minutes: 10,
+  increment_seconds: 5,
+  delay_seconds: 0,
   entry_fees: { standard: { amount_cents: 5000 }, additional: [] },
   status: "draft",
 };
@@ -458,7 +462,9 @@ describe("POST /api/v1/organizations/[orgId]/tournaments/[id]/publish", () => {
       setUser();
       setTournamentFetchResult({
         ...VALID_DRAFT_TOURNAMENT,
-        format: { type: "", system: "swiss", rounds: 7 },
+        format_type: null,
+        rounds: 7,
+        pairing_system: "swiss",
       });
       const res = await POST(makeRequest(), {
         params: Promise.resolve({ orgId: ORG_ID, id: TOUR_ID }),
@@ -472,7 +478,9 @@ describe("POST /api/v1/organizations/[orgId]/tournaments/[id]/publish", () => {
       setUser();
       setTournamentFetchResult({
         ...VALID_DRAFT_TOURNAMENT,
-        time_control: { base_minutes: 0 },
+        base_minutes: 0,
+        increment_seconds: 0,
+        delay_seconds: 0,
       });
       const res = await POST(makeRequest(), {
         params: Promise.resolve({ orgId: ORG_ID, id: TOUR_ID }),
@@ -502,7 +510,9 @@ describe("POST /api/v1/organizations/[orgId]/tournaments/[id]/publish", () => {
         ...VALID_DRAFT_TOURNAMENT,
         venue_name: "",
         venue_state: "",
-        format: { type: "", system: "", rounds: 0 },
+        format_type: null,
+        rounds: null,
+        pairing_system: null,
       });
       const res = await POST(makeRequest(), {
         params: Promise.resolve({ orgId: ORG_ID, id: TOUR_ID }),

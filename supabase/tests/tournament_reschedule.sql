@@ -47,12 +47,12 @@ BEGIN
   INSERT INTO tournaments (
     organization_id, name, venue_name, venue_state, venue_address,
     start_date, end_date, registration_deadline,
-    format, time_control, entry_fees, max_participants, status
+    format_type, rounds, pairing_system, base_minutes, increment_seconds, entry_fees, max_participants, status
   ) VALUES (
     v_org, 'RESCHEDULE ME', 'Venue', 'Selangor', 'Address',
     current_date + 30, current_date + 31, date_trunc('second', now()) + interval '20 days',
-    '{"type":"classical","rounds":9,"system":"swiss"}',
-    '{"base_minutes":90,"increment_seconds":30}',
+    'classical', 9, 'swiss',
+    90, 30,
     jsonb_build_object(
       'standard', jsonb_build_object('amount_cents', 10000),
       'additional', jsonb_build_array(
@@ -67,12 +67,12 @@ BEGIN
   INSERT INTO tournaments (
     organization_id, name, venue_name, venue_state, venue_address,
     start_date, end_date, registration_deadline,
-    format, time_control, entry_fees, max_participants, status
+    format_type, rounds, pairing_system, base_minutes, increment_seconds, entry_fees, max_participants, status
   ) VALUES (
     v_org, 'RESCHEDULE SOON', 'Venue', 'Selangor', 'Address',
     current_date + 30, current_date + 30, date_trunc('second', now()) + interval '20 days',
-    '{"type":"classical","rounds":9,"system":"swiss"}',
-    '{"base_minutes":90,"increment_seconds":30}',
+    'classical', 9, 'swiss',
+    90, 30,
     '{"standard": {"amount_cents": 10000}}',
     100, 'published'
   ) RETURNING id INTO v_soon;
@@ -127,7 +127,7 @@ BEGIN
   END IF;
   v_failed := false;
   BEGIN
-    UPDATE tournaments SET format = '{"type":"rapid","rounds":7,"system":"swiss"}' WHERE id = v_t;
+    UPDATE tournaments SET format_type = 'rapid', rounds = 7 WHERE id = v_t;
   EXCEPTION WHEN SQLSTATE 'P0001' THEN
     v_failed := true;
   END;

@@ -17,6 +17,7 @@ import {
   resolveTimeZone,
 } from "@/lib/tournaments/datetime";
 import { countryName } from "@/lib/reference/countries";
+import { pairingSystemLabel } from "@/lib/tournaments/format";
 import { registrationStatus as computeRegistrationStatus } from "@/lib/tournaments/registration-status";
 import TournamentTabs from "./TournamentTabs";
 import StartingRankTab from "./StartingRankTab";
@@ -181,7 +182,7 @@ export default function TournamentDetail({
               value={tr("formatValue", {
                 format: formatLabel(t.format?.type),
                 system: tChess("system", {
-                  system: capitalise(t.format?.system ?? ""),
+                  system: pairingSystemLabel(t.format?.system),
                 }),
                 rounds: tChess("rounds", { count: t.format?.rounds ?? 0 }),
               })}

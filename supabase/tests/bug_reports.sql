@@ -54,8 +54,8 @@ BEGIN
   INSERT INTO user_global_roles (user_id, role_id) VALUES (v_admin, v_admin_role);
 
   -- What POST /api/v1/feedback writes, through the service role.
-  INSERT INTO bug_reports (user_id, description, context)
-    VALUES (v_reporter, 'The register button does nothing', '{"path": "/"}')
+  INSERT INTO bug_reports (user_id, description, path)
+    VALUES (v_reporter, 'The register button does nothing', '/')
     RETURNING id INTO v_report;
   INSERT INTO bug_reports (user_id, description)
     VALUES (NULL, 'Signed-out report');

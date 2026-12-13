@@ -16,6 +16,10 @@ import { withAuditContext } from "@/services/supabase/audit-context";
 import type { Json } from "@/services/supabase/database";
 import { errorText, withRequestLocale } from "@/i18n/api-locale";
 import { normalizeRestrictions } from "@/lib/tournaments/restrictions";
+import {
+  formatColumnsFromInput,
+  timeControlColumnsFromInput,
+} from "@/lib/tournaments/format";
 
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -245,17 +249,19 @@ async function handlePost(
   const is_mcf_rated =
     typeof body.is_mcf_rated === "boolean" ? body.is_mcf_rated : false;
 
-  const format = {
-    type: body.format?.type ?? "",
-    system: body.format?.system ?? "",
-    rounds: body.format?.rounds ?? 0,
-  };
-
-  const time_control = {
-    base_minutes: body.time_control?.base_minutes ?? 0,
-    increment_seconds: body.time_control?.increment_seconds ?? 0,
-    delay_seconds: body.time_control?.delay_seconds ?? 0,
-  };
+  const format = formatColumnsFromInput(body.format ?? {});
+  const time_control = timeControlColumnsFromInput(body.time_control ?? {});
+  if (!format || !time_control) {
+    return NextResponse.json(
+      {
+        error: {
+          code: "VALIDATION_ERROR",
+          message: errorText("invalidFormat"),
+        },
+      },
+      { status: 400 },
+    );
+  }
 
   const entry_fees: EntryFeesInput = body.entry_fees ?? {
     standard: { amount_cents: 0 },
@@ -303,8 +309,8 @@ async function handlePost(
       start_date,
       end_date,
       registration_deadline,
-      format,
-      time_control,
+      ...format,
+      ...time_control,
       is_fide_rated,
       is_mcf_rated,
       entry_fees,

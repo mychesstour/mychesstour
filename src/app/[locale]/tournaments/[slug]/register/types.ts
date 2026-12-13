@@ -6,7 +6,9 @@ export interface PlayerProfile {
   oku_status: OkuStatus;
   date_of_birth: string | null;
   title: ChessTitle | null;
-  fide_rating: Record<string, number> | null;
+  fide_standard_rating: number | null;
+  fide_rapid_rating: number | null;
+  fide_blitz_rating: number | null;
   national_rating: number | null;
   fide_id: number | null;
   mcf_id: number | null;
