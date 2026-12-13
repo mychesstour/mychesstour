@@ -897,16 +897,16 @@ BEGIN
       INSERT INTO public.payments (
         type, tournament_id, user_id, organization_id,
         gross_amount_cents, platform_fee_cents, net_amount_cents, currency,
-        payment_method, chip_transaction_id, status, paid_at, created_at
+        payment_method, status, paid_at, created_at
       ) VALUES (
         'prize_funding', v_t.id, NULL, v_t.organization_id,
         v_funder.amount_cents, 0, v_funder.amount_cents, 'MYR',
-        'fpx_b2c', v_chip_id, 'paid', v_settled_at, v_settled_at
+        'fpx_b2c', 'paid', v_settled_at, v_settled_at
       ) RETURNING id INTO new_pay_id;
 
       INSERT INTO public.prize_fundings (
         id, tournament_id, funder_name, funder_email, amount_cents,
-        status, chip_transaction_id, payment_method, payment_id, paid_at,
+        status, chip_purchase_id, payment_method, payment_id, paid_at,
         created_at, updated_at
       ) VALUES (
         new_fund_id, v_t.id, v_funder.funder_name, v_funder_email, v_funder.amount_cents,

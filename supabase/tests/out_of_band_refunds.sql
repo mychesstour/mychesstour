@@ -106,8 +106,8 @@ BEGIN
   END IF;
   IF NOT EXISTS (
     SELECT 1 FROM payments
-    WHERE registration_id = v_regs[1] AND type = 'refund' AND status = 'paid'
-      AND chip_transaction_id = 'oob-refund-1' AND gross_amount_cents = v_gross AND payment_method = 'fpx_b2c'
+    WHERE id = v_refund.payment_id AND registration_id = v_regs[1] AND type = 'refund' AND status = 'paid'
+      AND gross_amount_cents = v_gross AND payment_method = 'fpx_b2c'
   ) THEN
     RAISE EXCEPTION 'O2 FAIL: the mirrored refund ledger row is booked';
   END IF;
@@ -156,9 +156,10 @@ BEGIN
   IF v_count <> 3 THEN
     RAISE EXCEPTION 'O4 FAIL: a ledger row per line, got %', v_count;
   END IF;
-  IF (SELECT registration_id FROM payments WHERE chip_transaction_id = 'oob-refund-4')
-     <> (v_res->'registration_ids'->>0)::uuid THEN
-    RAISE EXCEPTION 'O4 FAIL: only the first line''s ledger row carries the CHIP refund id';
+  SELECT count(*) INTO v_count FROM refunds rf JOIN payments p ON p.id = rf.payment_id
+    WHERE rf.registration_id = ANY (v_regs) AND p.registration_id = rf.registration_id AND p.type = 'refund';
+  IF v_count <> 3 THEN
+    RAISE EXCEPTION 'O4 FAIL: every refunds row points at its own ledger row, got %', v_count;
   END IF;
 
   -- ===== O5 ==================================================================

@@ -136,8 +136,7 @@ BEGIN
     RAISE EXCEPTION 'C1 FAIL: items not returned in order: %', v_res->'items';
   END IF;
   SELECT count(*) INTO v_count FROM payments
-    WHERE checkout_attempt_id = v_attempt AND user_id = v_gwen AND status = 'pending'
-      AND chip_transaction_id IS NULL;
+    WHERE checkout_attempt_id = v_attempt AND user_id = v_gwen AND status = 'pending';
   IF v_count <> 3 OR (SELECT payer_user_id FROM checkout_attempts WHERE id = v_attempt) <> v_gwen THEN
     RAISE EXCEPTION 'C1 FAIL: % line items paid by Gwen', v_count;
   END IF;

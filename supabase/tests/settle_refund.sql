@@ -156,8 +156,10 @@ BEGIN
      OR v_ledger.net_amount_cents <> v_src.net_amount_cents THEN
     RAISE EXCEPTION 'R2 FAIL: refund ledger amounts do not mirror the registration payment';
   END IF;
-  IF v_ledger.chip_transaction_id <> 'chip-refund-a' OR v_ledger.paid_at IS NULL THEN
-    RAISE EXCEPTION 'R2 FAIL: refund ledger chip id / paid_at not set';
+  IF v_ledger.paid_at IS NULL
+     OR (SELECT payment_id FROM refunds WHERE registration_id = v_reg_a AND chip_refund_id = 'chip-refund-a')
+        IS DISTINCT FROM v_ledger.id THEN
+    RAISE EXCEPTION 'R2 FAIL: refund ledger paid_at not set, or the refund doesn''t point at it';
   END IF;
 
   SELECT status INTO v_status FROM refunds WHERE id = v_refund_a;

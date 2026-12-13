@@ -38,7 +38,7 @@ export interface SyncPrizeFundingResult {
 
 type ReconcileResult = {
   created: string[];
-  cancelled: { id: string; chip_transaction_id: string | null }[];
+  cancelled: { id: string; chip_purchase_id: string | null }[];
   missing_contacts: string[];
   released: boolean;
 };
@@ -82,12 +82,12 @@ export async function syncPrizeFundingRequests(
 }
 
 async function cancelPurchases(
-  cancelled: { id: string; chip_transaction_id: string | null }[],
+  cancelled: { id: string; chip_purchase_id: string | null }[],
 ): Promise<void> {
   const results = await Promise.allSettled(
     cancelled
-      .filter((c) => c.chip_transaction_id)
-      .map((c) => cancelChipPurchase(c.chip_transaction_id!)),
+      .filter((c) => c.chip_purchase_id)
+      .map((c) => cancelChipPurchase(c.chip_purchase_id!)),
   );
   results.forEach((r, i) => {
     if (r.status === "rejected") {
@@ -233,7 +233,7 @@ async function createLink(
 
   const { data, error } = await supabaseAdmin
     .from("prize_fundings")
-    .update({ chip_transaction_id: purchase.id, checkout_url: purchase.checkout_url })
+    .update({ chip_purchase_id: purchase.id, checkout_url: purchase.checkout_url })
     .eq("id", row.id)
     .eq("status", "pending")
     .is("cancelled_at", null)

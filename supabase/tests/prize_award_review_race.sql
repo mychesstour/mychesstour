@@ -103,7 +103,7 @@ BEGIN
     ) AS r(id uuid);
 
     SELECT id INTO v_fund FROM dblink('race_a', format(
-      $q$INSERT INTO prize_fundings (tournament_id, funder_name, funder_email, amount_cents, chip_transaction_id)
+      $q$INSERT INTO prize_fundings (tournament_id, funder_name, funder_email, amount_cents, chip_purchase_id)
          VALUES (%L, 'Acme', 'acme@sponsor.test', 50000, %L) RETURNING id$q$,
       v_t, 'prize_race_' || v_tag)
     ) AS r(id uuid);
@@ -121,9 +121,9 @@ BEGIN
 
     PERFORM dblink_exec('race_a', format(
       $q$INSERT INTO payments (type, tournament_id, organization_id, gross_amount_cents, net_amount_cents,
-                               chip_transaction_id, status, paid_at)
-         VALUES ('player_prize', %L, %L, 40000, 40000, %L, 'paid', now())$q$,
-      v_t, v_org, 'send_prize_race_' || v_tag));
+                               status, paid_at)
+         VALUES ('player_prize', %L, %L, 40000, 40000, 'paid', now())$q$,
+      v_t, v_org));
 
     SELECT id INTO v_award_a FROM dblink('race_a', format(
       $q$SELECT enter_prize_award(%L, %L, 'Open', '2nd', 7500, %L)$q$, v_t, v_users[1], v_admin)

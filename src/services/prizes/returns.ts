@@ -350,7 +350,7 @@ export async function findPrizeReturnForPurchase(
   const { data: funding, error: fundingError } = await supabaseAdmin
     .from("prize_fundings")
     .select("id")
-    .eq("chip_transaction_id", purchaseId)
+    .eq("chip_purchase_id", purchaseId)
     .maybeSingle();
   if (fundingError) return { error: fundingError };
   if (!funding) return { isPrizeFunding: false, returnId: null };

@@ -139,9 +139,9 @@ BEGIN
     RAISE EXCEPTION '3 FAIL: ledger amounts wrong: gross=% net=% fee=%',
       v_ledger.gross_amount_cents, v_ledger.net_amount_cents, v_ledger.platform_fee_cents;
   END IF;
-  IF v_ledger.chip_transaction_id <> 'send_5001' OR v_ledger.status <> 'paid'
+  IF v_ledger.status <> 'paid'
      OR v_ledger.payment_method <> 'chip_send' OR v_ledger.user_id IS NOT NULL OR v_ledger.paid_at IS NULL THEN
-    RAISE EXCEPTION '3 FAIL: ledger metadata wrong: chip=% status=%', v_ledger.chip_transaction_id, v_ledger.status;
+    RAISE EXCEPTION '3 FAIL: ledger metadata wrong: status=% method=%', v_ledger.status, v_ledger.payment_method;
   END IF;
 
   SELECT * INTO v_po FROM payouts WHERE id = v_id;
@@ -266,7 +266,8 @@ BEGIN
   IF (v_res->>'over_payout')::boolean IS NOT TRUE THEN
     RAISE EXCEPTION '7 FAIL: over_payout not flagged: %', v_res;
   END IF;
-  IF NOT EXISTS (SELECT 1 FROM payments WHERE chip_transaction_id = 'send_5004' AND status = 'paid') THEN
+  IF NOT EXISTS (SELECT 1 FROM payouts po JOIN payments p ON p.id = po.payment_id
+                  WHERE po.id = v_id2 AND po.chip_send_instruction_id = 5004 AND p.status = 'paid') THEN
     RAISE EXCEPTION '7 FAIL: the money left, but no ledger row was booked';
   END IF;
   RAISE NOTICE '7 PASS — over-payout flagged and still booked';

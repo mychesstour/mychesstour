@@ -15,7 +15,7 @@ export async function findPrizeFundingForPurchase(
     const { data, error } = await supabaseAdmin
       .from("prize_fundings")
       .select("id")
-      .eq("chip_transaction_id", purchaseId)
+      .eq("chip_purchase_id", purchaseId)
       .maybeSingle();
     if (error) return { error: { code: error.code, message: error.message } };
     const id = (data as { id: string } | null)?.id ?? null;

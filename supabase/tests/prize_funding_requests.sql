@@ -171,11 +171,11 @@ BEGIN
   RAISE NOTICE 'Q2 PASS — matching requests are kept';
 
   -- ===== Q3: a changed share supersedes the open request ======================
-  UPDATE prize_fundings SET chip_transaction_id = 'purchase-acme-1', checkout_url = 'https://gate.test/1'
+  UPDATE prize_fundings SET chip_purchase_id = 'purchase-acme-1', checkout_url = 'https://gate.test/1'
     WHERE id = v_acme;
   UPDATE tournaments SET prizes = pg_temp.prizes('platform', 40000) WHERE id = v_t;
   v_res := reconcile_prize_funding_requests(v_t);
-  IF v_res->'cancelled' <> jsonb_build_array(jsonb_build_object('id', v_acme, 'chip_transaction_id', 'purchase-acme-1'))
+  IF v_res->'cancelled' <> jsonb_build_array(jsonb_build_object('id', v_acme, 'chip_purchase_id', 'purchase-acme-1'))
      OR jsonb_array_length(v_res->'created') <> 1 THEN
     RAISE EXCEPTION 'Q3 FAIL: %', v_res;
   END IF;

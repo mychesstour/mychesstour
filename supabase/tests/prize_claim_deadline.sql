@@ -53,7 +53,7 @@ BEGIN
     100, 'published'
   ) RETURNING id INTO v_t;
 
-  INSERT INTO prize_fundings (tournament_id, funder_name, funder_email, amount_cents, chip_transaction_id)
+  INSERT INTO prize_fundings (tournament_id, funder_name, funder_email, amount_cents, chip_purchase_id)
     VALUES (v_t, 'Acme', 'acme@sponsor.test', 50000, 'pcd_' || v_t)
     RETURNING id INTO v_fund;
   PERFORM settle_prize_funding(v_fund, true, 50000);

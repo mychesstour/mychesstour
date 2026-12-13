@@ -169,7 +169,7 @@ BEGIN
   END IF;
 
   -- A refund with a CHIP refund id but no processed_at: money moved.
-  UPDATE refunds SET processed_at = NULL, status = 'pending' WHERE id = v_refund_a;
+  UPDATE refunds SET processed_at = NULL, payment_id = NULL, status = 'pending' WHERE id = v_refund_a;
   IF EXISTS (SELECT 1 FROM list_unfired_cancellation_refunds(c_grace, 100) WHERE refund_id = v_refund_a) THEN
     RAISE EXCEPTION 'S5 FAIL: a refund with a chip_refund_id is on the unfired list';
   END IF;
