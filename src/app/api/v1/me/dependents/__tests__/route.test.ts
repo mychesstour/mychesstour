@@ -441,7 +441,7 @@ describe("PATCH /api/v1/me/dependents/[id]", () => {
 
   it("404s for anyone who isn't the active guardian, writing nothing", async () => {
     mockGetDependent.mockResolvedValue({ ok: true, data: null });
-    const res = await patch({ nationality: "Malaysia" });
+    const res = await patch({ nationality: "MY" });
     expect(res.status).toBe(404);
     expect(mockUpsert).not.toHaveBeenCalled();
   });
@@ -451,18 +451,18 @@ describe("PATCH /api/v1/me/dependents/[id]", () => {
       ok: true,
       data: view({ date_of_birth: `${new Date().getUTCFullYear() - 19}-01-01` }),
     });
-    const res = await patch({ nationality: "Malaysia" });
+    const res = await patch({ nationality: "MY" });
     expect(res.status).toBe(409);
     expect((await res.json()).error.code).toBe("AGED_OUT");
     expect(mockUpsert).not.toHaveBeenCalled();
   });
 
   it("updates the dependent's profile, not the guardian's", async () => {
-    const res = await patch({ nationality: " Malaysia ", gender: "male" });
+    const res = await patch({ nationality: " my ", gender: "male" });
     expect(res.status).toBe(200);
     expect(mockFrom).toHaveBeenCalledWith("player_profiles");
     expect(mockUpsert).toHaveBeenCalledWith(
-      { user_id: CHILD_ID, nationality: "Malaysia", gender: "male" },
+      { user_id: CHILD_ID, nationality: "MY", gender: "male" },
       { onConflict: "user_id" },
     );
   });
@@ -470,11 +470,11 @@ describe("PATCH /api/v1/me/dependents/[id]", () => {
   it("applies the set-once rules from the profile route", async () => {
     mockGetDependent.mockResolvedValue({
       ok: true,
-      data: view({ gender: "female", nationality: "Malaysia", fide_id: 5 }),
+      data: view({ gender: "female", nationality: "MY", fide_id: 5 }),
     });
     const res = await patch({
       gender: "male",
-      nationality: "Singapore",
+      nationality: "SG",
       fide_id: 6,
       date_of_birth: "2015-01-01",
       title: "GM",

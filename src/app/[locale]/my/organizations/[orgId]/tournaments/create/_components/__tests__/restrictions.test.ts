@@ -17,14 +17,14 @@ describe("toPersistedRestrictions", () => {
         { kind: "min_rating", value: "1000" },
         { kind: "max_rating", value: "2000" },
         { kind: "gender", value: "Female" },
-        { kind: "nationality", value: "Malaysia" },
+        { kind: "nationality", value: "MY" },
       ]),
     ).toEqual([
       { type: "age", max: 18 },
       { type: "rating", min: 1000 },
       { type: "rating", max: 2000 },
       { type: "gender", value: "female" },
-      { type: "nationality", value: "Malaysia" },
+      { type: "nationality", value: "MY" },
     ]);
   });
 
@@ -44,7 +44,7 @@ describe("fromPersistedRestrictions", () => {
           { type: "rating", min: 1000 },
           { type: "rating", max: 2000 },
           { type: "gender", value: "female" },
-          { type: "nationality", value: "Malaysia" },
+          { type: "nationality", value: "MY" },
         ]),
       ),
     ).toEqual([
@@ -52,7 +52,7 @@ describe("fromPersistedRestrictions", () => {
       { kind: "min_rating", value: "1000" },
       { kind: "max_rating", value: "2000" },
       { kind: "gender", value: "female" },
-      { kind: "nationality", value: "Malaysia" },
+      { kind: "nationality", value: "MY" },
     ]);
   });
 
@@ -81,7 +81,7 @@ describe("round-trip", () => {
     const rows = [
       { kind: "max_age" as const, value: "18" },
       { kind: "min_rating" as const, value: "1000" },
-      { kind: "nationality" as const, value: "Malaysia" },
+      { kind: "nationality" as const, value: "MY" },
       { kind: "gender" as const, value: "female" },
     ];
     const roundTripped = stripIds(
@@ -96,11 +96,11 @@ describe("enforcement integration", () => {
     // The bug this fixes: wizard restrictions were stored as unrecognized UI
     // labels. The mapped output must normalize to enforceable fields.
     const persisted = toPersistedRestrictions([
-      { kind: "nationality", value: "Malaysia" },
+      { kind: "nationality", value: "MY" },
       { kind: "max_age", value: "18" },
     ]);
     expect(normalizeRestrictions(persisted)).toEqual({
-      nationality: "Malaysia",
+      nationality: "MY",
       max_age: 18,
     });
   });

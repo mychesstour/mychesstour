@@ -3,7 +3,7 @@ import { Link } from "@/i18n/navigation";
 import Image from "next/image";
 import { CircleFlag } from "react-circle-flags";
 import { FemaleIcon, MaleIcon } from "@/app/components/Icons";
-import { resolveCountry } from "@/lib/reference/countries";
+import { countryByCode } from "@/lib/reference/countries";
 import type { PublicPlayerProfile } from "@/app/[locale]/profile/types";
 
 interface StatCardProps {
@@ -43,7 +43,7 @@ export default function PublicProfile({ profile, isOwner }: Props) {
   const fide = profile.fide_rating;
   const fmt = (n: number | null | undefined) => (n != null ? n : "—");
 
-  const country = resolveCountry(profile.nationality);
+  const country = countryByCode(profile.nationality);
   const countryCode = country?.alpha2.toLowerCase();
 
   return (

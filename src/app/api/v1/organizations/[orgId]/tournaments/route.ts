@@ -15,6 +15,7 @@ import { internalErrorResponse } from "@/lib/http/internal-error";
 import { withAuditContext } from "@/services/supabase/audit-context";
 import type { Json } from "@/services/supabase/database";
 import { errorText, withRequestLocale } from "@/i18n/api-locale";
+import { normalizeRestrictions } from "@/lib/tournaments/restrictions";
 
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -274,9 +275,19 @@ async function handlePost(
       ? body.prizes
       : null;
 
-  const restrictions = Array.isArray(body.restrictions)
-    ? body.restrictions
-    : null;
+  const normalized = normalizeRestrictions(body.restrictions);
+  if (!normalized.ok) {
+    return NextResponse.json(
+      {
+        error: {
+          code: "VALIDATION_ERROR",
+          message: errorText("invalidNationalityRestriction"),
+        },
+      },
+      { status: 400 },
+    );
+  }
+  const restrictions = normalized.restrictions;
 
   const { data: tournament, error: insertError } = await supabaseAdmin
     .from("tournaments")

@@ -1255,7 +1255,7 @@ describe("RegisterForm", () => {
           tournament={makeTournament()}
           userId="u1"
           playerProfile={MALE_PROFILE}
-          restrictions={{ nationality: "Malaysia" }}
+          restrictions={{ nationality: "MY" }}
         />,
       );
       expect(
@@ -1269,8 +1269,8 @@ describe("RegisterForm", () => {
         <RegisterForm
           tournament={makeTournament()}
           userId="u1"
-          playerProfile={{ ...MALE_PROFILE, nationality: "Singapore" }}
-          restrictions={{ nationality: "Malaysia" }}
+          playerProfile={{ ...MALE_PROFILE, nationality: "SG" }}
+          restrictions={{ nationality: "MY" }}
         />,
       );
       expect(

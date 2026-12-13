@@ -52,20 +52,20 @@ export function CountryDropdown({
   className,
 }: CountryDropdownProps) {
   const [open, setOpen] = React.useState(false);
-  const [selectedAlpha3, setSelectedAlpha3] = React.useState(defaultValue);
+  const [selectedCode, setSelectedCode] = React.useState(defaultValue);
 
   const [prevDefaultValue, setPrevDefaultValue] = React.useState(defaultValue);
   if (defaultValue !== prevDefaultValue) {
     setPrevDefaultValue(defaultValue);
-    setSelectedAlpha3(defaultValue);
+    setSelectedCode(defaultValue);
   }
 
-  const selected = selectedAlpha3
-    ? options.find((c) => c.alpha3 === selectedAlpha3)
+  const selected = selectedCode
+    ? options.find((c) => c.alpha2 === selectedCode)
     : undefined;
 
   const handleSelect = (country: Country) => {
-    setSelectedAlpha3(country.alpha3);
+    setSelectedCode(country.alpha2);
     onChange?.(country);
     setOpen(false);
   };
@@ -119,7 +119,7 @@ export function CountryDropdown({
             <CommandGroup>
               {options.map((country) => (
                 <CommandItem
-                  key={country.alpha3}
+                  key={country.alpha2}
                   value={country.name}
                   onSelect={() => handleSelect(country)}
                   className="gap-2"
@@ -133,7 +133,7 @@ export function CountryDropdown({
                   <CheckIcon
                     className={cn(
                       "size-4 shrink-0",
-                      selected?.alpha3 === country.alpha3
+                      selected?.alpha2 === country.alpha2
                         ? "opacity-100"
                         : "opacity-0",
                     )}

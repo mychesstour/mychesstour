@@ -153,8 +153,17 @@ describe("PATCH /api/v1/profile — FIDE sync", () => {
     expect(mockUpsert).not.toHaveBeenCalled();
   });
 
-  it("does not call FIDE for a non-FIDE field update", async () => {
+  it("refuses a nationality that isn't an ISO alpha-2 code", async () => {
     const res = await PATCH(makeReq({ nationality: "Malaysia" }));
+    expect(res.status).toBe(400);
+    expect(await res.json()).toMatchObject({
+      error: { code: "VALIDATION_ERROR" },
+    });
+    expect(mockUpsert).not.toHaveBeenCalled();
+  });
+
+  it("does not call FIDE for a non-FIDE field update", async () => {
+    const res = await PATCH(makeReq({ nationality: "MY" }));
     expect(res.status).toBe(200);
     expect(mockFetchFidePlayer).not.toHaveBeenCalled();
   });
@@ -171,7 +180,7 @@ describe("PATCH /api/v1/profile — FIDE sync", () => {
 
   it("429s a save once the user is over the profile-save limit, saving nothing", async () => {
     vi.mocked(hitWindow).mockResolvedValueOnce(300);
-    const res = await PATCH(makeReq({ nationality: "Malaysia" }));
+    const res = await PATCH(makeReq({ nationality: "MY" }));
 
     expect(hitWindow).toHaveBeenCalledWith(
       `development:ratelimit:profileSave:user:${appIdFor(USER)}`,
@@ -184,7 +193,7 @@ describe("PATCH /api/v1/profile — FIDE sync", () => {
   });
 
   it("counts only new FIDE IDs against the lookup limit", async () => {
-    await PATCH(makeReq({ nationality: "Malaysia" }));
+    await PATCH(makeReq({ nationality: "MY" }));
     expect(hitWindow).not.toHaveBeenCalledWith(
       expect.stringContaining("development:ratelimit:fideLookup:"),
       expect.anything(),
@@ -265,7 +274,7 @@ describe("PATCH /api/v1/profile — under-18 date of birth", () => {
       error: null,
     });
     const res = await PATCH(
-      makeReq({ date_of_birth: CHILD_DOB, nationality: "Malaysia" }),
+      makeReq({ date_of_birth: CHILD_DOB, nationality: "MY" }),
     );
     expect(res.status).toBe(200);
     expect(mockSingle).not.toHaveBeenCalled();

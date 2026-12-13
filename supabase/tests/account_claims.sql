@@ -125,7 +125,7 @@ BEGIN
   INSERT INTO player_profiles (user_id) VALUES (v_guardian), (v_second), (v_stranger);
 
   v_adult := (create_dependent(v_guardian, 'Ada', 'Adult', v_adult_dob, 'carer',
-                               'authorised', '2026-11-24', 'female', 'Malaysia',
+                               'authorised', '2026-11-24', 'female', 'MY',
                                'ada.old@test.local')->>'dependent_id')::uuid;
   v_child := (create_dependent(v_guardian, 'Kai', 'Kid', v_child_dob, 'parent',
                                'minor', '2026-11-24')->>'dependent_id')::uuid;
@@ -242,7 +242,7 @@ BEGIN
      OR v_row.first_name <> 'Ada' OR v_row.terms_version <> '2026-11-24'
      OR v_row.terms_accepted_at IS NULL OR v_row.verified_at IS NULL
      OR v_row.date_of_birth <> v_adult_dob
-     OR v_row.nationality <> 'Malaysia' THEN
+     OR v_row.nationality <> 'MY' THEN
     RAISE EXCEPTION 'A4 FAIL: the record after handover is %', row_to_json(v_row);
   END IF;
   IF (SELECT user_id FROM registrations WHERE id = v_reg) <> v_adult

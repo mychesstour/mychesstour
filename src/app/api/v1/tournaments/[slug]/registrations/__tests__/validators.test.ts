@@ -131,8 +131,8 @@ describe("normalizeRestrictions", () => {
   });
 
   it("normalizes a nationality restriction", () => {
-    const raw = [{ type: "nationality", value: "Malaysia" }];
-    expect(normalizeRestrictions(raw)).toEqual({ nationality: "Malaysia" });
+    const raw = [{ type: "nationality", value: "MY" }];
+    expect(normalizeRestrictions(raw)).toEqual({ nationality: "MY" });
   });
 
   it("ignores unknown restriction types (e.g. state)", () => {
@@ -146,11 +146,11 @@ describe("normalizeRestrictions", () => {
 
   it("handles combined seed-style restrictions", () => {
     const raw = [
-      { type: "nationality", value: "Malaysia" },
+      { type: "nationality", value: "MY" },
       { type: "age", max: 20 },
     ];
     expect(normalizeRestrictions(raw)).toEqual({
-      nationality: "Malaysia",
+      nationality: "MY",
       max_age: 20,
     });
   });
@@ -162,22 +162,11 @@ describe("normalizeRestrictions", () => {
 
 describe("checkRestrictions", () => {
   describe("nationality restriction", () => {
-    it("returns null when the player's nationality matches (by full name)", () => {
-      expect(
-        checkRestrictions(
-          { nationality: "Malaysia" },
-          makeProfile({ nationality: "Malaysia" }),
-          FIDE("rapid"),
-          NOW,
-        ),
-      ).toBeNull();
-    });
-
-    it("matches across formats (restriction 'MY' vs profile 'Malaysia')", () => {
+    it("returns null when the player's nationality code matches", () => {
       expect(
         checkRestrictions(
           { nationality: "MY" },
-          makeProfile({ nationality: "Malaysia" }),
+          makeProfile({ nationality: "MY" }),
           FIDE("rapid"),
           NOW,
         ),
@@ -186,8 +175,8 @@ describe("checkRestrictions", () => {
 
     it("returns 422 ELIGIBILITY_ERROR when the nationality does not match", async () => {
       const result = checkRestrictions(
-        { nationality: "Malaysia" },
-        makeProfile({ nationality: "Singapore" }),
+        { nationality: "MY" },
+        makeProfile({ nationality: "SG" }),
         FIDE("rapid"),
         NOW,
       );
@@ -199,7 +188,7 @@ describe("checkRestrictions", () => {
 
     it("returns 422 VALIDATION_ERROR when the player's nationality is missing", async () => {
       const result = checkRestrictions(
-        { nationality: "Malaysia" },
+        { nationality: "MY" },
         makeProfile({ nationality: null }),
         FIDE("rapid"),
         NOW,

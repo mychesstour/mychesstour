@@ -3,6 +3,9 @@
 - Status: Accepted
 - Date: 2026-11-21
 - Issue: #675
+- Update (2026-12-13): since #954 player nationality is also stored as an
+  ISO 3166-1 alpha-2 code, like `venue_country`. The two are still separate
+  questions; only the code format is shared.
 
 ## Context
 

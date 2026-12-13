@@ -398,7 +398,7 @@ export default function AddDependentForm({
               <CountryDropdown
                 id="dep-nationality"
                 placeholder={t("selectCountry")}
-                onChange={(c) => set("nationality", c.name)}
+                onChange={(c) => set("nationality", c.alpha2)}
               />
             </div>
           </div>

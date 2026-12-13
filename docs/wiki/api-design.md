@@ -77,7 +77,7 @@ The verify step is gated by the `SIGNUP_STEP_COOKIE`. Details in [authentication
 
 | Method | Path | Who | What |
 | -- | -- | -- | -- |
-| GET, PATCH | `/profile` | Signed in | Read or update the player profile. DOB, gender, nationality, `fide_id` and `mcf_id` are set-once. A new `fide_id` is checked against FIDE and backfills ratings and title. |
+| GET, PATCH | `/profile` | Signed in | Read or update the player profile. DOB, gender, nationality, `fide_id` and `mcf_id` are set-once. Nationality is an ISO 3166-1 alpha-2 code from the country list (#954); a name or alpha-3 code is a `VALIDATION_ERROR`. A new `fide_id` is checked against FIDE and backfills ratings and title. |
 | PATCH | `/profile/banking` | Signed in | Save or remove the player's bank account (prize payouts). Needs a current financial-data consent (`409 CONSENT_REQUIRED`). The full number is never returned. |
 | POST | `/profile/consents` | Signed in | Record a grant of health or financial data consent (#451). Called before the OKU upload or a bank save. |
 | POST, DELETE | `/profile/oku` | Signed in | Submit the uploaded OKU card for review (`oku_status = 'pending'`), or withdraw it, which deletes the files. |
@@ -125,7 +125,7 @@ Only the token's SHA-256 is stored. Invitations expire 30 days after they were s
 
 | Method | Path | Who | What |
 | -- | -- | -- | -- |
-| POST | `/organizations/:orgId/tournaments` | Owner/admin | Create a draft. |
+| POST | `/organizations/:orgId/tournaments` | Owner/admin | Create a draft. A nationality restriction must be an ISO 3166-1 alpha-2 code from the country list (#954), on create and on PATCH. |
 | GET, PATCH | `/organizations/:orgId/tournaments/:id` | Owner/admin | Read for editing, or update. What may change depends on the stage: [tournament-editing.md](./tournament-editing.md). |
 | POST | `/organizations/:orgId/tournaments/:id/publish` | Owner/admin | Validate and publish a draft (slug on first publish). A platform-distributed prize pool goes to `pending_funding` instead. |
 | POST | `/organizations/:orgId/tournaments/:id/close-registration` | Owner/admin | Close registration now. Irreversible. |

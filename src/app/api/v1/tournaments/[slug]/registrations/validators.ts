@@ -9,7 +9,7 @@ import {
   resolvePlayerRating,
 } from "@/app/[locale]/tournaments/utils";
 import type { RatingContext } from "@/app/[locale]/tournaments/utils";
-import { nationalityMatches, resolveCountry } from "@/lib/reference/countries";
+import { countryName, nationalityMatches } from "@/lib/reference/countries";
 import { isUnderAdultAge } from "@/lib/auth/adult-age";
 import { translatorFor } from "@/i18n/translator";
 import { apiLocale, errorText } from "@/i18n/api-locale";
@@ -156,9 +156,7 @@ export function checkRestrictions(
       );
     }
     if (!nationalityMatches(restrictions.nationality, profile.nationality)) {
-      const label =
-        resolveCountry(restrictions.nationality)?.name ??
-        restrictions.nationality;
+      const label = countryName(restrictions.nationality);
       return NextResponse.json(
         {
           error: {

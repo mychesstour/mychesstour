@@ -72,7 +72,7 @@ BEGIN
     user_id, date_of_birth, gender, nationality, fide_id, fide_verified_name,
     oku_status, oku_rejection_reason
   ) VALUES (
-    v_a, '2010-05-17', 'female', 'Malaysian', 98765432, 'Rahmanova, Aisyah',
+    v_a, '2010-05-17', 'female', 'MY', 98765432, 'Rahmanova, Aisyah',
     'rejected', 'Card shows a diagnosis of zzcondition'
   );
   -- A prize bank account (#523): its audit rows are keyed by the account id,
@@ -102,7 +102,7 @@ BEGIN
   -- Writes made AS user A, so changed_by = A: their own profile, a
   -- non-financial row elsewhere, and two financial rows.
   PERFORM set_config('request.jwt.claims', json_build_object('sub', v_auth_a)::text, true);
-  UPDATE player_profiles SET nationality = 'Malaysian (PR)' WHERE user_id = v_a;
+  UPDATE player_profiles SET nationality = 'SG' WHERE user_id = v_a;
   UPDATE organizations SET name = 'ANONYMISATION ORG RENAMED' WHERE id = v_org;
   INSERT INTO registrations (user_id, tournament_id, fee_tier)
     VALUES (v_a, v_tour, 'standard') RETURNING id INTO v_reg;
@@ -112,7 +112,7 @@ BEGIN
             pg_temp.new_attempt(v_tour, v_a, 10000));
 
   PERFORM set_config('request.jwt.claims', json_build_object('sub', v_auth_b)::text, true);
-  UPDATE player_profiles SET nationality = 'Malaysian' WHERE user_id = v_b;
+  UPDATE player_profiles SET nationality = 'MY' WHERE user_id = v_b;
   PERFORM set_config('request.jwt.claims', '{}', true);
 
   IF NOT EXISTS (SELECT 1 FROM audit_logs WHERE changed_by = v_a AND table_name = 'registrations') THEN

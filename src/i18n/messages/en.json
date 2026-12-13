@@ -2093,6 +2093,7 @@
     "createTournamentRole": "Admin or owner role required to create tournaments",
     "updateTournamentRole": "Admin or owner role required to update tournaments",
     "publishTournamentRole": "Admin or owner role required to publish tournaments",
+    "invalidNationalityRestriction": "Pick the nationality restriction from the country list",
     "tournamentNameRequired": "Tournament name is required",
     "tournamentNameEmpty": "Tournament name cannot be empty",
     "stateNotInCountry": "\"{state}\" is not a state of the selected country",

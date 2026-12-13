@@ -509,11 +509,6 @@
       "count": 7
     }
   },
-  "src/app/[locale]/tournaments/[slug]/_components/StartingRankTab.tsx": {
-    "local/no-comments": {
-      "count": 9
-    }
-  },
   "src/app/[locale]/tournaments/[slug]/_components/TournamentDetail.tsx": {
     "local/no-comments": {
       "count": 30
