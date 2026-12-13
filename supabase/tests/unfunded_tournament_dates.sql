@@ -1,6 +1,6 @@
 -- =============================================================================
--- Tournaments whose dates pass while still awaiting prize funding (#612,
--- 20261213090000_unfunded_tournament_dates.sql):
+-- Tournaments whose dates pass while still awaiting prize funding (#612, in
+-- 006_payment_functions.sql):
 --   U1  release_funded_tournament won't list a tournament whose first day has
 --       begun at the venue, even fully funded; settle_prize_funding pays it
 --       but leaves it unlisted

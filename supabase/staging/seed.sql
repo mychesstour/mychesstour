@@ -637,7 +637,7 @@ BEGIN
   -- first, then the 2027 calendar.
   --
   -- Each one leaving draft takes the commission in effect now (8%, from the
-  -- schedule's first row, 20261207090100_commission_schedule.sql). That row
+  -- schedule's first row, inserted by 001_tables.sql). That row
   -- is dated when the migration ran, though, after the published_at the
   -- seeded tournaments are given, so it is moved back a year: then
   -- commission_rate_at(published_at) agrees with each tournament's rate.

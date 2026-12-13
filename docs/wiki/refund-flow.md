@@ -142,7 +142,7 @@ Chargebacks (`payment.charged_back`, `payment.chargeback_reversed`) are routed o
 - `src/app/api/v1/cron/refunds/route.ts` + `.github/workflows/cancellation-refunds.yml` — the refund sweep's trigger; `src/services/refunds/sweep.ts` — `sweepUnfiredRefunds` (time-boxed, concurrency-capped first fire).
 - `src/services/refunds/fire.ts` — `fireRefund` (claim → optional CHIP reconcile → refund → sync settle); `src/lib/refunds/stuck-after.ts` — the stuck threshold.
 - `src/services/refunds/stuck.ts` — `loadStuckRefunds`; `src/app/api/v1/admin/refunds/route.ts` (list) and `[id]/refire/route.ts` (retry); `src/app/admin/refunds/` — the Stuck refunds page; the admin dashboard's `stuck_refunds` count and banner.
-- `src/app/api/v1/webhooks/chip/route.ts` — `handleRefundEvent` (correlate + async settle) and `handleOutOfBandRefund`; `src/services/refunds/out-of-band.ts` — `recordOutOfBandRefund` and its admin alerts; `supabase/migrations/20261214090000_out_of_band_refunds.sql` — `record_out_of_band_refund`.
+- `src/app/api/v1/webhooks/chip/route.ts` — `handleRefundEvent` (correlate + async settle) and `handleOutOfBandRefund`; `src/services/refunds/out-of-band.ts` — `recordOutOfBandRefund` and its admin alerts; `supabase/migrations/006_payment_functions.sql` — `record_out_of_band_refund`.
 - `supabase/migrations/003_functions_triggers.sql` — `review_tournament_cancellation` (queues refunds on approve).
 - `supabase/migrations/006_payment_functions.sql` — `settle_refund`, `list_unfired_cancellation_refunds`, `refund_fire_due`, `claim_refund_fire`, `list_stuck_refunds`.
 - `supabase/migrations/004_rls.sql` — "Players can view refunds of own registrations", "Org refund managers can view tournament refunds".

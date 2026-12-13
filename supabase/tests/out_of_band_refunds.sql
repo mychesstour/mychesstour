@@ -1,6 +1,6 @@
 -- =============================================================================
--- Refunds issued from the CHIP dashboard (#498,
--- 20261214090000_out_of_band_refunds.sql):
+-- Refunds issued from the CHIP dashboard (#498, in
+-- 006_payment_functions.sql):
 --   O1  an unknown purchase records nothing
 --   O2  a single-line purchase refunded in full: one refunds row (reason
 --       chip_dashboard, no requester, settled, CHIP refund id) and the mirrored

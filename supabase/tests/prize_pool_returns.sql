@@ -1,6 +1,6 @@
 -- =============================================================================
--- Returning prize pool money to its funders (#610,
--- 20261212090100_prize_pool_returns.sql):
+-- Returning prize pool money to its funders (#610, in
+-- 006_payment_functions.sql):
 --   R1  a cancelled tournament returns the whole pool, pro rata to what each
 --       purchase paid in, the shares adding up exactly; a second queue adds
 --       nothing

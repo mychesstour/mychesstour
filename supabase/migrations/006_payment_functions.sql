@@ -22,15 +22,16 @@
 --   gross        = amount                  (what the player pays)
 --   net          = amount - platform_fee   (what the organizer nets)
 -- =============================================
-CREATE OR REPLACE FUNCTION compute_registration_amounts(
+CREATE FUNCTION compute_registration_amounts(
   p_amount_cents    integer,
-  p_commission_rate smallint,
+  p_commission_rate numeric,
   OUT platform_fee_cents integer,
   OUT gross_amount_cents integer,
   OUT net_amount_cents   integer
 )
 LANGUAGE plpgsql
 IMMUTABLE
+SET search_path = public
 AS $$
 BEGIN
   platform_fee_cents := FLOOR(p_amount_cents::numeric * p_commission_rate / 100)::integer;
@@ -174,16 +175,13 @@ $$;
 -- items: [{user_id, registration_id, payment_id, fee_tier,
 -- gross_amount_cents}]} in the order given.
 -- =============================================
-CREATE FUNCTION start_checkout(
-  p_payer_user_id uuid,
-  p_tournament_id uuid,
-  p_items         jsonb
-)
-RETURNS jsonb
-LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path = public
-AS $$
+
+CREATE OR REPLACE FUNCTION start_checkout(p_payer_user_id uuid, p_tournament_id uuid, p_items jsonb)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
 DECLARE
   c_max_items                constant integer := 10;
   v_item                     jsonb;
@@ -192,7 +190,7 @@ DECLARE
   v_amount_cents             integer;
   v_user_ids                 uuid[] := ARRAY[]::uuid[];
   v_max                      integer;
-  v_commission_rate          smallint;
+  v_commission_rate          numeric(5,2);
   v_organization_id          uuid;
   v_amounts                  record;
   v_reg                      registrations;
@@ -222,6 +220,10 @@ BEGIN
     IF v_user_id IS NULL OR coalesce(v_fee_tier, '') = ''
        OR v_amount_cents IS NULL OR v_amount_cents < 0 THEN
       RAISE EXCEPTION 'INVALID_CART: every participant needs a user_id, a fee_tier and an amount_cents of 0 or more'
+        USING ERRCODE = 'P0001';
+    END IF;
+    IF NOT (v_fee_tier = ANY (enum_range(NULL::registration_fee_tier)::text[])) THEN
+      RAISE EXCEPTION 'INVALID_CART: % is not a fee tier', v_fee_tier
         USING ERRCODE = 'P0001';
     END IF;
     IF v_user_id = ANY (v_user_ids) THEN
@@ -272,7 +274,7 @@ BEGIN
     ORDER BY id
     FOR UPDATE
   LOOP
-    IF v_reg.status IN ('confirmed', 'forfeited') THEN
+    IF v_reg.status = 'confirmed' THEN
       RAISE EXCEPTION 'ALREADY_REGISTERED: participant % is already registered for this tournament', v_reg.user_id
         USING ERRCODE = 'P0001';
     END IF;
@@ -324,14 +326,12 @@ BEGIN
       AND user_id = v_user_id;
 
     IF v_registration_id IS NULL THEN
-      INSERT INTO registrations (user_id, tournament_id, fee_tier, status, registered_by)
-      VALUES (v_user_id, p_tournament_id, v_fee_tier, 'pending_payment',
-              NULLIF(p_payer_user_id, v_user_id))
+      INSERT INTO registrations (user_id, tournament_id, fee_tier, status)
+      VALUES (v_user_id, p_tournament_id, v_fee_tier::registration_fee_tier, 'pending_payment')
       RETURNING id INTO v_registration_id;
     ELSE
       UPDATE registrations
-      SET registered_by       = NULLIF(p_payer_user_id, v_user_id),
-          fee_tier            = v_fee_tier,
+      SET fee_tier            = v_fee_tier::registration_fee_tier,
           status              = 'pending_payment',
           registered_at       = now(),
           cancelled_at        = NULL,
@@ -346,7 +346,7 @@ BEGIN
     ) VALUES (
       'registration', p_tournament_id, v_registration_id, p_payer_user_id, v_organization_id,
       v_amounts.gross_amount_cents, v_amounts.platform_fee_cents,
-      v_amounts.net_amount_cents, v_fee_tier, 'MYR', 'pending',
+      v_amounts.net_amount_cents, v_fee_tier::registration_fee_tier, 'MYR', 'pending',
       v_attempt_id
     )
     RETURNING id INTO v_payment_id;
@@ -378,7 +378,7 @@ BEGIN
     'items', v_lines
   );
 END;
-$$;
+$function$;
 
 -- =============================================
 -- SETTLE CHECKOUT ATTEMPT (idempotent, keyed by the attempt)
@@ -743,7 +743,7 @@ AS $$
    AND p.status = 'paid'
   JOIN checkout_attempts a ON a.id = p.checkout_attempt_id
    AND a.chip_purchase_id IS NOT NULL
-  WHERE t.status = 'cancelled'
+  WHERE (t.status = 'cancelled' OR rf.reason = 'tournament_rescheduled')
     AND rf.status = 'pending'
     AND rf.processed_at IS NULL
     AND rf.chip_refund_id IS NULL
@@ -776,6 +776,7 @@ CREATE OR REPLACE FUNCTION refund_fire_due(
 RETURNS boolean
 LANGUAGE sql
 STABLE
+SET search_path = public
 AS $$
   SELECT p_last_fired_at IS NULL
       OR p_last_fired_at <= now() - p_min_age;
@@ -959,21 +960,18 @@ $$;
 --                   or repeated failure reports false, so the player hears about
 --                   a failure once, and about the money landing once.
 -- =============================================
-CREATE OR REPLACE FUNCTION settle_refund(
-  p_refund_id      uuid,
-  p_chip_refund_id varchar(255),
-  p_paid           boolean,
-  p_payment_method varchar(50) DEFAULT NULL
-)
-RETURNS jsonb
-LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path = public
-AS $$
+
+CREATE OR REPLACE FUNCTION public.settle_refund(p_refund_id uuid, p_chip_refund_id character varying, p_paid boolean, p_payment_method character varying DEFAULT NULL::character varying)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
 DECLARE
   v_refund   refunds;
   v_src      payments;
   v_settled  boolean := false;
+  v_payment  uuid;
 BEGIN
   SELECT * INTO v_refund FROM refunds WHERE id = p_refund_id FOR UPDATE;
 
@@ -1012,16 +1010,18 @@ BEGIN
     INSERT INTO payments (
       type, tournament_id, registration_id, user_id, organization_id,
       gross_amount_cents, platform_fee_cents, net_amount_cents, currency,
-      payment_method, chip_transaction_id, status, paid_at
+      payment_method, status, paid_at
     ) VALUES (
       'refund', v_src.tournament_id, v_src.registration_id, v_src.user_id, v_src.organization_id,
       v_src.gross_amount_cents, v_src.platform_fee_cents, v_src.net_amount_cents, v_src.currency,
-      p_payment_method, p_chip_refund_id, 'paid', now()
-    );
+      p_payment_method, 'paid', now()
+    )
+    RETURNING id INTO v_payment;
 
     UPDATE refunds
       SET status         = 'approved',
           chip_refund_id = p_chip_refund_id,
+          payment_id     = v_payment,
           reviewed_at    = COALESCE(reviewed_at, now()),
           processed_at   = now()
       WHERE id = p_refund_id;
@@ -1045,7 +1045,7 @@ BEGIN
     'newly_failed', NOT p_paid AND v_refund.failed_at IS NULL
   );
 END;
-$$;
+$function$;
 
 -- =============================================
 -- SETTLE BANK ACCOUNT VERIFICATION
@@ -1368,6 +1368,12 @@ AS $$
     )
       THEN 'cancellation_pending'
     WHEN EXISTS (
+      SELECT 1 FROM tournament_reschedule_requests q
+      WHERE q.tournament_id = p_tournament_id
+        AND (q.status = 'pending' OR (q.status = 'approved' AND q.choice_deadline > now()))
+    )
+      THEN 'reschedule_pending'
+    WHEN EXISTS (
       SELECT 1 FROM refunds rf
       JOIN registrations r ON r.id = rf.registration_id
       WHERE r.tournament_id = p_tournament_id
@@ -1375,6 +1381,13 @@ AS $$
         AND rf.processed_at IS NULL
     )
       THEN 'refund_pending'
+    WHEN EXISTS (
+      SELECT 1 FROM chargebacks cb
+      WHERE cb.tournament_id = p_tournament_id
+        AND cb.status = 'open'
+        AND cb.checkout_attempt_id IS NOT NULL
+    )
+      THEN 'chargeback_open'
   END;
 $$;
 
@@ -1394,20 +1407,15 @@ $$;
 --
 -- Failures RAISE P0001 with a stable sentinel prefix for the route to map.
 -- =============================================
-CREATE OR REPLACE FUNCTION queue_payout(
-  p_tournament_id uuid,
-  p_kind          payout_kind,
-  p_amount_cents  integer,
-  p_requested_by  uuid
-)
-RETURNS uuid
-LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path = public
-AS $$
+
+
+CREATE OR REPLACE FUNCTION queue_payout(p_tournament_id uuid, p_kind payout_kind, p_amount_cents integer, p_requested_by uuid)
+ RETURNS uuid
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
 DECLARE
-  -- Mirrors MIN_PAYOUT_CENTS in src/services/payouts/constants.ts, so the database
-  -- enforces it even if a route is bypassed. Below this, CHIP fees exceed the transfer.
   c_min_payout_cents CONSTANT integer := 1000;
   v_tournament tournaments;
   v_blocked    text;
@@ -1434,33 +1442,24 @@ BEGIN
     RAISE EXCEPTION 'PAYOUT_BLOCKED: %', v_blocked USING ERRCODE = 'P0001';
   END IF;
 
-  IF v_tournament.organization_id IS NULL THEN
-    RAISE EXCEPTION 'PAYOUT_BLOCKED: tournament has no organizing organization'
-      USING ERRCODE = 'P0001';
-  END IF;
-
-  -- Checked before the amount: with a live payout in flight nothing is available,
-  -- and "already queued" is the true answer, not "below the minimum".
+  -- Checked before the amount: with an automatic payout in progress, "already
+  -- queued" is the true answer, not "below the minimum". A paid one doesn't stop
+  -- another: what is left is a top-up.
   IF EXISTS (
     SELECT 1 FROM payouts p
     WHERE p.tournament_id = p_tournament_id
       AND p.kind = 'automatic'
-      AND p.status <> 'failed'
+      AND p.status IN ('pending', 'processing')
   ) THEN
     RETURN NULL;
   END IF;
 
-  -- An unaccepted nomination redirects nothing.
   v_recipient := CASE
     WHEN v_tournament.beneficiary_accepted_at IS NOT NULL
       THEN v_tournament.beneficiary_organization_id
     ELSE v_tournament.organization_id
   END;
 
-  -- The amount is the admin's input, so it is checked before the recipient: a
-  -- typo'd amount should be reported as that, not as some other problem. An
-  -- omitted amount means everything available; an explicit one above that is a
-  -- mistake, and is refused rather than quietly reduced.
   v_available := available_payout_cents(p_tournament_id);
 
   IF p_amount_cents > v_available THEN
@@ -1493,14 +1492,13 @@ BEGIN
     p_tournament_id, v_tournament.organization_id, v_recipient, v_bank_id,
     'automatic', v_amount, 'approved', p_requested_by
   )
-  ON CONFLICT (tournament_id) WHERE (kind = 'automatic' AND status <> 'failed') DO NOTHING
+  ON CONFLICT (tournament_id) WHERE (kind = 'automatic' AND status IN ('pending', 'processing')) DO NOTHING
   RETURNING id INTO v_id;
 
   IF v_id IS NULL THEN
     RETURN NULL;
   END IF;
 
-  -- This row is the retry of any earlier failed attempt.
   UPDATE payouts
     SET superseded_by = v_id
     WHERE tournament_id = p_tournament_id
@@ -1510,7 +1508,7 @@ BEGIN
 
   RETURN v_id;
 END;
-$$;
+$function$;
 
 -- =============================================
 -- EARLY PAYOUT CAP
@@ -1704,17 +1702,14 @@ $$;
 --   PAYOUT_BELOW_MINIMUM:     <n> cents requested, the minimum is <m>
 --   EARLY_PAYOUT_INVALID:     a missing reason or a non-positive amount
 -- =============================================
-CREATE OR REPLACE FUNCTION request_early_payout(
-  p_tournament_id uuid,
-  p_user_id       uuid,
-  p_amount_cents  integer,
-  p_reason        text
-)
-RETURNS uuid
-LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path = public
-AS $$
+
+
+CREATE OR REPLACE FUNCTION public.request_early_payout(p_tournament_id uuid, p_user_id uuid, p_amount_cents integer, p_reason text)
+ RETURNS uuid
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
 DECLARE
   -- Mirrors MIN_PAYOUT_CENTS in src/services/payouts/constants.ts.
   c_min_payout_cents CONSTANT integer := 1000;
@@ -1732,25 +1727,19 @@ BEGIN
   IF p_reason IS NULL OR btrim(p_reason) = '' THEN
     RAISE EXCEPTION 'EARLY_PAYOUT_INVALID: a reason is required' USING ERRCODE = 'P0001';
   END IF;
-
   SELECT * INTO v_tournament FROM tournaments WHERE id = p_tournament_id FOR UPDATE;
-
   IF NOT FOUND THEN
     RAISE EXCEPTION 'tournament % not found', p_tournament_id USING ERRCODE = 'P0002';
   END IF;
-
-  IF NOT has_org_permission(p_user_id, v_tournament.organization_id, 'payout.request') THEN
+  IF NOT has_org_permission_for_user(p_user_id, v_tournament.organization_id, 'payout.request') THEN
     RAISE EXCEPTION 'PAYOUT_FORBIDDEN: payout.request is required on the organizing organization'
       USING ERRCODE = '42501';
   END IF;
-
   v_problem := early_payout_problem(p_tournament_id);
   IF v_problem IS NOT NULL THEN
     RAISE EXCEPTION 'EARLY_PAYOUT_NOT_ALLOWED: %', v_problem USING ERRCODE = 'P0001';
   END IF;
-
   SELECT c.cap_cents INTO v_cap FROM early_payout_cap(p_tournament_id) c;
-
   IF p_amount_cents > v_cap THEN
     RAISE EXCEPTION 'EARLY_PAYOUT_EXCEEDS_CAP: % cents requested, % cents can be paid early',
       p_amount_cents, v_cap
@@ -1761,7 +1750,6 @@ BEGIN
       p_amount_cents, c_min_payout_cents
       USING ERRCODE = 'P0001';
   END IF;
-
   -- early_payout_problem has already refused when both slots are held.
   SELECT s INTO v_seq
     FROM generate_series(1, 2) s
@@ -1775,11 +1763,9 @@ BEGIN
     )
     ORDER BY s
     LIMIT 1;
-
   SELECT b.id INTO v_bank_id
     FROM organization_bank_accounts b
     WHERE b.organization_id = v_tournament.organization_id AND b.is_active AND b.status = 'verified';
-
   INSERT INTO payouts (
     tournament_id, organization_id, recipient_organization_id, bank_account_id,
     kind, request_seq, amount_cents, approval, reason, requested_by
@@ -1788,7 +1774,6 @@ BEGIN
     'early', v_seq, p_amount_cents, 'pending', btrim(p_reason), p_user_id
   )
   RETURNING id INTO v_id;
-
   -- This request is the retry of a failed one in the same slot, if there is one.
   UPDATE payouts
     SET superseded_by = v_id
@@ -1797,10 +1782,9 @@ BEGIN
       AND request_seq = v_seq
       AND status = 'failed'
       AND superseded_by IS NULL;
-
   RETURN v_id;
 END;
-$$;
+$function$;
 
 -- =============================================
 -- REVIEW PAYOUT REQUEST
@@ -2003,19 +1987,14 @@ $$;
 -- physically left, and refusing to record it would make the ledger lie.
 -- paid_after_failed is the same alarm for a row we had already written off.
 -- =============================================
-CREATE OR REPLACE FUNCTION settle_payout(
-  p_payout_id                uuid,
-  p_chip_send_instruction_id bigint,
-  p_paid                     boolean,
-  p_amount_cents             integer DEFAULT NULL,
-  p_receipt_url              text DEFAULT NULL,
-  p_failure_reason           text DEFAULT NULL
-)
-RETURNS jsonb
-LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path = public
-AS $$
+
+
+CREATE OR REPLACE FUNCTION public.settle_payout(p_payout_id uuid, p_chip_send_instruction_id bigint, p_paid boolean, p_amount_cents integer DEFAULT NULL::integer, p_receipt_url text DEFAULT NULL::text, p_failure_reason text DEFAULT NULL::text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
 DECLARE
   v_payout      payouts;
   v_instruction bigint;
@@ -2059,11 +2038,11 @@ BEGIN
     INSERT INTO payments (
       type, tournament_id, user_id, organization_id,
       gross_amount_cents, platform_fee_cents, net_amount_cents, currency,
-      payment_method, chip_transaction_id, status, paid_at
+      payment_method, status, paid_at
     ) VALUES (
       'organizer_payout', v_payout.tournament_id, NULL, v_payout.organization_id,
       v_settled, 0, v_settled, 'MYR',
-      'chip_send', 'send_' || v_instruction, 'paid', now()
+      'chip_send', 'paid', now()
     )
     RETURNING id INTO v_payment_id;
 
@@ -2095,7 +2074,7 @@ BEGIN
     'over_payout',       v_over_payout
   );
 END;
-$$;
+$function$;
 
 -- =============================================
 -- PAYOUT READ HELPERS
@@ -2209,6 +2188,8 @@ $$;
 -- What a platform admin could pay out by hand right now: published tournaments with
 -- at least the minimum available and no live automatic payout. Anything in the way
 -- is returned rather than filtered out, so the admin can see why it can't be paid.
+
+
 CREATE OR REPLACE FUNCTION list_admin_payout_candidates()
 RETURNS TABLE (
   tournament_id             uuid,
@@ -2238,7 +2219,7 @@ AS $$
     WHERE t.status = 'published'
       AND NOT EXISTS (
         SELECT 1 FROM payouts p
-        WHERE p.tournament_id = t.id AND p.kind = 'automatic' AND p.status <> 'failed'
+        WHERE p.tournament_id = t.id AND p.kind = 'automatic' AND p.status IN ('pending', 'processing')
       )
   )
   SELECT
@@ -2255,7 +2236,7 @@ AS $$
   FROM candidates c
   LEFT JOIN organizations organizer ON organizer.id = c.organization_id
   LEFT JOIN organizations recipient ON recipient.id = c.recipient_id
-  WHERE c.available >= 1000  -- MIN_PAYOUT_CENTS, as in queue_payout
+  WHERE c.available >= 1000
   ORDER BY c.end_date;
 $$;
 
@@ -2290,7 +2271,11 @@ STABLE
 SET search_path = public
 AS $$
   SELECT COALESCE(
-    -- the schedule branch goes here
+    (SELECT max(s.ends_at)
+       FROM tournament_schedule_items s
+      WHERE s.tournament_id = t.id
+     HAVING max(s.ends_at) >= (t.end_date::timestamp AT TIME ZONE t.timezone)
+        AND max(s.ends_at) <= ((t.end_date + 1)::timestamp AT TIME ZONE t.timezone)),
     ((t.end_date + 1)::timestamp AT TIME ZONE t.timezone)
   )
   FROM tournaments t
@@ -2326,6 +2311,8 @@ $$;
 -- tests can stand at an exact instant either side of a deadline, which now()
 -- (fixed for a whole transaction) doesn't allow.
 -- =============================================
+
+
 CREATE OR REPLACE FUNCTION list_payable_tournaments(
   p_hold_days integer,
   p_min_cents integer,
@@ -2366,12 +2353,6 @@ AS $$
         WHERE p.tournament_id = e.id
           AND p.approval <> 'rejected'
           AND p.status IN ('pending', 'processing')
-      )
-      AND NOT EXISTS (
-        SELECT 1 FROM payouts p
-        WHERE p.tournament_id = e.id
-          AND p.kind = 'automatic'
-          AND p.status <> 'failed'
       )
   )
   SELECT c.id, c.name, c.recipient_id, c.end_instant, c.available
@@ -2414,6 +2395,7 @@ CREATE OR REPLACE FUNCTION declared_prize_total_cents(p_prizes jsonb)
 RETURNS integer
 LANGUAGE sql
 IMMUTABLE
+SET search_path = public
 AS $$
   SELECT COALESCE((
     SELECT SUM((e->>'amount_cents')::numeric)
@@ -2444,6 +2426,7 @@ CREATE OR REPLACE FUNCTION declared_prize_amount_cents(
 RETURNS integer
 LANGUAGE sql
 IMMUTABLE
+SET search_path = public
 AS $$
   SELECT CASE
     WHEN p_place IS NULL THEN (
@@ -2471,19 +2454,37 @@ AS $$
   END;
 $$;
 
+-- What returns are still in flight for a tournament: queued or fired, not
+-- settled. Already counted against the pool, so nothing queues them twice.
+CREATE OR REPLACE FUNCTION prize_returns_in_flight_cents(p_tournament_id uuid)
+RETURNS integer
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  SELECT COALESCE(SUM(r.amount_cents), 0)::integer
+  FROM prize_returns r
+  WHERE r.tournament_id = p_tournament_id
+    AND r.processed_at IS NULL;
+$$;
+
 -- Where a tournament's prize pool stands, in one row. Every caller (the
 -- registration gate, the review guard, both dashboards) reads it from here.
 CREATE OR REPLACE FUNCTION prize_pool_position(p_tournament_id uuid)
 RETURNS TABLE (
-  distribution        text,
-  declared_cents      integer,
-  funded_cents        integer,
-  paid_out_cents      integer,
-  balance_cents       integer,
-  reserved_cents      integer,
+  distribution         text,
+  declared_cents       integer,
+  funded_cents         integer,
+  paid_out_cents       integer,
+  balance_cents        integer,
+  reserved_cents       integer,
   pending_review_cents integer,
-  available_cents     integer,
-  fully_funded        boolean
+  available_cents      integer,
+  fully_funded         boolean,
+  forfeited_cents      integer,
+  returned_cents       integer,
+  returning_cents      integer
 )
 LANGUAGE sql
 STABLE
@@ -2497,8 +2498,9 @@ AS $$
     WHERE tt.id = p_tournament_id
   ),
   ledger AS (
-    SELECT COALESCE(SUM(s.total_prize_funding_cents), 0)::integer AS funded,
-           COALESCE(SUM(s.total_prizes_cents), 0)::integer        AS paid_out
+    SELECT COALESCE(SUM(s.total_prize_funding_cents - s.total_prize_charged_back_cents), 0)::integer AS funded,
+           COALESCE(SUM(s.total_prizes_cents), 0)::integer         AS paid_out,
+           COALESCE(SUM(s.total_prize_returned_cents), 0)::integer AS returned
     FROM tournament_payout_summary s
     WHERE s.tournament_id = p_tournament_id
   ),
@@ -2509,23 +2511,30 @@ AS $$
       ), 0)::integer AS reserved,
       COALESCE(SUM(a.amount_cents) FILTER (
         WHERE a.approval = 'pending'
-      ), 0)::integer AS pending_review
+      ), 0)::integer AS pending_review,
+      COALESCE(SUM(a.amount_cents) FILTER (
+        WHERE a.forfeited_at IS NOT NULL
+      ), 0)::integer AS forfeited
     FROM prize_awards a
     WHERE a.tournament_id = p_tournament_id
+  ),
+  in_flight_returns AS (
+    SELECT prize_returns_in_flight_cents(p_tournament_id) AS in_flight
   )
   SELECT
     t.distribution,
     t.declared,
     l.funded,
     l.paid_out,
-    l.funded - l.paid_out,
+    l.funded - l.paid_out - l.returned,
     a.reserved,
     a.pending_review,
-    GREATEST(0, l.funded - l.paid_out - a.reserved),
-    -- Only a platform-distributed pool has to be funded. Nothing declared is
-    -- trivially funded.
-    t.distribution <> 'platform' OR l.funded >= t.declared
-  FROM t, ledger l, awards a;
+    GREATEST(0, l.funded - l.paid_out - l.returned - r.in_flight - a.reserved),
+    t.distribution <> 'platform' OR l.funded >= t.declared,
+    a.forfeited,
+    l.returned,
+    r.in_flight
+  FROM t, ledger l, awards a, in_flight_returns r;
 $$;
 
 -- How much of the pool may still be committed to awards, optionally ignoring
@@ -2543,10 +2552,11 @@ AS $$
   SELECT GREATEST(
     0,
     COALESCE((
-      SELECT SUM(s.total_prize_funding_cents - s.total_prizes_cents)
+      SELECT SUM(s.prize_pool_balance_cents)
       FROM tournament_payout_summary s
       WHERE s.tournament_id = p_tournament_id
     ), 0)
+    - prize_returns_in_flight_cents(p_tournament_id)
     - COALESCE((
       SELECT SUM(a.amount_cents)
       FROM prize_awards a
@@ -2586,6 +2596,7 @@ CREATE OR REPLACE FUNCTION declared_prize_funders(p_prizes jsonb)
 RETURNS TABLE (funder_key text, funder_name text, amount_cents integer)
 LANGUAGE sql
 IMMUTABLE
+SET search_path = public
 AS $$
   WITH items AS (
     SELECT btrim(c->'funding'->>'funder_name') AS name,
@@ -2624,15 +2635,14 @@ $$;
 -- same funder twice. Takes the tournament lock, so it can't interleave with
 -- reconcile_prize_funding_requests reading the contacts.
 -- =============================================
-CREATE OR REPLACE FUNCTION set_prize_funder_contacts(
-  p_tournament_id uuid,
-  p_contacts      jsonb
-)
-RETURNS integer
-LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path = public
-AS $$
+
+
+CREATE OR REPLACE FUNCTION set_prize_funder_contacts(p_tournament_id uuid, p_contacts jsonb)
+ RETURNS integer
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
 DECLARE
   v_contacts jsonb := COALESCE(p_contacts, '[]'::jsonb);
   v_count    integer;
@@ -2669,14 +2679,14 @@ BEGIN
 
   DELETE FROM prize_funder_contacts c
   WHERE c.tournament_id = p_tournament_id
-    AND lower(btrim(c.funder_name)) NOT IN (
+    AND c.funder_key NOT IN (
       SELECT lower(btrim(x->>'funder_name')) FROM jsonb_array_elements(v_contacts) x
     );
 
   INSERT INTO prize_funder_contacts (tournament_id, funder_name, funder_email)
   SELECT p_tournament_id, btrim(x->>'funder_name'), lower(btrim(x->>'funder_email'))
   FROM jsonb_array_elements(v_contacts) x
-  ON CONFLICT (tournament_id, lower(btrim(funder_name)))
+  ON CONFLICT (tournament_id, funder_key)
   DO UPDATE SET funder_name  = EXCLUDED.funder_name,
                 funder_email = EXCLUDED.funder_email
   WHERE prize_funder_contacts.funder_name  IS DISTINCT FROM EXCLUDED.funder_name
@@ -2685,7 +2695,7 @@ BEGIN
   v_count := jsonb_array_length(v_contacts);
   RETURN v_count;
 END;
-$$;
+$function$;
 
 -- =============================================
 -- RELEASE FUNDED TOURNAMENT
@@ -2700,6 +2710,8 @@ $$;
 -- when they committed to the event, and chk_published_at (before the deadline
 -- and the start) held then.
 -- =============================================
+
+
 CREATE OR REPLACE FUNCTION release_funded_tournament(p_tournament_id uuid)
 RETURNS boolean
 LANGUAGE plpgsql
@@ -2711,6 +2723,9 @@ DECLARE
 BEGIN
   SELECT status INTO v_status FROM tournaments WHERE id = p_tournament_id FOR UPDATE;
   IF NOT FOUND OR v_status <> 'pending_funding' THEN
+    RETURN false;
+  END IF;
+  IF now() >= tournament_start_instant(p_tournament_id) THEN
     RETURN false;
   END IF;
   IF NOT COALESCE((SELECT p.fully_funded FROM prize_pool_position(p_tournament_id) p), false) THEN
@@ -2751,15 +2766,14 @@ $$;
 -- Returns { created: [id], cancelled: [{id, chip_transaction_id}],
 --           missing_contacts: [funder_name], released: bool }.
 -- =============================================
-CREATE OR REPLACE FUNCTION reconcile_prize_funding_requests(
-  p_tournament_id uuid,
-  p_actor         uuid DEFAULT NULL
-)
-RETURNS jsonb
-LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path = public
-AS $$
+
+
+CREATE OR REPLACE FUNCTION public.reconcile_prize_funding_requests(p_tournament_id uuid, p_actor uuid DEFAULT NULL::uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
 DECLARE
   v_tournament tournaments;
   v_asking     boolean;
@@ -2830,9 +2844,9 @@ BEGIN
         AND lower(btrim(f.funder_name)) = r.funder_key
         AND f.status = 'pending' AND f.cancelled_at IS NULL
         AND f.id IS DISTINCT FROM v_keep
-      RETURNING f.id, f.chip_transaction_id
+      RETURNING f.id, f.chip_purchase_id
     )
-    SELECT COALESCE(jsonb_agg(jsonb_build_object('id', c.id, 'chip_transaction_id', c.chip_transaction_id)), '[]'::jsonb)
+    SELECT COALESCE(jsonb_agg(jsonb_build_object('id', c.id, 'chip_purchase_id', c.chip_purchase_id)), '[]'::jsonb)
       INTO v_batch FROM c;
     v_cancelled := v_cancelled || v_batch;
 
@@ -2855,7 +2869,7 @@ BEGIN
     'released',         release_funded_tournament(p_tournament_id)
   );
 END;
-$$;
+$function$;
 
 -- =============================================
 -- SETTLE PRIZE FUNDING (idempotent, keyed by a prize_fundings row)
@@ -2876,17 +2890,14 @@ $$;
 -- groups with the tournament's other money in the summary view; it moves
 -- net_payout_cents by nothing because the view never reads prize types there.
 -- =============================================
-CREATE OR REPLACE FUNCTION settle_prize_funding(
-  p_funding_id     uuid,
-  p_paid           boolean,
-  p_amount_cents   integer DEFAULT NULL,
-  p_payment_method varchar(50) DEFAULT NULL
-)
-RETURNS jsonb
-LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path = public
-AS $$
+
+
+CREATE OR REPLACE FUNCTION public.settle_prize_funding(p_funding_id uuid, p_paid boolean, p_amount_cents integer DEFAULT NULL::integer, p_payment_method character varying DEFAULT NULL::character varying)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
 DECLARE
   v_funding         prize_fundings;
   v_tournament_id   uuid;
@@ -2917,11 +2928,11 @@ BEGIN
         INSERT INTO payments (
           type, tournament_id, user_id, organization_id,
           gross_amount_cents, platform_fee_cents, net_amount_cents, currency,
-          payment_method, chip_transaction_id, status, paid_at
+          payment_method, status, paid_at
         ) VALUES (
           'prize_funding', v_funding.tournament_id, NULL, v_org_id,
           v_funding.amount_cents, 0, v_funding.amount_cents, 'MYR',
-          p_payment_method, v_funding.chip_transaction_id, 'paid', now()
+          p_payment_method, 'paid', now()
         )
         RETURNING id INTO v_payment_id;
 
@@ -2950,7 +2961,7 @@ BEGIN
     'went_live',         v_went_live
   );
 END;
-$$;
+$function$;
 
 -- =============================================
 -- PRIZE PAYEES
@@ -3065,6 +3076,9 @@ BEGIN
   IF (v_tournament.end_date::timestamp AT TIME ZONE v_tournament.timezone) > now() THEN
     RAISE EXCEPTION 'PRIZE_AWARD_NOT_ALLOWED: tournament_not_finished' USING ERRCODE = 'P0001';
   END IF;
+  IF now() >= prize_claim_deadline(p_tournament_id) THEN
+    RAISE EXCEPTION 'PRIZE_AWARD_NOT_ALLOWED: claim_deadline_passed' USING ERRCODE = 'P0001';
+  END IF;
   IF p_user_id IS NULL OR NOT EXISTS (
     SELECT 1 FROM registrations r
     WHERE r.tournament_id = p_tournament_id AND r.user_id = p_user_id AND r.status = 'confirmed'
@@ -3176,6 +3190,9 @@ BEGIN
       WHERE c.tournament_id = v_tournament_id AND c.status = 'pending'
     ) THEN
       RAISE EXCEPTION 'PRIZE_AWARD_NOT_ALLOWED: cancellation_pending' USING ERRCODE = 'P0001';
+    END IF;
+    IF now() >= prize_claim_deadline(v_tournament_id) THEN
+      RAISE EXCEPTION 'PRIZE_AWARD_NOT_ALLOWED: claim_deadline_passed' USING ERRCODE = 'P0001';
     END IF;
     IF v_award.user_id IS NULL THEN
       RAISE EXCEPTION 'PRIZE_AWARD_NOT_ALLOWED: winner_missing' USING ERRCODE = 'P0001';
@@ -3341,6 +3358,9 @@ BEGIN
   ) THEN
     RETURN 'cancellation_pending';
   END IF;
+  IF now() >= prize_claim_deadline(v_tournament_id) THEN
+    RETURN 'claim_deadline_passed';
+  END IF;
   IF v_award.user_id IS NULL THEN
     RETURN 'winner_missing';
   END IF;
@@ -3389,19 +3409,14 @@ $$;
 -- "Real money wins": more settled than the pool had available is booked anyway and
 -- reported as over_award, to be logged at error level.
 -- =============================================
-CREATE OR REPLACE FUNCTION settle_prize_award(
-  p_award_id                 uuid,
-  p_chip_send_instruction_id bigint,
-  p_paid                     boolean,
-  p_amount_cents             integer DEFAULT NULL,
-  p_receipt_url              text DEFAULT NULL,
-  p_failure_reason           text DEFAULT NULL
-)
-RETURNS jsonb
-LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path = public
-AS $$
+
+
+CREATE OR REPLACE FUNCTION public.settle_prize_award(p_award_id uuid, p_chip_send_instruction_id bigint, p_paid boolean, p_amount_cents integer DEFAULT NULL::integer, p_receipt_url text DEFAULT NULL::text, p_failure_reason text DEFAULT NULL::text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
 DECLARE
   v_award       prize_awards;
   v_instruction bigint;
@@ -3445,11 +3460,11 @@ BEGIN
     INSERT INTO payments (
       type, tournament_id, user_id, organization_id,
       gross_amount_cents, platform_fee_cents, net_amount_cents, currency,
-      payment_method, chip_transaction_id, status, paid_at
+      payment_method, status, paid_at
     ) VALUES (
       'player_prize', v_award.tournament_id, v_award.user_id, v_award.organization_id,
       v_settled, 0, v_settled, 'MYR',
-      'chip_send', 'send_' || v_instruction, 'paid', now()
+      'chip_send', 'paid', now()
     )
     RETURNING id INTO v_payment_id;
 
@@ -3481,7 +3496,1619 @@ BEGIN
     'over_award',        v_over_award
   );
 END;
+$function$;
+
+-- =============================================
+-- COMMISSION SCHEDULE (#856)
+-- The rate history lives in commission_rates (001). Platform admins schedule
+-- and cancel changes through the two functions below, which check
+-- platform.manage themselves so no API path can get around it.
+-- =============================================
+-- =============================================
+-- COMMISSION RATE AT A MOMENT
+-- A cancelled change never took effect (cancel_commission_change refuses one
+-- that has), so it is skipped at every moment.
+-- =============================================
+CREATE FUNCTION commission_rate_at(p_at timestamptz)
+RETURNS numeric
+LANGUAGE sql
+STABLE
+SET search_path = public
+AS $$
+  SELECT rate
+  FROM commission_rates
+  WHERE cancelled_at IS NULL
+    AND effective_at <= p_at
+  ORDER BY effective_at DESC, created_at DESC
+  LIMIT 1;
 $$;
+
+-- =============================================
+-- SCHEDULE A COMMISSION CHANGE
+-- Errors (all but the first are P0001):
+--   COMMISSION_FORBIDDEN (42501)         p_admin_id lacks platform.manage
+--   INVALID_COMMISSION_RATE (22023)      not 0-100 with at most 2 decimals
+--   COMMISSION_CHANGE_PENDING            another change hasn't taken effect
+--   COMMISSION_RATE_UNCHANGED            the rate in effect now
+--   COMMISSION_INCREASE_TOO_SOON         an increase under 28 days out
+-- The table lock makes concurrent calls take turns, so two can't both find
+-- nothing pending.
+-- =============================================
+
+
+CREATE OR REPLACE FUNCTION public.schedule_commission_change(p_rate numeric, p_effective_at timestamp with time zone, p_admin_id uuid)
+ RETURNS commission_rates
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+DECLARE
+  v_pending   commission_rates;
+  v_current   numeric;
+  v_effective timestamptz;
+  v_row       commission_rates;
+BEGIN
+  IF p_admin_id IS NULL OR NOT has_global_permission_for_user(p_admin_id, 'platform.manage') THEN
+    RAISE EXCEPTION 'COMMISSION_FORBIDDEN: only a platform admin can change the commission'
+      USING ERRCODE = '42501';
+  END IF;
+  IF p_rate IS NULL OR p_rate < 0 OR p_rate > 100 OR p_rate <> round(p_rate, 2) THEN
+    RAISE EXCEPTION 'INVALID_COMMISSION_RATE: the rate must be between 0 and 100 with at most 2 decimal places, got %', p_rate
+      USING ERRCODE = '22023';
+  END IF;
+  LOCK TABLE commission_rates IN SHARE ROW EXCLUSIVE MODE;
+  SELECT * INTO v_pending
+  FROM commission_rates
+  WHERE cancelled_at IS NULL
+    AND effective_at > now()
+  ORDER BY effective_at
+  LIMIT 1;
+  IF FOUND THEN
+    RAISE EXCEPTION 'COMMISSION_CHANGE_PENDING: a change to % takes effect at %; cancel it first',
+      v_pending.rate, v_pending.effective_at
+      USING ERRCODE = 'P0001';
+  END IF;
+  v_effective := GREATEST(COALESCE(p_effective_at, now()), now());
+  v_current   := commission_rate_at(now());
+  IF p_rate = v_current THEN
+    RAISE EXCEPTION 'COMMISSION_RATE_UNCHANGED: the commission is already %', v_current
+      USING ERRCODE = 'P0001';
+  END IF;
+  IF p_rate > v_current AND v_effective < now() + interval '28 days' THEN
+    RAISE EXCEPTION 'COMMISSION_INCREASE_TOO_SOON: an increase from % to % can take effect no earlier than %',
+      v_current, p_rate, now() + interval '28 days'
+      USING ERRCODE = 'P0001';
+  END IF;
+  INSERT INTO commission_rates (rate, effective_at, created_by)
+  VALUES (p_rate, v_effective, p_admin_id)
+  RETURNING * INTO v_row;
+  RETURN v_row;
+END;
+$function$;
+
+-- =============================================
+-- CANCEL A COMMISSION CHANGE
+-- Errors:
+--   COMMISSION_FORBIDDEN (42501)              p_admin_id lacks platform.manage
+--   (P0002)                                   no such change
+--   COMMISSION_CHANGE_ALREADY_CANCELLED       (P0001)
+--   COMMISSION_CHANGE_IN_EFFECT               (P0001) it has taken effect;
+--                                             schedule a new change instead
+-- =============================================
+
+
+CREATE OR REPLACE FUNCTION public.cancel_commission_change(p_change_id uuid, p_admin_id uuid)
+ RETURNS commission_rates
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+DECLARE
+  v_row commission_rates;
+BEGIN
+  IF p_admin_id IS NULL OR NOT has_global_permission_for_user(p_admin_id, 'platform.manage') THEN
+    RAISE EXCEPTION 'COMMISSION_FORBIDDEN: only a platform admin can change the commission'
+      USING ERRCODE = '42501';
+  END IF;
+  SELECT * INTO v_row FROM commission_rates WHERE id = p_change_id FOR UPDATE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'commission change % not found', p_change_id USING ERRCODE = 'P0002';
+  END IF;
+  IF v_row.cancelled_at IS NOT NULL THEN
+    RAISE EXCEPTION 'COMMISSION_CHANGE_ALREADY_CANCELLED: the change to % was cancelled at %',
+      v_row.rate, v_row.cancelled_at
+      USING ERRCODE = 'P0001';
+  END IF;
+  IF v_row.effective_at <= now() THEN
+    RAISE EXCEPTION 'COMMISSION_CHANGE_IN_EFFECT: the change to % took effect at %; schedule a new change instead',
+      v_row.rate, v_row.effective_at
+      USING ERRCODE = 'P0001';
+  END IF;
+  UPDATE commission_rates
+  SET cancelled_at = now(),
+      cancelled_by = p_admin_id
+  WHERE id = p_change_id
+  RETURNING * INTO v_row;
+  RETURN v_row;
+END;
+$function$;
+
+-- A rate is "fixed" once it is set, rather than whenever the status isn't
+-- draft, so a tournament that somehow went back to draft would keep its rate
+-- and not pick up a new one on the next publish. Inside the function only:
+-- a SECURITY DEFINER trigger can read commission_rates for an org member
+-- writing through RLS.
+CREATE FUNCTION fix_tournament_commission_rate()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+BEGIN
+  IF TG_OP = 'UPDATE' AND OLD.commission_rate IS NOT NULL THEN
+    IF NEW.commission_rate IS DISTINCT FROM OLD.commission_rate THEN
+      RAISE EXCEPTION 'COMMISSION_RATE_FIXED: tournament % was published at a commission of %, which cannot change',
+        NEW.id, OLD.commission_rate
+        USING ERRCODE = 'P0001';
+    END IF;
+    RETURN NEW;
+  END IF;
+
+  IF NEW.status = 'draft' THEN
+    NEW.commission_rate := NULL;
+    RETURN NEW;
+  END IF;
+
+  NEW.commission_rate := commission_rate_at(now());
+  IF NEW.commission_rate IS NULL THEN
+    RAISE EXCEPTION 'NO_COMMISSION_RATE: no commission rate is in effect, so tournament % cannot be published', NEW.id
+      USING ERRCODE = 'P0001';
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+CREATE TRIGGER fix_commission_rate BEFORE INSERT OR UPDATE ON tournaments
+  FOR EACH ROW EXECUTE FUNCTION fix_tournament_commission_rate();
+
+
+-- =============================================
+-- PRIZE CLAIM DEADLINE (#668, #610)
+-- Organizer Agreement section 9 and Terms section 5: a prize MY Chess Tour
+-- distributes, still unclaimed at the deadline, is forfeited and returned to
+-- the parties who funded it. A winner can claim through the same calendar date
+-- three months after the last day of play (end_date), in the venue's
+-- timezone; the deadline is the midnight after it. A tournament ending on 10
+-- March can be claimed for until the end of 10 June; one ending on 30 November
+-- until the end of the last day of February.
+--
+-- From the deadline: enter_prize_award and review_prize_award (approve) refuse
+-- with PRIZE_AWARD_NOT_ALLOWED: claim_deadline_passed; claim_prize_award_send
+-- returns 'claim_deadline_passed', checked under the tournament lock, so
+-- neither the daily retry, a late bank-details save nor an admin's retry can
+-- pay an award after the cutoff (one already 'processing' finishes as usual);
+-- and prize_pool_returnable releases every declared prize not being sent.
+--
+-- forfeit_expired_prize_awards(p_now) is the daily pass: every approved award
+-- still 'pending' (never claimed) past its deadline moves to 'failed' with
+-- forfeited_at, which releases its reservation for the manual pro-rata return
+-- to funders. It takes the tournament lock, then the award, the order a claim
+-- takes them. Returns what it forfeited, for the admin email. p_now exists for
+-- the tests. An award still awaiting review at the deadline reserves nothing
+-- and is left for an admin to reject.
+-- =============================================
+CREATE OR REPLACE FUNCTION prize_claim_deadline(p_tournament_id uuid)
+RETURNS timestamptz
+LANGUAGE sql
+STABLE
+SET search_path = public
+AS $$
+  SELECT ((t.end_date + interval '3 months')::date + 1)::timestamp AT TIME ZONE t.timezone
+  FROM tournaments t
+  WHERE t.id = p_tournament_id;
+$$;
+
+
+
+CREATE OR REPLACE FUNCTION forfeit_expired_prize_awards(p_now timestamptz DEFAULT now())
+RETURNS TABLE (
+  award_id      uuid,
+  tournament_id uuid,
+  amount_cents  integer
+)
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_candidate record;
+  v_award     prize_awards;
+BEGIN
+  FOR v_candidate IN
+    SELECT a.id, a.tournament_id
+      FROM prize_awards a
+      WHERE a.approval = 'approved'
+        AND a.status = 'pending'
+        AND a.processed_at IS NULL
+        AND prize_claim_deadline(a.tournament_id) <= p_now
+      ORDER BY a.tournament_id, a.id
+  LOOP
+    PERFORM 1 FROM tournaments t WHERE t.id = v_candidate.tournament_id FOR UPDATE;
+    SELECT * INTO v_award FROM prize_awards a WHERE a.id = v_candidate.id FOR UPDATE;
+
+    CONTINUE WHEN v_award.approval <> 'approved'
+               OR v_award.status <> 'pending'
+               OR v_award.processed_at IS NOT NULL;
+
+    UPDATE prize_awards a
+      SET status         = 'failed',
+          forfeited_at   = now(),
+          processed_at   = now(),
+          failure_reason = 'forfeited: unclaimed three months after the tournament ended'
+      WHERE a.id = v_award.id;
+
+    award_id      := v_award.id;
+    tournament_id := v_award.tournament_id;
+    amount_cents  := v_award.amount_cents;
+    RETURN NEXT;
+  END LOOP;
+END;
+$$;
+
+
+-- =============================================
+-- PRIZE POOL RETURNS (#610)
+-- Pool money goes back to its funders through prize_returns (001).
+--
+--   prize_pool_returnable(tournament)  how much may go back now, and why:
+--     * cancelled: everything not already being sent to a winner (an approved
+--       award 'processing'). An award still 'pending' is never sent:
+--       claim_prize_award_send refuses a cancelled tournament.
+--     * published, past prize_claim_deadline: the same. Awards still
+--       'pending' are forfeited by the daily run.
+--     * published, after the last day of play: what the declared prizes no
+--       longer need. Every declared prize not yet paid stays held until the
+--       claim deadline, as does any award beyond them, which leaves only money
+--       paid in beyond the declared prizes.
+--     * a tournament the platform doesn't distribute for (the organizer took
+--       distribution back before anything was paid, and a cancelled link was
+--       paid anyway): everything not being sent.
+--     * otherwise (draft, pending_funding, before the last day of play, a
+--       cancellation under review): nothing.
+--     Already returned money and returns in flight are taken off first.
+--
+--   queue_prize_pool_return(tournament)  under the tournament lock, splits
+--     what is returnable across the paid prize_fundings rows, pro rata to
+--     what each paid in, never more than a purchase has left to refund, with
+--     the rounding remainder going to the earliest payments. Safe to call any
+--     time: an in-flight return is already taken off. Called by the
+--     cancellation approval and the daily run. A CHIP Collect refund costs the
+--     merchant nothing that is passed on, so no transfer cost is deducted.
+--
+--   list_prize_pool_return_candidates()  the daily run's work list.
+--   list_unfired_prize_returns, claim_prize_return_fire, settle_prize_return
+--     the twins of list_unfired_cancellation_refunds, claim_refund_fire and
+--     settle_refund. The fire-due rule is refund_fire_due's.
+--   record_manual_prize_return(return, admin, reference)  books a return an
+--     admin made outside the app for a purchase CHIP will no longer refund.
+--     Refused while a fire is in flight, so a webhook can't settle the same
+--     return a second time.
+--   list_prize_returns(p_min_age)  the admin page.
+-- =============================================
+
+
+
+CREATE OR REPLACE FUNCTION prize_pool_returnable(p_tournament_id uuid)
+RETURNS TABLE (
+  reason           prize_return_reason,
+  returnable_cents integer
+)
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_t          tournaments;
+  v_platform   boolean;
+  v_funded     integer;
+  v_paid_out   integer;
+  v_returned   integer;
+  v_in_flight  integer;
+  v_sending    integer;
+  v_reserved   integer;
+  v_reviewing  integer;
+  v_declared   integer;
+  v_hold       integer;
+BEGIN
+  SELECT * INTO v_t FROM tournaments t WHERE t.id = p_tournament_id;
+  IF NOT FOUND THEN
+    RETURN;
+  END IF;
+
+  v_platform := COALESCE(v_t.prizes->>'distribution', 'organizer') = 'platform';
+  v_declared := declared_prize_total_cents(v_t.prizes);
+
+  SELECT COALESCE(SUM(s.total_prize_funding_cents), 0)::integer,
+         COALESCE(SUM(s.total_prizes_cents), 0)::integer,
+         COALESCE(SUM(s.total_prize_returned_cents), 0)::integer
+    INTO v_funded, v_paid_out, v_returned
+    FROM tournament_payout_summary s
+    WHERE s.tournament_id = p_tournament_id;
+
+  v_in_flight := prize_returns_in_flight_cents(p_tournament_id);
+
+  SELECT
+    COALESCE(SUM(a.amount_cents) FILTER (
+      WHERE a.approval = 'approved' AND a.status = 'processing'
+    ), 0)::integer,
+    COALESCE(SUM(a.amount_cents) FILTER (
+      WHERE a.approval = 'approved' AND a.status IN ('pending', 'processing')
+    ), 0)::integer,
+    COALESCE(SUM(a.amount_cents) FILTER (WHERE a.approval = 'pending'), 0)::integer
+    INTO v_sending, v_reserved, v_reviewing
+    FROM prize_awards a
+    WHERE a.tournament_id = p_tournament_id;
+
+  IF v_t.status = 'cancelled' THEN
+    v_hold := v_sending;
+  ELSIF v_t.status <> 'published'
+     OR EXISTS (
+       SELECT 1 FROM tournament_cancellation_requests c
+       WHERE c.tournament_id = p_tournament_id AND c.status = 'pending'
+     ) THEN
+    v_hold := NULL;
+  ELSIF NOT v_platform OR now() >= prize_claim_deadline(p_tournament_id) THEN
+    v_hold := v_sending;
+  ELSIF now() >= tournament_end_instant(p_tournament_id) THEN
+    v_hold := GREATEST(v_declared - v_paid_out, v_reserved + v_reviewing);
+  ELSE
+    v_hold := NULL;
+  END IF;
+
+  reason := CASE WHEN v_t.status = 'cancelled'
+                 THEN 'tournament_cancelled'::prize_return_reason
+                 ELSE 'not_awarded'::prize_return_reason END;
+  returnable_cents := CASE
+    WHEN v_hold IS NULL THEN 0
+    ELSE GREATEST(0, v_funded - v_paid_out - v_returned - v_in_flight - v_hold)
+  END;
+  RETURN NEXT;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION queue_prize_pool_return(p_tournament_id uuid)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_pos       record;
+  v_ids       uuid[];
+  v_weight    bigint[];
+  v_cap       integer[];
+  v_take      integer[];
+  v_remaining integer;
+  v_round     integer;
+  v_open_w    bigint;
+  v_step      integer;
+  v_given     integer;
+  v_n         integer;
+  i           integer;
+  v_return_id uuid;
+  v_queued    jsonb := '[]'::jsonb;
+BEGIN
+  PERFORM 1 FROM tournaments WHERE id = p_tournament_id FOR UPDATE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'tournament % not found', p_tournament_id USING ERRCODE = 'P0002';
+  END IF;
+
+  SELECT * INTO v_pos FROM prize_pool_returnable(p_tournament_id);
+  v_remaining := COALESCE(v_pos.returnable_cents, 0);
+
+  IF v_remaining > 0 THEN
+    SELECT array_agg(f.id ORDER BY f.paid_at, f.id),
+           array_agg(f.amount_cents::bigint ORDER BY f.paid_at, f.id),
+           array_agg(
+             (f.amount_cents - COALESCE((
+               SELECT SUM(r.amount_cents) FROM prize_returns r WHERE r.prize_funding_id = f.id
+             ), 0) - prize_funding_charged_back_cents(f.id))::integer
+             ORDER BY f.paid_at, f.id)
+      INTO v_ids, v_weight, v_cap
+      FROM prize_fundings f
+      WHERE f.tournament_id = p_tournament_id
+        AND f.status = 'paid';
+
+    v_n := COALESCE(array_length(v_ids, 1), 0);
+    v_take := array_fill(0, ARRAY[GREATEST(v_n, 1)]);
+
+    WHILE v_remaining > 0 LOOP
+      v_open_w := 0;
+      FOR i IN 1..v_n LOOP
+        IF v_cap[i] - v_take[i] > 0 THEN
+          v_open_w := v_open_w + v_weight[i];
+        END IF;
+      END LOOP;
+      EXIT WHEN v_open_w = 0;
+
+      v_round := v_remaining;
+      v_given := 0;
+      FOR i IN 1..v_n LOOP
+        IF v_cap[i] - v_take[i] > 0 THEN
+          v_step := LEAST(v_cap[i] - v_take[i], (v_round * v_weight[i] / v_open_w)::integer);
+          v_take[i] := v_take[i] + v_step;
+          v_given := v_given + v_step;
+        END IF;
+      END LOOP;
+      v_remaining := v_remaining - v_given;
+
+      IF v_given = 0 THEN
+        FOR i IN 1..v_n LOOP
+          EXIT WHEN v_remaining = 0;
+          IF v_cap[i] - v_take[i] > 0 THEN
+            v_take[i] := v_take[i] + 1;
+            v_remaining := v_remaining - 1;
+          END IF;
+        END LOOP;
+      END IF;
+    END LOOP;
+
+    FOR i IN 1..v_n LOOP
+      CONTINUE WHEN v_take[i] = 0;
+      INSERT INTO prize_returns (tournament_id, prize_funding_id, amount_cents, reason)
+        VALUES (p_tournament_id, v_ids[i], v_take[i], v_pos.reason)
+        RETURNING id INTO v_return_id;
+      v_queued := v_queued || jsonb_build_object(
+        'return_id', v_return_id,
+        'prize_funding_id', v_ids[i],
+        'amount_cents', v_take[i]
+      );
+    END LOOP;
+  END IF;
+
+  RETURN jsonb_build_object(
+    'tournament_id', p_tournament_id,
+    'reason', v_pos.reason,
+    'queued', v_queued,
+    'total_cents', COALESCE((
+      SELECT SUM((q->>'amount_cents')::integer) FROM jsonb_array_elements(v_queued) q
+    ), 0)
+  );
+END;
+$$;
+
+
+
+CREATE OR REPLACE FUNCTION list_prize_pool_return_candidates()
+RETURNS SETOF uuid
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  SELECT DISTINCT f.tournament_id
+  FROM prize_fundings f
+  WHERE f.status = 'paid'
+    AND (SELECT p.returnable_cents FROM prize_pool_returnable(f.tournament_id) p) > 0
+  ORDER BY f.tournament_id;
+$$;
+
+
+
+CREATE OR REPLACE FUNCTION public.list_unfired_prize_returns(p_min_age interval, p_limit integer)
+ RETURNS TABLE(return_id uuid, tournament_id uuid, queued_at timestamp with time zone)
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  SELECT r.id, r.tournament_id, r.queued_at
+  FROM prize_returns r
+  JOIN prize_fundings f ON f.id = r.prize_funding_id
+   AND f.chip_purchase_id IS NOT NULL
+  WHERE r.processed_at IS NULL
+    AND r.chip_refund_id IS NULL
+    AND r.last_fired_at IS NULL
+    AND r.queued_at <= now() - p_min_age
+  ORDER BY r.queued_at, r.id
+  LIMIT p_limit;
+$function$;
+
+-- Returns {"claimed": true, "chip_purchase_id", "amount_cents",
+-- "purchase_total_cents", "already_refunded_cents"} or {"claimed": false,
+-- "reason": settled | in_flight | no_purchase | not_found}.
+-- already_refunded_cents is what earlier settled returns took back from the
+-- same purchase, so the caller can tell whether CHIP already holds this one.
+
+
+CREATE OR REPLACE FUNCTION public.claim_prize_return_fire(p_return_id uuid, p_min_age interval)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+DECLARE
+  v_return   prize_returns;
+  v_funding  prize_fundings;
+  v_refunded integer;
+BEGIN
+  SELECT * INTO v_return FROM prize_returns WHERE id = p_return_id FOR UPDATE;
+  IF NOT FOUND THEN
+    RETURN jsonb_build_object('claimed', false, 'reason', 'not_found');
+  END IF;
+
+  IF v_return.processed_at IS NOT NULL OR v_return.chip_refund_id IS NOT NULL THEN
+    RETURN jsonb_build_object('claimed', false, 'reason', 'settled');
+  END IF;
+
+  IF NOT refund_fire_due(v_return.last_fired_at, p_min_age) THEN
+    RETURN jsonb_build_object('claimed', false, 'reason', 'in_flight');
+  END IF;
+
+  SELECT * INTO v_funding FROM prize_fundings WHERE id = v_return.prize_funding_id;
+  IF v_funding.chip_purchase_id IS NULL OR v_funding.status <> 'paid' THEN
+    RETURN jsonb_build_object('claimed', false, 'reason', 'no_purchase');
+  END IF;
+
+  SELECT COALESCE(SUM(r.amount_cents), 0)::integer INTO v_refunded
+    FROM prize_returns r
+    WHERE r.prize_funding_id = v_funding.id
+      AND r.id <> v_return.id
+      AND r.processed_at IS NOT NULL
+      AND r.manual_reference IS NULL;
+
+  UPDATE prize_returns SET last_fired_at = now() WHERE id = p_return_id;
+
+  RETURN jsonb_build_object(
+    'claimed', true,
+    'chip_purchase_id', v_funding.chip_purchase_id,
+    'amount_cents', v_return.amount_cents,
+    'purchase_total_cents', v_funding.amount_cents,
+    'already_refunded_cents', v_refunded
+  );
+END;
+$function$;
+
+
+
+CREATE FUNCTION public.book_prize_return(p_tournament_id uuid, p_amount_cents integer, p_payment_method character varying)
+ RETURNS uuid
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+DECLARE
+  v_payment_id uuid;
+BEGIN
+  INSERT INTO payments (
+    type, tournament_id, user_id, organization_id,
+    gross_amount_cents, platform_fee_cents, net_amount_cents, currency,
+    payment_method, status, paid_at
+  )
+  SELECT 'prize_return', t.id, NULL, t.organization_id,
+         p_amount_cents, 0, p_amount_cents, 'MYR',
+         p_payment_method, 'paid', now()
+  FROM tournaments t
+  WHERE t.id = p_tournament_id
+  RETURNING id INTO v_payment_id;
+
+  RETURN v_payment_id;
+END;
+$function$;
+
+-- Idempotent, as settle_refund: a return already processed is a no-op, a
+-- failure leaves it pending for a retry (failed_at stamped once), and a late
+-- success beats an earlier failure. newly_settled / newly_failed say whether
+-- this call did the work, so the funder and the admins hear once.
+
+
+CREATE OR REPLACE FUNCTION public.settle_prize_return(p_return_id uuid, p_chip_refund_id character varying, p_paid boolean, p_payment_method character varying DEFAULT NULL::character varying)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+DECLARE
+  v_return     prize_returns;
+  v_payment_id uuid;
+BEGIN
+  SELECT * INTO v_return FROM prize_returns WHERE id = p_return_id FOR UPDATE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'prize return % not found', p_return_id USING ERRCODE = 'P0002';
+  END IF;
+
+  IF v_return.processed_at IS NOT NULL THEN
+    RETURN jsonb_build_object(
+      'return_id', v_return.id,
+      'tournament_id', v_return.tournament_id,
+      'already_processed', true,
+      'newly_settled', false,
+      'newly_failed', false
+    );
+  END IF;
+
+  IF p_paid THEN
+    v_payment_id := book_prize_return(v_return.tournament_id, v_return.amount_cents, p_payment_method);
+    UPDATE prize_returns
+      SET chip_refund_id = p_chip_refund_id,
+          payment_id     = v_payment_id,
+          processed_at   = now()
+      WHERE id = p_return_id;
+  ELSE
+    UPDATE prize_returns
+      SET failed_at = COALESCE(failed_at, now())
+      WHERE id = p_return_id;
+  END IF;
+
+  RETURN jsonb_build_object(
+    'return_id', v_return.id,
+    'tournament_id', v_return.tournament_id,
+    'already_processed', false,
+    'newly_settled', p_paid,
+    'newly_failed', NOT p_paid AND v_return.failed_at IS NULL
+  );
+END;
+$function$;
+
+-- Raises PRIZE_RETURN_NOT_RECORDABLE: settled | in_flight (P0001) or P0002.
+
+
+CREATE OR REPLACE FUNCTION public.record_manual_prize_return(p_return_id uuid, p_admin_id uuid, p_reference text, p_min_age interval)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+DECLARE
+  v_return     prize_returns;
+  v_payment_id uuid;
+BEGIN
+  IF p_reference IS NULL OR btrim(p_reference) = '' THEN
+    RAISE EXCEPTION 'PRIZE_RETURN_REFERENCE_REQUIRED' USING ERRCODE = 'P0001';
+  END IF;
+
+  SELECT * INTO v_return FROM prize_returns WHERE id = p_return_id FOR UPDATE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'prize return % not found', p_return_id USING ERRCODE = 'P0002';
+  END IF;
+
+  IF v_return.processed_at IS NOT NULL OR v_return.chip_refund_id IS NOT NULL THEN
+    RAISE EXCEPTION 'PRIZE_RETURN_NOT_RECORDABLE: settled' USING ERRCODE = 'P0001';
+  END IF;
+  IF NOT refund_fire_due(v_return.last_fired_at, p_min_age) THEN
+    RAISE EXCEPTION 'PRIZE_RETURN_NOT_RECORDABLE: in_flight' USING ERRCODE = 'P0001';
+  END IF;
+
+  v_payment_id := book_prize_return(v_return.tournament_id, v_return.amount_cents, 'manual');
+  UPDATE prize_returns
+    SET payment_id       = v_payment_id,
+        processed_at     = now(),
+        recorded_by      = p_admin_id,
+        manual_reference = btrim(p_reference)
+    WHERE id = p_return_id;
+
+  RETURN jsonb_build_object(
+    'return_id', v_return.id,
+    'tournament_id', v_return.tournament_id,
+    'already_processed', false,
+    'newly_settled', true,
+    'newly_failed', false
+  );
+END;
+$function$;
+
+
+
+CREATE OR REPLACE FUNCTION public.list_prize_returns(p_min_age interval)
+ RETURNS TABLE(return_id uuid, tournament_id uuid, tournament_name character varying, funder_name character varying, funder_email character varying, amount_cents integer, reason prize_return_reason, queued_at timestamp with time zone, last_fired_at timestamp with time zone, failed_at timestamp with time zone, processed_at timestamp with time zone, manual_reference text, chip_purchase_id character varying, fire_due boolean)
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  SELECT r.id, t.id, t.name, f.funder_name, f.funder_email, r.amount_cents, r.reason,
+         r.queued_at, r.last_fired_at, r.failed_at, r.processed_at, r.manual_reference,
+         f.chip_purchase_id,
+         r.processed_at IS NULL AND refund_fire_due(r.last_fired_at, p_min_age)
+  FROM prize_returns r
+  JOIN prize_fundings f ON f.id = r.prize_funding_id
+  JOIN tournaments t    ON t.id = r.tournament_id
+  WHERE r.processed_at IS NULL
+     OR r.processed_at >= now() - interval '30 days'
+  ORDER BY (r.processed_at IS NULL) DESC, r.queued_at, r.id;
+$function$;
+
+
+-- =============================================
+-- TOURNAMENTS STILL AWAITING FUNDING (#612)
+-- The daily payout run looks at the dates of a tournament waiting in
+-- 'pending_funding', with "today at the venue" resolved in the app:
+--   * a set number of days before the registration deadline it reminds the
+--     organizer, once (claim_funding_reminder stamps
+--     funding_reminder_sent_at, so a retried run never sends it twice;
+--     moving the deadline doesn't re-arm it);
+--   * once the venue's today reaches the start date it cancels the tournament
+--     (cancel_unfunded_tournament). The app then withdraws the open payment
+--     links, queues the return of anything already paid in and emails the
+--     organizer and the platform admins.
+-- release_funded_tournament also refuses to list a tournament whose first day
+-- has begun at the venue, and cancel_unfunded_tournament checks it too
+-- (tournament_start_instant, 003). A tournament awaiting funding has no
+-- registrations, so cancelling it refunds no one. A cancellation request still
+-- under review is closed as approved, with no reviewer: an open request would
+-- hold back the prize pool's return.
+-- =============================================
+CREATE OR REPLACE FUNCTION claim_funding_reminder(p_tournament_id uuid)
+RETURNS boolean
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+BEGIN
+  UPDATE tournaments
+    SET funding_reminder_sent_at = now()
+    WHERE id = p_tournament_id
+      AND status = 'pending_funding'
+      AND funding_reminder_sent_at IS NULL;
+  RETURN FOUND;
+END;
+$$;
+
+
+
+CREATE OR REPLACE FUNCTION cancel_unfunded_tournament(p_tournament_id uuid)
+RETURNS boolean
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_status tournament_status;
+BEGIN
+  SELECT status INTO v_status FROM tournaments WHERE id = p_tournament_id FOR UPDATE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'tournament % not found', p_tournament_id USING ERRCODE = 'P0002';
+  END IF;
+  IF v_status <> 'pending_funding' OR now() < tournament_start_instant(p_tournament_id) THEN
+    RETURN false;
+  END IF;
+
+  UPDATE tournaments SET status = 'cancelled' WHERE id = p_tournament_id;
+
+  UPDATE tournament_cancellation_requests
+    SET status      = 'approved',
+        reviewed_by = NULL,
+        reviewed_at = now()
+    WHERE tournament_id = p_tournament_id
+      AND status = 'pending';
+
+  RETURN true;
+END;
+$$;
+
+
+-- =============================================
+-- REFUNDS ISSUED FROM THE CHIP DASHBOARD (#498)
+--
+-- A refund made by hand in CHIP's merchant portal, instead of through this app,
+-- arrives as a signed payment.refunded webhook that matches no refunds row.
+-- Left alone, real money would leave the merchant account while the ledger
+-- still counted it as revenue. It is reconciled automatically, and the
+-- platform admins are told after.
+-- The webhook is signed by CHIP, so it records money that really moved; it
+-- can't move any itself. record_out_of_band_refund attaches it to the
+-- purchase's registration line items, under the tournament lock:
+--
+--   * the line items still refundable are the purchase's paid registration
+--     lines (each the registration's current payment) with no live refund;
+--   * the refunded amount is the sum of all of them  → every one is refunded
+--     (the whole purchase refunded at once);
+--   * it is one line's amount                       → that line (the first by
+--     creation, then id, when several have the same amount: the lines of one
+--     purchase are usually created together, and the money is the same);
+--   * anything else (a partial refund of a line, or a total we don't
+--     recognise)                                    → nothing is booked, and
+--     the caller alerts the admins with what was refunded. The ledger only
+--     models whole-registration refunds.
+--
+-- Each attached line gets a refunds row with reason 'chip_dashboard' and no
+-- requester, settled at once through settle_refund, which books the mirrored
+-- type='refund' ledger row exactly as for a cancellation refund. Every refunds
+-- row carries the CHIP refund id. A redelivered webhook finds the refunds row
+-- by its CHIP refund id (findRefundForPurchase) and settle_refund does
+-- nothing, and this function refuses an id it has already recorded.
+--
+-- The registration stays confirmed, as for a cancellation refund: whether a
+-- refunded player keeps their seat is ops' call, so the admin email says so.
+-- =============================================
+
+
+CREATE OR REPLACE FUNCTION public.record_out_of_band_refund(p_chip_purchase_id character varying, p_chip_refund_id character varying, p_amount_cents integer, p_payment_method character varying DEFAULT NULL::character varying)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+DECLARE
+  v_attempt      checkout_attempts;
+  v_targets      uuid[];
+  v_all          uuid[];
+  v_one          uuid;
+  v_remaining    bigint;
+  v_refund_id    uuid;
+  v_refund_ids   uuid[] := '{}';
+  v_registration uuid;
+BEGIN
+  IF p_chip_refund_id IS NULL OR btrim(p_chip_refund_id) = '' THEN
+    RAISE EXCEPTION 'a CHIP refund id is required' USING ERRCODE = '22023';
+  END IF;
+
+  SELECT * INTO v_attempt FROM checkout_attempts WHERE chip_purchase_id = p_chip_purchase_id;
+  IF NOT FOUND THEN
+    RETURN jsonb_build_object('recorded', false, 'reason', 'unknown_purchase');
+  END IF;
+
+  PERFORM 1 FROM tournaments WHERE id = v_attempt.tournament_id FOR UPDATE;
+
+  IF EXISTS (SELECT 1 FROM refunds WHERE chip_refund_id = p_chip_refund_id) THEN
+    RETURN jsonb_build_object(
+      'recorded', false, 'reason', 'already_recorded', 'tournament_id', v_attempt.tournament_id
+    );
+  END IF;
+
+  WITH lines AS (
+    SELECT p.registration_id, p.gross_amount_cents, p.created_at, p.id
+    FROM payments p
+    JOIN registrations r ON r.id = p.registration_id AND r.current_payment_id = p.id
+    WHERE p.checkout_attempt_id = v_attempt.id
+      AND p.type = 'registration'
+      AND p.status = 'paid'
+      AND NOT EXISTS (
+        SELECT 1 FROM refunds rf WHERE rf.registration_id = p.registration_id AND rf.status <> 'rejected'
+      )
+  )
+  SELECT COALESCE(SUM(l.gross_amount_cents), 0),
+         array_agg(l.registration_id ORDER BY l.created_at, l.id),
+         (array_agg(l.registration_id ORDER BY l.created_at, l.id)
+            FILTER (WHERE l.gross_amount_cents = p_amount_cents))[1]
+    INTO v_remaining, v_all, v_one
+  FROM lines l;
+
+  IF p_amount_cents IS NOT NULL AND v_remaining > 0 AND p_amount_cents = v_remaining THEN
+    v_targets := v_all;
+  ELSIF v_one IS NOT NULL THEN
+    v_targets := ARRAY[v_one];
+  END IF;
+
+  IF v_targets IS NULL THEN
+    RETURN jsonb_build_object(
+      'recorded',        false,
+      'reason',          'unmatched',
+      'tournament_id',   v_attempt.tournament_id,
+      'refundable_cents', v_remaining
+    );
+  END IF;
+
+  FOREACH v_registration IN ARRAY v_targets LOOP
+    INSERT INTO refunds (registration_id, refund_amount_cents, reason, status, requested_by, requested_at)
+    SELECT r.id, p.gross_amount_cents, 'chip_dashboard', 'pending', NULL, now()
+    FROM registrations r
+    JOIN payments p ON p.id = r.current_payment_id
+    WHERE r.id = v_registration
+    RETURNING id INTO v_refund_id;
+
+    PERFORM settle_refund(v_refund_id, p_chip_refund_id, true, p_payment_method);
+
+    v_refund_ids := v_refund_ids || v_refund_id;
+  END LOOP;
+
+  RETURN jsonb_build_object(
+    'recorded',         true,
+    'tournament_id',    v_attempt.tournament_id,
+    'refund_ids',       to_jsonb(v_refund_ids),
+    'registration_ids', to_jsonb(v_targets),
+    'amount_cents',     p_amount_cents
+  );
+END;
+$function$;
+
+
+-- =============================================
+-- CHARGEBACKS (#916)
+-- The rules are with the chargebacks table (001). Every write takes the
+-- tournament lock first, the order every payout and refund function uses.
+-- =============================================
+-- What of one prize funding purchase has been charged back and not reversed.
+CREATE OR REPLACE FUNCTION prize_funding_charged_back_cents(p_prize_funding_id uuid)
+RETURNS integer
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  SELECT COALESCE(SUM(p.gross_amount_cents), 0)::integer
+  FROM chargebacks cb
+  JOIN payments p ON p.chargeback_id = cb.id AND p.status = 'paid'
+  WHERE cb.prize_funding_id = p_prize_funding_id;
+$$;
+
+-- Records a payment.charged_back. Returns jsonb:
+--   {recorded:false, reason:'unknown_purchase'}            no attempt or funding has the purchase
+--   {recorded:false, reason:'already_recorded', ...}       a redelivery
+--   {recorded:true, chargeback_id, tournament_id, kind, booked_cents,
+--    organizer_loss_cents, registration_ids, shortfall_cents}
+-- booked_cents 0 means the amount matched no lines: recorded, open, unbooked.
+-- shortfall_cents is what the organizer now owes back (registration) or what
+-- the pool has paid out beyond what it still holds (prize funding).
+
+
+CREATE OR REPLACE FUNCTION public.record_chargeback(p_chip_payment_id character varying, p_chip_purchase_id character varying, p_amount_cents integer, p_payment_method character varying DEFAULT NULL::character varying)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+DECLARE
+  v_attempt    checkout_attempts;
+  v_funding    prize_fundings;
+  v_tournament uuid;
+  v_existing   uuid;
+  v_cb_id      uuid;
+  v_remaining  bigint;
+  v_all        uuid[];
+  v_one        uuid;
+  v_targets    uuid[];
+  v_booked     integer := 0;
+  v_loss       integer := 0;
+  v_regs       uuid[] := '{}';
+  v_shortfall  integer := 0;
+BEGIN
+  IF p_chip_payment_id IS NULL OR btrim(p_chip_payment_id) = '' THEN
+    RAISE EXCEPTION 'a CHIP payment id is required' USING ERRCODE = '22023';
+  END IF;
+  IF p_amount_cents IS NULL OR p_amount_cents <= 0 THEN
+    RAISE EXCEPTION 'a positive chargeback amount is required' USING ERRCODE = '22023';
+  END IF;
+
+  SELECT * INTO v_attempt FROM checkout_attempts WHERE chip_purchase_id = p_chip_purchase_id;
+  IF FOUND THEN
+    v_tournament := v_attempt.tournament_id;
+  ELSE
+    SELECT * INTO v_funding FROM prize_fundings WHERE chip_purchase_id = p_chip_purchase_id;
+    IF NOT FOUND THEN
+      RETURN jsonb_build_object('recorded', false, 'reason', 'unknown_purchase');
+    END IF;
+    v_tournament := v_funding.tournament_id;
+  END IF;
+
+  PERFORM 1 FROM tournaments WHERE id = v_tournament FOR UPDATE;
+
+  SELECT id INTO v_existing FROM chargebacks WHERE chip_payment_id = p_chip_payment_id;
+  IF FOUND THEN
+    RETURN jsonb_build_object(
+      'recorded', false, 'reason', 'already_recorded',
+      'chargeback_id', v_existing, 'tournament_id', v_tournament
+    );
+  END IF;
+
+  INSERT INTO chargebacks (
+    chip_payment_id, chip_purchase_id, tournament_id,
+    checkout_attempt_id, prize_funding_id, amount_cents, payment_method
+  ) VALUES (
+    p_chip_payment_id, p_chip_purchase_id, v_tournament,
+    v_attempt.id, v_funding.id, p_amount_cents, p_payment_method
+  ) RETURNING id INTO v_cb_id;
+
+  IF v_attempt.id IS NOT NULL THEN
+    WITH lines AS (
+      SELECT p.id, p.gross_amount_cents, p.created_at
+      FROM payments p
+      WHERE p.checkout_attempt_id = v_attempt.id
+        AND p.type = 'registration'
+        AND p.status = 'paid'
+        AND NOT EXISTS (
+          SELECT 1 FROM refunds rf
+          WHERE rf.registration_id = p.registration_id AND rf.status <> 'rejected'
+        )
+        AND NOT EXISTS (
+          SELECT 1 FROM payments c
+          WHERE c.type = 'chargeback' AND c.status = 'paid'
+            AND c.registration_id = p.registration_id
+        )
+    )
+    SELECT COALESCE(SUM(l.gross_amount_cents), 0),
+           array_agg(l.id ORDER BY l.created_at, l.id),
+           (array_agg(l.id ORDER BY l.created_at, l.id)
+              FILTER (WHERE l.gross_amount_cents = p_amount_cents))[1]
+      INTO v_remaining, v_all, v_one
+    FROM lines l;
+
+    IF v_remaining > 0 AND p_amount_cents = v_remaining THEN
+      v_targets := v_all;
+    ELSIF v_one IS NOT NULL THEN
+      v_targets := ARRAY[v_one];
+    END IF;
+
+    IF v_targets IS NOT NULL THEN
+      INSERT INTO payments (
+        type, tournament_id, registration_id, user_id, organization_id,
+        gross_amount_cents, platform_fee_cents, net_amount_cents, currency,
+        payment_method, status, paid_at, chargeback_id
+      )
+      SELECT 'chargeback', p.tournament_id, p.registration_id, p.user_id, p.organization_id,
+             p.gross_amount_cents, p.platform_fee_cents, p.net_amount_cents, p.currency,
+             COALESCE(p_payment_method, p.payment_method), 'paid', now(), v_cb_id
+      FROM payments p
+      WHERE p.id = ANY (v_targets);
+
+      SELECT COALESCE(SUM(gross_amount_cents), 0), COALESCE(SUM(net_amount_cents), 0),
+             array_agg(registration_id ORDER BY created_at, id)
+        INTO v_booked, v_loss, v_regs
+      FROM payments WHERE chargeback_id = v_cb_id;
+    END IF;
+
+    SELECT GREATEST(0, -COALESCE(SUM(s.net_payout_cents), 0))::integer INTO v_shortfall
+    FROM tournament_payout_summary s WHERE s.tournament_id = v_tournament;
+  ELSE
+    IF v_funding.status = 'paid' THEN
+      v_booked := LEAST(p_amount_cents, v_funding.amount_cents - prize_funding_charged_back_cents(v_funding.id));
+      IF v_booked > 0 THEN
+        INSERT INTO payments (
+          type, tournament_id, organization_id,
+          gross_amount_cents, platform_fee_cents, net_amount_cents, currency,
+          payment_method, status, paid_at, chargeback_id
+        )
+        SELECT 'chargeback', p.tournament_id, p.organization_id,
+               v_booked, 0, v_booked, p.currency,
+               COALESCE(p_payment_method, p.payment_method), 'paid', now(), v_cb_id
+        FROM payments p
+        WHERE p.id = v_funding.payment_id;
+      ELSE
+        v_booked := 0;
+      END IF;
+    END IF;
+
+    SELECT GREATEST(0, -COALESCE(pp.balance_cents, 0)) INTO v_shortfall
+    FROM prize_pool_position(v_tournament) pp;
+  END IF;
+
+  RETURN jsonb_build_object(
+    'recorded',             true,
+    'chargeback_id',        v_cb_id,
+    'tournament_id',        v_tournament,
+    'kind',                 CASE WHEN v_attempt.id IS NOT NULL THEN 'registration' ELSE 'prize_funding' END,
+    'booked_cents',         v_booked,
+    'organizer_loss_cents', v_loss,
+    'registration_ids',     to_jsonb(COALESCE(v_regs, '{}')),
+    'shortfall_cents',      COALESCE(v_shortfall, 0)
+  );
+END;
+$function$;
+
+-- Records a payment.chargeback_reversed. Returns jsonb:
+--   {recorded:false, reason:'unknown_chargeback'}       nothing to reverse
+--   {recorded:false, reason:'already_recorded', ...}    a redelivery
+--   {recorded:true, chargeback_id, tournament_id, kind, restored_cents}
+
+
+CREATE OR REPLACE FUNCTION record_chargeback_reversal(p_chip_payment_id character varying, p_chip_purchase_id character varying)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+DECLARE
+  v_id       uuid;
+  v_cb       chargebacks;
+  v_restored integer;
+BEGIN
+  SELECT id INTO v_id FROM chargebacks
+  WHERE chip_payment_id = p_chip_payment_id OR reversal_chip_payment_id = p_chip_payment_id;
+
+  IF v_id IS NULL THEN
+    SELECT CASE WHEN count(*) = 1 THEN (array_agg(id))[1] END INTO v_id
+    FROM chargebacks
+    WHERE chip_purchase_id = p_chip_purchase_id AND status <> 'reversed';
+  END IF;
+
+  IF v_id IS NULL THEN
+    RETURN jsonb_build_object('recorded', false, 'reason', 'unknown_chargeback');
+  END IF;
+
+  PERFORM 1 FROM tournaments
+  WHERE id = (SELECT tournament_id FROM chargebacks WHERE id = v_id) FOR UPDATE;
+  SELECT * INTO v_cb FROM chargebacks WHERE id = v_id FOR UPDATE;
+
+  IF v_cb.status = 'reversed' THEN
+    RETURN jsonb_build_object(
+      'recorded', false, 'reason', 'already_recorded',
+      'chargeback_id', v_cb.id, 'tournament_id', v_cb.tournament_id
+    );
+  END IF;
+
+  UPDATE chargebacks
+  SET status = 'reversed',
+      resolved_at = now(),
+      resolved_by = NULL,
+      reversal_chip_payment_id = CASE
+        WHEN p_chip_payment_id IS DISTINCT FROM chip_payment_id THEN p_chip_payment_id
+      END
+  WHERE id = v_cb.id;
+
+  WITH restored AS (
+    UPDATE payments SET status = 'failed', paid_at = NULL
+    WHERE chargeback_id = v_cb.id AND status = 'paid'
+    RETURNING gross_amount_cents
+  )
+  SELECT COALESCE(SUM(gross_amount_cents), 0)::integer INTO v_restored FROM restored;
+
+  RETURN jsonb_build_object(
+    'recorded',       true,
+    'chargeback_id',  v_cb.id,
+    'tournament_id',  v_cb.tournament_id,
+    'kind',           CASE WHEN v_cb.checkout_attempt_id IS NOT NULL THEN 'registration' ELSE 'prize_funding' END,
+    'restored_cents', v_restored
+  );
+END;
+$function$;
+
+-- An admin closes an open chargeback as lost: the dispute is final and the
+-- booked loss stands. It stops blocking payouts. Returns NULL on success, else
+-- 'not_found' or 'not_open'.
+CREATE OR REPLACE FUNCTION close_chargeback(p_chargeback_id uuid, p_admin_id uuid)
+RETURNS text
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_cb chargebacks;
+BEGIN
+  PERFORM 1 FROM tournaments
+  WHERE id = (SELECT tournament_id FROM chargebacks WHERE id = p_chargeback_id) FOR UPDATE;
+  SELECT * INTO v_cb FROM chargebacks WHERE id = p_chargeback_id FOR UPDATE;
+  IF NOT FOUND THEN
+    RETURN 'not_found';
+  END IF;
+  IF v_cb.status <> 'open' THEN
+    RETURN 'not_open';
+  END IF;
+  UPDATE chargebacks
+  SET status = 'lost', resolved_at = now(), resolved_by = p_admin_id
+  WHERE id = p_chargeback_id;
+  RETURN NULL;
+END;
+$$;
+
+-- Chargebacks, open first, for /admin/chargebacks, or one tournament's for its
+-- manage page.
+CREATE OR REPLACE FUNCTION list_chargebacks(p_tournament_id uuid DEFAULT NULL)
+RETURNS TABLE (
+  id                   uuid,
+  status               chargeback_status,
+  kind                 text,
+  tournament_id        uuid,
+  tournament_name      text,
+  organization_name    text,
+  payer_name           text,
+  player_names         text[],
+  amount_cents         integer,
+  booked_cents         integer,
+  organizer_loss_cents integer,
+  payment_method       text,
+  opened_at            timestamptz,
+  resolved_at          timestamptz,
+  shortfall_cents      integer
+)
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  SELECT
+    cb.id,
+    cb.status,
+    CASE WHEN cb.checkout_attempt_id IS NOT NULL THEN 'registration' ELSE 'prize_funding' END,
+    cb.tournament_id,
+    t.name::text,
+    o.name::text,
+    COALESCE(
+      f.funder_name::text,
+      NULLIF(concat_ws(' ', payer.first_name, payer.last_name), '')
+    ),
+    COALESCE((
+      SELECT array_agg(concat_ws(' ', u.first_name, u.last_name) ORDER BY p.created_at, p.id)
+      FROM payments p
+      JOIN registrations r ON r.id = p.registration_id
+      JOIN users u ON u.id = r.user_id
+      WHERE p.chargeback_id = cb.id
+    ), '{}'),
+    cb.amount_cents,
+    COALESCE((SELECT SUM(p.gross_amount_cents) FROM payments p WHERE p.chargeback_id = cb.id), 0)::integer,
+    COALESCE((
+      SELECT SUM(p.net_amount_cents) FROM payments p
+      WHERE p.chargeback_id = cb.id AND p.registration_id IS NOT NULL
+    ), 0)::integer,
+    cb.payment_method::text,
+    cb.opened_at,
+    cb.resolved_at,
+    CASE
+      WHEN cb.checkout_attempt_id IS NOT NULL THEN GREATEST(0, -COALESCE((
+        SELECT SUM(s.net_payout_cents) FROM tournament_payout_summary s
+        WHERE s.tournament_id = cb.tournament_id
+      ), 0))::integer
+      ELSE GREATEST(0, -COALESCE((
+        SELECT pp.balance_cents FROM prize_pool_position(cb.tournament_id) pp
+      ), 0))::integer
+    END
+  FROM chargebacks cb
+  JOIN tournaments t ON t.id = cb.tournament_id
+  LEFT JOIN organizations o ON o.id = t.organization_id
+  LEFT JOIN prize_fundings f ON f.id = cb.prize_funding_id
+  LEFT JOIN checkout_attempts a ON a.id = cb.checkout_attempt_id
+  LEFT JOIN users payer ON payer.id = a.payer_user_id
+  WHERE p_tournament_id IS NULL OR cb.tournament_id = p_tournament_id
+  ORDER BY cb.status = 'open' DESC, cb.opened_at DESC, cb.id;
+$$;
+
+
+-- =============================================
+-- TOURNAMENT RESCHEDULES (#592)
+-- The flow is with tournament_reschedule_requests (001).
+-- =============================================
+-- entry_fees with every additional tier's valid_until removed: what the guard
+-- compares while a reschedule moves those dates, so nothing else in the fees
+-- can change with them.
+CREATE OR REPLACE FUNCTION entry_fees_without_validity(p_fees jsonb)
+RETURNS jsonb
+LANGUAGE sql
+IMMUTABLE
+SET search_path = public
+AS $$
+  SELECT CASE
+    WHEN jsonb_typeof(p_fees -> 'additional') = 'array' THEN
+      jsonb_set(p_fees, '{additional}', COALESCE((
+        SELECT jsonb_agg(CASE WHEN jsonb_typeof(e) = 'object' THEN e - 'valid_until' ELSE e END ORDER BY ord)
+        FROM jsonb_array_elements(p_fees -> 'additional') WITH ORDINALITY AS x(e, ord)
+      ), '[]'::jsonb))
+    ELSE p_fees
+  END;
+$$;
+
+-- entry_fees with every additional tier's valid_until moved by p_days. A tier
+-- without one (or with JSON null) is left as it is. Written back in the shape
+-- the wizard stores (an ISO instant with an explicit offset).
+CREATE OR REPLACE FUNCTION shift_entry_fee_validity(p_fees jsonb, p_days integer)
+RETURNS jsonb
+LANGUAGE sql
+IMMUTABLE
+SET search_path = public
+AS $$
+  SELECT CASE
+    WHEN jsonb_typeof(p_fees -> 'additional') = 'array' THEN
+      jsonb_set(p_fees, '{additional}', COALESCE((
+        SELECT jsonb_agg(
+          CASE
+            WHEN jsonb_typeof(e) = 'object' AND jsonb_typeof(e -> 'valid_until') = 'string' THEN
+              jsonb_set(e, '{valid_until}', to_jsonb(to_char(
+                ((e ->> 'valid_until')::timestamptz + make_interval(days => p_days)) AT TIME ZONE 'UTC',
+                'YYYY-MM-DD"T"HH24:MI:SS"+00:00"'
+              )))
+            ELSE e
+          END
+          ORDER BY ord)
+        FROM jsonb_array_elements(p_fees -> 'additional') WITH ORDINALITY AS x(e, ord)
+      ), '[]'::jsonb))
+    ELSE p_fees
+  END;
+$$;
+
+-- =============================================
+-- REVIEW TOURNAMENT RESCHEDULE
+-- A platform admin approves or rejects an organizer's request to move a paid
+-- tournament. Approve, in one transaction under the tournament lock:
+--   * re-checks the request still applies: the tournament is published, hasn't
+--     started, still has the dates the request was filed against, and the new
+--     start is in the future and within 6 months of the original start;
+--   * refuses while organizer money has left or is leaving;
+--   * moves start_date, end_date, registration_deadline, an early close and
+--     the fee tiers' valid_until by the start date's shift;
+--   * opens a keep-or-refund choice for every confirmed, paid player;
+--   * sets the choice deadline: 7 days from now, or the new start if sooner.
+-- Reject records the reason and changes nothing else.
+--
+-- Errors: P0002 not found; P0001 already reviewed; P0001 with a sentinel:
+--   RESCHEDULE_NOT_ALLOWED: <tournament_not_published | tournament_started |
+--     dates_changed | new_start_not_future | new_start_too_late>
+--   RESCHEDULE_BLOCKED_BY_PAYOUT: <detail>
+-- =============================================
+CREATE OR REPLACE FUNCTION review_tournament_reschedule(
+  p_request_id        uuid,
+  p_reviewer_id       uuid,
+  p_action            text,
+  p_rejection_reason  text
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_request      tournament_reschedule_requests;
+  v_tournament   tournaments;
+  v_now          timestamptz := now();
+  v_shift        integer;
+  v_new_deadline timestamptz;
+  v_choice_until timestamptz;
+  v_choices      integer := 0;
+BEGIN
+  IF p_action NOT IN ('approve', 'reject') THEN
+    RAISE EXCEPTION 'action must be approve or reject' USING ERRCODE = '22023';
+  END IF;
+
+  SELECT * INTO v_request
+    FROM tournament_reschedule_requests
+    WHERE id = p_request_id
+    FOR UPDATE;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'reschedule request % not found', p_request_id USING ERRCODE = 'P0002';
+  END IF;
+
+  IF v_request.status <> 'pending' THEN
+    RAISE EXCEPTION 'reschedule request % already reviewed', p_request_id USING ERRCODE = 'P0001';
+  END IF;
+
+  IF p_action = 'reject' THEN
+    IF p_rejection_reason IS NULL OR btrim(p_rejection_reason) = '' THEN
+      RAISE EXCEPTION 'a rejection reason is required' USING ERRCODE = '22023';
+    END IF;
+
+    UPDATE tournament_reschedule_requests
+      SET status = 'rejected',
+          reviewed_by = p_reviewer_id,
+          reviewed_at = v_now,
+          rejection_reason = btrim(p_rejection_reason)
+      WHERE id = p_request_id;
+
+    RETURN jsonb_build_object(
+      'id', v_request.id,
+      'tournament_id', v_request.tournament_id,
+      'status', 'rejected',
+      'reviewed_at', v_now
+    );
+  END IF;
+
+  SELECT * INTO v_tournament
+    FROM tournaments
+    WHERE id = v_request.tournament_id
+    FOR UPDATE;
+
+  IF v_tournament.status <> 'published' THEN
+    RAISE EXCEPTION 'RESCHEDULE_NOT_ALLOWED: tournament_not_published' USING ERRCODE = 'P0001';
+  END IF;
+  IF (v_tournament.start_date::timestamp AT TIME ZONE v_tournament.timezone) <= v_now THEN
+    RAISE EXCEPTION 'RESCHEDULE_NOT_ALLOWED: tournament_started' USING ERRCODE = 'P0001';
+  END IF;
+  IF v_tournament.start_date <> v_request.old_start_date
+     OR v_tournament.end_date <> v_request.old_end_date THEN
+    RAISE EXCEPTION 'RESCHEDULE_NOT_ALLOWED: dates_changed' USING ERRCODE = 'P0001';
+  END IF;
+  IF (v_request.new_start_date::timestamp AT TIME ZONE v_tournament.timezone) <= v_now THEN
+    RAISE EXCEPTION 'RESCHEDULE_NOT_ALLOWED: new_start_not_future' USING ERRCODE = 'P0001';
+  END IF;
+  IF v_request.new_start_date > (v_request.old_start_date + interval '6 months')::date THEN
+    RAISE EXCEPTION 'RESCHEDULE_NOT_ALLOWED: new_start_too_late' USING ERRCODE = 'P0001';
+  END IF;
+
+  IF EXISTS (
+    SELECT 1 FROM payments p
+    WHERE p.tournament_id = v_tournament.id
+      AND p.type = 'organizer_payout'
+      AND p.status = 'paid'
+  ) THEN
+    RAISE EXCEPTION 'RESCHEDULE_BLOCKED_BY_PAYOUT: a payout has been sent' USING ERRCODE = 'P0001';
+  END IF;
+  IF EXISTS (
+    SELECT 1 FROM payouts po
+    WHERE po.tournament_id = v_tournament.id AND po.status = 'processing'
+  ) THEN
+    RAISE EXCEPTION 'RESCHEDULE_BLOCKED_BY_PAYOUT: a payout is being sent' USING ERRCODE = 'P0001';
+  END IF;
+
+  v_shift := v_request.new_start_date - v_request.old_start_date;
+  v_new_deadline := v_tournament.registration_deadline + make_interval(days => v_shift);
+  IF v_tournament.published_at IS NOT NULL AND v_new_deadline < v_tournament.published_at THEN
+    v_new_deadline := v_tournament.published_at;
+  END IF;
+  IF v_new_deadline > v_request.new_start_date::timestamptz THEN
+    v_new_deadline := v_request.new_start_date::timestamptz;
+  END IF;
+
+  PERFORM set_config('app.reschedule_tournament_id', v_tournament.id::text, true);
+
+  UPDATE tournaments
+    SET start_date = v_request.new_start_date,
+        end_date = v_request.new_end_date,
+        registration_deadline = v_new_deadline,
+        registration_closed_at = CASE
+          WHEN registration_closed_at IS NULL THEN NULL
+          WHEN registration_closed_at >= registration_deadline THEN v_new_deadline
+          ELSE LEAST(registration_closed_at, v_new_deadline)
+        END,
+        entry_fees = shift_entry_fee_validity(entry_fees, v_shift)
+    WHERE id = v_tournament.id;
+
+  PERFORM set_config('app.reschedule_tournament_id', '', true);
+
+  v_choice_until := LEAST(
+    v_now + interval '7 days',
+    v_request.new_start_date::timestamp AT TIME ZONE v_tournament.timezone
+  );
+
+  UPDATE tournament_reschedule_requests
+    SET status = 'approved',
+        reviewed_by = p_reviewer_id,
+        reviewed_at = v_now,
+        rejection_reason = NULL,
+        choice_deadline = v_choice_until
+    WHERE id = p_request_id;
+
+  INSERT INTO tournament_reschedule_choices (request_id, registration_id)
+  SELECT p_request_id, r.id
+  FROM registrations r
+  JOIN payments p ON p.id = r.current_payment_id
+  WHERE r.tournament_id = v_tournament.id
+    AND r.status = 'confirmed'
+    AND p.type = 'registration'
+    AND p.status = 'paid';
+  GET DIAGNOSTICS v_choices = ROW_COUNT;
+
+  RETURN jsonb_build_object(
+    'id', v_request.id,
+    'tournament_id', v_request.tournament_id,
+    'status', 'approved',
+    'reviewed_at', v_now,
+    'choice_deadline', v_choice_until,
+    'old_start_date', v_request.old_start_date,
+    'old_end_date', v_request.old_end_date,
+    'new_start_date', v_request.new_start_date,
+    'new_end_date', v_request.new_end_date,
+    'choices_opened', v_choices
+  );
+END;
+$$;
+
+-- =============================================
+-- CHOOSE RESCHEDULE OPTION
+-- A player (or their guardian) answers the choice an approved reschedule
+-- opened on their registration:
+--   keep    stays on the new dates. May still be changed to refund before the
+--           deadline.
+--   refund  final. Queues a full refund of what the registration's paid
+--           payment charged (reason 'tournament_rescheduled', fired by the
+--           refund sweep) and withdraws the registration, freeing the seat.
+-- p_actor_id is checked here as well as in the route: the participant, or an
+-- active guardian of theirs.
+--
+-- Errors: P0002 no choice on this registration; P0001 with a sentinel:
+--   RESCHEDULE_CHOICE_FORBIDDEN
+--   RESCHEDULE_CHOICE_CLOSED: <deadline_passed | already_refunded |
+--     tournament_cancelled | registration_not_confirmed>
+-- =============================================
+
+
+CREATE OR REPLACE FUNCTION choose_reschedule_option(p_registration_id uuid, p_actor_id uuid, p_choice reschedule_choice)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+DECLARE
+  v_choice        tournament_reschedule_choices;
+  v_request       tournament_reschedule_requests;
+  v_registration  registrations;
+  v_status        tournament_status;
+  v_amount        integer;
+  v_refund_id     uuid;
+  v_now           timestamptz := now();
+BEGIN
+  IF p_choice IS NULL THEN
+    RAISE EXCEPTION 'a choice is required' USING ERRCODE = '22023';
+  END IF;
+
+  SELECT c.* INTO v_choice
+    FROM tournament_reschedule_choices c
+    JOIN tournament_reschedule_requests q ON q.id = c.request_id
+    WHERE c.registration_id = p_registration_id
+      AND q.status = 'approved'
+    ORDER BY q.reviewed_at DESC
+    LIMIT 1
+    FOR UPDATE OF c;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'no reschedule choice for registration %', p_registration_id USING ERRCODE = 'P0002';
+  END IF;
+
+  SELECT * INTO v_request FROM tournament_reschedule_requests WHERE id = v_choice.request_id;
+
+  SELECT * INTO v_registration FROM registrations WHERE id = p_registration_id FOR UPDATE;
+
+  IF p_actor_id IS NULL OR NOT (
+    p_actor_id = v_registration.user_id
+    OR EXISTS (
+      SELECT 1 FROM guardianships g
+      WHERE g.guardian_user_id = p_actor_id
+        AND g.dependent_user_id = v_registration.user_id
+        AND g.status = 'active'
+    )
+  ) THEN
+    RAISE EXCEPTION 'RESCHEDULE_CHOICE_FORBIDDEN' USING ERRCODE = 'P0001';
+  END IF;
+
+  IF v_choice.choice = 'refund' THEN
+    RAISE EXCEPTION 'RESCHEDULE_CHOICE_CLOSED: already_refunded' USING ERRCODE = 'P0001';
+  END IF;
+  IF v_request.choice_deadline <= v_now THEN
+    RAISE EXCEPTION 'RESCHEDULE_CHOICE_CLOSED: deadline_passed' USING ERRCODE = 'P0001';
+  END IF;
+
+  SELECT status INTO v_status FROM tournaments WHERE id = v_registration.tournament_id;
+  IF v_status = 'cancelled' THEN
+    RAISE EXCEPTION 'RESCHEDULE_CHOICE_CLOSED: tournament_cancelled' USING ERRCODE = 'P0001';
+  END IF;
+  IF v_registration.status <> 'confirmed' THEN
+    RAISE EXCEPTION 'RESCHEDULE_CHOICE_CLOSED: registration_not_confirmed' USING ERRCODE = 'P0001';
+  END IF;
+
+  IF p_choice = 'refund' THEN
+    SELECT p.gross_amount_cents INTO v_amount
+      FROM payments p
+      WHERE p.id = v_registration.current_payment_id
+        AND p.type = 'registration'
+        AND p.status = 'paid';
+
+    IF v_amount IS NULL THEN
+      RAISE EXCEPTION 'RESCHEDULE_CHOICE_CLOSED: registration_not_confirmed' USING ERRCODE = 'P0001';
+    END IF;
+
+    INSERT INTO refunds (
+      registration_id, refund_amount_cents, reason, status, requested_by, requested_at
+    )
+    VALUES (p_registration_id, v_amount, 'tournament_rescheduled', 'pending', p_actor_id, v_now)
+    ON CONFLICT (registration_id) WHERE (status <> 'rejected') DO NOTHING
+    RETURNING id INTO v_refund_id;
+
+    IF v_refund_id IS NULL THEN
+      SELECT id INTO v_refund_id
+        FROM refunds
+        WHERE registration_id = p_registration_id AND status <> 'rejected';
+    END IF;
+
+    UPDATE registrations
+      SET status = 'withdrawn',
+          cancelled_at = v_now,
+          cancellation_reason = 'rescheduled_refund'
+      WHERE id = p_registration_id;
+  END IF;
+
+  UPDATE tournament_reschedule_choices
+    SET choice = p_choice,
+        chosen_by = p_actor_id,
+        chosen_at = v_now,
+        refund_id = v_refund_id
+    WHERE request_id = v_choice.request_id
+      AND registration_id = p_registration_id;
+
+  RETURN jsonb_build_object(
+    'registration_id', p_registration_id,
+    'tournament_id', v_registration.tournament_id,
+    'request_id', v_choice.request_id,
+    'choice', p_choice,
+    'refund_id', v_refund_id,
+    'chosen_at', v_now
+  );
+END;
+$function$;
 
 -- =============================================
 -- EXECUTE PRIVILEGES — SERVER-ONLY FUNCTIONS
@@ -3538,6 +5165,30 @@ REVOKE EXECUTE ON FUNCTION assert_participant_not_self_managed_minor FROM PUBLIC
 REVOKE EXECUTE ON FUNCTION assert_payer_acts_for FROM PUBLIC, anon, authenticated;
 REVOKE EXECUTE ON FUNCTION withdraw_prize_award FROM PUBLIC, anon, authenticated;
 REVOKE EXECUTE ON FUNCTION prize_payees FROM PUBLIC, anon, authenticated;
+REVOKE EXECUTE ON FUNCTION schedule_commission_change FROM PUBLIC, anon, authenticated;
+REVOKE EXECUTE ON FUNCTION cancel_commission_change FROM PUBLIC, anon, authenticated;
+REVOKE EXECUTE ON FUNCTION prize_claim_deadline FROM PUBLIC, anon, authenticated;
+REVOKE EXECUTE ON FUNCTION forfeit_expired_prize_awards FROM PUBLIC, anon, authenticated;
+REVOKE EXECUTE ON FUNCTION prize_returns_in_flight_cents FROM PUBLIC, anon, authenticated;
+REVOKE EXECUTE ON FUNCTION prize_pool_returnable FROM PUBLIC, anon, authenticated;
+REVOKE EXECUTE ON FUNCTION queue_prize_pool_return FROM PUBLIC, anon, authenticated;
+REVOKE EXECUTE ON FUNCTION list_prize_pool_return_candidates FROM PUBLIC, anon, authenticated;
+REVOKE EXECUTE ON FUNCTION list_unfired_prize_returns FROM PUBLIC, anon, authenticated;
+REVOKE EXECUTE ON FUNCTION claim_prize_return_fire FROM PUBLIC, anon, authenticated;
+REVOKE EXECUTE ON FUNCTION book_prize_return FROM PUBLIC, anon, authenticated;
+REVOKE EXECUTE ON FUNCTION settle_prize_return FROM PUBLIC, anon, authenticated;
+REVOKE EXECUTE ON FUNCTION record_manual_prize_return FROM PUBLIC, anon, authenticated;
+REVOKE EXECUTE ON FUNCTION list_prize_returns FROM PUBLIC, anon, authenticated;
+REVOKE EXECUTE ON FUNCTION claim_funding_reminder FROM PUBLIC, anon, authenticated;
+REVOKE EXECUTE ON FUNCTION cancel_unfunded_tournament FROM PUBLIC, anon, authenticated;
+REVOKE EXECUTE ON FUNCTION record_out_of_band_refund FROM PUBLIC, anon, authenticated;
+REVOKE EXECUTE ON FUNCTION prize_funding_charged_back_cents FROM PUBLIC, anon, authenticated;
+REVOKE EXECUTE ON FUNCTION record_chargeback FROM PUBLIC, anon, authenticated;
+REVOKE EXECUTE ON FUNCTION record_chargeback_reversal FROM PUBLIC, anon, authenticated;
+REVOKE EXECUTE ON FUNCTION close_chargeback FROM PUBLIC, anon, authenticated;
+REVOKE EXECUTE ON FUNCTION list_chargebacks FROM PUBLIC, anon, authenticated;
+REVOKE EXECUTE ON FUNCTION review_tournament_reschedule FROM PUBLIC, anon, authenticated;
+REVOKE EXECUTE ON FUNCTION choose_reschedule_option FROM PUBLIC, anon, authenticated;
 
 GRANT EXECUTE ON FUNCTION start_checkout(uuid, uuid, jsonb)  TO service_role;
 GRANT EXECUTE ON FUNCTION settle_checkout_attempt           TO service_role;
@@ -3580,3 +5231,31 @@ GRANT EXECUTE ON FUNCTION assert_participant_not_self_managed_minor TO service_r
 GRANT EXECUTE ON FUNCTION assert_payer_acts_for TO service_role;
 GRANT EXECUTE ON FUNCTION withdraw_prize_award TO service_role;
 GRANT EXECUTE ON FUNCTION prize_payees TO service_role;
+GRANT EXECUTE ON FUNCTION schedule_commission_change TO service_role;
+GRANT EXECUTE ON FUNCTION cancel_commission_change TO service_role;
+GRANT EXECUTE ON FUNCTION prize_claim_deadline TO service_role;
+GRANT EXECUTE ON FUNCTION forfeit_expired_prize_awards TO service_role;
+GRANT EXECUTE ON FUNCTION prize_returns_in_flight_cents TO service_role;
+GRANT EXECUTE ON FUNCTION prize_pool_returnable TO service_role;
+GRANT EXECUTE ON FUNCTION queue_prize_pool_return TO service_role;
+GRANT EXECUTE ON FUNCTION list_prize_pool_return_candidates TO service_role;
+GRANT EXECUTE ON FUNCTION list_unfired_prize_returns TO service_role;
+GRANT EXECUTE ON FUNCTION claim_prize_return_fire TO service_role;
+GRANT EXECUTE ON FUNCTION book_prize_return TO service_role;
+GRANT EXECUTE ON FUNCTION settle_prize_return TO service_role;
+GRANT EXECUTE ON FUNCTION record_manual_prize_return TO service_role;
+GRANT EXECUTE ON FUNCTION list_prize_returns TO service_role;
+GRANT EXECUTE ON FUNCTION claim_funding_reminder TO service_role;
+GRANT EXECUTE ON FUNCTION cancel_unfunded_tournament TO service_role;
+GRANT EXECUTE ON FUNCTION record_out_of_band_refund TO service_role;
+GRANT EXECUTE ON FUNCTION prize_funding_charged_back_cents TO service_role;
+GRANT EXECUTE ON FUNCTION record_chargeback TO service_role;
+GRANT EXECUTE ON FUNCTION record_chargeback_reversal TO service_role;
+GRANT EXECUTE ON FUNCTION close_chargeback TO service_role;
+GRANT EXECUTE ON FUNCTION list_chargebacks TO service_role;
+GRANT EXECUTE ON FUNCTION review_tournament_reschedule TO service_role;
+GRANT EXECUTE ON FUNCTION choose_reschedule_option TO service_role;
+
+-- fix_commission_rate is a SECURITY DEFINER trigger function (see the block at
+-- the end of 003).
+REVOKE EXECUTE ON FUNCTION fix_tournament_commission_rate() FROM PUBLIC, anon, authenticated;

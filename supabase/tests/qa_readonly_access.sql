@@ -133,8 +133,8 @@ BEGIN
 
   BEGIN
     SET LOCAL ROLE qa_readonly_test_468;
-    INSERT INTO waitlist (email) VALUES ('qa-468@example.com');
-    RAISE EXCEPTION 'Q5 FAIL: tester login could INSERT into waitlist';
+    INSERT INTO commission_rates (rate, effective_at) VALUES (0, now());
+    RAISE EXCEPTION 'Q5 FAIL: tester login could INSERT into commission_rates';
   EXCEPTION WHEN insufficient_privilege THEN NULL;
   END;
 

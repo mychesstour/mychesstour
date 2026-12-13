@@ -32,7 +32,7 @@ Two consequences of that three-value enum worth knowing before reading `status` 
 
 ## Pricing (commission math)
 
-`compute_registration_amounts(amount, commission_rate)` (`supabase/migrations/20261207090000_decimal_commission_rates.sql`) is the single source of truth for each line's amounts. The player pays the entry fee and nothing more; MCT's commission comes out of the organizer's share (#851). The rate is the tournament's own `commission_rate`, fixed when it was published (see [Commission schedule](#commission-schedule)), and can have two decimal places. `numeric` is exact, so 7.5% of RM25.01 (187.575 sen) is 187 sen:
+`compute_registration_amounts(amount, commission_rate)` (`supabase/migrations/006_payment_functions.sql`) is the single source of truth for each line's amounts. The player pays the entry fee and nothing more; MCT's commission comes out of the organizer's share (#851). The rate is the tournament's own `commission_rate`, fixed when it was published (see [Commission schedule](#commission-schedule)), and can have two decimal places. `numeric` is exact, so 7.5% of RM25.01 (187.575 sen) is 187 sen:
 
 ```
 platform_fee = floor(amount * commission_rate / 100)   -- MCT's commission, rounded down to the sen
@@ -44,7 +44,7 @@ net          = amount - platform_fee                   -- what the organizer net
 
 ### Commission schedule
 
-Platform admins change the commission through a schedule (#856, `supabase/migrations/20261207090100_commission_schedule.sql`), never by editing a tournament:
+Platform admins change the commission through a schedule (#856: `commission_rates` in `001_tables.sql`, the functions in `006_payment_functions.sql`), never by editing a tournament:
 
 - `commission_rates` holds one row per change: `rate`, `effective_at`, who scheduled it, and who cancelled it if anyone did. The first row is 8%. `commission_rate_at(at)` is the rate in effect at a moment: the latest uncancelled change effective at or before it.
 - `schedule_commission_change(rate, effective_at, admin_id)` and `cancel_commission_change(id, admin_id)` are server-only and refuse anyone without `platform.manage` (`COMMISSION_FORBIDDEN`, 42501).

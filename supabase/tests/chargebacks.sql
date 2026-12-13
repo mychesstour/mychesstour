@@ -1,5 +1,5 @@
 -- =============================================================================
--- Chargebacks (#916, 20261216090100_chargebacks.sql):
+-- Chargebacks (#916, 006_payment_functions.sql):
 --   C1  a chargeback on a one-line purchase books the line, lowers the payout
 --       figures by its net, and blocks payouts and early payouts
 --   C2  a redelivered event is a no-op

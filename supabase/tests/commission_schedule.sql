@@ -1,6 +1,6 @@
 -- =============================================================================
--- DB regression test for the commission schedule (#856,
--- 20261207090100_commission_schedule.sql):
+-- DB regression test for the commission schedule (#856, in
+-- 006_payment_functions.sql):
 --   S1  only platform admins can schedule or cancel a change, and clients
 --       can't call either function at all
 --   S2  an increase less than 28 days out is refused

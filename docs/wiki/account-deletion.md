@@ -17,7 +17,7 @@ How support deletes a player's account when they ask. There is no self-serve del
 | `registrations`, `payments`, `refunds`, `payouts` and their audit rows | Kept, `user_id` set to NULL by the foreign key | Financial records, kept 7 years (Income Tax Act). This overrides the deletion request |
 | Organisation documents the user uploaded | Kept | Business verification documents belong to the organisation, not the uploader. The daily purge removes them 1 year after the organiser partnership ends or the application was turned down ([organization-offboarding.md](./organization-offboarding.md)) |
 | Bug reports they sent (`bug_reports`) | Kept, `user_id` set to NULL by the foreign key | The report itself was written for publication on GitHub and names no one; only the link to the account is personal |
-| `waitlist` entry for their email | Deleted | Pre-launch email capture (removed from the app in #615; production serves the form again until launch, #822) |
+| `waitlist` entry for their email | Deleted | Pre-launch email capture (removed from the app in #615; production serves the form again until launch, #822). Production only: the table isn't in the migrations, so skip this line elsewhere |
 | `organization_invitations` addressed to their email | Deleted | An invitation holds the invitee's address, whether or not they ever had an account |
 | Audit history of invitations addressed to them, at any address the account has had | Kept as rows, the address (and everything but ids, status and timestamps) replaced with `[anonymised]` | Invitations are audited (#470); the organization's record of who was invited when survives, by id |
 | `guardianships`, `account_claims` they are either side of; `helper_invitations` they sent or that reached their mailbox | Deleted by hand in step 5, once support has settled who looks after any dependent | The foreign keys refuse the account's delete while these exist (below) |
@@ -112,7 +112,7 @@ One transaction, in this order. `anonymise_user_audit_logs` has to run **after**
 ```sql
 BEGIN;
 
-DELETE FROM waitlist WHERE lower(email) = lower('<their email>');
+DELETE FROM waitlist WHERE lower(email) = lower('<their email>');  -- production only
 DELETE FROM organization_invitations WHERE email = lower('<their email>');
 
 -- The guardianship rows the RESTRICT keys protect, now that step 2 found none

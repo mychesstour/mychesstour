@@ -122,38 +122,23 @@ To migrate by hand (Actions is down, or the job must be bypassed), run the same 
 
 ### First push (once)
 
-Until its first push, production's database holds only the coming-soon site's `waitlist` table and `waitlist_user_type` enum, created outside the CLI, with no migration history. `001_tables.sql` creates both, so `db push` fails on them. Move them aside, push, then copy the sign-ups back:
+Until its first push, production's database holds only the coming-soon site's `waitlist` table and `waitlist_user_type` enum, created outside the CLI, with no migration history. No migration creates or touches them: the waitlist exists only in production, so the migrations stopped creating it when the schema fixes of #861 were folded into `001`–`007`. `db push` leaves both where they are.
 
-The production Worker's waitlist form is down from step 1 until step 2 finishes, so run the three steps together.
-
-1. In the production SQL editor, move the table and enum into a schema the API doesn't expose:
-
-   ```sql
-   CREATE SCHEMA waitlist_import;
-   ALTER TABLE public.waitlist SET SCHEMA waitlist_import;
-   ALTER TYPE public.waitlist_user_type SET SCHEMA waitlist_import;
-   ```
-
-2. Push by hand from the repo root, as above (`--dry-run` first, then without). It applies every migration from `001`.
-3. Copy the sign-ups into the new table, check the counts match, and drop the old copy:
+1. Push by hand from the repo root, as above (`--dry-run` first, then without). It applies every migration from `001`.
+2. In the production SQL editor, make sure no client role can read or write the waitlist. The migrations used to do this when they created the table; now that they don't, it depends on how the table was made, so set it explicitly (both statements are safe to repeat):
 
    ```sql
-   INSERT INTO public.waitlist (email, user_type, created_at)
-   SELECT email, user_type::text::public.waitlist_user_type, created_at
-   FROM waitlist_import.waitlist
-   ON CONFLICT (email) DO NOTHING;
-
-   SELECT (SELECT count(*) FROM waitlist_import.waitlist) AS old,
-          (SELECT count(*) FROM public.waitlist) AS new;
-
-   DROP SCHEMA waitlist_import CASCADE;
+   ALTER TABLE public.waitlist ENABLE ROW LEVEL SECURITY;
+   REVOKE ALL ON public.waitlist FROM anon, authenticated;
    ```
+
+The form writes the table with the service role, so it keeps working.
 
 The first full release afterwards then finds nothing to apply, or only what's newer.
 
 ## Resetting a database
 
-Only when the migration history itself is rewritten, as in #696 and #851, which folded every timestamped migration into `001`–`007`. A database that recorded the old files can't take `db push` afterwards: the CLI refuses a history that names versions the folder no longer has. Rebuild it instead.
+Only when the migration history itself is rewritten, as in #696, #851 and after the #861 schema fixes (#951–#968), each of which folded every timestamped migration into `001`–`007`. A database that recorded the old files can't take `db push` afterwards: the CLI refuses a history that names versions the folder no longer has. Rebuild it instead.
 
 Staging:
 
@@ -162,4 +147,4 @@ Staging:
 3. Run the **Staging database migrations** workflow from the Actions tab, or `db push` by hand as in [Production](#production).
 4. Run `supabase/staging/seed.sql`, then `apply_qa_readonly_role.sql` with `COMMIT` ([staging-db-access.md](staging-db-access.md)) so `qa_readonly` can read the new tables. It's idempotent, and the testers' logins survive the reset: roles live outside `public`.
 
-#851 landed before production's first push, so only staging was reset. Production is reset the same way, before promoting the release that rewrites the history, but without the seed, and only after exporting anything that must survive: `drop_all.sql` deletes every table and every auth account (the waitlist included). It lives in `supabase/staging/` because it's never part of a normal deploy.
+All three landed before production's first push, so only staging was reset. Production is reset the same way, before promoting the release that rewrites the history, but without the seed, and only after exporting anything that must survive: `drop_all.sql` deletes every table and every auth account (the waitlist included). It lives in `supabase/staging/` because it's never part of a normal deploy.
