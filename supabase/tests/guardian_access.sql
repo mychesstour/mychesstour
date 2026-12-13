@@ -10,15 +10,15 @@
 --
 -- Covers:
 --   A1  a guardian reads their active dependents' player_profiles,
---       registrations, payments and refunds, and writes their player_profiles
---       (update, and insert for a dependent with no profile yet); never a
---       stranger's
+--       registrations, payments and refunds; never a stranger's. Profile
+--       writes go through the API: the client can't write any profile, not
+--       even a dependent's (#951)
 --   A2  a guardian doesn't inherit a dependent's users row, platform role,
 --       organization membership, permissions or account audit logs
 --   A3  a dependent with a login of their own can't read the guardian's data,
 --       or another dependent's
 --   A4  a revoked guardianship and a claimed one stop counting at once: reads
---       and writes on that dependent fail, the guardian's own rows stay
+--       on that dependent fail, the guardian's own rows stay
 --
 -- HOW TO RUN: paste into the Supabase SQL editor AFTER applying the current
 -- migrations. Runs inside a transaction that ROLLBACKs, so it builds throwaway
@@ -55,7 +55,6 @@ DECLARE
   v_g_child       uuid;
   v_g_adult       uuid;
   v_count         integer;
-  v_text          text;
 BEGIN
   -- ---- fixtures (service role: RLS not enforced) --------------------------
   INSERT INTO users (auth_user_id, email, first_name, last_name)
@@ -172,15 +171,14 @@ BEGIN
     RAISE EXCEPTION 'A1 FAIL: guardian read a stranger''s profile';
   END IF;
 
-  UPDATE player_profiles SET nationality = 'Malaysia' WHERE user_id IN (v_child, v_stranger);
-  GET DIAGNOSTICS v_count = ROW_COUNT;
-  IF v_count <> 1 THEN
-    RAISE EXCEPTION 'A1 FAIL: guardian''s profile update touched % rows (expected the child''s only)', v_count;
-  END IF;
-  INSERT INTO player_profiles (user_id) VALUES (v_newborn);
   BEGIN
-    INSERT INTO player_profiles (user_id) VALUES (gen_random_uuid());
-    RAISE EXCEPTION 'A1 FAIL: guardian inserted a profile for someone they don''t act for';
+    UPDATE player_profiles SET nationality = 'Malaysia' WHERE user_id = v_child;
+    RAISE EXCEPTION 'A1 FAIL: the client updated a dependent''s profile';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+  BEGIN
+    INSERT INTO player_profiles (user_id) VALUES (v_newborn);
+    RAISE EXCEPTION 'A1 FAIL: the client inserted a dependent''s profile';
   EXCEPTION WHEN insufficient_privilege THEN NULL;
   END;
 
@@ -204,7 +202,7 @@ BEGIN
   IF v_count <> 2 OR EXISTS (SELECT 1 FROM refunds WHERE registration_id = v_reg_stranger) THEN
     RAISE EXCEPTION 'A1 FAIL: guardian sees % refunds (expected the child''s and the adult''s)', v_count;
   END IF;
-  RAISE NOTICE 'A1 PASS: a guardian reads and writes for active dependents only';
+  RAISE NOTICE 'A1 PASS: a guardian reads for active dependents only, and writes nothing directly';
 
   -- ===== A2 ===============================================================
   IF EXISTS (SELECT 1 FROM users WHERE id IN (v_child, v_adult)) THEN
@@ -241,11 +239,6 @@ BEGIN
      OR EXISTS (SELECT 1 FROM refunds) THEN
     RAISE EXCEPTION 'A3 FAIL: dependent read registrations, payments or refunds that aren''t theirs';
   END IF;
-  UPDATE player_profiles SET nationality = 'Singapore' WHERE user_id = v_guardian;
-  GET DIAGNOSTICS v_count = ROW_COUNT;
-  IF v_count <> 0 THEN
-    RAISE EXCEPTION 'A3 FAIL: dependent updated the guardian''s profile';
-  END IF;
   RAISE NOTICE 'A3 PASS: access runs from guardian to dependent only';
 
   -- ===== A4 ===============================================================
@@ -262,11 +255,6 @@ BEGIN
   IF EXISTS (SELECT 1 FROM player_profiles WHERE user_id IN (v_child, v_adult)) THEN
     RAISE EXCEPTION 'A4 FAIL: guardian still reads a former dependent''s profile';
   END IF;
-  UPDATE player_profiles SET nationality = 'Thailand' WHERE user_id = v_child;
-  GET DIAGNOSTICS v_count = ROW_COUNT;
-  IF v_count <> 0 THEN
-    RAISE EXCEPTION 'A4 FAIL: guardian still updates a former dependent''s profile';
-  END IF;
   IF EXISTS (SELECT 1 FROM registrations WHERE id IN (v_reg_child, v_reg_adult))
      OR EXISTS (SELECT 1 FROM payments WHERE id = v_pay_adult)
      OR EXISTS (SELECT 1 FROM refunds WHERE registration_id IN (v_reg_child, v_reg_adult)) THEN
@@ -280,10 +268,6 @@ BEGIN
   RAISE NOTICE 'A4 PASS: revoked and claimed guardianships stop counting at once';
 
   RESET ROLE;
-  SELECT nationality INTO v_text FROM player_profiles WHERE user_id = v_child;
-  IF v_text IS DISTINCT FROM 'Malaysia' THEN
-    RAISE EXCEPTION 'A4 FAIL: the child''s profile is % (expected the update made while active)', v_text;
-  END IF;
 
   RAISE NOTICE 'ALL SCENARIOS PASSED';
 END $$;

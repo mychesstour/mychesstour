@@ -68,7 +68,7 @@ organization-scoped and only mean anything inside the org they were granted in.
 
 | Key | Scope it's used in | Meaning |
 |---|---|---|
-| `platform.manage` | global | Platform administration. Treated as the master key — the "Platform admins full access" RLS policies and every `/admin` gate check this. |
+| `platform.manage` | global | Platform administration. Treated as the master key — the "Platform admins can view" RLS policies and every `/admin` gate check this. |
 | `org.manage` | organization | Edit the organization itself (profile, settings) and manage its members' roles. |
 | `org.invite` | organization | Invite members to the organization, and resend or revoke pending invitations. |
 | `tournament.create` | organization | Create tournaments (drafts) for the org. |
@@ -108,7 +108,7 @@ Straight from the `role_permissions` inserts in `supabase/migrations/007_rbac.sq
 
 - **`platform_admin`** holds only `platform.manage`. It does **not** hold any
   org-scoped keys — cross-org admin access comes from the dedicated "Platform
-  admins full access" RLS policies and app-layer `platform.manage` checks, *not*
+  admins can view" RLS policies (reads) and app-layer `platform.manage` checks, *not*
   from the org permission tables. (The comment "implies all" in 007 is conceptual,
   not a table row.)
 - **`owner`** holds every organization permission — full control of its org.
@@ -145,16 +145,16 @@ has_org_permission(user_id, org_id, permission_key)
 
 Both are `SECURITY DEFINER STABLE` so they can be safely called from RLS without
 recursion. Supporting helpers: `is_org_member(user_id, org_id)` (membership of any
-role, used to break RLS recursion) and `is_org_approved(org_id)` (used by the
-tournament-INSERT policy so the DB — not just the API — enforces org approval).
+role, used to break RLS recursion) and `is_org_approved(org_id)`.
 
 ### 5.2 Two enforcement layers
 
-1. **Row-Level Security (`004_rls.sql`)** — the database itself. Policies call
-   `has_org_permission` / `has_global_permission`. Every table has a "Platform
-   admins full access" policy keyed on `platform.manage`. Example: a published
-   tournament is publicly selectable, but drafts are visible only to members with
-   `tournament.view`.
+1. **Row-Level Security (`004_rls.sql`)** — the database itself, for **reads
+   only**. Policies call `has_org_permission` / `has_global_permission`. Every
+   table has a "Platform admins can view …" `FOR SELECT` policy keyed on
+   `platform.manage`. Example: a published tournament is publicly selectable,
+   but drafts are visible only to members with `tournament.view`. Clients can't
+   write to any table at all (see "Clients can't write to tables" below).
 2. **App layer (`src/services/supabase/permission.ts`)** — `hasOrgPermission`,
    `hasGlobalPermission`, and their `require*` throwing variants wrap the same
    RPCs for use in API routes and server components. `/admin/*` pages and API
@@ -167,17 +167,17 @@ tournament-INSERT policy so the DB — not just the API — enforces org approva
 > `roles.name IN ('owner','admin')` (inline in publish/PATCH, the others through
 > `authorizeTournamentManager` in `tournaments/[id]/_lib/authorize.ts`).
 > This is why an org **admin can cancel/close a tournament via the API even
-> though they lack `tournament.delete`**: the permission key only governs the
-> cancellation-request **RLS** policy (a defense-in-depth layer), while the
-> primary API path is role-name gated. If cancel should be owner-only, tighten
-> those routes to check `tournament.delete`.
+> though they lack `tournament.delete`**: nothing checks that key since the
+> cancellation-request INSERT policy was dropped (#951), and the API path is
+> role-name gated. If cancel should be owner-only, tighten those routes to check
+> `tournament.delete`.
 
 At the app layer, these keys are consulted: `platform.manage`, `org.manage`,
 `org.invite`, `tournament.create`, `tournament.edit`, `tournament.view` (the
 prize-funder contacts route), `refund.manage` (whether the manage page shows the
 tournament's refunds), `bank_account.manage`, `payout.view` and
-`payout.request`. The rest (`tournament.delete`, `registration.view`,
-`payment.view`) are enforced only through **RLS**.
+`payout.request`. `registration.view` and `payment.view` are enforced only
+through **RLS** read policies, and `tournament.delete` is checked nowhere.
 
 ## Whose id is being checked (#501)
 
@@ -209,15 +209,27 @@ an `auth.uid()`. The two are different identifier spaces bridged only by
 > at the policy site; `supabase/tests/identity_indirection.sql` scenario I5 and
 > `guardian_access.sql` A2 are the regression guards.
 
-### `users` is read-only to clients
+### Clients can't write to tables
 
-There is **no client UPDATE/INSERT/DELETE on `users`** — `004_rls.sql` revokes
-those grants from `anon` and `authenticated`, and no UPDATE policy exists. Every
-application write (signup, verification, profile PATCH, rollback) goes through
-the service-role client, which bypasses RLS, so nothing needs the capability.
+`anon` and `authenticated` hold **no INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES
+or TRIGGER privilege on any table or view in `public`**, and every RLS policy is
+`FOR SELECT` (#951). Every application write goes through the service-role client
+(API routes and SECURITY DEFINER functions), which checks permissions in code and
+sets the audit context. Browser code only writes to Storage, under the bucket
+policies in `005_bucket_policies.sql`.
 
-This replaced a blanket `USING (app_user_id() = id)` UPDATE policy with no column
-restriction. Postgres reuses an UPDATE policy's `USING` as its `WITH CHECK` when
+- `20261223090000_revoke_client_table_writes.sql` revokes the privileges on every
+  table, and in the default privileges, so a table a later migration creates
+  starts without them.
+- Platform-admin policies are SELECT only too: an admin's writes go through the
+  `/admin` routes, never raw PostgREST.
+- `supabase/tests/table_privileges.sql` fails if a client role gains a write
+  privilege on any public table or view, or if a non-SELECT policy appears.
+
+#### Why `users` has no UPDATE policy
+
+`users` was the first table locked down. It used to have a blanket
+`USING (app_user_id() = id)` UPDATE policy with no column restriction. Postgres reuses an UPDATE policy's `USING` as its `WITH CHECK` when
 none is given, and `app_user_id()` is `STABLE` (resolved against the pre-update
 snapshot), so that check only ever pinned `id`. Every other column was writable
 through PostgREST by anyone holding that user's JWT — including `auth_user_id`
@@ -252,9 +264,9 @@ is **not assignable** through the members UI (it's set only by the approval RPC)
 ## 7. Notes, nuances & gaps
 
 - **`platform.manage` is the master key by convention**, implemented as a
-  per-table "full access" RLS policy + app-layer checks — not as a role that
+  per-table "can view" RLS policy (reads) + app-layer checks — not as a role that
   literally holds all other keys. Adding a new table means adding its own admin
-  policy; there is no automatic inheritance.
+  SELECT policy; there is no automatic inheritance.
 - **`admin` ≠ `owner`.** The four differences are `org.manage` (org settings +
   role management), `tournament.delete` (cancel/close, at the RLS layer),
   `bank_account.manage` (the payout account) and `payout.request` (anything that
