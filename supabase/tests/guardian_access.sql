@@ -138,10 +138,10 @@ BEGIN
   v_pay_stranger := (v_res->>'payment_id')::uuid;
   PERFORM settle_registration_payment(v_pay_stranger, true, v_gross, 'visa');
 
-  INSERT INTO refunds (registration_id, refund_amount_cents, reason, status, requested_by)
-    VALUES (v_reg_child, v_gross, 'tournament_cancelled', 'pending', v_guardian),
-           (v_reg_adult, v_gross, 'tournament_cancelled', 'pending', v_adult),
-           (v_reg_stranger, v_gross, 'tournament_cancelled', 'pending', v_stranger);
+  INSERT INTO refunds (registration_id, refund_amount_cents, reason, requested_by)
+    VALUES (v_reg_child, v_gross, 'tournament_cancelled', v_guardian),
+           (v_reg_adult, v_gross, 'tournament_cancelled', v_adult),
+           (v_reg_stranger, v_gross, 'tournament_cancelled', v_stranger);
 
   IF (SELECT user_id FROM payments WHERE id = v_pay_child) <> v_guardian THEN
     RAISE EXCEPTION 'SETUP FAIL: the child''s payment is not the guardian''s';

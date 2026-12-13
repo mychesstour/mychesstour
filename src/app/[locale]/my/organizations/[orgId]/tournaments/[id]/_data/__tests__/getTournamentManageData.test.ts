@@ -341,7 +341,6 @@ describe("refunds", () => {
       expect.objectContaining({ id: "rf-2", player_name: "Player", state: "refunded" }),
     ]);
     expect(eqCalls("refunds")).toEqual([["registration.tournament_id", TOUR_ID]]);
-    expect(builders.refunds.neq).toHaveBeenCalledWith("status", "rejected");
   });
 
   it("hides refunds from a manager without refund.manage", async () => {

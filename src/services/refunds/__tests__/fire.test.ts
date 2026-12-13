@@ -94,7 +94,7 @@ describe("fireRefund", () => {
     });
   });
 
-  it.each(["settled", "rejected", "in_flight", "no_purchase", "not_found"])(
+  it.each(["settled", "in_flight", "no_purchase", "not_found"])(
     "never calls CHIP when the claim refuses (%s)",
     async (reason) => {
       claimResult = { data: { claimed: false, reason }, error: null };

@@ -311,8 +311,8 @@ BEGIN
   v_attempt := (v_res->>'checkout_attempt_id')::uuid;
   UPDATE checkout_attempts SET chip_purchase_id = 'cart-purchase-c8' WHERE id = v_attempt;
   PERFORM settle_checkout_attempt(v_attempt, true, v_total, 'fpx_b2c');
-  INSERT INTO refunds (registration_id, refund_amount_cents, reason, status)
-    VALUES ((v_res->'items'->1->>'registration_id')::uuid, v_jun, 'tournament_cancelled', 'pending')
+  INSERT INTO refunds (registration_id, refund_amount_cents, reason)
+    VALUES ((v_res->'items'->1->>'registration_id')::uuid, v_jun, 'tournament_cancelled')
     RETURNING id INTO v_refund;
 
   v_res2 := claim_refund_fire(v_refund, interval '30 minutes');
@@ -334,8 +334,8 @@ BEGIN
     RAISE EXCEPTION 'C8 FAIL: one refund disturbed the other line items';
   END IF;
 
-  INSERT INTO refunds (registration_id, refund_amount_cents, reason, status)
-    VALUES ((v_res->'items'->2->>'registration_id')::uuid, v_jun, 'tournament_cancelled', 'pending')
+  INSERT INTO refunds (registration_id, refund_amount_cents, reason)
+    VALUES ((v_res->'items'->2->>'registration_id')::uuid, v_jun, 'tournament_cancelled')
     RETURNING id INTO v_refund;
   v_res2 := claim_refund_fire(v_refund, interval '30 minutes');
   IF (v_res2->>'already_refunded_cents')::integer <> v_jun THEN

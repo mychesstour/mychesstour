@@ -56,7 +56,7 @@ SELECT
     WHERE user_id = '<users.id>' AND status = 'pending_payment')            AS pending_payments,
   -- A refund not yet settled. Let it finish first.
   (SELECT count(*) FROM refunds f JOIN registrations r ON r.id = f.registration_id
-    WHERE r.user_id = '<users.id>' AND f.status = 'pending')                AS pending_refunds,
+    WHERE r.user_id = '<users.id>' AND f.processed_at IS NULL)              AS pending_refunds,
   -- A confirmed entry in a tournament that hasn't ended. Ask the player
   -- whether they are withdrawing; refunds follow the tournament's policy.
   (SELECT count(*) FROM registrations r JOIN tournaments t ON t.id = r.tournament_id

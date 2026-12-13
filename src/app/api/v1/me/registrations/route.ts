@@ -4,7 +4,7 @@ import { NextRequest, NextResponse } from "next/server";
 import type { EntryFees } from "@/app/[locale]/tournaments/types";
 import { PAYMENT_TIMEOUT_INTERVAL } from "@/services/chip/chip";
 import { internalErrorResponse } from "@/lib/http/internal-error";
-import { liveRefund, refundState } from "@/lib/refunds/state";
+import { registrationRefund, refundState } from "@/lib/refunds/state";
 import { resolveTimeZone } from "@/lib/tournaments/datetime";
 import { withAuditContext } from "@/services/supabase/audit-context";
 import { listDependents } from "@/services/guardianship/dependents";
@@ -45,7 +45,6 @@ type TournamentRow = {
 };
 
 type RefundRow = {
-  status: string;
   refund_amount_cents: number;
   requested_at: string;
   processed_at: string | null;
@@ -209,7 +208,7 @@ async function handleGet(request: NextRequest): Promise<NextResponse> {
       tournaments!inner (
         id, slug, name, start_date, end_date, timezone, venue_name, venue_state, format_type, rounds, pairing_system, base_minutes, increment_seconds, delay_seconds, entry_fees, status
       ),
-      refunds (status, refund_amount_cents, requested_at, processed_at, failed_at)`,
+      refunds (refund_amount_cents, requested_at, processed_at, failed_at)`,
     )
     .in("user_id", playerIds)
     // Deterministic base order so equal sort keys (e.g. same start_date) resolve
@@ -258,7 +257,7 @@ async function handleGet(request: NextRequest): Promise<NextResponse> {
 
     // Today only a tournament cancellation creates a refund (#477), so this is
     // how a player follows the money the cancellation email promised (#511).
-    const refund = liveRefund(row.refunds);
+    const refund = registrationRefund(row.refunds);
 
     const dependentName = dependentNames.get(row.user_id);
 

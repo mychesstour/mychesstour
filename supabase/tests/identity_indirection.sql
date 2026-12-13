@@ -88,10 +88,10 @@ BEGIN
   v_pay_b := (v_res->>'payment_id')::uuid;
   PERFORM settle_registration_payment(v_pay_b, true, v_gross, 'visa');
 
-  INSERT INTO refunds (registration_id, refund_amount_cents, reason, status, requested_by)
-    VALUES (v_reg_a, v_gross, 'tournament_cancelled', 'pending', v_a_app);
-  INSERT INTO refunds (registration_id, refund_amount_cents, reason, status, requested_by)
-    VALUES (v_reg_b, v_gross, 'tournament_cancelled', 'pending', v_b_app);
+  INSERT INTO refunds (registration_id, refund_amount_cents, reason, requested_by)
+    VALUES (v_reg_a, v_gross, 'tournament_cancelled', v_a_app);
+  INSERT INTO refunds (registration_id, refund_amount_cents, reason, requested_by)
+    VALUES (v_reg_b, v_gross, 'tournament_cancelled', v_b_app);
 
   -- Give B a global role, so I5's self-only check has something to not-see.
   -- Created by migration 007, but this test must not depend on it: with no

@@ -381,20 +381,12 @@ describe("GET /api/v1/me/registrations", () => {
       expect(json.data[0].refund).toBeNull();
     });
 
-    it("returns the live refund's state, amount and dates", async () => {
+    it("returns the refund's state, amount and dates", async () => {
       setQueryResult([
         makeRegistration({
           tournaments: { ...makeRegistration().tournaments, status: "cancelled" },
           refunds: [
             {
-              status: "rejected",
-              refund_amount_cents: 1,
-              requested_at: "2026-03-01T00:00:00Z",
-              processed_at: null,
-              failed_at: null,
-            },
-            {
-              status: "approved",
               refund_amount_cents: 5500,
               requested_at: "2026-03-10T00:00:00Z",
               processed_at: "2026-03-11T00:00:00Z",
@@ -422,7 +414,6 @@ describe("GET /api/v1/me/registrations", () => {
         makeRegistration({
           refunds: [
             {
-              status: "pending",
               refund_amount_cents: 5500,
               requested_at: "2026-03-10T00:00:00Z",
               processed_at: null,
