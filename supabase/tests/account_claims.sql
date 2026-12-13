@@ -12,9 +12,9 @@
 --       dependent
 --   A4  the player's signup links the existing users row: same id, the new
 --       login, account_type 'self', contact_email cleared, the Terms they
---       accepted; no second users row; the profile, registrations and the
---       guardian's payment stay as they were; every active guardianship
---       becomes 'claimed'; the claim is accepted
+--       accepted, verified (#968); no second users row; the profile,
+--       registrations and the guardian's payment stay as they were; every
+--       active guardianship becomes 'claimed'; the claim is accepted
 --   A5  the guardian's access ends at once: can_act_for() is false for them
 --   A6  the link step refuses, and the login isn't created, for: a used
 --       link, an expired link, a cancelled link, an unverified email, a
@@ -232,14 +232,16 @@ BEGIN
     RAISE EXCEPTION 'A4 FAIL: signup created a second users row';
   END IF;
   SELECT u.id, u.auth_user_id, u.email, u.account_type, u.contact_email,
-         u.first_name, u.terms_version, u.terms_accepted_at, p.date_of_birth, p.nationality
+         u.first_name, u.terms_version, u.terms_accepted_at, u.is_verified, u.verified_at,
+         p.date_of_birth, p.nationality
     INTO v_row
     FROM users u JOIN player_profiles p ON p.user_id = u.id
     WHERE u.id = v_adult;
   IF v_row.auth_user_id IS DISTINCT FROM v_auth OR v_row.account_type <> 'self'
      OR v_row.email <> 'Ada.Player@test.local' OR v_row.contact_email IS NOT NULL
      OR v_row.first_name <> 'Ada' OR v_row.terms_version <> '2026-11-24'
-     OR v_row.terms_accepted_at IS NULL OR v_row.date_of_birth <> v_adult_dob
+     OR v_row.terms_accepted_at IS NULL OR NOT v_row.is_verified OR v_row.verified_at IS NULL
+     OR v_row.date_of_birth <> v_adult_dob
      OR v_row.nationality <> 'Malaysia' THEN
     RAISE EXCEPTION 'A4 FAIL: the record after handover is %', row_to_json(v_row);
   END IF;
@@ -354,6 +356,7 @@ BEGIN
 
   UPDATE auth.users SET email_confirmed_at = now() WHERE id = v_auth;
   IF (SELECT auth_user_id FROM users WHERE id = v_other) IS DISTINCT FROM v_auth
+     OR (SELECT verified_at FROM users WHERE id = v_other) IS NULL
      OR (SELECT status FROM account_claims WHERE token_hash = repeat('9', 64)) <> 'accepted'
      OR (SELECT count(*) FROM users) <> v_count THEN
     RAISE EXCEPTION 'A10 FAIL: confirming the email didn''t link the record';
