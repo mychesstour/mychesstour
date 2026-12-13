@@ -275,7 +275,8 @@ state in a Zustand store:
 - Validates input, then rate-limits with Redis: **5 attempts**, **15-minute
   lockout** per email (`src/services/rate-limit/auth.ts`).
 - Calls `supabase.auth.signInWithPassword({ email, password })`.
-- Blocks unverified accounts (`users.is_verified`): signs out locally, re-sends a
+- Blocks unverified accounts (`users.is_verified`; an accepted account claim
+  counts as verified, #968): signs out locally, re-sends a
   verification code, and routes into the verify step.
 - On success, redirects to a sanitized `redirectTo` (defaults to `/`, the tournament list).
 
