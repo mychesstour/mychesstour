@@ -7,14 +7,14 @@ export type Database = {
           Tables: {
             "account_claims": {
                   Row: {
-                    "accepted_at": string | null,"auth_user_id": string | null,"cancelled_at": string | null,"created_at": string,"dependent_user_id": string,"email": string,"expires_at": string,"guardian_user_id": string,"id": string,"status": Database["public"]['Enums']["account_claim_status"],"token_hash": string
+                    "accepted_at": string | null,"auth_user_id": string | null,"cancelled_at": string | null,"created_at": string,"dependent_user_id": string,"email": string,"expires_at": string,"guardian_user_id": string,"id": number,"status": Database["public"]['Enums']["account_claim_status"],"token_hash": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "accepted_at"?: string | null,"auth_user_id"?: string | null,"cancelled_at"?: string | null,"created_at"?: string,"dependent_user_id": string,"email": string,"expires_at": string,"guardian_user_id": string,"id"?: string,"status"?: Database["public"]['Enums']["account_claim_status"],"token_hash": string
+                    "accepted_at"?: string | null,"auth_user_id"?: string | null,"cancelled_at"?: string | null,"created_at"?: string,"dependent_user_id": string,"email": string,"expires_at": string,"guardian_user_id": string,"id"?: never,"status"?: Database["public"]['Enums']["account_claim_status"],"token_hash": string
                   }
                   Update: {
-                    "accepted_at"?: string | null,"auth_user_id"?: string | null,"cancelled_at"?: string | null,"created_at"?: string,"dependent_user_id"?: string,"email"?: string,"expires_at"?: string,"guardian_user_id"?: string,"id"?: string,"status"?: Database["public"]['Enums']["account_claim_status"],"token_hash"?: string
+                    "accepted_at"?: string | null,"auth_user_id"?: string | null,"cancelled_at"?: string | null,"created_at"?: string,"dependent_user_id"?: string,"email"?: string,"expires_at"?: string,"guardian_user_id"?: string,"id"?: never,"status"?: Database["public"]['Enums']["account_claim_status"],"token_hash"?: string
                   }
                   Relationships: [
                     {
@@ -247,14 +247,14 @@ isOneToOne: false
                   ]
                 },"organization_application_events": {
                   Row: {
-                    "actor_id": string | null,"created_at": string,"event": Database["public"]['Enums']["org_application_event"],"id": string,"organization_id": string,"reason": string | null
+                    "actor_id": string | null,"created_at": string,"event": Database["public"]['Enums']["org_application_event"],"id": number,"organization_id": string,"reason": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "actor_id"?: string | null,"created_at"?: string,"event": Database["public"]['Enums']["org_application_event"],"id"?: string,"organization_id": string,"reason"?: string | null
+                    "actor_id"?: string | null,"created_at"?: string,"event": Database["public"]['Enums']["org_application_event"],"id"?: never,"organization_id": string,"reason"?: string | null
                   }
                   Update: {
-                    "actor_id"?: string | null,"created_at"?: string,"event"?: Database["public"]['Enums']["org_application_event"],"id"?: string,"organization_id"?: string,"reason"?: string | null
+                    "actor_id"?: string | null,"created_at"?: string,"event"?: Database["public"]['Enums']["org_application_event"],"id"?: never,"organization_id"?: string,"reason"?: string | null
                   }
                   Relationships: [
                     {
@@ -731,14 +731,14 @@ isOneToOne: false
                   ]
                 },"prize_funder_contacts": {
                   Row: {
-                    "created_at": string,"funder_email": string,"funder_name": string,"id": string,"tournament_id": string,"updated_at": string
+                    "created_at": string,"funder_email": string,"funder_key": string,"funder_name": string,"tournament_id": string,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"funder_email": string,"funder_name": string,"id"?: string,"tournament_id": string,"updated_at"?: string
+                    "created_at"?: string,"funder_email": string,"funder_key"?: never,"funder_name": string,"tournament_id": string,"updated_at"?: string
                   }
                   Update: {
-                    "created_at"?: string,"funder_email"?: string,"funder_name"?: string,"id"?: string,"tournament_id"?: string,"updated_at"?: string
+                    "created_at"?: string,"funder_email"?: string,"funder_key"?: never,"funder_name"?: string,"tournament_id"?: string,"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -1059,14 +1059,14 @@ isOneToOne: false
                   ]
                 },"tournament_schedule_items": {
                   Row: {
-                    "created_at": string,"ends_at": string,"id": string,"sort_order": number,"starts_at": string,"title": string,"tournament_id": string,"updated_at": string
+                    "created_at": string,"ends_at": string,"sort_order": number,"starts_at": string,"title": string,"tournament_id": string,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"ends_at": string,"id"?: string,"sort_order": number,"starts_at": string,"title": string,"tournament_id": string,"updated_at"?: string
+                    "created_at"?: string,"ends_at": string,"sort_order": number,"starts_at": string,"title": string,"tournament_id": string,"updated_at"?: string
                   }
                   Update: {
-                    "created_at"?: string,"ends_at"?: string,"id"?: string,"sort_order"?: number,"starts_at"?: string,"title"?: string,"tournament_id"?: string,"updated_at"?: string
+                    "created_at"?: string,"ends_at"?: string,"sort_order"?: number,"starts_at"?: string,"title"?: string,"tournament_id"?: string,"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -1183,14 +1183,14 @@ isOneToOne: false
                   ]
                 },"waitlist": {
                   Row: {
-                    "created_at": string,"email": string,"id": string,"user_type": Database["public"]['Enums']["waitlist_user_type"]
+                    "created_at": string,"email": string,"user_type": Database["public"]['Enums']["waitlist_user_type"]
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"email": string,"id"?: string,"user_type": Database["public"]['Enums']["waitlist_user_type"]
+                    "created_at"?: string,"email": string,"user_type": Database["public"]['Enums']["waitlist_user_type"]
                   }
                   Update: {
-                    "created_at"?: string,"email"?: string,"id"?: string,"user_type"?: Database["public"]['Enums']["waitlist_user_type"]
+                    "created_at"?: string,"email"?: string,"user_type"?: Database["public"]['Enums']["waitlist_user_type"]
                   }
                   Relationships: [
                     
