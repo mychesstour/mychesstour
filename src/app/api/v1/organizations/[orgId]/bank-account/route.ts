@@ -82,11 +82,7 @@ async function authorize(
   // Deliberately no approval_status check: an organization must be able to fix
   // its bank details while pending, and after a rejection, otherwise a typo at
   // application time is unrecoverable.
-  const allowed = await hasOrgPermission(
-    claims.id,
-    orgId,
-    "bank_account.manage",
-  );
+  const allowed = await hasOrgPermission(orgId, "bank_account.manage");
 
   if (!allowed) {
     return {

@@ -162,7 +162,7 @@ describe("getAdminTournamentManageData", () => {
   it("refuses a user without platform.manage before reading anything", async () => {
     mockHasGlobal.mockResolvedValue(false);
     const result = await getAdminTournamentManageData(TOUR_ID);
-    expect(mockHasGlobal).toHaveBeenCalledWith(USER_ID, "platform.manage");
+    expect(mockHasGlobal).toHaveBeenCalledWith("platform.manage");
     expect(result).toMatchObject({ ok: false, status: 403 });
     expect(mockFrom).not.toHaveBeenCalled();
   });
@@ -332,7 +332,7 @@ describe("refunds", () => {
 
     const result = await getTournamentManageData(ORG_ID, TOUR_ID);
 
-    expect(mockHasOrg).toHaveBeenCalledWith(USER_ID, ORG_ID, "refund.manage");
+    expect(mockHasOrg).toHaveBeenCalledWith(ORG_ID, "refund.manage");
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.data.refunds).toEqual([

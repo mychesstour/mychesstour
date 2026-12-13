@@ -86,11 +86,7 @@ describe("POST prize-awards/[awardId]/withdraw", () => {
     mockHasPermission.mockResolvedValue(false);
     const res = await withdraw();
     expect(res.status).toBe(403);
-    expect(mockHasPermission).toHaveBeenCalledWith(
-      USER_ID,
-      ORG_ID,
-      "payout.request",
-    );
+    expect(mockHasPermission).toHaveBeenCalledWith(ORG_ID, "payout.request");
     expect(mockRpc).not.toHaveBeenCalled();
   });
 

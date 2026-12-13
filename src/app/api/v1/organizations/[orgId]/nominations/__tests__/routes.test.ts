@@ -168,7 +168,7 @@ describe.each([
   it("requires payout.request", async () => {
     mockHasPermission.mockResolvedValue(false);
     expect((await call()).status).toBe(403);
-    expect(mockHasPermission).toHaveBeenCalledWith(USER_ID, ORG_ID, "payout.request");
+    expect(mockHasPermission).toHaveBeenCalledWith(ORG_ID, "payout.request");
     expect(mockRpc).not.toHaveBeenCalled();
   });
 });

@@ -148,7 +148,7 @@ describe("GET /organizations/[orgId]/payouts: gate", () => {
   it("checks payout.view, and 403s without it", async () => {
     mockHasPermission.mockResolvedValue(false);
     expect((await call()).status).toBe(403);
-    expect(mockHasPermission).toHaveBeenCalledWith(USER_ID, ORG_ID, "payout.view");
+    expect(mockHasPermission).toHaveBeenCalledWith(ORG_ID, "payout.view");
     expect(mockRpc).not.toHaveBeenCalled();
   });
 });
@@ -203,12 +203,12 @@ describe("GET /organizations/[orgId]/payouts", () => {
   });
 
   it("tells the viewer whether they may request one (payout.request)", async () => {
-    mockHasPermission.mockImplementation(async (_u: string, _o: string, key: string) =>
+    mockHasPermission.mockImplementation(async (_o: string, key: string) =>
       key === "payout.view",
     );
     const { data } = await (await call()).json();
     expect(data.can_request_early_payout).toBe(false);
-    expect(mockHasPermission).toHaveBeenCalledWith(USER_ID, ORG_ID, "payout.request");
+    expect(mockHasPermission).toHaveBeenCalledWith(ORG_ID, "payout.request");
   });
 
   it("shows an early request's reason, and a rejection's", async () => {
@@ -320,7 +320,7 @@ describe("POST /organizations/[orgId]/payouts", () => {
     mockHasPermission.mockResolvedValue(false);
     const res = await post(validBody);
     expect(res.status).toBe(403);
-    expect(mockHasPermission).toHaveBeenCalledWith(USER_ID, ORG_ID, "payout.request");
+    expect(mockHasPermission).toHaveBeenCalledWith(ORG_ID, "payout.request");
     expect(mockRpc).not.toHaveBeenCalled();
   });
 

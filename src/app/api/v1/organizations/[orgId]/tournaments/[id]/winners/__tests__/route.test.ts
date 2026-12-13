@@ -93,11 +93,7 @@ describe("POST winners", () => {
     const res = await post(VALID);
     expect(res.status).toBe(201);
     expect(await res.json()).toEqual({ data: { id: ROW_ID } });
-    expect(mockHasPermission).toHaveBeenCalledWith(
-      USER_ID,
-      ORG_ID,
-      "tournament.edit",
-    );
+    expect(mockHasPermission).toHaveBeenCalledWith(ORG_ID, "tournament.edit");
     expect(mockRpc).toHaveBeenCalledWith("record_tournament_winner", {
       p_tournament_id: T_ID,
       p_category: "Open",
@@ -190,11 +186,7 @@ describe("GET winners", () => {
     const res = await GET(new NextRequest(url), params);
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ data: { winners } });
-    expect(mockHasPermission).toHaveBeenCalledWith(
-      USER_ID,
-      ORG_ID,
-      "tournament.view",
-    );
+    expect(mockHasPermission).toHaveBeenCalledWith(ORG_ID, "tournament.view");
     expect(mockListWinners).toHaveBeenCalledWith(T_ID);
   });
 
@@ -213,11 +205,7 @@ describe("DELETE winners/[winnerId]", () => {
     mockRpc.mockResolvedValue({ data: null, error: null });
     const res = await remove();
     expect(res.status).toBe(200);
-    expect(mockHasPermission).toHaveBeenCalledWith(
-      USER_ID,
-      ORG_ID,
-      "tournament.edit",
-    );
+    expect(mockHasPermission).toHaveBeenCalledWith(ORG_ID, "tournament.edit");
     expect(mockRpc).toHaveBeenCalledWith("remove_tournament_winner", {
       p_tournament_id: T_ID,
       p_winner_id: ROW_ID,

@@ -18,6 +18,10 @@
 --       blanket revoke cannot silently break RLS policies
 --   P4  actually calling a server-only function as anon or authenticated is
 --       refused with insufficient_privilege (42501), before any body runs
+--   P5  every function in public pins search_path (#952)
+--   P6  no client-callable function takes a user id: the permission helpers
+--       check the caller only, and server code that checks another user calls
+--       the *_for_user variants (#952)
 --
 -- HOW TO RUN: paste into the Supabase SQL editor AFTER applying the current
 -- migrations. Runs inside a transaction that ROLLBACKs and creates nothing. A
@@ -117,7 +121,9 @@ DECLARE
     'record_chargeback',
     'record_chargeback_reversal',
     'close_chargeback',
-    'list_chargebacks'
+    'list_chargebacks',
+    'has_global_permission_for_user',
+    'has_org_permission_for_user'
   ];
   -- SECURITY DEFINER functions clients may call. Adding to this list is a
   -- security decision: the function must check the caller itself or expose
@@ -128,7 +134,6 @@ DECLARE
     'has_global_permission',
     'has_org_permission',
     'is_org_member',
-    'is_org_approved',
     'get_participant_counts'
   ];
   v_name    text;
@@ -216,6 +221,45 @@ BEGIN
     RESET ROLE;
   END LOOP;
   RAISE NOTICE 'P4 PASS — anon and authenticated get 42501 calling server-only functions';
+
+  -- P5 ---------------------------------------------------------------------
+  SELECT string_agg(p.oid::regprocedure::text, ', ' ORDER BY p.oid::regprocedure::text)
+    INTO v_leaks
+    FROM pg_proc p
+    JOIN pg_namespace n ON n.oid = p.pronamespace
+    WHERE n.nspname = 'public'
+      AND p.prokind IN ('f', 'p')
+      AND NOT EXISTS (SELECT 1 FROM pg_depend d
+                       WHERE d.classid = 'pg_proc'::regclass AND d.objid = p.oid
+                         AND d.deptype = 'e')
+      AND NOT EXISTS (SELECT 1 FROM unnest(p.proconfig) AS c(setting)
+                       WHERE c.setting LIKE 'search_path=%');
+  IF v_leaks IS NOT NULL THEN
+    RAISE EXCEPTION 'P5 FAIL: functions without a pinned search_path: %. Add SET search_path = public.', v_leaks;
+  END IF;
+  RAISE NOTICE 'P5 PASS — every public function pins search_path';
+
+  -- P6 ---------------------------------------------------------------------
+  SELECT string_agg(p.oid::regprocedure::text, ', ')
+    INTO v_leaks
+    FROM pg_proc p
+    JOIN pg_namespace n ON n.oid = p.pronamespace
+    WHERE n.nspname = 'public'
+      AND p.prosecdef
+      AND (has_function_privilege('anon', p.oid, 'EXECUTE')
+           OR has_function_privilege('authenticated', p.oid, 'EXECUTE'))
+      AND p.proargnames && ARRAY['p_user_id', 'p_admin_id', 'p_actor_id']::text[]
+      -- can_act_for's argument is the player the caller acts for; the caller
+      -- is still app_user_id().
+      AND p.proname <> 'can_act_for';
+  IF v_leaks IS NOT NULL THEN
+    RAISE EXCEPTION 'P6 FAIL: client-callable functions that take a user id: %. Check app_user_id() instead.', v_leaks;
+  END IF;
+  IF has_function_privilege('authenticated', 'has_global_permission_for_user(uuid, varchar)', 'EXECUTE')
+     OR has_function_privilege('anon', 'has_org_permission_for_user(uuid, uuid, text)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'P6 FAIL: a *_for_user permission variant is client-executable';
+  END IF;
+  RAISE NOTICE 'P6 PASS — client-callable helpers check the caller only';
 
   RAISE NOTICE 'ALL SCENARIOS PASSED';
 END $$;

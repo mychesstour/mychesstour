@@ -146,7 +146,6 @@ describe("PATCH /api/v1/organizations/[orgId]", () => {
     it("checks org.manage for this organization", async () => {
       await PATCH(makePatch({ name: "X" }), params());
       expect(mockPermissionRpc).toHaveBeenCalledWith("has_org_permission", {
-        p_user_id: appIdFor(USER_ID),
         p_org_id: ORG_ID,
         p_permission: "org.manage",
       });

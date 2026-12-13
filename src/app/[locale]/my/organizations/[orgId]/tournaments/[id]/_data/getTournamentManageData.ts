@@ -448,8 +448,8 @@ export const getTournamentManageData = cache(
     // The "Org refund managers can view tournament refunds" RLS policy's gate.
     // Owners and admins hold it today, but the role mapping is data.
     const [canViewRefunds, canEnterPrizeAwards] = await Promise.all([
-      hasOrgPermission(claims.id, orgId, "refund.manage"),
-      hasOrgPermission(claims.id, orgId, "payout.request"),
+      hasOrgPermission(orgId, "refund.manage"),
+      hasOrgPermission(orgId, "payout.request"),
     ]);
 
     return loadTournamentManageData(
@@ -472,7 +472,7 @@ export const getAdminTournamentManageData = cache(
     const claims = await getAuthClaims();
     if (!claims) return UNAUTHENTICATED;
 
-    if (!(await hasGlobalPermission(claims.id, "platform.manage"))) {
+    if (!(await hasGlobalPermission("platform.manage"))) {
       return {
         ok: false,
         status: 403,

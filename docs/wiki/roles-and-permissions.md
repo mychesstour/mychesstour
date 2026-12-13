@@ -134,18 +134,33 @@ and there is deliberately **no general org-member SELECT** on that table.
 
 ## 5. How a check is evaluated
 
-### 5.1 The two DB functions (`003_functions_triggers.sql`)
+### 5.1 The DB functions (`20261224090000_harden_function_privileges.sql`)
 
 ```
-has_global_permission(user_id, permission_key)
+has_global_permission(permission_key)
+  → has_global_permission_for_user(app_user_id(), permission_key)
   → EXISTS user_global_roles → role_permissions → permissions WHERE key = permission_key
-has_org_permission(user_id, org_id, permission_key)
+has_org_permission(org_id, permission_key)
+  → has_org_permission_for_user(app_user_id(), org_id, permission_key)
   → EXISTS organization_memberships (in that org) → role_permissions → permissions WHERE key = permission_key
 ```
 
-Both are `SECURITY DEFINER STABLE` so they can be safely called from RLS without
-recursion. Supporting helpers: `is_org_member(user_id, org_id)` (membership of any
-role, used to break RLS recursion) and `is_org_approved(org_id)`.
+All are `SECURITY DEFINER STABLE`, so they can be called from RLS without
+recursion. The supporting helper `is_org_member(org_id)` (membership of any role)
+breaks RLS recursion.
+
+**The client-callable helpers check the caller only (#952).**
+`has_global_permission`, `has_org_permission` and `is_org_member` have to be
+executable by `anon` and `authenticated`, because RLS policies call them, so they
+take no user id: they always check `app_user_id()`. A server function that checks
+a user it was given (`p_user_id`, `p_admin_id`, `p_invited_by`) calls
+`has_global_permission_for_user` / `has_org_permission_for_user` instead, which
+only `service_role` can execute. `supabase/tests/function_privileges.sql` P6
+fails if a client-callable function takes a user id.
+
+Every function in `public` pins `search_path` (P5), and SECURITY DEFINER trigger
+functions aren't executable by the client roles. `pg_graphql` is dropped: the API
+is PostgREST only.
 
 ### 5.2 Two enforcement layers
 
@@ -158,7 +173,8 @@ role, used to break RLS recursion) and `is_org_approved(org_id)`.
 2. **App layer (`src/services/supabase/permission.ts`)** — `hasOrgPermission`,
    `hasGlobalPermission`, and their `require*` throwing variants wrap the same
    RPCs for use in API routes and server components. `/admin/*` pages and API
-   routes gate on `has_global_permission(..., 'platform.manage')`.
+   routes gate on `has_global_permission('platform.manage')`, called with the
+   session client so it checks the signed-in user.
 
 > ⚠️ **Not every route checks a permission *key*.** Several
 > organizer/tournament routes gate on the **role name directly** (owner/admin)

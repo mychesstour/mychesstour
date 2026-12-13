@@ -1457,9 +1457,15 @@ isOneToOne: false
             }[]
                            },
 "has_global_permission":
+{ Args: { "p_permission": string }; Returns: boolean
+                           },
+"has_global_permission_for_user":
 { Args: { "p_permission": string,"p_user_id": string }; Returns: boolean
                            },
 "has_org_permission":
+{ Args: { "p_org_id": string,"p_permission": string }; Returns: boolean
+                           },
+"has_org_permission_for_user":
 { Args: { "p_org_id": string,"p_permission": string,"p_user_id": string }; Returns: boolean
                            },
 "has_sensitive_data_consent":
@@ -1468,11 +1474,8 @@ isOneToOne: false
 "is_declared_prize":
 { Args: { "p_category": string,"p_place": string,"p_prizes": Json }; Returns: boolean
                            },
-"is_org_approved":
-{ Args: { "p_org_id": string }; Returns: boolean
-                           },
 "is_org_member":
-{ Args: { "p_org_id": string,"p_user_id": string }; Returns: boolean
+{ Args: { "p_org_id": string }; Returns: boolean
                            },
 "link_claimed_account":
 { Args: { "p_auth_user_id": string,"p_email": string,"p_email_confirmed_at": string,"p_terms_version": string,"p_token_hash": string }; Returns: string
