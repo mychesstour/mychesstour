@@ -18,7 +18,7 @@ export interface CheckoutTournament {
   entry_fees: EntryFees;
   start_date: string;
   restrictions: unknown;
-  format: unknown;
+  format_type: string | null;
   is_fide_rated: boolean | null;
   is_mcf_rated: boolean | null;
 }
@@ -81,7 +81,7 @@ export function checkItem(
 
   const startDate = new Date(tournament.start_date);
   const ratingContext = {
-    formatType: (tournament.format as { type: string }).type,
+    formatType: tournament.format_type ?? "",
     isFideRated: tournament.is_fide_rated === true,
     isMcfRated: tournament.is_mcf_rated === true,
   };

@@ -515,9 +515,9 @@ BEGIN
       UPDATE public.player_profiles SET
         fide_id         = CASE WHEN p_fide_std IS NOT NULL THEN 10000000 + i * 7 END,
         mcf_id          = 20000 + i,
-        fide_rating     = CASE WHEN p_fide_std IS NOT NULL THEN
-                            json_build_object('standard', p_fide_std, 'rapid', p_fide_rpd, 'blitz', p_fide_blz)::jsonb
-                          END,
+        fide_standard_rating = p_fide_std,
+        fide_rapid_rating    = p_fide_rpd,
+        fide_blitz_rating    = p_fide_blz,
         national_rating = p_nat
       WHERE user_id = new_user_id;
 
@@ -581,15 +581,13 @@ BEGIN
 
     INSERT INTO public.player_profiles (
       user_id, fide_id, mcf_id,
-      fide_rating, national_rating,
+      fide_standard_rating, fide_rapid_rating, fide_blitz_rating, national_rating,
       date_of_birth, gender, nationality
     ) VALUES (
       new_user_id,
       CASE WHEN p_fide_std IS NOT NULL THEN 10000000 + i * 7 ELSE NULL END,
       CASE WHEN i % 2 = 0 THEN 20000 + i ELSE NULL END,
-      CASE WHEN p_fide_std IS NOT NULL THEN
-        json_build_object('standard', p_fide_std, 'rapid', p_fide_rpd, 'blitz', p_fide_blz)::jsonb
-      ELSE NULL END,
+      p_fide_std, p_fide_rpd, p_fide_blz,
       p_nat,
       p_dob,
       p_gender::gender,
@@ -598,7 +596,9 @@ BEGIN
     ON CONFLICT (user_id) DO UPDATE SET
       fide_id         = EXCLUDED.fide_id,
       mcf_id          = EXCLUDED.mcf_id,
-      fide_rating     = EXCLUDED.fide_rating,
+      fide_standard_rating = EXCLUDED.fide_standard_rating,
+      fide_rapid_rating    = EXCLUDED.fide_rapid_rating,
+      fide_blitz_rating    = EXCLUDED.fide_blitz_rating,
       national_rating = EXCLUDED.national_rating,
       date_of_birth   = EXCLUDED.date_of_birth,
       gender          = EXCLUDED.gender,
@@ -744,7 +744,8 @@ BEGIN
       organization_id, name, slug, description,
       venue_name, venue_state, venue_address, venue_country, timezone,
       start_date, end_date, registration_deadline,
-      format, time_control,
+      format_type, rounds, pairing_system,
+      base_minutes, increment_seconds, delay_seconds,
       is_fide_rated, is_mcf_rated,
       entry_fees, prizes, restrictions,
       max_participants, status,
@@ -770,16 +771,12 @@ BEGIN
       venue_countries[v_idx],
       venue_tz[v_idx],
       t_start, t_end, t_deadline,
-      json_build_object(
-        'type',   pl_format[idx],
-        'system', 'swiss',
-        'rounds', CASE pl_format[idx] WHEN 'classical' THEN 7 WHEN 'rapid' THEN 9 ELSE 11 END
-      ),
-      CASE pl_format[idx]
-        WHEN 'classical' THEN json_build_object('base_minutes', 90, 'increment_seconds', 30, 'delay_seconds', 0)
-        WHEN 'rapid'     THEN json_build_object('base_minutes', 15, 'increment_seconds', 10, 'delay_seconds', 0)
-        ELSE                  json_build_object('base_minutes', 3,  'increment_seconds', 2,  'delay_seconds', 0)
-      END,
+      pl_format[idx]::tournament_format_type,
+      CASE pl_format[idx] WHEN 'classical' THEN 7 WHEN 'rapid' THEN 9 ELSE 11 END,
+      'swiss',
+      CASE pl_format[idx] WHEN 'classical' THEN 90 WHEN 'rapid' THEN 15 ELSE 3 END,
+      CASE pl_format[idx] WHEN 'classical' THEN 30 WHEN 'rapid' THEN 10 ELSE 2 END,
+      0,
       (pl_format[idx] = 'classical' OR idx % 2 = 0),
       true,
       json_build_object(
@@ -1007,10 +1004,12 @@ BEGIN
             -- FIDE-rated: the FIDE list for the format. Otherwise MCF-rated (all
             -- seeded tournaments are): the national rating. Unrated passes a max.
             v_rating := CASE
-              WHEN v_t.is_fide_rated THEN (v_pp.fide_rating->>(
-                CASE v_t.format->>'type'
-                  WHEN 'blitz' THEN 'blitz' WHEN 'rapid' THEN 'rapid' ELSE 'standard'
-                END))::integer
+              WHEN v_t.is_fide_rated THEN
+                CASE v_t.format_type
+                  WHEN 'blitz' THEN v_pp.fide_blitz_rating
+                  WHEN 'rapid' THEN v_pp.fide_rapid_rating
+                  ELSE v_pp.fide_standard_rating
+                END
               ELSE v_pp.national_rating
             END;
             v_eligible := v_eligible AND (v_rating IS NULL OR v_rating <= (v_r->>'max')::integer);

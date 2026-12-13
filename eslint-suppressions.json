@@ -616,7 +616,7 @@
   },
   "src/app/[locale]/tournaments/utils.ts": {
     "local/no-comments": {
-      "count": 54
+      "count": 52
     }
   },
   "src/app/__tests__/redirects.test.ts": {

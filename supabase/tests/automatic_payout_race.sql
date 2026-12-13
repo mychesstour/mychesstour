@@ -76,11 +76,11 @@ BEGIN
       $q$INSERT INTO tournaments (
            organization_id, name, venue_name, venue_state, venue_address, timezone,
            start_date, end_date, registration_deadline,
-           format, time_control, entry_fees, max_participants, status
+           format_type, rounds, pairing_system, base_minutes, increment_seconds, entry_fees, max_participants, status
          ) VALUES (
            %L, 'PAYOUT RACE T', 'Venue', 'Selangor', 'Address', 'Asia/Kuala_Lumpur',
            current_date - 11, current_date - 10, (current_date - 12)::timestamptz,
-           '{"type":"classical"}', '{"base_minutes":90}', '{"standard": {"amount_cents": 10000}}', 100, 'published'
+           'classical', NULL, NULL, 90, 0, '{"standard": {"amount_cents": 10000}}', 100, 'published'
          ) RETURNING id$q$, v_org)
     ) AS r(id uuid);
 

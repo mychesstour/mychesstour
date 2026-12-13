@@ -39,6 +39,12 @@ import { withAuditContext } from "@/services/supabase/audit-context";
 import type { Json, TablesUpdate } from "@/services/supabase/database";
 import { errorText, lockMessage, withRequestLocale } from "@/i18n/api-locale";
 import { normalizeRestrictions } from "@/lib/tournaments/restrictions";
+import {
+  FORMAT_COLUMN_KEYS,
+  TIME_CONTROL_COLUMN_KEYS,
+  formatColumnsFromInput,
+  timeControlColumnsFromInput,
+} from "@/lib/tournaments/format";
 
 /** Live to the organizer: published, or published and waiting for its prize pool. */
 const isOutOfDraft = (status: string) =>
@@ -237,11 +243,31 @@ function deepEquals(a: unknown, b: unknown): boolean {
  * have allowed it. Presence is the client's business; what the row ends up
  * holding is the rule.
  */
+const COLUMNS_OF_FIELD: Partial<Record<EditableField, readonly string[]>> = {
+  format: FORMAT_COLUMN_KEYS,
+  time_control: TIME_CONTROL_COLUMN_KEYS,
+};
+
+function invalidFormatResponse(): NextResponse {
+  return NextResponse.json(
+    {
+      error: { code: "VALIDATION_ERROR", message: errorText("invalidFormat") },
+    },
+    { status: 400 },
+  );
+}
+
 function changedFields(
   existing: ExistingTournament,
   patch: Record<string, unknown>,
 ): EditableField[] {
   return EDITABLE_FIELDS.filter((f) => {
+    const columns = COLUMNS_OF_FIELD[f];
+    if (columns) {
+      return columns.some(
+        (c) => c in patch && !deepEquals(patch[c], existing[c]),
+      );
+    }
     if (!(f in patch)) return false;
     // An instant: the client sends `...Z`, the column reads back `...+00:00`.
     if (f === "registration_deadline") {
@@ -500,7 +526,7 @@ async function handlePatch(
       // row as it will be after the patch, so both need the current values.
       // venue_country/venue_state are also needed because the timezone is
       // derived from the pair, and a patch may only carry one half of it.
-      "id, status, name, description, venue_name, venue_address, venue_state, venue_country, timezone, start_date, end_date, registration_deadline, registration_closed_at, format, time_control, is_fide_rated, is_mcf_rated, restrictions, entry_fees, prizes, max_participants, commission_rate",
+      "id, status, name, description, venue_name, venue_address, venue_state, venue_country, timezone, start_date, end_date, registration_deadline, registration_closed_at, format_type, rounds, pairing_system, base_minutes, increment_seconds, delay_seconds, is_fide_rated, is_mcf_rated, restrictions, entry_fees, prizes, max_participants, commission_rate",
     )
     .eq("id", id)
     .eq("organization_id", orgId)
@@ -608,11 +634,9 @@ async function handlePatch(
   }
 
   if ("format" in body && body.format && typeof body.format === "object") {
-    patch.format = {
-      type: body.format.type ?? "",
-      system: body.format.system ?? "",
-      rounds: body.format.rounds ?? 0,
-    };
+    const format = formatColumnsFromInput(body.format);
+    if (!format) return invalidFormatResponse();
+    Object.assign(patch, format);
   }
 
   if (
@@ -620,11 +644,9 @@ async function handlePatch(
     body.time_control &&
     typeof body.time_control === "object"
   ) {
-    patch.time_control = {
-      base_minutes: body.time_control.base_minutes ?? 0,
-      increment_seconds: body.time_control.increment_seconds ?? 0,
-      delay_seconds: body.time_control.delay_seconds ?? 0,
-    };
+    const timeControl = timeControlColumnsFromInput(body.time_control);
+    if (!timeControl) return invalidFormatResponse();
+    Object.assign(patch, timeControl);
   }
 
   if ("start_date" in body) {

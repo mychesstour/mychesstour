@@ -2093,6 +2093,7 @@
     "createTournamentRole": "Peranan admin atau pemilik diperlukan untuk mencipta kejohanan",
     "updateTournamentRole": "Peranan admin atau pemilik diperlukan untuk mengemas kini kejohanan",
     "publishTournamentRole": "Peranan admin atau pemilik diperlukan untuk menerbitkan kejohanan",
+    "invalidFormat": "Pilih format, sistem pasangan dan kawalan masa daripada senarai; pusingan dan masa mestilah nombor bulat",
     "invalidNationalityRestriction": "Pilih sekatan kewarganegaraan daripada senarai negara",
     "tournamentNameRequired": "Nama kejohanan diperlukan",
     "tournamentNameEmpty": "Nama kejohanan tidak boleh kosong",

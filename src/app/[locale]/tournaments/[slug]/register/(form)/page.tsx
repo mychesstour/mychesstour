@@ -25,7 +25,7 @@ import { loadCartState } from "../_lib/cart";
 export const dynamic = "force-dynamic";
 
 const PROFILE_COLUMNS =
-  "user_id, gender, oku_status, date_of_birth, title, fide_rating, national_rating, fide_id, mcf_id, nationality";
+  "user_id, gender, oku_status, date_of_birth, title, fide_standard_rating, fide_rapid_rating, fide_blitz_rating, national_rating, fide_id, mcf_id, nationality";
 
 async function fetchTournament(slug: string): Promise<TournamentDetail | null> {
   try {

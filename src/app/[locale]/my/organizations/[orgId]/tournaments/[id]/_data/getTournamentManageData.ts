@@ -12,6 +12,7 @@ import {
 } from "@/services/reschedules/manage";
 import { loadRoster, rosterDisplayName } from "@/services/registrations/roster";
 import { resolveTimeZone } from "@/lib/tournaments/datetime";
+import { formatOf, timeControlOf } from "@/lib/tournaments/format";
 import { refundState, type RefundState } from "@/lib/refunds/state";
 import { loadChargebacks } from "@/services/chargebacks/chargebacks";
 import type { PrizesJson } from "@/lib/tournaments/prize-funding";
@@ -82,7 +83,7 @@ interface TournamentManageData {
     };
     /** IANA timezone of the venue — the zone its dates and times are read in. */
     timezone: string;
-    format: { type?: string; system?: string; rounds?: number } | null;
+    format: { type: string; system: string; rounds: number };
     time_control: unknown;
     is_fide_rated: boolean;
     is_mcf_rated: boolean;
@@ -240,7 +241,7 @@ async function loadTournamentManageData(
   let query = supabaseAdmin
     .from("tournaments")
     .select(
-      "id, name, description, status, start_date, end_date, registration_deadline, registration_closed_at, venue_name, venue_state, venue_address, venue_country, timezone, format, time_control, is_fide_rated, is_mcf_rated, max_participants, commission_rate, entry_fees, prizes, restrictions, organization_id, organization:organizations!organization_id(name), beneficiary_organization_id, beneficiary_accepted_at, beneficiary:organizations!beneficiary_organization_id(name), schedule:tournament_schedule_items(title, starts_at, ends_at, sort_order)",
+      "id, name, description, status, start_date, end_date, registration_deadline, registration_closed_at, venue_name, venue_state, venue_address, venue_country, timezone, format_type, rounds, pairing_system, base_minutes, increment_seconds, delay_seconds, is_fide_rated, is_mcf_rated, max_participants, commission_rate, entry_fees, prizes, restrictions, organization_id, organization:organizations!organization_id(name), beneficiary_organization_id, beneficiary_accepted_at, beneficiary:organizations!beneficiary_organization_id(name), schedule:tournament_schedule_items(title, starts_at, ends_at, sort_order)",
     )
     .eq("id", id);
   if (orgId) query = query.eq("organization_id", orgId);
@@ -259,10 +260,7 @@ async function loadTournamentManageData(
     return internalError(`failed to load tournament ${id}`, tErr);
   }
 
-  const roster = await loadRoster(
-    id,
-    (tournament.format as { type?: string } | null)?.type,
-  );
+  const roster = await loadRoster(id, tournament.format_type);
   if (!roster.ok) {
     return internalError(
       `failed to load ${roster.context} for ${id}`,
@@ -378,9 +376,8 @@ async function loadTournamentManageData(
           country: tournament.venue_country,
         },
         timezone: resolveTimeZone(tournament.timezone),
-        format:
-          tournament.format as TournamentManageData["tournament"]["format"],
-        time_control: tournament.time_control,
+        format: formatOf(tournament),
+        time_control: timeControlOf(tournament),
         is_fide_rated: tournament.is_fide_rated,
         is_mcf_rated: tournament.is_mcf_rated,
         max_participants: tournament.max_participants,

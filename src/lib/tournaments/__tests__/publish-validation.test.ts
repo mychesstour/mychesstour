@@ -17,8 +17,10 @@ const COMPLETE: PublishableTournament = {
   start_date: "2026-12-01",
   end_date: "2026-12-02",
   registration_deadline: "2026-11-30T15:59:00+00:00",
-  format: { type: "rapid", system: "swiss", rounds: 7 },
-  time_control: { base_minutes: 15 },
+  format_type: "rapid",
+  rounds: 7,
+  pairing_system: "swiss",
+  base_minutes: 15,
   entry_fees: { standard: { amount_cents: 5000 } },
   prizes: null,
 };

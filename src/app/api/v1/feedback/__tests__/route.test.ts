@@ -134,14 +134,11 @@ describe("POST /api/v1/feedback", () => {
         user_id: appIdFor(AUTH_USER_ID),
         description: "The register button does nothing\nI clicked it twice",
         details: "Open a tournament, click Register",
-        context: {
-          path: "/tournaments/kl-open-2026",
-          user_agent: "Mozilla/5.0 (Test)",
-          viewport: "390x844",
-          app_version: expect.any(String),
-          environment: expect.any(String),
-          sentry_event_id: "0123456789abcdef0123456789abcdef",
-        },
+        path: "/tournaments/kl-open-2026",
+        viewport: "390x844",
+        user_agent: "Mozilla/5.0 (Test)",
+        app_version: expect.any(String),
+        sentry_event_id: "0123456789abcdef0123456789abcdef",
       });
       expect(mockUpdate).toHaveBeenCalledWith({
         github_issue_number: 321,
@@ -228,9 +225,7 @@ describe("POST /api/v1/feedback", () => {
       await POST(makeRequest({ ...validBody, path: `/invitations/${token}` }));
 
       expect(mockInsert).toHaveBeenCalledWith(
-        expect.objectContaining({
-          context: expect.objectContaining({ path: "/invitations/[token]" }),
-        }),
+        expect.objectContaining({ path: "/invitations/[token]" }),
       );
       expect(filedIssue().body).not.toContain(token);
     });
@@ -249,11 +244,9 @@ describe("POST /api/v1/feedback", () => {
       expect(mockInsert).toHaveBeenCalledWith(
         expect.objectContaining({
           details: null,
-          context: expect.objectContaining({
-            path: null,
-            viewport: null,
-            sentry_event_id: null,
-          }),
+          path: null,
+          viewport: null,
+          sentry_event_id: null,
         }),
       );
     });

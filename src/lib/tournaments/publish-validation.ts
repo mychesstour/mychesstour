@@ -20,8 +20,10 @@ export interface PublishableTournament {
   start_date: string | null;
   end_date: string | null;
   registration_deadline: string | null;
-  format: { type?: string; system?: string; rounds?: number } | null;
-  time_control: { base_minutes?: number } | null;
+  format_type: string | null;
+  rounds: number | null;
+  pairing_system: string | null;
+  base_minutes: number | null;
   entry_fees: { standard?: { amount_cents?: number } } | null;
   prizes: PrizesJson | null;
 }
@@ -78,19 +80,17 @@ export function validatePublishable(
     errors.push(errorText("publishDeadlineFuture"));
   }
 
-  const fmt = t.format;
-  if (!fmt?.type?.trim()) {
+  if (!t.format_type) {
     errors.push(errorText("publishFormatRequired"));
   }
-  if (!fmt?.system?.trim()) {
+  if (!t.pairing_system) {
     errors.push(errorText("publishSystemRequired"));
   }
-  if (!fmt?.rounds || fmt.rounds < 1) {
+  if (!t.rounds || t.rounds < 1) {
     errors.push(errorText("publishRoundsMin"));
   }
 
-  const tc = t.time_control;
-  if (!tc?.base_minutes || tc.base_minutes < 1) {
+  if (!t.base_minutes || t.base_minutes < 1) {
     errors.push(errorText("publishBaseTimeRequired"));
   }
 

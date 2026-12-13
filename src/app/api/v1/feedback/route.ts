@@ -170,14 +170,11 @@ async function handlePost(request: NextRequest): Promise<NextResponse> {
       user_id: userId,
       description: parsed.description,
       details: parsed.details,
-      context: {
-        path: parsed.path,
-        user_agent: userAgent,
-        viewport: parsed.viewport,
-        app_version: version,
-        environment,
-        sentry_event_id: parsed.sentryEventId,
-      },
+      path: parsed.path,
+      viewport: parsed.viewport,
+      user_agent: userAgent,
+      app_version: version,
+      sentry_event_id: parsed.sentryEventId,
     })
     .select("id, created_at")
     .single();

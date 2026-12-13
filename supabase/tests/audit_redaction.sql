@@ -164,13 +164,13 @@ BEGIN
   INSERT INTO organizations (name) VALUES ('REDACTION ORG') RETURNING id INTO v_org;
   INSERT INTO tournaments (
     organization_id, name, venue_name, venue_state, venue_address,
-    start_date, end_date, registration_deadline, format, time_control,
+    start_date, end_date, registration_deadline, format_type, rounds, pairing_system, base_minutes, increment_seconds,
     entry_fees, max_participants
   ) VALUES (
     v_org, 'REDACTION CUP', 'Hall', 'Selangor', '1 Test Road',
     current_date + 30, current_date + 31, now() + interval '20 days',
-    '{"type":"classical","rounds":5,"system":"swiss"}'::jsonb,
-    '{"base_minutes":90,"increment_seconds":30}'::jsonb,
+    'classical', 5, 'swiss',
+    90, 30,
     '{"standard":{"amount_cents":10000}}'::jsonb, 20
   ) RETURNING id INTO v_tour;
 

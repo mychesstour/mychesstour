@@ -88,7 +88,7 @@ async function fetchStartingRank(
     supabaseAdmin
       .from("player_profiles")
       .select(
-        "user_id, title, fide_id, fide_rating, national_rating, nationality, mcf_id, gender",
+        "user_id, title, fide_id, fide_standard_rating, fide_rapid_rating, fide_blitz_rating, national_rating, nationality, mcf_id, gender",
       )
       .in("user_id", userIds),
   ]);
@@ -105,7 +105,9 @@ async function fetchStartingRank(
         user_id: string;
         title: string | null;
         fide_id: number | null;
-        fide_rating: Record<string, number> | null;
+        fide_standard_rating: number | null;
+        fide_rapid_rating: number | null;
+        fide_blitz_rating: number | null;
         national_rating: number | null;
         nationality: string | null;
         mcf_id: number | null;
@@ -120,22 +122,15 @@ async function fetchStartingRank(
       if (!user) return null;
 
       const profile = profileMap.get(userId);
-      const fideRatingObj = profile?.fide_rating ?? null;
-
-      let fide_rating: number | null = null;
-      if (fideRatingObj) {
-        if (formatType === "blitz") {
-          fide_rating =
-            fideRatingObj.blitz ??
-            fideRatingObj.rapid ??
-            fideRatingObj.standard ??
-            null;
-        } else if (formatType === "rapid") {
-          fide_rating = fideRatingObj.rapid ?? fideRatingObj.standard ?? null;
-        } else {
-          fide_rating = fideRatingObj.standard ?? null;
-        }
-      }
+      const standard = profile?.fide_standard_rating ?? null;
+      const rapid = profile?.fide_rapid_rating ?? null;
+      const blitz = profile?.fide_blitz_rating ?? null;
+      const fide_rating =
+        formatType === "blitz"
+          ? (blitz ?? rapid ?? standard)
+          : formatType === "rapid"
+            ? (rapid ?? standard)
+            : standard;
 
       return {
         user_id: userId,

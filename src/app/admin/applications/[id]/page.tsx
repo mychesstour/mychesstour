@@ -30,7 +30,8 @@ export type OrgLinks = OrgLink[];
 
 export interface PlayerProfile {
   fide_id: number | null;
-  fide_rating: { standard?: number; rapid?: number; blitz?: number } | null;
+  fide_standard_rating: number | null;
+  fide_rapid_rating: number | null;
   title: string | null;
   fide_name_verified: boolean | null;
   fide_verified_name: string | null;
@@ -144,7 +145,7 @@ export default async function AdminApplicationDetailPage({
        approval_status, rejection_reason, created_at, reviewed_at,
        applicant:users!created_by(
          id, first_name, last_name, email, created_at,
-         player_profiles!user_id(fide_id, fide_rating, title, fide_name_verified, fide_verified_name)
+         player_profiles!user_id(fide_id, fide_standard_rating, fide_rapid_rating, title, fide_name_verified, fide_verified_name)
        )`,
     )
     .eq("id", id)

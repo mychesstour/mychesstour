@@ -39,12 +39,12 @@ BEGIN
   INSERT INTO tournaments (
     organization_id, name, venue_name, venue_state, venue_address,
     start_date, end_date, registration_deadline,
-    format, time_control, entry_fees, prizes, max_participants, status
+    format_type, rounds, pairing_system, base_minutes, increment_seconds, entry_fees, prizes, max_participants, status
   ) VALUES (
     p_org, p_name, 'Venue', 'Selangor', 'Address',
     current_date + 20, current_date + 21, (current_date + 19)::timestamptz,
-    '{"type":"classical","rounds":9,"system":"swiss"}',
-    '{"base_minutes":90,"increment_seconds":30}',
+    'classical', 9, 'swiss',
+    90, 30,
     '{"standard": {"amount_cents": 10000}}',
     jsonb_build_object(
       'categories', jsonb_build_array(jsonb_build_object(

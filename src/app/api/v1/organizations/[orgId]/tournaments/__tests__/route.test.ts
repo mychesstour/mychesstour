@@ -235,6 +235,20 @@ describe("POST /api/v1/organizations/[orgId]/tournaments", () => {
       expect((await res.json()).error.code).toBe("VALIDATION_ERROR");
     });
 
+    it("returns 400 for a format type outside the list", async () => {
+      setUser();
+      const res = await POST(
+        makeRequest(ORG_ID, {
+          ...VALID_BODY,
+          format: { type: "bullet", system: "swiss", rounds: 7 },
+        }),
+        { params: Promise.resolve({ orgId: ORG_ID }) },
+      );
+      expect(res.status).toBe(400);
+      expect((await res.json()).error.code).toBe("VALIDATION_ERROR");
+      expect(mockInsertBuilder.insert).not.toHaveBeenCalled();
+    });
+
     it("returns 400 for invalid JSON body", async () => {
       setUser();
       const req = new NextRequest(
@@ -338,6 +352,34 @@ describe("POST /api/v1/organizations/[orgId]/tournaments", () => {
         params: Promise.resolve({ orgId: ORG_ID }),
       });
       expect(res.status).toBe(201);
+      expect(mockInsertBuilder.insert).toHaveBeenCalledWith(
+        expect.objectContaining({
+          format_type: null,
+          rounds: null,
+          pairing_system: null,
+          base_minutes: 0,
+          increment_seconds: 0,
+          delay_seconds: 0,
+        }),
+      );
+    });
+
+    it("writes the format and time control as columns", async () => {
+      setUser();
+      const res = await POST(makeRequest(ORG_ID, VALID_BODY), {
+        params: Promise.resolve({ orgId: ORG_ID }),
+      });
+      expect(res.status).toBe(201);
+      expect(mockInsertBuilder.insert).toHaveBeenCalledWith(
+        expect.objectContaining({
+          format_type: "rapid",
+          rounds: 7,
+          pairing_system: "swiss",
+          base_minutes: 10,
+          increment_seconds: 5,
+          delay_seconds: 0,
+        }),
+      );
     });
   });
 

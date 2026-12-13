@@ -44,12 +44,12 @@ BEGIN
   INSERT INTO tournaments (
     organization_id, name, venue_name, venue_state, venue_address,
     start_date, end_date, registration_deadline,
-    format, time_control, entry_fees, max_participants, status
+    format_type, rounds, pairing_system, base_minutes, increment_seconds, entry_fees, max_participants, status
   ) VALUES (
     v_org, 'FREEZE T', 'Venue', 'Selangor', 'Address',
     current_date + 30, current_date + 31, now() + interval '20 days',
-    '{"type":"classical","rounds":9,"system":"swiss"}',
-    '{"base_minutes":90,"increment_seconds":30}',
+    'classical', 9, 'swiss',
+    90, 30,
     '{"standard": {"amount_cents": 10000}}', 100, 'published'
   ) RETURNING id INTO v_t;
 
@@ -101,8 +101,8 @@ BEGIN
         ('venue_country', 'UPDATE tournaments SET venue_country = ''SG'' WHERE id = $1'),
         ('venue_state',   'UPDATE tournaments SET venue_state = ''Johor'' WHERE id = $1'),
         ('timezone',      'UPDATE tournaments SET timezone = ''Asia/Jakarta'' WHERE id = $1'),
-        ('format',        'UPDATE tournaments SET format = ''{"type":"rapid","rounds":7,"system":"swiss"}'' WHERE id = $1'),
-        ('time_control',  'UPDATE tournaments SET time_control = ''{"base_minutes":15}'' WHERE id = $1'),
+        ('format',        'UPDATE tournaments SET format_type = ''rapid'', rounds = 7 WHERE id = $1'),
+        ('time_control',  'UPDATE tournaments SET base_minutes = 15, increment_seconds = 0 WHERE id = $1'),
         ('is_fide_rated', 'UPDATE tournaments SET is_fide_rated = NOT is_fide_rated WHERE id = $1'),
         ('is_mcf_rated',  'UPDATE tournaments SET is_mcf_rated = NOT is_mcf_rated WHERE id = $1'),
         ('restrictions',  'UPDATE tournaments SET restrictions = ''[{"type":"rating","max":1600}]'' WHERE id = $1')

@@ -30,7 +30,7 @@ A tournament moves through these stages, in this order. A field locked at one st
 | schedule (`tournament_schedule_items`, #524) | ✓ | ✓ | ✓ | ✗ | ✗ |
 | `venue_country`, `venue_state` (and the derived `timezone`) | ✓ | ✓ | ✗ | ✗ | ✗ |
 | `start_date`, `end_date` | ✓ | ✓ | ✗ | ✗ | ✗ |
-| `format`, `time_control` | ✓ | ✓ | ✗ | ✗ | ✗ |
+| `format` (`format_type`, `rounds`, `pairing_system`), `time_control` (`base_minutes`, `increment_seconds`, `delay_seconds`) | ✓ | ✓ | ✗ | ✗ | ✗ |
 | `is_fide_rated`, `is_mcf_rated` | ✓ | ✓ | ✗ | ✗ | ✗ |
 | `restrictions` (eligibility) | ✓ | ✓ | ✗ | ✗ | ✗ |
 | `max_participants` (capacity) | ✓ | ✓ | ↑ | ✗ | ✗ |

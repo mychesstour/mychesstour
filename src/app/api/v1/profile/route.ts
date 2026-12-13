@@ -19,6 +19,7 @@ import {
   isUnderAdultAge,
 } from "@/lib/auth/adult-age";
 import { errorText, withRequestLocale } from "@/i18n/api-locale";
+import { fideRatingOf } from "@/lib/fide/rating";
 
 async function handleGet(): Promise<NextResponse> {
   const claims = await getAuthClaims();
@@ -43,7 +44,7 @@ async function handleGet(): Promise<NextResponse> {
       supabaseAdmin
         .from("player_profiles")
         .select(
-          "date_of_birth, gender, nationality, oku_status, oku_rejection_reason, fide_id, fide_rating, fide_rating_synced_at, fide_name_verified, fide_verified_name, title, mcf_id, national_rating",
+          "date_of_birth, gender, nationality, oku_status, oku_rejection_reason, fide_id, fide_standard_rating, fide_rapid_rating, fide_blitz_rating, fide_rating_synced_at, fide_name_verified, fide_verified_name, title, mcf_id, national_rating",
         )
         .eq("user_id", claims.id)
         .maybeSingle(),
@@ -78,7 +79,7 @@ async function handleGet(): Promise<NextResponse> {
       oku_status: profileData?.oku_status ?? "none",
       oku_rejection_reason: profileData?.oku_rejection_reason ?? null,
       fide_id: profileData?.fide_id ?? null,
-      fide_rating: profileData?.fide_rating ?? null,
+      fide_rating: fideRatingOf(profileData),
       fide_rating_synced_at: profileData?.fide_rating_synced_at ?? null,
       fide_name_verified: profileData?.fide_name_verified ?? null,
       fide_verified_name: profileData?.fide_verified_name ?? null,

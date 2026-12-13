@@ -64,7 +64,9 @@ export function checkAgeEligibility(
 
 /** The subset of a player profile eligibility checks judge a rating from. */
 export interface RatedProfile {
-  fide_rating?: Record<string, number> | null;
+  fide_standard_rating?: number | null;
+  fide_rapid_rating?: number | null;
+  fide_blitz_rating?: number | null;
   national_rating?: number | null;
 }
 
@@ -101,12 +103,6 @@ export function describeRatingList({
   return `FIDE ${ratingListForFormat(formatType)} or national`;
 }
 
-function numericOrNull(value: unknown): number | null {
-  // Both sources are jsonb-backed, so a non-numeric value is treated as absent
-  // rather than compared as a string.
-  return typeof value === "number" && Number.isFinite(value) ? value : null;
-}
-
 // The rating a player is judged on, taken from the list the tournament is
 // actually rated under — never substituted from another one:
 //
@@ -122,10 +118,9 @@ export function resolvePlayerRating(
   profile: RatedProfile | null | undefined,
   { formatType, isFideRated, isMcfRated }: RatingContext,
 ): number | null {
-  const fide = numericOrNull(
-    profile?.fide_rating?.[ratingListForFormat(formatType)],
-  );
-  const national = numericOrNull(profile?.national_rating);
+  const fide =
+    profile?.[`fide_${ratingListForFormat(formatType)}_rating`] ?? null;
+  const national = profile?.national_rating ?? null;
 
   if (isFideRated) return fide;
   if (isMcfRated) return national;

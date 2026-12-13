@@ -7,6 +7,7 @@ import { GET as getOrgDashboard } from "@/app/api/v1/organizations/[orgId]/dashb
 import { GET as getOrgTournament } from "@/app/api/v1/organizations/[orgId]/tournaments/[id]/route";
 import { GET as getFunderContacts } from "@/app/api/v1/organizations/[orgId]/tournaments/[id]/prize-funder-contacts/route";
 import { callRoute } from "@/lib/http/call-route";
+import { pairingSystemLabel } from "@/lib/tournaments/format";
 import {
   getAuthClaims,
   hasOrgPermission,
@@ -149,9 +150,7 @@ function buildInitialData(
     formatType: t.format?.type
       ? t.format.type.charAt(0).toUpperCase() + t.format.type.slice(1)
       : "",
-    system: t.format?.system
-      ? t.format.system.charAt(0).toUpperCase() + t.format.system.slice(1)
-      : "",
+    system: pairingSystemLabel(t.format?.system),
     rounds: t.format?.rounds ?? ("" as const),
     baseTime: t.time_control?.base_minutes ?? ("" as const),
     increment: t.time_control?.increment_seconds ?? 0,

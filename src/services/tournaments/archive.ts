@@ -5,6 +5,7 @@ import {
   type ArchiveFilters,
   type ArchivePage,
 } from "@/lib/tournaments/archive-filters";
+import { formatOf, timeControlOf } from "@/lib/tournaments/format";
 
 export async function searchArchivedTournaments(
   filters: ArchiveFilters,
@@ -38,8 +39,8 @@ export async function searchArchivedTournaments(
         timezone: resolveTimeZone(r.timezone),
         start_date: r.start_date,
         end_date: r.end_date,
-        format: r.format,
-        time_control: r.time_control,
+        format: formatOf(r),
+        time_control: timeControlOf(r),
         is_fide_rated: r.is_fide_rated,
         is_mcf_rated: r.is_mcf_rated,
         organization_name: r.organization_name ?? null,

@@ -85,12 +85,12 @@ BEGIN
       $q$INSERT INTO tournaments (
            organization_id, name, venue_name, venue_state, venue_address,
            start_date, end_date, registration_deadline,
-           format, time_control, entry_fees, prizes, max_participants, status
+           format_type, rounds, pairing_system, base_minutes, increment_seconds, entry_fees, prizes, max_participants, status
          ) VALUES (
            %L, 'PRIZE WD RACE T', 'Venue', 'Selangor', 'Address',
            current_date - 3, current_date - 2, (current_date - 4)::timestamptz,
-           '{"type":"classical","rounds":9,"system":"swiss"}',
-           '{"base_minutes":90,"increment_seconds":30}',
+           'classical', 9, 'swiss',
+           90, 30,
            '{"standard": {"amount_cents": 4000}}',
            '{"categories": [{"name": "Open", "funding": {"source": "sponsor", "funder_name": "Acme"},
               "entries": [{"place": "1st", "amount_cents": 35000}, {"place": "2nd", "amount_cents": 15000}]}],

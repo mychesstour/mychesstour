@@ -4,6 +4,7 @@ import { normalizeRestrictions } from "@/app/api/v1/tournaments/[slug]/registrat
 import { resolveTimeZone } from "@/lib/tournaments/datetime";
 import { internalErrorResponse } from "@/lib/http/internal-error";
 import { errorText, withRequestLocale } from "@/i18n/api-locale";
+import { formatOf, timeControlOf } from "@/lib/tournaments/format";
 
 async function handleGet(
   _request: NextRequest,
@@ -18,7 +19,7 @@ async function handleGet(
     .select(
       `id, slug, name, description, venue_name, venue_state, venue_address,
        timezone, start_date, end_date, registration_deadline, registration_closed_at,
-       format, time_control, is_fide_rated, is_mcf_rated, entry_fees, prizes,
+       format_type, rounds, pairing_system, base_minutes, increment_seconds, delay_seconds, is_fide_rated, is_mcf_rated, entry_fees, prizes,
        restrictions, max_participants, status, published_at, updated_at,
        organizations!organization_id(id, name, description, avatar_url, links, email, phone),
        schedule:tournament_schedule_items(title, starts_at, ends_at, sort_order)`,
@@ -70,8 +71,8 @@ async function handleGet(
     end_date: t.end_date,
     registration_deadline: t.registration_deadline,
     registration_closed_at: t.registration_closed_at,
-    format: t.format,
-    time_control: t.time_control,
+    format: formatOf(t),
+    time_control: timeControlOf(t),
     is_fide_rated: t.is_fide_rated,
     is_mcf_rated: t.is_mcf_rated,
     entry_fees: t.entry_fees,
