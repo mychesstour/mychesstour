@@ -37,7 +37,7 @@ export default async function AdminOkuPage() {
   const supabase = await createClient();
   const { data: isAdmin, error: permissionError } = await supabase.rpc(
     "has_global_permission",
-    { p_user_id: claims.id, p_permission: "platform.manage" },
+    { p_permission: "platform.manage" },
   );
   if (permissionError || !isAdmin) redirect("/");
 

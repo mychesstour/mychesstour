@@ -83,7 +83,7 @@ async function handleGet(
       )
       .or(`organization_id.eq.${orgId},recipient_organization_id.eq.${orgId}`)
       .order("requested_at", { ascending: false }),
-    hasOrgPermission(auth.userId, orgId, "payout.request"),
+    hasOrgPermission(orgId, "payout.request"),
   ]);
 
   const error = overview.error ?? history.error;

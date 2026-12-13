@@ -108,7 +108,6 @@ describe("PATCH /api/v1/admin/payouts/[id]: gate and validation", () => {
     setAdmin(false);
     expect((await patch({ action: "approve" })).status).toBe(403);
     expect(mockRpc).toHaveBeenCalledWith("has_global_permission", {
-      p_user_id: appIdFor(ADMIN_USER_ID),
       p_permission: "platform.manage",
     });
     expect(mockAdminRpc).not.toHaveBeenCalled();

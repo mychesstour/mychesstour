@@ -395,9 +395,7 @@ describe("PATCH /api/v1/organizations/:orgId/members/:id", () => {
       });
       expect(res.status).toBe(200);
       expect(mockHasOrgPermission).toHaveBeenCalledWith(
-        CALLER_ID,
-        ORG_ID,
-        "org.manage",
+        ORG_ID, "org.manage",
       );
     });
 
@@ -599,9 +597,7 @@ describe("DELETE /api/v1/organizations/:orgId/members/:id", () => {
       });
       expect(res.status).toBe(204);
       expect(mockHasOrgPermission).toHaveBeenCalledWith(
-        CALLER_ID,
-        ORG_ID,
-        "org.manage",
+        ORG_ID, "org.manage",
       );
     });
 

@@ -92,13 +92,11 @@ export const getNavUser = cache(async (): Promise<NavUser | null> => {
 });
 
 export async function hasOrgPermission(
-  userId: string,
   organizationId: string,
   permissionKey: string,
 ): Promise<boolean> {
   const supabase = await createClient();
   const { data } = await supabase.rpc("has_org_permission", {
-    p_user_id: userId,
     p_org_id: organizationId,
     p_permission: permissionKey,
   });
@@ -106,33 +104,29 @@ export async function hasOrgPermission(
 }
 
 export async function hasGlobalPermission(
-  userId: string,
   permissionKey: string,
 ): Promise<boolean> {
   const supabase = await createClient();
   const { data } = await supabase.rpc("has_global_permission", {
-    p_user_id: userId,
     p_permission: permissionKey,
   });
   return data === true;
 }
 
 export async function requireOrgPermission(
-  userId: string,
   organizationId: string,
   permissionKey: string,
 ): Promise<void> {
-  const allowed = await hasOrgPermission(userId, organizationId, permissionKey);
+  const allowed = await hasOrgPermission(organizationId, permissionKey);
   if (!allowed) {
     throw new Error("Insufficient permissions");
   }
 }
 
 export async function requireGlobalPermission(
-  userId: string,
   permissionKey: string,
 ): Promise<void> {
-  const allowed = await hasGlobalPermission(userId, permissionKey);
+  const allowed = await hasGlobalPermission(permissionKey);
   if (!allowed) {
     throw new Error("Insufficient permissions");
   }

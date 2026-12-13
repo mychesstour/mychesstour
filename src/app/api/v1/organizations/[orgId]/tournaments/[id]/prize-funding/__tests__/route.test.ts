@@ -159,7 +159,7 @@ describe("POST prize-funding (retry)", () => {
     mockHasPermission.mockResolvedValue(false);
     const res = await post();
     expect(res.status).toBe(403);
-    expect(mockHasPermission).toHaveBeenCalledWith(USER_ID, ORG_ID, "payout.request");
+    expect(mockHasPermission).toHaveBeenCalledWith(ORG_ID, "payout.request");
     expect(mockSync).not.toHaveBeenCalled();
   });
 
@@ -260,7 +260,7 @@ describe("GET prize-funding", () => {
     tables.prize_funder_contacts = [{ data: [{ funder_name: " acme " }], error: null }];
     const res = await get();
     expect(res.status).toBe(200);
-    expect(mockHasPermission).toHaveBeenCalledWith(USER_ID, ORG_ID, "payout.view");
+    expect(mockHasPermission).toHaveBeenCalledWith(ORG_ID, "payout.view");
     expect((await res.json()).data).toEqual({
       pool: position(20000),
       status: "pending_funding",

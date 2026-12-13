@@ -22,7 +22,6 @@ export async function authorizePlatformAdmin(
   }
   const supabase = await createClient();
   const { data: isAdmin, error } = await supabase.rpc("has_global_permission", {
-    p_user_id: claims.id,
     p_permission: "platform.manage",
   });
   if (error) {

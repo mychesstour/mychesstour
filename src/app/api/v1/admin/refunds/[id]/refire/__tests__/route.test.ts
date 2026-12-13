@@ -1,5 +1,4 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { appIdFor } from "@/test/identity";
 
 const { mockGetClaims, mockRpc, mockFire } = vi.hoisted(() => ({
   mockGetClaims: vi.fn(),
@@ -63,7 +62,6 @@ describe("POST /api/v1/admin/refunds/[id]/refire", () => {
     mockRpc.mockResolvedValue({ data: false, error: null });
     expect((await refire()).status).toBe(403);
     expect(mockRpc).toHaveBeenCalledWith("has_global_permission", {
-      p_user_id: appIdFor(ADMIN_USER_ID),
       p_permission: "platform.manage",
     });
     expect(mockFire).not.toHaveBeenCalled();

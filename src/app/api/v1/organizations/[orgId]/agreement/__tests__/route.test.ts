@@ -231,11 +231,7 @@ describe("POST /api/v1/organizations/[orgId]/agreement", () => {
     mockHasOrgPermission.mockResolvedValue(false);
     const res = await POST(makeRequest(), params());
     expect(res.status).toBe(403);
-    expect(mockHasOrgPermission).toHaveBeenCalledWith(
-      USER_ID,
-      ORG_ID,
-      "org.manage",
-    );
+    expect(mockHasOrgPermission).toHaveBeenCalledWith(ORG_ID, "org.manage");
   });
 
   it("lets a pending organization accept a new version", async () => {

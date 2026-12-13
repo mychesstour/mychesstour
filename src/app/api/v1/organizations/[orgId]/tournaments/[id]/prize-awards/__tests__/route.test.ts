@@ -78,7 +78,7 @@ describe("POST prize-awards", () => {
   it("enters the winner through enter_prize_award and alerts admins after the response", async () => {
     const res = await post(VALID);
     expect(res.status).toBe(201);
-    expect(mockHasPermission).toHaveBeenCalledWith(USER_ID, ORG_ID, "payout.request");
+    expect(mockHasPermission).toHaveBeenCalledWith(ORG_ID, "payout.request");
     expect(mockRpc).toHaveBeenCalledWith("enter_prize_award", {
       p_tournament_id: T_ID,
       p_user_id: WINNER,
@@ -145,7 +145,7 @@ describe("GET prize-awards", () => {
     mockLoadPool.mockResolvedValue({ ok: true, position: { distribution: "platform" } });
     const res = await GET(new NextRequest(url), params);
     expect(res.status).toBe(200);
-    expect(mockHasPermission).toHaveBeenCalledWith(USER_ID, ORG_ID, "payout.view");
+    expect(mockHasPermission).toHaveBeenCalledWith(ORG_ID, "payout.view");
     expect((await res.json()).data).toEqual({
       pool: { distribution: "platform" },
       awards: [{ id: "award-1" }],

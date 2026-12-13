@@ -147,9 +147,8 @@ describe("hasOrgPermission", () => {
     const client = makeClient({ rpcResult: true });
     createClient.mockResolvedValue(client as never);
 
-    expect(await hasOrgPermission("u1", "org1", "tournament.edit")).toBe(true);
+    expect(await hasOrgPermission("org1", "tournament.edit")).toBe(true);
     expect(client.rpc).toHaveBeenCalledWith("has_org_permission", {
-      p_user_id: "u1",
       p_org_id: "org1",
       p_permission: "tournament.edit",
     });
@@ -157,7 +156,7 @@ describe("hasOrgPermission", () => {
 
   it("returns false when user lacks the permission", async () => {
     createClient.mockResolvedValue(makeClient({ rpcResult: false }) as never);
-    expect(await hasOrgPermission("u1", "org1", "org.manage")).toBe(false);
+    expect(await hasOrgPermission("org1", "org.manage")).toBe(false);
   });
 });
 
@@ -168,16 +167,15 @@ describe("hasGlobalPermission", () => {
     const client = makeClient({ rpcResult: true });
     createClient.mockResolvedValue(client as never);
 
-    expect(await hasGlobalPermission("u1", "platform.manage")).toBe(true);
+    expect(await hasGlobalPermission("platform.manage")).toBe(true);
     expect(client.rpc).toHaveBeenCalledWith("has_global_permission", {
-      p_user_id: "u1",
       p_permission: "platform.manage",
     });
   });
 
   it("returns false for non-admin user", async () => {
     createClient.mockResolvedValue(makeClient({ rpcResult: false }) as never);
-    expect(await hasGlobalPermission("u1", "platform.manage")).toBe(false);
+    expect(await hasGlobalPermission("platform.manage")).toBe(false);
   });
 });
 
@@ -187,14 +185,14 @@ describe("requireOrgPermission", () => {
   it("does not throw when user has the permission", async () => {
     createClient.mockResolvedValue(makeClient({ rpcResult: true }) as never);
     await expect(
-      requireOrgPermission("u1", "org1", "tournament.create"),
+      requireOrgPermission("org1", "tournament.create"),
     ).resolves.toBeUndefined();
   });
 
   it("throws when user lacks the permission", async () => {
     createClient.mockResolvedValue(makeClient({ rpcResult: false }) as never);
     await expect(
-      requireOrgPermission("u1", "org1", "tournament.create"),
+      requireOrgPermission("org1", "tournament.create"),
     ).rejects.toThrow("Insufficient permissions");
   });
 });
@@ -205,14 +203,14 @@ describe("requireGlobalPermission", () => {
   it("does not throw when user has the permission", async () => {
     createClient.mockResolvedValue(makeClient({ rpcResult: true }) as never);
     await expect(
-      requireGlobalPermission("u1", "platform.manage"),
+      requireGlobalPermission("platform.manage"),
     ).resolves.toBeUndefined();
   });
 
   it("throws when user lacks the permission", async () => {
     createClient.mockResolvedValue(makeClient({ rpcResult: false }) as never);
     await expect(
-      requireGlobalPermission("u1", "platform.manage"),
+      requireGlobalPermission("platform.manage"),
     ).rejects.toThrow("Insufficient permissions");
   });
 });

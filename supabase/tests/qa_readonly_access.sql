@@ -38,7 +38,6 @@ DECLARE
     'has_global_permission',
     'has_org_permission',
     'is_org_member',
-    'is_org_approved',
     'get_participant_counts'
   ];
   v_bad        text;

@@ -155,7 +155,6 @@ describe.each([
   it("checks bank_account.manage, not org.manage", async () => {
     await call();
     expect(mockPermissionRpc).toHaveBeenCalledWith("has_org_permission", {
-      p_user_id: appIdFor(USER_ID),
       p_org_id: ORG_ID,
       p_permission: "bank_account.manage",
     });

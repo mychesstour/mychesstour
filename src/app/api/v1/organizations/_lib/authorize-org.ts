@@ -57,7 +57,7 @@ export async function authorizeOrgPermission(
     return fail("FORBIDDEN", errorText("orgNotApproved"), 403);
   }
 
-  if (!(await hasOrgPermission(claims.id, orgId, permission))) {
+  if (!(await hasOrgPermission(orgId, permission))) {
     return fail("FORBIDDEN", errorText("accessDenied"), 403);
   }
 

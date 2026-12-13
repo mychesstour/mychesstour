@@ -211,14 +211,14 @@ BEGIN
   IF EXISTS (SELECT 1 FROM user_global_roles WHERE user_id = v_adult) THEN
     RAISE EXCEPTION 'A2 FAIL: guardian read a dependent''s platform role';
   END IF;
-  IF has_global_permission(app_user_id(), 'platform.manage') THEN
+  IF has_global_permission('platform.manage') THEN
     RAISE EXCEPTION 'A2 FAIL: guardian inherited the platform admin permission';
   END IF;
   IF EXISTS (SELECT 1 FROM organization_memberships WHERE organization_id = v_adult_org) THEN
     RAISE EXCEPTION 'A2 FAIL: guardian read the dependent''s organization membership';
   END IF;
-  IF is_org_member(app_user_id(), v_adult_org)
-     OR has_org_permission(app_user_id(), v_adult_org, 'org.manage') THEN
+  IF is_org_member(v_adult_org)
+     OR has_org_permission(v_adult_org, 'org.manage') THEN
     RAISE EXCEPTION 'A2 FAIL: guardian inherited the dependent''s organization';
   END IF;
   IF EXISTS (SELECT 1 FROM audit_logs WHERE record_id IN (v_child::text, v_adult::text)) THEN

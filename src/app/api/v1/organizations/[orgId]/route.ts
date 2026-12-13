@@ -96,7 +96,7 @@ async function handlePatch(
     );
   }
 
-  const allowed = await hasOrgPermission(claims.id, orgId, "org.manage");
+  const allowed = await hasOrgPermission(orgId, "org.manage");
   if (!allowed) {
     return NextResponse.json(
       {

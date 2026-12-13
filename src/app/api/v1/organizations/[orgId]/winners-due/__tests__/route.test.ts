@@ -74,11 +74,7 @@ describe("GET winners-due", () => {
         },
       ],
     });
-    expect(mockHasPermission).toHaveBeenCalledWith(
-      "user-1",
-      ORG_ID,
-      "tournament.edit",
-    );
+    expect(mockHasPermission).toHaveBeenCalledWith(ORG_ID, "tournament.edit");
     expect(mockRpc).toHaveBeenCalledWith("tournaments_awaiting_winners", {
       p_organization_id: ORG_ID,
     });

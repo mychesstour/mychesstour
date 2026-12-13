@@ -81,7 +81,6 @@ describe.each([
     mockIsAdmin.mockResolvedValue({ data: false, error: null });
     expect((await call()).status).toBe(403);
     expect(mockIsAdmin).toHaveBeenCalledWith("has_global_permission", {
-      p_user_id: ADMIN_ID,
       p_permission: "platform.manage",
     });
     expect(mockRpc).not.toHaveBeenCalled();

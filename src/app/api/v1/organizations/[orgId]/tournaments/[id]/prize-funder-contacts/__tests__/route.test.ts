@@ -66,7 +66,7 @@ describe("PUT prize-funder-contacts", () => {
     mockHasPermission.mockResolvedValue(false);
     const res = await put({ contacts: [] });
     expect(res.status).toBe(403);
-    expect(mockHasPermission).toHaveBeenCalledWith(USER_ID, ORG_ID, "tournament.edit");
+    expect(mockHasPermission).toHaveBeenCalledWith(ORG_ID, "tournament.edit");
   });
 
   it("stores trimmed, lower-cased addresses", async () => {
@@ -244,7 +244,7 @@ describe("GET prize-funder-contacts", () => {
     tables.prize_funder_contacts = [{ data: contacts, error: null }];
     const res = await GET(new NextRequest(URL), params);
     expect(res.status).toBe(200);
-    expect(mockHasPermission).toHaveBeenCalledWith(USER_ID, ORG_ID, "tournament.view");
+    expect(mockHasPermission).toHaveBeenCalledWith(ORG_ID, "tournament.view");
     expect((await res.json()).data).toEqual(contacts);
   });
 });
