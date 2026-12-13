@@ -6,8 +6,7 @@
 --
 -- Covers:
 --   C1  one attempt, three line items: the total is the sum of the lines, Gwen
---       is the payer on the attempt and every line, the children's
---       registrations record her as registered_by, all three hold a seat
+--       is the payer on the attempt and every line, all three hold a seat
 --   C2  a paid settle confirms all three and reports each once; a repeat
 --       reports nothing new
 --   C3  an amount that isn't the attempt's total confirms nothing
@@ -143,8 +142,7 @@ BEGIN
     RAISE EXCEPTION 'C1 FAIL: % line items paid by Gwen', v_count;
   END IF;
   SELECT count(*) INTO v_count FROM registrations r JOIN payments p ON p.id = r.current_payment_id
-    WHERE r.tournament_id = v_t AND r.status = 'pending_payment' AND p.checkout_attempt_id = v_attempt
-      AND r.registered_by IS NOT DISTINCT FROM NULLIF(v_gwen, r.user_id);
+    WHERE r.tournament_id = v_t AND r.status = 'pending_payment' AND p.checkout_attempt_id = v_attempt;
   IF v_count <> 3 OR count_taken_seats(v_t) <> 3 THEN
     RAISE EXCEPTION 'C1 FAIL: % registrations on the attempt, % seats taken', v_count, count_taken_seats(v_t);
   END IF;

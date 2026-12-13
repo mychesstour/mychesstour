@@ -142,16 +142,13 @@ describe("POST /api/v1/auth/signup/verify-code", () => {
     expect(json.message).toMatch(/verified/i);
   });
 
-  it("updates is_verified and verified_at in users table", async () => {
+  it("sets verified_at in users table", async () => {
     await POST(makeRequest(validBody));
 
     expect(mockFrom).toHaveBeenCalledWith("users");
-    expect(mockUpdate).toHaveBeenCalledWith(
-      expect.objectContaining({
-        is_verified: true,
-        verified_at: expect.any(String),
-      }),
-    );
+    expect(mockUpdate).toHaveBeenCalledWith({
+      verified_at: expect.any(String),
+    });
     expect(mockEq).toHaveBeenCalledWith("email", "player@example.com");
   });
 

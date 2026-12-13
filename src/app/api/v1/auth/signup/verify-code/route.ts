@@ -117,7 +117,7 @@ async function handlePost(request: NextRequest) {
   // Mark the user as verified in public.users
   const { error: updateError } = await supabaseAdmin
     .from("users")
-    .update({ is_verified: true, verified_at: new Date().toISOString() })
+    .update({ verified_at: new Date().toISOString() })
     .eq("email", normalized);
 
   if (updateError) {

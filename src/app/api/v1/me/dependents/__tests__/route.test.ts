@@ -329,7 +329,7 @@ describe("POST /api/v1/me/dependents", () => {
     expect(mockRpc).not.toHaveBeenCalled();
   });
 
-  it("422s for an appointed guardianship", async () => {
+  it("refuses an appointed guardianship, which isn't a basis", async () => {
     const res = await POST(
       jsonReq("/api/v1/me/dependents", "POST", {
         ...ADULT_BODY,
@@ -337,8 +337,8 @@ describe("POST /api/v1/me/dependents", () => {
         basis: "appointed",
       }),
     );
-    expect(res.status).toBe(422);
-    expect((await res.json()).error.code).toBe("BASIS_NOT_SUPPORTED");
+    expect(res.status).toBe(400);
+    expect((await res.json()).error.code).toBe("VALIDATION_ERROR");
     expect(mockRpc).not.toHaveBeenCalled();
   });
 

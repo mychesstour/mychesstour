@@ -3,6 +3,8 @@
 - Status: Accepted
 - Date: 2026-12-06
 - Issue: #506
+- Update (2026-12-13): #958 dropped `registrations.registered_by`.
+  `checkout_attempts.payer_user_id` is the only record of who registered whom.
 
 ## Context
 

@@ -10,7 +10,7 @@
 --   D2  an authorised adult dependent records 'guardian_attestation' and a
 --       lower-cased contact email
 --   D3  the basis must match the age (minor under 18, authorised 18 or over),
---       'appointed' is refused, and a future date of birth, a blank name,
+--       'appointed' isn't a basis (#958), and a future date of birth, a blank name,
 --       missing Terms, a contact email on a minor and a 'carer' minor are
 --       refused; nothing is written by a refused call
 --   D4  only a live self-managed account with a login can add dependents
@@ -179,8 +179,7 @@ BEGIN
   BEGIN
     PERFORM create_dependent(v_guardian, 'App', 'Ointed', v_adult_dob, 'legal_guardian', 'appointed', '2026-11-24');
     RAISE EXCEPTION 'D3 FAIL: an appointed guardianship was created';
-  EXCEPTION WHEN raise_exception THEN
-    IF SQLERRM NOT LIKE 'BASIS_NOT_SUPPORTED%' THEN RAISE; END IF;
+  EXCEPTION WHEN invalid_text_representation THEN NULL;
   END;
   BEGIN
     PERFORM create_dependent(v_guardian, 'Not', 'Born', v_today + 1, 'parent', 'minor', '2026-11-24');

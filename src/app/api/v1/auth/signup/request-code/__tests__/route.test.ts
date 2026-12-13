@@ -86,7 +86,7 @@ describe("POST /api/v1/auth/signup/request-code", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockMaybeSingle.mockResolvedValue({
-      data: { id: "u1", is_verified: false },
+      data: { id: "u1", verified_at: null },
       error: null,
     });
     mockEq.mockReturnValue({ maybeSingle: mockMaybeSingle });
@@ -127,7 +127,7 @@ describe("POST /api/v1/auth/signup/request-code", () => {
 
   it("returns a generic 200 without sending when already verified", async () => {
     mockMaybeSingle.mockResolvedValue({
-      data: { id: "u1", is_verified: true },
+      data: { id: "u1", verified_at: "2026-11-01T00:00:00Z" },
       error: null,
     });
 
@@ -155,14 +155,14 @@ describe("POST /api/v1/auth/signup/request-code", () => {
     const missingBody = await missing.json();
 
     mockMaybeSingle.mockResolvedValue({
-      data: { id: "u1", is_verified: true },
+      data: { id: "u1", verified_at: "2026-11-01T00:00:00Z" },
       error: null,
     });
     const verified = await POST(makeRequest(validBody));
     const verifiedBody = await verified.json();
 
     mockMaybeSingle.mockResolvedValue({
-      data: { id: "u1", is_verified: false },
+      data: { id: "u1", verified_at: null },
       error: null,
     });
     const unverified = await POST(makeRequest(validBody));

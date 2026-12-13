@@ -9,7 +9,7 @@
 --   * per-user isolation on player_profiles / registrations / payments / refunds
 --     surviving the switch from "auth.uid() = user_id" to can_act_for()
 --   * the identity bridge itself being immune to client writes — users.id,
---     users.auth_user_id and users.is_verified (004_rls.sql revokes client
+--     users.auth_user_id and users.verified_at (004_rls.sql revokes client
 --     UPDATE on users; 003 adds guard_users_identity_columns as a backstop)
 --
 -- WHY THE FIXTURES USE DIVERGENT IDS: self-signup writes users.id = auth_user_id,
@@ -198,7 +198,7 @@ BEGIN
   -- leaving every other column writable through PostgREST by anyone holding
   -- that user's JWT. Nulling auth_user_id orphans the record permanently;
   -- repointing it is an account-takeover primitive once managed records exist
-  -- (#504/#505); is_verified let an account skip the emailed code entirely.
+  -- (#504/#505); setting verified_at would let an account skip the emailed code.
   --
   -- These assert on the DATA, not on which layer refused the write: the grant
   -- raises insufficient_privilege, a policy would silently match zero rows, and
@@ -225,14 +225,14 @@ BEGIN
   END IF;
 
   BEGIN
-    UPDATE users SET is_verified = true WHERE id = v_a_app;
+    UPDATE users SET verified_at = '2000-01-01' WHERE id = v_a_app;
   EXCEPTION WHEN OTHERS THEN NULL;
   END;
-  SELECT is_verified INTO v_bool FROM users WHERE id = v_a_app;
+  SELECT verified_at = '2000-01-01' INTO v_bool FROM users WHERE id = v_a_app;
   IF v_bool THEN
     RAISE EXCEPTION 'I6 FAIL: a client session self-verified its own account';
   END IF;
-  RAISE NOTICE 'I6 PASS — id, auth_user_id and is_verified are not client-writable';
+  RAISE NOTICE 'I6 PASS — id, auth_user_id and verified_at are not client-writable';
 
   -- ===== I7: an unlinked session resolves to NULL and sees nothing =========
   PERFORM set_config('request.jwt.claims', json_build_object('sub', gen_random_uuid())::text, true);

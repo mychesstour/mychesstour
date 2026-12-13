@@ -14,10 +14,7 @@ import { errorText } from "@/i18n/api-locale";
 
 const MAX_ACTIVE_DEPENDENTS = 10;
 
-type AuthorisationMethod =
-  | "player_invite"
-  | "guardian_attestation"
-  | "document";
+type AuthorisationMethod = "player_invite" | "guardian_attestation";
 
 interface DependentProfile {
   date_of_birth: string | null;
@@ -184,13 +181,6 @@ export function dependentErrorResponse(
     return respond(
       "BASIS_AGE_MISMATCH",
       errorText("dependentAgeMismatch"),
-      422,
-    );
-  }
-  if (is("BASIS_NOT_SUPPORTED")) {
-    return respond(
-      "BASIS_NOT_SUPPORTED",
-      errorText("appointedGuardianshipUnavailable"),
       422,
     );
   }

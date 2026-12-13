@@ -516,13 +516,13 @@ describe("checkout — existing registrations", () => {
     });
   });
 
-  it("refuses a forfeited registration", async () => {
-    existing = [{ id: "reg-1", user_id: ME, status: "forfeited", fee_tier: "standard", registered_at: OLD, current_payment_id: "p" }];
+  it("refuses a withdrawn registration", async () => {
+    existing = [{ id: "reg-1", user_id: ME, status: "withdrawn", fee_tier: "standard", registered_at: OLD, current_payment_id: "p" }];
 
     const res = await checkout();
 
     expect(res.status).toBe(409);
-    expect((await res.json()).error.message).toMatch(/status 'forfeited'/);
+    expect((await res.json()).error.message).toMatch(/status 'withdrawn'/);
   });
 
   it.each(["failed_payment", "cancelled_payment"])("starts a fresh attempt for a %s registration", async (status) => {

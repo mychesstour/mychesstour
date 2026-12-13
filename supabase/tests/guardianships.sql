@@ -4,8 +4,6 @@
 -- Covers:
 --   G1  users.account_type defaults to 'self'; only a managed account may have
 --       no email; a managed account has no login; unknown types are refused
---   G2  registrations.registered_by defaults to NULL and is cleared, not
---       cascaded, when that account is deleted
 --   G3  guardianship constraints: no self-guardianship, one row per pair,
 --       known relationship / basis / status / method values, a minor's
 --       guardian is a parent or legal guardian with no authorisation method,
@@ -37,15 +35,10 @@ DECLARE
   v_child         uuid;
   v_kids          uuid[] := ARRAY[]::uuid[];
   v_kid           uuid;
-  v_org           uuid;
-  v_tournament    uuid;
-  v_registrar     uuid;
-  v_reg           uuid;
   v_g_child       uuid;
   v_g_adult       uuid;
   v_g_tenth       uuid;
   v_type          text;
-  v_by            uuid;
   v_count         integer;
   v_ok            boolean;
   i               integer;
@@ -98,39 +91,6 @@ BEGIN
   END;
   RAISE NOTICE 'G1 PASS — account_type, nullable email and no-login rules hold';
 
-  -- ===== G2 ===============================================================
-  INSERT INTO organizations (name) VALUES ('GUARD ORG') RETURNING id INTO v_org;
-  INSERT INTO tournaments (
-    organization_id, name, venue_name, venue_state, venue_address,
-    start_date, end_date, registration_deadline,
-    format, time_control, entry_fees, max_participants, status
-  ) VALUES (
-    v_org, 'GUARD T', 'Venue', 'Selangor', 'Address',
-    current_date + 30, current_date + 31, now() + interval '20 days',
-    '{"type":"classical","rounds":9,"system":"swiss"}',
-    '{"base_minutes":90,"increment_seconds":30}',
-    '{"standard": {"amount_cents": 4000}}',
-    100, 'published'
-  ) RETURNING id INTO v_tournament;
-
-  v_reg := (create_registration_with_payment(v_adult, v_tournament, 'standard', 4000)
-            ->> 'registration_id')::uuid;
-  SELECT registered_by INTO v_by FROM registrations WHERE id = v_reg;
-  IF v_by IS NOT NULL THEN
-    RAISE EXCEPTION 'G2 FAIL: registered_by defaulted to % (expected NULL)', v_by;
-  END IF;
-
-  INSERT INTO users (email, first_name, last_name)
-    VALUES ('guard-registrar@test.local', 'Reg', 'Istrar')
-    RETURNING id INTO v_registrar;
-  UPDATE registrations SET registered_by = v_registrar WHERE id = v_reg;
-  DELETE FROM users WHERE id = v_registrar;
-  SELECT registered_by INTO v_by FROM registrations WHERE id = v_reg;
-  IF v_by IS NOT NULL OR NOT FOUND THEN
-    RAISE EXCEPTION 'G2 FAIL: deleting the registrar left registered_by = % or removed the registration', v_by;
-  END IF;
-  RAISE NOTICE 'G2 PASS — registered_by is NULL by default and set null on delete';
-
   -- ===== G3 ===============================================================
   INSERT INTO guardianships (guardian_user_id, dependent_user_id, relationship, basis,
                              terms_version, terms_accepted_at)
@@ -181,7 +141,7 @@ BEGIN
         WHEN 5 THEN  -- a minor's guardian with an authorisation method
           INSERT INTO guardianships (guardian_user_id, dependent_user_id, relationship, basis,
                                      authorisation_method, terms_version, terms_accepted_at)
-            VALUES (v_stranger, v_child, 'parent', 'minor', 'document', 'v', now());
+            VALUES (v_stranger, v_child, 'parent', 'minor', 'guardian_attestation', 'v', now());
         WHEN 6 THEN  -- an adult's helper with no authorisation method
           INSERT INTO guardianships (guardian_user_id, dependent_user_id, relationship, basis,
                                      terms_version, terms_accepted_at)

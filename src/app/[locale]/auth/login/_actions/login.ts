@@ -96,11 +96,11 @@ export async function login(
   // Check that the account has been verified
   const { data: userRecord } = await supabaseAdmin
     .from("users")
-    .select("is_verified, locale")
+    .select("verified_at, locale")
     .eq("email", email.toLowerCase().trim())
     .maybeSingle();
 
-  if (!userRecord?.is_verified) {
+  if (!userRecord?.verified_at) {
     // Correct password — drop any failed-attempt tracking before routing on.
     await clearLoginAttempts(email);
 
