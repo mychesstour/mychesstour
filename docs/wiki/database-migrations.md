@@ -122,8 +122,8 @@ The production Worker's waitlist form is down from step 1 until step 2 finishes,
 3. Copy the sign-ups into the new table, check the counts match, and drop the old copy:
 
    ```sql
-   INSERT INTO public.waitlist (id, email, user_type, created_at)
-   SELECT id, email, user_type::text::public.waitlist_user_type, created_at
+   INSERT INTO public.waitlist (email, user_type, created_at)
+   SELECT email, user_type::text::public.waitlist_user_type, created_at
    FROM waitlist_import.waitlist
    ON CONFLICT (email) DO NOTHING;
 

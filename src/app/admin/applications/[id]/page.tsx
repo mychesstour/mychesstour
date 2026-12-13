@@ -75,7 +75,7 @@ export interface ApplicationDocument {
 
 /** One submission, resubmission or review decision (#582), oldest first. */
 export interface ApplicationEvent {
-  id: string;
+  id: number;
   event: "submitted" | "resubmitted" | "approved" | "rejected";
   reason: string | null;
   created_at: string;

@@ -22,8 +22,8 @@
 --       gained an account in the meantime
 --   A7  cancel_account_claim withdraws a pending claim; a stranger can't
 --   A8  an ordinary signup (no claim) still creates a new users row
---   A9  the guardian reads the claims they started but not their token hash,
---       a stranger reads none, and clients can't call the functions
+--   A9  claims are server-only (#955): no client role can read the table,
+--       it has no client policy, and clients can't call the functions
 --   A10 a signup that isn't confirmed yet gets no users row; confirming its
 --       email links the record then, in the confirming UPDATE
 --   A11 an unconfirmed signup carrying made-up claim metadata, or a real
@@ -158,7 +158,7 @@ BEGIN
 
   -- ===== A1 ===============================================================
   v_res := create_account_claim(v_guardian, v_adult, '  Ada.Player@Test.Local ', v_hash1);
-  SELECT * INTO v_row FROM account_claims WHERE id = (v_res->>'claim_id')::uuid;
+  SELECT * INTO v_row FROM account_claims WHERE id = (v_res->>'claim_id')::integer;
   IF v_row.status <> 'pending' OR v_row.email <> 'ada.player@test.local'
      OR v_row.guardian_user_id <> v_guardian OR v_row.token_hash <> v_hash1
      OR abs(extract(epoch FROM (v_row.expires_at - now())) - 72 * 3600) > 60 THEN
@@ -283,7 +283,7 @@ BEGIN
   v_res := create_account_claim(v_guardian, (create_dependent(v_guardian, 'Cy', 'Cancel',
              v_adult_dob, 'carer', 'authorised', '2026-11-24')->>'dependent_id')::uuid,
              'cy@test.local', repeat('f', 64));
-  SELECT dependent_user_id INTO v_row FROM account_claims WHERE id = (v_res->>'claim_id')::uuid;
+  SELECT dependent_user_id INTO v_row FROM account_claims WHERE id = (v_res->>'claim_id')::integer;
   BEGIN
     PERFORM cancel_account_claim(v_stranger, v_row.dependent_user_id);
     RAISE EXCEPTION 'A7 FAIL: a stranger cancelled a claim';
@@ -294,7 +294,7 @@ BEGIN
   IF NOT cancel_account_claim(v_guardian, v_row.dependent_user_id) THEN
     RAISE EXCEPTION 'A7 FAIL: cancelling a pending claim reported nothing cancelled';
   END IF;
-  IF (SELECT status FROM account_claims WHERE id = (v_res->>'claim_id')::uuid) <> 'cancelled' THEN
+  IF (SELECT status FROM account_claims WHERE id = (v_res->>'claim_id')::integer) <> 'cancelled' THEN
     RAISE EXCEPTION 'A7 FAIL: the claim is still pending';
   END IF;
   IF cancel_account_claim(v_guardian, v_row.dependent_user_id) THEN
@@ -316,31 +316,19 @@ BEGIN
   RAISE NOTICE 'A8 PASS — ordinary signup unchanged';
 
   -- ===== A9 ===============================================================
-  PERFORM set_config('request.jwt.claims',
-    json_build_object('sub', v_guardian_auth, 'role', 'authenticated')::text, true);
-  SET LOCAL ROLE authenticated;
-  SELECT count(*) INTO v_count FROM account_claims;
-  RESET ROLE;
-  IF v_count = 0 THEN
-    RAISE EXCEPTION 'A9 FAIL: the guardian can''t read their claims';
+  IF has_table_privilege('authenticated', 'account_claims', 'SELECT')
+     OR has_any_column_privilege('authenticated', 'account_claims', 'SELECT')
+     OR has_any_column_privilege('anon', 'account_claims', 'SELECT') THEN
+    RAISE EXCEPTION 'A9 FAIL: a client role can read account_claims';
   END IF;
-  PERFORM set_config('request.jwt.claims',
-    json_build_object('sub', v_second_auth, 'role', 'authenticated')::text, true);
-  SET LOCAL ROLE authenticated;
-  SELECT count(*) INTO v_count FROM account_claims;
-  RESET ROLE;
-  PERFORM set_config('request.jwt.claims', '{}', true);
-  IF v_count <> 0 THEN
-    RAISE EXCEPTION 'A9 FAIL: another guardian reads % claims they didn''t start', v_count;
-  END IF;
-  IF has_column_privilege('authenticated', 'account_claims', 'token_hash', 'SELECT') THEN
-    RAISE EXCEPTION 'A9 FAIL: clients can read token_hash';
+  IF EXISTS (SELECT 1 FROM pg_policies WHERE tablename = 'account_claims') THEN
+    RAISE EXCEPTION 'A9 FAIL: account_claims still has a client policy';
   END IF;
   IF has_function_privilege('authenticated', 'create_account_claim(uuid, uuid, text, text)', 'EXECUTE')
      OR has_function_privilege('authenticated', 'link_claimed_account(uuid, text, timestamptz, text, varchar)', 'EXECUTE') THEN
     RAISE EXCEPTION 'A9 FAIL: clients can call the claim functions';
   END IF;
-  RAISE NOTICE 'A9 PASS — claims are private to the guardian who started them';
+  RAISE NOTICE 'A9 PASS — claims are server-only: no client role reads them';
 
   -- ===== A10 ==============================================================
   v_other := (create_dependent(v_guardian, 'Una', 'Unconfirmed', v_adult_dob, 'carer',
