@@ -39,7 +39,7 @@ DECLARE
   v_regs  uuid[] := ARRAY[]::uuid[];
   i       integer;
 BEGIN
-  INSERT INTO organizations (name) VALUES ('FLOOR ORG') RETURNING id INTO v_org;
+  INSERT INTO organizations (name, entity_type) VALUES ('FLOOR ORG', 'individual') RETURNING id INTO v_org;
   FOR i IN 1..8 LOOP
     INSERT INTO users (email, first_name, last_name)
       VALUES (format('floor-%s@test.local', i), 'P' || i, 'T')
@@ -50,13 +50,13 @@ BEGIN
   INSERT INTO tournaments (
     organization_id, name, venue_name, venue_state, venue_address,
     start_date, end_date, registration_deadline,
-    format_type, rounds, pairing_system, base_minutes, increment_seconds, entry_fees, max_participants, status
+    format_type, rounds, pairing_system, base_minutes, increment_seconds, entry_fees, max_participants, status, slug, published_at, registration_closed_at
   ) VALUES (
     v_org, 'FLOOR T', 'Venue', 'Selangor', 'Address',
     current_date + 30, current_date + 31, now() + interval '20 days',
     'classical', 9, 'swiss',
     90, 30,
-    '{"standard": {"amount_cents": 4000}}', 32, 'published'
+    '{"standard": {"amount_cents": 4000}}', 32, 'published', 't-' || gen_random_uuid(), LEAST(now(), (now() + interval '20 days') - interval '1 day'), (now() + interval '20 days')
   ) RETURNING id INTO v_t;
 
   -- Five players mid-checkout: five live holds, nobody paid.
@@ -138,13 +138,13 @@ BEGIN
   INSERT INTO tournaments (
     organization_id, name, venue_name, venue_state, venue_address,
     start_date, end_date, registration_deadline,
-    format_type, rounds, pairing_system, base_minutes, increment_seconds, entry_fees, max_participants, status
+    format_type, rounds, pairing_system, base_minutes, increment_seconds, entry_fees, max_participants, status, slug, published_at, registration_closed_at
   ) VALUES (
     v_org, 'FLOOR T2', 'Venue', 'Selangor', 'Address',
     current_date + 30, current_date + 31, now() + interval '20 days',
     'classical', 9, 'swiss',
     90, 30,
-    '{"standard": {"amount_cents": 4000}}', 4, 'published'
+    '{"standard": {"amount_cents": 4000}}', 4, 'published', 't-' || gen_random_uuid(), LEAST(now(), (now() + interval '20 days') - interval '1 day'), (now() + interval '20 days')
   ) RETURNING id INTO v_t;
   PERFORM create_registration_with_payment(v_users[5], v_t, 'standard', 4000);
   PERFORM create_registration_with_payment(v_users[6], v_t, 'standard', 4000);

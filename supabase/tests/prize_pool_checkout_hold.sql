@@ -39,7 +39,7 @@ BEGIN
   INSERT INTO tournaments (
     organization_id, name, venue_name, venue_state, venue_address,
     start_date, end_date, registration_deadline,
-    format_type, rounds, pairing_system, base_minutes, increment_seconds, entry_fees, prizes, max_participants, status
+    format_type, rounds, pairing_system, base_minutes, increment_seconds, entry_fees, prizes, max_participants, status, slug, published_at, registration_closed_at
   ) VALUES (
     p_org, p_name, 'Venue', 'Selangor', 'Address',
     current_date + 20, current_date + 21, (current_date + 19)::timestamptz,
@@ -58,7 +58,7 @@ BEGIN
         'funding', jsonb_build_object('source', 'grant', 'funder_name', 'Ministry'),
         'amount_cents', 5000)),
       'distribution', p_distribution),
-    100, 'published'
+    100, 'published', 't-' || gen_random_uuid(), LEAST(now(), ((current_date + 19)::timestamptz) - interval '1 day'), ((current_date + 19)::timestamptz)
   ) RETURNING id INTO v_t;
   RETURN v_t;
 END $$;
@@ -107,8 +107,8 @@ BEGIN
   )
   SELECT array_agg(id ORDER BY email) INTO v_p FROM ins;
 
-  INSERT INTO organizations (name, email, entity_type, agreement_version, agreement_accepted_at, approval_status)
-    VALUES ('HOLD ORG', 'hold-org@test.local', 'company', current_organizer_agreement_version(), now(), 'approved')
+  INSERT INTO organizations (name, email, entity_type, agreement_version, agreement_accepted_at, approval_status, registration_number, reviewed_at)
+    VALUES ('HOLD ORG', 'hold-org@test.local', 'company', current_organizer_agreement_version(), now(), 'approved', 'TEST-REG-1', now())
     RETURNING id INTO v_org;
 
   v_t  := pg_temp.make_tournament(v_org, 'HOLD PLATFORM', 'platform');

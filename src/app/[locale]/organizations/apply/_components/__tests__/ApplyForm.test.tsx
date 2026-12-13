@@ -319,6 +319,26 @@ describe("ApplyForm", () => {
       expect(body).not.toHaveProperty("agreement_version");
     });
 
+    it("sends the phone number in E.164, built from the country code and number", async () => {
+      render(<ApplyForm />);
+      acceptAgreement();
+      fillOrgBasics();
+      fillKyb();
+      fireEvent.change(screen.getByLabelText("Country code"), {
+        target: { value: "60" },
+      });
+      fireEvent.change(screen.getByLabelText("Phone number"), {
+        target: { value: "012-345 6789" },
+      });
+
+      await act(async () => {
+        fireEvent.submit(document.querySelector("form")!);
+      });
+
+      const body = JSON.parse(mockFetch.mock.calls[0][1].body);
+      expect(body.phone).toBe("+60123456789");
+    });
+
     it("asks for no bank account (#671)", async () => {
       await submitForm();
 
@@ -533,6 +553,16 @@ describe("ApplyForm — amending a rejected application", () => {
   function sentBody() {
     return JSON.parse(mockFetch.mock.calls[0][1].body);
   }
+
+  it("splits a stored phone number into its country code and number", () => {
+    render(<ApplyForm amend={{ ...AMEND, phone: "+60123456789" }} />);
+    expect((screen.getByLabelText("Country code") as HTMLInputElement).value).toBe(
+      "60",
+    );
+    expect((screen.getByLabelText("Phone number") as HTMLInputElement).value).toBe(
+      "123456789",
+    );
+  });
 
   it("starts from the application, with the rejection reason shown", () => {
     render(<ApplyForm amend={AMEND} />);

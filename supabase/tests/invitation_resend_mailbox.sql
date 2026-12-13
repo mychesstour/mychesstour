@@ -28,7 +28,7 @@ DECLARE
 BEGIN
   INSERT INTO users (email, first_name, last_name) VALUES ('mb-owner@test.local', 'O', 'T') RETURNING id INTO v_owner;
   INSERT INTO users (email, first_name, last_name) VALUES ('janedoe@gmail.com', 'J', 'D') RETURNING id INTO v_invitee;
-  INSERT INTO organizations (name, approval_status) VALUES ('MAILBOX ORG', 'approved') RETURNING id INTO v_org;
+  INSERT INTO organizations (name, approval_status, entity_type, reviewed_at) VALUES ('MAILBOX ORG', 'approved', 'individual', now()) RETURNING id INTO v_org;
   INSERT INTO organization_memberships (organization_id, user_id, role_id)
     VALUES (v_org, v_owner, (SELECT id FROM roles WHERE name = 'owner'));
 

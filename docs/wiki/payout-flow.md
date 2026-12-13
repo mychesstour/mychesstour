@@ -29,7 +29,7 @@ What can stop a payout:
 |---|---|---|
 | Tournament cancelled | queue, send | Refused at queue. Terminal at send. |
 | Cancellation pending, or a refund not yet settled | queue, send | Refused at queue. Held `pending` at send. |
-| Recipient not approved, no entity type, stale agreement, bank account not verified | queue, nominate, accept | Refused. |
+| Recipient not approved, stale agreement, bank account not verified | queue, nominate, accept | Refused. |
 | Bank account replaced since queueing | send | Terminal. The retry uses the new account. |
 | Requested amount above what is available | queue | Refused, before the recipient is checked. |
 | Less than `MIN_PAYOUT_CENTS` available | queue, send | Refused at queue. Terminal at send. |
@@ -125,7 +125,7 @@ When a payer disputes a payment with their bank, CHIP takes the money back out o
 
 **The organizer bears the loss** (Organizer Agreement §8, §12). `tournament_payout_summary` takes registration chargebacks off `net_collected_cents`, `effective_platform_fee_cents`, `net_revenue_cents` and `net_payout_cents`, exactly as a paid refund: the organizer loses the line's net and MCT its commission. If the organizer has already been paid, `net_payout_cents` goes negative. That is the repayable shortfall: `available_payout_cents` stays 0, any later revenue on the tournament nets against it first, and anything beyond that is recovered by hand, as after a cancellation.
 
-**An open chargeback holds payouts.** `tournament_payout_block_reason` returns `chargeback_open` while a registration chargeback is open, so the sweep skips the tournament, `queue_payout` and claims refuse, and early payouts are refused. CHIP sends no event when a dispute is lost, so an admin closes it as lost from `/admin/chargebacks` (`close_chargeback`); the booked loss stands and the block lifts. A reversal sets the chargeback `reversed` and its ledger rows `failed`, which puts the money back in every figure; if the organizer was short, what is now available is paid by the next run as a [top-up](#the-daily-run). CHIP's documentation doesn't say whether the reversal carries the chargeback's own Payment id or a new one, so it matches either, then falls back to the one unreversed chargeback on the purchase.
+**An open chargeback holds payouts.** `tournament_payout_block_reason` returns `chargeback_open` while a registration chargeback is open, so the sweep skips the tournament, `queue_payout` and claims refuse, and early payouts are refused. CHIP sends no event when a dispute is lost, so an admin closes it as lost from `/admin/chargebacks` (`close_chargeback`); the booked loss stands and the block lifts. A reversal sets the chargeback `reversed` and its ledger rows `failed` with `paid_at` cleared, which puts the money back in every figure; if the organizer was short, what is now available is paid by the next run as a [top-up](#the-daily-run). CHIP's documentation doesn't say whether the reversal carries the chargeback's own Payment id or a new one, so it matches either, then falls back to the one unreversed chargeback on the purchase.
 
 **The registration stays confirmed.** A chargeback isn't a refund (#592 doesn't cover it). The players are listed against it on `/admin/chargebacks` and in a Chargebacks section on the tournament's manage page, shown to members with `refund.manage`, which also says what the organizer owes back.
 

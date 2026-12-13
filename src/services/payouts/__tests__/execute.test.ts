@@ -211,7 +211,7 @@ describe("blocks", () => {
     },
   );
 
-  it.each(["organization_not_approved", "entity_type_missing", "agreement_not_current"])(
+  it.each(["organization_not_approved", "agreement_not_current"])(
     "holds, without failing, when the recipient has lapsed: %s",
     async (problem) => {
       givenPayout();

@@ -7,8 +7,9 @@
 --     columns (guard_tournament_paid_fields / guard_tournament_beneficiary_columns)
 --
 -- Covers:
---   B1  nomination is refused for self, and for an unapproved, bank-unverified,
---       stale-agreement or entity-less nominee
+--   B1  nomination is refused for self, and for an unapproved, bank-unverified
+--       or stale-agreement nominee (entity_type is NOT NULL, so none is
+--       entity-less)
 --   B2  a valid nomination is stored as pending (accepted_at NULL)
 --   B3  nominating needs payout.request on the ORGANIZING org; an org admin is refused
 --   B4  acceptance needs payout.request on the NOMINEE; the nominating owner is refused
@@ -54,14 +55,14 @@ BEGIN
   INSERT INTO users (email, first_name, last_name) VALUES ('ben-good@test.local', 'G', 'T') RETURNING id INTO v_good_owner;
   INSERT INTO users (email, first_name, last_name) VALUES ('ben-player@test.local', 'P', 'T') RETURNING id INTO v_player;
 
-  INSERT INTO organizations (name, entity_type, agreement_version, agreement_accepted_at, approval_status)
-    VALUES ('BEN ORG', 'company', current_organizer_agreement_version(), now(), 'approved') RETURNING id INTO v_org;
-  INSERT INTO organizations (name, entity_type, agreement_version, agreement_accepted_at, approval_status)
-    VALUES ('BEN GOOD', 'society', current_organizer_agreement_version(), now(), 'approved') RETURNING id INTO v_good;
-  INSERT INTO organizations (name, entity_type, agreement_version, agreement_accepted_at, approval_status)
-    VALUES ('BEN OTHER', 'society', current_organizer_agreement_version(), now(), 'approved') RETURNING id INTO v_other;
-  INSERT INTO organizations (name, entity_type, agreement_version, agreement_accepted_at, approval_status)
-    VALUES ('BEN BAD', 'society', current_organizer_agreement_version(), now(), 'approved') RETURNING id INTO v_bad;
+  INSERT INTO organizations (name, entity_type, agreement_version, agreement_accepted_at, approval_status, registration_number, reviewed_at)
+    VALUES ('BEN ORG', 'company', current_organizer_agreement_version(), now(), 'approved', 'TEST-REG-1', now()) RETURNING id INTO v_org;
+  INSERT INTO organizations (name, entity_type, agreement_version, agreement_accepted_at, approval_status, registration_number, reviewed_at)
+    VALUES ('BEN GOOD', 'society', current_organizer_agreement_version(), now(), 'approved', 'TEST-REG-1', now()) RETURNING id INTO v_good;
+  INSERT INTO organizations (name, entity_type, agreement_version, agreement_accepted_at, approval_status, registration_number, reviewed_at)
+    VALUES ('BEN OTHER', 'society', current_organizer_agreement_version(), now(), 'approved', 'TEST-REG-1', now()) RETURNING id INTO v_other;
+  INSERT INTO organizations (name, entity_type, agreement_version, agreement_accepted_at, approval_status, registration_number, reviewed_at)
+    VALUES ('BEN BAD', 'society', current_organizer_agreement_version(), now(), 'approved', 'TEST-REG-1', now()) RETURNING id INTO v_bad;
 
   INSERT INTO organization_bank_accounts (organization_id, bank_name, bank_code, account_holder, account_number, status, chip_bank_account_id, verified_at)
     VALUES (v_good,  'Maybank', 'MBBEMYKL', 'Good',  '514000000001', 'verified', 910001, now()),
@@ -76,13 +77,13 @@ BEGIN
   INSERT INTO tournaments (
     organization_id, name, venue_name, venue_state, venue_address,
     start_date, end_date, registration_deadline,
-    format_type, rounds, pairing_system, base_minutes, increment_seconds, entry_fees, max_participants, status
+    format_type, rounds, pairing_system, base_minutes, increment_seconds, entry_fees, max_participants, status, slug, published_at, registration_closed_at
   ) VALUES (
     v_org, 'BEN T', 'Venue', 'Selangor', 'Address',
     current_date + 30, current_date + 31, now() + interval '20 days',
     'classical', 9, 'swiss',
     90, 30,
-    '{"standard": {"amount_cents": 10000}}', 100, 'published'
+    '{"standard": {"amount_cents": 10000}}', 100, 'published', 't-' || gen_random_uuid(), LEAST(now(), (now() + interval '20 days') - interval '1 day'), (now() + interval '20 days')
   ) RETURNING id INTO v_t;
 
   -- ===== B1: ineligible nominees ============================================
@@ -94,15 +95,13 @@ BEGIN
     IF SQLERRM NOT LIKE 'NOMINATION_SELF%' THEN RAISE EXCEPTION 'B1 FAIL (self): %', SQLERRM; END IF;
   END;
 
-  FOREACH v_case IN ARRAY ARRAY['unapproved', 'bank', 'agreement', 'entity'] LOOP
+  FOREACH v_case IN ARRAY ARRAY['unapproved', 'bank', 'agreement'] LOOP
     IF v_case = 'unapproved' THEN
-      UPDATE organizations SET approval_status = 'pending' WHERE id = v_bad;
+      UPDATE organizations SET approval_status = 'pending', reviewed_at = NULL WHERE id = v_bad;
     ELSIF v_case = 'bank' THEN
       UPDATE organization_bank_accounts SET status = 'pending', verified_at = NULL WHERE organization_id = v_bad;
-    ELSIF v_case = 'agreement' THEN
-      UPDATE organizations SET agreement_version = '2020-01-01' WHERE id = v_bad;
     ELSE
-      UPDATE organizations SET entity_type = NULL WHERE id = v_bad;
+      UPDATE organizations SET agreement_version = '2020-01-01' WHERE id = v_bad;
     END IF;
 
     BEGIN
@@ -115,7 +114,7 @@ BEGIN
 
     -- Restore, so each case tests one thing.
     UPDATE organizations
-      SET approval_status = 'approved', entity_type = 'society',
+      SET approval_status = 'approved', reviewed_at = now(), entity_type = 'society',
           agreement_version = current_organizer_agreement_version()
       WHERE id = v_bad;
     UPDATE organization_bank_accounts SET status = 'verified', verified_at = now() WHERE organization_id = v_bad;

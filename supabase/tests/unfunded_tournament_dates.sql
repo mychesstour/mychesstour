@@ -25,7 +25,7 @@ LANGUAGE sql AS $$
   INSERT INTO tournaments (
     organization_id, name, venue_name, venue_state, venue_address, timezone,
     start_date, end_date, registration_deadline,
-    format_type, rounds, pairing_system, base_minutes, increment_seconds, entry_fees, prizes, max_participants, status
+    format_type, rounds, pairing_system, base_minutes, increment_seconds, entry_fees, prizes, max_participants, status, slug, published_at, registration_closed_at
   ) VALUES (
     p_org, p_name, 'Venue', 'Selangor', 'Address', 'Asia/Kuala_Lumpur',
     p_start, p_start + 1, p_start::timestamptz - interval '1 day',
@@ -41,7 +41,7 @@ LANGUAGE sql AS $$
       'special', '[]'::jsonb,
       'distribution', 'platform'
     ),
-    100, p_status
+    100, p_status, CASE WHEN (p_status)::text <> 'draft' THEN 't-' || gen_random_uuid() END, CASE WHEN (p_status)::text <> 'draft' THEN (p_start::timestamptz - interval '1 day') - interval '1 day' END, CASE WHEN (p_status)::text <> 'draft' THEN (p_start::timestamptz - interval '1 day') END
   ) RETURNING id;
 $$;
 
@@ -66,8 +66,8 @@ DECLARE
   v_req_row tournament_cancellation_requests;
 BEGIN
   INSERT INTO users (email, first_name, last_name) VALUES ('utd-user@test.local', 'U', 'T') RETURNING id INTO v_user;
-  INSERT INTO organizations (name, email, entity_type, agreement_version, agreement_accepted_at, approval_status)
-    VALUES ('UTD ORG', 'utd-org@test.local', 'company', current_organizer_agreement_version(), now(), 'approved')
+  INSERT INTO organizations (name, email, entity_type, agreement_version, agreement_accepted_at, approval_status, registration_number, reviewed_at)
+    VALUES ('UTD ORG', 'utd-org@test.local', 'company', current_organizer_agreement_version(), now(), 'approved', 'TEST-REG-1', now())
     RETURNING id INTO v_org;
 
   -- ===== U1: started at the venue, never listed ==============================

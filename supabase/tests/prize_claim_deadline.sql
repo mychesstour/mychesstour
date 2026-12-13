@@ -38,7 +38,7 @@ BEGIN
   INSERT INTO tournaments (
     organization_id, name, venue_name, venue_state, venue_address, timezone,
     start_date, end_date, registration_deadline,
-    format_type, rounds, pairing_system, base_minutes, increment_seconds, entry_fees, prizes, max_participants, status
+    format_type, rounds, pairing_system, base_minutes, increment_seconds, entry_fees, prizes, max_participants, status, slug, published_at, registration_closed_at
   ) VALUES (
     p_org, p_name, 'Venue', 'Selangor', 'Address', 'Asia/Kuala_Lumpur',
     p_start, p_end, p_start::timestamptz - interval '1 day',
@@ -50,7 +50,7 @@ BEGIN
                    {"place": "2nd", "amount_cents": 15000},
                    {"place": "3rd", "amount_cents": 5000}]}],
       "special": [], "distribution": "platform"}',
-    100, 'published'
+    100, 'published', 't-' || gen_random_uuid(), LEAST(now(), (p_start::timestamptz - interval '1 day') - interval '1 day'), (p_start::timestamptz - interval '1 day')
   ) RETURNING id INTO v_t;
 
   INSERT INTO prize_fundings (tournament_id, funder_name, funder_email, amount_cents, chip_purchase_id)
@@ -127,8 +127,8 @@ BEGIN
   )
   SELECT array_agg(id ORDER BY email) INTO v_p FROM ins;
 
-  INSERT INTO organizations (name, email, entity_type, agreement_version, agreement_accepted_at, approval_status)
-    VALUES ('PCD ORG', 'pcd-org@test.local', 'company', current_organizer_agreement_version(), now(), 'approved')
+  INSERT INTO organizations (name, email, entity_type, agreement_version, agreement_accepted_at, approval_status, registration_number, reviewed_at)
+    VALUES ('PCD ORG', 'pcd-org@test.local', 'company', current_organizer_agreement_version(), now(), 'approved', 'TEST-REG-1', now())
     RETURNING id INTO v_org;
 
   v_old    := pg_temp.make_tournament(v_org, 'PCD OLD', '2025-02-27', '2025-02-28');

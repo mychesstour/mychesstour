@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { validateEmail } from "@/services/auth/auth-validation";
 import { validateOrgLinks, type OrgLink } from "../_lib/org-fields";
+import { normalizePhone } from "@/lib/contact/phone";
 import { errorText } from "@/i18n/api-locale";
 
 type OrgEntityType = "company" | "society" | "individual";
@@ -111,6 +112,12 @@ function validateOrgFields(b: Record<string, unknown>): Validated<OrgFields> {
     return invalid(errorText("invalidEmail"));
   }
 
+  let phone: string | null = null;
+  if (typeof b.phone === "string" && b.phone.trim() !== "") {
+    phone = normalizePhone(b.phone);
+    if (!phone) return invalid(errorText("phoneInvalid"));
+  }
+
   // The agreement governs money movement and carries a claw-back obligation, so
   // an application without an explicit acceptance is not an application. An
   // amendment accepts it again: the version may have changed since.
@@ -171,7 +178,7 @@ function validateOrgFields(b: Record<string, unknown>): Validated<OrgFields> {
           ? (b.links as OrgLink[])
           : null,
       email: (b.email as string).trim(),
-      phone: typeof b.phone === "string" ? b.phone.trim() || null : null,
+      phone,
       past_tournament_refs:
         typeof b.past_tournament_refs === "string"
           ? b.past_tournament_refs.trim() || null

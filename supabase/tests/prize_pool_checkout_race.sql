@@ -77,7 +77,7 @@ BEGIN
     -- An upcoming platform-distributed tournament with RM500 of prizes, funded
     -- in full. Raising Open 1st to RM400 would leave it RM100 short.
     SELECT id INTO v_org FROM dblink('race_a', format(
-      $q$INSERT INTO organizations (name, approval_status) VALUES (%L, 'approved') RETURNING id$q$,
+      $q$INSERT INTO organizations (name, approval_status, entity_type, reviewed_at) VALUES (%L, 'approved', 'individual', now()) RETURNING id$q$,
       'CHECKOUT RACE ORG ' || v_tag)
     ) AS r(id uuid);
 
@@ -92,7 +92,7 @@ BEGIN
       $q$INSERT INTO tournaments (
            organization_id, name, venue_name, venue_state, venue_address,
            start_date, end_date, registration_deadline,
-           format_type, rounds, pairing_system, base_minutes, increment_seconds, entry_fees, prizes, max_participants, status
+           format_type, rounds, pairing_system, base_minutes, increment_seconds, entry_fees, prizes, max_participants, status, slug, published_at, registration_closed_at
          ) VALUES (
            %L, 'CHECKOUT RACE T', 'Venue', 'Selangor', 'Address',
            current_date + 20, current_date + 21, (current_date + 19)::timestamptz,
@@ -102,7 +102,7 @@ BEGIN
            '{"categories": [{"name": "Open", "funding": {"source": "sponsor", "funder_name": "Acme"},
               "entries": [{"place": "1st", "amount_cents": 35000}, {"place": "2nd", "amount_cents": 15000}]}],
              "special": [], "distribution": "platform"}',
-           10, 'published'
+           10, 'published', 't-' || gen_random_uuid(), LEAST(now(), ((current_date + 19)::timestamptz) - interval '1 day'), ((current_date + 19)::timestamptz)
          ) RETURNING id$q$, v_org)
     ) AS r(id uuid);
 

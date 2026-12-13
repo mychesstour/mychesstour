@@ -3,8 +3,9 @@
 --   C1  a chargeback on a one-line purchase books the line, lowers the payout
 --       figures by its net, and blocks payouts and early payouts
 --   C2  a redelivered event is a no-op
---   C3  a reversal restores the figures and lifts the block; a redelivery, or
---       a reversal under a new CHIP id, is a no-op
+--   C3  a reversal restores the figures and lifts the block, and leaves the
+--       chargeback line failed with no paid_at (#953); a redelivery, or a
+--       reversal under a new CHIP id, is a no-op
 --   C4  after a payout, the chargeback is a repayable shortfall; closing it as
 --       lost lifts the block, and later revenue nets against the shortfall
 --   C5  on a cart: the amount of one line books that line, the whole cart books
@@ -29,11 +30,11 @@ LANGUAGE sql AS $$
   INSERT INTO tournaments (
     organization_id, name, venue_name, venue_state, venue_address, timezone,
     start_date, end_date, registration_deadline,
-    format_type, rounds, pairing_system, base_minutes, increment_seconds, entry_fees, max_participants, status
+    format_type, rounds, pairing_system, base_minutes, increment_seconds, entry_fees, max_participants, status, slug, published_at, registration_closed_at
   ) VALUES (
     p_org, 'CB T', 'Venue', 'Selangor', 'Address', 'Asia/Kuala_Lumpur',
     current_date - 11, current_date - 10, (current_date - 12)::timestamptz,
-    'classical', NULL, NULL, 90, 0, '{"standard": {"amount_cents": 10000}}', 100, 'published'
+    'classical', NULL, NULL, 90, 0, '{"standard": {"amount_cents": 10000}}', 100, 'published', 't-' || gen_random_uuid(), LEAST(now(), ((current_date - 12)::timestamptz) - interval '1 day'), ((current_date - 12)::timestamptz)
   ) RETURNING id;
 $$;
 
@@ -51,8 +52,8 @@ DECLARE
 BEGIN
   INSERT INTO users (email, first_name, last_name)
     VALUES ('cb-payer-' || p_purchase || '@test.local', 'Payer', p_purchase) RETURNING id INTO v_payer;
-  INSERT INTO checkout_attempts (tournament_id, payer_user_id, total_gross_cents, due_at, chip_purchase_id, status)
-    VALUES (p_t, v_payer, 10000 * p_lines, now() + interval '10 minutes', p_purchase, 'paid') RETURNING id INTO v_attempt;
+  INSERT INTO checkout_attempts (tournament_id, payer_user_id, total_gross_cents, due_at, chip_purchase_id, status, paid_at)
+    VALUES (p_t, v_payer, 10000 * p_lines, now() + interval '10 minutes', p_purchase, 'paid', now()) RETURNING id INTO v_attempt;
   FOR i IN 1..p_lines LOOP
     INSERT INTO users (email, first_name, last_name)
       VALUES ('cb-' || p_purchase || '-' || i || '@test.local', 'Player', p_purchase || '-' || i) RETURNING id INTO v_player;
@@ -110,8 +111,8 @@ DECLARE
   v_count   integer;
 BEGIN
   INSERT INTO users (email, first_name, last_name) VALUES ('cb-admin@test.local', 'A', 'C') RETURNING id INTO v_admin;
-  INSERT INTO organizations (name, email, entity_type, agreement_version, agreement_accepted_at, approval_status)
-    VALUES ('CB ORG', 'cb-org@test.local', 'company', current_organizer_agreement_version(), now(), 'approved')
+  INSERT INTO organizations (name, email, entity_type, agreement_version, agreement_accepted_at, approval_status, registration_number, reviewed_at)
+    VALUES ('CB ORG', 'cb-org@test.local', 'company', current_organizer_agreement_version(), now(), 'approved', 'TEST-REG-1', now())
     RETURNING id INTO v_org;
   INSERT INTO organization_bank_accounts (organization_id, bank_name, bank_code, account_holder, account_number, status, chip_bank_account_id, verified_at)
     VALUES (v_org, 'Maybank', 'MBBEMYKL', 'Org', '514100009161', 'verified', 991601, now());
@@ -165,6 +166,12 @@ BEGIN
   END IF;
   IF pg_temp.net_payout(v_t) <> 18400 OR tournament_payout_block_reason(v_t) IS NOT NULL OR NOT pg_temp.listed(v_t) THEN
     RAISE EXCEPTION 'C3 FAIL: the reversal restores and unblocks';
+  END IF;
+  IF EXISTS (
+    SELECT 1 FROM payments p JOIN chargebacks c ON c.id = p.chargeback_id
+     WHERE c.chip_payment_id = 'cb_c1' AND (p.status <> 'failed' OR p.paid_at IS NOT NULL)
+  ) THEN
+    RAISE EXCEPTION 'C3 FAIL: the reversed chargeback line is not failed with no paid_at';
   END IF;
   IF (record_chargeback_reversal('cb_c1', 'cb_p1')->>'reason') <> 'already_recorded' THEN
     RAISE EXCEPTION 'C3 FAIL: a redelivered reversal is a no-op';
@@ -236,7 +243,7 @@ BEGIN
   INSERT INTO tournaments (
     organization_id, name, venue_name, venue_state, venue_address, timezone,
     start_date, end_date, registration_deadline,
-    format_type, rounds, pairing_system, base_minutes, increment_seconds, entry_fees, prizes, max_participants, status
+    format_type, rounds, pairing_system, base_minutes, increment_seconds, entry_fees, prizes, max_participants, status, slug, published_at, registration_closed_at
   ) VALUES (
     v_org, 'CB POOL', 'Venue', 'Selangor', 'Address', 'Asia/Kuala_Lumpur',
     current_date + 30, current_date + 31, now() + interval '20 days',
@@ -250,7 +257,7 @@ BEGIN
       'special', '[]'::jsonb,
       'distribution', 'platform'
     ),
-    100, 'published'
+    100, 'published', 't-' || gen_random_uuid(), LEAST(now(), (now() + interval '20 days') - interval '1 day'), (now() + interval '20 days')
   ) RETURNING id INTO v_t;
   v_f1 := pg_temp.fund(v_t, 'Acme', 30000, 'cb_f1');
   v_f2 := pg_temp.fund(v_t, 'Beta', 20000, 'cb_f2');

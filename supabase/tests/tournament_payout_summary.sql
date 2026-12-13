@@ -33,7 +33,7 @@ BEGIN
   -- Each tournament is priced at entry RM100 (10000c), commission_rate 8
   -- (borne by the organizer, #851) => a paid registration is gross 10000 /
   -- fee 800 / net 9200.
-  INSERT INTO organizations (name) VALUES ('PAYOUT VIEW ORG') RETURNING id INTO v_org;
+  INSERT INTO organizations (name, entity_type) VALUES ('PAYOUT VIEW ORG', 'individual') RETURNING id INTO v_org;
 
   INSERT INTO users (email, first_name, last_name) VALUES ('payout-a@test.local','A','T') RETURNING id INTO v_user_a;
   INSERT INTO users (email, first_name, last_name) VALUES ('payout-b@test.local','B','T') RETURNING id INTO v_user_b;
@@ -45,37 +45,37 @@ BEGIN
   INSERT INTO tournaments (
     organization_id, name, venue_name, venue_state, venue_address,
     start_date, end_date, registration_deadline,
-    format_type, rounds, pairing_system, base_minutes, increment_seconds, entry_fees, max_participants, status
+    format_type, rounds, pairing_system, base_minutes, increment_seconds, entry_fees, max_participants, status, slug, published_at, registration_closed_at
   ) VALUES
     (v_org, 'PAYOUT T1', 'Venue', 'Selangor', 'Address',
      current_date + 30, current_date + 31, now() + interval '20 days',
      'classical', 9, 'swiss',
      90, 30,
-     '{"standard": {"amount_cents": 10000}}', 100, 'published')
+     '{"standard": {"amount_cents": 10000}}', 100, 'published', 't-' || gen_random_uuid(), LEAST(now(), (now() + interval '20 days') - interval '1 day'), (now() + interval '20 days'))
   RETURNING id INTO v_t1;
 
   INSERT INTO tournaments (
     organization_id, name, venue_name, venue_state, venue_address,
     start_date, end_date, registration_deadline,
-    format_type, rounds, pairing_system, base_minutes, increment_seconds, entry_fees, max_participants, status
+    format_type, rounds, pairing_system, base_minutes, increment_seconds, entry_fees, max_participants, status, slug, published_at, registration_closed_at
   ) VALUES
     (v_org, 'PAYOUT T2', 'Venue', 'Selangor', 'Address',
      current_date + 30, current_date + 31, now() + interval '20 days',
      'classical', 9, 'swiss',
      90, 30,
-     '{"standard": {"amount_cents": 10000}}', 100, 'published')
+     '{"standard": {"amount_cents": 10000}}', 100, 'published', 't-' || gen_random_uuid(), LEAST(now(), (now() + interval '20 days') - interval '1 day'), (now() + interval '20 days'))
   RETURNING id INTO v_t2;
 
   INSERT INTO tournaments (
     organization_id, name, venue_name, venue_state, venue_address,
     start_date, end_date, registration_deadline,
-    format_type, rounds, pairing_system, base_minutes, increment_seconds, entry_fees, max_participants, status
+    format_type, rounds, pairing_system, base_minutes, increment_seconds, entry_fees, max_participants, status, slug, published_at, registration_closed_at
   ) VALUES
     (v_org, 'PAYOUT T3', 'Venue', 'Selangor', 'Address',
      current_date + 30, current_date + 31, now() + interval '20 days',
      'classical', 9, 'swiss',
      90, 30,
-     '{"standard": {"amount_cents": 10000}}', 100, 'published')
+     '{"standard": {"amount_cents": 10000}}', 100, 'published', 't-' || gen_random_uuid(), LEAST(now(), (now() + interval '20 days') - interval '1 day'), (now() + interval '20 days'))
   RETURNING id INTO v_t3;
 
   -- ===== S1: single paid registration; a pending one must be ignored ========
@@ -114,8 +114,8 @@ BEGIN
 
   -- The organizer has already been paid their RM92.
   INSERT INTO payments (type, tournament_id, organization_id,
-    gross_amount_cents, platform_fee_cents, net_amount_cents, status)
-  VALUES ('organizer_payout', v_t2, v_org, 9200, 0, 9200, 'paid');
+    gross_amount_cents, platform_fee_cents, net_amount_cents, status, paid_at)
+  VALUES ('organizer_payout', v_t2, v_org, 9200, 0, 9200, 'paid', now());
 
   SELECT * INTO v_row FROM tournament_payout_summary WHERE tournament_id = v_t2;
   IF v_row.net_revenue_cents <> 9200 THEN
@@ -142,16 +142,16 @@ BEGIN
 
   -- Fully refund one registration (reverses gross/fee/net) ...
   INSERT INTO payments (type, tournament_id, organization_id, user_id,
-    gross_amount_cents, platform_fee_cents, net_amount_cents, status)
-  VALUES ('refund', v_t3, v_org, v_user_e, 10000, 800, 9200, 'paid');
+    gross_amount_cents, platform_fee_cents, net_amount_cents, status, paid_at)
+  VALUES ('refund', v_t3, v_org, v_user_e, 10000, 800, 9200, 'paid', now());
   -- ... a sponsor pays RM20 into the prize pool ...
   INSERT INTO payments (type, tournament_id, organization_id,
-    gross_amount_cents, platform_fee_cents, net_amount_cents, status)
-  VALUES ('prize_funding', v_t3, v_org, 2000, 0, 2000, 'paid');
+    gross_amount_cents, platform_fee_cents, net_amount_cents, status, paid_at)
+  VALUES ('prize_funding', v_t3, v_org, 2000, 0, 2000, 'paid', now());
   -- ... and a RM5 player prize is paid out of it.
   INSERT INTO payments (type, tournament_id, organization_id, user_id,
-    gross_amount_cents, platform_fee_cents, net_amount_cents, status)
-  VALUES ('player_prize', v_t3, v_org, v_user_d, 500, 0, 500, 'paid');
+    gross_amount_cents, platform_fee_cents, net_amount_cents, status, paid_at)
+  VALUES ('player_prize', v_t3, v_org, v_user_d, 500, 0, 500, 'paid', now());
 
   SELECT * INTO v_row FROM tournament_payout_summary WHERE tournament_id = v_t3;
   IF v_row.net_revenue_cents <> 9200 THEN

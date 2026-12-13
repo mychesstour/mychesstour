@@ -44,7 +44,7 @@ BEGIN
   RAISE NOTICE 'C1 PASS — nationality is an upper-case alpha-2 code';
 
   -- ===== C2 ===============================================================
-  INSERT INTO organizations (name) VALUES ('COUNTRY ORG') RETURNING id INTO v_org;
+  INSERT INTO organizations (name, entity_type) VALUES ('COUNTRY ORG', 'individual') RETURNING id INTO v_org;
   INSERT INTO tournaments (
     organization_id, name, venue_name, venue_state, venue_address,
     start_date, end_date, registration_deadline,

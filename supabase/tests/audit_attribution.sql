@@ -53,7 +53,7 @@ BEGIN
   IF v_a = v_auth_a THEN
     RAISE EXCEPTION 'fixture FAIL: users.id equals the auth id, A2 would pass vacuously';
   END IF;
-  INSERT INTO organizations (name) VALUES ('ATTRIBUTION ORG') RETURNING id INTO v_org;
+  INSERT INTO organizations (name, entity_type) VALUES ('ATTRIBUTION ORG', 'individual') RETURNING id INTO v_org;
 
   -- ---- A1: nothing set --------------------------------------------------------
   PERFORM set_config('request.jwt.claims', '', true);

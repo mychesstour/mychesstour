@@ -37,7 +37,7 @@ DECLARE
   v_seats  integer;
   v_failed boolean;
 BEGIN
-  INSERT INTO organizations (name) VALUES ('RESCHEDULE ORG') RETURNING id INTO v_org;
+  INSERT INTO organizations (name, entity_type) VALUES ('RESCHEDULE ORG', 'individual') RETURNING id INTO v_org;
   INSERT INTO users (email, first_name, last_name) VALUES ('rs-admin@test.local','Ad','T') RETURNING id INTO v_admin;
   INSERT INTO users (email, first_name, last_name) VALUES ('rs-a@test.local','Aina','T') RETURNING id INTO v_user_a;
   INSERT INTO users (email, first_name, last_name) VALUES ('rs-b@test.local','Badrul','T') RETURNING id INTO v_user_b;
@@ -47,7 +47,7 @@ BEGIN
   INSERT INTO tournaments (
     organization_id, name, venue_name, venue_state, venue_address,
     start_date, end_date, registration_deadline,
-    format_type, rounds, pairing_system, base_minutes, increment_seconds, entry_fees, max_participants, status
+    format_type, rounds, pairing_system, base_minutes, increment_seconds, entry_fees, max_participants, status, slug, published_at, registration_closed_at
   ) VALUES (
     v_org, 'RESCHEDULE ME', 'Venue', 'Selangor', 'Address',
     current_date + 30, current_date + 31, date_trunc('second', now()) + interval '20 days',
@@ -61,20 +61,20 @@ BEGIN
         jsonb_build_object('type', 'age_based', 'amount_cents', 6000, 'age_max', 12)
       )
     ),
-    100, 'published'
+    100, 'published', 't-' || gen_random_uuid(), now(), (date_trunc('second', now()) + interval '20 days')
   ) RETURNING id INTO v_t;
 
   INSERT INTO tournaments (
     organization_id, name, venue_name, venue_state, venue_address,
     start_date, end_date, registration_deadline,
-    format_type, rounds, pairing_system, base_minutes, increment_seconds, entry_fees, max_participants, status
+    format_type, rounds, pairing_system, base_minutes, increment_seconds, entry_fees, max_participants, status, slug, published_at, registration_closed_at
   ) VALUES (
     v_org, 'RESCHEDULE SOON', 'Venue', 'Selangor', 'Address',
     current_date + 30, current_date + 30, date_trunc('second', now()) + interval '20 days',
     'classical', 9, 'swiss',
     90, 30,
     '{"standard": {"amount_cents": 10000}}',
-    100, 'published'
+    100, 'published', 't-' || gen_random_uuid(), now(), (date_trunc('second', now()) + interval '20 days')
   ) RETURNING id INTO v_soon;
 
   -- A and B paid; C is still mid-checkout.

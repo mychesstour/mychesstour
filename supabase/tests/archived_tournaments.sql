@@ -37,18 +37,21 @@ BEGIN
   RAISE NOTICE 'A1 PASS — archived from 31 venue-days after the end';
 
   -- ===== A2: what the search lists =========================================
-  INSERT INTO organizations (name, approval_status) VALUES ('Penang 100% Chess_Club', 'approved') RETURNING id INTO v_org;
+  INSERT INTO organizations (name, approval_status, entity_type, reviewed_at) VALUES ('Penang 100% Chess_Club', 'approved', 'individual', now()) RETURNING id INTO v_org;
 
   INSERT INTO tournaments (
     organization_id, name, slug, venue_name, venue_state, venue_address,
     start_date, end_date, registration_deadline,
-    format_type, rounds, pairing_system, base_minutes, increment_seconds, entry_fees, max_participants, status
+    format_type, rounds, pairing_system, base_minutes, increment_seconds, entry_fees, max_participants, status,
+    published_at, registration_closed_at
   )
   SELECT v_org, n, lower(replace(n, ' ', '-')), 'Venue', st, 'Address',
          e - 1, e, (e - 2)::timestamp AT TIME ZONE 'Asia/Kuala_Lumpur',
          f::tournament_format_type, 7, 'swiss',
          15, 10,
-         '{"standard": {"amount_cents": 5000}}', 50, s::tournament_status
+         '{"standard": {"amount_cents": 5000}}', 50, s::tournament_status,
+         (e - 3)::timestamp AT TIME ZONE 'Asia/Kuala_Lumpur',
+         (e - 2)::timestamp AT TIME ZONE 'Asia/Kuala_Lumpur'
   FROM (VALUES
     ('ARCH Old Rapid',   v_kl - 400, 'Penang',   'rapid',     'published'),
     ('ARCH Older Blitz', v_kl - 800, 'Selangor', 'blitz',     'published'),

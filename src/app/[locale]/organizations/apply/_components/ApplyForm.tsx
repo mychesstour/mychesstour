@@ -4,6 +4,7 @@ import { useTranslations } from "next-intl";
 import { Link, useRouter } from "@/i18n/navigation";
 import { useEffect, useState } from "react";
 import { createClient } from "@/services/supabase/client";
+import { composePhone, splitPhone } from "@/lib/contact/phone";
 import {
   type NameAvailability,
   useOrgNameAvailability,
@@ -153,7 +154,9 @@ export default function ApplyForm({ amend }: { amend?: AmendApplication }) {
     linkEntriesFrom(amend?.links),
   );
   const [email, setEmail] = useState(amend?.email ?? "");
-  const [phone, setPhone] = useState(amend?.phone ?? "");
+  const initialPhone = splitPhone(amend?.phone ?? null);
+  const [phoneCode, setPhoneCode] = useState(initialPhone.countryCode);
+  const [phoneNumber, setPhoneNumber] = useState(initialPhone.number);
   const [pastTournamentRefs, setPastTournamentRefs] = useState(
     amend?.pastTournamentRefs ?? "",
   );
@@ -359,7 +362,7 @@ export default function ApplyForm({ amend }: { amend?: AmendApplication }) {
         description: description.trim() || null,
         links: filteredLinks.length > 0 ? filteredLinks : null,
         email: email.trim(),
-        phone: phone.trim() || null,
+        phone: composePhone(phoneCode, phoneNumber),
         past_tournament_refs: pastTournamentRefs.trim() || null,
         entity_type: entityType,
         registration_number:
@@ -576,13 +579,29 @@ export default function ApplyForm({ amend }: { amend?: AmendApplication }) {
             <label className="font-lato text-text-secondary text-sm font-medium">
               {t("phone")}
             </label>
-            <input
-              type="tel"
-              value={phone}
-              onChange={(e) => setPhone(e.target.value)}
-              placeholder="+60..."
-              className="border-border bg-bg-raised font-lato text-text-primary placeholder:text-text-disabled focus:border-gold-bright w-full rounded-md border px-3 py-2.5 text-sm transition-colors focus:outline-none"
-            />
+            <div className="flex gap-2">
+              <div className="flex w-24 shrink-0 items-center gap-1">
+                <span className="font-lato text-text-secondary text-sm">+</span>
+                <input
+                  type="tel"
+                  inputMode="numeric"
+                  value={phoneCode}
+                  onChange={(e) => setPhoneCode(e.target.value)}
+                  placeholder="60"
+                  maxLength={4}
+                  aria-label={t("phoneCountryCode")}
+                  className="border-border bg-bg-raised font-lato text-text-primary placeholder:text-text-disabled focus:border-gold-bright w-full rounded-md border px-3 py-2.5 text-sm transition-colors focus:outline-none"
+                />
+              </div>
+              <input
+                type="tel"
+                value={phoneNumber}
+                onChange={(e) => setPhoneNumber(e.target.value)}
+                placeholder="12-345 6789"
+                aria-label={t("phoneNumber")}
+                className="border-border bg-bg-raised font-lato text-text-primary placeholder:text-text-disabled focus:border-gold-bright w-full rounded-md border px-3 py-2.5 text-sm transition-colors focus:outline-none"
+              />
+            </div>
           </div>
         </div>
 

@@ -672,6 +672,22 @@ describe("POST /api/v1/organizations/applications", () => {
       expect(res.status).toBe(201);
     });
 
+    it("normalises the phone number to E.164", async () => {
+      await POST(makePostRequest({ ...VALID_BODY, phone: "+60 12-345 6789" }));
+      expect(mockRpc).toHaveBeenCalledWith(
+        "create_organization_application",
+        expect.objectContaining({ p_phone: "+60123456789" }),
+      );
+    });
+
+    it("returns 400 for a phone number without its country code", async () => {
+      const res = await POST(
+        makePostRequest({ ...VALID_BODY, phone: "012-345 6789" }),
+      );
+      expect(res.status).toBe(400);
+      expect(mockRpc).not.toHaveBeenCalled();
+    });
+
     it("records the agreement version from the server constant", async () => {
       await POST(makePostRequest());
       expect(mockRpc).toHaveBeenCalledWith(

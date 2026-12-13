@@ -137,18 +137,18 @@ BEGIN
   VALUES (v_claiming, v_guardian, 'cali@test.local', md5('cali') || md5('cali-2'), now() + interval '2 days'),
          (v_lapsed,   v_guardian, 'lina@test.local', md5('lina') || md5('lina-2'), now() - interval '1 day');
 
-  INSERT INTO organizations (name) VALUES ('MT18 ORG') RETURNING id INTO v_org;
+  INSERT INTO organizations (name, entity_type) VALUES ('MT18 ORG', 'individual') RETURNING id INTO v_org;
   INSERT INTO tournaments (
     organization_id, name, venue_name, venue_state, venue_address,
     start_date, end_date, registration_deadline,
-    format_type, rounds, pairing_system, base_minutes, increment_seconds, entry_fees, max_participants, status
+    format_type, rounds, pairing_system, base_minutes, increment_seconds, entry_fees, max_participants, status, slug, published_at, registration_closed_at
   ) VALUES (
     v_org, 'MT18 T', 'Venue', 'Selangor', 'Address',
     current_date + 30, current_date + 31, now() + interval '20 days',
     'classical', 9, 'swiss',
     90, 30,
     '{"standard": {"amount_cents": 4000}}',
-    100, 'published'
+    100, 'published', 't-' || gen_random_uuid(), LEAST(now(), (now() + interval '20 days') - interval '1 day'), (now() + interval '20 days')
   ) RETURNING id INTO v_t;
 
   -- ===== A1: the test ========================================================

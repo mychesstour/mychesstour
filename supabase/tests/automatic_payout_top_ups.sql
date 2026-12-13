@@ -53,11 +53,11 @@ BEGIN
   INSERT INTO tournaments (
     organization_id, name, venue_name, venue_state, venue_address, timezone,
     start_date, end_date, registration_deadline,
-    format_type, rounds, pairing_system, base_minutes, increment_seconds, entry_fees, max_participants, status
+    format_type, rounds, pairing_system, base_minutes, increment_seconds, entry_fees, max_participants, status, slug, published_at, registration_closed_at
   ) VALUES (
     p_org, 'TOPUP T', 'Venue', 'Selangor', 'Address', 'Asia/Kuala_Lumpur',
     current_date - 11, current_date - 10, (current_date - 12)::timestamptz,
-    'classical', NULL, NULL, 90, 0, '{"standard": {"amount_cents": 10000}}', 100, 'published'
+    'classical', NULL, NULL, 90, 0, '{"standard": {"amount_cents": 10000}}', 100, 'published', 't-' || gen_random_uuid(), LEAST(now(), ((current_date - 12)::timestamptz) - interval '1 day'), ((current_date - 12)::timestamptz)
   ) RETURNING id INTO v_t;
   PERFORM pg_temp.add_paid_registration(v_t, p_org);
   RETURN v_t;
@@ -94,8 +94,8 @@ DECLARE
   v_count integer;
 BEGIN
   INSERT INTO users (email, first_name, last_name) VALUES ('topup-admin@test.local', 'A', 'T') RETURNING id INTO v_admin;
-  INSERT INTO organizations (name, email, entity_type, agreement_version, agreement_accepted_at, approval_status)
-    VALUES ('TOPUP ORG', 'topup-org@test.local', 'company', current_organizer_agreement_version(), now(), 'approved')
+  INSERT INTO organizations (name, email, entity_type, agreement_version, agreement_accepted_at, approval_status, registration_number, reviewed_at)
+    VALUES ('TOPUP ORG', 'topup-org@test.local', 'company', current_organizer_agreement_version(), now(), 'approved', 'TEST-REG-1', now())
     RETURNING id INTO v_org;
   INSERT INTO organization_bank_accounts (organization_id, bank_name, bank_code, account_holder, account_number, status, chip_bank_account_id, verified_at)
     VALUES (v_org, 'Maybank', 'MBBEMYKL', 'Org', '514100009151', 'verified', 991501, now());

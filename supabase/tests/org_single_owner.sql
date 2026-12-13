@@ -42,7 +42,7 @@ BEGIN
   INSERT INTO users (auth_user_id, email, first_name, last_name)
     VALUES (gen_random_uuid(), 'own-member@test.local', 'Mo', 'Member')
     RETURNING id INTO v_member;
-  INSERT INTO organizations (name) VALUES ('OWNER ORG') RETURNING id INTO v_org;
+  INSERT INTO organizations (name, entity_type) VALUES ('OWNER ORG', 'individual') RETURNING id INTO v_org;
   INSERT INTO organization_memberships (organization_id, user_id, role_id) VALUES
     (v_org, v_owner, v_owner_role),
     (v_org, v_admin, v_admin_role),

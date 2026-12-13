@@ -62,7 +62,7 @@ BEGIN
   BEGIN
     -- ---- committed fixtures: capacity 4, two live holds, nobody paid ---------
     SELECT id INTO v_org FROM dblink('race_a', format(
-      $q$INSERT INTO organizations (name) VALUES (%L) RETURNING id$q$,
+      $q$INSERT INTO organizations (name, entity_type) VALUES (%L, 'individual') RETURNING id$q$,
       'RACE ORG ' || v_tag)
     ) AS r(id uuid);
 
@@ -77,13 +77,13 @@ BEGIN
       $q$INSERT INTO tournaments (
            organization_id, name, venue_name, venue_state, venue_address,
            start_date, end_date, registration_deadline,
-           format_type, rounds, pairing_system, base_minutes, increment_seconds, entry_fees, max_participants, status
+           format_type, rounds, pairing_system, base_minutes, increment_seconds, entry_fees, max_participants, status, slug, published_at, registration_closed_at
          ) VALUES (
            %L, 'RACE T', 'Venue', 'Selangor', 'Address',
            current_date + 30, current_date + 31, now() + interval '20 days',
            'classical', 9, 'swiss',
            90, 30,
-           '{"standard": {"amount_cents": 4000}}', 4, 'published'
+           '{"standard": {"amount_cents": 4000}}', 4, 'published', 't-' || gen_random_uuid(), LEAST(now(), (now() + interval '20 days') - interval '1 day'), (now() + interval '20 days')
          ) RETURNING id$q$, v_org)
     ) AS r(id uuid);
 

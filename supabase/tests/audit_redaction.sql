@@ -134,7 +134,8 @@ BEGIN
 
   -- ---- R4: oku_document_path is redacted too ------------------------------
   UPDATE player_profiles
-    SET oku_document_path = 'users/' || v_user::text || '/oku/secret-card.pdf'
+    SET oku_status = 'pending',
+        oku_document_path = 'users/' || v_user::text || '/oku/secret-card.pdf'
     WHERE user_id = v_user;
 
   SELECT new_data ->> 'oku_document_path' INTO v_got
@@ -148,7 +149,7 @@ BEGIN
   RAISE NOTICE 'R4 PASS — storage path redacted';
 
   -- ---- R5: NULL stays NULL ------------------------------------------------
-  UPDATE player_profiles SET oku_document_path = NULL WHERE user_id = v_user;
+  UPDATE player_profiles SET oku_status = 'none', oku_document_path = NULL WHERE user_id = v_user;
 
   SELECT new_data -> 'oku_document_path' INTO v_json
   FROM audit_logs
@@ -161,7 +162,7 @@ BEGIN
   RAISE NOTICE 'R5 PASS — cleared distinguishable from set';
 
   -- ---- R6: unlisted tables are untouched ----------------------------------
-  INSERT INTO organizations (name) VALUES ('REDACTION ORG') RETURNING id INTO v_org;
+  INSERT INTO organizations (name, entity_type) VALUES ('REDACTION ORG', 'individual') RETURNING id INTO v_org;
   INSERT INTO tournaments (
     organization_id, name, venue_name, venue_state, venue_address,
     start_date, end_date, registration_deadline, format_type, rounds, pairing_system, base_minutes, increment_seconds,

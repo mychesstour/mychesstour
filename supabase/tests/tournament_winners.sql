@@ -34,7 +34,7 @@ BEGIN
   INSERT INTO tournaments (
     organization_id, name, venue_name, venue_state, venue_address,
     start_date, end_date, registration_deadline,
-    format_type, rounds, pairing_system, base_minutes, increment_seconds, entry_fees, prizes, max_participants, status
+    format_type, rounds, pairing_system, base_minutes, increment_seconds, entry_fees, prizes, max_participants, status, slug, published_at, registration_closed_at
   ) VALUES (
     p_org, p_name, 'Venue', 'Selangor', 'Address',
     v_today + p_end_offset - 1, v_today + p_end_offset,
@@ -52,7 +52,7 @@ BEGIN
       'special', jsonb_build_array(jsonb_build_object(
         'name', 'Best Junior', 'amount_cents', 0)),
       'distribution', p_distribution),
-    100, p_status::tournament_status
+    100, p_status::tournament_status, CASE WHEN (p_status::tournament_status)::text <> 'draft' THEN 't-' || gen_random_uuid() END, CASE WHEN (p_status::tournament_status)::text <> 'draft' THEN ((v_today + p_end_offset - 1)::timestamptz - interval '1 day') - interval '1 day' END, CASE WHEN (p_status::tournament_status)::text <> 'draft' THEN ((v_today + p_end_offset - 1)::timestamptz - interval '1 day') END
   ) RETURNING id INTO v_t;
   RETURN v_t;
 END $$;
@@ -137,8 +137,8 @@ BEGIN
   SELECT count(*) INTO v_count FROM ins;
   SELECT array_agg(id ORDER BY email) INTO v_p FROM users WHERE email LIKE 'tw-player-%@test.local';
 
-  INSERT INTO organizations (name, email, entity_type, agreement_version, agreement_accepted_at, approval_status)
-    VALUES ('TW ORG', 'tw-org@test.local', 'company', current_organizer_agreement_version(), now(), 'approved')
+  INSERT INTO organizations (name, email, entity_type, agreement_version, agreement_accepted_at, approval_status, registration_number, reviewed_at)
+    VALUES ('TW ORG', 'tw-org@test.local', 'company', current_organizer_agreement_version(), now(), 'approved', 'TEST-REG-1', now())
     RETURNING id INTO v_org;
   INSERT INTO organization_memberships (organization_id, user_id, role_id)
     VALUES (v_org, v_owner, v_owner_role), (v_org, v_member, v_member_role);

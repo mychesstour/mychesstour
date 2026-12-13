@@ -36,13 +36,13 @@ LANGUAGE sql AS $$
   INSERT INTO tournaments (
     organization_id, name, venue_name, venue_state, venue_address,
     start_date, end_date, registration_deadline,
-    format_type, rounds, pairing_system, base_minutes, increment_seconds, entry_fees, max_participants, status
+    format_type, rounds, pairing_system, base_minutes, increment_seconds, entry_fees, max_participants, status, slug, published_at, registration_closed_at
   ) VALUES (
     p_org, p_name, 'Venue', 'Selangor', 'Address',
     current_date + 30, current_date + 31, now() + interval '20 days',
     'classical', 9, 'swiss',
     90, 30,
-    '{"standard": {"amount_cents": 10000}}', 100, p_status
+    '{"standard": {"amount_cents": 10000}}', 100, p_status, CASE WHEN (p_status)::text <> 'draft' THEN 't-' || gen_random_uuid() END, CASE WHEN (p_status)::text <> 'draft' THEN (now() + interval '20 days') - interval '1 day' END, CASE WHEN (p_status)::text <> 'draft' THEN (now() + interval '20 days') END
   ) RETURNING id;
 $$;
 
@@ -84,7 +84,7 @@ BEGIN
   INSERT INTO users (email, first_name, last_name) VALUES ('commission-player@test.local', 'Player', 'T') RETURNING id INTO v_player;
   SELECT id INTO v_admin_role FROM roles WHERE name = 'platform_admin';
   INSERT INTO user_global_roles (user_id, role_id) VALUES (v_admin, v_admin_role);
-  INSERT INTO organizations (name) VALUES ('COMMISSION SCHEDULE ORG') RETURNING id INTO v_org;
+  INSERT INTO organizations (name, entity_type) VALUES ('COMMISSION SCHEDULE ORG', 'individual') RETURNING id INTO v_org;
 
   -- ===== S1: platform admins only ===========================================
   BEGIN
@@ -238,13 +238,19 @@ BEGIN
     RAISE EXCEPTION 'S9 FAIL: a draft holds a commission_rate of %',
       (SELECT commission_rate FROM tournaments WHERE id = v_t_draft);
   END IF;
-  UPDATE tournaments SET status = 'published' WHERE id = v_t_draft;
+  UPDATE tournaments
+    SET status = 'published', slug = 't-' || gen_random_uuid(), published_at = now(),
+        registration_closed_at = registration_deadline
+    WHERE id = v_t_draft;
   IF (SELECT commission_rate FROM tournaments WHERE id = v_t_draft) IS DISTINCT FROM 7 THEN
     RAISE EXCEPTION 'S9 FAIL: published at % (expected 7)',
       (SELECT commission_rate FROM tournaments WHERE id = v_t_draft);
   END IF;
   v_t_funding := pg_temp.new_tournament(v_org, 'SCHEDULE FUNDING', 'draft');
-  UPDATE tournaments SET status = 'pending_funding' WHERE id = v_t_funding;
+  UPDATE tournaments
+    SET status = 'pending_funding', slug = 't-' || gen_random_uuid(), published_at = now(),
+        registration_closed_at = registration_deadline
+    WHERE id = v_t_funding;
   IF (SELECT commission_rate FROM tournaments WHERE id = v_t_funding) IS DISTINCT FROM 7 THEN
     RAISE EXCEPTION 'S9 FAIL: pending_funding at % (expected 7)',
       (SELECT commission_rate FROM tournaments WHERE id = v_t_funding);
@@ -254,13 +260,19 @@ BEGIN
   -- ===== S10: before vs after a change's effective date =====================
   v_change := schedule_commission_change(9, now() + interval '30 days', v_admin);
   v_t_before := pg_temp.new_tournament(v_org, 'SCHEDULE BEFORE', 'draft');
-  UPDATE tournaments SET status = 'published' WHERE id = v_t_before;
+  UPDATE tournaments
+    SET status = 'published', slug = 't-' || gen_random_uuid(), published_at = now(),
+        registration_closed_at = registration_deadline
+    WHERE id = v_t_before;
   -- now() can't move inside one transaction, so the 30 days pass by bringing
   -- the change's effective date forward to now instead. It was made after the
   -- S6 reductions, so it is the one in effect.
   UPDATE commission_rates SET effective_at = now() WHERE id = v_change.id;
   v_t_after := pg_temp.new_tournament(v_org, 'SCHEDULE AFTER', 'draft');
-  UPDATE tournaments SET status = 'published' WHERE id = v_t_after;
+  UPDATE tournaments
+    SET status = 'published', slug = 't-' || gen_random_uuid(), published_at = now(),
+        registration_closed_at = registration_deadline
+    WHERE id = v_t_after;
   IF (SELECT commission_rate FROM tournaments WHERE id = v_t_before) <> 7
      OR (SELECT commission_rate FROM tournaments WHERE id = v_t_after) <> 9 THEN
     RAISE EXCEPTION 'S10 FAIL: published before % / after % (expected 7 / 9)',
@@ -290,13 +302,13 @@ BEGIN
   INSERT INTO tournaments (
     organization_id, name, venue_name, venue_state, venue_address,
     start_date, end_date, registration_deadline,
-    format_type, rounds, pairing_system, base_minutes, increment_seconds, entry_fees, max_participants, status, commission_rate
+    format_type, rounds, pairing_system, base_minutes, increment_seconds, entry_fees, max_participants, status, commission_rate, slug, published_at, registration_closed_at
   ) VALUES (
     v_org, 'SCHEDULE INSERTED', 'Venue', 'Selangor', 'Address',
     current_date + 30, current_date + 31, now() + interval '20 days',
     'classical', 9, 'swiss',
     90, 30,
-    '{"standard": {"amount_cents": 10000}}', 100, 'published', 0
+    '{"standard": {"amount_cents": 10000}}', 100, 'published', 0, 't-' || gen_random_uuid(), LEAST(now(), (now() + interval '20 days') - interval '1 day'), (now() + interval '20 days')
   ) RETURNING id INTO v_t_inserted;
   IF (SELECT commission_rate FROM tournaments WHERE id = v_t_inserted) <> 9 THEN
     RAISE EXCEPTION 'S12 FAIL: inserted published at % (expected 9)',

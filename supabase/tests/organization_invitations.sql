@@ -81,11 +81,11 @@ BEGIN
   INSERT INTO users (email, first_name, last_name) VALUES ('inv-invitee@test.local', 'I', 'T')  RETURNING id INTO v_invitee;
   INSERT INTO users (email, first_name, last_name) VALUES ('inv-stranger@test.local', 'S', 'T') RETURNING id INTO v_stranger;
 
-  INSERT INTO organizations (name, entity_type, agreement_version, agreement_accepted_at, approval_status)
-    VALUES ('INV ORG', 'society', current_organizer_agreement_version(), now(), 'approved')
+  INSERT INTO organizations (name, entity_type, agreement_version, agreement_accepted_at, approval_status, registration_number, reviewed_at)
+    VALUES ('INV ORG', 'society', current_organizer_agreement_version(), now(), 'approved', 'TEST-REG-1', now())
     RETURNING id INTO v_org;
-  INSERT INTO organizations (name, entity_type, agreement_version, agreement_accepted_at, approval_status)
-    VALUES ('INV PENDING ORG', 'society', current_organizer_agreement_version(), now(), 'pending')
+  INSERT INTO organizations (name, entity_type, agreement_version, agreement_accepted_at, approval_status, registration_number)
+    VALUES ('INV PENDING ORG', 'society', current_organizer_agreement_version(), now(), 'pending', 'TEST-REG-1')
     RETURNING id INTO v_pending_org;
 
   INSERT INTO organization_memberships (organization_id, user_id, role_id) VALUES

@@ -57,8 +57,8 @@ BEGIN
 
   BEGIN
     SELECT id INTO v_org FROM dblink('race_a', format(
-      $q$INSERT INTO organizations (name, email, entity_type, agreement_version, agreement_accepted_at, approval_status)
-         VALUES (%L, %L, 'company', current_organizer_agreement_version(), now(), 'approved') RETURNING id$q$,
+      $q$INSERT INTO organizations (name, email, entity_type, agreement_version, agreement_accepted_at, approval_status, registration_number, reviewed_at)
+         VALUES (%L, %L, 'company', current_organizer_agreement_version(), now(), 'approved', 'TEST-REG-1', now()) RETURNING id$q$,
       'PAYOUT RACE ORG ' || v_tag, 'payout-race-' || v_tag || '@test.local')
     ) AS r(id uuid);
     PERFORM dblink_exec('race_a', format(
@@ -76,11 +76,11 @@ BEGIN
       $q$INSERT INTO tournaments (
            organization_id, name, venue_name, venue_state, venue_address, timezone,
            start_date, end_date, registration_deadline,
-           format_type, rounds, pairing_system, base_minutes, increment_seconds, entry_fees, max_participants, status
+           format_type, rounds, pairing_system, base_minutes, increment_seconds, entry_fees, max_participants, status, slug, published_at, registration_closed_at
          ) VALUES (
            %L, 'PAYOUT RACE T', 'Venue', 'Selangor', 'Address', 'Asia/Kuala_Lumpur',
            current_date - 11, current_date - 10, (current_date - 12)::timestamptz,
-           'classical', NULL, NULL, 90, 0, '{"standard": {"amount_cents": 10000}}', 100, 'published'
+           'classical', NULL, NULL, 90, 0, '{"standard": {"amount_cents": 10000}}', 100, 'published', 't-' || gen_random_uuid(), LEAST(now(), ((current_date - 12)::timestamptz) - interval '1 day'), ((current_date - 12)::timestamptz)
          ) RETURNING id$q$, v_org)
     ) AS r(id uuid);
 
