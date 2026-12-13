@@ -46,17 +46,22 @@ describes it, and the Privacy Policy (the current version's
 `PrivacyMs.tsx`, shown on `/privacy` and in the signup modal) publishes it. A
 change touches all of them, plus a new migration.
 
-| Audited table                                                                                                                                                               | Kept                                               |
-| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------- |
-| `payments`, `refunds`, `payouts`, `prize_awards`, `prize_fundings`, `organization_bank_accounts`, `player_bank_accounts`, `tournaments`, `tournament_cancellation_requests` | Never pruned (7 years)                             |
-| `registrations` that were ever paid, confirmed or forfeited                                                                                                                 | Never pruned (7 years)                             |
-| `registrations` never paid (abandoned, failed or expired checkouts)                                                                                                         | 30 days after the tournament's registration closes |
-| `users`, `player_profiles`, `organizations`, `organization_memberships`, `organization_documents`, `organization_invitations`, `user_global_roles`                          | 1 year                                             |
+| Audited table                                                                                                                                                                                                                                                                | Kept                                               |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------- |
+| `payments`, `refunds`, `payouts`, `prize_awards`, `prize_fundings`, `organization_bank_accounts`, `player_bank_accounts`, `organization_registered_names`, `organization_document_holds`, `tournament_reschedule_choices`, `tournaments`, `tournament_cancellation_requests` | Never pruned (7 years)                             |
+| `registrations` that were ever paid, confirmed or forfeited                                                                                                                                                                                                                  | Never pruned (7 years)                             |
+| `registrations` never paid (abandoned, failed or expired checkouts)                                                                                                                                                                                                          | 30 days after the tournament's registration closes |
+| `users`, `player_profiles`, `organizations`, `organization_memberships`, `organization_documents`, `organization_invitations`, `user_global_roles`                                                                                                                           | 1 year                                             |
 
 - **Never pruned** covers the financial records and the evidence for them: the
   bank account a payout went to, the entry fee and prizes a player paid for,
   and the cancellation behind a refund. The 7-year obligation (Income Tax Act)
-  applies to them. Disposal after 7 years isn't automated; it'll be a separate
+  applies to them. Since #962 that includes the registered names a bank
+  account is matched against, the holds that stop the document purge, and
+  each player's reschedule answer (keep or refund), so switching an answer
+  keeps the earlier one. Names and holds are keyed by `organization_id`,
+  choices by `registration_id`. These rows aren't scoped to the organization,
+  so only platform admins read them: a hold's reason is an internal note. Disposal after 7 years isn't automated; it'll be a separate
   job when the first rows reach that age.
 - A table not in `audit_log_retention()` is never pruned. A newly audited table
   is kept until someone adds it to the policy. Audited today but not in the
