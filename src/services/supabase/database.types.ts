@@ -357,14 +357,14 @@ isOneToOne: false
                   ]
                 },"organization_invitations": {
                   Row: {
-                    "created_at": string,"email": string,"expires_at": string,"id": string,"last_sent_at": string,"invited_by": string | null,"organization_id": string,"responded_at": string | null,"responded_by": string | null,"role_id": number,"role_scope": Database["public"]['Enums']["role_scope"],"status": Database["public"]['Enums']["invitation_status"],"token_hash": string
+                    "created_at": string,"email": string,"expires_at": string,"id": string,"invited_by": string | null,"last_sent_at": string,"organization_id": string,"responded_at": string | null,"responded_by": string | null,"role_id": number,"role_scope": Database["public"]['Enums']["role_scope"],"status": Database["public"]['Enums']["invitation_status"],"token_hash": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"email": string,"expires_at": string,"id"?: string,"last_sent_at"?: string,"invited_by"?: string | null,"organization_id": string,"responded_at"?: string | null,"responded_by"?: string | null,"role_id": number,"role_scope"?: Database["public"]['Enums']["role_scope"],"status"?: Database["public"]['Enums']["invitation_status"],"token_hash": string
+                    "created_at"?: string,"email": string,"expires_at": string,"id"?: string,"invited_by"?: string | null,"last_sent_at"?: string,"organization_id": string,"responded_at"?: string | null,"responded_by"?: string | null,"role_id": number,"role_scope"?: Database["public"]['Enums']["role_scope"],"status"?: Database["public"]['Enums']["invitation_status"],"token_hash": string
                   }
                   Update: {
-                    "created_at"?: string,"email"?: string,"expires_at"?: string,"id"?: string,"last_sent_at"?: string,"invited_by"?: string | null,"organization_id"?: string,"responded_at"?: string | null,"responded_by"?: string | null,"role_id"?: number,"role_scope"?: Database["public"]['Enums']["role_scope"],"status"?: Database["public"]['Enums']["invitation_status"],"token_hash"?: string
+                    "created_at"?: string,"email"?: string,"expires_at"?: string,"id"?: string,"invited_by"?: string | null,"last_sent_at"?: string,"organization_id"?: string,"responded_at"?: string | null,"responded_by"?: string | null,"role_id"?: number,"role_scope"?: Database["public"]['Enums']["role_scope"],"status"?: Database["public"]['Enums']["invitation_status"],"token_hash"?: string
                   }
                   Relationships: [
                     {
@@ -1550,6 +1550,28 @@ isOneToOne: false
 "payout_recipient_problem":
 { Args: { "p_org_id": string }; Returns: string
                            },
+"pending_organization_invitations_for_user":
+{ Args: { "p_user_id": string }; Returns: {
+              "created_at": string,
+"email": string,
+"expires_at": string,
+"id": string,
+"invited_by": string | null,
+"last_sent_at": string,
+"organization_id": string,
+"responded_at": string | null,
+"responded_by": string | null,
+"role_id": number,
+"role_scope": Database["public"]['Enums']["role_scope"],
+"status": Database["public"]['Enums']["invitation_status"],
+"token_hash": string
+            }[]
+                          SetofOptions: {
+        from: "*"
+        to: "organization_invitations"
+        isOneToOne: false
+        isSetofReturn: true
+      } },
 "prize_claim_deadline":
 { Args: { "p_tournament_id": string }; Returns: string
                            },
@@ -1603,14 +1625,6 @@ isOneToOne: false
 "record_out_of_band_refund":
 { Args: { "p_amount_cents": number,"p_chip_purchase_id": string,"p_chip_refund_id": string,"p_payment_method"?: string }; Returns: Json
                            },
-"pending_organization_invitations_for_user":
-{ Args: { "p_user_id": string }; Returns: Database["public"]["Tables"]["organization_invitations"]["Row"][]
-                          SetofOptions: {
-        from: "*"
-        to: "organization_invitations"
-        isOneToOne: false
-        isSetofReturn: true
-      } },
 "record_sensitive_data_consent":
 { Args: { "p_category": Database["public"]['Enums']["sensitive_data_category"],"p_granted": boolean,"p_recorded_by"?: string,"p_user_id": string,"p_version"?: string }; Returns: boolean
                            },
