@@ -11,6 +11,9 @@ const {
   mockFrom,
   mockGetClaims,
   mockFetchFidePlayer,
+  mockUpdate,
+  mockUpdateEq,
+  mockRemove,
 } = vi.hoisted(() => {
   const mockUpsert = vi.fn();
   const mockOr = vi.fn();
@@ -22,8 +25,17 @@ const {
     single: mockSingle,
   }));
   const select = vi.fn(() => ({ eq, neq: mockNeq }));
-  const mockFrom = vi.fn(() => ({ select, upsert: mockUpsert }));
+  const mockUpdateEq = vi.fn();
+  const mockUpdate = vi.fn(() => ({ eq: mockUpdateEq }));
+  const mockFrom = vi.fn(() => ({
+    select,
+    upsert: mockUpsert,
+    update: mockUpdate,
+  }));
   return {
+    mockUpdate,
+    mockUpdateEq,
+    mockRemove: vi.fn(),
     mockUpsert,
     mockNeq,
     mockOr,
@@ -36,7 +48,10 @@ const {
 });
 
 vi.mock("@/services/supabase/admin", () => ({
-  supabaseAdmin: { from: mockFrom },
+  supabaseAdmin: {
+    from: mockFrom,
+    storage: { from: () => ({ remove: mockRemove }) },
+  },
 }));
 vi.mock("@/services/supabase/server", () => ({
   createClient: vi.fn().mockResolvedValue({
@@ -381,5 +396,50 @@ describe("PATCH /api/v1/profile — FIDE and MCF IDs held by another player", ()
     });
     const res = await PATCH(makeReq({ mcf_id: 4242 }));
     expect(res.status).toBe(500);
+  });
+});
+
+describe("PATCH /api/v1/profile — avatar", () => {
+  const OWN = `users/${appIdFor(USER)}/1700000000000.png`;
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockGetClaims.mockResolvedValue({
+      data: { claims: { sub: USER } },
+      error: null,
+    });
+    mockMaybeSingle.mockResolvedValue({ data: null, error: null });
+    mockSingle.mockResolvedValue({
+      data: { avatar_path: `users/${appIdFor(USER)}/old.png` },
+      error: null,
+    });
+    mockUpdateEq.mockResolvedValue({ error: null });
+    mockRemove.mockResolvedValue({ error: null });
+  });
+  afterEach(() => vi.restoreAllMocks());
+
+  it("stores a path in the caller's own folder and removes the old file", async () => {
+    const res = await PATCH(makeReq({ avatar_path: OWN }));
+    expect(res.status).toBe(200);
+    expect(mockUpdate).toHaveBeenCalledWith({ avatar_path: OWN });
+    expect(mockRemove).toHaveBeenCalledWith([
+      `users/${appIdFor(USER)}/old.png`,
+    ]);
+  });
+
+  it("clears the avatar with null", async () => {
+    const res = await PATCH(makeReq({ avatar_path: null }));
+    expect(res.status).toBe(200);
+    expect(mockUpdate).toHaveBeenCalledWith({ avatar_path: null });
+  });
+
+  it.each([
+    `https://project.supabase.co/storage/v1/object/public/avatars/${OWN}`,
+    "users/cccccccc-0000-0000-0000-000000000009/1.png",
+    `users/${appIdFor(USER)}/nested/1.png`,
+  ])("400 for a path outside the caller's folder: %s", async (path) => {
+    const res = await PATCH(makeReq({ avatar_path: path }));
+    expect(res.status).toBe(400);
+    expect(mockUpdate).not.toHaveBeenCalled();
   });
 });

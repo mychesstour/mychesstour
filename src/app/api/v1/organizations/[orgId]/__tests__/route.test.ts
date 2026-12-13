@@ -93,7 +93,7 @@ beforeEach(() => {
   });
   mockPermissionRpc.mockResolvedValue({ data: true, error: null });
   mockRemove.mockResolvedValue({ error: null });
-  setQueries({ data: { id: ORG_ID, avatar_url: null } });
+  setQueries({ data: { id: ORG_ID, avatar_path: null } });
 });
 
 // ---------------------------------------------------------------------------
@@ -189,44 +189,45 @@ describe("PATCH /api/v1/organizations/[orgId]", () => {
   });
 
   describe("avatar", () => {
-    it("400 for a URL outside this organization's avatar folder", async () => {
-      const res = await PATCH(
-        makePatch({ avatar_url: "https://evil.example/logo.png" }),
-        params(),
-      );
-      expect(res.status).toBe(400);
-    });
+    it.each([
+      "https://evil.example/logo.png",
+      `${AVATAR_BASE}/organizations/${ORG_ID}/logo.png`,
+      "organizations/cccccccc-0000-0000-0000-000000000009/logo.png",
+      `organizations/${ORG_ID}/nested/logo.png`,
+    ])(
+      "400 for an avatar_path outside this organization's folder: %s",
+      async (path) => {
+        const res = await PATCH(makePatch({ avatar_path: path }), params());
+        expect(res.status).toBe(400);
+        expect(builder.update).not.toHaveBeenCalled();
+      },
+    );
 
-    it("400 for a URL in ANOTHER organization's avatar folder", async () => {
-      const res = await PATCH(
-        makePatch({
-          avatar_url: `${AVATAR_BASE}/organizations/cccccccc-0000-0000-0000-000000000009/logo.png`,
-        }),
-        params(),
+    it("stores a path in this organization's folder and returns its URL", async () => {
+      const path = `organizations/${ORG_ID}/logo.png`;
+      setQueries(
+        { data: { id: ORG_ID, avatar_path: null } },
+        { data: { id: ORG_ID, name: "Org", avatar_path: path } },
       );
-      expect(res.status).toBe(400);
-    });
-
-    it("accepts a URL in this organization's folder", async () => {
-      const url = `${AVATAR_BASE}/organizations/${ORG_ID}/logo.png`;
-      const res = await PATCH(makePatch({ avatar_url: url }), params());
+      const res = await PATCH(makePatch({ avatar_path: path }), params());
       expect(res.status).toBe(200);
       const written = (builder.update as ReturnType<typeof vi.fn>).mock
         .calls[0][0];
-      expect(written.avatar_url).toBe(url);
+      expect(written.avatar_path).toBe(path);
+      const { data } = await res.json();
+      expect(data.avatar_url).toBe(`${AVATAR_BASE}/${path}`);
+      expect("avatar_path" in data).toBe(false);
     });
 
     it("deletes the replaced object, best-effort", async () => {
       setQueries({
         data: {
           id: ORG_ID,
-          avatar_url: `${AVATAR_BASE}/organizations/${ORG_ID}/old.png`,
+          avatar_path: `organizations/${ORG_ID}/old.png`,
         },
       });
       await PATCH(
-        makePatch({
-          avatar_url: `${AVATAR_BASE}/organizations/${ORG_ID}/new.png`,
-        }),
+        makePatch({ avatar_path: `organizations/${ORG_ID}/new.png` }),
         params(),
       );
       expect(mockRemove).toHaveBeenCalledWith([
@@ -238,7 +239,7 @@ describe("PATCH /api/v1/organizations/[orgId]", () => {
       setQueries({
         data: {
           id: ORG_ID,
-          avatar_url: `${AVATAR_BASE}/organizations/${ORG_ID}/old.png`,
+          avatar_path: `organizations/${ORG_ID}/old.png`,
         },
       });
       await PATCH(makePatch({ name: "Renamed" }), params());
@@ -249,7 +250,7 @@ describe("PATCH /api/v1/organizations/[orgId]", () => {
   describe("update", () => {
     it("200 with the updated organization", async () => {
       setQueries(
-        { data: { id: ORG_ID, avatar_url: null } },
+        { data: { id: ORG_ID, avatar_path: null } },
         { data: { id: ORG_ID, name: "Renamed" } },
       );
       const res = await PATCH(makePatch({ name: "Renamed" }), params());
@@ -259,7 +260,7 @@ describe("PATCH /api/v1/organizations/[orgId]", () => {
 
     it("409 when the new name is already taken", async () => {
       setQueries(
-        { data: { id: ORG_ID, avatar_url: null } },
+        { data: { id: ORG_ID, avatar_path: null } },
         { data: null, error: { code: "23505", message: "duplicate key" } },
       );
       const res = await PATCH(makePatch({ name: "Taken" }), params());
@@ -269,7 +270,7 @@ describe("PATCH /api/v1/organizations/[orgId]", () => {
 
     it("500 on an unexpected update error", async () => {
       setQueries(
-        { data: { id: ORG_ID, avatar_url: null } },
+        { data: { id: ORG_ID, avatar_path: null } },
         { data: null, error: { code: "XX000", message: "boom" } },
       );
       const res = await PATCH(makePatch({ name: "X" }), params());

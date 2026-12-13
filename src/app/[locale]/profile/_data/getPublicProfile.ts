@@ -1,6 +1,7 @@
 import { supabaseAdmin } from "@/services/supabase/admin";
 import type { PublicPlayerProfile } from "@/app/[locale]/profile/types";
 import { fideRatingOf } from "@/lib/fide/rating";
+import { avatarUrl } from "@/lib/storage/avatar";
 
 // Whole-year age from a YYYY-MM-DD date of birth, or null when absent/invalid.
 // Computed server-side so the raw date_of_birth never leaves this module.
@@ -35,7 +36,7 @@ export async function getPublicProfile(
   ] = await Promise.all([
     supabaseAdmin
       .from("users")
-      .select("id, first_name, last_name, avatar_url")
+      .select("id, first_name, last_name, avatar_path")
       .eq("id", userId)
       .maybeSingle(),
     supabaseAdmin
@@ -60,7 +61,7 @@ export async function getPublicProfile(
     id: userData.id,
     first_name: userData.first_name,
     last_name: userData.last_name,
-    avatar_url: userData.avatar_url ?? null,
+    avatar_url: avatarUrl(userData.avatar_path),
     gender: profileData?.gender ?? null,
     nationality: profileData?.nationality ?? null,
     age: computeAge(profileData?.date_of_birth),

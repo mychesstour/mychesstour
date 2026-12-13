@@ -4,6 +4,7 @@ import { supabaseAdmin } from "@/services/supabase/admin";
 import { lookupAppUserId } from "@/services/supabase/identity";
 import { noteAuditActor } from "@/services/supabase/audit-context";
 import type { UserOrganization } from "@/lib/auth/roles";
+import { avatarUrl } from "@/lib/storage/avatar";
 
 export type AuthIdentity = {
   id: string;
@@ -57,7 +58,7 @@ const getUserOrganizations = cache(
   async (userId: string): Promise<UserOrganization[]> => {
     const { data } = await supabaseAdmin
       .from("organization_memberships")
-      .select("organizations!inner(id, name, avatar_url), roles(name)")
+      .select("organizations!inner(id, name, avatar_path), roles(name)")
       .eq("user_id", userId)
       .eq("organizations.approval_status", "approved")
       .is("organizations.deleted_at", null)
@@ -67,7 +68,7 @@ const getUserOrganizations = cache(
     return rows.map((m) => ({
       id: m.organizations.id,
       name: m.organizations.name,
-      avatar_url: m.organizations.avatar_url ?? null,
+      avatar_url: avatarUrl(m.organizations.avatar_path),
       role: m.roles.name as UserOrganization["role"],
     }));
   },
@@ -79,14 +80,14 @@ export const getNavUser = cache(async (): Promise<NavUser | null> => {
   const [{ data }, organizations] = await Promise.all([
     supabaseAdmin
       .from("users")
-      .select("avatar_url")
+      .select("avatar_path")
       .eq("id", claims.id)
       .maybeSingle(),
     getUserOrganizations(claims.id),
   ]);
   return {
     claims,
-    avatarUrl: (data?.avatar_url as string | null) ?? null,
+    avatarUrl: avatarUrl(data?.avatar_path),
     organizations,
   };
 });

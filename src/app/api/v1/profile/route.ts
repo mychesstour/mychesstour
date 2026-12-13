@@ -20,6 +20,11 @@ import {
 } from "@/lib/auth/adult-age";
 import { errorText, withRequestLocale } from "@/i18n/api-locale";
 import { fideRatingOf } from "@/lib/fide/rating";
+import {
+  AVATAR_BUCKET,
+  avatarUrl,
+  isOwnAvatarPath,
+} from "@/lib/storage/avatar";
 
 async function handleGet(): Promise<NextResponse> {
   const claims = await getAuthClaims();
@@ -38,7 +43,7 @@ async function handleGet(): Promise<NextResponse> {
   ] = await Promise.all([
       supabaseAdmin
         .from("users")
-        .select("id, first_name, last_name, email, avatar_url")
+        .select("id, first_name, last_name, email, avatar_path")
         .eq("id", claims.id)
         .single(),
       supabaseAdmin
@@ -72,7 +77,7 @@ async function handleGet(): Promise<NextResponse> {
       email: userData.email,
       first_name: userData.first_name,
       last_name: userData.last_name,
-      avatar_url: userData.avatar_url ?? null,
+      avatar_url: avatarUrl(userData.avatar_path),
       date_of_birth: profileData?.date_of_birth ?? null,
       gender: profileData?.gender ?? null,
       nationality: profileData?.nationality ?? null,
@@ -133,21 +138,16 @@ async function handlePatch(request: NextRequest): Promise<NextResponse> {
 
   const { update, errors } = validateProfileFields(body, existing);
 
-  // avatar_url lives on the users table, not player_profiles. Only accept a URL
-  // that points at this user's own folder in the public avatars bucket, so a
-  // crafted request can't store an arbitrary external URL on the profile.
   let avatarUpdate: { value: string | null } | null = null;
-  if ("avatar_url" in body) {
-    const allowedPrefix = `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/avatars/users/${claims.id}/`;
-    if (body.avatar_url === null) {
+  if ("avatar_path" in body) {
+    if (body.avatar_path === null) {
       avatarUpdate = { value: null };
-    } else if (
-      typeof body.avatar_url === "string" &&
-      body.avatar_url.startsWith(allowedPrefix)
-    ) {
-      avatarUpdate = { value: body.avatar_url };
+    } else if (isOwnAvatarPath(body.avatar_path, "users", claims.id)) {
+      avatarUpdate = { value: body.avatar_path };
     } else {
-      errors.push("avatar_url must be a valid uploaded avatar URL or null");
+      errors.push(
+        "avatar_path must be a file in your own avatars folder, or null",
+      );
     }
   }
 
@@ -250,17 +250,15 @@ async function handlePatch(request: NextRequest): Promise<NextResponse> {
   }
 
   if (avatarUpdate !== null) {
-    // Grab the current avatar so we can delete its storage object after the
-    // record is repointed; only files in this user's own avatars folder.
     const { data: existingUser } = await supabaseAdmin
       .from("users")
-      .select("avatar_url")
+      .select("avatar_path")
       .eq("id", claims.id)
       .single();
 
     const { error } = await supabaseAdmin
       .from("users")
-      .update({ avatar_url: avatarUpdate.value })
+      .update({ avatar_path: avatarUpdate.value })
       .eq("id", claims.id);
 
     if (error) {
@@ -270,18 +268,10 @@ async function handlePatch(request: NextRequest): Promise<NextResponse> {
       );
     }
 
-    const oldUrl = existingUser?.avatar_url as string | null | undefined;
-    const publicPrefix = `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/avatars/`;
-    if (
-      oldUrl &&
-      oldUrl !== avatarUpdate.value &&
-      oldUrl.startsWith(publicPrefix)
-    ) {
-      const oldPath = oldUrl.slice(publicPrefix.length);
-      // Best-effort cleanup: a failed delete leaves an orphaned file but must
-      // not fail the request, since the profile was already updated.
+    const oldPath = existingUser?.avatar_path ?? null;
+    if (oldPath && oldPath !== avatarUpdate.value) {
       const { error: removeError } = await supabaseAdmin.storage
-        .from("avatars")
+        .from(AVATAR_BUCKET)
         .remove([oldPath]);
       if (removeError) {
         console.error(

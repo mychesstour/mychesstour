@@ -37,14 +37,3 @@ export function validateOrgLinks(value: unknown): string | null {
 
   return null;
 }
-
-/**
- * The only avatar URLs an organization may claim: objects in its own folder of
- * the public avatars bucket, which is exactly what the storage policy in
- * 005_bucket_policies.sql lets an org manager write. Without the prefix check a
- * client could point avatar_url at any URL on the internet and have the
- * platform render it as that organization's identity.
- */
-export function orgAvatarPrefix(orgId: string): string {
-  return `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/avatars/organizations/${orgId}/`;
-}

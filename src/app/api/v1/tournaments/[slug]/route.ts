@@ -5,6 +5,7 @@ import { resolveTimeZone } from "@/lib/tournaments/datetime";
 import { internalErrorResponse } from "@/lib/http/internal-error";
 import { errorText, withRequestLocale } from "@/i18n/api-locale";
 import { formatOf, timeControlOf } from "@/lib/tournaments/format";
+import { avatarUrl } from "@/lib/storage/avatar";
 
 async function handleGet(
   _request: NextRequest,
@@ -21,7 +22,7 @@ async function handleGet(
        timezone, start_date, end_date, registration_deadline, registration_closed_at,
        format_type, rounds, pairing_system, base_minutes, increment_seconds, delay_seconds, is_fide_rated, is_mcf_rated, entry_fees, prizes,
        restrictions, max_participants, status, published_at, updated_at,
-       organizations!organization_id(id, name, description, avatar_url, links, email, phone),
+       organizations!organization_id(id, name, description, avatar_path, links, email, phone),
        schedule:tournament_schedule_items(title, starts_at, ends_at, sort_order)`,
     )
     .eq("slug", slug)
@@ -86,7 +87,15 @@ async function handleGet(
     status: t.status,
     published_at: t.published_at,
     updated_at: t.updated_at,
-    organization: org,
+    organization: org && {
+      id: org.id,
+      name: org.name,
+      description: org.description,
+      avatar_url: avatarUrl(org.avatar_path),
+      links: org.links,
+      email: org.email,
+      phone: org.phone,
+    },
   };
 
   return NextResponse.json({ data });

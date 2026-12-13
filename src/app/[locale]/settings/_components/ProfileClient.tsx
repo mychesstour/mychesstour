@@ -14,6 +14,7 @@ import HelpersCard from "./HelpersCard";
 import { broadcastAvatar } from "@/lib/auth/avatar-cache";
 import { useAuthStore } from "@/stores/auth-store";
 import { intlLocale } from "@/i18n/locales";
+import { AVATAR_BUCKET, avatarUrl } from "@/lib/storage/avatar";
 import {
   Dialog,
   DialogContent,
@@ -242,7 +243,7 @@ export default function ProfileClient({ profile }: Props) {
     const supabase = createClient();
 
     try {
-      // Upload the new avatar to storage first; its public URL is what the
+      // Upload the new avatar to storage first; its object path is what the
       // PATCH request persists on the user record.
       if (avatarFile) {
         const {
@@ -263,7 +264,7 @@ export default function ProfileClient({ profile }: Props) {
         // The path is unique per upload, so the bytes are safely immutable and
         // never need revalidating until the URL itself changes.
         const { error: uploadError } = await supabase.storage
-          .from("avatars")
+          .from(AVATAR_BUCKET)
           .upload(path, avatarFile, {
             upsert: true,
             cacheControl: "31536000",
@@ -274,15 +275,12 @@ export default function ProfileClient({ profile }: Props) {
           return;
         }
 
-        const {
-          data: { publicUrl },
-        } = supabase.storage.from("avatars").getPublicUrl(path);
-        nextAvatarUrl = publicUrl;
-        payload.avatar_url = publicUrl;
+        nextAvatarUrl = avatarUrl(path);
+        payload.avatar_path = path;
       } else if (removeAvatar && current.avatar_url) {
         // Clearing the avatar; the server deletes the old storage object.
         nextAvatarUrl = null;
-        payload.avatar_url = null;
+        payload.avatar_path = null;
       }
 
       const res = await fetch("/api/v1/profile", {
@@ -313,7 +311,7 @@ export default function ProfileClient({ profile }: Props) {
       });
 
       // The avatar changed: update the shared store (instant navbar update in
-      // this tab) and broadcast to other tabs. The DB (users.avatar_url) is the
+      // this tab) and broadcast to other tabs. The DB (users.avatar_path) is the
       // source of truth, so there's no JWT to refresh.
       if (nextAvatarUrl !== undefined) {
         useAuthStore.getState().setAvatar(nextAvatarUrl);

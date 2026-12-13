@@ -1041,7 +1041,7 @@
   },
   "src/app/api/v1/organizations/[orgId]/route.ts": {
     "local/no-comments": {
-      "count": 6
+      "count": 3
     }
   },
   "src/app/api/v1/organizations/[orgId]/tournaments/[id]/__tests__/route.get.test.ts": {
@@ -1176,7 +1176,7 @@
   },
   "src/app/api/v1/organizations/_lib/org-fields.ts": {
     "local/no-comments": {
-      "count": 7
+      "count": 6
     }
   },
   "src/app/api/v1/organizations/applications/[id]/__tests__/route.test.ts": {
@@ -1251,7 +1251,7 @@
   },
   "src/app/api/v1/profile/route.ts": {
     "local/no-comments": {
-      "count": 11
+      "count": 4
     }
   },
   "src/app/api/v1/tournaments/[slug]/__tests__/route.test.ts": {

@@ -5,6 +5,7 @@ import { Link, useRouter } from "@/i18n/navigation";
 import { useState } from "react";
 import Image from "next/image";
 import { createClient } from "@/services/supabase/client";
+import { AVATAR_BUCKET } from "@/lib/storage/avatar";
 import BankAccountFields, {
   normalizeAccountNumber,
   useBankAccountProblemText,
@@ -145,7 +146,7 @@ export default function OrgSettingsClient({
         // has_org_permission(..., 'org.manage') on this folder segment.
         const path = `organizations/${organization.id}/${Date.now()}.${ext}`;
         const { error: uploadError } = await supabase.storage
-          .from("avatars")
+          .from(AVATAR_BUCKET)
           .upload(path, avatarFile, {
             upsert: true,
             cacheControl: "31536000",
@@ -156,10 +157,7 @@ export default function OrgSettingsClient({
           return;
         }
 
-        const {
-          data: { publicUrl },
-        } = supabase.storage.from("avatars").getPublicUrl(path);
-        payload.avatar_url = publicUrl;
+        payload.avatar_path = path;
       }
 
       const res = await fetch(`/api/v1/organizations/${organization.id}`, {
@@ -175,8 +173,8 @@ export default function OrgSettingsClient({
         return;
       }
 
-      if (typeof payload.avatar_url === "string") {
-        setAvatarUrl(payload.avatar_url);
+      if (typeof json?.data?.avatar_url === "string") {
+        setAvatarUrl(json.data.avatar_url);
       }
       setAvatarFile(null);
       setProfileSaved(true);
