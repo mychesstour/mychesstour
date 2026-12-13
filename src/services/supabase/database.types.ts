@@ -1220,7 +1220,7 @@ isOneToOne: false
           Views: {
             "tournament_payout_summary": {
                   Row: {
-                    "effective_platform_fee_cents": number | null,"net_collected_cents": number | null,"net_payout_cents": number | null,"net_revenue_cents": number | null,"organization_id": string | null,"prize_pool_balance_cents": number | null,"total_charged_back_cents": number | null,"total_payouts_cents": number | null,"total_prize_charged_back_cents": number | null,"total_prize_funding_cents": number | null,"total_prize_returned_cents": number | null,"total_prizes_cents": number | null,"total_refunded_cents": number | null,"total_registration_cents": number | null,"tournament_id": string
+                    "effective_platform_fee_cents": number | null,"net_collected_cents": number | null,"net_payout_cents": number | null,"net_revenue_cents": number | null,"organization_id": string,"prize_pool_balance_cents": number | null,"total_charged_back_cents": number | null,"total_payouts_cents": number | null,"total_prize_charged_back_cents": number | null,"total_prize_funding_cents": number | null,"total_prize_returned_cents": number | null,"total_prizes_cents": number | null,"total_refunded_cents": number | null,"total_registration_cents": number | null,"tournament_id": string
                   }
                   ComputedFields: never
                   Relationships: [
