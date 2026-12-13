@@ -1,16 +1,18 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { mockRpc, mockFrom, usersResult, mockSend } = vi.hoisted(() => {
+const { mockRpc, mockFrom, builder, usersResult, mockSend } = vi.hoisted(() => {
   const usersResult: { value: { data: unknown; error: unknown } } = {
     value: { data: [], error: null },
   };
   const builder: Record<string, unknown> = {};
-  for (const m of ["select", "in"]) builder[m] = vi.fn(() => builder);
+  for (const m of ["select", "in", "delete", "eq"])
+    builder[m] = vi.fn(() => builder);
   builder.then = (resolve: (v: unknown) => unknown) =>
     Promise.resolve(usersResult.value).then(resolve);
   return {
     mockRpc: vi.fn(),
     mockFrom: vi.fn(() => builder),
+    builder,
     usersResult,
     mockSend: vi.fn(),
   };
@@ -186,6 +188,93 @@ describe("runGuardianshipAgeOuts", () => {
       emailed: 0,
       failed: 1,
     });
+  });
+
+  it("releases the notice of a failed email so the next run sends it again", async () => {
+    usersResult.value = {
+      data: [GUARDIAN, { ...CHILD, contact_email: "sara@test.local" }],
+      error: null,
+    };
+    rpcReturns(
+      [
+        {
+          guardianship_id: "gs-1",
+          guardian_user_id: "g-1",
+          dependent_user_id: "c-1",
+          turns_18_on: "2026-10-01",
+        },
+      ],
+      [
+        {
+          stage: "turned_18",
+          guardianship_id: "gs-2",
+          guardian_user_id: "g-1",
+          dependent_user_id: "c-1",
+          turns_18_on: "2026-11-20",
+          access_ends_on: "2026-12-20",
+        },
+      ],
+    );
+    mockSend.mockImplementation(
+      async (to: string, params: { stage: string }) => {
+        if (to === "sara@test.local" && params.stage === "ended") {
+          throw new Error("resend down");
+        }
+      },
+    );
+
+    expect(await runGuardianshipAgeOuts()).toEqual({
+      ended: 1,
+      notices: 1,
+      emailed: 3,
+      failed: 1,
+    });
+    expect(mockFrom).toHaveBeenCalledWith("guardianship_age_out_notices");
+    expect(builder.delete).toHaveBeenCalledTimes(1);
+    expect(builder.eq).toHaveBeenCalledWith("guardianship_id", "gs-1");
+    expect(builder.eq).toHaveBeenCalledWith("stage", "ended");
+  });
+
+  it("keeps the notices when every email went out", async () => {
+    rpcReturns(
+      [],
+      [
+        {
+          stage: "upcoming",
+          guardianship_id: "gs-2",
+          guardian_user_id: "g-1",
+          dependent_user_id: "c-1",
+          turns_18_on: "2026-12-05",
+          access_ends_on: "2027-01-04",
+        },
+      ],
+    );
+
+    await runGuardianshipAgeOuts();
+
+    expect(builder.delete).not.toHaveBeenCalled();
+  });
+
+  it("releases every notice when the people to email can't be loaded", async () => {
+    usersResult.value = { data: null, error: { message: "down" } };
+    rpcReturns(
+      [],
+      [
+        {
+          stage: "upcoming",
+          guardianship_id: "gs-2",
+          guardian_user_id: "g-1",
+          dependent_user_id: "c-1",
+          turns_18_on: "2026-12-05",
+          access_ends_on: "2027-01-04",
+        },
+      ],
+    );
+
+    expect(await runGuardianshipAgeOuts()).toMatchObject({ failed: 1 });
+    expect(mockSend).not.toHaveBeenCalled();
+    expect(builder.eq).toHaveBeenCalledWith("guardianship_id", "gs-2");
+    expect(builder.eq).toHaveBeenCalledWith("stage", "upcoming");
   });
 
   it("throws when the database refuses, so the cron reports failure", async () => {
