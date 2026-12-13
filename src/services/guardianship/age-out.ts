@@ -39,6 +39,24 @@ export interface AgeOutRunStats {
   failed: number;
 }
 
+async function releaseNotices(rows: AgeOutRow[]): Promise<void> {
+  await Promise.all(
+    rows.map(async (row) => {
+      const { error } = await supabaseAdmin
+        .from("guardianship_age_out_notices")
+        .delete()
+        .eq("guardianship_id", row.guardianship_id)
+        .eq("stage", row.stage);
+      if (error) {
+        console.error(
+          "Guardianship age-outs: failed to release a notice for retry",
+          error.message,
+        );
+      }
+    }),
+  );
+}
+
 export async function runGuardianshipAgeOuts(): Promise<AgeOutRunStats> {
   const ended = await supabaseAdmin.rpc("end_aged_out_minor_guardianships", {
     p_grace_days: AGE_OUT_GRACE_DAYS,
@@ -91,11 +109,12 @@ export async function runGuardianshipAgeOuts(): Promise<AgeOutRunStats> {
       error.message,
     );
     stats.failed = rows.length;
+    await releaseNotices(rows);
     return stats;
   }
   const people = new Map(((data ?? []) as Person[]).map((p) => [p.id, p]));
 
-  const sends: Promise<void>[] = [];
+  const sends: { row: AgeOutRow; send: Promise<void> }[] = [];
   for (const row of rows) {
     const guardian = people.get(row.guardian_user_id);
     const player = people.get(row.dependent_user_id);
@@ -116,8 +135,9 @@ export async function runGuardianshipAgeOuts(): Promise<AgeOutRunStats> {
     };
     const guardianLocale = recipientLocale(guardian?.locale);
     if (guardian?.email) {
-      sends.push(
-        sendGuardianshipAgeOutEmail(
+      sends.push({
+        row,
+        send: sendGuardianshipAgeOutEmail(
           guardian.email,
           {
             ...base(guardianLocale),
@@ -126,14 +146,15 @@ export async function runGuardianshipAgeOuts(): Promise<AgeOutRunStats> {
           },
           guardianLocale,
         ),
-      );
+      });
     }
     if (player?.contact_email) {
       const playerLocale = guardian
         ? guardianLocale
         : recipientLocale(player.locale);
-      sends.push(
-        sendGuardianshipAgeOutEmail(
+      sends.push({
+        row,
+        send: sendGuardianshipAgeOutEmail(
           player.contact_email,
           {
             ...base(playerLocale),
@@ -142,20 +163,23 @@ export async function runGuardianshipAgeOuts(): Promise<AgeOutRunStats> {
           },
           playerLocale,
         ),
-      );
+      });
     }
   }
 
-  const results = await Promise.allSettled(sends);
-  for (const result of results) {
+  const results = await Promise.allSettled(sends.map((s) => s.send));
+  const retry = new Set<AgeOutRow>();
+  results.forEach((result, i) => {
     if (result.status === "fulfilled") stats.emailed++;
     else {
       stats.failed++;
+      retry.add(sends[i].row);
       console.error(
         "Guardianship age-outs: an email failed",
         result.reason instanceof Error ? result.reason.message : result.reason,
       );
     }
-  }
+  });
+  await releaseNotices([...retry]);
   return stats;
 }

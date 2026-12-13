@@ -17,6 +17,10 @@
 --       period is over and records the 'ended' notice; leaves one still in
 --       grace, and one with a pending handover claim; an expired claim
 --       doesn't hold it
+--   R1  a notice whose email failed is sent again (#964): the job deletes its
+--       row, and the next run returns it once more, the ended stage included;
+--       a guardianship revoked by hand while the player was a minor never gets
+--       an ended notice
 --
 -- HOW TO RUN: paste into the Supabase SQL editor AFTER applying the current
 -- migrations. Runs inside a transaction that ROLLBACKs, so it builds throwaway
@@ -83,6 +87,7 @@ DECLARE
   v_over      uuid;  -- turned 18 forty days ago
   v_claiming  uuid;  -- turned 18 forty days ago, pending handover claim
   v_lapsed    uuid;  -- turned 18 forty days ago, expired handover claim
+  v_handoff   uuid;  -- turned 18 forty days ago, revoked by hand at 17
   g_adult18   uuid;
   g_soon      uuid;
   g_grace     uuid;
@@ -110,6 +115,7 @@ BEGIN
   v_over      := pg_temp.dependent('Omar',  pg_temp.dob_turning_18_in(-40));
   v_claiming  := pg_temp.dependent('Cali',  pg_temp.dob_turning_18_in(-40));
   v_lapsed    := pg_temp.dependent('Lina',  pg_temp.dob_turning_18_in(-40));
+  v_handoff   := pg_temp.dependent('Hugo',  pg_temp.dob_turning_18_in(-40));
 
   g_adult18  := pg_temp.guard(v_guardian, v_adult18);
   PERFORM pg_temp.guard(v_guardian, v_seventeen);
@@ -122,6 +128,10 @@ BEGIN
   g_over     := pg_temp.guard(v_guardian, v_over);
   g_claiming := pg_temp.guard(v_guardian, v_claiming);
   g_lapsed   := pg_temp.guard(v_guardian, v_lapsed);
+  PERFORM pg_temp.guard(v_guardian, v_handoff);
+  UPDATE guardianships
+     SET status = 'revoked', created_at = now() - interval '400 days', revoked_at = now() - interval '60 days'
+   WHERE dependent_user_id = v_handoff;
 
   INSERT INTO account_claims (dependent_user_id, guardian_user_id, email, token_hash, expires_at)
   VALUES (v_claiming, v_guardian, 'cali@test.local', md5('cali') || md5('cali-2'), now() + interval '2 days'),
@@ -258,6 +268,30 @@ BEGIN
     RAISE EXCEPTION 'N1 FAIL: a negative notice window gave %', COALESCE(v_err, 'no error');
   END IF;
   RAISE NOTICE 'N1 PASS — each notice goes out once, to active minor guardianships in the window';
+
+  -- ===== R1: a failed email is sent again =====================================
+  DELETE FROM guardianship_age_out_notices
+    WHERE (guardianship_id = g_over AND stage = 'ended')
+       OR (guardianship_id = g_grace AND stage = 'turned_18');
+  SELECT count(*) INTO v_count FROM end_aged_out_minor_guardianships(30);
+  SELECT * INTO v_row FROM end_aged_out_minor_guardianships(30);
+  IF v_row IS NOT NULL THEN
+    RAISE EXCEPTION 'R1 FAIL: a third run returned an ended notice again: %', row_to_json(v_row);
+  END IF;
+  IF v_count <> 1
+     OR NOT EXISTS (SELECT 1 FROM guardianship_age_out_notices WHERE guardianship_id = g_over AND stage = 'ended') THEN
+    RAISE EXCEPTION 'R1 FAIL: the released ended notice came back % times', v_count;
+  END IF;
+  SELECT * INTO v_row FROM claim_guardianship_age_out_notices(30, 30);
+  IF v_row.guardianship_id IS DISTINCT FROM g_grace OR v_row.stage <> 'turned_18' THEN
+    RAISE EXCEPTION 'R1 FAIL: the released turned_18 notice came back as %', row_to_json(v_row);
+  END IF;
+  IF EXISTS (SELECT 1 FROM guardianship_age_out_notices n
+               JOIN guardianships g ON g.id = n.guardianship_id
+              WHERE g.dependent_user_id = v_handoff) THEN
+    RAISE EXCEPTION 'R1 FAIL: a guardianship revoked by hand got an age-out notice';
+  END IF;
+  RAISE NOTICE 'R1 PASS — a released notice is sent again, once';
 
   RAISE NOTICE 'ALL SCENARIOS PASSED';
 END $$;
