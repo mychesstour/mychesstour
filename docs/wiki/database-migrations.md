@@ -122,17 +122,16 @@ To migrate by hand (Actions is down, or the job must be bypassed), run the same 
 
 ### First push (once)
 
-Until its first push, production's database holds only the coming-soon site's `waitlist` table and `waitlist_user_type` enum, created outside the CLI, with no migration history. No migration creates or touches them: the waitlist exists only in production, so the migrations stopped creating it when the schema fixes of #861 were folded into `001`–`007`. `db push` leaves both where they are.
+Until its first push, production's database holds only the coming-soon site's `waitlist` table and `waitlist_user_type` enum, created outside the CLI, with no migration history. No migration creates them: the waitlist exists only in production, so the migrations stopped creating it when the schema fixes of #861 were folded into `001`–`007`. `db push` leaves both in place, apart from the client grants in step 2.
 
 1. Push by hand from the repo root, as above (`--dry-run` first, then without). It applies every migration from `001`.
-2. In the production SQL editor, make sure no client role can read or write the waitlist. The migrations used to do this when they created the table; now that they don't, it depends on how the table was made, so set it explicitly (both statements are safe to repeat):
+2. In the production SQL editor, give the client roles back their INSERT on the waitlist. `004_rls.sql` revokes every client write privilege on every table in `public`, and that includes the INSERT master's coming-soon form relies on (it inserts with the publishable key, #949). RLS and the "Anyone can join the waitlist" INSERT policy are untouched, so this restores the table as #949 left it: clients can add a sign-up and nothing else.
 
    ```sql
-   ALTER TABLE public.waitlist ENABLE ROW LEVEL SECURITY;
-   REVOKE ALL ON public.waitlist FROM anon, authenticated;
+   GRANT INSERT ON public.waitlist TO anon, authenticated;
    ```
 
-The form writes the table with the service role, so it keeps working.
+   Run it straight after the push: the form fails from the push until then.
 
 The first full release afterwards then finds nothing to apply, or only what's newer.
 
