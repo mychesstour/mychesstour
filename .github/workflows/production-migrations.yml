@@ -1,0 +1,55 @@
+name: Production database migrations
+
+# Applies the migrations in supabase/migrations that the production database
+# hasn't run yet (#632), as staging-migrations.yml does for staging. A release
+# reaches master by a merge of its tag, and that merge migrates production, so
+# merge before promoting the release: the production Worker deploys the tag as
+# soon as the release is promoted. See docs/wiki/database-migrations.md.
+#
+# No pull_request trigger: a PR runs the workflow file from its own branch, so
+# it could be edited to leak the database URL. The URL is a secret of the
+# "production" environment, which admits only master and v* tags.
+on:
+  push:
+    branches: ["master"]
+    paths:
+      - "supabase/migrations/**"
+      - ".github/workflows/production-migrations.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Never cancel a migration halfway through.
+concurrency:
+  group: production-database
+  cancel-in-progress: false
+
+jobs:
+  migrate:
+    name: Migrate production
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: production
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up the Supabase CLI
+        uses: supabase/setup-cli@v3
+        with:
+          version: 2.122.1
+
+      # --include-all also applies a migration older than the newest one
+      # applied, as when two PRs merge in the opposite order they were written.
+      - name: Apply pending migrations
+        env:
+          DATABASE_URL: ${{ secrets.PRODUCTION_DATABASE_URL }}
+        run: |
+          if [ -z "$DATABASE_URL" ]; then
+            echo "::error::PRODUCTION_DATABASE_URL is not set on the production environment. See docs/wiki/database-migrations.md."
+            exit 1
+          fi
+          supabase db push --db-url "$DATABASE_URL" --include-all --yes

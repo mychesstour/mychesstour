@@ -1,6 +1,6 @@
 # Database migrations
 
-How schema changes reach staging and production (#631). The Supabase CLI applies every migration a database hasn't run yet: staging automatically on merge, production automatically when a full release is published (#821). Databases are migrated forward, not rebuilt. The exceptions were #696, which flattened the history and reset both databases, and #851, which flattened it again and reset staging ([Resetting a database](#resetting-a-database)).
+How schema changes reach staging and production (#631). The Supabase CLI applies every migration a database hasn't run yet: staging automatically on a merge into `staging`, production automatically on a merge into `master` (#632). Databases are migrated forward, not rebuilt. The exceptions were #696, which flattened the history and reset both databases, and #851, which flattened it again and reset staging ([Resetting a database](#resetting-a-database)).
 
 ## Layout
 
@@ -37,7 +37,7 @@ The migration workflow and the staging Worker deploy start from the same push an
 - Adding a column, table, function or policy: one migration.
 - Removing or renaming something the deployed app uses: add the new thing in one PR, then drop the old one in a later PR once the app no longer uses it.
 
-Production runs the migration first and deploys only if it succeeded ([Production](#production)), but the previous release keeps serving while the migration runs, and a rollback redeploys an older release on the newer schema. The same rule holds there.
+Production is migrated when a release is merged into `master`, before the release is promoted, so the previous release serves on the new schema until then ([Production](#production)), and a rollback redeploys an older release on the newer schema. The same rule holds there.
 
 ## Schema rules
 
@@ -66,6 +66,8 @@ PRs don't trigger it. A PR runs the workflow file from its own branch, so it cou
 
 `--include-all` lets through a migration whose timestamp is older than the newest one applied, which happens when two PRs merge in the opposite order from how they were written.
 
+**Production database migrations** (`.github/workflows/production-migrations.yml`) does the same for production, on a push to `master` ([Production](#production)).
+
 Each migration commits or rolls back on its own. If the second of three fails, the first stays applied, the third is never tried, and the job goes red. Fix it with a new commit: the failed migration was never recorded, so you may still edit it.
 
 ## Setup (admin, once)
@@ -77,7 +79,7 @@ Each migration commits or rolls back on its own. If the second of three fails, t
 
    Don't add it as a repository secret: every workflow run on any branch could read that.
 
-3. For **production**, repeat step 1 in the production project and add the string as the secret `PRODUCTION_DATABASE_URL` of the `production` environment, which admits `master` and tag `v*` ([releases.md](releases.md#setting-it-up-once)).
+3. For **production**, repeat step 1 in the production project and add the string as the secret `PRODUCTION_DATABASE_URL` of the `production` environment, which admits `master` and tag `v*` ([releases.md](releases.md#setting-it-up-once)). Add it only after production's [first push](#first-push-once), so a merge into `master` can't make that push without its follow-up step.
 
 The workflows use that database URL and no Supabase access token, which would reach every project on the account. The CLI version is pinned in the workflows; bump it deliberately.
 
@@ -108,7 +110,14 @@ npx supabase@2.122.1 db stop --no-backup
 
 ## Production
 
-The `migrate-production` job of **Deploy on release** (`.github/workflows/release-deploy.yml`) runs `supabase db push --include-all` against production with the migrations in the release's tag, whenever a full release is published or a pre-release is promoted to one. The production Worker deploy waits for it and is skipped if it fails ([releases.md](releases.md#promoting-to-production)). Pre-releases and rollbacks never migrate production.
+**Production database migrations** (`.github/workflows/production-migrations.yml`, #632) runs `supabase db push --include-all` against production, as staging's workflow does for staging:
+
+- **On a push to `master`** that touches `supabase/migrations/**`: merging a release into `master` ([releases.md](releases.md#promoting-to-production)).
+- **From the Actions tab** (Run workflow, with **Use workflow from** set to `master`).
+
+Releasing never migrates: **Deploy on release** deploys a release's tag to the production Worker when the release is promoted, and doesn't wait for or check the migration. So merge the release into `master`, wait for the migration to succeed, and only then promote the release. If the migration fails, don't promote: production keeps the previous release, and the fix goes into a new release. The failed file was never recorded, so it may still be edited. Merge the release's tag, not `staging`'s head, which may hold migrations newer than the release.
+
+Until `PRODUCTION_DATABASE_URL` is set on the `production` environment, the workflow fails with an error saying so ([Setup](#setup-admin-once)).
 
 To check what a release will apply, before promoting it:
 
@@ -118,7 +127,7 @@ npx supabase@2.122.1 migration list --db-url "$DB_URL"
 npx supabase@2.122.1 db push --db-url "$DB_URL" --include-all --dry-run
 ```
 
-To migrate by hand (Actions is down, or the job must be bypassed), run the same `db push` without `--dry-run`, from a checkout of the release's tag.
+To migrate by hand (Actions is down, or the workflow must be bypassed), run the same `db push` without `--dry-run`, from a checkout of `master` or the release's tag.
 
 ### First push (once)
 
@@ -133,7 +142,9 @@ Until its first push, production's database holds only the coming-soon site's `w
 
    Run it straight after the push: the form fails from the push until then.
 
-The first full release afterwards then finds nothing to apply, or only what's newer.
+3. Add `PRODUCTION_DATABASE_URL` to the `production` environment ([Setup](#setup-admin-once), step 3).
+
+The first merge into `master` afterwards then finds nothing to apply, or only what's newer.
 
 ## Resetting a database
 

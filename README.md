@@ -143,7 +143,7 @@ docs/adr/            Architecture decision records: the why behind non-obvious c
 1. Branch from `staging`, named after the issue (`633-automate-db-tests`), and reference the issue in commit messages (`… (#633)`).
 2. Open a PR into `staging`; it is squash-merged once CI is green.
 3. A pull request gets a Worker Preview of its own. A merge to `staging` deploys the staging Worker and applies any new migrations to the staging database.
-4. To release: publish a pre-release tagged on `staging`, with notes written for users (they are the changelog); that redeploys staging. To ship it, untick **Set as a pre-release**: that migrates production's database and deploys the tag to the production Worker. Then **merge** (not squash) `staging` into `master`, which keeps the released history and deploys nothing. Step by step: [docs/wiki/releases.md](docs/wiki/releases.md).
+4. To release: publish a pre-release tagged on `staging`, with notes written for users (they are the changelog); that redeploys staging. To ship it, first merge the release's tag into `master`, which migrates production's database and deploys nothing. Once that migration succeeds, untick **Set as a pre-release**: that deploys the tag to the production Worker. Step by step: [docs/wiki/releases.md](docs/wiki/releases.md).
 
 ## Scheduled jobs
 
@@ -234,7 +234,7 @@ Until launch the [scheduled jobs](#scheduled-jobs) call staging, using the stagi
 **Cloudflare Workers (production)**
 
 - [ ] The `production` Worker's first deploy, by hand with its secrets file ([releases.md](docs/wiki/releases.md#setting-it-up-once), step 3). It serves `www.mychesstour.com`.
-- [ ] Every `NEXT_PUBLIC_*` value in the `production` GitHub environment, with `NEXT_PUBLIC_SITE_URL=https://www.mychesstour.com` and `NEXT_PUBLIC_ENVIRONMENT=production`, and the secret `PRODUCTION_DATABASE_URL` for the release's migrations. The Worker has its own `CRON_SECRET`.
+- [ ] Every `NEXT_PUBLIC_*` value in the `production` GitHub environment, with `NEXT_PUBLIC_SITE_URL=https://www.mychesstour.com` and `NEXT_PUBLIC_ENVIRONMENT=production`, and the secret `PRODUCTION_DATABASE_URL` for the production migrations, added after the first push below. The Worker has its own `CRON_SECRET`.
 
 **GitHub**
 
@@ -244,13 +244,13 @@ Until launch the [scheduled jobs](#scheduled-jobs) call staging, using the stagi
 
 **Database**
 
-- [ ] The first push, by hand, then give the waitlist its client INSERT back ([database-migrations.md](docs/wiki/database-migrations.md#first-push-once)). After that, every full release migrates production before it deploys.
+- [ ] The first push, by hand, then give the waitlist its client INSERT back ([database-migrations.md](docs/wiki/database-migrations.md#first-push-once)). Then add `PRODUCTION_DATABASE_URL`. After that, merging a release into `master` migrates production.
 - [ ] Grant the admin account `platform_admin` with the SQL above (#127).
 
 **Go live**
 
 - [ ] Turn pre-launch mode off: production's `PRE_LAUNCH` to `""` in `cloudflare.config.ts` ([releases.md](docs/wiki/releases.md#pre-launch-mode)).
-- [ ] Publish a full release (or promote the pre-release), which migrates production and deploys the tag, then **merge** (not squash) `staging` into `master` ([releases.md](docs/wiki/releases.md)).
+- [ ] Merge the release into `master`, which migrates production, then publish a full release (or promote the pre-release), which deploys the tag ([releases.md](docs/wiki/releases.md#promoting-to-production)).
 - [ ] Run each scheduled workflow once from the Actions tab (refunds, payouts, FIDE ratings) and check it succeeds.
 - [ ] Smoke-test with a real small payment, then refund it (#129).
 - [ ] Sentry: repeat step 9.1 against production.
