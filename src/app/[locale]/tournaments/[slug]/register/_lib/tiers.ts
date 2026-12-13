@@ -7,7 +7,7 @@ import {
   resolvePlayerRating,
 } from "@/app/[locale]/tournaments/utils";
 import type { RatingContext } from "@/app/[locale]/tournaments/utils";
-import { nationalityMatches, resolveCountry } from "@/lib/reference/countries";
+import { countryName, nationalityMatches } from "@/lib/reference/countries";
 import type { PlayerProfile } from "../types";
 import type { CompletableField } from "../_components/CompleteProfilePrompt";
 
@@ -72,8 +72,7 @@ export function checkHardEligibility(
     !nationalityMatches(restrictions.nationality, profile.nationality)
   ) {
     const label =
-      resolveCountry(restrictions.nationality)?.name ??
-      restrictions.nationality;
+      countryName(restrictions.nationality);
     return { key: "tournamentNationality", values: { country: label } };
   }
 

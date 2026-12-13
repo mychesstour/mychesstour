@@ -38,6 +38,7 @@ import type { PrizesJson } from "@/lib/tournaments/prize-funding";
 import { withAuditContext } from "@/services/supabase/audit-context";
 import type { Json, TablesUpdate } from "@/services/supabase/database";
 import { errorText, lockMessage, withRequestLocale } from "@/i18n/api-locale";
+import { normalizeRestrictions } from "@/lib/tournaments/restrictions";
 
 /** Live to the organizer: published, or published and waiting for its prize pool. */
 const isOutOfDraft = (status: string) =>
@@ -695,9 +696,19 @@ async function handlePatch(
   }
 
   if ("restrictions" in body) {
-    patch.restrictions = Array.isArray(body.restrictions)
-      ? body.restrictions
-      : null;
+    const normalized = normalizeRestrictions(body.restrictions);
+    if (!normalized.ok) {
+      return NextResponse.json(
+        {
+          error: {
+            code: "VALIDATION_ERROR",
+            message: errorText("invalidNationalityRestriction"),
+          },
+        },
+        { status: 400 },
+      );
+    }
+    patch.restrictions = normalized.restrictions;
   }
 
   if (Object.keys(patch).length === 0) {

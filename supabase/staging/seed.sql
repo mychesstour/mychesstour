@@ -409,7 +409,7 @@ BEGIN
 
     -- Adult organizers: a date of birth, as signup now asks for one.
     UPDATE public.player_profiles
-      SET date_of_birth = date '1975-03-01' + i * 400, nationality = 'Malaysia'
+      SET date_of_birth = date '1975-03-01' + i * 400, nationality = 'MY'
       WHERE user_id = new_user_id;
 
     org_user_ids := array_append(org_user_ids, new_user_id);
@@ -508,7 +508,7 @@ BEGIN
         p_basis            => 'minor',
         p_terms_version    => c_terms_version,
         p_gender           => p_gender::gender,
-        p_nationality      => 'Malaysia'
+        p_nationality      => 'MY'
       );
       new_user_id := (v_dependent ->> 'dependent_id')::uuid;
 
@@ -593,7 +593,7 @@ BEGIN
       p_nat,
       p_dob,
       p_gender::gender,
-      'Malaysia'
+      'MY'
     )
     ON CONFLICT (user_id) DO UPDATE SET
       fide_id         = EXCLUDED.fide_id,
@@ -733,11 +733,11 @@ BEGIN
 
     t_restrictions := CASE pl_restr[idx]
       WHEN 0 THEN NULL                                                                            -- open
-      WHEN 1 THEN '[{"type":"nationality","value":"Malaysia"}]'::jsonb                           -- nationals only
+      WHEN 1 THEN '[{"type":"nationality","value":"MY"}]'::jsonb                                 -- nationals only
       WHEN 2 THEN '[{"type":"age","max":18}]'::jsonb                                             -- under 18
       WHEN 3 THEN '[{"type":"gender","value":"female"}]'::jsonb                                  -- women only
       WHEN 4 THEN '[{"type":"rating","max":1799}]'::jsonb                                        -- under 1800
-      WHEN 5 THEN '[{"type":"nationality","value":"Malaysia"},{"type":"age","max":20}]'::jsonb   -- nationals + under 21
+      WHEN 5 THEN '[{"type":"nationality","value":"MY"},{"type":"age","max":20}]'::jsonb         -- nationals + under 21
     END;
 
     INSERT INTO public.tournaments (

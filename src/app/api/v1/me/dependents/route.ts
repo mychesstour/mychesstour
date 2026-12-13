@@ -23,6 +23,7 @@ import {
   listDependents,
 } from "@/services/guardianship/dependents";
 import { errorText, withRequestLocale } from "@/i18n/api-locale";
+import { normalizeCountryCode } from "@/lib/reference/countries";
 
 function unauthorized(): NextResponse {
   return NextResponse.json(
@@ -128,10 +129,9 @@ function parseCreateBody(
 
   let nationality: string | null = null;
   if (body.nationality !== undefined && body.nationality !== null) {
-    if (typeof body.nationality === "string" && body.nationality.trim()) {
-      nationality = body.nationality.trim();
-    } else {
-      errors.push("nationality must be a non-empty string or null");
+    nationality = normalizeCountryCode(body.nationality);
+    if (!nationality) {
+      errors.push("nationality must be an ISO 3166-1 alpha-2 code or null");
     }
   }
 

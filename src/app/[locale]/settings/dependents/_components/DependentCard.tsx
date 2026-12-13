@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { CountryDropdown } from "@/components/ui/country-dropdown";
+import { countryName } from "@/lib/reference/countries";
 import { formatCalendarDate } from "@/lib/tournaments/datetime";
 import { CONTACT_EMAIL_RE } from "@/lib/guardianship/dependent-options";
 import type { DependentView } from "@/services/guardianship/dependents";
@@ -190,11 +191,14 @@ function EditForm({
             <CountryDropdown
               id={`${idPrefix}-nationality`}
               placeholder={t("selectCountry")}
-              onChange={(c) => setNationality(c.name)}
+              onChange={(c) => setNationality(c.alpha2)}
             />
           </div>
         ) : (
-          <LockedValue label={t("nationality")} value={dependent.nationality} />
+          <LockedValue
+            label={t("nationality")}
+            value={countryName(dependent.nationality) ?? ""}
+          />
         )}
       </div>
 
@@ -431,7 +435,7 @@ export default function DependentCard({
           <Detail label={t("gender")} value={genderLabel(dependent.gender)} />
           <Detail
             label={t("nationality")}
-            value={dependent.nationality ?? ""}
+            value={countryName(dependent.nationality) ?? ""}
           />
           <Detail
             label={t("fideId")}

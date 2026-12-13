@@ -6,7 +6,7 @@ import Image from "next/image";
 import type { PlayerProfile, Gender } from "@/app/[locale]/profile/types";
 import { CountryDropdown } from "@/components/ui/country-dropdown";
 import { SUPPORT_EMAIL } from "@/lib/reference/contact";
-import { nameToAlpha3 } from "@/lib/reference/countries";
+import { countryName } from "@/lib/reference/countries";
 import { createClient } from "@/services/supabase/client";
 import OkuVerificationCard from "./OkuVerificationCard";
 import BankingCard from "./BankingCard";
@@ -555,16 +555,16 @@ export default function ProfileClient({ profile }: Props) {
                 </div>
                 <CountryDropdown
                   placeholder={t("selectCountry")}
-                  defaultValue={nameToAlpha3(form.nationality)}
+                  defaultValue={form.nationality || undefined}
                   onChange={(c) =>
-                    setForm((f) => ({ ...f, nationality: c.name }))
+                    setForm((f) => ({ ...f, nationality: c.alpha2 }))
                   }
                 />
               </div>
             ) : (
               <LockedField
                 label={t("nationality")}
-                value={current.nationality ?? ""}
+                value={countryName(current.nationality) ?? ""}
               />
             )}
           </div>
@@ -696,7 +696,7 @@ export default function ProfileClient({ profile }: Props) {
             />
             <ProfileField
               label={t("nationality")}
-              value={current.nationality ?? ""}
+              value={countryName(current.nationality) ?? ""}
             />
           </SectionCard>
 

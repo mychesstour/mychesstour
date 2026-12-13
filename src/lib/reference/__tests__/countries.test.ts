@@ -1,77 +1,67 @@
 import { describe, expect, it } from "vitest";
-import { nameToAlpha3, resolveCountry } from "../countries";
+import {
+  countryByCode,
+  countryName,
+  nationalityMatches,
+  normalizeCountryCode,
+} from "../countries";
 
-describe("nameToAlpha3", () => {
-  it("returns undefined for null", () => {
-    expect(nameToAlpha3(null)).toBeUndefined();
+describe("countryByCode", () => {
+  it("returns undefined for null, undefined and an empty string", () => {
+    expect(countryByCode(null)).toBeUndefined();
+    expect(countryByCode(undefined)).toBeUndefined();
+    expect(countryByCode("")).toBeUndefined();
   });
 
-  it("returns undefined for undefined", () => {
-    expect(nameToAlpha3(undefined)).toBeUndefined();
+  it("returns the country for an alpha-2 code", () => {
+    const result = countryByCode("MY");
+    expect(result?.name).toBe("Malaysia");
+    expect(result?.alpha3).toBe("MYS");
   });
 
-  it("returns undefined for empty string", () => {
-    expect(nameToAlpha3("")).toBeUndefined();
-  });
-
-  it("resolves a known country name to its alpha-3 code", () => {
-    expect(nameToAlpha3("Malaysia")).toBe("MYS");
-  });
-
-  it("matches case-insensitively", () => {
-    expect(nameToAlpha3("malaysia")).toBe("MYS");
-    expect(nameToAlpha3("MALAYSIA")).toBe("MYS");
-  });
-
-  it("returns undefined for an unknown country name", () => {
-    expect(nameToAlpha3("NotACountry")).toBeUndefined();
+  it("doesn't resolve a name, an alpha-3 code or lower case", () => {
+    expect(countryByCode("Malaysia")).toBeUndefined();
+    expect(countryByCode("MYS")).toBeUndefined();
+    expect(countryByCode("my")).toBeUndefined();
   });
 });
 
-describe("resolveCountry", () => {
-  it("returns undefined for null", () => {
-    expect(resolveCountry(null)).toBeUndefined();
+describe("countryName", () => {
+  it("returns the English name for a code", () => {
+    expect(countryName("SG")).toBe("Singapore");
   });
 
-  it("returns undefined for undefined", () => {
-    expect(resolveCountry(undefined)).toBeUndefined();
+  it("returns null for no code", () => {
+    expect(countryName(null)).toBeNull();
   });
 
-  it("returns undefined for empty string", () => {
-    expect(resolveCountry("")).toBeUndefined();
+  it("falls back to the stored value for an unknown code", () => {
+    expect(countryName("XX")).toBe("XX");
+  });
+});
+
+describe("normalizeCountryCode", () => {
+  it("accepts a known code in any case, trimmed", () => {
+    expect(normalizeCountryCode("MY")).toBe("MY");
+    expect(normalizeCountryCode(" sg ")).toBe("SG");
   });
 
-  it("returns undefined for whitespace-only string", () => {
-    expect(resolveCountry("   ")).toBeUndefined();
+  it("refuses names, alpha-3 codes, unknown codes and non-strings", () => {
+    expect(normalizeCountryCode("Malaysia")).toBeNull();
+    expect(normalizeCountryCode("MYS")).toBeNull();
+    expect(normalizeCountryCode("XX")).toBeNull();
+    expect(normalizeCountryCode(42)).toBeNull();
+    expect(normalizeCountryCode(null)).toBeNull();
+  });
+});
+
+describe("nationalityMatches", () => {
+  it("matches the same code", () => {
+    expect(nationalityMatches("MY", "MY")).toBe(true);
   });
 
-  it("resolves by full country name", () => {
-    const result = resolveCountry("Malaysia");
-    expect(result?.alpha3).toBe("MYS");
-  });
-
-  it("resolves by alpha-2 code", () => {
-    const result = resolveCountry("MY");
-    expect(result?.alpha3).toBe("MYS");
-  });
-
-  it("resolves by alpha-3 code", () => {
-    const result = resolveCountry("MYS");
-    expect(result?.alpha3).toBe("MYS");
-  });
-
-  it("returns a full country object", () => {
-    const result = resolveCountry("MY");
-    expect(result?.name).toBe("Malaysia");
-    expect(result?.alpha2).toBe("MY");
-    expect(result?.alpha3).toBe("MYS");
-  });
-
-  it("returns undefined for an unknown value", () => {
-    expect(resolveCountry("NotACountry")).toBeUndefined();
-  });
-
-  it("is case-sensitive for name matching", () => {
-    expect(resolveCountry("malaysia")).toBeUndefined();
+  it("doesn't match another code or a missing nationality", () => {
+    expect(nationalityMatches("MY", "SG")).toBe(false);
+    expect(nationalityMatches("MY", null)).toBe(false);
   });
 });

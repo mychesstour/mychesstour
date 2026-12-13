@@ -172,7 +172,7 @@ BEGIN
   END IF;
 
   BEGIN
-    UPDATE player_profiles SET nationality = 'Malaysia' WHERE user_id = v_child;
+    UPDATE player_profiles SET nationality = 'MY' WHERE user_id = v_child;
     RAISE EXCEPTION 'A1 FAIL: the client updated a dependent''s profile';
   EXCEPTION WHEN insufficient_privilege THEN NULL;
   END;

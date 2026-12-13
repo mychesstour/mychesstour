@@ -36,7 +36,7 @@ const ROW = {
     player_profiles: {
       date_of_birth: "1980-01-01",
       gender: "female",
-      nationality: "Malaysia",
+      nationality: "MY",
       fide_id: null,
       mcf_id: 7,
       title: null,
@@ -77,7 +77,7 @@ describe("listDependents", () => {
           added_at: "2026-11-24T01:00:00Z",
           date_of_birth: "1980-01-01",
           gender: "female",
-          nationality: "Malaysia",
+          nationality: "MY",
           fide_id: null,
           mcf_id: 7,
           title: null,

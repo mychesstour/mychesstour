@@ -512,6 +512,18 @@ describe("PATCH /api/v1/organizations/[orgId]/tournaments/[id]", () => {
       );
       expect(res.status).toBe(200);
     });
+
+    it("refuses a nationality restriction that isn't a country code", async () => {
+      setUser();
+      const res = await PATCH(
+        makeRequest(ORG_ID, TOUR_ID, {
+          restrictions: [{ type: "nationality", value: "MYS" }],
+        }),
+        { params: Promise.resolve({ orgId: ORG_ID, id: TOUR_ID }) },
+      );
+      expect(res.status).toBe(400);
+      expect((await res.json()).error.code).toBe("VALIDATION_ERROR");
+    });
   });
 
   describe("successful update", () => {

@@ -76,7 +76,7 @@ const samplePlayers: StartingRankPlayer[] = [
     fide_id: 123456,
     fide_rating: 2100,
     national_rating: null,
-    nationality: "Malaysia",
+    nationality: "MY",
     mcf_id: 10001,
     gender: "female",
   },
@@ -88,7 +88,7 @@ const samplePlayers: StartingRankPlayer[] = [
     fide_id: null,
     fide_rating: null,
     national_rating: 1500,
-    nationality: "Singapore",
+    nationality: "SG",
     mcf_id: null,
     gender: "male",
   },
@@ -501,7 +501,7 @@ describe("restrictions section", () => {
   });
 
   it("renders nationality restriction resolved to a country name", () => {
-    const html = render({ restrictions: { nationality: "Malaysia" } });
+    const html = render({ restrictions: { nationality: "MY" } });
     expect(html).toContain("Malaysia");
     expect(html).not.toContain("Open to All");
   });

@@ -12,7 +12,6 @@ import { newRowId } from "../rowId";
 import { RESTRICTION_KINDS } from "../restrictions";
 import { useFormatLabel } from "@/app/[locale]/tournaments/_components/useFormatLabel";
 import { CountryDropdown } from "@/components/ui/country-dropdown";
-import { nameToAlpha3 } from "@/lib/reference/countries";
 import { getTodayInTimeZone } from "@/lib/tournaments/datetime";
 import { timeZoneForRegion } from "@/lib/tournaments/venues";
 
@@ -562,8 +561,8 @@ export default function FormatStep() {
                   {r.kind === "nationality" ? (
                     <CountryDropdown
                       placeholder={t("selectCountry")}
-                      defaultValue={nameToAlpha3(r.value)}
-                      onChange={(c) => updateRestrictionValue(r.id, c.name)}
+                      defaultValue={r.value || undefined}
+                      onChange={(c) => updateRestrictionValue(r.id, c.alpha2)}
                     />
                   ) : r.kind === "gender" ? (
                     <select

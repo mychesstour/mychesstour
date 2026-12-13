@@ -222,6 +222,19 @@ describe("POST /api/v1/organizations/[orgId]/tournaments", () => {
       expect(body.error.message).toMatch(/name/i);
     });
 
+    it("returns 400 for a nationality restriction that isn't a country code", async () => {
+      setUser();
+      const res = await POST(
+        makeRequest(ORG_ID, {
+          ...VALID_BODY,
+          restrictions: [{ type: "nationality", value: "Malaysia" }],
+        }),
+        { params: Promise.resolve({ orgId: ORG_ID }) },
+      );
+      expect(res.status).toBe(400);
+      expect((await res.json()).error.code).toBe("VALIDATION_ERROR");
+    });
+
     it("returns 400 for invalid JSON body", async () => {
       setUser();
       const req = new NextRequest(

@@ -8,7 +8,7 @@ import {
   timeZoneAbbreviation,
   toLocalDateTimeInput,
 } from "@/lib/tournaments/datetime";
-import { resolveCountry } from "@/lib/reference/countries";
+import { countryName } from "@/lib/reference/countries";
 import { internalErrorResponse } from "@/lib/http/internal-error";
 import { NextRequest, NextResponse } from "next/server";
 import { errorText, withRequestLocale } from "@/i18n/api-locale";
@@ -75,7 +75,7 @@ function rosterRows(entries: RosterEntry[], timeZone: string): Row[] {
         e.gender ? GENDER_LABELS[e.gender] : null,
         e.date_of_birth,
         // Stored as the dropdown's country name; older rows may hold a code.
-        resolveCountry(e.nationality)?.name ?? e.nationality,
+        countryName(e.nationality),
         e.is_oku ? "Yes" : "No",
         e.fide_id,
         e.fide_rating,

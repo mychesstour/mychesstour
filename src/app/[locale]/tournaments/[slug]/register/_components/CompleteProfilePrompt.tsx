@@ -185,7 +185,7 @@ export default function CompleteProfilePrompt({
                 ? t("selectNationalityFor", { name: playerName })
                 : t("selectNationality")
             }
-            onChange={(c) => setNationality(c.name)}
+            onChange={(c) => setNationality(c.alpha2)}
           />
         </div>
       )}

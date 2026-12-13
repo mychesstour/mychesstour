@@ -14,6 +14,7 @@ import { SUPPORT_EMAIL } from "@/lib/reference/contact";
 import { supabaseAdmin } from "@/services/supabase/admin";
 import { internalErrorResponse } from "@/lib/http/internal-error";
 import { errorText } from "@/i18n/api-locale";
+import { normalizeCountryCode } from "@/lib/reference/countries";
 
 const VALID_GENDERS = new Set<string>(["male", "female"]);
 
@@ -149,13 +150,11 @@ export function validateProfileFields(
   if ("nationality" in body) {
     if (body.nationality === null) {
       update.nationality = null;
-    } else if (
-      typeof body.nationality === "string" &&
-      body.nationality.trim()
-    ) {
-      update.nationality = body.nationality.trim();
     } else {
-      errors.push("nationality must be a non-empty string or null");
+      const code = normalizeCountryCode(body.nationality);
+      if (code) update.nationality = code;
+      else
+        errors.push("nationality must be an ISO 3166-1 alpha-2 code or null");
     }
     if (
       update.nationality !== undefined &&

@@ -1,5 +1,6 @@
 import { useTranslations } from "next-intl";
 import { FemaleIcon, MaleIcon } from "@/app/components/Icons";
+import { countryByCode, countryName } from "@/lib/reference/countries";
 import type { StartingRankPlayer } from "../types";
 
 interface Props {
@@ -9,113 +10,9 @@ interface Props {
   isAuthenticated: boolean;
 }
 
-// Maps lowercase country names to ISO 3166-1 alpha-2 codes for flag emoji rendering.
-const COUNTRY_NAME_TO_CODE: Record<string, string> = {
-  // Southeast Asia
-  malaysia: "MY",
-  singapore: "SG",
-  indonesia: "ID",
-  thailand: "TH",
-  philippines: "PH",
-  vietnam: "VN",
-  myanmar: "MM",
-  cambodia: "KH",
-  laos: "LA",
-  brunei: "BN",
-  "timor-leste": "TL",
-  "east timor": "TL",
-  // East Asia
-  china: "CN",
-  japan: "JP",
-  "south korea": "KR",
-  korea: "KR",
-  taiwan: "TW",
-  "hong kong": "HK",
-  mongolia: "MN",
-  // South Asia
-  india: "IN",
-  "sri lanka": "LK",
-  bangladesh: "BD",
-  pakistan: "PK",
-  nepal: "NP",
-  // Central Asia / Caucasus
-  iran: "IR",
-  turkey: "TR",
-  azerbaijan: "AZ",
-  uzbekistan: "UZ",
-  kazakhstan: "KZ",
-  armenia: "AM",
-  georgia: "GE",
-  // Europe
-  russia: "RU",
-  ukraine: "UA",
-  germany: "DE",
-  france: "FR",
-  spain: "ES",
-  italy: "IT",
-  netherlands: "NL",
-  poland: "PL",
-  "czech republic": "CZ",
-  czechia: "CZ",
-  hungary: "HU",
-  romania: "RO",
-  serbia: "RS",
-  croatia: "HR",
-  sweden: "SE",
-  norway: "NO",
-  denmark: "DK",
-  finland: "FI",
-  austria: "AT",
-  switzerland: "CH",
-  portugal: "PT",
-  greece: "GR",
-  bulgaria: "BG",
-  slovakia: "SK",
-  "united kingdom": "GB",
-  uk: "GB",
-  england: "GB",
-  scotland: "GB",
-  wales: "GB",
-  ireland: "IE",
-  iceland: "IS",
-  belgium: "BE",
-  latvia: "LV",
-  estonia: "EE",
-  lithuania: "LT",
-  belarus: "BY",
-  slovenia: "SI",
-  "north macedonia": "MK",
-  albania: "AL",
-  montenegro: "ME",
-  // Americas
-  "united states": "US",
-  usa: "US",
-  canada: "CA",
-  brazil: "BR",
-  argentina: "AR",
-  chile: "CL",
-  colombia: "CO",
-  peru: "PE",
-  mexico: "MX",
-  cuba: "CU",
-  // Africa
-  "south africa": "ZA",
-  egypt: "EG",
-  nigeria: "NG",
-  kenya: "KE",
-  morocco: "MA",
-  ghana: "GH",
-  ethiopia: "ET",
-  // Oceania
-  australia: "AU",
-  "new zealand": "NZ",
-};
-
-function nationalityToFlag(nationality: string | null): string | null {
-  if (!nationality) return null;
-  const code = COUNTRY_NAME_TO_CODE[nationality.toLowerCase().trim()];
-  if (!code) return null;
-  return [...code.toUpperCase()]
+function nationalityToFlag(code: string | null): string | null {
+  if (!code || !countryByCode(code)) return null;
+  return [...code]
     .map((c) => String.fromCodePoint(c.charCodeAt(0) - 65 + 0x1f1e6))
     .join("");
 }
@@ -212,6 +109,7 @@ export default function StartingRankTab({
           <tbody>
             {startingRank.map((player) => {
               const flag = nationalityToFlag(player.nationality);
+              const nationality = countryName(player.nationality);
               return (
                 <tr key={player.user_id}>
                   <td>
@@ -222,14 +120,14 @@ export default function StartingRankTab({
                   <td>
                     {flag ? (
                       <span
-                        aria-label={player.nationality ?? undefined}
-                        title={player.nationality ?? undefined}
+                        aria-label={nationality ?? undefined}
+                        title={nationality ?? undefined}
                       >
                         {flag}
                       </span>
-                    ) : player.nationality ? (
+                    ) : nationality ? (
                       <span className="font-lato text-xs text-text-muted">
-                        {player.nationality}
+                        {nationality}
                       </span>
                     ) : (
                       <span className="text-text-disabled">—</span>

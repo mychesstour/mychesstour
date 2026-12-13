@@ -99,7 +99,7 @@ BEGIN
 
   -- ===== D1 ===============================================================
   v_res := create_dependent(v_guardian, '  Kai ', 'Child', v_child_dob,
-                            'parent', 'minor', '2026-11-24', 'male', 'Malaysia');
+                            'parent', 'minor', '2026-11-24', 'male', 'MY');
   v_child   := (v_res->>'dependent_id')::uuid;
   v_child_g := (v_res->>'guardianship_id')::uuid;
   IF (v_res->>'reactivated')::boolean THEN
@@ -114,7 +114,7 @@ BEGIN
   IF v_row.account_type <> 'managed' OR v_row.auth_user_id IS NOT NULL
      OR v_row.email IS NOT NULL OR v_row.contact_email IS NOT NULL
      OR v_row.first_name <> 'Kai' OR v_row.date_of_birth <> v_child_dob
-     OR v_row.gender <> 'male' OR v_row.nationality <> 'Malaysia' THEN
+     OR v_row.gender <> 'male' OR v_row.nationality <> 'MY' THEN
     RAISE EXCEPTION 'D1 FAIL: dependent rows are %', row_to_json(v_row);
   END IF;
 
