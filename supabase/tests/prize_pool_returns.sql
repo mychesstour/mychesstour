@@ -62,7 +62,7 @@ LANGUAGE plpgsql AS $$
 DECLARE
   v_id uuid;
 BEGIN
-  INSERT INTO prize_fundings (tournament_id, funder_name, funder_email, amount_cents, chip_transaction_id)
+  INSERT INTO prize_fundings (tournament_id, funder_name, funder_email, amount_cents, chip_purchase_id)
     VALUES (p_t, p_funder, lower(p_funder) || '@sponsor.test', p_amount, 'ppr_' || gen_random_uuid())
     RETURNING id INTO v_id;
   PERFORM settle_prize_funding(v_id, true, p_amount);
@@ -227,7 +227,7 @@ BEGIN
 
   v_res := claim_prize_return_fire(v_ret.id, interval '15 minutes');
   IF NOT (v_res->>'claimed')::boolean
-     OR v_res->>'chip_purchase_id' IS DISTINCT FROM (SELECT chip_transaction_id FROM prize_fundings WHERE id = v_f1)
+     OR v_res->>'chip_purchase_id' IS DISTINCT FROM (SELECT chip_purchase_id FROM prize_fundings WHERE id = v_f1)
      OR (v_res->>'amount_cents')::integer <> 50000
      OR (v_res->>'purchase_total_cents')::integer <> 50000
      OR (v_res->>'already_refunded_cents')::integer <> 0 THEN
@@ -315,7 +315,7 @@ BEGIN
     RAISE EXCEPTION 'R7 FAIL: the return should record the reference and admin';
   END IF;
   IF (SELECT payment_method FROM payments WHERE id = v_ret.payment_id) <> 'manual'
-     OR (SELECT chip_transaction_id FROM payments WHERE id = v_ret.payment_id) IS NOT NULL THEN
+     OR v_ret.chip_refund_id IS NOT NULL THEN
     RAISE EXCEPTION 'R7 FAIL: the ledger row is a manual one with no CHIP id';
   END IF;
   v_text := pg_temp.error_of(format(
@@ -360,7 +360,7 @@ BEGIN
     RAISE EXCEPTION 'R9 FAIL: a fired return leaves the list';
   END IF;
 
-  UPDATE prize_fundings SET chip_transaction_id = NULL WHERE id = v_f1;
+  UPDATE prize_fundings SET chip_purchase_id = NULL WHERE id = v_f1;
   UPDATE prize_returns SET last_fired_at = NULL WHERE id = v_ret_id;
   IF EXISTS (SELECT 1 FROM list_unfired_prize_returns(interval '0 seconds', 100) WHERE return_id = v_ret_id) THEN
     RAISE EXCEPTION 'R9 FAIL: a return with no CHIP purchase is not listed';

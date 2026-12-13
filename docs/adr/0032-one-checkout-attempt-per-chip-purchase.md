@@ -5,6 +5,9 @@
 - Issue: #506
 - Update (2026-12-13): #958 dropped `registrations.registered_by`.
   `checkout_attempts.payer_user_id` is the only record of who registered whom.
+- Update (2026-12-13): #957 dropped `payments.chip_transaction_id` and
+  `payments.checkout_url`, with `chk_registration_purchase_on_attempt`. No
+  payment type keeps a CHIP id on the ledger: each row's source row holds it.
 
 ## Context
 

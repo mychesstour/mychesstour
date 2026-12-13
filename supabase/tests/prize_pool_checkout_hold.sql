@@ -68,7 +68,7 @@ LANGUAGE plpgsql AS $$
 DECLARE
   v_f uuid;
 BEGIN
-  INSERT INTO prize_fundings (tournament_id, funder_name, funder_email, amount_cents, chip_transaction_id)
+  INSERT INTO prize_fundings (tournament_id, funder_name, funder_email, amount_cents, chip_purchase_id)
     VALUES (p_t, 'Acme', 'acme@sponsor.test', p_cents, 'hold_' || p_t) RETURNING id INTO v_f;
   PERFORM settle_prize_funding(v_f, true, p_cents);
 END $$;

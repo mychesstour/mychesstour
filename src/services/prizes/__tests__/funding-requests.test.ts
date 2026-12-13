@@ -189,7 +189,7 @@ describe("createMissingFundingLinks", () => {
       }),
     );
     expect(calls[2].update).toEqual({
-      chip_transaction_id: "purchase-1",
+      chip_purchase_id: "purchase-1",
       checkout_url: "https://gate.test/p/1",
     });
     expect(calls[2].filters).toMatchObject({ "is:cancelled_at": null, "is:checkout_url": null });
@@ -318,8 +318,8 @@ describe("syncPrizeFundingRequests", () => {
       data: {
         created: ["f-2"],
         cancelled: [
-          { id: "f-1", chip_transaction_id: "purchase-old" },
-          { id: "f-0", chip_transaction_id: null },
+          { id: "f-1", chip_purchase_id: "purchase-old" },
+          { id: "f-0", chip_purchase_id: null },
         ],
         missing_contacts: ["Ministry"],
         released: false,
@@ -372,8 +372,8 @@ describe("syncPrizeFundingRequests", () => {
       data: {
         created: [],
         cancelled: [
-          { id: "f-1", chip_transaction_id: "purchase-1" },
-          { id: "f-2", chip_transaction_id: "purchase-2" },
+          { id: "f-1", chip_purchase_id: "purchase-1" },
+          { id: "f-2", chip_purchase_id: "purchase-2" },
         ],
         missing_contacts: [],
         released: false,

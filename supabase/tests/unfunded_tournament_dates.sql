@@ -47,7 +47,7 @@ $$;
 
 CREATE FUNCTION pg_temp.request(p_t uuid, p_amount integer) RETURNS uuid
 LANGUAGE sql AS $$
-  INSERT INTO prize_fundings (tournament_id, funder_name, funder_email, amount_cents, chip_transaction_id)
+  INSERT INTO prize_fundings (tournament_id, funder_name, funder_email, amount_cents, chip_purchase_id)
     VALUES (p_t, 'Acme', 'acme@sponsor.test', p_amount, 'utd_' || gen_random_uuid())
     RETURNING id;
 $$;

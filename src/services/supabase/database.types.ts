@@ -479,14 +479,14 @@ isOneToOne: false
                   ]
                 },"payments": {
                   Row: {
-                    "chargeback_id": string | null,"checkout_attempt_id": string | null,"checkout_url": string | null,"chip_transaction_id": string | null,"created_at": string,"currency": string,"fee_tier": string | null,"gross_amount_cents": number,"id": string,"net_amount_cents": number,"organization_id": string | null,"paid_at": string | null,"payment_method": string | null,"platform_fee_cents": number,"registration_id": string | null,"status": Database["public"]['Enums']["payment_status"],"tournament_id": string,"type": Database["public"]['Enums']["payment_type"],"user_id": string | null
+                    "chargeback_id": string | null,"checkout_attempt_id": string | null,"created_at": string,"currency": string,"fee_tier": string | null,"gross_amount_cents": number,"id": string,"net_amount_cents": number,"organization_id": string | null,"paid_at": string | null,"payment_method": string | null,"platform_fee_cents": number,"registration_id": string | null,"status": Database["public"]['Enums']["payment_status"],"tournament_id": string,"type": Database["public"]['Enums']["payment_type"],"user_id": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "chargeback_id"?: string | null,"checkout_attempt_id"?: string | null,"checkout_url"?: string | null,"chip_transaction_id"?: string | null,"created_at"?: string,"currency"?: string,"fee_tier"?: string | null,"gross_amount_cents": number,"id"?: string,"net_amount_cents": number,"organization_id"?: string | null,"paid_at"?: string | null,"payment_method"?: string | null,"platform_fee_cents"?: number,"registration_id"?: string | null,"status"?: Database["public"]['Enums']["payment_status"],"tournament_id": string,"type": Database["public"]['Enums']["payment_type"],"user_id"?: string | null
+                    "chargeback_id"?: string | null,"checkout_attempt_id"?: string | null,"created_at"?: string,"currency"?: string,"fee_tier"?: string | null,"gross_amount_cents": number,"id"?: string,"net_amount_cents": number,"organization_id"?: string | null,"paid_at"?: string | null,"payment_method"?: string | null,"platform_fee_cents"?: number,"registration_id"?: string | null,"status"?: Database["public"]['Enums']["payment_status"],"tournament_id": string,"type": Database["public"]['Enums']["payment_type"],"user_id"?: string | null
                   }
                   Update: {
-                    "chargeback_id"?: string | null,"checkout_attempt_id"?: string | null,"checkout_url"?: string | null,"chip_transaction_id"?: string | null,"created_at"?: string,"currency"?: string,"fee_tier"?: string | null,"gross_amount_cents"?: number,"id"?: string,"net_amount_cents"?: number,"organization_id"?: string | null,"paid_at"?: string | null,"payment_method"?: string | null,"platform_fee_cents"?: number,"registration_id"?: string | null,"status"?: Database["public"]['Enums']["payment_status"],"tournament_id"?: string,"type"?: Database["public"]['Enums']["payment_type"],"user_id"?: string | null
+                    "chargeback_id"?: string | null,"checkout_attempt_id"?: string | null,"created_at"?: string,"currency"?: string,"fee_tier"?: string | null,"gross_amount_cents"?: number,"id"?: string,"net_amount_cents"?: number,"organization_id"?: string | null,"paid_at"?: string | null,"payment_method"?: string | null,"platform_fee_cents"?: number,"registration_id"?: string | null,"status"?: Database["public"]['Enums']["payment_status"],"tournament_id"?: string,"type"?: Database["public"]['Enums']["payment_type"],"user_id"?: string | null
                   }
                   Relationships: [
                     {
@@ -751,14 +751,14 @@ isOneToOne: false
                   ]
                 },"prize_fundings": {
                   Row: {
-                    "amount_cents": number,"cancelled_at": string | null,"checkout_url": string | null,"chip_transaction_id": string | null,"created_at": string,"created_by": string | null,"funder_email": string,"funder_name": string,"id": string,"paid_at": string | null,"payment_id": string | null,"payment_method": string | null,"status": Database["public"]['Enums']["payment_status"],"tournament_id": string,"updated_at": string
+                    "amount_cents": number,"cancelled_at": string | null,"checkout_url": string | null,"chip_purchase_id": string | null,"created_at": string,"created_by": string | null,"funder_email": string,"funder_name": string,"id": string,"paid_at": string | null,"payment_id": string | null,"payment_method": string | null,"status": Database["public"]['Enums']["payment_status"],"tournament_id": string,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "amount_cents": number,"cancelled_at"?: string | null,"checkout_url"?: string | null,"chip_transaction_id"?: string | null,"created_at"?: string,"created_by"?: string | null,"funder_email": string,"funder_name": string,"id"?: string,"paid_at"?: string | null,"payment_id"?: string | null,"payment_method"?: string | null,"status"?: Database["public"]['Enums']["payment_status"],"tournament_id": string,"updated_at"?: string
+                    "amount_cents": number,"cancelled_at"?: string | null,"checkout_url"?: string | null,"chip_purchase_id"?: string | null,"created_at"?: string,"created_by"?: string | null,"funder_email": string,"funder_name": string,"id"?: string,"paid_at"?: string | null,"payment_id"?: string | null,"payment_method"?: string | null,"status"?: Database["public"]['Enums']["payment_status"],"tournament_id": string,"updated_at"?: string
                   }
                   Update: {
-                    "amount_cents"?: number,"cancelled_at"?: string | null,"checkout_url"?: string | null,"chip_transaction_id"?: string | null,"created_at"?: string,"created_by"?: string | null,"funder_email"?: string,"funder_name"?: string,"id"?: string,"paid_at"?: string | null,"payment_id"?: string | null,"payment_method"?: string | null,"status"?: Database["public"]['Enums']["payment_status"],"tournament_id"?: string,"updated_at"?: string
+                    "amount_cents"?: number,"cancelled_at"?: string | null,"checkout_url"?: string | null,"chip_purchase_id"?: string | null,"created_at"?: string,"created_by"?: string | null,"funder_email"?: string,"funder_name"?: string,"id"?: string,"paid_at"?: string | null,"payment_id"?: string | null,"payment_method"?: string | null,"status"?: Database["public"]['Enums']["payment_status"],"tournament_id"?: string,"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -821,17 +821,23 @@ isOneToOne: false
                   ]
                 },"refunds": {
                   Row: {
-                    "chip_refund_id": string | null,"failed_at": string | null,"id": string,"last_fired_at": string | null,"processed_at": string | null,"reason": string,"refund_amount_cents": number,"registration_id": string,"requested_at": string,"requested_by": string | null,"reviewed_at": string | null,"reviewed_by": string | null,"status": Database["public"]['Enums']["refund_status"]
+                    "chip_refund_id": string | null,"failed_at": string | null,"id": string,"last_fired_at": string | null,"payment_id": string | null,"processed_at": string | null,"reason": string,"refund_amount_cents": number,"registration_id": string,"requested_at": string,"requested_by": string | null,"reviewed_at": string | null,"reviewed_by": string | null,"status": Database["public"]['Enums']["refund_status"]
                   }
                   ComputedFields: never
                   Insert: {
-                    "chip_refund_id"?: string | null,"failed_at"?: string | null,"id"?: string,"last_fired_at"?: string | null,"processed_at"?: string | null,"reason": string,"refund_amount_cents": number,"registration_id": string,"requested_at"?: string,"requested_by"?: string | null,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"status"?: Database["public"]['Enums']["refund_status"]
+                    "chip_refund_id"?: string | null,"failed_at"?: string | null,"id"?: string,"last_fired_at"?: string | null,"payment_id"?: string | null,"processed_at"?: string | null,"reason": string,"refund_amount_cents": number,"registration_id": string,"requested_at"?: string,"requested_by"?: string | null,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"status"?: Database["public"]['Enums']["refund_status"]
                   }
                   Update: {
-                    "chip_refund_id"?: string | null,"failed_at"?: string | null,"id"?: string,"last_fired_at"?: string | null,"processed_at"?: string | null,"reason"?: string,"refund_amount_cents"?: number,"registration_id"?: string,"requested_at"?: string,"requested_by"?: string | null,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"status"?: Database["public"]['Enums']["refund_status"]
+                    "chip_refund_id"?: string | null,"failed_at"?: string | null,"id"?: string,"last_fired_at"?: string | null,"payment_id"?: string | null,"processed_at"?: string | null,"reason"?: string,"refund_amount_cents"?: number,"registration_id"?: string,"requested_at"?: string,"requested_by"?: string | null,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"status"?: Database["public"]['Enums']["refund_status"]
                   }
                   Relationships: [
                     {
+      foreignKeyName: "refunds_payment_id_fkey"
+      columns: ["payment_id"]
+isOneToOne: false
+      referencedRelation: "payments"
+      referencedColumns: ["id"]
+    },{
       foreignKeyName: "refunds_registration_id_fkey"
       columns: ["registration_id"]
 isOneToOne: false
@@ -1290,7 +1296,7 @@ isOneToOne: false
 { Args: { "p_exclude_award_id"?: string,"p_tournament_id": string }; Returns: number
                            },
 "book_prize_return":
-{ Args: { "p_amount_cents": number,"p_chip_refund_id": string,"p_payment_method": string,"p_tournament_id": string }; Returns: string
+{ Args: { "p_amount_cents": number,"p_payment_method": string,"p_tournament_id": string }; Returns: string
                            },
 "can_act_for":
 { Args: { "p_user_id": string }; Returns: boolean

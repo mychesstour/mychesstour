@@ -154,7 +154,6 @@ Organization emails go to owners, admins and the contact address (`loadOrganizat
 
 - **A failed payout is terminal, and a retry is a new row** linked via `superseded_by`. A failed refund stays `pending` for a retry on the same row. CHIP requires a send instruction's `reference` to be unique, so the same payout id can't be sent again after a hard failure.
 - **`payments.organization_id` is always the organizing org**, even when a beneficiary is paid, because the summary view groups on it. A row carrying the beneficiary's id would never drain the organizer's balance. The recipient is on `payouts.recipient_organization_id`.
-- **`chip_transaction_id` is `send_<id>`.** The unique index on that column spans all payment types, and a Send id is a small integer sharing the namespace with Collect purchase uuids.
 - **More settled than available is booked anyway**, flagged `over_payout` and logged at error level. The money has left, so refusing to record it would make the ledger lie.
 
 ## CHIP Send behaviour worth knowing

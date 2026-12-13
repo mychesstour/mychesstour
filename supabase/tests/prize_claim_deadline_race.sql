@@ -109,7 +109,7 @@ BEGIN
     ) AS r(id uuid);
 
     SELECT id INTO v_fund FROM dblink('race_a', format(
-      $q$INSERT INTO prize_fundings (tournament_id, funder_name, funder_email, amount_cents, chip_transaction_id)
+      $q$INSERT INTO prize_fundings (tournament_id, funder_name, funder_email, amount_cents, chip_purchase_id)
          VALUES (%L, 'Acme', 'acme@sponsor.test', 50000, %L) RETURNING id$q$,
       v_t, 'prize_cd_race_' || v_tag)
     ) AS r(id uuid);

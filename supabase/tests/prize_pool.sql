@@ -170,9 +170,9 @@ BEGIN
   RAISE NOTICE 'G1 PASS — an unfunded platform pool blocks registration; organizer pools do not';
 
   -- ===== F1: partial funding from two sponsors ===============================
-  INSERT INTO prize_fundings (tournament_id, funder_name, funder_email, amount_cents, chip_transaction_id, created_by)
+  INSERT INTO prize_fundings (tournament_id, funder_name, funder_email, amount_cents, chip_purchase_id, created_by)
     VALUES (v_t, 'Sponsor A', 'a@sponsor.test', 30000, 'pp_purchase_a', v_admin) RETURNING id INTO v_fund_a;
-  INSERT INTO prize_fundings (tournament_id, funder_name, funder_email, amount_cents, chip_transaction_id, created_by)
+  INSERT INTO prize_fundings (tournament_id, funder_name, funder_email, amount_cents, chip_purchase_id, created_by)
     VALUES (v_t, 'Sponsor B', 'b@sponsor.test', 20000, 'pp_purchase_b', v_admin) RETURNING id INTO v_fund_b;
 
   -- A pending contribution funds nothing.
@@ -236,7 +236,7 @@ BEGIN
   IF v_ledger.gross_amount_cents <> 30000 OR v_ledger.net_amount_cents <> 30000
      OR v_ledger.platform_fee_cents <> 0 OR v_ledger.status <> 'paid'
      OR v_ledger.organization_id IS DISTINCT FROM v_org OR v_ledger.user_id IS NOT NULL
-     OR v_ledger.chip_transaction_id <> 'pp_purchase_a' OR v_ledger.payment_method <> 'fpx_b2c' THEN
+     OR v_ledger.payment_method <> 'fpx_b2c' THEN
     RAISE EXCEPTION 'F2 FAIL: funding ledger row wrong: %', row_to_json(v_ledger);
   END IF;
   RAISE NOTICE 'F2 PASS — a duplicate settle is a no-op; one ledger row per contribution';
@@ -358,8 +358,8 @@ BEGIN
   -- The ledger moved underneath the pool (as an over-settled award would move
   -- it): 15000 out, so only 5000 is left to commit.
   INSERT INTO payments (type, tournament_id, user_id, organization_id, gross_amount_cents, net_amount_cents,
-                        chip_transaction_id, status, paid_at)
-    VALUES ('player_prize', v_t, v_p[3], v_org, 15000, 15000, 'send_pp_drain', 'paid', now())
+                        status, paid_at)
+    VALUES ('player_prize', v_t, v_p[3], v_org, 15000, 15000, 'paid', now())
     RETURNING id INTO v_drain;
   IF available_prize_pool_cents(v_t) <> 5000 THEN
     RAISE EXCEPTION 'R2 FAIL: available=% after the drain (expected 5000)', available_prize_pool_cents(v_t);
@@ -484,7 +484,7 @@ BEGIN
   END IF;
   SELECT * INTO v_ledger FROM payments WHERE tournament_id = v_t AND type = 'player_prize';
   IF v_ledger.user_id IS DISTINCT FROM v_p[1] OR v_ledger.organization_id IS DISTINCT FROM v_org
-     OR v_ledger.chip_transaction_id <> 'send_7001' OR v_ledger.gross_amount_cents <> 30000
+     OR v_ledger.gross_amount_cents <> 30000
      OR v_ledger.payment_method <> 'chip_send' OR v_ledger.status <> 'paid' THEN
     RAISE EXCEPTION 'S1 FAIL: prize ledger row wrong: %', row_to_json(v_ledger);
   END IF;

@@ -159,7 +159,7 @@ BEGIN
   PERFORM pg_temp.register_paid(v_p[3], v_t);
   PERFORM create_registration_with_payment(v_p[4], v_t, 'standard', 10000);
   -- The platform pool must be funded before anyone can register.
-  INSERT INTO prize_fundings (tournament_id, funder_name, funder_email, amount_cents, chip_transaction_id, created_by)
+  INSERT INTO prize_fundings (tournament_id, funder_name, funder_email, amount_cents, chip_purchase_id, created_by)
     VALUES (v_tp, 'Acme', 'acme@sponsor.test', 30000, 'tw_purchase', v_owner) RETURNING id INTO v_fund;
   PERFORM settle_prize_funding(v_fund, true, 30000, NULL);
   PERFORM pg_temp.register_paid(v_p[1], v_tp);
