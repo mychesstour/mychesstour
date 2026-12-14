@@ -109,7 +109,8 @@ BEGIN
   RAISE NOTICE 'I1 PASS — pending, lowercased, expires in 30 days';
 
   -- ---- I2: invite again refreshes ------------------------------------------
-  UPDATE organization_invitations SET expires_at = now() - interval '1 day' WHERE id = v_id;
+  UPDATE organization_invitations SET created_at = now() - interval '8 days',
+    last_sent_at = now() - interval '8 days', expires_at = now() - interval '1 day' WHERE id = v_id;
   v_res := create_organization_invitation(v_org, 'inv-invitee@test.local', 'admin', v_owner, v_hash_b);
   SELECT count(*) INTO v_count FROM organization_invitations
    WHERE organization_id = v_org AND email = 'inv-invitee@test.local';
@@ -192,7 +193,8 @@ BEGIN
 
   -- ---- I9: expired ----------------------------------------------------------
   v_res := create_organization_invitation(v_org, 'inv-stranger@test.local', 'member', v_owner, v_hash_c);
-  UPDATE organization_invitations SET expires_at = now() - interval '1 second'
+  UPDATE organization_invitations SET created_at = now() - interval '8 days',
+    last_sent_at = now() - interval '8 days', expires_at = now() - interval '1 second'
    WHERE id = (v_res->>'id')::uuid;
   BEGIN
     PERFORM accept_organization_invitation(v_hash_c, v_stranger);

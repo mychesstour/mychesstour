@@ -64,8 +64,9 @@ CREATE TABLE role_permissions (
 -- email_canonical (#286): the mailbox email reaches (canonical_email(), 003),
 -- kept by the set_email_canonical trigger and unique among active users
 -- (idx_users_email_canonical_active, 002), so test+1@gmail.com and
--- t.e.s.t@gmail.com can't hold a second account. email keeps the address as
--- typed; it's what mail is sent to and what the user signs in with.
+-- t.e.s.t@gmail.com can't hold a second account. email is stored lower-cased
+-- (the same trigger lower-cases it, #992); it's what mail is sent to and what
+-- the user signs in with.
 --
 -- contact_email (#712): an optional address for an adult dependent, used for
 -- notifications only. Not users.email on purpose: that is the sign-in identity
@@ -724,8 +725,8 @@ CREATE TABLE organization_invitations (
   responded_at    timestamptz,
   responded_by    uuid REFERENCES users(id) ON DELETE SET NULL,
   last_sent_at    timestamptz NOT NULL DEFAULT now(),
-  -- Stored lowercased. users.email keeps the address as typed, so matching
-  -- goes through canonical_email() on both sides.
+  -- Stored lowercased, like users.email. Matching goes through
+  -- canonical_email() on both sides, so +tags and Gmail dots match too.
   CONSTRAINT chk_invitation_email_lower CHECK (email = lower(email)),
   -- Pending exactly while nobody has answered it.
   CONSTRAINT chk_invitation_responded CHECK ((status = 'pending') = (responded_at IS NULL)),

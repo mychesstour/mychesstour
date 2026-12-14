@@ -135,6 +135,7 @@ BEGIN
   v_res := create_helper_invitation(v_player, 'helper-other@test.local', 'other', repeat('d', 64));
   v_inv2 := (v_res->>'invitation_id')::uuid;
   UPDATE helper_invitations SET created_at = now() - interval '4 days',
+                                last_sent_at = now() - interval '4 days',
                                 expires_at = now() - interval '1 day'
     WHERE id = v_inv2;
   BEGIN

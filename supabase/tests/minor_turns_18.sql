@@ -133,9 +133,9 @@ BEGIN
      SET status = 'revoked', created_at = now() - interval '400 days', revoked_at = now() - interval '60 days'
    WHERE dependent_user_id = v_handoff;
 
-  INSERT INTO account_claims (dependent_user_id, guardian_user_id, email, token_hash, expires_at)
-  VALUES (v_claiming, v_guardian, 'cali@test.local', md5('cali') || md5('cali-2'), now() + interval '2 days'),
-         (v_lapsed,   v_guardian, 'lina@test.local', md5('lina') || md5('lina-2'), now() - interval '1 day');
+  INSERT INTO account_claims (dependent_user_id, guardian_user_id, email, token_hash, created_at, expires_at)
+  VALUES (v_claiming, v_guardian, 'cali@test.local', md5('cali') || md5('cali-2'), now(), now() + interval '2 days'),
+         (v_lapsed,   v_guardian, 'lina@test.local', md5('lina') || md5('lina-2'), now() - interval '8 days', now() - interval '1 day');
 
   INSERT INTO organizations (name, entity_type) VALUES ('MT18 ORG', 'individual') RETURNING id INTO v_org;
   INSERT INTO tournaments (

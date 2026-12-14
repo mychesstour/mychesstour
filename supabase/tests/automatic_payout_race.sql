@@ -94,8 +94,8 @@ BEGIN
          ), pay AS (
            INSERT INTO payments (type, tournament_id, registration_id, user_id, organization_id,
                                  gross_amount_cents, platform_fee_cents, net_amount_cents,
-                                 status, paid_at, checkout_attempt_id)
-           SELECT 'registration', %2$L, reg.id, %1$L, %3$L, 10000, 800, 9200, 'paid', now(), attempt.id
+                                 status, paid_at, checkout_attempt_id, fee_tier)
+           SELECT 'registration', %2$L, reg.id, %1$L, %3$L, 10000, 800, 9200, 'paid', now(), attempt.id, 'standard'
            FROM reg, attempt RETURNING id, registration_id
          )
          UPDATE registrations SET current_payment_id = pay.id FROM pay WHERE registrations.id = pay.registration_id$q$,
