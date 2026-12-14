@@ -33,6 +33,7 @@ async function handleDelete(
   const { error } = await supabaseAdmin.rpc("remove_tournament_winner", {
     p_tournament_id: id,
     p_winner_id: winnerId,
+    p_removed_by: auth.userId,
   });
 
   if (error) {

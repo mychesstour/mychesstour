@@ -50,6 +50,7 @@ BEGIN
   -- ---- fixtures -----------------------------------------------------------
   INSERT INTO organizations (name, entity_type) VALUES ('REFUND ORG', 'individual') RETURNING id INTO v_org;
   v_admin := test.account('refund-admin@test.local', 'Ad', 'T');
+  PERFORM test.grant(v_admin, 'platform_admin');
   v_user_a := test.account('refund-a@test.local', 'A', 'T');
   v_user_b := test.account('refund-b@test.local', 'B', 'T');
   v_user_c := test.account('refund-c@test.local', 'C', 'T');

@@ -126,7 +126,7 @@ describe("accountClaimErrorResponse", () => {
     ["UNDER_18: x", 422, "UNDER_18"],
     ["CLAIM_NOT_ALLOWED: x", 422, "CLAIM_NOT_ALLOWED"],
     ["INVALID_EMAIL: x", 400, "VALIDATION_ERROR"],
-    ["handle_new_user failed: CLAIM_INVALID: x", 410, "CLAIM_CLOSED"],
+    ["CLAIM_INVALID: x", 410, "CLAIM_CLOSED"],
     ["CLAIM_EMAIL_MISMATCH: x", 410, "CLAIM_CLOSED"],
   ])("maps %s to %i", async (message, status, code) => {
     const res = accountClaimErrorResponse({ message }, "testing");

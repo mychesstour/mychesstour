@@ -124,7 +124,9 @@ DECLARE
     'record_payout_adjustment',
     'list_chargebacks',
     'has_global_permission_for_user',
-    'has_org_permission_for_user'
+    'has_org_permission_for_user',
+    'assert_platform_permission',
+    'assert_org_permission'
   ];
   -- SECURITY DEFINER functions clients may call. Adding to this list is a
   -- security decision: the function must check the caller itself or expose
@@ -196,7 +198,7 @@ BEGIN
   FOREACH v_role IN ARRAY ARRAY['anon', 'authenticated'] LOOP
     BEGIN
       EXECUTE format('SET LOCAL ROLE %I', v_role);
-      PERFORM set_organization_bank_account(NULL, NULL, NULL, NULL, NULL);
+      PERFORM set_organization_bank_account(NULL, NULL, NULL, NULL, NULL, NULL);
       RAISE EXCEPTION 'P4 FAIL: % could call set_organization_bank_account', v_role;
     EXCEPTION WHEN insufficient_privilege THEN
       NULL;

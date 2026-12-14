@@ -124,6 +124,8 @@ BEGIN
   INSERT INTO organizations (name, email, entity_type, agreement_version, agreement_accepted_at, approval_status, registration_number, reviewed_at)
     VALUES ('PCD ORG', 'pcd-org@test.local', 'company', current_organizer_agreement_version(), now(), 'approved', 'TEST-REG-1', now())
     RETURNING id INTO v_org;
+  PERFORM test.grant(v_admin, 'platform_admin');
+  PERFORM test.grant(v_admin, 'owner', v_org);
 
   v_old    := pg_temp.make_tournament(v_org, 'PCD OLD', '2025-02-27', '2025-02-28');
   v_recent := pg_temp.make_tournament(v_org, 'PCD RECENT', current_date - 3, current_date - 2);

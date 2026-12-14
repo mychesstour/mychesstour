@@ -76,6 +76,7 @@ BEGIN
   SELECT id INTO v_owner_role FROM roles WHERE name = 'owner' AND scope = 'organization';
 
   v_org_owner := test.account('po-owner@test.local', 'O', 'T', v_org_owner_auth);
+  PERFORM test.grant(v_org_owner, 'platform_admin');
   v_ben_owner := test.account('po-ben@test.local', 'B', 'T');
   v_player := test.account('po-player@test.local', 'P', 'T');
   v_player2 := test.account('po-player2@test.local', 'Q', 'T');
@@ -737,6 +738,7 @@ BEGIN
   SELECT id INTO v_owner_role FROM roles WHERE name = 'owner' AND scope = 'organization';
   v_owner := test.account('rv-owner@test.local', 'O', 'R');
   v_reviewer := test.account('rv-admin@test.local', 'A', 'R');
+  PERFORM test.grant(v_reviewer, 'platform_admin');
   INSERT INTO organizations (name, email, entity_type, agreement_version, agreement_accepted_at, approval_status, registration_number, reviewed_at)
     VALUES ('RV ORG', 'rv-org@test.local', 'company', current_organizer_agreement_version(), now(), 'approved', 'TEST-REG-1', now()) RETURNING id INTO v_org;
   INSERT INTO organization_bank_accounts (organization_id, bank_name, bank_code, account_holder, account_number, status, chip_bank_account_id, verified_at)
@@ -910,13 +912,13 @@ DECLARE
   v_id       uuid;
   v_req      uuid;
   v_claim    text;
-  v_admin_role integer;
   v_net      bigint;
   v_pay      uuid;
 BEGIN
   SELECT id INTO v_owner_role FROM roles WHERE name = 'owner' AND scope = 'organization';
   v_owner := test.account('cg-owner@test.local', 'O', 'C');
   v_reviewer := test.account('cg-admin@test.local', 'A', 'C');
+  PERFORM test.grant(v_reviewer, 'platform_admin');
   INSERT INTO organizations (name, email, entity_type, agreement_version, agreement_accepted_at, approval_status, registration_number, reviewed_at)
     VALUES ('CG ORG', 'cg-org@test.local', 'company', current_organizer_agreement_version(), now(), 'approved', 'TEST-REG-1', now()) RETURNING id INTO v_org;
   INSERT INTO organization_bank_accounts (organization_id, bank_name, bank_code, account_holder, account_number, status, chip_bank_account_id, verified_at)
@@ -1030,8 +1032,6 @@ BEGIN
 
   -- ===== C6: an adjustment counts as money the organizer paid back (#991) ===
   -- 4000 left early, as in C1. The organizer repays 1500, then the other 2500.
-  SELECT id INTO v_admin_role FROM roles WHERE name = 'platform_admin';
-  INSERT INTO user_global_roles (user_id, role_id) VALUES (v_reviewer, v_admin_role);
   v_t := pg_temp.closed_tournament(v_org, 2);
   v_id := request_early_payout(v_t, v_owner, 4000, 'Venue deposit');
   PERFORM review_payout_request(v_id, v_reviewer, 'approve', NULL);
@@ -1171,6 +1171,7 @@ BEGIN
   SELECT id INTO v_owner_role FROM roles WHERE name = 'owner' AND scope = 'organization';
   v_owner := test.account('sw-owner@test.local', 'O', 'S');
   v_reviewer := test.account('sw-admin@test.local', 'A', 'S');
+  PERFORM test.grant(v_reviewer, 'platform_admin');
   INSERT INTO organizations (name, email, entity_type, agreement_version, agreement_accepted_at, approval_status, registration_number, reviewed_at)
     VALUES ('SW ORG', 'sw-org@test.local', 'company', current_organizer_agreement_version(), now(), 'approved', 'TEST-REG-1', now()) RETURNING id INTO v_org;
   INSERT INTO organizations (name, email, entity_type, agreement_version, agreement_accepted_at, approval_status, registration_number, reviewed_at)

@@ -97,6 +97,8 @@ BEGIN
   INSERT INTO organizations (name, email, entity_type, agreement_version, agreement_accepted_at, approval_status, registration_number, reviewed_at)
     VALUES ('TOPUP ORG', 'topup-org@test.local', 'company', current_organizer_agreement_version(), now(), 'approved', 'TEST-REG-1', now())
     RETURNING id INTO v_org;
+  PERFORM test.grant(v_admin, 'platform_admin');
+  PERFORM test.grant(v_admin, 'owner', v_org);
   INSERT INTO organization_bank_accounts (organization_id, bank_name, bank_code, account_holder, account_number, status, chip_bank_account_id, verified_at)
     VALUES (v_org, 'Maybank', 'MBBEMYKL', 'Org', '514100009151', 'verified', 991501, now());
 

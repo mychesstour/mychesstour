@@ -39,6 +39,7 @@ DECLARE
 BEGIN
   INSERT INTO organizations (name, entity_type) VALUES ('RESCHEDULE ORG', 'individual') RETURNING id INTO v_org;
   v_admin := test.account('rs-admin@test.local', 'Ad', 'T');
+  PERFORM test.grant(v_admin, 'platform_admin');
   v_user_a := test.account('rs-a@test.local', 'Aina', 'T');
   v_user_b := test.account('rs-b@test.local', 'Badrul', 'T');
   v_user_c := test.account('rs-c@test.local', 'Chen', 'T');

@@ -108,6 +108,8 @@ BEGIN
   INSERT INTO organizations (name, email, entity_type, agreement_version, agreement_accepted_at, approval_status, registration_number, reviewed_at)
     VALUES ('PPR ORG', 'ppr-org@test.local', 'company', current_organizer_agreement_version(), now(), 'approved', 'TEST-REG-1', now())
     RETURNING id INTO v_org;
+  PERFORM test.grant(v_admin, 'platform_admin');
+  PERFORM test.grant(v_admin, 'owner', v_org);
 
   -- ===== R1: cancelled, the whole pool, pro rata =============================
   v_t  := pg_temp.make_tournament(v_org, 'PPR CANCELLED', current_date + 30, current_date + 31);

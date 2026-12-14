@@ -85,6 +85,8 @@ BEGIN
     WHERE guardian_user_id = v_former;
 
   INSERT INTO organizations (name, approval_status, entity_type, reviewed_at) VALUES ('DPA ORG', 'approved', 'individual', now()) RETURNING id INTO v_org;
+  PERFORM test.grant(v_admin, 'platform_admin');
+  PERFORM test.grant(v_admin, 'owner', v_org);
   INSERT INTO tournaments (
     organization_id, name, venue_name, venue_state, venue_address,
     start_date, end_date, registration_deadline,

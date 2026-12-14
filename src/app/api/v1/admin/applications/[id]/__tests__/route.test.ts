@@ -532,6 +532,40 @@ describe("PATCH /api/v1/admin/applications/:id", () => {
       expect(mockNotifyReviewed).not.toHaveBeenCalled();
     });
 
+    it("returns 409 when the application is no longer pending", async () => {
+      mockAdminRpc.mockResolvedValue({
+        data: null,
+        error: {
+          code: "P0001",
+          message:
+            "APPLICATION_NOT_PENDING: only a pending application can be reviewed",
+        },
+      });
+      const res = await PATCH(makePatchRequest(), {
+        params: Promise.resolve({ id: APP_ID }),
+      });
+      expect(res.status).toBe(409);
+      const json = await res.json();
+      expect(json.error.code).toBe("APPLICATION_NOT_PENDING");
+      await runAfterCallbacks();
+      expect(mockRegisterBank).not.toHaveBeenCalled();
+      expect(mockNotifyReviewed).not.toHaveBeenCalled();
+    });
+
+    it("sends nothing again when an approved application is approved twice", async () => {
+      mockAdminRpc.mockResolvedValue({
+        data: { id: APP_ID, approval_status: "approved", already_reviewed: true },
+        error: null,
+      });
+      const res = await PATCH(makePatchRequest(), {
+        params: Promise.resolve({ id: APP_ID }),
+      });
+      expect(res.status).toBe(200);
+      await runAfterCallbacks();
+      expect(mockRegisterBank).not.toHaveBeenCalled();
+      expect(mockNotifyReviewed).not.toHaveBeenCalled();
+    });
+
     it("returns 409 NAME_TAKEN when another organization with the name was approved first", async () => {
       // Only an approved organization holds its name (#582), so two pending
       // applications can share one until the first is approved.

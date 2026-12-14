@@ -117,8 +117,8 @@ BEGIN
   BEGIN
     PERFORM create_helper_invitation(v_player, 'not-an-address', 'carer', repeat('c', 64));
     RAISE EXCEPTION 'H2 FAIL: a malformed address was accepted';
-  EXCEPTION WHEN raise_exception THEN
-    IF SQLERRM NOT LIKE 'INVALID_HELPER_INVITATION%' THEN RAISE; END IF;
+  EXCEPTION WHEN invalid_parameter_value THEN
+    IF SQLERRM NOT LIKE 'INVALID_EMAIL%' THEN RAISE; END IF;
   END;
   RAISE NOTICE 'H2 PASS: only an adult self-managed player invites someone else';
 

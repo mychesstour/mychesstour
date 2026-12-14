@@ -40,6 +40,8 @@ BEGIN;
 
 DO $$
 DECLARE
+  v_owner   uuid;
+  v_admin   uuid;
   v_org     uuid;
   v_bank    uuid;
   v_old     uuid;
@@ -50,6 +52,9 @@ DECLARE
   v_action  text;
 BEGIN
   INSERT INTO organizations (name, entity_type) VALUES ('BANK VERIFY ORG', 'individual') RETURNING id INTO v_org;
+  v_owner := test.account('bank-verify-owner@test.local', 'Bank', 'Owner');
+  PERFORM test.grant(v_owner, 'owner', v_org);
+  v_admin := test.admin();
 
   -- ---- V1 -----------------------------------------------------------------
   BEGIN
@@ -60,7 +65,7 @@ BEGIN
   END;
 
   -- ---- V2 -----------------------------------------------------------------
-  v_result := set_organization_bank_account(v_org, 'MBBEMYKL', 'Maybank', 'Holder', '157380112229');
+  v_result := set_organization_bank_account(v_org, 'MBBEMYKL', 'Maybank', 'Holder', '157380112229', v_owner);
   v_bank := (v_result->>'id')::uuid;
 
   v_result := settle_bank_account_verification(v_bank, 84, true, NULL, 'HOLDER', true);
@@ -95,7 +100,7 @@ BEGIN
 
   -- ---- V5 -----------------------------------------------------------------
   -- A changed save supersedes the verified row with a fresh pending one.
-  v_result := set_organization_bank_account(v_org, 'CIBBMYKL', 'CIMB Bank', 'Holder', '8001234567');
+  v_result := set_organization_bank_account(v_org, 'CIBBMYKL', 'CIMB Bank', 'Holder', '8001234567', v_owner);
   v_old  := v_bank;
   v_bank := (v_result->>'id')::uuid;
 
@@ -111,7 +116,7 @@ BEGIN
 
   -- ---- V6 -----------------------------------------------------------------
   -- Re-saving a rejected row supersedes it (that is the retry path).
-  v_result := set_organization_bank_account(v_org, 'CIBBMYKL', 'CIMB Bank', 'Holder', '8001234567');
+  v_result := set_organization_bank_account(v_org, 'CIBBMYKL', 'CIMB Bank', 'Holder', '8001234567', v_owner);
   v_bank := (v_result->>'id')::uuid;
   PERFORM settle_bank_account_verification(v_bank, NULL, false, '   ');
   SELECT * INTO v_row FROM organization_bank_accounts WHERE id = v_bank;
@@ -120,7 +125,7 @@ BEGIN
   END IF;
 
   -- ---- V7 -----------------------------------------------------------------
-  v_result := set_organization_bank_account(v_org, 'PBBEMYKL', 'Public Bank', 'Holder', '3123456789');
+  v_result := set_organization_bank_account(v_org, 'PBBEMYKL', 'Public Bank', 'Holder', '3123456789', v_owner);
   v_bank := (v_result->>'id')::uuid;
   UPDATE organization_bank_accounts SET chip_bank_account_id = 99 WHERE id = v_bank;
   PERFORM settle_bank_account_verification(v_bank, NULL, true, NULL);
@@ -130,9 +135,9 @@ BEGIN
   END IF;
 
   -- ---- V8 -----------------------------------------------------------------
-  v_result := set_organization_bank_account(v_org, 'RHBBMYKL', 'RHB Bank', 'Holder', '2123456789');
+  v_result := set_organization_bank_account(v_org, 'RHBBMYKL', 'RHB Bank', 'Holder', '2123456789', v_owner);
   v_old  := (v_result->>'id')::uuid;
-  PERFORM set_organization_bank_account(v_org, 'HLBBMYKL', 'Hong Leong Bank', 'Holder', '1123456789');
+  PERFORM set_organization_bank_account(v_org, 'HLBBMYKL', 'Hong Leong Bank', 'Holder', '1123456789', v_owner);
   v_result := settle_bank_account_verification(v_old, 100, true, NULL, 'HOLDER', true);
   IF (v_result->>'is_active')::boolean THEN
     RAISE EXCEPTION 'V8 FAIL: superseded row reported is_active=true';
@@ -147,7 +152,7 @@ BEGIN
     SET approval_status = 'approved', reviewed_at = now(), entity_type = 'company',
         registration_number = 'TEST-REG-1', agreement_version = current_organizer_agreement_version(), agreement_accepted_at = now()
     WHERE id = v_org;
-  v_result := set_organization_bank_account(v_org, 'AMMBMYKL', 'AmBank', 'Bank Verify Org', '4123456789');
+  v_result := set_organization_bank_account(v_org, 'AMMBMYKL', 'AmBank', 'Bank Verify Org', '4123456789', v_owner);
   v_bank := (v_result->>'id')::uuid;
   v_result := settle_bank_account_verification(v_bank, 101, true, NULL, '  SOMEONE ELSE  ', false);
   IF (v_result->>'verified')::boolean OR v_result->>'status' <> 'name_mismatch'
@@ -172,13 +177,13 @@ BEGIN
   END IF;
 
   -- ---- V10 ----------------------------------------------------------------
-  v_result := set_organization_bank_account(v_org, 'AMMBMYKL', 'AmBank', 'Bank Verify Org', '4123456780');
+  v_result := set_organization_bank_account(v_org, 'AMMBMYKL', 'AmBank', 'Bank Verify Org', '4123456780', v_owner);
   v_old := (v_result->>'id')::uuid;
   v_result := settle_bank_account_verification(v_old, 102, true, NULL, 'BANK VERIFY ORG');
   IF v_result->>'status' <> 'name_mismatch' THEN
     RAISE EXCEPTION 'V10 FAIL: omitted p_name_matched gave %', v_result->>'status';
   END IF;
-  v_result := set_organization_bank_account(v_org, 'AMMBMYKL', 'AmBank', 'Bank Verify Org', '4123456781');
+  v_result := set_organization_bank_account(v_org, 'AMMBMYKL', 'AmBank', 'Bank Verify Org', '4123456781', v_owner);
   v_old := (v_result->>'id')::uuid;
   v_result := settle_bank_account_verification(v_old, 103, true);
   IF v_result->>'status' <> 'name_mismatch' THEN
@@ -187,7 +192,7 @@ BEGIN
 
   -- ---- V11 ----------------------------------------------------------------
   -- The webhook arrived first, without a name; the sync response brings it.
-  v_result := set_organization_bank_account(v_org, 'AMMBMYKL', 'AmBank', 'Bank Verify Org', '4123456782');
+  v_result := set_organization_bank_account(v_org, 'AMMBMYKL', 'AmBank', 'Bank Verify Org', '4123456782', v_owner);
   v_old := (v_result->>'id')::uuid;
   v_result := settle_bank_account_verification(v_old, 104, true, NULL, NULL, false);
   IF v_result->>'status' <> 'name_mismatch' THEN
@@ -209,7 +214,7 @@ BEGIN
   END IF;
 
   -- ---- V12 ----------------------------------------------------------------
-  v_result := set_organization_bank_account(v_org, 'AMMBMYKL', 'AmBank', 'Bank Verify Org', '4123456784');
+  v_result := set_organization_bank_account(v_org, 'AMMBMYKL', 'AmBank', 'Bank Verify Org', '4123456784', v_owner);
   v_old := (v_result->>'id')::uuid;
   UPDATE organization_bank_accounts SET status = 'verified', verified_at = now() WHERE id = v_old;
   v_result := settle_bank_account_verification(v_old, 106, true, NULL, 'FROM THE BANK', false);
@@ -220,29 +225,29 @@ BEGIN
   END IF;
 
   -- A fresh active account under review for the N scenarios.
-  v_result := set_organization_bank_account(v_org, 'AMMBMYKL', 'AmBank', 'Bank Verify Org', '4123456783');
+  v_result := set_organization_bank_account(v_org, 'AMMBMYKL', 'AmBank', 'Bank Verify Org', '4123456783', v_owner);
   v_bank := (v_result->>'id')::uuid;
   PERFORM settle_bank_account_verification(v_bank, 105, true, NULL, 'SOMEONE ELSE', false);
 
   -- ---- N3 (first, while v_bank is still under review) ----------------------
   BEGIN
-    PERFORM review_bank_account_name(gen_random_uuid(), NULL, 'confirm', 'ok');
+    PERFORM review_bank_account_name(gen_random_uuid(), v_admin, 'confirm', 'ok');
     RAISE EXCEPTION 'N3 FAIL: reviewed a non-existent account';
   EXCEPTION WHEN SQLSTATE 'P0002' THEN NULL;
   END;
   BEGIN
-    PERFORM review_bank_account_name(v_bank, NULL, 'confirm', '   ');
+    PERFORM review_bank_account_name(v_bank, v_admin, 'confirm', '   ');
     RAISE EXCEPTION 'N3 FAIL: confirmed without a note';
   EXCEPTION WHEN SQLSTATE 'P0001' THEN
     IF SQLERRM NOT LIKE 'NOTE_REQUIRED%' THEN RAISE EXCEPTION 'N3 FAIL: got %', SQLERRM; END IF;
   END;
   BEGIN
-    PERFORM review_bank_account_name(v_bank, NULL, 'approve', 'ok');
+    PERFORM review_bank_account_name(v_bank, v_admin, 'approve', 'ok');
     RAISE EXCEPTION 'N3 FAIL: accepted an unknown action';
   EXCEPTION WHEN SQLSTATE '22023' THEN NULL;
   END;
   BEGIN
-    PERFORM review_bank_account_name(v_old, NULL, 'confirm', 'ok');
+    PERFORM review_bank_account_name(v_old, v_admin, 'confirm', 'ok');
     RAISE EXCEPTION 'N3 FAIL: reviewed an account that is not under review';
   EXCEPTION WHEN SQLSTATE 'P0001' THEN
     IF SQLERRM NOT LIKE 'NOT_UNDER_REVIEW%' THEN RAISE EXCEPTION 'N3 FAIL: got %', SQLERRM; END IF;
@@ -252,7 +257,7 @@ BEGIN
   END IF;
 
   -- ---- N1 -----------------------------------------------------------------
-  v_result := review_bank_account_name(v_bank, NULL, 'confirm', '  Bank shortened the company name  ');
+  v_result := review_bank_account_name(v_bank, v_admin, 'confirm', '  Bank shortened the company name  ');
   IF NOT (v_result->>'verified')::boolean OR v_result->>'owner' <> 'organization'
      OR (v_result->>'organization_id')::uuid <> v_org OR NOT (v_result->>'is_active')::boolean THEN
     RAISE EXCEPTION 'N1 FAIL: unexpected result %', v_result;
@@ -267,16 +272,16 @@ BEGIN
     RAISE EXCEPTION 'N1 FAIL: a confirmed account is not payable (%)', payout_recipient_problem(v_org);
   END IF;
   BEGIN
-    PERFORM review_bank_account_name(v_bank, NULL, 'reject', 'second thoughts');
+    PERFORM review_bank_account_name(v_bank, v_admin, 'reject', 'second thoughts');
     RAISE EXCEPTION 'N1 FAIL: a decided review was reviewed again';
   EXCEPTION WHEN SQLSTATE 'P0001' THEN NULL;
   END;
 
   -- ---- N2 -----------------------------------------------------------------
-  v_result := set_organization_bank_account(v_org, 'AMMBMYKL', 'AmBank', 'Bank Verify Org', '4123456785');
+  v_result := set_organization_bank_account(v_org, 'AMMBMYKL', 'AmBank', 'Bank Verify Org', '4123456785', v_owner);
   v_bank := (v_result->>'id')::uuid;
   PERFORM settle_bank_account_verification(v_bank, 107, true, NULL, 'SOMEONE ELSE', false);
-  v_result := review_bank_account_name(v_bank, NULL, 'reject', 'This account is not in the name of the organization.');
+  v_result := review_bank_account_name(v_bank, v_admin, 'reject', 'This account is not in the name of the organization.');
   IF (v_result->>'verified')::boolean OR v_result->>'status' <> 'rejected' THEN
     RAISE EXCEPTION 'N2 FAIL: unexpected result %', v_result;
   END IF;
@@ -294,7 +299,7 @@ BEGIN
   IF v_result->>'owner' <> 'player' OR v_result->>'status' <> 'name_mismatch' THEN
     RAISE EXCEPTION 'N4 FAIL: player settle %', v_result;
   END IF;
-  v_result := review_bank_account_name(v_player, NULL, 'confirm', 'Checked with the player');
+  v_result := review_bank_account_name(v_player, v_admin, 'confirm', 'Checked with the player');
   IF NOT (v_result->>'verified')::boolean OR (v_result->>'player_id')::uuid <> test.pid(v_user) THEN
     RAISE EXCEPTION 'N4 FAIL: player review %', v_result;
   END IF;
@@ -303,15 +308,15 @@ BEGIN
   END IF;
 
   -- ---- N5 -----------------------------------------------------------------
-  v_result := set_organization_bank_account(v_org, 'AMMBMYKL', 'AmBank', 'Bank Verify Org', '4123456786');
+  v_result := set_organization_bank_account(v_org, 'AMMBMYKL', 'AmBank', 'Bank Verify Org', '4123456786', v_owner);
   v_old := (v_result->>'id')::uuid;
   PERFORM settle_bank_account_verification(v_old, 109, true, NULL, 'SOMEONE ELSE', false);
-  v_result := set_organization_bank_account(v_org, 'AMMBMYKL', 'AmBank', 'Bank Verify Org', '4123456787');
+  v_result := set_organization_bank_account(v_org, 'AMMBMYKL', 'AmBank', 'Bank Verify Org', '4123456787', v_owner);
   v_bank := (v_result->>'id')::uuid;
   PERFORM settle_bank_account_verification(v_bank, 110, true, NULL, 'BANK VERIFY ORG', true);
   FOREACH v_action IN ARRAY ARRAY['confirm', 'reject'] LOOP
     BEGIN
-      PERFORM review_bank_account_name(v_old, NULL, v_action, 'stale page');
+      PERFORM review_bank_account_name(v_old, v_admin, v_action, 'stale page');
       RAISE EXCEPTION 'N5 FAIL: % reviewed a superseded account', v_action;
     EXCEPTION WHEN SQLSTATE 'P0001' THEN
       IF SQLERRM NOT LIKE 'SUPERSEDED%' THEN RAISE EXCEPTION 'N5 FAIL: got %', SQLERRM; END IF;

@@ -127,6 +127,7 @@ BEGIN
     VALUES ('PP ORG', 'pp-org@test.local', 'company', current_organizer_agreement_version(), now(), 'approved', 'TEST-REG-1', now())
     RETURNING id INTO v_org;
   INSERT INTO organization_memberships (organization_id, user_id, role_id) VALUES (v_org, v_admin, v_owner_role);
+  PERFORM test.grant(v_admin, 'platform_admin');
 
   v_t  := pg_temp.make_tournament(v_org, 'PP PLATFORM',  'platform',  -3);
   v_t0 := pg_temp.make_tournament(v_org, 'PP ORGANIZER', 'organizer', -3);
