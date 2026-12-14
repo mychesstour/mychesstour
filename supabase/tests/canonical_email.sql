@@ -4,9 +4,9 @@
 -- Covers:
 --   E1  canonical_email(): case and whitespace, +tags on any domain, Gmail dots
 --       and googlemail.com, and what it leaves alone
---   E2  a users insert stores the canonical address
---   E3  a +tag or dotted Gmail variant of an active account is refused by the
---       unique index
+--   E2  a new account stores the canonical address
+--   E3  moving an account onto a +tag or dotted Gmail variant of an active
+--       account is refused by the unique index
 --   E4  signing up through auth.users with a variant fails in handle_new_user,
 --       and leaves no auth row
 --   E5  a soft-deleted account's mailbox can be used again
@@ -62,18 +62,17 @@ BEGIN
   END IF;
 
   -- ---- E2 ------------------------------------------------------------------
-  INSERT INTO users (auth_user_id, email, first_name, last_name)
-    VALUES (gen_random_uuid(), 'mailbox.one@gmail.com', 'Mail', 'Box')
-    RETURNING id, email_canonical INTO v_a, v_canon;
+  v_a := test.account('mailbox.one@gmail.com', 'Mail', 'Box');
+  SELECT email_canonical INTO v_canon FROM users WHERE id = v_a;
   IF v_canon IS DISTINCT FROM 'mailboxone@gmail.com' THEN
     RAISE EXCEPTION 'E2 FAILED: expected mailboxone@gmail.com, got %', v_canon;
   END IF;
 
   -- ---- E3 ------------------------------------------------------------------
+  v_b := test.account('someone.else@club.my', 'Some', 'One');
   v_raised := false;
   BEGIN
-    INSERT INTO users (auth_user_id, email, first_name, last_name)
-      VALUES (gen_random_uuid(), 'mailboxone+2@gmail.com', 'Mail', 'Box');
+    UPDATE users SET email = 'mailboxone+2@gmail.com' WHERE id = v_b;
   EXCEPTION WHEN unique_violation THEN
     v_raised := true;
   END;
@@ -83,8 +82,7 @@ BEGIN
 
   v_raised := false;
   BEGIN
-    INSERT INTO users (auth_user_id, email, first_name, last_name)
-      VALUES (gen_random_uuid(), 'mail.box.one@googlemail.com', 'Mail', 'Box');
+    UPDATE users SET email = 'mail.box.one@googlemail.com' WHERE id = v_b;
   EXCEPTION WHEN unique_violation THEN
     v_raised := true;
   END;
@@ -110,17 +108,13 @@ BEGIN
 
   -- ---- E5 ------------------------------------------------------------------
   UPDATE users SET deleted_at = now() WHERE id = v_a;
-  INSERT INTO users (auth_user_id, email, first_name, last_name)
-    VALUES (gen_random_uuid(), 'mailboxone+back@gmail.com', 'Mail', 'Box')
-    RETURNING id INTO v_b;
+  v_b := test.account('mailboxone+back@gmail.com', 'Mail', 'Box', gen_random_uuid());
   IF (SELECT email_canonical FROM users WHERE id = v_b) <> 'mailboxone@gmail.com' THEN
     RAISE EXCEPTION 'E5 FAILED: the reused mailbox has no canonical address';
   END IF;
 
   -- ---- E6 ------------------------------------------------------------------
-  INSERT INTO users (auth_user_id, email, first_name, last_name)
-    VALUES (gen_random_uuid(), 'grandfathered@club.my', 'Grand', 'Father')
-    RETURNING id INTO v_a;
+  v_a := test.account('grandfathered@club.my', 'Grand', 'Father', gen_random_uuid());
 
   v_raised := false;
   BEGIN

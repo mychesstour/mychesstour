@@ -6,7 +6,7 @@ import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 import NavBar from "@/components/NavBar";
 import { createClient } from "@/services/supabase/server";
-import { getAuthClaims } from "@/services/supabase/permission";
+import { getAppPlayerId, getAuthClaims } from "@/services/supabase/permission";
 import { normalizeRestrictions } from "@/app/api/v1/tournaments/[slug]/registrations/validators";
 import { GET as getTournament } from "@/app/api/v1/tournaments/[slug]/route";
 import { callRoute } from "@/lib/http/call-route";
@@ -25,7 +25,7 @@ import { loadCartState } from "../_lib/cart";
 export const dynamic = "force-dynamic";
 
 const PROFILE_COLUMNS =
-  "user_id, gender, oku_status, date_of_birth, title, fide_standard_rating, fide_rapid_rating, fide_blitz_rating, national_rating, fide_id, mcf_id, nationality";
+  "id, gender, oku_status, date_of_birth, title, fide_standard_rating, fide_rapid_rating, fide_blitz_rating, national_rating, fide_id, mcf_id, nationality";
 
 async function fetchTournament(slug: string): Promise<TournamentDetail | null> {
   try {
@@ -115,6 +115,9 @@ async function RegisterPageContent({
     );
   }
 
+  const selfPlayerId = await getAppPlayerId();
+  if (!selfPlayerId) notFound();
+
   const t = await getTranslations("Register");
   const choice = await loadRegisterParticipants(
     claims.id,
@@ -130,7 +133,7 @@ async function RegisterPageContent({
   }
   const options = choice.ok
     ? choice.options
-    : [{ id: claims.id, name: t("myself"), isSelf: true, disabled: false }];
+    : [{ id: selfPlayerId, name: t("myself"), isSelf: true, disabled: false }];
   const participantById = new Map(
     (choice.ok ? choice.participants : []).map((p) => [p.id, p]),
   );
@@ -138,7 +141,7 @@ async function RegisterPageContent({
 
   const supabase = await createClient();
   const [{ data: profileRows }, cart] = await Promise.all([
-    supabase.from("player_profiles").select(PROFILE_COLUMNS).in("user_id", ids),
+    supabase.from("player_profiles").select(PROFILE_COLUMNS).in("id", ids),
     loadCartState(tournamentId, ids),
   ]);
 
@@ -152,7 +155,7 @@ async function RegisterPageContent({
         tournamentSlug={slug}
         lines={ownLive.lines.map((line) => ({
           name:
-            line.participantId === claims.id
+            line.participantId === selfPlayerId
               ? t("you")
               : (nameById.get(line.participantId) ?? line.name),
           feeTier: line.feeTier,
@@ -166,8 +169,8 @@ async function RegisterPageContent({
   }
 
   const profileById = new Map(
-    ((profileRows ?? []) as (PlayerProfile & { user_id: string })[]).map(
-      ({ user_id, ...profile }) => [user_id, profile as PlayerProfile],
+    ((profileRows ?? []) as (PlayerProfile & { id: string })[]).map(
+      ({ id, ...profile }) => [id, profile as PlayerProfile],
     ),
   );
   const paidForElsewhere = new Set(
@@ -201,7 +204,7 @@ async function RegisterPageContent({
     <Suspense fallback={<RegisterFormSkeleton />}>
       <RegisterForm
         tournament={tournament}
-        userId={claims.id}
+        userId={selfPlayerId}
         players={players}
         initialSelected={requested}
         restrictions={normalizeRestrictions(tournament.restrictions)}

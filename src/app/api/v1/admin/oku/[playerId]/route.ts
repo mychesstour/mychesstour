@@ -28,11 +28,11 @@ async function checkAdminAccess(
 
 async function handlePatch(
   request: NextRequest,
-  { params }: { params: Promise<{ userId: string }> },
+  { params }: { params: Promise<{ playerId: string }> },
 ): Promise<NextResponse> {
-  const { userId } = await params;
+  const { playerId } = await params;
 
-  if (!UUID_RE.test(userId)) {
+  if (!UUID_RE.test(playerId)) {
     return NextResponse.json(
       { error: { code: "VALIDATION_ERROR", message: "Invalid user ID" } },
       { status: 400 },
@@ -54,7 +54,7 @@ async function handlePatch(
   }
   if (permissionError) {
     return internalErrorResponse(
-      "PATCH /api/v1/admin/oku/[userId]: permissionError",
+      "PATCH /api/v1/admin/oku/[playerId]: permissionError",
       permissionError,
     );
   }
@@ -112,14 +112,14 @@ async function handlePatch(
       oku_rejection_reason:
         action === "reject" ? rejection_reason!.trim() : null,
     })
-    .eq("user_id", userId)
+    .eq("id", playerId)
     .eq("oku_status", "pending")
-    .select("user_id, oku_status")
+    .select("id, oku_status")
     .maybeSingle();
 
   if (error) {
     return internalErrorResponse(
-      "PATCH /api/v1/admin/oku/[userId]: error",
+      "PATCH /api/v1/admin/oku/[playerId]: error",
       error,
     );
   }
@@ -136,7 +136,7 @@ async function handlePatch(
   }
 
   // The review is saved. Emailed after the response; best-effort, never throws.
-  afterResponse(() => notifyOkuReviewed(userId));
+  afterResponse(() => notifyOkuReviewed(playerId));
 
   return NextResponse.json({ data }, { status: 200 });
 }

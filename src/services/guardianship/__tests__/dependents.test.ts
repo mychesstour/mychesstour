@@ -31,19 +31,17 @@ const ROW = {
     id: "u1",
     first_name: "Ada",
     last_name: "Assisted",
-    account_type: "managed",
+    user_id: null,
     contact_email: "ada@example.com",
-    player_profiles: {
-      date_of_birth: "1980-01-01",
-      gender: "female",
-      nationality: "MY",
-      fide_id: null,
-      mcf_id: 7,
-      title: null,
-      national_rating: null,
-      oku_status: "verified",
-      oku_rejection_reason: null,
-    },
+    date_of_birth: "1980-01-01",
+    gender: "female",
+    nationality: "MY",
+    fide_id: null,
+    mcf_id: 7,
+    title: null,
+    national_rating: null,
+    oku_status: "verified",
+    oku_rejection_reason: null,
   },
 };
 
@@ -67,7 +65,7 @@ describe("listDependents", () => {
           guardianship_id: "g1",
           first_name: "Ada",
           last_name: "Assisted",
-          account_type: "managed",
+          has_account: false,
           contact_email: "ada@example.com",
           relationship: "carer",
           basis: "authorised",
@@ -95,32 +93,34 @@ describe("listDependents", () => {
     expect(await listDependents("guardian")).toEqual({ ok: false, error });
   });
 
-  it("names the foreign key for each embed that has more than one path to users", async () => {
+  it("names the foreign key of the dependent's player row", async () => {
     chain.order.mockResolvedValue({ data: [], error: null });
     await listDependents("guardian");
     const select = String(chain.select.mock.calls[0][0]);
-    expect(select).toContain("users!dependent_user_id(");
-    expect(select).toContain("player_profiles!user_id(");
+    expect(select).toContain("player_profiles!dependent_player_id(");
     expect(select).not.toMatch(/player_profiles\(/);
     expect(select).toContain("oku_rejection_reason");
   });
 });
 
 describe("getDependent", () => {
-  it("matches guardian, dependent and active status, and tolerates a missing profile", async () => {
+  it("matches guardian, dependent player and active status", async () => {
     chain.maybeSingle.mockResolvedValue({
-      data: { ...ROW, dependent: { ...ROW.dependent, player_profiles: [] } },
+      data: {
+        ...ROW,
+        dependent: { ...ROW.dependent, user_id: "acc-1", date_of_birth: null },
+      },
       error: null,
     });
     const result = await getDependent("guardian", "u1");
     expect(chain.eq).toHaveBeenCalledWith("guardian_user_id", "guardian");
-    expect(chain.eq).toHaveBeenCalledWith("dependent_user_id", "u1");
+    expect(chain.eq).toHaveBeenCalledWith("dependent_player_id", "u1");
     expect(chain.eq).toHaveBeenCalledWith("status", "active");
     expect(result.ok && result.data).toMatchObject({
       id: "u1",
+      has_account: true,
       date_of_birth: null,
-      oku_status: "none",
-      oku_rejection_reason: null,
+      oku_status: "verified",
     });
   });
 

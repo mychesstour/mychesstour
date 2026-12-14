@@ -127,8 +127,8 @@ export async function loadPayoutReview(
       `id, kind, approval, status, amount_cents, settled_amount_cents, request_seq,
        reason, rejection_reason, failure_reason, created_at, reviewed_at,
        processed_at, chip_send_instruction_id, tournament_id, recipient_organization_id,
-       requester:users!requested_by(first_name, last_name, email),
-       reviewer:users!reviewed_by(first_name, last_name),
+       requester:users!requested_by(email, ...player_profiles!user_id(first_name, last_name)),
+       reviewer:users!reviewed_by(...player_profiles!user_id(first_name, last_name)),
        tournament:tournaments(id, name, status, start_date, end_date, registration_closed_at),
        recipient:organizations!recipient_organization_id(
          id, name, approval_status, entity_type, registration_number,

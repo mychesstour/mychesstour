@@ -26,7 +26,10 @@ export default function WinnersTab({
           </div>
           <ul className="flex flex-col gap-1">
             {prize.winners.map((w) => (
-              <li key={w.user_id} className="font-lato text-text-body text-sm">
+              <li
+                key={w.player_id}
+                className="font-lato text-text-body text-sm"
+              >
                 {w.name}
               </li>
             ))}

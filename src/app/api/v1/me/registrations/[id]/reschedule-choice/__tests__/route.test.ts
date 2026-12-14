@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
-import { appIdFor } from "@/test/identity";
+import { appIdFor, playerIdFor } from "@/test/identity";
 
 const { mockGetClaims, mockRpc, mockAdminRpc, regBuilder, mockRevalidateTag } =
   vi.hoisted(() => {
@@ -66,7 +66,10 @@ beforeEach(() => {
     error: null,
   });
   regBuilder.result = {
-    data: { user_id: appIdFor(USER_ID), tournament: { slug: "kl-open" } },
+    data: {
+      player_id: playerIdFor(appIdFor(USER_ID)),
+      tournament: { slug: "kl-open" },
+    },
     error: null,
   };
   mockRpc.mockResolvedValue({ data: true, error: null });
@@ -97,7 +100,9 @@ describe("POST /api/v1/me/registrations/[id]/reschedule-choice", () => {
       p_actor_id: appIdFor(USER_ID),
       p_choice: "keep",
     });
-    expect(mockRpc).not.toHaveBeenCalled();
+    expect(mockRpc).toHaveBeenCalledWith("can_act_for", {
+      p_player_id: playerIdFor(appIdFor(USER_ID)),
+    });
     expect(mockRevalidateTag).not.toHaveBeenCalled();
   });
 
@@ -113,18 +118,18 @@ describe("POST /api/v1/me/registrations/[id]/reschedule-choice", () => {
 
   it("lets a guardian choose for their dependent", async () => {
     regBuilder.result = {
-      data: { user_id: DEPENDENT_ID, tournament: { slug: "kl-open" } },
+      data: { player_id: DEPENDENT_ID, tournament: { slug: "kl-open" } },
       error: null,
     };
     expect((await choose({ choice: "keep" })).status).toBe(200);
     expect(mockRpc).toHaveBeenCalledWith("can_act_for", {
-      p_user_id: DEPENDENT_ID,
+      p_player_id: DEPENDENT_ID,
     });
   });
 
   it("hides someone else's registration", async () => {
     regBuilder.result = {
-      data: { user_id: DEPENDENT_ID, tournament: { slug: "kl-open" } },
+      data: { player_id: DEPENDENT_ID, tournament: { slug: "kl-open" } },
       error: null,
     };
     mockRpc.mockResolvedValue({ data: false, error: null });
@@ -141,7 +146,7 @@ describe("POST /api/v1/me/registrations/[id]/reschedule-choice", () => {
 
   it("is a 500 when the guardianship check fails", async () => {
     regBuilder.result = {
-      data: { user_id: DEPENDENT_ID, tournament: { slug: "kl-open" } },
+      data: { player_id: DEPENDENT_ID, tournament: { slug: "kl-open" } },
       error: null,
     };
     mockRpc.mockResolvedValue({ data: null, error: { message: "boom" } });

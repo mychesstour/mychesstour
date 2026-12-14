@@ -39,16 +39,16 @@ const PLATFORM_PRIZES: PrizesJson = {
 };
 
 const PARTICIPANTS = [
-  { user_id: "u1", name: "Aisyah Rahman", status: "confirmed" },
-  { user_id: "u2", name: "Pending Player", status: "pending_payment" },
-  { user_id: "u3", name: "Wei Jie Tan", status: "confirmed" },
+  { player_id: "u1", name: "Aisyah Rahman", status: "confirmed" },
+  { player_id: "u2", name: "Pending Player", status: "pending_payment" },
+  { player_id: "u3", name: "Wei Jie Tan", status: "confirmed" },
 ];
 
 const winner = (over: Record<string, unknown>) => ({
   id: "w-1",
   category: "Open",
   place: "2nd",
-  user_id: "u1",
+  player_id: "u1",
   winner_name: "Aisyah Rahman",
   entered_at: "2026-12-07T00:00:00Z",
   ...over,
@@ -59,7 +59,7 @@ const award = (over: Record<string, unknown>) => ({
   tournament_id: "t-1",
   tournament_name: null,
   organization_name: null,
-  user_id: "u3",
+  player_id: "u3",
   winner_name: "Wei Jie Tan",
   category: "Open",
   place: "1st",
@@ -75,7 +75,7 @@ const award = (over: Record<string, unknown>) => ({
   withdrawn_at: null,
   forfeited_at: null,
   processed_at: null,
-  payee_user_id: null,
+  payee_player_id: null,
   payee_reason: null,
   winner_bank_status: null,
   ...over,
@@ -158,7 +158,7 @@ describe("WinnersPanel", () => {
     const [url, init] = posts()[0];
     expect(url).toBe("/api/v1/organizations/org-1/tournaments/t-1/winners");
     expect(JSON.parse(init.body)).toEqual({
-      user_id: "u1",
+      player_id: "u1",
       category: "Open",
       place: "1st",
     });
@@ -200,7 +200,7 @@ describe("WinnersPanel", () => {
       "/api/v1/organizations/org-1/tournaments/t-1/prize-awards",
     );
     expect(JSON.parse(init.body)).toEqual({
-      user_id: "u3",
+      player_id: "u3",
       category: "Open",
       place: "1st",
       amount_cents: 15000,
@@ -240,7 +240,7 @@ describe("WinnersPanel", () => {
     respond({
       winners: [
         winner({}),
-        winner({ id: "w-2", user_id: "u3", winner_name: "Wei Jie Tan" }),
+        winner({ id: "w-2", player_id: "u3", winner_name: "Wei Jie Tan" }),
       ],
       awards: [award({})],
     });

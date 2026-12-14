@@ -14,7 +14,7 @@ export async function loadOrganizationRecipients(
     supabaseAdmin
       .from("organization_memberships")
       .select(
-        "organization_id, user:users(email, first_name, locale), roles!inner(name)",
+        "organization_id, user:users(email, locale, ...player_profiles!user_id(first_name)), roles!inner(name)",
       )
       .in("organization_id", organizationIds),
     supabaseAdmin

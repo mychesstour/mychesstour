@@ -31,7 +31,7 @@ export type ExecutePrizeAwardResult = ExecutePayoutResult;
 interface AwardRow {
   id: string;
   tournament_id: string;
-  user_id: string | null;
+  player_id: string | null;
   category: string;
   amount_cents: number;
   approval: string;
@@ -54,11 +54,11 @@ function sendNotificationEmail(contact: Contact | null): string {
   return contact?.email ?? contact?.contact_email ?? SUPPORT_EMAIL;
 }
 
-const AWARD_COLUMNS = `id, tournament_id, user_id, category, amount_cents, approval, status, processed_at,
+const AWARD_COLUMNS = `id, tournament_id, player_id, category, amount_cents, approval, status, processed_at,
   chip_send_instruction_id, chip_send_limit_id,
   tournament:tournaments(name),
-  winner:users!user_id(email, contact_email),
-  payee:users!payee_user_id(email, contact_email),
+  winner:player_profiles!player_id(contact_email, ...users!user_id(email)),
+  payee:player_profiles!payee_player_id(contact_email, ...users!user_id(email)),
   bank:player_bank_accounts!bank_account_id(chip_bank_account_id)`;
 
 async function loadAward(
@@ -174,7 +174,7 @@ async function ensurePayeeAccount(payee: PrizePayee): Promise<string | null> {
   const { data, error } = await supabaseAdmin
     .from("player_bank_accounts")
     .select("id, status, chip_bank_account_id")
-    .eq("user_id", payee.payeeId)
+    .eq("player_id", payee.payeeId)
     .eq("is_active", true)
     .maybeSingle();
   if (error) return `could not load ${whose} bank account (${describeDbError(error)})`;
@@ -190,8 +190,8 @@ async function ensurePayeeAccount(payee: PrizePayee): Promise<string | null> {
 
 async function loadPayeeContact(payeeId: string): Promise<Contact | null> {
   const { data } = await supabaseAdmin
-    .from("users")
-    .select("email, contact_email")
+    .from("player_profiles")
+    .select("contact_email, ...users!user_id(email)")
     .eq("id", payeeId)
     .maybeSingle();
   return (data as Contact | null) ?? null;
@@ -242,22 +242,22 @@ async function execute(awardId: string): Promise<ExecutePrizeAwardResult> {
     return send(award, chipBankAccountId, sendNotificationEmail(award.payee ?? award.winner));
   }
 
-  if (!award.user_id) {
+  if (!award.player_id) {
     console.warn(`Prize award ${awardId}: the winner's account was deleted; left pending`);
     return "blocked";
   }
-  const payees = await loadPrizePayees([award.user_id]);
+  const payees = await loadPrizePayees([award.player_id]);
   if (!payees.ok) {
     console.error(`Prize award ${awardId}: failed to work out whose account to pay`, describeDbError(payees.error));
     return "error";
   }
-  const payee = payees.payees.get(award.user_id) ?? {
-    winnerId: award.user_id,
-    payeeId: award.user_id,
+  const payee = payees.payees.get(award.player_id) ?? {
+    winnerId: award.player_id,
+    payeeId: award.player_id,
     reason: "winner" as const,
   };
   const email = sendNotificationEmail(
-    payee.payeeId === award.user_id ? award.winner : await loadPayeeContact(payee.payeeId),
+    payee.payeeId === award.player_id ? award.winner : await loadPayeeContact(payee.payeeId),
   );
 
   const accountProblem = await ensurePayeeAccount(payee);
@@ -395,32 +395,32 @@ async function send(
 }
 
 async function awardsAwaitingAccountOf(
-  userId: string,
+  playerId: string,
 ): Promise<{ data: { id: string }[] | null; error: { code?: string; message: string } | null }> {
-  const minors = await minorDependentIds(userId);
+  const minors = await minorDependentIds(playerId);
   if (!minors.ok) return { data: null, error: minors.error };
   const { data, error } = await supabaseAdmin
     .from("prize_awards")
-    .select("id, user_id")
-    .in("user_id", [userId, ...minors.ids])
+    .select("id, player_id")
+    .in("player_id", [playerId, ...minors.ids])
     .eq("approval", "approved")
     .eq("status", "pending")
     .is("processed_at", null);
   if (error) return { data: null, error };
-  const rows = (data ?? []) as { id: string; user_id: string }[];
-  const payees = await loadPrizePayees(rows.map((r) => r.user_id));
+  const rows = (data ?? []) as { id: string; player_id: string }[];
+  const payees = await loadPrizePayees(rows.map((r) => r.player_id));
   if (!payees.ok) return { data: null, error: payees.error };
   return {
-    data: rows.filter((r) => (payees.payees.get(r.user_id)?.payeeId ?? r.user_id) === userId),
+    data: rows.filter((r) => (payees.payees.get(r.player_id)?.payeeId ?? r.player_id) === playerId),
     error: null,
   };
 }
 
-export async function sendAwardsAwaitingBank(userId: string): Promise<void> {
+export async function sendAwardsAwaitingBank(playerId: string): Promise<void> {
   try {
-    const { data, error } = await awardsAwaitingAccountOf(userId);
+    const { data, error } = await awardsAwaitingAccountOf(playerId);
     if (error) {
-      console.error(`User ${userId}: failed to load prize awards awaiting a bank account`, describeDbError(error));
+      console.error(`Player ${playerId}: failed to load prize awards awaiting a bank account`, describeDbError(error));
       return;
     }
     const ids = ((data ?? []) as { id: string }[]).map((r) => r.id);
@@ -428,18 +428,18 @@ export async function sendAwardsAwaitingBank(userId: string): Promise<void> {
       await Promise.all(ids.slice(i, i + PAYOUT_CONCURRENCY).map(executePrizeAward));
     }
   } catch (err) {
-    console.error(`User ${userId}: sending awaiting prize awards failed`, describeError(err));
+    console.error(`Player ${playerId}: sending awaiting prize awards failed`, describeError(err));
   }
 }
 
-export async function onPlayerBankVerdict(userId: string, verified: boolean): Promise<void> {
+export async function onPlayerBankVerdict(playerId: string, verified: boolean): Promise<void> {
   if (verified) {
-    await sendAwardsAwaitingBank(userId);
+    await sendAwardsAwaitingBank(playerId);
     return;
   }
-  const { data, error } = await awardsAwaitingAccountOf(userId);
+  const { data, error } = await awardsAwaitingAccountOf(playerId);
   if (error) {
-    console.error(`User ${userId}: failed to load prize awards for a rejected account`, describeDbError(error));
+    console.error(`Player ${playerId}: failed to load prize awards for a rejected account`, describeDbError(error));
     return;
   }
   for (const { id } of (data ?? []) as { id: string }[]) {

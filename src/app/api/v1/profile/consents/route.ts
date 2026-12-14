@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getAuthClaims } from "@/services/supabase/permission";
+import { getAppPlayerId, getAuthClaims } from "@/services/supabase/permission";
 import { internalErrorResponse } from "@/lib/http/internal-error";
 import { currentConsent, isSensitiveDataCategory } from "@/lib/reference/legal";
 import { grantSensitiveDataConsent } from "@/services/consent/sensitive-data";
@@ -52,7 +52,15 @@ async function handlePost(request: NextRequest): Promise<NextResponse> {
     );
   }
 
-  const result = await grantSensitiveDataConsent(claims.id, category);
+  const playerId = await getAppPlayerId();
+  if (!playerId) {
+    return NextResponse.json(
+      { error: { code: "NOT_FOUND", message: errorText("userNotFound") } },
+      { status: 404 },
+    );
+  }
+
+  const result = await grantSensitiveDataConsent(playerId, category);
   if (!result.ok) {
     return internalErrorResponse(
       "POST /api/v1/profile/consents: record_sensitive_data_consent failed",

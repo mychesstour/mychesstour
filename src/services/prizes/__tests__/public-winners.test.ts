@@ -44,13 +44,13 @@ const PRIZES: PrizesJson = {
 const row = (
   category: string,
   place: string | null,
-  user_id: string | null,
+  player_id: string | null,
   first_name: string,
   entered_at: string,
 ) => ({
   category,
   place,
-  user_id,
+  player_id,
   entered_at,
   winner: { first_name, last_name: "T" },
 });
@@ -86,8 +86,8 @@ describe("loadPublicWinners", () => {
         place: "1st",
         amount_cents: 30000,
         winners: [
-          { user_id: "u1", name: "Ann T" },
-          { user_id: "u4", name: "Dan T" },
+          { player_id: "u1", name: "Ann T" },
+          { player_id: "u4", name: "Dan T" },
         ],
       },
       {
@@ -95,14 +95,14 @@ describe("loadPublicWinners", () => {
         category: "Open",
         place: "2nd",
         amount_cents: 0,
-        winners: [{ user_id: "u2", name: "Ben T" }],
+        winners: [{ player_id: "u2", name: "Ben T" }],
       },
       {
         key: "Best Junior|",
         category: "Best Junior",
         place: null,
         amount_cents: 0,
-        winners: [{ user_id: "u3", name: "Cara T" }],
+        winners: [{ player_id: "u3", name: "Cara T" }],
       },
     ]);
   });

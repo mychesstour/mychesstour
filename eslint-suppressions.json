@@ -669,7 +669,7 @@
       "count": 1
     }
   },
-  "src/app/admin/oku/[userId]/_components/OkuReviewClient.tsx": {
+  "src/app/admin/oku/[playerId]/_components/OkuReviewClient.tsx": {
     "local/no-comments": {
       "count": 2
     }
@@ -759,12 +759,12 @@
       "count": 3
     }
   },
-  "src/app/api/v1/admin/oku/[userId]/__tests__/route.test.ts": {
+  "src/app/api/v1/admin/oku/[playerId]/__tests__/route.test.ts": {
     "local/no-comments": {
       "count": 2
     }
   },
-  "src/app/api/v1/admin/oku/[userId]/route.ts": {
+  "src/app/api/v1/admin/oku/[playerId]/route.ts": {
     "local/no-comments": {
       "count": 3
     }
@@ -846,7 +846,7 @@
   },
   "src/app/api/v1/auth/signup/create-account/route.ts": {
     "local/no-comments": {
-      "count": 24
+      "count": 18
     }
   },
   "src/app/api/v1/auth/signup/request-code/__tests__/route.test.ts": {
@@ -1216,7 +1216,7 @@
   },
   "src/app/api/v1/profile/__tests__/route.test.ts": {
     "local/no-comments": {
-      "count": 4
+      "count": 2
     }
   },
   "src/app/api/v1/profile/banking/__tests__/route.test.ts": {
@@ -1261,7 +1261,7 @@
   },
   "src/app/api/v1/tournaments/[slug]/checkout/route.ts": {
     "local/no-comments": {
-      "count": 13
+      "count": 11
     }
   },
   "src/app/api/v1/tournaments/[slug]/registrations/__tests__/validators.test.ts": {

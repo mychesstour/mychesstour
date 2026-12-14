@@ -59,28 +59,23 @@ async function handlePost(
 
   const { data: registration, error: regError } = await supabaseAdmin
     .from("registrations")
-    .select("user_id, tournament:tournaments!inner(slug)")
+    .select("player_id, tournament:tournaments!inner(slug)")
     .eq("id", id)
     .maybeSingle();
   if (regError)
     return internalErrorResponse(`${CONTEXT}: registration`, regError);
-  if (!registration?.user_id) {
+  if (!registration?.player_id) {
     return failure("NOT_FOUND", "rescheduleChoiceNotFound", 404);
   }
 
-  if (registration.user_id !== claims.id) {
-    const supabase = await createClient();
-    const { data: allowed, error: actError } = await supabase.rpc(
-      "can_act_for",
-      {
-        p_user_id: registration.user_id,
-      },
-    );
-    if (actError)
-      return internalErrorResponse(`${CONTEXT}: can_act_for`, actError);
-    if (allowed !== true) {
-      return failure("NOT_FOUND", "rescheduleChoiceNotFound", 404);
-    }
+  const supabase = await createClient();
+  const { data: allowed, error: actError } = await supabase.rpc("can_act_for", {
+    p_player_id: registration.player_id,
+  });
+  if (actError)
+    return internalErrorResponse(`${CONTEXT}: can_act_for`, actError);
+  if (allowed !== true) {
+    return failure("NOT_FOUND", "rescheduleChoiceNotFound", 404);
   }
 
   const { data, error } = await supabaseAdmin.rpc("choose_reschedule_option", {

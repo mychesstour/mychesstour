@@ -39,7 +39,7 @@ const PARTICIPANTS = [
   {
     index: 1,
     id: "reg-1",
-    user_id: "user-1",
+    player_id: "user-1",
     name: "Ahmad Ali",
     fide_id: 123456,
     rating: 1800,

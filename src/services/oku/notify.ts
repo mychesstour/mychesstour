@@ -7,16 +7,16 @@ import {
   nameForRecipient,
 } from "@/services/email/participant-recipients";
 
-export async function notifyOkuReviewed(userId: string): Promise<void> {
+export async function notifyOkuReviewed(playerId: string): Promise<void> {
   try {
     const { data, error } = await supabaseAdmin
       .from("player_profiles")
       .select("oku_status, oku_rejection_reason")
-      .eq("user_id", userId)
+      .eq("id", playerId)
       .single();
     if (error || !data) {
       console.error(
-        `User ${userId}: failed to load OKU review email data`,
+        `Player ${playerId}: failed to load OKU review email data`,
         error?.message,
       );
       return;
@@ -24,14 +24,14 @@ export async function notifyOkuReviewed(userId: string): Promise<void> {
     const profile = data;
     if (profile.oku_status !== "verified" && profile.oku_status !== "rejected") {
       console.error(
-        `User ${userId}: OKU review email requested for status ${profile.oku_status}`,
+        `Player ${playerId}: OKU review email requested for status ${profile.oku_status}`,
       );
       return;
     }
-    const contacts = await loadParticipantRecipients(userId);
+    const contacts = await loadParticipantRecipients(playerId);
     if (!contacts) return;
     if (contacts.recipients.size === 0) {
-      console.error(`User ${userId}: no address to send the OKU review email to`);
+      console.error(`Player ${playerId}: no address to send the OKU review email to`);
       return;
     }
 
@@ -45,11 +45,11 @@ export async function notifyOkuReviewed(userId: string): Promise<void> {
           aboutPlayer: nameForRecipient(contacts, r),
           canActInSettings: canActInSettings(contacts, r),
         }, r.locale),
-      `OKU review email(s) for user ${userId}`,
+      `OKU review email(s) for player ${playerId}`,
     );
   } catch (err) {
     console.error(
-      `User ${userId}: OKU review email failed`,
+      `Player ${playerId}: OKU review email failed`,
       err instanceof Error ? err.message : err,
     );
   }

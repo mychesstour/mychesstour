@@ -25,9 +25,10 @@ DECLARE
   v_ok    boolean;
 BEGIN
   -- ===== C1 ===============================================================
-  INSERT INTO users (email, first_name, last_name)
-    VALUES ('country-codes@test.local', 'Country', 'Codes') RETURNING id INTO v_user;
-  INSERT INTO player_profiles (user_id, nationality) VALUES (v_user, 'MY');
+  v_user := test.account('country-codes@test.local', 'Country', 'Codes');
+  UPDATE player_profiles SET
+      nationality = 'MY'
+    WHERE id = test.pid(v_user);
 
   FOREACH v_bad IN ARRAY ARRAY['Malaysia', 'MYS', 'my', 'M1'] LOOP
     v_ok := false;

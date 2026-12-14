@@ -44,8 +44,7 @@ function givenRefund(overrides: Record<string, unknown> = {}) {
       data: {
         refund_amount_cents: 11000,
         registration: {
-          user_id: "farid-id",
-          participant: { first_name: "Farid", last_name: "Hamzah" },
+          participant: { first_name: "Farid", last_name: "Hamzah", user_id: "farid-id" },
           tournament: { name: "KL Open" },
           payment: {
             payment_method: "razer_grabpay",
@@ -71,8 +70,7 @@ describe("notifyRefundSettlement", () => {
   it("writes to the payer in their saved language", async () => {
     givenRefund({
       registration: {
-        user_id: "farid-id",
-        participant: { first_name: "Farid", last_name: "Hamzah" },
+        participant: { first_name: "Farid", last_name: "Hamzah", user_id: "farid-id" },
         tournament: null,
         payment: {
           payment_method: "visa",
@@ -110,8 +108,7 @@ describe("notifyRefundSettlement", () => {
   it("emails a guardian who paid, naming the dependent (#716)", async () => {
     givenRefund({
       registration: {
-        user_id: "aina-id",
-        participant: { first_name: "Aina", last_name: "Rahman" },
+        participant: { first_name: "Aina", last_name: "Rahman", user_id: "aina-id" },
         tournament: { name: "KL Open" },
         payment: {
           payment_method: "fpx_b2c",
@@ -136,7 +133,7 @@ describe("notifyRefundSettlement", () => {
     const builder = mockFrom.mock.results[0].value as { select: ReturnType<typeof vi.fn> };
     const columns = (builder.select.mock.calls[0][0] as string).replace(/\s+/g, " ");
     expect(columns).toContain(
-      "payment:payments!current_payment_id( payment_method, user_id, payer:users!user_id(email, first_name, locale) )",
+      "payment:payments!current_payment_id( payment_method, user_id, payer:users!user_id(email, locale, ...player_profiles!user_id(first_name)) )",
     );
     expect(columns).not.toMatch(/registrations!registration_id\( user:/);
   });
@@ -166,7 +163,6 @@ describe("notifyRefundSettlement", () => {
   it("falls back when the name, tournament and payment method are missing", async () => {
     givenRefund({
       registration: {
-        user_id: "farid-id",
         participant: null,
         tournament: null,
         payment: {

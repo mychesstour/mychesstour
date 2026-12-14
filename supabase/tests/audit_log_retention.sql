@@ -65,12 +65,12 @@ DECLARE
 BEGIN
   -- ---- fixtures -------------------------------------------------------------
   INSERT INTO organizations (name, entity_type) VALUES ('RETENTION ORG', 'individual') RETURNING id INTO v_org;
-  INSERT INTO users (email, first_name, last_name) VALUES ('ret-paid@test.local','P','T')   RETURNING id INTO v_paid_user;
-  INSERT INTO users (email, first_name, last_name) VALUES ('ret-unpaid@test.local','U','T') RETURNING id INTO v_unpaid_user;
-  INSERT INTO users (email, first_name, last_name) VALUES ('ret-recent@test.local','R','T') RETURNING id INTO v_recent_user;
-  INSERT INTO users (email, first_name, last_name) VALUES ('ret-old@test.local','O','T')    RETURNING id INTO v_old_user;
-  INSERT INTO users (email, first_name, last_name) VALUES ('ret-closed@test.local','C','T') RETURNING id INTO v_closed_user;
-  INSERT INTO users (email, first_name, last_name) VALUES ('ret-rclosed@test.local','D','T') RETURNING id INTO v_rclosed_user;
+  v_paid_user := test.account('ret-paid@test.local', 'P', 'T');
+  v_unpaid_user := test.account('ret-unpaid@test.local', 'U', 'T');
+  v_recent_user := test.account('ret-recent@test.local', 'R', 'T');
+  v_old_user := test.account('ret-old@test.local', 'O', 'T');
+  v_closed_user := test.account('ret-closed@test.local', 'C', 'T');
+  v_rclosed_user := test.account('ret-rclosed@test.local', 'D', 'T');
 
   INSERT INTO tournaments (
     organization_id, name, venue_name, venue_state, venue_address,
@@ -103,7 +103,7 @@ BEGIN
   SELECT id INTO v_recent_t FROM tournaments WHERE organization_id = v_org AND name = 'RETENTION RECENTLY CLOSED T';
 
   -- ===== R1 ==================================================================
-  v_res        := create_registration_with_payment(v_paid_user, v_tournament, 'standard', 4000);
+  v_res        := create_registration_with_payment(test.pid(v_paid_user), v_tournament, 'standard', 4000);
   v_paid_reg   := (v_res ->> 'registration_id')::uuid;
   v_paid_pay   := (v_res ->> 'payment_id')::uuid;
 
@@ -132,7 +132,7 @@ BEGIN
     RAISE EXCEPTION 'R1 FAILED: confirming the registration was not audited (got % updates)', v_n;
   END IF;
 
-  v_res        := create_registration_with_payment(v_unpaid_user, v_tournament, 'standard', 4000);
+  v_res        := create_registration_with_payment(test.pid(v_unpaid_user), v_tournament, 'standard', 4000);
   v_unpaid_reg := (v_res ->> 'registration_id')::uuid;
   v_unpaid_pay := (v_res ->> 'payment_id')::uuid;
   PERFORM settle_registration_payment(v_unpaid_pay, false);
@@ -140,13 +140,13 @@ BEGIN
     RAISE EXCEPTION 'R1 FAILED: fixture registration did not fail';
   END IF;
 
-  v_res        := create_registration_with_payment(v_recent_user, v_tournament, 'standard', 4000);
+  v_res        := create_registration_with_payment(test.pid(v_recent_user), v_tournament, 'standard', 4000);
   v_recent_reg := (v_res ->> 'registration_id')::uuid;
 
-  v_res        := create_registration_with_payment(v_closed_user, v_closed_t, 'standard', 4000);
+  v_res        := create_registration_with_payment(test.pid(v_closed_user), v_closed_t, 'standard', 4000);
   v_closed_reg := (v_res ->> 'registration_id')::uuid;
   PERFORM settle_registration_payment((v_res ->> 'payment_id')::uuid, false);
-  v_res         := create_registration_with_payment(v_rclosed_user, v_recent_t, 'standard', 4000);
+  v_res         := create_registration_with_payment(test.pid(v_rclosed_user), v_recent_t, 'standard', 4000);
   v_rclosed_reg := (v_res ->> 'registration_id')::uuid;
   PERFORM settle_registration_payment((v_res ->> 'payment_id')::uuid, false);
 

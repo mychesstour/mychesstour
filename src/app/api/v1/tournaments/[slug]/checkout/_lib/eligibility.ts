@@ -10,7 +10,6 @@ import {
   type FeeTier,
   type PlayerSubject,
 } from "@/app/api/v1/tournaments/[slug]/registrations/validators";
-import type { AccountType } from "@/app/[locale]/profile/types";
 
 export interface CheckoutTournament {
   id: string;
@@ -26,7 +25,7 @@ export interface CheckoutTournament {
 export interface CheckoutParticipant {
   id: string;
   subject: PlayerSubject | null;
-  accountType: AccountType | null;
+  hasAccount: boolean;
   profile: EligibilityProfile | null;
 }
 
@@ -74,7 +73,7 @@ export function checkItem(
   }
 
   const ageError = checkParticipantAge({
-    account_type: participant.accountType,
+    has_account: participant.hasAccount,
     date_of_birth: participant.profile?.date_of_birth ?? null,
   });
   if (ageError) return { ok: false, response: ageError };

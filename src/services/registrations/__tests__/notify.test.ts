@@ -68,7 +68,7 @@ function givenRegistration(overrides: Record<string, unknown> = {}) {
     {
       data: {
         status: "confirmed",
-        user_id: PLAYER,
+        player_id: PLAYER,
         tournament: {
           name: "KL Open",
           slug: "kl-open-2026",

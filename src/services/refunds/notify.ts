@@ -23,13 +23,12 @@ export async function notifyRefundSettlement(
       .select(
         `refund_amount_cents,
          registration:registrations!registration_id(
-           user_id,
-           participant:users!user_id(first_name, last_name),
+           participant:player_profiles!player_id(first_name, last_name, user_id),
            tournament:tournaments(name),
            payment:payments!current_payment_id(
              payment_method,
              user_id,
-             payer:users!user_id(email, first_name, locale)
+             payer:users!user_id(email, locale, ...player_profiles!user_id(first_name))
            )
          )`,
       )
@@ -54,7 +53,8 @@ export async function notifyRefundSettlement(
     const registration = row.registration;
     const paidForSomeoneElse =
       registration?.payment?.user_id != null &&
-      registration.payment.user_id !== registration.user_id;
+      registration.participant != null &&
+      registration.payment.user_id !== registration.participant.user_id;
 
     const locale = recipientLocale(payer?.locale);
     await sendRefundOutcomeEmail(

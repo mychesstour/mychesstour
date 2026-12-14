@@ -1,7 +1,10 @@
 import { cache } from "react";
 import { createClient } from "@/services/supabase/server";
 import { supabaseAdmin } from "@/services/supabase/admin";
-import { lookupAppUserId } from "@/services/supabase/identity";
+import {
+  lookupAppPlayerId,
+  lookupAppUserId,
+} from "@/services/supabase/identity";
 import { noteAuditActor } from "@/services/supabase/audit-context";
 import type { UserOrganization } from "@/lib/auth/roles";
 import { avatarUrl } from "@/lib/storage/avatar";
@@ -46,6 +49,13 @@ export async function getAuthClaims(): Promise<AuthIdentity | null> {
 
 export async function getAppUserId(): Promise<string | null> {
   return (await getAuthClaims())?.id ?? null;
+}
+
+const lookupAppPlayerIdOnce = cache(lookupAppPlayerId);
+
+export async function getAppPlayerId(): Promise<string | null> {
+  const userId = await getAppUserId();
+  return userId ? lookupAppPlayerIdOnce(userId) : null;
 }
 
 export type NavUser = {

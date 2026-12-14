@@ -33,15 +33,9 @@ DECLARE
   v_ok     boolean;
   v_msg    text;
 BEGIN
-  INSERT INTO users (auth_user_id, email, first_name, last_name)
-    VALUES (gen_random_uuid(), 'own-owner@test.local', 'Olu', 'Owner')
-    RETURNING id INTO v_owner;
-  INSERT INTO users (auth_user_id, email, first_name, last_name)
-    VALUES (gen_random_uuid(), 'own-admin@test.local', 'Ada', 'Admin')
-    RETURNING id INTO v_admin;
-  INSERT INTO users (auth_user_id, email, first_name, last_name)
-    VALUES (gen_random_uuid(), 'own-member@test.local', 'Mo', 'Member')
-    RETURNING id INTO v_member;
+  v_owner := test.account('own-owner@test.local', 'Olu', 'Owner', gen_random_uuid());
+  v_admin := test.account('own-admin@test.local', 'Ada', 'Admin', gen_random_uuid());
+  v_member := test.account('own-member@test.local', 'Mo', 'Member', gen_random_uuid());
   INSERT INTO organizations (name, entity_type) VALUES ('OWNER ORG', 'individual') RETURNING id INTO v_org;
   INSERT INTO organization_memberships (organization_id, user_id, role_id) VALUES
     (v_org, v_owner, v_owner_role),

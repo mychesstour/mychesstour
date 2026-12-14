@@ -122,7 +122,7 @@ export async function fetchFidePlayer(
 export type FideSyncResult = "updated" | "not_found" | "failed";
 
 export async function syncFidePlayer(
-  userId: string,
+  playerId: string,
   fideId: number,
   firstName: string,
   lastName: string,
@@ -133,7 +133,7 @@ export async function syncFidePlayer(
     player = await fetchFidePlayer(fideId);
   } catch (error) {
     console.error(
-      `FIDE fetch failed for user ${userId} (fide_id ${fideId}):`,
+      `FIDE fetch failed for player ${playerId} (fide_id ${fideId}):`,
       error,
     );
     return "failed";
@@ -145,10 +145,13 @@ export async function syncFidePlayer(
   const { error } = await supabaseAdmin
     .from("player_profiles")
     .update(update)
-    .eq("user_id", userId);
+    .eq("id", playerId);
 
   if (error) {
-    console.error(`FIDE sync write failed for user ${userId}:`, error.message);
+    console.error(
+      `FIDE sync write failed for player ${playerId}:`,
+      error.message,
+    );
     return "failed";
   }
   return "updated";

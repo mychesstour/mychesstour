@@ -15,13 +15,20 @@ const {
 } = vi.hoisted(() => {
   const mockUpsert = vi.fn();
   const mockUpdateEq = vi.fn();
-  const mockUpdate = vi.fn(() => ({ eq: mockUpdateEq }));
+  const mockUpdate = vi.fn((_payload: Record<string, unknown>) => ({
+    eq: mockUpdateEq,
+  }));
   return {
     mockRpc: vi.fn(),
     mockUpsert,
     mockUpdate,
     mockUpdateEq,
-    mockFrom: vi.fn(() => ({ upsert: mockUpsert, update: mockUpdate })),
+    mockFrom: vi.fn(() => ({
+      update: (payload: Record<string, unknown>) =>
+        payload.oku_status === "pending"
+          ? { eq: vi.fn(() => mockUpsert(payload)) }
+          : mockUpdate(payload),
+    })),
     mockGetClaims: vi.fn(),
     mockGetDependent: vi.fn(),
     mockAssertUploaded: vi.fn(),
@@ -67,7 +74,7 @@ function view(overrides: Partial<DependentView> = {}): DependentView {
     guardianship_id: "dddddddd-0000-0000-0000-000000000001",
     first_name: "Kai",
     last_name: "Child",
-    account_type: "managed",
+    has_account: false,
     contact_email: null,
     relationship: "parent",
     basis: "minor",
@@ -123,7 +130,7 @@ describe("POST /api/v1/me/dependents/[id]/consents", () => {
     expect(res.status).toBe(200);
     expect(mockGetDependent).toHaveBeenCalledWith(GUARDIAN, CHILD_ID);
     expect(mockRpc).toHaveBeenCalledWith("record_sensitive_data_consent", {
-      p_user_id: CHILD_ID,
+      p_player_id: CHILD_ID,
       p_category: "health",
       p_granted: true,
       p_version: onBehalfConsent("health", "minor").version,
@@ -222,7 +229,7 @@ describe("POST /api/v1/me/dependents/[id]/consents", () => {
 });
 
 describe("POST /api/v1/me/dependents/[id]/oku", () => {
-  const PATH = `users/${CHILD_ID}/oku/1700000000000.png`;
+  const PATH = `players/${CHILD_ID}/oku/1700000000000.png`;
 
   it("refuses a new card once a minor has turned 18 (#721)", async () => {
     mockGetDependent.mockResolvedValue({
@@ -239,7 +246,7 @@ describe("POST /api/v1/me/dependents/[id]/oku", () => {
 
     expect(res.status).toBe(200);
     expect(mockRpc).toHaveBeenCalledWith("has_sensitive_data_consent", {
-      p_user_id: CHILD_ID,
+      p_player_id: CHILD_ID,
       p_category: "health",
     });
     expect(mockAssertUploaded).toHaveBeenCalledWith(
@@ -249,17 +256,15 @@ describe("POST /api/v1/me/dependents/[id]/oku", () => {
     );
     expect(mockUpsert).toHaveBeenCalledWith(
       expect.objectContaining({
-        user_id: CHILD_ID,
         oku_status: "pending",
         oku_document_path: PATH,
       }),
-      { onConflict: "user_id" },
     );
   });
 
   it("refuses a path outside the dependent's folder, such as the guardian's own", async () => {
     const res = await submitOku(
-      post("oku", { document_path: `users/${GUARDIAN}/oku/1.png` }),
+      post("oku", { document_path: `players/${GUARDIAN}/oku/1.png` }),
       params(),
     );
 
@@ -278,7 +283,7 @@ describe("POST /api/v1/me/dependents/[id]/oku", () => {
     expect((await res.json()).error.code).toBe("CONSENT_REQUIRED");
     expect(mockRpc).toHaveBeenCalledWith(
       "has_sensitive_data_consent",
-      expect.objectContaining({ p_user_id: CHILD_ID }),
+      expect.objectContaining({ p_player_id: CHILD_ID }),
     );
     expect(mockUpsert).not.toHaveBeenCalled();
   });
@@ -307,14 +312,14 @@ describe("DELETE /api/v1/me/dependents/[id]/oku", () => {
     expect(res.status).toBe(200);
     expect(mockRemoveAllUnder).toHaveBeenCalledWith(
       "oku-documents",
-      `users/${CHILD_ID}`,
+      `players/${CHILD_ID}`,
     );
     expect(mockUpdate).toHaveBeenCalledWith(
       expect.objectContaining({ oku_status: "none" }),
     );
-    expect(mockUpdateEq).toHaveBeenCalledWith("user_id", CHILD_ID);
+    expect(mockUpdateEq).toHaveBeenCalledWith("id", CHILD_ID);
     expect(mockRpc).toHaveBeenCalledWith("record_sensitive_data_consent", {
-      p_user_id: CHILD_ID,
+      p_player_id: CHILD_ID,
       p_category: "health",
       p_granted: false,
       p_recorded_by: GUARDIAN,

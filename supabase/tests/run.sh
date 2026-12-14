@@ -32,7 +32,17 @@ RACE_CONNINFO=${RACE_CONNINFO:-host=supabase_db_my-chess-tour port=5432 dbname=p
 if [ "$#" -gt 0 ]; then
   suites=("$@")
 else
-  suites=("$(dirname "$0")"/*.sql)
+  suites=()
+  for f in "$(dirname "$0")"/*.sql; do
+    case "$(basename "$f")" in _*) ;; *) suites+=("$f") ;; esac
+  done
+fi
+
+# Shared fixtures (the `test` schema) the suites call.
+if ! output=$(psql "$DB_URL" -X -q -v ON_ERROR_STOP=1 -f "$(dirname "$0")/_helpers.sql" 2>&1); then
+  echo "FAIL  _helpers.sql"
+  echo "$output" | sed 's/^/      /'
+  exit 1
 fi
 
 # The value goes inside a SQL string literal, so double any single quote.

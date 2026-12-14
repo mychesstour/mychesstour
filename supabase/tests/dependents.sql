@@ -3,8 +3,8 @@
 -- create_dependent() and revoke_dependent() (#712).
 --
 -- Covers:
---   D1  a minor dependent: managed users row with no login or email, a
---       player_profiles row with the date of birth, an active 'minor'
+--   D1  a minor dependent: a player_profiles row with no account, the name
+--       and the date of birth, an active 'minor'
 --       guardianship with the Terms version and no authorisation method; the
 --       guardian reads the dependent's profile through can_act_for()
 --   D2  an authorised adult dependent records 'guardian_attestation' and a
@@ -13,7 +13,7 @@
 --       'appointed' isn't a basis (#958), and a future date of birth, a blank name,
 --       missing Terms, a contact email on a minor and a 'carer' minor are
 --       refused; nothing is written by a refused call
---   D4  only a live self-managed account with a login can add dependents
+--   D4  only a live account can add dependents
 --   D5  adding the same dependent again: active raises DEPENDENT_EXISTS;
 --       revoked reactivates the same row and player record (case-insensitive
 --       name match), with the new basis and Terms
@@ -22,7 +22,7 @@
 --       registrations are returned, not cancelled; registrations and payments
 --       are unchanged; the guardian loses access at once
 --   D7  the cap of 10 active dependents holds for create and reactivation
---   D8  contact_email is refused on a self-managed account
+--   D8  contact_email is refused on a player with an account
 --   D9  clients can't call either function
 --
 -- HOW TO RUN: paste into the Supabase SQL editor AFTER applying the current
@@ -62,16 +62,9 @@ DECLARE
   v_i              integer;
 BEGIN
   -- ---- fixtures ------------------------------------------------------------
-  INSERT INTO users (auth_user_id, email, first_name, last_name)
-    VALUES (v_guardian_auth, 'dependents-guardian@test.local', 'Gina', 'Guardian')
-    RETURNING id INTO v_guardian;
-  INSERT INTO users (auth_user_id, email, first_name, last_name)
-    VALUES (v_other_auth, 'dependents-other@test.local', 'Otto', 'Other')
-    RETURNING id INTO v_other;
-  INSERT INTO users (email, first_name, last_name, account_type)
-    VALUES (NULL, 'Mia', 'Managed', 'managed')
-    RETURNING id INTO v_managed;
-  INSERT INTO player_profiles (user_id) VALUES (v_guardian), (v_other), (v_managed);
+  v_guardian := test.account('dependents-guardian@test.local', 'Gina', 'Guardian', v_guardian_auth);
+  v_other := test.account('dependents-other@test.local', 'Otto', 'Other', v_other_auth);
+  v_managed := test.dependent('Mia', 'Managed');
 
   INSERT INTO organizations (name, entity_type) VALUES ('DEPENDENTS ORG', 'individual') RETURNING id INTO v_org;
   INSERT INTO tournaments (
@@ -106,20 +99,19 @@ BEGIN
     RAISE EXCEPTION 'D1 FAIL: a new dependent was reported as reactivated';
   END IF;
 
-  SELECT u.account_type, u.auth_user_id, u.email, u.first_name, u.contact_email,
+  SELECT p.user_id, p.first_name, p.contact_email,
          p.date_of_birth, p.gender, p.nationality
     INTO v_row
-    FROM users u JOIN player_profiles p ON p.user_id = u.id
-    WHERE u.id = v_child;
-  IF v_row.account_type <> 'managed' OR v_row.auth_user_id IS NOT NULL
-     OR v_row.email IS NOT NULL OR v_row.contact_email IS NOT NULL
+    FROM player_profiles p
+    WHERE p.id = v_child;
+  IF NOT FOUND OR v_row.user_id IS NOT NULL OR v_row.contact_email IS NOT NULL
      OR v_row.first_name <> 'Kai' OR v_row.date_of_birth <> v_child_dob
      OR v_row.gender <> 'male' OR v_row.nationality <> 'MY' THEN
     RAISE EXCEPTION 'D1 FAIL: dependent rows are %', row_to_json(v_row);
   END IF;
 
   SELECT * INTO v_row FROM guardianships WHERE id = v_child_g;
-  IF v_row.guardian_user_id <> v_guardian OR v_row.dependent_user_id <> v_child
+  IF v_row.guardian_user_id <> v_guardian OR v_row.dependent_player_id <> test.pid(v_child)
      OR v_row.status <> 'active' OR v_row.basis <> 'minor'
      OR v_row.relationship <> 'parent' OR v_row.authorisation_method IS NOT NULL
      OR v_row.terms_version <> '2026-11-24' OR v_row.terms_accepted_at IS NULL THEN
@@ -129,7 +121,7 @@ BEGIN
   PERFORM set_config('request.jwt.claims',
     json_build_object('sub', v_guardian_auth, 'role', 'authenticated')::text, true);
   SET LOCAL ROLE authenticated;
-  SELECT count(*) INTO v_count FROM player_profiles WHERE user_id = v_child;
+  SELECT count(*) INTO v_count FROM player_profiles WHERE id = v_child;
   RESET ROLE;
   PERFORM set_config('request.jwt.claims', '{}', true);
   IF v_count <> 1 THEN
@@ -142,11 +134,11 @@ BEGIN
                             'carer', 'authorised', '2026-11-24',
                             p_contact_email => '  Ada.Assisted@Example.COM ');
   v_adult := (v_res->>'dependent_id')::uuid;
-  SELECT g.authorisation_method, g.basis, u.contact_email, u.email INTO v_row
-    FROM guardianships g JOIN users u ON u.id = g.dependent_user_id
+  SELECT g.authorisation_method, g.basis, p.contact_email, p.user_id INTO v_row
+    FROM guardianships g JOIN player_profiles p ON p.id = g.dependent_player_id
     WHERE g.id = (v_res->>'guardianship_id')::uuid;
   IF v_row.authorisation_method <> 'guardian_attestation' OR v_row.basis <> 'authorised'
-     OR v_row.contact_email <> 'ada.assisted@example.com' OR v_row.email IS NOT NULL THEN
+     OR v_row.contact_email <> 'ada.assisted@example.com' OR v_row.user_id IS NOT NULL THEN
     RAISE EXCEPTION 'D2 FAIL: authorised dependent is %', row_to_json(v_row);
   END IF;
 
@@ -156,7 +148,7 @@ BEGIN
   RAISE NOTICE 'D2 PASS: an authorised adult records the attestation and contact email';
 
   -- ===== D3 ===============================================================
-  SELECT count(*) INTO v_users_before FROM users;
+  SELECT count(*) INTO v_users_before FROM player_profiles;
 
   BEGIN
     PERFORM create_dependent(v_guardian, 'Old', 'Minor', v_adult_dob, 'parent', 'minor', '2026-11-24');
@@ -212,16 +204,16 @@ BEGIN
   EXCEPTION WHEN check_violation THEN NULL;
   END;
 
-  SELECT count(*) INTO v_count FROM users;
+  SELECT count(*) INTO v_count FROM player_profiles;
   IF v_count <> v_users_before THEN
-    RAISE EXCEPTION 'D3 FAIL: refused calls left % users rows behind', v_count - v_users_before;
+    RAISE EXCEPTION 'D3 FAIL: refused calls left % player rows behind', v_count - v_users_before;
   END IF;
   RAISE NOTICE 'D3 PASS: basis, age and input rules are enforced';
 
   -- ===== D4 ===============================================================
   BEGIN
     PERFORM create_dependent(v_managed, 'Sub', 'Dependent', v_child_dob, 'parent', 'minor', '2026-11-24');
-    RAISE EXCEPTION 'D4 FAIL: a managed account added a dependent';
+    RAISE EXCEPTION 'D4 FAIL: a player with no account added a dependent';
   EXCEPTION WHEN raise_exception THEN
     IF SQLERRM NOT LIKE 'GUARDIAN_NOT_ELIGIBLE%' THEN RAISE; END IF;
   END;
@@ -239,7 +231,7 @@ BEGIN
     IF SQLERRM NOT LIKE 'GUARDIAN_NOT_ELIGIBLE%' THEN RAISE; END IF;
   END;
   UPDATE users SET deleted_at = NULL WHERE id = v_other;
-  RAISE NOTICE 'D4 PASS: only a live self-managed account can add dependents';
+  RAISE NOTICE 'D4 PASS: only a live account can add dependents';
 
   -- ===== D5 ===============================================================
   BEGIN
@@ -255,7 +247,7 @@ BEGIN
   END IF;
 
   PERFORM revoke_dependent(v_guardian, v_child);
-  SELECT count(*) INTO v_users_before FROM users;
+  SELECT count(*) INTO v_users_before FROM player_profiles;
   v_res := create_dependent(v_guardian, 'KAI', 'child', v_child_dob,
                             'legal_guardian', 'minor', '2026-12-01');
   IF NOT (v_res->>'reactivated')::boolean
@@ -263,7 +255,7 @@ BEGIN
      OR (v_res->>'guardianship_id')::uuid <> v_child_g THEN
     RAISE EXCEPTION 'D5 FAIL: re-adding a revoked dependent returned %', v_res;
   END IF;
-  SELECT count(*) INTO v_count FROM users;
+  SELECT count(*) INTO v_count FROM player_profiles;
   IF v_count <> v_users_before THEN
     RAISE EXCEPTION 'D5 FAIL: re-adding created a second player record';
   END IF;
@@ -275,13 +267,13 @@ BEGIN
   RAISE NOTICE 'D5 PASS: re-adding reactivates the existing record';
 
   -- ===== D6 ===============================================================
-  v_res := create_registration_with_payment(v_child, v_t_upcoming, 'standard', 10000, v_guardian);
+  v_res := create_registration_with_payment(test.pid(v_child), v_t_upcoming, 'standard', 10000, v_guardian);
   v_reg_confirmed := (v_res->>'registration_id')::uuid;
   v_pay_confirmed := (v_res->>'payment_id')::uuid;
   SELECT gross_amount_cents INTO v_gross FROM payments WHERE id = v_pay_confirmed;
   PERFORM settle_registration_payment(v_pay_confirmed, true, v_gross, 'fpx_b2c');
 
-  v_res := create_registration_with_payment(v_child, v_t_second, 'standard', 10000, v_guardian);
+  v_res := create_registration_with_payment(test.pid(v_child), v_t_second, 'standard', 10000, v_guardian);
   v_reg_pending := (v_res->>'registration_id')::uuid;
   v_pay_pending := (v_res->>'payment_id')::uuid;
 
@@ -317,9 +309,9 @@ BEGIN
   IF v_row.status <> 'revoked' OR v_row.revoked_at IS NULL THEN
     RAISE EXCEPTION 'D6 FAIL: guardianship after revoke is %', row_to_json(v_row);
   END IF;
-  IF NOT EXISTS (SELECT 1 FROM registrations WHERE id = v_reg_confirmed AND status = 'confirmed' AND user_id = v_child)
+  IF NOT EXISTS (SELECT 1 FROM registrations WHERE id = v_reg_confirmed AND status = 'confirmed' AND player_id = v_child)
      OR NOT EXISTS (SELECT 1 FROM payments WHERE id = v_pay_confirmed AND status = 'paid' AND user_id = v_guardian)
-     OR NOT EXISTS (SELECT 1 FROM users WHERE id = v_child AND deleted_at IS NULL) THEN
+     OR NOT EXISTS (SELECT 1 FROM player_profiles WHERE id = v_child) THEN
     RAISE EXCEPTION 'D6 FAIL: revoke changed the dependent''s registrations, payments or record';
   END IF;
 
@@ -333,7 +325,7 @@ BEGIN
   PERFORM set_config('request.jwt.claims',
     json_build_object('sub', v_guardian_auth, 'role', 'authenticated')::text, true);
   SET LOCAL ROLE authenticated;
-  SELECT count(*) INTO v_count FROM player_profiles WHERE user_id = v_child;
+  SELECT count(*) INTO v_count FROM player_profiles WHERE id = v_child;
   RESET ROLE;
   PERFORM set_config('request.jwt.claims', '{}', true);
   IF v_count <> 0 THEN
@@ -363,11 +355,11 @@ BEGIN
 
   -- ===== D8 ===============================================================
   BEGIN
-    UPDATE users SET contact_email = 'x@example.com' WHERE id = v_guardian;
-    RAISE EXCEPTION 'D8 FAIL: a self-managed account got a contact email';
+    UPDATE player_profiles SET contact_email = 'x@example.com' WHERE user_id = v_guardian;
+    RAISE EXCEPTION 'D8 FAIL: a player with an account got a contact email';
   EXCEPTION WHEN check_violation THEN NULL;
   END;
-  RAISE NOTICE 'D8 PASS: contact_email is for managed accounts only';
+  RAISE NOTICE 'D8 PASS: contact_email is for players with no account only';
 
   -- ===== D9 ===============================================================
   PERFORM set_config('request.jwt.claims',

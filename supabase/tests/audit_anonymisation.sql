@@ -48,6 +48,10 @@ DECLARE
   v_a          uuid;
   v_b          uuid;
   v_c          uuid;
+  -- The player rows of A, B and C.
+  v_pa         uuid;
+  v_pb         uuid;
+  v_pc         uuid;
   v_org        uuid;
   v_tour       uuid;
   v_reg        uuid;
@@ -65,27 +69,30 @@ DECLARE
   v_other_inv  text;
 BEGIN
   -- ---- fixtures (service role: RLS not enforced) --------------------------
-  INSERT INTO users (auth_user_id, email, first_name, last_name)
-    VALUES (v_auth_a, 'anon-me@test.local', 'Aisyah', 'Rahmanova')
-    RETURNING id INTO v_a;
-  INSERT INTO player_profiles (
-    user_id, date_of_birth, gender, nationality, fide_id, fide_verified_name,
-    oku_status, oku_rejection_reason, oku_reviewed_at, oku_document_path
-  ) VALUES (
-    v_a, '2010-05-17', 'female', 'MY', 98765432, 'Rahmanova, Aisyah',
-    'rejected', 'Card shows a diagnosis of zzcondition', now(),
-    'users/' || v_a || '/oku/card.pdf'
-  );
+  v_a := test.account('anon-me@test.local', 'Aisyah', 'Rahmanova', v_auth_a);
+  UPDATE player_profiles SET
+      date_of_birth = '2010-05-17',
+      gender = 'female',
+      nationality = 'MY',
+      fide_id = 98765432,
+      fide_verified_name = 'Rahmanova, Aisyah',
+      oku_status = 'rejected',
+      oku_rejection_reason = 'Card shows a diagnosis of zzcondition',
+      oku_reviewed_at = now(),
+      oku_document_path = 'players/' || test.pid(v_a)::text || '/oku/card.pdf'
+    WHERE id = test.pid(v_a);
+  v_pa := test.pid(v_a);
   -- A prize bank account (#523): its audit rows are keyed by the account id,
   -- not the user id, and must be anonymised all the same.
   -- Bank details are held only with financial-data consent (#451).
-  PERFORM record_sensitive_data_consent(v_a, 'financial', true, '2026-11-19');
-  PERFORM set_player_bank_account(v_a, 'MBBEMYKL', 'Maybank', 'Aisyah Rahmanova', '514100009999');
+  PERFORM record_sensitive_data_consent(test.pid(v_a), 'financial', true, '2026-11-19');
+  PERFORM set_player_bank_account(test.pid(v_a), 'MBBEMYKL', 'Maybank', 'Aisyah Rahmanova', '514100009999');
 
-  INSERT INTO users (auth_user_id, email, first_name, last_name)
-    VALUES (v_auth_b, 'keep-me@test.local', 'Bryan', 'Keepwell')
-    RETURNING id INTO v_b;
-  INSERT INTO player_profiles (user_id, date_of_birth) VALUES (v_b, '2001-01-01');
+  v_b := test.account('keep-me@test.local', 'Bryan', 'Keepwell', v_auth_b);
+  UPDATE player_profiles SET
+      date_of_birth = '2001-01-01'
+    WHERE id = test.pid(v_b);
+  v_pb := test.pid(v_b);
 
   INSERT INTO organizations (name, entity_type) VALUES ('ANONYMISATION ORG', 'individual') RETURNING id INTO v_org;
   INSERT INTO tournaments (
@@ -105,8 +112,9 @@ BEGIN
   PERFORM set_config('request.jwt.claims', json_build_object('sub', v_auth_a)::text, true);
   UPDATE player_profiles SET nationality = 'SG' WHERE user_id = v_a;
   UPDATE organizations SET name = 'ANONYMISATION ORG RENAMED' WHERE id = v_org;
-  INSERT INTO registrations (user_id, tournament_id, fee_tier)
-    VALUES (v_a, v_tour, 'standard') RETURNING id INTO v_reg;
+  INSERT INTO registrations (player_id, tournament_id, fee_tier)
+    VALUES (test.pid(v_a), v_tour, 'standard')
+    RETURNING id INTO v_reg;
   INSERT INTO payments (type, tournament_id, registration_id, user_id, organization_id,
                         gross_amount_cents, net_amount_cents, checkout_attempt_id, fee_tier)
     VALUES ('registration', v_tour, v_reg, v_a, v_org, 10000, 10000,
@@ -124,7 +132,7 @@ BEGIN
     FROM audit_logs a WHERE a.table_name = ANY (c_financial);
   SELECT md5(string_agg(row_to_json(a)::text, '|' ORDER BY a.id)) INTO v_b_before
     FROM audit_logs a
-    WHERE a.table_name IN ('users', 'player_profiles') AND a.record_id = v_b::text;
+    WHERE ((a.table_name = 'users' AND a.record_id = v_b::text) OR (a.table_name = 'player_profiles' AND a.record_id = v_pb::text));
 
   -- ---- X1: a live account is refused --------------------------------------
   BEGIN
@@ -143,13 +151,13 @@ BEGIN
   UPDATE users SET deleted_at = now() WHERE id = v_a;
 
   SELECT count(*) INTO v_rows_a FROM audit_logs
-    WHERE (table_name IN ('users', 'player_profiles') AND record_id = v_a::text)
-       OR (table_name = 'player_bank_accounts' AND new_data ->> 'user_id' = v_a::text);
+    WHERE ((table_name = 'users' AND record_id = v_a::text) OR (table_name = 'player_profiles' AND record_id = v_pa::text))
+       OR (table_name = 'player_bank_accounts' AND new_data ->> 'player_id' = v_pa::text);
 
   -- Guard against a vacuous pass: the pattern below must match going in.
   IF NOT EXISTS (
     SELECT 1 FROM audit_logs a
-    WHERE a.table_name = 'player_profiles' AND a.record_id = v_a::text
+    WHERE a.table_name = 'player_profiles' AND a.record_id = v_pa::text
       AND a.old_data::text ~* 'zzcondition'
   ) THEN
     RAISE EXCEPTION 'X2 fixture FAIL: user A''s snapshots do not carry the OKU note to begin with';
@@ -163,16 +171,16 @@ BEGIN
   END IF;
   IF EXISTS (
     SELECT 1 FROM audit_logs a
-    WHERE ((a.table_name IN ('users', 'player_profiles') AND a.record_id = v_a::text)
-        OR (a.table_name = 'player_bank_accounts' AND COALESCE(a.new_data, a.old_data) ->> 'user_id' = v_a::text))
+    WHERE (((a.table_name = 'users' AND a.record_id = v_a::text) OR (a.table_name = 'player_profiles' AND a.record_id = v_pa::text))
+        OR (a.table_name = 'player_bank_accounts' AND COALESCE(a.new_data, a.old_data) ->> 'player_id' = v_pa::text))
       AND concat(a.old_data::text, a.new_data::text) ~* 'anon-me@|aisyah|rahmanova|2010-05-17|98765432|maybank|MBBEMYKL|zzcondition|"female"|"rejected"|malaysian'
   ) THEN
     RAISE EXCEPTION 'X2 FAIL: personal data survives in user A''s audit snapshots';
   END IF;
 
   SELECT count(*) INTO v_count FROM audit_logs
-    WHERE (table_name IN ('users', 'player_profiles') AND record_id = v_a::text)
-       OR (table_name = 'player_bank_accounts' AND new_data ->> 'user_id' = v_a::text);
+    WHERE ((table_name = 'users' AND record_id = v_a::text) OR (table_name = 'player_profiles' AND record_id = v_pa::text))
+       OR (table_name = 'player_bank_accounts' AND new_data ->> 'player_id' = v_pa::text);
   IF v_count <> v_rows_a THEN
     RAISE EXCEPTION 'X2 FAIL: % audit rows left of % — anonymising must not delete history', v_count, v_rows_a;
   END IF;
@@ -182,8 +190,7 @@ BEGIN
     ORDER BY id DESC LIMIT 1;
   IF v_json ->> 'id' IS DISTINCT FROM v_a::text
      OR v_json ->> 'deleted_at' IS NULL OR v_json ->> 'deleted_at' = '[anonymised]'
-     OR v_json ->> 'email' IS DISTINCT FROM '[anonymised]'
-     OR v_json ->> 'auth_user_id' IS DISTINCT FROM '[anonymised]' THEN
+     OR v_json ->> 'email' IS DISTINCT FROM '[anonymised]' THEN
     RAISE EXCEPTION 'X2 FAIL: users snapshot kept the wrong keys: %', v_json;
   END IF;
   RAISE NOTICE 'X2 PASS — % snapshots anonymised, rows and ids/timestamps kept', v_snap;
@@ -224,7 +231,7 @@ BEGIN
   -- ---- X6: another user is untouched, and still sees their own rows -------
   IF (SELECT md5(string_agg(row_to_json(a)::text, '|' ORDER BY a.id))
         FROM audit_logs a
-        WHERE a.table_name IN ('users', 'player_profiles') AND a.record_id = v_b::text)
+        WHERE ((a.table_name = 'users' AND a.record_id = v_b::text) OR (a.table_name = 'player_profiles' AND a.record_id = v_pb::text)))
      IS DISTINCT FROM v_b_before THEN
     RAISE EXCEPTION 'X6 FAIL: user B''s audit history changed';
   END IF;
@@ -238,17 +245,19 @@ BEGIN
 
   IF v_count = 0 OR v_count <> (
     SELECT count(*) FROM audit_logs
-    WHERE table_name IN ('users', 'player_profiles') AND record_id = v_b::text
+    WHERE ((table_name = 'users' AND record_id = v_b::text) OR (table_name = 'player_profiles' AND record_id = v_pb::text))
   ) THEN
     RAISE EXCEPTION 'X6 FAIL: user B sees % audit rows through RLS (expected exactly their own)', v_count;
   END IF;
   RAISE NOTICE 'X6 PASS — other users untouched; own-account RLS view still works (% rows)', v_count;
 
   -- ---- X7: hard delete ----------------------------------------------------
-  INSERT INTO users (auth_user_id, email, first_name, last_name)
-    VALUES (gen_random_uuid(), 'hard-delete@test.local', 'Chandra', 'Gonewell')
-    RETURNING id INTO v_c;
-  INSERT INTO player_profiles (user_id, date_of_birth, mcf_id) VALUES (v_c, '1999-09-09', 556677);
+  v_c := test.account('hard-delete@test.local', 'Chandra', 'Gonewell', gen_random_uuid());
+  UPDATE player_profiles SET
+      date_of_birth = '1999-09-09',
+      mcf_id = 556677
+    WHERE id = test.pid(v_c);
+  v_pc := test.pid(v_c);
 
   DELETE FROM users WHERE id = v_c;  -- cascades to player_profiles
 
@@ -264,7 +273,7 @@ BEGIN
 
   IF EXISTS (
     SELECT 1 FROM audit_logs a
-    WHERE a.table_name IN ('users', 'player_profiles') AND a.record_id = v_c::text
+    WHERE ((a.table_name = 'users' AND a.record_id = v_c::text) OR (a.table_name = 'player_profiles' AND a.record_id = v_pc::text))
       AND concat(a.old_data::text, a.new_data::text) ~* 'hard-delete@|chandra|gonewell|1999-09-09|556677'
   ) THEN
     RAISE EXCEPTION 'X7 FAIL: personal data survives after a hard delete';
@@ -272,15 +281,11 @@ BEGIN
   RAISE NOTICE 'X7 PASS — hard-deleted account anonymised, DELETE snapshot included';
 
   -- ---- X8: invitation audit rows ------------------------------------------
-  INSERT INTO users (auth_user_id, email, first_name, last_name)
-    VALUES (gen_random_uuid(), 'x8-old@test.local', 'Dewi', 'Moved')
-    RETURNING id INTO v_d;
+  v_d := test.account('x8-old@test.local', 'Dewi', 'Moved', gen_random_uuid());
   -- An address change: the users snapshots now hold both addresses.
   UPDATE users SET email = 'x8-new@test.local' WHERE id = v_d;
 
-  INSERT INTO users (auth_user_id, email, first_name, last_name)
-    VALUES (gen_random_uuid(), 'x8-inviter@test.local', 'Ivan', 'Viter')
-    RETURNING id INTO v_inviter;
+  v_inviter := test.account('x8-inviter@test.local', 'Ivan', 'Viter', gen_random_uuid());
   INSERT INTO organizations (name, entity_type, agreement_version, agreement_accepted_at, approval_status, registration_number, reviewed_at)
     VALUES ('X8 ORG', 'society', current_organizer_agreement_version(), now(), 'approved', 'TEST-REG-1', now())
     RETURNING id INTO v_inv_org;

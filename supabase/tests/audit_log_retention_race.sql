@@ -62,7 +62,7 @@ DECLARE
     DELETE FROM checkout_attempts WHERE tournament_id = %1$L;
     DELETE FROM registrations WHERE tournament_id = %1$L;
     DELETE FROM tournaments   WHERE id = %1$L;
-    DELETE FROM users         WHERE email LIKE 'retention-race-' || %3$L || '-%%';
+    DELETE FROM auth.users         WHERE email LIKE 'retention-race-' || %3$L || '-%%';
     UPDATE organizations SET deleted_at = now() WHERE id = %2$L;
   $q$;
 BEGIN
@@ -79,10 +79,8 @@ BEGIN
     ) AS r(id uuid);
 
     SELECT array_agg(id ORDER BY id) INTO v_users FROM dblink('race_a', format(
-      $q$INSERT INTO users (email, first_name, last_name)
-         SELECT format('retention-race-%%s-%%s@test.local', %L, i), 'P' || i, 'T'
-         FROM generate_series(1, 2) AS i
-         RETURNING id$q$, v_tag)
+      $q$SELECT test.account(format('retention-race-%%s-%%s@test.local', %L, i), 'P' || i, 'T')
+         FROM generate_series(1, 2) AS i$q$, v_tag)
     ) AS r(id uuid);
 
     SELECT id INTO v_t FROM dblink('race_a', format(
@@ -101,7 +99,7 @@ BEGIN
 
     FOR i IN 1..2 LOOP
       SELECT res::jsonb INTO v_res FROM dblink('race_a', format(
-        $q$SELECT create_registration_with_payment(%L, %L, 'standard', 4000)::text$q$,
+        $q$SELECT create_registration_with_payment(test.pid(%L), %L, 'standard', 4000)::text$q$,
         v_users[i], v_t)) AS r(res text);
       v_regs := v_regs || (v_res ->> 'registration_id')::uuid;
       v_pays := v_pays || (v_res ->> 'payment_id')::uuid;

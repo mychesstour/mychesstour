@@ -32,10 +32,11 @@ export interface AccountClaimView {
 
 type Person = { first_name: string | null; last_name: string | null } | null;
 
-function nameOf(person: Person): string {
+function nameOf(account: { player: Person } | null): string {
   return (
-    [person?.first_name, person?.last_name].filter(Boolean).join(" ") ||
-    "Your guardian"
+    [account?.player?.first_name, account?.player?.last_name]
+      .filter(Boolean)
+      .join(" ") || "Your guardian"
   );
 }
 
@@ -49,9 +50,9 @@ export async function getAccountClaimByToken(
   const { data, error } = await supabaseAdmin
     .from("account_claims")
     .select(
-      `status, email, expires_at, guardian_user_id, dependent_user_id,
-       dependent:users!dependent_user_id(first_name, last_name, account_type),
-       guardian:users!guardian_user_id(first_name, last_name)`,
+      `status, email, expires_at, guardian_user_id, dependent_player_id,
+       dependent:player_profiles!dependent_player_id(first_name, last_name, user_id),
+       guardian:users!guardian_user_id(player:player_profiles!user_id(first_name, last_name))`,
     )
     .eq("token_hash", tokenHash)
     .maybeSingle();
@@ -73,7 +74,7 @@ export async function getAccountClaimByToken(
       .from("guardianships")
       .select("id")
       .eq("guardian_user_id", row.guardian_user_id)
-      .eq("dependent_user_id", row.dependent_user_id)
+      .eq("dependent_player_id", row.dependent_player_id)
       .eq("status", "active")
       .maybeSingle();
     if (gError) {
@@ -81,7 +82,7 @@ export async function getAccountClaimByToken(
         `account claim guardianship lookup failed: ${gError.message}`,
       );
     }
-    if (!guardianship || row.dependent?.account_type !== "managed") {
+    if (!guardianship || !row.dependent || row.dependent.user_id !== null) {
       state = "closed";
     }
   }

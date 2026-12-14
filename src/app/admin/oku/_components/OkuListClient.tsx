@@ -42,11 +42,12 @@ function SubmissionRow({ s }: { s: OkuSubmission }) {
     month: "short",
     year: "numeric",
   });
-  const name = `${s.first_name} ${s.last_name}`.trim() || s.email || s.user_id;
+  const name =
+    `${s.first_name} ${s.last_name}`.trim() || s.email || s.player_id;
 
   return (
     <Link
-      href={`/admin/oku/${s.user_id}`}
+      href={`/admin/oku/${s.player_id}`}
       className="card hover:border-gold-dim flex flex-col gap-2 px-5 py-4 transition-colors sm:flex-row sm:items-center sm:gap-4"
     >
       <div className="min-w-0 flex-1">
@@ -146,7 +147,7 @@ export default function OkuListClient({ data }: Props) {
       ) : (
         <div className="flex flex-col gap-3">
           {filtered.map((s) => (
-            <SubmissionRow key={s.user_id} s={s} />
+            <SubmissionRow key={s.player_id} s={s} />
           ))}
         </div>
       )}

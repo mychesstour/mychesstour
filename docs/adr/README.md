@@ -44,7 +44,7 @@ old one `Superseded by NNNN`, and link both ways.
 | 0019 | [FIDE ratings are scraped from profile pages](0019-fide-ratings-are-scraped.md)                        | Superseded by 0029 |
 | 0020 | [Invitation tokens are stored hashed](0020-invitation-tokens-are-stored-hashed.md)                     | Accepted           |
 | 0021 | [The roster shows only what organizers may see](0021-roster-shows-only-what-organizers-may-see.md)     | Accepted           |
-| 0022 | [Session identity and audit scope on the server](0022-session-identity-and-audit-scope.md)             | Accepted           |
+| 0022 | [Session identity and audit scope on the server](0022-session-identity-and-audit-scope.md)             | Superseded in part |
 | 0023 | [Uploads are verified before their path is recorded](0023-uploads-are-verified-before-registration.md) | Accepted           |
 | 0024 | [Text sent to and received from CHIP Send](0024-text-to-and-from-chip-send.md)                         | Accepted           |
 | 0025 | [The CHIP Collect and CHIP Send clients](0025-chip-clients.md)                                         | Accepted           |
@@ -58,3 +58,4 @@ old one `Superseded by NNNN`, and link both ways.
 | 0033 | [Locale-prefixed routing with next-intl](0033-locale-prefixed-routing-with-next-intl.md)               | Accepted           |
 | 0034 | [Every published legal version stays readable](0034-every-published-legal-version-stays-readable.md)   | Accepted           |
 | 0035 | [Client IP comes from `cf-connecting-ip`](0035-client-ip-comes-from-cf-connecting-ip.md)               | Accepted           |
+| 0036 | [Accounts and players are separate rows](0036-accounts-and-players-are-separate-rows.md)               | Accepted           |

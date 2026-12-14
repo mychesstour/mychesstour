@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import type { ChessTitle } from "@/app/[locale]/tournaments/types";
 import type { Restrictions } from "@/app/[locale]/tournaments/[slug]/types";
-import type { AccountType, OkuStatus } from "@/app/[locale]/profile/types";
+import type { OkuStatus } from "@/app/[locale]/profile/types";
 import {
   checkAgeEligibility,
   checkRatingEligibility,
@@ -96,7 +96,7 @@ export function normalizeRestrictions(raw: unknown): Restrictions | null {
 }
 
 export interface Participant {
-  account_type: AccountType | null;
+  has_account: boolean;
   date_of_birth: string | null;
 }
 
@@ -105,7 +105,7 @@ export function checkParticipantAge(
   today?: string,
 ): NextResponse | null {
   if (
-    participant.account_type === "managed" ||
+    !participant.has_account ||
     participant.date_of_birth == null ||
     !isUnderAdultAge(participant.date_of_birth, today)
   ) {

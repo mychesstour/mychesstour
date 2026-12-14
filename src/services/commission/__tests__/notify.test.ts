@@ -76,7 +76,7 @@ describe("loadOrganizerRecipients", () => {
       [
         "select",
         [
-          "user:users!inner(email, first_name, locale), roles!inner(name), organization:organizations!inner(id)",
+          "user:users!inner(email, locale, ...player_profiles!user_id(first_name)), roles!inner(name), organization:organizations!inner(id)",
         ],
       ],
       ["in", ["roles.name", ["owner", "admin"]]],

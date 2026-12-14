@@ -45,8 +45,8 @@ DECLARE
   v_case   record;
 BEGIN
   INSERT INTO organizations (name, entity_type) VALUES ('COMMISSION ORG', 'individual') RETURNING id INTO v_org;
-  INSERT INTO users (email, first_name, last_name) VALUES ('commission-a@test.local','A','T') RETURNING id INTO v_user_a;
-  INSERT INTO users (email, first_name, last_name) VALUES ('commission-b@test.local','B','T') RETURNING id INTO v_user_b;
+  v_user_a := test.account('commission-a@test.local', 'A', 'T');
+  v_user_b := test.account('commission-b@test.local', 'B', 'T');
 
   -- ===== C1: a published tournament is 8%; the organizer's share is gone ====
   v_t := pg_temp.new_tournament(v_org, 'COMMISSION T1', 10000);
@@ -79,7 +79,7 @@ BEGIN
     ) AS c(fee, platform_fee, net)
   LOOP
     v_t := pg_temp.new_tournament(v_org, 'COMMISSION FEE ' || v_case.fee, v_case.fee);
-    v_res := create_registration_with_payment(v_user_a, v_t, 'standard', v_case.fee);
+    v_res := create_registration_with_payment(test.pid(v_user_a), v_t, 'standard', v_case.fee);
     SELECT * INTO v_pay FROM payments WHERE id = (v_res->>'payment_id')::uuid;
     IF v_pay.gross_amount_cents <> v_case.fee
        OR v_pay.platform_fee_cents <> v_case.platform_fee
@@ -101,7 +101,7 @@ BEGIN
   INSERT INTO commission_rates (rate, effective_at) VALUES (10, now());
   v_t := pg_temp.new_tournament(v_org, 'COMMISSION OLD RATE', 10000);
   INSERT INTO commission_rates (rate, effective_at) VALUES (8, now());
-  v_res := create_registration_with_payment(v_user_b, v_t, 'standard', 10000);
+  v_res := create_registration_with_payment(test.pid(v_user_b), v_t, 'standard', 10000);
   SELECT * INTO v_pay FROM payments WHERE id = (v_res->>'payment_id')::uuid;
   IF v_pay.gross_amount_cents <> 10000 OR v_pay.platform_fee_cents <> 1000
      OR v_pay.net_amount_cents <> 9000 THEN
@@ -130,7 +130,7 @@ BEGIN
   END LOOP;
   INSERT INTO commission_rates (rate, effective_at) VALUES (7.5, now());
   v_t := pg_temp.new_tournament(v_org, 'COMMISSION DECIMAL', 2501);
-  v_res := create_registration_with_payment(v_user_a, v_t, 'standard', 2501);
+  v_res := create_registration_with_payment(test.pid(v_user_a), v_t, 'standard', 2501);
   SELECT * INTO v_pay FROM payments WHERE id = (v_res->>'payment_id')::uuid;
   IF v_pay.platform_fee_cents <> 187 OR v_pay.net_amount_cents <> 2314 THEN
     RAISE EXCEPTION 'C4 FAIL: a 7.5%% checkout of 2501 took fee % / net % (expected 187 / 2314)',

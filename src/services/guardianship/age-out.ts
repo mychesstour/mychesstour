@@ -18,18 +18,24 @@ interface AgeOutRow {
   stage: AgeOutStage;
   guardianship_id: string;
   guardian_user_id: string;
-  dependent_user_id: string;
+  dependent_player_id: string;
   turns_18_on: string;
   access_ends_on: string;
 }
 
-interface Person {
+interface Guardian {
   id: string;
-  email: string | null;
-  contact_email: string | null;
+  email: string;
   first_name: string | null;
   last_name: string | null;
   locale: string;
+}
+
+interface Player {
+  id: string;
+  contact_email: string | null;
+  first_name: string;
+  last_name: string;
 }
 
 export interface AgeOutRunStats {
@@ -96,13 +102,19 @@ export async function runGuardianshipAgeOuts(): Promise<AgeOutRunStats> {
   };
   if (rows.length === 0) return stats;
 
-  const ids = [
-    ...new Set(rows.flatMap((r) => [r.guardian_user_id, r.dependent_user_id])),
-  ];
-  const { data, error } = await supabaseAdmin
-    .from("users")
-    .select("id, email, contact_email, first_name, last_name, locale")
-    .in("id", ids);
+  const [guardianResult, playerResult] = await Promise.all([
+    supabaseAdmin
+      .from("users")
+      .select(
+        "id, email, locale, ...player_profiles!user_id(first_name, last_name)",
+      )
+      .in("id", [...new Set(rows.map((r) => r.guardian_user_id))]),
+    supabaseAdmin
+      .from("player_profiles")
+      .select("id, contact_email, first_name, last_name")
+      .in("id", [...new Set(rows.map((r) => r.dependent_player_id))]),
+  ]);
+  const error = guardianResult.error ?? playerResult.error;
   if (error) {
     console.error(
       "Guardianship age-outs: failed to load the people to email",
@@ -112,12 +124,17 @@ export async function runGuardianshipAgeOuts(): Promise<AgeOutRunStats> {
     await releaseNotices(rows);
     return stats;
   }
-  const people = new Map(((data ?? []) as Person[]).map((p) => [p.id, p]));
+  const guardians = new Map(
+    ((guardianResult.data ?? []) as Guardian[]).map((g) => [g.id, g]),
+  );
+  const players = new Map(
+    ((playerResult.data ?? []) as Player[]).map((p) => [p.id, p]),
+  );
 
   const sends: { row: AgeOutRow; send: Promise<void> }[] = [];
   for (const row of rows) {
-    const guardian = people.get(row.guardian_user_id);
-    const player = people.get(row.dependent_user_id);
+    const guardian = guardians.get(row.guardian_user_id);
+    const player = players.get(row.dependent_player_id);
     const base = (locale: Locale) => {
       const t = translatorFor(locale);
       return {
@@ -149,9 +166,7 @@ export async function runGuardianshipAgeOuts(): Promise<AgeOutRunStats> {
       });
     }
     if (player?.contact_email) {
-      const playerLocale = guardian
-        ? guardianLocale
-        : recipientLocale(player.locale);
+      const playerLocale = guardianLocale;
       sends.push({
         row,
         send: sendGuardianshipAgeOutEmail(

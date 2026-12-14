@@ -157,8 +157,8 @@ describe("notifyMemberInvited", () => {
     recipient: Record<string, unknown> | null = { first_name: "Farid" },
   ) {
     tables.organizations = [{ data: { name: "KL Chess Club" }, error: null }];
+    tables.player_profiles = [{ data: inviter, error: null }];
     tables.users = [
-      { data: inviter, error: null },
       { data: recipient, error: null },
     ];
   }

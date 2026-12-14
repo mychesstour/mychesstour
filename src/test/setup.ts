@@ -1,6 +1,6 @@
 import { beforeEach, vi } from "vitest";
 import { resetAfterCallbacks } from "./after";
-import { appIdFor } from "./identity";
+import { appIdFor, playerIdFor } from "./identity";
 
 vi.mock("next/server", async (importOriginal) => ({
   ...(await importOriginal<typeof import("next/server")>()),
@@ -13,6 +13,7 @@ beforeEach(() => {
 
 vi.mock("@/services/supabase/identity", () => ({
   lookupAppUserId: vi.fn(async (authUserId: string) => appIdFor(authUserId)),
+  lookupAppPlayerId: vi.fn(async (appUserId: string) => playerIdFor(appUserId)),
 }));
 
 vi.mock("@/services/rate-limit/window", () => ({

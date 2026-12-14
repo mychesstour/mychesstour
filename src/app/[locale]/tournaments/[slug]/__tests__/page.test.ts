@@ -418,26 +418,31 @@ function makeChain(resolveWith: unknown) {
 }
 
 // Builds a from() implementation for fetchStartingRank tests (user=null).
-// registrations → resolved data chain (fetchStartingRank data call)
-// users / player_profiles → chain with .in() override returning row arrays
+// registrations → resolved data chain, each row embedding its player built
+// from the name rows and profile rows given here.
 function makeFromMock(
-  registrationFetchData: unknown,
-  usersData: unknown,
-  profilesData: unknown,
+  registrationFetchData: { data: unknown; error: unknown },
+  usersData: { id: string; first_name: string; last_name: string }[],
+  profilesData: ({ player_id: string } & Record<string, unknown>)[],
 ) {
+  const rows = Array.isArray(registrationFetchData.data)
+    ? (registrationFetchData.data as { player_id: string | null }[]).map(
+        (row) => {
+          const name = usersData.find((u) => u.id === row.player_id);
+          const profile = profilesData.find(
+            (pr) => pr.player_id === row.player_id,
+          );
+          return {
+            ...row,
+            player: name || profile ? { ...name, ...profile } : null,
+          };
+        },
+      )
+    : registrationFetchData.data;
+  const withPlayers = { ...registrationFetchData, data: rows };
   return (t: string) => {
     if (t === "registrations") {
-      return { select: vi.fn(() => makeChain(registrationFetchData)) };
-    }
-    if (t === "users") {
-      const c = makeChain(null);
-      c.in = vi.fn(() => Promise.resolve({ data: usersData, error: null }));
-      return { select: vi.fn(() => c) };
-    }
-    if (t === "player_profiles") {
-      const c = makeChain(null);
-      c.in = vi.fn(() => Promise.resolve({ data: profilesData, error: null }));
-      return { select: vi.fn(() => c) };
+      return { select: vi.fn(() => makeChain(withPlayers)) };
     }
     return { select: vi.fn(() => makeChain({ data: null, error: null })) };
   };
@@ -476,9 +481,9 @@ describe("fetchStartingRank coverage", () => {
     expect(await TournamentDetailData({ slug: SLUG })).toBeDefined();
   });
 
-  it("returns empty array when all user_ids are null", async () => {
+  it("returns empty array when all player_ids are null", async () => {
     mockFrom.mockImplementation(
-      makeFromMock({ data: [{ user_id: null }], error: null }, [], []),
+      makeFromMock({ data: [{ player_id: null }], error: null }, [], []),
     );
     const { TournamentDetailData } = await import("../page");
     expect(await TournamentDetailData({ slug: SLUG })).toBeDefined();
@@ -487,11 +492,11 @@ describe("fetchStartingRank coverage", () => {
   it("covers rapid format: uses rapid fide_rating field", async () => {
     mockFrom.mockImplementation(
       makeFromMock(
-        { data: [{ user_id: "u1" }], error: null },
+        { data: [{ player_id: "u1" }], error: null },
         [{ id: "u1", first_name: "Alice", last_name: "Wong" }],
         [
           {
-            user_id: "u1",
+            player_id: "u1",
             title: "FM",
             fide_id: 111,
             fide_rating: { rapid: 1800, standard: 1850 },
@@ -519,11 +524,11 @@ describe("fetchStartingRank coverage", () => {
     });
     mockFrom.mockImplementation(
       makeFromMock(
-        { data: [{ user_id: "u1" }], error: null },
+        { data: [{ player_id: "u1" }], error: null },
         [{ id: "u1", first_name: "Bob", last_name: "Lee" }],
         [
           {
-            user_id: "u1",
+            player_id: "u1",
             title: null,
             fide_id: null,
             fide_rating: { blitz: 1600 },
@@ -551,11 +556,11 @@ describe("fetchStartingRank coverage", () => {
     });
     mockFrom.mockImplementation(
       makeFromMock(
-        { data: [{ user_id: "u1" }], error: null },
+        { data: [{ player_id: "u1" }], error: null },
         [{ id: "u1", first_name: "Carol", last_name: "Chan" }],
         [
           {
-            user_id: "u1",
+            player_id: "u1",
             title: null,
             fide_id: null,
             fide_rating: null,
@@ -571,10 +576,10 @@ describe("fetchStartingRank coverage", () => {
     expect(await TournamentDetailData({ slug: SLUG })).toBeDefined();
   });
 
-  it("filters null user_ids and handles missing user in map", async () => {
+  it("filters null player_ids and handles missing user in map", async () => {
     mockFrom.mockImplementation(
       makeFromMock(
-        { data: [{ user_id: "u1" }, { user_id: null }], error: null },
+        { data: [{ player_id: "u1" }, { player_id: null }], error: null },
         [],
         [],
       ),
@@ -587,7 +592,7 @@ describe("fetchStartingRank coverage", () => {
     mockFrom.mockImplementation(
       makeFromMock(
         {
-          data: [{ user_id: "u1" }, { user_id: "u2" }, { user_id: "u3" }],
+          data: [{ player_id: "u1" }, { player_id: "u2" }, { player_id: "u3" }],
           error: null,
         },
         [
@@ -597,7 +602,7 @@ describe("fetchStartingRank coverage", () => {
         ],
         [
           {
-            user_id: "u1",
+            player_id: "u1",
             title: null,
             fide_id: null,
             fide_rating: { rapid: 1500 },
@@ -607,7 +612,7 @@ describe("fetchStartingRank coverage", () => {
             gender: "male",
           },
           {
-            user_id: "u2",
+            player_id: "u2",
             title: null,
             fide_id: null,
             fide_rating: null,
@@ -617,7 +622,7 @@ describe("fetchStartingRank coverage", () => {
             gender: null,
           },
           {
-            user_id: "u3",
+            player_id: "u3",
             title: "GM",
             fide_id: 99,
             fide_rating: { rapid: 2600 },
@@ -645,11 +650,11 @@ describe("fetchStartingRank coverage", () => {
     });
     mockFrom.mockImplementation(
       makeFromMock(
-        { data: [{ user_id: "u1" }], error: null },
+        { data: [{ player_id: "u1" }], error: null },
         [{ id: "u1", first_name: "Diana", last_name: "Tan" }],
         [
           {
-            user_id: "u1",
+            player_id: "u1",
             title: "IM",
             fide_id: 5551234,
             fide_rating: { standard: 2250 },
@@ -668,14 +673,14 @@ describe("fetchStartingRank coverage", () => {
   it("sorts MCF-only player above unrated player", async () => {
     mockFrom.mockImplementation(
       makeFromMock(
-        { data: [{ user_id: "u1" }, { user_id: "u2" }], error: null },
+        { data: [{ player_id: "u1" }, { player_id: "u2" }], error: null },
         [
           { id: "u1", first_name: "Unrated", last_name: "Player" },
           { id: "u2", first_name: "MCF", last_name: "Rated" },
         ],
         [
           {
-            user_id: "u1",
+            player_id: "u1",
             title: null,
             fide_id: null,
             fide_rating: null,
@@ -685,7 +690,7 @@ describe("fetchStartingRank coverage", () => {
             gender: null,
           },
           {
-            user_id: "u2",
+            player_id: "u2",
             title: null,
             fide_id: null,
             fide_rating: null,
@@ -707,7 +712,7 @@ describe("fetchStartingRank coverage", () => {
     mockFrom.mockImplementation(
       makeFromMock(
         {
-          data: [{ user_id: "u1" }, { user_id: "u2" }, { user_id: "u3" }],
+          data: [{ player_id: "u1" }, { player_id: "u2" }, { player_id: "u3" }],
           error: null,
         },
         [
@@ -717,7 +722,7 @@ describe("fetchStartingRank coverage", () => {
         ],
         [
           {
-            user_id: "u1",
+            player_id: "u1",
             title: null,
             fide_id: 111,
             fide_rating: { rapid: 1800 },
@@ -727,7 +732,7 @@ describe("fetchStartingRank coverage", () => {
             gender: null,
           },
           {
-            user_id: "u2",
+            player_id: "u2",
             title: null,
             fide_id: null,
             fide_rating: null,
@@ -737,7 +742,7 @@ describe("fetchStartingRank coverage", () => {
             gender: null,
           },
           {
-            user_id: "u3",
+            player_id: "u3",
             title: null,
             fide_id: null,
             fide_rating: null,
@@ -758,14 +763,14 @@ describe("fetchStartingRank coverage", () => {
     // hitting the `return a.name.localeCompare(b.name)` branch (line 142).
     mockFrom.mockImplementation(
       makeFromMock(
-        { data: [{ user_id: "u1" }, { user_id: "u2" }], error: null },
+        { data: [{ player_id: "u1" }, { player_id: "u2" }], error: null },
         [
           { id: "u1", first_name: "Zara", last_name: "Ahmad" },
           { id: "u2", first_name: "Aaron", last_name: "Lim" },
         ],
         [
           {
-            user_id: "u1",
+            player_id: "u1",
             title: null,
             fide_id: null,
             fide_rating: null,
@@ -775,7 +780,7 @@ describe("fetchStartingRank coverage", () => {
             gender: null,
           },
           {
-            user_id: "u2",
+            player_id: "u2",
             title: null,
             fide_id: null,
             fide_rating: null,
@@ -992,7 +997,7 @@ describe("dependent to register (#774)", () => {
     dependentsQuery = makeChain({ data: [], error: null });
     dependentsQuery.in = vi.fn(() =>
       Promise.resolve({
-        data: confirmedDependents.map((user_id) => ({ user_id })),
+        data: confirmedDependents.map((player_id) => ({ player_id })),
         error: null,
       }),
     );
@@ -1032,7 +1037,7 @@ describe("dependent to register (#774)", () => {
     expect(mockLoadParticipants).toHaveBeenCalledWith("app-auth-1", undefined);
     expect(dependentsQuery.eq).toHaveBeenCalledWith("tournament_id", "t1");
     expect(dependentsQuery.eq).toHaveBeenCalledWith("status", "confirmed");
-    expect(dependentsQuery.in).toHaveBeenCalledWith("user_id", [
+    expect(dependentsQuery.in).toHaveBeenCalledWith("player_id", [
       "dep-1",
       "dep-2",
     ]);
@@ -1102,7 +1107,7 @@ describe("winners", () => {
         category: "Open",
         place: "1st",
         amount_cents: 0,
-        winners: [{ user_id: "u1", name: "Aisyah Rahman" }],
+        winners: [{ player_id: "u1", name: "Aisyah Rahman" }],
       },
     ];
     mockLoadWinners.mockResolvedValue(winners);

@@ -12,10 +12,9 @@ export type ChessTitle =
 export type Gender = "male" | "female";
 export type OkuStatus = "none" | "pending" | "verified" | "rejected";
 
-export type AccountType = "self" | "managed";
-
 export type PlayerProfile = {
   id: string;
+  player_id: string;
   email: string;
   first_name: string;
   last_name: string;

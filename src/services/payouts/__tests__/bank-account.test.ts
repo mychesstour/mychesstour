@@ -588,7 +588,7 @@ describe("settleBankAccountVerification", () => {
       data: {
         owner: "player",
         organization_id: null,
-        user_id: "u-1",
+        player_id: "u-1",
         already_processed: false,
         is_active: true,
         status: "name_mismatch",
@@ -623,7 +623,7 @@ describe("settleBankAccountVerification", () => {
       data: {
         owner: "player",
         organization_id: null,
-        user_id: "u-1",
+        player_id: "u-1",
         already_processed: false,
         is_active: true,
         status: "verified",
@@ -654,7 +654,7 @@ describe("settleBankAccountVerification", () => {
       data: {
         owner: "player",
         organization_id: null,
-        user_id: "u-1",
+        player_id: "u-1",
         already_processed: false,
         is_active: true,
         status: "verified",
@@ -673,7 +673,7 @@ describe("settleBankAccountVerification", () => {
       "settle_bank_account_verification",
       expect.objectContaining({ p_name_matched: true, p_bank_holder_name: "AHMAD B ALI" }),
     );
-    expect(res.playerVerdict).toEqual({ userId: "u-1", verified: true });
+    expect(res.playerVerdict).toEqual({ playerId: "u-1", verified: true });
   });
 
   it("treats a verified answer with no name as a mismatch", async () => {
@@ -725,7 +725,7 @@ describe("settleBankAccountVerification", () => {
       data: {
         owner: "player",
         organization_id: null,
-        user_id: "u-1",
+        player_id: "u-1",
         already_processed: false,
         is_active: true,
         status: "name_mismatch",
@@ -836,7 +836,7 @@ describe("reviewBankAccountName", () => {
       data: {
         owner: "player",
         organization_id: null,
-        user_id: "u-1",
+        player_id: "u-1",
         already_processed: false,
         is_active: true,
         status: "rejected",
@@ -851,7 +851,7 @@ describe("reviewBankAccountName", () => {
       note: "Not the player's account",
     });
 
-    expect(res.playerVerdict).toEqual({ userId: "u-1", verified: false });
+    expect(res.playerVerdict).toEqual({ playerId: "u-1", verified: false });
   });
 
   it("returns the RPC error", async () => {

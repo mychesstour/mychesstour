@@ -47,7 +47,7 @@ LANGUAGE plpgsql AS $$
 DECLARE
   v_res jsonb;
 BEGIN
-  v_res := create_registration_with_payment(p_player, p_t, 'standard', 10000);
+  v_res := create_registration_with_payment(test.pid(p_player), p_t, 'standard', 10000);
   PERFORM settle_registration_payment((v_res->>'payment_id')::uuid, true, 10000);
 END $$;
 
@@ -86,9 +86,8 @@ DECLARE
   v_row        record;
 BEGIN
   SELECT id INTO v_owner_role FROM roles WHERE name = 'owner' AND scope = 'organization';
-  INSERT INTO users (email, first_name, last_name) VALUES ('wr-owner@test.local', 'O', 'T') RETURNING id INTO v_owner;
-  INSERT INTO users (auth_user_id, email, first_name, last_name)
-    VALUES (v_auth, 'wr-player@test.local', 'P', 'T') RETURNING id INTO v_player;
+  v_owner := test.account('wr-owner@test.local', 'O', 'T');
+  v_player := test.account('wr-player@test.local', 'P', 'T', v_auth);
 
   INSERT INTO organizations (name, email, entity_type, agreement_version, agreement_accepted_at, approval_status, registration_number, reviewed_at)
     VALUES ('WR ORG', 'wr-org@test.local', 'company', current_organizer_agreement_version(), now(), 'approved', 'TEST-REG-1', now())
@@ -114,12 +113,12 @@ BEGIN
     FROM unnest(ARRAY[v_due, v_today_end, v_won, v_awarded, v_withdrawn, v_no_prizes,
                       v_final, v_cancelling, v_other]) t;
 
-  PERFORM record_tournament_winner(v_won, 'Open', '1st', v_player, v_owner);
-  INSERT INTO prize_awards (tournament_id, organization_id, user_id, category, place, amount_cents)
-    VALUES (v_awarded, v_org, v_player, 'Open', '1st', 100);
-  INSERT INTO prize_awards (tournament_id, organization_id, user_id, category, place, amount_cents,
+  PERFORM record_tournament_winner(v_won, 'Open', '1st', test.pid(v_player), v_owner);
+  INSERT INTO prize_awards (tournament_id, organization_id, player_id, category, place, amount_cents)
+    VALUES (v_awarded, v_org, test.pid(v_player), 'Open', '1st', 100);
+  INSERT INTO prize_awards (tournament_id, organization_id, player_id, category, place, amount_cents,
                             approval, withdrawn_at, withdrawn_by)
-    VALUES (v_withdrawn, v_org, v_player, 'Open', '1st', 100, 'rejected', now(), v_owner);
+    VALUES (v_withdrawn, v_org, test.pid(v_player), 'Open', '1st', 100, 'rejected', now(), v_owner);
   INSERT INTO tournament_cancellation_requests (tournament_id, requested_by, reason)
     VALUES (v_cancelling, v_owner, 'Venue flooded');
 
@@ -184,7 +183,7 @@ BEGIN
 
   -- Entering a winner stops a reminder that is due.
   DELETE FROM winner_reminders WHERE tournament_id = v_withdrawn AND stage = 'second';
-  PERFORM record_tournament_winner(v_withdrawn, 'Open', '1st', v_player, v_owner);
+  PERFORM record_tournament_winner(v_withdrawn, 'Open', '1st', test.pid(v_player), v_owner);
   SELECT count(*) INTO v_count FROM claim_winner_reminders(7);
   IF v_count <> 0 THEN
     RAISE EXCEPTION 'C2 FAIL: a tournament with winners was reminded';

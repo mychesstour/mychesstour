@@ -46,7 +46,7 @@ export default function OkuReviewClient({ review }: Props) {
   function submitReview(action: "approve" | "reject", reason?: string) {
     setActionError(null);
     startTransition(async () => {
-      const res = await fetch(`/api/v1/admin/oku/${review.user_id}`, {
+      const res = await fetch(`/api/v1/admin/oku/${review.player_id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(

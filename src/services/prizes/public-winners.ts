@@ -8,7 +8,7 @@ export interface PublicPrizeWinners {
   category: string;
   place: string | null;
   amount_cents: number;
-  winners: { user_id: string; name: string }[];
+  winners: { player_id: string; name: string }[];
 }
 
 type Name = { first_name: string | null; last_name: string | null } | null;
@@ -24,13 +24,13 @@ export async function loadPublicWinners(
     supabaseAdmin
       .from("tournament_winners")
       .select(
-        "category, place, user_id, entered_at, winner:users!user_id(first_name, last_name)",
+        "category, place, player_id, entered_at, winner:player_profiles!player_id(first_name, last_name)",
       )
       .eq("tournament_id", tournamentId),
     supabaseAdmin
       .from("prize_awards")
       .select(
-        "category, place, user_id, entered_at:created_at, winner:users!user_id(first_name, last_name)",
+        "category, place, player_id, entered_at:created_at, winner:player_profiles!player_id(first_name, last_name)",
       )
       .eq("tournament_id", tournamentId)
       .eq("approval", "approved")
@@ -54,7 +54,7 @@ export async function loadPublicWinners(
   const rows: {
     category: string;
     place: string | null;
-    user_id: string | null;
+    player_id: string | null;
     entered_at: string;
     winner: Name;
   }[] = [...(results.data ?? []), ...(awards.data ?? [])].sort((a, b) =>
@@ -63,11 +63,14 @@ export async function loadPublicWinners(
 
   const byPrize = new Map<string, PublicPrizeWinners["winners"]>();
   for (const row of rows) {
-    if (!row.user_id) continue;
+    if (!row.player_id) continue;
     const key = prizeKey(row.category, row.place);
     const list = byPrize.get(key) ?? [];
-    if (list.some((w) => w.user_id === row.user_id)) continue;
-    list.push({ user_id: row.user_id, name: winnerDisplayName(row.winner) });
+    if (list.some((w) => w.player_id === row.player_id)) continue;
+    list.push({
+      player_id: row.player_id,
+      name: winnerDisplayName(row.winner),
+    });
     byPrize.set(key, list);
   }
 

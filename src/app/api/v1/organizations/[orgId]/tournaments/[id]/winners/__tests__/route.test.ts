@@ -72,7 +72,7 @@ const remove = (winnerId = ROW_ID) =>
     params: Promise.resolve({ orgId: ORG_ID, id: T_ID, winnerId }),
   });
 
-const VALID = { user_id: WINNER, category: "Open", place: "2nd" };
+const VALID = { player_id: WINNER, category: "Open", place: "2nd" };
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -98,13 +98,13 @@ describe("POST winners", () => {
       p_tournament_id: T_ID,
       p_category: "Open",
       p_place: "2nd",
-      p_user_id: WINNER,
+      p_player_id: WINNER,
       p_entered_by: USER_ID,
     });
   });
 
   it("records a special prize with no place", async () => {
-    await post({ user_id: WINNER, category: " Best Junior ", place: "  " });
+    await post({ player_id: WINNER, category: " Best Junior ", place: "  " });
     expect(mockRpc.mock.calls[0][1]).toMatchObject({
       p_category: "Best Junior",
       p_place: null,
@@ -112,7 +112,7 @@ describe("POST winners", () => {
   });
 
   it.each([
-    [{ ...VALID, user_id: "nope" }, "user_id must be a valid ID"],
+    [{ ...VALID, player_id: "nope" }, "player_id must be a valid ID"],
     [{ ...VALID, category: "" }, "category is required"],
     [{ ...VALID, place: 3 }, "place must be text or null"],
     [

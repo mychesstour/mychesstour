@@ -49,9 +49,10 @@ LANGUAGE plpgsql AS $$
 DECLARE
   v_id uuid;
 BEGIN
-  INSERT INTO users (email, first_name, last_name, account_type)
-    VALUES (NULL, p_name, 'Dependent', 'managed') RETURNING id INTO v_id;
-  INSERT INTO player_profiles (user_id, date_of_birth) VALUES (v_id, p_dob);
+  v_id := test.dependent(p_name, 'Dependent');
+  UPDATE player_profiles SET
+      date_of_birth = p_dob
+    WHERE id = test.pid(v_id);
   RETURN v_id;
 END $$;
 
@@ -61,13 +62,9 @@ LANGUAGE plpgsql AS $$
 DECLARE
   v_id uuid;
 BEGIN
-  INSERT INTO guardianships (guardian_user_id, dependent_user_id, relationship,
+  INSERT INTO guardianships (guardian_user_id, dependent_player_id, relationship,
                              basis, authorisation_method, terms_version, terms_accepted_at)
-    VALUES (p_guardian, p_dependent,
-            CASE WHEN p_basis = 'minor' THEN 'parent' ELSE 'carer' END::guardianship_relationship,
-            p_basis,
-            CASE WHEN p_basis = 'minor' THEN NULL ELSE 'guardian_attestation' END::guardianship_authorisation_method,
-            '2026-11-24', now())
+    VALUES (p_guardian, test.pid(p_dependent), CASE WHEN p_basis = 'minor' THEN 'parent' ELSE 'carer' END::guardianship_relationship, p_basis, CASE WHEN p_basis = 'minor' THEN NULL ELSE 'guardian_attestation' END::guardianship_authorisation_method, '2026-11-24', now())
     RETURNING id INTO v_id;
   RETURN v_id;
 END $$;
@@ -101,9 +98,7 @@ DECLARE
   v_today     date := (now() AT TIME ZONE 'Asia/Kuala_Lumpur')::date;
 BEGIN
   -- ---- fixtures -----------------------------------------------------------
-  INSERT INTO users (auth_user_id, email, first_name, last_name)
-    VALUES (gen_random_uuid(), 'mt18-guardian@test.local', 'Gwen', 'Guardian')
-    RETURNING id INTO v_guardian;
+  v_guardian := test.account('mt18-guardian@test.local', 'Gwen', 'Guardian', gen_random_uuid());
 
   v_adult18   := pg_temp.dependent('Adam',  pg_temp.dob_turning_18_in(0));
   v_seventeen := pg_temp.dependent('Sean',  pg_temp.dob_turning_18_in(1));
@@ -123,7 +118,7 @@ BEGIN
   PERFORM pg_temp.guard(v_guardian, v_far);
   PERFORM pg_temp.guard(v_guardian, v_helped, 'authorised');
   PERFORM pg_temp.guard(v_guardian, v_revoked);
-  UPDATE guardianships SET status = 'revoked', revoked_at = now() WHERE dependent_user_id = v_revoked;
+  UPDATE guardianships SET status = 'revoked', revoked_at = now() WHERE dependent_player_id = test.pid(v_revoked);
   g_grace    := pg_temp.guard(v_guardian, v_grace);
   g_over     := pg_temp.guard(v_guardian, v_over);
   g_claiming := pg_temp.guard(v_guardian, v_claiming);
@@ -131,11 +126,11 @@ BEGIN
   PERFORM pg_temp.guard(v_guardian, v_handoff);
   UPDATE guardianships
      SET status = 'revoked', created_at = now() - interval '400 days', revoked_at = now() - interval '60 days'
-   WHERE dependent_user_id = v_handoff;
+   WHERE dependent_player_id = test.pid(v_handoff);
 
-  INSERT INTO account_claims (dependent_user_id, guardian_user_id, email, token_hash, created_at, expires_at)
-  VALUES (v_claiming, v_guardian, 'cali@test.local', md5('cali') || md5('cali-2'), now(), now() + interval '2 days'),
-         (v_lapsed,   v_guardian, 'lina@test.local', md5('lina') || md5('lina-2'), now() - interval '8 days', now() - interval '1 day');
+  INSERT INTO account_claims (dependent_player_id, guardian_user_id, email, token_hash, created_at, expires_at)
+  VALUES (test.pid(v_claiming), v_guardian, 'cali@test.local', md5('cali') || md5('cali-2'), now(), now() + interval '2 days'),
+    (test.pid(v_lapsed), v_guardian, 'lina@test.local', md5('lina') || md5('lina-2'), now() - interval '8 days', now() - interval '1 day');
 
   INSERT INTO organizations (name, entity_type) VALUES ('MT18 ORG', 'individual') RETURNING id INTO v_org;
   INSERT INTO tournaments (
@@ -168,19 +163,20 @@ BEGIN
 
   -- ===== A2: checkout ==========================================================
   v_err := pg_temp.error_of(format(
-    $q$SELECT create_registration_with_payment(%L, %L, 'standard', 4000, p_payer_user_id => %L)$q$,
+    $q$SELECT create_registration_with_payment(test.pid(%L), %L, 'standard', 4000, p_payer_user_id => %L)$q$,
     v_adult18, v_t, v_guardian));
   IF v_err NOT LIKE '42501%AGED_OUT%' THEN
     RAISE EXCEPTION 'A2 FAIL: registering an 18-year-old gave %', COALESCE(v_err, 'no error');
   END IF;
-  IF EXISTS (SELECT 1 FROM registrations WHERE user_id = v_adult18) THEN
+  IF EXISTS (SELECT 1 FROM registrations WHERE player_id = test.pid(v_adult18)) THEN
     RAISE EXCEPTION 'A2 FAIL: a refused registration was written';
   END IF;
 
-  PERFORM create_registration_with_payment(v_seventeen, v_t, 'standard', 4000, p_payer_user_id => v_guardian);
+  PERFORM create_registration_with_payment(test.pid(v_seventeen), v_t, 'standard', 4000, p_payer_user_id => v_guardian);
 
-  INSERT INTO registrations (user_id, tournament_id, fee_tier, status)
-    VALUES (v_grace, v_t, 'standard', 'failed_payment') RETURNING id INTO v_reg;
+  INSERT INTO registrations (player_id, tournament_id, fee_tier, status)
+    VALUES (test.pid(v_grace), v_t, 'standard', 'failed_payment')
+    RETURNING id INTO v_reg;
   v_err := pg_temp.error_of(format(
     $q$SELECT start_new_payment_attempt(%L, 'standard', 4000, %L)$q$, v_reg, v_guardian));
   IF v_err NOT LIKE '42501%AGED_OUT%' THEN
@@ -193,18 +189,18 @@ BEGIN
 
   -- ===== A3: consent ===========================================================
   v_err := pg_temp.error_of(format(
-    $q$SELECT record_sensitive_data_consent(%L, 'health', true, '2026-11-24', %L)$q$,
+    $q$SELECT record_sensitive_data_consent(test.pid(%L), 'health', true, '2026-11-24', %L)$q$,
     v_adult18, v_guardian));
   IF v_err NOT LIKE '42501%AGED_OUT%' THEN
     RAISE EXCEPTION 'A3 FAIL: a guardian''s grant for an 18-year-old gave %', COALESCE(v_err, 'no error');
   END IF;
 
-  INSERT INTO sensitive_data_consents (user_id, category, granted, version, granted_by, on_behalf_basis)
-    VALUES (v_adult18, 'health', true, '2026-11-24', v_guardian, 'minor');
-  IF NOT record_sensitive_data_consent(v_adult18, 'health', false, NULL, v_guardian) THEN
+  INSERT INTO sensitive_data_consents (player_id, category, granted, version, granted_by, on_behalf_basis)
+    VALUES (test.pid(v_adult18), 'health', true, '2026-11-24', v_guardian, 'minor');
+  IF NOT record_sensitive_data_consent(test.pid(v_adult18), 'health', false, NULL, v_guardian) THEN
     RAISE EXCEPTION 'A3 FAIL: the guardian''s withdrawal was not recorded';
   END IF;
-  IF record_sensitive_data_consent(v_seventeen, 'health', true, '2026-11-24', v_guardian) IS NOT TRUE THEN
+  IF record_sensitive_data_consent(test.pid(v_seventeen), 'health', true, '2026-11-24', v_guardian) IS NOT TRUE THEN
     RAISE EXCEPTION 'A3 FAIL: a guardian''s grant for a 17-year-old was refused';
   END IF;
   RAISE NOTICE 'A3 PASS — an aged-out minor''s consent is their own; withdrawal still works';
@@ -247,7 +243,7 @@ BEGIN
      OR v_row.turns_18_on <> v_today + 10
      OR v_row.access_ends_on <> v_today + 40
      OR v_row.guardian_user_id <> v_guardian
-     OR v_row.dependent_user_id <> v_soon THEN
+     OR v_row.dependent_player_id <> test.pid(v_soon) THEN
     RAISE EXCEPTION 'N1 FAIL: upcoming notice: %', row_to_json(v_row);
   END IF;
   SELECT * INTO v_row FROM mt18_notices WHERE guardianship_id = g_grace;
@@ -257,7 +253,7 @@ BEGIN
   IF NOT EXISTS (SELECT 1 FROM mt18_notices WHERE guardianship_id = g_adult18 AND stage = 'turned_18') THEN
     RAISE EXCEPTION 'N1 FAIL: a birthday today must send the turned_18 notice';
   END IF;
-  IF EXISTS (SELECT 1 FROM mt18_notices WHERE dependent_user_id IN (v_far, v_helped, v_revoked, v_over, v_lapsed)) THEN
+  IF EXISTS (SELECT 1 FROM mt18_notices WHERE dependent_player_id IN (v_far, v_helped, v_revoked, v_over, v_lapsed)) THEN
     RAISE EXCEPTION 'N1 FAIL: a notice went to someone outside the window, on another basis, revoked or ended';
   END IF;
   IF (SELECT count(*) FROM claim_guardianship_age_out_notices(30, 30)) <> 0 THEN
@@ -288,7 +284,7 @@ BEGIN
   END IF;
   IF EXISTS (SELECT 1 FROM guardianship_age_out_notices n
                JOIN guardianships g ON g.id = n.guardianship_id
-              WHERE g.dependent_user_id = v_handoff) THEN
+              WHERE g.dependent_player_id = test.pid(v_handoff)) THEN
     RAISE EXCEPTION 'R1 FAIL: a guardianship revoked by hand got an age-out notice';
   END IF;
   RAISE NOTICE 'R1 PASS — a released notice is sent again, once';

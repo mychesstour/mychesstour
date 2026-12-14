@@ -21,7 +21,7 @@ import {
 } from "@/lib/tournaments/winners";
 
 interface Participant {
-  user_id: string;
+  player_id: string | null;
   name: string;
   status: string;
 }
@@ -108,7 +108,11 @@ export default function WinnersPanel({
   const base = `/api/v1/organizations/${orgId}/tournaments/${tournamentId}`;
   const options = declaredPrizeOptions(prizes);
   const withAwards = options.some((o) => o.awardedByPlatform);
-  const players = participants.filter((p) => p.status === "confirmed");
+  const players = participants.flatMap((p) =>
+    p.status === "confirmed" && p.player_id
+      ? [{ ...p, player_id: p.player_id }]
+      : [],
+  );
   const open = results.state === "open";
 
   const [winners, setWinners] = useState<TournamentWinnerView[]>([]);
@@ -185,13 +189,13 @@ export default function WinnersPanel({
     try {
       const { res, json } = chosen.awardedByPlatform
         ? await post(`${base}/prize-awards`, {
-            user_id: winnerId,
+            player_id: winnerId,
             category: chosen.category,
             place: chosen.place,
             amount_cents: cents,
           })
         : await post(`${base}/winners`, {
-            user_id: winnerId,
+            player_id: winnerId,
             category: chosen.category,
             place: chosen.place,
           });
@@ -297,7 +301,7 @@ export default function WinnersPanel({
             >
               <option value="">{t("winnerPlaceholder")}</option>
               {players.map((p) => (
-                <option key={p.user_id} value={p.user_id}>
+                <option key={p.player_id} value={p.player_id}>
                   {p.name}
                 </option>
               ))}

@@ -151,7 +151,7 @@ Only the token's SHA-256 is stored. Invitations expire 30 days after they were s
 | GET | `/admin/dashboard` | Platform stats (users, organizations, tournaments, registrations, platform fees), recent tournaments, and the stuck-refund count. |
 | GET | `/admin/applications` | Organizer applications. |
 | GET, PATCH | `/admin/applications/:id` | One application (last 4 of the account, signed document URLs), or approve/reject it. Approval creates the owner membership. |
-| PATCH | `/admin/oku/:userId` | Approve or reject a pending OKU verification. |
+| PATCH | `/admin/oku/:playerId` | Approve or reject a pending OKU verification. |
 | PATCH | `/admin/tournament-cancellations/:id` | Approve (cancels, queues a refund per paid player) or reject a cancellation request. |
 | GET | `/admin/refunds` | Refunds stuck in `pending`. |
 | POST | `/admin/refunds/:id/refire` | Retry one, reconciling with CHIP first. |

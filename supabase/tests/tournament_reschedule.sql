@@ -38,11 +38,11 @@ DECLARE
   v_failed boolean;
 BEGIN
   INSERT INTO organizations (name, entity_type) VALUES ('RESCHEDULE ORG', 'individual') RETURNING id INTO v_org;
-  INSERT INTO users (email, first_name, last_name) VALUES ('rs-admin@test.local','Ad','T') RETURNING id INTO v_admin;
-  INSERT INTO users (email, first_name, last_name) VALUES ('rs-a@test.local','Aina','T') RETURNING id INTO v_user_a;
-  INSERT INTO users (email, first_name, last_name) VALUES ('rs-b@test.local','Badrul','T') RETURNING id INTO v_user_b;
-  INSERT INTO users (email, first_name, last_name) VALUES ('rs-c@test.local','Chen','T') RETURNING id INTO v_user_c;
-  INSERT INTO users (email, first_name, last_name) VALUES ('rs-x@test.local','Xavier','T') RETURNING id INTO v_stranger;
+  v_admin := test.account('rs-admin@test.local', 'Ad', 'T');
+  v_user_a := test.account('rs-a@test.local', 'Aina', 'T');
+  v_user_b := test.account('rs-b@test.local', 'Badrul', 'T');
+  v_user_c := test.account('rs-c@test.local', 'Chen', 'T');
+  v_stranger := test.account('rs-x@test.local', 'Xavier', 'T');
 
   INSERT INTO tournaments (
     organization_id, name, venue_name, venue_state, venue_address,
@@ -78,7 +78,7 @@ BEGIN
   ) RETURNING id INTO v_soon;
 
   -- A and B paid; C is still mid-checkout.
-  v_res := create_registration_with_payment(v_user_a, v_t, 'standard', 10000);
+  v_res := create_registration_with_payment(test.pid(v_user_a), v_t, 'standard', 10000);
   v_reg_a := (v_res->>'registration_id')::uuid;
   v_pay := (v_res->>'payment_id')::uuid;
   SELECT gross_amount_cents INTO v_gross FROM payments WHERE id = v_pay;
@@ -86,17 +86,17 @@ BEGIN
   UPDATE checkout_attempts SET chip_purchase_id = 'rs-purchase-a'
     WHERE id = (SELECT checkout_attempt_id FROM payments WHERE id = v_pay);
 
-  v_res := create_registration_with_payment(v_user_b, v_t, 'standard', 10000);
+  v_res := create_registration_with_payment(test.pid(v_user_b), v_t, 'standard', 10000);
   v_reg_b := (v_res->>'registration_id')::uuid;
   v_pay := (v_res->>'payment_id')::uuid;
   PERFORM settle_registration_payment(v_pay, true, v_gross, 'visa');
   UPDATE checkout_attempts SET chip_purchase_id = 'rs-purchase-b'
     WHERE id = (SELECT checkout_attempt_id FROM payments WHERE id = v_pay);
 
-  v_res := create_registration_with_payment(v_user_c, v_t, 'standard', 10000);
+  v_res := create_registration_with_payment(test.pid(v_user_c), v_t, 'standard', 10000);
   v_reg_c := (v_res->>'registration_id')::uuid;
 
-  v_res := create_registration_with_payment(v_user_a, v_soon, 'standard', 10000);
+  v_res := create_registration_with_payment(test.pid(v_user_a), v_soon, 'standard', 10000);
   v_pay := (v_res->>'payment_id')::uuid;
   PERFORM settle_registration_payment(v_pay, true, v_gross, 'visa');
 

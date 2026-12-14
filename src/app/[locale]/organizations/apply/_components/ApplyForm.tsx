@@ -335,10 +335,10 @@ export default function ApplyForm({ amend }: { amend?: AmendApplication }) {
 
       for (const [index, doc] of documents.entries()) {
         const ext = doc.file.name.split(".").pop()?.toLowerCase() ?? "bin";
-        // The folder segment must be the public.users.id the storage policy
-        // compares against via app_user_id(), which is what the session cookie
-        // resolves to server-side. It equals the auth id for self-signup
-        // accounts, which is every account that can reach this form.
+        // The folder segment must be the users.id the storage policy compares
+        // against via app_user_id(). users.id is the auth id, so the session
+        // user's id is that folder for every account, which is every caller
+        // that can reach this form.
         const path = kybStoragePath(user.id, index, ext);
         const { error: uploadError } = await supabase.storage
           .from("organization-documents")

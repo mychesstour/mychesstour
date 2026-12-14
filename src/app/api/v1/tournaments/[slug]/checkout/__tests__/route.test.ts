@@ -81,14 +81,15 @@ vi.mock("@/services/chip/chip", () => ({
 import { POST } from "../route";
 import { chipReceiptNotes } from "../_lib/purchase";
 import { lookupAppUserId } from "@/services/supabase/identity";
-import { appIdFor } from "@/test/identity";
+import { appIdFor, playerIdFor } from "@/test/identity";
 import { hitWindow } from "@/services/rate-limit/window";
 import { withAuditHeaders } from "@/services/supabase/audit-context";
 
 const mockLookupAppUserId = vi.mocked(lookupAppUserId);
 
 const AUTH_ID = "aaaaaaaa-0000-0000-0000-000000000001";
-const ME = appIdFor(AUTH_ID);
+const ACCOUNT = appIdFor(AUTH_ID);
+const ME = playerIdFor(ACCOUNT);
 const KAI = "bbbbbbbb-0000-4000-8000-00000000000a";
 const LIA = "bbbbbbbb-0000-4000-8000-00000000000b";
 const SLUG = "test-open";
@@ -99,7 +100,7 @@ const OLD = new Date(Date.now() - 60 * 60_000).toISOString();
 
 interface Person {
   id: string;
-  account_type: "self" | "managed";
+  has_account: boolean;
   first_name: string | null;
   last_name: string | null;
   profile?: Record<string, unknown> | null;
@@ -158,11 +159,11 @@ function gross(amount: number) {
   return amount + 300;
 }
 
-function started(items: { user_id: string; fee_tier: string; amount_cents: number }[], extra: Record<string, unknown> = {}) {
+function started(items: { player_id: string; fee_tier: string; amount_cents: number }[], extra: Record<string, unknown> = {}) {
   const lines = items.map((item) => ({
-    user_id: item.user_id,
-    registration_id: `reg-${item.user_id}`,
-    payment_id: `pay-${item.user_id}`,
+    player_id: item.player_id,
+    registration_id: `reg-${item.player_id}`,
+    payment_id: `pay-${item.player_id}`,
     fee_tier: item.fee_tier,
     gross_amount_cents: item.amount_cents === 0 ? 0 : gross(item.amount_cents),
   }));
@@ -183,7 +184,7 @@ function rpcDefaults(overrides: Record<string, (args: Record<string, unknown>) =
     if (overrides[name]) return Promise.resolve(overrides[name](args));
     if (name === "start_checkout") {
       return Promise.resolve(
-        started(args.p_items as { user_id: string; fee_tier: string; amount_cents: number }[]),
+        started(args.p_items as { player_id: string; fee_tier: string; amount_cents: number }[]),
       );
     }
     if (name === "settle_checkout_attempt") {
@@ -208,7 +209,7 @@ function checkout(body?: unknown, headers?: Record<string, string>) {
 
 function liveAttempt({
   participants,
-  payer = ME,
+  payer = ACCOUNT,
   url = "https://pay.example/live",
   tiers,
   registeredAt = RECENT,
@@ -221,7 +222,7 @@ function liveAttempt({
 }) {
   existing = participants.map((id) => ({
     id: `reg-${id}`,
-    user_id: id,
+    player_id: id,
     status: "pending_payment",
     fee_tier: "standard",
     registered_at: registeredAt,
@@ -233,7 +234,7 @@ function liveAttempt({
     checkout_attempt_id: "live-attempt",
     registration_id: `reg-${id}`,
     fee_tier: tiers?.[i] ?? "standard",
-    registration: { user_id: id },
+    registration: { player_id: id },
   }));
 }
 
@@ -242,9 +243,9 @@ beforeEach(() => {
   db.log.length = 0;
   tournament = makeTournament();
   people = [
-    { id: ME, account_type: "self", first_name: "Pat", last_name: "Player", profile: { user_id: ME, date_of_birth: "1990-01-01", gender: "male" } },
-    { id: KAI, account_type: "managed", first_name: "Kai", last_name: "Kid", profile: { user_id: KAI, date_of_birth: "2016-01-01", gender: "male" } },
-    { id: LIA, account_type: "managed", first_name: "Lia", last_name: "Kid", profile: { user_id: LIA, date_of_birth: "2017-01-01", gender: "female" } },
+    { id: ME, has_account: true, first_name: "Pat", last_name: "Player", profile: { date_of_birth: "1990-01-01", gender: "male" } },
+    { id: KAI, has_account: false, first_name: "Kai", last_name: "Kid", profile: { date_of_birth: "2016-01-01", gender: "male" } },
+    { id: LIA, has_account: false, first_name: "Lia", last_name: "Kid", profile: { date_of_birth: "2017-01-01", gender: "female" } },
   ];
   existing = [];
   currentPayments = [];
@@ -254,19 +255,18 @@ beforeEach(() => {
 
   db.handlers = {
     tournaments: () => ({ data: tournament, error: null }),
-    users: (calls) => {
+    player_profiles: (calls) => {
       const ids = (calls.find((c) => c[0] === "in")?.[2] as string[]) ?? [];
       return {
         data: people
           .filter((p) => ids.includes(p.id))
-          .map(({ id, account_type, first_name, last_name }) => ({ id, account_type, first_name, last_name })),
-        error: null,
-      };
-    },
-    player_profiles: (calls) => {
-      const ids = (calls.find((c) => c[0] === "in")?.[2] as string[]) ?? [];
-      return {
-        data: people.filter((p) => ids.includes(p.id) && p.profile).map((p) => p.profile),
+          .map(({ id, has_account, first_name, last_name, profile }) => ({
+            id,
+            user_id: has_account ? ACCOUNT : null,
+            first_name,
+            last_name,
+            ...profile,
+          })),
         error: null,
       };
     },
@@ -282,8 +282,8 @@ beforeEach(() => {
   };
 
   mockGetUser.mockResolvedValue({ data: { user: { id: AUTH_ID, email: "p@example.com" } }, error: null });
-  mockSessionRpc.mockImplementation((_name: string, args: { p_user_id: string }) =>
-    Promise.resolve({ data: actsFor.has(args.p_user_id), error: null }),
+  mockSessionRpc.mockImplementation((_name: string, args: { p_player_id: string }) =>
+    Promise.resolve({ data: actsFor.has(args.p_player_id), error: null }),
   );
   rpcDefaults();
   mockCreateChipPurchase.mockResolvedValue({ id: "chip-purchase-1", checkout_url: "https://pay.example/checkout" });
@@ -304,9 +304,9 @@ describe("checkout — one player", () => {
     expect(res.status).toBe(201);
     expect(rpcCalls("start_checkout")).toEqual([
       {
-        p_payer_user_id: ME,
+        p_payer_user_id: ACCOUNT,
         p_tournament_id: TOURNAMENT_ID,
-        p_items: [{ user_id: ME, fee_tier: "standard", amount_cents: 5000 }],
+        p_items: [{ player_id: ME, fee_tier: "standard", amount_cents: 5000 }],
       },
     ]);
     expect(json.data).toEqual({
@@ -319,7 +319,7 @@ describe("checkout — one player", () => {
     await checkout({ items: [{ fee_tier: "early_bird" }] });
 
     expect(rpcCalls("start_checkout")[0].p_items).toEqual([
-      { user_id: ME, fee_tier: "early_bird", amount_cents: 3000 },
+      { player_id: ME, fee_tier: "early_bird", amount_cents: 3000 },
     ]);
   });
 
@@ -505,7 +505,7 @@ describe("checkout — one player", () => {
 
 describe("checkout — existing registrations", () => {
   it("says you're already registered", async () => {
-    existing = [{ id: "reg-1", user_id: ME, status: "confirmed", fee_tier: "standard", registered_at: OLD, current_payment_id: "p" }];
+    existing = [{ id: "reg-1", player_id: ME, status: "confirmed", fee_tier: "standard", registered_at: OLD, current_payment_id: "p" }];
 
     const res = await checkout();
 
@@ -517,7 +517,7 @@ describe("checkout — existing registrations", () => {
   });
 
   it("refuses a withdrawn registration", async () => {
-    existing = [{ id: "reg-1", user_id: ME, status: "withdrawn", fee_tier: "standard", registered_at: OLD, current_payment_id: "p" }];
+    existing = [{ id: "reg-1", player_id: ME, status: "withdrawn", fee_tier: "standard", registered_at: OLD, current_payment_id: "p" }];
 
     const res = await checkout();
 
@@ -526,12 +526,12 @@ describe("checkout — existing registrations", () => {
   });
 
   it.each(["failed_payment", "cancelled_payment"])("starts a fresh attempt for a %s registration", async (status) => {
-    existing = [{ id: "reg-1", user_id: ME, status, fee_tier: "standard", registered_at: OLD, current_payment_id: "p" }];
+    existing = [{ id: "reg-1", player_id: ME, status, fee_tier: "standard", registered_at: OLD, current_payment_id: "p" }];
 
     const res = await checkout({ fee_tier: "early_bird" });
 
     expect(res.status).toBe(201);
-    expect(rpcCalls("start_checkout")[0].p_items).toEqual([{ user_id: ME, fee_tier: "early_bird", amount_cents: 3000 }]);
+    expect(rpcCalls("start_checkout")[0].p_items).toEqual([{ player_id: ME, fee_tier: "early_bird", amount_cents: 3000 }]);
   });
 
   it("hands back the live link for the same cart without starting anything", async () => {
@@ -670,14 +670,14 @@ describe("checkout — several players at once (#506)", () => {
     const json = await res.json();
 
     expect(res.status).toBe(201);
-    expect(mockSessionRpc.mock.calls.map(([, args]) => args.p_user_id)).toEqual([KAI, LIA]);
+    expect(mockSessionRpc.mock.calls.map(([, args]) => args.p_player_id)).toEqual([KAI, LIA]);
     expect(rpcCalls("start_checkout")[0]).toEqual({
-      p_payer_user_id: ME,
+      p_payer_user_id: ACCOUNT,
       p_tournament_id: TOURNAMENT_ID,
       p_items: [
-        { user_id: ME, fee_tier: "standard", amount_cents: 5000 },
-        { user_id: KAI, fee_tier: "junior", amount_cents: 2000 },
-        { user_id: LIA, fee_tier: "junior", amount_cents: 2000 },
+        { player_id: ME, fee_tier: "standard", amount_cents: 5000 },
+        { player_id: KAI, fee_tier: "junior", amount_cents: 2000 },
+        { player_id: LIA, fee_tier: "junior", amount_cents: 2000 },
       ],
     });
     expect(json.data.items.map((i: { participant_id: string }) => i.participant_id)).toEqual([ME, KAI, LIA]);
@@ -714,7 +714,7 @@ describe("checkout — several players at once (#506)", () => {
   });
 
   it("names the dependent who is already registered", async () => {
-    existing = [{ id: "reg-kai", user_id: KAI, status: "confirmed", fee_tier: "junior", registered_at: OLD, current_payment_id: "p" }];
+    existing = [{ id: "reg-kai", player_id: KAI, status: "confirmed", fee_tier: "junior", registered_at: OLD, current_payment_id: "p" }];
 
     const res = await checkout(cart);
     const json = await res.json();
@@ -764,8 +764,8 @@ describe("checkout — several players at once (#506)", () => {
 });
 
 describe("checkout — eligibility", () => {
-  it("refuses a self-managed participant under 18 before any write", async () => {
-    people[0].profile = { user_id: ME, date_of_birth: "2015-01-01" };
+  it("refuses a participant with an account under 18 before any write", async () => {
+    people[0].profile = { date_of_birth: "2015-01-01" };
 
     const res = await checkout();
 
@@ -774,7 +774,7 @@ describe("checkout — eligibility", () => {
     expect(rpcCalls("start_checkout")).toHaveLength(0);
   });
 
-  it("lets a managed dependent under 18 through", async () => {
+  it("lets a dependent with no account under 18 through", async () => {
     const res = await checkout({ fee_tier: "junior", participant_id: KAI });
 
     expect(res.status).toBe(201);
@@ -790,7 +790,7 @@ describe("checkout — eligibility", () => {
   });
 
   it("500s when the participants can't be read", async () => {
-    db.handlers.users = () => ({ data: null, error: { message: "boom" } });
+    db.handlers.player_profiles = () => ({ data: null, error: { message: "boom" } });
 
     const res = await checkout();
 
@@ -842,19 +842,19 @@ describe("checkout — identity, audit and rate limit", () => {
 
     const res = await checkout();
 
-    expect(hitWindow).toHaveBeenCalledWith(`development:ratelimit:checkout:user:${ME}`, 10, 600);
+    expect(hitWindow).toHaveBeenCalledWith(`development:ratelimit:checkout:user:${ACCOUNT}`, 10, 600);
     expect(res.status).toBe(429);
     expect(res.headers.get("Retry-After")).toBe("420");
     expect(mockRpc).not.toHaveBeenCalled();
     expect(mockCreateChipPurchase).not.toHaveBeenCalled();
   });
 
-  it("registers and pays as the resolved users.id, not the auth id", async () => {
+  it("pays as the account and registers the account's player row", async () => {
     await checkout();
 
-    expect(rpcCalls("start_checkout")[0].p_payer_user_id).toBe(ME);
+    expect(rpcCalls("start_checkout")[0].p_payer_user_id).toBe(ACCOUNT);
     const profiles = db.log.find((l) => l.table === "player_profiles");
-    expect(has(profiles!.calls, "in", "user_id", [ME])).toBe(true);
+    expect(has(profiles!.calls, "in", "id", [ME])).toBe(true);
   });
 
   it("audits the checkout as the resolved users.id (#470)", async () => {
@@ -870,7 +870,7 @@ describe("checkout — identity, audit and rate limit", () => {
 
     expect(sent).toHaveLength(1);
     expect(sent[0].get("x-audit-context")).toBe("registration.checkout");
-    expect(sent[0].get("x-audit-actor")).toBe(ME);
+    expect(sent[0].get("x-audit-actor")).toBe(ACCOUNT);
   });
 
   it("401s without touching the ledger when the session has no users row", async () => {

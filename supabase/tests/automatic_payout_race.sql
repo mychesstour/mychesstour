@@ -48,7 +48,7 @@ DECLARE
     DELETE FROM registrations     WHERE tournament_id = %1$L;
     DELETE FROM tournaments       WHERE id = %1$L;
     DELETE FROM organization_bank_accounts WHERE organization_id = %2$L;
-    DELETE FROM users             WHERE email LIKE 'payout-race-' || %3$L || '-%%';
+    DELETE FROM auth.users             WHERE email LIKE 'payout-race-' || %3$L || '-%%';
     UPDATE organizations SET deleted_at = now() WHERE id = %2$L;
   $q$;
 BEGIN
@@ -68,7 +68,7 @@ BEGIN
                  990000 + floor(random() * 9999)::int, now())$q$, v_org));
 
     SELECT id INTO v_player FROM dblink('race_a', format(
-      $q$INSERT INTO users (email, first_name, last_name) VALUES (%L, 'P', 'R') RETURNING id$q$,
+      $q$SELECT test.account(%L, 'P', 'R')$q$,
       'payout-race-' || v_tag || '-player@test.local')
     ) AS r(id uuid);
 
@@ -86,8 +86,8 @@ BEGIN
 
     PERFORM dblink_exec('race_a', format(
       $q$WITH reg AS (
-           INSERT INTO registrations (user_id, tournament_id, fee_tier, status, confirmed_at)
-           VALUES (%1$L, %2$L, 'standard', 'confirmed', now()) RETURNING id
+           INSERT INTO registrations (player_id, tournament_id, fee_tier, status, confirmed_at)
+           VALUES (test.pid(%1$L), %2$L, 'standard', 'confirmed', now()) RETURNING id
          ), attempt AS (
            INSERT INTO checkout_attempts (tournament_id, payer_user_id, total_gross_cents, due_at)
            VALUES (%2$L, %1$L, 10000, now() + interval '10 minutes') RETURNING id

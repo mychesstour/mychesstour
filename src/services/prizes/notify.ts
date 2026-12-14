@@ -22,7 +22,7 @@ interface AwardEmailRow {
   amount_cents: number;
   settled_amount_cents: number | null;
   chip_receipt_url: string | null;
-  user_id: string | null;
+  player_id: string | null;
   tournament: { name: string | null } | null;
   bank: { account_number: string } | null;
 }
@@ -31,7 +31,7 @@ async function loadAward(awardId: string): Promise<AwardEmailRow | null> {
   const { data, error } = await supabaseAdmin
     .from("prize_awards")
     .select(
-      `id, category, place, amount_cents, settled_amount_cents, chip_receipt_url, user_id,
+      `id, category, place, amount_cents, settled_amount_cents, chip_receipt_url, player_id,
        tournament:tournaments(name),
        bank:player_bank_accounts!bank_account_id(account_number)`,
     )
@@ -50,28 +50,28 @@ export async function notifyPrizeAwarded(
 ): Promise<void> {
   try {
     const award = await loadAward(awardId);
-    if (!award?.user_id) return;
-    const contacts = await loadParticipantRecipients(award.user_id);
+    if (!award?.player_id) return;
+    const contacts = await loadParticipantRecipients(award.player_id);
     if (!contacts) return;
     if (contacts.recipients.size === 0) {
       console.warn(`Prize award ${awardId}: nobody to email about the winner; not notified`);
       return;
     }
 
-    const payees = await loadPrizePayees([award.user_id]);
+    const payees = await loadPrizePayees([award.player_id]);
     if (!payees.ok) {
       console.error(
         `Prize award ${awardId}: failed to work out whose account it is paid to`,
         payees.error.message,
       );
     }
-    const payee = payees.ok ? payees.payees.get(award.user_id) : undefined;
-    const payeeId = payee?.payeeId ?? award.user_id;
+    const payee = payees.ok ? payees.payees.get(award.player_id) : undefined;
+    const payeeId = payee?.payeeId ?? award.player_id;
     let payeeEmail: string | null = null;
     if (payee?.reason === "guardian_of_minor") {
       const { data: payeeUser } = await supabaseAdmin
-        .from("users")
-        .select("email")
+        .from("player_profiles")
+        .select("...users!user_id(email)")
         .eq("id", payeeId)
         .maybeSingle();
       payeeEmail = (payeeUser as { email: string | null } | null)?.email ?? null;
@@ -79,7 +79,7 @@ export async function notifyPrizeAwarded(
     const { data: bank } = await supabaseAdmin
       .from("player_bank_accounts")
       .select("account_number, status")
-      .eq("user_id", payeeId)
+      .eq("player_id", payeeId)
       .eq("is_active", true)
       .maybeSingle();
     const account = bank as { account_number: string; status: string } | null;
@@ -114,8 +114,8 @@ export async function notifyPrizeAwarded(
 export async function notifyPrizePaid(awardId: string): Promise<void> {
   try {
     const award = await loadAward(awardId);
-    if (!award?.user_id) return;
-    const contacts = await loadParticipantRecipients(award.user_id);
+    if (!award?.player_id) return;
+    const contacts = await loadParticipantRecipients(award.player_id);
     if (!contacts) return;
     if (contacts.recipients.size === 0) {
       console.warn(`Prize award ${awardId}: nobody to email about the winner; not notified`);

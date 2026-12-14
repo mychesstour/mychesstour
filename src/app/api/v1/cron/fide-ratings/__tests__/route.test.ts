@@ -61,14 +61,16 @@ describe("POST /api/v1/cron/fide-ratings", () => {
     mockRange.mockResolvedValue({
       data: [
         {
-          user_id: "u1",
+          id: "u1",
           fide_id: 1503014,
-          users: { first_name: "Magnus", last_name: "Carlsen" },
+          first_name: "Magnus",
+          last_name: "Carlsen",
         },
         {
-          user_id: "u2",
+          id: "u2",
           fide_id: 2016192,
-          users: { first_name: "Hikaru", last_name: "Nakamura" },
+          first_name: "Hikaru",
+          last_name: "Nakamura",
         },
       ],
       error: null,
@@ -77,7 +79,7 @@ describe("POST /api/v1/cron/fide-ratings", () => {
     const res = await POST(makeReq(`Bearer ${SECRET}`));
     expect(res.status).toBe(200);
     expect(mockSelect).toHaveBeenCalledWith(
-      "user_id, fide_id, users!user_id!inner(first_name, last_name)",
+      "id, fide_id, first_name, last_name",
     );
     expect(mockSyncFidePlayer).toHaveBeenCalledTimes(2);
     expect(mockSyncFidePlayer).toHaveBeenCalledWith(
@@ -106,9 +108,9 @@ describe("POST /api/v1/cron/fide-ratings", () => {
   it("counts not_found and failed results without aborting the run", async () => {
     mockRange.mockResolvedValue({
       data: [
-        { user_id: "a", fide_id: 1, users: { first_name: "A", last_name: "A" } },
-        { user_id: "b", fide_id: 2, users: { first_name: "B", last_name: "B" } },
-        { user_id: "c", fide_id: 3, users: { first_name: "C", last_name: "C" } },
+        { id: "a", fide_id: 1, first_name: "A", last_name: "A" },
+        { id: "b", fide_id: 2, first_name: "B", last_name: "B" },
+        { id: "c", fide_id: 3, first_name: "C", last_name: "C" },
       ],
       error: null,
     });

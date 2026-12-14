@@ -83,7 +83,7 @@ async function handlePatch(
   if ("contact_email" in body) {
     const raw = body.contact_email;
     const email = typeof raw === "string" ? raw.trim().toLowerCase() : null;
-    if (dependent.account_type !== "managed" || dependent.basis === "minor") {
+    if (dependent.has_account || dependent.basis === "minor") {
       errors.push(
         "contact_email can only be set for a dependent aged 18 or over who has no login",
       );
@@ -104,7 +104,7 @@ async function handlePatch(
   }
 
   if (
-    dependent.account_type === "self" &&
+    dependent.has_account &&
     update.date_of_birth != null &&
     update.date_of_birth !== dependent.date_of_birth &&
     isUnderAdultAge(update.date_of_birth)
@@ -157,10 +157,8 @@ async function handlePatch(
   if (Object.keys(update).length > 0) {
     const { error } = await supabaseAdmin
       .from("player_profiles")
-      .upsert(
-        { user_id: dependent.id, ...update, ...fideFields },
-        { onConflict: "user_id" },
-      );
+      .update({ ...update, ...fideFields })
+      .eq("id", dependent.id);
     if (error) {
       return (
         playerIdConflictResponse(error, update) ??
@@ -174,10 +172,10 @@ async function handlePatch(
 
   if (contactEmailUpdate !== null) {
     const { error } = await supabaseAdmin
-      .from("users")
+      .from("player_profiles")
       .update({ contact_email: contactEmailUpdate.value })
       .eq("id", dependent.id)
-      .eq("account_type", "managed");
+      .is("user_id", null);
     if (error) {
       return internalErrorResponse(
         "PATCH /api/v1/me/dependents/[id]: contact email update failed",
@@ -216,7 +214,7 @@ async function handleDelete(
 
   const { data, error } = await supabaseAdmin.rpc("revoke_dependent", {
     p_guardian_user_id: guardianId,
-    p_dependent_user_id: dependent.id,
+    p_dependent_player_id: dependent.id,
   });
   if (error) return dependentErrorResponse(error, "revoking a dependent");
 

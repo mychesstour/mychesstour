@@ -44,8 +44,8 @@ import { PATCH } from "../route";
 const ADMIN = "aaaaaaaa-0000-0000-0000-000000000001";
 const USER = "bbbbbbbb-0000-0000-0000-000000000001";
 
-function makeReq(userId = USER, body: object = { action: "approve" }) {
-  return new NextRequest(`http://localhost/api/v1/admin/oku/${userId}`, {
+function makeReq(playerId = USER, body: object = { action: "approve" }) {
+  return new NextRequest(`http://localhost/api/v1/admin/oku/${playerId}`, {
     method: "PATCH",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
@@ -58,7 +58,7 @@ function setBuilder(result: { data?: unknown; error?: unknown }) {
   ) => Promise.resolve(result).then(onfulfilled, onrejected);
 }
 
-describe("PATCH /api/v1/admin/oku/:userId", () => {
+describe("PATCH /api/v1/admin/oku/:playerId", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockGetClaims.mockResolvedValue({
@@ -76,7 +76,7 @@ describe("PATCH /api/v1/admin/oku/:userId", () => {
 
   it("400 for non-UUID user id", async () => {
     const res = await PATCH(makeReq("nope"), {
-      params: Promise.resolve({ userId: "nope" }),
+      params: Promise.resolve({ playerId: "nope" }),
     });
     expect(res.status).toBe(400);
   });
@@ -84,7 +84,7 @@ describe("PATCH /api/v1/admin/oku/:userId", () => {
   it("401 when unauthenticated", async () => {
     mockGetClaims.mockResolvedValue({ data: { claims: null }, error: null });
     const res = await PATCH(makeReq(), {
-      params: Promise.resolve({ userId: USER }),
+      params: Promise.resolve({ playerId: USER }),
     });
     expect(res.status).toBe(401);
   });
@@ -92,28 +92,28 @@ describe("PATCH /api/v1/admin/oku/:userId", () => {
   it("403 when not admin", async () => {
     mockRpc.mockResolvedValue({ data: false, error: null });
     const res = await PATCH(makeReq(), {
-      params: Promise.resolve({ userId: USER }),
+      params: Promise.resolve({ playerId: USER }),
     });
     expect(res.status).toBe(403);
   });
 
   it("400 for invalid action", async () => {
     const res = await PATCH(makeReq(USER, { action: "delete" }), {
-      params: Promise.resolve({ userId: USER }),
+      params: Promise.resolve({ playerId: USER }),
     });
     expect(res.status).toBe(400);
   });
 
   it("400 when rejecting without a reason", async () => {
     const res = await PATCH(makeReq(USER, { action: "reject" }), {
-      params: Promise.resolve({ userId: USER }),
+      params: Promise.resolve({ playerId: USER }),
     });
     expect(res.status).toBe(400);
   });
 
   it("200 on approve", async () => {
     const res = await PATCH(makeReq(USER, { action: "approve" }), {
-      params: Promise.resolve({ userId: USER }),
+      params: Promise.resolve({ playerId: USER }),
     });
     expect(res.status).toBe(200);
     const json = await res.json();
@@ -132,7 +132,7 @@ describe("PATCH /api/v1/admin/oku/:userId", () => {
     });
     const res = await PATCH(
       makeReq(USER, { action: "reject", rejection_reason: "Blurry scan" }),
-      { params: Promise.resolve({ userId: USER }) },
+      { params: Promise.resolve({ playerId: USER }) },
     );
     expect(res.status).toBe(200);
     await runAfterCallbacks();
@@ -142,7 +142,7 @@ describe("PATCH /api/v1/admin/oku/:userId", () => {
   it("404 when there is no pending submission to review", async () => {
     setBuilder({ data: null, error: null });
     const res = await PATCH(makeReq(), {
-      params: Promise.resolve({ userId: USER }),
+      params: Promise.resolve({ playerId: USER }),
     });
     expect(res.status).toBe(404);
     // Nothing was reviewed, so the player hears nothing.

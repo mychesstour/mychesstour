@@ -25,12 +25,8 @@ DECLARE
   v_path  text;
   v_ok    boolean;
 BEGIN
-  INSERT INTO users (auth_user_id, email, first_name, last_name)
-    VALUES (gen_random_uuid(), 'avatar-a@test.local', 'Avatar', 'A')
-    RETURNING id INTO v_user;
-  INSERT INTO users (auth_user_id, email, first_name, last_name)
-    VALUES (gen_random_uuid(), 'avatar-b@test.local', 'Avatar', 'B')
-    RETURNING id INTO v_other;
+  v_user := test.account('avatar-a@test.local', 'Avatar', 'A', gen_random_uuid());
+  v_other := test.account('avatar-b@test.local', 'Avatar', 'B', gen_random_uuid());
   INSERT INTO organizations (name, entity_type) VALUES ('AVATAR ORG', 'individual') RETURNING id INTO v_org;
 
   -- ===== A1 ===============================================================

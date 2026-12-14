@@ -6,7 +6,7 @@ export interface TournamentWinnerView {
   id: string;
   category: string;
   place: string | null;
-  user_id: string;
+  player_id: string;
   winner_name: string;
   entered_at: string;
 }
@@ -29,7 +29,7 @@ export async function listTournamentWinners(
   const { data, error } = await supabaseAdmin
     .from("tournament_winners")
     .select(
-      "id, category, place, user_id, entered_at, winner:users!user_id(first_name, last_name)",
+      "id, category, place, player_id, entered_at, winner:player_profiles!player_id(first_name, last_name)",
     )
     .eq("tournament_id", tournamentId)
     .order("entered_at", { ascending: true });
@@ -40,7 +40,7 @@ export async function listTournamentWinners(
       id: row.id,
       category: row.category,
       place: row.place,
-      user_id: row.user_id,
+      player_id: row.player_id,
       winner_name: winnerDisplayName(row.winner),
       entered_at: row.entered_at,
     })),

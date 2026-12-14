@@ -42,13 +42,13 @@ function claimRow(overrides: Record<string, unknown> = {}) {
     email: "ada@example.com",
     expires_at: "2026-11-27T12:00:00Z",
     guardian_user_id: "g-1",
-    dependent_user_id: "d-1",
+    dependent_player_id: "d-1",
     dependent: {
       first_name: "Ada",
       last_name: "Adult",
-      account_type: "managed",
+      user_id: null,
     },
-    guardian: { first_name: "Gwen", last_name: "Guardian" },
+    guardian: { player: { first_name: "Gwen", last_name: "Guardian" } },
     ...overrides,
   };
 }
@@ -96,7 +96,7 @@ describe("getAccountClaimByToken", () => {
           dependent: {
             first_name: "Ada",
             last_name: "Adult",
-            account_type: "self",
+            user_id: "acc-1",
           },
         }),
         error: null,

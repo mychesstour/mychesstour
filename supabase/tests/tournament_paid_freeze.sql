@@ -38,8 +38,8 @@ DECLARE
   v_res  jsonb;
 BEGIN
   INSERT INTO organizations (name, entity_type) VALUES ('FREEZE ORG', 'individual') RETURNING id INTO v_org;
-  INSERT INTO users (email, first_name, last_name) VALUES ('freeze-a@test.local', 'A', 'T') RETURNING id INTO v_a;
-  INSERT INTO users (email, first_name, last_name) VALUES ('freeze-b@test.local', 'B', 'T') RETURNING id INTO v_b;
+  v_a := test.account('freeze-a@test.local', 'A', 'T');
+  v_b := test.account('freeze-b@test.local', 'B', 'T');
 
   INSERT INTO tournaments (
     organization_id, name, venue_name, venue_state, venue_address,
@@ -65,7 +65,7 @@ BEGIN
   RAISE NOTICE 'M1 PASS — money fields editable before any payment';
 
   -- ===== M2: an unpaid registration locks nothing ===========================
-  v_res := create_registration_with_payment(v_a, v_t, 'standard', 10000);
+  v_res := create_registration_with_payment(test.pid(v_a), v_t, 'standard', 10000);
   UPDATE tournaments SET max_participants = 110 WHERE id = v_t;
   RAISE NOTICE 'M2 PASS — a pending payment does not freeze money fields';
 

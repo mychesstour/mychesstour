@@ -111,7 +111,7 @@ export default function StartingRankTab({
               const flag = nationalityToFlag(player.nationality);
               const nationality = countryName(player.nationality);
               return (
-                <tr key={player.user_id}>
+                <tr key={player.player_id}>
                   <td>
                     <span className="font-cinzel text-sm font-semibold text-text-muted">
                       {player.rank}

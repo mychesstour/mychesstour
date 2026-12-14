@@ -1,9 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { appIdFor } from "@/test/identity";
+import { appIdFor, playerIdFor } from "@/test/identity";
 import { NextRequest } from "next/server";
 
 const {
-  mockUpsert,
   mockUpdate,
   mockUpdateEq,
   mockFrom,
@@ -13,19 +12,19 @@ const {
   mockRemove,
   mockRpc,
 } = vi.hoisted(() => {
-  const mockUpsert = vi.fn();
   const mockUpdateEq = vi.fn();
-  const mockUpdate = vi.fn(() => ({ eq: mockUpdateEq }));
+  const mockUpdate = vi.fn((_payload: Record<string, unknown>) => ({
+    eq: mockUpdateEq,
+  }));
   const mockInfo = vi.fn();
   return {
-    mockUpsert,
     mockUpdate,
     mockUpdateEq,
     mockInfo,
     mockList: vi.fn(),
     mockRemove: vi.fn(),
     mockRpc: vi.fn(),
-    mockFrom: vi.fn(() => ({ upsert: mockUpsert, update: mockUpdate })),
+    mockFrom: vi.fn(() => ({ update: mockUpdate })),
     mockGetClaims: vi.fn(),
   };
 });
@@ -57,8 +56,8 @@ import { hitWindow } from "@/services/rate-limit/window";
 
 const USER = "bbbbbbbb-0000-0000-0000-000000000001";
 // The JWT sub is the AUTH id; the OKU folder and the profile row are keyed by
-// the resolved users.id, which is what the storage policy checks via app_user_id().
-const APP_USER = appIdFor(USER);
+// the caller's player id, which is what the storage policy checks via can_act_for().
+const PLAYER = playerIdFor(appIdFor(USER));
 
 function makeReq(body: object) {
   return new NextRequest("http://localhost/api/v1/profile/oku", {
@@ -75,7 +74,7 @@ describe("POST /api/v1/profile/oku", () => {
       data: { claims: { sub: USER } },
       error: null,
     });
-    mockUpsert.mockResolvedValue({ error: null });
+    mockUpdateEq.mockResolvedValue({ error: null });
     mockInfo.mockResolvedValue({
       data: { size: 1024, contentType: "image/png" },
       error: null,
@@ -88,7 +87,7 @@ describe("POST /api/v1/profile/oku", () => {
   it("401 when unauthenticated", async () => {
     mockGetClaims.mockResolvedValue({ data: { claims: null }, error: null });
     const res = await POST(
-      makeReq({ document_path: `users/${APP_USER}/oku/1.png` }),
+      makeReq({ document_path: `players/${PLAYER}/oku/1.png` }),
     );
     expect(res.status).toBe(401);
   });
@@ -96,17 +95,17 @@ describe("POST /api/v1/profile/oku", () => {
   it("429 once the user is over the submission limit, recording nothing", async () => {
     vi.mocked(hitWindow).mockResolvedValueOnce(7200);
     const res = await POST(
-      makeReq({ document_path: `users/${APP_USER}/oku/1.png` }),
+      makeReq({ document_path: `players/${PLAYER}/oku/1.png` }),
     );
 
     expect(hitWindow).toHaveBeenCalledWith(
-      `development:ratelimit:okuDocument:user:${APP_USER}`,
+      `development:ratelimit:okuDocument:user:${appIdFor(USER)}`,
       5,
       86400,
     );
     expect(res.status).toBe(429);
     expect(res.headers.get("Retry-After")).toBe("7200");
-    expect(mockUpsert).not.toHaveBeenCalled();
+    expect(mockUpdate).not.toHaveBeenCalled();
   });
 
   it("400 when document_path is missing", async () => {
@@ -116,29 +115,29 @@ describe("POST /api/v1/profile/oku", () => {
 
   it("400 when document_path points at another user's folder", async () => {
     const res = await POST(
-      makeReq({ document_path: "users/someone-else/oku/1.png" }),
+      makeReq({ document_path: "players/someone-else/oku/1.png" }),
     );
     expect(res.status).toBe(400);
-    expect(mockUpsert).not.toHaveBeenCalled();
+    expect(mockUpdate).not.toHaveBeenCalled();
   });
 
   it("400 when document_path contains a traversal segment", async () => {
     const res = await POST(
-      makeReq({ document_path: `users/${APP_USER}/oku/../../secret.png` }),
+      makeReq({ document_path: `players/${PLAYER}/oku/../../secret.png` }),
     );
     expect(res.status).toBe(400);
   });
 
   it("200 and sets pending for a valid own-folder path", async () => {
     const res = await POST(
-      makeReq({ document_path: `users/${APP_USER}/oku/12345.png` }),
+      makeReq({ document_path: `players/${PLAYER}/oku/12345.png` }),
     );
     expect(res.status).toBe(200);
-    expect(mockUpsert).toHaveBeenCalledTimes(1);
-    const payload = mockUpsert.mock.calls[0][0];
-    expect(payload.user_id).toBe(APP_USER);
+    expect(mockUpdate).toHaveBeenCalledTimes(1);
+    const payload = mockUpdate.mock.calls[0][0];
+    expect(mockUpdateEq).toHaveBeenCalledWith("id", PLAYER);
     expect(payload.oku_status).toBe("pending");
-    expect(payload.oku_document_path).toBe(`users/${APP_USER}/oku/12345.png`);
+    expect(payload.oku_document_path).toBe(`players/${PLAYER}/oku/12345.png`);
     expect(payload.oku_reviewed_by).toBeNull();
   });
 
@@ -147,10 +146,10 @@ describe("POST /api/v1/profile/oku", () => {
   it("400 when no object exists at the claimed path", async () => {
     mockInfo.mockResolvedValue({ data: null, error: { message: "not found" } });
     const res = await POST(
-      makeReq({ document_path: `users/${APP_USER}/oku/ghost.png` }),
+      makeReq({ document_path: `players/${PLAYER}/oku/ghost.png` }),
     );
     expect(res.status).toBe(400);
-    expect(mockUpsert).not.toHaveBeenCalled();
+    expect(mockUpdate).not.toHaveBeenCalled();
   });
 
   it("400 when the uploaded object exceeds 5MB", async () => {
@@ -159,10 +158,10 @@ describe("POST /api/v1/profile/oku", () => {
       error: null,
     });
     const res = await POST(
-      makeReq({ document_path: `users/${APP_USER}/oku/big.png` }),
+      makeReq({ document_path: `players/${PLAYER}/oku/big.png` }),
     );
     expect(res.status).toBe(400);
-    expect(mockUpsert).not.toHaveBeenCalled();
+    expect(mockUpdate).not.toHaveBeenCalled();
   });
 
   it("400 when the uploaded object is a disallowed type", async () => {
@@ -171,10 +170,10 @@ describe("POST /api/v1/profile/oku", () => {
       error: null,
     });
     const res = await POST(
-      makeReq({ document_path: `users/${APP_USER}/oku/payload.zip` }),
+      makeReq({ document_path: `players/${PLAYER}/oku/payload.zip` }),
     );
     expect(res.status).toBe(400);
-    expect(mockUpsert).not.toHaveBeenCalled();
+    expect(mockUpdate).not.toHaveBeenCalled();
   });
 
   // The card is health data (#451). The storage policy refused the upload
@@ -182,39 +181,39 @@ describe("POST /api/v1/profile/oku", () => {
   it("409 CONSENT_REQUIRED without health consent, recording nothing", async () => {
     mockRpc.mockResolvedValue({ data: false, error: null });
     const res = await POST(
-      makeReq({ document_path: `users/${APP_USER}/oku/1.png` }),
+      makeReq({ document_path: `players/${PLAYER}/oku/1.png` }),
     );
     expect(mockRpc).toHaveBeenCalledWith("has_sensitive_data_consent", {
-      p_user_id: APP_USER,
+      p_player_id: PLAYER,
       p_category: "health",
     });
     expect(res.status).toBe(409);
     expect((await res.json()).error.code).toBe("CONSENT_REQUIRED");
-    expect(mockUpsert).not.toHaveBeenCalled();
+    expect(mockUpdate).not.toHaveBeenCalled();
   });
 
   it("500 when the consent check fails, recording nothing", async () => {
     mockRpc.mockResolvedValue({ data: null, error: { message: "db down" } });
     const res = await POST(
-      makeReq({ document_path: `users/${APP_USER}/oku/1.png` }),
+      makeReq({ document_path: `players/${PLAYER}/oku/1.png` }),
     );
     expect(res.status).toBe(500);
-    expect(mockUpsert).not.toHaveBeenCalled();
+    expect(mockUpdate).not.toHaveBeenCalled();
   });
 
   it("500 when the upsert fails", async () => {
-    mockUpsert.mockResolvedValue({ error: { message: "db down" } });
+    mockUpdateEq.mockResolvedValue({ error: { message: "db down" } });
     const res = await POST(
-      makeReq({ document_path: `users/${APP_USER}/oku/1.png` }),
+      makeReq({ document_path: `players/${PLAYER}/oku/1.png` }),
     );
     expect(res.status).toBe(500);
   });
 });
 
 describe("DELETE /api/v1/profile/oku", () => {
-  // The whole user prefix: the upload policy checks only users/{id}/, so a
+  // The whole player prefix: the upload policy checks only players/{id}/, so a
   // card can sit anywhere under it, not just in oku/.
-  const FOLDER = `users/${APP_USER}`;
+  const FOLDER = `players/${PLAYER}`;
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -267,9 +266,9 @@ describe("DELETE /api/v1/profile/oku", () => {
       oku_reviewed_at: null,
       oku_rejection_reason: null,
     });
-    expect(mockUpdateEq).toHaveBeenCalledWith("user_id", APP_USER);
+    expect(mockUpdateEq).toHaveBeenCalledWith("id", PLAYER);
     expect(mockRpc).toHaveBeenCalledWith("record_sensitive_data_consent", {
-      p_user_id: APP_USER,
+      p_player_id: PLAYER,
       p_category: "health",
       p_granted: false,
     });

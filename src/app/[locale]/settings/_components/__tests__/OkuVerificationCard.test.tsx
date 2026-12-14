@@ -56,7 +56,7 @@ describe("OkuVerificationCard — health data consent (#451)", () => {
   it("can't submit a card until consent is ticked", () => {
     render(
       <OkuVerificationCard
-        userId={USER}
+        playerId={USER}
         status="none"
         rejectionReason={null}
       />,
@@ -72,7 +72,7 @@ describe("OkuVerificationCard — health data consent (#451)", () => {
     mockFetch.mockResolvedValue(ok());
     render(
       <OkuVerificationCard
-        userId={USER}
+        playerId={USER}
         status="none"
         rejectionReason={null}
       />,
@@ -103,7 +103,7 @@ describe("OkuVerificationCard — health data consent (#451)", () => {
     });
     render(
       <OkuVerificationCard
-        userId={USER}
+        playerId={USER}
         status="none"
         rejectionReason={null}
       />,
@@ -119,7 +119,7 @@ describe("OkuVerificationCard — health data consent (#451)", () => {
   it("offers no withdrawal when no card is on file", () => {
     render(
       <OkuVerificationCard
-        userId={USER}
+        playerId={USER}
         status="none"
         rejectionReason={null}
       />,
@@ -133,7 +133,7 @@ describe("OkuVerificationCard — health data consent (#451)", () => {
     mockFetch.mockResolvedValue(ok());
     render(
       <OkuVerificationCard
-        userId={USER}
+        playerId={USER}
         status="verified"
         rejectionReason={null}
       />,
@@ -163,7 +163,7 @@ describe("OkuVerificationCard — health data consent (#451)", () => {
   it("keeps the card when the player backs out", () => {
     render(
       <OkuVerificationCard
-        userId={USER}
+        playerId={USER}
         status="pending"
         rejectionReason={null}
       />,
@@ -192,7 +192,7 @@ describe("OkuVerificationCard — for a dependent (#830)", () => {
   function renderForChild(status: "none" | "verified" = "none") {
     render(
       <OkuVerificationCard
-        userId={CHILD}
+        playerId={CHILD}
         status={status}
         rejectionReason={null}
         dependent={{ firstName: "Aina", basis: "minor" }}
@@ -236,7 +236,7 @@ describe("OkuVerificationCard — for a dependent (#830)", () => {
       `/api/v1/me/dependents/${CHILD}/consents`,
     );
     expect(mockUpload.mock.calls[0][0]).toMatch(
-      new RegExp(`^users/${CHILD}/oku/\\d+\\.png$`),
+      new RegExp(`^players/${CHILD}/oku/\\d+\\.png$`),
     );
     expect(mockFetch.mock.calls[1][0]).toBe(
       `/api/v1/me/dependents/${CHILD}/oku`,

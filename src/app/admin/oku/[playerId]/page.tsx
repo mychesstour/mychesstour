@@ -17,7 +17,7 @@ const UUID_RE =
 export type OkuReviewStatus = "pending" | "verified" | "rejected";
 
 export interface OkuReview {
-  user_id: string;
+  player_id: string;
   name: string;
   email: string;
   oku_status: OkuReviewStatus;
@@ -30,10 +30,10 @@ export interface OkuReview {
 export default async function AdminOkuDetailPage({
   params,
 }: {
-  params: Promise<{ userId: string }>;
+  params: Promise<{ playerId: string }>;
 }) {
-  const { userId } = await params;
-  if (!UUID_RE.test(userId)) redirect("/admin/oku");
+  const { playerId } = await params;
+  if (!UUID_RE.test(playerId)) redirect("/admin/oku");
 
   const claims = await getAuthClaims();
   if (!claims) redirect("/auth/login");
@@ -48,18 +48,12 @@ export default async function AdminOkuDetailPage({
   const { data: profile } = await supabaseAdmin
     .from("player_profiles")
     .select(
-      "user_id, oku_status, oku_document_path, oku_rejection_reason, oku_reviewed_at, updated_at",
+      "id, first_name, last_name, contact_email, oku_status, oku_document_path, oku_rejection_reason, oku_reviewed_at, updated_at, account:users!user_id(email)",
     )
-    .eq("user_id", userId)
+    .eq("id", playerId)
     .maybeSingle();
 
   if (!profile || profile.oku_status === "none") redirect("/admin/oku");
-
-  const { data: userRow } = await supabaseAdmin
-    .from("users")
-    .select("first_name, last_name, email")
-    .eq("id", userId)
-    .maybeSingle();
 
   let documentUrl: string | null = null;
   if (profile.oku_document_path) {
@@ -70,9 +64,9 @@ export default async function AdminOkuDetailPage({
   }
 
   const review: OkuReview = {
-    user_id: profile.user_id,
-    name: `${userRow?.first_name ?? ""} ${userRow?.last_name ?? ""}`.trim(),
-    email: userRow?.email ?? "",
+    player_id: profile.id,
+    name: `${profile.first_name} ${profile.last_name}`.trim(),
+    email: profile.account?.email ?? profile.contact_email ?? "",
     oku_status: profile.oku_status as OkuReviewStatus,
     oku_rejection_reason: profile.oku_rejection_reason,
     submitted_at: profile.updated_at,

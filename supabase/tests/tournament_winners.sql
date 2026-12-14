@@ -62,7 +62,7 @@ LANGUAGE plpgsql AS $$
 DECLARE
   v_res jsonb;
 BEGIN
-  v_res := create_registration_with_payment(p_player, p_t, 'standard', 10000);
+  v_res := create_registration_with_payment(test.pid(p_player), p_t, 'standard', 10000);
   PERFORM settle_registration_payment((v_res->>'payment_id')::uuid, true, 10000);
 END $$;
 
@@ -79,7 +79,7 @@ END $$;
 CREATE FUNCTION pg_temp.record(p_t uuid, p_category text, p_place text, p_user uuid) RETURNS text
 LANGUAGE sql AS $$
   SELECT pg_temp.error_of(format(
-    'SELECT record_tournament_winner(%L, %L, %L, %L, NULL)', p_t, p_category, p_place, p_user));
+    'SELECT record_tournament_winner(%L, %L, %L, test.pid(%L), NULL)', p_t, p_category, p_place, p_user));
 $$;
 
 CREATE FUNCTION pg_temp.expect_refusal(p_label text, p_err text, p_code text) RETURNS void
@@ -122,19 +122,12 @@ BEGIN
   SELECT id INTO v_owner_role  FROM roles WHERE name = 'owner'  AND scope = 'organization';
   SELECT id INTO v_member_role FROM roles WHERE name = 'member' AND scope = 'organization';
 
-  INSERT INTO users (email, first_name, last_name) VALUES ('tw-owner@test.local', 'O', 'T') RETURNING id INTO v_owner;
-  INSERT INTO users (auth_user_id, email, first_name, last_name)
-    VALUES (v_member_auth, 'tw-member@test.local', 'M', 'T') RETURNING id INTO v_member;
-  INSERT INTO users (auth_user_id, email, first_name, last_name)
-    VALUES (v_outsider_auth, 'tw-outsider@test.local', 'X', 'T') RETURNING id INTO v_outsider;
-  INSERT INTO users (auth_user_id, email, first_name, last_name)
-    VALUES (v_winner_auth, 'tw-player-1@test.local', 'P1', 'T');
-  WITH ins AS (
-    INSERT INTO users (email, first_name, last_name)
-    SELECT format('tw-player-%s@test.local', i), 'P' || i, 'T' FROM generate_series(2, 4) i
-    RETURNING id
-  )
-  SELECT count(*) INTO v_count FROM ins;
+  v_owner := test.account('tw-owner@test.local', 'O', 'T');
+  v_member := test.account('tw-member@test.local', 'M', 'T', v_member_auth);
+  v_outsider := test.account('tw-outsider@test.local', 'X', 'T', v_outsider_auth);
+  PERFORM test.account('tw-player-1@test.local', 'P1', 'T', v_winner_auth);
+  PERFORM test.account(format('tw-player-%s@test.local', i), 'P' || i, 'T')
+  FROM generate_series(2, 4) i;
   SELECT array_agg(id ORDER BY email) INTO v_p FROM users WHERE email LIKE 'tw-player-%@test.local';
 
   INSERT INTO organizations (name, email, entity_type, agreement_version, agreement_accepted_at, approval_status, registration_number, reviewed_at)
@@ -157,7 +150,7 @@ BEGIN
   PERFORM pg_temp.register_paid(v_p[1], v_t);
   PERFORM pg_temp.register_paid(v_p[2], v_t);
   PERFORM pg_temp.register_paid(v_p[3], v_t);
-  PERFORM create_registration_with_payment(v_p[4], v_t, 'standard', 10000);
+  PERFORM create_registration_with_payment(test.pid(v_p[4]), v_t, 'standard', 10000);
   -- The platform pool must be funded before anyone can register.
   INSERT INTO prize_fundings (tournament_id, funder_name, funder_email, amount_cents, chip_purchase_id, created_by)
     VALUES (v_tp, 'Acme', 'acme@sponsor.test', 30000, 'tw_purchase', v_owner) RETURNING id INTO v_fund;
@@ -188,11 +181,11 @@ BEGIN
   RAISE NOTICE 'D1 PASS — declared prizes match with or without money';
 
   -- ===== R1: recording, ties and duplicates ================================
-  v_w1 := record_tournament_winner(v_t, 'Open', '1st', v_p[1], v_owner);
+  v_w1 := record_tournament_winner(v_t, 'Open', '1st', test.pid(v_p[1]), v_owner);
   -- A tie on the money prize the organizer pays, then the no-money ones.
-  PERFORM record_tournament_winner(v_t, ' Open ', ' 1st ', v_p[2], v_owner);
-  v_w2 := record_tournament_winner(v_t, 'Open', '2nd', v_p[3], v_owner);
-  PERFORM record_tournament_winner(v_t, 'Best Junior', '', v_p[3], v_owner);
+  PERFORM record_tournament_winner(v_t, ' Open ', ' 1st ', test.pid(v_p[2]), v_owner);
+  v_w2 := record_tournament_winner(v_t, 'Open', '2nd', test.pid(v_p[3]), v_owner);
+  PERFORM record_tournament_winner(v_t, 'Best Junior', '', test.pid(v_p[3]), v_owner);
 
   SELECT count(*) INTO v_count FROM tournament_winners WHERE tournament_id = v_t;
   IF v_count <> 4 THEN
@@ -232,14 +225,14 @@ BEGIN
   RAISE NOTICE 'R2 PASS — unpublished, cancelled, cancelling, unfinished, final, undeclared and unregistered are refused';
 
   -- ===== R3: the window's boundaries =======================================
-  PERFORM record_tournament_winner(v_today_end, 'Open', '2nd', v_p[1], NULL);
-  v_w_final := record_tournament_winner(v_last_day, 'Open', '2nd', v_p[1], NULL);
+  PERFORM record_tournament_winner(v_today_end, 'Open', '2nd', test.pid(v_p[1]), NULL);
+  v_w_final := record_tournament_winner(v_last_day, 'Open', '2nd', test.pid(v_p[1]), NULL);
   RAISE NOTICE 'R3 PASS — open from the last day of play to 30 days after it';
 
   -- ===== P1: platform-distributed prizes ===================================
   PERFORM pg_temp.expect_refusal('P1 money prize', pg_temp.record(v_tp, 'Open', '1st', v_p[1]), 'prize_paid_by_platform');
-  PERFORM record_tournament_winner(v_tp, 'Open', '2nd', v_p[1], NULL);
-  PERFORM record_tournament_winner(v_tp, 'Best Junior', NULL, v_p[1], NULL);
+  PERFORM record_tournament_winner(v_tp, 'Open', '2nd', test.pid(v_p[1]), NULL);
+  PERFORM record_tournament_winner(v_tp, 'Best Junior', NULL, test.pid(v_p[1]), NULL);
   RAISE NOTICE 'P1 PASS — a platform money prize goes through enter_prize_award; its trophies are recorded here';
 
   -- ===== X1: corrections ===================================================
@@ -251,7 +244,7 @@ BEGIN
   IF EXISTS (SELECT 1 FROM tournament_winners WHERE id = v_w2) THEN
     RAISE EXCEPTION 'X1 FAIL: the winner was not removed';
   END IF;
-  PERFORM record_tournament_winner(v_t, 'Open', '2nd', v_p[2], v_owner);
+  PERFORM record_tournament_winner(v_t, 'Open', '2nd', test.pid(v_p[2]), v_owner);
   v_err := pg_temp.error_of(format('SELECT remove_tournament_winner(%L, %L)', v_t, v_w2));
   IF v_err IS NULL OR v_err NOT LIKE 'P0002%' THEN
     RAISE EXCEPTION 'X1 FAIL: removing twice gave %', COALESCE(v_err, 'no error');
@@ -260,8 +253,9 @@ BEGIN
   -- The last open day still allows a correction; a day later it is final. The
   -- final tournament's row is written directly, as the function would refuse it.
   PERFORM remove_tournament_winner(v_last_day, v_w_final);
-  INSERT INTO tournament_winners (tournament_id, category, place, user_id)
-    VALUES (v_final, 'Open', '2nd', v_p[1]) RETURNING id INTO v_w_final;
+  INSERT INTO tournament_winners (tournament_id, category, place, player_id)
+    VALUES (v_final, 'Open', '2nd', test.pid(v_p[1]))
+    RETURNING id INTO v_w_final;
   PERFORM pg_temp.expect_refusal('X1 final removal',
     pg_temp.error_of(format('SELECT remove_tournament_winner(%L, %L)', v_final, v_w_final)),
     'results_final');
@@ -297,7 +291,7 @@ BEGIN
   PERFORM set_config('request.jwt.claims',
     json_build_object('sub', v_winner_auth, 'role', 'authenticated')::text, true);
   SELECT count(*) INTO v_count FROM tournament_winners;
-  IF v_count <> 5 OR EXISTS (SELECT 1 FROM tournament_winners WHERE user_id <> v_p[1]) THEN
+  IF v_count <> 5 OR EXISTS (SELECT 1 FROM tournament_winners WHERE player_id <> test.pid(v_p[1])) THEN
     RESET ROLE;
     RAISE EXCEPTION 'S1 FAIL: the winner saw % rows (expected their own 5)', v_count;
   END IF;
@@ -311,13 +305,13 @@ BEGIN
   END IF;
 
   v_err := pg_temp.error_of(format(
-    $q$INSERT INTO tournament_winners (tournament_id, category, place, user_id) VALUES (%L, 'Open', '3rd', %L)$q$,
+    $q$INSERT INTO tournament_winners (tournament_id, category, place, player_id) VALUES (%L, 'Open', '3rd', %L)$q$,
     v_t, v_outsider));
   IF v_err IS NULL OR v_err NOT LIKE '42501%' THEN
     RESET ROLE;
     RAISE EXCEPTION 'S1 FAIL: a client insert gave %', COALESCE(v_err, 'no error');
   END IF;
-  v_err := pg_temp.error_of(format('SELECT record_tournament_winner(%L, %L, %L, %L, NULL)', v_t, 'Open', '2nd', v_outsider));
+  v_err := pg_temp.error_of(format('SELECT record_tournament_winner(%L, %L, %L, test.pid(%L), NULL)', v_t, 'Open', '2nd', v_outsider));
   IF v_err IS NULL OR v_err NOT LIKE '42501%' THEN
     RESET ROLE;
     RAISE EXCEPTION 'S1 FAIL: a client call to record_tournament_winner gave %', COALESCE(v_err, 'no error');

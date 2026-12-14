@@ -99,7 +99,7 @@ function award(overrides: Record<string, unknown> = {}) {
   return {
     id: AWARD_ID,
     tournament_id: "t-1",
-    user_id: "user-1",
+    player_id: "user-1",
     category: "Open",
     amount_cents: 30000,
     approval: "approved",
@@ -322,16 +322,16 @@ describe("executePrizeAward for a minor (#718)", () => {
   it("registers and pays the guardian's account, emailing CHIP the guardian's address", async () => {
     mockLoadPayees.mockResolvedValue(payeesOf([["child-1", "guardian-1", "guardian_of_minor"]]));
     tables.prize_awards = [
-      { data: award({ user_id: "child-1", winner: { email: null, contact_email: null } }), error: null },
+      { data: award({ player_id: "child-1", winner: { email: null, contact_email: null } }), error: null },
       { data: award({ status: "processing", bank: { chip_bank_account_id: 930101 } }), error: null },
     ];
-    tables.users = [{ data: { email: "guardian@test.local", contact_email: null }, error: null }];
+    tables.player_profiles = [{ data: { email: "guardian@test.local", contact_email: null }, error: null }];
     tables.player_bank_accounts = [{ data: verifiedBank, error: null }];
 
     expect(await executePrizeAward(AWARD_ID)).toBe("sent");
     const bankQuery = mockFrom.mock.results[mockFrom.mock.calls.findIndex(([t]) => t === "player_bank_accounts")]
       .value as { eq: ReturnType<typeof vi.fn> };
-    expect(bankQuery.eq).toHaveBeenCalledWith("user_id", "guardian-1");
+    expect(bankQuery.eq).toHaveBeenCalledWith("player_id", "guardian-1");
     expect(mockCreateInstruction).toHaveBeenCalledWith(
       expect.objectContaining({ email: "guardian@test.local" }),
     );
@@ -339,8 +339,8 @@ describe("executePrizeAward for a minor (#718)", () => {
 
   it("waits when the guardian has no bank account", async () => {
     mockLoadPayees.mockResolvedValue(payeesOf([["child-1", "guardian-1", "guardian_of_minor"]]));
-    tables.prize_awards = [{ data: award({ user_id: "child-1" }), error: null }];
-    tables.users = [{ data: { email: "guardian@test.local", contact_email: null }, error: null }];
+    tables.prize_awards = [{ data: award({ player_id: "child-1" }), error: null }];
+    tables.player_profiles = [{ data: { email: "guardian@test.local", contact_email: null }, error: null }];
     tables.player_bank_accounts = [{ data: null, error: null }];
 
     expect(await executePrizeAward(AWARD_ID)).toBe("blocked");
@@ -365,7 +365,7 @@ describe("executePrizeAward for a minor (#718)", () => {
 describe("sendAwardsAwaitingBank", () => {
   it("sends each approved award waiting on the winner", async () => {
     tables.prize_awards = [
-      { data: [{ id: "a1", user_id: "user-1" }, { id: "a2", user_id: "user-1" }], error: null },
+      { data: [{ id: "a1", player_id: "user-1" }, { id: "a2", player_id: "user-1" }], error: null },
       { data: award({ id: "a1", approval: "pending" }), error: null },
       { data: award({ id: "a2", approval: "pending" }), error: null },
     ];
@@ -391,8 +391,8 @@ describe("sendAwardsAwaitingBank", () => {
     tables.prize_awards = [
       {
         data: [
-          { id: "a-child", user_id: "child-1" },
-          { id: "a-sibling", user_id: "child-2" },
+          { id: "a-child", player_id: "child-1" },
+          { id: "a-sibling", player_id: "child-2" },
         ],
         error: null,
       },
@@ -408,7 +408,7 @@ describe("sendAwardsAwaitingBank", () => {
 describe("onPlayerBankVerdict", () => {
   it("tells the winner of each waiting award that their account was rejected", async () => {
     tables.prize_awards = [
-      { data: [{ id: "a1", user_id: "user-1" }, { id: "a2", user_id: "user-1" }], error: null },
+      { data: [{ id: "a1", player_id: "user-1" }, { id: "a2", player_id: "user-1" }], error: null },
     ];
     await onPlayerBankVerdict("user-1", false);
     expect(mockNotifyAwarded).toHaveBeenCalledWith("a1", { accountRejected: true });

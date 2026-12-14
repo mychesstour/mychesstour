@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { appIdFor } from "@/test/identity";
+import { appIdFor, playerIdFor } from "@/test/identity";
 import { NextRequest } from "next/server";
 
 const { mockRpc, mockGetClaims, mockSendAwaiting } = vi.hoisted(() => ({
@@ -119,7 +119,7 @@ describe("PATCH /api/v1/profile/banking", () => {
     const res = await PATCH(makeReq(VALID));
     expect(res.status).toBe(200);
     expect(mockRpc).toHaveBeenCalledWith("set_player_bank_account", {
-      p_user_id: appIdFor(USER),
+      p_player_id: playerIdFor(appIdFor(USER)),
       p_bank_code: "MBBEMYKL",
       p_bank_name: "Maybank",
       p_account_holder: "Ahmad bin Ali",
@@ -147,7 +147,7 @@ describe("PATCH /api/v1/profile/banking", () => {
     );
     expect(res.status).toBe(200);
     expect(mockRpc).toHaveBeenCalledWith("set_player_bank_account", {
-      p_user_id: appIdFor(USER),
+      p_player_id: playerIdFor(appIdFor(USER)),
       p_bank_code: null,
       p_bank_name: null,
       p_account_holder: null,
@@ -212,7 +212,7 @@ describe("PATCH /api/v1/profile/banking", () => {
     await PATCH(makeReq(VALID));
     expect(mockSendAwaiting).not.toHaveBeenCalled();
     await runAfterCallbacks();
-    expect(mockSendAwaiting).toHaveBeenCalledWith(appIdFor(USER));
+    expect(mockSendAwaiting).toHaveBeenCalledWith(playerIdFor(appIdFor(USER)));
   });
 
   it("doesn't try to send prizes to a cleared or rejected account", async () => {

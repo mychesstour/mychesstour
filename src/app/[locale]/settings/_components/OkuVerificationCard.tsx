@@ -13,7 +13,7 @@ const ACCEPT = "image/png,image/jpeg,image/webp,application/pdf";
 const MAX_BYTES = 5 * 1024 * 1024; // 5MB
 
 interface Props {
-  userId: string;
+  playerId: string;
   status: OkuStatus;
   rejectionReason: string | null;
   dependent?: OkuDependent;
@@ -55,7 +55,7 @@ function useCopy(dependent: OkuDependent | undefined) {
 // is on file the player can withdraw that consent, which deletes the card and
 // resets their status.
 export default function OkuVerificationCard({
-  userId,
+  playerId,
   status: initialStatus,
   rejectionReason,
   dependent,
@@ -65,7 +65,7 @@ export default function OkuVerificationCard({
   const copy = useCopy(dependent);
   const recordSensitiveDataConsent = useRecordSensitiveDataConsent();
   const apiBase = dependent
-    ? `/api/v1/me/dependents/${userId}`
+    ? `/api/v1/me/dependents/${playerId}`
     : "/api/v1/profile";
   const [status, setStatus] = useState<OkuStatus>(initialStatus);
   const [file, setFile] = useState<File | null>(null);
@@ -102,7 +102,7 @@ export default function OkuVerificationCard({
 
       const supabase = createClient();
       const ext = file.name.split(".").pop()?.toLowerCase() ?? "bin";
-      const path = `users/${userId}/oku/${Date.now()}.${ext}`;
+      const path = `players/${playerId}/oku/${Date.now()}.${ext}`;
       const { error: uploadError } = await supabase.storage
         .from("oku-documents")
         .upload(path, file, { upsert: true });
@@ -161,11 +161,11 @@ export default function OkuVerificationCard({
   return (
     <Wrapper
       className={dependent ? "border-border mt-4 border-t pt-4" : "card p-6"}
-      aria-labelledby={dependent ? `oku-${userId}-heading` : undefined}
+      aria-labelledby={dependent ? `oku-${playerId}-heading` : undefined}
     >
       {dependent ? (
         <h4
-          id={`oku-${userId}-heading`}
+          id={`oku-${playerId}-heading`}
           className="font-cinzel text-text-secondary mb-3 text-sm font-semibold tracking-wider"
         >
           {t("heading")}
@@ -214,7 +214,7 @@ export default function OkuVerificationCard({
           />
           <SensitiveDataConsent
             category="health"
-            id={dependent ? `oku-consent-${userId}` : undefined}
+            id={dependent ? `oku-consent-${playerId}` : undefined}
             basis={dependent?.basis}
             checked={consented}
             disabled={submitting}

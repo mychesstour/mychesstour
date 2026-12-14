@@ -48,7 +48,7 @@ async function handlePost(
   const auth = await authorizeOrgPermission(orgId, "tournament.edit");
   if (!auth.ok) return auth.response;
 
-  let body: { user_id?: unknown; category?: unknown; place?: unknown };
+  let body: { player_id?: unknown; category?: unknown; place?: unknown };
   try {
     body = await request.json();
   } catch {
@@ -59,8 +59,12 @@ async function handlePost(
     );
   }
 
-  if (typeof body.user_id !== "string" || !UUID_RE.test(body.user_id)) {
-    return errorResponse("VALIDATION_ERROR", "user_id must be a valid ID", 400);
+  if (typeof body.player_id !== "string" || !UUID_RE.test(body.player_id)) {
+    return errorResponse(
+      "VALIDATION_ERROR",
+      "player_id must be a valid ID",
+      400,
+    );
   }
   const category =
     typeof body.category === "string" ? body.category.trim() : "";
@@ -93,7 +97,7 @@ async function handlePost(
     p_tournament_id: id,
     p_category: category,
     p_place: place,
-    p_user_id: body.user_id,
+    p_player_id: body.player_id,
     p_entered_by: auth.userId,
   });
 

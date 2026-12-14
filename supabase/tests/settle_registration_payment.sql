@@ -36,15 +36,15 @@ DECLARE
 BEGIN
   -- ---- fixtures -----------------------------------------------------------
   INSERT INTO organizations (name, entity_type) VALUES ('VERIFY ORG', 'individual') RETURNING id INTO v_org;
-  INSERT INTO users (email, first_name, last_name) VALUES ('verify-a@test.local','A','T') RETURNING id INTO v_user_a;
-  INSERT INTO users (email, first_name, last_name) VALUES ('verify-b@test.local','B','T') RETURNING id INTO v_user_b;
-  INSERT INTO users (email, first_name, last_name) VALUES ('verify-c@test.local','C','T') RETURNING id INTO v_user_c;
-  INSERT INTO users (email, first_name, last_name) VALUES ('verify-d@test.local','D','T') RETURNING id INTO v_user_d;
-  INSERT INTO users (email, first_name, last_name) VALUES ('verify-e@test.local','E','T') RETURNING id INTO v_user_e;
-  INSERT INTO users (email, first_name, last_name) VALUES ('verify-f@test.local','F','T') RETURNING id INTO v_user_f;
-  INSERT INTO users (email, first_name, last_name) VALUES ('verify-g@test.local','G','T') RETURNING id INTO v_user_g;
-  INSERT INTO users (email, first_name, last_name) VALUES ('verify-h@test.local','H','T') RETURNING id INTO v_user_h;
-  INSERT INTO users (email, first_name, last_name) VALUES ('verify-i@test.local','I','T') RETURNING id INTO v_user_i;
+  v_user_a := test.account('verify-a@test.local', 'A', 'T');
+  v_user_b := test.account('verify-b@test.local', 'B', 'T');
+  v_user_c := test.account('verify-c@test.local', 'C', 'T');
+  v_user_d := test.account('verify-d@test.local', 'D', 'T');
+  v_user_e := test.account('verify-e@test.local', 'E', 'T');
+  v_user_f := test.account('verify-f@test.local', 'F', 'T');
+  v_user_g := test.account('verify-g@test.local', 'G', 'T');
+  v_user_h := test.account('verify-h@test.local', 'H', 'T');
+  v_user_i := test.account('verify-i@test.local', 'I', 'T');
 
   INSERT INTO tournaments (
     organization_id, name, venue_name, venue_state, venue_address,
@@ -60,7 +60,7 @@ BEGIN
   ) RETURNING id INTO v_tournament;
 
   -- ===== S1 (#1): decline, then retry-success on the SAME payment ===========
-  v_res   := create_registration_with_payment(v_user_a, v_tournament, 'standard', 4000);
+  v_res   := create_registration_with_payment(test.pid(v_user_a), v_tournament, 'standard', 4000);
   v_reg   := (v_res->>'registration_id')::uuid;
   v_pay_a := (v_res->>'payment_id')::uuid;
   SELECT gross_amount_cents INTO v_gross FROM payments WHERE id = v_pay_a;
@@ -82,7 +82,7 @@ BEGIN
   RAISE NOTICE 'S1 PASS — decline-then-retry rescued, method recorded';
 
   -- ===== S2 (#2/#4): supersede A with B, then a late paid for A =============
-  v_res   := create_registration_with_payment(v_user_b, v_tournament, 'standard', 4000);
+  v_res   := create_registration_with_payment(test.pid(v_user_b), v_tournament, 'standard', 4000);
   v_reg   := (v_res->>'registration_id')::uuid;
   v_pay_a := (v_res->>'payment_id')::uuid;
   SELECT gross_amount_cents INTO v_gross FROM payments WHERE id = v_pay_a;
@@ -103,7 +103,7 @@ BEGIN
   RAISE NOTICE 'S2 PASS — superseded attempt rescued by late paid';
 
   -- ===== S3a: duplicate paid is idempotent =================================
-  v_res   := create_registration_with_payment(v_user_c, v_tournament, 'standard', 4000);
+  v_res   := create_registration_with_payment(test.pid(v_user_c), v_tournament, 'standard', 4000);
   v_reg   := (v_res->>'registration_id')::uuid;
   v_pay_a := (v_res->>'payment_id')::uuid;
   SELECT gross_amount_cents INTO v_gross FROM payments WHERE id = v_pay_a;
@@ -127,7 +127,7 @@ BEGIN
   RAISE NOTICE 'S3a PASS — duplicate paid idempotent, method preserved';
 
   -- ===== S3b: amount mismatch leaves it untouched ==========================
-  v_res   := create_registration_with_payment(v_user_d, v_tournament, 'standard', 4000);
+  v_res   := create_registration_with_payment(test.pid(v_user_d), v_tournament, 'standard', 4000);
   v_reg   := (v_res->>'registration_id')::uuid;
   v_pay_a := (v_res->>'payment_id')::uuid;
   SELECT gross_amount_cents INTO v_gross FROM payments WHERE id = v_pay_a;
@@ -146,7 +146,7 @@ BEGIN
   RAISE NOTICE 'S3b PASS — amount mismatch left pending';
 
   -- ===== S3c: paid is protected from a stray late failure ==================
-  v_res   := create_registration_with_payment(v_user_e, v_tournament, 'standard', 4000);
+  v_res   := create_registration_with_payment(test.pid(v_user_e), v_tournament, 'standard', 4000);
   v_reg   := (v_res->>'registration_id')::uuid;
   v_pay_a := (v_res->>'payment_id')::uuid;
   SELECT gross_amount_cents INTO v_gross FROM payments WHERE id = v_pay_a;
@@ -160,7 +160,7 @@ BEGIN
   RAISE NOTICE 'S3c PASS — paid protected from late failure';
 
   -- ===== S4: expiry terminalizes a stale hold but leaves the payment pending =
-  v_res   := create_registration_with_payment(v_user_f, v_tournament, 'standard', 4000);
+  v_res   := create_registration_with_payment(test.pid(v_user_f), v_tournament, 'standard', 4000);
   v_reg   := (v_res->>'registration_id')::uuid;
   v_pay_a := (v_res->>'payment_id')::uuid;
   SELECT gross_amount_cents INTO v_gross FROM payments WHERE id = v_pay_a;
@@ -191,7 +191,7 @@ BEGIN
   -- Both attempts were paid (e.g. the player paid twice). The registration is
   -- confirmed once; the second settle records its money but must not report a
   -- fresh confirmation, or the player is emailed twice.
-  v_res   := create_registration_with_payment(v_user_g, v_tournament, 'standard', 4000);
+  v_res   := create_registration_with_payment(test.pid(v_user_g), v_tournament, 'standard', 4000);
   v_reg   := (v_res->>'registration_id')::uuid;
   v_pay_a := (v_res->>'payment_id')::uuid;
   SELECT gross_amount_cents INTO v_gross FROM payments WHERE id = v_pay_a;
@@ -213,7 +213,7 @@ BEGIN
   -- The player's tier changes between a failed attempt and the retry (e.g. a
   -- corrected DOB moves them off the junior rate). The ledger must keep both
   -- tiers; registrations.fee_tier only follows the current attempt.
-  v_res   := create_registration_with_payment(v_user_h, v_tournament, 'age_based', 2000);
+  v_res   := create_registration_with_payment(test.pid(v_user_h), v_tournament, 'age_based', 2000);
   v_reg   := (v_res->>'registration_id')::uuid;
   v_pay_a := (v_res->>'payment_id')::uuid;
   PERFORM settle_registration_payment(v_pay_a, false, NULL);
@@ -252,7 +252,7 @@ BEGIN
   RAISE NOTICE 'S8 PASS — cancelled_at and status cannot disagree';
 
   -- ===== S9: a late paid rescue clears both cancellation fields ============
-  v_res   := create_registration_with_payment(v_user_i, v_tournament, 'standard', 4000);
+  v_res   := create_registration_with_payment(test.pid(v_user_i), v_tournament, 'standard', 4000);
   v_reg   := (v_res->>'registration_id')::uuid;
   v_pay_a := (v_res->>'payment_id')::uuid;
   SELECT gross_amount_cents INTO v_gross FROM payments WHERE id = v_pay_a;

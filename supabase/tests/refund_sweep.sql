@@ -35,11 +35,11 @@ DECLARE
 BEGIN
   -- ---- fixtures -----------------------------------------------------------
   INSERT INTO organizations (name, entity_type) VALUES ('SWEEP ORG', 'individual') RETURNING id INTO v_org;
-  INSERT INTO users (email, first_name, last_name) VALUES ('sweep-admin@test.local','Ad','T') RETURNING id INTO v_admin;
-  INSERT INTO users (email, first_name, last_name) VALUES ('sweep-a@test.local','Aina','T') RETURNING id INTO v_user_a;
-  INSERT INTO users (email, first_name, last_name) VALUES ('sweep-b@test.local','Badrul','T') RETURNING id INTO v_user_b;
-  INSERT INTO users (email, first_name, last_name) VALUES ('sweep-c@test.local','Chen','T') RETURNING id INTO v_user_c;
-  INSERT INTO users (email, first_name, last_name) VALUES ('sweep-d@test.local','Devi','T') RETURNING id INTO v_user_d;
+  v_admin := test.account('sweep-admin@test.local', 'Ad', 'T');
+  v_user_a := test.account('sweep-a@test.local', 'Aina', 'T');
+  v_user_b := test.account('sweep-b@test.local', 'Badrul', 'T');
+  v_user_c := test.account('sweep-c@test.local', 'Chen', 'T');
+  v_user_d := test.account('sweep-d@test.local', 'Devi', 'T');
 
   INSERT INTO tournaments (
     organization_id, name, venue_name, venue_state, venue_address,
@@ -69,7 +69,7 @@ BEGIN
 
   -- A, B, C paid for the tournament that gets cancelled. C's payment lost its
   -- CHIP purchase id (the no_purchase case).
-  v_res := create_registration_with_payment(v_user_a, v_cancelled, 'standard', 10000);
+  v_res := create_registration_with_payment(test.pid(v_user_a), v_cancelled, 'standard', 10000);
   v_reg_a := (v_res->>'registration_id')::uuid;
   v_pay := (v_res->>'payment_id')::uuid;
   SELECT gross_amount_cents INTO v_gross FROM payments WHERE id = v_pay;
@@ -77,14 +77,14 @@ BEGIN
   UPDATE checkout_attempts SET chip_purchase_id = 'sweep-purchase-a'
     WHERE id = (SELECT checkout_attempt_id FROM payments WHERE id = v_pay);
 
-  v_res := create_registration_with_payment(v_user_b, v_cancelled, 'standard', 10000);
+  v_res := create_registration_with_payment(test.pid(v_user_b), v_cancelled, 'standard', 10000);
   v_reg_b := (v_res->>'registration_id')::uuid;
   v_pay := (v_res->>'payment_id')::uuid;
   PERFORM settle_registration_payment(v_pay, true, v_gross, 'visa');
   UPDATE checkout_attempts SET chip_purchase_id = 'sweep-purchase-b'
     WHERE id = (SELECT checkout_attempt_id FROM payments WHERE id = v_pay);
 
-  v_res := create_registration_with_payment(v_user_c, v_cancelled, 'standard', 10000);
+  v_res := create_registration_with_payment(test.pid(v_user_c), v_cancelled, 'standard', 10000);
   v_reg_c := (v_res->>'registration_id')::uuid;
   v_pay := (v_res->>'payment_id')::uuid;
   PERFORM settle_registration_payment(v_pay, true, v_gross, 'visa');
@@ -93,7 +93,7 @@ BEGIN
 
   -- D paid for a tournament that is still on, and has a pending refund on it:
   -- the shape a player-requested refund awaiting review (#509) would have.
-  v_res := create_registration_with_payment(v_user_d, v_live, 'standard', 10000);
+  v_res := create_registration_with_payment(test.pid(v_user_d), v_live, 'standard', 10000);
   v_reg_d := (v_res->>'registration_id')::uuid;
   v_pay := (v_res->>'payment_id')::uuid;
   PERFORM settle_registration_payment(v_pay, true, v_gross, 'visa');

@@ -11,7 +11,7 @@ export interface PrizeAwardView {
   tournament_id: string;
   tournament_name: string | null;
   organization_name: string | null;
-  user_id: string | null;
+  player_id: string | null;
   winner_name: string;
   category: string;
   place: string | null;
@@ -27,7 +27,7 @@ export interface PrizeAwardView {
   withdrawn_at: string | null;
   forfeited_at: string | null;
   processed_at: string | null;
-  payee_user_id: string | null;
+  payee_player_id: string | null;
   payee_reason: PrizePayeeReason | null;
   winner_bank_status: "pending" | "verified" | "rejected" | "name_mismatch" | null;
   winner_bank_holder_name?: string | null;
@@ -47,19 +47,19 @@ interface AwardRow extends Omit<
   winner: { first_name: string | null; last_name: string | null } | null;
 }
 
-const COLUMNS = `id, tournament_id, user_id, category, place, amount_cents, settled_amount_cents,
+const COLUMNS = `id, tournament_id, player_id, category, place, amount_cents, settled_amount_cents,
   approval, status, rejection_reason, failure_reason, chip_receipt_url,
-  created_at, reviewed_at, withdrawn_at, forfeited_at, processed_at, payee_user_id,
+  created_at, reviewed_at, withdrawn_at, forfeited_at, processed_at, payee_player_id,
   payee_reason,
   tournament:tournaments(name, organization:organizations!organization_id(name)),
-  winner:users!user_id(first_name, last_name)`;
+  winner:player_profiles!player_id(first_name, last_name)`;
 
 export type AwardsResult =
   | { ok: true; awards: PrizeAwardView[] }
   | { ok: false; error: { code?: string; message: string } };
 
 interface WinnerBank {
-  user_id: string;
+  player_id: string;
   status: PrizeAwardView["winner_bank_status"];
   account_holder?: string;
   bank_holder_name?: string | null;
@@ -74,40 +74,40 @@ async function toViews(
   const winnerIds = [
     ...new Set(
       rows
-        .filter((r) => !r.payee_user_id)
-        .map((r) => r.user_id)
+        .filter((r) => !r.payee_player_id)
+        .map((r) => r.player_id)
         .filter((id): id is string => !!id),
     ),
   ];
   const payees = await loadPrizePayees(winnerIds);
   if (!payees.ok) return { ok: false, error: payees.error };
   const payeeOf = (r: AwardRow) =>
-    r.payee_user_id
-      ? { id: r.payee_user_id, reason: r.payee_reason }
-      : r.user_id
+    r.payee_player_id
+      ? { id: r.payee_player_id, reason: r.payee_reason }
+      : r.player_id
         ? {
-            id: payees.payees.get(r.user_id)?.payeeId ?? r.user_id,
-            reason: payees.payees.get(r.user_id)?.reason ?? ("winner" as const),
+            id: payees.payees.get(r.player_id)?.payeeId ?? r.player_id,
+            reason: payees.payees.get(r.player_id)?.reason ?? ("winner" as const),
           }
         : null;
 
-  const userIds = [
+  const playerIds = [
     ...new Set(rows.map((r) => payeeOf(r)?.id).filter((id): id is string => !!id)),
   ];
   const banks = new Map<string, WinnerBank>();
-  if (userIds.length > 0) {
+  if (playerIds.length > 0) {
     const { data, error } = await supabaseAdmin
       .from("player_bank_accounts")
       .select(
         withHolderNames
-          ? "user_id, status, account_holder, bank_holder_name, entered_by, user:users!user_id(first_name, last_name)"
-          : "user_id, status",
+          ? "player_id, status, account_holder, bank_holder_name, entered_by, user:player_profiles!player_id(first_name, last_name)"
+          : "player_id, status",
       )
-      .in("user_id", userIds)
+      .in("player_id", playerIds)
       .eq("is_active", true);
     if (error) return { ok: false, error: { code: error.code, message: error.message } };
     for (const b of (data ?? []) as unknown as WinnerBank[]) {
-      banks.set(b.user_id, b);
+      banks.set(b.player_id, b);
     }
   }
 
@@ -119,7 +119,7 @@ async function toViews(
       const bank = payee ? banks.get(payee.id) : undefined;
       return {
         ...r,
-        payee_user_id: payee?.id ?? null,
+        payee_player_id: payee?.id ?? null,
         payee_reason: payee?.reason ?? null,
         tournament_name: tournament?.name ?? null,
         organization_name: tournament?.organization?.name ?? null,

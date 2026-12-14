@@ -56,7 +56,7 @@ function view(overrides: Partial<DependentView> = {}): DependentView {
     guardianship_id: "dddddddd-0000-0000-0000-000000000001",
     first_name: "Ada",
     last_name: "Adult",
-    account_type: "managed",
+    has_account: false,
     contact_email: null,
     relationship: "carer",
     basis: "authorised",
@@ -124,7 +124,7 @@ describe("POST /api/v1/me/dependents/[id]/claim", () => {
     expect(mockRpc.mock.calls[0][0]).toBe("create_account_claim");
     expect(args).toMatchObject({
       p_guardian_user_id: GUARDIAN,
-      p_dependent_user_id: ADULT_ID,
+      p_dependent_player_id: ADULT_ID,
       p_email: "ada@example.com",
     });
     const sent = mockSendClaim.mock.calls[0];
@@ -198,7 +198,7 @@ describe("DELETE /api/v1/me/dependents/[id]/claim", () => {
     expect(await res.json()).toEqual({ data: { cancelled: true } });
     expect(mockRpc).toHaveBeenCalledWith("cancel_account_claim", {
       p_guardian_user_id: GUARDIAN,
-      p_dependent_user_id: ADULT_ID,
+      p_dependent_player_id: ADULT_ID,
     });
   });
 

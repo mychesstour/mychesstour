@@ -87,7 +87,7 @@ function givenAward(overrides: Record<string, unknown> = {}) {
         amount_cents: 30000,
         settled_amount_cents: 30000,
         chip_receipt_url: "https://chip.test/r/1",
-        user_id: WINNER,
+        player_id: WINNER,
         tournament: { name: "Merdeka Open" },
         bank: { account_number: "514100000101" },
         ...overrides,
@@ -207,7 +207,7 @@ describe("notifyPrizeAwarded", () => {
   });
 
   it("sends nothing for an award with no winner record", async () => {
-    givenAward({ user_id: null });
+    givenAward({ player_id: null });
     await notifyPrizeAwarded(AWARD);
     expect(mockLoadContacts).not.toHaveBeenCalled();
     expect(mockAwarded).not.toHaveBeenCalled();
@@ -240,7 +240,7 @@ describe("notifyPrizeAwarded for a minor (#718)", () => {
       ),
     );
     givenAward({ bank: null });
-    tables.users = [{ data: { email: "maria@example.com" }, error: null }];
+    tables.player_profiles = [{ data: { email: "maria@example.com" }, error: null }];
     tables.player_bank_accounts = [
       { data: { account_number: "514100000404", status: "verified" }, error: null },
     ];
@@ -250,7 +250,7 @@ describe("notifyPrizeAwarded for a minor (#718)", () => {
     const bankQuery = mockFrom.mock.results[
       mockFrom.mock.calls.findIndex(([t]) => t === "player_bank_accounts")
     ].value as { eq: ReturnType<typeof vi.fn> };
-    expect(bankQuery.eq).toHaveBeenCalledWith("user_id", "guardian-1");
+    expect(bankQuery.eq).toHaveBeenCalledWith("player_id", "guardian-1");
     const byEmail = Object.fromEntries(
       mockAwarded.mock.calls.map(([email, params]) => [email, params]),
     );

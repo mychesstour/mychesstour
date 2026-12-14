@@ -64,7 +64,7 @@ DECLARE
     DELETE FROM prize_fundings WHERE tournament_id = %1$L;
     DELETE FROM registrations  WHERE tournament_id = %1$L;
     DELETE FROM tournaments    WHERE id = %1$L;
-    DELETE FROM users          WHERE email LIKE 'checkout-race-' || %3$L || '-%%';
+    DELETE FROM auth.users          WHERE email LIKE 'checkout-race-' || %3$L || '-%%';
     -- Soft delete: the audit trail keeps a foreign key to the organization.
     UPDATE organizations SET deleted_at = now() WHERE id = %2$L;
   $q$;
@@ -82,10 +82,8 @@ BEGIN
     ) AS r(id uuid);
 
     SELECT array_agg(id ORDER BY id) INTO v_users FROM dblink('race_a', format(
-      $q$INSERT INTO users (email, first_name, last_name)
-         SELECT format('checkout-race-%%s-%%s@test.local', %L, i), 'P' || i, 'T'
-         FROM generate_series(1, 2) AS i
-         RETURNING id$q$, v_tag)
+      $q$SELECT test.account(format('checkout-race-%%s-%%s@test.local', %L, i), 'P' || i, 'T')
+         FROM generate_series(1, 2) AS i$q$, v_tag)
     ) AS r(id uuid);
 
     SELECT id INTO v_t FROM dblink('race_a', format(
@@ -119,7 +117,7 @@ BEGIN
     PERFORM dblink_exec('race_a', format(v_raise, v_t));
 
     PERFORM dblink_send_query('race_b', format(
-      $q$SELECT create_registration_with_payment(%L, %L, 'standard', 4000)::text$q$, v_users[1], v_t));
+      $q$SELECT create_registration_with_payment(test.pid(%L), %L, 'standard', 4000)::text$q$, v_users[1], v_t));
     PERFORM pg_sleep(0.5);
     IF dblink_is_busy('race_b') = 0 THEN
       RAISE EXCEPTION 'R1 FAIL: the checkout did not wait for the open prize edit';
@@ -157,7 +155,7 @@ BEGIN
     -- ===== R2: a checkout is open while a raise is saved =====================
     PERFORM dblink_exec('race_a', 'BEGIN');
     PERFORM * FROM dblink('race_a', format(
-      $q$SELECT create_registration_with_payment(%L, %L, 'standard', 4000)::text$q$, v_users[2], v_t)
+      $q$SELECT create_registration_with_payment(test.pid(%L), %L, 'standard', 4000)::text$q$, v_users[2], v_t)
     ) AS r(res text);
 
     PERFORM dblink_send_query('race_b', format(v_raise, v_t));

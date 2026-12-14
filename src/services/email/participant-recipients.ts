@@ -12,16 +12,14 @@ export interface ParticipantRecipients {
 
 interface ParticipantRow {
   id: string;
-  email: string | null;
   contact_email: string | null;
   first_name: string | null;
   last_name: string | null;
-  account_type: "self" | "managed";
-  locale: string;
+  account: { email: string; locale: string } | null;
 }
 
 interface GuardianRow {
-  dependent_user_id: string;
+  dependent_player_id: string;
   guardian: {
     email: string | null;
     first_name: string | null;
@@ -63,16 +61,13 @@ function recipientsFor(
   }
 
   const participantAddresses = new Set<string>();
-  const own =
-    participant.account_type === "managed"
-      ? participant.contact_email
-      : participant.email;
+  const own = participant.account
+    ? participant.account.email
+    : participant.contact_email;
   if (own && !recipients.has(own.toLowerCase())) {
-    const ownLocale =
-      participant.account_type === "managed"
-        ? (guardians.find((g) => g.guardian)?.guardian?.locale ??
-          participant.locale)
-        : participant.locale;
+    const ownLocale = participant.account
+      ? participant.account.locale
+      : guardians.find((g) => g.guardian)?.guardian?.locale;
     addRecipient(recipients, own, participant.first_name, ownLocale);
     participantAddresses.add(own.toLowerCase());
   }
@@ -82,7 +77,7 @@ function recipientsFor(
       first_name: participant.first_name,
       last_name: participant.last_name,
     },
-    participantCanSignIn: participant.account_type === "self",
+    participantCanSignIn: participant.account !== null,
     recipients,
     participantAddresses,
   };
@@ -106,17 +101,17 @@ export async function loadParticipantRecipientsFor(
 
   const [participants, guardians] = await Promise.all([
     supabaseAdmin
-      .from("users")
+      .from("player_profiles")
       .select(
-        "id, email, contact_email, first_name, last_name, account_type, locale",
+        "id, contact_email, first_name, last_name, account:users!user_id(email, locale)",
       )
       .in("id", ids),
     supabaseAdmin
       .from("guardianships")
       .select(
-        "dependent_user_id, guardian:users!guardian_user_id(email, first_name, locale)",
+        "dependent_player_id, guardian:users!guardian_user_id(email, locale, ...player_profiles!user_id(first_name))",
       )
-      .in("dependent_user_id", ids)
+      .in("dependent_player_id", ids)
       .eq("status", "active"),
   ]);
   if (participants.error || guardians.error) {
@@ -129,9 +124,9 @@ export async function loadParticipantRecipientsFor(
 
   const guardiansOf = new Map<string, GuardianRow[]>();
   for (const row of guardians.data ?? []) {
-    const list = guardiansOf.get(row.dependent_user_id) ?? [];
+    const list = guardiansOf.get(row.dependent_player_id) ?? [];
     list.push(row);
-    guardiansOf.set(row.dependent_user_id, list);
+    guardiansOf.set(row.dependent_player_id, list);
   }
 
   const result = new Map<string, ParticipantRecipients>();
@@ -151,7 +146,7 @@ export async function loadParticipantRecipients(
     participantId,
   );
   if (!contacts) {
-    console.error(`User ${participantId}: failed to load who to email`);
+    console.error(`Player ${participantId}: failed to load who to email`);
     return null;
   }
   return contacts;

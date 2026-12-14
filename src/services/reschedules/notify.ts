@@ -33,7 +33,9 @@ export async function loadOrgManagerRecipients(
   const [membersRes, orgRes] = await Promise.all([
     supabaseAdmin
       .from("organization_memberships")
-      .select("user:users(email, first_name, locale), roles!inner(name)")
+      .select(
+        "user:users(email, locale, ...player_profiles!user_id(first_name)), roles!inner(name)",
+      )
       .eq("organization_id", organizationId),
     supabaseAdmin
       .from("organizations")
@@ -113,7 +115,7 @@ export async function notifyRescheduledPlayers(
   const { data, error } = await supabaseAdmin
     .from("tournament_reschedule_choices")
     .select(
-      "registration:registrations!inner(user_id, payment:payments!current_payment_id(payer:users!user_id(email, first_name, locale)))",
+      "registration:registrations!inner(player_id, payment:payments!current_payment_id(payer:users!user_id(email, locale, ...player_profiles!user_id(first_name))))",
     )
     .eq("request_id", requestId);
 
@@ -127,14 +129,14 @@ export async function notifyRescheduledPlayers(
 
   const registrations = data.map((row) => row.registration);
   const contactsById = await loadParticipantRecipientsFor(
-    registrations.flatMap((r) => (r.user_id ? [r.user_id] : [])),
+    registrations.flatMap((r) => (r.player_id ? [r.player_id] : [])),
   );
   if (!contactsById) return;
 
   const sends: Promise<unknown>[] = [];
   for (const registration of registrations) {
-    const contacts = registration.user_id
-      ? contactsById.get(registration.user_id)
+    const contacts = registration.player_id
+      ? contactsById.get(registration.player_id)
       : undefined;
     if (!contacts) continue;
     const recipients = new Map(contacts.recipients);

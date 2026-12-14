@@ -203,8 +203,8 @@ BEGIN
     RAISE EXCEPTION 'S4 FAIL: changing only the end date moved the items';
   END IF;
 
-  INSERT INTO users (email, first_name, last_name) VALUES ('sch-a@test.local', 'Aina', 'T') RETURNING id INTO v_user;
-  v_res := create_registration_with_payment(v_user, v_t, 'standard', 10000);
+  v_user := test.account('sch-a@test.local', 'Aina', 'T');
+  v_res := create_registration_with_payment(test.pid(v_user), v_t, 'standard', 10000);
   v_pay := (v_res->>'payment_id')::uuid;
   SELECT gross_amount_cents INTO v_gross FROM payments WHERE id = v_pay;
   PERFORM settle_registration_payment(v_pay, true, v_gross, 'visa');

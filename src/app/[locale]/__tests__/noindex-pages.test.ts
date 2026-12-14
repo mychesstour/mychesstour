@@ -19,7 +19,7 @@ vi.mock("@/app/[locale]/profile/_data/getPublicProfile", () => ({
 import { metadata as authMetadata } from "../auth/layout";
 import { metadata as registerMetadata } from "../tournaments/[slug]/register/layout";
 import { generateMetadata as thankYouMetadata } from "../prize-funding/thank-you/page";
-import { generateMetadata as profileMetadata } from "../profile/[userId]/page";
+import { generateMetadata as profileMetadata } from "../profile/[playerId]/page";
 import { generateMetadata as archiveMetadata } from "../tournaments/archived/page";
 
 const APP = join(process.cwd(), "src", "app", "[locale]");
@@ -61,7 +61,7 @@ describe("pages kept out of search results (#653)", () => {
   });
 
   it("marks a public player profile noindex, found or not", async () => {
-    const params = Promise.resolve({ userId: "u1" });
+    const params = Promise.resolve({ playerId: "u1" });
     mockGetPublicProfile.mockResolvedValueOnce({
       first_name: "Aina",
       last_name: "Rahman",

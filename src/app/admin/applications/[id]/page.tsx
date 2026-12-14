@@ -185,7 +185,7 @@ export default async function AdminApplicationDetailPage({
     supabaseAdmin
       .from("organization_application_events")
       .select(
-        "id, event, reason, created_at, actor:users!actor_id(first_name, last_name)",
+        "id, event, reason, created_at, actor:users!actor_id(...player_profiles!user_id(first_name, last_name))",
       )
       .eq("organization_id", id)
       .order("created_at", { ascending: true }),

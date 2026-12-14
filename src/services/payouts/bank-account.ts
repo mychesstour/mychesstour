@@ -52,13 +52,13 @@ export interface SettleBankAccountResult {
   error: DbError | null;
   settled: boolean;
   status?: BankAccountStatus;
-  playerVerdict?: { userId: string; verified: boolean };
+  playerVerdict?: { playerId: string; verified: boolean };
 }
 
 type BankVerdictRow = {
   owner?: BankAccountOwner;
   organization_id: string | null;
-  user_id?: string | null;
+  player_id?: string | null;
   already_processed: boolean;
   is_active: boolean;
   status?: BankAccountStatus;
@@ -93,7 +93,7 @@ async function expectedHolderName(
 
   const player = await supabaseAdmin
     .from("player_bank_accounts")
-    .select("account_holder, entered_by, user:users!user_id(first_name, last_name)")
+    .select("account_holder, entered_by, user:player_profiles!player_id(first_name, last_name)")
     .eq("id", bankAccountId)
     .maybeSingle();
   if (player.error) return { name: null, error: toDbError(player.error) };
@@ -132,12 +132,12 @@ function afterBankVerdict(
     });
   }
 
-  if (result.owner === "player" && result.is_active && result.user_id) {
+  if (result.owner === "player" && result.is_active && result.player_id) {
     return {
       error: null,
       settled: true,
       status,
-      playerVerdict: { userId: result.user_id, verified: status === "verified" },
+      playerVerdict: { playerId: result.player_id, verified: status === "verified" },
     };
   }
   return { error: null, settled: true, status };
@@ -202,7 +202,7 @@ export async function notifyBankVerification(
   const [membersRes, orgRes, bankRes] = await Promise.all([
     supabaseAdmin
       .from("organization_memberships")
-      .select("user:users(email, first_name, locale), roles!inner(name)")
+      .select("user:users(email, locale, ...player_profiles!user_id(first_name)), roles!inner(name)")
       .eq("organization_id", organizationId),
     supabaseAdmin
       .from("organizations")

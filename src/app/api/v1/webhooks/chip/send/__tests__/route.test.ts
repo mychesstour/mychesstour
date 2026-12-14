@@ -690,7 +690,7 @@ describe("prize award events", () => {
     mockSettle.mockResolvedValue({
       error: null,
       settled: true,
-      playerVerdict: { userId: "user-1", verified: true },
+      playerVerdict: { playerId: "user-1", verified: true },
     });
     await POST(bankRequest(verifiedEvent));
     expect(mockOnPlayerVerdict).not.toHaveBeenCalled();

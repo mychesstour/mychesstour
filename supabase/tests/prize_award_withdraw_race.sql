@@ -55,7 +55,7 @@ DECLARE
     DELETE FROM prize_fundings WHERE tournament_id = %1$L;
     DELETE FROM registrations  WHERE tournament_id = %1$L;
     DELETE FROM tournaments    WHERE id = %1$L;
-    DELETE FROM users          WHERE email LIKE 'prize-wd-race-' || %3$L || '-%%';
+    DELETE FROM auth.users          WHERE email LIKE 'prize-wd-race-' || %3$L || '-%%';
     -- Soft delete: the audit trail keeps a foreign key to the organization.
     UPDATE organizations SET deleted_at = now() WHERE id = %2$L;
   $q$;
@@ -74,10 +74,8 @@ BEGIN
     ) AS r(id uuid);
 
     SELECT array_agg(id ORDER BY id) INTO v_users FROM dblink('race_a', format(
-      $q$INSERT INTO users (email, first_name, last_name)
-         SELECT format('prize-wd-race-%%s-%%s@test.local', %L, i), 'P' || i, 'T'
-         FROM generate_series(1, 3) AS i
-         RETURNING id$q$, v_tag)
+      $q$SELECT test.account(format('prize-wd-race-%%s-%%s@test.local', %L, i), 'P' || i, 'T')
+         FROM generate_series(1, 3) AS i$q$, v_tag)
     ) AS r(id uuid);
     v_admin := v_users[3];
 
@@ -109,18 +107,18 @@ BEGIN
 
     PERFORM * FROM dblink('race_a', format(
       $q$SELECT settle_registration_payment(
-           (create_registration_with_payment(%L, %L, 'standard', 4000) ->> 'payment_id')::uuid, true, 4000)::text$q$,
+           (create_registration_with_payment(test.pid(%L), %L, 'standard', 4000) ->> 'payment_id')::uuid, true, 4000)::text$q$,
       v_users[1], v_t)) AS r(res text);
     PERFORM * FROM dblink('race_a', format(
       $q$SELECT settle_registration_payment(
-           (create_registration_with_payment(%L, %L, 'standard', 4000) ->> 'payment_id')::uuid, true, 4000)::text$q$,
+           (create_registration_with_payment(test.pid(%L), %L, 'standard', 4000) ->> 'payment_id')::uuid, true, 4000)::text$q$,
       v_users[2], v_t)) AS r(res text);
 
     SELECT id INTO v_award_a FROM dblink('race_a', format(
-      $q$SELECT enter_prize_award(%L, %L, 'Open', '1st', 35000, %L)$q$, v_t, v_users[1], v_admin)
+      $q$SELECT enter_prize_award(%L, test.pid(%L), 'Open', '1st', 35000, %L)$q$, v_t, v_users[1], v_admin)
     ) AS r(id uuid);
     SELECT id INTO v_award_b FROM dblink('race_a', format(
-      $q$SELECT enter_prize_award(%L, %L, 'Open', '2nd', 15000, %L)$q$, v_t, v_users[2], v_admin)
+      $q$SELECT enter_prize_award(%L, test.pid(%L), 'Open', '2nd', 15000, %L)$q$, v_t, v_users[2], v_admin)
     ) AS r(id uuid);
 
     -- ===== W1: approve first, then withdraw ===================================

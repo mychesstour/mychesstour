@@ -35,12 +35,8 @@ DECLARE
   v_user_id       uuid;
 BEGIN
   -- ---- fixtures -------------------------------------------------------------
-  INSERT INTO users (auth_user_id, email, first_name, last_name)
-    VALUES (v_reporter_auth, 'bug-reporter@test.local', 'Bug', 'Reporter')
-    RETURNING id INTO v_reporter;
-  INSERT INTO users (auth_user_id, email, first_name, last_name)
-    VALUES (v_admin_auth, 'bug-admin@test.local', 'Bug', 'Admin')
-    RETURNING id INTO v_admin;
+  v_reporter := test.account('bug-reporter@test.local', 'Bug', 'Reporter', v_reporter_auth);
+  v_admin := test.account('bug-admin@test.local', 'Bug', 'Admin', v_admin_auth);
 
   -- Created by migration 007; the ON CONFLICT keeps this test independent of it.
   INSERT INTO roles (name, scope) VALUES ('platform_admin', 'global')

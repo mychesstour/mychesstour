@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { appIdFor } from "@/test/identity";
+import { appIdFor, playerIdFor } from "@/test/identity";
 import { NextRequest } from "next/server";
 import { GET } from "../route";
 import { INTERNAL_ERROR_MESSAGE } from "@/lib/http/internal-error";
@@ -146,8 +146,8 @@ describe("GET /api/v1/me/registrations", () => {
       await GET(makeRequest());
 
       const inMock = mockRegistrationsBuilder.in as ReturnType<typeof vi.fn>;
-      expect(inMock).toHaveBeenCalledWith("user_id", [
-        appIdFor(AUTHENTICATED_USER.id),
+      expect(inMock).toHaveBeenCalledWith("player_id", [
+        playerIdFor(appIdFor(AUTHENTICATED_USER.id)),
       ]);
     });
   });
@@ -169,8 +169,8 @@ describe("GET /api/v1/me/registrations", () => {
         appIdFor(AUTHENTICATED_USER.id),
       );
       const inMock = mockRegistrationsBuilder.in as ReturnType<typeof vi.fn>;
-      expect(inMock).toHaveBeenCalledWith("user_id", [
-        appIdFor(AUTHENTICATED_USER.id),
+      expect(inMock).toHaveBeenCalledWith("player_id", [
+        playerIdFor(appIdFor(AUTHENTICATED_USER.id)),
         DEPENDENT_ID,
       ]);
     });
@@ -180,14 +180,17 @@ describe("GET /api/v1/me/registrations", () => {
 
       const swept = mockRpc.mock.calls
         .filter(([fn]) => fn === "expire_stale_pending_payments")
-        .map(([, args]) => (args as { p_user_id: string }).p_user_id);
-      expect(swept).toEqual([appIdFor(AUTHENTICATED_USER.id), DEPENDENT_ID]);
+        .map(([, args]) => (args as { p_player_id: string }).p_player_id);
+      expect(swept).toEqual([
+        playerIdFor(appIdFor(AUTHENTICATED_USER.id)),
+        DEPENDENT_ID,
+      ]);
     });
 
     it("labels a dependent's registration with the player's name", async () => {
       setQueryResult([
-        makeRegistration({ id: "own", user_id: appIdFor(AUTHENTICATED_USER.id) }),
-        makeRegistration({ id: "theirs", user_id: DEPENDENT_ID }),
+        makeRegistration({ id: "own", player_id: playerIdFor(appIdFor(AUTHENTICATED_USER.id)) }),
+        makeRegistration({ id: "theirs", player_id: DEPENDENT_ID }),
       ]);
 
       const res = await GET(makeRequest());
@@ -207,17 +210,17 @@ describe("GET /api/v1/me/registrations", () => {
       setQueryResult([
         makeRegistration({
           id: "own",
-          user_id: appIdFor(AUTHENTICATED_USER.id),
+          player_id: playerIdFor(appIdFor(AUTHENTICATED_USER.id)),
           current_payment_id: "pay-own",
         }),
         makeRegistration({
           id: "theirs",
-          user_id: DEPENDENT_ID,
+          player_id: DEPENDENT_ID,
           current_payment_id: "pay-theirs",
         }),
         makeRegistration({
           id: "alone",
-          user_id: DEPENDENT_ID,
+          player_id: DEPENDENT_ID,
           current_payment_id: "pay-alone",
         }),
       ]);

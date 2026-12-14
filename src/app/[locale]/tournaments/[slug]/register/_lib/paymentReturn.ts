@@ -7,6 +7,7 @@ import {
   type PaymentState,
 } from "./resolvePaymentState";
 import { resolveReturnParticipant } from "./participant";
+import { lookupAppPlayerId } from "@/services/supabase/identity";
 
 export interface ReturnPlayer {
   id: string;
@@ -27,15 +28,10 @@ function single(value: string | string[] | undefined): string | undefined {
 async function firstNames(ids: string[]): Promise<Map<string, string>> {
   if (ids.length === 0) return new Map();
   const { data } = await supabaseAdmin
-    .from("users")
+    .from("player_profiles")
     .select("id, first_name")
     .in("id", ids);
-  return new Map(
-    ((data ?? []) as { id: string; first_name: string | null }[]).map((u) => [
-      u.id,
-      u.first_name ?? "",
-    ]),
-  );
+  return new Map((data ?? []).map((p) => [p.id, p.first_name]));
 }
 
 export async function loadPaymentReturn(
@@ -50,22 +46,24 @@ export async function loadPaymentReturn(
   if (checkoutId && UUID_RE.test(checkoutId)) {
     const resolved = await resolveCheckoutState(checkoutId, callerId);
     if (resolved.tournamentId === tournamentId) {
-      const names = await firstNames(
-        resolved.registrations
-          .map((r) => r.user_id)
-          .filter((id) => id !== callerId),
+      const selfPlayerId = await lookupAppPlayerId(callerId);
+      const others = resolved.registrations.flatMap((r) =>
+        r.player_id && r.player_id !== selfPlayerId ? [r.player_id] : [],
       );
+      const names = await firstNames(others);
       return {
         state: resolved.state,
-        players: resolved.registrations.map((registration) => ({
-          id: registration.user_id,
-          firstName:
-            registration.user_id === callerId
+        players: resolved.registrations.map((registration) => {
+          const isSelf = registration.player_id === selfPlayerId;
+          return {
+            id: registration.player_id ?? "",
+            firstName: isSelf
               ? ""
-              : (names.get(registration.user_id) ?? ""),
-          isSelf: registration.user_id === callerId,
-          registration,
-        })),
+              : (names.get(registration.player_id ?? "") ?? ""),
+            isSelf,
+            registration,
+          };
+        }),
       };
     }
     return { state: "none", players: [] };
@@ -75,6 +73,7 @@ export async function loadPaymentReturn(
     callerId,
     single(query.participant),
   );
+  if (!participant) return { state: "none", players: [] };
   const { state, registration } = await resolvePaymentState(
     tournamentId,
     participant.id,

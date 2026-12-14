@@ -121,7 +121,7 @@ describe("PATCH /api/v1/admin/bank-accounts/:id", () => {
       error: null,
       settled: true,
       status: "rejected",
-      playerVerdict: { userId: "u-1", verified: false },
+      playerVerdict: { playerId: "u-1", verified: false },
     });
 
     await patch({ action: "reject", note: "Not the player's account" });

@@ -49,11 +49,10 @@ BEGIN
   SELECT id INTO v_owner_role FROM roles WHERE name = 'owner' AND scope = 'organization';
   SELECT id INTO v_admin_role FROM roles WHERE name = 'admin' AND scope = 'organization';
 
-  INSERT INTO users (id, auth_user_id, email, first_name, last_name)
-    VALUES (v_owner_auth, v_owner_auth, 'ben-owner@test.local', 'O', 'T') RETURNING id INTO v_owner;
-  INSERT INTO users (email, first_name, last_name) VALUES ('ben-admin@test.local', 'A', 'T') RETURNING id INTO v_admin;
-  INSERT INTO users (email, first_name, last_name) VALUES ('ben-good@test.local', 'G', 'T') RETURNING id INTO v_good_owner;
-  INSERT INTO users (email, first_name, last_name) VALUES ('ben-player@test.local', 'P', 'T') RETURNING id INTO v_player;
+  v_owner := test.account('ben-owner@test.local', 'O', 'T', v_owner_auth);
+  v_admin := test.account('ben-admin@test.local', 'A', 'T');
+  v_good_owner := test.account('ben-good@test.local', 'G', 'T');
+  v_player := test.account('ben-player@test.local', 'P', 'T');
 
   INSERT INTO organizations (name, entity_type, agreement_version, agreement_accepted_at, approval_status, registration_number, reviewed_at)
     VALUES ('BEN ORG', 'company', current_organizer_agreement_version(), now(), 'approved', 'TEST-REG-1', now()) RETURNING id INTO v_org;
@@ -252,7 +251,7 @@ BEGIN
 
   -- ===== B8: the first paid registration freezes the nomination =============
   PERFORM nominate_payout_beneficiary(v_t, v_good, v_owner);
-  v_res := create_registration_with_payment(v_player, v_t, 'standard', 10000);
+  v_res := create_registration_with_payment(test.pid(v_player), v_t, 'standard', 10000);
   PERFORM settle_registration_payment((v_res->>'payment_id')::uuid, true, 10000);
 
   BEGIN

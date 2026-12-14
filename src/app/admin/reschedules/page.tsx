@@ -31,7 +31,7 @@ export interface RescheduleRequest {
     timezone: string;
     organization: { id: string; name: string } | null;
   } | null;
-  requester: { first_name: string; last_name: string } | null;
+  requester: { first_name: string | null; last_name: string | null } | null;
   choices: { choice: "keep" | "refund" | null }[];
 }
 
@@ -58,7 +58,7 @@ export default async function AdminReschedulesPage() {
        new_start_date, new_end_date, choice_deadline, created_at,
        tournament:tournaments(id, name, timezone,
          organization:organizations!organization_id(id, name)),
-       requester:users!requested_by(first_name, last_name),
+       requester:users!requested_by(...player_profiles!user_id(first_name, last_name)),
        choices:tournament_reschedule_choices(choice)`,
     )
     .order("created_at", { ascending: false });

@@ -186,7 +186,7 @@ describe("notifyRescheduledPlayers", () => {
       data: [
         {
           registration: {
-            user_id: "u1",
+            player_id: "u1",
             payment: {
               payer: { email: "payer@x.com", first_name: "Pat", locale: "ms" },
             },
@@ -194,13 +194,13 @@ describe("notifyRescheduledPlayers", () => {
         },
         {
           registration: {
-            user_id: "u2",
+            player_id: "u2",
             payment: {
               payer: { email: "b@x.com", first_name: "Ben", locale: "en" },
             },
           },
         },
-        { registration: { user_id: null, payment: null } },
+        { registration: { player_id: null, payment: null } },
       ],
       error: null,
     };
@@ -253,7 +253,7 @@ describe("notifyRescheduledPlayers", () => {
 
   it("sends nothing when contacts can't be loaded", async () => {
     results.tournament_reschedule_choices = {
-      data: [{ registration: { user_id: "u1", payment: null } }],
+      data: [{ registration: { player_id: "u1", payment: null } }],
       error: null,
     };
     mockLoadContacts.mockResolvedValue(null);
