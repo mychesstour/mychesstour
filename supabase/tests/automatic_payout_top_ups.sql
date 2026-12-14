@@ -104,12 +104,12 @@ BEGIN
 
   -- ===== T1: a partial admin payout, then the rest ===========================
   v_t := pg_temp.ended_tournament(v_org);
-  v_first := queue_payout(v_t, 'automatic', 4000, v_admin);
+  v_first := queue_payout(v_t, 4000, v_admin);
   PERFORM pg_temp.paid(v_first, 915001);
   IF pg_temp.listed(v_t) IS DISTINCT FROM 5200 THEN
     RAISE EXCEPTION 'T1 FAIL: the sweep lists the rest, got %', pg_temp.listed(v_t);
   END IF;
-  v_next := queue_payout(v_t, 'automatic', NULL, NULL);
+  v_next := queue_payout(v_t, NULL, NULL);
   IF v_next IS NULL OR (SELECT amount_cents FROM payouts WHERE id = v_next) <> 5200 THEN
     RAISE EXCEPTION 'T1 FAIL: the top-up is the rest of the balance';
   END IF;
@@ -123,18 +123,18 @@ BEGIN
 
   -- ===== T2: a remainder below the minimum ===================================
   v_t := pg_temp.ended_tournament(v_org);
-  PERFORM pg_temp.paid(queue_payout(v_t, 'automatic', 8500, v_admin), 915003);
+  PERFORM pg_temp.paid(queue_payout(v_t, 8500, v_admin), 915003);
   IF pg_temp.listed(v_t) IS NOT NULL THEN
     RAISE EXCEPTION 'T2 FAIL: a 700-sen remainder is not listed';
   END IF;
-  v_err := pg_temp.error_of(format('SELECT queue_payout(%L, ''automatic'', NULL, NULL)', v_t));
+  v_err := pg_temp.error_of(format('SELECT queue_payout(%L, NULL, NULL)', v_t));
   IF v_err NOT LIKE 'PAYOUT_BELOW_MINIMUM: 700 cents%' THEN
     RAISE EXCEPTION 'T2 FAIL: queue_payout refuses it, got %', v_err;
   END IF;
 
   -- ===== T3: a late registration after a full payout =========================
   v_t := pg_temp.ended_tournament(v_org);
-  PERFORM pg_temp.paid(queue_payout(v_t, 'automatic', NULL, NULL), 915004);
+  PERFORM pg_temp.paid(queue_payout(v_t, NULL, NULL), 915004);
   IF pg_temp.listed(v_t) IS NOT NULL THEN
     RAISE EXCEPTION 'T3 FAIL: nothing is left after the full payout';
   END IF;
@@ -142,7 +142,7 @@ BEGIN
   IF pg_temp.listed(v_t) IS DISTINCT FROM 9200 THEN
     RAISE EXCEPTION 'T3 FAIL: the late registration is listed, got %', pg_temp.listed(v_t);
   END IF;
-  v_next := queue_payout(v_t, 'automatic', NULL, NULL);
+  v_next := queue_payout(v_t, NULL, NULL);
   IF v_next IS NULL OR (SELECT amount_cents FROM payouts WHERE id = v_next) <> 9200 THEN
     RAISE EXCEPTION 'T3 FAIL: and paid';
   END IF;
@@ -157,12 +157,12 @@ BEGIN
 
   -- ===== T5: never two in progress ===========================================
   v_t := pg_temp.ended_tournament(v_org);
-  PERFORM pg_temp.paid(queue_payout(v_t, 'automatic', 3000, v_admin), 915006);
-  v_next := queue_payout(v_t, 'automatic', 2000, v_admin);
+  PERFORM pg_temp.paid(queue_payout(v_t, 3000, v_admin), 915006);
+  v_next := queue_payout(v_t, 2000, v_admin);
   IF v_next IS NULL THEN
     RAISE EXCEPTION 'T5 FAIL: a top-up queues beside a paid payout';
   END IF;
-  IF queue_payout(v_t, 'automatic', 1000, v_admin) IS NOT NULL THEN
+  IF queue_payout(v_t, 1000, v_admin) IS NOT NULL THEN
     RAISE EXCEPTION 'T5 FAIL: a second payout in progress was queued';
   END IF;
   IF pg_temp.listed(v_t) IS NOT NULL THEN

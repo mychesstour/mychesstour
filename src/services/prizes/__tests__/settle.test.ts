@@ -8,6 +8,9 @@ const { mockRpc, mockNotifyPaid } = vi.hoisted(() => ({
 vi.mock("@/services/supabase/admin", () => ({ supabaseAdmin: { rpc: mockRpc } }));
 vi.mock("../notify", () => ({ notifyPrizePaid: mockNotifyPaid }));
 
+const { mockAlertLatePaid } = vi.hoisted(() => ({ mockAlertLatePaid: vi.fn() }));
+vi.mock("@/services/payouts/late-paid", () => ({ alertLatePaid: mockAlertLatePaid }));
+
 import { runAfterCallbacks } from "@/test/after";
 import { settlePrizeAward } from "../settle";
 
@@ -65,6 +68,57 @@ describe("settlePrizeAward", () => {
     mockRpc.mockResolvedValue({ data: { already_processed: true, paid_after_failed: true }, error: null });
     await settlePrizeAward(input);
     expect(console.error).toHaveBeenCalledTimes(2);
+  });
+
+  it("books a late paid award, emails the winner and alerts the admins", async () => {
+    mockRpc.mockResolvedValue({
+      data: {
+        tournament_id: "t-1",
+        already_processed: false,
+        amount_cents: 30000,
+        paid_after_failed: true,
+        booked: true,
+        retry_award_id: "award-2",
+        retry_status: "pending",
+      },
+      error: null,
+    });
+
+    expect(await settlePrizeAward(input)).toEqual({ error: null, settled: true });
+    await runAfterCallbacks();
+
+    expect(mockNotifyPaid).toHaveBeenCalledWith("award-1");
+    expect(mockAlertLatePaid).toHaveBeenCalledWith(
+      "prize_paid_after_failed",
+      "t-1",
+      30000,
+      expect.stringContaining("award-2 for the same prize hadn't gone out"),
+    );
+  });
+
+  it("alerts the admins to a late paid award it could not book", async () => {
+    mockRpc.mockResolvedValue({
+      data: {
+        tournament_id: "t-1",
+        already_processed: true,
+        paid_after_failed: true,
+        booked: false,
+        retry_award_id: "award-2",
+        retry_status: "processing",
+      },
+      error: null,
+    });
+
+    expect(await settlePrizeAward(input)).toEqual({ error: null, settled: false });
+    await runAfterCallbacks();
+
+    expect(mockNotifyPaid).not.toHaveBeenCalled();
+    expect(mockAlertLatePaid).toHaveBeenCalledWith(
+      "prize_paid_after_failed",
+      "t-1",
+      30000,
+      expect.stringContaining("was not booked"),
+    );
   });
 
   it("reports an RPC failure for the caller to retry", async () => {

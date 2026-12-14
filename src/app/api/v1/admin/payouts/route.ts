@@ -131,7 +131,6 @@ async function handlePost(request: NextRequest): Promise<NextResponse> {
 
   const { data: payoutId, error } = await supabaseAdmin.rpc("queue_payout", {
     p_tournament_id: tournament_id,
-    p_kind: "automatic",
     p_amount_cents: typeof amount_cents === "number" ? amount_cents : null,
     p_requested_by: auth.userId,
   });

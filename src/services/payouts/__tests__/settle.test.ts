@@ -38,6 +38,9 @@ vi.mock("@/services/email/email", () => ({
   sendPayoutFailedEmail: mockFailed,
 }));
 
+const { mockAlertLatePaid } = vi.hoisted(() => ({ mockAlertLatePaid: vi.fn() }));
+vi.mock("../late-paid", () => ({ alertLatePaid: mockAlertLatePaid }));
+
 import { settlePayout } from "../settle";
 
 const PAYOUT_ID = "11111111-1111-4111-8111-111111111111";
@@ -202,15 +205,55 @@ describe("settlePayout", () => {
     );
   });
 
-  it("logs loudly when CHIP completes a transfer we wrote off", async () => {
+  it("books a transfer CHIP completes after it was written off, and alerts the admins", async () => {
+    queueEmailData();
     mockRpc.mockResolvedValue({
-      data: { already_processed: true, paid: false, paid_after_failed: true },
+      data: {
+        tournament_id: "t-1",
+        already_processed: false,
+        paid: true,
+        amount_cents: 9000,
+        paid_after_failed: true,
+        retry_payout_id: "retry-1",
+        retry_status: "processing",
+      },
+      error: null,
+    });
+    const res = await settlePayout({ payoutId: PAYOUT_ID, chipSendInstructionId: 8, paid: true });
+    await runAfterCallbacks();
+
+    expect(res).toEqual({ error: null, settled: true });
+    expect(mockAlertLatePaid).toHaveBeenCalledWith(
+      "payout_paid_after_failed",
+      "t-1",
+      9000,
+      expect.stringContaining("retry-1, which is already processing"),
+    );
+    expect(mockProcessed).toHaveBeenCalled();
+  });
+
+  it("says when the late paid stopped a retry that hadn't gone out", async () => {
+    queueEmailData();
+    mockRpc.mockResolvedValue({
+      data: {
+        tournament_id: "t-1",
+        already_processed: false,
+        paid: true,
+        amount_cents: 9000,
+        paid_after_failed: true,
+        retry_payout_id: "retry-1",
+        retry_status: "pending",
+      },
       error: null,
     });
     await settlePayout({ payoutId: PAYOUT_ID, chipSendInstructionId: 8, paid: true });
     await runAfterCallbacks();
-    expect(console.error).toHaveBeenCalledWith(
-      expect.stringContaining("already marked failed"),
+
+    expect(mockAlertLatePaid).toHaveBeenCalledWith(
+      "payout_paid_after_failed",
+      "t-1",
+      9000,
+      expect.stringContaining("has been stopped"),
     );
   });
 

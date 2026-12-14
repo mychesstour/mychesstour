@@ -28,6 +28,7 @@ There is **no `expired` status** in either enum — expiry reuses `cancelled_pay
 Two consequences of that three-value enum worth knowing before reading `status` for anything:
 
 - **An expired attempt is derived, never stored.** The attempt and its lines stay `pending`, and the registrations are `cancelled_payment` with reason `payment_expired`. The lines are deliberately left `pending` so a late `paid` can still rescue them — adding an `expired` value would mark as final a row that must stay settleable.
+- **A paid ledger row changes in one place only.** Every other money movement appends a row, but a chargeback reversal (`record_chargeback_reversal`) flips the `type='chargeback'` rows it booked from `paid` back to `failed`, with `paid_at` cleared. The audit log keeps the history, and every figure sums only paid rows, so the reversed loss drops out of them (see [payout-flow.md](./payout-flow.md#chargebacks-916)).
 - **`failed` is not only genuine declines.** `start_checkout` also marks a *superseded* attempt and its pending lines `failed` when the payer abandons and starts again (see [Resume & retry](#resume--retry)). So a payment-failure rate computed straight off `status='failed'` overcounts. A superseded attempt is one whose registrations now point at a newer attempt's lines.
 
 ## Pricing (commission math)

@@ -31,6 +31,7 @@ What can stop a payout:
 | Cancellation pending, or a refund not yet settled | queue, send | Refused at queue. Held `pending` at send. |
 | Recipient not approved, stale agreement, bank account not verified | queue, nominate, accept | Refused. |
 | Bank account replaced since queueing | send | Terminal. The retry uses the new account. |
+| Tournament not ended yet (`tournament_end_instant` in the future) | queue | Refused (`tournament_not_ended`), and the admin's candidate list gives the same reason. Money before the end goes out as an [early payout](#early-payouts-521). |
 | Requested amount above what is available | queue | Refused, before the recipient is checked. |
 | Less than `MIN_PAYOUT_CENTS` available | queue, send | Refused at queue. Terminal at send. |
 | CHIP Send balance below payout + fee | send | Budget requested, held `pending`, platform admins emailed. |
@@ -164,7 +165,7 @@ To top up: request a Send limit increase (`POST /send/send_limits`, or the CHIP 
 |---|---|---|
 | Payout processed / failed | Recipient org, and the organizing org if a beneficiary was paid | Settlement |
 | Early payout approved / declined | Organizing org | Review |
-| Admin payout alert | Every platform admin | Early request filed; payout parked on budget (once per budget request); CHIP Send balance low (each daily run while it is); a bank account refused for want of balance (on approval or save) |
+| Admin payout alert | Every platform admin | Early request filed; payout parked on budget (once per budget request); CHIP Send balance low (each daily run while it is); a bank account refused for want of balance (on approval or save); a failed payout paid after all |
 | Payout nomination | Nominated org | Nomination |
 
 Organization emails go to owners, admins and the contact address (`loadOrganizationRecipients`). None of them carries more than the last 4 digits of an account number.
@@ -174,6 +175,7 @@ Organization emails go to owners, admins and the contact address (`loadOrganizat
 - **A failed payout is terminal, and a retry is a new row** linked via `superseded_by`. A failed refund stays `pending` for a retry on the same row. CHIP requires a send instruction's `reference` to be unique, so the same payout id can't be sent again after a hard failure.
 - **`payments.organization_id` is always the organizing org**, even when a beneficiary is paid, because the summary view groups on it. A row carrying the beneficiary's id would never drain the organizer's balance. The recipient is on `payouts.recipient_organization_id`.
 - **More settled than available is booked anyway**, flagged `over_payout` and logged at error level. The money has left, so refusing to record it would make the ledger lie.
+- **A late `paid` on a failed payout is booked too (#1004).** CHIP can report a transfer complete after we marked it failed. `settle_payout` then flips the row to `paid` and books its ledger row, so the money isn't sent again. A retry (`superseded_by`) that hasn't gone out is stopped: one still awaiting review is rejected, an approved one is failed with `superseded_by_late_paid`, and the paid row's link to it is cleared. A retry already being sent can't be stopped, so the link stays and the result says so. Either way the platform admins are emailed (`payout_paid_after_failed`); if the retry completes too, the organizer has been paid twice and the second transfer is recovered by hand.
 
 ## CHIP Send behaviour worth knowing
 

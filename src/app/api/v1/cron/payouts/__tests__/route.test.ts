@@ -238,7 +238,6 @@ describe("POST /api/v1/cron/payouts", () => {
     });
     expect(mockRpc).toHaveBeenCalledWith("queue_payout", {
       p_tournament_id: "t1",
-      p_kind: "automatic",
       p_amount_cents: null,
       p_requested_by: null,
     });

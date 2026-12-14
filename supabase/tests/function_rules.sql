@@ -136,7 +136,7 @@ BEGIN
     pg_temp.error_of(format('SELECT record_manual_prize_return(%L, %L, ''TRF'', interval ''0 seconds'')', gen_random_uuid(), v_user)),
     '42501 FORBIDDEN: platform.manage');
   PERFORM pg_temp.expect('F4 queue payout',
-    pg_temp.error_of(format('SELECT queue_payout(%L, ''automatic'', NULL, %L)', v_t, v_owner)),
+    pg_temp.error_of(format('SELECT queue_payout(%L, NULL, %L)', v_t, v_owner)),
     '42501 FORBIDDEN: platform.manage');
   PERFORM pg_temp.expect('F4 commission',
     pg_temp.error_of(format('SELECT schedule_commission_change(0.05, now() + interval ''60 days'', %L)', v_user)),
@@ -149,7 +149,7 @@ BEGIN
     '42501 FORBIDDEN: platform.manage');
   -- The sweep's call (no actor) gets past the actor check to the tournament's
   -- own refusal: a draft has nothing to pay out.
-  IF pg_temp.error_of(format('SELECT queue_payout(%L, ''automatic'', NULL, NULL)', v_t)) LIKE '42501%' THEN
+  IF pg_temp.error_of(format('SELECT queue_payout(%L, NULL, NULL)', v_t)) LIKE '42501%' THEN
     RAISE EXCEPTION 'F4 FAIL: the sweep''s queue_payout (no actor) was refused as forbidden';
   END IF;
   RAISE NOTICE 'F4 PASS — admin functions check platform.manage themselves';

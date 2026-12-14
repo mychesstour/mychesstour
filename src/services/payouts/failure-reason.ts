@@ -9,6 +9,7 @@ const REASONS: Record<string, ErrorKey> = {
   send_instruction_rejected: "payoutTransferRejected",
   send_instruction_deleted: "payoutTransferWithdrawn",
   send_instruction_failed: "payoutTransferFailed",
+  superseded_by_late_paid: "payoutSupersededByLatePaid",
 };
 
 export function describePayoutFailure(

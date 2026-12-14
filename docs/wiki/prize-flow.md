@@ -130,6 +130,8 @@ The public tournament page (`/tournaments/[slug]`) gets a **Winners** tab once a
 
 A **failed** award is terminal, as a failed payout is. CHIP requires a send instruction's `reference` to be unique, so the award id can't be sent again: the organizer enters the winner again (failed and rejected awards free their prize) and an admin approves the new row. **Retry send** on `/admin/prizes` re-runs an approved award that hasn't gone out.
 
+**A late `paid` on a failed award (#1004).** If CHIP reports a failed award's transfer complete after all, `settle_prize_award` books it as paid and fails the winner's re-entered award for the same prize (same tournament, category and place) if it hasn't gone out (`superseded_by_late_paid`; one still awaiting review is rejected). When that re-entered award is already being sent or paid, or the failed one was forfeited, the late `paid` isn't booked: the prize can only be held by one live award, so an admin reconciles the two transfers by hand. Either way every platform admin is emailed (`prize_paid_after_failed`).
+
 ### What stops an award
 
 | Check | Where | Result |
@@ -244,6 +246,7 @@ A sponsor can dispute their funding payment after the pool counted it. `record_c
 | Admin alert: prize winners to review | Every platform admin | A winner is entered |
 | Admin alert: awaiting budget | Every platform admin | An award is parked on CHIP Send budget |
 | Admin alert: unclaimed prizes forfeited | Every platform admin | The daily run forfeits awards unclaimed three months after their tournament ended, once per tournament |
+| Admin alert: failed prize paid after all | Every platform admin | CHIP completes an award marked failed |
 | Prize fund returned | Each funder | Their share of a return settles, through CHIP or recorded by hand |
 | Admin alert: prize fund return failed | Every platform admin | CHIP refuses or fails a return, once per return |
 | Enter your winners | Organization owners and admins | The day after the last day of play, and 7 days later, while a tournament that declares prizes has no winners (any distribution) |

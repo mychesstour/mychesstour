@@ -135,7 +135,6 @@ describe("POST", () => {
     expect(res.status).toBe(201);
     expect(mockRpc).toHaveBeenCalledWith("queue_payout", {
       p_tournament_id: TOURNAMENT_ID,
-      p_kind: "automatic",
       p_amount_cents: 5000,
       p_requested_by: ADMIN_ID,
     });
@@ -175,6 +174,7 @@ describe("POST", () => {
 
   it.each([
     ["PAYOUT_BLOCKED: refund_pending", /refund has not settled/i],
+    ["PAYOUT_BLOCKED: tournament_not_ended", /hasn.t ended yet/i],
     ["PAYOUT_RECIPIENT_INELIGIBLE: agreement_not_current", /Organizer Agreement/],
     ["PAYOUT_BELOW_MINIMUM: 500 cents is payable, the minimum is 1000", /minimum payout/i],
     [

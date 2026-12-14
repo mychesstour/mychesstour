@@ -194,7 +194,6 @@ async function payTournament(
   const tournamentId = tournament.tournament_id;
   const { data: payoutId, error } = await supabaseAdmin.rpc("queue_payout", {
     p_tournament_id: tournamentId,
-    p_kind: "automatic",
     p_amount_cents: null,
     p_requested_by: null,
   });

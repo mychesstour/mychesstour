@@ -1603,7 +1603,7 @@ isOneToOne: false
             }[]
                            },
 "queue_payout":
-{ Args: { "p_amount_cents": number,"p_kind": Database["public"]['Enums']["payout_kind"],"p_requested_by": string,"p_tournament_id": string }; Returns: string
+{ Args: { "p_amount_cents": number,"p_requested_by": string,"p_tournament_id": string }; Returns: string
                            },
 "queue_prize_pool_return":
 { Args: { "p_tournament_id": string }; Returns: Json

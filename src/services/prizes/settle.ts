@@ -1,6 +1,7 @@
 import { supabaseAdmin } from "@/services/supabase/admin";
 import { afterResponse } from "@/lib/http/after-response";
 import { notifyPrizePaid } from "./notify";
+import { alertLatePaid } from "@/services/payouts/late-paid";
 
 export interface SettlePrizeAwardInput {
   awardId: string;
@@ -17,10 +18,30 @@ export interface SettlePrizeAwardResult {
 }
 
 type SettlePrizeAwardRpcResult = {
+  tournament_id: string;
   already_processed: boolean;
+  amount_cents?: number;
   over_award?: boolean;
   paid_after_failed?: boolean;
+  booked?: boolean;
+  retry_award_id?: string | null;
+  retry_status?: string | null;
 };
+
+function latePaidDetail(
+  awardId: string,
+  result: SettlePrizeAwardRpcResult,
+): string {
+  const retry = result.retry_award_id;
+  if (!result.booked) {
+    return retry
+      ? `Award ${awardId} was not booked: the winner's award ${retry} for the same prize is already ${result.retry_status}.`
+      : `Award ${awardId} was not booked: it had been forfeited and never sent.`;
+  }
+  return retry
+    ? `Award ${awardId} is booked as paid. The winner's award ${retry} for the same prize hadn't gone out and has been stopped.`
+    : `Award ${awardId} is booked as paid.`;
+}
 
 export async function settlePrizeAward(
   input: SettlePrizeAwardInput,
@@ -41,8 +62,17 @@ export async function settlePrizeAward(
   const result = data as SettlePrizeAwardRpcResult;
 
   if (result.paid_after_failed) {
+    const detail = latePaidDetail(input.awardId, result);
     console.error(
-      `Prize award ${input.awardId}: CHIP reports the transfer complete, but the award was already marked failed. Money may have left with no ledger row.`,
+      `Prize award ${input.awardId}: CHIP reports the transfer complete after it was marked failed. ${detail}`,
+    );
+    afterResponse(() =>
+      alertLatePaid(
+        "prize_paid_after_failed",
+        result.tournament_id,
+        result.amount_cents ?? input.amountCents ?? undefined,
+        detail,
+      ),
     );
   }
   if (result.already_processed) {
