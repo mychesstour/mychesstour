@@ -1,15 +1,15 @@
 # Database migrations
 
-How schema changes reach staging and production (#631). The Supabase CLI applies every migration a database hasn't run yet: staging automatically on merge, production automatically when a full release is published (#821). Databases are migrated forward, not rebuilt. The exceptions were #696, which flattened the history and reset both databases, and #851, which flattened it again and reset staging ([Resetting a database](#resetting-a-database)).
+How schema changes reach staging and production (#631). The Supabase CLI applies every migration a database hasn't run yet: staging automatically on merge, production automatically when a full release is published (#821). Databases are migrated forward, not rebuilt. The exceptions were #696, which flattened the history and reset both databases, and the later flattens, which reset staging only ([Resetting a database](#resetting-a-database)).
 
 ## Layout
 
-| Path                                    | What                                                                                                                                                                                                                                  |
-| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `supabase/migrations/001`–`007`         | The schema, flattened in #696 and #851: tables and enums (001), indexes (002), functions and triggers (003), row-level security (004), storage buckets and policies (005), payment functions (006), RBAC roles and permissions (007). |
-| `supabase/migrations/<14 digits>_*.sql` | Every change since #851, one file each, applied in filename order.                                                                                                                                                                    |
-| `supabase/staging/`                     | Staging-only scripts, run by hand: `seed.sql` (test data), `drop_all.sql` (local teardown), and the QA access scripts ([staging-db-access.md](staging-db-access.md)). Never run on production.                                        |
-| `supabase/tests/`                       | SQL regression suites, run by CI on every PR ([Tests](#tests)). Each prints `ALL SCENARIOS PASSED`.                                                                                                                                   |
+| Path                                    | What                                                                                                                                                                                                                                         |
+| --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `supabase/migrations/001`–`007`         | The schema, flattened in #696 and again since: tables and enums (001), indexes (002), functions and triggers (003), row-level security (004), storage buckets and policies (005), payment functions (006), RBAC roles and permissions (007). |
+| `supabase/migrations/<14 digits>_*.sql` | Every change since the last flatten, one file each, applied in filename order.                                                                                                                                                               |
+| `supabase/staging/`                     | Staging-only scripts, run by hand: `seed.sql` (test data), `drop_all.sql` (local teardown), and the QA access scripts ([staging-db-access.md](staging-db-access.md)). Never run on production.                                               |
+| `supabase/tests/`                       | SQL regression suites, run by CI on every PR ([Tests](#tests)). Each prints `ALL SCENARIOS PASSED`.                                                                                                                                          |
 
 `supabase/migrations` is where the CLI looks by default, so it runs from the repo root with no extra setup.
 
@@ -137,7 +137,7 @@ The first full release afterwards then finds nothing to apply, or only what's ne
 
 ## Resetting a database
 
-Only when the migration history itself is rewritten, as in #696, #851 and after the #861 schema fixes (#951–#968), each of which folded every timestamped migration into `001`–`007`. A database that recorded the old files can't take `db push` afterwards: the CLI refuses a history that names versions the folder no longer has. Rebuild it instead.
+Only when the migration history itself is rewritten, as in #696, #851, after the #861 schema fixes (#951–#968) and after the second schema review (#988–#992), each of which folded every timestamped migration into `001`–`007`. A database that recorded the old files can't take `db push` afterwards: the CLI refuses a history that names versions the folder no longer has. Rebuild it instead.
 
 Staging:
 
@@ -146,4 +146,4 @@ Staging:
 3. Run the **Staging database migrations** workflow from the Actions tab, or `db push` by hand as in [Production](#production).
 4. Run `supabase/staging/seed.sql`, then `apply_qa_readonly_role.sql` with `COMMIT` ([staging-db-access.md](staging-db-access.md)) so `qa_readonly` can read the new tables. It's idempotent, and the testers' logins survive the reset: roles live outside `public`.
 
-All three landed before production's first push, so only staging was reset. Production is reset the same way, before promoting the release that rewrites the history, but without the seed, and only after exporting anything that must survive: `drop_all.sql` deletes every table and every auth account (the waitlist included). It lives in `supabase/staging/` because it's never part of a normal deploy.
+All of them landed before production's first push, so only staging was reset. Production is reset the same way, before promoting the release that rewrites the history, but without the seed, and only after exporting anything that must survive: `drop_all.sql` deletes every table and every auth account (the waitlist included). It lives in `supabase/staging/` because it's never part of a normal deploy.

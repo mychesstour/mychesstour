@@ -111,7 +111,14 @@ CREATE TABLE users (
   CONSTRAINT chk_users_contact_email_managed_only
     CHECK (contact_email IS NULL OR account_type = 'managed'),
   CONSTRAINT chk_users_avatar_path_own_folder
-    CHECK (avatar_path IS NULL OR avatar_path ~ ('^users/' || id::text || '/[^/]+$'))
+    CHECK (avatar_path IS NULL OR avatar_path ~ ('^users/' || id::text || '/[^/]+$')),
+  -- set_users_email_canonical (003) lower-cases email and derives
+  -- email_canonical from it on every write (#992); these back it if the
+  -- trigger is ever bypassed.
+  CONSTRAINT chk_users_email_canonical
+    CHECK ((email IS NULL) = (email_canonical IS NULL)),
+  CONSTRAINT chk_users_email_lower
+    CHECK (email = lower(email))
 );
 
 -- Global roles (e.g. platform admin)
@@ -153,7 +160,7 @@ CREATE TABLE player_profiles (
   fide_verified_name    text,
   title                 chess_title,
   mcf_id                integer,
-  national_rating       integer,
+  national_rating       smallint,
   -- No bank columns here: a player's prize destination lives in
   -- player_bank_accounts (below), which supersedes rather than updates so a
   -- CHIP Send verification can't go stale, and keeps the history a prize award
@@ -178,7 +185,19 @@ CREATE TABLE player_profiles (
   CONSTRAINT chk_oku_reviewed_at
     CHECK ((oku_status IN ('verified', 'rejected')) = (oku_reviewed_at IS NOT NULL)),
   CONSTRAINT chk_oku_document_path
-    CHECK ((oku_status <> 'none') = (oku_document_path IS NOT NULL))
+    CHECK ((oku_status <> 'none') = (oku_document_path IS NOT NULL)),
+  CONSTRAINT chk_oku_reviewed_by
+    CHECK (oku_reviewed_by IS NULL OR oku_reviewed_at IS NOT NULL),
+  -- The card sits in the user's own oku/ folder, as the OKU upload service
+  -- requires (#992).
+  CONSTRAINT chk_oku_document_path_own_folder
+    CHECK (oku_document_path IS NULL
+           OR oku_document_path ~ ('^users/' || user_id::text || '/oku/[^/]+$')),
+  CONSTRAINT chk_player_ratings_positive
+    CHECK (fide_standard_rating > 0 AND fide_rapid_rating > 0
+           AND fide_blitz_rating > 0 AND national_rating > 0),
+  CONSTRAINT chk_player_ids_positive
+    CHECK (fide_id > 0 AND mcf_id > 0)
 );
 
 -- =============================================
@@ -302,7 +321,8 @@ CREATE TABLE account_claims (
   CONSTRAINT chk_account_claim_accepted
     CHECK ((status = 'accepted') = (accepted_at IS NOT NULL AND auth_user_id IS NOT NULL)),
   CONSTRAINT chk_account_claim_cancelled
-    CHECK ((status = 'cancelled') = (cancelled_at IS NOT NULL))
+    CHECK ((status = 'cancelled') = (cancelled_at IS NOT NULL)),
+  CONSTRAINT chk_account_claim_expires_after_created CHECK (expires_at > created_at)
 );
 
 -- =============================================
@@ -397,7 +417,16 @@ CREATE TABLE organizations (
   CONSTRAINT chk_organization_rejection_reason
     CHECK ((approval_status = 'rejected') = (rejection_reason IS NOT NULL)),
   CONSTRAINT chk_organizations_avatar_path_own_folder
-    CHECK (avatar_path IS NULL OR avatar_path ~ ('^organizations/' || id::text || '/[^/]+$'))
+    CHECK (avatar_path IS NULL OR avatar_path ~ ('^organizations/' || id::text || '/[^/]+$')),
+  -- One-way x_by => x_at (#992): whoever reviewed or accepted is recorded only
+  -- with the time it happened. One-way because the *_by columns are
+  -- ON DELETE SET NULL. The same rule recurs on the tables below.
+  CONSTRAINT chk_organization_reviewed_by
+    CHECK (reviewed_by IS NULL OR reviewed_at IS NOT NULL),
+  CONSTRAINT chk_organization_agreement_accepted_by
+    CHECK (agreement_accepted_by IS NULL OR agreement_accepted_at IS NOT NULL),
+  CONSTRAINT chk_organization_links_array
+    CHECK (jsonb_typeof(links) = 'array')
 );
 
 COMMENT ON COLUMN organizations.partnership_ended_at IS
@@ -489,7 +518,9 @@ CREATE TABLE organization_bank_accounts (
   CONSTRAINT chk_bank_rejection_reason
     CHECK ((status = 'rejected') = (rejection_reason IS NOT NULL)),
   CONSTRAINT chk_bank_name_review_shape
-    CHECK ((name_reviewed_at IS NULL) = (name_review_note IS NULL))
+    CHECK ((name_reviewed_at IS NULL) = (name_review_note IS NULL)),
+  CONSTRAINT chk_bank_name_reviewed_by
+    CHECK (name_reviewed_by IS NULL OR name_reviewed_at IS NOT NULL)
 );
 
 -- =============================================
@@ -553,7 +584,9 @@ CREATE TABLE player_bank_accounts (
   CONSTRAINT chk_player_bank_name_review_shape
     CHECK ((name_reviewed_at IS NULL) = (name_review_note IS NULL)),
   CONSTRAINT chk_player_bank_account_entered_by_other
-    CHECK (entered_by IS DISTINCT FROM user_id)
+    CHECK (entered_by IS DISTINCT FROM user_id),
+  CONSTRAINT chk_player_bank_name_reviewed_by
+    CHECK (name_reviewed_by IS NULL OR name_reviewed_at IS NOT NULL)
 );
 
 COMMENT ON COLUMN player_bank_accounts.entered_by IS
@@ -731,6 +764,9 @@ CREATE TABLE organization_invitations (
   -- Pending exactly while nobody has answered it.
   CONSTRAINT chk_invitation_responded CHECK ((status = 'pending') = (responded_at IS NULL)),
   CONSTRAINT chk_invitation_sent_after_created CHECK (last_sent_at >= created_at),
+  CONSTRAINT chk_invitation_expires_after_sent CHECK (expires_at > last_sent_at),
+  CONSTRAINT chk_invitation_responded_by
+    CHECK (responded_by IS NULL OR responded_at IS NOT NULL),
   CONSTRAINT chk_organization_invitations_role_scope CHECK (role_scope = 'organization'),
   CONSTRAINT organization_invitations_role_fkey
     FOREIGN KEY (role_id, role_scope) REFERENCES roles (id, scope) ON DELETE RESTRICT
@@ -776,7 +812,10 @@ CREATE TABLE helper_invitations (
   CONSTRAINT chk_helper_invitation_accepted_links_guardianship
     CHECK ((status = 'accepted') = (guardianship_id IS NOT NULL)),
   CONSTRAINT chk_helper_invitation_sent_after_created
-    CHECK (last_sent_at >= created_at)
+    CHECK (last_sent_at >= created_at),
+  CONSTRAINT chk_helper_invitation_expires_after_sent CHECK (expires_at > last_sent_at),
+  CONSTRAINT chk_helper_invitation_responded_by
+    CHECK (responded_by IS NULL OR responded_at IS NOT NULL)
 );
 
 -- =============================================
@@ -842,9 +881,13 @@ CREATE TABLE tournaments (
   name                        varchar(255) NOT NULL,
   slug                        varchar(255), -- public URL identity; assigned at publish (NULL for drafts). Unique index in 002_indexes.sql.
   description                 text,
-  venue_name                  varchar(255) NOT NULL,
-  venue_state                 varchar(50) NOT NULL,
-  venue_address               text NOT NULL,
+  -- A draft stores NULL for what it hasn't filled in yet, never a stand-in
+  -- (#988): the venue, the dates, the deadline and max_participants are
+  -- required only once the tournament leaves draft (the chk_tournament_*_set
+  -- CHECKs below).
+  venue_name                  varchar(255),
+  venue_state                 varchar(50),
+  venue_address               text,
   -- ISO 3166-1 alpha-2 of the venue. Deliberately separate from `timezone`
   -- below: the country decides which payout rails and currency a tournament's
   -- money moves on, the timezone decides how its dates read. A country can span
@@ -858,9 +901,9 @@ CREATE TABLE tournaments (
   -- and ongoing/upcoming/past is judged against "now" here.
   -- The set an organizer may pick from is enforced in the app (VENUE_TIME_ZONES in src/lib/tournaments/datetime.ts).
   timezone                    varchar(64) NOT NULL DEFAULT 'Asia/Kuala_Lumpur',
-  start_date                  date NOT NULL,
-  end_date                    date NOT NULL,
-  registration_deadline       timestamptz NOT NULL,
+  start_date                  date,
+  end_date                    date,
+  registration_deadline       timestamptz,
   -- The format: all three stay NULL on a draft that hasn't set them.
   format_type                 tournament_format_type,
   rounds                      smallint,
@@ -886,7 +929,7 @@ CREATE TABLE tournaments (
   -- A list of {"type": ..., "value": ...} items; a nationality item's value is
   -- an ISO 3166-1 alpha-2 code (#954, chk_tournaments_restriction_nationality_iso).
   restrictions                jsonb,
-  max_participants            integer NOT NULL,
+  max_participants            integer,
   -- MCT's commission (%), up to 2 decimal places, taken from the organizer's
   -- revenue; players pay the entry fee alone (#851). No default, and NULL while
   -- a draft: fix_commission_rate (006) sets it to commission_rate_at(now()) when
@@ -916,15 +959,54 @@ CREATE TABLE tournaments (
 
   CONSTRAINT chk_dates_order
     CHECK (end_date >= start_date),
+  -- Dates are compared at the venue (#988): the start instant is midnight of
+  -- start_date in the venue's timezone, as tournament_start_instant computes
+  -- it. A NULL date (a draft) passes, as a CHECK on NULL does.
   CONSTRAINT chk_registration_deadline
-    CHECK (registration_deadline <= start_date::timestamptz),
+    CHECK (registration_deadline <= (start_date::timestamp AT TIME ZONE timezone)),
   -- The commission schedule (commission_rates) is what limits the rate.
   CONSTRAINT chk_commission_rate
     CHECK (commission_rate BETWEEN 0 AND 100),
+  -- Fixed exactly when the tournament leaves draft; fix_commission_rate (006)
+  -- keeps this, and nothing moves a tournament back to draft.
   CONSTRAINT chk_commission_rate_fixed
-    CHECK (status = 'draft' OR commission_rate IS NOT NULL),
+    CHECK ((status = 'draft') = (commission_rate IS NULL)),
   CONSTRAINT chk_published_at
-    CHECK (published_at IS NULL OR (published_at <= registration_deadline AND published_at <= start_date::timestamptz)),
+    CHECK (published_at IS NULL OR (
+      published_at <= registration_deadline
+      AND published_at <= (start_date::timestamp AT TIME ZONE timezone)
+    )),
+  CONSTRAINT chk_tournament_published_by
+    CHECK (published_by IS NULL OR published_at IS NOT NULL),
+  -- What a tournament must have once it leaves draft (#988); publish
+  -- validation already requires it.
+  CONSTRAINT chk_tournament_dates_set
+    CHECK (status = 'draft' OR (
+      start_date IS NOT NULL AND end_date IS NOT NULL AND registration_deadline IS NOT NULL
+    )),
+  CONSTRAINT chk_tournament_venue_set
+    CHECK (status = 'draft' OR (
+      venue_name IS NOT NULL AND venue_state IS NOT NULL AND venue_address IS NOT NULL
+    )),
+  CONSTRAINT chk_tournament_venue_not_blank
+    CHECK (
+      (venue_name IS NULL OR btrim(venue_name) <> '')
+      AND (venue_state IS NULL OR btrim(venue_state) <> '')
+      AND (venue_address IS NULL OR btrim(venue_address) <> '')
+    ),
+  CONSTRAINT chk_tournament_max_participants_set
+    CHECK (status = 'draft' OR max_participants IS NOT NULL),
+  CONSTRAINT chk_tournament_format_set
+    CHECK (status = 'draft' OR (
+      format_type IS NOT NULL AND rounds IS NOT NULL AND pairing_system IS NOT NULL
+      AND base_minutes > 0
+    )),
+  CONSTRAINT chk_tournament_restrictions_array
+    CHECK (jsonb_typeof(restrictions) = 'array'),
+  CONSTRAINT chk_tournament_entry_fees_object
+    CHECK (jsonb_typeof(entry_fees) = 'object'),
+  CONSTRAINT chk_tournament_prizes_object
+    CHECK (jsonb_typeof(prizes) = 'object'),
   -- The effective close time can never be after the deadline. Sync-on-edit
   -- (application code) keeps this true when the deadline moves.
   CONSTRAINT chk_registration_closed_at
@@ -970,7 +1052,7 @@ COMMENT ON COLUMN tournaments.funding_reminder_sent_at IS
 -- Approval workflow for cancelling a PUBLISHED tournament.
 -- An organizer files a request; the tournament stays 'published' until a
 -- platform admin approves it, at which point review_tournament_cancellation()
--- flips tournaments.status to 'cancelled' and queues a pending refund per
+-- flips tournaments.status to 'cancelled' and queues a refund per
 -- confirmed player (settled via settle_refund). Reuses the shared approval_status enum.
 -- =============================================
 CREATE TABLE tournament_cancellation_requests (
@@ -990,7 +1072,10 @@ CREATE TABLE tournament_cancellation_requests (
   CONSTRAINT chk_cancellation_review_shape
     CHECK ((status <> 'pending') = (reviewed_at IS NOT NULL)),
   CONSTRAINT chk_cancellation_rejection_reason
-    CHECK ((status = 'rejected') = (rejection_reason IS NOT NULL))
+    CHECK ((status = 'rejected') = (rejection_reason IS NOT NULL)),
+  CONSTRAINT chk_cancellation_reviewed_by
+    CHECK (reviewed_by IS NULL OR reviewed_at IS NOT NULL),
+  CONSTRAINT chk_cancellation_reason CHECK (btrim(reason) <> '')
 );
 
 -- =============================================
@@ -1069,7 +1154,13 @@ CREATE TABLE registrations (
   -- is left out on purpose: it is retryable, not cancelled. If that changes,
   -- change this constraint rather than working around it.
   CONSTRAINT chk_cancelled_fields_consistent
-    CHECK ((status IN ('cancelled_payment', 'withdrawn')) = (cancelled_at IS NOT NULL))
+    CHECK ((status IN ('cancelled_payment', 'withdrawn')) = (cancelled_at IS NOT NULL)),
+  -- Confirmed exactly on confirmed and withdrawn rows (a registration is only
+  -- withdrawn from confirmed), and the reason travels with cancelled_at (#992).
+  CONSTRAINT chk_registration_confirmed_shape
+    CHECK ((status IN ('confirmed', 'withdrawn')) = (confirmed_at IS NOT NULL)),
+  CONSTRAINT chk_registration_cancellation_reason
+    CHECK ((cancellation_reason IS NULL) = (cancelled_at IS NULL))
 );
 
 -- =============================================
@@ -1159,6 +1250,9 @@ CREATE TABLE payments (
   -- chargeback rows only: the chargeback they book (FK added below, after
   -- chargebacks).
   chargeback_id               uuid,
+  -- adjustment rows only (#991): the bank or transfer reference ops quote for
+  -- money the organizer paid back (record_payout_adjustment, 006).
+  manual_reference            text,
 
   -- A registration line item always belongs to an attempt, and its purchase id
   -- and link live on that attempt only.
@@ -1170,7 +1264,27 @@ CREATE TABLE payments (
   CONSTRAINT chk_payment_paid_at
     CHECK ((status = 'paid') = (paid_at IS NOT NULL)),
   CONSTRAINT chk_payment_net_amount
-    CHECK (net_amount_cents = gross_amount_cents - platform_fee_cents)
+    CHECK (net_amount_cents = gross_amount_cents - platform_fee_cents),
+  -- A fee tier exactly on registration payments; registration and refund
+  -- payments name their registration (#992).
+  CONSTRAINT chk_payment_fee_tier
+    CHECK ((type = 'registration') = (fee_tier IS NOT NULL)),
+  CONSTRAINT chk_payment_registration_link
+    CHECK (type NOT IN ('registration', 'refund') OR registration_id IS NOT NULL),
+  -- An adjustment is money the organizer paid back to the platform (#991): a
+  -- cancelled tournament's payout they return so the refunds can go out, or a
+  -- chargeback shortfall they repay. It is booked against the organizing
+  -- organization with no registration, gross = net, no platform fee, and a
+  -- positive amount.
+  CONSTRAINT chk_payment_manual_reference
+    CHECK ((type = 'adjustment') = (manual_reference IS NOT NULL)),
+  CONSTRAINT chk_payment_manual_reference_not_blank
+    CHECK (manual_reference IS NULL OR btrim(manual_reference) <> ''),
+  CONSTRAINT chk_payment_adjustment_shape
+    CHECK (type <> 'adjustment' OR (
+      registration_id IS NULL AND checkout_attempt_id IS NULL AND user_id IS NULL
+      AND gross_amount_cents > 0 AND platform_fee_cents = 0
+    ))
 );
 
 COMMENT ON COLUMN payments.user_id IS
@@ -1188,15 +1302,20 @@ ALTER TABLE registrations
 
 -- =============================================
 -- REFUNDS
--- Approval workflow for refund requests.
 -- When processed, a payment record of type 'refund' is created, and payment_id
 -- points at it (#957).
 --
 -- Refunds happen only when the organizer cancels the tournament, when a player
 -- takes the refund a reschedule offers (#592), or when an admin refunds in the
 -- CHIP dashboard and the webhook records it (record_out_of_band_refund, #498).
+--
+-- There is no approval step and no status column (#989). A refund's state is
+-- derived, as for prize_returns:
+--   settled    processed_at IS NOT NULL
+--   failed     failed_at IS NOT NULL (kept after a successful retry, as history)
+--   in flight  last_fired_at IS NOT NULL
+-- A registration is refunded at most once (uniq_refund_per_registration, 002).
 -- =============================================
-CREATE TYPE refund_status AS ENUM ('pending', 'approved', 'rejected');
 CREATE TYPE refund_reason AS ENUM
   ('tournament_cancelled', 'tournament_rescheduled', 'chip_dashboard');
 
@@ -1205,11 +1324,8 @@ CREATE TABLE refunds (
   registration_id       uuid NOT NULL REFERENCES registrations(id) ON DELETE RESTRICT,
   refund_amount_cents   integer NOT NULL,
   reason                refund_reason NOT NULL,
-  status                refund_status NOT NULL DEFAULT 'pending',
   requested_by          uuid REFERENCES users(id) ON DELETE SET NULL,
   requested_at          timestamptz NOT NULL DEFAULT now(),
-  reviewed_by           uuid REFERENCES users(id) ON DELETE SET NULL,
-  reviewed_at           timestamptz,
   chip_refund_id        varchar(255),
   processed_at          timestamptz,
   -- When CHIP first reported this refund failed. Set once by settle_refund and
@@ -1217,18 +1333,14 @@ CREATE TABLE refunds (
   -- the money went back. Gates the one "refund failed" email (#512).
   failed_at             timestamptz,
   -- When the app last asked CHIP for this refund (claim_refund_fire, #497). A
-  -- refund awaiting its payment.refunded webhook is `pending` too, so this is
+  -- refund awaiting its payment.refunded webhook is unprocessed too, so this is
   -- what tells "fired a moment ago" apart from "stuck": only one not fired
   -- recently (or that failed since it was fired) may be fired again.
   last_fired_at         timestamptz,
   payment_id            uuid REFERENCES payments(id) ON DELETE RESTRICT,
 
-  CONSTRAINT chk_reviewed_at
-    CHECK (reviewed_at IS NULL OR reviewed_at >= requested_at),
   CONSTRAINT chk_refund_settled_shape CHECK ((processed_at IS NULL) = (payment_id IS NULL)),
-  CONSTRAINT chk_refund_amount_positive CHECK (refund_amount_cents > 0),
-  CONSTRAINT chk_refund_reviewed_at_shape
-    CHECK ((status <> 'pending') = (reviewed_at IS NOT NULL))
+  CONSTRAINT chk_refund_amount_positive CHECK (refund_amount_cents > 0)
 );
 
 -- =============================================
@@ -1284,7 +1396,9 @@ CREATE TABLE tournament_reschedule_requests (
   CONSTRAINT chk_reschedule_choice_deadline
     CHECK ((status = 'approved') = (choice_deadline IS NOT NULL)),
   CONSTRAINT chk_reschedule_rejection_reason
-    CHECK ((status = 'rejected') = (rejection_reason IS NOT NULL))
+    CHECK ((status = 'rejected') = (rejection_reason IS NOT NULL)),
+  CONSTRAINT chk_reschedule_reviewed_by
+    CHECK (reviewed_by IS NULL OR reviewed_at IS NOT NULL)
 );
 
 COMMENT ON TABLE tournament_reschedule_requests IS
@@ -1302,7 +1416,9 @@ CREATE TABLE tournament_reschedule_choices (
   CONSTRAINT chk_reschedule_choice_shape
     CHECK ((choice IS NULL) = (chosen_at IS NULL)),
   CONSTRAINT chk_reschedule_choice_refund
-    CHECK ((choice IS NOT DISTINCT FROM 'refund') = (refund_id IS NOT NULL))
+    CHECK ((choice IS NOT DISTINCT FROM 'refund') = (refund_id IS NOT NULL)),
+  CONSTRAINT chk_reschedule_choice_chosen_by
+    CHECK (chosen_by IS NULL OR chosen_at IS NOT NULL)
 );
 
 COMMENT ON TABLE tournament_reschedule_choices IS
@@ -1340,7 +1456,6 @@ CREATE TABLE payouts (
   status                    payout_status   NOT NULL DEFAULT 'pending',
   reason                    text,
   requested_by              uuid REFERENCES users(id) ON DELETE SET NULL,
-  requested_at              timestamptz NOT NULL DEFAULT now(),
   reviewed_by               uuid REFERENCES users(id) ON DELETE SET NULL,
   reviewed_at               timestamptz,
   rejection_reason          text,
@@ -1354,7 +1469,7 @@ CREATE TABLE payouts (
   updated_at                timestamptz NOT NULL DEFAULT now(),
 
   CONSTRAINT chk_payout_amount_positive  CHECK (amount_cents > 0),
-  CONSTRAINT chk_payout_reviewed_at      CHECK (reviewed_at IS NULL OR reviewed_at >= requested_at),
+  CONSTRAINT chk_payout_reviewed_at      CHECK (reviewed_at IS NULL OR reviewed_at >= created_at),
   CONSTRAINT chk_payout_early_shape      CHECK (kind <> 'early' OR (reason IS NOT NULL AND request_seq BETWEEN 1 AND 2)),
   CONSTRAINT chk_payout_auto_shape       CHECK (kind <> 'automatic' OR (approval = 'approved' AND request_seq IS NULL)),
   CONSTRAINT chk_payout_paid_shape       CHECK (status <> 'paid' OR (payment_id IS NOT NULL AND settled_amount_cents IS NOT NULL)),
@@ -1369,7 +1484,17 @@ CREATE TABLE payouts (
   CONSTRAINT chk_payout_failure_reason
     CHECK ((status = 'failed') = (failure_reason IS NOT NULL)),
   CONSTRAINT chk_payout_processed_at
-    CHECK ((status IN ('paid', 'failed')) = (processed_at IS NOT NULL))
+    CHECK ((status IN ('paid', 'failed')) = (processed_at IS NOT NULL)),
+  -- Only a failed payout is superseded, a reason is given exactly on early
+  -- payouts, and the settled amount is set exactly on paid rows (#992).
+  CONSTRAINT chk_payout_superseded_failed
+    CHECK (superseded_by IS NULL OR status = 'failed'),
+  CONSTRAINT chk_payout_reason
+    CHECK ((kind = 'early') = (reason IS NOT NULL)),
+  CONSTRAINT chk_payout_settled_amount
+    CHECK ((status = 'paid') = (settled_amount_cents IS NOT NULL)),
+  CONSTRAINT chk_payout_reviewed_by
+    CHECK (reviewed_by IS NULL OR reviewed_at IS NOT NULL)
 );
 
 -- =============================================
@@ -1442,7 +1567,8 @@ CREATE TABLE prize_fundings (
   CONSTRAINT chk_prize_funding_email
     CHECK (funder_email ~ '^[^[:space:]@]+@[^[:space:]@]+\.[^[:space:]@]+$'),
   CONSTRAINT chk_prize_funding_paid_shape
-    CHECK ((status = 'paid') = (payment_id IS NOT NULL AND paid_at IS NOT NULL))
+    CHECK ((status = 'paid') = (payment_id IS NOT NULL AND paid_at IS NOT NULL)),
+  CONSTRAINT chk_prize_funding_funder_name CHECK (btrim(funder_name) <> '')
 );
 
 -- =============================================
@@ -1494,7 +1620,6 @@ CREATE TABLE prize_awards (
   approval                 approval_status NOT NULL DEFAULT 'pending',
   status                   payout_status   NOT NULL DEFAULT 'pending',
   entered_by               uuid REFERENCES users(id) ON DELETE SET NULL,
-  entered_at               timestamptz NOT NULL DEFAULT now(),
   reviewed_by              uuid REFERENCES users(id) ON DELETE SET NULL,
   reviewed_at              timestamptz,
   rejection_reason         text,
@@ -1518,7 +1643,7 @@ CREATE TABLE prize_awards (
   forfeited_at             timestamptz,
 
   CONSTRAINT chk_prize_award_amount_positive CHECK (amount_cents > 0),
-  CONSTRAINT chk_prize_award_reviewed_at     CHECK (reviewed_at IS NULL OR reviewed_at >= entered_at),
+  CONSTRAINT chk_prize_award_reviewed_at     CHECK (reviewed_at IS NULL OR reviewed_at >= created_at),
   CONSTRAINT chk_prize_award_paid_shape      CHECK (status <> 'paid' OR (payment_id IS NOT NULL AND settled_amount_cents IS NOT NULL)),
   -- Nothing moves before an admin has approved it.
   CONSTRAINT chk_prize_award_moves_approved  CHECK (status = 'pending' OR approval = 'approved'),
@@ -1547,7 +1672,15 @@ CREATE TABLE prize_awards (
   CONSTRAINT chk_prize_award_payment
     CHECK ((status = 'paid') = (payment_id IS NOT NULL)),
   CONSTRAINT chk_prize_award_failure_reason
-    CHECK ((status = 'failed') = (failure_reason IS NOT NULL))
+    CHECK ((status = 'failed') = (failure_reason IS NOT NULL)),
+  CONSTRAINT chk_prize_award_settled_amount
+    CHECK ((status = 'paid') = (settled_amount_cents IS NOT NULL)),
+  -- A payee or bank account comes with the reason it was chosen. One-way: both
+  -- are ON DELETE SET NULL.
+  CONSTRAINT chk_prize_award_payee_reason
+    CHECK ((payee_user_id IS NULL AND bank_account_id IS NULL) OR payee_reason IS NOT NULL),
+  CONSTRAINT chk_prize_award_reviewed_by
+    CHECK (reviewed_by IS NULL OR reviewed_at IS NOT NULL)
 );
 
 COMMENT ON COLUMN prize_awards.payee_user_id IS
@@ -1592,7 +1725,9 @@ CREATE TABLE prize_returns (
   CONSTRAINT chk_prize_return_settled_shape CHECK ((processed_at IS NULL) = (payment_id IS NULL)),
   CONSTRAINT chk_prize_return_manual_shape CHECK (
     manual_reference IS NULL OR (processed_at IS NOT NULL AND btrim(manual_reference) <> '')
-  )
+  ),
+  CONSTRAINT chk_prize_return_recorded_by
+    CHECK (recorded_by IS NULL OR manual_reference IS NOT NULL)
 );
 
 COMMENT ON TABLE prize_returns IS
@@ -1652,7 +1787,9 @@ CREATE TABLE chargebacks (
   CONSTRAINT chk_chargeback_one_purchase
     CHECK ((checkout_attempt_id IS NULL) <> (prize_funding_id IS NULL)),
   CONSTRAINT chk_chargeback_resolved_shape
-    CHECK ((status = 'open') = (resolved_at IS NULL))
+    CHECK ((status = 'open') = (resolved_at IS NULL)),
+  CONSTRAINT chk_chargeback_resolved_by
+    CHECK (resolved_by IS NULL OR resolved_at IS NOT NULL)
 );
 
 COMMENT ON TABLE chargebacks IS
@@ -1765,7 +1902,9 @@ CREATE TABLE bug_reports (
   sentry_event_id     text,
 
   CONSTRAINT chk_bug_report_description CHECK (description ~ '[^[:space:]]'),
-  CONSTRAINT chk_bug_report_filed CHECK ((github_issue_number IS NULL) = (filed_at IS NULL))
+  CONSTRAINT chk_bug_report_filed CHECK ((github_issue_number IS NULL) = (filed_at IS NULL)),
+  CONSTRAINT chk_bug_report_filing_error
+    CHECK (filing_error IS NULL OR github_issue_number IS NULL)
 );
 
 -- =============================================
@@ -1777,15 +1916,15 @@ CREATE TABLE bug_reports (
 -- what was actually charged and split at payment time.
 --   net_revenue = organizer's portion (net of platform fee, refunds AND
 --                 chargebacks on registrations, #916)
---   net_payout  = net_revenue - payouts already executed. Negative after a
---                 chargeback on a tournament already paid out: the repayable
---                 shortfall.
+--   net_payout  = net_revenue - payouts already executed + adjustments (money
+--                 the organizer paid back, #991). Negative after a chargeback
+--                 on a tournament already paid out: the repayable shortfall.
 --   prize_pool_balance = prize money paid in - prize money charged back -
 --                        prize money paid out - prize money returned to
 --                        funders (#610)
 --
--- A view can only gain columns at the end, so the prize return and
--- chargeback totals come last.
+-- A view can only gain columns at the end, so the prize return, chargeback
+-- and adjustment totals come last.
 --
 -- Prizes are NOT part of net_payout. Entry fees never fund prizes (see
 -- src/lib/tournaments/prize-funding.ts), so subtracting them would charge sponsor-funded
@@ -1850,7 +1989,10 @@ WITH payment_totals AS (
     ) AS net_charged_back_cents,
     SUM(CASE WHEN type = 'chargeback' AND status = 'paid' AND registration_id IS NULL
         THEN gross_amount_cents ELSE 0 END
-    ) AS total_prize_charged_back_cents
+    ) AS total_prize_charged_back_cents,
+    SUM(CASE WHEN type = 'adjustment' AND status = 'paid'
+        THEN gross_amount_cents ELSE 0 END
+    ) AS total_adjustment_cents
   FROM payments
   GROUP BY tournament_id, organization_id
 )
@@ -1869,11 +2011,12 @@ SELECT
   net_registration_cents - net_refunded_cents - net_charged_back_cents
     AS net_revenue_cents,
   (net_registration_cents - net_refunded_cents - net_charged_back_cents)
-    - total_payouts_cents AS net_payout_cents,
+    - total_payouts_cents + total_adjustment_cents AS net_payout_cents,
   total_prize_funding_cents - total_prize_charged_back_cents
     - total_prizes_cents - total_prize_returned_cents
     AS prize_pool_balance_cents,
   total_prize_returned_cents,
   total_charged_back_cents,
-  total_prize_charged_back_cents
+  total_prize_charged_back_cents,
+  total_adjustment_cents
 FROM payment_totals;

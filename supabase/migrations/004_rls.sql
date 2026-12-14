@@ -368,7 +368,7 @@ USING (
 --     ON CONFLICT DO NOTHING keeps that row, and the refund job refunds that
 --     row's inflated amount, or
 --   * insert a near-zero live refund on ANOTHER player's registration, which
---     uniq_active_refund_per_registration then lets stand in place of their
+--     the one-refund-per-registration index then lets stand in place of their
 --     real cancellation refund.
 --
 -- No application code needs it: refunds are created by
