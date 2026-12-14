@@ -1322,7 +1322,7 @@ isOneToOne: false
 { Args: { "p_email": string }; Returns: string
                            },
 "checkout_hold_interval":
-{ Args: Record<PropertyKey, never>; Returns: unknown
+{ Args: Record<PropertyKey, never>; Returns: string
                            },
 "choose_reschedule_option":
 { Args: { "p_actor_id": string,"p_choice": Database["public"]['Enums']["reschedule_choice"],"p_registration_id": string }; Returns: Json
