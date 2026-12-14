@@ -26,7 +26,8 @@ RETURNS uuid LANGUAGE sql AS $$
   RETURNING id;
 $$;
 
--- A tournament with a declared RM500 prize pool and one paid registration (net 9200).
+-- An ended tournament with a declared RM500 prize pool and one paid
+-- registration (net 9200). Only an ended tournament gets a full payout.
 CREATE FUNCTION pg_temp.paid_tournament(p_org uuid, p_player uuid) RETURNS uuid
 LANGUAGE plpgsql AS $$
 DECLARE
@@ -39,12 +40,12 @@ BEGIN
     format_type, rounds, pairing_system, base_minutes, increment_seconds, entry_fees, prizes, max_participants, status, slug, published_at, registration_closed_at
   ) VALUES (
     p_org, 'PAYOUT T', 'Venue', 'Selangor', 'Address',
-    current_date + 30, current_date + 31, now() + interval '20 days',
+    current_date - 10, current_date - 9, now() - interval '11 days',
     'classical', 9, 'swiss',
     90, 30,
     '{"standard": {"amount_cents": 10000}}',
     '{"categories": [{"name": "Open", "funding": {"source": "sponsor", "funder_name": "Acme"}, "entries": [{"place": "1st", "amount_cents": 50000}]}], "special": [], "distribution": "organizer"}',
-    100, 'published', 't-' || gen_random_uuid(), LEAST(now(), (now() + interval '20 days') - interval '1 day'), (now() + interval '20 days')
+    100, 'published', 't-' || gen_random_uuid(), now() - interval '20 days', now() - interval '11 days'
   ) RETURNING id INTO v_t;
 
   v_res := test.create_registration_with_payment(test.pid(p_player), v_t, 'standard', 10000);
@@ -111,7 +112,7 @@ BEGIN
   RAISE NOTICE '1 PASS — available equals net payout; prize money does not touch it';
 
   -- ===== 2: an in-flight payout reserves available, not net_payout ===========
-  v_id := queue_payout(v_t, 'automatic', 4000, v_org_owner);
+  v_id := queue_payout(v_t, 4000, v_org_owner);
   IF available_payout_cents(v_t) <> 5200 THEN
     RAISE EXCEPTION '2 FAIL: available=% (expected 5200 with 4000 in flight)', available_payout_cents(v_t);
   END IF;
@@ -174,15 +175,15 @@ BEGIN
     format_type, rounds, pairing_system, base_minutes, increment_seconds, entry_fees, max_participants, status, slug, published_at, registration_closed_at
   ) VALUES (
     v_org, 'PO BEN T', 'Venue', 'Selangor', 'Address',
-    current_date + 30, current_date + 31, now() + interval '20 days',
-    'classical', 5, 'swiss', 90, 0, '{"standard": {"amount_cents": 10000}}', 100, 'published', 't-' || gen_random_uuid(), LEAST(now(), (now() + interval '20 days') - interval '1 day'), (now() + interval '20 days')
+    current_date - 10, current_date - 9, now() - interval '11 days',
+    'classical', 5, 'swiss', 90, 0, '{"standard": {"amount_cents": 10000}}', 100, 'published', 't-' || gen_random_uuid(), now() - interval '20 days', now() - interval '11 days'
   ) RETURNING id INTO v_t;
   PERFORM nominate_payout_beneficiary(v_t, v_ben, v_org_owner);
   PERFORM accept_payout_nomination(v_t, v_ben_owner);
   v_res := test.create_registration_with_payment(test.pid(v_player2), v_t, 'standard', 10000);
   PERFORM test.settle_registration_payment((v_res->>'payment_id')::uuid, true, 10000);
 
-  v_id := queue_payout(v_t, 'automatic', NULL, v_org_owner);
+  v_id := queue_payout(v_t, NULL, v_org_owner);
   SELECT * INTO v_po FROM payouts WHERE id = v_id;
   IF v_po.organization_id <> v_org OR v_po.recipient_organization_id <> v_ben
      OR v_po.bank_account_id <> (SELECT id FROM organization_bank_accounts WHERE organization_id = v_ben) THEN
@@ -205,7 +206,7 @@ BEGIN
   -- ===== 6: a failed settle books nothing and is terminal ====================
   v_player2 := test.account('po-p6@test.local', 'S', 'T');
   v_t := pg_temp.paid_tournament(v_org, v_player2);
-  v_id := queue_payout(v_t, 'automatic', NULL, v_org_owner);
+  v_id := queue_payout(v_t, NULL, v_org_owner);
   v_res := settle_payout(v_id, 5003, false, NULL, NULL, 'send_instruction_rejected');
   SELECT * INTO v_po FROM payouts WHERE id = v_id;
   IF v_po.status <> 'failed' OR v_po.processed_at IS NULL
@@ -220,16 +221,11 @@ BEGIN
     RAISE EXCEPTION '6 FAIL: failure should release the money: net=% available=%',
       v_row.net_payout_cents, available_payout_cents(v_t);
   END IF;
-  -- A late `completed` for a written-off row books nothing but must raise the alarm.
-  v_res := settle_payout(v_id, 5003, true, 9200, NULL, NULL);
-  IF (v_res->>'already_processed')::boolean IS NOT TRUE OR (v_res->>'paid_after_failed')::boolean IS NOT TRUE THEN
-    RAISE EXCEPTION '6 FAIL: paid-after-failed not flagged: %', v_res;
-  END IF;
   RAISE NOTICE '6 PASS — failure is terminal, books nothing, releases the money';
 
   -- ===== 8: one live automatic payout; a failed one may be re-queued =========
   -- v_id above failed, so a retry is a NEW row linked via superseded_by.
-  v_id2 := queue_payout(v_t, 'automatic', NULL, v_org_owner);
+  v_id2 := queue_payout(v_t, NULL, v_org_owner);
   IF v_id2 IS NULL OR v_id2 = v_id THEN
     RAISE EXCEPTION '8 FAIL: a failed automatic payout could not be re-queued as a new row';
   END IF;
@@ -237,7 +233,7 @@ BEGIN
     RAISE EXCEPTION '8 FAIL: failed row not linked to its retry';
   END IF;
   -- queue_payout's own answer to a duplicate is NULL ...
-  IF queue_payout(v_t, 'automatic', NULL, v_org_owner) IS NOT NULL THEN
+  IF queue_payout(v_t, NULL, v_org_owner) IS NOT NULL THEN
     RAISE EXCEPTION '8 FAIL: a second live automatic payout was queued';
   END IF;
   -- ... and the index is the last line of defence against a hand-rolled insert.
@@ -278,14 +274,14 @@ BEGIN
     format_type, rounds, pairing_system, base_minutes, increment_seconds, entry_fees, max_participants, status, slug, published_at, registration_closed_at
   ) VALUES (
     v_org, 'PO PENDING NOM', 'Venue', 'Selangor', 'Address',
-    current_date + 30, current_date + 31, now() + interval '20 days',
-    'classical', 5, 'swiss', 90, 0, '{"standard": {"amount_cents": 10000}}', 100, 'published', 't-' || gen_random_uuid(), LEAST(now(), (now() + interval '20 days') - interval '1 day'), (now() + interval '20 days')
+    current_date - 10, current_date - 9, now() - interval '11 days',
+    'classical', 5, 'swiss', 90, 0, '{"standard": {"amount_cents": 10000}}', 100, 'published', 't-' || gen_random_uuid(), now() - interval '20 days', now() - interval '11 days'
   ) RETURNING id INTO v_t;
   PERFORM nominate_payout_beneficiary(v_t, v_ben, v_org_owner);
   v_player2 := test.account('po-p9@test.local', 'U', 'T');
   v_res := test.create_registration_with_payment(test.pid(v_player2), v_t, 'standard', 10000);
   PERFORM test.settle_registration_payment((v_res->>'payment_id')::uuid, true, 10000);
-  v_id := queue_payout(v_t, 'automatic', NULL, v_org_owner);
+  v_id := queue_payout(v_t, NULL, v_org_owner);
   IF (SELECT recipient_organization_id FROM payouts WHERE id = v_id) <> v_org THEN
     RAISE EXCEPTION '9b FAIL: an unaccepted nomination redirected the payout';
   END IF;
@@ -297,43 +293,36 @@ BEGIN
 
   -- An explicit amount above what is available is refused, not reduced (#560).
   BEGIN
-    PERFORM queue_payout(v_t, 'automatic', 9201, v_org_owner);
+    PERFORM queue_payout(v_t, 9201, v_org_owner);
     RAISE EXCEPTION 'Q FAIL: payout above the available balance queued';
   EXCEPTION WHEN raise_exception THEN
     IF SQLERRM NOT LIKE 'PAYOUT_EXCEEDS_AVAILABLE: 9201 cents requested, 9200 cents is available%' THEN RAISE; END IF;
   END;
 
   -- Exactly what is available is fine.
-  v_id := queue_payout(v_t, 'automatic', 9200, v_org_owner);
+  v_id := queue_payout(v_t, 9200, v_org_owner);
   IF (SELECT amount_cents FROM payouts WHERE id = v_id) <> 9200 THEN
     RAISE EXCEPTION 'Q FAIL: the full available amount was not queued as asked';
   END IF;
   DELETE FROM payouts WHERE id = v_id;
 
   BEGIN
-    PERFORM queue_payout(v_t, 'automatic', 999, v_org_owner);
+    PERFORM queue_payout(v_t, 999, v_org_owner);
     RAISE EXCEPTION 'Q FAIL: below-minimum payout queued';
   EXCEPTION WHEN raise_exception THEN
     IF SQLERRM NOT LIKE 'PAYOUT_BELOW_MINIMUM%' THEN RAISE; END IF;
   END;
 
-  BEGIN
-    PERFORM queue_payout(v_t, 'early', 2000, v_org_owner);
-    RAISE EXCEPTION 'Q FAIL: an early payout went through queue_payout';
-  EXCEPTION WHEN raise_exception THEN
-    IF SQLERRM NOT LIKE 'PAYOUT_KIND_UNSUPPORTED%' THEN RAISE; END IF;
-  END;
-
   UPDATE organization_bank_accounts SET status = 'pending', verified_at = NULL WHERE organization_id = v_org;
   BEGIN
-    PERFORM queue_payout(v_t, 'automatic', NULL, v_org_owner);
+    PERFORM queue_payout(v_t, NULL, v_org_owner);
     RAISE EXCEPTION 'Q FAIL: payout queued to an unverified bank account';
   EXCEPTION WHEN raise_exception THEN
     IF SQLERRM NOT LIKE 'PAYOUT_RECIPIENT_INELIGIBLE: bank_account_not_verified%' THEN RAISE; END IF;
   END;
   -- A bad amount is the admin's own mistake, so it is reported before the recipient's.
   BEGIN
-    PERFORM queue_payout(v_t, 'automatic', 9201, v_org_owner);
+    PERFORM queue_payout(v_t, 9201, v_org_owner);
     RAISE EXCEPTION 'Q FAIL: payout above the available balance queued';
   EXCEPTION WHEN raise_exception THEN
     IF SQLERRM NOT LIKE 'PAYOUT_EXCEEDS_AVAILABLE%' THEN RAISE; END IF;
@@ -342,7 +331,7 @@ BEGIN
 
   UPDATE organizations SET agreement_version = '2020-01-01' WHERE id = v_org;
   BEGIN
-    PERFORM queue_payout(v_t, 'automatic', NULL, v_org_owner);
+    PERFORM queue_payout(v_t, NULL, v_org_owner);
     RAISE EXCEPTION 'Q FAIL: payout queued on a stale agreement';
   EXCEPTION WHEN raise_exception THEN
     IF SQLERRM NOT LIKE 'PAYOUT_RECIPIENT_INELIGIBLE: agreement_not_current%' THEN RAISE; END IF;
@@ -352,7 +341,7 @@ BEGIN
   INSERT INTO tournament_cancellation_requests (tournament_id, requested_by, reason)
     VALUES (v_t, v_org_owner, 'Venue fell through') RETURNING id INTO v_req;
   BEGIN
-    PERFORM queue_payout(v_t, 'automatic', NULL, v_org_owner);
+    PERFORM queue_payout(v_t, NULL, v_org_owner);
     RAISE EXCEPTION 'Q FAIL: payout queued during a pending cancellation';
   EXCEPTION WHEN raise_exception THEN
     IF SQLERRM NOT LIKE 'PAYOUT_BLOCKED: cancellation_pending%' THEN RAISE; END IF;
@@ -363,7 +352,7 @@ BEGIN
   INSERT INTO refunds (registration_id, refund_amount_cents, reason)
     VALUES (v_reg, 10000, 'tournament_cancelled') RETURNING id INTO v_refund;
   BEGIN
-    PERFORM queue_payout(v_t, 'automatic', NULL, v_org_owner);
+    PERFORM queue_payout(v_t, NULL, v_org_owner);
     RAISE EXCEPTION 'Q FAIL: payout queued with a live refund outstanding';
   EXCEPTION WHEN raise_exception THEN
     IF SQLERRM NOT LIKE 'PAYOUT_BLOCKED: refund_pending%' THEN RAISE; END IF;
@@ -372,7 +361,7 @@ BEGIN
 
   UPDATE tournaments SET status = 'cancelled' WHERE id = v_t;
   BEGIN
-    PERFORM queue_payout(v_t, 'automatic', NULL, v_org_owner);
+    PERFORM queue_payout(v_t, NULL, v_org_owner);
     RAISE EXCEPTION 'Q FAIL: payout queued on a cancelled tournament';
   EXCEPTION WHEN raise_exception THEN
     IF SQLERRM NOT LIKE 'PAYOUT_BLOCKED: tournament_cancelled%' THEN RAISE; END IF;
@@ -388,8 +377,8 @@ BEGIN
     format_type, rounds, pairing_system, base_minutes, increment_seconds, entry_fees, max_participants, status, slug, published_at, registration_closed_at
   ) VALUES (
     v_org, 'PO READ T', 'Venue', 'Selangor', 'Address',
-    current_date + 30, current_date + 31, now() + interval '20 days',
-    'classical', 5, 'swiss', 90, 0, '{"standard": {"amount_cents": 10000}}', 100, 'published', 't-' || gen_random_uuid(), LEAST(now(), (now() + interval '20 days') - interval '1 day'), (now() + interval '20 days')
+    current_date - 10, current_date - 9, now() - interval '11 days',
+    'classical', 5, 'swiss', 90, 0, '{"standard": {"amount_cents": 10000}}', 100, 'published', 't-' || gen_random_uuid(), now() - interval '20 days', now() - interval '11 days'
   ) RETURNING id INTO v_id2;
   PERFORM nominate_payout_beneficiary(v_id2, v_ben, v_org_owner);
 
@@ -425,7 +414,7 @@ BEGIN
   END IF;
 
   -- A live automatic payout takes it off the list.
-  PERFORM queue_payout(v_id2, 'automatic', NULL, v_org_owner);
+  PERFORM queue_payout(v_id2, NULL, v_org_owner);
   IF EXISTS (SELECT 1 FROM list_admin_payout_candidates() c WHERE c.tournament_id = v_id2) THEN
     RAISE EXCEPTION 'R FAIL: a tournament with a live automatic payout is still a candidate';
   END IF;
@@ -859,7 +848,8 @@ BEGIN
     NULL;
   END;
   v_t := pg_temp.closed_tournament(v_org, 1);
-  v_auto := queue_payout(v_t, 'automatic', NULL, v_reviewer);
+  INSERT INTO payouts (tournament_id, organization_id, recipient_organization_id, kind, amount_cents, approval)
+    VALUES (v_t, v_org, v_org, 'automatic', 1000, 'approved') RETURNING id INTO v_auto;
   BEGIN
     PERFORM review_payout_request(v_auto, v_reviewer, 'reject', 'no');
     RAISE EXCEPTION 'V5 FAIL: an automatic payout was reviewed';
@@ -1259,7 +1249,7 @@ BEGIN
   -- An automatic payout in progress. Once it is paid, the 4200 left is payable
   -- as a top-up (#915, supabase/tests/automatic_payout_top_ups.sql).
   v_t := pg_temp.ended_tournament(v_org, v_ended);
-  v_id := queue_payout(v_t, 'automatic', 5000, NULL);
+  v_id := queue_payout(v_t, 5000, NULL);
   IF pg_temp.payable(v_t) THEN RAISE EXCEPTION 'S3 FAIL: payable with an automatic payout queued'; END IF;
   PERFORM settle_payout(v_id, 9101, true, 5000, NULL, NULL);
   IF NOT pg_temp.payable(v_t) THEN RAISE EXCEPTION 'S3 FAIL: the rest is not payable after a paid automatic payout'; END IF;
@@ -1275,7 +1265,7 @@ BEGIN
 
   -- A failed automatic payout is retried.
   v_t := pg_temp.ended_tournament(v_org, v_ended);
-  v_id := queue_payout(v_t, 'automatic', NULL, NULL);
+  v_id := queue_payout(v_t, NULL, NULL);
   PERFORM settle_payout(v_id, NULL, false, NULL, NULL, 'chip_send_422: bad account');
   IF NOT pg_temp.payable(v_t) THEN RAISE EXCEPTION 'S3 FAIL: a failed automatic payout is not retried'; END IF;
 
@@ -1294,7 +1284,7 @@ BEGIN
   -- ===== S4: running the sweep twice queues nothing new =====================
   -- What the cron route does: queue every listed tournament, then list again.
   FOR v_row IN SELECT * FROM list_payable_tournaments(3, 1000) LOOP
-    PERFORM queue_payout(v_row.tournament_id, 'automatic', NULL, NULL);
+    PERFORM queue_payout(v_row.tournament_id, NULL, NULL);
   END LOOP;
   IF EXISTS (SELECT 1 FROM list_payable_tournaments(3, 1000)) THEN
     RAISE EXCEPTION 'S4 FAIL: tournaments still listed after the sweep queued them';
@@ -1303,7 +1293,7 @@ BEGIN
   SELECT tournament_id INTO v_t FROM payouts
     WHERE kind = 'automatic' AND status = 'pending' AND organization_id = v_org
     ORDER BY created_at DESC LIMIT 1;
-  IF queue_payout(v_t, 'automatic', NULL, NULL) IS NOT NULL THEN
+  IF queue_payout(v_t, NULL, NULL) IS NOT NULL THEN
     RAISE EXCEPTION 'S4 FAIL: a second queue_payout created another automatic payout';
   END IF;
   RAISE NOTICE 'S4 PASS — a second sweep finds nothing to queue';

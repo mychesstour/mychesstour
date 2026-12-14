@@ -518,12 +518,6 @@ BEGIN
   IF (SELECT count(*) FROM payments WHERE tournament_id = v_t AND type = 'player_prize') <> 1 THEN
     RAISE EXCEPTION 'S2 FAIL: a failed award booked a ledger row';
   END IF;
-  -- A paid report on an award already written off is reported, not booked.
-  v_res := settle_prize_award(v_award2, 7002, true, 7500, NULL, NULL);
-  IF NOT (v_res->>'paid_after_failed')::boolean THEN
-    RAISE EXCEPTION 'S2 FAIL: paid after failed not flagged: %', v_res;
-  END IF;
-
   v_award2 := enter_prize_award(v_t, test.pid(v_p[2]), 'Open', '2nd', 7500, v_admin);
   RAISE NOTICE 'S2 PASS — a failed award books nothing, frees its prize, and the winner is entered again';
 

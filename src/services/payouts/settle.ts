@@ -9,6 +9,7 @@ import { describePayoutFailure } from "./failure-reason";
 import { sendToAll } from "@/services/email/recipients";
 import { loadOrganizationRecipients } from "./recipients";
 import { afterResponse } from "@/lib/http/after-response";
+import { alertLatePaid } from "./late-paid";
 
 export interface SettlePayoutInput {
   payoutId: string;
@@ -25,10 +26,23 @@ export interface SettlePayoutResult {
 }
 
 type SettlePayoutRpcResult = {
+  tournament_id: string;
   already_processed: boolean;
+  amount_cents?: number;
   over_payout?: boolean;
   paid_after_failed?: boolean;
+  retry_payout_id?: string | null;
+  retry_status?: string | null;
 };
+
+function latePaidDetail(payoutId: string, result: SettlePayoutRpcResult): string {
+  const retry = result.retry_payout_id;
+  if (!retry) return `Payout ${payoutId} had not been retried.`;
+  if (result.retry_status === "pending") {
+    return `Payout ${payoutId} had been retried as payout ${retry}, which hadn't gone out and has been stopped.`;
+  }
+  return `Payout ${payoutId} had been retried as payout ${retry}, which is already ${result.retry_status}. Check it in CHIP: if it completes too, the organizer has been paid twice.`;
+}
 
 export async function settlePayout(
   input: SettlePayoutInput,
@@ -50,7 +64,16 @@ export async function settlePayout(
 
   if (result.paid_after_failed) {
     console.error(
-      `Payout ${input.payoutId}: CHIP reports the transfer complete, but the payout was already marked failed. Money may have left with no ledger row.`,
+      `Payout ${input.payoutId}: CHIP reports the transfer complete after it was marked failed. Booked as paid.`,
+    );
+    const detail = latePaidDetail(input.payoutId, result);
+    afterResponse(() =>
+      alertLatePaid(
+        "payout_paid_after_failed",
+        result.tournament_id,
+        result.amount_cents,
+        detail,
+      ),
     );
   }
   if (result.already_processed) {

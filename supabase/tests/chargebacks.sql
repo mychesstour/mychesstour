@@ -191,7 +191,7 @@ BEGIN
   -- ===== C4: after a payout =================================================
   v_t := pg_temp.ended_tournament(v_org);
   PERFORM pg_temp.paid_cart(v_t, v_org, 'cb_p4', 1);
-  v_payout := queue_payout(v_t, 'automatic', NULL, NULL);
+  v_payout := queue_payout(v_t, NULL, NULL);
   PERFORM settle_payout(v_payout, 916004, true, 9200, NULL, NULL);
   v_res := record_chargeback('cb_c4', 'cb_p4', 10000, 'grabpay');
   IF (v_res->>'shortfall_cents')::int <> 9200 OR pg_temp.net_payout(v_t) <> -9200 OR available_payout_cents(v_t) <> 0 THEN

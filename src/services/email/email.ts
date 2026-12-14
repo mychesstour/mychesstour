@@ -912,6 +912,8 @@ export type AdminPayoutAlert =
   | "chargeback_unmatched"
   | "chargeback_reversed"
   | "duplicate_payment"
+  | "payout_paid_after_failed"
+  | "prize_paid_after_failed"
   | "send_balance_low"
   | "send_balance_empty";
 
@@ -1001,6 +1003,20 @@ const ADMIN_ALERTS: Record<
       "A payer completed a second checkout for a registration that was already confirmed, so the money came in twice. The registration stays confirmed on the first payment. The second payment needs refunding, which MY Chess Tour can't do on its own yet: check the purchase below and handle it by hand.",
     subject: "Registration paid twice",
     ctaLabel: "View Tournament",
+  },
+  payout_paid_after_failed: {
+    headline: "Failed Payout Paid After All",
+    intro:
+      "CHIP reported a payout that had been marked failed as completed after all. It is now booked as paid. A retry of it that hadn't gone out has been stopped; one already being sent can't be, so if the details below say so, check it in CHIP and recover the second transfer if it completes.",
+    subject: "Failed payout paid after all",
+    ctaLabel: "View Payouts",
+  },
+  prize_paid_after_failed: {
+    headline: "Failed Prize Paid After All",
+    intro:
+      "CHIP reported a prize transfer that had been marked failed as completed after all. Normally it is now booked as paid, and the winner's award entered again since, if it hadn't gone out, has been stopped. If the details below say it wasn't booked, the winner's new award was already being sent or paid: reconcile the two transfers by hand.",
+    subject: "Failed prize paid after all",
+    ctaLabel: "View Prizes",
   },
   send_balance_low: {
     headline: "CHIP Send Balance Low",

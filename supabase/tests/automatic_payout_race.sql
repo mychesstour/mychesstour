@@ -102,7 +102,7 @@ BEGIN
       v_player, v_t, v_org));
 
     SELECT id INTO v_first FROM dblink('race_a', format(
-      $q$SELECT queue_payout(%L, 'automatic', 4000, NULL)$q$, v_t)) AS r(id uuid);
+      $q$SELECT queue_payout(%L, 4000, NULL)$q$, v_t)) AS r(id uuid);
     PERFORM * FROM dblink('race_a', format(
       $q$SELECT settle_payout(%L, %s, true, 4000, NULL, NULL)::text$q$,
       v_first, 9150000 + floor(random() * 9999)::int)) AS r(res text);
@@ -110,13 +110,13 @@ BEGIN
     -- ===== R1: the sweep and an admin top up at once =========================
     PERFORM dblink_exec('race_a', 'BEGIN');
     SELECT id INTO v_a FROM dblink('race_a', format(
-      $q$SELECT queue_payout(%L, 'automatic', NULL, NULL)$q$, v_t)) AS r(id uuid);
+      $q$SELECT queue_payout(%L, NULL, NULL)$q$, v_t)) AS r(id uuid);
     IF v_a IS NULL THEN
       RAISE EXCEPTION 'R1 FAIL: the first top-up was not queued';
     END IF;
 
     PERFORM dblink_send_query('race_b', format(
-      $q$SELECT queue_payout(%L, 'automatic', NULL, NULL)$q$, v_t));
+      $q$SELECT queue_payout(%L, NULL, NULL)$q$, v_t));
     PERFORM pg_sleep(0.5);
     IF dblink_is_busy('race_b') = 0 THEN
       RAISE EXCEPTION 'R1 FAIL: the second call did not wait for the first';
