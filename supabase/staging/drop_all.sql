@@ -72,9 +72,11 @@ DROP TRIGGER IF EXISTS on_auth_user_created ON auth.users;
 DROP TRIGGER IF EXISTS on_auth_user_confirmed ON auth.users;
 
 -- -----------------------------------------------------------------------------
--- 3. View (migration 001)
+-- 3. Views (migration 001, and the ratings views from #1005)
 -- -----------------------------------------------------------------------------
 DROP VIEW IF EXISTS public.tournament_payout_summary CASCADE;
+DROP VIEW IF EXISTS public.current_fide_ratings CASCADE;
+DROP VIEW IF EXISTS public.current_mcf_ratings CASCADE;
 
 -- -----------------------------------------------------------------------------
 -- 4. Tables (migration 001): every table in `public`. CASCADE also removes

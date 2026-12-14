@@ -1,6 +1,6 @@
 import { supabaseAdmin } from "@/services/supabase/admin";
 import type { PublicPlayerProfile } from "@/app/[locale]/profile/types";
-import { fideRatingOf } from "@/lib/fide/rating";
+import { fideRatingOf, ratingColumnsOf } from "@/lib/fide/rating";
 import { avatarUrl } from "@/lib/storage/avatar";
 
 // Whole-year age from a YYYY-MM-DD date of birth, or null when absent/invalid.
@@ -34,7 +34,7 @@ export async function getPublicProfile(
       supabaseAdmin
         .from("player_profiles")
         .select(
-          "id, first_name, last_name, gender, nationality, fide_id, fide_standard_rating, fide_rapid_rating, fide_blitz_rating, title, mcf_id, national_rating, date_of_birth, oku_status, account:users!user_id(avatar_path)",
+          "id, first_name, last_name, gender, nationality, fide_id, mcf_id, date_of_birth, oku_status, account:users!user_id(avatar_path), fide_name_verified, fide:current_fide_rating(standard_rating, rapid_rating, blitz_rating, title), mcf:current_mcf_rating(rating)",
         )
         .eq("id", playerId)
         .maybeSingle(),
@@ -49,6 +49,7 @@ export async function getPublicProfile(
     return null;
   }
 
+  const ratings = ratingColumnsOf(profileData);
   return {
     id: profileData.id,
     first_name: profileData.first_name,
@@ -59,10 +60,10 @@ export async function getPublicProfile(
     age: computeAge(profileData?.date_of_birth),
     is_oku: profileData?.oku_status === "verified",
     fide_id: profileData?.fide_id ?? null,
-    fide_rating: fideRatingOf(profileData),
-    title: profileData?.title ?? null,
+    fide_rating: fideRatingOf(ratings),
+    title: ratings.title,
     mcf_id: profileData?.mcf_id ?? null,
-    national_rating: profileData?.national_rating ?? null,
+    national_rating: ratings.national_rating,
     tournaments_joined: count ?? 0,
   };
 }

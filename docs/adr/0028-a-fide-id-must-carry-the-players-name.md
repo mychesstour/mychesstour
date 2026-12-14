@@ -6,6 +6,13 @@
 - Update (2026-12-13): since #956 the ratings are three columns,
   `fide_standard_rating`, `fide_rapid_rating` and `fide_blitz_rating`, in
   place of the `fide_rating` jsonb. A mismatch sets all three to null.
+- Update (2026-12-14): since #1005 ratings and title live in `fide_ratings`,
+  one row per FIDE ID and month, and the sync stores them whatever the name
+  check says. The gate moved to the readers: `ratingColumnsOf` in
+  `src/lib/fide/rating.ts` shows a FIDE rating or title only while
+  `fide_name_verified` is true, so every reader applies this ADR in one
+  place. `buildFideProfileUpdate` split into `saveFideRatings` and
+  `fideNameCheck`, and an admin can no longer enter a title by hand.
 
 ## Context
 

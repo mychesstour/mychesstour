@@ -33,9 +33,10 @@ import {
 import { requestLocale } from "@/i18n/request-locale";
 import { apiLocale, errorText, withRequestLocale } from "@/i18n/api-locale";
 import { hasDates, hasDeadline } from "@/lib/tournaments/scheduled";
+import { ratingColumnsOf } from "@/lib/fide/rating";
 
 const PROFILE_COLUMNS =
-  "id, user_id, first_name, last_name, date_of_birth, gender, oku_status, title, fide_standard_rating, fide_rapid_rating, fide_blitz_rating, national_rating, fide_id, mcf_id, nationality";
+  "id, user_id, first_name, last_name, date_of_birth, gender, oku_status, fide_id, mcf_id, nationality, fide_name_verified, fide:current_fide_rating(standard_rating, rapid_rating, blitz_rating, title), mcf:current_mcf_rating(rating)";
 
 const RESUMABLE = new Set([
   "pending_payment",
@@ -211,14 +212,25 @@ async function loadParticipants(
   }
 
   const profileById = new Map(
-    (
-      (profiles.data ?? []) as (EligibilityProfile & {
-        id: string;
-        user_id: string | null;
-        first_name: string;
-        last_name: string;
-      })[]
-    ).map((p) => [p.id, p]),
+    (profiles.data ?? []).map(
+      ({
+        fide_name_verified,
+        fide,
+        mcf,
+        ...p
+      }): [
+        string,
+        EligibilityProfile & {
+          id: string;
+          user_id: string | null;
+          first_name: string;
+          last_name: string;
+        },
+      ] => [
+        p.id,
+        { ...p, ...ratingColumnsOf({ fide_name_verified, fide, mcf }) },
+      ],
+    ),
   );
 
   const byId = new Map<string, LoadedParticipant>();

@@ -13,8 +13,10 @@ const {
   mockListDependents,
   mockGetDependent,
   mockFetchFidePlayer,
+  mockRatingUpsert,
 } = vi.hoisted(() => {
   const mockUpsert = vi.fn();
+  const mockRatingUpsert = vi.fn();
   const mockOr = vi.fn();
   const mockUpdateEq = vi.fn();
   const mockUpdate = vi.fn();
@@ -31,8 +33,10 @@ const {
     mockOr,
     mockUpdateEq,
     mockUpdate,
+    mockRatingUpsert,
     mockFrom: vi.fn(() => ({
       update,
+      upsert: mockRatingUpsert,
       select: vi.fn(() => ({ neq: vi.fn(() => ({ or: mockOr })) })),
     })),
     mockGetClaims: vi.fn(),
@@ -161,6 +165,7 @@ beforeEach(() => {
   mockGetDependent.mockResolvedValue({ ok: true, data: view() });
   mockListDependents.mockResolvedValue({ ok: true, data: [view(), ADULT] });
   mockUpsert.mockResolvedValue({ error: null });
+  mockRatingUpsert.mockResolvedValue({ error: null });
   mockUpdateEq.mockResolvedValue({ error: null });
   mockOr.mockResolvedValue({ data: [], error: null });
 });
@@ -523,6 +528,10 @@ describe("PATCH /api/v1/me/dependents/[id]", () => {
       fide_id: 123,
       fide_name_verified: true,
     });
+    expect(mockRatingUpsert.mock.calls[0][0]).toMatchObject({
+      fide_id: 123,
+      standard_rating: 1500,
+    });
   });
 
   it("rejects a FIDE ID whose name isn't the dependent's", async () => {
@@ -537,6 +546,7 @@ describe("PATCH /api/v1/me/dependents/[id]", () => {
     expect(res.status).toBe(422);
     expect((await res.json()).error.code).toBe("FIDE_NAME_MISMATCH");
     expect(mockUpsert).not.toHaveBeenCalled();
+    expect(mockRatingUpsert).not.toHaveBeenCalled();
   });
 
   it("409s a FIDE ID another player holds before calling FIDE", async () => {

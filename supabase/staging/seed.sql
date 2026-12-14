@@ -26,10 +26,36 @@
 -- player_profiles row, as signup does. The seed then marks the account
 -- verified. Registrations, winners and other person columns take the
 -- player's id (player_profiles.id), never the account's.
+--
+-- Ratings (#1005): this month's FIDE and MCF rows for the player's ids, as
+-- the monthly sync leaves them, with the FIDE name check passed.
 -- =============================================================================
 
 -- Tag all audit log entries created during seeding
 SET LOCAL app.audit_context = 'seed';
+
+CREATE FUNCTION pg_temp.seed_ratings(p_player uuid, p_std integer, p_rpd integer, p_blz integer, p_nat integer)
+RETURNS void
+LANGUAGE plpgsql AS $fn$
+DECLARE
+  v_pp    player_profiles;
+  v_month date := date_trunc('month', (now() AT TIME ZONE 'Asia/Kuala_Lumpur'))::date;
+BEGIN
+  SELECT * INTO v_pp FROM player_profiles WHERE id = p_player;
+  IF v_pp.fide_id IS NOT NULL THEN
+    INSERT INTO fide_ratings (fide_id, month, standard_rating, rapid_rating, blitz_rating)
+      VALUES (v_pp.fide_id, v_month, p_std, p_rpd, p_blz);
+    UPDATE player_profiles
+       SET fide_rating_synced_at = now(),
+           fide_name_verified    = true,
+           fide_verified_name    = last_name || ', ' || first_name
+     WHERE id = p_player;
+  END IF;
+  IF v_pp.mcf_id IS NOT NULL THEN
+    INSERT INTO mcf_ratings (mcf_id, month, rating) VALUES (v_pp.mcf_id, v_month, p_nat);
+  END IF;
+END;
+$fn$;
 
 DO $$
 DECLARE
@@ -507,12 +533,9 @@ BEGIN
 
       UPDATE public.player_profiles SET
         fide_id         = CASE WHEN p_fide_std IS NOT NULL THEN 10000000 + i * 7 END,
-        mcf_id          = 20000 + i,
-        fide_standard_rating = p_fide_std,
-        fide_rapid_rating    = p_fide_rpd,
-        fide_blitz_rating    = p_fide_blz,
-        national_rating = p_nat
+        mcf_id          = 20000 + i
       WHERE id = new_player_id;
+      PERFORM pg_temp.seed_ratings(new_player_id, p_fide_std, p_fide_rpd, p_fide_blz, p_nat);
 
       player_user_ids := array_append(player_user_ids, NULL::uuid);
       player_ids      := array_append(player_ids, new_player_id);
@@ -571,14 +594,11 @@ BEGIN
     UPDATE public.player_profiles SET
       fide_id              = CASE WHEN p_fide_std IS NOT NULL THEN 10000000 + i * 7 END,
       mcf_id               = CASE WHEN i % 2 = 0 THEN 20000 + i END,
-      fide_standard_rating = p_fide_std,
-      fide_rapid_rating    = p_fide_rpd,
-      fide_blitz_rating    = p_fide_blz,
-      national_rating      = p_nat,
       gender               = p_gender::gender,
       nationality          = 'MY'
     WHERE user_id = new_user_id
     RETURNING id INTO new_player_id;
+    PERFORM pg_temp.seed_ratings(new_player_id, p_fide_std, p_fide_rpd, p_fide_blz, p_nat);
 
     player_user_ids := array_append(player_user_ids, new_user_id);
     player_ids      := array_append(player_ids, new_player_id);
@@ -986,12 +1006,14 @@ BEGIN
             -- seeded tournaments are): the national rating. Unrated passes a max.
             v_rating := CASE
               WHEN v_t.is_fide_rated THEN
-                CASE v_t.format_type
-                  WHEN 'blitz' THEN v_pp.fide_blitz_rating
-                  WHEN 'rapid' THEN v_pp.fide_rapid_rating
-                  ELSE v_pp.fide_standard_rating
-                END
-              ELSE v_pp.national_rating
+                (SELECT CASE v_t.format_type
+                          WHEN 'blitz' THEN f.blitz_rating
+                          WHEN 'rapid' THEN f.rapid_rating
+                          ELSE f.standard_rating
+                        END
+                 FROM current_fide_rating(v_pp) f
+                 WHERE v_pp.fide_name_verified)
+              ELSE (SELECT m.rating FROM current_mcf_rating(v_pp) m)
             END;
             v_eligible := v_eligible AND (v_rating IS NULL OR v_rating <= (v_r->>'max')::integer);
           ELSE NULL;

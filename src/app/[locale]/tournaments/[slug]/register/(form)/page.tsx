@@ -21,11 +21,12 @@ import RegisterFormSkeleton from "../_components/RegisterFormSkeleton";
 import PaymentInProgress from "../_components/PaymentInProgress";
 import { loadRegisterParticipants } from "../_lib/participant";
 import { loadCartState } from "../_lib/cart";
+import { ratingColumnsOf } from "@/lib/fide/rating";
 
 export const dynamic = "force-dynamic";
 
 const PROFILE_COLUMNS =
-  "id, gender, oku_status, date_of_birth, title, fide_standard_rating, fide_rapid_rating, fide_blitz_rating, national_rating, fide_id, mcf_id, nationality";
+  "id, gender, oku_status, date_of_birth, fide_id, mcf_id, nationality, fide_name_verified, fide:current_fide_rating(standard_rating, rapid_rating, blitz_rating, title), mcf:current_mcf_rating(rating)";
 
 async function fetchTournament(slug: string): Promise<TournamentDetail | null> {
   try {
@@ -169,8 +170,20 @@ async function RegisterPageContent({
   }
 
   const profileById = new Map(
-    ((profileRows ?? []) as (PlayerProfile & { id: string })[]).map(
-      ({ id, ...profile }) => [id, profile as PlayerProfile],
+    (profileRows ?? []).map(
+      ({
+        id,
+        fide_name_verified,
+        fide,
+        mcf,
+        ...profile
+      }): [string, PlayerProfile] => [
+        id,
+        {
+          ...profile,
+          ...ratingColumnsOf({ fide_name_verified, fide, mcf }),
+        },
+      ],
     ),
   );
   const paidForElsewhere = new Set(

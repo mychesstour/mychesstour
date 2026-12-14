@@ -14,6 +14,7 @@ const {
   mockUpdate,
   mockUpdateEq,
   mockRemove,
+  mockUpsert,
 } = vi.hoisted(() => {
   const mockSaveProfile = vi.fn();
   const mockOr = vi.fn();
@@ -30,11 +31,14 @@ const {
   const saveProfile = vi.fn((payload: unknown) => ({
     eq: vi.fn(() => mockSaveProfile(payload)),
   }));
+  const mockUpsert = vi.fn();
   const mockFrom = vi.fn((table: string) => ({
     select,
     update: table === "player_profiles" ? saveProfile : mockUpdate,
+    upsert: mockUpsert,
   }));
   return {
+    mockUpsert,
     mockUpdate,
     mockUpdateEq,
     mockRemove: vi.fn(),
@@ -63,7 +67,7 @@ vi.mock("@/services/supabase/server", () => ({
 vi.mock("next/headers", () => ({
   cookies: vi.fn().mockResolvedValue({ getAll: () => [], set: vi.fn() }),
 }));
-// Keep the real buildFideProfileUpdate/matchesFideName; only stub the network fetch.
+// Keep the real fideNameCheck/matchesFideName; only stub the network fetch.
 vi.mock("@/services/fide/fide", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/services/fide/fide")>();
   return { ...actual, fetchFidePlayer: mockFetchFidePlayer };
@@ -106,6 +110,7 @@ describe("PATCH /api/v1/profile — FIDE sync", () => {
     mockMaybeSingle.mockResolvedValue({ data: PLAYER_ROW, error: null });
     mockSaveProfile.mockResolvedValue({ error: null });
     mockOr.mockResolvedValue({ data: [], error: null });
+    mockUpsert.mockResolvedValue({ error: null });
   });
   afterEach(() => vi.restoreAllMocks());
 
@@ -114,14 +119,20 @@ describe("PATCH /api/v1/profile — FIDE sync", () => {
     const res = await PATCH(makeReq({ fide_id: 1503014 }));
     expect(res.status).toBe(200);
     expect(mockFetchFidePlayer).toHaveBeenCalledWith(1503014);
+    expect(mockFrom).toHaveBeenCalledWith("fide_ratings");
+    expect(mockUpsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        fide_id: 1503014,
+        standard_rating: 2823,
+        rapid_rating: 2803,
+        blitz_rating: 2860,
+        title: "GM",
+      }),
+      { onConflict: "fide_id,month" },
+    );
     const payload = mockSaveProfile.mock.calls[0][0];
     expect(payload.fide_id).toBe(1503014);
-    expect(payload).toMatchObject({
-      fide_standard_rating: 2823,
-      fide_rapid_rating: 2803,
-      fide_blitz_rating: 2860,
-    });
-    expect(payload.title).toBe("GM");
+    expect(payload).not.toHaveProperty("title");
     expect(payload.fide_name_verified).toBe(true);
     expect(payload.fide_verified_name).toBe("Carlsen, Magnus");
     expect(typeof payload.fide_rating_synced_at).toBe("string");
@@ -302,6 +313,7 @@ describe("PATCH /api/v1/profile — FIDE and MCF IDs held by another player", ()
     mockSaveProfile.mockResolvedValue({ error: null });
     mockOr.mockResolvedValue({ data: [], error: null });
     mockFetchFidePlayer.mockResolvedValue(CARLSEN);
+    mockUpsert.mockResolvedValue({ error: null });
   });
 
   it("looks for the new IDs on every other profile", async () => {

@@ -29,6 +29,7 @@ import {
   TOURNAMENTS_LIST_TAG,
   tournamentTag,
 } from "@/lib/tournaments/cache-tags";
+import { ratingColumnsOf } from "@/lib/fide/rating";
 
 // Must be a literal — Next statically analyzes this export. Mirrors ONE_DAY_SECONDS (86400).
 export const revalidate = 86400;
@@ -67,7 +68,7 @@ async function fetchStartingRank(
   const { data: registrations, error: regError } = await supabaseAdmin
     .from("registrations")
     .select(
-      "player_id, player:player_profiles!player_id(first_name, last_name, title, fide_id, fide_standard_rating, fide_rapid_rating, fide_blitz_rating, national_rating, nationality, mcf_id, gender)",
+      "player_id, player:player_profiles!player_id(first_name, last_name, fide_id, nationality, mcf_id, gender, fide_name_verified, fide:current_fide_rating(standard_rating, rapid_rating, blitz_rating, title), mcf:current_mcf_rating(rating))",
     )
     .eq("tournament_id", tournamentId)
     .eq("status", "confirmed");
@@ -80,9 +81,10 @@ async function fetchStartingRank(
     .map(({ player_id: playerId, player: profile }) => {
       if (!playerId || !profile) return null;
 
-      const standard = profile?.fide_standard_rating ?? null;
-      const rapid = profile?.fide_rapid_rating ?? null;
-      const blitz = profile?.fide_blitz_rating ?? null;
+      const ratings = ratingColumnsOf(profile);
+      const standard = ratings.fide_standard_rating;
+      const rapid = ratings.fide_rapid_rating;
+      const blitz = ratings.fide_blitz_rating;
       const fide_rating =
         formatType === "blitz"
           ? (blitz ?? rapid ?? standard)
@@ -93,10 +95,10 @@ async function fetchStartingRank(
       return {
         player_id: playerId,
         name: `${profile.first_name} ${profile.last_name}`,
-        title: profile?.title ?? null,
+        title: ratings.title,
         fide_id: profile?.fide_id ?? null,
         fide_rating,
-        national_rating: profile?.national_rating ?? null,
+        national_rating: ratings.national_rating,
         nationality: profile?.nationality ?? null,
         mcf_id: profile?.mcf_id ?? null,
         gender: profile?.gender ?? null,

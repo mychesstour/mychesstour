@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fideRatingOf } from "../rating";
+import { fideRatingOf, ratingColumnsOf } from "../rating";
 
 describe("fideRatingOf", () => {
   it("groups the three columns", () => {
@@ -21,5 +21,58 @@ describe("fideRatingOf", () => {
       }),
     ).toBeNull();
     expect(fideRatingOf(null)).toBeNull();
+  });
+});
+
+describe("ratingColumnsOf", () => {
+  const fide = {
+    standard_rating: 2100,
+    rapid_rating: 2050,
+    blitz_rating: null,
+    title: "FM" as const,
+  };
+
+  it("reads the month's FIDE ratings and title once the name is verified", () => {
+    expect(
+      ratingColumnsOf({
+        fide_name_verified: true,
+        fide,
+        mcf: { rating: 1900 },
+      }),
+    ).toEqual({
+      title: "FM",
+      fide_standard_rating: 2100,
+      fide_rapid_rating: 2050,
+      fide_blitz_rating: null,
+      national_rating: 1900,
+    });
+  });
+
+  it("hides FIDE ratings and title while the name is unverified or unchecked", () => {
+    for (const fide_name_verified of [false, null]) {
+      expect(
+        ratingColumnsOf({ fide_name_verified, fide, mcf: { rating: 1900 } }),
+      ).toEqual({
+        title: null,
+        fide_standard_rating: null,
+        fide_rapid_rating: null,
+        fide_blitz_rating: null,
+        national_rating: 1900,
+      });
+    }
+  });
+
+  it("is all null for an unrated player or no profile", () => {
+    const empty = {
+      title: null,
+      fide_standard_rating: null,
+      fide_rapid_rating: null,
+      fide_blitz_rating: null,
+      national_rating: null,
+    };
+    expect(
+      ratingColumnsOf({ fide_name_verified: true, fide: null, mcf: null }),
+    ).toEqual(empty);
+    expect(ratingColumnsOf(null)).toEqual(empty);
   });
 });

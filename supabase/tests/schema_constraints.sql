@@ -14,8 +14,8 @@
 --   C6  a draft saves with no dates, venue or capacity and can't publish that
 --       way; the deadline and publish time are checked at the venue's midnight
 --       (#988)
---   C7  the remaining two-way, x_by => x_at, value and jsonb-type CHECKs, and
---       national_rating is a smallint (#992)
+--   C7  the remaining two-way, x_by => x_at, value and jsonb-type CHECKs
+--       (#992); ratings are checked in rating_history.sql (#1005)
 --
 -- HOW TO RUN: paste into the Supabase SQL editor (service role) AFTER applying
 -- the current migrations. Runs inside a transaction that ROLLBACKs and keeps
@@ -267,14 +267,8 @@ BEGIN
     format('UPDATE player_profiles SET oku_status = ''pending'', oku_document_path = ''users/%s/oku/a.pdf'' WHERE user_id = %L', v_user, v_player));
   PERFORM pg_temp.expect_check('C7 OKU reviewer without time', 'chk_oku_reviewed_by',
     format('UPDATE player_profiles SET oku_reviewed_by = %L WHERE user_id = %L', v_user, v_player));
-  PERFORM pg_temp.expect_check('C7 zero rating', 'chk_player_ratings_positive',
-    format('UPDATE player_profiles SET national_rating = 0 WHERE user_id = %L', v_player));
   PERFORM pg_temp.expect_check('C7 zero FIDE ID', 'chk_player_ids_positive',
     format('UPDATE player_profiles SET fide_id = 0 WHERE user_id = %L', v_player));
-  IF (SELECT atttypid::regtype::text FROM pg_attribute
-       WHERE attrelid = 'player_profiles'::regclass AND attname = 'national_rating') <> 'smallint' THEN
-    RAISE EXCEPTION 'C7 FAIL: national_rating is not a smallint';
-  END IF;
 
   INSERT INTO organizations (name, entity_type) VALUES ('SC PENDING ORG', 'individual') RETURNING id INTO v_org2;
   PERFORM pg_temp.expect_check('C7 org reviewer without time', 'chk_organization_reviewed_by',
