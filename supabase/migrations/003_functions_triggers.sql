@@ -3231,8 +3231,8 @@ CREATE TRIGGER enforce_helper_guardian_exclusive
 -- All called by the API with the service role. Errors are RAISEd with a CODE:
 -- prefix, which the routes map to responses.
 --
--- create_helper_invitation: the player invites. Only a live self-managed
--- account with a login that isn't under 18 can (HELPER_INVITE_NOT_ALLOWED);
+-- create_helper_invitation: the player invites. Only a player with a live
+-- account of their own who isn't under 18 can (HELPER_INVITE_NOT_ALLOWED);
 -- not to their own mailbox (HELPER_SELF); not to someone already helping them
 -- (HELPER_ALREADY_ACTIVE). Inviting the same address again replaces the token
 -- and restarts the 72 hours. A player who acts for others can't appoint a
@@ -3345,8 +3345,8 @@ $function$;
 -- ACCEPT HELPER INVITATION
 -- =============================================
 -- The helper accepts with the emailed token. They must be signed in as the
--- invited mailbox (INVITATION_WRONG_ACCOUNT) and be a live self-managed adult
--- with a login (HELPER_NOT_ELIGIBLE). Inserts the guardianship, or reactivates
+-- invited mailbox (INVITATION_WRONG_ACCOUNT) and be an adult with a live
+-- account (HELPER_NOT_ELIGIBLE). Inserts the guardianship, or reactivates
 -- an earlier revoked or claimed row for the same pair. The helper accepts the
 -- Terms version the server passes in. The cap of 10 active guardianships per
 -- helper still applies. A second accept is refused (INVITATION_CLOSED).
