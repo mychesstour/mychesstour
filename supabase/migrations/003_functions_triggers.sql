@@ -214,6 +214,7 @@ LANGUAGE plpgsql
 SET search_path = public
 AS $$
 BEGIN
+  NEW.email := lower(NEW.email);
   NEW.email_canonical := canonical_email(NEW.email);
   RETURN NEW;
 END;
@@ -2296,7 +2297,7 @@ $$;
 -- REVIEW TOURNAMENT CANCELLATION
 -- Platform admin approves/rejects an organizer's request to cancel a published
 -- tournament. Approve → the request is marked 'approved', the tournament is
--- flipped to 'cancelled', AND a pending refund row is created for every confirmed
+-- flipped to 'cancelled', AND a refund row is queued for every confirmed
 -- (paid) registration — all atomically, so the refund to-do list is durable the
 -- instant the cancellation commits. Reject → the request is marked 'rejected'
 -- with a reason and the tournament stays published. The refund rows are only
@@ -2345,7 +2346,8 @@ BEGIN
   -- confirmed player gets their full GROSS back from the Collect balance, but the
   -- organizer's NET has left through CHIP Send, and there is no automated
   -- claw-back. So approval is refused, with the shortfall, until ops have
-  -- recovered it (a payment_type='adjustment' row). A payout still being sent
+  -- recovered it: record_payout_adjustment books what the organizer paid back,
+  -- and the platform holds that again (#991). A payout still being sent
   -- may complete at any moment, so it blocks too. Locking the tournament
   -- serializes this with queue_payout, request_early_payout and
   -- claim_payout_send, which marks a payout 'processing' before CHIP is called.
@@ -2360,7 +2362,8 @@ BEGIN
 
     IF v_paid_out > 0 THEN
       -- Shortfall = refunds this approval would queue - what the platform still
-      -- holds for the tournament (gross collected, net of refunds and payouts).
+      -- holds for the tournament (gross collected, net of refunds and payouts,
+      -- plus what the organizer paid back).
       SELECT COALESCE(SUM(p.gross_amount_cents), 0) INTO v_refunds_due
         FROM registrations r
         JOIN payments p ON p.id = r.current_payment_id
@@ -2368,13 +2371,16 @@ BEGIN
           AND r.status = 'confirmed'
           AND p.type = 'registration'
           AND p.status = 'paid';
-      SELECT COALESCE(SUM(s.net_collected_cents), 0) - v_paid_out INTO v_held
+      SELECT COALESCE(SUM(s.net_collected_cents + s.total_adjustment_cents), 0) - v_paid_out
+        INTO v_held
         FROM tournament_payout_summary s
         WHERE s.tournament_id = v_request.tournament_id;
 
-      RAISE EXCEPTION 'CANCELLATION_BLOCKED_BY_PAYOUT: % cents paid out, % cents short of the refunds',
-        v_paid_out, GREATEST(v_refunds_due - v_held, 0)
-        USING ERRCODE = 'P0001';
+      IF v_refunds_due > v_held THEN
+        RAISE EXCEPTION 'CANCELLATION_BLOCKED_BY_PAYOUT: % cents paid out, % cents short of the refunds',
+          v_paid_out, v_refunds_due - v_held
+          USING ERRCODE = 'P0001';
+      END IF;
     END IF;
 
     IF EXISTS (
@@ -2404,19 +2410,19 @@ BEGIN
     -- gross the player actually paid, sourced from their current (paid)
     -- registration payment. pending_payment/failed/cancelled players never paid,
     -- and forfeited players explicitly get no refund — so they're excluded.
-    -- ON CONFLICT makes this idempotent against uniq_active_refund_per_registration
-    -- (002_indexes.sql): a live refund already exists → leave it untouched.
+    -- ON CONFLICT makes this idempotent against uniq_refund_per_registration:
+    -- a refund already exists → leave it untouched.
     INSERT INTO refunds (
-      registration_id, refund_amount_cents, reason, status, requested_by, requested_at
+      registration_id, refund_amount_cents, reason, requested_by, requested_at
     )
-    SELECT r.id, p.gross_amount_cents, 'tournament_cancelled', 'pending', p_reviewer_id, v_reviewed_at
+    SELECT r.id, p.gross_amount_cents, 'tournament_cancelled', p_reviewer_id, v_reviewed_at
     FROM registrations r
     JOIN payments p ON p.id = r.current_payment_id
     WHERE r.tournament_id = v_request.tournament_id
       AND r.status = 'confirmed'
       AND p.type = 'registration'
       AND p.status = 'paid'
-    ON CONFLICT (registration_id) WHERE (status <> 'rejected') DO NOTHING;
+    ON CONFLICT (registration_id) DO NOTHING;
   END IF;
 
   RETURN jsonb_build_object(

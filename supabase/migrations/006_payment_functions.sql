@@ -744,7 +744,6 @@ AS $$
   JOIN checkout_attempts a ON a.id = p.checkout_attempt_id
    AND a.chip_purchase_id IS NOT NULL
   WHERE (t.status = 'cancelled' OR rf.reason = 'tournament_rescheduled')
-    AND rf.status = 'pending'
     AND rf.processed_at IS NULL
     AND rf.chip_refund_id IS NULL
     AND rf.last_fired_at IS NULL
@@ -755,8 +754,8 @@ $$;
 
 -- =============================================
 -- REFUND FIRE DUE (#497)
--- Whether a pending refund may be sent to CHIP again. `pending` is overloaded: a
--- refund that was fired a moment ago and is waiting on its payment.refunded
+-- Whether an unsettled refund may be sent to CHIP again. Unsettled is
+-- overloaded: a refund that was fired a moment ago and is waiting on its payment.refunded
 -- webhook looks exactly like one that is stuck. So a refund is due only when:
 --   * it was never fired (the refund sweep hasn't reached it), or
 --   * it was fired at least p_min_age ago and nothing has settled it since.
@@ -832,13 +831,8 @@ BEGIN
   END IF;
 
   IF v_refund.processed_at IS NOT NULL
-     OR v_refund.chip_refund_id IS NOT NULL
-     OR v_refund.status = 'approved' THEN
+     OR v_refund.chip_refund_id IS NOT NULL THEN
     RETURN jsonb_build_object('claimed', false, 'reason', 'settled');
-  END IF;
-
-  IF v_refund.status = 'rejected' THEN
-    RETURN jsonb_build_object('claimed', false, 'reason', 'rejected');
   END IF;
 
   IF NOT refund_fire_due(v_refund.last_fired_at, p_min_age) THEN
@@ -927,8 +921,7 @@ AS $$
   LEFT JOIN checkout_attempts a ON a.id = p.checkout_attempt_id
   LEFT JOIN payments cp ON cp.id = r.current_payment_id
   LEFT JOIN users u     ON u.id = cp.user_id
-  WHERE rf.status = 'pending'
-    AND rf.processed_at IS NULL
+  WHERE rf.processed_at IS NULL
     AND rf.chip_refund_id IS NULL
     AND refund_fire_due(rf.last_fired_at, p_min_age)
     AND (rf.last_fired_at IS NOT NULL OR rf.requested_at <= now() - p_min_age)
@@ -1019,17 +1012,15 @@ BEGIN
     RETURNING id INTO v_payment;
 
     UPDATE refunds
-      SET status         = 'approved',
-          chip_refund_id = p_chip_refund_id,
+      SET chip_refund_id = p_chip_refund_id,
           payment_id     = v_payment,
-          reviewed_at    = COALESCE(reviewed_at, now()),
           processed_at   = now()
       WHERE id = p_refund_id;
 
     v_settled := true;
   ELSE
     -- Failure: record the CHIP refund id for traceability but leave the refund
-    -- pending/unprocessed so a retry can re-fire it.
+    -- unprocessed so a retry can re-fire it.
     UPDATE refunds
       SET chip_refund_id = COALESCE(p_chip_refund_id, chip_refund_id),
           failed_at      = COALESCE(failed_at, now())
@@ -1377,7 +1368,6 @@ AS $$
       SELECT 1 FROM refunds rf
       JOIN registrations r ON r.id = rf.registration_id
       WHERE r.tournament_id = p_tournament_id
-        AND rf.status <> 'rejected'
         AND rf.processed_at IS NULL
     )
       THEN 'refund_pending'
@@ -1557,7 +1547,6 @@ AS $$
         SELECT SUM(rf.refund_amount_cents) FROM refunds rf
         JOIN registrations r ON r.id = rf.registration_id
         WHERE r.tournament_id = p_tournament_id
-          AND rf.status <> 'rejected'
           AND rf.processed_at IS NULL
       ), 0)::bigint AS live_refunds,
       -- Mirrors EARLY_PAYOUT_MAX_PCT in src/services/payouts/constants.ts.
@@ -4363,7 +4352,7 @@ BEGIN
       AND p.type = 'registration'
       AND p.status = 'paid'
       AND NOT EXISTS (
-        SELECT 1 FROM refunds rf WHERE rf.registration_id = p.registration_id AND rf.status <> 'rejected'
+        SELECT 1 FROM refunds rf WHERE rf.registration_id = p.registration_id
       )
   )
   SELECT COALESCE(SUM(l.gross_amount_cents), 0),
@@ -4389,8 +4378,8 @@ BEGIN
   END IF;
 
   FOREACH v_registration IN ARRAY v_targets LOOP
-    INSERT INTO refunds (registration_id, refund_amount_cents, reason, status, requested_by, requested_at)
-    SELECT r.id, p.gross_amount_cents, 'chip_dashboard', 'pending', NULL, now()
+    INSERT INTO refunds (registration_id, refund_amount_cents, reason, requested_by, requested_at)
+    SELECT r.id, p.gross_amount_cents, 'chip_dashboard', NULL, now()
     FROM registrations r
     JOIN payments p ON p.id = r.current_payment_id
     WHERE r.id = v_registration
@@ -4507,7 +4496,7 @@ BEGIN
         AND p.status = 'paid'
         AND NOT EXISTS (
           SELECT 1 FROM refunds rf
-          WHERE rf.registration_id = p.registration_id AND rf.status <> 'rejected'
+          WHERE rf.registration_id = p.registration_id
         )
         AND NOT EXISTS (
           SELECT 1 FROM payments c
@@ -4748,6 +4737,77 @@ AS $$
   LEFT JOIN users payer ON payer.id = a.payer_user_id
   WHERE p_tournament_id IS NULL OR cb.tournament_id = p_tournament_id
   ORDER BY cb.status = 'open' DESC, cb.opened_at DESC, cb.id;
+$$;
+
+-- =============================================
+-- RECORD A PAYOUT ADJUSTMENT (#991)
+-- Books money an organizer paid back as a paid 'adjustment' ledger row on the
+-- tournament, against its organizing organization. Server-only: the admin API
+-- passes the signed-in admin as p_admin_id, who is the audit log's actor.
+-- Errors:
+--   ADJUSTMENT_FORBIDDEN (42501)          p_admin_id lacks platform.manage
+--   ADJUSTMENT_AMOUNT_INVALID (22023)     not a positive amount
+--   ADJUSTMENT_REFERENCE_REQUIRED (22023) blank reference
+--   P0002                                 no such tournament
+-- Locking the tournament serializes it with review_tournament_cancellation,
+-- which reads the adjustment total.
+-- =============================================
+CREATE OR REPLACE FUNCTION record_payout_adjustment(
+  p_tournament_id uuid,
+  p_amount_cents  integer,
+  p_reference     text,
+  p_admin_id      uuid
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_org     uuid;
+  v_payment uuid;
+BEGIN
+  IF p_admin_id IS NULL OR NOT has_global_permission_for_user(p_admin_id, 'platform.manage') THEN
+    RAISE EXCEPTION 'ADJUSTMENT_FORBIDDEN: only a platform admin can record a payout adjustment'
+      USING ERRCODE = '42501';
+  END IF;
+  IF p_amount_cents IS NULL OR p_amount_cents <= 0 THEN
+    RAISE EXCEPTION 'ADJUSTMENT_AMOUNT_INVALID: the amount must be positive, got %', p_amount_cents
+      USING ERRCODE = '22023';
+  END IF;
+  IF p_reference IS NULL OR btrim(p_reference) = '' THEN
+    RAISE EXCEPTION 'ADJUSTMENT_REFERENCE_REQUIRED: give the bank or transfer reference'
+      USING ERRCODE = '22023';
+  END IF;
+
+  SELECT organization_id INTO v_org FROM tournaments WHERE id = p_tournament_id FOR UPDATE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'tournament % not found', p_tournament_id USING ERRCODE = 'P0002';
+  END IF;
+
+  PERFORM set_config('app.audit_actor', p_admin_id::text, true);
+  PERFORM set_config('app.audit_context', 'record_payout_adjustment', true);
+
+  INSERT INTO payments (
+    type, tournament_id, organization_id,
+    gross_amount_cents, platform_fee_cents, net_amount_cents,
+    payment_method, status, paid_at, manual_reference
+  ) VALUES (
+    'adjustment', p_tournament_id, v_org,
+    p_amount_cents, 0, p_amount_cents,
+    'manual', 'paid', now(), btrim(p_reference)
+  )
+  RETURNING id INTO v_payment;
+
+  PERFORM set_config('app.audit_actor', '', true);
+  PERFORM set_config('app.audit_context', '', true);
+
+  RETURN jsonb_build_object(
+    'payment_id',    v_payment,
+    'tournament_id', p_tournament_id,
+    'amount_cents',  p_amount_cents
+  );
+END;
 $$;
 
 
@@ -5072,16 +5132,16 @@ BEGIN
     END IF;
 
     INSERT INTO refunds (
-      registration_id, refund_amount_cents, reason, status, requested_by, requested_at
+      registration_id, refund_amount_cents, reason, requested_by, requested_at
     )
-    VALUES (p_registration_id, v_amount, 'tournament_rescheduled', 'pending', p_actor_id, v_now)
-    ON CONFLICT (registration_id) WHERE (status <> 'rejected') DO NOTHING
+    VALUES (p_registration_id, v_amount, 'tournament_rescheduled', p_actor_id, v_now)
+    ON CONFLICT (registration_id) DO NOTHING
     RETURNING id INTO v_refund_id;
 
     IF v_refund_id IS NULL THEN
       SELECT id INTO v_refund_id
         FROM refunds
-        WHERE registration_id = p_registration_id AND status <> 'rejected';
+        WHERE registration_id = p_registration_id;
     END IF;
 
     UPDATE registrations
@@ -5187,6 +5247,7 @@ REVOKE EXECUTE ON FUNCTION record_chargeback FROM PUBLIC, anon, authenticated;
 REVOKE EXECUTE ON FUNCTION record_chargeback_reversal FROM PUBLIC, anon, authenticated;
 REVOKE EXECUTE ON FUNCTION close_chargeback FROM PUBLIC, anon, authenticated;
 REVOKE EXECUTE ON FUNCTION list_chargebacks FROM PUBLIC, anon, authenticated;
+REVOKE EXECUTE ON FUNCTION record_payout_adjustment FROM PUBLIC, anon, authenticated;
 REVOKE EXECUTE ON FUNCTION review_tournament_reschedule FROM PUBLIC, anon, authenticated;
 REVOKE EXECUTE ON FUNCTION choose_reschedule_option FROM PUBLIC, anon, authenticated;
 
@@ -5253,6 +5314,7 @@ GRANT EXECUTE ON FUNCTION record_chargeback TO service_role;
 GRANT EXECUTE ON FUNCTION record_chargeback_reversal TO service_role;
 GRANT EXECUTE ON FUNCTION close_chargeback TO service_role;
 GRANT EXECUTE ON FUNCTION list_chargebacks TO service_role;
+GRANT EXECUTE ON FUNCTION record_payout_adjustment TO service_role;
 GRANT EXECUTE ON FUNCTION review_tournament_reschedule TO service_role;
 GRANT EXECUTE ON FUNCTION choose_reschedule_option TO service_role;
 

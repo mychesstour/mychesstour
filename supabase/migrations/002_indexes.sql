@@ -171,11 +171,15 @@ CREATE UNIQUE INDEX uniq_paid_refund_per_registration ON payments (registration_
   WHERE type = 'refund' AND status = 'paid';
 
 -- Refunds
--- At most one live (non-rejected) refund per registration. Refund creation on
--- tournament cancellation (review_tournament_cancellation) relies on ON CONFLICT
--- against this index to stay idempotent; a rejected refund may be re-created.
-CREATE UNIQUE INDEX uniq_active_refund_per_registration ON refunds (registration_id)
-  WHERE status <> 'rejected';
+-- A registration is refunded at most once (#989). Refund creation
+-- (review_tournament_cancellation, choose_reschedule_option) relies on
+-- ON CONFLICT against this index to stay idempotent. A unique index rather than
+-- a UNIQUE constraint, so PostgREST keeps embedding refunds under a
+-- registration as an array.
+CREATE UNIQUE INDEX uniq_refund_per_registration ON refunds (registration_id);
+-- For the webhook correlation and the already-recorded check. Not unique: see
+-- uniq_paid_refund_per_registration above.
+CREATE INDEX idx_refunds_chip_refund_id ON refunds (chip_refund_id) WHERE chip_refund_id IS NOT NULL;
 
 -- Payouts
 CREATE UNIQUE INDEX uniq_payouts_chip_send_instruction
@@ -184,7 +188,7 @@ CREATE UNIQUE INDEX uniq_payouts_chip_send_instruction
 -- MAX 2 EARLY REQUESTS PER TOURNAMENT. A partial unique index can't express
 -- "at most 2", so the cap is carried by request_seq (1|2, CHECKed on the table)
 -- which request_early_payout assigns under a tournament-row lock; this index is
--- the last line of defence, exactly like uniq_active_refund_per_registration.
+-- the last line of defence, exactly like uniq_refund_per_registration.
 --
 -- Only a request that is awaiting review, in flight or paid holds its slot. A
 -- rejected one never moved money, and a failed one moved none either, so both
@@ -210,7 +214,7 @@ CREATE UNIQUE INDEX uniq_automatic_payout_per_tournament
 
 CREATE INDEX idx_payouts_org_status       ON payouts (organization_id, status, created_at);
 CREATE INDEX idx_payouts_recipient_status ON payouts (recipient_organization_id, status, created_at);
-CREATE INDEX idx_payouts_pending_review   ON payouts (requested_at) WHERE approval = 'pending';
+CREATE INDEX idx_payouts_pending_review   ON payouts (created_at) WHERE approval = 'pending';
 CREATE INDEX idx_payouts_in_flight        ON payouts (status, updated_at) WHERE status = 'processing';
 
 -- Prize fundings
@@ -245,9 +249,9 @@ CREATE UNIQUE INDEX uniq_prize_awards_chip_send_instruction
 CREATE UNIQUE INDEX uniq_live_prize_award
   ON prize_awards (tournament_id, category, COALESCE(place, ''), user_id)
   WHERE approval <> 'rejected' AND status <> 'failed';
-CREATE INDEX idx_prize_awards_tournament     ON prize_awards (tournament_id, entered_at);
+CREATE INDEX idx_prize_awards_tournament     ON prize_awards (tournament_id, created_at);
 CREATE INDEX idx_prize_awards_user           ON prize_awards (user_id);
-CREATE INDEX idx_prize_awards_pending_review ON prize_awards (entered_at) WHERE approval = 'pending';
+CREATE INDEX idx_prize_awards_pending_review ON prize_awards (created_at) WHERE approval = 'pending';
 CREATE INDEX idx_prize_awards_in_flight      ON prize_awards (status, updated_at) WHERE status = 'processing';
 
 -- Tournament winners (#831). A tie puts DIFFERENT players on one prize, which
