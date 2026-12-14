@@ -266,7 +266,7 @@ export default function PrivacyMs({ variant }: LegalContentProps) {
                 </td>
               </tr>
               <tr>
-                <td>Laporan dan rakaman ralat (Sentry)</td>
+                <td>Laporan ralat, rakaman dan data masa (Sentry)</td>
                 <td>30 hari, kemudian dipadamkan secara automatik</td>
               </tr>
               <tr>
@@ -402,10 +402,14 @@ export default function PrivacyMs({ variant }: LegalContentProps) {
             juga mengandungi rakaman apa yang berlaku di halaman tersebut
             sejurus sebelumnya: tempat anda klik dan halaman yang anda lawati.
             Semua teks di halaman dan semua yang anda taip disembunyikan dalam
-            rakaman, dan gambar serta video tidak dirakam. Pelayan Sentry
-            terletak di Amerika Syarikat, jadi laporan ini diproses di luar
+            rakaman, dan gambar serta video tidak dirakam. Bagi sebahagian
+            halaman yang anda buka dan permintaan yang dibuatnya, Sentry juga
+            menerima data masa: berapa lama setiap langkah mengambil masa dan
+            halaman atau perkhidmatan yang terlibat, dengan kod log masuk dan
+            butiran peribadi lain dibuang daripada alamatnya. Pelayan Sentry
+            terletak di Amerika Syarikat, jadi data ini diproses di luar
             Malaysia. Kami tidak menghantar alamat IP atau kuki anda, dan
-            laporan serta rakaman dipadamkan selepas 30 hari.
+            laporan, rakaman serta data masa dipadamkan selepas 30 hari.
           </li>
           <li>
             <strong>PostHog (posthog.com)</strong> — perkhidmatan analitik
