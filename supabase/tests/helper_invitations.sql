@@ -55,23 +55,14 @@ DECLARE
   v_row           record;
 BEGIN
   -- ---- fixtures ------------------------------------------------------------
-  INSERT INTO users (auth_user_id, email, first_name, last_name)
-    VALUES (v_player_auth, 'blind.player@gmail.com', 'Bea', 'Player')
-    RETURNING id INTO v_player;
-  INSERT INTO users (auth_user_id, email, first_name, last_name)
-    VALUES (v_helper_auth, 'helper.one@gmail.com', 'Hal', 'Helper')
-    RETURNING id INTO v_helper;
-  INSERT INTO users (auth_user_id, email, first_name, last_name)
-    VALUES (v_other_auth, 'helper-other@test.local', 'Otto', 'Other')
-    RETURNING id INTO v_other;
-  INSERT INTO users (auth_user_id, email, first_name, last_name)
-    VALUES (v_minor_auth, 'helper-minor@test.local', 'Mo', 'Minor')
-    RETURNING id INTO v_minor;
-  INSERT INTO users (email, first_name, last_name, account_type)
-    VALUES (NULL, 'Mia', 'Managed', 'managed')
-    RETURNING id INTO v_managed;
-  INSERT INTO player_profiles (user_id) VALUES (v_player), (v_helper), (v_other), (v_managed);
-  INSERT INTO player_profiles (user_id, date_of_birth) VALUES (v_minor, v_minor_dob);
+  v_player := test.account('blind.player@gmail.com', 'Bea', 'Player', v_player_auth);
+  v_helper := test.account('helper.one@gmail.com', 'Hal', 'Helper', v_helper_auth);
+  v_other := test.account('helper-other@test.local', 'Otto', 'Other', v_other_auth);
+  v_minor := test.account('helper-minor@test.local', 'Mo', 'Minor', v_minor_auth);
+  v_managed := test.dependent('Mia', 'Managed');
+  UPDATE player_profiles SET
+      date_of_birth = v_minor_dob
+    WHERE id = test.pid(v_minor);
 
   -- ===== H1 ===============================================================
   v_res := create_helper_invitation(v_player, '  HelperOne+carer@Gmail.com ', 'carer', repeat('a', 64));
@@ -210,14 +201,14 @@ BEGIN
   v_res := accept_helper_invitation(repeat('b', 64), v_helper, '2026-11-24');
   v_guardianship := (v_res->>'guardianship_id')::uuid;
   SELECT * INTO v_row FROM guardianships WHERE id = v_guardianship;
-  IF v_row.guardian_user_id <> v_helper OR v_row.dependent_user_id <> v_player
+  IF v_row.guardian_user_id <> v_helper OR v_row.dependent_player_id <> test.pid(v_player)
      OR v_row.status <> 'active' OR v_row.basis <> 'authorised'
      OR v_row.authorisation_method <> 'player_invite' OR v_row.relationship <> 'coach'
      OR v_row.terms_version <> '2026-11-24' THEN
     RAISE EXCEPTION 'H3 FAIL: guardianship is %', row_to_json(v_row);
   END IF;
-  IF NOT EXISTS (SELECT 1 FROM users WHERE id = v_player AND account_type = 'self'
-                 AND auth_user_id = v_player_auth) THEN
+  IF NOT EXISTS (SELECT 1 FROM users WHERE id = v_player AND deleted_at IS NULL)
+     OR (SELECT user_id FROM player_profiles WHERE id = test.pid(v_player)) IS DISTINCT FROM v_player THEN
     RAISE EXCEPTION 'H3 FAIL: the player''s account changed';
   END IF;
   SELECT * INTO v_row FROM helper_invitations WHERE id = v_inv;

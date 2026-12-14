@@ -76,10 +76,10 @@ BEGIN
     RAISE EXCEPTION 'SETUP FAIL: organization roles missing — apply supabase/migrations/007_rbac.sql first';
   END IF;
 
-  INSERT INTO users (email, first_name, last_name) VALUES ('inv-owner@test.local', 'O', 'T')    RETURNING id INTO v_owner;
-  INSERT INTO users (email, first_name, last_name) VALUES ('inv-member@test.local', 'M', 'T')   RETURNING id INTO v_member;
-  INSERT INTO users (email, first_name, last_name) VALUES ('inv-invitee@test.local', 'I', 'T')  RETURNING id INTO v_invitee;
-  INSERT INTO users (email, first_name, last_name) VALUES ('inv-stranger@test.local', 'S', 'T') RETURNING id INTO v_stranger;
+  v_owner := test.account('inv-owner@test.local', 'O', 'T');
+  v_member := test.account('inv-member@test.local', 'M', 'T');
+  v_invitee := test.account('inv-invitee@test.local', 'I', 'T');
+  v_stranger := test.account('inv-stranger@test.local', 'S', 'T');
 
   INSERT INTO organizations (name, entity_type, agreement_version, agreement_accepted_at, approval_status, registration_number, reviewed_at)
     VALUES ('INV ORG', 'society', current_organizer_agreement_version(), now(), 'approved', 'TEST-REG-1', now())
@@ -343,8 +343,7 @@ BEGIN
   -- ---- I17: the audit trail (#470) -------------------------------------------
   -- The server calls these functions with the service role and names the actor
   -- and context in the x-audit-* headers; PostgREST exposes them as settings.
-  INSERT INTO users (email, first_name, last_name) VALUES ('inv-joiner@test.local', 'J', 'T')
-    RETURNING id INTO v_joiner;
+  v_joiner := test.account('inv-joiner@test.local', 'J', 'T');
   PERFORM set_config('request.jwt.claims', '{"role":"service_role"}', true);
 
   -- Create, then re-send with a new role and token, then revoke.

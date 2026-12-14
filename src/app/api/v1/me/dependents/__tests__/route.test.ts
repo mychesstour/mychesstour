@@ -17,9 +17,14 @@ const {
   const mockUpsert = vi.fn();
   const mockOr = vi.fn();
   const mockUpdateEq = vi.fn();
-  const mockUpdate = vi.fn(() => ({
-    eq: vi.fn(() => ({ eq: mockUpdateEq })),
-  }));
+  const mockUpdate = vi.fn();
+  const update = vi.fn((payload: Record<string, unknown>) => {
+    if ("contact_email" in payload) {
+      mockUpdate(payload);
+      return { eq: vi.fn(() => ({ is: mockUpdateEq })) };
+    }
+    return { eq: vi.fn(() => mockUpsert(payload)) };
+  });
   return {
     mockRpc: vi.fn(),
     mockUpsert,
@@ -27,8 +32,7 @@ const {
     mockUpdateEq,
     mockUpdate,
     mockFrom: vi.fn(() => ({
-      upsert: mockUpsert,
-      update: mockUpdate,
+      update,
       select: vi.fn(() => ({ neq: vi.fn(() => ({ or: mockOr })) })),
     })),
     mockGetClaims: vi.fn(),
@@ -85,7 +89,7 @@ function view(overrides: Partial<DependentView> = {}): DependentView {
     guardianship_id: "dddddddd-0000-0000-0000-000000000001",
     first_name: "Kai",
     last_name: "Child",
-    account_type: "managed",
+    has_account: false,
     contact_email: null,
     relationship: "parent",
     basis: "minor",
@@ -461,10 +465,10 @@ describe("PATCH /api/v1/me/dependents/[id]", () => {
     const res = await patch({ nationality: " my ", gender: "male" });
     expect(res.status).toBe(200);
     expect(mockFrom).toHaveBeenCalledWith("player_profiles");
-    expect(mockUpsert).toHaveBeenCalledWith(
-      { user_id: CHILD_ID, nationality: "MY", gender: "male" },
-      { onConflict: "user_id" },
-    );
+    expect(mockUpsert).toHaveBeenCalledWith({
+      nationality: "MY",
+      gender: "male",
+    });
   });
 
   it("applies the set-once rules from the profile route", async () => {
@@ -516,7 +520,6 @@ describe("PATCH /api/v1/me/dependents/[id]", () => {
     expect(res.status).toBe(200);
     expect(mockFetchFidePlayer).toHaveBeenCalledWith(123);
     expect(mockUpsert.mock.calls[0][0]).toMatchObject({
-      user_id: CHILD_ID,
       fide_id: 123,
       fide_name_verified: true,
     });
@@ -584,7 +587,7 @@ describe("PATCH /api/v1/me/dependents/[id]", () => {
 
     mockGetDependent.mockResolvedValue({
       ok: true,
-      data: { ...ADULT, account_type: "self" },
+      data: { ...ADULT, has_account: true },
     });
     const selfAccount = await patch(
       { contact_email: "a@example.com" },
@@ -597,7 +600,7 @@ describe("PATCH /api/v1/me/dependents/[id]", () => {
   it("refuses an under-18 date of birth on a dependent with their own account", async () => {
     mockGetDependent.mockResolvedValue({
       ok: true,
-      data: { ...ADULT, account_type: "self", date_of_birth: null },
+      data: { ...ADULT, has_account: true, date_of_birth: null },
     });
     const res = await patch({ date_of_birth: "2010-01-01" }, ADULT_ID);
     expect(res.status).toBe(422);
@@ -625,7 +628,7 @@ describe("DELETE /api/v1/me/dependents/[id]", () => {
     expect(res.status).toBe(200);
     expect(mockRpc).toHaveBeenCalledWith("revoke_dependent", {
       p_guardian_user_id: GUARDIAN,
-      p_dependent_user_id: CHILD_ID,
+      p_dependent_player_id: CHILD_ID,
     });
     expect((await res.json()).data).toEqual({
       id: CHILD_ID,

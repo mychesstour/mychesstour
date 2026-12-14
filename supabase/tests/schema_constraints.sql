@@ -59,9 +59,8 @@ DECLARE
   v_org2   uuid;
   v_res    jsonb;
 BEGIN
-  INSERT INTO users (email, first_name, last_name) VALUES ('sc-owner@test.local', 'O', 'T') RETURNING id INTO v_user;
-  INSERT INTO users (email, first_name, last_name) VALUES ('sc-player@test.local', 'P', 'T') RETURNING id INTO v_player;
-  INSERT INTO player_profiles (user_id) VALUES (v_player);
+  v_user := test.account('sc-owner@test.local', 'O', 'T');
+  v_player := test.account('sc-player@test.local', 'P', 'T');
   INSERT INTO organizations (name, entity_type, registration_number, phone, approval_status, reviewed_at,
                              agreement_version, agreement_accepted_at)
     VALUES ('SC ORG', 'company', '202401000001', '+60123456789', 'approved', now(),
@@ -102,11 +101,11 @@ BEGIN
   PERFORM pg_temp.expect_check('C1 capacity', 'chk_tournament_max_participants',
     format('UPDATE tournaments SET max_participants = 0 WHERE id = %L', v_draft));
   PERFORM pg_temp.expect_check('C1 OKU document', 'chk_oku_document_path',
-    format('UPDATE player_profiles SET oku_status = ''pending'' WHERE user_id = %L', v_player));
+    format('UPDATE player_profiles SET oku_status = ''pending'' WHERE id = %L', test.pid(v_player)));
   PERFORM pg_temp.expect_check('C1 OKU review', 'chk_oku_reviewed_at',
-    format('UPDATE player_profiles SET oku_status = ''verified'', oku_document_path = ''users/%s/oku/a.pdf'' WHERE user_id = %L', v_player, v_player));
+    format('UPDATE player_profiles SET oku_status = ''verified'', oku_document_path = ''players/%s/oku/a.pdf'' WHERE id = %L', test.pid(v_player), test.pid(v_player)));
 
-  v_res := create_registration_with_payment(v_player, v_t, 'standard', 4000);
+  v_res := create_registration_with_payment(test.pid(v_player), v_t, 'standard', 4000);
   v_reg := (v_res ->> 'registration_id')::uuid;
   v_pay := (v_res ->> 'payment_id')::uuid;
   PERFORM pg_temp.expect_check('C1 paid without paid_at', 'chk_payment_paid_at',
@@ -146,7 +145,7 @@ BEGIN
     RAISE EXCEPTION 'C3 FAIL: a code column has the wrong type';
   END IF;
   BEGIN
-    PERFORM create_registration_with_payment(v_user, v_t, 'junior', 4000);
+    PERFORM create_registration_with_payment(test.pid(v_user), v_t, 'junior', 4000);
     RAISE EXCEPTION 'C3 FAIL: an unknown fee tier was stored';
   EXCEPTION WHEN raise_exception THEN
     IF SQLERRM NOT LIKE 'INVALID_CART: junior is not a fee tier%' THEN RAISE; END IF;
@@ -176,8 +175,9 @@ BEGIN
     format('UPDATE payouts SET status = ''failed'', processed_at = now() WHERE id = %L', v_payout));
   PERFORM pg_temp.expect_check('C5 processed while pending', 'chk_payout_processed_at',
     format('UPDATE payouts SET processed_at = now() WHERE id = %L', v_payout));
-  INSERT INTO prize_awards (tournament_id, organization_id, user_id, category, place, amount_cents)
-    VALUES (v_t, v_org, v_player, 'open', '1', 1000) RETURNING id INTO v_award;
+  INSERT INTO prize_awards (tournament_id, organization_id, player_id, category, place, amount_cents)
+    VALUES (v_t, v_org, test.pid(v_player), 'open', '1', 1000)
+    RETURNING id INTO v_award;
   UPDATE prize_awards SET approval = 'rejected', withdrawn_at = now() WHERE id = v_award;
   PERFORM pg_temp.expect_check('C5 rejected without reason', 'chk_prize_award_rejection_reason',
     format('UPDATE prize_awards SET withdrawn_at = NULL, reviewed_at = now() WHERE id = %L', v_award));
@@ -242,7 +242,7 @@ BEGIN
   PERFORM pg_temp.expect_check('C7 award settled while unpaid', 'chk_prize_award_settled_amount',
     format('UPDATE prize_awards SET settled_amount_cents = 1000 WHERE id = %L', v_award));
   PERFORM pg_temp.expect_check('C7 award payee without reason', 'chk_prize_award_payee_reason',
-    format('UPDATE prize_awards SET payee_user_id = %L WHERE id = %L', v_player, v_award));
+    format('UPDATE prize_awards SET payee_player_id = %L WHERE id = %L', v_player, v_award));
   PERFORM pg_temp.expect_check('C7 award reviewer without time', 'chk_prize_award_reviewed_by',
     format('UPDATE prize_awards SET reviewed_by = %L WHERE id = %L', v_user, v_award));
 

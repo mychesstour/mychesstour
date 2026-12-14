@@ -55,7 +55,7 @@ export async function getHelperInvitationByToken(
   const { data, error } = await supabaseAdmin
     .from("helper_invitations")
     .select(
-      "id, email, relationship, status, expires_at, player:users!player_user_id(first_name, last_name)",
+      "id, email, relationship, status, expires_at, player:users!player_user_id(...player_profiles!user_id(first_name, last_name))",
     )
     .eq("token_hash", hashInvitationToken(token))
     .maybeSingle();
@@ -108,7 +108,7 @@ interface GuardianshipRow {
   authorisation_method: string | null;
   created_at: string;
   terms_accepted_at: string;
-  person: (NonNullable<Person> & { account_type?: string }) | null;
+  person: (NonNullable<Person> & { user_id?: string | null }) | null;
 }
 
 function toHelperView(row: GuardianshipRow): HelperView {
@@ -131,9 +131,9 @@ export async function loadHelpersOverview(
     supabaseAdmin
       .from("guardianships")
       .select(
-        "id, relationship, authorisation_method, created_at, terms_accepted_at, person:users!guardian_user_id(first_name, last_name)",
+        "id, relationship, authorisation_method, created_at, terms_accepted_at, person:users!guardian_user_id(...player_profiles!user_id(first_name, last_name)), dependent:player_profiles!dependent_player_id!inner(user_id)",
       )
-      .eq("dependent_user_id", userId)
+      .eq("dependent.user_id", userId)
       .eq("status", "active")
       .order("created_at", { ascending: true }),
     supabaseAdmin
@@ -145,7 +145,7 @@ export async function loadHelpersOverview(
     supabaseAdmin
       .from("guardianships")
       .select(
-        "id, relationship, authorisation_method, created_at, terms_accepted_at, person:users!dependent_user_id(first_name, last_name, account_type)",
+        "id, relationship, authorisation_method, created_at, terms_accepted_at, person:player_profiles!dependent_player_id(first_name, last_name, user_id)",
       )
       .eq("guardian_user_id", userId)
       .eq("status", "active")
@@ -183,7 +183,7 @@ export async function loadHelpersOverview(
       helpers: helperRows.map(toHelperView),
       invitations,
       helping: helpingRows
-        .filter((row) => row.person?.account_type === "self")
+        .filter((row) => row.person?.user_id != null)
         .map(toHelperView),
     },
   };

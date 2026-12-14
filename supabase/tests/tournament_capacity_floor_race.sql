@@ -51,7 +51,7 @@ DECLARE
     DELETE FROM checkout_attempts WHERE tournament_id = %1$L;
     DELETE FROM registrations WHERE tournament_id = %1$L;
     DELETE FROM tournaments   WHERE id = %1$L;
-    DELETE FROM users         WHERE email LIKE 'capacity-race-' || %3$L || '-%%';
+    DELETE FROM auth.users         WHERE email LIKE 'capacity-race-' || %3$L || '-%%';
     -- Soft delete: the audit trail keeps a foreign key to the organization.
     UPDATE organizations SET deleted_at = now() WHERE id = %2$L;
   $q$;
@@ -67,10 +67,8 @@ BEGIN
     ) AS r(id uuid);
 
     SELECT array_agg(id ORDER BY id) INTO v_users FROM dblink('race_a', format(
-      $q$INSERT INTO users (email, first_name, last_name)
-         SELECT format('capacity-race-%%s-%%s@test.local', %L, i), 'P' || i, 'T'
-         FROM generate_series(1, 4) AS i
-         RETURNING id$q$, v_tag)
+      $q$SELECT test.account(format('capacity-race-%%s-%%s@test.local', %L, i), 'P' || i, 'T')
+         FROM generate_series(1, 4) AS i$q$, v_tag)
     ) AS r(id uuid);
 
     SELECT id INTO v_t FROM dblink('race_a', format(
@@ -88,17 +86,17 @@ BEGIN
     ) AS r(id uuid);
 
     PERFORM * FROM dblink('race_a', format(
-      $q$SELECT create_registration_with_payment(%L, %L, 'standard', 4000)::text$q$,
+      $q$SELECT create_registration_with_payment(test.pid(%L), %L, 'standard', 4000)::text$q$,
       v_users[1], v_t)) AS r(res text);
     PERFORM * FROM dblink('race_a', format(
-      $q$SELECT create_registration_with_payment(%L, %L, 'standard', 4000)::text$q$,
+      $q$SELECT create_registration_with_payment(test.pid(%L), %L, 'standard', 4000)::text$q$,
       v_users[2], v_t)) AS r(res text);
 
     -- ===== R1: hold first, the decrease waits for it ========================
     -- Session A takes a third hold and keeps its transaction open.
     PERFORM dblink_exec('race_a', 'BEGIN');
     PERFORM * FROM dblink('race_a', format(
-      $q$SELECT create_registration_with_payment(%L, %L, 'standard', 4000)::text$q$,
+      $q$SELECT create_registration_with_payment(test.pid(%L), %L, 'standard', 4000)::text$q$,
       v_users[3], v_t)) AS r(res text);
 
     -- Session B lowers capacity to 2. The two committed holds alone would
@@ -142,7 +140,7 @@ BEGIN
 
     -- Session A tries a fourth hold. Under the old capacity of 4 it would fit.
     PERFORM dblink_send_query('race_a', format(
-      $q$SELECT create_registration_with_payment(%L, %L, 'standard', 4000)::text$q$,
+      $q$SELECT create_registration_with_payment(test.pid(%L), %L, 'standard', 4000)::text$q$,
       v_users[4], v_t));
     PERFORM pg_sleep(0.5);
     IF dblink_is_busy('race_a') = 0 THEN

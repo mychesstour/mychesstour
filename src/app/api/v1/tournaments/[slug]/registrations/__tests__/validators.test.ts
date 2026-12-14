@@ -1028,9 +1028,9 @@ describe("checkRatedRequirements", () => {
 describe("checkParticipantAge", () => {
   const TODAY = "2026-05-12";
 
-  it("refuses a self-managed participant who is under 18 today", async () => {
+  it("refuses a participant with an account who is under 18 today", async () => {
     const res = checkParticipantAge(
-      { account_type: "self", date_of_birth: DOB_17 },
+      { has_account: true, date_of_birth: DOB_17 },
       TODAY,
     );
     expect(res?.status).toBe(422);
@@ -1039,35 +1039,22 @@ describe("checkParticipantAge", () => {
     expect(json.error.message).toMatch(/parent or guardian/);
   });
 
-  it("allows a self-managed participant on their 18th birthday", () => {
+  it("allows a participant with an account on their 18th birthday", () => {
     expect(
-      checkParticipantAge(
-        { account_type: "self", date_of_birth: DOB_18 },
-        TODAY,
-      ),
+      checkParticipantAge({ has_account: true, date_of_birth: DOB_18 }, TODAY),
     ).toBeNull();
   });
 
-  it("exempts a managed participant (a dependent)", () => {
+  it("exempts a participant with no account (a dependent)", () => {
     expect(
-      checkParticipantAge(
-        { account_type: "managed", date_of_birth: DOB_17 },
-        TODAY,
-      ),
+      checkParticipantAge({ has_account: false, date_of_birth: DOB_17 }, TODAY),
     ).toBeNull();
   });
 
   it("allows a participant with no date of birth on file", () => {
     expect(
-      checkParticipantAge({ account_type: "self", date_of_birth: null }, TODAY),
+      checkParticipantAge({ has_account: true, date_of_birth: null }, TODAY),
     ).toBeNull();
-  });
-
-  it("treats an unknown account type as self-managed", () => {
-    expect(
-      checkParticipantAge({ account_type: null, date_of_birth: DOB_17 }, TODAY)
-        ?.status,
-    ).toBe(422);
   });
 });
 

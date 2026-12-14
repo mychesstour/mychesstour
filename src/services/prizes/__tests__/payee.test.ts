@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const { mockRpc, mockFrom, builder } = vi.hoisted(() => {
   const builder: Record<string, unknown> = {};
   for (const m of ["select", "eq"]) builder[m] = vi.fn(() => builder);
+  builder.maybeSingle = vi.fn();
   return { mockRpc: vi.fn(), mockFrom: vi.fn(() => builder), builder };
 });
 
@@ -21,13 +22,13 @@ describe("loadPrizePayees", () => {
     mockRpc.mockResolvedValue({
       data: [
         {
-          winner_user_id: "child-1",
-          payee_user_id: "mum",
+          winner_player_id: "child-1",
+          payee_player_id: "mum",
           reason: "guardian_of_minor",
         },
         {
-          winner_user_id: "adult-1",
-          payee_user_id: "adult-1",
+          winner_player_id: "adult-1",
+          payee_player_id: "adult-1",
           reason: "winner",
         },
       ],
@@ -66,10 +67,14 @@ describe("loadPrizePayees", () => {
 });
 
 describe("minorDependentIds", () => {
-  it("lists the guardian's active minor dependents", async () => {
+  it("lists the active minor dependents of the guardian's account", async () => {
+    (builder.maybeSingle as ReturnType<typeof vi.fn>).mockResolvedValue({
+      data: { user_id: "mum-account" },
+      error: null,
+    });
     (builder as { then?: unknown }).then = (resolve: (v: unknown) => unknown) =>
       Promise.resolve({
-        data: [{ dependent_user_id: "child-1" }],
+        data: [{ dependent_player_id: "child-1" }],
         error: null,
       }).then(resolve);
 
@@ -77,8 +82,10 @@ describe("minorDependentIds", () => {
       ok: true,
       ids: ["child-1"],
     });
+    expect(mockFrom).toHaveBeenCalledWith("player_profiles");
+    expect(builder.eq).toHaveBeenCalledWith("id", "mum");
     expect(mockFrom).toHaveBeenCalledWith("guardianships");
-    expect(builder.eq).toHaveBeenCalledWith("guardian_user_id", "mum");
+    expect(builder.eq).toHaveBeenCalledWith("guardian_user_id", "mum-account");
     expect(builder.eq).toHaveBeenCalledWith("status", "active");
     expect(builder.eq).toHaveBeenCalledWith("basis", "minor");
   });

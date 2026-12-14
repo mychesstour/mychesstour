@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { appIdFor } from "@/test/identity";
+import { appIdFor, playerIdFor } from "@/test/identity";
 import { NextRequest } from "next/server";
 import { currentConsent } from "@/lib/reference/legal";
 
@@ -68,7 +68,7 @@ describe("POST /api/v1/profile/consents", () => {
       const res = await POST(makeReq({ category }));
       expect(res.status).toBe(200);
       expect(mockRpc).toHaveBeenCalledWith("record_sensitive_data_consent", {
-        p_user_id: APP_USER,
+        p_player_id: playerIdFor(APP_USER),
         p_category: category,
         p_granted: true,
         p_version: currentConsent(category).version,

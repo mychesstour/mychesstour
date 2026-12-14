@@ -108,7 +108,9 @@ async function handlePatch(
 
   const verdict = result.playerVerdict;
   if (verdict) {
-    afterResponse(() => onPlayerBankVerdict(verdict.userId, verdict.verified));
+    afterResponse(() =>
+      onPlayerBankVerdict(verdict.playerId, verdict.verified),
+    );
   }
 
   return NextResponse.json(

@@ -131,6 +131,7 @@ DECLARE
   -- nothing sensitive.
   v_client_callable text[] := ARRAY[
     'app_user_id',
+    'app_player_id',
     'can_act_for',
     'has_global_permission',
     'has_org_permission',
@@ -249,10 +250,7 @@ BEGIN
       AND p.prosecdef
       AND (has_function_privilege('anon', p.oid, 'EXECUTE')
            OR has_function_privilege('authenticated', p.oid, 'EXECUTE'))
-      AND p.proargnames && ARRAY['p_user_id', 'p_admin_id', 'p_actor_id']::text[]
-      -- can_act_for's argument is the player the caller acts for; the caller
-      -- is still app_user_id().
-      AND p.proname <> 'can_act_for';
+      AND p.proargnames && ARRAY['p_user_id', 'p_admin_id', 'p_actor_id']::text[];
   IF v_leaks IS NOT NULL THEN
     RAISE EXCEPTION 'P6 FAIL: client-callable functions that take a user id: %. Check app_user_id() instead.', v_leaks;
   END IF;

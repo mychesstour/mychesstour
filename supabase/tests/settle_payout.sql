@@ -47,7 +47,7 @@ BEGIN
     100, 'published', 't-' || gen_random_uuid(), LEAST(now(), (now() + interval '20 days') - interval '1 day'), (now() + interval '20 days')
   ) RETURNING id INTO v_t;
 
-  v_res := create_registration_with_payment(p_player, v_t, 'standard', 10000);
+  v_res := create_registration_with_payment(test.pid(p_player), v_t, 'standard', 10000);
   PERFORM settle_registration_payment((v_res->>'payment_id')::uuid, true, 10000);
   RETURN v_t;
 END $$;
@@ -75,11 +75,10 @@ DECLARE
 BEGIN
   SELECT id INTO v_owner_role FROM roles WHERE name = 'owner' AND scope = 'organization';
 
-  INSERT INTO users (id, auth_user_id, email, first_name, last_name)
-    VALUES (v_org_owner_auth, v_org_owner_auth, 'po-owner@test.local', 'O', 'T') RETURNING id INTO v_org_owner;
-  INSERT INTO users (email, first_name, last_name) VALUES ('po-ben@test.local', 'B', 'T') RETURNING id INTO v_ben_owner;
-  INSERT INTO users (email, first_name, last_name) VALUES ('po-player@test.local', 'P', 'T') RETURNING id INTO v_player;
-  INSERT INTO users (email, first_name, last_name) VALUES ('po-player2@test.local', 'Q', 'T') RETURNING id INTO v_player2;
+  v_org_owner := test.account('po-owner@test.local', 'O', 'T', v_org_owner_auth);
+  v_ben_owner := test.account('po-ben@test.local', 'B', 'T');
+  v_player := test.account('po-player@test.local', 'P', 'T');
+  v_player2 := test.account('po-player2@test.local', 'Q', 'T');
 
   INSERT INTO organizations (name, email, entity_type, agreement_version, agreement_accepted_at, approval_status, registration_number, reviewed_at)
     VALUES ('PO ORG', 'org@test.local', 'company', current_organizer_agreement_version(), now(), 'approved', 'TEST-REG-1', now()) RETURNING id INTO v_org;
@@ -167,8 +166,7 @@ BEGIN
   RAISE NOTICE '5 PASS — duplicate settle is an idempotent no-op';
 
   -- ===== 4: with a beneficiary, the ledger row keeps the ORGANIZING org ======
-  INSERT INTO users (email, first_name, last_name)
-    SELECT 'po-p4@test.local', 'R', 'T' RETURNING id INTO v_player2;
+  v_player2 := test.account('po-p4@test.local', 'R', 'T');
   INSERT INTO tournaments (
     organization_id, name, venue_name, venue_state, venue_address,
     start_date, end_date, registration_deadline,
@@ -180,7 +178,7 @@ BEGIN
   ) RETURNING id INTO v_t;
   PERFORM nominate_payout_beneficiary(v_t, v_ben, v_org_owner);
   PERFORM accept_payout_nomination(v_t, v_ben_owner);
-  v_res := create_registration_with_payment(v_player2, v_t, 'standard', 10000);
+  v_res := create_registration_with_payment(test.pid(v_player2), v_t, 'standard', 10000);
   PERFORM settle_registration_payment((v_res->>'payment_id')::uuid, true, 10000);
 
   v_id := queue_payout(v_t, 'automatic', NULL, v_org_owner);
@@ -204,7 +202,7 @@ BEGIN
   RAISE NOTICE '4 PASS — beneficiary paid, organizer balance still drains';
 
   -- ===== 6: a failed settle books nothing and is terminal ====================
-  INSERT INTO users (email, first_name, last_name) VALUES ('po-p6@test.local', 'S', 'T') RETURNING id INTO v_player2;
+  v_player2 := test.account('po-p6@test.local', 'S', 'T');
   v_t := pg_temp.paid_tournament(v_org, v_player2);
   v_id := queue_payout(v_t, 'automatic', NULL, v_org_owner);
   v_res := settle_payout(v_id, 5003, false, NULL, NULL, 'send_instruction_rejected');
@@ -283,8 +281,8 @@ BEGIN
     'classical', 5, 'swiss', 90, 0, '{"standard": {"amount_cents": 10000}}', 100, 'published', 't-' || gen_random_uuid(), LEAST(now(), (now() + interval '20 days') - interval '1 day'), (now() + interval '20 days')
   ) RETURNING id INTO v_t;
   PERFORM nominate_payout_beneficiary(v_t, v_ben, v_org_owner);
-  INSERT INTO users (email, first_name, last_name) VALUES ('po-p9@test.local', 'U', 'T') RETURNING id INTO v_player2;
-  v_res := create_registration_with_payment(v_player2, v_t, 'standard', 10000);
+  v_player2 := test.account('po-p9@test.local', 'U', 'T');
+  v_res := create_registration_with_payment(test.pid(v_player2), v_t, 'standard', 10000);
   PERFORM settle_registration_payment((v_res->>'payment_id')::uuid, true, 10000);
   v_id := queue_payout(v_t, 'automatic', NULL, v_org_owner);
   IF (SELECT recipient_organization_id FROM payouts WHERE id = v_id) <> v_org THEN
@@ -293,7 +291,7 @@ BEGIN
   RAISE NOTICE '9b PASS — unaccepted nomination redirects nothing';
 
   -- ===== Q: queue_payout's refusals ==========================================
-  INSERT INTO users (email, first_name, last_name) VALUES ('po-pq@test.local', 'V', 'T') RETURNING id INTO v_player2;
+  v_player2 := test.account('po-pq@test.local', 'V', 'T');
   v_t := pg_temp.paid_tournament(v_org, v_player2);
 
   -- An explicit amount above what is available is refused, not reduced (#560).
@@ -382,7 +380,7 @@ BEGIN
 
   -- ===== R: the read helpers ================================================
   -- Overview: an organizer sees its own; a beneficiary sees only what it accepted.
-  INSERT INTO users (email, first_name, last_name) VALUES ('po-pr@test.local', 'W', 'T') RETURNING id INTO v_player2;
+  v_player2 := test.account('po-pr@test.local', 'W', 'T');
   INSERT INTO tournaments (
     organization_id, name, venue_name, venue_state, venue_address,
     start_date, end_date, registration_deadline,
@@ -412,7 +410,7 @@ BEGIN
     RAISE EXCEPTION 'R FAIL: the beneficiary cannot see the tournament it accepted';
   END IF;
 
-  v_res := create_registration_with_payment(v_player2, v_id2, 'standard', 10000);
+  v_res := create_registration_with_payment(test.pid(v_player2), v_id2, 'standard', 10000);
   PERFORM settle_registration_payment((v_res->>'payment_id')::uuid, true, 10000);
   IF (SELECT o.available_cents FROM list_organization_payout_overview(v_org) o WHERE o.tournament_id = v_id2) <> 9200 THEN
     RAISE EXCEPTION 'R FAIL: overview available_cents wrong';
@@ -479,9 +477,8 @@ BEGIN
   END IF;
 
   FOR i IN 1..p_players LOOP
-    INSERT INTO users (email, first_name, last_name)
-      VALUES ('early-' || gen_random_uuid() || '@test.local', 'E', 'T') RETURNING id INTO v_player;
-    v_res := create_registration_with_payment(v_player, v_t, 'standard', 10000);
+    v_player := test.account('early-' || gen_random_uuid() || '@test.local', 'E', 'T');
+    v_res := create_registration_with_payment(test.pid(v_player), v_t, 'standard', 10000);
     PERFORM settle_registration_payment((v_res->>'payment_id')::uuid, true, 10000);
   END LOOP;
 
@@ -527,9 +524,9 @@ BEGIN
   SELECT id INTO v_owner_role FROM roles WHERE name = 'owner' AND scope = 'organization';
   SELECT id INTO v_admin_role FROM roles WHERE name = 'admin' AND scope = 'organization';
 
-  INSERT INTO users (email, first_name, last_name) VALUES ('ep-owner@test.local', 'O', 'E') RETURNING id INTO v_owner;
-  INSERT INTO users (email, first_name, last_name) VALUES ('ep-admin@test.local', 'A', 'E') RETURNING id INTO v_admin;
-  INSERT INTO users (email, first_name, last_name) VALUES ('ep-ben@test.local', 'B', 'E') RETURNING id INTO v_ben_owner;
+  v_owner := test.account('ep-owner@test.local', 'O', 'E');
+  v_admin := test.account('ep-admin@test.local', 'A', 'E');
+  v_ben_owner := test.account('ep-ben@test.local', 'B', 'E');
 
   INSERT INTO organizations (name, email, entity_type, agreement_version, agreement_accepted_at, approval_status, registration_number, reviewed_at)
     VALUES ('EP ORG', 'ep-org@test.local', 'company', current_organizer_agreement_version(), now(), 'approved', 'TEST-REG-1', now()) RETURNING id INTO v_org;
@@ -738,8 +735,8 @@ DECLARE
   v_po       payouts;
 BEGIN
   SELECT id INTO v_owner_role FROM roles WHERE name = 'owner' AND scope = 'organization';
-  INSERT INTO users (email, first_name, last_name) VALUES ('rv-owner@test.local', 'O', 'R') RETURNING id INTO v_owner;
-  INSERT INTO users (email, first_name, last_name) VALUES ('rv-admin@test.local', 'A', 'R') RETURNING id INTO v_reviewer;
+  v_owner := test.account('rv-owner@test.local', 'O', 'R');
+  v_reviewer := test.account('rv-admin@test.local', 'A', 'R');
   INSERT INTO organizations (name, email, entity_type, agreement_version, agreement_accepted_at, approval_status, registration_number, reviewed_at)
     VALUES ('RV ORG', 'rv-org@test.local', 'company', current_organizer_agreement_version(), now(), 'approved', 'TEST-REG-1', now()) RETURNING id INTO v_org;
   INSERT INTO organization_bank_accounts (organization_id, bank_name, bank_code, account_holder, account_number, status, chip_bank_account_id, verified_at)
@@ -918,8 +915,8 @@ DECLARE
   v_pay      uuid;
 BEGIN
   SELECT id INTO v_owner_role FROM roles WHERE name = 'owner' AND scope = 'organization';
-  INSERT INTO users (email, first_name, last_name) VALUES ('cg-owner@test.local', 'O', 'C') RETURNING id INTO v_owner;
-  INSERT INTO users (email, first_name, last_name) VALUES ('cg-admin@test.local', 'A', 'C') RETURNING id INTO v_reviewer;
+  v_owner := test.account('cg-owner@test.local', 'O', 'C');
+  v_reviewer := test.account('cg-admin@test.local', 'A', 'C');
   INSERT INTO organizations (name, email, entity_type, agreement_version, agreement_accepted_at, approval_status, registration_number, reviewed_at)
     VALUES ('CG ORG', 'cg-org@test.local', 'company', current_organizer_agreement_version(), now(), 'approved', 'TEST-REG-1', now()) RETURNING id INTO v_org;
   INSERT INTO organization_bank_accounts (organization_id, bank_name, bank_code, account_holder, account_number, status, chip_bank_account_id, verified_at)
@@ -1129,10 +1126,10 @@ BEGIN
     'classical', 5, 'swiss', 90, 0, '{"standard": {"amount_cents": 10000}}', 100, 'published', 't-' || gen_random_uuid(), LEAST(now(), ((p_end - 2)::timestamptz) - interval '1 day'), ((p_end - 2)::timestamptz)
   ) RETURNING id INTO v_t;
 
-  INSERT INTO users (email, first_name, last_name)
-    VALUES ('sweep-' || gen_random_uuid() || '@test.local', 'S', 'W') RETURNING id INTO v_player;
-  INSERT INTO registrations (user_id, tournament_id, fee_tier, status, confirmed_at)
-    VALUES (v_player, v_t, 'standard', 'confirmed', now()) RETURNING id INTO v_reg;
+  v_player := test.account('sweep-' || gen_random_uuid() || '@test.local', 'S', 'W');
+  INSERT INTO registrations (player_id, tournament_id, fee_tier, status, confirmed_at)
+    VALUES (test.pid(v_player), v_t, 'standard', 'confirmed', now())
+    RETURNING id INTO v_reg;
   INSERT INTO payments (
     type, tournament_id, registration_id, user_id, organization_id,
     gross_amount_cents, platform_fee_cents, net_amount_cents,
@@ -1172,8 +1169,8 @@ DECLARE
   v_ended    date := current_date - 10;
 BEGIN
   SELECT id INTO v_owner_role FROM roles WHERE name = 'owner' AND scope = 'organization';
-  INSERT INTO users (email, first_name, last_name) VALUES ('sw-owner@test.local', 'O', 'S') RETURNING id INTO v_owner;
-  INSERT INTO users (email, first_name, last_name) VALUES ('sw-admin@test.local', 'A', 'S') RETURNING id INTO v_reviewer;
+  v_owner := test.account('sw-owner@test.local', 'O', 'S');
+  v_reviewer := test.account('sw-admin@test.local', 'A', 'S');
   INSERT INTO organizations (name, email, entity_type, agreement_version, agreement_accepted_at, approval_status, registration_number, reviewed_at)
     VALUES ('SW ORG', 'sw-org@test.local', 'company', current_organizer_agreement_version(), now(), 'approved', 'TEST-REG-1', now()) RETURNING id INTO v_org;
   INSERT INTO organizations (name, email, entity_type, agreement_version, agreement_accepted_at, approval_status, registration_number, reviewed_at)

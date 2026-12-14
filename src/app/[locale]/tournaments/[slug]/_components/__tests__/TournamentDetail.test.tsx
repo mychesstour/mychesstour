@@ -70,7 +70,7 @@ const base: TournamentDetailType = {
 const samplePlayers: StartingRankPlayer[] = [
   {
     rank: 1,
-    user_id: "u1",
+    player_id: "u1",
     name: "Alice Wong",
     title: "WFM",
     fide_id: 123456,
@@ -82,7 +82,7 @@ const samplePlayers: StartingRankPlayer[] = [
   },
   {
     rank: 2,
-    user_id: "u2",
+    player_id: "u2",
     name: "Bob Lee",
     title: null,
     fide_id: null,

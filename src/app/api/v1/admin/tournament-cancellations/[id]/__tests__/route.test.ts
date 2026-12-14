@@ -219,8 +219,8 @@ beforeEach(() => {
   };
   mockRegistrationsBuilder.result = {
     data: [
-      { user_id: "ali-id", payment: null },
-      { user_id: "siti-id", payment: null },
+      { player_id: "ali-id", payment: null },
+      { player_id: "siti-id", payment: null },
     ],
     error: null,
   };
@@ -437,11 +437,11 @@ describe("PATCH /api/v1/admin/tournament-cancellations/[id]", () => {
     mockRegistrationsBuilder.result = {
       data: [
         {
-          user_id: "aina-id",
+          player_id: "aina-id",
           payment: { payer: { email: "mum@example.com", first_name: "Siti" } },
         },
         {
-          user_id: "aina-sister-id",
+          player_id: "aina-sister-id",
           payment: { payer: { email: "uncle@example.com", first_name: "Hadi" } },
         },
       ],
@@ -493,9 +493,9 @@ describe("PATCH /api/v1/admin/tournament-cancellations/[id]", () => {
   it("skips registrations with no linked user or email", async () => {
     mockRegistrationsBuilder.result = {
       data: [
-        { user_id: "ali-id", payment: null },
-        { user_id: null, payment: null },
-        { user_id: "ghost-id", payment: null },
+        { player_id: "ali-id", payment: null },
+        { player_id: null, payment: null },
+        { player_id: "ghost-id", payment: null },
       ],
       error: null,
     };

@@ -1,12 +1,16 @@
 # 0022. Session identity and audit scope on the server
 
-- Status: Accepted
+- Status: Accepted; the identity bridge ("Two ids, one bridge") is superseded by [0036](0036-accounts-and-players-are-separate-rows.md)
 - Date: 2026-11-21
 - Issue: #470, #501, #504, #505, #675
+- Update (2026-12-14): since #1000 `users.id` is the Supabase Auth id and
+  `auth_user_id` is gone; a record without a login is a `player_profiles` row,
+  not a `users` row. `lookupAppUserId` still confirms the account row exists.
+  The audit scope below stands.
 
 ## Context
 
-[roles-and-permissions.md](../wiki/roles-and-permissions.md#whose-id-is-being-checked-501)
+[roles-and-permissions.md](../wiki/roles-and-permissions.md#whose-id-is-being-checked-501-1000)
 and [audit-logs.md](../wiki/audit-logs.md#redaction) record the database side: `users.auth_user_id` is the
 only link to Supabase Auth, every policy goes through `app_user_id()`, and the
 audit trigger trusts `x-audit-actor` and `x-audit-context` headers on

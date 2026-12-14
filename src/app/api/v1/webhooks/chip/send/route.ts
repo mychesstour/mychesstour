@@ -207,7 +207,7 @@ async function handleBankAccountEvent(
 
   if (playerVerdict) {
     afterResponse(() =>
-      onPlayerBankVerdict(playerVerdict.userId, playerVerdict.verified),
+      onPlayerBankVerdict(playerVerdict.playerId, playerVerdict.verified),
     );
   }
 

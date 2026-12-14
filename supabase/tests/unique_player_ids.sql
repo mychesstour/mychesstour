@@ -37,9 +37,9 @@ BEGIN
     (v_auth_a, 'unique-ids-a@test.local', '{"first_name":"Uniq","last_name":"Alpha"}'::jsonb),
     (v_auth_b, 'unique-ids-b@test.local', '{"first_name":"Uniq","last_name":"Bravo"}'::jsonb),
     (v_auth_c, 'unique-ids-c@test.local', '{"first_name":"Uniq","last_name":"Charlie"}'::jsonb);
-  SELECT id INTO STRICT v_user_a FROM users WHERE auth_user_id = v_auth_a;
-  SELECT id INTO STRICT v_user_b FROM users WHERE auth_user_id = v_auth_b;
-  SELECT id INTO STRICT v_user_c FROM users WHERE auth_user_id = v_auth_c;
+  SELECT id INTO STRICT v_user_a FROM users WHERE id = v_auth_a;
+  SELECT id INTO STRICT v_user_b FROM users WHERE id = v_auth_b;
+  SELECT id INTO STRICT v_user_c FROM users WHERE id = v_auth_c;
 
   -- ---- U1: several NULL IDs are allowed ------------------------------------
   UPDATE player_profiles SET fide_id = NULL, mcf_id = NULL

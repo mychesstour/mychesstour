@@ -27,7 +27,7 @@ DECLARE
   v_res jsonb;
   v_pay uuid;
 BEGIN
-  v_res := create_registration_with_payment(p_user, p_t, 'standard', 10000);
+  v_res := create_registration_with_payment(test.pid(p_user), p_t, 'standard', 10000);
   v_pay := (v_res->>'payment_id')::uuid;
   PERFORM settle_registration_payment(v_pay, true, (SELECT gross_amount_cents FROM payments WHERE id = v_pay), 'fpx_b2c');
   RETURN v_res;
@@ -56,7 +56,7 @@ END $$;
 
 CREATE FUNCTION pg_temp.user(p_email text) RETURNS uuid
 LANGUAGE sql AS $$
-  INSERT INTO users (email, first_name, last_name) VALUES (p_email, 'O', 'B') RETURNING id;
+  SELECT test.account(p_email, 'O', 'B');
 $$;
 
 DO $$

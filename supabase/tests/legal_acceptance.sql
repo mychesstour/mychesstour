@@ -44,9 +44,9 @@ DECLARE
   v_by       uuid;
 BEGIN
   -- ---- L1: version without timestamp is not an acceptance -----------------
+  v_user := test.account('legal-l1@test.local', 'L', 'One');
   BEGIN
-    INSERT INTO users (auth_user_id, email, first_name, last_name, terms_version)
-      VALUES (gen_random_uuid(), 'legal-l1@test.local', 'L', 'One', '2026-08-02');
+    UPDATE users SET terms_version = '2026-08-02' WHERE id = v_user;
     RAISE EXCEPTION 'L1 FAIL: users accepted a terms_version with no terms_accepted_at';
   EXCEPTION
     WHEN check_violation THEN
@@ -55,8 +55,7 @@ BEGIN
 
   -- ---- L2: timestamp without version is not an acceptance either ----------
   BEGIN
-    INSERT INTO users (auth_user_id, email, first_name, last_name, terms_accepted_at)
-      VALUES (gen_random_uuid(), 'legal-l2@test.local', 'L', 'Two', now());
+    UPDATE users SET terms_accepted_at = now() WHERE id = v_user;
     RAISE EXCEPTION 'L2 FAIL: users accepted a terms_accepted_at with no terms_version';
   EXCEPTION
     WHEN check_violation THEN
@@ -64,14 +63,11 @@ BEGIN
   END;
 
   -- ---- L3: both NULL and both set are fine --------------------------------
-  INSERT INTO users (auth_user_id, email, first_name, last_name)
-    VALUES (gen_random_uuid(), 'legal-l3a@test.local', 'L', 'ThreeA');
+  PERFORM test.account('legal-l3a@test.local', 'L', 'ThreeA');
 
-  INSERT INTO users (auth_user_id, email, first_name, last_name,
-                     terms_version, terms_accepted_at)
-    VALUES (gen_random_uuid(), 'legal-l3b@test.local', 'L', 'ThreeB',
-            '2026-08-02', now())
-    RETURNING id INTO v_acceptor;
+  v_acceptor := test.account('legal-l3b@test.local', 'L', 'ThreeB');
+  UPDATE users SET terms_version = '2026-08-02', terms_accepted_at = now()
+  WHERE id = v_acceptor;
   RAISE NOTICE 'L3 PASS — neither-or-both accepted';
 
   -- ---- L4: the same rule on organizations ---------------------------------
@@ -129,7 +125,7 @@ BEGIN
             '{"first_name":"L","last_name":"Seven","terms_version":"2026-08-02"}'::jsonb);
 
   SELECT id, terms_version, terms_accepted_at INTO v_user, v_version, v_at
-  FROM users WHERE auth_user_id = v_auth;
+  FROM users WHERE id = v_auth;
 
   IF v_user IS NULL THEN
     RAISE EXCEPTION 'L7 FAIL: handle_new_user did not create a users row';
@@ -148,7 +144,7 @@ BEGIN
             '{"first_name":"L","last_name":"Eight"}'::jsonb);
 
   SELECT terms_version, terms_accepted_at INTO v_version, v_at
-  FROM users WHERE auth_user_id = v_auth2;
+  FROM users WHERE id = v_auth2;
 
   IF v_version IS NOT NULL OR v_at IS NOT NULL THEN
     RAISE EXCEPTION 'L8 FAIL: expected both NULL, got (%, %)', v_version, v_at;

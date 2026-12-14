@@ -60,43 +60,38 @@ BEGIN
     100, 'published', 't-' || gen_random_uuid(), LEAST(now(), (now() + interval '20 days') - interval '1 day'), (now() + interval '20 days')
   ) RETURNING id INTO v_tournament;
 
-  INSERT INTO users (auth_user_id, email, first_name, last_name)
-    VALUES (gen_random_uuid(), 'u18-adult@test.local', 'Ada', 'Adult') RETURNING id INTO v_adult;
-  INSERT INTO users (auth_user_id, email, first_name, last_name)
-    VALUES (gen_random_uuid(), 'u18-minor@test.local', 'Mia', 'Minor') RETURNING id INTO v_minor;
-  INSERT INTO users (auth_user_id, email, first_name, last_name)
-    VALUES (gen_random_uuid(), 'u18-eighteen@test.local', 'Ed', 'Eighteen') RETURNING id INTO v_eighteen;
-  INSERT INTO users (auth_user_id, email, first_name, last_name)
-    VALUES (gen_random_uuid(), 'u18-almost@test.local', 'Al', 'Almost') RETURNING id INTO v_almost;
-  INSERT INTO users (auth_user_id, email, first_name, last_name)
-    VALUES (gen_random_uuid(), 'u18-nodob@test.local', 'Nod', 'Ob') RETURNING id INTO v_no_dob;
-  INSERT INTO users (auth_user_id, email, first_name, last_name)
-    VALUES (gen_random_uuid(), 'u18-guardian@test.local', 'Gus', 'Guardian') RETURNING id INTO v_guardian;
-  INSERT INTO users (auth_user_id, email, first_name, last_name)
-    VALUES (gen_random_uuid(), 'u18-late@test.local', 'Lee', 'Late') RETURNING id INTO v_late;
-  INSERT INTO users (email, first_name, last_name, account_type)
-    VALUES (NULL, 'Dee', 'Dependent', 'managed') RETURNING id INTO v_dependent;
+  v_adult := test.account('u18-adult@test.local', 'Ada', 'Adult', gen_random_uuid());
+  v_minor := test.account('u18-minor@test.local', 'Mia', 'Minor', gen_random_uuid());
+  v_eighteen := test.account('u18-eighteen@test.local', 'Ed', 'Eighteen', gen_random_uuid());
+  v_almost := test.account('u18-almost@test.local', 'Al', 'Almost', gen_random_uuid());
+  v_no_dob := test.account('u18-nodob@test.local', 'Nod', 'Ob', gen_random_uuid());
+  v_guardian := test.account('u18-guardian@test.local', 'Gus', 'Guardian', gen_random_uuid());
+  v_late := test.account('u18-late@test.local', 'Lee', 'Late', gen_random_uuid());
+  v_dependent := test.dependent('Dee', 'Dependent');
 
-  INSERT INTO player_profiles (user_id, date_of_birth) VALUES
-    (v_adult,     date '1990-01-01'),
-    (v_minor,     (v_today - interval '15 years')::date),
-    (v_eighteen,  (v_today - interval '18 years')::date),
-    (v_almost,    (v_today - interval '18 years')::date + 1),
-    (v_no_dob,    NULL),
-    (v_guardian,  date '1980-01-01'),
-    (v_late,      NULL),
-    (v_dependent, (v_today - interval '10 years')::date);
+  UPDATE player_profiles p SET date_of_birth = v.date_of_birth
+    FROM (VALUES
+      (v_adult,     date '1990-01-01'),
+      (v_minor,     (v_today - interval '15 years')::date),
+      (v_eighteen,  (v_today - interval '18 years')::date),
+      (v_almost,    (v_today - interval '18 years')::date + 1),
+      (v_no_dob,    NULL),
+      (v_guardian,  date '1980-01-01'),
+      (v_late,      NULL),
+      (v_dependent, (v_today - interval '10 years')::date)
+    ) AS v(user_id, date_of_birth)
+    WHERE p.id = test.pid(v.user_id);
 
-  INSERT INTO guardianships (guardian_user_id, dependent_user_id, relationship,
+  INSERT INTO guardianships (guardian_user_id, dependent_player_id, relationship,
                              basis, terms_version, terms_accepted_at)
-    VALUES (v_guardian, v_dependent, 'parent', 'minor', '2026-11-24', now());
+    VALUES (v_guardian, test.pid(v_dependent), 'parent', 'minor', '2026-11-24', now());
 
   -- ===== U1 ===============================================================
-  IF NOT self_managed_minor(v_minor) OR NOT self_managed_minor(v_almost) THEN
+  IF NOT self_managed_minor(test.pid(v_minor)) OR NOT self_managed_minor(test.pid(v_almost)) THEN
     RAISE EXCEPTION 'U1 FAIL: an under-18 self account was not flagged';
   END IF;
-  IF self_managed_minor(v_adult) OR self_managed_minor(v_eighteen)
-     OR self_managed_minor(v_no_dob) OR self_managed_minor(v_dependent)
+  IF self_managed_minor(test.pid(v_adult)) OR self_managed_minor(test.pid(v_eighteen))
+     OR self_managed_minor(test.pid(v_no_dob)) OR self_managed_minor(test.pid(v_dependent))
      OR self_managed_minor(gen_random_uuid()) THEN
     RAISE EXCEPTION 'U1 FAIL: flagged an adult, an 18th birthday, no DOB, a dependent or nobody';
   END IF;
@@ -104,39 +99,39 @@ BEGIN
 
   -- ===== U2 ===============================================================
   BEGIN
-    PERFORM create_registration_with_payment(v_minor, v_tournament, 'standard', 10000);
+    PERFORM create_registration_with_payment(test.pid(v_minor), v_tournament, 'standard', 10000);
     RAISE EXCEPTION 'U2 FAIL: an under-18 self-managed account registered';
   EXCEPTION WHEN SQLSTATE 'P0001' THEN
     IF SQLERRM NOT LIKE 'UNDER_18%' THEN RAISE EXCEPTION 'U2 FAIL: got %', SQLERRM; END IF;
   END;
   BEGIN
-    PERFORM create_registration_with_payment(v_almost, v_tournament, 'standard', 10000, v_guardian);
+    PERFORM create_registration_with_payment(test.pid(v_almost), v_tournament, 'standard', 10000, v_guardian);
     RAISE EXCEPTION 'U2 FAIL: an under-18 self-managed account registered with someone else paying';
   EXCEPTION WHEN SQLSTATE 'P0001' THEN
     IF SQLERRM NOT LIKE 'UNDER_18%' THEN RAISE EXCEPTION 'U2 FAIL: got %', SQLERRM; END IF;
   END;
-  SELECT count(*) INTO v_count FROM registrations WHERE user_id IN (v_minor, v_almost);
+  SELECT count(*) INTO v_count FROM registrations WHERE player_id IN (test.pid(v_minor), test.pid(v_almost));
   IF v_count <> 0 THEN
     RAISE EXCEPTION 'U2 FAIL: a refused registration left % rows', v_count;
   END IF;
   RAISE NOTICE 'U2 PASS: an under-18 self-managed participant is refused';
 
   -- ===== U3 ===============================================================
-  v_res := create_registration_with_payment(v_dependent, v_tournament, 'standard', 10000, v_guardian);
+  v_res := create_registration_with_payment(test.pid(v_dependent), v_tournament, 'standard', 10000, v_guardian);
   IF NOT EXISTS (SELECT 1 FROM registrations
-                 WHERE id = (v_res->>'registration_id')::uuid AND user_id = v_dependent) THEN
+                 WHERE id = (v_res->>'registration_id')::uuid AND player_id = test.pid(v_dependent)) THEN
     RAISE EXCEPTION 'U3 FAIL: the dependent was not registered';
   END IF;
   RAISE NOTICE 'U3 PASS: a managed dependent under 18 registers';
 
   -- ===== U4 ===============================================================
-  PERFORM create_registration_with_payment(v_adult, v_tournament, 'standard', 10000);
-  PERFORM create_registration_with_payment(v_eighteen, v_tournament, 'standard', 10000);
-  PERFORM create_registration_with_payment(v_no_dob, v_tournament, 'standard', 10000);
+  PERFORM create_registration_with_payment(test.pid(v_adult), v_tournament, 'standard', 10000);
+  PERFORM create_registration_with_payment(test.pid(v_eighteen), v_tournament, 'standard', 10000);
+  PERFORM create_registration_with_payment(test.pid(v_no_dob), v_tournament, 'standard', 10000);
   RAISE NOTICE 'U4 PASS: adults and accounts with no date of birth register';
 
   -- ===== U5 ===============================================================
-  v_res := create_registration_with_payment(v_late, v_tournament, 'standard', 10000);
+  v_res := create_registration_with_payment(test.pid(v_late), v_tournament, 'standard', 10000);
   v_reg := (v_res->>'registration_id')::uuid;
   v_pay := (v_res->>'payment_id')::uuid;
   PERFORM settle_registration_payment(v_pay, false);

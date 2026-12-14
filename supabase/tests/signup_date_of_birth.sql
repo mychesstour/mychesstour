@@ -41,7 +41,7 @@ BEGIN
             '{"first_name":"D","last_name":"One","date_of_birth":"1990-05-17"}'::jsonb);
   SELECT p.date_of_birth INTO v_dob
   FROM player_profiles p JOIN users u ON u.id = p.user_id
-  WHERE u.auth_user_id = v_auth;
+  WHERE u.id = v_auth;
   IF v_dob IS DISTINCT FROM DATE '1990-05-17' THEN
     RAISE EXCEPTION 'D1 FAIL: date_of_birth = % (expected 1990-05-17)', v_dob;
   END IF;
@@ -53,7 +53,7 @@ BEGIN
     VALUES (v_auth, 'dob-d2@test.local', '{"first_name":"D","last_name":"Two"}'::jsonb);
   SELECT p.date_of_birth INTO v_dob
   FROM player_profiles p JOIN users u ON u.id = p.user_id
-  WHERE u.auth_user_id = v_auth;
+  WHERE u.id = v_auth;
   IF NOT FOUND OR v_dob IS NOT NULL THEN
     RAISE EXCEPTION 'D2 FAIL: expected a profile with no date of birth (found %, dob %)', FOUND, v_dob;
   END IF;
@@ -76,7 +76,7 @@ BEGIN
   IF NOT v_refused THEN
     RAISE EXCEPTION 'D3 FAIL: a signup the day before the 18th birthday was accepted';
   END IF;
-  IF EXISTS (SELECT 1 FROM users WHERE auth_user_id = v_auth) THEN
+  IF EXISTS (SELECT 1 FROM users WHERE id = v_auth) THEN
     RAISE EXCEPTION 'D3 FAIL: a refused signup left a users row';
   END IF;
 
@@ -101,7 +101,7 @@ BEGIN
                                'date_of_birth', v_turns_18::text));
   SELECT p.date_of_birth INTO v_dob
   FROM player_profiles p JOIN users u ON u.id = p.user_id
-  WHERE u.auth_user_id = v_auth;
+  WHERE u.id = v_auth;
   IF v_dob IS DISTINCT FROM v_turns_18 THEN
     RAISE EXCEPTION 'D3 FAIL: a signup on the 18th birthday was not stored (dob %)', v_dob;
   END IF;

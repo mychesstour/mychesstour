@@ -17,8 +17,8 @@ describe("WinnersTab", () => {
             place: "1st",
             amount_cents: 30000,
             winners: [
-              { user_id: "u1", name: "Aisyah Rahman" },
-              { user_id: "u2", name: "Wei Jie Tan" },
+              { player_id: "u1", name: "Aisyah Rahman" },
+              { player_id: "u2", name: "Wei Jie Tan" },
             ],
           },
           {
@@ -26,7 +26,7 @@ describe("WinnersTab", () => {
             category: "Best Junior",
             place: null,
             amount_cents: 0,
-            winners: [{ user_id: "u3", name: "Arjun Kumar" }],
+            winners: [{ player_id: "u3", name: "Arjun Kumar" }],
           },
         ]}
       />,

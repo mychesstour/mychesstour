@@ -21,47 +21,39 @@ function computeAge(dob: string | null | undefined): number | null {
   return age >= 0 ? age : null;
 }
 
-// Fetches the public-facing profile for a given user id. Returns null when the
+// Fetches the public-facing profile for a given player id. Returns null when the
 // user does not exist so callers can render a 404. The email is never read;
 // date_of_birth is read only to derive age and is never returned. Gender, age,
 // and OKU status are always public — the OKU badge shows only when the player's
 // oku_status is verified.
 export async function getPublicProfile(
-  userId: string,
+  playerId: string,
 ): Promise<PublicPlayerProfile | null> {
-  const [
-    { data: userData, error: userError },
-    { data: profileData },
-    { count },
-  ] = await Promise.all([
-    supabaseAdmin
-      .from("users")
-      .select("id, first_name, last_name, avatar_path")
-      .eq("id", userId)
-      .maybeSingle(),
-    supabaseAdmin
-      .from("player_profiles")
-      .select(
-        "gender, nationality, fide_id, fide_standard_rating, fide_rapid_rating, fide_blitz_rating, title, mcf_id, national_rating, date_of_birth, oku_status",
-      )
-      .eq("user_id", userId)
-      .maybeSingle(),
-    supabaseAdmin
-      .from("registrations")
-      .select("*", { count: "exact", head: true })
-      .eq("user_id", userId)
-      .eq("status", "confirmed"),
-  ]);
+  const [{ data: profileData, error: profileError }, { count }] =
+    await Promise.all([
+      supabaseAdmin
+        .from("player_profiles")
+        .select(
+          "id, first_name, last_name, gender, nationality, fide_id, fide_standard_rating, fide_rapid_rating, fide_blitz_rating, title, mcf_id, national_rating, date_of_birth, oku_status, account:users!user_id(avatar_path)",
+        )
+        .eq("id", playerId)
+        .maybeSingle(),
+      supabaseAdmin
+        .from("registrations")
+        .select("*", { count: "exact", head: true })
+        .eq("player_id", playerId)
+        .eq("status", "confirmed"),
+    ]);
 
-  if (userError || !userData) {
+  if (profileError || !profileData) {
     return null;
   }
 
   return {
-    id: userData.id,
-    first_name: userData.first_name,
-    last_name: userData.last_name,
-    avatar_url: avatarUrl(userData.avatar_path),
+    id: profileData.id,
+    first_name: profileData.first_name,
+    last_name: profileData.last_name,
+    avatar_url: avatarUrl(profileData.account?.avatar_path ?? null),
     gender: profileData?.gender ?? null,
     nationality: profileData?.nationality ?? null,
     age: computeAge(profileData?.date_of_birth),

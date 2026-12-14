@@ -83,8 +83,7 @@ BEGIN
   INSERT INTO organizations (name, email, entity_type, agreement_version, agreement_accepted_at, approval_status, registration_number, reviewed_at)
     VALUES ('PF ORG', 'pf-org@test.local', 'company', current_organizer_agreement_version(), now(), 'approved', 'TEST-REG-1', now())
     RETURNING id INTO v_org;
-  INSERT INTO users (auth_user_id, email, first_name, last_name)
-    VALUES (v_auth, 'pf-viewer@test.local', 'V', 'T') RETURNING id INTO v_viewer;
+  v_viewer := test.account('pf-viewer@test.local', 'V', 'T', v_auth);
 
   INSERT INTO tournaments (
     organization_id, name, slug, venue_name, venue_state, venue_address,

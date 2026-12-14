@@ -256,9 +256,9 @@ export default function ProfileClient({ profile }: Props) {
         }
 
         const ext = avatarFile.name.split(".").pop();
-        // current.id is the public.users.id, which is what the storage policy
-        // compares against via app_user_id() — NOT user.id, which is the auth
-        // id. They coincide for self-signup accounts; the getUser() call above
+        // current.id is the account id (users.id, the auth id), which is what
+        // the storage policy compares against via app_user_id(). The avatar
+        // belongs to the account, not the player row; the getUser() call above
         // is kept only as the session-liveness check.
         const path = `users/${current.id}/${Date.now()}.${ext}`;
         // The path is unique per upload, so the bytes are safely immutable and
@@ -699,7 +699,7 @@ export default function ProfileClient({ profile }: Props) {
           </SectionCard>
 
           <OkuVerificationCard
-            userId={current.id}
+            playerId={current.player_id}
             status={current.oku_status}
             rejectionReason={current.oku_rejection_reason}
           />

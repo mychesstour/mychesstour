@@ -66,7 +66,9 @@ async function fetchStartingRank(
 ): Promise<StartingRankPlayer[]> {
   const { data: registrations, error: regError } = await supabaseAdmin
     .from("registrations")
-    .select("user_id")
+    .select(
+      "player_id, player:player_profiles!player_id(first_name, last_name, title, fide_id, fide_standard_rating, fide_rapid_rating, fide_blitz_rating, national_rating, nationality, mcf_id, gender)",
+    )
     .eq("tournament_id", tournamentId)
     .eq("status", "confirmed");
 
@@ -74,54 +76,10 @@ async function fetchStartingRank(
     return [];
   }
 
-  const userIds = (registrations as Array<{ user_id: string | null }>)
-    .map((r) => r.user_id)
-    .filter((id): id is string => id != null);
+  const players = registrations
+    .map(({ player_id: playerId, player: profile }) => {
+      if (!playerId || !profile) return null;
 
-  if (userIds.length === 0) return [];
-
-  const [{ data: users }, { data: profiles }] = await Promise.all([
-    supabaseAdmin
-      .from("users")
-      .select("id, first_name, last_name")
-      .in("id", userIds),
-    supabaseAdmin
-      .from("player_profiles")
-      .select(
-        "user_id, title, fide_id, fide_standard_rating, fide_rapid_rating, fide_blitz_rating, national_rating, nationality, mcf_id, gender",
-      )
-      .in("user_id", userIds),
-  ]);
-
-  const userMap = new Map(
-    (
-      (users as Array<{ id: string; first_name: string; last_name: string }>) ??
-      []
-    ).map((u) => [u.id, u]),
-  );
-  const profileMap = new Map(
-    (
-      (profiles as Array<{
-        user_id: string;
-        title: string | null;
-        fide_id: number | null;
-        fide_standard_rating: number | null;
-        fide_rapid_rating: number | null;
-        fide_blitz_rating: number | null;
-        national_rating: number | null;
-        nationality: string | null;
-        mcf_id: number | null;
-        gender: "male" | "female" | null;
-      }>) ?? []
-    ).map((p) => [p.user_id, p]),
-  );
-
-  const players = userIds
-    .map((userId) => {
-      const user = userMap.get(userId);
-      if (!user) return null;
-
-      const profile = profileMap.get(userId);
       const standard = profile?.fide_standard_rating ?? null;
       const rapid = profile?.fide_rapid_rating ?? null;
       const blitz = profile?.fide_blitz_rating ?? null;
@@ -133,8 +91,8 @@ async function fetchStartingRank(
             : standard;
 
       return {
-        user_id: userId,
-        name: `${user.first_name} ${user.last_name}`,
+        player_id: playerId,
+        name: `${profile.first_name} ${profile.last_name}`,
         title: profile?.title ?? null,
         fide_id: profile?.fide_id ?? null,
         fide_rating,
@@ -254,10 +212,10 @@ async function findDependentToRegister(
 
   const { data, error } = await supabaseAdmin
     .from("registrations")
-    .select("user_id")
+    .select("player_id")
     .eq("tournament_id", tournamentId)
     .eq("status", "confirmed")
-    .in("user_id", dependentIds);
+    .in("player_id", dependentIds);
   if (error) {
     console.error(
       `Tournament ${tournamentId}: failed to check dependents' registrations`,
@@ -265,9 +223,7 @@ async function findDependentToRegister(
     );
     return null;
   }
-  const registered = new Set(
-    (data as Array<{ user_id: string }>).map((r) => r.user_id),
-  );
+  const registered = new Set(data.map((r) => r.player_id));
   return dependentIds.find((id) => !registered.has(id)) ?? null;
 }
 
@@ -287,8 +243,8 @@ export async function TournamentDetailData({ slug }: { slug: string }) {
   if (claims) {
     const { data: registration } = await supabaseAdmin
       .from("registrations")
-      .select("status")
-      .eq("user_id", claims.id)
+      .select("status, player:player_profiles!player_id!inner(user_id)")
+      .eq("player.user_id", claims.id)
       .eq("tournament_id", tournamentId)
       .maybeSingle();
     registrationStatus = registration?.status ?? null;

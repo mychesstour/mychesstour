@@ -61,9 +61,9 @@ async function resolve(
 
 async function guardianName(guardianId: string): Promise<string> {
   const { data } = await supabaseAdmin
-    .from("users")
+    .from("player_profiles")
     .select("first_name, last_name")
-    .eq("id", guardianId)
+    .eq("user_id", guardianId)
     .maybeSingle();
   const row = data as {
     first_name: string | null;
@@ -114,7 +114,7 @@ async function handlePost(
   const token = generateInvitationToken();
   const { data, error } = await supabaseAdmin.rpc("create_account_claim", {
     p_guardian_user_id: guardianId,
-    p_dependent_user_id: dependent.id,
+    p_dependent_player_id: dependent.id,
     p_email: email,
     p_token_hash: hashInvitationToken(token),
   });
@@ -159,7 +159,7 @@ async function handleDelete(
 
   const { data, error } = await supabaseAdmin.rpc("cancel_account_claim", {
     p_guardian_user_id: resolved.guardianId,
-    p_dependent_user_id: resolved.dependent.id,
+    p_dependent_player_id: resolved.dependent.id,
   });
   if (error) return accountClaimErrorResponse(error, "cancelling a handover");
 

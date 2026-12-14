@@ -60,7 +60,7 @@ const post = (body: unknown) =>
     params,
   );
 
-const VALID = { user_id: WINNER, category: "Open", place: "1st", amount_cents: 30000 };
+const VALID = { player_id: WINNER, category: "Open", place: "1st", amount_cents: 30000 };
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -81,7 +81,7 @@ describe("POST prize-awards", () => {
     expect(mockHasPermission).toHaveBeenCalledWith(ORG_ID, "payout.request");
     expect(mockRpc).toHaveBeenCalledWith("enter_prize_award", {
       p_tournament_id: T_ID,
-      p_user_id: WINNER,
+      p_player_id: WINNER,
       p_category: "Open",
       p_place: "1st",
       p_amount_cents: 30000,
@@ -93,7 +93,7 @@ describe("POST prize-awards", () => {
   });
 
   it("enters a special prize with no place", async () => {
-    await post({ user_id: WINNER, category: "Best Junior", amount_cents: 5000 });
+    await post({ player_id: WINNER, category: "Best Junior", amount_cents: 5000 });
     expect(mockRpc.mock.calls[0][1]).toMatchObject({ p_category: "Best Junior", p_place: null });
   });
 
@@ -129,7 +129,7 @@ describe("POST prize-awards", () => {
   });
 
   it.each<[Record<string, unknown>, string]>([
-    [{ ...VALID, user_id: "nope" }, "bad winner id"],
+    [{ ...VALID, player_id: "nope" }, "bad winner id"],
     [{ ...VALID, category: " " }, "blank category"],
     [{ ...VALID, amount_cents: 0 }, "zero amount"],
     [{ ...VALID, place: 3 }, "numeric place"],

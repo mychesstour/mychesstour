@@ -59,89 +59,87 @@ DECLARE
   v_res     jsonb;
 BEGIN
   -- ---- fixtures -----------------------------------------------------------
-  INSERT INTO users (auth_user_id, email, first_name, last_name)
-    VALUES (v_a_auth, 'consent-a@test.local', 'Consent', 'A') RETURNING id INTO v_a;
-  INSERT INTO users (email, first_name, last_name)
-    VALUES ('consent-b@test.local', 'Consent', 'B') RETURNING id INTO v_b;
-  INSERT INTO users (email, first_name, last_name, deleted_at)
-    VALUES ('consent-gone@test.local', 'Consent', 'Gone', now()) RETURNING id INTO v_gone;
+  v_a := test.account('consent-a@test.local', 'Consent', 'A', v_a_auth);
+  v_b := test.account('consent-b@test.local', 'Consent', 'B');
+  v_gone := test.account('consent-gone@test.local', 'Consent', 'Gone');
+  UPDATE users SET deleted_at = now() WHERE id = v_gone;
 
   -- ===== C1 ===============================================================
-  IF has_sensitive_data_consent(v_a, 'health') THEN
+  IF has_sensitive_data_consent(test.pid(v_a), 'health') THEN
     RAISE EXCEPTION 'C1 FAIL: consent reported with no rows';
   END IF;
   RAISE NOTICE 'C1 PASS — no rows means no consent';
 
   -- ===== C2 ===============================================================
-  v_changed := record_sensitive_data_consent(v_a, 'health', true, '2026-11-19');
+  v_changed := record_sensitive_data_consent(test.pid(v_a), 'health', true, '2026-11-19');
   SELECT version INTO v_version
     FROM sensitive_data_consents
-    WHERE user_id = v_a AND category = 'health' AND granted;
+    WHERE player_id = test.pid(v_a) AND category = 'health' AND granted;
   IF NOT v_changed OR v_version IS DISTINCT FROM '2026-11-19'
-     OR NOT has_sensitive_data_consent(v_a, 'health') THEN
+     OR NOT has_sensitive_data_consent(test.pid(v_a), 'health') THEN
     RAISE EXCEPTION 'C2 FAIL: changed=% version=%', v_changed, v_version;
   END IF;
   RAISE NOTICE 'C2 PASS — grant recorded with its version';
 
   -- ===== C3 ===============================================================
-  v_changed := record_sensitive_data_consent(v_a, 'health', true, '2026-11-19');
-  SELECT count(*) INTO v_count FROM sensitive_data_consents WHERE user_id = v_a;
+  v_changed := record_sensitive_data_consent(test.pid(v_a), 'health', true, '2026-11-19');
+  SELECT count(*) INTO v_count FROM sensitive_data_consents WHERE player_id = test.pid(v_a);
   IF v_changed OR v_count <> 1 THEN
     RAISE EXCEPTION 'C3 FAIL: changed=% rows=% (expected false, 1)', v_changed, v_count;
   END IF;
   RAISE NOTICE 'C3 PASS — re-granting the same wording writes nothing';
 
   -- ===== C4 ===============================================================
-  v_changed := record_sensitive_data_consent(v_a, 'health', true, '2027-01-01');
-  SELECT count(*) INTO v_count FROM sensitive_data_consents WHERE user_id = v_a;
+  v_changed := record_sensitive_data_consent(test.pid(v_a), 'health', true, '2027-01-01');
+  SELECT count(*) INTO v_count FROM sensitive_data_consents WHERE player_id = test.pid(v_a);
   SELECT version INTO v_version FROM sensitive_data_consents
-    WHERE user_id = v_a ORDER BY id DESC LIMIT 1;
+    WHERE player_id = test.pid(v_a) ORDER BY id DESC LIMIT 1;
   IF NOT v_changed OR v_count <> 2 OR v_version <> '2027-01-01' THEN
     RAISE EXCEPTION 'C4 FAIL: changed=% rows=% newest=%', v_changed, v_count, v_version;
   END IF;
   RAISE NOTICE 'C4 PASS — newer wording is recorded as a new grant';
 
   -- ===== C5 ===============================================================
-  v_changed := record_sensitive_data_consent(v_a, 'health', false);
+  v_changed := record_sensitive_data_consent(test.pid(v_a), 'health', false);
   SELECT version INTO v_version FROM sensitive_data_consents
-    WHERE user_id = v_a ORDER BY id DESC LIMIT 1;
+    WHERE player_id = test.pid(v_a) ORDER BY id DESC LIMIT 1;
   IF NOT v_changed OR v_version IS NOT NULL
-     OR has_sensitive_data_consent(v_a, 'health') THEN
+     OR has_sensitive_data_consent(test.pid(v_a), 'health') THEN
     RAISE EXCEPTION 'C5 FAIL: changed=% version=%', v_changed, v_version;
   END IF;
   RAISE NOTICE 'C5 PASS — withdrawal recorded, consent now false';
 
   -- ===== C6 ===============================================================
-  v_changed := record_sensitive_data_consent(v_a, 'health', false);
+  v_changed := record_sensitive_data_consent(test.pid(v_a), 'health', false);
   IF v_changed THEN
     RAISE EXCEPTION 'C6 FAIL: a second withdrawal wrote a row';
   END IF;
-  v_changed := record_sensitive_data_consent(v_b, 'financial', false);
-  IF v_changed OR EXISTS (SELECT 1 FROM sensitive_data_consents WHERE user_id = v_b) THEN
+  v_changed := record_sensitive_data_consent(test.pid(v_b), 'financial', false);
+  IF v_changed OR EXISTS (SELECT 1 FROM sensitive_data_consents WHERE player_id = test.pid(v_b)) THEN
     RAISE EXCEPTION 'C6 FAIL: withdrawing a consent never granted wrote a row';
   END IF;
   RAISE NOTICE 'C6 PASS — redundant withdrawals write nothing';
 
   -- ===== C7 ===============================================================
-  PERFORM record_sensitive_data_consent(v_a, 'health', true, '2026-11-19');
-  PERFORM record_sensitive_data_consent(v_a, 'financial', true, '2026-11-19');
-  PERFORM record_sensitive_data_consent(v_a, 'health', false);
-  IF has_sensitive_data_consent(v_a, 'health')
-     OR NOT has_sensitive_data_consent(v_a, 'financial') THEN
+  PERFORM record_sensitive_data_consent(test.pid(v_a), 'health', true, '2026-11-19');
+  PERFORM record_sensitive_data_consent(test.pid(v_a), 'financial', true, '2026-11-19');
+  PERFORM record_sensitive_data_consent(test.pid(v_a), 'health', false);
+  IF has_sensitive_data_consent(test.pid(v_a), 'health')
+     OR NOT has_sensitive_data_consent(test.pid(v_a), 'financial') THEN
     RAISE EXCEPTION 'C7 FAIL: categories are not independent';
   END IF;
   RAISE NOTICE 'C7 PASS — withdrawing health leaves financial consent intact';
 
   -- ===== C8 ===============================================================
   BEGIN
-    PERFORM record_sensitive_data_consent(v_b, 'health', true, NULL);
+    PERFORM record_sensitive_data_consent(test.pid(v_b), 'health', true, NULL);
     RAISE EXCEPTION 'C8 FAIL: a grant with no version was accepted';
   EXCEPTION WHEN invalid_parameter_value THEN
     NULL;
   END;
   BEGIN
-    INSERT INTO sensitive_data_consents (user_id, category, granted, version)
-      VALUES (v_b, 'health', false, '2026-11-19');
+    INSERT INTO sensitive_data_consents (player_id, category, granted, version)
+      VALUES (test.pid(v_b), 'health', false, '2026-11-19');
     RAISE EXCEPTION 'C8 FAIL: a withdrawal carrying a version was stored';
   EXCEPTION WHEN check_violation THEN
     NULL;
@@ -149,7 +147,7 @@ BEGIN
   RAISE NOTICE 'C8 PASS — grants must name a version; withdrawals must not';
 
   -- ===== C9 ===============================================================
-  SELECT id INTO v_id FROM sensitive_data_consents WHERE user_id = v_a ORDER BY id LIMIT 1;
+  SELECT id INTO v_id FROM sensitive_data_consents WHERE player_id = test.pid(v_a) ORDER BY id LIMIT 1;
   BEGIN
     UPDATE sensitive_data_consents SET version = '1999-01-01' WHERE id = v_id;
     RAISE EXCEPTION 'C9 FAIL: a consent row was updated';
@@ -160,7 +158,7 @@ BEGIN
 
   -- ===== C10 ==============================================================
   BEGIN
-    PERFORM record_sensitive_data_consent(v_gone, 'health', true, '2026-11-19');
+    PERFORM record_sensitive_data_consent(test.pid(v_gone), 'health', true, '2026-11-19');
     RAISE EXCEPTION 'C10 FAIL: consent recorded for a deleted user';
   EXCEPTION WHEN no_data_found THEN
     NULL;
@@ -186,8 +184,8 @@ BEGIN
     json_build_object('sub', v_a_auth, 'role', 'authenticated')::text, true);
   BEGIN
     SET LOCAL ROLE authenticated;
-    INSERT INTO sensitive_data_consents (user_id, category, granted, version)
-      VALUES (v_a, 'health', true, '2026-11-19');
+    INSERT INTO sensitive_data_consents (player_id, category, granted, version)
+      VALUES (test.pid(v_a), 'health', true, '2026-11-19');
     RAISE EXCEPTION 'C11 FAIL: a user inserted their own consent grant';
   EXCEPTION WHEN insufficient_privilege THEN
     NULL;
@@ -196,24 +194,24 @@ BEGIN
   RAISE NOTICE 'C11 PASS — no client write path to the consent log';
 
   -- ===== C12 ==============================================================
-  PERFORM record_sensitive_data_consent(v_b, 'health', true, '2026-11-19');
+  PERFORM record_sensitive_data_consent(test.pid(v_b), 'health', true, '2026-11-19');
 
   SET LOCAL ROLE authenticated;
-  SELECT count(*) INTO v_count FROM sensitive_data_consents WHERE user_id = v_a;
+  SELECT count(*) INTO v_count FROM sensitive_data_consents WHERE player_id = test.pid(v_a);
   IF v_count = 0 THEN
     RESET ROLE;
     RAISE EXCEPTION 'C12 FAIL: user cannot read their own consent history';
   END IF;
-  SELECT count(*) INTO v_count FROM sensitive_data_consents WHERE user_id = v_b;
+  SELECT count(*) INTO v_count FROM sensitive_data_consents WHERE player_id = test.pid(v_b);
   IF v_count <> 0 THEN
     RESET ROLE;
     RAISE EXCEPTION 'C12 FAIL: user reads another user''s consent history';
   END IF;
-  IF has_sensitive_data_consent(v_b, 'health') THEN
+  IF has_sensitive_data_consent(test.pid(v_b), 'health') THEN
     RESET ROLE;
     RAISE EXCEPTION 'C12 FAIL: has_sensitive_data_consent reveals another user''s consent';
   END IF;
-  IF NOT has_sensitive_data_consent(v_a, 'financial') THEN
+  IF NOT has_sensitive_data_consent(test.pid(v_a), 'financial') THEN
     RESET ROLE;
     RAISE EXCEPTION 'C12 FAIL: has_sensitive_data_consent cannot see the user''s own grant';
   END IF;
@@ -223,21 +221,21 @@ BEGIN
 
   -- ===== B1 ===============================================================
   BEGIN
-    PERFORM set_player_bank_account(v_b, 'MBBEMYKL', 'Maybank', 'Consent B', '514100004511');
+    PERFORM set_player_bank_account(test.pid(v_b), 'MBBEMYKL', 'Maybank', 'Consent B', '514100004511');
     RAISE EXCEPTION 'B1 FAIL: bank details saved without financial consent';
   EXCEPTION WHEN raise_exception THEN
     IF SQLERRM NOT LIKE 'CONSENT_REQUIRED:%' THEN
       RAISE EXCEPTION 'B1 FAIL: refused for the wrong reason: %', SQLERRM;
     END IF;
   END;
-  IF EXISTS (SELECT 1 FROM player_bank_accounts WHERE user_id = v_b) THEN
+  IF EXISTS (SELECT 1 FROM player_bank_accounts WHERE player_id = test.pid(v_b)) THEN
     RAISE EXCEPTION 'B1 FAIL: a bank row exists without consent';
   END IF;
   RAISE NOTICE 'B1 PASS — no bank details without financial consent';
 
   -- ===== B2 ===============================================================
-  PERFORM record_sensitive_data_consent(v_b, 'financial', true, '2026-11-19');
-  v_res := set_player_bank_account(v_b, 'MBBEMYKL', 'Maybank', 'Consent B', '514100004511');
+  PERFORM record_sensitive_data_consent(test.pid(v_b), 'financial', true, '2026-11-19');
+  v_res := set_player_bank_account(test.pid(v_b), 'MBBEMYKL', 'Maybank', 'Consent B', '514100004511');
   IF v_res->>'id' IS NULL THEN
     RAISE EXCEPTION 'B2 FAIL: details not saved with consent: %', v_res;
   END IF;
@@ -245,18 +243,18 @@ BEGIN
 
   -- ===== B3 ===============================================================
   -- A second account supersedes the first, so there is an inactive row too.
-  PERFORM set_player_bank_account(v_b, 'CIBBMYKL', 'CIMB Bank', 'Consent B', '800000004512');
-  v_res := set_player_bank_account(v_b, NULL, NULL, NULL, NULL);
+  PERFORM set_player_bank_account(test.pid(v_b), 'CIBBMYKL', 'CIMB Bank', 'Consent B', '800000004512');
+  v_res := set_player_bank_account(test.pid(v_b), NULL, NULL, NULL, NULL);
   IF NOT (v_res->>'changed')::boolean
-     OR EXISTS (SELECT 1 FROM player_bank_accounts WHERE user_id = v_b)
-     OR has_sensitive_data_consent(v_b, 'financial') THEN
+     OR EXISTS (SELECT 1 FROM player_bank_accounts WHERE player_id = test.pid(v_b))
+     OR has_sensitive_data_consent(test.pid(v_b), 'financial') THEN
     RAISE EXCEPTION 'B3 FAIL: clearing did not erase every row and withdraw: %', v_res;
   END IF;
   RAISE NOTICE 'B3 PASS — clearing erases active and superseded details and withdraws consent';
 
   -- ===== B4 ===============================================================
   BEGIN
-    PERFORM set_player_bank_account(v_b, 'MBBEMYKL', 'Maybank', 'Consent B', '514100004511');
+    PERFORM set_player_bank_account(test.pid(v_b), 'MBBEMYKL', 'Maybank', 'Consent B', '514100004511');
     RAISE EXCEPTION 'B4 FAIL: details saved after consent was withdrawn';
   EXCEPTION WHEN raise_exception THEN
     IF SQLERRM NOT LIKE 'CONSENT_REQUIRED:%' THEN
@@ -266,26 +264,26 @@ BEGIN
   RAISE NOTICE 'B4 PASS — withdrawn consent blocks the next save';
 
   -- ===== B5 ===============================================================
-  PERFORM record_sensitive_data_consent(v_b, 'financial', true, '2026-11-19');
-  v_res := set_player_bank_account(v_b, NULL, NULL, NULL, NULL);
-  IF (v_res->>'changed')::boolean OR has_sensitive_data_consent(v_b, 'financial') THEN
+  PERFORM record_sensitive_data_consent(test.pid(v_b), 'financial', true, '2026-11-19');
+  v_res := set_player_bank_account(test.pid(v_b), NULL, NULL, NULL, NULL);
+  IF (v_res->>'changed')::boolean OR has_sensitive_data_consent(test.pid(v_b), 'financial') THEN
     RAISE EXCEPTION 'B5 FAIL: clearing nothing must still withdraw: %', v_res;
   END IF;
   RAISE NOTICE 'B5 PASS — clearing with no active details still withdraws consent';
 
   -- ===== B6 ===============================================================
   BEGIN
-    INSERT INTO player_bank_accounts (user_id, bank_name, bank_code, account_holder,
+    INSERT INTO player_bank_accounts (player_id, bank_name, bank_code, account_holder,
                                       account_number, is_active, redacted_at)
-      VALUES (v_b, 'Maybank', 'MBBEMYKL', 'Consent B', '514100004511', false, now());
+      VALUES (test.pid(v_b), 'Maybank', 'MBBEMYKL', 'Consent B', '514100004511', false, now());
     RAISE EXCEPTION 'B6 FAIL: a redacted row kept the full number';
   EXCEPTION WHEN check_violation THEN
     NULL;
   END;
   BEGIN
-    INSERT INTO player_bank_accounts (user_id, bank_name, bank_code, account_holder,
+    INSERT INTO player_bank_accounts (player_id, bank_name, bank_code, account_holder,
                                       account_number, is_active, redacted_at)
-      VALUES (v_b, 'Maybank', 'MBBEMYKL', 'Consent B', '****4511', true, now());
+      VALUES (test.pid(v_b), 'Maybank', 'MBBEMYKL', 'Consent B', '****4511', true, now());
     RAISE EXCEPTION 'B6 FAIL: a redacted row was active';
   EXCEPTION WHEN check_violation THEN
     NULL;
@@ -299,7 +297,7 @@ BEGIN
   BEGIN
     SET LOCAL ROLE authenticated;
     INSERT INTO storage.objects (bucket_id, name)
-      VALUES ('oku-documents', 'users/' || v_a::text || '/oku/1.png');
+      VALUES ('oku-documents', 'players/' || test.pid(v_a)::text || '/oku/1.png');
     RAISE EXCEPTION 'H1 FAIL: OKU card uploaded without health consent';
   EXCEPTION WHEN insufficient_privilege THEN
     NULL;
@@ -308,10 +306,10 @@ BEGIN
   RAISE NOTICE 'H1 PASS — no OKU upload without health consent';
 
   -- ===== H2 ===============================================================
-  PERFORM record_sensitive_data_consent(v_a, 'health', true, '2026-11-19');
+  PERFORM record_sensitive_data_consent(test.pid(v_a), 'health', true, '2026-11-19');
   SET LOCAL ROLE authenticated;
   INSERT INTO storage.objects (bucket_id, name)
-    VALUES ('oku-documents', 'users/' || v_a::text || '/oku/2.png');
+    VALUES ('oku-documents', 'players/' || test.pid(v_a)::text || '/oku/2.png');
   RESET ROLE;
   PERFORM set_config('request.jwt.claims', '{}', true);
   RAISE NOTICE 'H2 PASS — OKU upload allowed once health consent is granted';

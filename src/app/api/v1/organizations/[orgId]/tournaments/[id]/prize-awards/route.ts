@@ -64,7 +64,7 @@ async function handleGet(
 }
 
 /**
- * Names a winner. Body: { user_id, category, place?, amount_cents }. Owner only
+ * Names a winner. Body: { player_id, category, place?, amount_cents }. Owner only
  * (payout.request): a wrong name here becomes an irreversible transfer, so it
  * sits with the same people who decide where payouts go, and an admin checks it
  * again before approving. enter_prize_award does every check that can be done
@@ -79,15 +79,15 @@ async function handlePost(
   const auth = await authorizeOrgPermission(orgId, "payout.request");
   if (!auth.ok) return auth.response;
 
-  let body: { user_id?: unknown; category?: unknown; place?: unknown; amount_cents?: unknown };
+  let body: { player_id?: unknown; category?: unknown; place?: unknown; amount_cents?: unknown };
   try {
     body = await request.json();
   } catch {
     return errorResponse("VALIDATION_ERROR", errorText("invalidRequestBody"), 400);
   }
 
-  if (typeof body.user_id !== "string" || !UUID_RE.test(body.user_id)) {
-    return errorResponse("VALIDATION_ERROR", "user_id must be a valid ID", 400);
+  if (typeof body.player_id !== "string" || !UUID_RE.test(body.player_id)) {
+    return errorResponse("VALIDATION_ERROR", "player_id must be a valid ID", 400);
   }
   const category = typeof body.category === "string" ? body.category.trim() : "";
   if (!category || category.length > 255) {
@@ -110,7 +110,7 @@ async function handlePost(
 
   const { data, error } = await supabaseAdmin.rpc("enter_prize_award", {
     p_tournament_id: id,
-    p_user_id: body.user_id,
+    p_player_id: body.player_id,
     p_category: category,
     p_place: place,
     p_amount_cents: amountCents,

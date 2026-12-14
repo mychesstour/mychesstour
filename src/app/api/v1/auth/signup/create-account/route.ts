@@ -25,26 +25,8 @@ import { apiLocale, errorText, withRequestLocale } from "@/i18n/api-locale";
 // Undo a freshly-created account when a post-creation step (storing/sending the
 // verification code) fails — otherwise the half-provisioned account would block
 // the user from ever retrying signup (the email already exists).
-// public.users has no FK to auth.users, so both must be removed explicitly; the
-// player_profiles row cascades from public.users via ON DELETE CASCADE.
-//
-// Takes the AUTH id (what auth.admin.createUser returns). The users row is
-// matched on auth_user_id, not id — those are equal for self-signup today, but
-// relying on that here would make the rollback silently no-op the moment they
-// diverge, leaving exactly the half-provisioned account this exists to prevent.
+// Deleting the auth user removes the users and player_profiles rows by cascade.
 async function rollbackAccount(authUserId: string): Promise<void> {
-  const { error: dbDeleteError } = await supabaseAdmin
-    .from("users")
-    .delete()
-    .eq("auth_user_id", authUserId);
-  if (dbDeleteError) {
-    console.error(
-      "Failed to roll back users row for auth ID:",
-      authUserId,
-      dbDeleteError,
-    );
-  }
-
   const { error: authDeleteError } =
     await supabaseAdmin.auth.admin.deleteUser(authUserId);
   if (authDeleteError) {

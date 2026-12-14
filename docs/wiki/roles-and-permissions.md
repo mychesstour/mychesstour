@@ -195,34 +195,47 @@ tournament's refunds), `bank_account.manage`, `payout.view` and
 `payout.request`. `registration.view` and `payment.view` are enforced only
 through **RLS** read policies, and `tournament.delete` is checked nowhere.
 
-## Whose id is being checked (#501)
+## Whose id is being checked (#501, #1000)
 
-Every permission helper and every RLS policy takes a **`public.users.id`** — never
-an `auth.uid()`. The two are different identifier spaces bridged only by
-`users.auth_user_id`:
+There are two kinds of id, and every helper says which it takes:
 
-- **`app_user_id()`** (`003_functions_triggers.sql`) resolves the caller's JWT
-  `sub` to their `users.id`. It is `STABLE`, so Postgres evaluates it once per
-  statement rather than once per row. It returns NULL for an unauthenticated or
-  unlinked session, which makes every comparison fail closed. **`auth.uid()`
-  appears nowhere else in the schema** — not in a policy, not in a storage
-  policy. The app-side twin is `lookupAppUserId`
-  (`src/services/supabase/identity.ts`).
-- **`can_act_for(p_user_id)`** answers "may the caller act on this user's
-  behalf": the caller is `p_user_id`, or holds an `active` guardianship of them
-  (#707, `003_functions_triggers.sql`). A revoked or
-  claimed guardianship stops counting at once, and a dependent never gains
-  access to their guardian. It began as the bare self check (#501) so that this
-  widening was one function body rather than another policy sweep. Used by the
-  `player_profiles` (read, insert, update), `registrations`, `payments`,
-  `refunds`, `player_bank_accounts`, `sensitive_data_consents` and
-  `prize_awards` read policies. `supabase/tests/guardian_access.sql` covers it.
+- An **account** is a `users` row. `users.id` *is* the Supabase Auth id
+  (`auth.users.id`, foreign key, `ON DELETE CASCADE`), so the JWT `sub` names
+  the account directly. Roles, memberships, payers, guardians and every `*_by`
+  column hold account ids.
+- A **player** is a `player_profiles` row with its own random id.
+  `player_profiles.user_id` is the account that signs in as that player, NULL
+  for a dependent who has no login. Registrations, winners, prize awards,
+  player bank accounts, consents and OKU cards hold player ids. A player who
+  signs up gets a fresh id too, so a user id is never mistaken for a player
+  id.
+
+The helpers:
+
+- **`app_user_id()`** (`003_functions_triggers.sql`) is the caller's account
+  id: `auth.uid()`, when a `users` row exists for it. It is `STABLE`, so
+  Postgres evaluates it once per statement rather than once per row, and
+  returns NULL for an unauthenticated session or one with no account row,
+  which makes every comparison fail closed. **`auth.uid()` appears nowhere
+  else in the schema**, not in a policy and not in a storage policy. The
+  app-side twin is `lookupAppUserId` (`src/services/supabase/identity.ts`).
+- **`app_player_id()`** is the caller's own player id. The app-side twins are
+  `lookupAppPlayerId` and the request-cached `getAppPlayerId()`
+  (`src/services/supabase/permission.ts`).
+- **`can_act_for(p_player_id)`** answers "may the caller act on this player's
+  behalf": the player is the caller's own, or the caller holds an `active`
+  guardianship of them (#707). A revoked or claimed guardianship stops
+  counting at once, and a dependent never gains access to their guardian. Used
+  by the `player_profiles`, `registrations`, `payments`, `refunds`,
+  `player_bank_accounts`, `sensitive_data_consents` and `prize_awards` read
+  policies, and by the OKU card storage policy on `players/<player id>/`.
+  `supabase/tests/guardian_access.sql` covers it.
 
 > ⚠️ **Four policy groups deliberately do NOT use `can_act_for()`** and must not
 > start: `users`, `user_global_roles`, `organization_memberships`, and the
 > own-account `audit_logs` policy. Acting on someone's behalf must never confer
 > their platform-admin role or org membership. Each carries a comment saying so
-> at the policy site; `supabase/tests/identity_indirection.sql` scenario I5 and
+> at the policy site; `supabase/tests/players_vs_users.sql` scenario I5 and
 > `guardian_access.sql` A2 are the regression guards.
 
 ### Clients can't write to tables
@@ -248,20 +261,19 @@ policies in `005_bucket_policies.sql`.
 `USING (app_user_id() = id)` UPDATE policy with no column restriction. Postgres
 reuses an UPDATE policy's `USING` as its `WITH CHECK` when none is given, and
 `app_user_id()` is `STABLE` (resolved against the pre-update snapshot), so that
-check only ever pinned `id`. Every other column was writable
-through PostgREST by anyone holding that user's JWT — including `auth_user_id`
-(null it and the account is orphaned; app_user_id() returns NULL forever) and
-the verification flag (self-verify, skipping the emailed code).
+check only ever pinned `id`. Every other column was writable through PostgREST
+by anyone holding that user's JWT, including the verification flag
+(self-verify, skipping the emailed code).
 
-`guard_users_identity_columns` (003) is the backstop: a BEFORE UPDATE trigger
-rejecting changes to `id` or `auth_user_id` whenever `auth.uid()` is non-NULL,
-i.e. whenever a user JWT is driving the statement. Service-role and SECURITY
-DEFINER writes have no `sub` and pass, so `handle_new_user` and the future claim
-flow (#505) still work. Scenario I6 covers all of it.
+With no client write privilege on any table (#951), nothing a session sends
+can change `users.id`, `users.verified_at` or `player_profiles.user_id`, the
+link between an account and its player. `supabase/tests/players_vs_users.sql`
+scenario I6 checks all three.
 
 In application code, `AuthIdentity.id` is the **`users.id`** and
-`AuthIdentity.authUserId` is the auth id. Only calls into Supabase Auth itself
-(`auth.admin.deleteUser`, `updateUserById`) take the latter.
+`AuthIdentity.authUserId` is the JWT `sub`: the same value, once the account row
+exists. Code that needs the caller's player asks for it with `getAppPlayerId()`;
+it never derives a player id from a user id.
 
 ---
 

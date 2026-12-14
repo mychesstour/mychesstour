@@ -38,22 +38,11 @@ DECLARE
   v_status      text;
 BEGIN
   -- ---- fixtures ------------------------------------------------------------
-  INSERT INTO users (auth_user_id, email, first_name, last_name)
-    VALUES (gen_random_uuid(), 'x-parent@test.local', 'Pat', 'Parent')
-    RETURNING id INTO v_parent;
-  INSERT INTO users (auth_user_id, email, first_name, last_name)
-    VALUES (gen_random_uuid(), 'x-player@test.local', 'Bea', 'Player')
-    RETURNING id INTO v_player;
-  INSERT INTO users (auth_user_id, email, first_name, last_name)
-    VALUES (gen_random_uuid(), 'x-helper@test.local', 'Hal', 'Helper')
-    RETURNING id INTO v_helper;
-  INSERT INTO users (auth_user_id, email, first_name, last_name)
-    VALUES (gen_random_uuid(), 'x-other@test.local', 'Otto', 'Other')
-    RETURNING id INTO v_other;
-  INSERT INTO users (auth_user_id, email, first_name, last_name)
-    VALUES (gen_random_uuid(), 'x-inviter@test.local', 'Ivy', 'Inviter')
-    RETURNING id INTO v_inviter;
-  INSERT INTO player_profiles (user_id) VALUES (v_parent), (v_player), (v_helper), (v_other), (v_inviter);
+  v_parent := test.account('x-parent@test.local', 'Pat', 'Parent', gen_random_uuid());
+  v_player := test.account('x-player@test.local', 'Bea', 'Player', gen_random_uuid());
+  v_helper := test.account('x-helper@test.local', 'Hal', 'Helper', gen_random_uuid());
+  v_other := test.account('x-other@test.local', 'Otto', 'Other', gen_random_uuid());
+  v_inviter := test.account('x-inviter@test.local', 'Ivy', 'Inviter', gen_random_uuid());
 
   v_res := create_dependent(
     p_guardian_user_id => v_parent,
@@ -99,7 +88,7 @@ BEGIN
   IF v_status <> 'pending' THEN
     RAISE EXCEPTION 'X2 FAIL: the refused invitation is %', v_status;
   END IF;
-  IF EXISTS (SELECT 1 FROM guardianships WHERE dependent_user_id = v_player) THEN
+  IF EXISTS (SELECT 1 FROM guardianships WHERE dependent_player_id = test.pid(v_player)) THEN
     RAISE EXCEPTION 'X2 FAIL: a helper guardianship was created';
   END IF;
   RAISE NOTICE 'X2 PASS: an earlier invitation can''t be accepted once the player has a dependent';
@@ -136,7 +125,7 @@ BEGIN
     p_basis            => 'minor',
     p_terms_version    => '2026-11-24'
   );
-  v_child := (SELECT dependent_user_id FROM guardianships WHERE guardian_user_id = v_other);
+  v_child := (SELECT dependent_player_id FROM guardianships WHERE guardian_user_id = v_other);
   PERFORM revoke_dependent(v_other, v_child);
   UPDATE guardianships SET status = 'active', revoked_at = NULL WHERE id = v_helpership;
   BEGIN
@@ -195,7 +184,7 @@ BEGIN
     RAISE EXCEPTION 'X6 FAIL: the player couldn''t add a dependent after their helper left';
   END IF;
 
-  PERFORM revoke_dependent(v_player, (SELECT dependent_user_id FROM guardianships WHERE guardian_user_id = v_player));
+  PERFORM revoke_dependent(v_player, (SELECT dependent_player_id FROM guardianships WHERE guardian_user_id = v_player));
   PERFORM create_helper_invitation(v_player, 'x-helper@test.local', 'carer', repeat('6', 64));
   v_res := accept_helper_invitation(repeat('6', 64), v_helper, '2026-11-24');
   IF NOT EXISTS (SELECT 1 FROM guardianships

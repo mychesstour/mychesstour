@@ -287,17 +287,15 @@ BEGIN
   END IF;
 
   -- ---- N4 -----------------------------------------------------------------
-  INSERT INTO users (auth_user_id, email, first_name, last_name)
-    VALUES (gen_random_uuid(), 'bank-review-player@test.local', 'Review', 'Player')
-    RETURNING id INTO v_user;
-  PERFORM record_sensitive_data_consent(v_user, 'financial', true, '2026-11-19');
-  v_player := (set_player_bank_account(v_user, 'MBBEMYKL', 'Maybank', 'Review Player', '514199990001') ->> 'id')::uuid;
+  v_user := test.account('bank-review-player@test.local', 'Review', 'Player', gen_random_uuid());
+  PERFORM record_sensitive_data_consent(test.pid(v_user), 'financial', true, '2026-11-19');
+  v_player := (set_player_bank_account(test.pid(v_user), 'MBBEMYKL', 'Maybank', 'Review Player', '514199990001') ->> 'id')::uuid;
   v_result := settle_bank_account_verification(v_player, 108, true, NULL, 'NOT THE PLAYER', false);
   IF v_result->>'owner' <> 'player' OR v_result->>'status' <> 'name_mismatch' THEN
     RAISE EXCEPTION 'N4 FAIL: player settle %', v_result;
   END IF;
   v_result := review_bank_account_name(v_player, NULL, 'confirm', 'Checked with the player');
-  IF NOT (v_result->>'verified')::boolean OR (v_result->>'user_id')::uuid <> v_user THEN
+  IF NOT (v_result->>'verified')::boolean OR (v_result->>'player_id')::uuid <> test.pid(v_user) THEN
     RAISE EXCEPTION 'N4 FAIL: player review %', v_result;
   END IF;
   IF (SELECT status FROM player_bank_accounts WHERE id = v_player) <> 'verified' THEN

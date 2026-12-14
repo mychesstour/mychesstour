@@ -9,8 +9,8 @@ export interface PrizePayee {
 }
 
 interface PayeeRow {
-  winner_user_id: string;
-  payee_user_id: string;
+  winner_player_id: string;
+  payee_player_id: string;
   reason: PrizePayeeReason;
 }
 
@@ -34,10 +34,10 @@ export async function loadPrizePayees(
     ok: true,
     payees: new Map(
       ((data ?? []) as PayeeRow[]).map((r) => [
-        r.winner_user_id,
+        r.winner_player_id,
         {
-          winnerId: r.winner_user_id,
-          payeeId: r.payee_user_id,
+          winnerId: r.winner_player_id,
+          payeeId: r.payee_player_id,
           reason: r.reason,
         },
       ]),
@@ -46,21 +46,28 @@ export async function loadPrizePayees(
 }
 
 export async function minorDependentIds(
-  guardianId: string,
+  guardianPlayerId: string,
 ): Promise<
   { ok: true; ids: string[] } | { ok: false; error: { message: string } }
 > {
+  const { data: guardian, error: guardianError } = await supabaseAdmin
+    .from("player_profiles")
+    .select("user_id")
+    .eq("id", guardianPlayerId)
+    .maybeSingle();
+  if (guardianError)
+    return { ok: false, error: { message: guardianError.message } };
+  if (!guardian?.user_id) return { ok: true, ids: [] };
+
   const { data, error } = await supabaseAdmin
     .from("guardianships")
-    .select("dependent_user_id")
-    .eq("guardian_user_id", guardianId)
+    .select("dependent_player_id")
+    .eq("guardian_user_id", guardian.user_id)
     .eq("status", "active")
     .eq("basis", "minor");
   if (error) return { ok: false, error: { message: error.message } };
   return {
     ok: true,
-    ids: ((data ?? []) as { dependent_user_id: string }[]).map(
-      (r) => r.dependent_user_id,
-    ),
+    ids: (data ?? []).map((r) => r.dependent_player_id),
   };
 }

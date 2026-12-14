@@ -94,7 +94,7 @@ async function handleGet(
   const { data: members, error: membersError } = await supabaseAdmin
     .from("organization_memberships")
     .select(
-      "user_id, joined_at, users(email, first_name, last_name, avatar_path), roles(name)",
+      "user_id, joined_at, users(email, avatar_path, ...player_profiles!user_id(first_name, last_name)), roles(name)",
     )
     .eq("organization_id", orgId)
     .order("joined_at", { ascending: true });

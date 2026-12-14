@@ -288,7 +288,7 @@ function playerIdTakenResponse(
 }
 
 export async function checkPlayerIdsAvailable(
-  userId: string,
+  playerId: string,
   update: UpdateProfilePayload,
   existing: Partial<ExistingProfileFields> | null,
   context: string,
@@ -301,7 +301,7 @@ export async function checkPlayerIdsAvailable(
   const { data, error } = await supabaseAdmin
     .from("player_profiles")
     .select("fide_id, mcf_id")
-    .neq("user_id", userId)
+    .neq("id", playerId)
     .or(changed.map((field) => `${field}.eq.${update[field]}`).join(","));
   if (error) {
     return internalErrorResponse(`${context}: player ID check failed`, error);

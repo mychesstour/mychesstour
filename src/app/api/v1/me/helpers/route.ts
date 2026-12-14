@@ -39,31 +39,21 @@ async function handleGet(): Promise<NextResponse> {
   const claims = await getAuthClaims();
   if (!claims) return unauthorized();
 
-  const [accountRes, profileRes] = await Promise.all([
-    supabaseAdmin
-      .from("users")
-      .select("account_type, auth_user_id")
-      .eq("id", claims.id)
-      .single(),
-    supabaseAdmin
-      .from("player_profiles")
-      .select("date_of_birth")
-      .eq("user_id", claims.id)
-      .maybeSingle(),
-  ]);
-  const lookupError = accountRes.error ?? profileRes.error;
-  if (lookupError) {
+  const profileRes = await supabaseAdmin
+    .from("player_profiles")
+    .select("date_of_birth")
+    .eq("user_id", claims.id)
+    .maybeSingle();
+  if (profileRes.error) {
     return internalErrorResponse(
       "GET /api/v1/me/helpers: account lookup failed",
-      lookupError,
+      profileRes.error,
     );
   }
 
-  const dateOfBirth = profileRes.data?.date_of_birth as string | null;
+  const dateOfBirth = profileRes.data?.date_of_birth ?? null;
   const canInvite =
-    accountRes.data?.account_type === "self" &&
-    accountRes.data?.auth_user_id != null &&
-    !(dateOfBirth && isUnderAdultAge(dateOfBirth));
+    profileRes.data !== null && !(dateOfBirth && isUnderAdultAge(dateOfBirth));
 
   const overview = await loadHelpersOverview(claims.id, canInvite);
   if (!overview.ok) {
@@ -128,9 +118,9 @@ async function handlePost(request: NextRequest): Promise<NextResponse> {
   };
 
   const { data: player } = await supabaseAdmin
-    .from("users")
+    .from("player_profiles")
     .select("first_name, last_name")
-    .eq("id", claims.id)
+    .eq("user_id", claims.id)
     .single();
 
   let emailSent = true;

@@ -57,16 +57,16 @@ $$;
 CREATE FUNCTION pg_temp.cart(p_gwen uuid, p_kid1 uuid, p_kid2 uuid)
 RETURNS jsonb LANGUAGE sql AS $$
   SELECT jsonb_build_array(
-    jsonb_build_object('user_id', p_gwen, 'fee_tier', 'standard', 'amount_cents', 4000),
-    jsonb_build_object('user_id', p_kid1, 'fee_tier', 'age_based',   'amount_cents', 2000),
-    jsonb_build_object('user_id', p_kid2, 'fee_tier', 'age_based',   'amount_cents', 2000)
+    jsonb_build_object('player_id', test.pid(p_gwen), 'fee_tier', 'standard', 'amount_cents', 4000),
+    jsonb_build_object('player_id', test.pid(p_kid1), 'fee_tier', 'age_based',   'amount_cents', 2000),
+    jsonb_build_object('player_id', test.pid(p_kid2), 'fee_tier', 'age_based',   'amount_cents', 2000)
   );
 $$;
 
 CREATE FUNCTION pg_temp.statuses(p_tournament uuid)
 RETURNS text LANGUAGE sql AS $$
   SELECT string_agg(r.status::text, ',' ORDER BY u.first_name)
-  FROM registrations r JOIN users u ON u.id = r.user_id
+  FROM registrations r JOIN player_profiles u ON u.id = r.player_id
   WHERE r.tournament_id = p_tournament;
 $$;
 
@@ -98,22 +98,24 @@ DECLARE
 BEGIN
   -- ---- fixtures -----------------------------------------------------------
   INSERT INTO organizations (name, entity_type) VALUES ('CHECKOUT ATTEMPTS ORG', 'individual') RETURNING id INTO v_org;
-  INSERT INTO users (auth_user_id, email, first_name, last_name)
-    VALUES (gen_random_uuid(), 'cart-gwen@test.local', 'Gwen', 'Guardian') RETURNING id INTO v_gwen;
-  INSERT INTO users (auth_user_id, email, first_name, last_name)
-    VALUES (gen_random_uuid(), 'cart-stranger@test.local', 'Stan', 'Stranger') RETURNING id INTO v_stranger;
-  INSERT INTO users (auth_user_id, email, first_name, last_name)
-    VALUES (gen_random_uuid(), 'cart-solo@test.local', 'Sol', 'Solo') RETURNING id INTO v_solo;
-  INSERT INTO users (email, first_name, last_name, account_type)
-    VALUES (NULL, 'Kai', 'Kid', 'managed') RETURNING id INTO v_kid1;
-  INSERT INTO users (email, first_name, last_name, account_type)
-    VALUES (NULL, 'Lia', 'Kid', 'managed') RETURNING id INTO v_kid2;
-  INSERT INTO player_profiles (user_id, date_of_birth) VALUES
-    (v_gwen, NULL), (v_stranger, NULL), (v_solo, NULL), (v_kid1, v_kid_dob), (v_kid2, v_kid_dob);
-  INSERT INTO guardianships (guardian_user_id, dependent_user_id, relationship,
+  v_gwen := test.account('cart-gwen@test.local', 'Gwen', 'Guardian', gen_random_uuid());
+  v_stranger := test.account('cart-stranger@test.local', 'Stan', 'Stranger', gen_random_uuid());
+  v_solo := test.account('cart-solo@test.local', 'Sol', 'Solo', gen_random_uuid());
+  v_kid1 := test.dependent('Kai', 'Kid');
+  v_kid2 := test.dependent('Lia', 'Kid');
+  UPDATE player_profiles p SET date_of_birth = v.date_of_birth
+    FROM (VALUES
+      (v_gwen, NULL),
+      (v_stranger, NULL),
+      (v_solo, NULL),
+      (v_kid1, v_kid_dob),
+      (v_kid2, v_kid_dob)
+    ) AS v(user_id, date_of_birth)
+    WHERE p.id = test.pid(v.user_id);
+  INSERT INTO guardianships (guardian_user_id, dependent_player_id, relationship,
                              basis, authorisation_method, terms_version, terms_accepted_at)
-  VALUES (v_gwen, v_kid1, 'parent', 'minor', NULL, '2026-11-24', now()),
-         (v_gwen, v_kid2, 'parent', 'minor', NULL, '2026-11-24', now());
+  VALUES (v_gwen, test.pid(v_kid1), 'parent', 'minor', NULL, '2026-11-24', now()),
+    (v_gwen, test.pid(v_kid2), 'parent', 'minor', NULL, '2026-11-24', now());
 
   v_t := pg_temp.tournament(v_org, 'CART T1', 100);
   SELECT gross_amount_cents INTO v_std
@@ -131,7 +133,7 @@ BEGIN
     RAISE EXCEPTION 'C1 FAIL: total % (expected %)', v_res->>'total_gross_cents', v_total;
   END IF;
   IF jsonb_array_length(v_res->'items') <> 3
-     OR (v_res->'items'->0->>'user_id')::uuid <> v_gwen
+     OR (v_res->'items'->0->>'player_id')::uuid <> test.pid(v_gwen)
      OR (v_res->'items'->1->>'gross_amount_cents')::integer <> v_jun THEN
     RAISE EXCEPTION 'C1 FAIL: items not returned in order: %', v_res->'items';
   END IF;
@@ -191,8 +193,8 @@ BEGIN
   END;
   BEGIN
     PERFORM start_checkout(v_gwen, v_t2, jsonb_build_array(
-      jsonb_build_object('user_id', v_kid1, 'fee_tier', 'age_based', 'amount_cents', 2000),
-      jsonb_build_object('user_id', v_kid1, 'fee_tier', 'age_based', 'amount_cents', 2000)));
+      jsonb_build_object('player_id', test.pid(v_kid1), 'fee_tier', 'age_based', 'amount_cents', 2000),
+      jsonb_build_object('player_id', test.pid(v_kid1), 'fee_tier', 'age_based', 'amount_cents', 2000)));
     RAISE EXCEPTION 'C9 FAIL: a participant listed twice was accepted';
   EXCEPTION WHEN OTHERS THEN
     IF SQLERRM NOT LIKE 'INVALID_CART:%' THEN RAISE; END IF;
@@ -236,7 +238,7 @@ BEGIN
 
   -- ===== C5 ===============================================================
   v_t := pg_temp.tournament(v_org, 'CART T3', 3);
-  PERFORM create_registration_with_payment(v_solo, v_t, 'standard', 4000);
+  PERFORM create_registration_with_payment(test.pid(v_solo), v_t, 'standard', 4000);
   BEGIN
     PERFORM start_checkout(v_gwen, v_t, pg_temp.cart(v_gwen, v_kid1, v_kid2));
     RAISE EXCEPTION 'C5 FAIL: a 3-seat cart fitted into 2 seats';
@@ -248,8 +250,8 @@ BEGIN
     RAISE EXCEPTION 'C5 FAIL: the refused cart left rows behind';
   END IF;
   v_res := start_checkout(v_gwen, v_t, jsonb_build_array(
-    jsonb_build_object('user_id', v_kid1, 'fee_tier', 'age_based', 'amount_cents', 2000),
-    jsonb_build_object('user_id', v_kid2, 'fee_tier', 'age_based', 'amount_cents', 2000)));
+    jsonb_build_object('player_id', test.pid(v_kid1), 'fee_tier', 'age_based', 'amount_cents', 2000),
+    jsonb_build_object('player_id', test.pid(v_kid2), 'fee_tier', 'age_based', 'amount_cents', 2000)));
   IF count_taken_seats(v_t) <> 3 THEN
     RAISE EXCEPTION 'C5 FAIL: the 2-seat cart didn''t fit (% seats taken)', count_taken_seats(v_t);
   END IF;
@@ -284,13 +286,13 @@ BEGIN
   v_old := (v_res->>'checkout_attempt_id')::uuid;
   UPDATE checkout_attempts SET chip_purchase_id = 'cart-purchase-c7' WHERE id = v_old;
   v_res := start_checkout(v_gwen, v_t, jsonb_build_array(
-    jsonb_build_object('user_id', v_gwen, 'fee_tier', 'standard', 'amount_cents', 4000),
-    jsonb_build_object('user_id', v_kid1, 'fee_tier', 'age_based',   'amount_cents', 2000)));
+    jsonb_build_object('player_id', test.pid(v_gwen), 'fee_tier', 'standard', 'amount_cents', 4000),
+    jsonb_build_object('player_id', test.pid(v_kid1), 'fee_tier', 'age_based',   'amount_cents', 2000)));
   v_attempt := (v_res->>'checkout_attempt_id')::uuid;
   IF v_res->'superseded_purchase_ids' <> '["cart-purchase-c7"]'::jsonb THEN
     RAISE EXCEPTION 'C7 FAIL: superseded purchases %', v_res->'superseded_purchase_ids';
   END IF;
-  SELECT status, cancellation_reason INTO v_row FROM registrations WHERE tournament_id = v_t AND user_id = v_kid2;
+  SELECT status, cancellation_reason INTO v_row FROM registrations WHERE tournament_id = v_t AND player_id = test.pid(v_kid2);
   IF v_row.status <> 'cancelled_payment' OR v_row.cancellation_reason <> 'checkout_superseded' THEN
     RAISE EXCEPTION 'C7 FAIL: the dropped participant is % (%)', v_row.status, v_row.cancellation_reason;
   END IF;
@@ -348,11 +350,11 @@ BEGIN
   v_res := start_checkout(v_gwen, v_t, pg_temp.cart(v_gwen, v_kid1, v_kid2));
   PERFORM settle_checkout_attempt((v_res->>'checkout_attempt_id')::uuid, true, v_total);
   v_t2 := pg_temp.tournament(v_org, 'CART T8', 100);
-  v_res := create_registration_with_payment(v_gwen, v_t2, 'standard', 4000);
+  v_res := create_registration_with_payment(test.pid(v_gwen), v_t2, 'standard', 4000);
   PERFORM settle_registration_payment((v_res->>'payment_id')::uuid, true, v_std);
-  v_res := create_registration_with_payment(v_kid1, v_t2, 'age_based', 2000, v_gwen);
+  v_res := create_registration_with_payment(test.pid(v_kid1), v_t2, 'age_based', 2000, v_gwen);
   PERFORM settle_registration_payment((v_res->>'payment_id')::uuid, true, v_jun);
-  v_res := create_registration_with_payment(v_kid2, v_t2, 'age_based', 2000, v_gwen);
+  v_res := create_registration_with_payment(test.pid(v_kid2), v_t2, 'age_based', 2000, v_gwen);
   PERFORM settle_registration_payment((v_res->>'payment_id')::uuid, true, v_jun);
   SELECT net_payout_cents INTO v_sum_cart FROM tournament_payout_summary WHERE tournament_id = v_t;
   SELECT net_payout_cents INTO v_sum_solo FROM tournament_payout_summary WHERE tournament_id = v_t2;
@@ -364,8 +366,8 @@ BEGIN
   -- ===== C11 ==============================================================
   v_t := pg_temp.tournament(v_org, 'CART T9', 100);
   v_res := start_checkout(v_gwen, v_t, jsonb_build_array(
-    jsonb_build_object('user_id', v_gwen, 'fee_tier', 'titled_players', 'amount_cents', 0),
-    jsonb_build_object('user_id', v_kid1, 'fee_tier', 'age_based', 'amount_cents', 2000)));
+    jsonb_build_object('player_id', test.pid(v_gwen), 'fee_tier', 'titled_players', 'amount_cents', 0),
+    jsonb_build_object('player_id', test.pid(v_kid1), 'fee_tier', 'age_based', 'amount_cents', 2000)));
   IF (v_res->'items'->0->>'gross_amount_cents')::integer <> 0
      OR (v_res->>'total_gross_cents')::integer <> v_jun THEN
     RAISE EXCEPTION 'C11 FAIL: free line % / total %', v_res->'items'->0, v_res->>'total_gross_cents';

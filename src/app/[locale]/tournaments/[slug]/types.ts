@@ -61,7 +61,7 @@ interface OrganizerDetail {
 
 export interface StartingRankPlayer {
   rank: number;
-  user_id: string;
+  player_id: string;
   name: string;
   title: string | null;
   fide_id: number | null;

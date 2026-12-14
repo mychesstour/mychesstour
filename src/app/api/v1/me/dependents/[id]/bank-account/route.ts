@@ -38,7 +38,7 @@ async function saveDetails(
   { ok: true; result: SetResult } | { ok: false; response: NextResponse }
 > {
   const { data, error } = await supabaseAdmin.rpc("set_player_bank_account", {
-    p_user_id: dependentId,
+    p_player_id: dependentId,
     p_bank_code: details.bank_code,
     p_bank_name: details.bank_name,
     p_account_holder: details.account_holder,

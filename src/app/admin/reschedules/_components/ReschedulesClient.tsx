@@ -71,9 +71,10 @@ function RequestCard({ req }: { req: RescheduleRequest }) {
   const [actionError, setActionError] = useState<string | null>(null);
 
   const zone = resolveTimeZone(req.tournament?.timezone);
-  const requester = req.requester
-    ? `${req.requester.first_name} ${req.requester.last_name}`
-    : "Unknown organizer";
+  const requester =
+    [req.requester?.first_name, req.requester?.last_name]
+      .filter(Boolean)
+      .join(" ") || "Unknown organizer";
   const config = STATUS_CONFIG[req.status];
 
   function submit(action: "approve" | "reject", reason?: string) {

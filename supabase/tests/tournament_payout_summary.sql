@@ -35,11 +35,11 @@ BEGIN
   -- fee 800 / net 9200.
   INSERT INTO organizations (name, entity_type) VALUES ('PAYOUT VIEW ORG', 'individual') RETURNING id INTO v_org;
 
-  INSERT INTO users (email, first_name, last_name) VALUES ('payout-a@test.local','A','T') RETURNING id INTO v_user_a;
-  INSERT INTO users (email, first_name, last_name) VALUES ('payout-b@test.local','B','T') RETURNING id INTO v_user_b;
-  INSERT INTO users (email, first_name, last_name) VALUES ('payout-c@test.local','C','T') RETURNING id INTO v_user_c;
-  INSERT INTO users (email, first_name, last_name) VALUES ('payout-d@test.local','D','T') RETURNING id INTO v_user_d;
-  INSERT INTO users (email, first_name, last_name) VALUES ('payout-e@test.local','E','T') RETURNING id INTO v_user_e;
+  v_user_a := test.account('payout-a@test.local', 'A', 'T');
+  v_user_b := test.account('payout-b@test.local', 'B', 'T');
+  v_user_c := test.account('payout-c@test.local', 'C', 'T');
+  v_user_d := test.account('payout-d@test.local', 'D', 'T');
+  v_user_e := test.account('payout-e@test.local', 'E', 'T');
 
   -- commission_rate (8) uses the table default.
   INSERT INTO tournaments (
@@ -80,13 +80,13 @@ BEGIN
 
   -- ===== S1: single paid registration; a pending one must be ignored ========
   -- The player is charged RM100, MCT keeps RM8 and the organizer earns RM92.
-  v_res  := create_registration_with_payment(v_user_a, v_t1, 'standard', 10000);
+  v_res  := create_registration_with_payment(test.pid(v_user_a), v_t1, 'standard', 10000);
   v_pay  := (v_res->>'payment_id')::uuid;
   SELECT gross_amount_cents INTO v_gross FROM payments WHERE id = v_pay;   -- 10000
   PERFORM settle_registration_payment(v_pay, true, v_gross);
 
   -- Pending attempt (never settled) — must NOT count toward any figure.
-  PERFORM create_registration_with_payment(v_user_b, v_t1, 'standard', 10000);
+  PERFORM create_registration_with_payment(test.pid(v_user_b), v_t1, 'standard', 10000);
 
   SELECT * INTO v_row FROM tournament_payout_summary WHERE tournament_id = v_t1;
   IF v_row.total_registration_cents <> 10000 THEN
@@ -107,7 +107,7 @@ BEGIN
   RAISE NOTICE 'S1 PASS — net revenue/payout from ledger; pending ignored';
 
   -- ===== S2: an executed organizer_payout drains pending payout to zero ======
-  v_res  := create_registration_with_payment(v_user_c, v_t2, 'standard', 10000);
+  v_res  := create_registration_with_payment(test.pid(v_user_c), v_t2, 'standard', 10000);
   v_pay  := (v_res->>'payment_id')::uuid;
   SELECT gross_amount_cents INTO v_gross FROM payments WHERE id = v_pay;
   PERFORM settle_registration_payment(v_pay, true, v_gross);
@@ -130,12 +130,12 @@ BEGIN
   RAISE NOTICE 'S2 PASS — executed payout zeroes pending payout';
 
   -- ===== S3: refunds net out; prizes are ring-fenced from the payout ========
-  v_res  := create_registration_with_payment(v_user_d, v_t3, 'standard', 10000);
+  v_res  := create_registration_with_payment(test.pid(v_user_d), v_t3, 'standard', 10000);
   v_pay  := (v_res->>'payment_id')::uuid;
   SELECT gross_amount_cents INTO v_gross FROM payments WHERE id = v_pay;
   PERFORM settle_registration_payment(v_pay, true, v_gross);
 
-  v_res  := create_registration_with_payment(v_user_e, v_t3, 'standard', 10000);
+  v_res  := create_registration_with_payment(test.pid(v_user_e), v_t3, 'standard', 10000);
   v_pay  := (v_res->>'payment_id')::uuid;
   SELECT gross_amount_cents INTO v_gross FROM payments WHERE id = v_pay;
   PERFORM settle_registration_payment(v_pay, true, v_gross);

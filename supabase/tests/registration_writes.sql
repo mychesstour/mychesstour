@@ -3,7 +3,7 @@
 --
 -- registrations.status and current_payment_id ARE the payment state. The old
 -- "Players can register" (INSERT) and "Players can cancel own registration"
--- (UPDATE) policies only checked can_act_for(user_id), so a signed-in player
+-- (UPDATE) policies only checked can_act_for(test.pid(user_id)), so a signed-in player
 -- could insert or patch their own row straight to 'confirmed' through
 -- PostgREST and hold a seat without paying. 004_rls.sql now revokes INSERT,
 -- UPDATE and DELETE from anon and authenticated; every write goes through the
@@ -46,12 +46,8 @@ DECLARE
 BEGIN
   -- ---- fixtures -----------------------------------------------------------
   INSERT INTO organizations (name, entity_type) VALUES ('REGWRITE ORG', 'individual') RETURNING id INTO v_org;
-  INSERT INTO users (auth_user_id, email, first_name, last_name)
-    VALUES (v_player_auth, 'regwrite-player@test.local', 'Reg', 'Player')
-    RETURNING id INTO v_player;
-  INSERT INTO users (email, first_name, last_name)
-    VALUES ('regwrite-other@test.local', 'Reg', 'Other')
-    RETURNING id INTO v_other;
+  v_player := test.account('regwrite-player@test.local', 'Reg', 'Player', v_player_auth);
+  v_other := test.account('regwrite-other@test.local', 'Reg', 'Other');
 
   INSERT INTO tournaments (
     organization_id, name, venue_name, venue_state, venue_address,
@@ -67,7 +63,7 @@ BEGIN
   ) RETURNING id INTO v_tournament;
 
   -- A legitimate pending registration for the player, made the real way.
-  v_res := create_registration_with_payment(v_player, v_tournament, 'standard', 4000);
+  v_res := create_registration_with_payment(test.pid(v_player), v_tournament, 'standard', 4000);
   v_reg := (v_res->>'registration_id')::uuid;
 
   -- ===== R1 ===============================================================
@@ -90,8 +86,8 @@ BEGIN
   -- ===== R2 ===============================================================
   BEGIN
     SET LOCAL ROLE authenticated;
-    INSERT INTO registrations (user_id, tournament_id, fee_tier, status)
-      VALUES (v_player, v_tournament, 'standard', 'confirmed');
+    INSERT INTO registrations (player_id, tournament_id, fee_tier, status)
+      VALUES (test.pid(v_player), v_tournament, 'standard', 'confirmed');
     RAISE EXCEPTION 'R2 FAIL: player inserted a confirmed registration directly';
   EXCEPTION WHEN insufficient_privilege THEN
     NULL;
@@ -125,7 +121,7 @@ BEGIN
 
   -- ===== R5 ===============================================================
   SET LOCAL ROLE service_role;
-  v_res := create_registration_with_payment(v_other, v_tournament, 'standard', 4000);
+  v_res := create_registration_with_payment(test.pid(v_other), v_tournament, 'standard', 4000);
   v_pay := (v_res->>'payment_id')::uuid;
   RESET ROLE;
   SELECT gross_amount_cents INTO v_gross FROM payments WHERE id = v_pay;

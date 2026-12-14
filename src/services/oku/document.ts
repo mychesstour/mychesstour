@@ -25,15 +25,14 @@ const OKU_MIME_TYPES = [
 export interface OkuActor {
   actorId: string;
   subjectId: string;
+  self: boolean;
   route: string;
 }
 
 export async function submitOkuDocument(
   request: NextRequest,
-  { actorId, subjectId, route }: OkuActor,
+  { actorId, subjectId, self, route }: OkuActor,
 ): Promise<NextResponse> {
-  const self = actorId === subjectId;
-
   const limited = await enforceRateLimit("okuDocument", request, actorId);
   if (limited) return limited;
 
@@ -50,7 +49,7 @@ export async function submitOkuDocument(
   }
 
   const documentPath = body.document_path;
-  const allowedPrefix = `users/${subjectId}/oku/`;
+  const allowedPrefix = `players/${subjectId}/oku/`;
   if (
     typeof documentPath !== "string" ||
     !documentPath.startsWith(allowedPrefix) ||
@@ -101,17 +100,16 @@ export async function submitOkuDocument(
     );
   }
 
-  const { error } = await supabaseAdmin.from("player_profiles").upsert(
-    {
-      user_id: subjectId,
+  const { error } = await supabaseAdmin
+    .from("player_profiles")
+    .update({
       oku_status: "pending",
       oku_document_path: documentPath,
       oku_reviewed_by: null,
       oku_reviewed_at: null,
       oku_rejection_reason: null,
-    },
-    { onConflict: "user_id" },
-  );
+    })
+    .eq("id", subjectId);
   if (error) {
     return internalErrorResponse(`${route}: error`, error);
   }
@@ -125,9 +123,10 @@ export async function submitOkuDocument(
 export async function removeOkuDocument({
   actorId,
   subjectId,
+  self,
   route,
 }: OkuActor): Promise<NextResponse> {
-  const removeError = await removeAllUnder(OKU_BUCKET, `users/${subjectId}`);
+  const removeError = await removeAllUnder(OKU_BUCKET, `players/${subjectId}`);
   if (removeError) {
     return internalErrorResponse(
       `${route}: removing OKU documents failed`,
@@ -144,7 +143,7 @@ export async function removeOkuDocument({
       oku_reviewed_at: null,
       oku_rejection_reason: null,
     })
-    .eq("user_id", subjectId);
+    .eq("id", subjectId);
   if (profileError) {
     return internalErrorResponse(
       `${route}: resetting OKU status failed`,
@@ -155,7 +154,7 @@ export async function removeOkuDocument({
   const withdrawn = await withdrawSensitiveDataConsent(
     subjectId,
     "health",
-    actorId,
+    self ? undefined : actorId,
   );
   if (!withdrawn.ok) {
     return internalErrorResponse(

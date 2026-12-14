@@ -3,6 +3,12 @@
 - Status: Accepted
 - Date: 2026-11-21
 - Issue: #504, #505, #613, #675, #892
+- Update (2026-12-14): since #1000 `users.id` is the auth id in production, so
+  the account ids no longer differ for real; the stub still keeps them apart.
+  The split that matters now is account vs player: the `lookupAppPlayerId`
+  stub returns `playerIdFor(appUserId)` (`src/test/identity.ts`), so a route
+  that passes a user id where a player id belongs fails
+  ([0036](0036-accounts-and-players-are-separate-rows.md)).
 
 ## Context
 

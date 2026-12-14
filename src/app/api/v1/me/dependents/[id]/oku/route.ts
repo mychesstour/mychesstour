@@ -20,6 +20,7 @@ async function handlePost(
   return submitOkuDocument(request, {
     actorId: resolved.guardianId,
     subjectId: resolved.dependent.id,
+    self: false,
     route,
   });
 }
@@ -35,6 +36,7 @@ async function handleDelete(
   return removeOkuDocument({
     actorId: resolved.guardianId,
     subjectId: resolved.dependent.id,
+    self: false,
     route,
   });
 }

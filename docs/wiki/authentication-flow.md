@@ -26,7 +26,8 @@
 - **Server code: use `getAuthClaims()`** from `@/services/supabase/permission`.
   It validates the JWT locally (no auth-server round trip) and is deduped per
   request. Returns `{ id, authUserId, email, userMetadata, role }` or `null`,
-  where `id` is the `public.users.id`, not the Supabase Auth id (see §5).
+  where `id` is the `public.users.id`, which is also the Supabase Auth id
+  (#1000; see §5).
 - **Do NOT use `supabase.auth.getUser()` in new server code** unless you have a
   specific reason to catch *mid-session revocation* immediately (see §6). It
   costs a network round trip to the Supabase Auth server on every call.
@@ -149,7 +150,7 @@ async function resolveAuthClaims(): Promise<AuthIdentity | null> {
   const { data } = await supabase.auth.getClaims(); // local JWT verification
   const claims = data?.claims;
   if (!claims) return null;
-  const appUserId = await lookupAppUserId(claims.sub); // auth id → users.id
+  const appUserId = await lookupAppUserId(claims.sub); // the users row exists
   if (!appUserId) return null;                         // fail closed
   return {
     id: appUserId,                                     // public.users.id
@@ -178,12 +179,14 @@ if (!claims) {
 // use claims.id  (claims.email / claims.role as needed)
 ```
 
-> Gotcha: the JWT's **`sub`** is the *Supabase Auth* id, not the application's
-> user id. `getAuthClaims()` resolves it through `lookupAppUserId`
-> (`src/services/supabase/identity.ts`) and returns the `public.users.id` as
-> `id`. Use `claims.id` for anything that touches an application table, and
-> `claims.authUserId` only for Supabase Auth calls. Don't read `claims.sub`
-> yourself.
+> Gotcha: `claims.id` is the caller's **account**, never their player. Since
+> #1000 `users.id` is the Supabase Auth id, so `getAuthClaims()` only checks
+> through `lookupAppUserId` (`src/services/supabase/identity.ts`) that the
+> `users` row exists. Use `claims.id` for anything that names an account (payer,
+> guardian, member, `*_by`). Anything about the person who plays (registrations,
+> consents, OKU, bank details, prizes) takes the caller's player id from
+> `getAppPlayerId()` (`src/services/supabase/permission.ts`). Don't read
+> `claims.sub` yourself.
 
 ---
 

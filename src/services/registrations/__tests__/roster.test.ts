@@ -126,43 +126,33 @@ describe("loadRoster", () => {
       data: [
         {
           id: "r1",
-          user_id: ALICE,
+          player_id: ALICE,
           fee_tier: "standard",
           status: "confirmed",
           registered_at: "2026-11-01T02:00:00+00:00",
+          player: {
+            first_name: "Alice",
+            last_name: "Tan",
+            title: "WFM",
+            gender: "female",
+            date_of_birth: "2008-03-14",
+            nationality: "MY",
+            oku_status: "verified",
+            fide_id: 5701234,
+            fide_standard_rating: 1800,
+            fide_rapid_rating: 1750,
+            fide_blitz_rating: null,
+            mcf_id: 1234,
+            national_rating: 1690,
+          },
         },
         {
           id: "r2",
-          user_id: BOB,
+          player_id: BOB,
           fee_tier: "junior",
           status: "pending_payment",
           registered_at: "2026-11-02T02:00:00+00:00",
-        },
-      ],
-      error: null,
-    };
-    builders.users.result = {
-      data: [
-        { id: ALICE, first_name: "Alice", last_name: "Tan" },
-        { id: BOB, first_name: "Bob", last_name: "Lim" },
-      ],
-      error: null,
-    };
-    builders.player_profiles.result = {
-      data: [
-        {
-          user_id: ALICE,
-          title: "WFM",
-          gender: "female",
-          date_of_birth: "2008-03-14",
-          nationality: "MY",
-          oku_status: "verified",
-          fide_id: 5701234,
-          fide_standard_rating: 1800,
-          fide_rapid_rating: 1750,
-          fide_blitz_rating: null,
-          mcf_id: 1234,
-          national_rating: 1690,
+          player: { first_name: "Bob", last_name: "Lim" },
         },
       ],
       error: null,
@@ -176,7 +166,7 @@ describe("loadRoster", () => {
         {
           index: 1,
           registration_id: "r1",
-          user_id: ALICE,
+          player_id: ALICE,
           first_name: "Alice",
           last_name: "Tan",
           title: "WFM",
@@ -195,7 +185,7 @@ describe("loadRoster", () => {
         {
           index: 2,
           registration_id: "r2",
-          user_id: BOB,
+          player_id: BOB,
           first_name: "Bob",
           last_name: "Lim",
           title: null,
@@ -222,16 +212,13 @@ describe("loadRoster", () => {
         data: [
           {
             id: "r1",
-            user_id: ALICE,
+            player_id: ALICE,
             fee_tier: "standard",
             status: "confirmed",
             registered_at: "2026-11-01T02:00:00+00:00",
+            player: { oku_status: okuStatus },
           },
         ],
-        error: null,
-      };
-      builders.player_profiles.result = {
-        data: [{ user_id: ALICE, oku_status: okuStatus }],
         error: null,
       };
 
@@ -245,7 +232,7 @@ describe("loadRoster", () => {
       data: [
         {
           id: "r1",
-          user_id: ALICE,
+          player_id: ALICE,
           fee_tier: "standard",
           status: "confirmed",
           registered_at: "2026-11-01T02:00:00+00:00",
@@ -255,30 +242,28 @@ describe("loadRoster", () => {
     };
     await loadRoster(TOUR_ID, "rapid");
 
-    const columns = [
-      ...(builders.users.select as ReturnType<typeof vi.fn>).mock.calls,
-      ...(builders.player_profiles.select as ReturnType<typeof vi.fn>).mock
-        .calls,
-    ].join(",");
+    const columns = (
+      builders.registrations.select as ReturnType<typeof vi.fn>
+    ).mock.calls.join(",");
     expect(columns).not.toMatch(
       /oku_document|oku_rejection|oku_review|email|bank|avatar/,
     );
   });
 
-  it("skips the player lookups when nobody has registered", async () => {
+  it("reads the players through the registrations, in one query", async () => {
     await loadRoster(TOUR_ID, "rapid");
     expect(mockFrom).not.toHaveBeenCalledWith("users");
     expect(mockFrom).not.toHaveBeenCalledWith("player_profiles");
   });
 
-  it.each(["registrations", "users", "player_profiles"] as const)(
+  it.each(["registrations"] as const)(
     "fails rather than return a partial roster when %s can't be read",
     async (table) => {
       builders.registrations.result = {
         data: [
           {
             id: "r1",
-            user_id: ALICE,
+            player_id: ALICE,
             fee_tier: "standard",
             status: "confirmed",
             registered_at: "2026-11-01T02:00:00+00:00",

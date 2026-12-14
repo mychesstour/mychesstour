@@ -62,7 +62,7 @@ export async function loadBankNameReviews(): Promise<{
     supabaseAdmin
       .from("player_bank_accounts")
       .select(
-        `${COMMON}, user_id, entered_by, user:users!user_id(first_name, last_name)`,
+        `${COMMON}, player_id, entered_by, user:player_profiles!player_id(first_name, last_name)`,
       )
       .or(ACTIVE_IN_REVIEW_OR_DECIDED)
       .order("created_at", { ascending: false })
@@ -102,7 +102,7 @@ export async function loadBankNameReviews(): Promise<{
         expected_is_registered_name: registeredName !== undefined,
       };
     }),
-    ...playerRows.map(({ user_id, user, entered_by, ...row }) => {
+    ...playerRows.map(({ player_id, user, entered_by, ...row }) => {
       const u = user;
       const ownerName =
         [u?.first_name, u?.last_name].filter(Boolean).join(" ") ||
@@ -110,7 +110,7 @@ export async function loadBankNameReviews(): Promise<{
       return {
         ...base(row),
         owner: "player" as const,
-        owner_id: user_id,
+        owner_id: player_id,
         owner_name: ownerName,
         expected_name:
           expectedPlayerHolderName({ ...row, entered_by }, u) ?? ownerName,

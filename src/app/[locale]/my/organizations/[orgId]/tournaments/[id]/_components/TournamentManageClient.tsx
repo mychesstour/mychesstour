@@ -77,7 +77,7 @@ interface Stats {
 interface Participant {
   index: number;
   id: string;
-  user_id: string;
+  player_id: string | null;
   name: string;
   fide_id: number | null;
   rating: number | null;

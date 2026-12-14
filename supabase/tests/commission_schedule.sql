@@ -80,8 +80,8 @@ BEGIN
   DELETE FROM commission_rates;
   INSERT INTO commission_rates (rate, effective_at) VALUES (8, now() - interval '1 year');
 
-  INSERT INTO users (email, first_name, last_name) VALUES ('commission-admin@test.local', 'Admin', 'T') RETURNING id INTO v_admin;
-  INSERT INTO users (email, first_name, last_name) VALUES ('commission-player@test.local', 'Player', 'T') RETURNING id INTO v_player;
+  v_admin := test.account('commission-admin@test.local', 'Admin', 'T');
+  v_player := test.account('commission-player@test.local', 'Player', 'T');
   SELECT id INTO v_admin_role FROM roles WHERE name = 'platform_admin';
   INSERT INTO user_global_roles (user_id, role_id) VALUES (v_admin, v_admin_role);
   INSERT INTO organizations (name, entity_type) VALUES ('COMMISSION SCHEDULE ORG', 'individual') RETURNING id INTO v_org;

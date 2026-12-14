@@ -31,7 +31,7 @@ export interface ResolvedCheckout {
 type Reconciled = "paid" | "failed" | "pending" | "unsettled";
 
 const REGISTRATION_COLUMNS =
-  "id, user_id, tournament_id, fee_tier, status, registered_at, confirmed_at, cancelled_at, cancellation_reason, current_payment_id";
+  "id, player_id, tournament_id, fee_tier, status, registered_at, confirmed_at, cancelled_at, cancellation_reason, current_payment_id";
 
 function isPastHold(since: string): boolean {
   return (
@@ -102,24 +102,24 @@ async function attemptOfPayment(
 
 export function resolvePaymentState(
   tournamentId: string,
-  userId: string,
-  actorId: string = userId,
+  playerId: string,
+  actorId: string,
 ): Promise<ResolvedPayment> {
   return runWithAuditContext(
     "registration.payment-return",
-    () => resolveRegistrationInScope(tournamentId, userId),
+    () => resolveRegistrationInScope(tournamentId, playerId),
     actorId,
   );
 }
 
 async function resolveRegistrationInScope(
   tournamentId: string,
-  userId: string,
+  playerId: string,
 ): Promise<ResolvedPayment> {
   const { data } = await supabaseAdmin
     .from("registrations")
     .select(REGISTRATION_COLUMNS)
-    .eq("user_id", userId)
+    .eq("player_id", playerId)
     .eq("tournament_id", tournamentId)
     .maybeSingle();
 

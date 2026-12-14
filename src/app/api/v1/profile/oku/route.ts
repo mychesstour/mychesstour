@@ -1,5 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getAuthClaims } from "@/services/supabase/permission";
+import {
+  getAppPlayerId,
+  getAuthClaims,
+} from "@/services/supabase/permission";
 import {
   removeOkuDocument,
   submitOkuDocument,
@@ -27,10 +30,12 @@ function unauthorized(): NextResponse {
 // withdrawn between upload and registration still stops it here.
 async function handlePost(request: NextRequest): Promise<NextResponse> {
   const claims = await getAuthClaims();
-  if (!claims) return unauthorized();
+  const playerId = claims ? await getAppPlayerId() : null;
+  if (!claims || !playerId) return unauthorized();
   return submitOkuDocument(request, {
     actorId: claims.id,
-    subjectId: claims.id,
+    subjectId: playerId,
+    self: true,
     route: "POST /api/v1/profile/oku",
   });
 }
@@ -42,8 +47,8 @@ async function handlePost(request: NextRequest): Promise<NextResponse> {
 // 'none' and loses OKU fee tiers for future registrations; entries already paid
 // for are not touched.
 //
-// "Everything" is the whole users/{id}/ prefix, not one listing of
-// users/{id}/oku/. A resubmission after rejection leaves the earlier card
+// "Everything" is the whole players/{id}/ prefix, not one listing of
+// players/{id}/oku/. A resubmission after rejection leaves the earlier card
 // behind, and the upload policy checks only that prefix, so a client can put
 // any number of files at any depth under it, all health data.
 // removeAllUnder pages and recurses until nothing is left.
@@ -55,10 +60,12 @@ async function handlePost(request: NextRequest): Promise<NextResponse> {
 // because clients have no DELETE policy on the bucket (005_bucket_policies.sql).
 async function handleDelete(): Promise<NextResponse> {
   const claims = await getAuthClaims();
-  if (!claims) return unauthorized();
+  const playerId = claims ? await getAppPlayerId() : null;
+  if (!claims || !playerId) return unauthorized();
   return removeOkuDocument({
     actorId: claims.id,
-    subjectId: claims.id,
+    subjectId: playerId,
+    self: true,
     route: "DELETE /api/v1/profile/oku",
   });
 }

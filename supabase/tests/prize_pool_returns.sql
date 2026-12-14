@@ -103,8 +103,8 @@ DECLARE
   v_summary  tournament_payout_summary%ROWTYPE;
   v_award    uuid;
 BEGIN
-  INSERT INTO users (email, first_name, last_name) VALUES ('ppr-admin@test.local', 'A', 'T') RETURNING id INTO v_admin;
-  INSERT INTO users (email, first_name, last_name) VALUES ('ppr-player@test.local', 'P', 'T') RETURNING id INTO v_player;
+  v_admin := test.account('ppr-admin@test.local', 'A', 'T');
+  v_player := test.account('ppr-player@test.local', 'P', 'T');
   INSERT INTO organizations (name, email, entity_type, agreement_version, agreement_accepted_at, approval_status, registration_number, reviewed_at)
     VALUES ('PPR ORG', 'ppr-org@test.local', 'company', current_organizer_agreement_version(), now(), 'approved', 'TEST-REG-1', now())
     RETURNING id INTO v_org;
@@ -154,11 +154,9 @@ BEGIN
   v_f3 := pg_temp.fund(v_t, 'Gamma', 10001, now() - interval '1 day');
   UPDATE tournaments SET status = 'cancelled' WHERE id = v_t;
   INSERT INTO prize_awards (
-    tournament_id, organization_id, user_id, category, place, amount_cents,
+    tournament_id, organization_id, player_id, category, place, amount_cents,
     approval, status, entered_by, reviewed_by, reviewed_at
-  ) VALUES (
-    v_t, v_org, v_player, 'Open', '2nd', 20000, 'approved', 'processing', v_admin, v_admin, now()
-  );
+  ) VALUES (v_t, v_org, test.pid(v_player), 'Open', '2nd', 20000, 'approved', 'processing', v_admin, v_admin, now());
   IF pg_temp.returnable(v_t) <> 30001 THEN
     RAISE EXCEPTION 'R2 FAIL: an award being sent stays held; expected 30001, got %', pg_temp.returnable(v_t);
   END IF;
@@ -204,11 +202,10 @@ BEGIN
   v_t  := pg_temp.make_tournament(v_org, 'PPR OLD', '2025-02-27', '2025-02-28');
   v_f1 := pg_temp.fund(v_t, 'Acme', 50000, now() - interval '400 days');
   INSERT INTO prize_awards (
-    tournament_id, organization_id, user_id, category, place, amount_cents,
+    tournament_id, organization_id, player_id, category, place, amount_cents,
     approval, status, entered_by, reviewed_by, reviewed_at
-  ) VALUES (
-    v_t, v_org, v_player, 'Open', '1st', 30000, 'approved', 'pending', v_admin, v_admin, now()
-  ) RETURNING id INTO v_award;
+  ) VALUES (v_t, v_org, test.pid(v_player), 'Open', '1st', 30000, 'approved', 'pending', v_admin, v_admin, now())
+    RETURNING id INTO v_award;
   IF pg_temp.returnable(v_t) <> 50000 THEN
     RAISE EXCEPTION 'R4 FAIL: past the deadline an unclaimed award holds nothing, got %', pg_temp.returnable(v_t);
   END IF;

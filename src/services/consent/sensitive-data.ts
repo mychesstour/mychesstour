@@ -25,14 +25,14 @@ export type ConsentResult =
   | { ok: false; error: unknown };
 
 export async function grantSensitiveDataConsent(
-  userId: string,
+  playerId: string,
   category: SensitiveDataCategory,
   recordedBy?: RecordedBy,
 ): Promise<ConsentResult> {
   const { data, error } = await supabaseAdmin.rpc(
     "record_sensitive_data_consent",
     {
-      p_user_id: userId,
+      p_player_id: playerId,
       p_category: category,
       p_granted: true,
       p_version: consentWording(category, recordedBy).version,
@@ -44,19 +44,17 @@ export async function grantSensitiveDataConsent(
 }
 
 export async function withdrawSensitiveDataConsent(
-  userId: string,
+  playerId: string,
   category: SensitiveDataCategory,
   recordedById?: string,
 ): Promise<ConsentResult> {
   const { data, error } = await supabaseAdmin.rpc(
     "record_sensitive_data_consent",
     {
-      p_user_id: userId,
+      p_player_id: playerId,
       p_category: category,
       p_granted: false,
-      ...(recordedById && recordedById !== userId
-        ? { p_recorded_by: recordedById }
-        : {}),
+      ...(recordedById ? { p_recorded_by: recordedById } : {}),
     },
   );
   if (error) return { ok: false, error };
@@ -64,12 +62,12 @@ export async function withdrawSensitiveDataConsent(
 }
 
 export async function hasSensitiveDataConsent(
-  userId: string,
+  playerId: string,
   category: SensitiveDataCategory,
 ): Promise<{ ok: true; granted: boolean } | { ok: false; error: unknown }> {
   const { data, error } = await supabaseAdmin.rpc(
     "has_sensitive_data_consent",
-    { p_user_id: userId, p_category: category },
+    { p_player_id: playerId, p_category: category },
   );
   if (error) return { ok: false, error };
   return { ok: true, granted: data === true };

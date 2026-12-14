@@ -1,6 +1,9 @@
 import { supabaseAdmin } from "@/services/supabase/admin";
 import { createClient } from "@/services/supabase/server";
-import { lookupAppUserId } from "@/services/supabase/identity";
+import {
+  lookupAppPlayerId,
+  lookupAppUserId,
+} from "@/services/supabase/identity";
 import { NextRequest, NextResponse } from "next/server";
 import type { EntryFees } from "@/app/[locale]/tournaments/types";
 import type {
@@ -8,7 +11,6 @@ import type {
   PlayerSubject,
 } from "@/app/api/v1/tournaments/[slug]/registrations/validators";
 import type { CheckoutResponse } from "@/app/[locale]/tournaments/[slug]/register/types";
-import type { AccountType } from "@/app/[locale]/profile/types";
 import { registrationStatus } from "@/lib/tournaments/registration-status";
 import {
   cancelChipPurchase,
@@ -36,7 +38,7 @@ import { apiLocale, errorText, withRequestLocale } from "@/i18n/api-locale";
 import { hasDates, hasDeadline } from "@/lib/tournaments/scheduled";
 
 const PROFILE_COLUMNS =
-  "user_id, date_of_birth, gender, oku_status, title, fide_standard_rating, fide_rapid_rating, fide_blitz_rating, national_rating, fide_id, mcf_id, nationality";
+  "id, user_id, first_name, last_name, date_of_birth, gender, oku_status, title, fide_standard_rating, fide_rapid_rating, fide_blitz_rating, national_rating, fide_id, mcf_id, nationality";
 
 const RESUMABLE = new Set([
   "pending_payment",
@@ -54,7 +56,7 @@ interface CartItem {
 
 interface ExistingRegistration {
   id: string;
-  user_id: string;
+  player_id: string;
   status: string;
   fee_tier: string;
   registered_at: string;
@@ -165,12 +167,12 @@ function unlockAt(registeredAt: string): string {
 
 async function resolveParticipants(
   supabase: Awaited<ReturnType<typeof createClient>>,
-  callerId: string,
+  selfPlayerId: string,
   items: RequestedItem[],
 ): Promise<
   { ok: true; ids: string[] } | { ok: false; response: NextResponse }
 > {
-  const ids = items.map((item) => item.participantId ?? callerId);
+  const ids = items.map((item) => item.participantId ?? selfPlayerId);
   if (new Set(ids).size !== ids.length) {
     return {
       ok: false,
@@ -179,9 +181,9 @@ async function resolveParticipants(
   }
 
   for (const id of ids) {
-    if (id === callerId) continue;
+    if (id === selfPlayerId) continue;
     const { data: allowed, error } = await supabase.rpc("can_act_for", {
-      p_user_id: id,
+      p_player_id: id,
     });
     if (error) {
       return {
@@ -200,7 +202,7 @@ async function resolveParticipants(
 }
 
 async function loadParticipants(
-  callerId: string,
+  selfPlayerId: string,
   ids: string[],
 ): Promise<
   | {
@@ -210,17 +212,11 @@ async function loadParticipants(
     }
   | { ok: false; response: NextResponse }
 > {
-  const [accounts, profiles] = await Promise.all([
-    supabaseAdmin
-      .from("users")
-      .select("id, account_type, first_name, last_name")
-      .in("id", [...new Set([callerId, ...ids])]),
-    supabaseAdmin
-      .from("player_profiles")
-      .select(PROFILE_COLUMNS)
-      .in("user_id", ids),
-  ]);
-  const lookupError = accounts.error ?? profiles.error;
+  const profiles = await supabaseAdmin
+    .from("player_profiles")
+    .select(PROFILE_COLUMNS)
+    .in("id", [...new Set([selfPlayerId, ...ids])]);
+  const lookupError = profiles.error;
   if (lookupError) {
     return {
       ok: false,
@@ -231,42 +227,37 @@ async function loadParticipants(
     };
   }
 
-  const accountById = new Map(
-    (
-      (accounts.data ?? []) as {
-        id: string;
-        account_type: AccountType | null;
-        first_name: string | null;
-        last_name: string | null;
-      }[]
-    ).map((a) => [a.id, a]),
-  );
   const profileById = new Map(
-    ((profiles.data ?? []) as (EligibilityProfile & { user_id: string })[]).map(
-      (p) => [p.user_id, p],
-    ),
+    (
+      (profiles.data ?? []) as (EligibilityProfile & {
+        id: string;
+        user_id: string | null;
+        first_name: string;
+        last_name: string;
+      })[]
+    ).map((p) => [p.id, p]),
   );
 
   const byId = new Map<string, LoadedParticipant>();
   for (const id of ids) {
-    const account = accountById.get(id) ?? null;
+    const profile = profileById.get(id) ?? null;
     byId.set(id, {
       participant: {
         id,
         subject:
-          id === callerId
+          id === selfPlayerId
             ? null
-            : { name: account?.first_name || "This player" },
-        accountType: account?.account_type ?? null,
-        profile: profileById.get(id) ?? null,
+            : { name: profile?.first_name || "This player" },
+        hasAccount: profile ? profile.user_id !== null : true,
+        profile,
       },
-      name: personName(account),
+      name: personName(profile),
     });
   }
   return {
     ok: true,
     byId,
-    payerName: personName(accountById.get(callerId) ?? null),
+    payerName: personName(profileById.get(selfPlayerId) ?? null),
   };
 }
 
@@ -276,9 +267,11 @@ async function loadExisting(
 ): Promise<ExistingRegistration[]> {
   const { data } = await supabaseAdmin
     .from("registrations")
-    .select("id, user_id, status, fee_tier, registered_at, current_payment_id")
+    .select(
+      "id, player_id, status, fee_tier, registered_at, current_payment_id",
+    )
     .eq("tournament_id", tournamentId)
-    .in("user_id", ids);
+    .in("player_id", ids);
   return (data ?? []) as ExistingRegistration[];
 }
 
@@ -287,7 +280,7 @@ interface LiveAttempt {
   payerUserId: string | null;
   checkoutUrl: string | null;
   unlockAt: string;
-  lines: { registrationId: string; userId: string; feeTier: string }[];
+  lines: { registrationId: string; playerId: string; feeTier: string }[];
 }
 
 async function loadLiveAttempts(
@@ -324,7 +317,7 @@ async function loadLiveAttempts(
     supabaseAdmin
       .from("payments")
       .select(
-        "checkout_attempt_id, registration_id, fee_tier, registration:registrations!registration_id(user_id)",
+        "checkout_attempt_id, registration_id, fee_tier, registration:registrations!registration_id(player_id)",
       )
       .in("checkout_attempt_id", attemptIds),
   ]);
@@ -348,7 +341,7 @@ async function loadLiveAttempts(
             ? [
                 {
                   registrationId: l.registration_id,
-                  userId: l.registration?.user_id ?? "",
+                  playerId: l.registration?.player_id ?? "",
                   feeTier: l.fee_tier ?? "standard",
                 },
               ]
@@ -363,7 +356,7 @@ function sameCart(attempt: LiveAttempt, cart: CartItem[]): boolean {
     attempt.lines.length === cart.length &&
     cart.every((item) =>
       attempt.lines.some(
-        (l) => l.userId === item.participantId && l.feeTier === item.feeTier,
+        (l) => l.playerId === item.participantId && l.feeTier === item.feeTier,
       ),
     )
   );
@@ -377,7 +370,7 @@ function liveAttemptResponse(
   for (const attempt of liveAttempts) {
     if (attempt.payerUserId && attempt.payerUserId !== callerId) {
       const covered = cart.find((item) =>
-        attempt.lines.some((l) => l.userId === item.participantId),
+        attempt.lines.some((l) => l.playerId === item.participantId),
       );
       const who = covered?.participant.subject?.name;
       return errorResponse(
@@ -404,7 +397,7 @@ function liveAttemptResponse(
           checkout_url: attempt.checkoutUrl as string,
           items: cart.map((item) => ({
             registration_id:
-              attempt.lines.find((l) => l.userId === item.participantId)
+              attempt.lines.find((l) => l.playerId === item.participantId)
                 ?.registrationId ?? "",
             participant_id: item.participantId,
           })),
@@ -422,7 +415,7 @@ function liveAttemptResponse(
     cart.length === 1 &&
     linked.length === 1 &&
     linked[0].lines.length === 1 &&
-    linked[0].lines[0].userId === cart[0].participantId;
+    linked[0].lines[0].playerId === cart[0].participantId;
   return errorResponse(
     "PAYMENT_IN_PROGRESS",
     single
@@ -480,7 +473,7 @@ async function startCheckout(
     p_payer_user_id: payerId,
     p_tournament_id: tournamentId,
     p_items: cart.map((item) => ({
-      user_id: item.participantId,
+      player_id: item.participantId,
       fee_tier: item.feeTier,
       amount_cents: item.amountCents,
     })),
@@ -492,7 +485,7 @@ async function startCheckout(
     total_gross_cents: number;
     superseded_purchase_ids?: string[];
     items: {
-      user_id: string;
+      player_id: string;
       registration_id: string;
       fee_tier: string;
       gross_amount_cents: number;
@@ -501,8 +494,8 @@ async function startCheckout(
   const nameById = new Map(cart.map((item) => [item.participantId, item.name]));
   const lines: CheckoutLine[] = result.items.map((item) => ({
     registrationId: item.registration_id,
-    participantId: item.user_id,
-    participantName: nameById.get(item.user_id) ?? null,
+    participantId: item.player_id,
+    participantName: nameById.get(item.player_id) ?? null,
     feeTier: item.fee_tier,
     grossCents: item.gross_amount_cents,
   }));
@@ -550,13 +543,12 @@ async function handlePost(
     return errorResponse("UNAUTHORIZED", errorText("authRequired"), 401);
   }
 
-  // getUser() returns an AUTH id. Every table below keys off public.users.id, so
-  // it has to be resolved through users.auth_user_id first (#501). The two hold
-  // the same value for self-signup accounts, which is exactly why using the raw
-  // auth id here would keep working right up until it silently didn't.
+  // users.id is the auth id; the lookup confirms the users row exists and the
+  // player row is the participant when the cart names nobody else.
   const userId = await lookupAppUserId(user.id);
+  const selfPlayerId = userId ? await lookupAppPlayerId(userId) : null;
 
-  if (!userId) {
+  if (!userId || !selfPlayerId) {
     console.error("Checkout: authenticated session has no users row", user.id);
     return errorResponse("UNAUTHORIZED", errorText("authRequired"), 401);
   }
@@ -579,7 +571,11 @@ async function handlePost(
   const parsed = parseCheckoutItems(body);
   if (!parsed.ok) return validationError(parsed.message);
 
-  const resolved = await resolveParticipants(supabase, userId, parsed.items);
+  const resolved = await resolveParticipants(
+    supabase,
+    selfPlayerId,
+    parsed.items,
+  );
   if (!resolved.ok) return resolved.response;
 
   const { data: tournament, error: tErr } = await supabaseAdmin
@@ -644,7 +640,7 @@ async function handlePost(
     if (blocked === true) return prizePoolNotFundedResponse();
   }
 
-  const loaded = await loadParticipants(userId, resolved.ids);
+  const loaded = await loadParticipants(selfPlayerId, resolved.ids);
   if (!loaded.ok) return loaded.response;
 
   const checkoutTournament = {
@@ -681,12 +677,12 @@ async function handlePost(
     const blocked: ItemProblem[] = existing
       .filter((reg) => !RESUMABLE.has(reg.status))
       .map((reg) => ({
-        participant_id: reg.user_id,
+        participant_id: reg.player_id,
         code: "ALREADY_REGISTERED",
         message:
           reg.status === "confirmed"
             ? alreadyRegisteredMessage(
-                loaded.byId.get(reg.user_id)?.participant.subject ?? null,
+                loaded.byId.get(reg.player_id)?.participant.subject ?? null,
               )
             : `Cannot re-register: existing registration has status '${reg.status}'`,
         status: 409,

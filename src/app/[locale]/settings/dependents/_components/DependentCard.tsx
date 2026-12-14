@@ -83,7 +83,7 @@ function EditForm({
   const firstFieldRef = useRef<HTMLHeadingElement>(null);
   const name = fullName(dependent);
   const adultWithoutLogin =
-    dependent.account_type === "managed" && dependent.basis !== "minor";
+    !dependent.has_account && dependent.basis !== "minor";
 
   useEffect(() => {
     firstFieldRef.current?.focus();
@@ -457,7 +457,7 @@ export default function DependentCard({
       {mode === "view" && (
         <OkuVerificationCard
           key={`${dependent.oku_status}-${dependent.oku_rejection_reason ?? ""}`}
-          userId={dependent.id}
+          playerId={dependent.id}
           status={dependent.oku_status}
           rejectionReason={dependent.oku_rejection_reason}
           dependent={{

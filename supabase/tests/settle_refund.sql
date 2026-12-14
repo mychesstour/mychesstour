@@ -49,11 +49,11 @@ DECLARE
 BEGIN
   -- ---- fixtures -----------------------------------------------------------
   INSERT INTO organizations (name, entity_type) VALUES ('REFUND ORG', 'individual') RETURNING id INTO v_org;
-  INSERT INTO users (email, first_name, last_name) VALUES ('refund-admin@test.local','Ad','T') RETURNING id INTO v_admin;
-  INSERT INTO users (email, first_name, last_name) VALUES ('refund-a@test.local','A','T') RETURNING id INTO v_user_a;
-  INSERT INTO users (email, first_name, last_name) VALUES ('refund-b@test.local','B','T') RETURNING id INTO v_user_b;
-  INSERT INTO users (email, first_name, last_name) VALUES ('refund-c@test.local','C','T') RETURNING id INTO v_user_c;
-  INSERT INTO users (email, first_name, last_name) VALUES ('refund-d@test.local','D','T') RETURNING id INTO v_user_d;
+  v_admin := test.account('refund-admin@test.local', 'Ad', 'T');
+  v_user_a := test.account('refund-a@test.local', 'A', 'T');
+  v_user_b := test.account('refund-b@test.local', 'B', 'T');
+  v_user_c := test.account('refund-c@test.local', 'C', 'T');
+  v_user_d := test.account('refund-d@test.local', 'D', 'T');
 
   INSERT INTO tournaments (
     organization_id, name, venue_name, venue_state, venue_address,
@@ -69,13 +69,13 @@ BEGIN
   ) RETURNING id INTO v_tournament;
 
   -- A, B: confirmed (paid) — must be refunded.
-  v_res := create_registration_with_payment(v_user_a, v_tournament, 'standard', 10000);
+  v_res := create_registration_with_payment(test.pid(v_user_a), v_tournament, 'standard', 10000);
   v_reg_a := (v_res->>'registration_id')::uuid;
   v_pay_a := (v_res->>'payment_id')::uuid;
   SELECT gross_amount_cents INTO v_gross FROM payments WHERE id = v_pay_a;
   PERFORM settle_registration_payment(v_pay_a, true, v_gross, 'fpx_b2c');
 
-  v_res := create_registration_with_payment(v_user_b, v_tournament, 'standard', 10000);
+  v_res := create_registration_with_payment(test.pid(v_user_b), v_tournament, 'standard', 10000);
   v_reg_b := (v_res->>'registration_id')::uuid;
   v_pay_b := (v_res->>'payment_id')::uuid;
   PERFORM settle_registration_payment(v_pay_b, true, v_gross, 'visa');
@@ -90,11 +90,11 @@ BEGIN
   RAISE NOTICE 'R0 PASS — the player paid the entry fee; the organizer bears the 8%%';
 
   -- C: pending_payment (never settled) — no money, no refund.
-  v_res := create_registration_with_payment(v_user_c, v_tournament, 'standard', 10000);
+  v_res := create_registration_with_payment(test.pid(v_user_c), v_tournament, 'standard', 10000);
   v_reg_c := (v_res->>'registration_id')::uuid;
 
   -- D: failed_payment — no refund.
-  v_res := create_registration_with_payment(v_user_d, v_tournament, 'standard', 10000);
+  v_res := create_registration_with_payment(test.pid(v_user_d), v_tournament, 'standard', 10000);
   v_reg_d := (v_res->>'registration_id')::uuid;
   PERFORM settle_registration_payment((v_res->>'payment_id')::uuid, false, NULL);
 

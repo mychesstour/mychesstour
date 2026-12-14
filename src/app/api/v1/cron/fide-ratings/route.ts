@@ -52,9 +52,9 @@ async function handlePost(request: NextRequest): Promise<NextResponse> {
   for (let from = 0; ; from += PAGE_SIZE) {
     const { data, error } = await supabaseAdmin
       .from("player_profiles")
-      .select("user_id, fide_id, users!user_id!inner(first_name, last_name)")
+      .select("id, fide_id, first_name, last_name")
       .not("fide_id", "is", null)
-      .order("user_id", { ascending: true })
+      .order("id", { ascending: true })
       .range(from, from + PAGE_SIZE - 1);
 
     if (error) {
@@ -72,10 +72,10 @@ async function handlePost(request: NextRequest): Promise<NextResponse> {
       const results = await Promise.all(
         chunk.map((row) => {
           return syncFidePlayer(
-            row.user_id,
+            row.id,
             row.fide_id,
-            row.users.first_name,
-            row.users.last_name,
+            row.first_name,
+            row.last_name,
             syncedAt,
           );
         }),

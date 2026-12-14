@@ -1,4 +1,7 @@
-import { getAuthClaims } from "@/services/supabase/permission";
+import {
+  getAppPlayerId,
+  getAuthClaims,
+} from "@/services/supabase/permission";
 import { supabaseAdmin } from "@/services/supabase/admin";
 import { NextRequest, NextResponse } from "next/server";
 import type { EntryFees } from "@/app/[locale]/tournaments/types";
@@ -53,7 +56,7 @@ type RefundRow = {
 
 type RegistrationRow = {
   id: string;
-  user_id: string;
+  player_id: string | null;
   fee_tier: string;
   status: string;
   registered_at: string;
@@ -65,7 +68,7 @@ type RegistrationRow = {
 
 async function paidTogether(
   rows: RegistrationRow[],
-  callerId: string,
+  selfPlayerId: string,
   dependentNames: Map<string, string>,
 ): Promise<Map<string, string[]>> {
   const paymentIds = rows
@@ -101,9 +104,10 @@ async function paidTogether(
         group
           .filter((other) => other.id !== row.id)
           .map((other) =>
-            other.user_id === callerId
+            other.player_id === selfPlayerId
               ? "you"
-              : (dependentNames.get(other.user_id) ?? "another player"),
+              : (dependentNames.get(other.player_id ?? "") ??
+                "another player"),
           ),
       );
     }
@@ -182,13 +186,19 @@ async function handleGet(request: NextRequest): Promise<NextResponse> {
   const dependentNames = new Map(
     dependents.data.map((d) => [d.id, `${d.first_name} ${d.last_name}`]),
   );
-  const playerIds = [claims.id, ...dependentNames.keys()];
+  const selfPlayerId = await getAppPlayerId();
+  if (!selfPlayerId) {
+    return internalErrorResponse(
+      "GET /api/v1/me/registrations: the caller has no player row",
+    );
+  }
+  const playerIds = [selfPlayerId, ...dependentNames.keys()];
 
   const expiries = await Promise.all(
     playerIds.map((playerId) =>
       supabaseAdmin.rpc("expire_stale_pending_payments", {
         p_ttl: PAYMENT_TIMEOUT_INTERVAL,
-        p_user_id: playerId,
+        p_player_id: playerId,
       }),
     ),
   );
@@ -204,13 +214,13 @@ async function handleGet(request: NextRequest): Promise<NextResponse> {
   let query = supabaseAdmin
     .from("registrations")
     .select(
-      `id, user_id, fee_tier, status, registered_at, confirmed_at, current_payment_id,
+      `id, player_id, fee_tier, status, registered_at, confirmed_at, current_payment_id,
       tournaments!inner (
         id, slug, name, start_date, end_date, timezone, venue_name, venue_state, format_type, rounds, pairing_system, base_minutes, increment_seconds, delay_seconds, entry_fees, status
       ),
       refunds (refund_amount_cents, requested_at, processed_at, failed_at)`,
     )
-    .in("user_id", playerIds)
+    .in("player_id", playerIds)
     // Deterministic base order so equal sort keys (e.g. same start_date) resolve
     // to a stable "most recently registered first" tiebreak. The requested sort
     // is applied in-memory below because `start_date` lives on the joined
@@ -232,7 +242,7 @@ async function handleGet(request: NextRequest): Promise<NextResponse> {
 
   const rows = (data ?? []) as RegistrationRow[];
   const [paidWith, reschedules] = await Promise.all([
-    paidTogether(rows, claims.id, dependentNames),
+    paidTogether(rows, selfPlayerId, dependentNames),
     reschedulesFor(
       rows.map((r) => ({
         id: r.id,
@@ -259,13 +269,14 @@ async function handleGet(request: NextRequest): Promise<NextResponse> {
     // how a player follows the money the cancellation email promised (#511).
     const refund = registrationRefund(row.refunds);
 
-    const dependentName = dependentNames.get(row.user_id);
+    const dependentName = dependentNames.get(row.player_id ?? "");
 
     return {
       id: row.id,
-      participant: dependentName
-        ? { id: row.user_id, name: dependentName }
-        : null,
+      participant:
+        dependentName && row.player_id
+          ? { id: row.player_id, name: dependentName }
+          : null,
       tournament: {
         id: row.tournaments.id,
         slug: row.tournaments.slug,

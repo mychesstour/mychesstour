@@ -12,8 +12,8 @@
 --
 -- Covers:
 --   A1  no session, no headers: changed_by NULL, context 'trigger' (as before)
---   A2  a user's own request: changed_by from the JWT sub, through
---       users.auth_user_id, so it is the users.id and not the auth id
+--   A2  a user's own request: changed_by is the JWT sub, which is the
+--       users.id; a sub with no users row gives NULL
 --   A3  a service-role request with both headers: changed_by and context from
 --       them
 --   A4  the same headers on an authenticated or anon request are ignored
@@ -43,16 +43,8 @@ DECLARE
   v_id      bigint;
 BEGIN
   -- ---- fixtures -------------------------------------------------------------
-  INSERT INTO users (auth_user_id, email, first_name, last_name)
-    VALUES (v_auth_a, 'attr-a@test.local', 'Ana', 'Actor')
-    RETURNING id INTO v_a;
-  INSERT INTO users (auth_user_id, email, first_name, last_name)
-    VALUES (v_auth_b, 'attr-b@test.local', 'Ben', 'Bystander')
-    RETURNING id INTO v_b;
-  -- Prove the auth id → users.id resolution, not a lucky equality.
-  IF v_a = v_auth_a THEN
-    RAISE EXCEPTION 'fixture FAIL: users.id equals the auth id, A2 would pass vacuously';
-  END IF;
+  v_a := test.account('attr-a@test.local', 'Ana', 'Actor', v_auth_a);
+  v_b := test.account('attr-b@test.local', 'Ben', 'Bystander', v_auth_b);
   INSERT INTO organizations (name, entity_type) VALUES ('ATTRIBUTION ORG', 'individual') RETURNING id INTO v_org;
 
   -- ---- A1: nothing set --------------------------------------------------------
@@ -73,7 +65,14 @@ BEGIN
   IF v_row.changed_by IS DISTINCT FROM v_a OR v_row.context <> 'trigger' THEN
     RAISE EXCEPTION 'A2 FAIL: changed_by=% context=% (expected %, trigger)', v_row.changed_by, v_row.context, v_a;
   END IF;
-  RAISE NOTICE 'A2 PASS — JWT sub resolves to the users.id';
+  PERFORM set_config('request.jwt.claims',
+    json_build_object('sub', gen_random_uuid(), 'role', 'authenticated')::text, true);
+  UPDATE organizations SET name = 'A2b' WHERE id = v_org;
+  SELECT * INTO v_row FROM audit_logs WHERE table_name = 'organizations' ORDER BY id DESC LIMIT 1;
+  IF v_row.changed_by IS NOT NULL THEN
+    RAISE EXCEPTION 'A2 FAIL: a sub with no account was recorded as %', v_row.changed_by;
+  END IF;
+  RAISE NOTICE 'A2 PASS — the JWT sub is the users.id, when the account exists';
 
   -- ---- A3: service role with both headers ------------------------------------
   PERFORM set_config('request.jwt.claims', '{"role":"service_role"}', true);
@@ -159,9 +158,9 @@ BEGIN
   -- (player_bank_accounts) is, and it is called exactly this way by the server.
   PERFORM set_config('request.headers',
     json_build_object('x-audit-actor', v_a, 'x-audit-context', 'profile.banking')::text, true);
-  PERFORM record_sensitive_data_consent(v_a, 'financial', true, '2026-11-19');
+  PERFORM record_sensitive_data_consent(test.pid(v_a), 'financial', true, '2026-11-19');
   SELECT max(id) INTO v_id FROM audit_logs;
-  PERFORM set_player_bank_account(v_a, 'MBBEMYKL', 'Maybank', 'Ana Actor', '514100001234');
+  PERFORM set_player_bank_account(test.pid(v_a), 'MBBEMYKL', 'Maybank', 'Ana Actor', '514100001234');
   IF NOT EXISTS (SELECT 1 FROM audit_logs WHERE id > v_id AND table_name = 'player_bank_accounts') THEN
     RAISE EXCEPTION 'A7 FAIL: set_player_bank_account wrote no audit row';
   END IF;

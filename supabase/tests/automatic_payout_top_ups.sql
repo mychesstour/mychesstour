@@ -28,10 +28,10 @@ DECLARE
   v_pay     uuid;
   v_attempt uuid;
 BEGIN
-  INSERT INTO users (email, first_name, last_name)
-    VALUES ('topup-' || gen_random_uuid() || '@test.local', 'T', 'U') RETURNING id INTO v_player;
-  INSERT INTO registrations (user_id, tournament_id, fee_tier, status, confirmed_at)
-    VALUES (v_player, p_t, 'standard', 'confirmed', now()) RETURNING id INTO v_reg;
+  v_player := test.account('topup-' || gen_random_uuid() || '@test.local', 'T', 'U');
+  INSERT INTO registrations (player_id, tournament_id, fee_tier, status, confirmed_at)
+    VALUES (test.pid(v_player), p_t, 'standard', 'confirmed', now())
+    RETURNING id INTO v_reg;
   INSERT INTO checkout_attempts (tournament_id, payer_user_id, total_gross_cents, due_at)
     VALUES (p_t, v_player, 10000, now() + interval '10 minutes') RETURNING id INTO v_attempt;
   INSERT INTO payments (
@@ -93,7 +93,7 @@ DECLARE
   v_err   text;
   v_count integer;
 BEGIN
-  INSERT INTO users (email, first_name, last_name) VALUES ('topup-admin@test.local', 'A', 'T') RETURNING id INTO v_admin;
+  v_admin := test.account('topup-admin@test.local', 'A', 'T');
   INSERT INTO organizations (name, email, entity_type, agreement_version, agreement_accepted_at, approval_status, registration_number, reviewed_at)
     VALUES ('TOPUP ORG', 'topup-org@test.local', 'company', current_organizer_agreement_version(), now(), 'approved', 'TEST-REG-1', now())
     RETURNING id INTO v_org;

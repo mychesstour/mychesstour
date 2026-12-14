@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/services/supabase/admin";
-import { getAuthClaims } from "@/services/supabase/permission";
+import {
+  getAppPlayerId,
+  getAuthClaims,
+} from "@/services/supabase/permission";
 import { bankNameForSwift } from "@/lib/reference/malaysian-banks";
 import { validateBankAccountRequest } from "@/app/api/v1/organizations/[orgId]/bank-account/validators";
 import { internalErrorResponse } from "@/lib/http/internal-error";
@@ -28,7 +31,8 @@ import { errorText, withRequestLocale } from "@/i18n/api-locale";
 async function handlePatch(request: NextRequest): Promise<NextResponse> {
   const claims = await getAuthClaims();
 
-  if (!claims) {
+  const playerId = claims ? await getAppPlayerId() : null;
+  if (!claims || !playerId) {
     return NextResponse.json(
       { error: { code: "UNAUTHORIZED", message: errorText("authRequired") } },
       { status: 401 },
@@ -77,7 +81,7 @@ async function handlePatch(request: NextRequest): Promise<NextResponse> {
   }
 
   const { data, error } = await supabaseAdmin.rpc("set_player_bank_account", {
-    p_user_id: claims.id,
+    p_player_id: playerId,
     p_bank_code: details.bank_code,
     p_bank_name: details.bank_name,
     p_account_holder: details.account_holder,
@@ -128,7 +132,7 @@ async function handlePatch(request: NextRequest): Promise<NextResponse> {
   // is registered with CHIP and sent now, after the response, rather than on the
   // next daily run. With nothing waiting this is one query and no CHIP call.
   if (result.id !== null && result.status !== "rejected") {
-    afterResponse(() => sendAwardsAwaitingBank(claims.id));
+    afterResponse(() => sendAwardsAwaitingBank(playerId));
   }
   return NextResponse.json(
     { data: result.id === null ? null : result },

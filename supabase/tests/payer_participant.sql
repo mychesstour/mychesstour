@@ -1,7 +1,7 @@
 -- =============================================================================
 -- Regression test: the payer and the participant are kept apart (#708).
 --
--- registrations.user_id is the participant; payments.user_id is the payer.
+-- registrations.player_id is the participant; payments.user_id is the payer.
 -- Today the checkout passes the same person as both, but a guardian or helper
 -- (#705) will pay for someone else, and a refund or a handover (#720) must
 -- follow the money, not the seat.
@@ -53,22 +53,17 @@ DECLARE
 BEGIN
   -- ---- fixtures -----------------------------------------------------------
   INSERT INTO organizations (name, entity_type) VALUES ('PAYER ORG', 'individual') RETURNING id INTO v_org;
-  INSERT INTO users (email, first_name, last_name)
-    VALUES ('payer-player@test.local', 'Pat', 'Player') RETURNING id INTO v_player;
-  INSERT INTO users (email, first_name, last_name)
-    VALUES ('payer-guardian@test.local', 'Gail', 'Guardian') RETURNING id INTO v_guardian;
-  INSERT INTO users (email, first_name, last_name)
-    VALUES ('payer-helper@test.local', 'Hal', 'Helper') RETURNING id INTO v_helper;
-  INSERT INTO users (email, first_name, last_name)
-    VALUES ('payer-solo@test.local', 'Sol', 'Solo') RETURNING id INTO v_solo;
-  INSERT INTO users (email, first_name, last_name)
-    VALUES ('payer-kid@test.local', 'Kit', 'Kid') RETURNING id INTO v_kid;
+  v_player := test.account('payer-player@test.local', 'Pat', 'Player');
+  v_guardian := test.account('payer-guardian@test.local', 'Gail', 'Guardian');
+  v_helper := test.account('payer-helper@test.local', 'Hal', 'Helper');
+  v_solo := test.account('payer-solo@test.local', 'Sol', 'Solo');
+  v_kid := test.account('payer-kid@test.local', 'Kit', 'Kid');
 
-  INSERT INTO guardianships (guardian_user_id, dependent_user_id, relationship,
+  INSERT INTO guardianships (guardian_user_id, dependent_player_id, relationship,
                              basis, authorisation_method, terms_version, terms_accepted_at)
-  VALUES (v_guardian, v_player, 'carer',  'authorised', 'guardian_attestation', '2026-11-24', now()),
-         (v_helper,   v_player, 'carer',  'authorised', 'player_invite',        '2026-11-24', now()),
-         (v_guardian, v_kid,    'parent', 'minor',      NULL,                   '2026-11-24', now());
+  VALUES (v_guardian, test.pid(v_player), 'carer', 'authorised', 'guardian_attestation', '2026-11-24', now()),
+    (v_helper, test.pid(v_player), 'carer', 'authorised', 'player_invite', '2026-11-24', now()),
+    (v_guardian, test.pid(v_kid), 'parent', 'minor', NULL, '2026-11-24', now());
 
   INSERT INTO tournaments (
     organization_id, name, venue_name, venue_state, venue_address,
@@ -84,14 +79,13 @@ BEGIN
   ) RETURNING id INTO v_tournament;
 
   -- ===== P1 ===============================================================
-  v_res := create_registration_with_payment(
-    v_player, v_tournament, 'standard', 4000, p_payer_user_id => v_guardian);
+  v_res := create_registration_with_payment(test.pid(v_player), v_tournament, 'standard', 4000, p_payer_user_id => v_guardian);
   v_reg := (v_res->>'registration_id')::uuid;
   v_pay := (v_res->>'payment_id')::uuid;
 
-  SELECT user_id INTO v_reg_user FROM registrations WHERE id = v_reg;
+  SELECT player_id INTO v_reg_user FROM registrations WHERE id = v_reg;
   SELECT user_id INTO v_pay_user FROM payments WHERE id = v_pay;
-  IF v_reg_user IS DISTINCT FROM v_player THEN
+  IF v_reg_user IS DISTINCT FROM test.pid(v_player) THEN
     RAISE EXCEPTION 'P1 FAIL: registration belongs to % (expected the participant %)', v_reg_user, v_player;
   END IF;
   IF v_pay_user IS DISTINCT FROM v_guardian THEN
@@ -100,13 +94,13 @@ BEGIN
   RAISE NOTICE 'P1 PASS — participant on the registration, payer on the payment';
 
   -- ===== P2 ===============================================================
-  v_res := create_registration_with_payment(v_solo, v_tournament, 'standard', 4000);
+  v_res := create_registration_with_payment(test.pid(v_solo), v_tournament, 'standard', 4000);
   v_solo_reg := (v_res->>'registration_id')::uuid;
   v_solo_pay := (v_res->>'payment_id')::uuid;
 
-  SELECT user_id INTO v_reg_user FROM registrations WHERE id = v_solo_reg;
+  SELECT player_id INTO v_reg_user FROM registrations WHERE id = v_solo_reg;
   SELECT user_id INTO v_pay_user FROM payments WHERE id = v_solo_pay;
-  IF v_reg_user IS DISTINCT FROM v_solo OR v_pay_user IS DISTINCT FROM v_solo THEN
+  IF v_reg_user IS DISTINCT FROM test.pid(v_solo) OR v_pay_user IS DISTINCT FROM v_solo THEN
     RAISE EXCEPTION 'P2 FAIL: registration % / payment % (expected both %)', v_reg_user, v_pay_user, v_solo;
   END IF;
   RAISE NOTICE 'P2 PASS — with no payer given, the participant pays';
@@ -124,8 +118,8 @@ BEGIN
   IF v_pay_user IS DISTINCT FROM v_guardian THEN
     RAISE EXCEPTION 'P3 FAIL: superseded payment now belongs to % (expected %)', v_pay_user, v_guardian;
   END IF;
-  SELECT user_id INTO v_reg_user FROM registrations WHERE id = v_reg;
-  IF v_reg_user IS DISTINCT FROM v_player THEN
+  SELECT player_id INTO v_reg_user FROM registrations WHERE id = v_reg;
+  IF v_reg_user IS DISTINCT FROM test.pid(v_player) THEN
     RAISE EXCEPTION 'P3 FAIL: registration moved to % (expected the participant %)', v_reg_user, v_player;
   END IF;
   RAISE NOTICE 'P3 PASS — a retry is paid by whoever retries';
@@ -156,8 +150,7 @@ BEGIN
   RAISE NOTICE 'P5 PASS — payments.user_id is documented as the payer';
 
   -- ===== P6 ===============================================================
-  v_res := create_registration_with_payment(
-    v_kid, v_tournament, 'standard', 4000, p_payer_user_id => v_guardian);
+  v_res := create_registration_with_payment(test.pid(v_kid), v_tournament, 'standard', 4000, p_payer_user_id => v_guardian);
   v_kid_reg := (v_res->>'registration_id')::uuid;
   v_kid_pay := (v_res->>'payment_id')::uuid;
   PERFORM settle_registration_payment(v_kid_pay, true, v_gross, 'fpx_b2c');

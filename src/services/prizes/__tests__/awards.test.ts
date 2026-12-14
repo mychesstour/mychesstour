@@ -40,7 +40,7 @@ function row(overrides: Record<string, unknown> = {}) {
   return {
     id: "a1",
     tournament_id: "t1",
-    user_id: "u1",
+    player_id: "u1",
     category: "Open",
     place: "1",
     amount_cents: 30000,
@@ -55,7 +55,7 @@ function row(overrides: Record<string, unknown> = {}) {
     withdrawn_at: null,
     forfeited_at: null,
     processed_at: null,
-    payee_user_id: null,
+    payee_player_id: null,
     payee_reason: null,
     tournament: { name: "KL Open", organization: { name: "Chess Club" } },
     winner: { first_name: "Aina", last_name: "Rahman" },
@@ -78,12 +78,12 @@ describe("listTournamentAwards", () => {
       {
         data: [
           row(),
-          row({ id: "a2", user_id: "u2", winner: { first_name: "Ben", last_name: null } }),
-          row({ id: "a3", user_id: "u1", place: null }),
+          row({ id: "a2", player_id: "u2", winner: { first_name: "Ben", last_name: null } }),
+          row({ id: "a3", player_id: "u1", place: null }),
         ],
         error: null,
       },
-      { data: [{ user_id: "u1", status: "verified" }], error: null },
+      { data: [{ player_id: "u1", status: "verified" }], error: null },
     );
 
     const result = await listTournamentAwards("t1");
@@ -102,15 +102,15 @@ describe("listTournamentAwards", () => {
     expect(calls[0].table).toBe("prize_awards");
     expect(calls[0].ops).toContainEqual(["eq", "tournament_id", "t1"]);
     expect(calls[1].table).toBe("player_bank_accounts");
-    expect(calls[1].ops).toContainEqual(["in", "user_id", ["u1", "u2"]]);
+    expect(calls[1].ops).toContainEqual(["in", "player_id", ["u1", "u2"]]);
     expect(calls[1].ops).toContainEqual(["eq", "is_active", true]);
-    expect(calls[1].ops).toContainEqual(["select", "user_id, status"]);
+    expect(calls[1].ops).toContainEqual(["select", "player_id, status"]);
     expect(result.awards[0]).not.toHaveProperty("winner_bank_holder_name");
   });
 
   it("names a deleted winner and skips the bank lookup when nobody has an account id", async () => {
     results.push({
-      data: [row({ user_id: null, winner: null, tournament: { name: null, organization: null } })],
+      data: [row({ player_id: null, winner: null, tournament: { name: null, organization: null } })],
       error: null,
     });
 
@@ -183,12 +183,12 @@ describe("listAdminAwards", () => {
 
   it("adds each winner's bank holder name and whether it matches the submitted holder", async () => {
     results.push(
-      { data: [row({ id: "a1", user_id: "u1" }), row({ id: "a2", user_id: "u2" })], error: null },
+      { data: [row({ id: "a1", player_id: "u1" }), row({ id: "a2", player_id: "u2" })], error: null },
       { data: [], error: null },
       {
         data: [
-          { user_id: "u1", status: "verified", account_holder: "Aina Rahman", bank_holder_name: "AINA BINTI RAHMAN" },
-          { user_id: "u2", status: "name_mismatch", account_holder: "Ben", bank_holder_name: "SOMEONE ELSE" },
+          { player_id: "u1", status: "verified", account_holder: "Aina Rahman", bank_holder_name: "AINA BINTI RAHMAN" },
+          { player_id: "u2", status: "name_mismatch", account_holder: "Ben", bank_holder_name: "SOMEONE ELSE" },
         ],
         error: null,
       },
@@ -198,7 +198,7 @@ describe("listAdminAwards", () => {
 
     expect(calls[2].ops).toContainEqual([
       "select",
-      "user_id, status, account_holder, bank_holder_name, entered_by, user:users!user_id(first_name, last_name)",
+      "player_id, status, account_holder, bank_holder_name, entered_by, user:player_profiles!player_id(first_name, last_name)",
     ]);
     expect(
       result.ok &&
@@ -211,12 +211,12 @@ describe("listAdminAwards", () => {
 
   it("checks a helper-entered account against the player's name, not the typed holder (#718)", async () => {
     results.push(
-      { data: [row({ id: "a1", user_id: "u1" })], error: null },
+      { data: [row({ id: "a1", player_id: "u1" })], error: null },
       { data: [], error: null },
       {
         data: [
           {
-            user_id: "u1",
+            player_id: "u1",
             status: "verified",
             account_holder: "Hana Helper",
             bank_holder_name: "HANA HELPER",
@@ -236,12 +236,12 @@ describe("listAdminAwards", () => {
   it("reads a minor's bank status from the guardian who is paid (#718)", async () => {
     mockLoadPayees.mockResolvedValue(payeesOf([["child-1", "guardian-1", "guardian_of_minor"]]));
     results.push(
-      { data: [row({ id: "a1", user_id: "child-1" })], error: null },
+      { data: [row({ id: "a1", player_id: "child-1" })], error: null },
       { data: [], error: null },
       {
         data: [
           {
-            user_id: "guardian-1",
+            player_id: "guardian-1",
             status: "verified",
             account_holder: "Maria Mother",
             bank_holder_name: "MARIA MOTHER",
@@ -255,9 +255,9 @@ describe("listAdminAwards", () => {
 
     const result = await listAdminAwards();
 
-    expect(calls[2].ops).toContainEqual(["in", "user_id", ["guardian-1"]]);
+    expect(calls[2].ops).toContainEqual(["in", "player_id", ["guardian-1"]]);
     expect(result.ok && result.awards[0]).toMatchObject({
-      payee_user_id: "guardian-1",
+      payee_player_id: "guardian-1",
       payee_reason: "guardian_of_minor",
       winner_bank_status: "verified",
       winner_bank_name_check: "match",
@@ -268,7 +268,7 @@ describe("listAdminAwards", () => {
     results.push(
       {
         data: [
-          row({ id: "a1", user_id: "child-1", payee_user_id: "guardian-2", payee_reason: "guardian_of_minor" }),
+          row({ id: "a1", player_id: "child-1", payee_player_id: "guardian-2", payee_reason: "guardian_of_minor" }),
         ],
         error: null,
       },
@@ -279,7 +279,7 @@ describe("listAdminAwards", () => {
     const result = await listAdminAwards();
 
     expect(mockLoadPayees).toHaveBeenCalledWith([]);
-    expect(calls[2].ops).toContainEqual(["in", "user_id", ["guardian-2"]]);
+    expect(calls[2].ops).toContainEqual(["in", "player_id", ["guardian-2"]]);
     expect(result.ok && result.awards[0].payee_reason).toBe("guardian_of_minor");
   });
 

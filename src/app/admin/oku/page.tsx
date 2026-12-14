@@ -14,7 +14,7 @@ export const metadata: Metadata = {
 export type OkuReviewStatus = "pending" | "verified" | "rejected";
 
 export interface OkuSubmission {
-  user_id: string;
+  player_id: string;
   first_name: string;
   last_name: string;
   email: string;
@@ -43,45 +43,23 @@ export default async function AdminOkuPage() {
 
   const { data: profiles, error } = await supabaseAdmin
     .from("player_profiles")
-    .select("user_id, oku_status, oku_reviewed_at, updated_at")
+    .select(
+      "id, first_name, last_name, contact_email, oku_status, oku_reviewed_at, updated_at, account:users!user_id(email)",
+    )
     .neq("oku_status", "none")
     .order("updated_at", { ascending: false });
 
   if (error) redirect("/");
 
-  const rows = profiles ?? [];
-  const userIds = rows.map((r) => r.user_id);
-
-  const usersById = new Map<
-    string,
-    { first_name: string; last_name: string; email: string | null }
-  >();
-  if (userIds.length > 0) {
-    const { data: users } = await supabaseAdmin
-      .from("users")
-      .select("id, first_name, last_name, email")
-      .in("id", userIds);
-    for (const u of users ?? []) {
-      usersById.set(u.id, {
-        first_name: u.first_name,
-        last_name: u.last_name,
-        email: u.email,
-      });
-    }
-  }
-
-  const submissions: OkuSubmission[] = rows.map((r) => {
-    const u = usersById.get(r.user_id);
-    return {
-      user_id: r.user_id,
-      first_name: u?.first_name ?? "",
-      last_name: u?.last_name ?? "",
-      email: u?.email ?? "",
-      oku_status: r.oku_status as OkuReviewStatus,
-      submitted_at: r.updated_at,
-      reviewed_at: r.oku_reviewed_at,
-    };
-  });
+  const submissions: OkuSubmission[] = (profiles ?? []).map((r) => ({
+    player_id: r.id,
+    first_name: r.first_name,
+    last_name: r.last_name,
+    email: r.account?.email ?? r.contact_email ?? "",
+    oku_status: r.oku_status as OkuReviewStatus,
+    submitted_at: r.updated_at,
+    reviewed_at: r.oku_reviewed_at,
+  }));
 
   const counts: OkuCounts = {
     pending: submissions.filter((s) => s.oku_status === "pending").length,

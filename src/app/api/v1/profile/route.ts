@@ -43,13 +43,13 @@ async function handleGet(): Promise<NextResponse> {
   ] = await Promise.all([
       supabaseAdmin
         .from("users")
-        .select("id, first_name, last_name, email, avatar_path")
+        .select("id, email, avatar_path")
         .eq("id", claims.id)
         .single(),
       supabaseAdmin
         .from("player_profiles")
         .select(
-          "date_of_birth, gender, nationality, oku_status, oku_rejection_reason, fide_id, fide_standard_rating, fide_rapid_rating, fide_blitz_rating, fide_rating_synced_at, fide_name_verified, fide_verified_name, title, mcf_id, national_rating",
+          "id, first_name, last_name, date_of_birth, gender, nationality, oku_status, oku_rejection_reason, fide_id, fide_standard_rating, fide_rapid_rating, fide_blitz_rating, fide_rating_synced_at, fide_name_verified, fide_verified_name, title, mcf_id, national_rating",
         )
         .eq("user_id", claims.id)
         .maybeSingle(),
@@ -57,14 +57,14 @@ async function handleGet(): Promise<NextResponse> {
       supabaseAdmin
         .from("player_bank_accounts")
         .select(
-          "bank_name, bank_code, account_holder, account_number, status, rejection_reason, bank_holder_name",
+          "bank_name, bank_code, account_holder, account_number, status, rejection_reason, bank_holder_name, player:player_profiles!player_id!inner(user_id)",
         )
-        .eq("user_id", claims.id)
+        .eq("player.user_id", claims.id)
         .eq("is_active", true)
         .maybeSingle(),
     ]);
 
-  if (userError || !userData) {
+  if (userError || !userData || !profileData) {
     return NextResponse.json(
       { error: { code: "NOT_FOUND", message: errorText("userNotFound") } },
       { status: 404 },
@@ -74,9 +74,10 @@ async function handleGet(): Promise<NextResponse> {
   return NextResponse.json({
     data: {
       id: userData.id,
+      player_id: profileData.id,
       email: userData.email,
-      first_name: userData.first_name,
-      last_name: userData.last_name,
+      first_name: profileData.first_name,
+      last_name: profileData.last_name,
       avatar_url: avatarUrl(userData.avatar_path),
       date_of_birth: profileData?.date_of_birth ?? null,
       gender: profileData?.gender ?? null,
@@ -132,9 +133,11 @@ async function handlePatch(request: NextRequest): Promise<NextResponse> {
   // crafted request cannot bypass the UI lock. A missing row means all-null.
   const { data: existing } = await supabaseAdmin
     .from("player_profiles")
-    .select(PROFILE_FIELDS_SELECT)
+    .select(`id, first_name, last_name, ${PROFILE_FIELDS_SELECT}`)
     .eq("user_id", claims.id)
-    .maybeSingle<ExistingProfileFields>();
+    .maybeSingle<
+      ExistingProfileFields & { id: string; first_name: string; last_name: string }
+    >();
 
   const { update, errors } = validateProfileFields(body, existing);
 
@@ -168,30 +171,17 @@ async function handlePatch(request: NextRequest): Promise<NextResponse> {
     update.date_of_birth !== existing?.date_of_birth &&
     isUnderAdultAge(update.date_of_birth)
   ) {
-    const { data: account, error: accountError } = await supabaseAdmin
-      .from("users")
-      .select("account_type")
-      .eq("id", claims.id)
-      .single();
-    if (accountError) {
-      return internalErrorResponse(
-        "PATCH /api/v1/profile: account type lookup failed",
-        accountError,
-      );
-    }
-    if (account?.account_type !== "managed") {
-      return NextResponse.json(
-        {
-          error: {
-            code: "UNDER_18",
-            message: translatorFor(requestLocale(request))(
-              "Validation.under18SelfAccount",
-            ),
-          },
+    return NextResponse.json(
+      {
+        error: {
+          code: "UNDER_18",
+          message: translatorFor(requestLocale(request))(
+            "Validation.under18SelfAccount",
+          ),
         },
-        { status: 422 },
-      );
-    }
+      },
+      { status: 422 },
+    );
   }
 
   if (Object.keys(update).length === 0 && avatarUpdate === null) {
@@ -206,8 +196,15 @@ async function handlePatch(request: NextRequest): Promise<NextResponse> {
     );
   }
 
+  if (!existing) {
+    return NextResponse.json(
+      { error: { code: "NOT_FOUND", message: errorText("userNotFound") } },
+      { status: 404 },
+    );
+  }
+
   const idTaken = await checkPlayerIdsAvailable(
-    claims.id,
+    existing.id,
     update,
     existing,
     "PATCH /api/v1/profile",
@@ -220,14 +217,7 @@ async function handlePatch(request: NextRequest): Promise<NextResponse> {
       request,
       claims.id,
       update.fide_id,
-      async () => {
-        const { data } = await supabaseAdmin
-          .from("users")
-          .select("first_name, last_name")
-          .eq("id", claims.id)
-          .single();
-        return data;
-      },
+      async () => existing,
     );
     if (!fide.ok) return fide.response;
     fideFields = fide.fields;
@@ -236,10 +226,8 @@ async function handlePatch(request: NextRequest): Promise<NextResponse> {
   if (Object.keys(update).length > 0) {
     const { error } = await supabaseAdmin
       .from("player_profiles")
-      .upsert(
-        { user_id: claims.id, ...update, ...fideFields },
-        { onConflict: "user_id" },
-      );
+      .update({ ...update, ...fideFields })
+      .eq("id", existing.id);
 
     if (error) {
       return (

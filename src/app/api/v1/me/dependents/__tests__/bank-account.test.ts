@@ -46,7 +46,7 @@ function view(overrides: Partial<DependentView> = {}): DependentView {
     guardianship_id: "dddddddd-0000-0000-0000-000000000002",
     first_name: "Aziz",
     last_name: "Adult",
-    account_type: "managed",
+    has_account: false,
     contact_email: null,
     relationship: "carer",
     basis: "authorised",
@@ -106,7 +106,7 @@ describe("PUT /api/v1/me/dependents/[id]/bank-account", () => {
 
     expect(res.status).toBe(200);
     expect(mockRpc).toHaveBeenCalledWith("set_player_bank_account", {
-      p_user_id: ADULT_ID,
+      p_player_id: ADULT_ID,
       p_bank_code: "MBBEMYKL",
       p_bank_name: expect.any(String),
       p_account_holder: "Aziz bin Adult",
@@ -213,7 +213,7 @@ describe("DELETE /api/v1/me/dependents/[id]/bank-account", () => {
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ data: null });
     expect(mockRpc).toHaveBeenCalledWith("set_player_bank_account", {
-      p_user_id: ADULT_ID,
+      p_player_id: ADULT_ID,
       p_bank_code: null,
       p_bank_name: null,
       p_account_holder: null,

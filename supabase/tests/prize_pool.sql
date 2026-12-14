@@ -70,7 +70,7 @@ LANGUAGE plpgsql AS $$
 DECLARE
   v_res jsonb;
 BEGIN
-  v_res := create_registration_with_payment(p_player, p_t, 'standard', 10000);
+  v_res := create_registration_with_payment(test.pid(p_player), p_t, 'standard', 10000);
   PERFORM settle_registration_payment((v_res->>'payment_id')::uuid, true, 10000);
 END $$;
 
@@ -118,15 +118,10 @@ DECLARE
 BEGIN
   SELECT id INTO v_owner_role FROM roles WHERE name = 'owner' AND scope = 'organization';
 
-  INSERT INTO users (email, first_name, last_name) VALUES ('pp-admin@test.local', 'A', 'T') RETURNING id INTO v_admin;
-  WITH ins AS (
-    INSERT INTO users (email, first_name, last_name)
-    SELECT format('pp-player-%s@test.local', i), 'P' || i, 'T' FROM generate_series(1, 4) i
-    RETURNING id, email
-  )
-  SELECT array_agg(id ORDER BY email) INTO v_p FROM ins;
-  INSERT INTO users (auth_user_id, email, first_name, last_name)
-    VALUES (v_auth, 'pp-outsider@test.local', 'O', 'T') RETURNING id INTO v_outsider;
+  v_admin := test.account('pp-admin@test.local', 'A', 'T');
+  SELECT array_agg(test.account(format('pp-player-%s@test.local', i), 'P' || i, 'T') ORDER BY i)
+    INTO v_p FROM generate_series(1, 4) i;
+  v_outsider := test.account('pp-outsider@test.local', 'O', 'T', v_auth);
 
   INSERT INTO organizations (name, email, entity_type, agreement_version, agreement_accepted_at, approval_status, registration_number, reviewed_at)
     VALUES ('PP ORG', 'pp-org@test.local', 'company', current_organizer_agreement_version(), now(), 'approved', 'TEST-REG-1', now())
@@ -157,7 +152,7 @@ BEGIN
   END IF;
 
   v_err := pg_temp.error_of(format(
-    $q$SELECT create_registration_with_payment(%L, %L, 'standard', 10000)$q$, v_p[1], v_t));
+    $q$SELECT create_registration_with_payment(test.pid(%L), %L, 'standard', 10000)$q$, v_p[1], v_t));
   IF v_err IS NULL OR v_err NOT LIKE 'P0001 PRIZE_POOL_NOT_FUNDED:%' THEN
     RAISE EXCEPTION 'G1 FAIL: registering into an unfunded pool gave %', COALESCE(v_err, 'no error');
   END IF;
@@ -260,48 +255,48 @@ BEGIN
 
   -- ===== A1: entering winners ================================================
   v_err := pg_temp.error_of(format(
-    $q$SELECT enter_prize_award(%L, %L, 'Open', '1st', 30000, %L)$q$, v_t0, v_p[1], v_admin));
+    $q$SELECT enter_prize_award(%L, test.pid(%L), 'Open', '1st', 30000, %L)$q$, v_t0, v_p[1], v_admin));
   IF v_err NOT LIKE '%PRIZE_AWARD_NOT_ALLOWED: not_platform_distributed%' THEN
     RAISE EXCEPTION 'A1 FAIL: organizer-distributed tournament gave %', v_err;
   END IF;
   v_err := pg_temp.error_of(format(
-    $q$SELECT enter_prize_award(%L, %L, 'Open', '1st', 30000, %L)$q$, v_t2, v_p[1], v_admin));
+    $q$SELECT enter_prize_award(%L, test.pid(%L), 'Open', '1st', 30000, %L)$q$, v_t2, v_p[1], v_admin));
   IF v_err NOT LIKE '%PRIZE_AWARD_NOT_ALLOWED: tournament_not_finished%' THEN
     RAISE EXCEPTION 'A1 FAIL: a tournament still to be played gave %', v_err;
   END IF;
   v_err := pg_temp.error_of(format(
-    $q$SELECT enter_prize_award(%L, %L, 'Open', '1st', 30000, %L)$q$, v_t, v_outsider, v_admin));
+    $q$SELECT enter_prize_award(%L, test.pid(%L), 'Open', '1st', 30000, %L)$q$, v_t, v_outsider, v_admin));
   IF v_err NOT LIKE '%PRIZE_AWARD_NOT_ALLOWED: winner_not_registered%' THEN
     RAISE EXCEPTION 'A1 FAIL: a player who did not play gave %', v_err;
   END IF;
   v_err := pg_temp.error_of(format(
-    $q$SELECT enter_prize_award(%L, %L, 'Open', '4th', 1000, %L)$q$, v_t, v_p[1], v_admin));
+    $q$SELECT enter_prize_award(%L, test.pid(%L), 'Open', '4th', 1000, %L)$q$, v_t, v_p[1], v_admin));
   IF v_err NOT LIKE '%PRIZE_AWARD_NOT_ALLOWED: prize_not_declared%' THEN
     RAISE EXCEPTION 'A1 FAIL: an undeclared place gave %', v_err;
   END IF;
   v_err := pg_temp.error_of(format(
-    $q$SELECT enter_prize_award(%L, %L, 'Best Junior', '1st', 1000, %L)$q$, v_t, v_p[1], v_admin));
+    $q$SELECT enter_prize_award(%L, test.pid(%L), 'Best Junior', '1st', 1000, %L)$q$, v_t, v_p[1], v_admin));
   IF v_err NOT LIKE '%PRIZE_AWARD_NOT_ALLOWED: prize_not_declared%' THEN
     RAISE EXCEPTION 'A1 FAIL: a special prize with a place gave %', v_err;
   END IF;
 
-  v_award1 := enter_prize_award(v_t, v_p[1], 'Open', '1st', 30000, v_admin);
+  v_award1 := enter_prize_award(v_t, test.pid(v_p[1]), 'Open', '1st', 30000, v_admin);
   v_err := pg_temp.error_of(format(
-    $q$SELECT enter_prize_award(%L, %L, 'Open', '1st', 1, %L)$q$, v_t, v_p[2], v_admin));
+    $q$SELECT enter_prize_award(%L, test.pid(%L), 'Open', '1st', 1, %L)$q$, v_t, v_p[2], v_admin));
   IF v_err NOT LIKE '%PRIZE_AWARD_EXCEEDS_PRIZE: 1 cents requested, 0 cents of this prize is left%' THEN
     RAISE EXCEPTION 'A1 FAIL: overfilling a prize gave %', v_err;
   END IF;
 
   -- A tie: 2nd split between two players.
-  v_award2 := enter_prize_award(v_t, v_p[2], 'Open', '2nd', 7500, v_admin);
-  v_award3 := enter_prize_award(v_t, v_p[3], ' Open ', ' 2nd ', 7500, v_admin);
+  v_award2 := enter_prize_award(v_t, test.pid(v_p[2]), 'Open', '2nd', 7500, v_admin);
+  v_award3 := enter_prize_award(v_t, test.pid(v_p[3]), ' Open ', ' 2nd ', 7500, v_admin);
   IF (SELECT category || '/' || place FROM prize_awards WHERE id = v_award3) <> 'Open/2nd' THEN
     RAISE EXCEPTION 'A1 FAIL: category and place were not trimmed';
   END IF;
 
-  v_award4 := enter_prize_award(v_t, v_p[4], 'Best Junior', NULL, 2500, v_admin);
+  v_award4 := enter_prize_award(v_t, test.pid(v_p[4]), 'Best Junior', NULL, 2500, v_admin);
   v_err := pg_temp.error_of(format(
-    $q$SELECT enter_prize_award(%L, %L, 'Best Junior', NULL, 2500, %L)$q$, v_t, v_p[4], v_admin));
+    $q$SELECT enter_prize_award(%L, test.pid(%L), 'Best Junior', NULL, 2500, %L)$q$, v_t, v_p[4], v_admin));
   IF v_err NOT LIKE '23505%' THEN
     RAISE EXCEPTION 'A1 FAIL: the same winner twice for one prize gave %', COALESCE(v_err, 'no error');
   END IF;
@@ -314,9 +309,9 @@ BEGIN
 
   -- ===== R1: review refusals =================================================
   -- Funding is gated on registration, so this winner is seated directly.
-  INSERT INTO registrations (user_id, tournament_id, fee_tier, status, confirmed_at)
-    VALUES (v_p[1], v_t3, 'standard', 'confirmed', now());
-  v_award5 := enter_prize_award(v_t3, v_p[1], 'Open', '1st', 30000, v_admin);
+  INSERT INTO registrations (player_id, tournament_id, fee_tier, status, confirmed_at)
+    VALUES (test.pid(v_p[1]), v_t3, 'standard', 'confirmed', now());
+  v_award5 := enter_prize_award(v_t3, test.pid(v_p[1]), 'Open', '1st', 30000, v_admin);
   v_err := pg_temp.error_of(format(
     $q$SELECT review_prize_award(%L, %L, 'approve', NULL)$q$, v_award5, v_admin));
   IF v_err NOT LIKE '%PRIZE_AWARD_NOT_ALLOWED: pool_not_funded%' THEN
@@ -342,7 +337,7 @@ BEGIN
     RAISE EXCEPTION 'R1 FAIL: re-reviewing gave %', v_err;
   END IF;
   -- A rejected award frees its prize for the right winner.
-  PERFORM enter_prize_award(v_t3, v_p[1], 'Open', '1st', 30000, v_admin);
+  PERFORM enter_prize_award(v_t3, test.pid(v_p[1]), 'Open', '1st', 30000, v_admin);
   RAISE NOTICE 'R1 PASS — an unfunded pool refuses approval; reject needs a reason and frees the prize';
 
   -- ===== R2: approval reserves, and the sum guard refuses beyond the pool ====
@@ -429,7 +424,7 @@ BEGIN
   END IF;
 
   -- The corrected award, for the same winner and the whole prize, fits again.
-  v_award5 := enter_prize_award(v_t3, v_p[1], 'Open', '1st', 30000, v_admin);
+  v_award5 := enter_prize_award(v_t3, test.pid(v_p[1]), 'Open', '1st', 30000, v_admin);
   IF (SELECT approval FROM prize_awards WHERE id = v_award5) <> 'pending' THEN
     RAISE EXCEPTION 'D1 FAIL: the corrected award was not entered';
   END IF;
@@ -444,14 +439,14 @@ BEGIN
   END IF;
 
   -- Bank details are held only with financial-data consent (#451).
-  PERFORM record_sensitive_data_consent(v_p[1], 'financial', true, '2026-11-19');
-  v_bank1 := (set_player_bank_account(v_p[1], 'MBBEMYKL', 'Maybank', 'Player One', '514100000101') ->> 'id')::uuid;
+  PERFORM record_sensitive_data_consent(test.pid(v_p[1]), 'financial', true, '2026-11-19');
+  v_bank1 := (set_player_bank_account(test.pid(v_p[1]), 'MBBEMYKL', 'Maybank', 'Player One', '514100000101') ->> 'id')::uuid;
   IF claim_prize_award_send(v_award1) IS DISTINCT FROM 'bank_account_not_verified' THEN
     RAISE EXCEPTION 'C1 FAIL: a pending bank account was accepted';
   END IF;
 
   v_res := settle_bank_account_verification(v_bank1, 930101, true, NULL, 'PLAYER ONE', true);
-  IF v_res->>'owner' <> 'player' OR (v_res->>'user_id')::uuid <> v_p[1]
+  IF v_res->>'owner' <> 'player' OR (v_res->>'player_id')::uuid <> test.pid(v_p[1])
      OR v_res->>'organization_id' IS NOT NULL OR (v_res->>'already_processed')::boolean THEN
     RAISE EXCEPTION 'C1 FAIL: player verification settle: %', v_res;
   END IF;
@@ -507,8 +502,8 @@ BEGIN
 
   -- ===== S2: a failed award is terminal and the winner can be re-entered =====
   PERFORM review_prize_award(v_award2, v_admin, 'approve', NULL);
-  PERFORM record_sensitive_data_consent(v_p[2], 'financial', true, '2026-11-19');
-  v_bank2 := (set_player_bank_account(v_p[2], 'CIBBMYKL', 'CIMB Bank', 'Player Two', '800000000202') ->> 'id')::uuid;
+  PERFORM record_sensitive_data_consent(test.pid(v_p[2]), 'financial', true, '2026-11-19');
+  v_bank2 := (set_player_bank_account(test.pid(v_p[2]), 'CIBBMYKL', 'CIMB Bank', 'Player Two', '800000000202') ->> 'id')::uuid;
   PERFORM settle_bank_account_verification(v_bank2, 930202, true, NULL, 'PLAYER TWO', true);
   IF claim_prize_award_send(v_award2) IS NOT NULL THEN
     RAISE EXCEPTION 'S2 FAIL: could not claim award 2';
@@ -528,7 +523,7 @@ BEGIN
     RAISE EXCEPTION 'S2 FAIL: paid after failed not flagged: %', v_res;
   END IF;
 
-  v_award2 := enter_prize_award(v_t, v_p[2], 'Open', '2nd', 7500, v_admin);
+  v_award2 := enter_prize_award(v_t, test.pid(v_p[2]), 'Open', '2nd', 7500, v_admin);
   RAISE NOTICE 'S2 PASS — a failed award books nothing, frees its prize, and the winner is entered again';
 
   -- ===== K1: a cancelled tournament pays no one ==============================
@@ -550,7 +545,7 @@ BEGIN
   RAISE NOTICE 'K1 PASS — nothing is approved or sent while a cancellation is pending or done';
 
   -- ===== B1: set_player_bank_account ========================================
-  v_res := set_player_bank_account(v_p[1], 'MBBEMYKL', 'Maybank', 'Player One', '514100000101');
+  v_res := set_player_bank_account(test.pid(v_p[1]), 'MBBEMYKL', 'Maybank', 'Player One', '514100000101');
   IF (v_res->>'changed')::boolean OR (v_res->>'id')::uuid <> v_bank1 OR v_res->>'status' <> 'verified' THEN
     RAISE EXCEPTION 'B1 FAIL: an unchanged re-save must keep the verified row: %', v_res;
   END IF;
@@ -558,7 +553,7 @@ BEGIN
     RAISE EXCEPTION 'B1 FAIL: the full account number came back: %', v_res;
   END IF;
 
-  v_res := set_player_bank_account(v_p[1], 'MBBEMYKL', 'Maybank', 'Player One', '514100000999');
+  v_res := set_player_bank_account(test.pid(v_p[1]), 'MBBEMYKL', 'Maybank', 'Player One', '514100000999');
   IF NOT (v_res->>'changed')::boolean OR v_res->>'status' <> 'pending' OR (v_res->>'id')::uuid = v_bank1 THEN
     RAISE EXCEPTION 'B1 FAIL: a changed account must supersede: %', v_res;
   END IF;
@@ -571,21 +566,21 @@ BEGIN
   END IF;
 
   -- A verdict on a superseded account is recorded but reported inactive.
-  PERFORM set_player_bank_account(v_p[1], 'MBBEMYKL', 'Maybank', 'Player One', '514100000888');
+  PERFORM set_player_bank_account(test.pid(v_p[1]), 'MBBEMYKL', 'Maybank', 'Player One', '514100000888');
   v_res := settle_bank_account_verification((SELECT id FROM player_bank_accounts
-    WHERE user_id = v_p[1] AND account_number = '514100000999'), NULL, false, NULL);
+    WHERE player_id = test.pid(v_p[1]) AND account_number = '514100000999'), NULL, false, NULL);
   IF (v_res->>'is_active')::boolean OR (v_res->>'already_processed')::boolean THEN
     RAISE EXCEPTION 'B1 FAIL: verdict on a superseded account: %', v_res;
   END IF;
 
   -- Clearing withdraws consent and erases (#451): rows no award names go, and
   -- the account the paid award went to keeps only bank, holder and last 4.
-  v_res := set_player_bank_account(v_p[1], NULL, NULL, NULL, NULL);
+  v_res := set_player_bank_account(test.pid(v_p[1]), NULL, NULL, NULL, NULL);
   IF NOT (v_res->>'changed')::boolean
-     OR EXISTS (SELECT 1 FROM player_bank_accounts WHERE user_id = v_p[1] AND is_active) THEN
+     OR EXISTS (SELECT 1 FROM player_bank_accounts WHERE player_id = test.pid(v_p[1]) AND is_active) THEN
     RAISE EXCEPTION 'B1 FAIL: clearing left an active account: %', v_res;
   END IF;
-  IF EXISTS (SELECT 1 FROM player_bank_accounts WHERE user_id = v_p[1] AND id <> v_bank1) THEN
+  IF EXISTS (SELECT 1 FROM player_bank_accounts WHERE player_id = test.pid(v_p[1]) AND id <> v_bank1) THEN
     RAISE EXCEPTION 'B1 FAIL: accounts no award names survived clearing';
   END IF;
   IF (SELECT account_number FROM player_bank_accounts WHERE id = v_bank1) <> '****0101'
@@ -600,7 +595,7 @@ BEGIN
     json_build_object('sub', v_auth, 'role', 'authenticated')::text, true);
   SET LOCAL ROLE authenticated;
   v_err := pg_temp.error_of(format(
-    $q$INSERT INTO prize_awards (tournament_id, organization_id, user_id, category, amount_cents, approval)
+    $q$INSERT INTO prize_awards (tournament_id, organization_id, player_id, category, amount_cents, approval)
        VALUES (%L, %L, %L, 'Open', 100, 'approved')$q$, v_t0, v_org, v_outsider));
   v_text := pg_temp.error_of(format(
     $q$INSERT INTO prize_fundings (tournament_id, funder_name, funder_email, amount_cents)
@@ -610,14 +605,14 @@ BEGIN
     RAISE EXCEPTION 'W1 FAIL: client inserts were not refused (% / %)', v_err, v_text;
   END IF;
   v_err := pg_temp.error_of(format(
-    $q$INSERT INTO player_bank_accounts (user_id, bank_name, bank_code, account_holder, account_number, status)
+    $q$INSERT INTO player_bank_accounts (player_id, bank_name, bank_code, account_holder, account_number, status)
        VALUES (%L, 'Maybank', 'MBBEMYKL', 'O', '514100000777', 'verified')$q$, v_outsider));
   IF v_err NOT LIKE '42501%' THEN
     RESET ROLE;
     RAISE EXCEPTION 'W1 FAIL: a client could write its own verified bank account (%)', v_err;
   END IF;
   v_err := pg_temp.error_of(format(
-    $q$SELECT set_player_bank_account(%L, 'MBBEMYKL', 'Maybank', 'O', '514100000777')$q$, v_outsider));
+    $q$SELECT set_player_bank_account(test.pid(%L), 'MBBEMYKL', 'Maybank', 'O', '514100000777')$q$, v_outsider));
   IF v_err NOT LIKE '42501%' THEN
     RESET ROLE;
     RAISE EXCEPTION 'W1 FAIL: a client could call set_player_bank_account (%)', v_err;

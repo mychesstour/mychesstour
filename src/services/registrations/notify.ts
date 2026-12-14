@@ -15,9 +15,9 @@ export async function notifyRegistrationConfirmed(registrationId: string): Promi
     const { data, error } = await supabaseAdmin
       .from("registrations")
       .select(
-        `status, user_id,
+        `status, player_id,
          tournament:tournaments(name, slug, start_date, end_date, timezone, venue_name, venue_state),
-         payment:payments!current_payment_id(gross_amount_cents, payer:users!user_id(email, first_name, locale))`,
+         payment:payments!current_payment_id(gross_amount_cents, payer:users!user_id(email, locale, ...player_profiles!user_id(first_name)))`,
       )
       .eq("id", registrationId)
       .single();
@@ -35,14 +35,14 @@ export async function notifyRegistrationConfirmed(registrationId: string): Promi
       );
       return;
     }
-    if (!reg.user_id || !reg.tournament) {
+    if (!reg.player_id || !reg.tournament) {
       console.error(
         `Registration ${registrationId}: no participant or tournament for the confirmation email`,
       );
       return;
     }
 
-    const contacts = await loadParticipantRecipients(reg.user_id);
+    const contacts = await loadParticipantRecipients(reg.player_id);
     if (!contacts) return;
     addRecipient(
       contacts.recipients,

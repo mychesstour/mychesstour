@@ -50,15 +50,14 @@ DECLARE
   v_pay     uuid;
   v_attempt uuid;
 BEGIN
-  INSERT INTO users (email, first_name, last_name)
-    VALUES ('cb-payer-' || p_purchase || '@test.local', 'Payer', p_purchase) RETURNING id INTO v_payer;
+  v_payer := test.account('cb-payer-' || p_purchase || '@test.local', 'Payer', p_purchase);
   INSERT INTO checkout_attempts (tournament_id, payer_user_id, total_gross_cents, due_at, chip_purchase_id, status, paid_at)
     VALUES (p_t, v_payer, 10000 * p_lines, now() + interval '10 minutes', p_purchase, 'paid', now()) RETURNING id INTO v_attempt;
   FOR i IN 1..p_lines LOOP
-    INSERT INTO users (email, first_name, last_name)
-      VALUES ('cb-' || p_purchase || '-' || i || '@test.local', 'Player', p_purchase || '-' || i) RETURNING id INTO v_player;
-    INSERT INTO registrations (user_id, tournament_id, fee_tier, status, confirmed_at)
-      VALUES (v_player, p_t, 'standard', 'confirmed', now()) RETURNING id INTO v_reg;
+    v_player := test.account('cb-' || p_purchase || '-' || i || '@test.local', 'Player', p_purchase || '-' || i);
+    INSERT INTO registrations (player_id, tournament_id, fee_tier, status, confirmed_at)
+      VALUES (test.pid(v_player), p_t, 'standard', 'confirmed', now())
+    RETURNING id INTO v_reg;
     INSERT INTO payments (
       type, tournament_id, registration_id, user_id, organization_id,
       gross_amount_cents, platform_fee_cents, net_amount_cents,
@@ -110,7 +109,7 @@ DECLARE
   v_row     record;
   v_count   integer;
 BEGIN
-  INSERT INTO users (email, first_name, last_name) VALUES ('cb-admin@test.local', 'A', 'C') RETURNING id INTO v_admin;
+  v_admin := test.account('cb-admin@test.local', 'A', 'C');
   INSERT INTO organizations (name, email, entity_type, agreement_version, agreement_accepted_at, approval_status, registration_number, reviewed_at)
     VALUES ('CB ORG', 'cb-org@test.local', 'company', current_organizer_agreement_version(), now(), 'approved', 'TEST-REG-1', now())
     RETURNING id INTO v_org;

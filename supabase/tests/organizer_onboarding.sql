@@ -81,9 +81,7 @@ DECLARE
   v_doc_keep    uuid;
   v_doc_drop    uuid;
 BEGIN
-  INSERT INTO users (auth_user_id, email, first_name, last_name)
-    VALUES (gen_random_uuid(), 'onboarding@test.local', 'On', 'Boarding')
-    RETURNING id INTO v_user;
+  v_user := test.account('onboarding@test.local', 'On', 'Boarding', gen_random_uuid());
 
   INSERT INTO organizations (name, created_by, entity_type)
     VALUES ('ONBOARDING ORG', v_user, 'individual')
@@ -420,9 +418,7 @@ BEGIN
   RAISE NOTICE 'A1 PASS — account_number and storage_path redacted, org-scoped';
 
   -- ---- R1: pending applications can share a name (#582) -------------------
-  INSERT INTO users (auth_user_id, email, first_name, last_name)
-    VALUES (gen_random_uuid(), 'second-applicant@test.local', 'Second', 'Applicant')
-    RETURNING id INTO v_user2;
+  v_user2 := test.account('second-applicant@test.local', 'Second', 'Applicant', gen_random_uuid());
 
   v_result := create_organization_application(
     p_created_by        => v_user,

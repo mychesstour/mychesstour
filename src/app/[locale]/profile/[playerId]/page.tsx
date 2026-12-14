@@ -3,17 +3,17 @@ import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 import NavBar from "@/components/NavBar";
 import { NOINDEX } from "@/lib/seo/indexing";
-import { getAuthClaims } from "@/services/supabase/permission";
+import { getAppPlayerId } from "@/services/supabase/permission";
 import PublicProfile from "../_components/PublicProfile";
 import { getPublicProfile } from "../_data/getPublicProfile";
 
 export async function generateMetadata({
   params,
 }: {
-  params: Promise<{ userId: string }>;
+  params: Promise<{ playerId: string }>;
 }): Promise<Metadata> {
-  const { userId } = await params;
-  const profile = await getPublicProfile(userId);
+  const { playerId } = await params;
+  const profile = await getPublicProfile(playerId);
   const t = await getTranslations("PublicProfile");
 
   if (!profile) {
@@ -34,17 +34,16 @@ export async function generateMetadata({
 export default async function PlayerProfilePage({
   params,
 }: {
-  params: Promise<{ userId: string }>;
+  params: Promise<{ playerId: string }>;
 }) {
-  const { userId } = await params;
-  const profile = await getPublicProfile(userId);
+  const { playerId } = await params;
+  const profile = await getPublicProfile(playerId);
 
   if (!profile) {
     notFound();
   }
 
-  const claims = await getAuthClaims();
-  const isOwner = claims?.id === userId;
+  const isOwner = (await getAppPlayerId()) === playerId;
 
   return (
     <div className="bg-bg-base flex-1">

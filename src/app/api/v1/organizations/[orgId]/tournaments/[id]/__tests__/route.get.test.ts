@@ -10,8 +10,6 @@ const {
   mockMembershipBuilder,
   mockTournamentBuilder,
   mockRegistrationsBuilder,
-  mockUsersBuilder,
-  mockProfilesBuilder,
   mockFrom,
   mockRpc,
   mockGetClaims,
@@ -48,8 +46,6 @@ const {
   const mockMembershipBuilder = makeBuilder({ data: null, error: null });
   const mockTournamentBuilder = makeBuilder({ data: null, error: null });
   const mockRegistrationsBuilder = makeBuilder({ data: null, error: null });
-  const mockUsersBuilder = makeBuilder({ data: null, error: null });
-  const mockProfilesBuilder = makeBuilder({ data: null, error: null });
   const mockRefundsBuilder = makeBuilder({ data: [], error: null });
 
   const mockFrom = vi.fn((table: string) => {
@@ -62,10 +58,6 @@ const {
         return mockTournamentBuilder;
       case "registrations":
         return mockRegistrationsBuilder;
-      case "users":
-        return mockUsersBuilder;
-      case "player_profiles":
-        return mockProfilesBuilder;
       case "refunds":
         return mockRefundsBuilder;
       default:
@@ -82,8 +74,6 @@ const {
     mockMembershipBuilder,
     mockTournamentBuilder,
     mockRegistrationsBuilder,
-    mockUsersBuilder,
-    mockProfilesBuilder,
     mockFrom,
     mockRpc,
     mockGetClaims,
@@ -210,8 +200,6 @@ beforeEach(() => {
   setResult(mockMembershipBuilder, { roles: { name: "owner" } });
   setResult(mockTournamentBuilder, TOURNAMENT_DATA);
   setResult(mockRegistrationsBuilder, []);
-  setResult(mockUsersBuilder, []);
-  setResult(mockProfilesBuilder, []);
 });
 
 afterEach(() => {
@@ -410,39 +398,35 @@ describe("GET /api/v1/organizations/[orgId]/tournaments/[id]", () => {
       setResult(mockRegistrationsBuilder, [
         {
           id: "reg-1",
-          user_id: "u1",
+          player_id: "u1",
           fee_tier: "standard",
           status: "confirmed",
           registered_at: "2026-01-01T00:00:00Z",
+          player: {
+            first_name: "Alice",
+            last_name: "Wong",
+            fide_id: 1234567,
+            fide_standard_rating: null,
+            fide_rapid_rating: 1800,
+            fide_blitz_rating: null,
+            national_rating: null,
+          },
         },
         {
           id: "reg-2",
-          user_id: "u2",
+          player_id: "u2",
           fee_tier: "early_bird",
           status: "pending_payment",
           registered_at: "2026-01-02T00:00:00Z",
-        },
-      ]);
-      setResult(mockUsersBuilder, [
-        { id: "u1", first_name: "Alice", last_name: "Wong" },
-        { id: "u2", first_name: "Bob", last_name: "Lee" },
-      ]);
-      setResult(mockProfilesBuilder, [
-        {
-          user_id: "u1",
-          fide_id: 1234567,
-          fide_standard_rating: null,
-          fide_rapid_rating: 1800,
-          fide_blitz_rating: null,
-          national_rating: null,
-        },
-        {
-          user_id: "u2",
-          fide_id: null,
-          fide_standard_rating: null,
-          fide_rapid_rating: null,
-          fide_blitz_rating: null,
-          national_rating: 1400,
+          player: {
+            first_name: "Bob",
+            last_name: "Lee",
+            fide_id: null,
+            fide_standard_rating: null,
+            fide_rapid_rating: null,
+            fide_blitz_rating: null,
+            national_rating: 1400,
+          },
         },
       ]);
 
@@ -470,23 +454,19 @@ describe("GET /api/v1/organizations/[orgId]/tournaments/[id]", () => {
       setResult(mockRegistrationsBuilder, [
         {
           id: "reg-1",
-          user_id: "u1",
+          player_id: "u1",
           fee_tier: "standard",
           status: "confirmed",
           registered_at: "2026-01-01T00:00:00Z",
-        },
-      ]);
-      setResult(mockUsersBuilder, [
-        { id: "u1", first_name: "Alice", last_name: "Wong" },
-      ]);
-      setResult(mockProfilesBuilder, [
-        {
-          user_id: "u1",
-          fide_id: null,
-          fide_standard_rating: 1750,
-          fide_rapid_rating: 1700,
-          fide_blitz_rating: 1600,
-          national_rating: null,
+          player: {
+            first_name: "Alice",
+            last_name: "Wong",
+            fide_id: null,
+            fide_standard_rating: 1750,
+            fide_rapid_rating: 1700,
+            fide_blitz_rating: 1600,
+            national_rating: null,
+          },
         },
       ]);
 
@@ -508,23 +488,19 @@ describe("GET /api/v1/organizations/[orgId]/tournaments/[id]", () => {
       setResult(mockRegistrationsBuilder, [
         {
           id: "reg-1",
-          user_id: "u1",
+          player_id: "u1",
           fee_tier: "standard",
           status: "confirmed",
           registered_at: "2026-01-01T00:00:00Z",
-        },
-      ]);
-      setResult(mockUsersBuilder, [
-        { id: "u1", first_name: "Alice", last_name: "Wong" },
-      ]);
-      setResult(mockProfilesBuilder, [
-        {
-          user_id: "u1",
-          fide_id: null,
-          fide_standard_rating: null,
-          fide_rapid_rating: 1700,
-          fide_blitz_rating: null,
-          national_rating: null,
+          player: {
+            first_name: "Alice",
+            last_name: "Wong",
+            fide_id: null,
+            fide_standard_rating: null,
+            fide_rapid_rating: 1700,
+            fide_blitz_rating: null,
+            national_rating: null,
+          },
         },
       ]);
 
@@ -546,23 +522,19 @@ describe("GET /api/v1/organizations/[orgId]/tournaments/[id]", () => {
       setResult(mockRegistrationsBuilder, [
         {
           id: "reg-1",
-          user_id: "u1",
+          player_id: "u1",
           fee_tier: "standard",
           status: "confirmed",
           registered_at: "2026-01-01T00:00:00Z",
-        },
-      ]);
-      setResult(mockUsersBuilder, [
-        { id: "u1", first_name: "Alice", last_name: "Wong" },
-      ]);
-      setResult(mockProfilesBuilder, [
-        {
-          user_id: "u1",
-          fide_id: 9876543,
-          fide_standard_rating: 2000,
-          fide_rapid_rating: null,
-          fide_blitz_rating: null,
-          national_rating: null,
+          player: {
+            first_name: "Alice",
+            last_name: "Wong",
+            fide_id: 9876543,
+            fide_standard_rating: 2000,
+            fide_rapid_rating: null,
+            fide_blitz_rating: null,
+            national_rating: null,
+          },
         },
       ]);
 
@@ -578,23 +550,19 @@ describe("GET /api/v1/organizations/[orgId]/tournaments/[id]", () => {
       setResult(mockRegistrationsBuilder, [
         {
           id: "reg-1",
-          user_id: "u1",
+          player_id: "u1",
           fee_tier: "standard",
           status: "confirmed",
           registered_at: "2026-01-01T00:00:00Z",
-        },
-      ]);
-      setResult(mockUsersBuilder, [
-        { id: "u1", first_name: "Alice", last_name: "Wong" },
-      ]);
-      setResult(mockProfilesBuilder, [
-        {
-          user_id: "u1",
-          fide_id: null,
-          fide_standard_rating: 1900,
-          fide_rapid_rating: null,
-          fide_blitz_rating: null,
-          national_rating: null,
+          player: {
+            first_name: "Alice",
+            last_name: "Wong",
+            fide_id: null,
+            fide_standard_rating: 1900,
+            fide_rapid_rating: null,
+            fide_blitz_rating: null,
+            national_rating: null,
+          },
         },
       ]);
 
@@ -610,23 +578,19 @@ describe("GET /api/v1/organizations/[orgId]/tournaments/[id]", () => {
       setResult(mockRegistrationsBuilder, [
         {
           id: "reg-1",
-          user_id: "u1",
+          player_id: "u1",
           fee_tier: "standard",
           status: "confirmed",
           registered_at: "2026-01-01T00:00:00Z",
-        },
-      ]);
-      setResult(mockUsersBuilder, [
-        { id: "u1", first_name: "Alice", last_name: "Wong" },
-      ]);
-      setResult(mockProfilesBuilder, [
-        {
-          user_id: "u1",
-          fide_id: null,
-          fide_standard_rating: null,
-          fide_rapid_rating: null,
-          fide_blitz_rating: null,
-          national_rating: null,
+          player: {
+            first_name: "Alice",
+            last_name: "Wong",
+            fide_id: null,
+            fide_standard_rating: null,
+            fide_rapid_rating: null,
+            fide_blitz_rating: null,
+            national_rating: null,
+          },
         },
       ]);
 
@@ -638,18 +602,17 @@ describe("GET /api/v1/organizations/[orgId]/tournaments/[id]", () => {
       expect(body.data.participants[0].rating).toBeNull();
     });
 
-    it("shows 'Unknown' name when user is not found in users table", async () => {
+    it("shows 'Unknown' name when the player row is gone", async () => {
       setResult(mockRegistrationsBuilder, [
         {
           id: "reg-1",
-          user_id: "missing-user",
+          player_id: "missing-user",
           fee_tier: "standard",
           status: "confirmed",
           registered_at: "2026-01-01T00:00:00Z",
+          player: null,
         },
       ]);
-      setResult(mockUsersBuilder, []);
-      setResult(mockProfilesBuilder, []);
 
       const res = await GET(makeRequest(), {
         params: Promise.resolve({ orgId: ORG_ID, id: TOUR_ID }),
@@ -682,24 +645,27 @@ describe("GET /api/v1/organizations/[orgId]/tournaments/[id]", () => {
       setResult(mockRegistrationsBuilder, [
         {
           id: "reg-1",
-          user_id: "u1",
+          player_id: "u1",
           fee_tier: "standard",
           status: "confirmed",
           registered_at: "2026-01-01T00:00:00Z",
+          player: {
+            first_name: "Alice",
+            last_name: "Wong",
+          },
         },
         {
           id: "reg-2",
-          user_id: "u2",
+          player_id: "u2",
           fee_tier: "standard",
           status: "confirmed",
           registered_at: "2026-01-02T00:00:00Z",
+          player: {
+            first_name: "Bob",
+            last_name: "Lee",
+          },
         },
       ]);
-      setResult(mockUsersBuilder, [
-        { id: "u1", first_name: "Alice", last_name: "Wong" },
-        { id: "u2", first_name: "Bob", last_name: "Lee" },
-      ]);
-      setResult(mockProfilesBuilder, []);
 
       const res = await GET(makeRequest(), {
         params: Promise.resolve({ orgId: ORG_ID, id: TOUR_ID }),

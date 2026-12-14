@@ -13,7 +13,7 @@ interface LivePayment {
 }
 
 interface RegistrationRow {
-  user_id: string;
+  player_id: string;
   status: string;
   registered_at: string;
   current_payment_id: string | null;
@@ -37,12 +37,12 @@ export async function loadCartState(
 ): Promise<CartState> {
   const { data } = await supabaseAdmin
     .from("registrations")
-    .select("user_id, status, registered_at, current_payment_id")
+    .select("player_id, status, registered_at, current_payment_id")
     .eq("tournament_id", tournamentId)
-    .in("user_id", playerIds);
+    .in("player_id", playerIds);
   const registrations = (data ?? []) as RegistrationRow[];
   const statusByPlayer = new Map(
-    registrations.map((r) => [r.user_id, r.status]),
+    registrations.map((r) => [r.player_id, r.status]),
   );
 
   const held = registrations.filter(
@@ -76,7 +76,7 @@ export async function loadCartState(
     supabaseAdmin
       .from("payments")
       .select(
-        "checkout_attempt_id, fee_tier, gross_amount_cents, registration:registrations!registration_id(user_id, participant:users!user_id(first_name))",
+        "checkout_attempt_id, fee_tier, gross_amount_cents, registration:registrations!registration_id(player_id, participant:player_profiles!player_id(first_name))",
       )
       .in("checkout_attempt_id", attemptIds)
       .order("id"),
@@ -104,7 +104,7 @@ export async function loadCartState(
       const own = lineRows
         .filter((l) => l.checkout_attempt_id === a.id)
         .map((l) => ({
-          participantId: l.registration?.user_id ?? "",
+          participantId: l.registration?.player_id ?? "",
           name: l.registration?.participant?.first_name ?? null,
           feeTier: l.fee_tier ?? "standard",
           grossCents: l.gross_amount_cents,

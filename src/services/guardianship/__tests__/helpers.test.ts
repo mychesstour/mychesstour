@@ -109,7 +109,7 @@ describe("loadHelpersOverview", () => {
             person: {
               first_name: "Ada",
               last_name: "Adult",
-              account_type: "self",
+              user_id: "acc-ada",
             },
           },
           {
@@ -121,7 +121,7 @@ describe("loadHelpersOverview", () => {
             person: {
               first_name: "Kai",
               last_name: "Child",
-              account_type: "managed",
+              user_id: null,
             },
           },
         ],
@@ -226,7 +226,7 @@ describe("loadHelpersOverview", () => {
             person: {
               first_name: "Kai",
               last_name: "Child",
-              account_type: "managed",
+              user_id: null,
             },
           },
         ],

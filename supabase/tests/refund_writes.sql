@@ -2,7 +2,7 @@
 -- Regression test: clients cannot write refunds directly.
 --
 -- The old "Players can request refund" INSERT policy checked only
--- can_act_for(requested_by): not that the registration was the caller's, and
+-- can_act_for(test.pid(requested_by)): not that the registration was the caller's, and
 -- not the amount, status or processed_at. A signed-in player could pre-insert
 -- an inflated live refund on their own registration (kept by
 -- review_tournament_cancellation's ON CONFLICT DO NOTHING and paid out by the
@@ -52,13 +52,9 @@ DECLARE
 BEGIN
   -- ---- fixtures -----------------------------------------------------------
   INSERT INTO organizations (name, entity_type) VALUES ('REFWRITE ORG', 'individual') RETURNING id INTO v_org;
-  INSERT INTO users (email, first_name, last_name)
-    VALUES ('refwrite-admin@test.local', 'Ref', 'Admin') RETURNING id INTO v_admin;
-  INSERT INTO users (auth_user_id, email, first_name, last_name)
-    VALUES (v_player_auth, 'refwrite-player@test.local', 'Ref', 'Player')
-    RETURNING id INTO v_player;
-  INSERT INTO users (email, first_name, last_name)
-    VALUES ('refwrite-other@test.local', 'Ref', 'Other') RETURNING id INTO v_other;
+  v_admin := test.account('refwrite-admin@test.local', 'Ref', 'Admin');
+  v_player := test.account('refwrite-player@test.local', 'Ref', 'Player', v_player_auth);
+  v_other := test.account('refwrite-other@test.local', 'Ref', 'Other');
 
   INSERT INTO tournaments (
     organization_id, name, venue_name, venue_state, venue_address,
@@ -74,13 +70,13 @@ BEGIN
   ) RETURNING id INTO v_tournament;
 
   -- Both players registered and paid, the real way.
-  v_res := create_registration_with_payment(v_player, v_tournament, 'standard', 10000);
+  v_res := create_registration_with_payment(test.pid(v_player), v_tournament, 'standard', 10000);
   v_reg_player := (v_res->>'registration_id')::uuid;
   v_pay := (v_res->>'payment_id')::uuid;
   SELECT gross_amount_cents INTO v_gross FROM payments WHERE id = v_pay;
   PERFORM settle_registration_payment(v_pay, true, v_gross, 'fpx_b2c');
 
-  v_res := create_registration_with_payment(v_other, v_tournament, 'standard', 10000);
+  v_res := create_registration_with_payment(test.pid(v_other), v_tournament, 'standard', 10000);
   v_reg_other := (v_res->>'registration_id')::uuid;
   PERFORM settle_registration_payment((v_res->>'payment_id')::uuid, true, v_gross, 'visa');
 

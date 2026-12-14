@@ -64,7 +64,7 @@ LANGUAGE plpgsql AS $$
 DECLARE
   v_res jsonb;
 BEGIN
-  v_res := create_registration_with_payment(p_player, p_t, 'standard', 10000);
+  v_res := create_registration_with_payment(test.pid(p_player), p_t, 'standard', 10000);
   PERFORM settle_registration_payment((v_res->>'payment_id')::uuid, true, 10000);
 END $$;
 
@@ -73,8 +73,8 @@ LANGUAGE plpgsql AS $$
 DECLARE
   v_bank uuid;
 BEGIN
-  PERFORM record_sensitive_data_consent(p_player, 'financial', true, '2026-11-19');
-  v_bank := (set_player_bank_account(p_player, 'MBBEMYKL', 'Maybank', 'Player', p_number) ->> 'id')::uuid;
+  PERFORM record_sensitive_data_consent(test.pid(p_player), 'financial', true, '2026-11-19');
+  v_bank := (set_player_bank_account(test.pid(p_player), 'MBBEMYKL', 'Maybank', 'Player', p_number) ->> 'id')::uuid;
   PERFORM settle_bank_account_verification(v_bank, p_chip_id, true, NULL, 'PLAYER', true);
 END $$;
 
@@ -83,11 +83,10 @@ CREATE FUNCTION pg_temp.approved_award(
 ) RETURNS uuid
 LANGUAGE sql AS $$
   INSERT INTO prize_awards (
-    tournament_id, organization_id, user_id, category, place, amount_cents,
+    tournament_id, organization_id, player_id, category, place, amount_cents,
     approval, entered_by, reviewed_by, reviewed_at
-  ) VALUES (
-    p_t, p_org, p_player, 'Open', p_place, p_amount, 'approved', p_admin, p_admin, now()
-  ) RETURNING id;
+  ) VALUES (p_t, p_org, test.pid(p_player), 'Open', p_place, p_amount, 'approved', p_admin, p_admin, now())
+    RETURNING id;
 $$;
 
 CREATE FUNCTION pg_temp.error_of(p_sql text) RETURNS text
@@ -118,13 +117,9 @@ DECLARE
   v_deadline  timestamptz;
   v_month_end uuid;
 BEGIN
-  INSERT INTO users (email, first_name, last_name) VALUES ('pcd-admin@test.local', 'A', 'T') RETURNING id INTO v_admin;
-  WITH ins AS (
-    INSERT INTO users (email, first_name, last_name)
-    SELECT format('pcd-player-%s@test.local', i), 'P' || i, 'T' FROM generate_series(1, 3) i
-    RETURNING id, email
-  )
-  SELECT array_agg(id ORDER BY email) INTO v_p FROM ins;
+  v_admin := test.account('pcd-admin@test.local', 'A', 'T');
+  SELECT array_agg(test.account(format('pcd-player-%s@test.local', i), 'P' || i, 'T') ORDER BY i)
+    INTO v_p FROM generate_series(1, 3) i;
 
   INSERT INTO organizations (name, email, entity_type, agreement_version, agreement_accepted_at, approval_status, registration_number, reviewed_at)
     VALUES ('PCD ORG', 'pcd-org@test.local', 'company', current_organizer_agreement_version(), now(), 'approved', 'TEST-REG-1', now())
@@ -157,18 +152,18 @@ BEGIN
 
   -- ===== D2: no new award after the deadline =================================
   v_err := pg_temp.error_of(format(
-    $q$SELECT enter_prize_award(%L, %L, 'Open', '1st', 30000, %L)$q$, v_old, v_p[1], v_admin));
+    $q$SELECT enter_prize_award(%L, test.pid(%L), 'Open', '1st', 30000, %L)$q$, v_old, v_p[1], v_admin));
   IF v_err IS NULL OR v_err NOT LIKE '%PRIZE_AWARD_NOT_ALLOWED: claim_deadline_passed%' THEN
     RAISE EXCEPTION 'D2 FAIL: entering an award after the deadline gave %', COALESCE(v_err, 'no error');
   END IF;
-  IF enter_prize_award(v_recent, v_p[3], 'Open', '3rd', 5000, v_admin) IS NULL THEN
+  IF enter_prize_award(v_recent, test.pid(v_p[3]), 'Open', '3rd', 5000, v_admin) IS NULL THEN
     RAISE EXCEPTION 'D2 FAIL: an award before the deadline could not be entered';
   END IF;
   RAISE NOTICE 'D2 PASS — enter_prize_award refuses after the deadline and works before it';
 
   -- ===== D3: no approval after the deadline ==================================
-  INSERT INTO prize_awards (tournament_id, organization_id, user_id, category, place, amount_cents, entered_by)
-    VALUES (v_old, v_org, v_p[2], 'Open', '2nd', 15000, v_admin)
+  INSERT INTO prize_awards (tournament_id, organization_id, player_id, category, place, amount_cents, entered_by)
+    VALUES (v_old, v_org, test.pid(v_p[2]), 'Open', '2nd', 15000, v_admin)
     RETURNING id INTO v_old_b;
   v_err := pg_temp.error_of(format(
     $q$SELECT review_prize_award(%L, %L, 'approve', NULL)$q$, v_old_b, v_admin));

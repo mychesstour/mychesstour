@@ -36,23 +36,11 @@ DECLARE
   v_status     text;
 BEGIN
   -- ---- fixtures ------------------------------------------------------------
-  INSERT INTO users (auth_user_id, email, first_name, last_name)
-    VALUES (gen_random_uuid(), 'o-player@test.local', 'Bea', 'Player')
-    RETURNING id INTO v_player;
-  INSERT INTO users (auth_user_id, email, first_name, last_name)
-    VALUES (gen_random_uuid(), 'o-attested@test.local', 'Ada', 'Attested')
-    RETURNING id INTO v_attested;
-  INSERT INTO users (auth_user_id, email, first_name, last_name)
-    VALUES (gen_random_uuid(), 'o-helper@test.local', 'Hal', 'Helper')
-    RETURNING id INTO v_helper;
-  INSERT INTO users (auth_user_id, email, first_name, last_name)
-    VALUES (gen_random_uuid(), 'o-second@test.local', 'Sam', 'Second')
-    RETURNING id INTO v_second;
-  INSERT INTO users (auth_user_id, email, first_name, last_name)
-    VALUES (gen_random_uuid(), 'o-third@test.local', 'Tia', 'Third')
-    RETURNING id INTO v_third;
-  INSERT INTO player_profiles (user_id)
-    VALUES (v_player), (v_attested), (v_helper), (v_second), (v_third);
+  v_player := test.account('o-player@test.local', 'Bea', 'Player', gen_random_uuid());
+  v_attested := test.account('o-attested@test.local', 'Ada', 'Attested', gen_random_uuid());
+  v_helper := test.account('o-helper@test.local', 'Hal', 'Helper', gen_random_uuid());
+  v_second := test.account('o-second@test.local', 'Sam', 'Second', gen_random_uuid());
+  v_third := test.account('o-third@test.local', 'Tia', 'Third', gen_random_uuid());
 
   -- ===== O1 ===============================================================
   PERFORM create_helper_invitation(v_player, 'o-helper@test.local', 'carer', repeat('1', 64));
@@ -97,17 +85,17 @@ BEGIN
 
   -- ===== O3 ===============================================================
   BEGIN
-    INSERT INTO guardianships (guardian_user_id, dependent_user_id, relationship, basis,
+    INSERT INTO guardianships (guardian_user_id, dependent_player_id, relationship, basis,
                                authorisation_method, terms_version, terms_accepted_at)
-      VALUES (v_third, v_player, 'carer', 'authorised', 'player_invite', '2026-11-24', now());
+      VALUES (v_third, test.pid(v_player), 'carer', 'authorised', 'player_invite', '2026-11-24', now());
     RAISE EXCEPTION 'O3 FAIL: a second active helper row was inserted';
   EXCEPTION WHEN unique_violation THEN NULL;
   END;
 
   UPDATE guardianships SET status = 'revoked', revoked_at = now() WHERE id = v_helpership;
-  INSERT INTO guardianships (guardian_user_id, dependent_user_id, relationship, basis,
+  INSERT INTO guardianships (guardian_user_id, dependent_player_id, relationship, basis,
                              authorisation_method, terms_version, terms_accepted_at)
-    VALUES (v_third, v_player, 'carer', 'authorised', 'player_invite', '2026-11-24', now())
+    VALUES (v_third, test.pid(v_player), 'carer', 'authorised', 'player_invite', '2026-11-24', now())
     RETURNING id INTO v_extra;
   BEGIN
     UPDATE guardianships SET status = 'active', revoked_at = NULL WHERE id = v_helpership;
@@ -131,7 +119,7 @@ BEGIN
     RAISE EXCEPTION 'O4 FAIL: the refused invitation is %', v_status;
   END IF;
   IF EXISTS (SELECT 1 FROM guardianships
-             WHERE guardian_user_id = v_second AND dependent_user_id = v_player) THEN
+             WHERE guardian_user_id = v_second AND dependent_player_id = test.pid(v_player)) THEN
     RAISE EXCEPTION 'O4 FAIL: a guardianship was created';
   END IF;
   RAISE NOTICE 'O4 PASS: a pending invitation can''t be accepted once the player has a helper';
@@ -152,13 +140,13 @@ BEGIN
   RAISE NOTICE 'O5 PASS: after removing a helper the player can have another';
 
   -- ===== O6 ===============================================================
-  INSERT INTO guardianships (guardian_user_id, dependent_user_id, relationship, basis,
+  INSERT INTO guardianships (guardian_user_id, dependent_player_id, relationship, basis,
                              authorisation_method, terms_version, terms_accepted_at)
-    VALUES (v_third, v_attested, 'coach', 'authorised', 'guardian_attestation', '2026-11-24', now());
+    VALUES (v_third, test.pid(v_attested), 'coach', 'authorised', 'guardian_attestation', '2026-11-24', now());
   PERFORM create_helper_invitation(v_attested, 'o-second@test.local', 'carer', repeat('6', 64));
   v_res := accept_helper_invitation(repeat('6', 64), v_second, '2026-11-24');
   IF (SELECT count(*) FROM guardianships
-      WHERE dependent_user_id = v_attested AND status = 'active') <> 2 THEN
+      WHERE dependent_player_id = test.pid(v_attested) AND status = 'active') <> 2 THEN
     RAISE EXCEPTION 'O6 FAIL: an attested guardianship blocked a helper';
   END IF;
   RAISE NOTICE 'O6 PASS: only player_invite guardianships count';

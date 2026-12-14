@@ -66,9 +66,10 @@ function RequestCard({ req }: { req: CancellationRequest }) {
   const [rejectionReason, setRejectionReason] = useState("");
   const [actionError, setActionError] = useState<string | null>(null);
 
-  const requester = req.requester
-    ? `${req.requester.first_name} ${req.requester.last_name}`
-    : "Unknown organizer";
+  const requester =
+    [req.requester?.first_name, req.requester?.last_name]
+      .filter(Boolean)
+      .join(" ") || "Unknown organizer";
 
   async function submit(
     action: "approve" | "reject",

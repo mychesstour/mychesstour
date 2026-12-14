@@ -33,7 +33,7 @@ type RegistrationStatus =
 
 export interface RegistrationRow {
   id: string;
-  user_id: string;
+  player_id: string | null;
   tournament_id: string;
   fee_tier: string;
   status: RegistrationStatus;

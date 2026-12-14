@@ -50,7 +50,7 @@ async function notifyRegisteredPlayers(
   const { data, error } = await supabaseAdmin
     .from("registrations")
     .select(
-      "user_id, payment:payments!current_payment_id(payer:users!user_id(email, first_name, locale))",
+      "player_id, payment:payments!current_payment_id(payer:users!user_id(email, locale, ...player_profiles!user_id(first_name)))",
     )
     .eq("tournament_id", tournamentId)
     .in("status", NOTIFIABLE_STATUSES);
@@ -65,14 +65,14 @@ async function notifyRegisteredPlayers(
 
   const registrations = data;
   const contactsById = await loadParticipantRecipientsFor(
-    registrations.flatMap((r) => (r.user_id ? [r.user_id] : [])),
+    registrations.flatMap((r) => (r.player_id ? [r.player_id] : [])),
   );
   if (!contactsById) return;
 
   const sends: Promise<unknown>[] = [];
   for (const registration of registrations) {
-    const contacts = registration.user_id
-      ? contactsById.get(registration.user_id)
+    const contacts = registration.player_id
+      ? contactsById.get(registration.player_id)
       : undefined;
     if (!contacts) continue;
     const recipients = new Map(contacts.recipients);
@@ -124,7 +124,7 @@ async function notifyCancellationReviewers(
   const [membersRes, orgRes] = await Promise.all([
     supabaseAdmin
       .from("organization_memberships")
-      .select("user:users(email, first_name, locale), roles!inner(name)")
+      .select("user:users(email, locale, ...player_profiles!user_id(first_name)), roles!inner(name)")
       .eq("organization_id", organizationId),
     supabaseAdmin
       .from("organizations")

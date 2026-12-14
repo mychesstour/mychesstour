@@ -22,12 +22,10 @@
 -- Password for all seed accounts: Abcd!234
 --
 -- Identity note: inserting into auth.users fires on_auth_user_created, which
--- already writes public.users with auth_user_id = id. The public.users inserts
--- below nonetheless set auth_user_id explicitly (and re-assert it in the
--- ON CONFLICT branch) rather than relying on that trigger having run — a seed
--- account whose auth_user_id ended up NULL would resolve app_user_id() to NULL
--- on every request, so it could authenticate and then silently have no rows and
--- no permissions. Cheap to state outright, confusing to debug otherwise.
+-- writes the public.users row (id = the auth id) and the account holder's own
+-- player_profiles row, as signup does. The seed then marks the account
+-- verified. Registrations, winners and other person columns take the
+-- player's id (player_profiles.id), never the account's.
 -- =============================================================================
 
 -- Tag all audit log entries created during seeding
@@ -45,7 +43,9 @@ DECLARE
   v_admin_id       uuid;
   org_profile_ids  uuid[] := '{}';
   org_user_ids     uuid[] := '{}';
+  -- Each player's account (NULL for a junior dependent) and player row.
   player_user_ids  uuid[] := '{}';
+  player_ids       uuid[] := '{}';
   -- Who pays for each player's registrations: themselves, or for a junior
   -- dependent, their parent.
   payer_user_ids   uuid[] := '{}';
@@ -61,6 +61,7 @@ DECLARE
   w            integer;
   reg_idx      integer := 0;
   new_user_id  uuid;
+  new_player_id uuid;
   new_org_id   uuid;
   new_t_id     uuid;
   new_reg_id   uuid;
@@ -342,11 +343,7 @@ BEGIN
   );
 
   -- Mark verified so the account is immediately login-ready.
-  INSERT INTO public.users (id, auth_user_id, email, first_name, last_name, verified_at)
-  VALUES (v_admin_id, v_admin_id, 'review@chip.com', 'CHIP', 'Review', now())
-  ON CONFLICT (id) DO UPDATE SET
-    auth_user_id = EXCLUDED.auth_user_id,
-    verified_at = now();
+  UPDATE public.users SET verified_at = now() WHERE id = v_admin_id;
 
   INSERT INTO public.user_global_roles (user_id, role_id)
   VALUES (v_admin_id, r_platform_admin_id);
@@ -401,11 +398,7 @@ BEGIN
 
     -- The trigger already created the row (verified_at NULL); mark seed
     -- accounts verified so they're immediately login-ready.
-    INSERT INTO public.users (id, auth_user_id, email, first_name, last_name, verified_at)
-    VALUES (new_user_id, new_user_id, org_emails[i], org_first[i], org_last[i], now())
-    ON CONFLICT (id) DO UPDATE SET
-      auth_user_id = EXCLUDED.auth_user_id,
-      verified_at = now();
+    UPDATE public.users SET verified_at = now() WHERE id = new_user_id;
 
     -- Adult organizers: a date of birth, as signup now asks for one.
     UPDATE public.player_profiles
@@ -502,7 +495,7 @@ BEGIN
         p_guardian_user_id => player_user_ids[i - 1],
         p_first_name       => junior_first[i / 5],
         -- The parent's surname.
-        p_last_name        => (SELECT last_name FROM users WHERE id = player_user_ids[i - 1]),
+        p_last_name        => (SELECT last_name FROM player_profiles WHERE user_id = player_user_ids[i - 1]),
         p_date_of_birth    => p_dob,
         p_relationship     => (CASE WHEN i % 10 = 0 THEN 'legal_guardian' ELSE 'parent' END)::guardianship_relationship,
         p_basis            => 'minor',
@@ -510,7 +503,7 @@ BEGIN
         p_gender           => p_gender::gender,
         p_nationality      => 'MY'
       );
-      new_user_id := (v_dependent ->> 'dependent_id')::uuid;
+      new_player_id := (v_dependent ->> 'dependent_id')::uuid;
 
       UPDATE public.player_profiles SET
         fide_id         = CASE WHEN p_fide_std IS NOT NULL THEN 10000000 + i * 7 END,
@@ -519,9 +512,10 @@ BEGIN
         fide_rapid_rating    = p_fide_rpd,
         fide_blitz_rating    = p_fide_blz,
         national_rating = p_nat
-      WHERE user_id = new_user_id;
+      WHERE id = new_player_id;
 
-      player_user_ids := array_append(player_user_ids, new_user_id);
+      player_user_ids := array_append(player_user_ids, NULL::uuid);
+      player_ids      := array_append(player_ids, new_player_id);
       payer_user_ids  := array_append(payer_user_ids, player_user_ids[i - 1]);
       CONTINUE;
     END IF;
@@ -570,49 +564,35 @@ BEGIN
     );
 
     -- Mark seed accounts verified so they're immediately login-ready.
-    INSERT INTO public.users (id, auth_user_id, email, first_name, last_name, verified_at)
-    VALUES (new_user_id, new_user_id, p_email, p_first, p_last, now())
-    ON CONFLICT (id) DO UPDATE SET
-      auth_user_id = EXCLUDED.auth_user_id,
-      verified_at = now();
+    UPDATE public.users SET verified_at = now() WHERE id = new_user_id;
+
+    -- The trigger created the player row from the signup metadata; fill in
+    -- the chess details.
+    UPDATE public.player_profiles SET
+      fide_id              = CASE WHEN p_fide_std IS NOT NULL THEN 10000000 + i * 7 END,
+      mcf_id               = CASE WHEN i % 2 = 0 THEN 20000 + i END,
+      fide_standard_rating = p_fide_std,
+      fide_rapid_rating    = p_fide_rpd,
+      fide_blitz_rating    = p_fide_blz,
+      national_rating      = p_nat,
+      gender               = p_gender::gender,
+      nationality          = 'MY'
+    WHERE user_id = new_user_id
+    RETURNING id INTO new_player_id;
 
     player_user_ids := array_append(player_user_ids, new_user_id);
+    player_ids      := array_append(player_ids, new_player_id);
     payer_user_ids  := array_append(payer_user_ids, new_user_id);
-
-    INSERT INTO public.player_profiles (
-      user_id, fide_id, mcf_id,
-      fide_standard_rating, fide_rapid_rating, fide_blitz_rating, national_rating,
-      date_of_birth, gender, nationality
-    ) VALUES (
-      new_user_id,
-      CASE WHEN p_fide_std IS NOT NULL THEN 10000000 + i * 7 ELSE NULL END,
-      CASE WHEN i % 2 = 0 THEN 20000 + i ELSE NULL END,
-      p_fide_std, p_fide_rpd, p_fide_blz,
-      p_nat,
-      p_dob,
-      p_gender::gender,
-      'MY'
-    )
-    ON CONFLICT (user_id) DO UPDATE SET
-      fide_id         = EXCLUDED.fide_id,
-      mcf_id          = EXCLUDED.mcf_id,
-      fide_standard_rating = EXCLUDED.fide_standard_rating,
-      fide_rapid_rating    = EXCLUDED.fide_rapid_rating,
-      fide_blitz_rating    = EXCLUDED.fide_blitz_rating,
-      national_rating = EXCLUDED.national_rating,
-      date_of_birth   = EXCLUDED.date_of_birth,
-      gender          = EXCLUDED.gender,
-      nationality     = EXCLUDED.nationality;
   END LOOP;
 
   -- A helper (#719): player 3 invited player 2 to help with their account, and
   -- player 2 accepted. The accepted invitation and the 'authorised'
   -- guardianship it created, as accept_helper_invitation leaves them.
   INSERT INTO public.guardianships (
-    guardian_user_id, dependent_user_id, relationship, basis,
+    guardian_user_id, dependent_player_id, relationship, basis,
     terms_version, terms_accepted_at, authorisation_method, created_at
   ) VALUES (
-    player_user_ids[2], player_user_ids[3], 'carer', 'authorised',
+    player_user_ids[2], player_ids[3], 'carer', 'authorised',
     c_terms_version, now() - interval '9 days', 'player_invite', now() - interval '9 days'
   ) RETURNING id INTO v_guardianship_id;
 
@@ -928,7 +908,7 @@ BEGIN
   --   * every registration has one payment attempt (payments is a per-attempt
   --     ledger) and points at it through registrations.current_payment_id;
   --   * the payer is kept apart from the participant (#708): a junior's
-  --     registration is the junior's (registrations.user_id), made and paid
+  --     registration is the junior's (registrations.player_id), made and paid
   --     for by their parent (checkout_attempts.payer_user_id, payments.user_id);
   --   * amounts come from compute_registration_amounts on the tournament's own
   --     fee for the tier, at its commission rate;
@@ -960,7 +940,7 @@ BEGIN
     WHERE id = ANY(tourney_ids[7:]);
 
   FOR i IN 1..50 LOOP
-    SELECT * INTO v_pp FROM player_profiles WHERE user_id = player_user_ids[i];
+    SELECT * INTO v_pp FROM player_profiles WHERE id = player_ids[i];
     n_regs := 0;
     n_restricted := 0;
 
@@ -1048,10 +1028,10 @@ BEGIN
       );
 
       INSERT INTO public.registrations (
-        user_id, tournament_id, fee_tier, status,
+        player_id, tournament_id, fee_tier, status,
         registered_at, confirmed_at, cancelled_at, cancellation_reason
       ) VALUES (
-        player_user_ids[i], v_t.id, v_tier, reg_status::registration_status,
+        player_ids[i], v_t.id, v_tier, reg_status::registration_status,
         v_reg_at,
         CASE WHEN reg_status = 'confirmed' THEN v_settled_at END,
         CASE WHEN reg_status = 'cancelled_payment' THEN v_reg_at + interval '10 minutes' END,

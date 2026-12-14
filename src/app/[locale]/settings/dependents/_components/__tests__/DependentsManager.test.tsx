@@ -23,7 +23,7 @@ function dependent(overrides: Partial<DependentView> = {}): DependentView {
     guardianship_id: "g1000000-0000-4000-8000-000000000001",
     first_name: "Aina",
     last_name: "Rahman",
-    account_type: "managed",
+    has_account: false,
     contact_email: null,
     relationship: "parent",
     basis: "minor",

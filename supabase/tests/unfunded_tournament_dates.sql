@@ -65,7 +65,7 @@ DECLARE
   v_req     uuid;
   v_req_row tournament_cancellation_requests;
 BEGIN
-  INSERT INTO users (email, first_name, last_name) VALUES ('utd-user@test.local', 'U', 'T') RETURNING id INTO v_user;
+  v_user := test.account('utd-user@test.local', 'U', 'T');
   INSERT INTO organizations (name, email, entity_type, agreement_version, agreement_accepted_at, approval_status, registration_number, reviewed_at)
     VALUES ('UTD ORG', 'utd-org@test.local', 'company', current_organizer_agreement_version(), now(), 'approved', 'TEST-REG-1', now())
     RETURNING id INTO v_org;

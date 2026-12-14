@@ -28,7 +28,7 @@ const UUID_RE =
 interface ManageParticipant {
   index: number;
   id: string;
-  user_id: string;
+  player_id: string | null;
   name: string;
   fide_id: number | null;
   rating: number | null;
@@ -271,7 +271,7 @@ async function loadTournamentManageData(
   const participants: ManageParticipant[] = roster.entries.map((entry) => ({
     index: entry.index,
     id: entry.registration_id,
-    user_id: entry.user_id,
+    player_id: entry.player_id,
     name: rosterDisplayName(entry),
     fide_id: entry.fide_id,
     rating: entry.fide_rating,

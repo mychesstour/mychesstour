@@ -33,7 +33,7 @@ export interface DependentView extends DependentProfile {
   guardianship_id: string;
   first_name: string;
   last_name: string;
-  account_type: "self" | "managed";
+  has_account: boolean;
   contact_email: string | null;
   relationship: GuardianshipRelationship;
   basis: GuardianshipBasis;
@@ -51,30 +51,31 @@ interface DependentRow {
   terms_version: string;
   terms_accepted_at: string;
   created_at: string;
-  dependent: {
-    id: string;
-    first_name: string;
-    last_name: string;
-    account_type: "self" | "managed";
-    contact_email: string | null;
-    player_profiles: Partial<DependentProfile> | null;
-  } | null;
+  dependent:
+    | (DependentProfile & {
+        id: string;
+        first_name: string;
+        last_name: string;
+        user_id: string | null;
+        contact_email: string | null;
+      })
+    | null;
 }
 
 const DEPENDENT_SELECT = `id, relationship, basis, authorisation_method,
   terms_version, terms_accepted_at, created_at,
-  dependent:users!dependent_user_id(id, first_name, last_name, account_type, contact_email,
-    player_profiles!user_id(date_of_birth, gender, nationality, fide_id, mcf_id, title, national_rating, oku_status, oku_rejection_reason))`;
+  dependent:player_profiles!dependent_player_id(id, first_name, last_name, user_id, contact_email,
+    date_of_birth, gender, nationality, fide_id, mcf_id, title, national_rating, oku_status, oku_rejection_reason)`;
 
 function toDependentView(row: DependentRow): DependentView | null {
   if (!row.dependent) return null;
-  const profile = row.dependent.player_profiles ?? {};
+  const profile = row.dependent;
   return {
     id: row.dependent.id,
     guardianship_id: row.id,
     first_name: row.dependent.first_name,
     last_name: row.dependent.last_name,
-    account_type: row.dependent.account_type,
+    has_account: row.dependent.user_id !== null,
     contact_email: row.dependent.contact_email,
     relationship: row.relationship,
     basis: row.basis,
@@ -124,7 +125,7 @@ export async function getDependent(
     .from("guardianships")
     .select(DEPENDENT_SELECT)
     .eq("guardian_user_id", guardianId)
-    .eq("dependent_user_id", dependentId)
+    .eq("dependent_player_id", dependentId)
     .eq("status", "active")
     .maybeSingle();
   if (error) return { ok: false, error };

@@ -44,6 +44,14 @@ import {
 
 const PLAYER = "dddddddd-0000-4000-8000-000000000001";
 
+function asPlayerRow(participant: Record<string, unknown>) {
+  const { email, locale, account_type, ...rest } = participant;
+  return {
+    ...rest,
+    account: account_type === "self" ? { email, locale } : null,
+  };
+}
+
 function given(
   participant: Record<string, unknown> | null,
   guardians: Array<{
@@ -52,13 +60,13 @@ function given(
     locale?: string;
   }> = [],
 ) {
-  tables.users = {
-    data: participant ? [{ id: PLAYER, ...participant }] : [],
+  tables.player_profiles = {
+    data: participant ? [{ id: PLAYER, ...asPlayerRow(participant) }] : [],
     error: null,
   };
   tables.guardianships = {
     data: guardians.map((guardian) => ({
-      dependent_user_id: PLAYER,
+      dependent_player_id: PLAYER,
       guardian,
     })),
     error: null,
@@ -104,7 +112,7 @@ describe("loadParticipantRecipients", () => {
     expect(eqCalls).toContainEqual(["guardianships", "status", "active"]);
     expect(eqCalls).toContainEqual([
       "guardianships",
-      "dependent_user_id",
+      "dependent_player_id",
       [PLAYER],
     ]);
   });
@@ -260,23 +268,21 @@ describe("loadParticipantRecipientsFor", () => {
   const OTHER = "dddddddd-0000-4000-8000-000000000002";
 
   it("loads many players in two queries, each with their own guardians", async () => {
-    tables.users = {
+    tables.player_profiles = {
       data: [
         {
           id: PLAYER,
-          email: null,
           contact_email: null,
           first_name: "Aina",
           last_name: "Rahman",
-          account_type: "managed",
+          account: null,
         },
         {
           id: OTHER,
-          email: "farid@example.com",
           contact_email: null,
           first_name: "Farid",
           last_name: null,
-          account_type: "self",
+          account: { email: "farid@example.com", locale: "en" },
         },
       ],
       error: null,
@@ -284,7 +290,7 @@ describe("loadParticipantRecipientsFor", () => {
     tables.guardianships = {
       data: [
         {
-          dependent_user_id: PLAYER,
+          dependent_player_id: PLAYER,
           guardian: { email: "mum@example.com", first_name: "Siti" },
         },
       ],
@@ -294,7 +300,7 @@ describe("loadParticipantRecipientsFor", () => {
     const all = await loadParticipantRecipientsFor([PLAYER, OTHER, PLAYER]);
 
     expect(mockFrom).toHaveBeenCalledTimes(2);
-    expect(eqCalls).toContainEqual(["users", "id", [PLAYER, OTHER]]);
+    expect(eqCalls).toContainEqual(["player_profiles", "id", [PLAYER, OTHER]]);
     expect([...all!.get(PLAYER)!.recipients.keys()]).toEqual([
       "mum@example.com",
     ]);

@@ -229,7 +229,7 @@ describe("syncFidePlayer", () => {
     expect(payload.fide_name_verified).toBe(true);
     expect(payload.fide_verified_name).toBe("Carlsen, Magnus");
     expect(payload.fide_rating_synced_at).toBe("2026-07-02T00:00:00.000Z");
-    expect(mockEq).toHaveBeenCalledWith("user_id", "user-1");
+    expect(mockEq).toHaveBeenCalledWith("id", "user-1");
   });
 
   it("flags a name mismatch and drops the ratings and title", async () => {

@@ -23,7 +23,7 @@ function award(overrides: Partial<PrizeAwardView> = {}): PrizeAwardView {
     tournament_id: "t-1",
     tournament_name: "Merdeka Open",
     organization_name: "KL Chess",
-    user_id: "user-1",
+    player_id: "user-1",
     winner_name: "Aisyah Rahman",
     category: "Open",
     place: "1st",
@@ -39,7 +39,7 @@ function award(overrides: Partial<PrizeAwardView> = {}): PrizeAwardView {
     withdrawn_at: null,
     forfeited_at: null,
     processed_at: null,
-    payee_user_id: null,
+    payee_player_id: null,
     payee_reason: null,
     winner_bank_status: null,
     ...overrides,
@@ -167,7 +167,7 @@ describe("AdminPrizesClient", () => {
   it("says when a minor's prize goes to a guardian's account", () => {
     render(
       <AdminPrizesClient
-        awards={[award({ payee_user_id: "guardian-1", payee_reason: "guardian_of_minor" })]}
+        awards={[award({ payee_player_id: "guardian-1", payee_reason: "guardian_of_minor" })]}
       />,
     );
     expect(screen.getByText(/Paid to a guardian \(minor\)/)).toBeTruthy();

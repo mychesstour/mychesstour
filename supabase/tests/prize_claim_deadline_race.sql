@@ -64,7 +64,7 @@ DECLARE
     DELETE FROM prize_fundings WHERE tournament_id = %1$L;
     DELETE FROM registrations  WHERE tournament_id = %1$L;
     DELETE FROM tournaments    WHERE id = %1$L;
-    DELETE FROM users          WHERE email LIKE 'prize-cd-race-' || %3$L || '-%%';
+    DELETE FROM auth.users          WHERE email LIKE 'prize-cd-race-' || %3$L || '-%%';
     UPDATE organizations SET deleted_at = now() WHERE id = %2$L;
   $q$;
 BEGIN
@@ -83,10 +83,8 @@ BEGIN
     ) AS r(id uuid);
 
     SELECT array_agg(id ORDER BY id) INTO v_users FROM dblink('race_a', format(
-      $q$INSERT INTO users (email, first_name, last_name)
-         SELECT format('prize-cd-race-%%s-%%s@test.local', %L, i), 'P' || i, 'T'
-         FROM generate_series(1, 3) AS i
-         RETURNING id$q$, v_tag)
+      $q$SELECT test.account(format('prize-cd-race-%%s-%%s@test.local', %L, i), 'P' || i, 'T')
+         FROM generate_series(1, 3) AS i$q$, v_tag)
     ) AS r(id uuid);
     v_admin := v_users[3];
 
@@ -119,13 +117,13 @@ BEGIN
     FOR i IN 1..2 LOOP
       PERFORM * FROM dblink('race_a', format(
         $q$SELECT settle_registration_payment(
-             (create_registration_with_payment(%L, %L, 'standard', 4000) ->> 'payment_id')::uuid, true, 4000)::text$q$,
+             (create_registration_with_payment(test.pid(%L), %L, 'standard', 4000) ->> 'payment_id')::uuid, true, 4000)::text$q$,
         v_users[i], v_t)) AS r(res text);
       PERFORM * FROM dblink('race_a', format(
-        $q$SELECT record_sensitive_data_consent(%L, 'financial', true, '2026-11-19')::text$q$,
+        $q$SELECT record_sensitive_data_consent(test.pid(%L), 'financial', true, '2026-11-19')::text$q$,
         v_users[i])) AS r(res text);
       SELECT id INTO v_bank FROM dblink('race_a', format(
-        $q$SELECT (set_player_bank_account(%L, 'MBBEMYKL', 'Maybank', 'Player', %L) ->> 'id')::uuid$q$,
+        $q$SELECT (set_player_bank_account(test.pid(%L), 'MBBEMYKL', 'Maybank', 'Player', %L) ->> 'id')::uuid$q$,
         v_users[i], '51410000' || lpad(i::text, 4, '0'))) AS r(id uuid);
       PERFORM * FROM dblink('race_a', format(
         $q$SELECT settle_bank_account_verification(%L, %s, true, NULL, 'PLAYER', true)::text$q$,
@@ -137,7 +135,7 @@ BEGIN
 
     SELECT id INTO v_award_a FROM dblink('race_a', format(
       $q$SELECT review_prize_award(
-           enter_prize_award(%L, %L, 'Open', '1st', 35000, %L), %L, 'approve', NULL) ->> 'id'$q$,
+           enter_prize_award(%L, test.pid(%L), 'Open', '1st', 35000, %L), %L, 'approve', NULL) ->> 'id'$q$,
       v_t, v_users[1], v_admin, v_admin)
     ) AS r(id uuid);
 
@@ -174,7 +172,7 @@ BEGIN
     -- ===== R2: forfeit first, then claim ======================================
     SELECT id INTO v_award_b FROM dblink('race_a', format(
       $q$SELECT review_prize_award(
-           enter_prize_award(%L, %L, 'Open', '2nd', 15000, %L), %L, 'approve', NULL) ->> 'id'$q$,
+           enter_prize_award(%L, test.pid(%L), 'Open', '2nd', 15000, %L), %L, 'approve', NULL) ->> 'id'$q$,
       v_t, v_users[2], v_admin, v_admin)
     ) AS r(id uuid);
 
