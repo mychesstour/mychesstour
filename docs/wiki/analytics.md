@@ -22,13 +22,13 @@ The privacy policy says we use no tracking cookies, and the platform asks for no
 - **Cookieless (`cookieless_mode: "always"`).** No cookies, `localStorage` or `sessionStorage`. PostHog counts unique visitors with a hash of IP + user agent + a salt that rotates daily, computed on its servers. Trade-off: the same person is a new visitor each day, and across devices. Daily and weekly unique counts and funnels within a visit still work. **The project setting in step 3 is required, or PostHog silently drops every event.**
 - **No page text (`mask_all_text`).** Autocapture records which element was clicked but not its text: names, emails and ratings are rendered as text throughout the app.
 - **Never identified.** The code never calls `posthog.identify`, so events can't be tied to an account and no person profiles are created. Don't add `identify` without revisiting the privacy policy. Cookieless mode can't keep an identity between page loads anyway.
-- **URLs are scrubbed before sending** (`src/services/posthog/scrub.ts`, a `before_send` hook):
+- **URLs are scrubbed before sending** (`src/services/posthog/scrub.ts`, a `before_send` hook, using `scrubUrl` from `src/lib/http/scrub-url.ts`, which Sentry shares):
   - the fragment is dropped (Supabase puts session tokens in it on password-recovery and magic-link redirects);
   - query parameters are **allowlisted** (`tab`, `status`, `sort`, `order`, `page`, `utm_*`); everything else goes, including auth codes, `token_hash`, `redirectTo`/`next`, error messages and free-text search;
   - `/invitations/<token>` becomes `/invitations/:token` (the token is a bearer secret);
   - a referrer from another site is cut to its origin (e.g. the CHIP payment page path names a purchase).
 
-  If you add a page whose path or query carries a secret, extend `SECRET_PATH_SEGMENTS` or leave the parameter off the allowlist. Tests are in `src/services/posthog/__tests__/scrub.test.ts`.
+  If you add a page whose path or query carries a secret, extend `SECRET_PATH_SEGMENTS` or leave the parameter off the allowlist. Tests are in `src/lib/http/__tests__/scrub-url.test.ts`.
 
 - **Forced off in code, whatever the project settings say:** session replay (records what users see and type), exception capture (Sentry does that), surveys, product tours, conversations, web experiments.
 - **Do Not Track** is respected (`respect_dnt`).

@@ -1,9 +1,9 @@
 import * as Sentry from "@sentry/nextjs";
 import posthog from "posthog-js";
-import { sentryBaseOptions } from "@/services/sentry/options";
+import { sentryClientOptions } from "@/services/sentry/client";
 import { posthogKey, posthogOptions } from "@/services/posthog/options";
 
-Sentry.init(sentryBaseOptions);
+Sentry.init(sentryClientOptions());
 
 if (posthogKey) {
   posthog.init(posthogKey, posthogOptions(window.location.origin));

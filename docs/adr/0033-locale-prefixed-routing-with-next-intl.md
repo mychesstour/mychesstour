@@ -3,6 +3,8 @@
 - Status: Accepted
 - Date: 2026-12-08
 - Issue: #892 (part of #452)
+- Update (2026-12-15): since #943 the token scrubber lives in
+  `src/lib/http/scrub-url.ts`, shared by PostHog and Sentry.
 
 ## Context
 

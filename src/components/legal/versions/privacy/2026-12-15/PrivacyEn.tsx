@@ -249,7 +249,7 @@ export default function PrivacyEn({ variant }: LegalContentProps) {
                 </td>
               </tr>
               <tr>
-                <td>Error reports (Sentry)</td>
+                <td>Error reports and recordings (Sentry)</td>
                 <td>30 days, then deleted automatically</td>
               </tr>
               <tr>
@@ -375,9 +375,14 @@ export default function PrivacyEn({ variant }: LegalContentProps) {
             When something goes wrong on the platform, it receives a technical
             report of the error, which may include details from the request that
             failed, such as an account identifier or information you submitted.
-            Sentry&apos;s servers are in the United States, so these reports are
-            processed outside Malaysia. We do not send your IP address or
-            cookies, and reports are deleted after 30 days.
+            If the error happens in your browser, the report also includes a
+            recording of what happened on that page shortly before it: where you
+            clicked and which pages you moved between. All text on the page and
+            everything you type are hidden in the recording, and images and
+            video are left out. Sentry&apos;s servers are in the United States,
+            so these reports are processed outside Malaysia. We do not send your
+            IP address or cookies, and reports and recordings are deleted after
+            30 days.
           </li>
           <li>
             <strong>PostHog (posthog.com)</strong> — our usage-analytics
