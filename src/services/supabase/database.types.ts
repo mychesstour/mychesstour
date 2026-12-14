@@ -665,9 +665,24 @@ isOneToOne: false
                   ]
                 },"player_profiles": {
                   Row: {
-                    "contact_email": string | null,"created_at": string,"date_of_birth": string | null,"fide_id": number | null,"fide_name_verified": boolean | null,"fide_rating_synced_at": string | null,"fide_verified_name": string | null,"first_name": string,"gender": Database["public"]['Enums']["gender"] | null,"id": string,"last_name": string,"mcf_id": number | null,"nationality": string | null,"oku_document_path": string | null,"oku_rejection_reason": string | null,"oku_reviewed_at": string | null,"oku_reviewed_by": string | null,"oku_status": Database["public"]['Enums']["oku_status"],"updated_at": string,"user_id": string | null
+                    "contact_email": string | null,"created_at": string,"date_of_birth": string | null,"fide_id": number | null,"fide_name_verified": boolean | null,"fide_rating_synced_at": string | null,"fide_verified_name": string | null,"first_name": string,"gender": Database["public"]['Enums']["gender"] | null,"id": string,"last_name": string,"mcf_id": number | null,"nationality": string | null,"oku_document_path": string | null,"oku_rejection_reason": string | null,"oku_reviewed_at": string | null,"oku_reviewed_by": string | null,"oku_status": Database["public"]['Enums']["oku_status"],"updated_at": string,"user_id": string | null,"current_fide_rating": {
+              "blitz_rating": number | null,
+"created_at": string,
+"fide_id": number,
+"month": string,
+"rapid_rating": number | null,
+"standard_rating": number | null,
+"title": Database["public"]['Enums']["chess_title"] | null,
+"updated_at": string
+            } | null,"current_mcf_rating": {
+              "created_at": string,
+"mcf_id": number,
+"month": string,
+"rating": number | null,
+"updated_at": string
+            } | null
                   }
-                  ComputedFields: never
+                  ComputedFields: "current_fide_rating" | "current_mcf_rating"
                   Insert: {
                     "contact_email"?: string | null,"created_at"?: string,"date_of_birth"?: string | null,"fide_id"?: number | null,"fide_name_verified"?: boolean | null,"fide_rating_synced_at"?: string | null,"fide_verified_name"?: string | null,"first_name": string,"gender"?: Database["public"]['Enums']["gender"] | null,"id"?: string,"last_name": string,"mcf_id"?: number | null,"nationality"?: string | null,"oku_document_path"?: string | null,"oku_rejection_reason"?: string | null,"oku_reviewed_at"?: string | null,"oku_reviewed_by"?: string | null,"oku_status"?: Database["public"]['Enums']["oku_status"],"updated_at"?: string,"user_id"?: string | null
                   }
@@ -1228,7 +1243,7 @@ isOneToOne: false
           Views: {
             "current_fide_ratings": {
                   Row: {
-                    "blitz_rating": number | null,"created_at": string | null,"fide_id": number | null,"month": string | null,"rapid_rating": number | null,"standard_rating": number | null,"title": Database["public"]['Enums']["chess_title"] | null,"updated_at": string | null
+                    "blitz_rating": number | null,"created_at": string,"fide_id": number,"month": string,"rapid_rating": number | null,"standard_rating": number | null,"title": Database["public"]['Enums']["chess_title"] | null,"updated_at": string
                   }
                   ComputedFields: never
                   Relationships: [
@@ -1236,7 +1251,7 @@ isOneToOne: false
                   ]
                 },"current_mcf_ratings": {
                   Row: {
-                    "created_at": string | null,"mcf_id": number | null,"month": string | null,"rating": number | null,"updated_at": string | null
+                    "created_at": string,"mcf_id": number,"month": string,"rating": number | null,"updated_at": string
                   }
                   ComputedFields: never
                   Relationships: [
@@ -1424,9 +1439,7 @@ isOneToOne: false
 { Args: { "p_email": string,"p_invited_by": string,"p_org_id": string,"p_role": string,"p_token_hash": string }; Returns: Json
                            },
 "current_fide_rating":
-{ Args: { "": Database["public"]["Tables"]["player_profiles"]["Row"] }; Returns: {
-              "blitz_rating": number | null,"created_at": string,"fide_id": number,"month": string,"rapid_rating": number | null,"standard_rating": number | null,"title": Database["public"]['Enums']["chess_title"] | null,"updated_at": string
-            }[]
+{ Args: { "": Database["public"]['Tables']["player_profiles"]['Row'] }; Returns: { error: true } & "the function public.current_fide_rating with parameter or with a single unnamed json/jsonb parameter, but no matches were found in the schema cache"
                           SetofOptions: {
         from: "player_profiles"
         to: "fide_ratings"
@@ -1434,9 +1447,7 @@ isOneToOne: false
         isSetofReturn: true
       } },
 "current_mcf_rating":
-{ Args: { "": Database["public"]["Tables"]["player_profiles"]["Row"] }; Returns: {
-              "created_at": string,"mcf_id": number,"month": string,"rating": number | null,"updated_at": string
-            }[]
+{ Args: { "": Database["public"]['Tables']["player_profiles"]['Row'] }; Returns: { error: true } & "the function public.current_mcf_rating with parameter or with a single unnamed json/jsonb parameter, but no matches were found in the schema cache"
                           SetofOptions: {
         from: "player_profiles"
         to: "mcf_ratings"
