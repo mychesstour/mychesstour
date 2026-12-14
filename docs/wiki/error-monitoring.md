@@ -13,12 +13,13 @@ The code is in place and does **nothing** until `NEXT_PUBLIC_SENTRY_DSN` is set 
 | Uncaught errors and unhandled promise rejections in the browser | Browser SDK global handlers | `src/instrumentation-client.ts` |
 | Render errors caught by the root error boundary | `Sentry.captureException` in the boundary | `src/app/global-error.tsx` |
 | A recording of the browser session leading up to an error (#943) | `replayIntegration`, errors only | `src/services/sentry/client.ts` |
+| Traces of page loads, navigations and server requests, with Web Vitals (#944) | `tracesSampleRate`; `browserTracingIntegration` is added by `@sentry/nextjs` | `src/services/sentry/options.ts` |
 
 The `console.error` row matters most. Most failures in this app never throw: a route catches the error, logs it, and returns a 4xx/5xx. Without that integration none of them would show up. A `console.error` that includes an `Error` becomes an exception event with a stack trace; one without becomes a message event. Either way, every argument that was logged is attached as `extra.arguments`.
 
 **Flushing after the response.** Sentry sends events in the background. `src/services/sentry/flush-after-response.ts` schedules `Sentry.flush()` with Next's `after()` for every captured event, so the runtime stays alive until the event is sent. It was added for Netlify, and the Workers still need it (#934): `@sentry/nextjs` only waits for a flush through Vercel's `waitUntil`, while vinext's `after()` hands the flush to the Worker's `ctx.waitUntil`. Step 9 below verifies delivery on real infrastructure. It is the one part that tests can't cover.
 
-**Page addresses are scrubbed before they are sent.** `scrubUrlsIntegration` (`src/services/sentry/scrub.ts`) runs on every event, browser and server. It cuts each URL down with the same `scrubUrl` that PostHog uses (`src/lib/http/scrub-url.ts`): the fragment goes, every query parameter not on the allowlist goes (so `/auth/callback?code=…` and `token_hash` never reach Sentry), and the token in `/invitations/<token>`, `/helper-invitations/<token>`, `/claim/<token>` and their `/api/v1/…` routes becomes `:token`. It covers the request URL and `Referer`, navigation and fetch breadcrumbs, and the page list of a replay. It also drops the request's query string, cookies and body, which `dataCollection` already keeps out.
+**Page addresses are scrubbed before they are sent.** `scrubUrlsIntegration` (`src/services/sentry/scrub.ts`) runs on every event, browser and server. It cuts each URL down with the same `scrubUrl` that PostHog uses (`src/lib/http/scrub-url.ts`): the fragment goes, every query parameter not on the allowlist goes (so `/auth/callback?code=…` and `token_hash` never reach Sentry), and the token in `/invitations/<token>`, `/helper-invitations/<token>`, `/claim/<token>` and their `/api/v1/…` routes becomes `:token`. It covers the request URL and `Referer`, navigation and fetch breadcrumbs, the page list of a replay, and a trace's name, span names and URL attributes (#944). It also drops the request's query string, cookies and body, which `dataCollection` already keeps out.
 
 ## Session Replay
 
@@ -39,9 +40,23 @@ A replay is a recording of the page (the DOM, not video) that Sentry attaches to
 - **Quota.** 50 replays a month on the free plan. A replay only counts when it is sent with an error, so the quota follows the error rate. Once it runs out, errors still report without a replay until the month resets.
 - **Bundle size.** The replay integration adds roughly 50 KB (gzip) to every page's client bundle, and its compression runs in a web worker created from a `blob:` URL. If a Content Security Policy is ever added, it needs `worker-src 'self' blob:`.
 
+## Tracing
+
+A trace follows one page load or request through the browser and the Worker, so slow pages and slow calls to Supabase, CHIP or Upstash show up under **Insights** and **Explore → Traces**. Issue #944.
+
+| | Browser | Worker |
+| -- | -- | -- |
+| What is traced | Page loads and client-side navigations, with Web Vitals (LCP, INP, CLS), resource loads and `fetch` calls | Every request vinext handles (its Next.js-style OpenTelemetry spans: routing, rendering, route handlers, server actions) and the `fetch` calls it makes |
+| Integration | `browserTracingIntegration`, added by `@sentry/nextjs` once a sample rate is set | The edge SDK registers an OpenTelemetry tracer provider, which vinext's framework tracer uses |
+| Trace headers sent | To this site only (the browser default). The page load picks up the Worker's trace from the `sentry-trace` and `baggage` meta tags vinext renders, so both halves are one trace | None: `tracePropagationTargets: []` in `src/services/sentry/server.ts`, so Supabase, CHIP, Upstash and the rest never receive `sentry-trace` or `baggage` |
+
+- **Sample rate.** `tracesSampleRate` is `0.2` in production and `1` everywhere else (`PRODUCTION_TRACES_SAMPLE_RATE` in `src/services/sentry/options.ts`). The decision is made once per trace in the browser and carried to the Worker, so a sampled page load is traced end to end. The free plan includes 5M spans a month. A traced page load with its requests is roughly 50–150 spans (resource loads are most of them), so 0.2 covers on the order of 150,000 page loads a month. Spans past the quota are dropped, not billed. Check **Stats → Spans** in the first month after launch, and lower the rate if it runs close.
+- **Scrubbing.** `scrubUrlsIntegration` scrubs the trace's name, each span's name (`GET https://….supabase.co/rest/v1/users?email=eq.…` becomes `GET https://….supabase.co/rest/v1/users`) and its URL attributes (`url.full`, `http.url`, `http.target`, `url.path`, the `Referer` header), and drops `url.query`, `http.query` and the fragment attributes. With `dataCollection.urlQueryParams: false` the SDK already leaves most query strings out; the scrubber also covers path tokens and anything an instrumentation sets on its own.
+- **Flushing on Workers.** The edge SDK flushes when a request's root span ends, through `waitUntil` on the request's execution context. It finds that context under OpenNext's `Symbol.for("__cloudflare-context__")`, which vinext provides (`vinext/shims/request-context`). `flush-after-response.ts` still covers error events. If traces stop arriving while errors keep coming, check that vinext still installs that bridge.
+- **Cloudflare traces are separate.** `cloudflare.config.ts` turns on Workers Traces for every request ([below](#cloudflare-workers-logs-traces-and-issues)). Those stay in Cloudflare, cover only the Worker and aren't sampled. Sentry's traces add the browser half and link to errors and replays.
+
 **Deliberately off:**
 
-- **Tracing / performance.** Also quota. Turning it on later only needs `tracesSampleRate` in `src/services/sentry/options.ts`.
 - **Personal data the SDK would collect by default.** `@sentry/nextjs` 11 has no `sendDefaultPii`; its `dataCollection` option collects everything unless told otherwise. `src/services/sentry/options.ts` turns off user info (so no IP is sent or inferred), cookies, request and response bodies, query strings and Supabase operation data, and keeps only the `User-Agent` request header. The options are typed with `satisfies`, so an option the SDK doesn't know fails the build. Until #943 the options still said `sendDefaultPii: false`, which the SDK ignored; only the project's *Prevent Storing of IP Addresses* setting kept IPs out.
 - **Ad-blocker tunnel (`tunnelRoute`).** Some browser events will be blocked by ad-blockers. A tunnel would route them through our own functions (more invocations), and the proxy matcher would have to exclude it. Revisit if browser coverage turns out to be poor.
 
@@ -159,10 +174,10 @@ If a team chat is used for ops, add it under **Settings → Integrations** and r
 
 ### 8. Privacy policy (wording added; review before launch)
 
-Sentry is a processor that receives personal data: error messages can contain a user id, an email in a validation error, or a quoted row value, and a replay records which pages someone visited and where they clicked. The policy now discloses it in the current version's `src/components/legal/versions/privacy/<version>/PrivacyEn.tsx` and `PrivacyMs.tsx`, which both `/privacy` and the signup modal render:
+Sentry is a processor that receives personal data: error messages can contain a user id, an email in a validation error, or a quoted row value, and a replay records which pages someone visited and where they clicked, and a trace records how long a page or request took and which addresses were involved. The policy now discloses it in the current version's `src/components/legal/versions/privacy/<version>/PrivacyEn.tsx` and `PrivacyMs.tsx`, which both `/privacy` and the signup modal render:
 
-- **§7 Sharing of Data:** a Sentry entry covering what it receives, the masked recording that comes with an error in the browser (#943), that its servers are in the **United States** (so reports are processed outside Malaysia), that IPs and cookies aren't sent, and that reports and recordings are deleted after **30 days**.
-- **§4 Data Retention:** a row for *Error reports and recordings (Sentry): 30 days, then deleted automatically*.
+- **§7 Sharing of Data:** a Sentry entry covering what it receives, the masked recording that comes with an error in the browser (#943), the timing data for a sample of page loads (#944), that its servers are in the **United States** (so reports are processed outside Malaysia), that IPs and cookies aren't sent, and that reports and recordings are deleted after **30 days**.
+- **§4 Data Retention:** a row for *Error reports, recordings and timing data (Sentry): 30 days, then deleted automatically*.
 - The first-version summary in `src/lib/reference/legal.ts` mentions Sentry alongside CHIP.
 
 `TERMS_VERSION` was **not** bumped. Nothing has been published to users yet, so there's no earlier wording to re-accept; the #503 policy change followed the same rule. Once the platform is live, a change like this needs a new `TERMS_HISTORY` entry.
@@ -198,7 +213,8 @@ After the staging deploy from step 5:
    (The `setTimeout` matters. An error thrown directly at the console prompt doesn't reach `window.onerror`.) Expect a browser issue whose stack trace shows the original source, not minified code. Minified frames mean the source-map upload in step 5 didn't happen.
 3. **Scrubbing.** Open either event and confirm there's no IP address under *User* and no cookies under *Request*.
 4. **Replay.** The browser issue from 9.2 should have a replay under *Replays*. Play it and confirm every piece of text shows as `*`, images are grey boxes, and the *Network* tab lists requests without bodies. Then load `/en?status=open&q=test`, throw the same test error, and confirm the replay's breadcrumbs show `/en?status=open` with no `q`.
-5. **Resolve** both test issues so they don't count as regressions later.
+5. **Tracing.** Load `/en/invitations/test-token-123?next=%2Fmy` on staging, then open **Explore → Traces** for `environment:staging`. The page load's trace should hold the browser spans and, below them, the Worker's spans for the same request (one trace, not two). Its name and every span's URL should read `/en/invitations/:token` with no query, and the Supabase `fetch` spans should have no query string. If the trace has only browser spans, the Worker's spans aren't joining it. The page's HTML should carry `<meta name="sentry-trace">` and `<meta name="baggage">` (vinext renders them from the `experimental.clientTraceMetadata` that `withSentryConfig` sets), `fetch` calls to `/api/v1/…` should carry a `sentry-trace` header (DevTools → Network), and the Worker's own spans should show up in Sentry at all.
+6. **Resolve** the test issues so they don't count as regressions later.
 
 Then repeat step 9.1 against production once, right after its first deploy with the DSN.
 
