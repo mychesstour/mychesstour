@@ -119,7 +119,7 @@ async function handlePost(
 
   if (error) {
     if (error.code === "23505") {
-      return errorResponse("ALREADY_AWARDED", errorText("prizeAlreadyHeld"), 409);
+      return errorResponse("ALREADY_AWARDED", errorText("alreadyWinner"), 409);
     }
     if (error.code === "P0001") {
       console.warn(`Prize awards: refused an award for tournament ${id}`, error.message);

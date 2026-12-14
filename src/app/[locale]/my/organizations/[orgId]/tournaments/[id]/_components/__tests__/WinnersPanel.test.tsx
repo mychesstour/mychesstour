@@ -173,6 +173,33 @@ describe("WinnersPanel", () => {
     expect(posts()).toHaveLength(0);
   });
 
+  it("won't offer a player who already holds a result or a live award", async () => {
+    respond({ winners: [winner({})], awards: [award({})] });
+    renderPanel({ prizes: PLATFORM_PRIZES });
+    await screen.findByText(/Wei Jie Tan ·/);
+    const player = screen.getByLabelText("Winner") as HTMLSelectElement;
+    expect([...player.options].map((o) => [o.text, o.disabled])).toEqual([
+      ["Winner…", false],
+      ["Aisyah Rahman (already won a prize)", true],
+      ["Wei Jie Tan (already won a prize)", true],
+    ]);
+  });
+
+  it.each([
+    ["rejected", { approval: "rejected" }],
+    ["failed", { approval: "approved", status: "failed" }],
+  ])("offers a player again once their award is %s", async (_, over) => {
+    respond({ awards: [award(over)] });
+    renderPanel({ prizes: PLATFORM_PRIZES });
+    await screen.findByText(/Wei Jie Tan ·/);
+    const player = screen.getByLabelText("Winner") as HTMLSelectElement;
+    expect([...player.options].map((o) => [o.text, o.disabled])).toEqual([
+      ["Winner…", false],
+      ["Aisyah Rahman", false],
+      ["Wei Jie Tan", false],
+    ]);
+  });
+
   it("sends a platform money prize through the prize award, with its amount", async () => {
     respond();
     renderPanel({ prizes: PLATFORM_PRIZES });
