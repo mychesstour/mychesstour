@@ -40,12 +40,12 @@ BEGIN
     format_type, rounds, pairing_system, base_minutes, increment_seconds, entry_fees, prizes, max_participants, status, slug, published_at, registration_closed_at
   ) VALUES (
     p_org, 'PAYOUT T', 'Venue', 'Selangor', 'Address',
-    current_date - 10, current_date - 9, now() - interval '11 days',
+    current_date - 10, current_date - 9, now() - interval '12 days',
     'classical', 9, 'swiss',
     90, 30,
     '{"standard": {"amount_cents": 10000}}',
     '{"categories": [{"name": "Open", "funding": {"source": "sponsor", "funder_name": "Acme"}, "entries": [{"place": "1st", "amount_cents": 50000}]}], "special": [], "distribution": "organizer"}',
-    100, 'published', 't-' || gen_random_uuid(), now() - interval '20 days', now() - interval '11 days'
+    100, 'published', 't-' || gen_random_uuid(), now() - interval '20 days', now() - interval '12 days'
   ) RETURNING id INTO v_t;
 
   v_res := test.create_registration_with_payment(test.pid(p_player), v_t, 'standard', 10000);
@@ -175,8 +175,8 @@ BEGIN
     format_type, rounds, pairing_system, base_minutes, increment_seconds, entry_fees, max_participants, status, slug, published_at, registration_closed_at
   ) VALUES (
     v_org, 'PO BEN T', 'Venue', 'Selangor', 'Address',
-    current_date - 10, current_date - 9, now() - interval '11 days',
-    'classical', 5, 'swiss', 90, 0, '{"standard": {"amount_cents": 10000}}', 100, 'published', 't-' || gen_random_uuid(), now() - interval '20 days', now() - interval '11 days'
+    current_date - 10, current_date - 9, now() - interval '12 days',
+    'classical', 5, 'swiss', 90, 0, '{"standard": {"amount_cents": 10000}}', 100, 'published', 't-' || gen_random_uuid(), now() - interval '20 days', now() - interval '12 days'
   ) RETURNING id INTO v_t;
   PERFORM nominate_payout_beneficiary(v_t, v_ben, v_org_owner);
   PERFORM accept_payout_nomination(v_t, v_ben_owner);
@@ -274,8 +274,8 @@ BEGIN
     format_type, rounds, pairing_system, base_minutes, increment_seconds, entry_fees, max_participants, status, slug, published_at, registration_closed_at
   ) VALUES (
     v_org, 'PO PENDING NOM', 'Venue', 'Selangor', 'Address',
-    current_date - 10, current_date - 9, now() - interval '11 days',
-    'classical', 5, 'swiss', 90, 0, '{"standard": {"amount_cents": 10000}}', 100, 'published', 't-' || gen_random_uuid(), now() - interval '20 days', now() - interval '11 days'
+    current_date - 10, current_date - 9, now() - interval '12 days',
+    'classical', 5, 'swiss', 90, 0, '{"standard": {"amount_cents": 10000}}', 100, 'published', 't-' || gen_random_uuid(), now() - interval '20 days', now() - interval '12 days'
   ) RETURNING id INTO v_t;
   PERFORM nominate_payout_beneficiary(v_t, v_ben, v_org_owner);
   v_player2 := test.account('po-p9@test.local', 'U', 'T');
@@ -377,8 +377,8 @@ BEGIN
     format_type, rounds, pairing_system, base_minutes, increment_seconds, entry_fees, max_participants, status, slug, published_at, registration_closed_at
   ) VALUES (
     v_org, 'PO READ T', 'Venue', 'Selangor', 'Address',
-    current_date - 10, current_date - 9, now() - interval '11 days',
-    'classical', 5, 'swiss', 90, 0, '{"standard": {"amount_cents": 10000}}', 100, 'published', 't-' || gen_random_uuid(), now() - interval '20 days', now() - interval '11 days'
+    current_date - 10, current_date - 9, now() - interval '12 days',
+    'classical', 5, 'swiss', 90, 0, '{"standard": {"amount_cents": 10000}}', 100, 'published', 't-' || gen_random_uuid(), now() - interval '20 days', now() - interval '12 days'
   ) RETURNING id INTO v_id2;
   PERFORM nominate_payout_beneficiary(v_id2, v_ben, v_org_owner);
 
