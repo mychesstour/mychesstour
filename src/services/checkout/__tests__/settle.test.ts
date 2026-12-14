@@ -23,6 +23,7 @@ vi.mock("@/services/supabase/admin", () => ({
 }));
 
 import { findCheckoutAttempt, settleCheckoutAttempt } from "../settle";
+import { countMetric } from "@/services/sentry/metrics";
 
 const ATTEMPT_ID = "cccccccc-0000-4000-8000-000000000001";
 
@@ -107,7 +108,40 @@ describe("settleCheckoutAttempt", () => {
       p_amount_cents: 5500,
       p_payment_method: "visa",
     });
+    expect(countMetric).toHaveBeenCalledWith("checkout.settlement", {
+      paid: true,
+      result: "confirmed",
+    });
+    expect(countMetric).toHaveBeenCalledWith(
+      "checkout.registrations_confirmed",
+      {},
+      1,
+    );
   });
+
+  it.each([
+    [{ already_processed: true }, true, "already_processed"],
+    [{ amount_mismatch: true }, true, "amount_mismatch"],
+    [{ duplicate_payment: true }, true, "duplicate_payment"],
+    [{}, false, "failed"],
+  ])(
+    "counts a settlement of %o (paid: %s) as %s",
+    async (data, paid, result) => {
+      mockRpc.mockResolvedValue({ data, error: null });
+
+      await settleCheckoutAttempt({ attemptId: ATTEMPT_ID, paid });
+
+      expect(countMetric).toHaveBeenCalledWith("checkout.settlement", {
+        paid,
+        result,
+      });
+      expect(countMetric).not.toHaveBeenCalledWith(
+        "checkout.registrations_confirmed",
+        expect.anything(),
+        expect.anything(),
+      );
+    },
+  );
 
   it("hands back an RPC error", async () => {
     mockRpc.mockResolvedValue({ data: null, error: { message: "boom" } });
@@ -116,6 +150,10 @@ describe("settleCheckoutAttempt", () => {
       settleCheckoutAttempt({ attemptId: ATTEMPT_ID, paid: false }),
     ).resolves.toEqual({
       error: { message: "boom" },
+    });
+    expect(countMetric).toHaveBeenCalledWith("checkout.settlement", {
+      paid: false,
+      result: "error",
     });
   });
 });

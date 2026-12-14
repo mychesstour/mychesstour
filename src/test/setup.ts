@@ -16,6 +16,11 @@ vi.mock("@/services/supabase/identity", () => ({
   lookupAppPlayerId: vi.fn(async (appUserId: string) => playerIdFor(appUserId)),
 }));
 
+vi.mock("@/services/sentry/metrics", () => ({
+  countMetric: vi.fn(),
+  recordDuration: vi.fn(),
+}));
+
 vi.mock("@/services/rate-limit/window", () => ({
   hitWindow: vi.fn(async () => 0),
   countHit: vi.fn(async () => ({ count: 1, ttl: 60 })),

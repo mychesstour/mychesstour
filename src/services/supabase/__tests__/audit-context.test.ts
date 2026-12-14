@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { countMetric, recordDuration } from "@/services/sentry/metrics";
 import {
   noteAuditActor,
   runWithAuditContext,
@@ -143,5 +144,53 @@ describe("withAuditContext", () => {
     });
     await expect(handler(ACTOR)).resolves.toBe(ACTOR);
     await expect(handler(OTHER)).resolves.toBe(OTHER);
+  });
+
+  describe("metrics", () => {
+    beforeEach(() => {
+      vi.mocked(countMetric).mockClear();
+      vi.mocked(recordDuration).mockClear();
+    });
+
+    it.each([
+      [201, "ok"],
+      [303, "ok"],
+      [409, "client_error"],
+      [502, "server_error"],
+    ])(
+      "counts a %i response as %s, with its duration",
+      async (status, outcome) => {
+        const handler = withAuditContext("tournament.publish", async () =>
+          Response.json({}, { status }),
+        );
+
+        await handler();
+
+        const attributes = {
+          action: "tournament.publish",
+          status: String(status),
+          outcome,
+        };
+        expect(countMetric).toHaveBeenCalledWith("api.action", attributes);
+        expect(recordDuration).toHaveBeenCalledWith(
+          "api.action.duration",
+          expect.any(Number),
+          attributes,
+        );
+      },
+    );
+
+    it("counts a handler that throws, and rethrows", async () => {
+      const handler = withAuditContext("webhook.chip", async () => {
+        throw new Error("boom");
+      });
+
+      await expect(handler()).rejects.toThrow("boom");
+      expect(countMetric).toHaveBeenCalledWith("api.action", {
+        action: "webhook.chip",
+        status: "none",
+        outcome: "threw",
+      });
+    });
   });
 });

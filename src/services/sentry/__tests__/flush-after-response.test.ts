@@ -33,6 +33,31 @@ describe("flushAfterResponseIntegration", () => {
     expect(flush).toHaveBeenCalledWith(2000);
   });
 
+  it("schedules a flush after the response for every metric captured", async () => {
+    const hooks = new Map<string, () => void>();
+    const client = {
+      on: vi.fn((hook: string, callback: () => void) => {
+        hooks.set(hook, callback);
+      }),
+    };
+
+    flushAfterResponseIntegration().setup(
+      client as unknown as Parameters<
+        ReturnType<typeof flushAfterResponseIntegration>["setup"]
+      >[0],
+    );
+    expect(client.on).toHaveBeenCalledWith(
+      "afterCaptureMetric",
+      expect.any(Function),
+    );
+
+    hooks.get("afterCaptureMetric")?.();
+    expect(after).toHaveBeenCalledTimes(1);
+    const scheduled = after.mock.calls[0][0] as () => Promise<boolean>;
+    await scheduled();
+    expect(flush).toHaveBeenCalledWith(2000);
+  });
+
   it("still passes the event through outside a request scope", () => {
     after.mockImplementation(() => {
       throw new Error("`after` was called outside a request scope");

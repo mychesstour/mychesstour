@@ -20,6 +20,7 @@ import {
   RateLimitUnavailableError,
 } from "../limiter";
 import { RATE_LIMITS } from "../limits";
+import { countMetric } from "@/services/sentry/metrics";
 
 function waitsByKey(waits: Record<string, number>) {
   mockHitWindow.mockImplementation(async (key: string) => waits[key] ?? 0);
@@ -146,6 +147,7 @@ describe("enforceRateLimit", () => {
   it("returns null when the request is within its limits", async () => {
     expect(await enforceRateLimit("checkout", request, "u1")).toBeNull();
     expect(mockGetClientIp).toHaveBeenCalledWith(request);
+    expect(countMetric).not.toHaveBeenCalled();
   });
 
   it("returns a 429 with the rule's message when over", async () => {
@@ -156,6 +158,10 @@ describe("enforceRateLimit", () => {
     expect((await res?.json()).error.message).toBe(
       `${RATE_LIMITS.checkout.message} Please try again in 2 minutes.`,
     );
+    expect(countMetric).toHaveBeenCalledWith("rate_limit.rejected", {
+      limit: "checkout",
+      reason: "exceeded",
+    });
   });
 
   it("returns a generic 500 when a fail-closed rule can't be checked", async () => {
@@ -163,6 +169,10 @@ describe("enforceRateLimit", () => {
     const res = await enforceRateLimit("signup", request, null);
     expect(res?.status).toBe(500);
     expect((await res?.json()).error.code).toBe("INTERNAL_ERROR");
+    expect(countMetric).toHaveBeenCalledWith("rate_limit.rejected", {
+      limit: "signup",
+      reason: "unavailable",
+    });
   });
 });
 

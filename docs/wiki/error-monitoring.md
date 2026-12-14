@@ -13,6 +13,7 @@ The code is in place and does **nothing** until `NEXT_PUBLIC_SENTRY_DSN` is set 
 | Uncaught errors and unhandled promise rejections in the browser | Browser SDK global handlers | `src/instrumentation-client.ts` |
 | Render errors caught by the root error boundary | `Sentry.captureException` in the boundary | `src/app/global-error.tsx` |
 | A recording of the browser session leading up to an error (#943) | `replayIntegration`, errors only | `src/services/sentry/client.ts` |
+| Counters and durations for API actions, checkout settlements, emails and rate limits (#945) | `countMetric` / `recordDuration` | `src/services/sentry/metrics.ts` |
 | Traces of page loads, navigations and server requests, with Web Vitals (#944) | `tracesSampleRate`; `browserTracingIntegration` is added by `@sentry/nextjs` | `src/services/sentry/options.ts` |
 
 The `console.error` row matters most. Most failures in this app never throw: a route catches the error, logs it, and returns a 4xx/5xx. Without that integration none of them would show up. A `console.error` that includes an `Error` becomes an exception event with a stack trace; one without becomes a message event. Either way, every argument that was logged is attached as `extra.arguments`.
@@ -54,6 +55,27 @@ A trace follows one page load or request through the browser and the Worker, so 
 - **Scrubbing.** `scrubUrlsIntegration` scrubs the trace's name, each span's name (`GET https://….supabase.co/rest/v1/users?email=eq.…` becomes `GET https://….supabase.co/rest/v1/users`) and its URL attributes (`url.full`, `http.url`, `http.target`, `url.path`, the `Referer` header), and drops `url.query`, `http.query` and the fragment attributes. With `dataCollection.urlQueryParams: false` the SDK already leaves most query strings out; the scrubber also covers path tokens and anything an instrumentation sets on its own.
 - **Flushing on Workers.** The edge SDK flushes when a request's root span ends, through `waitUntil` on the request's execution context. It finds that context under OpenNext's `Symbol.for("__cloudflare-context__")`, which vinext provides (`vinext/shims/request-context`). `flush-after-response.ts` still covers error events. If traces stop arriving while errors keep coming, check that vinext still installs that bridge.
 - **Cloudflare traces are separate.** `cloudflare.config.ts` turns on Workers Traces for every request ([below](#cloudflare-workers-logs-traces-and-issues)). Those stay in Cloudflare, cover only the Worker and aren't sampled. Sentry's traces add the browser half and link to errors and replays.
+
+## Application metrics
+
+Counters and distributions the Worker sends to Sentry, under **Explore → Metrics**. Issue #945. Unlike traces, they aren't sampled: every action is counted, so rates and error ratios are exact.
+
+| Metric | Type | Attributes | Recorded in |
+| -- | -- | -- | -- |
+| `api.action` | counter | `action`, `status`, `outcome` (`ok`, `client_error`, `server_error`, `threw`) | `withAuditContext` (`src/services/supabase/audit-context.ts`), so every webhook, cron job and mutating API route that names an audit context |
+| `api.action.duration` | distribution (ms) | same as `api.action` | same |
+| `checkout.settlement` | counter | `paid`, `result` (`confirmed`, `failed`, `already_processed`, `amount_mismatch`, `duplicate_payment`, `error`) | `settleCheckoutAttempt` (`src/services/checkout/settle.ts`) |
+| `checkout.registrations_confirmed` | counter (value = registrations) | none | same, when a settlement confirms registrations |
+| `email.delivery` | counter | `outcome` (`sent`, `not_configured`, `request_failed`, `refused`, `bounced`, `suppressed`) | `deliverEmail` (`src/services/email/transport.ts`) |
+| `rate_limit.rejected` | counter | `limit`, `reason` (`exceeded`, `unavailable`) | `enforceRateLimit` (`src/services/rate-limit/limiter.ts`). The per-email sign-in throttles in `src/services/rate-limit/auth.ts` (login lockout, code attempts, resend cooldown) aren't counted. |
+
+- **The `action` attribute is the audit context** (`webhook.chip`, `cron.refunds`, `registration.checkout`, …), so a metric and an audit log row name the same thing. A route without `withAuditContext` isn't counted; tracing still covers it.
+- **Attributes stay low-cardinality and personal-data-free.** Use fixed sets of values: never an id, email, name, amount, slug or free text. A new value per user or per tournament makes the metric useless and turns it into personal data. Money amounts stay out entirely.
+- **Adding one.** Add its name to `CounterName` or `DistributionName` in `src/services/sentry/metrics.ts` and call `countMetric` or `recordDuration`. Tests get a global mock of that module from `src/test/setup.ts`, so they don't load the Sentry SDK; assert on `vi.mocked(countMetric)`.
+- **Flushing on Workers.** Metrics are buffered and normally sent every 5 seconds, a timer a Worker may never reach. `flushAfterResponseIntegration` also hooks `afterCaptureMetric` and schedules `Sentry.flush()` with `after()`, as it does for errors.
+- **Duration on Workers.** `performance.now()` in a Worker only advances across I/O, so `api.action.duration` measures time waiting on Supabase, CHIP, Redis and email, not CPU time. That is the part that varies.
+- **Quota.** The free plan includes 5 GB of metrics a month. Each metric is a few hundred bytes, so millions of actions fit; past the quota they're dropped, not billed.
+- **Privacy.** No personal data is sent (`dataCollection.userInfo` is off, and the attributes above are fixed values), so the Privacy Policy needs no change for metrics.
 
 **Deliberately off:**
 

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { deliverEmail } from "../transport";
+import { countMetric } from "@/services/sentry/metrics";
 
 const mockFetch = vi.fn();
 
@@ -33,6 +34,7 @@ function sent(result: Record<string, unknown> = {}) {
 }
 
 beforeEach(() => {
+  vi.mocked(countMetric).mockClear();
   mockFetch.mockReset();
   vi.stubGlobal("fetch", mockFetch);
   vi.stubEnv("CLOUDFLARE_EMAIL_ACCOUNT_ID", "account-123");
@@ -164,5 +166,37 @@ describe("deliverEmail", () => {
     expect(result.error?.message).toBe(
       "The recipient is on the suppression list, so nothing was sent",
     );
+  });
+
+  it.each([
+    ["sent", () => mockFetch.mockResolvedValue(sent())],
+    ["refused", () => mockFetch.mockResolvedValue(jsonResponse(403, {}))],
+    [
+      "request_failed",
+      () => mockFetch.mockRejectedValue(new Error("network down")),
+    ],
+    [
+      "bounced",
+      () =>
+        mockFetch.mockResolvedValue(
+          sent({ delivered: [], permanent_bounces: [MESSAGE.to] }),
+        ),
+    ],
+    [
+      "suppressed",
+      () =>
+        mockFetch.mockResolvedValue(
+          sent({ delivered: [], suppressed_recipients: [MESSAGE.to] }),
+        ),
+    ],
+    ["not_configured", () => vi.stubEnv("CLOUDFLARE_EMAIL_API_TOKEN", "")],
+  ])("counts the delivery as %s", async (outcome, arrange) => {
+    arrange();
+
+    await deliverEmail(MESSAGE);
+
+    expect(countMetric).toHaveBeenCalledExactlyOnceWith("email.delivery", {
+      outcome,
+    });
   });
 });
