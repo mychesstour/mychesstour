@@ -1,6 +1,7 @@
 import * as Sentry from "@sentry/nextjs";
 import { flushAfterResponseIntegration } from "./flush-after-response";
 import { sentryBaseOptions } from "./options";
+import { scrubUrlsIntegration } from "./scrub";
 
 export function initServerSentry() {
   Sentry.init({
@@ -8,6 +9,7 @@ export function initServerSentry() {
     integrations: [
       Sentry.captureConsoleIntegration({ levels: ["error"] }),
       flushAfterResponseIntegration(),
+      scrubUrlsIntegration(),
     ],
   });
 }

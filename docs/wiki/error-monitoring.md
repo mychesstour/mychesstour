@@ -12,14 +12,35 @@ The code is in place and does **nothing** until `NEXT_PUBLIC_SENTRY_DSN` is set 
 | Handled failures logged with `console.error` (CHIP calls, refund settlement, payouts, webhook reconciliation, auth) | `captureConsoleIntegration({ levels: ["error"] })` | `src/services/sentry/server.ts` |
 | Uncaught errors and unhandled promise rejections in the browser | Browser SDK global handlers | `src/instrumentation-client.ts` |
 | Render errors caught by the root error boundary | `Sentry.captureException` in the boundary | `src/app/global-error.tsx` |
+| A recording of the browser session leading up to an error (#943) | `replayIntegration`, errors only | `src/services/sentry/client.ts` |
 
 The `console.error` row matters most. Most failures in this app never throw: a route catches the error, logs it, and returns a 4xx/5xx. Without that integration none of them would show up. A `console.error` that includes an `Error` becomes an exception event with a stack trace; one without becomes a message event. Either way, every argument that was logged is attached as `extra.arguments`.
 
 **Flushing after the response.** Sentry sends events in the background. `src/services/sentry/flush-after-response.ts` schedules `Sentry.flush()` with Next's `after()` for every captured event, so the runtime stays alive until the event is sent. It was added for Netlify, and the Workers still need it (#934): `@sentry/nextjs` only waits for a flush through Vercel's `waitUntil`, while vinext's `after()` hands the flush to the Worker's `ctx.waitUntil`. Step 9 below verifies delivery on real infrastructure. It is the one part that tests can't cover.
 
+**Page addresses are scrubbed before they are sent.** `scrubUrlsIntegration` (`src/services/sentry/scrub.ts`) runs on every event, browser and server. It cuts each URL down with the same `scrubUrl` that PostHog uses (`src/lib/http/scrub-url.ts`): the fragment goes, every query parameter not on the allowlist goes (so `/auth/callback?code=…` and `token_hash` never reach Sentry), and the token in `/invitations/<token>`, `/helper-invitations/<token>`, `/claim/<token>` and their `/api/v1/…` routes becomes `:token`. It covers the request URL and `Referer`, navigation and fetch breadcrumbs, and the page list of a replay. It also drops the request's query string, cookies and body, which `sendDefaultPii: false` already keeps out.
+
+## Session Replay
+
+A replay is a recording of the page (the DOM, not video) that Sentry attaches to an error, so you can see what the user did before it broke. Issue #943.
+
+| Setting | Value | Why |
+| -- | -- | -- |
+| `replaysSessionSampleRate` | `0` | No replay of ordinary sessions. The free plan includes 50 replays a month. |
+| `replaysOnErrorSampleRate` | `1` | Every browser session that hits an error keeps the last minute or so before it, and records on until the session ends. |
+| `maskAllText`, `maskAllInputs` | `true` | Every piece of text and every input value is replaced by `*` in the browser, before it is sent. Names, emails, IC numbers, bank details and OKU status never leave the page. |
+| `blockAllMedia` | `true` | Images, video and `<svg>` are replaced by a placeholder, so profile photos and uploaded documents aren't recorded. |
+| `networkDetailAllowUrls` | `[]` | Request and response bodies and headers are never captured; the replay only shows that a request happened, its URL, status and timing. |
+| `beforeAddRecordingEvent` | `scrubRecordingFrame` | The URLs of recorded navigations and requests go through `scrubUrl`. |
+
+- **Only the browser records.** The integration is in `src/services/sentry/client.ts`, which only `src/instrumentation-client.ts` loads. The server SDK has no replay.
+- **Unmasking something is a decision, not a fix.** `unmask` and the `sentry-unmask` class exist, but each one is a new kind of data sent to the US. Don't add one without updating the privacy policy.
+- **One URL the SDK can't reach.** The recording's own metadata stores the page address (`location.href`) at each full snapshot, and the SDK offers no hook for it. That address keeps its path tokens, query and fragment. Sign-in codes and session tokens don't end up there: every emailed sign-in link goes to `/api/v1/auth/callback`, a route handler that verifies the `token_hash` (or `code`) and redirects, so no page is ever recorded at that address. Other query parameters (`redirectTo`, `message`, a search) can appear. An invitation or claim page will show its token in the replay's metadata. Those tokens are single use and we only store their hashes, so a recorded one can't be replayed once the link is used. If that changes, stop the replay on those pages (`Sentry.getReplay()?.stop()`) instead of relying on masking.
+- **Quota.** 50 replays a month on the free plan. A replay only counts when it is sent with an error, so the quota follows the error rate. Once it runs out, errors still report without a replay until the month resets.
+- **Bundle size.** The replay integration adds roughly 50 KB (gzip) to every page's client bundle, and its compression runs in a web worker created from a `blob:` URL. If a Content Security Policy is ever added, it needs `worker-src 'self' blob:`.
+
 **Deliberately off:**
 
-- **Session Replay.** It records what users see and type, which is PII, and it uses up the free quota.
 - **Tracing / performance.** Also quota. Turning it on later only needs `tracesSampleRate` in `src/services/sentry/options.ts`.
 - **`sendDefaultPii`.** No IP addresses, cookies, or request bodies are sent.
 - **Ad-blocker tunnel (`tunnelRoute`).** Some browser events will be blocked by ad-blockers. A tunnel would route them through our own functions (more invocations), and the proxy matcher would have to exclude it. Revisit if browser coverage turns out to be poor.
@@ -138,10 +159,10 @@ If a team chat is used for ops, add it under **Settings → Integrations** and r
 
 ### 8. Privacy policy (wording added; review before launch)
 
-Sentry is a processor that receives personal data: error messages can contain a user id, an email in a validation error, or a quoted row value. The policy now discloses it in the current version's `src/components/legal/versions/privacy/<version>/PrivacyEn.tsx` and `PrivacyMs.tsx`, which both `/privacy` and the signup modal render:
+Sentry is a processor that receives personal data: error messages can contain a user id, an email in a validation error, or a quoted row value, and a replay records which pages someone visited and where they clicked. The policy now discloses it in the current version's `src/components/legal/versions/privacy/<version>/PrivacyEn.tsx` and `PrivacyMs.tsx`, which both `/privacy` and the signup modal render:
 
-- **§7 Sharing of Data:** a Sentry entry covering what it receives, that its servers are in the **United States** (so reports are processed outside Malaysia), that IPs and cookies aren't sent, and that reports are deleted after **30 days**.
-- **§4 Data Retention:** a row for *Error reports (Sentry): 30 days, then deleted automatically*.
+- **§7 Sharing of Data:** a Sentry entry covering what it receives, the masked recording that comes with an error in the browser (#943), that its servers are in the **United States** (so reports are processed outside Malaysia), that IPs and cookies aren't sent, and that reports and recordings are deleted after **30 days**.
+- **§4 Data Retention:** a row for *Error reports and recordings (Sentry): 30 days, then deleted automatically*.
 - The first-version summary in `src/lib/reference/legal.ts` mentions Sentry alongside CHIP.
 
 `TERMS_VERSION` was **not** bumped. Nothing has been published to users yet, so there's no earlier wording to re-accept; the #503 policy change followed the same rule. Once the platform is live, a change like this needs a new `TERMS_HISTORY` entry.
@@ -176,7 +197,8 @@ After the staging deploy from step 5:
 
    (The `setTimeout` matters. An error thrown directly at the console prompt doesn't reach `window.onerror`.) Expect a browser issue whose stack trace shows the original source, not minified code. Minified frames mean the source-map upload in step 5 didn't happen.
 3. **Scrubbing.** Open either event and confirm there's no IP address under *User* and no cookies under *Request*.
-4. **Resolve** both test issues so they don't count as regressions later.
+4. **Replay.** The browser issue from 9.2 should have a replay under *Replays*. Play it and confirm every piece of text shows as `*`, images are grey boxes, and the *Network* tab lists requests without bodies. Then load `/en?status=open&q=test`, throw the same test error, and confirm the replay's breadcrumbs show `/en?status=open` with no `q`.
+5. **Resolve** both test issues so they don't count as regressions later.
 
 Then repeat step 9.1 against production once, right after its first deploy with the DSN.
 
