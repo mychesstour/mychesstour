@@ -44,7 +44,7 @@ export interface PlayerRegistration {
     choice: "keep" | "refund" | null;
     open: boolean;
   } | null;
-  /** The live refund on this registration, if one has been issued. */
+  /** The refund on this registration, if one has been issued. */
   refund: {
     state: RefundState;
     amount_cents: number;

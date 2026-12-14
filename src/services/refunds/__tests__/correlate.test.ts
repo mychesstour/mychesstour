@@ -23,7 +23,6 @@ import { findRefundForPurchase } from "../correlate";
 function refund(id: string, overrides: Record<string, unknown> = {}) {
   return {
     id,
-    status: "pending",
     chip_refund_id: null,
     refund_amount_cents: 2100,
     processed_at: null,
@@ -55,7 +54,6 @@ describe("findRefundForPurchase", () => {
     tables.refunds = {
       data: [
         refund("rf-me", {
-          status: "approved",
           processed_at: "2026-12-02T00:00:00Z",
           chip_refund_id: "chip-r-1",
         }),
@@ -102,7 +100,6 @@ describe("findRefundForPurchase", () => {
     tables.refunds = {
       data: [
         refund("rf-me", {
-          status: "approved",
           processed_at: "2026-12-02T00:00:00Z",
         }),
       ],
@@ -119,7 +116,6 @@ describe("findRefundForPurchase", () => {
     tables.refunds = {
       data: [
         refund("rf-me", {
-          status: "approved",
           chip_refund_id: "chip-r-1",
           processed_at: "2026-12-02T00:00:00Z",
         }),
@@ -136,11 +132,9 @@ describe("findRefundForPurchase", () => {
     tables.refunds = {
       data: [
         refund("rf-me", {
-          status: "approved",
           processed_at: "2026-12-02T00:00:00Z",
         }),
         refund("rf-kai", {
-          status: "approved",
           processed_at: "2026-12-02T00:00:00Z",
         }),
       ],

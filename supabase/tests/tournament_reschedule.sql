@@ -304,7 +304,7 @@ BEGIN
   IF v_refund IS NULL
      OR (SELECT refund_amount_cents FROM refunds WHERE id = v_refund) <> v_gross
      OR (SELECT reason FROM refunds WHERE id = v_refund) <> 'tournament_rescheduled'
-     OR (SELECT status FROM refunds WHERE id = v_refund) <> 'pending' THEN
+     OR (SELECT processed_at FROM refunds WHERE id = v_refund) IS NOT NULL THEN
     RAISE EXCEPTION 'R7 FAIL: the refund was not queued in full';
   END IF;
   IF (SELECT status FROM registrations WHERE id = v_reg_a) <> 'withdrawn'

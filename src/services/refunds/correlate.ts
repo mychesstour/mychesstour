@@ -2,7 +2,6 @@ import { supabaseAdmin } from "@/services/supabase/admin";
 
 interface RefundCandidate {
   id: string;
-  status: string;
   chip_refund_id: string | null;
   refund_amount_cents: number;
   processed_at: string | null;
@@ -45,10 +44,9 @@ export async function findRefundForPurchase(
   const { data: refunds, error: refundsError } = await supabaseAdmin
     .from("refunds")
     .select(
-      "id, status, chip_refund_id, refund_amount_cents, processed_at, last_fired_at, requested_at",
+      "id, chip_refund_id, refund_amount_cents, processed_at, last_fired_at, requested_at",
     )
-    .in("registration_id", registrationIds)
-    .neq("status", "rejected");
+    .in("registration_id", registrationIds);
   if (refundsError) return { error: refundsError };
   const all = (refunds ?? []) as RefundCandidate[];
 
@@ -57,7 +55,7 @@ export async function findRefundForPurchase(
     if (known) return { refundId: known.id };
   }
 
-  const open = all.filter((r) => r.status === "pending" && !r.processed_at);
+  const open = all.filter((r) => !r.processed_at);
   const sameAmount =
     typeof amountCents === "number"
       ? open.filter((r) => r.refund_amount_cents === amountCents)

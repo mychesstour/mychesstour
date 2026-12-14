@@ -3,6 +3,8 @@
 - Status: Accepted
 - Date: 2026-11-21
 - Issue: #497, #675
+- Update (2026-12-14): since #989 refunds have no status column, and a
+  registration has at most one refund. `liveRefund` became `registrationRefund`.
 
 ## Context
 
@@ -20,9 +22,9 @@ webhooks normally land within seconds but can fail or never arrive.
 - `processing`: queued or in flight with CHIP, nothing back yet.
 
 `processed_at` wins over `failed_at`: a retry that clears after a failure is
-refunded, and `failed_at` stays only as history. `liveRefund` picks the refund
-a registration shows, skipping rejected ones; at most one live refund exists
-per registration (`uniq_active_refund_per_registration`).
+refunded, and `failed_at` stays only as history. `registrationRefund` picks the
+refund a registration shows; at most one refund exists per registration
+(`uniq_refund_per_registration`).
 
 A fired refund with no answer after `REFUND_STUCK_AFTER_MINUTES` (15, in
 `src/lib/refunds/stuck-after.ts`) counts as stuck and may be fired again. A

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { liveRefund, refundState } from "../state";
+import { registrationRefund, refundState } from "../state";
 
 describe("refundState", () => {
   it("is processing until CHIP answers", () => {
@@ -22,15 +22,14 @@ describe("refundState", () => {
   });
 });
 
-describe("liveRefund", () => {
-  it("skips rejected refunds", () => {
-    const live = { id: "b", status: "pending" };
-    expect(liveRefund([{ id: "a", status: "rejected" }, live])).toBe(live);
+describe("registrationRefund", () => {
+  it("returns the registration's refund", () => {
+    const refund = { id: "b" };
+    expect(registrationRefund([refund])).toBe(refund);
   });
 
   it("is null when there is none", () => {
-    expect(liveRefund([])).toBeNull();
-    expect(liveRefund(null)).toBeNull();
-    expect(liveRefund([{ status: "rejected" }])).toBeNull();
+    expect(registrationRefund([])).toBeNull();
+    expect(registrationRefund(null)).toBeNull();
   });
 });

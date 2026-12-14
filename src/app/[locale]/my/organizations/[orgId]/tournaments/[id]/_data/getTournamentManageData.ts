@@ -317,7 +317,6 @@ async function loadTournamentManageData(
         "id, registration_id, refund_amount_cents, requested_at, processed_at, failed_at, registration:registrations!inner(tournament_id)",
       )
       .eq("registration.tournament_id", id)
-      .neq("status", "rejected")
       .order("requested_at", { ascending: true });
     if (refundErr) {
       return internalError(`failed to load refunds for ${id}`, refundErr);

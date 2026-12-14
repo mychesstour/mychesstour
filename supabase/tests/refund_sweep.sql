@@ -2,7 +2,7 @@
 -- DB regression test for the refund sweep's work list (#496):
 --   * list_unfired_cancellation_refunds — the cancellation refunds nobody has
 --     sent to CHIP yet, oldest first and capped, leaving out refunds queued
---     too recently, already fired, settled, rejected, with no CHIP purchase, or
+--     too recently, already fired, settled, with no CHIP purchase, or
 --     on a tournament that isn't cancelled
 --
 -- HOW TO RUN: paste into the Supabase SQL editor (service role) AFTER applying
@@ -162,23 +162,19 @@ BEGIN
   END IF;
   RAISE NOTICE 'S4 PASS — once fired, a refund is never swept again';
 
-  -- ===== S5: settled and rejected refunds are left out =======================
+  -- ===== S5: settled refunds are left out ====================================
   PERFORM settle_refund(v_refund_a, 'sweep-refund-pay-a', true, 'fpx_b2c');
   IF EXISTS (SELECT 1 FROM list_unfired_cancellation_refunds(c_grace, 100) WHERE refund_id = v_refund_a) THEN
     RAISE EXCEPTION 'S5 FAIL: a settled refund is on the unfired list';
   END IF;
 
   -- A refund with a CHIP refund id but no processed_at: money moved.
-  UPDATE refunds SET processed_at = NULL, payment_id = NULL, status = 'pending', reviewed_at = NULL WHERE id = v_refund_a;
+  UPDATE refunds SET processed_at = NULL, payment_id = NULL WHERE id = v_refund_a;
   IF EXISTS (SELECT 1 FROM list_unfired_cancellation_refunds(c_grace, 100) WHERE refund_id = v_refund_a) THEN
     RAISE EXCEPTION 'S5 FAIL: a refund with a chip_refund_id is on the unfired list';
   END IF;
 
-  UPDATE refunds SET chip_refund_id = NULL, status = 'rejected', reviewed_at = now() WHERE id = v_refund_a;
-  IF EXISTS (SELECT 1 FROM list_unfired_cancellation_refunds(c_grace, 100) WHERE refund_id = v_refund_a) THEN
-    RAISE EXCEPTION 'S5 FAIL: a rejected refund is on the unfired list';
-  END IF;
-  RAISE NOTICE 'S5 PASS — settled, mid-settle and rejected refunds are not swept';
+  RAISE NOTICE 'S5 PASS — settled and mid-settle refunds are not swept';
 
   RAISE NOTICE 'ALL SCENARIOS PASSED';
 END $$;

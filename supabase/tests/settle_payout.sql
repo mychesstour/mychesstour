@@ -254,8 +254,8 @@ BEGIN
   -- ===== 7: over_payout — refund to zero, then settle a stale in-flight payout
   -- v_id2 is in flight for 9200 when the only registration is fully refunded.
   SELECT r.id INTO v_reg FROM registrations r WHERE r.tournament_id = v_t;
-  INSERT INTO refunds (registration_id, refund_amount_cents, reason, status)
-    VALUES (v_reg, 10000, 'tournament_cancelled', 'pending') RETURNING id INTO v_refund;
+  INSERT INTO refunds (registration_id, refund_amount_cents, reason)
+    VALUES (v_reg, 10000, 'tournament_cancelled') RETURNING id INTO v_refund;
   PERFORM settle_refund(v_refund, 'chip-refund-po', true, NULL);
 
   SELECT * INTO v_row FROM tournament_payout_summary WHERE tournament_id = v_t;
@@ -361,8 +361,8 @@ BEGIN
   DELETE FROM tournament_cancellation_requests WHERE id = v_req;
 
   SELECT r.id INTO v_reg FROM registrations r WHERE r.tournament_id = v_t;
-  INSERT INTO refunds (registration_id, refund_amount_cents, reason, status)
-    VALUES (v_reg, 10000, 'tournament_cancelled', 'pending') RETURNING id INTO v_refund;
+  INSERT INTO refunds (registration_id, refund_amount_cents, reason)
+    VALUES (v_reg, 10000, 'tournament_cancelled') RETURNING id INTO v_refund;
   BEGIN
     PERFORM queue_payout(v_t, 'automatic', NULL, v_org_owner);
     RAISE EXCEPTION 'Q FAIL: payout queued with a live refund outstanding';
@@ -681,8 +681,8 @@ BEGIN
   DELETE FROM tournament_cancellation_requests WHERE id = v_req;
 
   SELECT r.id INTO v_reg FROM registrations r WHERE r.tournament_id = v_t LIMIT 1;
-  INSERT INTO refunds (registration_id, refund_amount_cents, reason, status)
-    VALUES (v_reg, 10000, 'tournament_cancelled', 'pending') RETURNING id INTO v_refund;
+  INSERT INTO refunds (registration_id, refund_amount_cents, reason)
+    VALUES (v_reg, 10000, 'tournament_cancelled') RETURNING id INTO v_refund;
   PERFORM pg_temp.expect_early_refusal('E6 live refund', v_t, v_owner, 2000, 'EARLY_PAYOUT_NOT_ALLOWED: refund_pending');
   IF (SELECT c.live_refund_cents FROM early_payout_cap(v_t) c) <> 10000 THEN
     RAISE EXCEPTION 'E6 FAIL: live refund exposure not reported';
@@ -812,8 +812,8 @@ BEGIN
 
   -- A refund that landed while it waited: net 27600 -> 18400, so the ceiling is 9200.
   SELECT r.id INTO v_reg FROM registrations r WHERE r.tournament_id = v_t LIMIT 1;
-  INSERT INTO refunds (registration_id, refund_amount_cents, reason, status)
-    VALUES (v_reg, 10000, 'tournament_cancelled', 'pending') RETURNING id INTO v_refund;
+  INSERT INTO refunds (registration_id, refund_amount_cents, reason)
+    VALUES (v_reg, 10000, 'tournament_cancelled') RETURNING id INTO v_refund;
   BEGIN
     PERFORM review_payout_request(v_id, v_reviewer, 'approve', NULL);
     RAISE EXCEPTION 'V3 FAIL: approved with a refund outstanding';

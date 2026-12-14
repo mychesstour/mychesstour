@@ -100,7 +100,7 @@ BEGIN
   END IF;
   SELECT * INTO v_refund FROM refunds WHERE registration_id = v_regs[1];
   IF v_refund.reason <> 'chip_dashboard' OR v_refund.requested_by IS NOT NULL
-     OR v_refund.status <> 'approved' OR v_refund.processed_at IS NULL
+     OR v_refund.processed_at IS NULL
      OR v_refund.chip_refund_id <> 'oob-refund-1' OR v_refund.refund_amount_cents <> v_gross THEN
     RAISE EXCEPTION 'O2 FAIL: refunds row shape %', row_to_json(v_refund);
   END IF;
@@ -173,8 +173,8 @@ BEGIN
     RAISE EXCEPTION 'O5 FAIL: nothing was booked';
   END IF;
 
-  INSERT INTO refunds (registration_id, refund_amount_cents, reason, status)
-    VALUES (v_regs[1], v_gross, 'tournament_cancelled', 'pending');
+  INSERT INTO refunds (registration_id, refund_amount_cents, reason)
+    VALUES (v_regs[1], v_gross, 'tournament_cancelled');
   v_res := record_out_of_band_refund('oob-purchase-partial', 'oob-refund-6', v_gross * 2);
   IF (v_res->>'recorded')::boolean OR (v_res->>'refundable_cents')::integer <> v_gross THEN
     RAISE EXCEPTION 'O5 FAIL: a line with a live refund isn''t refundable, got %', v_res;

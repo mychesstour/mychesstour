@@ -44,7 +44,6 @@ const OUTCOMES: Record<string, RefireResult> = {
     message:
       "There is no CHIP purchase to refund against. This one needs to be handled by hand.",
   },
-  rejected: { ok: false, message: "This refund was rejected and isn't owed." },
 };
 
 /**

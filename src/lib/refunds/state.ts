@@ -9,8 +9,8 @@ export function refundState(refund: {
   return "processing";
 }
 
-export function liveRefund<T extends { status: string }>(
+export function registrationRefund<T>(
   refunds: readonly T[] | null | undefined,
 ): T | null {
-  return refunds?.find((r) => r.status !== "rejected") ?? null;
+  return refunds?.[0] ?? null;
 }

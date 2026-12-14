@@ -162,9 +162,11 @@ CREATE INDEX idx_payments_payout_summary ON payments (tournament_id, organizatio
   AND type IN ('registration', 'player_prize', 'prize_funding', 'prize_return', 'refund', 'organizer_payout');
 CREATE INDEX idx_payments_chargeback ON payments (chargeback_id) WHERE chargeback_id IS NOT NULL;
 
--- At most one paid refund per registration. Defence-in-depth alongside the
--- unique refunds.chip_refund_id: even if two settlement paths (sync response
--- + webhook) race, only one refund payment row can land.
+-- At most one paid refund per registration. Defence-in-depth alongside
+-- settle_refund's row lock and processed_at check: even if two settlement
+-- paths (sync response + webhook) race, only one refund payment row can land.
+-- refunds.chip_refund_id is not unique: record_out_of_band_refund gives one
+-- CHIP refund id to every line of a purchase (#989).
 CREATE UNIQUE INDEX uniq_paid_refund_per_registration ON payments (registration_id)
   WHERE type = 'refund' AND status = 'paid';
 

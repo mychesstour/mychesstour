@@ -83,7 +83,7 @@ describe("POST /api/v1/admin/refunds/[id]/refire", () => {
     expect(mockFire).toHaveBeenCalledWith(REFUND_ID, { reconcile: true });
   });
 
-  it.each(["settled", "in_flight", "no_purchase", "rejected", "error", "processing"])(
+  it.each(["settled", "in_flight", "no_purchase", "error", "processing"])(
     "answers 200 with a %s outcome so the admin is told why",
     async (outcome) => {
       mockFire.mockResolvedValue(outcome);

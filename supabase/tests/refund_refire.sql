@@ -3,8 +3,8 @@
 --   * refund_fire_due — never fired / fired long enough ago (a failure doesn't
 --     shorten the wait)
 --   * claim_refund_fire — stamps last_fired_at once, refuses a refund that is
---     settled (processed_at, chip_refund_id or 'approved'), rejected, in flight,
---     missing, or has no CHIP purchase to refund against
+--     settled (processed_at or chip_refund_id), in flight, missing, or has no
+--     CHIP purchase to refund against
 --   * list_stuck_refunds — lists exactly the refunds claim_refund_fire would
 --     accept, plus the no-purchase ones that need a hand, except an unfired
 --     refund queued too recently for the refund sweep to have run (#496)
@@ -222,20 +222,12 @@ BEGIN
   END IF;
   RAISE NOTICE 'F7 PASS — a refund with nothing to refund against stays on the list for a hand';
 
-  -- ===== F8: rejected and missing refunds ====================================
-  UPDATE refunds SET status = 'rejected', reviewed_at = now() WHERE id = v_refund_c;
-  v_res := claim_refund_fire(v_refund_c, c_age);
-  IF v_res->>'reason' IS DISTINCT FROM 'rejected' THEN
-    RAISE EXCEPTION 'F8 FAIL: claim of a rejected refund returned %', v_res;
-  END IF;
-  IF EXISTS (SELECT 1 FROM list_stuck_refunds(c_age) WHERE refund_id = v_refund_c) THEN
-    RAISE EXCEPTION 'F8 FAIL: a rejected refund was listed as stuck';
-  END IF;
+  -- ===== F8: missing refunds =================================================
   v_res := claim_refund_fire(gen_random_uuid(), c_age);
   IF v_res->>'reason' IS DISTINCT FROM 'not_found' THEN
     RAISE EXCEPTION 'F8 FAIL: claim of a missing refund returned %', v_res;
   END IF;
-  RAISE NOTICE 'F8 PASS — rejected and missing refunds are refused';
+  RAISE NOTICE 'F8 PASS — a missing refund is refused';
 
   RAISE NOTICE 'ALL SCENARIOS PASSED';
 END $$;

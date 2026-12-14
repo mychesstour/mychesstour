@@ -4,7 +4,7 @@
 --     pending refund per confirmed+paid registration on approve
 --   * settle_refund (006_payment_functions.sql) booking the type='refund' ledger
 --     row and stamping the refund (idempotent, "already processed" no-op)
---   * the uniq_active_refund_per_registration guard (002_indexes.sql)
+--   * the uniq_refund_per_registration guard
 --   * tournament_payout_summary reversing a fully-refunded tournament to zero
 --   * settle_refund's newly_settled / newly_failed flags, which gate the refund
 --     outcome emails to exactly one send per outcome (#512)
@@ -41,7 +41,6 @@ DECLARE
   v_ledger  payments;
   v_count   integer;
   v_amount  integer;
-  v_status  text;
   v_reason  text;
   v_reqby   uuid;
   v_tstatus text;
@@ -123,14 +122,11 @@ BEGIN
   SELECT id INTO v_refund_a FROM refunds WHERE registration_id = v_reg_a;
   SELECT id INTO v_refund_b FROM refunds WHERE registration_id = v_reg_b;
 
-  SELECT refund_amount_cents, status, reason, requested_by
-    INTO v_amount, v_status, v_reason, v_reqby
+  SELECT refund_amount_cents, reason, requested_by
+    INTO v_amount, v_reason, v_reqby
   FROM refunds WHERE id = v_refund_a;
   IF v_amount <> 10000 THEN
     RAISE EXCEPTION 'R1 FAIL: refund_amount_cents=% (expected 10000 gross)', v_amount;
-  END IF;
-  IF v_status <> 'pending' THEN
-    RAISE EXCEPTION 'R1 FAIL: refund status=% (expected pending)', v_status;
   END IF;
   IF v_reason <> 'tournament_cancelled' THEN
     RAISE EXCEPTION 'R1 FAIL: refund reason=% (expected tournament_cancelled)', v_reason;
@@ -162,11 +158,9 @@ BEGIN
     RAISE EXCEPTION 'R2 FAIL: refund ledger paid_at not set, or the refund doesn''t point at it';
   END IF;
 
-  SELECT status INTO v_status FROM refunds WHERE id = v_refund_a;
-  IF v_status <> 'approved'
-     OR (SELECT processed_at FROM refunds WHERE id = v_refund_a) IS NULL
+  IF (SELECT processed_at FROM refunds WHERE id = v_refund_a) IS NULL
      OR (SELECT chip_refund_id FROM refunds WHERE id = v_refund_a) <> 'chip-refund-a' THEN
-    RAISE EXCEPTION 'R2 FAIL: refund not stamped approved/processed/chip_refund_id';
+    RAISE EXCEPTION 'R2 FAIL: refund not stamped processed/chip_refund_id';
   END IF;
   RAISE NOTICE 'R2 PASS — settle booked a mirrored paid refund ledger row';
 
@@ -199,9 +193,8 @@ BEGIN
   IF EXISTS (SELECT 1 FROM payments WHERE registration_id = v_reg_b AND type = 'refund') THEN
     RAISE EXCEPTION 'R4 FAIL: a failed refund must not book a ledger row';
   END IF;
-  SELECT status INTO v_status FROM refunds WHERE id = v_refund_b;
-  IF v_status <> 'pending' OR (SELECT processed_at FROM refunds WHERE id = v_refund_b) IS NOT NULL THEN
-    RAISE EXCEPTION 'R4 FAIL: failed refund should stay pending/unprocessed';
+  IF (SELECT processed_at FROM refunds WHERE id = v_refund_b) IS NOT NULL THEN
+    RAISE EXCEPTION 'R4 FAIL: failed refund should stay unprocessed';
   END IF;
   RAISE NOTICE 'R4 PASS — refund failure left pending for retry';
 
@@ -246,13 +239,13 @@ BEGIN
   END IF;
   RAISE NOTICE 'R5 PASS — retried refund settled; payout summary reversed to zero';
 
-  -- ===== R6: uniq_active_refund_per_registration blocks a second live refund =
+  -- ===== R6: uniq_refund_per_registration blocks a second refund =============
   BEGIN
-    INSERT INTO refunds (registration_id, refund_amount_cents, reason, status, requested_by)
-      VALUES (v_reg_b, 10000, 'tournament_cancelled', 'pending', v_user_b);
-    RAISE EXCEPTION 'R6 FAIL: a second live refund for one registration was allowed';
+    INSERT INTO refunds (registration_id, refund_amount_cents, reason, requested_by)
+      VALUES (v_reg_b, 10000, 'tournament_cancelled', v_user_b);
+    RAISE EXCEPTION 'R6 FAIL: a second refund for one registration was allowed';
   EXCEPTION WHEN unique_violation THEN
-    RAISE NOTICE 'R6 PASS — duplicate active refund rejected (23505)';
+    RAISE NOTICE 'R6 PASS — duplicate refund rejected (23505)';
   END;
 
   RAISE NOTICE 'ALL SCENARIOS PASSED';
