@@ -15,7 +15,7 @@ describe("sentryClientOptions", () => {
 
     expect(options.replaysSessionSampleRate).toBe(0);
     expect(options.replaysOnErrorSampleRate).toBe(1);
-    expect(options.sendDefaultPii).toBe(false);
+    expect(options.dataCollection.userInfo).toBe(false);
   });
 
   it("masks all text and inputs, blocks media and captures no request details", () => {

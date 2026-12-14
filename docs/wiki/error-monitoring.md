@@ -18,7 +18,7 @@ The `console.error` row matters most. Most failures in this app never throw: a r
 
 **Flushing after the response.** Sentry sends events in the background. `src/services/sentry/flush-after-response.ts` schedules `Sentry.flush()` with Next's `after()` for every captured event, so the runtime stays alive until the event is sent. It was added for Netlify, and the Workers still need it (#934): `@sentry/nextjs` only waits for a flush through Vercel's `waitUntil`, while vinext's `after()` hands the flush to the Worker's `ctx.waitUntil`. Step 9 below verifies delivery on real infrastructure. It is the one part that tests can't cover.
 
-**Page addresses are scrubbed before they are sent.** `scrubUrlsIntegration` (`src/services/sentry/scrub.ts`) runs on every event, browser and server. It cuts each URL down with the same `scrubUrl` that PostHog uses (`src/lib/http/scrub-url.ts`): the fragment goes, every query parameter not on the allowlist goes (so `/auth/callback?code=…` and `token_hash` never reach Sentry), and the token in `/invitations/<token>`, `/helper-invitations/<token>`, `/claim/<token>` and their `/api/v1/…` routes becomes `:token`. It covers the request URL and `Referer`, navigation and fetch breadcrumbs, and the page list of a replay. It also drops the request's query string, cookies and body, which `sendDefaultPii: false` already keeps out.
+**Page addresses are scrubbed before they are sent.** `scrubUrlsIntegration` (`src/services/sentry/scrub.ts`) runs on every event, browser and server. It cuts each URL down with the same `scrubUrl` that PostHog uses (`src/lib/http/scrub-url.ts`): the fragment goes, every query parameter not on the allowlist goes (so `/auth/callback?code=…` and `token_hash` never reach Sentry), and the token in `/invitations/<token>`, `/helper-invitations/<token>`, `/claim/<token>` and their `/api/v1/…` routes becomes `:token`. It covers the request URL and `Referer`, navigation and fetch breadcrumbs, and the page list of a replay. It also drops the request's query string, cookies and body, which `dataCollection` already keeps out.
 
 ## Session Replay
 
@@ -42,7 +42,7 @@ A replay is a recording of the page (the DOM, not video) that Sentry attaches to
 **Deliberately off:**
 
 - **Tracing / performance.** Also quota. Turning it on later only needs `tracesSampleRate` in `src/services/sentry/options.ts`.
-- **`sendDefaultPii`.** No IP addresses, cookies, or request bodies are sent.
+- **Personal data the SDK would collect by default.** `@sentry/nextjs` 11 has no `sendDefaultPii`; its `dataCollection` option collects everything unless told otherwise. `src/services/sentry/options.ts` turns off user info (so no IP is sent or inferred), cookies, request and response bodies, query strings and Supabase operation data, and keeps only the `User-Agent` request header. The options are typed with `satisfies`, so an option the SDK doesn't know fails the build. Until #943 the options still said `sendDefaultPii: false`, which the SDK ignored; only the project's *Prevent Storing of IP Addresses* setting kept IPs out.
 - **Ad-blocker tunnel (`tunnelRoute`).** Some browser events will be blocked by ad-blockers. A tunnel would route them through our own functions (more invocations), and the proxy matcher would have to exclude it. Revisit if browser coverage turns out to be poor.
 
 ## Environment variables
