@@ -19,7 +19,7 @@ export interface AdminPayout {
   receipt_url: string | null;
   awaiting_budget: boolean;
   can_resend: boolean;
-  requested_at: string;
+  created_at: string;
   processed_at: string | null;
   tournament: { id: string; name: string } | null;
   organizer: { id: string; name: string } | null;
@@ -66,14 +66,14 @@ export async function loadAdminPayoutQueue(): Promise<
       .from("payouts")
       .select(
         `id, kind, status, approval, amount_cents, settled_amount_cents, failure_reason,
-         chip_receipt_url, chip_send_instruction_id, chip_send_limit_id, requested_at, processed_at,
+         chip_receipt_url, chip_send_instruction_id, chip_send_limit_id, created_at, processed_at,
          organization_id, recipient_organization_id,
          tournament:tournaments(id, name),
          organizer:organizations!organization_id(id, name),
          recipient:organizations!recipient_organization_id(id, name),
          bank:organization_bank_accounts!bank_account_id(bank_name, account_number, status)`,
       )
-      .order("requested_at", { ascending: false })
+      .order("created_at", { ascending: false })
       .limit(QUEUE_SIZE),
     supabaseAdmin.rpc("list_admin_payout_candidates"),
   ]);
@@ -96,7 +96,7 @@ export async function loadAdminPayoutQueue(): Promise<
         receipt_url: p.chip_receipt_url,
         awaiting_budget: p.status === "pending" && p.chip_send_limit_id !== null,
         can_resend: canResend(p),
-        requested_at: p.requested_at,
+        created_at: p.created_at,
         processed_at: p.processed_at,
         tournament: p.tournament,
         organizer: p.organizer,

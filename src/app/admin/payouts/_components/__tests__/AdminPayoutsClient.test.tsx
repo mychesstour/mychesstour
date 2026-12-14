@@ -101,7 +101,7 @@ describe("AdminPayoutsClient early payouts", () => {
     receipt_url: null,
     awaiting_budget: false,
     can_resend: false,
-    requested_at: "2026-11-01T00:00:00Z",
+    created_at: "2026-11-01T00:00:00Z",
     processed_at: null,
     tournament: { id: "t1", name: "Selangor Open" },
     organizer: { id: "o1", name: "Org" },

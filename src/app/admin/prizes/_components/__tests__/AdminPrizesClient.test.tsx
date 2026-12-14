@@ -34,7 +34,7 @@ function award(overrides: Partial<PrizeAwardView> = {}): PrizeAwardView {
     rejection_reason: null,
     failure_reason: null,
     chip_receipt_url: null,
-    entered_at: "2026-11-15T10:00:00Z",
+    created_at: "2026-11-15T10:00:00Z",
     reviewed_at: null,
     withdrawn_at: null,
     forfeited_at: null,

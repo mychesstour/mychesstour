@@ -49,7 +49,7 @@ interface PayoutHistoryRow {
   rejection_reason: string | null;
   failure_reason: string | null;
   chip_receipt_url: string | null;
-  requested_at: string;
+  created_at: string;
   processed_at: string | null;
   organization_id: string;
   recipient_organization_id: string;
@@ -79,10 +79,10 @@ async function handleGet(
     supabaseAdmin
       .from("payouts")
       .select(
-        "id, tournament_id, kind, amount_cents, settled_amount_cents, status, approval, reason, rejection_reason, failure_reason, chip_receipt_url, requested_at, processed_at, organization_id, recipient_organization_id",
+        "id, tournament_id, kind, amount_cents, settled_amount_cents, status, approval, reason, rejection_reason, failure_reason, chip_receipt_url, created_at, processed_at, organization_id, recipient_organization_id",
       )
       .or(`organization_id.eq.${orgId},recipient_organization_id.eq.${orgId}`)
-      .order("requested_at", { ascending: false }),
+      .order("created_at", { ascending: false }),
     hasOrgPermission(orgId, "payout.request"),
   ]);
 
@@ -138,7 +138,7 @@ async function handleGet(
     failure_reason:
       p.status === "failed" ? describePayoutFailure(p.failure_reason) : null,
     receipt_url: p.chip_receipt_url,
-    requested_at: p.requested_at,
+    created_at: p.created_at,
     processed_at: p.processed_at,
     is_beneficiary: p.organization_id !== orgId,
   }));

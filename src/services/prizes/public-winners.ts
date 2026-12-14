@@ -30,7 +30,7 @@ export async function loadPublicWinners(
     supabaseAdmin
       .from("prize_awards")
       .select(
-        "category, place, user_id, entered_at, winner:users!user_id(first_name, last_name)",
+        "category, place, user_id, entered_at:created_at, winner:users!user_id(first_name, last_name)",
       )
       .eq("tournament_id", tournamentId)
       .eq("approval", "approved")

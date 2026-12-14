@@ -22,7 +22,7 @@ export interface PrizeAwardView {
   rejection_reason: string | null;
   failure_reason: string | null;
   chip_receipt_url: string | null;
-  entered_at: string;
+  created_at: string;
   reviewed_at: string | null;
   withdrawn_at: string | null;
   forfeited_at: string | null;
@@ -49,7 +49,7 @@ interface AwardRow extends Omit<
 
 const COLUMNS = `id, tournament_id, user_id, category, place, amount_cents, settled_amount_cents,
   approval, status, rejection_reason, failure_reason, chip_receipt_url,
-  entered_at, reviewed_at, withdrawn_at, forfeited_at, processed_at, payee_user_id,
+  created_at, reviewed_at, withdrawn_at, forfeited_at, processed_at, payee_user_id,
   payee_reason,
   tournament:tournaments(name, organization:organizations!organization_id(name)),
   winner:users!user_id(first_name, last_name)`;
@@ -153,7 +153,7 @@ export async function listTournamentAwards(tournamentId: string): Promise<Awards
     .from("prize_awards")
     .select(COLUMNS)
     .eq("tournament_id", tournamentId)
-    .order("entered_at", { ascending: false });
+    .order("created_at", { ascending: false });
   if (error) return { ok: false, error: { code: error.code, message: error.message } };
   return toViews((data ?? []));
 }
@@ -165,7 +165,7 @@ export async function listAdminAwards(): Promise<AwardsResult> {
       .select(COLUMNS)
       .neq("approval", "rejected")
       .is("processed_at", null)
-      .order("entered_at", { ascending: true }),
+      .order("created_at", { ascending: true }),
     supabaseAdmin
       .from("prize_awards")
       .select(COLUMNS)

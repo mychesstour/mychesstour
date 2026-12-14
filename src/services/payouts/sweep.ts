@@ -166,7 +166,7 @@ export async function retryPendingPayouts(): Promise<PassStats> {
     .eq("status", "pending")
     .eq("approval", "approved")
     .is("processed_at", null)
-    .order("requested_at", { ascending: true });
+    .order("created_at", { ascending: true });
   if (error) {
     throw new PayoutPassError("failed to load pending payouts", error);
   }
