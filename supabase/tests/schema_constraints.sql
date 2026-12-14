@@ -14,6 +14,8 @@
 --   C6  a draft saves with no dates, venue or capacity and can't publish that
 --       way; the deadline and publish time are checked at the venue's midnight
 --       (#988)
+--   C7  the remaining two-way, x_by => x_at, value and jsonb-type CHECKs, and
+--       national_rating is a smallint (#992)
 --
 -- HOW TO RUN: paste into the Supabase SQL editor (service role) AFTER applying
 -- the current migrations. Runs inside a transaction that ROLLBACKs and keeps
@@ -54,6 +56,7 @@ DECLARE
   v_pay    uuid;
   v_payout uuid;
   v_award  uuid;
+  v_org2   uuid;
   v_res    jsonb;
 BEGIN
   INSERT INTO users (email, first_name, last_name) VALUES ('sc-owner@test.local', 'O', 'T') RETURNING id INTO v_user;
@@ -101,7 +104,7 @@ BEGIN
   PERFORM pg_temp.expect_check('C1 OKU document', 'chk_oku_document_path',
     format('UPDATE player_profiles SET oku_status = ''pending'' WHERE user_id = %L', v_player));
   PERFORM pg_temp.expect_check('C1 OKU review', 'chk_oku_reviewed_at',
-    format('UPDATE player_profiles SET oku_status = ''verified'', oku_document_path = ''users/x/oku/a.pdf'' WHERE user_id = %L', v_player));
+    format('UPDATE player_profiles SET oku_status = ''verified'', oku_document_path = ''users/%s/oku/a.pdf'' WHERE user_id = %L', v_player, v_player));
 
   v_res := create_registration_with_payment(v_player, v_t, 'standard', 4000);
   v_reg := (v_res ->> 'registration_id')::uuid;
@@ -217,6 +220,79 @@ BEGIN
   PERFORM pg_temp.expect_check('C6 published after the venue''s midnight', 'chk_published_at',
     format('UPDATE tournaments SET published_at = (start_date::timestamp + interval ''1 hour'') AT TIME ZONE ''Asia/Kuala_Lumpur'' WHERE id = %L', v_t));
   RAISE NOTICE 'C6 PASS — a draft keeps unset fields NULL, can''t publish without them, and dates are checked at the venue';
+
+  -- ===== C7 ===============================================================
+  PERFORM pg_temp.expect_check('C7 registration confirmed_at', 'chk_registration_confirmed_shape',
+    format('UPDATE registrations SET confirmed_at = now() WHERE id = %L', v_reg));
+  PERFORM pg_temp.expect_check('C7 registration cancellation reason', 'chk_registration_cancellation_reason',
+    format('UPDATE registrations SET cancellation_reason = ''payment_expired'' WHERE id = %L', v_reg));
+  PERFORM pg_temp.expect_check('C7 payment fee tier', 'chk_payment_fee_tier',
+    format('UPDATE payments SET fee_tier = NULL WHERE id = %L', v_pay));
+  PERFORM pg_temp.expect_check('C7 refund without registration', 'chk_payment_registration_link',
+    format('INSERT INTO payments (type, tournament_id, organization_id, gross_amount_cents, platform_fee_cents, net_amount_cents) VALUES (''refund'', %L, %L, 100, 0, 100)', v_t, v_org));
+
+  PERFORM pg_temp.expect_check('C7 payout superseded while pending', 'chk_payout_superseded_failed',
+    format('UPDATE payouts SET superseded_by = id WHERE id = %L', v_payout));
+  PERFORM pg_temp.expect_check('C7 automatic payout with a reason', 'chk_payout_reason',
+    format('UPDATE payouts SET reason = ''r'' WHERE id = %L', v_payout));
+  PERFORM pg_temp.expect_check('C7 payout settled while pending', 'chk_payout_settled_amount',
+    format('UPDATE payouts SET settled_amount_cents = 1000 WHERE id = %L', v_payout));
+  PERFORM pg_temp.expect_check('C7 payout reviewer without time', 'chk_payout_reviewed_by',
+    format('UPDATE payouts SET reviewed_by = %L WHERE id = %L', v_user, v_payout));
+  PERFORM pg_temp.expect_check('C7 award settled while unpaid', 'chk_prize_award_settled_amount',
+    format('UPDATE prize_awards SET settled_amount_cents = 1000 WHERE id = %L', v_award));
+  PERFORM pg_temp.expect_check('C7 award payee without reason', 'chk_prize_award_payee_reason',
+    format('UPDATE prize_awards SET payee_user_id = %L WHERE id = %L', v_player, v_award));
+  PERFORM pg_temp.expect_check('C7 award reviewer without time', 'chk_prize_award_reviewed_by',
+    format('UPDATE prize_awards SET reviewed_by = %L WHERE id = %L', v_user, v_award));
+
+  PERFORM pg_temp.expect_check('C7 bug report filed with an error', 'chk_bug_report_filing_error',
+    'INSERT INTO bug_reports (description, github_issue_number, filed_at, filing_error) VALUES (''x'', 1, now(), ''e'')');
+  PERFORM pg_temp.expect_check('C7 invitation expiring at send', 'chk_invitation_expires_after_sent',
+    format('INSERT INTO organization_invitations (organization_id, email, role_id, token_hash, expires_at) VALUES (%L, ''sc-x@test.local'', (SELECT id FROM roles WHERE scope = ''organization'' LIMIT 1), repeat(''e'', 64), now())', v_org));
+  PERFORM pg_temp.expect_check('C7 blank cancellation reason', 'chk_cancellation_reason',
+    format('INSERT INTO tournament_cancellation_requests (tournament_id, requested_by, reason) VALUES (%L, %L, ''  '')', v_t, v_user));
+  PERFORM pg_temp.expect_check('C7 blank funder name', 'chk_prize_funding_funder_name',
+    format('INSERT INTO prize_fundings (tournament_id, funder_name, funder_email, amount_cents) VALUES (%L, ''  '', ''a@test.local'', 100)', v_t));
+
+  UPDATE users SET email = 'SC-Owner@Test.Local' WHERE id = v_user;
+  IF (SELECT email FROM users WHERE id = v_user) <> 'sc-owner@test.local' THEN
+    RAISE EXCEPTION 'C7 FAIL: an email was stored with capitals';
+  END IF;
+  ALTER TABLE users DISABLE TRIGGER set_email_canonical;
+  PERFORM pg_temp.expect_check('C7 email with capitals', 'chk_users_email_lower',
+    format('UPDATE users SET email = ''SC-Owner@test.local'', email_canonical = ''sc-owner@test.local'' WHERE id = %L', v_user));
+  ALTER TABLE users ENABLE TRIGGER set_email_canonical;
+  PERFORM pg_temp.expect_check('C7 OKU document in another folder', 'chk_oku_document_path_own_folder',
+    format('UPDATE player_profiles SET oku_status = ''pending'', oku_document_path = ''users/%s/oku/a.pdf'' WHERE user_id = %L', v_user, v_player));
+  PERFORM pg_temp.expect_check('C7 OKU reviewer without time', 'chk_oku_reviewed_by',
+    format('UPDATE player_profiles SET oku_reviewed_by = %L WHERE user_id = %L', v_user, v_player));
+  PERFORM pg_temp.expect_check('C7 zero rating', 'chk_player_ratings_positive',
+    format('UPDATE player_profiles SET national_rating = 0 WHERE user_id = %L', v_player));
+  PERFORM pg_temp.expect_check('C7 zero FIDE ID', 'chk_player_ids_positive',
+    format('UPDATE player_profiles SET fide_id = 0 WHERE user_id = %L', v_player));
+  IF (SELECT atttypid::regtype::text FROM pg_attribute
+       WHERE attrelid = 'player_profiles'::regclass AND attname = 'national_rating') <> 'smallint' THEN
+    RAISE EXCEPTION 'C7 FAIL: national_rating is not a smallint';
+  END IF;
+
+  INSERT INTO organizations (name, entity_type) VALUES ('SC PENDING ORG', 'individual') RETURNING id INTO v_org2;
+  PERFORM pg_temp.expect_check('C7 org reviewer without time', 'chk_organization_reviewed_by',
+    format('UPDATE organizations SET reviewed_by = %L WHERE id = %L', v_user, v_org2));
+  PERFORM pg_temp.expect_check('C7 agreement acceptor without time', 'chk_organization_agreement_accepted_by',
+    format('UPDATE organizations SET agreement_accepted_by = %L WHERE id = %L', v_user, v_org2));
+  PERFORM pg_temp.expect_check('C7 links object', 'chk_organization_links_array',
+    format('UPDATE organizations SET links = ''{}'' WHERE id = %L', v_org2));
+
+  PERFORM pg_temp.expect_check('C7 publisher on a draft', 'chk_tournament_published_by',
+    format('UPDATE tournaments SET published_by = %L WHERE id = %L', v_user, v_draft));
+  PERFORM pg_temp.expect_check('C7 restrictions object', 'chk_tournament_restrictions_array',
+    format('UPDATE tournaments SET restrictions = ''{}'' WHERE id = %L', v_draft));
+  PERFORM pg_temp.expect_check('C7 entry fees array', 'chk_tournament_entry_fees_object',
+    format('UPDATE tournaments SET entry_fees = ''[]'' WHERE id = %L', v_draft));
+  PERFORM pg_temp.expect_check('C7 prizes array', 'chk_tournament_prizes_object',
+    format('UPDATE tournaments SET prizes = ''[]'' WHERE id = %L', v_draft));
+  RAISE NOTICE 'C7 PASS — the remaining shape, reviewer, value and jsonb-type CHECKs refuse what they rule out';
 
   RAISE NOTICE 'ALL SCENARIOS PASSED';
 END $$;

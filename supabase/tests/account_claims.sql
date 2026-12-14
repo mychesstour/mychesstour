@@ -211,7 +211,8 @@ BEGIN
   PERFORM pg_temp.expect_claim_refused('unknown link', 'ada.player@test.local', repeat('e', 64), 'CLAIM_INVALID');
   PERFORM pg_temp.expect_claim_refused('different mailbox', 'someone.else@test.local', v_hash2, 'CLAIM_EMAIL_MISMATCH');
 
-  UPDATE account_claims SET expires_at = now() - interval '1 minute' WHERE token_hash = v_hash2;
+  UPDATE account_claims SET created_at = now() - interval '8 days',
+    expires_at = now() - interval '1 minute' WHERE token_hash = v_hash2;
   PERFORM pg_temp.expect_claim_refused('expired link', 'ada.player@test.local', v_hash2, 'CLAIM_INVALID');
   UPDATE account_claims SET expires_at = now() + interval '72 hours' WHERE token_hash = v_hash2;
 
@@ -238,7 +239,7 @@ BEGIN
     FROM users u JOIN player_profiles p ON p.user_id = u.id
     WHERE u.id = v_adult;
   IF v_row.auth_user_id IS DISTINCT FROM v_auth OR v_row.account_type <> 'self'
-     OR v_row.email <> 'Ada.Player@test.local' OR v_row.contact_email IS NOT NULL
+     OR v_row.email <> 'ada.player@test.local' OR v_row.contact_email IS NOT NULL
      OR v_row.first_name <> 'Ada' OR v_row.terms_version <> '2026-11-24'
      OR v_row.terms_accepted_at IS NULL OR v_row.verified_at IS NULL
      OR v_row.date_of_birth <> v_adult_dob

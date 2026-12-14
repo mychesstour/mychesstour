@@ -1136,10 +1136,10 @@ BEGIN
   INSERT INTO payments (
     type, tournament_id, registration_id, user_id, organization_id,
     gross_amount_cents, platform_fee_cents, net_amount_cents,
-    status, paid_at, checkout_attempt_id
+    status, paid_at, checkout_attempt_id, fee_tier
   ) VALUES (
     'registration', v_t, v_reg, v_player, p_org, 10000, 800, 9200,
-    'paid', now(), pg_temp.new_attempt(v_t, v_player, 10000)
+    'paid', now(), pg_temp.new_attempt(v_t, v_player, 10000), 'standard'
   ) RETURNING id INTO v_pay;
   UPDATE registrations SET current_payment_id = v_pay WHERE id = v_reg;
   RETURN v_t;

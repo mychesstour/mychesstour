@@ -37,9 +37,9 @@ BEGIN
   INSERT INTO payments (
     type, tournament_id, registration_id, user_id, organization_id,
     gross_amount_cents, platform_fee_cents, net_amount_cents,
-    status, paid_at, checkout_attempt_id
+    status, paid_at, checkout_attempt_id, fee_tier
   ) VALUES (
-    'registration', p_t, v_reg, v_player, p_org, 10000, 800, 9200, 'paid', now(), v_attempt
+    'registration', p_t, v_reg, v_player, p_org, 10000, 800, 9200, 'paid', now(), v_attempt, 'standard'
   ) RETURNING id INTO v_pay;
   UPDATE registrations SET current_payment_id = v_pay WHERE id = v_reg;
   RETURN v_reg;

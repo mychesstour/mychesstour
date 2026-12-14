@@ -100,7 +100,8 @@ BEGIN
   RAISE NOTICE 'C4 PASS — a hold older than 10 minutes does not count';
 
   -- ===== C5: cancelled and failed registrations don't count =================
-  UPDATE registrations SET status = 'cancelled_payment', cancelled_at = now() WHERE id = v_regs[2];
+  UPDATE registrations SET status = 'cancelled_payment', cancelled_at = now(),
+    cancellation_reason = 'payment_expired' WHERE id = v_regs[2];
   UPDATE registrations SET status = 'failed_payment'    WHERE id = v_regs[3];
   UPDATE tournaments SET max_participants = 2 WHERE id = v_t;
   IF count_taken_seats(v_t) <> 2 THEN

@@ -10,9 +10,9 @@
 --   E4  signing up through auth.users with a variant fails in handle_new_user,
 --       and leaves no auth row
 --   E5  a soft-deleted account's mailbox can be used again
---   E6  a grandfathered row (email_canonical NULL) can still be updated, and
---       changing its email recomputes the canonical address, so it can't move
---       onto a taken mailbox
+--   E6  an account with an email always has a canonical address (#992);
+--       changing its email recomputes it, so it can't move onto a taken
+--       mailbox; the email is stored lower-cased
 --   E7  email_registered() answers for variants, ignores deleted accounts, and
 --       is executable by service_role only
 --
@@ -84,7 +84,7 @@ BEGIN
   v_raised := false;
   BEGIN
     INSERT INTO users (auth_user_id, email, first_name, last_name)
-      VALUES (gen_random_uuid(), 'MailBox.One@googlemail.com', 'Mail', 'Box');
+      VALUES (gen_random_uuid(), 'mail.box.one@googlemail.com', 'Mail', 'Box');
   EXCEPTION WHEN unique_violation THEN
     v_raised := true;
   END;
@@ -121,11 +121,15 @@ BEGIN
   INSERT INTO users (auth_user_id, email, first_name, last_name)
     VALUES (gen_random_uuid(), 'grandfathered@club.my', 'Grand', 'Father')
     RETURNING id INTO v_a;
-  UPDATE users SET email_canonical = NULL WHERE id = v_a;
 
-  UPDATE users SET first_name = 'Grandpa' WHERE id = v_a;
-  IF (SELECT email_canonical FROM users WHERE id = v_a) IS NOT NULL THEN
-    RAISE EXCEPTION 'E6 FAILED: an unrelated update recomputed a grandfathered row';
+  v_raised := false;
+  BEGIN
+    UPDATE users SET email_canonical = NULL WHERE id = v_a;
+  EXCEPTION WHEN check_violation THEN
+    v_raised := SQLERRM LIKE '%chk_users_email_canonical%';
+  END;
+  IF NOT v_raised THEN
+    RAISE EXCEPTION 'E6 FAILED: an account with an email was left without a canonical address';
   END IF;
 
   v_raised := false;
@@ -135,10 +139,13 @@ BEGIN
     v_raised := true;
   END;
   IF NOT v_raised THEN
-    RAISE EXCEPTION 'E6 FAILED: a grandfathered row moved onto a taken mailbox';
+    RAISE EXCEPTION 'E6 FAILED: an account moved onto a taken mailbox';
   END IF;
 
-  UPDATE users SET email = 'Grand.Father+x@club.my' WHERE id = v_a;
+  UPDATE users SET email = 'Grand.Father+x@Club.MY' WHERE id = v_a;
+  IF (SELECT email FROM users WHERE id = v_a) <> 'grand.father+x@club.my' THEN
+    RAISE EXCEPTION 'E6 FAILED: an email was stored with capitals';
+  END IF;
   IF (SELECT email_canonical FROM users WHERE id = v_a) <> 'grand.father@club.my' THEN
     RAISE EXCEPTION 'E6 FAILED: changing the email did not recompute the canonical address';
   END IF;

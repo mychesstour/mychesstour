@@ -3,6 +3,12 @@
 - Status: Accepted
 - Date: 2026-11-23
 - Issue: #286
+- Update (2026-12-14): since #992 `email_canonical` is set exactly when
+  `email` is (`chk_users_email_canonical`), so a grandfathered `NULL` row can't
+  exist any more; there were none to keep. "The address as typed is kept" now
+  holds except for case: `set_users_email_canonical` lower-cases `email`
+  before deriving the canonical form, and `chk_users_email_lower` backs it.
+  `+tags` and dots are still kept as entered.
 
 ## Context
 

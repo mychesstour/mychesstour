@@ -141,9 +141,10 @@ BEGIN
   PERFORM settle_registration_payment(v_pay, true, v_gross);
 
   -- Fully refund one registration (reverses gross/fee/net) ...
-  INSERT INTO payments (type, tournament_id, organization_id, user_id,
+  INSERT INTO payments (type, tournament_id, organization_id, user_id, registration_id,
     gross_amount_cents, platform_fee_cents, net_amount_cents, status, paid_at)
-  VALUES ('refund', v_t3, v_org, v_user_e, 10000, 800, 9200, 'paid', now());
+  VALUES ('refund', v_t3, v_org, v_user_e, (v_res->>'registration_id')::uuid,
+    10000, 800, 9200, 'paid', now());
   -- ... a sponsor pays RM20 into the prize pool ...
   INSERT INTO payments (type, tournament_id, organization_id,
     gross_amount_cents, platform_fee_cents, net_amount_cents, status, paid_at)

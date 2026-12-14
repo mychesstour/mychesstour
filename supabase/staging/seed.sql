@@ -618,14 +618,15 @@ BEGIN
 
   INSERT INTO public.helper_invitations (
     player_user_id, email, relationship, token_hash, status,
-    created_at, expires_at, responded_at, responded_by, guardianship_id
+    created_at, last_sent_at, expires_at, responded_at, responded_by, guardianship_id
   ) VALUES (
     player_user_ids[3],
     (SELECT email FROM users WHERE id = player_user_ids[2]),
     'carer',
     encode(sha256(convert_to(gen_random_uuid()::text, 'UTF8')), 'hex'),
     'accepted',
-    now() - interval '10 days', now() - interval '10 days' + interval '72 hours',
+    now() - interval '10 days', now() - interval '10 days',
+    now() - interval '10 days' + interval '72 hours',
     now() - interval '9 days', player_user_ids[2], v_guardianship_id
   );
 

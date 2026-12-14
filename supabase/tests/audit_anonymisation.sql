@@ -108,9 +108,9 @@ BEGIN
   INSERT INTO registrations (user_id, tournament_id, fee_tier)
     VALUES (v_a, v_tour, 'standard') RETURNING id INTO v_reg;
   INSERT INTO payments (type, tournament_id, registration_id, user_id, organization_id,
-                        gross_amount_cents, net_amount_cents, checkout_attempt_id)
+                        gross_amount_cents, net_amount_cents, checkout_attempt_id, fee_tier)
     VALUES ('registration', v_tour, v_reg, v_a, v_org, 10000, 10000,
-            pg_temp.new_attempt(v_tour, v_a, 10000));
+            pg_temp.new_attempt(v_tour, v_a, 10000), 'standard');
 
   PERFORM set_config('request.jwt.claims', json_build_object('sub', v_auth_b)::text, true);
   UPDATE player_profiles SET nationality = 'MY' WHERE user_id = v_b;
