@@ -21,13 +21,13 @@ CREATE UNIQUE INDEX player_profiles_mcf_id_key
   WHERE mcf_id IS NOT NULL;
 
 -- Guardianships
-CREATE INDEX idx_guardianships_dependent ON guardianships (dependent_user_id);
+CREATE INDEX idx_guardianships_dependent ON guardianships (dependent_player_id);
 -- A player has at most one active helper (#867): an active guardianship over
--- their own account with authorisation_method 'player_invite'. Guardianships
+-- them with authorisation_method 'player_invite'. Guardianships
 -- established another way don't count. accept_helper_invitation checks first
 -- (PLAYER_HAS_HELPER); this catches anything that gets past it.
 CREATE UNIQUE INDEX uq_guardianships_one_active_helper
-  ON guardianships (dependent_user_id)
+  ON guardianships (dependent_player_id)
   WHERE status = 'active' AND authorisation_method = 'player_invite';
 
 -- Helper invitations: one pending invitation per player and address; the
@@ -40,7 +40,7 @@ CREATE INDEX idx_helper_invitations_player
 
 -- Account claims: at most one pending handover per dependent.
 CREATE UNIQUE INDEX uq_account_claims_one_pending
-  ON account_claims (dependent_user_id)
+  ON account_claims (dependent_player_id)
   WHERE status = 'pending';
 CREATE INDEX idx_account_claims_guardian ON account_claims (guardian_user_id);
 
@@ -74,7 +74,7 @@ CREATE INDEX idx_bank_accounts_chip_id ON organization_bank_accounts (chip_bank_
 -- junior players' prizes routinely go to a parent's account, so siblings can
 -- legitimately share one.
 CREATE UNIQUE INDEX uniq_active_bank_account_per_player
-  ON player_bank_accounts (user_id) WHERE is_active;
+  ON player_bank_accounts (player_id) WHERE is_active;
 CREATE INDEX idx_player_bank_accounts_chip_id ON player_bank_accounts (chip_bank_account_id)
   WHERE chip_bank_account_id IS NOT NULL;
 
@@ -82,7 +82,7 @@ CREATE INDEX idx_player_bank_accounts_chip_id ON player_bank_accounts (chip_bank
 -- newest row, read by has_sensitive_data_consent on every bank-detail save and
 -- OKU upload.
 CREATE INDEX idx_sensitive_data_consents_latest
-  ON sensitive_data_consents (user_id, category, id DESC);
+  ON sensitive_data_consents (player_id, category, id DESC);
 
 -- Organization documents (fetched as a set per application/organization)
 CREATE INDEX idx_org_documents_org ON organization_documents (organization_id);
@@ -95,6 +95,11 @@ CREATE INDEX idx_org_memberships_user ON organization_memberships (user_id);
 -- members page lists an organization's pending ones.
 CREATE UNIQUE INDEX uq_org_invitations_pending
   ON organization_invitations (organization_id, email)
+  WHERE status = 'pending';
+-- "My invitations" (pending_organization_invitations_for_user, 003) finds the
+-- pending ones sent to any address that reaches the user's mailbox (#961).
+CREATE INDEX idx_organization_invitations_pending_canonical
+  ON organization_invitations (canonical_email(email))
   WHERE status = 'pending';
 
 -- Tournaments
@@ -113,7 +118,7 @@ CREATE INDEX idx_tournaments_beneficiary ON tournaments (beneficiary_organizatio
 CREATE UNIQUE INDEX tournaments_slug_key ON tournaments (slug);
 
 -- Registrations
-CREATE INDEX idx_registrations_user ON registrations (user_id);
+CREATE INDEX idx_registrations_player ON registrations (player_id);
 CREATE INDEX idx_registrations_tournament_status ON registrations (tournament_id, status);
 
 -- Tournament cancellation requests
@@ -192,13 +197,15 @@ CREATE UNIQUE INDEX uniq_payouts_chip_send_instruction
 --
 -- Only a request that is awaiting review, in flight or paid holds its slot. A
 -- rejected one never moved money, and a failed one moved none either, so both
--- fall out and the next request reuses the seq. This is deliberately NOT keyed on
--- superseded_by: the failed row can only be linked to its retry after the retry
--- is inserted, and the insert would already have collided with it (a partial
--- unique index cannot be deferred).
+-- fall out and the next request reuses the seq. A failed row falls out on its
+-- status, not on superseded_by: it can only be linked to its retry after the
+-- retry is inserted, and the insert would already have collided with it (a
+-- partial unique index cannot be deferred). A superseded payout that CHIP later
+-- reports paid (#1004) shares its request_seq with the retry, which holds the
+-- slot, so superseded rows fall out too.
 CREATE UNIQUE INDEX uniq_early_payout_seq_per_tournament
   ON payouts (tournament_id, request_seq)
-  WHERE kind = 'early' AND approval <> 'rejected' AND status <> 'failed';
+  WHERE kind = 'early' AND approval <> 'rejected' AND status <> 'failed' AND superseded_by IS NULL;
 
 CREATE UNIQUE INDEX uniq_live_early_payout_per_tournament
   ON payouts (tournament_id)
@@ -247,18 +254,18 @@ CREATE UNIQUE INDEX uniq_prize_awards_chip_send_instruction
 -- declared amount. Rejected and failed awards fall out, so the winner can be
 -- entered again.
 CREATE UNIQUE INDEX uniq_live_prize_award
-  ON prize_awards (tournament_id, category, COALESCE(place, ''), user_id)
+  ON prize_awards (tournament_id, category, COALESCE(place, ''), player_id)
   WHERE approval <> 'rejected' AND status <> 'failed';
 CREATE INDEX idx_prize_awards_tournament     ON prize_awards (tournament_id, created_at);
-CREATE INDEX idx_prize_awards_user           ON prize_awards (user_id);
+CREATE INDEX idx_prize_awards_player         ON prize_awards (player_id);
 CREATE INDEX idx_prize_awards_pending_review ON prize_awards (created_at) WHERE approval = 'pending';
 CREATE INDEX idx_prize_awards_in_flight      ON prize_awards (status, updated_at) WHERE status = 'processing';
 
 -- Tournament winners (#831). A tie puts DIFFERENT players on one prize, which
 -- this allows.
 CREATE UNIQUE INDEX uniq_tournament_winner
-  ON tournament_winners (tournament_id, category, COALESCE(place, ''), user_id);
-CREATE INDEX idx_tournament_winners_user ON tournament_winners (user_id);
+  ON tournament_winners (tournament_id, category, COALESCE(place, ''), player_id);
+CREATE INDEX idx_tournament_winners_player ON tournament_winners (player_id);
 
 -- Bug reports
 CREATE INDEX idx_bug_reports_user ON bug_reports (user_id) WHERE user_id IS NOT NULL;

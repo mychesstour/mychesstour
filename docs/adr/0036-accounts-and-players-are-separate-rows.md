@@ -19,7 +19,8 @@ route filtering by the auth id once passed every test (ADR 0015).
 ## Decision
 
 **`users` is an account; `player_profiles` is a person.** Schema in
-`supabase/migrations/20261221090000_players_vs_users.sql`.
+`supabase/migrations/001_tables.sql` (first shipped as a timestamped
+migration, folded into `001`–`007` with the rest of the #1000–#1005 stack).
 
 - `users.id` is the Supabase Auth id: a foreign key to `auth.users(id)`,
   `ON DELETE CASCADE`. `auth_user_id`, `account_type`, the names and

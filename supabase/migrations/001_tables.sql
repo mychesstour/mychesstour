@@ -37,41 +37,78 @@ CREATE TABLE role_permissions (
 );
 
 -- =============================================
+-- CANONICAL EMAIL
+-- =============================================
+-- The mailbox an address reaches (#286), so test@gmail.com, test+123@gmail.com
+-- and t.e.s.t@googlemail.com count as one:
+--   - lower-cased and trimmed
+--   - a "+tag" sub-address dropped, on every domain (Gmail, Outlook, iCloud,
+--     Fastmail, Proton and Google Workspace all deliver it to the base address)
+--   - for gmail.com / googlemail.com only: dots dropped, and googlemail.com
+--     read as gmail.com
+-- Defined here, ahead of the tables, because users.email_canonical is
+-- generated from it. It can't be dropped while that column uses it, and
+-- replacing its body doesn't recompute stored values: a change to the rule
+-- needs `UPDATE users SET email = email` afterwards.
+CREATE OR REPLACE FUNCTION canonical_email(p_email text)
+RETURNS text
+LANGUAGE plpgsql
+IMMUTABLE
+STRICT
+PARALLEL SAFE
+SET search_path = public
+AS $$
+DECLARE
+  v_email  text := lower(btrim(p_email));
+  v_at     int;
+  v_local  text;
+  v_domain text;
+BEGIN
+  IF strpos(v_email, '@') = 0 THEN
+    RETURN v_email;
+  END IF;
+
+  v_at     := length(v_email) - strpos(reverse(v_email), '@') + 1;
+  v_local  := left(v_email, v_at - 1);
+  v_domain := substr(v_email, v_at + 1);
+
+  IF strpos(v_local, '+') > 1 THEN
+    v_local := split_part(v_local, '+', 1);
+  END IF;
+
+  IF v_domain IN ('gmail.com', 'googlemail.com') THEN
+    v_local  := replace(v_local, '.', '');
+    v_domain := 'gmail.com';
+  END IF;
+
+  RETURN v_local || '@' || v_domain;
+END;
+$$;
+
+-- =============================================
 -- USERS
--- Core user table linked to Supabase Auth through auth_user_id (below); the
--- id is our own and does not match auth.users.id.
+-- An account registered on the platform (#1000). A person who plays is a
+-- player_profiles row (below); a dependent is a player with no account.
 -- The password itself is managed by Supabase Auth (auth.users.encrypted_password);
 -- we never store our own copy. verified_at is set once the email is confirmed.
 -- =============================================
--- auth_user_id is the ONLY link to Supabase Auth. Never compare auth.uid() to
--- users.id — resolve it through app_user_id() (003_functions_triggers.sql).
--- The indirection means users.id is stable for the life of the record: a player
--- row can exist before it has an auth account, and can later be adopted by one,
--- without rewriting the id across registrations/payments/refunds/audit_logs.
--- NULL = a record with no login: a managed dependent (account_type 'managed').
+-- id is the Supabase Auth id (auth.users.id; deleting the auth user deletes
+-- the row). app_user_id() (003) is the caller's auth.uid() when a users row
+-- exists, and NULL otherwise, so policies fail closed for a session with no
+-- account. A users id is never a player id: player_profiles.id is always its
+-- own random uuid.
 -- terms_version records WHICH Terms of Service the user agreed to, not merely
 -- that they ticked a box. The version is written by the signup route from
 -- src/lib/reference/legal.ts (TERMS_VERSION) via handle_new_user — never from the request
 -- body, since a client-supplied version is not evidence of anything. NULL on
--- rows created outside signup (seeds, admin-created players, dependents).
+-- rows created outside signup (seeds).
 --
--- account_type (#706): 'self' is an account its holder signs in to; 'managed'
--- is a dependent a guardian created (create_dependent), with no login of its
--- own. A managed account may have no email (a child often has none), and only a
--- managed account may leave it empty. When its holder claims it (#720) the same
--- UPDATE sets auth_user_id and flips it to 'self'.
---
--- email_canonical (#286): the mailbox email reaches (canonical_email(), 003),
--- kept by the set_email_canonical trigger and unique among active users
--- (idx_users_email_canonical_active, 002), so test+1@gmail.com and
--- t.e.s.t@gmail.com can't hold a second account. email is stored lower-cased
--- (the same trigger lower-cases it, #992); it's what mail is sent to and what
--- the user signs in with.
---
--- contact_email (#712): an optional address for an adult dependent, used for
--- notifications only. Not users.email on purpose: that is the sign-in identity
--- and unique per mailbox, so a guardian typing a dependent's address there
--- would stop that person from ever signing up with it.
+-- email_canonical (#286, #1001): the mailbox email reaches, GENERATED from
+-- canonical_email(email) (a write to it is refused, SQLSTATE 428C9) and unique
+-- among active users (idx_users_email_canonical_active, 002), so
+-- test+1@gmail.com and t.e.s.t@gmail.com can't hold a second account. email is
+-- stored lower-cased (the lower_email trigger, 003, #992); it's what mail is
+-- sent to and what the user signs in with.
 --
 -- locale (#899): the language the person reads the site in, so emails go out
 -- in it. Set from the page locale at sign-up (handle_new_user) and whenever a
@@ -80,15 +117,11 @@ CREATE TABLE role_permissions (
 --
 -- avatar_path (#963): the object path in the avatars bucket, never a full URL;
 -- responses build the URL. It must sit in the user's own folder.
-CREATE TYPE account_type AS ENUM ('self', 'managed');
 CREATE TYPE app_locale AS ENUM ('en', 'ms');
 
 CREATE TABLE users (
-  id                uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  auth_user_id      uuid UNIQUE,
-  email             varchar(255),  -- uniqueness enforced via partial index in 002_indexes.sql
-  first_name        varchar(255) NOT NULL,
-  last_name         varchar(255) NOT NULL,
+  id                uuid PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
+  email             varchar(255) NOT NULL,  -- unique per mailbox through email_canonical
   avatar_path       varchar(255),
   verified_at       timestamptz,
   terms_version     varchar(20),
@@ -96,27 +129,16 @@ CREATE TABLE users (
   created_at        timestamptz NOT NULL DEFAULT now(),
   updated_at        timestamptz NOT NULL DEFAULT now(),
   deleted_at        timestamptz,
-  email_canonical   varchar(255),
-  account_type      account_type NOT NULL DEFAULT 'self',
-  contact_email     varchar(255),
   locale            app_locale NOT NULL DEFAULT 'en',
+  email_canonical   varchar(255) GENERATED ALWAYS AS (canonical_email(email)) STORED,
   -- A version with no timestamp (or the reverse) is a half-written acceptance
   -- and proves nothing. Both or neither.
   CONSTRAINT chk_terms_shape
     CHECK ((terms_version IS NULL) = (terms_accepted_at IS NULL)),
-  CONSTRAINT chk_users_email_required
-    CHECK (email IS NOT NULL OR account_type = 'managed'),
-  CONSTRAINT chk_users_managed_has_no_login
-    CHECK (account_type = 'self' OR auth_user_id IS NULL),
-  CONSTRAINT chk_users_contact_email_managed_only
-    CHECK (contact_email IS NULL OR account_type = 'managed'),
   CONSTRAINT chk_users_avatar_path_own_folder
     CHECK (avatar_path IS NULL OR avatar_path ~ ('^users/' || id::text || '/[^/]+$')),
-  -- set_users_email_canonical (003) lower-cases email and derives
-  -- email_canonical from it on every write (#992); these back it if the
-  -- trigger is ever bypassed.
-  CONSTRAINT chk_users_email_canonical
-    CHECK ((email IS NULL) = (email_canonical IS NULL)),
+  -- lower_users_email (003) lower-cases email on every write (#992); this
+  -- backs it if the trigger is ever bypassed.
   CONSTRAINT chk_users_email_lower
     CHECK (email = lower(email))
 );
@@ -130,7 +152,17 @@ CREATE TABLE user_global_roles (
 
 -- =============================================
 -- PLAYER PROFILES
--- Chess-specific info. All chess IDs optional.
+-- The person who plays (#1000). id is its own uuid, always random, never a
+-- users id: a player who signs up gets a fresh one too, so code never mistakes
+-- a user id for a player id. user_id is the account the player signs in with
+-- (one player per account; deleting the account deletes the player), NULL for
+-- a dependent, who is reached through guardianships.
+-- Every column that names a person who plays points here: registrations,
+-- guardianships and account_claims (dependent_player_id), consents, bank
+-- accounts, prize awards and tournament winners. Columns that name who acted
+-- or paid (payer_user_id, every *_by, guardian_user_id, memberships, roles,
+-- audit_logs.changed_by, payments.user_id) point at users.
+-- Chess IDs are optional.
 -- =============================================
 CREATE TYPE gender AS ENUM ('male', 'female');
 CREATE TYPE chess_title AS ENUM ('GM', 'WGM', 'IM', 'WIM', 'FM', 'WFM', 'CM', 'WCM');
@@ -139,28 +171,33 @@ CREATE TYPE chess_title AS ENUM ('GM', 'WGM', 'IM', 'WIM', 'FM', 'WFM', 'CM', 'W
 CREATE TYPE oku_status AS ENUM ('none', 'pending', 'verified', 'rejected');
 
 CREATE TABLE player_profiles (
-  user_id               uuid PRIMARY KEY NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  id                    uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id               uuid UNIQUE REFERENCES users(id) ON DELETE CASCADE,
+  first_name            varchar(255) NOT NULL,
+  last_name             varchar(255) NOT NULL,
+  -- An address to reach a dependent who has no login (#712), for
+  -- notifications only. Never a sign-in identity: a player with an account is
+  -- reached at users.email, which is unique per mailbox, so a guardian typing
+  -- a dependent's address there would stop that person from ever signing up
+  -- with it.
+  contact_email         varchar(255),
   date_of_birth         date,
   gender                gender,
   -- ISO 3166-1 alpha-2, upper case (#954). Readers match it as a code, never
   -- by name; the app's country list (src/lib/reference/countries.ts) names it.
   nationality           char(2),
+  -- The player's claim to a federation id. Ratings and FIDE titles live in
+  -- fide_ratings / mcf_ratings (below), keyed by that id. The FIDE sync
+  -- (through Lichess, #767) runs when a fide_id is first saved and monthly;
+  -- fide_rating_synced_at records when it last ran, and the name-verification
+  -- columns whether the stored name matched the FIDE profile ("Last, First"):
+  -- fide_name_verified NULL = not yet checked. FIDE ratings and title count
+  -- only when it is true (ADR 0028).
   fide_id               integer,
-  -- The fide_*_rating columns and title are fetched from the FIDE ratings
-  -- (through Lichess, #767) when a fide_id is first saved, and refreshed
-  -- monthly. The *_synced_at / name-verification columns record when that last
-  -- ran and whether the stored name matched the FIDE profile ("Last, First");
-  -- fide_name_verified NULL = not yet checked. One column per rating (#956),
-  -- NULL when FIDE has none.
-  fide_standard_rating  smallint,
-  fide_rapid_rating     smallint,
-  fide_blitz_rating     smallint,
   fide_rating_synced_at timestamptz,
   fide_name_verified    boolean,
   fide_verified_name    text,
-  title                 chess_title,
   mcf_id                integer,
-  national_rating       smallint,
   -- No bank columns here: a player's prize destination lives in
   -- player_bank_accounts (below), which supersedes rather than updates so a
   -- CHIP Send verification can't go stale, and keeps the history a prize award
@@ -175,6 +212,12 @@ CREATE TABLE player_profiles (
   created_at            timestamptz NOT NULL DEFAULT now(),
   updated_at            timestamptz NOT NULL DEFAULT now(),
 
+  CONSTRAINT chk_player_name_not_blank
+    CHECK (btrim(first_name) <> '' AND btrim(last_name) <> ''),
+  CONSTRAINT chk_player_contact_email_dependent_only
+    CHECK (contact_email IS NULL OR user_id IS NULL),
+  CONSTRAINT chk_player_contact_email_lower
+    CHECK (contact_email = lower(contact_email)),
   CONSTRAINT chk_player_profiles_nationality_iso CHECK (nationality ~ '^[A-Z]{2}$'),
   -- Two-way status checks (#953): the reason exactly when rejected, a review
   -- time exactly when reviewed, and a card on file exactly when the status
@@ -188,17 +231,79 @@ CREATE TABLE player_profiles (
     CHECK ((oku_status <> 'none') = (oku_document_path IS NOT NULL)),
   CONSTRAINT chk_oku_reviewed_by
     CHECK (oku_reviewed_by IS NULL OR oku_reviewed_at IS NOT NULL),
-  -- The card sits in the user's own oku/ folder, as the OKU upload service
-  -- requires (#992).
+  -- The card sits in the player's own oku/ folder, as the OKU upload service
+  -- requires (#992, #1000).
   CONSTRAINT chk_oku_document_path_own_folder
     CHECK (oku_document_path IS NULL
-           OR oku_document_path ~ ('^users/' || user_id::text || '/oku/[^/]+$')),
-  CONSTRAINT chk_player_ratings_positive
-    CHECK (fide_standard_rating > 0 AND fide_rapid_rating > 0
-           AND fide_blitz_rating > 0 AND national_rating > 0),
+           OR oku_document_path ~ ('^players/' || id::text || '/oku/[^/]+$')),
   CONSTRAINT chk_player_ids_positive
     CHECK (fide_id > 0 AND mcf_id > 0)
 );
+
+-- =============================================
+-- FIDE AND MCF RATINGS (#1005)
+-- Monthly history keyed by the federation's own player id:
+--   fide_ratings (fide_id, month): standard_rating, rapid_rating,
+--     blitz_rating (NULL when FIDE has none) and title.
+--   mcf_ratings (mcf_id, month): rating, MCF's single national rating.
+-- No foreign key to player_profiles: a rating belongs to the federation's
+-- player, and a row can outlive a profile's claim to the id. Neither table is
+-- audited (public data, rewritten monthly). Anyone may read them; only the
+-- service role writes.
+--
+-- Month: the FIDE source (Lichess, #767) returns current ratings with no
+-- rating-list period, so month is the first day of the Malaysia month the sync
+-- ran in. Two syncs in one month overwrite one row; the next month adds a row.
+-- The MCF import is #1007.
+--
+-- Readers: current_fide_ratings / current_mcf_ratings (views, below) and
+-- current_fide_rating(player_profiles) / current_mcf_rating(player_profiles)
+-- (003), the latest month per id. Neither gates on the name check: the app
+-- applies fide_name_verified in one place (src/lib/fide/rating.ts). The sync
+-- stores every month whatever the name check says, so a name fixed later
+-- shows that month's ratings.
+-- =============================================
+CREATE TABLE fide_ratings (
+  fide_id         integer     NOT NULL,
+  month           date        NOT NULL,
+  standard_rating smallint,
+  rapid_rating    smallint,
+  blitz_rating    smallint,
+  title           chess_title,
+  created_at      timestamptz NOT NULL DEFAULT now(),
+  updated_at      timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (fide_id, month),
+  CONSTRAINT chk_fide_ratings_fide_id_positive CHECK (fide_id > 0),
+  CONSTRAINT chk_fide_ratings_month_first_day
+    CHECK (month = date_trunc('month', month::timestamp)::date),
+  CONSTRAINT chk_fide_ratings_positive
+    CHECK (standard_rating > 0 AND rapid_rating > 0 AND blitz_rating > 0)
+);
+
+CREATE TABLE mcf_ratings (
+  mcf_id     integer     NOT NULL,
+  month      date        NOT NULL,
+  rating     smallint,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (mcf_id, month),
+  CONSTRAINT chk_mcf_ratings_mcf_id_positive CHECK (mcf_id > 0),
+  CONSTRAINT chk_mcf_ratings_month_first_day
+    CHECK (month = date_trunc('month', month::timestamp)::date),
+  CONSTRAINT chk_mcf_ratings_positive CHECK (rating > 0)
+);
+
+-- The latest month per id. security_invoker, so the caller's access to the
+-- table applies.
+CREATE VIEW current_fide_ratings WITH (security_invoker = true) AS
+  SELECT DISTINCT ON (fide_id) *
+  FROM fide_ratings
+  ORDER BY fide_id, month DESC;
+
+CREATE VIEW current_mcf_ratings WITH (security_invoker = true) AS
+  SELECT DISTINCT ON (mcf_id) *
+  FROM mcf_ratings
+  ORDER BY mcf_id, month DESC;
 
 -- =============================================
 -- GUARDIANSHIPS (#705)
@@ -223,7 +328,7 @@ CREATE TABLE player_profiles (
 -- 'claimed' (#720): the dependent took their record over, which ends the
 -- guardian's access.
 --
--- Both user references are ON DELETE RESTRICT: a dependent with payment
+-- Both references are ON DELETE RESTRICT: a dependent with payment
 -- history must never disappear by cascade, and neither may the person who
 -- acted for them. A guardian holds at most 10 active guardianships
 -- (enforce_guardianship_limit, 003). Audited, and kept out of
@@ -238,7 +343,7 @@ CREATE TYPE guardianship_authorisation_method AS ENUM ('player_invite', 'guardia
 CREATE TABLE guardianships (
   id                    uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   guardian_user_id      uuid NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
-  dependent_user_id     uuid NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+  dependent_player_id   uuid NOT NULL REFERENCES player_profiles(id) ON DELETE RESTRICT,
   relationship          guardianship_relationship NOT NULL,
   basis                 guardianship_basis NOT NULL,
   status                guardianship_status NOT NULL DEFAULT 'active',
@@ -248,9 +353,7 @@ CREATE TABLE guardianships (
   created_at            timestamptz NOT NULL DEFAULT now(),
   revoked_at            timestamptz,
 
-  CONSTRAINT uq_guardianship_pair UNIQUE (guardian_user_id, dependent_user_id),
-  CONSTRAINT chk_guardianship_not_self
-    CHECK (guardian_user_id <> dependent_user_id),
+  CONSTRAINT uq_guardianship_pair UNIQUE (guardian_user_id, dependent_player_id),
   -- Only a parent or legal guardian accepts the Terms for a child.
   CONSTRAINT chk_guardianship_minor_relationship
     CHECK (basis <> 'minor' OR relationship IN ('parent', 'legal_guardian')),
@@ -284,17 +387,19 @@ CREATE TABLE guardianship_age_out_notices (
 -- ACCOUNT CLAIMS (#720)
 -- A guardian hands a dependent's record over to its player. Claim first, never
 -- merge afterwards: the guardian starts the handover while the player has no
--- account, the player gets a link, sets a password, and signup LINKS the
--- existing users row (link_claimed_account, 003) instead of creating a new one.
--- users.id never changes, so registrations, profile and history stay put.
+-- account, the player gets a link, sets a password, and signup creates the
+-- account and LINKS the existing player_profiles row to it
+-- (link_claimed_account, 003) instead of creating a new player.
+-- player_profiles.id never changes, so registrations, profile and history stay
+-- put.
 --
 -- One row per handover attempt. Only the SHA-256 of the emailed token is
 -- stored (token_hash). 72-hour expiry, single use: accepting flips status to
 -- 'accepted' and records the auth user it was bound to. At most one pending
 -- claim per dependent (uq_account_claims_one_pending, 002); starting another
 -- cancels the earlier one. email is the player's address, lower-cased; the
--- account it creates must reach that mailbox (canonical_email). Both user
--- references are ON DELETE RESTRICT, like guardianships.
+-- account it creates must reach that mailbox (canonical_email). The guardian
+-- and the dependent are both ON DELETE RESTRICT, like guardianships.
 --
 -- Server-only (#955): nothing reads claims with a user client, so no client
 -- role has any privilege on the table. The id never leaves the server, so it
@@ -304,7 +409,7 @@ CREATE TYPE account_claim_status AS ENUM ('pending', 'accepted', 'cancelled');
 
 CREATE TABLE account_claims (
   id                integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY,
-  dependent_user_id uuid NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+  dependent_player_id uuid NOT NULL REFERENCES player_profiles(id) ON DELETE RESTRICT,
   guardian_user_id  uuid NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
   email             varchar(255) NOT NULL,
   token_hash        char(64) NOT NULL UNIQUE,
@@ -316,8 +421,6 @@ CREATE TABLE account_claims (
   cancelled_at      timestamptz,
 
   CONSTRAINT chk_account_claim_email_lower CHECK (email = lower(email)),
-  CONSTRAINT chk_account_claim_not_self
-    CHECK (guardian_user_id <> dependent_user_id),
   CONSTRAINT chk_account_claim_accepted
     CHECK ((status = 'accepted') = (accepted_at IS NOT NULL AND auth_user_id IS NOT NULL)),
   CONSTRAINT chk_account_claim_cancelled
@@ -551,7 +654,7 @@ CREATE TABLE organization_bank_accounts (
 -- =============================================
 CREATE TABLE player_bank_accounts (
   id                   uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  user_id              uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  player_id            uuid NOT NULL REFERENCES player_profiles(id) ON DELETE CASCADE,
   bank_name            varchar(100) NOT NULL,  -- display name, derived server-side from bank_code
   bank_code            varchar(11)  NOT NULL,  -- SWIFT/BIC, e.g. MBBEMYKL
   account_holder       varchar(255) NOT NULL,
@@ -583,8 +686,6 @@ CREATE TABLE player_bank_accounts (
     CHECK ((status = 'rejected') = (rejection_reason IS NOT NULL)),
   CONSTRAINT chk_player_bank_name_review_shape
     CHECK ((name_reviewed_at IS NULL) = (name_review_note IS NULL)),
-  CONSTRAINT chk_player_bank_account_entered_by_other
-    CHECK (entered_by IS DISTINCT FROM user_id),
   CONSTRAINT chk_player_bank_name_reviewed_by
     CHECK (name_reviewed_by IS NULL OR name_reviewed_at IS NOT NULL)
 );
@@ -611,7 +712,7 @@ COMMENT ON COLUMN player_bank_accounts.entered_by IS
 -- carries none: it withdraws whatever was granted.
 --
 -- granted_by / on_behalf_basis (#717): a guardian or helper may record consent
--- for the player they act for. The row is still the player's (user_id); it
+-- for the player they act for. The row is still the player's (player_id); it
 -- names who recorded it and the guardianship basis they acted under, which
 -- decides the wording agreed to.
 --
@@ -624,7 +725,7 @@ CREATE TYPE sensitive_data_category AS ENUM ('health', 'financial');
 
 CREATE TABLE sensitive_data_consents (
   id         integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-  user_id    uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  player_id  uuid NOT NULL REFERENCES player_profiles(id) ON DELETE CASCADE,
   category   sensitive_data_category NOT NULL,
   granted    boolean NOT NULL,
   version    varchar(20),
@@ -634,13 +735,11 @@ CREATE TABLE sensitive_data_consents (
   -- A grant names the wording agreed to; a withdrawal names none.
   CONSTRAINT chk_consent_version CHECK (granted = (version IS NOT NULL)),
   CONSTRAINT chk_consent_on_behalf
-    CHECK ((granted_by IS NULL) = (on_behalf_basis IS NULL)),
-  CONSTRAINT chk_consent_granted_by_not_subject
-    CHECK (granted_by IS DISTINCT FROM user_id)
+    CHECK ((granted_by IS NULL) = (on_behalf_basis IS NULL))
 );
 
 COMMENT ON COLUMN sensitive_data_consents.granted_by IS
-  'Who recorded this row when it was not the data subject (user_id): their guardian or helper. NULL means the player recorded it themselves.';
+  'Who recorded this row when it was not the data subject (player_id): their guardian or helper. NULL means the player recorded it themselves.';
 
 COMMENT ON COLUMN sensitive_data_consents.on_behalf_basis IS
   'The guardianship basis granted_by acted under, which names the wording agreed to. Set exactly when granted_by is.';
@@ -776,10 +875,10 @@ CREATE TABLE organization_invitations (
 -- HELPER INVITATIONS (#719)
 -- A player who already has an account (for example a blind player who signed
 -- up with a screen reader) invites a carer to help. Accepting creates a
--- guardianship over the player's own account: basis 'authorised',
--- authorisation_method 'player_invite'. The player keeps their login, and the
--- invitation is the consent record. A second, managed record for them would
--- split one person into two identities, so this is the only way in.
+-- guardianship over the player: basis 'authorised', authorisation_method
+-- 'player_invite'. The player keeps their login, and the invitation is the
+-- consent record. A second, dependent record for them would split one person
+-- into two identities, so this is the only way in.
 --
 -- Only the SHA-256 of the emailed token is stored, as for organization
 -- invitations. 72-hour expiry from the last send (last_sent_at; created_at
@@ -1133,7 +1232,7 @@ CREATE TYPE registration_cancellation_reason AS ENUM
 
 CREATE TABLE registrations (
   id                    uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  user_id               uuid REFERENCES users(id)                ON DELETE SET NULL,
+  player_id             uuid REFERENCES player_profiles(id)      ON DELETE SET NULL,
   tournament_id         uuid NOT NULL REFERENCES tournaments(id) ON DELETE RESTRICT,
   fee_tier              registration_fee_tier NOT NULL,      -- tier of the CURRENT attempt; overwritten on retry. History is payments.fee_tier
   status                registration_status NOT NULL DEFAULT 'pending_payment',
@@ -1142,7 +1241,7 @@ CREATE TABLE registrations (
   cancelled_at          timestamptz,                        -- when the system cancels the registration (timeout, superseded checkout) or the player withdraws after a reschedule
   cancellation_reason   registration_cancellation_reason,
   -- Who paid is checkout_attempts.payer_user_id (#506, ADR 0032).
-  UNIQUE (user_id, tournament_id),
+  UNIQUE (player_id, tournament_id),
 
   CONSTRAINT chk_confirmed_at
     CHECK (confirmed_at IS NULL OR confirmed_at >= registered_at),
@@ -1288,7 +1387,7 @@ CREATE TABLE payments (
 );
 
 COMMENT ON COLUMN payments.user_id IS
-  'The payer: whose money this row moves. For a registration payment this can differ from registrations.user_id, which is the participant (#708). A refund row copies it from the payment it refunds.';
+  'The payer: whose money this row moves. For a registration payment this is an account, while registrations.player_id is the participant, who may be someone else (#708, #1000). A refund row copies it from the payment it refunds.';
 
 -- A registration's active payment attempt. payments is an append-only ledger
 -- (one row per attempt); this points at the live one. Added after the payments
@@ -1485,10 +1584,11 @@ CREATE TABLE payouts (
     CHECK ((status = 'failed') = (failure_reason IS NOT NULL)),
   CONSTRAINT chk_payout_processed_at
     CHECK ((status IN ('paid', 'failed')) = (processed_at IS NOT NULL)),
-  -- Only a failed payout is superseded, a reason is given exactly on early
-  -- payouts, and the settled amount is set exactly on paid rows (#992).
+  -- Only a failed payout is superseded, or one CHIP reported paid after its
+  -- retry was queued (#1004); a reason is given exactly on early payouts, and
+  -- the settled amount is set exactly on paid rows (#992).
   CONSTRAINT chk_payout_superseded_failed
-    CHECK (superseded_by IS NULL OR status = 'failed'),
+    CHECK (superseded_by IS NULL OR status IN ('failed', 'paid')),
   CONSTRAINT chk_payout_reason
     CHECK ((kind = 'early') = (reason IS NOT NULL)),
   CONSTRAINT chk_payout_settled_amount
@@ -1590,7 +1690,7 @@ CREATE TABLE prize_fundings (
 -- ledger row carries it, and the summary view groups on it.
 -- bank_account_id is the account the money is sent to, snapshotted when the
 -- send is claimed (the player may have no verified account at approval time).
--- user_id stays the winner; payee_user_id / payee_reason (#718) record whose
+-- player_id stays the winner; payee_player_id / payee_reason (#718) record whose
 -- account that is and why: the winner's own, or a minor winner's guardian's
 -- (prize_payees, 006).
 --
@@ -1604,9 +1704,9 @@ CREATE TABLE prize_awards (
   id                       uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   tournament_id            uuid NOT NULL REFERENCES tournaments(id)   ON DELETE RESTRICT,
   organization_id          uuid NOT NULL REFERENCES organizations(id) ON DELETE RESTRICT,
-  -- The winner. SET NULL keeps the money record if the account is deleted;
+  -- The winner. SET NULL keeps the money record if the player is deleted;
   -- an award with no winner can't be sent (claim_prize_award_send).
-  user_id                  uuid REFERENCES users(id) ON DELETE SET NULL,
+  player_id                uuid REFERENCES player_profiles(id) ON DELETE SET NULL,
   -- SET NULL, not RESTRICT as on payouts: deleting a player's account cascades
   -- to their bank accounts, and a paid prize must not block that. The money
   -- record survives in payments and on this row.
@@ -1633,7 +1733,7 @@ CREATE TABLE prize_awards (
   updated_at               timestamptz NOT NULL DEFAULT now(),
   withdrawn_by             uuid REFERENCES users(id) ON DELETE SET NULL,
   withdrawn_at             timestamptz,
-  payee_user_id            uuid REFERENCES users(id) ON DELETE SET NULL,
+  payee_player_id          uuid REFERENCES player_profiles(id) ON DELETE SET NULL,
   payee_reason             prize_payee_reason,
   -- Set by forfeit_expired_prize_awards (006) when an approved award was still
   -- unclaimed at prize_claim_deadline (#668, #610). Reusing 'failed' keeps
@@ -1678,12 +1778,12 @@ CREATE TABLE prize_awards (
   -- A payee or bank account comes with the reason it was chosen. One-way: both
   -- are ON DELETE SET NULL.
   CONSTRAINT chk_prize_award_payee_reason
-    CHECK ((payee_user_id IS NULL AND bank_account_id IS NULL) OR payee_reason IS NOT NULL),
+    CHECK ((payee_player_id IS NULL AND bank_account_id IS NULL) OR payee_reason IS NOT NULL),
   CONSTRAINT chk_prize_award_reviewed_by
     CHECK (reviewed_by IS NULL OR reviewed_at IS NOT NULL)
 );
 
-COMMENT ON COLUMN prize_awards.payee_user_id IS
+COMMENT ON COLUMN prize_awards.payee_player_id IS
   'Whose bank account the award was sent to, snapshotted with bank_account_id when the send is claimed: the winner, or a minor winner''s guardian.';
 
 COMMENT ON COLUMN prize_awards.payee_reason IS
@@ -1815,8 +1915,8 @@ ALTER TABLE payments
 -- winners and the results can never disagree with what was paid.
 --
 -- Written only by record_tournament_winner and remove_tournament_winner (003).
--- Results are final 30 days after the last day of play at the venue. user_id
--- cascades: a deleted account takes its results with it, as it takes the
+-- Results are final 30 days after the last day of play at the venue. player_id
+-- cascades: a deleted player takes their results with them, as it takes the
 -- player's other personal data.
 -- =============================================
 CREATE TABLE tournament_winners (
@@ -1824,7 +1924,7 @@ CREATE TABLE tournament_winners (
   tournament_id uuid NOT NULL REFERENCES tournaments(id) ON DELETE RESTRICT,
   category      varchar(255) NOT NULL,
   place         varchar(50),
-  user_id       uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  player_id     uuid NOT NULL REFERENCES player_profiles(id) ON DELETE CASCADE,
   entered_by    uuid REFERENCES users(id) ON DELETE SET NULL,
   entered_at    timestamptz NOT NULL DEFAULT now()
 );

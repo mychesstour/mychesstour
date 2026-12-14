@@ -41,6 +41,8 @@ ALTER TABLE chargebacks ENABLE ROW LEVEL SECURITY;
 ALTER TABLE tournament_winners ENABLE ROW LEVEL SECURITY;
 ALTER TABLE winner_reminders ENABLE ROW LEVEL SECURITY;
 ALTER TABLE organization_document_holds ENABLE ROW LEVEL SECURITY;
+ALTER TABLE fide_ratings ENABLE ROW LEVEL SECURITY;
+ALTER TABLE mcf_ratings ENABLE ROW LEVEL SECURITY;
 
 -- =============================================
 -- NO CLIENT WRITES (#951)
@@ -100,9 +102,9 @@ USING (has_global_permission('platform.manage'));
 -- =============================================
 -- USERS
 -- =============================================
--- SELF-ONLY BY DESIGN. The account record itself (email, name, verification)
+-- SELF-ONLY BY DESIGN. The account record itself (email, verification)
 -- belongs to the login that owns it, not to anyone acting on its behalf.
--- Managed-record access, when it exists, goes through player_profiles.
+-- Acting for a player goes through player_profiles.
 CREATE POLICY "Users can view own profile"
 ON users FOR SELECT
 USING (app_user_id() = id);
@@ -116,9 +118,8 @@ USING (app_user_id() = id);
 -- check only ever verified that `id` was unchanged. Every other column was
 -- freely writable by anyone holding that user's JWT, straight through PostgREST:
 --
---   PATCH /rest/v1/users?id=eq.<self>  {"auth_user_id": null}   -> orphans the
---     record; app_user_id() then returns NULL for that session forever, breaking
---     the only bridge between Supabase Auth and this table.
+--   PATCH /rest/v1/users?id=eq.<self>  {"terms_version": ...}   -> rewrites
+--     the record of what the user agreed to.
 --
 -- No application code needs the policy: every write to `users` in the codebase
 -- goes through the service-role client (signup, verification, profile PATCH,
@@ -134,9 +135,10 @@ USING (has_global_permission('platform.manage'));
 -- PLAYER PROFILES
 -- =============================================
 -- can_act_for(): the player, or a guardian or helper acting for them (#705).
+-- Its argument is a player id; the caller is still app_user_id().
 CREATE POLICY "Players can view own profile"
 ON player_profiles FOR SELECT
-USING (can_act_for(user_id));
+USING (can_act_for(id));
 
 -- Org members can view player profiles (for participant lists)
 CREATE POLICY "Org members can view player profiles"
@@ -150,6 +152,20 @@ USING (
 CREATE POLICY "Platform admins can view player profiles"
 ON player_profiles FOR SELECT
 USING (has_global_permission('platform.manage'));
+
+-- =============================================
+-- FIDE AND MCF RATINGS (#1005)
+-- Public data: anyone may read, only the service role writes. The
+-- current_fide_ratings / current_mcf_ratings views are security_invoker, so
+-- these policies apply through them too.
+-- =============================================
+CREATE POLICY "Anyone can view FIDE ratings"
+ON fide_ratings FOR SELECT
+USING (true);
+
+CREATE POLICY "Anyone can view MCF ratings"
+ON mcf_ratings FOR SELECT
+USING (true);
 
 -- =============================================
 -- ORGANIZATIONS
@@ -255,26 +271,26 @@ USING (has_global_permission('platform.manage'));
 -- =============================================
 -- REGISTRATIONS
 -- =============================================
--- registrations.user_id is the PARTICIPANT. can_act_for() widens these to a
+-- registrations.player_id is the PARTICIPANT. can_act_for() widens these to a
 -- guardian or helper acting for them.
 CREATE POLICY "Players can view own registrations"
 ON registrations FOR SELECT
-USING (can_act_for(user_id));
+USING (can_act_for(player_id));
 
 -- No client write capability, following the `users` and
 -- organization_bank_accounts precedent. `status` and `current_payment_id` ARE
 -- the payment state: an INSERT or UPDATE policy scoped only on can_act_for()
 -- let a JWT holder write
---   POST  /rest/v1/registrations  {"user_id": <self>, "tournament_id": …, "status": "confirmed"}
+--   POST  /rest/v1/registrations  {"player_id": <self>, "tournament_id": …, "status": "confirmed"}
 --   PATCH /rest/v1/registrations?id=eq.<own>  {"status": "confirmed"}
 -- and hold a confirmed seat without paying. A column-scoped policy cannot
 -- express the state machine (pending_payment -> confirmed only on a paid,
 -- current attempt), so the capability is removed outright.
 --
 -- No application code needs it: every write goes through the SECURITY DEFINER
--- functions in 006_payment_functions.sql (create_registration_with_payment,
--- start_new_payment_attempt, settle_registration_payment,
--- expire_stale_pending_payments), all service-role only. supabase/tests/registration_writes.sql checks this.
+-- functions in 006_payment_functions.sql (start_checkout,
+-- settle_checkout_attempt, expire_stale_pending_payments), all service-role
+-- only. supabase/tests/registration_writes.sql checks this.
 REVOKE UPDATE, INSERT, DELETE ON registrations FROM anon, authenticated;
 
 -- Org members with registration.view can see their tournament's registrations
@@ -297,11 +313,15 @@ USING (has_global_permission('platform.manage'));
 -- Note: creation and status updates happen server-side
 -- via service_role key through API routes and Chip webhooks.
 -- =============================================
--- payments.user_id is the PAYER; can_act_for() keeps a guardian seeing the
--- payments they made.
+-- payments.user_id is an account (the payer of an entry, the payee of a
+-- prize). Its holder sees the row, and so does anyone acting for the player
+-- that account belongs to.
 CREATE POLICY "Players can view own payments"
 ON payments FOR SELECT
-USING (can_act_for(user_id));
+USING (
+  user_id = app_user_id()
+  OR can_act_for((SELECT pp.id FROM player_profiles pp WHERE pp.user_id = payments.user_id))
+);
 
 -- Org members with payment.view can see their tournament's payments
 CREATE POLICY "Org members can view tournament payments"
@@ -326,7 +346,11 @@ USING (has_global_permission('platform.manage'));
 -- =============================================
 CREATE POLICY "Payers can view own checkout attempts"
 ON checkout_attempts FOR SELECT
-USING (can_act_for(payer_user_id));
+USING (
+  payer_user_id = app_user_id()
+  OR can_act_for((SELECT pp.id FROM player_profiles pp
+                  WHERE pp.user_id = checkout_attempts.payer_user_id))
+);
 
 CREATE POLICY "Org members can view tournament checkout attempts"
 ON checkout_attempts FOR SELECT
@@ -355,7 +379,7 @@ USING (
   EXISTS (
     SELECT 1 FROM registrations r
     WHERE r.id = refunds.registration_id
-      AND can_act_for(r.user_id)
+      AND can_act_for(r.player_id)
   )
 );
 
@@ -429,7 +453,7 @@ REVOKE UPDATE, INSERT, DELETE ON payouts FROM anon, authenticated;
 -- =============================================
 CREATE POLICY "Players can view own bank accounts"
 ON player_bank_accounts FOR SELECT
-USING (can_act_for(user_id));
+USING (can_act_for(player_id));
 
 CREATE POLICY "Platform admins can view player bank accounts"
 ON player_bank_accounts FOR SELECT
@@ -439,7 +463,7 @@ REVOKE UPDATE, INSERT, DELETE ON player_bank_accounts FROM anon, authenticated;
 
 -- =============================================
 -- SENSITIVE DATA CONSENTS (#451)
--- A user can read their own consent history (and has_sensitive_data_consent,
+-- A player can read their own consent history (and has_sensitive_data_consent,
 -- run as the uploading user by the oku-documents storage policy, depends on
 -- that). Platform admins can read everyone's, to answer a PDPA access request
 -- or a complaint. No one writes from a client: record_sensitive_data_consent
@@ -448,7 +472,7 @@ REVOKE UPDATE, INSERT, DELETE ON player_bank_accounts FROM anon, authenticated;
 -- =============================================
 CREATE POLICY "Users can view own sensitive data consents"
 ON sensitive_data_consents FOR SELECT
-USING (can_act_for(user_id));
+USING (can_act_for(player_id));
 
 CREATE POLICY "Platform admins can view sensitive data consents"
 ON sensitive_data_consents FOR SELECT
@@ -505,7 +529,7 @@ USING (has_org_permission(organization_id, 'payout.view'));
 
 CREATE POLICY "Winners can view own prize awards"
 ON prize_awards FOR SELECT
-USING (can_act_for(user_id));
+USING (can_act_for(player_id));
 
 CREATE POLICY "Platform admins can view prize awards"
 ON prize_awards FOR SELECT
@@ -578,7 +602,7 @@ USING (
   EXISTS (
     SELECT 1 FROM registrations r
     WHERE r.id = tournament_reschedule_choices.registration_id
-      AND can_act_for(r.user_id)
+      AND can_act_for(r.player_id)
   )
 );
 
@@ -613,7 +637,7 @@ USING (
 
 CREATE POLICY "Winners can view their own results"
 ON tournament_winners FOR SELECT
-USING (can_act_for(user_id));
+USING (can_act_for(player_id));
 
 CREATE POLICY "Platform admins can view tournament winners"
 ON tournament_winners FOR SELECT
@@ -657,20 +681,21 @@ USING (
   AND has_org_permission(organization_id, 'org.manage')
 );
 
--- SELF-ONLY BY DESIGN. record_id here is a users.id, so it resolves through
--- app_user_id(). Deliberately not can_act_for(): change history on a record is
--- not automatically visible to someone acting on its behalf.
+-- SELF-ONLY BY DESIGN: a users row is keyed by the account id, a
+-- player_profiles row by the player id. Deliberately not can_act_for(): change
+-- history on a record is not automatically visible to someone acting on its
+-- behalf.
 CREATE POLICY "Users can view own account audit logs"
 ON audit_logs FOR SELECT
 USING (
-  table_name IN ('users', 'player_profiles')
-  AND record_id = app_user_id()::text
+  (table_name = 'users' AND record_id = app_user_id()::text)
+  OR (table_name = 'player_profiles' AND record_id = app_player_id()::text)
 );
 
 -- =============================================
 -- GUARDIANSHIPS (#705)
--- The guardian, and the dependent if they have a login, can read the row. The
--- policy compares app_user_id() directly, not can_act_for(): can_act_for() is
+-- The guardian, and the player if they have a login, can read the row. The
+-- policy compares app_user_id() / app_player_id() directly, not can_act_for(): can_act_for() is
 -- defined in terms of this table, and a guardian must not gain sight of other
 -- guardians' rows through it. Clients can't write; every write goes through
 -- the functions in 003.
@@ -679,7 +704,7 @@ CREATE POLICY "Guardian and dependent can view their guardianship"
 ON guardianships FOR SELECT
 USING (
   guardian_user_id = app_user_id()
-  OR dependent_user_id = app_user_id()
+  OR dependent_player_id = app_player_id()
 );
 
 REVOKE ALL ON guardianships FROM anon;
