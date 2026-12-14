@@ -56,7 +56,7 @@ USING (
 
 -- =============================================
 -- OKU DOCUMENTS BUCKET (private)
--- Upload convention: oku-documents/users/{user_id}/oku/{filename}
+-- Upload convention: oku-documents/players/{player_id}/oku/{filename}
 -- Sensitive government IDs — NOT public. Read only by the player, those acting
 -- for them (can_act_for: their guardian or helper, #705), or a platform admin
 -- (who views via a server-generated signed URL).
@@ -88,7 +88,7 @@ ON storage.objects FOR INSERT
 TO authenticated
 WITH CHECK (
   bucket_id = 'oku-documents'
-  AND (storage.foldername(name))[1] = 'users'
+  AND (storage.foldername(name))[1] = 'players'
   AND CASE
         WHEN (storage.foldername(name))[2]
              ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
@@ -116,8 +116,9 @@ USING (
   bucket_id = 'oku-documents'
   AND (
     CASE
-      WHEN (storage.foldername(name))[2]
-           ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+      WHEN (storage.foldername(name))[1] = 'players'
+           AND (storage.foldername(name))[2]
+               ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
       THEN can_act_for(((storage.foldername(name))[2])::uuid)
       ELSE false
     END
@@ -135,9 +136,9 @@ USING (
 -- USER-scoped, not org-scoped like the avatars bucket, because at upload time
 -- the organization row DOES NOT EXIST YET — the application POST is what
 -- creates it, and it does so in the same transaction that registers these
--- paths. An org-scoped policy would have nothing to check against. That makes
--- these policies a verbatim copy of the oku-documents ones above, which is the
--- whole reason to prefer this shape.
+-- paths. An org-scoped policy would have nothing to check against. That gives
+-- these policies the shape of the oku-documents ones above, under users/
+-- instead of players/, which is the whole reason to prefer it.
 --
 -- The path prefix is re-checked server-side when a path is registered (see
 -- src/app/api/v1/organizations/applications/validators.ts): storage RLS stops a

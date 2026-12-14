@@ -6,10 +6,6 @@ RETURNS TRIGGER AS $$
 BEGIN
   NEW.updated_at = now();
   RETURN NEW;
-EXCEPTION
-  WHEN OTHERS THEN
-    RAISE EXCEPTION 'update_updated_at_column failed on %: % (SQLSTATE: %)', TG_TABLE_NAME, SQLERRM, SQLSTATE
-      USING ERRCODE = 'P0001';
 END;
 $$ LANGUAGE plpgsql
 SET search_path = public;
@@ -56,16 +52,120 @@ CREATE TRIGGER set_updated_at BEFORE UPDATE ON tournament_schedule_items
 CREATE TRIGGER set_updated_at BEFORE UPDATE ON organization_registered_names
   FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
 
+CREATE TRIGGER set_updated_at BEFORE UPDATE ON fide_ratings
+  FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
+
+CREATE TRIGGER set_updated_at BEFORE UPDATE ON mcf_ratings
+  FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
+
+-- =============================================
+-- SHARED HELPERS (#1002)
+-- =============================================
+-- Today's date in Malaysia.
+CREATE FUNCTION malaysia_today()
+RETURNS date
+LANGUAGE sql
+STABLE
+SET search_path = public
+AS $$
+  SELECT (now() AT TIME ZONE 'Asia/Kuala_Lumpur')::date;
+$$;
+
+-- The day a person turns 18, as isUnderAdultAge in src. 18 years after a leap
+-- year is never a leap year, so a 29 February birth has no 29 February
+-- eighteenth birthday: it is 1 March.
+CREATE FUNCTION eighteenth_birthday(p_date_of_birth date)
+RETURNS date
+LANGUAGE sql
+IMMUTABLE
+SET search_path = public
+AS $$
+  SELECT CASE
+    WHEN extract(month FROM p_date_of_birth) = 2 AND extract(day FROM p_date_of_birth) = 29
+      THEN make_date(extract(year FROM p_date_of_birth)::integer + 18, 3, 1)
+    ELSE (p_date_of_birth + interval '18 years')::date
+  END;
+$$;
+
+-- The first day a tournament's winners can no longer be corrected. Winners can
+-- be entered and corrected from the last day of the tournament until 30 days
+-- after it (RESULTS_CORRECTION_DAYS in src/lib/tournaments/winners.ts).
+CREATE FUNCTION results_final_on(p_end_date date)
+RETURNS date
+LANGUAGE sql
+IMMUTABLE
+SET search_path = public
+AS $$
+  SELECT p_end_date + 31;
+$$;
+
+-- INVALID_EMAIL (22023) unless the address has the shape the funder-email
+-- CHECK uses.
+CREATE FUNCTION assert_email_shaped(p_email text)
+RETURNS void
+LANGUAGE plpgsql
+IMMUTABLE
+SET search_path = public
+AS $$
+BEGIN
+  IF p_email IS NULL OR p_email !~ '^[^[:space:]@]+@[^[:space:]@]+\.[^[:space:]@]+$' THEN
+    RAISE EXCEPTION 'INVALID_EMAIL: a valid email address is required' USING ERRCODE = '22023';
+  END IF;
+END;
+$$;
+
+-- The acting user's permission, checked by the function that acts. A
+-- server-only function that takes the id of the user acting checks that user's
+-- permission itself, with the permission its route checks: platform.manage for
+-- every admin function, the organization's permission for an organization
+-- function. Both raise 42501; p_code is the prefix of the message, which src
+-- matches on. A system caller (the payout sweep) passes no actor, so
+-- queue_payout checks p_requested_by only when it is given.
+CREATE FUNCTION assert_platform_permission(
+  p_user_id    uuid,
+  p_permission text,
+  p_code       text DEFAULT 'FORBIDDEN'
+)
+RETURNS void
+LANGUAGE plpgsql
+STABLE
+SET search_path = public
+AS $$
+BEGIN
+  IF p_user_id IS NULL OR NOT has_global_permission_for_user(p_user_id, p_permission) THEN
+    RAISE EXCEPTION '%: % is required', p_code, p_permission USING ERRCODE = '42501';
+  END IF;
+END;
+$$;
+
+CREATE FUNCTION assert_org_permission(
+  p_user_id    uuid,
+  p_org_id     uuid,
+  p_permission text,
+  p_code       text DEFAULT 'FORBIDDEN'
+)
+RETURNS void
+LANGUAGE plpgsql
+STABLE
+SET search_path = public
+AS $$
+BEGIN
+  IF p_user_id IS NULL OR p_org_id IS NULL
+     OR NOT has_org_permission_for_user(p_user_id, p_org_id, p_permission) THEN
+    RAISE EXCEPTION '%: % is required', p_code, p_permission USING ERRCODE = '42501';
+  END IF;
+END;
+$$;
+
 -- =============================================
 -- AUTH SIGNUP TRIGGER
 -- Creates user + player_profile on auth signup.
 -- SECURITY DEFINER to bypass RLS.
 -- =============================================
--- Self-signup keeps users.id = auth.users.id so no existing id changes meaning;
--- auth_user_id is written explicitly and is what every lookup goes through.
--- The two being equal here is an implementation detail of self-signup, NOT an
--- invariant — a record created for someone without a login (a dependent, #712)
--- has a generated id and a NULL auth_user_id until it is claimed.
+-- The users row takes the auth user's id (users.id = auth.users.id, #1000);
+-- the player_profiles row gets its own random id, linked by user_id. A player
+-- created without a login (a dependent, #712) has no users row until it is
+-- claimed.
 -- date_of_birth (#710) comes through the metadata too and lands in
 -- player_profiles in the same statement; an under-18 date is refused here as
 -- well as in the signup route (UNDER_18), so an account created another way (a
@@ -74,7 +174,8 @@ CREATE TRIGGER set_updated_at BEFORE UPDATE ON organization_registered_names
 -- claim_token_hash never gets a users row of its own. The INSERT is refused
 -- unless the hash names a pending, unexpired claim for the same mailbox
 -- (CLAIM_INVALID, CLAIM_EMAIL_MISMATCH), and if the user is created already
--- confirmed, link_claimed_account binds the dependent's existing row instead.
+-- confirmed, link_claimed_account creates the account and links the
+-- dependent's existing player row to it instead.
 -- terms_version comes through raw_user_meta_data the same way the names do, but
 -- the signup route puts it there from a server constant (src/lib/reference/legal.ts), not
 -- from the request body. Writing it here rather than in a follow-up UPDATE keeps
@@ -115,41 +216,37 @@ BEGIN
       PERFORM link_claimed_account(NEW.id, NEW.email, NEW.email_confirmed_at,
                                    v_claim_hash, v_terms_version);
       IF v_locale IS NOT NULL THEN
-        UPDATE public.users SET locale = v_locale WHERE auth_user_id = NEW.id;
+        UPDATE public.users SET locale = v_locale WHERE id = NEW.id;
       END IF;
     END IF;
     RETURN NEW;
   END IF;
 
-  IF v_date_of_birth >
-     ((now() AT TIME ZONE 'Asia/Kuala_Lumpur')::date - interval '18 years')::date THEN
+  IF eighteenth_birthday(v_date_of_birth) > malaysia_today() THEN
     RAISE EXCEPTION 'UNDER_18: an account holder must be 18 or over; under-18s take part through a parent or guardian''s account'
       USING ERRCODE = 'P0001';
   END IF;
 
   INSERT INTO public.users (
-    id, auth_user_id, email, first_name, last_name,
-    terms_version, terms_accepted_at, locale
+    id, email, terms_version, terms_accepted_at, locale
   )
   VALUES (
     NEW.id,
-    NEW.id,
     NEW.email,
-    COALESCE(NEW.raw_user_meta_data->>'first_name', ''),
-    COALESCE(NEW.raw_user_meta_data->>'last_name', ''),
     v_terms_version,
     CASE WHEN v_terms_version IS NULL THEN NULL ELSE now() END,
     COALESCE(v_locale, 'en')
   );
 
-  INSERT INTO public.player_profiles (user_id, date_of_birth)
-  VALUES (NEW.id, v_date_of_birth);
+  INSERT INTO public.player_profiles (user_id, first_name, last_name, date_of_birth)
+  VALUES (
+    NEW.id,
+    btrim(COALESCE(NEW.raw_user_meta_data->>'first_name', '')),
+    btrim(COALESCE(NEW.raw_user_meta_data->>'last_name', '')),
+    v_date_of_birth
+  );
 
   RETURN NEW;
-EXCEPTION
-  WHEN OTHERS THEN
-    RAISE EXCEPTION 'handle_new_user failed: % (SQLSTATE: %)', SQLERRM, SQLSTATE
-      USING ERRCODE = 'P0001';
 END;
 $$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public;
 
@@ -158,71 +255,26 @@ CREATE TRIGGER on_auth_user_created
   FOR EACH ROW EXECUTE FUNCTION handle_new_user();
 
 -- =============================================
--- CANONICAL EMAIL
+-- LOWER USERS EMAIL
 -- =============================================
--- The mailbox an address reaches (#286), so test@gmail.com, test+123@gmail.com
--- and t.e.s.t@googlemail.com count as one:
---   - lower-cased and trimmed
---   - a "+tag" sub-address dropped, on every domain (Gmail, Outlook, iCloud,
---     Fastmail, Proton and Google Workspace all deliver it to the base address)
---   - for gmail.com / googlemail.com only: dots dropped, and googlemail.com
---     read as gmail.com
-CREATE OR REPLACE FUNCTION canonical_email(p_email text)
-RETURNS text
-LANGUAGE plpgsql
-IMMUTABLE
-STRICT
-PARALLEL SAFE
-SET search_path = public
-AS $$
-DECLARE
-  v_email  text := lower(btrim(p_email));
-  v_at     int;
-  v_local  text;
-  v_domain text;
-BEGIN
-  IF strpos(v_email, '@') = 0 THEN
-    RETURN v_email;
-  END IF;
-
-  v_at     := length(v_email) - strpos(reverse(v_email), '@') + 1;
-  v_local  := left(v_email, v_at - 1);
-  v_domain := substr(v_email, v_at + 1);
-
-  IF strpos(v_local, '+') > 1 THEN
-    v_local := split_part(v_local, '+', 1);
-  END IF;
-
-  IF v_domain IN ('gmail.com', 'googlemail.com') THEN
-    v_local  := replace(v_local, '.', '');
-    v_domain := 'gmail.com';
-  END IF;
-
-  RETURN v_local || '@' || v_domain;
-END;
-$$;
-
--- =============================================
--- SET USERS EMAIL CANONICAL
--- =============================================
--- Keeps users.email_canonical in step with users.email. Fires on INSERT and on
--- UPDATE OF email only. email_canonical is personal data like email, and
--- anonymise_user_audit_logs strips it from audit history.
-CREATE OR REPLACE FUNCTION set_users_email_canonical()
+-- Lower-cases users.email on every write, so the address is stored the way
+-- mail is sent and the way signup compares it. email_canonical is generated
+-- from it (001). Both are personal data, and anonymise_user_audit_logs strips
+-- them from audit history.
+CREATE OR REPLACE FUNCTION lower_users_email()
 RETURNS trigger
 LANGUAGE plpgsql
 SET search_path = public
 AS $$
 BEGIN
   NEW.email := lower(NEW.email);
-  NEW.email_canonical := canonical_email(NEW.email);
   RETURN NEW;
 END;
 $$;
 
-CREATE TRIGGER set_email_canonical
+CREATE TRIGGER lower_email
   BEFORE INSERT OR UPDATE OF email ON users
-  FOR EACH ROW EXECUTE FUNCTION set_users_email_canonical();
+  FOR EACH ROW EXECUTE FUNCTION lower_users_email();
 
 -- =============================================
 -- EMAIL REGISTERED
@@ -246,30 +298,37 @@ $$;
 
 -- =============================================
 -- IDENTITY RESOLUTION
--- The single bridge between Supabase Auth and public.users. Every RLS policy
--- and every helper below takes a public.users.id — auth.uid() must not be
--- passed to any of them directly.
+-- users.id is the Supabase Auth id; player_profiles.id is not (#1000). RLS
+-- policies and helpers compare an account column to app_user_id() and a
+-- player column to app_player_id() or can_act_for().
 -- =============================================
 
--- Resolve the caller's public.users.id from their auth session.
+-- The caller's users.id: auth.uid() when an account row exists.
 -- STABLE so Postgres evaluates it once per statement rather than once per row;
--- that is what keeps the added lookup off the hot path in policies that scan
+-- that is what keeps the lookup off the hot path in policies that scan
 -- registrations/payments.
--- Returns NULL when unauthenticated or when no users row is linked yet, which
+-- Returns NULL when unauthenticated or when no users row exists yet, which
 -- makes every "= app_user_id()" comparison fail closed.
 CREATE OR REPLACE FUNCTION app_user_id()
 RETURNS uuid AS $$
-  SELECT id FROM public.users WHERE auth_user_id = auth.uid();
+  SELECT id FROM public.users WHERE id = auth.uid();
 $$ LANGUAGE sql SECURITY DEFINER STABLE SET search_path = public;
 
--- Can the caller act on behalf of p_user_id? Yes for themselves, and for a
+-- The caller's own player id: the player_profiles row of their account, NULL
+-- when there is none.
+CREATE OR REPLACE FUNCTION app_player_id()
+RETURNS uuid AS $$
+  SELECT id FROM public.player_profiles WHERE user_id = auth.uid();
+$$ LANGUAGE sql SECURITY DEFINER STABLE SET search_path = public;
+
+-- Can the caller act on behalf of player p_player_id? Yes for themselves, and for a
 -- dependent they hold an 'active' guardianship of (#707). A revoked or claimed
 -- guardianship stops counting the moment its status changes. Every policy that
 -- calls it widens at once: a guardian reads a dependent's player_profiles
 -- (and writes them), registrations, payments, refunds, player_bank_accounts,
 -- sensitive_data_consents, prize_awards and OKU documents.
 --
--- One direction only: a dependent with a login of their own doesn't gain sight
+-- One direction only: a player with a login of their own doesn't gain sight
 -- of the guardian's data. SECURITY DEFINER, so it reads guardianships without
 -- that table's RLS, which compares app_user_id() directly so a guardian can't
 -- see other guardians' rows for the same dependent.
@@ -277,57 +336,19 @@ $$ LANGUAGE sql SECURITY DEFINER STABLE SET search_path = public;
 -- DO NOT use this for organization_memberships, user_global_roles, or any
 -- admin-scoped policy. Those are deliberately self-only and must NOT widen when
 -- this body changes — see the comments at each of those policies in 004_rls.sql.
-CREATE OR REPLACE FUNCTION can_act_for(p_user_id uuid)
+CREATE OR REPLACE FUNCTION can_act_for(p_player_id uuid)
 RETURNS boolean
 LANGUAGE sql
 SECURITY DEFINER
 STABLE
 SET search_path = public
 AS $$
-  SELECT p_user_id = app_user_id()
+  SELECT p_player_id = app_player_id()
       OR EXISTS (SELECT 1 FROM guardianships g
                  WHERE g.guardian_user_id = app_user_id()
-                   AND g.dependent_user_id = p_user_id
+                   AND g.dependent_player_id = p_player_id
                    AND g.status = 'active');
 $$;
-
--- =============================================
--- IDENTITY COLUMN GUARD
---
--- auth_user_id is the only bridge between Supabase Auth and this schema, and id
--- is the value every other table's FK points at. Neither may be rewritten by an
--- end-user session: nulling auth_user_id orphans the record (app_user_id() then
--- resolves to NULL forever), and repointing it is an account-takeover primitive
--- the moment managed records exist (#504/#505).
---
--- 004_rls.sql already revokes client UPDATE on users, so this is defence in
--- depth — it holds even if a policy or grant is re-added carelessly later. RLS
--- and grants are the door; this is the lock on the specific thing that matters.
---
--- auth.uid() IS NOT NULL means a user JWT is driving the statement. The
--- service-role client and SECURITY DEFINER functions (handle_new_user, and the
--- future claim flow) have no `sub`, so legitimate server-side writes pass.
--- =============================================
-CREATE OR REPLACE FUNCTION guard_users_identity_columns()
-RETURNS TRIGGER AS $$
-BEGIN
-  IF NEW.id IS DISTINCT FROM OLD.id AND auth.uid() IS NOT NULL THEN
-    RAISE EXCEPTION 'users.id is immutable'
-      USING ERRCODE = 'P0001';
-  END IF;
-
-  IF NEW.auth_user_id IS DISTINCT FROM OLD.auth_user_id AND auth.uid() IS NOT NULL THEN
-    RAISE EXCEPTION 'users.auth_user_id cannot be changed by a client session'
-      USING ERRCODE = 'P0001';
-  END IF;
-
-  RETURN NEW;
-END;
-$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public;
-
-CREATE TRIGGER guard_identity_columns
-  BEFORE UPDATE ON users
-  FOR EACH ROW EXECUTE FUNCTION guard_users_identity_columns();
 
 -- =============================================
 -- RBAC HELPER FUNCTIONS
@@ -396,11 +417,12 @@ $$;
 -- global permission. Server-only, see the privileges block at the end.
 CREATE OR REPLACE FUNCTION list_global_permission_holders(p_permission varchar(50))
 RETURNS TABLE (user_id uuid, email varchar(255), first_name varchar(255)) AS $$
-  SELECT DISTINCT u.id, u.email, u.first_name
+  SELECT DISTINCT u.id, u.email, pp.first_name
   FROM user_global_roles ugr
   JOIN role_permissions rp ON rp.role_id = ugr.role_id
   JOIN permissions p ON p.id = rp.permission_id
   JOIN users u ON u.id = ugr.user_id
+  LEFT JOIN player_profiles pp ON pp.user_id = u.id
   WHERE p.key = p_permission
     AND u.deleted_at IS NULL;
 $$ LANGUAGE sql SECURITY DEFINER STABLE SET search_path = public;
@@ -532,6 +554,10 @@ AS $$
       redact_jsonb_filenames(p_data, ARRAY['storage_path', 'original_filename'])
     WHEN 'organization_invitations' THEN
       redact_jsonb_columns(p_data, ARRAY['token_hash'])
+    WHEN 'helper_invitations' THEN
+      redact_jsonb_columns(p_data, ARRAY['token_hash'])
+    WHEN 'account_claims' THEN
+      redact_jsonb_columns(p_data, ARRAY['token_hash'])
     ELSE p_data
   END;
 $$;
@@ -580,16 +606,19 @@ BEGIN
   ELSIF TG_TABLE_NAME IN (
     'organization_memberships', 'tournaments', 'payments', 'payouts',
     'organization_bank_accounts', 'organization_documents', 'prize_awards',
-    'organization_invitations'
+    'organization_invitations', 'organization_registered_names',
+    'organization_document_holds'
   ) THEN
     v_org_id := (COALESCE(v_new, v_old) ->> 'organization_id')::uuid;
   ELSIF TG_TABLE_NAME IN (
-    'registrations', 'prize_fundings', 'checkout_attempts', 'tournament_winners'
+    'registrations', 'prize_fundings', 'checkout_attempts', 'tournament_winners',
+    'tournament_cancellation_requests', 'tournament_reschedule_requests',
+    'tournament_schedule_items', 'prize_returns'
   ) THEN
     SELECT t.organization_id INTO v_org_id
     FROM tournaments t
     WHERE t.id = (COALESCE(v_new, v_old) ->> 'tournament_id')::uuid;
-  ELSIF TG_TABLE_NAME = 'refunds' THEN
+  ELSIF TG_TABLE_NAME IN ('refunds', 'tournament_reschedule_choices') THEN
     SELECT t.organization_id INTO v_org_id
     FROM registrations r JOIN tournaments t ON t.id = r.tournament_id
     WHERE r.id = (COALESCE(v_new, v_old) ->> 'registration_id')::uuid;
@@ -601,7 +630,7 @@ BEGIN
 
   SELECT u.id INTO v_changed_by
   FROM public.users u
-  WHERE u.auth_user_id = NULLIF(v_claims ->> 'sub', '')::uuid;
+  WHERE u.id = NULLIF(v_claims ->> 'sub', '')::uuid;
 
   IF v_changed_by IS NULL THEN
     v_actor := COALESCE(
@@ -630,10 +659,6 @@ BEGIN
   );
 
   RETURN COALESCE(NEW, OLD);
-EXCEPTION
-  WHEN OTHERS THEN
-    RAISE EXCEPTION 'audit_trigger_func failed on % (%): % (SQLSTATE: %)', TG_TABLE_NAME, TG_OP, SQLERRM, SQLSTATE
-      USING ERRCODE = 'P0001';
 END;
 $$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public;
 
@@ -642,7 +667,7 @@ CREATE TRIGGER audit_trail AFTER INSERT OR UPDATE OR DELETE ON users
   FOR EACH ROW EXECUTE FUNCTION audit_trigger_func();
 
 CREATE TRIGGER audit_trail AFTER INSERT OR UPDATE OR DELETE ON player_profiles
-  FOR EACH ROW EXECUTE FUNCTION audit_trigger_func('user_id');
+  FOR EACH ROW EXECUTE FUNCTION audit_trigger_func();
 
 CREATE TRIGGER audit_trail AFTER INSERT OR UPDATE OR DELETE ON organizations
   FOR EACH ROW EXECUTE FUNCTION audit_trigger_func();
@@ -798,11 +823,11 @@ DECLARE
     'id', 'verified_at', 'terms_version', 'terms_accepted_at',
     'created_at', 'updated_at', 'deleted_at'
   ];
-  c_keep_player_profiles constant text[] := ARRAY['user_id', 'created_at', 'updated_at'];
+  c_keep_player_profiles constant text[] := ARRAY['id', 'user_id', 'created_at', 'updated_at'];
   -- The account number is already masked to its last 4 on the way in; the
   -- holder's name and the bank are what is left to strip.
   c_keep_player_bank     constant text[] := ARRAY[
-    'id', 'user_id', 'status', 'is_active', 'verified_at', 'created_at', 'updated_at'
+    'id', 'player_id', 'status', 'is_active', 'verified_at', 'created_at', 'updated_at'
   ];
   -- The address is what identifies the invitee; token_hash is already masked
   -- and goes too.
@@ -816,11 +841,11 @@ DECLARE
   -- basis and authorisation method. A guardianship keeps the Terms version and
   -- time, the evidence of who accepted the Terms for a minor, as users does.
   c_keep_guardianships   constant text[] := ARRAY[
-    'id', 'guardian_user_id', 'dependent_user_id', 'status', 'terms_version',
+    'id', 'guardian_user_id', 'dependent_player_id', 'status', 'terms_version',
     'terms_accepted_at', 'created_at', 'revoked_at'
   ];
   c_keep_account_claims  constant text[] := ARRAY[
-    'id', 'dependent_user_id', 'guardian_user_id', 'status', 'created_at',
+    'id', 'dependent_player_id', 'guardian_user_id', 'status', 'created_at',
     'expires_at', 'accepted_at', 'cancelled_at'
   ];
   c_keep_helper_invites  constant text[] := ARRAY[
@@ -829,22 +854,26 @@ DECLARE
   ];
   c_financial            constant text[] := ARRAY[
     'payments', 'refunds', 'payouts', 'registrations', 'prize_awards', 'prize_fundings',
-    'checkout_attempts'
+    'checkout_attempts', 'prize_returns'
   ];
   v_bank_rows            integer;
   v_invitation_rows      integer;
   v_guardianship_rows    integer;
   v_emails               text[];
   v_mailboxes            text[];
+  v_players              text[];
 BEGIN
   IF p_user_id IS NULL THEN
     RAISE EXCEPTION 'USER_ID_REQUIRED' USING ERRCODE = 'P0001';
   END IF;
 
-  IF EXISTS (SELECT 1 FROM users WHERE id = p_user_id AND deleted_at IS NULL) THEN
+  -- p_user_id is a deleted account, or a deleted player with no account (a
+  -- dependent): the ids never collide, so one argument serves both.
+  IF EXISTS (SELECT 1 FROM users WHERE id = p_user_id AND deleted_at IS NULL)
+     OR EXISTS (SELECT 1 FROM player_profiles WHERE id = p_user_id) THEN
     RAISE EXCEPTION 'USER_NOT_DELETED'
       USING ERRCODE = 'P0001',
-            DETAIL  = 'Delete the users row, or set deleted_at, before anonymising its audit history.';
+            DETAIL  = 'Delete the users or player_profiles row, or set deleted_at, before anonymising its audit history.';
   END IF;
 
   -- Every address the account has had, while the users snapshots still say.
@@ -860,15 +889,33 @@ BEGIN
   ) e
   WHERE e.email IS NOT NULL AND e.email <> '[anonymised]';
 
+  -- The player rows the account held, found through the snapshots: the row
+  -- itself is gone with the account (player_profiles.user_id cascades). For a
+  -- dependent, the player is p_user_id itself.
+  SELECT COALESCE(array_agg(DISTINCT a.record_id), '{}') INTO v_players
+  FROM audit_logs a
+  WHERE a.table_name = 'player_profiles'
+    AND (   a.record_id = p_user_id::text
+         OR p_user_id::text IN (a.old_data ->> 'user_id', a.new_data ->> 'user_id'));
+
   UPDATE audit_logs a
-  SET old_data = anonymise_jsonb_except(a.old_data, k.keep),
-      new_data = anonymise_jsonb_except(a.new_data, k.keep)
-  FROM (VALUES ('users', c_keep_users), ('player_profiles', c_keep_player_profiles)) AS k(table_name, keep)
-  WHERE a.table_name = k.table_name
+  SET old_data = anonymise_jsonb_except(a.old_data, c_keep_users),
+      new_data = anonymise_jsonb_except(a.new_data, c_keep_users)
+  WHERE a.table_name = 'users'
     AND a.record_id  = p_user_id::text
-    AND (   a.old_data IS DISTINCT FROM anonymise_jsonb_except(a.old_data, k.keep)
-         OR a.new_data IS DISTINCT FROM anonymise_jsonb_except(a.new_data, k.keep));
+    AND (   a.old_data IS DISTINCT FROM anonymise_jsonb_except(a.old_data, c_keep_users)
+         OR a.new_data IS DISTINCT FROM anonymise_jsonb_except(a.new_data, c_keep_users));
   GET DIAGNOSTICS snapshots_anonymised = ROW_COUNT;
+
+  UPDATE audit_logs a
+  SET old_data = anonymise_jsonb_except(a.old_data, c_keep_player_profiles),
+      new_data = anonymise_jsonb_except(a.new_data, c_keep_player_profiles)
+  WHERE a.table_name = 'player_profiles'
+    AND a.record_id  = ANY (v_players)
+    AND (   a.old_data IS DISTINCT FROM anonymise_jsonb_except(a.old_data, c_keep_player_profiles)
+         OR a.new_data IS DISTINCT FROM anonymise_jsonb_except(a.new_data, c_keep_player_profiles));
+  GET DIAGNOSTICS v_bank_rows = ROW_COUNT;
+  snapshots_anonymised := snapshots_anonymised + v_bank_rows;
 
   -- A player bank account's audit rows are keyed by the account's own id, so
   -- they are found by the owner recorded inside the snapshot.
@@ -876,7 +923,7 @@ BEGIN
   SET old_data = anonymise_jsonb_except(a.old_data, c_keep_player_bank),
       new_data = anonymise_jsonb_except(a.new_data, c_keep_player_bank)
   WHERE a.table_name = 'player_bank_accounts'
-    AND COALESCE(a.new_data, a.old_data) ->> 'user_id' = p_user_id::text
+    AND COALESCE(a.new_data, a.old_data) ->> 'player_id' = ANY (v_players)
     AND (   a.old_data IS DISTINCT FROM anonymise_jsonb_except(a.old_data, c_keep_player_bank)
          OR a.new_data IS DISTINCT FROM anonymise_jsonb_except(a.new_data, c_keep_player_bank));
   GET DIAGNOSTICS v_bank_rows = ROW_COUNT;
@@ -902,8 +949,8 @@ BEGIN
   FROM (VALUES ('guardianships', c_keep_guardianships),
                ('account_claims', c_keep_account_claims)) AS k(table_name, keep)
   WHERE a.table_name = k.table_name
-    AND p_user_id::text IN (COALESCE(a.new_data, a.old_data) ->> 'guardian_user_id',
-                            COALESCE(a.new_data, a.old_data) ->> 'dependent_user_id')
+    AND (   COALESCE(a.new_data, a.old_data) ->> 'guardian_user_id' = p_user_id::text
+         OR COALESCE(a.new_data, a.old_data) ->> 'dependent_player_id' = ANY (v_players))
     AND (   a.old_data IS DISTINCT FROM anonymise_jsonb_except(a.old_data, k.keep)
          OR a.new_data IS DISTINCT FROM anonymise_jsonb_except(a.new_data, k.keep));
   GET DIAGNOSTICS v_guardianship_rows = ROW_COUNT;
@@ -953,13 +1000,13 @@ $function$;
 -- helper_invitations, account_claims) is kept until someone decides otherwise.
 --
 -- An unpaid registration isn't dead while registration is open: checkout
--- reuses a failed or cancelled row (start_new_payment_attempt), so counting
+-- reuses a failed or cancelled row (start_checkout), so counting
 -- from the close means a registration that can still be paid keeps all its
 -- history.
 --
 -- scope 'all': every row of the table past keep_for.
 -- scope 'never_paid': registrations only; rows of a registration that still
--- exists, isn't confirmed or forfeited, has no paid payment, and whose
+-- exists, isn't confirmed, has no paid payment, and whose
 -- tournament closed registration more than keep_for ago.
 -- =============================================
 CREATE OR REPLACE FUNCTION audit_log_retention()
@@ -1124,7 +1171,7 @@ $$;
 -- The PATCH route returns the readable 409 (naming the rejected fields); this
 -- trigger is the authority, so the rule holds for any writer including the
 -- service role and the SQL editor. Same belt-and-braces posture as
--- settle_registration_payment's amount guard.
+-- settle_checkout_attempt's amount guard.
 --
 -- The date-based stages (started, ended) are NOT enforced here: they depend
 -- on today-in-the-venue-timezone, and pinning that in the DB would duplicate
@@ -1155,8 +1202,9 @@ BEGIN
   IF NEW.prizes IS DISTINCT FROM OLD.prizes THEN
     v_changed := array_append(v_changed, 'prizes');
   END IF;
-  -- Increase-only: a raise opens more places and is allowed. (NOT NULL, so a
-  -- plain comparison is enough.)
+  -- Increase-only: a raise opens more places and is allowed. Only a draft may
+  -- leave it NULL (chk_tournament_max_participants_set), and a draft has no
+  -- payments, so a plain comparison is enough.
   IF NEW.max_participants < OLD.max_participants THEN
     v_changed := array_append(v_changed, 'max_participants (can only increase)');
   END IF;
@@ -1230,14 +1278,13 @@ CREATE TRIGGER guard_paid_fields BEFORE UPDATE ON tournaments
 
 -- =============================================
 -- TOURNAMENT BENEFICIARY GUARD
--- 004_rls.sql lets anyone with tournament.edit update a tournament row through
--- PostgREST, with no column restriction. Without this, an org admin could
+-- Defence in depth. Clients can't write to tournaments (004_rls.sql, #951), but
+-- if a client write ever came back, an org admin could
 --   PATCH /rest/v1/tournaments?id=eq.<own>
 --     {"beneficiary_organization_id": <any org>, "beneficiary_accepted_at": "now"}
 -- and redirect the payout with no acceptance, past both functions below.
 --
--- Same test as guard_users_identity_columns: auth.uid() IS NOT NULL means a user
--- JWT is driving the statement. nominate_payout_beneficiary,
+-- auth.uid() IS NOT NULL means a user JWT is driving the statement. nominate_payout_beneficiary,
 -- accept_payout_nomination and decline_payout_nomination run through the
 -- service role, which has no `sub`.
 -- =============================================
@@ -1273,13 +1320,25 @@ CREATE TRIGGER guard_beneficiary_columns BEFORE INSERT OR UPDATE ON tournaments
 -- =============================================
 -- TOURNAMENT CAPACITY ENFORCEMENT
 -- Prevents over-registration via a row-level lock. A pending_payment seat is
--- only held for a limited window (the payment timeout); after it lapses the seat
+-- only held until its checkout attempt's due_at; after that the seat
 -- stops counting toward capacity, so abandoned checkouts free their slot without
 -- a scheduler. Enforced purely in Postgres so the lock guarantee holds.
 -- =============================================
 
--- The seats a tournament has given out: confirmed registrations plus
--- pending_payment holds still inside the 10-minute window. The one definition
+-- How long a checkout holds its seats: start_checkout sets a checkout
+-- attempt's due_at to now() plus this, and the hold lapses then (#1003).
+CREATE FUNCTION checkout_hold_interval()
+RETURNS interval
+LANGUAGE sql
+IMMUTABLE
+SET search_path = public
+AS $$
+  SELECT interval '10 minutes';
+$$;
+
+-- The seats a tournament has given out: confirmed registrations, plus holds: a
+-- registration whose current payment is on a pending checkout attempt that
+-- hasn't reached its due_at. The one definition
 -- of "taken", shared by the capacity guard below and the capacity floor
 -- (guard_tournament_seats_taken). p_exclude_registration_id lets a resume
 -- ignore its own row.
@@ -1296,16 +1355,19 @@ STABLE
 SET search_path = public
 AS $$
   SELECT COUNT(*)::integer
-  FROM registrations
-  WHERE tournament_id = p_tournament_id
+  FROM registrations r
+  LEFT JOIN payments p          ON p.id = r.current_payment_id
+  LEFT JOIN checkout_attempts a ON a.id = p.checkout_attempt_id
+  WHERE r.tournament_id = p_tournament_id
     AND (
-      status = 'confirmed'
+      r.status = 'confirmed'
       OR (
-        status = 'pending_payment'
-        AND registered_at > now() - interval '10 minutes'
+        r.status = 'pending_payment'
+        AND a.status = 'pending'
+        AND a.due_at > now()
       )
     )
-    AND (p_exclude_registration_id IS NULL OR id <> p_exclude_registration_id);
+    AND (p_exclude_registration_id IS NULL OR r.id <> p_exclude_registration_id);
 $$;
 
 -- Shared capacity guard. Locks the tournament row, counts the seats taken, and
@@ -1328,6 +1390,11 @@ BEGIN
   FROM tournaments
   WHERE id = p_tournament_id
   FOR UPDATE;
+
+  IF v_max IS NULL THEN
+    RAISE EXCEPTION 'TOURNAMENT_NOT_OPEN: the tournament has no capacity set'
+      USING ERRCODE = 'P0001';
+  END IF;
 
   v_current := count_taken_seats(p_tournament_id, p_exclude_registration_id);
 
@@ -1415,10 +1482,10 @@ CREATE TRIGGER guard_seats_taken BEFORE UPDATE ON tournaments
 -- only freeze at the first PAID registration (guard_tournament_paid_fields). A
 -- player who has a live CHIP link and then pays would otherwise be confirmed
 -- against prizes raised while they were paying, which the pool no longer
--- covers: settle_registration_payment never re-checks the pool, and can't
+-- covers: settle_checkout_attempt never re-checks the pool, and can't
 -- refuse money already taken.
 --
--- So while any checkout hold is live (the same 10-minute window as
+-- So while any checkout hold is live (until the attempt's due_at, as for
 -- count_taken_seats, which is also when CHIP's due_strict makes the link
 -- unpayable), a prize change that would leave the pool short is refused. A
 -- change the money already paid in still covers is allowed, as is any change on
@@ -1462,10 +1529,13 @@ BEGIN
   END IF;
 
   SELECT COUNT(*)::integer INTO v_live
-  FROM registrations
-  WHERE tournament_id = NEW.id
-    AND status = 'pending_payment'
-    AND registered_at > now() - interval '10 minutes';
+  FROM registrations r
+  JOIN payments p          ON p.id = r.current_payment_id
+  JOIN checkout_attempts a ON a.id = p.checkout_attempt_id
+  WHERE r.tournament_id = NEW.id
+    AND r.status = 'pending_payment'
+    AND a.status = 'pending'
+    AND a.due_at > now();
 
   IF v_live > 0 THEN
     RAISE EXCEPTION
@@ -1525,7 +1595,7 @@ CREATE OR REPLACE FUNCTION set_organization_bank_account(
   p_bank_name      varchar(100),
   p_account_holder varchar(255),
   p_account_number varchar(50),
-  p_actor_id       uuid DEFAULT NULL
+  p_actor_id       uuid
 )
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -1546,6 +1616,7 @@ BEGIN
   IF NOT FOUND THEN
     RAISE EXCEPTION 'organization % not found', p_org_id USING ERRCODE = 'P0002';
   END IF;
+  PERFORM assert_org_permission(p_actor_id, p_org_id, 'bank_account.manage');
 
   SELECT * INTO v_current
     FROM organization_bank_accounts
@@ -1603,7 +1674,7 @@ $$;
 -- or helper may record it for the player they act for (p_recorded_by, #717),
 -- under an active guardianship whose basis names the wording; a guardian whose
 -- minor-basis authority has aged out may still withdraw but not grant
--- (AGED_OUT, #721). It locks the users row (as set_player_bank_account does, so
+-- (AGED_OUT, #721). It locks the player_profiles row (as set_player_bank_account does, so
 -- a save and a withdrawal cannot interleave) and writes a row only when the
 -- position changes:
 -- re-granting the same wording, or withdrawing what was never granted, is a
@@ -1612,7 +1683,7 @@ $$;
 -- server, never the request.
 -- =============================================
 CREATE OR REPLACE FUNCTION has_sensitive_data_consent(
-  p_user_id  uuid,
+  p_player_id uuid,
   p_category sensitive_data_category
 )
 RETURNS boolean
@@ -1623,14 +1694,14 @@ AS $$
   SELECT COALESCE((
     SELECT granted
       FROM sensitive_data_consents
-      WHERE user_id = p_user_id AND category = p_category
+      WHERE player_id = p_player_id AND category = p_category
       ORDER BY id DESC
       LIMIT 1
   ), false);
 $$;
 
 CREATE OR REPLACE FUNCTION record_sensitive_data_consent(
-  p_user_id     uuid,
+  p_player_id   uuid,
   p_category    sensitive_data_category,
   p_granted     boolean,
   p_version     varchar(20) DEFAULT NULL,
@@ -1643,9 +1714,20 @@ SET search_path = public
 AS $$
 DECLARE
   v_latest      sensitive_data_consents;
-  v_recorded_by uuid := NULLIF(p_recorded_by, p_user_id);
+  v_recorded_by uuid;
   v_basis       guardianship_basis;
 BEGIN
+  -- A player whose account is deleted counts as gone.
+  SELECT CASE WHEN p_recorded_by = p.user_id THEN NULL ELSE p_recorded_by END
+    INTO v_recorded_by
+    FROM player_profiles p
+    WHERE p.id = p_player_id
+      AND NOT EXISTS (SELECT 1 FROM users u WHERE u.id = p.user_id AND u.deleted_at IS NOT NULL);
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'player % not found', p_player_id USING ERRCODE = 'P0002';
+  END IF;
+
   IF p_granted IS NULL THEN
     RAISE EXCEPTION 'p_granted is required' USING ERRCODE = '22023';
   END IF;
@@ -1659,7 +1741,7 @@ BEGIN
     SELECT basis INTO v_basis
       FROM guardianships
       WHERE guardian_user_id = v_recorded_by
-        AND dependent_user_id = p_user_id
+        AND dependent_player_id = p_player_id
         AND status = 'active'
       FOR SHARE;
 
@@ -1670,24 +1752,18 @@ BEGIN
 
     IF p_granted AND minor_guardianship_aged_out(
          v_basis,
-         (SELECT date_of_birth FROM player_profiles WHERE user_id = p_user_id)
+         (SELECT date_of_birth FROM player_profiles WHERE id = p_player_id)
        ) THEN
       RAISE EXCEPTION 'AGED_OUT: the player has turned 18 and gives their own consent'
         USING ERRCODE = '42501';
     END IF;
   END IF;
 
-  PERFORM 1 FROM users
-    WHERE id = p_user_id AND deleted_at IS NULL
-    FOR UPDATE;
-
-  IF NOT FOUND THEN
-    RAISE EXCEPTION 'user % not found', p_user_id USING ERRCODE = 'P0002';
-  END IF;
+  PERFORM 1 FROM player_profiles WHERE id = p_player_id FOR UPDATE;
 
   SELECT * INTO v_latest
     FROM sensitive_data_consents
-    WHERE user_id = p_user_id AND category = p_category
+    WHERE player_id = p_player_id AND category = p_category
     ORDER BY id DESC
     LIMIT 1;
 
@@ -1702,8 +1778,8 @@ BEGIN
   END IF;
 
   INSERT INTO sensitive_data_consents
-      (user_id, category, granted, version, granted_by, on_behalf_basis)
-    VALUES (p_user_id, p_category, p_granted,
+      (player_id, category, granted, version, granted_by, on_behalf_basis)
+    VALUES (p_player_id, p_category, p_granted,
             CASE WHEN p_granted THEN p_version END,
             v_recorded_by, v_basis);
 
@@ -1733,7 +1809,7 @@ CREATE TRIGGER guard_consent_immutable
 -- SET PLAYER BANK ACCOUNT
 -- The ONLY write path for player_bank_accounts (004_rls.sql revokes client
 -- writes), and set_organization_bank_account for a person: supersede rather
--- than update, under a lock on the users row, with the same no-op rule for an
+-- than update, under a lock on the player_profiles row, with the same no-op rule for an
 -- unchanged 'verified' or 'pending' row and the same masked return.
 --
 -- Clearing (all-NULL details) deactivates the active row and inserts nothing,
@@ -1755,8 +1831,8 @@ CREATE TRIGGER guard_consent_immutable
 -- Nothing reads a full number off an inactive row: CHIP registration skips
 -- them, and emails show the last 4 only.
 -- =============================================
-CREATE FUNCTION set_player_bank_account(
-  p_user_id        uuid,
+CREATE OR REPLACE FUNCTION set_player_bank_account(
+  p_player_id      uuid,
   p_bank_code      varchar(11),
   p_bank_name      varchar(100),
   p_account_holder varchar(255),
@@ -1772,14 +1848,25 @@ DECLARE
   v_current    player_bank_accounts;
   v_row        player_bank_accounts;
   v_changed    boolean := true;
-  v_entered_by uuid := NULLIF(p_entered_by, p_user_id);
+  v_entered_by uuid;
   v_clear      boolean := p_bank_code IS NULL AND p_bank_name IS NULL
                           AND p_account_holder IS NULL AND p_account_number IS NULL;
 BEGIN
+  -- A player whose account is deleted counts as gone.
+  SELECT CASE WHEN p_entered_by = p.user_id THEN NULL ELSE p_entered_by END
+    INTO v_entered_by
+    FROM player_profiles p
+    WHERE p.id = p_player_id
+      AND NOT EXISTS (SELECT 1 FROM users u WHERE u.id = p.user_id AND u.deleted_at IS NOT NULL);
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'player % not found', p_player_id USING ERRCODE = 'P0002';
+  END IF;
+
   IF v_entered_by IS NOT NULL THEN
     PERFORM 1 FROM guardianships
       WHERE guardian_user_id = v_entered_by
-        AND dependent_user_id = p_user_id
+        AND dependent_player_id = p_player_id
         AND status = 'active'
       FOR SHARE;
     IF NOT FOUND THEN
@@ -1788,46 +1875,40 @@ BEGIN
     END IF;
   END IF;
 
-  PERFORM 1 FROM users
-    WHERE id = p_user_id AND deleted_at IS NULL
-    FOR UPDATE;
-
-  IF NOT FOUND THEN
-    RAISE EXCEPTION 'user % not found', p_user_id USING ERRCODE = 'P0002';
-  END IF;
+  PERFORM 1 FROM player_profiles WHERE id = p_player_id FOR UPDATE;
 
   SELECT * INTO v_current
     FROM player_bank_accounts
-    WHERE user_id = p_user_id AND is_active;
+    WHERE player_id = p_player_id AND is_active;
 
   IF v_clear THEN
     UPDATE player_bank_accounts
       SET is_active = false
-      WHERE user_id = p_user_id AND is_active;
+      WHERE player_id = p_player_id AND is_active;
     v_changed := FOUND;
 
     DELETE FROM player_bank_accounts b
-      WHERE b.user_id = p_user_id
+      WHERE b.player_id = p_player_id
         AND NOT EXISTS (SELECT 1 FROM prize_awards a WHERE a.bank_account_id = b.id);
 
     UPDATE player_bank_accounts
       SET account_number = '****' || right(account_number, 4),
           redacted_at    = now()
-      WHERE user_id = p_user_id AND redacted_at IS NULL;
+      WHERE player_id = p_player_id AND redacted_at IS NULL;
 
-    PERFORM record_sensitive_data_consent(p_user_id, 'financial', false, NULL, v_entered_by);
+    PERFORM record_sensitive_data_consent(p_player_id, 'financial', false, NULL, v_entered_by);
     RETURN jsonb_build_object('changed', v_changed, 'id', NULL);
   END IF;
 
   IF EXISTS (
     SELECT 1 FROM guardianships
-    WHERE dependent_user_id = p_user_id AND status = 'active' AND basis = 'minor'
+    WHERE dependent_player_id = p_player_id AND status = 'active' AND basis = 'minor'
   ) THEN
     RAISE EXCEPTION 'MINOR_DEPENDENT: a minor''s prizes are paid to their guardian''s bank account'
       USING ERRCODE = 'P0001';
   END IF;
 
-  IF NOT has_sensitive_data_consent(p_user_id, 'financial') THEN
+  IF NOT has_sensitive_data_consent(p_player_id, 'financial') THEN
     RAISE EXCEPTION 'CONSENT_REQUIRED: bank details need the player''s financial data consent'
       USING ERRCODE = 'P0001';
   END IF;
@@ -1845,12 +1926,12 @@ BEGIN
   ELSE
     UPDATE player_bank_accounts
       SET is_active = false
-      WHERE user_id = p_user_id AND is_active;
+      WHERE player_id = p_player_id AND is_active;
 
     INSERT INTO player_bank_accounts (
-      user_id, bank_name, bank_code, account_holder, account_number, entered_by
+      player_id, bank_name, bank_code, account_holder, account_number, entered_by
     ) VALUES (
-      p_user_id, p_bank_name, p_bank_code, p_account_holder, p_account_number, v_entered_by
+      p_player_id, p_bank_name, p_bank_code, p_account_holder, p_account_number, v_entered_by
     )
     RETURNING * INTO v_row;
   END IF;
@@ -2220,6 +2301,14 @@ DECLARE
   v_new_status    approval_status;
   v_reviewed_at   timestamptz := now();
 BEGIN
+  IF p_action IS NULL OR p_action NOT IN ('approve', 'reject') THEN
+    RAISE EXCEPTION 'action must be approve or reject, got %', p_action USING ERRCODE = '22023';
+  END IF;
+  IF p_action = 'reject' AND (p_rejection_reason IS NULL OR btrim(p_rejection_reason) = '') THEN
+    RAISE EXCEPTION 'a rejection reason is required' USING ERRCODE = '22023';
+  END IF;
+  PERFORM assert_platform_permission(p_reviewer_id, 'platform.manage');
+
   -- Lock the organization row so concurrent reviews serialize.
   SELECT * INTO v_org
     FROM organizations
@@ -2237,6 +2326,23 @@ BEGIN
       USING ERRCODE = 'P0001';
   END IF;
 
+  IF p_action = 'approve' AND v_org.approval_status = 'approved' THEN
+    RETURN jsonb_build_object(
+      'id', v_org.id,
+      'name', v_org.name,
+      'approval_status', v_org.approval_status,
+      'reviewed_at', v_org.reviewed_at,
+      'already_reviewed', true
+    );
+  END IF;
+
+  -- Rejecting an approved organization isn't a review: ending a partnership is
+  -- end_organization_partnership.
+  IF v_org.approval_status <> 'pending' THEN
+    RAISE EXCEPTION 'APPLICATION_NOT_PENDING: only a pending application can be reviewed'
+      USING ERRCODE = 'P0001';
+  END IF;
+
   v_new_status := CASE p_action WHEN 'approve' THEN 'approved' ELSE 'rejected' END;
 
   BEGIN
@@ -2244,7 +2350,7 @@ BEGIN
       SET approval_status  = v_new_status,
           reviewed_by      = p_reviewer_id,
           reviewed_at      = v_reviewed_at,
-          rejection_reason = CASE WHEN p_action = 'reject' THEN p_rejection_reason ELSE NULL END
+          rejection_reason = CASE WHEN p_action = 'reject' THEN btrim(p_rejection_reason) END
       WHERE id = p_org_id;
   EXCEPTION
     WHEN unique_violation THEN
@@ -2279,7 +2385,7 @@ BEGIN
     VALUES (
       p_org_id,
       v_new_status::text::org_application_event,
-      CASE WHEN p_action = 'reject' THEN p_rejection_reason END,
+      CASE WHEN p_action = 'reject' THEN btrim(p_rejection_reason) END,
       p_reviewer_id,
       v_reviewed_at
     );
@@ -2288,7 +2394,8 @@ BEGIN
     'id', v_org.id,
     'name', v_org.name,
     'approval_status', v_new_status,
-    'reviewed_at', v_reviewed_at
+    'reviewed_at', v_reviewed_at,
+    'already_reviewed', false
   );
 END;
 $$;
@@ -2328,6 +2435,14 @@ DECLARE
   v_refunds_due  bigint;
   v_held         bigint;
 BEGIN
+  IF p_action IS NULL OR p_action NOT IN ('approve', 'reject') THEN
+    RAISE EXCEPTION 'action must be approve or reject, got %', p_action USING ERRCODE = '22023';
+  END IF;
+  IF p_action = 'reject' AND (p_rejection_reason IS NULL OR btrim(p_rejection_reason) = '') THEN
+    RAISE EXCEPTION 'a rejection reason is required' USING ERRCODE = '22023';
+  END IF;
+  PERFORM assert_platform_permission(p_reviewer_id, 'platform.manage');
+
   -- Lock the request row so concurrent reviews serialize.
   SELECT * INTO v_request
     FROM tournament_cancellation_requests
@@ -2398,7 +2513,7 @@ BEGIN
     SET status           = v_new_status,
         reviewed_by      = p_reviewer_id,
         reviewed_at      = v_reviewed_at,
-        rejection_reason = CASE WHEN p_action = 'reject' THEN p_rejection_reason ELSE NULL END
+        rejection_reason = CASE WHEN p_action = 'reject' THEN btrim(p_rejection_reason) END
     WHERE id = p_request_id;
 
   IF p_action = 'approve' THEN
@@ -2408,8 +2523,8 @@ BEGIN
 
     -- Queue a full refund for every confirmed (paid) player. The amount is the
     -- gross the player actually paid, sourced from their current (paid)
-    -- registration payment. pending_payment/failed/cancelled players never paid,
-    -- and forfeited players explicitly get no refund — so they're excluded.
+    -- registration payment. Registrations in any other status never paid, so
+    -- they're excluded.
     -- ON CONFLICT makes this idempotent against uniq_refund_per_registration:
     -- a refund already exists → leave it untouched.
     INSERT INTO refunds (
@@ -2525,10 +2640,7 @@ BEGIN
   IF NOT FOUND THEN
     RAISE EXCEPTION 'tournament % not found', p_tournament_id USING ERRCODE = 'P0002';
   END IF;
-  IF NOT has_org_permission_for_user(p_user_id, v_tournament.organization_id, 'payout.request') THEN
-    RAISE EXCEPTION 'NOMINATION_FORBIDDEN: payout.request is required on the organizing organization'
-      USING ERRCODE = '42501';
-  END IF;
+  PERFORM assert_org_permission(p_user_id, v_tournament.organization_id, 'payout.request', 'NOMINATION_FORBIDDEN');
   IF v_tournament.status = 'cancelled' THEN
     RAISE EXCEPTION 'NOMINATION_CLOSED: this tournament is cancelled' USING ERRCODE = 'P0001';
   END IF;
@@ -2570,10 +2682,7 @@ BEGIN
   IF v_tournament.beneficiary_organization_id IS NULL THEN
     RAISE EXCEPTION 'NOMINATION_NOT_FOUND: this tournament has no pending nomination' USING ERRCODE = 'P0002';
   END IF;
-  IF NOT has_org_permission_for_user(p_user_id, v_tournament.beneficiary_organization_id, 'payout.request') THEN
-    RAISE EXCEPTION 'NOMINATION_FORBIDDEN: payout.request is required on the nominated organization'
-      USING ERRCODE = '42501';
-  END IF;
+  PERFORM assert_org_permission(p_user_id, v_tournament.beneficiary_organization_id, 'payout.request', 'NOMINATION_FORBIDDEN');
   -- Idempotent: a double-click or a retried request is not an error.
   IF v_tournament.beneficiary_accepted_at IS NOT NULL THEN
     RETURN jsonb_build_object(
@@ -2624,10 +2733,7 @@ BEGIN
   IF v_tournament.beneficiary_organization_id IS NULL THEN
     RAISE EXCEPTION 'NOMINATION_NOT_FOUND: this tournament has no pending nomination' USING ERRCODE = 'P0002';
   END IF;
-  IF NOT has_org_permission_for_user(p_user_id, v_tournament.beneficiary_organization_id, 'payout.request') THEN
-    RAISE EXCEPTION 'NOMINATION_FORBIDDEN: payout.request is required on the nominated organization'
-      USING ERRCODE = '42501';
-  END IF;
+  PERFORM assert_org_permission(p_user_id, v_tournament.beneficiary_organization_id, 'payout.request', 'NOMINATION_FORBIDDEN');
   IF v_tournament.beneficiary_accepted_at IS NOT NULL THEN
     RAISE EXCEPTION 'NOMINATION_ACCEPTED: an accepted nomination can only be withdrawn by the organizer'
       USING ERRCODE = 'P0001';
@@ -2671,9 +2777,7 @@ DECLARE
   v_expires timestamptz;
   v_resent  boolean;
 BEGIN
-  IF NOT has_org_permission_for_user(p_invited_by, p_org_id, 'org.invite') THEN
-    RAISE EXCEPTION 'INVITATION_FORBIDDEN: org.invite is required' USING ERRCODE = '42501';
-  END IF;
+  PERFORM assert_org_permission(p_invited_by, p_org_id, 'org.invite', 'INVITATION_FORBIDDEN');
   IF NOT EXISTS (
     SELECT 1 FROM organizations
      WHERE id = p_org_id AND approval_status = 'approved' AND deleted_at IS NULL
@@ -2922,9 +3026,7 @@ BEGIN
     RAISE EXCEPTION 'INVITATION_NOT_FOUND: invitation % not found', p_invitation_id
       USING ERRCODE = 'P0002';
   END IF;
-  IF NOT has_org_permission_for_user(p_user_id, p_org_id, 'org.invite') THEN
-    RAISE EXCEPTION 'INVITATION_FORBIDDEN: org.invite is required' USING ERRCODE = '42501';
-  END IF;
+  PERFORM assert_org_permission(p_user_id, p_org_id, 'org.invite', 'INVITATION_FORBIDDEN');
   IF v_inv.status <> 'pending' THEN
     RAISE EXCEPTION 'INVITATION_CLOSED: this invitation was %', v_inv.status USING ERRCODE = 'P0001';
   END IF;
@@ -2944,20 +3046,23 @@ $function$;
 -- function then runs with the owner's rights.
 --
 -- The functions below take the acting user, organization or reviewer as plain
--- arguments and check none of it themselves; the API routes do that before
--- calling them through the service role. Left callable, a client could replace
--- any organization's payout account, file an application as someone else, or
+-- arguments. Those that act for a user check that user's permission
+-- themselves (assert_platform_permission / assert_org_permission, #1002), as
+-- the API routes also do before calling them through the service role. Left
+-- callable, a client could still pass someone else's id: replace an
+-- organization's payout account, file an application as someone else, or
 -- approve its own organization. So EXECUTE is revoked from every client role
 -- (PUBLIC alone is not enough: anon and authenticated hold their own grants)
 -- and granted to service_role only.
 --
--- Nested calls are unaffected: create_organization_application calls
--- set_organization_bank_account as the function owner, not as the client.
+-- Nested calls are unaffected: a function that calls another runs it as the
+-- function owner, not as the client.
 --
--- Deliberately still callable by clients: app_user_id, can_act_for,
--- has_global_permission, has_org_permission, is_org_member, is_org_approved
--- (RLS policies and the user-session permission checks depend on them) and
--- get_participant_counts (read-only, public counts).
+-- Deliberately still callable by clients: app_user_id, app_player_id,
+-- can_act_for, has_sensitive_data_consent, has_global_permission,
+-- has_org_permission, is_org_member (RLS and storage policies and the
+-- user-session permission checks depend on them) and get_participant_counts
+-- (read-only, public counts).
 --
 -- anonymise_user_audit_logs is not SECURITY DEFINER, and audit_logs has no
 -- UPDATE policy, so a client call would change nothing. It is revoked anyway:
@@ -3050,33 +3155,45 @@ CREATE TRIGGER enforce_guardianship_limit
 -- and a helper being accepted for the same player can't both pass. The name
 -- sorts before enforce_guardianship_limit, so this trigger takes the locks
 -- before that one does and the order stays the same.
-CREATE FUNCTION enforce_helper_guardian_exclusive()
+CREATE OR REPLACE FUNCTION enforce_helper_guardian_exclusive()
 RETURNS trigger
 LANGUAGE plpgsql
 SET search_path = public
 AS $$
+DECLARE
+  v_dependent_user   uuid;
+  v_guardian_player  uuid;
 BEGIN
-  IF NEW.status <> 'active' OR NEW.guardian_user_id = NEW.dependent_user_id THEN
+  SELECT user_id INTO v_dependent_user
+  FROM player_profiles
+  WHERE id = NEW.dependent_player_id;
+
+  IF v_dependent_user = NEW.guardian_user_id THEN
+    RAISE EXCEPTION 'a player can''t act for themselves'
+      USING ERRCODE = '23514';
+  END IF;
+
+  IF NEW.status <> 'active' THEN
     RETURN NEW;
   END IF;
   IF TG_OP = 'UPDATE'
      AND OLD.status = 'active'
      AND OLD.guardian_user_id = NEW.guardian_user_id
-     AND OLD.dependent_user_id = NEW.dependent_user_id
+     AND OLD.dependent_player_id = NEW.dependent_player_id
      AND OLD.authorisation_method IS NOT DISTINCT FROM NEW.authorisation_method THEN
     RETURN NEW;
   END IF;
 
   PERFORM 1
   FROM users
-  WHERE id IN (NEW.guardian_user_id, NEW.dependent_user_id)
+  WHERE id IN (NEW.guardian_user_id, v_dependent_user)
   ORDER BY id
   FOR NO KEY UPDATE;
 
   IF NEW.authorisation_method = 'player_invite' AND EXISTS (
     SELECT 1
     FROM guardianships
-    WHERE guardian_user_id = NEW.dependent_user_id
+    WHERE guardian_user_id = v_dependent_user
       AND status = 'active'
       AND id <> NEW.id
   ) THEN
@@ -3084,10 +3201,14 @@ BEGIN
       USING ERRCODE = 'P0001';
   END IF;
 
+  SELECT id INTO v_guardian_player
+  FROM player_profiles
+  WHERE user_id = NEW.guardian_user_id;
+
   IF EXISTS (
     SELECT 1
     FROM guardianships
-    WHERE dependent_user_id = NEW.guardian_user_id
+    WHERE dependent_player_id = v_guardian_player
       AND status = 'active'
       AND authorisation_method = 'player_invite'
       AND id <> NEW.id
@@ -3101,7 +3222,7 @@ END;
 $$;
 
 CREATE TRIGGER enforce_helper_guardian_exclusive
-  BEFORE INSERT OR UPDATE OF status, guardian_user_id, dependent_user_id, authorisation_method
+  BEFORE INSERT OR UPDATE OF status, guardian_user_id, dependent_player_id, authorisation_method
   ON guardianships
   FOR EACH ROW EXECUTE FUNCTION enforce_helper_guardian_exclusive();
 
@@ -3130,6 +3251,7 @@ DECLARE
   v_email      text := lower(btrim(p_email));
   v_expires_at timestamptz := now() + interval '72 hours';
   v_player     users;
+  v_player_id  uuid;
   v_id         uuid;
 BEGIN
   SELECT * INTO v_player
@@ -3137,11 +3259,12 @@ BEGIN
   WHERE id = p_player_user_id
   FOR NO KEY UPDATE;
 
-  IF NOT FOUND
-     OR v_player.account_type <> 'self'
-     OR v_player.auth_user_id IS NULL
+  SELECT id INTO v_player_id FROM player_profiles WHERE user_id = p_player_user_id;
+
+  IF v_player.id IS NULL
+     OR v_player_id IS NULL
      OR v_player.deleted_at IS NOT NULL
-     OR self_managed_minor(p_player_user_id) THEN
+     OR self_managed_minor(v_player_id) THEN
     RAISE EXCEPTION 'HELPER_INVITE_NOT_ALLOWED: only a self-managed account aged 18 or over can invite a helper'
       USING ERRCODE = 'P0001';
   END IF;
@@ -3156,10 +3279,7 @@ BEGIN
       USING ERRCODE = 'P0001';
   END IF;
 
-  IF coalesce(v_email, '') = '' OR strpos(v_email, '@') < 2 THEN
-    RAISE EXCEPTION 'INVALID_HELPER_INVITATION: a valid email address is required'
-      USING ERRCODE = 'P0001';
-  END IF;
+  PERFORM assert_email_shaped(v_email);
   IF p_relationship = 'legal_guardian' THEN
     RAISE EXCEPTION 'INVALID_HELPER_INVITATION: a helper can''t be invited as a legal guardian'
       USING ERRCODE = 'P0001';
@@ -3174,7 +3294,7 @@ BEGIN
     SELECT 1
     FROM guardianships g
     JOIN users h ON h.id = g.guardian_user_id
-    WHERE g.dependent_user_id = p_player_user_id
+    WHERE g.dependent_player_id = v_player_id
       AND g.status = 'active'
       AND h.deleted_at IS NULL
       AND h.email_canonical = canonical_email(v_email)
@@ -3186,7 +3306,7 @@ BEGIN
   IF EXISTS (
     SELECT 1
     FROM guardianships
-    WHERE dependent_user_id = p_player_user_id
+    WHERE dependent_player_id = v_player_id
       AND status = 'active'
       AND authorisation_method = 'player_invite'
   ) THEN
@@ -3237,7 +3357,7 @@ $function$;
 -- for the same player can't both pass; uq_guardianships_one_active_helper
 -- catches anything that gets past it. A successful accept revokes the player's
 -- other pending invitations (responded_by NULL: the system closed them).
-CREATE FUNCTION accept_helper_invitation(
+CREATE OR REPLACE FUNCTION accept_helper_invitation(
   p_token_hash     text,
   p_helper_user_id uuid,
   p_terms_version  text
@@ -3250,6 +3370,7 @@ DECLARE
   v_inv          helper_invitations;
   v_helper       users;
   v_player       users;
+  v_player_id    uuid;
   v_existing     guardianships;
   v_guardianship uuid;
 BEGIN
@@ -3284,17 +3405,16 @@ BEGIN
     RAISE EXCEPTION 'HELPER_SELF: you can''t be your own helper'
       USING ERRCODE = 'P0001';
   END IF;
-  IF v_helper.account_type <> 'self'
-     OR v_helper.auth_user_id IS NULL
-     OR self_managed_minor(v_helper.id) THEN
+  IF self_managed_minor((SELECT id FROM player_profiles WHERE user_id = v_helper.id)) THEN
     RAISE EXCEPTION 'HELPER_NOT_ELIGIBLE: a helper must hold their own account and be 18 or over'
       USING ERRCODE = 'P0001';
   END IF;
 
   SELECT * INTO v_player FROM users WHERE id = v_inv.player_user_id;
-  IF v_player.deleted_at IS NOT NULL
-     OR v_player.account_type <> 'self'
-     OR v_player.auth_user_id IS NULL THEN
+  SELECT id INTO v_player_id FROM player_profiles WHERE user_id = v_inv.player_user_id;
+  IF v_player.id IS NULL
+     OR v_player.deleted_at IS NOT NULL
+     OR v_player_id IS NULL THEN
     RAISE EXCEPTION 'HELPER_INVITE_NOT_ALLOWED: this player can no longer be helped through an invitation'
       USING ERRCODE = 'P0001';
   END IF;
@@ -3313,7 +3433,7 @@ BEGIN
   SELECT * INTO v_existing
   FROM guardianships
   WHERE guardian_user_id = v_helper.id
-    AND dependent_user_id = v_inv.player_user_id
+    AND dependent_player_id = v_player_id
   FOR UPDATE;
 
   IF FOUND AND v_existing.status = 'active' THEN
@@ -3324,7 +3444,7 @@ BEGIN
   IF EXISTS (
     SELECT 1
     FROM guardianships
-    WHERE dependent_user_id = v_inv.player_user_id
+    WHERE dependent_player_id = v_player_id
       AND status = 'active'
       AND authorisation_method = 'player_invite'
   ) THEN
@@ -3345,10 +3465,10 @@ BEGIN
     v_guardianship := v_existing.id;
   ELSE
     INSERT INTO guardianships (
-      guardian_user_id, dependent_user_id, relationship, basis,
+      guardian_user_id, dependent_player_id, relationship, basis,
       authorisation_method, terms_version, terms_accepted_at
     ) VALUES (
-      v_helper.id, v_inv.player_user_id, v_inv.relationship, 'authorised',
+      v_helper.id, v_player_id, v_inv.relationship, 'authorised',
       'player_invite', p_terms_version, now()
     )
     RETURNING id INTO v_guardianship;
@@ -3468,10 +3588,10 @@ $$;
 -- =============================================
 -- The player revokes a helper, or the helper steps down. Either side, at any
 -- time; nothing else changes, so registrations and payments the helper made
--- stay as they are. The player can end any active guardianship over their own
--- self-managed account, not only invited ones: an adult with capacity decides
--- who acts for them.
-CREATE FUNCTION end_helper_guardianship(
+-- stay as they are. A player with an account can end any active guardianship
+-- over them, not only invited ones: an adult with capacity decides who acts
+-- for them.
+CREATE OR REPLACE FUNCTION end_helper_guardianship(
   p_user_id         uuid,
   p_guardianship_id uuid
 )
@@ -3485,12 +3605,12 @@ DECLARE
 BEGIN
   SELECT g.* INTO v_g
   FROM guardianships g
-  JOIN users d ON d.id = g.dependent_user_id
+  JOIN player_profiles d ON d.id = g.dependent_player_id
   WHERE g.id = p_guardianship_id
     AND g.status = 'active'
     AND (
       g.guardian_user_id = p_user_id
-      OR (g.dependent_user_id = p_user_id AND d.account_type = 'self')
+      OR d.user_id = p_user_id
     )
   FOR UPDATE OF g;
   IF NOT FOUND THEN
@@ -3508,7 +3628,7 @@ BEGIN
     'guardianship_id', v_g.id,
     'ended_by', v_ended,
     'guardian_user_id', v_g.guardian_user_id,
-    'dependent_user_id', v_g.dependent_user_id
+    'dependent_player_id', v_g.dependent_player_id
   );
 END;
 $$;
@@ -3516,14 +3636,13 @@ $$;
 -- =============================================
 -- DEPENDENTS (#712)
 -- A dependent is a player record with no login: a parent's child, or an
--- assisted adult whose carer acts for them. Both are a users row
--- (account_type 'managed', no auth_user_id), a player_profiles row and a
--- guardianships row. Called by the API with the service role. Errors are
--- RAISEd with a CODE: prefix and SQLSTATE P0001.
+-- assisted adult whose carer acts for them. Both are a player_profiles row
+-- with no user_id, and a guardianships row (#1000). Called by the API with the
+-- service role. Errors are RAISEd with a CODE: prefix and SQLSTATE P0001.
 --
--- create_dependent inserts the three rows in one transaction and returns
--- {dependent_id, guardianship_id, reactivated}.
---   - The guardian must be a live self-managed account with a login.
+-- create_dependent inserts both rows in one transaction and returns
+-- {dependent_id (the player id), guardianship_id, reactivated}.
+--   - The guardian must be a live account.
 --   - basis 'minor' needs a date of birth under 18 today in Malaysia
 --     (Asia/Kuala_Lumpur), the same rule as self_managed_minor; 'authorised'
 --     needs 18 or over, and records authorisation_method =
@@ -3531,7 +3650,7 @@ $$;
 --   - 'appointed' is refused (BASIS_NOT_SUPPORTED): an appointed guardian
 --     needs proof, and there is no document upload or admin review for it yet.
 --   - Adding the same dependent again (same first name, last name and date of
---     birth, case-insensitively, among this guardian's managed dependents)
+--     birth, case-insensitively, among this guardian's dependents)
 --     never creates a second player record. A revoked guardianship is
 --     reactivated; an active one raises DEPENDENT_EXISTS.
 --   - The guardian's users row is locked first, so two concurrent adds of the
@@ -3539,14 +3658,13 @@ $$;
 -- =============================================
 
 
-CREATE FUNCTION public.create_dependent(p_guardian_user_id uuid, p_first_name text, p_last_name text, p_date_of_birth date, p_relationship guardianship_relationship, p_basis guardianship_basis, p_terms_version text, p_gender gender DEFAULT NULL::gender, p_nationality text DEFAULT NULL::text, p_contact_email text DEFAULT NULL::text)
+CREATE OR REPLACE FUNCTION public.create_dependent(p_guardian_user_id uuid, p_first_name text, p_last_name text, p_date_of_birth date, p_relationship guardianship_relationship, p_basis guardianship_basis, p_terms_version text, p_gender gender DEFAULT NULL::gender, p_nationality text DEFAULT NULL::text, p_contact_email text DEFAULT NULL::text)
  RETURNS jsonb
  LANGUAGE plpgsql
  SET search_path TO 'public'
 AS $function$
 DECLARE
-  v_today         date := (now() AT TIME ZONE 'Asia/Kuala_Lumpur')::date;
-  v_adult_cutoff  date := (v_today - interval '18 years')::date;
+  v_today         date := malaysia_today();
   v_first_name    text := btrim(p_first_name);
   v_last_name     text := btrim(p_last_name);
   v_nationality   text := NULLIF(btrim(p_nationality), '');
@@ -3559,12 +3677,10 @@ BEGIN
   PERFORM 1
   FROM users
   WHERE id = p_guardian_user_id
-    AND account_type = 'self'
-    AND auth_user_id IS NOT NULL
     AND deleted_at IS NULL
   FOR NO KEY UPDATE;
   IF NOT FOUND THEN
-    RAISE EXCEPTION 'GUARDIAN_NOT_ELIGIBLE: only a self-managed account can add dependents'
+    RAISE EXCEPTION 'GUARDIAN_NOT_ELIGIBLE: only a live account can add dependents'
       USING ERRCODE = 'P0001';
   END IF;
 
@@ -3582,7 +3698,7 @@ BEGIN
   END IF;
 
   IF p_basis = 'minor' THEN
-    IF p_date_of_birth <= v_adult_cutoff THEN
+    IF eighteenth_birthday(p_date_of_birth) <= v_today THEN
       RAISE EXCEPTION 'BASIS_AGE_MISMATCH: basis minor needs a dependent under 18'
         USING ERRCODE = 'P0001';
     END IF;
@@ -3592,23 +3708,21 @@ BEGIN
     END IF;
     v_method := NULL;
   ELSE
-    IF p_date_of_birth > v_adult_cutoff THEN
+    IF eighteenth_birthday(p_date_of_birth) > v_today THEN
       RAISE EXCEPTION 'BASIS_AGE_MISMATCH: basis % needs a dependent aged 18 or over', p_basis
         USING ERRCODE = 'P0001';
     END IF;
     v_method := 'guardian_attestation';
   END IF;
 
-  SELECT g.id AS guardianship_id, g.status, u.id AS dependent_id
+  SELECT g.id AS guardianship_id, g.status, p.id AS dependent_id
   INTO v_existing
   FROM guardianships g
-  JOIN users u ON u.id = g.dependent_user_id
-  JOIN player_profiles p ON p.user_id = u.id
+  JOIN player_profiles p ON p.id = g.dependent_player_id
   WHERE g.guardian_user_id = p_guardian_user_id
-    AND u.account_type = 'managed'
-    AND u.deleted_at IS NULL
-    AND lower(u.first_name) = lower(v_first_name)
-    AND lower(u.last_name) = lower(v_last_name)
+    AND p.user_id IS NULL
+    AND lower(p.first_name) = lower(v_first_name)
+    AND lower(p.last_name) = lower(v_last_name)
     AND p.date_of_birth = p_date_of_birth
     AND g.status IN ('active', 'revoked')
   ORDER BY (g.status = 'active') DESC, g.created_at
@@ -3631,7 +3745,7 @@ BEGIN
         terms_accepted_at    = now()
     WHERE id = v_existing.guardianship_id;
 
-    UPDATE users
+    UPDATE player_profiles
     SET contact_email = v_contact_email
     WHERE id = v_existing.dependent_id
       AND contact_email IS DISTINCT FROM v_contact_email;
@@ -3643,15 +3757,16 @@ BEGIN
     );
   END IF;
 
-  INSERT INTO users (email, first_name, last_name, account_type, contact_email)
-  VALUES (NULL, v_first_name, v_last_name, 'managed', v_contact_email)
+  INSERT INTO player_profiles (
+    first_name, last_name, contact_email, date_of_birth, gender, nationality
+  )
+  VALUES (
+    v_first_name, v_last_name, v_contact_email, p_date_of_birth, p_gender, v_nationality
+  )
   RETURNING id INTO v_dependent_id;
 
-  INSERT INTO player_profiles (user_id, date_of_birth, gender, nationality)
-  VALUES (v_dependent_id, p_date_of_birth, p_gender, v_nationality);
-
   INSERT INTO guardianships (
-    guardian_user_id, dependent_user_id, relationship, basis,
+    guardian_user_id, dependent_player_id, relationship, basis,
     terms_version, terms_accepted_at, authorisation_method
   ) VALUES (
     p_guardian_user_id, v_dependent_id, p_relationship, p_basis,
@@ -3679,23 +3794,22 @@ $function$;
 --     or abandoned first.
 --   - Confirmed registrations for tournaments that haven't ended are not
 --     cancelled; they are returned so the API can warn about them.
-CREATE FUNCTION revoke_dependent(
+CREATE OR REPLACE FUNCTION revoke_dependent(
   p_guardian_user_id  uuid,
-  p_dependent_user_id uuid
+  p_dependent_player_id uuid
 )
 RETURNS jsonb
 LANGUAGE plpgsql
 SET search_path = public
 AS $$
 DECLARE
-  v_today        date := (now() AT TIME ZONE 'Asia/Kuala_Lumpur')::date;
   v_guardianship uuid;
   v_upcoming     jsonb;
 BEGIN
   SELECT id INTO v_guardianship
   FROM guardianships
   WHERE guardian_user_id = p_guardian_user_id
-    AND dependent_user_id = p_dependent_user_id
+    AND dependent_player_id = p_dependent_player_id
     AND status = 'active'
   FOR UPDATE;
   IF NOT FOUND THEN
@@ -3705,7 +3819,7 @@ BEGIN
 
   IF EXISTS (
     SELECT 1 FROM registrations
-    WHERE user_id = p_dependent_user_id
+    WHERE player_id = p_dependent_player_id
       AND status = 'pending_payment'
   ) THEN
     RAISE EXCEPTION 'DEPENDENT_HAS_PENDING_PAYMENT: finish or abandon the dependent''s pending checkout first'
@@ -3721,10 +3835,10 @@ BEGIN
   INTO v_upcoming
   FROM registrations r
   JOIN tournaments t ON t.id = r.tournament_id
-  WHERE r.user_id = p_dependent_user_id
+  WHERE r.player_id = p_dependent_player_id
     AND r.status = 'confirmed'
     AND t.status <> 'cancelled'
-    AND t.end_date >= v_today;
+    AND t.end_date >= (now() AT TIME ZONE t.timezone)::date;
 
   UPDATE guardianships
   SET status = 'revoked',
@@ -3742,19 +3856,19 @@ $$;
 -- ACCOUNT CLAIMS (#720)
 -- Called by the API with the service role. Errors are RAISEd with a CODE:
 -- prefix. Locks, in one order everywhere: the dependent's pending claim, then
--- the guardianship, then the dependent's users row, so a resend racing an
--- acceptance waits instead of deadlocking. Guardianship before users is also
--- the order checkout and consent recording use.
+-- the guardianship, then the dependent's player_profiles row, so a resend
+-- racing an acceptance waits instead of deadlocking. Guardianship before the
+-- player is also the order checkout and consent recording use.
 --
 -- create_account_claim: the guardian starts a handover. Needs an active
--- guardianship (DEPENDENT_NOT_FOUND), a managed dependent (CLAIM_NOT_ALLOWED),
+-- guardianship (DEPENDENT_NOT_FOUND), a dependent with no login (CLAIM_NOT_ALLOWED),
 -- a date of birth that makes them 18 or over (UNDER_18), and an address that
 -- no account uses yet (EMAIL_TAKEN: we don't merge automatically, the player
 -- contacts support). Starting another claim cancels the pending one.
 -- =============================================
-CREATE FUNCTION create_account_claim(
+CREATE OR REPLACE FUNCTION create_account_claim(
   p_guardian_user_id  uuid,
-  p_dependent_user_id uuid,
+  p_dependent_player_id uuid,
   p_email             text,
   p_token_hash        text
 )
@@ -3764,18 +3878,17 @@ SET search_path = public
 AS $$
 DECLARE
   v_email   text := lower(btrim(p_email));
-  v_user    users;
-  v_dob     date;
+  v_player  player_profiles;
   v_claim   account_claims;
 BEGIN
   PERFORM 1 FROM account_claims
-    WHERE dependent_user_id = p_dependent_user_id
+    WHERE dependent_player_id = p_dependent_player_id
       AND status = 'pending'
     FOR UPDATE;
 
   PERFORM 1 FROM guardianships
     WHERE guardian_user_id = p_guardian_user_id
-      AND dependent_user_id = p_dependent_user_id
+      AND dependent_player_id = p_dependent_player_id
       AND status = 'active'
     FOR UPDATE;
   IF NOT FOUND THEN
@@ -3783,22 +3896,19 @@ BEGIN
       USING ERRCODE = 'P0001';
   END IF;
 
-  SELECT * INTO v_user FROM users WHERE id = p_dependent_user_id FOR UPDATE;
-  IF v_user.account_type <> 'managed' OR v_user.deleted_at IS NOT NULL THEN
+  SELECT * INTO v_player FROM player_profiles WHERE id = p_dependent_player_id FOR UPDATE;
+  IF v_player.user_id IS NOT NULL THEN
     RAISE EXCEPTION 'CLAIM_NOT_ALLOWED: only a dependent with no login of their own can be handed over'
       USING ERRCODE = 'P0001';
   END IF;
 
-  SELECT date_of_birth INTO v_dob FROM player_profiles WHERE user_id = p_dependent_user_id;
-  IF v_dob IS NULL
-     OR v_dob > ((now() AT TIME ZONE 'Asia/Kuala_Lumpur')::date - interval '18 years')::date THEN
+  IF v_player.date_of_birth IS NULL
+     OR eighteenth_birthday(v_player.date_of_birth) > malaysia_today() THEN
     RAISE EXCEPTION 'UNDER_18: a player must be 18 or over to hold their own account'
       USING ERRCODE = 'P0001';
   END IF;
 
-  IF v_email = '' OR strpos(v_email, '@') = 0 THEN
-    RAISE EXCEPTION 'INVALID_EMAIL: an email address is required' USING ERRCODE = '22023';
-  END IF;
+  PERFORM assert_email_shaped(v_email);
 
   IF email_registered(v_email) THEN
     RAISE EXCEPTION 'EMAIL_TAKEN: an account already uses this email'
@@ -3807,11 +3917,11 @@ BEGIN
 
   UPDATE account_claims
     SET status = 'cancelled', cancelled_at = now()
-    WHERE dependent_user_id = p_dependent_user_id
+    WHERE dependent_player_id = p_dependent_player_id
       AND status = 'pending';
 
-  INSERT INTO account_claims (dependent_user_id, guardian_user_id, email, token_hash, expires_at)
-    VALUES (p_dependent_user_id, p_guardian_user_id, v_email, p_token_hash, now() + interval '72 hours')
+  INSERT INTO account_claims (dependent_player_id, guardian_user_id, email, token_hash, expires_at)
+    VALUES (p_dependent_player_id, p_guardian_user_id, v_email, p_token_hash, now() + interval '72 hours')
     RETURNING * INTO v_claim;
 
   RETURN jsonb_build_object(
@@ -3826,9 +3936,9 @@ $$;
 -- CANCEL ACCOUNT CLAIM
 -- =============================================
 -- The guardian withdraws a pending claim.
-CREATE FUNCTION cancel_account_claim(
+CREATE OR REPLACE FUNCTION cancel_account_claim(
   p_guardian_user_id  uuid,
-  p_dependent_user_id uuid
+  p_dependent_player_id uuid
 )
 RETURNS boolean
 LANGUAGE plpgsql
@@ -3837,7 +3947,7 @@ AS $$
 BEGIN
   PERFORM 1 FROM guardianships
     WHERE guardian_user_id = p_guardian_user_id
-      AND dependent_user_id = p_dependent_user_id
+      AND dependent_player_id = p_dependent_player_id
       AND status = 'active';
   IF NOT FOUND THEN
     RAISE EXCEPTION 'DEPENDENT_NOT_FOUND: no active dependent with that id on this account'
@@ -3846,7 +3956,7 @@ BEGIN
 
   UPDATE account_claims
     SET status = 'cancelled', cancelled_at = now()
-    WHERE dependent_user_id = p_dependent_user_id
+    WHERE dependent_player_id = p_dependent_player_id
       AND status = 'pending';
   RETURN FOUND;
 END;
@@ -3863,9 +3973,9 @@ $$;
 -- auth user that isn't confirmed (CLAIM_EMAIL_UNVERIFIED) or doesn't reach the
 -- claim's mailbox (CLAIM_EMAIL_MISMATCH); EMAIL_TAKEN, in case an account
 -- appeared since; and UNDER_18 on the profile's date of birth. Then it:
---   - points the users row at the new login: auth_user_id, email,
---     account_type 'self', contact_email cleared, and the Terms the player
---     accepted;
+--   - creates the users row for the new login (its id, the email and the
+--     Terms the player accepted) and links the player_profiles row to it
+--     (user_id), clearing contact_email;
 --   - sets every active guardianship of the player to 'claimed', so each
 --     guardian's access ends at that moment;
 --   - marks the claim accepted.
@@ -3878,9 +3988,8 @@ CREATE OR REPLACE FUNCTION public.link_claimed_account(p_auth_user_id uuid, p_em
  SET search_path TO 'public'
 AS $function$
 DECLARE
-  v_claim account_claims;
-  v_user  users;
-  v_dob   date;
+  v_claim  account_claims;
+  v_player player_profiles;
 BEGIN
   SELECT * INTO v_claim FROM account_claims WHERE token_hash = p_token_hash FOR UPDATE;
   IF NOT FOUND OR v_claim.status <> 'pending' OR v_claim.expires_at <= now() THEN
@@ -3899,7 +4008,7 @@ BEGIN
 
   PERFORM 1 FROM guardianships
     WHERE guardian_user_id = v_claim.guardian_user_id
-      AND dependent_user_id = v_claim.dependent_user_id
+      AND dependent_player_id = v_claim.dependent_player_id
       AND status = 'active'
     FOR UPDATE;
   IF NOT FOUND THEN
@@ -3907,15 +4016,14 @@ BEGIN
       USING ERRCODE = 'P0001';
   END IF;
 
-  SELECT * INTO v_user FROM users WHERE id = v_claim.dependent_user_id FOR UPDATE;
-  IF v_user.account_type <> 'managed' OR v_user.deleted_at IS NOT NULL THEN
+  SELECT * INTO v_player FROM player_profiles WHERE id = v_claim.dependent_player_id FOR UPDATE;
+  IF NOT FOUND OR v_player.user_id IS NOT NULL THEN
     RAISE EXCEPTION 'CLAIM_INVALID: this record can''t be handed over any more'
       USING ERRCODE = 'P0001';
   END IF;
 
-  SELECT date_of_birth INTO v_dob FROM player_profiles WHERE user_id = v_user.id;
-  IF v_dob IS NULL
-     OR v_dob > ((now() AT TIME ZONE 'Asia/Kuala_Lumpur')::date - interval '18 years')::date THEN
+  IF v_player.date_of_birth IS NULL
+     OR eighteenth_birthday(v_player.date_of_birth) > malaysia_today() THEN
     RAISE EXCEPTION 'UNDER_18: a player must be 18 or over to hold their own account'
       USING ERRCODE = 'P0001';
   END IF;
@@ -3925,26 +4033,30 @@ BEGIN
       USING ERRCODE = 'P0001';
   END IF;
 
-  UPDATE users
-    SET auth_user_id      = p_auth_user_id,
-        email             = p_email,
-        account_type      = 'self',
-        contact_email     = NULL,
-        terms_version     = p_terms_version,
-        terms_accepted_at = CASE WHEN p_terms_version IS NULL THEN NULL ELSE now() END,
-        verified_at       = now()
-    WHERE id = v_user.id;
+  INSERT INTO users (id, email, terms_version, terms_accepted_at, verified_at)
+  VALUES (
+    p_auth_user_id,
+    p_email,
+    p_terms_version,
+    CASE WHEN p_terms_version IS NULL THEN NULL ELSE now() END,
+    now()
+  );
+
+  UPDATE player_profiles
+    SET user_id       = p_auth_user_id,
+        contact_email = NULL
+    WHERE id = v_player.id;
 
   UPDATE guardianships
     SET status = 'claimed'
-    WHERE dependent_user_id = v_user.id
+    WHERE dependent_player_id = v_player.id
       AND status = 'active';
 
   UPDATE account_claims
     SET status = 'accepted', accepted_at = now(), auth_user_id = p_auth_user_id
     WHERE id = v_claim.id;
 
-  RETURN v_user.id;
+  RETURN p_auth_user_id;
 END;
 $function$;
 
@@ -3955,10 +4067,10 @@ $function$;
 -- email. Admin createUser(email_confirm) reaches this or handle_new_user in the
 -- same transaction, so creating the login and accepting the claim commit or
 -- fail together.
-CREATE FUNCTION handle_claimed_user_confirmed()
+CREATE OR REPLACE FUNCTION handle_claimed_user_confirmed()
 RETURNS TRIGGER AS $$
 BEGIN
-  IF EXISTS (SELECT 1 FROM public.users WHERE auth_user_id = NEW.id) THEN
+  IF EXISTS (SELECT 1 FROM public.users WHERE id = NEW.id) THEN
     RETURN NEW;
   END IF;
 
@@ -3968,10 +4080,6 @@ BEGIN
     NULLIF(NEW.raw_user_meta_data->>'terms_version', '')
   );
   RETURN NEW;
-EXCEPTION
-  WHEN OTHERS THEN
-    RAISE EXCEPTION 'handle_claimed_user_confirmed failed: % (SQLSTATE: %)', SQLERRM, SQLSTATE
-      USING ERRCODE = 'P0001';
 END;
 $$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public;
 
@@ -3998,7 +4106,7 @@ CREATE TRIGGER on_auth_user_confirmed
 -- =============================================
 
 
-CREATE FUNCTION public.minor_guardianship_aged_out(p_basis guardianship_basis, p_date_of_birth date)
+CREATE OR REPLACE FUNCTION public.minor_guardianship_aged_out(p_basis guardianship_basis, p_date_of_birth date)
  RETURNS boolean
  LANGUAGE sql
  STABLE
@@ -4006,8 +4114,7 @@ CREATE FUNCTION public.minor_guardianship_aged_out(p_basis guardianship_basis, p
 AS $function$
   SELECT p_basis = 'minor'
      AND p_date_of_birth IS NOT NULL
-     AND p_date_of_birth <=
-         ((now() AT TIME ZONE 'Asia/Kuala_Lumpur')::date - interval '18 years')::date;
+     AND eighteenth_birthday(p_date_of_birth) <= malaysia_today();
 $function$;
 
 -- =============================================
@@ -4024,7 +4131,7 @@ RETURNS TABLE (
   stage             guardianship_age_out_stage,
   guardianship_id   uuid,
   guardian_user_id  uuid,
-  dependent_user_id uuid,
+  dependent_player_id uuid,
   turns_18_on       date,
   access_ends_on    date
 )
@@ -4033,7 +4140,7 @@ SECURITY DEFINER
 SET search_path = public
 AS $$
 DECLARE
-  v_today date := (now() AT TIME ZONE 'Asia/Kuala_Lumpur')::date;
+  v_today date := malaysia_today();
 BEGIN
   IF p_notice_days IS NULL OR p_notice_days < 0 OR p_grace_days IS NULL OR p_grace_days < 0 THEN
     RAISE EXCEPTION 'notice and grace days must be zero or more' USING ERRCODE = '22023';
@@ -4043,14 +4150,14 @@ BEGIN
   WITH due AS (
     SELECT g.id,
            g.guardian_user_id,
-           g.dependent_user_id,
-           (p.date_of_birth + interval '18 years')::date AS turns_18_on
+           g.dependent_player_id,
+           eighteenth_birthday(p.date_of_birth) AS turns_18_on
       FROM guardianships g
-      JOIN player_profiles p ON p.user_id = g.dependent_user_id
+      JOIN player_profiles p ON p.id = g.dependent_player_id
      WHERE g.status = 'active'
        AND g.basis = 'minor'
        AND p.date_of_birth IS NOT NULL
-       AND (p.date_of_birth + interval '18 years')::date <= v_today + p_notice_days
+       AND eighteenth_birthday(p.date_of_birth) <= v_today + p_notice_days
   ),
   staged AS (
     SELECT d.*,
@@ -4065,7 +4172,7 @@ BEGIN
     RETURNING guardianship_age_out_notices.guardianship_id,
               guardianship_age_out_notices.stage
   )
-  SELECT r.stage, s.id, s.guardian_user_id, s.dependent_user_id, s.turns_18_on,
+  SELECT r.stage, s.id, s.guardian_user_id, s.dependent_player_id, s.turns_18_on,
          s.turns_18_on + p_grace_days
     FROM recorded r
     JOIN staged s ON s.id = r.guardianship_id AND s.stage = r.stage;
@@ -4083,7 +4190,7 @@ CREATE OR REPLACE FUNCTION end_aged_out_minor_guardianships(p_grace_days integer
 RETURNS TABLE (
   guardianship_id   uuid,
   guardian_user_id  uuid,
-  dependent_user_id uuid,
+  dependent_player_id uuid,
   turns_18_on       date
 )
 LANGUAGE plpgsql
@@ -4091,7 +4198,7 @@ SECURITY DEFINER
 SET search_path = public
 AS $$
 DECLARE
-  v_today date := (now() AT TIME ZONE 'Asia/Kuala_Lumpur')::date;
+  v_today date := malaysia_today();
   v_row   record;
 BEGIN
   IF p_grace_days IS NULL OR p_grace_days < 0 THEN
@@ -4099,18 +4206,18 @@ BEGIN
   END IF;
 
   FOR v_row IN
-    SELECT g.id, g.guardian_user_id, g.dependent_user_id,
-           (p.date_of_birth + interval '18 years')::date AS turns_18_on
+    SELECT g.id, g.guardian_user_id, g.dependent_player_id,
+           eighteenth_birthday(p.date_of_birth) AS turns_18_on
       FROM guardianships g
-      JOIN player_profiles p ON p.user_id = g.dependent_user_id
+      JOIN player_profiles p ON p.id = g.dependent_player_id
      WHERE g.status = 'active'
        AND g.basis = 'minor'
        AND p.date_of_birth IS NOT NULL
-       AND (p.date_of_birth + interval '18 years')::date + p_grace_days <= v_today
+       AND eighteenth_birthday(p.date_of_birth) + p_grace_days <= v_today
      ORDER BY g.id
   LOOP
     PERFORM 1 FROM account_claims c
-      WHERE c.dependent_user_id = v_row.dependent_user_id
+      WHERE c.dependent_player_id = v_row.dependent_player_id
         AND c.status = 'pending'
         AND c.expires_at > now()
       FOR UPDATE;
@@ -4127,23 +4234,23 @@ BEGIN
 
     guardianship_id   := v_row.id;
     guardian_user_id  := v_row.guardian_user_id;
-    dependent_user_id := v_row.dependent_user_id;
+    dependent_player_id := v_row.dependent_player_id;
     turns_18_on       := v_row.turns_18_on;
     RETURN NEXT;
   END LOOP;
 
   RETURN QUERY
   WITH retry AS (
-    SELECT g.id, g.guardian_user_id, g.dependent_user_id,
-           (p.date_of_birth + interval '18 years')::date AS turns_18_on
+    SELECT g.id, g.guardian_user_id, g.dependent_player_id,
+           eighteenth_birthday(p.date_of_birth) AS turns_18_on
       FROM guardianships g
-      JOIN player_profiles p ON p.user_id = g.dependent_user_id
+      JOIN player_profiles p ON p.id = g.dependent_player_id
      WHERE g.status = 'revoked'
        AND g.basis = 'minor'
        AND p.date_of_birth IS NOT NULL
-       AND (p.date_of_birth + interval '18 years')::date + p_grace_days <= v_today
+       AND eighteenth_birthday(p.date_of_birth) + p_grace_days <= v_today
        AND (g.revoked_at AT TIME ZONE 'Asia/Kuala_Lumpur')::date
-           >= (p.date_of_birth + interval '18 years')::date + p_grace_days
+           >= eighteenth_birthday(p.date_of_birth) + p_grace_days
        AND NOT EXISTS (
          SELECT 1 FROM guardianship_age_out_notices n
           WHERE n.guardianship_id = g.id AND n.stage = 'ended'
@@ -4155,7 +4262,7 @@ BEGIN
     ON CONFLICT DO NOTHING
     RETURNING guardianship_age_out_notices.guardianship_id
   )
-  SELECT r.id, r.guardian_user_id, r.dependent_user_id, r.turns_18_on
+  SELECT r.id, r.guardian_user_id, r.dependent_player_id, r.turns_18_on
     FROM recorded rec
     JOIN retry r ON r.id = rec.guardianship_id;
 END;
@@ -4218,7 +4325,7 @@ CREATE OR REPLACE FUNCTION record_tournament_winner(
   p_tournament_id uuid,
   p_category      text,
   p_place         text,
-  p_user_id       uuid,
+  p_player_id     uuid,
   p_entered_by    uuid
 )
 RETURNS uuid
@@ -4241,6 +4348,7 @@ BEGIN
   IF NOT FOUND THEN
     RAISE EXCEPTION 'tournament % not found', p_tournament_id USING ERRCODE = 'P0002';
   END IF;
+  PERFORM assert_org_permission(p_entered_by, v_tournament.organization_id, 'tournament.edit');
 
   IF v_tournament.status = 'cancelled' THEN
     RAISE EXCEPTION 'TOURNAMENT_WINNER_NOT_ALLOWED: tournament_cancelled' USING ERRCODE = 'P0001';
@@ -4259,7 +4367,7 @@ BEGIN
   IF v_today < v_tournament.end_date THEN
     RAISE EXCEPTION 'TOURNAMENT_WINNER_NOT_ALLOWED: tournament_not_finished' USING ERRCODE = 'P0001';
   END IF;
-  IF v_today > v_tournament.end_date + 30 THEN
+  IF v_today >= results_final_on(v_tournament.end_date) THEN
     RAISE EXCEPTION 'TOURNAMENT_WINNER_NOT_ALLOWED: results_final' USING ERRCODE = 'P0001';
   END IF;
 
@@ -4271,15 +4379,15 @@ BEGIN
     RAISE EXCEPTION 'TOURNAMENT_WINNER_NOT_ALLOWED: prize_paid_by_platform' USING ERRCODE = 'P0001';
   END IF;
 
-  IF p_user_id IS NULL OR NOT EXISTS (
+  IF p_player_id IS NULL OR NOT EXISTS (
     SELECT 1 FROM registrations r
-    WHERE r.tournament_id = p_tournament_id AND r.user_id = p_user_id AND r.status = 'confirmed'
+    WHERE r.tournament_id = p_tournament_id AND r.player_id = p_player_id AND r.status = 'confirmed'
   ) THEN
     RAISE EXCEPTION 'TOURNAMENT_WINNER_NOT_ALLOWED: winner_not_registered' USING ERRCODE = 'P0001';
   END IF;
 
-  INSERT INTO tournament_winners (tournament_id, category, place, user_id, entered_by)
-  VALUES (p_tournament_id, v_category, v_place, p_user_id, p_entered_by)
+  INSERT INTO tournament_winners (tournament_id, category, place, player_id, entered_by)
+  VALUES (p_tournament_id, v_category, v_place, p_player_id, p_entered_by)
   RETURNING id INTO v_id;
 
   RETURN v_id;
@@ -4294,7 +4402,8 @@ $$;
 -- =============================================
 CREATE OR REPLACE FUNCTION remove_tournament_winner(
   p_tournament_id uuid,
-  p_winner_id     uuid
+  p_winner_id     uuid,
+  p_removed_by    uuid
 )
 RETURNS void
 LANGUAGE plpgsql
@@ -4308,6 +4417,7 @@ BEGIN
   IF NOT FOUND THEN
     RAISE EXCEPTION 'tournament % not found', p_tournament_id USING ERRCODE = 'P0002';
   END IF;
+  PERFORM assert_org_permission(p_removed_by, v_tournament.organization_id, 'tournament.edit');
   IF NOT EXISTS (
     SELECT 1 FROM tournament_winners w
     WHERE w.id = p_winner_id AND w.tournament_id = p_tournament_id
@@ -4315,7 +4425,7 @@ BEGIN
     RAISE EXCEPTION 'tournament winner % not found', p_winner_id USING ERRCODE = 'P0002';
   END IF;
 
-  IF (now() AT TIME ZONE v_tournament.timezone)::date > v_tournament.end_date + 30 THEN
+  IF (now() AT TIME ZONE v_tournament.timezone)::date >= results_final_on(v_tournament.end_date) THEN
     RAISE EXCEPTION 'TOURNAMENT_WINNER_NOT_ALLOWED: results_final' USING ERRCODE = 'P0001';
   END IF;
 
@@ -4393,7 +4503,8 @@ AS $$
     FROM tournaments t
    WHERE t.status = 'published'
      AND (p_organization_id IS NULL OR t.organization_id = p_organization_id)
-     AND (now() AT TIME ZONE t.timezone)::date BETWEEN t.end_date AND t.end_date + 30
+     AND (now() AT TIME ZONE t.timezone)::date >= t.end_date
+     AND (now() AT TIME ZONE t.timezone)::date < results_final_on(t.end_date)
      AND declares_prizes(t.prizes)
      AND NOT EXISTS (
        SELECT 1 FROM tournament_cancellation_requests c
@@ -4608,7 +4719,7 @@ BEGIN
   IF OLD.status = 'withdrawn'
      AND (NEW.status IS DISTINCT FROM OLD.status
           OR NEW.current_payment_id IS DISTINCT FROM OLD.current_payment_id) THEN
-    RAISE EXCEPTION 'ALREADY_REGISTERED: participant % withdrew from this tournament with a refund', OLD.user_id
+    RAISE EXCEPTION 'ALREADY_REGISTERED: participant % withdrew from this tournament with a refund', OLD.player_id
       USING ERRCODE = 'P0001';
   END IF;
   RETURN NEW;
@@ -4674,6 +4785,9 @@ BEGIN
   IF v_count > 50 THEN
     RAISE EXCEPTION 'SCHEDULE_INVALID: too_many' USING ERRCODE = 'P0001';
   END IF;
+  IF v_count > 0 AND (v_t.start_date IS NULL OR v_t.end_date IS NULL) THEN
+    RAISE EXCEPTION 'SCHEDULE_INVALID: outside_dates' USING ERRCODE = 'P0001';
+  END IF;
 
   v_first := v_t.start_date::timestamp AT TIME ZONE v_t.timezone;
   v_last := (v_t.end_date + 1)::timestamp AT TIME ZONE v_t.timezone;
@@ -4732,8 +4846,17 @@ SECURITY DEFINER
 SET search_path = public
 AS $$
 DECLARE
-  v_days integer := NEW.start_date - OLD.start_date;
+  v_days integer;
 BEGIN
+  IF NEW.start_date IS NULL OR NEW.end_date IS NULL THEN
+    DELETE FROM tournament_schedule_items WHERE tournament_id = NEW.id;
+    RETURN NULL;
+  END IF;
+  IF OLD.start_date IS NULL OR NEW.start_date = OLD.start_date THEN
+    RETURN NULL;
+  END IF;
+
+  v_days := NEW.start_date - OLD.start_date;
   UPDATE tournament_schedule_items
   SET starts_at = ((starts_at AT TIME ZONE NEW.timezone) + v_days * interval '1 day') AT TIME ZONE NEW.timezone,
       ends_at   = ((ends_at   AT TIME ZONE NEW.timezone) + v_days * interval '1 day') AT TIME ZONE NEW.timezone
@@ -4743,9 +4866,10 @@ END;
 $$;
 
 CREATE TRIGGER shift_tournament_schedule
-AFTER UPDATE OF start_date ON tournaments
+AFTER UPDATE OF start_date, end_date ON tournaments
 FOR EACH ROW
-WHEN (OLD.start_date IS DISTINCT FROM NEW.start_date)
+WHEN (OLD.start_date IS DISTINCT FROM NEW.start_date
+      OR OLD.end_date IS DISTINCT FROM NEW.end_date)
 EXECUTE FUNCTION shift_tournament_schedule();
 
 
@@ -4907,10 +5031,6 @@ CREATE CONSTRAINT TRIGGER enforce_single_owner
 -- address that reaches the user's mailbox (canonical_email()), the way
 -- accepting and declining match them.
 -- =============================================
-CREATE INDEX idx_organization_invitations_pending_canonical
-  ON organization_invitations (canonical_email(email))
-  WHERE status = 'pending';
-
 
 
 
@@ -4931,6 +5051,43 @@ AS $$
      );
 $$;
 
+
+-- =============================================
+-- CURRENT RATINGS (#1005)
+-- A profile's latest month of fide_ratings / mcf_ratings (001), as PostgREST
+-- computed relationships, so a player_profiles select (or embed) can carry its
+-- ratings in one request:
+-- `player_profiles(..., fide:current_fide_rating(standard_rating, ...))`.
+-- PostgREST can't embed a view joined on a non-FK column. One row at most.
+-- SECURITY INVOKER; the tables are public to read.
+-- =============================================
+CREATE FUNCTION current_fide_rating(player_profiles)
+RETURNS SETOF fide_ratings
+LANGUAGE sql
+STABLE
+ROWS 1
+SET search_path = public
+AS $$
+  SELECT r.*
+  FROM fide_ratings r
+  WHERE r.fide_id = $1.fide_id
+  ORDER BY r.month DESC
+  LIMIT 1;
+$$;
+
+CREATE FUNCTION current_mcf_rating(player_profiles)
+RETURNS SETOF mcf_ratings
+LANGUAGE sql
+STABLE
+ROWS 1
+SET search_path = public
+AS $$
+  SELECT r.*
+  FROM mcf_ratings r
+  WHERE r.mcf_id = $1.mcf_id
+  ORDER BY r.month DESC
+  LIMIT 1;
+$$;
 
 -- =============================================
 -- FUNCTION PRIVILEGES
@@ -4957,6 +5114,8 @@ REVOKE EXECUTE ON FUNCTION decline_organization_invitation_by_id FROM PUBLIC, an
 REVOKE EXECUTE ON FUNCTION revoke_organization_invitation  FROM PUBLIC, anon, authenticated;
 REVOKE EXECUTE ON FUNCTION anonymise_user_audit_logs       FROM PUBLIC, anon, authenticated;
 REVOKE EXECUTE ON FUNCTION list_global_permission_holders  FROM PUBLIC, anon, authenticated;
+REVOKE EXECUTE ON FUNCTION assert_platform_permission(uuid, text, text)     FROM PUBLIC, anon, authenticated;
+REVOKE EXECUTE ON FUNCTION assert_org_permission(uuid, uuid, text, text) FROM PUBLIC, anon, authenticated;
 REVOKE EXECUTE ON FUNCTION assert_org_name_available FROM PUBLIC, anon, authenticated;
 REVOKE EXECUTE ON FUNCTION assert_org_entity_documents FROM PUBLIC, anon, authenticated;
 REVOKE EXECUTE ON FUNCTION resubmit_organization_application FROM PUBLIC, anon, authenticated;
@@ -5017,6 +5176,8 @@ GRANT EXECUTE ON FUNCTION decline_organization_invitation_by_id TO service_role;
 GRANT EXECUTE ON FUNCTION revoke_organization_invitation  TO service_role;
 GRANT EXECUTE ON FUNCTION anonymise_user_audit_logs       TO service_role;
 GRANT EXECUTE ON FUNCTION list_global_permission_holders  TO service_role;
+GRANT EXECUTE ON FUNCTION assert_platform_permission(uuid, text, text)     TO service_role;
+GRANT EXECUTE ON FUNCTION assert_org_permission(uuid, uuid, text, text) TO service_role;
 GRANT EXECUTE ON FUNCTION assert_org_name_available TO service_role;
 GRANT EXECUTE ON FUNCTION assert_org_entity_documents TO service_role;
 GRANT EXECUTE ON FUNCTION resubmit_organization_application TO service_role;
@@ -5060,7 +5221,6 @@ REVOKE EXECUTE ON FUNCTION
   guard_tournament_paid_fields(),
   guard_tournament_prizes_in_checkout(),
   guard_tournament_seats_taken(),
-  guard_users_identity_columns(),
   handle_new_user()
 FROM PUBLIC, anon, authenticated;
 

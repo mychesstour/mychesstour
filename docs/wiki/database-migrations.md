@@ -140,7 +140,7 @@ The first full release afterwards then finds nothing to apply, or only what's ne
 
 ## Resetting a database
 
-Only when the migration history itself is rewritten, as in #696, #851, after the #861 schema fixes (#951–#968) and after the second schema review (#988–#992), each of which folded every timestamped migration into `001`–`007`. A database that recorded the old files can't take `db push` afterwards: the CLI refuses a history that names versions the folder no longer has. Rebuild it instead.
+Only when the migration history itself is rewritten, as in #696, #851, after the #861 schema fixes (#951–#968), after the second schema review (#988–#992) and after the third (#1000–#1005), each of which folded every timestamped migration into `001`–`007`. A database that recorded the old files can't take `db push` afterwards: the CLI refuses a history that names versions the folder no longer has. Rebuild it instead.
 
 Staging:
 

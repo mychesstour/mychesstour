@@ -42,20 +42,20 @@ $$;
 
 -- =============================================
 -- CHECKOUT GUARDS (#705)
--- self_managed_minor (#711): true when the user's account is 'self' and their
--- date of birth makes them under 18 today in Malaysia (Asia/Kuala_Lumpur).
--- "Under 18" is date_of_birth > today - 18 years, so someone born on 29
--- February is 18 on 1 March in a common year, matching isUnderAdultAge in
--- src/lib/auth/adult-age.ts. No date of birth means no refusal. Managed
--- accounts (dependents) are exempt: a guardian registers them.
+-- self_managed_minor (#711): true when the player has an account of their own
+-- and their date of birth makes them under 18 today in Malaysia
+-- (eighteenth_birthday, malaysia_today), so someone born on 29 February is 18
+-- on 1 March, matching isUnderAdultAge in src/lib/auth/adult-age.ts. No date
+-- of birth means no refusal. Dependents (no account) are exempt: a guardian
+-- registers them.
 --
 -- Signup refuses under-18s (#710), PATCH /api/v1/profile won't save an
--- under-18 date of birth on a self-managed account, and checkout refuses an
--- under-18 self-managed participant (checkParticipantAge in
+-- under-18 date of birth on a player with an account, and checkout refuses an
+-- under-18 participant with an account of their own (checkParticipantAge in
 -- registrations/validators.ts). This is the database backstop, for a date of
 -- birth written some other way: support or a script.
 -- =============================================
-CREATE FUNCTION self_managed_minor(p_user_id uuid)
+CREATE OR REPLACE FUNCTION self_managed_minor(p_player_id uuid)
 RETURNS boolean
 LANGUAGE sql
 STABLE
@@ -63,12 +63,10 @@ SET search_path = public
 AS $$
   SELECT EXISTS (
     SELECT 1
-    FROM users u
-    JOIN player_profiles p ON p.user_id = u.id
-    WHERE u.id = p_user_id
-      AND u.account_type = 'self'
-      AND p.date_of_birth >
-          ((now() AT TIME ZONE 'Asia/Kuala_Lumpur')::date - interval '18 years')::date
+    FROM player_profiles p
+    WHERE p.id = p_player_id
+      AND p.user_id IS NOT NULL
+      AND eighteenth_birthday(p.date_of_birth) > malaysia_today()
   );
 $$;
 
@@ -79,14 +77,14 @@ $$;
 -- own check. Both checkout functions call it for the participant
 -- (registrations.user_id), whoever pays. Confirmed registrations and
 -- settlement aren't touched.
-CREATE FUNCTION assert_participant_not_self_managed_minor(p_user_id uuid)
+CREATE OR REPLACE FUNCTION assert_participant_not_self_managed_minor(p_player_id uuid)
 RETURNS void
 LANGUAGE plpgsql
 STABLE
 SET search_path = public
 AS $$
 BEGIN
-  IF self_managed_minor(p_user_id) THEN
+  IF self_managed_minor(p_player_id) THEN
     RAISE EXCEPTION 'UNDER_18: a self-managed account holder under 18 can''t register; under-18s take part through a parent or guardian''s account'
       USING ERRCODE = 'P0001';
   END IF;
@@ -107,8 +105,8 @@ $$;
 -- role, where app_user_id() is NULL, so this is the backstop for the route's
 -- can_act_for() check.
 CREATE OR REPLACE FUNCTION assert_payer_acts_for(
-  p_payer_user_id       uuid,
-  p_participant_user_id uuid
+  p_payer_user_id   uuid,
+  p_participant_id  uuid
 )
 RETURNS void
 LANGUAGE plpgsql
@@ -117,14 +115,17 @@ AS $$
 DECLARE
   v_basis guardianship_basis;
 BEGIN
-  IF p_payer_user_id = p_participant_user_id THEN
+  IF EXISTS (
+    SELECT 1 FROM player_profiles
+    WHERE id = p_participant_id AND user_id = p_payer_user_id
+  ) THEN
     RETURN;
   END IF;
 
   SELECT basis INTO v_basis
   FROM guardianships
   WHERE guardian_user_id = p_payer_user_id
-    AND dependent_user_id = p_participant_user_id
+    AND dependent_player_id = p_participant_id
     AND status = 'active'
   FOR SHARE;
 
@@ -135,7 +136,7 @@ BEGIN
 
   IF minor_guardianship_aged_out(
        v_basis,
-       (SELECT date_of_birth FROM player_profiles WHERE user_id = p_participant_user_id)
+       (SELECT date_of_birth FROM player_profiles WHERE id = p_participant_id)
      ) THEN
     RAISE EXCEPTION 'AGED_OUT: the participant has turned 18, so their guardian can no longer register them'
       USING ERRCODE = '42501';
@@ -185,10 +186,10 @@ AS $function$
 DECLARE
   c_max_items                constant integer := 10;
   v_item                     jsonb;
-  v_user_id                  uuid;
+  v_player_id                uuid;
   v_fee_tier                 varchar(50);
   v_amount_cents             integer;
-  v_user_ids                 uuid[] := ARRAY[]::uuid[];
+  v_player_ids               uuid[] := ARRAY[]::uuid[];
   v_max                      integer;
   v_commission_rate          numeric(5,2);
   v_organization_id          uuid;
@@ -202,6 +203,10 @@ DECLARE
   v_total                    integer := 0;
   v_lines                    jsonb := '[]'::jsonb;
   v_taken                    integer;
+  v_status                   tournament_status;
+  v_deadline                 timestamptz;
+  v_closed_at                timestamptz;
+  v_due_at                   timestamptz := now() + checkout_hold_interval();
 BEGIN
   IF p_payer_user_id IS NULL THEN
     RAISE EXCEPTION 'INVALID_CART: a payer is required' USING ERRCODE = 'P0001';
@@ -214,27 +219,29 @@ BEGIN
   END IF;
 
   FOR v_item IN SELECT value FROM jsonb_array_elements(p_items) LOOP
-    v_user_id      := (v_item ->> 'user_id')::uuid;
+    v_player_id    := (v_item ->> 'player_id')::uuid;
     v_fee_tier     := v_item ->> 'fee_tier';
     v_amount_cents := (v_item ->> 'amount_cents')::integer;
-    IF v_user_id IS NULL OR coalesce(v_fee_tier, '') = ''
+    IF v_player_id IS NULL OR coalesce(v_fee_tier, '') = ''
        OR v_amount_cents IS NULL OR v_amount_cents < 0 THEN
-      RAISE EXCEPTION 'INVALID_CART: every participant needs a user_id, a fee_tier and an amount_cents of 0 or more'
+      RAISE EXCEPTION 'INVALID_CART: every participant needs a player_id, a fee_tier and an amount_cents of 0 or more'
         USING ERRCODE = 'P0001';
     END IF;
     IF NOT (v_fee_tier = ANY (enum_range(NULL::registration_fee_tier)::text[])) THEN
       RAISE EXCEPTION 'INVALID_CART: % is not a fee tier', v_fee_tier
         USING ERRCODE = 'P0001';
     END IF;
-    IF v_user_id = ANY (v_user_ids) THEN
-      RAISE EXCEPTION 'INVALID_CART: participant % is in the cart twice', v_user_id
+    IF v_player_id = ANY (v_player_ids) THEN
+      RAISE EXCEPTION 'INVALID_CART: participant % is in the cart twice', v_player_id
         USING ERRCODE = 'P0001';
     END IF;
-    v_user_ids := v_user_ids || v_user_id;
+    v_player_ids := v_player_ids || v_player_id;
   END LOOP;
 
-  SELECT max_participants, commission_rate, organization_id
-  INTO v_max, v_commission_rate, v_organization_id
+  SELECT max_participants, commission_rate, organization_id,
+         status, registration_deadline, registration_closed_at
+  INTO v_max, v_commission_rate, v_organization_id,
+       v_status, v_deadline, v_closed_at
   FROM tournaments
   WHERE id = p_tournament_id
   FOR UPDATE;
@@ -242,14 +249,22 @@ BEGIN
     RAISE EXCEPTION 'tournament % not found', p_tournament_id USING ERRCODE = 'P0002';
   END IF;
 
+  -- What the route checked before calling, checked again under the lock: a
+  -- cancellation approved or registration closed in between commits first.
+  IF v_status <> 'published' OR v_deadline IS NULL OR v_max IS NULL
+     OR now() >= COALESCE(v_closed_at, v_deadline) THEN
+    RAISE EXCEPTION 'TOURNAMENT_NOT_OPEN: registration for tournament % is not open', p_tournament_id
+      USING ERRCODE = 'P0001';
+  END IF;
+
   IF prize_pool_blocks_registration(p_tournament_id) THEN
     RAISE EXCEPTION 'PRIZE_POOL_NOT_FUNDED: registration opens once the prize pool is funded'
       USING ERRCODE = 'P0001';
   END IF;
 
-  FOREACH v_user_id IN ARRAY v_user_ids LOOP
-    PERFORM assert_participant_not_self_managed_minor(v_user_id);
-    PERFORM assert_payer_acts_for(p_payer_user_id, v_user_id);
+  FOREACH v_player_id IN ARRAY v_player_ids LOOP
+    PERFORM assert_participant_not_self_managed_minor(v_player_id);
+    PERFORM assert_payer_acts_for(p_payer_user_id, v_player_id);
   END LOOP;
 
   SELECT array_agg(DISTINCT p.checkout_attempt_id) INTO v_superseded
@@ -257,7 +272,7 @@ BEGIN
   JOIN payments p          ON p.id = r.current_payment_id
   JOIN checkout_attempts a ON a.id = p.checkout_attempt_id
   WHERE r.tournament_id = p_tournament_id
-    AND r.user_id = ANY (v_user_ids)
+    AND r.player_id = ANY (v_player_ids)
     AND a.status = 'pending';
 
   IF v_superseded IS NOT NULL THEN
@@ -270,12 +285,12 @@ BEGIN
   FOR v_reg IN
     SELECT * FROM registrations
     WHERE tournament_id = p_tournament_id
-      AND user_id = ANY (v_user_ids)
+      AND player_id = ANY (v_player_ids)
     ORDER BY id
     FOR UPDATE
   LOOP
     IF v_reg.status = 'confirmed' THEN
-      RAISE EXCEPTION 'ALREADY_REGISTERED: participant % is already registered for this tournament', v_reg.user_id
+      RAISE EXCEPTION 'ALREADY_REGISTERED: participant % is already registered for this tournament', v_reg.player_id
         USING ERRCODE = 'P0001';
     END IF;
   END LOOP;
@@ -305,15 +320,15 @@ BEGIN
     WHERE p.id = r.current_payment_id
       AND p.checkout_attempt_id = ANY (v_superseded)
       AND r.status = 'pending_payment'
-      AND (r.user_id IS NULL OR NOT (r.user_id = ANY (v_user_ids)));
+      AND (r.player_id IS NULL OR NOT (r.player_id = ANY (v_player_ids)));
   END IF;
 
   INSERT INTO checkout_attempts (tournament_id, payer_user_id, total_gross_cents, due_at)
-  VALUES (p_tournament_id, p_payer_user_id, 0, now() + interval '10 minutes')
+  VALUES (p_tournament_id, p_payer_user_id, 0, v_due_at)
   RETURNING id INTO v_attempt_id;
 
   FOR v_item IN SELECT value FROM jsonb_array_elements(p_items) LOOP
-    v_user_id      := (v_item ->> 'user_id')::uuid;
+    v_player_id    := (v_item ->> 'player_id')::uuid;
     v_fee_tier     := v_item ->> 'fee_tier';
     v_amount_cents := (v_item ->> 'amount_cents')::integer;
 
@@ -323,17 +338,16 @@ BEGIN
     SELECT id INTO v_registration_id
     FROM registrations
     WHERE tournament_id = p_tournament_id
-      AND user_id = v_user_id;
+      AND player_id = v_player_id;
 
     IF v_registration_id IS NULL THEN
-      INSERT INTO registrations (user_id, tournament_id, fee_tier, status)
-      VALUES (v_user_id, p_tournament_id, v_fee_tier::registration_fee_tier, 'pending_payment')
+      INSERT INTO registrations (player_id, tournament_id, fee_tier, status)
+      VALUES (v_player_id, p_tournament_id, v_fee_tier::registration_fee_tier, 'pending_payment')
       RETURNING id INTO v_registration_id;
     ELSE
       UPDATE registrations
       SET fee_tier            = v_fee_tier::registration_fee_tier,
           status              = 'pending_payment',
-          registered_at       = now(),
           cancelled_at        = NULL,
           cancellation_reason = NULL
       WHERE id = v_registration_id;
@@ -355,7 +369,7 @@ BEGIN
 
     v_total := v_total + v_amounts.gross_amount_cents;
     v_lines := v_lines || jsonb_build_object(
-      'user_id', v_user_id,
+      'player_id', v_player_id,
       'registration_id', v_registration_id,
       'payment_id', v_payment_id,
       'fee_tier', v_fee_tier,
@@ -374,6 +388,7 @@ BEGIN
   RETURN jsonb_build_object(
     'checkout_attempt_id', v_attempt_id,
     'total_gross_cents', v_total,
+    'due_at', v_due_at,
     'superseded_purchase_ids', coalesce(v_superseded_purchases, '[]'::jsonb),
     'items', v_lines
   );
@@ -398,7 +413,7 @@ $function$;
 -- only the registrations this call confirmed, so the "You're registered" email
 -- goes out once per participant however many paths settle.
 -- =============================================
-CREATE FUNCTION settle_checkout_attempt(
+CREATE OR REPLACE FUNCTION settle_checkout_attempt(
   p_checkout_attempt_id uuid,
   p_paid                boolean,
   p_amount_cents        integer DEFAULT NULL,
@@ -415,7 +430,20 @@ DECLARE
   v_amount_mismatch boolean := false;
   v_newly           uuid[] := ARRAY[]::uuid[];
   v_registrations   uuid[];
+  v_duplicates      uuid[] := ARRAY[]::uuid[];
+  v_refunded        uuid[] := ARRAY[]::uuid[];
+  v_choices         uuid[] := ARRAY[]::uuid[];
+  v_tournament      tournaments;
+  v_reschedule      tournament_reschedule_requests;
 BEGIN
+  -- The tournament first, in share mode: the order start_checkout locks in,
+  -- and it waits for a cancellation or reschedule approval that is updating
+  -- the tournament, so this sees its outcome and it sees this one's.
+  SELECT t.* INTO v_tournament
+  FROM tournaments t
+  WHERE t.id = (SELECT tournament_id FROM checkout_attempts WHERE id = p_checkout_attempt_id)
+  FOR SHARE;
+
   SELECT * INTO v_attempt
   FROM checkout_attempts
   WHERE id = p_checkout_attempt_id
@@ -465,8 +493,49 @@ BEGIN
             AND status <> 'confirmed';
           IF FOUND THEN
             v_newly := v_newly || v_line.registration_id;
+          ELSE
+            -- Already confirmed on another payment: this money came in twice.
+            v_duplicates := v_duplicates || v_line.registration_id;
           END IF;
         END LOOP;
+
+        -- Real money wins, so the registrations are confirmed; on a tournament
+        -- cancelled since the checkout started, they are refunded at once.
+        IF v_tournament.status = 'cancelled' AND cardinality(v_newly) > 0 THEN
+          WITH queued AS (
+            INSERT INTO refunds (registration_id, refund_amount_cents, reason, requested_at)
+            SELECT p.registration_id, p.gross_amount_cents, 'tournament_cancelled', now()
+            FROM payments p
+            WHERE p.checkout_attempt_id = p_checkout_attempt_id
+              AND p.registration_id = ANY (v_newly)
+              AND p.gross_amount_cents > 0
+            ON CONFLICT (registration_id) DO NOTHING
+            RETURNING registration_id
+          )
+          SELECT coalesce(array_agg(registration_id), ARRAY[]::uuid[]) INTO v_refunded FROM queued;
+        END IF;
+
+        -- A checkout started before a reschedule was approved and paid during
+        -- its choice window gets the same keep-or-refund choice.
+        IF v_tournament.status <> 'cancelled' AND cardinality(v_newly) > 0 THEN
+          SELECT * INTO v_reschedule
+          FROM tournament_reschedule_requests
+          WHERE tournament_id = v_tournament.id
+            AND status = 'approved'
+            AND choice_deadline > now()
+            AND reviewed_at > v_attempt.created_at
+          ORDER BY reviewed_at DESC
+          LIMIT 1;
+          IF FOUND THEN
+            WITH opened AS (
+              INSERT INTO tournament_reschedule_choices (request_id, registration_id)
+              SELECT v_reschedule.id, r FROM unnest(v_newly) AS r
+              ON CONFLICT DO NOTHING
+              RETURNING registration_id
+            )
+            SELECT coalesce(array_agg(registration_id), ARRAY[]::uuid[]) INTO v_choices FROM opened;
+          END IF;
+        END IF;
       END IF;
     END IF;
   ELSIF v_attempt.status = 'pending' THEN
@@ -494,141 +563,12 @@ BEGIN
     'registration_ids', to_jsonb(v_registrations),
     'already_processed', v_attempt.status = 'paid',
     'amount_mismatch', v_amount_mismatch,
-    'newly_confirmed', to_jsonb(v_newly)
-  );
-END;
-$$;
-
--- =============================================
--- ONE-REGISTRATION FORMS
--- A cart of one, through start_checkout / settle_checkout_attempt. Scripts and
--- the SQL tests use these; the app calls the cart functions.
---   create_registration_with_payment  first attempt. Refuses a participant who
---     already has a registration here (23505). The payer is kept apart from
---     the participant (#708): registrations.user_id is who plays,
---     payments.user_id whose money it is (p_payer_user_id; NULL means the
---     participant pays).
---   start_new_payment_attempt  a retry after a lapsed link, a decline or an
---     expiry. Refuses a registration that isn't pending_payment,
---     failed_payment or cancelled_payment.
---   settle_registration_payment  settles the attempt the given line item
---     belongs to.
--- =============================================
-CREATE OR REPLACE FUNCTION create_registration_with_payment(
-  p_user_id        uuid,
-  p_tournament_id  uuid,
-  p_fee_tier       varchar(50),
-  p_amount_cents   integer,
-  p_payer_user_id  uuid DEFAULT NULL
-)
-RETURNS jsonb
-LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path = public
-AS $$
-DECLARE
-  v_result jsonb;
-BEGIN
-  IF EXISTS (
-    SELECT 1 FROM registrations
-    WHERE user_id = p_user_id AND tournament_id = p_tournament_id
-  ) THEN
-    RAISE EXCEPTION 'duplicate key value violates unique constraint "registrations_user_id_tournament_id_key"'
-      USING ERRCODE = 'unique_violation';
-  END IF;
-
-  v_result := start_checkout(
-    coalesce(p_payer_user_id, p_user_id),
-    p_tournament_id,
-    jsonb_build_array(jsonb_build_object(
-      'user_id', p_user_id, 'fee_tier', p_fee_tier, 'amount_cents', p_amount_cents
-    ))
-  );
-
-  RETURN jsonb_build_object(
-    'registration_id', v_result -> 'items' -> 0 -> 'registration_id',
-    'payment_id', v_result -> 'items' -> 0 -> 'payment_id',
-    'checkout_attempt_id', v_result -> 'checkout_attempt_id'
-  );
-END;
-$$;
-
-CREATE OR REPLACE FUNCTION start_new_payment_attempt(
-  p_registration_id uuid,
-  p_fee_tier        varchar(50),
-  p_amount_cents    integer,
-  p_payer_user_id   uuid DEFAULT NULL
-)
-RETURNS jsonb
-LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path = public
-AS $$
-DECLARE
-  v_reg    registrations;
-  v_result jsonb;
-BEGIN
-  SELECT * INTO v_reg FROM registrations WHERE id = p_registration_id;
-
-  IF NOT FOUND THEN
-    RAISE EXCEPTION 'registration % not found', p_registration_id USING ERRCODE = 'P0002';
-  END IF;
-
-  IF v_reg.status NOT IN ('pending_payment', 'failed_payment', 'cancelled_payment') THEN
-    RAISE EXCEPTION 'registration % is not resumable (status %)', p_registration_id, v_reg.status
-      USING ERRCODE = 'P0001';
-  END IF;
-
-  v_result := start_checkout(
-    coalesce(p_payer_user_id, v_reg.user_id),
-    v_reg.tournament_id,
-    jsonb_build_array(jsonb_build_object(
-      'user_id', v_reg.user_id, 'fee_tier', p_fee_tier, 'amount_cents', p_amount_cents
-    ))
-  );
-
-  RETURN jsonb_build_object(
-    'registration_id', p_registration_id,
-    'payment_id', v_result -> 'items' -> 0 -> 'payment_id',
-    'checkout_attempt_id', v_result -> 'checkout_attempt_id'
-  );
-END;
-$$;
-
-CREATE OR REPLACE FUNCTION settle_registration_payment(
-  p_payment_id     uuid,
-  p_paid           boolean,
-  p_amount_cents   integer DEFAULT NULL,
-  p_payment_method varchar(50) DEFAULT NULL
-)
-RETURNS jsonb
-LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path = public
-AS $$
-DECLARE
-  v_payment payments;
-  v_result  jsonb;
-BEGIN
-  SELECT * INTO v_payment FROM payments WHERE id = p_payment_id;
-
-  IF NOT FOUND THEN
-    RAISE EXCEPTION 'payment % not found', p_payment_id USING ERRCODE = 'P0002';
-  END IF;
-  IF v_payment.checkout_attempt_id IS NULL THEN
-    RAISE EXCEPTION 'payment % is not a registration payment', p_payment_id USING ERRCODE = 'P0001';
-  END IF;
-
-  v_result := settle_checkout_attempt(
-    v_payment.checkout_attempt_id, p_paid, p_amount_cents, p_payment_method
-  );
-
-  RETURN jsonb_build_object(
-    'payment_id', p_payment_id,
-    'registration_id', v_payment.registration_id,
-    'already_processed', v_result -> 'already_processed',
-    'amount_mismatch', v_result -> 'amount_mismatch',
-    'newly_confirmed', (v_result -> 'newly_confirmed') ? v_payment.registration_id::text
+    'newly_confirmed', to_jsonb(v_newly),
+    'refund_queued', to_jsonb(v_refunded),
+    'reschedule_request_id', CASE WHEN cardinality(v_choices) > 0 THEN v_reschedule.id END,
+    'reschedule_choice_opened', to_jsonb(v_choices),
+    'duplicate_payment', cardinality(v_duplicates) > 0,
+    'duplicate_registration_ids', to_jsonb(v_duplicates)
   );
 END;
 $$;
@@ -642,17 +582,13 @@ $$;
 -- it doubles as a future pg_cron backstop. Leaves the payment row pending so a
 -- late `paid` webhook can still rescue the registration. FOR UPDATE SKIP LOCKED
 -- so concurrent callers don't block. Returns the expired registration ids.
--- A cart expires as a unit: a registration whose current payment is on the
--- same checkout attempt as one being expired is expired with it. Every
--- registration in a cart shares registered_at (start_checkout runs in one
--- transaction), so the siblings are past the TTL too; the TTL is still checked
--- on each row.
+-- A registration's hold lapses at its checkout attempt's due_at (#1003); a
+-- cart's lines share one attempt, so they lapse together.
 -- =============================================
 CREATE OR REPLACE FUNCTION expire_stale_pending_payments(
-  p_ttl             interval,
   p_tournament_id   uuid DEFAULT NULL,
   p_registration_id uuid DEFAULT NULL,
-  p_user_id         uuid DEFAULT NULL
+  p_player_id       uuid DEFAULT NULL
 )
 RETURNS TABLE (registration_id uuid)
 LANGUAGE plpgsql
@@ -664,18 +600,21 @@ BEGIN
   WITH seed AS (
     SELECT r.id, p.checkout_attempt_id
     FROM registrations r
-    LEFT JOIN payments p ON p.id = r.current_payment_id
+    LEFT JOIN payments p          ON p.id = r.current_payment_id
+    LEFT JOIN checkout_attempts a ON a.id = p.checkout_attempt_id
     WHERE r.status = 'pending_payment'
-      AND r.registered_at < now() - p_ttl
+      AND (a.due_at IS NULL OR a.due_at <= now())
       AND (p_tournament_id   IS NULL OR r.tournament_id = p_tournament_id)
       AND (p_registration_id IS NULL OR r.id            = p_registration_id)
-      AND (p_user_id         IS NULL OR r.user_id       = p_user_id)
+      AND (p_player_id       IS NULL OR r.player_id     = p_player_id)
   ),
   stale AS (
     SELECT r.id
     FROM registrations r
+    LEFT JOIN payments p          ON p.id = r.current_payment_id
+    LEFT JOIN checkout_attempts a ON a.id = p.checkout_attempt_id
     WHERE r.status = 'pending_payment'
-      AND r.registered_at < now() - p_ttl
+      AND (a.due_at IS NULL OR a.due_at <= now())
       AND (
         r.id IN (SELECT s.id FROM seed s)
         OR r.current_payment_id IN (
@@ -686,7 +625,7 @@ BEGIN
           )
         )
       )
-    FOR UPDATE SKIP LOCKED
+    FOR UPDATE OF r SKIP LOCKED
   )
   UPDATE registrations r
     SET status              = 'cancelled_payment',
@@ -716,7 +655,7 @@ $$;
 --     have every run retry them. They show on the stuck list instead.
 --   * refunds on tournaments that aren't cancelled: cancellation refunds are the
 --     only ones the sweep may send. A future player-requested refund (#509)
---     that sits 'pending' awaiting review must not be fired by it.
+--     that awaits review must not be fired by it.
 -- Once fired, a refund leaves this list for good; if it doesn't settle, it is
 -- the admin re-fire's (list_stuck_refunds / claim_refund_fire) to deal with.
 -- =============================================
@@ -789,11 +728,10 @@ $$;
 -- "Retry" together (or a retry racing the refund sweep) can't both reach CHIP.
 --
 -- Refuses, without stamping, a refund that:
---   * has processed_at or chip_refund_id set, or is 'approved' → 'settled'.
+--   * has processed_at or chip_refund_id set → 'settled'.
 --     Re-POSTing /refund/ against a purchase whose money already went back
 --     returns 400 purchase_refund_error; settle_refund is idempotent but CHIP
 --     is not ours to re-call.
---   * is 'rejected' → 'rejected'.
 --   * isn't due (refund_fire_due) → 'in_flight'.
 --   * has no paid registration payment with a CHIP purchase id → 'no_purchase'.
 --     Nothing to refund against; left unstamped so it stays on the stuck list
@@ -888,7 +826,7 @@ $$;
 -- purchase: claim_refund_fire refuses those ('no_purchase'), so the page shows
 -- them as needing a hand rather than offering a retry.
 -- =============================================
-CREATE FUNCTION list_stuck_refunds(p_min_age interval)
+CREATE OR REPLACE FUNCTION list_stuck_refunds(p_min_age interval)
 RETURNS TABLE (
   refund_id                 uuid,
   registration_id           uuid,
@@ -908,7 +846,7 @@ SECURITY DEFINER
 SET search_path = public
 AS $$
   SELECT rf.id, rf.registration_id, t.id, t.name,
-         NULLIF(trim(concat_ws(' ', u.first_name, u.last_name)), ''),
+         NULLIF(trim(concat_ws(' ', up.first_name, up.last_name)), ''),
          u.email,
          rf.refund_amount_cents, rf.requested_at, rf.last_fired_at, rf.failed_at,
          a.chip_purchase_id
@@ -921,6 +859,7 @@ AS $$
   LEFT JOIN checkout_attempts a ON a.id = p.checkout_attempt_id
   LEFT JOIN payments cp ON cp.id = r.current_payment_id
   LEFT JOIN users u     ON u.id = cp.user_id
+  LEFT JOIN player_profiles up ON up.user_id = u.id
   WHERE rf.processed_at IS NULL
     AND rf.chip_refund_id IS NULL
     AND refund_fire_due(rf.last_fired_at, p_min_age)
@@ -933,13 +872,13 @@ $$;
 --   paid  → the CHIP refund cleared: append a type='refund' payment ledger row
 --           mirroring the original registration payment's positive magnitudes
 --           (so tournament_payout_summary reverses that registration's revenue),
---           and stamp the refund approved/processed with the CHIP refund id.
+--           and stamp the refund processed with the CHIP refund id.
 --           Idempotent: a refund already processed (processed_at set) is a no-op.
---           The unique idx_payments_chip_transaction + uniq_paid_refund_per_
---           registration indexes are the last line of defence if the sync
---           response and the webhook settle the same refund concurrently.
+--           The unique uniq_paid_refund_per_registration index is the last line
+--           of defence if the sync response and the webhook settle the same
+--           refund concurrently.
 --   !paid → the CHIP refund failed: record the CHIP refund id (if any) but leave
---           the refund pending and unprocessed so ops can retry; no ledger row.
+--           the refund unprocessed so ops can retry; no ledger row.
 --           failed_at is stamped the first time only.
 -- The refund id is used as the correlation handle; p_chip_refund_id is the CHIP
 -- refund Payment id (distinct from the original purchase id).
@@ -1071,7 +1010,7 @@ $function$;
 -- in both. `owner` says which it was: 'organization' (organization_id set) or
 -- 'player' (user_id set).
 -- =============================================
-CREATE FUNCTION settle_bank_account_verification(
+CREATE OR REPLACE FUNCTION settle_bank_account_verification(
   p_bank_account_id      uuid,
   p_chip_bank_account_id bigint,
   p_verified             boolean,
@@ -1088,7 +1027,7 @@ DECLARE
   c_default_reason CONSTANT text := 'The bank could not verify these account details.';
   v_owner       text;
   v_org_id      uuid;
-  v_user_id     uuid;
+  v_player_id     uuid;
   v_status      bank_account_status;
   v_is_active   boolean;
   v_bank_name   varchar(255);
@@ -1099,15 +1038,15 @@ DECLARE
 BEGIN
   SELECT 'organization', organization_id, NULL::uuid, status, is_active,
          bank_holder_name, name_reviewed_at
-    INTO v_owner, v_org_id, v_user_id, v_status, v_is_active, v_bank_name, v_reviewed_at
+    INTO v_owner, v_org_id, v_player_id, v_status, v_is_active, v_bank_name, v_reviewed_at
     FROM organization_bank_accounts
     WHERE id = p_bank_account_id
     FOR UPDATE;
 
   IF NOT FOUND THEN
-    SELECT 'player', NULL::uuid, user_id, status, is_active,
+    SELECT 'player', NULL::uuid, player_id, status, is_active,
            bank_holder_name, name_reviewed_at
-      INTO v_owner, v_org_id, v_user_id, v_status, v_is_active, v_bank_name, v_reviewed_at
+      INTO v_owner, v_org_id, v_player_id, v_status, v_is_active, v_bank_name, v_reviewed_at
       FROM player_bank_accounts
       WHERE id = p_bank_account_id
       FOR UPDATE;
@@ -1136,7 +1075,7 @@ BEGIN
       'bank_account_id',   p_bank_account_id,
       'owner',             v_owner,
       'organization_id',   v_org_id,
-      'user_id',           v_user_id,
+      'player_id',         v_player_id,
       'already_processed', true,
       'verified',          v_status = 'verified',
       'status',            v_status,
@@ -1172,7 +1111,7 @@ BEGIN
     'bank_account_id',   p_bank_account_id,
     'owner',             v_owner,
     'organization_id',   v_org_id,
-    'user_id',           v_user_id,
+    'player_id',         v_player_id,
     'already_processed', false,
     'verified',          v_new_status = 'verified',
     'status',            v_new_status,
@@ -1212,12 +1151,13 @@ AS $$
 DECLARE
   v_owner      text;
   v_org_id     uuid;
-  v_user_id    uuid;
+  v_player_id    uuid;
   v_status     bank_account_status;
   v_is_active  boolean;
   v_note       text := NULLIF(btrim(p_note), '');
   v_new_status bank_account_status;
 BEGIN
+  PERFORM assert_platform_permission(p_reviewer_id, 'platform.manage');
   IF p_action IS NULL OR p_action NOT IN ('confirm', 'reject') THEN
     RAISE EXCEPTION 'action must be confirm or reject, got %', p_action USING ERRCODE = '22023';
   END IF;
@@ -1227,14 +1167,14 @@ BEGIN
   END IF;
 
   SELECT 'organization', organization_id, NULL::uuid, status, is_active
-    INTO v_owner, v_org_id, v_user_id, v_status, v_is_active
+    INTO v_owner, v_org_id, v_player_id, v_status, v_is_active
     FROM organization_bank_accounts
     WHERE id = p_bank_account_id
     FOR UPDATE;
 
   IF NOT FOUND THEN
-    SELECT 'player', NULL::uuid, user_id, status, is_active
-      INTO v_owner, v_org_id, v_user_id, v_status, v_is_active
+    SELECT 'player', NULL::uuid, player_id, status, is_active
+      INTO v_owner, v_org_id, v_player_id, v_status, v_is_active
       FROM player_bank_accounts
       WHERE id = p_bank_account_id
       FOR UPDATE;
@@ -1280,7 +1220,7 @@ BEGIN
     'bank_account_id',   p_bank_account_id,
     'owner',             v_owner,
     'organization_id',   v_org_id,
-    'user_id',           v_user_id,
+    'player_id',         v_player_id,
     'already_processed', false,
     'verified',          v_new_status = 'verified',
     'status',            v_new_status,
@@ -1399,7 +1339,7 @@ $$;
 -- =============================================
 
 
-CREATE OR REPLACE FUNCTION queue_payout(p_tournament_id uuid, p_kind payout_kind, p_amount_cents integer, p_requested_by uuid)
+CREATE OR REPLACE FUNCTION queue_payout(p_tournament_id uuid, p_amount_cents integer, p_requested_by uuid)
  RETURNS uuid
  LANGUAGE plpgsql
  SECURITY DEFINER
@@ -1416,11 +1356,10 @@ DECLARE
   v_amount     integer;
   v_id         uuid;
 BEGIN
-  IF p_kind <> 'automatic' THEN
-    RAISE EXCEPTION 'PAYOUT_KIND_UNSUPPORTED: only automatic payouts are queued here'
-      USING ERRCODE = 'P0001';
+  -- The payout sweep queues with no actor; an admin's request names the admin.
+  IF p_requested_by IS NOT NULL THEN
+    PERFORM assert_platform_permission(p_requested_by, 'platform.manage');
   END IF;
-
   SELECT * INTO v_tournament FROM tournaments WHERE id = p_tournament_id FOR UPDATE;
 
   IF NOT FOUND THEN
@@ -1430,6 +1369,12 @@ BEGIN
   v_blocked := tournament_payout_block_reason(p_tournament_id);
   IF v_blocked IS NOT NULL THEN
     RAISE EXCEPTION 'PAYOUT_BLOCKED: %', v_blocked USING ERRCODE = 'P0001';
+  END IF;
+
+  -- The full payout waits for the end; money before it is an early payout,
+  -- with its cap and review.
+  IF tournament_end_instant(p_tournament_id) > now() THEN
+    RAISE EXCEPTION 'PAYOUT_BLOCKED: tournament_not_ended' USING ERRCODE = 'P0001';
   END IF;
 
   -- Checked before the amount: with an automatic payout in progress, "already
@@ -1720,10 +1665,7 @@ BEGIN
   IF NOT FOUND THEN
     RAISE EXCEPTION 'tournament % not found', p_tournament_id USING ERRCODE = 'P0002';
   END IF;
-  IF NOT has_org_permission_for_user(p_user_id, v_tournament.organization_id, 'payout.request') THEN
-    RAISE EXCEPTION 'PAYOUT_FORBIDDEN: payout.request is required on the organizing organization'
-      USING ERRCODE = '42501';
-  END IF;
+  PERFORM assert_org_permission(p_user_id, v_tournament.organization_id, 'payout.request', 'PAYOUT_FORBIDDEN');
   v_problem := early_payout_problem(p_tournament_id);
   IF v_problem IS NOT NULL THEN
     RAISE EXCEPTION 'EARLY_PAYOUT_NOT_ALLOWED: %', v_problem USING ERRCODE = 'P0001';
@@ -1822,6 +1764,7 @@ DECLARE
   v_new_approval  approval_status;
   v_reviewed_at   timestamptz := now();
 BEGIN
+  PERFORM assert_platform_permission(p_reviewer_id, 'platform.manage');
   IF p_action IS NULL OR p_action NOT IN ('approve', 'reject') THEN
     RAISE EXCEPTION 'action must be approve or reject, got %', p_action USING ERRCODE = '22023';
   END IF;
@@ -1956,7 +1899,7 @@ $$;
 --   already processed → no-op, reported back.
 --
 -- ⚠️ DELIBERATE DIVERGENCE from settle_refund, which leaves a failed refund
--- `pending` for a retry on the same row. A failed payout is TERMINAL and a retry is
+-- unprocessed for a retry on the same row. A failed payout is TERMINAL and a retry is
 -- a NEW row, linked via superseded_by. CHIP Send dedupes on `reference` (our row
 -- id), so re-sending the same row after a hard failure would return the FAILED
 -- instruction forever. Do not "fix" this to match refunds.
@@ -1965,16 +1908,19 @@ $$;
 -- paid: tournament_payout_summary groups on it, so anything else would leave the
 -- organizer's balance undrained.
 --
--- The 'send_' prefix on chip_transaction_id is load-bearing.
--- idx_payments_chip_transaction is unique across ALL payment types, and a Send
--- instruction id is a small integer sharing that namespace with Collect purchase
--- uuids. The prefix makes a collision structurally impossible.
---
--- "Real money wins", as in settle_registration_payment: if more was settled than
+-- "Real money wins", as in settle_checkout_attempt: if more was settled than
 -- was available (a refund landed while the transfer was in flight), the row is
 -- booked anyway and over_payout comes back true for loud logging. The money has
 -- physically left, and refusing to record it would make the ledger lie.
--- paid_after_failed is the same alarm for a row we had already written off.
+--
+-- A late 'paid' on a 'failed' payout is booked the same way (#1004): it flips
+-- to 'paid', books its ledger row and sets settled_amount_cents, and
+-- paid_after_failed comes back true. If it was retried (superseded_by), the
+-- retry is no longer needed: one still awaiting review is rejected with a
+-- reason saying so, and one approved but not sent is failed with
+-- failure_reason 'superseded_by_late_paid'. A retry already being sent (or
+-- sent) is left alone and reported (retry_status) so the admins can recover
+-- the second transfer.
 -- =============================================
 
 
@@ -1990,6 +1936,9 @@ DECLARE
   v_settled     integer;
   v_payment_id  uuid;
   v_over_payout boolean := false;
+  v_late        boolean := false;
+  v_retry       payouts;
+  v_retry_was   payout_status;
 BEGIN
   SELECT * INTO v_payout FROM payouts WHERE id = p_payout_id FOR UPDATE;
 
@@ -1998,14 +1947,36 @@ BEGIN
   END IF;
 
   IF v_payout.processed_at IS NOT NULL THEN
-    RETURN jsonb_build_object(
-      'payout_id',         v_payout.id,
-      'tournament_id',     v_payout.tournament_id,
-      'already_processed', true,
-      'settled',           true,
-      'paid',              v_payout.status = 'paid',
-      'paid_after_failed', p_paid AND v_payout.status = 'failed'
-    );
+    IF NOT (p_paid AND v_payout.status = 'failed') THEN
+      RETURN jsonb_build_object(
+        'payout_id',         v_payout.id,
+        'tournament_id',     v_payout.tournament_id,
+        'already_processed', true,
+        'settled',           true,
+        'paid',              v_payout.status = 'paid',
+        'paid_after_failed', false
+      );
+    END IF;
+
+    -- CHIP sent it after all. Book it, and stop a retry that hasn't gone out.
+    v_late := true;
+    IF v_payout.superseded_by IS NOT NULL THEN
+      SELECT * INTO v_retry FROM payouts WHERE id = v_payout.superseded_by FOR UPDATE;
+      v_retry_was := v_retry.status;
+      IF v_retry.status = 'pending' AND v_retry.approval = 'pending' THEN
+        UPDATE payouts
+          SET approval         = 'rejected',
+              reviewed_at      = now(),
+              rejection_reason = 'The earlier transfer for this payout went through after all.'
+          WHERE id = v_retry.id;
+      ELSIF v_retry.status = 'pending' THEN
+        UPDATE payouts
+          SET status         = 'failed',
+              failure_reason = 'superseded_by_late_paid',
+              processed_at   = now()
+          WHERE id = v_retry.id;
+      END IF;
+    END IF;
   END IF;
 
   v_instruction := COALESCE(p_chip_send_instruction_id, v_payout.chip_send_instruction_id);
@@ -2042,7 +2013,9 @@ BEGIN
           chip_send_instruction_id = v_instruction,
           chip_receipt_url         = COALESCE(p_receipt_url, chip_receipt_url),
           failure_reason           = NULL,
-          processed_at             = now()
+          processed_at             = now(),
+          -- A retry stopped above no longer holds the slot; this payout does.
+          superseded_by            = CASE WHEN v_retry_was = 'pending' THEN NULL ELSE superseded_by END
       WHERE id = p_payout_id;
   ELSE
     UPDATE payouts
@@ -2060,7 +2033,10 @@ BEGIN
     'settled',           true,
     'paid',              p_paid,
     'amount_cents',      v_settled,
-    'over_payout',       v_over_payout
+    'over_payout',       v_over_payout,
+    'paid_after_failed', v_late,
+    'retry_payout_id',   v_retry.id,
+    'retry_status',      v_retry_was
   );
 END;
 $function$;
@@ -2174,11 +2150,50 @@ AS $$
   ORDER BY t.start_date;
 $$;
 
+-- =============================================
+-- TOURNAMENT END INSTANT
+-- The instant a tournament is considered finished, as an absolute timestamptz.
+-- The automatic payout is due PAYOUT_HOLD_DAYS after it.
+--
+-- end_date is a calendar date at the venue (tournaments.timezone), so its end is
+-- local midnight at the close of that day. `timestamp AT TIME ZONE zone` reads a
+-- wall-clock time in that zone, which makes this DST-safe and correct per
+-- tournament: a GMT+9 venue ends an hour before a GMT+8 one with the same
+-- end_date. Never compare against current_date instead: that is the server's
+-- UTC date, eight hours off what a Malaysian organizer sees.
+--
+-- A tournament with a schedule (#524) ends when its last scheduled session
+-- does: tournament_schedule_items.ends_at, an absolute instant, goes first in
+-- the COALESCE, used only when it falls on end_date at the venue. Without a
+-- schedule, the end of end_date is the fallback.
+--
+-- Not SECURITY DEFINER: it only reads tournaments, so it can run as the caller,
+-- and that lets the planner inline it into list_payable_tournaments.
+-- =============================================
+CREATE OR REPLACE FUNCTION tournament_end_instant(p_tournament_id uuid)
+RETURNS timestamptz
+LANGUAGE sql
+STABLE
+SET search_path = public
+AS $$
+  SELECT COALESCE(
+    (SELECT max(s.ends_at)
+       FROM tournament_schedule_items s
+      WHERE s.tournament_id = t.id
+     HAVING max(s.ends_at) >= (t.end_date::timestamp AT TIME ZONE t.timezone)
+        AND max(s.ends_at) <= ((t.end_date + 1)::timestamp AT TIME ZONE t.timezone)),
+    ((t.end_date + 1)::timestamp AT TIME ZONE t.timezone)
+  )
+  FROM tournaments t
+  WHERE t.id = p_tournament_id;
+$$;
+
 -- What a platform admin could pay out by hand right now: published tournaments with
 -- at least the minimum available and no live automatic payout. Anything in the way
 -- is returned rather than filtered out, so the admin can see why it can't be paid.
-
-
+-- A tournament that hasn't ended is listed with the reason queue_payout gives
+-- (tournament_not_ended, #1004): early money goes through request_early_payout
+-- and its review.
 CREATE OR REPLACE FUNCTION list_admin_payout_candidates()
 RETURNS TABLE (
   tournament_id             uuid,
@@ -2220,55 +2235,16 @@ AS $$
     recipient.name,
     c.recipient_id IS DISTINCT FROM c.organization_id,
     c.available,
-    tournament_payout_block_reason(c.id),
+    COALESCE(
+      tournament_payout_block_reason(c.id),
+      CASE WHEN tournament_end_instant(c.id) > now() THEN 'tournament_not_ended' END
+    ),
     payout_recipient_problem(c.recipient_id)
   FROM candidates c
   LEFT JOIN organizations organizer ON organizer.id = c.organization_id
   LEFT JOIN organizations recipient ON recipient.id = c.recipient_id
   WHERE c.available >= 1000
   ORDER BY c.end_date;
-$$;
-
--- =============================================
--- TOURNAMENT END INSTANT
--- The instant a tournament is considered finished, as an absolute timestamptz.
--- The automatic payout is due PAYOUT_HOLD_DAYS after it.
---
--- end_date is a calendar date at the venue (tournaments.timezone), so its end is
--- local midnight at the close of that day. `timestamp AT TIME ZONE zone` reads a
--- wall-clock time in that zone, which makes this DST-safe and correct per
--- tournament: a GMT+9 venue ends an hour before a GMT+8 one with the same
--- end_date. Never compare against current_date instead: that is the server's
--- UTC date, eight hours off what a Malaysian organizer sees.
---
--- Seam for tournament schedules (planned, not built). When they land, the last
--- scheduled session's end goes FIRST in the COALESCE:
---   (SELECT max(s.ends_at) FROM tournament_schedule_items s WHERE s.tournament_id = t.id),
--- Whatever table that feature creates must expose a per-tournament
--- `ends_at timestamptz`, an absolute instant rather than a local time, so that
--- nothing else here changes and every caller is already correct. The table
--- doesn't exist yet, and a SQL function body can't name a missing table, so for
--- now the COALESCE holds the fallback alone.
---
--- Not SECURITY DEFINER: it only reads tournaments, so it can run as the caller,
--- and that lets the planner inline it into list_payable_tournaments.
--- =============================================
-CREATE OR REPLACE FUNCTION tournament_end_instant(p_tournament_id uuid)
-RETURNS timestamptz
-LANGUAGE sql
-STABLE
-SET search_path = public
-AS $$
-  SELECT COALESCE(
-    (SELECT max(s.ends_at)
-       FROM tournament_schedule_items s
-      WHERE s.tournament_id = t.id
-     HAVING max(s.ends_at) >= (t.end_date::timestamp AT TIME ZONE t.timezone)
-        AND max(s.ends_at) <= ((t.end_date + 1)::timestamp AT TIME ZONE t.timezone)),
-    ((t.end_date + 1)::timestamp AT TIME ZONE t.timezone)
-  )
-  FROM tournaments t
-  WHERE t.id = p_tournament_id;
 $$;
 
 -- =============================================
@@ -2371,9 +2347,9 @@ $$;
 -- lock, CHIP Send with reference = award id, settle once (settle_prize_award).
 --
 -- Funds left over once every prize is settled (a category with no eligible
--- winner, a no-show) are returned to the funders. That is an operations step,
--- not automated here; see wiki/prize-flow.md and section 9 of the Organizer
--- Agreement, which says the same.
+-- winner, a no-show) are returned to the funders, pro rata, by
+-- queue_prize_pool_return (#610, PRIZE POOL RETURNS below), as section 9 of
+-- the Organizer Agreement says.
 -- =============================================
 
 -- Total declared prize money in a tournaments.prizes document: every category
@@ -2563,8 +2539,7 @@ $$;
 -- An unfunded tournament isn't listed at all (it waits in 'pending_funding'),
 -- so this is the backstop for the one case left: a listed tournament whose
 -- prizes were raised before anyone paid, which reopens the gap until the
--- top-up is paid. Checked by the checkout route and by
--- create_registration_with_payment and start_new_payment_attempt.
+-- top-up is paid. Checked by the checkout route and by start_checkout.
 CREATE OR REPLACE FUNCTION prize_pool_blocks_registration(p_tournament_id uuid)
 RETURNS boolean
 LANGUAGE sql
@@ -2863,7 +2838,7 @@ $function$;
 -- =============================================
 -- SETTLE PRIZE FUNDING (idempotent, keyed by a prize_fundings row)
 -- Called by the CHIP Collect webhook when a prize-funding purchase reports an
--- outcome. The settle_registration_payment shape:
+-- outcome. The settle_checkout_attempt shape:
 --   paid  → book ONE type='prize_funding' ledger row (which feeds
 --           prize_pool_balance_cents) and mark the contribution paid. "Real money
 --           wins": honored over a row already marked failed. Only honored when
@@ -2964,9 +2939,9 @@ $function$;
 -- account.
 CREATE OR REPLACE FUNCTION prize_payees(p_winners uuid[])
 RETURNS TABLE (
-  winner_user_id uuid,
-  payee_user_id  uuid,
-  reason         prize_payee_reason
+  winner_player_id uuid,
+  payee_player_id  uuid,
+  reason           prize_payee_reason
 )
 LANGUAGE sql
 STABLE
@@ -2974,17 +2949,18 @@ SECURITY DEFINER
 SET search_path = public
 AS $$
   SELECT w.id,
-         COALESCE(g.guardian_user_id, w.id),
-         CASE WHEN g.guardian_user_id IS NULL THEN 'winner'
+         COALESCE(g.guardian_player_id, w.id),
+         CASE WHEN g.guardian_player_id IS NULL THEN 'winner'
               ELSE 'guardian_of_minor' END::prize_payee_reason
     FROM unnest(p_winners) AS w(id)
     LEFT JOIN LATERAL (
-      SELECT gs.guardian_user_id
+      SELECT gp.id AS guardian_player_id
         FROM guardianships gs
         JOIN users gu ON gu.id = gs.guardian_user_id AND gu.deleted_at IS NULL
+        JOIN player_profiles gp ON gp.user_id = gs.guardian_user_id
         LEFT JOIN player_bank_accounts b
-          ON b.user_id = gs.guardian_user_id AND b.is_active
-       WHERE gs.dependent_user_id = w.id
+          ON b.player_id = gp.id AND b.is_active
+       WHERE gs.dependent_player_id = w.id
          AND gs.status = 'active'
          AND gs.basis = 'minor'
        ORDER BY (b.status = 'verified') DESC NULLS LAST,
@@ -3015,7 +2991,7 @@ $$;
 -- =============================================
 CREATE OR REPLACE FUNCTION enter_prize_award(
   p_tournament_id uuid,
-  p_user_id       uuid,
+  p_player_id     uuid,
   p_category      text,
   p_place         text,
   p_amount_cents  integer,
@@ -3045,6 +3021,7 @@ BEGIN
   IF NOT FOUND THEN
     RAISE EXCEPTION 'tournament % not found', p_tournament_id USING ERRCODE = 'P0002';
   END IF;
+  PERFORM assert_org_permission(p_entered_by, v_tournament.organization_id, 'payout.request');
 
   IF COALESCE(v_tournament.prizes->>'distribution', 'organizer') <> 'platform' THEN
     RAISE EXCEPTION 'PRIZE_AWARD_NOT_ALLOWED: not_platform_distributed' USING ERRCODE = 'P0001';
@@ -3068,9 +3045,9 @@ BEGIN
   IF now() >= prize_claim_deadline(p_tournament_id) THEN
     RAISE EXCEPTION 'PRIZE_AWARD_NOT_ALLOWED: claim_deadline_passed' USING ERRCODE = 'P0001';
   END IF;
-  IF p_user_id IS NULL OR NOT EXISTS (
+  IF p_player_id IS NULL OR NOT EXISTS (
     SELECT 1 FROM registrations r
-    WHERE r.tournament_id = p_tournament_id AND r.user_id = p_user_id AND r.status = 'confirmed'
+    WHERE r.tournament_id = p_tournament_id AND r.player_id = p_player_id AND r.status = 'confirmed'
   ) THEN
     RAISE EXCEPTION 'PRIZE_AWARD_NOT_ALLOWED: winner_not_registered' USING ERRCODE = 'P0001';
   END IF;
@@ -3095,9 +3072,9 @@ BEGIN
   END IF;
 
   INSERT INTO prize_awards (
-    tournament_id, organization_id, user_id, category, place, amount_cents, entered_by
+    tournament_id, organization_id, player_id, category, place, amount_cents, entered_by
   ) VALUES (
-    p_tournament_id, v_tournament.organization_id, p_user_id, v_category, v_place,
+    p_tournament_id, v_tournament.organization_id, p_player_id, v_category, v_place,
     p_amount_cents, p_entered_by
   )
   RETURNING id INTO v_id;
@@ -3146,6 +3123,7 @@ DECLARE
   v_new_approval  approval_status;
   v_reviewed_at   timestamptz := now();
 BEGIN
+  PERFORM assert_platform_permission(p_reviewer_id, 'platform.manage');
   IF p_action IS NULL OR p_action NOT IN ('approve', 'reject') THEN
     RAISE EXCEPTION 'action must be approve or reject, got %', p_action USING ERRCODE = '22023';
   END IF;
@@ -3183,7 +3161,7 @@ BEGIN
     IF now() >= prize_claim_deadline(v_tournament_id) THEN
       RAISE EXCEPTION 'PRIZE_AWARD_NOT_ALLOWED: claim_deadline_passed' USING ERRCODE = 'P0001';
     END IF;
-    IF v_award.user_id IS NULL THEN
+    IF v_award.player_id IS NULL THEN
       RAISE EXCEPTION 'PRIZE_AWARD_NOT_ALLOWED: winner_missing' USING ERRCODE = 'P0001';
     END IF;
 
@@ -3222,7 +3200,7 @@ BEGIN
     'id',              v_award.id,
     'tournament_id',   v_award.tournament_id,
     'organization_id', v_award.organization_id,
-    'user_id',         v_award.user_id,
+    'player_id',       v_award.player_id,
     'amount_cents',    v_award.amount_cents,
     'approval',        v_new_approval,
     'reviewed_at',     v_reviewed_at
@@ -3256,13 +3234,15 @@ SECURITY DEFINER
 SET search_path = public
 AS $$
 DECLARE
+  v_org          uuid;
   v_award        prize_awards;
   v_withdrawn_at timestamptz := now();
 BEGIN
-  PERFORM 1 FROM tournaments WHERE id = p_tournament_id FOR UPDATE;
+  SELECT organization_id INTO v_org FROM tournaments WHERE id = p_tournament_id FOR UPDATE;
   IF NOT FOUND THEN
     RAISE EXCEPTION 'tournament % not found', p_tournament_id USING ERRCODE = 'P0002';
   END IF;
+  PERFORM assert_org_permission(p_withdrawn_by, v_org, 'payout.request');
 
   SELECT * INTO v_award FROM prize_awards
     WHERE id = p_award_id AND tournament_id = p_tournament_id
@@ -3288,7 +3268,7 @@ BEGIN
     'id',              v_award.id,
     'tournament_id',   v_award.tournament_id,
     'organization_id', v_award.organization_id,
-    'user_id',         v_award.user_id,
+    'player_id',       v_award.player_id,
     'category',        v_award.category,
     'place',           v_award.place,
     'amount_cents',    v_award.amount_cents,
@@ -3303,7 +3283,7 @@ $$;
 -- asking CHIP for the transfer. Under the tournament lock it re-checks that the
 -- tournament isn't cancelled or cancelling and that the award still fits in the
 -- pool, snapshots the payee's active VERIFIED bank account (prize_payees: the
--- winner's own, or a minor winner's guardian's, #718) with payee_user_id /
+-- winner's own, or a minor winner's guardian's, #718) with payee_player_id /
 -- payee_reason, and moves the row from 'pending' to 'processing'.
 --
 -- Returns NULL once claimed, else why not: 'not_claimable' (missing, unapproved,
@@ -3350,7 +3330,7 @@ BEGIN
   IF now() >= prize_claim_deadline(v_tournament_id) THEN
     RETURN 'claim_deadline_passed';
   END IF;
-  IF v_award.user_id IS NULL THEN
+  IF v_award.player_id IS NULL THEN
     RETURN 'winner_missing';
   END IF;
 
@@ -3358,11 +3338,11 @@ BEGIN
     RETURN 'pool_insufficient';
   END IF;
 
-  SELECT * INTO v_payee FROM prize_payees(ARRAY[v_award.user_id]);
+  SELECT * INTO v_payee FROM prize_payees(ARRAY[v_award.player_id]);
 
   SELECT b.id INTO v_bank_id
     FROM player_bank_accounts b
-    WHERE b.user_id = v_payee.payee_user_id
+    WHERE b.player_id = v_payee.payee_player_id
       AND b.is_active
       AND b.status = 'verified'
       AND b.chip_bank_account_id IS NOT NULL;
@@ -3373,7 +3353,7 @@ BEGIN
   UPDATE prize_awards
     SET status          = 'processing',
         bank_account_id = v_bank_id,
-        payee_user_id   = v_payee.payee_user_id,
+        payee_player_id = v_payee.payee_player_id,
         payee_reason    = v_payee.reason
     WHERE id = p_award_id;
   RETURN NULL;
@@ -3384,19 +3364,23 @@ $$;
 -- SETTLE PRIZE AWARD (idempotent, keyed by a prize_awards row)
 -- settle_payout for an award, reached from the synchronous send response or the
 -- CHIP Send webhook, whichever comes first:
---   paid  → book ONE type='player_prize' ledger row (user_id = the winner,
---           organization_id = the organizing org) and stamp the award paid. The
+--   paid  → book ONE type='player_prize' ledger row (user_id = the payee's
+--           account, organization_id = the organizing org) and stamp the award paid. The
 --           ledger row drains prize_pool_balance_cents and nothing else.
 --   !paid → record why, status 'failed', processed. No ledger row. Terminal, as
 --           for payouts: CHIP dedupes on `reference`, so the winner is entered
 --           again as a new award.
 --   already processed → no-op, reported back.
 --
--- chip_transaction_id = 'send_' || instruction id, for the same reason as payouts:
--- idx_payments_chip_transaction is unique across ALL payment types.
---
 -- "Real money wins": more settled than the pool had available is booked anyway and
 -- reported as over_award, to be logged at error level.
+--
+-- A late 'paid' on a 'failed' award is booked too (#1004), unless the winner's
+-- re-entered award for the same tournament, payee, category and place is
+-- already being sent or has been paid: two live awards can't both be booked
+-- (uniq_live_prize_award), so it is reported (booked = false) for the admins
+-- to reconcile. A retry not yet sent is rejected or failed, as for payouts. A
+-- forfeited award was never sent and is never booked.
 -- =============================================
 
 
@@ -3412,6 +3396,9 @@ DECLARE
   v_settled     integer;
   v_payment_id  uuid;
   v_over_award  boolean := false;
+  v_late        boolean := false;
+  v_retry       prize_awards;
+  v_retry_was   payout_status;
 BEGIN
   SELECT * INTO v_award FROM prize_awards WHERE id = p_award_id FOR UPDATE;
 
@@ -3420,14 +3407,61 @@ BEGIN
   END IF;
 
   IF v_award.processed_at IS NOT NULL THEN
-    RETURN jsonb_build_object(
-      'award_id',          v_award.id,
-      'tournament_id',     v_award.tournament_id,
-      'already_processed', true,
-      'settled',           true,
-      'paid',              v_award.status = 'paid',
-      'paid_after_failed', p_paid AND v_award.status = 'failed'
-    );
+    IF NOT (p_paid AND v_award.status = 'failed') THEN
+      RETURN jsonb_build_object(
+        'award_id',          v_award.id,
+        'tournament_id',     v_award.tournament_id,
+        'already_processed', true,
+        'settled',           true,
+        'paid',              v_award.status = 'paid',
+        'paid_after_failed', false
+      );
+    END IF;
+
+    -- CHIP sent it after all. The winner may have been entered again since;
+    -- that award is this one's retry.
+    SELECT * INTO v_retry
+    FROM prize_awards
+    WHERE tournament_id = v_award.tournament_id
+      AND category = v_award.category
+      AND COALESCE(place, '') = COALESCE(v_award.place, '')
+      AND player_id IS NOT DISTINCT FROM v_award.player_id
+      AND id <> v_award.id
+      AND approval <> 'rejected'
+      AND status <> 'failed'
+    FOR UPDATE;
+    v_retry_was := v_retry.status;
+
+    -- A forfeited award was never sent, and a retry already sent or paid
+    -- holds the live slot: neither can be booked here.
+    IF v_award.forfeited_at IS NOT NULL OR v_retry.status IN ('processing', 'paid') THEN
+      RETURN jsonb_build_object(
+        'award_id',          v_award.id,
+        'tournament_id',     v_award.tournament_id,
+        'already_processed', true,
+        'settled',           true,
+        'paid',              false,
+        'paid_after_failed', true,
+        'booked',            false,
+        'retry_award_id',    v_retry.id,
+        'retry_status',      v_retry_was
+      );
+    END IF;
+
+    v_late := true;
+    IF v_retry.id IS NOT NULL AND v_retry.approval = 'pending' THEN
+      UPDATE prize_awards
+        SET approval         = 'rejected',
+            reviewed_at      = now(),
+            rejection_reason = 'The earlier transfer for this prize went through after all.'
+        WHERE id = v_retry.id;
+    ELSIF v_retry.id IS NOT NULL THEN
+      UPDATE prize_awards
+        SET status         = 'failed',
+            failure_reason = 'superseded_by_late_paid',
+            processed_at   = now()
+        WHERE id = v_retry.id;
+    END IF;
   END IF;
 
   v_instruction := COALESCE(p_chip_send_instruction_id, v_award.chip_send_instruction_id);
@@ -3451,7 +3485,9 @@ BEGIN
       gross_amount_cents, platform_fee_cents, net_amount_cents, currency,
       payment_method, status, paid_at
     ) VALUES (
-      'player_prize', v_award.tournament_id, v_award.user_id, v_award.organization_id,
+      'player_prize', v_award.tournament_id,
+      (SELECT user_id FROM player_profiles WHERE id = v_award.payee_player_id),
+      v_award.organization_id,
       v_settled, 0, v_settled, 'MYR',
       'chip_send', 'paid', now()
     )
@@ -3482,7 +3518,11 @@ BEGIN
     'settled',           true,
     'paid',              p_paid,
     'amount_cents',      v_settled,
-    'over_award',        v_over_award
+    'over_award',        v_over_award,
+    'paid_after_failed', v_late,
+    'booked',            p_paid,
+    'retry_award_id',    v_retry.id,
+    'retry_status',      v_retry_was
   );
 END;
 $function$;
@@ -3537,10 +3577,7 @@ DECLARE
   v_effective timestamptz;
   v_row       commission_rates;
 BEGIN
-  IF p_admin_id IS NULL OR NOT has_global_permission_for_user(p_admin_id, 'platform.manage') THEN
-    RAISE EXCEPTION 'COMMISSION_FORBIDDEN: only a platform admin can change the commission'
-      USING ERRCODE = '42501';
-  END IF;
+  PERFORM assert_platform_permission(p_admin_id, 'platform.manage', 'COMMISSION_FORBIDDEN');
   IF p_rate IS NULL OR p_rate < 0 OR p_rate > 100 OR p_rate <> round(p_rate, 2) THEN
     RAISE EXCEPTION 'INVALID_COMMISSION_RATE: the rate must be between 0 and 100 with at most 2 decimal places, got %', p_rate
       USING ERRCODE = '22023';
@@ -3595,10 +3632,7 @@ AS $function$
 DECLARE
   v_row commission_rates;
 BEGIN
-  IF p_admin_id IS NULL OR NOT has_global_permission_for_user(p_admin_id, 'platform.manage') THEN
-    RAISE EXCEPTION 'COMMISSION_FORBIDDEN: only a platform admin can change the commission'
-      USING ERRCODE = '42501';
-  END IF;
+  PERFORM assert_platform_permission(p_admin_id, 'platform.manage', 'COMMISSION_FORBIDDEN');
   SELECT * INTO v_row FROM commission_rates WHERE id = p_change_id FOR UPDATE;
   IF NOT FOUND THEN
     RAISE EXCEPTION 'commission change % not found', p_change_id USING ERRCODE = 'P0002';
@@ -4152,6 +4186,7 @@ DECLARE
   v_return     prize_returns;
   v_payment_id uuid;
 BEGIN
+  PERFORM assert_platform_permission(p_admin_id, 'platform.manage');
   IF p_reference IS NULL OR btrim(p_reference) = '' THEN
     RAISE EXCEPTION 'PRIZE_RETURN_REFERENCE_REQUIRED' USING ERRCODE = 'P0001';
   END IF;
@@ -4652,6 +4687,7 @@ AS $$
 DECLARE
   v_cb chargebacks;
 BEGIN
+  PERFORM assert_platform_permission(p_admin_id, 'platform.manage');
   PERFORM 1 FROM tournaments
   WHERE id = (SELECT tournament_id FROM chargebacks WHERE id = p_chargeback_id) FOR UPDATE;
   SELECT * INTO v_cb FROM chargebacks WHERE id = p_chargeback_id FOR UPDATE;
@@ -4708,7 +4744,7 @@ AS $$
       SELECT array_agg(concat_ws(' ', u.first_name, u.last_name) ORDER BY p.created_at, p.id)
       FROM payments p
       JOIN registrations r ON r.id = p.registration_id
-      JOIN users u ON u.id = r.user_id
+      JOIN player_profiles u ON u.id = r.player_id
       WHERE p.chargeback_id = cb.id
     ), '{}'),
     cb.amount_cents,
@@ -4734,7 +4770,7 @@ AS $$
   LEFT JOIN organizations o ON o.id = t.organization_id
   LEFT JOIN prize_fundings f ON f.id = cb.prize_funding_id
   LEFT JOIN checkout_attempts a ON a.id = cb.checkout_attempt_id
-  LEFT JOIN users payer ON payer.id = a.payer_user_id
+  LEFT JOIN player_profiles payer ON payer.user_id = a.payer_user_id
   WHERE p_tournament_id IS NULL OR cb.tournament_id = p_tournament_id
   ORDER BY cb.status = 'open' DESC, cb.opened_at DESC, cb.id;
 $$;
@@ -4767,10 +4803,7 @@ DECLARE
   v_org     uuid;
   v_payment uuid;
 BEGIN
-  IF p_admin_id IS NULL OR NOT has_global_permission_for_user(p_admin_id, 'platform.manage') THEN
-    RAISE EXCEPTION 'ADJUSTMENT_FORBIDDEN: only a platform admin can record a payout adjustment'
-      USING ERRCODE = '42501';
-  END IF;
+  PERFORM assert_platform_permission(p_admin_id, 'platform.manage', 'ADJUSTMENT_FORBIDDEN');
   IF p_amount_cents IS NULL OR p_amount_cents <= 0 THEN
     RAISE EXCEPTION 'ADJUSTMENT_AMOUNT_INVALID: the amount must be positive, got %', p_amount_cents
       USING ERRCODE = '22023';
@@ -4901,9 +4934,13 @@ DECLARE
   v_choice_until timestamptz;
   v_choices      integer := 0;
 BEGIN
-  IF p_action NOT IN ('approve', 'reject') THEN
-    RAISE EXCEPTION 'action must be approve or reject' USING ERRCODE = '22023';
+  IF p_action IS NULL OR p_action NOT IN ('approve', 'reject') THEN
+    RAISE EXCEPTION 'action must be approve or reject, got %', p_action USING ERRCODE = '22023';
   END IF;
+  IF p_action = 'reject' AND (p_rejection_reason IS NULL OR btrim(p_rejection_reason) = '') THEN
+    RAISE EXCEPTION 'a rejection reason is required' USING ERRCODE = '22023';
+  END IF;
+  PERFORM assert_platform_permission(p_reviewer_id, 'platform.manage');
 
   SELECT * INTO v_request
     FROM tournament_reschedule_requests
@@ -4980,8 +5017,8 @@ BEGIN
   IF v_tournament.published_at IS NOT NULL AND v_new_deadline < v_tournament.published_at THEN
     v_new_deadline := v_tournament.published_at;
   END IF;
-  IF v_new_deadline > v_request.new_start_date::timestamptz THEN
-    v_new_deadline := v_request.new_start_date::timestamptz;
+  IF v_new_deadline > (v_request.new_start_date::timestamp AT TIME ZONE v_tournament.timezone) THEN
+    v_new_deadline := v_request.new_start_date::timestamp AT TIME ZONE v_tournament.timezone;
   END IF;
 
   PERFORM set_config('app.reschedule_tournament_id', v_tournament.id::text, true);
@@ -5094,11 +5131,11 @@ BEGIN
   SELECT * INTO v_registration FROM registrations WHERE id = p_registration_id FOR UPDATE;
 
   IF p_actor_id IS NULL OR NOT (
-    p_actor_id = v_registration.user_id
+    p_actor_id = (SELECT user_id FROM player_profiles WHERE id = v_registration.player_id)
     OR EXISTS (
       SELECT 1 FROM guardianships g
       WHERE g.guardian_user_id = p_actor_id
-        AND g.dependent_user_id = v_registration.user_id
+        AND g.dependent_player_id = v_registration.player_id
         AND g.status = 'active'
     )
   ) THEN
@@ -5172,9 +5209,9 @@ $function$;
 
 -- =============================================
 -- EXECUTE PRIVILEGES — SERVER-ONLY FUNCTIONS
--- Same reasoning as the block at the end of 003_functions_triggers.sql: these
--- SECURITY DEFINER functions trust their arguments, and the checkout route,
--- CHIP webhook and expiry/refund jobs call them through the service role. Left
+-- Same reasoning as the block at the end of 003_functions_triggers.sql: the
+-- checkout route, CHIP webhook and expiry/refund jobs call these SECURITY
+-- DEFINER functions through the service role, with ids a client could forge. Left
 -- executable by clients, anyone could settle their own registration as paid,
 -- settle refunds, list pending or stuck refunds across every organization (with
 -- player emails), stamp a refund as fired so a real retry is refused, mark their own
@@ -5186,9 +5223,6 @@ $function$;
 -- =============================================
 REVOKE EXECUTE ON FUNCTION start_checkout(uuid, uuid, jsonb)  FROM PUBLIC, anon, authenticated;
 REVOKE EXECUTE ON FUNCTION settle_checkout_attempt           FROM PUBLIC, anon, authenticated;
-REVOKE EXECUTE ON FUNCTION create_registration_with_payment  FROM PUBLIC, anon, authenticated;
-REVOKE EXECUTE ON FUNCTION start_new_payment_attempt         FROM PUBLIC, anon, authenticated;
-REVOKE EXECUTE ON FUNCTION settle_registration_payment       FROM PUBLIC, anon, authenticated;
 REVOKE EXECUTE ON FUNCTION expire_stale_pending_payments     FROM PUBLIC, anon, authenticated;
 REVOKE EXECUTE ON FUNCTION list_unfired_cancellation_refunds FROM PUBLIC, anon, authenticated;
 REVOKE EXECUTE ON FUNCTION settle_refund                     FROM PUBLIC, anon, authenticated;
@@ -5253,9 +5287,6 @@ REVOKE EXECUTE ON FUNCTION choose_reschedule_option FROM PUBLIC, anon, authentic
 
 GRANT EXECUTE ON FUNCTION start_checkout(uuid, uuid, jsonb)  TO service_role;
 GRANT EXECUTE ON FUNCTION settle_checkout_attempt           TO service_role;
-GRANT EXECUTE ON FUNCTION create_registration_with_payment  TO service_role;
-GRANT EXECUTE ON FUNCTION start_new_payment_attempt         TO service_role;
-GRANT EXECUTE ON FUNCTION settle_registration_payment       TO service_role;
 GRANT EXECUTE ON FUNCTION expire_stale_pending_payments     TO service_role;
 GRANT EXECUTE ON FUNCTION list_unfired_cancellation_refunds TO service_role;
 GRANT EXECUTE ON FUNCTION settle_refund                     TO service_role;
