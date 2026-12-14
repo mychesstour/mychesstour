@@ -1,16 +1,16 @@
 name: Deploy Workers
 
-# Deploys the Cloudflare Workers: staging on every push to staging, and a
-# Worker Preview for each pull request against staging. Release deploys, production's included,
-# live in release-deploy.yml (#821).
+# Deploys a Worker Preview for each pull request against staging, and
+# deletes it when the PR closes. A push to staging deploys nothing: staging is
+# migrated and deployed when a release is published (release-deploy.yml,
+# #821), and can be redeployed by hand from here (Run workflow from staging).
+# Release deploys, production's included, live in release-deploy.yml.
 #
 # Each target only runs once it is listed in the WORKERS_DEPLOY_TARGETS
 # repository variable (for example "staging,preview"), so a target can be
 # turned on after its secrets and variables are in place, and paused
 # without editing this file. See docs/wiki/releases.md.
 on:
-  push:
-    branches: ["staging"]
   pull_request:
     branches: ["staging"]
     types: [opened, synchronize, reopened, closed]
@@ -23,7 +23,7 @@ jobs:
   staging:
     if: >-
       contains(vars.WORKERS_DEPLOY_TARGETS, 'staging') &&
-      (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
+      github.event_name == 'workflow_dispatch' &&
       github.ref_name == 'staging'
     uses: ./.github/workflows/worker-deploy.yml
     with:
@@ -78,12 +78,23 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      # A preview that never deployed (or was already removed) isn't an
-      # error worth a red check on a closed PR.
+      # A preview that never deployed (or was already removed) answers
+      # "Preview not found" and isn't an error. Anything else fails the job:
+      # each preview holds a Durable Object namespace, and the account allows
+      # 100, so a preview left behind quietly blocks later deploys.
       - name: Delete the preview
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           PREVIEW_NAME: pr-${{ github.event.pull_request.number }}
         run: |
-          npx cf previews delete "$PREVIEW_NAME" --worker staging --mode staging --force ||
-            echo "::warning::Could not delete the Worker Preview $PREVIEW_NAME. Delete it from the dashboard if it still exists."
+          if output=$(npx cf previews delete "$PREVIEW_NAME" --worker staging --mode staging --force 2>&1); then
+            echo "$output"
+            exit 0
+          fi
+          echo "$output"
+          if grep -q "Preview not found" <<<"$output"; then
+            echo "::notice::No Worker Preview $PREVIEW_NAME to delete."
+            exit 0
+          fi
+          echo "::error::Could not delete the Worker Preview $PREVIEW_NAME. Check that CLOUDFLARE_API_TOKEN can delete Worker Previews (docs/wiki/releases.md)."
+          exit 1

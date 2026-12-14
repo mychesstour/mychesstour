@@ -30,7 +30,7 @@ Nothing here handles user requests. Only the GitHub Actions jobs touch user data
 
 | Service | Used for | Location |
 | -- | -- | -- |
-| **GitHub Actions** | Tests (`tests.yml`), staging migrations (`staging-migrations.yml`), the scheduled cron calls, and every Worker build and deploy: staging and previews (`workers-deploy.yml`), releases with production's migrations (`release-deploy.yml`), both through `worker-deploy.yml` | GitHub-hosted runners (US) |
+| **GitHub Actions** | Tests (`tests.yml`), staging migrations (`staging-migrations.yml`), the scheduled cron calls, and every Worker build and deploy: previews and manual staging redeploys (`workers-deploy.yml`), releases with staging's and production's migrations and deploys (`release-deploy.yml`), both through `worker-deploy.yml` | GitHub-hosted runners (US) |
 | **Anthropic** (Claude Code Action) | `claude.yml` (PR and issue assistant) | US |
 | **Google Search Console** | Reports how Google crawls and lists the production site; the sitemap is submitted there at launch ([search-console.md](./search-console.md)). The site sends it nothing | Google. Ownership is a TXT record on `mychesstour.com` |
 | **Google Fonts** | Cinzel and Lato through `next/font/google` | Downloaded at build time and served from our own domain, so visitors' browsers never call Google |
