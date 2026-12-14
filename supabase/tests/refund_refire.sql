@@ -41,6 +41,7 @@ BEGIN
   -- ---- fixtures -----------------------------------------------------------
   INSERT INTO organizations (name, entity_type) VALUES ('REFIRE ORG', 'individual') RETURNING id INTO v_org;
   v_admin := test.account('refire-admin@test.local', 'Ad', 'T');
+  PERFORM test.grant(v_admin, 'platform_admin');
   v_user_a := test.account('refire-a@test.local', 'Aina', 'Tan');
   v_user_b := test.account('refire-b@test.local', 'Badrul', 'T');
   v_user_c := test.account('refire-c@test.local', 'Chen', 'T');

@@ -81,6 +81,8 @@ BEGIN
          FROM generate_series(1, 3) AS i$q$, v_tag)
     ) AS r(id uuid);
     v_admin := v_users[3];
+    PERFORM dblink_exec('race_a', format(
+      $q$DO $g$ BEGIN PERFORM test.grant(%1$L, 'platform_admin'); PERFORM test.grant(%1$L, 'owner', %2$L); END $g$ $q$, v_admin, v_org));
 
     SELECT id INTO v_t FROM dblink('race_a', format(
       $q$INSERT INTO tournaments (

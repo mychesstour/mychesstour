@@ -218,6 +218,17 @@ async function handlePatch(
     }
     // Only an approved organization holds its name (#582), so another one with
     // this name may have been approved since this application was submitted.
+    if (error.message?.includes("APPLICATION_NOT_PENDING")) {
+      return NextResponse.json(
+        {
+          error: {
+            code: "APPLICATION_NOT_PENDING",
+            message: "This application has already been reviewed.",
+          },
+        },
+        { status: 409 },
+      );
+    }
     if (error.message?.includes("NAME_TAKEN")) {
       return NextResponse.json(
         {
@@ -239,6 +250,15 @@ async function handlePatch(
   // Both run after the response, one after the other: the review email first,
   // then the bank account registration, so a verification email from a
   // synchronous CHIP Send answer can't overtake the approval it follows.
+  const alreadyReviewed =
+    typeof data === "object" &&
+    data !== null &&
+    !Array.isArray(data) &&
+    data.already_reviewed === true;
+  if (alreadyReviewed) {
+    return NextResponse.json({ data }, { status: 200 });
+  }
+
   await inOrderAfterResponse(async () => {
     // Best-effort and never throws.
     afterResponse(() => notifyApplicationReviewed(id));

@@ -107,8 +107,8 @@ BEGIN
     INSERT INTO auth.users (id, email, raw_user_meta_data)
       VALUES (v_auth, 'm.a.i.l.b.o.x.o.n.e+signup@gmail.com',
               '{"first_name":"Mail","last_name":"Box"}'::jsonb);
-  EXCEPTION WHEN raise_exception THEN
-    v_raised := SQLERRM LIKE 'handle_new_user failed:%';
+  EXCEPTION WHEN unique_violation THEN
+    v_raised := true;
   END;
   IF NOT v_raised THEN
     RAISE EXCEPTION 'E4 FAILED: auth signup with a variant was not refused by handle_new_user';

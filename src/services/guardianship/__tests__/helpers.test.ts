@@ -283,6 +283,7 @@ describe("helperErrorResponse", () => {
     ["PLAYER_HAS_HELPER: x", 409],
     ["GUARDIANSHIP_LIMIT_REACHED: x", 422],
     ["INVALID_HELPER_INVITATION: x", 400],
+    ["INVALID_EMAIL: x", 400],
   ])("maps %s to %i", (message, status) => {
     expect(helperErrorResponse({ message }, "testing").status).toBe(status);
   });

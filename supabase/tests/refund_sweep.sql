@@ -36,6 +36,7 @@ BEGIN
   -- ---- fixtures -----------------------------------------------------------
   INSERT INTO organizations (name, entity_type) VALUES ('SWEEP ORG', 'individual') RETURNING id INTO v_org;
   v_admin := test.account('sweep-admin@test.local', 'Ad', 'T');
+  PERFORM test.grant(v_admin, 'platform_admin');
   v_user_a := test.account('sweep-a@test.local', 'Aina', 'T');
   v_user_b := test.account('sweep-b@test.local', 'Badrul', 'T');
   v_user_c := test.account('sweep-c@test.local', 'Chen', 'T');

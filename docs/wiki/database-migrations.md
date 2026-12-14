@@ -54,6 +54,9 @@ The #861 review settled these for every table, new ones included:
 - **Fixed-shape jsonb becomes columns.** jsonb is for open-ended lists and maps (entry fees, prizes, restrictions, links).
 - **A boolean that only means "this timestamp is set" goes**; keep the timestamp.
 - **Every function pins `search_path`,** and a helper a client can call checks only the caller.
+- **A function checks the user it acts for.** A server-only function that takes the acting user's id calls `assert_platform_permission` or `assert_org_permission` with the permission its route checks (#1002). Only a system caller (cron, webhook) passes no actor.
+- **No `WHEN OTHERS` re-raise.** A function or trigger lets an error reach the caller with its own SQLSTATE (23505, 40001, 40P01 …). Callers match on a code prefix at the start of the message (`UNDER_18: …`), so a handler that wraps every error as P0001 only hides the cause.
+- **Shared rules live in one function.** Today's date in Malaysia is `malaysia_today()`, the day a person turns 18 is `eighteenth_birthday(dob)` (a 29 February birth turns 18 on 1 March, as in `isUnderAdultAge`), the end of the winners window is `results_final_on(end_date)`, and an address is checked with `assert_email_shaped`. A date about a tournament is the venue's date.
 
 ## The workflow
 

@@ -79,7 +79,11 @@ END $$;
 CREATE FUNCTION pg_temp.record(p_t uuid, p_category text, p_place text, p_user uuid) RETURNS text
 LANGUAGE sql AS $$
   SELECT pg_temp.error_of(format(
-    'SELECT record_tournament_winner(%L, %L, %L, test.pid(%L), NULL)', p_t, p_category, p_place, p_user));
+    'SELECT record_tournament_winner(%L, %L, %L, test.pid(%L), %L)', p_t, p_category, p_place, p_user,
+    (SELECT m.user_id FROM organization_memberships m
+       JOIN roles r ON r.id = m.role_id AND r.name = 'owner'
+       JOIN tournaments t ON t.organization_id = m.organization_id
+      WHERE t.id = p_t)));
 $$;
 
 CREATE FUNCTION pg_temp.expect_refusal(p_label text, p_err text, p_code text) RETURNS void
@@ -225,39 +229,39 @@ BEGIN
   RAISE NOTICE 'R2 PASS — unpublished, cancelled, cancelling, unfinished, final, undeclared and unregistered are refused';
 
   -- ===== R3: the window's boundaries =======================================
-  PERFORM record_tournament_winner(v_today_end, 'Open', '2nd', test.pid(v_p[1]), NULL);
-  v_w_final := record_tournament_winner(v_last_day, 'Open', '2nd', test.pid(v_p[1]), NULL);
+  PERFORM record_tournament_winner(v_today_end, 'Open', '2nd', test.pid(v_p[1]), v_owner);
+  v_w_final := record_tournament_winner(v_last_day, 'Open', '2nd', test.pid(v_p[1]), v_owner);
   RAISE NOTICE 'R3 PASS — open from the last day of play to 30 days after it';
 
   -- ===== P1: platform-distributed prizes ===================================
   PERFORM pg_temp.expect_refusal('P1 money prize', pg_temp.record(v_tp, 'Open', '1st', v_p[1]), 'prize_paid_by_platform');
-  PERFORM record_tournament_winner(v_tp, 'Open', '2nd', test.pid(v_p[1]), NULL);
-  PERFORM record_tournament_winner(v_tp, 'Best Junior', NULL, test.pid(v_p[1]), NULL);
+  PERFORM record_tournament_winner(v_tp, 'Open', '2nd', test.pid(v_p[1]), v_owner);
+  PERFORM record_tournament_winner(v_tp, 'Best Junior', NULL, test.pid(v_p[1]), v_owner);
   RAISE NOTICE 'P1 PASS — a platform money prize goes through enter_prize_award; its trophies are recorded here';
 
   -- ===== X1: corrections ===================================================
-  v_err := pg_temp.error_of(format('SELECT remove_tournament_winner(%L, %L)', v_tp, v_w2));
+  v_err := pg_temp.error_of(format('SELECT remove_tournament_winner(%L, %L, %L)', v_tp, v_w2, v_owner));
   IF v_err IS NULL OR v_err NOT LIKE 'P0002%' THEN
     RAISE EXCEPTION 'X1 FAIL: removing another tournament''s winner gave %', COALESCE(v_err, 'no error');
   END IF;
-  PERFORM remove_tournament_winner(v_t, v_w2);
+  PERFORM remove_tournament_winner(v_t, v_w2, v_owner);
   IF EXISTS (SELECT 1 FROM tournament_winners WHERE id = v_w2) THEN
     RAISE EXCEPTION 'X1 FAIL: the winner was not removed';
   END IF;
   PERFORM record_tournament_winner(v_t, 'Open', '2nd', test.pid(v_p[2]), v_owner);
-  v_err := pg_temp.error_of(format('SELECT remove_tournament_winner(%L, %L)', v_t, v_w2));
+  v_err := pg_temp.error_of(format('SELECT remove_tournament_winner(%L, %L, %L)', v_t, v_w2, v_owner));
   IF v_err IS NULL OR v_err NOT LIKE 'P0002%' THEN
     RAISE EXCEPTION 'X1 FAIL: removing twice gave %', COALESCE(v_err, 'no error');
   END IF;
 
   -- The last open day still allows a correction; a day later it is final. The
   -- final tournament's row is written directly, as the function would refuse it.
-  PERFORM remove_tournament_winner(v_last_day, v_w_final);
+  PERFORM remove_tournament_winner(v_last_day, v_w_final, v_owner);
   INSERT INTO tournament_winners (tournament_id, category, place, player_id)
     VALUES (v_final, 'Open', '2nd', test.pid(v_p[1]))
     RETURNING id INTO v_w_final;
   PERFORM pg_temp.expect_refusal('X1 final removal',
-    pg_temp.error_of(format('SELECT remove_tournament_winner(%L, %L)', v_final, v_w_final)),
+    pg_temp.error_of(format('SELECT remove_tournament_winner(%L, %L, %L)', v_final, v_w_final, v_owner)),
     'results_final');
   RAISE NOTICE 'X1 PASS — a result is removed and re-entered until the results are final';
 
@@ -311,12 +315,12 @@ BEGIN
     RESET ROLE;
     RAISE EXCEPTION 'S1 FAIL: a client insert gave %', COALESCE(v_err, 'no error');
   END IF;
-  v_err := pg_temp.error_of(format('SELECT record_tournament_winner(%L, %L, %L, test.pid(%L), NULL)', v_t, 'Open', '2nd', v_outsider));
+  v_err := pg_temp.error_of(format('SELECT record_tournament_winner(%L, %L, %L, test.pid(%L), %L)', v_t, 'Open', '2nd', v_outsider, v_owner));
   IF v_err IS NULL OR v_err NOT LIKE '42501%' THEN
     RESET ROLE;
     RAISE EXCEPTION 'S1 FAIL: a client call to record_tournament_winner gave %', COALESCE(v_err, 'no error');
   END IF;
-  v_err := pg_temp.error_of(format('SELECT remove_tournament_winner(%L, %L)', v_t, v_w1));
+  v_err := pg_temp.error_of(format('SELECT remove_tournament_winner(%L, %L, %L)', v_t, v_w1, v_owner));
   IF v_err IS NULL OR v_err NOT LIKE '42501%' THEN
     RESET ROLE;
     RAISE EXCEPTION 'S1 FAIL: a client call to remove_tournament_winner gave %', COALESCE(v_err, 'no error');

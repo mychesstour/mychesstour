@@ -85,3 +85,45 @@ AS $$
   VALUES (p_first_name, p_last_name, p_dob)
   RETURNING id;
 $$;
+
+-- A platform admin: an account holding the platform_admin role, which grants
+-- platform.manage. The admin functions check the actor they are given (#1002).
+CREATE FUNCTION test.admin(
+  p_email text DEFAULT 'admin+' || gen_random_uuid() || '@test.local'
+)
+RETURNS uuid
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_id uuid := test.account(p_email, 'Platform', 'Admin');
+BEGIN
+  PERFORM test.grant(v_id, 'platform_admin');
+  RETURN v_id;
+END;
+$$;
+
+-- Gives an account a role: a global one (platform_admin) when p_org_id is
+-- NULL, otherwise that role in the organization (owner, admin, member).
+CREATE FUNCTION test.grant(p_user_id uuid, p_role text, p_org_id uuid DEFAULT NULL)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+BEGIN
+  IF p_org_id IS NULL THEN
+    INSERT INTO user_global_roles (user_id, role_id)
+    SELECT p_user_id, id FROM roles WHERE name = p_role AND scope = 'global'
+    ON CONFLICT DO NOTHING;
+  ELSE
+    INSERT INTO organization_memberships (organization_id, user_id, role_id)
+    SELECT p_org_id, p_user_id, id FROM roles WHERE name = p_role AND scope = 'organization'
+    ON CONFLICT (organization_id, user_id) DO UPDATE SET role_id = EXCLUDED.role_id;
+  END IF;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'test.grant: no % role %', CASE WHEN p_org_id IS NULL THEN 'global' ELSE 'organization' END, p_role;
+  END IF;
+END;
+$$;

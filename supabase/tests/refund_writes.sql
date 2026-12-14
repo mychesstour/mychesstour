@@ -53,6 +53,7 @@ BEGIN
   -- ---- fixtures -----------------------------------------------------------
   INSERT INTO organizations (name, entity_type) VALUES ('REFWRITE ORG', 'individual') RETURNING id INTO v_org;
   v_admin := test.account('refwrite-admin@test.local', 'Ref', 'Admin');
+  PERFORM test.grant(v_admin, 'platform_admin');
   v_player := test.account('refwrite-player@test.local', 'Ref', 'Player', v_player_auth);
   v_other := test.account('refwrite-other@test.local', 'Ref', 'Other');
 

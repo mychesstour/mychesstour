@@ -158,6 +158,20 @@ a user it was given (`p_user_id`, `p_admin_id`, `p_invited_by`) calls
 only `service_role` can execute. `supabase/tests/function_privileges.sql` P6
 fails if a client-callable function takes a user id.
 
+**A server function checks the user it acts for (#1002).** A server-only function
+that takes the acting user's id checks that user's permission itself, with the
+permission its route checks, instead of trusting the route to have done it:
+`assert_platform_permission(user, 'platform.manage')` in every admin function
+(the `review_*` functions, `close_chargeback`, `record_manual_prize_return`, the
+commission changes, `record_payout_adjustment`, `queue_payout`), and
+`assert_org_permission(user, org, permission)` in the organization ones
+(`set_organization_bank_account`, the winner and prize-award functions,
+`request_early_payout`, the payout nominations and the invitations). Both raise
+42501. A system caller (the payout sweep) passes no actor, and `queue_payout`
+checks its actor only when one is given. So the route's check and the
+function's check are two layers, and a route that forgets one still can't act
+for a user without the permission.
+
 Every function in `public` pins `search_path` (P5), and SECURITY DEFINER trigger
 functions aren't executable by the client roles. `pg_graphql` is dropped: the API
 is PostgREST only.

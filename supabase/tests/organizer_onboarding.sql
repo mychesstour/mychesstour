@@ -63,6 +63,7 @@ BEGIN;
 DO $$
 DECLARE
   v_user        uuid;
+  v_admin       uuid;
   v_org         uuid;
   v_org2        uuid;
   v_result      jsonb;
@@ -86,6 +87,8 @@ BEGIN
   INSERT INTO organizations (name, created_by, entity_type)
     VALUES ('ONBOARDING ORG', v_user, 'individual')
     RETURNING id INTO v_org;
+  PERFORM test.grant(v_user, 'owner', v_org);
+  v_admin := test.admin();
 
   -- ---- B1: unknown organization -------------------------------------------
   BEGIN
@@ -212,6 +215,7 @@ BEGIN
   INSERT INTO organizations (name, created_by, entity_type)
     VALUES ('ONBOARDING ORG TWO', v_user, 'individual')
     RETURNING id INTO v_org2;
+  PERFORM test.grant(v_user, 'owner', v_org2);
 
   BEGIN
     PERFORM set_organization_bank_account(
@@ -341,7 +345,7 @@ BEGIN
 
   -- ---- C3: duplicate name --------------------------------------------------
   -- Only an approved organization holds its name (#582), so approve C1's first.
-  PERFORM review_organization_application(v_id, v_user, 'approve', NULL);
+  PERFORM review_organization_application(v_id, v_admin, 'approve', NULL);
   BEGIN
     PERFORM create_organization_application(
       p_created_by        => v_user,
@@ -441,10 +445,10 @@ BEGIN
   );
   v_org_b := (v_result->>'id')::uuid;
 
-  PERFORM review_organization_application(v_org_a, v_user, 'approve', NULL);
+  PERFORM review_organization_application(v_org_a, v_admin, 'approve', NULL);
 
   BEGIN
-    PERFORM review_organization_application(v_org_b, v_user, 'approve', NULL);
+    PERFORM review_organization_application(v_org_b, v_admin, 'approve', NULL);
     RAISE EXCEPTION 'R1 FAIL: two organizations were approved under one name'
       USING ERRCODE = 'assert_failure';
   EXCEPTION
@@ -460,11 +464,12 @@ BEGIN
 
   -- ---- R2: reject, then amend and resubmit ---------------------------------
   -- An application from before #671 came with a payout account.
+  PERFORM test.grant(v_user2, 'owner', v_org_b);
   PERFORM set_organization_bank_account(
     v_org_b, 'RHBBMYKL', 'RHB Bank', 'Shared B', '8889990002', v_user2);
 
   -- The second applicant is told the name is taken, and fixes it.
-  PERFORM review_organization_application(v_org_b, v_user, 'reject', 'Name already used by an approved organizer');
+  PERFORM review_organization_application(v_org_b, v_admin, 'reject', 'Name already used by an approved organizer');
 
   IF EXISTS (SELECT 1 FROM organization_bank_accounts WHERE organization_id = v_org_b AND is_active) THEN
     RAISE EXCEPTION 'R2 FAIL: rejecting left the application''s bank account active';
@@ -533,7 +538,7 @@ BEGIN
   RAISE NOTICE 'R2 PASS — amended and resubmitted: documents kept/dropped/added, back to pending, no bank account';
 
   -- ---- R3: what resubmit refuses -------------------------------------------
-  PERFORM review_organization_application(v_org_b, v_user, 'reject', 'Second look');
+  PERFORM review_organization_application(v_org_b, v_admin, 'reject', 'Second look');
 
   -- Another user's application.
   BEGIN
@@ -605,7 +610,7 @@ BEGIN
 
   -- ---- R4: approval waits for the resubmission; the history is kept --------
   BEGIN
-    PERFORM review_organization_application(v_org_b, v_user, 'approve', NULL);
+    PERFORM review_organization_application(v_org_b, v_admin, 'approve', NULL);
     RAISE EXCEPTION 'R4 FAIL: a rejected application was approved' USING ERRCODE = 'assert_failure';
   EXCEPTION
     WHEN sqlstate 'P0001' THEN
@@ -621,7 +626,7 @@ BEGIN
     p_email => 'shared-b@test.local', p_entity_type => 'individual',
     p_agreement_version => '2026-11-20',
     p_keep_document_ids => ARRAY[v_doc_keep], p_new_documents => '[]'::jsonb);
-  PERFORM review_organization_application(v_org_b, v_user, 'approve', NULL);
+  PERFORM review_organization_application(v_org_b, v_admin, 'approve', NULL);
 
   IF (SELECT approval_status FROM organizations WHERE id = v_org_b) <> 'approved'
      OR EXISTS (SELECT 1 FROM organization_bank_accounts

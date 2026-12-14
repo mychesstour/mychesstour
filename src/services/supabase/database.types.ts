@@ -1247,11 +1247,17 @@ isOneToOne: false
 "app_user_id":
 { Args: Record<PropertyKey, never>; Returns: string
                            },
+"assert_email_shaped":
+{ Args: { "p_email": string }; Returns: undefined
+                           },
 "assert_org_entity_documents":
 { Args: { "p_doc_types": (string)[],"p_entity_type": Database["public"]['Enums']["org_entity_type"],"p_registration_number": string }; Returns: string
                            },
 "assert_org_name_available":
 { Args: { "p_except_org_id"?: string,"p_name": string }; Returns: undefined
+                           },
+"assert_org_permission":
+{ Args: { "p_code"?: string,"p_org_id": string,"p_permission": string,"p_user_id": string }; Returns: undefined
                            },
 "assert_organization_single_owner":
 { Args: { "p_org_id": string }; Returns: undefined
@@ -1261,6 +1267,9 @@ isOneToOne: false
                            },
 "assert_payer_acts_for":
 { Args: { "p_participant_id": string,"p_payer_user_id": string }; Returns: undefined
+                           },
+"assert_platform_permission":
+{ Args: { "p_code"?: string,"p_permission": string,"p_user_id": string }; Returns: undefined
                            },
 "assert_tournament_capacity":
 { Args: { "p_exclude_registration_id"?: string,"p_tournament_id": string }; Returns: undefined
@@ -1407,6 +1416,9 @@ isOneToOne: false
 "early_payout_problem":
 { Args: { "p_exclude_payout_id"?: string,"p_tournament_id": string }; Returns: string
                            },
+"eighteenth_birthday":
+{ Args: { "p_date_of_birth": string }; Returns: string
+                           },
 "email_registered":
 { Args: { "p_email": string }; Returns: boolean
                            },
@@ -1518,6 +1530,9 @@ isOneToOne: false
 { Args: { "p_limit": number,"p_min_age": string }; Returns: {
               "queued_at": string,"return_id": string,"tournament_id": string
             }[]
+                           },
+"malaysia_today":
+{ Args: Record<PropertyKey, never>; Returns: string
                            },
 "minor_guardianship_aged_out":
 { Args: { "p_basis": Database["public"]['Enums']["guardianship_basis"],"p_date_of_birth": string }; Returns: boolean
@@ -1633,7 +1648,7 @@ isOneToOne: false
 { Args: { "p_tournament_id": string }; Returns: boolean
                            },
 "remove_tournament_winner":
-{ Args: { "p_tournament_id": string,"p_winner_id": string }; Returns: undefined
+{ Args: { "p_removed_by": string,"p_tournament_id": string,"p_winner_id": string }; Returns: undefined
                            },
 "replace_tournament_schedule":
 { Args: { "p_items": Json,"p_tournament_id": string }; Returns: number
@@ -1643,6 +1658,9 @@ isOneToOne: false
                            },
 "resubmit_organization_application":
 { Args: { "p_agreement_version": string,"p_description"?: string,"p_email": string,"p_entity_type": Database["public"]['Enums']["org_entity_type"],"p_keep_document_ids": (string)[],"p_links"?: Json,"p_name": string,"p_new_documents": Json,"p_org_id": string,"p_past_tournament_refs"?: string,"p_phone"?: string,"p_registered_name"?: string,"p_registration_number"?: string,"p_user_id": string }; Returns: Json
+                           },
+"results_final_on":
+{ Args: { "p_end_date": string }; Returns: string
                            },
 "review_bank_account_name":
 { Args: { "p_action": string,"p_bank_account_id": string,"p_note": string,"p_reviewer_id": string }; Returns: Json
@@ -1696,7 +1714,7 @@ isOneToOne: false
 { Args: { "p_player_id": string }; Returns: boolean
                            },
 "set_organization_bank_account":
-{ Args: { "p_account_holder": string,"p_account_number": string,"p_actor_id"?: string,"p_bank_code": string,"p_bank_name": string,"p_org_id": string }; Returns: Json
+{ Args: { "p_account_holder": string,"p_account_number": string,"p_actor_id": string,"p_bank_code": string,"p_bank_name": string,"p_org_id": string }; Returns: Json
                            },
 "set_organization_registered_name":
 { Args: { "p_name": string,"p_org_id": string }; Returns: undefined

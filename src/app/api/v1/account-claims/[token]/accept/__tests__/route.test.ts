@@ -146,7 +146,7 @@ describe("POST /api/v1/account-claims/[token]/accept", () => {
     mockCreateUser.mockResolvedValue({
       data: null,
       error: {
-        message: "handle_new_user failed: CLAIM_INVALID: no longer valid",
+        message: "CLAIM_INVALID: no longer valid",
       },
     });
     const res = await accept({ password: GOOD_PASSWORD, accept_terms: true });

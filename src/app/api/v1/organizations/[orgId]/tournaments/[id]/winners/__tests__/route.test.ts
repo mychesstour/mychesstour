@@ -209,6 +209,7 @@ describe("DELETE winners/[winnerId]", () => {
     expect(mockRpc).toHaveBeenCalledWith("remove_tournament_winner", {
       p_tournament_id: T_ID,
       p_winner_id: ROW_ID,
+      p_removed_by: USER_ID,
     });
   });
 

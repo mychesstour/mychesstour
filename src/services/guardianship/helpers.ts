@@ -240,7 +240,7 @@ export function helperErrorResponse(
   if (is("GUARDIANSHIP_LIMIT_REACHED")) {
     return respond("HELPER_LIMIT_REACHED", errorText("helperActsForMax"), 422);
   }
-  if (is("INVALID_HELPER_INVITATION")) {
+  if (is("INVALID_HELPER_INVITATION") || is("INVALID_EMAIL")) {
     return respond(
       "VALIDATION_ERROR",
       errorText("invitationDetailsInvalid"),
