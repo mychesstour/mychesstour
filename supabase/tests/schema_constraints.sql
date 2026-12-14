@@ -105,7 +105,7 @@ BEGIN
   PERFORM pg_temp.expect_check('C1 OKU review', 'chk_oku_reviewed_at',
     format('UPDATE player_profiles SET oku_status = ''verified'', oku_document_path = ''players/%s/oku/a.pdf'' WHERE id = %L', test.pid(v_player), test.pid(v_player)));
 
-  v_res := create_registration_with_payment(test.pid(v_player), v_t, 'standard', 4000);
+  v_res := test.create_registration_with_payment(test.pid(v_player), v_t, 'standard', 4000);
   v_reg := (v_res ->> 'registration_id')::uuid;
   v_pay := (v_res ->> 'payment_id')::uuid;
   PERFORM pg_temp.expect_check('C1 paid without paid_at', 'chk_payment_paid_at',
@@ -145,7 +145,7 @@ BEGIN
     RAISE EXCEPTION 'C3 FAIL: a code column has the wrong type';
   END IF;
   BEGIN
-    PERFORM create_registration_with_payment(test.pid(v_user), v_t, 'junior', 4000);
+    PERFORM test.create_registration_with_payment(test.pid(v_user), v_t, 'junior', 4000);
     RAISE EXCEPTION 'C3 FAIL: an unknown fee tier was stored';
   EXCEPTION WHEN raise_exception THEN
     IF SQLERRM NOT LIKE 'INVALID_CART: junior is not a fee tier%' THEN RAISE; END IF;

@@ -59,7 +59,7 @@ BEGIN
 
   -- Five players mid-checkout: five live holds, nobody paid.
   FOR i IN 1..5 LOOP
-    v_res := create_registration_with_payment(test.pid(v_users[i]), v_t, 'standard', 4000);
+    v_res := test.create_registration_with_payment(test.pid(v_users[i]), v_t, 'standard', 4000);
     v_regs := v_regs || (v_res->>'registration_id')::uuid;
   END LOOP;
 
@@ -92,8 +92,7 @@ BEGIN
   RAISE NOTICE 'C3 PASS — raises, unchanged saves and decreases above the floor allowed';
 
   -- ===== C4: a lapsed hold frees its seat ===================================
-  UPDATE registrations SET registered_at = now() - interval '11 minutes'
-    WHERE id = v_regs[1];
+  PERFORM test.lapse_hold(v_regs[1]);
   UPDATE tournaments SET max_participants = 4 WHERE id = v_t;
   RAISE NOTICE 'C4 PASS — a hold older than 10 minutes does not count';
 
@@ -110,7 +109,7 @@ BEGIN
   -- ===== C6: a confirmed seat counts, and payment owns the error ============
   -- Back to a clean slate: raise, then settle one of the live holds.
   UPDATE tournaments SET max_participants = 10 WHERE id = v_t;
-  PERFORM settle_registration_payment(
+  PERFORM test.settle_registration_payment(
     (SELECT current_payment_id FROM registrations WHERE id = v_regs[4]), true
   );
   IF (SELECT status FROM registrations WHERE id = v_regs[4]) <> 'confirmed' THEN
@@ -145,11 +144,11 @@ BEGIN
     90, 30,
     '{"standard": {"amount_cents": 4000}}', 4, 'published', 't-' || gen_random_uuid(), LEAST(now(), (now() + interval '20 days') - interval '1 day'), (now() + interval '20 days')
   ) RETURNING id INTO v_t;
-  PERFORM create_registration_with_payment(test.pid(v_users[5]), v_t, 'standard', 4000);
-  PERFORM create_registration_with_payment(test.pid(v_users[6]), v_t, 'standard', 4000);
+  PERFORM test.create_registration_with_payment(test.pid(v_users[5]), v_t, 'standard', 4000);
+  PERFORM test.create_registration_with_payment(test.pid(v_users[6]), v_t, 'standard', 4000);
 
   -- Hold first: the third hold makes 3 the floor, so 2 is refused.
-  PERFORM create_registration_with_payment(test.pid(v_users[7]), v_t, 'standard', 4000);
+  PERFORM test.create_registration_with_payment(test.pid(v_users[7]), v_t, 'standard', 4000);
   BEGIN
     UPDATE tournaments SET max_participants = 2 WHERE id = v_t;
     RAISE EXCEPTION 'C7 FAIL: capacity dropped below a hold taken just before';
@@ -163,7 +162,7 @@ BEGIN
   -- Decrease first: down to the 3 taken, and the next hold finds it full.
   UPDATE tournaments SET max_participants = 3 WHERE id = v_t;
   BEGIN
-    PERFORM create_registration_with_payment(test.pid(v_users[8]), v_t, 'standard', 4000);
+    PERFORM test.create_registration_with_payment(test.pid(v_users[8]), v_t, 'standard', 4000);
     RAISE EXCEPTION 'C7 FAIL: a hold got in after capacity dropped to the seats taken';
   EXCEPTION WHEN raise_exception THEN
     IF SQLERRM LIKE 'C7 FAIL%' THEN RAISE; END IF;

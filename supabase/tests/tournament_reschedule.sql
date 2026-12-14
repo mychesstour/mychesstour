@@ -79,27 +79,27 @@ BEGIN
   ) RETURNING id INTO v_soon;
 
   -- A and B paid; C is still mid-checkout.
-  v_res := create_registration_with_payment(test.pid(v_user_a), v_t, 'standard', 10000);
+  v_res := test.create_registration_with_payment(test.pid(v_user_a), v_t, 'standard', 10000);
   v_reg_a := (v_res->>'registration_id')::uuid;
   v_pay := (v_res->>'payment_id')::uuid;
   SELECT gross_amount_cents INTO v_gross FROM payments WHERE id = v_pay;
-  PERFORM settle_registration_payment(v_pay, true, v_gross, 'fpx_b2c');
+  PERFORM test.settle_registration_payment(v_pay, true, v_gross, 'fpx_b2c');
   UPDATE checkout_attempts SET chip_purchase_id = 'rs-purchase-a'
     WHERE id = (SELECT checkout_attempt_id FROM payments WHERE id = v_pay);
 
-  v_res := create_registration_with_payment(test.pid(v_user_b), v_t, 'standard', 10000);
+  v_res := test.create_registration_with_payment(test.pid(v_user_b), v_t, 'standard', 10000);
   v_reg_b := (v_res->>'registration_id')::uuid;
   v_pay := (v_res->>'payment_id')::uuid;
-  PERFORM settle_registration_payment(v_pay, true, v_gross, 'visa');
+  PERFORM test.settle_registration_payment(v_pay, true, v_gross, 'visa');
   UPDATE checkout_attempts SET chip_purchase_id = 'rs-purchase-b'
     WHERE id = (SELECT checkout_attempt_id FROM payments WHERE id = v_pay);
 
-  v_res := create_registration_with_payment(test.pid(v_user_c), v_t, 'standard', 10000);
+  v_res := test.create_registration_with_payment(test.pid(v_user_c), v_t, 'standard', 10000);
   v_reg_c := (v_res->>'registration_id')::uuid;
 
-  v_res := create_registration_with_payment(test.pid(v_user_a), v_soon, 'standard', 10000);
+  v_res := test.create_registration_with_payment(test.pid(v_user_a), v_soon, 'standard', 10000);
   v_pay := (v_res->>'payment_id')::uuid;
-  PERFORM settle_registration_payment(v_pay, true, v_gross, 'visa');
+  PERFORM test.settle_registration_payment(v_pay, true, v_gross, 'visa');
 
   -- ===== R1: a paid tournament's dates can't be edited ======================
   v_failed := false;

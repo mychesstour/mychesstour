@@ -114,7 +114,7 @@ BEGIN
   PERFORM pg_temp.fund(v_t5, 50000);
 
   -- ===== H1: a raise during a live checkout ==================================
-  PERFORM create_registration_with_payment(test.pid(v_p[1]), v_t, 'standard', 10000);
+  PERFORM test.create_registration_with_payment(test.pid(v_p[1]), v_t, 'standard', 10000);
 
   v_err := pg_temp.error_of(format('SELECT pg_temp.set_first(%L, 30001)', v_t));
   IF v_err IS NULL OR v_err NOT LIKE 'P0001 PRIZES_IN_CHECKOUT: 1 checkouts are live%' THEN
@@ -135,7 +135,7 @@ BEGIN
   RAISE NOTICE 'H2 PASS — changes the funded pool still covers are allowed during a checkout';
 
   -- ===== H3: organizer-paid tournaments ======================================
-  PERFORM create_registration_with_payment(test.pid(v_p[2]), v_t0, 'standard', 10000);
+  PERFORM test.create_registration_with_payment(test.pid(v_p[2]), v_t0, 'standard', 10000);
   PERFORM pg_temp.set_first(v_t0, 90000);
   v_err := pg_temp.error_of(format(
     $q$UPDATE tournaments SET prizes = jsonb_set(prizes, '{distribution}', '"platform"') WHERE id = %L$q$, v_t0));
@@ -145,22 +145,22 @@ BEGIN
   RAISE NOTICE 'H3 PASS — organizer pools are never held; switching one to the platform mid-checkout is refused';
 
   -- ===== H4: the hold lapses =================================================
-  UPDATE registrations SET registered_at = now() - interval '11 minutes' WHERE tournament_id = v_t;
+  PERFORM test.lapse_holds(v_t);
   PERFORM pg_temp.set_first(v_t, 40000);
   IF NOT prize_pool_blocks_registration(v_t) THEN
     RAISE EXCEPTION 'H4 FAIL: the raise should leave the pool short';
   END IF;
   v_err := pg_temp.error_of(format(
-    $q$SELECT create_registration_with_payment(test.pid(%L), %L, 'standard', 10000)$q$, v_p[3], v_t));
+    $q$SELECT test.create_registration_with_payment(test.pid(%L), %L, 'standard', 10000)$q$, v_p[3], v_t));
   IF v_err IS NULL OR v_err NOT LIKE 'P0001 PRIZE_POOL_NOT_FUNDED:%' THEN
     RAISE EXCEPTION 'H4 FAIL: a checkout into the short pool gave %', COALESCE(v_err, 'no error');
   END IF;
   RAISE NOTICE 'H4 PASS — after the hold lapses the raise is saved and the gate blocks new checkouts';
 
   -- ===== H5: the paid lock reports first =====================================
-  v_res := create_registration_with_payment(test.pid(v_p[4]), v_t5, 'standard', 10000);
-  PERFORM settle_registration_payment((v_res->>'payment_id')::uuid, true, 10000);
-  PERFORM create_registration_with_payment(test.pid(v_p[5]), v_t5, 'standard', 10000);
+  v_res := test.create_registration_with_payment(test.pid(v_p[4]), v_t5, 'standard', 10000);
+  PERFORM test.settle_registration_payment((v_res->>'payment_id')::uuid, true, 10000);
+  PERFORM test.create_registration_with_payment(test.pid(v_p[5]), v_t5, 'standard', 10000);
   v_err := pg_temp.error_of(format('SELECT pg_temp.set_first(%L, 90000)', v_t5));
   IF v_err IS NULL OR v_err NOT LIKE 'P0001 tournament % has paid registrations; these fields are locked: prizes' THEN
     RAISE EXCEPTION 'H5 FAIL: expected the paid lock, got %', COALESCE(v_err, 'no error');

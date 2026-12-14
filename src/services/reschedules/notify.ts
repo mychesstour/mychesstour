@@ -1,4 +1,5 @@
 import { supabaseAdmin } from "@/services/supabase/admin";
+import { resolveTimeZone } from "@/lib/tournaments/datetime";
 import {
   sendRescheduleReviewEmail,
   sendTournamentRescheduledEmail,
@@ -111,13 +112,16 @@ export async function notifyRescheduledPlayers(
     choiceDeadline: string;
     reason: string;
   },
+  registrationIds?: string[],
 ): Promise<void> {
-  const { data, error } = await supabaseAdmin
+  let query = supabaseAdmin
     .from("tournament_reschedule_choices")
     .select(
       "registration:registrations!inner(player_id, payment:payments!current_payment_id(payer:users!user_id(email, locale, ...player_profiles!user_id(first_name))))",
     )
     .eq("request_id", requestId);
+  if (registrationIds) query = query.in("registration_id", registrationIds);
+  const { data, error } = await query;
 
   if (error) {
     console.error(
@@ -158,4 +162,40 @@ export async function notifyRescheduledPlayers(
   }
 
   await settleAll(`tournament rescheduled (request ${requestId})`, sends);
+}
+
+export async function notifyLateRescheduleChoices(
+  requestId: string,
+  registrationIds: string[],
+): Promise<void> {
+  const { data: request, error } = await supabaseAdmin
+    .from("tournament_reschedule_requests")
+    .select(
+      "reason, old_start_date, old_end_date, new_start_date, new_end_date, choice_deadline, tournament:tournaments!inner(name, timezone)",
+    )
+    .eq("id", requestId)
+    .maybeSingle();
+  if (error || !request) {
+    console.error(
+      `Failed to load reschedule request ${requestId} for a late choice:`,
+      error,
+    );
+    return;
+  }
+  await notifyRescheduledPlayers(
+    requestId,
+    {
+      tournamentName: request.tournament.name,
+      dates: {
+        oldStart: request.old_start_date,
+        oldEnd: request.old_end_date,
+        newStart: request.new_start_date,
+        newEnd: request.new_end_date,
+        timeZone: resolveTimeZone(request.tournament.timezone),
+      },
+      choiceDeadline: request.choice_deadline ?? "",
+      reason: request.reason,
+    },
+    registrationIds,
+  );
 }

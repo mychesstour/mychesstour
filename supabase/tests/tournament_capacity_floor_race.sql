@@ -86,17 +86,17 @@ BEGIN
     ) AS r(id uuid);
 
     PERFORM * FROM dblink('race_a', format(
-      $q$SELECT create_registration_with_payment(test.pid(%L), %L, 'standard', 4000)::text$q$,
+      $q$SELECT test.create_registration_with_payment(test.pid(%L), %L, 'standard', 4000)::text$q$,
       v_users[1], v_t)) AS r(res text);
     PERFORM * FROM dblink('race_a', format(
-      $q$SELECT create_registration_with_payment(test.pid(%L), %L, 'standard', 4000)::text$q$,
+      $q$SELECT test.create_registration_with_payment(test.pid(%L), %L, 'standard', 4000)::text$q$,
       v_users[2], v_t)) AS r(res text);
 
     -- ===== R1: hold first, the decrease waits for it ========================
     -- Session A takes a third hold and keeps its transaction open.
     PERFORM dblink_exec('race_a', 'BEGIN');
     PERFORM * FROM dblink('race_a', format(
-      $q$SELECT create_registration_with_payment(test.pid(%L), %L, 'standard', 4000)::text$q$,
+      $q$SELECT test.create_registration_with_payment(test.pid(%L), %L, 'standard', 4000)::text$q$,
       v_users[3], v_t)) AS r(res text);
 
     -- Session B lowers capacity to 2. The two committed holds alone would
@@ -140,7 +140,7 @@ BEGIN
 
     -- Session A tries a fourth hold. Under the old capacity of 4 it would fit.
     PERFORM dblink_send_query('race_a', format(
-      $q$SELECT create_registration_with_payment(test.pid(%L), %L, 'standard', 4000)::text$q$,
+      $q$SELECT test.create_registration_with_payment(test.pid(%L), %L, 'standard', 4000)::text$q$,
       v_users[4], v_t));
     PERFORM pg_sleep(0.5);
     IF dblink_is_busy('race_a') = 0 THEN

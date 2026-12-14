@@ -1321,6 +1321,9 @@ isOneToOne: false
 "canonical_email":
 { Args: { "p_email": string }; Returns: string
                            },
+"checkout_hold_interval":
+{ Args: Record<PropertyKey, never>; Returns: unknown
+                           },
 "choose_reschedule_option":
 { Args: { "p_actor_id": string,"p_choice": Database["public"]['Enums']["reschedule_choice"],"p_registration_id": string }; Returns: Json
                            },
@@ -1375,9 +1378,6 @@ isOneToOne: false
                            },
 "create_organization_invitation":
 { Args: { "p_email": string,"p_invited_by": string,"p_org_id": string,"p_role": string,"p_token_hash": string }; Returns: Json
-                           },
-"create_registration_with_payment":
-{ Args: { "p_amount_cents": number,"p_fee_tier": string,"p_payer_user_id"?: string,"p_player_id": string,"p_tournament_id": string }; Returns: Json
                            },
 "current_organizer_agreement_version":
 { Args: Record<PropertyKey, never>; Returns: string
@@ -1440,7 +1440,7 @@ isOneToOne: false
 { Args: { "p_fees": Json }; Returns: Json
                            },
 "expire_stale_pending_payments":
-{ Args: { "p_player_id"?: string,"p_registration_id"?: string,"p_tournament_id"?: string,"p_ttl": string }; Returns: {
+{ Args: { "p_player_id"?: string,"p_registration_id"?: string,"p_tournament_id"?: string }; Returns: {
               "registration_id": string
             }[]
                            },
@@ -1746,17 +1746,11 @@ isOneToOne: false
 "settle_refund":
 { Args: { "p_chip_refund_id": string,"p_paid": boolean,"p_payment_method"?: string,"p_refund_id": string }; Returns: Json
                            },
-"settle_registration_payment":
-{ Args: { "p_amount_cents"?: number,"p_paid": boolean,"p_payment_id": string,"p_payment_method"?: string }; Returns: Json
-                           },
 "shift_entry_fee_validity":
 { Args: { "p_days": number,"p_fees": Json }; Returns: Json
                            },
 "start_checkout":
 { Args: { "p_items": Json,"p_payer_user_id": string,"p_tournament_id": string }; Returns: Json
-                           },
-"start_new_payment_attempt":
-{ Args: { "p_amount_cents": number,"p_fee_tier": string,"p_payer_user_id"?: string,"p_registration_id": string }; Returns: Json
                            },
 "tournament_end_instant":
 { Args: { "p_tournament_id": string }; Returns: string

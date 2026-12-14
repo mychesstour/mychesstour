@@ -912,10 +912,10 @@ BEGIN
   --     for by their parent (checkout_attempts.payer_user_id, payments.user_id);
   --   * amounts come from compute_registration_amounts on the tournament's own
   --     fee for the tier, at its commission rate;
-  --   * end states only, because a pending_payment row older than the 10-minute
-  --     hold is something the expiry sweep would immediately cancel:
-  --       confirmed          payment 'paid'   (settle_registration_payment, paid)
-  --       failed_payment     payment 'failed' (settle_registration_payment, declined)
+  --   * end states only, because a pending_payment row whose attempt is past
+  --     its due_at is something the expiry sweep would immediately cancel:
+  --       confirmed          payment 'paid'   (settle_checkout_attempt, paid)
+  --       failed_payment     payment 'failed' (settle_checkout_attempt, declined)
   --       cancelled_payment  payment left 'pending', reason 'payment_expired'
   --                          (expire_stale_pending_payments; the pending row is
   --                          what lets a late `paid` webhook still rescue it).

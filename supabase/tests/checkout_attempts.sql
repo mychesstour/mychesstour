@@ -238,7 +238,7 @@ BEGIN
 
   -- ===== C5 ===============================================================
   v_t := pg_temp.tournament(v_org, 'CART T3', 3);
-  PERFORM create_registration_with_payment(test.pid(v_solo), v_t, 'standard', 4000);
+  PERFORM test.create_registration_with_payment(test.pid(v_solo), v_t, 'standard', 4000);
   BEGIN
     PERFORM start_checkout(v_gwen, v_t, pg_temp.cart(v_gwen, v_kid1, v_kid2));
     RAISE EXCEPTION 'C5 FAIL: a 3-seat cart fitted into 2 seats';
@@ -261,9 +261,9 @@ BEGIN
   v_t := pg_temp.tournament(v_org, 'CART T4', 100);
   v_res := start_checkout(v_gwen, v_t, pg_temp.cart(v_gwen, v_kid1, v_kid2));
   v_attempt := (v_res->>'checkout_attempt_id')::uuid;
-  UPDATE registrations SET registered_at = now() - interval '11 minutes' WHERE tournament_id = v_t;
+  PERFORM test.lapse_holds(v_t);
   SELECT array_agg(e.registration_id) INTO v_ids
-    FROM expire_stale_pending_payments(interval '10 minutes',
+    FROM expire_stale_pending_payments(
            p_registration_id => (v_res->'items'->1->>'registration_id')::uuid) e;
   IF cardinality(v_ids) <> 3
      OR pg_temp.statuses(v_t) <> 'cancelled_payment,cancelled_payment,cancelled_payment' THEN
@@ -350,12 +350,12 @@ BEGIN
   v_res := start_checkout(v_gwen, v_t, pg_temp.cart(v_gwen, v_kid1, v_kid2));
   PERFORM settle_checkout_attempt((v_res->>'checkout_attempt_id')::uuid, true, v_total);
   v_t2 := pg_temp.tournament(v_org, 'CART T8', 100);
-  v_res := create_registration_with_payment(test.pid(v_gwen), v_t2, 'standard', 4000);
-  PERFORM settle_registration_payment((v_res->>'payment_id')::uuid, true, v_std);
-  v_res := create_registration_with_payment(test.pid(v_kid1), v_t2, 'age_based', 2000, v_gwen);
-  PERFORM settle_registration_payment((v_res->>'payment_id')::uuid, true, v_jun);
-  v_res := create_registration_with_payment(test.pid(v_kid2), v_t2, 'age_based', 2000, v_gwen);
-  PERFORM settle_registration_payment((v_res->>'payment_id')::uuid, true, v_jun);
+  v_res := test.create_registration_with_payment(test.pid(v_gwen), v_t2, 'standard', 4000);
+  PERFORM test.settle_registration_payment((v_res->>'payment_id')::uuid, true, v_std);
+  v_res := test.create_registration_with_payment(test.pid(v_kid1), v_t2, 'age_based', 2000, v_gwen);
+  PERFORM test.settle_registration_payment((v_res->>'payment_id')::uuid, true, v_jun);
+  v_res := test.create_registration_with_payment(test.pid(v_kid2), v_t2, 'age_based', 2000, v_gwen);
+  PERFORM test.settle_registration_payment((v_res->>'payment_id')::uuid, true, v_jun);
   SELECT net_payout_cents INTO v_sum_cart FROM tournament_payout_summary WHERE tournament_id = v_t;
   SELECT net_payout_cents INTO v_sum_solo FROM tournament_payout_summary WHERE tournament_id = v_t2;
   IF v_sum_cart IS DISTINCT FROM v_sum_solo OR v_sum_cart IS NULL THEN

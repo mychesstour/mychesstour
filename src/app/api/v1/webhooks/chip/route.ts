@@ -11,11 +11,11 @@ import {
   TOURNAMENTS_LIST_TAG,
   tournamentTag,
 } from "@/lib/tournaments/cache-tags";
-import { notifyRegistrationConfirmed } from "@/services/registrations/notify";
 import {
   findCheckoutAttempt,
   settleCheckoutAttempt,
 } from "@/services/checkout/settle";
+import { followUpCheckoutSettlement } from "@/services/checkout/follow-up";
 import { findRefundForPurchase } from "@/services/refunds/correlate";
 import {
   recordChargeback,
@@ -472,9 +472,11 @@ async function handlePost(request: NextRequest): Promise<NextResponse> {
       revalidateTag(tournamentTag(tournament.slug), PURGE_PROFILE);
     }
 
-    for (const registrationId of result.newly_confirmed) {
-      afterResponse(() => notifyRegistrationConfirmed(registrationId));
-    }
+    followUpCheckoutSettlement(
+      attempt.tournament_id,
+      attempt.chip_purchase_id,
+      result,
+    );
   }
 
   return NextResponse.json({ data: { received: true } }, { status: 200 });

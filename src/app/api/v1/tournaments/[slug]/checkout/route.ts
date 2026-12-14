@@ -12,10 +12,7 @@ import type {
 } from "@/app/api/v1/tournaments/[slug]/registrations/validators";
 import type { CheckoutResponse } from "@/app/[locale]/tournaments/[slug]/register/types";
 import { registrationStatus } from "@/lib/tournaments/registration-status";
-import {
-  cancelChipPurchase,
-  PAYMENT_TIMEOUT_MINUTES,
-} from "@/services/chip/chip";
+import { cancelChipPurchase } from "@/services/chip/chip";
 import { internalErrorResponse } from "@/lib/http/internal-error";
 import { translatorFor } from "@/i18n/translator";
 import { enforceRateLimit } from "@/services/rate-limit/limiter";
@@ -59,7 +56,6 @@ interface ExistingRegistration {
   player_id: string;
   status: string;
   fee_tier: string;
-  registered_at: string;
   current_payment_id: string | null;
 }
 
@@ -150,19 +146,6 @@ function problemsResponse(
       })),
     },
   );
-}
-
-function isHoldLive(registeredAt: string): boolean {
-  return (
-    Date.now() - new Date(registeredAt).getTime() <
-    PAYMENT_TIMEOUT_MINUTES * 60_000
-  );
-}
-
-function unlockAt(registeredAt: string): string {
-  return new Date(
-    new Date(registeredAt).getTime() + PAYMENT_TIMEOUT_MINUTES * 60_000,
-  ).toISOString();
 }
 
 async function resolveParticipants(
@@ -267,9 +250,7 @@ async function loadExisting(
 ): Promise<ExistingRegistration[]> {
   const { data } = await supabaseAdmin
     .from("registrations")
-    .select(
-      "id, player_id, status, fee_tier, registered_at, current_payment_id",
-    )
+    .select("id, player_id, status, fee_tier, current_payment_id")
     .eq("tournament_id", tournamentId)
     .in("player_id", ids);
   return (data ?? []) as ExistingRegistration[];
@@ -287,10 +268,7 @@ async function loadLiveAttempts(
   existing: ExistingRegistration[],
 ): Promise<LiveAttempt[]> {
   const live = existing.filter(
-    (r) =>
-      r.status === "pending_payment" &&
-      r.current_payment_id &&
-      isHoldLive(r.registered_at),
+    (r) => r.status === "pending_payment" && r.current_payment_id,
   );
   if (live.length === 0) return [];
 
@@ -312,7 +290,7 @@ async function loadLiveAttempts(
   const [{ data: attempts }, { data: lines }] = await Promise.all([
     supabaseAdmin
       .from("checkout_attempts")
-      .select("id, payer_user_id, checkout_url, status")
+      .select("id, payer_user_id, checkout_url, status, due_at")
       .in("id", attemptIds),
     supabaseAdmin
       .from("payments")
@@ -323,19 +301,16 @@ async function loadLiveAttempts(
   ]);
 
   return (attempts ?? [])
-    .filter((a) => a.status === "pending")
+    .filter(
+      (a) =>
+        a.status === "pending" && new Date(a.due_at).getTime() > Date.now(),
+    )
     .map((a) => {
-      const heldSince = live
-        .filter((r) => attemptOfPayment.get(r.current_payment_id!) === a.id)
-        .reduce(
-          (latest, r) => (r.registered_at > latest ? r.registered_at : latest),
-          "",
-        );
       return {
         id: a.id,
         payerUserId: a.payer_user_id,
         checkoutUrl: a.checkout_url,
-        unlockAt: unlockAt(heldSince),
+        unlockAt: new Date(a.due_at).toISOString(),
         lines: (lines ?? []).flatMap((l) =>
           l.checkout_attempt_id === a.id && l.registration_id
             ? [
@@ -443,6 +418,15 @@ function startError(error: { code?: string; message?: string }): StartResult {
   if (error.code === "23505") {
     return { ok: false, retry: true, response: raceResponse() };
   }
+  if (message.startsWith("TOURNAMENT_NOT_OPEN")) {
+    return fail(
+      errorResponse(
+        "REGISTRATION_CLOSED",
+        "Registration for this tournament is closed",
+        422,
+      ),
+    );
+  }
   if (message.startsWith("PRIZE_POOL_NOT_FUNDED")) {
     return fail(prizePoolNotFundedResponse());
   }
@@ -483,6 +467,7 @@ async function startCheckout(
   const result = data as {
     checkout_attempt_id: string;
     total_gross_cents: number;
+    due_at: string;
     superseded_purchase_ids?: string[];
     items: {
       player_id: string;
@@ -504,6 +489,7 @@ async function startCheckout(
     checkout: {
       attemptId: result.checkout_attempt_id,
       totalCents: result.total_gross_cents,
+      dueAt: result.due_at,
       lines,
     },
     superseded: result.superseded_purchase_ids ?? [],

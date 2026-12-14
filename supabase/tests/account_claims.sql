@@ -147,7 +147,7 @@ BEGIN
     90, 30,
     '{"standard": {"amount_cents": 4000}}', 100, 'published', 't-' || gen_random_uuid(), LEAST(now(), (now() + interval '20 days') - interval '1 day'), (now() + interval '20 days')
   ) RETURNING id INTO v_tournament;
-  v_res := create_registration_with_payment(test.pid(v_adult), v_tournament, 'standard', 4000,
+  v_res := test.create_registration_with_payment(test.pid(v_adult), v_tournament, 'standard', 4000,
                                             p_payer_user_id => v_guardian);
   v_reg := (v_res->>'registration_id')::uuid;
   v_pay := (v_res->>'payment_id')::uuid;

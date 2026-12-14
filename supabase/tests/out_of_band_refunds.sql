@@ -27,9 +27,9 @@ DECLARE
   v_res jsonb;
   v_pay uuid;
 BEGIN
-  v_res := create_registration_with_payment(test.pid(p_user), p_t, 'standard', 10000);
+  v_res := test.create_registration_with_payment(test.pid(p_user), p_t, 'standard', 10000);
   v_pay := (v_res->>'payment_id')::uuid;
-  PERFORM settle_registration_payment(v_pay, true, (SELECT gross_amount_cents FROM payments WHERE id = v_pay), 'fpx_b2c');
+  PERFORM test.settle_registration_payment(v_pay, true, (SELECT gross_amount_cents FROM payments WHERE id = v_pay), 'fpx_b2c');
   RETURN v_res;
 END $$;
 

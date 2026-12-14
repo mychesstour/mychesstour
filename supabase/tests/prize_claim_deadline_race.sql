@@ -118,8 +118,8 @@ BEGIN
 
     FOR i IN 1..2 LOOP
       PERFORM * FROM dblink('race_a', format(
-        $q$SELECT settle_registration_payment(
-             (create_registration_with_payment(test.pid(%L), %L, 'standard', 4000) ->> 'payment_id')::uuid, true, 4000)::text$q$,
+        $q$SELECT test.settle_registration_payment(
+             (test.create_registration_with_payment(test.pid(%L), %L, 'standard', 4000) ->> 'payment_id')::uuid, true, 4000)::text$q$,
         v_users[i], v_t)) AS r(res text);
       PERFORM * FROM dblink('race_a', format(
         $q$SELECT record_sensitive_data_consent(test.pid(%L), 'financial', true, '2026-11-19')::text$q$,

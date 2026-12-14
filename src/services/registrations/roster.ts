@@ -1,5 +1,4 @@
 import { supabaseAdmin } from "@/services/supabase/admin";
-import { PAYMENT_TIMEOUT_INTERVAL } from "@/services/chip/chip";
 import { runWithAuditContext } from "@/services/supabase/audit-context";
 import { fideRatingOf, type FideRatings } from "@/lib/fide/rating";
 
@@ -51,7 +50,6 @@ export async function loadRoster(
     "payment.expire-stale",
     () =>
       supabaseAdmin.rpc("expire_stale_pending_payments", {
-        p_ttl: PAYMENT_TIMEOUT_INTERVAL,
         p_tournament_id: tournamentId,
       }),
   );

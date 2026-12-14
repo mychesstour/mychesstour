@@ -99,7 +99,7 @@ BEGIN
 
     FOR i IN 1..2 LOOP
       SELECT res::jsonb INTO v_res FROM dblink('race_a', format(
-        $q$SELECT create_registration_with_payment(test.pid(%L), %L, 'standard', 4000)::text$q$,
+        $q$SELECT test.create_registration_with_payment(test.pid(%L), %L, 'standard', 4000)::text$q$,
         v_users[i], v_t)) AS r(res text);
       v_regs := v_regs || (v_res ->> 'registration_id')::uuid;
       v_pays := v_pays || (v_res ->> 'payment_id')::uuid;
@@ -120,7 +120,7 @@ BEGIN
     -- ===== P1: a settlement is open on registration 1 ========================
     PERFORM dblink_exec('race_b', 'BEGIN');
     PERFORM * FROM dblink('race_b', format(
-      $q$SELECT settle_registration_payment(%L, true, NULL, 'fpx')::text$q$,
+      $q$SELECT test.settle_registration_payment(%L, true, NULL, 'fpx')::text$q$,
       v_pays[1])) AS r(res text);
 
     PERFORM dblink_exec('race_a', 'BEGIN');

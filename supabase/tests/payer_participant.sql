@@ -79,7 +79,7 @@ BEGIN
   ) RETURNING id INTO v_tournament;
 
   -- ===== P1 ===============================================================
-  v_res := create_registration_with_payment(test.pid(v_player), v_tournament, 'standard', 4000, p_payer_user_id => v_guardian);
+  v_res := test.create_registration_with_payment(test.pid(v_player), v_tournament, 'standard', 4000, p_payer_user_id => v_guardian);
   v_reg := (v_res->>'registration_id')::uuid;
   v_pay := (v_res->>'payment_id')::uuid;
 
@@ -94,7 +94,7 @@ BEGIN
   RAISE NOTICE 'P1 PASS — participant on the registration, payer on the payment';
 
   -- ===== P2 ===============================================================
-  v_res := create_registration_with_payment(test.pid(v_solo), v_tournament, 'standard', 4000);
+  v_res := test.create_registration_with_payment(test.pid(v_solo), v_tournament, 'standard', 4000);
   v_solo_reg := (v_res->>'registration_id')::uuid;
   v_solo_pay := (v_res->>'payment_id')::uuid;
 
@@ -106,8 +106,8 @@ BEGIN
   RAISE NOTICE 'P2 PASS — with no payer given, the participant pays';
 
   -- ===== P3 ===============================================================
-  PERFORM settle_registration_payment(v_pay, false, NULL);
-  v_res := start_new_payment_attempt(v_reg, 'standard', 4000, p_payer_user_id => v_helper);
+  PERFORM test.settle_registration_payment(v_pay, false, NULL);
+  v_res := test.start_new_payment_attempt(v_reg, 'standard', 4000, p_payer_user_id => v_helper);
   v_pay2 := (v_res->>'payment_id')::uuid;
 
   SELECT user_id INTO v_pay_user FROM payments WHERE id = v_pay2;
@@ -126,7 +126,7 @@ BEGIN
 
   -- ===== P4 ===============================================================
   SELECT gross_amount_cents INTO v_gross FROM payments WHERE id = v_pay2;
-  PERFORM settle_registration_payment(v_pay2, true, v_gross, 'fpx_b2c');
+  PERFORM test.settle_registration_payment(v_pay2, true, v_gross, 'fpx_b2c');
 
   INSERT INTO refunds (registration_id, refund_amount_cents, reason)
     VALUES (v_reg, v_gross, 'tournament_cancelled')
@@ -150,10 +150,10 @@ BEGIN
   RAISE NOTICE 'P5 PASS — payments.user_id is documented as the payer';
 
   -- ===== P6 ===============================================================
-  v_res := create_registration_with_payment(test.pid(v_kid), v_tournament, 'standard', 4000, p_payer_user_id => v_guardian);
+  v_res := test.create_registration_with_payment(test.pid(v_kid), v_tournament, 'standard', 4000, p_payer_user_id => v_guardian);
   v_kid_reg := (v_res->>'registration_id')::uuid;
   v_kid_pay := (v_res->>'payment_id')::uuid;
-  PERFORM settle_registration_payment(v_kid_pay, true, v_gross, 'fpx_b2c');
+  PERFORM test.settle_registration_payment(v_kid_pay, true, v_gross, 'fpx_b2c');
 
   INSERT INTO refunds (registration_id, refund_amount_cents, reason, requested_at)
     VALUES (v_kid_reg, v_gross, 'tournament_cancelled', now() - interval '1 hour')

@@ -117,7 +117,7 @@ BEGIN
     PERFORM dblink_exec('race_a', format(v_raise, v_t));
 
     PERFORM dblink_send_query('race_b', format(
-      $q$SELECT create_registration_with_payment(test.pid(%L), %L, 'standard', 4000)::text$q$, v_users[1], v_t));
+      $q$SELECT test.create_registration_with_payment(test.pid(%L), %L, 'standard', 4000)::text$q$, v_users[1], v_t));
     PERFORM pg_sleep(0.5);
     IF dblink_is_busy('race_b') = 0 THEN
       RAISE EXCEPTION 'R1 FAIL: the checkout did not wait for the open prize edit';
@@ -155,7 +155,7 @@ BEGIN
     -- ===== R2: a checkout is open while a raise is saved =====================
     PERFORM dblink_exec('race_a', 'BEGIN');
     PERFORM * FROM dblink('race_a', format(
-      $q$SELECT create_registration_with_payment(test.pid(%L), %L, 'standard', 4000)::text$q$, v_users[2], v_t)
+      $q$SELECT test.create_registration_with_payment(test.pid(%L), %L, 'standard', 4000)::text$q$, v_users[2], v_t)
     ) AS r(res text);
 
     PERFORM dblink_send_query('race_b', format(v_raise, v_t));

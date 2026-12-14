@@ -7,6 +7,11 @@ export interface CheckoutSettlement {
   already_processed: boolean;
   amount_mismatch: boolean;
   newly_confirmed: string[];
+  refund_queued: string[];
+  reschedule_request_id: string | null;
+  reschedule_choice_opened: string[];
+  duplicate_payment: boolean;
+  duplicate_registration_ids: string[];
 }
 
 export interface SettleCheckoutArgs {
@@ -40,6 +45,11 @@ export async function settleCheckoutAttempt({
       already_processed: raw.already_processed === true,
       amount_mismatch: raw.amount_mismatch === true,
       newly_confirmed: raw.newly_confirmed ?? [],
+      refund_queued: raw.refund_queued ?? [],
+      reschedule_request_id: raw.reschedule_request_id ?? null,
+      reschedule_choice_opened: raw.reschedule_choice_opened ?? [],
+      duplicate_payment: raw.duplicate_payment === true,
+      duplicate_registration_ids: raw.duplicate_registration_ids ?? [],
     },
   };
 }
@@ -53,10 +63,11 @@ export interface CheckoutAttemptRow {
   chip_purchase_id: string | null;
   checkout_url: string | null;
   created_at: string;
+  due_at: string;
 }
 
 const ATTEMPT_COLUMNS =
-  "id, tournament_id, payer_user_id, status, total_gross_cents, chip_purchase_id, checkout_url, created_at";
+  "id, tournament_id, payer_user_id, status, total_gross_cents, chip_purchase_id, checkout_url, created_at, due_at";
 
 export async function findCheckoutAttempt(
   purchaseId: string | null | undefined,

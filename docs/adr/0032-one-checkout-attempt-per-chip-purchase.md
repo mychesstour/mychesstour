@@ -8,6 +8,10 @@
 - Update (2026-12-13): #957 dropped `payments.chip_transaction_id` and
   `payments.checkout_url`, with `chk_registration_purchase_on_attempt`. No
   payment type keeps a CHIP id on the ledger: each row's source row holds it.
+- Update (2026-12-14): #1003 moved the seat hold and expiry from
+  `registered_at` to the attempt's `due_at` (`start_checkout` no longer
+  rewrites `registered_at`), and moved the three single-registration
+  functions out of the schema into `supabase/tests/_helpers.sql`.
 
 ## Context
 

@@ -83,16 +83,16 @@ BEGIN
     100, 'published', 't-' || gen_random_uuid(), LEAST(now(), (now() + interval '20 days') - interval '1 day'), (now() + interval '20 days')
   ) RETURNING id INTO v_tournament;
 
-  v_res := create_registration_with_payment(v_pa, v_tournament, 'standard', 10000);
+  v_res := test.create_registration_with_payment(v_pa, v_tournament, 'standard', 10000);
   v_reg_a := (v_res->>'registration_id')::uuid;
   v_pay_a := (v_res->>'payment_id')::uuid;
   SELECT gross_amount_cents INTO v_gross FROM payments WHERE id = v_pay_a;
-  PERFORM settle_registration_payment(v_pay_a, true, v_gross, 'fpx_b2c');
+  PERFORM test.settle_registration_payment(v_pay_a, true, v_gross, 'fpx_b2c');
 
-  v_res := create_registration_with_payment(v_pb, v_tournament, 'standard', 10000);
+  v_res := test.create_registration_with_payment(v_pb, v_tournament, 'standard', 10000);
   v_reg_b := (v_res->>'registration_id')::uuid;
   v_pay_b := (v_res->>'payment_id')::uuid;
-  PERFORM settle_registration_payment(v_pay_b, true, v_gross, 'visa');
+  PERFORM test.settle_registration_payment(v_pay_b, true, v_gross, 'visa');
 
   INSERT INTO refunds (registration_id, refund_amount_cents, reason, requested_by)
     VALUES (v_reg_a, v_gross, 'tournament_cancelled', v_a),

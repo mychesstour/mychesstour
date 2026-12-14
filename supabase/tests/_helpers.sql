@@ -127,3 +127,194 @@ BEGIN
   END IF;
 END;
 $$;
+
+-- The #506 single-registration wrappers, kept for the suites: one participant,
+-- one checkout attempt, through start_checkout and settle_checkout_attempt.
+-- The app never had a use for them, so they left the schema in #1003.
+CREATE FUNCTION test.create_registration_with_payment(
+  p_player_id      uuid,
+  p_tournament_id  uuid,
+  p_fee_tier       varchar(50),
+  p_amount_cents   integer,
+  p_payer_user_id  uuid DEFAULT NULL
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_result jsonb;
+  v_t      tournaments;
+  v_payer  uuid := coalesce(p_payer_user_id, (SELECT user_id FROM player_profiles WHERE id = p_player_id));
+  v_amt    record;
+  v_att    uuid;
+  v_reg    uuid;
+  v_pay    uuid;
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM registrations
+    WHERE player_id = p_player_id AND tournament_id = p_tournament_id
+  ) THEN
+    RAISE EXCEPTION 'duplicate key value violates unique constraint "registrations_player_id_tournament_id_key"'
+      USING ERRCODE = 'unique_violation';
+  END IF;
+
+  -- History on a tournament whose registration has closed (it has started,
+  -- ended or been cancelled) can't go through start_checkout, which refuses
+  -- it; the suites still need it, so it is written the way start_checkout
+  -- would have written it while registration was open.
+  SELECT * INTO v_t FROM tournaments WHERE id = p_tournament_id;
+  IF v_t.status IN ('published', 'cancelled') AND v_t.max_participants IS NOT NULL
+     AND now() >= COALESCE(v_t.registration_closed_at, v_t.registration_deadline) THEN
+    IF prize_pool_blocks_registration(p_tournament_id) THEN
+      RAISE EXCEPTION 'PRIZE_POOL_NOT_FUNDED: registration opens once the prize pool is funded'
+        USING ERRCODE = 'P0001';
+    END IF;
+    PERFORM assert_participant_not_self_managed_minor(p_player_id);
+    PERFORM assert_payer_acts_for(v_payer, p_player_id);
+    SELECT * INTO v_amt FROM compute_registration_amounts(p_amount_cents, v_t.commission_rate);
+
+    INSERT INTO checkout_attempts (tournament_id, payer_user_id, total_gross_cents, due_at)
+    VALUES (p_tournament_id, v_payer, v_amt.gross_amount_cents, now() + checkout_hold_interval())
+    RETURNING id INTO v_att;
+    INSERT INTO registrations (player_id, tournament_id, fee_tier, status)
+    VALUES (p_player_id, p_tournament_id, p_fee_tier::registration_fee_tier, 'pending_payment')
+    RETURNING id INTO v_reg;
+    INSERT INTO payments (
+      type, tournament_id, registration_id, user_id, organization_id,
+      gross_amount_cents, platform_fee_cents, net_amount_cents, fee_tier, currency, status,
+      checkout_attempt_id
+    ) VALUES (
+      'registration', p_tournament_id, v_reg, v_payer, v_t.organization_id,
+      v_amt.gross_amount_cents, v_amt.platform_fee_cents, v_amt.net_amount_cents,
+      p_fee_tier::registration_fee_tier, 'MYR', 'pending', v_att
+    ) RETURNING id INTO v_pay;
+    UPDATE registrations SET current_payment_id = v_pay WHERE id = v_reg;
+
+    RETURN jsonb_build_object('registration_id', v_reg, 'payment_id', v_pay, 'checkout_attempt_id', v_att);
+  END IF;
+
+  v_result := start_checkout(
+    v_payer,
+    p_tournament_id,
+    jsonb_build_array(jsonb_build_object(
+      'player_id', p_player_id, 'fee_tier', p_fee_tier, 'amount_cents', p_amount_cents
+    ))
+  );
+
+  RETURN jsonb_build_object(
+    'registration_id', v_result -> 'items' -> 0 -> 'registration_id',
+    'payment_id', v_result -> 'items' -> 0 -> 'payment_id',
+    'checkout_attempt_id', v_result -> 'checkout_attempt_id'
+  );
+END;
+$$;
+
+CREATE FUNCTION test.start_new_payment_attempt(
+  p_registration_id uuid,
+  p_fee_tier        varchar(50),
+  p_amount_cents    integer,
+  p_payer_user_id   uuid DEFAULT NULL
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_reg    registrations;
+  v_result jsonb;
+BEGIN
+  SELECT * INTO v_reg FROM registrations WHERE id = p_registration_id;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'registration % not found', p_registration_id USING ERRCODE = 'P0002';
+  END IF;
+
+  IF v_reg.status NOT IN ('pending_payment', 'failed_payment', 'cancelled_payment') THEN
+    RAISE EXCEPTION 'registration % is not resumable (status %)', p_registration_id, v_reg.status
+      USING ERRCODE = 'P0001';
+  END IF;
+
+  v_result := start_checkout(
+    coalesce(p_payer_user_id, (SELECT user_id FROM player_profiles WHERE id = v_reg.player_id)),
+    v_reg.tournament_id,
+    jsonb_build_array(jsonb_build_object(
+      'player_id', v_reg.player_id, 'fee_tier', p_fee_tier, 'amount_cents', p_amount_cents
+    ))
+  );
+
+  RETURN jsonb_build_object(
+    'registration_id', p_registration_id,
+    'payment_id', v_result -> 'items' -> 0 -> 'payment_id',
+    'checkout_attempt_id', v_result -> 'checkout_attempt_id'
+  );
+END;
+$$;
+
+CREATE FUNCTION test.settle_registration_payment(
+  p_payment_id     uuid,
+  p_paid           boolean,
+  p_amount_cents   integer DEFAULT NULL,
+  p_payment_method varchar(50) DEFAULT NULL
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_payment payments;
+  v_result  jsonb;
+BEGIN
+  SELECT * INTO v_payment FROM payments WHERE id = p_payment_id;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'payment % not found', p_payment_id USING ERRCODE = 'P0002';
+  END IF;
+  IF v_payment.checkout_attempt_id IS NULL THEN
+    RAISE EXCEPTION 'payment % is not a registration payment', p_payment_id USING ERRCODE = 'P0001';
+  END IF;
+
+  v_result := settle_checkout_attempt(
+    v_payment.checkout_attempt_id, p_paid, p_amount_cents, p_payment_method
+  );
+
+  RETURN jsonb_build_object(
+    'payment_id', p_payment_id,
+    'registration_id', v_payment.registration_id,
+    'already_processed', v_result -> 'already_processed',
+    'amount_mismatch', v_result -> 'amount_mismatch',
+    'newly_confirmed', (v_result -> 'newly_confirmed') ? v_payment.registration_id::text
+  );
+END;
+$$;
+
+-- Ends the hold of the checkout a registration is on: its attempt's due_at
+-- passes, as it would ten minutes after the checkout started.
+CREATE FUNCTION test.lapse_hold(p_registration_id uuid)
+RETURNS void
+LANGUAGE sql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  UPDATE checkout_attempts a
+     SET due_at = now() - interval '1 minute'
+    FROM registrations r
+    JOIN payments p ON p.id = r.current_payment_id
+   WHERE r.id = p_registration_id
+     AND a.id = p.checkout_attempt_id;
+$$;
+
+-- The same for every checkout on a tournament.
+CREATE FUNCTION test.lapse_holds(p_tournament_id uuid)
+RETURNS void
+LANGUAGE sql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  UPDATE checkout_attempts
+     SET due_at = now() - interval '1 minute'
+   WHERE tournament_id = p_tournament_id;
+$$;

@@ -5,9 +5,6 @@ import type { RefundResponse } from "./interfaces/refund-response";
 
 const CHIP_API_URL = "https://gate.chip-in.asia/api/v1";
 
-export const PAYMENT_TIMEOUT_MINUTES = 10;
-export const PAYMENT_TIMEOUT_INTERVAL = `${PAYMENT_TIMEOUT_MINUTES} minutes`;
-
 const SUCCESS_STATUSES = new Set(["paid", "cleared", "settled"]);
 const SUCCESS_EVENTS = new Set(["purchase.paid", "purchase.captured"]);
 const FAILURE_STATUSES = new Set(["error", "cancelled"]);

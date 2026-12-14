@@ -70,34 +70,34 @@ BEGIN
 
   -- A, B, C paid for the tournament that gets cancelled. C's payment lost its
   -- CHIP purchase id (the no_purchase case).
-  v_res := create_registration_with_payment(test.pid(v_user_a), v_cancelled, 'standard', 10000);
+  v_res := test.create_registration_with_payment(test.pid(v_user_a), v_cancelled, 'standard', 10000);
   v_reg_a := (v_res->>'registration_id')::uuid;
   v_pay := (v_res->>'payment_id')::uuid;
   SELECT gross_amount_cents INTO v_gross FROM payments WHERE id = v_pay;
-  PERFORM settle_registration_payment(v_pay, true, v_gross, 'fpx_b2c');
+  PERFORM test.settle_registration_payment(v_pay, true, v_gross, 'fpx_b2c');
   UPDATE checkout_attempts SET chip_purchase_id = 'sweep-purchase-a'
     WHERE id = (SELECT checkout_attempt_id FROM payments WHERE id = v_pay);
 
-  v_res := create_registration_with_payment(test.pid(v_user_b), v_cancelled, 'standard', 10000);
+  v_res := test.create_registration_with_payment(test.pid(v_user_b), v_cancelled, 'standard', 10000);
   v_reg_b := (v_res->>'registration_id')::uuid;
   v_pay := (v_res->>'payment_id')::uuid;
-  PERFORM settle_registration_payment(v_pay, true, v_gross, 'visa');
+  PERFORM test.settle_registration_payment(v_pay, true, v_gross, 'visa');
   UPDATE checkout_attempts SET chip_purchase_id = 'sweep-purchase-b'
     WHERE id = (SELECT checkout_attempt_id FROM payments WHERE id = v_pay);
 
-  v_res := create_registration_with_payment(test.pid(v_user_c), v_cancelled, 'standard', 10000);
+  v_res := test.create_registration_with_payment(test.pid(v_user_c), v_cancelled, 'standard', 10000);
   v_reg_c := (v_res->>'registration_id')::uuid;
   v_pay := (v_res->>'payment_id')::uuid;
-  PERFORM settle_registration_payment(v_pay, true, v_gross, 'visa');
+  PERFORM test.settle_registration_payment(v_pay, true, v_gross, 'visa');
   UPDATE checkout_attempts SET chip_purchase_id = NULL
     WHERE id = (SELECT checkout_attempt_id FROM payments WHERE id = v_pay);
 
   -- D paid for a tournament that is still on, and has a pending refund on it:
   -- the shape a player-requested refund awaiting review (#509) would have.
-  v_res := create_registration_with_payment(test.pid(v_user_d), v_live, 'standard', 10000);
+  v_res := test.create_registration_with_payment(test.pid(v_user_d), v_live, 'standard', 10000);
   v_reg_d := (v_res->>'registration_id')::uuid;
   v_pay := (v_res->>'payment_id')::uuid;
-  PERFORM settle_registration_payment(v_pay, true, v_gross, 'visa');
+  PERFORM test.settle_registration_payment(v_pay, true, v_gross, 'visa');
   UPDATE checkout_attempts SET chip_purchase_id = 'sweep-purchase-d'
     WHERE id = (SELECT checkout_attempt_id FROM payments WHERE id = v_pay);
   INSERT INTO refunds (registration_id, refund_amount_cents, reason, requested_by, requested_at)

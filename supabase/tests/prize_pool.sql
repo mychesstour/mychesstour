@@ -70,8 +70,8 @@ LANGUAGE plpgsql AS $$
 DECLARE
   v_res jsonb;
 BEGIN
-  v_res := create_registration_with_payment(test.pid(p_player), p_t, 'standard', 10000);
-  PERFORM settle_registration_payment((v_res->>'payment_id')::uuid, true, 10000);
+  v_res := test.create_registration_with_payment(test.pid(p_player), p_t, 'standard', 10000);
+  PERFORM test.settle_registration_payment((v_res->>'payment_id')::uuid, true, 10000);
 END $$;
 
 -- Runs a statement and returns the error it raised, or NULL if it didn't.
@@ -153,7 +153,7 @@ BEGIN
   END IF;
 
   v_err := pg_temp.error_of(format(
-    $q$SELECT create_registration_with_payment(test.pid(%L), %L, 'standard', 10000)$q$, v_p[1], v_t));
+    $q$SELECT test.create_registration_with_payment(test.pid(%L), %L, 'standard', 10000)$q$, v_p[1], v_t));
   IF v_err IS NULL OR v_err NOT LIKE 'P0001 PRIZE_POOL_NOT_FUNDED:%' THEN
     RAISE EXCEPTION 'G1 FAIL: registering into an unfunded pool gave %', COALESCE(v_err, 'no error');
   END IF;

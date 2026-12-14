@@ -1,5 +1,4 @@
 import { supabaseAdmin } from "@/services/supabase/admin";
-import { PAYMENT_TIMEOUT_MINUTES } from "@/services/chip/chip";
 import type { InProgressLine } from "../_components/PaymentInProgress";
 
 interface LivePayment {
@@ -15,7 +14,6 @@ interface LivePayment {
 interface RegistrationRow {
   player_id: string;
   status: string;
-  registered_at: string;
   current_payment_id: string | null;
 }
 
@@ -24,20 +22,13 @@ export interface CartState {
   live: LivePayment[];
 }
 
-function holdLive(registeredAt: string): boolean {
-  return (
-    Date.now() - new Date(registeredAt).getTime() <
-    PAYMENT_TIMEOUT_MINUTES * 60_000
-  );
-}
-
 export async function loadCartState(
   tournamentId: string,
   playerIds: string[],
 ): Promise<CartState> {
   const { data } = await supabaseAdmin
     .from("registrations")
-    .select("player_id, status, registered_at, current_payment_id")
+    .select("player_id, status, current_payment_id")
     .eq("tournament_id", tournamentId)
     .in("player_id", playerIds);
   const registrations = (data ?? []) as RegistrationRow[];
@@ -46,10 +37,7 @@ export async function loadCartState(
   );
 
   const held = registrations.filter(
-    (r) =>
-      r.status === "pending_payment" &&
-      r.current_payment_id &&
-      holdLive(r.registered_at),
+    (r) => r.status === "pending_payment" && r.current_payment_id,
   );
   if (held.length === 0) return { statusByPlayer, live: [] };
 
@@ -71,7 +59,9 @@ export async function loadCartState(
   const [{ data: attempts }, { data: lines }] = await Promise.all([
     supabaseAdmin
       .from("checkout_attempts")
-      .select("id, payer_user_id, checkout_url, status, total_gross_cents")
+      .select(
+        "id, payer_user_id, checkout_url, status, total_gross_cents, due_at",
+      )
       .in("id", attemptIds),
     supabaseAdmin
       .from("payments")
@@ -91,16 +81,14 @@ export async function loadCartState(
       checkout_url: string | null;
       status: string;
       total_gross_cents: number;
+      due_at: string;
     }[]
   )
-    .filter((a) => a.status === "pending")
+    .filter(
+      (a) =>
+        a.status === "pending" && new Date(a.due_at).getTime() > Date.now(),
+    )
     .map((a) => {
-      const since = held
-        .filter((r) => attemptOf.get(r.current_payment_id!) === a.id)
-        .reduce(
-          (latest, r) => (r.registered_at > latest ? r.registered_at : latest),
-          "",
-        );
       const own = lineRows
         .filter((l) => l.checkout_attempt_id === a.id)
         .map((l) => ({
@@ -113,9 +101,7 @@ export async function loadCartState(
         attemptId: a.id,
         payerUserId: a.payer_user_id,
         checkoutUrl: a.checkout_url,
-        unlockAt: new Date(
-          new Date(since).getTime() + PAYMENT_TIMEOUT_MINUTES * 60_000,
-        ).toISOString(),
+        unlockAt: new Date(a.due_at).toISOString(),
         totalCents: a.total_gross_cents,
         participantIds: own.map((l) => l.participantId),
         lines: own,

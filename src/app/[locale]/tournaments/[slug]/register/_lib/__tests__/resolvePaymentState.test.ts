@@ -52,6 +52,7 @@ const PLAYER_ID = "pppppppp-0000-0000-0000-000000000001";
 const ATTEMPT_ID = "cccccccc-0000-0000-0000-000000000001";
 const OLD = "2026-01-01T00:00:00Z";
 const recent = () => new Date().toISOString();
+const soon = () => new Date(Date.now() + 5 * 60_000).toISOString();
 
 function registration(status: string, registeredAt = OLD, id = "reg-uuid", playerId = PLAYER_ID) {
   return {
@@ -78,6 +79,7 @@ function attempt(overrides: Record<string, unknown> = {}) {
     chip_purchase_id: "purchase-1",
     checkout_url: "https://gate.test/p/1",
     created_at: OLD,
+    due_at: OLD,
     ...overrides,
   };
 }
@@ -150,7 +152,7 @@ describe("resolvePaymentState", () => {
   });
 
   it("reconciles the registration's checkout attempt when CHIP reports it paid", async () => {
-    given({ reg: registration("pending_payment", recent()), att: attempt() });
+    given({ reg: registration("pending_payment", recent()), att: attempt({ due_at: soon() }) });
     mockGetChipPurchase.mockResolvedValue({
       status: "paid",
       purchase: { total: 5500 },
@@ -172,7 +174,7 @@ describe("resolvePaymentState", () => {
   });
 
   it("emails every player this reconcile confirmed", async () => {
-    given({ reg: registration("pending_payment", recent()), att: attempt() });
+    given({ reg: registration("pending_payment", recent()), att: attempt({ due_at: soon() }) });
     mockGetChipPurchase.mockResolvedValue({ status: "paid", purchase: { total: 5500 } });
     settledWith({ newly_confirmed: ["reg-uuid", "reg-kai"] });
 
@@ -203,7 +205,7 @@ describe("resolvePaymentState", () => {
   });
 
   it("fails a pending checkout attempt CHIP reports as an error", async () => {
-    given({ reg: registration("pending_payment", recent()), att: attempt() });
+    given({ reg: registration("pending_payment", recent()), att: attempt({ due_at: soon() }) });
     mockGetChipPurchase.mockResolvedValue({ status: "error", purchase: { total: 5500 } });
 
     const result = await resolvePaymentState(TOURNAMENT_ID, PLAYER_ID, USER_ID);
@@ -214,7 +216,7 @@ describe("resolvePaymentState", () => {
   });
 
   it("stays 'pending' when settlement reports an amount mismatch", async () => {
-    given({ reg: registration("pending_payment", recent()), att: attempt() });
+    given({ reg: registration("pending_payment", recent()), att: attempt({ due_at: soon() }) });
     mockGetChipPurchase.mockResolvedValue({ status: "paid", purchase: { total: 1 } });
     settledWith({ amount_mismatch: true });
 
@@ -224,7 +226,7 @@ describe("resolvePaymentState", () => {
   });
 
   it("stays 'pending' when CHIP isn't terminal and the hold is live", async () => {
-    given({ reg: registration("pending_payment", recent()), att: attempt() });
+    given({ reg: registration("pending_payment", recent()), att: attempt({ due_at: soon() }) });
     mockGetChipPurchase.mockResolvedValue({ status: "viewed" });
 
     const result = await resolvePaymentState(TOURNAMENT_ID, PLAYER_ID, USER_ID);
