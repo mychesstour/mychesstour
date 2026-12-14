@@ -1,3 +1,5 @@
+import { countMetric } from "@/services/sentry/metrics";
+
 const CLOUDFLARE_API_URL = "https://api.cloudflare.com/client/v4";
 const SENDER_NAME = "MY Chess Tour";
 const SEND_TIMEOUT_MS = 10000;
@@ -26,8 +28,21 @@ interface CloudflareSendBody {
   } | null;
 }
 
-function failure(message: string): DeliveryResult {
-  return { error: { message } };
+type DeliveryOutcome =
+  | "sent"
+  | "not_configured"
+  | "request_failed"
+  | "refused"
+  | "bounced"
+  | "suppressed";
+
+interface Attempt {
+  outcome: DeliveryOutcome;
+  result: DeliveryResult;
+}
+
+function failure(outcome: DeliveryOutcome, message: string): Attempt {
+  return { outcome, result: { error: { message } } };
 }
 
 function describeApiErrors(errors: unknown): string | null {
@@ -52,11 +67,18 @@ function listed(addresses: unknown, recipient: string): boolean {
 export async function deliverEmail(
   message: OutgoingEmail,
 ): Promise<DeliveryResult> {
+  const { outcome, result } = await send(message);
+  countMetric("email.delivery", { outcome });
+  return result;
+}
+
+async function send(message: OutgoingEmail): Promise<Attempt> {
   const accountId = process.env.CLOUDFLARE_EMAIL_ACCOUNT_ID;
   const token = process.env.CLOUDFLARE_EMAIL_API_TOKEN;
   const fromAddress = process.env.EMAIL_FROM_ADDRESS;
   if (!accountId || !token || !fromAddress) {
     return failure(
+      "not_configured",
       "Email sending isn't configured: set CLOUDFLARE_EMAIL_ACCOUNT_ID, CLOUDFLARE_EMAIL_API_TOKEN and EMAIL_FROM_ADDRESS",
     );
   }
@@ -82,6 +104,7 @@ export async function deliverEmail(
     );
   } catch (error) {
     return failure(
+      "request_failed",
       `Cloudflare Email Service request failed: ${error instanceof Error ? error.message : String(error)}`,
     );
   }
@@ -92,6 +115,7 @@ export async function deliverEmail(
 
   if (!response.ok || body?.success !== true) {
     return failure(
+      "refused",
       `Cloudflare Email Service refused the email (HTTP ${response.status}): ${
         describeApiErrors(body?.errors) ?? "no error details"
       }`,
@@ -100,14 +124,16 @@ export async function deliverEmail(
 
   if (listed(body.result?.permanent_bounces, message.to)) {
     return failure(
+      "bounced",
       "The recipient's mail server permanently rejected the email",
     );
   }
   if (listed(body.result?.suppressed_recipients, message.to)) {
     return failure(
+      "suppressed",
       "The recipient is on the suppression list, so nothing was sent",
     );
   }
 
-  return { error: null };
+  return { outcome: "sent", result: { error: null } };
 }

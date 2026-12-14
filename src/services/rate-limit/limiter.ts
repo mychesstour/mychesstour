@@ -6,6 +6,7 @@ import {
   logInternalError,
 } from "@/lib/http/internal-error";
 import { redisKey } from "@/services/redis/key";
+import { countMetric } from "@/services/sentry/metrics";
 import { hitWindow } from "./window";
 import { RATE_LIMITS, type RateLimitName, type RateLimitRule } from "./limits";
 
@@ -111,9 +112,10 @@ export async function enforceRateLimit(
       userId,
     });
   } catch (err) {
+    countMetric("rate_limit.rejected", { limit: name, reason: "unavailable" });
     return internalErrorResponse(`Rate limit: "${name}" check failed`, err);
   }
-  return retryAfter > 0
-    ? rateLimitedResponse(retryAfter, RATE_LIMITS[name].message)
-    : null;
+  if (retryAfter <= 0) return null;
+  countMetric("rate_limit.rejected", { limit: name, reason: "exceeded" });
+  return rateLimitedResponse(retryAfter, RATE_LIMITS[name].message);
 }

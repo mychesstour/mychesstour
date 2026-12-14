@@ -1,5 +1,6 @@
 import { supabaseAdmin } from "@/services/supabase/admin";
 import { UUID_RE } from "@/app/api/v1/organizations/_lib/authorize-org";
+import { countMetric } from "@/services/sentry/metrics";
 
 export interface CheckoutSettlement {
   checkout_attempt_id: string;
@@ -21,6 +22,13 @@ export interface SettleCheckoutArgs {
   paymentMethod?: string | null;
 }
 
+function settlementResult(settlement: CheckoutSettlement, paid: boolean) {
+  if (settlement.already_processed) return "already_processed";
+  if (settlement.amount_mismatch) return "amount_mismatch";
+  if (settlement.duplicate_payment) return "duplicate_payment";
+  return paid ? "confirmed" : "failed";
+}
+
 export async function settleCheckoutAttempt({
   attemptId,
   paid,
@@ -35,23 +43,36 @@ export async function settleCheckoutAttempt({
     p_amount_cents: amountCents,
     p_payment_method: paymentMethod,
   });
-  if (error) return { error };
+  if (error) {
+    countMetric("checkout.settlement", { paid, result: "error" });
+    return { error };
+  }
 
   const raw = (data ?? {}) as Partial<CheckoutSettlement>;
-  return {
-    result: {
-      checkout_attempt_id: raw.checkout_attempt_id ?? attemptId,
-      registration_ids: raw.registration_ids ?? [],
-      already_processed: raw.already_processed === true,
-      amount_mismatch: raw.amount_mismatch === true,
-      newly_confirmed: raw.newly_confirmed ?? [],
-      refund_queued: raw.refund_queued ?? [],
-      reschedule_request_id: raw.reschedule_request_id ?? null,
-      reschedule_choice_opened: raw.reschedule_choice_opened ?? [],
-      duplicate_payment: raw.duplicate_payment === true,
-      duplicate_registration_ids: raw.duplicate_registration_ids ?? [],
-    },
+  const result: CheckoutSettlement = {
+    checkout_attempt_id: raw.checkout_attempt_id ?? attemptId,
+    registration_ids: raw.registration_ids ?? [],
+    already_processed: raw.already_processed === true,
+    amount_mismatch: raw.amount_mismatch === true,
+    newly_confirmed: raw.newly_confirmed ?? [],
+    refund_queued: raw.refund_queued ?? [],
+    reschedule_request_id: raw.reschedule_request_id ?? null,
+    reschedule_choice_opened: raw.reschedule_choice_opened ?? [],
+    duplicate_payment: raw.duplicate_payment === true,
+    duplicate_registration_ids: raw.duplicate_registration_ids ?? [],
   };
+  countMetric("checkout.settlement", {
+    paid,
+    result: settlementResult(result, paid),
+  });
+  if (result.newly_confirmed.length > 0) {
+    countMetric(
+      "checkout.registrations_confirmed",
+      {},
+      result.newly_confirmed.length,
+    );
+  }
+  return { result };
 }
 
 export interface CheckoutAttemptRow {
