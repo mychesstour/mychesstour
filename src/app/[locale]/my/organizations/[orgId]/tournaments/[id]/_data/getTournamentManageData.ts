@@ -70,13 +70,13 @@ interface TournamentManageData {
       | "ongoing"
       | "completed"
       | "cancelled";
-    start_date: string;
-    end_date: string;
+    start_date: string | null;
+    end_date: string | null;
     registration_deadline: string | null;
     registration_closed_at: string | null;
     venue: {
-      name: string;
-      state: string;
+      name: string | null;
+      state: string | null;
       address?: string | null;
       /** ISO 3166-1 alpha-2 — decides the payout rails, not the clock. */
       country: string;
@@ -87,7 +87,7 @@ interface TournamentManageData {
     time_control: unknown;
     is_fide_rated: boolean;
     is_mcf_rated: boolean;
-    max_participants: number;
+    max_participants: number | null;
     commission_rate: number | null;
     entry_fees: unknown;
     prizes: PrizesJson | null;

@@ -6,6 +6,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { internalErrorResponse } from "@/lib/http/internal-error";
 import { withAuditContext } from "@/services/supabase/audit-context";
 import { errorText, withRequestLocale } from "@/i18n/api-locale";
+import { hasDates } from "@/lib/tournaments/scheduled";
 
 interface CancelBody {
   reason?: unknown;
@@ -75,7 +76,10 @@ async function handlePost(
   // A tournament waiting for its prize pool (pending_funding) is published as
   // far as the organizer is concerned, and may need cancelling just the same:
   // a sponsor who never pays is the usual reason.
-  if (tournament.status !== "published" && tournament.status !== "pending_funding") {
+  if (
+    (tournament.status !== "published" && tournament.status !== "pending_funding") ||
+    !hasDates(tournament)
+  ) {
     return NextResponse.json(
       {
         error: {

@@ -123,7 +123,7 @@ function RequestCard({ req }: { req: CancellationRequest }) {
           </h3>
           <p className="font-lato text-text-muted mt-0.5 text-xs">
             {req.tournament?.organization?.name ?? "Unknown organizer"}
-            {req.tournament && (
+            {req.tournament?.start_date && (
               <> · starts {formatCalendarDate(req.tournament.start_date)}</>
             )}
           </p>

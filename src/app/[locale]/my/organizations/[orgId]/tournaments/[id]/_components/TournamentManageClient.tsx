@@ -38,8 +38,8 @@ type TournamentStatus =
   | "cancelled";
 
 interface Venue {
-  name: string;
-  state: string;
+  name: string | null;
+  state: string | null;
   address?: string | null;
 }
 
@@ -53,14 +53,14 @@ interface Tournament {
   id: string;
   name: string;
   status: TournamentStatus;
-  start_date: string;
-  end_date: string;
+  start_date: string | null;
+  end_date: string | null;
   timezone: string;
   registration_deadline: string | null;
   registration_closed_at: string | null;
   venue: Venue;
   format: Format | null;
-  max_participants: number;
+  max_participants: number | null;
   commission_rate?: number | null;
   organization?: { id: string | null; name: string | null };
   /** The declared prizes; `distribution: "platform"` means we pay the winners (#523). */
@@ -403,14 +403,17 @@ export default function TournamentManageClient({
       }),
     );
 
-  const results = resultsWindow(
-    tournament.end_date,
-    getTodayInTimeZone(tournament.timezone),
-  );
+  const results = tournament.end_date
+    ? resultsWindow(
+        tournament.end_date,
+        getTodayInTimeZone(tournament.timezone),
+      )
+    : null;
   const fundingStage =
     !isAdminView &&
     tournament.status === "pending_funding" &&
-    tournament.registration_deadline
+    tournament.registration_deadline &&
+    tournament.start_date
       ? fundingDeadlineStage({
           registrationDeadline: tournament.registration_deadline,
           startDate: tournament.start_date,
@@ -450,14 +453,18 @@ export default function TournamentManageClient({
             {tournament.name}
           </h1>
           <p className="font-lato text-text-muted mt-1 text-sm">
-            {formatCalendarDateRange(
-              tournament.start_date,
-              tournament.end_date,
-              tournament.timezone,
-              locale,
-            )}
+            {tournament.start_date && tournament.end_date
+              ? formatCalendarDateRange(
+                  tournament.start_date,
+                  tournament.end_date,
+                  tournament.timezone,
+                  locale,
+                )
+              : t("datesNotSet")}
             {" · "}
-            {tournament.venue.name}, {tournament.venue.state}
+            {[tournament.venue.name, tournament.venue.state]
+              .filter(Boolean)
+              .join(", ")}
             {" · "}
             <span
               className={`font-cinzel rounded-md px-2 py-0.5 text-xs font-bold tracking-widest uppercase ${STATUS_CLASS[status]}`}
@@ -492,7 +499,11 @@ export default function TournamentManageClient({
         <StatCard
           label={t("stats.registered")}
           value={stats.total}
-          note={t("stats.capacity", { count: tournament.max_participants })}
+          note={
+            tournament.max_participants === null
+              ? t("stats.capacityNotSet")
+              : t("stats.capacity", { count: tournament.max_participants })
+          }
         />
         <StatCard
           label={t("stats.confirmed")}
@@ -533,7 +544,7 @@ export default function TournamentManageClient({
             <p className="font-lato text-text-muted mt-1 text-xs">
               {t("fundingDeadline.options", {
                 start: formatCalendarDate(
-                  tournament.start_date,
+                  tournament.start_date ?? "",
                   undefined,
                   locale,
                 ),
@@ -547,7 +558,7 @@ export default function TournamentManageClient({
         <PrizePoolPanel orgId={orgId} tournamentId={tournament.id} />
       )}
 
-      {showWinners && results.state !== "not_finished" && (
+      {showWinners && results && results.state !== "not_finished" && (
         <WinnersPanel
           orgId={orgId}
           tournamentId={tournament.id}

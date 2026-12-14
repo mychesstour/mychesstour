@@ -1818,6 +1818,7 @@
     "stats": {
       "registered": "Registered",
       "capacity": "of {count} capacity",
+      "capacityNotSet": "Capacity not set yet",
       "confirmed": "Confirmed",
       "paid": "Paid",
       "pending": "Pending",
@@ -1833,6 +1834,7 @@
     "noMatch": "No participants match your search.",
     "schedule": "Schedule",
     "noSchedule": "No schedule yet. Edit the tournament to add one.",
+    "datesNotSet": "Dates not set yet",
     "scheduleOutsideDates": "{count, plural, one {# item falls} other {# items fall}} outside the tournament's dates. Edit the tournament to fix the schedule."
   },
   "OrgActions": {
@@ -2178,6 +2180,7 @@
     "publishRoundsMin": "Number of rounds must be at least 1",
     "publishBaseTimeRequired": "Time control base time is required",
     "publishStandardFeeRequired": "Standard entry fee is required",
+    "publishMaxParticipantsRequired": "Maximum participants must be at least 2",
     "prizeStructure": "Add at least one prize category with a placing — special prizes cannot be the only prizes a tournament awards",
     "prizeDistributionInvalid": "Prize distribution must be either organizer or platform",
     "prizeCategoryFallback": "Prize category",

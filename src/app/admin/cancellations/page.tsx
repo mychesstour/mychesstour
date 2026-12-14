@@ -21,7 +21,7 @@ interface Organization {
 interface TournamentRef {
   id: string;
   name: string;
-  start_date: string;
+  start_date: string | null;
   organization: Organization | null;
 }
 

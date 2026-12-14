@@ -80,7 +80,7 @@ BEGIN
          ) VALUES (
            %L, 'PAYOUT RACE T', 'Venue', 'Selangor', 'Address', 'Asia/Kuala_Lumpur',
            current_date - 11, current_date - 10, (current_date - 12)::timestamptz,
-           'classical', NULL, NULL, 90, 0, '{"standard": {"amount_cents": 10000}}', 100, 'published', 't-' || gen_random_uuid(), LEAST(now(), ((current_date - 12)::timestamptz) - interval '1 day'), ((current_date - 12)::timestamptz)
+           'classical', 5, 'swiss', 90, 0, '{"standard": {"amount_cents": 10000}}', 100, 'published', 't-' || gen_random_uuid(), LEAST(now(), ((current_date - 12)::timestamptz) - interval '1 day'), ((current_date - 12)::timestamptz)
          ) RETURNING id$q$, v_org)
     ) AS r(id uuid);
 

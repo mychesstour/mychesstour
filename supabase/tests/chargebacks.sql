@@ -34,7 +34,7 @@ LANGUAGE sql AS $$
   ) VALUES (
     p_org, 'CB T', 'Venue', 'Selangor', 'Address', 'Asia/Kuala_Lumpur',
     current_date - 11, current_date - 10, (current_date - 12)::timestamptz,
-    'classical', NULL, NULL, 90, 0, '{"standard": {"amount_cents": 10000}}', 100, 'published', 't-' || gen_random_uuid(), LEAST(now(), ((current_date - 12)::timestamptz) - interval '1 day'), ((current_date - 12)::timestamptz)
+    'classical', 5, 'swiss', 90, 0, '{"standard": {"amount_cents": 10000}}', 100, 'published', 't-' || gen_random_uuid(), LEAST(now(), ((current_date - 12)::timestamptz) - interval '1 day'), ((current_date - 12)::timestamptz)
   ) RETURNING id;
 $$;
 
@@ -247,7 +247,7 @@ BEGIN
   ) VALUES (
     v_org, 'CB POOL', 'Venue', 'Selangor', 'Address', 'Asia/Kuala_Lumpur',
     current_date + 30, current_date + 31, now() + interval '20 days',
-    'classical', NULL, NULL, 90, 0, '{"standard": {"amount_cents": 10000}}',
+    'classical', 5, 'swiss', 90, 0, '{"standard": {"amount_cents": 10000}}',
     jsonb_build_object(
       'categories', jsonb_build_array(jsonb_build_object(
         'name', 'Open',

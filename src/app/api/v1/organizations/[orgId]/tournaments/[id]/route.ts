@@ -39,6 +39,7 @@ import { withAuditContext } from "@/services/supabase/audit-context";
 import type { Json, TablesUpdate } from "@/services/supabase/database";
 import { errorText, lockMessage, withRequestLocale } from "@/i18n/api-locale";
 import { normalizeRestrictions } from "@/lib/tournaments/restrictions";
+import { optionalText } from "@/lib/text/optional-text";
 import {
   FORMAT_COLUMN_KEYS,
   TIME_CONTROL_COLUMN_KEYS,
@@ -581,18 +582,15 @@ async function handlePatch(
   }
 
   if ("venue_name" in body) {
-    patch.venue_name =
-      typeof body.venue_name === "string" ? body.venue_name.trim() : "";
+    patch.venue_name = optionalText(body.venue_name);
   }
 
   if ("venue_state" in body) {
-    patch.venue_state =
-      typeof body.venue_state === "string" ? body.venue_state.trim() : "";
+    patch.venue_state = optionalText(body.venue_state);
   }
 
   if ("venue_address" in body) {
-    patch.venue_address =
-      typeof body.venue_address === "string" ? body.venue_address.trim() : "";
+    patch.venue_address = optionalText(body.venue_address);
   }
 
   // An unrecognised country — or a non-string one — falls back to the platform
@@ -613,7 +611,9 @@ async function handlePatch(
       existing.venue_country ??
       DEFAULT_COUNTRY_CODE;
     const state =
-      (patch.venue_state as string | undefined) ?? existing.venue_state ?? "";
+      "venue_state" in patch
+        ? ((patch.venue_state as string | null) ?? "")
+        : (existing.venue_state ?? "");
 
     // An empty state is a draft the organizer hasn't finished; publish catches
     // that. A state set to something the country doesn't have would silently
@@ -676,6 +676,7 @@ async function handlePatch(
       newDeadline &&
       isOutOfDraft(existing.status) &&
       existing.registration_closed_at != null &&
+      existing.registration_deadline != null &&
       new Date(existing.registration_closed_at).getTime() ===
         new Date(existing.registration_deadline).getTime()
     ) {
@@ -687,7 +688,7 @@ async function handlePatch(
     patch.max_participants =
       typeof body.max_participants === "number" && body.max_participants >= 2
         ? body.max_participants
-        : 2;
+        : null;
   }
 
   if ("is_fide_rated" in body) {

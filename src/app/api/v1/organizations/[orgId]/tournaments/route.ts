@@ -6,10 +6,7 @@ import {
   isValidRegion,
   timeZoneForRegion,
 } from "@/lib/tournaments/venues";
-import {
-  PLACEHOLDER_DATE,
-  PLACEHOLDER_DEADLINE,
-} from "@/lib/tournaments/publish-validation";
+import { optionalText } from "@/lib/text/optional-text";
 import { NextRequest, NextResponse } from "next/server";
 import { internalErrorResponse } from "@/lib/http/internal-error";
 import { withAuditContext } from "@/services/supabase/audit-context";
@@ -190,12 +187,9 @@ async function handlePost(
       ? body.description.trim()
       : null;
 
-  const venue_name =
-    typeof body.venue_name === "string" ? body.venue_name.trim() : "";
-  const venue_state =
-    typeof body.venue_state === "string" ? body.venue_state.trim() : "";
-  const venue_address =
-    typeof body.venue_address === "string" ? body.venue_address.trim() : "";
+  const venue_name = optionalText(body.venue_name);
+  const venue_state = optionalText(body.venue_state);
+  const venue_address = optionalText(body.venue_address);
 
   // Anything off the supported picklist — including a non-string, which a
   // hand-rolled client can send — falls back to the platform default rather
@@ -224,25 +218,16 @@ async function handlePost(
   // derived from where the venue is rather than sent by the client — the two
   // cannot then disagree. An unset state yields the platform default until the
   // organizer picks one.
-  const timezone = timeZoneForRegion(venue_country, venue_state);
+  const timezone = timeZoneForRegion(venue_country, venue_state ?? "");
 
-  const start_date =
-    typeof body.start_date === "string" && body.start_date
-      ? body.start_date
-      : PLACEHOLDER_DATE;
-  const end_date =
-    typeof body.end_date === "string" && body.end_date
-      ? body.end_date
-      : PLACEHOLDER_DATE;
-  const registration_deadline =
-    typeof body.registration_deadline === "string" && body.registration_deadline
-      ? body.registration_deadline
-      : PLACEHOLDER_DEADLINE;
+  const start_date = optionalText(body.start_date);
+  const end_date = optionalText(body.end_date);
+  const registration_deadline = optionalText(body.registration_deadline);
 
   const max_participants =
     typeof body.max_participants === "number" && body.max_participants >= 2
       ? body.max_participants
-      : 2;
+      : null;
 
   const is_fide_rated =
     typeof body.is_fide_rated === "boolean" ? body.is_fide_rated : false;

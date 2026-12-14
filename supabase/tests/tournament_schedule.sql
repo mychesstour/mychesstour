@@ -145,19 +145,23 @@ BEGIN
     IF SQLERRM <> 'SCHEDULE_LOCKED: started' THEN RAISE; END IF;
   END;
 
-  UPDATE tournaments
-    SET status = 'cancelled', slug = 't-' || gen_random_uuid(), published_at = now(),
-        registration_closed_at = registration_deadline
-    WHERE id = v_draft;
+  -- Cancelled inside a block that is undone after: nothing moves a tournament
+  -- back to draft (chk_commission_rate_fixed, #988).
   BEGIN
-    PERFORM replace_tournament_schedule(v_draft, '[]');
-    RAISE EXCEPTION 'S2 FAIL: a cancelled tournament''s schedule was written';
-  EXCEPTION WHEN SQLSTATE 'P0001' THEN
-    IF SQLERRM <> 'SCHEDULE_LOCKED: cancelled' THEN RAISE; END IF;
+    UPDATE tournaments
+      SET status = 'cancelled', slug = 't-' || gen_random_uuid(), published_at = now(),
+          registration_closed_at = registration_deadline
+      WHERE id = v_draft;
+    BEGIN
+      PERFORM replace_tournament_schedule(v_draft, '[]');
+      RAISE EXCEPTION 'S2 FAIL: a cancelled tournament''s schedule was written';
+    EXCEPTION WHEN SQLSTATE 'P0001' THEN
+      IF SQLERRM <> 'SCHEDULE_LOCKED: cancelled' THEN RAISE; END IF;
+    END;
+    RAISE EXCEPTION 'S2 UNDO';
+  EXCEPTION WHEN raise_exception THEN
+    IF SQLERRM <> 'S2 UNDO' THEN RAISE; END IF;
   END;
-  UPDATE tournaments
-    SET status = 'draft', slug = NULL, published_at = NULL, registration_closed_at = NULL
-    WHERE id = v_draft;
   RAISE NOTICE 'S2 PASS — items outside the dates, backwards, untitled, unreadable or too many are refused, as is a started or cancelled tournament';
 
   -- ===== S3: the payout anchor =============================================

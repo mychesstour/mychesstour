@@ -4,6 +4,7 @@ import { describePayoutFailure } from "./failure-reason";
 import { describeEarlyPayoutProblem } from "./recipient-problem";
 import { canResend } from "./resend";
 import { checkHolderName, type HolderNameCheck } from "./holder-name";
+import { hasDates } from "@/lib/tournaments/scheduled";
 
 export const DOCUMENT_URL_TTL_SECONDS = 300;
 
@@ -145,7 +146,7 @@ export async function loadPayoutReview(
 
   const tournament = p.tournament;
   const recipient = p.recipient;
-  if (!tournament || !recipient) {
+  if (!tournament || !recipient || !hasDates(tournament)) {
     return { data: null, error: "payout is missing its tournament or recipient" };
   }
 

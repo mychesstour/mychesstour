@@ -17,8 +17,8 @@ interface Props {
   orgId: string;
   tournamentId: string;
   status: string;
-  startDate: string;
-  endDate: string;
+  startDate: string | null;
+  endDate: string | null;
   /** The venue's timezone — the zone the tournament's dates are read in. */
   timeZone: string;
   registrationClosedAt: string | null;
@@ -332,17 +332,19 @@ function PublishedActions({
           </>
         )}
 
-        <RescheduleTournament
-          orgId={orgId}
-          tournamentId={tournamentId}
-          status={status}
-          startDate={startDate}
-          endDate={endDate}
-          timeZone={timeZone}
-          hasPaidRegistration={hasPaidRegistration}
-          cancellationPending={cancellationPending}
-          reschedule={reschedule}
-        />
+        {startDate && endDate && (
+          <RescheduleTournament
+            orgId={orgId}
+            tournamentId={tournamentId}
+            status={status}
+            startDate={startDate}
+            endDate={endDate}
+            timeZone={timeZone}
+            hasPaidRegistration={hasPaidRegistration}
+            cancellationPending={cancellationPending}
+            reschedule={reschedule}
+          />
+        )}
 
         {/* Cancel tournament */}
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">

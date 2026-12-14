@@ -146,6 +146,7 @@ const VALID_DRAFT_TOURNAMENT = {
   rounds: 7,
   pairing_system: "swiss",
   base_minutes: 10,
+  max_participants: 50,
   increment_seconds: 5,
   delay_seconds: 0,
   entry_fees: { standard: { amount_cents: 5000 }, additional: [] },
@@ -441,14 +442,13 @@ describe("POST /api/v1/organizations/[orgId]/tournaments/[id]/publish", () => {
       expect(res.status).toBe(200);
     });
 
-    it("returns 422 when start_date is the placeholder date", async () => {
+    it("returns 422 when the draft's dates are still unset", async () => {
       setUser();
       setTournamentFetchResult({
         ...VALID_DRAFT_TOURNAMENT,
-        start_date: "2099-12-31",
-        end_date: "2099-12-31",
-        // exact placeholder deadline value triggers validation error
-        registration_deadline: "2099-12-30T23:59:59Z",
+        start_date: null,
+        end_date: null,
+        registration_deadline: null,
       });
       const res = await POST(makeRequest(), {
         params: Promise.resolve({ orgId: ORG_ID, id: TOUR_ID }),

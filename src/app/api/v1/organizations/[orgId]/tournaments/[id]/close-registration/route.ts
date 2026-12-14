@@ -11,6 +11,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { internalErrorResponse } from "@/lib/http/internal-error";
 import { withAuditContext } from "@/services/supabase/audit-context";
 import { errorText, withRequestLocale } from "@/i18n/api-locale";
+import { hasDeadline } from "@/lib/tournaments/scheduled";
 
 // Manually closes registration for a published tournament before its deadline.
 // This is IRREVERSIBLE — there is no re-open action; once closed, the only way
@@ -45,7 +46,7 @@ async function handlePost(
     );
   }
 
-  if (tournament.status !== "published") {
+  if (tournament.status !== "published" || !hasDeadline(tournament)) {
     return NextResponse.json(
       {
         error: {

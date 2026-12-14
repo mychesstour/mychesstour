@@ -1,7 +1,5 @@
 import { describe, it, expect } from "vitest";
 import {
-  PLACEHOLDER_DATE,
-  PLACEHOLDER_DEADLINE,
   validatePublishable,
   type PublishableTournament,
 } from "../publish-validation";
@@ -21,6 +19,7 @@ const COMPLETE: PublishableTournament = {
   rounds: 7,
   pairing_system: "swiss",
   base_minutes: 15,
+  max_participants: 64,
   entry_fees: { standard: { amount_cents: 5000 } },
   prizes: null,
 };
@@ -64,21 +63,25 @@ describe("validatePublishable", () => {
     ).toEqual(["Venue address is required"]);
   });
 
-  it("treats placeholder dates as missing", () => {
+  it("refuses a draft's unset dates, venue and capacity", () => {
     expect(
       validatePublishable(
         {
           ...COMPLETE,
-          start_date: PLACEHOLDER_DATE,
-          end_date: PLACEHOLDER_DATE,
-          registration_deadline: PLACEHOLDER_DEADLINE,
+          venue_name: null,
+          start_date: null,
+          end_date: null,
+          registration_deadline: null,
+          max_participants: null,
         },
         opts,
       ),
     ).toEqual([
+      "Venue name is required",
       "Start date must be a future date",
       "End date is required",
       "Registration deadline must be a future date",
+      "Maximum participants must be at least 2",
     ]);
   });
 

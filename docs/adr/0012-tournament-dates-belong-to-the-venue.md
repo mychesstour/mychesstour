@@ -6,6 +6,9 @@
 - Update (2026-12-13): since #954 player nationality is also stored as an
   ISO 3166-1 alpha-2 code, like `venue_country`. The two are still separate
   questions; only the code format is shared.
+- Update (2026-12-14): since #988 the database checks the registration
+  deadline and publish time against midnight at the venue
+  (`start_date::timestamp AT TIME ZONE timezone`), not UTC midnight.
 
 ## Context
 

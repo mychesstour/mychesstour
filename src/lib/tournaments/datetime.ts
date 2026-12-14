@@ -213,11 +213,11 @@ export function formatInstantDate(
 export type TournamentDateState = "upcoming" | "ongoing" | "completed";
 
 export function getTournamentDateState(
-  startDate: string,
-  endDate: string,
+  startDate: string | null,
+  endDate: string | null,
   today: string,
 ): TournamentDateState {
-  if (startDate > today) return "upcoming";
+  if (!startDate || !endDate || startDate > today) return "upcoming";
   if (endDate >= today) return "ongoing";
   return "completed";
 }

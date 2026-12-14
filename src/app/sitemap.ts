@@ -19,7 +19,9 @@ const loadPublishedTournaments = unstable_cache(
     if (error) {
       throw new Error(`sitemap: tournaments query failed: ${error.message}`);
     }
-    return data ?? [];
+    return (data ?? []).flatMap(({ end_date, ...t }) =>
+      end_date ? [{ ...t, end_date }] : [],
+    );
   },
   ["sitemap-tournaments"],
   { revalidate: ONE_DAY_SECONDS, tags: [TOURNAMENTS_LIST_TAG] },
