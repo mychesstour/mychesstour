@@ -10,6 +10,7 @@ import {
   checkHolderName,
   type HolderNameCheck,
 } from "@/services/payouts/holder-name";
+import { ratingColumnsOf } from "@/lib/fide/rating";
 
 export const metadata: Metadata = {
   title: "Application Review",
@@ -144,8 +145,8 @@ export default async function AdminApplicationDetailPage({
        entity_type, registration_number,
        approval_status, rejection_reason, created_at, reviewed_at,
        applicant:users!created_by(
-         id, first_name, last_name, email, created_at,
-         player_profiles!user_id(fide_id, fide_standard_rating, fide_rapid_rating, title, fide_name_verified, fide_verified_name)
+         id, email, created_at,
+         player_profiles!user_id(first_name, last_name, fide_id, fide_name_verified, fide_verified_name, fide:current_fide_rating(standard_rating, rapid_rating, blitz_rating, title))
        )`,
     )
     .eq("id", id)
@@ -242,6 +243,25 @@ export default async function AdminApplicationDetailPage({
     }),
   );
 
+  const applicantProfile = data.applicant?.player_profiles ?? null;
+  const applicant: Applicant | null = data.applicant
+    ? {
+        id: data.applicant.id,
+        email: data.applicant.email,
+        created_at: data.applicant.created_at,
+        first_name: applicantProfile?.first_name ?? "",
+        last_name: applicantProfile?.last_name ?? "",
+        player_profiles: applicantProfile
+          ? {
+              fide_id: applicantProfile.fide_id,
+              fide_name_verified: applicantProfile.fide_name_verified,
+              fide_verified_name: applicantProfile.fide_verified_name,
+              ...ratingColumnsOf(applicantProfile),
+            }
+          : null,
+      }
+    : null;
+
   return (
     <div className="bg-bg-base min-h-screen">
       <NavBar />
@@ -249,6 +269,7 @@ export default async function AdminApplicationDetailPage({
         application={
           {
             ...data,
+            applicant,
             registered_name: registeredName,
             bank_account: bankAccount,
             documents,

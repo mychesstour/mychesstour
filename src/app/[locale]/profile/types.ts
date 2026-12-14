@@ -81,9 +81,7 @@ export type UpdateProfilePayload = {
   gender?: Gender | null;
   nationality?: string | null;
   fide_id?: number | null;
-  title?: ChessTitle | null;
   mcf_id?: number | null;
-  national_rating?: number | null;
 };
 
 // Write shape for the banking sub-route. Unlike the read shape, this carries the

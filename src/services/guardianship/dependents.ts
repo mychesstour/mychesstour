@@ -11,6 +11,7 @@ import type {
   GuardianshipRelationship,
 } from "@/lib/guardianship/dependent-options";
 import { errorText } from "@/i18n/api-locale";
+import { ratingColumnsOf, type RatedProfile } from "@/lib/fide/rating";
 
 const MAX_ACTIVE_DEPENDENTS = 10;
 
@@ -52,24 +53,27 @@ interface DependentRow {
   terms_accepted_at: string;
   created_at: string;
   dependent:
-    | (DependentProfile & {
-        id: string;
-        first_name: string;
-        last_name: string;
-        user_id: string | null;
-        contact_email: string | null;
-      })
+    | (Omit<DependentProfile, "title" | "national_rating"> &
+        RatedProfile & {
+          id: string;
+          first_name: string;
+          last_name: string;
+          user_id: string | null;
+          contact_email: string | null;
+        })
     | null;
 }
 
 const DEPENDENT_SELECT = `id, relationship, basis, authorisation_method,
   terms_version, terms_accepted_at, created_at,
   dependent:player_profiles!dependent_player_id(id, first_name, last_name, user_id, contact_email,
-    date_of_birth, gender, nationality, fide_id, mcf_id, title, national_rating, oku_status, oku_rejection_reason)`;
+    date_of_birth, gender, nationality, fide_id, mcf_id, oku_status, oku_rejection_reason,
+    fide_name_verified, fide:current_fide_rating(standard_rating, rapid_rating, blitz_rating, title), mcf:current_mcf_rating(rating))`;
 
 function toDependentView(row: DependentRow): DependentView | null {
   if (!row.dependent) return null;
   const profile = row.dependent;
+  const ratings = ratingColumnsOf(profile);
   return {
     id: row.dependent.id,
     guardianship_id: row.id,
@@ -88,8 +92,8 @@ function toDependentView(row: DependentRow): DependentView | null {
     nationality: profile.nationality ?? null,
     fide_id: profile.fide_id ?? null,
     mcf_id: profile.mcf_id ?? null,
-    title: profile.title ?? null,
-    national_rating: profile.national_rating ?? null,
+    title: ratings.title,
+    national_rating: ratings.national_rating,
     oku_status: profile.oku_status ?? "none",
     oku_rejection_reason: profile.oku_rejection_reason ?? null,
   };

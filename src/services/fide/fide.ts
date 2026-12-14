@@ -1,6 +1,9 @@
 import { supabaseAdmin } from "@/services/supabase/admin";
 import type { ChessTitle } from "@/app/[locale]/profile/types";
-import type { FideRatingColumns } from "@/lib/fide/rating";
+import {
+  startOfMonth,
+  toCalendarDateInTimeZone,
+} from "@/lib/tournaments/datetime";
 
 const LICHESS_FIDE_PLAYER_URL = "https://lichess.org/api/fide/player";
 const LOOKUP_TIMEOUT_MS = 8000;
@@ -141,10 +144,18 @@ export async function syncFidePlayer(
 
   if (!player) return "not_found";
 
-  const update = buildFideProfileUpdate(player, firstName, lastName, syncedAt);
+  const ratingError = await saveFideRatings(fideId, syncedAt, player);
+  if (ratingError) {
+    console.error(
+      `FIDE rating write failed for player ${playerId} (fide_id ${fideId}):`,
+      ratingError.message,
+    );
+    return "failed";
+  }
+
   const { error } = await supabaseAdmin
     .from("player_profiles")
-    .update(update)
+    .update(fideNameCheck(player, firstName, lastName, syncedAt))
     .eq("id", playerId);
 
   if (error) {
@@ -157,31 +168,34 @@ export async function syncFidePlayer(
   return "updated";
 }
 
-export function buildFideProfileUpdate(
+export async function saveFideRatings(
+  fideId: number,
+  syncedAt: string,
+  player: FidePlayer,
+): Promise<{ message: string } | null> {
+  const { error } = await supabaseAdmin.from("fide_ratings").upsert(
+    {
+      fide_id: fideId,
+      month: startOfMonth(toCalendarDateInTimeZone(syncedAt)),
+      standard_rating: player.standard,
+      rapid_rating: player.rapid,
+      blitz_rating: player.blitz,
+      title: player.title,
+    },
+    { onConflict: "fide_id,month" },
+  );
+  return error;
+}
+
+export function fideNameCheck(
   player: FidePlayer,
   firstName: string,
   lastName: string,
   syncedAt: string,
-): FideRatingColumns & {
-  fide_rating_synced_at: string;
-  fide_name_verified: boolean;
-  fide_verified_name: string;
-  title?: ChessTitle;
-} {
-  const nameMatches = matchesFideName(firstName, lastName, player.name);
-  const update: FideRatingColumns & {
-    fide_rating_synced_at: string;
-    fide_name_verified: boolean;
-    fide_verified_name: string;
-    title?: ChessTitle;
-  } = {
-    fide_standard_rating: nameMatches ? (player.standard ?? null) : null,
-    fide_rapid_rating: nameMatches ? (player.rapid ?? null) : null,
-    fide_blitz_rating: nameMatches ? (player.blitz ?? null) : null,
+) {
+  return {
     fide_rating_synced_at: syncedAt,
-    fide_name_verified: nameMatches,
+    fide_name_verified: matchesFideName(firstName, lastName, player.name),
     fide_verified_name: player.name,
   };
-  if (nameMatches && player.title) update.title = player.title;
-  return update;
 }

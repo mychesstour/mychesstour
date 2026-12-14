@@ -77,7 +77,7 @@ The verify step is gated by the `SIGNUP_STEP_COOKIE`. Details in [authentication
 
 | Method | Path | Who | What |
 | -- | -- | -- | -- |
-| GET, PATCH | `/profile` | Signed in | Read or update the player profile. DOB, gender, nationality, `fide_id` and `mcf_id` are set-once. Nationality is an ISO 3166-1 alpha-2 code from the country list (#954); a name or alpha-3 code is a `VALIDATION_ERROR`. A new `fide_id` is checked against FIDE and backfills ratings and title. |
+| GET, PATCH | `/profile` | Signed in | Read or update the player profile. DOB, gender, nationality, `fide_id` and `mcf_id` are set-once. Nationality is an ISO 3166-1 alpha-2 code from the country list (#954); a name or alpha-3 code is a `VALIDATION_ERROR`. A new `fide_id` is checked against FIDE and stores this month's ratings and title in `fide_ratings` (#1005). |
 | PATCH | `/profile/banking` | Signed in | Save or remove the player's bank account (prize payouts). Needs a current financial-data consent (`409 CONSENT_REQUIRED`). The full number is never returned. |
 | POST | `/profile/consents` | Signed in | Record a grant of health or financial data consent (#451). Called before the OKU upload or a bank save. |
 | POST, DELETE | `/profile/oku` | Signed in | Submit the uploaded OKU card for review (`oku_status = 'pending'`), or withdraw it, which deletes the files. |
@@ -185,7 +185,7 @@ Admin **pages** with no route of their own read through the server (e.g. `/admin
 | POST | `/webhooks/github` | HMAC-SHA256 `X-Hub-Signature-256` (`GITHUB_WEBHOOK_SECRET`) | GitHub release events: invalidate the cached changelog (#640). |
 | POST | `/cron/refunds` | `CRON_SECRET` | Fire queued cancellation refunds. Every 5 minutes (`.github/workflows/cancellation-refunds.yml`). |
 | POST | `/cron/payouts` | `CRON_SECRET` | Bank registrations, payout and prize sweeps. Daily at 01:00 UTC (`organizer-payouts.yml`). |
-| POST | `/cron/fide-ratings` | `CRON_SECRET` | Refresh every player's FIDE ratings. Monthly (`fide-ratings.yml`). |
+| POST | `/cron/fide-ratings` | `CRON_SECRET` | Store every player's FIDE ratings for the month in `fide_ratings`, and re-check the name. Monthly (`fide-ratings.yml`). |
 | POST | `/cron/audit-logs` | `CRON_SECRET` | Prune audit rows past retention; a dry run unless `AUDIT_LOG_PRUNE=delete`. Daily at 02:30 UTC (`audit-log-retention.yml`). |
 | POST | `/cron/organization-documents` | `CRON_SECRET` | Remove business verification documents (files, then rows) a year after the organiser partnership ended. Daily at 03:30 UTC (`organization-document-retention.yml`, [organization-offboarding.md](./organization-offboarding.md)). |
 

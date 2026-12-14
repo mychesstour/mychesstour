@@ -1,6 +1,10 @@
 import { supabaseAdmin } from "@/services/supabase/admin";
 import { runWithAuditContext } from "@/services/supabase/audit-context";
-import { fideRatingOf, type FideRatings } from "@/lib/fide/rating";
+import {
+  fideRatingOf,
+  ratingColumnsOf,
+  type FideRatings,
+} from "@/lib/fide/rating";
 
 export interface RosterEntry {
   index: number;
@@ -63,7 +67,7 @@ export async function loadRoster(
   const { data: regs, error: regErr } = await supabaseAdmin
     .from("registrations")
     .select(
-      "id, player_id, fee_tier, status, registered_at, player:player_profiles!player_id(first_name, last_name, title, gender, date_of_birth, nationality, oku_status, fide_id, fide_standard_rating, fide_rapid_rating, fide_blitz_rating, mcf_id, national_rating)",
+      "id, player_id, fee_tier, status, registered_at, player:player_profiles!player_id(first_name, last_name, gender, date_of_birth, nationality, oku_status, fide_id, mcf_id, fide_name_verified, fide:current_fide_rating(standard_rating, rapid_rating, blitz_rating, title), mcf:current_mcf_rating(rating))",
     )
     .eq("tournament_id", tournamentId)
     .in("status", [...ROSTER_STATUSES])
@@ -75,21 +79,22 @@ export async function loadRoster(
 
   const entries = (regs ?? []).map((reg, idx): RosterEntry => {
     const p = reg.player;
+    const ratings = ratingColumnsOf(p);
     return {
       index: idx + 1,
       registration_id: reg.id,
       player_id: reg.player_id,
       first_name: p?.first_name ?? null,
       last_name: p?.last_name ?? null,
-      title: p?.title ?? null,
+      title: ratings.title,
       gender: p?.gender ?? null,
       date_of_birth: p?.date_of_birth ?? null,
       nationality: p?.nationality ?? null,
       is_oku: p?.oku_status === "verified",
       fide_id: p?.fide_id ?? null,
-      fide_rating: pickFideRating(fideRatingOf(p), formatType),
+      fide_rating: pickFideRating(fideRatingOf(ratings), formatType),
       mcf_id: p?.mcf_id ?? null,
-      national_rating: p?.national_rating ?? null,
+      national_rating: ratings.national_rating,
       fee_tier: reg.fee_tier,
       status: reg.status,
       registered_at: reg.registered_at,

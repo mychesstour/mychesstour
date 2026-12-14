@@ -4,9 +4,10 @@ import type {
   UpdateProfilePayload,
 } from "@/app/[locale]/profile/types";
 import {
-  buildFideProfileUpdate,
   fetchFidePlayer,
+  fideNameCheck,
   matchesFideName,
+  saveFideRatings,
   type FidePlayer,
 } from "@/services/fide/fide";
 import { enforceRateLimit } from "@/services/rate-limit/limiter";
@@ -21,7 +22,7 @@ const VALID_GENDERS = new Set<string>(["male", "female"]);
 const MAX_DB_INTEGER = 2147483647;
 
 export const PROFILE_FIELDS_SELECT =
-  "date_of_birth, gender, nationality, fide_id, mcf_id, title, national_rating";
+  "date_of_birth, gender, nationality, fide_id, mcf_id";
 
 export interface ExistingProfileFields {
   date_of_birth: string | null;
@@ -29,8 +30,6 @@ export interface ExistingProfileFields {
   nationality: string | null;
   fide_id: number | null;
   mcf_id: number | null;
-  title: string | null;
-  national_rating: number | null;
 }
 
 export interface ProfileFieldsResult {
@@ -114,18 +113,15 @@ export function validateProfileFields(
     }
   }
 
-  if ("title" in body && body.title !== (existing?.title ?? null)) {
-    errors.push("title cannot be edited; contact support to change");
+  if ("title" in body) {
+    errors.push("title is read from FIDE and cannot be edited");
   }
 
   readPositiveInteger(body, "fide_id", existing?.fide_id, update, errors);
   readPositiveInteger(body, "mcf_id", existing?.mcf_id, update, errors);
 
-  if (
-    "national_rating" in body &&
-    body.national_rating !== (existing?.national_rating ?? null)
-  ) {
-    errors.push("national_rating cannot be edited; contact support to change");
+  if ("national_rating" in body) {
+    errors.push("national_rating is read from MCF and cannot be edited");
   }
 
   if ("date_of_birth" in body) {
@@ -169,7 +165,7 @@ export function validateProfileFields(
 }
 
 export type FideFieldsResult =
-  | { ok: true; fields: Partial<ReturnType<typeof buildFideProfileUpdate>> }
+  | { ok: true; fields: ReturnType<typeof fideNameCheck> }
   | { ok: false; response: NextResponse };
 
 export async function resolveNewFideId(
@@ -242,14 +238,21 @@ export async function resolveNewFideId(
     };
   }
 
+  const syncedAt = new Date().toISOString();
+  const ratingError = await saveFideRatings(fideId, syncedAt, player);
+  if (ratingError) {
+    return {
+      ok: false,
+      response: internalErrorResponse(
+        `FIDE rating write failed for user ${callerId} (fide_id ${fideId})`,
+        ratingError,
+      ),
+    };
+  }
+
   return {
     ok: true,
-    fields: buildFideProfileUpdate(
-      player,
-      firstName,
-      lastName,
-      new Date().toISOString(),
-    ),
+    fields: fideNameCheck(player, firstName, lastName, syncedAt),
   };
 }
 

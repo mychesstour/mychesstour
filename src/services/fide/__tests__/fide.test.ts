@@ -1,9 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { mockEq, mockUpdate, mockFrom } = vi.hoisted(() => {
+const { mockEq, mockUpdate, mockUpsert, mockFrom } = vi.hoisted(() => {
   const mockEq = vi.fn();
   const mockUpdate = vi.fn();
-  return { mockEq, mockUpdate, mockFrom: vi.fn(() => ({ update: mockUpdate })) };
+  const mockUpsert = vi.fn();
+  return {
+    mockEq,
+    mockUpdate,
+    mockUpsert,
+    mockFrom: vi.fn(() => ({ update: mockUpdate, upsert: mockUpsert })),
+  };
 });
 
 vi.mock("@/services/supabase/admin", () => ({
@@ -205,56 +211,64 @@ describe("syncFidePlayer", () => {
     vi.clearAllMocks();
     mockUpdate.mockReturnValue({ eq: mockEq });
     mockEq.mockResolvedValue({ error: null });
+    mockUpsert.mockResolvedValue({ error: null });
   });
   afterEach(() => vi.unstubAllGlobals());
 
-  it("writes ratings, title and a positive name match", async () => {
+  it("stores the month's ratings and title, and a positive name match", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(okResponse(TITLED)));
     const result = await syncFidePlayer(
-      "user-1",
+      "player-1",
       1503014,
       "Magnus",
       "Carlsen",
-      "2026-07-02T00:00:00.000Z",
+      "2026-07-31T17:00:00.000Z",
     );
     expect(result).toBe("updated");
+    expect(mockFrom).toHaveBeenCalledWith("fide_ratings");
+    expect(mockUpsert).toHaveBeenCalledWith(
+      {
+        fide_id: 1503014,
+        month: "2026-08-01",
+        standard_rating: 2823,
+        rapid_rating: 2801,
+        blitz_rating: 2860,
+        title: "GM",
+      },
+      { onConflict: "fide_id,month" },
+    );
     expect(mockFrom).toHaveBeenCalledWith("player_profiles");
-    const payload = mockUpdate.mock.calls[0][0];
-    expect(payload).toMatchObject({
-      fide_standard_rating: 2823,
-      fide_rapid_rating: 2801,
-      fide_blitz_rating: 2860,
+    expect(mockUpdate).toHaveBeenCalledWith({
+      fide_rating_synced_at: "2026-07-31T17:00:00.000Z",
+      fide_name_verified: true,
+      fide_verified_name: "Carlsen, Magnus",
     });
-    expect(payload.title).toBe("GM");
-    expect(payload.fide_name_verified).toBe(true);
-    expect(payload.fide_verified_name).toBe("Carlsen, Magnus");
-    expect(payload.fide_rating_synced_at).toBe("2026-07-02T00:00:00.000Z");
-    expect(mockEq).toHaveBeenCalledWith("id", "user-1");
+    expect(mockEq).toHaveBeenCalledWith("id", "player-1");
   });
 
-  it("flags a name mismatch and drops the ratings and title", async () => {
+  it("stores the ratings even when the name doesn't match, and flags it", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(okResponse(TITLED)));
     const result = await syncFidePlayer(
-      "user-2",
+      "player-2",
       1503014,
       "Someone",
       "Else",
       "2026-07-02T00:00:00.000Z",
     );
     expect(result).toBe("updated");
-    const payload = mockUpdate.mock.calls[0][0];
-    expect(payload.fide_name_verified).toBe(false);
-    expect(payload.fide_verified_name).toBe("Carlsen, Magnus");
-    expect(payload).toMatchObject({
-      fide_standard_rating: null,
-      fide_rapid_rating: null,
-      fide_blitz_rating: null,
+    expect(mockUpsert.mock.calls[0][0]).toMatchObject({
+      month: "2026-07-01",
+      standard_rating: 2823,
+      title: "GM",
     });
-    expect("title" in payload).toBe(false);
-    expect(payload.fide_rating_synced_at).toBe("2026-07-02T00:00:00.000Z");
+    expect(mockUpdate).toHaveBeenCalledWith({
+      fide_rating_synced_at: "2026-07-02T00:00:00.000Z",
+      fide_name_verified: false,
+      fide_verified_name: "Carlsen, Magnus",
+    });
   });
 
-  it("omits title when FIDE reports none", async () => {
+  it("stores no title when FIDE reports none", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(okResponse(UNTITLED)));
     await syncFidePlayer(
       "u",
@@ -263,7 +277,7 @@ describe("syncFidePlayer", () => {
       "Magnusdottir",
       "2026-07-02T00:00:00.000Z",
     );
-    expect("title" in mockUpdate.mock.calls[0][0]).toBe(false);
+    expect(mockUpsert.mock.calls[0][0].title).toBeNull();
   });
 
   it("returns 'not_found' and writes nothing for an unknown ID", async () => {
@@ -279,6 +293,7 @@ describe("syncFidePlayer", () => {
       "2026-07-02T00:00:00.000Z",
     );
     expect(result).toBe("not_found");
+    expect(mockUpsert).not.toHaveBeenCalled();
     expect(mockUpdate).not.toHaveBeenCalled();
   });
 
@@ -292,10 +307,25 @@ describe("syncFidePlayer", () => {
       "2026-07-02T00:00:00.000Z",
     );
     expect(result).toBe("failed");
+    expect(mockUpsert).not.toHaveBeenCalled();
     expect(mockUpdate).not.toHaveBeenCalled();
   });
 
-  it("returns 'failed' when the DB write errors", async () => {
+  it("returns 'failed' without touching the profile when the rating write errors", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(okResponse(TITLED)));
+    mockUpsert.mockResolvedValue({ error: { message: "db down" } });
+    const result = await syncFidePlayer(
+      "u",
+      1503014,
+      "Magnus",
+      "Carlsen",
+      "2026-07-02T00:00:00.000Z",
+    );
+    expect(result).toBe("failed");
+    expect(mockUpdate).not.toHaveBeenCalled();
+  });
+
+  it("returns 'failed' when the profile write errors", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(okResponse(TITLED)));
     mockEq.mockResolvedValue({ error: { message: "db down" } });
     const result = await syncFidePlayer(

@@ -19,7 +19,7 @@ import {
   isUnderAdultAge,
 } from "@/lib/auth/adult-age";
 import { errorText, withRequestLocale } from "@/i18n/api-locale";
-import { fideRatingOf } from "@/lib/fide/rating";
+import { fideRatingOf, ratingColumnsOf } from "@/lib/fide/rating";
 import {
   AVATAR_BUCKET,
   avatarUrl,
@@ -49,7 +49,7 @@ async function handleGet(): Promise<NextResponse> {
       supabaseAdmin
         .from("player_profiles")
         .select(
-          "id, first_name, last_name, date_of_birth, gender, nationality, oku_status, oku_rejection_reason, fide_id, fide_standard_rating, fide_rapid_rating, fide_blitz_rating, fide_rating_synced_at, fide_name_verified, fide_verified_name, title, mcf_id, national_rating",
+          "id, first_name, last_name, date_of_birth, gender, nationality, oku_status, oku_rejection_reason, fide_id, fide_rating_synced_at, fide_verified_name, mcf_id, fide_name_verified, fide:current_fide_rating(standard_rating, rapid_rating, blitz_rating, title), mcf:current_mcf_rating(rating)",
         )
         .eq("user_id", claims.id)
         .maybeSingle(),
@@ -71,6 +71,7 @@ async function handleGet(): Promise<NextResponse> {
     );
   }
 
+  const ratings = ratingColumnsOf(profileData);
   return NextResponse.json({
     data: {
       id: userData.id,
@@ -85,13 +86,13 @@ async function handleGet(): Promise<NextResponse> {
       oku_status: profileData?.oku_status ?? "none",
       oku_rejection_reason: profileData?.oku_rejection_reason ?? null,
       fide_id: profileData?.fide_id ?? null,
-      fide_rating: fideRatingOf(profileData),
+      fide_rating: fideRatingOf(ratings),
       fide_rating_synced_at: profileData?.fide_rating_synced_at ?? null,
       fide_name_verified: profileData?.fide_name_verified ?? null,
       fide_verified_name: profileData?.fide_verified_name ?? null,
-      title: profileData?.title ?? null,
+      title: ratings.title,
       mcf_id: profileData?.mcf_id ?? null,
-      national_rating: profileData?.national_rating ?? null,
+      national_rating: ratings.national_rating,
       bank_name: bankData?.bank_name ?? null,
       bank_code: bankData?.bank_code ?? null,
       bank_account_holder: bankData?.account_holder ?? null,
