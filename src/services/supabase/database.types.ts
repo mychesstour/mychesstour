@@ -1167,10 +1167,10 @@ isOneToOne: false
                   }
                   ComputedFields: never
                   Insert: {
-                    "avatar_path"?: string | null,"created_at"?: string,"deleted_at"?: string | null,"email": string,"email_canonical"?: string | null,"id": string,"locale"?: Database["public"]['Enums']["app_locale"],"terms_accepted_at"?: string | null,"terms_version"?: string | null,"updated_at"?: string,"verified_at"?: string | null
+                    "avatar_path"?: string | null,"created_at"?: string,"deleted_at"?: string | null,"email": string,"email_canonical"?: never,"id": string,"locale"?: Database["public"]['Enums']["app_locale"],"terms_accepted_at"?: string | null,"terms_version"?: string | null,"updated_at"?: string,"verified_at"?: string | null
                   }
                   Update: {
-                    "avatar_path"?: string | null,"created_at"?: string,"deleted_at"?: string | null,"email"?: string,"email_canonical"?: string | null,"id"?: string,"locale"?: Database["public"]['Enums']["app_locale"],"terms_accepted_at"?: string | null,"terms_version"?: string | null,"updated_at"?: string,"verified_at"?: string | null
+                    "avatar_path"?: string | null,"created_at"?: string,"deleted_at"?: string | null,"email"?: string,"email_canonical"?: never,"id"?: string,"locale"?: Database["public"]['Enums']["app_locale"],"terms_accepted_at"?: string | null,"terms_version"?: string | null,"updated_at"?: string,"verified_at"?: string | null
                   }
                   Relationships: [
                     

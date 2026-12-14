@@ -259,10 +259,10 @@ BEGIN
   IF (SELECT email FROM users WHERE id = v_user) <> 'sc-owner@test.local' THEN
     RAISE EXCEPTION 'C7 FAIL: an email was stored with capitals';
   END IF;
-  ALTER TABLE users DISABLE TRIGGER set_email_canonical;
+  ALTER TABLE users DISABLE TRIGGER lower_email;
   PERFORM pg_temp.expect_check('C7 email with capitals', 'chk_users_email_lower',
-    format('UPDATE users SET email = ''SC-Owner@test.local'', email_canonical = ''sc-owner@test.local'' WHERE id = %L', v_user));
-  ALTER TABLE users ENABLE TRIGGER set_email_canonical;
+    format('UPDATE users SET email = ''SC-Owner@test.local'' WHERE id = %L', v_user));
+  ALTER TABLE users ENABLE TRIGGER lower_email;
   PERFORM pg_temp.expect_check('C7 OKU document in another folder', 'chk_oku_document_path_own_folder',
     format('UPDATE player_profiles SET oku_status = ''pending'', oku_document_path = ''users/%s/oku/a.pdf'' WHERE user_id = %L', v_user, v_player));
   PERFORM pg_temp.expect_check('C7 OKU reviewer without time', 'chk_oku_reviewed_by',

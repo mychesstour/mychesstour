@@ -9,6 +9,10 @@
   holds except for case: `set_users_email_canonical` lower-cases `email`
   before deriving the canonical form, and `chk_users_email_lower` backs it.
   `+tags` and dots are still kept as entered.
+- Update (2026-12-14): since #1001 `email_canonical` is a stored generated
+  column, `GENERATED ALWAYS AS (canonical_email(email))`, and refuses direct
+  writes. `chk_users_email_canonical` and `set_users_email_canonical` are gone;
+  the `lower_email` trigger (`lower_users_email`) only lower-cases `email`.
 
 ## Context
 

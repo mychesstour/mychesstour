@@ -4,15 +4,16 @@
 -- Covers:
 --   E1  canonical_email(): case and whitespace, +tags on any domain, Gmail dots
 --       and googlemail.com, and what it leaves alone
---   E2  a new account stores the canonical address
+--   E2  a new account stores the canonical address, generated from email
+--       (#1001): First.Last+tag@gmail.com is stored as firstlast@gmail.com
 --   E3  moving an account onto a +tag or dotted Gmail variant of an active
 --       account is refused by the unique index
 --   E4  signing up through auth.users with a variant fails in handle_new_user,
 --       and leaves no auth row
 --   E5  a soft-deleted account's mailbox can be used again
---   E6  an account with an email always has a canonical address (#992);
---       changing its email recomputes it, so it can't move onto a taken
---       mailbox; the email is stored lower-cased
+--   E6  email_canonical is a generated column that refuses writes (#1001);
+--       changing the email recomputes it, so an account can't move onto a
+--       taken mailbox; the email is stored lower-cased
 --   E7  email_registered() answers for variants, ignores deleted accounts, and
 --       is executable by service_role only
 --
@@ -67,6 +68,16 @@ BEGIN
   IF v_canon IS DISTINCT FROM 'mailboxone@gmail.com' THEN
     RAISE EXCEPTION 'E2 FAILED: expected mailboxone@gmail.com, got %', v_canon;
   END IF;
+  v_b := test.account('First.Last+tag@gmail.com', 'First', 'Last');
+  SELECT email_canonical INTO v_canon FROM users WHERE id = v_b;
+  IF v_canon IS DISTINCT FROM 'firstlast@gmail.com' THEN
+    RAISE EXCEPTION 'E2 FAILED: expected firstlast@gmail.com, got %', v_canon;
+  END IF;
+  IF (SELECT attgenerated FROM pg_attribute
+       WHERE attrelid = 'users'::regclass AND attname = 'email_canonical') <> 's' THEN
+    RAISE EXCEPTION 'E2 FAILED: users.email_canonical is not a stored generated column';
+  END IF;
+  DELETE FROM auth.users WHERE id = v_b;
 
   -- ---- E3 ------------------------------------------------------------------
   v_b := test.account('someone.else@club.my', 'Some', 'One');
@@ -118,12 +129,12 @@ BEGIN
 
   v_raised := false;
   BEGIN
-    UPDATE users SET email_canonical = NULL WHERE id = v_a;
-  EXCEPTION WHEN check_violation THEN
-    v_raised := SQLERRM LIKE '%chk_users_email_canonical%';
+    UPDATE users SET email_canonical = 'someone.else@club.my' WHERE id = v_a;
+  EXCEPTION WHEN generated_always THEN
+    v_raised := true;
   END;
   IF NOT v_raised THEN
-    RAISE EXCEPTION 'E6 FAILED: an account with an email was left without a canonical address';
+    RAISE EXCEPTION 'E6 FAILED: email_canonical accepted a direct write';
   END IF;
 
   v_raised := false;
