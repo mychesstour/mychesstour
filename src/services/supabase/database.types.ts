@@ -641,7 +641,7 @@ isOneToOne: false
                   }
                   ComputedFields: never
                   Insert: {
-                    "contact_email"?: string | null,"created_at"?: string,"date_of_birth"?: string | null,"fide_blitz_rating"?: number | null,"fide_id"?: number | null,"fide_name_verified"?: boolean | null,"fide_rapid_rating"?: number | null,"fide_rating_synced_at"?: string | null,"fide_standard_rating"?: number | null,"fide_verified_name"?: string | null,"first_name": string,"gender"?: Database["public"]['Enums']["gender"] | null,"id"?: string,"last_name": string,"mcf_id"?: number | null,"national_rating"?: number | null,"nationality"?: string | null,"oku_document_path"?: string | null,"oku_rejection_reason"?: string | null,"oku_reviewed_at"?: string | null,"oku_reviewed_by"?: string | null,"oku_status"?: Database["public"]['Enums']["oku_status"],"title"?: Database["public"]['Enums']["chess_title"] | null,"updated_at"?: string,"user_id": string | null
+                    "contact_email"?: string | null,"created_at"?: string,"date_of_birth"?: string | null,"fide_blitz_rating"?: number | null,"fide_id"?: number | null,"fide_name_verified"?: boolean | null,"fide_rapid_rating"?: number | null,"fide_rating_synced_at"?: string | null,"fide_standard_rating"?: number | null,"fide_verified_name"?: string | null,"first_name": string,"gender"?: Database["public"]['Enums']["gender"] | null,"id"?: string,"last_name": string,"mcf_id"?: number | null,"national_rating"?: number | null,"nationality"?: string | null,"oku_document_path"?: string | null,"oku_rejection_reason"?: string | null,"oku_reviewed_at"?: string | null,"oku_reviewed_by"?: string | null,"oku_status"?: Database["public"]['Enums']["oku_status"],"title"?: Database["public"]['Enums']["chess_title"] | null,"updated_at"?: string,"user_id"?: string | null
                   }
                   Update: {
                     "contact_email"?: string | null,"created_at"?: string,"date_of_birth"?: string | null,"fide_blitz_rating"?: number | null,"fide_id"?: number | null,"fide_name_verified"?: boolean | null,"fide_rapid_rating"?: number | null,"fide_rating_synced_at"?: string | null,"fide_standard_rating"?: number | null,"fide_verified_name"?: string | null,"first_name"?: string,"gender"?: Database["public"]['Enums']["gender"] | null,"id"?: string,"last_name"?: string,"mcf_id"?: number | null,"national_rating"?: number | null,"nationality"?: string | null,"oku_document_path"?: string | null,"oku_rejection_reason"?: string | null,"oku_reviewed_at"?: string | null,"oku_reviewed_by"?: string | null,"oku_status"?: Database["public"]['Enums']["oku_status"],"title"?: Database["public"]['Enums']["chess_title"] | null,"updated_at"?: string,"user_id"?: string | null
@@ -704,6 +704,12 @@ isOneToOne: false
       referencedRelation: "payments"
       referencedColumns: ["id"]
     },{
+      foreignKeyName: "prize_awards_player_id_fkey"
+      columns: ["player_id"]
+isOneToOne: false
+      referencedRelation: "player_profiles"
+      referencedColumns: ["id"]
+    },{
       foreignKeyName: "prize_awards_reviewed_by_fkey"
       columns: ["reviewed_by"]
 isOneToOne: false
@@ -714,12 +720,6 @@ isOneToOne: false
       columns: ["tournament_id"]
 isOneToOne: false
       referencedRelation: "tournaments"
-      referencedColumns: ["id"]
-    },{
-      foreignKeyName: "prize_awards_player_id_fkey"
-      columns: ["player_id"]
-isOneToOne: false
-      referencedRelation: "player_profiles"
       referencedColumns: ["id"]
     },{
       foreignKeyName: "prize_awards_withdrawn_by_fkey"
@@ -870,16 +870,16 @@ isOneToOne: false
       referencedRelation: "payments"
       referencedColumns: ["id"]
     },{
-      foreignKeyName: "registrations_tournament_id_fkey"
-      columns: ["tournament_id"]
-isOneToOne: false
-      referencedRelation: "tournaments"
-      referencedColumns: ["id"]
-    },{
       foreignKeyName: "registrations_player_id_fkey"
       columns: ["player_id"]
 isOneToOne: false
       referencedRelation: "player_profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "registrations_tournament_id_fkey"
+      columns: ["tournament_id"]
+isOneToOne: false
+      referencedRelation: "tournaments"
       referencedColumns: ["id"]
     }
                   ]
@@ -1090,16 +1090,16 @@ isOneToOne: false
       referencedRelation: "users"
       referencedColumns: ["id"]
     },{
-      foreignKeyName: "tournament_winners_tournament_id_fkey"
-      columns: ["tournament_id"]
-isOneToOne: false
-      referencedRelation: "tournaments"
-      referencedColumns: ["id"]
-    },{
       foreignKeyName: "tournament_winners_player_id_fkey"
       columns: ["player_id"]
 isOneToOne: false
       referencedRelation: "player_profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "tournament_winners_tournament_id_fkey"
+      columns: ["tournament_id"]
+isOneToOne: false
+      referencedRelation: "tournaments"
       referencedColumns: ["id"]
     }
                   ]
@@ -1167,7 +1167,7 @@ isOneToOne: false
                   }
                   ComputedFields: never
                   Insert: {
-                    "avatar_path"?: string | null,"created_at"?: string,"deleted_at"?: string | null,"email"?: string,"email_canonical"?: string | null,"id"?: string,"locale"?: Database["public"]['Enums']["app_locale"],"terms_accepted_at"?: string | null,"terms_version"?: string | null,"updated_at"?: string,"verified_at"?: string | null
+                    "avatar_path"?: string | null,"created_at"?: string,"deleted_at"?: string | null,"email": string,"email_canonical"?: string | null,"id": string,"locale"?: Database["public"]['Enums']["app_locale"],"terms_accepted_at"?: string | null,"terms_version"?: string | null,"updated_at"?: string,"verified_at"?: string | null
                   }
                   Update: {
                     "avatar_path"?: string | null,"created_at"?: string,"deleted_at"?: string | null,"email"?: string,"email_canonical"?: string | null,"id"?: string,"locale"?: Database["public"]['Enums']["app_locale"],"terms_accepted_at"?: string | null,"terms_version"?: string | null,"updated_at"?: string,"verified_at"?: string | null

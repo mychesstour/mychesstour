@@ -213,7 +213,7 @@ BEGIN
   UPDATE account_claims SET expires_at = now() + interval '72 hours' WHERE token_hash = v_hash2;
 
   PERFORM create_account_claim(v_guardian, v_other, 'ola@test.local', v_hash_other);
-  PERFORM test.account('ola@test.local', 'Ola', 'Twin');
+  PERFORM test.account('ola+twin@test.local', 'Ola', 'Twin');
   PERFORM pg_temp.expect_claim_refused('address taken since', 'ola@test.local', v_hash_other, 'EMAIL_TAKEN');
   UPDATE guardianships SET status = 'revoked', revoked_at = now()
     WHERE guardian_user_id = v_guardian AND dependent_player_id = test.pid(v_other);
