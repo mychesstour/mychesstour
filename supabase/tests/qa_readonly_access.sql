@@ -162,8 +162,8 @@ BEGIN
 
   BEGIN
     SET LOCAL ROLE qa_readonly_test_468;
-    PERFORM settle_registration_payment(NULL, true);
-    RAISE EXCEPTION 'Q5 FAIL: tester login could call settle_registration_payment';
+    PERFORM settle_checkout_attempt(NULL, true);
+    RAISE EXCEPTION 'Q5 FAIL: tester login could call settle_checkout_attempt';
   EXCEPTION WHEN insufficient_privilege THEN NULL;
   END;
 

@@ -5,7 +5,6 @@ import {
 import { supabaseAdmin } from "@/services/supabase/admin";
 import { NextRequest, NextResponse } from "next/server";
 import type { EntryFees } from "@/app/[locale]/tournaments/types";
-import { PAYMENT_TIMEOUT_INTERVAL } from "@/services/chip/chip";
 import { internalErrorResponse } from "@/lib/http/internal-error";
 import { registrationRefund, refundState } from "@/lib/refunds/state";
 import { resolveTimeZone } from "@/lib/tournaments/datetime";
@@ -197,7 +196,6 @@ async function handleGet(request: NextRequest): Promise<NextResponse> {
   const expiries = await Promise.all(
     playerIds.map((playerId) =>
       supabaseAdmin.rpc("expire_stale_pending_payments", {
-        p_ttl: PAYMENT_TIMEOUT_INTERVAL,
         p_player_id: playerId,
       }),
     ),

@@ -46,8 +46,6 @@ DECLARE
     'review_tournament_cancellation',
     'assert_tournament_capacity',
     'count_taken_seats',
-    'create_registration_with_payment',
-    'start_new_payment_attempt',
     'self_managed_minor',
     'assert_participant_not_self_managed_minor',
     'assert_payer_acts_for',
@@ -61,7 +59,6 @@ DECLARE
     'create_account_claim',
     'cancel_account_claim',
     'link_claimed_account',
-    'settle_registration_payment',
     'start_checkout',
     'settle_checkout_attempt',
     'expire_stale_pending_payments',
@@ -206,8 +203,8 @@ BEGIN
 
     BEGIN
       EXECUTE format('SET LOCAL ROLE %I', v_role);
-      PERFORM settle_registration_payment(NULL, true);
-      RAISE EXCEPTION 'P4 FAIL: % could call settle_registration_payment', v_role;
+      PERFORM settle_checkout_attempt(NULL, true);
+      RAISE EXCEPTION 'P4 FAIL: % could call settle_checkout_attempt', v_role;
     EXCEPTION WHEN insufficient_privilege THEN
       NULL;
     END;

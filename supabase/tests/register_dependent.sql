@@ -83,7 +83,7 @@ BEGIN
   ) RETURNING id INTO v_tournament;
 
   -- ===== R1 ===============================================================
-  v_res := create_registration_with_payment(test.pid(v_child), v_tournament, 'standard', 4000, p_payer_user_id => v_guardian);
+  v_res := test.create_registration_with_payment(test.pid(v_child), v_tournament, 'standard', 4000, p_payer_user_id => v_guardian);
   v_reg := (v_res->>'registration_id')::uuid;
   v_pay := (v_res->>'payment_id')::uuid;
 
@@ -99,7 +99,7 @@ BEGIN
   RAISE NOTICE 'R1 PASS — dependent on the registration, guardian as payer';
 
   -- ===== R2 ===============================================================
-  v_res := create_registration_with_payment(test.pid(v_stranger), v_tournament, 'standard', 4000);
+  v_res := test.create_registration_with_payment(test.pid(v_stranger), v_tournament, 'standard', 4000);
   SELECT user_id AS payer INTO v_row FROM payments
     WHERE id = (v_res->>'payment_id')::uuid;
   IF v_row.payer IS DISTINCT FROM v_stranger THEN
@@ -110,7 +110,7 @@ BEGIN
   -- ===== R3 ===============================================================
   SELECT count(*) INTO v_count FROM registrations WHERE player_id = test.pid(v_adult);
   BEGIN
-    PERFORM create_registration_with_payment(test.pid(v_adult), v_tournament, 'standard', 4000, p_payer_user_id => v_stranger);
+    PERFORM test.create_registration_with_payment(test.pid(v_adult), v_tournament, 'standard', 4000, p_payer_user_id => v_stranger);
     RAISE EXCEPTION 'R3 FAIL: a stranger registered someone else';
   EXCEPTION WHEN SQLSTATE '42501' THEN
     GET STACKED DIAGNOSTICS v_state = MESSAGE_TEXT;
@@ -125,7 +125,7 @@ BEGIN
 
   -- ===== R4 ===============================================================
   BEGIN
-    PERFORM create_registration_with_payment(test.pid(v_former), v_tournament, 'standard', 4000, p_payer_user_id => v_guardian);
+    PERFORM test.create_registration_with_payment(test.pid(v_former), v_tournament, 'standard', 4000, p_payer_user_id => v_guardian);
     RAISE EXCEPTION 'R4 FAIL: a revoked guardianship still registered the dependent';
   EXCEPTION WHEN SQLSTATE '42501' THEN
     NULL;
@@ -133,11 +133,11 @@ BEGIN
   RAISE NOTICE 'R4 PASS — a revoked guardianship no longer counts';
 
   -- ===== R5 ===============================================================
-  v_res := create_registration_with_payment(test.pid(v_adult), v_tournament, 'standard', 4000);
+  v_res := test.create_registration_with_payment(test.pid(v_adult), v_tournament, 'standard', 4000);
   v_reg := (v_res->>'registration_id')::uuid;
-  PERFORM settle_registration_payment((v_res->>'payment_id')::uuid, false, NULL);
+  PERFORM test.settle_registration_payment((v_res->>'payment_id')::uuid, false, NULL);
 
-  v_res := start_new_payment_attempt(v_reg, 'standard', 4000, p_payer_user_id => v_helper);
+  v_res := test.start_new_payment_attempt(v_reg, 'standard', 4000, p_payer_user_id => v_helper);
   SELECT p.user_id AS payer INTO v_row
     FROM registrations r JOIN payments p ON p.id = r.current_payment_id
     WHERE r.id = v_reg;
@@ -145,8 +145,8 @@ BEGIN
     RAISE EXCEPTION 'R5 FAIL: after the helper''s retry the row is %', row_to_json(v_row);
   END IF;
 
-  PERFORM settle_registration_payment((v_res->>'payment_id')::uuid, false, NULL);
-  v_res := start_new_payment_attempt(v_reg, 'standard', 4000, p_payer_user_id => v_adult);
+  PERFORM test.settle_registration_payment((v_res->>'payment_id')::uuid, false, NULL);
+  v_res := test.start_new_payment_attempt(v_reg, 'standard', 4000, p_payer_user_id => v_adult);
   SELECT p.user_id AS payer INTO v_row
     FROM registrations r JOIN payments p ON p.id = r.current_payment_id
     WHERE r.id = v_reg;
@@ -154,10 +154,10 @@ BEGIN
     RAISE EXCEPTION 'R5 FAIL: after the player''s own retry the row is %', row_to_json(v_row);
   END IF;
 
-  PERFORM settle_registration_payment((v_res->>'payment_id')::uuid, false, NULL);
+  PERFORM test.settle_registration_payment((v_res->>'payment_id')::uuid, false, NULL);
   SELECT current_payment_id::text INTO v_state FROM registrations WHERE id = v_reg;
   BEGIN
-    PERFORM start_new_payment_attempt(v_reg, 'standard', 4000, p_payer_user_id => v_stranger);
+    PERFORM test.start_new_payment_attempt(v_reg, 'standard', 4000, p_payer_user_id => v_stranger);
     RAISE EXCEPTION 'R5 FAIL: a stranger started an attempt';
   EXCEPTION WHEN SQLSTATE '42501' THEN
     NULL;

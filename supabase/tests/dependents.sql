@@ -267,13 +267,13 @@ BEGIN
   RAISE NOTICE 'D5 PASS: re-adding reactivates the existing record';
 
   -- ===== D6 ===============================================================
-  v_res := create_registration_with_payment(test.pid(v_child), v_t_upcoming, 'standard', 10000, v_guardian);
+  v_res := test.create_registration_with_payment(test.pid(v_child), v_t_upcoming, 'standard', 10000, v_guardian);
   v_reg_confirmed := (v_res->>'registration_id')::uuid;
   v_pay_confirmed := (v_res->>'payment_id')::uuid;
   SELECT gross_amount_cents INTO v_gross FROM payments WHERE id = v_pay_confirmed;
-  PERFORM settle_registration_payment(v_pay_confirmed, true, v_gross, 'fpx_b2c');
+  PERFORM test.settle_registration_payment(v_pay_confirmed, true, v_gross, 'fpx_b2c');
 
-  v_res := create_registration_with_payment(test.pid(v_child), v_t_second, 'standard', 10000, v_guardian);
+  v_res := test.create_registration_with_payment(test.pid(v_child), v_t_second, 'standard', 10000, v_guardian);
   v_reg_pending := (v_res->>'registration_id')::uuid;
   v_pay_pending := (v_res->>'payment_id')::uuid;
 
@@ -293,7 +293,7 @@ BEGIN
     RAISE EXCEPTION 'D6 FAIL: a refused revoke changed the guardianship';
   END IF;
 
-  PERFORM settle_registration_payment(v_pay_pending, false);
+  PERFORM test.settle_registration_payment(v_pay_pending, false);
   IF EXISTS (SELECT 1 FROM registrations WHERE id = v_reg_pending AND status = 'pending_payment') THEN
     RAISE EXCEPTION 'D6 setup: the pending registration didn''t fail';
   END IF;

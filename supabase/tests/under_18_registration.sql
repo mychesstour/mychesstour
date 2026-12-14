@@ -99,13 +99,13 @@ BEGIN
 
   -- ===== U2 ===============================================================
   BEGIN
-    PERFORM create_registration_with_payment(test.pid(v_minor), v_tournament, 'standard', 10000);
+    PERFORM test.create_registration_with_payment(test.pid(v_minor), v_tournament, 'standard', 10000);
     RAISE EXCEPTION 'U2 FAIL: an under-18 self-managed account registered';
   EXCEPTION WHEN SQLSTATE 'P0001' THEN
     IF SQLERRM NOT LIKE 'UNDER_18%' THEN RAISE EXCEPTION 'U2 FAIL: got %', SQLERRM; END IF;
   END;
   BEGIN
-    PERFORM create_registration_with_payment(test.pid(v_almost), v_tournament, 'standard', 10000, v_guardian);
+    PERFORM test.create_registration_with_payment(test.pid(v_almost), v_tournament, 'standard', 10000, v_guardian);
     RAISE EXCEPTION 'U2 FAIL: an under-18 self-managed account registered with someone else paying';
   EXCEPTION WHEN SQLSTATE 'P0001' THEN
     IF SQLERRM NOT LIKE 'UNDER_18%' THEN RAISE EXCEPTION 'U2 FAIL: got %', SQLERRM; END IF;
@@ -117,7 +117,7 @@ BEGIN
   RAISE NOTICE 'U2 PASS: an under-18 self-managed participant is refused';
 
   -- ===== U3 ===============================================================
-  v_res := create_registration_with_payment(test.pid(v_dependent), v_tournament, 'standard', 10000, v_guardian);
+  v_res := test.create_registration_with_payment(test.pid(v_dependent), v_tournament, 'standard', 10000, v_guardian);
   IF NOT EXISTS (SELECT 1 FROM registrations
                  WHERE id = (v_res->>'registration_id')::uuid AND player_id = test.pid(v_dependent)) THEN
     RAISE EXCEPTION 'U3 FAIL: the dependent was not registered';
@@ -125,21 +125,21 @@ BEGIN
   RAISE NOTICE 'U3 PASS: a managed dependent under 18 registers';
 
   -- ===== U4 ===============================================================
-  PERFORM create_registration_with_payment(test.pid(v_adult), v_tournament, 'standard', 10000);
-  PERFORM create_registration_with_payment(test.pid(v_eighteen), v_tournament, 'standard', 10000);
-  PERFORM create_registration_with_payment(test.pid(v_no_dob), v_tournament, 'standard', 10000);
+  PERFORM test.create_registration_with_payment(test.pid(v_adult), v_tournament, 'standard', 10000);
+  PERFORM test.create_registration_with_payment(test.pid(v_eighteen), v_tournament, 'standard', 10000);
+  PERFORM test.create_registration_with_payment(test.pid(v_no_dob), v_tournament, 'standard', 10000);
   RAISE NOTICE 'U4 PASS: adults and accounts with no date of birth register';
 
   -- ===== U5 ===============================================================
-  v_res := create_registration_with_payment(test.pid(v_late), v_tournament, 'standard', 10000);
+  v_res := test.create_registration_with_payment(test.pid(v_late), v_tournament, 'standard', 10000);
   v_reg := (v_res->>'registration_id')::uuid;
   v_pay := (v_res->>'payment_id')::uuid;
-  PERFORM settle_registration_payment(v_pay, false);
+  PERFORM test.settle_registration_payment(v_pay, false);
   UPDATE player_profiles SET date_of_birth = (v_today - interval '16 years')::date
     WHERE user_id = v_late;
 
   BEGIN
-    PERFORM start_new_payment_attempt(v_reg, 'standard', 10000);
+    PERFORM test.start_new_payment_attempt(v_reg, 'standard', 10000);
     RAISE EXCEPTION 'U5 FAIL: a retry went through for an under-18 self-managed account';
   EXCEPTION WHEN SQLSTATE 'P0001' THEN
     IF SQLERRM NOT LIKE 'UNDER_18%' THEN RAISE EXCEPTION 'U5 FAIL: got %', SQLERRM; END IF;

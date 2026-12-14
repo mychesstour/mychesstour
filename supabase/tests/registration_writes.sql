@@ -63,7 +63,7 @@ BEGIN
   ) RETURNING id INTO v_tournament;
 
   -- A legitimate pending registration for the player, made the real way.
-  v_res := create_registration_with_payment(test.pid(v_player), v_tournament, 'standard', 4000);
+  v_res := test.create_registration_with_payment(test.pid(v_player), v_tournament, 'standard', 4000);
   v_reg := (v_res->>'registration_id')::uuid;
 
   -- ===== R1 ===============================================================
@@ -121,13 +121,13 @@ BEGIN
 
   -- ===== R5 ===============================================================
   SET LOCAL ROLE service_role;
-  v_res := create_registration_with_payment(test.pid(v_other), v_tournament, 'standard', 4000);
+  v_res := test.create_registration_with_payment(test.pid(v_other), v_tournament, 'standard', 4000);
   v_pay := (v_res->>'payment_id')::uuid;
   RESET ROLE;
   SELECT gross_amount_cents INTO v_gross FROM payments WHERE id = v_pay;
 
   SET LOCAL ROLE service_role;
-  PERFORM settle_registration_payment(v_pay, true, v_gross, 'fpx_b2c');
+  PERFORM test.settle_registration_payment(v_pay, true, v_gross, 'fpx_b2c');
   RESET ROLE;
 
   SELECT status INTO v_status FROM registrations

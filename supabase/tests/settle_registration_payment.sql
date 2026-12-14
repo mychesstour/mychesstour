@@ -60,13 +60,13 @@ BEGIN
   ) RETURNING id INTO v_tournament;
 
   -- ===== S1 (#1): decline, then retry-success on the SAME payment ===========
-  v_res   := create_registration_with_payment(test.pid(v_user_a), v_tournament, 'standard', 4000);
+  v_res   := test.create_registration_with_payment(test.pid(v_user_a), v_tournament, 'standard', 4000);
   v_reg   := (v_res->>'registration_id')::uuid;
   v_pay_a := (v_res->>'payment_id')::uuid;
   SELECT gross_amount_cents INTO v_gross FROM payments WHERE id = v_pay_a;
 
-  PERFORM settle_registration_payment(v_pay_a, false, NULL);                 -- purchase.payment_failure
-  v_res := settle_registration_payment(v_pay_a, true,  v_gross, 'fpx_b2c');  -- retry clears the same purchase
+  PERFORM test.settle_registration_payment(v_pay_a, false, NULL);                 -- purchase.payment_failure
+  v_res := test.settle_registration_payment(v_pay_a, true,  v_gross, 'fpx_b2c');  -- retry clears the same purchase
   IF (v_res->>'newly_confirmed')::boolean IS NOT TRUE THEN
     RAISE EXCEPTION 'S1 FAIL: the rescuing paid settle should report newly_confirmed, got %', v_res;
   END IF;
@@ -82,15 +82,15 @@ BEGIN
   RAISE NOTICE 'S1 PASS — decline-then-retry rescued, method recorded';
 
   -- ===== S2 (#2/#4): supersede A with B, then a late paid for A =============
-  v_res   := create_registration_with_payment(test.pid(v_user_b), v_tournament, 'standard', 4000);
+  v_res   := test.create_registration_with_payment(test.pid(v_user_b), v_tournament, 'standard', 4000);
   v_reg   := (v_res->>'registration_id')::uuid;
   v_pay_a := (v_res->>'payment_id')::uuid;
   SELECT gross_amount_cents INTO v_gross FROM payments WHERE id = v_pay_a;
 
-  v_res   := start_new_payment_attempt(v_reg, 'standard', 4000); -- A superseded by B
+  v_res   := test.start_new_payment_attempt(v_reg, 'standard', 4000); -- A superseded by B
   v_pay_b := (v_res->>'payment_id')::uuid;
 
-  PERFORM settle_registration_payment(v_pay_a, true, v_gross);   -- late paid for the superseded A
+  PERFORM test.settle_registration_payment(v_pay_a, true, v_gross);   -- late paid for the superseded A
 
   SELECT status INTO v_pay   FROM payments      WHERE id = v_pay_a;
   SELECT status INTO v_regst FROM registrations WHERE id = v_reg;
@@ -103,15 +103,15 @@ BEGIN
   RAISE NOTICE 'S2 PASS — superseded attempt rescued by late paid';
 
   -- ===== S3a: duplicate paid is idempotent =================================
-  v_res   := create_registration_with_payment(test.pid(v_user_c), v_tournament, 'standard', 4000);
+  v_res   := test.create_registration_with_payment(test.pid(v_user_c), v_tournament, 'standard', 4000);
   v_reg   := (v_res->>'registration_id')::uuid;
   v_pay_a := (v_res->>'payment_id')::uuid;
   SELECT gross_amount_cents INTO v_gross FROM payments WHERE id = v_pay_a;
-  v_res := settle_registration_payment(v_pay_a, true, v_gross, 'visa');
+  v_res := test.settle_registration_payment(v_pay_a, true, v_gross, 'visa');
   IF (v_res->>'newly_confirmed')::boolean IS NOT TRUE THEN
     RAISE EXCEPTION 'S3a FAIL: first paid settle should report newly_confirmed, got %', v_res;
   END IF;
-  v_res := settle_registration_payment(v_pay_a, true, v_gross, NULL);  -- late dup w/o method
+  v_res := test.settle_registration_payment(v_pay_a, true, v_gross, NULL);  -- late dup w/o method
   IF (v_res->>'newly_confirmed')::boolean IS NOT FALSE THEN
     RAISE EXCEPTION 'S3a FAIL: duplicate paid settle must not report newly_confirmed, got %', v_res;
   END IF;
@@ -127,11 +127,11 @@ BEGIN
   RAISE NOTICE 'S3a PASS — duplicate paid idempotent, method preserved';
 
   -- ===== S3b: amount mismatch leaves it untouched ==========================
-  v_res   := create_registration_with_payment(test.pid(v_user_d), v_tournament, 'standard', 4000);
+  v_res   := test.create_registration_with_payment(test.pid(v_user_d), v_tournament, 'standard', 4000);
   v_reg   := (v_res->>'registration_id')::uuid;
   v_pay_a := (v_res->>'payment_id')::uuid;
   SELECT gross_amount_cents INTO v_gross FROM payments WHERE id = v_pay_a;
-  v_res := settle_registration_payment(v_pay_a, true, v_gross + 1);  -- wrong amount
+  v_res := test.settle_registration_payment(v_pay_a, true, v_gross + 1);  -- wrong amount
   IF (v_res->>'newly_confirmed')::boolean IS NOT FALSE THEN
     RAISE EXCEPTION 'S3b FAIL: a mismatched amount must not report newly_confirmed, got %', v_res;
   END IF;
@@ -146,12 +146,12 @@ BEGIN
   RAISE NOTICE 'S3b PASS — amount mismatch left pending';
 
   -- ===== S3c: paid is protected from a stray late failure ==================
-  v_res   := create_registration_with_payment(test.pid(v_user_e), v_tournament, 'standard', 4000);
+  v_res   := test.create_registration_with_payment(test.pid(v_user_e), v_tournament, 'standard', 4000);
   v_reg   := (v_res->>'registration_id')::uuid;
   v_pay_a := (v_res->>'payment_id')::uuid;
   SELECT gross_amount_cents INTO v_gross FROM payments WHERE id = v_pay_a;
-  PERFORM settle_registration_payment(v_pay_a, true,  v_gross);  -- paid
-  PERFORM settle_registration_payment(v_pay_a, false, NULL);     -- stray late failure
+  PERFORM test.settle_registration_payment(v_pay_a, true,  v_gross);  -- paid
+  PERFORM test.settle_registration_payment(v_pay_a, false, NULL);     -- stray late failure
   SELECT status INTO v_pay   FROM payments      WHERE id = v_pay_a;
   SELECT status INTO v_regst FROM registrations WHERE id = v_reg;
   IF v_pay <> 'paid' OR v_regst <> 'confirmed' THEN
@@ -160,14 +160,14 @@ BEGIN
   RAISE NOTICE 'S3c PASS — paid protected from late failure';
 
   -- ===== S4: expiry terminalizes a stale hold but leaves the payment pending =
-  v_res   := create_registration_with_payment(test.pid(v_user_f), v_tournament, 'standard', 4000);
+  v_res   := test.create_registration_with_payment(test.pid(v_user_f), v_tournament, 'standard', 4000);
   v_reg   := (v_res->>'registration_id')::uuid;
   v_pay_a := (v_res->>'payment_id')::uuid;
   SELECT gross_amount_cents INTO v_gross FROM payments WHERE id = v_pay_a;
-  UPDATE registrations SET registered_at = now() - interval '20 minutes' WHERE id = v_reg;
+  PERFORM test.lapse_hold(v_reg);
 
   SELECT count(*) INTO v_rows
-  FROM expire_stale_pending_payments('10 minutes', NULL, v_reg, NULL);
+  FROM expire_stale_pending_payments(NULL, v_reg, NULL);
   IF v_rows <> 1 THEN
     RAISE EXCEPTION 'S4 FAIL: expected 1 expired registration, got %', v_rows;
   END IF;
@@ -179,7 +179,7 @@ BEGIN
   RAISE NOTICE 'S4 PASS — stale hold expired, payment left pending';
 
   -- ===== S5: a late paid rescues a just-expired registration ===============
-  PERFORM settle_registration_payment(v_pay_a, true, v_gross);  -- reuse S4's expired row
+  PERFORM test.settle_registration_payment(v_pay_a, true, v_gross);  -- reuse S4's expired row
   SELECT status INTO v_pay   FROM payments      WHERE id = v_pay_a;
   SELECT status INTO v_regst FROM registrations WHERE id = v_reg;
   IF v_pay <> 'paid' OR v_regst <> 'confirmed' THEN
@@ -191,18 +191,18 @@ BEGIN
   -- Both attempts were paid (e.g. the player paid twice). The registration is
   -- confirmed once; the second settle records its money but must not report a
   -- fresh confirmation, or the player is emailed twice.
-  v_res   := create_registration_with_payment(test.pid(v_user_g), v_tournament, 'standard', 4000);
+  v_res   := test.create_registration_with_payment(test.pid(v_user_g), v_tournament, 'standard', 4000);
   v_reg   := (v_res->>'registration_id')::uuid;
   v_pay_a := (v_res->>'payment_id')::uuid;
   SELECT gross_amount_cents INTO v_gross FROM payments WHERE id = v_pay_a;
-  v_res   := start_new_payment_attempt(v_reg, 'standard', 4000);
+  v_res   := test.start_new_payment_attempt(v_reg, 'standard', 4000);
   v_pay_b := (v_res->>'payment_id')::uuid;
 
-  v_res := settle_registration_payment(v_pay_b, true, v_gross);
+  v_res := test.settle_registration_payment(v_pay_b, true, v_gross);
   IF (v_res->>'newly_confirmed')::boolean IS NOT TRUE THEN
     RAISE EXCEPTION 'S6 FAIL: first paid attempt should report newly_confirmed, got %', v_res;
   END IF;
-  v_res := settle_registration_payment(v_pay_a, true, v_gross);
+  v_res := test.settle_registration_payment(v_pay_a, true, v_gross);
   SELECT status INTO v_pay FROM payments WHERE id = v_pay_a;
   IF v_pay <> 'paid' OR (v_res->>'newly_confirmed')::boolean IS NOT FALSE THEN
     RAISE EXCEPTION 'S6 FAIL: second paid attempt payment=% result=% (expected paid, not newly_confirmed)', v_pay, v_res;
@@ -213,11 +213,11 @@ BEGIN
   -- The player's tier changes between a failed attempt and the retry (e.g. a
   -- corrected DOB moves them off the junior rate). The ledger must keep both
   -- tiers; registrations.fee_tier only follows the current attempt.
-  v_res   := create_registration_with_payment(test.pid(v_user_h), v_tournament, 'age_based', 2000);
+  v_res   := test.create_registration_with_payment(test.pid(v_user_h), v_tournament, 'age_based', 2000);
   v_reg   := (v_res->>'registration_id')::uuid;
   v_pay_a := (v_res->>'payment_id')::uuid;
-  PERFORM settle_registration_payment(v_pay_a, false, NULL);
-  v_res   := start_new_payment_attempt(v_reg, 'standard', 4000);
+  PERFORM test.settle_registration_payment(v_pay_a, false, NULL);
+  v_res   := test.start_new_payment_attempt(v_reg, 'standard', 4000);
   v_pay_b := (v_res->>'payment_id')::uuid;
 
   SELECT fee_tier INTO v_tier_a FROM payments WHERE id = v_pay_a;
@@ -252,12 +252,12 @@ BEGIN
   RAISE NOTICE 'S8 PASS — cancelled_at and status cannot disagree';
 
   -- ===== S9: a late paid rescue clears both cancellation fields ============
-  v_res   := create_registration_with_payment(test.pid(v_user_i), v_tournament, 'standard', 4000);
+  v_res   := test.create_registration_with_payment(test.pid(v_user_i), v_tournament, 'standard', 4000);
   v_reg   := (v_res->>'registration_id')::uuid;
   v_pay_a := (v_res->>'payment_id')::uuid;
   SELECT gross_amount_cents INTO v_gross FROM payments WHERE id = v_pay_a;
-  UPDATE registrations SET registered_at = now() - interval '20 minutes' WHERE id = v_reg;
-  PERFORM expire_stale_pending_payments('10 minutes', NULL, v_reg, NULL);
+  PERFORM test.lapse_hold(v_reg);
+  PERFORM expire_stale_pending_payments(NULL, v_reg, NULL);
 
   SELECT cancelled_at, cancellation_reason INTO v_cancelled_at, v_reason
     FROM registrations WHERE id = v_reg;
@@ -265,7 +265,7 @@ BEGIN
     RAISE EXCEPTION 'S9 FAIL: expiry should stamp cancelled_at and the reason, got % / %', v_cancelled_at, v_reason;
   END IF;
 
-  PERFORM settle_registration_payment(v_pay_a, true, v_gross);
+  PERFORM test.settle_registration_payment(v_pay_a, true, v_gross);
   SELECT status, cancelled_at, cancellation_reason INTO v_regst, v_cancelled_at, v_reason
     FROM registrations WHERE id = v_reg;
   IF v_regst <> 'confirmed' OR v_cancelled_at IS NOT NULL OR v_reason IS NOT NULL THEN

@@ -70,16 +70,16 @@ BEGIN
   ) RETURNING id INTO v_tournament;
 
   -- A, B: confirmed (paid) — must be refunded.
-  v_res := create_registration_with_payment(test.pid(v_user_a), v_tournament, 'standard', 10000);
+  v_res := test.create_registration_with_payment(test.pid(v_user_a), v_tournament, 'standard', 10000);
   v_reg_a := (v_res->>'registration_id')::uuid;
   v_pay_a := (v_res->>'payment_id')::uuid;
   SELECT gross_amount_cents INTO v_gross FROM payments WHERE id = v_pay_a;
-  PERFORM settle_registration_payment(v_pay_a, true, v_gross, 'fpx_b2c');
+  PERFORM test.settle_registration_payment(v_pay_a, true, v_gross, 'fpx_b2c');
 
-  v_res := create_registration_with_payment(test.pid(v_user_b), v_tournament, 'standard', 10000);
+  v_res := test.create_registration_with_payment(test.pid(v_user_b), v_tournament, 'standard', 10000);
   v_reg_b := (v_res->>'registration_id')::uuid;
   v_pay_b := (v_res->>'payment_id')::uuid;
-  PERFORM settle_registration_payment(v_pay_b, true, v_gross, 'visa');
+  PERFORM test.settle_registration_payment(v_pay_b, true, v_gross, 'visa');
 
   -- ===== R0: the payment is organizer-borne ==================================
   SELECT * INTO v_src FROM payments WHERE id = v_pay_a;
@@ -91,13 +91,13 @@ BEGIN
   RAISE NOTICE 'R0 PASS — the player paid the entry fee; the organizer bears the 8%%';
 
   -- C: pending_payment (never settled) — no money, no refund.
-  v_res := create_registration_with_payment(test.pid(v_user_c), v_tournament, 'standard', 10000);
+  v_res := test.create_registration_with_payment(test.pid(v_user_c), v_tournament, 'standard', 10000);
   v_reg_c := (v_res->>'registration_id')::uuid;
 
   -- D: failed_payment — no refund.
-  v_res := create_registration_with_payment(test.pid(v_user_d), v_tournament, 'standard', 10000);
+  v_res := test.create_registration_with_payment(test.pid(v_user_d), v_tournament, 'standard', 10000);
   v_reg_d := (v_res->>'registration_id')::uuid;
-  PERFORM settle_registration_payment((v_res->>'payment_id')::uuid, false, NULL);
+  PERFORM test.settle_registration_payment((v_res->>'payment_id')::uuid, false, NULL);
 
   -- The organizer's cancellation request the admin will approve.
   INSERT INTO tournament_cancellation_requests (tournament_id, requested_by, reason)

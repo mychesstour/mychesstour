@@ -75,7 +75,6 @@ vi.mock("@/services/registrations/notify", () => ({
 vi.mock("@/services/chip/chip", () => ({
   createChipPurchase: mockCreateChipPurchase,
   cancelChipPurchase: mockCancelChipPurchase,
-  PAYMENT_TIMEOUT_MINUTES: 10,
 }));
 
 import { POST } from "../route";
@@ -95,8 +94,9 @@ const LIA = "bbbbbbbb-0000-4000-8000-00000000000b";
 const SLUG = "test-open";
 const TOURNAMENT_ID = "00000000-0000-0000-0000-000000000001";
 const ATTEMPT_ID = "cccccccc-0000-0000-0000-000000000001";
-const RECENT = new Date(Date.now() - 60_000).toISOString();
 const OLD = new Date(Date.now() - 60 * 60_000).toISOString();
+const LIVE_DUE = new Date(Date.now() + 9 * 60_000).toISOString();
+const NEW_DUE = new Date(Date.now() + 10 * 60_000).toISOString();
 
 interface Person {
   id: string;
@@ -171,6 +171,7 @@ function started(items: { player_id: string; fee_tier: string; amount_cents: num
     data: {
       checkout_attempt_id: ATTEMPT_ID,
       total_gross_cents: lines.reduce((s, l) => s + l.gross_amount_cents, 0),
+      due_at: NEW_DUE,
       superseded_purchase_ids: [],
       items: lines,
       ...extra,
@@ -212,24 +213,23 @@ function liveAttempt({
   payer = ACCOUNT,
   url = "https://pay.example/live",
   tiers,
-  registeredAt = RECENT,
+  dueAt = LIVE_DUE,
 }: {
   participants: string[];
   payer?: string;
   url?: string | null;
   tiers?: string[];
-  registeredAt?: string;
+  dueAt?: string;
 }) {
   existing = participants.map((id) => ({
     id: `reg-${id}`,
     player_id: id,
     status: "pending_payment",
     fee_tier: "standard",
-    registered_at: registeredAt,
     current_payment_id: `live-pay-${id}`,
   }));
   currentPayments = participants.map((id) => ({ id: `live-pay-${id}`, checkout_attempt_id: "live-attempt" }));
-  attempts = [{ id: "live-attempt", payer_user_id: payer, checkout_url: url, status: "pending" }];
+  attempts = [{ id: "live-attempt", payer_user_id: payer, checkout_url: url, status: "pending", due_at: dueAt }];
   attemptLines = participants.map((id, i) => ({
     checkout_attempt_id: "live-attempt",
     registration_id: `reg-${id}`,
@@ -399,13 +399,11 @@ describe("checkout — one player", () => {
   });
 
   it("makes the link unpayable once the hold lapses", async () => {
-    const before = Math.floor(Date.now() / 1000);
     await checkout();
 
     const purchase = mockCreateChipPurchase.mock.calls[0][0];
     expect(purchase.purchase.due_strict).toBe(true);
-    expect(purchase.due).toBeGreaterThanOrEqual(before + 600);
-    expect(purchase.due).toBeLessThanOrEqual(before + 601);
+    expect(purchase.due).toBe(Math.floor(new Date(NEW_DUE).getTime() / 1000));
   });
 
   it("records the CHIP purchase and link on the checkout attempt", async () => {
@@ -505,7 +503,7 @@ describe("checkout — one player", () => {
 
 describe("checkout — existing registrations", () => {
   it("says you're already registered", async () => {
-    existing = [{ id: "reg-1", player_id: ME, status: "confirmed", fee_tier: "standard", registered_at: OLD, current_payment_id: "p" }];
+    existing = [{ id: "reg-1", player_id: ME, status: "confirmed", fee_tier: "standard", current_payment_id: "p" }];
 
     const res = await checkout();
 
@@ -517,7 +515,7 @@ describe("checkout — existing registrations", () => {
   });
 
   it("refuses a withdrawn registration", async () => {
-    existing = [{ id: "reg-1", player_id: ME, status: "withdrawn", fee_tier: "standard", registered_at: OLD, current_payment_id: "p" }];
+    existing = [{ id: "reg-1", player_id: ME, status: "withdrawn", fee_tier: "standard", current_payment_id: "p" }];
 
     const res = await checkout();
 
@@ -526,7 +524,7 @@ describe("checkout — existing registrations", () => {
   });
 
   it.each(["failed_payment", "cancelled_payment"])("starts a fresh attempt for a %s registration", async (status) => {
-    existing = [{ id: "reg-1", player_id: ME, status, fee_tier: "standard", registered_at: OLD, current_payment_id: "p" }];
+    existing = [{ id: "reg-1", player_id: ME, status, fee_tier: "standard", current_payment_id: "p" }];
 
     const res = await checkout({ fee_tier: "early_bird" });
 
@@ -572,7 +570,7 @@ describe("checkout — existing registrations", () => {
   });
 
   it("starts fresh once the hold has lapsed", async () => {
-    liveAttempt({ participants: [ME], registeredAt: OLD });
+    liveAttempt({ participants: [ME], dueAt: OLD });
 
     const res = await checkout({ fee_tier: "early_bird" });
 
@@ -612,6 +610,7 @@ describe("checkout — existing registrations", () => {
 describe("checkout — database refusals", () => {
   it.each([
     ["Tournament is full (100 / 100 participants)", "P0001", 422, "CAPACITY_FULL"],
+    ["TOURNAMENT_NOT_OPEN: registration for tournament x is not open", "P0001", 422, "REGISTRATION_CLOSED"],
     ["PRIZE_POOL_NOT_FUNDED: registration opens once the prize pool is funded", "P0001", 422, "PRIZE_POOL_NOT_FUNDED"],
     ["UNDER_18: a self-managed account holder under 18 can't register", "P0001", 422, "UNDER_18"],
     ["NOT_GUARDIAN: the payer can't register this participant", "42501", 403, "FORBIDDEN"],
@@ -714,7 +713,7 @@ describe("checkout — several players at once (#506)", () => {
   });
 
   it("names the dependent who is already registered", async () => {
-    existing = [{ id: "reg-kai", player_id: KAI, status: "confirmed", fee_tier: "junior", registered_at: OLD, current_payment_id: "p" }];
+    existing = [{ id: "reg-kai", player_id: KAI, status: "confirmed", fee_tier: "junior", current_payment_id: "p" }];
 
     const res = await checkout(cart);
     const json = await res.json();

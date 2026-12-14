@@ -1,9 +1,6 @@
 import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/services/supabase/admin";
-import {
-  createChipPurchase,
-  PAYMENT_TIMEOUT_MINUTES,
-} from "@/services/chip/chip";
+import { createChipPurchase } from "@/services/chip/chip";
 import type { PurchasesResponse } from "@/services/chip/interfaces/purchases-response";
 import { toTitleCase } from "@/app/[locale]/tournaments/utils";
 import {
@@ -51,6 +48,7 @@ export interface Payer {
 export interface StartedCheckout {
   attemptId: string;
   totalCents: number;
+  dueAt: string;
   lines: CheckoutLine[];
 }
 
@@ -179,7 +177,7 @@ export async function payForCheckout(
       failure_redirect: `${siteUrl}${returnTo.failure}`,
       cancel_redirect: `${siteUrl}${returnTo.register}`,
       send_receipt: true,
-      due: Math.floor(Date.now() / 1000) + PAYMENT_TIMEOUT_MINUTES * 60,
+      due: Math.floor(new Date(checkout.dueAt).getTime() / 1000),
     });
   } catch (err) {
     console.error("CHIP purchase creation failed:", err);

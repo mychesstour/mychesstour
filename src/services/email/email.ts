@@ -911,6 +911,7 @@ export type AdminPayoutAlert =
   | "chargeback_opened"
   | "chargeback_unmatched"
   | "chargeback_reversed"
+  | "duplicate_payment"
   | "send_balance_low"
   | "send_balance_empty";
 
@@ -993,6 +994,13 @@ const ADMIN_ALERTS: Record<
       "CHIP has reversed a chargeback: the dispute was decided for MY Chess Tour and the money is back in the account. The booking has been undone, and the tournament's figures count the money again.",
     subject: "Chargeback reversed",
     ctaLabel: "View Chargebacks",
+  },
+  duplicate_payment: {
+    headline: "Registration Paid Twice",
+    intro:
+      "A payer completed a second checkout for a registration that was already confirmed, so the money came in twice. The registration stays confirmed on the first payment. The second payment needs refunding, which MY Chess Tour can't do on its own yet: check the purchase below and handle it by hand.",
+    subject: "Registration paid twice",
+    ctaLabel: "View Tournament",
   },
   send_balance_low: {
     headline: "CHIP Send Balance Low",

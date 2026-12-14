@@ -60,25 +60,25 @@ BEGIN
   ) RETURNING id INTO v_tournament;
 
   -- A, B, C all paid. C's payment lost its CHIP purchase id (the no_purchase case).
-  v_res := create_registration_with_payment(test.pid(v_user_a), v_tournament, 'standard', 10000);
+  v_res := test.create_registration_with_payment(test.pid(v_user_a), v_tournament, 'standard', 10000);
   v_reg_a := (v_res->>'registration_id')::uuid;
   v_pay_a := (v_res->>'payment_id')::uuid;
   SELECT gross_amount_cents INTO v_gross FROM payments WHERE id = v_pay_a;
-  PERFORM settle_registration_payment(v_pay_a, true, v_gross, 'fpx_b2c');
+  PERFORM test.settle_registration_payment(v_pay_a, true, v_gross, 'fpx_b2c');
   UPDATE checkout_attempts SET chip_purchase_id = 'refire-purchase-a'
     WHERE id = (SELECT checkout_attempt_id FROM payments WHERE id = v_pay_a);
 
-  v_res := create_registration_with_payment(test.pid(v_user_b), v_tournament, 'standard', 10000);
+  v_res := test.create_registration_with_payment(test.pid(v_user_b), v_tournament, 'standard', 10000);
   v_reg_b := (v_res->>'registration_id')::uuid;
   v_pay_b := (v_res->>'payment_id')::uuid;
-  PERFORM settle_registration_payment(v_pay_b, true, v_gross, 'visa');
+  PERFORM test.settle_registration_payment(v_pay_b, true, v_gross, 'visa');
   UPDATE checkout_attempts SET chip_purchase_id = 'refire-purchase-b'
     WHERE id = (SELECT checkout_attempt_id FROM payments WHERE id = v_pay_b);
 
-  v_res := create_registration_with_payment(test.pid(v_user_c), v_tournament, 'standard', 10000);
+  v_res := test.create_registration_with_payment(test.pid(v_user_c), v_tournament, 'standard', 10000);
   v_reg_c := (v_res->>'registration_id')::uuid;
   v_pay_c := (v_res->>'payment_id')::uuid;
-  PERFORM settle_registration_payment(v_pay_c, true, v_gross, 'visa');
+  PERFORM test.settle_registration_payment(v_pay_c, true, v_gross, 'visa');
   UPDATE checkout_attempts SET chip_purchase_id = NULL
     WHERE id = (SELECT checkout_attempt_id FROM payments WHERE id = v_pay_c);
 

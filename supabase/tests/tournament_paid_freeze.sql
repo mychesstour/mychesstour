@@ -65,12 +65,12 @@ BEGIN
   RAISE NOTICE 'M1 PASS — money fields editable before any payment';
 
   -- ===== M2: an unpaid registration locks nothing ===========================
-  v_res := create_registration_with_payment(test.pid(v_a), v_t, 'standard', 10000);
+  v_res := test.create_registration_with_payment(test.pid(v_a), v_t, 'standard', 10000);
   UPDATE tournaments SET max_participants = 110 WHERE id = v_t;
   RAISE NOTICE 'M2 PASS — a pending payment does not freeze money fields';
 
   -- ===== M3: the first paid registration freezes them =======================
-  PERFORM settle_registration_payment((v_res->>'payment_id')::uuid, true, 10000);
+  PERFORM test.settle_registration_payment((v_res->>'payment_id')::uuid, true, 10000);
   BEGIN
     UPDATE tournaments SET max_participants = 90 WHERE id = v_t;
     RAISE EXCEPTION 'M3 FAIL: max_participants changed after a player paid';

@@ -94,6 +94,11 @@ describe("settleCheckoutAttempt", () => {
         already_processed: false,
         amount_mismatch: false,
         newly_confirmed: ["reg-1"],
+        refund_queued: [],
+        reschedule_request_id: null,
+        reschedule_choice_opened: [],
+        duplicate_payment: false,
+        duplicate_registration_ids: [],
       },
     });
     expect(mockRpc).toHaveBeenCalledWith("settle_checkout_attempt", {

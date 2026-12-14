@@ -163,7 +163,7 @@ BEGIN
 
   -- ===== A2: checkout ==========================================================
   v_err := pg_temp.error_of(format(
-    $q$SELECT create_registration_with_payment(test.pid(%L), %L, 'standard', 4000, p_payer_user_id => %L)$q$,
+    $q$SELECT test.create_registration_with_payment(test.pid(%L), %L, 'standard', 4000, p_payer_user_id => %L)$q$,
     v_adult18, v_t, v_guardian));
   IF v_err NOT LIKE '42501%AGED_OUT%' THEN
     RAISE EXCEPTION 'A2 FAIL: registering an 18-year-old gave %', COALESCE(v_err, 'no error');
@@ -172,13 +172,13 @@ BEGIN
     RAISE EXCEPTION 'A2 FAIL: a refused registration was written';
   END IF;
 
-  PERFORM create_registration_with_payment(test.pid(v_seventeen), v_t, 'standard', 4000, p_payer_user_id => v_guardian);
+  PERFORM test.create_registration_with_payment(test.pid(v_seventeen), v_t, 'standard', 4000, p_payer_user_id => v_guardian);
 
   INSERT INTO registrations (player_id, tournament_id, fee_tier, status)
     VALUES (test.pid(v_grace), v_t, 'standard', 'failed_payment')
     RETURNING id INTO v_reg;
   v_err := pg_temp.error_of(format(
-    $q$SELECT start_new_payment_attempt(%L, 'standard', 4000, %L)$q$, v_reg, v_guardian));
+    $q$SELECT test.start_new_payment_attempt(%L, 'standard', 4000, %L)$q$, v_reg, v_guardian));
   IF v_err NOT LIKE '42501%AGED_OUT%' THEN
     RAISE EXCEPTION 'A2 FAIL: a new payment attempt for an aged-out minor gave %', COALESCE(v_err, 'no error');
   END IF;

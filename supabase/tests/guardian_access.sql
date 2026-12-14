@@ -97,25 +97,25 @@ BEGIN
 
   -- The guardian pays for the child; the adult and the stranger pay for
   -- themselves.
-  v_res := create_registration_with_payment(test.pid(v_child), v_tournament, 'standard', 10000, v_guardian);
+  v_res := test.create_registration_with_payment(test.pid(v_child), v_tournament, 'standard', 10000, v_guardian);
   v_reg_child := (v_res->>'registration_id')::uuid;
   v_pay_child := (v_res->>'payment_id')::uuid;
   SELECT gross_amount_cents INTO v_gross FROM payments WHERE id = v_pay_child;
-  PERFORM settle_registration_payment(v_pay_child, true, v_gross, 'fpx_b2c');
+  PERFORM test.settle_registration_payment(v_pay_child, true, v_gross, 'fpx_b2c');
 
-  v_res := create_registration_with_payment(test.pid(v_adult), v_tournament, 'standard', 10000);
+  v_res := test.create_registration_with_payment(test.pid(v_adult), v_tournament, 'standard', 10000);
   v_reg_adult := (v_res->>'registration_id')::uuid;
   v_pay_adult := (v_res->>'payment_id')::uuid;
-  PERFORM settle_registration_payment(v_pay_adult, true, v_gross, 'fpx_b2c');
+  PERFORM test.settle_registration_payment(v_pay_adult, true, v_gross, 'fpx_b2c');
 
-  v_res := create_registration_with_payment(test.pid(v_guardian), v_tournament, 'standard', 10000);
+  v_res := test.create_registration_with_payment(test.pid(v_guardian), v_tournament, 'standard', 10000);
   v_reg_guardian := (v_res->>'registration_id')::uuid;
-  PERFORM settle_registration_payment((v_res->>'payment_id')::uuid, true, v_gross, 'fpx_b2c');
+  PERFORM test.settle_registration_payment((v_res->>'payment_id')::uuid, true, v_gross, 'fpx_b2c');
 
-  v_res := create_registration_with_payment(test.pid(v_stranger), v_tournament, 'standard', 10000);
+  v_res := test.create_registration_with_payment(test.pid(v_stranger), v_tournament, 'standard', 10000);
   v_reg_stranger := (v_res->>'registration_id')::uuid;
   v_pay_stranger := (v_res->>'payment_id')::uuid;
-  PERFORM settle_registration_payment(v_pay_stranger, true, v_gross, 'visa');
+  PERFORM test.settle_registration_payment(v_pay_stranger, true, v_gross, 'visa');
 
   INSERT INTO refunds (registration_id, refund_amount_cents, reason, requested_by)
     VALUES (v_reg_child, v_gross, 'tournament_cancelled', v_guardian),

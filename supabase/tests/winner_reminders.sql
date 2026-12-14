@@ -47,8 +47,8 @@ LANGUAGE plpgsql AS $$
 DECLARE
   v_res jsonb;
 BEGIN
-  v_res := create_registration_with_payment(test.pid(p_player), p_t, 'standard', 10000);
-  PERFORM settle_registration_payment((v_res->>'payment_id')::uuid, true, 10000);
+  v_res := test.create_registration_with_payment(test.pid(p_player), p_t, 'standard', 10000);
+  PERFORM test.settle_registration_payment((v_res->>'payment_id')::uuid, true, 10000);
 END $$;
 
 CREATE FUNCTION pg_temp.error_of(p_sql text) RETURNS text

@@ -71,15 +71,15 @@ BEGIN
   ) RETURNING id INTO v_tournament;
 
   -- Both players registered and paid, the real way.
-  v_res := create_registration_with_payment(test.pid(v_player), v_tournament, 'standard', 10000);
+  v_res := test.create_registration_with_payment(test.pid(v_player), v_tournament, 'standard', 10000);
   v_reg_player := (v_res->>'registration_id')::uuid;
   v_pay := (v_res->>'payment_id')::uuid;
   SELECT gross_amount_cents INTO v_gross FROM payments WHERE id = v_pay;
-  PERFORM settle_registration_payment(v_pay, true, v_gross, 'fpx_b2c');
+  PERFORM test.settle_registration_payment(v_pay, true, v_gross, 'fpx_b2c');
 
-  v_res := create_registration_with_payment(test.pid(v_other), v_tournament, 'standard', 10000);
+  v_res := test.create_registration_with_payment(test.pid(v_other), v_tournament, 'standard', 10000);
   v_reg_other := (v_res->>'registration_id')::uuid;
-  PERFORM settle_registration_payment((v_res->>'payment_id')::uuid, true, v_gross, 'visa');
+  PERFORM test.settle_registration_payment((v_res->>'payment_id')::uuid, true, v_gross, 'visa');
 
   -- ===== F1 ===============================================================
   FOREACH v_role IN ARRAY ARRAY['anon', 'authenticated'] LOOP

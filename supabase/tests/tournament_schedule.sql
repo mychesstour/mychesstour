@@ -204,10 +204,10 @@ BEGIN
   END IF;
 
   v_user := test.account('sch-a@test.local', 'Aina', 'T');
-  v_res := create_registration_with_payment(test.pid(v_user), v_t, 'standard', 10000);
+  v_res := test.create_registration_with_payment(test.pid(v_user), v_t, 'standard', 10000);
   v_pay := (v_res->>'payment_id')::uuid;
   SELECT gross_amount_cents INTO v_gross FROM payments WHERE id = v_pay;
-  PERFORM settle_registration_payment(v_pay, true, v_gross, 'visa');
+  PERFORM test.settle_registration_payment(v_pay, true, v_gross, 'visa');
   PERFORM set_config('app.reschedule_tournament_id', v_t::text, true);
   UPDATE tournaments SET start_date = start_date + 14, end_date = end_date + 14 WHERE id = v_t;
   PERFORM set_config('app.reschedule_tournament_id', '', true);

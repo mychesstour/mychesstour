@@ -1,13 +1,7 @@
 import { supabaseAdmin } from "@/services/supabase/admin";
-import {
-  chipOutcome,
-  getChipPurchase,
-  PAYMENT_TIMEOUT_INTERVAL,
-  PAYMENT_TIMEOUT_MINUTES,
-} from "@/services/chip/chip";
+import { chipOutcome, getChipPurchase } from "@/services/chip/chip";
 import type { RegistrationRow } from "../types";
-import { notifyRegistrationConfirmed } from "@/services/registrations/notify";
-import { afterResponse } from "@/lib/http/after-response";
+import { followUpCheckoutSettlement } from "@/services/checkout/follow-up";
 import { runWithAuditContext } from "@/services/supabase/audit-context";
 import {
   getCheckoutAttempt,
@@ -33,10 +27,8 @@ type Reconciled = "paid" | "failed" | "pending" | "unsettled";
 const REGISTRATION_COLUMNS =
   "id, player_id, tournament_id, fee_tier, status, registered_at, confirmed_at, cancelled_at, cancellation_reason, current_payment_id";
 
-function isPastHold(since: string): boolean {
-  return (
-    Date.now() - new Date(since).getTime() > PAYMENT_TIMEOUT_MINUTES * 60_000
-  );
+function isPastHold(dueAt: string): boolean {
+  return Date.now() >= new Date(dueAt).getTime();
 }
 
 async function reconcileAttempt(
@@ -69,9 +61,11 @@ async function reconcileAttempt(
     if ("error" in settled || settled.result.amount_mismatch) {
       return "unsettled";
     }
-    for (const registrationId of settled.result.newly_confirmed) {
-      afterResponse(() => notifyRegistrationConfirmed(registrationId));
-    }
+    followUpCheckoutSettlement(
+      attempt.tournament_id,
+      attempt.chip_purchase_id,
+      settled.result,
+    );
     return "paid";
   } catch {
     return "unsettled";
@@ -80,7 +74,6 @@ async function reconcileAttempt(
 
 async function expireIfStale(registrationId: string): Promise<boolean> {
   const { data } = await supabaseAdmin.rpc("expire_stale_pending_payments", {
-    p_ttl: PAYMENT_TIMEOUT_INTERVAL,
     p_registration_id: registrationId,
   });
   return Array.isArray(data) && data.length > 0;
@@ -152,7 +145,7 @@ async function resolveRegistrationInScope(
   }
   if (
     (outcome === "pending" || !attempt?.chip_purchase_id) &&
-    isPastHold(reg.registered_at) &&
+    (!attempt || isPastHold(attempt.due_at)) &&
     (await expireIfStale(reg.id))
   ) {
     return {
@@ -215,11 +208,7 @@ async function resolveCheckoutInScope(
     const held = (await registrationsOf(attemptId)).find(
       (r) => r.status === "pending_payment",
     );
-    if (
-      held &&
-      isPastHold(held.registered_at) &&
-      (await expireIfStale(held.id))
-    ) {
+    if (held && isPastHold(attempt.due_at) && (await expireIfStale(held.id))) {
       state = "failed";
     }
   }
