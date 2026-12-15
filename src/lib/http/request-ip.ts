@@ -1,6 +1,6 @@
 import type { NextRequest } from "next/server";
 
-const PLATFORM_IP_HEADER = "cf-connecting-ip";
+export const PLATFORM_IP_HEADER = "cf-connecting-ip";
 
 let warnedMissing = false;
 

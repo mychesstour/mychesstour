@@ -48,7 +48,7 @@ npm run dev        # http://localhost:3000
 | `GITHUB_TOKEN`                                                                                                  | Filing in-app bug reports as GitHub issues, and reading the releases for the changelog                                                                  |
 | `GITHUB_WEBHOOK_SECRET`                                                                                         | Signature of the GitHub release webhook that refreshes the cached changelog. See [docs/wiki/releases.md](docs/wiki/releases.md#how-the-site-reads-them) |
 | `NEXT_PUBLIC_SENTRY_DSN`, `NEXT_PUBLIC_SENTRY_ENVIRONMENT`, `SENTRY_AUTH_TOKEN`, `SENTRY_ORG`, `SENTRY_PROJECT` | Optional. Leave the DSN unset locally and nothing is sent. See [docs/wiki/error-monitoring.md](docs/wiki/error-monitoring.md)                           |
-| `NEXT_PUBLIC_POSTHOG_KEY`, `NEXT_PUBLIC_POSTHOG_HOST`                                                           | Optional. Leave the key unset locally and nothing is sent. See [docs/wiki/analytics.md](docs/wiki/analytics.md)                                         |
+| `NEXT_PUBLIC_POSTHOG_KEY`                                                                                       | Optional. Leave the key unset locally and nothing is sent. See [docs/wiki/analytics.md](docs/wiki/analytics.md)                                         |
 
 `APP_VERSION` and `APP_COMMIT` aren't set anywhere: the build works them out from git.
 

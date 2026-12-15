@@ -20,7 +20,17 @@ import {
 import { enforceApiBaseline } from "@/services/rate-limit/limiter";
 import { isIndexableDeploy, NOINDEX_HEADER } from "@/lib/seo/indexing";
 
+function trailingSlashRedirect(request: NextRequest): NextResponse | null {
+  const { pathname } = request.nextUrl;
+  if (pathname === "/" || !pathname.endsWith("/")) return null;
+  const url = new URL(request.url);
+  url.pathname = pathname.replace(/\/+$/, "") || "/";
+  return NextResponse.redirect(url, 308);
+}
+
 export async function proxy(request: NextRequest) {
+  const slashless = trailingSlashRedirect(request);
+  if (slashless) return withRobotsTag(request, slashless);
   const refused = enforceApiOrigin(request);
   const response =
     refused ?? applyCorsHeaders(request, await handleRequest(request));
@@ -172,6 +182,6 @@ function withCookies(
 
 export const config = {
   matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
+    "/((?!_next/static|_next/image|relay/|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
   ],
 };

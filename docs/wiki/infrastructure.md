@@ -18,7 +18,7 @@ The app calls these while serving requests.
 | **CHIP Collect** | Registration and sponsor payments, plus the payment webhook | `gate.chip-in.asia` (shared host, sandbox keys) | `gate.chip-in.asia` | `CHIP_API_KEY`, `CHIP_BRAND_ID`, `CHIP_WEBHOOK_PUBLIC_KEY` |
 | **CHIP Send** | Payouts, refunds and prize transfers, plus the payout webhook | `staging-api.chip-in.asia` | `api.chip-in.asia` | `CHIP_SEND_API_URL`, `CHIP_SEND_API_KEY`, `CHIP_SEND_API_SECRET`, `CHIP_SEND_WEBHOOK_PUBLIC_KEY` |
 | **Sentry** | Error monitoring | US region (`us.sentry.io`) | US region | `NEXT_PUBLIC_SENTRY_DSN`, `NEXT_PUBLIC_SENTRY_ENVIRONMENT`, `SENTRY_AUTH_TOKEN`, `SENTRY_ORG`, `SENTRY_PROJECT` |
-| **PostHog** | Product analytics (cookieless, never identifies users) | US Cloud (`us.i.posthog.com`), one project for both sites | US Cloud | `NEXT_PUBLIC_POSTHOG_KEY`, `NEXT_PUBLIC_POSTHOG_HOST` |
+| **PostHog** | Product analytics (cookieless, never identifies users). Browsers reach it through the site's own `/relay` ([analytics.md](./analytics.md#the-relay)) | US Cloud (`us.i.posthog.com`), one project for both sites | US Cloud | `NEXT_PUBLIC_POSTHOG_KEY` |
 | **GitHub API** | Turns in-app bug reports into issues, reads releases for the changelog, receives the release webhook | US (github.com) | US | `GITHUB_TOKEN`, `GITHUB_WEBHOOK_SECRET` |
 | **Lichess API** | FIDE player and rating lookups ([ADR 0029](../adr/0029-fide-players-come-from-the-lichess-api.md)), because ratings.fide.com refused requests from our former host | **unconfirmed** (public API, no account) | Same | none |
 

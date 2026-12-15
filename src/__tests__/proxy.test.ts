@@ -10,7 +10,7 @@ vi.mock("@supabase/ssr", () => ({
   createServerClient: mockCreateServerClient,
 }));
 
-import { proxy } from "../proxy";
+import { config, proxy } from "../proxy";
 
 const SITE = "https://staging.mychesstour.com";
 const ADMIN = "https://admin.staging.mychesstour.com";
@@ -298,5 +298,39 @@ describe("proxy locale routing (#892)", () => {
   it("keeps password updates to recovery sessions under a prefix", async () => {
     const res = await proxy(request("/en/auth/update-password", "GET"));
     expect(res.headers.get("location")).toBe(`${SITE}/en/auth/forgot-password`);
+  });
+});
+
+describe("proxy matcher (#757)", () => {
+  const matcher = new RegExp(`^${config.matcher[0]}$`);
+
+  it("leaves the PostHog relay to its route handler", () => {
+    expect(matcher.test("/relay/i/v0/e/")).toBe(false);
+    expect(matcher.test("/relay/static/web-vitals.js")).toBe(false);
+  });
+
+  it("still runs on pages and the API", () => {
+    expect(matcher.test("/en/tournaments")).toBe(true);
+    expect(matcher.test("/relayed")).toBe(true);
+    expect(matcher.test("/api/v1/changelog")).toBe(true);
+  });
+});
+
+describe("proxy trailing slash (#757)", () => {
+  it("drops a trailing slash with a permanent redirect, keeping the query", async () => {
+    const res = await proxy(request("/en/tournaments/?page=2", "GET"));
+    expect(res.status).toBe(308);
+    expect(res.headers.get("location")).toBe(`${SITE}/en/tournaments?page=2`);
+  });
+
+  it("redirects repeated trailing slashes once", async () => {
+    const res = await proxy(request("/api/v1/changelog//", "GET"));
+    expect(res.status).toBe(308);
+    expect(res.headers.get("location")).toBe(`${SITE}/api/v1/changelog`);
+  });
+
+  it("leaves the root alone", async () => {
+    const res = await proxy(request("/", "GET"));
+    expect(res.status).not.toBe(308);
   });
 });
