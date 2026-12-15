@@ -178,3 +178,142 @@ describe("toChangelogEntry", () => {
     expect(toChangelogEntry({ ...release, published_at: null })).toBeNull();
   });
 });
+
+describe("parseReleaseNotes with a Bahasa Malaysia part", () => {
+  const BILINGUAL = `Tournaments up front.
+
+### New
+- A bug report button.
+
+### Fixed
+- A broken link.
+
+## Bahasa Malaysia
+
+Kejohanan di hadapan.
+
+### New
+- Butang lapor pepijat.
+
+### Fixed
+- Pautan rosak.
+`;
+
+  it("splits the notes at the heading", () => {
+    expect(parseReleaseNotes(BILINGUAL)).toEqual({
+      headline: "Tournaments up front.",
+      new: ["A bug report button."],
+      fixed: ["A broken link."],
+      translations: {
+        ms: {
+          headline: "Kejohanan di hadapan.",
+          new: ["Butang lapor pepijat."],
+          fixed: ["Pautan rosak."],
+        },
+      },
+    });
+  });
+
+  it("matches the heading at any level and in any case", () => {
+    expect(
+      parseReleaseNotes(
+        "### New\n- One.\n\n#### bahasa malaysia\n### New\n- Satu.",
+      ),
+    ).toEqual({ new: ["One."], translations: { ms: { new: ["Satu."] } } });
+  });
+
+  it("has no translation when the part is missing", () => {
+    expect(parseReleaseNotes("### New\n- One.")).not.toHaveProperty(
+      "translations",
+    );
+  });
+
+  it("has no translation when the part has no items and the English one does", () => {
+    expect(
+      parseReleaseNotes("### New\n- One.\n\n## Bahasa Malaysia\n\nTajuk."),
+    ).toEqual({ new: ["One."] });
+  });
+
+  it("keeps a headline-only translation of a headline-only release", () => {
+    expect(
+      parseReleaseNotes(
+        "Updated terms.\n\n### Changed\n- Ignored.\n\n## Bahasa Malaysia\n\nTerma dikemas kini.\n\n### Changed\n- Diabaikan.",
+      ),
+    ).toEqual({
+      silent: true,
+      headline: "Updated terms.",
+      translations: { ms: { headline: "Terma dikemas kini." } },
+    });
+  });
+
+  it("has no translation when the part is empty", () => {
+    expect(
+      parseReleaseNotes("Headline.\n\n## Bahasa Malaysia\n\n<!-- todo -->"),
+    ).toEqual({ silent: true, headline: "Headline." });
+  });
+
+  it.each([
+    [
+      "the English part",
+      "<!-- silent -->\n### Fixed\n- One.\n\n## Bahasa Malaysia\n### Fixed\n- Satu.",
+    ],
+    [
+      "the Bahasa Malaysia part",
+      "### Fixed\n- One.\n\n## Bahasa Malaysia\n<!-- silent -->\n### Fixed\n- Satu.",
+    ],
+  ])("treats the whole release as silent when %s says so", (_, body) => {
+    expect(parseReleaseNotes(body)).toEqual({
+      silent: true,
+      fixed: ["One."],
+      translations: { ms: { fixed: ["Satu."] } },
+    });
+  });
+
+  it("is silent when only the Bahasa Malaysia part has items", () => {
+    expect(
+      parseReleaseNotes(
+        "Heading only.\n\n## Bahasa Malaysia\n### New\n- Satu.",
+      ),
+    ).toEqual({
+      silent: true,
+      headline: "Heading only.",
+      translations: { ms: { new: ["Satu."] } },
+    });
+  });
+
+  it("stops the Bahasa Malaysia part at the developer notes", () => {
+    expect(
+      parseReleaseNotes(
+        `${BILINGUAL}\n<!-- developer notes -->\n### New\n- Hidden.\n\n${GENERATED}`,
+      ).translations,
+    ).toEqual({
+      ms: {
+        headline: "Kejohanan di hadapan.",
+        new: ["Butang lapor pepijat."],
+        fixed: ["Pautan rosak."],
+      },
+    });
+  });
+
+  it("stops at GitHub's generated list when there is no marker", () => {
+    expect(
+      parseReleaseNotes(`${BILINGUAL}\n${GENERATED}`).translations?.ms?.new,
+    ).toEqual(["Butang lapor pepijat."]);
+  });
+
+  it("keeps the translation on the changelog entry", () => {
+    expect(
+      toChangelogEntry({
+        tag_name: "v0.16.0-beta",
+        draft: false,
+        published_at: "2026-12-09T04:13:08Z",
+        body: "### New\n- One.\n\n## Bahasa Malaysia\n### New\n- Satu.",
+      }),
+    ).toEqual({
+      version: "v0.16.0-beta",
+      date: "2026-12-09",
+      new: ["One."],
+      translations: { ms: { new: ["Satu."] } },
+    });
+  });
+});

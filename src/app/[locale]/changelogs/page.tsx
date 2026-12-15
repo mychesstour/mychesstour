@@ -7,6 +7,7 @@ import NavBar from "@/components/NavBar";
 import { currentLocale } from "@/i18n/server";
 import { ChangelogChanges } from "@/components/ChangelogChanges";
 import {
+  entryInLocale,
   paginateEntries,
   parsePageParam,
   releasedEntries,
@@ -42,15 +43,18 @@ export default async function ChangelogsPage({
   if (page === null) notFound();
 
   const changelog = await loadChangelog();
+  const locale = await currentLocale();
   const current =
     changelog &&
     paginateEntries(
-      releasedEntries(changelog, process.env.APP_VERSION ?? ""),
+      releasedEntries(
+        changelog.map((entry) => entryInLocale(entry, locale)),
+        process.env.APP_VERSION ?? "",
+      ),
       page,
     );
   if (changelog && !current) notFound();
   const t = await getTranslations("Changelog");
-  const locale = await currentLocale();
 
   return (
     <div className="bg-bg-base flex-1">
@@ -60,9 +64,6 @@ export default async function ChangelogsPage({
           <span className="auth-logo">MY Chess Tour</span>
           <h1 className="auth-heading">{t("heading")}</h1>
           <p className="auth-subheading">{t("subheading")}</p>
-          {locale !== "en" && (
-            <p className="auth-subheading">{t("englishOnly")}</p>
-          )}
           <hr className="divider-gold" />
         </header>
 

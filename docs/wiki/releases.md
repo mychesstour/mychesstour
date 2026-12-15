@@ -48,17 +48,33 @@ Optional one-line headline.
 ### Fixed
 - What was broken and now works.
 
+## Bahasa Malaysia
+
+Tajuk satu baris (pilihan).
+
+### New
+- Apa yang kini boleh dilakukan yang tidak boleh sebelum ini.
+
+### Improved
+- Apa yang berfungsi dengan lebih baik.
+
+### Fixed
+- Apa yang rosak dan kini berfungsi.
+
 <!-- developer notes -->
 
 ## What's Changed
 * … (from "Generate release notes")
 ```
 
+- **Every release is written in both languages** (#929). The English notes come first, then a `## Bahasa Malaysia` heading, then the same notes in Bahasa Malaysia. `/en` shows the English part and `/ms` the Bahasa Malaysia part, on `/changelogs` and in the "What's new" dialog. The heading is visible on the GitHub release page too, so the two languages don't run together there.
+- **Keep the headings `New`, `Improved` and `Fixed` in the Bahasa Malaysia part.** The parser only knows those; the site shows them translated. Translate the headline as well: the Bahasa Malaysia part replaces the English one as a whole, so a headline left out there is missing on `/ms`.
+- **A missing Bahasa Malaysia part falls back to English.** So does one with no items when the English part has some, so a half-written translation never hides the English items. Name UI elements the way `src/i18n/messages/ms.json` does ("Kejohanan Saya", "Tetapan → Tanggungan"). Like the rest of the Bahasa Malaysia UI, the text needs a native speaker's review.
 - **Write for someone who has never seen the code.** "Organizers can download their participant list as a CSV or Excel file", not "Participant CSV/Excel export (#90)". Leave out refactors, dependency bumps and internal tooling.
 - **Everything from `<!-- developer notes -->` on is never shown.** GitHub's generated `## What's Changed`, `## New Contributors` and `**Full Changelog**` end the part for users too. So press "Generate release notes" first, then write the notes for users above the list.
 - **Only `New`, `Improved` and `Fixed` are read**, at any heading level and in any case. Items under any other heading, and list items before the first heading, are dropped. Text before the first heading is the headline.
 - **Items are plain text.** A link keeps its text; bold, italics and code formatting are dropped.
-- **`<!-- silent -->`** for a release with nothing user-visible. It is still listed on `/changelogs`, but never announced in the dialog. A release with no items at all is treated as silent too, and `/changelogs` shows "Behind-the-scenes improvements." for it.
+- **`<!-- silent -->`** for a release with nothing user-visible, in either part; it applies to the whole release. It is still listed on `/changelogs`, but never announced in the dialog. A release whose English part has no items is treated as silent too, and `/changelogs` shows "Behind-the-scenes improvements." for it.
 - **The date is the day the release was published, in Malaysia.** Drafts never show; pre-releases do.
 
 Where it shows up:
@@ -71,7 +87,7 @@ Where it shows up:
 
 ### How the site reads them
 
-- **Cached with no time limit.** `getChangelog()` (`src/services/github/releases.ts`) lists every published release, parses the notes (`src/lib/release-notes.ts`) and caches the result under the `github-releases` tag. It uses `GITHUB_TOKEN` when it is set; without one GitHub allows 60 requests an hour per IP address, shared with whatever else runs there.
+- **Cached with no time limit.** `getChangelog()` (`src/services/github/releases.ts`) lists every published release, parses the notes (`src/lib/release-notes.ts`) and caches the result, both languages in one entry, under the `github-releases` tag. It uses `GITHUB_TOKEN` when it is set; without one GitHub allows 60 requests an hour per IP address, shared with whatever else runs there.
 - **The release webhook invalidates it.** GitHub calls `/api/v1/webhooks/github` on every release event (published, edited, deleted, ...), and the route invalidates the tag. The first request after that is still served the old notes while new ones load, and the next one gets them. If GitHub fails during that reload, the old notes stay.
 - **A failure is never cached.** `/changelogs` says it couldn't load the changelog and links to the releases on GitHub; the dialog stays quiet and tries again on the next page load. The error goes to Sentry.
 - **Releases ahead of the build stay hidden.** A build only lists releases at or before its own version (`APP_VERSION`). A release published on staging doesn't show on production until production carries its tag, and on staging it shows after the redeploy that picks up the tag.
@@ -90,10 +106,10 @@ GitHub sends a `ping` when the webhook is created; its Recent Deliveries tab sho
 ## Cutting a release
 
 1. Merge the release's PRs into `staging`. Nothing deploys yet: staging's database and Worker change only when a release is published.
-2. Draft a GitHub pre-release with a new tag on `staging`. The tag must start with `v` and a digit (`vMAJOR.MINOR.PATCH-beta`), or the resolver and the changelog ignore it. Press **Generate release notes**, then write the notes for users above the generated list, with `<!-- developer notes -->` between them ([format](#writing-the-notes)). Drafts never show on the site, so take your time.
+2. Draft a GitHub pre-release with a new tag on `staging`. The tag must start with `v` and a digit (`vMAJOR.MINOR.PATCH-beta`), or the resolver and the changelog ignore it. Press **Generate release notes**, then write the notes for users above the generated list, in English and then in Bahasa Malaysia under `## Bahasa Malaysia`, with `<!-- developer notes -->` between them and the list ([format](#writing-the-notes)). Drafts never show on the site, so take your time.
 3. **Publish** the release.
 4. **Wait for the staging deploy.** Publishing the release migrates staging's database and then deploys the staging Worker ([below](#deploying-staging-on-release)); it shows in the Actions tab as a **Deploy on release** run. Until it finishes, staging still runs the previous release.
-5. On `staging.mychesstour.com`, check that the footer shows the new tag, that `/changelogs` lists it with your notes, and that the "What's new" dialog appears (set `mct:lastSeenVersion` to the previous version first).
+5. On `staging.mychesstour.com`, check that the footer shows the new tag, that `/en/changelogs` and `/ms/changelogs` list it with your notes in each language, and that the "What's new" dialog appears (set `mct:lastSeenVersion` to the previous version first).
 6. To ship it to production, edit the release and untick **Set as a pre-release** ([Promoting to production](#promoting-to-production)).
 
 To fix the notes later, edit the release on GitHub. Both sites pick up the change through the webhook, without a deploy.

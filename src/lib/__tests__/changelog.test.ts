@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
   compareVersions,
+  entryInLocale,
   hasMissedRelease,
   isReleaseVersion,
   paginateEntries,
@@ -229,5 +230,49 @@ describe("hasMissedRelease", () => {
     ["a build without a release version", "v0.10.0-alpha", "dev"],
   ])("is false for %s", (_, lastSeen, current) => {
     expect(hasMissedRelease(lastSeen, current)).toBe(false);
+  });
+});
+
+describe("entryInLocale", () => {
+  const release = {
+    version: "v0.16.0-beta",
+    date: "2026-12-09",
+    headline: "Now in Bahasa Malaysia.",
+    new: ["Bahasa Malaysia."],
+    improved: ["Error messages."],
+    translations: {
+      ms: {
+        headline: "Kini dalam Bahasa Malaysia.",
+        new: ["Bahasa Malaysia."],
+      },
+    },
+  };
+
+  it("gives the English notes in English, without the translations", () => {
+    expect(entryInLocale(release, "en")).toEqual({
+      version: "v0.16.0-beta",
+      date: "2026-12-09",
+      headline: "Now in Bahasa Malaysia.",
+      new: ["Bahasa Malaysia."],
+      improved: ["Error messages."],
+    });
+  });
+
+  it("swaps in the whole Bahasa Malaysia part, not item by item", () => {
+    expect(entryInLocale(release, "ms")).toEqual({
+      version: "v0.16.0-beta",
+      date: "2026-12-09",
+      headline: "Kini dalam Bahasa Malaysia.",
+      new: ["Bahasa Malaysia."],
+    });
+  });
+
+  it("falls back to English when there is no Bahasa Malaysia part", () => {
+    const { translations: _, ...english } = release;
+    expect(entryInLocale(english, "ms")).toEqual(english);
+  });
+
+  it("keeps a silent release silent in either language", () => {
+    expect(entryInLocale({ ...release, silent: true }, "ms").silent).toBe(true);
   });
 });
