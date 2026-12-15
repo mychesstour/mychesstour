@@ -39,7 +39,7 @@ Every call goes through `chipCollectRequest` (`src/services/chip/chip.ts`), agai
 
 ## CHIP Send (money out)
 
-Every call goes through `chipSendRequest` (`src/services/chip/send.ts`), against `CHIP_SEND_API_URL` with three headers: the bearer key, `epoch`, and a `checksum` recomputed for every request.
+Every call goes through `chipSendRequest` (`src/services/chip/send.ts`), against `CHIP_SEND_API_URL`. Every request is signed with checksum version 2 (#947): it sends the bearer key, `epoch`, `checksum-version: 2`, a fresh `nonce` and a `checksum`. The checksum is lowercase hex `HMAC-SHA512(secret, signing string)`, and the signing string is seven lines joined with a newline: `v2`, the method, the path and query after the host (including `/api`), the SHA-256 of the body, the epoch, the nonce and the API key. `chipSendRequest` serialises the body once and sends the exact string it signed. `chip_send.sh` signs the same way. Webhooks use their own RSA signature, described in [chip-webhook](chip-webhook.md).
 
 CHIP Send documents no idempotency header, so **every Send call is a single attempt**. Duplicates are prevented by `reference` and by our own claims, and retries come from the daily run (`/api/v1/cron/payouts`, 01:00 UTC).
 
