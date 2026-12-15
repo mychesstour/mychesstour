@@ -315,3 +315,22 @@ describe("proxy matcher (#757)", () => {
     expect(matcher.test("/api/v1/changelog")).toBe(true);
   });
 });
+
+describe("proxy trailing slash (#757)", () => {
+  it("drops a trailing slash with a permanent redirect, keeping the query", async () => {
+    const res = await proxy(request("/en/tournaments/?page=2", "GET"));
+    expect(res.status).toBe(308);
+    expect(res.headers.get("location")).toBe(`${SITE}/en/tournaments?page=2`);
+  });
+
+  it("redirects repeated trailing slashes once", async () => {
+    const res = await proxy(request("/api/v1/changelog//", "GET"));
+    expect(res.status).toBe(308);
+    expect(res.headers.get("location")).toBe(`${SITE}/api/v1/changelog`);
+  });
+
+  it("leaves the root alone", async () => {
+    const res = await proxy(request("/", "GET"));
+    expect(res.status).not.toBe(308);
+  });
+});

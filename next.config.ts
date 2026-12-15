@@ -10,6 +10,7 @@ const nextConfig: NextConfig = {
     APP_VERSION: resolveReleaseVersion(),
     APP_COMMIT: resolveReleaseCommit(),
   },
+  skipTrailingSlashRedirect: true,
   experimental: {
     globalNotFound: true,
   },
