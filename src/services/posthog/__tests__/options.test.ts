@@ -20,12 +20,10 @@ describe("posthogOptions", () => {
     expect(options.mask_all_text).toBe(true);
   });
 
-  it("defaults to PostHog Cloud US and honours an override", () => {
-    vi.stubEnv("NEXT_PUBLIC_POSTHOG_HOST", "");
-    expect(posthogOptions(SITE).api_host).toBe("https://us.i.posthog.com");
-
-    vi.stubEnv("NEXT_PUBLIC_POSTHOG_HOST", "https://eu.i.posthog.com");
-    expect(posthogOptions(SITE).api_host).toBe("https://eu.i.posthog.com");
+  it("sends events through the site's own relay", () => {
+    const options = posthogOptions(SITE);
+    expect(options.api_host).toBe(`${SITE}/relay`);
+    expect(options.ui_host).toBe("https://us.posthog.com");
   });
 
   it("tags events with the deploy environment", () => {

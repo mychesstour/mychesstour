@@ -1,13 +1,13 @@
 import type { PostHogConfig } from "posthog-js";
+import { POSTHOG_UI_HOST, RELAY_PATH } from "./hosts";
 import { createBeforeSend } from "./scrub";
 
 export const posthogKey = process.env.NEXT_PUBLIC_POSTHOG_KEY;
 
-const DEFAULT_API_HOST = "https://us.i.posthog.com";
-
 export function posthogOptions(siteOrigin: string): Partial<PostHogConfig> {
   return {
-    api_host: process.env.NEXT_PUBLIC_POSTHOG_HOST || DEFAULT_API_HOST,
+    api_host: `${siteOrigin}${RELAY_PATH}`,
+    ui_host: POSTHOG_UI_HOST,
     defaults: "2026-08-30",
 
     cookieless_mode: "always",
