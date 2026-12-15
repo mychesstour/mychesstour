@@ -34,17 +34,28 @@ The privacy policy says we use no tracking cookies, and the platform asks for no
 - **Do Not Track** is respected (`respect_dnt`).
 - Every event carries an `environment` property from `NEXT_PUBLIC_ENVIRONMENT`, so staging traffic can be filtered out (step 4).
 
+### The relay
+
+Ad-blockers block requests to `*.posthog.com`, so the browser doesn't call PostHog at all (#757). `api_host` is the site's own `/relay`, and a route handler forwards each request to PostHog (`src/app/relay/[...path]/route.ts`, `src/services/posthog/relay.ts`):
+
+- `/relay/static/*` and `/relay/array/*` (scripts the SDK loads later, and remote config) go to `us-assets.i.posthog.com`. Everything else, events and flags included, goes to `us.i.posthog.com`. The hosts are in `src/services/posthog/hosts.ts`.
+- Only `Content-Type`, `Content-Encoding`, `User-Agent` and `PostHog-*` headers are passed on. Cookies (the Supabase session), `Referer` (an unscrubbed URL) and `Authorization` never reach PostHog.
+- The visitor's IP is passed on as `X-Forwarded-For`, read from `cf-connecting-ip` ([ADR 0035](../adr/0035-client-ip-comes-from-cf-connecting-ip.md)). PostHog needs it for the approximate location and for the cookieless visitor hash. Without it every visitor would look like the Worker, and unique counts would collapse. PostHog received the same IP when browsers called it directly, so the privacy policy doesn't change.
+- PostHog's status, body and headers come back unchanged, except `Set-Cookie`. If PostHog can't be reached, the relay answers 502.
+- The matcher in `src/proxy.ts` skips `/relay/`, so relayed requests get no locale redirect, session refresh, rate limit or pre-launch gate. The coming-soon page is counted too.
+- The path avoids words that filter lists match, such as `analytics`, `posthog`, `tracking` or `ingest`. If a list starts blocking `/relay`, rename the path in `hosts.ts` and the proxy matcher together.
+- `ui_host` is `https://us.posthog.com`, so the toolbar still opens PostHog itself.
+- Cost: every batch of events the SDK sends is one Worker request, so analytics adds to the Workers request count.
+
 **Deliberately not done:**
 
-- **Reverse proxy.** Ad-blockers block `*.posthog.com`, so some visits go uncounted. A proxy would route events through our own domain. Through a Next.js rewrite that means a Worker request per event, and the proxy matcher in `src/proxy.ts` would need to exclude the path. Revisit if the numbers look low: point `NEXT_PUBLIC_POSTHOG_HOST` at the proxy and no code changes.
 - **Consent banner.** Not needed while analytics stays cookieless and anonymous. If cookies or identification are ever wanted, switch to `cookieless_mode: "on_reject"` with a banner, and update the policy.
 
 ## Environment variables
 
-| Variable                   | Value                                                                                                    | Production site | Staging site  | Secret?                             |
-| -------------------------- | -------------------------------------------------------------------------------------------------------- | --------------- | ------------- | ----------------------------------- |
-| `NEXT_PUBLIC_POSTHOG_KEY`  | Project API key (step 2), starts with `phc_`                                                             | ✅              | ✅ (same key) | No: it only allows _sending_ events |
-| `NEXT_PUBLIC_POSTHOG_HOST` | Leave unset for PostHog Cloud **US**. `https://eu.i.posthog.com` only if the project is in the EU region | Optional        | Optional      | No                                  |
+| Variable                  | Value                                        | Production site | Staging site  | Secret?                             |
+| ------------------------- | -------------------------------------------- | --------------- | ------------- | ----------------------------------- |
+| `NEXT_PUBLIC_POSTHOG_KEY` | Project API key (step 2), starts with `phc_` | ✅              | ✅ (same key) | No: it only allows _sending_ events |
 
 - `NEXT_PUBLIC_ENVIRONMENT` (already set on both sites) tags each event. Make sure it is `staging` on staging.
 - `NEXT_PUBLIC_` values are **inlined at build time**. Changing them needs a redeploy.
@@ -56,7 +67,7 @@ The privacy policy says we use no tracking cookies, and the platform asks for no
 ### 1. Create the PostHog organization and project
 
 1. Sign up at posthog.com on the **free** plan. Use the shared/ops mailbox, as for Sentry, so ownership survives people changes.
-2. **Choose the region: US Cloud.** This can't be changed later. It decides where analytics data is stored, and the privacy policy says **United States** (it matches Sentry). If you pick EU instead, set `NEXT_PUBLIC_POSTHOG_HOST=https://eu.i.posthog.com` on both sites **and** change the policy wording (step 7).
+2. **Choose the region: US Cloud.** This can't be changed later. It decides where analytics data is stored, and the privacy policy says **United States** (it matches Sentry). If you pick EU instead, change the three hosts in `src/services/posthog/hosts.ts` to `eu.i.posthog.com`, `eu-assets.i.posthog.com` and `eu.posthog.com`, **and** change the policy wording (step 7).
 3. Name the organization (e.g. `MY Chess Tour`) and the project (`my-chess-tour`). One project serves both sites.
 4. When the onboarding asks to install the snippet or run a wizard, **skip it**. The SDK is already wired in.
 
@@ -83,18 +94,18 @@ Then leave **"Filter out internal and test users"** ticked (the default) on insi
 
 ### 5. Configure the deploys
 
-GitHub → Settings → Environments → `production`, `staging` and `preview` → **Add variable**: `NEXT_PUBLIC_POSTHOG_KEY` = the `phc_…` key. It's a variable, not a secret: it ends up in the browser bundle. Add `NEXT_PUBLIC_POSTHOG_HOST` only for an EU project. The build inlines both, so a Worker doesn't need them.
+GitHub → Settings → Environments → `production`, `staging` and `preview` → **Add variable**: `NEXT_PUBLIC_POSTHOG_KEY` = the `phc_…` key. It's a variable, not a secret: it ends up in the browser bundle. The build inlines it, so a Worker doesn't need it.
 
 Then redeploy: **Deploy Workers** → **Run workflow** from `staging` for staging; production picks them up at its next release ([releases.md](./releases.md#redeploying-by-hand)).
 
 ### 6. Verify on staging
 
-1. Open `https://staging.mychesstour.com` in a normal browser window with **ad-blockers off** (they block `us.i.posthog.com`).
-2. DevTools → **Network**, filter `posthog`. Click around: there should be requests to `us.i.posthog.com/e/` (or `/i/v0/e/`) returning 200.
+1. Open `https://staging.mychesstour.com` in a normal browser window. Leave an ad-blocker on if you use one: the [relay](#the-relay) is there to get past it.
+2. DevTools → **Network**, filter `relay`. Click around: there should be requests to `staging.mychesstour.com/relay/i/v0/e/` (or `/relay/e/`) returning 200, and none to `posthog.com`.
 3. DevTools → **Application**: there must be **no** `ph_…` cookie and **no** `ph_…` entries in Local or Session Storage. If there are, cookieless mode isn't active.
 4. In PostHog, **Activity** (live events), with _Filter out internal and test users_ **unticked**: `$pageview` events appear with `environment = staging`.
 5. Scrubbing: visit `https://staging.mychesstour.com/en/auth/login?redirectTo=/my&message=x` and `https://staging.mychesstour.com/en/invitations/test-token-123`. In Activity the URLs must show as `/en/auth/login` and `/en/invitations/:token` (`helper-invitations` and `claim` tokens are scrubbed the same way).
-6. Open one event and check its properties: no `$ip`, and a `$geoip_country_name`.
+6. Open one event and check its properties: no `$ip`, and a `$geoip_country_name` for where you are, not where the Worker ran. The wrong country means the relay isn't passing the IP on.
 7. Tick _Filter out internal and test users_ again: the staging events disappear from insights.
 
 Repeat 1–4 on production after its first deploy with the key (expect `environment = production`, and the events stay visible with the filter ticked).
