@@ -230,6 +230,7 @@ Until launch the [scheduled jobs](#scheduled-jobs) call staging, using the stagi
 - [ ] **CHIP Collect live** keys (#123) and a webhook to `https://www.mychesstour.com/api/v1/webhooks/chip` with the same events and its own public key.
 - [ ] **CHIP Send production** (`CHIP_SEND_API_URL=https://api.chip-in.asia/api`), webhook registered to the production callback, and the Send balance funded with budget approvers in place.
 - [ ] **Uptime monitor** on `https://www.mychesstour.com` (#572).
+- [ ] **Google Search Console:** a Domain property for `mychesstour.com`, verified by a TXT record in Cloudflare DNS ([search-console.md](docs/wiki/search-console.md#setup-once)).
 
 **Cloudflare Workers (production)**
 
@@ -255,3 +256,4 @@ Until launch the [scheduled jobs](#scheduled-jobs) call staging, using the stagi
 - [ ] Smoke-test with a real small payment, then refund it (#129).
 - [ ] Sentry: repeat step 9.1 against production.
 - [ ] PostHog: repeat step 6 against production.
+- [ ] Search Console: submit the sitemap ([search-console.md](docs/wiki/search-console.md#at-launch)).
