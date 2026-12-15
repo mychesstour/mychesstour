@@ -3,33 +3,42 @@ name: Staging database migrations
 # Applies the migrations in supabase/migrations that the staging database
 # hasn't run yet (#631). See docs/wiki/database-migrations.md.
 #
+# A push to staging doesn't run it: publishing a release does, through
+# release-deploy.yml, which migrates staging and then deploys the staging
+# Worker from staging's head, so the schema and the code change together.
+# Run it by hand from staging to migrate without a release.
+#
 # No pull_request trigger: a PR runs the workflow file from its own branch, so
 # it could be edited to leak the database URL. The URL is a secret of the
-# "staging" environment, which only the staging branch can use.
+# "staging" environment, which only the staging branch and v* tags can use.
 on:
-  push:
-    branches: ["staging"]
-    paths:
-      - "supabase/migrations/**"
-      - ".github/workflows/staging-migrations.yml"
+  workflow_call:
+    inputs:
+      ref:
+        description: "Branch or commit whose migrations to apply. Empty means the caller's ref."
+        type: string
+        required: false
+        default: ""
   workflow_dispatch:
 
 permissions:
   contents: read
-
-# Never cancel a migration halfway through.
-concurrency:
-  group: staging-database
-  cancel-in-progress: false
 
 jobs:
   migrate:
     name: Migrate staging
     runs-on: ubuntu-latest
     environment: staging
+    # Never cancel a migration halfway through.
+    concurrency:
+      group: staging-database
+      cancel-in-progress: false
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
 
       - name: Set up the Supabase CLI
         uses: supabase/setup-cli@v3

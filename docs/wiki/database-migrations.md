@@ -1,6 +1,6 @@
 # Database migrations
 
-How schema changes reach staging and production (#631). The Supabase CLI applies every migration a database hasn't run yet: staging automatically on merge, production automatically when a full release is published (#821). Databases are migrated forward, not rebuilt. The exceptions were #696, which flattened the history and reset both databases, and the later flattens, which reset staging only ([Resetting a database](#resetting-a-database)).
+How schema changes reach staging and production (#631). The Supabase CLI applies every migration a database hasn't run yet: staging automatically when any release is published, production automatically when a full release is published (#821). Databases are migrated forward, not rebuilt. The exceptions were #696, which flattened the history and reset both databases, and the later flattens, which reset staging only ([Resetting a database](#resetting-a-database)).
 
 ## Layout
 
@@ -32,12 +32,10 @@ touch "supabase/migrations/$(date -u +%Y%m%d%H%M%S)_short_description.sql"
 
 ### Ordering against the deploy
 
-The migration workflow and the staging Worker deploy start from the same push and run side by side, and a failed migration doesn't stop the deploy. So **a migration must leave the database working for the app version currently deployed**:
+Staging and production both migrate first and deploy only if the migration succeeded ([Staging](#the-workflow), [Production](#production)). The previous version keeps serving while the migration runs, though, and a rollback redeploys an older release on the newer schema. So **a migration must leave the database working for the app version currently deployed**:
 
 - Adding a column, table, function or policy: one migration.
 - Removing or renaming something the deployed app uses: add the new thing in one PR, then drop the old one in a later PR once the app no longer uses it.
-
-Production runs the migration first and deploys only if it succeeded ([Production](#production)), but the previous release keeps serving while the migration runs, and a rollback redeploys an older release on the newer schema. The same rule holds there.
 
 ## Schema rules
 
@@ -62,10 +60,10 @@ The #861 review settled these for every table, new ones included:
 
 **Staging database migrations** (`.github/workflows/staging-migrations.yml`) runs `supabase db push --include-all` against staging, applying every migration it hasn't run yet:
 
-- **On a push to `staging`** (a merge) that touches `supabase/migrations/**`.
-- **From the Actions tab** (Run workflow, with **Use workflow from** set to `staging`). This is only offered once the workflow file is on `master`.
+- **When a release is published**, pre-releases included: the **Deploy on release** workflow calls it with `staging`'s head, then deploys the staging Worker if it succeeded ([releases.md](releases.md#deploying-staging-on-release)). A merge into `staging` migrates nothing.
+- **From the Actions tab** (Run workflow, with **Use workflow from** set to `staging`), to migrate without a release. This is only offered once the workflow file is on `master`.
 
-PRs don't trigger it. A PR runs the workflow file from its own branch, so it could be edited to print the database URL. The URL is therefore a secret of the `staging` GitHub environment, which only jobs on the `staging` branch can use.
+PRs don't trigger it. A PR runs the workflow file from its own branch, so it could be edited to print the database URL. The URL is therefore a secret of the `staging` GitHub environment, which only jobs on the `staging` branch and `v*` tags (release events) can use.
 
 `--include-all` lets through a migration whose timestamp is older than the newest one applied, which happens when two PRs merge in the opposite order from how they were written.
 

@@ -142,8 +142,8 @@ docs/adr/            Architecture decision records: the why behind non-obvious c
 
 1. Branch from `staging`, named after the issue (`633-automate-db-tests`), and reference the issue in commit messages (`… (#633)`).
 2. Open a PR into `staging`; it is squash-merged once CI is green.
-3. A pull request gets a Worker Preview of its own. A merge to `staging` deploys the staging Worker and applies any new migrations to the staging database.
-4. To release: publish a pre-release tagged on `staging`, with notes written for users (they are the changelog); that redeploys staging. To ship it, untick **Set as a pre-release**: that migrates production's database and deploys the tag to the production Worker. Then **merge** (not squash) `staging` into `master`, which keeps the released history and deploys nothing. Step by step: [docs/wiki/releases.md](docs/wiki/releases.md).
+3. A pull request gets a Worker Preview of its own, deleted when it closes. A merge to `staging` deploys nothing.
+4. To release: publish a pre-release tagged on `staging`, with notes written for users (they are the changelog); that applies any new migrations to the staging database and then deploys the staging Worker. To ship it, untick **Set as a pre-release**: that migrates production's database and deploys the tag to the production Worker. Then **merge** (not squash) `staging` into `master`, which keeps the released history and deploys nothing. Step by step: [docs/wiki/releases.md](docs/wiki/releases.md).
 
 ## Scheduled jobs
 

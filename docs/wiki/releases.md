@@ -89,20 +89,20 @@ GitHub sends a `ping` when the webhook is created; its Recent Deliveries tab sho
 
 ## Cutting a release
 
-1. Merge the release's PRs into `staging` and wait for the staging deploy to finish.
+1. Merge the release's PRs into `staging`. Nothing deploys yet: staging's database and Worker change only when a release is published.
 2. Draft a GitHub pre-release with a new tag on `staging`. The tag must start with `v` and a digit (`vMAJOR.MINOR.PATCH-beta`), or the resolver and the changelog ignore it. Press **Generate release notes**, then write the notes for users above the generated list, with `<!-- developer notes -->` between them ([format](#writing-the-notes)). Drafts never show on the site, so take your time.
 3. **Publish** the release.
-4. **Wait for the staging redeploy.** The deploy from step 1 was built before the tag existed, so until staging is rebuilt the footer still shows the previous release plus the commit, and the new release stays hidden. Publishing the release starts that rebuild on its own ([below](#redeploying-staging-on-release)); it shows in the Actions tab as a **Deploy on release** run.
+4. **Wait for the staging deploy.** Publishing the release migrates staging's database and then deploys the staging Worker ([below](#deploying-staging-on-release)); it shows in the Actions tab as a **Deploy on release** run. Until it finishes, staging still runs the previous release.
 5. On `staging.mychesstour.com`, check that the footer shows the new tag, that `/changelogs` lists it with your notes, and that the "What's new" dialog appears (set `mct:lastSeenVersion` to the previous version first).
 6. To ship it to production, edit the release and untick **Set as a pre-release** ([Promoting to production](#promoting-to-production)).
 
 To fix the notes later, edit the release on GitHub. Both sites pick up the change through the webhook, without a deploy.
 
-### Redeploying staging on release
+### Deploying staging on release
 
-A push deploys staging, but creating a tag doesn't. So the **Deploy on release** workflow (`.github/workflows/release-deploy.yml`, #689) runs when a release is published, pre-releases included, and its `worker` job deploys the **staging Worker** from `staging`'s head ([below](#deploying-the-cloudflare-workers)). It builds `staging`'s head, never the tag itself, so a release tagged on an older commit can't roll staging back. If `staging` has moved past the tag, the footer shows the tag plus the newer commit, as for any build between releases.
+Staging changes only on a release: a push to `staging` deploys nothing. The **Deploy on release** workflow (`.github/workflows/release-deploy.yml`, #689) runs when a release is published, pre-releases included. Its `migrate-staging` job applies staging's pending migrations (`staging-migrations.yml`, [database-migrations.md](database-migrations.md#the-workflow)), and only if that succeeds its `worker` job deploys the **staging Worker** ([below](#deploying-the-cloudflare-workers)). Both work from `staging`'s head, never the tag itself, so a release tagged on an older commit can't roll staging back, and the schema and the code always move together. If `staging` has moved past the tag, the footer shows the tag plus the newer commit, as for any build between releases.
 
-A release event runs the workflow file in the tagged commit, so this works for any release tagged on `staging` once the workflow is there. Run by hand from the Actions tab, the workflow only deploys the staging Worker when **Use workflow from** is `staging`: a called workflow keeps the ref it was started from, and the `staging` environment refuses other branches. To redeploy only the Worker, use **Deploy Workers** ([below](#redeploying-by-hand)).
+A release event runs the workflow file in the tagged commit, so this works for any release tagged on `staging` once the workflow is there. Run by hand from the Actions tab, the workflow only migrates and deploys staging when **Use workflow from** is `staging`: a called workflow keeps the ref it was started from, and the `staging` environment refuses other branches. To redeploy only the Worker, use **Deploy Workers** ([below](#redeploying-by-hand)).
 
 ### Promoting to production
 
@@ -123,18 +123,18 @@ Staging and production run on Cloudflare Workers (#795, #800, [ADR 0030](../adr/
 
 | Target | Worker | Deploys | Workflow |
 | -- | -- | -- | -- |
-| Staging | `staging` | every push to `staging`, and every published release (built from `staging`'s head) | `workers-deploy.yml`, `release-deploy.yml` |
+| Staging | `staging` | every published release, after migrating staging's database (built from `staging`'s head); by hand from **Deploy Workers** | `release-deploy.yml`, `workers-deploy.yml` |
 | Production | `production` | every full release, after migrating production's database (built from the release's tag) | `release-deploy.yml` |
-| PR previews | a Worker Preview `pr-<number>` of the staging Worker | every push to a pull request against `staging` from a branch of this repository; deleted when the PR closes | `workers-deploy.yml` |
+| PR previews | a Worker Preview `pr-<number>` of the staging Worker | every push to a pull request against `staging` from a branch of this repository; deleted when the PR closes, and the job fails if it can't be | `workers-deploy.yml` |
 
 All three call `.github/workflows/worker-deploy.yml`, which builds with `vite build --mode <mode>` and then deploys that build with `cf deploy --prebuilt` (`cf previews deploy` for a preview).
 
 - **One config, two Workers.** `cloudflare.config.ts` picks the Worker and its Response Store bucket from cf's mode: `production` → production, anything else → staging. They never share a cache. A preview build uses the staging Worker with its own bucket (`preview-response-store-cache-bodies`), and a preview of production is refused.
 - **Runtime values are declared in `cloudflare.config.ts`.** A server-side `process.env` value reaches the Worker only if the config declares it. Secrets use `bindings.secret()` and get their value on the Worker (dashboard or `npx cf workers secrets update`); a new one needs a value on the staging Worker, its Previews Base and the production Worker before the change that declares it is merged. Plain values use `bindings.text()`: per target in the config's `targets` (`CHIP_SEND_API_URL`, `AUDIT_LOG_PRUNE`, `PRE_LAUNCH`), or once for both (`CLOUDFLARE_EMAIL_ACCOUNT_ID`, `EMAIL_FROM_ADDRESS`). Don't change the Worker's configuration in the dashboard (variables, bindings): CI deploys with `cf deploy --force`, which replaces it with the config's, and Cloudflare's prompt to copy variables into `wrangler.toml` doesn't apply to this project. Secrets are kept across deploys.
-- **Previews never touch production.** They run with the staging Worker's Previews secrets (staging's Supabase project and CHIP sandbox keys) and get their own Durable Object namespace. Their `workers.dev` URL sends `X-Robots-Tag: noindex` (#653). Forks and Dependabot get no preview: their runs can't read the Cloudflare token.
+- **Previews never touch production.** They run with the staging Worker's Previews secrets (staging's Supabase project and CHIP sandbox keys) and get their own Durable Object namespace. The Workers Free plan allows 100 namespaces per account, so every preview left behind counts against it; once they run out, every new preview deploy fails (`[10067]`). Delete leftovers with `npx cf previews delete pr-<number> --worker staging --mode staging --force`. Their `workers.dev` URL sends `X-Robots-Tag: noindex` (#653). Forks and Dependabot get no preview: their runs can't read the Cloudflare token.
 - **Build-time values.** `NEXT_PUBLIC_*` values are inlined by the build, so each target reads them from the GitHub environment of the same name (`staging`, `production`, `preview`). A preview's `NEXT_PUBLIC_SITE_URL` is computed from its URL instead. A missing required value fails the build with an error naming it.
 - **A failed run changes nothing.** The build finishes before anything is uploaded, and cf only moves traffic to a new version after the whole upload succeeds, so the previous version keeps serving. The run's summary and the environment link on the commit or PR show the deployed URL.
-- **Concurrency.** A newer push cancels a staging or preview deploy still in progress. Production deploys queue instead.
+- **Concurrency.** A newer run cancels a staging or preview deploy still in progress. Production deploys queue instead.
 - **Version.** See [On GitHub Actions](#on-github-actions-cloudflare-workers).
 
 ### Pre-launch mode
@@ -173,7 +173,7 @@ The form writes the `waitlist` table with the service role. The table exists onl
 
 **Cloudflare**
 
-1. **API token.** My Profile → API Tokens → Create Token, custom: *Account → Workers Scripts → Edit* and *Account → Workers R2 Storage → Edit*, for this account only. Save it as the repository secret `CLOUDFLARE_API_TOKEN`. `CLOUDFLARE_ACCOUNT_ID` isn't needed: `cloudflare.config.ts` sets `accountId`.
+1. **API token.** My Profile → API Tokens → Create Token, custom: *Account → Workers Scripts → Edit* and *Account → Workers R2 Storage → Edit*, for this account only. It must also be allowed to delete Worker Previews: with only these two, the delete answers 403 "No access to the specified resource". Save it as the repository secret `CLOUDFLARE_API_TOKEN`. `CLOUDFLARE_ACCOUNT_ID` isn't needed: `cloudflare.config.ts` sets `accountId`.
 2. **workers.dev subdomain.** Workers & Pages → Account details → Subdomain. Save the part before `.workers.dev` as the repository variable `WORKERS_DEV_SUBDOMAIN`. Previews build their URL from it.
 3. **Production Worker.** A Worker's first deploy fails until every `bindings.secret()` in `cloudflare.config.ts` has a value, and Actions doesn't upload secrets. So deploy production once by hand, with production's values for all 13 secrets in a JSON file (JSON, not `.env`: cf expands `$VAR` in `.env` files). Delete the file afterwards:
 

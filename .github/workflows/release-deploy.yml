@@ -1,7 +1,8 @@
 name: Deploy on release
 
-# Publishing a release, pre-releases included, redeploys staging from
-# staging's head. A full release, or a pre-release later changed to a full
+# Publishing a release, pre-releases included, migrates staging's database and
+# then deploys the staging Worker, both from staging's head. A push to staging
+# deploys nothing. A full release, or a pre-release later changed to a full
 # release, also migrates production's database and deploys the release's own
 # tag to the production Worker (#821). GitHub sends "published" and
 # "released" together for a full release, as two runs, so staging listens to
@@ -9,7 +10,7 @@ name: Deploy on release
 #
 # Run by hand from a v* tag (Run workflow, Use workflow from: the tag), it
 # redeploys that tag to production without migrating: the rollback path.
-# Run by hand from staging, it redeploys staging.
+# Run by hand from staging, it migrates and redeploys staging.
 on:
   release:
     types: [published, released]
@@ -18,7 +19,21 @@ on:
 permissions: {}
 
 jobs:
-  # The staging Worker. It builds staging's head, never the tag itself, so a
+  # Staging's database, migrated from staging's head before its Worker is
+  # rebuilt, as production's is.
+  migrate-staging:
+    name: Migrate staging
+    if: >-
+      github.event.action == 'published' ||
+      (github.event_name == 'workflow_dispatch' && github.ref_name == 'staging')
+    permissions:
+      contents: read
+    uses: ./.github/workflows/staging-migrations.yml
+    with:
+      ref: staging
+    secrets: inherit
+
+  # The staging Worker, only after its migrations succeeded. It builds staging's head, never the tag itself, so a
   # release tagged on an older commit can't roll staging back. Release events
   # run on the tag, so the staging environment must admit v* tags
   # (docs/wiki/releases.md).
@@ -27,7 +42,10 @@ jobs:
   # environment.
   worker:
     name: Deploy the staging Worker
+    needs: migrate-staging
     if: >-
+      !cancelled() &&
+      needs.migrate-staging.result == 'success' &&
       contains(vars.WORKERS_DEPLOY_TARGETS, 'staging') &&
       (github.event.action == 'published' ||
        (github.event_name == 'workflow_dispatch' && github.ref_name == 'staging'))
