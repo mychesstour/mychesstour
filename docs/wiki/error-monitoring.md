@@ -18,6 +18,12 @@ The code is in place and does **nothing** until `NEXT_PUBLIC_SENTRY_DSN` is set 
 
 The `console.error` row matters most. Most failures in this app never throw: a route catches the error, logs it, and returns a 4xx/5xx. Without that integration none of them would show up. A `console.error` that includes an `Error` becomes an exception event with a stack trace; one without becomes a message event. Either way, every argument that was logged is attached as `extra.arguments`.
 
+**How a message event is titled and grouped (#946).** The SDK builds a message event around a synthetic exception that has no type, so Sentry used to title it after the top stack frame: the integration's own minified handler, `h`. `beforeSend` in `src/services/sentry/server.ts` runs `titleConsoleEvent` (`src/services/sentry/console-events.ts`) on every event the integration captured that has no type:
+
+- The exception gets the type `ConsoleError`, and its value is rebuilt from the logged arguments the way the console prints them: `%s`/`%d`/`%%` placeholders are filled in, an object shows its `message`, and any other object is left out of the title instead of appearing as `[object Object]`. The full arguments stay in `extra.arguments`.
+- The fingerprint is `["console", <message>]`, with emails, UUIDs and numbers replaced by `<email>`, `<id>` and `<n>`. Each log line is then one issue, whatever ids it carries and whichever build logged it.
+- A `console.error` that includes an `Error` keeps that error's type, title and default grouping.
+
 **Flushing after the response.** Sentry sends events in the background. `src/services/sentry/flush-after-response.ts` schedules `Sentry.flush()` with Next's `after()` for every captured event, so the runtime stays alive until the event is sent. It was added for Netlify, and the Workers still need it (#934): `@sentry/nextjs` only waits for a flush through Vercel's `waitUntil`, while vinext's `after()` hands the flush to the Worker's `ctx.waitUntil`. Step 9 below verifies delivery on real infrastructure. It is the one part that tests can't cover.
 
 **Page addresses are scrubbed before they are sent.** `scrubUrlsIntegration` (`src/services/sentry/scrub.ts`) runs on every event, browser and server. It cuts each URL down with the same `scrubUrl` that PostHog uses (`src/lib/http/scrub-url.ts`): the fragment goes, every query parameter not on the allowlist goes (so `/auth/callback?code=…` and `token_hash` never reach Sentry), and the token in `/invitations/<token>`, `/helper-invitations/<token>`, `/claim/<token>` and their `/api/v1/…` routes becomes `:token`. It covers the request URL and `Referer`, navigation and fetch breadcrumbs, the page list of a replay, and a trace's name, span names and URL attributes (#944). It also drops the request's query string, cookies and body, which `dataCollection` already keeps out.
@@ -253,7 +259,7 @@ Then repeat step 9.1 against production once, right after its first deploy with 
 
 ## Day-to-day
 
-- **Grouping.** Log messages that interpolate an id (e.g. ``console.error(`Refund ${id}: settle_refund failed`, error)``) group by the attached `Error` when there is one. Without one, each id becomes its own issue. If that gets noisy, add a fingerprint rule under **Settings → Projects → my-chess-tour → Issue Grouping**, or move the id out of the message string and into a separate argument.
+- **Grouping.** Log messages that interpolate an id (e.g. ``console.error(`Refund ${id}: settle_refund failed`, error)``) group by the attached `Error` when there is one. Without one, the id is taken out of the fingerprint ([How a message event is titled and grouped](#what-gets-reported)), so every refund's failure lands in one issue.
 - **Expected 4xx noise.** Some routes `console.error` on client mistakes (e.g. invalid JSON). Archive those issues with *"until it escalates"* rather than deleting the log line.
 - **Quota.** The free plan includes 5,000 errors a month. Check **Stats** weekly for the first month after launch.
 

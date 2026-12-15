@@ -10,9 +10,18 @@ vi.mock("../flush-after-response", () => ({
   flushAfterResponseIntegration: () => ({ name: "FlushAfterResponse" }),
 }));
 
+import { titleConsoleEvent } from "../console-events";
 import { initServerSentry } from "../server";
 
 describe("initServerSentry", () => {
+  it("titles console-captured events by their message", () => {
+    initServerSentry();
+
+    expect(init).toHaveBeenCalledWith(
+      expect.objectContaining({ beforeSend: titleConsoleEvent }),
+    );
+  });
+
   it("sends no trace headers to the services the Worker calls", () => {
     initServerSentry();
 
