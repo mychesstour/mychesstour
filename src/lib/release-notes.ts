@@ -1,13 +1,16 @@
 import {
   CHANGE_GROUPS,
   isReleaseVersion,
-  type ChangelogEntry,
+  type ChangelogNotes,
+  type ReleaseEntry,
 } from "@/lib/changelog";
 import { toCalendarDateInTimeZone } from "@/lib/tournaments/datetime";
 
 type ChangeKey = (typeof CHANGE_GROUPS)[number]["key"];
 
-export type ReleaseNotes = Omit<ChangelogEntry, "version" | "date">;
+export type ReleaseNotes = Omit<ReleaseEntry, "version" | "date">;
+
+const BAHASA_MALAYSIA = /^ {0,3}#{1,6}[ \t]+Bahasa Malaysia[ \t#]*$/im;
 
 const END_OF_USER_NOTES = [
   /<!--\s*developer notes\s*-->/i,
@@ -58,12 +61,35 @@ function groupFor(heading: string): ChangeKey | null {
   );
 }
 
+function itemCount(notes: ChangelogNotes): number {
+  return CHANGE_GROUPS.reduce(
+    (count, { key }) => count + (notes[key]?.length ?? 0),
+    0,
+  );
+}
+
 export function parseReleaseNotes(
   body: string | null | undefined,
 ): ReleaseNotes {
   const text = userNotes(body);
-  const silent = SILENT_PATTERN.test(text);
+  const marker = BAHASA_MALAYSIA.exec(text);
+  const english = parseNotes(marker ? text.slice(0, marker.index) : text);
+  const notes: ReleaseNotes = { ...english };
 
+  if (marker) {
+    const malay = parseNotes(text.slice(marker.index + marker[0].length));
+    const covers =
+      itemCount(malay) > 0 ||
+      (itemCount(english) === 0 && malay.headline !== undefined);
+    if (covers) notes.translations = { ms: malay };
+  }
+  if (SILENT_PATTERN.test(text) || itemCount(english) === 0) {
+    notes.silent = true;
+  }
+  return notes;
+}
+
+function parseNotes(text: string): ChangelogNotes {
   const headline: string[] = [];
   const groups: Record<ChangeKey, string[]> = {
     new: [],
@@ -106,17 +132,14 @@ export function parseReleaseNotes(
     }
   }
 
-  const notes: ReleaseNotes = {};
+  const notes: ChangelogNotes = {};
   const summary = plainText(headline.join(" "));
   if (summary) notes.headline = summary;
 
-  let count = 0;
   for (const { key } of CHANGE_GROUPS) {
     const items = groups[key].map(plainText).filter(Boolean);
     if (items.length) notes[key] = items;
-    count += items.length;
   }
-  if (silent || count === 0) notes.silent = true;
   return notes;
 }
 
@@ -127,9 +150,7 @@ export interface GitHubRelease {
   body?: string | null;
 }
 
-export function toChangelogEntry(
-  release: GitHubRelease,
-): ChangelogEntry | null {
+export function toChangelogEntry(release: GitHubRelease): ReleaseEntry | null {
   if (release.draft || !isReleaseVersion(release.tag_name)) return null;
   const date = toCalendarDateInTimeZone(release.published_at);
   if (!date) return null;

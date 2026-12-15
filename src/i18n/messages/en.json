@@ -738,7 +738,6 @@
     "metaDescription": "What's new in MY Chess Tour: every release, newest first, with what was added, improved and fixed.",
     "heading": "Changelog",
     "subheading": "What changed in each release, newest first.",
-    "englishOnly": "Release notes are written in English.",
     "loadFailed": "We couldn't load the changelog right now. Please try again later, or <link>see the releases on GitHub</link>.",
     "none": "No releases yet.",
     "latest": "Latest",

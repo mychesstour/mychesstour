@@ -1,11 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import {
   compareVersions,
+  entryInLocale,
   isReleaseVersion,
   releasedEntries,
 } from "@/lib/changelog";
 import { loadChangelog } from "@/services/github/releases";
-import { errorText, withRequestLocale } from "@/i18n/api-locale";
+import { apiLocale, errorText, withRequestLocale } from "@/i18n/api-locale";
 
 /**
  * GET /api/v1/changelog?after=v0.10.0-alpha
@@ -38,8 +39,9 @@ async function handleGet(request: NextRequest): Promise<NextResponse> {
     );
   }
 
+  const locale = apiLocale();
   const entries = releasedEntries(
-    changelog,
+    changelog.map((entry) => entryInLocale(entry, locale)),
     process.env.APP_VERSION ?? "",
   ).filter((entry) => compareVersions(entry.version, after) > 0);
   return NextResponse.json({ data: { entries } });

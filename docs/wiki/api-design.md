@@ -174,7 +174,7 @@ Admin **pages** with no route of their own read through the server (e.g. `/admin
 
 | Method | Path | Who | What |
 | -- | -- | -- | -- |
-| GET | `/changelog` | Public | `?after=v0.10.0-alpha`: the releases after that one that this build carries, newest first, from the cached GitHub release notes (#640). Used by the "What's new" dialog. 503 when GitHub can't be read. |
+| GET | `/changelog` | Public | `?after=v0.10.0-alpha`: the releases after that one that this build carries, newest first, from the cached GitHub release notes (#640), in the request's language (`NEXT_LOCALE`, then `Accept-Language`), with English where a release has no Bahasa Malaysia notes (#929). Used by the "What's new" dialog. 503 when GitHub can't be read. |
 
 ### Webhooks and crons (machine callers)
 

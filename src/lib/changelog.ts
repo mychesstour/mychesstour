@@ -1,11 +1,35 @@
-export interface ChangelogEntry {
-  version: string;
-  date: string;
+import type { Locale } from "@/i18n/locales";
+
+export interface ChangelogNotes {
   headline?: string;
-  silent?: boolean;
   new?: readonly string[];
   improved?: readonly string[];
   fixed?: readonly string[];
+}
+
+export interface ChangelogEntry extends ChangelogNotes {
+  version: string;
+  date: string;
+  silent?: boolean;
+}
+
+export interface ReleaseEntry extends ChangelogEntry {
+  translations?: Partial<Record<Locale, ChangelogNotes>>;
+}
+
+export function entryInLocale(
+  entry: ReleaseEntry,
+  locale: Locale,
+): ChangelogEntry {
+  const { translations, ...english } = entry;
+  const notes = translations?.[locale];
+  if (!notes) return english;
+  return {
+    version: entry.version,
+    date: entry.date,
+    ...(entry.silent && { silent: entry.silent }),
+    ...notes,
+  };
 }
 
 export const CHANGE_GROUPS = [

@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
-import type { ChangelogEntry } from "@/lib/changelog";
+import type { ChangelogEntry, ReleaseEntry } from "@/lib/changelog";
 
 vi.mock("@/components/NavBar", () => ({
   default: vi.fn().mockReturnValue(null),
@@ -11,6 +11,14 @@ const { mockLoadChangelog } = vi.hoisted(() => ({
 }));
 vi.mock("@/services/github/releases", () => ({
   loadChangelog: mockLoadChangelog,
+}));
+
+const { mockCurrentLocale } = vi.hoisted(() => ({
+  mockCurrentLocale: vi.fn(),
+}));
+vi.mock("@/i18n/server", () => ({
+  currentLocale: mockCurrentLocale,
+  localePath: async (path: string) => path,
 }));
 
 vi.mock("next/navigation", () => ({
@@ -59,6 +67,7 @@ async function render(page?: string | string[]) {
 describe("/changelogs", () => {
   beforeEach(() => {
     mockLoadChangelog.mockResolvedValue(ENTRIES);
+    mockCurrentLocale.mockResolvedValue("en");
   });
 
   afterEach(() => {
@@ -98,6 +107,44 @@ describe("/changelogs", () => {
     const html = await render();
     expect(html.match(/>Improved<\/h3>/g)).toHaveLength(2);
     expect(html.match(/>New<\/h3>/g)).toHaveLength(1);
+  });
+
+  describe("in each language", () => {
+    const BILINGUAL: ReleaseEntry[] = [
+      {
+        version: "v0.11.0-alpha",
+        date: "2026-11-19",
+        headline: "Tournaments up front.",
+        new: ["A bug report button."],
+        translations: {
+          ms: {
+            headline: "Kejohanan di hadapan.",
+            new: ["Butang lapor pepijat."],
+          },
+        },
+      },
+      { version: "v0.10.0-alpha", date: "2026-11-18", improved: ["Faster."] },
+    ];
+
+    beforeEach(() => {
+      mockLoadChangelog.mockResolvedValue(BILINGUAL);
+    });
+
+    it("shows the English notes on /en", async () => {
+      const html = await render();
+      expect(html).toContain("Tournaments up front.");
+      expect(html).toContain("A bug report button.");
+      expect(html).not.toContain("Kejohanan di hadapan.");
+    });
+
+    it("shows the Bahasa Malaysia notes on /ms, English where there are none", async () => {
+      mockCurrentLocale.mockResolvedValue("ms");
+      const html = await render();
+      expect(html).toContain("Kejohanan di hadapan.");
+      expect(html).toContain("Butang lapor pepijat.");
+      expect(html).not.toContain("Tournaments up front.");
+      expect(html).toContain("Faster.");
+    });
   });
 
   it("says something for a release with no notes", async () => {
