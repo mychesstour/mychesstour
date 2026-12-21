@@ -1330,10 +1330,3 @@ Constraints on `bug_reports`:
 | `tournament_format_type`            | `classical`, `rapid`, `blitz`                                                                                             |
 | `tournament_status`                 | `draft`, `pending_funding`, `published`, `cancelled`                                                                      |
 | `winner_reminder_stage`             | `first`, `second`                                                                                                         |
-# Review
-- rename `player_profiles` to `players`
-- move `users.avatar_path` to `players`
-- column order for `users`: `id`, `email`, `email_canonical`, `locale`, `verified_at`, `terms_version`, `terms_accepted_at`, `created_at`, `updated_at`, `deleted_at`
-- always use permissions for RBAC, not roles -> add this to memory
-- rename `organization_memberships` to `organization_members`
-- column for `organization_members`: `organization_id` (on delete cascade), `user_id` (on delete cascade), `role_id` (on delete restrict), `created_at`

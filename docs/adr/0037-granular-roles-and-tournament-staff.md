@@ -3,6 +3,12 @@
 - Status: Proposed
 - Date: 2026-12-16
 - Issue: —
+- Update (2026-12-22): `platform.dashboard.read` is dropped from the platform
+  matrix. Every platform role held it, and the dashboard's totals (users,
+  organizations, tournaments, registrations, revenue, stuck refunds) would
+  have shown money figures to a role without `platform.payment.read` or
+  `platform.refund.read`. Each dashboard card checks its own resource's read
+  key instead, and `/admin` opens for anyone holding a `platform.*` key.
 
 ## Context
 
