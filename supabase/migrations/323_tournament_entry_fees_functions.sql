@@ -1,0 +1,124 @@
+-- =============================================================================
+-- tournament_entry_fees: functions (#1104)
+-- replace_tournament_entry_fees reads registrations (#1110) when it runs.
+-- =============================================================================
+
+-- The only write path for a tournament's entry fees: replaces the whole set
+-- with p_fees, a JSON array of fee objects
+--   {tier, amount_cents, titles, min_rating, max_rating, min_age, max_age,
+--    early_bird_until, early_bird_discount_cents, late_from, late_fee_cents}
+-- numbered 1, 2, 3, … in the order given. Every rule on a single fee is a
+-- CHECK, so a bad fee fails the insert with its constraint's name; the rules
+-- against the tournament (a standard fee once published, an age cutoff for
+-- an age_based fee, the early-bird and late periods) are checked at commit.
+-- Refuses with:
+--   FORBIDDEN (42501)          p_user_id lacks tournament.update
+--   (P0002)                    no such tournament
+--   ENTRY_FEES_FROZEN (P0001)  the tournament has a registration: from then on
+--                              fees don't change (a reschedule shifts their
+--                              periods itself)
+--   INVALID_ENTRY_FEES (22023) p_fees isn't a JSON array
+CREATE FUNCTION replace_tournament_entry_fees(
+  p_tournament_id uuid,
+  p_user_id       uuid,
+  p_fees          jsonb
+)
+RETURNS SETOF tournament_entry_fees
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_org_id uuid;
+BEGIN
+  SELECT organization_id INTO v_org_id
+  FROM tournaments
+  WHERE id = p_tournament_id
+  FOR UPDATE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'tournament % not found', p_tournament_id USING ERRCODE = 'P0002';
+  END IF;
+  PERFORM assert_org_permission(p_user_id, v_org_id, 'tournament.update');
+
+  IF p_fees IS NULL OR jsonb_typeof(p_fees) <> 'array' THEN
+    RAISE EXCEPTION 'INVALID_ENTRY_FEES: fees must be a JSON array' USING ERRCODE = '22023';
+  END IF;
+
+  IF EXISTS (SELECT 1 FROM registrations WHERE tournament_id = p_tournament_id) THEN
+    RAISE EXCEPTION 'ENTRY_FEES_FROZEN: tournament % has registrations; its entry fees can no longer change', p_tournament_id
+      USING ERRCODE = 'P0001';
+  END IF;
+
+  DELETE FROM tournament_entry_fees WHERE tournament_id = p_tournament_id;
+
+  RETURN QUERY
+  INSERT INTO tournament_entry_fees (
+    id, tournament_id, tier, amount_cents, titles, min_rating, max_rating, min_age, max_age,
+    early_bird_until, early_bird_discount_cents, late_from, late_fee_cents
+  )
+  SELECT
+    f.n::smallint,
+    p_tournament_id,
+    (f.fee ->> 'tier')::entry_fee_tier,
+    (f.fee ->> 'amount_cents')::integer,
+    CASE WHEN jsonb_typeof(f.fee -> 'titles') = 'array'
+         THEN ARRAY(SELECT jsonb_array_elements_text(f.fee -> 'titles'))::chess_title[] END,
+    (f.fee ->> 'min_rating')::smallint,
+    (f.fee ->> 'max_rating')::smallint,
+    (f.fee ->> 'min_age')::smallint,
+    (f.fee ->> 'max_age')::smallint,
+    (f.fee ->> 'early_bird_until')::timestamptz,
+    (f.fee ->> 'early_bird_discount_cents')::integer,
+    (f.fee ->> 'late_from')::timestamptz,
+    (f.fee ->> 'late_fee_cents')::integer
+  FROM jsonb_array_elements(p_fees) WITH ORDINALITY AS f(fee, n)
+  ORDER BY f.n
+  RETURNING *;
+END;
+$$;
+
+REVOKE EXECUTE ON FUNCTION replace_tournament_entry_fees(uuid, uuid, jsonb) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION replace_tournament_entry_fees(uuid, uuid, jsonb) TO service_role;
+
+-- At commit, for a tournament a statement touched (through its fees or the
+-- watched tournaments columns):
+--   'standard'    a tournament that isn't a draft has a standard fee
+--                 (trg_tournament_entry_fees_standard);
+--   'age_cutoff'  a tournament with an age_based fee has an age_cutoff_date
+--                 (trg_tournament_entry_fees_age_cutoff).
+CREATE FUNCTION check_tournament_entry_fees()
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = public
+AS $$
+DECLARE
+  v_row jsonb := to_jsonb(COALESCE(NEW, OLD));
+  v_id  uuid  := (v_row ->> CASE WHEN TG_TABLE_NAME = 'tournaments' THEN 'id' ELSE 'tournament_id' END)::uuid;
+  v_t   tournaments;
+BEGIN
+  SELECT * INTO v_t FROM tournaments WHERE id = v_id;
+  IF NOT FOUND THEN
+    RETURN NULL;
+  END IF;
+
+  IF TG_ARGV[0] = 'standard'
+     AND v_t.status <> 'draft'
+     AND NOT EXISTS (SELECT 1 FROM tournament_entry_fees
+                     WHERE tournament_id = v_id AND tier = 'standard') THEN
+    RAISE EXCEPTION 'STANDARD_FEE_REQUIRED: tournament % is % without a standard entry fee', v_id, v_t.status
+      USING ERRCODE = '23514';
+  END IF;
+
+  IF TG_ARGV[0] = 'age_cutoff'
+     AND v_t.age_cutoff_date IS NULL
+     AND EXISTS (SELECT 1 FROM tournament_entry_fees
+                 WHERE tournament_id = v_id AND tier = 'age_based') THEN
+    RAISE EXCEPTION 'AGE_CUTOFF_REQUIRED: tournament % has an age_based fee but no age_cutoff_date', v_id
+      USING ERRCODE = '23514';
+  END IF;
+
+  RETURN NULL;
+END;
+$$;
+
+REVOKE EXECUTE ON FUNCTION check_tournament_entry_fees() FROM PUBLIC, anon, authenticated;
