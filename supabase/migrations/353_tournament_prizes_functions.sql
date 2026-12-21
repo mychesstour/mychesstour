@@ -1,0 +1,234 @@
+-- =============================================================================
+-- tournament_prizes: functions (#1107)
+-- record_tournament_winner reads tournament_cancellation_requests and
+-- registrations, which come later; PL/pgSQL resolves them when it runs.
+-- =============================================================================
+
+-- The first day a tournament's winners can no longer be corrected: results
+-- are final from the 3rd day after the last day of play (was + 31).
+CREATE FUNCTION results_final_on(p_end_date date)
+RETURNS date
+LANGUAGE sql
+IMMUTABLE
+SET search_path = public
+AS $$
+  SELECT p_end_date + 3;
+$$;
+
+-- Whether a tournament declares at least one prize (was a read of the
+-- tournaments.prizes jsonb; now takes the tournament).
+CREATE FUNCTION declares_prizes(p_tournament_id uuid)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SET search_path = public
+AS $$
+  SELECT EXISTS (SELECT 1 FROM tournament_prizes WHERE tournament_id = p_tournament_id);
+$$;
+
+-- The only write path for a tournament's prize set: replaces every category
+-- and prize with p_categories, a JSON array in display order of
+--   {name, prizes: [{placement, cash_cents, items, description}, …]}
+-- (a special prize is a category with one prize and no placement). Every
+-- rule on a single row is a CHECK or unique index, so a bad prize fails with
+-- its constraint's name.
+-- Refuses with:
+--   FORBIDDEN (42501)          p_user_id lacks tournament.update
+--   (P0002)                    no such tournament
+--   PRIZES_FROZEN (P0001)      a prize already has a winner
+--   INVALID_PRIZES (22023)     p_categories isn't a JSON array of objects
+--                              with a prizes array
+CREATE FUNCTION replace_tournament_prizes(
+  p_tournament_id uuid,
+  p_user_id       uuid,
+  p_categories    jsonb
+)
+RETURNS integer
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_org_id   uuid;
+  v_category jsonb;
+  v_n        integer;
+  v_cat_id   uuid;
+  v_count    integer := 0;
+BEGIN
+  SELECT organization_id INTO v_org_id
+  FROM tournaments
+  WHERE id = p_tournament_id
+  FOR UPDATE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'tournament % not found', p_tournament_id USING ERRCODE = 'P0002';
+  END IF;
+  PERFORM assert_org_permission(p_user_id, v_org_id, 'tournament.update');
+
+  IF p_categories IS NULL OR jsonb_typeof(p_categories) <> 'array' THEN
+    RAISE EXCEPTION 'INVALID_PRIZES: categories must be a JSON array' USING ERRCODE = '22023';
+  END IF;
+
+  IF EXISTS (SELECT 1 FROM tournament_prizes
+             WHERE tournament_id = p_tournament_id AND winner IS NOT NULL) THEN
+    RAISE EXCEPTION 'PRIZES_FROZEN: tournament % has recorded winners; its prizes can no longer change', p_tournament_id
+      USING ERRCODE = 'P0001';
+  END IF;
+
+  DELETE FROM tournament_prize_categories WHERE tournament_id = p_tournament_id;
+
+  FOR v_category, v_n IN
+    SELECT c, n FROM jsonb_array_elements(p_categories) WITH ORDINALITY AS t(c, n)
+  LOOP
+    IF jsonb_typeof(v_category -> 'prizes') IS DISTINCT FROM 'array' THEN
+      RAISE EXCEPTION 'INVALID_PRIZES: category % has no prizes array', v_n USING ERRCODE = '22023';
+    END IF;
+
+    INSERT INTO tournament_prize_categories (tournament_id, name, sort_order)
+    VALUES (p_tournament_id, v_category ->> 'name', (v_n - 1)::smallint)
+    RETURNING id INTO v_cat_id;
+
+    INSERT INTO tournament_prizes (tournament_id, category_id, placement, cash_cents, items, description)
+    SELECT p_tournament_id,
+           v_cat_id,
+           (p ->> 'placement')::smallint,
+           (p ->> 'cash_cents')::integer,
+           CASE WHEN jsonb_typeof(p -> 'items') = 'array'
+                THEN ARRAY(SELECT jsonb_array_elements_text(p -> 'items'))::prize_item[]
+                ELSE '{}' END,
+           p ->> 'description'
+    FROM jsonb_array_elements(v_category -> 'prizes') AS p;
+    v_count := v_count + jsonb_array_length(v_category -> 'prizes');
+  END LOOP;
+
+  RETURN v_count;
+END;
+$$;
+
+REVOKE EXECUTE ON FUNCTION replace_tournament_prizes(uuid, uuid, jsonb) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION replace_tournament_prizes(uuid, uuid, jsonb) TO service_role;
+
+-- An organizer records the winner of a prize (#831), from the tournament's
+-- last day of play until results_final_on (venue date). The winner must hold
+-- a confirmed registration. Takes the tournament row lock, so it is ordered
+-- against a prize edit or a cancellation. Returns the prize id.
+-- Refusals are P0001 'TOURNAMENT_WINNER_NOT_ALLOWED: <code>'; a missing
+-- tournament or prize is P0002; a prize that already has a winner, or a
+-- player who already won a prize here (#901), is 23505.
+CREATE FUNCTION record_tournament_winner(
+  p_tournament_id uuid,
+  p_prize_id      uuid,
+  p_player_id     uuid,
+  p_entered_by    uuid
+)
+RETURNS uuid
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_tournament tournaments;
+  v_today      date;
+  v_winner     uuid;
+BEGIN
+  SELECT * INTO v_tournament FROM tournaments WHERE id = p_tournament_id FOR UPDATE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'tournament % not found', p_tournament_id USING ERRCODE = 'P0002';
+  END IF;
+  PERFORM assert_org_permission(p_entered_by, v_tournament.organization_id, 'winner.update');
+
+  IF v_tournament.status = 'cancelled' THEN
+    RAISE EXCEPTION 'TOURNAMENT_WINNER_NOT_ALLOWED: tournament_cancelled' USING ERRCODE = 'P0001';
+  END IF;
+  IF v_tournament.status <> 'published' THEN
+    RAISE EXCEPTION 'TOURNAMENT_WINNER_NOT_ALLOWED: tournament_not_published' USING ERRCODE = 'P0001';
+  END IF;
+  IF EXISTS (
+    SELECT 1 FROM tournament_cancellation_requests c
+    WHERE c.tournament_id = p_tournament_id AND c.status = 'pending'
+  ) THEN
+    RAISE EXCEPTION 'TOURNAMENT_WINNER_NOT_ALLOWED: cancellation_pending' USING ERRCODE = 'P0001';
+  END IF;
+
+  v_today := (now() AT TIME ZONE v_tournament.timezone)::date;
+  IF v_today < v_tournament.end_date THEN
+    RAISE EXCEPTION 'TOURNAMENT_WINNER_NOT_ALLOWED: tournament_not_finished' USING ERRCODE = 'P0001';
+  END IF;
+  IF v_today >= results_final_on(v_tournament.end_date) THEN
+    RAISE EXCEPTION 'TOURNAMENT_WINNER_NOT_ALLOWED: results_final' USING ERRCODE = 'P0001';
+  END IF;
+
+  SELECT winner INTO v_winner
+  FROM tournament_prizes
+  WHERE id = p_prize_id AND tournament_id = p_tournament_id
+  FOR UPDATE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'prize % not found in tournament %', p_prize_id, p_tournament_id USING ERRCODE = 'P0002';
+  END IF;
+  IF v_winner IS NOT NULL THEN
+    RAISE EXCEPTION 'prize % already has a winner', p_prize_id USING ERRCODE = '23505';
+  END IF;
+
+  IF p_player_id IS NULL OR NOT EXISTS (
+    SELECT 1 FROM registrations r
+    WHERE r.tournament_id = p_tournament_id AND r.player_id = p_player_id AND r.status = 'confirmed'
+  ) THEN
+    RAISE EXCEPTION 'TOURNAMENT_WINNER_NOT_ALLOWED: winner_not_registered' USING ERRCODE = 'P0001';
+  END IF;
+
+  UPDATE tournament_prizes
+  SET winner            = p_player_id,
+      winner_entered_by = p_entered_by,
+      winner_entered_at = now()
+  WHERE id = p_prize_id;
+
+  RETURN p_prize_id;
+END;
+$$;
+
+REVOKE EXECUTE ON FUNCTION record_tournament_winner(uuid, uuid, uuid, uuid) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION record_tournament_winner(uuid, uuid, uuid, uuid) TO service_role;
+
+-- Takes a recorded winner back so the right player can be entered. P0002
+-- when the prize isn't this tournament's or has no winner; P0001
+-- 'TOURNAMENT_WINNER_NOT_ALLOWED: results_final' once the results are final.
+CREATE FUNCTION remove_tournament_winner(
+  p_tournament_id uuid,
+  p_prize_id      uuid,
+  p_removed_by    uuid
+)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_tournament tournaments;
+BEGIN
+  SELECT * INTO v_tournament FROM tournaments WHERE id = p_tournament_id FOR UPDATE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'tournament % not found', p_tournament_id USING ERRCODE = 'P0002';
+  END IF;
+  PERFORM assert_org_permission(p_removed_by, v_tournament.organization_id, 'winner.update');
+
+  IF NOT EXISTS (
+    SELECT 1 FROM tournament_prizes
+    WHERE id = p_prize_id AND tournament_id = p_tournament_id AND winner IS NOT NULL
+  ) THEN
+    RAISE EXCEPTION 'no recorded winner for prize % in tournament %', p_prize_id, p_tournament_id
+      USING ERRCODE = 'P0002';
+  END IF;
+
+  IF (now() AT TIME ZONE v_tournament.timezone)::date >= results_final_on(v_tournament.end_date) THEN
+    RAISE EXCEPTION 'TOURNAMENT_WINNER_NOT_ALLOWED: results_final' USING ERRCODE = 'P0001';
+  END IF;
+
+  UPDATE tournament_prizes
+  SET winner            = NULL,
+      winner_entered_by = NULL,
+      winner_entered_at = NULL
+  WHERE id = p_prize_id;
+END;
+$$;
+
+REVOKE EXECUTE ON FUNCTION remove_tournament_winner(uuid, uuid, uuid) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION remove_tournament_winner(uuid, uuid, uuid) TO service_role;
