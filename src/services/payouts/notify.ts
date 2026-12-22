@@ -13,6 +13,40 @@ import {
   loadPlatformAdminRecipients,
 } from "./recipients";
 
+interface AdminAlertSubject {
+  tournamentName: string | null;
+  organizationName: string | null;
+  amountCents: number;
+}
+
+async function alertAdmins(
+  label: string,
+  alert: AdminPayoutAlert,
+  subject: AdminAlertSubject,
+  detail: string | undefined,
+  path: string,
+): Promise<void> {
+  const recipients = await loadPlatformAdminRecipients("platform.payout.read");
+  if (recipients.size === 0) {
+    console.error(`${label}: no platform admins to alert (${alert})`);
+    return;
+  }
+  await sendToAll(
+    recipients,
+    (r) =>
+      sendAdminPayoutAlertEmail(r.email, {
+        alert,
+        recipientName: r.name,
+        tournamentName: subject.tournamentName ?? "Unknown tournament",
+        organizationName: subject.organizationName ?? "Unknown organization",
+        amountCents: subject.amountCents,
+        detail,
+        path,
+      }),
+    `admin payout alert(s) for ${label.toLowerCase()}`,
+  );
+}
+
 export async function notifyAdminsOfPayout(
   payoutId: string,
   alert: AdminPayoutAlert,
@@ -22,9 +56,7 @@ export async function notifyAdminsOfPayout(
     const { data, error } = await supabaseAdmin
       .from("payouts")
       .select(
-        `id, kind, amount_cents, reason,
-         tournament:tournaments(name),
-         organizer:organizations!organization_id(name)`,
+        "amount_cents, tournament:tournaments(name, organizer:organizations!organization_id(name))",
       )
       .eq("id", payoutId)
       .single();
@@ -35,38 +67,57 @@ export async function notifyAdminsOfPayout(
       );
       return;
     }
-    const payout = data;
-
-    const recipients = await loadPlatformAdminRecipients("platform.payout.read");
-    if (recipients.size === 0) {
-      console.error(`Payout ${payoutId}: no platform admins to alert (${alert})`);
-      return;
-    }
-
-    await sendToAll(
-      recipients,
-      (r) =>
-        sendAdminPayoutAlertEmail(r.email, {
-          alert,
-          recipientName: r.name,
-          tournamentName: payout.tournament?.name ?? "Unknown tournament",
-          organizationName: payout.organizer?.name ?? "Unknown organization",
-          amountCents: payout.amount_cents,
-          detail:
-            detail ??
-            (alert === "early_request" && payout.reason
-              ? `Reason given: ${payout.reason}`
-              : undefined),
-          path:
-            alert === "early_request"
-              ? `/admin/payouts/${payout.id}`
-              : "/admin/payouts",
-        }),
-      `admin payout alert(s) for payout ${payoutId}`,
+    await alertAdmins(
+      `Payout ${payoutId}`,
+      alert,
+      {
+        tournamentName: data.tournament?.name ?? null,
+        organizationName: data.tournament?.organizer?.name ?? null,
+        amountCents: data.amount_cents,
+      },
+      detail,
+      "/admin/payouts",
     );
   } catch (err) {
     console.error(
       `Payout ${payoutId}: admin alert failed`,
+      err instanceof Error ? err.message : err,
+    );
+  }
+}
+
+export async function notifyAdminsOfEarlyRequest(
+  requestId: number,
+): Promise<void> {
+  try {
+    const { data, error } = await supabaseAdmin
+      .from("early_payout_requests")
+      .select(
+        "amount_cents, reason, tournament:tournaments(name, organizer:organizations!organization_id(name))",
+      )
+      .eq("id", requestId)
+      .single();
+    if (error || !data) {
+      console.error(
+        `Early payout request ${requestId}: failed to load admin alert data`,
+        error?.message,
+      );
+      return;
+    }
+    await alertAdmins(
+      `Early payout request ${requestId}`,
+      "early_request",
+      {
+        tournamentName: data.tournament?.name ?? null,
+        organizationName: data.tournament?.organizer?.name ?? null,
+        amountCents: data.amount_cents,
+      },
+      `Reason given: ${data.reason}`,
+      `/admin/payouts/${requestId}`,
+    );
+  } catch (err) {
+    console.error(
+      `Early payout request ${requestId}: admin alert failed`,
       err instanceof Error ? err.message : err,
     );
   }
@@ -117,44 +168,49 @@ export async function notifyBeneficiaryNominated(
   }
 }
 
-export async function notifyPayoutReviewed(payoutId: string): Promise<void> {
+export async function notifyEarlyPayoutReviewed(
+  requestId: number,
+): Promise<void> {
   try {
     const { data, error } = await supabaseAdmin
-      .from("payouts")
+      .from("early_payout_requests")
       .select(
-        "id, approval, amount_cents, rejection_reason, organization_id, tournament:tournaments(name)",
+        "status, amount_cents, review_note, tournament:tournaments(name, organization_id)",
       )
-      .eq("id", payoutId)
+      .eq("id", requestId)
       .single();
     if (error || !data) {
       console.error(
-        `Payout ${payoutId}: failed to load review email data`,
+        `Early payout request ${requestId}: failed to load review email data`,
         error?.message,
       );
       return;
     }
-    const payout = data;
-    if (payout.approval === "pending") {
-      console.error(`Payout ${payoutId}: review email requested for an unreviewed payout`);
+    if (data.status === "pending" || !data.tournament) {
+      console.error(
+        `Early payout request ${requestId}: review email requested for an unreviewed request`,
+      );
       return;
     }
+    const tournament = data.tournament;
+    const approved = data.status === "approved";
 
-    const recipients = await loadOrganizationRecipients([payout.organization_id]);
+    const recipients = await loadOrganizationRecipients([tournament.organization_id]);
     await sendToAll(
       recipients,
       (r) =>
         sendPayoutReviewEmail(r.email, {
           recipientName: r.name,
-          tournamentName: payout.tournament?.name ?? translatorFor(r.locale)("Emails.tournamentFallback"),
-          amountCents: payout.amount_cents,
-          approved: payout.approval === "approved",
-          rejectionReason: payout.rejection_reason ?? undefined,
+          tournamentName: tournament.name ?? translatorFor(r.locale)("Emails.tournamentFallback"),
+          amountCents: data.amount_cents,
+          approved,
+          rejectionReason: approved ? undefined : (data.review_note ?? undefined),
         }, r.locale),
-      `payout review email(s) for payout ${payoutId}`,
+      `payout review email(s) for early payout request ${requestId}`,
     );
   } catch (err) {
     console.error(
-      `Payout ${payoutId}: review email failed`,
+      `Early payout request ${requestId}: review email failed`,
       err instanceof Error ? err.message : err,
     );
   }

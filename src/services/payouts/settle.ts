@@ -111,10 +111,10 @@ async function notifyPayoutSettled(payoutId: string): Promise<void> {
   const { data, error } = await supabaseAdmin
     .from("payouts")
     .select(
-      `id, kind, status, amount_cents, settled_amount_cents, failure_reason,
-       chip_receipt_url, organization_id, recipient_organization_id,
-       tournament:tournaments(name),
-       bank:organization_bank_accounts!bank_account_id(account_number)`,
+      `id, early_payout_request_id, status, amount_cents, failure_reason,
+       chip_receipt_url, recipient_org_id,
+       tournament:tournaments(name, organization_id),
+       bank:organization_bank_accounts!payouts_recipient_org_bank_acc_id_recipient_org_id_fkey(account_number)`,
     )
     .eq("id", payoutId)
     .single();
@@ -129,7 +129,11 @@ async function notifyPayoutSettled(payoutId: string): Promise<void> {
 
   const payout = data;
   const recipients = await loadOrganizationRecipients([
-    ...new Set([payout.organization_id, payout.recipient_organization_id]),
+    ...new Set(
+      [payout.tournament?.organization_id, payout.recipient_org_id].filter(
+        (id): id is string => Boolean(id),
+      ),
+    ),
   ]);
 
   const tournamentName = (locale: Locale) =>
@@ -144,10 +148,10 @@ async function notifyPayoutSettled(payoutId: string): Promise<void> {
         ? sendPayoutProcessedEmail(r.email, {
             recipientName: r.name,
             tournamentName: tournamentName(r.locale),
-            amountCents: payout.settled_amount_cents ?? payout.amount_cents,
+            amountCents: payout.amount_cents,
             accountLast4,
             receiptUrl: payout.chip_receipt_url,
-            early: payout.kind === "early",
+            early: payout.early_payout_request_id !== null,
           }, r.locale)
         : sendPayoutFailedEmail(r.email, {
             recipientName: r.name,

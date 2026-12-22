@@ -393,7 +393,7 @@ describe("POST /api/v1/cron/payouts", () => {
 
   // ----- pending payouts ---------------------------------------------------
 
-  it("retries every approved payout still pending", async () => {
+  it("retries every payout still pending", async () => {
     responses.pending = { data: [{ id: "p-budget" }, { id: "p-blocked" }], error: null };
     mockExecute.mockImplementation(async (id: string) =>
       id === "p-budget" ? "sent" : "blocked",
@@ -403,9 +403,9 @@ describe("POST /api/v1/cron/payouts", () => {
     const pending = payoutQueries.find((q) => !("lt:updated_at" in q));
     expect(pending).toMatchObject({
       "eq:status": "pending",
-      "eq:approval": "approved",
       "is:processed_at": null,
     });
+    expect(pending).not.toHaveProperty("eq:approval");
     expect(mockExecute).toHaveBeenCalledWith("p-budget");
     expect(mockExecute).toHaveBeenCalledWith("p-blocked");
     expect(data.retried).toEqual({ ...ZERO, checked: 2, sent: 1, blocked: 1 });

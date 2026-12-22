@@ -144,7 +144,7 @@ export default function PayoutReviewClient({ review }: { review: PayoutReview })
   const isPendingReview = review.approval === "pending";
   const approval = APPROVAL_CONFIG[review.approval];
 
-  function submit(body: { action: "approve" | "reject"; rejection_reason?: string }) {
+  function submit(body: { action: "approve" | "reject"; review_note?: string }) {
     setActionError(null);
     setMessage(null);
     startTransition(async () => {
@@ -178,7 +178,7 @@ export default function PayoutReviewClient({ review }: { review: PayoutReview })
       setActionError("Please provide a rejection reason.");
       return;
     }
-    submit({ action: "reject", rejection_reason: rejectionReason.trim() });
+    submit({ action: "reject", review_note: rejectionReason.trim() });
   }
 
   return (
@@ -192,7 +192,7 @@ export default function PayoutReviewClient({ review }: { review: PayoutReview })
           ← Back
         </Link>
         <h1 className="font-cinzel text-text-primary text-2xl font-bold tracking-wide">
-          {review.kind === "early" ? "Early payout" : "Payout"}: {tournament.name}
+          Early payout: {tournament.name}
         </h1>
         <span
           className={`font-cinzel rounded-md px-2.5 py-1 text-xs font-bold tracking-widest whitespace-nowrap uppercase ${approval.className}`}
@@ -309,7 +309,19 @@ export default function PayoutReviewClient({ review }: { review: PayoutReview })
           <p className="font-lato text-text-muted text-sm">
             Approved, but not out with CHIP yet. Retrying re-checks everything first.
           </p>
-          <ResendPayoutButton payoutId={review.id} />
+          {review.payout_id && <ResendPayoutButton payoutId={review.payout_id} />}
+        </div>
+      )}
+
+      {review.can_retry && (
+        <div className="card mb-4 flex flex-wrap items-center justify-between gap-3 px-5 py-4">
+          <p className="font-lato text-text-muted text-sm">
+            The transfer failed. Retrying sends this request again without a new
+            review, after re-checking what can be paid early.
+          </p>
+          <ResendPayoutButton
+            retry={{ tournamentId: review.tournament.id, requestId: review.id }}
+          />
         </div>
       )}
 
@@ -324,11 +336,9 @@ export default function PayoutReviewClient({ review }: { review: PayoutReview })
 
       <Section title="Request">
         <DetailRow label="Amount">
-          {formatRinggit(review.settled_amount_cents ?? review.amount_cents)}
+          {formatRinggit(review.amount_cents)}
         </DetailRow>
-        {review.request_seq !== null && (
-          <DetailRow label="Request">{review.request_seq} of 2</DetailRow>
-        )}
+        <DetailRow label="Request">{review.request_seq} of 2</DetailRow>
         <DetailRow label="Reason">
           {review.reason ? (
             <span className="whitespace-pre-wrap">{review.reason}</span>

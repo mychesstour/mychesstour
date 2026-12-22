@@ -83,7 +83,7 @@ describe("checkChipSendBalance", () => {
       string,
       ReturnType<typeof vi.fn>
     >;
-    expect(payouts.eq).toHaveBeenCalledWith("approval", "approved");
+    expect(payouts.eq).not.toHaveBeenCalledWith("approval", expect.anything());
     expect(payouts.eq).toHaveBeenCalledWith("status", "pending");
     expect(payouts.is).toHaveBeenCalledWith("processed_at", null);
   });

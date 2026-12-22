@@ -21,7 +21,6 @@ async function sumWaitingPayouts(): Promise<{ count: number; cents: number }> {
   const { data, error } = await supabaseAdmin
     .from("payouts")
     .select("amount_cents")
-    .eq("approval", "approved")
     .eq("status", "pending")
     .is("processed_at", null);
   if (error) {

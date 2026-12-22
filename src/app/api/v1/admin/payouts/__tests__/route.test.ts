@@ -123,6 +123,12 @@ describe("POST validation", () => {
     ["a negative amount", { tournament_id: TOURNAMENT_ID, amount_cents: -5 }],
     ["a fractional amount", { tournament_id: TOURNAMENT_ID, amount_cents: 10.5 }],
     ["a string amount", { tournament_id: TOURNAMENT_ID, amount_cents: "100" }],
+    ["a request id of zero", { tournament_id: TOURNAMENT_ID, early_payout_request_id: 0 }],
+    ["a string request id", { tournament_id: TOURNAMENT_ID, early_payout_request_id: "3" }],
+    [
+      "a request id past an integer",
+      { tournament_id: TOURNAMENT_ID, early_payout_request_id: 2_147_483_648 },
+    ],
   ])("400s on %s", async (_label, body) => {
     expect((await POST(post(body))).status).toBe(400);
     expect(mockRpc).not.toHaveBeenCalled();
@@ -137,11 +143,34 @@ describe("POST", () => {
       p_tournament_id: TOURNAMENT_ID,
       p_amount_cents: 5000,
       p_requested_by: ADMIN_ID,
+      p_early_payout_request_id: undefined,
     });
     expect(mockExecute).toHaveBeenCalledWith(PAYOUT_ID);
     expect(await res.json()).toEqual({
       data: { payout_id: PAYOUT_ID, outcome: "sent" },
     });
+  });
+
+  it("retries a failed early transfer under its request", async () => {
+    const res = await POST(post({ tournament_id: TOURNAMENT_ID, early_payout_request_id: 3 }));
+    expect(res.status).toBe(201);
+    expect(mockRpc).toHaveBeenCalledWith(
+      "queue_payout",
+      expect.objectContaining({ p_early_payout_request_id: 3, p_amount_cents: null }),
+    );
+    expect(mockExecute).toHaveBeenCalledWith(PAYOUT_ID);
+  });
+
+  it.each([
+    ["EARLY_PAYOUT_NOT_ALLOWED: request_not_approved", /Only an approved early payout request/],
+    ["EARLY_PAYOUT_NOT_ALLOWED: request_already_paid_or_in_flight", /already paid or being sent/],
+    ["EARLY_PAYOUT_NOT_ALLOWED: cancellation_pending", /cancellation request is under review/i],
+  ])("409s a refused retry, %s, in words", async (message, expected) => {
+    mockRpc.mockResolvedValue({ data: null, error: { code: "P0001", message } });
+    const res = await POST(post({ tournament_id: TOURNAMENT_ID, early_payout_request_id: 3 }));
+    expect(res.status).toBe(409);
+    expect((await res.json()).error.message).toMatch(expected);
+    expect(mockExecute).not.toHaveBeenCalled();
   });
 
   it("treats an omitted amount as everything available", async () => {

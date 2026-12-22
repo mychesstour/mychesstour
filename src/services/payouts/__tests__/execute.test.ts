@@ -81,13 +81,12 @@ function payout(overrides: Record<string, unknown> = {}) {
   return {
     id: ID,
     tournament_id: "t-1",
-    recipient_organization_id: "org-1",
+    recipient_org_id: "org-1",
     amount_cents: 10000,
-    approval: "approved",
     status: "pending",
     processed_at: null,
     chip_send_instruction_id: null,
-    chip_send_limit_id: null,
+    send_budget_request_id: null,
     tournament: { name: "KL Open" },
     recipient: { email: "org@x.test" },
     bank: { is_active: true, status: "verified", chip_bank_account_id: 42 },
@@ -171,7 +170,6 @@ beforeEach(() => {
 describe("nothing to do", () => {
   it.each([
     ["already settled", { processed_at: "2026-11-01T00:00:00Z" }],
-    ["not approved", { approval: "pending" }],
     ["already in flight", { status: "processing", chip_send_instruction_id: 8 }],
   ])("skips a payout that is %s", async (_label, overrides) => {
     givenPayout(overrides);
@@ -321,7 +319,7 @@ describe("awaiting budget", () => {
     mockAccounts.mockResolvedValue(balance(99.99));
     expect(await executePayout(ID)).toBe("awaiting_budget");
     expect(mockRequestBudget).toHaveBeenCalledWith(10100, `Payout ${ID}`);
-    expect(updates).toContainEqual({ chip_send_limit_id: 77 });
+    expect(updates).toContainEqual({ send_budget_request_id: 1 });
     expect(mockCreate).not.toHaveBeenCalled();
     expect(mockSettle).not.toHaveBeenCalled();
   });
@@ -354,11 +352,11 @@ describe("awaiting budget", () => {
   });
 
   it("does not email approvers again while the request it waits on is pending", async () => {
-    givenPayout({ chip_send_limit_id: 77 });
+    givenPayout({ send_budget_request_id: 1 });
     mockAccounts.mockResolvedValue(balance(1));
     mockRequestBudget.mockResolvedValue(waiting(77));
     expect(await executePayout(ID)).toBe("awaiting_budget");
-    expect(updates).not.toContainEqual({ chip_send_limit_id: 77 });
+    expect(updates.some((u) => "send_budget_request_id" in u)).toBe(false);
     await runAfterCallbacks();
     expect(mockNotifyAdmins).not.toHaveBeenCalled();
   });
@@ -368,7 +366,7 @@ describe("awaiting budget", () => {
     mockAccounts.mockResolvedValue(balance(1));
     mockRequestBudget.mockResolvedValue(waiting(5));
     expect(await executePayout(ID)).toBe("awaiting_budget");
-    expect(updates).toContainEqual({ chip_send_limit_id: 5 });
+    expect(updates).toContainEqual({ send_budget_request_id: 1 });
     await runAfterCallbacks();
     expect(mockNotifyAdmins).not.toHaveBeenCalled();
   });
@@ -379,7 +377,7 @@ describe("awaiting budget", () => {
     mockRequestBudget.mockResolvedValue({ state: "unknown" });
     expect(await executePayout(ID)).toBe("awaiting_budget");
     expect(mockSettle).not.toHaveBeenCalled();
-    expect(updates.some((u) => "chip_send_limit_id" in u)).toBe(false);
+    expect(updates.some((u) => "send_budget_request_id" in u)).toBe(false);
     await runAfterCallbacks();
     expect(mockNotifyAdmins).not.toHaveBeenCalled();
   });

@@ -68,6 +68,7 @@ export async function requestSendBudget(
   const pending = await pendingRequest();
   if (!pending.ok) return { state: "unknown" };
 
+  let replaced: SendBudgetRequest | null = null;
   if (pending.request) {
     const request = pending.request;
     try {
@@ -82,6 +83,7 @@ export async function requestSendBudget(
         `${context}: send limit ${limit.id} is ${limit.status}${limit.expiry_reason ? ` (${limit.expiry_reason})` : ""}; requesting a new one`,
       );
       await recordOutcome(request, limit.status, limit.expiry_reason);
+      replaced = request;
     } catch (err) {
       console.error(
         `${context}: could not read send limit ${request.chip_send_limit_id}`,
@@ -120,5 +122,24 @@ export async function requestSendBudget(
     }
     return { state: "requested", request: null, chipSendLimitId };
   }
+  if (replaced) await moveWaitingPayouts(replaced, data);
   return { state: "requested", request: data, chipSendLimitId };
+}
+
+async function moveWaitingPayouts(
+  from: SendBudgetRequest,
+  to: SendBudgetRequest,
+): Promise<void> {
+  const { error } = await supabaseAdmin
+    .from("payouts")
+    .update({ send_budget_request_id: to.id })
+    .eq("send_budget_request_id", from.id)
+    .eq("status", "pending")
+    .is("processed_at", null);
+  if (error) {
+    console.error(
+      `Send budget: could not move the payouts waiting on request ${from.id} to ${to.id}`,
+      describeDbError(error),
+    );
+  }
 }

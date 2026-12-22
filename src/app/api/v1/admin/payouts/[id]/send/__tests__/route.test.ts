@@ -44,7 +44,6 @@ const send = (id = PAYOUT_ID) =>
 function givenPayout(overrides: Record<string, unknown> = {}) {
   mockLoad.mockResolvedValue({
     data: {
-      approval: "approved",
       status: "pending",
       processed_at: null,
       chip_send_instruction_id: null,
@@ -111,7 +110,6 @@ describe("POST /api/v1/admin/payouts/[id]/send", () => {
   });
 
   it.each([
-    ["awaiting review", { approval: "pending" }, "Only an approved payout"],
     ["out with CHIP", { status: "processing", chip_send_instruction_id: 8 }, "already with CHIP"],
     ["paid", { status: "paid", processed_at: "2026-11-01T00:00:00Z" }, "already with CHIP"],
   ])("refuses a payout that is %s", async (_label, overrides, message) => {

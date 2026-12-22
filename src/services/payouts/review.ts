@@ -41,14 +41,13 @@ interface PayoutReviewDocument {
 }
 
 export interface PayoutReview {
-  id: string;
-  kind: "automatic" | "early";
+  id: number;
+  payout_id: string | null;
   approval: "pending" | "approved" | "rejected";
   status: "pending" | "processing" | "paid" | "failed";
   amount_cents: number;
-  settled_amount_cents: number | null;
-  request_seq: number | null;
-  reason: string | null;
+  request_seq: number;
+  reason: string;
   rejection_reason: string | null;
   failure_reason: string | null;
   failure_detail: string | null;
@@ -80,6 +79,7 @@ export interface PayoutReview {
   cap: EarlyPayoutCap;
   approval_blocked: string | null;
   can_resend: boolean;
+  can_retry: boolean;
 }
 
 interface RawUser {
@@ -122,67 +122,96 @@ const fullName = (u: RawUser) =>
 const BANK_COLUMNS =
   "bank_name, account_holder, account_number, status, is_active, bank_holder_name:chip_bank_holder_name";
 
+interface RawTransfer {
+  id: string;
+  status: PayoutReview["status"];
+  failure_reason: string | null;
+  processed_at: string | null;
+  chip_send_instruction_id: number | null;
+  superseded_by: string | null;
+  created_at: string;
+  bank: RawBank | null;
+}
+
+function latest(transfers: RawTransfer[]): RawTransfer | null {
+  return transfers.reduce<RawTransfer | null>(
+    (best, t) => (!best || t.created_at > best.created_at ? t : best),
+    null,
+  );
+}
+
 export async function loadPayoutReview(
-  payoutId: string,
+  requestId: number,
 ): Promise<{ data: PayoutReview | null; error: string | null }> {
   const { data: row, error } = await supabaseAdmin
-    .from("payouts")
+    .from("early_payout_requests")
     .select(
-      `id, kind, approval, status, amount_cents, settled_amount_cents, request_seq,
-       reason, rejection_reason, failure_reason, created_at, reviewed_at,
-       processed_at, chip_send_instruction_id, tournament_id, recipient_organization_id,
-       requester:users!requested_by(email, ...players!user_id(first_name, last_name)),
-       reviewer:users!reviewed_by(...players!user_id(first_name, last_name)),
-       tournament:tournaments(id, name, status, start_date, end_date, registration_closed_at),
-       recipient:organizations!recipient_organization_id(
-         id, name,
-         applications:organization_applications(id, status, entity_type, registration_number, registered_name),
-         ${AGREEMENT_ACCEPTANCES_EMBED}
+      `id, tournament_id, request_seq, amount_cents, reason, status, requested_at,
+       reviewed_at, review_note,
+       requester:users!early_payout_requests_requested_by_fkey(email, ...players!user_id(first_name, last_name)),
+       reviewer:users!early_payout_requests_reviewed_by_fkey(...players!user_id(first_name, last_name)),
+       tournament:tournaments(
+         id, name, status, start_date, end_date, registration_closed_at,
+         organization:organizations!organization_id(
+           id, name,
+           applications:organization_applications(id, status, entity_type, registration_number, registered_name),
+           ${AGREEMENT_ACCEPTANCES_EMBED}
+         )
        ),
-       bank:organization_bank_accounts!bank_account_id(${BANK_COLUMNS})`,
+       transfers:payouts!payouts_early_payout_request_id_tournament_id_fkey(
+         id, status, failure_reason, processed_at, chip_send_instruction_id, superseded_by, created_at,
+         bank:organization_bank_accounts!payouts_recipient_org_bank_acc_id_recipient_org_id_fkey(${BANK_COLUMNS})
+       )`,
     )
-    .eq("id", payoutId)
+    .eq("id", requestId)
     .maybeSingle();
 
   if (error) return { data: null, error: error.message };
   if (!row) return { data: null, error: null };
 
-  const p = row;
-
-  const tournament = p.tournament;
-  const recipient = p.recipient;
-  if (!tournament || !recipient || !hasDates(tournament)) {
-    return { data: null, error: "payout is missing its tournament or recipient" };
+  const t = row.tournament;
+  const organization = t?.organization ?? null;
+  if (!t || !organization || !hasDates(t)) {
+    return { data: null, error: "request is missing its tournament or organization" };
   }
-  const { agreements, applications, ...recipientRest } = recipient;
+  const tournament = {
+    id: t.id,
+    name: t.name,
+    status: t.status,
+    start_date: t.start_date,
+    end_date: t.end_date,
+    registration_closed_at: t.registration_closed_at,
+  };
+  const { agreements, applications, ...organizationRest } = organization;
   const agreement = latestAgreement(agreements);
   const application = latestApplication(applications);
+  const transfer = latest((row.transfers ?? []) as RawTransfer[]);
 
-  const pending = p.approval === "pending";
+  const pending = row.status === "pending";
 
   const [capRes, problemRes, activeBankRes, documentsRes] = await Promise.all([
     supabaseAdmin.rpc("early_payout_cap", {
-      p_tournament_id: p.tournament_id,
-      p_exclude_payout_id: p.id,
+      p_tournament_id: row.tournament_id,
+      p_exclude_request_id: row.id,
     }),
     pending
       ? supabaseAdmin.rpc("early_payout_problem", {
-          p_tournament_id: p.tournament_id,
-          p_exclude_payout_id: p.id,
+          p_tournament_id: row.tournament_id,
+          p_exclude_request_id: row.id,
         })
       : Promise.resolve({ data: null, error: null }),
     pending
       ? supabaseAdmin
           .from("organization_bank_accounts")
           .select(BANK_COLUMNS)
-          .eq("organization_id", p.recipient_organization_id)
+          .eq("organization_id", organization.id)
           .eq("is_active", true)
           .maybeSingle()
       : Promise.resolve({ data: null, error: null }),
     supabaseAdmin
       .from("organization_documents")
       .select("id, storage_path, original_filename")
-      .eq("organization_id", p.recipient_organization_id)
+      .eq("organization_id", organization.id)
       .order("created_at", { ascending: true }),
   ]);
 
@@ -210,32 +239,33 @@ export async function loadPayoutReview(
   );
 
   const registeredName = application?.registered_name ?? null;
-  const requester = p.requester;
-  const reviewer = p.reviewer;
+  const requester = row.requester;
+  const reviewer = row.reviewer;
   const problem = problemRes.data as string | null;
+  const status = transfer?.status ?? "pending";
 
   return {
     data: {
-      id: p.id,
-      kind: p.kind,
-      approval: p.approval,
-      status: p.status,
-      amount_cents: p.amount_cents,
-      settled_amount_cents: p.settled_amount_cents,
-      request_seq: p.request_seq,
-      reason: p.reason,
-      rejection_reason: p.rejection_reason,
-      failure_reason: p.status === "failed" ? describePayoutFailure(p.failure_reason) : null,
-      failure_detail: p.status === "failed" ? p.failure_reason : null,
-      created_at: p.created_at,
-      reviewed_at: p.reviewed_at,
+      id: row.id,
+      payout_id: transfer?.id ?? null,
+      approval: row.status,
+      status,
+      amount_cents: row.amount_cents,
+      request_seq: row.request_seq,
+      reason: row.reason,
+      rejection_reason: row.status === "rejected" ? row.review_note : null,
+      failure_reason:
+        status === "failed" ? describePayoutFailure(transfer?.failure_reason ?? null) : null,
+      failure_detail: status === "failed" ? (transfer?.failure_reason ?? null) : null,
+      created_at: row.requested_at,
+      reviewed_at: row.reviewed_at,
       requested_by: requester
         ? { name: fullName(requester), email: requester.email ?? "" }
         : null,
       reviewed_by: reviewer ? { name: fullName(reviewer) } : null,
       tournament,
       organization: {
-        ...recipientRest,
+        ...organizationRest,
         approval_status: application?.status ?? "pending",
         entity_type: application?.entity_type ?? null,
         registration_number: application?.registration_number ?? null,
@@ -245,7 +275,7 @@ export async function loadPayoutReview(
         registered_name: registeredName,
       },
       bank_account: mask(
-        pending ? (activeBankRes.data as RawBank | null) : p.bank,
+        pending ? (activeBankRes.data as RawBank | null) : (transfer?.bank ?? null),
         registeredName,
       ),
       documents,
@@ -261,10 +291,12 @@ export async function loadPayoutReview(
       },
       approval_blocked: problem
         ? describeEarlyPayoutProblem(problem)
-        : pending && p.amount_cents > Number(cap.cap_cents)
+        : pending && row.amount_cents > Number(cap.cap_cents)
           ? "The request is for more than can be paid early now."
           : null,
-      can_resend: canResend(p),
+      can_resend: transfer !== null && canResend(transfer),
+      can_retry:
+        transfer !== null && transfer.status === "failed" && transfer.superseded_by === null,
     },
     error: null,
   };
