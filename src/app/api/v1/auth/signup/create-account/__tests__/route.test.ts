@@ -15,11 +15,21 @@ const {
   mockStoreVerificationCode,
   mockSendVerificationEmail,
   mockHitWindow,
+  mockPlayerSingle,
+  mockTermsInsert,
+  tableChain,
 } = vi.hoisted(() => {
+  const mockPlayerSingle = vi.fn();
+  const mockTermsInsert = vi.fn();
   const mockRpc = vi.fn();
   const mockDeleteEq = vi.fn();
   const mockDelete = vi.fn(() => ({ eq: mockDeleteEq }));
-  const mockFrom = vi.fn(() => ({ delete: mockDelete }));
+  const tableChain = () => ({
+    delete: mockDelete,
+    select: () => ({ eq: () => ({ single: mockPlayerSingle }) }),
+    insert: mockTermsInsert,
+  });
+  const mockFrom = vi.fn(tableChain);
   const mockCreateUser = vi.fn();
   const mockDeleteUser = vi.fn();
   const mockStoreVerificationCode = vi.fn();
@@ -35,6 +45,9 @@ const {
     mockStoreVerificationCode,
     mockSendVerificationEmail,
     mockHitWindow,
+    mockPlayerSingle,
+    mockTermsInsert,
+    tableChain,
   };
 });
 
@@ -75,6 +88,7 @@ const validBody = {
 };
 
 const NEW_USER_ID = "new-user-id";
+const NEW_PLAYER_ID = "new-player-id";
 
 function makeRequest(body: unknown, cookie?: string): NextRequest {
   return new NextRequest("http://localhost/api/v1/auth/signup/create-account", {
@@ -98,7 +112,12 @@ describe("POST /api/v1/auth/signup/create-account", () => {
     mockRpc.mockResolvedValue({ data: false, error: null });
     mockDeleteEq.mockResolvedValue({ error: null });
     mockDelete.mockReturnValue({ eq: mockDeleteEq });
-    mockFrom.mockReturnValue({ delete: mockDelete });
+    mockFrom.mockImplementation(tableChain);
+    mockPlayerSingle.mockResolvedValue({
+      data: { id: NEW_PLAYER_ID },
+      error: null,
+    });
+    mockTermsInsert.mockResolvedValue({ error: null });
     mockCreateUser.mockResolvedValue({
       data: { user: { id: NEW_USER_ID } },
       error: null,
@@ -148,13 +167,25 @@ describe("POST /api/v1/auth/signup/create-account", () => {
   it("records the accepted terms version from the server constant", async () => {
     await POST(makeRequest(validBody));
 
-    expect(mockCreateUser).toHaveBeenCalledWith(
-      expect.objectContaining({
-        user_metadata: expect.objectContaining({
-          terms_version: TERMS_VERSION,
-        }),
-      }),
+    expect(mockFrom).toHaveBeenCalledWith("terms_acceptances");
+    expect(mockTermsInsert).toHaveBeenCalledWith({
+      version: TERMS_VERSION,
+      accepted_by: NEW_USER_ID,
+      on_behalf: NEW_PLAYER_ID,
+    });
+    expect(mockCreateUser.mock.calls[0][0].user_metadata).not.toHaveProperty(
+      "terms_version",
     );
+  });
+
+  it("rolls the account back when the Terms acceptance can't be recorded", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    mockTermsInsert.mockResolvedValue({ error: { message: "db down" } });
+    const res = await POST(makeRequest(validBody));
+
+    expect(res.status).toBe(500);
+    expect(mockDeleteUser).toHaveBeenCalledWith(NEW_USER_ID);
+    expect(mockStoreVerificationCode).not.toHaveBeenCalled();
   });
 
   it("ignores a terms version supplied in the request body", async () => {
@@ -169,8 +200,8 @@ describe("POST /api/v1/auth/signup/create-account", () => {
     );
 
     const metadata = mockCreateUser.mock.calls[0][0].user_metadata;
-    expect(metadata.terms_version).toBe(TERMS_VERSION);
     expect(JSON.stringify(metadata)).not.toContain("1999-01-01");
+    expect(mockTermsInsert.mock.calls[0][0].version).toBe(TERMS_VERSION);
   });
 
   it("rejects a signup that does not accept the terms", async () => {

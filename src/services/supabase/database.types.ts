@@ -1056,6 +1056,32 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"terms_acceptances": {
+                  Row: {
+                    "accepted_at": string,"accepted_by": string | null,"id": number,"on_behalf": string,"on_behalf_basis": Database["public"]['Enums']["guardianship_basis"] | null,"version": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "accepted_at"?: string,"accepted_by"?: string | null,"id"?: never,"on_behalf": string,"on_behalf_basis"?: Database["public"]['Enums']["guardianship_basis"] | null,"version": string
+                  }
+                  Update: {
+                    "accepted_at"?: string,"accepted_by"?: string | null,"id"?: never,"on_behalf"?: string,"on_behalf_basis"?: Database["public"]['Enums']["guardianship_basis"] | null,"version"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "terms_acceptances_accepted_by_fkey"
+      columns: ["accepted_by"]
+isOneToOne: false
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "terms_acceptances_on_behalf_fkey"
+      columns: ["on_behalf"]
+isOneToOne: false
+      referencedRelation: "players"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"tournament_cancellation_requests": {
                   Row: {
                     "created_at": string,"id": string,"reason": string,"rejection_reason": string | null,"requested_by": string | null,"reviewed_at": string | null,"reviewed_by": string | null,"status": Database["public"]['Enums']["approval_status"],"tournament_id": string,"updated_at": string
@@ -1270,14 +1296,14 @@ isOneToOne: false
                   ]
                 },"users": {
                   Row: {
-                    "created_at": string,"deleted_at": string | null,"email": string,"email_canonical": string | null,"id": string,"locale": Database["public"]['Enums']["app_locale"],"terms_accepted_at": string | null,"terms_version": string | null,"updated_at": string,"verified_at": string | null
+                    "created_at": string,"deleted_at": string | null,"email": string,"email_canonical": string | null,"id": string,"locale": Database["public"]['Enums']["app_locale"],"updated_at": string,"verified_at": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"deleted_at"?: string | null,"email": string,"email_canonical"?: never,"id": string,"locale"?: Database["public"]['Enums']["app_locale"],"terms_accepted_at"?: string | null,"terms_version"?: string | null,"updated_at"?: string,"verified_at"?: string | null
+                    "created_at"?: string,"deleted_at"?: string | null,"email": string,"email_canonical"?: never,"id": string,"locale"?: Database["public"]['Enums']["app_locale"],"updated_at"?: string,"verified_at"?: string | null
                   }
                   Update: {
-                    "created_at"?: string,"deleted_at"?: string | null,"email"?: string,"email_canonical"?: never,"id"?: string,"locale"?: Database["public"]['Enums']["app_locale"],"terms_accepted_at"?: string | null,"terms_version"?: string | null,"updated_at"?: string,"verified_at"?: string | null
+                    "created_at"?: string,"deleted_at"?: string | null,"email"?: string,"email_canonical"?: never,"id"?: string,"locale"?: Database["public"]['Enums']["app_locale"],"updated_at"?: string,"verified_at"?: string | null
                   }
                   Relationships: [
                     

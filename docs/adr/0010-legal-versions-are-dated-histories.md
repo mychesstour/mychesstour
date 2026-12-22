@@ -3,6 +3,14 @@
 - Status: Accepted
 - Date: 2026-11-21
 - Issue: #451, #675
+- Update (2026-12-22): since #1084 a Terms acceptance is a row in
+  `terms_acceptances` (`version`, `accepted_by`, `accepted_at`, `on_behalf`,
+  `on_behalf_basis`), not the overwritten `users.terms_version` /
+  `terms_accepted_at` pair. Every acceptance is kept, including the ones a
+  guardian makes for a dependent. The signup route inserts the account
+  holder's own row after creating the auth user (`recordOwnTermsAcceptance`)
+  and rolls the account back if it can't. `legal.ts` stays the version
+  source.
 
 ## Context
 

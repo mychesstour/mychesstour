@@ -4,29 +4,31 @@
 -- Acceptance of the Terms of Service and the Organizer Agreement is evidence
 -- that a specific document version was agreed to, and the payout machinery
 -- (Phases 5-6) refuses to move money when an organization's agreement_version
--- is not current. That makes the shape of these columns load-bearing: a version
--- without a timestamp, or a timestamp without a version, is not an acceptance
--- and must not be storable.
+-- is not current. A Terms acceptance is a terms_acceptances row (#1084): one
+-- per version, per accepting account and per player it is accepted for.
 --
 -- Covers:
---   L1  users.chk_terms_shape rejects a version with no timestamp
---   L2  users.chk_terms_shape rejects a timestamp with no version
---   L3  both NULL and both set are accepted
+--   L1  a Terms version is an ISO date (chk_terms_acceptances_version_iso)
+--   L2  on_behalf_basis is NULL exactly when an account accepts for its own
+--       player, and set when a guardian accepts for a dependent
+--   L3  a version is accepted once per account and player; a new version is
+--       a new row, stamped with accepted_at
 --   L4  organizations.chk_agreement_shape rejects half-written acceptances
 --   L5  a full organization acceptance (version + timestamp + acceptor) stores
 --   L6  agreement_accepted_by survives the acceptor being deleted (SET NULL) —
 --       the acceptance itself must not vanish with the user record
---   L7  handle_new_user persists terms_version from auth metadata and stamps
---       terms_accepted_at itself
---   L8  handle_new_user leaves BOTH columns NULL when no version was supplied,
---       so rows created outside signup still satisfy chk_terms_shape
+--   L7  handle_new_user records no Terms: the signup route inserts the
+--       acceptance itself, so a terms_version in the metadata changes nothing
+--   L8  a guardian's acceptance for a dependent survives the guardian's
+--       account deletion with accepted_by NULL (the basis check is on insert
+--       only)
 --
 -- HOW TO RUN: paste into the Supabase SQL editor (service role) AFTER applying
 -- the current migrations. Runs inside a transaction that ROLLBACKs, so it builds
 -- throwaway fixtures and persists NOTHING. A failing assertion RAISEs (and rolls
 -- back); on success it prints "ALL SCENARIOS PASSED" via NOTICE.
 --
--- L7/L8 insert into auth.users directly to fire on_auth_user_created; that is
+-- L7 inserts into auth.users directly to fire on_auth_user_created; that is
 -- what the signup route does through the Auth API.
 -- =============================================================================
 
@@ -38,37 +40,61 @@ DECLARE
   v_acceptor uuid;
   v_org      uuid;
   v_auth     uuid := gen_random_uuid();
-  v_auth2    uuid := gen_random_uuid();
   v_version  text;
   v_at       timestamptz;
   v_by       uuid;
+  v_player   uuid;
+  v_kid      uuid;
+  v_count    integer;
 BEGIN
-  -- ---- L1: version without timestamp is not an acceptance -----------------
+  -- ---- L1: a version is an ISO date --------------------------------------
   v_user := test.account('legal-l1@test.local', 'L', 'One');
+  v_player := test.pid(v_user);
   BEGIN
-    UPDATE users SET terms_version = '2026-08-02' WHERE id = v_user;
-    RAISE EXCEPTION 'L1 FAIL: users accepted a terms_version with no terms_accepted_at';
+    INSERT INTO terms_acceptances (version, accepted_by, on_behalf)
+    VALUES ('v2', v_user, v_player);
+    RAISE EXCEPTION 'L1 FAIL: a Terms version that is not a date was stored';
   EXCEPTION
     WHEN check_violation THEN
-      RAISE NOTICE 'L1 PASS — terms_version without a timestamp rejected';
+      RAISE NOTICE 'L1 PASS — a Terms version must be an ISO date';
   END;
 
-  -- ---- L2: timestamp without version is not an acceptance either ----------
+  -- ---- L2: the basis says whose Terms they are ----------------------------
+  v_kid := test.dependent('Lia', 'Kid');
   BEGIN
-    UPDATE users SET terms_accepted_at = now() WHERE id = v_user;
-    RAISE EXCEPTION 'L2 FAIL: users accepted a terms_accepted_at with no terms_version';
-  EXCEPTION
-    WHEN check_violation THEN
-      RAISE NOTICE 'L2 PASS — terms_accepted_at without a version rejected';
+    INSERT INTO terms_acceptances (version, accepted_by, on_behalf, on_behalf_basis)
+    VALUES ('2026-08-02', v_user, v_player, 'minor');
+    RAISE EXCEPTION 'L2 FAIL: an own acceptance was stored with a basis';
+  EXCEPTION WHEN check_violation THEN NULL;
   END;
+  BEGIN
+    INSERT INTO terms_acceptances (version, accepted_by, on_behalf)
+    VALUES ('2026-08-02', v_user, v_kid);
+    RAISE EXCEPTION 'L2 FAIL: an acceptance for a dependent was stored with no basis';
+  EXCEPTION WHEN check_violation THEN NULL;
+  END;
+  INSERT INTO terms_acceptances (version, accepted_by, on_behalf, on_behalf_basis)
+  VALUES ('2026-08-02', v_user, v_kid, 'minor');
+  RAISE NOTICE 'L2 PASS — the basis is NULL for an own acceptance and set for a dependent';
 
-  -- ---- L3: both NULL and both set are fine --------------------------------
-  PERFORM test.account('legal-l3a@test.local', 'L', 'ThreeA');
-
+  -- ---- L3: once per version, a row per version -----------------------------
+  INSERT INTO terms_acceptances (version, accepted_by, on_behalf)
+  VALUES ('2026-08-02', v_user, v_player);
+  BEGIN
+    INSERT INTO terms_acceptances (version, accepted_by, on_behalf)
+    VALUES ('2026-08-02', v_user, v_player);
+    RAISE EXCEPTION 'L3 FAIL: the same version was accepted twice';
+  EXCEPTION WHEN unique_violation THEN NULL;
+  END;
+  INSERT INTO terms_acceptances (version, accepted_by, on_behalf)
+  VALUES ('2026-11-24', v_user, v_player);
+  SELECT version, accepted_at INTO v_version, v_at
+  FROM terms_acceptances WHERE on_behalf = v_player ORDER BY version DESC LIMIT 1;
+  IF v_version <> '2026-11-24' OR v_at IS NULL THEN
+    RAISE EXCEPTION 'L3 FAIL: the newest acceptance is (%, %)', v_version, v_at;
+  END IF;
   v_acceptor := test.account('legal-l3b@test.local', 'L', 'ThreeB');
-  UPDATE users SET terms_version = '2026-08-02', terms_accepted_at = now()
-  WHERE id = v_acceptor;
-  RAISE NOTICE 'L3 PASS — neither-or-both accepted';
+  RAISE NOTICE 'L3 PASS — a version once per account and player, a row per version';
 
   -- ---- L4: the same rule on organizations ---------------------------------
   BEGIN
@@ -119,37 +145,29 @@ BEGIN
   END IF;
   RAISE NOTICE 'L6 PASS — acceptance survives acceptor deletion, FK nulled';
 
-  -- ---- L7: handle_new_user carries the version through --------------------
+  -- ---- L7: signup records no Terms itself ------------------------------
   INSERT INTO auth.users (id, email, raw_user_meta_data)
     VALUES (v_auth, 'legal-l7@test.local',
             '{"first_name":"L","last_name":"Seven","date_of_birth":"1990-01-01","terms_version":"2026-08-02"}'::jsonb);
-
-  SELECT id, terms_version, terms_accepted_at INTO v_user, v_version, v_at
-  FROM users WHERE id = v_auth;
-
-  IF v_user IS NULL THEN
+  IF NOT EXISTS (SELECT 1 FROM users WHERE id = v_auth) THEN
     RAISE EXCEPTION 'L7 FAIL: handle_new_user did not create a users row';
   END IF;
-  IF v_version <> '2026-08-02' THEN
-    RAISE EXCEPTION 'L7 FAIL: terms_version=% (expected 2026-08-02)', v_version;
+  IF EXISTS (SELECT 1 FROM terms_acceptances WHERE accepted_by = v_auth) THEN
+    RAISE EXCEPTION 'L7 FAIL: handle_new_user recorded a Terms acceptance';
   END IF;
-  IF v_at IS NULL THEN
-    RAISE EXCEPTION 'L7 FAIL: terms_accepted_at was not stamped';
+  RAISE NOTICE 'L7 PASS — the signup route, not the trigger, records the Terms';
+
+  -- ---- L8: a dependent's acceptance outlives the guardian's account -------
+  DELETE FROM auth.users WHERE id = v_user;
+  SELECT count(*) INTO v_count FROM terms_acceptances
+  WHERE on_behalf = v_kid AND accepted_by IS NULL AND on_behalf_basis = 'minor';
+  IF v_count <> 1 THEN
+    RAISE EXCEPTION 'L8 FAIL: the dependent''s acceptance did not survive (% rows)', v_count;
   END IF;
-  RAISE NOTICE 'L7 PASS — signup persists the accepted terms version';
-
-  -- ---- L8: no version supplied leaves both NULL ---------------------------
-  INSERT INTO auth.users (id, email, raw_user_meta_data)
-    VALUES (v_auth2, 'legal-l8@test.local',
-            '{"first_name":"L","last_name":"Eight","date_of_birth":"1990-01-01"}'::jsonb);
-
-  SELECT terms_version, terms_accepted_at INTO v_version, v_at
-  FROM users WHERE id = v_auth2;
-
-  IF v_version IS NOT NULL OR v_at IS NOT NULL THEN
-    RAISE EXCEPTION 'L8 FAIL: expected both NULL, got (%, %)', v_version, v_at;
+  IF EXISTS (SELECT 1 FROM terms_acceptances WHERE on_behalf = v_player) THEN
+    RAISE EXCEPTION 'L8 FAIL: the deleted account''s own acceptances stayed';
   END IF;
-  RAISE NOTICE 'L8 PASS — no metadata version leaves both columns NULL';
+  RAISE NOTICE 'L8 PASS — a guardian''s acceptance for a dependent survives, accepted_by NULL';
 
   RAISE NOTICE 'ALL SCENARIOS PASSED';
 END $$;
