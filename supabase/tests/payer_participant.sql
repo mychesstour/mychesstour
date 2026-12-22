@@ -41,7 +41,7 @@ DECLARE
   v_pay2        bigint;
   v_solo_reg    uuid;
   v_solo_pay    bigint;
-  v_refund      uuid;
+  v_refund      integer;
   v_gross       integer;
   v_reg_user    uuid;
   v_pay_user    uuid;
@@ -127,8 +127,8 @@ BEGIN
   SELECT gross_amount_cents INTO v_gross FROM payments WHERE id = v_pay2;
   PERFORM test.settle_registration_payment(v_pay2, true, v_gross, 'fpx_b2c');
 
-  INSERT INTO refunds (registration_id, refund_amount_cents, reason)
-    VALUES (v_reg, v_gross, 'tournament_cancelled')
+  INSERT INTO refunds (registration_id, payment_id, reason)
+    VALUES (v_reg, (SELECT current_payment_id FROM registrations WHERE id = v_reg), 'tournament_cancelled')
     RETURNING id INTO v_refund;
   PERFORM settle_refund(v_refund, 'chip-refund-payer', true, 'fpx_b2c');
 
@@ -154,8 +154,8 @@ BEGIN
   v_kid_pay := (v_res->>'payment_id')::bigint;
   PERFORM test.settle_registration_payment(v_kid_pay, true, v_gross, 'fpx_b2c');
 
-  INSERT INTO refunds (registration_id, refund_amount_cents, reason, requested_at)
-    VALUES (v_kid_reg, v_gross, 'tournament_cancelled', now() - interval '1 hour')
+  INSERT INTO refunds (registration_id, payment_id, reason, created_at)
+    VALUES (v_kid_reg, (SELECT current_payment_id FROM registrations WHERE id = v_kid_reg), 'tournament_cancelled', now() - interval '1 hour')
     RETURNING id INTO v_refund;
 
   SELECT * INTO v_row FROM list_stuck_refunds(interval '10 minutes') WHERE refund_id = v_refund;

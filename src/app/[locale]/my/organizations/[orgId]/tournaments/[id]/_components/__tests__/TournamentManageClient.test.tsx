@@ -245,19 +245,19 @@ describe("TournamentManageClient refunds", () => {
   it("lists each refund with its amount, state and date, and totals by state", () => {
     renderWithRefunds([
       {
-        id: "rf-1",
+        id: 1,
         player_name: "Ahmad Ali",
         amount_cents: 5500,
         state: "refunded",
-        requested_at: "2099-08-10T00:00:00Z",
+        created_at: "2099-08-10T00:00:00Z",
         processed_at: "2099-08-11T02:00:00Z",
       },
       {
-        id: "rf-2",
+        id: 2,
         player_name: "Siti Aminah",
         amount_cents: 4000,
         state: "failed",
-        requested_at: "2099-08-10T00:00:00Z",
+        created_at: "2099-08-10T00:00:00Z",
         processed_at: null,
       },
     ]);

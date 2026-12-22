@@ -930,33 +930,27 @@ isOneToOne: false
                   ]
                 },"refunds": {
                   Row: {
-                    "chip_refund_id": string | null,"failed_at": string | null,"id": string,"last_fired_at": string | null,"payment_id": string | null,"processed_at": string | null,"reason": Database["public"]['Enums']["refund_reason"],"refund_amount_cents": number,"registration_id": string,"requested_at": string,"requested_by": string | null
+                    "chip_refund_id": string | null,"created_at": string,"failed_at": string | null,"id": number,"last_fired_at": string | null,"payment_id": number,"processed_at": string | null,"reason": Database["public"]['Enums']["refund_reason"],"registration_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "chip_refund_id"?: string | null,"failed_at"?: string | null,"id"?: string,"last_fired_at"?: string | null,"payment_id"?: string | null,"processed_at"?: string | null,"reason": Database["public"]['Enums']["refund_reason"],"refund_amount_cents": number,"registration_id": string,"requested_at"?: string,"requested_by"?: string | null
+                    "chip_refund_id"?: string | null,"created_at"?: string,"failed_at"?: string | null,"id"?: never,"last_fired_at"?: string | null,"payment_id": number,"processed_at"?: string | null,"reason": Database["public"]['Enums']["refund_reason"],"registration_id": string
                   }
                   Update: {
-                    "chip_refund_id"?: string | null,"failed_at"?: string | null,"id"?: string,"last_fired_at"?: string | null,"payment_id"?: string | null,"processed_at"?: string | null,"reason"?: Database["public"]['Enums']["refund_reason"],"refund_amount_cents"?: number,"registration_id"?: string,"requested_at"?: string,"requested_by"?: string | null
+                    "chip_refund_id"?: string | null,"created_at"?: string,"failed_at"?: string | null,"id"?: never,"last_fired_at"?: string | null,"payment_id"?: number,"processed_at"?: string | null,"reason"?: Database["public"]['Enums']["refund_reason"],"registration_id"?: string
                   }
                   Relationships: [
                     {
-      foreignKeyName: "refunds_payment_id_fkey"
-      columns: ["payment_id"]
+      foreignKeyName: "refunds_payment_id_registration_id_fkey"
+      columns: ["payment_id","registration_id"]
 isOneToOne: false
       referencedRelation: "payments"
-      referencedColumns: ["id"]
+      referencedColumns: ["id","registration_id"]
     },{
       foreignKeyName: "refunds_registration_id_fkey"
       columns: ["registration_id"]
 isOneToOne: false
       referencedRelation: "registrations"
-      referencedColumns: ["id"]
-    },{
-      foreignKeyName: "refunds_requested_by_fkey"
-      columns: ["requested_by"]
-isOneToOne: false
-      referencedRelation: "users"
       referencedColumns: ["id"]
     }
                   ]
@@ -1995,7 +1989,7 @@ isOneToOne: false
 { Args: { "p_action": string,"p_award_id": string,"p_rejection_reason": string,"p_reviewer_id": string }; Returns: Json
                            },
 "review_tournament_cancellation":
-{ Args: { "p_action": string,"p_rejection_reason": string,"p_request_id": string,"p_reviewer_id": string }; Returns: Json
+{ Args: { "p_action": string,"p_request_id": number,"p_review_note": string,"p_reviewer_id": string }; Returns: Json
                            },
 "review_tournament_reschedule":
 { Args: { "p_action": string,"p_rejection_reason": string,"p_request_id": string,"p_reviewer_id": string }; Returns: Json

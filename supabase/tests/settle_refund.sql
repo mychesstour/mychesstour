@@ -36,13 +36,12 @@ DECLARE
   v_pay_a bigint; v_pay_b bigint;
   v_gross   integer;
   v_request integer;
-  v_refund_a uuid; v_refund_b uuid;
+  v_refund_a integer; v_refund_b integer;
   v_src     payments;
   v_ledger  payments;
   v_count   integer;
   v_amount  integer;
   v_reason  text;
-  v_reqby   uuid;
   v_tstatus text;
   v_failed_at timestamptz;
   v_row     tournament_payout_summary%ROWTYPE;
@@ -122,17 +121,17 @@ BEGIN
   SELECT id INTO v_refund_a FROM refunds WHERE registration_id = v_reg_a;
   SELECT id INTO v_refund_b FROM refunds WHERE registration_id = v_reg_b;
 
-  SELECT refund_amount_cents, reason, requested_by
-    INTO v_amount, v_reason, v_reqby
-  FROM refunds WHERE id = v_refund_a;
+  SELECT p.gross_amount_cents, f.reason
+    INTO v_amount, v_reason
+  FROM refunds f JOIN payments p ON p.id = f.payment_id WHERE f.id = v_refund_a;
   IF v_amount <> 10000 THEN
-    RAISE EXCEPTION 'R1 FAIL: refund_amount_cents=% (expected 10000 gross)', v_amount;
+    RAISE EXCEPTION 'R1 FAIL: the refunded line''s gross is % (expected 10000)', v_amount;
   END IF;
   IF v_reason <> 'tournament_cancelled' THEN
     RAISE EXCEPTION 'R1 FAIL: refund reason=% (expected tournament_cancelled)', v_reason;
   END IF;
-  IF v_reqby <> v_admin THEN
-    RAISE EXCEPTION 'R1 FAIL: refund requested_by=% (expected reviewing admin %)', v_reqby, v_admin;
+  IF (SELECT reviewed_by FROM tournament_cancellation_requests WHERE id = v_request) <> v_admin THEN
+    RAISE EXCEPTION 'R1 FAIL: the request should record the reviewing admin %', v_admin;
   END IF;
   RAISE NOTICE 'R1 PASS — approve queued full pending refunds for paid players only';
 
@@ -241,8 +240,8 @@ BEGIN
 
   -- ===== R6: uniq_refund_per_registration blocks a second refund =============
   BEGIN
-    INSERT INTO refunds (registration_id, refund_amount_cents, reason, requested_by)
-      VALUES (v_reg_b, 10000, 'tournament_cancelled', v_user_b);
+    INSERT INTO refunds (registration_id, payment_id, reason)
+      VALUES (v_reg_b, (SELECT current_payment_id FROM registrations WHERE id = v_reg_b), 'tournament_cancelled');
     RAISE EXCEPTION 'R6 FAIL: a second refund for one registration was allowed';
   EXCEPTION WHEN unique_violation THEN
     RAISE NOTICE 'R6 PASS — duplicate refund rejected (23505)';

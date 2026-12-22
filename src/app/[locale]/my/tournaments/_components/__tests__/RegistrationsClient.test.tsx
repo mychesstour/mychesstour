@@ -97,7 +97,7 @@ describe("RegistrationsClient", () => {
             refund: {
               state: "processing",
               amount_cents: 5500,
-              requested_at: "2026-03-10T00:00:00Z",
+              created_at: "2026-03-10T00:00:00Z",
               processed_at: null,
             },
           }),
@@ -118,7 +118,7 @@ describe("RegistrationsClient", () => {
             refund: {
               state: "refunded",
               amount_cents: 5500,
-              requested_at: "2026-03-10T00:00:00Z",
+              created_at: "2026-03-10T00:00:00Z",
               processed_at: "2026-03-11T02:00:00Z",
             },
           }),
@@ -139,7 +139,7 @@ describe("RegistrationsClient", () => {
             refund: {
               state: "failed",
               amount_cents: 5500,
-              requested_at: "2026-03-10T00:00:00Z",
+              created_at: "2026-03-10T00:00:00Z",
               processed_at: null,
             },
           }),

@@ -188,7 +188,7 @@ BEGIN
   IF NOT EXISTS (
     SELECT 1 FROM refunds rf JOIN payments p ON p.id = (SELECT current_payment_id FROM registrations WHERE id = v_reg)
     WHERE rf.registration_id = v_reg AND rf.reason = 'tournament_cancelled'
-      AND rf.refund_amount_cents = p.gross_amount_cents AND rf.processed_at IS NULL
+      AND rf.payment_id = p.id AND p.gross_amount_cents > 0 AND rf.processed_at IS NULL
   ) THEN
     RAISE EXCEPTION 'H5 FAIL: no tournament_cancelled refund for the full amount';
   END IF;
