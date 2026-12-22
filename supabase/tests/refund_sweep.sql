@@ -12,7 +12,7 @@
 -- "ALL SCENARIOS PASSED" via NOTICE.
 --
 -- now() is fixed for the whole transaction, so "queued 10 minutes ago" is set up
--- by writing requested_at directly rather than by waiting.
+-- by writing created_at directly rather than by waiting.
 -- =============================================================================
 
 BEGIN;
@@ -30,11 +30,12 @@ DECLARE
   v_res     jsonb;
   v_gross   integer;
   v_request integer;
-  v_ids     uuid[];
+  v_ids     integer[];
   c_grace   constant interval := interval '1 minute';
 BEGIN
   -- ---- fixtures -----------------------------------------------------------
-  INSERT INTO organizations (name, entity_type) VALUES ('SWEEP ORG', 'individual') RETURNING id INTO v_org;
+  v_org := test.organization('SWEEP ORG');
+  INSERT INTO organization_pricing_plans (organization_id, plan) VALUES (v_org, 'standard');
   v_admin := test.account('sweep-admin@test.local', 'Ad', 'T');
   PERFORM test.grant(v_admin, 'platform_admin');
   v_user_a := test.account('sweep-a@test.local', 'Aina', 'T');
@@ -122,14 +123,14 @@ BEGIN
   RAISE NOTICE 'S1 PASS — a just-queued refund waits for the cancellation notice to go out';
 
   -- B was queued before A, so B comes first.
-  UPDATE refunds SET requested_at = now() - interval '10 minutes' WHERE id = v_refund_a;
-  UPDATE refunds SET requested_at = now() - interval '20 minutes' WHERE id = v_refund_b;
-  UPDATE refunds SET requested_at = now() - interval '30 minutes' WHERE id = v_refund_c;
+  UPDATE refunds SET created_at = now() - interval '10 minutes' WHERE id = v_refund_a;
+  UPDATE refunds SET created_at = now() - interval '20 minutes' WHERE id = v_refund_b;
+  UPDATE refunds SET created_at = now() - interval '30 minutes' WHERE id = v_refund_c;
 
   -- ===== S2: lists the owed, unfired refunds, oldest first ===================
   -- C (no purchase) and D (tournament not cancelled) are left out.
   SELECT array_agg(refund_id ORDER BY ord) INTO v_ids
-    FROM list_unfired_cancellation_refunds(c_grace, 100) WITH ORDINALITY AS l(refund_id, tournament_id, requested_at, ord)
+    FROM list_unfired_cancellation_refunds(c_grace, 100) WITH ORDINALITY AS l(refund_id, tournament_id, created_at, ord)
     WHERE refund_id IN (v_refund_a, v_refund_b, v_refund_c, v_refund_d);
   IF v_ids IS DISTINCT FROM ARRAY[v_refund_b, v_refund_a] THEN
     RAISE EXCEPTION 'S2 FAIL: listed % (expected B then A)', v_ids;
@@ -162,13 +163,13 @@ BEGIN
   RAISE NOTICE 'S4 PASS — once fired, a refund is never swept again';
 
   -- ===== S5: settled refunds are left out ====================================
-  PERFORM settle_refund(v_refund_a, 'sweep-refund-pay-a', true, 'fpx_b2c');
+  PERFORM settle_refund(v_refund_a, 'sweep-refund-pay-a', true);
   IF EXISTS (SELECT 1 FROM list_unfired_cancellation_refunds(c_grace, 100) WHERE refund_id = v_refund_a) THEN
     RAISE EXCEPTION 'S5 FAIL: a settled refund is on the unfired list';
   END IF;
 
   -- A refund with a CHIP refund id but no processed_at: money moved.
-  UPDATE refunds SET processed_at = NULL, payment_id = NULL WHERE id = v_refund_a;
+  UPDATE refunds SET processed_at = NULL WHERE id = v_refund_a;
   IF EXISTS (SELECT 1 FROM list_unfired_cancellation_refunds(c_grace, 100) WHERE refund_id = v_refund_a) THEN
     RAISE EXCEPTION 'S5 FAIL: a refund with a chip_refund_id is on the unfired list';
   END IF;

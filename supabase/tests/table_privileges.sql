@@ -85,7 +85,7 @@ BEGIN
   -- T4 ---------------------------------------------------------------------
   BEGIN
     SET LOCAL ROLE authenticated;
-    UPDATE organizations SET approval_status = 'approved' WHERE false;
+    UPDATE organizations SET approved_at = now() WHERE false;
     RESET ROLE;
     RAISE EXCEPTION 'T4 FAIL: authenticated could UPDATE organizations';
   EXCEPTION WHEN insufficient_privilege THEN

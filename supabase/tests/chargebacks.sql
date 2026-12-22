@@ -115,12 +115,13 @@ DECLARE
   v_count   integer;
 BEGIN
   v_admin := test.account('cb-admin@test.local', 'A', 'C');
-  INSERT INTO organizations (name, email, entity_type, agreement_version, agreement_accepted_at, approval_status, registration_number, reviewed_at)
-    VALUES ('CB ORG', 'cb-org@test.local', 'company', current_organizer_agreement_version(), now(), 'approved', 'TEST-REG-1', now())
-    RETURNING id INTO v_org;
+  v_org := test.organization('CB ORG');
+  INSERT INTO organization_pricing_plans (organization_id, plan) VALUES (v_org, 'standard');
+  UPDATE organizations SET email = 'cb-org@test.local' WHERE id = v_org;
+  INSERT INTO organizer_agreement_acceptances (organization_id, version) VALUES (v_org, current_organizer_agreement_version());
   PERFORM test.grant(v_admin, 'platform_admin');
   PERFORM test.grant(v_admin, 'owner', v_org);
-  INSERT INTO organization_bank_accounts (organization_id, bank_name, bank_code, account_holder, account_number, status, chip_bank_account_id, verified_at)
+  INSERT INTO organization_bank_accounts (organization_id, bank_name, bank_code, account_holder, account_number, status, chip_bank_account_id, checked_at)
     VALUES (v_org, 'Maybank', 'MBBEMYKL', 'Org', '514100009161', 'verified', 991601, now());
 
   -- ===== C1: a one-line purchase ============================================
