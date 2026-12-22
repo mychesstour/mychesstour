@@ -3,10 +3,10 @@
 // checkRestrictions at registration time.
 //
 // Persisting the normalized shape is what makes wizard-created restrictions
-// actually enforce. The two shapes still differ in one way: a row constrains
-// exactly one end of one dimension ("max_rating"), while a stored item may
-// carry both ends ({ type: "rating", min, max }), so reading expands and
-// writing does not merge.
+// actually enforce. The two shapes still differ in one way: an age row sets
+// only the top of the range ("max_age"), while a stored age item may carry
+// both ends ({ type: "age", min, max }), so reading keeps the max and writing
+// never sets a min.
 
 import type {
   PersistedRestriction,
@@ -18,7 +18,6 @@ import type {
 export const RESTRICTION_KINDS: RestrictionKind[] = [
   "max_age",
   "max_rating",
-  "min_rating",
   "gender",
   "nationality",
 ];
@@ -38,10 +37,8 @@ export function toPersistedRestrictions(
     switch (r.kind) {
       case "max_age":
         return { type: "age", max: toNumberOrNull(value) };
-      case "min_rating":
-        return { type: "rating", min: toNumberOrNull(value) };
       case "max_rating":
-        return { type: "rating", max: toNumberOrNull(value) };
+        return { type: "rating", max: toNumberOrNull(value) ?? 0 };
       case "gender":
         // checkRestrictions compares against the lowercase profile gender.
         return { type: "gender", value: value.toLowerCase() };
@@ -66,11 +63,7 @@ export function fromPersistedRestrictions(
         push("max_age", item.max != null ? String(item.max) : "");
         break;
       case "rating":
-        // A rating row carries either a min or a max; a combined item expands to
-        // both wizard rows.
-        if (item.min != null) push("min_rating", String(item.min));
-        if (item.max != null) push("max_rating", String(item.max));
-        if (item.min == null && item.max == null) push("max_rating", "");
+        push("max_rating", String(item.max));
         break;
       case "gender":
         push("gender", item.value ?? "");

@@ -172,7 +172,7 @@ const VALID_PATCH_BODY = {
   // A real region name — the route validates it against venue_country and
   // derives the timezone from it, so "Kuala Lumpur" is not a state.
   venue_state: "W.P. Kuala Lumpur",
-  venue_address: "Jalan Pinang, 50088 KL",
+  venue_city: "Jalan Pinang, 50088 KL",
   format: { type: "rapid", system: "swiss", rounds: 9 },
   time_control: { base_minutes: 15, increment_seconds: 10, delay_seconds: 0 },
   start_date: "2099-09-01",
@@ -180,7 +180,7 @@ const VALID_PATCH_BODY = {
   registration_deadline: "2099-08-25T23:59:59Z",
   max_participants: 64,
   is_fide_rated: true,
-  is_mcf_rated: true,
+  is_national_rated: true,
   entry_fees: {
     standard: { amount_cents: 6000 },
     additional: [],
@@ -329,9 +329,9 @@ describe("PATCH /api/v1/organizations/[orgId]/tournaments/[id]", () => {
       expect(res.status).toBe(200);
       expect(mockTournamentUpdateBuilder.update).toHaveBeenCalledWith(
         expect.objectContaining({
-          format_type: "rapid",
+          time_control_category: "rapid",
           rounds: 9,
-          pairing_system: "round_robin",
+          format: "round_robin",
           base_minutes: 15,
           increment_seconds: 10,
           delay_seconds: 0,
@@ -528,6 +528,50 @@ describe("PATCH /api/v1/organizations/[orgId]/tournaments/[id]", () => {
         { params: Promise.resolve({ orgId: ORG_ID, id: TOUR_ID }) },
       );
       expect(res.status).toBe(200);
+    });
+
+    it("stores restrictions in their own columns, ages counted on 1 January of the start year", async () => {
+      setUser();
+      const res = await PATCH(
+        makeRequest(ORG_ID, TOUR_ID, {
+          restrictions: [
+            { type: "age", max: 12 },
+            { type: "nationality", value: "my" },
+          ],
+        }),
+        { params: Promise.resolve({ orgId: ORG_ID, id: TOUR_ID }) },
+      );
+      expect(res.status).toBe(200);
+      expect(mockTournamentUpdateBuilder.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          max_rating: null,
+          min_age: null,
+          max_age: 12,
+          age_cutoff_date: "2099-01-01",
+          nationality: "MY",
+          gender: null,
+        }),
+      );
+    });
+
+    it("refuses a category the stored time control doesn't fit", async () => {
+      setUser();
+      setTournamentFetchResult({
+        ...EXISTING_TOURNAMENT,
+        time_control_category: "rapid",
+        base_minutes: 15,
+        increment_seconds: 10,
+      });
+      const res = await PATCH(
+        makeRequest(ORG_ID, TOUR_ID, {
+          format: { type: "blitz", system: "swiss", rounds: 9 },
+        }),
+        { params: Promise.resolve({ orgId: ORG_ID, id: TOUR_ID }) },
+      );
+      expect(res.status).toBe(400);
+      expect((await res.json()).error.message).toMatch(
+        /doesn't fit its category/,
+      );
     });
 
     it("refuses a nationality restriction that isn't a country code", async () => {
@@ -773,7 +817,7 @@ describe("PATCH /api/v1/organizations/[orgId]/tournaments/[id]", () => {
       setTournamentUpdateResult({ ...UPDATED_TOURNAMENT, status: "published" });
       setPaidRegistrationCount(1);
       const res = await PATCH(
-        makeRequest(ORG_ID, TOUR_ID, { venue_address: "2 New Road" }),
+        makeRequest(ORG_ID, TOUR_ID, { venue_city: "2 New Road" }),
         { params: Promise.resolve({ orgId: ORG_ID, id: TOUR_ID }) },
       );
       expect(res.status).toBe(200);
@@ -791,7 +835,7 @@ describe("PATCH /api/v1/organizations/[orgId]/tournaments/[id]", () => {
       setPaidRegistrationCount(1);
       const res = await PATCH(
         makeRequest(ORG_ID, TOUR_ID, {
-          venue_address: "2 New Road",
+          venue_city: "2 New Road",
           entry_fees: PUBLISHED.entry_fees,
           max_participants: PUBLISHED.max_participants,
         }),
@@ -861,7 +905,7 @@ describe("PATCH /api/v1/organizations/[orgId]/tournaments/[id]", () => {
       setPaidRegistrationCount(1);
       const res = await PATCH(
         makeRequest(ORG_ID, TOUR_ID, {
-          venue_address: "2 New Road",
+          venue_city: "2 New Road",
           entry_fees: { standard: { amount_cents: 4001 }, additional: [] },
         }),
         { params: Promise.resolve({ orgId: ORG_ID, id: TOUR_ID }) },
@@ -876,7 +920,7 @@ describe("PATCH /api/v1/organizations/[orgId]/tournaments/[id]", () => {
       setTournamentFetchResult(ONGOING_TODAY);
       setPaidRegistrationCount(0);
       const res = await PATCH(
-        makeRequest(ORG_ID, TOUR_ID, { venue_address: "2 New Road" }),
+        makeRequest(ORG_ID, TOUR_ID, { venue_city: "2 New Road" }),
         { params: Promise.resolve({ orgId: ORG_ID, id: TOUR_ID }) },
       );
       expect(res.status).toBe(409);
@@ -889,7 +933,7 @@ describe("PATCH /api/v1/organizations/[orgId]/tournaments/[id]", () => {
       setTournamentFetchResult(STARTED);
       setPaidRegistrationCount(0);
       const res = await PATCH(
-        makeRequest(ORG_ID, TOUR_ID, { venue_address: "2 New Road" }),
+        makeRequest(ORG_ID, TOUR_ID, { venue_city: "2 New Road" }),
         { params: Promise.resolve({ orgId: ORG_ID, id: TOUR_ID }) },
       );
       expect(res.status).toBe(409);
@@ -934,7 +978,7 @@ describe("PATCH /api/v1/organizations/[orgId]/tournaments/[id]", () => {
 
     it("409s on an eligibility change once a registration is paid", async () => {
       setUser();
-      setTournamentFetchResult({ ...PUBLISHED, restrictions: null });
+      setTournamentFetchResult({ ...PUBLISHED, max_rating: null });
       setPaidRegistrationCount(1);
       const res = await PATCH(
         makeRequest(ORG_ID, TOUR_ID, {
@@ -950,9 +994,9 @@ describe("PATCH /api/v1/organizations/[orgId]/tournaments/[id]", () => {
       setUser();
       setTournamentFetchResult({
         ...PUBLISHED,
-        format_type: "rapid",
+        time_control_category: "rapid",
         rounds: 7,
-        pairing_system: "swiss",
+        format: "swiss",
         base_minutes: 15,
         increment_seconds: 10,
         delay_seconds: 0,
@@ -1030,11 +1074,11 @@ describe("PATCH /api/v1/organizations/[orgId]/tournaments/[id]", () => {
 
     it("allows resending unchanged values once the tournament has started", async () => {
       setUser();
-      setTournamentFetchResult({ ...ONGOING_TODAY, venue_address: "1 Road" });
+      setTournamentFetchResult({ ...ONGOING_TODAY, venue_city: "1 Road" });
       setTournamentUpdateResult({ ...UPDATED_TOURNAMENT, status: "published" });
       const res = await PATCH(
         makeRequest(ORG_ID, TOUR_ID, {
-          venue_address: "1 Road",
+          venue_city: "1 Road",
           max_participants: ONGOING_TODAY.max_participants,
         }),
         { params: Promise.resolve({ orgId: ORG_ID, id: TOUR_ID }) },
@@ -1124,10 +1168,10 @@ describe("PATCH /api/v1/organizations/[orgId]/tournaments/[id]", () => {
       name: "KL Open",
       description: null,
       venue_name: "Dewan",
-      venue_address: "1 Jalan",
-      format_type: "rapid",
+      venue_city: "1 Jalan",
+      time_control_category: "rapid",
       rounds: 7,
-      pairing_system: "swiss",
+      format: "swiss",
       base_minutes: 15,
       increment_seconds: 0,
       delay_seconds: 0,
@@ -1143,10 +1187,10 @@ describe("PATCH /api/v1/organizations/[orgId]/tournaments/[id]", () => {
     }
 
     it("422s when an edit blanks a required field", async () => {
-      const res = await patchListed({ venue_address: "" });
+      const res = await patchListed({ venue_city: "" });
       expect(res.status).toBe(422);
       expect((await res.json()).error.details).toEqual([
-        "Venue address is required",
+        "Venue city is required",
       ]);
       expect(mockTournamentUpdateBuilder.update).not.toHaveBeenCalled();
     });
@@ -1315,7 +1359,7 @@ describe("PATCH /api/v1/organizations/[orgId]/tournaments/[id]", () => {
       setUser();
       const res = await PATCH(
         makeRequest(ORG_ID, TOUR_ID, {
-          restrictions: [{ type: "Max Rating", value: "2000" }],
+          restrictions: [{ type: "rating", max: 2000 }],
         }),
         { params: Promise.resolve({ orgId: ORG_ID, id: TOUR_ID }) },
       );

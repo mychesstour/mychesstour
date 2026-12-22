@@ -72,7 +72,7 @@ function makeTournament(
     registration_deadline: "2026-06-30",
     format: { type: "swiss", system: "swiss", rounds: 7 },
     is_fide_rated: false,
-    is_mcf_rated: false,
+    is_national_rated: false,
     entry_fees: { standard: { amount_cents: 3000 }, additional },
     max_participants: 100,
     current_participants: 0,
@@ -925,7 +925,7 @@ describe("RegisterForm", () => {
             ...makeTournament([
               { type: "amateur", amount_cents: 2000, rating_max: 1500 },
             ]),
-            is_mcf_rated: true,
+            is_national_rated: true,
           }}
           userId="u1"
           playerProfile={NATIONAL_1600}
@@ -1204,7 +1204,7 @@ describe("RegisterForm", () => {
     it("prompts for an MCF ID on an MCF-rated tournament when missing", () => {
       render(
         <RegisterForm
-          tournament={{ ...makeTournament(), is_mcf_rated: true }}
+          tournament={{ ...makeTournament(), is_national_rated: true }}
           userId="u1"
           playerProfile={MALE_PROFILE}
         />,

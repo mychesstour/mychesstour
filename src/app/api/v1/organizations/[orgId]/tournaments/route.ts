@@ -15,10 +15,11 @@ import { internalErrorResponse } from "@/lib/http/internal-error";
 import { withAuditContext } from "@/services/supabase/audit-context";
 import type { Json } from "@/services/supabase/database";
 import { errorText, withRequestLocale } from "@/i18n/api-locale";
-import { normalizeRestrictions } from "@/lib/tournaments/restrictions";
+import { restrictionColumnsFromInput } from "@/lib/tournaments/restrictions";
 import {
   formatColumnsFromInput,
   timeControlColumnsFromInput,
+  timeControlFitsCategory,
 } from "@/lib/tournaments/format";
 
 const UUID_RE =
@@ -58,7 +59,7 @@ interface CreateTournamentBody {
   description?: unknown;
   venue_name?: unknown;
   venue_state?: unknown;
-  venue_address?: unknown;
+  venue_city?: unknown;
   venue_country?: unknown;
   // No `timezone`: it is derived from venue_country + venue_state, not accepted.
   format?: FormatInput;
@@ -68,7 +69,7 @@ interface CreateTournamentBody {
   registration_deadline?: unknown;
   max_participants?: unknown;
   is_fide_rated?: unknown;
-  is_mcf_rated?: unknown;
+  is_national_rated?: unknown;
   entry_fees?: EntryFeesInput;
   prizes?: PrizesInput;
   restrictions?: Restriction[];
@@ -177,7 +178,7 @@ async function handlePost(
 
   const venue_name = optionalText(body.venue_name);
   const venue_state = optionalText(body.venue_state);
-  const venue_address = optionalText(body.venue_address);
+  const venue_city = optionalText(body.venue_city);
 
   // Anything off the supported picklist — including a non-string, which a
   // hand-rolled client can send — falls back to the platform default rather
@@ -219,8 +220,10 @@ async function handlePost(
 
   const is_fide_rated =
     typeof body.is_fide_rated === "boolean" ? body.is_fide_rated : false;
-  const is_mcf_rated =
-    typeof body.is_mcf_rated === "boolean" ? body.is_mcf_rated : false;
+  const is_national_rated =
+    typeof body.is_national_rated === "boolean"
+      ? body.is_national_rated
+      : false;
 
   const format = formatColumnsFromInput(body.format ?? {});
   const time_control = timeControlColumnsFromInput(body.time_control ?? {});
@@ -230,6 +233,23 @@ async function handlePost(
         error: {
           code: "VALIDATION_ERROR",
           message: errorText("invalidFormat"),
+        },
+      },
+      { status: 400 },
+    );
+  }
+  if (
+    !timeControlFitsCategory(
+      format.time_control_category,
+      time_control.base_minutes,
+      time_control.increment_seconds,
+    )
+  ) {
+    return NextResponse.json(
+      {
+        error: {
+          code: "VALIDATION_ERROR",
+          message: errorText("timeControlCategory"),
         },
       },
       { status: 400 },
@@ -254,19 +274,22 @@ async function handlePost(
       ? body.prizes
       : null;
 
-  const normalized = normalizeRestrictions(body.restrictions);
-  if (!normalized.ok) {
+  const restricted = restrictionColumnsFromInput(body.restrictions, start_date);
+  if (!restricted.ok) {
     return NextResponse.json(
       {
         error: {
           code: "VALIDATION_ERROR",
-          message: errorText("invalidNationalityRestriction"),
+          message: errorText(
+            restricted.reason === "nationality"
+              ? "invalidNationalityRestriction"
+              : "invalidRestrictions",
+          ),
         },
       },
       { status: 400 },
     );
   }
-  const restrictions = normalized.restrictions;
 
   const { data: tournament, error: insertError } = await supabaseAdmin
     .from("tournaments")
@@ -276,7 +299,7 @@ async function handlePost(
       description,
       venue_name,
       venue_state,
-      venue_address,
+      venue_city,
       venue_country,
       timezone,
       start_date,
@@ -285,10 +308,10 @@ async function handlePost(
       ...format,
       ...time_control,
       is_fide_rated,
-      is_mcf_rated,
+      is_national_rated,
       entry_fees,
       prizes,
-      restrictions,
+      ...restricted.columns,
       max_participants,
       status: "draft",
     })

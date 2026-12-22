@@ -57,9 +57,9 @@ BEGIN
   v_user_d := test.account('refund-d@test.local', 'D', 'T');
 
   INSERT INTO tournaments (
-    organization_id, name, venue_name, venue_state, venue_address,
+    organization_id, name, venue_name, venue_state, venue_city,
     start_date, end_date, registration_deadline,
-    format_type, rounds, pairing_system, base_minutes, increment_seconds, entry_fees, max_participants, status, slug, published_at, registration_closed_at
+    time_control_category, rounds, format, base_minutes, increment_seconds, entry_fees, max_participants, status, slug, published_at, registration_closed_at
   ) VALUES (
     v_org, 'REFUND T', 'Venue', 'Selangor', 'Address',
     current_date + 30, current_date + 31, now() + interval '20 days',

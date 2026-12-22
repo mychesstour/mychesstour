@@ -321,7 +321,7 @@
   },
   "src/app/[locale]/my/organizations/[orgId]/tournaments/create/_components/restrictions.ts": {
     "local/no-comments": {
-      "count": 15
+      "count": 13
     }
   },
   "src/app/[locale]/my/organizations/[orgId]/tournaments/create/_components/rowId.ts": {

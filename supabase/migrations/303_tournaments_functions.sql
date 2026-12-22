@@ -190,8 +190,9 @@ $$;
 -- One page of archived tournaments (published, ended more than 30 days ago
 -- at the venue), newest first, with the total count on every row. Filters:
 -- a name or organization search (LIKE wildcards in it are literal), state,
--- format and year. The UTC date prefilter is only a cheap first cut;
--- tournament_is_archived decides. Cancelled tournaments aren't archived.
+-- time control category (p_format: rapid, blitz or classical) and year. The
+-- UTC date prefilter is only a cheap first cut; tournament_is_archived
+-- decides. Cancelled tournaments aren't archived.
 CREATE FUNCTION search_archived_tournaments(
   p_query  text DEFAULT NULL,
   p_state  text DEFAULT NULL,
@@ -245,7 +246,7 @@ AS $$
     AND tournament_is_archived(t.end_date, t.timezone)
     AND (p.pat IS NULL OR t.name ILIKE p.pat OR o.name ILIKE p.pat)
     AND (nullif(p_state, '') IS NULL OR t.venue_state = p_state)
-    AND (nullif(p_format, '') IS NULL OR t.format::text = lower(p_format))
+    AND (nullif(p_format, '') IS NULL OR t.time_control_category::text = lower(p_format))
     AND (p_year IS NULL OR extract(year FROM t.end_date) = p_year)
   ORDER BY t.end_date DESC, t.id
   LIMIT least(greatest(coalesce(p_limit, 24), 1), 100)

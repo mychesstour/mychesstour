@@ -92,7 +92,7 @@ export function checkHardEligibility(
       values: { titles: restrictions.titles.join(", ") },
     };
 
-  const ratingMin = tier.rating_min ?? restrictions?.min_rating ?? null;
+  const ratingMin = tier.rating_min ?? null;
   const ratingMax = tier.rating_max ?? restrictions?.max_rating ?? null;
   if (ratingMin != null || ratingMax != null) {
     const playerRating = resolvePlayerRating(profile, rating);
@@ -140,7 +140,7 @@ export function checkHardEligibility(
 
 export function getMissingProfileFields(
   tier: TierRestrictions,
-  tournament: Pick<TournamentDetail, "is_fide_rated" | "is_mcf_rated">,
+  tournament: Pick<TournamentDetail, "is_fide_rated" | "is_national_rated">,
   restrictions: Restrictions | null,
   profile: PlayerProfile | null,
 ): CompletableField[] {
@@ -161,7 +161,7 @@ export function getMissingProfileFields(
 
   if (tournament.is_fide_rated && profile?.fide_id == null)
     missing.add("fide_id");
-  if (tournament.is_mcf_rated && profile?.mcf_id == null) missing.add("mcf_id");
+  if (tournament.is_national_rated && profile?.mcf_id == null) missing.add("mcf_id");
 
   return Array.from(missing);
 }
@@ -170,7 +170,7 @@ export function ratingContextOf(tournament: TournamentDetail): RatingContext {
   return {
     formatType: tournament.format.type,
     isFideRated: tournament.is_fide_rated,
-    isMcfRated: tournament.is_mcf_rated,
+    isMcfRated: tournament.is_national_rated,
   };
 }
 

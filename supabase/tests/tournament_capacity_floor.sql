@@ -39,22 +39,23 @@ DECLARE
   v_regs  uuid[] := ARRAY[]::uuid[];
   i       integer;
 BEGIN
-  INSERT INTO organizations (name, entity_type) VALUES ('FLOOR ORG', 'individual') RETURNING id INTO v_org;
+  v_org := test.organization('FLOOR ORG');
+  INSERT INTO organization_pricing_plans (organization_id, plan) VALUES (v_org, 'standard');
   FOR i IN 1..8 LOOP
     v_user := test.account(format('floor-%s@test.local', i), 'P' || i, 'T');
     v_users := v_users || v_user;
   END LOOP;
 
   INSERT INTO tournaments (
-    organization_id, name, venue_name, venue_state, venue_address,
+    organization_id, name, venue_name, venue_state, venue_city,
     start_date, end_date, registration_deadline,
-    format_type, rounds, pairing_system, base_minutes, increment_seconds, entry_fees, max_participants, status, slug, published_at, registration_closed_at
+    time_control_category, rounds, format, base_minutes, increment_seconds, max_participants, status, slug, published_at, registration_closed_at
   ) VALUES (
-    v_org, 'FLOOR T', 'Venue', 'Selangor', 'Address',
+    v_org, 'FLOOR T', 'Venue', 'Selangor', 'Shah Alam',
     current_date + 30, current_date + 31, now() + interval '20 days',
     'classical', 9, 'swiss',
     90, 30,
-    '{"standard": {"amount_cents": 4000}}', 32, 'published', 't-' || gen_random_uuid(), LEAST(now(), (now() + interval '20 days') - interval '1 day'), (now() + interval '20 days')
+    32, 'published', 't-' || gen_random_uuid(), LEAST(now(), (now() + interval '20 days') - interval '1 day'), (now() + interval '20 days')
   ) RETURNING id INTO v_t;
 
   -- Five players mid-checkout: five live holds, nobody paid.
@@ -134,15 +135,15 @@ BEGIN
   -- ===== C7: a hold and a decrease, in either order =========================
   -- A fresh, unpaid tournament with capacity 4 and two live holds.
   INSERT INTO tournaments (
-    organization_id, name, venue_name, venue_state, venue_address,
+    organization_id, name, venue_name, venue_state, venue_city,
     start_date, end_date, registration_deadline,
-    format_type, rounds, pairing_system, base_minutes, increment_seconds, entry_fees, max_participants, status, slug, published_at, registration_closed_at
+    time_control_category, rounds, format, base_minutes, increment_seconds, max_participants, status, slug, published_at, registration_closed_at
   ) VALUES (
-    v_org, 'FLOOR T2', 'Venue', 'Selangor', 'Address',
+    v_org, 'FLOOR T2', 'Venue', 'Selangor', 'Shah Alam',
     current_date + 30, current_date + 31, now() + interval '20 days',
     'classical', 9, 'swiss',
     90, 30,
-    '{"standard": {"amount_cents": 4000}}', 4, 'published', 't-' || gen_random_uuid(), LEAST(now(), (now() + interval '20 days') - interval '1 day'), (now() + interval '20 days')
+    4, 'published', 't-' || gen_random_uuid(), LEAST(now(), (now() + interval '20 days') - interval '1 day'), (now() + interval '20 days')
   ) RETURNING id INTO v_t;
   PERFORM test.create_registration_with_payment(test.pid(v_users[5]), v_t, 'standard', 4000);
   PERFORM test.create_registration_with_payment(test.pid(v_users[6]), v_t, 'standard', 4000);

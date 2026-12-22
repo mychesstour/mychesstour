@@ -54,8 +54,8 @@ export default function TournamentCard({
         <div className="mb-2 flex flex-wrap gap-1.5">
           <span className="badge-format">{formatLabel(formatType)}</span>
           {t.is_fide_rated && <span className="badge-fide">FIDE</span>}
-          {t.is_mcf_rated && <span className="badge-mcf">MCF</span>}
-          {!t.is_fide_rated && !t.is_mcf_rated && (
+          {t.is_national_rated && <span className="badge-mcf">MCF</span>}
+          {!t.is_fide_rated && !t.is_national_rated && (
             <span className="badge-unrated">{tChess("unrated")}</span>
           )}
           <span className={`spots ${spotsClass}`}>{spotsLabel}</span>

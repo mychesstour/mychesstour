@@ -39,7 +39,6 @@ interface PrizesData {
 }
 
 export interface Restrictions {
-  min_rating?: number | null;
   max_rating?: number | null;
   min_age?: number | null;
   max_age?: number | null;
@@ -78,7 +77,7 @@ export interface TournamentDetail {
   venue: {
     name: string;
     state: string;
-    address?: string | null;
+    city?: string | null;
   };
   /** IANA timezone of the venue — the zone the dates below are read in. */
   timezone: string;
@@ -89,7 +88,7 @@ export interface TournamentDetail {
   format: TournamentFormat;
   time_control?: TimeControl;
   is_fide_rated: boolean;
-  is_mcf_rated: boolean;
+  is_national_rated: boolean;
   entry_fees: EntryFees;
   prizes?: PrizesData | null;
   restrictions?: Restrictions | null;

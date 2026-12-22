@@ -135,12 +135,17 @@ function makeTournament(overrides: Record<string, unknown> = {}) {
     end_date: "2027-06-02",
     timezone: "Asia/Kuala_Lumpur",
     venue_name: "Dewan Orang Ramai",
-    venue_address: "Jalan Sultan Idris, 30000 Ipoh",
+    venue_city: "Jalan Sultan Idris, 30000 Ipoh",
     venue_state: "Perak",
-    restrictions: null,
+    max_rating: null,
+    min_age: null,
+    max_age: null,
+    age_cutoff_date: null,
+    nationality: null,
+    gender: null,
     format: { type: "rapid" },
     is_fide_rated: false,
-    is_mcf_rated: false,
+    is_national_rated: false,
     ...overrides,
   };
 }
@@ -779,7 +784,7 @@ describe("checkout — eligibility", () => {
   });
 
   it("checks a dependent's restrictions against their own profile and names them", async () => {
-    tournament = makeTournament({ restrictions: [{ type: "gender", value: "female" }] });
+    tournament = makeTournament({ gender: "female" });
 
     const res = await checkout({ fee_tier: "junior", participant_id: KAI });
 
@@ -858,18 +863,18 @@ describe("chipReceiptNotes (#849)", () => {
     end_date: "2027-06-02",
     timezone: "Asia/Kuala_Lumpur",
     venue_name: "Dewan Orang Ramai",
-    venue_address: "Jalan Sultan Idris, 30000 Ipoh",
+    venue_city: "Jalan Sultan Idris, 30000 Ipoh",
     venue_state: "Perak",
   };
 
   it("doesn't repeat the state when the address already names it", () => {
-    expect(chipReceiptNotes({ ...base, venue_address: "Jalan Sultan Idris, 30000 Ipoh, Perak" })).toBe(
+    expect(chipReceiptNotes({ ...base, venue_city: "Jalan Sultan Idris, 30000 Ipoh, Perak" })).toBe(
       "1 Jun – 2 Jun 2027 (MYT) · Dewan Orang Ramai, Jalan Sultan Idris, 30000 Ipoh, Perak",
     );
   });
 
   it("joins a multi-line address onto one line", () => {
-    expect(chipReceiptNotes({ ...base, venue_address: "Jalan Sultan Idris,\r\n30000 Ipoh\n" })).toBe(
+    expect(chipReceiptNotes({ ...base, venue_city: "Jalan Sultan Idris,\r\n30000 Ipoh\n" })).toBe(
       "1 Jun – 2 Jun 2027 (MYT) · Dewan Orang Ramai, Jalan Sultan Idris, 30000 Ipoh, Perak",
     );
   });
@@ -879,6 +884,6 @@ describe("chipReceiptNotes (#849)", () => {
   });
 
   it("stays within CHIP's 10,000-character notes limit", () => {
-    expect(chipReceiptNotes({ ...base, venue_address: "x".repeat(20_000) })).toHaveLength(10_000);
+    expect(chipReceiptNotes({ ...base, venue_city: "x".repeat(20_000) })).toHaveLength(10_000);
   });
 });

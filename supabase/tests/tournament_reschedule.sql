@@ -46,9 +46,9 @@ BEGIN
   v_stranger := test.account('rs-x@test.local', 'Xavier', 'T');
 
   INSERT INTO tournaments (
-    organization_id, name, venue_name, venue_state, venue_address,
+    organization_id, name, venue_name, venue_state, venue_city,
     start_date, end_date, registration_deadline,
-    format_type, rounds, pairing_system, base_minutes, increment_seconds, entry_fees, max_participants, status, slug, published_at, registration_closed_at
+    time_control_category, rounds, format, base_minutes, increment_seconds, entry_fees, max_participants, status, slug, published_at, registration_closed_at
   ) VALUES (
     v_org, 'RESCHEDULE ME', 'Venue', 'Selangor', 'Address',
     current_date + 30, current_date + 31, date_trunc('second', now()) + interval '20 days',
@@ -66,9 +66,9 @@ BEGIN
   ) RETURNING id INTO v_t;
 
   INSERT INTO tournaments (
-    organization_id, name, venue_name, venue_state, venue_address,
+    organization_id, name, venue_name, venue_state, venue_city,
     start_date, end_date, registration_deadline,
-    format_type, rounds, pairing_system, base_minutes, increment_seconds, entry_fees, max_participants, status, slug, published_at, registration_closed_at
+    time_control_category, rounds, format, base_minutes, increment_seconds, entry_fees, max_participants, status, slug, published_at, registration_closed_at
   ) VALUES (
     v_org, 'RESCHEDULE SOON', 'Venue', 'Selangor', 'Address',
     current_date + 30, current_date + 30, date_trunc('second', now()) + interval '20 days',
@@ -128,7 +128,7 @@ BEGIN
   END IF;
   v_failed := false;
   BEGIN
-    UPDATE tournaments SET format_type = 'rapid', rounds = 7 WHERE id = v_t;
+    UPDATE tournaments SET time_control_category = 'rapid', rounds = 7 WHERE id = v_t;
   EXCEPTION WHEN SQLSTATE 'P0001' THEN
     v_failed := true;
   END;

@@ -29,7 +29,7 @@ const INITIAL = {
     venueName: "Dewan",
     venueCountry: "MY",
     venueState: "Selangor",
-    venueAddress: "1 Jalan",
+    venueCity: "1 Jalan",
   },
   formatData: {
     formatType: "Rapid",
@@ -172,7 +172,7 @@ describe("wizard steps under the edit policy", () => {
     await screen.findByText(/basic information/i);
     expect(field(/tournament name/i).disabled).toBe(false);
     expect(field(/venue name/i).disabled).toBe(false);
-    expect(field(/venue address/i).disabled).toBe(false);
+    expect(field(/venue city/i).disabled).toBe(false);
     expect(field(/^country/i).disabled).toBe(true);
     expect(field(/^state/i).disabled).toBe(true);
   });
@@ -183,6 +183,6 @@ describe("wizard steps under the edit policy", () => {
     expect(field(/description/i).disabled).toBe(false);
     expect(field(/tournament name/i).disabled).toBe(true);
     expect(field(/venue name/i).disabled).toBe(true);
-    expect(field(/venue address/i).disabled).toBe(true);
+    expect(field(/venue city/i).disabled).toBe(true);
   });
 });

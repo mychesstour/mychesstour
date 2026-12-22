@@ -37,7 +37,7 @@ describe("GET /api/v1/tournaments/archived", () => {
           format: { type: "blitz" },
           time_control: {},
           is_fide_rated: false,
-          is_mcf_rated: false,
+          is_national_rated: false,
           organization_name: "Club",
           total_count: 1,
         },

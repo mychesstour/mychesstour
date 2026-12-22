@@ -111,7 +111,7 @@ function makeTournament(overrides: Partial<Tournament> = {}): Tournament {
     format: { type: "rapid", system: "swiss", rounds: 7 },
     time_control: { base_minutes: 15, increment_seconds: 10, delay_seconds: 0 },
     is_fide_rated: false,
-    is_mcf_rated: false,
+    is_national_rated: false,
     entry_fees: { standard: { amount_cents: 5000 } },
     max_participants: 100,
     current_participants: 50,
@@ -155,9 +155,9 @@ function filterTournaments(
 
     if (ratings.length > 0) {
       const matchFide = ratings.includes("fide") && t.is_fide_rated;
-      const matchMcf = ratings.includes("mcf") && t.is_mcf_rated;
+      const matchMcf = ratings.includes("mcf") && t.is_national_rated;
       const matchUnrated =
-        ratings.includes("unrated") && !t.is_fide_rated && !t.is_mcf_rated;
+        ratings.includes("unrated") && !t.is_fide_rated && !t.is_national_rated;
       if (!matchFide && !matchMcf && !matchUnrated) return false;
     }
 
@@ -332,25 +332,25 @@ describe("rating filter", () => {
     id: "1",
     name: "FIDE",
     is_fide_rated: true,
-    is_mcf_rated: false,
+    is_national_rated: false,
   });
   const mcf = makeTournament({
     id: "2",
     name: "MCF",
     is_fide_rated: false,
-    is_mcf_rated: true,
+    is_national_rated: true,
   });
   const both = makeTournament({
     id: "3",
     name: "Both",
     is_fide_rated: true,
-    is_mcf_rated: true,
+    is_national_rated: true,
   });
   const unrated = makeTournament({
     id: "4",
     name: "Unrated",
     is_fide_rated: false,
-    is_mcf_rated: false,
+    is_national_rated: false,
   });
   const all = [fide, mcf, both, unrated];
 
@@ -755,7 +755,7 @@ describe("combined filters", () => {
       venue: { name: "Test Venue", state: "W.P. Kuala Lumpur" },
       format: { type: "blitz", system: "swiss", rounds: 9 },
       is_fide_rated: true,
-      is_mcf_rated: false,
+      is_national_rated: false,
       start_date: "2026-03-12",
       end_date: "2026-03-12",
     }),
@@ -765,7 +765,7 @@ describe("combined filters", () => {
       venue: { name: "Test Venue", state: "Selangor" },
       format: { type: "rapid", system: "swiss", rounds: 7 },
       is_fide_rated: false,
-      is_mcf_rated: true,
+      is_national_rated: true,
       start_date: "2026-03-15",
       end_date: "2026-03-16",
     }),
@@ -775,7 +775,7 @@ describe("combined filters", () => {
       venue: { name: "Test Venue", state: "Johor" },
       format: { type: "classical", system: "swiss", rounds: 5 },
       is_fide_rated: false,
-      is_mcf_rated: false,
+      is_national_rated: false,
       start_date: "2026-04-05",
       end_date: "2026-04-07",
     }),
@@ -890,19 +890,19 @@ describe("rating filter — component level", () => {
     id: "1",
     name: "FIDE Open",
     is_fide_rated: true,
-    is_mcf_rated: false,
+    is_national_rated: false,
   });
   const mcf = makeTournament({
     id: "2",
     name: "MCF Open",
     is_fide_rated: false,
-    is_mcf_rated: true,
+    is_national_rated: true,
   });
   const unrated = makeTournament({
     id: "3",
     name: "Unrated Open",
     is_fide_rated: false,
-    is_mcf_rated: false,
+    is_national_rated: false,
   });
 
   it("shows FIDE-rated tournament when 'fide' is selected", () => {

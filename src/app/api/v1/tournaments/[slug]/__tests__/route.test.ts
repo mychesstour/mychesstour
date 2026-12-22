@@ -63,21 +63,26 @@ function makeTournament(overrides: Record<string, unknown> = {}) {
     description: "Annual rapid chess championship",
     venue_name: "Kuala Lumpur Convention Centre",
     venue_state: "Kuala Lumpur",
-    venue_address: "Jalan Pinang, 50450 Kuala Lumpur",
+    venue_city: "Jalan Pinang, 50450 Kuala Lumpur",
     start_date: "2026-03-15",
     end_date: "2026-03-16",
     registration_deadline: "2026-03-10T23:59:59Z",
-    format_type: "rapid",
+    time_control_category: "rapid",
     rounds: 7,
-    pairing_system: "swiss",
+    format: "swiss",
     base_minutes: 15,
     increment_seconds: 10,
     delay_seconds: 0,
     is_fide_rated: true,
-    is_mcf_rated: false,
+    is_national_rated: false,
     entry_fees: { standard: { amount_cents: 5000 }, additional: [] },
     prizes: { first: 2000, second: 1000, third: 500 },
-    restrictions: [{ type: "rating", max: 2200 }],
+    max_rating: 2200,
+    min_age: null,
+    max_age: null,
+    age_cutoff_date: null,
+    nationality: null,
+    gender: null,
     max_participants: 120,
     status: "published",
     published_at: "2026-03-01T00:00:00Z",
@@ -160,7 +165,7 @@ describe("GET /api/v1/tournaments/:slug", () => {
       expect(item.venue).toEqual({
         name: "Kuala Lumpur Convention Centre",
         state: "Kuala Lumpur",
-        address: "Jalan Pinang, 50450 Kuala Lumpur",
+        city: "Jalan Pinang, 50450 Kuala Lumpur",
       });
       expect(item.start_date).toBe("2026-03-15");
       expect(item.end_date).toBe("2026-03-16");
@@ -176,7 +181,7 @@ describe("GET /api/v1/tournaments/:slug", () => {
         delay_seconds: 0,
       });
       expect(item.is_fide_rated).toBe(true);
-      expect(item.is_mcf_rated).toBe(false);
+      expect(item.is_national_rated).toBe(false);
       expect(item.entry_fees).toEqual({
         standard: { amount_cents: 5000 },
         additional: [],
@@ -270,8 +275,8 @@ describe("GET /api/v1/tournaments/:slug", () => {
       expect((await empty.json()).data.schedule).toEqual([]);
     });
 
-    it("sets restrictions to null when restrictions is null", async () => {
-      setTournamentResult(makeTournament({ restrictions: null }));
+    it("sets restrictions to null when no restriction is set", async () => {
+      setTournamentResult(makeTournament({ max_rating: null }));
 
       const res = await GET(makeRequest(SLUG), {
         params: Promise.resolve({ slug: SLUG }),

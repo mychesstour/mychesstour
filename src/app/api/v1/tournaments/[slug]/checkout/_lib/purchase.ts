@@ -36,7 +36,7 @@ export interface ReceiptTournament {
   end_date: string;
   timezone: string | null;
   venue_name: string | null;
-  venue_address: string | null;
+  venue_city: string | null;
   venue_state: string | null;
 }
 
@@ -96,7 +96,7 @@ export function chipReceiptNotes(tournament: ReceiptTournament): string {
     tournament.end_date,
     resolveTimeZone(tournament.timezone),
   );
-  const address = oneLine(tournament.venue_address);
+  const address = oneLine(tournament.venue_city);
   const state = oneLine(tournament.venue_state);
   const venue = [
     oneLine(tournament.venue_name),

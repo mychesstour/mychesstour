@@ -44,7 +44,7 @@ const INITIAL: PersistedState = {
     venueName: "Singapore Chess Centre",
     venueCountry: "MY",
     venueState: "Selangor",
-    venueAddress: "1 Marina Boulevard",
+    venueCity: "1 Marina Boulevard",
   },
   formatData: {
     formatType: "Blitz",
@@ -537,7 +537,7 @@ describe("WizardShell — edit policy", () => {
       "format",
       "time_control",
       "is_fide_rated",
-      "is_mcf_rated",
+      "is_national_rated",
       "restrictions",
     ]) {
       expect(body).not.toHaveProperty(locked);
@@ -545,7 +545,7 @@ describe("WizardShell — edit policy", () => {
     expect(body).toMatchObject({
       name: INITIAL.basicInfoData.name,
       venue_name: INITIAL.basicInfoData.venueName,
-      venue_address: INITIAL.basicInfoData.venueAddress,
+      venue_city: INITIAL.basicInfoData.venueCity,
     });
     expect(body).toHaveProperty("registration_deadline");
     // Increase-only, not locked: the API refuses a decrease.

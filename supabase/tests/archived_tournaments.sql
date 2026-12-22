@@ -6,7 +6,8 @@
 --   * search_archived_tournaments lists only published archived tournaments,
 --     newest end first, with the total on every row; it filters by name or
 --     organizer (wildcards matched literally), state, format and year, and
---     pages with limit/offset
+--     pages with limit/offset; the format filter reads the time control
+--     category (rapid, blitz or classical)
 --
 -- HOW TO RUN: paste into the Supabase SQL editor (service role) AFTER applying
 -- the current migrations. Runs inside a transaction that ROLLBACKs. A failing
@@ -37,28 +38,30 @@ BEGIN
   RAISE NOTICE 'A1 PASS — archived from 31 venue-days after the end';
 
   -- ===== A2: what the search lists =========================================
-  INSERT INTO organizations (name, approval_status, entity_type, reviewed_at) VALUES ('Penang 100% Chess_Club', 'approved', 'individual', now()) RETURNING id INTO v_org;
+  v_org := test.organization('Penang 100% Chess_Club');
+  -- Publishing fixes the commission from the organization's pricing plan.
+  INSERT INTO organization_pricing_plans (organization_id, plan) VALUES (v_org, 'standard');
 
   INSERT INTO tournaments (
-    organization_id, name, slug, venue_name, venue_state, venue_address,
+    organization_id, name, slug, venue_name, venue_state, venue_city,
     start_date, end_date, registration_deadline,
-    format_type, rounds, pairing_system, base_minutes, increment_seconds, entry_fees, max_participants, status,
+    time_control_category, rounds, format, base_minutes, increment_seconds, max_participants, status,
     published_at, registration_closed_at
   )
-  SELECT v_org, n, lower(replace(n, ' ', '-')), 'Venue', st, 'Address',
+  SELECT v_org, n, lower(replace(n, ' ', '-')), 'Venue', st, 'George Town',
          e - 1, e, (e - 2)::timestamp AT TIME ZONE 'Asia/Kuala_Lumpur',
-         f::tournament_format_type, 7, 'swiss',
-         15, 10,
-         '{"standard": {"amount_cents": 5000}}', 50, s::tournament_status,
+         f::time_control_category, 7, 'swiss',
+         b, 0,
+         50, s::tournament_status,
          (e - 3)::timestamp AT TIME ZONE 'Asia/Kuala_Lumpur',
          (e - 2)::timestamp AT TIME ZONE 'Asia/Kuala_Lumpur'
   FROM (VALUES
-    ('ARCH Old Rapid',   v_kl - 400, 'Penang',   'rapid',     'published'),
-    ('ARCH Older Blitz', v_kl - 800, 'Selangor', 'blitz',     'published'),
-    ('ARCH Just In',     v_kl - 31,  'Selangor', 'classical', 'published'),
-    ('ARCH Recent',      v_kl - 30,  'Selangor', 'rapid',     'published'),
-    ('ARCH Called Off',  v_kl - 100, 'Selangor', 'rapid',     'cancelled')
-  ) AS x(n, e, st, f, s);
+    ('ARCH Old Rapid',   v_kl - 400, 'Penang',   'rapid',     15, 'published'),
+    ('ARCH Older Blitz', v_kl - 800, 'Selangor', 'blitz',     5,  'published'),
+    ('ARCH Just In',     v_kl - 31,  'Selangor', 'classical', 90, 'published'),
+    ('ARCH Recent',      v_kl - 30,  'Selangor', 'rapid',     15, 'published'),
+    ('ARCH Called Off',  v_kl - 100, 'Selangor', 'rapid',     15, 'cancelled')
+  ) AS x(n, e, st, f, b, s);
 
   SELECT string_agg(name, ',' ORDER BY rn), max(total_count) INTO v_names, v_total
   FROM (

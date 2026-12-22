@@ -8,6 +8,7 @@
 // importing a "use client" module.
 
 import type { PrizeFundingSource } from "@/lib/tournaments/prize-funding";
+import type { RestrictionItem } from "@/lib/tournaments/restrictions";
 
 // =============================================
 // WIZARD STATE
@@ -41,7 +42,7 @@ export interface BasicInfoData {
    * the organizer states where the venue is, once.
    */
   venueState: string;
-  venueAddress: string;
+  venueCity: string;
 }
 
 /**
@@ -52,7 +53,6 @@ export interface BasicInfoData {
  */
 export type RestrictionKind =
   | "max_age"
-  | "min_rating"
   | "max_rating"
   | "gender"
   | "nationality";
@@ -216,11 +216,7 @@ export interface PersistedState {
  * registration time. Persisting this rather than the UI labels is what makes
  * wizard-created restrictions actually enforce.
  */
-export type PersistedRestriction =
-  | { type: "age"; min?: number | null; max?: number | null }
-  | { type: "rating"; min?: number | null; max?: number | null }
-  | { type: "gender"; value: string }
-  | { type: "nationality"; value: string };
+export type PersistedRestriction = RestrictionItem;
 
 // =============================================
 // ENTRY FEES — canonical `tournaments.entry_fees` JSON

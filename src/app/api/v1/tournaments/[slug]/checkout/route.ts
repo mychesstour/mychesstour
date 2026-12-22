@@ -34,6 +34,7 @@ import { requestLocale } from "@/i18n/request-locale";
 import { apiLocale, errorText, withRequestLocale } from "@/i18n/api-locale";
 import { hasDates, hasDeadline } from "@/lib/tournaments/scheduled";
 import { ratingColumnsOf } from "@/lib/fide/rating";
+import { restrictionsOf } from "@/lib/tournaments/restrictions";
 
 const PROFILE_COLUMNS =
   "id, user_id, first_name, last_name, ...player_details(date_of_birth), gender, oku_verified, fide_id, mcf_id:national_rating_id, nationality, fide:current_fide_rating(standard, rapid, blitz), fide_player:fide_players!fide_id(name, title), mcf:current_mcf_rating(rating)";
@@ -570,7 +571,7 @@ async function handlePost(
   const { data: tournament, error: tErr } = await supabaseAdmin
     .from("tournaments")
     .select(
-      "id, name, entry_fees, max_participants, registration_deadline, registration_closed_at, start_date, end_date, timezone, venue_name, venue_address, venue_state, restrictions, format_type, is_fide_rated, is_mcf_rated",
+      "id, name, entry_fees, max_participants, registration_deadline, registration_closed_at, start_date, end_date, timezone, venue_name, venue_city, venue_state, max_rating, min_age, max_age, age_cutoff_date, nationality, gender, time_control_category, is_fide_rated, is_national_rated",
     )
     .eq("slug", slug)
     .eq("status", "published")
@@ -619,6 +620,7 @@ async function handlePost(
     ...tournament,
     max_participants: tournament.max_participants,
     entry_fees: tournament.entry_fees as EntryFees,
+    restrictions: restrictionsOf(tournament),
   };
   const cart: CartItem[] = [];
   const problems: ItemProblem[] = [];

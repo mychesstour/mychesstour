@@ -5,6 +5,10 @@ import {
 } from "../restrictions";
 import type { Restriction } from "../../types";
 import { normalizeRestrictions } from "@/app/api/v1/tournaments/[slug]/registrations/validators";
+import {
+  restrictionColumnsFromInput,
+  restrictionsOf,
+} from "@/lib/tournaments/restrictions";
 
 const stripIds = (rows: Restriction[]) =>
   rows.map(({ kind, value }) => ({ kind, value }));
@@ -14,14 +18,12 @@ describe("toPersistedRestrictions", () => {
     expect(
       toPersistedRestrictions([
         { kind: "max_age", value: "18" },
-        { kind: "min_rating", value: "1000" },
         { kind: "max_rating", value: "2000" },
         { kind: "gender", value: "Female" },
         { kind: "nationality", value: "MY" },
       ]),
     ).toEqual([
       { type: "age", max: 18 },
-      { type: "rating", min: 1000 },
       { type: "rating", max: 2000 },
       { type: "gender", value: "female" },
       { type: "nationality", value: "MY" },
@@ -41,7 +43,6 @@ describe("fromPersistedRestrictions", () => {
       stripIds(
         fromPersistedRestrictions([
           { type: "age", max: 18 },
-          { type: "rating", min: 1000 },
           { type: "rating", max: 2000 },
           { type: "gender", value: "female" },
           { type: "nationality", value: "MY" },
@@ -49,27 +50,21 @@ describe("fromPersistedRestrictions", () => {
       ),
     ).toEqual([
       { kind: "max_age", value: "18" },
-      { kind: "min_rating", value: "1000" },
       { kind: "max_rating", value: "2000" },
       { kind: "gender", value: "female" },
       { kind: "nationality", value: "MY" },
     ]);
   });
 
-  it("splits a stored item carrying both rating bounds into two rows", () => {
+  it("keeps the top of a stored age range as the max age row", () => {
     expect(
-      stripIds(
-        fromPersistedRestrictions([{ type: "rating", min: 1000, max: 2000 }]),
-      ),
-    ).toEqual([
-      { kind: "min_rating", value: "1000" },
-      { kind: "max_rating", value: "2000" },
-    ]);
+      stripIds(fromPersistedRestrictions([{ type: "age", min: 8, max: 12 }])),
+    ).toEqual([{ kind: "max_age", value: "12" }]);
   });
 
   it("gives every row a distinct key", () => {
     const rows = fromPersistedRestrictions([
-      { type: "rating", min: 1000, max: 2000 },
+      { type: "rating", max: 2000 },
       { type: "age", max: 18 },
     ]);
     expect(new Set(rows.map((r) => r.id)).size).toBe(rows.length);
@@ -80,7 +75,7 @@ describe("round-trip", () => {
   it("preserves rows through persist → hydrate", () => {
     const rows = [
       { kind: "max_age" as const, value: "18" },
-      { kind: "min_rating" as const, value: "1000" },
+      { kind: "max_rating" as const, value: "1800" },
       { kind: "nationality" as const, value: "MY" },
       { kind: "gender" as const, value: "female" },
     ];
@@ -99,9 +94,14 @@ describe("enforcement integration", () => {
       { kind: "nationality", value: "MY" },
       { kind: "max_age", value: "18" },
     ]);
-    expect(normalizeRestrictions(persisted)).toEqual({
+    const stored = restrictionColumnsFromInput(persisted, "2027-03-01");
+    expect(stored.ok).toBe(true);
+    expect(
+      normalizeRestrictions(stored.ok ? restrictionsOf(stored.columns) : null),
+    ).toEqual({
       nationality: "MY",
       max_age: 18,
+      age_cutoff_date: "2027-01-01",
     });
   });
 });

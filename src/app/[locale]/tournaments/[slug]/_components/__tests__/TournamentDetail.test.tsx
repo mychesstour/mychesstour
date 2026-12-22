@@ -20,7 +20,7 @@ const base: TournamentDetailType = {
   venue: {
     name: "Dewan Bandaraya KL",
     state: "W.P. Kuala Lumpur",
-    address: "Jalan Raja Laut, 50350 Kuala Lumpur",
+    city: "Bukit Bintang",
   },
   timezone: "Asia/Kuala_Lumpur",
   start_date: "2026-06-01",
@@ -29,7 +29,7 @@ const base: TournamentDetailType = {
   format: { type: "rapid", system: "swiss", rounds: 7 },
   time_control: { base_minutes: 15, increment_seconds: 10, delay_seconds: 0 },
   is_fide_rated: true,
-  is_mcf_rated: false,
+  is_national_rated: false,
   entry_fees: {
     standard: { amount_cents: 5000 },
     additional: [
@@ -49,7 +49,6 @@ const base: TournamentDetailType = {
     ],
   },
   restrictions: {
-    min_rating: null,
     max_rating: 2200,
     min_age: null,
     max_age: null,
@@ -154,17 +153,17 @@ describe("tournament header", () => {
 
 describe("rating badges", () => {
   it("shows FIDE badge when FIDE rated", () => {
-    const html = render({ is_fide_rated: true, is_mcf_rated: false });
+    const html = render({ is_fide_rated: true, is_national_rated: false });
     expect(html).toContain("FIDE");
   });
 
   it("shows MCF badge when MCF rated", () => {
-    const html = render({ is_fide_rated: false, is_mcf_rated: true });
+    const html = render({ is_fide_rated: false, is_national_rated: true });
     expect(html).toContain("MCF");
   });
 
   it("shows Unrated badge when neither FIDE nor MCF rated", () => {
-    const html = render({ is_fide_rated: false, is_mcf_rated: false });
+    const html = render({ is_fide_rated: false, is_national_rated: false });
     expect(html).toContain("Unrated");
   });
 });
@@ -218,14 +217,14 @@ describe("tournament details section", () => {
     expect(html).not.toContain("–");
   });
 
-  it("renders the venue address when present", () => {
+  it("renders the venue city when present", () => {
     const html = render();
-    expect(html).toContain("Jalan Raja Laut");
+    expect(html).toContain("Bukit Bintang");
   });
 
-  it("omits venue address when not present", () => {
-    const html = render({ venue: { ...base.venue, address: null } });
-    expect(html).not.toContain("Jalan Raja Laut");
+  it("omits the venue city when not present", () => {
+    const html = render({ venue: { ...base.venue, city: null } });
+    expect(html).not.toContain("Bukit Bintang");
   });
 });
 
@@ -474,18 +473,14 @@ describe("restrictions section", () => {
     expect(html).toContain("Open to All");
   });
 
-  it("renders min and max rating when both are set", () => {
-    const html = render({
-      restrictions: { min_rating: 1200, max_rating: 2200 },
-    });
-    expect(html).toContain("1200");
+  it("renders the max rating when set", () => {
+    const html = render({ restrictions: { max_rating: 2200 } });
     expect(html).toContain("2200");
   });
 
   it("renders max age restriction when set", () => {
     const html = render({
       restrictions: {
-        min_rating: null,
         max_rating: null,
         min_age: null,
         max_age: 18,

@@ -132,13 +132,13 @@ const VALID_DRAFT_TOURNAMENT = {
   name: "KL Open Rapid 2026",
   venue_name: "KLCC",
   venue_state: "Kuala Lumpur",
-  venue_address: "Jalan Pinang, 50088 KL",
+  venue_city: "Jalan Pinang, 50088 KL",
   start_date: "2099-01-15",
   end_date: "2099-01-16",
   registration_deadline: "2099-01-10T23:59:59Z",
-  format_type: "rapid",
+  time_control_category: "rapid",
   rounds: 7,
-  pairing_system: "swiss",
+  format: "swiss",
   base_minutes: 10,
   max_participants: 50,
   increment_seconds: 5,
@@ -440,9 +440,9 @@ describe("POST /api/v1/organizations/[orgId]/tournaments/[id]/publish", () => {
       setUser();
       setTournamentFetchResult({
         ...VALID_DRAFT_TOURNAMENT,
-        format_type: null,
+        time_control_category: null,
         rounds: 7,
-        pairing_system: "swiss",
+        format: "swiss",
       });
       const res = await POST(makeRequest(), {
         params: Promise.resolve({ orgId: ORG_ID, id: TOUR_ID }),
@@ -488,9 +488,9 @@ describe("POST /api/v1/organizations/[orgId]/tournaments/[id]/publish", () => {
         ...VALID_DRAFT_TOURNAMENT,
         venue_name: "",
         venue_state: "",
-        format_type: null,
+        time_control_category: null,
         rounds: null,
-        pairing_system: null,
+        format: null,
       });
       const res = await POST(makeRequest(), {
         params: Promise.resolve({ orgId: ORG_ID, id: TOUR_ID }),

@@ -1,10 +1,10 @@
 import { supabaseAdmin } from "@/services/supabase/admin";
 import { NextRequest, NextResponse } from "next/server";
-import { normalizeRestrictions } from "@/app/api/v1/tournaments/[slug]/registrations/validators";
 import { resolveTimeZone } from "@/lib/tournaments/datetime";
 import { internalErrorResponse } from "@/lib/http/internal-error";
 import { errorText, withRequestLocale } from "@/i18n/api-locale";
 import { formatOf, timeControlOf } from "@/lib/tournaments/format";
+import { restrictionsOf } from "@/lib/tournaments/restrictions";
 import { avatarUrl } from "@/lib/storage/avatar";
 
 async function handleGet(
@@ -18,10 +18,10 @@ async function handleGet(
   const { data: row, error } = await supabaseAdmin
     .from("tournaments")
     .select(
-      `id, slug, name, description, venue_name, venue_state, venue_address,
+      `id, slug, name, description, venue_name, venue_state, venue_city,
        timezone, start_date, end_date, registration_deadline, registration_closed_at,
-       format_type, rounds, pairing_system, base_minutes, increment_seconds, delay_seconds, is_fide_rated, is_mcf_rated, entry_fees, prizes,
-       restrictions, max_participants, status, published_at, updated_at,
+       time_control_category, rounds, format, base_minutes, increment_seconds, delay_seconds, is_fide_rated, is_national_rated, entry_fees, prizes,
+       max_rating, min_age, max_age, age_cutoff_date, nationality, gender, max_participants, status, published_at, updated_at,
        organizations!organization_id(id, name, description, avatar_path, links, email, phone),
        schedule:tournament_schedule_items(title, starts_at, ends_at, sort_order)`,
     )
@@ -65,7 +65,7 @@ async function handleGet(
     venue: {
       name: t.venue_name,
       state: t.venue_state,
-      address: t.venue_address,
+      city: t.venue_city,
     },
     timezone: resolveTimeZone(t.timezone),
     start_date: t.start_date,
@@ -75,10 +75,10 @@ async function handleGet(
     format: formatOf(t),
     time_control: timeControlOf(t),
     is_fide_rated: t.is_fide_rated,
-    is_mcf_rated: t.is_mcf_rated,
+    is_national_rated: t.is_national_rated,
     entry_fees: t.entry_fees,
     prizes: t.prizes,
-    restrictions: normalizeRestrictions(t.restrictions),
+    restrictions: restrictionsOf(t),
     schedule: [...(t.schedule ?? [])]
       .sort((a, b) => a.sort_order - b.sort_order)
       .map(({ title, starts_at, ends_at }) => ({ title, starts_at, ends_at })),

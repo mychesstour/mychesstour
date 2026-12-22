@@ -35,9 +35,9 @@ DECLARE
   v_res jsonb;
 BEGIN
   INSERT INTO tournaments (
-    organization_id, name, venue_name, venue_state, venue_address,
+    organization_id, name, venue_name, venue_state, venue_city,
     start_date, end_date, registration_deadline,
-    format_type, rounds, pairing_system, base_minutes, increment_seconds, entry_fees, prizes, max_participants, status, slug, published_at, registration_closed_at
+    time_control_category, rounds, format, base_minutes, increment_seconds, entry_fees, prizes, max_participants, status, slug, published_at, registration_closed_at
   ) VALUES (
     p_org, 'PAYOUT T', 'Venue', 'Selangor', 'Address',
     current_date - 10, current_date - 9, now() - interval '12 days',
@@ -170,9 +170,9 @@ BEGIN
   -- ===== 4: with a beneficiary, the ledger row keeps the ORGANIZING org ======
   v_player2 := test.account('po-p4@test.local', 'R', 'T');
   INSERT INTO tournaments (
-    organization_id, name, venue_name, venue_state, venue_address,
+    organization_id, name, venue_name, venue_state, venue_city,
     start_date, end_date, registration_deadline,
-    format_type, rounds, pairing_system, base_minutes, increment_seconds, entry_fees, max_participants, status, slug, published_at, registration_closed_at
+    time_control_category, rounds, format, base_minutes, increment_seconds, entry_fees, max_participants, status, slug, published_at, registration_closed_at
   ) VALUES (
     v_org, 'PO BEN T', 'Venue', 'Selangor', 'Address',
     current_date - 10, current_date - 9, now() - interval '12 days',
@@ -269,9 +269,9 @@ BEGIN
 
   -- ===== 9b: an unaccepted nomination doesn't redirect queue_payout ==========
   INSERT INTO tournaments (
-    organization_id, name, venue_name, venue_state, venue_address,
+    organization_id, name, venue_name, venue_state, venue_city,
     start_date, end_date, registration_deadline,
-    format_type, rounds, pairing_system, base_minutes, increment_seconds, entry_fees, max_participants, status, slug, published_at, registration_closed_at
+    time_control_category, rounds, format, base_minutes, increment_seconds, entry_fees, max_participants, status, slug, published_at, registration_closed_at
   ) VALUES (
     v_org, 'PO PENDING NOM', 'Venue', 'Selangor', 'Address',
     current_date - 10, current_date - 9, now() - interval '12 days',
@@ -372,9 +372,9 @@ BEGIN
   -- Overview: an organizer sees its own; a beneficiary sees only what it accepted.
   v_player2 := test.account('po-pr@test.local', 'W', 'T');
   INSERT INTO tournaments (
-    organization_id, name, venue_name, venue_state, venue_address,
+    organization_id, name, venue_name, venue_state, venue_city,
     start_date, end_date, registration_deadline,
-    format_type, rounds, pairing_system, base_minutes, increment_seconds, entry_fees, max_participants, status, slug, published_at, registration_closed_at
+    time_control_category, rounds, format, base_minutes, increment_seconds, entry_fees, max_participants, status, slug, published_at, registration_closed_at
   ) VALUES (
     v_org, 'PO READ T', 'Venue', 'Selangor', 'Address',
     current_date - 10, current_date - 9, now() - interval '12 days',
@@ -453,9 +453,9 @@ DECLARE
   v_res    jsonb;
 BEGIN
   INSERT INTO tournaments (
-    organization_id, name, venue_name, venue_state, venue_address,
+    organization_id, name, venue_name, venue_state, venue_city,
     start_date, end_date, registration_deadline,
-    format_type, rounds, pairing_system, base_minutes, increment_seconds, entry_fees, max_participants, status, slug, published_at, registration_closed_at
+    time_control_category, rounds, format, base_minutes, increment_seconds, entry_fees, max_participants, status, slug, published_at, registration_closed_at
   ) VALUES (
     p_org, 'EARLY T', 'Venue', 'Selangor', 'Address',
     current_date + 30, current_date + 31, now() + interval '20 days',
@@ -1107,9 +1107,9 @@ DECLARE
   v_pay    uuid;
 BEGIN
   INSERT INTO tournaments (
-    organization_id, name, venue_name, venue_state, venue_address, timezone,
+    organization_id, name, venue_name, venue_state, venue_city, timezone,
     start_date, end_date, registration_deadline,
-    format_type, rounds, pairing_system, base_minutes, increment_seconds, entry_fees, max_participants, status, slug, published_at, registration_closed_at
+    time_control_category, rounds, format, base_minutes, increment_seconds, entry_fees, max_participants, status, slug, published_at, registration_closed_at
   ) VALUES (
     p_org, 'SWEEP T', 'Venue', 'Selangor', 'Address', p_tz,
     p_end - 1, p_end, (p_end - 2)::timestamptz,

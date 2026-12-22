@@ -30,7 +30,7 @@ function page(overrides: Partial<ArchivePage> = {}): ArchivePage {
         format: { type: "rapid" },
         time_control: {},
         is_fide_rated: false,
-        is_mcf_rated: false,
+        is_national_rated: false,
         organization_name: "Penang Chess Club",
       },
     ],

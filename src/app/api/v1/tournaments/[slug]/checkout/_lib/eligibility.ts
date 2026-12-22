@@ -17,9 +17,9 @@ export interface CheckoutTournament {
   entry_fees: EntryFees;
   start_date: string;
   restrictions: unknown;
-  format_type: string | null;
+  time_control_category: string | null;
   is_fide_rated: boolean | null;
-  is_mcf_rated: boolean | null;
+  is_national_rated: boolean | null;
 }
 
 export interface CheckoutParticipant {
@@ -80,9 +80,9 @@ export function checkItem(
 
   const startDate = new Date(tournament.start_date);
   const ratingContext = {
-    formatType: tournament.format_type ?? "",
+    formatType: tournament.time_control_category ?? "",
     isFideRated: tournament.is_fide_rated === true,
-    isMcfRated: tournament.is_mcf_rated === true,
+    isMcfRated: tournament.is_national_rated === true,
   };
 
   const restrictions = normalizeRestrictions(tournament.restrictions);
@@ -109,7 +109,7 @@ export function checkItem(
   const ratedError = checkRatedRequirements(
     {
       is_fide_rated: tournament.is_fide_rated === true,
-      is_mcf_rated: tournament.is_mcf_rated === true,
+      is_national_rated: tournament.is_national_rated === true,
     },
     participant.profile,
     participant.subject,

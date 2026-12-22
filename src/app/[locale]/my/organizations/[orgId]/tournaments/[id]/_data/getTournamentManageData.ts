@@ -1,4 +1,8 @@
 import { cache } from "react";
+import {
+  restrictionItemsOf,
+  type RestrictionItem,
+} from "@/lib/tournaments/restrictions";
 import { supabaseAdmin } from "@/services/supabase/admin";
 import {
   getAuthClaims,
@@ -71,7 +75,7 @@ interface TournamentManageData {
     venue: {
       name: string | null;
       state: string | null;
-      address?: string | null;
+      city?: string | null;
       /** ISO 3166-1 alpha-2 — decides the payout rails, not the clock. */
       country: string;
     };
@@ -80,12 +84,12 @@ interface TournamentManageData {
     format: { type: string; system: string; rounds: number };
     time_control: unknown;
     is_fide_rated: boolean;
-    is_mcf_rated: boolean;
+    is_national_rated: boolean;
     max_participants: number | null;
     commission_rate: number | null;
     entry_fees: unknown;
     prizes: PrizesJson | null;
-    restrictions: unknown;
+    restrictions: RestrictionItem[];
     schedule: ScheduleItem[];
     /** The organization that runs the tournament. */
     organization: { id: string | null; name: string | null };
@@ -215,7 +219,7 @@ async function loadTournamentManageData(
   let query = supabaseAdmin
     .from("tournaments")
     .select(
-      "id, name, description, status, start_date, end_date, registration_deadline, registration_closed_at, venue_name, venue_state, venue_address, venue_country, timezone, format_type, rounds, pairing_system, base_minutes, increment_seconds, delay_seconds, is_fide_rated, is_mcf_rated, max_participants, commission_rate, entry_fees, prizes, restrictions, organization_id, organization:organizations!organization_id(name), beneficiary_organization_id, beneficiary_accepted_at, beneficiary:organizations!beneficiary_organization_id(name), schedule:tournament_schedule_items(title, starts_at, ends_at, sort_order)",
+      "id, name, description, status, start_date, end_date, registration_deadline, registration_closed_at, venue_name, venue_state, venue_city, venue_country, timezone, time_control_category, rounds, format, base_minutes, increment_seconds, delay_seconds, is_fide_rated, is_national_rated, max_participants, commission_rate, entry_fees, prizes, max_rating, min_age, max_age, age_cutoff_date, nationality, gender, organization_id, organization:organizations!organization_id(name), beneficiary_organization_id, beneficiary_accepted_at, beneficiary:organizations!beneficiary_organization_id(name), schedule:tournament_schedule_items(title, starts_at, ends_at, sort_order)",
     )
     .eq("id", id);
   if (orgId) query = query.eq("organization_id", orgId);
@@ -234,7 +238,7 @@ async function loadTournamentManageData(
     return internalError(`failed to load tournament ${id}`, tErr);
   }
 
-  const roster = await loadRoster(id, tournament.format_type);
+  const roster = await loadRoster(id, tournament.time_control_category);
   if (!roster.ok) {
     return internalError(
       `failed to load ${roster.context} for ${id}`,
@@ -346,14 +350,14 @@ async function loadTournamentManageData(
         venue: {
           name: tournament.venue_name,
           state: tournament.venue_state,
-          address: tournament.venue_address,
+          city: tournament.venue_city,
           country: tournament.venue_country,
         },
         timezone: resolveTimeZone(tournament.timezone),
         format: formatOf(tournament),
         time_control: timeControlOf(tournament),
         is_fide_rated: tournament.is_fide_rated,
-        is_mcf_rated: tournament.is_mcf_rated,
+        is_national_rated: tournament.is_national_rated,
         max_participants: tournament.max_participants,
         commission_rate:
           tournament.commission_rate === null
@@ -361,7 +365,7 @@ async function loadTournamentManageData(
             : Number(tournament.commission_rate),
         entry_fees: tournament.entry_fees,
         prizes: (tournament.prizes ?? null) as PrizesJson | null,
-        restrictions: tournament.restrictions ?? null,
+        restrictions: restrictionItemsOf(tournament),
         schedule: [...(tournament.schedule ?? [])]
           .sort((a, b) => a.sort_order - b.sort_order)
           .map(({ title, starts_at, ends_at }) => ({

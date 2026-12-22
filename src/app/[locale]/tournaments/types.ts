@@ -54,7 +54,7 @@ export interface Tournament {
   format: TournamentFormat;
   time_control?: TimeControl;
   is_fide_rated: boolean;
-  is_mcf_rated: boolean;
+  is_national_rated: boolean;
   entry_fees: EntryFees;
   max_participants: number;
   current_participants: number;
