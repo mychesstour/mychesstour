@@ -143,7 +143,7 @@ describe("AmendApplicationPage", () => {
   it("hands the form the application, without any bank account (#671)", async () => {
     tables.organizations = { data: rejectedOrg(), calls: [] };
     tables.organization_documents = {
-      data: [{ id: "d1", doc_type: "ssm", original_filename: "ssm.pdf" }],
+      data: [{ id: "d1", original_filename: "ssm.pdf" }],
       calls: [],
     };
 

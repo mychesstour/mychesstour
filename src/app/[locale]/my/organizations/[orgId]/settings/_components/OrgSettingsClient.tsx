@@ -27,14 +27,6 @@ const AVATAR_MAX_BYTES = 2 * 1024 * 1024;
 
 const ENTITY_TYPES = ORG_ENTITY_TYPES;
 
-const DOC_TYPES = [
-  "ssm",
-  "ros",
-  "authorization_letter",
-  "identity_document",
-  "other",
-] as const;
-
 const BANK_STATUS_CLASS: Record<MaskedBankAccount["status"], string> = {
   pending: "bg-warning/15 text-warning border border-warning/20",
   verified: "bg-success/10 text-success border border-success/20",
@@ -572,12 +564,6 @@ export default function OrgSettingsClient({
           <ul className="font-lato text-text-secondary space-y-1 text-sm">
             {documents.map((doc) => (
               <li key={doc.id}>
-                <span className="text-text-muted">
-                  {isOneOf(DOC_TYPES, doc.doc_type)
-                    ? tApply(`docTypes.${doc.doc_type}`)
-                    : doc.doc_type}
-                  :
-                </span>{" "}
                 {doc.original_filename ?? t("uploadedDocument")}
               </li>
             ))}

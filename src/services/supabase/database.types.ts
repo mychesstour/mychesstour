@@ -403,42 +403,16 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
-                },"organization_document_holds": {
-                  Row: {
-                    "held_at": string,"held_by": string | null,"organization_id": string,"reason": string
-                  }
-                  ComputedFields: never
-                  Insert: {
-                    "held_at"?: string,"held_by"?: string | null,"organization_id": string,"reason": string
-                  }
-                  Update: {
-                    "held_at"?: string,"held_by"?: string | null,"organization_id"?: string,"reason"?: string
-                  }
-                  Relationships: [
-                    {
-      foreignKeyName: "organization_document_holds_held_by_fkey"
-      columns: ["held_by"]
-isOneToOne: false
-      referencedRelation: "users"
-      referencedColumns: ["id"]
-    },{
-      foreignKeyName: "organization_document_holds_organization_id_fkey"
-      columns: ["organization_id"]
-isOneToOne: true
-      referencedRelation: "organizations"
-      referencedColumns: ["id"]
-    }
-                  ]
                 },"organization_documents": {
                   Row: {
-                    "created_at": string,"doc_type": Database["public"]['Enums']["org_document_type"],"id": string,"organization_id": string,"original_filename": string | null,"storage_path": string,"uploaded_by": string | null
+                    "created_at": string,"id": string,"organization_id": string,"original_filename": string | null,"storage_path": string,"uploaded_by": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"doc_type": Database["public"]['Enums']["org_document_type"],"id"?: string,"organization_id": string,"original_filename"?: string | null,"storage_path": string,"uploaded_by"?: string | null
+                    "created_at"?: string,"id"?: string,"organization_id": string,"original_filename"?: string | null,"storage_path": string,"uploaded_by"?: string | null
                   }
                   Update: {
-                    "created_at"?: string,"doc_type"?: Database["public"]['Enums']["org_document_type"],"id"?: string,"organization_id"?: string,"original_filename"?: string | null,"storage_path"?: string,"uploaded_by"?: string | null
+                    "created_at"?: string,"id"?: string,"organization_id"?: string,"original_filename"?: string | null,"storage_path"?: string,"uploaded_by"?: string | null
                   }
                   Relationships: [
                     {
@@ -547,14 +521,14 @@ isOneToOne: false
                   ]
                 },"organizations": {
                   Row: {
-                    "approved_at": string | null,"avatar_path": string | null,"created_at": string,"created_by": string | null,"deleted_at": string | null,"description": string | null,"email": string | null,"id": string,"links": Json | null,"name": string,"partnership_ended_at": string | null,"phone": string | null,"slug": string | null,"updated_at": string
+                    "approved_at": string | null,"avatar_path": string | null,"created_at": string,"created_by": string | null,"deleted_at": string | null,"description": string | null,"email": string | null,"id": string,"links": Json | null,"name": string,"phone": string | null,"slug": string | null,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "approved_at"?: string | null,"avatar_path"?: string | null,"created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"description"?: string | null,"email"?: string | null,"id"?: string,"links"?: Json | null,"name": string,"partnership_ended_at"?: string | null,"phone"?: string | null,"slug"?: string | null,"updated_at"?: string
+                    "approved_at"?: string | null,"avatar_path"?: string | null,"created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"description"?: string | null,"email"?: string | null,"id"?: string,"links"?: Json | null,"name": string,"phone"?: string | null,"slug"?: string | null,"updated_at"?: string
                   }
                   Update: {
-                    "approved_at"?: string | null,"avatar_path"?: string | null,"created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"description"?: string | null,"email"?: string | null,"id"?: string,"links"?: Json | null,"name"?: string,"partnership_ended_at"?: string | null,"phone"?: string | null,"slug"?: string | null,"updated_at"?: string
+                    "approved_at"?: string | null,"avatar_path"?: string | null,"created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"description"?: string | null,"email"?: string | null,"id"?: string,"links"?: Json | null,"name"?: string,"phone"?: string | null,"slug"?: string | null,"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -1467,7 +1441,7 @@ isOneToOne: false
 { Args: { "p_code"?: string,"p_permission": string,"p_user_id": string }; Returns: undefined
                            },
 "assert_org_entity_documents":
-{ Args: { "p_doc_types": (string)[],"p_entity_type": Database["public"]['Enums']["org_entity_type"],"p_registration_number": string }; Returns: string
+{ Args: { "p_document_count": number,"p_entity_type": Database["public"]['Enums']["org_entity_type"],"p_registration_number": string }; Returns: string
                            },
 "assert_org_name_available":
 { Args: { "p_except_org_id"?: string,"p_name": string }; Returns: undefined
@@ -1581,7 +1555,7 @@ isOneToOne: false
 { Args: { "p_email": string,"p_player_user_id": string,"p_relationship": Database["public"]['Enums']["guardianship_relationship"],"p_token_hash": string }; Returns: Json
                            },
 "create_organization_application":
-{ Args: { "p_agreement_version": string,"p_created_by": string,"p_description"?: string,"p_documents": Json,"p_email": string,"p_entity_type": Database["public"]['Enums']["org_entity_type"],"p_links"?: Json,"p_name": string,"p_past_tournament_refs"?: string,"p_phone"?: string,"p_registered_name"?: string,"p_registration_number"?: string }; Returns: Json
+{ Args: { "p_agreement_version": string,"p_created_by": string,"p_description"?: string,"p_documents": Json,"p_email": string,"p_entity_type": Database["public"]['Enums']["org_entity_type"],"p_links"?: Json,"p_name": string,"p_past_tournament_refs"?: string,"p_phone"?: string,"p_registered_name": string,"p_registration_number"?: string }; Returns: Json
                            },
 "create_organization_invitation":
 { Args: { "p_email": string,"p_invited_by": string,"p_org_id": string,"p_role": string,"p_token_hash": string }; Returns: Json
@@ -1652,9 +1626,6 @@ isOneToOne: false
                            },
 "end_helper_guardianship":
 { Args: { "p_guardianship_id": string,"p_user_id": string }; Returns: Json
-                           },
-"end_organization_partnership":
-{ Args: { "p_ended_at"?: string,"p_org_id": string }; Returns: string
                            },
 "enter_prize_award":
 { Args: { "p_amount_cents": number,"p_category": string,"p_entered_by": string,"p_place": string,"p_player_id": string,"p_tournament_id": string }; Returns: string
@@ -1877,7 +1848,7 @@ isOneToOne: false
 { Args: { "p_amount_cents": number,"p_reason": string,"p_tournament_id": string,"p_user_id": string }; Returns: string
                            },
 "resubmit_organization_application":
-{ Args: { "p_agreement_version": string,"p_description"?: string,"p_email": string,"p_entity_type": Database["public"]['Enums']["org_entity_type"],"p_keep_document_ids": (string)[],"p_links"?: Json,"p_name": string,"p_new_documents": Json,"p_org_id": string,"p_past_tournament_refs"?: string,"p_phone"?: string,"p_registered_name"?: string,"p_registration_number"?: string,"p_user_id": string }; Returns: Json
+{ Args: { "p_agreement_version": string,"p_description"?: string,"p_email": string,"p_entity_type": Database["public"]['Enums']["org_entity_type"],"p_keep_document_ids": (string)[],"p_links"?: Json,"p_name": string,"p_new_documents": Json,"p_org_id": string,"p_past_tournament_refs"?: string,"p_phone"?: string,"p_registered_name": string,"p_registration_number"?: string,"p_user_id": string }; Returns: Json
                            },
 "results_final_on":
 { Args: { "p_end_date": string }; Returns: string
@@ -1997,7 +1968,7 @@ isOneToOne: false
                            }
           }
           Enums: {
-            "app_locale": "en"|"ms","approval_status": "pending"|"approved"|"rejected","audit_action": "INSERT"|"UPDATE"|"DELETE","bank_account_status": "pending"|"verified"|"rejected"|"name_mismatch","chargeback_status": "open"|"reversed"|"lost","chess_title": "GM"|"WGM"|"IM"|"WIM"|"FM"|"WFM"|"CM"|"WCM","gender": "male"|"female","guardianship_age_out_stage": "upcoming"|"turned_18"|"ended","guardianship_authorisation_method": "player_invite"|"guardian_attestation","guardianship_basis": "minor"|"authorised","guardianship_relationship": "parent"|"legal_guardian"|"carer"|"coach"|"other","guardianship_status": "active"|"revoked"|"claimed","id_type": "nric"|"passport","invitation_status": "pending"|"accepted"|"declined"|"revoked","org_document_type": "ssm"|"ros"|"authorization_letter"|"identity_document"|"other","org_entity_type": "sports_body"|"company"|"society"|"institution"|"independent","pairing_system": "swiss"|"round_robin"|"knockout","payment_status": "pending"|"paid"|"failed","payment_type": "registration"|"refund"|"organizer_payout"|"player_prize"|"prize_funding"|"adjustment"|"prize_return"|"chargeback","payout_kind": "automatic"|"early","payout_status": "pending"|"processing"|"paid"|"failed","player_status": "active"|"inactive","pricing_plan": "standard"|"sports_body","prize_payee_reason": "winner"|"guardian_of_minor","prize_return_reason": "tournament_cancelled"|"not_awarded","refund_reason": "tournament_cancelled"|"tournament_rescheduled"|"chip_dashboard","registration_cancellation_reason": "checkout_superseded"|"payment_expired"|"rescheduled_refund","registration_fee_tier": "standard"|"early_bird"|"titled_players"|"rating_based"|"age_based","registration_status": "pending_payment"|"failed_payment"|"cancelled_payment"|"confirmed"|"withdrawn","reschedule_choice": "keep"|"refund","role_scope": "global"|"organization","sensitive_data_category": "health","tournament_format_type": "classical"|"rapid"|"blitz","tournament_status": "draft"|"pending_funding"|"published"|"cancelled","winner_reminder_stage": "first"|"second"
+            "app_locale": "en"|"ms","approval_status": "pending"|"approved"|"rejected","audit_action": "INSERT"|"UPDATE"|"DELETE","bank_account_status": "pending"|"verified"|"rejected"|"name_mismatch","chargeback_status": "open"|"reversed"|"lost","chess_title": "GM"|"WGM"|"IM"|"WIM"|"FM"|"WFM"|"CM"|"WCM","gender": "male"|"female","guardianship_age_out_stage": "upcoming"|"turned_18"|"ended","guardianship_authorisation_method": "player_invite"|"guardian_attestation","guardianship_basis": "minor"|"authorised","guardianship_relationship": "parent"|"legal_guardian"|"carer"|"coach"|"other","guardianship_status": "active"|"revoked"|"claimed","id_type": "nric"|"passport","invitation_status": "pending"|"accepted"|"declined"|"revoked","org_entity_type": "sports_body"|"company"|"society"|"institution"|"independent","pairing_system": "swiss"|"round_robin"|"knockout","payment_status": "pending"|"paid"|"failed","payment_type": "registration"|"refund"|"organizer_payout"|"player_prize"|"prize_funding"|"adjustment"|"prize_return"|"chargeback","payout_kind": "automatic"|"early","payout_status": "pending"|"processing"|"paid"|"failed","player_status": "active"|"inactive","pricing_plan": "standard"|"sports_body","prize_payee_reason": "winner"|"guardian_of_minor","prize_return_reason": "tournament_cancelled"|"not_awarded","refund_reason": "tournament_cancelled"|"tournament_rescheduled"|"chip_dashboard","registration_cancellation_reason": "checkout_superseded"|"payment_expired"|"rescheduled_refund","registration_fee_tier": "standard"|"early_bird"|"titled_players"|"rating_based"|"age_based","registration_status": "pending_payment"|"failed_payment"|"cancelled_payment"|"confirmed"|"withdrawn","reschedule_choice": "keep"|"refund","role_scope": "global"|"organization","sensitive_data_category": "health","tournament_format_type": "classical"|"rapid"|"blitz","tournament_status": "draft"|"pending_funding"|"published"|"cancelled","winner_reminder_stage": "first"|"second"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -2113,7 +2084,7 @@ export type CompositeTypes<
 export const Constants = {
   "public": {
           Enums: {
-            "app_locale": ["en", "ms"],"approval_status": ["pending", "approved", "rejected"],"audit_action": ["INSERT", "UPDATE", "DELETE"],"bank_account_status": ["pending", "verified", "rejected", "name_mismatch"],"chargeback_status": ["open", "reversed", "lost"],"chess_title": ["GM", "WGM", "IM", "WIM", "FM", "WFM", "CM", "WCM"],"gender": ["male", "female"],"guardianship_age_out_stage": ["upcoming", "turned_18", "ended"],"guardianship_authorisation_method": ["player_invite", "guardian_attestation"],"guardianship_basis": ["minor", "authorised"],"guardianship_relationship": ["parent", "legal_guardian", "carer", "coach", "other"],"guardianship_status": ["active", "revoked", "claimed"],"id_type": ["nric", "passport"],"invitation_status": ["pending", "accepted", "declined", "revoked"],"org_document_type": ["ssm", "ros", "authorization_letter", "identity_document", "other"],"org_entity_type": ["sports_body", "company", "society", "institution", "independent"],"pairing_system": ["swiss", "round_robin", "knockout"],"payment_status": ["pending", "paid", "failed"],"payment_type": ["registration", "refund", "organizer_payout", "player_prize", "prize_funding", "adjustment", "prize_return", "chargeback"],"payout_kind": ["automatic", "early"],"payout_status": ["pending", "processing", "paid", "failed"],"player_status": ["active", "inactive"],"pricing_plan": ["standard", "sports_body"],"prize_payee_reason": ["winner", "guardian_of_minor"],"prize_return_reason": ["tournament_cancelled", "not_awarded"],"refund_reason": ["tournament_cancelled", "tournament_rescheduled", "chip_dashboard"],"registration_cancellation_reason": ["checkout_superseded", "payment_expired", "rescheduled_refund"],"registration_fee_tier": ["standard", "early_bird", "titled_players", "rating_based", "age_based"],"registration_status": ["pending_payment", "failed_payment", "cancelled_payment", "confirmed", "withdrawn"],"reschedule_choice": ["keep", "refund"],"role_scope": ["global", "organization"],"sensitive_data_category": ["health"],"tournament_format_type": ["classical", "rapid", "blitz"],"tournament_status": ["draft", "pending_funding", "published", "cancelled"],"winner_reminder_stage": ["first", "second"]
+            "app_locale": ["en", "ms"],"approval_status": ["pending", "approved", "rejected"],"audit_action": ["INSERT", "UPDATE", "DELETE"],"bank_account_status": ["pending", "verified", "rejected", "name_mismatch"],"chargeback_status": ["open", "reversed", "lost"],"chess_title": ["GM", "WGM", "IM", "WIM", "FM", "WFM", "CM", "WCM"],"gender": ["male", "female"],"guardianship_age_out_stage": ["upcoming", "turned_18", "ended"],"guardianship_authorisation_method": ["player_invite", "guardian_attestation"],"guardianship_basis": ["minor", "authorised"],"guardianship_relationship": ["parent", "legal_guardian", "carer", "coach", "other"],"guardianship_status": ["active", "revoked", "claimed"],"id_type": ["nric", "passport"],"invitation_status": ["pending", "accepted", "declined", "revoked"],"org_entity_type": ["sports_body", "company", "society", "institution", "independent"],"pairing_system": ["swiss", "round_robin", "knockout"],"payment_status": ["pending", "paid", "failed"],"payment_type": ["registration", "refund", "organizer_payout", "player_prize", "prize_funding", "adjustment", "prize_return", "chargeback"],"payout_kind": ["automatic", "early"],"payout_status": ["pending", "processing", "paid", "failed"],"player_status": ["active", "inactive"],"pricing_plan": ["standard", "sports_body"],"prize_payee_reason": ["winner", "guardian_of_minor"],"prize_return_reason": ["tournament_cancelled", "not_awarded"],"refund_reason": ["tournament_cancelled", "tournament_rescheduled", "chip_dashboard"],"registration_cancellation_reason": ["checkout_superseded", "payment_expired", "rescheduled_refund"],"registration_fee_tier": ["standard", "early_bird", "titled_players", "rating_based", "age_based"],"registration_status": ["pending_payment", "failed_payment", "cancelled_payment", "confirmed", "withdrawn"],"reschedule_choice": ["keep", "refund"],"role_scope": ["global", "organization"],"sensitive_data_category": ["health"],"tournament_format_type": ["classical", "rapid", "blitz"],"tournament_status": ["draft", "pending_funding", "published", "cancelled"],"winner_reminder_stage": ["first", "second"]
           }
         }
 } as const

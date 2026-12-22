@@ -1112,22 +1112,11 @@
         "docLabel": "identity document or authorization letter"
       }
     },
-    "docTypes": {
-      "ssm": "SSM registration",
-      "ros": "ROS registration",
-      "authorization_letter": "Authorization letter",
-      "identity_document": "Identity document",
-      "sports_registration": "Sports Commissioner registration",
-      "identity_document_individual": "Identity document (MyKad/passport)",
-      "other": "Other supporting document"
-    },
     "nameTaken": "An approved organization already uses this name. Please choose another.",
     "nameChecking": "Checking availability…",
     "nameAvailable": "This name is available.",
     "fileTooBig": "{file} is larger than 5MB.",
     "uploadDoc": "Please upload your {doc}.",
-    "includeIdentity": "Please include an identity document or authorization letter.",
-    "includeDoc": "Please include your {doc}.",
     "registrationRequired": "Please enter your {label}.",
     "sessionExpired": "Your session has expired. Please sign in again.",
     "uploadFailed": "Failed to upload {file}. Please retry.",
@@ -1166,7 +1155,6 @@
     "verificationDocs": "Verification Documents",
     "uploadedDocument": "Uploaded document",
     "removeFile": "Remove {file}",
-    "docTypeFor": "Document type for {file}",
     "docHint": "PDF or image, up to 5MB each. Required: your {doc}.",
     "agreementAria": "I have read and accept the Organizer Agreement",
     "agreement": "I have read and accept the <link>Organizer Agreement</link> on behalf of this organization.",
@@ -1950,7 +1938,6 @@
     "registeredNameTooLong": "Registered name must be 255 characters or fewer",
     "documentsNotList": "Documents must be a list",
     "documentNotObject": "Each document must be an object",
-    "documentType": "Each document must have a valid type",
     "documentOwnFile": "Each document must point to your own uploaded file",
     "documentRequired": "At least one verification document is required",
     "keptDocumentsNotList": "Kept documents must be a list of document ids",

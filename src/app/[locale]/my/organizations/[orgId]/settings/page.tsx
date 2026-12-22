@@ -53,7 +53,6 @@ export interface MaskedBankAccount {
 
 export interface OrgDocumentSummary {
   id: string;
-  doc_type: string;
   original_filename: string | null;
   created_at: string;
 }
@@ -123,7 +122,7 @@ export default async function OrganizationSettingsPage({
       : Promise.resolve({ data: null }),
     supabaseAdmin
       .from("organization_documents")
-      .select("id, doc_type, original_filename, created_at")
+      .select("id, original_filename, created_at")
       .eq("organization_id", orgId)
       .order("created_at", { ascending: true }),
   ]);

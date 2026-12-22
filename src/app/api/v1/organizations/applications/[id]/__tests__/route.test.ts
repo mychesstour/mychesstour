@@ -61,7 +61,6 @@ const KEEP_BODY = {
   keep_document_ids: [KEPT_DOC_ID],
   new_documents: [
     {
-      doc_type: "other",
       storage_path: NEW_DOC_PATH,
       original_filename: "letter.pdf",
     },
@@ -179,9 +178,7 @@ describe("PUT /api/v1/organizations/applications/[id]", () => {
   it("refuses a new document outside the caller's own folder", async () => {
     const res = await put({
       ...KEEP_BODY,
-      new_documents: [
-        { doc_type: "other", storage_path: "users/someone-else/org-kyb/x.pdf" },
-      ],
+      new_documents: [{ storage_path: "users/someone-else/org-kyb/x.pdf" }],
     });
     expect(res.status).toBe(400);
     expect(mockRpc).not.toHaveBeenCalled();
@@ -247,7 +244,7 @@ describe("PUT /api/v1/organizations/applications/[id]", () => {
       "NAME_TAKEN",
     ],
     [
-      "ENTITY_DOCS_REQUIRED: a society must supply an ROS document",
+      "ENTITY_DOCS_REQUIRED: at least one verification document is required",
       "P0001",
       400,
       "VALIDATION_ERROR",

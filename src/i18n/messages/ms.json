@@ -1112,22 +1112,11 @@
         "docLabel": "dokumen pengenalan diri atau surat kebenaran"
       }
     },
-    "docTypes": {
-      "ssm": "Pendaftaran SSM",
-      "ros": "Pendaftaran ROS",
-      "authorization_letter": "Surat kebenaran",
-      "identity_document": "Dokumen pengenalan diri",
-      "sports_registration": "Pendaftaran Pesuruhjaya Sukan",
-      "identity_document_individual": "Dokumen pengenalan diri (MyKad/pasport)",
-      "other": "Dokumen sokongan lain"
-    },
     "nameTaken": "Organisasi yang diluluskan sudah menggunakan nama ini. Sila pilih nama lain.",
     "nameChecking": "Menyemak ketersediaan…",
     "nameAvailable": "Nama ini tersedia.",
     "fileTooBig": "{file} melebihi 5MB.",
     "uploadDoc": "Sila muat naik {doc} anda.",
-    "includeIdentity": "Sila sertakan dokumen pengenalan diri atau surat kebenaran.",
-    "includeDoc": "Sila sertakan {doc} anda.",
     "registrationRequired": "Sila masukkan {label} anda.",
     "sessionExpired": "Sesi anda telah tamat. Sila log masuk semula.",
     "uploadFailed": "Gagal memuat naik {file}. Sila cuba lagi.",
@@ -1166,7 +1155,6 @@
     "verificationDocs": "Dokumen Pengesahan",
     "uploadedDocument": "Dokumen yang dimuat naik",
     "removeFile": "Buang {file}",
-    "docTypeFor": "Jenis dokumen untuk {file}",
     "docHint": "PDF atau imej, sehingga 5MB setiap satu. Diperlukan: {doc} anda.",
     "agreementAria": "Saya telah membaca dan menerima Perjanjian Penganjur",
     "agreement": "Saya telah membaca dan menerima <link>Perjanjian Penganjur</link> bagi pihak organisasi ini.",
@@ -1950,7 +1938,6 @@
     "registeredNameTooLong": "Nama berdaftar mestilah 255 aksara atau kurang",
     "documentsNotList": "Dokumen mestilah dalam bentuk senarai",
     "documentNotObject": "Setiap dokumen mestilah objek",
-    "documentType": "Setiap dokumen mesti mempunyai jenis yang sah",
     "documentOwnFile": "Setiap dokumen mesti merujuk kepada fail yang anda muat naik sendiri",
     "documentRequired": "Sekurang-kurangnya satu dokumen pengesahan diperlukan",
     "keptDocumentsNotList": "Dokumen yang disimpan mestilah senarai ID dokumen",

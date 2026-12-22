@@ -41,61 +41,17 @@ type EntityType = OrgEntityType;
 
 const ENTITY_TYPES = ORG_ENTITY_TYPES;
 
-type DocTypeLabel =
-  | "ssm"
-  | "ros"
-  | "authorization_letter"
-  | "identity_document"
-  | "identity_document_individual"
-  | "sports_registration"
-  | "other";
-
-const DOC_TYPES_BY_ENTITY: Record<
-  EntityType,
-  { value: string; label: DocTypeLabel }[]
-> = {
-  sports_body: [
-    { value: "other", label: "sports_registration" },
-    { value: "authorization_letter", label: "authorization_letter" },
-    { value: "identity_document", label: "identity_document" },
-  ],
-  company: [
-    { value: "ssm", label: "ssm" },
-    { value: "authorization_letter", label: "authorization_letter" },
-    { value: "identity_document", label: "identity_document" },
-    { value: "other", label: "other" },
-  ],
-  society: [
-    { value: "ros", label: "ros" },
-    { value: "authorization_letter", label: "authorization_letter" },
-    { value: "identity_document", label: "identity_document" },
-    { value: "other", label: "other" },
-  ],
-  institution: [
-    { value: "authorization_letter", label: "authorization_letter" },
-    { value: "identity_document", label: "identity_document" },
-    { value: "other", label: "other" },
-  ],
-  independent: [
-    { value: "identity_document", label: "identity_document_individual" },
-    { value: "authorization_letter", label: "authorization_letter" },
-    { value: "other", label: "other" },
-  ],
-};
-
 const DOC_ACCEPT = "image/png,image/jpeg,image/webp,application/pdf";
 const DOC_MAX_BYTES = 5 * 1024 * 1024; // 5MB — also enforced server-side
 const MAX_DOCUMENTS = 10;
 
 interface DocumentEntry {
-  docType: string;
   file: File;
 }
 
 /** A document already on the application being amended. */
 export interface ExistingDocument {
   id: string;
-  docType: string;
   originalFilename: string | null;
 }
 
@@ -129,12 +85,6 @@ function kybStoragePath(userId: string, index: number, ext: string): string {
   return `users/${userId}/org-kyb/${Date.now()}-${index}.${ext}`;
 }
 
-function isDocTypeLabel(value: string): value is DocTypeLabel {
-  return Object.values(DOC_TYPES_BY_ENTITY)
-    .flat()
-    .some((t) => t.label === value);
-}
-
 const NAME_STATUS_TEXT: Record<
   NameAvailability,
   "nameChecking" | "nameAvailable" | "nameTaken" | null
@@ -161,8 +111,6 @@ export default function ApplyForm({ amend }: { amend?: AmendApplication }) {
     type.value === "website" || type.value === "other"
       ? t(`linkTypes.${type.value}`)
       : type.label;
-  const docTypeLabel = (docType: string) =>
-    isDocTypeLabel(docType) ? t(`docTypes.${docType}`) : docType;
   const [name, setName] = useState(amend?.name ?? "");
   const nameAvailability = useOrgNameAvailability(name);
   const [description, setDescription] = useState(amend?.description ?? "");
@@ -232,7 +180,6 @@ export default function ApplyForm({ amend }: { amend?: AmendApplication }) {
 
   function addDocuments(files: FileList | null) {
     if (!files || files.length === 0) return;
-    const defaultType = DOC_TYPES_BY_ENTITY[entityType][0].value;
     const accepted: DocumentEntry[] = [];
 
     for (const file of Array.from(files)) {
@@ -240,7 +187,7 @@ export default function ApplyForm({ amend }: { amend?: AmendApplication }) {
         setErrorMessage(t("fileTooBig", { file: file.name }));
         continue;
       }
-      accepted.push({ docType: defaultType, file });
+      accepted.push({ file });
     }
 
     setDocuments((prev) =>
@@ -256,35 +203,12 @@ export default function ApplyForm({ amend }: { amend?: AmendApplication }) {
     setDocuments((prev) => prev.filter((_, i) => i !== index));
   }
 
-  function updateDocumentType(index: number, docType: string) {
-    setDocuments((prev) =>
-      prev.map((doc, i) => (i === index ? { ...doc, docType } : doc)),
-    );
-  }
-
-  // Mirrors the entity rule the API and the RPC both enforce, so the applicant
-  // is told what's missing before a round trip and an upload.
+  // Mirrors the document rule the API and the RPC both enforce (at least one),
+  // so the applicant is told what's missing before a round trip and an upload.
   function missingRequiredDocument(): string | null {
-    if (documents.length + keptDocuments.length === 0)
-      return t("uploadDoc", { doc: entityConfig.docLabel });
-    const types = [
-      ...keptDocuments.map((d) => d.docType),
-      ...documents.map((d) => d.docType),
-    ];
-    if (entityType === "sports_body" || entityType === "institution") {
-      return null;
-    }
-    if (entityType === "independent") {
-      return types.some(
-        (t) => t === "identity_document" || t === "authorization_letter",
-      )
-        ? null
-        : t("includeIdentity");
-    }
-    const required = entityType === "company" ? "ssm" : "ros";
-    return types.includes(required)
-      ? null
-      : t("includeDoc", { doc: entityConfig.docLabel });
+    return documents.length + keptDocuments.length === 0
+      ? t("uploadDoc", { doc: entityConfig.docLabel })
+      : null;
   }
 
   async function handleSubmit(e: React.FormEvent) {
@@ -348,7 +272,6 @@ export default function ApplyForm({ amend }: { amend?: AmendApplication }) {
       }
 
       const uploaded: {
-        doc_type: string;
         storage_path: string;
         original_filename: string;
       }[] = [];
@@ -371,7 +294,6 @@ export default function ApplyForm({ amend }: { amend?: AmendApplication }) {
         }
 
         uploaded.push({
-          doc_type: doc.docType,
           storage_path: path,
           original_filename: doc.file.name,
         });
@@ -744,9 +666,6 @@ export default function ApplyForm({ amend }: { amend?: AmendApplication }) {
 
             {keptDocuments.map((doc) => (
               <div key={doc.id} className="flex items-center gap-2">
-                <span className="font-lato text-text-muted w-44 shrink-0 text-sm">
-                  {docTypeLabel(doc.docType)}
-                </span>
                 <span className="font-lato text-text-secondary flex-1 truncate text-sm">
                   {doc.originalFilename ?? t("uploadedDocument")}
                 </span>
@@ -765,18 +684,6 @@ export default function ApplyForm({ amend }: { amend?: AmendApplication }) {
 
             {documents.map((doc, index) => (
               <div key={index} className="flex items-center gap-2">
-                <select
-                  value={doc.docType}
-                  aria-label={t("docTypeFor", { file: doc.file.name })}
-                  onChange={(e) => updateDocumentType(index, e.target.value)}
-                  className="border-border bg-bg-raised font-lato text-text-primary focus:border-gold-bright w-44 shrink-0 cursor-pointer appearance-none rounded-md border px-2 py-2.5 text-sm transition-colors focus:outline-none"
-                >
-                  {DOC_TYPES_BY_ENTITY[entityType].map((type) => (
-                    <option key={type.value} value={type.value}>
-                      {t(`docTypes.${type.label}`)}
-                    </option>
-                  ))}
-                </select>
                 <span className="font-lato text-text-secondary flex-1 truncate text-sm">
                   {doc.file.name}
                 </span>

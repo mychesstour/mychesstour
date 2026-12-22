@@ -161,8 +161,8 @@ beforeEach(() => {
   tables.organization_documents = [
     {
       data: [
-        { id: "d1", doc_type: "ssm", storage_path: `${ORG}/ssm.pdf`, original_filename: "ssm.pdf" },
-        { id: "d2", doc_type: "other", storage_path: `${ORG}/x.pdf`, original_filename: null },
+        { id: "d1", storage_path: `${ORG}/ssm.pdf`, original_filename: "ssm.pdf" },
+        { id: "d2", storage_path: `${ORG}/x.pdf`, original_filename: null },
       ],
       error: null,
     },
@@ -285,8 +285,8 @@ describe("loadPayoutReview", () => {
     const { data } = await loadPayoutReview(ID);
     expect(mockSign).toHaveBeenCalledWith(`${ORG}/ssm.pdf`, DOCUMENT_URL_TTL_SECONDS);
     expect(data?.documents).toEqual([
-      { id: "d1", doc_type: "ssm", original_filename: "ssm.pdf", url: "https://signed.test/ssm" },
-      { id: "d2", doc_type: "other", original_filename: null, url: null },
+      { id: "d1", original_filename: "ssm.pdf", url: "https://signed.test/ssm" },
+      { id: "d2", original_filename: null, url: null },
     ]);
   });
 

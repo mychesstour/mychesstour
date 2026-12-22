@@ -65,7 +65,7 @@ export default async function AmendApplicationPage({
 
   const { data: documentRows } = await supabaseAdmin
     .from("organization_documents")
-    .select("id, doc_type, original_filename")
+    .select("id, original_filename")
     .eq("organization_id", id)
     .order("created_at", { ascending: true });
 
@@ -83,7 +83,6 @@ export default async function AmendApplicationPage({
     registeredName: application.registered_name,
     documents: (documentRows ?? []).map((doc) => ({
       id: doc.id as string,
-      docType: doc.doc_type as string,
       originalFilename: doc.original_filename as string | null,
     })),
   };

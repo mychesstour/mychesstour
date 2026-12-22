@@ -62,7 +62,7 @@ function makeReview(overrides: Partial<PayoutReview> = {}): PayoutReview {
       name_check: "match",
     },
     documents: [
-      { id: "d1", doc_type: "ros", original_filename: "ros.pdf", url: "https://signed.test/ros" },
+      { id: "d1", original_filename: "ros.pdf", url: "https://signed.test/ros" },
     ],
     cap: {
       net_revenue_cents: 1000000,
