@@ -28,7 +28,7 @@ const {
 
     const builders = {
       organizations: makeBuilder(),
-      organization_memberships: makeBuilder(),
+      organization_staff: makeBuilder(),
       tournaments: makeBuilder(),
       registrations: makeBuilder(),
       users: makeBuilder(),
@@ -135,7 +135,7 @@ function asOrgOwner() {
     data: { id: ORG_ID, approved_at: "2026-01-01T00:00:00Z" },
     error: null,
   };
-  builders.organization_memberships.result = {
+  builders.organization_staff.result = {
     data: { roles: { name: "owner" } },
     error: null,
   };
@@ -177,7 +177,7 @@ describe("getAdminTournamentManageData", () => {
       id: ORG_ID,
       name: "KL Chess Club",
     });
-    expect(mockFrom).not.toHaveBeenCalledWith("organization_memberships");
+    expect(mockFrom).not.toHaveBeenCalledWith("organization_staff");
     expect(eqCalls("tournaments")).toEqual([["id", TOUR_ID]]);
   });
 
@@ -236,7 +236,7 @@ describe("getTournamentManageData", () => {
       data: { id: ORG_ID, approved_at: "2026-01-01T00:00:00Z" },
       error: null,
     };
-    builders.organization_memberships.result = {
+    builders.organization_staff.result = {
       data: { roles: { name: "owner" } },
       error: null,
     };

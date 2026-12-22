@@ -93,10 +93,10 @@ BEGIN
   END;
   BEGIN
     SET LOCAL ROLE authenticated;
-    INSERT INTO organization_memberships (organization_id, user_id, role_id)
+    INSERT INTO organization_staff (organization_id, user_id, role_id)
       SELECT NULL, NULL, NULL WHERE false;
     RESET ROLE;
-    RAISE EXCEPTION 'T4 FAIL: authenticated could INSERT into organization_memberships';
+    RAISE EXCEPTION 'T4 FAIL: authenticated could INSERT into organization_staff';
   EXCEPTION WHEN insufficient_privilege THEN
     RESET ROLE;
   END;

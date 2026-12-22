@@ -41,7 +41,7 @@ Roles are attached to users in two places, one per scope:
 
 - **`user_global_roles`** — grants a **global** role platform-wide (the platform
   admin). Not tied to any organization.
-- **`organization_memberships`** — grants an **organization** role *within one
+- **`organization_staff`** — grants an **organization** role *within one
   org*. The same user can hold different org roles in different orgs.
 
 A permission is therefore always evaluated **in a scope**: globally (do you have
@@ -56,8 +56,8 @@ Inserted by `supabase/migrations/011_roles_table.sql`. There are **3 roles**:
 | Role | Scope | Attached via | Who has it |
 |---|---|---|---|
 | `platform_admin` | `global` | `user_global_roles` | MY Chess Tour staff — reviews organizer applications, OKU verifications, tournament cancellations. |
-| `owner` | `organization` | `organization_memberships` | The person who applied for and created the organization. Full control of the org. |
-| `admin` | `organization` | `organization_memberships` | A trusted org member with almost all org powers (see matrix). |
+| `owner` | `organization` | `organization_staff` | The person who applied for and created the organization. Full control of the org. |
+| `admin` | `organization` | `organization_staff` | A trusted org member with almost all org powers (see matrix). |
 
 There is exactly **one** global role today (`platform_admin`). The other two are
 organization-scoped and only mean anything inside the org they were granted in.
@@ -208,7 +208,7 @@ has_global_permission(permission_key)
   → EXISTS user_global_roles → role_permissions → permissions WHERE key = permission_key
 has_org_permission(org_id, permission_key)
   → has_org_permission_for_user((SELECT auth.uid()), org_id, permission_key)
-  → EXISTS organization_memberships (in that org) → role_permissions → permissions WHERE key = permission_key
+  → EXISTS organization_staff (in that org) → role_permissions → permissions WHERE key = permission_key
 ```
 
 All are `SECURITY DEFINER STABLE`, so they can be called from RLS without
@@ -322,7 +322,7 @@ The helpers:
   `supabase/tests/guardian_access.sql` covers it.
 
 > ⚠️ **Four policy groups deliberately do NOT use `can_act_for()`** and must not
-> start: `users`, `user_global_roles`, `organization_memberships`, and the
+> start: `users`, `user_global_roles`, `organization_staff`, and the
 > own-account `audit_logs` policy. Acting on someone's behalf must never confer
 > their platform-admin role or org membership. Each carries a comment saying so
 > at the policy site; `supabase/tests/players_vs_users.sql` scenario I5 and
@@ -378,14 +378,13 @@ it never derives a player id from a user id.
 Constraints worth knowing: you cannot change or remove **yourself**, and `owner`
 is **not assignable** through the members UI (it's set only by the approval RPC).
 
-The database holds two of these rules itself (#960):
+The database holds one of these rules itself (#960). The other, that a staff
+row or invitation carries only an `organization`-scope role, is now the
+routes' job: the `role_scope` columns went with #1099, and the routes that add
+staff or send invitations offer organization roles only.
 
-- A membership or invitation can only carry an `organization`-scope role. Both
-  tables have a `role_scope` column fixed to `organization`, and their FK is
-  `(role_id, role_scope)` → `roles (id, scope)`, so `platform_admin` can't be
-  stored there.
-- An organization with members has exactly one owner. The deferred constraint
-  trigger `enforce_single_owner` checks at commit, so a transfer can swap two
+- An organization with staff has exactly one owner. The deferred constraint
+  trigger `trg_organization_staff_single_owner` checks at commit, so a transfer can swap two
   roles in one transaction. It refuses removing or demoting the last owner
   (`ORG_OWNER_REQUIRED`, which `PATCH`/`DELETE .../members/[id]` answer with
   409) and adding a second one (`ORG_SINGLE_OWNER`). Deleting the owner's

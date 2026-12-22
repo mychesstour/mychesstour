@@ -29,7 +29,7 @@ BEGIN
   v_owner := test.account('mb-owner@test.local', 'O', 'T');
   v_invitee := test.account('janedoe@gmail.com', 'J', 'D');
   INSERT INTO organizations (name, approval_status, entity_type, reviewed_at) VALUES ('MAILBOX ORG', 'approved', 'individual', now()) RETURNING id INTO v_org;
-  INSERT INTO organization_memberships (organization_id, user_id, role_id)
+  INSERT INTO organization_staff (organization_id, user_id, role_id)
     VALUES (v_org, v_owner, (SELECT id FROM roles WHERE name = 'owner'));
 
   -- ===== R1 ===============================================================
@@ -56,7 +56,7 @@ BEGIN
     RAISE EXCEPTION 'R2 FAIL: the dotted-address invitation isn''t listed for the undotted account';
   END IF;
   PERFORM accept_organization_invitation_by_id(v_id, v_invitee);
-  IF NOT EXISTS (SELECT 1 FROM organization_memberships WHERE organization_id = v_org AND user_id = v_invitee) THEN
+  IF NOT EXISTS (SELECT 1 FROM organization_staff WHERE organization_id = v_org AND user_id = v_invitee) THEN
     RAISE EXCEPTION 'R2 FAIL: accepting didn''t add the membership';
   END IF;
   RAISE NOTICE 'R2 PASS — addresses reaching one mailbox match';

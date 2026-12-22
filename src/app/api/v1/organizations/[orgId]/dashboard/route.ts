@@ -66,7 +66,7 @@ async function handleGet(
       .is("deleted_at", null)
       .single(),
     supabaseAdmin
-      .from("organization_memberships")
+      .from("organization_staff")
       .select("*", { count: "exact", head: true })
       .eq("organization_id", orgId)
       .eq("user_id", claims.id),

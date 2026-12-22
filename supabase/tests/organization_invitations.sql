@@ -86,7 +86,7 @@ BEGIN
     VALUES ('INV PENDING ORG', 'society', current_organizer_agreement_version(), now(), 'pending', 'TEST-REG-1')
     RETURNING id INTO v_pending_org;
 
-  INSERT INTO organization_memberships (organization_id, user_id, role_id) VALUES
+  INSERT INTO organization_staff (organization_id, user_id, role_id) VALUES
     (v_org, v_owner, v_owner_role),
     (v_pending_org, v_owner, v_owner_role);
 
@@ -170,7 +170,7 @@ BEGIN
   END;
   SELECT * INTO v_inv FROM organization_invitations WHERE id = v_id;
   IF v_inv.status <> 'pending' OR EXISTS (
-    SELECT 1 FROM organization_memberships WHERE organization_id = v_org AND user_id = v_stranger
+    SELECT 1 FROM organization_staff WHERE organization_id = v_org AND user_id = v_stranger
   ) THEN
     RAISE EXCEPTION 'I7 FAIL: the refused accept changed something';
   END IF;
@@ -182,7 +182,7 @@ BEGIN
   IF (v_res->>'organization_id')::uuid <> v_org OR (v_res->>'already_accepted')::boolean
      OR v_inv.status <> 'accepted' OR v_inv.responded_by <> v_invitee OR v_inv.responded_at IS NULL
      OR NOT EXISTS (
-       SELECT 1 FROM organization_memberships
+       SELECT 1 FROM organization_staff
         WHERE organization_id = v_org AND user_id = v_invitee AND role_id = v_admin_role
      ) THEN
     RAISE EXCEPTION 'I8 FAIL: accept did not grant the offered role (%)', v_res;
@@ -210,7 +210,7 @@ BEGIN
   EXCEPTION WHEN raise_exception THEN
     IF SQLERRM NOT LIKE 'INVITATION_EXPIRED%' THEN RAISE; END IF;
   END;
-  IF EXISTS (SELECT 1 FROM organization_memberships WHERE organization_id = v_org AND user_id = v_stranger) THEN
+  IF EXISTS (SELECT 1 FROM organization_staff WHERE organization_id = v_org AND user_id = v_stranger) THEN
     RAISE EXCEPTION 'I9 FAIL: an expired invitation granted a membership';
   END IF;
   RAISE NOTICE 'I9 PASS — expired invitations can be neither accepted nor declined';
@@ -323,7 +323,7 @@ BEGIN
   END;
   v_res := accept_organization_invitation_by_id(v_id, v_stranger);
   IF (v_res->>'invitation_id')::uuid <> v_id OR NOT EXISTS (
-    SELECT 1 FROM organization_memberships
+    SELECT 1 FROM organization_staff
      WHERE organization_id = v_org AND user_id = v_stranger AND role_id = v_admin_role
   ) THEN
     RAISE EXCEPTION 'I15 FAIL: the invitee could not accept by id (%)', v_res;
@@ -399,7 +399,7 @@ BEGIN
        AND changed_by = v_joiner AND context = 'invitation.accept'
   ) OR NOT EXISTS (
     SELECT 1 FROM audit_logs
-     WHERE table_name = 'organization_memberships' AND action = 'INSERT'
+     WHERE table_name = 'organization_staff' AND action = 'INSERT'
        AND new_data ->> 'user_id' = v_joiner::text
        AND changed_by = v_joiner AND context = 'invitation.accept'
   ) THEN

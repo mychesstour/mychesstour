@@ -61,7 +61,7 @@ function member(email: string | null, firstName: string | null = "Aina") {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  results.organization_memberships = {
+  results.organization_staff = {
     data: [member("aina@org.test"), member("bob@org.test", "Bob")],
     error: null,
   };
@@ -73,7 +73,7 @@ beforeEach(() => {
 describe("loadOrganizerRecipients", () => {
   it("asks only for owners and admins of approved, undeleted organizations and live users", async () => {
     await loadOrganizerRecipients();
-    expect(calls.organization_memberships).toEqual([
+    expect(calls.organization_staff).toEqual([
       [
         "select",
         [
@@ -88,7 +88,7 @@ describe("loadOrganizerRecipients", () => {
   });
 
   it("lists each address once, whatever its case, and skips members with no email", async () => {
-    results.organization_memberships = {
+    results.organization_staff = {
       data: [
         member("aina@org.test"),
         member("AINA@org.test", "Aina again"),
@@ -105,7 +105,7 @@ describe("loadOrganizerRecipients", () => {
   });
 
   it("throws when the query fails", async () => {
-    results.organization_memberships = {
+    results.organization_staff = {
       data: null,
       error: { message: "db down" },
     };

@@ -467,38 +467,6 @@ isOneToOne: false
       referencedColumns: ["id","scope"]
     }
                   ]
-                },"organization_memberships": {
-                  Row: {
-                    "joined_at": string,"organization_id": string,"role_id": number,"role_scope": Database["public"]['Enums']["role_scope"],"user_id": string
-                  }
-                  ComputedFields: never
-                  Insert: {
-                    "joined_at"?: string,"organization_id": string,"role_id": number,"role_scope"?: Database["public"]['Enums']["role_scope"],"user_id": string
-                  }
-                  Update: {
-                    "joined_at"?: string,"organization_id"?: string,"role_id"?: number,"role_scope"?: Database["public"]['Enums']["role_scope"],"user_id"?: string
-                  }
-                  Relationships: [
-                    {
-      foreignKeyName: "organization_memberships_organization_id_fkey"
-      columns: ["organization_id"]
-isOneToOne: false
-      referencedRelation: "organizations"
-      referencedColumns: ["id"]
-    },{
-      foreignKeyName: "organization_memberships_role_fkey"
-      columns: ["role_id","role_scope"]
-isOneToOne: false
-      referencedRelation: "roles"
-      referencedColumns: ["id","scope"]
-    },{
-      foreignKeyName: "organization_memberships_user_id_fkey"
-      columns: ["user_id"]
-isOneToOne: false
-      referencedRelation: "users"
-      referencedColumns: ["id"]
-    }
-                  ]
                 },"organization_pricing_plans": {
                   Row: {
                     "created_at": string,"id": number,"organization_id": string,"plan": Database["public"]['Enums']["pricing_plan"]
@@ -516,6 +484,38 @@ isOneToOne: false
       columns: ["organization_id"]
 isOneToOne: false
       referencedRelation: "organizations"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"organization_staff": {
+                  Row: {
+                    "joined_at": string,"organization_id": string,"role_id": number,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "joined_at"?: string,"organization_id": string,"role_id": number,"user_id": string
+                  }
+                  Update: {
+                    "joined_at"?: string,"organization_id"?: string,"role_id"?: number,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "organization_staff_organization_id_fkey"
+      columns: ["organization_id"]
+isOneToOne: false
+      referencedRelation: "organizations"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "organization_staff_role_id_fkey"
+      columns: ["role_id"]
+isOneToOne: false
+      referencedRelation: "roles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "organization_staff_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "users"
       referencedColumns: ["id"]
     }
                   ]
@@ -1857,7 +1857,7 @@ isOneToOne: false
 { Args: { "p_action": string,"p_bank_account_id": string,"p_note": string,"p_reviewer_id": string }; Returns: Json
                            },
 "review_organization_application":
-{ Args: { "p_action": string,"p_org_id": string,"p_rejection_reason": string,"p_reviewer_id": string }; Returns: Json
+{ Args: { "p_action": string,"p_org_id": string,"p_review_note": string,"p_reviewer_id": string,"p_sports_body_verified"?: boolean }; Returns: Json
                            },
 "review_payout_request":
 { Args: { "p_action": string,"p_payout_id": string,"p_rejection_reason": string,"p_reviewer_id": string }; Returns: Json

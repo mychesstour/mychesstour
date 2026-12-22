@@ -46,7 +46,7 @@ async function handleGet(
       .is("deleted_at", null)
       .single(),
     supabaseAdmin
-      .from("organization_memberships")
+      .from("organization_staff")
       .select("*", { count: "exact", head: true })
       .eq("organization_id", orgId)
       .eq("user_id", claims.id),
@@ -92,7 +92,7 @@ async function handleGet(
   }
 
   const { data: members, error: membersError } = await supabaseAdmin
-    .from("organization_memberships")
+    .from("organization_staff")
     .select(
       "user_id, joined_at, users(email, ...players!user_id(first_name, last_name, avatar_path)), roles(name)",
     )

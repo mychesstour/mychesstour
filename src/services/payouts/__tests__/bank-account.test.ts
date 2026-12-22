@@ -103,7 +103,7 @@ function queueNotifyData(
   status: "verified" | "rejected" | "name_mismatch",
   reason: string | null = null,
 ) {
-  queue("organization_memberships", {
+  queue("organization_staff", {
     data: [
       { user: { email: "Owner@x.com", first_name: "Olivia" }, roles: { name: "owner" } },
       { user: { email: "admin@x.com", first_name: "Adam" }, roles: { name: "admin" } },
@@ -752,7 +752,7 @@ describe("notifyBankVerification", () => {
   });
 
   it("does nothing when member loading fails", async () => {
-    queue("organization_memberships", { data: null, error: { message: "x" } });
+    queue("organization_staff", { data: null, error: { message: "x" } });
     queue("organizations", { data: null, error: null });
     queue("organization_bank_accounts", { data: null, error: null });
     await notifyBankVerification(ORG_ID, BANK_ID);

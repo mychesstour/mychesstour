@@ -37,7 +37,7 @@ const {
   // The route reads the org and then inserts an acceptance; each table has its
   // own builder so the read result and the write result can be set independently.
   const mockFrom = vi.fn((table: string) => {
-    if (table === "organization_memberships") return mockMembershipBuilder;
+    if (table === "organization_staff") return mockMembershipBuilder;
     if (table === "organizer_agreement_acceptances") return mockUpdateBuilder;
     return mockOrgBuilder;
   });

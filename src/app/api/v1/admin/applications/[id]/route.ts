@@ -165,7 +165,11 @@ async function handlePatch(
     );
   }
 
-  let body: { action: string; rejection_reason?: string };
+  let body: {
+    action: string;
+    review_note?: string;
+    sports_body_verified?: boolean;
+  };
   try {
     body = await request.json();
   } catch {
@@ -175,7 +179,7 @@ async function handlePatch(
     );
   }
 
-  const { action, rejection_reason } = body;
+  const { action, review_note, sports_body_verified } = body;
 
   if (action !== "approve" && action !== "reject") {
     return NextResponse.json(
@@ -189,15 +193,40 @@ async function handlePatch(
     );
   }
 
+  if (review_note !== undefined && typeof review_note !== "string") {
+    return NextResponse.json(
+      {
+        error: {
+          code: "VALIDATION_ERROR",
+          message: "review_note must be a string",
+        },
+      },
+      { status: 400 },
+    );
+  }
+
+  const note = review_note?.trim() ?? "";
+  if (action === "reject" && !note) {
+    return NextResponse.json(
+      {
+        error: {
+          code: "VALIDATION_ERROR",
+          message: "review_note must be a non-empty string when rejecting",
+        },
+      },
+      { status: 400 },
+    );
+  }
+
   if (
-    action === "reject" &&
-    (typeof rejection_reason !== "string" || !rejection_reason.trim())
+    sports_body_verified !== undefined &&
+    typeof sports_body_verified !== "boolean"
   ) {
     return NextResponse.json(
       {
         error: {
           code: "VALIDATION_ERROR",
-          message: "rejection_reason must be a non-empty string when rejecting",
+          message: "sports_body_verified must be a boolean",
         },
       },
       { status: 400 },
@@ -210,7 +239,9 @@ async function handlePatch(
       p_org_id: id,
       p_reviewer_id: user.id,
       p_action: action,
-      p_rejection_reason: action === "reject" ? rejection_reason!.trim() : null,
+      p_review_note: note,
+      p_sports_body_verified:
+        action === "approve" && sports_body_verified === true,
     },
   );
 
@@ -223,13 +254,13 @@ async function handlePatch(
     }
     // A rejected application goes back to review only when the applicant
     // amends and resubmits it (#582).
-    if (error.message?.includes("APPLICATION_REJECTED")) {
+    if (error.message?.includes("APPLICATION_NOT_PENDING")) {
       return NextResponse.json(
         {
           error: {
-            code: "APPLICATION_REJECTED",
+            code: "APPLICATION_NOT_PENDING",
             message:
-              "A rejected application cannot be approved until the applicant amends and resubmits it.",
+              "This application has already been reviewed. A rejected one comes back when the applicant amends and resubmits it.",
           },
         },
         { status: 409 },
@@ -237,17 +268,6 @@ async function handlePatch(
     }
     // Only an approved organization holds its name (#582), so another one with
     // this name may have been approved since this application was submitted.
-    if (error.message?.includes("APPLICATION_NOT_PENDING")) {
-      return NextResponse.json(
-        {
-          error: {
-            code: "APPLICATION_NOT_PENDING",
-            message: "This application has already been reviewed.",
-          },
-        },
-        { status: 409 },
-      );
-    }
     if (error.message?.includes("NAME_TAKEN")) {
       return NextResponse.json(
         {
@@ -255,6 +275,18 @@ async function handlePatch(
             code: "NAME_TAKEN",
             message:
               "An approved organization already uses this name. Reject this application so the applicant can amend the name.",
+          },
+        },
+        { status: 409 },
+      );
+    }
+    if (error.message?.includes("APPLICANT_GONE")) {
+      return NextResponse.json(
+        {
+          error: {
+            code: "APPLICANT_GONE",
+            message:
+              "The applicant's account no longer exists, so there is no one to make owner. Reject the application instead.",
           },
         },
         { status: 409 },

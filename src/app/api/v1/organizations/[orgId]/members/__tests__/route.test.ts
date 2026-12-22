@@ -42,13 +42,13 @@ const {
   const mockMembershipCheckBuilder = makeBuilder({ count: 0, error: null });
   const mockMembersListBuilder = makeBuilder({ data: [], error: null });
 
-  // Track call index to distinguish the two organization_memberships queries:
+  // Track call index to distinguish the two organization_staff queries:
   // first call = membership check (count), second call = members list
   let membershipCallIndex = 0;
 
   const mockFrom = vi.fn((table: string) => {
     if (table === "organizations") return mockOrgBuilder;
-    if (table === "organization_memberships") {
+    if (table === "organization_staff") {
       return membershipCallIndex++ % 2 === 0
         ? mockMembershipCheckBuilder
         : mockMembersListBuilder;

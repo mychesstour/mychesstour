@@ -29,7 +29,7 @@ async function resolveOrgAccess(
       .is("deleted_at", null)
       .single(),
     supabaseAdmin
-      .from("organization_memberships")
+      .from("organization_staff")
       .select("*", { count: "exact", head: true })
       .eq("organization_id", orgId)
       .eq("user_id", userId),
@@ -187,7 +187,7 @@ async function handlePatch(
   const role = b.role as MemberRole;
 
   const { data: membership, error: membershipError } = await supabaseAdmin
-    .from("organization_memberships")
+    .from("organization_staff")
     .select("user_id")
     .eq("organization_id", orgId)
     .eq("user_id", id)
@@ -227,7 +227,7 @@ async function handlePatch(
   }
 
   const { error: updateError } = await supabaseAdmin
-    .from("organization_memberships")
+    .from("organization_staff")
     .update({ role_id: roleData.id })
     .eq("organization_id", orgId)
     .eq("user_id", id);
@@ -320,7 +320,7 @@ async function handleDelete(
   }
 
   const { data: membership, error: membershipError } = await supabaseAdmin
-    .from("organization_memberships")
+    .from("organization_staff")
     .select("user_id")
     .eq("organization_id", orgId)
     .eq("user_id", id)
@@ -347,7 +347,7 @@ async function handleDelete(
   }
 
   const { error: deleteError } = await supabaseAdmin
-    .from("organization_memberships")
+    .from("organization_staff")
     .delete()
     .eq("organization_id", orgId)
     .eq("user_id", id);

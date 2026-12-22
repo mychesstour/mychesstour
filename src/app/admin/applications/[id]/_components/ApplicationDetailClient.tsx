@@ -157,6 +157,7 @@ export default function ApplicationDetailClient({ application }: Props) {
   const [isPending, startTransition] = useTransition();
   const [showRejectForm, setShowRejectForm] = useState(false);
   const [rejectionReason, setRejectionReason] = useState("");
+  const [sportsBodyVerified, setSportsBodyVerified] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
 
   const appliedDate = new Date(application.created_at).toLocaleDateString(
@@ -178,7 +179,10 @@ export default function ApplicationDetailClient({ application }: Props) {
       const res = await fetch(`/api/v1/admin/applications/${application.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "approve" }),
+        body: JSON.stringify({
+          action: "approve",
+          sports_body_verified: sportsBodyVerified,
+        }),
       });
       if (!res.ok) {
         const json = await res.json().catch(() => ({}));
@@ -202,7 +206,7 @@ export default function ApplicationDetailClient({ application }: Props) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           action: "reject",
-          rejection_reason: rejectionReason.trim(),
+          review_note: rejectionReason.trim(),
         }),
       });
       if (!res.ok) {
@@ -246,6 +250,17 @@ export default function ApplicationDetailClient({ application }: Props) {
               </>
             )}
           </span>
+          {application.entity_type === "sports_body" && (
+            <label className="font-lato text-text-secondary flex items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                checked={sportsBodyVerified}
+                onChange={(e) => setSportsBodyVerified(e.target.checked)}
+                disabled={isPending}
+              />
+              Verified national or state sports body (sports body pricing)
+            </label>
+          )}
           <div className="ml-auto flex gap-2">
             <button
               type="button"

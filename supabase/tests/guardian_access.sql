@@ -75,7 +75,7 @@ BEGIN
   INSERT INTO user_global_roles (user_id, role_id)
     SELECT v_adult, id FROM roles WHERE name = 'platform_admin';
   INSERT INTO organizations (name, entity_type) VALUES ('ACCESS ADULT ORG', 'individual') RETURNING id INTO v_adult_org;
-  INSERT INTO organization_memberships (organization_id, user_id, role_id)
+  INSERT INTO organization_staff (organization_id, user_id, role_id)
     SELECT v_adult_org, v_adult, id FROM roles WHERE name = 'owner' AND scope = 'organization';
 
   INSERT INTO organizations (name, entity_type) VALUES ('ACCESS ORG', 'individual') RETURNING id INTO v_org;
@@ -190,7 +190,7 @@ BEGIN
   IF has_global_permission('platform.user.read') THEN
     RAISE EXCEPTION 'A2 FAIL: guardian inherited the platform admin permission';
   END IF;
-  IF EXISTS (SELECT 1 FROM organization_memberships WHERE organization_id = v_adult_org) THEN
+  IF EXISTS (SELECT 1 FROM organization_staff WHERE organization_id = v_adult_org) THEN
     RAISE EXCEPTION 'A2 FAIL: guardian read the dependent''s organization membership';
   END IF;
   IF is_org_member(v_adult_org)

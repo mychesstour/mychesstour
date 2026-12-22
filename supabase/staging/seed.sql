@@ -488,7 +488,7 @@ BEGIN
       v_org_reviewed
     );
 
-    INSERT INTO public.organization_memberships (organization_id, user_id, role_id, joined_at)
+    INSERT INTO public.organization_staff (organization_id, user_id, role_id, joined_at)
     VALUES (new_org_id, new_user_id, r_owner_id, v_org_reviewed);
 
     -- Inserted directly rather than through set_organization_bank_account,

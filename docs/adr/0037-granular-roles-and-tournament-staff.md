@@ -18,6 +18,13 @@
   schema (organizers pay their winners), and its code with it. The prize
   award, prize return, prize funding and funder contact rows of the matrices
   below have nothing left to guard.
+- Update (2026-12-22): #1099 renames `organization_memberships` to
+  `organization_staff` (`joined_at`, no `role_scope`), so the database no
+  longer refuses a global role on a staff row or invitation; the routes offer
+  organization roles only. Approving an application
+  (`review_organization_application`) takes `p_sports_body_verified`: the
+  first `organization_pricing_plans` row is `sports_body` only when the
+  applicant chose that entity type and the reviewer ticked it.
 
 ## Context
 

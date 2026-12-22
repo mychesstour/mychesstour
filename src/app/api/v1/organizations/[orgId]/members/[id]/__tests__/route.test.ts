@@ -62,7 +62,7 @@ const {
   const mockFrom = vi.fn((table: string) => {
     if (table === "organizations") return mockOrgBuilder;
     if (table === "roles") return mockRoleBuilder;
-    if (table === "organization_memberships") {
+    if (table === "organization_staff") {
       const idx = membershipCallIndex++;
       if (idx === 0) return mockCallerMembershipCheckBuilder;
       if (idx === 1) return mockTargetMembershipBuilder;

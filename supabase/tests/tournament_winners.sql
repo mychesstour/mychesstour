@@ -80,7 +80,7 @@ CREATE FUNCTION pg_temp.record(p_t uuid, p_category text, p_place text, p_user u
 LANGUAGE sql AS $$
   SELECT pg_temp.error_of(format(
     'SELECT record_tournament_winner(%L, %L, %L, test.pid(%L), %L)', p_t, p_category, p_place, p_user,
-    (SELECT m.user_id FROM organization_memberships m
+    (SELECT m.user_id FROM organization_staff m
        JOIN roles r ON r.id = m.role_id AND r.name = 'owner'
        JOIN tournaments t ON t.organization_id = m.organization_id
       WHERE t.id = p_t)));
@@ -137,7 +137,7 @@ BEGIN
   INSERT INTO organizations (name, email, entity_type, agreement_version, agreement_accepted_at, approval_status, registration_number, reviewed_at)
     VALUES ('TW ORG', 'tw-org@test.local', 'company', current_organizer_agreement_version(), now(), 'approved', 'TEST-REG-1', now())
     RETURNING id INTO v_org;
-  INSERT INTO organization_memberships (organization_id, user_id, role_id)
+  INSERT INTO organization_staff (organization_id, user_id, role_id)
     VALUES (v_org, v_owner, v_owner_role), (v_org, v_member, v_admin_role);
 
   v_t          := pg_temp.make_tournament(v_org, 'TW ORGANIZER',  'organizer', -1,  'published');

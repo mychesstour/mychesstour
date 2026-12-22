@@ -33,7 +33,7 @@ export async function loadOrgManagerRecipients(
 ): Promise<EmailRecipient[] | null> {
   const [membersRes, orgRes] = await Promise.all([
     supabaseAdmin
-      .from("organization_memberships")
+      .from("organization_staff")
       .select(
         "user:users(email, locale, ...players!user_id(first_name)), roles!inner(name)",
       )

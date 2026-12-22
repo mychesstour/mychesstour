@@ -55,7 +55,7 @@ const {
 
   const mockFrom = vi.fn((table: string) => {
     if (table === "organizations") return mockOrgBuilder;
-    if (table === "organization_memberships") return mockMemberBuilder;
+    if (table === "organization_staff") return mockMemberBuilder;
     if (table === "tournaments") return mockTournamentsBuilder;
     if (table === "tournament_payout_summary") return mockPayoutBuilder;
     if (table === "organization_bank_accounts") return mockBankBuilder;

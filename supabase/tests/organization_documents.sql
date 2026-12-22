@@ -35,7 +35,7 @@
 --       call neither function
 --
 -- Approving an application (review_organization_application) and the
--- organization staff's read policy come with organization_staff (#1099).
+-- organization staff's read policy are in organization_staff.sql (#1099).
 --
 -- HOW TO RUN: paste into the Supabase SQL editor (service role) AFTER applying
 -- the current migrations. Runs inside a transaction that ROLLBACKs, so it builds

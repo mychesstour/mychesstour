@@ -91,7 +91,7 @@ BEGIN
     VALUES (v_org, 'Maybank', 'MBBEMYKL', 'Org', '514100000001', 'verified', 920001, now()),
            (v_ben, 'Maybank', 'MBBEMYKL', 'Ben', '514100000002', 'verified', 920002, now());
 
-  INSERT INTO organization_memberships (organization_id, user_id, role_id) VALUES
+  INSERT INTO organization_staff (organization_id, user_id, role_id) VALUES
     (v_org, v_org_owner, v_owner_role),
     (v_ben, v_ben_owner, v_owner_role);
 
@@ -525,7 +525,7 @@ BEGIN
   INSERT INTO organization_bank_accounts (organization_id, bank_name, bank_code, account_holder, account_number, status, chip_bank_account_id, verified_at)
     VALUES (v_org, 'Maybank', 'MBBEMYKL', 'Org', '514100000101', 'verified', 930001, now()),
            (v_ben, 'Maybank', 'MBBEMYKL', 'Ben', '514100000102', 'verified', 930002, now());
-  INSERT INTO organization_memberships (organization_id, user_id, role_id) VALUES
+  INSERT INTO organization_staff (organization_id, user_id, role_id) VALUES
     (v_org, v_owner, v_owner_role),
     (v_org, v_admin, v_admin_role),
     (v_ben, v_ben_owner, v_owner_role);
@@ -732,7 +732,7 @@ BEGIN
     VALUES ('RV ORG', 'rv-org@test.local', 'company', current_organizer_agreement_version(), now(), 'approved', 'TEST-REG-1', now()) RETURNING id INTO v_org;
   INSERT INTO organization_bank_accounts (organization_id, bank_name, bank_code, account_holder, account_number, status, chip_bank_account_id, verified_at)
     VALUES (v_org, 'Maybank', 'MBBEMYKL', 'Org', '514100000201', 'verified', 940001, now());
-  INSERT INTO organization_memberships (organization_id, user_id, role_id) VALUES (v_org, v_owner, v_owner_role);
+  INSERT INTO organization_staff (organization_id, user_id, role_id) VALUES (v_org, v_owner, v_owner_role);
 
   -- ===== V1: approve sets approval only; a second review is refused ==========
   v_t := pg_temp.closed_tournament(v_org, 2);
@@ -913,7 +913,7 @@ BEGIN
     VALUES ('CG ORG', 'cg-org@test.local', 'company', current_organizer_agreement_version(), now(), 'approved', 'TEST-REG-1', now()) RETURNING id INTO v_org;
   INSERT INTO organization_bank_accounts (organization_id, bank_name, bank_code, account_holder, account_number, status, chip_bank_account_id, verified_at)
     VALUES (v_org, 'Maybank', 'MBBEMYKL', 'Org', '514100000301', 'verified', 950001, now());
-  INSERT INTO organization_memberships (organization_id, user_id, role_id) VALUES (v_org, v_owner, v_owner_role);
+  INSERT INTO organization_staff (organization_id, user_id, role_id) VALUES (v_org, v_owner, v_owner_role);
 
   -- ===== C1: a paid early payout blocks approval, with the shortfall ========
   -- Two players paid 20000 gross; 4000 left early. Refunding both needs 20000,
@@ -1171,7 +1171,7 @@ BEGIN
   -- Registered with CHIP, not yet verified.
   INSERT INTO organization_bank_accounts (organization_id, bank_name, bank_code, account_holder, account_number, status, chip_bank_account_id)
     VALUES (v_lapsed, 'Maybank', 'MBBEMYKL', 'Lapsed', '514100000402', 'pending', 960002);
-  INSERT INTO organization_memberships (organization_id, user_id, role_id) VALUES (v_org, v_owner, v_owner_role);
+  INSERT INTO organization_staff (organization_id, user_id, role_id) VALUES (v_org, v_owner, v_owner_role);
 
   -- ===== S1: the end instant is local midnight in the venue's own zone =======
   v_kl    := pg_temp.ended_tournament(v_org, DATE '2026-03-10', 'Asia/Kuala_Lumpur');
