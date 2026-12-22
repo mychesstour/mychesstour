@@ -41,9 +41,9 @@ BEGIN
   INSERT INTO national_players (id, country, name) VALUES (v_mcf, 'MY', 'Uniq Alpha');
 
   INSERT INTO auth.users (id, email, raw_user_meta_data) VALUES
-    (v_auth_a, 'unique-ids-a@test.local', '{"first_name":"Uniq","last_name":"Alpha"}'::jsonb),
-    (v_auth_b, 'unique-ids-b@test.local', '{"first_name":"Uniq","last_name":"Bravo"}'::jsonb),
-    (v_auth_c, 'unique-ids-c@test.local', '{"first_name":"Uniq","last_name":"Charlie"}'::jsonb);
+    (v_auth_a, 'unique-ids-a@test.local', '{"first_name":"Uniq","last_name":"Alpha","date_of_birth":"1990-01-01"}'::jsonb),
+    (v_auth_b, 'unique-ids-b@test.local', '{"first_name":"Uniq","last_name":"Bravo","date_of_birth":"1990-01-01"}'::jsonb),
+    (v_auth_c, 'unique-ids-c@test.local', '{"first_name":"Uniq","last_name":"Charlie","date_of_birth":"1990-01-01"}'::jsonb);
   SELECT id INTO STRICT v_user_a FROM users WHERE id = v_auth_a;
   SELECT id INTO STRICT v_user_b FROM users WHERE id = v_auth_b;
   SELECT id INTO STRICT v_user_c FROM users WHERE id = v_auth_c;

@@ -41,7 +41,7 @@ async function handleGet(): Promise<NextResponse> {
 
   const profileRes = await supabaseAdmin
     .from("players")
-    .select("date_of_birth")
+    .select("...player_details(date_of_birth)")
     .eq("user_id", claims.id)
     .maybeSingle();
   if (profileRes.error) {

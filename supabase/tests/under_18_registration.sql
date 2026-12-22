@@ -69,7 +69,7 @@ BEGIN
   v_late := test.account('u18-late@test.local', 'Lee', 'Late', gen_random_uuid());
   v_dependent := test.dependent('Dee', 'Dependent');
 
-  UPDATE players p SET date_of_birth = v.date_of_birth
+  UPDATE player_details d SET date_of_birth = v.date_of_birth
     FROM (VALUES
       (v_adult,     date '1990-01-01'),
       (v_minor,     (v_today - interval '15 years')::date),
@@ -80,7 +80,7 @@ BEGIN
       (v_late,      NULL),
       (v_dependent, (v_today - interval '10 years')::date)
     ) AS v(user_id, date_of_birth)
-    WHERE p.id = test.pid(v.user_id);
+    WHERE d.player_id = test.pid(v.user_id) AND v.date_of_birth IS NOT NULL;
 
   INSERT INTO guardianships (guardian_user_id, dependent_player_id, relationship,
                              basis, terms_version, terms_accepted_at)
@@ -135,8 +135,8 @@ BEGIN
   v_reg := (v_res->>'registration_id')::uuid;
   v_pay := (v_res->>'payment_id')::uuid;
   PERFORM test.settle_registration_payment(v_pay, false);
-  UPDATE players SET date_of_birth = (v_today - interval '16 years')::date
-    WHERE user_id = v_late;
+  UPDATE player_details SET date_of_birth = (v_today - interval '16 years')::date
+    WHERE player_id = test.pid(v_late);
 
   BEGIN
     PERFORM test.start_new_payment_attempt(v_reg, 'standard', 10000);

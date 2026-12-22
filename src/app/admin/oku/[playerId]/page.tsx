@@ -48,7 +48,7 @@ export default async function AdminOkuDetailPage({
   const { data: profile } = await supabaseAdmin
     .from("players")
     .select(
-      "id, first_name, last_name, contact_email, oku_status, oku_document_path, oku_rejection_reason, oku_reviewed_at, updated_at, account:users!user_id(email)",
+      "id, first_name, last_name, ...player_details(contact_email), oku_status, oku_document_path, oku_rejection_reason, oku_reviewed_at, updated_at, account:users!user_id(email)",
     )
     .eq("id", playerId)
     .maybeSingle();

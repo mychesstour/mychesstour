@@ -99,10 +99,10 @@ BEGIN
     RAISE EXCEPTION 'D1 FAIL: a new dependent was reported as reactivated';
   END IF;
 
-  SELECT p.user_id, p.first_name, p.contact_email,
-         p.date_of_birth, p.gender, p.nationality
+  SELECT p.user_id, p.first_name, d.contact_email,
+         d.date_of_birth, p.gender, p.nationality
     INTO v_row
-    FROM players p
+    FROM players p JOIN player_details d ON d.player_id = p.id
     WHERE p.id = v_child;
   IF NOT FOUND OR v_row.user_id IS NOT NULL OR v_row.contact_email IS NOT NULL
      OR v_row.first_name <> 'Kai' OR v_row.date_of_birth <> v_child_dob
@@ -134,8 +134,9 @@ BEGIN
                             'carer', 'authorised', '2026-11-24',
                             p_contact_email => '  Ada.Assisted@Example.COM ');
   v_adult := (v_res->>'dependent_id')::uuid;
-  SELECT g.authorisation_method, g.basis, p.contact_email, p.user_id INTO v_row
+  SELECT g.authorisation_method, g.basis, d.contact_email, p.user_id INTO v_row
     FROM guardianships g JOIN players p ON p.id = g.dependent_player_id
+    JOIN player_details d ON d.player_id = p.id
     WHERE g.id = (v_res->>'guardianship_id')::uuid;
   IF v_row.authorisation_method <> 'guardian_attestation' OR v_row.basis <> 'authorised'
      OR v_row.contact_email <> 'ada.assisted@example.com' OR v_row.user_id IS NOT NULL THEN
@@ -355,7 +356,7 @@ BEGIN
 
   -- ===== D8 ===============================================================
   BEGIN
-    UPDATE players SET contact_email = 'x@example.com' WHERE user_id = v_guardian;
+    UPDATE player_details SET contact_email = 'x@example.com' WHERE player_id = test.pid(v_guardian);
     RAISE EXCEPTION 'D8 FAIL: a player with an account got a contact email';
   EXCEPTION WHEN check_violation THEN NULL;
   END;

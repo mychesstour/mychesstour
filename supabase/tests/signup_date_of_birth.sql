@@ -7,12 +7,12 @@
 --
 -- Covers:
 --   D1  handle_new_user copies date_of_birth from auth metadata onto
---       players
---   D2  no date_of_birth in the metadata leaves it NULL, so rows created outside
---       signup still work
+--       player_details (#1083)
+--   D2  no date_of_birth in the metadata refuses the signup
+--       (DATE_OF_BIRTH_REQUIRED): player_details.date_of_birth is required
 --   D3  an under-18 date of birth refuses the signup and creates no users row;
 --       the day before the 18th birthday is refused and the birthday itself
---       isn't (today in Asia/Kuala_Lumpur)
+--       isn't (today is the database's current_date)
 --   D4  a value that isn't a date refuses the signup
 --
 -- HOW TO RUN: paste into the Supabase SQL editor (service role) AFTER applying
@@ -28,36 +28,40 @@ BEGIN;
 
 DO $$
 DECLARE
-  v_today       date := (now() AT TIME ZONE 'Asia/Kuala_Lumpur')::date;
-  v_turns_18    date := ((now() AT TIME ZONE 'Asia/Kuala_Lumpur')::date - interval '18 years')::date;
+  v_today       date := current_date;
+  v_turns_18    date := (current_date - interval '18 years')::date;
   v_auth        uuid;
   v_dob         date;
   v_refused     boolean;
 BEGIN
-  -- ---- D1: the date of birth reaches players ----------------------
+  -- ---- D1: the date of birth reaches player_details ----------------------
   v_auth := gen_random_uuid();
   INSERT INTO auth.users (id, email, raw_user_meta_data)
     VALUES (v_auth, 'dob-d1@test.local',
             '{"first_name":"D","last_name":"One","date_of_birth":"1990-05-17"}'::jsonb);
-  SELECT p.date_of_birth INTO v_dob
-  FROM players p JOIN users u ON u.id = p.user_id
-  WHERE u.id = v_auth;
+  SELECT d.date_of_birth INTO v_dob
+  FROM players p JOIN player_details d ON d.player_id = p.id
+  WHERE p.user_id = v_auth;
   IF v_dob IS DISTINCT FROM DATE '1990-05-17' THEN
     RAISE EXCEPTION 'D1 FAIL: date_of_birth = % (expected 1990-05-17)', v_dob;
   END IF;
   RAISE NOTICE 'D1 PASS — signup stores the date of birth';
 
-  -- ---- D2: no date of birth stays NULL ------------------------------------
-  v_auth := gen_random_uuid();
-  INSERT INTO auth.users (id, email, raw_user_meta_data)
-    VALUES (v_auth, 'dob-d2@test.local', '{"first_name":"D","last_name":"Two"}'::jsonb);
-  SELECT p.date_of_birth INTO v_dob
-  FROM players p JOIN users u ON u.id = p.user_id
-  WHERE u.id = v_auth;
-  IF NOT FOUND OR v_dob IS NOT NULL THEN
-    RAISE EXCEPTION 'D2 FAIL: expected a profile with no date of birth (found %, dob %)', FOUND, v_dob;
+  -- ---- D2: no date of birth refuses the signup ---------------------------
+  v_refused := false;
+  BEGIN
+    INSERT INTO auth.users (id, email, raw_user_meta_data)
+      VALUES (gen_random_uuid(), 'dob-d2@test.local', '{"first_name":"D","last_name":"Two"}'::jsonb);
+  EXCEPTION WHEN raise_exception THEN
+    IF SQLERRM NOT LIKE 'DATE_OF_BIRTH_REQUIRED%' THEN
+      RAISE EXCEPTION 'D2 FAIL: wrong error for a signup with no date of birth: %', SQLERRM;
+    END IF;
+    v_refused := true;
+  END;
+  IF NOT v_refused THEN
+    RAISE EXCEPTION 'D2 FAIL: a signup with no date of birth was accepted';
   END IF;
-  RAISE NOTICE 'D2 PASS — no date of birth in the metadata leaves it NULL';
+  RAISE NOTICE 'D2 PASS — no date of birth in the metadata refuses the signup';
 
   -- ---- D3: under 18 is refused, the 18th birthday isn't -------------------
   v_auth := gen_random_uuid();
@@ -99,9 +103,9 @@ BEGIN
     VALUES (v_auth, 'dob-d3c@test.local',
             jsonb_build_object('first_name', 'D', 'last_name', 'ThreeC',
                                'date_of_birth', v_turns_18::text));
-  SELECT p.date_of_birth INTO v_dob
-  FROM players p JOIN users u ON u.id = p.user_id
-  WHERE u.id = v_auth;
+  SELECT d.date_of_birth INTO v_dob
+  FROM players p JOIN player_details d ON d.player_id = p.id
+  WHERE p.user_id = v_auth;
   IF v_dob IS DISTINCT FROM v_turns_18 THEN
     RAISE EXCEPTION 'D3 FAIL: a signup on the 18th birthday was not stored (dob %)', v_dob;
   END IF;

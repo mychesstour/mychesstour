@@ -44,7 +44,7 @@ export default async function AdminOkuPage() {
   const { data: profiles, error } = await supabaseAdmin
     .from("players")
     .select(
-      "id, first_name, last_name, contact_email, oku_status, oku_reviewed_at, updated_at, account:users!user_id(email)",
+      "id, first_name, last_name, ...player_details(contact_email), oku_status, oku_reviewed_at, updated_at, account:users!user_id(email)",
     )
     .neq("oku_status", "none")
     .order("updated_at", { ascending: false });

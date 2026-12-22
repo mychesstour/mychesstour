@@ -222,7 +222,7 @@ BEGIN
   -- ===== I8 ================================================================
   SELECT count(*) INTO v_count FROM players;
   INSERT INTO auth.users (id, email, raw_user_meta_data)
-    VALUES (v_c, 'identity-c@test.local', '{"first_name":" Cy ","last_name":"Signup"}'::jsonb);
+    VALUES (v_c, 'identity-c@test.local', '{"first_name":" Cy ","last_name":"Signup","date_of_birth":"1990-01-01"}'::jsonb);
   IF (SELECT count(*) FROM users WHERE id = v_c) <> 1
      OR (SELECT count(*) FROM players) <> v_count + 1
      OR NOT EXISTS (SELECT 1 FROM players

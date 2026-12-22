@@ -36,7 +36,7 @@ BEGIN
     jsonb_strip_nulls(jsonb_build_object(
       'first_name', p_first_name,
       'last_name', p_last_name,
-      'date_of_birth', p_dob
+      'date_of_birth', COALESCE(p_dob, DATE '1990-01-01')
     ))
   );
   RETURN p_id;
@@ -69,8 +69,8 @@ AS $$
   );
 $$;
 
--- A player with no account (a dependent), with no guardianship yet. Returns
--- the player id.
+-- A player with no account (a dependent), with no guardianship yet, and its
+-- player_details row (every player has one, #1083). Returns the player id.
 CREATE FUNCTION test.dependent(
   p_first_name text DEFAULT 'Test',
   p_last_name  text DEFAULT 'Dependent',
@@ -81,9 +81,15 @@ LANGUAGE sql
 SECURITY DEFINER
 SET search_path = public
 AS $$
-  INSERT INTO players (first_name, last_name, date_of_birth)
-  VALUES (p_first_name, p_last_name, p_dob)
-  RETURNING id;
+  WITH p AS (
+    INSERT INTO players (first_name, last_name)
+    VALUES (p_first_name, p_last_name)
+    RETURNING id
+  ), d AS (
+    INSERT INTO player_details (player_id, date_of_birth)
+    SELECT id, COALESCE(p_dob, DATE '2015-01-01') FROM p
+  )
+  SELECT id FROM p;
 $$;
 
 -- A platform admin: an account holding the platform_admin role, which grants

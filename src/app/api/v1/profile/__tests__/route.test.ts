@@ -267,6 +267,7 @@ describe("PATCH /api/v1/profile — under-18 date of birth", () => {
     });
     mockMaybeSingle.mockResolvedValue({ data: PLAYER_ROW, error: null });
     mockSaveProfile.mockResolvedValue({ error: null });
+    mockUpdateEq.mockResolvedValue({ error: null });
   });
 
   it("refuses an under-18 date of birth on an account, pointing to a guardian", async () => {
@@ -283,7 +284,16 @@ describe("PATCH /api/v1/profile — under-18 date of birth", () => {
     const res = await PATCH(makeReq({ date_of_birth: "1990-01-01" }));
     expect(res.status).toBe(200);
     expect(mockSingle).not.toHaveBeenCalled();
-    expect(mockSaveProfile.mock.calls[0][0].date_of_birth).toBe("1990-01-01");
+    expect(mockFrom).toHaveBeenCalledWith("player_details");
+    expect(mockUpdate).toHaveBeenCalledWith({ date_of_birth: "1990-01-01" });
+    expect(mockUpdateEq).toHaveBeenCalledWith("player_id", PLAYER_ROW.id);
+    expect(mockSaveProfile).not.toHaveBeenCalled();
+  });
+
+  it("refuses to clear a date of birth", async () => {
+    const res = await PATCH(makeReq({ date_of_birth: null }));
+    expect(res.status).toBe(400);
+    expect(mockUpdate).not.toHaveBeenCalled();
   });
 
   it("doesn't re-check a date of birth that is already stored", async () => {

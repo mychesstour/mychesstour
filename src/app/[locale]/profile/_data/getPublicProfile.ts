@@ -34,7 +34,7 @@ export async function getPublicProfile(
       supabaseAdmin
         .from("players")
         .select(
-          "id, first_name, last_name, gender, nationality, fide_id, mcf_id:national_rating_id, date_of_birth, oku_status, avatar_path, fide:current_fide_rating(standard, rapid, blitz), fide_player:fide_players!fide_id(name, title), mcf:current_mcf_rating(rating)",
+          "id, first_name, last_name, gender, nationality, fide_id, mcf_id:national_rating_id, ...player_details(date_of_birth), oku_status, avatar_path, fide:current_fide_rating(standard, rapid, blitz), fide_player:fide_players!fide_id(name, title), mcf:current_mcf_rating(rating)",
         )
         .eq("id", playerId)
         .maybeSingle(),

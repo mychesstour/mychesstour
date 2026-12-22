@@ -109,7 +109,7 @@ export async function runGuardianshipAgeOuts(): Promise<AgeOutRunStats> {
       .in("id", [...new Set(rows.map((r) => r.guardian_user_id))]),
     supabaseAdmin
       .from("players")
-      .select("id, contact_email, first_name, last_name")
+      .select("id, first_name, last_name, ...player_details(contact_email)")
       .in("id", [...new Set(rows.map((r) => r.dependent_player_id))]),
   ]);
   const error = guardianResult.error ?? playerResult.error;
