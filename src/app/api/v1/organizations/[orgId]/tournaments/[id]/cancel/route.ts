@@ -114,11 +114,11 @@ async function handlePost(
       requested_by: auth.userId,
       reason,
     })
-    .select("id, tournament_id, status, reason, created_at")
+    .select("id, tournament_id, status, reason, requested_at")
     .single();
 
   if (insertError) {
-    // Partial unique index (one pending request per tournament) → 23505.
+    // Partial unique index (one request per tournament not rejected) → 23505.
     if (insertError.code === "23505") {
       return NextResponse.json(
         {

@@ -141,7 +141,7 @@ beforeEach(() => {
     tournament_id: TOUR_ID,
     status: "pending",
     reason: "Venue fell through",
-    created_at: "2026-06-01T00:00:00Z",
+    requested_at: "2026-06-01T00:00:00Z",
   });
 });
 

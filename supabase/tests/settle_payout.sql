@@ -67,7 +67,7 @@ DECLARE
   v_res   jsonb;
   v_reg   uuid;
   v_refund uuid;
-  v_req   uuid;
+  v_req   integer;
   v_count integer;
   v_row   tournament_payout_summary%ROWTYPE;
   v_po    payouts;
@@ -506,7 +506,7 @@ DECLARE
   v_id2      uuid;
   v_reg      uuid;
   v_refund   uuid;
-  v_req      uuid;
+  v_req      integer;
   v_po       payouts;
   v_cap      record;
 BEGIN
@@ -718,7 +718,7 @@ DECLARE
   v_auto     uuid;
   v_reg      uuid;
   v_refund   uuid;
-  v_req      uuid;
+  v_req      integer;
   v_new_bank uuid;
   v_res      jsonb;
   v_po       payouts;
@@ -899,7 +899,7 @@ DECLARE
   v_reviewer uuid;
   v_t        uuid;
   v_id       uuid;
-  v_req      uuid;
+  v_req      integer;
   v_claim    text;
   v_net      bigint;
   v_pay      uuid;
