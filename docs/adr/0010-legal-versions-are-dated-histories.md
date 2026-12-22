@@ -18,6 +18,13 @@
   the `oku_verifications` row in the same transaction. Health is the only
   category: player bank details are gone, so the financial statements are
   too.
+- Update (2026-12-22): since #1094 an Organizer Agreement acceptance is a row
+  in `organizer_agreement_acceptances` (`organization_id`, `version`,
+  `accepted_by`, `accepted_at`, one per organization and version), not the
+  overwritten `organizations.agreement_*` columns. The re-acceptance route
+  inserts the current version's row. The dashboard gate and the payout review
+  read the newest row (`latestAgreement`), and the money functions check for
+  a row with `current_organizer_agreement_version()`.
 
 ## Context
 

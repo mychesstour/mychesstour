@@ -5,6 +5,10 @@ import { describeEarlyPayoutProblem } from "./recipient-problem";
 import { canResend } from "./resend";
 import { checkHolderName, type HolderNameCheck } from "./holder-name";
 import { hasDates } from "@/lib/tournaments/scheduled";
+import {
+  AGREEMENT_ACCEPTANCES_EMBED,
+  latestAgreement,
+} from "@/services/organizations/agreement";
 
 export const DOCUMENT_URL_TTL_SECONDS = 300;
 
@@ -132,7 +136,7 @@ export async function loadPayoutReview(
        tournament:tournaments(id, name, status, start_date, end_date, registration_closed_at),
        recipient:organizations!recipient_organization_id(
          id, name, approval_status, entity_type, registration_number,
-         agreement_version, agreement_accepted_at
+         ${AGREEMENT_ACCEPTANCES_EMBED}
        ),
        bank:organization_bank_accounts!bank_account_id(${BANK_COLUMNS})`,
     )
@@ -149,6 +153,8 @@ export async function loadPayoutReview(
   if (!tournament || !recipient || !hasDates(tournament)) {
     return { data: null, error: "payout is missing its tournament or recipient" };
   }
+  const { agreements, ...recipientRest } = recipient;
+  const agreement = latestAgreement(agreements);
 
   const pending = p.approval === "pending";
 
@@ -240,8 +246,10 @@ export async function loadPayoutReview(
       reviewed_by: reviewer ? { name: fullName(reviewer) } : null,
       tournament,
       organization: {
-        ...recipient,
-        agreement_current: recipient.agreement_version === ORGANIZER_AGREEMENT_VERSION,
+        ...recipientRest,
+        agreement_version: agreement?.version ?? null,
+        agreement_accepted_at: agreement?.accepted_at ?? null,
+        agreement_current: agreement?.version === ORGANIZER_AGREEMENT_VERSION,
         registered_name: registeredName,
       },
       bank_account: mask(
