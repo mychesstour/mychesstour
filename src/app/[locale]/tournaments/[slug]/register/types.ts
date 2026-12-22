@@ -25,9 +25,8 @@ export interface RegistrationRequest {
 
 type RegistrationStatus =
   | "pending_payment"
-  | "failed_payment"
-  | "cancelled_payment"
   | "confirmed"
+  | "cancelled"
   | "withdrawn";
 
 export interface RegistrationRow {
@@ -36,7 +35,7 @@ export interface RegistrationRow {
   tournament_id: string;
   fee_tier: string;
   status: RegistrationStatus;
-  registered_at: string;
+  created_at: string;
   confirmed_at: string | null;
   cancelled_at: string | null;
   cancellation_reason: string | null;

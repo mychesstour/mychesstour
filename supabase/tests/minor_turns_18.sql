@@ -172,8 +172,8 @@ BEGIN
 
   PERFORM test.create_registration_with_payment(test.pid(v_seventeen), v_t, 'standard', 4000, p_payer_user_id => v_guardian);
 
-  INSERT INTO registrations (player_id, tournament_id, fee_tier, status)
-    VALUES (test.pid(v_grace), v_t, 'standard', 'failed_payment')
+  INSERT INTO registrations (player_id, tournament_id, entry_fee_id, status, cancelled_at, cancellation_reason)
+    VALUES (test.pid(v_grace), v_t, 1, 'cancelled', now(), 'payment_failed')
     RETURNING id INTO v_reg;
   v_err := pg_temp.error_of(format(
     $q$SELECT test.start_new_payment_attempt(%L, 'standard', 4000, %L)$q$, v_reg, v_guardian));

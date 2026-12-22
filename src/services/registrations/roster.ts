@@ -23,7 +23,7 @@ export interface RosterEntry {
   national_rating: number | null;
   fee_tier: string;
   status: string;
-  registered_at: string;
+  created_at: string;
 }
 
 export type RosterResult =
@@ -67,11 +67,13 @@ export async function loadRoster(
   const { data: regs, error: regErr } = await supabaseAdmin
     .from("registrations")
     .select(
-      "id, player_id, fee_tier, status, registered_at, player:players!player_id(first_name, last_name, gender, ...player_details(date_of_birth), nationality, oku_verified, fide_id, mcf_id:national_rating_id, fide:current_fide_rating(standard, rapid, blitz), fide_player:fide_players!fide_id(name, title), mcf:current_mcf_rating(rating))",
+      "id, player_id, status, created_at, fee:tournament_entry_fees!registrations_tournament_id_entry_fee_id_fkey(tier), player:players!player_id(first_name, last_name, gender, ...player_details(date_of_birth), nationality, oku_verified, fide_id, mcf_id:national_rating_id, fide:current_fide_rating(standard, rapid, blitz), fide_player:fide_players!fide_id(name, title), mcf:current_mcf_rating(rating))",
     )
     .eq("tournament_id", tournamentId)
     .in("status", [...ROSTER_STATUSES])
-    .order("registered_at", { ascending: true });
+    .order("confirmed_at", { ascending: true, nullsFirst: false })
+    .order("created_at", { ascending: true })
+    .order("id", { ascending: true });
 
   if (regErr) {
     return { ok: false, context: "registrations", error: regErr };
@@ -95,9 +97,9 @@ export async function loadRoster(
       fide_rating: pickFideRating(fideRatingOf(ratings), formatType),
       mcf_id: p?.mcf_id ?? null,
       national_rating: ratings.national_rating,
-      fee_tier: reg.fee_tier,
+      fee_tier: reg.fee.tier,
       status: reg.status,
-      registered_at: reg.registered_at,
+      created_at: reg.created_at,
     };
   });
 

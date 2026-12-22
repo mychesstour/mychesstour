@@ -356,9 +356,9 @@ describe("refunds", () => {
         {
           id: REG_ID,
           user_id: USER_ID,
-          fee_tier: "standard",
+          fee: { tier: "standard" },
           status: "confirmed",
-          registered_at: "2026-11-01T00:00:00Z",
+          created_at: "2026-11-01T00:00:00Z",
         },
       ],
       error: null,

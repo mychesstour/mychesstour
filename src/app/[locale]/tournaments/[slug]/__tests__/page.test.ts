@@ -397,8 +397,8 @@ describe("generateMetadata", () => {
 // The default payload's registration_deadline is in the past, so
 // registrationClosed=true and canViewStartingRank=true, which causes
 // fetchStartingRank to be called. With user=null the isConfirmed auth
-// check is skipped, so fetchStartingRank makes the FIRST call to
-// from("registrations") — no counter needed.
+// check is skipped, so fetchStartingRank makes the only call to
+// from("active_registrations") — no counter needed.
 //
 // makeChain: thenable object so `await chain.eq().eq()` resolves with the
 // wrapped value, while chain.in() is overridable for the .in()-terminated paths.
@@ -442,7 +442,7 @@ function makeFromMock(
     : registrationFetchData.data;
   const withPlayers = { ...registrationFetchData, data: rows };
   return (t: string) => {
-    if (t === "registrations") {
+    if (t === "active_registrations") {
       return { select: vi.fn(() => makeChain(withPlayers)) };
     }
     return { select: vi.fn(() => makeChain({ data: null, error: null })) };
@@ -817,25 +817,23 @@ describe("fetchStartingRank coverage", () => {
         }),
     });
 
-    // With a logged-in user, from("registrations") is called twice:
-    //   1st: registration status check (.select().eq().eq().maybeSingle() → {data:null})
-    //   2nd: fetchStartingRank data (.select().eq().eq() → await chain)
-    let regCallIdx = 0;
+    // With a logged-in user, the registration status check reads
+    // from("registrations") and fetchStartingRank reads
+    // from("active_registrations").
+    const views: string[] = [];
     mockFrom.mockImplementation((t: string) => {
-      if (t === "registrations") {
-        regCallIdx++;
-        if (regCallIdx === 1) {
-          return {
-            select: vi.fn(() => makeChain({ data: null, error: null })),
-          };
-        }
-        return { select: vi.fn(() => makeChain({ data: [], error: null })) };
+      views.push(t);
+      if (t === "registrations" || t === "active_registrations") {
+        return { select: vi.fn(() => makeChain({ data: null, error: null })) };
       }
       return { select: vi.fn(() => makeChain({ data: null, error: null })) };
     });
 
     const { TournamentDetailData } = await import("../page");
     expect(await TournamentDetailData({ slug: SLUG })).toBeDefined();
+    expect(views).toEqual(
+      expect.arrayContaining(["registrations", "active_registrations"]),
+    );
   });
 });
 

@@ -93,7 +93,7 @@ BEGIN
   v_res := test.create_registration_with_payment(test.pid(v_user_c), v_tournament, 'standard', 10000);
   v_reg_c := (v_res->>'registration_id')::uuid;
 
-  -- D: failed_payment — no refund.
+  -- D: a failed payment (cancelled, payment_failed) — no refund.
   v_res := test.create_registration_with_payment(test.pid(v_user_d), v_tournament, 'standard', 10000);
   v_reg_d := (v_res->>'registration_id')::uuid;
   PERFORM test.settle_registration_payment((v_res->>'payment_id')::uuid, false, NULL);

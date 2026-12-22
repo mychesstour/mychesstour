@@ -86,8 +86,8 @@ BEGIN
 
     PERFORM dblink_exec('race_a', format(
       $q$WITH reg AS (
-           INSERT INTO registrations (player_id, tournament_id, fee_tier, status, confirmed_at)
-           VALUES (test.pid(%1$L), %2$L, 'standard', 'confirmed', now()) RETURNING id
+           INSERT INTO registrations (player_id, tournament_id, entry_fee_id, status, confirmed_at)
+           VALUES (test.pid(%1$L), %2$L, 1, 'confirmed', now()) RETURNING id
          ), attempt AS (
            INSERT INTO checkout_attempts (tournament_id, payer_user_id, total_gross_cents, due_at)
            VALUES (%2$L, %1$L, 10000, now() + interval '10 minutes') RETURNING id

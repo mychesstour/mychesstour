@@ -134,7 +134,7 @@ BEGIN
   v_unpaid_reg := (v_res ->> 'registration_id')::uuid;
   v_unpaid_pay := (v_res ->> 'payment_id')::uuid;
   PERFORM test.settle_registration_payment(v_unpaid_pay, false);
-  IF (SELECT status FROM registrations WHERE id = v_unpaid_reg) <> 'failed_payment' THEN
+  IF (SELECT status FROM registrations WHERE id = v_unpaid_reg) <> 'cancelled' THEN
     RAISE EXCEPTION 'R1 FAILED: fixture registration did not fail';
   END IF;
 

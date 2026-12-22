@@ -23,23 +23,32 @@ function formatTimeControl(tc: TimeControl): string {
 }
 
 
+type BadgeKind = RegistrationStatus | "payment_failed";
+
 function StatusBadge({
   status,
+  cancellationReason,
   tournamentCancelled,
 }: {
   status: RegistrationStatus;
+  cancellationReason: string | null;
   tournamentCancelled: boolean;
 }) {
   const t = useTranslations("MyTournaments.status");
-  const config: Record<RegistrationStatus, string> = {
+  const config: Record<BadgeKind, string> = {
     confirmed: "bg-success/10 text-success border border-success/20",
     pending_payment: "bg-warning/15 text-warning border border-warning/20",
-    failed_payment: "bg-danger/15 text-danger border border-danger/20",
-    cancelled_payment: "bg-bg-raised text-text-muted border border-border",
+    payment_failed: "bg-danger/15 text-danger border border-danger/20",
+    cancelled: "bg-bg-raised text-text-muted border border-border",
     withdrawn: "bg-bg-raised text-text-muted border border-border",
   };
 
-  const known = status in config ? status : "cancelled_payment";
+  const known: BadgeKind =
+    status === "cancelled" && cancellationReason === "payment_failed"
+      ? "payment_failed"
+      : status in config
+        ? status
+        : "cancelled";
   const { label, className } = tournamentCancelled
     ? {
         label: t("tournamentCancelled"),
@@ -171,6 +180,7 @@ function RegistrationCard({ registration, dimmed }: RegistrationCardProps) {
       {/* Status badge */}
       <StatusBadge
         status={status}
+        cancellationReason={registration.cancellation_reason}
         tournamentCancelled={tournament.status === "cancelled"}
       />
     </Link>

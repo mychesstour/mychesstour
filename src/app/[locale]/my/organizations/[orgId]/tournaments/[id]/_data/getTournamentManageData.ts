@@ -43,7 +43,7 @@ interface ManageParticipant {
   rating: number | null;
   fee_tier: string;
   status: string;
-  registered_at: string;
+  created_at: string;
 }
 
 /** A live (non-rejected) refund to one of the tournament's players. */
@@ -262,7 +262,7 @@ async function loadTournamentManageData(
     rating: entry.fide_rating,
     fee_tier: entry.fee_tier,
     status: entry.status,
-    registered_at: entry.registered_at,
+    created_at: entry.created_at,
   }));
 
   const total = participants.length;

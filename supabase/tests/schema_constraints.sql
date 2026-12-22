@@ -137,7 +137,7 @@ BEGIN
   RAISE NOTICE 'C2 PASS — phone is E.164 (any country), entity type and registration number agree';
 
   -- ===== C3 ===============================================================
-  IF (SELECT atttypid::regtype::text FROM pg_attribute WHERE attrelid = 'registrations'::regclass AND attname = 'fee_tier') <> 'registration_fee_tier'
+  IF (SELECT atttypid::regtype::text FROM pg_attribute WHERE attrelid = 'registrations'::regclass AND attname = 'entry_fee_id') <> 'smallint'
      OR (SELECT atttypid::regtype::text FROM pg_attribute WHERE attrelid = 'payments'::regclass AND attname = 'fee_tier') <> 'registration_fee_tier'
      OR (SELECT atttypid::regtype::text FROM pg_attribute WHERE attrelid = 'registrations'::regclass AND attname = 'cancellation_reason') <> 'registration_cancellation_reason'
      OR (SELECT atttypid::regtype::text FROM pg_attribute WHERE attrelid = 'refunds'::regclass AND attname = 'reason') <> 'refund_reason'

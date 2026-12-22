@@ -654,7 +654,7 @@ describe("CTA button auth states", () => {
   });
 
   it("shows 'Register Now' when the user's previous payment failed", () => {
-    const html = render({}, true, "failed_payment");
+    const html = render({}, true, "cancelled");
     expect(html).toContain("Register Now");
   });
 

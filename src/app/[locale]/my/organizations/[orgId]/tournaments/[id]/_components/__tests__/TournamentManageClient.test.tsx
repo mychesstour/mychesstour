@@ -46,7 +46,7 @@ const PARTICIPANTS = [
     rating: 1800,
     fee_tier: "standard",
     status: "confirmed",
-    registered_at: "2099-08-01T02:00:00Z",
+    created_at: "2099-08-01T02:00:00Z",
   },
 ];
 

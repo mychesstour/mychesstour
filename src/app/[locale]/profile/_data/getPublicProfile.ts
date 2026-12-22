@@ -39,10 +39,9 @@ export async function getPublicProfile(
         .eq("id", playerId)
         .maybeSingle(),
       supabaseAdmin
-        .from("registrations")
+        .from("active_registrations")
         .select("*", { count: "exact", head: true })
-        .eq("player_id", playerId)
-        .eq("status", "confirmed"),
+        .eq("player_id", playerId),
     ]);
 
   if (profileError || !profileData) {

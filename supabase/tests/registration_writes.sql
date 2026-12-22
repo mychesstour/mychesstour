@@ -85,8 +85,8 @@ BEGIN
   -- ===== R2 ===============================================================
   BEGIN
     SET LOCAL ROLE authenticated;
-    INSERT INTO registrations (player_id, tournament_id, fee_tier, status)
-      VALUES (test.pid(v_player), v_tournament, 'standard', 'confirmed');
+    INSERT INTO registrations (player_id, tournament_id, entry_fee_id, status, confirmed_at)
+      VALUES (test.pid(v_player), v_tournament, 1, 'confirmed', now());
     RAISE EXCEPTION 'R2 FAIL: player inserted a confirmed registration directly';
   EXCEPTION WHEN insufficient_privilege THEN
     NULL;

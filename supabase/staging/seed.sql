@@ -136,6 +136,7 @@ DECLARE
   v_rating     integer;
   v_eligible   boolean;
   v_tier       public.registration_fee_tier;
+  v_fee_id     smallint;
   v_base_cents integer;
   v_discount   integer;
   v_amounts    record;
@@ -861,11 +862,11 @@ BEGIN
   --     fee for the tier, at its commission rate;
   --   * end states only, because a pending_payment row whose attempt is past
   --     its due_at is something the expiry sweep would immediately cancel:
-  --       confirmed          payment 'paid'   (settle_checkout_attempt, paid)
-  --       failed_payment     payment 'failed' (settle_checkout_attempt, declined)
-  --       cancelled_payment  payment left 'pending', reason 'payment_expired'
-  --                          (expire_stale_pending_payments; the pending row is
-  --                          what lets a late `paid` webhook still rescue it).
+  --       confirmed                    payment 'paid'   (settle_checkout_attempt, paid)
+  --       cancelled, payment_failed    payment 'failed' (settle_checkout_attempt, declined)
+  --       cancelled, payment_expired   payment left 'pending'
+  --                                    (expire_stale_pending_payments; the pending row
+  --                                    is what lets a late `paid` webhook still rescue it).
   -- Players only register for published tournaments they are eligible for, and
   -- only inside the registration window (published_at .. deadline, never in the
   -- future). Inserted directly rather than through the functions because those
@@ -947,8 +948,8 @@ BEGIN
 
       reg_status := CASE
         WHEN reg_idx % 10 < 8 THEN 'confirmed'
-        WHEN reg_idx % 10 = 8 THEN 'failed_payment'
-        ELSE                       'cancelled_payment'
+        WHEN reg_idx % 10 = 8 THEN 'payment_failed'
+        ELSE                       'payment_expired'
       END;
 
       -- Somewhere in the registration window, deterministically spread.
@@ -959,10 +960,10 @@ BEGIN
 
       -- The early bird only for a registration before it ended, so either
       -- tier is a price the player could genuinely have been charged.
-      SELECT f.amount_cents,
+      SELECT f.id, f.amount_cents,
              CASE WHEN reg_idx % 3 <> 0 AND v_reg_at <= f.early_bird_until
                   THEN f.early_bird_discount_cents ELSE 0 END
-        INTO v_base_cents, v_discount
+        INTO v_fee_id, v_base_cents, v_discount
         FROM public.tournament_entry_fees f
        WHERE f.tournament_id = v_t.id AND f.tier = 'standard';
       v_tier := CASE WHEN v_discount > 0 THEN 'early_bird' ELSE 'standard' END;
@@ -972,14 +973,16 @@ BEGIN
       );
 
       INSERT INTO public.registrations (
-        player_id, tournament_id, fee_tier, status,
-        registered_at, confirmed_at, cancelled_at, cancellation_reason
+        player_id, tournament_id, entry_fee_id, status,
+        created_at, confirmed_at, cancelled_at, cancellation_reason
       ) VALUES (
-        player_ids[i], v_t.id, v_tier, reg_status::registration_status,
+        player_ids[i], v_t.id, v_fee_id,
+        CASE WHEN reg_status = 'confirmed' THEN 'confirmed' ELSE 'cancelled' END::registration_status,
         v_reg_at,
         CASE WHEN reg_status = 'confirmed' THEN v_settled_at END,
-        CASE WHEN reg_status = 'cancelled_payment' THEN v_reg_at + interval '10 minutes' END,
-        CASE WHEN reg_status = 'cancelled_payment' THEN 'payment_expired'::public.registration_cancellation_reason END
+        CASE WHEN reg_status = 'payment_failed' THEN v_settled_at
+             WHEN reg_status = 'payment_expired' THEN v_reg_at + interval '10 minutes' END,
+        CASE WHEN reg_status <> 'confirmed' THEN reg_status::public.registration_cancellation_reason END
       ) RETURNING id INTO new_reg_id;
 
       -- One checkout attempt per registration (#506): the CHIP purchase, its
@@ -991,7 +994,7 @@ BEGIN
         v_t.id, payer_user_ids[i],
         CASE reg_status
           WHEN 'confirmed'      THEN 'paid'::payment_status
-          WHEN 'failed_payment' THEN 'failed'::payment_status
+          WHEN 'payment_failed' THEN 'failed'::payment_status
           ELSE                       'pending'::payment_status
         END,
         v_amounts.gross_amount_cents,
@@ -1024,7 +1027,7 @@ BEGIN
         new_att_id,
         CASE reg_status
           WHEN 'confirmed'      THEN 'paid'::payment_status
-          WHEN 'failed_payment' THEN 'failed'::payment_status
+          WHEN 'payment_failed' THEN 'failed'::payment_status
           ELSE                       'pending'::payment_status
         END,
         CASE WHEN reg_status = 'confirmed' THEN v_settled_at END,
@@ -1035,7 +1038,7 @@ BEGIN
 
       CASE reg_status
         WHEN 'confirmed'      THEN n_confirmed := n_confirmed + 1;
-        WHEN 'failed_payment' THEN n_failed    := n_failed + 1;
+        WHEN 'payment_failed' THEN n_failed    := n_failed + 1;
         ELSE                       n_expired   := n_expired + 1;
       END CASE;
 

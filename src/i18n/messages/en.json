@@ -781,8 +781,8 @@
     "status": {
       "confirmed": "Confirmed",
       "pending_payment": "Pending Payment",
-      "failed_payment": "Payment Failed",
-      "cancelled_payment": "Cancelled",
+      "payment_failed": "Payment Failed",
+      "cancelled": "Cancelled",
       "tournamentCancelled": "Tournament Cancelled",
       "withdrawn": "Withdrawn"
     },

@@ -530,8 +530,8 @@ describe("checkout — existing registrations", () => {
     expect((await res.json()).error.message).toMatch(/status 'withdrawn'/);
   });
 
-  it.each(["failed_payment", "cancelled_payment"])("starts a fresh attempt for a %s registration", async (status) => {
-    existing = [{ id: "reg-1", player_id: ME, status, fee_tier: "standard", current_payment_id: "p" }];
+  it.each(["payment_failed", "payment_expired"])("starts a fresh attempt for a registration cancelled for %s", async (reason) => {
+    existing = [{ id: "reg-1", player_id: ME, status: "cancelled", cancellation_reason: reason, fee_tier: "standard", current_payment_id: "p" }];
 
     const res = await checkout({ fee_tier: "early_bird" });
 

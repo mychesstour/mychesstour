@@ -68,9 +68,8 @@ export async function GET(_request: NextRequest): Promise<NextResponse> {
       .is("deleted_at", null),
     supabaseAdmin.from("tournaments").select("status"),
     supabaseAdmin
-      .from("registrations")
-      .select("*", { count: "exact", head: true })
-      .eq("status", "confirmed"),
+      .from("active_registrations")
+      .select("*", { count: "exact", head: true }),
     supabaseAdmin
       .from("tournament_payout_summary")
       .select("effective_platform_fee_cents"),
@@ -182,10 +181,9 @@ export async function GET(_request: NextRequest): Promise<NextResponse> {
     const [{ data: recentRegs, error: recentRegsError }, { data: orgs, error: orgsError }] =
       await Promise.all([
         supabaseAdmin
-          .from("registrations")
+          .from("active_registrations")
           .select("tournament_id")
-          .in("tournament_id", recentIds)
-          .eq("status", "confirmed"),
+          .in("tournament_id", recentIds),
         orgIds.length > 0
           ? supabaseAdmin
               .from("organizations")

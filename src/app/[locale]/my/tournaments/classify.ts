@@ -31,11 +31,7 @@ export function classifyRegistration(
   // refund ledger, not the registration, records the money going back), so
   // without this it would sit under Upcoming looking like a live entry.
   if (reg.tournament.status === "cancelled") return "cancelled";
-  if (
-    reg.status === "cancelled_payment" ||
-    reg.status === "failed_payment" ||
-    reg.status === "withdrawn"
-  ) {
+  if (reg.status === "cancelled" || reg.status === "withdrawn") {
     return "cancelled";
   }
 
