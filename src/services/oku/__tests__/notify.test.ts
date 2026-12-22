@@ -62,11 +62,11 @@ function contacts(
 }
 
 function givenProfile(overrides: Record<string, unknown> = {}) {
-  tables.players = [
+  tables.oku_verifications = [
     {
       data: {
-        oku_status: "verified",
-        oku_rejection_reason: null,
+        status: "approved",
+        review_note: null,
         ...overrides,
       },
       error: null,
@@ -99,7 +99,7 @@ describe("notifyOkuReviewed", () => {
   });
 
   it("passes the reason on a rejection", async () => {
-    givenProfile({ oku_status: "rejected", oku_rejection_reason: "Blurry scan" });
+    givenProfile({ status: "rejected", review_note: "Blurry scan" });
     await notifyOkuReviewed(USER);
     expect(mockReview).toHaveBeenCalledWith("farid@example.com", {
       recipientName: "Farid",
@@ -132,7 +132,7 @@ describe("notifyOkuReviewed", () => {
         false,
       ),
     );
-    givenProfile({ oku_status: "rejected", oku_rejection_reason: "Blurry" });
+    givenProfile({ status: "rejected", review_note: "Blurry" });
     await notifyOkuReviewed(USER);
 
     expect(mockReview).toHaveBeenCalledWith(
@@ -145,8 +145,8 @@ describe("notifyOkuReviewed", () => {
     );
   });
 
-  it.each(["pending", "none"])("sends nothing while the status is %s", async (status) => {
-    givenProfile({ oku_status: status });
+  it("sends nothing while the card is pending", async () => {
+    givenProfile({ status: "pending" });
     await notifyOkuReviewed(USER);
     expect(mockReview).not.toHaveBeenCalled();
   });
@@ -160,7 +160,7 @@ describe("notifyOkuReviewed", () => {
   });
 
   it("logs and returns when the profile can't be loaded", async () => {
-    tables.players = [{ data: null, error: { message: "boom" } }];
+    tables.oku_verifications = [{ data: null, error: { message: "boom" } }];
     await expect(notifyOkuReviewed(USER)).resolves.toBeUndefined();
     expect(mockReview).not.toHaveBeenCalled();
   });

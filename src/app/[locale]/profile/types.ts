@@ -10,7 +10,9 @@ export type ChessTitle =
   | "CM"
   | "WCM";
 export type Gender = "male" | "female";
-export type OkuStatus = "none" | "pending" | "verified" | "rejected";
+import type { OkuStatus } from "@/lib/oku/status";
+
+export type { OkuStatus };
 
 export type PlayerProfile = {
   id: string;

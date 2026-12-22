@@ -40,8 +40,7 @@ const ROW = {
     mcf_id: 7,
     title: null,
     national_rating: null,
-    oku_status: "verified",
-    oku_rejection_reason: null,
+    oku: { status: "approved", review_note: null },
   },
 };
 
@@ -99,7 +98,7 @@ describe("listDependents", () => {
     const select = String(chain.select.mock.calls[0][0]);
     expect(select).toContain("players!dependent_player_id(");
     expect(select).not.toMatch(/players\(/);
-    expect(select).toContain("oku_rejection_reason");
+    expect(select).toContain("oku:oku_verifications(status, review_note)");
   });
 });
 

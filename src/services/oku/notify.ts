@@ -10,9 +10,9 @@ import {
 export async function notifyOkuReviewed(playerId: string): Promise<void> {
   try {
     const { data, error } = await supabaseAdmin
-      .from("players")
-      .select("oku_status, oku_rejection_reason")
-      .eq("id", playerId)
+      .from("oku_verifications")
+      .select("status, review_note")
+      .eq("player_id", playerId)
       .single();
     if (error || !data) {
       console.error(
@@ -22,9 +22,9 @@ export async function notifyOkuReviewed(playerId: string): Promise<void> {
       return;
     }
     const profile = data;
-    if (profile.oku_status !== "verified" && profile.oku_status !== "rejected") {
+    if (profile.status !== "approved" && profile.status !== "rejected") {
       console.error(
-        `Player ${playerId}: OKU review email requested for status ${profile.oku_status}`,
+        `Player ${playerId}: OKU review email requested for status ${profile.status}`,
       );
       return;
     }
@@ -40,8 +40,8 @@ export async function notifyOkuReviewed(playerId: string): Promise<void> {
       (r) =>
         sendOkuReviewEmail(r.email, {
           recipientName: r.name,
-          verified: profile.oku_status === "verified",
-          rejectionReason: profile.oku_rejection_reason ?? undefined,
+          verified: profile.status === "approved",
+          rejectionReason: profile.review_note ?? undefined,
           aboutPlayer: nameForRecipient(contacts, r),
           canActInSettings: canActInSettings(contacts, r),
         }, r.locale),

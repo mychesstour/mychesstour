@@ -76,7 +76,7 @@ export function checkHardEligibility(
     return { key: "tournamentNationality", values: { country: label } };
   }
 
-  if (tier.oku && profile?.oku_status !== "verified") return { key: "oku" };
+  if (tier.oku && profile?.oku_verified !== true) return { key: "oku" };
 
   if (
     tier.titles?.length &&

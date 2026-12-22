@@ -53,6 +53,8 @@ export async function submitOkuDocument(
   if (
     typeof documentPath !== "string" ||
     !documentPath.startsWith(allowedPrefix) ||
+    documentPath.length === allowedPrefix.length ||
+    documentPath.slice(allowedPrefix.length).includes("/") ||
     documentPath.includes("..")
   ) {
     return NextResponse.json(
@@ -100,18 +102,42 @@ export async function submitOkuDocument(
     );
   }
 
-  const { error } = await supabaseAdmin
-    .from("players")
-    .update({
-      oku_status: "pending",
-      oku_document_path: documentPath,
-      oku_reviewed_by: null,
-      oku_reviewed_at: null,
-      oku_rejection_reason: null,
-    })
-    .eq("id", subjectId);
+  const { data: previous, error: previousError } = await supabaseAdmin
+    .from("oku_verifications")
+    .select("document_path")
+    .eq("player_id", subjectId)
+    .maybeSingle();
+  if (previousError) {
+    return internalErrorResponse(`${route}: error`, previousError);
+  }
+
+  const { error } = await supabaseAdmin.from("oku_verifications").upsert(
+    {
+      player_id: subjectId,
+      status: "pending",
+      document_path: documentPath,
+      submitted_by: actorId,
+      submitted_at: new Date().toISOString(),
+      reviewed_by: null,
+      reviewed_at: null,
+      review_note: null,
+    },
+    { onConflict: "player_id" },
+  );
   if (error) {
     return internalErrorResponse(`${route}: error`, error);
+  }
+
+  if (previous && previous.document_path !== documentPath) {
+    const { error: removeError } = await supabaseAdmin.storage
+      .from(OKU_BUCKET)
+      .remove([previous.document_path]);
+    if (removeError) {
+      console.error(
+        `${route}: removing the replaced OKU document failed`,
+        removeError,
+      );
+    }
   }
 
   return NextResponse.json(
@@ -135,15 +161,9 @@ export async function removeOkuDocument({
   }
 
   const { error: profileError } = await supabaseAdmin
-    .from("players")
-    .update({
-      oku_status: "none",
-      oku_document_path: null,
-      oku_reviewed_by: null,
-      oku_reviewed_at: null,
-      oku_rejection_reason: null,
-    })
-    .eq("id", subjectId);
+    .from("oku_verifications")
+    .delete()
+    .eq("player_id", subjectId);
   if (profileError) {
     return internalErrorResponse(
       `${route}: resetting OKU status failed`,

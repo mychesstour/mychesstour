@@ -12,6 +12,11 @@ import type {
 } from "@/lib/guardianship/dependent-options";
 import { errorText } from "@/i18n/api-locale";
 import { ratingColumnsOf, type RatedProfile } from "@/lib/fide/rating";
+import {
+  okuReviewNoteOf,
+  okuStatusOf,
+  type OkuVerificationRow,
+} from "@/lib/oku/status";
 
 const MAX_ACTIVE_DEPENDENTS = 10;
 
@@ -53,8 +58,12 @@ interface DependentRow {
   terms_accepted_at: string;
   created_at: string;
   dependent:
-    | (Omit<DependentProfile, "title" | "national_rating"> &
+    | (Omit<
+        DependentProfile,
+        "title" | "national_rating" | "oku_status" | "oku_rejection_reason"
+      > &
         RatedProfile & {
+          oku: OkuVerificationRow | null;
           id: string;
           first_name: string;
           last_name: string;
@@ -67,7 +76,7 @@ interface DependentRow {
 const DEPENDENT_SELECT = `id, relationship, basis, authorisation_method,
   terms_version, terms_accepted_at, created_at,
   dependent:players!dependent_player_id(id, first_name, last_name, user_id,
-    ...player_details(contact_email, date_of_birth), gender, nationality, fide_id, mcf_id:national_rating_id, oku_status, oku_rejection_reason,
+    ...player_details(contact_email, date_of_birth), gender, nationality, fide_id, mcf_id:national_rating_id, oku:oku_verifications(status, review_note),
     fide:current_fide_rating(standard, rapid, blitz), fide_player:fide_players!fide_id(name, title), mcf:current_mcf_rating(rating))`;
 
 function toDependentView(row: DependentRow): DependentView | null {
@@ -94,8 +103,8 @@ function toDependentView(row: DependentRow): DependentView | null {
     mcf_id: profile.mcf_id ?? null,
     title: ratings.title,
     national_rating: ratings.national_rating,
-    oku_status: profile.oku_status ?? "none",
-    oku_rejection_reason: profile.oku_rejection_reason ?? null,
+    oku_status: okuStatusOf(profile.oku),
+    oku_rejection_reason: okuReviewNoteOf(profile.oku),
   };
 }
 

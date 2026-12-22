@@ -4,6 +4,7 @@ import NavBar from "@/components/NavBar";
 import { createClient } from "@/services/supabase/server";
 import { getAuthClaims } from "@/services/supabase/permission";
 import { supabaseAdmin } from "@/services/supabase/admin";
+import { okuStatusOf } from "@/lib/oku/status";
 import OkuListClient from "./_components/OkuListClient";
 
 export const metadata: Metadata = {
@@ -41,24 +42,23 @@ export default async function AdminOkuPage() {
   );
   if (permissionError || !isAdmin) redirect("/");
 
-  const { data: profiles, error } = await supabaseAdmin
-    .from("players")
+  const { data: rows, error } = await supabaseAdmin
+    .from("oku_verifications")
     .select(
-      "id, first_name, last_name, ...player_details(contact_email), oku_status, oku_reviewed_at, updated_at, account:users!user_id(email)",
+      "player_id, status, submitted_at, reviewed_at, player:players!player_id(first_name, last_name, ...player_details(contact_email), account:users!user_id(email))",
     )
-    .neq("oku_status", "none")
-    .order("updated_at", { ascending: false });
+    .order("submitted_at", { ascending: false });
 
   if (error) redirect("/");
 
-  const submissions: OkuSubmission[] = (profiles ?? []).map((r) => ({
-    player_id: r.id,
-    first_name: r.first_name,
-    last_name: r.last_name,
-    email: r.account?.email ?? r.contact_email ?? "",
-    oku_status: r.oku_status as OkuReviewStatus,
-    submitted_at: r.updated_at,
-    reviewed_at: r.oku_reviewed_at,
+  const submissions: OkuSubmission[] = (rows ?? []).map((r) => ({
+    player_id: r.player_id,
+    first_name: r.player.first_name,
+    last_name: r.player.last_name,
+    email: r.player.account?.email ?? r.player.contact_email ?? "",
+    oku_status: okuStatusOf(r) as OkuReviewStatus,
+    submitted_at: r.submitted_at,
+    reviewed_at: r.reviewed_at,
   }));
 
   const counts: OkuCounts = {

@@ -136,7 +136,7 @@ describe("loadRoster", () => {
             gender: "female",
             date_of_birth: "2008-03-14",
             nationality: "MY",
-            oku_status: "verified",
+            oku_verified: true,
             fide_id: 5701234,
             mcf_id: 1234,
             fide: {
@@ -207,9 +207,9 @@ describe("loadRoster", () => {
     });
   });
 
-  it.each(["none", "pending", "rejected"])(
-    "only a verified OKU status counts, not %s",
-    async (okuStatus) => {
+  it.each([null, false])(
+    "only an approved OKU card counts, not oku_verified = %s",
+    async (okuVerified) => {
       builders.registrations.result = {
         data: [
           {
@@ -218,7 +218,7 @@ describe("loadRoster", () => {
             fee_tier: "standard",
             status: "confirmed",
             registered_at: "2026-11-01T02:00:00+00:00",
-            player: { oku_status: okuStatus },
+            player: { oku_verified: okuVerified },
           },
         ],
         error: null,
@@ -248,7 +248,7 @@ describe("loadRoster", () => {
       builders.registrations.select as ReturnType<typeof vi.fn>
     ).mock.calls.join(",");
     expect(columns).not.toMatch(
-      /oku_document|oku_rejection|oku_review|email|bank|avatar/,
+      /oku_verifications|document_path|review_note|email|bank|avatar/,
     );
   });
 

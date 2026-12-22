@@ -24,8 +24,8 @@ function computeAge(dob: string | null | undefined): number | null {
 // Fetches the public-facing profile for a given player id. Returns null when the
 // user does not exist so callers can render a 404. The email is never read;
 // date_of_birth is read only to derive age and is never returned. Gender, age,
-// and OKU status are always public — the OKU badge shows only when the player's
-// oku_status is verified.
+// and OKU status are always public — the OKU badge shows only when
+// oku_verified says the player's OKU card was approved.
 export async function getPublicProfile(
   playerId: string,
 ): Promise<PublicPlayerProfile | null> {
@@ -34,7 +34,7 @@ export async function getPublicProfile(
       supabaseAdmin
         .from("players")
         .select(
-          "id, first_name, last_name, gender, nationality, fide_id, mcf_id:national_rating_id, ...player_details(date_of_birth), oku_status, avatar_path, fide:current_fide_rating(standard, rapid, blitz), fide_player:fide_players!fide_id(name, title), mcf:current_mcf_rating(rating)",
+          "id, first_name, last_name, gender, nationality, fide_id, mcf_id:national_rating_id, ...player_details(date_of_birth), oku_verified, avatar_path, fide:current_fide_rating(standard, rapid, blitz), fide_player:fide_players!fide_id(name, title), mcf:current_mcf_rating(rating)",
         )
         .eq("id", playerId)
         .maybeSingle(),
@@ -58,7 +58,7 @@ export async function getPublicProfile(
     gender: profileData?.gender ?? null,
     nationality: profileData?.nationality ?? null,
     age: computeAge(profileData?.date_of_birth),
-    is_oku: profileData?.oku_status === "verified",
+    is_oku: profileData?.oku_verified === true,
     fide_id: profileData?.fide_id ?? null,
     fide_rating: fideRatingOf(ratings),
     title: ratings.title,

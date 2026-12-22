@@ -67,7 +67,7 @@ export async function loadRoster(
   const { data: regs, error: regErr } = await supabaseAdmin
     .from("registrations")
     .select(
-      "id, player_id, fee_tier, status, registered_at, player:players!player_id(first_name, last_name, gender, ...player_details(date_of_birth), nationality, oku_status, fide_id, mcf_id:national_rating_id, fide:current_fide_rating(standard, rapid, blitz), fide_player:fide_players!fide_id(name, title), mcf:current_mcf_rating(rating))",
+      "id, player_id, fee_tier, status, registered_at, player:players!player_id(first_name, last_name, gender, ...player_details(date_of_birth), nationality, oku_verified, fide_id, mcf_id:national_rating_id, fide:current_fide_rating(standard, rapid, blitz), fide_player:fide_players!fide_id(name, title), mcf:current_mcf_rating(rating))",
     )
     .eq("tournament_id", tournamentId)
     .in("status", [...ROSTER_STATUSES])
@@ -90,7 +90,7 @@ export async function loadRoster(
       gender: p?.gender ?? null,
       date_of_birth: p?.date_of_birth ?? null,
       nationality: p?.nationality ?? null,
-      is_oku: p?.oku_status === "verified",
+      is_oku: p?.oku_verified === true,
       fide_id: p?.fide_id ?? null,
       fide_rating: pickFideRating(fideRatingOf(ratings), formatType),
       mcf_id: p?.mcf_id ?? null,

@@ -4,6 +4,7 @@ import NavBar from "@/components/NavBar";
 import { createClient } from "@/services/supabase/server";
 import { getAuthClaims } from "@/services/supabase/permission";
 import { supabaseAdmin } from "@/services/supabase/admin";
+import { okuReviewNoteOf, okuStatusOf } from "@/lib/oku/status";
 import OkuReviewClient from "./_components/OkuReviewClient";
 
 export const metadata: Metadata = {
@@ -45,32 +46,30 @@ export default async function AdminOkuDetailPage({
   );
   if (permissionError || !isAdmin) redirect("/");
 
-  const { data: profile } = await supabaseAdmin
-    .from("players")
+  const { data: verification } = await supabaseAdmin
+    .from("oku_verifications")
     .select(
-      "id, first_name, last_name, ...player_details(contact_email), oku_status, oku_document_path, oku_rejection_reason, oku_reviewed_at, updated_at, account:users!user_id(email)",
+      "player_id, status, document_path, review_note, submitted_at, reviewed_at, player:players!player_id(first_name, last_name, ...player_details(contact_email), account:users!user_id(email))",
     )
-    .eq("id", playerId)
+    .eq("player_id", playerId)
     .maybeSingle();
 
-  if (!profile || profile.oku_status === "none") redirect("/admin/oku");
+  if (!verification) redirect("/admin/oku");
 
-  let documentUrl: string | null = null;
-  if (profile.oku_document_path) {
-    const { data: signed } = await supabaseAdmin.storage
-      .from("oku-documents")
-      .createSignedUrl(profile.oku_document_path, 300);
-    documentUrl = signed?.signedUrl ?? null;
-  }
+  const { data: signed } = await supabaseAdmin.storage
+    .from("oku-documents")
+    .createSignedUrl(verification.document_path, 300);
+  const documentUrl = signed?.signedUrl ?? null;
 
+  const { player } = verification;
   const review: OkuReview = {
-    player_id: profile.id,
-    name: `${profile.first_name} ${profile.last_name}`.trim(),
-    email: profile.account?.email ?? profile.contact_email ?? "",
-    oku_status: profile.oku_status as OkuReviewStatus,
-    oku_rejection_reason: profile.oku_rejection_reason,
-    submitted_at: profile.updated_at,
-    reviewed_at: profile.oku_reviewed_at,
+    player_id: verification.player_id,
+    name: `${player.first_name} ${player.last_name}`.trim(),
+    email: player.account?.email ?? player.contact_email ?? "",
+    oku_status: okuStatusOf(verification) as OkuReviewStatus,
+    oku_rejection_reason: okuReviewNoteOf(verification),
+    submitted_at: verification.submitted_at,
+    reviewed_at: verification.reviewed_at,
     document_url: documentUrl,
   };
 
