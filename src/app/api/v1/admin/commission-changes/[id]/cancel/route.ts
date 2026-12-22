@@ -25,7 +25,10 @@ async function handlePost(
     return fail(400, "VALIDATION_ERROR", "Invalid commission change ID");
   }
 
-  const admin = await requirePlatformAdmin(CONTEXT);
+  const admin = await requirePlatformAdmin(
+    CONTEXT,
+    "platform.commission.cancel",
+  );
   if (admin.response) return admin.response;
 
   const result = await cancelCommissionChange({

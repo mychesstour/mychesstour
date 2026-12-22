@@ -6,7 +6,7 @@ import {
   authorizePlatformAdmin,
   errorResponse,
   UUID_RE,
-} from "@/app/api/v1/admin/prize-awards/authorize";
+} from "@/app/api/v1/admin/_lib/authorize";
 import { withAuditContext } from "@/services/supabase/audit-context";
 
 export const runtime = "nodejs";
@@ -19,7 +19,10 @@ async function handlePost(
   if (!UUID_RE.test(id))
     return errorResponse("VALIDATION_ERROR", "Invalid bank account ID", 400);
 
-  const auth = await authorizePlatformAdmin("Admin bank account register");
+  const auth = await authorizePlatformAdmin(
+    "Admin bank account register",
+    "platform.bank_account.register",
+  );
   if (!auth.ok) return auth.response;
 
   const { data: row, error } = await supabaseAdmin

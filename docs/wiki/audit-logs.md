@@ -15,7 +15,6 @@ never enough to rebuild the value (#516, #518, #503).
 | Table                        | Columns                             | Kept                                               |
 | ---------------------------- | ----------------------------------- | -------------------------------------------------- |
 | `organization_bank_accounts` | `account_number`                    | Last 4 characters (`redact_jsonb_columns`)         |
-| `player_bank_accounts`       | `account_number`                    | Last 4 characters                                  |
 | `organization_invitations`   | `token_hash`                        | Last 4 characters (#470)                           |
 | `player_profiles`            | `oku_document_path`                 | The file extension only (`redact_jsonb_filenames`) |
 | `organization_documents`     | `storage_path`, `original_filename` | The file extension only                            |
@@ -46,12 +45,12 @@ describes it, and the Privacy Policy (the current version's
 `PrivacyMs.tsx`, shown on `/privacy` and in the signup modal) publishes it. A
 change touches all of them, plus a new migration.
 
-| Audited table                                                                                                                                                                                                                                                                | Kept                                               |
-| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------- |
-| `payments`, `refunds`, `payouts`, `prize_awards`, `prize_fundings`, `organization_bank_accounts`, `player_bank_accounts`, `organization_registered_names`, `organization_document_holds`, `tournament_reschedule_choices`, `tournaments`, `tournament_cancellation_requests` | Never pruned (7 years)                             |
-| `registrations` that were ever paid, confirmed or forfeited                                                                                                                                                                                                                  | Never pruned (7 years)                             |
-| `registrations` never paid (abandoned, failed or expired checkouts)                                                                                                                                                                                                          | 30 days after the tournament's registration closes |
-| `users`, `player_profiles`, `organizations`, `organization_memberships`, `organization_documents`, `organization_invitations`, `user_global_roles`                                                                                                                           | 1 year                                             |
+| Audited table                                                                                                                                                                                                      | Kept                                               |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------- |
+| `payments`, `refunds`, `payouts`, `organization_bank_accounts`, `organization_registered_names`, `organization_document_holds`, `tournament_reschedule_choices`, `tournaments`, `tournament_cancellation_requests` | Never pruned (7 years)                             |
+| `registrations` that were ever paid, confirmed or forfeited                                                                                                                                                        | Never pruned (7 years)                             |
+| `registrations` never paid (abandoned, failed or expired checkouts)                                                                                                                                                | 30 days after the tournament's registration closes |
+| `users`, `player_profiles`, `organizations`, `organization_memberships`, `organization_documents`, `organization_invitations`, `user_global_roles`                                                                 | 1 year                                             |
 
 - **Never pruned** covers the financial records and the evidence for them: the
   bank account a payout went to, the entry fee and prizes a player paid for,
@@ -67,7 +66,7 @@ change touches all of them, plus a new migration.
   is kept until someone adds it to the policy. Audited today but not in the
   policy, so kept indefinitely: `checkout_attempts`, `guardianships`,
   `helper_invitations`, `commission_rates`, `tournament_winners`,
-  `prize_returns`, `tournament_reschedule_requests` and
+  `tournament_reschedule_requests` and
   `tournament_schedule_items`.
 - A registration's rows qualify for the 30-day rule only while the registration
   exists, isn't `confirmed` or `forfeited`, and has no `paid` payment, and only

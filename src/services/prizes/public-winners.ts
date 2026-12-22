@@ -20,33 +20,16 @@ export async function loadPublicWinners(
   const options = declaredPrizeOptions(prizes);
   if (options.length === 0) return [];
 
-  const [results, awards] = await Promise.all([
-    supabaseAdmin
-      .from("tournament_winners")
-      .select(
-        "category, place, player_id, entered_at, winner:player_profiles!player_id(first_name, last_name)",
-      )
-      .eq("tournament_id", tournamentId),
-    supabaseAdmin
-      .from("prize_awards")
-      .select(
-        "category, place, player_id, entered_at:created_at, winner:player_profiles!player_id(first_name, last_name)",
-      )
-      .eq("tournament_id", tournamentId)
-      .eq("approval", "approved")
-      .or("status.neq.failed,forfeited_at.not.is.null"),
-  ]);
+  const results = await supabaseAdmin
+    .from("tournament_winners")
+    .select(
+      "category, place, player_id, entered_at, winner:player_profiles!player_id(first_name, last_name)",
+    )
+    .eq("tournament_id", tournamentId);
   if (results.error) {
     console.error(
       `Tournament ${tournamentId}: failed to load its winners`,
       results.error.message,
-    );
-    return [];
-  }
-  if (awards.error) {
-    console.error(
-      `Tournament ${tournamentId}: failed to load its approved prize awards`,
-      awards.error.message,
     );
     return [];
   }
@@ -57,7 +40,7 @@ export async function loadPublicWinners(
     player_id: string | null;
     entered_at: string;
     winner: Name;
-  }[] = [...(results.data ?? []), ...(awards.data ?? [])].sort((a, b) =>
+  }[] = [...(results.data ?? [])].sort((a, b) =>
     a.entered_at.localeCompare(b.entered_at),
   );
 

@@ -52,6 +52,7 @@ async function handlePost(
   const auth = await authorizeTournamentManager(
     orgId,
     id,
+    "tournament.reschedule",
     "reschedule tournaments",
   );
   if (!auth.ok) return auth.response;

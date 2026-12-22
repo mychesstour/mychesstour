@@ -2,10 +2,10 @@
 
 Two routes receive CHIP webhooks, one per CHIP product. For the calls we make to CHIP, and how each is kept from happening twice, see [chip-api.md](./chip-api.md).
 
-| Route                             | Product                     | Carries                                                                                               | Key                                                                   | Bad signature       |
-| --------------------------------- | --------------------------- | ----------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- | ------------------- |
-| `POST /api/v1/webhooks/chip`      | CHIP **Collect** (money in) | Registration payments, sponsor prize-pool payments, refunds                                           | `CHIP_WEBHOOK_PUBLIC_KEY`, RSA over SHA-256                           | 401                 |
-| `POST /api/v1/webhooks/chip/send` | CHIP **Send** (money out)   | Bank account verification, budget allocations, send instructions (organizer payouts and prize awards) | `CHIP_SEND_WEBHOOK_PUBLIC_KEY`, RSA over SHA-512, one key per webhook | 200 (acked, logged) |
+| Route                             | Product                     | Carries                                                                              | Key                                                                   | Bad signature       |
+| --------------------------------- | --------------------------- | ------------------------------------------------------------------------------------ | --------------------------------------------------------------------- | ------------------- |
+| `POST /api/v1/webhooks/chip`      | CHIP **Collect** (money in) | Registration payments and refunds                                                    | `CHIP_WEBHOOK_PUBLIC_KEY`, RSA over SHA-256                           | 401                 |
+| `POST /api/v1/webhooks/chip/send` | CHIP **Send** (money out)   | Bank account verification, budget allocations, send instructions (organizer payouts) | `CHIP_SEND_WEBHOOK_PUBLIC_KEY`, RSA over SHA-512, one key per webhook | 200 (acked, logged) |
 
 Most of this page covers the Collect webhook. The Send webhook has its own section at the end: [CHIP Send webhook](#chip-send-webhook).
 
@@ -27,7 +27,7 @@ Delivery is at least once, so every settlement path is idempotent. Delivery is a
 
 ## Event types
 
-The registration settlement path consumes `purchase.paid` / `purchase.captured` / `purchase.payment_failure` (see [payment-flow.md](./payment-flow.md)); the refund path consumes `payment.refunded` / `purchase.refund_failure` / `purchase.pending_refund` (see [refund-flow.md](./refund-flow.md)). A purchase that is a sponsor's prize-pool contribution (a `prize_fundings` row, matched by purchase id then reference) is routed out ahead of registration settlement and settled by `settle_prize_funding` (see [prize-flow.md](./prize-flow.md)).
+The registration settlement path consumes `purchase.paid` / `purchase.captured` / `purchase.payment_failure` (see [payment-flow.md](./payment-flow.md)); the refund path consumes `payment.refunded` / `purchase.refund_failure` / `purchase.pending_refund` (see [refund-flow.md](./refund-flow.md)).
 
 Available event types and when they are emitted:
 
@@ -123,8 +123,8 @@ Each instruction delivery is logged with its state, CHIP id, reference, outcome 
 
 ### Matching a delivery to our rows
 
-- **Bank accounts:** first by `reference` (our row id) in `organization_bank_accounts` and then `player_bank_accounts`, and only after that by CHIP's `id` in each table. Both tables are searched by reference before either is searched by id, because an organization and a player can register the same real account, and CHIP may give both registrations the same id. For the same reason, a match by CHIP id takes the newest row.
-- **Send instructions:** `payouts` by `reference` (the payout id), then by `chip_send_instruction_id`. If neither matches, `prize_awards` is searched the same way (#523).
+- **Bank accounts:** by `reference` (our row id) in `organization_bank_accounts`, then by CHIP's `id`. CHIP may give two registrations of the same real account the same id, so a match by CHIP id takes the newest row.
+- **Send instructions:** `payouts` by `reference` (the payout id), then by `chip_send_instruction_id`.
 - A verdict on a player's account runs `onPlayerBankVerdict` after the response, so CHIP never waits on our own send.
 - A delivery that matches nothing is acknowledged and logged.
 

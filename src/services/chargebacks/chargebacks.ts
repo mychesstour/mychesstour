@@ -6,7 +6,7 @@ import { afterResponse } from "@/lib/http/after-response";
 import { formatRinggit } from "@/services/payouts/format";
 import type { Database } from "@/services/supabase/database.types";
 
-type ChargebackKind = "registration" | "prize_funding";
+type ChargebackKind = "registration";
 
 type RecordChargebackResult =
   | {
@@ -65,13 +65,10 @@ export async function recordChargeback(
   const result = data as unknown as RecordChargebackResult;
 
   if (result.recorded) {
-    const what =
-      result.kind === "prize_funding"
-        ? "a sponsor's prize funding"
-        : `${result.registration_ids.length} registration(s), ${formatRinggit(result.organizer_loss_cents)} off the organizer's revenue`;
+    const what = `${result.registration_ids.length} registration(s), ${formatRinggit(result.organizer_loss_cents)} off the organizer's revenue`;
     const shortfall =
       result.shortfall_cents > 0
-        ? ` ${formatRinggit(result.shortfall_cents)} has already been paid out beyond what is left${result.kind === "registration" ? ": the organizer owes it back" : ""}.`
+        ? ` ${formatRinggit(result.shortfall_cents)} has already been paid out beyond what is left: the organizer owes it back.`
         : "";
     afterResponse(() =>
       notifyAdminsOfChargeback(
@@ -143,7 +140,9 @@ async function notifyAdminsOfChargeback(
       );
       return;
     }
-    const recipients = await loadPlatformAdminRecipients();
+    const recipients = await loadPlatformAdminRecipients(
+      "platform.chargeback.read",
+    );
     if (recipients.size === 0) {
       console.error(
         `Tournament ${tournamentId}: no platform admins to alert (${alert})`,

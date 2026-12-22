@@ -63,13 +63,7 @@ interface TournamentManageData {
     id: string;
     name: string;
     description: string | null;
-    status:
-      | "draft"
-      | "pending_funding"
-      | "published"
-      | "ongoing"
-      | "completed"
-      | "cancelled";
+    status: "draft" | "published" | "ongoing" | "completed" | "cancelled";
     start_date: string | null;
     end_date: string | null;
     registration_deadline: string | null;
@@ -120,7 +114,6 @@ interface TournamentManageData {
    */
   refunds: ManageRefund[] | null;
   chargebacks: ManageChargeback[] | null;
-  canEnterPrizeAwards: boolean;
 }
 
 export type TournamentManageResult =
@@ -154,7 +147,6 @@ function internalError(
 // typed result instead of an HTTP response so the page can consume it directly.
 async function checkManageAccess(
   orgId: string,
-  userId: string,
 ): Promise<TournamentManageFailure | null> {
   const { data: org, error: orgError } = await supabaseAdmin
     .from("organizations")
@@ -184,29 +176,12 @@ async function checkManageAccess(
     };
   }
 
-  const { data: membership, error: memberError } = await supabaseAdmin
-    .from("organization_memberships")
-    .select("roles!inner(name)")
-    .eq("organization_id", orgId)
-    .eq("user_id", userId)
-    .single();
-
-  if (memberError || !membership) {
+  if (!(await hasOrgPermission(orgId, "tournament.read"))) {
     return {
       ok: false,
       status: 403,
       code: "FORBIDDEN",
       message: "Access denied",
-    };
-  }
-
-  const roleName = membership.roles?.name;
-  if (roleName !== "owner" && roleName !== "admin") {
-    return {
-      ok: false,
-      status: 403,
-      code: "FORBIDDEN",
-      message: "Admin or owner role required to update tournaments",
     };
   }
 
@@ -236,7 +211,6 @@ async function loadTournamentManageData(
   id: string,
   orgId: string | null,
   canViewRefunds: boolean,
-  canEnterPrizeAwards: boolean,
 ): Promise<TournamentManageResult> {
   let query = supabaseAdmin
     .from("tournaments")
@@ -363,7 +337,8 @@ async function loadTournamentManageData(
         id: tournament.id,
         name: tournament.name,
         description: tournament.description ?? null,
-        status: tournament.status,
+        status:
+          tournament.status as TournamentManageData["tournament"]["status"],
         start_date: tournament.start_date,
         end_date: tournament.end_date,
         registration_deadline: tournament.registration_deadline,
@@ -413,7 +388,6 @@ async function loadTournamentManageData(
       reschedule: rescheduleResult.data,
       refunds,
       chargebacks,
-      canEnterPrizeAwards,
     },
   };
 }
@@ -438,29 +412,21 @@ export const getTournamentManageData = cache(
     const claims = await getAuthClaims();
     if (!claims) return UNAUTHENTICATED;
 
-    const accessError = await checkManageAccess(orgId, claims.id);
+    const accessError = await checkManageAccess(orgId);
     if (accessError) return accessError;
 
     // The "Org refund managers can view tournament refunds" RLS policy's gate.
     // Owners and admins hold it today, but the role mapping is data.
-    const [canViewRefunds, canEnterPrizeAwards] = await Promise.all([
-      hasOrgPermission(orgId, "refund.manage"),
-      hasOrgPermission(orgId, "payout.request"),
-    ]);
+    const canViewRefunds = await hasOrgPermission(orgId, "refund.read");
 
-    return loadTournamentManageData(
-      id,
-      orgId,
-      canViewRefunds,
-      canEnterPrizeAwards,
-    );
+    return loadTournamentManageData(id, orgId, canViewRefunds);
   },
 );
 
 // The platform admin's view of the same data: any tournament, in any status
-// (draft, pending_funding, published, cancelled), regardless of which
+// (draft, published, cancelled), regardless of which
 // organization runs it.
-// Gated on the global `platform.manage` permission.
+// Gated on the global `platform.tournament.read` permission.
 export const getAdminTournamentManageData = cache(
   async (id: string): Promise<TournamentManageResult> => {
     if (!UUID_RE.test(id)) return INVALID_TOURNAMENT_ID;
@@ -468,7 +434,7 @@ export const getAdminTournamentManageData = cache(
     const claims = await getAuthClaims();
     if (!claims) return UNAUTHENTICATED;
 
-    if (!(await hasGlobalPermission("platform.manage"))) {
+    if (!(await hasGlobalPermission("platform.tournament.read"))) {
       return {
         ok: false,
         status: 403,
@@ -477,6 +443,7 @@ export const getAdminTournamentManageData = cache(
       };
     }
 
-    return loadTournamentManageData(id, null, true, false);
+    const canViewRefunds = await hasGlobalPermission("platform.refund.read");
+    return loadTournamentManageData(id, null, canViewRefunds);
   },
 );

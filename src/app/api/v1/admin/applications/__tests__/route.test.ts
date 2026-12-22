@@ -176,7 +176,7 @@ describe("GET /api/v1/admin/applications", () => {
   // -------------------------------------------------------------------------
 
   describe("authorization", () => {
-    it("returns 403 when user does not have platform.manage permission", async () => {
+    it("returns 403 when user does not have platform.org_application.read permission", async () => {
       setAdminPermission(false);
       const res = await GET(makeRequest());
       expect(res.status).toBe(403);
@@ -185,10 +185,10 @@ describe("GET /api/v1/admin/applications", () => {
       expect(json.error.message).toMatch(/admin access required/i);
     });
 
-    it("checks the platform.manage permission with the correct user id", async () => {
+    it("checks the platform.org_application.read permission with the correct user id", async () => {
       await GET(makeRequest());
       expect(mockRpc).toHaveBeenCalledWith("has_global_permission", {
-        p_permission: "platform.manage",
+        p_permission: "platform.org_application.read",
       });
     });
 

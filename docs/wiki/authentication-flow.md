@@ -222,7 +222,7 @@ They check the **signed-in user** (the RPCs take no user id and check
 ```ts
 const claims = await getAuthClaims();
 if (!claims) return unauthorized();
-const isAdmin = await hasGlobalPermission("platform.manage");
+const canReadPayouts = await hasGlobalPermission("platform.payout.read");
 ```
 
 RLS-scoped reads (where the policy keys off the signed-in user) use the **server**
@@ -308,7 +308,7 @@ const userId = claims.id;
 ```ts
 import { createClient } from "@/services/supabase/server";
 const supabase = await createClient();
-await supabase.rpc("has_global_permission", { p_permission: "platform.manage" });
+await supabase.rpc("has_global_permission", { p_permission: "platform.payout.read" });
 ```
 
 **Do / Don't**

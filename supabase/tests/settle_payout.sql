@@ -646,7 +646,7 @@ BEGIN
   EXCEPTION WHEN raise_exception THEN
     IF SQLERRM NOT LIKE 'EARLY_PAYOUT_INVALID: a reason is required%' THEN RAISE; END IF;
   END;
-  -- payout.request is owner-only; an org admin holds payout.view.
+  -- payout.request is owner-only; an org admin holds payout.read.
   BEGIN
     PERFORM request_early_payout(v_t, v_admin, 2000, 'Venue deposit');
     RAISE EXCEPTION 'E6 FAIL: an org admin requested an early payout';

@@ -7,7 +7,7 @@
 --       not as a P0001 re-raised by the trigger
 --   F2  audit rows of the tournament-scoped tables carry the organization
 --   F3  token_hash is masked in helper_invitations and account_claims snapshots
---   F4  every admin function refuses an actor without platform.manage (42501),
+--   F4  every admin function refuses an actor without its platform.* key (42501),
 --       and the payout sweep (no actor) still queues
 --   F5  an organization function refuses a member without the permission
 --   F6  every review function refuses a NULL or unknown action (22023), and a
@@ -112,73 +112,60 @@ BEGIN
   -- ===== F4 ===============================================================
   PERFORM pg_temp.expect('F4 org application',
     pg_temp.error_of(format('SELECT review_organization_application(%L, %L, ''approve'', NULL)', v_org, v_user)),
-    '42501 FORBIDDEN: platform.manage');
+    '42501 FORBIDDEN: platform.org_application.review');
   PERFORM pg_temp.expect('F4 cancellation',
     pg_temp.error_of(format('SELECT review_tournament_cancellation(%L, %L, ''approve'', NULL)', v_req, v_owner)),
-    '42501 FORBIDDEN: platform.manage');
+    '42501 FORBIDDEN: platform.tournament_cancellation.review');
   PERFORM pg_temp.expect('F4 reschedule',
     pg_temp.error_of(format('SELECT review_tournament_reschedule(%L, %L, ''approve'', NULL)', gen_random_uuid(), v_user)),
-    '42501 FORBIDDEN: platform.manage');
+    '42501 FORBIDDEN: platform.tournament_reschedule.review');
   PERFORM pg_temp.expect('F4 bank name',
     pg_temp.error_of(format('SELECT review_bank_account_name(%L, %L, ''confirm'', ''ok'')', gen_random_uuid(), v_user)),
-    '42501 FORBIDDEN: platform.manage');
+    '42501 FORBIDDEN: platform.bank_account.review');
   PERFORM pg_temp.expect('F4 payout request',
     pg_temp.error_of(format('SELECT review_payout_request(%L, %L, ''approve'', NULL)', gen_random_uuid(), v_user)),
-    '42501 FORBIDDEN: platform.manage');
-  PERFORM pg_temp.expect('F4 prize award',
-    pg_temp.error_of(format('SELECT review_prize_award(%L, %L, ''approve'', NULL)', gen_random_uuid(), v_user)),
-    '42501 FORBIDDEN: platform.manage');
+    '42501 FORBIDDEN: platform.payout.review');
   PERFORM pg_temp.expect('F4 chargeback',
     pg_temp.error_of(format('SELECT close_chargeback(%L, %L)', gen_random_uuid(), v_user)),
-    '42501 FORBIDDEN: platform.manage');
-  PERFORM pg_temp.expect('F4 prize return',
-    pg_temp.error_of(format('SELECT record_manual_prize_return(%L, %L, ''TRF'', interval ''0 seconds'')', gen_random_uuid(), v_user)),
-    '42501 FORBIDDEN: platform.manage');
+    '42501 FORBIDDEN: platform.chargeback.close');
   PERFORM pg_temp.expect('F4 queue payout',
     pg_temp.error_of(format('SELECT queue_payout(%L, NULL, %L)', v_t, v_owner)),
-    '42501 FORBIDDEN: platform.manage');
+    '42501 FORBIDDEN: platform.payout.queue');
   PERFORM pg_temp.expect('F4 commission',
     pg_temp.error_of(format('SELECT schedule_commission_change(0.05, now() + interval ''60 days'', %L)', v_user)),
-    '42501 COMMISSION_FORBIDDEN: platform.manage');
+    '42501 COMMISSION_FORBIDDEN: platform.commission.schedule');
   PERFORM pg_temp.expect('F4 adjustment',
     pg_temp.error_of(format('SELECT record_payout_adjustment(%L, 100, ''TRF'', %L)', v_t, v_user)),
-    '42501 ADJUSTMENT_FORBIDDEN: platform.manage');
+    '42501 ADJUSTMENT_FORBIDDEN: platform.payout.adjust');
   PERFORM pg_temp.expect('F4 no actor',
     pg_temp.error_of(format('SELECT review_organization_application(%L, NULL, ''approve'', NULL)', v_org)),
-    '42501 FORBIDDEN: platform.manage');
+    '42501 FORBIDDEN: platform.org_application.review');
   -- The sweep's call (no actor) gets past the actor check to the tournament's
   -- own refusal: a draft has nothing to pay out.
   IF pg_temp.error_of(format('SELECT queue_payout(%L, NULL, NULL)', v_t)) LIKE '42501%' THEN
     RAISE EXCEPTION 'F4 FAIL: the sweep''s queue_payout (no actor) was refused as forbidden';
   END IF;
-  RAISE NOTICE 'F4 PASS — admin functions check platform.manage themselves';
+  RAISE NOTICE 'F4 PASS — admin functions check their platform.* key themselves';
 
   -- ===== F5 ===============================================================
   PERFORM pg_temp.expect('F5 bank account',
     pg_temp.error_of(format(
       'SELECT set_organization_bank_account(%L, ''MBBEMYKL'', ''Maybank'', ''FR'', ''1234567890'', %L)', v_org, v_outsider)),
-    '42501 FORBIDDEN: bank_account.manage');
+    '42501 FORBIDDEN: bank_account.replace');
   PERFORM pg_temp.expect('F5 winner',
     pg_temp.error_of(format(
       'SELECT record_tournament_winner(%L, ''Open'', ''1st'', test.pid(%L), %L)', v_t, v_user, v_outsider)),
-    '42501 FORBIDDEN: tournament.edit');
+    '42501 FORBIDDEN: winner.update');
   PERFORM pg_temp.expect('F5 remove winner',
     pg_temp.error_of(format('SELECT remove_tournament_winner(%L, %L, %L)', v_t, gen_random_uuid(), v_outsider)),
-    '42501 FORBIDDEN: tournament.edit');
-  PERFORM pg_temp.expect('F5 prize award',
-    pg_temp.error_of(format(
-      'SELECT enter_prize_award(%L, test.pid(%L), ''Open'', ''1st'', 1000, %L)', v_t, v_user, v_outsider)),
-    '42501 FORBIDDEN: payout.request');
-  PERFORM pg_temp.expect('F5 withdraw award',
-    pg_temp.error_of(format('SELECT withdraw_prize_award(%L, %L, %L)', v_t, gen_random_uuid(), v_outsider)),
-    '42501 FORBIDDEN: payout.request');
+    '42501 FORBIDDEN: winner.update');
   PERFORM pg_temp.expect('F5 early payout',
     pg_temp.error_of(format('SELECT request_early_payout(%L, %L, 1000, ''Venue'')', v_t, v_outsider)),
     '42501 PAYOUT_FORBIDDEN: payout.request');
   PERFORM pg_temp.expect('F5 invitation',
     pg_temp.error_of(format(
       'SELECT create_organization_invitation(%L, ''fr-new@test.local'', ''admin'', %L, %L)', v_org, v_outsider, repeat('f', 64))),
-    '42501 INVITATION_FORBIDDEN: org.invite');
+    '42501 INVITATION_FORBIDDEN: staff.invite');
   RAISE NOTICE 'F5 PASS — organization functions check the caller''s permission themselves';
 
   -- ===== F6 ===============================================================

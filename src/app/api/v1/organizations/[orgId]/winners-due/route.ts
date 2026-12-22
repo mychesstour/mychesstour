@@ -10,7 +10,7 @@ async function handleGet(
 ): Promise<NextResponse> {
   const { orgId } = await params;
 
-  const auth = await authorizeOrgPermission(orgId, "tournament.edit");
+  const auth = await authorizeOrgPermission(orgId, "winner.update");
   if (!auth.ok) return auth.response;
 
   const { data, error } = await supabaseAdmin.rpc(

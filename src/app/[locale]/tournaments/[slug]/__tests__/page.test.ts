@@ -1093,7 +1093,6 @@ describe("winners", () => {
       { name: "Open", entries: [{ place: "1st", amount_cents: 0 }] },
     ],
     special: null,
-    distribution: "organizer",
   };
 
   function winnersProp(element: unknown) {
@@ -1128,7 +1127,6 @@ describe("winners", () => {
     expect(mockLoadWinners).toHaveBeenCalledWith("t1", {
       categories: PRIZES.categories,
       special: undefined,
-      distribution: "organizer",
     });
     expect(winnersProp(result)).toEqual(winners);
   });

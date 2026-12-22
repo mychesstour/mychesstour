@@ -9,7 +9,7 @@ import { NextRequest } from "next/server";
 import crypto from "node:crypto";
 import { revalidateTag } from "next/cache";
 
-const { mockFrom, mockRpc, setFundingResult } = vi.hoisted(() => {
+const { mockFrom, mockRpc } = vi.hoisted(() => {
   function makeBuilder(getResult: () => unknown) {
     const b: Record<string, unknown> = {};
     for (const m of ["select", "eq", "neq", "in", "maybeSingle"]) {
@@ -22,16 +22,7 @@ const { mockFrom, mockRpc, setFundingResult } = vi.hoisted(() => {
     return b;
   }
 
-  let fundingResults: Array<unknown> = [];
-  let fidx = 0;
-  const setFundingResult = (...results: Array<unknown>) => {
-    fundingResults = results;
-    fidx = 0;
-  };
-
   const mockFrom = vi.fn((table: string) => {
-    if (table === "prize_fundings")
-      return makeBuilder(() => fundingResults[fidx++] ?? { data: null, error: null });
     if (table === "tournaments")
       return makeBuilder(() => ({ data: { slug: "kl-open" }, error: null }));
     return makeBuilder(() => ({ data: null, error: null }));
@@ -40,7 +31,7 @@ const { mockFrom, mockRpc, setFundingResult } = vi.hoisted(() => {
   const mockRpc = vi.fn<() => Promise<{ data: unknown; error: unknown }>>(() =>
     Promise.resolve({ data: null, error: null }),
   );
-  return { mockFrom, mockRpc, setFundingResult };
+  return { mockFrom, mockRpc };
 });
 
 vi.mock("@/services/supabase/admin", () => ({
@@ -85,20 +76,6 @@ vi.mock("@/services/refunds/notify", () => ({
 }));
 
 vi.mock("next/cache", () => ({ revalidateTag: vi.fn() }));
-
-const { mockOnTournamentListed } = vi.hoisted(() => ({ mockOnTournamentListed: vi.fn() }));
-vi.mock("@/services/prizes/funding-requests", () => ({
-  onTournamentListed: mockOnTournamentListed,
-}));
-
-const { mockFindPrizeReturn, mockSettlePrizeReturn } = vi.hoisted(() => ({
-  mockFindPrizeReturn: vi.fn(),
-  mockSettlePrizeReturn: vi.fn(),
-}));
-vi.mock("@/services/prizes/returns", () => ({
-  findPrizeReturnForPurchase: mockFindPrizeReturn,
-  settlePrizeReturn: mockSettlePrizeReturn,
-}));
 
 import { POST } from "../route";
 
@@ -153,12 +130,9 @@ function settled(overrides: Record<string, unknown> = {}) {
 
 beforeEach(() => {
   vi.stubEnv("CHIP_WEBHOOK_PUBLIC_KEY", publicKey);
-  setFundingResult({ data: null, error: null });
   mockFindAttempt.mockResolvedValue({ attempt: ATTEMPT });
   mockSettleAttempt.mockResolvedValue(settled());
   mockFindRefund.mockResolvedValue({ refundId: "rf-1" });
-  mockFindPrizeReturn.mockResolvedValue({ isPrizeFunding: false, returnId: null });
-  mockSettlePrizeReturn.mockResolvedValue({ result: { newly_settled: true } });
   vi.spyOn(console, "warn").mockImplementation(() => {});
   vi.spyOn(console, "error").mockImplementation(() => {});
 });
@@ -512,224 +486,6 @@ describe("refund outcome email", () => {
 
     await runAfterCallbacks();
     expect(mockNotifyRefund).not.toHaveBeenCalled();
-  });
-});
-
-describe("POST /api/v1/webhooks/chip — prize funding", () => {
-  const FUNDING_ID = "44444444-4444-4444-8444-444444444444";
-
-  it("settles a paid prize-funding purchase as a funding, never as a registration", async () => {
-    setFundingResult({ data: { id: FUNDING_ID }, error: null });
-    mockRpc.mockResolvedValueOnce({
-      data: { tournament_id: "t-1", newly_paid: true, amount_mismatch: false, already_processed: false },
-      error: null,
-    });
-
-    const res = await POST(
-      makeRequest({
-        id: "chip-fund-1",
-        reference: FUNDING_ID,
-        status: "paid",
-        event_type: "purchase.paid",
-        purchase: { total: 50000 },
-        transaction_data: { payment_method: "fpx_b2c" },
-      }),
-    );
-
-    expect(res.status).toBe(200);
-    expect(mockRpc).toHaveBeenCalledTimes(1);
-    expect(mockRpc).toHaveBeenCalledWith("settle_prize_funding", {
-      p_funding_id: FUNDING_ID,
-      p_paid: true,
-      p_amount_cents: 50000,
-      p_payment_method: "fpx_b2c",
-    });
-    expect(mockFindAttempt).not.toHaveBeenCalled();
-    expect(mockSettleAttempt).not.toHaveBeenCalled();
-    expect(mockNotifyConfirmed).not.toHaveBeenCalled();
-  });
-
-  it("lists the tournament when this payment completes its pool", async () => {
-    setFundingResult({ data: { id: FUNDING_ID }, error: null });
-    mockRpc.mockResolvedValueOnce({
-      data: { tournament_id: "t-1", newly_paid: true, amount_mismatch: false, already_processed: false, went_live: true },
-      error: null,
-    });
-
-    const res = await POST(
-      makeRequest({ id: "chip-fund-9", reference: FUNDING_ID, status: "paid", purchase: { total: 50000 } }),
-    );
-
-    expect(res.status).toBe(200);
-    expect(mockOnTournamentListed).toHaveBeenCalledWith("t-1");
-  });
-
-  it("leaves the tournament alone when the pool is still short", async () => {
-    setFundingResult({ data: { id: FUNDING_ID }, error: null });
-    mockRpc.mockResolvedValueOnce({
-      data: { tournament_id: "t-1", newly_paid: true, amount_mismatch: false, already_processed: false, went_live: false },
-      error: null,
-    });
-
-    await POST(makeRequest({ id: "chip-fund-10", reference: FUNDING_ID, status: "paid" }));
-
-    expect(mockOnTournamentListed).not.toHaveBeenCalled();
-  });
-
-  it("finds the funding by reference when the purchase id wasn't recorded", async () => {
-    setFundingResult({ data: null, error: null }, { data: { id: FUNDING_ID }, error: null });
-    mockRpc.mockResolvedValueOnce({
-      data: { tournament_id: "t-1", newly_paid: true, amount_mismatch: false, already_processed: false },
-      error: null,
-    });
-
-    await POST(makeRequest({ id: "chip-fund-2", reference: FUNDING_ID, status: "paid" }));
-
-    expect(mockRpc).toHaveBeenCalledWith(
-      "settle_prize_funding",
-      expect.objectContaining({ p_funding_id: FUNDING_ID, p_paid: true }),
-    );
-  });
-
-  it("records a failed funder payment", async () => {
-    setFundingResult({ data: { id: FUNDING_ID }, error: null });
-    mockRpc.mockResolvedValueOnce({
-      data: { tournament_id: "t-1", newly_paid: false, amount_mismatch: false, already_processed: false },
-      error: null,
-    });
-
-    const res = await POST(
-      makeRequest({ id: "chip-fund-3", reference: FUNDING_ID, status: "error", event_type: "purchase.payment_failure" }),
-    );
-
-    expect(res.status).toBe(200);
-    expect(mockRpc).toHaveBeenCalledWith(
-      "settle_prize_funding",
-      expect.objectContaining({ p_funding_id: FUNDING_ID, p_paid: false }),
-    );
-  });
-
-  it("acks an amount mismatch, leaving it for a person", async () => {
-    setFundingResult({ data: { id: FUNDING_ID }, error: null });
-    mockRpc.mockResolvedValueOnce({
-      data: { tournament_id: "t-1", newly_paid: false, amount_mismatch: true, already_processed: false },
-      error: null,
-    });
-
-    const res = await POST(makeRequest({ id: "chip-fund-4", status: "paid", purchase: { total: 1 } }));
-
-    expect(res.status).toBe(200);
-    expect(console.error).toHaveBeenCalled();
-  });
-
-  it("returns 500 when settle_prize_funding fails, so CHIP redelivers", async () => {
-    setFundingResult({ data: { id: FUNDING_ID }, error: null });
-    mockRpc.mockResolvedValueOnce({ data: null, error: { message: "db down" } });
-
-    const res = await POST(makeRequest({ id: "chip-fund-5", status: "paid" }));
-
-    expect(res.status).toBe(500);
-  });
-
-  it("returns 500 when the funding lookup fails", async () => {
-    setFundingResult({ data: null, error: { message: "db down" } });
-
-    const res = await POST(makeRequest({ id: "chip-fund-6", status: "paid" }));
-
-    expect(res.status).toBe(500);
-    expect(mockRpc).not.toHaveBeenCalled();
-  });
-
-  it("falls through to registration settlement when the purchase isn't a funding", async () => {
-    await POST(makeRequest({ id: "chip-1", status: "paid", purchase: { total: 11000 } }));
-
-    expect(mockSettleAttempt).toHaveBeenCalledWith(expect.objectContaining({ attemptId: "attempt-1" }));
-    expect(mockRpc).not.toHaveBeenCalledWith("settle_prize_funding", expect.anything());
-  });
-});
-
-describe("POST /api/v1/webhooks/chip — prize pool returns", () => {
-  const RETURN_ID = "55555555-5555-4555-8555-555555555555";
-
-  it("settles a refund of a prize funding purchase as a prize return, not a player refund", async () => {
-    mockFindPrizeReturn.mockResolvedValue({ isPrizeFunding: true, returnId: RETURN_ID });
-
-    const res = await POST(
-      makeRequest({
-        id: "refund-pay-9",
-        status: "refunded",
-        event_type: "payment.refunded",
-        related_to: { type: "purchase", id: "chip-fund-1" },
-        payment: { amount: 12000 },
-        transaction_data: { payment_method: "visa" },
-      }),
-    );
-
-    expect(res.status).toBe(200);
-    expect(mockFindPrizeReturn).toHaveBeenCalledWith("chip-fund-1", "refund-pay-9", 12000);
-    expect(mockSettlePrizeReturn).toHaveBeenCalledWith(RETURN_ID, "refund-pay-9", true, "visa");
-    expect(mockFindRefund).not.toHaveBeenCalled();
-    expect(mockRpc).not.toHaveBeenCalledWith("settle_refund", expect.anything());
-  });
-
-  it("records a failed prize return with no refund id", async () => {
-    mockFindPrizeReturn.mockResolvedValue({ isPrizeFunding: true, returnId: RETURN_ID });
-
-    const res = await POST(
-      makeRequest({ id: "chip-fund-1", status: "refund_failure", event_type: "purchase.refund_failure" }),
-    );
-
-    expect(res.status).toBe(200);
-    expect(mockFindPrizeReturn).toHaveBeenCalledWith("chip-fund-1", null, null);
-    expect(mockSettlePrizeReturn).toHaveBeenCalledWith(RETURN_ID, null, false, null);
-  });
-
-  it("acks a refund of a funding purchase with no matching return", async () => {
-    mockFindPrizeReturn.mockResolvedValue({ isPrizeFunding: true, returnId: null });
-
-    const res = await POST(
-      makeRequest({
-        id: "refund-pay-9",
-        status: "refunded",
-        event_type: "payment.refunded",
-        related_to: { type: "purchase", id: "chip-fund-1" },
-      }),
-    );
-
-    expect(res.status).toBe(200);
-    expect(mockSettlePrizeReturn).not.toHaveBeenCalled();
-    expect(mockFindRefund).not.toHaveBeenCalled();
-  });
-
-  it("returns 500 when the prize return lookup fails, so CHIP redelivers", async () => {
-    mockFindPrizeReturn.mockResolvedValue({ error: new Error("db down") });
-
-    const res = await POST(
-      makeRequest({
-        id: "refund-pay-9",
-        status: "refunded",
-        event_type: "payment.refunded",
-        related_to: { type: "purchase", id: "chip-fund-1" },
-      }),
-    );
-
-    expect(res.status).toBe(500);
-  });
-
-  it("returns 500 when settle_prize_return fails, so CHIP redelivers", async () => {
-    mockFindPrizeReturn.mockResolvedValue({ isPrizeFunding: true, returnId: RETURN_ID });
-    mockSettlePrizeReturn.mockResolvedValue({ error: new Error("db down") });
-
-    const res = await POST(
-      makeRequest({
-        id: "refund-pay-9",
-        status: "refunded",
-        event_type: "payment.refunded",
-        related_to: { type: "purchase", id: "chip-fund-1" },
-      }),
-    );
-
-    expect(res.status).toBe(500);
   });
 });
 

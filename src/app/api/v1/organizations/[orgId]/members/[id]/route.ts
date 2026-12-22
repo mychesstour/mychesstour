@@ -131,7 +131,7 @@ async function handlePatch(
   const accessResult = await resolveOrgAccess(orgId, claims.id);
   if (accessResult instanceof NextResponse) return accessResult;
 
-  const allowed = await hasOrgPermission(orgId, "org.manage");
+  const allowed = await hasOrgPermission(orgId, "staff.role.update");
   if (!allowed) {
     return NextResponse.json(
       {
@@ -306,7 +306,7 @@ async function handleDelete(
   const accessResult = await resolveOrgAccess(orgId, claims.id);
   if (accessResult instanceof NextResponse) return accessResult;
 
-  const allowed = await hasOrgPermission(orgId, "org.manage");
+  const allowed = await hasOrgPermission(orgId, "staff.remove");
   if (!allowed) {
     return NextResponse.json(
       {

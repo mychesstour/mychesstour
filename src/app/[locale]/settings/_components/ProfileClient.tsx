@@ -9,7 +9,6 @@ import { SUPPORT_EMAIL } from "@/lib/reference/contact";
 import { countryName } from "@/lib/reference/countries";
 import { createClient } from "@/services/supabase/client";
 import OkuVerificationCard from "./OkuVerificationCard";
-import BankingCard from "./BankingCard";
 import HelpersCard from "./HelpersCard";
 import { broadcastAvatar } from "@/lib/auth/avatar-cache";
 import { useAuthStore } from "@/stores/auth-store";
@@ -702,16 +701,6 @@ export default function ProfileClient({ profile }: Props) {
             playerId={current.player_id}
             status={current.oku_status}
             rejectionReason={current.oku_rejection_reason}
-          />
-
-          <BankingCard
-            bankName={current.bank_name}
-            bankCode={current.bank_code}
-            accountHolder={current.bank_account_holder}
-            accountNumberLast4={current.bank_account_number_last4}
-            status={current.bank_account_status}
-            rejectionReason={current.bank_account_rejection_reason}
-            bankHolderName={current.bank_holder_name}
           />
 
           <HelpersCard />

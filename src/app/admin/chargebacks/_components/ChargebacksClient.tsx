@@ -40,9 +40,6 @@ function describeBooking(row: ChargebackRow): string {
   if (row.booked_cents === 0) {
     return "The amount matched no whole registrations, so nothing was booked. Correct the ledger by hand.";
   }
-  if (row.kind === "prize_funding") {
-    return `${formatRinggit(row.booked_cents)} came off the prize pool.`;
-  }
   return `${formatRinggit(row.organizer_loss_cents)} came off the organizer's revenue. The registrations stay confirmed.`;
 }
 
@@ -103,8 +100,6 @@ function ChargebackCard({ row }: { row: ChargebackRow }) {
             </Link>
             {" · "}
             {row.organization_name}
-            {" · "}
-            {row.kind === "prize_funding" ? "Prize funding" : "Registration"}
           </p>
         </div>
         <div className="flex items-center gap-3">
@@ -123,9 +118,7 @@ function ChargebackCard({ row }: { row: ChargebackRow }) {
       </p>
       {row.shortfall_cents > 0 && (
         <p className="font-lato text-danger text-xs">
-          {row.kind === "prize_funding"
-            ? `The pool has paid out ${formatRinggit(row.shortfall_cents)} more than it still holds.`
-            : `The organizer has been paid ${formatRinggit(row.shortfall_cents)} more than the tournament now earned, and owes it back.`}
+          {`The organizer has been paid ${formatRinggit(row.shortfall_cents)} more than the tournament now earned, and owes it back.`}
         </p>
       )}
       <dl className="font-lato text-text-muted grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-xs">

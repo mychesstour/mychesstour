@@ -145,10 +145,10 @@ describe("GET /organizations/[orgId]/payouts: gate", () => {
     expect((await call()).status).toBe(403);
   });
 
-  it("checks payout.view, and 403s without it", async () => {
+  it("checks payout.read, and 403s without it", async () => {
     mockHasPermission.mockResolvedValue(false);
     expect((await call()).status).toBe(403);
-    expect(mockHasPermission).toHaveBeenCalledWith(ORG_ID, "payout.view");
+    expect(mockHasPermission).toHaveBeenCalledWith(ORG_ID, "payout.read");
     expect(mockRpc).not.toHaveBeenCalled();
   });
 });
@@ -204,7 +204,7 @@ describe("GET /organizations/[orgId]/payouts", () => {
 
   it("tells the viewer whether they may request one (payout.request)", async () => {
     mockHasPermission.mockImplementation(async (_o: string, key: string) =>
-      key === "payout.view",
+      key === "payout.read",
     );
     const { data } = await (await call()).json();
     expect(data.can_request_early_payout).toBe(false);

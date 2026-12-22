@@ -31,7 +31,7 @@ export async function GET(_request: NextRequest): Promise<NextResponse> {
   const supabase = await createClient();
   const { data: isAdmin, error: permissionError } = await supabase.rpc(
     "has_global_permission",
-    { p_permission: "platform.manage" },
+    { p_permission: "platform.org_application.read" },
   );
 
   if (permissionError) {

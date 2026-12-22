@@ -45,11 +45,6 @@ describe("organizer tournament wizard in Bahasa Malaysia", () => {
     expect(t("restrictionKinds.max_rating")).toBe("Rating Maksimum");
   });
 
-  it("counts payment links sent to sponsors", () => {
-    const t = malayTranslator("OrgPrizePool");
-    expect(t("sent", { count: 2 })).toBe("2 pautan pembayaran dihantar.");
-  });
-
   it("states the capacity floor once a player has paid", () => {
     const t = malayTranslator("Wizard.format.errors");
     expect(t("maxFloor", { floor: 12 })).toBe(

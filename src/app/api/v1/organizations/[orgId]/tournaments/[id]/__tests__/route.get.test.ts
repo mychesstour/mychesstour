@@ -7,7 +7,6 @@ import { NextRequest } from "next/server";
 
 const {
   mockOrgBuilder,
-  mockMembershipBuilder,
   mockTournamentBuilder,
   mockRegistrationsBuilder,
   mockFrom,
@@ -43,7 +42,6 @@ const {
   }
 
   const mockOrgBuilder = makeBuilder({ data: null, error: null });
-  const mockMembershipBuilder = makeBuilder({ data: null, error: null });
   const mockTournamentBuilder = makeBuilder({ data: null, error: null });
   const mockRegistrationsBuilder = makeBuilder({ data: null, error: null });
   const mockRefundsBuilder = makeBuilder({ data: [], error: null });
@@ -52,8 +50,6 @@ const {
     switch (table) {
       case "organizations":
         return mockOrgBuilder;
-      case "organization_memberships":
-        return mockMembershipBuilder;
       case "tournaments":
         return mockTournamentBuilder;
       case "registrations":
@@ -71,8 +67,7 @@ const {
 
   return {
     mockOrgBuilder,
-    mockMembershipBuilder,
-    mockTournamentBuilder,
+      mockTournamentBuilder,
     mockRegistrationsBuilder,
     mockFrom,
     mockRpc,
@@ -98,14 +93,14 @@ vi.mock("@/services/supabase/server", () => ({
   }),
 }));
 
-const { mockSyncFunding, mockLoadPool } = vi.hoisted(() => ({
-  mockSyncFunding: vi.fn(),
-  mockLoadPool: vi.fn(),
+const { mockHasOrgPermission } = vi.hoisted(() => ({
+  mockHasOrgPermission: vi.fn(),
 }));
-vi.mock("@/services/prizes/funding-requests", () => ({
-  syncPrizeFundingRequests: mockSyncFunding,
+
+vi.mock("@/services/supabase/permission", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/services/supabase/permission")>()),
+  hasOrgPermission: mockHasOrgPermission,
 }));
-vi.mock("@/services/prizes/pool", () => ({ loadPrizePoolPosition: mockLoadPool }));
 
 vi.mock("next/headers", () => ({
   cookies: vi.fn().mockResolvedValue({
@@ -197,7 +192,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   setUser();
   setResult(mockOrgBuilder, APPROVED_ORG);
-  setResult(mockMembershipBuilder, { roles: { name: "owner" } });
+  mockHasOrgPermission.mockResolvedValue(true);
   setResult(mockTournamentBuilder, TOURNAMENT_DATA);
   setResult(mockRegistrationsBuilder, []);
 });
@@ -293,34 +288,21 @@ describe("GET /api/v1/organizations/[orgId]/tournaments/[id]", () => {
     it("allows an org admin member to view a tournament", async () => {
       setUser(MEMBER_USER_ID);
       setResult(mockOrgBuilder, { ...APPROVED_ORG, created_by: USER_ID });
-      setResult(mockMembershipBuilder, { roles: { name: "admin" } });
       const res = await GET(makeRequest(), {
         params: Promise.resolve({ orgId: ORG_ID, id: TOUR_ID }),
       });
       expect(res.status).toBe(200);
     });
 
-    it("returns 403 for a non-member user", async () => {
+    it("returns 403 without tournament.read", async () => {
       setUser(MEMBER_USER_ID);
       setResult(mockOrgBuilder, { ...APPROVED_ORG, created_by: USER_ID });
-      setResult(mockMembershipBuilder, null, {
-        code: "PGRST116",
-        message: "Not found",
-      });
+      mockHasOrgPermission.mockResolvedValue(false);
       const res = await GET(makeRequest(), {
         params: Promise.resolve({ orgId: ORG_ID, id: TOUR_ID }),
       });
       expect(res.status).toBe(403);
-    });
-
-    it("returns 403 for a member-role user", async () => {
-      setUser(MEMBER_USER_ID);
-      setResult(mockOrgBuilder, { ...APPROVED_ORG, created_by: USER_ID });
-      setResult(mockMembershipBuilder, { roles: { name: "member" } });
-      const res = await GET(makeRequest(), {
-        params: Promise.resolve({ orgId: ORG_ID, id: TOUR_ID }),
-      });
-      expect(res.status).toBe(403);
+      expect(mockHasOrgPermission).toHaveBeenCalledWith(ORG_ID, "tournament.read");
     });
   });
 

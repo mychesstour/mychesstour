@@ -5,60 +5,52 @@ import { NextRequest } from "next/server";
 // Mocks
 // ---------------------------------------------------------------------------
 
-const {
-  mockOrgBuilder,
-  mockMembershipBuilder,
-  mockInsertBuilder,
-  mockFrom,
-  mockGetClaims,
-} = vi.hoisted(() => {
-  function makeBuilder(finalResult: {
-    data?: unknown;
-    count?: unknown;
-    error?: unknown;
-  }) {
-    const b: Record<string, unknown> = {};
-    for (const m of [
-      "select",
-      "eq",
-      "in",
-      "is",
-      "order",
-      "limit",
-      "single",
-      "maybeSingle",
-      "insert",
-    ]) {
-      b[m] = vi.fn(() => b);
+const { mockOrgBuilder, mockInsertBuilder, mockFrom, mockGetClaims } =
+  vi.hoisted(() => {
+    function makeBuilder(finalResult: {
+      data?: unknown;
+      count?: unknown;
+      error?: unknown;
+    }) {
+      const b: Record<string, unknown> = {};
+      for (const m of [
+        "select",
+        "eq",
+        "in",
+        "is",
+        "order",
+        "limit",
+        "single",
+        "maybeSingle",
+        "insert",
+      ]) {
+        b[m] = vi.fn(() => b);
+      }
+      b.then = (
+        onfulfilled: (v: unknown) => unknown,
+        onrejected?: (r: unknown) => unknown,
+      ) => Promise.resolve(finalResult).then(onfulfilled, onrejected);
+      return b;
     }
-    b.then = (
-      onfulfilled: (v: unknown) => unknown,
-      onrejected?: (r: unknown) => unknown,
-    ) => Promise.resolve(finalResult).then(onfulfilled, onrejected);
-    return b;
-  }
 
-  const mockOrgBuilder = makeBuilder({ data: null, error: null });
-  const mockMembershipBuilder = makeBuilder({ data: null, error: null });
-  const mockInsertBuilder = makeBuilder({ data: null, error: null });
+    const mockOrgBuilder = makeBuilder({ data: null, error: null });
+    const mockInsertBuilder = makeBuilder({ data: null, error: null });
 
-  const mockFrom = vi.fn((table: string) => {
-    if (table === "organizations") return mockOrgBuilder;
-    if (table === "organization_memberships") return mockMembershipBuilder;
-    if (table === "tournaments") return mockInsertBuilder;
-    return mockOrgBuilder;
+    const mockFrom = vi.fn((table: string) => {
+      if (table === "organizations") return mockOrgBuilder;
+      if (table === "tournaments") return mockInsertBuilder;
+      return mockOrgBuilder;
+    });
+
+    const mockGetClaims = vi.fn();
+
+    return {
+      mockOrgBuilder,
+      mockInsertBuilder,
+      mockFrom,
+      mockGetClaims,
+    };
   });
-
-  const mockGetClaims = vi.fn();
-
-  return {
-    mockOrgBuilder,
-    mockMembershipBuilder,
-    mockInsertBuilder,
-    mockFrom,
-    mockGetClaims,
-  };
-});
 
 vi.mock("@/services/supabase/admin", () => ({
   supabaseAdmin: { from: mockFrom },
@@ -68,6 +60,15 @@ vi.mock("@/services/supabase/server", () => ({
   createClient: vi.fn().mockResolvedValue({
     auth: { getClaims: mockGetClaims },
   }),
+}));
+
+const { mockHasOrgPermission } = vi.hoisted(() => ({
+  mockHasOrgPermission: vi.fn(),
+}));
+
+vi.mock("@/services/supabase/permission", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/services/supabase/permission")>()),
+  hasOrgPermission: mockHasOrgPermission,
 }));
 
 vi.mock("next/headers", () => ({
@@ -158,13 +159,6 @@ function setOrgResult(data: unknown, error: unknown = null) {
   ) => Promise.resolve({ data, error }).then(onfulfilled, onrejected);
 }
 
-function setMembershipResult(data: unknown, error: unknown = null) {
-  (mockMembershipBuilder as Record<string, unknown>).then = (
-    onfulfilled: (v: unknown) => unknown,
-    onrejected?: (r: unknown) => unknown,
-  ) => Promise.resolve({ data, error }).then(onfulfilled, onrejected);
-}
-
 function setInsertResult(data: unknown, error: unknown = null) {
   (mockInsertBuilder as Record<string, unknown>).then = (
     onfulfilled: (v: unknown) => unknown,
@@ -179,7 +173,7 @@ function setInsertResult(data: unknown, error: unknown = null) {
 beforeEach(() => {
   vi.clearAllMocks();
   setOrgResult(APPROVED_ORG);
-  setMembershipResult({ roles: { name: "owner" } });
+  mockHasOrgPermission.mockResolvedValue(true);
   setInsertResult(CREATED_TOURNAMENT);
 });
 
@@ -303,33 +297,26 @@ describe("POST /api/v1/organizations/[orgId]/tournaments", () => {
     it("allows an org admin member to create a tournament", async () => {
       setUser(MEMBER_USER_ID);
       setOrgResult({ ...APPROVED_ORG, created_by: USER_ID });
-      setMembershipResult({ roles: { name: "admin" } });
       const res = await POST(makeRequest(), {
         params: Promise.resolve({ orgId: ORG_ID }),
       });
       expect(res.status).toBe(201);
     });
 
-    it("returns 403 for a member-role user", async () => {
+    it("returns 403 without tournament.create", async () => {
       setUser(MEMBER_USER_ID);
       setOrgResult({ ...APPROVED_ORG, created_by: USER_ID });
-      setMembershipResult({ roles: { name: "member" } });
+      mockHasOrgPermission.mockResolvedValue(false);
       const res = await POST(makeRequest(), {
         params: Promise.resolve({ orgId: ORG_ID }),
       });
       expect(res.status).toBe(403);
+      expect(mockHasOrgPermission).toHaveBeenCalledWith(
+        ORG_ID,
+        "tournament.create",
+      );
       const body = await res.json();
       expect(body.error.code).toBe("FORBIDDEN");
-    });
-
-    it("returns 403 for a non-member user", async () => {
-      setUser(MEMBER_USER_ID);
-      setOrgResult({ ...APPROVED_ORG, created_by: USER_ID });
-      setMembershipResult(null, { code: "PGRST116", message: "Not found" });
-      const res = await POST(makeRequest(), {
-        params: Promise.resolve({ orgId: ORG_ID }),
-      });
-      expect(res.status).toBe(403);
     });
   });
 

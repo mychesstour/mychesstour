@@ -16,6 +16,7 @@ const UUID_RE =
 
 async function checkAdminAccess(
   supabase: Awaited<ReturnType<typeof createClient>>,
+  permission: string,
 ) {
   const claims = await getAuthClaims();
 
@@ -24,7 +25,7 @@ async function checkAdminAccess(
   }
 
   const { data: isAdmin, error } = await supabase.rpc("has_global_permission", {
-    p_permission: "platform.manage",
+    p_permission: permission,
   });
 
   return { user: claims, isAdmin: !!isAdmin, error };
@@ -50,7 +51,7 @@ export async function GET(
     user,
     isAdmin,
     error: permissionError,
-  } = await checkAdminAccess(supabase);
+  } = await checkAdminAccess(supabase, "platform.org_application.read");
 
   if (!user) {
     return NextResponse.json(
@@ -123,7 +124,7 @@ async function handlePatch(
     user,
     isAdmin,
     error: permissionError,
-  } = await checkAdminAccess(supabase);
+  } = await checkAdminAccess(supabase, "platform.org_application.review");
 
   if (!user) {
     return NextResponse.json(

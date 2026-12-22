@@ -35,47 +35,32 @@ describe("declaredPrizeOptions", () => {
         category: "Open",
         place: "1st",
         amount_cents: 30000,
-        awardedByPlatform: false,
       },
       {
         key: "Open|2nd",
         category: "Open",
         place: "2nd",
         amount_cents: 0,
-        awardedByPlatform: false,
       },
       {
         key: "Open|3rd",
         category: "Open",
         place: "3rd",
         amount_cents: 0,
-        awardedByPlatform: false,
       },
       {
         key: "Best Junior|",
         category: "Best Junior",
         place: null,
         amount_cents: 5000,
-        awardedByPlatform: false,
       },
       {
         key: "Best Female|",
         category: "Best Female",
         place: null,
         amount_cents: 0,
-        awardedByPlatform: false,
       },
     ]);
-  });
-
-  it("marks only a platform tournament's money prizes as awarded by the platform", () => {
-    const options = declaredPrizeOptions({
-      ...PRIZES,
-      distribution: "platform",
-    });
-    expect(
-      options.filter((o) => o.awardedByPlatform).map((o) => o.key),
-    ).toEqual(["Open|1st", "Best Junior|"]);
   });
 
   it("lists a repeated prize once", () => {

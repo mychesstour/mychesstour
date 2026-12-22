@@ -5,7 +5,10 @@
 - Issue: #523, #675
 - Update (2026-12-22): #1072's revised schema drops platform prize
   distribution (organizers pay their winners), and `declared_prize_funders`
-  with it.
+  with it. Its code is gone too: `funderKey`, `declaredFunders`,
+  `validateFunderContacts` and `prize_funder_contacts` no longer exist, so the
+  last two Decision bullets and the Consequence are history. Funding sources
+  and funder names stay, as a disclosure on the tournament page.
 
 ## Context
 

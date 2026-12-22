@@ -19,7 +19,7 @@ afterEach(() => {
   vi.resetAllMocks();
 });
 
-const ORGANIZER_PRIZES: PrizesJson = {
+const PRIZES: PrizesJson = {
   categories: [
     {
       name: "Open",
@@ -30,12 +30,6 @@ const ORGANIZER_PRIZES: PrizesJson = {
     },
   ],
   special: [{ name: "Best Junior", amount_cents: 0 }],
-  distribution: "organizer",
-};
-
-const PLATFORM_PRIZES: PrizesJson = {
-  ...ORGANIZER_PRIZES,
-  distribution: "platform",
 };
 
 const PARTICIPANTS = [
@@ -54,49 +48,18 @@ const winner = (over: Record<string, unknown>) => ({
   ...over,
 });
 
-const award = (over: Record<string, unknown>) => ({
-  id: "a-1",
-  tournament_id: "t-1",
-  tournament_name: null,
-  organization_name: null,
-  player_id: "u3",
-  winner_name: "Wei Jie Tan",
-  category: "Open",
-  place: "1st",
-  amount_cents: 30000,
-  settled_amount_cents: null,
-  approval: "pending",
-  status: "pending",
-  rejection_reason: null,
-  failure_reason: null,
-  chip_receipt_url: null,
-  created_at: "2026-12-07T00:00:00Z",
-  reviewed_at: null,
-  withdrawn_at: null,
-  forfeited_at: null,
-  processed_at: null,
-  payee_player_id: null,
-  payee_reason: null,
-  winner_bank_status: null,
-  ...over,
-});
-
-function respond({ winners = [] as unknown[], awards = [] as unknown[] } = {}) {
-  mockFetch.mockImplementation(async (url: string, init?: RequestInit) => {
+function respond({ winners = [] as unknown[] } = {}) {
+  mockFetch.mockImplementation(async (_url: string, init?: RequestInit) => {
     if (init?.method === "POST" || init?.method === "DELETE") {
       return { ok: true, json: async () => ({ data: { id: "new" } }) };
-    }
-    if (String(url).endsWith("/prize-awards")) {
-      return { ok: true, json: async () => ({ data: { awards } }) };
     }
     return { ok: true, json: async () => ({ data: { winners } }) };
   });
 }
 
 function renderPanel({
-  prizes = ORGANIZER_PRIZES,
+  prizes = PRIZES,
   state = "open" as "open" | "final",
-  canEnterPrizeAwards = true,
 } = {}) {
   render(
     <WinnersPanel
@@ -109,7 +72,6 @@ function renderPanel({
           ? { state: "open", finalAfter: "2027-01-06" }
           : { state: "final" }
       }
-      canEnterPrizeAwards={canEnterPrizeAwards}
     />,
   );
 }
@@ -141,14 +103,13 @@ describe("WinnersPanel", () => {
     ]);
   });
 
-  it("records an organizer-paid winner without an amount", async () => {
+  it("records a winner", async () => {
     respond();
     renderPanel();
     await screen.findByText("No winners entered yet.");
     fireEvent.change(screen.getByLabelText("Prize"), {
       target: { value: "Open|1st" },
     });
-    expect(screen.queryByLabelText("Award amount in ringgit")).toBeNull();
     fireEvent.change(screen.getByLabelText("Winner"), {
       target: { value: "u1" },
     });
@@ -173,83 +134,15 @@ describe("WinnersPanel", () => {
     expect(posts()).toHaveLength(0);
   });
 
-  it("sends a platform money prize through the prize award, with its amount", async () => {
-    respond();
-    renderPanel({ prizes: PLATFORM_PRIZES });
-    await screen.findByText("No winners entered yet.");
-    fireEvent.change(screen.getByLabelText("Prize"), {
-      target: { value: "Open|1st" },
-    });
-    expect(
-      (screen.getByLabelText("Award amount in ringgit") as HTMLInputElement)
-        .value,
-    ).toBe("300.00");
-    fireEvent.change(screen.getByLabelText("Award amount in ringgit"), {
-      target: { value: "150" },
-    });
-    fireEvent.change(screen.getByLabelText("Winner"), {
-      target: { value: "u3" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Enter winner" }));
-
-    await waitFor(() =>
-      expect(screen.getByText(/MY Chess Tour will check it/)).toBeTruthy(),
-    );
-    const [url, init] = posts()[0];
-    expect(url).toBe(
-      "/api/v1/organizations/org-1/tournaments/t-1/prize-awards",
-    );
-    expect(JSON.parse(init.body)).toEqual({
-      player_id: "u3",
-      category: "Open",
-      place: "1st",
-      amount_cents: 15000,
-    });
-  });
-
-  it("records a platform tournament's trophy as a result", async () => {
-    respond();
-    renderPanel({ prizes: PLATFORM_PRIZES });
-    await screen.findByText("No winners entered yet.");
-    fireEvent.change(screen.getByLabelText("Prize"), {
-      target: { value: "Best Junior|" },
-    });
-    fireEvent.change(screen.getByLabelText("Winner"), {
-      target: { value: "u1" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Enter winner" }));
-    await waitFor(() => expect(posts()).toHaveLength(1));
-    expect(posts()[0][0]).toBe(
-      "/api/v1/organizations/org-1/tournaments/t-1/winners",
-    );
-    expect(JSON.parse(posts()[0][1].body).place).toBeNull();
-  });
-
-  it("keeps a platform money prize to the owner", async () => {
-    respond();
-    renderPanel({ prizes: PLATFORM_PRIZES, canEnterPrizeAwards: false });
-    await screen.findByText("No winners entered yet.");
-    const option = screen.getByRole("option", {
-      name: /Open — 1st/,
-    }) as HTMLOptionElement;
-    expect(option.disabled).toBe(true);
-    expect(option.text).toContain("owner only");
-  });
-
-  it("lists results and awards under their prize, and removes a result", async () => {
+  it("lists results under their prize, and removes a result", async () => {
     respond({
       winners: [
         winner({}),
         winner({ id: "w-2", player_id: "u3", winner_name: "Wei Jie Tan" }),
       ],
-      awards: [award({})],
     });
-    renderPanel({ prizes: PLATFORM_PRIZES });
-    await screen.findByText(/Wei Jie Tan · RM 300.00/);
-    expect(screen.getByText("Awaiting review")).toBeTruthy();
-    expect(
-      screen.getByRole("button", { name: "Withdraw the award to Wei Jie Tan" }),
-    ).toBeTruthy();
+    renderPanel();
+    await screen.findByText("Wei Jie Tan");
 
     fireEvent.click(
       screen.getByRole("button", {
@@ -266,24 +159,6 @@ describe("WinnersPanel", () => {
     )!;
     expect(del[0]).toBe(
       "/api/v1/organizations/org-1/tournaments/t-1/winners/w-1",
-    );
-  });
-
-  it("withdraws an award awaiting review", async () => {
-    respond({ awards: [award({})] });
-    renderPanel({ prizes: PLATFORM_PRIZES });
-    fireEvent.click(
-      await screen.findByRole("button", {
-        name: "Withdraw the award to Wei Jie Tan",
-      }),
-    );
-    await waitFor(() =>
-      expect(
-        screen.getByText(/Withdrawn. You can enter the corrected/),
-      ).toBeTruthy(),
-    );
-    expect(posts()[0][0]).toBe(
-      "/api/v1/organizations/org-1/tournaments/t-1/prize-awards/a-1/withdraw",
     );
   });
 

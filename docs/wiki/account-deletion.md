@@ -15,7 +15,7 @@ An account is a `users` row, keyed by the Supabase Auth id: `users.id` *is* `aut
 | `sensitive_data_consents` (health and financial consent history) | Deleted, by the foreign key cascade | It records consent to hold data that is now gone |
 | `users` / `player_profiles` audit history | Kept as rows, every personal field replaced with `[anonymised]` | The history of *when* the account changed survives; the content does not |
 | Other audit rows the user wrote (`changed_by`) | Kept, `changed_by` cleared | They record changes to other records, not to the user |
-| `registrations`, `prize_awards`, `payments`, `refunds`, `payouts` and their audit rows | Kept, `player_id` / `user_id` set to NULL by the foreign key | Financial records, kept 7 years (Income Tax Act). This overrides the deletion request |
+| `registrations`, `payments`, `refunds`, `payouts` and their audit rows | Kept, `player_id` / `user_id` set to NULL by the foreign key | Financial records, kept 7 years (Income Tax Act). This overrides the deletion request |
 | Organisation documents the user uploaded | Kept | Business verification documents belong to the organisation, not the uploader. The daily purge removes them 1 year after the organiser partnership ends or the application was turned down ([organization-offboarding.md](./organization-offboarding.md)) |
 | Bug reports they sent (`bug_reports`) | Kept, `user_id` set to NULL by the foreign key | The report itself was written for publication on GitHub and names no one; only the link to the account is personal |
 | `waitlist` entry for their email | Deleted | Pre-launch email capture (removed from the app in #615; production serves the form again until launch, #822). Production only: the table isn't in the migrations, so skip this line elsewhere |
@@ -64,11 +64,6 @@ SELECT
   (SELECT count(*) FROM registrations r JOIN tournaments t ON t.id = r.tournament_id
     WHERE r.player_id = '<player id>' AND r.status = 'confirmed'
       AND t.end_date >= current_date)                                        AS upcoming_entries,
-  -- A prize from a platform-distributed pool not yet paid (#523). Deleting the
-  -- account leaves the award with no winner, and it can't be sent.
-  (SELECT count(*) FROM prize_awards
-    WHERE player_id = '<player id>' AND approval <> 'rejected'
-      AND processed_at IS NULL)                                              AS unpaid_prizes,
   -- Organisations they belong to. If they are the only admin, someone else
   -- has to be made admin first or the organisation is left unmanaged.
   (SELECT count(*) FROM organization_memberships WHERE user_id = '<users.id>') AS org_memberships,
@@ -127,8 +122,8 @@ DELETE FROM guardianships
 WHERE (guardian_user_id = '<users.id>' OR dependent_player_id = '<player id>')
   AND status <> 'active';
 
--- Cascades to users, then player_profiles, player_bank_accounts,
--- sensitive_data_consents, tournament_winners, organization_memberships and
+-- Cascades to users, then player_profiles, sensitive_data_consents,
+-- tournament_winners, organization_memberships and
 -- user_global_roles; sets player_id / user_id / *_by to NULL everywhere else.
 -- Still refused (foreign key violation) if step 2 wasn't clean: see the
 -- RESTRICT table above.

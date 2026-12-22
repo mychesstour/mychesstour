@@ -71,7 +71,7 @@ async function handleGet(
 ): Promise<NextResponse> {
   const { orgId } = await params;
 
-  const auth = await authorizeOrgPermission(orgId, "payout.view");
+  const auth = await authorizeOrgPermission(orgId, "payout.read");
   if (!auth.ok) return auth.response;
 
   const [overview, history, canRequest] = await Promise.all([

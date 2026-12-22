@@ -73,7 +73,7 @@ describe("GET /api/v1/organizations/:orgId/invitations", () => {
 
     const res = await GET(req(), { params: Promise.resolve({ orgId: ORG_ID }) });
 
-    expect(mockAuthorize).toHaveBeenCalledWith(ORG_ID, "org.invite");
+    expect(mockAuthorize).toHaveBeenCalledWith(ORG_ID, "staff.invite");
     expect(builder.eq).toHaveBeenCalledWith("organization_id", ORG_ID);
     expect(builder.eq).toHaveBeenCalledWith("status", "pending");
     expect(res.status).toBe(200);
@@ -116,7 +116,7 @@ describe("DELETE /api/v1/organizations/:orgId/invitations/:id", () => {
   it("revokes the invitation as the acting user", async () => {
     const res = await del();
     expect(res.status).toBe(200);
-    expect(mockAuthorize).toHaveBeenCalledWith(ORG_ID, "org.invite");
+    expect(mockAuthorize).toHaveBeenCalledWith(ORG_ID, "staff.invite");
     expect(mockRpc).toHaveBeenCalledWith("revoke_organization_invitation", {
       p_invitation_id: INV_ID,
       p_org_id: ORG_ID,

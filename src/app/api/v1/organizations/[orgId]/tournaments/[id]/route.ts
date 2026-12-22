@@ -1,5 +1,5 @@
 import { supabaseAdmin } from "@/services/supabase/admin";
-import { getAuthClaims } from "@/services/supabase/permission";
+import { getAuthClaims, hasOrgPermission } from "@/services/supabase/permission";
 import { getTournamentManageData } from "@/app/[locale]/my/organizations/[orgId]/tournaments/[id]/_data/getTournamentManageData";
 import {
   PURGE_PROFILE,
@@ -32,9 +32,6 @@ import { revalidateTag } from "next/cache";
 import { NextRequest, NextResponse } from "next/server";
 import { internalErrorResponse } from "@/lib/http/internal-error";
 import { hasPaidRegistration } from "@/services/payments/paid-registration";
-import { loadPrizePoolPosition } from "@/services/prizes/pool";
-import { syncPrizeFundingRequests } from "@/services/prizes/funding-requests";
-import type { PrizesJson } from "@/lib/tournaments/prize-funding";
 import { withAuditContext } from "@/services/supabase/audit-context";
 import type { Json, TablesUpdate } from "@/services/supabase/database";
 import { errorText, lockMessage, withRequestLocale } from "@/i18n/api-locale";
@@ -46,10 +43,6 @@ import {
   formatColumnsFromInput,
   timeControlColumnsFromInput,
 } from "@/lib/tournaments/format";
-
-/** Live to the organizer: published, or published and waiting for its prize pool. */
-const isOutOfDraft = (status: string) =>
-  status === "published" || status === "pending_funding";
 
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -123,7 +116,6 @@ interface UpdateTournamentBody {
 
 async function resolvePermission(
   orgId: string,
-  userId: string,
 ): Promise<NextResponse | null> {
   const { data: org, error: orgError } = await supabaseAdmin
     .from("organizations")
@@ -157,23 +149,7 @@ async function resolvePermission(
     );
   }
 
-  const { data: membership, error: memberError } = await supabaseAdmin
-    .from("organization_memberships")
-    .select("roles!inner(name)")
-    .eq("organization_id", orgId)
-    .eq("user_id", userId)
-    .single();
-
-  if (memberError || !membership) {
-    return NextResponse.json(
-      { error: { code: "FORBIDDEN", message: errorText("accessDenied") } },
-      { status: 403 },
-    );
-  }
-
-  const roleName = membership.roles
-    ?.name;
-  if (roleName !== "owner" && roleName !== "admin") {
+  if (!(await hasOrgPermission(orgId, "tournament.update"))) {
     return NextResponse.json(
       {
         error: {
@@ -356,7 +332,7 @@ function checkStillPublishable(
   patch: Record<string, unknown>,
   changed: EditableField[],
 ): NextResponse | null {
-  if (!isOutOfDraft(existing.status)) return null;
+  if (existing.status !== "published") return null;
 
   const merged = { ...existing, ...patch } as ExistingTournament;
   const options = {
@@ -385,47 +361,6 @@ function checkStillPublishable(
   );
 }
 
-/**
- * Refuses taking prize distribution away from the platform once sponsors have
- * paid into the pool: that money is held for the winners, and handing the
- * payout back to the organizer would strand it. Before anything is paid in, the
- * switch is allowed (and lists a pending tournament, which no longer needs
- * funding).
- *
- * Returns a 409 response when refused, else null.
- */
-async function checkDistributionSwitch(
-  tournamentId: string,
-  existing: ExistingTournament,
-  patch: Record<string, unknown>,
-  changed: EditableField[],
-): Promise<NextResponse | null> {
-  if (!changed.includes("prizes")) return null;
-  const before = (existing.prizes as PrizesJson | null)?.distribution;
-  const after = (patch.prizes as PrizesJson | null)?.distribution;
-  if (before !== "platform" || after === "platform") return null;
-
-  const pool = await loadPrizePoolPosition(tournamentId);
-  if (!pool.ok) {
-    return internalErrorResponse(
-      "PATCH /api/v1/organizations/[orgId]/tournaments/[id]: prize pool",
-      pool.error,
-    );
-  }
-  if (pool.position.funded_cents <= 0) return null;
-
-  return NextResponse.json(
-    {
-      error: {
-        code: "CONFLICT",
-        message:
-          errorText("sponsorsPaidPlatform"),
-      },
-    },
-    { status: 409 },
-  );
-}
-
 const CAPACITY_BELOW_TAKEN = /^CAPACITY_BELOW_TAKEN: (\d+) /;
 
 /**
@@ -444,19 +379,6 @@ function seatsTakenFrom(error: {
   if (error.code !== "P0001") return null;
   const match = CAPACITY_BELOW_TAKEN.exec(error.message);
   return match ? Number(match[1]) : null;
-}
-
-const PRIZES_IN_CHECKOUT = /^PRIZES_IN_CHECKOUT: /;
-
-/**
- * True when the update was refused for raising a platform-distributed pool's
- * prizes beyond what the funders have paid in while a player is mid-checkout
- * (guard_tournament_prizes_in_checkout, 003_functions_triggers.sql). Like the
- * capacity floor, only the trigger can answer this: it counts the live holds
- * under the tournament row lock.
- */
-function isPrizesInCheckout(error: { code?: string; message: string }): boolean {
-  return error.code === "P0001" && PRIZES_IN_CHECKOUT.test(error.message);
 }
 
 function isFilled(value: unknown): value is string {
@@ -516,7 +438,7 @@ async function handlePatch(
     );
   }
 
-  const permissionError = await resolvePermission(orgId, claims.id);
+  const permissionError = await resolvePermission(orgId);
   if (permissionError) return permissionError;
 
   const { data: existing, error: tournamentError } = await supabaseAdmin
@@ -674,7 +596,7 @@ async function handlePatch(
     // so leave it. Drafts (closed_at IS NULL) get their default at publish.
     if (
       newDeadline &&
-      isOutOfDraft(existing.status) &&
+      existing.status === "published" &&
       existing.registration_closed_at != null &&
       existing.registration_deadline != null &&
       new Date(existing.registration_closed_at).getTime() ===
@@ -755,9 +677,6 @@ async function handlePatch(
   const publishableError = checkStillPublishable(tournament, patch, changed);
   if (publishableError) return publishableError;
 
-  const distributionError = await checkDistributionSwitch(id, tournament, patch, changed);
-  if (distributionError) return distributionError;
-
   const { data: updated, error: updateError } = await supabaseAdmin
     .from("tournaments")
     .update(patch)
@@ -778,39 +697,10 @@ async function handlePatch(
         { status: 422 },
       );
     }
-    if (isPrizesInCheckout(updateError)) {
-      return NextResponse.json(
-        {
-          error: {
-            code: "CONFLICT",
-            message:
-              errorText("prizesCheckoutInProgress"),
-            details: ["prizes"],
-          },
-        },
-        { status: 409 },
-      );
-    }
     return internalErrorResponse(
       "PATCH /api/v1/organizations/[orgId]/tournaments/[id]: updateError",
       updateError,
     );
-  }
-
-  // Each funder is asked for their share of the prizes, so a prize edit on a
-  // tournament already asking for money changes what is asked: a superseded
-  // link is cancelled and a fresh one sent. An edit that leaves nothing to
-  // collect lists a pending tournament.
-  let status = updated.status as string;
-  if (changed.includes("prizes") && isOutOfDraft(tournament.status)) {
-    const funding = await syncPrizeFundingRequests(id, claims.id);
-    if (funding.error) {
-      console.error(
-        `PATCH tournament ${id}: saved, but its funding requests failed to reconcile`,
-        funding.error.message,
-      );
-    }
-    if (funding.released) status = "published";
   }
 
   // Edited details are visible on the detail page and the list (name, venue,
@@ -819,7 +709,7 @@ async function handlePatch(
   revalidateTag(TOURNAMENTS_LIST_TAG, PURGE_PROFILE);
   if (updated.slug) revalidateTag(tournamentTag(updated.slug), PURGE_PROFILE);
 
-  return NextResponse.json({ data: { ...updated, status } }, { status: 200 });
+  return NextResponse.json({ data: updated }, { status: 200 });
 }
 
 export const PATCH = withRequestLocale(withAuditContext("tournament.update", handlePatch));

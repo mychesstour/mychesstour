@@ -29,6 +29,7 @@ const UUID_RE =
  */
 async function authorize(
   orgId: string,
+  permission: string,
 ): Promise<{ userId: string; approved: boolean } | { error: NextResponse }> {
   if (!UUID_RE.test(orgId)) {
     return {
@@ -82,7 +83,7 @@ async function authorize(
   // Deliberately no approval_status check: an organization must be able to fix
   // its bank details while pending, and after a rejection, otherwise a typo at
   // application time is unrecoverable.
-  const allowed = await hasOrgPermission(orgId, "bank_account.manage");
+  const allowed = await hasOrgPermission(orgId, permission);
 
   if (!allowed) {
     return {
@@ -111,7 +112,7 @@ async function handleGet(
 ): Promise<NextResponse> {
   const { orgId } = await params;
 
-  const auth = await authorize(orgId);
+  const auth = await authorize(orgId, "bank_account.read");
   if ("error" in auth) return auth.error;
 
   const { data, error } = await supabaseAdmin
@@ -163,7 +164,7 @@ async function handlePut(
 ): Promise<NextResponse> {
   const { orgId } = await params;
 
-  const auth = await authorize(orgId);
+  const auth = await authorize(orgId, "bank_account.replace");
   if ("error" in auth) return auth.error;
 
   let rawBody: unknown;

@@ -48,7 +48,7 @@ const INITIAL = {
     schedule: [],
   },
   feesData: { standardFee: 50, tiers: [], preservedTiers: [] },
-  prizesData: { categories: [], specialPrizes: [], distribution: "organizer" },
+  prizesData: { categories: [], specialPrizes: [] },
   tournamentId: "t1",
   currentStepIndex: 0,
   completedSteps: [],

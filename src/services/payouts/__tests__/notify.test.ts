@@ -94,7 +94,7 @@ describe("notifyAdminsOfPayout", () => {
     await notifyAdminsOfPayout(ID, "early_request");
 
     expect(mockRpc).toHaveBeenCalledWith("list_global_permission_holders", {
-      p_permission: "platform.manage",
+      p_permission: "platform.payout.read",
     });
     expect(mockAlert).toHaveBeenCalledTimes(2);
     expect(mockAlert).toHaveBeenCalledWith("A@x.test", {

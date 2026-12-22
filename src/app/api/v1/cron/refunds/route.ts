@@ -3,11 +3,7 @@ import {
   INTERNAL_ERROR_MESSAGE,
   logInternalError,
 } from "@/lib/http/internal-error";
-import {
-  REFUND_SWEEP_BUDGET_MS,
-  sweepUnfiredRefunds,
-} from "@/services/refunds/sweep";
-import { sweepUnfiredPrizeReturns } from "@/services/prizes/returns";
+import { sweepUnfiredRefunds } from "@/services/refunds/sweep";
 import { withAuditContext } from "@/services/supabase/audit-context";
 
 // Session-less background job (mirrors the CHIP webhook and the other crons):
@@ -51,15 +47,8 @@ async function handlePost(request: NextRequest): Promise<NextResponse> {
   }
 
   try {
-    const deadline = Date.now() + REFUND_SWEEP_BUDGET_MS;
-    const refunds = await sweepUnfiredRefunds();
-    const prizeReturns = await sweepUnfiredPrizeReturns({ deadline });
-    const stats = {
-      ...refunds,
-      more: refunds.more || prizeReturns.more,
-      prizeReturns,
-    };
-    if (refunds.fired > 0 || prizeReturns.fired > 0) {
+    const stats = await sweepUnfiredRefunds();
+    if (stats.fired > 0) {
       console.info(`Refund sweep: ${JSON.stringify(stats)}`);
     }
     return NextResponse.json({ data: stats }, { status: 200 });

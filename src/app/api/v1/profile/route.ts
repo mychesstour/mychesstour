@@ -36,11 +36,8 @@ async function handleGet(): Promise<NextResponse> {
     );
   }
 
-  const [
-    { data: userData, error: userError },
-    { data: profileData },
-    { data: bankData },
-  ] = await Promise.all([
+  const [{ data: userData, error: userError }, { data: profileData }] =
+    await Promise.all([
       supabaseAdmin
         .from("users")
         .select("id, email, avatar_path")
@@ -52,15 +49,6 @@ async function handleGet(): Promise<NextResponse> {
           "id, first_name, last_name, date_of_birth, gender, nationality, oku_status, oku_rejection_reason, fide_id, fide_rating_synced_at, fide_verified_name, mcf_id, fide_name_verified, fide:current_fide_rating(standard_rating, rapid_rating, blitz_rating, title), mcf:current_mcf_rating(rating)",
         )
         .eq("user_id", claims.id)
-        .maybeSingle(),
-      // The prize destination (#523): only the active row.
-      supabaseAdmin
-        .from("player_bank_accounts")
-        .select(
-          "bank_name, bank_code, account_holder, account_number, status, rejection_reason, bank_holder_name, player:player_profiles!player_id!inner(user_id)",
-        )
-        .eq("player.user_id", claims.id)
-        .eq("is_active", true)
         .maybeSingle(),
     ]);
 
@@ -93,16 +81,6 @@ async function handleGet(): Promise<NextResponse> {
       title: ratings.title,
       mcf_id: profileData?.mcf_id ?? null,
       national_rating: ratings.national_rating,
-      bank_name: bankData?.bank_name ?? null,
-      bank_code: bankData?.bank_code ?? null,
-      bank_account_holder: bankData?.account_holder ?? null,
-      // Never expose the full account number; only the last 4 digits for display.
-      bank_account_number_last4: bankData?.account_number
-        ? bankData.account_number.slice(-4)
-        : null,
-      bank_account_status: bankData?.status ?? null,
-      bank_account_rejection_reason: bankData?.rejection_reason ?? null,
-      bank_holder_name: bankData?.bank_holder_name ?? null,
     },
   });
 }

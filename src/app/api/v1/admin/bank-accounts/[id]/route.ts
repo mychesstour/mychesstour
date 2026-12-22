@@ -1,10 +1,8 @@
 import { createClient } from "@/services/supabase/server";
 import { getAuthClaims } from "@/services/supabase/permission";
 import { reviewBankAccountName } from "@/services/payouts/bank-account";
-import { onPlayerBankVerdict } from "@/services/prizes/execute";
 import { NextRequest, NextResponse } from "next/server";
 import { internalErrorResponse } from "@/lib/http/internal-error";
-import { afterResponse } from "@/lib/http/after-response";
 import { withAuditContext } from "@/services/supabase/audit-context";
 
 export const runtime = "nodejs";
@@ -33,7 +31,7 @@ async function handlePatch(
   const supabase = await createClient();
   const { data: isAdmin, error: permissionError } = await supabase.rpc(
     "has_global_permission",
-    { p_permission: "platform.manage" },
+    { p_permission: "platform.bank_account.review" },
   );
   if (permissionError) {
     return internalErrorResponse(
@@ -103,13 +101,6 @@ async function handlePatch(
     return internalErrorResponse(
       "PATCH /api/v1/admin/bank-accounts/[id]: review_bank_account_name failed",
       result.error,
-    );
-  }
-
-  const verdict = result.playerVerdict;
-  if (verdict) {
-    afterResponse(() =>
-      onPlayerBankVerdict(verdict.playerId, verdict.verified),
     );
   }
 

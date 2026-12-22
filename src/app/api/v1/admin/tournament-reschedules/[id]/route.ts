@@ -5,7 +5,7 @@ import {
   UUID_RE,
   authorizePlatformAdmin,
   errorResponse,
-} from "@/app/api/v1/admin/prize-awards/authorize";
+} from "@/app/api/v1/admin/_lib/authorize";
 import { internalErrorResponse } from "@/lib/http/internal-error";
 import { afterResponse } from "@/lib/http/after-response";
 import { withAuditContext } from "@/services/supabase/audit-context";
@@ -53,7 +53,10 @@ async function handlePatch(
     return errorResponse("VALIDATION_ERROR", "Invalid request ID", 400);
   }
 
-  const auth = await authorizePlatformAdmin(CONTEXT);
+  const auth = await authorizePlatformAdmin(
+    CONTEXT,
+    "platform.tournament_reschedule.review",
+  );
   if (!auth.ok) return auth.response;
 
   let body: { action?: unknown; rejection_reason?: unknown };

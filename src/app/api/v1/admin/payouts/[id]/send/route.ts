@@ -42,7 +42,7 @@ async function handlePost(
   const supabase = await createClient();
   const { data: isAdmin, error: permissionError } = await supabase.rpc(
     "has_global_permission",
-    { p_permission: "platform.manage" },
+    { p_permission: "platform.payout.send" },
   );
   if (permissionError) {
     return internalErrorResponse(

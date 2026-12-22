@@ -84,9 +84,9 @@ beforeEach(() => {
 
 describe("POST /api/v1/organizations/:orgId/members/invite", () => {
   describe("authorization", () => {
-    it("requires org.invite on the organization", async () => {
+    it("requires staff.invite on the organization", async () => {
       await call();
-      expect(mockAuthorize).toHaveBeenCalledWith(ORG_ID, "org.invite");
+      expect(mockAuthorize).toHaveBeenCalledWith(ORG_ID, "staff.invite");
     });
 
     it("returns the authorization failure as is, inviting no one", async () => {
@@ -224,7 +224,7 @@ describe("POST /api/v1/organizations/:orgId/members/invite", () => {
     });
 
     it("returns 403 when the database refuses the inviter", async () => {
-      rpcFails("INVITATION_FORBIDDEN: org.invite is required", "42501");
+      rpcFails("INVITATION_FORBIDDEN: staff.invite is required", "42501");
       const res = await call();
       expect(res.status).toBe(403);
       expect(mockNotify).not.toHaveBeenCalled();

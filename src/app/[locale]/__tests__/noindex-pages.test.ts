@@ -18,7 +18,6 @@ vi.mock("@/app/[locale]/profile/_data/getPublicProfile", () => ({
 
 import { metadata as authMetadata } from "../auth/layout";
 import { metadata as registerMetadata } from "../tournaments/[slug]/register/layout";
-import { generateMetadata as thankYouMetadata } from "../prize-funding/thank-you/page";
 import { generateMetadata as profileMetadata } from "../profile/[playerId]/page";
 import { generateMetadata as archiveMetadata } from "../tournaments/archived/page";
 
@@ -54,10 +53,6 @@ describe("pages kept out of search results (#653)", () => {
 
   it("marks the tournament archive noindex", async () => {
     expect((await archiveMetadata()).robots).toEqual(NOINDEX);
-  });
-
-  it("marks the sponsor thank-you page noindex", async () => {
-    expect((await thankYouMetadata()).robots).toEqual(NOINDEX);
   });
 
   it("marks a public player profile noindex, found or not", async () => {

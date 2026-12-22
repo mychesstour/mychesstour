@@ -33,11 +33,7 @@ interface Props {
 // without a router context don't invoke the router hook).
 export default function TournamentActions(props: Props) {
   if (props.status === "draft") return <DraftActions {...props} />;
-  // A tournament waiting for its prize pool is published but unlisted: it can
-  // be cancelled (a sponsor who never pays), but has no registration to close.
-  if (props.status !== "published" && props.status !== "pending_funding") {
-    return null;
-  }
+  if (props.status !== "published") return null;
   return <PublishedActions {...props} />;
 }
 

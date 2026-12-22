@@ -95,12 +95,6 @@ const agedOutResponse = () =>
   errorResponse("AGED_OUT", errorText("playerTurned18"), 403);
 const capacityFullResponse = () =>
   errorResponse("CAPACITY_FULL", errorText("tournamentFull"), 422);
-const prizePoolNotFundedResponse = () =>
-  errorResponse(
-    "PRIZE_POOL_NOT_FUNDED",
-    errorText("awaitingPrizeFunding"),
-    422,
-  );
 const raceResponse = () =>
   errorResponse("ALREADY_REGISTERED", errorText("registrationChanged"), 409);
 
@@ -439,9 +433,6 @@ function startError(error: { code?: string; message?: string }): StartResult {
       ),
     );
   }
-  if (message.startsWith("PRIZE_POOL_NOT_FUNDED")) {
-    return fail(prizePoolNotFundedResponse());
-  }
   if (message.startsWith("UNDER_18")) return fail(under18Response());
   if (message.startsWith("NOT_GUARDIAN")) return fail(notYourPlayerResponse());
   if (message.startsWith("AGED_OUT")) return fail(agedOutResponse());
@@ -579,7 +570,7 @@ async function handlePost(
   const { data: tournament, error: tErr } = await supabaseAdmin
     .from("tournaments")
     .select(
-      "id, name, entry_fees, prizes, max_participants, registration_deadline, registration_closed_at, start_date, end_date, timezone, venue_name, venue_address, venue_state, restrictions, format_type, is_fide_rated, is_mcf_rated",
+      "id, name, entry_fees, max_participants, registration_deadline, registration_closed_at, start_date, end_date, timezone, venue_name, venue_address, venue_state, restrictions, format_type, is_fide_rated, is_mcf_rated",
     )
     .eq("slug", slug)
     .eq("status", "published")
@@ -619,23 +610,6 @@ async function handlePost(
         : "Registration deadline has passed",
       422,
     );
-  }
-
-  if (
-    (tournament.prizes as { distribution?: string } | null)?.distribution ===
-    "platform"
-  ) {
-    const { data: blocked, error: poolError } = await supabaseAdmin.rpc(
-      "prize_pool_blocks_registration",
-      { p_tournament_id: tournamentId },
-    );
-    if (poolError) {
-      return internalErrorResponse(
-        "POST /api/v1/tournaments/[slug]/checkout: prize pool check failed",
-        poolError,
-      );
-    }
-    if (blocked === true) return prizePoolNotFundedResponse();
   }
 
   const loaded = await loadParticipants(selfPlayerId, resolved.ids);

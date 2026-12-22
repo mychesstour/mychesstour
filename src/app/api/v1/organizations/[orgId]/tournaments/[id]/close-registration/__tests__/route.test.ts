@@ -7,7 +7,6 @@ import { NextRequest } from "next/server";
 
 const {
   mockOrgBuilder,
-  mockMembershipBuilder,
   mockTournamentFetchBuilder,
   mockTournamentUpdateBuilder,
   mockFrom,
@@ -26,7 +25,6 @@ const {
   }
 
   const mockOrgBuilder = makeBuilder({ data: null, error: null });
-  const mockMembershipBuilder = makeBuilder({ data: null, error: null });
   const mockTournamentFetchBuilder = makeBuilder({ data: null, error: null });
   const mockTournamentUpdateBuilder = makeBuilder({ data: null, error: null });
 
@@ -34,7 +32,6 @@ const {
 
   const mockFrom = vi.fn((table: string) => {
     if (table === "organizations") return mockOrgBuilder;
-    if (table === "organization_memberships") return mockMembershipBuilder;
     if (table === "tournaments") {
       const builder =
         tournamentCallIndex === 0
@@ -56,8 +53,7 @@ const {
 
   return {
     mockOrgBuilder,
-    mockMembershipBuilder,
-    mockTournamentFetchBuilder,
+      mockTournamentFetchBuilder,
     mockTournamentUpdateBuilder,
     mockFrom,
     mockGetClaims,
@@ -72,6 +68,15 @@ vi.mock("@/services/supabase/server", () => ({
   createClient: vi.fn().mockResolvedValue({
     auth: { getClaims: mockGetClaims },
   }),
+}));
+
+const { mockHasOrgPermission } = vi.hoisted(() => ({
+  mockHasOrgPermission: vi.fn(),
+}));
+
+vi.mock("@/services/supabase/permission", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/services/supabase/permission")>()),
+  hasOrgPermission: mockHasOrgPermission,
 }));
 
 vi.mock("next/headers", () => ({
@@ -145,7 +150,7 @@ beforeEach(() => {
   resetTournamentCalls();
   setUser();
   setThen(mockOrgBuilder, APPROVED_ORG);
-  setThen(mockMembershipBuilder, { roles: { name: "owner" } });
+  mockHasOrgPermission.mockResolvedValue(true);
   setThen(mockTournamentFetchBuilder, PUBLISHED_OPEN);
   setThen(mockTournamentUpdateBuilder, {
     id: TOUR_ID,
@@ -176,12 +181,13 @@ describe("POST .../tournaments/[id]/close-registration", () => {
     expect(res.status).toBe(400);
   });
 
-  it("returns 403 for a non owner/admin member", async () => {
-    setThen(mockMembershipBuilder, { roles: { name: "member" } });
+  it("returns 403 without tournament.registration.close", async () => {
+    mockHasOrgPermission.mockResolvedValue(false);
     const res = await POST(makeRequest(), {
       params: Promise.resolve({ orgId: ORG_ID, id: TOUR_ID }),
     });
     expect(res.status).toBe(403);
+    expect(mockHasOrgPermission).toHaveBeenCalledWith(ORG_ID, "tournament.registration.close");
   });
 
   it("closes registration for a published, open tournament", async () => {

@@ -13,10 +13,7 @@ import { useTournamentWizard } from "../TournamentWizardContext";
 import LockedFieldset from "../LockedFieldset";
 import { newRowId } from "../rowId";
 import {
-  FUNDER_EMAIL_RE,
   PRIZE_FUNDING_SOURCES,
-  funderKey,
-  type PrizeDistribution,
   type PrizeFundingSource,
 } from "@/lib/tournaments/prize-funding";
 
@@ -32,38 +29,11 @@ type SpecialPrizeErrors = Partial<{ name: ErrorKey; amount: ErrorKey }>;
 type PrizesErrors = {
   categories: Record<string, CategoryErrors>;
   specialPrizes: Record<string, SpecialPrizeErrors>;
-  /** A funder's address that isn't one, keyed by funderKey. */
-  contacts?: Record<string, ErrorKey>;
   /** Step-level error: special prizes declared with no category to attach to. */
   structure?: ErrorKey;
 };
 
 const NO_ERRORS: PrizesErrors = { categories: {}, specialPrizes: {} };
-
-/**
- * The funders the form names on prizes with money, in order of appearance:
- * the people a platform-distributed pool will email. Mirrors declaredFunders
- * (src/lib/tournaments/prize-funding.ts) on the wizard's own shape.
- */
-export function formFunders(data: PrizesData): { key: string; name: string }[] {
-  const seen = new Map<string, string>();
-  const add = (name: string, hasMoney: boolean) => {
-    const trimmed = name.trim();
-    if (!trimmed || !hasMoney) return;
-    const key = funderKey(trimmed);
-    if (!seen.has(key)) seen.set(key, trimmed);
-  };
-  for (const cat of data.categories) {
-    add(
-      cat.funderName,
-      cat.prizes.some((p) => p.amount !== "" && Number(p.amount) > 0),
-    );
-  }
-  for (const sp of data.specialPrizes) {
-    add(sp.funderName, sp.amount !== "" && Number(sp.amount) > 0);
-  }
-  return [...seen].map(([key, name]) => ({ key, name }));
-}
 
 function validate(data: PrizesData): PrizesErrors {
   const errors: PrizesErrors = { categories: {}, specialPrizes: {} };
@@ -102,19 +72,6 @@ function validate(data: PrizesData): PrizesErrors {
     errors.structure = "structure";
   }
 
-  // A blank address is left for publish to report (a draft may not have it
-  // yet); one that isn't an address is caught here.
-  if (data.distribution === "platform") {
-    const contacts: Record<string, ErrorKey> = {};
-    for (const f of formFunders(data)) {
-      const email = (data.funderEmails?.[f.key] ?? "").trim();
-      if (email && !FUNDER_EMAIL_RE.test(email)) {
-        contacts[f.key] = "email";
-      }
-    }
-    if (Object.keys(contacts).length > 0) errors.contacts = contacts;
-  }
-
   return errors;
 }
 
@@ -122,7 +79,6 @@ function hasErrors(errors: PrizesErrors): boolean {
   return (
     Object.keys(errors.categories).length > 0 ||
     Object.keys(errors.specialPrizes).length > 0 ||
-    Object.keys(errors.contacts ?? {}).length > 0 ||
     errors.structure !== undefined
   );
 }
@@ -341,59 +297,6 @@ function PrizeFundingFields({
           onChange={(e) => onChange({ funderName: e.target.value })}
         />
       </div>
-    </div>
-  );
-}
-
-// Publishing a platform-distributed tournament emails each funder a payment
-// link for their share, and the tournament stays unlisted until they have all
-// paid. The addresses are private: they never appear on the public page.
-function FunderContactsFields({
-  funders,
-  emails,
-  errors,
-  onChange,
-}: {
-  funders: { key: string; name: string }[];
-  emails: Record<string, string>;
-  errors: Record<string, ErrorKey>;
-  onChange: (key: string, email: string) => void;
-}) {
-  const t = useTranslations("Wizard.prizes");
-  return (
-    <div className="mt-4">
-      <h3 className="font-cinzel text-gold-muted mb-2 text-xs font-bold tracking-widest uppercase">
-        {t("sponsorLinks")}
-      </h3>
-      <p className="font-lato text-text-muted mb-3 text-xs">
-        {t("sponsorLinksHint")}
-      </p>
-      {funders.length === 0 ? (
-        <p className="font-lato text-text-muted text-xs">{t("noFunders")}</p>
-      ) : (
-        <div className="flex flex-col gap-2">
-          {funders.map((f) => (
-            <div key={f.key}>
-              <label className="input-label" htmlFor={`funder-email-${f.key}`}>
-                {t("funderEmail", { name: f.name })}
-              </label>
-              <input
-                id={`funder-email-${f.key}`}
-                type="email"
-                className={`input w-full ${errors[f.key] ? "input-error" : ""}`}
-                placeholder="finance@sponsor.com"
-                value={emails[f.key] ?? ""}
-                onChange={(e) => onChange(f.key, e.target.value)}
-              />
-              {errors[f.key] && (
-                <p className="input-hint error mt-0.5">
-                  {t(`errors.${errors[f.key]}`)}
-                </p>
-              )}
-            </div>
-          ))}
-        </div>
-      )}
     </div>
   );
 }
@@ -659,71 +562,6 @@ export default function PrizesStep() {
       )}
 
       <AddRowButton onClick={addSpecialPrize}>{t("addSpecial")}</AddRowButton>
-
-      {/* Distribution */}
-      <h3 className="font-cinzel text-gold-muted border-border mt-6 mb-3 border-t pt-4 text-xs font-bold tracking-widest uppercase">
-        {t("distribution")}
-      </h3>
-      <p className="font-lato text-text-muted mb-3 text-xs">
-        {t("distributionHint")}
-      </p>
-      <div className="flex flex-col gap-2">
-        {(
-          [
-            [
-              "organizer",
-              t("distributionOrganizer"),
-              t("distributionOrganizerHint"),
-            ],
-            [
-              "platform",
-              t("distributionPlatform"),
-              t("distributionPlatformHint"),
-            ],
-          ] as const
-        ).map(([value, label, hint]) => (
-          <label
-            key={value}
-            className="border-border hover:border-gold-muted flex cursor-pointer gap-3 rounded-lg border p-3 transition duration-200"
-          >
-            <input
-              type="radio"
-              name="prize-distribution"
-              className="mt-1 shrink-0"
-              value={value}
-              checked={form.distribution === value}
-              onChange={() =>
-                setForm((f) => ({
-                  ...f,
-                  distribution: value as PrizeDistribution,
-                }))
-              }
-            />
-            <span>
-              <span className="font-lato text-text-primary block text-sm">
-                {label}
-              </span>
-              <span className="font-lato text-text-muted block text-xs">
-                {hint}
-              </span>
-            </span>
-          </label>
-        ))}
-      </div>
-
-      {form.distribution === "platform" && (
-        <FunderContactsFields
-          funders={formFunders(form)}
-          emails={form.funderEmails ?? {}}
-          errors={errors.contacts ?? {}}
-          onChange={(key, email) =>
-            setForm((f) => ({
-              ...f,
-              funderEmails: { ...(f.funderEmails ?? {}), [key]: email },
-            }))
-          }
-        />
-      )}
     </LockedFieldset>
   );
 }

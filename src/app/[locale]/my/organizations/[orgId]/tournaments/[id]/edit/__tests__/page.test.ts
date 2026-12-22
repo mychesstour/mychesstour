@@ -30,10 +30,6 @@ vi.mock("@/app/api/v1/organizations/[orgId]/dashboard/route", () => ({ GET: vi.f
 vi.mock("@/app/api/v1/organizations/[orgId]/tournaments/[id]/route", () => ({
   GET: vi.fn(),
 }));
-vi.mock(
-  "@/app/api/v1/organizations/[orgId]/tournaments/[id]/prize-funder-contacts/route",
-  () => ({ GET: vi.fn() }),
-);
 vi.mock("@/services/supabase/permission", () => ({
   getAuthClaims: mockGetClaims,
   hasOrgPermission: mockHasOrgPermission,
@@ -92,7 +88,6 @@ const TOURNAMENT = {
       { name: "Best junior", amount_cents: 10000, funding: { source: "grant" } },
       {},
     ],
-    distribution: "platform",
   },
   restrictions: null,
   beneficiary: { organization_id: NOMINEE, name: "Penang Chess", accepted: true },
@@ -116,22 +111,19 @@ function ok(body: Json) {
   return { ok: true, json: async () => body };
 }
 
-/** Routes callRoute: the tournament GET, the org dashboard and the funder contacts. */
+/** Routes callRoute: the tournament GET and the org dashboard. */
 function serve({
   tournament = TOURNAMENT as Json | undefined,
   extra = { hasPaidRegistration: false } as Json,
   manage,
   dashboard = ok({ data: { organization: { name: "KL Chess Club" } } }),
-  contacts = ok({ data: [] }),
 }: {
   tournament?: Json;
   extra?: Json;
   manage?: unknown;
   dashboard?: unknown;
-  contacts?: unknown;
 } = {}) {
   mockCallRoute.mockImplementation(async (_handler: unknown, url: string) => {
-    if (url.endsWith("/prize-funder-contacts")) return contacts;
     if (url.endsWith("/dashboard")) {
       if (dashboard instanceof Error) throw dashboard;
       return dashboard;
@@ -196,7 +188,7 @@ describe("EditTournamentPage access", () => {
   it("passes whether the user may nominate a beneficiary", async () => {
     mockHasOrgPermission.mockResolvedValue(false);
     const { provider } = await render();
-    expect(mockHasOrgPermission).toHaveBeenCalledWith(ORG_ID, "payout.request");
+    expect(mockHasOrgPermission).toHaveBeenCalledWith(ORG_ID, "payout.beneficiary.nominate");
     expect(provider.canNominate).toBe(false);
   });
 });
@@ -260,19 +252,6 @@ describe("EditTournamentPage org name", () => {
 });
 
 describe("EditTournamentPage hydration", () => {
-  it("loads the funders' private addresses into the prizes step", async () => {
-    serve({
-      contacts: ok({ data: [{ funder_name: " Acme ", funder_email: "pay@acme.test" }] }),
-    });
-    const data = (await render()).provider.initialData as Json;
-    expect((data.prizesData as Json).funderEmails).toEqual({ acme: "pay@acme.test" });
-  });
-
-  it("starts with no addresses when the contacts can't be loaded", async () => {
-    serve({ contacts: { ok: false, json: async () => ({}) } });
-    const data = (await render()).provider.initialData as Json;
-    expect((data.prizesData as Json).funderEmails).toEqual({});
-  });
 
   it("maps a full tournament into the wizard's state", async () => {
     const data = (await render()).provider.initialData as Json;
@@ -328,7 +307,6 @@ describe("EditTournamentPage hydration", () => {
           },
           { id: "sp-1", name: "", amount: 0, fundingSource: "", funderName: "" },
         ],
-        distribution: "platform",
       },
       payoutData: {
         beneficiaryOrgId: NOMINEE,
@@ -353,7 +331,7 @@ describe("EditTournamentPage hydration", () => {
         increment: 0,
         delay: 0,
       },
-      prizesData: { categories: [], specialPrizes: [], distribution: "organizer" },
+      prizesData: { categories: [], specialPrizes: [] },
       payoutData: {
         beneficiaryOrgId: null,
         beneficiaryOrgName: "",

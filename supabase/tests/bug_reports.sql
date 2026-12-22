@@ -29,7 +29,7 @@ DECLARE
   v_reporter      uuid;
   v_admin         uuid;
   v_admin_role    integer;
-  v_manage        integer;
+  v_read        integer;
   v_report        uuid;
   v_count         integer;
   v_user_id       uuid;
@@ -42,10 +42,10 @@ BEGIN
   INSERT INTO roles (name, scope) VALUES ('platform_admin', 'global')
     ON CONFLICT (name) DO NOTHING;
   SELECT id INTO v_admin_role FROM roles WHERE name = 'platform_admin';
-  INSERT INTO permissions (key) VALUES ('platform.manage')
+  INSERT INTO permissions (key) VALUES ('platform.bug_report.read')
     ON CONFLICT (key) DO NOTHING;
-  SELECT id INTO v_manage FROM permissions WHERE key = 'platform.manage';
-  INSERT INTO role_permissions (role_id, permission_id) VALUES (v_admin_role, v_manage)
+  SELECT id INTO v_read FROM permissions WHERE key = 'platform.bug_report.read';
+  INSERT INTO role_permissions (role_id, permission_id) VALUES (v_admin_role, v_read)
     ON CONFLICT DO NOTHING;
   INSERT INTO user_global_roles (user_id, role_id) VALUES (v_admin, v_admin_role);
 

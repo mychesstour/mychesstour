@@ -5,7 +5,7 @@ import {
   authorizePlatformAdmin,
   errorResponse,
   UUID_RE,
-} from "@/app/api/v1/admin/prize-awards/authorize";
+} from "@/app/api/v1/admin/_lib/authorize";
 import { withAuditContext } from "@/services/supabase/audit-context";
 
 export const runtime = "nodejs";
@@ -18,7 +18,10 @@ async function handlePost(
   if (!UUID_RE.test(id))
     return errorResponse("VALIDATION_ERROR", "Invalid chargeback ID", 400);
 
-  const auth = await authorizePlatformAdmin("Admin chargeback close");
+  const auth = await authorizePlatformAdmin(
+    "Admin chargeback close",
+    "platform.chargeback.close",
+  );
   if (!auth.ok) return auth.response;
 
   const { data, error } = await supabaseAdmin.rpc("close_chargeback", {

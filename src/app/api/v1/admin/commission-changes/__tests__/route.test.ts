@@ -85,7 +85,7 @@ describe("POST /api/v1/admin/commission-changes", () => {
       (await schedule({ rate: 7, effective_date: "2026-12-07" })).status,
     ).toBe(403);
     expect(mockRpc).toHaveBeenCalledWith("has_global_permission", {
-      p_permission: "platform.manage",
+      p_permission: "platform.commission.schedule",
     });
     expect(mockSchedule).not.toHaveBeenCalled();
   });

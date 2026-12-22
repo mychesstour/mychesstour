@@ -7,8 +7,6 @@ const {
   lookups,
   mockSettle,
   mockSettlePayout,
-  mockSettleAward,
-  mockOnPlayerVerdict,
   eqCalls,
 } = vi.hoisted(() => {
   const lookups: Array<{ data: unknown; error: unknown }> = [];
@@ -40,8 +38,6 @@ const {
     mockFrom: vi.fn(() => makeBuilder()),
     mockSettle: vi.fn(),
     mockSettlePayout: vi.fn(),
-    mockSettleAward: vi.fn(),
-    mockOnPlayerVerdict: vi.fn(),
   };
 });
 
@@ -57,16 +53,7 @@ vi.mock("@/services/payouts/settle", () => ({
   settlePayout: mockSettlePayout,
 }));
 
-vi.mock("@/services/prizes/settle", () => ({
-  settlePrizeAward: mockSettleAward,
-}));
-
-vi.mock("@/services/prizes/execute", () => ({
-  onPlayerBankVerdict: mockOnPlayerVerdict,
-}));
-
 import { POST } from "../route";
-import { runAfterCallbacks } from "@/test/after";
 
 const BANK_ID = "22222222-2222-4222-8222-222222222222";
 
@@ -172,7 +159,6 @@ beforeEach(() => {
   vi.stubEnv("CHIP_SEND_WEBHOOK_PUBLIC_KEY", publicKey);
   mockSettle.mockResolvedValue({ error: null, settled: true });
   mockSettlePayout.mockResolvedValue({ error: null, settled: true });
-  mockSettleAward.mockResolvedValue({ error: null, settled: true });
   vi.spyOn(console, "warn").mockImplementation(() => {});
   vi.spyOn(console, "error").mockImplementation(() => {});
   vi.spyOn(console, "info").mockImplementation(() => {});
@@ -306,29 +292,11 @@ describe("bank account events", () => {
 
   it("falls back to chip_bank_account_id when reference is unknown", async () => {
     lookups.push({ data: null, error: null });
-    lookups.push({ data: null, error: null });
     lookups.push({ data: { id: BANK_ID }, error: null });
     await POST(bankRequest(verifiedEvent));
-    expect(eqCalls[2]).toEqual(["chip_bank_account_id", 84]);
+    expect(eqCalls[1]).toEqual(["chip_bank_account_id", 84]);
     expect(mockSettle).toHaveBeenCalledWith(
       expect.objectContaining({ bankAccountId: BANK_ID }),
-    );
-  });
-
-  it("finds a player's prize account by reference before any chip id (#523)", async () => {
-    lookups.push({ data: null, error: null });
-    lookups.push({ data: { id: BANK_ID }, error: null });
-    await POST(bankRequest(verifiedEvent));
-    expect(mockFrom.mock.calls.map((c) => (c as unknown[])[0])).toEqual([
-      "organization_bank_accounts",
-      "player_bank_accounts",
-    ]);
-    expect(eqCalls).toEqual([
-      ["id", BANK_ID],
-      ["id", BANK_ID],
-    ]);
-    expect(mockSettle).toHaveBeenCalledWith(
-      expect.objectContaining({ bankAccountId: BANK_ID, verified: true }),
     );
   });
 
@@ -636,73 +604,6 @@ describe("other deliveries", () => {
     const res = await POST(makeRequest("not json"));
     expect(res.status).toBe(200);
     expect(mockSettle).not.toHaveBeenCalled();
-  });
-});
-
-describe("prize award events", () => {
-  const AWARD_ID = "55555555-5555-4555-8555-555555555555";
-
-  it("settles a completed instruction for a prize award when no payout matches", async () => {
-    lookups.push({ data: null, error: null });
-    lookups.push({ data: null, error: null });
-    lookups.push({ data: { id: AWARD_ID }, error: null });
-    const res = await POST(sendRequest({ ...completedEvent, reference: AWARD_ID }));
-    expect(res.status).toBe(200);
-    expect(mockSettlePayout).not.toHaveBeenCalled();
-    expect(mockSettleAward).toHaveBeenCalledWith({
-      awardId: AWARD_ID,
-      chipSendInstructionId: 8,
-      paid: true,
-      amountCents: 9950,
-      receiptUrl: "https://chip.test/r/8",
-      failureReason: null,
-    });
-  });
-
-  it("records a rejected prize transfer as failed", async () => {
-    lookups.push({ data: null, error: null });
-    lookups.push({ data: null, error: null });
-    lookups.push({ data: { id: AWARD_ID }, error: null });
-    await POST(
-      sendRequest({
-        id: 9,
-        reference: AWARD_ID,
-        state: "rejected",
-      }),
-    );
-    expect(mockSettleAward).toHaveBeenCalledWith(
-      expect.objectContaining({ paid: false, failureReason: "send_instruction_rejected" }),
-    );
-  });
-
-  it("returns 500 when settle_prize_award fails, so CHIP redelivers", async () => {
-    lookups.push({ data: null, error: null });
-    lookups.push({ data: null, error: null });
-    lookups.push({ data: { id: AWARD_ID }, error: null });
-    mockSettleAward.mockResolvedValue({ error: { message: "db down" }, settled: false });
-    const res = await POST(sendRequest({ ...completedEvent, reference: AWARD_ID }));
-    expect(res.status).toBe(500);
-  });
-
-  it("sends prizes waiting on a winner's account once CHIP verifies it", async () => {
-    lookups.push({ data: null, error: null });
-    lookups.push({ data: { id: BANK_ID }, error: null });
-    mockSettle.mockResolvedValue({
-      error: null,
-      settled: true,
-      playerVerdict: { playerId: "user-1", verified: true },
-    });
-    await POST(bankRequest(verifiedEvent));
-    expect(mockOnPlayerVerdict).not.toHaveBeenCalled();
-    await runAfterCallbacks();
-    expect(mockOnPlayerVerdict).toHaveBeenCalledWith("user-1", true);
-  });
-
-  it("does nothing more for an organization's verdict", async () => {
-    lookups.push({ data: { id: BANK_ID }, error: null });
-    await POST(bankRequest(verifiedEvent));
-    await runAfterCallbacks();
-    expect(mockOnPlayerVerdict).not.toHaveBeenCalled();
   });
 });
 

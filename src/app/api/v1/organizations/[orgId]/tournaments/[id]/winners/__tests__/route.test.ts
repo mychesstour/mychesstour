@@ -93,7 +93,7 @@ describe("POST winners", () => {
     const res = await post(VALID);
     expect(res.status).toBe(201);
     expect(await res.json()).toEqual({ data: { id: ROW_ID } });
-    expect(mockHasPermission).toHaveBeenCalledWith(ORG_ID, "tournament.edit");
+    expect(mockHasPermission).toHaveBeenCalledWith(ORG_ID, "winner.update");
     expect(mockRpc).toHaveBeenCalledWith("record_tournament_winner", {
       p_tournament_id: T_ID,
       p_category: "Open",
@@ -131,7 +131,7 @@ describe("POST winners", () => {
       data: null,
       error: {
         code: "P0001",
-        message: "TOURNAMENT_WINNER_NOT_ALLOWED: prize_paid_by_platform",
+        message: "TOURNAMENT_WINNER_NOT_ALLOWED: prize_not_declared",
       },
     });
     const res = await post(VALID);
@@ -139,8 +139,7 @@ describe("POST winners", () => {
     expect(await res.json()).toEqual({
       error: {
         code: "WINNER_REFUSED",
-        message:
-          "MY Chess Tour pays this prize, so enter its winner with the amount instead.",
+        message: "That prize isn't one this tournament declares.",
       },
     });
   });
@@ -155,7 +154,7 @@ describe("POST winners", () => {
     expect((await res.json()).error.code).toBe("ALREADY_RECORDED");
   });
 
-  it("needs tournament.edit", async () => {
+  it("needs winner.update", async () => {
     mockHasPermission.mockResolvedValue(false);
     const res = await post(VALID);
     expect(res.status).toBe(403);
@@ -186,7 +185,7 @@ describe("GET winners", () => {
     const res = await GET(new NextRequest(url), params);
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ data: { winners } });
-    expect(mockHasPermission).toHaveBeenCalledWith(ORG_ID, "tournament.view");
+    expect(mockHasPermission).toHaveBeenCalledWith(ORG_ID, "tournament.read");
     expect(mockListWinners).toHaveBeenCalledWith(T_ID);
   });
 
@@ -205,7 +204,7 @@ describe("DELETE winners/[winnerId]", () => {
     mockRpc.mockResolvedValue({ data: null, error: null });
     const res = await remove();
     expect(res.status).toBe(200);
-    expect(mockHasPermission).toHaveBeenCalledWith(ORG_ID, "tournament.edit");
+    expect(mockHasPermission).toHaveBeenCalledWith(ORG_ID, "winner.update");
     expect(mockRpc).toHaveBeenCalledWith("remove_tournament_winner", {
       p_tournament_id: T_ID,
       p_winner_id: ROW_ID,

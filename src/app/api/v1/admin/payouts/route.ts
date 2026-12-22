@@ -21,7 +21,7 @@ const errorResponse = (code: string, message: string, status: number) =>
   NextResponse.json({ error: { code, message } }, { status });
 
 // Returns the admin's user id, or the response to send instead.
-async function authorizeAdmin(): Promise<
+async function authorizeAdmin(permission: string): Promise<
   { userId: string } | { response: NextResponse }
 > {
   const claims = await getAuthClaims();
@@ -31,7 +31,7 @@ async function authorizeAdmin(): Promise<
 
   const supabase = await createClient();
   const { data: isAdmin, error } = await supabase.rpc("has_global_permission", {
-    p_permission: "platform.manage",
+    p_permission: permission,
   });
 
   if (error) {
@@ -50,7 +50,7 @@ async function authorizeAdmin(): Promise<
 
 /** The payout queue, plus what could be paid out right now. */
 export async function GET(): Promise<NextResponse> {
-  const auth = await authorizeAdmin();
+  const auth = await authorizeAdmin("platform.payout.read");
   if ("response" in auth) return auth.response;
 
   const { data, error } = await loadAdminPayoutQueue();
@@ -101,7 +101,7 @@ function queueErrorMessage(message: string): string {
  * budget is parked and retried, and the admin should be told so.
  */
 async function handlePost(request: NextRequest): Promise<NextResponse> {
-  const auth = await authorizeAdmin();
+  const auth = await authorizeAdmin("platform.payout.queue");
   if ("response" in auth) return auth.response;
 
   let body: { tournament_id?: unknown; amount_cents?: unknown };

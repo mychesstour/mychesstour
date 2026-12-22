@@ -65,7 +65,6 @@ describe("sendWinnerReminders", () => {
         row({
           tournament_id: "t-2",
           stage: "second",
-          distribution: "platform",
         }),
       ],
       error: null,
@@ -92,7 +91,6 @@ describe("sendWinnerReminders", () => {
         endDate: "2026-12-06",
         finalAfter: "2027-01-05",
         stage: "first",
-        platformPrizes: false,
         manageUrl:
           "https://mychesstour.com/en/my/organizations/org-1/tournaments/t-1#winners",
       },
@@ -100,7 +98,7 @@ describe("sendWinnerReminders", () => {
     );
     expect(mockSend).toHaveBeenCalledWith(
       "admin@kl.test",
-      expect.objectContaining({ stage: "second", platformPrizes: true }),
+      expect.objectContaining({ stage: "second" }),
       "en",
     );
   });

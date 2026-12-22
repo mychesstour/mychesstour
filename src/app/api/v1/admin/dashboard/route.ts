@@ -5,6 +5,15 @@ import { NextRequest, NextResponse } from "next/server";
 import { internalErrorResponse } from "@/lib/http/internal-error";
 import { loadStuckRefunds } from "@/services/refunds/stuck";
 
+const DASHBOARD_PERMISSIONS = [
+  "platform.user.read",
+  "platform.organization.read",
+  "platform.tournament.read",
+  "platform.payment.read",
+  "platform.payout.read",
+  "platform.refund.read",
+] as const;
+
 export async function GET(_request: NextRequest): Promise<NextResponse> {
   const claims = await getAuthClaims();
 
@@ -16,10 +25,13 @@ export async function GET(_request: NextRequest): Promise<NextResponse> {
   }
 
   const supabase = await createClient();
-  const { data: isAdmin, error: permissionError } = await supabase.rpc(
-    "has_global_permission",
-    { p_permission: "platform.manage" },
+  const checks = await Promise.all(
+    DASHBOARD_PERMISSIONS.map((permission) =>
+      supabase.rpc("has_global_permission", { p_permission: permission }),
+    ),
   );
+  const permissionError = checks.find((check) => check.error)?.error ?? null;
+  const isAdmin = checks.every((check) => check.data === true);
 
   if (permissionError) {
     return internalErrorResponse(

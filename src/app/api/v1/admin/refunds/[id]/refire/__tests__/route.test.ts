@@ -62,7 +62,7 @@ describe("POST /api/v1/admin/refunds/[id]/refire", () => {
     mockRpc.mockResolvedValue({ data: false, error: null });
     expect((await refire()).status).toBe(403);
     expect(mockRpc).toHaveBeenCalledWith("has_global_permission", {
-      p_permission: "platform.manage",
+      p_permission: "platform.refund.refire",
     });
     expect(mockFire).not.toHaveBeenCalled();
   });

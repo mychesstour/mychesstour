@@ -305,7 +305,6 @@ describe("isQuietPath", () => {
     "/auth/signup/verify",
     "/auth/forgot-password",
     "/auth/update-password",
-    "/prize-funding/thank-you",
   ])("keeps %s quiet", (pathname) => {
     expect(isQuietPath(pathname)).toBe(true);
   });

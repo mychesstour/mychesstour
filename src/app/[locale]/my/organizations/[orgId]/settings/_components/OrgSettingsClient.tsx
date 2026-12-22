@@ -146,7 +146,7 @@ export default function OrgSettingsClient({
         const supabase = createClient();
         const ext = avatarFile.name.split(".").pop()?.toLowerCase() ?? "png";
         // The org-scoped avatars policy (005_bucket_policies.sql) checks
-        // has_org_permission(..., 'org.manage') on this folder segment.
+        // has_org_permission(..., 'org.update') on this folder segment.
         const path = `organizations/${organization.id}/${Date.now()}.${ext}`;
         const { error: uploadError } = await supabase.storage
           .from(AVATAR_BUCKET)

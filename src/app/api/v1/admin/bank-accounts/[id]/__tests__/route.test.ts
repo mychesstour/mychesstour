@@ -1,16 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
-import { runAfterCallbacks } from "@/test/after";
 import { appIdFor } from "@/test/identity";
 
-const { mockGetClaims, mockRpc, mockReview, mockOnPlayerVerdict } = vi.hoisted(
-  () => ({
-    mockGetClaims: vi.fn(),
-    mockRpc: vi.fn(),
-    mockReview: vi.fn(),
-    mockOnPlayerVerdict: vi.fn(),
-  }),
-);
+const { mockGetClaims, mockRpc, mockReview } = vi.hoisted(() => ({
+  mockGetClaims: vi.fn(),
+  mockRpc: vi.fn(),
+  mockReview: vi.fn(),
+}));
 
 vi.mock("@/services/supabase/admin", () => ({
   supabaseAdmin: { from: vi.fn() },
@@ -26,9 +22,6 @@ vi.mock("next/headers", () => ({
 }));
 vi.mock("@/services/payouts/bank-account", () => ({
   reviewBankAccountName: mockReview,
-}));
-vi.mock("@/services/prizes/execute", () => ({
-  onPlayerBankVerdict: mockOnPlayerVerdict,
 }));
 
 import { PATCH } from "../route";
@@ -114,20 +107,6 @@ describe("PATCH /api/v1/admin/bank-accounts/:id", () => {
       action: "confirm",
       note: "Bank shortened it",
     });
-  });
-
-  it("hands a player's verdict to the prize flow after the response", async () => {
-    mockReview.mockResolvedValue({
-      error: null,
-      settled: true,
-      status: "rejected",
-      playerVerdict: { playerId: "u-1", verified: false },
-    });
-
-    await patch({ action: "reject", note: "Not the player's account" });
-    expect(mockOnPlayerVerdict).not.toHaveBeenCalled();
-    await runAfterCallbacks();
-    expect(mockOnPlayerVerdict).toHaveBeenCalledWith("u-1", false);
   });
 
   it("404 when the account doesn't exist", async () => {

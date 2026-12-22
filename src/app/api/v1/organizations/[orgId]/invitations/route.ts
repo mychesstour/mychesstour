@@ -21,7 +21,7 @@ async function handleGet(
 ): Promise<NextResponse> {
   const { orgId } = await params;
 
-  const auth = await authorizeOrgPermission(orgId, "org.invite");
+  const auth = await authorizeOrgPermission(orgId, "staff.invite");
   if (!auth.ok) return auth.response;
 
   const { data, error } = await supabaseAdmin

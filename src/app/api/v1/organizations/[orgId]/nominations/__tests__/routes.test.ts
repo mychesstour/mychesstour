@@ -165,10 +165,13 @@ describe.each([
     expect(mockRpc).not.toHaveBeenCalled();
   });
 
-  it("requires payout.request", async () => {
+  it("requires the nominate or respond permission", async () => {
     mockHasPermission.mockResolvedValue(false);
     expect((await call()).status).toBe(403);
-    expect(mockHasPermission).toHaveBeenCalledWith(ORG_ID, "payout.request");
+    expect(mockHasPermission).toHaveBeenCalledWith(
+      ORG_ID,
+      _label === "nominate" ? "payout.beneficiary.nominate" : "payout.beneficiary.respond",
+    );
     expect(mockRpc).not.toHaveBeenCalled();
   });
 });

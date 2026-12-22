@@ -77,14 +77,14 @@ export default async function OrganizationSettingsPage({
   const supabase = await createClient();
   const { data: canManage } = await supabase.rpc("has_org_permission", {
     p_org_id: orgId,
-    p_permission: "org.manage",
+    p_permission: "org.update",
   });
 
   if (!canManage) notFound();
 
   const { data: canManageBank } = await supabase.rpc("has_org_permission", {
     p_org_id: orgId,
-    p_permission: "bank_account.manage",
+    p_permission: "bank_account.read",
   });
 
   const { data: org } = await supabaseAdmin
