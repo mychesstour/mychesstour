@@ -5,6 +5,7 @@ import { loadAdminPayoutQueue } from "@/services/payouts/admin-queue";
 import { executePayout } from "@/services/payouts/execute";
 import {
   describeBlockReason,
+  describeEarlyPayoutProblem,
   describeRecipientProblem,
 } from "@/services/payouts/recipient-problem";
 import { NextRequest, NextResponse } from "next/server";
@@ -16,6 +17,7 @@ export const runtime = "nodejs";
 
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const MAX_ID = 2_147_483_647;
 
 const errorResponse = (code: string, message: string, status: number) =>
   NextResponse.json({ error: { code, message } }, { status });
@@ -82,6 +84,12 @@ function queueErrorMessage(message: string): string {
       return describeRecipientProblem(detail);
     case "PAYOUT_BELOW_MINIMUM":
       return `Below the minimum payout: ${detail}.`;
+    case "EARLY_PAYOUT_NOT_ALLOWED":
+      return detail === "request_not_approved"
+        ? "Only an approved early payout request can be retried."
+        : detail === "request_already_paid_or_in_flight"
+          ? "This request's transfer is already paid or being sent."
+          : describeEarlyPayoutProblem(detail);
     case "PAYOUT_EXCEEDS_AVAILABLE": {
       const match = detail.match(/^(\d+) cents requested, (-?\d+) cents is available$/);
       return match
@@ -104,14 +112,18 @@ async function handlePost(request: NextRequest): Promise<NextResponse> {
   const auth = await authorizeAdmin("platform.payout.queue");
   if ("response" in auth) return auth.response;
 
-  let body: { tournament_id?: unknown; amount_cents?: unknown };
+  let body: {
+    tournament_id?: unknown;
+    amount_cents?: unknown;
+    early_payout_request_id?: unknown;
+  };
   try {
     body = await request.json();
   } catch {
     return errorResponse("VALIDATION_ERROR", "Invalid request body", 400);
   }
 
-  const { tournament_id, amount_cents } = body;
+  const { tournament_id, amount_cents, early_payout_request_id } = body;
 
   if (typeof tournament_id !== "string" || !UUID_RE.test(tournament_id)) {
     return errorResponse("VALIDATION_ERROR", "tournament_id must be a valid ID", 400);
@@ -129,10 +141,27 @@ async function handlePost(request: NextRequest): Promise<NextResponse> {
     );
   }
 
+  if (
+    early_payout_request_id !== undefined &&
+    early_payout_request_id !== null &&
+    (!Number.isSafeInteger(early_payout_request_id) ||
+      (early_payout_request_id as number) <= 0 ||
+      (early_payout_request_id as number) > MAX_ID)
+  ) {
+    return errorResponse(
+      "VALIDATION_ERROR",
+      "early_payout_request_id must be a request ID",
+      400,
+    );
+  }
+  const requestId =
+    typeof early_payout_request_id === "number" ? early_payout_request_id : undefined;
+
   const { data: payoutId, error } = await supabaseAdmin.rpc("queue_payout", {
     p_tournament_id: tournament_id,
     p_amount_cents: typeof amount_cents === "number" ? amount_cents : null,
     p_requested_by: auth.userId,
+    p_early_payout_request_id: requestId,
   });
 
   if (error) {

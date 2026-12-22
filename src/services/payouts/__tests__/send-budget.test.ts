@@ -118,7 +118,10 @@ describe("requestSendBudget", () => {
         expired_at: expect.any(String),
         expiry_reason: "Superseded by a newer budget allocation request.",
       },
+      { send_budget_request_id: 4 },
     ]);
+    expect(calls).toContainEqual(["eq", "send_budget_request_id", 3]);
+    expect(calls).toContainEqual(["eq", "status", "pending"]);
     expect(logged("info")).toContain(
       "send limit 77 is expired (Superseded by a newer budget allocation request.); requesting a new one",
     );
@@ -132,7 +135,11 @@ describe("requestSendBudget", () => {
       expect((await requestSendBudget(10100, "Payout p")).state).toBe(
         "requested",
       );
-      expect(updated()).toEqual([{ approved_at: expect.any(String) }]);
+
+      expect(updated()).toEqual([
+        { approved_at: expect.any(String) },
+        { send_budget_request_id: 4 },
+      ]);
       expect(mockIncrease).toHaveBeenCalledWith(10100);
     },
   );

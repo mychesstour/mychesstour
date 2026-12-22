@@ -164,7 +164,6 @@ export async function retryPendingPayouts(): Promise<PassStats> {
     .from("payouts")
     .select("id")
     .eq("status", "pending")
-    .eq("approval", "approved")
     .is("processed_at", null)
     .order("created_at", { ascending: true });
   if (error) {

@@ -11,8 +11,8 @@ export const metadata: Metadata = {
   description: "Review an early payout request.",
 };
 
-const UUID_RE =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const ID_RE = /^[1-9]\d{0,9}$/;
+const MAX_ID = 2_147_483_647;
 
 export default async function AdminPayoutReviewPage({
   params,
@@ -21,7 +21,7 @@ export default async function AdminPayoutReviewPage({
 }) {
   const { id } = await params;
 
-  if (!UUID_RE.test(id)) {
+  if (!ID_RE.test(id) || Number(id) > MAX_ID) {
     redirect("/admin/payouts");
   }
 
@@ -41,9 +41,12 @@ export default async function AdminPayoutReviewPage({
     redirect("/");
   }
 
-  const { data, error } = await loadPayoutReview(id);
+  const { data, error } = await loadPayoutReview(Number(id));
   if (error) {
-    console.error(`Admin payout review: failed to load payout ${id}`, error);
+    console.error(
+      `Admin payout review: failed to load early payout request ${id}`,
+      error,
+    );
   }
   if (!data) {
     redirect("/admin/payouts");

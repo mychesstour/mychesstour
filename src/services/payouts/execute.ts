@@ -33,13 +33,12 @@ export type ExecutePayoutResult =
 interface PayoutRow {
   id: string;
   tournament_id: string;
-  recipient_organization_id: string;
+  recipient_org_id: string;
   amount_cents: number;
-  approval: string;
   status: string;
   processed_at: string | null;
   chip_send_instruction_id: number | null;
-  chip_send_limit_id: number | null;
+  send_budget_request_id: number | null;
   tournament: { name: string | null } | null;
   recipient: { email: string | null } | null;
   bank: {
@@ -108,15 +107,16 @@ async function awaitBudget(
     budget.state === "waiting"
       ? budget.request.chip_send_limit_id
       : budget.chipSendLimitId;
-  if (payout.chip_send_limit_id !== limitId) {
+  const requestId = budget.request?.id ?? null;
+  if (requestId !== null && payout.send_budget_request_id !== requestId) {
     const { error } = await supabaseAdmin
       .from("payouts")
-      .update({ chip_send_limit_id: limitId })
+      .update({ send_budget_request_id: requestId })
       .eq("id", payout.id)
       .is("processed_at", null);
     if (error) {
       console.error(
-        `Payout ${payout.id}: failed to point at send limit ${limitId}`,
+        `Payout ${payout.id}: failed to point at send budget request ${requestId}`,
         describeDbError(error),
       );
     }
@@ -156,10 +156,10 @@ async function execute(payoutId: string): Promise<ExecutePayoutResult> {
   const { data, error } = await supabaseAdmin
     .from("payouts")
     .select(
-      `id, tournament_id, recipient_organization_id, amount_cents, approval, status, processed_at, chip_send_instruction_id, chip_send_limit_id,
+      `id, tournament_id, recipient_org_id, amount_cents, status, processed_at, chip_send_instruction_id, send_budget_request_id,
        tournament:tournaments(name),
-       recipient:organizations!recipient_organization_id(email),
-       bank:organization_bank_accounts!bank_account_id(is_active, status, chip_bank_account_id)`,
+       recipient:organizations!payouts_recipient_org_id_fkey(email),
+       bank:organization_bank_accounts!payouts_recipient_org_bank_acc_id_recipient_org_id_fkey(is_active, status, chip_bank_account_id)`,
     )
     .eq("id", payoutId)
     .maybeSingle();
@@ -179,11 +179,10 @@ async function execute(payoutId: string): Promise<ExecutePayoutResult> {
     payout.status === "processing" && payout.chip_send_instruction_id === null;
   if (
     payout.processed_at ||
-    payout.approval !== "approved" ||
     (payout.status !== "pending" && !claimed)
   ) {
     console.info(
-      `Payout ${payoutId}: skipped (status ${payout.status}, approval ${payout.approval}${payout.processed_at ? ", already settled" : ""})`,
+      `Payout ${payoutId}: skipped (status ${payout.status}${payout.processed_at ? ", already settled" : ""})`,
     );
     return "skipped";
   }
@@ -219,7 +218,7 @@ async function execute(payoutId: string): Promise<ExecutePayoutResult> {
 
   const { data: problem, error: problemError } = await supabaseAdmin.rpc(
     "payout_recipient_problem",
-    { p_org_id: payout.recipient_organization_id },
+    { p_org_id: payout.recipient_org_id },
   );
   if (problemError) {
     console.error(
@@ -230,7 +229,7 @@ async function execute(payoutId: string): Promise<ExecutePayoutResult> {
   }
   if (problem && problem !== "bank_account_not_verified") {
     console.info(
-      `Payout ${payoutId}: recipient ${payout.recipient_organization_id} cannot be paid (${String(problem)}); left pending`,
+      `Payout ${payoutId}: recipient ${payout.recipient_org_id} cannot be paid (${String(problem)}); left pending`,
     );
     return "blocked";
   }

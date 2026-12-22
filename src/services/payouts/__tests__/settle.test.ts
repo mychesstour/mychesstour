@@ -52,15 +52,13 @@ function queueEmailData(overrides: Record<string, unknown> = {}) {
     {
       data: {
         id: PAYOUT_ID,
-        kind: "automatic",
+        early_payout_request_id: null,
         status: "paid",
         amount_cents: 10000,
-        settled_amount_cents: 9000,
         failure_reason: null,
         chip_receipt_url: "https://chip.test/r/1",
-        organization_id: ORG,
-        recipient_organization_id: ORG,
-        tournament: { name: "KL Open" },
+        recipient_org_id: ORG,
+        tournament: { name: "KL Open", organization_id: ORG },
         bank: { account_number: "514000001234" },
         ...overrides,
       },
@@ -128,11 +126,18 @@ describe("settlePayout", () => {
     expect(to.sort()).toEqual(["club@x.test", "owner@x.test"]);
     expect(mockProcessed.mock.calls[0][1]).toMatchObject({
       tournamentName: "KL Open",
-      amountCents: 9000,
+      amountCents: 10000,
       accountLast4: "1234",
       receiptUrl: "https://chip.test/r/1",
       early: false,
     });
+  });
+
+  it("calls a transfer made for an early payout request early", async () => {
+    queueEmailData({ early_payout_request_id: 4 });
+    await settlePayout({ payoutId: PAYOUT_ID, chipSendInstructionId: 8, paid: true });
+    await runAfterCallbacks();
+    expect(mockProcessed.mock.calls[0][1]).toMatchObject({ early: true });
   });
 
   it("never hands the full account number to the email", async () => {
@@ -143,7 +148,7 @@ describe("settlePayout", () => {
   });
 
   it("notifies both sides when a beneficiary was paid", async () => {
-    queueEmailData({ recipient_organization_id: BENEFICIARY });
+    queueEmailData({ recipient_org_id: BENEFICIARY });
     await settlePayout({ payoutId: PAYOUT_ID, chipSendInstructionId: 8, paid: true });
     await runAfterCallbacks();
     const inCall = (mockFrom.mock.results.find(

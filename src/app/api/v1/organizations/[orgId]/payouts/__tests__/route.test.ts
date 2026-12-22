@@ -13,18 +13,18 @@ const {
   mockHasPermission,
   mockNotifyAdmins,
   tables,
-  orCalls,
+  inCalls,
 } = vi.hoisted(() => {
     const tables: Record<string, Array<{ data: unknown; error: unknown }>> = {};
-    const orCalls: string[] = [];
+    const inCalls: Array<[string, string, unknown]> = [];
 
     function makeBuilder(table: string) {
       const b: Record<string, unknown> = {};
-      for (const m of ["select", "eq", "is", "maybeSingle", "order"]) {
+      for (const m of ["select", "eq", "is", "maybeSingle", "order", "neq"]) {
         b[m] = vi.fn(() => b);
       }
-      b.or = vi.fn((filter: string) => {
-        orCalls.push(filter);
+      b.in = vi.fn((col: string, values: unknown) => {
+        inCalls.push([table, col, values]);
         return b;
       });
       b.then = (
@@ -40,7 +40,7 @@ const {
 
     return {
       tables,
-      orCalls,
+      inCalls,
       mockFrom: vi.fn((table: string) => makeBuilder(table)),
       mockRpc: vi.fn(),
       mockGetClaims: vi.fn(),
@@ -57,7 +57,7 @@ vi.mock("@/services/supabase/permission", () => ({
   hasOrgPermission: mockHasPermission,
 }));
 vi.mock("@/services/payouts/notify", () => ({
-  notifyAdminsOfPayout: mockNotifyAdmins,
+  notifyAdminsOfEarlyRequest: mockNotifyAdmins,
 }));
 
 import { GET, POST } from "../route";
@@ -97,27 +97,35 @@ const overviewRow = {
 const historyRow = {
   id: "dddddddd-0000-4000-8000-000000000001",
   tournament_id: T_ID,
-  kind: "early",
+  early_payout_request_id: 3,
   amount_cents: 40000,
-  settled_amount_cents: 39000,
   status: "paid",
-  approval: "approved",
   failure_reason: null,
   chip_receipt_url: "https://chip.test/r/1",
   created_at: "2026-10-01T00:00:00Z",
   processed_at: "2026-10-02T00:00:00Z",
-  organization_id: ORG_ID,
-  recipient_organization_id: ORG_ID,
+  request: { reason: "Venue deposit" },
+};
+
+const requestRow = {
+  id: 4,
+  tournament_id: T_ID,
+  amount_cents: 25000,
+  status: "rejected",
+  reason: "Prize fund",
+  review_note: "Send the invoice",
+  requested_at: "2026-10-05T00:00:00Z",
 };
 
 beforeEach(() => {
   vi.clearAllMocks();
   for (const k of Object.keys(tables)) delete tables[k];
-  orCalls.length = 0;
+  inCalls.length = 0;
   mockGetClaims.mockResolvedValue({ id: USER_ID });
   mockHasPermission.mockResolvedValue(true);
   tables.organizations = [{ data: { id: ORG_ID, approved_at: "2026-01-01T00:00:00Z" }, error: null }];
   tables.payouts = [{ data: [historyRow], error: null }];
+  tables.early_payout_requests = [{ data: [], error: null }];
   mockRpc.mockResolvedValue({ data: [overviewRow], error: null });
 });
 
@@ -175,7 +183,10 @@ describe("GET /organizations/[orgId]/payouts", () => {
     ]);
     expect(data.payouts[0]).toMatchObject({
       tournament_name: "KL Open",
-      amount_cents: 39000, // what actually settled, not what was requested
+      kind: "early",
+      approval: "approved",
+      amount_cents: 40000,
+      reason: "Venue deposit",
       receipt_url: "https://chip.test/r/1",
       is_beneficiary: false,
     });
@@ -211,39 +222,41 @@ describe("GET /organizations/[orgId]/payouts", () => {
     expect(mockHasPermission).toHaveBeenCalledWith(ORG_ID, "payout.request");
   });
 
-  it("shows an early request's reason, and a rejection's", async () => {
-    tables.payouts = [
-      {
-        data: [
-          {
-            ...historyRow,
-            status: "pending",
-            approval: "rejected",
-            reason: "Venue deposit",
-            rejection_reason: "Send the invoice",
-          },
-        ],
-        error: null,
-      },
-    ];
+  it("lists requests that never got a transfer, newest first, with a rejection's note", async () => {
+    tables.early_payout_requests = [{ data: [requestRow], error: null }];
     const { data } = await (await call()).json();
+    expect(data.payouts.map((p: { id: string }) => p.id)).toEqual([
+      "request-4",
+      historyRow.id,
+    ]);
     expect(data.payouts[0]).toMatchObject({
-      reason: "Venue deposit",
+      kind: "early",
+      approval: "rejected",
+      status: "pending",
+      amount_cents: 25000,
+      reason: "Prize fund",
       rejection_reason: "Send the invoice",
     });
   });
 
-  it("includes payouts on either side, for a beneficiary", async () => {
+  it("calls the automatic payout automatic, with no reason", async () => {
     tables.payouts = [
-      {
-        data: [{ ...historyRow, organization_id: OTHER_ORG }],
-        error: null,
-      },
+      { data: [{ ...historyRow, early_payout_request_id: null, request: null }], error: null },
     ];
     const { data } = await (await call()).json();
-    expect(orCalls[0]).toBe(
-      `organization_id.eq.${ORG_ID},recipient_organization_id.eq.${ORG_ID}`,
-    );
+    expect(data.payouts[0]).toMatchObject({ kind: "automatic", reason: null });
+  });
+
+  it("reads the history of every tournament in the overview, for a beneficiary too", async () => {
+    mockRpc.mockResolvedValue({
+      data: [{ ...overviewRow, organizing_organization_id: OTHER_ORG, is_beneficiary: true }],
+      error: null,
+    });
+    const { data } = await (await call()).json();
+    expect(inCalls).toEqual([
+      ["payouts", "tournament_id", [T_ID]],
+      ["early_payout_requests", "tournament_id", [T_ID]],
+    ]);
     expect(data.payouts[0].is_beneficiary).toBe(true);
   });
 
@@ -263,7 +276,6 @@ describe("GET /organizations/[orgId]/payouts", () => {
           {
             ...historyRow,
             status: "failed",
-            settled_amount_cents: null,
             failure_reason: 'chip_send_400: {"message":"secret detail"}',
           },
         ],
@@ -285,17 +297,20 @@ describe("GET /organizations/[orgId]/payouts", () => {
     expect((await call()).status).toBe(500);
   });
 
-  it("500s when the history fails", async () => {
-    tables.payouts = [{ data: null, error: { message: "db down" } }];
-    expect((await call()).status).toBe(500);
-  });
+  it.each(["payouts", "early_payout_requests"])(
+    "500s when the %s history fails",
+    async (table) => {
+      tables[table] = [{ data: null, error: { message: "db down" } }];
+      expect((await call()).status).toBe(500);
+    },
+  );
 });
 
 // ---------------------------------------------------------------------------
 // POST: early payout request
 // ---------------------------------------------------------------------------
 
-const PAYOUT_ID = "eeeeeeee-0000-4000-8000-000000000001";
+const REQUEST_ID = 9;
 const validBody = { tournament_id: T_ID, amount_cents: 250000, reason: "  Venue deposit  " };
 
 const post = (body: unknown, orgId = ORG_ID) =>
@@ -310,7 +325,7 @@ const post = (body: unknown, orgId = ORG_ID) =>
 describe("POST /organizations/[orgId]/payouts", () => {
   beforeEach(() => {
     tables.tournaments = [{ data: { id: T_ID }, error: null }];
-    mockRpc.mockResolvedValue({ data: PAYOUT_ID, error: null });
+    mockRpc.mockResolvedValue({ data: REQUEST_ID, error: null });
     vi.spyOn(console, "warn").mockImplementation(() => {});
     vi.spyOn(console, "info").mockImplementation(() => {});
     vi.spyOn(console, "error").mockImplementation(() => {});
@@ -332,7 +347,7 @@ describe("POST /organizations/[orgId]/payouts", () => {
   it("files the request with the acting user and a trimmed reason", async () => {
     const res = await post(validBody);
     expect(res.status).toBe(201);
-    expect(await res.json()).toEqual({ data: { payout_id: PAYOUT_ID } });
+    expect(await res.json()).toEqual({ data: { request_id: REQUEST_ID } });
     expect(mockRpc).toHaveBeenCalledWith("request_early_payout", {
       p_tournament_id: T_ID,
       p_user_id: USER_ID,
@@ -344,7 +359,7 @@ describe("POST /organizations/[orgId]/payouts", () => {
   it("alerts the platform admins about the new request", async () => {
     await post(validBody);
     await runAfterCallbacks();
-    expect(mockNotifyAdmins).toHaveBeenCalledWith(PAYOUT_ID, "early_request");
+    expect(mockNotifyAdmins).toHaveBeenCalledWith(REQUEST_ID);
   });
 
   it("404s on another organization's tournament, without calling the function", async () => {
@@ -373,8 +388,8 @@ describe("POST /organizations/[orgId]/payouts", () => {
   it.each([
     ["P0001", "EARLY_PAYOUT_NOT_ALLOWED: early_payout_limit_reached", 409, "PAYOUT_LIMIT_REACHED", /both early payouts/i],
     ["P0001", "EARLY_PAYOUT_NOT_ALLOWED: early_payout_in_flight", 409, "PAYOUT_IN_FLIGHT", /already waiting/i],
-    ["23505", 'duplicate key value violates unique constraint "uniq_live_early_payout_per_tournament"', 409, "PAYOUT_IN_FLIGHT", /already waiting/i],
-    ["23505", 'duplicate key value violates unique constraint "uniq_early_payout_seq_per_tournament"', 409, "PAYOUT_LIMIT_REACHED", /both early payouts/i],
+    ["23505", 'duplicate key value violates unique constraint "uq_early_payout_requests_one_pending"', 409, "PAYOUT_IN_FLIGHT", /already waiting/i],
+    ["23505", 'duplicate key value violates unique constraint "uq_early_payout_requests_seq"', 409, "PAYOUT_LIMIT_REACHED", /both early payouts/i],
     ["P0001", "EARLY_PAYOUT_EXCEEDS_CAP: 600100 cents requested, 600000 cents can be paid early", 400, "PAYOUT_EXCEEDS_CAP", /RM 6,001\.00 is more than the RM 6,000\.00/],
     ["P0001", "PAYOUT_BELOW_MINIMUM: 999 cents requested, the minimum is 1000", 400, "PAYOUT_BELOW_MINIMUM", /minimum payout is RM 10\.00/],
     ["P0001", "EARLY_PAYOUT_NOT_ALLOWED: beneficiary_set", 409, "EARLY_PAYOUT_NOT_ALLOWED", /nominated organization/i],
