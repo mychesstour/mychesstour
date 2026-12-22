@@ -217,7 +217,7 @@ in Postgres RLS + RPCs, surfaced through helpers in `permission.ts`:
 - `requireOrgPermission(...)` / `requireGlobalPermission(...)` — throw if missing
 
 They check the **signed-in user** (the RPCs take no user id and check
-`app_user_id()`, #952), so they run on the server client, never `supabaseAdmin`:
+`(SELECT auth.uid())`, #952), so they run on the server client, never `supabaseAdmin`:
 
 ```ts
 const claims = await getAuthClaims();
@@ -242,7 +242,8 @@ check has passed.
   `/auth/logout` — authenticated users are bounced to `/`.
 - **18 or over:** signup asks for a date of birth, says accounts are for 18 and over and that under-18s take part through a parent or guardian's account, and refuses an under-18 date. `POST /api/v1/auth/signup/create-account` answers a missing or invalid date (not a real date, in the future, or more than 120 years ago) with 400 `VALIDATION_ERROR` and an under-18 one with 422 `UNDER_18`, the code #711 uses at the profile route and checkout. Under 18 means `date_of_birth > today in Malaysia − 18 years` (`isUnderAdultAge`, `src/lib/auth/adult-age.ts`). The route puts `date_of_birth` in the auth metadata, and `handle_new_user` writes it to `player_profiles.date_of_birth` in the statement that creates the row, refusing an under-18 date itself as a backstop (#710). The profile treats it as set-once, so a typo means contacting support. Accounts from before #710 may have no date of birth; #711 covers those.
 - **Signup step gating:** a `SIGNUP_STEP_COOKIE` (`verify`) prevents reaching the verify step by URL before an account exists; it's cleared once verified.
-- **One account per mailbox:** signup refuses an address whose mailbox already has an active account, so `test+123@gmail.com` or `t.e.s.t@googlemail.com` gets `EMAIL_EXISTS` when `test@gmail.com` is registered. The route asks `email_registered()`, and the unique `users.email_canonical` index is the backstop ([ADR 0027](../adr/0027-one-account-per-mailbox.md)).
+- **One account per mailbox:** signup refuses an address whose mailbox already has an account, live or deactivated, so `test+123@gmail.com` or `t.e.s.t@googlemail.com` gets `EMAIL_EXISTS` when `test@gmail.com` is registered. The route asks `email_registered()`, and the unique `users.email_canonical` index is the backstop ([ADR 0027](../adr/0027-one-account-per-mailbox.md)).
+- **Signing in cancels a pending deletion:** deleting an account sets `users.deleted_at` and deactivates it; the purge deletes it 30 days later (#1050). A sign-in before then moves `auth.users.last_sign_in_at`, and the `on_auth_user_signed_in` trigger clears `deleted_at`, so the account is live again (#1051). Guardianships revoked when the deletion started stay revoked.
 - **Password reset:** `/auth/update-password` requires a *recovery* session —
   checked via the JWT's `amr` containing an `otp` method.
 - **Signup return path:** a page that sends someone to signup (the organization

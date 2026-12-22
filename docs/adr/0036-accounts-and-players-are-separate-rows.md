@@ -6,7 +6,8 @@
 - Supersedes: the identity bridge in [0022](0022-session-identity-and-audit-scope.md) (#504, #505)
 - Update (2026-12-22): since #1072 the schema is in `041_users_table.sql`,
   and `player_profiles` is split into `players` (`101_players_table.sql`) and
-  `player_details` (`111_player_details_table.sql`).
+  `player_details` (`111_player_details_table.sql`). `app_user_id()` is gone
+  (#1076): SQL reads the caller's account as `(SELECT auth.uid())`.
 
 ## Context
 

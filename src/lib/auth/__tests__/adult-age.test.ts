@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { isUnderAdultAge } from "../adult-age";
 
 describe("isUnderAdultAge", () => {
@@ -18,8 +18,15 @@ describe("isUnderAdultAge", () => {
     expect(isUnderAdultAge("2010-03-01", "2028-02-29")).toBe(true);
   });
 
-  it("defaults today to the date in Malaysia", () => {
-    expect(isUnderAdultAge("2000-01-01")).toBe(false);
-    expect(isUnderAdultAge("2999-01-01")).toBe(true);
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("defaults today to the UTC date, as the database's current_date does", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-11-24T20:00:00Z"));
+    expect(isUnderAdultAge("2008-11-25")).toBe(true);
+    vi.setSystemTime(new Date("2026-11-25T00:00:00Z"));
+    expect(isUnderAdultAge("2008-11-25")).toBe(false);
   });
 });

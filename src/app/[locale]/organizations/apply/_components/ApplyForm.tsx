@@ -336,7 +336,7 @@ export default function ApplyForm({ amend }: { amend?: AmendApplication }) {
       for (const [index, doc] of documents.entries()) {
         const ext = doc.file.name.split(".").pop()?.toLowerCase() ?? "bin";
         // The folder segment must be the users.id the storage policy compares
-        // against via app_user_id(). users.id is the auth id, so the session
+        // against via auth.uid(). users.id is the auth id, so the session
         // user's id is that folder for every account, which is every caller
         // that can reach this form.
         const path = kybStoragePath(user.id, index, ext);

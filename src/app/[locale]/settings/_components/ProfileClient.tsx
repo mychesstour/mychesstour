@@ -256,7 +256,7 @@ export default function ProfileClient({ profile }: Props) {
 
         const ext = avatarFile.name.split(".").pop();
         // current.id is the account id (users.id, the auth id), which is what
-        // the storage policy compares against via app_user_id(). The avatar
+        // the storage policy compares against via auth.uid(). The avatar
         // belongs to the account, not the player row; the getUser() call above
         // is kept only as the session-liveness check.
         const path = `users/${current.id}/${Date.now()}.${ext}`;

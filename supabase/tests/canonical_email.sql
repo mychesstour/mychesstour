@@ -10,12 +10,16 @@
 --       account is refused by the unique index
 --   E4  signing up through auth.users with a variant fails in handle_new_user,
 --       and leaves no auth row
---   E5  a soft-deleted account's mailbox can be used again
+--   E5  a deactivated account keeps its mailbox: a variant can't sign up
+--       while the account exists
 --   E6  email_canonical is a generated column that refuses writes (#1001);
 --       changing the email recomputes it, so an account can't move onto a
 --       taken mailbox; the email is stored lower-cased
---   E7  email_registered() answers for variants, ignores deleted accounts, and
---       is executable by service_role only
+--   E7  email_registered() answers for variants and for deactivated accounts,
+--       and is executable by service_role only
+--   E8  signing in to a deactivated account brings it back (#1051): a new
+--       auth.users.last_sign_in_at clears deleted_at; another change to the
+--       auth user doesn't, and no one else's account moves
 --
 -- HOW TO RUN: paste into the Supabase SQL editor AFTER applying the current
 -- migrations. Runs inside a transaction that ROLLBACKs. A failing assertion
@@ -28,6 +32,7 @@ DO $$
 DECLARE
   v_a      uuid;
   v_b      uuid;
+  v_mailbox uuid;
   v_auth   uuid := gen_random_uuid();
   v_canon  text;
   v_raised boolean;
@@ -118,11 +123,18 @@ BEGIN
   END IF;
 
   -- ---- E5 ------------------------------------------------------------------
-  UPDATE users SET deleted_at = now() WHERE id = v_a;
-  v_b := test.account('mailboxone+back@gmail.com', 'Mail', 'Box', gen_random_uuid());
-  IF (SELECT email_canonical FROM users WHERE id = v_b) <> 'mailboxone@gmail.com' THEN
-    RAISE EXCEPTION 'E5 FAILED: the reused mailbox has no canonical address';
+  v_mailbox := v_a;
+  UPDATE users SET deleted_at = now() WHERE id = v_mailbox;
+  v_raised := false;
+  BEGIN
+    PERFORM test.account('mailboxone+back@gmail.com', 'Mail', 'Box', gen_random_uuid());
+  EXCEPTION WHEN unique_violation THEN
+    v_raised := true;
+  END;
+  IF NOT v_raised THEN
+    RAISE EXCEPTION 'E5 FAILED: a deactivated account''s mailbox signed up again';
   END IF;
+  UPDATE users SET deleted_at = NULL WHERE id = v_mailbox;
 
   -- ---- E6 ------------------------------------------------------------------
   v_a := test.account('grandfathered@club.my', 'Grand', 'Father', gen_random_uuid());
@@ -162,9 +174,9 @@ BEGIN
   IF email_registered('someone-new@gmail.com') THEN
     RAISE EXCEPTION 'E7 FAILED: an unused mailbox is reported';
   END IF;
-  UPDATE users SET deleted_at = now() WHERE id = v_b;
-  IF email_registered('mailboxone@gmail.com') THEN
-    RAISE EXCEPTION 'E7 FAILED: a deleted account is reported';
+  UPDATE users SET deleted_at = now() WHERE id = v_mailbox;
+  IF NOT email_registered('mailboxone@gmail.com') THEN
+    RAISE EXCEPTION 'E7 FAILED: a deactivated account is not reported';
   END IF;
 
   IF has_function_privilege('anon', 'email_registered(text)', 'EXECUTE')
@@ -173,6 +185,25 @@ BEGIN
   END IF;
   IF NOT has_function_privilege('service_role', 'email_registered(text)', 'EXECUTE') THEN
     RAISE EXCEPTION 'E7 FAILED: email_registered is not executable by service_role';
+  END IF;
+
+  -- ---- E8 ------------------------------------------------------------------
+  -- v_mailbox is deactivated by E7; so is v_b, whose sign-in doesn't happen.
+  UPDATE users SET deleted_at = now() WHERE id = v_b;
+  UPDATE auth.users SET raw_user_meta_data = '{"note":"edited"}'::jsonb WHERE id = v_mailbox;
+  IF (SELECT deleted_at FROM users WHERE id = v_mailbox) IS NULL THEN
+    RAISE EXCEPTION 'E8 FAILED: a change other than a sign-in reactivated the account';
+  END IF;
+  UPDATE auth.users SET last_sign_in_at = now() WHERE id = v_mailbox;
+  IF (SELECT deleted_at FROM users WHERE id = v_mailbox) IS NOT NULL THEN
+    RAISE EXCEPTION 'E8 FAILED: signing in did not reactivate the account';
+  END IF;
+  IF (SELECT deleted_at FROM users WHERE id = v_b) IS NULL THEN
+    RAISE EXCEPTION 'E8 FAILED: another user''s account was reactivated';
+  END IF;
+  IF has_function_privilege('anon', 'reactivate_account_on_sign_in()', 'EXECUTE')
+     OR has_function_privilege('authenticated', 'reactivate_account_on_sign_in()', 'EXECUTE') THEN
+    RAISE EXCEPTION 'E8 FAILED: the trigger function is executable by a client role';
   END IF;
 
   RAISE NOTICE 'ALL SCENARIOS PASSED';

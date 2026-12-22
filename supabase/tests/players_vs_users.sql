@@ -12,7 +12,7 @@
 -- loudly here instead of passing by accident.
 --
 -- Covers:
---   I1  app_user_id() is the JWT sub; app_player_id() is the caller's own
+--   I1  auth.uid() is the JWT sub; app_player_id() is the caller's own
 --       player row, which has a different id
 --   I2  with no guardianship, can_act_for() is the self check on the player
 --       id; the caller's account id never authorises anything
@@ -23,7 +23,7 @@
 --       audit rows of their own account and their own player row
 --   I6  a client session can't rewrite users.id, users.verified_at or
 --       player_profiles.user_id
---   I7  a session with no account resolves to NULL and sees nothing
+--   I7  a session with no account resolves to no player and sees nothing
 --   I8  a signup writes one users row and one player row, linked
 --   I9  deleting an account deletes its player row and keeps the financial
 --       rows: the registration and the payment stay, with no person on them
@@ -109,13 +109,13 @@ BEGIN
   SET LOCAL ROLE authenticated;
 
   -- ===== I1 ================================================================
-  IF app_user_id() IS DISTINCT FROM v_a THEN
-    RAISE EXCEPTION 'I1 FAIL: app_user_id()=% (expected %)', app_user_id(), v_a;
+  IF auth.uid() IS DISTINCT FROM v_a THEN
+    RAISE EXCEPTION 'I1 FAIL: auth.uid()=% (expected %)', auth.uid(), v_a;
   END IF;
   IF app_player_id() IS DISTINCT FROM v_pa THEN
     RAISE EXCEPTION 'I1 FAIL: app_player_id()=% (expected the player row %)', app_player_id(), v_pa;
   END IF;
-  RAISE NOTICE 'I1 PASS — app_user_id() is the account, app_player_id() the player';
+  RAISE NOTICE 'I1 PASS — auth.uid() is the account, app_player_id() the player';
 
   -- ===== I2 ================================================================
   IF NOT can_act_for(v_pa) THEN
@@ -208,8 +208,8 @@ BEGIN
 
   -- ===== I7 ================================================================
   PERFORM set_config('request.jwt.claims', json_build_object('sub', gen_random_uuid())::text, true);
-  IF app_user_id() IS NOT NULL OR app_player_id() IS NOT NULL THEN
-    RAISE EXCEPTION 'I7 FAIL: a sub with no account resolved to an account or player';
+  IF app_player_id() IS NOT NULL THEN
+    RAISE EXCEPTION 'I7 FAIL: a sub with no account resolved to a player';
   END IF;
   IF EXISTS (SELECT 1 FROM registrations) OR EXISTS (SELECT 1 FROM player_profiles) THEN
     RAISE EXCEPTION 'I7 FAIL: a session with no account read rows (must fail closed)';

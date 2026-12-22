@@ -14,7 +14,16 @@
   writes. `chk_users_email_canonical` and `set_users_email_canonical` are gone;
   the `lower_email` trigger (`lower_users_email`) only lower-cases `email`.
 - Update (2026-12-22): since #1072 `canonical_email()` is in
-  `041_users_table.sql`, ahead of the generated column that uses it.
+  `041_users_table.sql`, ahead of the generated column that uses it, and
+  `lower_users_email` in `043_users_functions.sql`. The partial unique indexes
+  are named `uq_users_email_active` and `uq_users_email_canonical_active`.
+- Update (2026-12-23): from the #1125 review, a deactivated account keeps its
+  address. Deleting an account sets `deleted_at`, and its owner can bring it
+  back by signing in before the purge (#1050, #1051). So the unique indexes,
+  now `uq_users_email` and `uq_users_email_canonical`, cover every row, and
+  `email_registered()` counts deactivated accounts: their owner signs in
+  rather than signing up again. The mailbox is free once the purge deletes
+  the account.
 
 ## Context
 

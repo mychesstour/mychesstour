@@ -33,7 +33,6 @@ DECLARE
   -- Same list as v_client_callable in function_privileges.sql: read-only
   -- helpers that RLS policies call. Keep the two in sync.
   v_client_callable text[] := ARRAY[
-    'app_user_id',
     'app_player_id',
     'can_act_for',
     'has_global_permission',
