@@ -1318,13 +1318,11 @@
     "fallbackOrgName": "Organisasi",
     "roles": {
       "owner": "Pemilik",
-      "admin": "Pentadbir",
-      "member": "Ahli"
+      "admin": "Pentadbir"
     },
     "roleDescriptions": {
       "owner": "Kawalan penuh: kejohanan, ahli, pembayaran, tetapan.",
-      "admin": "Cipta dan urus kejohanan, lihat peserta dan pembayaran.",
-      "member": "Lihat kejohanan dan peserta sahaja."
+      "admin": "Cipta dan urus kejohanan, lihat peserta dan pembayaran."
     },
     "sendFailed": "Gagal menghantar jemputan",
     "unexpected": "Ralat tidak dijangka berlaku. Sila cuba lagi.",
@@ -1337,7 +1335,6 @@
     "sendAgain": "Hantar semula",
     "revoking": "Membatalkan…",
     "revoke": "Batalkan",
-    "updateRoleFailed": "Gagal mengemas kini peranan",
     "you": "Anda",
     "joined": "Menyertai {date}",
     "remove": "Buang",
@@ -1346,7 +1343,6 @@
     "sent": "Jemputan dihantar kepada {email}",
     "inviteMember": "Jemput Ahli",
     "emailAddress": "Alamat e-mel",
-    "role": "Peranan",
     "sendInvite": "Hantar Jemputan",
     "resendFailed": "E-mel jemputan tidak dapat dihantar. Semak alamat, kemudian cuba lagi.",
     "revokeFailed": "Gagal membatalkan jemputan",
@@ -2082,7 +2078,7 @@
     "accountNumberRequired": "Nombor akaun diperlukan",
     "accountNumberDigits": "Nombor akaun mestilah mengandungi 5 hingga 20 digit (ruang dan sengkang dibenarkan)",
     "accountNumberLength": "Nombor akaun {bank} mempunyai {min}{exact, select, yes {} other { hingga {max}}} digit",
-    "roleAdminOrMember": "Peranan mestilah 'admin' atau 'member'",
+    "roleMustBeAdmin": "Peranan mestilah 'admin'",
     "invalidMemberId": "ID ahli tidak sah",
     "cannotChangeOwnRole": "Tidak boleh menukar peranan anda sendiri",
     "ownerRequired": "Pemilik tidak boleh dikeluarkan atau diberi peranan lain; organisasi mesti mengekalkan pemiliknya",
@@ -2374,9 +2370,7 @@
     },
     "memberRole": {
       "adminLabel": "pentadbir",
-      "adminSummary": "mencipta dan menyunting kejohanan, melihat pendaftaran dan pembayaran, menguruskan bayaran balik dan menjemput ahli baharu",
-      "memberLabel": "ahli",
-      "memberSummary": "melihat kejohanan dan pendaftaran organisasi"
+      "adminSummary": "mencipta dan menyunting kejohanan, melihat pendaftaran dan pembayaran, menguruskan bayaran balik dan menjemput ahli baharu"
     },
     "memberInvitation": {
       "subject": "{inviter} menjemput anda menyertai {org} di MY Chess Tour"

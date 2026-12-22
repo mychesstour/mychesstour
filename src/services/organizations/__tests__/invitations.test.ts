@@ -169,7 +169,7 @@ describe("listInvitationsForUser", () => {
     email: "farid@example.com",
     status: "pending",
     expires_at: FUTURE,
-    roles: { name: "member" },
+    roles: { name: "admin" },
     organizations: {
       id: "org-1",
       name: "KL Chess Club",
@@ -194,7 +194,7 @@ describe("listInvitationsForUser", () => {
     expect(list).toHaveLength(1);
     expect(list[0]).toMatchObject({
       id: "inv-1",
-      role: "member",
+      role: "admin",
       inviterName: "Aisha",
     });
   });

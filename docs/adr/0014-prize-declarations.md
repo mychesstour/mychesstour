@@ -3,6 +3,9 @@
 - Status: Accepted
 - Date: 2026-11-21
 - Issue: #523, #675
+- Update (2026-12-22): #1072's revised schema drops platform prize
+  distribution (organizers pay their winners), and `declared_prize_funders`
+  with it.
 
 ## Context
 

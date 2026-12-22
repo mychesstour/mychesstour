@@ -33,7 +33,7 @@ BEGIN
     VALUES (v_org, v_owner, (SELECT id FROM roles WHERE name = 'owner'));
 
   -- ===== R1 ===============================================================
-  v_id := (create_organization_invitation(v_org, 'Jane.Doe@gmail.com', 'member', v_owner,
+  v_id := (create_organization_invitation(v_org, 'Jane.Doe@gmail.com', 'admin', v_owner,
             encode(sha256('mb-a'::bytea), 'hex')) ->> 'id')::uuid;
   UPDATE organization_invitations
      SET created_at = now() - interval '2 days', last_sent_at = now() - interval '2 days',

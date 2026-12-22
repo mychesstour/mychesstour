@@ -24,23 +24,22 @@ DO $$
 DECLARE
   v_owner_role  smallint := (SELECT id FROM roles WHERE name = 'owner');
   v_admin_role  smallint := (SELECT id FROM roles WHERE name = 'admin');
-  v_member_role smallint := (SELECT id FROM roles WHERE name = 'member');
   v_global_role smallint := (SELECT id FROM roles WHERE name = 'platform_admin');
   v_owner  uuid;
   v_admin  uuid;
-  v_member uuid;
+  v_admin2 uuid;
   v_org    uuid;
   v_ok     boolean;
   v_msg    text;
 BEGIN
   v_owner := test.account('own-owner@test.local', 'Olu', 'Owner', gen_random_uuid());
   v_admin := test.account('own-admin@test.local', 'Ada', 'Admin', gen_random_uuid());
-  v_member := test.account('own-member@test.local', 'Mo', 'Member', gen_random_uuid());
+  v_admin2 := test.account('own-admin2@test.local', 'Abu', 'Admin', gen_random_uuid());
   INSERT INTO organizations (name, entity_type) VALUES ('OWNER ORG', 'individual') RETURNING id INTO v_org;
   INSERT INTO organization_memberships (organization_id, user_id, role_id) VALUES
     (v_org, v_owner, v_owner_role),
     (v_org, v_admin, v_admin_role),
-    (v_org, v_member, v_member_role);
+    (v_org, v_admin2, v_admin_role);
   SET CONSTRAINTS enforce_single_owner IMMEDIATE;
   SET CONSTRAINTS enforce_single_owner DEFERRED;
 
@@ -48,7 +47,7 @@ BEGIN
   v_ok := false;
   BEGIN
     UPDATE organization_memberships SET role_id = v_global_role
-     WHERE organization_id = v_org AND user_id = v_member;
+     WHERE organization_id = v_org AND user_id = v_admin2;
   EXCEPTION WHEN foreign_key_violation THEN
     v_ok := true;
   END;
@@ -58,7 +57,7 @@ BEGIN
   v_ok := false;
   BEGIN
     UPDATE organization_memberships SET role_scope = 'global'
-     WHERE organization_id = v_org AND user_id = v_member;
+     WHERE organization_id = v_org AND user_id = v_admin2;
   EXCEPTION WHEN check_violation THEN
     v_ok := true;
   END;

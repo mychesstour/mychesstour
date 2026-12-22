@@ -1,7 +1,7 @@
 -- =============================================================================
 -- DROP ALL — full teardown of the MY Chess Tour schema
 -- Reverses every migration in supabase/migrations so you can re-apply them from
--- scratch. Tables, functions and enums are found in the catalog rather than
+-- scratch. Views, tables, functions and enums are found in the catalog rather than
 -- listed, since everything in `public` belongs to this app, so a new one can't
 -- be left behind.
 --
@@ -19,7 +19,7 @@
 -- =============================================================================
 
 -- -----------------------------------------------------------------------------
--- 1. Storage (migration 005): policies, objects, bucket
+-- 1. Storage (the *_storage.sql migrations): policies, objects, bucket
 -- -----------------------------------------------------------------------------
 -- Every policy on storage.objects that names one of the app's buckets, read
 -- from the catalog: a list of names went stale each time a migration renamed
@@ -42,8 +42,8 @@ END $$;
 -- keyed by users.id, so after the users table is recreated below they would be
 -- orphaned blobs whose paths point at ids that no longer exist — and OKU cards
 -- and KYB documents are scanned identity documents, so leaving them in a "full
--- teardown" is the wrong default. Objects first: they FK to buckets. 005
--- recreates the buckets, so this is safe to re-apply.
+-- teardown" is the wrong default. Objects first: they FK to buckets. The
+-- *_storage.sql migrations recreate the buckets, so this is safe to re-apply.
 --
 -- Supabase guards both tables with statement triggers (protect_objects_delete /
 -- protect_buckets_delete → storage.protect_delete()) that reject any direct
@@ -65,21 +65,31 @@ DELETE FROM storage.buckets
 RESET storage.allow_delete_query;
 
 -- -----------------------------------------------------------------------------
--- 2. Auth trigger this app adds to auth.users (migration 003)
+-- 2. Auth triggers this app adds to auth.users (the users functions and triggers)
 --    (Dropped explicitly because auth.users itself is not dropped below.)
 -- -----------------------------------------------------------------------------
 DROP TRIGGER IF EXISTS on_auth_user_created ON auth.users;
 DROP TRIGGER IF EXISTS on_auth_user_confirmed ON auth.users;
 
 -- -----------------------------------------------------------------------------
--- 3. Views (migration 001)
+-- 3. Views (the *_views.sql migrations): every view in `public`.
 -- -----------------------------------------------------------------------------
-DROP VIEW IF EXISTS public.tournament_payout_summary CASCADE;
-DROP VIEW IF EXISTS public.current_fide_ratings CASCADE;
-DROP VIEW IF EXISTS public.current_mcf_ratings CASCADE;
+DO $$
+DECLARE
+  r record;
+BEGIN
+  FOR r IN
+    SELECT c.oid::regclass AS vw
+    FROM pg_class c
+    JOIN pg_namespace n ON n.oid = c.relnamespace
+    WHERE n.nspname = 'public' AND c.relkind = 'v'
+  LOOP
+    EXECUTE 'DROP VIEW IF EXISTS ' || r.vw || ' CASCADE';
+  END LOOP;
+END $$;
 
 -- -----------------------------------------------------------------------------
--- 4. Tables (migration 001): every table in `public`. CASCADE also removes
+-- 4. Tables (the *_table.sql migrations): every table in `public`. CASCADE also removes
 --    their RLS policies, triggers, indexes and foreign keys.
 -- -----------------------------------------------------------------------------
 DO $$
@@ -97,11 +107,11 @@ BEGIN
 END $$;
 
 -- -----------------------------------------------------------------------------
--- 5. Functions (migrations 003 / 006). Drops every function in `public`
---    (all are app-owned), including any that backed the dropped trigger.
---    This is what removes app_user_id() / can_act_for() / the identity guard
---    (003) without needing to name them — the guard's own trigger went with
---    public.users above, and the users grants revoked in 004 died with the table.
+-- 5. Functions (the *_functions.sql migrations). Drops every function in
+--    `public` (all are app-owned), including any that backed the dropped
+--    triggers, so can_act_for() and the identity guard go without being
+--    named. The guard's own trigger went with public.users above, and the
+--    schema-wide grants in 010_privileges.sql died with the tables.
 -- -----------------------------------------------------------------------------
 DO $$
 DECLARE
@@ -118,7 +128,8 @@ BEGIN
 END $$;
 
 -- -----------------------------------------------------------------------------
--- 6. Enums (migration 001): every enum type in `public`.
+-- 6. Enums (each created with the table that first uses it): every enum type
+--    in `public`, role_scope included.
 -- -----------------------------------------------------------------------------
 DO $$
 DECLARE

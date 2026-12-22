@@ -5,6 +5,8 @@
 - Issue: #497, #675
 - Update (2026-12-14): since #989 refunds have no status column, and a
   registration has at most one refund. `liveRefund` became `registrationRefund`.
+- Update (2026-12-22): since #1072 the migrations are one file per table and
+  step; `refund_fire_due` is in `423_refunds_functions.sql`.
 
 ## Context
 

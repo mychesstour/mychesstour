@@ -38,7 +38,7 @@ BEGIN
   v_reporter := test.account('bug-reporter@test.local', 'Bug', 'Reporter', v_reporter_auth);
   v_admin := test.account('bug-admin@test.local', 'Bug', 'Admin', v_admin_auth);
 
-  -- Created by migration 007; the ON CONFLICT keeps this test independent of it.
+  -- Seeded by 011_roles_table.sql; the ON CONFLICT keeps this test independent of it.
   INSERT INTO roles (name, scope) VALUES ('platform_admin', 'global')
     ON CONFLICT (name) DO NOTHING;
   SELECT id INTO v_admin_role FROM roles WHERE name = 'platform_admin';

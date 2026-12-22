@@ -181,7 +181,7 @@ export async function notifyInvitationResponded(invitationId: string): Promise<v
         inviteeEmail: inv.email,
         organizationName: inv.organizations?.name ?? "",
         orgId: inv.organization_id,
-        role: (inv.roles?.name ?? "member") as MemberInvitationRole,
+        role: (inv.roles?.name ?? "admin") as MemberInvitationRole,
         accepted: inv.status === "accepted",
       },
       recipientLocale(inv.inviter.locale),

@@ -440,14 +440,13 @@ describe("PATCH /api/v1/organizations/:orgId/members/:id", () => {
       expect(json.data).toMatchObject({ user_id: TARGET_ID, role: "admin" });
     });
 
-    it("accepts 'member' as a valid role", async () => {
+    it("rejects 'member', which no longer exists", async () => {
       const res = await PATCH(
         makePatchRequest(ORG_ID, TARGET_ID, { role: "member" }),
         { params: Promise.resolve({ orgId: ORG_ID, id: TARGET_ID }) },
       );
-      expect(res.status).toBe(200);
-      const json = await res.json();
-      expect(json.data.role).toBe("member");
+      expect(res.status).toBe(400);
+      expect((await res.json()).error.code).toBe("VALIDATION_ERROR");
     });
 
     it("returns 500 when role lookup fails", async () => {

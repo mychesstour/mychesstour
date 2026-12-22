@@ -97,7 +97,7 @@ END $$;
 DO $$
 DECLARE
   v_owner_role  integer;
-  v_member_role integer;
+  v_admin_role  integer;
   v_org       uuid;
   v_owner     uuid;
   v_member    uuid;
@@ -124,7 +124,7 @@ DECLARE
   v_audit     audit_logs;
 BEGIN
   SELECT id INTO v_owner_role  FROM roles WHERE name = 'owner'  AND scope = 'organization';
-  SELECT id INTO v_member_role FROM roles WHERE name = 'member' AND scope = 'organization';
+  SELECT id INTO v_admin_role FROM roles WHERE name = 'admin' AND scope = 'organization';
 
   v_owner := test.account('tw-owner@test.local', 'O', 'T');
   v_member := test.account('tw-member@test.local', 'M', 'T', v_member_auth);
@@ -138,7 +138,7 @@ BEGIN
     VALUES ('TW ORG', 'tw-org@test.local', 'company', current_organizer_agreement_version(), now(), 'approved', 'TEST-REG-1', now())
     RETURNING id INTO v_org;
   INSERT INTO organization_memberships (organization_id, user_id, role_id)
-    VALUES (v_org, v_owner, v_owner_role), (v_org, v_member, v_member_role);
+    VALUES (v_org, v_owner, v_owner_role), (v_org, v_member, v_admin_role);
 
   v_t          := pg_temp.make_tournament(v_org, 'TW ORGANIZER',  'organizer', -1,  'published');
   v_tp         := pg_temp.make_tournament(v_org, 'TW PLATFORM',   'platform',  -1,  'published');

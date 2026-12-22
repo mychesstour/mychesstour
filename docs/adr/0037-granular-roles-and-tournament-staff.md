@@ -9,6 +9,11 @@
   have shown money figures to a role without `platform.payment.read` or
   `platform.refund.read`. Each dashboard card checks its own resource's read
   key instead, and `/admin` opens for anyone holding a `platform.*` key.
+- Update (2026-12-22): #1072 rebuilds the migrations on the revised schema.
+  `member` is gone, leaving `platform_admin`, `owner` and `admin`
+  (`011_roles_table.sql`). The policy called a security bug below is not
+  carried over: `players` is public by design and `player_details` has no
+  organization-member read.
 
 ## Context
 

@@ -1318,13 +1318,11 @@
     "fallbackOrgName": "Organization",
     "roles": {
       "owner": "Owner",
-      "admin": "Admin",
-      "member": "Member"
+      "admin": "Admin"
     },
     "roleDescriptions": {
       "owner": "Full control: tournaments, members, payouts, settings.",
-      "admin": "Create and manage tournaments, view participants and payouts.",
-      "member": "View tournaments and participants only."
+      "admin": "Create and manage tournaments, view participants and payouts."
     },
     "sendFailed": "Failed to send invitation",
     "unexpected": "An unexpected error occurred. Please try again.",
@@ -1337,7 +1335,6 @@
     "sendAgain": "Send again",
     "revoking": "Revoking…",
     "revoke": "Revoke",
-    "updateRoleFailed": "Failed to update role",
     "you": "You",
     "joined": "Joined {date}",
     "remove": "Remove",
@@ -1346,7 +1343,6 @@
     "sent": "Invitation sent to {email}",
     "inviteMember": "Invite Member",
     "emailAddress": "Email address",
-    "role": "Role",
     "sendInvite": "Send Invite",
     "resendFailed": "The invitation email couldn't be sent. Check the address, then try again.",
     "revokeFailed": "Failed to revoke invitation",
@@ -2082,7 +2078,7 @@
     "accountNumberRequired": "Account number is required",
     "accountNumberDigits": "Account number must contain 5 to 20 digits (spaces and dashes allowed)",
     "accountNumberLength": "{bank} account numbers have {min}{exact, select, yes {} other { to {max}}} digits",
-    "roleAdminOrMember": "Role must be 'admin' or 'member'",
+    "roleMustBeAdmin": "Role must be 'admin'",
     "invalidMemberId": "Invalid member ID",
     "cannotChangeOwnRole": "Cannot change your own role",
     "ownerRequired": "The owner can't be removed or given another role; the organization must keep its owner",
@@ -2374,9 +2370,7 @@
     },
     "memberRole": {
       "adminLabel": "an admin",
-      "adminSummary": "create and edit tournaments, view registrations and payments, handle refunds and invite new members",
-      "memberLabel": "a member",
-      "memberSummary": "view the organization''s tournaments and registrations"
+      "adminSummary": "create and edit tournaments, view registrations and payments, handle refunds and invite new members"
     },
     "memberInvitation": {
       "subject": "{inviter} invited you to join {org} on MY Chess Tour"

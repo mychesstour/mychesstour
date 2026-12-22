@@ -1168,13 +1168,6 @@ describe("sendMemberInvitationEmail", () => {
     expect(sent().html).toContain("|https://example.com/invitations/abc_DEF-123|");
   });
 
-  it("describes what a member can do", async () => {
-    await sendMemberInvitationEmail("f@example.com", { ...base, role: "member" }, "en");
-    expect(sent().html).toContain(
-      "|a member|view the organization&#39;s tournaments and registrations|",
-    );
-  });
-
   it("escapes organizer-supplied values", async () => {
     await sendMemberInvitationEmail("f@example.com", {
       ...base,

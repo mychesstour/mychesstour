@@ -38,7 +38,7 @@ const CREATED_AT = "2026-11-17T01:00:00.000Z";
 // 30 days out (less a second, so it rounds to 30 whatever the clock says).
 const EXPIRES_AT = new Date(Date.now() + 30 * 86_400_000 - 1000).toISOString();
 
-function makeRequest(body: unknown = { email: "new@example.com", role: "member" }) {
+function makeRequest(body: unknown = { email: "new@example.com", role: "admin" }) {
   return new NextRequest(
     `http://localhost/api/v1/organizations/${ORG_ID}/members/invite`,
     {
@@ -57,7 +57,7 @@ function rpcReturns(overrides: Record<string, unknown> = {}) {
     data: {
       id: INVITATION_ID,
       email: "new@example.com",
-      role: "member",
+      role: "admin",
       created_at: CREATED_AT,
       expires_at: EXPIRES_AT,
       resent: false,
@@ -111,14 +111,20 @@ describe("POST /api/v1/organizations/:orgId/members/invite", () => {
     });
 
     it("returns 400 when email is missing", async () => {
-      const res = await call({ role: "member" });
+      const res = await call({ role: "admin" });
       expect(res.status).toBe(400);
       expect(mockRpc).not.toHaveBeenCalled();
     });
 
     it("returns 400 when email is invalid", async () => {
-      const res = await call({ email: "not-an-email", role: "member" });
+      const res = await call({ email: "not-an-email", role: "admin" });
       expect(res.status).toBe(400);
+    });
+
+    it("returns 400 when role is 'member'", async () => {
+      const res = await call({ email: "a@example.com", role: "member" });
+      expect(res.status).toBe(400);
+      expect(mockRpc).not.toHaveBeenCalled();
     });
 
     it("returns 400 when role is 'owner'", async () => {
@@ -164,7 +170,7 @@ describe("POST /api/v1/organizations/:orgId/members/invite", () => {
       expect((await res.json()).data).toEqual({
         id: INVITATION_ID,
         email: "new@example.com",
-        role: "member",
+        role: "admin",
         status: "pending",
         invited_at: CREATED_AT,
         expires_at: EXPIRES_AT,
