@@ -60,6 +60,9 @@ DECLARE
   v_row     fide_ratings;
   v_failed  boolean;
 BEGIN
+  -- FIDE's record comes first: ratings and claims need the id in fide_players.
+  INSERT INTO fide_players (id, name) VALUES (900001, 'History, One'), (900002, 'History, Two');
+
   -- ===== R1: one row per month, the later sync winning =======================
   PERFORM pg_temp.sync(900001, v_this, 1500::smallint, NULL);
   PERFORM pg_temp.sync(900001, v_this, 1520::smallint, 'CM');
