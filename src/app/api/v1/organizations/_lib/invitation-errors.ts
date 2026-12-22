@@ -40,7 +40,7 @@ export function invitationErrorResponse(
   if (is("INVITATION_INVALID_ROLE")) {
     return respond(
       "VALIDATION_ERROR",
-      errorText("roleAdminOrMember"),
+      errorText("roleMustBeAdmin"),
       400,
     );
   }

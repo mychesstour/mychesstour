@@ -1,4 +1,4 @@
-export type Role = "owner" | "admin" | "member";
+export type Role = "owner" | "admin";
 
 export type UserOrganization = {
   id: string;
@@ -16,12 +16,8 @@ export const ROLE_CONFIG: Record<Role, { label: string; className: string }> = {
     label: "Admin",
     className: "bg-info-bg text-info border border-info-border",
   },
-  member: {
-    label: "Member",
-    className: "bg-bg-raised text-text-secondary border border-border",
-  },
 };
 
 export function getRoleConfig(role: string) {
-  return ROLE_CONFIG[role as Role] ?? ROLE_CONFIG.member;
+  return ROLE_CONFIG[role as Role] ?? ROLE_CONFIG.admin;
 }

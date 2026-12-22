@@ -11,7 +11,7 @@ import { errorText, withRequestLocale } from "@/i18n/api-locale";
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-const VALID_ROLES = ["admin", "member"] as const;
+const VALID_ROLES = ["admin"] as const;
 type MemberRole = (typeof VALID_ROLES)[number];
 
 async function resolveOrgAccess(
@@ -177,7 +177,7 @@ async function handlePatch(
       {
         error: {
           code: "VALIDATION_ERROR",
-          message: errorText("roleAdminOrMember"),
+          message: errorText("roleMustBeAdmin"),
         },
       },
       { status: 400 },

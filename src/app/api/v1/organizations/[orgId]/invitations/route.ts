@@ -45,7 +45,7 @@ async function handleGet(
   const invitations = data.map((row) => ({
     id: row.id,
     email: row.email,
-    role: row.roles?.name ?? "member",
+    role: row.roles?.name ?? "admin",
     invited_at: row.created_at,
     expires_at: row.expires_at,
     days_left: daysUntil(row.expires_at),

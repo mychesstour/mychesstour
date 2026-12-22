@@ -13,6 +13,8 @@
   column, `GENERATED ALWAYS AS (canonical_email(email))`, and refuses direct
   writes. `chk_users_email_canonical` and `set_users_email_canonical` are gone;
   the `lower_email` trigger (`lower_users_email`) only lower-cases `email`.
+- Update (2026-12-22): since #1072 `canonical_email()` is in
+  `041_users_table.sql`, ahead of the generated column that uses it.
 
 ## Context
 

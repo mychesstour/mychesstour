@@ -3,6 +3,9 @@
 - Status: Accepted
 - Date: 2026-11-21
 - Issue: #675
+- Update (2026-12-22): since #1072 the organization roles are `owner` and
+  `admin` (`member` is gone). Roles are seeded in `011_roles_table.sql` and
+  their permissions in `031_role_permissions_table.sql`.
 
 ## Context
 

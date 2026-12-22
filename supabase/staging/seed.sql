@@ -17,8 +17,9 @@
 --     prize pool (pending_funding).
 --
 -- Run it on a freshly built database (supabase/staging/drop_all.sql, then
--- `supabase db push`): migrations 001–007 first, since the roles come from
--- 007 and compute_registration_amounts / create_dependent from 003 and 006.
+-- `supabase db push`): every migration first, since the roles come from
+-- 011_roles_table.sql, create_dependent from 153_guardianships_functions.sql
+-- and compute_registration_amounts from 403_payments_functions.sql.
 -- Password for all seed accounts: Abcd!234
 --
 -- Identity note: inserting into auth.users fires on_auth_user_created, which

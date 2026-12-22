@@ -66,7 +66,7 @@ describe("GET /api/v1/organizations/:orgId/invitations", () => {
         status: "pending",
         created_at: "2026-10-01T00:00:00Z",
         expires_at: PAST,
-        roles: { name: "member" },
+        roles: { name: "admin" },
         inviter: null,
       },
     ];

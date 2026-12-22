@@ -292,11 +292,11 @@ BEGIN
   INSERT INTO organization_memberships (organization_id, user_id, role_id)
     SELECT v_inv_org, v_inviter, id FROM roles WHERE name = 'owner' AND scope = 'organization';
 
-  PERFORM create_organization_invitation(v_inv_org, 'x8-old@test.local', 'member', v_inviter,
+  PERFORM create_organization_invitation(v_inv_org, 'x8-old@test.local', 'admin', v_inviter,
                                          encode(sha256('x8-a'::bytea), 'hex'));
-  PERFORM create_organization_invitation(v_inv_org, 'x8-new@test.local', 'member', v_inviter,
+  PERFORM create_organization_invitation(v_inv_org, 'x8-new@test.local', 'admin', v_inviter,
                                          encode(sha256('x8-b'::bytea), 'hex'));
-  PERFORM create_organization_invitation(v_inv_org, 'x8-someone@test.local', 'member', v_inviter,
+  PERFORM create_organization_invitation(v_inv_org, 'x8-someone@test.local', 'admin', v_inviter,
                                          encode(sha256('x8-c'::bytea), 'hex'));
   SELECT md5(string_agg(row_to_json(a)::text, '|' ORDER BY a.id)) INTO v_other_inv
     FROM audit_logs a

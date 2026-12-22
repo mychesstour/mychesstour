@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { validateEmail } from "@/services/auth/auth-validation";
 import { errorText } from "@/i18n/api-locale";
 
-const VALID_ROLES = ["admin", "member"] as const;
+const VALID_ROLES = ["admin"] as const;
 type InviteRole = (typeof VALID_ROLES)[number];
 
 export interface InviteRequest {
@@ -63,7 +63,7 @@ export function validateInviteRequest(
         {
           error: {
             code: "VALIDATION_ERROR",
-            message: errorText("roleAdminOrMember"),
+            message: errorText("roleMustBeAdmin"),
           },
         },
         { status: 400 },

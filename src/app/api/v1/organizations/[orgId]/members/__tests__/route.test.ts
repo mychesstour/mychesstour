@@ -126,7 +126,7 @@ const SECOND_MEMBER_ROW = {
     last_name: "Ming",
     avatar_path: `users/${OTHER_USER_ID}/avatar.png`,
   },
-  roles: { name: "member" },
+  roles: { name: "admin" },
 };
 
 function makeRequest(orgId: string = ORG_ID): NextRequest {

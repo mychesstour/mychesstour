@@ -8,7 +8,7 @@ account's history is described in [account-deletion.md](./account-deletion.md).
 
 ## Redaction
 
-`redact_audit_snapshot()` (`003_functions_triggers.sql`) masks sensitive
+`redact_audit_snapshot()` (`213_audit_logs_functions.sql`) masks sensitive
 columns before the snapshot is written: enough to answer "did this change?",
 never enough to rebuild the value (#516, #518, #503).
 
@@ -40,7 +40,7 @@ set `app.audit_actor` / `app.audit_context`. Tests:
 ## Retention
 
 The policy is `audit_log_retention()` in
-`supabase/migrations/003_functions_triggers.sql`. This table
+`supabase/migrations/213_audit_logs_functions.sql`. This table
 describes it, and the Privacy Policy (the current version's
 `src/components/legal/versions/privacy/<version>/PrivacyEn.tsx` and
 `PrivacyMs.tsx`, shown on `/privacy` and in the signup modal) publishes it. A

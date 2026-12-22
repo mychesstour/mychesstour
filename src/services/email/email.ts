@@ -1174,14 +1174,10 @@ export async function sendOrganizerApplicationReviewEmail(
   }
 }
 
-export type MemberInvitationRole = "admin" | "member";
+export type MemberInvitationRole = "admin";
 
 const MEMBER_ROLE_COPY = {
   admin: { label: "memberRole.adminLabel", summary: "memberRole.adminSummary" },
-  member: {
-    label: "memberRole.memberLabel",
-    summary: "memberRole.memberSummary",
-  },
 } as const satisfies Record<
   MemberInvitationRole,
   { label: string; summary: string }

@@ -45,7 +45,7 @@ DO $$
 DECLARE
   v_admin     uuid;
   v_user      uuid;
-  v_member    uuid;
+  v_outsider    uuid;
   v_owner     uuid;
   v_guardian  uuid;
   v_child     uuid;
@@ -60,14 +60,13 @@ DECLARE
 BEGIN
   v_admin  := test.admin();
   v_user   := test.account('fr-user@test.local', 'Fay', 'User');
-  v_member := test.account('fr-member@test.local', 'Mo', 'Member');
+  v_outsider := test.account('fr-outsider@test.local', 'Oz', 'Outsider');
   v_owner  := test.account('fr-owner@test.local', 'Ola', 'Owner');
 
   INSERT INTO organizations (name, entity_type, approval_status, reviewed_at)
     VALUES ('FR ORG', 'individual', 'approved', now())
     RETURNING id INTO v_org;
   PERFORM test.grant(v_owner, 'owner', v_org);
-  PERFORM test.grant(v_member, 'member', v_org);
 
   INSERT INTO tournaments (organization_id, name, entry_fees)
     VALUES (v_org, 'FR DRAFT', '{"standard": {"amount_cents": 0}}')
@@ -77,8 +76,8 @@ BEGIN
   PERFORM pg_temp.expect('F1',
     pg_temp.error_of(format(
       'INSERT INTO organization_memberships (organization_id, user_id, role_id)
-       SELECT %L, %L, id FROM roles WHERE name = ''member'' AND scope = ''organization''',
-      v_org, v_member)),
+       SELECT %L, %L, id FROM roles WHERE name = ''owner'' AND scope = ''organization''',
+      v_org, v_owner)),
     '23505');
   RAISE NOTICE 'F1 PASS — a unique violation in an audited write arrives as 23505';
 
@@ -157,30 +156,30 @@ BEGIN
   -- ===== F5 ===============================================================
   PERFORM pg_temp.expect('F5 bank account',
     pg_temp.error_of(format(
-      'SELECT set_organization_bank_account(%L, ''MBBEMYKL'', ''Maybank'', ''FR'', ''1234567890'', %L)', v_org, v_member)),
+      'SELECT set_organization_bank_account(%L, ''MBBEMYKL'', ''Maybank'', ''FR'', ''1234567890'', %L)', v_org, v_outsider)),
     '42501 FORBIDDEN: bank_account.manage');
   PERFORM pg_temp.expect('F5 winner',
     pg_temp.error_of(format(
-      'SELECT record_tournament_winner(%L, ''Open'', ''1st'', test.pid(%L), %L)', v_t, v_user, v_member)),
+      'SELECT record_tournament_winner(%L, ''Open'', ''1st'', test.pid(%L), %L)', v_t, v_user, v_outsider)),
     '42501 FORBIDDEN: tournament.edit');
   PERFORM pg_temp.expect('F5 remove winner',
-    pg_temp.error_of(format('SELECT remove_tournament_winner(%L, %L, %L)', v_t, gen_random_uuid(), v_member)),
+    pg_temp.error_of(format('SELECT remove_tournament_winner(%L, %L, %L)', v_t, gen_random_uuid(), v_outsider)),
     '42501 FORBIDDEN: tournament.edit');
   PERFORM pg_temp.expect('F5 prize award',
     pg_temp.error_of(format(
-      'SELECT enter_prize_award(%L, test.pid(%L), ''Open'', ''1st'', 1000, %L)', v_t, v_user, v_member)),
+      'SELECT enter_prize_award(%L, test.pid(%L), ''Open'', ''1st'', 1000, %L)', v_t, v_user, v_outsider)),
     '42501 FORBIDDEN: payout.request');
   PERFORM pg_temp.expect('F5 withdraw award',
-    pg_temp.error_of(format('SELECT withdraw_prize_award(%L, %L, %L)', v_t, gen_random_uuid(), v_member)),
+    pg_temp.error_of(format('SELECT withdraw_prize_award(%L, %L, %L)', v_t, gen_random_uuid(), v_outsider)),
     '42501 FORBIDDEN: payout.request');
   PERFORM pg_temp.expect('F5 early payout',
-    pg_temp.error_of(format('SELECT request_early_payout(%L, %L, 1000, ''Venue'')', v_t, v_member)),
+    pg_temp.error_of(format('SELECT request_early_payout(%L, %L, 1000, ''Venue'')', v_t, v_outsider)),
     '42501 PAYOUT_FORBIDDEN: payout.request');
   PERFORM pg_temp.expect('F5 invitation',
     pg_temp.error_of(format(
-      'SELECT create_organization_invitation(%L, ''fr-new@test.local'', ''member'', %L, %L)', v_org, v_member, repeat('f', 64))),
+      'SELECT create_organization_invitation(%L, ''fr-new@test.local'', ''admin'', %L, %L)', v_org, v_outsider, repeat('f', 64))),
     '42501 INVITATION_FORBIDDEN: org.invite');
-  RAISE NOTICE 'F5 PASS — organization functions check the member''s permission themselves';
+  RAISE NOTICE 'F5 PASS — organization functions check the caller''s permission themselves';
 
   -- ===== F6 ===============================================================
   PERFORM pg_temp.expect('F6 org application NULL',

@@ -32,8 +32,8 @@
 --       with token_hash masked
 --
 -- HOW TO RUN: paste into the Supabase SQL editor (service role) AFTER applying
--- the current migrations (the owner/admin/member roles and their
--- permissions come from 007_rbac.sql). Runs inside a transaction that ROLLBACKs, so it
+-- the current migrations (the owner and admin roles come from
+-- 011_roles_table.sql, their permissions from the role_permissions migrations). Runs inside a transaction that ROLLBACKs, so it
 -- persists NOTHING. A failing assertion RAISEs; on success it prints
 -- "ALL SCENARIOS PASSED" via NOTICE.
 -- =============================================================================
@@ -44,7 +44,6 @@ DO $$
 DECLARE
   v_owner_role  integer;
   v_admin_role  integer;
-  v_member_role integer;
   v_owner       uuid;
   v_member      uuid;
   v_invitee     uuid;
@@ -71,13 +70,12 @@ DECLARE
 BEGIN
   SELECT id INTO v_owner_role  FROM roles WHERE name = 'owner'  AND scope = 'organization';
   SELECT id INTO v_admin_role  FROM roles WHERE name = 'admin'  AND scope = 'organization';
-  SELECT id INTO v_member_role FROM roles WHERE name = 'member' AND scope = 'organization';
-  IF v_owner_role IS NULL OR v_admin_role IS NULL OR v_member_role IS NULL THEN
-    RAISE EXCEPTION 'SETUP FAIL: organization roles missing — apply supabase/migrations/007_rbac.sql first';
+  IF v_owner_role IS NULL OR v_admin_role IS NULL THEN
+    RAISE EXCEPTION 'SETUP FAIL: organization roles missing — apply supabase/migrations/011_roles_table.sql first';
   END IF;
 
   v_owner := test.account('inv-owner@test.local', 'O', 'T');
-  v_member := test.account('inv-member@test.local', 'M', 'T');
+  v_member := test.account('inv-outsider@test.local', 'M', 'T');
   v_invitee := test.account('inv-invitee@test.local', 'I', 'T');
   v_stranger := test.account('inv-stranger@test.local', 'S', 'T');
 
@@ -90,15 +88,14 @@ BEGIN
 
   INSERT INTO organization_memberships (organization_id, user_id, role_id) VALUES
     (v_org, v_owner, v_owner_role),
-    (v_org, v_member, v_member_role),
     (v_pending_org, v_owner, v_owner_role);
 
   -- ---- I1: create -----------------------------------------------------------
-  v_res := create_organization_invitation(v_org, '  Inv-Invitee@Test.Local ', 'member', v_owner, v_hash_a);
+  v_res := create_organization_invitation(v_org, '  Inv-Invitee@Test.Local ', 'admin', v_owner, v_hash_a);
   v_id := (v_res->>'id')::uuid;
   SELECT * INTO v_inv FROM organization_invitations WHERE id = v_id;
   IF v_inv.email <> 'inv-invitee@test.local' OR v_inv.status <> 'pending'
-     OR v_inv.role_id <> v_member_role OR v_inv.token_hash <> v_hash_a
+     OR v_inv.role_id <> v_admin_role OR v_inv.token_hash <> v_hash_a
      OR (v_res->>'resent')::boolean THEN
     RAISE EXCEPTION 'I1 FAIL: unexpected row %', row_to_json(v_inv);
   END IF;
@@ -124,8 +121,8 @@ BEGIN
 
   -- ---- I3: no org.invite ----------------------------------------------------
   BEGIN
-    PERFORM create_organization_invitation(v_org, 'x@test.local', 'member', v_member, v_hash_c);
-    RAISE EXCEPTION 'I3 FAIL: a member without org.invite created an invitation';
+    PERFORM create_organization_invitation(v_org, 'x@test.local', 'admin', v_member, v_hash_c);
+    RAISE EXCEPTION 'I3 FAIL: an account without org.invite created an invitation';
   EXCEPTION WHEN insufficient_privilege THEN
     RAISE NOTICE 'I3 PASS — org.invite required';
   END;
@@ -141,7 +138,12 @@ BEGIN
     RAISE EXCEPTION 'I4 FAIL: a global role offered by invitation';
   EXCEPTION WHEN sqlstate '22023' THEN NULL;
   END;
-  RAISE NOTICE 'I4 PASS — only admin and member can be offered';
+  BEGIN
+    PERFORM create_organization_invitation(v_org, 'x@test.local', 'member', v_owner, v_hash_c);
+    RAISE EXCEPTION 'I4 FAIL: the removed member role offered by invitation';
+  EXCEPTION WHEN sqlstate '22023' THEN NULL;
+  END;
+  RAISE NOTICE 'I4 PASS — only admin can be offered';
 
   -- ---- I5: already a member -------------------------------------------------
   BEGIN
@@ -153,7 +155,7 @@ BEGIN
 
   -- ---- I6: unapproved organization -----------------------------------------
   BEGIN
-    PERFORM create_organization_invitation(v_pending_org, 'x@test.local', 'member', v_owner, v_hash_c);
+    PERFORM create_organization_invitation(v_pending_org, 'x@test.local', 'admin', v_owner, v_hash_c);
     RAISE EXCEPTION 'I6 FAIL: an unapproved organization invited someone';
   EXCEPTION WHEN raise_exception THEN
     IF SQLERRM NOT LIKE 'INVITATION_ORG_UNAVAILABLE%' THEN RAISE; END IF;
@@ -192,7 +194,7 @@ BEGIN
   RAISE NOTICE 'I8 PASS — accept grants the offered role; repeating it is a no-op';
 
   -- ---- I9: expired ----------------------------------------------------------
-  v_res := create_organization_invitation(v_org, 'inv-stranger@test.local', 'member', v_owner, v_hash_c);
+  v_res := create_organization_invitation(v_org, 'inv-stranger@test.local', 'admin', v_owner, v_hash_c);
   UPDATE organization_invitations SET created_at = now() - interval '8 days',
     last_sent_at = now() - interval '8 days', expires_at = now() - interval '1 second'
    WHERE id = (v_res->>'id')::uuid;
@@ -215,7 +217,7 @@ BEGIN
 
   -- ---- I10: decline ---------------------------------------------------------
   -- Re-inviting the expired address refreshes it, so it can be declined.
-  PERFORM create_organization_invitation(v_org, 'inv-stranger@test.local', 'member', v_owner, v_hash_d);
+  PERFORM create_organization_invitation(v_org, 'inv-stranger@test.local', 'admin', v_owner, v_hash_d);
   v_res := decline_organization_invitation(v_hash_d, NULL);
   SELECT * INTO v_inv FROM organization_invitations WHERE token_hash = v_hash_d;
   IF v_inv.status <> 'declined' OR v_inv.responded_by IS NOT NULL
@@ -235,11 +237,11 @@ BEGIN
   RAISE NOTICE 'I10 PASS — decline needs no account and closes the invitation';
 
   -- ---- I11: revoke ----------------------------------------------------------
-  v_res := create_organization_invitation(v_org, 'inv-stranger@test.local', 'member', v_owner, v_hash_e);
+  v_res := create_organization_invitation(v_org, 'inv-stranger@test.local', 'admin', v_owner, v_hash_e);
   v_id := (v_res->>'id')::uuid;
   BEGIN
     PERFORM revoke_organization_invitation(v_id, v_org, v_member);
-    RAISE EXCEPTION 'I11 FAIL: a member without org.invite revoked an invitation';
+    RAISE EXCEPTION 'I11 FAIL: an account without org.invite revoked an invitation';
   EXCEPTION WHEN insufficient_privilege THEN NULL;
   END;
   PERFORM revoke_organization_invitation(v_id, v_org, v_owner);
@@ -257,7 +259,7 @@ BEGIN
   RAISE NOTICE 'I11 PASS — revoke needs org.invite and kills the link';
 
   -- ---- I12: a closed invitation frees the address ---------------------------
-  v_res := create_organization_invitation(v_org, 'inv-stranger@test.local', 'member', v_owner,
+  v_res := create_organization_invitation(v_org, 'inv-stranger@test.local', 'admin', v_owner,
                                           encode(sha256('token-f'::bytea), 'hex'));
   IF (v_res->>'resent')::boolean OR (v_res->>'id')::uuid = v_id THEN
     RAISE EXCEPTION 'I12 FAIL: a closed invitation was reused (%)', v_res;
@@ -312,7 +314,7 @@ BEGIN
   RAISE NOTICE 'I14 PASS — only the invitee can decline by id';
 
   -- ---- I15: accept by id --------------------------------------------------
-  v_res := create_organization_invitation(v_org, 'inv-stranger@test.local', 'member', v_owner, v_hash_g);
+  v_res := create_organization_invitation(v_org, 'inv-stranger@test.local', 'admin', v_owner, v_hash_g);
   v_id := (v_res->>'id')::uuid;
   BEGIN
     PERFORM accept_organization_invitation_by_id(v_id, v_invitee);
@@ -322,14 +324,14 @@ BEGIN
   v_res := accept_organization_invitation_by_id(v_id, v_stranger);
   IF (v_res->>'invitation_id')::uuid <> v_id OR NOT EXISTS (
     SELECT 1 FROM organization_memberships
-     WHERE organization_id = v_org AND user_id = v_stranger AND role_id = v_member_role
+     WHERE organization_id = v_org AND user_id = v_stranger AND role_id = v_admin_role
   ) THEN
     RAISE EXCEPTION 'I15 FAIL: the invitee could not accept by id (%)', v_res;
   END IF;
   RAISE NOTICE 'I15 PASS — only the invitee can accept by id';
 
   -- ---- I16: link-based results name the invitation ------------------------
-  v_res := create_organization_invitation(v_org, 'no-account@test.local', 'member', v_owner, v_hash_h);
+  v_res := create_organization_invitation(v_org, 'no-account@test.local', 'admin', v_owner, v_hash_h);
   v_id := (v_res->>'id')::uuid;
   v_res := decline_organization_invitation(v_hash_h, NULL);
   IF (v_res->>'invitation_id')::uuid IS DISTINCT FROM v_id THEN
@@ -349,7 +351,7 @@ BEGIN
   -- Create, then re-send with a new role and token, then revoke.
   PERFORM set_config('request.headers',
     json_build_object('x-audit-actor', v_owner, 'x-audit-context', 'invitation.create')::text, true);
-  v_id := (create_organization_invitation(v_org, 'inv-audit@test.local', 'member', v_owner, v_hash_i) ->> 'id')::uuid;
+  v_id := (create_organization_invitation(v_org, 'inv-audit@test.local', 'admin', v_owner, v_hash_i) ->> 'id')::uuid;
   PERFORM create_organization_invitation(v_org, 'inv-audit@test.local', 'admin', v_owner, v_hash_j);
   PERFORM set_config('request.headers',
     json_build_object('x-audit-actor', v_owner, 'x-audit-context', 'invitation.revoke')::text, true);
@@ -386,7 +388,7 @@ BEGIN
   -- Accepting: the invitation and the membership it inserts, both as the joiner.
   PERFORM set_config('request.headers',
     json_build_object('x-audit-actor', v_owner, 'x-audit-context', 'invitation.create')::text, true);
-  v_id := (create_organization_invitation(v_org, 'inv-joiner@test.local', 'member', v_owner, v_hash_k) ->> 'id')::uuid;
+  v_id := (create_organization_invitation(v_org, 'inv-joiner@test.local', 'admin', v_owner, v_hash_k) ->> 'id')::uuid;
   PERFORM set_config('request.headers',
     json_build_object('x-audit-actor', v_joiner, 'x-audit-context', 'invitation.accept')::text, true);
   PERFORM accept_organization_invitation(v_hash_k, v_joiner);
@@ -407,7 +409,7 @@ BEGIN
   -- Declining from the email link without signing in: a context, no actor.
   PERFORM set_config('request.headers',
     json_build_object('x-audit-actor', v_owner, 'x-audit-context', 'invitation.create')::text, true);
-  v_id := (create_organization_invitation(v_org, 'inv-nobody@test.local', 'member', v_owner, v_hash_l) ->> 'id')::uuid;
+  v_id := (create_organization_invitation(v_org, 'inv-nobody@test.local', 'admin', v_owner, v_hash_l) ->> 'id')::uuid;
   PERFORM set_config('request.headers', '{"x-audit-context":"invitation.decline"}', true);
   PERFORM decline_organization_invitation(v_hash_l);
   IF NOT EXISTS (

@@ -6,8 +6,8 @@
 > [authentication-flow.md](./authentication-flow.md) (§7 covers the permission
 > gates) and the SQL source of truth in `supabase/migrations/`.
 >
-> **Source of truth:** roles/permissions/mappings are inserted by
-> `supabase/migrations/007_rbac.sql`; the check functions live in
+> **Source of truth:** roles are inserted by `supabase/migrations/011_roles_table.sql`;
+> permissions and mappings by `supabase/migrations/007_rbac.sql`; the check functions live in
 > `supabase/migrations/003_functions_triggers.sql`; the row-level policies that consume
 > them are in `supabase/migrations/004_rls.sql`. This doc reflects that code — if it ever
 > disagrees with the migrations, the migrations win.
@@ -48,16 +48,15 @@ this platform-wide?) or per-org (do you have this *in org X*?).
 
 ## 2. Roles
 
-Inserted by `supabase/migrations/007_rbac.sql`. There are **4 roles**:
+Inserted by `supabase/migrations/011_roles_table.sql`. There are **3 roles**:
 
 | Role | Scope | Attached via | Who has it |
 |---|---|---|---|
 | `platform_admin` | `global` | `user_global_roles` | MY Chess Tour staff — reviews organizer applications, OKU verifications, tournament cancellations. |
 | `owner` | `organization` | `organization_memberships` | The person who applied for and created the organization. Full control of the org. |
 | `admin` | `organization` | `organization_memberships` | A trusted org member with almost all org powers (see matrix). |
-| `member` | `organization` | `organization_memberships` | View-only org member. |
 
-There is exactly **one** global role today (`platform_admin`). The other three are
+There is exactly **one** global role today (`platform_admin`). The other two are
 organization-scoped and only mean anything inside the org they were granted in.
 
 ---
@@ -88,21 +87,21 @@ organization-scoped and only mean anything inside the org they were granted in.
 
 Straight from the `role_permissions` inserts in `supabase/migrations/007_rbac.sql`:
 
-| Permission | platform_admin | owner | admin | member |
-|---|:---:|:---:|:---:|:---:|
-| `platform.manage`   | ✅ | — | — | — |
-| `org.manage`        | — | ✅ | — | — |
-| `org.invite`        | — | ✅ | ✅ | — |
-| `tournament.create` | — | ✅ | ✅ | — |
-| `tournament.edit`   | — | ✅ | ✅ | — |
-| `tournament.delete` | — | ✅ | — | — |
-| `tournament.view`   | — | ✅ | ✅ | ✅ |
-| `registration.view` | — | ✅ | ✅ | ✅ |
-| `payment.view`      | — | ✅ | ✅ | — |
-| `refund.manage`     | — | ✅ | ✅ | — |
-| `bank_account.manage` | — | ✅ | — | — |
-| `payout.view`       | — | ✅ | ✅ | — |
-| `payout.request`    | — | ✅ | — | — |
+| Permission | platform_admin | owner | admin |
+|---|:---:|:---:|:---:|
+| `platform.manage`   | ✅ | — | — |
+| `org.manage`        | — | ✅ | — |
+| `org.invite`        | — | ✅ | ✅ |
+| `tournament.create` | — | ✅ | ✅ |
+| `tournament.edit`   | — | ✅ | ✅ |
+| `tournament.delete` | — | ✅ | — |
+| `tournament.view`   | — | ✅ | ✅ |
+| `registration.view` | — | ✅ | ✅ |
+| `payment.view`      | — | ✅ | ✅ |
+| `refund.manage`     | — | ✅ | ✅ |
+| `bank_account.manage` | — | ✅ | — |
+| `payout.view`       | — | ✅ | ✅ |
+| `payout.request`    | — | ✅ | — |
 
 **Reading the matrix:**
 
@@ -118,7 +117,6 @@ Straight from the `role_permissions` inserts in `supabase/migrations/007_rbac.sq
   organization's own settings/roles, cannot cancel/close a tournament, and cannot
   see or redirect where the organization's money is paid out. An org admin can
   see a prize pool but not fund it or name its winners.
-- **`member`** is view-only: `tournament.view` + `registration.view`.
 
 **Why `bank_account.manage` is separate from `org.manage`.** The two are held by
 the same role today, so the split buys nothing at runtime — it buys something
@@ -297,7 +295,7 @@ it never derives a player id from a user id.
 |---|---|
 | `platform_admin` | Inserted into `user_global_roles` directly (no self-serve path). The seed grants it to `chip-review@gmail.com`; in production it's a manual grant. |
 | `owner` | Granted **atomically on organizer-application approval**: `review_organization_application()` inserts the applicant's `owner` membership when a platform admin approves the org. |
-| `admin` / `member` | Granted via the org's member-invite flow (`POST .../members/invite`) — needs `org.invite`. It creates an invitation, not a membership: the invitee gets the role only by accepting it, signed in as the invited address, within 30 days (#121). Role changes go through `PATCH .../members/[id]` (needs `org.manage`). |
+| `admin` | Granted via the org's member-invite flow (`POST .../members/invite`) — needs `org.invite`. It creates an invitation, not a membership: the invitee gets the role only by accepting it, signed in as the invited address, within 30 days (#121). Role changes go through `PATCH .../members/[id]` (needs `org.manage`). |
 
 Constraints worth knowing: you cannot change or remove **yourself**, and `owner`
 is **not assignable** through the members UI (it's set only by the approval RPC).
@@ -328,8 +326,6 @@ The database holds two of these rules itself (#960):
   role management), `tournament.delete` (cancel/close, at the RLS layer),
   `bank_account.manage` (the payout account) and `payout.request` (anything that
   moves money). Everything else is identical.
-- **`member` is genuinely read-only** — it cannot create, edit, invite, or see
-  payments; only tournaments (incl. drafts) and rosters.
 - **One global role only.** There is no finer-grained platform staff role (e.g. a
   read-only auditor); `platform_admin` is all-or-nothing.
 - **`refund.manage` only decides what the manage page shows.** It gates the

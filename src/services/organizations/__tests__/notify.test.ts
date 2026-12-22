@@ -168,7 +168,7 @@ describe("notifyMemberInvited", () => {
       orgId: ORG,
       inviterId: INVITER,
       email: "farid@example.com",
-      role: "member",
+      role: "admin",
       token: "tok",
       inviterLocale: "en",
       ...extra,
@@ -182,7 +182,7 @@ describe("notifyMemberInvited", () => {
       recipientName: "Farid",
       inviterName: "Aisha Rahman",
       organizationName: "KL Chess Club",
-      role: "member",
+      role: "admin",
       invitationUrl: expect.stringMatching(/\/en\/invitations\/tok$/),
     }, "en");
   });

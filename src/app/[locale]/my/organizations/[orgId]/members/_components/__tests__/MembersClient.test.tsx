@@ -39,11 +39,10 @@ function renderMembers(
   );
 }
 
-function invite(email: string, role: "admin" | "member") {
+function invite(email: string) {
   fireEvent.change(screen.getByLabelText("Email address"), {
     target: { value: email },
   });
-  fireEvent.change(screen.getByLabelText("Role"), { target: { value: role } });
   fireEvent.click(screen.getByRole("button", { name: "Send Invite" }));
 }
 
@@ -62,7 +61,7 @@ afterEach(() => {
 const PENDING = {
   id: "inv-1",
   email: "pending@example.com",
-  role: "member",
+  role: "admin",
   invited_at: "2026-11-01T00:00:00Z",
   expires_at: "2026-12-01T00:00:00Z",
   days_left: 14,
@@ -89,7 +88,7 @@ describe("MembersClient invite", () => {
   it("sends the invitation and lists it as pending", async () => {
     respondWith(inviteResponse());
     renderMembers();
-    invite("new@example.com", "admin");
+    invite("new@example.com");
 
     expect(await screen.findByText("Invitation sent to new@example.com")).toBeTruthy();
     expect(JSON.parse(mockFetch.mock.calls[0][1].body)).toEqual({
@@ -103,7 +102,7 @@ describe("MembersClient invite", () => {
   it("says when an invitation was re-sent", async () => {
     respondWith(inviteResponse({ resent: true }));
     renderMembers();
-    invite("new@example.com", "admin");
+    invite("new@example.com");
 
     expect(await screen.findByText("Invitation re-sent to new@example.com")).toBeTruthy();
   });
@@ -111,7 +110,7 @@ describe("MembersClient invite", () => {
   it("warns when the invitation email couldn't be sent", async () => {
     respondWith(inviteResponse({ email_sent: false }));
     renderMembers();
-    invite("new@example.com", "admin");
+    invite("new@example.com");
 
     expect(
       await screen.findByText(
@@ -129,11 +128,26 @@ describe("MembersClient invite", () => {
       }),
     });
     renderMembers();
-    invite("owner@example.com", "member");
+    invite("owner@example.com");
 
     expect(
       await screen.findByText("User is already a member of this organization"),
     ).toBeTruthy();
+  });
+});
+
+describe("MembersClient members", () => {
+  it("invites as admin without offering a role", () => {
+    renderMembers();
+    expect(screen.queryByLabelText("Role")).toBeNull();
+  });
+
+  it("shows another member's role with a Remove button and no role picker", () => {
+    renderMembers({
+      members: [OWNER, { ...OWNER, user_id: "u-2", email: "a@example.com", role: "admin" }],
+    });
+    expect(screen.queryByRole("combobox")).toBeNull();
+    expect(screen.getByRole("button", { name: "Remove" })).toBeTruthy();
   });
 });
 
@@ -148,7 +162,7 @@ describe("MembersClient pending invitations", () => {
   });
 
   it("resends by inviting the same address and role again", async () => {
-    respondWith(inviteResponse({ id: "inv-1", email: "pending@example.com", role: "member", resent: true }));
+    respondWith(inviteResponse({ id: "inv-1", email: "pending@example.com", role: "admin", resent: true }));
     renderMembers({ invitations: [{ ...PENDING, expired: true, days_left: 0 }] });
 
     fireEvent.click(screen.getByRole("button", { name: "Send again" }));
@@ -156,7 +170,7 @@ describe("MembersClient pending invitations", () => {
     expect(await screen.findByText("Expires in 30 days")).toBeTruthy();
     expect(JSON.parse(mockFetch.mock.calls[0][1].body)).toEqual({
       email: "pending@example.com",
-      role: "member",
+      role: "admin",
     });
     expect(screen.queryByText("Expired")).toBeNull();
   });
@@ -192,7 +206,7 @@ describe("MembersClient pending invitations", () => {
       <MembersClient
         orgId={ORG_ID}
         orgName="Test Organization"
-        members={[OWNER, { ...OWNER, user_id: "u-2", email: "m@example.com", role: "member" }]}
+        members={[OWNER, { ...OWNER, user_id: "u-2", email: "m@example.com", role: "admin" }]}
         invitations={[PENDING]}
         currentUserId="u-2"
       />,
