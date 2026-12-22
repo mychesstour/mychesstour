@@ -9,10 +9,8 @@
 -- Covers:
 --   X1  a live account (deleted_at NULL) is refused with USER_NOT_DELETED
 --   X2  after a soft delete, none of the user's personal data survives in their
---       users / players audit rows; the rows themselves, and the
---       allowlisted ids and timestamps, do
---   X3  payments and registrations audit rows are byte-for-byte unchanged,
---       including a changed_by that points at the deleted user
+--       users / players / player_details / oku_verifications audit rows; the
+--       rows themselves, and the allowlisted ids, states and timestamps, do
 --   X4  a non-financial row the user authored keeps everything but changed_by
 --   X5  re-running is a no-op
 --   X6  another user's history is untouched, and "Users can view own account
@@ -24,6 +22,10 @@
 --       they used before, are anonymised but kept; an invitation to someone
 --       else is untouched; re-running changes nothing
 --
+-- That financial audit rows (registrations, payments and the rest) stay
+-- byte-for-byte, changed_by included, is checked with the payment tables
+-- (#1112), which this suite's fixtures don't build.
+--
 -- HOW TO RUN: paste into the Supabase SQL editor (service role) AFTER applying
 -- the current migrations. Runs inside a transaction that ROLLBACKs, so it builds
 -- throwaway fixtures and persists NOTHING. A failing assertion RAISEs (and rolls
@@ -32,17 +34,8 @@
 
 BEGIN;
 
--- A registration payment is a line item on a checkout attempt (#506).
-CREATE FUNCTION pg_temp.new_attempt(p_tournament uuid, p_payer uuid, p_total integer)
-RETURNS uuid LANGUAGE sql AS $$
-  INSERT INTO checkout_attempts (tournament_id, payer_user_id, total_gross_cents, due_at)
-  VALUES (p_tournament, p_payer, p_total, now() + interval '10 minutes')
-  RETURNING id;
-$$;
-
 DO $$
 DECLARE
-  c_financial  constant text[] := ARRAY['payments', 'refunds', 'payouts', 'registrations', 'checkout_attempts'];
   v_auth_a     uuid := gen_random_uuid();
   v_auth_b     uuid := gen_random_uuid();
   v_a          uuid;
@@ -53,9 +46,6 @@ DECLARE
   v_pb         uuid;
   v_pc         uuid;
   v_org        uuid;
-  v_tour       uuid;
-  v_reg        uuid;
-  v_fin_before text;
   v_b_before   text;
   v_rows_a     integer;
   v_count      integer;
@@ -70,65 +60,35 @@ DECLARE
 BEGIN
   -- ---- fixtures (service role: RLS not enforced) --------------------------
   v_a := test.account('anon-me@test.local', 'Aisyah', 'Rahmanova', v_auth_a);
-  INSERT INTO fide_players (id, name) VALUES (98765432, 'Rahmanova, Aisyah');
-  UPDATE player_details SET date_of_birth = '2010-05-17' WHERE player_id = test.pid(v_a);
-  UPDATE players SET
-      gender = 'female',
-      nationality = 'MY',
-      fide_id = 98765432,
-      oku_status = 'rejected',
-      oku_rejection_reason = 'Card shows a diagnosis of zzcondition',
-      oku_reviewed_at = now(),
-      oku_document_path = 'players/' || test.pid(v_a)::text || '/oku/card.pdf'
-    WHERE id = test.pid(v_a);
   v_pa := test.pid(v_a);
-  -- A prize bank account (#523): its audit rows are keyed by the account id,
-  -- not the user id, and must be anonymised all the same.
-  -- Bank details are held only with financial-data consent (#451).
-  PERFORM record_sensitive_data_consent(test.pid(v_a), 'financial', true, '2026-11-19');
-  PERFORM set_player_bank_account(test.pid(v_a), 'MBBEMYKL', 'Maybank', 'Aisyah Rahmanova', '514100009999');
+  INSERT INTO fide_players (id, name) VALUES (98765432, 'Rahmanova, Aisyah');
+  UPDATE player_details SET date_of_birth = '2010-05-17' WHERE player_id = v_pa;
+  UPDATE players SET gender = 'female', nationality = 'MY', fide_id = 98765432 WHERE id = v_pa;
+  INSERT INTO oku_verifications (player_id, status, document_path, submitted_by, submitted_at, reviewed_at, review_note)
+    VALUES (v_pa, 'rejected', 'players/' || v_pa || '/oku/card.pdf', v_a, now(), now(),
+            'Card shows a diagnosis of zzcondition');
 
   v_b := test.account('keep-me@test.local', 'Bryan', 'Keepwell', v_auth_b);
   UPDATE player_details SET date_of_birth = '2001-01-01'
     WHERE player_id = test.pid(v_b);
   v_pb := test.pid(v_b);
 
-  INSERT INTO organizations (name, entity_type) VALUES ('ANONYMISATION ORG', 'individual') RETURNING id INTO v_org;
-  INSERT INTO tournaments (
-    organization_id, name, venue_name, venue_state, venue_address,
-    start_date, end_date, registration_deadline, format_type, rounds, pairing_system, base_minutes, increment_seconds,
-    entry_fees, max_participants
-  ) VALUES (
-    v_org, 'ANONYMISATION CUP', 'Hall', 'Selangor', '1 Test Road',
-    current_date + 30, current_date + 31, now() + interval '20 days',
-    'classical', 5, 'swiss',
-    90, 30,
-    '{"standard":{"amount_cents":10000}}'::jsonb, 20
-  ) RETURNING id INTO v_tour;
+  v_org := test.organization('ANONYMISATION ORG');
 
-  -- Writes made AS user A, so changed_by = A: their own profile, a
-  -- non-financial row elsewhere, and two financial rows.
+  -- Writes made AS user A, so changed_by = A: their own profile and a row
+  -- elsewhere.
   PERFORM set_config('request.jwt.claims', json_build_object('sub', v_auth_a)::text, true);
   UPDATE players SET nationality = 'SG' WHERE user_id = v_a;
   UPDATE organizations SET name = 'ANONYMISATION ORG RENAMED' WHERE id = v_org;
-  INSERT INTO registrations (player_id, tournament_id, fee_tier)
-    VALUES (test.pid(v_a), v_tour, 'standard')
-    RETURNING id INTO v_reg;
-  INSERT INTO payments (type, tournament_id, registration_id, user_id, organization_id,
-                        gross_amount_cents, net_amount_cents, checkout_attempt_id, fee_tier)
-    VALUES ('registration', v_tour, v_reg, v_a, v_org, 10000, 10000,
-            pg_temp.new_attempt(v_tour, v_a, 10000), 'standard');
 
   PERFORM set_config('request.jwt.claims', json_build_object('sub', v_auth_b)::text, true);
   UPDATE players SET nationality = 'MY' WHERE user_id = v_b;
   PERFORM set_config('request.jwt.claims', '{}', true);
 
-  IF NOT EXISTS (SELECT 1 FROM audit_logs WHERE changed_by = v_a AND table_name = 'registrations') THEN
-    RAISE EXCEPTION 'fixture FAIL: registration audit row was not attributed to user A';
+  IF NOT EXISTS (SELECT 1 FROM audit_logs WHERE changed_by = v_a AND table_name = 'organizations') THEN
+    RAISE EXCEPTION 'fixture FAIL: the organizations audit row was not attributed to user A';
   END IF;
 
-  SELECT md5(string_agg(row_to_json(a)::text, '|' ORDER BY a.id)) INTO v_fin_before
-    FROM audit_logs a WHERE a.table_name = ANY (c_financial);
   SELECT md5(string_agg(row_to_json(a)::text, '|' ORDER BY a.id)) INTO v_b_before
     FROM audit_logs a
     WHERE ((a.table_name = 'users' AND a.record_id = v_b::text) OR (a.table_name = 'players' AND a.record_id = v_pb::text));
@@ -150,14 +110,14 @@ BEGIN
   UPDATE users SET deleted_at = now() WHERE id = v_a;
 
   SELECT count(*) INTO v_rows_a FROM audit_logs
-    WHERE ((table_name = 'users' AND record_id = v_a::text) OR (table_name = 'players' AND record_id = v_pa::text))
-       OR (table_name = 'player_bank_accounts' AND new_data ->> 'player_id' = v_pa::text);
+    WHERE ((table_name = 'users' AND record_id = v_a::text)
+          OR (table_name IN ('players', 'player_details', 'oku_verifications') AND record_id = v_pa::text));
 
   -- Guard against a vacuous pass: the pattern below must match going in.
   IF NOT EXISTS (
     SELECT 1 FROM audit_logs a
-    WHERE a.table_name = 'players' AND a.record_id = v_pa::text
-      AND a.old_data::text ~* 'zzcondition'
+    WHERE a.table_name = 'oku_verifications' AND a.record_id = v_pa::text
+      AND a.new_data::text ~* 'zzcondition'
   ) THEN
     RAISE EXCEPTION 'X2 fixture FAIL: user A''s snapshots do not carry the OKU note to begin with';
   END IF;
@@ -170,16 +130,16 @@ BEGIN
   END IF;
   IF EXISTS (
     SELECT 1 FROM audit_logs a
-    WHERE (((a.table_name = 'users' AND a.record_id = v_a::text) OR (a.table_name = 'players' AND a.record_id = v_pa::text))
-        OR (a.table_name = 'player_bank_accounts' AND COALESCE(a.new_data, a.old_data) ->> 'player_id' = v_pa::text))
-      AND concat(a.old_data::text, a.new_data::text) ~* 'anon-me@|aisyah|rahmanova|2010-05-17|98765432|maybank|MBBEMYKL|zzcondition|"female"|"rejected"|malaysian'
+    WHERE ((a.table_name = 'users' AND a.record_id = v_a::text)
+        OR (a.table_name IN ('players', 'player_details', 'oku_verifications') AND a.record_id = v_pa::text))
+      AND concat(a.old_data::text, a.new_data::text) ~* 'anon-me@|aisyah|rahmanova|2010-05-17|98765432|zzcondition|card\.pdf|"female"|"MY"|"SG"'
   ) THEN
     RAISE EXCEPTION 'X2 FAIL: personal data survives in user A''s audit snapshots';
   END IF;
 
   SELECT count(*) INTO v_count FROM audit_logs
-    WHERE ((table_name = 'users' AND record_id = v_a::text) OR (table_name = 'players' AND record_id = v_pa::text))
-       OR (table_name = 'player_bank_accounts' AND new_data ->> 'player_id' = v_pa::text);
+    WHERE ((table_name = 'users' AND record_id = v_a::text)
+          OR (table_name IN ('players', 'player_details', 'oku_verifications') AND record_id = v_pa::text));
   IF v_count <> v_rows_a THEN
     RAISE EXCEPTION 'X2 FAIL: % audit rows left of % — anonymising must not delete history', v_count, v_rows_a;
   END IF;
@@ -192,20 +152,15 @@ BEGIN
      OR v_json ->> 'email' IS DISTINCT FROM '[anonymised]' THEN
     RAISE EXCEPTION 'X2 FAIL: users snapshot kept the wrong keys: %', v_json;
   END IF;
+  IF (SELECT new_data ->> 'status' FROM audit_logs
+        WHERE table_name = 'oku_verifications' AND record_id = v_pa::text
+        ORDER BY id DESC LIMIT 1) IS DISTINCT FROM 'rejected' THEN
+    RAISE EXCEPTION 'X2 FAIL: the OKU verification lost its status';
+  END IF;
   RAISE NOTICE 'X2 PASS — % snapshots anonymised, rows and ids/timestamps kept', v_snap;
 
-  -- ---- X3: financial rows untouched ---------------------------------------
-  IF (SELECT md5(string_agg(row_to_json(a)::text, '|' ORDER BY a.id))
-        FROM audit_logs a WHERE a.table_name = ANY (c_financial)) IS DISTINCT FROM v_fin_before THEN
-    RAISE EXCEPTION 'X3 FAIL: a payments/refunds/payouts/registrations audit row changed';
-  END IF;
-  IF NOT EXISTS (SELECT 1 FROM audit_logs WHERE changed_by = v_a AND table_name = 'payments') THEN
-    RAISE EXCEPTION 'X3 FAIL: changed_by on a payments audit row was cleared';
-  END IF;
-  RAISE NOTICE 'X3 PASS — financial audit rows unchanged';
-
   -- ---- X4: authored non-financial rows lose only changed_by ---------------
-  IF EXISTS (SELECT 1 FROM audit_logs WHERE changed_by = v_a AND table_name <> ALL (c_financial)) THEN
+  IF EXISTS (SELECT 1 FROM audit_logs WHERE changed_by = v_a) THEN
     RAISE EXCEPTION 'X4 FAIL: a non-financial audit row still names user A as changed_by';
   END IF;
   SELECT new_data INTO v_json FROM audit_logs
@@ -244,7 +199,8 @@ BEGIN
 
   IF v_count = 0 OR v_count <> (
     SELECT count(*) FROM audit_logs
-    WHERE ((table_name = 'users' AND record_id = v_b::text) OR (table_name = 'players' AND record_id = v_pb::text))
+    WHERE ((table_name = 'users' AND record_id = v_b::text)
+        OR (table_name IN ('players', 'player_details') AND record_id = v_pb::text))
   ) THEN
     RAISE EXCEPTION 'X6 FAIL: user B sees % audit rows through RLS (expected exactly their own)', v_count;
   END IF;
@@ -287,9 +243,7 @@ BEGIN
   UPDATE users SET email = 'x8-new@test.local' WHERE id = v_d;
 
   v_inviter := test.account('x8-inviter@test.local', 'Ivan', 'Viter', gen_random_uuid());
-  INSERT INTO organizations (name, entity_type, agreement_version, agreement_accepted_at, approval_status, registration_number, reviewed_at)
-    VALUES ('X8 ORG', 'society', current_organizer_agreement_version(), now(), 'approved', 'TEST-REG-1', now())
-    RETURNING id INTO v_inv_org;
+  v_inv_org := test.organization('X8 ORG');
   INSERT INTO organization_staff (organization_id, user_id, role_id)
     SELECT v_inv_org, v_inviter, id FROM roles WHERE name = 'owner' AND scope = 'organization';
 

@@ -127,7 +127,7 @@ export async function listInvitationsForUser(
   const { data, error } = await supabaseAdmin
     .rpc("pending_organization_invitations_for_user", { p_user_id: userId })
     .select(INVITATION_VIEW_SELECT)
-    .order("last_sent_at", { ascending: false });
+    .order("sent_at", { ascending: false });
 
   if (error) {
     throw new Error(`Failed to load invitations: ${error.message}`);

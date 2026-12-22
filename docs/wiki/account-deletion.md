@@ -13,7 +13,7 @@ An account is a `users` row, keyed by the Supabase Auth id: `users.id` *is* `aut
 | Auth account (`auth.users`), sign-in identities, `users` row, `players` row | Deleted, the last three by the foreign key cascade from `auth.users` | Personal profile data; the auth account holds the email and the name given at signup |
 | Avatar, OKU card (storage) | Deleted | Personal files |
 | `sensitive_data_consents` (health consent history) | Deleted, by the foreign key cascade | It records consent to hold data that is now gone |
-| `users` / `players` audit history | Kept as rows, every personal field replaced with `[anonymised]` | The history of *when* the account changed survives; the content does not |
+| `users` / `players` / `player_details` / `oku_verifications` audit history | Kept as rows, every personal field replaced with `[anonymised]`; ids, timestamps and an OKU verification's status and reviewer survive | The history of *when* the account changed survives; the content does not |
 | Other audit rows the user wrote (`changed_by`) | Kept, `changed_by` cleared | They record changes to other records, not to the user |
 | `registrations`, `payments`, `refunds`, `payouts` and their audit rows | Kept, `player_id` / `user_id` set to NULL by the foreign key | Financial records, kept 7 years (Income Tax Act). This overrides the deletion request |
 | Organisation documents the user uploaded | Kept | Business verification documents belong to the organisation, not the uploader. The daily purge removes them 30 days after the organization is deleted ([organization-offboarding.md](./organization-offboarding.md)) |
@@ -25,6 +25,7 @@ An account is a `users` row, keyed by the Supabase Auth id: `users.id` *is* `aut
 | `account_handover` they are either side of; `helper_invitations` they sent | Deleted by the foreign key cascade | A handover or invitation means nothing once either side is gone |
 | `helper_invitations` that reached their mailbox from someone else | Deleted by hand in step 4 | The row holds their address but no key to their account |
 | Audit history of those guardianship rows | Kept as rows, ids, states and timestamps only; the address, token hash and relationship replaced with `[anonymised]` (#965) | Who acted for whom, and when, survives by id; what the link said about the person does not |
+| Audit history of `profile_claim_requests` they made, or about their player | Kept as rows, ids, status and review times only; the review note replaced with `[anonymised]` (#1100) | The claim's outcome survives by id |
 
 The foreign keys to `users` and `players` are `ON DELETE SET NULL` or `ON DELETE CASCADE`, so nothing on this list refuses the delete; step 2 is about what support has to settle first. The audit-log step is the part that is easy to forget: deleting the rows does **not** reach `audit_logs`, which still holds full copies of them (#503).
 
@@ -108,7 +109,8 @@ DELETE FROM auth.users WHERE id = '<users.id>';
 -- Also anonymises the account's player row history, finding the player id
 -- through the audit rows, the audit rows of invitations addressed to them,
 -- finding every address they've had in their own users audit history, and of
--- the guardianships, account handovers and helper invitations they were part of.
+-- the guardianships, account handovers, helper invitations and profile claims
+-- they were part of (with player_details and oku_verifications, #1100).
 SELECT * FROM anonymise_user_audit_logs('<users.id>');
 
 COMMIT;

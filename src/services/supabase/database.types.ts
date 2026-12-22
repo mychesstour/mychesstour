@@ -431,14 +431,14 @@ isOneToOne: false
                   ]
                 },"organization_invitations": {
                   Row: {
-                    "created_at": string,"email": string,"expires_at": string,"id": string,"invited_by": string | null,"last_sent_at": string,"organization_id": string,"responded_at": string | null,"responded_by": string | null,"role_id": number,"role_scope": Database["public"]['Enums']["role_scope"],"status": Database["public"]['Enums']["invitation_status"],"token_hash": string
+                    "email": string,"expires_at": string,"id": string,"invited_by": string | null,"organization_id": string,"responded_at": string | null,"revoked_at": string | null,"revoked_by": string | null,"role_id": number,"sent_at": string,"status": Database["public"]['Enums']["invitation_status"],"token_hash": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"email": string,"expires_at": string,"id"?: string,"invited_by"?: string | null,"last_sent_at"?: string,"organization_id": string,"responded_at"?: string | null,"responded_by"?: string | null,"role_id": number,"role_scope"?: Database["public"]['Enums']["role_scope"],"status"?: Database["public"]['Enums']["invitation_status"],"token_hash": string
+                    "email": string,"expires_at": string,"id"?: string,"invited_by"?: string | null,"organization_id": string,"responded_at"?: string | null,"revoked_at"?: string | null,"revoked_by"?: string | null,"role_id": number,"sent_at"?: string,"status"?: Database["public"]['Enums']["invitation_status"],"token_hash": string
                   }
                   Update: {
-                    "created_at"?: string,"email"?: string,"expires_at"?: string,"id"?: string,"invited_by"?: string | null,"last_sent_at"?: string,"organization_id"?: string,"responded_at"?: string | null,"responded_by"?: string | null,"role_id"?: number,"role_scope"?: Database["public"]['Enums']["role_scope"],"status"?: Database["public"]['Enums']["invitation_status"],"token_hash"?: string
+                    "email"?: string,"expires_at"?: string,"id"?: string,"invited_by"?: string | null,"organization_id"?: string,"responded_at"?: string | null,"revoked_at"?: string | null,"revoked_by"?: string | null,"role_id"?: number,"sent_at"?: string,"status"?: Database["public"]['Enums']["invitation_status"],"token_hash"?: string
                   }
                   Relationships: [
                     {
@@ -454,17 +454,17 @@ isOneToOne: false
       referencedRelation: "organizations"
       referencedColumns: ["id"]
     },{
-      foreignKeyName: "organization_invitations_responded_by_fkey"
-      columns: ["responded_by"]
+      foreignKeyName: "organization_invitations_revoked_by_fkey"
+      columns: ["revoked_by"]
 isOneToOne: false
       referencedRelation: "users"
       referencedColumns: ["id"]
     },{
-      foreignKeyName: "organization_invitations_role_fkey"
-      columns: ["role_id","role_scope"]
+      foreignKeyName: "organization_invitations_role_id_fkey"
+      columns: ["role_id"]
 isOneToOne: false
       referencedRelation: "roles"
-      referencedColumns: ["id","scope"]
+      referencedColumns: ["id"]
     }
                   ]
                 },"organization_pricing_plans": {
@@ -1741,17 +1741,16 @@ isOneToOne: false
                            },
 "pending_organization_invitations_for_user":
 { Args: { "p_user_id": string }; Returns: {
-              "created_at": string,
-"email": string,
+              "email": string,
 "expires_at": string,
 "id": string,
 "invited_by": string | null,
-"last_sent_at": string,
 "organization_id": string,
 "responded_at": string | null,
-"responded_by": string | null,
+"revoked_at": string | null,
+"revoked_by": string | null,
 "role_id": number,
-"role_scope": Database["public"]['Enums']["role_scope"],
+"sent_at": string,
 "status": Database["public"]['Enums']["invitation_status"],
 "token_hash": string
             }[]

@@ -58,7 +58,7 @@ function rpcReturns(overrides: Record<string, unknown> = {}) {
       id: INVITATION_ID,
       email: "new@example.com",
       role: "admin",
-      created_at: CREATED_AT,
+      sent_at: CREATED_AT,
       expires_at: EXPIRES_AT,
       resent: false,
       ...overrides,

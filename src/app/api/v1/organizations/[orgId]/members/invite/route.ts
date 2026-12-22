@@ -20,7 +20,7 @@ type CreatedInvitation = {
   id: string;
   email: string;
   role: string;
-  created_at: string;
+  sent_at: string;
   expires_at: string;
   resent: boolean;
 };
@@ -103,7 +103,7 @@ async function handlePost(
         email,
         role,
         status: "pending",
-        invited_at: invitation.created_at,
+        invited_at: invitation.sent_at,
         expires_at: invitation.expires_at,
         days_left: daysUntil(invitation.expires_at),
         resent: invitation.resent,
