@@ -16,6 +16,10 @@
 --   C7  an unknown purchase is reported, not recorded
 --   C8  close_chargeback refuses a chargeback that isn't open, or isn't there
 --   C9  list_chargebacks names the players, payer and shortfall
+--   C10 close_chargeback needs platform.chargeback.close and marks the
+--       chargeback lost, resolved now by that admin; RLS lets org staff with
+--       chargeback.read and platform admins read a tournament's chargebacks,
+--       nobody else, and no client writes one (#1113)
 --
 -- HOW TO RUN: paste into the Supabase SQL editor (service role) AFTER applying
 -- the current migrations. It runs inside a transaction that ROLLBACKs at the
@@ -102,7 +106,7 @@ DECLARE
   v_t       uuid;
   v_attempt uuid;
   v_res     jsonb;
-  v_cb      uuid;
+  v_cb      integer;
   v_payout  uuid;
   v_f1      uuid;
   v_f2      uuid;
@@ -132,7 +136,7 @@ BEGIN
      OR jsonb_array_length(v_res->'registration_ids') <> 1 THEN
     RAISE EXCEPTION 'C1 FAIL: recorded %', v_res;
   END IF;
-  v_cb := (v_res->>'chargeback_id')::uuid;
+  v_cb := (v_res->>'chargeback_id')::integer;
   IF pg_temp.net_payout(v_t) <> 9200 THEN
     RAISE EXCEPTION 'C1 FAIL: net payout is %, expected 9200', pg_temp.net_payout(v_t);
   END IF;
@@ -154,7 +158,7 @@ BEGIN
   -- ===== C2: a redelivery ===================================================
   v_res := record_chargeback('cb_c1', 'cb_p1', 10000, 'visa');
   IF (v_res->>'recorded')::boolean OR v_res->>'reason' <> 'already_recorded'
-     OR (v_res->>'chargeback_id')::uuid <> v_cb THEN
+     OR (v_res->>'chargeback_id')::integer <> v_cb THEN
     RAISE EXCEPTION 'C2 FAIL: %', v_res;
   END IF;
   IF (SELECT count(*) FROM payments WHERE type = 'chargeback' AND tournament_id = v_t) <> 1 THEN
@@ -198,10 +202,10 @@ BEGIN
   IF (v_res->>'shortfall_cents')::int <> 9200 OR pg_temp.net_payout(v_t) <> -9200 OR available_payout_cents(v_t) <> 0 THEN
     RAISE EXCEPTION 'C4 FAIL: a repayable shortfall, got %', v_res;
   END IF;
-  IF close_chargeback((v_res->>'chargeback_id')::uuid, v_admin) IS NOT NULL THEN
+  IF close_chargeback((v_res->>'chargeback_id')::integer, v_admin) IS NOT NULL THEN
     RAISE EXCEPTION 'C4 FAIL: close as lost';
   END IF;
-  IF (SELECT status FROM chargebacks WHERE id = (v_res->>'chargeback_id')::uuid) <> 'lost'
+  IF (SELECT status FROM chargebacks WHERE id = (v_res->>'chargeback_id')::integer) <> 'lost'
      OR tournament_payout_block_reason(v_t) IS NOT NULL OR pg_temp.listed(v_t) THEN
     RAISE EXCEPTION 'C4 FAIL: lost lifts the block, nothing is payable';
   END IF;
@@ -221,7 +225,7 @@ BEGIN
        SELECT registration_id FROM payments WHERE checkout_attempt_id = v_attempt ORDER BY created_at LIMIT 1) THEN
     RAISE EXCEPTION 'C5 FAIL: the earliest line';
   END IF;
-  IF (SELECT payment_method FROM payments WHERE chargeback_id = (v_res->>'chargeback_id')::uuid) <> 'visa' THEN
+  IF (SELECT payment_method FROM payments WHERE chargeback_id = (v_res->>'chargeback_id')::integer) <> 'visa' THEN
     RAISE EXCEPTION 'C5 FAIL: the method falls back to the line''s';
   END IF;
   v_res := record_chargeback('cb_c5b', 'cb_p5', 20000, NULL);
@@ -303,7 +307,7 @@ BEGIN
   IF close_chargeback(v_cb, v_admin) IS DISTINCT FROM 'not_open' THEN
     RAISE EXCEPTION 'C8 FAIL: a reversed chargeback is not open';
   END IF;
-  IF close_chargeback(gen_random_uuid(), v_admin) IS DISTINCT FROM 'not_found' THEN
+  IF close_chargeback(2147483647, v_admin) IS DISTINCT FROM 'not_found' THEN
     RAISE EXCEPTION 'C8 FAIL: not found';
   END IF;
 
@@ -328,6 +332,101 @@ BEGIN
   IF (SELECT status FROM list_chargebacks() LIMIT 1) <> 'open' THEN
     RAISE EXCEPTION 'C9 FAIL: open first';
   END IF;
+
+  RAISE NOTICE 'C1–C9 PASS';
+END $$;
+
+DO $$
+DECLARE
+  v_org      uuid := test.organization('CB RLS ORG');
+  v_other    uuid := test.organization('CB RLS OTHER');
+  v_admin    uuid := test.admin();
+  v_owner    uuid := test.account('cb-rls-owner@test.local', 'O', 'C');
+  v_outsider uuid := test.account('cb-rls-outsider@test.local', 'X', 'C');
+  v_payer    uuid := test.account('cb-rls-payer@test.local', 'P', 'C');
+  v_t        uuid;
+  v_res      jsonb;
+  v_attempt  uuid;
+  v_cb       integer;
+  v_row      chargebacks;
+  v_err      text;
+BEGIN
+  PERFORM test.grant(v_owner, 'owner', v_org);
+  PERFORM test.grant(v_outsider, 'owner', v_other);
+  INSERT INTO organization_pricing_plans (organization_id, plan) VALUES (v_org, 'standard');
+  INSERT INTO tournaments (
+    organization_id, name, venue_name, venue_state, venue_city,
+    start_date, end_date, registration_deadline,
+    time_control_category, rounds, format, base_minutes, increment_seconds, max_participants,
+    status, slug, published_at, registration_closed_at
+  ) VALUES (
+    v_org, 'CB RLS', 'Venue', 'Selangor', 'Shah Alam',
+    current_date + 30, current_date + 31, now() + interval '20 days',
+    'classical', 9, 'swiss', 90, 30, 100,
+    'published', 'cb-' || gen_random_uuid(), now() - interval '1 day', now() + interval '20 days'
+  ) RETURNING id INTO v_t;
+  INSERT INTO tournament_entry_fees (tournament_id, id, tier, amount_cents) VALUES (v_t, 1, 'standard', 5000);
+  v_res := start_checkout(v_payer, v_t,
+    jsonb_build_array(jsonb_build_object('player_id', test.player_of(v_payer), 'entry_fee_id', 1)));
+  v_attempt := (v_res->>'checkout_attempt_id')::uuid;
+  UPDATE checkout_attempts SET chip_purchase_id = 'cb_rls_purchase' WHERE id = v_attempt;
+  PERFORM settle_checkout_attempt(v_attempt, true, 5000, 'fpx_b2c');
+  INSERT INTO chargebacks (chip_payment_id, chip_purchase_id, tournament_id, checkout_attempt_id, amount_cents)
+  VALUES ('cb_rls_payment', 'cb_rls_purchase', v_t, v_attempt, 5000)
+  RETURNING id INTO v_cb;
+
+  -- ===== C10: close_chargeback and RLS =====================================
+  BEGIN
+    PERFORM close_chargeback(v_cb, v_owner);
+    v_err := 'no error';
+  EXCEPTION WHEN OTHERS THEN
+    v_err := SQLSTATE;
+  END;
+  IF v_err <> '42501' THEN
+    RAISE EXCEPTION 'C10 FAIL: an org owner closing a chargeback should be 42501, got %', v_err;
+  END IF;
+
+  SET LOCAL ROLE authenticated;
+  PERFORM set_config('request.jwt.claims', json_build_object('sub', v_owner, 'role', 'authenticated')::text, true);
+  IF NOT EXISTS (SELECT 1 FROM chargebacks WHERE id = v_cb) THEN
+    RESET ROLE;
+    RAISE EXCEPTION 'C10 FAIL: the organizer should read its tournament''s chargeback';
+  END IF;
+  BEGIN
+    UPDATE chargebacks SET status = 'lost', resolved_at = now() WHERE id = v_cb;
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+  PERFORM set_config('request.jwt.claims', json_build_object('sub', v_outsider, 'role', 'authenticated')::text, true);
+  IF EXISTS (SELECT 1 FROM chargebacks WHERE id = v_cb) THEN
+    RESET ROLE;
+    RAISE EXCEPTION 'C10 FAIL: another organization''s staff should read nothing';
+  END IF;
+  PERFORM set_config('request.jwt.claims', json_build_object('sub', v_payer, 'role', 'authenticated')::text, true);
+  IF EXISTS (SELECT 1 FROM chargebacks WHERE id = v_cb) THEN
+    RESET ROLE;
+    RAISE EXCEPTION 'C10 FAIL: the payer should read nothing';
+  END IF;
+  PERFORM set_config('request.jwt.claims', json_build_object('sub', v_admin, 'role', 'authenticated')::text, true);
+  IF NOT EXISTS (SELECT 1 FROM chargebacks WHERE id = v_cb) THEN
+    RESET ROLE;
+    RAISE EXCEPTION 'C10 FAIL: a platform admin should read every chargeback';
+  END IF;
+  RESET ROLE;
+  IF (SELECT status FROM chargebacks WHERE id = v_cb) <> 'open' THEN
+    RAISE EXCEPTION 'C10 FAIL: a client update went through';
+  END IF;
+
+  IF close_chargeback(v_cb, v_admin) IS NOT NULL THEN
+    RAISE EXCEPTION 'C10 FAIL: an admin should close an open chargeback';
+  END IF;
+  SELECT * INTO v_row FROM chargebacks WHERE id = v_cb;
+  IF v_row.status <> 'lost' OR v_row.resolved_by <> v_admin OR v_row.resolved_at IS NULL THEN
+    RAISE EXCEPTION 'C10 FAIL: closed as % by % at %', v_row.status, v_row.resolved_by, v_row.resolved_at;
+  END IF;
+  IF close_chargeback(v_cb, v_admin) IS DISTINCT FROM 'not_open' THEN
+    RAISE EXCEPTION 'C10 FAIL: closing twice should be not_open';
+  END IF;
+  RAISE NOTICE 'C10 PASS — only an admin closes a chargeback; organizers and admins read them, nobody else';
 
   RAISE NOTICE 'ALL SCENARIOS PASSED';
 END $$;
