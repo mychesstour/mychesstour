@@ -32,9 +32,9 @@ const base: TournamentDetailType = {
   is_fide_rated: true,
   is_national_rated: false,
   entry_fees: {
-    standard: { amount_cents: 5000 },
+    standard: { entry_fee_id: 1, amount_cents: 5000 },
     additional: [
-      { type: "Early Bird", amount_cents: 3500, valid_until: "2026-05-01" },
+      { entry_fee_id: 2, type: "Early Bird", amount_cents: 3500, valid_until: "2026-05-01" },
     ],
   },
   prizes: [
@@ -230,12 +230,12 @@ describe("tournament details section", () => {
 
 describe("entry fees section", () => {
   it("renders the standard fee", () => {
-    const html = render({ entry_fees: { standard: { amount_cents: 5000 } } });
+    const html = render({ entry_fees: { standard: { entry_fee_id: 1, amount_cents: 5000 } } });
     expect(html).toContain("RM50");
   });
 
   it("renders 'Free' for zero standard fee", () => {
-    const html = render({ entry_fees: { standard: { amount_cents: 0 } } });
+    const html = render({ entry_fees: { standard: { entry_fee_id: 1, amount_cents: 0 } } });
     expect(html).toContain("Free");
   });
 
@@ -246,7 +246,7 @@ describe("entry fees section", () => {
   });
 
   it("omits additional fees section when not present", () => {
-    const html = render({ entry_fees: { standard: { amount_cents: 5000 } } });
+    const html = render({ entry_fees: { standard: { entry_fee_id: 1, amount_cents: 5000 } } });
     expect(html).not.toContain("Early Bird");
   });
 
@@ -260,11 +260,11 @@ describe("entry fees section", () => {
     const html = feeTable(
       render({
         entry_fees: {
-          standard: { amount_cents: 5000 },
+          standard: { entry_fee_id: 1, amount_cents: 5000 },
           additional: [
-            { type: "titled", amount_cents: 4500, titles: ["FM"] },
-            { type: "junior", amount_cents: 2000, age_max: 18 },
-            { type: "early_bird", amount_cents: 3500, valid_until: "2026-05-01T00:00:00Z" },
+            { entry_fee_id: 2, type: "titled", amount_cents: 4500, titles: ["FM"] },
+            { entry_fee_id: 2, type: "junior", amount_cents: 2000, age_max: 18 },
+            { entry_fee_id: 2, type: "early_bird", amount_cents: 3500, valid_until: "2026-05-01T00:00:00Z" },
           ],
         },
       }),
@@ -292,10 +292,10 @@ describe("register card price", () => {
   // The Selangor case from #258.
   const selangor = {
     entry_fees: {
-      standard: { amount_cents: 4000 },
+      standard: { entry_fee_id: 1, amount_cents: 4000 },
       additional: [
-        { type: "early_bird", amount_cents: 3200, valid_until: "2026-05-01T00:00:00Z" },
-        { type: "age_based", amount_cents: 2400, age_min: 0, age_max: 12 },
+        { entry_fee_id: 2, type: "early_bird", amount_cents: 3200, valid_until: "2026-05-01T00:00:00Z" },
+        { entry_fee_id: 2, type: "age_based", amount_cents: 2400, age_min: 0, age_max: 12 },
       ],
     },
   };
@@ -323,8 +323,8 @@ describe("register card price", () => {
     const html = card(
       render({
         entry_fees: {
-          standard: { amount_cents: 3000 },
-          additional: [{ type: "oku", amount_cents: 0, oku: true }],
+          standard: { entry_fee_id: 1, amount_cents: 3000 },
+          additional: [{ entry_fee_id: 2, type: "oku", amount_cents: 0, oku: true }],
         },
       }),
     );
@@ -333,7 +333,7 @@ describe("register card price", () => {
   });
 
   it("shows Free for a free tournament", () => {
-    const html = card(render({ entry_fees: { standard: { amount_cents: 0 } } }));
+    const html = card(render({ entry_fees: { standard: { entry_fee_id: 1, amount_cents: 0 } } }));
     expect(html).toContain("Free");
     expect(html).not.toContain("eligible players");
   });

@@ -5,27 +5,36 @@ export const MAX_CHECKOUT_ITEMS = 10;
 
 export interface RequestedItem {
   participantId: string | null;
-  feeTier: string;
+  entryFeeId: number;
 }
+
+const MAX_ENTRY_FEE_ID = 32767;
 
 export type ItemsParse =
   | { ok: true; items: RequestedItem[] }
   | { ok: false; message: string };
 
 function parseItem(entry: unknown): RequestedItem | string {
-  if (!entry || typeof entry !== "object") return "fee_tier is required";
-  const { fee_tier: feeTier, participant_id: participantId } = entry as {
-    fee_tier?: unknown;
+  if (!entry || typeof entry !== "object") return "entry_fee_id is required";
+  const { entry_fee_id: entryFeeId, participant_id: participantId } = entry as {
+    entry_fee_id?: unknown;
     participant_id?: unknown;
   };
-  if (!feeTier || typeof feeTier !== "string") return "fee_tier is required";
+  if (
+    typeof entryFeeId !== "number" ||
+    !Number.isInteger(entryFeeId) ||
+    entryFeeId < 1 ||
+    entryFeeId > MAX_ENTRY_FEE_ID
+  ) {
+    return "entry_fee_id is required";
+  }
   if (participantId === undefined || participantId === null) {
-    return { participantId: null, feeTier };
+    return { participantId: null, entryFeeId };
   }
   if (typeof participantId !== "string" || !UUID_RE.test(participantId)) {
     return "participant_id must be a player id";
   }
-  return { participantId, feeTier };
+  return { participantId, entryFeeId };
 }
 
 export function parseCheckoutItems(body: unknown): ItemsParse {

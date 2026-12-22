@@ -2017,6 +2017,7 @@
     "playerTurned18": "Pemain ini telah berumur 18 tahun, jadi anda tidak lagi boleh mendaftarkan mereka. Serahkan rekod mereka kepada mereka dalam Tetapan, di bawah Tanggungan.",
     "tournamentFull": "Kejohanan sudah penuh",
     "registrationChanged": "Pendaftaran ini berubah semasa anda membuat pembayaran. Sila cuba lagi.",
+    "feeNotEligible": "Pemain ini tidak layak untuk yuran penyertaan yang dipilih. Pilih yuran lain.",
     "playerListedOnce": "Setiap pemain hanya boleh disenaraikan sekali",
     "paymentFailed": "Tidak dapat memulakan pembayaran. Sila cuba lagi.",
     "eligibilityGender": "Kejohanan ini untuk pemain {gender, select, male {lelaki} female {wanita} other {{gender}}} sahaja",

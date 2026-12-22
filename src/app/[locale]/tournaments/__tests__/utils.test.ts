@@ -400,10 +400,10 @@ describe("fee schedule", () => {
   // The Selangor case from #258: an under-12 tier is cheapest, the early bird
   // has ended, and only the standard fee is open to everyone.
   const selangor: EntryFees = {
-    standard: { amount_cents: 4000 },
+    standard: { entry_fee_id: 1, amount_cents: 4000 },
     additional: [
-      { type: "early_bird", amount_cents: 3200, valid_until: PAST },
-      { type: "age_based", amount_cents: 2400, age_min: 0, age_max: 12 },
+      { entry_fee_id: 2, type: "early_bird", amount_cents: 3200, valid_until: PAST },
+      { entry_fee_id: 2, type: "age_based", amount_cents: 2400, age_min: 0, age_max: 12 },
     ],
   };
 
@@ -416,12 +416,12 @@ describe("fee schedule", () => {
       ["OKU", { oku: true }],
       ["titled players", { titles: ["GM" as const] }],
     ])("treats a tier with %s as restricted", (_label, extra) => {
-      expect(isRestrictedTier({ type: "x", amount_cents: 1, ...extra })).toBe(true);
+      expect(isRestrictedTier({ entry_fee_id: 2, type: "x", amount_cents: 1, ...extra })).toBe(true);
     });
 
     it("treats an early bird (only a deadline) as open to everyone", () => {
       expect(
-        isRestrictedTier({ type: "early_bird", amount_cents: 1, valid_until: FUTURE, titles: [] }),
+        isRestrictedTier({ entry_fee_id: 2, type: "early_bird", amount_cents: 1, valid_until: FUTURE, titles: [] }),
       ).toBe(false);
     });
   });
@@ -439,11 +439,11 @@ describe("fee schedule", () => {
     it("sorts by price even when the organizer entered tiers out of order (#353)", () => {
       const rows = listFeeRows(
         {
-          standard: { amount_cents: 5000 },
+          standard: { entry_fee_id: 1, amount_cents: 5000 },
           additional: [
-            { type: "titled", amount_cents: 4500, titles: ["FM"] },
-            { type: "junior", amount_cents: 2000, age_max: 18 },
-            { type: "early_bird", amount_cents: 3500, valid_until: FUTURE },
+            { entry_fee_id: 2, type: "titled", amount_cents: 4500, titles: ["FM"] },
+            { entry_fee_id: 2, type: "junior", amount_cents: 2000, age_max: 18 },
+            { entry_fee_id: 2, type: "early_bird", amount_cents: 3500, valid_until: FUTURE },
           ],
         },
         NOW,
@@ -454,10 +454,10 @@ describe("fee schedule", () => {
     it("keeps the organizer's order on a tie, standard after the tiers", () => {
       const rows = listFeeRows(
         {
-          standard: { amount_cents: 3000 },
+          standard: { entry_fee_id: 1, amount_cents: 3000 },
           additional: [
-            { type: "b", amount_cents: 3000, age_max: 12 },
-            { type: "a", amount_cents: 3000, oku: true },
+            { entry_fee_id: 2, type: "b", amount_cents: 3000, age_max: 12 },
+            { entry_fee_id: 2, type: "a", amount_cents: 3000, oku: true },
           ],
         },
         NOW,
@@ -468,8 +468,8 @@ describe("fee schedule", () => {
     it("counts a tier as ended from its valid_until instant", () => {
       const rows = listFeeRows(
         {
-          standard: { amount_cents: 4000 },
-          additional: [{ type: "early_bird", amount_cents: 3000, valid_until: NOW.toISOString() }],
+          standard: { entry_fee_id: 1, amount_cents: 4000 },
+          additional: [{ entry_fee_id: 2, type: "early_bird", amount_cents: 3000, valid_until: NOW.toISOString() }],
         },
         NOW,
       );
@@ -480,8 +480,8 @@ describe("fee schedule", () => {
       const fees = {
         standard: {},
         additional: [
-          { type: "broken", amount_cents: "30" },
-          { type: "early_bird", amount_cents: 2000 },
+          { entry_fee_id: 2, type: "broken", amount_cents: "30" },
+          { entry_fee_id: 2, type: "early_bird", amount_cents: 2000 },
         ],
       } as unknown as EntryFees;
       expect(listFeeRows(fees, NOW).map((r) => r.type)).toEqual(["early_bird"]);
@@ -500,8 +500,8 @@ describe("fee schedule", () => {
     it("starts from an early bird while it is still open", () => {
       const fee = getStartingFee(
         {
-          standard: { amount_cents: 4000 },
-          additional: [{ type: "early_bird", amount_cents: 3200, valid_until: FUTURE }],
+          standard: { entry_fee_id: 1, amount_cents: 4000 },
+          additional: [{ entry_fee_id: 2, type: "early_bird", amount_cents: 3200, valid_until: FUTURE }],
         },
         NOW,
       );
@@ -513,8 +513,8 @@ describe("fee schedule", () => {
     it("ignores a restricted tier that isn't cheaper", () => {
       const fee = getStartingFee(
         {
-          standard: { amount_cents: 3000 },
-          additional: [{ type: "titled", amount_cents: 5000, titles: ["GM"] }],
+          standard: { entry_fee_id: 1, amount_cents: 3000 },
+          additional: [{ entry_fee_id: 2, type: "titled", amount_cents: 5000, titles: ["GM"] }],
         },
         NOW,
       );
@@ -524,8 +524,8 @@ describe("fee schedule", () => {
     it("ignores a cheaper restricted tier that has ended", () => {
       const fee = getStartingFee(
         {
-          standard: { amount_cents: 4000 },
-          additional: [{ type: "junior", amount_cents: 2000, age_max: 12, valid_until: PAST }],
+          standard: { entry_fee_id: 1, amount_cents: 4000 },
+          additional: [{ entry_fee_id: 2, type: "junior", amount_cents: 2000, age_max: 12, valid_until: PAST }],
         },
         NOW,
       );
@@ -533,7 +533,7 @@ describe("fee schedule", () => {
     });
 
     it("is free when the standard fee is free", () => {
-      expect(getStartingFee({ standard: { amount_cents: 0 } }, NOW).amount_cents).toBe(0);
+      expect(getStartingFee({ standard: { entry_fee_id: 1, amount_cents: 0 } }, NOW).amount_cents).toBe(0);
     });
 
     it("is 0 with no row when there are no valid fees", () => {

@@ -261,9 +261,9 @@ export default function RegisterForm({
           body: JSON.stringify({
             items: entries.map((entry) =>
               entry.player.id === userId
-                ? { fee_tier: entry.tier.type }
+                ? { entry_fee_id: entry.tier.entry_fee_id }
                 : {
-                    fee_tier: entry.tier.type,
+                    entry_fee_id: entry.tier.entry_fee_id,
                     participant_id: entry.player.id,
                   },
             ),

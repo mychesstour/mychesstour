@@ -1,0 +1,281 @@
+-- =============================================================================
+-- DB regression test for start_checkout's pricing (#1111):
+--   P1  the price is the fee row's amount, less the early-bird discount before
+--       early_bird_until, plus the late fee from late_from; the line, the
+--       registration and the attempt carry the fee row and that price
+--   P2  each tier's conditions, refused as FEE_NOT_ELIGIBLE:
+--       titled_players  a title in titles
+--       rating_based    the rating the tournament is rated on within
+--                       min_rating..max_rating; unrated only with no
+--                       min_rating
+--       unrated         no rating on that list
+--       age_based       whole-year age on age_cutoff_date, max_age exclusive
+--   P3  a fee that isn't the tournament's, an item without a fee, and a
+--       participant listed twice are INVALID_CART, with nothing written
+--   P4  a retry moves the registration to the new fee row and clears its
+--       cancellation; the old attempt is failed (superseded)
+--   P5  checkout_attempts CHECKs: a negative total, a bad currency, paid
+--       without paid_at, a CHIP purchase used twice
+--   S1  RLS: the payer reads their attempt, org staff with payment.read read
+--       their tournament's, an outsider reads none, clients write nothing
+-- Carts of several players, settlement, expiry and refunds are covered by
+-- checkout_attempts.sql and checkout_holds.sql; the payer rules by
+-- payer_acts_for.sql.
+--
+-- HOW TO RUN: paste into the Supabase SQL editor (service role) AFTER applying
+-- the current migrations. The whole thing runs inside a transaction that
+-- ROLLBACKs at the end, so it persists NOTHING. A failing assertion RAISEs; on
+-- success it prints "ALL SCENARIOS PASSED" via NOTICE.
+-- =============================================================================
+
+BEGIN;
+
+CREATE FUNCTION pg_temp.error_of(p_sql text) RETURNS text
+LANGUAGE plpgsql AS $$
+BEGIN
+  EXECUTE p_sql;
+  RETURN NULL;
+EXCEPTION WHEN OTHERS THEN
+  RETURN SQLSTATE || ' ' || SQLERRM;
+END $$;
+
+CREATE FUNCTION pg_temp.expect_error(p_label text, p_err text, p_like text) RETURNS void
+LANGUAGE plpgsql AS $$
+BEGIN
+  IF p_err IS NULL OR p_err NOT LIKE p_like THEN
+    RAISE EXCEPTION '% FAIL: expected %, got %', p_label, p_like, COALESCE(p_err, 'no error');
+  END IF;
+END $$;
+
+CREATE FUNCTION pg_temp.tournament(p_org uuid, p_name text) RETURNS uuid
+LANGUAGE plpgsql AS $$
+DECLARE
+  v_t uuid;
+BEGIN
+  INSERT INTO tournaments (
+    organization_id, name, venue_name, venue_state, venue_city,
+    start_date, end_date, registration_deadline, age_cutoff_date,
+    time_control_category, rounds, format, base_minutes, increment_seconds, max_participants,
+    is_fide_rated, status, slug, published_at, registration_closed_at
+  ) VALUES (
+    p_org, p_name, 'Venue', 'Selangor', 'Shah Alam',
+    current_date + 30, current_date + 31, now() + interval '20 days', DATE '2027-01-01',
+    'classical', 9, 'swiss', 90, 30, 100,
+    true, 'published', 'ck-' || gen_random_uuid(), now() - interval '1 day', now() + interval '20 days'
+  ) RETURNING id INTO v_t;
+  RETURN v_t;
+END $$;
+
+CREATE FUNCTION pg_temp.cart(p_player uuid, p_fee integer) RETURNS jsonb
+LANGUAGE sql AS $$
+  SELECT jsonb_build_array(jsonb_build_object('player_id', p_player, 'entry_fee_id', p_fee));
+$$;
+
+CREATE FUNCTION pg_temp.checkout_sql(p_payer uuid, p_t uuid, p_items jsonb) RETURNS text
+LANGUAGE sql AS $$
+  SELECT format('SELECT start_checkout(%L, %L, %L::jsonb)', p_payer, p_t, p_items);
+$$;
+
+DO $$
+DECLARE
+  v_org           uuid := test.organization('CK ORG');
+  v_owner         uuid;
+  v_member_auth   uuid := gen_random_uuid();
+  v_outsider_auth uuid := gen_random_uuid();
+  v_payer         uuid := gen_random_uuid();
+  v_t             uuid;
+  v_late          uuid;
+  v_gm            uuid;
+  v_rated         uuid;
+  v_strong        uuid;
+  v_unrated       uuid;
+  v_teen          uuid;
+  v_eighteen      uuid;
+  v_res           jsonb;
+  v_reg           registrations;
+  v_old_attempt   uuid;
+  v_count         integer;
+BEGIN
+  v_owner := test.account('ck-owner@test.local');
+  PERFORM test.account('ck-member@test.local', 'M', 'C', v_member_auth);
+  PERFORM test.account('ck-outsider@test.local', 'X', 'C', v_outsider_auth);
+  PERFORM test.account('ck-payer@test.local', 'P', 'C', v_payer);
+  INSERT INTO organization_staff (organization_id, user_id, role_id)
+  SELECT v_org, v_owner, id FROM roles WHERE name = 'owner' AND scope = 'organization';
+  INSERT INTO organization_staff (organization_id, user_id, role_id)
+  SELECT v_org, v_member_auth, id FROM roles WHERE name = 'admin' AND scope = 'organization';
+  INSERT INTO organization_pricing_plans (organization_id, plan) VALUES (v_org, 'standard');
+
+  v_t := pg_temp.tournament(v_org, 'CK OPEN');
+  INSERT INTO tournament_entry_fees (tournament_id, id, tier, amount_cents, early_bird_until, early_bird_discount_cents,
+                                     titles, max_rating, min_rating, max_age)
+  VALUES (v_t, 1, 'standard',       10000, now() + interval '1 day', 2000, NULL,              NULL, NULL, NULL),
+         (v_t, 2, 'titled_players',     0, NULL,                     NULL, ARRAY['GM','IM']::chess_title[], NULL, NULL, NULL),
+         (v_t, 3, 'rating_based',    6000, NULL,                     NULL, NULL,              1800, NULL, NULL),
+         (v_t, 4, 'unrated',         7000, NULL,                     NULL, NULL,              NULL, NULL, NULL),
+         (v_t, 5, 'age_based',       4000, NULL,                     NULL, NULL,              NULL, NULL, 18),
+         (v_t, 6, 'rating_based',    5000, NULL,                     NULL, NULL,              2400, 2000, NULL);
+
+  v_late := pg_temp.tournament(v_org, 'CK LATE');
+  INSERT INTO tournament_entry_fees (tournament_id, id, tier, amount_cents, late_from, late_fee_cents)
+  VALUES (v_late, 1, 'standard', 10000, now() - interval '1 hour', 1500);
+
+  -- The participants: the payer acts for all of them as a guardian.
+  INSERT INTO fide_players (id, name, title) VALUES (9100001, 'Grandmaster, Gail', 'GM'), (9100002, 'Rated, Ray', NULL), (9100003, 'Strong, Sam', NULL);
+  INSERT INTO fide_ratings (id, month, standard, rapid, blitz)
+  VALUES (9100001, date_trunc('month', current_date)::date, 2500, 2500, 2500),
+         (9100002, date_trunc('month', current_date)::date, 1700, 1900, 1900),
+         (9100003, date_trunc('month', current_date)::date, 2100, 2100, 2100);
+  v_gm := test.dependent('Gail', 'CK', DATE '1990-01-01');
+  v_rated := test.dependent('Ray', 'CK', DATE '1990-01-01');
+  v_strong := test.dependent('Sam', 'CK', DATE '1990-01-01');
+  v_unrated := test.dependent('Una', 'CK', DATE '1990-01-01');
+  v_teen := test.dependent('Tia', 'CK', DATE '2010-06-01');
+  v_eighteen := test.dependent('Eli', 'CK', DATE '2009-01-01');
+  UPDATE players SET fide_id = 9100001 WHERE id = v_gm;
+  UPDATE players SET fide_id = 9100002 WHERE id = v_rated;
+  UPDATE players SET fide_id = 9100003 WHERE id = v_strong;
+  INSERT INTO guardianships (guardian_user_id, dependent_player_id, relationship, basis, authorisation_method)
+  SELECT v_payer, p, 'carer', 'authorised', 'player_invite'
+  FROM unnest(ARRAY[v_gm, v_rated, v_strong, v_unrated]) p;
+  INSERT INTO guardianships (guardian_user_id, dependent_player_id, relationship, basis, authorisation_method)
+  SELECT v_payer, p, 'parent', 'minor', NULL
+  FROM unnest(ARRAY[v_teen, v_eighteen]) p;
+
+  -- ===== P1: the price ======================================================
+  v_res := start_checkout(v_payer, v_t, pg_temp.cart(v_rated, 1));
+  IF (v_res -> 'items' -> 0 ->> 'gross_amount_cents')::integer <> 8000
+     OR (v_res -> 'items' -> 0 ->> 'entry_fee_id')::integer <> 1
+     OR (v_res ->> 'total_gross_cents')::integer <> 8000 THEN
+    RAISE EXCEPTION 'P1 FAIL: the early-bird price should be 10000 - 2000, got %', v_res;
+  END IF;
+  SELECT * INTO v_reg FROM registrations WHERE id = (v_res -> 'items' -> 0 ->> 'registration_id')::uuid;
+  IF v_reg.entry_fee_id <> 1 OR v_reg.status <> 'pending_payment'
+     OR (SELECT entry_fee_id FROM payments WHERE id = v_reg.current_payment_id) <> 1
+     OR (SELECT total_gross_cents FROM checkout_attempts WHERE id = (v_res ->> 'checkout_attempt_id')::uuid) <> 8000 THEN
+    RAISE EXCEPTION 'P1 FAIL: the registration, line and attempt should carry fee 1 at 8000';
+  END IF;
+
+  v_res := start_checkout(v_payer, v_late, pg_temp.cart(v_rated, 1));
+  IF (v_res -> 'items' -> 0 ->> 'gross_amount_cents')::integer <> 11500 THEN
+    RAISE EXCEPTION 'P1 FAIL: the late price should be 10000 + 1500, got %', v_res;
+  END IF;
+  RAISE NOTICE 'P1 PASS — early-bird and late prices, carried by the line, registration and attempt';
+
+  -- ===== P2: each tier's conditions ========================================
+  v_res := start_checkout(v_payer, v_t, pg_temp.cart(v_gm, 2));
+  IF (v_res -> 'items' -> 0 ->> 'gross_amount_cents')::integer <> 0 THEN
+    RAISE EXCEPTION 'P2 FAIL: a GM should get the free titled fee';
+  END IF;
+  PERFORM pg_temp.expect_error('P2 titled without a title',
+    pg_temp.error_of(pg_temp.checkout_sql(v_payer, v_t, pg_temp.cart(v_unrated, 2))), 'P0001%FEE_NOT_ELIGIBLE%');
+
+  PERFORM pg_temp.expect_error('P2 rating above max',
+    pg_temp.error_of(pg_temp.checkout_sql(v_payer, v_t, pg_temp.cart(v_strong, 3))), 'P0001%FEE_NOT_ELIGIBLE%');
+  PERFORM pg_temp.expect_error('P2 rating below min',
+    pg_temp.error_of(pg_temp.checkout_sql(v_payer, v_t, pg_temp.cart(v_rated, 6))), 'P0001%FEE_NOT_ELIGIBLE%');
+  PERFORM pg_temp.expect_error('P2 unrated with a min rating',
+    pg_temp.error_of(pg_temp.checkout_sql(v_payer, v_t, pg_temp.cart(v_unrated, 6))), 'P0001%FEE_NOT_ELIGIBLE%');
+  v_res := start_checkout(v_payer, v_t, pg_temp.cart(v_strong, 6));
+  IF (v_res -> 'items' -> 0 ->> 'gross_amount_cents')::integer <> 5000 THEN
+    RAISE EXCEPTION 'P2 FAIL: a 2100 should get the 2000..2400 fee';
+  END IF;
+
+  PERFORM pg_temp.expect_error('P2 unrated fee for a rated player',
+    pg_temp.error_of(pg_temp.checkout_sql(v_payer, v_t, pg_temp.cart(v_gm, 4))), 'P0001%FEE_NOT_ELIGIBLE%');
+  v_res := start_checkout(v_payer, v_t, pg_temp.cart(v_unrated, 4));
+  IF (v_res -> 'items' -> 0 ->> 'gross_amount_cents')::integer <> 7000 THEN
+    RAISE EXCEPTION 'P2 FAIL: an unrated player should get the unrated fee';
+  END IF;
+
+  PERFORM pg_temp.expect_error('P2 18 on the cutoff',
+    pg_temp.error_of(pg_temp.checkout_sql(v_payer, v_t, pg_temp.cart(v_eighteen, 5))), 'P0001%FEE_NOT_ELIGIBLE%');
+  v_res := start_checkout(v_payer, v_t, pg_temp.cart(v_teen, 5));
+  IF (v_res -> 'items' -> 0 ->> 'gross_amount_cents')::integer <> 4000 THEN
+    RAISE EXCEPTION 'P2 FAIL: a 16-year-old should get the under-18 fee';
+  END IF;
+  RAISE NOTICE 'P2 PASS — titled, rating range, unrated and age conditions';
+
+  -- ===== P3: invalid carts =================================================
+  SELECT count(*) INTO v_count FROM checkout_attempts;
+  PERFORM pg_temp.expect_error('P3 another tournament''s fee',
+    pg_temp.error_of(pg_temp.checkout_sql(v_payer, v_late, pg_temp.cart(v_unrated, 4))), 'P0001%INVALID_CART%not an entry fee%');
+  PERFORM pg_temp.expect_error('P3 no fee',
+    pg_temp.error_of(pg_temp.checkout_sql(v_payer, v_late, jsonb_build_array(jsonb_build_object('player_id', v_unrated)))),
+    'P0001%INVALID_CART%entry_fee_id%');
+  PERFORM pg_temp.expect_error('P3 listed twice',
+    pg_temp.error_of(pg_temp.checkout_sql(v_payer, v_late, pg_temp.cart(v_unrated, 1) || pg_temp.cart(v_unrated, 1))),
+    'P0001%INVALID_CART%twice%');
+  IF (SELECT count(*) FROM checkout_attempts) <> v_count THEN
+    RAISE EXCEPTION 'P3 FAIL: a refused cart should write nothing';
+  END IF;
+  RAISE NOTICE 'P3 PASS — a foreign fee, a missing fee and a repeated player are refused, nothing written';
+
+  -- ===== P4: a retry moves the fee =========================================
+  SELECT * INTO v_reg FROM registrations WHERE tournament_id = v_t AND player_id = v_rated;
+  SELECT checkout_attempt_id INTO v_old_attempt FROM payments WHERE id = v_reg.current_payment_id;
+  UPDATE registrations SET status = 'cancelled', cancelled_at = now(), cancellation_reason = 'payment_expired'
+  WHERE id = v_reg.id;
+  v_res := start_checkout(v_payer, v_t, pg_temp.cart(v_rated, 3));
+  SELECT * INTO v_reg FROM registrations WHERE id = v_reg.id;
+  IF v_reg.entry_fee_id <> 3 OR v_reg.status <> 'pending_payment'
+     OR v_reg.cancelled_at IS NOT NULL OR v_reg.cancellation_reason IS NOT NULL
+     OR (v_res -> 'items' -> 0 ->> 'gross_amount_cents')::integer <> 6000
+     OR (SELECT status FROM checkout_attempts WHERE id = v_old_attempt) <> 'failed' THEN
+    RAISE EXCEPTION 'P4 FAIL: a retry should move the registration to fee 3, revive it and fail the old attempt';
+  END IF;
+  RAISE NOTICE 'P4 PASS — a retry moves the fee, clears the cancellation, supersedes the old attempt';
+
+  -- ===== P5: the CHECKs ====================================================
+  PERFORM pg_temp.expect_error('P5 negative total',
+    pg_temp.error_of(format('INSERT INTO checkout_attempts (tournament_id, total_gross_cents, due_at) VALUES (%L, -1, now())', v_t)),
+    '23514%chk_checkout_attempts_total_gross_cents%');
+  PERFORM pg_temp.expect_error('P5 currency',
+    pg_temp.error_of(format('INSERT INTO checkout_attempts (tournament_id, total_gross_cents, due_at, currency) VALUES (%L, 0, now(), ''myr'')', v_t)),
+    '23514%chk_checkout_attempts_currency%');
+  PERFORM pg_temp.expect_error('P5 paid without paid_at',
+    pg_temp.error_of(format('INSERT INTO checkout_attempts (tournament_id, total_gross_cents, due_at, status) VALUES (%L, 0, now(), ''paid'')', v_t)),
+    '23514%chk_checkout_attempts_paid_at%');
+  INSERT INTO checkout_attempts (tournament_id, total_gross_cents, due_at, chip_purchase_id) VALUES (v_t, 0, now(), 'CK-PURCHASE');
+  PERFORM pg_temp.expect_error('P5 purchase twice',
+    pg_temp.error_of(format('INSERT INTO checkout_attempts (tournament_id, total_gross_cents, due_at, chip_purchase_id) VALUES (%L, 0, now(), ''CK-PURCHASE'')', v_t)),
+    '23505%uq_checkout_attempts_chip_purchase%');
+  RAISE NOTICE 'P5 PASS — total, currency, paid_at and one attempt per CHIP purchase';
+
+  -- ===== S1: RLS ===========================================================
+  SET LOCAL ROLE authenticated;
+
+  PERFORM set_config('request.jwt.claims',
+    json_build_object('sub', v_payer, 'role', 'authenticated')::text, true);
+  IF NOT EXISTS (SELECT 1 FROM checkout_attempts WHERE payer_user_id = v_payer)
+     OR EXISTS (SELECT 1 FROM checkout_attempts WHERE payer_user_id IS DISTINCT FROM v_payer) THEN
+    RESET ROLE;
+    RAISE EXCEPTION 'S1 FAIL: a payer should read exactly their own attempts';
+  END IF;
+
+  PERFORM set_config('request.jwt.claims',
+    json_build_object('sub', v_member_auth, 'role', 'authenticated')::text, true);
+  IF (SELECT count(*) FROM checkout_attempts WHERE tournament_id IN (v_t, v_late))
+     <> (SELECT count(*) FROM checkout_attempts) OR NOT EXISTS (SELECT 1 FROM checkout_attempts) THEN
+    RESET ROLE;
+    RAISE EXCEPTION 'S1 FAIL: org staff should read their tournaments'' attempts';
+  END IF;
+
+  PERFORM set_config('request.jwt.claims',
+    json_build_object('sub', v_outsider_auth, 'role', 'authenticated')::text, true);
+  IF EXISTS (SELECT 1 FROM checkout_attempts) THEN
+    RESET ROLE;
+    RAISE EXCEPTION 'S1 FAIL: an outsider should read no attempts';
+  END IF;
+  PERFORM pg_temp.expect_error('S1 client insert',
+    pg_temp.error_of(format('INSERT INTO checkout_attempts (tournament_id, total_gross_cents, due_at) VALUES (%L, 0, now())', v_t)),
+    '42501%');
+
+  RESET ROLE;
+  PERFORM set_config('request.jwt.claims', '{}', true);
+  RAISE NOTICE 'S1 PASS — payers and org staff read theirs, outsiders none, clients write nothing';
+
+  RAISE NOTICE 'ALL SCENARIOS PASSED';
+END $$;
+
+ROLLBACK;

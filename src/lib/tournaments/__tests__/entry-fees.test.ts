@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   entryFeesFromInput,
+  entryFeeLabelAt,
   legacyEntryFees,
+  legacyTierOfEntryFee,
   sameEntryFees,
   type EntryFeeInput,
 } from "../entry-fees";
@@ -216,16 +218,68 @@ describe("legacyEntryFees", () => {
     ]);
 
     expect(legacy).toEqual({
-      standard: { amount_cents: 5000 },
+      standard: { entry_fee_id: 1, amount_cents: 5000 },
       additional: [
         {
+          entry_fee_id: 1,
           type: "early_bird",
           amount_cents: 4000,
           valid_until: "2026-02-19T23:59:59+08:00",
         },
-        { type: "age_based", amount_cents: 2000, age_max: 11 },
-        { type: "oku", amount_cents: 1500, oku: true },
+        { entry_fee_id: 2, type: "age_based", amount_cents: 2000, age_max: 11 },
+        { entry_fee_id: 3, type: "oku", amount_cents: 1500, oku: true },
       ],
     });
+  });
+});
+
+describe("entryFeeLabelAt", () => {
+  const early = {
+    ...fee({
+      early_bird_until: "2026-02-19T23:59:59+08:00",
+      early_bird_discount_cents: 1000,
+    }),
+    id: 1,
+  };
+
+  it("calls the standard fee early bird until its early bird ends", () => {
+    expect(entryFeeLabelAt(early, new Date("2026-02-19T15:00:00Z"))).toBe(
+      "early_bird",
+    );
+    expect(entryFeeLabelAt(early, new Date("2026-02-19T16:00:00Z"))).toBe(
+      "standard",
+    );
+  });
+
+  it("names any other fee by its tier", () => {
+    const junior = { ...fee({ tier: "age_based", max_age: 12 }), id: 2 };
+    expect(entryFeeLabelAt(junior, new Date("2026-01-01T00:00:00Z"))).toBe(
+      "age_based",
+    );
+  });
+});
+
+describe("legacyTierOfEntryFee", () => {
+  it("carries the fee row's id and conditions", () => {
+    expect(
+      legacyTierOfEntryFee({
+        ...fee({ tier: "rating_based", amount_cents: 3000, max_rating: 1600 }),
+        id: 4,
+      }),
+    ).toEqual({
+      entry_fee_id: 4,
+      type: "rating_based",
+      amount_cents: 3000,
+      rating_max: 1600,
+    });
+  });
+
+  it("gives a fee with no conditions just its id, tier and price", () => {
+    expect(
+      legacyTierOfEntryFee({
+        ...fee({ tier: "unrated", amount_cents: 1500 }),
+        id: 3,
+      }),
+    ).toEqual({ entry_fee_id: 3, type: "unrated", amount_cents: 1500 });
   });
 });
