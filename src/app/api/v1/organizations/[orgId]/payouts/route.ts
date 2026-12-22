@@ -74,7 +74,7 @@ async function handleGet(
     supabaseAdmin
       .from("payouts")
       .select(
-        "id, tournament_id, early_payout_request_id, amount_cents, status, failure_reason, chip_receipt_url, created_at, processed_at, request:early_payout_requests!payouts_early_payout_request_id_tournament_id_fkey(reason)",
+        "id, tournament_id, early_payout_request_id, amount_cents, status, failure_reason, chip_receipt_url, created_at, processed_at, request:early_payout_requests!payouts_early_payout_request_id_tournament_id_fkey(reason), entries:ledger!ledger_payout_id_fkey(type, amount_cents)",
       )
       .in("tournament_id", tournamentIds)
       .order("created_at", { ascending: false }),
@@ -120,6 +120,13 @@ async function handleGet(
         },
   }));
 
+  const settledCents = (p: {
+    amount_cents: number;
+    entries: { type: string; amount_cents: number }[] | null;
+  }) => {
+    const booked = p.entries?.find((e) => e.type === "payout");
+    return booked ? -booked.amount_cents : p.amount_cents;
+  };
   const names = new Map(tournaments.map((t) => [t.tournament_id, t.name]));
   const beneficiaryOf = new Set(
     overviewRows
@@ -132,7 +139,7 @@ async function handleGet(
     tournament_id: p.tournament_id,
     tournament_name: names.get(p.tournament_id) ?? null,
     kind: p.early_payout_request_id === null ? "automatic" : "early",
-    amount_cents: p.amount_cents,
+    amount_cents: settledCents(p),
     status: p.status,
     approval: "approved",
     reason: p.request?.reason ?? null,

@@ -10,7 +10,7 @@ A tournament moves through these stages, in this order. A field locked at one st
 |---|---|---|
 | `draft` | `status = 'draft'` | Everything is editable. Fields not filled in yet (dates, deadline, venue, capacity) are NULL, and a draft with no dates doesn't count as "past". The database requires them once the tournament leaves draft (#988). |
 | `published` | published, start date not reached, no paid registration | Everything but the commission rate is editable, but the tournament has to **stay publishable** (see below). |
-| `paid` | published, start date not reached, at least one `payments` row with `type='registration'` and `status='paid'` | What the player paid for is locked. Capacity can only go up. |
+| `paid` | published, start date not reached, at least one paid checkout attempt | What the player paid for is locked. Capacity can only go up. |
 | `ongoing` | the venue's today is between the start and end dates | Only the description is editable. |
 | `completed` | the venue's today is after the end date | Nothing is editable. |
 | `cancelled` | `status = 'cancelled'` | Nothing is editable. |

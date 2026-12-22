@@ -211,7 +211,7 @@ describe("notifyRescheduledPlayers", () => {
       ]),
     );
 
-    await notifyRescheduledPlayers("req-1", params);
+    await notifyRescheduledPlayers(4, params);
 
     expect(mockLoadContacts).toHaveBeenCalledWith(["u1", "u2"]);
     expect(mockSendRescheduled.mock.calls.map((c) => c[0])).toEqual([
@@ -246,7 +246,7 @@ describe("notifyRescheduledPlayers", () => {
       data: null,
       error: { message: "boom" },
     };
-    await notifyRescheduledPlayers("req-1", params);
+    await notifyRescheduledPlayers(4, params);
     expect(mockLoadContacts).not.toHaveBeenCalled();
     expect(mockSendRescheduled).not.toHaveBeenCalled();
   });
@@ -257,7 +257,7 @@ describe("notifyRescheduledPlayers", () => {
       error: null,
     };
     mockLoadContacts.mockResolvedValue(null);
-    await notifyRescheduledPlayers("req-1", params);
+    await notifyRescheduledPlayers(4, params);
     expect(mockSendRescheduled).not.toHaveBeenCalled();
   });
 });

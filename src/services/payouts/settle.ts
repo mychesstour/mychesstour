@@ -95,7 +95,7 @@ export async function settlePayout(
 
   afterResponse(async () => {
     try {
-      await notifyPayoutSettled(input.payoutId);
+      await notifyPayoutSettled(input.payoutId, result.amount_cents ?? null);
     } catch (err) {
       console.error(
         `Payout ${input.payoutId}: settlement email failed`,
@@ -107,7 +107,10 @@ export async function settlePayout(
   return { error: null, settled: true };
 }
 
-async function notifyPayoutSettled(payoutId: string): Promise<void> {
+async function notifyPayoutSettled(
+  payoutId: string,
+  settledCents: number | null,
+): Promise<void> {
   const { data, error } = await supabaseAdmin
     .from("payouts")
     .select(
@@ -148,7 +151,7 @@ async function notifyPayoutSettled(payoutId: string): Promise<void> {
         ? sendPayoutProcessedEmail(r.email, {
             recipientName: r.name,
             tournamentName: tournamentName(r.locale),
-            amountCents: payout.amount_cents,
+            amountCents: settledCents ?? payout.amount_cents,
             accountLast4,
             receiptUrl: payout.chip_receipt_url,
             early: payout.early_payout_request_id !== null,

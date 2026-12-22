@@ -863,7 +863,9 @@ BEGIN
   --     (tournament_details);
   --   * end states only, because a pending_payment row whose attempt is past
   --     its due_at is something the expiry sweep would immediately cancel:
-  --       confirmed                    attempt 'paid'   (settle_checkout_attempt, paid)
+  --       confirmed                    attempt 'paid', booked as one checkout
+  --                                    entry on the ledger when not free
+  --                                    (settle_checkout_attempt, paid)
   --       cancelled, payment_failed    attempt 'failed' (settle_checkout_attempt, declined)
   --       cancelled, payment_expired   attempt left 'pending'
   --                                    (expire_stale_pending_payments; the pending row
@@ -1021,6 +1023,14 @@ BEGIN
       ) RETURNING id INTO new_pay_id;
 
       UPDATE public.registrations SET current_payment_id = new_pay_id WHERE id = new_reg_id;
+
+      IF reg_status = 'confirmed' AND v_amounts.gross_amount_cents > 0 THEN
+        INSERT INTO public.ledger (
+          type, amount_cents, tournament_id, organization_id, checkout_attempt_id, created_at
+        ) VALUES (
+          'checkout', v_amounts.gross_amount_cents, v_t.id, v_t.organization_id, new_att_id, v_settled_at
+        );
+      END IF;
 
       CASE reg_status
         WHEN 'confirmed'      THEN n_confirmed := n_confirmed + 1;
