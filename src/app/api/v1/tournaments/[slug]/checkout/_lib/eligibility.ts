@@ -1,5 +1,9 @@
 import { NextResponse } from "next/server";
-import type { EntryFees } from "@/app/[locale]/tournaments/types";
+import {
+  entryFeeLabelAt,
+  legacyTierOfEntryFee,
+  type EntryFee,
+} from "@/lib/tournaments/entry-fees";
 import {
   checkFeeTierEligibility,
   checkParticipantAge,
@@ -7,14 +11,13 @@ import {
   checkRestrictions,
   normalizeRestrictions,
   type EligibilityProfile,
-  type FeeTier,
   type PlayerSubject,
 } from "@/app/api/v1/tournaments/[slug]/registrations/validators";
 
 export interface CheckoutTournament {
   id: string;
   name: string;
-  entry_fees: EntryFees;
+  entry_fees: EntryFee[];
   start_date: string;
   restrictions: unknown;
   time_control_category: string | null;
@@ -29,18 +32,8 @@ export interface CheckoutParticipant {
   profile: EligibilityProfile | null;
 }
 
-type AdditionalTier = NonNullable<EntryFees["additional"]>[number];
-
-type Tier =
-  | (FeeTier & {
-      type: "standard";
-      amount_cents: number;
-      valid_until?: undefined;
-    })
-  | AdditionalTier;
-
 export type ItemCheck =
-  | { ok: true; amountCents: number }
+  | { ok: true; feeTier: string }
   | { ok: false; response: NextResponse };
 
 function invalidTier(message: string): ItemCheck {
@@ -53,24 +46,15 @@ function invalidTier(message: string): ItemCheck {
   };
 }
 
-function findTier(fees: EntryFees, feeTier: string): Tier | null {
-  if (feeTier === "standard") {
-    return { type: "standard", amount_cents: fees.standard.amount_cents };
-  }
-  return (fees.additional ?? []).find((t) => t.type === feeTier) ?? null;
-}
-
 export function checkItem(
   tournament: CheckoutTournament,
-  feeTier: string,
+  entryFeeId: number,
   participant: CheckoutParticipant,
   now: Date,
 ): ItemCheck {
-  const tier = findTier(tournament.entry_fees, feeTier);
-  if (!tier) return invalidTier(`Invalid fee tier: ${feeTier}`);
-  if (tier.valid_until && new Date(tier.valid_until) < now) {
-    return invalidTier("This fee tier has expired");
-  }
+  const fee = tournament.entry_fees.find((f) => f.id === entryFeeId);
+  if (!fee) return invalidTier(`Invalid entry fee: ${entryFeeId}`);
+  const tier = legacyTierOfEntryFee(fee);
 
   const ageError = checkParticipantAge({
     has_account: participant.hasAccount,
@@ -116,5 +100,5 @@ export function checkItem(
   );
   if (ratedError) return { ok: false, response: ratedError };
 
-  return { ok: true, amountCents: tier.amount_cents };
+  return { ok: true, feeTier: entryFeeLabelAt(fee, now) };
 }

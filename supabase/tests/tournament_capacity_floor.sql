@@ -57,6 +57,7 @@ BEGIN
     90, 30,
     32, 'published', 't-' || gen_random_uuid(), LEAST(now(), (now() + interval '20 days') - interval '1 day'), (now() + interval '20 days')
   ) RETURNING id INTO v_t;
+  INSERT INTO tournament_entry_fees (tournament_id, id, tier, amount_cents) VALUES (v_t, 1, 'standard', 4000);
 
   -- Five players mid-checkout: five live holds, nobody paid.
   FOR i IN 1..5 LOOP
@@ -146,6 +147,7 @@ BEGIN
     90, 30,
     4, 'published', 't-' || gen_random_uuid(), LEAST(now(), (now() + interval '20 days') - interval '1 day'), (now() + interval '20 days')
   ) RETURNING id INTO v_t;
+  INSERT INTO tournament_entry_fees (tournament_id, id, tier, amount_cents) VALUES (v_t, 1, 'standard', 4000);
   PERFORM test.create_registration_with_payment(test.pid(v_users[5]), v_t, 'standard', 4000);
   PERFORM test.create_registration_with_payment(test.pid(v_users[6]), v_t, 'standard', 4000);
 

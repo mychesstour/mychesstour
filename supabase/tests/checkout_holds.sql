@@ -4,7 +4,7 @@
 --
 -- Covers:
 --   H1  a seat is held until the attempt's due_at; a retry keeps
---       registered_at and returns the new due_at; once due_at passes the seat
+--       created_at and returns the new due_at; once due_at passes the seat
 --       is free and the expiry sweep cancels the registration
 --   H2  a draft with no capacity refuses a registration (TOURNAMENT_NOT_OPEN),
 --       in start_checkout and in assert_tournament_capacity
@@ -110,12 +110,12 @@ BEGIN
     RAISE EXCEPTION 'H1 FAIL: a second player while the seat is held gave %', COALESCE(v_err, 'no error');
   END IF;
 
-  UPDATE registrations SET registered_at = now() - interval '1 hour' WHERE id = v_reg
-    RETURNING registered_at INTO v_first;
+  UPDATE registrations SET created_at = now() - interval '1 hour' WHERE id = v_reg
+    RETURNING created_at INTO v_first;
   v_res := start_checkout(v_p[1], v_t, pg_temp.line(v_p[1]));
   IF (v_res->'items'->0->>'registration_id')::uuid <> v_reg
-     OR (SELECT registered_at FROM registrations WHERE id = v_reg) <> v_first THEN
-    RAISE EXCEPTION 'H1 FAIL: a retry must keep registered_at';
+     OR (SELECT created_at FROM registrations WHERE id = v_reg) <> v_first THEN
+    RAISE EXCEPTION 'H1 FAIL: a retry must keep created_at';
   END IF;
 
   PERFORM test.lapse_hold(v_reg);
@@ -124,11 +124,11 @@ BEGIN
   END IF;
   SELECT count(*) INTO v_n FROM expire_stale_pending_payments(p_tournament_id => v_t);
   SELECT status::text INTO v_status FROM registrations WHERE id = v_reg;
-  IF v_n <> 1 OR v_status <> 'cancelled_payment' THEN
+  IF v_n <> 1 OR v_status <> 'cancelled' THEN
     RAISE EXCEPTION 'H1 FAIL: the sweep expired % row(s), status %', v_n, v_status;
   END IF;
   PERFORM start_checkout(v_p[2], v_t, pg_temp.line(v_p[2]));
-  RAISE NOTICE 'H1 PASS — a seat is held until due_at, a retry keeps registered_at, a lapsed hold frees the seat';
+  RAISE NOTICE 'H1 PASS — a seat is held until due_at, a retry keeps created_at, a lapsed hold frees the seat';
 
   -- ===== H2: no capacity, no registration ====================================
   v_d := pg_temp.draft(v_org, current_date + 40);

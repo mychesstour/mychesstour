@@ -1,4 +1,3 @@
-import { legacyEntryFees } from "@/lib/tournaments/entry-fees";
 import { supabaseAdmin } from "@/services/supabase/admin";
 import { createClient } from "@/services/supabase/server";
 import {
@@ -43,8 +42,8 @@ const RESUMABLE = new Set(["pending_payment", "cancelled"]);
 
 interface CartItem {
   participantId: string;
+  entryFeeId: number;
   feeTier: string;
-  amountCents: number;
   participant: CheckoutParticipant;
   name: string | null;
 }
@@ -53,7 +52,6 @@ interface ExistingRegistration {
   id: string;
   player_id: string;
   status: string;
-  fee_tier: string;
   current_payment_id: string | null;
 }
 
@@ -94,6 +92,8 @@ const capacityFullResponse = () =>
   errorResponse("CAPACITY_FULL", errorText("tournamentFull"), 422);
 const raceResponse = () =>
   errorResponse("ALREADY_REGISTERED", errorText("registrationChanged"), 409);
+const feeNotEligibleResponse = () =>
+  errorResponse("FEE_NOT_ELIGIBLE", errorText("feeNotEligible"), 422);
 
 function alreadyRegisteredMessage(subject: PlayerSubject | null): string {
   return subject
@@ -253,9 +253,7 @@ async function loadExisting(
 ): Promise<ExistingRegistration[]> {
   const { data } = await supabaseAdmin
     .from("registrations")
-    .select(
-      "id, player_id, status, current_payment_id, ...tournament_entry_fees!registrations_tournament_id_entry_fee_id_fkey(fee_tier:tier)",
-    )
+    .select("id, player_id, status, current_payment_id")
     .eq("tournament_id", tournamentId)
     .in("player_id", ids);
   return (data ?? []) as ExistingRegistration[];
@@ -266,7 +264,12 @@ interface LiveAttempt {
   payerUserId: string | null;
   checkoutUrl: string | null;
   unlockAt: string;
-  lines: { registrationId: string; playerId: string; feeTier: string }[];
+  lines: {
+    registrationId: string;
+    playerId: string;
+    entryFeeId: number;
+    feeTier: string;
+  }[];
 }
 
 async function loadLiveAttempts(
@@ -300,7 +303,7 @@ async function loadLiveAttempts(
     supabaseAdmin
       .from("payments")
       .select(
-        "checkout_attempt_id, registration_id, fee_tier, registration:registrations!registration_id(player_id)",
+        "checkout_attempt_id, registration_id, registration:registrations!registration_id(player_id, entry_fee_id, fee:tournament_entry_fees!registrations_tournament_id_entry_fee_id_fkey(tier))",
       )
       .in("checkout_attempt_id", attemptIds),
   ]);
@@ -322,7 +325,8 @@ async function loadLiveAttempts(
                 {
                   registrationId: l.registration_id,
                   playerId: l.registration?.player_id ?? "",
-                  feeTier: l.fee_tier ?? "standard",
+                  entryFeeId: l.registration?.entry_fee_id ?? 0,
+                  feeTier: l.registration?.fee?.tier ?? "standard",
                 },
               ]
             : [],
@@ -336,7 +340,8 @@ function sameCart(attempt: LiveAttempt, cart: CartItem[]): boolean {
     attempt.lines.length === cart.length &&
     cart.every((item) =>
       attempt.lines.some(
-        (l) => l.playerId === item.participantId && l.feeTier === item.feeTier,
+        (l) =>
+          l.playerId === item.participantId && l.entryFeeId === item.entryFeeId,
       ),
     )
   );
@@ -436,7 +441,9 @@ function startError(error: { code?: string; message?: string }): StartResult {
   if (message.startsWith("NOT_GUARDIAN")) return fail(notYourPlayerResponse());
   if (message.startsWith("AGED_OUT")) return fail(agedOutResponse());
   if (message.startsWith("ALREADY_REGISTERED")) return fail(raceResponse());
-  if (message.includes(errorText("tournamentFull"))) {
+  if (message.startsWith("FEE_NOT_ELIGIBLE"))
+    return fail(feeNotEligibleResponse());
+  if (message.startsWith("Tournament is full")) {
     return fail(capacityFullResponse());
   }
   if (message.startsWith("INVALID_CART")) {
@@ -460,8 +467,7 @@ async function startCheckout(
     p_tournament_id: tournamentId,
     p_items: cart.map((item) => ({
       player_id: item.participantId,
-      fee_tier: item.feeTier,
-      amount_cents: item.amountCents,
+      entry_fee_id: item.entryFeeId,
     })),
   });
   if (error) return startError(error);
@@ -474,16 +480,16 @@ async function startCheckout(
     items: {
       player_id: string;
       registration_id: string;
-      fee_tier: string;
+      entry_fee_id: number;
       gross_amount_cents: number;
     }[];
   };
-  const nameById = new Map(cart.map((item) => [item.participantId, item.name]));
+  const itemById = new Map(cart.map((item) => [item.participantId, item]));
   const lines: CheckoutLine[] = result.items.map((item) => ({
     registrationId: item.registration_id,
     participantId: item.player_id,
-    participantName: nameById.get(item.player_id) ?? null,
-    feeTier: item.fee_tier,
+    participantName: itemById.get(item.player_id)?.name ?? null,
+    feeTier: itemById.get(item.player_id)?.feeTier ?? "standard",
     grossCents: item.gross_amount_cents,
   }));
   return {
@@ -617,7 +623,7 @@ async function handlePost(
   const checkoutTournament = {
     ...tournament,
     max_participants: tournament.max_participants,
-    entry_fees: legacyEntryFees(tournament.entry_fees),
+    entry_fees: tournament.entry_fees,
     restrictions: restrictionsOf(tournament),
   };
   const cart: CartItem[] = [];
@@ -625,15 +631,20 @@ async function handlePost(
   for (const [index, item] of parsed.items.entries()) {
     const participantId = resolved.ids[index];
     const { participant, name } = loaded.byId.get(participantId)!;
-    const check = checkItem(checkoutTournament, item.feeTier, participant, now);
+    const check = checkItem(
+      checkoutTournament,
+      item.entryFeeId,
+      participant,
+      now,
+    );
     if (!check.ok) {
       problems.push(await problemFrom(participantId, check.response));
       continue;
     }
     cart.push({
       participantId,
-      feeTier: item.feeTier,
-      amountCents: check.amountCents,
+      entryFeeId: item.entryFeeId,
+      feeTier: check.feeTier,
       participant,
       name,
     });

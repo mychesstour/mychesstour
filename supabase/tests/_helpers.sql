@@ -163,6 +163,25 @@ $$;
 -- The #506 single-registration wrappers, kept for the suites: one participant,
 -- one checkout attempt, through start_checkout and settle_checkout_attempt.
 -- The app never had a use for them, so they left the schema in #1003.
+-- start_checkout takes a fee row and prices it itself (#1111), so p_fee_tier
+-- names the tournament's fee row by tier (the standard row when there is no
+-- such tier, as for the old early_bird) and p_amount_cents only prices the
+-- history written for a tournament whose registration has closed.
+CREATE FUNCTION test.entry_fee_of(p_tournament_id uuid, p_fee_tier text)
+RETURNS smallint
+LANGUAGE sql
+STABLE
+SET search_path = public
+AS $$
+  SELECT COALESCE(
+    (SELECT min(id) FROM tournament_entry_fees
+      WHERE tournament_id = p_tournament_id AND tier::text = p_fee_tier),
+    (SELECT min(id) FROM tournament_entry_fees
+      WHERE tournament_id = p_tournament_id AND tier = 'standard'),
+    (SELECT min(id) FROM tournament_entry_fees
+      WHERE tournament_id = p_tournament_id));
+$$;
+
 CREATE FUNCTION test.create_registration_with_payment(
   p_player_id      uuid,
   p_tournament_id  uuid,
@@ -176,19 +195,21 @@ SECURITY DEFINER
 SET search_path = public
 AS $$
 DECLARE
-  v_result jsonb;
-  v_t      tournaments;
-  v_payer  uuid := coalesce(p_payer_user_id, (SELECT user_id FROM players WHERE id = p_player_id));
-  v_amt    record;
-  v_att    uuid;
-  v_reg    uuid;
-  v_pay    uuid;
+  v_result  jsonb;
+  v_t       tournaments;
+  v_details tournament_details;
+  v_payer   uuid := coalesce(p_payer_user_id, (SELECT user_id FROM players WHERE id = p_player_id));
+  v_fee_id  smallint := test.entry_fee_of(p_tournament_id, p_fee_tier);
+  v_amt     record;
+  v_att     uuid;
+  v_reg     uuid;
+  v_pay     bigint;
 BEGIN
   IF EXISTS (
     SELECT 1 FROM registrations
     WHERE player_id = p_player_id AND tournament_id = p_tournament_id
   ) THEN
-    RAISE EXCEPTION 'duplicate key value violates unique constraint "registrations_player_id_tournament_id_key"'
+    RAISE EXCEPTION 'duplicate key value violates unique constraint "uq_registrations_player_tournament"'
       USING ERRCODE = 'unique_violation';
   END IF;
 
@@ -199,36 +220,24 @@ BEGIN
   SELECT * INTO v_t FROM tournaments WHERE id = p_tournament_id;
   IF v_t.status IN ('published', 'cancelled') AND v_t.max_participants IS NOT NULL
      AND now() >= COALESCE(v_t.registration_closed_at, v_t.registration_deadline) THEN
-    IF prize_pool_blocks_registration(p_tournament_id) THEN
-      RAISE EXCEPTION 'PRIZE_POOL_NOT_FUNDED: registration opens once the prize pool is funded'
-        USING ERRCODE = 'P0001';
-    END IF;
     PERFORM assert_participant_not_self_managed_minor(p_player_id);
     PERFORM assert_payer_acts_for(v_payer, p_player_id);
+    SELECT * INTO v_details FROM tournament_details WHERE tournament_id = p_tournament_id;
     SELECT * INTO v_amt FROM compute_registration_amounts(
-      p_amount_cents,
-      (SELECT commission_rate FROM tournament_details WHERE tournament_id = p_tournament_id));
+      p_amount_cents, v_details.commission_rate, v_details.commission_min_cents);
 
     INSERT INTO checkout_attempts (tournament_id, payer_user_id, total_gross_cents, due_at)
     VALUES (p_tournament_id, v_payer, v_amt.gross_amount_cents, now() + checkout_hold_interval())
     RETURNING id INTO v_att;
     INSERT INTO registrations (player_id, tournament_id, entry_fee_id, status)
-    VALUES (p_player_id, p_tournament_id,
-            COALESCE(
-              (SELECT min(id) FROM tournament_entry_fees
-                WHERE tournament_id = p_tournament_id AND tier::text = p_fee_tier),
-              (SELECT min(id) FROM tournament_entry_fees
-                WHERE tournament_id = p_tournament_id)),
-            'pending_payment')
+    VALUES (p_player_id, p_tournament_id, v_fee_id, 'pending_payment')
     RETURNING id INTO v_reg;
     INSERT INTO payments (
-      type, tournament_id, registration_id, user_id, organization_id,
-      gross_amount_cents, platform_fee_cents, net_amount_cents, fee_tier, currency, status,
-      checkout_attempt_id
+      checkout_attempt_id, registration_id, tournament_id, entry_fee_id,
+      gross_amount_cents, platform_fee_cents, net_amount_cents
     ) VALUES (
-      'registration', p_tournament_id, v_reg, v_payer, v_t.organization_id,
-      v_amt.gross_amount_cents, v_amt.platform_fee_cents, v_amt.net_amount_cents,
-      p_fee_tier::registration_fee_tier, 'MYR', 'pending', v_att
+      v_att, v_reg, p_tournament_id, v_fee_id,
+      v_amt.gross_amount_cents, v_amt.platform_fee_cents, v_amt.net_amount_cents
     ) RETURNING id INTO v_pay;
     UPDATE registrations SET current_payment_id = v_pay WHERE id = v_reg;
 
@@ -238,14 +247,13 @@ BEGIN
   v_result := start_checkout(
     v_payer,
     p_tournament_id,
-    jsonb_build_array(jsonb_build_object(
-      'player_id', p_player_id, 'fee_tier', p_fee_tier, 'amount_cents', p_amount_cents
-    ))
+    jsonb_build_array(jsonb_build_object('player_id', p_player_id, 'entry_fee_id', v_fee_id))
   );
+  v_reg := (v_result -> 'items' -> 0 ->> 'registration_id')::uuid;
 
   RETURN jsonb_build_object(
-    'registration_id', v_result -> 'items' -> 0 -> 'registration_id',
-    'payment_id', v_result -> 'items' -> 0 -> 'payment_id',
+    'registration_id', v_reg,
+    'payment_id', (SELECT current_payment_id FROM registrations WHERE id = v_reg),
     'checkout_attempt_id', v_result -> 'checkout_attempt_id'
   );
 END;
@@ -281,13 +289,14 @@ BEGIN
     coalesce(p_payer_user_id, (SELECT user_id FROM players WHERE id = v_reg.player_id)),
     v_reg.tournament_id,
     jsonb_build_array(jsonb_build_object(
-      'player_id', v_reg.player_id, 'fee_tier', p_fee_tier, 'amount_cents', p_amount_cents
+      'player_id', v_reg.player_id,
+      'entry_fee_id', test.entry_fee_of(v_reg.tournament_id, p_fee_tier)
     ))
   );
 
   RETURN jsonb_build_object(
     'registration_id', p_registration_id,
-    'payment_id', v_result -> 'items' -> 0 -> 'payment_id',
+    'payment_id', (SELECT current_payment_id FROM registrations WHERE id = p_registration_id),
     'checkout_attempt_id', v_result -> 'checkout_attempt_id'
   );
 END;

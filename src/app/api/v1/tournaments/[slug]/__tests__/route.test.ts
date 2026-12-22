@@ -189,7 +189,7 @@ describe("GET /api/v1/tournaments/:slug", () => {
       expect(item.is_fide_rated).toBe(true);
       expect(item.is_national_rated).toBe(false);
       expect(item.entry_fees).toEqual({
-        standard: { amount_cents: 5000 },
+        standard: { entry_fee_id: 1, amount_cents: 5000 },
         additional: [],
       });
       expect(item.prizes).toEqual([

@@ -119,10 +119,7 @@ function makeTournament(overrides: Record<string, unknown> = {}) {
   return {
     id: TOURNAMENT_ID,
     name: "Test Open",
-    entry_fees: [
-      feeRow({ early_bird_until: "2099-01-01T00:00:00Z", early_bird_discount_cents: 2000 }),
-      feeRow({ id: 2, tier: "age_based", amount_cents: 2000, max_age: 19 }),
-    ],
+    entry_fees: [feeRow(), feeRow({ id: 2, tier: "age_based", amount_cents: 2000, max_age: 19 })],
     age_cutoff_date: "2027-01-01",
     prizes: null,
     max_participants: 100,
@@ -160,14 +157,24 @@ function gross(amount: number) {
   return amount + 300;
 }
 
-function started(items: { player_id: string; fee_tier: string; amount_cents: number }[], extra: Record<string, unknown> = {}) {
-  const lines = items.map((item) => ({
-    player_id: item.player_id,
-    registration_id: `reg-${item.player_id}`,
-    payment_id: `pay-${item.player_id}`,
-    fee_tier: item.fee_tier,
-    gross_amount_cents: item.amount_cents === 0 ? 0 : gross(item.amount_cents),
-  }));
+function priceOf(entryFeeId: number) {
+  const fee = (tournament.entry_fees as ReturnType<typeof feeRow>[]).find((f) => f.id === entryFeeId)!;
+  const early = fee.early_bird_until !== null && new Date() < new Date(fee.early_bird_until);
+  return fee.amount_cents - (early ? (fee.early_bird_discount_cents ?? 0) : 0);
+}
+
+type Item = { player_id: string; entry_fee_id: number };
+
+function started(items: Item[], extra: Record<string, unknown> = {}) {
+  const lines = items.map((item) => {
+    const price = priceOf(item.entry_fee_id);
+    return {
+      player_id: item.player_id,
+      registration_id: `reg-${item.player_id}`,
+      entry_fee_id: item.entry_fee_id,
+      gross_amount_cents: price === 0 ? 0 : gross(price),
+    };
+  });
   return {
     data: {
       checkout_attempt_id: ATTEMPT_ID,
@@ -186,7 +193,7 @@ function rpcDefaults(overrides: Record<string, (args: Record<string, unknown>) =
     if (overrides[name]) return Promise.resolve(overrides[name](args));
     if (name === "start_checkout") {
       return Promise.resolve(
-        started(args.p_items as { player_id: string; fee_tier: string; amount_cents: number }[]),
+        started(args.p_items as Item[]),
       );
     }
     if (name === "settle_checkout_attempt") {
@@ -197,7 +204,7 @@ function rpcDefaults(overrides: Record<string, (args: Record<string, unknown>) =
   });
 }
 
-function request(body: unknown = { fee_tier: "standard" }, headers: Record<string, string> = {}) {
+function request(body: unknown = { entry_fee_id: 1 }, headers: Record<string, string> = {}) {
   return new NextRequest(`http://localhost/api/v1/tournaments/${SLUG}/checkout`, {
     method: "POST",
     headers: { "Content-Type": "application/json", ...headers },
@@ -234,8 +241,11 @@ function liveAttempt({
   attemptLines = participants.map((id, i) => ({
     checkout_attempt_id: "live-attempt",
     registration_id: `reg-${id}`,
-    fee_tier: tiers?.[i] ?? "standard",
-    registration: { player_id: id },
+    registration: {
+      player_id: id,
+      entry_fee_id: tiers?.[i] === "age_based" ? 2 : 1,
+      fee: { tier: tiers?.[i] ?? "standard" },
+    },
   }));
 }
 
@@ -307,7 +317,7 @@ describe("checkout — one player", () => {
       {
         p_payer_user_id: ACCOUNT,
         p_tournament_id: TOURNAMENT_ID,
-        p_items: [{ player_id: ME, fee_tier: "standard", amount_cents: 5000 }],
+        p_items: [{ player_id: ME, entry_fee_id: 1 }],
       },
     ]);
     expect(json.data).toEqual({
@@ -317,10 +327,10 @@ describe("checkout — one player", () => {
   });
 
   it("accepts the items form of the request too", async () => {
-    await checkout({ items: [{ fee_tier: "early_bird" }] });
+    await checkout({ items: [{ entry_fee_id: 1 }] });
 
     expect(rpcCalls("start_checkout")[0].p_items).toEqual([
-      { player_id: ME, fee_tier: "early_bird", amount_cents: 3000 },
+      { player_id: ME, entry_fee_id: 1 },
     ]);
   });
 
@@ -336,7 +346,7 @@ describe("checkout — one player", () => {
   });
 
   it("names the paying account on the CHIP receipt when a guardian pays for a dependent (#849)", async () => {
-    await checkout({ fee_tier: "age_based", participant_id: KAI });
+    await checkout({ entry_fee_id: 2, participant_id: KAI });
 
     const purchase = mockCreateChipPurchase.mock.calls[0][0];
     expect(purchase.client).toEqual({ email: "p@example.com", full_name: "Pat Player" });
@@ -423,7 +433,7 @@ describe("checkout — one player", () => {
     });
 
     tournament = makeTournament({ entry_fees: [feeRow({ amount_cents: 0 })] });
-    const res = await checkout({ fee_tier: "standard" });
+    const res = await checkout({ entry_fee_id: 1 });
     const json = await res.json();
     await runAfterCallbacks();
 
@@ -452,28 +462,39 @@ describe("checkout — one player", () => {
     expect((await res.json()).error.code).toBe("PAYMENT_GATEWAY_ERROR");
   });
 
-  it.each([
-    [{ fee_tier: "nope" }, "Invalid fee tier: nope"],
-    [{ fee_tier: "early_bird" }, "This fee tier has expired"],
-  ])("refuses fee tier %j with 400 INVALID_FEE_TIER", async (body, message) => {
-    tournament = makeTournament({
-      entry_fees: [
-        feeRow({ early_bird_until: "2020-01-01T00:00:00Z", early_bird_discount_cents: 2000 }),
-      ],
-    });
-    const res = await checkout(body);
+  it("refuses a fee that isn't the tournament's with 400 INVALID_FEE_TIER", async () => {
+    const res = await checkout({ entry_fee_id: 99 });
 
     expect(res.status).toBe(400);
-    expect((await res.json()).error).toEqual({ code: "INVALID_FEE_TIER", message });
+    expect((await res.json()).error).toEqual({ code: "INVALID_FEE_TIER", message: "Invalid entry fee: 99" });
     expect(rpcCalls("start_checkout")).toHaveLength(0);
   });
 
   it.each([
-    [{}, "fee_tier is required"],
-    [{ fee_tier: "standard", participant_id: "not-a-uuid" }, "participant_id must be a player id"],
+    ["2099-01-01T00:00:00Z", "Early Bird entry", 3000],
+    ["2020-01-01T00:00:00Z", "Standard entry", 5000],
+  ])("names the standard fee by its early-bird period (until %s)", async (until, label, price) => {
+    tournament = makeTournament({
+      entry_fees: [feeRow({ early_bird_until: until, early_bird_discount_cents: 2000 })],
+    });
+    await checkout();
+
+    expect(rpcCalls("start_checkout")[0].p_items).toEqual([{ player_id: ME, entry_fee_id: 1 }]);
+    expect(mockCreateChipPurchase.mock.calls[0][0].purchase.products[0]).toEqual({
+      name: `Test Open · Player: Pat Player · ${label}`,
+      price: gross(price),
+      quantity: "1",
+    });
+  });
+
+  it.each([
+    [{}, "entry_fee_id is required"],
+    [{ entry_fee_id: "1" }, "entry_fee_id is required"],
+    [{ entry_fee_id: 1.5 }, "entry_fee_id is required"],
+    [{ entry_fee_id: 1, participant_id: "not-a-uuid" }, "participant_id must be a player id"],
     [{ items: [] }, "items must list at least one player"],
-    [{ items: Array.from({ length: 11 }, () => ({ fee_tier: "standard" })) }, "A checkout can cover at most 10 players"],
-    [{ items: [{ fee_tier: "age_based", participant_id: KAI }, { fee_tier: "age_based", participant_id: KAI }] }, "Each player can only be listed once"],
+    [{ items: Array.from({ length: 11 }, () => ({ entry_fee_id: 1 })) }, "A checkout can cover at most 10 players"],
+    [{ items: [{ entry_fee_id: 2, participant_id: KAI }, { entry_fee_id: 2, participant_id: KAI }] }, "Each player can only be listed once"],
   ])("refuses %j with a 400", async (body, message) => {
     const res = await checkout(body);
 
@@ -533,10 +554,10 @@ describe("checkout — existing registrations", () => {
   it.each(["payment_failed", "payment_expired"])("starts a fresh attempt for a registration cancelled for %s", async (reason) => {
     existing = [{ id: "reg-1", player_id: ME, status: "cancelled", cancellation_reason: reason, fee_tier: "standard", current_payment_id: "p" }];
 
-    const res = await checkout({ fee_tier: "early_bird" });
+    const res = await checkout({ entry_fee_id: 1 });
 
     expect(res.status).toBe(201);
-    expect(rpcCalls("start_checkout")[0].p_items).toEqual([{ player_id: ME, fee_tier: "early_bird", amount_cents: 3000 }]);
+    expect(rpcCalls("start_checkout")[0].p_items).toEqual([{ player_id: ME, entry_fee_id: 1 }]);
   });
 
   it("hands back the live link for the same cart without starting anything", async () => {
@@ -554,15 +575,15 @@ describe("checkout — existing registrations", () => {
     expect(mockCreateChipPurchase).not.toHaveBeenCalled();
   });
 
-  it("locks the tier while the live link is open", async () => {
-    liveAttempt({ participants: [ME] });
+  it("locks the fee while the live link is open", async () => {
+    liveAttempt({ participants: [ME], tiers: ["age_based"] });
 
-    const res = await checkout({ fee_tier: "early_bird" });
+    const res = await checkout({ entry_fee_id: 1 });
     const json = await res.json();
 
     expect(res.status).toBe(409);
     expect(json.error.code).toBe("PAYMENT_IN_PROGRESS");
-    expect(json.error.message).toMatch(/payment in progress for the 'standard' fee/);
+    expect(json.error.message).toMatch(/payment in progress for the 'age_based' fee/);
     expect(json.error.unlock_at).toBeTruthy();
     expect(rpcCalls("start_checkout")).toHaveLength(0);
   });
@@ -570,7 +591,7 @@ describe("checkout — existing registrations", () => {
   it("starts fresh when the live attempt never got a link", async () => {
     liveAttempt({ participants: [ME], url: null });
 
-    const res = await checkout({ fee_tier: "early_bird" });
+    const res = await checkout({ entry_fee_id: 1 });
 
     expect(res.status).toBe(201);
     expect(rpcCalls("start_checkout")).toHaveLength(1);
@@ -579,7 +600,7 @@ describe("checkout — existing registrations", () => {
   it("starts fresh once the hold has lapsed", async () => {
     liveAttempt({ participants: [ME], dueAt: OLD });
 
-    const res = await checkout({ fee_tier: "early_bird" });
+    const res = await checkout({ entry_fee_id: 1 });
 
     expect(res.status).toBe(201);
     expect(rpcCalls("start_checkout")).toHaveLength(1);
@@ -590,7 +611,7 @@ describe("checkout — existing registrations", () => {
     async (_label, url) => {
       liveAttempt({ participants: [KAI], payer: "someone-else", url });
 
-      const res = await checkout({ fee_tier: "age_based", participant_id: KAI });
+      const res = await checkout({ entry_fee_id: 2, participant_id: KAI });
       const json = await res.json();
 
       expect(res.status).toBe(409);
@@ -622,6 +643,7 @@ describe("checkout — database refusals", () => {
     ["NOT_GUARDIAN: the payer can't register this participant", "42501", 403, "FORBIDDEN"],
     ["AGED_OUT: the participant has turned 18", "42501", 403, "AGED_OUT"],
     ["ALREADY_REGISTERED: participant x is already registered", "P0001", 409, "ALREADY_REGISTERED"],
+    ["FEE_NOT_ELIGIBLE: participant x does not qualify for entry fee 1", "P0001", 422, "FEE_NOT_ELIGIBLE"],
     ["INVALID_CART: participant x is in the cart twice", "P0001", 400, "VALIDATION_ERROR"],
     ["something else broke", "XX000", 500, "INTERNAL_ERROR"],
   ])("maps %s to %i %s", async (message, code, status, errorCode) => {
@@ -664,9 +686,9 @@ describe("checkout — database refusals", () => {
 describe("checkout — several players at once (#506)", () => {
   const cart = {
     items: [
-      { fee_tier: "standard" },
-      { fee_tier: "age_based", participant_id: KAI },
-      { fee_tier: "age_based", participant_id: LIA },
+      { entry_fee_id: 1 },
+      { entry_fee_id: 2, participant_id: KAI },
+      { entry_fee_id: 2, participant_id: LIA },
     ],
   };
 
@@ -680,9 +702,9 @@ describe("checkout — several players at once (#506)", () => {
       p_payer_user_id: ACCOUNT,
       p_tournament_id: TOURNAMENT_ID,
       p_items: [
-        { player_id: ME, fee_tier: "standard", amount_cents: 5000 },
-        { player_id: KAI, fee_tier: "age_based", amount_cents: 2000 },
-        { player_id: LIA, fee_tier: "age_based", amount_cents: 2000 },
+        { player_id: ME, entry_fee_id: 1 },
+        { player_id: KAI, entry_fee_id: 2 },
+        { player_id: LIA, entry_fee_id: 2 },
       ],
     });
     expect(json.data.items.map((i: { participant_id: string }) => i.participant_id)).toEqual([ME, KAI, LIA]);
@@ -702,9 +724,9 @@ describe("checkout — several players at once (#506)", () => {
   it("refuses the whole cart, pointing at each player who can't enter", async () => {
     const res = await checkout({
       items: [
-        { fee_tier: "age_based" },
-        { fee_tier: "age_based", participant_id: KAI },
-        { fee_tier: "nope", participant_id: LIA },
+        { entry_fee_id: 2 },
+        { entry_fee_id: 2, participant_id: KAI },
+        { entry_fee_id: 99, participant_id: LIA },
       ],
     });
     const json = await res.json();
@@ -713,7 +735,7 @@ describe("checkout — several players at once (#506)", () => {
     expect(json.error.code).toBe("CART_INVALID");
     expect(json.error.items).toEqual([
       { participant_id: ME, code: "INVALID_FEE_TIER", message: expect.any(String) },
-      { participant_id: LIA, code: "INVALID_FEE_TIER", message: "Invalid fee tier: nope" },
+      { participant_id: LIA, code: "INVALID_FEE_TIER", message: "Invalid entry fee: 99" },
     ]);
     expect(rpcCalls("start_checkout")).toHaveLength(0);
   });
@@ -780,7 +802,7 @@ describe("checkout — eligibility", () => {
   });
 
   it("lets a dependent with no account under 18 through", async () => {
-    const res = await checkout({ fee_tier: "age_based", participant_id: KAI });
+    const res = await checkout({ entry_fee_id: 2, participant_id: KAI });
 
     expect(res.status).toBe(201);
   });
@@ -788,7 +810,7 @@ describe("checkout — eligibility", () => {
   it("checks a dependent's restrictions against their own profile and names them", async () => {
     tournament = makeTournament({ gender: "female" });
 
-    const res = await checkout({ fee_tier: "age_based", participant_id: KAI });
+    const res = await checkout({ entry_fee_id: 2, participant_id: KAI });
 
     expect(res.status).toBe(422);
     expect((await res.json()).error.code).toBe("ELIGIBILITY_ERROR");

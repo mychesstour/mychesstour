@@ -60,7 +60,7 @@ const TOURNAMENT: TournamentDetailType = {
   format: { type: "rapid", system: "swiss", rounds: 7 },
   is_fide_rated: true,
   is_national_rated: false,
-  entry_fees: { standard: { amount_cents: 5000 } },
+  entry_fees: { standard: { entry_fee_id: 1, amount_cents: 5000 } },
   max_participants: 120,
   current_participants: 78,
   status: "published",

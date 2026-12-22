@@ -2016,6 +2016,7 @@
     "playerTurned18": "This player has turned 18, so you can no longer register them. Hand their record over to them in Settings, under Dependents.",
     "tournamentFull": "Tournament is full",
     "registrationChanged": "This registration changed while you were checking out. Please try again.",
+    "feeNotEligible": "This player doesn't qualify for the chosen entry fee. Choose another fee.",
     "playerListedOnce": "Each player can only be listed once",
     "paymentFailed": "Unable to initiate payment. Please try again.",
     "eligibilityGender": "This tournament is for {gender, select, male {male} female {female} other {{gender}}} players only",

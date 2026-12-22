@@ -73,7 +73,10 @@ function makeTournament(
     format: { type: "swiss", system: "swiss", rounds: 7 },
     is_fide_rated: false,
     is_national_rated: false,
-    entry_fees: { standard: { amount_cents: 3000 }, additional },
+    entry_fees: {
+      standard: { entry_fee_id: 1, amount_cents: 3000 },
+      additional,
+    },
     max_participants: 100,
     current_participants: 0,
     status: "published",
@@ -262,7 +265,7 @@ describe("RegisterForm", () => {
       const { container } = render(
         <RegisterForm
           tournament={makeTournament([
-            { type: "early_bird", amount_cents: 2000 },
+            { entry_fee_id: 2, type: "early_bird", amount_cents: 2000 },
           ])}
           userId="u1"
           playerProfile={MALE_PROFILE}
@@ -276,7 +279,12 @@ describe("RegisterForm", () => {
       const { container } = render(
         <RegisterForm
           tournament={makeTournament([
-            { type: "women", amount_cents: 1500, gender: "female" },
+            {
+              entry_fee_id: 2,
+              type: "women",
+              amount_cents: 1500,
+              gender: "female",
+            },
           ])}
           userId="u1"
           playerProfile={MALE_PROFILE}
@@ -289,8 +297,14 @@ describe("RegisterForm", () => {
       const { container } = render(
         <RegisterForm
           tournament={makeTournament([
-            { type: "early_bird", amount_cents: 2500 },
-            { type: "youth", amount_cents: 2000, age_min: 10, age_max: 20 },
+            { entry_fee_id: 2, type: "early_bird", amount_cents: 2500 },
+            {
+              entry_fee_id: 2,
+              type: "youth",
+              amount_cents: 2000,
+              age_min: 10,
+              age_max: 20,
+            },
           ])}
           userId="u1"
           playerProfile={YOUNG_PROFILE} // age 10 — eligible for youth tier
@@ -307,8 +321,13 @@ describe("RegisterForm", () => {
       const { container } = render(
         <RegisterForm
           tournament={makeTournament([
-            { type: "women", amount_cents: 1800, gender: "female" },
-            { type: "early_bird", amount_cents: 2400 },
+            {
+              entry_fee_id: 2,
+              type: "women",
+              amount_cents: 1800,
+              gender: "female",
+            },
+            { entry_fee_id: 2, type: "early_bird", amount_cents: 2400 },
           ])}
           userId="u1"
           playerProfile={MALE_PROFILE}
@@ -324,8 +343,14 @@ describe("RegisterForm", () => {
       const { container } = render(
         <RegisterForm
           tournament={makeTournament([
-            { type: "early_bird", amount_cents: 2400 },
-            { type: "junior", amount_cents: 1500, age_min: 5, age_max: 12 },
+            { entry_fee_id: 2, type: "early_bird", amount_cents: 2400 },
+            {
+              entry_fee_id: 2,
+              type: "junior",
+              amount_cents: 1500,
+              age_min: 5,
+              age_max: 12,
+            },
           ])}
           userId="u1"
           // adult male — only standard and early_bird are eligible
@@ -344,8 +369,13 @@ describe("RegisterForm", () => {
       const { container } = render(
         <RegisterForm
           tournament={makeTournament([
-            { type: "oku", amount_cents: 1000, oku: true },
-            { type: "women", amount_cents: 1800, gender: "female" },
+            { entry_fee_id: 2, type: "oku", amount_cents: 1000, oku: true },
+            {
+              entry_fee_id: 2,
+              type: "women",
+              amount_cents: 1800,
+              gender: "female",
+            },
           ])}
           userId="u1"
           playerProfile={MALE_PROFILE} // ineligible for both oku and women
@@ -374,7 +404,12 @@ describe("RegisterForm", () => {
       const { container } = render(
         <RegisterForm
           tournament={makeTournament([
-            { type: "women", amount_cents: 1800, gender: "female" },
+            {
+              entry_fee_id: 2,
+              type: "women",
+              amount_cents: 1800,
+              gender: "female",
+            },
           ])}
           userId="u1"
           playerProfile={MALE_PROFILE}
@@ -390,7 +425,12 @@ describe("RegisterForm", () => {
       const { container } = render(
         <RegisterForm
           tournament={makeTournament([
-            { type: "women", amount_cents: 1800, gender: "female" },
+            {
+              entry_fee_id: 2,
+              type: "women",
+              amount_cents: 1800,
+              gender: "female",
+            },
           ])}
           userId="u1"
           playerProfile={MALE_PROFILE}
@@ -407,6 +447,7 @@ describe("RegisterForm", () => {
         <RegisterForm
           tournament={makeTournament([
             {
+              entry_fee_id: 2,
               type: "early_bird",
               amount_cents: 2000,
               valid_until: "2025-01-01",
@@ -434,7 +475,12 @@ describe("RegisterForm", () => {
       const { container } = render(
         <RegisterForm
           tournament={makeTournament([
-            { type: "women", amount_cents: 1800, gender: "female" },
+            {
+              entry_fee_id: 2,
+              type: "women",
+              amount_cents: 1800,
+              gender: "female",
+            },
           ])}
           userId="u1"
           playerProfile={MALE_PROFILE}
@@ -452,7 +498,12 @@ describe("RegisterForm", () => {
       const { container } = render(
         <RegisterForm
           tournament={makeTournament([
-            { type: "women", amount_cents: 1800, gender: "female" },
+            {
+              entry_fee_id: 2,
+              type: "women",
+              amount_cents: 1800,
+              gender: "female",
+            },
           ])}
           userId="u1"
           playerProfile={FEMALE_PROFILE}
@@ -469,7 +520,12 @@ describe("RegisterForm", () => {
       const { container } = render(
         <RegisterForm
           tournament={makeTournament([
-            { type: "women", amount_cents: 1800, gender: "female" },
+            {
+              entry_fee_id: 2,
+              type: "women",
+              amount_cents: 1800,
+              gender: "female",
+            },
           ])}
           userId="u1"
           playerProfile={null}
@@ -492,7 +548,7 @@ describe("RegisterForm", () => {
       const { container } = render(
         <RegisterForm
           tournament={makeTournament([
-            { type: "oku", amount_cents: 1500, oku: true },
+            { entry_fee_id: 2, type: "oku", amount_cents: 1500, oku: true },
           ])}
           userId="u1"
           playerProfile={MALE_PROFILE}
@@ -512,7 +568,7 @@ describe("RegisterForm", () => {
       const { container } = render(
         <RegisterForm
           tournament={makeTournament([
-            { type: "oku", amount_cents: 1500, oku: true },
+            { entry_fee_id: 2, type: "oku", amount_cents: 1500, oku: true },
           ])}
           userId="u1"
           playerProfile={OKU_PROFILE}
@@ -531,7 +587,7 @@ describe("RegisterForm", () => {
       const { container } = render(
         <RegisterForm
           tournament={makeTournament([
-            { type: "oku", amount_cents: 1500, oku: true },
+            { entry_fee_id: 2, type: "oku", amount_cents: 1500, oku: true },
           ])}
           userId="u1"
           playerProfile={null}
@@ -559,7 +615,12 @@ describe("RegisterForm", () => {
       const { container } = render(
         <RegisterForm
           tournament={makeTournament([
-            { type: "titled", amount_cents: 1000, titles: ["GM", "IM"] },
+            {
+              entry_fee_id: 2,
+              type: "titled",
+              amount_cents: 1000,
+              titles: ["GM", "IM"],
+            },
           ])}
           userId="u1"
           playerProfile={MALE_PROFILE}
@@ -577,7 +638,12 @@ describe("RegisterForm", () => {
       const { container } = render(
         <RegisterForm
           tournament={makeTournament([
-            { type: "titled", amount_cents: 1000, titles: ["GM", "IM"] },
+            {
+              entry_fee_id: 2,
+              type: "titled",
+              amount_cents: 1000,
+              titles: ["GM", "IM"],
+            },
           ])}
           userId="u1"
           playerProfile={GM_PROFILE}
@@ -592,7 +658,12 @@ describe("RegisterForm", () => {
       const { container } = render(
         <RegisterForm
           tournament={makeTournament([
-            { type: "titled", amount_cents: 1000, titles: ["GM"] },
+            {
+              entry_fee_id: 2,
+              type: "titled",
+              amount_cents: 1000,
+              titles: ["GM"],
+            },
           ])}
           userId="u1"
           playerProfile={null}
@@ -619,7 +690,7 @@ describe("RegisterForm", () => {
       const { container } = render(
         <RegisterForm
           tournament={makeTournament([
-            { type: "adult", amount_cents: 2000, age_min: 18 },
+            { entry_fee_id: 2, type: "adult", amount_cents: 2000, age_min: 18 },
           ])}
           userId="u1"
           playerProfile={YOUNG_PROFILE}
@@ -640,7 +711,12 @@ describe("RegisterForm", () => {
       const { container } = render(
         <RegisterForm
           tournament={makeTournament([
-            { type: "junior", amount_cents: 2000, age_max: 12 },
+            {
+              entry_fee_id: 2,
+              type: "junior",
+              amount_cents: 2000,
+              age_max: 12,
+            },
           ])}
           userId="u1"
           playerProfile={ADULT_PROFILE}
@@ -661,7 +737,13 @@ describe("RegisterForm", () => {
       const { container } = render(
         <RegisterForm
           tournament={makeTournament([
-            { type: "junior", amount_cents: 1500, age_min: 5, age_max: 15 },
+            {
+              entry_fee_id: 2,
+              type: "junior",
+              amount_cents: 1500,
+              age_min: 5,
+              age_max: 15,
+            },
           ])}
           userId="u1"
           playerProfile={YOUNG_PROFILE}
@@ -682,7 +764,12 @@ describe("RegisterForm", () => {
       const { container } = render(
         <RegisterForm
           tournament={makeTournament([
-            { type: "junior", amount_cents: 1500, age_max: 12 },
+            {
+              entry_fee_id: 2,
+              type: "junior",
+              amount_cents: 1500,
+              age_max: 12,
+            },
           ])}
           userId="u1"
           playerProfile={profile}
@@ -707,7 +794,12 @@ describe("RegisterForm", () => {
       const { container } = render(
         <RegisterForm
           tournament={makeTournament([
-            { type: "junior", amount_cents: 1500, age_max: 12 },
+            {
+              entry_fee_id: 2,
+              type: "junior",
+              amount_cents: 1500,
+              age_max: 12,
+            },
           ])}
           userId="u1"
           playerProfile={profile}
@@ -721,7 +813,12 @@ describe("RegisterForm", () => {
       const { container } = render(
         <RegisterForm
           tournament={makeTournament([
-            { type: "junior", amount_cents: 1500, age_max: 12 },
+            {
+              entry_fee_id: 2,
+              type: "junior",
+              amount_cents: 1500,
+              age_max: 12,
+            },
           ])}
           userId="u1"
           playerProfile={NO_DOB_PROFILE}
@@ -759,7 +856,12 @@ describe("RegisterForm", () => {
       const { container } = render(
         <RegisterForm
           tournament={makeTournament([
-            { type: "masters", amount_cents: 2000, rating_min: 1800 },
+            {
+              entry_fee_id: 2,
+              type: "masters",
+              amount_cents: 2000,
+              rating_min: 1800,
+            },
           ])}
           userId="u1"
           playerProfile={RATED_1600}
@@ -777,7 +879,12 @@ describe("RegisterForm", () => {
       const { container } = render(
         <RegisterForm
           tournament={makeTournament([
-            { type: "amateur", amount_cents: 2000, rating_max: 1500 },
+            {
+              entry_fee_id: 2,
+              type: "amateur",
+              amount_cents: 2000,
+              rating_max: 1500,
+            },
           ])}
           userId="u1"
           playerProfile={RATED_1600}
@@ -797,7 +904,12 @@ describe("RegisterForm", () => {
       const { container } = render(
         <RegisterForm
           tournament={makeTournament([
-            { type: "masters", amount_cents: 2000, rating_min: 1800 },
+            {
+              entry_fee_id: 2,
+              type: "masters",
+              amount_cents: 2000,
+              rating_min: 1800,
+            },
           ])}
           userId="u1"
           playerProfile={RATED_1600}
@@ -815,6 +927,7 @@ describe("RegisterForm", () => {
         <RegisterForm
           tournament={makeTournament([
             {
+              entry_fee_id: 2,
               type: "amateur",
               amount_cents: 2000,
               rating_min: 1500,
@@ -835,7 +948,12 @@ describe("RegisterForm", () => {
       const { container } = render(
         <RegisterForm
           tournament={makeTournament([
-            { type: "masters", amount_cents: 2000, rating_min: 1800 },
+            {
+              entry_fee_id: 2,
+              type: "masters",
+              amount_cents: 2000,
+              rating_min: 1800,
+            },
           ])}
           userId="u1"
           playerProfile={UNRATED}
@@ -853,7 +971,12 @@ describe("RegisterForm", () => {
       const { container } = render(
         <RegisterForm
           tournament={makeTournament([
-            { type: "amateur", amount_cents: 2000, rating_max: 1500 },
+            {
+              entry_fee_id: 2,
+              type: "amateur",
+              amount_cents: 2000,
+              rating_max: 1500,
+            },
           ])}
           userId="u1"
           playerProfile={UNRATED}
@@ -868,6 +991,7 @@ describe("RegisterForm", () => {
         <RegisterForm
           tournament={makeTournament([
             {
+              entry_fee_id: 2,
               type: "amateur",
               amount_cents: 2000,
               rating_min: 1500,
@@ -889,7 +1013,12 @@ describe("RegisterForm", () => {
         <RegisterForm
           tournament={{
             ...makeTournament([
-              { type: "masters", amount_cents: 2000, rating_min: 1500 },
+              {
+                entry_fee_id: 2,
+                type: "masters",
+                amount_cents: 2000,
+                rating_min: 1500,
+              },
             ]),
             is_fide_rated: true,
           }}
@@ -907,7 +1036,12 @@ describe("RegisterForm", () => {
       const { container } = render(
         <RegisterForm
           tournament={makeTournament([
-            { type: "masters", amount_cents: 2000, rating_min: 1500 },
+            {
+              entry_fee_id: 2,
+              type: "masters",
+              amount_cents: 2000,
+              rating_min: 1500,
+            },
           ])}
           userId="u1"
           playerProfile={NATIONAL_1600}
@@ -923,7 +1057,12 @@ describe("RegisterForm", () => {
         <RegisterForm
           tournament={{
             ...makeTournament([
-              { type: "amateur", amount_cents: 2000, rating_max: 1500 },
+              {
+                entry_fee_id: 2,
+                type: "amateur",
+                amount_cents: 2000,
+                rating_max: 1500,
+              },
             ]),
             is_national_rated: true,
           }}
@@ -949,7 +1088,12 @@ describe("RegisterForm", () => {
       const { container } = render(
         <RegisterForm
           tournament={makeTournament([
-            { type: "women", amount_cents: 1800, gender: "female" },
+            {
+              entry_fee_id: 2,
+              type: "women",
+              amount_cents: 1800,
+              gender: "female",
+            },
           ])}
           userId="u1"
           playerProfile={MALE_PROFILE}
@@ -1081,12 +1225,12 @@ describe("RegisterForm", () => {
       ).toBeDefined();
     });
 
-    it("calls fetch with the correct fee_tier in the request body", async () => {
+    it("calls fetch with the chosen fee's entry_fee_id in the request body", async () => {
       mockFetch.mockResolvedValueOnce(makeSuccessFetch());
       const { container } = render(
         <RegisterForm
           tournament={makeTournament([
-            { type: "early_bird", amount_cents: 2000 },
+            { entry_fee_id: 2, type: "early_bird", amount_cents: 2000 },
           ])}
           userId="u1"
           playerProfile={MALE_PROFILE}
@@ -1097,7 +1241,7 @@ describe("RegisterForm", () => {
         fireEvent.submit(container.querySelector("form")!);
       });
       const body = JSON.parse(mockFetch.mock.calls[0][1].body);
-      expect(body.items).toEqual([{ fee_tier: "early_bird" }]);
+      expect(body.items).toEqual([{ entry_fee_id: 2 }]);
     });
   });
 
@@ -1109,7 +1253,12 @@ describe("RegisterForm", () => {
       render(
         <RegisterForm
           tournament={makeTournament([
-            { type: "women", amount_cents: 1800, gender: "female" },
+            {
+              entry_fee_id: 2,
+              type: "women",
+              amount_cents: 1800,
+              gender: "female",
+            },
           ])}
           userId="u1"
           playerProfile={FEMALE_PROFILE}
@@ -1122,7 +1271,12 @@ describe("RegisterForm", () => {
       const { container } = render(
         <RegisterForm
           tournament={makeTournament([
-            { type: "women", amount_cents: 1800, gender: "female" },
+            {
+              entry_fee_id: 2,
+              type: "women",
+              amount_cents: 1800,
+              gender: "female",
+            },
           ])}
           userId="u1"
           playerProfile={MALE_PROFILE}
@@ -1164,7 +1318,7 @@ describe("RegisterForm", () => {
       const { container } = render(
         <RegisterForm
           tournament={makeTournament([
-            { type: "early_bird", amount_cents: 2000 },
+            { entry_fee_id: 2, type: "early_bird", amount_cents: 2000 },
           ])}
           userId="u1"
           playerProfile={MALE_PROFILE}
@@ -1326,7 +1480,7 @@ describe("RegisterForm", () => {
       });
       const body = JSON.parse(mockFetch.mock.calls[0][1].body);
       expect(body).toEqual({
-        items: [{ fee_tier: "standard", participant_id: "dep-1" }],
+        items: [{ entry_fee_id: 1, participant_id: "dep-1" }],
       });
     });
 
@@ -1344,7 +1498,7 @@ describe("RegisterForm", () => {
         fireEvent.submit(container.querySelector("form")!);
       });
       const body = JSON.parse(mockFetch.mock.calls[0][1].body);
-      expect(body).toEqual({ items: [{ fee_tier: "standard" }] });
+      expect(body).toEqual({ items: [{ entry_fee_id: 1 }] });
     });
 
     it("completes the dependent's profile, not the guardian's", async () => {
@@ -1389,7 +1543,12 @@ describe("RegisterForm", () => {
       render(
         <RegisterForm
           tournament={makeTournament([
-            { type: "women", amount_cents: 1800, gender: "female" },
+            {
+              entry_fee_id: 2,
+              type: "women",
+              amount_cents: 1800,
+              gender: "female",
+            },
           ])}
           userId="u1"
           playerProfile={MALE_PROFILE}
@@ -1433,7 +1592,7 @@ describe("RegisterForm", () => {
         <RegisterForm
           tournament={{
             ...makeTournament(),
-            entry_fees: { standard: { amount_cents: 0 } },
+            entry_fees: { standard: { entry_fee_id: 1, amount_cents: 0 } },
           }}
           userId="u1"
           playerProfile={MALE_PROFILE}
@@ -1540,7 +1699,7 @@ describe("RegisterForm", () => {
 
 describe("RegisterForm for several players", () => {
   const JUNIOR = [
-    { type: "junior", amount_cents: 1000, age_max: 12 },
+    { entry_fee_id: 2, type: "junior", amount_cents: 1000, age_max: 12 },
   ] as TournamentDetail["entry_fees"]["additional"];
 
   function players(
@@ -1618,10 +1777,7 @@ describe("RegisterForm for several players", () => {
     });
     const body = JSON.parse(mockFetch.mock.calls[0][1].body);
     expect(body).toEqual({
-      items: [
-        { fee_tier: "standard" },
-        { fee_tier: "junior", participant_id: "kai" },
-      ],
+      items: [{ entry_fee_id: 1 }, { entry_fee_id: 2, participant_id: "kai" }],
     });
   });
 
