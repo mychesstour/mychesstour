@@ -84,7 +84,7 @@ const USER_ID = "aaaaaaaa-0000-0000-0000-000000000001";
 const ORG_ID = "bbbbbbbb-0000-0000-0000-000000000001";
 const TOUR_ID = "cccccccc-0000-0000-0000-000000000001";
 
-const APPROVED_ORG = { id: ORG_ID, approval_status: "approved" };
+const APPROVED_ORG = { id: ORG_ID, approved_at: "2026-01-01T00:00:00Z" };
 
 function makeRequest(body: unknown, orgId = ORG_ID, id = TOUR_ID): NextRequest {
   return new NextRequest(

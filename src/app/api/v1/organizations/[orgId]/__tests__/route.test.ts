@@ -197,7 +197,8 @@ describe("PATCH /api/v1/organizations/[orgId]", () => {
     it.each([
       ["entity_type", "individual"],
       ["registration_number", "PPM-999"],
-      ["approval_status", "approved"],
+      ["approved_at", "2026-01-01T00:00:00Z"],
+      ["slug", "kl-chess"],
       ["agreement_version", "1999-01-01"],
     ])("never writes %s", async (field, value) => {
       await PATCH(makePatch({ name: "X", [field]: value }), params());

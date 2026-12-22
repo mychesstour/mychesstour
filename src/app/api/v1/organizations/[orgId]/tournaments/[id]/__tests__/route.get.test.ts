@@ -122,7 +122,7 @@ const MEMBER_USER_ID = "aaaaaaaa-0000-0000-0000-000000000002";
 
 const APPROVED_ORG = {
   id: ORG_ID,
-  approval_status: "approved",
+  approved_at: "2026-01-01T00:00:00Z",
   created_by: USER_ID,
 };
 
@@ -264,7 +264,7 @@ describe("GET /api/v1/organizations/[orgId]/tournaments/[id]", () => {
     it("returns 403 when organization is not approved", async () => {
       setResult(mockOrgBuilder, {
         ...APPROVED_ORG,
-        approval_status: "pending",
+        approved_at: null,
       });
       const res = await GET(makeRequest(), {
         params: Promise.resolve({ orgId: ORG_ID, id: TOUR_ID }),

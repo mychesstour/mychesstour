@@ -21,7 +21,7 @@ export async function loadOrganizerRecipients(): Promise<
       "user:users!inner(email, locale, ...players!user_id(first_name)), roles!inner(name), organization:organizations!inner(id)",
     )
     .in("roles.name", NOTIFY_ROLES)
-    .eq("organization.approval_status", "approved")
+    .not("organization.approved_at", "is", null)
     .is("organization.deleted_at", null)
     .is("user.deleted_at", null);
   if (error) {

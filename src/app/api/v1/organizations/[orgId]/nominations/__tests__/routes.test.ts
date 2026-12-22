@@ -26,7 +26,7 @@ const {
 
     function makeBuilder(table: string) {
       const b: Record<string, unknown> = {};
-      for (const m of ["select", "is", "in", "maybeSingle", "order", "limit"]) {
+      for (const m of ["select", "is", "in", "maybeSingle", "order", "limit", "not"]) {
         b[m] = vi.fn(() => b);
       }
       b.eq = vi.fn((col: string, val: unknown) => {
@@ -145,7 +145,7 @@ beforeEach(() => {
   mockGetClaims.mockResolvedValue({ id: USER_ID });
   mockHasPermission.mockResolvedValue(true);
   mockRpc.mockResolvedValue({ data: { tournament_id: T_ID }, error: null });
-  tables.organizations = [{ data: { id: ORG_ID, approval_status: "approved" }, error: null }];
+  tables.organizations = [{ data: { id: ORG_ID, approved_at: "2026-01-01T00:00:00Z" }, error: null }];
   tables.tournaments = [{ data: tournamentRow(), error: null }];
 });
 
@@ -505,7 +505,8 @@ describe("GET /organizations/search", () => {
     tables.organizations = [{ data: rows, error: null }];
     const res = await callSearch("chess");
     expect((await res.json()).data).toEqual(rows);
-    expect(eqCalls).toContainEqual(["approval_status", "approved"]);
+    const builder = mockFrom.mock.results[0].value as { not: ReturnType<typeof vi.fn> };
+    expect(builder.not).toHaveBeenCalledWith("approved_at", "is", null);
     expect(ilikeCalls[0]).toEqual(["name", "%chess%"]);
   });
 

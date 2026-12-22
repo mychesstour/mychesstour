@@ -34,7 +34,7 @@ async function handleGet(request: NextRequest): Promise<NextResponse> {
   const { data, error } = await supabaseAdmin
     .from("organizations")
     .select("id, name")
-    .eq("approval_status", "approved")
+    .not("approved_at", "is", null)
     .is("deleted_at", null)
     .ilike("name", `%${escapeLike(query)}%`)
     .order("name")

@@ -80,7 +80,7 @@ beforeEach(() => {
   mockGetClaims.mockResolvedValue({ id: USER_ID });
   mockHasPermission.mockResolvedValue(true);
   tables.organizations = [
-    { data: { id: ORG_ID, approval_status: "approved" }, error: null },
+    { data: { id: ORG_ID, approved_at: "2026-01-01T00:00:00Z" }, error: null },
   ];
   tables.tournaments = [{ data: { id: T_ID }, error: null }];
   mockRpc.mockResolvedValue({ data: ROW_ID, error: null });

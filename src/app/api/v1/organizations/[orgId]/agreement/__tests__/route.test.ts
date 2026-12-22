@@ -239,10 +239,10 @@ describe("POST /api/v1/organizations/[orgId]/agreement", () => {
 
   it("lets a pending organization accept a new version", async () => {
     // A version bump must not strand an org that has not been approved yet —
-    // there is deliberately no approval_status gate on this route.
+    // there is deliberately no approved_at gate on this route.
     setOrgResult({
       id: ORG_ID,
-      approval_status: "pending",
+      approved_at: null,
       agreement_version: STALE_VERSION,
       agreement_accepted_at: "2025-01-01T00:00:00Z",
     });

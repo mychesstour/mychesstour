@@ -56,7 +56,7 @@ function row(overrides: Record<string, unknown> = {}) {
     id: BANK_ID,
     status: "pending",
     is_active: true,
-    organization: { approval_status: "approved" },
+    organization: { approved_at: "2026-01-01T00:00:00Z" },
     ...overrides,
   };
 }
@@ -105,7 +105,7 @@ describe("POST /api/v1/admin/bank-accounts/[id]/register", () => {
 
   it("refuses an account of an organization that isn't approved", async () => {
     mockMaybeSingle.mockResolvedValue({
-      data: row({ organization: { approval_status: "pending" } }),
+      data: row({ organization: { approved_at: null } }),
       error: null,
     });
     const res = await retry();

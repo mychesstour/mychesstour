@@ -140,7 +140,7 @@ const ROLE_ID = "cccccccc-0000-0000-0000-000000000001";
 
 const APPROVED_ORG = {
   id: ORG_ID,
-  approval_status: "approved",
+  approved_at: "2026-01-01T00:00:00Z",
   created_by: CALLER_ID,
 };
 
@@ -357,7 +357,7 @@ describe("PATCH /api/v1/organizations/:orgId/members/:id", () => {
     });
 
     it("returns 403 when org is not approved", async () => {
-      setOrgResult({ ...APPROVED_ORG, approval_status: "pending" });
+      setOrgResult({ ...APPROVED_ORG, approved_at: null });
       const res = await PATCH(makePatchRequest(), {
         params: Promise.resolve({ orgId: ORG_ID, id: TARGET_ID }),
       });
@@ -570,7 +570,7 @@ describe("DELETE /api/v1/organizations/:orgId/members/:id", () => {
     });
 
     it("returns 403 when org is not approved", async () => {
-      setOrgResult({ ...APPROVED_ORG, approval_status: "pending" });
+      setOrgResult({ ...APPROVED_ORG, approved_at: null });
       const res = await DELETE(makeDeleteRequest(), {
         params: Promise.resolve({ orgId: ORG_ID, id: TARGET_ID }),
       });

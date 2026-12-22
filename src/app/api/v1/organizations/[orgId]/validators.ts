@@ -19,7 +19,7 @@ export interface OrgUpdate {
  * A partial update of an organization's public profile.
  *
  * Deliberately does NOT accept `entity_type`, `registration_number`,
- * `approval_status`, `agreement_*` or anything on organization_bank_accounts.
+ * `approved_at`, `slug`, `agreement_*` or anything on organization_bank_accounts.
  * The first two are the business identity a platform admin approved — changing
  * them would invalidate that decision silently — and the rest have their own
  * gated paths (the admin review RPC, the agreement route, the bank-account

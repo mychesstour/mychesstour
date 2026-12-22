@@ -70,7 +70,7 @@ const getUserOrganizations = cache(
       .from("organization_memberships")
       .select("organizations!inner(id, name, avatar_path), roles(name)")
       .eq("user_id", userId)
-      .eq("organizations.approval_status", "approved")
+      .not("organizations.approved_at", "is", null)
       .is("organizations.deleted_at", null)
       .order("joined_at", { ascending: true });
 

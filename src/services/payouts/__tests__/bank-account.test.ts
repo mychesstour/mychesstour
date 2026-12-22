@@ -8,7 +8,7 @@ const { mockFrom, mockRpc, tables, updates, mockRegister, mockSendEmail } =
 
     function makeBuilder(table: string) {
       const b: Record<string, unknown> = {};
-      for (const m of ["select", "eq", "is", "lt", "order", "maybeSingle", "single"]) {
+      for (const m of ["select", "eq", "not", "is", "lt", "order", "maybeSingle", "single"]) {
         b[m] = vi.fn(() => b);
       }
       b.update = vi.fn((values: unknown) => {
@@ -456,11 +456,11 @@ describe("registerPendingBankAccounts", () => {
 
     const builder = mockFrom.mock.results[0].value as Record<string, ReturnType<typeof vi.fn>>;
     expect(mockFrom).toHaveBeenCalledWith("organization_bank_accounts");
-    expect(builder.select).toHaveBeenCalledWith("id, organizations!inner(approval_status)");
+    expect(builder.select).toHaveBeenCalledWith("id, organizations!inner(approved_at)");
     expect(builder.eq).toHaveBeenCalledWith("is_active", true);
     expect(builder.eq).toHaveBeenCalledWith("status", "pending");
     expect(builder.is).not.toHaveBeenCalled();
-    expect(builder.eq).toHaveBeenCalledWith("organizations.approval_status", "approved");
+    expect(builder.not).toHaveBeenCalledWith("organizations.approved_at", "is", null);
     expect(builder.lt).toHaveBeenCalledWith("created_at", "2026-11-17T00:45:00.000Z");
   });
 

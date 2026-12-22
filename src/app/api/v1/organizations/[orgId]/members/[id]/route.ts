@@ -24,7 +24,7 @@ async function resolveOrgAccess(
   ] = await Promise.all([
     supabaseAdmin
       .from("organizations")
-      .select("id, approval_status")
+      .select("id, approved_at")
       .eq("id", orgId)
       .is("deleted_at", null)
       .single(),
@@ -55,7 +55,7 @@ async function resolveOrgAccess(
     );
   }
 
-  if (org.approval_status !== "approved") {
+  if (org.approved_at === null) {
     return NextResponse.json(
       {
         error: {

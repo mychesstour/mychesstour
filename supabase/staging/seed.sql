@@ -446,23 +446,18 @@ BEGIN
 
     org_user_ids := array_append(org_user_ids, new_user_id);
 
-    -- Seeded organizations accept the current Organizer Agreement, otherwise
-    -- every seeded dashboard opens behind the re-acceptance gate.
+    -- An approved organization carries its slug (chk_organizations_approved_slug).
+    -- Its application, and its acceptance of the Organizer Agreement, are
+    -- rows of their own (organization_applications, organizer_agreement_acceptances).
     INSERT INTO public.organizations (
-      name, description, email,
-      phone, approval_status, reviewed_at,
-      reviewed_by, created_by,
-      entity_type, registration_number,
-      agreement_version, agreement_accepted_at, agreement_accepted_by,
-      created_at
+      name, slug, description, email, phone,
+      approved_at, created_by, created_at
     ) VALUES (
-      org_names[i], org_descs[i], org_emails[i],
+      org_names[i],
+      trim(both '-' from lower(regexp_replace(org_names[i], '[^A-Za-z0-9]+', '-', 'g'))),
+      org_descs[i], org_emails[i],
       '+601' || (i + 1)::text || (1000000 + i * 123456)::text,
-      'approved', v_org_reviewed,
-      v_admin_id, new_user_id,
-      'society', 'PPM-' || lpad(i::text, 3, '0') || '-14-01012020',
-      current_organizer_agreement_version(), v_org_created, new_user_id,
-      v_org_created
+      v_org_reviewed, new_user_id, v_org_created
     ) RETURNING id INTO new_org_id;
 
     org_profile_ids := array_append(org_profile_ids, new_org_id);
