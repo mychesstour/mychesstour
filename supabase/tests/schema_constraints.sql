@@ -7,8 +7,8 @@
 --       number exactly when the entity isn't an individual
 --   C3  the code columns are enums, and start_checkout refuses an unknown fee
 --       tier as INVALID_CART instead of storing it
---   C4  organizations behind a tournament or a payment, and a user who
---       granted consent for someone else, can't be hard-deleted
+--   C4  organizations behind a tournament or a payment can't be hard-deleted;
+--       deleting a user who granted consent for someone else nulls granted_by
 --   C5  the exceptions hold: an automatic payout is approved with no review,
 --       and a withdrawn award is rejected with no reviewer or reason
 --   C6  a draft saves with no dates, venue or capacity and can't publish that
@@ -156,15 +156,17 @@ BEGIN
   PERFORM pg_temp.expect_check('C4 organizer', 'tournaments_organization_id_fkey',
     format('DELETE FROM organizations WHERE id = %L', v_org));
   IF (SELECT confdeltype FROM pg_constraint WHERE conname = 'payments_organization_id_fkey') <> 'r'
-     OR (SELECT confdeltype FROM pg_constraint WHERE conname = 'tournaments_organization_id_fkey') <> 'r'
-     OR (SELECT confdeltype FROM pg_constraint WHERE conname = 'sensitive_data_consents_granted_by_fkey') <> 'r' THEN
+     OR (SELECT confdeltype FROM pg_constraint WHERE conname = 'tournaments_organization_id_fkey') <> 'r' THEN
     RAISE EXCEPTION 'C4 FAIL: a foreign key is not ON DELETE RESTRICT';
+  END IF;
+  IF (SELECT confdeltype FROM pg_constraint WHERE conname = 'sensitive_data_consents_granted_by_fkey') <> 'n' THEN
+    RAISE EXCEPTION 'C4 FAIL: sensitive_data_consents.granted_by is not ON DELETE SET NULL';
   END IF;
   IF EXISTS (SELECT 1 FROM pg_attribute WHERE attrelid IN ('tournaments'::regclass, 'payments'::regclass)
               AND attname = 'organization_id' AND NOT attnotnull) THEN
     RAISE EXCEPTION 'C4 FAIL: organization_id is nullable';
   END IF;
-  RAISE NOTICE 'C4 PASS — the organizing organization and a consent grantor are kept';
+  RAISE NOTICE 'C4 PASS — the organizing organization is kept; a consent grantor is nulled';
 
   -- ===== C5 ===============================================================
   INSERT INTO payouts (tournament_id, organization_id, recipient_organization_id, kind, amount_cents, approval)

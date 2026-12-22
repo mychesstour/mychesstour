@@ -662,7 +662,12 @@ BEGIN
 
   -- Two OKU cards for the admin review queue (oku_verifications, #1085): one
   -- approved, one waiting. The card files are not uploaded, so the review
-  -- page shows no preview.
+  -- page shows no preview. Each player gave health consent first
+  -- (sensitive_data_consents, #1086), granted by their own account.
+  INSERT INTO sensitive_data_consents (player_id, category, version, granted_by, created_at)
+  VALUES
+    (player_ids[5], 'health', '2026-11-19', player_user_ids[5], now() - interval '21 days'),
+    (player_ids[6], 'health', '2026-11-19', player_user_ids[6], now() - interval '3 days');
   INSERT INTO oku_verifications (
     player_id, status, document_path, submitted_by, submitted_at,
     reviewed_by, reviewed_at

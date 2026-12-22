@@ -11,6 +11,13 @@
   holder's own row after creating the auth user (`recordOwnTermsAcceptance`)
   and rolls the account back if it can't. `legal.ts` stays the version
   source.
+- Update (2026-12-22): since #1086 a sensitive-data consent row is one grant,
+  and withdrawing it stamps `withdrawn_at` / `withdrawn_by` on that row
+  instead of writing a `granted = false` row. Every grant names who recorded
+  it, the player's own account included. Withdrawing health consent deletes
+  the `oku_verifications` row in the same transaction. Health is the only
+  category: player bank details are gone, so the financial statements are
+  too.
 
 ## Context
 

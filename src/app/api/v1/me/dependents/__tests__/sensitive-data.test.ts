@@ -166,12 +166,12 @@ describe("POST /api/v1/me/dependents/[id]/consents", () => {
       data: view({ basis: "authorised", relationship: "carer" }),
     });
     const res = await grantConsent(
-      post("consents", { category: "financial" }),
+      post("consents", { category: "health" }),
       params(),
     );
 
     expect((await res.json()).data.statement).toBe(
-      onBehalfConsent("financial", "authorised").statement.en,
+      onBehalfConsent("health", "authorised").statement.en,
     );
   });
 

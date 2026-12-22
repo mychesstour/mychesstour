@@ -45,7 +45,7 @@ async function handlePost(request: NextRequest): Promise<NextResponse> {
       {
         error: {
           code: "VALIDATION_ERROR",
-          message: "category must be 'health' or 'financial'",
+          message: "category must be 'health'",
         },
       },
       { status: 400 },

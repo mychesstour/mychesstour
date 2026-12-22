@@ -1,37 +1,30 @@
 -- =============================================================================
 -- Regression test for separate sensitive-data consent (#451).
 --
--- Health data (an OKU card) and financial data (a player's bank details) are
--- held only with their own explicit consent, recorded in the append-only
--- sensitive_data_consents log. The log is evidence of what a user agreed to and
--- when, so its write rules are load-bearing.
+-- Health data (an OKU card) is held only with its own explicit consent,
+-- recorded in sensitive_data_consents: one row per grant, stamped with
+-- withdrawn_at / withdrawn_by when it is withdrawn (#1086). The log is
+-- evidence of what a user agreed to and when, so its write rules are
+-- load-bearing.
 --
 -- Covers:
 --   C1  no rows = no consent
---   C2  a grant is recorded with its version, and has_sensitive_data_consent
---       turns true
+--   C2  a grant is recorded with its version and the player's own account as
+--       granted_by, and has_sensitive_data_consent turns true
 --   C3  re-granting the same wording is a no-op (returns false, no new row)
 --   C4  granting newer wording writes a new row, so the log shows it was agreed
---   C5  a withdrawal is recorded with no version, and consent turns false
+--   C5  a withdrawal stamps the current grant (withdrawn_at, withdrawn_by) and
+--       writes no row; consent turns false
 --   C6  withdrawing again, or withdrawing what was never granted, is a no-op
---   C7  categories are independent: withdrawing health leaves financial alone
---   C8  a grant without a version is refused (22023), and so is a half-shaped
---       row written directly (chk_consent_version)
---   C9  rows are immutable: UPDATE is refused (55000)
+--   C7  withdrawing health consent deletes the player's oku_verifications row
+--   C8  a grant without a version is refused (22023), and so is a withdrawal
+--       dated before its grant (chk_sensitive_data_consents_withdrawn_after_created)
+--   C9  rows are immutable except for their one withdrawal (55000)
 --   C10 a deleted or unknown user is refused (P0002)
 --   C11 clients hold no write privileges, and a signed-in user cannot insert a
 --       grant for themselves (42501)
 --   C12 a signed-in user reads their own history and nobody else's, and
 --       has_sensitive_data_consent about another user answers false for them
---   B1  set_player_bank_account refuses bank details without financial consent
---       (CONSENT_REQUIRED, P0001) and stores nothing
---   B2  with consent, the details save
---   B3  clearing the details records the withdrawal in the same call, and
---       erases every row the player has: superseded rows too, not just the
---       active one (no prize award names them, so they are deleted)
---   B4  after withdrawing, saving is refused again until consent is re-granted
---   B5  clearing when there was nothing to clear still leaves consent withdrawn
---   B6  a redacted row can hold only the masked number and can't be active
 --   H1  the oku-documents upload policy refuses a card from a user without
 --       health consent, even into their own folder
 --   H2  with health consent the same upload is allowed
@@ -53,10 +46,11 @@ DECLARE
   v_changed boolean;
   v_count   integer;
   v_version text;
-  v_id      bigint;
+  v_id      integer;
   v_role    text;
   v_priv    text;
-  v_res     jsonb;
+  v_by      uuid;
+  v_at      timestamptz;
 BEGIN
   -- ---- fixtures -----------------------------------------------------------
   v_a := test.account('consent-a@test.local', 'Consent', 'A', v_a_auth);
@@ -72,12 +66,13 @@ BEGIN
 
   -- ===== C2 ===============================================================
   v_changed := record_sensitive_data_consent(test.pid(v_a), 'health', true, '2026-11-19');
-  SELECT version INTO v_version
+  SELECT version, granted_by INTO v_version, v_by
     FROM sensitive_data_consents
-    WHERE player_id = test.pid(v_a) AND category = 'health' AND granted;
+    WHERE player_id = test.pid(v_a) AND category = 'health' AND withdrawn_at IS NULL;
   IF NOT v_changed OR v_version IS DISTINCT FROM '2026-11-19'
+     OR v_by IS DISTINCT FROM v_a
      OR NOT has_sensitive_data_consent(test.pid(v_a), 'health') THEN
-    RAISE EXCEPTION 'C2 FAIL: changed=% version=%', v_changed, v_version;
+    RAISE EXCEPTION 'C2 FAIL: changed=% version=% granted_by=%', v_changed, v_version, v_by;
   END IF;
   RAISE NOTICE 'C2 PASS — grant recorded with its version';
 
@@ -101,20 +96,24 @@ BEGIN
 
   -- ===== C5 ===============================================================
   v_changed := record_sensitive_data_consent(test.pid(v_a), 'health', false);
-  SELECT version INTO v_version FROM sensitive_data_consents
+  SELECT version, withdrawn_by, withdrawn_at INTO v_version, v_by, v_at
+    FROM sensitive_data_consents
     WHERE player_id = test.pid(v_a) ORDER BY id DESC LIMIT 1;
-  IF NOT v_changed OR v_version IS NOT NULL
+  SELECT count(*) INTO v_count FROM sensitive_data_consents WHERE player_id = test.pid(v_a);
+  IF NOT v_changed OR v_version <> '2027-01-01' OR v_at IS NULL
+     OR v_by IS DISTINCT FROM v_a OR v_count <> 2
      OR has_sensitive_data_consent(test.pid(v_a), 'health') THEN
-    RAISE EXCEPTION 'C5 FAIL: changed=% version=%', v_changed, v_version;
+    RAISE EXCEPTION 'C5 FAIL: changed=% version=% withdrawn=(%, %) rows=%',
+      v_changed, v_version, v_at, v_by, v_count;
   END IF;
-  RAISE NOTICE 'C5 PASS — withdrawal recorded, consent now false';
+  RAISE NOTICE 'C5 PASS — withdrawal stamps the grant, consent now false';
 
   -- ===== C6 ===============================================================
   v_changed := record_sensitive_data_consent(test.pid(v_a), 'health', false);
   IF v_changed THEN
     RAISE EXCEPTION 'C6 FAIL: a second withdrawal wrote a row';
   END IF;
-  v_changed := record_sensitive_data_consent(test.pid(v_b), 'financial', false);
+  v_changed := record_sensitive_data_consent(test.pid(v_b), 'health', false);
   IF v_changed OR EXISTS (SELECT 1 FROM sensitive_data_consents WHERE player_id = test.pid(v_b)) THEN
     RAISE EXCEPTION 'C6 FAIL: withdrawing a consent never granted wrote a row';
   END IF;
@@ -122,13 +121,13 @@ BEGIN
 
   -- ===== C7 ===============================================================
   PERFORM record_sensitive_data_consent(test.pid(v_a), 'health', true, '2026-11-19');
-  PERFORM record_sensitive_data_consent(test.pid(v_a), 'financial', true, '2026-11-19');
+  INSERT INTO oku_verifications (player_id, document_path, submitted_by)
+    VALUES (test.pid(v_a), 'players/' || test.pid(v_a)::text || '/oku/c7.png', v_a);
   PERFORM record_sensitive_data_consent(test.pid(v_a), 'health', false);
-  IF has_sensitive_data_consent(test.pid(v_a), 'health')
-     OR NOT has_sensitive_data_consent(test.pid(v_a), 'financial') THEN
-    RAISE EXCEPTION 'C7 FAIL: categories are not independent';
+  IF EXISTS (SELECT 1 FROM oku_verifications WHERE player_id = test.pid(v_a)) THEN
+    RAISE EXCEPTION 'C7 FAIL: the OKU verification outlived the health consent';
   END IF;
-  RAISE NOTICE 'C7 PASS — withdrawing health leaves financial consent intact';
+  RAISE NOTICE 'C7 PASS — withdrawing health consent deletes the OKU verification';
 
   -- ===== C8 ===============================================================
   BEGIN
@@ -138,23 +137,31 @@ BEGIN
     NULL;
   END;
   BEGIN
-    INSERT INTO sensitive_data_consents (player_id, category, granted, version)
-      VALUES (test.pid(v_b), 'health', false, '2026-11-19');
-    RAISE EXCEPTION 'C8 FAIL: a withdrawal carrying a version was stored';
+    INSERT INTO sensitive_data_consents
+        (player_id, category, version, granted_by, created_at, withdrawn_at, withdrawn_by)
+      VALUES (test.pid(v_b), 'health', '2026-11-19', v_b, now(), now() - interval '1 day', v_b);
+    RAISE EXCEPTION 'C8 FAIL: a withdrawal dated before its grant was stored';
   EXCEPTION WHEN check_violation THEN
     NULL;
   END;
-  RAISE NOTICE 'C8 PASS — grants must name a version; withdrawals must not';
+  RAISE NOTICE 'C8 PASS — grants name a version; a withdrawal follows its grant';
 
   -- ===== C9 ===============================================================
-  SELECT id INTO v_id FROM sensitive_data_consents WHERE player_id = test.pid(v_a) ORDER BY id LIMIT 1;
+  SELECT id INTO v_id FROM sensitive_data_consents
+    WHERE player_id = test.pid(v_a) AND withdrawn_at IS NOT NULL ORDER BY id LIMIT 1;
   BEGIN
     UPDATE sensitive_data_consents SET version = '1999-01-01' WHERE id = v_id;
     RAISE EXCEPTION 'C9 FAIL: a consent row was updated';
   EXCEPTION WHEN object_not_in_prerequisite_state THEN
     NULL;
   END;
-  RAISE NOTICE 'C9 PASS — consent rows cannot be updated';
+  BEGIN
+    UPDATE sensitive_data_consents SET withdrawn_at = now() + interval '1 day' WHERE id = v_id;
+    RAISE EXCEPTION 'C9 FAIL: a withdrawal was moved';
+  EXCEPTION WHEN object_not_in_prerequisite_state THEN
+    NULL;
+  END;
+  RAISE NOTICE 'C9 PASS — consent rows cannot be updated past their withdrawal';
 
   -- ===== C10 ==============================================================
   BEGIN
@@ -184,8 +191,8 @@ BEGIN
     json_build_object('sub', v_a_auth, 'role', 'authenticated')::text, true);
   BEGIN
     SET LOCAL ROLE authenticated;
-    INSERT INTO sensitive_data_consents (player_id, category, granted, version)
-      VALUES (test.pid(v_a), 'health', true, '2026-11-19');
+    INSERT INTO sensitive_data_consents (player_id, category, version)
+      VALUES (test.pid(v_a), 'health', '2026-11-19');
     RAISE EXCEPTION 'C11 FAIL: a user inserted their own consent grant';
   EXCEPTION WHEN insufficient_privilege THEN
     NULL;
@@ -195,6 +202,7 @@ BEGIN
 
   -- ===== C12 ==============================================================
   PERFORM record_sensitive_data_consent(test.pid(v_b), 'health', true, '2026-11-19');
+  PERFORM record_sensitive_data_consent(test.pid(v_a), 'health', true, '2026-11-19');
 
   SET LOCAL ROLE authenticated;
   SELECT count(*) INTO v_count FROM sensitive_data_consents WHERE player_id = test.pid(v_a);
@@ -211,7 +219,7 @@ BEGIN
     RESET ROLE;
     RAISE EXCEPTION 'C12 FAIL: has_sensitive_data_consent reveals another user''s consent';
   END IF;
-  IF NOT has_sensitive_data_consent(test.pid(v_a), 'financial') THEN
+  IF NOT has_sensitive_data_consent(test.pid(v_a), 'health') THEN
     RESET ROLE;
     RAISE EXCEPTION 'C12 FAIL: has_sensitive_data_consent cannot see the user''s own grant';
   END IF;
@@ -219,79 +227,8 @@ BEGIN
   PERFORM set_config('request.jwt.claims', '{}', true);
   RAISE NOTICE 'C12 PASS — own history readable, others'' hidden';
 
-  -- ===== B1 ===============================================================
-  BEGIN
-    PERFORM set_player_bank_account(test.pid(v_b), 'MBBEMYKL', 'Maybank', 'Consent B', '514100004511');
-    RAISE EXCEPTION 'B1 FAIL: bank details saved without financial consent';
-  EXCEPTION WHEN raise_exception THEN
-    IF SQLERRM NOT LIKE 'CONSENT_REQUIRED:%' THEN
-      RAISE EXCEPTION 'B1 FAIL: refused for the wrong reason: %', SQLERRM;
-    END IF;
-  END;
-  IF EXISTS (SELECT 1 FROM player_bank_accounts WHERE player_id = test.pid(v_b)) THEN
-    RAISE EXCEPTION 'B1 FAIL: a bank row exists without consent';
-  END IF;
-  RAISE NOTICE 'B1 PASS — no bank details without financial consent';
-
-  -- ===== B2 ===============================================================
-  PERFORM record_sensitive_data_consent(test.pid(v_b), 'financial', true, '2026-11-19');
-  v_res := set_player_bank_account(test.pid(v_b), 'MBBEMYKL', 'Maybank', 'Consent B', '514100004511');
-  IF v_res->>'id' IS NULL THEN
-    RAISE EXCEPTION 'B2 FAIL: details not saved with consent: %', v_res;
-  END IF;
-  RAISE NOTICE 'B2 PASS — details save once consent is granted';
-
-  -- ===== B3 ===============================================================
-  -- A second account supersedes the first, so there is an inactive row too.
-  PERFORM set_player_bank_account(test.pid(v_b), 'CIBBMYKL', 'CIMB Bank', 'Consent B', '800000004512');
-  v_res := set_player_bank_account(test.pid(v_b), NULL, NULL, NULL, NULL);
-  IF NOT (v_res->>'changed')::boolean
-     OR EXISTS (SELECT 1 FROM player_bank_accounts WHERE player_id = test.pid(v_b))
-     OR has_sensitive_data_consent(test.pid(v_b), 'financial') THEN
-    RAISE EXCEPTION 'B3 FAIL: clearing did not erase every row and withdraw: %', v_res;
-  END IF;
-  RAISE NOTICE 'B3 PASS — clearing erases active and superseded details and withdraws consent';
-
-  -- ===== B4 ===============================================================
-  BEGIN
-    PERFORM set_player_bank_account(test.pid(v_b), 'MBBEMYKL', 'Maybank', 'Consent B', '514100004511');
-    RAISE EXCEPTION 'B4 FAIL: details saved after consent was withdrawn';
-  EXCEPTION WHEN raise_exception THEN
-    IF SQLERRM NOT LIKE 'CONSENT_REQUIRED:%' THEN
-      RAISE EXCEPTION 'B4 FAIL: refused for the wrong reason: %', SQLERRM;
-    END IF;
-  END;
-  RAISE NOTICE 'B4 PASS — withdrawn consent blocks the next save';
-
-  -- ===== B5 ===============================================================
-  PERFORM record_sensitive_data_consent(test.pid(v_b), 'financial', true, '2026-11-19');
-  v_res := set_player_bank_account(test.pid(v_b), NULL, NULL, NULL, NULL);
-  IF (v_res->>'changed')::boolean OR has_sensitive_data_consent(test.pid(v_b), 'financial') THEN
-    RAISE EXCEPTION 'B5 FAIL: clearing nothing must still withdraw: %', v_res;
-  END IF;
-  RAISE NOTICE 'B5 PASS — clearing with no active details still withdraws consent';
-
-  -- ===== B6 ===============================================================
-  BEGIN
-    INSERT INTO player_bank_accounts (player_id, bank_name, bank_code, account_holder,
-                                      account_number, is_active, redacted_at)
-      VALUES (test.pid(v_b), 'Maybank', 'MBBEMYKL', 'Consent B', '514100004511', false, now());
-    RAISE EXCEPTION 'B6 FAIL: a redacted row kept the full number';
-  EXCEPTION WHEN check_violation THEN
-    NULL;
-  END;
-  BEGIN
-    INSERT INTO player_bank_accounts (player_id, bank_name, bank_code, account_holder,
-                                      account_number, is_active, redacted_at)
-      VALUES (test.pid(v_b), 'Maybank', 'MBBEMYKL', 'Consent B', '****4511', true, now());
-    RAISE EXCEPTION 'B6 FAIL: a redacted row was active';
-  EXCEPTION WHEN check_violation THEN
-    NULL;
-  END;
-  RAISE NOTICE 'B6 PASS — redacted rows are masked and inactive';
-
   -- ===== H1 ===============================================================
-  -- v_a withdrew health consent in C7.
+  PERFORM record_sensitive_data_consent(test.pid(v_a), 'health', false);
   PERFORM set_config('request.jwt.claims',
     json_build_object('sub', v_a_auth, 'role', 'authenticated')::text, true);
   BEGIN
