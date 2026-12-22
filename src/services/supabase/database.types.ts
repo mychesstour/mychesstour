@@ -1192,6 +1192,26 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"tournament_prize_categories": {
+                  Row: {
+                    "created_at": string,"id": string,"name": string,"sort_order": number,"tournament_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"id"?: string,"name": string,"sort_order": number,"tournament_id": string
+                  }
+                  Update: {
+                    "created_at"?: string,"id"?: string,"name"?: string,"sort_order"?: number,"tournament_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "tournament_prize_categories_tournament_id_fkey"
+      columns: ["tournament_id"]
+isOneToOne: false
+      referencedRelation: "tournaments"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"tournament_reschedule_choices": {
                   Row: {
                     "choice": Database["public"]['Enums']["reschedule_choice"] | null,"chosen_at": string | null,"chosen_by": string | null,"refund_id": string | null,"registration_id": string,"request_id": string
