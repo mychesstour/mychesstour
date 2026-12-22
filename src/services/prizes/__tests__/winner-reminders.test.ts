@@ -37,7 +37,6 @@ const row = (over: Record<string, unknown> = {}) => ({
   organization_id: "org-1",
   name: "Merdeka Open",
   end_date: "2026-12-06",
-  distribution: "organizer",
   ...over,
 });
 
@@ -78,9 +77,7 @@ describe("sendWinnerReminders", () => {
       emailed: 4,
       failed: 0,
     });
-    expect(mockRpc).toHaveBeenCalledWith("claim_winner_reminders", {
-      p_second_after_days: 7,
-    });
+    expect(mockRpc).toHaveBeenCalledWith("claim_winner_entry_reminders");
     expect(mockRecipients).toHaveBeenCalledWith(["org-1"]);
     expect(mockSend).toHaveBeenCalledWith(
       "owner@kl.test",
@@ -144,7 +141,7 @@ describe("sendWinnerReminders", () => {
   it("throws when the reminders can't be claimed", async () => {
     mockRpc.mockResolvedValue({ data: null, error: { message: "boom" } });
     await expect(sendWinnerReminders()).rejects.toThrow(
-      "claim_winner_reminders failed: boom",
+      "claim_winner_entry_reminders failed: boom",
     );
   });
 });
