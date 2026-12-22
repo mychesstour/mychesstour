@@ -112,6 +112,7 @@ interface Props {
   stats: Stats;
   participants: Participant[];
   cancellationPending: boolean;
+  canCancel?: boolean;
   reschedule?: ManageReschedule | null;
   hasPaidRegistration?: boolean;
   /** null when the viewer can't see refunds (no refund.manage). */
@@ -355,6 +356,7 @@ export default function TournamentManageClient({
   stats,
   participants,
   cancellationPending,
+  canCancel = false,
   reschedule = null,
   hasPaidRegistration = false,
   refunds = null,
@@ -699,6 +701,7 @@ export default function TournamentManageClient({
           registrationClosedAt={tournament.registration_closed_at}
           registrationDeadline={tournament.registration_deadline}
           cancellationPending={cancellationPending}
+          canCancel={canCancel}
           reschedule={reschedule}
           hasPaidRegistration={hasPaidRegistration}
         />

@@ -24,6 +24,7 @@ interface Props {
   registrationClosedAt: string | null;
   registrationDeadline: string | null;
   cancellationPending: boolean;
+  canCancel?: boolean;
   reschedule?: ManageReschedule | null;
   hasPaidRegistration?: boolean;
 }
@@ -181,6 +182,7 @@ function PublishedActions({
   registrationClosedAt,
   registrationDeadline,
   cancellationPending,
+  canCancel = false,
   reschedule = null,
   hasPaidRegistration = false,
 }: Props) {
@@ -353,23 +355,28 @@ function PublishedActions({
                 ? t("cancelPendingBody")
                 : !cancellable
                   ? t("notCancellable")
-                  : t("cancelBody")}
+                  : canCancel
+                    ? t("cancelBody")
+                    : t("cancelOwnerOnly")}
             </p>
           </div>
 
-          {!cancellationPending && !showCancelForm && cancellable && (
-            <button
-              type="button"
-              onClick={() => {
-                setShowCancelForm(true);
-                setError(null);
-              }}
-              disabled={isPending}
-              className="font-lato bg-danger/10 text-danger border-danger/20 hover:bg-danger/20 shrink-0 rounded-md border px-4 py-2 text-sm font-semibold transition-colors disabled:opacity-50"
-            >
-              {t("requestCancellation")}
-            </button>
-          )}
+          {!cancellationPending &&
+            !showCancelForm &&
+            cancellable &&
+            canCancel && (
+              <button
+                type="button"
+                onClick={() => {
+                  setShowCancelForm(true);
+                  setError(null);
+                }}
+                disabled={isPending}
+                className="font-lato bg-danger/10 text-danger border-danger/20 hover:bg-danger/20 shrink-0 rounded-md border px-4 py-2 text-sm font-semibold transition-colors disabled:opacity-50"
+              >
+                {t("requestCancellation")}
+              </button>
+            )}
         </div>
 
         {cancellationPending && (

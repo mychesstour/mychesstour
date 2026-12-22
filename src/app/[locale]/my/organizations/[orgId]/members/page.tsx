@@ -3,7 +3,10 @@ import { localePath } from "@/i18n/server";
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 import NavBar from "@/components/NavBar";
-import { getAuthClaims } from "@/services/supabase/permission";
+import {
+  getAuthClaims,
+  hasOrgPermission,
+} from "@/services/supabase/permission";
 import { GET as listMembers } from "@/app/api/v1/organizations/[orgId]/members/route";
 import { GET as getOrgDashboard } from "@/app/api/v1/organizations/[orgId]/dashboard/route";
 import { GET as listInvitations } from "@/app/api/v1/organizations/[orgId]/invitations/route";
@@ -92,6 +95,11 @@ export default async function OrganizerMembersPage({
     notFound();
   }
 
+  const [canInvite, canRemove] = await Promise.all([
+    hasOrgPermission(orgId, "staff.invite"),
+    hasOrgPermission(orgId, "staff.remove"),
+  ]);
+
   return (
     <div className="bg-bg-base flex-1">
       <NavBar />
@@ -101,6 +109,8 @@ export default async function OrganizerMembersPage({
         members={data.members}
         invitations={data.invitations}
         currentUserId={claims.id}
+        canInvite={canInvite}
+        canRemove={canRemove}
       />
     </div>
   );

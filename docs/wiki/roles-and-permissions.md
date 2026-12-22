@@ -266,7 +266,11 @@ is PostgREST only.
      `authorizeOrgPermission` for one key, and `authorizeTournamentManager`
      (`tournaments/[id]/_lib/authorize.ts`) for the tournament actions, which takes
      the key from its caller (`tournament.cancel`, `tournament.registration.close`,
-     `tournament.reschedule`, `registration.export`).
+     `tournament.reschedule`, `registration.export`);
+   - pages hide what the user can't do by the same key: the members page shows
+     the invite form and pending invitations to `staff.invite` holders and
+     **Remove** to `staff.remove` holders, and the tournament page offers
+     **Request cancellation** only to `tournament.cancel` holders.
 
 Role names are for display and for choosing who gets an email (`owner` and `admin`
 are told about bank account, cancellation and reschedule changes), never for an

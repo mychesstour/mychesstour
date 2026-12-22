@@ -47,6 +47,8 @@ interface Props {
   members: Member[];
   invitations?: PendingInvitation[];
   currentUserId: string;
+  canInvite?: boolean;
+  canRemove?: boolean;
 }
 
 // The shape POST .../members/invite answers with.
@@ -353,6 +355,8 @@ export default function MembersClient({
   members,
   invitations = [],
   currentUserId,
+  canInvite = false,
+  canRemove = false,
 }: Props) {
   const t = useTranslations("OrgMembers");
   const [memberList, setMemberList] = useState<Member[]>(members);
@@ -361,7 +365,6 @@ export default function MembersClient({
   const [removeError, setRemoveError] = useState<string | null>(null);
 
   const currentMember = memberList.find((m) => m.user_id === currentUserId);
-  const isOwner = currentMember?.role === "owner";
   const currentUserName = currentMember
     ? [currentMember.first_name, currentMember.last_name].filter(Boolean).join(" ") ||
       null
@@ -444,9 +447,9 @@ export default function MembersClient({
         </p>
       </div>
 
-      {isOwner && <InviteBar orgId={orgId} onInvited={upsertInvitation} />}
+      {canInvite && <InviteBar orgId={orgId} onInvited={upsertInvitation} />}
 
-      {isOwner && invitationList.length > 0 && (
+      {canInvite && invitationList.length > 0 && (
         <div className="mb-6">
           <p className="font-cinzel text-gold-muted mb-3 text-xs font-bold tracking-widest uppercase">
             {t("pending", { count: invitationList.length })}
@@ -507,7 +510,7 @@ export default function MembersClient({
           {memberList.map((member) => {
             const isCurrentUser = member.user_id === currentUserId;
             const canManage =
-              isOwner && !isCurrentUser && member.role !== "owner";
+              canRemove && !isCurrentUser && member.role !== "owner";
             return (
               <MemberCard
                 key={member.user_id}

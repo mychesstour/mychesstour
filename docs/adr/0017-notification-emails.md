@@ -57,7 +57,7 @@ shouldn't land there.
 the template doesn't have (which silently drops what the caller passed), and
 any support address other than `SUPPORT_EMAIL`, which they can't import. The
 role descriptions in invitation emails mirror the `role_permissions` rows in
-`007_rbac.sql`.
+`031_role_permissions_table.sql`.
 
 ## Consequences
 

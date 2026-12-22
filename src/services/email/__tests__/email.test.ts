@@ -1144,7 +1144,7 @@ describe("sendMemberInvitationEmail", () => {
       "Aisha Rahman invited you to join KL Chess Club on MY Chess Tour",
     );
     expect(sent().html).toContain(
-      "Farid|Aisha Rahman|KL Chess Club|an admin|create and edit tournaments",
+      "Farid|Aisha Rahman|KL Chess Club|an admin|create, edit and publish tournaments",
     );
     expect(sent().html).toContain("|https://example.com/invitations/abc_DEF-123|");
   });
