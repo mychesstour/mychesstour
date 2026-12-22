@@ -15,6 +15,19 @@ export function formatRate(rate: number | string): string {
   return `${Number(rate)}%`;
 }
 
+const RINGGIT_RE = /^\d{1,6}(\.\d{1,2})?$/;
+
+export function parseRinggitToCents(value: unknown): number | null {
+  const text =
+    typeof value === "number"
+      ? String(value)
+      : typeof value === "string"
+        ? value.trim()
+        : "";
+  if (!RINGGIT_RE.test(text)) return null;
+  return Math.round(Number(text) * 100);
+}
+
 export function parseRate(value: unknown): number | null {
   const text =
     typeof value === "number"
@@ -24,7 +37,7 @@ export function parseRate(value: unknown): number | null {
         : "";
   if (!RATE_RE.test(text)) return null;
   const rate = Number(text);
-  return rate >= 0 && rate <= 100 ? rate : null;
+  return rate >= 0 && rate < 100 ? rate : null;
 }
 
 export function isCalendarDate(value: unknown): value is string {

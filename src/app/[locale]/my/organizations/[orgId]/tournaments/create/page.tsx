@@ -7,6 +7,7 @@ import { GET as getOrgDashboard } from "@/app/api/v1/organizations/[orgId]/dashb
 import { callRoute } from "@/lib/http/call-route";
 import { getAuthClaims, hasOrgPermission } from "@/services/supabase/permission";
 import { loadCommissionTerms } from "@/services/commission/schedule";
+import { loadOrganizationPlan } from "@/services/organizations/pricing-plan";
 import { TournamentWizardProvider } from "./_components/TournamentWizardContext";
 import WizardShell from "./_components/WizardShell";
 
@@ -47,11 +48,12 @@ export default async function CreateTournamentPage({
     redirect(await localePath("/auth/login"));
   }
 
-  const [data, canNominate, commission] = await Promise.all([
+  const [data, canNominate, plan] = await Promise.all([
     fetchOrg(orgId),
     hasOrgPermission(orgId, "payout.beneficiary.nominate"),
-    loadCommissionTerms(),
+    loadOrganizationPlan(orgId),
   ]);
+  const commission = await loadCommissionTerms(plan);
 
   if (!data) {
     notFound();

@@ -23,8 +23,13 @@ describe("organizer tournament wizard in Bahasa Malaysia", () => {
     expect(
       describeTerms({
         rate: 8,
+        minCents: 0,
         fixed: false,
-        next: { rate: 10, effectiveAt: "2027-03-01T00:00:00+08:00" },
+        next: {
+          rate: 10,
+          minCents: 0,
+          effectiveAt: "2027-03-01T00:00:00+08:00",
+        },
       }),
     ).toEqual([
       "8% sekarang. 10% untuk kejohanan yang diterbitkan mulai 1 Mac 2027.",

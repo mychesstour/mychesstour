@@ -6,7 +6,9 @@ describe("useCommissionTerms", () => {
   const describeTerms = useCommissionTerms();
 
   it("says the rate is fixed at publish", () => {
-    expect(describeTerms({ rate: 8, fixed: false, next: null })).toEqual([
+    expect(
+      describeTerms({ rate: 8, minCents: 0, fixed: false, next: null }),
+    ).toEqual([
       "The rate is fixed when you publish. Tournaments already published keep theirs.",
     ]);
   });
@@ -15,8 +17,13 @@ describe("useCommissionTerms", () => {
     expect(
       describeTerms({
         rate: 8,
+        minCents: 0,
         fixed: false,
-        next: { rate: 10, effectiveAt: "2027-03-01T00:00:00+08:00" },
+        next: {
+          rate: 10,
+          minCents: 0,
+          effectiveAt: "2027-03-01T00:00:00+08:00",
+        },
       }),
     ).toEqual([
       "8% now. 10% for tournaments published from 1 Mar 2027.",
@@ -25,8 +32,38 @@ describe("useCommissionTerms", () => {
   });
 
   it("says a published tournament keeps the rate it was published at", () => {
-    expect(describeTerms(fixedTerms("7.50"))).toEqual([
+    expect(describeTerms(fixedTerms("7.50", 0))).toEqual([
       "This tournament's rate was fixed at 7.5% when it was published.",
     ]);
+  });
+
+  it("names the minimum commission per paid entry", () => {
+    expect(
+      describeTerms({ rate: 7, minCents: 200, fixed: false, next: null }),
+    ).toEqual([
+      "A minimum of RM 2.00 applies to each paid entry.",
+      "The rate is fixed when you publish. Tournaments already published keep theirs.",
+    ]);
+    expect(describeTerms(fixedTerms("5.00", 200))).toEqual([
+      "This tournament's rate was fixed at 5% when it was published.",
+      "A minimum of RM 2.00 applies to each paid entry.",
+    ]);
+  });
+
+  it("names a scheduled change to the minimum", () => {
+    expect(
+      describeTerms({
+        rate: 7,
+        minCents: 200,
+        fixed: false,
+        next: {
+          rate: 7,
+          minCents: 300,
+          effectiveAt: "2027-03-01T00:00:00+08:00",
+        },
+      })[0],
+    ).toBe(
+      "7% now. 7% (minimum RM 3.00) for tournaments published from 1 Mar 2027.",
+    );
   });
 });

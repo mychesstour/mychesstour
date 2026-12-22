@@ -1,10 +1,13 @@
 import { supabaseAdmin } from "@/services/supabase/admin";
 import { personName } from "@/services/organizations/invitations";
 import { currentTerms, type CommissionTerms } from "@/lib/commission/terms";
+import { PRICING_PLANS, type PricingPlan } from "@/lib/reference/pricing-plan";
 
 export interface CommissionChange {
-  id: string;
+  id: number;
+  plan: PricingPlan;
   rate: number;
+  min_cents: number;
   effective_at: string;
   created_at: string;
   cancelled_at: string | null;
@@ -12,9 +15,14 @@ export interface CommissionChange {
   cancelled_by: string | null;
 }
 
-export interface CommissionSchedule {
+export interface PlanSchedule {
+  plan: PricingPlan;
   current: CommissionChange | null;
   pending: CommissionChange | null;
+}
+
+export interface CommissionSchedule {
+  plans: PlanSchedule[];
   history: CommissionChange[];
 }
 
@@ -45,8 +53,10 @@ interface Person {
 }
 
 interface CommissionRateRow {
-  id: string;
+  id: number;
+  plan: PricingPlan;
   rate: number | string;
+  min_cents: number;
   effective_at: string;
   created_at: string;
   cancelled_at: string | null;
@@ -54,7 +64,7 @@ interface CommissionRateRow {
   canceller?: Person | null;
 }
 
-const SELECT = `id, rate, effective_at, created_at, cancelled_at,
+const SELECT = `id, plan, rate, min_cents, effective_at, created_at, cancelled_at,
   creator:users!created_by(email, ...players!user_id(first_name, last_name)),
   canceller:users!cancelled_by(email, ...players!user_id(first_name, last_name))`;
 
@@ -76,7 +86,9 @@ function displayName(person: Person | null | undefined): string | null {
 function toChange(row: CommissionRateRow): CommissionChange {
   return {
     id: row.id,
+    plan: row.plan,
     rate: Number(row.rate),
+    min_cents: row.min_cents,
     effective_at: row.effective_at,
     created_at: row.created_at,
     cancelled_at: row.cancelled_at,
@@ -97,12 +109,12 @@ function toError(error: {
   return { kind: match ? match[1] : "unexpected", message: error.message };
 }
 
-export function summarizeSchedule(
+function summarizePlan(
+  plan: PricingPlan,
   changes: CommissionChange[],
-  now: Date = new Date(),
-): CommissionSchedule {
-  const at = now.getTime();
-  const live = changes.filter((c) => !c.cancelled_at);
+  at: number,
+): PlanSchedule {
+  const live = changes.filter((c) => c.plan === plan && !c.cancelled_at);
   const inEffect = live
     .filter((c) => Date.parse(c.effective_at) <= at)
     .sort(
@@ -113,9 +125,16 @@ export function summarizeSchedule(
   const pending = live
     .filter((c) => Date.parse(c.effective_at) > at)
     .sort((a, b) => Date.parse(a.effective_at) - Date.parse(b.effective_at));
+  return { plan, current: inEffect[0] ?? null, pending: pending[0] ?? null };
+}
+
+export function summarizeSchedule(
+  changes: CommissionChange[],
+  now: Date = new Date(),
+): CommissionSchedule {
+  const at = now.getTime();
   return {
-    current: inEffect[0] ?? null,
-    pending: pending[0] ?? null,
+    plans: PRICING_PLANS.map((plan) => summarizePlan(plan, changes, at)),
     history: changes,
   };
 }
@@ -134,32 +153,39 @@ export async function loadCommissionSchedule(
 }
 
 export async function loadCommissionTerms(
+  plan: PricingPlan,
   now: Date = new Date(),
 ): Promise<CommissionTerms | null> {
   const { data, error } = await supabaseAdmin
     .from("commission_rates")
-    .select("id, rate, effective_at, created_at, cancelled_at")
+    .select("id, plan, rate, min_cents, effective_at, created_at, cancelled_at")
+    .eq("plan", plan)
     .is("cancelled_at", null);
   if (error) {
     console.error("Failed to load the commission rate:", error.message);
     return null;
   }
-  const { current, pending } = summarizeSchedule(
+  const { current, pending } = summarizePlan(
+    plan,
     (data ?? []).map(toChange),
-    now,
+    now.getTime(),
   );
   return currentTerms(current, pending);
 }
 
 export async function scheduleCommissionChange(params: {
+  plan: PricingPlan;
   rate: number;
+  minCents: number;
   effectiveAt: string;
   adminId: string;
 }): Promise<CommissionChangeResult> {
   const { data, error } = await supabaseAdmin.rpc(
     "schedule_commission_change",
     {
+      p_plan: params.plan,
       p_rate: params.rate,
+      p_min_cents: params.minCents,
       p_effective_at: params.effectiveAt,
       p_admin_id: params.adminId,
     },
@@ -169,7 +195,7 @@ export async function scheduleCommissionChange(params: {
 }
 
 export async function cancelCommissionChange(params: {
-  changeId: string;
+  changeId: number;
   adminId: string;
 }): Promise<CommissionChangeResult> {
   const { data, error } = await supabaseAdmin.rpc("cancel_commission_change", {

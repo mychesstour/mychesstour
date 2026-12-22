@@ -696,11 +696,12 @@ BEGIN
   -- Planned first, then inserted in one loop. The six relative ones come
   -- first, then the 2027 calendar.
   --
-  -- Each one leaving draft takes the commission in effect now (8%, from the
-  -- schedule's first row, inserted by 001_tables.sql). That row
-  -- is dated when the migration ran, though, after the published_at the
-  -- seeded tournaments are given, so it is moved back a year: then
-  -- commission_rate_at(published_at) agrees with each tournament's rate.
+  -- Each one leaving draft takes its plan's commission in effect now (the
+  -- schedule's first rows, one per plan, inserted by
+  -- 291_commission_rates_table.sql). Those rows are dated when the migration
+  -- ran, though, after the published_at the seeded tournaments are given, so
+  -- they are moved back a year: then commission_rate_at(plan, published_at)
+  -- agrees with each tournament's terms.
   -- ===========================================================================
   RAISE NOTICE '[3/5] Seeding tournaments...';
 

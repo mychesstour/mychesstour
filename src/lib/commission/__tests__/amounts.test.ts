@@ -15,20 +15,34 @@ describe("commissionCents", () => {
   ])(
     "takes floor(%i sen × %s%%) as MCT's commission",
     (amount, rate, expected) => {
-      expect(commissionCents(amount, rate)).toBe(expected);
+      expect(commissionCents(amount, rate, 0)).toBe(expected);
+    },
+  );
+
+  it.each([
+    [1000, 7, 200, 200],
+    [2857, 7, 200, 200],
+    [5000, 7, 200, 350],
+    [1000, 0, 200, 200],
+    [0, 7, 200, 0],
+  ])(
+    "charges at least the minimum on a paid entry (%i sen × %s%%, min %i)",
+    (amount, rate, minCents, expected) => {
+      expect(commissionCents(amount, rate, minCents)).toBe(expected);
     },
   );
 
   it("matches the database's exact numeric rounding where floating point would not", () => {
     expect(Math.floor((6000 * 4.35) / 100)).toBe(260);
-    expect(commissionCents(6000, 4.35)).toBe(261);
+    expect(commissionCents(6000, 4.35, 0)).toBe(261);
   });
 });
 
 describe("organizerReceivesCents", () => {
   it("is the entry fee less the commission", () => {
-    expect(organizerReceivesCents(2200, 8)).toBe(2024);
-    expect(organizerReceivesCents(2501, 8)).toBe(2301);
-    expect(organizerReceivesCents(2501, 7.5)).toBe(2314);
+    expect(organizerReceivesCents(2200, 8, 0)).toBe(2024);
+    expect(organizerReceivesCents(2501, 8, 0)).toBe(2301);
+    expect(organizerReceivesCents(2501, 7.5, 0)).toBe(2314);
+    expect(organizerReceivesCents(1000, 7, 200)).toBe(800);
   });
 });

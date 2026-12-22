@@ -1490,6 +1490,25 @@ describe("sendCommissionChangeEmail", () => {
     );
   });
 
+  it("names the minimum and treats a higher minimum as an increase", async () => {
+    await sendCommissionChangeEmail("owner@org.test", {
+      recipientName: "Aina",
+      kind: "scheduled",
+      currentRate: 7,
+      newRate: 7,
+      currentMinCents: 200,
+      newMinCents: 300,
+      effectiveAt: "2027-03-01T00:00:00+08:00",
+    }, "en");
+    const sent = mockSend.mock.calls[0][0];
+    expect(sent.subject).toBe(
+      "The MY Chess Tour commission is changing to 7%, minimum RM 3.00 per paid entry from 1 Mar 2027",
+    );
+    expect(sent.html).toContain(
+      "|Platform Commission Increase|7%, minimum RM 2.00 per paid entry|7%, minimum RM 3.00 per paid entry|",
+    );
+  });
+
   it("uses the cancellation template for a cancelled change", async () => {
     mockLoadTemplate.mockReturnValue("{{currentRate}}|{{newRate}}|{{effectiveDate}}");
     await sendCommissionChangeEmail("owner@org.test", {

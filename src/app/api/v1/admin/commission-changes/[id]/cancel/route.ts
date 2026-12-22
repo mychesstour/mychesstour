@@ -13,15 +13,14 @@ export const runtime = "nodejs";
 
 const CONTEXT = "POST /api/v1/admin/commission-changes/[id]/cancel";
 
-const UUID_RE =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const ID_RE = /^[1-9]\d{0,4}$/;
 
 async function handlePost(
   _request: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ): Promise<NextResponse> {
   const { id } = await params;
-  if (!UUID_RE.test(id)) {
+  if (!ID_RE.test(id) || Number(id) > 32767) {
     return fail(400, "VALIDATION_ERROR", "Invalid commission change ID");
   }
 
@@ -32,7 +31,7 @@ async function handlePost(
   if (admin.response) return admin.response;
 
   const result = await cancelCommissionChange({
-    changeId: id,
+    changeId: Number(id),
     adminId: admin.adminId,
   });
   if (result.error) {
