@@ -212,8 +212,14 @@ BEGIN
     INSERT INTO checkout_attempts (tournament_id, payer_user_id, total_gross_cents, due_at)
     VALUES (p_tournament_id, v_payer, v_amt.gross_amount_cents, now() + checkout_hold_interval())
     RETURNING id INTO v_att;
-    INSERT INTO registrations (player_id, tournament_id, fee_tier, status)
-    VALUES (p_player_id, p_tournament_id, p_fee_tier::registration_fee_tier, 'pending_payment')
+    INSERT INTO registrations (player_id, tournament_id, entry_fee_id, status)
+    VALUES (p_player_id, p_tournament_id,
+            COALESCE(
+              (SELECT min(id) FROM tournament_entry_fees
+                WHERE tournament_id = p_tournament_id AND tier::text = p_fee_tier),
+              (SELECT min(id) FROM tournament_entry_fees
+                WHERE tournament_id = p_tournament_id)),
+            'pending_payment')
     RETURNING id INTO v_reg;
     INSERT INTO payments (
       type, tournament_id, registration_id, user_id, organization_id,
@@ -266,7 +272,7 @@ BEGIN
     RAISE EXCEPTION 'registration % not found', p_registration_id USING ERRCODE = 'P0002';
   END IF;
 
-  IF v_reg.status NOT IN ('pending_payment', 'failed_payment', 'cancelled_payment') THEN
+  IF v_reg.status NOT IN ('pending_payment', 'cancelled') THEN
     RAISE EXCEPTION 'registration % is not resumable (status %)', p_registration_id, v_reg.status
       USING ERRCODE = 'P0001';
   END IF;

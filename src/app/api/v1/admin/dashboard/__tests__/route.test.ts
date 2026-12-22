@@ -75,7 +75,7 @@ const {
       if (idx === 0) return mockTourStatusBuilder;
       return mockRecentToursBuilder;
     }
-    if (table === "registrations") {
+    if (table === "active_registrations") {
       const idx = regCallIndex++;
       if (idx === 0) return mockRegCountBuilder;
       return mockRecentRegsBuilder;

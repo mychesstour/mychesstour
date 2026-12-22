@@ -55,16 +55,20 @@ const recent = () => new Date().toISOString();
 const soon = () => new Date(Date.now() + 5 * 60_000).toISOString();
 
 function registration(status: string, registeredAt = OLD, id = "reg-uuid", playerId = PLAYER_ID) {
+  const [state, reason] =
+    status === "payment_failed" || status === "payment_expired"
+      ? ["cancelled", status]
+      : [status, null];
   return {
     id,
     player_id: playerId,
     tournament_id: TOURNAMENT_ID,
     fee_tier: "standard",
-    status,
-    registered_at: registeredAt,
+    status: state,
+    created_at: registeredAt,
     confirmed_at: null,
     cancelled_at: null,
-    cancellation_reason: null,
+    cancellation_reason: reason,
     current_payment_id: `pay-${id}`,
   };
 }
@@ -184,8 +188,8 @@ describe("resolvePaymentState", () => {
     expect(mockNotifyConfirmed.mock.calls).toEqual([["reg-uuid"], ["reg-kai"]]);
   });
 
-  it("rescues a failed_payment registration when the same purchase later cleared", async () => {
-    given({ reg: registration("failed_payment"), att: attempt({ status: "failed" }) });
+  it("rescues a payment_failed registration when the same purchase later cleared", async () => {
+    given({ reg: registration("payment_failed"), att: attempt({ status: "failed" }) });
     mockGetChipPurchase.mockResolvedValue({ status: "paid", purchase: { total: 5500 } });
     settledWith({ newly_confirmed: ["reg-uuid"] });
 
@@ -194,8 +198,8 @@ describe("resolvePaymentState", () => {
     expect(result.state).toBe("confirmed");
   });
 
-  it("keeps a failed_payment registration 'failed' while CHIP still reports a failure", async () => {
-    given({ reg: registration("failed_payment"), att: attempt({ status: "failed" }) });
+  it("keeps a payment_failed registration 'failed' while CHIP still reports a failure", async () => {
+    given({ reg: registration("payment_failed"), att: attempt({ status: "failed" }) });
     mockGetChipPurchase.mockResolvedValue({ status: "error" });
 
     const result = await resolvePaymentState(TOURNAMENT_ID, PLAYER_ID, USER_ID);
@@ -212,7 +216,10 @@ describe("resolvePaymentState", () => {
 
     expect(settleCalls()[0][1]).toMatchObject({ p_checkout_attempt_id: ATTEMPT_ID, p_paid: false });
     expect(result.state).toBe("failed");
-    expect(result.registration?.status).toBe("failed_payment");
+    expect(result.registration).toMatchObject({
+      status: "cancelled",
+      cancellation_reason: "payment_failed",
+    });
   });
 
   it("stays 'pending' when settlement reports an amount mismatch", async () => {
@@ -247,7 +254,10 @@ describe("resolvePaymentState", () => {
       expect.objectContaining({ p_registration_id: "reg-uuid" }),
     );
     expect(result.state).toBe("failed");
-    expect(result.registration?.status).toBe("cancelled_payment");
+    expect(result.registration).toMatchObject({
+      status: "cancelled",
+      cancellation_reason: "payment_expired",
+    });
   });
 
   it("stays 'pending' when the expiry sweep expired nothing", async () => {
@@ -367,7 +377,7 @@ describe("resolveCheckoutState", () => {
   });
 
   it("reports a cart whose registrations already expired as failed", async () => {
-    given({ regs: cart("cancelled_payment", OLD), att: attempt() });
+    given({ regs: cart("payment_expired", OLD), att: attempt() });
     mockGetChipPurchase.mockResolvedValue({ status: "viewed" });
 
     const result = await resolveCheckoutState(ATTEMPT_ID, USER_ID);

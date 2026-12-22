@@ -17,15 +17,15 @@ Three tables track the money (`supabase/migrations/001_tables.sql`):
 | `refunds` | `payment_id` | `chip_refund_id` |
 | `payouts` | `payment_id` | `chip_send_instruction_id` |
 | `chargebacks` | `payments.chargeback_id` | `chip_payment_id` |
-- **`registrations.status`** (`registration_status` enum): `pending_payment` → `confirmed` | `failed_payment` | `cancelled_payment`; plus `forfeited` (paid then forfeited). Key timestamps: `registered_at`, `confirmed_at`, `cancelled_at`, and `cancellation_reason` (`registration_cancellation_reason` enum: `checkout_superseded`, `payment_expired`, `rescheduled_refund`). `cancelled_at` is set exactly when the status is `cancelled_payment` or `forfeited` (`chk_cancelled_fields_consistent`), so anything that cancels a registration must stamp it and anything that revives one must clear it. `fee_tier` (`registration_fee_tier` enum, also on the payment line) is the tier of the *current* attempt and is overwritten on retry; `start_checkout` refuses an unknown tier as `INVALID_CART`. `current_payment_id` points at the registration's live line item.
+- **`registrations.status`** (`registration_status` enum, #1110): `pending_payment` → `confirmed` | `cancelled`; plus `withdrawn` (the player left; no refund). A `cancelled` registration says why in `cancellation_reason` (`registration_cancellation_reason` enum: `payment_failed`, `payment_expired`, `checkout_superseded`); the old `failed_payment` status is `cancelled` + `payment_failed`, and `cancelled_payment` is `cancelled` + `payment_expired` or `checkout_superseded`. Key timestamps: `created_at` (when the player first registered; was `registered_at`), `confirmed_at`, `cancelled_at`. `cancellation_reason` is set exactly when the status is `cancelled`, and `cancelled_at` when it is `cancelled` or `withdrawn`, so anything that cancels a registration must stamp both and anything that revives one must clear them. `entry_fee_id` points at the registration's row of `tournament_entry_fees` (was the `fee_tier` enum) and moves on retry; `current_payment_id` points at the registration's live line item. Entry order (rosters, exports, the public list) is `confirmed_at, created_at, id`. Reads of the players who will play go through the `active_registrations` view: confirmed, in a tournament that isn't cancelled.
 
 **Payer and participant are different columns (#708).** `registrations.player_id` is the participant, the person who plays: a `players` row, which may have no account (#1000). `checkout_attempts.payer_user_id` and `payments.user_id` are the payer's account, whose money it is. A guardian or helper paying for a dependent is the payer of every line. Anything that follows the money reads the payer: the refund ledger row, the refund outcome email and the admin stuck-refunds list. The "You're registered" email is about the seat, so it goes to the participant. `registrations.registered_by` used to repeat it and was dropped in #958.
 
-There is **no `expired` status** in either enum — expiry reuses `cancelled_payment` (see [Expiry](#expiry-no-chip-event)). CHIP's *purchase* status does have `expired` (reachable because we send `due_strict`), but it never maps to a settlement outcome: `chipOutcome()` leaves it `pending` so the app-owned expiry path produces `cancelled_payment` rather than `failed_payment`.
+There is **no `expired` status** in either enum — expiry is `cancelled` with reason `payment_expired` (see [Expiry](#expiry-no-chip-event)). CHIP's *purchase* status does have `expired` (reachable because we send `due_strict`), but it never maps to a settlement outcome: `chipOutcome()` leaves it `pending` so the app-owned expiry path produces reason `payment_expired` rather than `payment_failed`.
 
 Two consequences of that three-value enum worth knowing before reading `status` for anything:
 
-- **An expired attempt is derived, never stored.** The attempt and its lines stay `pending`, and the registrations are `cancelled_payment` with reason `payment_expired`. The lines are deliberately left `pending` so a late `paid` can still rescue them — adding an `expired` value would mark as final a row that must stay settleable.
+- **An expired attempt is derived, never stored.** The attempt and its lines stay `pending`, and the registrations are `cancelled` with reason `payment_expired`. The lines are deliberately left `pending` so a late `paid` can still rescue them — adding an `expired` value would mark as final a row that must stay settleable.
 - **A paid ledger row changes in one place only.** Every other money movement appends a row, but a chargeback reversal (`record_chargeback_reversal`) flips the `type='chargeback'` rows it booked from `paid` back to `failed`, with `paid_at` cleared. The audit log keeps the history, and every figure sums only paid rows, so the reversed loss drops out of them (see [payout-flow.md](./payout-flow.md#chargebacks-916)).
 - **`failed` is not only genuine declines.** `start_checkout` also marks a *superseded* attempt and its pending lines `failed` when the payer abandons and starts again (see [Resume & retry](#resume--retry)). So a payment-failure rate computed straight off `status='failed'` overcounts. A superseded attempt is one whose registrations now point at a newer attempt's lines.
 
@@ -70,7 +70,7 @@ An attempt's `total_gross_cents` is the sum of its lines' `gross`. A cart's payo
 5. **Settle (webhook)** — CHIP calls `POST /api/v1/webhooks/chip` (`src/app/api/v1/webhooks/chip/route.ts`). It verifies the RSA signature over the raw body, finds the attempt by `chip_purchase_id` (falling back to `reference`, the attempt id; `findCheckoutAttempt`), maps the event via `chipOutcome()`, and calls `settle_checkout_attempt()`.
 6. **Confirm** — `settle_checkout_attempt(attempt_id, paid, amount_cents)` takes a share lock on the tournament, then locks the attempt (the order `start_checkout` uses), then:
   - `paid=true` → if the attempt isn't paid yet and `amount_cents` matches `total_gross_cents`: the attempt and every line not yet paid become `paid` (+`paid_at`, `payment_method`), and every registration not yet confirmed becomes `confirmed` (+`confirmed_at`), pointing `current_payment_id` at its line. That includes registrations whose attempt was superseded or expired in the meantime: the **"real money wins"** guarantee. A mismatch changes nothing and returns `amount_mismatch` for ops to reconcile. A paid attempt is a no-op (idempotent).
-  - `paid=false` → only a still-`pending` attempt fails, with its pending lines; each registration becomes `failed_payment` **only if** that line is its current payment.
+  - `paid=false` → only a still-`pending` attempt fails, with its pending lines; each registration becomes `cancelled` (`payment_failed`) **only if** that line is its current payment.
   - **Late payments** (#1003). The tournament lock makes the settle wait for a cancellation or reschedule approval that is updating the tournament, so it sees the outcome:
     - on a **cancelled** tournament, each registration it newly confirms with a paid line above zero gets a `tournament_cancelled` refund in the same transaction (`refund_queued`), and the refund sweep sends it as it does the others ([refund-flow.md](./refund-flow.md));
     - while an **approved reschedule**'s choice window is open, a registration confirmed from an attempt created before the approval gets a keep-or-refund choice row (`reschedule_choice_opened`, with `reschedule_request_id`);
@@ -112,10 +112,10 @@ When the payer checks out again and some of the players have registrations alrea
 - **Your own live attempt with a link, for a different cart** → `409 PAYMENT_IN_PROGRESS` with `unlock_at`: who's playing and their fees are locked until the hold lapses. A one-player cart keeps the old wording about the tier. This prevents seat-hold hoarding (the hold can't be extended by resuming) and silent tier swaps.
 - **A live attempt with no stored link** (an earlier purchase-create failed) isn't really in progress, so the route starts afresh.
 
-Otherwise (lapsed pending, `failed_payment`, `cancelled_payment`, or new players) the route calls `start_checkout`, which:
+Otherwise (lapsed pending, `cancelled`, or new players) the route calls `start_checkout`, which:
 
-1. **supersedes** the pending attempts the cart's registrations are on, as a whole: the attempt and its pending lines become `failed`, so their webhooks can't settle the live attempt (a late `paid` still can: real money wins). A registration on a superseded attempt that the new cart leaves out is released to `cancelled_payment` with reason `checkout_superseded`, so it doesn't keep holding a seat;
-2. **appends a fresh attempt** with a fresh line per player (the ledger is append-only — old rows are never reset or re-priced), points each `current_payment_id` at its new line, with a new `due_at` (a new hold window). `registered_at` is left alone: it is when the player first registered;
+1. **supersedes** the pending attempts the cart's registrations are on, as a whole: the attempt and its pending lines become `failed`, so their webhooks can't settle the live attempt (a late `paid` still can: real money wins). A registration on a superseded attempt that the new cart leaves out is released to `cancelled` with reason `checkout_superseded`, so it doesn't keep holding a seat;
+2. **appends a fresh attempt** with a fresh line per player (the ledger is append-only — old rows are never reset or re-priced), points each `current_payment_id` at its new line, with a new `due_at` (a new hold window). `created_at` is left alone: it is when the player first registered;
 3. returns the superseded CHIP purchase ids, which the route **cancels** (`cancelChipPurchase`, best-effort double-charge guard) before creating the new purchase.
 
 A concurrent double-submit that hits the `UNIQUE(player_id, tournament_id)` constraint (`23505`) is retried once from the top, so it finds the winner's attempt and either reuses its link or refuses with `PAYMENT_IN_PROGRESS`.
@@ -131,7 +131,7 @@ The same count is the floor for capacity itself: `guard_tournament_seats_taken` 
 The 10-minute hold frees _capacity_ but never terminalizes the rows, and CHIP emits **no `purchase.expired` event** (see [chip-webhook.md](./chip-webhook.md)), so expiry is **app-owned and time-based**:
 
 - **CHIP `due` + `due_strict`** — the route sets `due` to the attempt's `due_at`, as `start_checkout` returned it, **and `purchase.due_strict: true`** on the purchase it creates, so the checkout link becomes unpayable when the hold lapses — closing the overbooking / double-charge window at the source. `due_strict` is load-bearing: without it CHIP merely flips the purchase to `overdue` and keeps accepting payment, leaving a live link against released seats. With it the purchase reaches `expired`. Note `due` is top-level on the request while `due_strict` sits inside `purchase`.
-- **Terminalization** — `expire_stale_pending_payments(p_tournament_id, p_registration_id, p_player_id)` moves `pending_payment` registrations whose attempt has reached its `due_at` (or that have no attempt) to `cancelled_payment` (`cancellation_reason='payment_expired'`), using `FOR UPDATE SKIP LOCKED`. **A cart expires as a unit**: expiring one registration also expires the others whose current line is on the same attempt (they share its `due_at`). It **leaves the attempt and lines `pending`** so a late `paid` webhook can still rescue them, and returns the affected `registration_id`s.
+- **Terminalization** — `expire_stale_pending_payments(p_tournament_id, p_registration_id, p_player_id)` moves `pending_payment` registrations whose attempt has reached its `due_at` (or that have no attempt) to `cancelled` (`cancellation_reason='payment_expired'`), using `FOR UPDATE SKIP LOCKED`. **A cart expires as a unit**: expiring one registration also expires the others whose current line is on the same attempt (they share its `due_at`). It **leaves the attempt and lines `pending`** so a late `paid` webhook can still rescue them, and returns the affected `registration_id`s.
 - **Single window** — the attempt's `due_at` governs the CHIP `due`, the seat hold, resume "is-live" (`_lib/cart.ts`, the checkout route, `resolvePaymentState`), and this expiry. There's no separate longer expiry buffer: even if a read path expires a cart the instant the hold lapses, its lines are left `pending`, and a late `paid` (only possible before `due`) settles them to `confirmed` anyway — **real money wins** (see [Confirm](#happy-path)).
 - **Trigger = lazy on read** (no cron). The sweep runs, scoped, before the read:
   - per-registration on the return pages (after the CHIP reconcile, so a late payment is caught first);
@@ -155,7 +155,7 @@ Key files and what each pins down:
 
 - `…/webhooks/chip/__tests__/route.test.ts` — signature verify (valid / quoted-key+`\n` / missing key → 401), attempt lookup by purchase id then reference, `paid` settle + amount and method forwarding, intermediate event → ack, no-match → ack 200, lookup or settle error → 500 (CHIP retries), one confirmation email per newly confirmed registration, refund events matched through `findRefundForPurchase`.
 - `…/tournaments/[slug]/checkout/__tests__/route.test.ts` — one player and carts: one `start_checkout` call with every item, one CHIP product line per player, redirects keyed on the attempt, `due_strict`, free cart settled without CHIP, per-item `CART_INVALID`, already-registered players named, live attempt reused for the same cart and locked for a different one, another payer's attempt left alone, superseded purchases cancelled (and a cancel failure tolerated), every `start_checkout` refusal mapped, the `23505` race retried once, CHIP-create failure → `503`, rate limit, identity and audit actor, under-18 refusal.
-- `…/register/_lib/__tests__/resolvePaymentState.test.ts` — return-page reconcile for one registration and for a cart: paid/error/pending at CHIP, failed_payment rescue, amount mismatch stays pending, expiry (one registration, and a cart as a unit), network error degrades to pending, someone else's checkout shows nothing.
+- `…/register/_lib/__tests__/resolvePaymentState.test.ts` — return-page reconcile for one registration and for a cart: paid/error/pending at CHIP, `payment_failed` rescue, amount mismatch stays pending, expiry (one registration, and a cart as a unit), network error degrades to pending, someone else's checkout shows nothing.
 - `…/register/_components/__tests__/RegisterForm.test.tsx` — one player as before, plus the cart: who can be ticked, the running total, the items body, leaving a player out, and the server's per-player reasons.
 - `services/refunds/__tests__/fire.test.ts`, `correlate.test.ts` — a partial refund for one line of a shared purchase, the reconcile arithmetic, and matching refund events to refund rows.
 - `…/me/registrations/__tests__/route.test.ts`, `services/payments/__tests__/fees.test.ts` — list sweep, `paid_with`, and commission math.
@@ -169,7 +169,7 @@ The vitest layer can't reach the settlement/supersession/expiry SQL (it mocks th
 - **S1** decline (`paid=false`) then retry-success on the **same** payment → `confirmed`/`paid` (the "real money wins" fix).
 - **S2** supersede A with B via `start_new_payment_attempt`, then a late `paid` for A → `confirmed`, `current_payment_id` points at A.
 - **S3a** duplicate `paid` is idempotent. **S3b** amount mismatch leaves it `pending_payment`/`pending` + `amount_mismatch=true`. **S3c** a stray late failure never overrides a `paid` row.
-- **S4** a stale hold expires to `cancelled_payment` while the payment stays `pending`. **S5** a late `paid` then rescues that just-expired registration.
+- **S4** a stale hold expires to `cancelled` (`payment_expired`) while the payment stays `pending`. **S5** a late `paid` then rescues that just-expired registration.
 - **S6** two paid attempts on one registration: only the first reports `newly_confirmed` (S1, S3a and S3b also assert it), so the confirmation email is sent once.
 
 `checkout_attempts.sql` checks carts (a guardian, herself and two children):
@@ -181,7 +181,7 @@ The vitest layer can't reach the settlement/supersession/expiry SQL (it mocks th
 
 `checkout_holds.sql` checks the hold and late payments (#1003):
 
-- **H1** a seat is held until `due_at`, a retry keeps `registered_at`, and a lapsed hold frees the seat and is expired. **H2** no capacity refuses. **H3** a closed or cancelled tournament refuses `start_checkout`. **H4** schedule items need both dates.
+- **H1** a seat is held until `due_at`, a retry keeps `created_at`, and a lapsed hold frees the seat and is expired. **H2** no capacity refuses. **H3** a closed or cancelled tournament refuses `start_checkout`. **H4** schedule items need both dates.
 - **H5** a late `paid` on a cancelled tournament queues a refund. **H6** a late `paid` in a reschedule window opens a choice for a checkout started before the approval only. **H7** a second paid line for a confirmed registration returns `duplicate_payment`.
 
 ### C. End-to-end manual (CHIP sandbox)
@@ -191,9 +191,9 @@ Drive a real checkout and inspect the rows (`registrations.status`, `payments.st
 1. **Happy path** — register → pay on CHIP → land on `/register/success`. Expect `confirmed`/`paid` (webhook **and** the return-page reconcile agree).
 2. **Cart** — as a guardian, tick yourself and two dependents → one CHIP purchase with three lines → pay. Expect three `confirmed` registrations, one `paid` attempt, three confirmation emails, and "Paid together with …" on My Tournaments.
 3. **Decline → retry** — on the CHIP payform, fail once (choose the failure outcome on the FPX test bank) then retry successfully on the **same** purchase. Expect `confirmed`/`paid` — verifies CHIP allows same-purchase retry (the premise of S1).
-4. **Cancel on CHIP** — start checkout, cancel on the payform. Expect `failed_payment`/`failed`.
+4. **Cancel on CHIP** — start checkout, cancel on the payform. Expect `cancelled` (`payment_failed`) / `failed`.
 5. **Abandon, resume live** — start checkout, close the tab, return to the register page within 10 min. Expect the **Continue Payment** card with every player and the same link, and a different cart blocked (`409`).
-6. **Abandon, resume after expiry** — wait out the 10-min hold, reload. Expect the form back (rows swept to `cancelled_payment`), and a fresh checkout issues a new link/timer.
+6. **Abandon, resume after expiry** — wait out the 10-min hold, reload. Expect the form back (rows swept to `cancelled`, `payment_expired`), and a fresh checkout issues a new link/timer.
 7. **Webhook-before / after return** — to exercise the race, pay and immediately return: the success page must reconcile to `confirmed` even if the webhook is slow (or arrives first). Both orders must end `confirmed`/`paid` exactly once.
 
 ### Scenario coverage matrix
@@ -206,16 +206,16 @@ Drive a real checkout and inspect the rows (`registrations.status`, `payments.st
 | Resume live, same cart | A (checkout) | unchanged `pending_payment` / `pending`, same link |
 | Resume live, different cart or tier | A (checkout), C-5 | `409`, unchanged |
 | Resume live, no stored link | A (checkout) | fresh attempt issued |
-| Resume lapsed / `failed_payment` / `cancelled_payment` | A (checkout), B-C4, C-6 | new `pending` attempt (re-priced) |
+| Resume lapsed / `cancelled` | A (checkout), B-C4, C-6 | new `pending` attempt (re-priced) |
 | Prior CHIP purchase cancelled on resume | A (checkout) | prior link unpayable; best-effort |
-| Retry that drops a player | B-C7 | dropped player `cancelled_payment` (`checkout_superseded`) |
+| Retry that drops a player | B-C7 | dropped player `cancelled` (`checkout_superseded`) |
 | Decline → retry-success (same purchase) | B-S1, A (resolve), C-3 | `confirmed` / `paid` |
 | Superseded attempt later paid | B-S2, B-C4 | `confirmed` / `paid` (points at paid line) |
-| Cancel on CHIP | A (webhook), C-4 | `failed_payment` / `failed` |
+| Cancel on CHIP | A (webhook), C-4 | `cancelled` (`payment_failed`) / `failed` |
 | Network: CHIP-create fails | A (checkout → 503) | unchanged `pending` (no link); recover via resume |
 | Network: webhook DB error | A (webhook → 500) | unchanged; CHIP retries |
 | Network: reconcile throws | A (resolve → pending) | unchanged `pending_payment` |
-| Expiry (no CHIP event) | B-S4, B-C6, A (resolve) | `cancelled_payment` / `pending` |
+| Expiry (no CHIP event) | B-S4, B-C6, A (resolve) | `cancelled` (`payment_expired`) / `pending` |
 | Late paid rescues expired | B-S5, B-C6 | `confirmed` / `paid` |
 | Idempotency: duplicate paid | B-S3a, B-C2, A (webhook) | `confirmed` / `paid` (single effect) |
 | Idempotency: paid then late failed | B-S3c | `confirmed` / `paid` |

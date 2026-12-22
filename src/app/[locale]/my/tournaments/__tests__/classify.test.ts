@@ -33,7 +33,8 @@ function registration(
     fee_tier: "standard",
     entry_fee_cents: 5000,
     status,
-    registered_at: "2026-02-22T12:00:00Z",
+    cancellation_reason: status === "cancelled" ? "payment_expired" : null,
+    created_at: "2026-02-22T12:00:00Z",
     confirmed_at: "2026-02-22T12:01:30Z",
     paid_with: [],
     refund: null,
@@ -132,7 +133,7 @@ describe("classifyRegistration", () => {
       expect(classifyRegistration(reg, klNoon("2026-04-01"))).toBe("cancelled");
     });
 
-    it.each(["cancelled_payment", "failed_payment", "withdrawn"] as const)(
+    it.each(["cancelled", "withdrawn"] as const)(
       "puts %s under Cancelled, upcoming or past",
       (status) => {
         const reg = registration({}, status);

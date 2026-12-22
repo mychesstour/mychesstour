@@ -1116,8 +1116,9 @@ BEGIN
   ) RETURNING id INTO v_t;
 
   v_player := test.account('sweep-' || gen_random_uuid() || '@test.local', 'S', 'W');
-  INSERT INTO registrations (player_id, tournament_id, fee_tier, status, confirmed_at)
-    VALUES (test.pid(v_player), v_t, 'standard', 'confirmed', now())
+  INSERT INTO tournament_entry_fees (tournament_id, id, tier, amount_cents) VALUES (v_t, 1, 'standard', 10000) ON CONFLICT DO NOTHING;
+  INSERT INTO registrations (player_id, tournament_id, entry_fee_id, status, confirmed_at)
+    VALUES (test.pid(v_player), v_t, 1, 'confirmed', now())
     RETURNING id INTO v_reg;
   INSERT INTO payments (
     type, tournament_id, registration_id, user_id, organization_id,

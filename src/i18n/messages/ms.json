@@ -781,8 +781,8 @@
     "status": {
       "confirmed": "Disahkan",
       "pending_payment": "Menunggu Pembayaran",
-      "failed_payment": "Pembayaran Gagal",
-      "cancelled_payment": "Dibatalkan",
+      "payment_failed": "Pembayaran Gagal",
+      "cancelled": "Dibatalkan",
       "tournamentCancelled": "Kejohanan Dibatalkan",
       "withdrawn": "Menarik Diri"
     },

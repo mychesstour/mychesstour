@@ -66,12 +66,11 @@ async function fetchStartingRank(
   formatType: string,
 ): Promise<StartingRankPlayer[]> {
   const { data: registrations, error: regError } = await supabaseAdmin
-    .from("registrations")
+    .from("active_registrations")
     .select(
       "player_id, player:players!player_id(first_name, last_name, fide_id, nationality, mcf_id:national_rating_id, gender, fide:current_fide_rating(standard, rapid, blitz), fide_player:fide_players!fide_id(name, title), mcf:current_mcf_rating(rating))",
     )
-    .eq("tournament_id", tournamentId)
-    .eq("status", "confirmed");
+    .eq("tournament_id", tournamentId);
 
   if (regError || !registrations || registrations.length === 0) {
     return [];

@@ -83,7 +83,7 @@ function rosterRows(entries: RosterEntry[], timeZone: string): Row[] {
         e.national_rating,
         toTitleCase(e.fee_tier),
         STATUS_LABELS[e.status] ?? toTitleCase(e.status),
-        toLocalDateTimeInput(e.registered_at, timeZone).replace("T", " "),
+        toLocalDateTimeInput(e.created_at, timeZone).replace("T", " "),
       ],
     ),
   ];

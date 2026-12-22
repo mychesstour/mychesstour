@@ -72,7 +72,7 @@ Useful once connected:
 ```sql
 \dt                     -- list tables
 \d registrations        -- columns of one table
-SELECT id, status, registered_at FROM registrations ORDER BY registered_at DESC LIMIT 20;
+SELECT id, status, cancellation_reason, created_at FROM registrations ORDER BY created_at DESC LIMIT 20;
 ```
 
 `ERROR: cannot execute INSERT in a read-only transaction` or `permission denied for table ...` mean the access is working as intended.

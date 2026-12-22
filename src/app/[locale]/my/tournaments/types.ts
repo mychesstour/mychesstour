@@ -6,9 +6,8 @@ import type { RefundState } from "@/lib/refunds/state";
 
 export type RegistrationStatus =
   | "pending_payment"
-  | "failed_payment"
-  | "cancelled_payment"
   | "confirmed"
+  | "cancelled"
   | "withdrawn";
 
 export interface PlayerRegistration {
@@ -32,7 +31,8 @@ export interface PlayerRegistration {
   fee_tier: string;
   entry_fee_cents: number | null;
   status: RegistrationStatus;
-  registered_at: string;
+  cancellation_reason: string | null;
+  created_at: string;
   confirmed_at: string | null;
   paid_with: string[];
   reschedule?: {

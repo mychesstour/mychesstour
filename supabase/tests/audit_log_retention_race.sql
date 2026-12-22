@@ -107,7 +107,7 @@ BEGIN
 
     PERFORM dblink_exec('race_a', format(
       $q$UPDATE registrations
-         SET status = 'cancelled_payment', cancelled_at = now(),
+         SET status = 'cancelled', cancelled_at = now(),
              cancellation_reason = 'payment_expired'
          WHERE tournament_id = %1$L;
          UPDATE tournaments SET registration_closed_at = now() - interval '40 days'

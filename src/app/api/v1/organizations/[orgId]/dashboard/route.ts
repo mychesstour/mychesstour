@@ -191,15 +191,13 @@ async function handleGet(
       { data: recentRegs, error: recentRegsError },
     ] = await Promise.all([
       supabaseAdmin
-        .from("registrations")
+        .from("active_registrations")
         .select("*", { count: "exact", head: true })
-        .in("tournament_id", allIds)
-        .eq("status", "confirmed"),
+        .in("tournament_id", allIds),
       supabaseAdmin
-        .from("registrations")
+        .from("active_registrations")
         .select("tournament_id")
-        .in("tournament_id", recentIds)
-        .eq("status", "confirmed"),
+        .in("tournament_id", recentIds),
     ]);
 
     if (regCountError) {

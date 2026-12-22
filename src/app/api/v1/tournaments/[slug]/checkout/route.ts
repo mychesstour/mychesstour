@@ -39,11 +39,7 @@ import { restrictionsOf } from "@/lib/tournaments/restrictions";
 const PROFILE_COLUMNS =
   "id, user_id, first_name, last_name, ...player_details(date_of_birth), gender, oku_verified, fide_id, mcf_id:national_rating_id, nationality, fide:current_fide_rating(standard, rapid, blitz), fide_player:fide_players!fide_id(name, title), mcf:current_mcf_rating(rating)";
 
-const RESUMABLE = new Set([
-  "pending_payment",
-  "failed_payment",
-  "cancelled_payment",
-]);
+const RESUMABLE = new Set(["pending_payment", "cancelled"]);
 
 interface CartItem {
   participantId: string;
@@ -257,7 +253,9 @@ async function loadExisting(
 ): Promise<ExistingRegistration[]> {
   const { data } = await supabaseAdmin
     .from("registrations")
-    .select("id, player_id, status, fee_tier, current_payment_id")
+    .select(
+      "id, player_id, status, current_payment_id, ...tournament_entry_fees!registrations_tournament_id_entry_fee_id_fkey(fee_tier:tier)",
+    )
     .eq("tournament_id", tournamentId)
     .in("player_id", ids);
   return (data ?? []) as ExistingRegistration[];
