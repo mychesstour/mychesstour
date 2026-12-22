@@ -30,7 +30,8 @@
 --
 -- Ratings (#1005): this month's FIDE and MCF rows for the player's ids, as
 -- the monthly sync leaves them, with the FIDE name check passed. A FIDE id
--- gets its fide_players row (#1078) before a player claims it.
+-- gets its fide_players row (#1078), and an MCF id its national_players row
+-- (#1080), before a player claims it.
 -- =============================================================================
 
 -- Tag all audit log entries created during seeding
@@ -43,6 +44,15 @@ LANGUAGE sql AS $fn$
   SELECT p_fide_id, last_name || ', ' || first_name FROM player_profiles
    WHERE id = p_player AND p_fide_id IS NOT NULL
   ON CONFLICT (id) DO NOTHING;
+$fn$;
+
+CREATE FUNCTION pg_temp.seed_national_player(p_player uuid, p_mcf_id integer)
+RETURNS void
+LANGUAGE sql AS $fn$
+  INSERT INTO national_players (id, country, name)
+  SELECT p_mcf_id, 'MY', first_name || ' ' || last_name FROM player_profiles
+   WHERE id = p_player AND p_mcf_id IS NOT NULL
+  ON CONFLICT (id, country) DO NOTHING;
 $fn$;
 
 CREATE FUNCTION pg_temp.seed_ratings(p_player uuid, p_std integer, p_rpd integer, p_blz integer, p_nat integer)
@@ -543,6 +553,7 @@ BEGIN
       new_player_id := (v_dependent ->> 'dependent_id')::uuid;
 
       PERFORM pg_temp.seed_fide_player(new_player_id, CASE WHEN p_fide_std IS NOT NULL THEN 10000000 + i * 7 END);
+      PERFORM pg_temp.seed_national_player(new_player_id, 20000 + i);
       UPDATE public.player_profiles SET
         fide_id         = CASE WHEN p_fide_std IS NOT NULL THEN 10000000 + i * 7 END,
         mcf_id          = 20000 + i
@@ -605,6 +616,8 @@ BEGIN
     -- the chess details.
     PERFORM pg_temp.seed_fide_player((SELECT id FROM public.player_profiles WHERE user_id = new_user_id),
                                      CASE WHEN p_fide_std IS NOT NULL THEN 10000000 + i * 7 END);
+    PERFORM pg_temp.seed_national_player((SELECT id FROM public.player_profiles WHERE user_id = new_user_id),
+                                         CASE WHEN i % 2 = 0 THEN 20000 + i END);
     UPDATE public.player_profiles SET
       fide_id              = CASE WHEN p_fide_std IS NOT NULL THEN 10000000 + i * 7 END,
       mcf_id               = CASE WHEN i % 2 = 0 THEN 20000 + i END,

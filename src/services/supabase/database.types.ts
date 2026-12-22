@@ -293,6 +293,20 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
+                },"national_players": {
+                  Row: {
+                    "country": string,"created_at": string,"id": number,"name": string,"status": Database["public"]['Enums']["player_status"],"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "country": string,"created_at"?: string,"id": number,"name": string,"status"?: Database["public"]['Enums']["player_status"],"updated_at"?: string
+                  }
+                  Update: {
+                    "country"?: string,"created_at"?: string,"id"?: number,"name"?: string,"status"?: Database["public"]['Enums']["player_status"],"updated_at"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"organization_application_events": {
                   Row: {
                     "actor_id": string | null,"created_at": string,"event": Database["public"]['Enums']["org_application_event"],"id": number,"organization_id": string,"reason": string | null
