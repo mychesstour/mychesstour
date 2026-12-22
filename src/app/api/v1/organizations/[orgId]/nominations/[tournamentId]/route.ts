@@ -25,7 +25,7 @@ type Params = { params: Promise<{ orgId: string; tournamentId: string }> };
  * Both are refused once the tournament starts. Accepting moves the payout and
  * declining clears the nomination, so each changes the beneficiary, which the
  * edit policy locks from the start date (src/lib/tournaments/edit-policy.ts).
- * That is the same answer the paid-fields trigger already gives for both once
+ * That is the same answer the beneficiary trigger already gives for both once
  * a player has paid, and it means a nomination can't take effect after the
  * event.
  *
@@ -53,9 +53,11 @@ async function authorizeNominee(
   // which may not be the one in this URL.
   const { data: nominated, error: lookupError } = await supabaseAdmin
     .from("tournaments")
-    .select(`id, ${BENEFICIARY_LOCK_COLUMNS}`)
+    .select(
+      `id, ${BENEFICIARY_LOCK_COLUMNS}, details:tournament_details!inner(beneficiary_organization_id)`,
+    )
     .eq("id", tournamentId)
-    .eq("beneficiary_organization_id", orgId)
+    .eq("details.beneficiary_organization_id", orgId)
     .maybeSingle();
 
   if (lookupError) {

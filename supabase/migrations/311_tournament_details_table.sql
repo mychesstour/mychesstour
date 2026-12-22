@@ -1,7 +1,8 @@
 -- =============================================================================
 -- tournament_details (#1103)
--- The private part of a tournament, one row per tournament, written in the
--- same transaction as the tournaments row (trg_tournaments_has_details).
+-- The private part of a tournament, one row per tournament, created with the
+-- tournaments row by create_tournament_details (a PostgREST client can't put
+-- two inserts in one transaction); trg_tournaments_has_details checks it.
 -- Readable by the organizing organization's staff (tournament.read), the
 -- nominated beneficiary's staff (payout.beneficiary.respond, with the payout
 -- functions), and platform admins. Written server-side only:

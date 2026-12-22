@@ -79,6 +79,7 @@ const TOURNAMENT = {
   is_national_rated: false,
   max_participants: 64,
   commission_rate: 7.5,
+  commission_min_cents: 200,
   entry_fees: null,
   prizes: {
     categories: [
@@ -220,10 +221,10 @@ describe("EditTournamentPage edit stage", () => {
     expect((await render()).provider.savedCapacity).toBe(64);
   });
 
-  it("shows a published tournament's own rate, fixed when it was published", async () => {
+  it("shows a published tournament's own rate and minimum, fixed when it was published", async () => {
     expect((await render()).provider.commission).toEqual({
       rate: 7.5,
-      minCents: 0,
+      minCents: 200,
       fixed: true,
       next: null,
     });

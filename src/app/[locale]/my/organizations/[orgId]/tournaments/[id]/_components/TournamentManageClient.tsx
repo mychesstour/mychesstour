@@ -58,6 +58,7 @@ interface Tournament {
   format: Format | null;
   max_participants: number | null;
   commission_rate?: number | null;
+  commission_min_cents?: number | null;
   organization?: { id: string | null; name: string | null };
   /** The declared prizes. */
   prizes?: PrizesJson | null;
@@ -502,7 +503,14 @@ export default function TournamentManageClient({
         {typeof tournament.commission_rate === "number" && (
           <StatCard
             label={t("stats.commission")}
-            value={formatRate(tournament.commission_rate)}
+            value={
+              tournament.commission_min_cents
+                ? tWizard("commission.withMinimum", {
+                    rate: formatRate(tournament.commission_rate),
+                    min: formatRinggit(tournament.commission_min_cents, locale),
+                  })
+                : formatRate(tournament.commission_rate)
+            }
             note={t("stats.fixedWhenPublished")}
           />
         )}

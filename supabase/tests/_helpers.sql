@@ -205,7 +205,9 @@ BEGIN
     END IF;
     PERFORM assert_participant_not_self_managed_minor(p_player_id);
     PERFORM assert_payer_acts_for(v_payer, p_player_id);
-    SELECT * INTO v_amt FROM compute_registration_amounts(p_amount_cents, v_t.commission_rate);
+    SELECT * INTO v_amt FROM compute_registration_amounts(
+      p_amount_cents,
+      (SELECT commission_rate FROM tournament_details WHERE tournament_id = p_tournament_id));
 
     INSERT INTO checkout_attempts (tournament_id, payer_user_id, total_gross_cents, due_at)
     VALUES (p_tournament_id, v_payer, v_amt.gross_amount_cents, now() + checkout_hold_interval())

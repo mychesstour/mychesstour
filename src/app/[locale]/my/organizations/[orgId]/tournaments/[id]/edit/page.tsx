@@ -71,6 +71,7 @@ interface TournamentForEdit {
   is_national_rated: boolean;
   max_participants: number | null;
   commission_rate: number | null;
+  commission_min_cents: number | null;
   entry_fees: StoredEntryFees | null;
   prizes: PrizesJson | null;
   restrictions: PersistedRestriction[] | null;
@@ -263,7 +264,10 @@ export default async function EditTournamentPage({
   const initialData = buildInitialData(tournament);
   const commission =
     typeof tournament.commission_rate === "number"
-      ? fixedTerms(tournament.commission_rate, 0)
+      ? fixedTerms(
+          tournament.commission_rate,
+          tournament.commission_min_cents ?? 0,
+        )
       : await loadCommissionTerms(await loadOrganizationPlan(orgId));
 
   return (

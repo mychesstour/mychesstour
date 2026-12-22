@@ -190,7 +190,8 @@ BEGIN
     VALUES (v_org, 'SC BARE DRAFT', '{"standard": {"amount_cents": 0}}')
     RETURNING id INTO v_draft;
   IF (SELECT start_date IS NOT NULL OR registration_deadline IS NOT NULL OR venue_name IS NOT NULL
-             OR max_participants IS NOT NULL OR commission_rate IS NOT NULL
+             OR max_participants IS NOT NULL
+             OR (SELECT commission_rate FROM tournament_details WHERE tournament_id = v_draft) IS NOT NULL
         FROM tournaments WHERE id = v_draft) THEN
     RAISE EXCEPTION 'C6 FAIL: a bare draft was given stand-in values';
   END IF;
@@ -282,8 +283,7 @@ BEGIN
   PERFORM pg_temp.expect_check('C7 links object', 'chk_organization_links_array',
     format('UPDATE organizations SET links = ''{}'' WHERE id = %L', v_org2));
 
-  PERFORM pg_temp.expect_check('C7 publisher on a draft', 'chk_tournament_published_by',
-    format('UPDATE tournaments SET published_by = %L WHERE id = %L', v_user, v_draft));
+  -- A publisher on a draft: tournament_details.sql D7.
   PERFORM pg_temp.expect_check('C7 age without a cutoff date', 'chk_tournaments_age_cutoff_set',
     format('UPDATE tournaments SET max_age = 12 WHERE id = %L', v_draft));
   PERFORM pg_temp.expect_check('C7 entry fees array', 'chk_tournament_entry_fees_object',

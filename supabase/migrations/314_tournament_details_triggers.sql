@@ -9,6 +9,10 @@ CREATE TRIGGER audit_trail
   AFTER INSERT OR UPDATE OR DELETE ON tournament_details
   FOR EACH ROW EXECUTE FUNCTION audit_trigger_func('tournament_id');
 
+CREATE TRIGGER create_details
+  AFTER INSERT ON tournaments
+  FOR EACH ROW EXECUTE FUNCTION create_tournament_details();
+
 CREATE TRIGGER fix_commission_rate
   AFTER INSERT OR UPDATE OF status ON tournaments
   FOR EACH ROW EXECUTE FUNCTION fix_tournament_commission_rate();

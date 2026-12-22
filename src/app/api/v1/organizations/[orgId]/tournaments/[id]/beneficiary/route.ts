@@ -90,7 +90,7 @@ async function handlePut(
     );
   }
 
-  // Locked once the tournament starts. The RPC and the paid-fields trigger
+  // Locked once the tournament starts. The RPC and the beneficiary trigger
   // cover cancellation and payment, but not the dates.
   const locked = beneficiaryLockResponse(tournament);
   if (locked) return locked;

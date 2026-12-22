@@ -11,7 +11,12 @@
 -- beneficiary_organization_id / beneficiary_accepted_at; the nomination
 -- functions run through the service role, which has none.
 -- For every session it also refuses a beneficiary that is the organizing
--- organization itself (the doc's "not a CHECK" rule: it reads tournaments).
+-- organization itself (the doc's "not a CHECK" rule: it reads tournaments),
+-- and any change to the beneficiary pair once a player has paid (a line of a
+-- 'paid' checkout attempt), so a nomination still pending then lapses. The
+-- message matches guard_tournament_paid_fields', which the routes map to a
+-- 409. payments and checkout_attempts come later (#1111, #1112), resolved
+-- when this runs.
 CREATE FUNCTION guard_tournament_beneficiary_columns()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -26,6 +31,22 @@ BEGIN
   ) THEN
     RAISE EXCEPTION 'NOMINATION_SELF: an organization cannot be its own tournament''s beneficiary'
       USING ERRCODE = '23514';
+  END IF;
+
+  IF TG_OP = 'UPDATE'
+     AND (NEW.beneficiary_organization_id, NEW.beneficiary_accepted_at)
+         IS DISTINCT FROM (OLD.beneficiary_organization_id, OLD.beneficiary_accepted_at)
+     AND EXISTS (
+       SELECT 1
+       FROM payments p
+       JOIN checkout_attempts c ON c.id = p.checkout_attempt_id
+       WHERE p.tournament_id = NEW.tournament_id
+         AND c.status = 'paid'
+     ) THEN
+    RAISE EXCEPTION
+      'tournament % has paid registrations; these fields are locked: beneficiary_organization_id, beneficiary_accepted_at',
+      NEW.tournament_id
+      USING ERRCODE = 'P0001';
   END IF;
 
   IF (SELECT auth.uid()) IS NULL THEN
@@ -262,8 +283,30 @@ $$;
 
 REVOKE EXECUTE ON FUNCTION fix_tournament_commission_rate() FROM PUBLIC, anon, authenticated;
 
+-- Creates a new tournament's tournament_details row in the same statement, so
+-- creating a draft is one insert into tournaments. Fires before
+-- fix_commission_rate (AFTER triggers run in name order), whose upsert then
+-- fills in the terms of a tournament inserted already published. SECURITY
+-- DEFINER: clients can't write tournament_details.
+CREATE FUNCTION create_tournament_details()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+BEGIN
+  INSERT INTO tournament_details (tournament_id)
+  VALUES (NEW.id)
+  ON CONFLICT (tournament_id) DO NOTHING;
+  RETURN NULL;
+END;
+$$;
+
+REVOKE EXECUTE ON FUNCTION create_tournament_details() FROM PUBLIC, anon, authenticated;
+
 -- Every tournament has a tournament_details row (trg_tournaments_has_details,
--- deferred to commit so the two inserts can come in either order).
+-- deferred to commit). create_tournament_details makes it; this catches a
+-- tournament whose row is missing anyway.
 CREATE FUNCTION check_tournament_has_details()
 RETURNS trigger
 LANGUAGE plpgsql
