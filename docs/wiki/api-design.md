@@ -181,7 +181,8 @@ Admin **pages** with no route of their own read through the server (e.g. `/admin
 | POST | `/webhooks/github` | HMAC-SHA256 `X-Hub-Signature-256` (`GITHUB_WEBHOOK_SECRET`) | GitHub release events: invalidate the cached changelog (#640). |
 | POST | `/cron/refunds` | `CRON_SECRET` | Fire queued cancellation refunds. Every 5 minutes (`.github/workflows/cancellation-refunds.yml`). |
 | POST | `/cron/payouts` | `CRON_SECRET` | Bank registrations, payout and prize sweeps. Daily at 01:00 UTC (`organizer-payouts.yml`). |
-| POST | `/cron/fide-ratings` | `CRON_SECRET` | Store every player's FIDE record in `fide_players` and the month's ratings in `fide_ratings`, and re-check the name. Monthly (`fide-ratings.yml`). |
+| POST | `/cron/fide-ratings` | `CRON_SECRET` | Store every player's FIDE record in `fide_players` and the month's ratings in `fide_ratings`. Monthly (`fide-ratings.yml`). |
+| POST | `/cron/guardianships` | `CRON_SECRET` | End the minor guardianships whose dependent has aged out and send the age-out notices (`guardianship_age_out_notices`). A player counts as 18 from 00:00 UTC on their 18th birthday (`current_date`). Daily at 03:00 UTC (`guardianship-age-outs.yml`). |
 | POST | `/cron/audit-logs` | `CRON_SECRET` | Prune audit rows past retention; a dry run unless `AUDIT_LOG_PRUNE=delete`. Daily at 02:30 UTC (`audit-log-retention.yml`). |
 | POST | `/cron/organization-documents` | `CRON_SECRET` | Remove business verification documents (files, then rows) a year after the organiser partnership ended. Daily at 03:30 UTC (`organization-document-retention.yml`, [organization-offboarding.md](./organization-offboarding.md)). |
 

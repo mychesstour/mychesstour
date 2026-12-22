@@ -41,7 +41,7 @@ END $$;
 
 CREATE FUNCTION pg_temp.dob_turning_18_in(p_days integer) RETURNS date
 LANGUAGE sql AS $$
-  SELECT (((now() AT TIME ZONE 'Asia/Kuala_Lumpur')::date + p_days) - interval '18 years')::date;
+  SELECT ((current_date + p_days) - interval '18 years')::date;
 $$;
 
 CREATE FUNCTION pg_temp.dependent(p_name text, p_dob date) RETURNS uuid
@@ -94,7 +94,7 @@ DECLARE
   v_err       text;
   v_count     integer;
   v_row       record;
-  v_today     date := (now() AT TIME ZONE 'Asia/Kuala_Lumpur')::date;
+  v_today     date := current_date;
 BEGIN
   -- ---- fixtures -----------------------------------------------------------
   v_guardian := test.account('mt18-guardian@test.local', 'Gwen', 'Guardian', gen_random_uuid());
