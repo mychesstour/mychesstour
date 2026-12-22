@@ -952,6 +952,38 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"profile_claim_requests": {
+                  Row: {
+                    "created_at": string,"id": string,"player_id": string,"review_note": string | null,"reviewed_at": string | null,"reviewed_by": string | null,"status": Database["public"]['Enums']["approval_status"],"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"id"?: string,"player_id": string,"review_note"?: string | null,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"status"?: Database["public"]['Enums']["approval_status"],"user_id": string
+                  }
+                  Update: {
+                    "created_at"?: string,"id"?: string,"player_id"?: string,"review_note"?: string | null,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"status"?: Database["public"]['Enums']["approval_status"],"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "profile_claim_requests_player_id_fkey"
+      columns: ["player_id"]
+isOneToOne: false
+      referencedRelation: "players"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "profile_claim_requests_reviewed_by_fkey"
+      columns: ["reviewed_by"]
+isOneToOne: false
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "profile_claim_requests_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"refunds": {
                   Row: {
                     "chip_refund_id": string | null,"failed_at": string | null,"id": string,"last_fired_at": string | null,"payment_id": string | null,"processed_at": string | null,"reason": Database["public"]['Enums']["refund_reason"],"refund_amount_cents": number,"registration_id": string,"requested_at": string,"requested_by": string | null
