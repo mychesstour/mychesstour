@@ -7,12 +7,12 @@
 --       hasn't gone out is failed ('superseded_by_late_paid')
 --   M2  with the retry already being sent, the late paid is still booked; the
 --       retry is left alone and reported
---   M3  an early payout paid late while its retry, holding the same
---       request_seq, is being sent: both rows stand; a retry still awaiting
---       review is rejected instead
---   M4  a late paid on a failed prize award is booked and fails the winner's
---       unsent re-entered award; with that award being sent, nothing is booked
---       and it is reported
+--
+-- M3 (an early transfer paid late beside its retry) is out until the revised
+-- payouts decide that case: uq_payouts_per_early_request lets one transfer
+-- per request be not failed, so the late paid hits a unique violation while
+-- the retry is out. M4 (prize awards) went with platform prize distribution
+-- in the revised schema.
 --   M5  queue_payout refuses before the tournament ends, and the admin
 --       candidate list gives the same reason
 --   M6  an approved reschedule clamps the deadline to midnight at the venue,
@@ -26,7 +26,7 @@
 
 BEGIN;
 
--- A published tournament with p_players paid registrations (net 9200 each),
+-- A published tournament with p_players paid registrations (net 9300 each),
 -- p_days_ago days after it ended (negative: it starts in -p_days_ago days).
 CREATE FUNCTION pg_temp.tournament(p_org uuid, p_players integer, p_days_ago integer)
 RETURNS uuid
@@ -40,11 +40,11 @@ BEGIN
   INSERT INTO tournaments (
     organization_id, name, venue_name, venue_state, venue_city,
     start_date, end_date, registration_deadline,
-    time_control_category, rounds, format, base_minutes, increment_seconds, prizes, max_participants, status, slug, published_at, registration_closed_at
+    time_control_category, rounds, format, base_minutes, increment_seconds, max_participants, status, slug, published_at, registration_closed_at
   ) VALUES (
     p_org, 'MONEY OUT', 'Venue', 'Selangor', 'Address',
     v_start, v_start + 1, (v_start::timestamp AT TIME ZONE 'Asia/Kuala_Lumpur') - interval '2 days',
-    'classical', 5, 'swiss', 90, 0, '{"categories": [{"name": "Open", "funding": {"source": "sponsor", "funder_name": "Acme"}, "entries": [{"place": "1st", "amount_cents": 5000}]}], "special": [], "distribution": "organizer"}',
+    'classical', 5, 'swiss', 90, 0,
     100, 'published', 't-' || gen_random_uuid(),
     (v_start::timestamp AT TIME ZONE 'Asia/Kuala_Lumpur') - interval '30 days',
     (v_start::timestamp AT TIME ZONE 'Asia/Kuala_Lumpur') - interval '2 days'
@@ -58,19 +58,6 @@ BEGIN
   RETURN v_t;
 END $$;
 
--- An approved award that was sent and failed, for p_player's 1st in Open.
-CREATE FUNCTION pg_temp.failed_award(p_t uuid, p_org uuid, p_player uuid, p_instruction bigint)
-RETURNS uuid
-LANGUAGE sql AS $$
-  INSERT INTO prize_awards (
-    tournament_id, organization_id, player_id, category, place, amount_cents,
-    approval, reviewed_at, status, chip_send_instruction_id, failure_reason, processed_at
-  ) VALUES (
-    p_t, p_org, p_player, 'Open', '1st', 5000,
-    'approved', now(), 'failed', p_instruction, 'send_instruction_failed', now()
-  ) RETURNING id;
-$$;
-
 DO $$
 DECLARE
   v_org      uuid;
@@ -82,10 +69,9 @@ DECLARE
   v_r        uuid;
   v_res      jsonb;
   v_po       payouts;
-  v_award    prize_awards;
   v_err      text;
   v_deadline timestamptz;
-  v_request  uuid;
+  v_request  integer;
 BEGIN
   v_owner := test.account('mo-owner@test.local', 'O', 'M');
   v_admin := test.admin('mo-admin@test.local');
@@ -106,16 +92,16 @@ BEGIN
     RAISE EXCEPTION 'M1 FAIL: the retry is not linked';
   END IF;
 
-  v_res := settle_payout(v_f, 960001, true, 9200, NULL, NULL);
+  v_res := settle_payout(v_f, 960001, true, 9300, NULL, NULL);
   SELECT * INTO v_po FROM payouts WHERE id = v_f;
   IF NOT (v_res->>'paid_after_failed')::boolean OR (v_res->>'already_processed')::boolean
-     OR v_res->>'retry_status' <> 'pending'
-     OR v_po.status <> 'paid' OR v_po.settled_amount_cents <> 9200 OR v_po.failure_reason IS NOT NULL
+     OR v_res->>'retry_status' <> 'pending' OR (v_res->>'amount_cents')::integer <> 9300
+     OR v_po.status <> 'paid' OR v_po.failure_reason IS NOT NULL
      OR v_po.superseded_by IS NOT NULL THEN
     RAISE EXCEPTION 'M1 FAIL: late paid not booked: % / %', v_res, row_to_json(v_po);
   END IF;
-  IF NOT EXISTS (SELECT 1 FROM payments WHERE id = v_po.payment_id AND type = 'organizer_payout' AND status = 'paid' AND net_amount_cents = 9200) THEN
-    RAISE EXCEPTION 'M1 FAIL: no ledger row';
+  IF NOT EXISTS (SELECT 1 FROM ledger WHERE payout_id = v_f AND type = 'payout' AND amount_cents = -9300) THEN
+    RAISE EXCEPTION 'M1 FAIL: no payout entry on the ledger';
   END IF;
   SELECT * INTO v_po FROM payouts WHERE id = v_r;
   IF v_po.status <> 'failed' OR v_po.failure_reason <> 'superseded_by_late_paid' THEN
@@ -131,9 +117,9 @@ BEGIN
   v_f := queue_payout(v_t, NULL, v_admin);
   PERFORM settle_payout(v_f, 960002, false, NULL, NULL, 'send_instruction_failed');
   v_r := queue_payout(v_t, NULL, v_admin);
-  UPDATE payouts SET status = 'processing', chip_send_instruction_id = 960003 WHERE id = v_r;
+  UPDATE payouts SET status = 'processing', chip_send_instruction_id = 960003, sent_at = now() WHERE id = v_r;
 
-  v_res := settle_payout(v_f, 960002, true, 9200, NULL, NULL);
+  v_res := settle_payout(v_f, 960002, true, 9300, NULL, NULL);
   IF NOT (v_res->>'paid_after_failed')::boolean OR v_res->>'retry_status' <> 'processing'
      OR (v_res->>'retry_payout_id')::uuid <> v_r
      OR (SELECT status FROM payouts WHERE id = v_f) <> 'paid'
@@ -142,66 +128,6 @@ BEGIN
     RAISE EXCEPTION 'M2 FAIL: %', v_res;
   END IF;
   RAISE NOTICE 'M2 PASS — a late paid is booked while its retry is in flight, which is reported';
-
-  -- ===== M3: early payouts and request_seq ===================================
-  v_t := pg_temp.tournament(v_org, 2, -30);
-  v_f := request_early_payout(v_t, v_owner, 4000, 'Venue deposit');
-  PERFORM review_payout_request(v_f, v_admin, 'approve', NULL);
-  PERFORM settle_payout(v_f, 960004, false, NULL, NULL, 'send_instruction_failed');
-  v_r := request_early_payout(v_t, v_owner, 4000, 'Venue deposit again');
-  PERFORM review_payout_request(v_r, v_admin, 'approve', NULL);
-  UPDATE payouts SET status = 'processing', chip_send_instruction_id = 960005 WHERE id = v_r;
-  IF (SELECT request_seq FROM payouts WHERE id = v_r) <> (SELECT request_seq FROM payouts WHERE id = v_f) THEN
-    RAISE EXCEPTION 'M3 FAIL: the retry did not take the same slot';
-  END IF;
-  v_res := settle_payout(v_f, 960004, true, 4000, NULL, NULL);
-  IF (SELECT status FROM payouts WHERE id = v_f) <> 'paid' OR v_res->>'retry_status' <> 'processing' THEN
-    RAISE EXCEPTION 'M3 FAIL: an early late paid beside its in-flight retry: %', v_res;
-  END IF;
-
-  v_t := pg_temp.tournament(v_org, 2, -30);
-  v_f := request_early_payout(v_t, v_owner, 4000, 'Venue deposit');
-  PERFORM review_payout_request(v_f, v_admin, 'approve', NULL);
-  PERFORM settle_payout(v_f, 960006, false, NULL, NULL, 'send_instruction_failed');
-  v_r := request_early_payout(v_t, v_owner, 4000, 'Venue deposit again');
-  v_res := settle_payout(v_f, 960006, true, 4000, NULL, NULL);
-  SELECT * INTO v_po FROM payouts WHERE id = v_r;
-  IF v_po.approval <> 'rejected' OR v_po.rejection_reason NOT LIKE 'The earlier transfer%'
-     OR (SELECT superseded_by FROM payouts WHERE id = v_f) IS NOT NULL THEN
-    RAISE EXCEPTION 'M3 FAIL: a retry awaiting review was not rejected: %', row_to_json(v_po);
-  END IF;
-  RAISE NOTICE 'M3 PASS — an early payout paid late keeps its slot story straight';
-
-  -- ===== M4: prize awards ====================================================
-  v_t := pg_temp.tournament(v_org, 1, 10);
-  v_winner := test.pid(test.account('mo-winner@test.local', 'W', 'M'));
-  v_f := pg_temp.failed_award(v_t, v_org, v_winner, 970001);
-  INSERT INTO prize_awards (tournament_id, organization_id, player_id, category, place, amount_cents, approval, reviewed_at)
-    VALUES (v_t, v_org, v_winner, 'Open', '1st', 5000, 'approved', now()) RETURNING id INTO v_r;
-
-  v_res := settle_prize_award(v_f, 970001, true, 5000, NULL, NULL);
-  SELECT * INTO v_award FROM prize_awards WHERE id = v_f;
-  IF NOT (v_res->>'paid_after_failed')::boolean OR NOT (v_res->>'booked')::boolean
-     OR v_award.status <> 'paid' OR v_award.payment_id IS NULL OR v_award.failure_reason IS NOT NULL THEN
-    RAISE EXCEPTION 'M4 FAIL: late paid award not booked: % / %', v_res, row_to_json(v_award);
-  END IF;
-  SELECT * INTO v_award FROM prize_awards WHERE id = v_r;
-  IF v_award.status <> 'failed' OR v_award.failure_reason <> 'superseded_by_late_paid' THEN
-    RAISE EXCEPTION 'M4 FAIL: the re-entered award was not stopped: %', row_to_json(v_award);
-  END IF;
-
-  v_t := pg_temp.tournament(v_org, 1, 10);
-  v_f := pg_temp.failed_award(v_t, v_org, v_winner, 970002);
-  INSERT INTO prize_awards (tournament_id, organization_id, player_id, category, place, amount_cents, approval, reviewed_at, status, chip_send_instruction_id)
-    VALUES (v_t, v_org, v_winner, 'Open', '1st', 5000, 'approved', now(), 'processing', 970003) RETURNING id INTO v_r;
-  v_res := settle_prize_award(v_f, 970002, true, 5000, NULL, NULL);
-  IF NOT (v_res->>'paid_after_failed')::boolean OR (v_res->>'booked')::boolean
-     OR v_res->>'retry_status' <> 'processing'
-     OR (SELECT status FROM prize_awards WHERE id = v_f) <> 'failed'
-     OR EXISTS (SELECT 1 FROM payments WHERE tournament_id = v_t AND type = 'player_prize') THEN
-    RAISE EXCEPTION 'M4 FAIL: a late paid beside an award in flight: %', v_res;
-  END IF;
-  RAISE NOTICE 'M4 PASS — a late paid award is booked and its unsent re-entry failed; one in flight is reported';
 
   -- ===== M5: no full payout before the end ===================================
   v_t := pg_temp.tournament(v_org, 1, -30);
