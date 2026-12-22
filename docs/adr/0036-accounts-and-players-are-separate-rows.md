@@ -13,6 +13,15 @@
   table about a person references `players(id)`, and the members list embeds
   `users!fk(email, ...players!user_id(first_name, last_name, avatar_path))`.
   The avatar moved from `users` to `players` (`players/<player id>/…`).
+- Update (2026-12-22): since #1090 `account_claims` is `account_handover`
+  and `link_claimed_account` is gone. `handle_new_user` always creates a new
+  player, so the accept route (`completeAccountHandover` in
+  `src/services/guardianship/account-claims.ts`) creates the verified login,
+  deletes the player row signup just made, sets `user_id` on the dependent's
+  row, marks the guardianship `claimed` and the handover `accepted`, and
+  records the Terms. Those are separate service-role calls, not one
+  transaction: a failed step undoes the earlier ones, newest first, and
+  deletes the login.
 
 ## Context
 

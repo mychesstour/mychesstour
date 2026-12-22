@@ -4,8 +4,8 @@ import { enforceRateLimit } from "@/services/rate-limit/limiter";
 import { withAuditContext } from "@/services/supabase/audit-context";
 import { internalErrorResponse } from "@/lib/http/internal-error";
 import { checkPasswordRequirements } from "@/services/auth/auth-validation";
-import { TERMS_VERSION } from "@/lib/reference/legal";
 import {
+  completeAccountHandover,
   emailTakenMessage,
   accountClaimErrorResponse,
   getAccountClaimByToken,
@@ -82,26 +82,19 @@ async function handlePost(
     return respond("EMAIL_TAKEN", emailTakenMessage(), 409);
   }
 
-  const { error: authError } = await supabaseAdmin.auth.admin.createUser({
-    email: claim.email,
+  const { error: handoverError } = await completeAccountHandover({
+    claim,
     password,
-    email_confirm: true,
-    user_metadata: {
-      claim_token_hash: claim.tokenHash,
-      terms_version: TERMS_VERSION,
-      first_name: claim.playerFirstName,
-      last_name: claim.playerLastName,
-      locale: apiLocale(),
-    },
+    locale: apiLocale(),
   });
-  if (authError) {
+  if (handoverError) {
     if (
-      authError.code === "email_exists" ||
-      authError.message?.toLowerCase().includes("already registered")
+      handoverError.code === "email_exists" ||
+      handoverError.message?.toLowerCase().includes("already registered")
     ) {
       return respond("EMAIL_TAKEN", emailTakenMessage(), 409);
     }
-    return accountClaimErrorResponse(authError, "accepting a handover");
+    return accountClaimErrorResponse(handoverError, "accepting a handover");
   }
 
   return NextResponse.json({ data: { email: claim.email } }, { status: 200 });

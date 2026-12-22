@@ -2,25 +2,39 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 import type { DependentView } from "@/services/guardianship/dependents";
 
-const { mockRpc, mockFrom, mockGetClaims, mockGetDependent, mockSendClaim } =
-  vi.hoisted(() => {
-    const builder: Record<string, unknown> = {};
-    for (const m of ["select", "eq"]) builder[m] = vi.fn(() => builder);
-    builder.maybeSingle = vi.fn().mockResolvedValue({
-      data: { first_name: "Gwen", last_name: "Guardian" },
-      error: null,
-    });
-    return {
-      mockRpc: vi.fn(),
-      mockFrom: vi.fn(() => builder),
-      mockGetClaims: vi.fn(),
-      mockGetDependent: vi.fn(),
-      mockSendClaim: vi.fn(),
-    };
+const {
+  mockStart,
+  mockCancel,
+  mockFrom,
+  mockGetClaims,
+  mockGetDependent,
+  mockSendClaim,
+} = vi.hoisted(() => {
+  const builder: Record<string, unknown> = {};
+  for (const m of ["select", "eq"]) builder[m] = vi.fn(() => builder);
+  builder.maybeSingle = vi.fn().mockResolvedValue({
+    data: { first_name: "Gwen", last_name: "Guardian" },
+    error: null,
   });
+  return {
+    mockStart: vi.fn(),
+    mockCancel: vi.fn(),
+    mockFrom: vi.fn(() => builder),
+    mockGetClaims: vi.fn(),
+    mockGetDependent: vi.fn(),
+    mockSendClaim: vi.fn(),
+  };
+});
 
 vi.mock("@/services/supabase/admin", () => ({
-  supabaseAdmin: { from: mockFrom, rpc: mockRpc },
+  supabaseAdmin: { from: mockFrom },
+}));
+vi.mock("@/services/guardianship/account-claims", async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import("@/services/guardianship/account-claims")
+  >()),
+  startAccountHandover: mockStart,
+  cancelAccountHandover: mockCancel,
 }));
 vi.mock("@/services/supabase/server", () => ({
   createClient: vi.fn().mockResolvedValue({
@@ -94,14 +108,11 @@ beforeEach(() => {
     error: null,
   });
   mockGetDependent.mockResolvedValue({ ok: true, data: view() });
-  mockRpc.mockResolvedValue({
-    data: {
-      claim_id: "claim-1",
-      email: "ada@example.com",
-      expires_at: "2026-11-27T12:00:00Z",
-    },
+  mockStart.mockResolvedValue({
+    data: { email: "ada@example.com", expires_at: "2026-11-27T12:00:00Z" },
     error: null,
   });
+  mockCancel.mockResolvedValue({ data: true, error: null });
   mockSendClaim.mockResolvedValue(undefined);
   vi.spyOn(console, "error").mockImplementation(() => {});
 });
@@ -118,13 +129,12 @@ describe("POST /api/v1/me/dependents/[id]/claim", () => {
         email_sent: true,
       },
     });
-    const args = mockRpc.mock.calls[0][1] as Record<string, string>;
-    expect(mockRpc.mock.calls[0][0]).toBe("create_account_claim");
+    const args = mockStart.mock.calls[0][0];
     expect(args).toMatchObject({
-      p_guardian_user_id: GUARDIAN,
-      p_dependent_player_id: ADULT_ID,
-      p_email: "ada@example.com",
+      guardianId: GUARDIAN,
+      email: "ada@example.com",
     });
+    expect(args.dependent.id).toBe(ADULT_ID);
     const sent = mockSendClaim.mock.calls[0];
     expect(sent[0]).toBe("ada@example.com");
     expect(sent[1]).toMatchObject({
@@ -133,7 +143,7 @@ describe("POST /api/v1/me/dependents/[id]/claim", () => {
     });
     const token = (sent[1].claimUrl as string).split("/claim/")[1];
     expect(token).toMatch(/^[A-Za-z0-9_-]{43}$/);
-    expect(args.p_token_hash).toBe(hashInvitationToken(token));
+    expect(args.tokenHash).toBe(hashInvitationToken(token));
   });
 
   it("still reports the claim when the email doesn't go out", async () => {
@@ -144,7 +154,7 @@ describe("POST /api/v1/me/dependents/[id]/claim", () => {
   });
 
   it("sends a taken address to support instead of merging", async () => {
-    mockRpc.mockResolvedValue({
+    mockStart.mockResolvedValue({
       data: null,
       error: { message: "EMAIL_TAKEN: an account already uses this email" },
     });
@@ -158,7 +168,7 @@ describe("POST /api/v1/me/dependents/[id]/claim", () => {
   });
 
   it("refuses a minor", async () => {
-    mockRpc.mockResolvedValue({
+    mockStart.mockResolvedValue({
       data: null,
       error: { message: "UNDER_18: a player must be 18 or over" },
     });
@@ -168,14 +178,14 @@ describe("POST /api/v1/me/dependents/[id]/claim", () => {
   it("refuses an invalid address before calling the database", async () => {
     const res = await start({ email: "not-an-email" });
     expect(res.status).toBe(400);
-    expect(mockRpc).not.toHaveBeenCalled();
+    expect(mockStart).not.toHaveBeenCalled();
   });
 
   it("404s for anyone who isn't the active guardian", async () => {
     mockGetDependent.mockResolvedValue({ ok: true, data: null });
     const res = await start({ email: "ada@example.com" });
     expect(res.status).toBe(404);
-    expect(mockRpc).not.toHaveBeenCalled();
+    expect(mockStart).not.toHaveBeenCalled();
     expect(mockSendClaim).not.toHaveBeenCalled();
   });
 
@@ -183,26 +193,22 @@ describe("POST /api/v1/me/dependents/[id]/claim", () => {
     vi.mocked(hitWindow).mockResolvedValueOnce(60);
     const res = await start({ email: "ada@example.com" });
     expect(res.status).toBe(429);
-    expect(mockRpc).not.toHaveBeenCalled();
+    expect(mockStart).not.toHaveBeenCalled();
   });
 });
 
 describe("DELETE /api/v1/me/dependents/[id]/claim", () => {
   it("cancels the pending handover", async () => {
-    mockRpc.mockResolvedValue({ data: true, error: null });
     const res = await cancel();
 
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ data: { cancelled: true } });
-    expect(mockRpc).toHaveBeenCalledWith("cancel_account_claim", {
-      p_guardian_user_id: GUARDIAN,
-      p_dependent_player_id: ADULT_ID,
-    });
+    expect(mockCancel).toHaveBeenCalledWith(ADULT_ID);
   });
 
   it("404s for anyone who isn't the active guardian", async () => {
     mockGetDependent.mockResolvedValue({ ok: true, data: null });
     expect((await cancel()).status).toBe(404);
-    expect(mockRpc).not.toHaveBeenCalled();
+    expect(mockCancel).not.toHaveBeenCalled();
   });
 });

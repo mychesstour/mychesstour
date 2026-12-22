@@ -2,34 +2,33 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 import type { AccountClaimView } from "@/services/guardianship/account-claims";
 
-const { mockRpc, mockCreateUser, mockGetClaim } = vi.hoisted(() => ({
+const { mockRpc, mockComplete, mockGetClaim } = vi.hoisted(() => ({
   mockRpc: vi.fn(),
-  mockCreateUser: vi.fn(),
+  mockComplete: vi.fn(),
   mockGetClaim: vi.fn(),
 }));
 
 vi.mock("@/services/supabase/admin", () => ({
-  supabaseAdmin: {
-    rpc: mockRpc,
-    auth: { admin: { createUser: mockCreateUser } },
-  },
+  supabaseAdmin: { rpc: mockRpc },
 }));
 vi.mock("@/services/guardianship/account-claims", async (importOriginal) => ({
   ...(await importOriginal<
     typeof import("@/services/guardianship/account-claims")
   >()),
   getAccountClaimByToken: mockGetClaim,
+  completeAccountHandover: mockComplete,
 }));
 
 import { POST } from "../route";
 import { hitWindow } from "@/services/rate-limit/window";
-import { TERMS_VERSION } from "@/lib/reference/legal";
 
 const TOKEN = "t".repeat(43);
 const GOOD_PASSWORD = "Password1!";
 
 function claim(overrides: Partial<AccountClaimView> = {}): AccountClaimView {
   return {
+    id: 7,
+    dependentPlayerId: "d-1",
     tokenHash: "h".repeat(64),
     state: "pending",
     email: "ada@example.com",
@@ -55,15 +54,12 @@ beforeEach(() => {
   vi.clearAllMocks();
   mockGetClaim.mockResolvedValue(claim());
   mockRpc.mockResolvedValue({ data: false, error: null });
-  mockCreateUser.mockResolvedValue({
-    data: { user: { id: "auth-1" } },
-    error: null,
-  });
+  mockComplete.mockResolvedValue({ data: { userId: "auth-1" }, error: null });
   vi.spyOn(console, "error").mockImplementation(() => {});
 });
 
 describe("POST /api/v1/account-claims/[token]/accept", () => {
-  it("creates the login on the claim's own address, carrying the claim for the link step", async () => {
+  it("hands the record over on the claim's own address", async () => {
     const res = await accept({ password: GOOD_PASSWORD, accept_terms: true });
 
     expect(res.status).toBe(200);
@@ -72,17 +68,10 @@ describe("POST /api/v1/account-claims/[token]/accept", () => {
     expect(mockRpc).toHaveBeenCalledWith("email_registered", {
       p_email: "ada@example.com",
     });
-    expect(mockCreateUser).toHaveBeenCalledWith({
-      email: "ada@example.com",
+    expect(mockComplete).toHaveBeenCalledWith({
+      claim: claim(),
       password: GOOD_PASSWORD,
-      email_confirm: true,
-      user_metadata: {
-        claim_token_hash: "h".repeat(64),
-        terms_version: TERMS_VERSION,
-        first_name: "Ada",
-        last_name: "Adult",
-        locale: "en",
-      },
+      locale: "en",
     });
   });
 
@@ -92,7 +81,7 @@ describe("POST /api/v1/account-claims/[token]/accept", () => {
       accept_terms: true,
       email: "attacker@example.com",
     });
-    expect(mockCreateUser.mock.calls[0][0].email).toBe("ada@example.com");
+    expect(mockComplete.mock.calls[0][0].claim.email).toBe("ada@example.com");
   });
 
   it.each([
@@ -104,7 +93,7 @@ describe("POST /api/v1/account-claims/[token]/accept", () => {
     const res = await accept({ password: GOOD_PASSWORD, accept_terms: true });
     expect(res.status).toBe(status);
     expect((await res.json()).error.code).toBe("CLAIM_CLOSED");
-    expect(mockCreateUser).not.toHaveBeenCalled();
+    expect(mockComplete).not.toHaveBeenCalled();
   });
 
   it("404s for an unknown link", async () => {
@@ -119,7 +108,7 @@ describe("POST /api/v1/account-claims/[token]/accept", () => {
     expect(
       (await accept({ password: "weak", accept_terms: true })).status,
     ).toBe(400);
-    expect(mockCreateUser).not.toHaveBeenCalled();
+    expect(mockComplete).not.toHaveBeenCalled();
   });
 
   it("refuses, and sends to support, when the address already has an account", async () => {
@@ -130,11 +119,11 @@ describe("POST /api/v1/account-claims/[token]/accept", () => {
     expect((await res.json()).error.message).toMatch(
       /contact support@mychesstour\.com/,
     );
-    expect(mockCreateUser).not.toHaveBeenCalled();
+    expect(mockComplete).not.toHaveBeenCalled();
   });
 
   it("maps Auth's own duplicate-address refusal the same way", async () => {
-    mockCreateUser.mockResolvedValue({
+    mockComplete.mockResolvedValue({
       data: null,
       error: { code: "email_exists", message: "already registered" },
     });
@@ -143,7 +132,7 @@ describe("POST /api/v1/account-claims/[token]/accept", () => {
   });
 
   it("reports a link step refusal as a closed link", async () => {
-    mockCreateUser.mockResolvedValue({
+    mockComplete.mockResolvedValue({
       data: null,
       error: {
         message: "CLAIM_INVALID: no longer valid",
@@ -153,8 +142,8 @@ describe("POST /api/v1/account-claims/[token]/accept", () => {
     expect(res.status).toBe(410);
   });
 
-  it("500s on an unexpected Auth error without leaking it", async () => {
-    mockCreateUser.mockResolvedValue({
+  it("500s on an unexpected error without leaking it", async () => {
+    mockComplete.mockResolvedValue({
       data: null,
       error: { message: "Database error saving new user" },
     });
