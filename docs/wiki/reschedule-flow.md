@@ -22,13 +22,14 @@ Only the dates move. The venue country and state stay locked, because the countr
    - moves `start_date` / `end_date` (the schedule, if there is one, moves with the start: a trigger from #524 shifts every item by the same number of days);
    - shifts the registration deadline, `registration_closed_at` and every entry fee's `early_bird_until` and `late_from` (`tournament_entry_fees`) by the same number of days (the deadline is clamped between `published_at` and the new start);
    - sets `choice_deadline`;
-   - inserts one `tournament_reschedule_choices` row (choice NULL) per **confirmed** registration with a paid registration payment.
+   - inserts one `tournament_reschedule_responses` row (choice NULL) per **confirmed** registration with a paid registration payment.
      The paid-fields guard lets those columns change only while `app.reschedule_tournament_id` names this tournament, which the function sets for that one UPDATE.
 4. **Notify.** After the response, every paid player (participant, guardian, payer) gets the "tournament rescheduled" email with both date ranges, the reason and the deadline. The listing and the tournament page are revalidated.
-5. **Choose.** `/my` shows the choice on the registration card. `POST /api/v1/me/registrations/[id]/reschedule-choice` → `choose_reschedule_option()`:
+5. **Choose.** `/my` shows the choice on the registration card. `POST /api/v1/me/registrations/[id]/reschedule-choice` → `choose_reschedule_option(registration_id, actor_id, choice)` (`433_tournament_reschedule_responses_functions.sql`, #1115). The actor is the player, or a guardian or helper with an active guardianship; the response records `responded_by` and `responded_at` (was `chosen_by` / `chosen_at` on `tournament_reschedule_choices`), and the result carries `responded_at` and `refund_id`.
    - `keep` records the answer.
-   - `refund` inserts a `refunds` row (`reason = 'tournament_rescheduled'`, full gross, like a cancellation refund) and sets the registration to **`withdrawn`**, which frees the seat.
+   - `refund` inserts a `refunds` row pinned to the registration's paid line (`reason = 'tournament_rescheduled'`, the line's full gross, like a cancellation refund), points the response's `refund_id` at it, and sets the registration to **`withdrawn`**, which frees the seat. A refund choice is final.
      Refused after the deadline, after a refund, once the tournament is cancelled, or when the registration is no longer confirmed.
+   - **A free entry has no refund option.** There is nothing to refund, so `refund` is refused (`RESCHEDULE_CHOICE_CLOSED: nothing_to_refund`, 409 "This entry was free…"), and `/my` doesn't show the choice for it: `GET /api/v1/me/registrations` marks the reschedule `refundable: false` when the current line charged nothing, and the card just notes the move. The place is kept, as with no answer.
 6. **Fire.** The refund sweep fires the refund. `list_unfired_cancellation_refunds` lists refunds on cancelled tournaments **or** with `reason = 'tournament_rescheduled'`. Settlement, outcome emails and the stuck-refund tools are the cancellation flow's ([refund-flow.md](./refund-flow.md)).
 
 ## Guards
@@ -44,8 +45,8 @@ Only the dates move. The venue country and state stay locked, because the countr
 
 ## Files
 
-- `supabase/migrations/001_tables.sql` (`tournament_reschedule_requests`, `tournament_reschedule_choices`, the `withdrawn` status), `006_payment_functions.sql` (`review_tournament_reschedule`, `choose_reschedule_option`)
-- `supabase/tests/tournament_reschedule.sql`
+- `supabase/migrations/001_tables.sql` (`tournament_reschedule_requests`, `tournament_reschedule_responses`, the `withdrawn` status), `006_payment_functions.sql` (`review_tournament_reschedule`, `choose_reschedule_option`)
+- `supabase/tests/tournament_reschedule.sql`, `supabase/tests/reschedule_responses.sql` (responses, choices, refusals, RLS)
 - `src/lib/tournaments/reschedule.ts` (date rules shared by the route and the form)
 - `src/app/api/v1/organizations/[orgId]/tournaments/[id]/reschedule/route.ts`, `src/app/api/v1/admin/tournament-reschedules/[id]/route.ts`, `src/app/api/v1/me/registrations/[id]/reschedule-choice/route.ts`
 - `src/services/reschedules/` (notifications, the manage-page summary, the `/my` lookup)

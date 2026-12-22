@@ -13,8 +13,12 @@ const { mockGetClaims } = vi.hoisted(() => {
   return { mockGetClaims };
 });
 
+const { mockReschedulesFor } = vi.hoisted(() => ({
+  mockReschedulesFor: vi.fn(),
+}));
+
 vi.mock("@/services/reschedules/registrations", () => ({
-  reschedulesFor: vi.fn().mockResolvedValue(new Map()),
+  reschedulesFor: mockReschedulesFor,
 }));
 
 vi.mock("@/services/supabase/server", () => ({
@@ -122,6 +126,7 @@ describe("GET /api/v1/me/registrations", () => {
     });
     mockRpc.mockResolvedValue({ data: [], error: null });
     mockListDependents.mockResolvedValue({ ok: true, data: [] });
+    mockReschedulesFor.mockResolvedValue(new Map());
     setQueryResult([]);
   });
 
@@ -345,6 +350,30 @@ describe("GET /api/v1/me/registrations", () => {
 
       expect(json.data[0].entry_fee_cents).toBe(4000);
     });
+
+    it.each([
+      [4000, true],
+      [0, false],
+    ])(
+      "marks a reschedule refundable when the line charged %i",
+      async (gross, refundable) => {
+        const reg = makeRegistration({
+          current_payment: { gross_amount_cents: gross },
+        });
+        setQueryResult([reg]);
+        mockReschedulesFor.mockResolvedValueOnce(
+          new Map([[reg.id, { open: true, choice: null }]]),
+        );
+
+        const json = await (await GET(makeRequest())).json();
+
+        expect(json.data[0].reschedule).toEqual({
+          open: true,
+          choice: null,
+          refundable,
+        });
+      },
+    );
 
     it("passes the cancellation reason through", async () => {
       setQueryResult([

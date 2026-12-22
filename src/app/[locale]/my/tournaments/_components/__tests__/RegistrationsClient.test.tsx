@@ -273,6 +273,7 @@ describe("RegistrationsClient reschedules", () => {
     new_end_date: "2099-03-15",
     choice_deadline: "2099-01-17T04:00:00Z",
     choice: null,
+    refundable: true,
   };
 
   it("asks for a choice while the window is open", () => {
@@ -291,6 +292,20 @@ describe("RegistrationsClient reschedules", () => {
       />,
     );
     expect(screen.queryByRole("button", { name: "Keep My Place" })).toBeNull();
+    expect(screen.getByText(/^Moved from 1 Feb 2099/)).toBeTruthy();
+  });
+
+  it("offers no choice on a free entry, just notes the move", () => {
+    render(
+      <RegistrationsClient
+        registrations={[
+          registration({
+            reschedule: { ...reschedule, open: true, refundable: false },
+          }),
+        ]}
+      />,
+    );
+    expect(screen.queryByRole("button", { name: "Take a Refund" })).toBeNull();
     expect(screen.getByText(/^Moved from 1 Feb 2099/)).toBeTruthy();
   });
 });

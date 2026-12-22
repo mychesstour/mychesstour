@@ -43,6 +43,7 @@ export interface PlayerRegistration {
     choice_deadline: string;
     choice: "keep" | "refund" | null;
     open: boolean;
+    refundable: boolean;
   } | null;
   /** The refund on this registration, if one has been issued. */
   refund: {

@@ -214,13 +214,13 @@ BEGIN
   v_res := settle_checkout_attempt(v_attempt, true, 4000);
   IF NOT (v_res->'reschedule_choice_opened') ? v_reg::text
      OR (v_res->>'reschedule_request_id')::uuid IS DISTINCT FROM v_req
-     OR NOT EXISTS (SELECT 1 FROM tournament_reschedule_choices WHERE request_id = v_req AND registration_id = v_reg) THEN
+     OR NOT EXISTS (SELECT 1 FROM tournament_reschedule_responses WHERE request_id = v_req AND registration_id = v_reg) THEN
     RAISE EXCEPTION 'H6 FAIL: a checkout started before the approval got no choice: %', v_res;
   END IF;
   v_res2 := settle_checkout_attempt(v_attempt2, true, 4000);
   IF jsonb_array_length(v_res2->'reschedule_choice_opened') <> 0
      OR v_res2->>'reschedule_request_id' IS NOT NULL
-     OR EXISTS (SELECT 1 FROM tournament_reschedule_choices WHERE registration_id = v_reg2) THEN
+     OR EXISTS (SELECT 1 FROM tournament_reschedule_responses WHERE registration_id = v_reg2) THEN
     RAISE EXCEPTION 'H6 FAIL: a checkout started with the approval must not get a choice: %', v_res2;
   END IF;
   RAISE NOTICE 'H6 PASS — a late paid from before the approval opens a choice; one from after does not';
