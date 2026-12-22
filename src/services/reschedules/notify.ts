@@ -105,7 +105,7 @@ export async function notifyRescheduleReviewers(
 }
 
 export async function notifyRescheduledPlayers(
-  requestId: string,
+  requestId: number,
   params: {
     tournamentName: string;
     dates: RescheduleDates;
@@ -119,7 +119,7 @@ export async function notifyRescheduledPlayers(
     .select(
       "registration:registrations!inner(player_id, payment:payments!current_payment_id(...checkout_attempts!checkout_attempt_id(payer:users!payer_user_id(email, locale, ...players!user_id(first_name)))))",
     )
-    .eq("request_id", Number(requestId));
+    .eq("request_id", requestId);
   if (registrationIds) query = query.in("registration_id", registrationIds);
   const { data, error } = await query;
 
@@ -165,7 +165,7 @@ export async function notifyRescheduledPlayers(
 }
 
 export async function notifyLateRescheduleChoices(
-  requestId: string,
+  requestId: number,
   registrationIds: string[],
 ): Promise<void> {
   const { data: request, error } = await supabaseAdmin
@@ -173,7 +173,7 @@ export async function notifyLateRescheduleChoices(
     .select(
       "reason, old_start_date, old_end_date, new_start_date, new_end_date, choice_deadline, tournament:tournaments!inner(name, timezone)",
     )
-    .eq("id", Number(requestId))
+    .eq("id", requestId)
     .maybeSingle();
   if (error || !request) {
     console.error(

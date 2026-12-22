@@ -60,7 +60,7 @@ vi.mock("@/services/reschedules/notify", () => ({
 import { PATCH } from "../route";
 
 const ADMIN_USER_ID = "aaaaaaaa-0000-0000-0000-000000000001";
-const REQUEST_ID = "17";
+const REQUEST_ID = 17;
 const ORG_ID = "bbbbbbbb-0000-0000-0000-000000000001";
 
 const REQUEST_ROW = {
@@ -86,7 +86,7 @@ const DATES = {
   timeZone: "Asia/Kuala_Lumpur",
 };
 
-function patch(body: unknown, id = REQUEST_ID) {
+function patch(body: unknown, id = String(REQUEST_ID)) {
   return PATCH(
     new NextRequest(
       `http://localhost/api/v1/admin/tournament-reschedules/${id}`,
@@ -128,6 +128,7 @@ beforeEach(() => {
 describe("PATCH /api/v1/admin/tournament-reschedules/[id]", () => {
   it("refuses a malformed id", async () => {
     expect((await patch({ action: "approve" }, "nope")).status).toBe(400);
+    expect((await patch({ action: "approve" }, "2147483648")).status).toBe(400);
   });
 
   it("requires a platform admin", async () => {
@@ -139,9 +140,9 @@ describe("PATCH /api/v1/admin/tournament-reschedules/[id]", () => {
   it("validates the body", async () => {
     expect((await patch("{")).status).toBe(400);
     expect((await patch({ action: "maybe" })).status).toBe(400);
-    expect(
-      (await patch({ action: "reject", rejection_reason: " " })).status,
-    ).toBe(400);
+    expect((await patch({ action: "reject", review_note: " " })).status).toBe(
+      400,
+    );
   });
 
   it("is a 404 for an unknown request", async () => {
@@ -161,7 +162,7 @@ describe("PATCH /api/v1/admin/tournament-reschedules/[id]", () => {
       p_request_id: REQUEST_ID,
       p_reviewer_id: appIdFor(ADMIN_USER_ID),
       p_action: "approve",
-      p_rejection_reason: null,
+      p_review_note: null,
     });
     expect(mockRevalidateTag).toHaveBeenCalledWith("tournaments", "max");
     expect(mockRevalidateTag).toHaveBeenCalledWith("tournament:kl-open", "max");
@@ -193,14 +194,14 @@ describe("PATCH /api/v1/admin/tournament-reschedules/[id]", () => {
     });
     const res = await patch({
       action: "reject",
-      rejection_reason: " Too far out ",
+      review_note: " Too far out ",
     });
     expect(res.status).toBe(200);
     expect(mockAdminRpc).toHaveBeenCalledWith(
       "review_tournament_reschedule",
       expect.objectContaining({
         p_action: "reject",
-        p_rejection_reason: "Too far out",
+        p_review_note: "Too far out",
       }),
     );
     expect(mockRevalidateTag).not.toHaveBeenCalled();

@@ -26,9 +26,8 @@ afterEach(() => {
 
 function row(overrides: Partial<ChargebackRow> = {}): ChargebackRow {
   return {
-    id: "cccccccc-0000-0000-0000-000000000001",
+    id: 1,
     status: "open",
-    kind: "registration",
     tournament_id: "t-1",
     tournament_name: "KL Open",
     organization_name: "KL Club",
@@ -52,7 +51,7 @@ describe("ChargebacksClient", () => {
         chargebacks={[
           row(),
           row({
-            id: "cccccccc-0000-0000-0000-000000000002",
+            id: 2,
             status: "reversed",
             payer_name: "Siti Rahman",
             player_names: ["Siti Rahman"],
@@ -80,7 +79,7 @@ describe("ChargebacksClient", () => {
         chargebacks={[
           row({ booked_cents: 0, organizer_loss_cents: 0, player_names: [] }),
           row({
-            id: "cccccccc-0000-0000-0000-000000000003",
+            id: 3,
             shortfall_cents: 9200,
           }),
         ]}
@@ -103,7 +102,7 @@ describe("ChargebacksClient", () => {
 
     await waitFor(() => expect(mockRefresh).toHaveBeenCalled());
     expect(mockFetch).toHaveBeenCalledWith(
-      "/api/v1/admin/chargebacks/cccccccc-0000-0000-0000-000000000001/close",
+      "/api/v1/admin/chargebacks/1/close",
       { method: "POST" },
     );
   });

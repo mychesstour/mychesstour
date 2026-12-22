@@ -173,7 +173,7 @@ describe("TournamentManageClient chargebacks", () => {
   it("lists each chargeback with its players, amount, state and date", () => {
     renderWithChargebacks([
       {
-        id: "cb-1",
+        id: 1,
         player_names: ["Ahmad Ali", "Siti Aminah"],
         amount_cents: 20000,
         status: "open",
@@ -181,7 +181,7 @@ describe("TournamentManageClient chargebacks", () => {
         shortfall_cents: 0,
       },
       {
-        id: "cb-2",
+        id: 2,
         player_names: ["Lim Wei"],
         amount_cents: 10000,
         status: "reversed",
@@ -203,7 +203,7 @@ describe("TournamentManageClient chargebacks", () => {
   it("says what the organizer owes back after a payout", () => {
     renderWithChargebacks([
       {
-        id: "cb-1",
+        id: 1,
         player_names: ["Ahmad Ali"],
         amount_cents: 10000,
         status: "lost",

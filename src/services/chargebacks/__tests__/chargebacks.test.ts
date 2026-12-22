@@ -40,9 +40,8 @@ import {
 
 const RECORDED = {
   recorded: true,
-  chargeback_id: "cb-1",
+  chargeback_id: 1,
   tournament_id: "t-1",
-  kind: "registration",
   booked_cents: 10000,
   organizer_loss_cents: 9200,
   registration_ids: ["reg-1"],
@@ -159,9 +158,8 @@ describe("recordChargebackReversal", () => {
     mockRpc.mockResolvedValue({
       data: {
         recorded: true,
-        chargeback_id: "cb-1",
+        chargeback_id: 1,
         tournament_id: "t-1",
-        kind: "registration",
         restored_cents: 10000,
       },
       error: null,

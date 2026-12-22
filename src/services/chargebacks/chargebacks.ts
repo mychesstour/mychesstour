@@ -6,14 +6,11 @@ import { afterResponse } from "@/lib/http/after-response";
 import { formatRinggit } from "@/services/payouts/format";
 import type { Database } from "@/services/supabase/database.types";
 
-type ChargebackKind = "registration";
-
 type RecordChargebackResult =
   | {
       recorded: true;
-      chargeback_id: string;
+      chargeback_id: number;
       tournament_id: string;
-      kind: ChargebackKind;
       booked_cents: number;
       organizer_loss_cents: number;
       registration_ids: string[];
@@ -22,22 +19,21 @@ type RecordChargebackResult =
   | {
       recorded: false;
       reason: "unknown_purchase" | "already_recorded";
-      chargeback_id?: string;
+      chargeback_id?: number;
       tournament_id?: string;
     };
 
 type ReverseChargebackResult =
   | {
       recorded: true;
-      chargeback_id: string;
+      chargeback_id: number;
       tournament_id: string;
-      kind: ChargebackKind;
       restored_cents: number;
     }
   | {
       recorded: false;
       reason: "unknown_chargeback" | "already_recorded";
-      chargeback_id?: string;
+      chargeback_id?: number;
       tournament_id?: string;
     };
 

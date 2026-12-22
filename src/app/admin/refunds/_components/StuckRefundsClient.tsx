@@ -123,7 +123,7 @@ function StuckRefundCard({
 
       <dl className="font-lato text-text-muted grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-xs">
         <dt>Requested</dt>
-        <dd>{formatInstant(refund.requested_at)}</dd>
+        <dd>{formatInstant(refund.created_at)}</dd>
         {refund.last_fired_at && (
           <>
             <dt>Last sent</dt>
@@ -166,7 +166,7 @@ export default function StuckRefundsClient({
   const [results, setResults] = useState<Record<string, RetriedRefund>>({});
 
   const owed = refunds.reduce((sum, r) => sum + r.amount_cents, 0);
-  const listed = new Set(refunds.map((r) => r.refund_id));
+  const listed = new Set(refunds.map((r) => String(r.refund_id)));
   const cleared = Object.entries(results).filter(([id]) => !listed.has(id));
 
   function recordResult(refund: StuckRefund, result: RefireResult) {

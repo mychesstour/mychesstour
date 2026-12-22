@@ -11,7 +11,7 @@ export interface SettleRefundResult {
 }
 
 export async function notifyRefundSettlement(
-  refundId: string,
+  refundId: number,
   result: SettleRefundResult | null | undefined,
 ): Promise<void> {
   const completed = result?.newly_settled === true;
@@ -34,7 +34,7 @@ export async function notifyRefundSettlement(
            )
          )`,
       )
-      .eq("id", Number(refundId))
+      .eq("id", refundId)
       .single();
     if (error || !data) {
       console.error(
