@@ -27,7 +27,7 @@ BEGIN
   FOR v_table, v_key IN VALUES
     ('organization_registered_names', 'organization_id'),
     ('organization_document_holds', 'organization_id'),
-    ('tournament_reschedule_choices', 'registration_id')
+    ('tournament_reschedule_responses', 'registration_id')
   LOOP
     SELECT encode(t.tgargs, 'escape') INTO v_args
       FROM pg_trigger t
@@ -68,7 +68,7 @@ BEGIN
     SELECT 1 FROM audit_log_retention()
      WHERE audited_table IN ('organization_registered_names',
                              'organization_document_holds',
-                             'tournament_reschedule_choices')
+                             'tournament_reschedule_responses')
   ) THEN
     RAISE EXCEPTION 'N3 FAIL: one of the tables has a retention period';
   END IF;

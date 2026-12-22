@@ -59,7 +59,7 @@ export default async function AdminReschedulesPage() {
        tournament:tournaments(id, name, timezone,
          organization:organizations!organization_id(id, name)),
        requester:users!requested_by(...players!user_id(first_name, last_name)),
-       choices:tournament_reschedule_choices(choice)`,
+       choices:tournament_reschedule_responses(choice)`,
     )
     .order("requested_at", { ascending: false });
 

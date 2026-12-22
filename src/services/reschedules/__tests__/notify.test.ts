@@ -182,7 +182,7 @@ describe("notifyRescheduledPlayers", () => {
   }
 
   it("emails each participant, their guardian and the payer once", async () => {
-    results.tournament_reschedule_choices = {
+    results.tournament_reschedule_responses = {
       data: [
         {
           registration: {
@@ -242,7 +242,7 @@ describe("notifyRescheduledPlayers", () => {
   });
 
   it("sends nothing when the choices can't be loaded", async () => {
-    results.tournament_reschedule_choices = {
+    results.tournament_reschedule_responses = {
       data: null,
       error: { message: "boom" },
     };
@@ -252,7 +252,7 @@ describe("notifyRescheduledPlayers", () => {
   });
 
   it("sends nothing when contacts can't be loaded", async () => {
-    results.tournament_reschedule_choices = {
+    results.tournament_reschedule_responses = {
       data: [{ registration: { player_id: "u1", payment: null } }],
       error: null,
     };

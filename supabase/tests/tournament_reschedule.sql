@@ -237,7 +237,7 @@ BEGIN
   IF (v_res->>'choice_deadline')::timestamptz <> now() + interval '7 days' THEN
     RAISE EXCEPTION 'R5 FAIL: choice deadline is %', v_res->>'choice_deadline';
   END IF;
-  IF (SELECT array_agg(registration_id ORDER BY registration_id) FROM tournament_reschedule_choices WHERE request_id = v_request)
+  IF (SELECT array_agg(registration_id ORDER BY registration_id) FROM tournament_reschedule_responses WHERE request_id = v_request)
      IS DISTINCT FROM (SELECT array_agg(id ORDER BY id) FROM registrations WHERE id IN (v_reg_a, v_reg_b)) THEN
     RAISE EXCEPTION 'R5 FAIL: choices should open for A and B only';
   END IF;
@@ -281,7 +281,7 @@ BEGIN
   END;
 
   v_res := choose_reschedule_option(v_reg_a, v_user_a, 'keep');
-  IF (SELECT choice FROM tournament_reschedule_choices WHERE registration_id = v_reg_a) <> 'keep'
+  IF (SELECT choice FROM tournament_reschedule_responses WHERE registration_id = v_reg_a) <> 'keep'
      OR (SELECT status FROM registrations WHERE id = v_reg_a) <> 'confirmed' THEN
     RAISE EXCEPTION 'R7 FAIL: keep was not recorded, or changed the registration';
   END IF;

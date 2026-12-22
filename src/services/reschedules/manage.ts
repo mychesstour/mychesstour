@@ -30,7 +30,7 @@ export async function loadManageReschedule(
   const { data, error } = await supabaseAdmin
     .from("tournament_reschedule_requests")
     .select(
-      "status, old_start_date, old_end_date, new_start_date, new_end_date, choice_deadline, choices:tournament_reschedule_choices(choice)",
+      "status, old_start_date, old_end_date, new_start_date, new_end_date, choice_deadline, choices:tournament_reschedule_responses(choice)",
     )
     .eq("tournament_id", tournamentId)
     .in("status", ["pending", "approved"])

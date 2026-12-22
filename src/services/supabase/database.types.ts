@@ -1232,44 +1232,6 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
-                },"tournament_reschedule_choices": {
-                  Row: {
-                    "choice": Database["public"]['Enums']["reschedule_choice"] | null,"chosen_at": string | null,"chosen_by": string | null,"refund_id": string | null,"registration_id": string,"request_id": string
-                  }
-                  ComputedFields: never
-                  Insert: {
-                    "choice"?: Database["public"]['Enums']["reschedule_choice"] | null,"chosen_at"?: string | null,"chosen_by"?: string | null,"refund_id"?: string | null,"registration_id": string,"request_id": string
-                  }
-                  Update: {
-                    "choice"?: Database["public"]['Enums']["reschedule_choice"] | null,"chosen_at"?: string | null,"chosen_by"?: string | null,"refund_id"?: string | null,"registration_id"?: string,"request_id"?: string
-                  }
-                  Relationships: [
-                    {
-      foreignKeyName: "tournament_reschedule_choices_chosen_by_fkey"
-      columns: ["chosen_by"]
-isOneToOne: false
-      referencedRelation: "users"
-      referencedColumns: ["id"]
-    },{
-      foreignKeyName: "tournament_reschedule_choices_refund_id_fkey"
-      columns: ["refund_id"]
-isOneToOne: false
-      referencedRelation: "refunds"
-      referencedColumns: ["id"]
-    },{
-      foreignKeyName: "tournament_reschedule_choices_registration_id_fkey"
-      columns: ["registration_id"]
-isOneToOne: false
-      referencedRelation: "registrations"
-      referencedColumns: ["id"]
-    },{
-      foreignKeyName: "tournament_reschedule_choices_request_id_fkey"
-      columns: ["request_id"]
-isOneToOne: false
-      referencedRelation: "tournament_reschedule_requests"
-      referencedColumns: ["id"]
-    }
-                  ]
                 },"tournament_reschedule_requests": {
                   Row: {
                     "choice_deadline": string | null,"id": number,"new_end_date": string,"new_start_date": string,"old_end_date": string,"old_start_date": string,"reason": string,"requested_at": string,"requested_by": string | null,"review_note": string | null,"reviewed_at": string | null,"reviewed_by": string | null,"status": Database["public"]['Enums']["approval_status"],"tournament_id": string
@@ -1299,6 +1261,44 @@ isOneToOne: false
       columns: ["tournament_id"]
 isOneToOne: false
       referencedRelation: "tournaments"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"tournament_reschedule_responses": {
+                  Row: {
+                    "choice": Database["public"]['Enums']["reschedule_choice"] | null,"refund_id": number | null,"registration_id": string,"request_id": number,"responded_at": string | null,"responded_by": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "choice"?: Database["public"]['Enums']["reschedule_choice"] | null,"refund_id"?: number | null,"registration_id": string,"request_id": number,"responded_at"?: string | null,"responded_by"?: string | null
+                  }
+                  Update: {
+                    "choice"?: Database["public"]['Enums']["reschedule_choice"] | null,"refund_id"?: number | null,"registration_id"?: string,"request_id"?: number,"responded_at"?: string | null,"responded_by"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "tournament_reschedule_responses_refund_id_fkey"
+      columns: ["refund_id"]
+isOneToOne: false
+      referencedRelation: "refunds"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "tournament_reschedule_responses_registration_id_fkey"
+      columns: ["registration_id"]
+isOneToOne: false
+      referencedRelation: "registrations"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "tournament_reschedule_responses_request_id_fkey"
+      columns: ["request_id"]
+isOneToOne: false
+      referencedRelation: "tournament_reschedule_requests"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "tournament_reschedule_responses_responded_by_fkey"
+      columns: ["responded_by"]
+isOneToOne: false
+      referencedRelation: "users"
       referencedColumns: ["id"]
     }
                   ]

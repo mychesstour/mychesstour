@@ -168,7 +168,7 @@ function RegistrationCard({ registration, dimmed }: RegistrationCardProps) {
             </>
           )}
         </p>
-        {reschedule && !reschedule.open && (
+        {reschedule && !(reschedule.open && reschedule.refundable) && (
           <RescheduleMovedLine
             reschedule={reschedule}
             timeZone={tournament.timezone}
@@ -186,7 +186,7 @@ function RegistrationCard({ registration, dimmed }: RegistrationCardProps) {
     </Link>
   );
 
-  if (!reschedule?.open) return card;
+  if (!reschedule?.open || !reschedule.refundable) return card;
 
   return (
     <div className="flex flex-col gap-2">
