@@ -36,7 +36,7 @@ import { hasDates, hasDeadline } from "@/lib/tournaments/scheduled";
 import { ratingColumnsOf } from "@/lib/fide/rating";
 
 const PROFILE_COLUMNS =
-  "id, user_id, first_name, last_name, date_of_birth, gender, oku_status, fide_id, mcf_id, nationality, fide_name_verified, fide:current_fide_rating(standard, rapid, blitz), mcf:current_mcf_rating(rating)";
+  "id, user_id, first_name, last_name, date_of_birth, gender, oku_status, fide_id, mcf_id:national_rating_id, nationality, fide:current_fide_rating(standard, rapid, blitz), fide_player:fide_players!fide_id(name, title), mcf:current_mcf_rating(rating)";
 
 const RESUMABLE = new Set([
   "pending_payment",
@@ -191,7 +191,7 @@ async function loadParticipants(
   | { ok: false; response: NextResponse }
 > {
   const profiles = await supabaseAdmin
-    .from("player_profiles")
+    .from("players")
     .select(PROFILE_COLUMNS)
     .in("id", [...new Set([selfPlayerId, ...ids])]);
   const lookupError = profiles.error;
@@ -208,8 +208,8 @@ async function loadParticipants(
   const profileById = new Map(
     (profiles.data ?? []).map(
       ({
-        fide_name_verified,
         fide,
+        fide_player,
         mcf,
         ...p
       }): [
@@ -222,7 +222,7 @@ async function loadParticipants(
         },
       ] => [
         p.id,
-        { ...p, ...ratingColumnsOf({ fide_name_verified, fide, mcf }) },
+        { ...p, ...ratingColumnsOf({ ...p, fide, fide_player, mcf }) },
       ],
     ),
   );

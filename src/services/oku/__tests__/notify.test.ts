@@ -62,7 +62,7 @@ function contacts(
 }
 
 function givenProfile(overrides: Record<string, unknown> = {}) {
-  tables.player_profiles = [
+  tables.players = [
     {
       data: {
         oku_status: "verified",
@@ -160,7 +160,7 @@ describe("notifyOkuReviewed", () => {
   });
 
   it("logs and returns when the profile can't be loaded", async () => {
-    tables.player_profiles = [{ data: null, error: { message: "boom" } }];
+    tables.players = [{ data: null, error: { message: "boom" } }];
     await expect(notifyOkuReviewed(USER)).resolves.toBeUndefined();
     expect(mockReview).not.toHaveBeenCalled();
   });

@@ -255,11 +255,11 @@ export default function ProfileClient({ profile }: Props) {
         }
 
         const ext = avatarFile.name.split(".").pop();
-        // current.id is the account id (users.id, the auth id), which is what
-        // the storage policy compares against via auth.uid(). The avatar
-        // belongs to the account, not the player row; the getUser() call above
-        // is kept only as the session-liveness check.
-        const path = `users/${current.id}/${Date.now()}.${ext}`;
+        // current.player_id is the player row the avatar belongs to
+        // (players.avatar_path); the storage policy lets the account write
+        // only into that player's folder. The getUser() call above is kept
+        // only as the session-liveness check.
+        const path = `players/${current.player_id}/${Date.now()}.${ext}`;
         // The path is unique per upload, so the bytes are safely immutable and
         // never need revalidating until the URL itself changes.
         const { error: uploadError } = await supabase.storage
@@ -310,7 +310,7 @@ export default function ProfileClient({ profile }: Props) {
       });
 
       // The avatar changed: update the shared store (instant navbar update in
-      // this tab) and broadcast to other tabs. The DB (users.avatar_path) is the
+      // this tab) and broadcast to other tabs. The DB (players.avatar_path) is the
       // source of truth, so there's no JWT to refresh.
       if (nextAvatarUrl !== undefined) {
         useAuthStore.getState().setAvatar(nextAvatarUrl);

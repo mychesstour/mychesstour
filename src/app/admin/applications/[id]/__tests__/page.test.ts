@@ -83,7 +83,7 @@ function makeApplicationDetail() {
       last_name: "Wei Hao",
       email: "weihao@gmail.com",
       created_at: "2026-01-15T00:00:00Z",
-      player_profiles: null,
+      players: null,
     },
   };
 }

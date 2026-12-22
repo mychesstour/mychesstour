@@ -1912,6 +1912,7 @@
     "claimLinkUsed": "This link can't be used any more. Ask whoever sent it for a new one.",
     "fideUnavailable": "We couldn't reach FIDE to check this FIDE ID. Please try again in a few minutes.",
     "fideNotFound": "FIDE ID {id} was not found on FIDE. Please check the number.",
+    "mcfNotFound": "MCF ID {id} isn't on MCF's rating list. Please check the number.",
     "fideNameMismatch": "FIDE ID {id} is registered to {name}, which doesn't match the name on this profile. Please check the number. If it is the right ID, contact {email}.",
     "okuConsentSelf": "Please consent to the processing of your health data before submitting your OKU card",
     "okuConsentPlayer": "Please record consent to the processing of this player's health data before submitting their OKU card",

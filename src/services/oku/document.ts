@@ -101,7 +101,7 @@ export async function submitOkuDocument(
   }
 
   const { error } = await supabaseAdmin
-    .from("player_profiles")
+    .from("players")
     .update({
       oku_status: "pending",
       oku_document_path: documentPath,
@@ -135,7 +135,7 @@ export async function removeOkuDocument({
   }
 
   const { error: profileError } = await supabaseAdmin
-    .from("player_profiles")
+    .from("players")
     .update({
       oku_status: "none",
       oku_document_path: null,

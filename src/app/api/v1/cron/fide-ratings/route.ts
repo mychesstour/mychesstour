@@ -51,8 +51,8 @@ async function handlePost(request: NextRequest): Promise<NextResponse> {
 
   for (let from = 0; ; from += PAGE_SIZE) {
     const { data, error } = await supabaseAdmin
-      .from("player_profiles")
-      .select("id, fide_id, first_name, last_name")
+      .from("players")
+      .select("id, fide_id")
       .not("fide_id", "is", null)
       .order("id", { ascending: true })
       .range(from, from + PAGE_SIZE - 1);
@@ -71,13 +71,7 @@ async function handlePost(request: NextRequest): Promise<NextResponse> {
       const chunk = rows.slice(i, i + CONCURRENCY);
       const results = await Promise.all(
         chunk.map((row) => {
-          return syncFidePlayer(
-            row.id,
-            row.fide_id,
-            row.first_name,
-            row.last_name,
-            syncedAt,
-          );
+          return syncFidePlayer(row.id, row.fide_id, syncedAt);
         }),
       );
       for (const result of results) {

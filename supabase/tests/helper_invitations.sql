@@ -60,7 +60,7 @@ BEGIN
   v_other := test.account('helper-other@test.local', 'Otto', 'Other', v_other_auth);
   v_minor := test.account('helper-minor@test.local', 'Mo', 'Minor', v_minor_auth);
   v_managed := test.dependent('Mia', 'Managed');
-  UPDATE player_profiles SET
+  UPDATE players SET
       date_of_birth = v_minor_dob
     WHERE id = test.pid(v_minor);
 
@@ -208,7 +208,7 @@ BEGIN
     RAISE EXCEPTION 'H3 FAIL: guardianship is %', row_to_json(v_row);
   END IF;
   IF NOT EXISTS (SELECT 1 FROM users WHERE id = v_player AND deleted_at IS NULL)
-     OR (SELECT user_id FROM player_profiles WHERE id = test.pid(v_player)) IS DISTINCT FROM v_player THEN
+     OR (SELECT user_id FROM players WHERE id = test.pid(v_player)) IS DISTINCT FROM v_player THEN
     RAISE EXCEPTION 'H3 FAIL: the player''s account changed';
   END IF;
   SELECT * INTO v_row FROM helper_invitations WHERE id = v_inv;
@@ -234,7 +234,7 @@ BEGIN
   PERFORM set_config('request.jwt.claims',
     json_build_object('sub', v_helper_auth, 'role', 'authenticated')::text, true);
   SET LOCAL ROLE authenticated;
-  SELECT count(*) INTO v_count FROM player_profiles WHERE user_id = v_player;
+  SELECT count(*) INTO v_count FROM players WHERE user_id = v_player;
   RESET ROLE;
   PERFORM set_config('request.jwt.claims', '{}', true);
   IF v_count <> 1 THEN
@@ -262,7 +262,7 @@ BEGIN
   PERFORM set_config('request.jwt.claims',
     json_build_object('sub', v_helper_auth, 'role', 'authenticated')::text, true);
   SET LOCAL ROLE authenticated;
-  SELECT count(*) INTO v_count FROM player_profiles WHERE user_id = v_player;
+  SELECT count(*) INTO v_count FROM players WHERE user_id = v_player;
   RESET ROLE;
   PERFORM set_config('request.jwt.claims', '{}', true);
   IF v_count <> 0 THEN

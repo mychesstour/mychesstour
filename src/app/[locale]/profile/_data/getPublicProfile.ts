@@ -32,9 +32,9 @@ export async function getPublicProfile(
   const [{ data: profileData, error: profileError }, { count }] =
     await Promise.all([
       supabaseAdmin
-        .from("player_profiles")
+        .from("players")
         .select(
-          "id, first_name, last_name, gender, nationality, fide_id, mcf_id, date_of_birth, oku_status, account:users!user_id(avatar_path), fide_name_verified, fide:current_fide_rating(standard, rapid, blitz), mcf:current_mcf_rating(rating)",
+          "id, first_name, last_name, gender, nationality, fide_id, mcf_id:national_rating_id, date_of_birth, oku_status, avatar_path, fide:current_fide_rating(standard, rapid, blitz), fide_player:fide_players!fide_id(name, title), mcf:current_mcf_rating(rating)",
         )
         .eq("id", playerId)
         .maybeSingle(),
@@ -54,7 +54,7 @@ export async function getPublicProfile(
     id: profileData.id,
     first_name: profileData.first_name,
     last_name: profileData.last_name,
-    avatar_url: avatarUrl(profileData.account?.avatar_path ?? null),
+    avatar_url: avatarUrl(profileData.avatar_path),
     gender: profileData?.gender ?? null,
     nationality: profileData?.nationality ?? null,
     age: computeAge(profileData?.date_of_birth),

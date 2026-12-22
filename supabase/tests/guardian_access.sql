@@ -8,7 +8,7 @@
 -- there is something for the guardian not to inherit.
 --
 -- Covers:
---   A1  a guardian reads their active dependents' player_profiles,
+--   A1  a guardian reads their active dependents' players,
 --       registrations, payments and refunds; never a stranger's. Profile
 --       writes go through the API: the client can't write any profile, not
 --       even a dependent's (#951)
@@ -141,22 +141,22 @@ BEGIN
     RAISE EXCEPTION 'A1 FAIL: can_act_for allowed a stranger';
   END IF;
 
-  SELECT count(*) INTO v_count FROM player_profiles
+  SELECT count(*) INTO v_count FROM players
     WHERE id IN (test.pid(v_guardian), v_child, test.pid(v_adult), test.pid(v_helped));
   IF v_count <> 4 THEN
     RAISE EXCEPTION 'A1 FAIL: guardian sees % of 4 own and dependent profiles', v_count;
   END IF;
-  IF EXISTS (SELECT 1 FROM player_profiles WHERE user_id = v_stranger) THEN
+  IF EXISTS (SELECT 1 FROM players WHERE user_id = v_stranger) THEN
     RAISE EXCEPTION 'A1 FAIL: guardian read a stranger''s profile';
   END IF;
 
   BEGIN
-    UPDATE player_profiles SET nationality = 'MY' WHERE id = v_child;
+    UPDATE players SET nationality = 'MY' WHERE id = v_child;
     RAISE EXCEPTION 'A1 FAIL: the client updated a dependent''s profile';
   EXCEPTION WHEN insufficient_privilege THEN NULL;
   END;
   BEGIN
-    INSERT INTO player_profiles (first_name, last_name) VALUES ('Nia', 'Newborn');
+    INSERT INTO players (first_name, last_name) VALUES ('Nia', 'Newborn');
     RAISE EXCEPTION 'A1 FAIL: the client inserted a dependent''s profile';
   EXCEPTION WHEN insufficient_privilege THEN NULL;
   END;
@@ -211,7 +211,7 @@ BEGIN
   IF can_act_for(test.pid(v_guardian)) OR can_act_for(test.pid(v_child)) THEN
     RAISE EXCEPTION 'A3 FAIL: a dependent can act for their guardian, or another dependent';
   END IF;
-  SELECT count(*) INTO v_count FROM player_profiles;
+  SELECT count(*) INTO v_count FROM players;
   IF v_count <> 1 THEN
     RAISE EXCEPTION 'A3 FAIL: dependent sees % profiles (expected own only)', v_count;
   END IF;
@@ -232,7 +232,7 @@ BEGIN
   IF can_act_for(test.pid(v_child)) OR can_act_for(test.pid(v_adult)) THEN
     RAISE EXCEPTION 'A4 FAIL: can_act_for still allows a revoked or claimed guardianship';
   END IF;
-  IF EXISTS (SELECT 1 FROM player_profiles WHERE id IN (v_child, test.pid(v_adult))) THEN
+  IF EXISTS (SELECT 1 FROM players WHERE id IN (v_child, test.pid(v_adult))) THEN
     RAISE EXCEPTION 'A4 FAIL: guardian still reads a former dependent''s profile';
   END IF;
   IF EXISTS (SELECT 1 FROM registrations WHERE id IN (v_reg_child, v_reg_adult))
@@ -242,7 +242,7 @@ BEGIN
   END IF;
   IF NOT EXISTS (SELECT 1 FROM registrations WHERE id = v_reg_guardian)
      OR NOT EXISTS (SELECT 1 FROM payments WHERE id = v_pay_child)
-     OR NOT EXISTS (SELECT 1 FROM player_profiles WHERE user_id = v_helped) THEN
+     OR NOT EXISTS (SELECT 1 FROM players WHERE user_id = v_helped) THEN
     RAISE EXCEPTION 'A4 FAIL: guardian lost their own rows, or an unrelated active dependent''s';
   END IF;
   RAISE NOTICE 'A4 PASS: revoked and claimed guardianships stop counting at once';

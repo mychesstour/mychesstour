@@ -101,9 +101,9 @@ BEGIN
   PERFORM pg_temp.expect_check('C1 capacity', 'chk_tournament_max_participants',
     format('UPDATE tournaments SET max_participants = 0 WHERE id = %L', v_draft));
   PERFORM pg_temp.expect_check('C1 OKU document', 'chk_oku_document_path',
-    format('UPDATE player_profiles SET oku_status = ''pending'' WHERE id = %L', test.pid(v_player)));
+    format('UPDATE players SET oku_status = ''pending'' WHERE id = %L', test.pid(v_player)));
   PERFORM pg_temp.expect_check('C1 OKU review', 'chk_oku_reviewed_at',
-    format('UPDATE player_profiles SET oku_status = ''verified'', oku_document_path = ''players/%s/oku/a.pdf'' WHERE id = %L', test.pid(v_player), test.pid(v_player)));
+    format('UPDATE players SET oku_status = ''verified'', oku_document_path = ''players/%s/oku/a.pdf'' WHERE id = %L', test.pid(v_player), test.pid(v_player)));
 
   v_res := test.create_registration_with_payment(test.pid(v_player), v_t, 'standard', 4000);
   v_reg := (v_res ->> 'registration_id')::uuid;
@@ -264,11 +264,11 @@ BEGIN
     format('UPDATE users SET email = ''SC-Owner@test.local'' WHERE id = %L', v_user));
   ALTER TABLE users ENABLE TRIGGER lower_email;
   PERFORM pg_temp.expect_check('C7 OKU document in another folder', 'chk_oku_document_path_own_folder',
-    format('UPDATE player_profiles SET oku_status = ''pending'', oku_document_path = ''users/%s/oku/a.pdf'' WHERE user_id = %L', v_user, v_player));
+    format('UPDATE players SET oku_status = ''pending'', oku_document_path = ''users/%s/oku/a.pdf'' WHERE user_id = %L', v_user, v_player));
   PERFORM pg_temp.expect_check('C7 OKU reviewer without time', 'chk_oku_reviewed_by',
-    format('UPDATE player_profiles SET oku_reviewed_by = %L WHERE user_id = %L', v_user, v_player));
-  PERFORM pg_temp.expect_check('C7 zero FIDE ID', 'chk_player_ids_positive',
-    format('UPDATE player_profiles SET fide_id = 0 WHERE user_id = %L', v_player));
+    format('UPDATE players SET oku_reviewed_by = %L WHERE user_id = %L', v_user, v_player));
+  PERFORM pg_temp.expect_check('C7 national country without id', 'chk_players_national_rating_shape',
+    format('UPDATE players SET national_rating_country = ''MY'' WHERE user_id = %L', v_player));
 
   INSERT INTO organizations (name, entity_type) VALUES ('SC PENDING ORG', 'individual') RETURNING id INTO v_org2;
   PERFORM pg_temp.expect_check('C7 org reviewer without time', 'chk_organization_reviewed_by',

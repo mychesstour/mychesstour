@@ -25,7 +25,7 @@ import { apiLocale, errorText, withRequestLocale } from "@/i18n/api-locale";
 // Undo a freshly-created account when a post-creation step (storing/sending the
 // verification code) fails — otherwise the half-provisioned account would block
 // the user from ever retrying signup (the email already exists).
-// Deleting the auth user removes the users and player_profiles rows by cascade.
+// Deleting the auth user removes the users and players rows by cascade.
 async function rollbackAccount(authUserId: string): Promise<void> {
   const { error: authDeleteError } =
     await supabaseAdmin.auth.admin.deleteUser(authUserId);

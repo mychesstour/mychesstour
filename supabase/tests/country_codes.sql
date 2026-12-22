@@ -2,7 +2,7 @@
 -- Regression test: country codes are ISO 3166-1 alpha-2 (#954).
 --
 -- Covers:
---   C1  player_profiles.nationality takes an upper-case alpha-2 code and
+--   C1  players.nationality takes an upper-case alpha-2 code and
 --       refuses a name, an alpha-3 code and lower case
 --   C2  tournaments.venue_country does the same
 --   C3  a nationality item in tournaments.restrictions must carry an
@@ -26,14 +26,14 @@ DECLARE
 BEGIN
   -- ===== C1 ===============================================================
   v_user := test.account('country-codes@test.local', 'Country', 'Codes');
-  UPDATE player_profiles SET
+  UPDATE players SET
       nationality = 'MY'
     WHERE id = test.pid(v_user);
 
   FOREACH v_bad IN ARRAY ARRAY['Malaysia', 'MYS', 'my', 'M1'] LOOP
     v_ok := false;
     BEGIN
-      UPDATE player_profiles SET nationality = v_bad WHERE user_id = v_user;
+      UPDATE players SET nationality = v_bad WHERE user_id = v_user;
     EXCEPTION WHEN check_violation OR string_data_right_truncation THEN
       v_ok := true;
     END;
@@ -41,7 +41,7 @@ BEGIN
       RAISE EXCEPTION 'C1 FAIL: nationality % was accepted', v_bad;
     END IF;
   END LOOP;
-  UPDATE player_profiles SET nationality = 'SG' WHERE user_id = v_user;
+  UPDATE players SET nationality = 'SG' WHERE user_id = v_user;
   RAISE NOTICE 'C1 PASS — nationality is an upper-case alpha-2 code';
 
   -- ===== C2 ===============================================================

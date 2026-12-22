@@ -1,7 +1,7 @@
 -- =============================================================================
 -- Regression test for anonymise_user_audit_logs (#503).
 --
--- audit_logs keeps full users / player_profiles snapshots, so deleting an
+-- audit_logs keeps full users / players snapshots, so deleting an
 -- account leaves its personal data behind unless the deletion runbook
 -- (docs/wiki/account-deletion.md) also anonymises that history. Financial audit rows
 -- must survive untouched: the 7-year obligation overrides the deletion request.
@@ -9,7 +9,7 @@
 -- Covers:
 --   X1  a live account (deleted_at NULL) is refused with USER_NOT_DELETED
 --   X2  after a soft delete, none of the user's personal data survives in their
---       users / player_profiles audit rows; the rows themselves, and the
+--       users / players audit rows; the rows themselves, and the
 --       allowlisted ids and timestamps, do
 --   X3  payments and registrations audit rows are byte-for-byte unchanged,
 --       including a changed_by that points at the deleted user
@@ -70,12 +70,12 @@ DECLARE
 BEGIN
   -- ---- fixtures (service role: RLS not enforced) --------------------------
   v_a := test.account('anon-me@test.local', 'Aisyah', 'Rahmanova', v_auth_a);
-  UPDATE player_profiles SET
+  INSERT INTO fide_players (id, name) VALUES (98765432, 'Rahmanova, Aisyah');
+  UPDATE players SET
       date_of_birth = '2010-05-17',
       gender = 'female',
       nationality = 'MY',
       fide_id = 98765432,
-      fide_verified_name = 'Rahmanova, Aisyah',
       oku_status = 'rejected',
       oku_rejection_reason = 'Card shows a diagnosis of zzcondition',
       oku_reviewed_at = now(),
@@ -89,7 +89,7 @@ BEGIN
   PERFORM set_player_bank_account(test.pid(v_a), 'MBBEMYKL', 'Maybank', 'Aisyah Rahmanova', '514100009999');
 
   v_b := test.account('keep-me@test.local', 'Bryan', 'Keepwell', v_auth_b);
-  UPDATE player_profiles SET
+  UPDATE players SET
       date_of_birth = '2001-01-01'
     WHERE id = test.pid(v_b);
   v_pb := test.pid(v_b);
@@ -110,7 +110,7 @@ BEGIN
   -- Writes made AS user A, so changed_by = A: their own profile, a
   -- non-financial row elsewhere, and two financial rows.
   PERFORM set_config('request.jwt.claims', json_build_object('sub', v_auth_a)::text, true);
-  UPDATE player_profiles SET nationality = 'SG' WHERE user_id = v_a;
+  UPDATE players SET nationality = 'SG' WHERE user_id = v_a;
   UPDATE organizations SET name = 'ANONYMISATION ORG RENAMED' WHERE id = v_org;
   INSERT INTO registrations (player_id, tournament_id, fee_tier)
     VALUES (test.pid(v_a), v_tour, 'standard')
@@ -121,7 +121,7 @@ BEGIN
             pg_temp.new_attempt(v_tour, v_a, 10000), 'standard');
 
   PERFORM set_config('request.jwt.claims', json_build_object('sub', v_auth_b)::text, true);
-  UPDATE player_profiles SET nationality = 'MY' WHERE user_id = v_b;
+  UPDATE players SET nationality = 'MY' WHERE user_id = v_b;
   PERFORM set_config('request.jwt.claims', '{}', true);
 
   IF NOT EXISTS (SELECT 1 FROM audit_logs WHERE changed_by = v_a AND table_name = 'registrations') THEN
@@ -132,7 +132,7 @@ BEGIN
     FROM audit_logs a WHERE a.table_name = ANY (c_financial);
   SELECT md5(string_agg(row_to_json(a)::text, '|' ORDER BY a.id)) INTO v_b_before
     FROM audit_logs a
-    WHERE ((a.table_name = 'users' AND a.record_id = v_b::text) OR (a.table_name = 'player_profiles' AND a.record_id = v_pb::text));
+    WHERE ((a.table_name = 'users' AND a.record_id = v_b::text) OR (a.table_name = 'players' AND a.record_id = v_pb::text));
 
   -- ---- X1: a live account is refused --------------------------------------
   BEGIN
@@ -151,13 +151,13 @@ BEGIN
   UPDATE users SET deleted_at = now() WHERE id = v_a;
 
   SELECT count(*) INTO v_rows_a FROM audit_logs
-    WHERE ((table_name = 'users' AND record_id = v_a::text) OR (table_name = 'player_profiles' AND record_id = v_pa::text))
+    WHERE ((table_name = 'users' AND record_id = v_a::text) OR (table_name = 'players' AND record_id = v_pa::text))
        OR (table_name = 'player_bank_accounts' AND new_data ->> 'player_id' = v_pa::text);
 
   -- Guard against a vacuous pass: the pattern below must match going in.
   IF NOT EXISTS (
     SELECT 1 FROM audit_logs a
-    WHERE a.table_name = 'player_profiles' AND a.record_id = v_pa::text
+    WHERE a.table_name = 'players' AND a.record_id = v_pa::text
       AND a.old_data::text ~* 'zzcondition'
   ) THEN
     RAISE EXCEPTION 'X2 fixture FAIL: user A''s snapshots do not carry the OKU note to begin with';
@@ -171,7 +171,7 @@ BEGIN
   END IF;
   IF EXISTS (
     SELECT 1 FROM audit_logs a
-    WHERE (((a.table_name = 'users' AND a.record_id = v_a::text) OR (a.table_name = 'player_profiles' AND a.record_id = v_pa::text))
+    WHERE (((a.table_name = 'users' AND a.record_id = v_a::text) OR (a.table_name = 'players' AND a.record_id = v_pa::text))
         OR (a.table_name = 'player_bank_accounts' AND COALESCE(a.new_data, a.old_data) ->> 'player_id' = v_pa::text))
       AND concat(a.old_data::text, a.new_data::text) ~* 'anon-me@|aisyah|rahmanova|2010-05-17|98765432|maybank|MBBEMYKL|zzcondition|"female"|"rejected"|malaysian'
   ) THEN
@@ -179,7 +179,7 @@ BEGIN
   END IF;
 
   SELECT count(*) INTO v_count FROM audit_logs
-    WHERE ((table_name = 'users' AND record_id = v_a::text) OR (table_name = 'player_profiles' AND record_id = v_pa::text))
+    WHERE ((table_name = 'users' AND record_id = v_a::text) OR (table_name = 'players' AND record_id = v_pa::text))
        OR (table_name = 'player_bank_accounts' AND new_data ->> 'player_id' = v_pa::text);
   IF v_count <> v_rows_a THEN
     RAISE EXCEPTION 'X2 FAIL: % audit rows left of % — anonymising must not delete history', v_count, v_rows_a;
@@ -231,7 +231,7 @@ BEGIN
   -- ---- X6: another user is untouched, and still sees their own rows -------
   IF (SELECT md5(string_agg(row_to_json(a)::text, '|' ORDER BY a.id))
         FROM audit_logs a
-        WHERE ((a.table_name = 'users' AND a.record_id = v_b::text) OR (a.table_name = 'player_profiles' AND a.record_id = v_pb::text)))
+        WHERE ((a.table_name = 'users' AND a.record_id = v_b::text) OR (a.table_name = 'players' AND a.record_id = v_pb::text)))
      IS DISTINCT FROM v_b_before THEN
     RAISE EXCEPTION 'X6 FAIL: user B''s audit history changed';
   END IF;
@@ -245,7 +245,7 @@ BEGIN
 
   IF v_count = 0 OR v_count <> (
     SELECT count(*) FROM audit_logs
-    WHERE ((table_name = 'users' AND record_id = v_b::text) OR (table_name = 'player_profiles' AND record_id = v_pb::text))
+    WHERE ((table_name = 'users' AND record_id = v_b::text) OR (table_name = 'players' AND record_id = v_pb::text))
   ) THEN
     RAISE EXCEPTION 'X6 FAIL: user B sees % audit rows through RLS (expected exactly their own)', v_count;
   END IF;
@@ -253,13 +253,15 @@ BEGIN
 
   -- ---- X7: hard delete ----------------------------------------------------
   v_c := test.account('hard-delete@test.local', 'Chandra', 'Gonewell', gen_random_uuid());
-  UPDATE player_profiles SET
+  INSERT INTO national_players (id, country, name) VALUES (556677, 'MY', 'Chandra Gonewell');
+  UPDATE players SET
       date_of_birth = '1999-09-09',
-      mcf_id = 556677
+      national_rating_id = 556677,
+      national_rating_country = 'MY'
     WHERE id = test.pid(v_c);
   v_pc := test.pid(v_c);
 
-  DELETE FROM users WHERE id = v_c;  -- cascades to player_profiles
+  DELETE FROM users WHERE id = v_c;  -- cascades to players
 
   IF NOT EXISTS (
     SELECT 1 FROM audit_logs
@@ -273,7 +275,7 @@ BEGIN
 
   IF EXISTS (
     SELECT 1 FROM audit_logs a
-    WHERE ((a.table_name = 'users' AND a.record_id = v_c::text) OR (a.table_name = 'player_profiles' AND a.record_id = v_pc::text))
+    WHERE ((a.table_name = 'users' AND a.record_id = v_c::text) OR (a.table_name = 'players' AND a.record_id = v_pc::text))
       AND concat(a.old_data::text, a.new_data::text) ~* 'hard-delete@|chandra|gonewell|1999-09-09|556677'
   ) THEN
     RAISE EXCEPTION 'X7 FAIL: personal data survives after a hard delete';

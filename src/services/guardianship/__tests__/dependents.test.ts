@@ -97,8 +97,8 @@ describe("listDependents", () => {
     chain.order.mockResolvedValue({ data: [], error: null });
     await listDependents("guardian");
     const select = String(chain.select.mock.calls[0][0]);
-    expect(select).toContain("player_profiles!dependent_player_id(");
-    expect(select).not.toMatch(/player_profiles\(/);
+    expect(select).toContain("players!dependent_player_id(");
+    expect(select).not.toMatch(/players\(/);
     expect(select).toContain("oku_rejection_reason");
   });
 });

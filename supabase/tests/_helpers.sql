@@ -13,7 +13,7 @@ GRANT USAGE ON SCHEMA test TO PUBLIC;
 
 -- An account, created the way signup creates one: an auth.users row, whose
 -- trigger (handle_new_user) writes the users row (id = the auth id) and the
--- account holder's own player_profiles row. Returns the account's id.
+-- account holder's own players row. Returns the account's id.
 -- p_id picks the auth id; the player row always gets its own random id, so a
 -- suite can't pass a user id where a player id belongs and still pass.
 CREATE FUNCTION test.account(
@@ -51,7 +51,7 @@ STABLE
 SECURITY DEFINER
 SET search_path = public
 AS $$
-  SELECT id FROM player_profiles WHERE user_id = p_user_id;
+  SELECT id FROM players WHERE user_id = p_user_id;
 $$;
 
 -- A player id from either a player id or an account id: fixtures that build
@@ -64,8 +64,8 @@ SECURITY DEFINER
 SET search_path = public
 AS $$
   SELECT COALESCE(
-    (SELECT id FROM player_profiles WHERE id = p_id),
-    (SELECT id FROM player_profiles WHERE user_id = p_id)
+    (SELECT id FROM players WHERE id = p_id),
+    (SELECT id FROM players WHERE user_id = p_id)
   );
 $$;
 
@@ -81,7 +81,7 @@ LANGUAGE sql
 SECURITY DEFINER
 SET search_path = public
 AS $$
-  INSERT INTO player_profiles (first_name, last_name, date_of_birth)
+  INSERT INTO players (first_name, last_name, date_of_birth)
   VALUES (p_first_name, p_last_name, p_dob)
   RETURNING id;
 $$;
@@ -146,7 +146,7 @@ AS $$
 DECLARE
   v_result jsonb;
   v_t      tournaments;
-  v_payer  uuid := coalesce(p_payer_user_id, (SELECT user_id FROM player_profiles WHERE id = p_player_id));
+  v_payer  uuid := coalesce(p_payer_user_id, (SELECT user_id FROM players WHERE id = p_player_id));
   v_amt    record;
   v_att    uuid;
   v_reg    uuid;
@@ -238,7 +238,7 @@ BEGIN
   END IF;
 
   v_result := start_checkout(
-    coalesce(p_payer_user_id, (SELECT user_id FROM player_profiles WHERE id = v_reg.player_id)),
+    coalesce(p_payer_user_id, (SELECT user_id FROM players WHERE id = v_reg.player_id)),
     v_reg.tournament_id,
     jsonb_build_array(jsonb_build_object(
       'player_id', v_reg.player_id, 'fee_tier', p_fee_tier, 'amount_cents', p_amount_cents

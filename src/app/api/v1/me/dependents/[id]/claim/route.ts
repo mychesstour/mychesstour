@@ -61,7 +61,7 @@ async function resolve(
 
 async function guardianName(guardianId: string): Promise<string> {
   const { data } = await supabaseAdmin
-    .from("player_profiles")
+    .from("players")
     .select("first_name, last_name")
     .eq("user_id", guardianId)
     .maybeSingle();

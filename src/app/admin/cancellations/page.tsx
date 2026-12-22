@@ -71,7 +71,7 @@ export default async function AdminCancellationsPage() {
       `id, reason, status, rejection_reason, created_at, reviewed_at,
        tournament:tournaments(id, name, start_date,
          organization:organizations!organization_id(id, name)),
-       requester:users!requested_by(email, ...player_profiles!user_id(first_name, last_name))`,
+       requester:users!requested_by(email, ...players!user_id(first_name, last_name))`,
     )
     .order("created_at", { ascending: false });
 

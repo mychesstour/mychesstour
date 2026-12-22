@@ -133,7 +133,7 @@ describe("notifyRefundSettlement", () => {
     const builder = mockFrom.mock.results[0].value as { select: ReturnType<typeof vi.fn> };
     const columns = (builder.select.mock.calls[0][0] as string).replace(/\s+/g, " ");
     expect(columns).toContain(
-      "payment:payments!current_payment_id( payment_method, user_id, payer:users!user_id(email, locale, ...player_profiles!user_id(first_name)) )",
+      "payment:payments!current_payment_id( payment_method, user_id, payer:users!user_id(email, locale, ...players!user_id(first_name)) )",
     );
     expect(columns).not.toMatch(/registrations!registration_id\( user:/);
   });

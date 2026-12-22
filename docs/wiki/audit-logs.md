@@ -16,7 +16,7 @@ never enough to rebuild the value (#516, #518, #503).
 | ---------------------------- | ----------------------------------- | -------------------------------------------------- |
 | `organization_bank_accounts` | `account_number`                    | Last 4 characters (`redact_jsonb_columns`)         |
 | `organization_invitations`   | `token_hash`                        | Last 4 characters (#470)                           |
-| `player_profiles`            | `oku_document_path`                 | The file extension only (`redact_jsonb_filenames`) |
+| `players`                    | `oku_document_path`                 | The file extension only (`redact_jsonb_filenames`) |
 | `organization_documents`     | `storage_path`, `original_filename` | The file extension only                            |
 
 Filenames keep only an accepted extension (png, jpg, jpeg, webp, pdf), because
@@ -50,7 +50,7 @@ change touches all of them, plus a new migration.
 | `payments`, `refunds`, `payouts`, `organization_bank_accounts`, `organization_registered_names`, `organization_document_holds`, `tournament_reschedule_choices`, `tournaments`, `tournament_cancellation_requests` | Never pruned (7 years)                             |
 | `registrations` that were ever paid, confirmed or forfeited                                                                                                                                                        | Never pruned (7 years)                             |
 | `registrations` never paid (abandoned, failed or expired checkouts)                                                                                                                                                | 30 days after the tournament's registration closes |
-| `users`, `player_profiles`, `organizations`, `organization_memberships`, `organization_documents`, `organization_invitations`, `user_global_roles`                                                                 | 1 year                                             |
+| `users`, `players`, `organizations`, `organization_memberships`, `organization_documents`, `organization_invitations`, `user_global_roles`                                                                         | 1 year                                             |
 
 - **Never pruned** covers the financial records and the evidence for them: the
   bank account a payout went to, the entry fee and prizes a player paid for,

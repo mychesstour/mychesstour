@@ -105,12 +105,10 @@ export async function runGuardianshipAgeOuts(): Promise<AgeOutRunStats> {
   const [guardianResult, playerResult] = await Promise.all([
     supabaseAdmin
       .from("users")
-      .select(
-        "id, email, locale, ...player_profiles!user_id(first_name, last_name)",
-      )
+      .select("id, email, locale, ...players!user_id(first_name, last_name)")
       .in("id", [...new Set(rows.map((r) => r.guardian_user_id))]),
     supabaseAdmin
-      .from("player_profiles")
+      .from("players")
       .select("id, contact_email, first_name, last_name")
       .in("id", [...new Set(rows.map((r) => r.dependent_player_id))]),
   ]);

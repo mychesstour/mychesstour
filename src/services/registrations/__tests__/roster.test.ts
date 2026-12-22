@@ -18,7 +18,7 @@ const { builders, mockFrom, mockRpc } = vi.hoisted(() => {
   const builders = {
     registrations: makeBuilder(),
     users: makeBuilder(),
-    player_profiles: makeBuilder(),
+    players: makeBuilder(),
   };
 
   return {
@@ -139,13 +139,12 @@ describe("loadRoster", () => {
             oku_status: "verified",
             fide_id: 5701234,
             mcf_id: 1234,
-            fide_name_verified: true,
             fide: {
               standard: 1800,
               rapid: 1750,
               blitz: null,
             },
-            fide_player: { title: "WFM" },
+            fide_player: { name: "Tan, Alice", title: "WFM" },
             mcf: { rating: 1690 },
           },
         },
@@ -256,7 +255,7 @@ describe("loadRoster", () => {
   it("reads the players through the registrations, in one query", async () => {
     await loadRoster(TOUR_ID, "rapid");
     expect(mockFrom).not.toHaveBeenCalledWith("users");
-    expect(mockFrom).not.toHaveBeenCalledWith("player_profiles");
+    expect(mockFrom).not.toHaveBeenCalledWith("players");
   });
 
   it.each(["registrations"] as const)(

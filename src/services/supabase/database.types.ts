@@ -21,7 +21,7 @@ export type Database = {
       foreignKeyName: "account_claims_dependent_player_id_fkey"
       columns: ["dependent_player_id"]
 isOneToOne: false
-      referencedRelation: "player_profiles"
+      referencedRelation: "players"
       referencedColumns: ["id"]
     },{
       foreignKeyName: "account_claims_guardian_user_id_fkey"
@@ -237,7 +237,7 @@ isOneToOne: false
       foreignKeyName: "guardianships_dependent_player_id_fkey"
       columns: ["dependent_player_id"]
 isOneToOne: false
-      referencedRelation: "player_profiles"
+      referencedRelation: "players"
       referencedColumns: ["id"]
     },{
       foreignKeyName: "guardianships_guardian_user_id_fkey"
@@ -278,20 +278,6 @@ isOneToOne: false
       referencedRelation: "users"
       referencedColumns: ["id"]
     }
-                  ]
-                },"mcf_ratings": {
-                  Row: {
-                    "created_at": string,"mcf_id": number,"month": string,"rating": number | null,"updated_at": string
-                  }
-                  ComputedFields: never
-                  Insert: {
-                    "created_at"?: string,"mcf_id": number,"month": string,"rating"?: number | null,"updated_at"?: string
-                  }
-                  Update: {
-                    "created_at"?: string,"mcf_id"?: number,"month"?: string,"rating"?: number | null,"updated_at"?: string
-                  }
-                  Relationships: [
-                    
                   ]
                 },"national_players": {
                   Row: {
@@ -713,24 +699,22 @@ isOneToOne: false
       foreignKeyName: "player_bank_accounts_player_id_fkey"
       columns: ["player_id"]
 isOneToOne: false
-      referencedRelation: "player_profiles"
+      referencedRelation: "players"
       referencedColumns: ["id"]
     }
                   ]
-                },"player_profiles": {
+                },"players": {
                   Row: {
-                    "contact_email": string | null,"created_at": string,"date_of_birth": string | null,"fide_id": number | null,"fide_name_verified": boolean | null,"fide_rating_synced_at": string | null,"fide_verified_name": string | null,"first_name": string,"gender": Database["public"]['Enums']["gender"] | null,"id": string,"last_name": string,"mcf_id": number | null,"nationality": string | null,"oku_document_path": string | null,"oku_rejection_reason": string | null,"oku_reviewed_at": string | null,"oku_reviewed_by": string | null,"oku_status": Database["public"]['Enums']["oku_status"],"updated_at": string,"user_id": string | null,"current_fide_rating": {
-              "blitz_rating": number | null,
-"created_at": string,
-"fide_id": number,
+                    "avatar_path": string | null,"contact_email": string | null,"created_at": string,"date_of_birth": string | null,"fide_id": number | null,"first_name": string,"gender": Database["public"]['Enums']["gender"] | null,"id": string,"last_name": string,"national_rating_country": string | null,"national_rating_id": number | null,"nationality": string | null,"oku_document_path": string | null,"oku_rejection_reason": string | null,"oku_reviewed_at": string | null,"oku_reviewed_by": string | null,"oku_status": Database["public"]['Enums']["oku_status"],"updated_at": string,"user_id": string | null,"current_fide_rating": {
+              "blitz": number | null,
+"id": number,
 "month": string,
-"rapid_rating": number | null,
-"standard_rating": number | null,
-"title": Database["public"]['Enums']["chess_title"] | null,
+"rapid": number | null,
+"standard": number | null,
 "updated_at": string
             } | null,"current_mcf_rating": {
-              "created_at": string,
-"mcf_id": number,
+              "country": string,
+"id": number,
 "month": string,
 "rating": number | null,
 "updated_at": string
@@ -738,20 +722,26 @@ isOneToOne: false
                   }
                   ComputedFields: "current_fide_rating" | "current_mcf_rating"
                   Insert: {
-                    "contact_email"?: string | null,"created_at"?: string,"date_of_birth"?: string | null,"fide_id"?: number | null,"fide_name_verified"?: boolean | null,"fide_rating_synced_at"?: string | null,"fide_verified_name"?: string | null,"first_name": string,"gender"?: Database["public"]['Enums']["gender"] | null,"id"?: string,"last_name": string,"mcf_id"?: number | null,"nationality"?: string | null,"oku_document_path"?: string | null,"oku_rejection_reason"?: string | null,"oku_reviewed_at"?: string | null,"oku_reviewed_by"?: string | null,"oku_status"?: Database["public"]['Enums']["oku_status"],"updated_at"?: string,"user_id"?: string | null
+                    "avatar_path"?: string | null,"contact_email"?: string | null,"created_at"?: string,"date_of_birth"?: string | null,"fide_id"?: number | null,"first_name": string,"gender"?: Database["public"]['Enums']["gender"] | null,"id"?: string,"last_name": string,"national_rating_country"?: string | null,"national_rating_id"?: number | null,"nationality"?: string | null,"oku_document_path"?: string | null,"oku_rejection_reason"?: string | null,"oku_reviewed_at"?: string | null,"oku_reviewed_by"?: string | null,"oku_status"?: Database["public"]['Enums']["oku_status"],"updated_at"?: string,"user_id"?: string | null
                   }
                   Update: {
-                    "contact_email"?: string | null,"created_at"?: string,"date_of_birth"?: string | null,"fide_id"?: number | null,"fide_name_verified"?: boolean | null,"fide_rating_synced_at"?: string | null,"fide_verified_name"?: string | null,"first_name"?: string,"gender"?: Database["public"]['Enums']["gender"] | null,"id"?: string,"last_name"?: string,"mcf_id"?: number | null,"nationality"?: string | null,"oku_document_path"?: string | null,"oku_rejection_reason"?: string | null,"oku_reviewed_at"?: string | null,"oku_reviewed_by"?: string | null,"oku_status"?: Database["public"]['Enums']["oku_status"],"updated_at"?: string,"user_id"?: string | null
+                    "avatar_path"?: string | null,"contact_email"?: string | null,"created_at"?: string,"date_of_birth"?: string | null,"fide_id"?: number | null,"first_name"?: string,"gender"?: Database["public"]['Enums']["gender"] | null,"id"?: string,"last_name"?: string,"national_rating_country"?: string | null,"national_rating_id"?: number | null,"nationality"?: string | null,"oku_document_path"?: string | null,"oku_rejection_reason"?: string | null,"oku_reviewed_at"?: string | null,"oku_reviewed_by"?: string | null,"oku_status"?: Database["public"]['Enums']["oku_status"],"updated_at"?: string,"user_id"?: string | null
                   }
                   Relationships: [
                     {
-      foreignKeyName: "player_profiles_oku_reviewed_by_fkey"
-      columns: ["oku_reviewed_by"]
-isOneToOne: false
-      referencedRelation: "users"
+      foreignKeyName: "players_fide_id_fkey"
+      columns: ["fide_id"]
+isOneToOne: true
+      referencedRelation: "fide_players"
       referencedColumns: ["id"]
     },{
-      foreignKeyName: "player_profiles_user_id_fkey"
+      foreignKeyName: "players_national_rating_id_national_rating_country_fkey"
+      columns: ["national_rating_id","national_rating_country"]
+isOneToOne: true
+      referencedRelation: "national_players"
+      referencedColumns: ["id","country"]
+    },{
+      foreignKeyName: "players_user_id_fkey"
       columns: ["user_id"]
 isOneToOne: true
       referencedRelation: "users"
@@ -792,7 +782,7 @@ isOneToOne: false
       foreignKeyName: "prize_awards_payee_player_id_fkey"
       columns: ["payee_player_id"]
 isOneToOne: false
-      referencedRelation: "player_profiles"
+      referencedRelation: "players"
       referencedColumns: ["id"]
     },{
       foreignKeyName: "prize_awards_payment_id_fkey"
@@ -804,7 +794,7 @@ isOneToOne: false
       foreignKeyName: "prize_awards_player_id_fkey"
       columns: ["player_id"]
 isOneToOne: false
-      referencedRelation: "player_profiles"
+      referencedRelation: "players"
       referencedColumns: ["id"]
     },{
       foreignKeyName: "prize_awards_reviewed_by_fkey"
@@ -970,7 +960,7 @@ isOneToOne: false
       foreignKeyName: "registrations_player_id_fkey"
       columns: ["player_id"]
 isOneToOne: false
-      referencedRelation: "player_profiles"
+      referencedRelation: "players"
       referencedColumns: ["id"]
     },{
       foreignKeyName: "registrations_tournament_id_fkey"
@@ -1042,7 +1032,7 @@ isOneToOne: false
       foreignKeyName: "sensitive_data_consents_player_id_fkey"
       columns: ["player_id"]
 isOneToOne: false
-      referencedRelation: "player_profiles"
+      referencedRelation: "players"
       referencedColumns: ["id"]
     }
                   ]
@@ -1190,7 +1180,7 @@ isOneToOne: false
       foreignKeyName: "tournament_winners_player_id_fkey"
       columns: ["player_id"]
 isOneToOne: false
-      referencedRelation: "player_profiles"
+      referencedRelation: "players"
       referencedColumns: ["id"]
     },{
       foreignKeyName: "tournament_winners_tournament_id_fkey"
@@ -1260,14 +1250,14 @@ isOneToOne: false
                   ]
                 },"users": {
                   Row: {
-                    "avatar_path": string | null,"created_at": string,"deleted_at": string | null,"email": string,"email_canonical": string | null,"id": string,"locale": Database["public"]['Enums']["app_locale"],"terms_accepted_at": string | null,"terms_version": string | null,"updated_at": string,"verified_at": string | null
+                    "created_at": string,"deleted_at": string | null,"email": string,"email_canonical": string | null,"id": string,"locale": Database["public"]['Enums']["app_locale"],"terms_accepted_at": string | null,"terms_version": string | null,"updated_at": string,"verified_at": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "avatar_path"?: string | null,"created_at"?: string,"deleted_at"?: string | null,"email": string,"email_canonical"?: never,"id": string,"locale"?: Database["public"]['Enums']["app_locale"],"terms_accepted_at"?: string | null,"terms_version"?: string | null,"updated_at"?: string,"verified_at"?: string | null
+                    "created_at"?: string,"deleted_at"?: string | null,"email": string,"email_canonical"?: never,"id": string,"locale"?: Database["public"]['Enums']["app_locale"],"terms_accepted_at"?: string | null,"terms_version"?: string | null,"updated_at"?: string,"verified_at"?: string | null
                   }
                   Update: {
-                    "avatar_path"?: string | null,"created_at"?: string,"deleted_at"?: string | null,"email"?: string,"email_canonical"?: never,"id"?: string,"locale"?: Database["public"]['Enums']["app_locale"],"terms_accepted_at"?: string | null,"terms_version"?: string | null,"updated_at"?: string,"verified_at"?: string | null
+                    "created_at"?: string,"deleted_at"?: string | null,"email"?: string,"email_canonical"?: never,"id"?: string,"locale"?: Database["public"]['Enums']["app_locale"],"terms_accepted_at"?: string | null,"terms_version"?: string | null,"updated_at"?: string,"verified_at"?: string | null
                   }
                   Relationships: [
                     
@@ -1308,14 +1298,6 @@ isOneToOne: false
       referencedRelation: "fide_players"
       referencedColumns: ["id"]
     }
-                  ]
-                },"current_mcf_ratings": {
-                  Row: {
-                    "created_at": string,"mcf_id": number,"month": string,"rating": number | null,"updated_at": string
-                  }
-                  ComputedFields: never
-                  Relationships: [
-                    
                   ]
                 },"current_national_ratings": {
                   Row: {
@@ -1510,18 +1492,18 @@ isOneToOne: false
 { Args: { "p_email": string,"p_invited_by": string,"p_org_id": string,"p_role": string,"p_token_hash": string }; Returns: Json
                            },
 "current_fide_rating":
-{ Args: { "": Database["public"]['Tables']["player_profiles"]['Row'] }; Returns: { error: true } & "the function public.current_fide_rating with parameter or with a single unnamed json/jsonb parameter, but no matches were found in the schema cache"
+{ Args: { "": Database["public"]['Tables']["players"]['Row'] }; Returns: { error: true } & "the function public.current_fide_rating with parameter or with a single unnamed json/jsonb parameter, but no matches were found in the schema cache"
                           SetofOptions: {
-        from: "player_profiles"
+        from: "players"
         to: "fide_ratings"
         isOneToOne: true
         isSetofReturn: true
       } },
 "current_mcf_rating":
-{ Args: { "": Database["public"]['Tables']["player_profiles"]['Row'] }; Returns: { error: true } & "the function public.current_mcf_rating with parameter or with a single unnamed json/jsonb parameter, but no matches were found in the schema cache"
+{ Args: { "": Database["public"]['Tables']["players"]['Row'] }; Returns: { error: true } & "the function public.current_mcf_rating with parameter or with a single unnamed json/jsonb parameter, but no matches were found in the schema cache"
                           SetofOptions: {
-        from: "player_profiles"
-        to: "mcf_ratings"
+        from: "players"
+        to: "national_ratings"
         isOneToOne: true
         isSetofReturn: true
       } },

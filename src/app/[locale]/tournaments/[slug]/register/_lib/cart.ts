@@ -66,7 +66,7 @@ export async function loadCartState(
     supabaseAdmin
       .from("payments")
       .select(
-        "checkout_attempt_id, fee_tier, gross_amount_cents, registration:registrations!registration_id(player_id, participant:player_profiles!player_id(first_name))",
+        "checkout_attempt_id, fee_tier, gross_amount_cents, registration:registrations!registration_id(player_id, participant:players!player_id(first_name))",
       )
       .in("checkout_attempt_id", attemptIds)
       .order("id"),

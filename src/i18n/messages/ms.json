@@ -1912,6 +1912,7 @@
     "claimLinkUsed": "Pautan ini tidak boleh digunakan lagi. Minta pautan baharu daripada pengirimnya.",
     "fideUnavailable": "Kami tidak dapat menghubungi FIDE untuk menyemak ID FIDE ini. Sila cuba lagi dalam beberapa minit.",
     "fideNotFound": "ID FIDE {id} tidak ditemui di FIDE. Sila semak nombor tersebut.",
+    "mcfNotFound": "ID MCF {id} tiada dalam senarai penarafan MCF. Sila semak nombor tersebut.",
     "fideNameMismatch": "ID FIDE {id} didaftarkan kepada {name}, yang tidak sepadan dengan nama pada profil ini. Sila semak nombor tersebut. Jika ia ID yang betul, hubungi {email}.",
     "okuConsentSelf": "Sila beri persetujuan untuk pemprosesan data kesihatan anda sebelum menghantar kad OKU anda",
     "okuConsentPlayer": "Sila rekodkan persetujuan untuk pemprosesan data kesihatan pemain ini sebelum menghantar kad OKU mereka",

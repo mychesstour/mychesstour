@@ -84,7 +84,7 @@ BEGIN
   v_user := test.account('redaction@test.local', 'R', 'T', gen_random_uuid());
 
   -- ---- R2: INSERT redacts new_data ----------------------------------------
-  -- A player's prize account (#523). player_profiles carried these columns
+  -- A player's prize account (#523). players carried these columns
   -- before they moved to player_bank_accounts.
   PERFORM record_sensitive_data_consent(test.pid(v_user), 'financial', true, '2026-11-19');
   v_bank := (set_player_bank_account(test.pid(v_user), 'MBBEMYKL', 'Maybank', 'Test Holder', '1234567890') ->> 'id')::uuid;
@@ -130,14 +130,14 @@ BEGIN
   RAISE NOTICE 'R3 PASS — UPDATE redacts both sides, no full number anywhere';
 
   -- ---- R4: oku_document_path is redacted too ------------------------------
-  UPDATE player_profiles
+  UPDATE players
     SET oku_status = 'pending',
         oku_document_path = 'players/' || test.pid(v_user)::text || '/oku/secret-card.pdf'
     WHERE user_id = v_user;
 
   SELECT new_data ->> 'oku_document_path' INTO v_got
   FROM audit_logs
-  WHERE table_name = 'player_profiles' AND record_id = test.pid(v_user)::text AND action = 'UPDATE'
+  WHERE table_name = 'players' AND record_id = test.pid(v_user)::text AND action = 'UPDATE'
   ORDER BY id DESC LIMIT 1;
 
   IF v_got IS DISTINCT FROM '****.pdf' THEN
@@ -146,11 +146,11 @@ BEGIN
   RAISE NOTICE 'R4 PASS — storage path redacted';
 
   -- ---- R5: NULL stays NULL ------------------------------------------------
-  UPDATE player_profiles SET oku_status = 'none', oku_document_path = NULL WHERE user_id = v_user;
+  UPDATE players SET oku_status = 'none', oku_document_path = NULL WHERE user_id = v_user;
 
   SELECT new_data -> 'oku_document_path' INTO v_json
   FROM audit_logs
-  WHERE table_name = 'player_profiles' AND record_id = test.pid(v_user)::text AND action = 'UPDATE'
+  WHERE table_name = 'players' AND record_id = test.pid(v_user)::text AND action = 'UPDATE'
   ORDER BY id DESC LIMIT 1;
 
   IF jsonb_typeof(v_json) <> 'null' THEN

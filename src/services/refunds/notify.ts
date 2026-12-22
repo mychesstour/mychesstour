@@ -23,12 +23,12 @@ export async function notifyRefundSettlement(
       .select(
         `refund_amount_cents,
          registration:registrations!registration_id(
-           participant:player_profiles!player_id(first_name, last_name, user_id),
+           participant:players!player_id(first_name, last_name, user_id),
            tournament:tournaments(name),
            payment:payments!current_payment_id(
              payment_method,
              user_id,
-             payer:users!user_id(email, locale, ...player_profiles!user_id(first_name))
+             payer:users!user_id(email, locale, ...players!user_id(first_name))
            )
          )`,
       )

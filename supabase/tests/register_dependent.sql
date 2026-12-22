@@ -50,7 +50,7 @@ BEGIN
   v_adult := test.account('regdep-adult@test.local', 'Adam', 'Adult', gen_random_uuid());
   v_child := test.dependent('Cara', 'Child');
   v_former := test.dependent('Fred', 'Former');
-  UPDATE player_profiles p SET date_of_birth = v.date_of_birth
+  UPDATE players p SET date_of_birth = v.date_of_birth
     FROM (VALUES
       (v_guardian, NULL),
       (v_stranger, NULL),

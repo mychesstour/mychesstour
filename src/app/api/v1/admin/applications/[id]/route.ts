@@ -81,7 +81,7 @@ export async function GET(
        approval_status, rejection_reason, created_at, reviewed_at,
        applicant:users!created_by(
          id, email, created_at,
-         player_profiles!user_id(first_name, last_name, fide_id, fide_name_verified, fide:current_fide_rating(standard, rapid, blitz))
+         players!user_id(first_name, last_name, fide_id, fide:current_fide_rating(standard, rapid, blitz), fide_player:fide_players!fide_id(name, title))
        )`,
     )
     .eq("id", id)

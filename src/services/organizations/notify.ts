@@ -21,7 +21,7 @@ export async function notifyApplicationReviewed(orgId: string): Promise<void> {
       .from("organizations")
       .select(
         `id, name, email, approval_status, rejection_reason,
-         applicant:users!created_by(email, locale, ...player_profiles!user_id(first_name))`,
+         applicant:users!created_by(email, locale, ...players!user_id(first_name))`,
       )
       .eq("id", orgId)
       .single();
@@ -96,13 +96,13 @@ export async function notifyMemberInvited(params: {
     ] = await Promise.all([
       supabaseAdmin.from("organizations").select("name").eq("id", orgId).single(),
       supabaseAdmin
-        .from("player_profiles")
+        .from("players")
         .select("first_name, last_name")
         .eq("user_id", inviterId)
         .maybeSingle(),
       supabaseAdmin
         .from("users")
-        .select("locale, ...player_profiles!user_id(first_name)")
+        .select("locale, ...players!user_id(first_name)")
         .eq("email", email)
         .is("deleted_at", null)
         .maybeSingle(),
@@ -151,8 +151,8 @@ export async function notifyInvitationResponded(invitationId: string): Promise<v
         `id, email, status, organization_id,
          roles(name),
          organizations(name),
-         inviter:users!invited_by(email, deleted_at, locale, ...player_profiles!user_id(first_name)),
-         responder:users!responded_by(...player_profiles!user_id(first_name, last_name))`,
+         inviter:users!invited_by(email, deleted_at, locale, ...players!user_id(first_name)),
+         responder:users!responded_by(...players!user_id(first_name, last_name))`,
       )
       .eq("id", invitationId)
       .single();

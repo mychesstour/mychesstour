@@ -382,7 +382,7 @@ describe("POST /api/v1/auth/signup/create-account", () => {
     expect(res.status).toBe(500);
     expect(json.error.message).toMatch(/failed to store verification code/i);
 
-    // public.users row deleted (cascades player_profiles) AND auth user deleted
+    // public.users row deleted (cascades players) AND auth user deleted
     expect(mockDelete).not.toHaveBeenCalled();
     expect(mockDeleteUser).toHaveBeenCalledWith(NEW_USER_ID);
 

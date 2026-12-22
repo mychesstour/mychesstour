@@ -1,13 +1,16 @@
 -- =============================================================================
--- Regression test for one player profile per FIDE ID and per MCF ID (#781).
+-- Regression test for one player per FIDE ID and per national rating id
+-- (#781, #1082).
 --
 -- Covers:
---   U1  any number of profiles can leave fide_id and mcf_id NULL
+--   U1  any number of players can leave fide_id and the national rating id NULL
 --   U2  giving a second profile a FIDE ID another profile holds fails with
 --       unique_violation (23505)
---   U3  the same for an MCF ID
+--   U3  the same for an MCF ID (national_rating_id within country MY)
 --   U4  a profile can be saved again with its own IDs unchanged
 --   U5  once the holder clears the ID, another profile can take it
+--   U6  an id needs its federation's record (fide_players / national_players),
+--       and a national id needs its country
 --
 -- HOW TO RUN: paste into the Supabase SQL editor (service role) AFTER applying
 -- the current migrations. Runs inside a transaction that ROLLBACKs, so it builds
@@ -15,7 +18,7 @@
 -- back); on success it prints "ALL SCENARIOS PASSED" via NOTICE.
 --
 -- Inserts into auth.users directly to fire on_auth_user_created, which creates
--- the users and player_profiles rows the scenarios update.
+-- the users and players rows the scenarios update.
 -- =============================================================================
 
 BEGIN;
@@ -33,6 +36,10 @@ DECLARE
   v_refused boolean;
   v_holder  uuid;
 BEGIN
+  -- Ids can only be claimed once the federations' records hold them.
+  INSERT INTO fide_players (id, name) VALUES (v_fide, 'Alpha, Uniq');
+  INSERT INTO national_players (id, country, name) VALUES (v_mcf, 'MY', 'Uniq Alpha');
+
   INSERT INTO auth.users (id, email, raw_user_meta_data) VALUES
     (v_auth_a, 'unique-ids-a@test.local', '{"first_name":"Uniq","last_name":"Alpha"}'::jsonb),
     (v_auth_b, 'unique-ids-b@test.local', '{"first_name":"Uniq","last_name":"Bravo"}'::jsonb),
@@ -42,22 +49,22 @@ BEGIN
   SELECT id INTO STRICT v_user_c FROM users WHERE id = v_auth_c;
 
   -- ---- U1: several NULL IDs are allowed ------------------------------------
-  UPDATE player_profiles SET fide_id = NULL, mcf_id = NULL
+  UPDATE players SET fide_id = NULL, national_rating_id = NULL, national_rating_country = NULL
   WHERE user_id IN (v_user_a, v_user_b, v_user_c);
-  IF (SELECT count(*) FROM player_profiles
+  IF (SELECT count(*) FROM players
       WHERE user_id IN (v_user_a, v_user_b, v_user_c)
-        AND fide_id IS NULL AND mcf_id IS NULL) <> 3 THEN
+        AND fide_id IS NULL AND national_rating_id IS NULL) <> 3 THEN
     RAISE EXCEPTION 'U1 FAIL: expected three profiles with no FIDE or MCF ID';
   END IF;
   RAISE NOTICE 'U1 PASS — several profiles can leave both IDs empty';
 
-  UPDATE player_profiles SET fide_id = v_fide, mcf_id = v_mcf
+  UPDATE players SET fide_id = v_fide, national_rating_id = v_mcf, national_rating_country = 'MY'
   WHERE user_id = v_user_a;
 
   -- ---- U2: a taken FIDE ID is refused ---------------------------------------
   v_refused := false;
   BEGIN
-    UPDATE player_profiles SET fide_id = v_fide WHERE user_id = v_user_b;
+    UPDATE players SET fide_id = v_fide WHERE user_id = v_user_b;
   EXCEPTION WHEN unique_violation THEN
     v_refused := true;
   END;
@@ -69,7 +76,8 @@ BEGIN
   -- ---- U3: a taken MCF ID is refused ----------------------------------------
   v_refused := false;
   BEGIN
-    UPDATE player_profiles SET mcf_id = v_mcf WHERE user_id = v_user_b;
+    UPDATE players SET national_rating_id = v_mcf, national_rating_country = 'MY'
+    WHERE user_id = v_user_b;
   EXCEPTION WHEN unique_violation THEN
     v_refused := true;
   END;
@@ -79,18 +87,52 @@ BEGIN
   RAISE NOTICE 'U3 PASS — an MCF ID already held by another profile is refused';
 
   -- ---- U4: the holder can save its own IDs again ----------------------------
-  UPDATE player_profiles SET fide_id = v_fide, mcf_id = v_mcf, gender = 'male'
+  UPDATE players SET fide_id = v_fide, national_rating_id = v_mcf, national_rating_country = 'MY', gender = 'male'
   WHERE user_id = v_user_a;
   RAISE NOTICE 'U4 PASS — a profile can be saved with its own IDs unchanged';
 
   -- ---- U5: a released ID can be taken ---------------------------------------
-  UPDATE player_profiles SET fide_id = NULL, mcf_id = NULL WHERE user_id = v_user_a;
-  UPDATE player_profiles SET fide_id = v_fide, mcf_id = v_mcf WHERE user_id = v_user_c;
-  SELECT user_id INTO v_holder FROM player_profiles WHERE fide_id = v_fide AND mcf_id = v_mcf;
+  UPDATE players SET fide_id = NULL, national_rating_id = NULL, national_rating_country = NULL
+  WHERE user_id = v_user_a;
+  UPDATE players SET fide_id = v_fide, national_rating_id = v_mcf, national_rating_country = 'MY'
+  WHERE user_id = v_user_c;
+  SELECT user_id INTO v_holder FROM players
+  WHERE fide_id = v_fide AND national_rating_id = v_mcf AND national_rating_country = 'MY';
   IF v_holder IS DISTINCT FROM v_user_c THEN
     RAISE EXCEPTION 'U5 FAIL: expected the released IDs on the third profile (found %)', v_holder;
   END IF;
   RAISE NOTICE 'U5 PASS — once released, an ID can be taken by another profile';
+
+  -- ---- U6: the federation's record and the country --------------------------
+  v_refused := false;
+  BEGIN
+    UPDATE players SET fide_id = v_fide - 10 WHERE user_id = v_user_b;
+  EXCEPTION WHEN foreign_key_violation THEN
+    v_refused := true;
+  END;
+  IF NOT v_refused THEN
+    RAISE EXCEPTION 'U6 FAIL: a FIDE ID with no fide_players row was claimed';
+  END IF;
+  v_refused := false;
+  BEGIN
+    UPDATE players SET national_rating_id = v_mcf - 10, national_rating_country = 'MY'
+    WHERE user_id = v_user_b;
+  EXCEPTION WHEN foreign_key_violation THEN
+    v_refused := true;
+  END;
+  IF NOT v_refused THEN
+    RAISE EXCEPTION 'U6 FAIL: a national id with no national_players row was claimed';
+  END IF;
+  v_refused := false;
+  BEGIN
+    UPDATE players SET national_rating_id = v_mcf WHERE user_id = v_user_b;
+  EXCEPTION WHEN check_violation THEN
+    v_refused := true;
+  END;
+  IF NOT v_refused THEN
+    RAISE EXCEPTION 'U6 FAIL: a national id was saved without its country';
+  END IF;
+  RAISE NOTICE 'U6 PASS — ids need their federation''s record, national ids their country';
 
   RAISE NOTICE 'ALL SCENARIOS PASSED';
 END;

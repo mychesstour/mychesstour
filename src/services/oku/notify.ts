@@ -10,7 +10,7 @@ import {
 export async function notifyOkuReviewed(playerId: string): Promise<void> {
   try {
     const { data, error } = await supabaseAdmin
-      .from("player_profiles")
+      .from("players")
       .select("oku_status, oku_rejection_reason")
       .eq("id", playerId)
       .single();

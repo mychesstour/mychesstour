@@ -102,7 +102,7 @@ const FULL_APPLICATION = {
     last_name: "Wei Hao",
     email: "weihao@gmail.com",
     created_at: "2026-01-15T00:00:00Z",
-    player_profiles: {
+    players: {
       fide_id: 5834567,
       fide_rating: { standard: 1923, rapid: 1900 },
       title: "FM",

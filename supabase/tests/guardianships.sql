@@ -58,23 +58,23 @@ BEGIN
   END;
 
   BEGIN
-    UPDATE player_profiles SET first_name = '  ' WHERE id = v_child;
+    UPDATE players SET first_name = '  ' WHERE id = v_child;
     RAISE EXCEPTION 'G1 FAIL: a player was given a blank name';
   EXCEPTION WHEN check_violation THEN NULL;
   END;
 
   BEGIN
-    UPDATE player_profiles SET contact_email = 'ada@test.local' WHERE user_id = v_adult;
+    UPDATE players SET contact_email = 'ada@test.local' WHERE user_id = v_adult;
     RAISE EXCEPTION 'G1 FAIL: a player with an account was given a contact email';
   EXCEPTION WHEN check_violation THEN NULL;
   END;
 
   BEGIN
-    UPDATE player_profiles SET contact_email = 'Kai@Test.Local' WHERE id = v_child;
+    UPDATE players SET contact_email = 'Kai@Test.Local' WHERE id = v_child;
     RAISE EXCEPTION 'G1 FAIL: a contact email was stored with capitals';
   EXCEPTION WHEN check_violation THEN NULL;
   END;
-  UPDATE player_profiles SET contact_email = 'kai@test.local' WHERE id = v_child;
+  UPDATE players SET contact_email = 'kai@test.local' WHERE id = v_child;
   RAISE NOTICE 'G1 PASS — account email, player name and contact email rules hold';
 
   -- ===== G3 ===============================================================
@@ -166,7 +166,7 @@ BEGIN
 
   -- ===== G4 ===============================================================
   BEGIN
-    DELETE FROM player_profiles WHERE id = v_child;
+    DELETE FROM players WHERE id = v_child;
     RAISE EXCEPTION 'G4 FAIL: a dependent was deleted out from under a guardianship';
   EXCEPTION WHEN foreign_key_violation THEN NULL;
   END;

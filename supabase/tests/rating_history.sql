@@ -10,7 +10,8 @@
 --   R3  the CHECKs (positive ids and ratings, month on its first day), and a
 --       FIDE rating needs FIDE's record in fide_players
 --   R4  clients can read the tables and views but not write them
---   R5  player_profiles no longer carries the rating columns
+--   R5  players carries no rating columns, no stored FIDE name check (the
+--       readers match the name against fide_players, #1082) and no mcf_id
 --
 -- HOW TO RUN: paste into the Supabase SQL editor (service role) AFTER applying
 -- the current migrations. Runs inside a transaction that ROLLBACKs and keeps
@@ -56,7 +57,7 @@ $$;
 DO $$
 DECLARE
   v_user    uuid;
-  v_player  player_profiles;
+  v_player  players;
   v_this    date := date_trunc('month', current_date::timestamp)::date;
   v_next    date := (date_trunc('month', current_date::timestamp) + interval '1 month')::date;
   v_row     fide_ratings;
@@ -97,14 +98,16 @@ BEGIN
   END IF;
 
   v_user := test.account('rh-player@test.local', 'Rh', 'Player');
-  UPDATE player_profiles SET fide_id = 900001, mcf_id = 700001 WHERE user_id = v_user
+  UPDATE players SET fide_id = 900001, national_rating_id = 700001, national_rating_country = 'MY'
+   WHERE user_id = v_user
     RETURNING * INTO v_player;
   IF (SELECT standard FROM current_fide_rating(v_player)) <> 1540
      OR (SELECT count(*) FROM current_fide_rating(v_player)) <> 1
      OR (SELECT rating FROM current_mcf_rating(v_player)) <> 1250 THEN
     RAISE EXCEPTION 'R2 FAIL: the computed relationships are not the latest month';
   END IF;
-  UPDATE player_profiles SET fide_id = NULL, mcf_id = NULL WHERE id = v_player.id
+  UPDATE players SET fide_id = NULL, national_rating_id = NULL, national_rating_country = NULL
+   WHERE id = v_player.id
     RETURNING * INTO v_player;
   IF EXISTS (SELECT 1 FROM current_fide_rating(v_player)) OR EXISTS (SELECT 1 FROM current_mcf_rating(v_player)) THEN
     RAISE EXCEPTION 'R2 FAIL: a profile with no ids has ratings';
@@ -154,15 +157,16 @@ BEGIN
   RESET ROLE;
   RAISE NOTICE 'R4 PASS — anyone reads ratings, no client writes them';
 
-  -- ===== R5: the columns left player_profiles ===============================
+  -- ===== R5: the columns left players ===============================
   IF EXISTS (
     SELECT 1 FROM pg_attribute
-    WHERE attrelid = 'player_profiles'::regclass AND NOT attisdropped
-      AND attname IN ('fide_standard_rating', 'fide_rapid_rating', 'fide_blitz_rating', 'title', 'national_rating')
+    WHERE attrelid = 'players'::regclass AND NOT attisdropped
+      AND attname IN ('fide_standard_rating', 'fide_rapid_rating', 'fide_blitz_rating', 'title', 'national_rating',
+                      'fide_name_verified', 'fide_verified_name', 'fide_rating_synced_at', 'mcf_id')
   ) THEN
-    RAISE EXCEPTION 'R5 FAIL: player_profiles still has rating columns';
+    RAISE EXCEPTION 'R5 FAIL: players still has rating columns';
   END IF;
-  RAISE NOTICE 'R5 PASS — player_profiles keeps only the ids and the name check';
+  RAISE NOTICE 'R5 PASS — players keeps only the ids';
 
   RAISE NOTICE 'ALL SCENARIOS PASSED';
 END $$;

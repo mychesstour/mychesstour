@@ -1,6 +1,6 @@
 export const AVATAR_BUCKET = "avatars";
 
-type AvatarOwner = "users" | "organizations";
+type AvatarOwner = "players" | "organizations";
 
 export function avatarUrl(path: string | null | undefined): string | null {
   if (!path) return null;

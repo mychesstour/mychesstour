@@ -69,7 +69,7 @@ async function ProfileNudgeSlot() {
 
   const supabase = await createClient();
   const { data: profile } = await supabase
-    .from("player_profiles")
+    .from("players")
     .select("gender, date_of_birth, nationality")
     .eq("user_id", claims.id)
     .maybeSingle();
