@@ -100,8 +100,8 @@ BEGIN
   -- ===== F2 ===============================================================
   BEGIN
     SET LOCAL ROLE authenticated;
-    INSERT INTO refunds (registration_id, refund_amount_cents, reason, requested_by)
-      VALUES (v_reg_player, v_gross * 100, 'tournament_cancelled', v_player);
+    INSERT INTO refunds (registration_id, payment_id, reason)
+      VALUES (v_reg_player, (SELECT current_payment_id FROM registrations WHERE id = v_reg_player), 'tournament_cancelled');
     RAISE EXCEPTION 'F2 FAIL: player inserted an inflated refund on own registration';
   EXCEPTION WHEN insufficient_privilege THEN
     NULL;
@@ -111,8 +111,8 @@ BEGIN
   -- ===== F3 ===============================================================
   BEGIN
     SET LOCAL ROLE authenticated;
-    INSERT INTO refunds (registration_id, refund_amount_cents, reason, requested_by)
-      VALUES (v_reg_other, 1, 'tournament_cancelled', v_player);
+    INSERT INTO refunds (registration_id, payment_id, reason)
+      VALUES (v_reg_other, (SELECT current_payment_id FROM registrations WHERE id = v_reg_other), 'tournament_cancelled');
     RAISE EXCEPTION 'F3 FAIL: player inserted a refund on another player''s registration';
   EXCEPTION WHEN insufficient_privilege THEN
     NULL;
@@ -139,7 +139,8 @@ BEGIN
   IF v_count <> 2 THEN
     RAISE EXCEPTION 'F4 FAIL: % refunds queued (expected 2)', v_count;
   END IF;
-  SELECT refund_amount_cents INTO v_amount FROM refunds WHERE registration_id = v_reg_player;
+  SELECT p.gross_amount_cents INTO v_amount FROM refunds f JOIN payments p ON p.id = f.payment_id
+  WHERE f.registration_id = v_reg_player;
   IF v_amount <> v_gross THEN
     RAISE EXCEPTION 'F4 FAIL: refund amount % (expected the % paid)', v_amount, v_gross;
   END IF;

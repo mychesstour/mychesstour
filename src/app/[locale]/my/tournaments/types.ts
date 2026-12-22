@@ -48,7 +48,7 @@ export interface PlayerRegistration {
   refund: {
     state: RefundState;
     amount_cents: number;
-    requested_at: string;
+    created_at: string;
     /** When the refund cleared; set exactly when state is "refunded". */
     processed_at: string | null;
   } | null;

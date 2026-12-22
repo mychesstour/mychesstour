@@ -376,8 +376,8 @@ describe("GET /api/v1/me/registrations", () => {
           tournaments: { ...makeRegistration().tournaments, status: "cancelled" },
           refunds: [
             {
-              refund_amount_cents: 5500,
-              requested_at: "2026-03-10T00:00:00Z",
+              payment: { gross_amount_cents: 5500 },
+              created_at: "2026-03-10T00:00:00Z",
               processed_at: "2026-03-11T00:00:00Z",
               failed_at: null,
             },
@@ -390,7 +390,7 @@ describe("GET /api/v1/me/registrations", () => {
       expect(json.data[0].refund).toEqual({
         state: "refunded",
         amount_cents: 5500,
-        requested_at: "2026-03-10T00:00:00Z",
+        created_at: "2026-03-10T00:00:00Z",
         processed_at: "2026-03-11T00:00:00Z",
       });
     });
@@ -403,8 +403,8 @@ describe("GET /api/v1/me/registrations", () => {
         makeRegistration({
           refunds: [
             {
-              refund_amount_cents: 5500,
-              requested_at: "2026-03-10T00:00:00Z",
+              payment: { gross_amount_cents: 5500 },
+              created_at: "2026-03-10T00:00:00Z",
               processed_at: null,
               failed_at: failedAt,
             },

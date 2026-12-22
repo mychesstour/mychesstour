@@ -21,8 +21,8 @@ export async function notifyRefundSettlement(
     const { data, error } = await supabaseAdmin
       .from("refunds")
       .select(
-        `refund_amount_cents,
-         registration:registrations!registration_id(
+        `payment:payments!refunds_payment_id_registration_id_fkey(gross_amount_cents),
+         registration:registrations!refunds_registration_id_fkey(
            participant:players!player_id(first_name, last_name, user_id),
            tournament:tournaments(name),
            payment:payments!current_payment_id(
@@ -34,7 +34,7 @@ export async function notifyRefundSettlement(
            )
          )`,
       )
-      .eq("id", refundId)
+      .eq("id", Number(refundId))
       .single();
     if (error || !data) {
       console.error(
@@ -69,7 +69,7 @@ export async function notifyRefundSettlement(
         tournamentName:
           row.registration?.tournament?.name ??
           translatorFor(locale)("Emails.tournamentFallback"),
-        amountCents: row.refund_amount_cents,
+        amountCents: row.payment.gross_amount_cents,
         paymentMethod: describePaymentMethod(
           row.registration?.payment?.payment_method,
           locale,

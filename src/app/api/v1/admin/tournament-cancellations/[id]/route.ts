@@ -27,8 +27,8 @@ import {
   nameForRecipient,
 } from "@/services/email/participant-recipients";
 
-const UUID_RE =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const ID_RE = /^[1-9]\d{0,9}$/;
+const MAX_ID = 2_147_483_647;
 
 // Registration states that still represent an active spot in the tournament and
 // therefore warrant a cancellation notice. Players whose registration already
@@ -231,7 +231,7 @@ async function handlePatch(
 ): Promise<NextResponse> {
   const { id } = await params;
 
-  if (!UUID_RE.test(id)) {
+  if (!ID_RE.test(id) || Number(id) > MAX_ID) {
     return NextResponse.json(
       { error: { code: "VALIDATION_ERROR", message: "Invalid request ID" } },
       { status: 400 },
@@ -266,7 +266,7 @@ async function handlePatch(
     );
   }
 
-  let body: { action?: string; rejection_reason?: string };
+  let body: { action?: string; review_note?: string };
   try {
     body = await request.json();
   } catch {
@@ -276,7 +276,7 @@ async function handlePatch(
     );
   }
 
-  const { action, rejection_reason } = body;
+  const { action, review_note } = body;
 
   if (action !== "approve" && action !== "reject") {
     return NextResponse.json(
@@ -292,13 +292,13 @@ async function handlePatch(
 
   if (
     action === "reject" &&
-    (typeof rejection_reason !== "string" || !rejection_reason.trim())
+    (typeof review_note !== "string" || !review_note.trim())
   ) {
     return NextResponse.json(
       {
         error: {
           code: "VALIDATION_ERROR",
-          message: "rejection_reason must be a non-empty string when rejecting",
+          message: "review_note must be a non-empty string when rejecting",
         },
       },
       { status: 400 },
@@ -308,10 +308,10 @@ async function handlePatch(
   const { data, error } = await supabaseAdmin.rpc(
     "review_tournament_cancellation",
     {
-      p_request_id: id,
+      p_request_id: Number(id),
       p_reviewer_id: user.id,
       p_action: action,
-      p_rejection_reason: action === "reject" ? rejection_reason!.trim() : null,
+      p_review_note: action === "reject" ? review_note!.trim() : null,
     },
   );
 
@@ -388,7 +388,7 @@ async function handlePatch(
         tournamentName,
         approved: action === "approve",
         rejectionReason:
-          action === "reject" ? rejection_reason!.trim() : undefined,
+          action === "reject" ? review_note!.trim() : undefined,
       }),
     );
   }

@@ -36,13 +36,13 @@ vi.mock("@/services/email/email", () => ({
 
 import { notifyRefundSettlement } from "../notify";
 
-const REFUND = "55555555-5555-5555-5555-555555555555";
+const REFUND = "55";
 
 function givenRefund(overrides: Record<string, unknown> = {}) {
   tables.refunds = [
     {
       data: {
-        refund_amount_cents: 11000,
+        payment: { gross_amount_cents: 11000 },
         registration: {
           participant: { first_name: "Farid", last_name: "Hamzah", user_id: "farid-id" },
           tournament: { name: "KL Open" },

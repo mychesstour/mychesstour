@@ -172,8 +172,8 @@ BEGIN
     RAISE EXCEPTION 'O5 FAIL: nothing was booked';
   END IF;
 
-  INSERT INTO refunds (registration_id, refund_amount_cents, reason)
-    VALUES (v_regs[1], v_gross, 'tournament_cancelled');
+  INSERT INTO refunds (registration_id, payment_id, reason)
+    VALUES (v_regs[1], (SELECT current_payment_id FROM registrations WHERE id = v_regs[1]), 'tournament_cancelled');
   v_res := record_out_of_band_refund('oob-purchase-partial', 'oob-refund-6', v_gross * 2);
   IF (v_res->>'recorded')::boolean OR (v_res->>'refundable_cents')::integer <> v_gross THEN
     RAISE EXCEPTION 'O5 FAIL: a line with a live refund isn''t refundable, got %', v_res;

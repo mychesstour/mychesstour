@@ -26,7 +26,7 @@ DECLARE
   v_user_a uuid; v_user_b uuid; v_user_c uuid; v_user_d uuid;
   v_reg_a  uuid; v_reg_b  uuid; v_reg_c  uuid; v_reg_d  uuid;
   v_pay    bigint;
-  v_refund_a uuid; v_refund_b uuid; v_refund_c uuid; v_refund_d uuid;
+  v_refund_a integer; v_refund_b integer; v_refund_c integer; v_refund_d integer;
   v_res     jsonb;
   v_gross   integer;
   v_request integer;
@@ -98,8 +98,8 @@ BEGIN
   PERFORM test.settle_registration_payment(v_pay, true, v_gross, 'visa');
   UPDATE checkout_attempts SET chip_purchase_id = 'sweep-purchase-d'
     WHERE id = (SELECT checkout_attempt_id FROM payments WHERE id = v_pay);
-  INSERT INTO refunds (registration_id, refund_amount_cents, reason, requested_by, requested_at)
-    VALUES (v_reg_d, v_gross, 'tournament_cancelled', v_user_d, now() - interval '1 hour')
+  INSERT INTO refunds (registration_id, payment_id, reason, created_at)
+    VALUES (v_reg_d, (SELECT current_payment_id FROM registrations WHERE id = v_reg_d), 'tournament_cancelled', now() - interval '1 hour')
     RETURNING id INTO v_refund_d;
 
   INSERT INTO tournament_cancellation_requests (tournament_id, requested_by, reason)

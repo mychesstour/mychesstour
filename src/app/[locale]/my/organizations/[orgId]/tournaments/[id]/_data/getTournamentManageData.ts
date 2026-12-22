@@ -48,12 +48,12 @@ interface ManageParticipant {
 
 /** A live (non-rejected) refund to one of the tournament's players. */
 interface ManageRefund {
-  id: string;
+  id: number;
   registration_id: string;
   player_name: string;
   amount_cents: number;
   state: RefundState;
-  requested_at: string;
+  created_at: string;
   /** When it cleared; set exactly when state is "refunded". */
   processed_at: string | null;
 }
@@ -300,10 +300,10 @@ async function loadTournamentManageData(
     const { data: refundRows, error: refundErr } = await supabaseAdmin
       .from("refunds")
       .select(
-        "id, registration_id, refund_amount_cents, requested_at, processed_at, failed_at, registration:registrations!inner(tournament_id)",
+        "id, registration_id, created_at, processed_at, failed_at, registration:registrations!refunds_registration_id_fkey!inner(tournament_id), payment:payments!refunds_payment_id_registration_id_fkey(gross_amount_cents)",
       )
       .eq("registration.tournament_id", id)
-      .order("requested_at", { ascending: true });
+      .order("created_at", { ascending: true });
     if (refundErr) {
       return internalError(`failed to load refunds for ${id}`, refundErr);
     }
@@ -314,9 +314,9 @@ async function loadTournamentManageData(
       id: r.id,
       registration_id: r.registration_id,
       player_name: names.get(r.registration_id) ?? "Player",
-      amount_cents: r.refund_amount_cents,
+      amount_cents: r.payment.gross_amount_cents,
       state: refundState(r),
-      requested_at: r.requested_at,
+      created_at: r.created_at,
       processed_at: r.processed_at,
     }));
   }

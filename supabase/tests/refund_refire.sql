@@ -29,7 +29,7 @@ DECLARE
   v_user_a uuid; v_user_b uuid; v_user_c uuid;
   v_reg_a  uuid; v_reg_b  uuid; v_reg_c  uuid;
   v_pay_a  bigint; v_pay_b  bigint; v_pay_c  bigint;
-  v_refund_a uuid; v_refund_b uuid; v_refund_c uuid;
+  v_refund_a integer; v_refund_b integer; v_refund_c integer;
   v_res     jsonb;
   v_gross   integer;
   v_request integer;

@@ -113,10 +113,10 @@ BEGIN
   v_pay_stranger := (v_res->>'payment_id')::bigint;
   PERFORM test.settle_registration_payment(v_pay_stranger, true, v_gross, 'visa');
 
-  INSERT INTO refunds (registration_id, refund_amount_cents, reason, requested_by)
-    VALUES (v_reg_child, v_gross, 'tournament_cancelled', v_guardian),
-           (v_reg_adult, v_gross, 'tournament_cancelled', v_adult),
-           (v_reg_stranger, v_gross, 'tournament_cancelled', v_stranger);
+  INSERT INTO refunds (registration_id, payment_id, reason)
+    VALUES (v_reg_child, (SELECT current_payment_id FROM registrations WHERE id = v_reg_child), 'tournament_cancelled'),
+           (v_reg_adult, (SELECT current_payment_id FROM registrations WHERE id = v_reg_adult), 'tournament_cancelled'),
+           (v_reg_stranger, (SELECT current_payment_id FROM registrations WHERE id = v_reg_stranger), 'tournament_cancelled');
 
   IF (SELECT user_id FROM payments WHERE id = v_pay_child) <> v_guardian THEN
     RAISE EXCEPTION 'SETUP FAIL: the child''s payment is not the guardian''s';

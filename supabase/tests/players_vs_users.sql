@@ -93,9 +93,9 @@ BEGIN
   v_pay_b := (v_res->>'payment_id')::bigint;
   PERFORM test.settle_registration_payment(v_pay_b, true, v_gross, 'visa');
 
-  INSERT INTO refunds (registration_id, refund_amount_cents, reason, requested_by)
-    VALUES (v_reg_a, v_gross, 'tournament_cancelled', v_a),
-           (v_reg_b, v_gross, 'tournament_cancelled', v_b);
+  INSERT INTO refunds (registration_id, payment_id, reason)
+    VALUES (v_reg_a, (SELECT current_payment_id FROM registrations WHERE id = v_reg_a), 'tournament_cancelled'),
+           (v_reg_b, (SELECT current_payment_id FROM registrations WHERE id = v_reg_b), 'tournament_cancelled');
 
   -- Give B a global role, so I5's self-only check has something to not-see.
   INSERT INTO roles (name, scope) VALUES ('platform_admin', 'global')

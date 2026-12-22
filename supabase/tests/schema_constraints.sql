@@ -115,8 +115,6 @@ BEGIN
     format('UPDATE checkout_attempts SET currency = ''myr'' WHERE id = (SELECT checkout_attempt_id FROM payments WHERE id = %L)', v_pay));
   PERFORM pg_temp.expect_check('C1 attempt paid', 'chk_checkout_attempts_paid_at',
     format('UPDATE checkout_attempts SET status = ''paid'' WHERE id = (SELECT checkout_attempt_id FROM payments WHERE id = %L)', v_pay));
-  PERFORM pg_temp.expect_check('C1 refund amount', 'chk_refund_amount_positive',
-    format('INSERT INTO refunds (registration_id, refund_amount_cents, reason) VALUES (%L, 0, ''tournament_cancelled'')', v_reg));
   PERFORM pg_temp.expect_check('C1 funder email', 'chk_prize_funding_email',
     format('INSERT INTO prize_fundings (tournament_id, funder_name, funder_email, amount_cents) VALUES (%L, ''Acme'', ''not-an-email'', 100)', v_t));
   RAISE NOTICE 'C1 PASS — the two-way and value CHECKs refuse what they rule out';
