@@ -246,14 +246,13 @@ describe("syncFidePlayer", () => {
     expect(mockUpsert).toHaveBeenNthCalledWith(
       2,
       {
-        fide_id: 1503014,
+        id: 1503014,
         month: "2026-08-01",
-        standard_rating: 2823,
-        rapid_rating: 2801,
-        blitz_rating: 2860,
-        title: "GM",
+        standard: 2823,
+        rapid: 2801,
+        blitz: 2860,
       },
-      { onConflict: "fide_id,month" },
+      { onConflict: "id,month" },
     );
     expect(mockFrom).toHaveBeenCalledWith("player_profiles");
     expect(mockUpdate).toHaveBeenCalledWith({
@@ -276,8 +275,7 @@ describe("syncFidePlayer", () => {
     expect(result).toBe("updated");
     expect(mockUpsert.mock.calls[1][0]).toMatchObject({
       month: "2026-07-01",
-      standard_rating: 2823,
-      title: "GM",
+      standard: 2823,
     });
     expect(mockUpdate).toHaveBeenCalledWith({
       fide_rating_synced_at: "2026-07-02T00:00:00.000Z",
@@ -296,7 +294,7 @@ describe("syncFidePlayer", () => {
       "2026-07-02T00:00:00.000Z",
     );
     expect(mockUpsert.mock.calls[0][0].title).toBeNull();
-    expect(mockUpsert.mock.calls[1][0].title).toBeNull();
+    expect(mockUpsert.mock.calls[1][0]).not.toHaveProperty("title");
   });
 
   it("returns 'not_found' and writes nothing for an unknown ID", async () => {

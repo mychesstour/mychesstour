@@ -197,14 +197,13 @@ export async function saveFideRatings(
   if (playerError) return playerError;
   const { error } = await supabaseAdmin.from("fide_ratings").upsert(
     {
-      fide_id: fideId,
+      id: fideId,
       month: startOfMonth(toCalendarDateInTimeZone(syncedAt)),
-      standard_rating: player.standard,
-      rapid_rating: player.rapid,
-      blitz_rating: player.blitz,
-      title: player.title,
+      standard: player.standard,
+      rapid: player.rapid,
+      blitz: player.blitz,
     },
-    { onConflict: "fide_id,month" },
+    { onConflict: "id,month" },
   );
   return error;
 }

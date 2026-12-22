@@ -68,7 +68,7 @@ async function fetchStartingRank(
   const { data: registrations, error: regError } = await supabaseAdmin
     .from("registrations")
     .select(
-      "player_id, player:player_profiles!player_id(first_name, last_name, fide_id, nationality, mcf_id, gender, fide_name_verified, fide:current_fide_rating(standard_rating, rapid_rating, blitz_rating, title), mcf:current_mcf_rating(rating))",
+      "player_id, player:player_profiles!player_id(first_name, last_name, fide_id, nationality, mcf_id, gender, fide_name_verified, fide:current_fide_rating(standard, rapid, blitz), mcf:current_mcf_rating(rating))",
     )
     .eq("tournament_id", tournamentId)
     .eq("status", "confirmed");

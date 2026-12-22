@@ -183,17 +183,23 @@ isOneToOne: false
                   ]
                 },"fide_ratings": {
                   Row: {
-                    "blitz_rating": number | null,"created_at": string,"fide_id": number,"month": string,"rapid_rating": number | null,"standard_rating": number | null,"title": Database["public"]['Enums']["chess_title"] | null,"updated_at": string
+                    "blitz": number | null,"id": number,"month": string,"rapid": number | null,"standard": number | null,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "blitz_rating"?: number | null,"created_at"?: string,"fide_id": number,"month": string,"rapid_rating"?: number | null,"standard_rating"?: number | null,"title"?: Database["public"]['Enums']["chess_title"] | null,"updated_at"?: string
+                    "blitz"?: number | null,"id": number,"month": string,"rapid"?: number | null,"standard"?: number | null,"updated_at"?: string
                   }
                   Update: {
-                    "blitz_rating"?: number | null,"created_at"?: string,"fide_id"?: number,"month"?: string,"rapid_rating"?: number | null,"standard_rating"?: number | null,"title"?: Database["public"]['Enums']["chess_title"] | null,"updated_at"?: string
+                    "blitz"?: number | null,"id"?: number,"month"?: string,"rapid"?: number | null,"standard"?: number | null,"updated_at"?: string
                   }
                   Relationships: [
-                    
+                    {
+      foreignKeyName: "fide_ratings_id_fkey"
+      columns: ["id"]
+isOneToOne: false
+      referencedRelation: "fide_players"
+      referencedColumns: ["id"]
+    }
                   ]
                 },"guardianship_age_out_notices": {
                   Row: {
@@ -1257,11 +1263,17 @@ isOneToOne: false
           Views: {
             "current_fide_ratings": {
                   Row: {
-                    "blitz_rating": number | null,"created_at": string,"fide_id": number,"month": string,"rapid_rating": number | null,"standard_rating": number | null,"title": Database["public"]['Enums']["chess_title"] | null,"updated_at": string
+                    "blitz": number | null,"id": number,"month": string,"rapid": number | null,"standard": number | null,"updated_at": string
                   }
                   ComputedFields: never
                   Relationships: [
-                    
+                    {
+      foreignKeyName: "fide_ratings_id_fkey"
+      columns: ["id"]
+isOneToOne: false
+      referencedRelation: "fide_players"
+      referencedColumns: ["id"]
+    }
                   ]
                 },"current_mcf_ratings": {
                   Row: {

@@ -46,7 +46,7 @@ async function handleGet(): Promise<NextResponse> {
       supabaseAdmin
         .from("player_profiles")
         .select(
-          "id, first_name, last_name, date_of_birth, gender, nationality, oku_status, oku_rejection_reason, fide_id, fide_rating_synced_at, fide_verified_name, mcf_id, fide_name_verified, fide:current_fide_rating(standard_rating, rapid_rating, blitz_rating, title), mcf:current_mcf_rating(rating)",
+          "id, first_name, last_name, date_of_birth, gender, nationality, oku_status, oku_rejection_reason, fide_id, fide_rating_synced_at, fide_verified_name, mcf_id, fide_name_verified, fide:current_fide_rating(standard, rapid, blitz), mcf:current_mcf_rating(rating)",
         )
         .eq("user_id", claims.id)
         .maybeSingle(),
