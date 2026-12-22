@@ -10,26 +10,22 @@
 -- Covers:
 --   R1  redact_jsonb_columns masks listed keys, leaves the rest untouched, and
 --       is idempotent
---   R2  INSERT on player_bank_accounts redacts account_number in new_data
+--   R2  INSERT on organization_bank_accounts redacts account_number in new_data
 --   R3  UPDATE redacts BOTH old_data and new_data (the old value is the one
 --       that would otherwise sit in the log forever)
---   R4  oku_document_path is redacted too — it is a capability-bearing storage
---       path, not just a label
+--   R4  oku_verifications.document_path is left out of the snapshot
+--       altogether: it is a capability-bearing storage path to health data
 --   R5  NULL stays NULL, so "cleared" is still distinguishable from "set"
---   R6  a non-redacted table (tournaments) is unaffected
+--   R6  a non-redacted table (organizations) is unaffected
 --   R7  organization_documents.original_filename is redacted (#503): the
 --       uploader names the file, and an identity document's name often
 --       carries an IC number
 --   R8  filenames and paths keep ONLY an accepted extension, never "the last
 --       4 characters": a name with no extension, or one whose "extension" is
 --       really the end of an IC number, masks to a bare '****'
---   R9  organization_invitations.token_hash (#470) is masked to its last 4
---       characters; the invitee's address and the rest of the row are kept
---
--- organization_bank_accounts.account_number and organization_documents.
--- storage_path (#518) are covered by scenario A1 in
--- supabase/tests/organizer_onboarding.sql, alongside the organization_id scoping
--- they need. Redaction is the same mechanism; only the column list differs.
+--   R9  token_hash on organization_invitations (#470), helper_invitations and
+--       account_handover is masked to its last 4 characters; the address and
+--       the rest of the row are kept
 --
 -- HOW TO RUN: paste into the Supabase SQL editor (service role) AFTER applying
 -- the current migrations. Runs inside a transaction that ROLLBACKs, so it builds
@@ -43,6 +39,7 @@ DO $$
 DECLARE
   v_user  uuid;
   v_bank  uuid;
+  v_name  text;
   v_org   uuid;
   v_tour  uuid;
   v_got   text;
@@ -83,15 +80,17 @@ BEGIN
   -- ---- fixtures (service role: RLS not enforced) --------------------------
   v_user := test.account('redaction@test.local', 'R', 'T', gen_random_uuid());
 
+  v_org := test.organization('REDACTION ORG');
+
   -- ---- R2: INSERT redacts new_data ----------------------------------------
-  -- A player's prize account (#523). players carried these columns
-  -- before they moved to player_bank_accounts.
-  PERFORM record_sensitive_data_consent(test.pid(v_user), 'financial', true, '2026-11-19');
-  v_bank := (set_player_bank_account(test.pid(v_user), 'MBBEMYKL', 'Maybank', 'Test Holder', '1234567890') ->> 'id')::uuid;
+  INSERT INTO organization_bank_accounts (
+    organization_id, bank_name, bank_code, account_holder, account_number
+  ) VALUES (v_org, 'Maybank', 'MBBEMYKL', 'REDACTION ORG', '1234567890')
+  RETURNING id INTO v_bank;
 
   SELECT new_data ->> 'account_number' INTO v_got
   FROM audit_logs
-  WHERE table_name = 'player_bank_accounts' AND record_id = v_bank::text AND action = 'INSERT';
+  WHERE table_name = 'organization_bank_accounts' AND record_id = v_bank::text AND action = 'INSERT';
 
   IF v_got IS DISTINCT FROM '****7890' THEN
     RAISE EXCEPTION 'R2 FAIL: new_data.account_number=% (expected ****7890)', v_got;
@@ -99,11 +98,11 @@ BEGIN
   RAISE NOTICE 'R2 PASS — INSERT snapshot redacted';
 
   -- ---- R3: UPDATE redacts old_data as well as new_data --------------------
-  UPDATE player_bank_accounts SET account_number = '9876543210' WHERE id = v_bank;
+  UPDATE organization_bank_accounts SET account_number = '9876543210' WHERE id = v_bank;
 
   SELECT old_data ->> 'account_number' INTO v_got
   FROM audit_logs
-  WHERE table_name = 'player_bank_accounts' AND record_id = v_bank::text AND action = 'UPDATE'
+  WHERE table_name = 'organization_bank_accounts' AND record_id = v_bank::text AND action = 'UPDATE'
   ORDER BY id DESC LIMIT 1;
 
   IF v_got IS DISTINCT FROM '****7890' THEN
@@ -112,7 +111,7 @@ BEGIN
 
   SELECT new_data ->> 'account_number' INTO v_got
   FROM audit_logs
-  WHERE table_name = 'player_bank_accounts' AND record_id = v_bank::text AND action = 'UPDATE'
+  WHERE table_name = 'organization_bank_accounts' AND record_id = v_bank::text AND action = 'UPDATE'
   ORDER BY id DESC LIMIT 1;
 
   IF v_got IS DISTINCT FROM '****3210' THEN
@@ -129,61 +128,51 @@ BEGIN
   END IF;
   RAISE NOTICE 'R3 PASS — UPDATE redacts both sides, no full number anywhere';
 
-  -- ---- R4: oku_document_path is redacted too ------------------------------
-  UPDATE players
-    SET oku_status = 'pending',
-        oku_document_path = 'players/' || test.pid(v_user)::text || '/oku/secret-card.pdf'
-    WHERE user_id = v_user;
+  -- ---- R4: the OKU card's path is left out --------------------------------
+  PERFORM record_sensitive_data_consent(test.pid(v_user), 'health', true, p_version => '2026-11-19');
+  INSERT INTO oku_verifications (player_id, document_path, submitted_by)
+  VALUES (test.pid(v_user), 'players/' || test.pid(v_user)::text || '/oku/secret-card.pdf', v_user);
 
-  SELECT new_data ->> 'oku_document_path' INTO v_got
+  SELECT new_data INTO v_json
   FROM audit_logs
-  WHERE table_name = 'players' AND record_id = test.pid(v_user)::text AND action = 'UPDATE'
+  WHERE table_name = 'oku_verifications' AND record_id = test.pid(v_user)::text AND action = 'INSERT'
   ORDER BY id DESC LIMIT 1;
 
-  IF v_got IS DISTINCT FROM '****.pdf' THEN
-    RAISE EXCEPTION 'R4 FAIL: oku_document_path=% (expected ****.pdf)', v_got;
+  IF v_json IS NULL OR v_json ? 'document_path' OR v_json ->> 'status' <> 'pending' THEN
+    RAISE EXCEPTION 'R4 FAIL: oku_verifications snapshot is %', v_json;
   END IF;
-  RAISE NOTICE 'R4 PASS — storage path redacted';
+  IF EXISTS (SELECT 1 FROM audit_logs WHERE new_data::text LIKE '%secret-card%' OR old_data::text LIKE '%secret-card%') THEN
+    RAISE EXCEPTION 'R4 FAIL: the OKU card''s path survives in audit_logs';
+  END IF;
+  RAISE NOTICE 'R4 PASS — the OKU card path never reaches the log';
 
   -- ---- R5: NULL stays NULL ------------------------------------------------
-  UPDATE players SET oku_status = 'none', oku_document_path = NULL WHERE user_id = v_user;
+  INSERT INTO organization_documents (organization_id, storage_path, original_filename)
+    VALUES (v_org, 'organizations/' || v_org::text || '/documents/blank.pdf', NULL);
 
-  SELECT new_data -> 'oku_document_path' INTO v_json
+  SELECT new_data -> 'original_filename' INTO v_json
   FROM audit_logs
-  WHERE table_name = 'players' AND record_id = test.pid(v_user)::text AND action = 'UPDATE'
+  WHERE table_name = 'organization_documents' AND organization_id = v_org AND action = 'INSERT'
   ORDER BY id DESC LIMIT 1;
 
   IF jsonb_typeof(v_json) <> 'null' THEN
-    RAISE EXCEPTION 'R5 FAIL: cleared column recorded as % (expected JSON null)', jsonb_typeof(v_json);
+    RAISE EXCEPTION 'R5 FAIL: an empty column recorded as % (expected JSON null)', jsonb_typeof(v_json);
   END IF;
-  RAISE NOTICE 'R5 PASS — cleared distinguishable from set';
+  RAISE NOTICE 'R5 PASS — empty distinguishable from set';
 
   -- ---- R6: unlisted tables are untouched ----------------------------------
-  INSERT INTO organizations (name, entity_type) VALUES ('REDACTION ORG', 'individual') RETURNING id INTO v_org;
-  INSERT INTO tournaments (
-    organization_id, name, venue_name, venue_state, venue_address,
-    start_date, end_date, registration_deadline, format_type, rounds, pairing_system, base_minutes, increment_seconds,
-    entry_fees, max_participants
-  ) VALUES (
-    v_org, 'REDACTION CUP', 'Hall', 'Selangor', '1 Test Road',
-    current_date + 30, current_date + 31, now() + interval '20 days',
-    'classical', 5, 'swiss',
-    90, 30,
-    '{"standard":{"amount_cents":10000}}'::jsonb, 20
-  ) RETURNING id INTO v_tour;
-
-  SELECT new_data ->> 'venue_name' INTO v_got
+  SELECT new_data ->> 'name' INTO v_name
   FROM audit_logs
-  WHERE table_name = 'tournaments' AND record_id = v_tour::text AND action = 'INSERT';
+  WHERE table_name = 'organizations' AND record_id = v_org::text AND action = 'INSERT';
 
-  IF v_got <> 'Hall' THEN
-    RAISE EXCEPTION 'R6 FAIL: tournaments snapshot was altered (venue_name=%)', v_got;
+  IF v_name IS DISTINCT FROM 'REDACTION ORG' THEN
+    RAISE EXCEPTION 'R6 FAIL: organizations snapshot was altered (name=%)', v_name;
   END IF;
   RAISE NOTICE 'R6 PASS — non-redacted tables unaffected';
 
   -- ---- R7: original_filename is redacted ----------------------------------
-  INSERT INTO organization_documents (organization_id, doc_type, storage_path, original_filename)
-    VALUES (v_org, 'identity_document', 'users/x/org-kyb/id.pdf', 'MyKad_880101-14-5678.pdf');
+  INSERT INTO organization_documents (organization_id, storage_path, original_filename)
+    VALUES (v_org, 'organizations/' || v_org::text || '/documents/id.pdf', 'MyKad_880101-14-5678.pdf');
 
   SELECT new_data ->> 'original_filename' INTO v_got
   FROM audit_logs
@@ -224,8 +213,8 @@ BEGIN
   END IF;
 
   -- And through the trigger, for both an uploaded name and a storage path.
-  INSERT INTO organization_documents (organization_id, doc_type, storage_path, original_filename)
-    VALUES (v_org, 'identity_document', 'users/x/org-kyb/990202-10-4321', 'IC 990202-10-4321');
+  INSERT INTO organization_documents (organization_id, storage_path, original_filename)
+    VALUES (v_org, 'organizations/' || v_org::text || '/documents/990202-10-4321', 'IC 990202-10-4321');
   IF EXISTS (
     SELECT 1 FROM audit_logs
     WHERE table_name = 'organization_documents' AND organization_id = v_org
@@ -239,17 +228,19 @@ BEGIN
   -- ---- R9: invitation token hashes ----------------------------------------
   -- The full trigger path (create, re-send, revoke) is scenario I17 in
   -- supabase/tests/organization_invitations.sql; this is the column list.
-  v_json := redact_audit_snapshot('organization_invitations', jsonb_build_object(
-    'token_hash', encode(sha256('r9-token'::bytea), 'hex'),
-    'email', 'r9@test.local',
-    'status', 'pending'
-  ));
-  IF v_json ->> 'token_hash' <> '****' || right(encode(sha256('r9-token'::bytea), 'hex'), 4) THEN
-    RAISE EXCEPTION 'R9 FAIL: token_hash=% (expected masked to the last 4)', v_json ->> 'token_hash';
-  END IF;
-  IF v_json ->> 'email' <> 'r9@test.local' OR v_json ->> 'status' <> 'pending' THEN
-    RAISE EXCEPTION 'R9 FAIL: an unlisted key was altered: %', v_json;
-  END IF;
+  FOREACH v_name IN ARRAY ARRAY['organization_invitations', 'helper_invitations', 'account_handover'] LOOP
+    v_json := redact_audit_snapshot(v_name, jsonb_build_object(
+      'token_hash', encode(sha256('r9-token'::bytea), 'hex'),
+      'target_email', 'r9@test.local',
+      'status', 'pending'
+    ));
+    IF v_json ->> 'token_hash' <> '****' || right(encode(sha256('r9-token'::bytea), 'hex'), 4) THEN
+      RAISE EXCEPTION 'R9 FAIL: % token_hash=% (expected masked to the last 4)', v_name, v_json ->> 'token_hash';
+    END IF;
+    IF v_json ->> 'target_email' <> 'r9@test.local' OR v_json ->> 'status' <> 'pending' THEN
+      RAISE EXCEPTION 'R9 FAIL: % an unlisted key was altered: %', v_name, v_json;
+    END IF;
+  END LOOP;
   RAISE NOTICE 'R9 PASS — invitation token hashes are masked';
 
   RAISE NOTICE 'ALL SCENARIOS PASSED';

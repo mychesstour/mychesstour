@@ -12,20 +12,20 @@ account's history is described in [account-deletion.md](./account-deletion.md).
 columns before the snapshot is written: enough to answer "did this change?",
 never enough to rebuild the value (#516, #518, #503).
 
-| Table                        | Columns                             | Kept                                               |
-| ---------------------------- | ----------------------------------- | -------------------------------------------------- |
-| `organization_bank_accounts` | `account_number`                    | Last 4 characters (`redact_jsonb_columns`)         |
-| `organization_invitations`   | `token_hash`                        | Last 4 characters (#470)                           |
-| `players`                    | `oku_document_path`                 | The file extension only (`redact_jsonb_filenames`) |
-| `organization_documents`     | `storage_path`, `original_filename` | The file extension only                            |
+| Table                                                                | Columns                             | Kept                                               |
+| -------------------------------------------------------------------- | ----------------------------------- | -------------------------------------------------- |
+| `organization_bank_accounts`                                         | `account_number`                    | Last 4 characters (`redact_jsonb_columns`)         |
+| `organization_invitations`, `helper_invitations`, `account_handover` | `token_hash`                        | Last 4 characters (#470)                           |
+| `oku_verifications`                                                  | `document_path`                     | Nothing: left out of the snapshot (#1093)          |
+| `organization_documents`                                             | `storage_path`, `original_filename` | The file extension only (`redact_jsonb_filenames`) |
 
 Filenames keep only an accepted extension (png, jpg, jpeg, webp, pdf), because
 the last 4 characters of a name with no extension can be the end of an IC
 number. **A new sensitive column must be added to `redact_audit_snapshot()` in
 the same PR that adds it.** Tests: `supabase/tests/audit_redaction.sql`.
 
-`date_of_birth`, `gender`, `oku_status`, `nationality` and `fide_id` are kept on
-purpose: an eligibility dispute ("I was entered in the wrong age band") turns on
+`date_of_birth`, `gender`, `nationality`, `fide_id` and an OKU verification's
+`status` are kept on purpose: an eligibility dispute ("I was entered in the wrong age band") turns on
 them. They go when the account is deleted instead
 (`anonymise_user_audit_logs`, [account-deletion.md](./account-deletion.md)).
 
@@ -45,29 +45,27 @@ describes it, and the Privacy Policy (the current version's
 `PrivacyMs.tsx`, shown on `/privacy` and in the signup modal) publishes it. A
 change touches all of them, plus a new migration.
 
-| Audited table                                                                                                                                                                                                      | Kept                                               |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------- |
-| `payments`, `refunds`, `payouts`, `organization_bank_accounts`, `organization_registered_names`, `organization_document_holds`, `tournament_reschedule_choices`, `tournaments`, `tournament_cancellation_requests` | Never pruned (7 years)                             |
-| `registrations` that were ever paid, confirmed or forfeited                                                                                                                                                        | Never pruned (7 years)                             |
-| `registrations` never paid (abandoned, failed or expired checkouts)                                                                                                                                                | 30 days after the tournament's registration closes |
-| `users`, `players`, `organizations`, `organization_memberships`, `organization_documents`, `organization_invitations`, `user_global_roles`                                                                         | 1 year                                             |
+| Audited table                                                                                                                                                     | Kept                                               |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------- |
+| `payments`, `refunds`, `payouts`, `organization_bank_accounts`, `tournaments`, `tournament_cancellation_requests`, and every other audited table not listed below | Never pruned (7 years)                             |
+| `registrations` that were ever paid, confirmed or forfeited                                                                                                       | Never pruned (7 years)                             |
+| `registrations` never paid (abandoned, failed or expired checkouts)                                                                                               | 30 days after the tournament's registration closes |
+| `users`, `players`, `player_details`, `organizations`, `organization_staff`, `organization_documents`, `organization_invitations`, `user_global_roles`            | 1 year                                             |
 
 - **Never pruned** covers the financial records and the evidence for them: the
   bank account a payout went to, the entry fee and prizes a player paid for,
   and the cancellation behind a refund. The 7-year obligation (Income Tax Act)
-  applies to them. Since #962 that includes the registered names a bank
-  account is matched against, the holds that stop the document purge, and
-  each player's reschedule answer (keep or refund), so switching an answer
-  keeps the earlier one. Names and holds are keyed by `organization_id`,
-  choices by `registration_id`. These rows aren't scoped to the organization,
-  so only platform admins read them: a hold's reason is an internal note. Disposal after 7 years isn't automated; it'll be a separate
-  job when the first rows reach that age.
+  applies to them. Disposal after 7 years isn't automated; it'll be a
+  separate job when the first rows reach that age.
+- `audit_trigger_func` finds the row's organization itself (#1093): an
+  `organizations` row is its own, a row with `organization_id` uses it, and
+  otherwise the organization of its `tournament_id` or `registration_id`.
+  A row about a person carries none.
 - A table not in `audit_log_retention()` is never pruned. A newly audited table
-  is kept until someone adds it to the policy. Audited today but not in the
-  policy, so kept indefinitely: `checkout_attempts`, `guardianships`,
-  `helper_invitations`, `commission_rates`, `tournament_winners`,
-  `tournament_reschedule_requests` and
-  `tournament_schedule_items`.
+  is kept until someone adds it to the policy. Audited but not in the policy,
+  so kept indefinitely, among others: `oku_verifications`, `guardianships`,
+  `helper_invitations`, `account_handover`, `profile_claim_requests`,
+  `checkout_attempts` and `commission_rates`.
 - A registration's rows qualify for the 30-day rule only while the registration
   exists, isn't `confirmed` or `forfeited`, and has no `paid` payment, and only
   once its tournament closed registration
