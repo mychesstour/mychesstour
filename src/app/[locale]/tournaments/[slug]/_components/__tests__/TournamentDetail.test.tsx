@@ -9,6 +9,7 @@ vi.mock("next/navigation", () => ({
 }));
 import type { TournamentDetail as TournamentDetailType } from "../../types";
 import type { StartingRankPlayer } from "../../types";
+import { prizeCategory, prizeRow } from "@/test/prizes";
 
 // ── Fixtures ─────────────────────────────────────────────────
 
@@ -36,18 +37,15 @@ const base: TournamentDetailType = {
       { type: "Early Bird", amount_cents: 3500, valid_until: "2026-05-01" },
     ],
   },
-  prizes: {
-    categories: [
-      {
-        name: "Open",
-        entries: [
-          { place: "1st Place", amount_cents: 300000 },
-          { place: "2nd Place", amount_cents: 200000 },
-          { place: "3rd Place", amount_cents: 100000 },
-        ],
-      },
-    ],
-  },
+  prizes: [
+    prizeCategory({
+      prizes: [
+        prizeRow({ id: "p1", placement: 1, cash_cents: 300000 }),
+        prizeRow({ id: "p2", placement: 2, cash_cents: 200000 }),
+        prizeRow({ id: "p3", placement: 3, cash_cents: 100000 }),
+      ],
+    }),
+  ],
   restrictions: {
     max_rating: 2200,
     min_age: null,
@@ -344,10 +342,18 @@ describe("register card price", () => {
 // ── Prizes section ────────────────────────────────────────────
 
 describe("prizes section", () => {
+  const special = (name: string, prize = {}) =>
+    prizeCategory({
+      id: name,
+      name,
+      sort_order: 5,
+      prizes: [prizeRow({ id: `${name}-p`, placement: null, ...prize })],
+    });
+
   it("renders prizes section when prizes are present", () => {
     const html = render();
     expect(html).toContain("Prizes");
-    expect(html).toContain("1st Place");
+    expect(html).toContain("1st");
     expect(html).toContain("RM3,000");
   });
 
@@ -356,44 +362,35 @@ describe("prizes section", () => {
     expect(html).toContain("Open");
   });
 
-  it("hides prizes section when prizes are null", () => {
-    const html = render({ prizes: null });
-    expect(html).not.toContain("1st Place");
+  it("hides prizes section when there are no prizes", () => {
+    const html = render({ prizes: [] });
+    expect(html).not.toContain("Prizes");
   });
 
   it("renders multiple categories when provided", () => {
     const html = render({
-      prizes: {
-        categories: [
-          {
-            name: "Open",
-            entries: [{ place: "1st Place", amount_cents: 300000 }],
-          },
-          {
-            name: "Under-12",
-            entries: [{ place: "1st Place", amount_cents: 50000 }],
-          },
-        ],
-      },
+      prizes: [
+        prizeCategory(),
+        prizeCategory({
+          id: "u12",
+          name: "Under-12",
+          sort_order: 1,
+          prizes: [prizeRow({ id: "u12-1", cash_cents: 50000 })],
+        }),
+      ],
     });
     expect(html).toContain("Open");
     expect(html).toContain("Under-12");
+    expect(html).toContain("RM500");
   });
 
   it("renders special prizes alongside categories", () => {
     const html = render({
-      prizes: {
-        categories: [
-          {
-            name: "Open",
-            entries: [{ place: "1st Place", amount_cents: 300000 }],
-          },
-        ],
-        special: [
-          { name: "Best Under-1500", amount_cents: 20000 },
-          { name: "Best Female Player", amount_cents: 25000 },
-        ],
-      },
+      prizes: [
+        prizeCategory(),
+        special("Best Under-1500", { cash_cents: 20000 }),
+        special("Best Female Player", { cash_cents: 25000 }),
+      ],
     });
     expect(html).toContain("Special");
     expect(html).toContain("Best Under-1500");
@@ -403,54 +400,38 @@ describe("prizes section", () => {
   });
 
   it("renders the prizes section when there are special prizes but no categories", () => {
-    const html = render({
-      prizes: {
-        categories: [],
-        special: [{ name: "Best Veteran", amount_cents: 15000 }],
-      },
-    });
+    const html = render({ prizes: [special("Best Veteran", { cash_cents: 15000 })] });
     expect(html).toContain("Prizes");
     expect(html).toContain("Best Veteran");
     expect(html).toContain("RM150");
   });
 
-  it("omits special prizes carrying no money", () => {
+  it("shows items and a description beside or instead of cash", () => {
     const html = render({
-      prizes: {
-        categories: [],
-        special: [
-          { name: "Best Female Player", amount_cents: 25000 },
-          { name: "Best Veteran", amount_cents: 0 },
-          { name: "Best Junior" },
-        ],
-      },
+      prizes: [
+        prizeCategory({
+          prizes: [
+            prizeRow({ id: "a", placement: 1, items: ["trophy"] }),
+            prizeRow({
+              id: "b",
+              placement: 2,
+              cash_cents: null,
+              items: ["medal", "other"],
+              description: "A chess clock",
+            }),
+          ],
+        }),
+      ],
     });
-    expect(html).toContain("Best Female Player");
-    expect(html).not.toContain("Best Veteran");
-    expect(html).not.toContain("Best Junior");
-    // formatRm(0) reads "Free" — no prize row should ever say that.
+    expect(html).toContain("RM300.00 · Trophy");
+    expect(html).toContain("Medal · A chess clock");
     expect(html).not.toContain("Free");
   });
 
-  it("omits the Special heading when every special prize is zero-amount", () => {
-    const html = render({
-      prizes: {
-        categories: [
-          {
-            name: "Open",
-            entries: [{ place: "1st Place", amount_cents: 300000 }],
-          },
-        ],
-        special: [{ name: "Best Veteran", amount_cents: 0 }],
-      },
-    });
+  it("leaves the Special heading out when there are no special prizes", () => {
+    const html = render();
     expect(html).toContain("Open");
     expect(html).not.toContain("Special");
-  });
-
-  it("hides the prizes section when categories and special prizes are both empty", () => {
-    const html = render({ prizes: { categories: [], special: [] } });
-    expect(html).not.toContain("1st Place");
   });
 });
 

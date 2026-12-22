@@ -125,6 +125,7 @@ vi.mock("next/cache", () => ({
 }));
 
 import { PATCH } from "../route";
+import { prizeCategory } from "@/test/prizes";
 
 // ---------------------------------------------------------------------------
 // Fixtures
@@ -159,7 +160,7 @@ const EXISTING_TOURNAMENT = {
   // under `fees`, and the columns. An unchanged resend has to compare equal to
   // what the route reads back.
   fees: [feeRow({ amount_cents: 4000 })],
-  prizes: null,
+  prize_categories: [prizeCategory()],
   max_participants: 32,
   commission_rate: 10,
 };
@@ -516,12 +517,18 @@ describe("PATCH /api/v1/organizations/[orgId]/tournaments/[id]", () => {
       expect(res.status).toBe(200);
     });
 
-    it("allows updating prizes to null", async () => {
+    it("clears the prizes when sent null", async () => {
       setUser();
       const res = await PATCH(makeRequest(ORG_ID, TOUR_ID, { prizes: null }), {
         params: Promise.resolve({ orgId: ORG_ID, id: TOUR_ID }),
       });
       expect(res.status).toBe(200);
+      expect(mockRpc).toHaveBeenCalledWith("update_tournament", {
+        p_tournament_id: TOUR_ID,
+        p_user_id: expect.any(String),
+        p_columns: {},
+        p_prizes: [],
+      });
     });
 
     it("allows updating restrictions to empty array", async () => {
@@ -803,7 +810,7 @@ describe("PATCH /api/v1/organizations/[orgId]/tournaments/[id]", () => {
       setPaidRegistrationCount(1);
       const res = await PATCH(
         makeRequest(ORG_ID, TOUR_ID, {
-          prizes: { categories: [] },
+          prizes: [],
         }),
         { params: Promise.resolve({ orgId: ORG_ID, id: TOUR_ID }) },
       );
@@ -1475,23 +1482,73 @@ describe("PATCH /api/v1/organizations/[orgId]/tournaments/[id]", () => {
       expect(res.status).toBe(200);
     });
 
-    it("patches prizes with non-null categories and special prizes", async () => {
+    it("saves changed prizes through update_tournament", async () => {
+      setUser();
+      const prizes = [
+        { name: "Open", prizes: [{ placement: 1, cash_cents: 100000 }] },
+        { name: "Best Game", prizes: [{ items: ["trophy"] }] },
+      ];
+      const res = await PATCH(makeRequest(ORG_ID, TOUR_ID, { prizes }), {
+        params: Promise.resolve({ orgId: ORG_ID, id: TOUR_ID }),
+      });
+      expect(res.status).toBe(200);
+      expect(mockRpc).toHaveBeenCalledWith("update_tournament", {
+        p_tournament_id: TOUR_ID,
+        p_user_id: expect.any(String),
+        p_columns: {},
+        p_prizes: [
+          {
+            name: "Open",
+            prizes: [
+              { placement: 1, cash_cents: 100000, items: [], description: null },
+            ],
+          },
+          {
+            name: "Best Game",
+            prizes: [
+              { placement: null, cash_cents: null, items: ["trophy"], description: null },
+            ],
+          },
+        ],
+      });
+    });
+
+    it("leaves unchanged prizes alone", async () => {
       setUser();
       const res = await PATCH(
         makeRequest(ORG_ID, TOUR_ID, {
-          prizes: {
-            categories: [
-              {
-                name: "Open",
-                entries: [{ place: "1st", amount_cents: 100000 }],
-              },
-            ],
-            special: [{ name: "Best Game", amount_cents: 20000 }],
-          },
+          name: "Renamed",
+          prizes: [{ name: "Open", prizes: [{ placement: 1, cash_cents: 30000 }] }],
         }),
         { params: Promise.resolve({ orgId: ORG_ID, id: TOUR_ID }) },
       );
       expect(res.status).toBe(200);
+      expect(mockRpc).not.toHaveBeenCalled();
+    });
+
+    it("400s prizes the table would refuse", async () => {
+      setUser();
+      const res = await PATCH(
+        makeRequest(ORG_ID, TOUR_ID, {
+          prizes: [{ name: "Open", prizes: [{ placement: 1 }] }],
+        }),
+        { params: Promise.resolve({ orgId: ORG_ID, id: TOUR_ID }) },
+      );
+      expect(res.status).toBe(400);
+      expect(mockRpc).not.toHaveBeenCalled();
+    });
+
+    it("409s prizes once a winner is recorded", async () => {
+      setUser();
+      setTournamentUpdateResult(null, {
+        code: "P0001",
+        message: "PRIZES_FROZEN: tournament x",
+      });
+      const res = await PATCH(makeRequest(ORG_ID, TOUR_ID, { prizes: [] }), {
+        params: Promise.resolve({ orgId: ORG_ID, id: TOUR_ID }),
+      });
+      expect(res.status).toBe(409);
+      expect((await res.json()).error.details).toEqual(["prizes"]);
     });
 
     it("patches restrictions with a non-empty array", async () => {

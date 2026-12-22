@@ -6,7 +6,6 @@ export interface WinnersDueTournament {
   tournament_id: string;
   name: string;
   end_date: string;
-  platform_prizes: boolean;
 }
 
 export default function WinnersDue({
@@ -37,7 +36,7 @@ export default function WinnersDue({
                 {t("enterFor", { name: due.name })}
               </p>
               <p className="font-lato text-text-muted mt-0.5 text-xs">
-                {t(due.platform_prizes ? "finishedWaiting" : "finished", {
+                {t("finished", {
                   date: formatCalendarDate(due.end_date, undefined, locale),
                 })}
               </p>

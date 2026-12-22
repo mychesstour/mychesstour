@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { prizeCategory } from "@/test/prizes";
 
 // ── Mocks ─────────────────────────────────────────────────────
 
@@ -101,7 +102,7 @@ function makeTournamentPayload(overrides: Record<string, unknown> = {}) {
       is_fide_rated: true,
       is_national_rated: false,
       entry_fees: { standard: { amount_cents: 5000 } },
-      prizes: null,
+      prizes: [],
       restrictions: null,
       max_participants: 120,
       current_participants: 78,
@@ -1088,12 +1089,7 @@ describe("winners", () => {
     mockLoadWinners.mockResolvedValue([]);
   });
 
-  const PRIZES = {
-    categories: [
-      { name: "Open", entries: [{ place: "1st", amount_cents: 0 }] },
-    ],
-    special: null,
-  };
+  const PRIZES = [prizeCategory()];
 
   function winnersProp(element: unknown) {
     return (element as { props: { winners: unknown } }).props.winners;
@@ -1102,11 +1098,11 @@ describe("winners", () => {
   it("reads the winners of a tournament whose last day of play has arrived", async () => {
     const winners = [
       {
-        key: "Open|1st",
+        prize_id: "prize-1",
         category: "Open",
-        place: "1st",
-        amount_cents: 0,
-        winners: [{ player_id: "u1", name: "Aisyah Rahman" }],
+        placement: 1,
+        cash_cents: 30000,
+        winner: { player_id: "u1", name: "Aisyah Rahman" },
       },
     ];
     mockLoadWinners.mockResolvedValue(winners);
@@ -1124,10 +1120,7 @@ describe("winners", () => {
     const { TournamentDetailData } = await import("../page");
     const result = await TournamentDetailData({ slug: SLUG });
 
-    expect(mockLoadWinners).toHaveBeenCalledWith("t1", {
-      categories: PRIZES.categories,
-      special: undefined,
-    });
+    expect(mockLoadWinners).toHaveBeenCalledWith("t1", PRIZES);
     expect(winnersProp(result)).toEqual(winners);
   });
 

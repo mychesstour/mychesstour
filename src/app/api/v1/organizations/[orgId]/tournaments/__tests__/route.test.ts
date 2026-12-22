@@ -600,6 +600,83 @@ describe("POST /api/v1/organizations/[orgId]/tournaments", () => {
     });
   });
 
+  describe("prizes", () => {
+    const PRIZES = [
+      { name: "Open", prizes: [{ placement: 1, cash_cents: 50000 }] },
+    ];
+
+    it("saves the prizes through replace_tournament_prizes as the caller", async () => {
+      setUser();
+      const res = await POST(
+        makeRequest(ORG_ID, { ...VALID_BODY, prizes: PRIZES }),
+        {
+          params: Promise.resolve({ orgId: ORG_ID }),
+        },
+      );
+      expect(res.status).toBe(201);
+      expect(mockInsertBuilder.insert).toHaveBeenCalledWith(
+        expect.not.objectContaining({ prizes: expect.anything() }),
+      );
+      expect(mockRpc).toHaveBeenCalledWith("replace_tournament_prizes", {
+        p_tournament_id: TOUR_ID,
+        p_user_id: expect.any(String),
+        p_categories: [
+          {
+            name: "Open",
+            prizes: [
+              { placement: 1, cash_cents: 50000, items: [], description: null },
+            ],
+          },
+        ],
+      });
+    });
+
+    it("skips the call for a draft with no prizes yet", async () => {
+      setUser();
+      await POST(makeRequest(), { params: Promise.resolve({ orgId: ORG_ID }) });
+      expect(mockRpc).not.toHaveBeenCalledWith(
+        "replace_tournament_prizes",
+        expect.anything(),
+      );
+    });
+
+    it("400s on prizes in the old shape, before inserting anything", async () => {
+      setUser();
+      const res = await POST(
+        makeRequest(ORG_ID, {
+          ...VALID_BODY,
+          prizes: { categories: [], special: [] },
+        }),
+        { params: Promise.resolve({ orgId: ORG_ID }) },
+      );
+      expect(res.status).toBe(400);
+      expect(mockInsertBuilder.insert).not.toHaveBeenCalled();
+    });
+
+    it("removes the new draft when the prizes are refused", async () => {
+      setUser();
+      mockRpc.mockImplementation(async (name: string) =>
+        name === "replace_tournament_prizes"
+          ? {
+              data: null,
+              error: {
+                code: "23505",
+                message: "uq_tournament_prizes_placement",
+              },
+            }
+          : { data: 1, error: null },
+      );
+      const res = await POST(
+        makeRequest(ORG_ID, { ...VALID_BODY, prizes: PRIZES }),
+        {
+          params: Promise.resolve({ orgId: ORG_ID }),
+        },
+      );
+      expect(res.status).toBe(400);
+      expect(mockInsertBuilder.delete).toHaveBeenCalled();
+    });
+  });
+
   describe("database errors", () => {
     it("returns 500 when the insert fails", async () => {
       setUser();

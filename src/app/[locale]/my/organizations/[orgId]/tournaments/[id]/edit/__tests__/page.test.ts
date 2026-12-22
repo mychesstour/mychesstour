@@ -81,20 +81,25 @@ const TOURNAMENT = {
   commission_rate: 7.5,
   commission_min_cents: 200,
   entry_fees: null,
-  prizes: {
-    categories: [
-      {
-        name: "Open",
-        entries: [{ place: "1st", amount_cents: 50000 }, {}],
-        funding: { source: "sponsor", funder_name: "Acme" },
-      },
-      { entries: undefined, funding: { source: "bogus" } },
-    ],
-    special: [
-      { name: "Best junior", amount_cents: 10000, funding: { source: "grant" } },
-      {},
-    ],
-  },
+  prizes: [
+    {
+      id: "junior",
+      name: "Best junior",
+      sort_order: 1,
+      prizes: [
+        { id: "j", placement: null, cash_cents: 10000, items: [], description: null },
+      ],
+    },
+    {
+      id: "open",
+      name: "Open",
+      sort_order: 0,
+      prizes: [
+        { id: "o2", placement: 2, cash_cents: null, items: ["medal"], description: null },
+        { id: "o1", placement: 1, cash_cents: 50000, items: [], description: null },
+      ],
+    },
+  ],
   restrictions: null,
   beneficiary: { organization_id: NOMINEE, name: "Penang Chess", accepted: true },
 };
@@ -107,7 +112,7 @@ const SPARSE = {
   timezone: "Not/AZone",
   format: null,
   time_control: null,
-  prizes: null,
+  prizes: [],
   beneficiary: null,
 };
 
@@ -296,27 +301,36 @@ describe("EditTournamentPage hydration", () => {
       prizesData: {
         categories: [
           {
-            id: "cat-0",
+            id: "category-open",
             name: "Open",
             prizes: [
-              { id: "prize-0-0", placement: "1st", amount: 500 },
-              { id: "prize-0-1", placement: "", amount: 0 },
+              {
+                id: "prize-o1",
+                placement: 1,
+                amount: 500,
+                items: [],
+                description: null,
+              },
+              {
+                id: "prize-o2",
+                placement: 2,
+                amount: "",
+                items: ["medal"],
+                description: null,
+              },
             ],
-            fundingSource: "sponsor",
-            funderName: "Acme",
           },
-          { id: "cat-1", name: "", prizes: [], fundingSource: "", funderName: "" },
         ],
         specialPrizes: [
           {
-            id: "sp-0",
+            id: "special-junior",
             name: "Best junior",
             amount: 100,
-            fundingSource: "grant",
-            funderName: "",
+            items: [],
+            description: null,
           },
-          { id: "sp-1", name: "", amount: 0, fundingSource: "", funderName: "" },
         ],
+        preservedCategories: [],
       },
       payoutData: {
         beneficiaryOrgId: NOMINEE,

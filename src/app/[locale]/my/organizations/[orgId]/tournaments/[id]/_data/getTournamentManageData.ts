@@ -21,7 +21,10 @@ import { resolveTimeZone } from "@/lib/tournaments/datetime";
 import { formatOf, timeControlOf } from "@/lib/tournaments/format";
 import { refundState, type RefundState } from "@/lib/refunds/state";
 import { loadChargebacks } from "@/services/chargebacks/chargebacks";
-import type { PrizesJson } from "@/lib/tournaments/prize-funding";
+import {
+  sortedPrizeCategories,
+  type PrizeCategoryRow,
+} from "@/lib/tournaments/prizes";
 import type { ScheduleItem } from "@/lib/tournaments/schedule";
 import {
   INTERNAL_ERROR_MESSAGE,
@@ -91,7 +94,7 @@ interface TournamentManageData {
     commission_rate: number | null;
     commission_min_cents: number | null;
     entry_fees: EntryFee[];
-    prizes: PrizesJson | null;
+    prizes: PrizeCategoryRow[];
     restrictions: RestrictionItem[];
     schedule: ScheduleItem[];
     /** The organization that runs the tournament. */
@@ -223,7 +226,7 @@ async function loadTournamentManageData(
   let query = supabase
     .from("tournaments")
     .select(
-      "id, name, description, status, start_date, end_date, registration_deadline, registration_closed_at, venue_name, venue_state, venue_city, venue_country, timezone, time_control_category, rounds, format, base_minutes, increment_seconds, delay_seconds, is_fide_rated, is_national_rated, max_participants, prizes, max_rating, min_age, max_age, age_cutoff_date, nationality, gender, organization_id, organization:organizations!organization_id(name), details:tournament_details(commission_rate, commission_min_cents, beneficiary_organization_id, beneficiary_accepted_at, beneficiary:organizations!beneficiary_organization_id(name)), schedule:tournament_schedules(title, starts_at, ends_at, sort_order), entry_fees:tournament_entry_fees(*)",
+      "id, name, description, status, start_date, end_date, registration_deadline, registration_closed_at, venue_name, venue_state, venue_city, venue_country, timezone, time_control_category, rounds, format, base_minutes, increment_seconds, delay_seconds, is_fide_rated, is_national_rated, max_participants, max_rating, min_age, max_age, age_cutoff_date, nationality, gender, organization_id, organization:organizations!organization_id(name), details:tournament_details(commission_rate, commission_min_cents, beneficiary_organization_id, beneficiary_accepted_at, beneficiary:organizations!beneficiary_organization_id(name)), schedule:tournament_schedules(title, starts_at, ends_at, sort_order), entry_fees:tournament_entry_fees(*), prizes:tournament_prize_categories(id, name, sort_order, prizes:tournament_prizes(id, placement, cash_cents, items, description))",
     )
     .eq("id", id);
   if (orgId) query = query.eq("organization_id", orgId);
@@ -371,7 +374,7 @@ async function loadTournamentManageData(
             : Number(details.commission_rate),
         commission_min_cents: details?.commission_min_cents ?? null,
         entry_fees: sortedEntryFees(tournament.entry_fees),
-        prizes: (tournament.prizes ?? null) as PrizesJson | null,
+        prizes: sortedPrizeCategories(tournament.prizes),
         restrictions: restrictionItemsOf(tournament),
         schedule: [...(tournament.schedule ?? [])]
           .sort((a, b) => a.sort_order - b.sort_order)

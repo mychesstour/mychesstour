@@ -3,9 +3,7 @@ import { supabaseAdmin } from "@/services/supabase/admin";
 import { parseSentinel } from "@/services/payouts/format";
 
 export interface TournamentWinnerView {
-  id: string;
-  category: string;
-  place: string | null;
+  prize_id: string;
   player_id: string;
   winner_name: string;
   entered_at: string;
@@ -27,23 +25,28 @@ export async function listTournamentWinners(
   tournamentId: string,
 ): Promise<WinnersResult> {
   const { data, error } = await supabaseAdmin
-    .from("tournament_winners")
+    .from("tournament_prizes")
     .select(
-      "id, category, place, player_id, entered_at, winner:players!player_id(first_name, last_name)",
+      "id, winner, winner_entered_at, player:players!winner(first_name, last_name)",
     )
     .eq("tournament_id", tournamentId)
-    .order("entered_at", { ascending: true });
+    .not("winner", "is", null)
+    .order("winner_entered_at", { ascending: true });
   if (error) return { ok: false, error };
   return {
     ok: true,
-    winners: (data ?? []).map((row) => ({
-      id: row.id,
-      category: row.category,
-      place: row.place,
-      player_id: row.player_id,
-      winner_name: winnerDisplayName(row.winner),
-      entered_at: row.entered_at,
-    })),
+    winners: (data ?? []).flatMap((row) =>
+      row.winner && row.winner_entered_at
+        ? [
+            {
+              prize_id: row.id,
+              player_id: row.winner,
+              winner_name: winnerDisplayName(row.player),
+              entered_at: row.winner_entered_at,
+            },
+          ]
+        : [],
+    ),
   };
 }
 
@@ -53,7 +56,6 @@ const NOT_ALLOWED: Record<string, ErrorKey> = {
   cancellation_pending: "winnerCancellationPending",
   tournament_not_finished: "winnerNotFinished",
   results_final: "winnerResultsFinal",
-  prize_not_declared: "winnerPrizeNotDeclared",
   winner_not_registered: "winnerNotParticipant",
 };
 

@@ -1,51 +1,26 @@
-import type { PrizesJson } from "./prize-funding";
 import { addCalendarDays } from "./datetime";
+import { sortedPrizeCategories, type PrizeCategoryRow } from "./prizes";
 
-export const RESULTS_CORRECTION_DAYS = 30;
+export const RESULTS_CORRECTION_DAYS = 2;
 
-export interface DeclaredPrizeOption {
-  key: string;
+export interface PrizeOption {
+  id: string;
   category: string;
-  place: string | null;
-  amount_cents: number;
+  placement: number | null;
+  cash_cents: number | null;
 }
 
-export function prizeKey(category: string, place: string | null): string {
-  return `${category.trim()}|${place?.trim() ?? ""}`;
-}
-
-export function prizeLabel(category: string, place: string | null): string {
-  return place ? `${category} — ${place}` : category;
-}
-
-export function declaredPrizeOptions(
-  prizes: PrizesJson | null | undefined,
-): DeclaredPrizeOption[] {
-  const out: DeclaredPrizeOption[] = [];
-  const seen = new Set<string>();
-  const add = (category: string, place: string | null, cents: number) => {
-    const key = prizeKey(category, place);
-    if (seen.has(key)) return;
-    seen.add(key);
-    out.push({
-      key,
-      category: category.trim(),
-      place: place?.trim() || null,
-      amount_cents: cents,
-    });
-  };
-  for (const cat of prizes?.categories ?? []) {
-    if (!cat.name?.trim()) continue;
-    for (const entry of cat.entries ?? []) {
-      if (!entry.place?.trim()) continue;
-      add(cat.name, entry.place, Math.max(0, entry.amount_cents ?? 0));
-    }
-  }
-  for (const sp of prizes?.special ?? []) {
-    if (!sp.name?.trim()) continue;
-    add(sp.name, null, Math.max(0, sp.amount_cents ?? 0));
-  }
-  return out;
+export function prizeOptions(
+  categories: readonly PrizeCategoryRow[] | null | undefined,
+): PrizeOption[] {
+  return sortedPrizeCategories(categories).flatMap((category) =>
+    category.prizes.map((prize) => ({
+      id: prize.id,
+      category: category.name,
+      placement: prize.placement,
+      cash_cents: prize.cash_cents,
+    })),
+  );
 }
 
 export type ResultsWindow =

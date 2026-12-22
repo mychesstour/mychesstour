@@ -22,7 +22,12 @@ import { registrationStatus as computeRegistrationStatus } from "@/lib/tournamen
 import TournamentTabs from "./TournamentTabs";
 import StartingRankTab from "./StartingRankTab";
 import WinnersTab from "./WinnersTab";
-import type { PublicPrizeWinners } from "@/services/prizes/public-winners";
+import type { PublicPrizeWinner } from "@/services/prizes/public-winners";
+import {
+  isSpecialCategory,
+  placementLabel,
+  type PrizeInput,
+} from "@/lib/tournaments/prizes";
 import { useFormatLabel } from "../../_components/useFormatLabel";
 import ScheduleList from "../../_components/ScheduleList";
 
@@ -70,7 +75,7 @@ interface Props {
   dependentToRegisterId?: string | null;
   canViewStartingRank: boolean;
   startingRank: StartingRankPlayer[] | null;
-  winners?: PublicPrizeWinners[];
+  winners?: PublicPrizeWinner[];
   /**
    * ISO instant from the server: which fee tiers have ended is judged against
    * it, so the page renders the same on the server and in the browser.
@@ -125,13 +130,20 @@ export default function TournamentDetail({
   // the start date has arrived there, not when it arrives for the reader.
   const tournamentStarted = t.start_date <= getTodayInTimeZone(timeZone);
 
-  const prizeCategories = t.prizes?.categories ?? [];
-  // A special prize with no money attached is a placeholder the organizer never
-  // finished; it also has nothing to show, since formatRm(0) reads "Free".
-  const specialPrizes = (t.prizes?.special ?? []).filter(
-    (sp): sp is { name: string; amount_cents: number } =>
-      typeof sp.amount_cents === "number" && sp.amount_cents > 0,
+  const prizeCategories = (t.prizes ?? []).filter(
+    (c) => !isSpecialCategory(c) && c.prizes.length > 0,
   );
+  const specialPrizes = (t.prizes ?? []).filter(isSpecialCategory);
+  const prizeValue = (prize: PrizeInput) =>
+    [
+      prize.cash_cents ? money(prize.cash_cents) : null,
+      ...prize.items
+        .filter((item) => item !== "other")
+        .map((item) => tr(`prizeItems.${item}`)),
+      prize.description,
+    ]
+      .filter(Boolean)
+      .join(" · ");
 
   let spotsClass = "text-gold-bright";
   if (spotsLeft === 0) spotsClass = "text-red-500";
@@ -280,43 +292,47 @@ export default function TournamentDetail({
         {(prizeCategories.length > 0 || specialPrizes.length > 0) && (
           <Section title={tr("prizes")}>
             <ul className="flex flex-col gap-3">
-              {prizeCategories.map((cat, ci) => (
-                <li key={ci}>
+              {prizeCategories.map((cat) => (
+                <li key={cat.id}>
                   <p className="font-cinzel text-gold-muted mb-2 text-xs font-semibold tracking-widest uppercase">
                     {cat.name}
                   </p>
                   <ul className="flex flex-col gap-1">
-                    {cat.entries.map((entry, ei) => (
+                    {cat.prizes.map((prize) => (
                       <li
-                        key={ei}
-                        className="font-lato text-text-body flex justify-between text-sm"
+                        key={prize.id}
+                        className="font-lato text-text-body flex justify-between gap-3 text-sm"
                       >
-                        <span>{entry.place}</span>
-                        <span className="font-cinzel text-text-primary font-semibold">
-                          {money(entry.amount_cents)}
+                        <span>
+                          {prize.placement === null
+                            ? cat.name
+                            : placementLabel(prize.placement, locale)}
+                        </span>
+                        <span className="font-cinzel text-text-primary text-right font-semibold">
+                          {prizeValue(prize)}
                         </span>
                       </li>
                     ))}
                   </ul>
                 </li>
               ))}
-              {/* Special prizes are flat — the eligibility rule lives in the
-                  name ("Best Female Player"), so each is one row. They read as
-                  a category of their own. */}
+              {/* A special prize is a category with one prize and no
+                  placement; the eligibility rule lives in the name ("Best
+                  Female Player"). They read as a category of their own. */}
               {specialPrizes.length > 0 && (
                 <li>
                   <p className="font-cinzel text-gold-muted mb-2 text-xs font-semibold tracking-widest uppercase">
                     {tr("special")}
                   </p>
                   <ul className="flex flex-col gap-1">
-                    {specialPrizes.map((sp, si) => (
+                    {specialPrizes.map((sp) => (
                       <li
-                        key={si}
-                        className="font-lato text-text-body flex justify-between text-sm"
+                        key={sp.id}
+                        className="font-lato text-text-body flex justify-between gap-3 text-sm"
                       >
                         <span>{sp.name}</span>
-                        <span className="font-cinzel text-text-primary font-semibold">
-                          {money(sp.amount_cents)}
+                        <span className="font-cinzel text-text-primary text-right font-semibold">
+                          {prizeValue(sp.prizes[0])}
                         </span>
                       </li>
                     ))}

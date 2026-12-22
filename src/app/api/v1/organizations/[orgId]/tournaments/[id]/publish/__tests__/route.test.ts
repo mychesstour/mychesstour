@@ -377,21 +377,14 @@ describe("POST /api/v1/organizations/[orgId]/tournaments/[id]/publish", () => {
       expect(body.error.code).toBe("VALIDATION_ERROR");
     });
 
+    const CASH = { placement: 1, cash_cents: 20000, items: [], description: null };
+
     // Special prizes attach to a placed result, so they cannot stand alone.
     it("returns 422 when special prizes are the only prizes declared", async () => {
       setUser();
       setTournamentFetchResult({
         ...VALID_DRAFT_TOURNAMENT,
-        prizes: {
-          categories: [],
-          special: [
-            {
-              name: "Best Female Player",
-              funding: { source: "sponsor", funder_name: "ACME Sdn Bhd" },
-              amount_cents: 20000,
-            },
-          ],
-        },
+        prizes: [{ prizes: [{ ...CASH, placement: null }] }],
       });
       const res = await POST(makeRequest(), {
         params: Promise.resolve({ orgId: ORG_ID, id: TOUR_ID }),
@@ -406,17 +399,12 @@ describe("POST /api/v1/organizations/[orgId]/tournaments/[id]/publish", () => {
 
     it("publishes when special prizes sit alongside a filled category", async () => {
       setUser();
-      const funding = { source: "sponsor", funder_name: "ACME Sdn Bhd" };
       setTournamentFetchResult({
         ...VALID_DRAFT_TOURNAMENT,
-        prizes: {
-          categories: [
-            { name: "Open", funding, entries: [{ amount_cents: 50000 }] },
-          ],
-          special: [
-            { name: "Best Female Player", funding, amount_cents: 20000 },
-          ],
-        },
+        prizes: [
+          { prizes: [CASH] },
+          { prizes: [{ ...CASH, placement: null }] },
+        ],
       });
       setTournamentUpdateResult(PUBLISHED_RESULT);
       const res = await POST(makeRequest(), {

@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
-import type messages from "@/i18n/messages/en.json";
 import type {
   PrizeCategory,
   PrizeRow,
@@ -13,75 +12,13 @@ import { useTournamentWizard } from "../TournamentWizardContext";
 import LockedFieldset from "../LockedFieldset";
 import { newRowId } from "../rowId";
 import {
-  PRIZE_FUNDING_SOURCES,
-  type PrizeFundingSource,
-} from "@/lib/tournaments/prize-funding";
-
-type ErrorKey = keyof (typeof messages)["Wizard"]["prizes"]["errors"];
-
-type PrizeRowErrors = Partial<{ placement: ErrorKey; amount: ErrorKey }>;
-type CategoryErrors = Partial<{
-  name: ErrorKey;
-  prizes: Record<string, PrizeRowErrors>;
-}>;
-type SpecialPrizeErrors = Partial<{ name: ErrorKey; amount: ErrorKey }>;
-
-type PrizesErrors = {
-  categories: Record<string, CategoryErrors>;
-  specialPrizes: Record<string, SpecialPrizeErrors>;
-  /** Step-level error: special prizes declared with no category to attach to. */
-  structure?: ErrorKey;
-};
+  hasPrizesErrors,
+  validatePrizes,
+  type CategoryErrors,
+  type PrizesErrors,
+} from "../prizesValidation";
 
 const NO_ERRORS: PrizesErrors = { categories: {}, specialPrizes: {} };
-
-function validate(data: PrizesData): PrizesErrors {
-  const errors: PrizesErrors = { categories: {}, specialPrizes: {} };
-
-  for (const cat of data.categories) {
-    const ce: CategoryErrors = {};
-    if (!cat.name.trim()) ce.name = "categoryNameRequired";
-
-    const prizeErrors: Record<string, PrizeRowErrors> = {};
-    for (const row of cat.prizes) {
-      const re: PrizeRowErrors = {};
-      if (!row.placement.trim()) re.placement = "placementRequired";
-      if (row.amount === "") re.amount = "amountRequired";
-      else if (Number(row.amount) < 0) re.amount = "amountNegative";
-      if (Object.keys(re).length > 0) prizeErrors[row.id] = re;
-    }
-    if (Object.keys(prizeErrors).length > 0) ce.prizes = prizeErrors;
-    if (Object.keys(ce).length > 0) errors.categories[cat.id] = ce;
-  }
-
-  for (const sp of data.specialPrizes) {
-    const se: SpecialPrizeErrors = {};
-    if (!sp.name.trim()) se.name = "prizeNameRequired";
-    if (sp.amount === "") se.amount = "amountRequired";
-    else if (Number(sp.amount) < 0) se.amount = "amountNegative";
-    if (Object.keys(se).length > 0) errors.specialPrizes[sp.id] = se;
-  }
-
-  // A special prize qualifies a placed result, so it cannot be a tournament's
-  // only prize. Mirrors validatePrizeStructure (src/lib/tournaments/prize-funding.ts),
-  // which blocks publish on the same rule.
-  if (
-    data.specialPrizes.length > 0 &&
-    !data.categories.some((cat) => cat.prizes.length > 0)
-  ) {
-    errors.structure = "structure";
-  }
-
-  return errors;
-}
-
-function hasErrors(errors: PrizesErrors): boolean {
-  return (
-    Object.keys(errors.categories).length > 0 ||
-    Object.keys(errors.specialPrizes).length > 0 ||
-    errors.structure !== undefined
-  );
-}
 
 function RemoveButton({
   onClick,
@@ -130,7 +67,6 @@ function PrizeCategoryBlock({
   onAddPrize,
   onUpdatePrize,
   onRemovePrize,
-  onUpdateFunding,
 }: {
   category: PrizeCategory;
   catErrors: CategoryErrors;
@@ -140,10 +76,6 @@ function PrizeCategoryBlock({
   onAddPrize: () => void;
   onUpdatePrize: (id: string, changes: Partial<PrizeRow>) => void;
   onRemovePrize: (id: string) => void;
-  onUpdateFunding: (changes: {
-    fundingSource?: PrizeFundingSource | "";
-    funderName?: string;
-  }) => void;
 }) {
   const t = useTranslations("Wizard.prizes");
   const prizeErrors = catErrors.prizes ?? {};
@@ -182,13 +114,18 @@ function PrizeCategoryBlock({
             <div key={row.id} className="flex items-start gap-2">
               <div className="min-w-0 flex-1">
                 <input
-                  type="text"
+                  type="number"
                   className={`input w-full ${showErrors && re.placement ? "input-error" : ""}`}
                   placeholder={t("placement")}
-                  value={row.placement}
-                  onChange={(e) =>
-                    onUpdatePrize(row.id, { placement: e.target.value })
-                  }
+                  min={1}
+                  step={1}
+                  value={row.placement === "" ? "" : String(row.placement)}
+                  onChange={(e) => {
+                    const raw = e.target.value;
+                    onUpdatePrize(row.id, {
+                      placement: raw === "" ? "" : Number(raw),
+                    });
+                  }}
                 />
                 {showErrors && re.placement && (
                   <p className="input-hint error mt-0.5">
@@ -231,72 +168,6 @@ function PrizeCategoryBlock({
       </div>
 
       <AddRowButton onClick={onAddPrize}>{t("addPrize")}</AddRowButton>
-
-      <PrizeFundingFields
-        idPrefix={`cat-${category.id}`}
-        source={category.fundingSource}
-        funderName={category.funderName}
-        onChange={onUpdateFunding}
-      />
-    </div>
-  );
-}
-
-// Entry fees pay for running the event; prize money has to come from somewhere
-// else. Asking per category (rather than once per tournament) is deliberate —
-// a sponsored Open section alongside grant-funded age groups is the common case.
-function PrizeFundingFields({
-  idPrefix,
-  source,
-  funderName,
-  onChange,
-}: {
-  idPrefix: string;
-  source: PrizeFundingSource | "";
-  funderName: string;
-  onChange: (changes: {
-    fundingSource?: PrizeFundingSource | "";
-    funderName?: string;
-  }) => void;
-}) {
-  const t = useTranslations("Wizard.prizes");
-  return (
-    <div className="border-border mt-3 grid grid-cols-1 gap-2 border-t pt-3 sm:grid-cols-2">
-      <div>
-        <label className="input-label" htmlFor={`${idPrefix}-source`}>
-          {t("fundedBy")}
-        </label>
-        <select
-          id={`${idPrefix}-source`}
-          className="input w-full"
-          value={source}
-          onChange={(e) =>
-            onChange({
-              fundingSource: e.target.value as PrizeFundingSource | "",
-            })
-          }
-        >
-          <option value="">{t("selectSource")}</option>
-          {PRIZE_FUNDING_SOURCES.map((s) => (
-            <option key={s} value={s}>
-              {t(`sources.${s}`)}
-            </option>
-          ))}
-        </select>
-      </div>
-      <div>
-        <label className="input-label" htmlFor={`${idPrefix}-funder`}>
-          {t("funderName")}
-        </label>
-        <input
-          id={`${idPrefix}-funder`}
-          type="text"
-          className="input w-full"
-          placeholder={t("funderPlaceholder")}
-          value={funderName}
-          onChange={(e) => onChange({ funderName: e.target.value })}
-        />
-      </div>
     </div>
   );
 }
@@ -313,7 +184,7 @@ export default function PrizesStep() {
   const [showErrors, setShowErrors] = useState(false);
 
   // Errors are derived from the form — no need to mirror them into state.
-  const errors = showErrors ? validate(form) : NO_ERRORS;
+  const errors = showErrors ? validatePrizes(form) : NO_ERRORS;
 
   // ── Category helpers ──────────────────────────────────────
 
@@ -321,23 +192,9 @@ export default function PrizesStep() {
     const newCat: PrizeCategory = {
       id: newRowId(),
       name: "",
-      prizes: [{ id: newRowId(), placement: "", amount: "" }],
-      fundingSource: "",
-      funderName: "",
+      prizes: [{ id: newRowId(), placement: 1, amount: "" }],
     };
     setForm((f) => ({ ...f, categories: [...f.categories, newCat] }));
-  };
-
-  const updateCategoryFunding = (
-    catId: string,
-    changes: Partial<Pick<PrizeCategory, "fundingSource" | "funderName">>,
-  ) => {
-    setForm((f) => ({
-      ...f,
-      categories: f.categories.map((c) =>
-        c.id === catId ? { ...c, ...changes } : c,
-      ),
-    }));
   };
 
   const removeCategory = (catId: string) => {
@@ -357,12 +214,22 @@ export default function PrizesStep() {
   };
 
   const addPrize = (catId: string) => {
-    const newRow: PrizeRow = { id: newRowId(), placement: "", amount: "" };
     setForm((f) => ({
       ...f,
-      categories: f.categories.map((c) =>
-        c.id === catId ? { ...c, prizes: [...c.prizes, newRow] } : c,
-      ),
+      categories: f.categories.map((c) => {
+        if (c.id !== catId) return c;
+        const next =
+          Math.max(
+            0,
+            ...c.prizes.map((r) => (r.placement === "" ? 0 : r.placement)),
+          ) + 1;
+        const newRow: PrizeRow = {
+          id: newRowId(),
+          placement: next,
+          amount: "",
+        };
+        return { ...c, prizes: [...c.prizes, newRow] };
+      }),
     }));
   };
 
@@ -404,8 +271,6 @@ export default function PrizesStep() {
       id: newRowId(),
       name: "",
       amount: "",
-      fundingSource: "",
-      funderName: "",
     };
     setForm((f) => ({ ...f, specialPrizes: [...f.specialPrizes, newSp] }));
   };
@@ -435,8 +300,8 @@ export default function PrizesStep() {
       return;
     }
     setShowErrors(true);
-    const fieldErrors = validate(form);
-    if (hasErrors(fieldErrors)) return;
+    const fieldErrors = validatePrizes(form);
+    if (hasPrizesErrors(fieldErrors)) return;
     setPrizesData(form);
     goNext();
   }, [form, locked, setPrizesData, goNext]);
@@ -470,9 +335,6 @@ export default function PrizesStep() {
               updatePrize(cat.id, rowId, changes)
             }
             onRemovePrize={(rowId) => removePrize(cat.id, rowId)}
-            onUpdateFunding={(changes) =>
-              updateCategoryFunding(cat.id, changes)
-            }
           />
         );
       })}
@@ -549,12 +411,6 @@ export default function PrizesStep() {
                     label={t("removeSpecial")}
                   />
                 </div>
-                <PrizeFundingFields
-                  idPrefix={`sp-${sp.id}`}
-                  source={sp.fundingSource}
-                  funderName={sp.funderName}
-                  onChange={(changes) => updateSpecialPrize(sp.id, changes)}
-                />
               </div>
             );
           })}

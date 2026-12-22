@@ -9,7 +9,7 @@ import {
   waitFor,
 } from "@testing-library/react";
 import WinnersPanel from "../WinnersPanel";
-import type { PrizesJson } from "@/lib/tournaments/prize-funding";
+import { prizeCategory, prizeRow } from "@/test/prizes";
 
 const mockFetch = vi.fn();
 vi.stubGlobal("fetch", mockFetch);
@@ -19,18 +19,32 @@ afterEach(() => {
   vi.resetAllMocks();
 });
 
-const PRIZES: PrizesJson = {
-  categories: [
-    {
-      name: "Open",
-      entries: [
-        { place: "1st", amount_cents: 30000 },
-        { place: "2nd", amount_cents: 0 },
-      ],
-    },
-  ],
-  special: [{ name: "Best Junior", amount_cents: 0 }],
-};
+const PRIZES = [
+  prizeCategory({
+    prizes: [
+      prizeRow({ id: "open-1" }),
+      prizeRow({
+        id: "open-2",
+        placement: 2,
+        cash_cents: null,
+        items: ["medal"],
+      }),
+    ],
+  }),
+  prizeCategory({
+    id: "junior",
+    name: "Best Junior",
+    sort_order: 1,
+    prizes: [
+      prizeRow({
+        id: "junior-1",
+        placement: null,
+        cash_cents: null,
+        items: ["trophy"],
+      }),
+    ],
+  }),
+];
 
 const PARTICIPANTS = [
   { player_id: "u1", name: "Aisyah Rahman", status: "confirmed" },
@@ -39,9 +53,7 @@ const PARTICIPANTS = [
 ];
 
 const winner = (over: Record<string, unknown>) => ({
-  id: "w-1",
-  category: "Open",
-  place: "2nd",
+  prize_id: "open-2",
   player_id: "u1",
   winner_name: "Aisyah Rahman",
   entered_at: "2026-12-07T00:00:00Z",
@@ -80,7 +92,7 @@ const posts = () =>
   mockFetch.mock.calls.filter(([, init]) => init?.method === "POST");
 
 describe("WinnersPanel", () => {
-  it("offers every declared prize, with or without money, and only confirmed players", async () => {
+  it("offers every prize, with or without cash, and only confirmed players", async () => {
     respond();
     renderPanel();
     await screen.findByText("No winners entered yet.");
@@ -108,7 +120,7 @@ describe("WinnersPanel", () => {
     renderPanel();
     await screen.findByText("No winners entered yet.");
     fireEvent.change(screen.getByLabelText("Prize"), {
-      target: { value: "Open|1st" },
+      target: { value: "open-1" },
     });
     fireEvent.change(screen.getByLabelText("Winner"), {
       target: { value: "u1" },
@@ -120,8 +132,7 @@ describe("WinnersPanel", () => {
     expect(url).toBe("/api/v1/organizations/org-1/tournaments/t-1/winners");
     expect(JSON.parse(init.body)).toEqual({
       player_id: "u1",
-      category: "Open",
-      place: "1st",
+      prize_id: "open-1",
     });
   });
 
@@ -134,15 +145,24 @@ describe("WinnersPanel", () => {
     expect(posts()).toHaveLength(0);
   });
 
-  it("lists results under their prize, and removes a result", async () => {
+  it("lists each prize's winner, offers only prizes still open, and removes a winner", async () => {
     respond({
       winners: [
         winner({}),
-        winner({ id: "w-2", player_id: "u3", winner_name: "Wei Jie Tan" }),
+        winner({
+          prize_id: "junior-1",
+          player_id: "u3",
+          winner_name: "Wei Jie Tan",
+        }),
       ],
     });
     renderPanel();
     await screen.findByText("Wei Jie Tan");
+    const prize = screen.getByLabelText("Prize") as HTMLSelectElement;
+    expect([...prize.options].map((o) => o.text)).toEqual([
+      "Prize…",
+      "Open — 1st (RM 300.00)",
+    ]);
 
     fireEvent.click(
       screen.getByRole("button", {
@@ -158,7 +178,7 @@ describe("WinnersPanel", () => {
       ([, init]) => init?.method === "DELETE",
     )!;
     expect(del[0]).toBe(
-      "/api/v1/organizations/org-1/tournaments/t-1/winners/w-1",
+      "/api/v1/organizations/org-1/tournaments/t-1/winners/open-2",
     );
   });
 
@@ -179,7 +199,7 @@ describe("WinnersPanel", () => {
     renderPanel();
     await screen.findByText("No winners entered yet.");
     fireEvent.change(screen.getByLabelText("Prize"), {
-      target: { value: "Open|2nd" },
+      target: { value: "open-2" },
     });
     fireEvent.change(screen.getByLabelText("Winner"), {
       target: { value: "u1" },

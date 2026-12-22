@@ -81,15 +81,16 @@ $$;
 REVOKE EXECUTE ON FUNCTION replace_tournament_entry_fees(uuid, uuid, jsonb) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION replace_tournament_entry_fees(uuid, uuid, jsonb) TO service_role;
 
--- The edit route's save when the fees or schedule change: the tournament's
--- columns, fees and schedule in one transaction, so either everything is saved or nothing is, and
+-- The edit route's save when the fees, schedule or prizes change: the
+-- tournament's columns and those in one transaction, so either everything is saved or nothing is, and
 -- the rules comparing them (an age_based fee needs an age_cutoff) see only
 -- the end result. p_columns holds the columns to change, in the tournaments
 -- table's names; only those are in the UPDATE, so triggers on UPDATE OF a
 -- column fire as they do for a plain update. p_fees is
--- replace_tournament_entry_fees' array and p_schedule
--- replace_tournament_schedule's (#1105, resolved when this runs); NULL leaves
--- them alone, though a new start_date still moves the schedule with it.
+-- replace_tournament_entry_fees' array, p_schedule replace_tournament_schedule's
+-- (#1105) and p_prizes replace_tournament_prizes' (#1107), both resolved when
+-- this runs; NULL leaves them alone, though a new start_date still moves the
+-- schedule with it.
 -- Refuses with:
 --   FORBIDDEN (42501)                  p_user_id lacks tournament.update
 --   (P0002)                            no such tournament
@@ -101,7 +102,8 @@ CREATE FUNCTION update_tournament(
   p_user_id       uuid,
   p_columns       jsonb,
   p_fees          jsonb DEFAULT NULL,
-  p_schedule      jsonb DEFAULT NULL
+  p_schedule      jsonb DEFAULT NULL,
+  p_prizes        jsonb DEFAULT NULL
 )
 RETURNS SETOF tournaments
 LANGUAGE plpgsql
@@ -160,13 +162,16 @@ BEGIN
   IF p_schedule IS NOT NULL THEN
     PERFORM replace_tournament_schedule(p_tournament_id, p_user_id, p_schedule);
   END IF;
+  IF p_prizes IS NOT NULL THEN
+    PERFORM replace_tournament_prizes(p_tournament_id, p_user_id, p_prizes);
+  END IF;
 
   RETURN QUERY SELECT * FROM tournaments WHERE id = p_tournament_id;
 END;
 $$;
 
-REVOKE EXECUTE ON FUNCTION update_tournament(uuid, uuid, jsonb, jsonb, jsonb) FROM PUBLIC, anon, authenticated;
-GRANT EXECUTE ON FUNCTION update_tournament(uuid, uuid, jsonb, jsonb, jsonb) TO service_role;
+REVOKE EXECUTE ON FUNCTION update_tournament(uuid, uuid, jsonb, jsonb, jsonb, jsonb) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION update_tournament(uuid, uuid, jsonb, jsonb, jsonb, jsonb) TO service_role;
 
 -- At commit, for a tournament a statement touched (through its fees or the
 -- watched tournaments columns):

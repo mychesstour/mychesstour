@@ -149,7 +149,7 @@ const TOURNAMENT_DATA = {
   is_national_rated: false,
   max_participants: 64,
   entry_fees: [feeRow()],
-  prizes: null,
+  prizes: [],
   max_rating: null,
   min_age: null,
   max_age: null,
@@ -380,7 +380,7 @@ describe("GET /api/v1/organizations/[orgId]/tournaments/[id]", () => {
       expect(t.venue.state).toBe("W.P. Kuala Lumpur");
       expect(t.venue.city).toBe("Jalan Pinang");
       expect(t.is_fide_rated).toBe(true);
-      expect(t.prizes).toBeNull();
+      expect(t.prizes).toEqual([]);
     });
 
     it("returns participants with resolved user names and ratings", async () => {

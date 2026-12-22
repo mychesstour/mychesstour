@@ -2,6 +2,7 @@
 import React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
+import { prizeCategory } from "@/test/prizes";
 import TournamentManageClient from "../TournamentManageClient";
 import {
   addCalendarDays,
@@ -308,7 +309,7 @@ describe("TournamentManageClient refunds", () => {
       status: "published" as const,
       start_date: addCalendarDays(today, endOffset - 1),
       end_date: addCalendarDays(today, endOffset),
-      prizes: { categories: [{ name: "Open", entries: [{ place: "1st" }] }] },
+      prizes: [prizeCategory()],
       ...over,
     });
 
@@ -318,13 +319,13 @@ describe("TournamentManageClient refunds", () => {
     });
 
     it("stays read-only once the results are final", () => {
-      renderClient("organizer", ended(-31));
+      renderClient("organizer", ended(-3));
       expect(screen.getByText("Winners panel (final)")).toBeTruthy();
     });
 
     it.each([
       ["before the last day of play", ended(1)],
-      ["without declared prizes", ended(-1, { prizes: null })],
+      ["without declared prizes", ended(-1, { prizes: [] })],
       ["on a cancelled tournament", ended(-1, { status: "cancelled" })],
     ])("is hidden %s", (_label, tournament) => {
       renderClient("organizer", tournament);

@@ -3,6 +3,7 @@ import { feeRow } from "@/test/entry-fees";
 import { GET } from "../route";
 import { NextRequest } from "next/server";
 import { INTERNAL_ERROR_MESSAGE } from "@/lib/http/internal-error";
+import { prizeCategory, prizeRow } from "@/test/prizes";
 
 // ---------------------------------------------------------------------------
 // Mock Supabase
@@ -77,7 +78,11 @@ function makeTournament(overrides: Record<string, unknown> = {}) {
     is_fide_rated: true,
     is_national_rated: false,
     entry_fees: [feeRow()],
-    prizes: { first: 2000, second: 1000, third: 500 },
+    prizes: [
+      prizeCategory({
+        prizes: [prizeRow({ id: "p2", placement: 2 }), prizeRow()],
+      }),
+    ],
     max_rating: 2200,
     min_age: null,
     max_age: null,
@@ -187,7 +192,11 @@ describe("GET /api/v1/tournaments/:slug", () => {
         standard: { amount_cents: 5000 },
         additional: [],
       });
-      expect(item.prizes).toEqual({ first: 2000, second: 1000, third: 500 });
+      expect(item.prizes).toEqual([
+        prizeCategory({
+          prizes: [prizeRow(), prizeRow({ id: "p2", placement: 2 })],
+        }),
+      ]);
       expect(item.restrictions).toEqual({
         max_rating: 2200,
       });
@@ -241,15 +250,15 @@ describe("GET /api/v1/tournaments/:slug", () => {
       expect(json.data.organization).toBeNull();
     });
 
-    it("sets prizes to null when prizes is null", async () => {
-      setTournamentResult(makeTournament({ prizes: null }));
+    it("returns no prizes when the tournament has none", async () => {
+      setTournamentResult(makeTournament({ prizes: [] }));
 
       const res = await GET(makeRequest(SLUG), {
         params: Promise.resolve({ slug: SLUG }),
       });
       const json = await res.json();
 
-      expect(json.data.prizes).toBeNull();
+      expect(json.data.prizes).toEqual([]);
     });
 
     it("returns the schedule in its stored order, and an empty one when there is none", async () => {

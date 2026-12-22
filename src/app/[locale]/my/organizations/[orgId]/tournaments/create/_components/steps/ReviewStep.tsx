@@ -15,6 +15,7 @@ import { timeZoneForRegion } from "@/lib/tournaments/venues";
 import { organizerReceivesCents } from "@/lib/commission/amounts";
 import { formatRate } from "@/lib/commission/rate";
 import { useCommissionTerms } from "../useCommissionTerms";
+import { placementLabel } from "@/lib/tournaments/prizes";
 
 function fmtRM(val: number): string {
   return `RM ${val.toFixed(2)}`;
@@ -357,7 +358,11 @@ export default function ReviewStep() {
                 </p>
                 {cat.prizes.map((row) => (
                   <div key={row.id} className="flex justify-between py-0.5">
-                    <span>{row.placement}</span>
+                    <span>
+                      {row.placement === ""
+                        ? "—"
+                        : placementLabel(row.placement, locale)}
+                    </span>
                     <span className="font-mono tabular-nums">
                       {row.amount !== "" ? fmtRM(Number(row.amount)) : "—"}
                     </span>

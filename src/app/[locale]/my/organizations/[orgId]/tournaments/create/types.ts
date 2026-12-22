@@ -7,7 +7,7 @@
 // server component that seeds an edit session can reference them without
 // importing a "use client" module.
 
-import type { PrizeFundingSource } from "@/lib/tournaments/prize-funding";
+import type { PrizeCategoryInput, PrizeItem } from "@/lib/tournaments/prizes";
 import type { RestrictionItem } from "@/lib/tournaments/restrictions";
 import type { EntryFeeInput } from "@/lib/tournaments/entry-fees";
 
@@ -152,32 +152,30 @@ export interface FeesData {
 
 export interface PrizeRow {
   id: string;
-  placement: string;
+  placement: number | "";
   amount: number | "";
+  items?: PrizeItem[];
+  description?: string | null;
 }
 
 export interface PrizeCategory {
   id: string;
   name: string;
   prizes: PrizeRow[];
-  // Entry fees never fund prizes (see src/lib/tournaments/prize-funding.ts), so any
-  // category carrying money must declare where that money comes from. Empty
-  // string = not chosen yet; publish rejects that.
-  fundingSource: PrizeFundingSource | "";
-  funderName: string;
 }
 
 export interface SpecialPrize {
   id: string;
   name: string;
   amount: number | "";
-  fundingSource: PrizeFundingSource | "";
-  funderName: string;
+  items?: PrizeItem[];
+  description?: string | null;
 }
 
 export interface PrizesData {
   categories: PrizeCategory[];
   specialPrizes: SpecialPrize[];
+  preservedCategories?: PrizeCategoryInput[];
 }
 
 /**
