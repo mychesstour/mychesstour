@@ -1290,14 +1290,14 @@ isOneToOne: false
                   ]
                 },"tournament_reschedule_requests": {
                   Row: {
-                    "choice_deadline": string | null,"created_at": string,"id": string,"new_end_date": string,"new_start_date": string,"old_end_date": string,"old_start_date": string,"reason": string,"rejection_reason": string | null,"requested_by": string | null,"reviewed_at": string | null,"reviewed_by": string | null,"status": Database["public"]['Enums']["approval_status"],"tournament_id": string,"updated_at": string
+                    "choice_deadline": string | null,"id": number,"new_end_date": string,"new_start_date": string,"old_end_date": string,"old_start_date": string,"reason": string,"requested_at": string,"requested_by": string | null,"review_note": string | null,"reviewed_at": string | null,"reviewed_by": string | null,"status": Database["public"]['Enums']["approval_status"],"tournament_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "choice_deadline"?: string | null,"created_at"?: string,"id"?: string,"new_end_date": string,"new_start_date": string,"old_end_date": string,"old_start_date": string,"reason": string,"rejection_reason"?: string | null,"requested_by"?: string | null,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"status"?: Database["public"]['Enums']["approval_status"],"tournament_id": string,"updated_at"?: string
+                    "choice_deadline"?: string | null,"id"?: never,"new_end_date": string,"new_start_date": string,"old_end_date": string,"old_start_date": string,"reason": string,"requested_at"?: string,"requested_by"?: string | null,"review_note"?: string | null,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"status"?: Database["public"]['Enums']["approval_status"],"tournament_id": string
                   }
                   Update: {
-                    "choice_deadline"?: string | null,"created_at"?: string,"id"?: string,"new_end_date"?: string,"new_start_date"?: string,"old_end_date"?: string,"old_start_date"?: string,"reason"?: string,"rejection_reason"?: string | null,"requested_by"?: string | null,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"status"?: Database["public"]['Enums']["approval_status"],"tournament_id"?: string,"updated_at"?: string
+                    "choice_deadline"?: string | null,"id"?: never,"new_end_date"?: string,"new_start_date"?: string,"old_end_date"?: string,"old_start_date"?: string,"reason"?: string,"requested_at"?: string,"requested_by"?: string | null,"review_note"?: string | null,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"status"?: Database["public"]['Enums']["approval_status"],"tournament_id"?: string
                   }
                   Relationships: [
                     {

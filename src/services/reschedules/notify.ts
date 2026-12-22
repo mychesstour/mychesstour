@@ -173,7 +173,7 @@ export async function notifyLateRescheduleChoices(
     .select(
       "reason, old_start_date, old_end_date, new_start_date, new_end_date, choice_deadline, tournament:tournaments!inner(name, timezone)",
     )
-    .eq("id", requestId)
+    .eq("id", Number(requestId))
     .maybeSingle();
   if (error || !request) {
     console.error(

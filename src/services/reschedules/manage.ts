@@ -34,7 +34,7 @@ export async function loadManageReschedule(
     )
     .eq("tournament_id", tournamentId)
     .in("status", ["pending", "approved"])
-    .order("created_at", { ascending: false });
+    .order("requested_at", { ascending: false });
 
   if (error) return { error };
 

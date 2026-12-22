@@ -24,16 +24,16 @@ function request(
   overrides: Partial<RescheduleRequest> = {},
 ): RescheduleRequest {
   return {
-    id: "req-1",
+    id: 1,
     reason: "Hall flooded",
     status: "pending",
-    rejection_reason: null,
+    review_note: null,
     old_start_date: "2099-03-06",
     old_end_date: "2099-03-07",
     new_start_date: "2099-04-10",
     new_end_date: "2099-04-11",
     choice_deadline: null,
-    created_at: "2099-01-05T00:00:00Z",
+    requested_at: "2099-01-05T00:00:00Z",
     tournament: {
       id: "t1",
       name: "KL Open",
@@ -61,7 +61,7 @@ describe("ReschedulesClient", () => {
   it("lists pending requests with the move and the reason", () => {
     render(
       <ReschedulesClient
-        requests={[request(), request({ id: "req-2", status: "rejected" })]}
+        requests={[request(), request({ id: 2, status: "rejected" })]}
       />,
     );
     expect(screen.getByText("KL Open")).toBeTruthy();
@@ -79,7 +79,7 @@ describe("ReschedulesClient", () => {
     fireEvent.click(screen.getByRole("button", { name: "Approve New Dates" }));
     await waitFor(() => expect(mockRefresh).toHaveBeenCalled());
     expect(mockFetch).toHaveBeenCalledWith(
-      "/api/v1/admin/tournament-reschedules/req-1",
+      "/api/v1/admin/tournament-reschedules/1",
       expect.objectContaining({
         method: "PATCH",
         body: JSON.stringify({ action: "approve" }),
@@ -141,9 +141,7 @@ describe("ReschedulesClient", () => {
   it("shows the rejection reason and an empty state", () => {
     render(
       <ReschedulesClient
-        requests={[
-          request({ status: "rejected", rejection_reason: "Too far out" }),
-        ]}
+        requests={[request({ status: "rejected", review_note: "Too far out" })]}
       />,
     );
     expect(screen.getByText(/No reschedule requests/)).toBeTruthy();

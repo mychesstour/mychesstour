@@ -60,6 +60,7 @@ export default function RescheduleTournament({
     upcoming &&
     hasPaidRegistration &&
     !pending &&
+    !approved &&
     !cancellationPending;
 
   if (!canRequest && !pending && !approved) return null;
