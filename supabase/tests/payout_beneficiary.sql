@@ -11,13 +11,13 @@
 --       or stale-agreement nominee (entity_type is NOT NULL, so none is
 --       entity-less)
 --   B2  a valid nomination is stored as pending (accepted_at NULL)
---   B3  nominating needs payout.request on the ORGANIZING org; an org admin is refused
---   B4  acceptance needs payout.request on the NOMINEE; the nominating owner is refused
+--   B3  nominating needs payout.beneficiary.nominate on the ORGANIZING org; an org admin is refused
+--   B4  acceptance needs payout.beneficiary.respond on the NOMINEE; the nominating owner is refused
 --   B5  acceptance by the nominee's owner sets accepted_at; repeating it is a no-op
 --   B6  nominating a different org resets the earlier acceptance; NULL withdraws
 --   B7  a user JWT cannot write the beneficiary columns directly, on INSERT or UPDATE
 --   B8  the first paid registration freezes the nomination, and a pending one lapses
---   B9  declining needs payout.request on the NOMINEE, clears a pending nomination,
+--   B9  declining needs payout.beneficiary.respond on the NOMINEE, clears a pending nomination,
 --       and is refused once accepted or when there is nothing to decline
 --
 -- HOW TO RUN: paste into the Supabase SQL editor (service role) AFTER applying
@@ -129,16 +129,16 @@ BEGIN
   END IF;
   RAISE NOTICE 'B2 PASS — nomination stored as pending';
 
-  -- ===== B3: nominating needs payout.request on the organizing org ==========
+  -- ===== B3: nominating needs payout.beneficiary.nominate on the organizing org
   BEGIN
     PERFORM nominate_payout_beneficiary(v_t, v_other, v_admin);
     RAISE EXCEPTION 'B3 FAIL: an org admin was allowed to nominate';
   EXCEPTION WHEN insufficient_privilege THEN
     NULL;
   END;
-  RAISE NOTICE 'B3 PASS — org admin (no payout.request) refused';
+  RAISE NOTICE 'B3 PASS — org admin (no payout.beneficiary.nominate) refused';
 
-  -- ===== B4: acceptance needs payout.request on the NOMINEE =================
+  -- ===== B4: acceptance needs payout.beneficiary.respond on the NOMINEE ======
   BEGIN
     PERFORM accept_payout_nomination(v_t, v_owner);
     RAISE EXCEPTION 'B4 FAIL: the nominating owner accepted their own nomination';

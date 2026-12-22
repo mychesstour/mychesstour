@@ -1267,7 +1267,7 @@
     },
     "roleDescriptions": {
       "owner": "Kawalan penuh: kejohanan, ahli, pembayaran, tetapan.",
-      "admin": "Cipta dan urus kejohanan, lihat peserta dan pembayaran."
+      "admin": "Cipta, terbitkan dan urus kejohanan, jemput ahli, lihat peserta dan pembayaran. Hanya pemilik boleh membatalkan kejohanan."
     },
     "sendFailed": "Gagal menghantar jemputan",
     "unexpected": "Ralat tidak dijangka berlaku. Sila cuba lagi.",
@@ -1787,6 +1787,7 @@
     "cancelTitle": "Batalkan kejohanan ini",
     "cancelPendingBody": "Permintaan pembatalan telah dihantar dan sedang menunggu kelulusan admin platform.",
     "notCancellable": "Kejohanan ini telah bermula atau tamat dan tidak boleh dibatalkan lagi.",
+    "cancelOwnerOnly": "Hanya pemilik organisasi boleh memohon pembatalan kejohanan.",
     "cancelBody": "Mohon untuk membatalkan kejohanan ini. Admin platform mesti meluluskannya; setelah diluluskan, kejohanan dibatalkan dan bayaran balik dimulakan untuk pemain berdaftar.",
     "requestCancellation": "Mohon Pembatalan",
     "cancelPending": "Pembatalan menunggu kelulusan admin",
@@ -2166,7 +2167,7 @@
     },
     "memberRole": {
       "adminLabel": "pentadbir",
-      "adminSummary": "mencipta dan menyunting kejohanan, melihat pendaftaran dan pembayaran, menguruskan bayaran balik dan menjemput ahli baharu"
+      "adminSummary": "mencipta, menyunting dan menerbitkan kejohanan, melihat pendaftaran, pembayaran dan bayaran balik, serta menjemput ahli baharu"
     },
     "memberInvitation": {
       "subject": "{inviter} menjemput anda menyertai {org} di MY Chess Tour"

@@ -1267,7 +1267,7 @@
     },
     "roleDescriptions": {
       "owner": "Full control: tournaments, members, payouts, settings.",
-      "admin": "Create and manage tournaments, view participants and payouts."
+      "admin": "Create, publish and manage tournaments, invite members, view participants and payouts. Only the owner can cancel a tournament."
     },
     "sendFailed": "Failed to send invitation",
     "unexpected": "An unexpected error occurred. Please try again.",
@@ -1787,6 +1787,7 @@
     "cancelTitle": "Cancel this tournament",
     "cancelPendingBody": "A cancellation request has been submitted and is awaiting platform-admin approval.",
     "notCancellable": "This tournament has already started or finished and can no longer be cancelled.",
+    "cancelOwnerOnly": "Only the organization's owner can request a cancellation.",
     "cancelBody": "Request to cancel this tournament. A platform admin must approve it; once approved the tournament is cancelled and refunds are initiated for registered players.",
     "requestCancellation": "Request Cancellation",
     "cancelPending": "Cancellation pending admin approval",
@@ -2166,7 +2167,7 @@
     },
     "memberRole": {
       "adminLabel": "an admin",
-      "adminSummary": "create and edit tournaments, view registrations and payments, handle refunds and invite new members"
+      "adminSummary": "create, edit and publish tournaments, view registrations, payments and refunds, and invite new members"
     },
     "memberInvitation": {
       "subject": "{inviter} invited you to join {org} on MY Chess Tour"

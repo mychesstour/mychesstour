@@ -34,6 +34,8 @@ function renderMembers(
       orgName="Test Organization"
       members={[OWNER]}
       currentUserId="u-1"
+      canInvite
+      canRemove
       {...props}
     />,
   );
@@ -148,6 +150,20 @@ describe("MembersClient members", () => {
     });
     expect(screen.queryByRole("combobox")).toBeNull();
     expect(screen.getByRole("button", { name: "Remove" })).toBeTruthy();
+  });
+
+  it("lets an admin invite but not remove members", () => {
+    renderMembers({
+      members: [
+        OWNER,
+        { ...OWNER, user_id: "u-2", email: "a@example.com", role: "admin" },
+        { ...OWNER, user_id: "u-3", email: "b@example.com", role: "admin" },
+      ],
+      currentUserId: "u-2",
+      canRemove: false,
+    });
+    expect(screen.getByLabelText("Email address")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Remove" })).toBeNull();
   });
 });
 
