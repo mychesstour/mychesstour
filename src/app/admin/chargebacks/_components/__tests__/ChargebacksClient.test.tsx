@@ -83,20 +83,12 @@ describe("ChargebacksClient", () => {
             id: "cccccccc-0000-0000-0000-000000000003",
             shortfall_cents: 9200,
           }),
-          row({
-            id: "cccccccc-0000-0000-0000-000000000004",
-            kind: "prize_funding",
-            payer_name: "Acme Sdn Bhd",
-            organizer_loss_cents: 0,
-            player_names: [],
-          }),
         ]}
       />,
     );
 
     expect(screen.getByText(/nothing was booked/)).toBeTruthy();
     expect(screen.getByText(/owes it back/).textContent).toMatch(/RM 92\.00/);
-    expect(screen.getByText("RM 200.00 came off the prize pool.")).toBeTruthy();
   });
 
   it("closes a chargeback as lost and refreshes", async () => {

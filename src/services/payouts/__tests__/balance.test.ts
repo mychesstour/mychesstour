@@ -70,13 +70,12 @@ describe("checkChipSendBalance", () => {
       data: [{ amount_cents: 5000 }, { amount_cents: 2500 }],
       error: null,
     };
-    results.prize_awards = { data: [{ amount_cents: 1000 }], error: null };
 
     const stats = await checkChipSendBalance();
 
     expect(stats).toEqual({
       balance_cents: 12000,
-      threshold_cents: 2000 + 8500 + 300,
+      threshold_cents: 2000 + 7500 + 200,
       low: false,
     });
     expect(mockSendAlert).not.toHaveBeenCalled();
@@ -105,7 +104,7 @@ describe("checkChipSendBalance", () => {
       recipientName: "Ops",
       amountCents: 500,
       detail:
-        "Needed: RM 71.00, for the next 20 bank account verifications (RM 20.00) and 1 payout(s) and prize(s) waiting to go out (RM 51.00, fees included).",
+        "Needed: RM 71.00, for the next 20 bank account verifications (RM 20.00) and 1 payout(s) waiting to go out (RM 51.00, fees included).",
       path: "/admin/payouts",
     });
   });
@@ -128,9 +127,9 @@ describe("checkChipSendBalance", () => {
     );
 
     mockAccounts.mockResolvedValue(account());
-    results.prize_awards = { data: null, error: { message: "db down" } };
+    results.payouts = { data: null, error: { message: "db down" } };
     await expect(checkChipSendBalance()).rejects.toThrow(
-      "failed to load waiting prize_awards: db down",
+      "failed to load waiting payouts: db down",
     );
   });
 

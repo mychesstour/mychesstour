@@ -17,17 +17,15 @@ export interface BalanceCheckStats {
   low: boolean;
 }
 
-async function sumWaiting(
-  table: "payouts" | "prize_awards",
-): Promise<{ count: number; cents: number }> {
+async function sumWaitingPayouts(): Promise<{ count: number; cents: number }> {
   const { data, error } = await supabaseAdmin
-    .from(table)
+    .from("payouts")
     .select("amount_cents")
     .eq("approval", "approved")
     .eq("status", "pending")
     .is("processed_at", null);
   if (error) {
-    throw new Error(`failed to load waiting ${table}: ${error.message}`, {
+    throw new Error(`failed to load waiting payouts: ${error.message}`, {
       cause: error,
     });
   }
@@ -48,14 +46,10 @@ export async function checkChipSendBalance(): Promise<BalanceCheckStats> {
     account.account_verification_fee_type === "flat"
       ? Math.round(account.account_verification_fee * 100)
       : DEFAULT_VERIFICATION_FEE_CENTS;
-  const [payouts, prizes] = await Promise.all([
-    sumWaiting("payouts"),
-    sumWaiting("prize_awards"),
-  ]);
+  const payouts = await sumWaitingPayouts();
   const verificationsCents = verificationFeeCents * LOW_BALANCE_VERIFICATIONS;
-  const waitingCount = payouts.count + prizes.count;
-  const waitingCents =
-    payouts.cents + prizes.cents + waitingCount * CHIP_SEND_FEE_CENTS;
+  const waitingCount = payouts.count;
+  const waitingCents = payouts.cents + waitingCount * CHIP_SEND_FEE_CENTS;
   const thresholdCents = verificationsCents + waitingCents;
   const low = balanceCents < thresholdCents;
 
@@ -66,7 +60,7 @@ export async function checkChipSendBalance(): Promise<BalanceCheckStats> {
     await alertAdmins({
       alert: "send_balance_low",
       amountCents: balanceCents,
-      detail: `Needed: ${formatRinggit(thresholdCents)}, for the next ${LOW_BALANCE_VERIFICATIONS} bank account verifications (${formatRinggit(verificationsCents)}) and ${waitingCount} payout(s) and prize(s) waiting to go out (${formatRinggit(waitingCents)}, fees included).`,
+      detail: `Needed: ${formatRinggit(thresholdCents)}, for the next ${LOW_BALANCE_VERIFICATIONS} bank account verifications (${formatRinggit(verificationsCents)}) and ${waitingCount} payout(s) waiting to go out (${formatRinggit(waitingCents)}, fees included).`,
     });
   }
   return { balance_cents: balanceCents, threshold_cents: thresholdCents, low };

@@ -4,7 +4,6 @@ import Link from "next/link";
 
 type TournamentStatus =
   | "draft"
-  | "pending_funding"
   | "published"
   | "ongoing"
   | "completed"
@@ -62,10 +61,6 @@ const TOUR_STATUS_CONFIG: Record<
   draft: {
     label: "Draft",
     className: "bg-bg-raised text-text-muted border border-border",
-  },
-  pending_funding: {
-    label: "Awaiting Prize Funding",
-    className: "bg-warning/15 text-warning border border-warning/20",
   },
   published: {
     label: "Open",
@@ -335,12 +330,6 @@ export default function AdminDashboardClient({ data }: Props) {
           Payouts →
         </Link>
         <Link
-          href="/admin/prizes"
-          className="card hover:border-gold-dim font-lato text-text-primary flex-1 rounded-md px-4 py-3 text-sm font-semibold transition-colors"
-        >
-          Prizes →
-        </Link>
-        <Link
           href="/admin/bank-accounts"
           className="card hover:border-gold-dim font-lato text-text-primary flex-1 rounded-md px-4 py-3 text-sm font-semibold transition-colors"
         >
@@ -351,12 +340,6 @@ export default function AdminDashboardClient({ data }: Props) {
           className="card hover:border-gold-dim font-lato text-text-primary flex-1 rounded-md px-4 py-3 text-sm font-semibold transition-colors"
         >
           Stuck refunds →
-        </Link>
-        <Link
-          href="/admin/prize-returns"
-          className="card hover:border-gold-dim font-lato text-text-primary flex-1 rounded-md px-4 py-3 text-sm font-semibold transition-colors"
-        >
-          Prize returns →
         </Link>
         <Link
           href="/admin/chargebacks"

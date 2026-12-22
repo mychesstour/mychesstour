@@ -38,7 +38,6 @@ const PRIZES: PrizesJson = {
     },
   ],
   special: [{ name: "Best Junior", amount_cents: 0 }],
-  distribution: "platform",
 };
 
 const row = (
@@ -62,16 +61,11 @@ beforeEach(() => {
 });
 
 describe("loadPublicWinners", () => {
-  it("merges results and approved awards in the declared order, earliest first", async () => {
+  it("lists results in the declared order, earliest first", async () => {
     results.tournament_winners = {
       data: [
         row("Best Junior", null, "u3", "Cara", "2026-12-07T02:00:00Z"),
         row("Open", "2nd", "u2", "Ben", "2026-12-07T01:00:00Z"),
-      ],
-      error: null,
-    };
-    results.prize_awards = {
-      data: [
         row("Open", "1st", "u4", "Dan", "2026-12-07T03:00:00Z"),
         row("Open", "1st", "u1", "Ann", "2026-12-07T00:00:00Z"),
         row("Open", "1st", null, "Gone", "2026-12-07T00:30:00Z"),
@@ -107,20 +101,6 @@ describe("loadPublicWinners", () => {
     ]);
   });
 
-  it("shows a platform award once an admin has approved it, not after a failed send, but still once forfeited", async () => {
-    await loadPublicWinners("t-1", PRIZES);
-    const awards = mockFrom.mock.results[1].value as Record<
-      string,
-      ReturnType<typeof vi.fn>
-    >;
-    expect(mockFrom.mock.calls[1][0]).toBe("prize_awards");
-    expect(awards.eq).toHaveBeenCalledWith("tournament_id", "t-1");
-    expect(awards.eq).toHaveBeenCalledWith("approval", "approved");
-    expect(awards.or).toHaveBeenCalledWith(
-      "status.neq.failed,forfeited_at.not.is.null",
-    );
-  });
-
   it("leaves out results for prizes the tournament no longer declares", async () => {
     results.tournament_winners = {
       data: [row("Rapid", "1st", "u1", "Ann", "2026-12-07T00:00:00Z")],
@@ -135,7 +115,7 @@ describe("loadPublicWinners", () => {
   });
 
   it("shows nothing when a read fails", async () => {
-    results.prize_awards = { data: null, error: { message: "boom" } };
+    results.tournament_winners = { data: null, error: { message: "boom" } };
     expect(await loadPublicWinners("t-1", PRIZES)).toEqual([]);
   });
 });

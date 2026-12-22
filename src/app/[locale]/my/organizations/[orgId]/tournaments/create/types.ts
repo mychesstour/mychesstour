@@ -7,10 +7,7 @@
 // server component that seeds an edit session can reference them without
 // importing a "use client" module.
 
-import type {
-  PrizeDistribution,
-  PrizeFundingSource,
-} from "@/lib/tournaments/prize-funding";
+import type { PrizeFundingSource } from "@/lib/tournaments/prize-funding";
 
 // =============================================
 // WIZARD STATE
@@ -180,15 +177,6 @@ export interface SpecialPrize {
 export interface PrizesData {
   categories: PrizeCategory[];
   specialPrizes: SpecialPrize[];
-  /** Who pays the winners — the organizer directly, or the platform. */
-  distribution: PrizeDistribution;
-  /**
-   * Where each funder's payment link is sent, keyed by funderKey(name). Only
-   * used when the platform distributes the prizes. Saved to its own private
-   * route, never into tournaments.prizes (which the public can read).
-   * Optional: a session saved before this existed won't have it.
-   */
-  funderEmails?: Record<string, string>;
 }
 
 /**

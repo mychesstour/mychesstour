@@ -14,6 +14,10 @@
   (`011_roles_table.sql`). The policy called a security bug below is not
   carried over: `players` is public by design and `player_details` has no
   organization-member read.
+- Update (2026-12-22): the platform prize pool is dropped with the revised
+  schema (organizers pay their winners), and its code with it. The prize
+  award, prize return, prize funding and funder contact rows of the matrices
+  below have nothing left to guard.
 
 ## Context
 

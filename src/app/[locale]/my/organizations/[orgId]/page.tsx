@@ -44,13 +44,7 @@ interface DashboardData {
     start_date: string;
     current_participants: number;
     max_participants: number;
-    status:
-      | "draft"
-      | "pending_funding"
-      | "published"
-      | "ongoing"
-      | "completed"
-      | "cancelled";
+    status: "draft" | "published" | "ongoing" | "completed" | "cancelled";
   }[];
 }
 

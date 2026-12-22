@@ -5,7 +5,7 @@ import {
   UUID_RE,
   authorizePlatformAdmin,
   errorResponse,
-} from "@/app/api/v1/admin/prize-awards/authorize";
+} from "@/app/api/v1/admin/_lib/authorize";
 import { internalErrorResponse } from "@/lib/http/internal-error";
 import { afterResponse } from "@/lib/http/after-response";
 import { withAuditContext } from "@/services/supabase/audit-context";

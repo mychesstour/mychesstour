@@ -80,7 +80,6 @@ export async function sendWinnerReminders(): Promise<WinnerReminderStats> {
             endDate: row.end_date,
             finalAfter: addCalendarDays(row.end_date, RESULTS_CORRECTION_DAYS),
             stage: row.stage,
-            platformPrizes: row.distribution === "platform",
             manageUrl: winnersUrl(
               row.organization_id,
               row.tournament_id,

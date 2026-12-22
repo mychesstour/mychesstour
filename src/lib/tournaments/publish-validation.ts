@@ -1,9 +1,5 @@
-import type {
-  FunderContact,
-  PrizesJson,
-} from "@/lib/tournaments/prize-funding";
+import type { PrizesJson } from "@/lib/tournaments/prize-funding";
 import {
-  validateFunderContacts,
   validatePrizeFunding,
   validatePrizeStructure,
 } from "@/lib/tournaments/prize-validation";
@@ -31,7 +27,6 @@ interface PublishValidationOptions {
   now: string;
   requireFutureStartDate?: boolean;
   requireFutureDeadline?: boolean;
-  funderContacts?: readonly FunderContact[];
 }
 
 export function validatePublishable(
@@ -41,7 +36,6 @@ export function validatePublishable(
     now,
     requireFutureStartDate = true,
     requireFutureDeadline = true,
-    funderContacts,
   }: PublishValidationOptions,
 ): string[] {
   const errors: string[] = [];
@@ -97,9 +91,6 @@ export function validatePublishable(
 
   errors.push(...validatePrizeFunding(t.prizes));
   errors.push(...validatePrizeStructure(t.prizes));
-  if (funderContacts) {
-    errors.push(...validateFunderContacts(t.prizes, funderContacts));
-  }
 
   return errors;
 }

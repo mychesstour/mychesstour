@@ -108,25 +108,6 @@ describe("recordChargeback", () => {
     );
   });
 
-  it("names a prize funding chargeback as such", async () => {
-    mockRpc.mockResolvedValue({
-      data: {
-        ...RECORDED,
-        kind: "prize_funding",
-        organizer_loss_cents: 0,
-        registration_ids: [],
-      },
-      error: null,
-    });
-
-    await recordChargeback("cb-pay-1", "purchase-1", 10000, null);
-    await runAfterCallbacks();
-
-    expect(mockSendAlert.mock.calls[0][1].detail).toBe(
-      "CHIP payment cb-pay-1 on purchase purchase-1, booked against a sponsor's prize funding.",
-    );
-  });
-
   it("alerts an unbooked chargeback separately", async () => {
     mockRpc.mockResolvedValue({
       data: {

@@ -14,7 +14,6 @@ import WinnersDue, { type WinnersDueTournament } from "./WinnersDue";
 
 type TournamentStatus =
   | "draft"
-  | "pending_funding"
   | "published"
   | "ongoing"
   | "completed"
@@ -55,7 +54,6 @@ interface Props {
 
 const STATUS_CLASS: Record<TournamentStatus, string> = {
   draft: "bg-bg-raised text-text-muted border border-border",
-  pending_funding: "bg-warning/15 text-warning border border-warning/20",
   published: "bg-success/10 text-success border border-success/20",
   ongoing: "bg-warning/15 text-warning border border-warning/20",
   completed: "bg-bg-raised text-text-muted border border-border",
@@ -69,7 +67,6 @@ function getActionConfig(status: TournamentStatus): {
   switch (status) {
     case "draft":
       return { label: "edit", pathSuffix: "/edit" };
-    case "pending_funding":
     case "published":
     case "ongoing":
       return { label: "manage", pathSuffix: "" };

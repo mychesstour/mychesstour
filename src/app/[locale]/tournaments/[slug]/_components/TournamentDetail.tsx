@@ -68,11 +68,6 @@ interface Props {
   isAuthenticated: boolean;
   registrationStatus?: string | null;
   dependentToRegisterId?: string | null;
-  /**
-   * MY Chess Tour distributes this tournament's prizes and the pool isn't fully
-   * funded yet, so registration hasn't opened (#523).
-   */
-  awaitingPrizeFunding?: boolean;
   canViewStartingRank: boolean;
   startingRank: StartingRankPlayer[] | null;
   winners?: PublicPrizeWinners[];
@@ -88,7 +83,6 @@ export default function TournamentDetail({
   isAuthenticated,
   registrationStatus = null,
   dependentToRegisterId = null,
-  awaitingPrizeFunding = false,
   canViewStartingRank,
   startingRank,
   winners = [],
@@ -330,13 +324,6 @@ export default function TournamentDetail({
                 </li>
               )}
             </ul>
-            {t.prizes?.distribution === "platform" && (
-              <p className="font-lato text-text-muted mt-3 text-xs">
-                {awaitingPrizeFunding
-                  ? tr("platformAwaiting")
-                  : tr("platformFunded")}
-              </p>
-            )}
           </Section>
         )}
 
@@ -486,7 +473,6 @@ export default function TournamentDetail({
           {registrationStatus === "confirmed" &&
           dependentToRegisterId &&
           !isRegistrationClosed &&
-          !awaitingPrizeFunding &&
           spotsLeft > 0 ? (
             <div className="flex flex-col gap-2">
               <p className="font-lato text-text-secondary text-sm">
@@ -512,13 +498,6 @@ export default function TournamentDetail({
               disabled
             >
               {tr("closed")}
-            </button>
-          ) : awaitingPrizeFunding ? (
-            <button
-              className="btn-primary w-full rounded-md opacity-50"
-              disabled
-            >
-              {tr("awaitingFunding")}
             </button>
           ) : registrationStatus === "pending_payment" ? (
             <Link

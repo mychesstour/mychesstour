@@ -65,8 +65,6 @@ A payment that settles after the cancellation is queued the same way (#1003): `s
 - **Overlap is safe.** Two sweeps, or a sweep and an admin's Retry, both go through `claim_refund_fire`, so CHIP is called once.
 - **Not stuck yet.** Every refund now starts out unfired, so `list_stuck_refunds` counts a never-fired refund only once it was queued `REFUND_STUCK_AFTER_MINUTES` ago. Before that the sweep hasn't had its chance, and the dashboard banner shouldn't go red on every approval.
 
-- **Prize pool returns.** Each call also fires the returns of prize pool money to its funders, after the cancellation refunds and inside the same budget (#610, [prize-flow.md](./prize-flow.md#returning-money-to-the-funders-610)). `more` is true while either list has more.
-
 The sweep goes through the shared `cron-call.yml`, which calls staging until launch with the staging environment's `CRON_SECRET` and `NEXT_PUBLIC_SITE_URL` (#835). See [Scheduled jobs](../../README.md#scheduled-jobs).
 
 ## Stuck refunds and the re-fire (#497)
@@ -113,7 +111,6 @@ Each line booked gets a `refunds` row with `reason = 'chip_dashboard'` and no re
 - The **player isn't emailed**: whoever refunded them in the portal is the one who told them.
 - A refund **failure** with no matching row is still only acked and logged.
 - The webhook no longer takes a new CHIP refund for a purchase's only refund when that refund was already settled by a different CHIP refund id; it records it as out-of-band instead.
-- Prize-funding purchases go to the prize return path first (#610); a portal refund of one that matches no return is acked and logged.
 
 Emails: **Refund made in the CHIP dashboard** (booked) and **Unrecorded CHIP dashboard refund** (not attributable) go to every platform admin, linking to the tournament's admin page.
 

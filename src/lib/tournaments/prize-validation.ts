@@ -1,12 +1,7 @@
 import { errorText } from "@/i18n/api-locale";
 import {
-  FUNDER_EMAIL_RE,
   categoryTotal,
-  declaredFunders,
-  funderKey,
-  isPrizeDistribution,
   isPrizeFundingSource,
-  type FunderContact,
   type PrizeFunding,
   type PrizesJson,
 } from "./prize-funding";
@@ -65,25 +60,5 @@ export function validatePrizeFunding(
     );
   }
 
-  if (
-    prizes.distribution !== undefined &&
-    !isPrizeDistribution(prizes.distribution)
-  ) {
-    errors.push(errorText("prizeDistributionInvalid"));
-  }
-
   return errors;
-}
-
-export function validateFunderContacts(
-  prizes: PrizesJson | null | undefined,
-  contacts: readonly FunderContact[],
-): string[] {
-  if (prizes?.distribution !== "platform") return [];
-  const emails = new Map(
-    contacts.map((c) => [funderKey(c.funder_name), c.funder_email.trim()]),
-  );
-  return declaredFunders(prizes)
-    .filter((f) => !FUNDER_EMAIL_RE.test(emails.get(f.key) ?? ""))
-    .map((f) => errorText("funderEmailRequired", { name: f.name }));
 }

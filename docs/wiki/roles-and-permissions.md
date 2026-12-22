@@ -287,8 +287,8 @@ There are two kinds of id, and every helper says which it takes:
   column hold account ids.
 - A **player** is a `player_profiles` row with its own random id.
   `player_profiles.user_id` is the account that signs in as that player, NULL
-  for a dependent who has no login. Registrations, winners, prize awards,
-  player bank accounts, consents and OKU cards hold player ids. A player who
+  for a dependent who has no login. Registrations, winners, consents and OKU
+  cards hold player ids. A player who
   signs up gets a fresh id too, so a user id is never mistaken for a player
   id.
 
@@ -308,9 +308,9 @@ The helpers:
   behalf": the player is the caller's own, or the caller holds an `active`
   guardianship of them (#707). A revoked or claimed guardianship stops
   counting at once, and a dependent never gains access to their guardian. Used
-  by the `player_profiles`, `registrations`, `payments`, `refunds`,
-  `player_bank_accounts`, `sensitive_data_consents` and `prize_awards` read
-  policies, and by the OKU card storage policy on `players/<player id>/`.
+  by the `player_profiles`, `registrations`, `payments`, `refunds` and
+  `sensitive_data_consents` read policies, and by the OKU card storage policy
+  on `players/<player id>/`.
   `supabase/tests/guardian_access.sql` covers it.
 
 > ⚠️ **Four policy groups deliberately do NOT use `can_act_for()`** and must not
@@ -400,10 +400,8 @@ The database holds two of these rules itself (#960):
   draft), `platform.profile_claim.review`, `platform.role.grant` and
   `platform.role.revoke` (granted and revoked by hand in SQL).
 - **The platform prize pool has no keys.** Organizers pay their winners, so the
-  revised schema has no prize-award, prize-funding or funder-contact tables. Their
-  routes and pages (`/admin/prizes`, `/admin/prize-returns`, the organization
-  `prize-awards`, `prize-funding` and `prize-funder-contacts` routes) still check the
-  old keys until that code is removed, so nobody passes them.
+  revised schema has no prize-award, prize-funding or funder-contact tables, and
+  their routes and pages are gone.
 - **`refund.read` only decides what the manage page shows.** It gates the refund RLS
   policies, and the manage page checks it before listing a tournament's refunds
   (#511). The paths that move money back are authorised as platform actions and run

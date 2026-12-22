@@ -14,7 +14,6 @@ import {
   resolveEditStage,
 } from "@/lib/tournaments/edit-policy";
 import {
-  formatCalendarDate,
   formatCalendarDateRange,
   formatInstantDate,
   getTodayInTimeZone,
@@ -23,15 +22,12 @@ import {
 import type { RefundState } from "@/lib/refunds/state";
 import { formatRinggit } from "@/services/payouts/format";
 import type { PrizesJson } from "@/lib/tournaments/prize-funding";
-import PrizePoolPanel from "./PrizePoolPanel";
 import WinnersPanel from "./WinnersPanel";
 import { declaredPrizeOptions, resultsWindow } from "@/lib/tournaments/winners";
 import { formatRate } from "@/lib/commission/rate";
-import { fundingDeadlineStage } from "@/lib/tournaments/funding-deadline";
 
 type TournamentStatus =
   | "draft"
-  | "pending_funding"
   | "published"
   | "ongoing"
   | "completed"
@@ -63,7 +59,7 @@ interface Tournament {
   max_participants: number | null;
   commission_rate?: number | null;
   organization?: { id: string | null; name: string | null };
-  /** The declared prizes; `distribution: "platform"` means we pay the winners (#523). */
+  /** The declared prizes. */
   prizes?: PrizesJson | null;
   schedule?: ScheduleItem[];
 }
@@ -127,12 +123,10 @@ interface Props {
    * registration, cancel) — those belong to the organization.
    */
   viewer?: "organizer" | "admin";
-  canEnterPrizeAwards?: boolean;
 }
 
 const STATUS_CLASS: Record<TournamentStatus, string> = {
   draft: "bg-bg-raised text-text-muted border border-border",
-  pending_funding: "bg-warning/15 text-warning border border-warning/20",
   published: "bg-success/10 text-success border border-success/20",
   ongoing: "bg-warning/15 text-warning border border-warning/20",
   completed: "bg-bg-raised text-text-muted border border-border",
@@ -366,7 +360,6 @@ export default function TournamentManageClient({
   refunds = null,
   chargebacks = null,
   viewer = "organizer",
-  canEnterPrizeAwards = false,
 }: Props) {
   const isAdminView = viewer === "admin";
   const t = useTranslations("OrgManage");
@@ -409,17 +402,6 @@ export default function TournamentManageClient({
         getTodayInTimeZone(tournament.timezone),
       )
     : null;
-  const fundingStage =
-    !isAdminView &&
-    tournament.status === "pending_funding" &&
-    tournament.registration_deadline &&
-    tournament.start_date
-      ? fundingDeadlineStage({
-          registrationDeadline: tournament.registration_deadline,
-          startDate: tournament.start_date,
-          timeZone: tournament.timezone,
-        })
-      : "collecting";
   const showWinners =
     !isAdminView &&
     tournament.status === "published" &&
@@ -524,40 +506,6 @@ export default function TournamentManageClient({
         )}
       </div>
 
-      {/* The organizer funds the pool; admins work from /admin/prizes. Not
-          shown on drafts' read-only admin view. */}
-      {fundingStage !== "collecting" && (
-        <div
-          role="status"
-          className="card border-warning/30 mb-6 border px-5 py-4"
-        >
-          <p className="font-lato text-warning text-sm">
-            {t(`fundingDeadline.${fundingStage}`, {
-              deadline: formatInstantDate(
-                tournament.registration_deadline ?? "",
-                resolveTimeZone(tournament.timezone),
-                { locale },
-              ),
-            })}
-          </p>
-          {fundingStage !== "start_reached" && (
-            <p className="font-lato text-text-muted mt-1 text-xs">
-              {t("fundingDeadline.options", {
-                start: formatCalendarDate(
-                  tournament.start_date ?? "",
-                  undefined,
-                  locale,
-                ),
-              })}
-            </p>
-          )}
-        </div>
-      )}
-
-      {!isAdminView && tournament.prizes?.distribution === "platform" && (
-        <PrizePoolPanel orgId={orgId} tournamentId={tournament.id} />
-      )}
-
       {showWinners && results && results.state !== "not_finished" && (
         <WinnersPanel
           orgId={orgId}
@@ -565,7 +513,6 @@ export default function TournamentManageClient({
           prizes={tournament.prizes ?? null}
           participants={participants}
           results={results}
-          canEnterPrizeAwards={canEnterPrizeAwards}
         />
       )}
 

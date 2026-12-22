@@ -5,7 +5,7 @@ import {
   authorizePlatformAdmin,
   errorResponse,
   UUID_RE,
-} from "@/app/api/v1/admin/prize-awards/authorize";
+} from "@/app/api/v1/admin/_lib/authorize";
 import { withAuditContext } from "@/services/supabase/audit-context";
 
 export const runtime = "nodejs";

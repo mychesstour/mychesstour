@@ -611,7 +611,6 @@ describe("checkout — database refusals", () => {
   it.each([
     ["Tournament is full (100 / 100 participants)", "P0001", 422, "CAPACITY_FULL"],
     ["TOURNAMENT_NOT_OPEN: registration for tournament x is not open", "P0001", 422, "REGISTRATION_CLOSED"],
-    ["PRIZE_POOL_NOT_FUNDED: registration opens once the prize pool is funded", "P0001", 422, "PRIZE_POOL_NOT_FUNDED"],
     ["UNDER_18: a self-managed account holder under 18 can't register", "P0001", 422, "UNDER_18"],
     ["NOT_GUARDIAN: the payer can't register this participant", "42501", 403, "FORBIDDEN"],
     ["AGED_OUT: the participant has turned 18", "42501", 403, "AGED_OUT"],
@@ -790,44 +789,6 @@ describe("checkout — eligibility", () => {
 
   it("500s when the participants can't be read", async () => {
     db.handlers.player_profiles = () => ({ data: null, error: { message: "boom" } });
-
-    const res = await checkout();
-
-    expect(res.status).toBe(500);
-  });
-});
-
-describe("checkout — prize pool gate (#523)", () => {
-  beforeEach(() => {
-    tournament = makeTournament({ prizes: { distribution: "platform" } });
-  });
-
-  it("refuses while a platform prize pool is unfunded", async () => {
-    rpcDefaults({ prize_pool_blocks_registration: () => ({ data: true, error: null }) });
-
-    const res = await checkout();
-
-    expect(res.status).toBe(422);
-    expect((await res.json()).error.code).toBe("PRIZE_POOL_NOT_FUNDED");
-    expect(rpcCalls("start_checkout")).toHaveLength(0);
-  });
-
-  it("registers once the pool is funded", async () => {
-    const res = await checkout();
-
-    expect(res.status).toBe(201);
-  });
-
-  it("never checks the pool when the organizer pays the winners", async () => {
-    tournament = makeTournament({ prizes: { distribution: "organizer" } });
-
-    await checkout();
-
-    expect(rpcCalls("prize_pool_blocks_registration")).toHaveLength(0);
-  });
-
-  it("500s when the pool can't be checked", async () => {
-    rpcDefaults({ prize_pool_blocks_registration: () => ({ data: null, error: { message: "boom" } }) });
 
     const res = await checkout();
 

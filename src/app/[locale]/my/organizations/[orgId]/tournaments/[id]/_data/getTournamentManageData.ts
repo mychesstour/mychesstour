@@ -63,13 +63,7 @@ interface TournamentManageData {
     id: string;
     name: string;
     description: string | null;
-    status:
-      | "draft"
-      | "pending_funding"
-      | "published"
-      | "ongoing"
-      | "completed"
-      | "cancelled";
+    status: "draft" | "published" | "ongoing" | "completed" | "cancelled";
     start_date: string | null;
     end_date: string | null;
     registration_deadline: string | null;
@@ -120,7 +114,6 @@ interface TournamentManageData {
    */
   refunds: ManageRefund[] | null;
   chargebacks: ManageChargeback[] | null;
-  canEnterPrizeAwards: boolean;
 }
 
 export type TournamentManageResult =
@@ -218,7 +211,6 @@ async function loadTournamentManageData(
   id: string,
   orgId: string | null,
   canViewRefunds: boolean,
-  canEnterPrizeAwards: boolean,
 ): Promise<TournamentManageResult> {
   let query = supabaseAdmin
     .from("tournaments")
@@ -345,7 +337,8 @@ async function loadTournamentManageData(
         id: tournament.id,
         name: tournament.name,
         description: tournament.description ?? null,
-        status: tournament.status,
+        status:
+          tournament.status as TournamentManageData["tournament"]["status"],
         start_date: tournament.start_date,
         end_date: tournament.end_date,
         registration_deadline: tournament.registration_deadline,
@@ -395,7 +388,6 @@ async function loadTournamentManageData(
       reschedule: rescheduleResult.data,
       refunds,
       chargebacks,
-      canEnterPrizeAwards,
     },
   };
 }
@@ -425,22 +417,14 @@ export const getTournamentManageData = cache(
 
     // The "Org refund managers can view tournament refunds" RLS policy's gate.
     // Owners and admins hold it today, but the role mapping is data.
-    const [canViewRefunds, canEnterPrizeAwards] = await Promise.all([
-      hasOrgPermission(orgId, "refund.read"),
-      hasOrgPermission(orgId, "payout.request"),
-    ]);
+    const canViewRefunds = await hasOrgPermission(orgId, "refund.read");
 
-    return loadTournamentManageData(
-      id,
-      orgId,
-      canViewRefunds,
-      canEnterPrizeAwards,
-    );
+    return loadTournamentManageData(id, orgId, canViewRefunds);
   },
 );
 
 // The platform admin's view of the same data: any tournament, in any status
-// (draft, pending_funding, published, cancelled), regardless of which
+// (draft, published, cancelled), regardless of which
 // organization runs it.
 // Gated on the global `platform.tournament.read` permission.
 export const getAdminTournamentManageData = cache(
@@ -460,6 +444,6 @@ export const getAdminTournamentManageData = cache(
     }
 
     const canViewRefunds = await hasGlobalPermission("platform.refund.read");
-    return loadTournamentManageData(id, null, canViewRefunds, false);
+    return loadTournamentManageData(id, null, canViewRefunds);
   },
 );

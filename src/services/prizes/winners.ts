@@ -54,7 +54,6 @@ const NOT_ALLOWED: Record<string, ErrorKey> = {
   tournament_not_finished: "winnerNotFinished",
   results_final: "winnerResultsFinal",
   prize_not_declared: "winnerPrizeNotDeclared",
-  prize_paid_by_platform: "winnerPlatformPrize",
   winner_not_registered: "winnerNotParticipant",
 };
 

@@ -37,7 +37,7 @@ function emptyTally(): OutcomeTally {
   };
 }
 
-export class PayoutPassError extends Error {
+class PayoutPassError extends Error {
   constructor(message: string, cause: unknown) {
     super(message, { cause });
     this.name = "PayoutPassError";

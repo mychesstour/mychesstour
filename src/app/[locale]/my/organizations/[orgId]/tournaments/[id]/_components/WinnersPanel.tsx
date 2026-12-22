@@ -4,11 +4,6 @@ import { useEffect, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import type { Locale } from "@/i18n/locales";
 import { formatRinggit } from "@/services/payouts/format";
-import {
-  prizeAwardState,
-  type PrizeAwardState,
-} from "@/services/prizes/problems";
-import type { PrizeAwardView } from "@/services/prizes/awards";
 import type { TournamentWinnerView } from "@/services/prizes/winners";
 import type { PrizesJson } from "@/lib/tournaments/prize-funding";
 import { formatCalendarDate } from "@/lib/tournaments/datetime";
@@ -26,46 +21,22 @@ interface Participant {
   status: string;
 }
 
-const AWARD_CLASS: Partial<Record<PrizeAwardState, string>> = {
-  paid: "text-success",
-  failed: "text-danger",
-  rejected: "text-danger",
-  withdrawn: "text-text-muted",
-};
-
 async function readJson(res: Response) {
   return res.json().catch(() => null);
 }
 
 type Loaded =
-  | { winners: TournamentWinnerView[]; awards: PrizeAwardView[] }
+  | { winners: TournamentWinnerView[] }
   | { error: string | null; fallback: "loadFailed" | "loadNetwork" };
 
-async function fetchResults(
-  base: string,
-  withAwards: boolean,
-): Promise<Loaded> {
+async function fetchResults(base: string): Promise<Loaded> {
   try {
-    const [wRes, aRes] = await Promise.all([
-      fetch(`${base}/winners`, { cache: "no-store" }),
-      withAwards
-        ? fetch(`${base}/prize-awards`, { cache: "no-store" })
-        : Promise.resolve(null),
-    ]);
-    const [wJson, aJson] = await Promise.all([
-      readJson(wRes),
-      aRes ? readJson(aRes) : Promise.resolve(null),
-    ]);
-    if (!wRes.ok || (aRes && !aRes.ok)) {
-      return {
-        error: wJson?.error?.message ?? aJson?.error?.message ?? null,
-        fallback: "loadFailed",
-      };
+    const res = await fetch(`${base}/winners`, { cache: "no-store" });
+    const json = await readJson(res);
+    if (!res.ok) {
+      return { error: json?.error?.message ?? null, fallback: "loadFailed" };
     }
-    return {
-      winners: wJson.data.winners,
-      awards: aJson?.data?.awards ?? [],
-    };
+    return { winners: json.data.winners };
   } catch {
     return { error: null, fallback: "loadNetwork" };
   }
@@ -73,18 +44,11 @@ async function fetchResults(
 
 function optionText(
   o: DeclaredPrizeOption,
-  canEnterPrizeAwards: boolean,
   t: ReturnType<typeof useTranslations<"OrgWinners">>,
   locale: Locale,
 ) {
   const label = prizeLabel(o.category, o.place);
   const amount = formatRinggit(o.amount_cents, locale);
-  if (o.awardedByPlatform) {
-    return t(canEnterPrizeAwards ? "optionPlatform" : "optionPlatformOwner", {
-      label,
-      amount,
-    });
-  }
   return o.amount_cents > 0 ? t("optionAmount", { label, amount }) : label;
 }
 
@@ -94,20 +58,17 @@ export default function WinnersPanel({
   prizes,
   participants,
   results,
-  canEnterPrizeAwards,
 }: {
   orgId: string;
   tournamentId: string;
   prizes: PrizesJson | null;
   participants: Participant[];
   results: Exclude<ResultsWindow, { state: "not_finished" }>;
-  canEnterPrizeAwards: boolean;
 }) {
   const t = useTranslations("OrgWinners");
   const locale = useLocale() as Locale;
   const base = `/api/v1/organizations/${orgId}/tournaments/${tournamentId}`;
   const options = declaredPrizeOptions(prizes);
-  const withAwards = options.some((o) => o.awardedByPlatform);
   const players = participants.flatMap((p) =>
     p.status === "confirmed" && p.player_id
       ? [{ ...p, player_id: p.player_id }]
@@ -116,7 +77,6 @@ export default function WinnersPanel({
   const open = results.state === "open";
 
   const [winners, setWinners] = useState<TournamentWinnerView[]>([]);
-  const [awards, setAwards] = useState<PrizeAwardView[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [loadError, setLoadError] = useState<{
     error: string | null;
@@ -127,7 +87,7 @@ export default function WinnersPanel({
 
   useEffect(() => {
     let cancelled = false;
-    fetchResults(base, withAwards).then((result) => {
+    fetchResults(base).then((result) => {
       if (cancelled) return;
       if ("error" in result) {
         setLoadError(result);
@@ -135,31 +95,21 @@ export default function WinnersPanel({
       }
       setLoadError(null);
       setWinners(result.winners);
-      setAwards(result.awards);
       setLoaded(true);
     });
     return () => {
       cancelled = true;
     };
-  }, [base, withAwards, version]);
+  }, [base, version]);
 
   const [winnerId, setWinnerId] = useState("");
   const [chosenKey, setChosenKey] = useState("");
-  const [amount, setAmount] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [actingId, setActingId] = useState<string | null>(null);
 
   const chosen = options.find((o) => o.key === chosenKey) ?? null;
-
-  function choosePrize(key: string) {
-    setChosenKey(key);
-    const prize = options.find((o) => o.key === key);
-    setAmount(
-      prize?.awardedByPlatform ? (prize.amount_cents / 100).toFixed(2) : "",
-    );
-  }
 
   async function post(url: string, body: unknown) {
     const res = await fetch(url, {
@@ -177,38 +127,20 @@ export default function WinnersPanel({
       setError(t("chooseBoth"));
       return;
     }
-    let cents = 0;
-    if (chosen.awardedByPlatform) {
-      cents = Math.round(Number(amount.trim()) * 100);
-      if (!Number.isSafeInteger(cents) || cents <= 0) {
-        setError(t("enterAmount"));
-        return;
-      }
-    }
     setBusy(true);
     try {
-      const { res, json } = chosen.awardedByPlatform
-        ? await post(`${base}/prize-awards`, {
-            player_id: winnerId,
-            category: chosen.category,
-            place: chosen.place,
-            amount_cents: cents,
-          })
-        : await post(`${base}/winners`, {
-            player_id: winnerId,
-            category: chosen.category,
-            place: chosen.place,
-          });
+      const { res, json } = await post(`${base}/winners`, {
+        player_id: winnerId,
+        category: chosen.category,
+        place: chosen.place,
+      });
       if (!res.ok) {
         setError(json?.error?.message ?? t("enterFailed"));
         return;
       }
-      setMessage(
-        chosen.awardedByPlatform ? t("enteredPlatform") : t("entered"),
-      );
+      setMessage(t("entered"));
       setWinnerId("");
       setChosenKey("");
-      setAmount("");
       reload();
     } catch {
       setError(t("network"));
@@ -217,23 +149,17 @@ export default function WinnersPanel({
     }
   }
 
-  async function act(
-    id: string,
-    url: string,
-    method: "POST" | "DELETE",
-    done: string,
-    failed: string,
-  ) {
+  async function remove(id: string, url: string) {
     setError(null);
     setMessage(null);
     setActingId(id);
     try {
-      const res = await fetch(url, { method });
+      const res = await fetch(url, { method: "DELETE" });
       const json = await readJson(res);
       if (!res.ok) {
-        setError(json?.error?.message ?? failed);
+        setError(json?.error?.message ?? t("removeFailed"));
       } else {
-        setMessage(done);
+        setMessage(t("removed"));
       }
       reload();
     } catch {
@@ -247,9 +173,8 @@ export default function WinnersPanel({
     .map((o) => ({
       option: o,
       winners: winners.filter((w) => prizeKey(w.category, w.place) === o.key),
-      awards: awards.filter((a) => prizeKey(a.category, a.place) === o.key),
     }))
-    .filter((r) => r.winners.length > 0 || r.awards.length > 0);
+    .filter((r) => r.winners.length > 0);
 
   return (
     <div className="mb-8" id="winners">
@@ -262,7 +187,6 @@ export default function WinnersPanel({
               date: formatCalendarDate(results.finalAfter, undefined, locale),
             })
           : t("final")}
-        {withAwards && ` ${t("platformCheck")}`}
       </p>
 
       {loadError && (
@@ -273,22 +197,18 @@ export default function WinnersPanel({
 
       <div className="card flex flex-col gap-3 px-5 py-4">
         {open && (
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             <select
               className="input text-sm"
               aria-label={t("prize")}
               value={chosenKey}
-              onChange={(e) => choosePrize(e.target.value)}
+              onChange={(e) => setChosenKey(e.target.value)}
               disabled={busy}
             >
               <option value="">{t("prizePlaceholder")}</option>
               {options.map((o) => (
-                <option
-                  key={o.key}
-                  value={o.key}
-                  disabled={o.awardedByPlatform && !canEnterPrizeAwards}
-                >
-                  {optionText(o, canEnterPrizeAwards, t, locale)}
+                <option key={o.key} value={o.key}>
+                  {optionText(o, t, locale)}
                 </option>
               ))}
             </select>
@@ -306,20 +226,9 @@ export default function WinnersPanel({
                 </option>
               ))}
             </select>
-            {chosen?.awardedByPlatform && (
-              <input
-                className="input text-sm"
-                inputMode="decimal"
-                placeholder={t("amountPlaceholder")}
-                aria-label={t("amountAria")}
-                value={amount}
-                onChange={(e) => setAmount(e.target.value)}
-                disabled={busy}
-              />
-            )}
             <button
               type="button"
-              className="btn-primary rounded-md px-4 py-2 text-xs sm:col-span-3 sm:w-fit"
+              className="btn-primary rounded-md px-4 py-2 text-xs sm:col-span-2 sm:w-fit"
               onClick={enterWinner}
               disabled={busy}
             >
@@ -335,7 +244,7 @@ export default function WinnersPanel({
         )}
         {rows.length > 0 && (
           <ul className="flex flex-col gap-3">
-            {rows.map(({ option, winners: ws, awards: as }) => (
+            {rows.map(({ option, winners: ws }) => (
               <li key={option.key}>
                 <p className="font-cinzel text-gold-muted mb-1 text-xs font-semibold tracking-widest uppercase">
                   {prizeLabel(option.category, option.place)}
@@ -352,13 +261,7 @@ export default function WinnersPanel({
                           type="button"
                           className="text-accent cursor-pointer text-xs underline disabled:cursor-not-allowed disabled:opacity-50"
                           onClick={() =>
-                            act(
-                              w.id,
-                              `${base}/winners/${w.id}`,
-                              "DELETE",
-                              t("removed"),
-                              t("removeFailed"),
-                            )
+                            remove(w.id, `${base}/winners/${w.id}`)
                           }
                           disabled={actingId !== null}
                           aria-label={t("removeAria", {
@@ -371,60 +274,6 @@ export default function WinnersPanel({
                       )}
                     </li>
                   ))}
-                  {as.map((a) => {
-                    const state = prizeAwardState(a);
-                    const withdrawable =
-                      a.approval === "pending" && !a.withdrawn_at;
-                    return (
-                      <li
-                        key={a.id}
-                        className="font-lato flex flex-wrap items-center justify-between gap-2 text-sm"
-                      >
-                        <span className="text-text-body">
-                          {a.winner_name} ·{" "}
-                          {formatRinggit(a.amount_cents, locale)}
-                        </span>
-                        <span
-                          className={`text-xs ${AWARD_CLASS[state] ?? "text-text-muted"}`}
-                        >
-                          {t(`awardState.${state}`)}
-                          {a.approval === "rejected" &&
-                            !a.withdrawn_at &&
-                            a.rejection_reason &&
-                            ` — ${a.rejection_reason}`}
-                          {a.approval === "approved" &&
-                            a.status === "pending" &&
-                            !a.winner_bank_status &&
-                            (a.payee_reason === "guardian_of_minor"
-                              ? t("awaitingGuardianBank")
-                              : t("awaitingWinnerBank"))}
-                          {withdrawable && canEnterPrizeAwards && (
-                            <button
-                              type="button"
-                              className="text-accent ml-2 cursor-pointer underline disabled:cursor-not-allowed disabled:opacity-50"
-                              onClick={() =>
-                                act(
-                                  a.id,
-                                  `${base}/prize-awards/${a.id}/withdraw`,
-                                  "POST",
-                                  t("withdrawn"),
-                                  t("withdrawFailed"),
-                                )
-                              }
-                              disabled={actingId !== null}
-                              aria-label={t("withdrawAria", {
-                                name: a.winner_name,
-                              })}
-                            >
-                              {actingId === a.id
-                                ? t("withdrawing")
-                                : t("withdraw")}
-                            </button>
-                          )}
-                        </span>
-                      </li>
-                    );
-                  })}
                 </ul>
               </li>
             ))}

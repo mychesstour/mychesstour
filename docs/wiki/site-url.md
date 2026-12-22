@@ -32,7 +32,6 @@ Current uses:
 | `src/app/[locale]/auth/forgot-password/_actions/forgotPassword.ts` | Reset link → `/api/v1/auth/callback?token_hash=…&type=recovery&next=/{locale}/auth/update-password`                   |
 | `src/services/organizations/invitations.ts`, `invitationUrl`     | Invitation link → `/{locale}/invitations/{token}`                                                                     |
 | `src/app/api/v1/tournaments/[slug]/checkout/route.ts`            | CHIP `success_redirect` / `failure_redirect` / `cancel_redirect` → `/{locale}/tournaments/{slug}/register[/success\|/failure]`, in the payer's `NEXT_LOCALE` |
-| `src/services/prizes/funding-requests.ts`, `createLink`          | A sponsor's CHIP redirect → `/{locale}/prize-funding/thank-you`, and the "tournament is open" email's links           |
 
 One use isn't a link: `src/lib/http/origin-policy.ts` derives the API's allowed cross-origin callers from it (the site and its `admin.` subdomain, #614).
 

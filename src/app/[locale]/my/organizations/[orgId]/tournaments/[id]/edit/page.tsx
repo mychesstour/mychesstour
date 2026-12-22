@@ -5,7 +5,6 @@ import { getTranslations } from "next-intl/server";
 import NavBar from "@/components/NavBar";
 import { GET as getOrgDashboard } from "@/app/api/v1/organizations/[orgId]/dashboard/route";
 import { GET as getOrgTournament } from "@/app/api/v1/organizations/[orgId]/tournaments/[id]/route";
-import { GET as getFunderContacts } from "@/app/api/v1/organizations/[orgId]/tournaments/[id]/prize-funder-contacts/route";
 import { callRoute } from "@/lib/http/call-route";
 import { pairingSystemLabel } from "@/lib/tournaments/format";
 import {
@@ -37,10 +36,7 @@ import { fixedTerms } from "@/lib/commission/terms";
 import { loadCommissionTerms } from "@/services/commission/schedule";
 import { DEFAULT_COUNTRY_CODE } from "@/lib/tournaments/venues";
 import {
-  funderKey,
-  isPrizeDistribution,
   isPrizeFundingSource,
-  type FunderContact,
   type PrizesJson,
 } from "@/lib/tournaments/prize-funding";
 
@@ -123,10 +119,7 @@ function editStageOf(t: TournamentForEdit): EditStage {
   });
 }
 
-function buildInitialData(
-  t: TournamentForEdit,
-  funderContacts: FunderContact[],
-): PersistedState {
+function buildInitialData(t: TournamentForEdit): PersistedState {
   // Times come back as instants; the organizer edits them at the venue's wall
   // clock, which is the one they entered — not the clock of whoever is editing.
   //
@@ -198,12 +191,6 @@ function buildInitialData(
   const prizesData = {
     categories: prizeCategories,
     specialPrizes,
-    distribution: isPrizeDistribution(t.prizes?.distribution)
-      ? t.prizes.distribution
-      : ("organizer" as const),
-    funderEmails: Object.fromEntries(
-      funderContacts.map((c) => [funderKey(c.funder_name), c.funder_email]),
-    ),
   };
 
   const payoutData = {
@@ -223,25 +210,6 @@ function buildInitialData(
     currentStepIndex: 0,
     completedSteps: [],
   };
-}
-
-/** Where each funder's payment link goes; private, so not in the tournament body. */
-async function fetchFunderContacts(
-  orgId: string,
-  id: string,
-): Promise<FunderContact[]> {
-  try {
-    const res = await callRoute(
-      getFunderContacts,
-      `/api/v1/organizations/${orgId}/tournaments/${id}/prize-funder-contacts`,
-      { orgId, id },
-    );
-    if (!res.ok) return [];
-    const json = await res.json();
-    return Array.isArray(json.data) ? (json.data as FunderContact[]) : [];
-  } catch {
-    return [];
-  }
 }
 
 async function fetchOrgName(orgId: string): Promise<string> {
@@ -273,11 +241,10 @@ export default async function EditTournamentPage({
     redirect(await localePath("/auth/login"));
   }
 
-  const [tournament, orgName, canNominate, funderContacts] = await Promise.all([
+  const [tournament, orgName, canNominate] = await Promise.all([
     fetchTournamentForEdit(orgId, id),
     fetchOrgName(orgId),
     hasOrgPermission(orgId, "payout.beneficiary.nominate"),
-    fetchFunderContacts(orgId, id),
   ]);
 
   if (!tournament) {
@@ -292,7 +259,7 @@ export default async function EditTournamentPage({
     redirect(await localePath(`/my/organizations/${orgId}/tournaments/${id}`));
   }
 
-  const initialData = buildInitialData(tournament, funderContacts);
+  const initialData = buildInitialData(tournament);
   const commission =
     typeof tournament.commission_rate === "number"
       ? fixedTerms(tournament.commission_rate)

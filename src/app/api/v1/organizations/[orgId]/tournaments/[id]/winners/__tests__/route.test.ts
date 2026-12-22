@@ -131,7 +131,7 @@ describe("POST winners", () => {
       data: null,
       error: {
         code: "P0001",
-        message: "TOURNAMENT_WINNER_NOT_ALLOWED: prize_paid_by_platform",
+        message: "TOURNAMENT_WINNER_NOT_ALLOWED: prize_not_declared",
       },
     });
     const res = await post(VALID);
@@ -139,8 +139,7 @@ describe("POST winners", () => {
     expect(await res.json()).toEqual({
       error: {
         code: "WINNER_REFUSED",
-        message:
-          "MY Chess Tour pays this prize, so enter its winner with the amount instead.",
+        message: "That prize isn't one this tournament declares.",
       },
     });
   });

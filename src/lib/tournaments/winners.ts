@@ -8,7 +8,6 @@ export interface DeclaredPrizeOption {
   category: string;
   place: string | null;
   amount_cents: number;
-  awardedByPlatform: boolean;
 }
 
 export function prizeKey(category: string, place: string | null): string {
@@ -22,7 +21,6 @@ export function prizeLabel(category: string, place: string | null): string {
 export function declaredPrizeOptions(
   prizes: PrizesJson | null | undefined,
 ): DeclaredPrizeOption[] {
-  const platform = prizes?.distribution === "platform";
   const out: DeclaredPrizeOption[] = [];
   const seen = new Set<string>();
   const add = (category: string, place: string | null, cents: number) => {
@@ -34,7 +32,6 @@ export function declaredPrizeOptions(
       category: category.trim(),
       place: place?.trim() || null,
       amount_cents: cents,
-      awardedByPlatform: platform && cents > 0,
     });
   };
   for (const cat of prizes?.categories ?? []) {

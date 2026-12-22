@@ -1,6 +1,5 @@
 import { supabaseAdmin } from "@/services/supabase/admin";
 import type { BankAccountOwner, BankAccountStatus } from "./bank-account";
-import { expectedPlayerHolderName } from "./player-holder";
 
 export interface BankNameReview {
   id: string;
@@ -52,27 +51,15 @@ export async function loadBankNameReviews(): Promise<{
   data: BankNameReviews | null;
   error: string | null;
 }> {
-  const [orgRes, playerRes] = await Promise.all([
-    supabaseAdmin
-      .from("organization_bank_accounts")
-      .select(`${COMMON}, organization_id, organization:organizations(name)`)
-      .or(ACTIVE_IN_REVIEW_OR_DECIDED)
-      .order("created_at", { ascending: false })
-      .limit(LIMIT),
-    supabaseAdmin
-      .from("player_bank_accounts")
-      .select(
-        `${COMMON}, player_id, entered_by, user:player_profiles!player_id(first_name, last_name)`,
-      )
-      .or(ACTIVE_IN_REVIEW_OR_DECIDED)
-      .order("created_at", { ascending: false })
-      .limit(LIMIT),
-  ]);
-  const error = orgRes.error ?? playerRes.error;
-  if (error) return { data: null, error: error.message };
+  const orgRes = await supabaseAdmin
+    .from("organization_bank_accounts")
+    .select(`${COMMON}, organization_id, organization:organizations(name)`)
+    .or(ACTIVE_IN_REVIEW_OR_DECIDED)
+    .order("created_at", { ascending: false })
+    .limit(LIMIT);
+  if (orgRes.error) return { data: null, error: orgRes.error.message };
 
   const orgRows = orgRes.data ?? [];
-  const playerRows = playerRes.data ?? [];
 
   const registered = new Map<string, string>();
   const orgIds = [...new Set(orgRows.map((r) => r.organization_id))];
@@ -100,21 +87,6 @@ export async function loadBankNameReviews(): Promise<{
         owner_name: organization?.name ?? "Deleted organization",
         expected_name: registeredName ?? row.account_holder,
         expected_is_registered_name: registeredName !== undefined,
-      };
-    }),
-    ...playerRows.map(({ player_id, user, entered_by, ...row }) => {
-      const u = user;
-      const ownerName =
-        [u?.first_name, u?.last_name].filter(Boolean).join(" ") ||
-        "Deleted account";
-      return {
-        ...base(row),
-        owner: "player" as const,
-        owner_id: player_id,
-        owner_name: ownerName,
-        expected_name:
-          expectedPlayerHolderName({ ...row, entered_by }, u) ?? ownerName,
-        expected_is_registered_name: false,
       };
     }),
   ];

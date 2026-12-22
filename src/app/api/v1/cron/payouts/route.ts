@@ -19,23 +19,9 @@ import {
   registerPendingBankAccounts,
 } from "@/services/payouts/bank-account";
 import {
-  type ForfeitStats,
-  forfeitExpiredPrizeAwards,
-  reconcileStuckPrizeAwards,
-  retryPendingPrizeAwards,
-} from "@/services/prizes/sweep";
-import {
-  type FundingSweepStats,
-  sweepPrizeFundingRequests,
-} from "@/services/prizes/funding-requests";
-import {
   type WinnerReminderStats,
   sendWinnerReminders,
 } from "@/services/prizes/winner-reminders";
-import {
-  type PrizeReturnQueueStats,
-  queuePrizePoolReturns,
-} from "@/services/prizes/returns";
 import { withAuditContext } from "@/services/supabase/audit-context";
 
 // Session-less background job (mirrors the CHIP webhook and the FIDE cron): uses
@@ -52,11 +38,6 @@ interface RunStats {
   stuck: PassStats | null;
   retried: PassStats | null;
   sweep: SweepStats | null;
-  stuckPrizes: PassStats | null;
-  forfeitedPrizes: ForfeitStats | null;
-  retriedPrizes: PassStats | null;
-  prizeFunding: FundingSweepStats | null;
-  prizeReturns: PrizeReturnQueueStats | null;
   winnerReminders: WinnerReminderStats | null;
 }
 
@@ -120,15 +101,6 @@ async function handlePost(request: NextRequest): Promise<NextResponse> {
     stuck: await runPass("stuck payout", () => reconcileStuckPayouts()),
     retried: await runPass("pending payout", retryPendingPayouts),
     sweep: await runPass("payable tournament", sweepPayableTournaments),
-    // Prize awards from platform-distributed pools (#523): same reconciler and
-    // retry as payouts. The retry also registers a winner's pending account.
-    stuckPrizes: await runPass("stuck prize award", () => reconcileStuckPrizeAwards()),
-    forfeitedPrizes: await runPass("expired prize award", forfeitExpiredPrizeAwards),
-    retriedPrizes: await runPass("pending prize award", retryPendingPrizeAwards),
-    // Sponsors of pools still being collected: re-ask after a failed payment,
-    // and retry any payment link CHIP refused at publish.
-    prizeFunding: await runPass("prize funding", sweepPrizeFundingRequests),
-    prizeReturns: await runPass("prize return", queuePrizePoolReturns),
     winnerReminders: await runPass("winner reminder", sendWinnerReminders),
   };
 
@@ -140,11 +112,6 @@ async function handlePost(request: NextRequest): Promise<NextResponse> {
     !stats.stuck ||
     !stats.retried ||
     !stats.sweep ||
-    !stats.stuckPrizes ||
-    !stats.forfeitedPrizes ||
-    !stats.retriedPrizes ||
-    !stats.prizeFunding ||
-    !stats.prizeReturns ||
     !stats.winnerReminders
   ) {
     return NextResponse.json(
