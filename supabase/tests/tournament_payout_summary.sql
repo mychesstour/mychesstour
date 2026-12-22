@@ -33,7 +33,8 @@ BEGIN
   -- Each tournament is priced at entry RM100 (10000c), commission_rate 8
   -- (borne by the organizer, #851) => a paid registration is gross 10000 /
   -- fee 800 / net 9200.
-  INSERT INTO organizations (name, entity_type) VALUES ('PAYOUT VIEW ORG', 'individual') RETURNING id INTO v_org;
+  v_org := test.organization('PAYOUT VIEW ORG');
+  INSERT INTO organization_pricing_plans (organization_id, plan) VALUES (v_org, 'standard');
 
   v_user_a := test.account('payout-a@test.local', 'A', 'T');
   v_user_b := test.account('payout-b@test.local', 'B', 'T');

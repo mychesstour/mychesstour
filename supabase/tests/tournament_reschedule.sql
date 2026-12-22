@@ -37,7 +37,8 @@ DECLARE
   v_seats  integer;
   v_failed boolean;
 BEGIN
-  INSERT INTO organizations (name, entity_type) VALUES ('RESCHEDULE ORG', 'individual') RETURNING id INTO v_org;
+  v_org := test.organization('RESCHEDULE ORG');
+  INSERT INTO organization_pricing_plans (organization_id, plan) VALUES (v_org, 'standard');
   v_admin := test.account('rs-admin@test.local', 'Ad', 'T');
   PERFORM test.grant(v_admin, 'platform_admin');
   v_user_a := test.account('rs-a@test.local', 'Aina', 'T');
@@ -326,7 +327,7 @@ BEGIN
   IF EXISTS (SELECT 1 FROM list_unfired_cancellation_refunds(interval '1 minute', 100) WHERE refund_id = v_refund) THEN
     RAISE EXCEPTION 'R8 FAIL: a refund inside the grace period was listed';
   END IF;
-  UPDATE refunds SET requested_at = now() - interval '5 minutes' WHERE id = v_refund;
+  UPDATE refunds SET created_at = now() - interval '5 minutes' WHERE id = v_refund;
   IF NOT EXISTS (SELECT 1 FROM list_unfired_cancellation_refunds(interval '1 minute', 100) WHERE refund_id = v_refund) THEN
     RAISE EXCEPTION 'R8 FAIL: the reschedule refund is not on the sweep''s list';
   END IF;

@@ -20,31 +20,11 @@
 
 BEGIN;
 
+-- A 10000-sen paid registration leaves 9300 for the organizer (7%).
 CREATE FUNCTION pg_temp.add_paid_registration(p_t uuid, p_org uuid) RETURNS uuid
-LANGUAGE plpgsql AS $$
-DECLARE
-  v_player  uuid;
-  v_reg     uuid;
-  v_pay     uuid;
-  v_attempt uuid;
-BEGIN
-  v_player := test.account('topup-' || gen_random_uuid() || '@test.local', 'T', 'U');
-  INSERT INTO tournament_entry_fees (tournament_id, id, tier, amount_cents) VALUES (p_t, 1, 'standard', 10000) ON CONFLICT DO NOTHING;
-  INSERT INTO registrations (player_id, tournament_id, entry_fee_id, status, confirmed_at)
-    VALUES (test.pid(v_player), p_t, 1, 'confirmed', now())
-    RETURNING id INTO v_reg;
-  INSERT INTO checkout_attempts (tournament_id, payer_user_id, total_gross_cents, due_at)
-    VALUES (p_t, v_player, 10000, now() + interval '10 minutes') RETURNING id INTO v_attempt;
-  INSERT INTO payments (
-    type, tournament_id, registration_id, user_id, organization_id,
-    gross_amount_cents, platform_fee_cents, net_amount_cents,
-    status, paid_at, checkout_attempt_id, fee_tier
-  ) VALUES (
-    'registration', p_t, v_reg, v_player, p_org, 10000, 800, 9200, 'paid', now(), v_attempt, 'standard'
-  ) RETURNING id INTO v_pay;
-  UPDATE registrations SET current_payment_id = v_pay WHERE id = v_reg;
-  RETURN v_reg;
-END $$;
+LANGUAGE sql AS $$
+  SELECT test.paid_registration(p_t, 10000);
+$$;
 
 CREATE FUNCTION pg_temp.ended_tournament(p_org uuid) RETURNS uuid
 LANGUAGE plpgsql AS $$
@@ -95,23 +75,24 @@ DECLARE
   v_count integer;
 BEGIN
   v_admin := test.account('topup-admin@test.local', 'A', 'T');
-  INSERT INTO organizations (name, email, entity_type, agreement_version, agreement_accepted_at, approval_status, registration_number, reviewed_at)
-    VALUES ('TOPUP ORG', 'topup-org@test.local', 'company', current_organizer_agreement_version(), now(), 'approved', 'TEST-REG-1', now())
-    RETURNING id INTO v_org;
+  v_org := test.organization('TOPUP ORG');
+  INSERT INTO organization_pricing_plans (organization_id, plan) VALUES (v_org, 'standard');
+  UPDATE organizations SET email = 'topup-org@test.local' WHERE id = v_org;
+  INSERT INTO organizer_agreement_acceptances (organization_id, version) VALUES (v_org, current_organizer_agreement_version());
   PERFORM test.grant(v_admin, 'platform_admin');
   PERFORM test.grant(v_admin, 'owner', v_org);
-  INSERT INTO organization_bank_accounts (organization_id, bank_name, bank_code, account_holder, account_number, status, chip_bank_account_id, verified_at)
+  INSERT INTO organization_bank_accounts (organization_id, bank_name, bank_code, account_holder, account_number, status, chip_bank_account_id, checked_at)
     VALUES (v_org, 'Maybank', 'MBBEMYKL', 'Org', '514100009151', 'verified', 991501, now());
 
   -- ===== T1: a partial admin payout, then the rest ===========================
   v_t := pg_temp.ended_tournament(v_org);
   v_first := queue_payout(v_t, 4000, v_admin);
   PERFORM pg_temp.paid(v_first, 915001);
-  IF pg_temp.listed(v_t) IS DISTINCT FROM 5200 THEN
+  IF pg_temp.listed(v_t) IS DISTINCT FROM 5300 THEN
     RAISE EXCEPTION 'T1 FAIL: the sweep lists the rest, got %', pg_temp.listed(v_t);
   END IF;
   v_next := queue_payout(v_t, NULL, NULL);
-  IF v_next IS NULL OR (SELECT amount_cents FROM payouts WHERE id = v_next) <> 5200 THEN
+  IF v_next IS NULL OR (SELECT amount_cents FROM payouts WHERE id = v_next) <> 5300 THEN
     RAISE EXCEPTION 'T1 FAIL: the top-up is the rest of the balance';
   END IF;
   IF (SELECT superseded_by FROM payouts WHERE id = v_first) IS NOT NULL THEN
@@ -126,10 +107,10 @@ BEGIN
   v_t := pg_temp.ended_tournament(v_org);
   PERFORM pg_temp.paid(queue_payout(v_t, 8500, v_admin), 915003);
   IF pg_temp.listed(v_t) IS NOT NULL THEN
-    RAISE EXCEPTION 'T2 FAIL: a 700-sen remainder is not listed';
+    RAISE EXCEPTION 'T2 FAIL: an 800-sen remainder is not listed';
   END IF;
   v_err := pg_temp.error_of(format('SELECT queue_payout(%L, NULL, NULL)', v_t));
-  IF v_err NOT LIKE 'PAYOUT_BELOW_MINIMUM: 700 cents%' THEN
+  IF v_err NOT LIKE 'PAYOUT_BELOW_MINIMUM: 800 cents%' THEN
     RAISE EXCEPTION 'T2 FAIL: queue_payout refuses it, got %', v_err;
   END IF;
 
@@ -140,11 +121,11 @@ BEGIN
     RAISE EXCEPTION 'T3 FAIL: nothing is left after the full payout';
   END IF;
   PERFORM pg_temp.add_paid_registration(v_t, v_org);
-  IF pg_temp.listed(v_t) IS DISTINCT FROM 9200 THEN
+  IF pg_temp.listed(v_t) IS DISTINCT FROM 9300 THEN
     RAISE EXCEPTION 'T3 FAIL: the late registration is listed, got %', pg_temp.listed(v_t);
   END IF;
   v_next := queue_payout(v_t, NULL, NULL);
-  IF v_next IS NULL OR (SELECT amount_cents FROM payouts WHERE id = v_next) <> 9200 THEN
+  IF v_next IS NULL OR (SELECT amount_cents FROM payouts WHERE id = v_next) <> 9300 THEN
     RAISE EXCEPTION 'T3 FAIL: and paid';
   END IF;
   PERFORM pg_temp.paid(v_next, 915005);
@@ -170,8 +151,8 @@ BEGIN
     RAISE EXCEPTION 'T5 FAIL: a tournament with a payout in progress is not listed';
   END IF;
   BEGIN
-    INSERT INTO payouts (tournament_id, organization_id, recipient_organization_id, kind, amount_cents, approval)
-      VALUES (v_t, v_org, v_org, 'automatic', 1000, 'approved');
+    INSERT INTO payouts (tournament_id, recipient_org_id, amount_cents)
+      VALUES (v_t, v_org, 1000);
     RAISE EXCEPTION 'T5 FAIL: the index let a second payout in progress in';
   EXCEPTION WHEN unique_violation THEN
     NULL;
@@ -182,7 +163,7 @@ BEGIN
     RAISE EXCEPTION 'T6 FAIL: a payout in progress hides the tournament from the candidates';
   END IF;
   PERFORM pg_temp.paid(v_next, 915007);
-  IF (SELECT available_cents FROM list_admin_payout_candidates() WHERE tournament_id = v_t) IS DISTINCT FROM 4200 THEN
+  IF (SELECT available_cents FROM list_admin_payout_candidates() WHERE tournament_id = v_t) IS DISTINCT FROM 4300 THEN
     RAISE EXCEPTION 'T6 FAIL: the rest is a candidate again';
   END IF;
 

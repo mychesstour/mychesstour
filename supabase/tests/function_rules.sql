@@ -63,9 +63,8 @@ BEGIN
   v_outsider := test.account('fr-outsider@test.local', 'Oz', 'Outsider');
   v_owner  := test.account('fr-owner@test.local', 'Ola', 'Owner');
 
-  INSERT INTO organizations (name, entity_type, approval_status, reviewed_at)
-    VALUES ('FR ORG', 'individual', 'approved', now())
-    RETURNING id INTO v_org;
+  v_org := test.organization('FR ORG');
+  INSERT INTO organization_pricing_plans (organization_id, plan) VALUES (v_org, 'standard');
   PERFORM test.grant(v_owner, 'owner', v_org);
 
   INSERT INTO tournaments (organization_id, name)
@@ -85,10 +84,10 @@ BEGIN
   INSERT INTO tournament_cancellation_requests (tournament_id, requested_by, reason)
     VALUES (v_t, v_owner, 'Venue lost')
     RETURNING id INTO v_req;
-  INSERT INTO organization_registered_names (organization_id, registered_name)
-    VALUES (v_org, 'FR ORGANISATION');
+  INSERT INTO tournament_entry_fees (tournament_id, id, tier, amount_cents)
+    VALUES (v_t, 1, 'standard', 0);
   FOREACH v_name IN ARRAY ARRAY['tournament_cancellation_requests',
-                                'organization_registered_names'] LOOP
+                                'tournament_entry_fees'] LOOP
     IF NOT EXISTS (
       SELECT 1 FROM audit_logs
        WHERE table_name = v_name AND action = 'INSERT' AND organization_id = v_org
@@ -115,22 +114,22 @@ BEGIN
     pg_temp.error_of(format('SELECT review_tournament_cancellation(%L, %L, ''approve'', NULL)', v_req, v_owner)),
     '42501 FORBIDDEN: platform.tournament_cancellation.review');
   PERFORM pg_temp.expect('F4 reschedule',
-    pg_temp.error_of(format('SELECT review_tournament_reschedule(%L, %L, ''approve'', NULL)', gen_random_uuid(), v_user)),
+    pg_temp.error_of(format('SELECT review_tournament_reschedule(%L, %L, ''approve'', NULL)', 2147483647, v_user)),
     '42501 FORBIDDEN: platform.tournament_reschedule.review');
   PERFORM pg_temp.expect('F4 bank name',
     pg_temp.error_of(format('SELECT review_bank_account_name(%L, %L, ''confirm'', ''ok'')', gen_random_uuid(), v_user)),
     '42501 FORBIDDEN: platform.bank_account.review');
   PERFORM pg_temp.expect('F4 payout request',
-    pg_temp.error_of(format('SELECT review_payout_request(%L, %L, ''approve'', NULL)', gen_random_uuid(), v_user)),
+    pg_temp.error_of(format('SELECT review_payout_request(%L, %L, ''approve'', NULL)', 2147483647, v_user)),
     '42501 FORBIDDEN: platform.payout.review');
   PERFORM pg_temp.expect('F4 chargeback',
-    pg_temp.error_of(format('SELECT close_chargeback(%L, %L)', gen_random_uuid(), v_user)),
+    pg_temp.error_of(format('SELECT close_chargeback(%L, %L)', 2147483647, v_user)),
     '42501 FORBIDDEN: platform.chargeback.close');
   PERFORM pg_temp.expect('F4 queue payout',
     pg_temp.error_of(format('SELECT queue_payout(%L, NULL, %L)', v_t, v_owner)),
     '42501 FORBIDDEN: platform.payout.queue');
   PERFORM pg_temp.expect('F4 commission',
-    pg_temp.error_of(format('SELECT schedule_commission_change(0.05, now() + interval ''60 days'', %L)', v_user)),
+    pg_temp.error_of(format('SELECT schedule_commission_change(''standard'', 0.05, 200, now() + interval ''60 days'', %L)', v_user)),
     '42501 COMMISSION_FORBIDDEN: platform.commission.schedule');
   PERFORM pg_temp.expect('F4 adjustment',
     pg_temp.error_of(format('SELECT record_payout_adjustment(%L, 100, ''TRF'', %L)', v_t, v_user)),
@@ -152,7 +151,7 @@ BEGIN
     '42501 FORBIDDEN: bank_account.replace');
   PERFORM pg_temp.expect('F5 winner',
     pg_temp.error_of(format(
-      'SELECT record_tournament_winner(%L, ''Open'', ''1st'', test.pid(%L), %L)', v_t, v_user, v_outsider)),
+      'SELECT record_tournament_winner(%L, %L, test.pid(%L), %L)', v_t, gen_random_uuid(), v_user, v_outsider)),
     '42501 FORBIDDEN: winner.update');
   PERFORM pg_temp.expect('F5 remove winner',
     pg_temp.error_of(format('SELECT remove_tournament_winner(%L, %L, %L)', v_t, gen_random_uuid(), v_outsider)),
@@ -178,13 +177,11 @@ BEGIN
   PERFORM pg_temp.expect('F6 cancellation reasonless',
     pg_temp.error_of(format('SELECT review_tournament_cancellation(%L, %L, ''reject'', NULL)', v_req, v_admin)), '22023');
   PERFORM pg_temp.expect('F6 reschedule NULL',
-    pg_temp.error_of(format('SELECT review_tournament_reschedule(%L, %L, NULL, NULL)', gen_random_uuid(), v_admin)), '22023');
+    pg_temp.error_of(format('SELECT review_tournament_reschedule(%L, %L, NULL, NULL)', 2147483647, v_admin)), '22023');
   PERFORM pg_temp.expect('F6 bank name NULL',
     pg_temp.error_of(format('SELECT review_bank_account_name(%L, %L, NULL, ''ok'')', gen_random_uuid(), v_admin)), '22023');
   PERFORM pg_temp.expect('F6 payout request NULL',
-    pg_temp.error_of(format('SELECT review_payout_request(%L, %L, NULL, NULL)', gen_random_uuid(), v_admin)), '22023');
-  PERFORM pg_temp.expect('F6 prize award NULL',
-    pg_temp.error_of(format('SELECT review_prize_award(%L, %L, NULL, NULL)', gen_random_uuid(), v_admin)), '22023');
+    pg_temp.error_of(format('SELECT review_payout_request(%L, %L, NULL, NULL)', 2147483647, v_admin)), '22023');
   IF (SELECT status FROM tournament_cancellation_requests WHERE id = v_req) <> 'pending' THEN
     RAISE EXCEPTION 'F6 FAIL: a refused review changed the cancellation request';
   END IF;
@@ -196,13 +193,13 @@ BEGIN
   IF NOT (v_result->>'already_reviewed')::boolean THEN
     RAISE EXCEPTION 'F7 FAIL: approving an approved application did not report already_reviewed';
   END IF;
-  IF EXISTS (SELECT 1 FROM organization_application_events WHERE organization_id = v_approved) THEN
-    RAISE EXCEPTION 'F7 FAIL: approving an approved application wrote an event';
+  IF EXISTS (SELECT 1 FROM organization_applications WHERE organization_id = v_approved) THEN
+    RAISE EXCEPTION 'F7 FAIL: approving an approved organization wrote an application';
   END IF;
   PERFORM pg_temp.expect('F7 reject approved',
     pg_temp.error_of(format('SELECT review_organization_application(%L, %L, ''reject'', ''Changed our mind'')', v_approved, v_admin)),
     'P0001 APPLICATION_NOT_PENDING');
-  IF (SELECT approval_status FROM organizations WHERE id = v_approved) <> 'approved' THEN
+  IF (SELECT approved_at FROM organizations WHERE id = v_approved) IS NULL THEN
     RAISE EXCEPTION 'F7 FAIL: the refused review changed the organization';
   END IF;
   RAISE NOTICE 'F7 PASS — only a pending application is reviewed';

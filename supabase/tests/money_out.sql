@@ -89,10 +89,11 @@ DECLARE
 BEGIN
   v_owner := test.account('mo-owner@test.local', 'O', 'M');
   v_admin := test.admin('mo-admin@test.local');
-  INSERT INTO organizations (name, email, entity_type, agreement_version, agreement_accepted_at, approval_status, registration_number, reviewed_at)
-    VALUES ('MO ORG', 'mo-org@test.local', 'company', current_organizer_agreement_version(), now(), 'approved', 'TEST-REG-MO', now())
-    RETURNING id INTO v_org;
-  INSERT INTO organization_bank_accounts (organization_id, bank_name, bank_code, account_holder, account_number, status, chip_bank_account_id, verified_at)
+  v_org := test.organization('MO ORG');
+  INSERT INTO organization_pricing_plans (organization_id, plan) VALUES (v_org, 'standard');
+  UPDATE organizations SET email = 'mo-org@test.local' WHERE id = v_org;
+  INSERT INTO organizer_agreement_acceptances (organization_id, version) VALUES (v_org, current_organizer_agreement_version());
+  INSERT INTO organization_bank_accounts (organization_id, bank_name, bank_code, account_holder, account_number, status, chip_bank_account_id, checked_at)
     VALUES (v_org, 'Maybank', 'MBBEMYKL', 'Org', '514100000301', 'verified', 950001, now());
   PERFORM test.grant(v_owner, 'owner', v_org);
 

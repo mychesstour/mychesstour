@@ -64,7 +64,8 @@ DECLARE
   v_row          record;
 BEGIN
   -- ---- fixtures -------------------------------------------------------------
-  INSERT INTO organizations (name, entity_type) VALUES ('RETENTION ORG', 'individual') RETURNING id INTO v_org;
+  v_org := test.organization('RETENTION ORG');
+  INSERT INTO organization_pricing_plans (organization_id, plan) VALUES (v_org, 'standard');
   v_paid_user := test.account('ret-paid@test.local', 'P', 'T');
   v_unpaid_user := test.account('ret-unpaid@test.local', 'U', 'T');
   v_recent_user := test.account('ret-recent@test.local', 'R', 'T');

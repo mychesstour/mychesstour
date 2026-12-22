@@ -81,12 +81,16 @@ BEGIN
   v_player := test.account('po-player@test.local', 'P', 'T');
   v_player2 := test.account('po-player2@test.local', 'Q', 'T');
 
-  INSERT INTO organizations (name, email, entity_type, agreement_version, agreement_accepted_at, approval_status, registration_number, reviewed_at)
-    VALUES ('PO ORG', 'org@test.local', 'company', current_organizer_agreement_version(), now(), 'approved', 'TEST-REG-1', now()) RETURNING id INTO v_org;
-  INSERT INTO organizations (name, email, entity_type, agreement_version, agreement_accepted_at, approval_status, registration_number, reviewed_at)
-    VALUES ('PO BEN', 'ben@test.local', 'society', current_organizer_agreement_version(), now(), 'approved', 'TEST-REG-1', now()) RETURNING id INTO v_ben;
+  v_org := test.organization('PO ORG');
+  INSERT INTO organization_pricing_plans (organization_id, plan) VALUES (v_org, 'standard');
+  UPDATE organizations SET email = 'org@test.local' WHERE id = v_org;
+  INSERT INTO organizer_agreement_acceptances (organization_id, version) VALUES (v_org, current_organizer_agreement_version());
+  v_ben := test.organization('PO BEN');
+  INSERT INTO organization_pricing_plans (organization_id, plan) VALUES (v_ben, 'standard');
+  UPDATE organizations SET email = 'ben@test.local' WHERE id = v_ben;
+  INSERT INTO organizer_agreement_acceptances (organization_id, version) VALUES (v_ben, current_organizer_agreement_version());
 
-  INSERT INTO organization_bank_accounts (organization_id, bank_name, bank_code, account_holder, account_number, status, chip_bank_account_id, verified_at)
+  INSERT INTO organization_bank_accounts (organization_id, bank_name, bank_code, account_holder, account_number, status, chip_bank_account_id, checked_at)
     VALUES (v_org, 'Maybank', 'MBBEMYKL', 'Org', '514100000001', 'verified', 920001, now()),
            (v_ben, 'Maybank', 'MBBEMYKL', 'Ben', '514100000002', 'verified', 920002, now());
 
@@ -250,7 +254,7 @@ BEGIN
   SELECT r.id INTO v_reg FROM registrations r WHERE r.tournament_id = v_t;
   INSERT INTO refunds (registration_id, payment_id, reason)
     VALUES (v_reg, (SELECT current_payment_id FROM registrations WHERE id = v_reg), 'tournament_cancelled') RETURNING id INTO v_refund;
-  PERFORM settle_refund(v_refund, 'chip-refund-po', true, NULL);
+  PERFORM settle_refund(v_refund, 'chip-refund-po', true);
 
   SELECT * INTO v_row FROM tournament_payout_summary WHERE tournament_id = v_t;
   IF v_row.net_revenue_cents <> 0 THEN
@@ -532,11 +536,15 @@ BEGIN
   v_admin := test.account('ep-admin@test.local', 'A', 'E');
   v_ben_owner := test.account('ep-ben@test.local', 'B', 'E');
 
-  INSERT INTO organizations (name, email, entity_type, agreement_version, agreement_accepted_at, approval_status, registration_number, reviewed_at)
-    VALUES ('EP ORG', 'ep-org@test.local', 'company', current_organizer_agreement_version(), now(), 'approved', 'TEST-REG-1', now()) RETURNING id INTO v_org;
-  INSERT INTO organizations (name, email, entity_type, agreement_version, agreement_accepted_at, approval_status, registration_number, reviewed_at)
-    VALUES ('EP BEN', 'ep-ben-org@test.local', 'society', current_organizer_agreement_version(), now(), 'approved', 'TEST-REG-1', now()) RETURNING id INTO v_ben;
-  INSERT INTO organization_bank_accounts (organization_id, bank_name, bank_code, account_holder, account_number, status, chip_bank_account_id, verified_at)
+  v_org := test.organization('EP ORG');
+  INSERT INTO organization_pricing_plans (organization_id, plan) VALUES (v_org, 'standard');
+  UPDATE organizations SET email = 'ep-org@test.local' WHERE id = v_org;
+  INSERT INTO organizer_agreement_acceptances (organization_id, version) VALUES (v_org, current_organizer_agreement_version());
+  v_ben := test.organization('EP BEN');
+  INSERT INTO organization_pricing_plans (organization_id, plan) VALUES (v_ben, 'standard');
+  UPDATE organizations SET email = 'ep-ben-org@test.local' WHERE id = v_ben;
+  INSERT INTO organizer_agreement_acceptances (organization_id, version) VALUES (v_ben, current_organizer_agreement_version());
+  INSERT INTO organization_bank_accounts (organization_id, bank_name, bank_code, account_holder, account_number, status, chip_bank_account_id, checked_at)
     VALUES (v_org, 'Maybank', 'MBBEMYKL', 'Org', '514100000101', 'verified', 930001, now()),
            (v_ben, 'Maybank', 'MBBEMYKL', 'Ben', '514100000102', 'verified', 930002, now());
   INSERT INTO organization_staff (organization_id, user_id, role_id) VALUES
@@ -742,9 +750,11 @@ BEGIN
   v_owner := test.account('rv-owner@test.local', 'O', 'R');
   v_reviewer := test.account('rv-admin@test.local', 'A', 'R');
   PERFORM test.grant(v_reviewer, 'platform_admin');
-  INSERT INTO organizations (name, email, entity_type, agreement_version, agreement_accepted_at, approval_status, registration_number, reviewed_at)
-    VALUES ('RV ORG', 'rv-org@test.local', 'company', current_organizer_agreement_version(), now(), 'approved', 'TEST-REG-1', now()) RETURNING id INTO v_org;
-  INSERT INTO organization_bank_accounts (organization_id, bank_name, bank_code, account_holder, account_number, status, chip_bank_account_id, verified_at)
+  v_org := test.organization('RV ORG');
+  INSERT INTO organization_pricing_plans (organization_id, plan) VALUES (v_org, 'standard');
+  UPDATE organizations SET email = 'rv-org@test.local' WHERE id = v_org;
+  INSERT INTO organizer_agreement_acceptances (organization_id, version) VALUES (v_org, current_organizer_agreement_version());
+  INSERT INTO organization_bank_accounts (organization_id, bank_name, bank_code, account_holder, account_number, status, chip_bank_account_id, checked_at)
     VALUES (v_org, 'Maybank', 'MBBEMYKL', 'Org', '514100000201', 'verified', 940001, now());
   INSERT INTO organization_staff (organization_id, user_id, role_id) VALUES (v_org, v_owner, v_owner_role);
 
@@ -822,7 +832,7 @@ BEGIN
   EXCEPTION WHEN raise_exception THEN
     IF SQLERRM NOT LIKE 'EARLY_PAYOUT_NOT_ALLOWED: refund_pending%' THEN RAISE; END IF;
   END;
-  PERFORM settle_refund(v_refund, 'chip-refund-rv', true, NULL);
+  PERFORM settle_refund(v_refund, 'chip-refund-rv', true);
   BEGIN
     PERFORM review_payout_request(v_id, v_reviewer, 'approve', NULL);
     RAISE EXCEPTION 'V3 FAIL: approved above the collapsed cap';
@@ -846,7 +856,7 @@ BEGIN
   -- ===== V4: approve re-snapshots the bank account ==========================
   -- v_id2 still waits. The organizer replaces their account in the meantime.
   UPDATE organization_bank_accounts SET is_active = false WHERE organization_id = v_org AND is_active;
-  INSERT INTO organization_bank_accounts (organization_id, bank_name, bank_code, account_holder, account_number, status, chip_bank_account_id, verified_at)
+  INSERT INTO organization_bank_accounts (organization_id, bank_name, bank_code, account_holder, account_number, status, chip_bank_account_id, checked_at)
     VALUES (v_org, 'CIMB', 'CIBBMYKL', 'Org', '800100000202', 'verified', 940002, now()) RETURNING id INTO v_new_bank;
   PERFORM review_payout_request(v_id2, v_reviewer, 'approve', NULL);
   IF (SELECT bank_account_id FROM payouts WHERE id = v_id2) IS DISTINCT FROM v_new_bank THEN
@@ -923,9 +933,11 @@ BEGIN
   v_owner := test.account('cg-owner@test.local', 'O', 'C');
   v_reviewer := test.account('cg-admin@test.local', 'A', 'C');
   PERFORM test.grant(v_reviewer, 'platform_admin');
-  INSERT INTO organizations (name, email, entity_type, agreement_version, agreement_accepted_at, approval_status, registration_number, reviewed_at)
-    VALUES ('CG ORG', 'cg-org@test.local', 'company', current_organizer_agreement_version(), now(), 'approved', 'TEST-REG-1', now()) RETURNING id INTO v_org;
-  INSERT INTO organization_bank_accounts (organization_id, bank_name, bank_code, account_holder, account_number, status, chip_bank_account_id, verified_at)
+  v_org := test.organization('CG ORG');
+  INSERT INTO organization_pricing_plans (organization_id, plan) VALUES (v_org, 'standard');
+  UPDATE organizations SET email = 'cg-org@test.local' WHERE id = v_org;
+  INSERT INTO organizer_agreement_acceptances (organization_id, version) VALUES (v_org, current_organizer_agreement_version());
+  INSERT INTO organization_bank_accounts (organization_id, bank_name, bank_code, account_holder, account_number, status, chip_bank_account_id, checked_at)
     VALUES (v_org, 'Maybank', 'MBBEMYKL', 'Org', '514100000301', 'verified', 950001, now());
   INSERT INTO organization_staff (organization_id, user_id, role_id) VALUES (v_org, v_owner, v_owner_role);
 
@@ -1177,11 +1189,15 @@ BEGIN
   v_owner := test.account('sw-owner@test.local', 'O', 'S');
   v_reviewer := test.account('sw-admin@test.local', 'A', 'S');
   PERFORM test.grant(v_reviewer, 'platform_admin');
-  INSERT INTO organizations (name, email, entity_type, agreement_version, agreement_accepted_at, approval_status, registration_number, reviewed_at)
-    VALUES ('SW ORG', 'sw-org@test.local', 'company', current_organizer_agreement_version(), now(), 'approved', 'TEST-REG-1', now()) RETURNING id INTO v_org;
-  INSERT INTO organizations (name, email, entity_type, agreement_version, agreement_accepted_at, approval_status, registration_number, reviewed_at)
-    VALUES ('SW LAPSED', 'sw-lapsed@test.local', 'company', current_organizer_agreement_version(), now(), 'approved', 'TEST-REG-1', now()) RETURNING id INTO v_lapsed;
-  INSERT INTO organization_bank_accounts (organization_id, bank_name, bank_code, account_holder, account_number, status, chip_bank_account_id, verified_at)
+  v_org := test.organization('SW ORG');
+  INSERT INTO organization_pricing_plans (organization_id, plan) VALUES (v_org, 'standard');
+  UPDATE organizations SET email = 'sw-org@test.local' WHERE id = v_org;
+  INSERT INTO organizer_agreement_acceptances (organization_id, version) VALUES (v_org, current_organizer_agreement_version());
+  v_lapsed := test.organization('SW LAPSED');
+  INSERT INTO organization_pricing_plans (organization_id, plan) VALUES (v_lapsed, 'standard');
+  UPDATE organizations SET email = 'sw-lapsed@test.local' WHERE id = v_lapsed;
+  INSERT INTO organizer_agreement_acceptances (organization_id, version) VALUES (v_lapsed, current_organizer_agreement_version());
+  INSERT INTO organization_bank_accounts (organization_id, bank_name, bank_code, account_holder, account_number, status, chip_bank_account_id, checked_at)
     VALUES (v_org, 'Maybank', 'MBBEMYKL', 'Org', '514100000401', 'verified', 960001, now());
   -- Registered with CHIP, not yet verified.
   INSERT INTO organization_bank_accounts (organization_id, bank_name, bank_code, account_holder, account_number, status, chip_bank_account_id)

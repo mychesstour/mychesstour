@@ -1,7 +1,8 @@
 -- =============================================================================
 -- Regression test: the payer and the participant are kept apart (#708).
 --
--- registrations.player_id is the participant; payments.user_id is the payer.
+-- registrations.player_id is the participant; the payer is the checkout
+-- attempt's payer_user_id (payments.user_id until #1112).
 -- Today the checkout passes the same person as both, but a guardian or helper
 -- (#705) will pay for someone else, and a refund or a handover (#720) must
 -- follow the money, not the seat.
@@ -12,12 +13,14 @@
 --   P2  without p_payer_user_id the participant pays, as before
 --   P3  start_new_payment_attempt books the new attempt to whoever retries,
 --       and the superseded attempt keeps its own payer
---   P4  a settled refund's ledger row names the payer of the refunded payment
---   P5  payments.user_id is documented as the payer
+--   P4  a settled refund is on a line whose attempt names the payer who
+--       retried, so the money goes back to them
+--   P5  the payer is only on the checkout attempt: payments has no user_id
 --   P6  the admin's stuck-refunds list names the payer, who is owed the money
 --
 -- Since #714 a payer other than the participant needs an active guardianship
--- of them, so the fixtures give the guardian and the helper one.
+-- of them, so the fixtures give the guardian one. A player has one active
+-- guardianship at most (#1087), so the retry in P3 is paid by the player.
 --
 -- HOW TO RUN: paste into the Supabase SQL editor AFTER applying the current
 -- migrations. Runs inside a transaction that ROLLBACKs, so it builds throwaway
@@ -52,18 +55,18 @@ DECLARE
   v_row         record;
 BEGIN
   -- ---- fixtures -----------------------------------------------------------
-  INSERT INTO organizations (name, entity_type) VALUES ('PAYER ORG', 'individual') RETURNING id INTO v_org;
+  v_org := test.organization('PAYER ORG');
+  INSERT INTO organization_pricing_plans (organization_id, plan) VALUES (v_org, 'standard');
   v_player := test.account('payer-player@test.local', 'Pat', 'Player');
   v_guardian := test.account('payer-guardian@test.local', 'Gail', 'Guardian');
   v_helper := test.account('payer-helper@test.local', 'Hal', 'Helper');
   v_solo := test.account('payer-solo@test.local', 'Sol', 'Solo');
-  v_kid := test.account('payer-kid@test.local', 'Kit', 'Kid');
+  v_kid := test.dependent('Kit', 'Kid', (current_date - interval '10 years')::date);
 
   INSERT INTO guardianships (guardian_user_id, dependent_player_id, relationship,
                              basis, authorisation_method)
   VALUES (v_guardian, test.pid(v_player), 'carer', 'authorised', 'guardian_attestation'),
-    (v_helper, test.pid(v_player), 'carer', 'authorised', 'player_invite'),
-    (v_guardian, test.pid(v_kid), 'parent', 'minor', NULL);
+    (v_guardian, v_kid, 'parent', 'minor', NULL);
 
   INSERT INTO tournaments (
     organization_id, name, venue_name, venue_state, venue_city,
@@ -83,7 +86,7 @@ BEGIN
   v_pay := (v_res->>'payment_id')::bigint;
 
   SELECT player_id INTO v_reg_user FROM registrations WHERE id = v_reg;
-  SELECT user_id INTO v_pay_user FROM payments WHERE id = v_pay;
+  SELECT user_id INTO v_pay_user FROM test.payment_lines WHERE id = v_pay;
   IF v_reg_user IS DISTINCT FROM test.pid(v_player) THEN
     RAISE EXCEPTION 'P1 FAIL: registration belongs to % (expected the participant %)', v_reg_user, v_player;
   END IF;
@@ -98,7 +101,7 @@ BEGIN
   v_solo_pay := (v_res->>'payment_id')::bigint;
 
   SELECT player_id INTO v_reg_user FROM registrations WHERE id = v_solo_reg;
-  SELECT user_id INTO v_pay_user FROM payments WHERE id = v_solo_pay;
+  SELECT user_id INTO v_pay_user FROM test.payment_lines WHERE id = v_solo_pay;
   IF v_reg_user IS DISTINCT FROM test.pid(v_solo) OR v_pay_user IS DISTINCT FROM v_solo THEN
     RAISE EXCEPTION 'P2 FAIL: registration % / payment % (expected both %)', v_reg_user, v_pay_user, v_solo;
   END IF;
@@ -106,14 +109,14 @@ BEGIN
 
   -- ===== P3 ===============================================================
   PERFORM test.settle_registration_payment(v_pay, false, NULL);
-  v_res := test.start_new_payment_attempt(v_reg, 'standard', 4000, p_payer_user_id => v_helper);
+  v_res := test.start_new_payment_attempt(v_reg, 'standard', 4000, p_payer_user_id => v_player);
   v_pay2 := (v_res->>'payment_id')::bigint;
 
-  SELECT user_id INTO v_pay_user FROM payments WHERE id = v_pay2;
-  IF v_pay_user IS DISTINCT FROM v_helper THEN
-    RAISE EXCEPTION 'P3 FAIL: retry payment belongs to % (expected the retrying payer %)', v_pay_user, v_helper;
+  SELECT user_id INTO v_pay_user FROM test.payment_lines WHERE id = v_pay2;
+  IF v_pay_user IS DISTINCT FROM v_player THEN
+    RAISE EXCEPTION 'P3 FAIL: retry payment belongs to % (expected the retrying payer %)', v_pay_user, v_player;
   END IF;
-  SELECT user_id INTO v_pay_user FROM payments WHERE id = v_pay;
+  SELECT user_id INTO v_pay_user FROM test.payment_lines WHERE id = v_pay;
   IF v_pay_user IS DISTINCT FROM v_guardian THEN
     RAISE EXCEPTION 'P3 FAIL: superseded payment now belongs to % (expected %)', v_pay_user, v_guardian;
   END IF;
@@ -130,26 +133,25 @@ BEGIN
   INSERT INTO refunds (registration_id, payment_id, reason)
     VALUES (v_reg, (SELECT current_payment_id FROM registrations WHERE id = v_reg), 'tournament_cancelled')
     RETURNING id INTO v_refund;
-  PERFORM settle_refund(v_refund, 'chip-refund-payer', true, 'fpx_b2c');
+  PERFORM settle_refund(v_refund, 'chip-refund-payer', true);
 
-  SELECT user_id INTO v_pay_user
-  FROM payments WHERE registration_id = v_reg AND type = 'refund';
-  IF v_pay_user IS DISTINCT FROM v_helper THEN
-    RAISE EXCEPTION 'P4 FAIL: refund ledger row belongs to % (expected the payer %)', v_pay_user, v_helper;
+  SELECT p.user_id INTO v_pay_user
+  FROM refunds rf JOIN test.payment_lines p ON p.id = rf.payment_id
+  WHERE rf.id = v_refund AND rf.processed_at IS NOT NULL;
+  IF v_pay_user IS DISTINCT FROM v_player THEN
+    RAISE EXCEPTION 'P4 FAIL: the refunded line was paid by % (expected the payer %)', v_pay_user, v_player;
   END IF;
   RAISE NOTICE 'P4 PASS — the refund goes back to the payer';
 
   -- ===== P5 ===============================================================
-  SELECT col_description('payments'::regclass, attnum) INTO v_comment
-  FROM pg_attribute
-  WHERE attrelid = 'payments'::regclass AND attname = 'user_id';
-  IF v_comment IS NULL OR v_comment NOT ILIKE '%payer%' THEN
-    RAISE EXCEPTION 'P5 FAIL: payments.user_id comment is %', coalesce(v_comment, 'missing');
+  IF EXISTS (SELECT 1 FROM pg_attribute WHERE attrelid = 'payments'::regclass AND attname = 'user_id' AND NOT attisdropped)
+     OR NOT EXISTS (SELECT 1 FROM pg_attribute WHERE attrelid = 'checkout_attempts'::regclass AND attname = 'payer_user_id') THEN
+    RAISE EXCEPTION 'P5 FAIL: the payer should be on checkout_attempts.payer_user_id only';
   END IF;
-  RAISE NOTICE 'P5 PASS — payments.user_id is documented as the payer';
+  RAISE NOTICE 'P5 PASS — the payer is on the checkout attempt only';
 
   -- ===== P6 ===============================================================
-  v_res := test.create_registration_with_payment(test.pid(v_kid), v_tournament, 'standard', 4000, p_payer_user_id => v_guardian);
+  v_res := test.create_registration_with_payment(v_kid, v_tournament, 'standard', 4000, p_payer_user_id => v_guardian);
   v_kid_reg := (v_res->>'registration_id')::uuid;
   v_kid_pay := (v_res->>'payment_id')::bigint;
   PERFORM test.settle_registration_payment(v_kid_pay, true, v_gross, 'fpx_b2c');

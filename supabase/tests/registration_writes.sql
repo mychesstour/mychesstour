@@ -45,7 +45,8 @@ DECLARE
   v_priv       text;
 BEGIN
   -- ---- fixtures -----------------------------------------------------------
-  INSERT INTO organizations (name, entity_type) VALUES ('REGWRITE ORG', 'individual') RETURNING id INTO v_org;
+  v_org := test.organization('REGWRITE ORG');
+  INSERT INTO organization_pricing_plans (organization_id, plan) VALUES (v_org, 'standard');
   v_player := test.account('regwrite-player@test.local', 'Reg', 'Player', v_player_auth);
   v_other := test.account('regwrite-other@test.local', 'Reg', 'Other');
 

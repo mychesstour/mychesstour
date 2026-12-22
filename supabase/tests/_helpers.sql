@@ -166,7 +166,9 @@ $$;
 -- start_checkout takes a fee row and prices it itself (#1111), so p_fee_tier
 -- names the tournament's fee row by tier (the standard row when there is no
 -- such tier, as for the old early_bird) and p_amount_cents only prices the
--- history written for a tournament whose registration has closed.
+-- history written for a tournament whose registration has closed. A tournament
+-- with no fee row yet gets a standard one at p_amount_cents, so suites that
+-- insert their tournament directly need no fee fixture of their own.
 CREATE FUNCTION test.entry_fee_of(p_tournament_id uuid, p_fee_tier text)
 RETURNS smallint
 LANGUAGE sql
@@ -205,6 +207,12 @@ DECLARE
   v_reg     uuid;
   v_pay     bigint;
 BEGIN
+  IF v_fee_id IS NULL THEN
+    INSERT INTO tournament_entry_fees (tournament_id, id, tier, amount_cents)
+    VALUES (p_tournament_id, 1, 'standard', p_amount_cents)
+    RETURNING id INTO v_fee_id;
+  END IF;
+
   IF EXISTS (
     SELECT 1 FROM registrations
     WHERE player_id = p_player_id AND tournament_id = p_tournament_id
@@ -367,3 +375,35 @@ AS $$
      SET due_at = now() - interval '1 minute'
    WHERE tournament_id = p_tournament_id;
 $$;
+
+-- A confirmed registration paid in full, as settle_checkout_attempt leaves it:
+-- the checkout attempt paid and its checkout entry on the ledger. Works on a
+-- tournament that has already ended, which the payout suites need. Makes a
+-- new player account unless p_user_id names one.
+CREATE FUNCTION test.paid_registration(
+  p_tournament_id uuid,
+  p_amount_cents  integer DEFAULT 10000,
+  p_user_id       uuid DEFAULT NULL
+)
+RETURNS uuid
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_user uuid := coalesce(p_user_id, test.account('paid-' || gen_random_uuid() || '@test.local', 'Paid', 'Player'));
+  v_res  jsonb;
+BEGIN
+  v_res := test.create_registration_with_payment(test.pid(v_user), p_tournament_id, 'standard', p_amount_cents);
+  PERFORM settle_checkout_attempt((v_res->>'checkout_attempt_id')::uuid, true, p_amount_cents);
+  RETURN (v_res->>'registration_id')::uuid;
+END;
+$$;
+
+-- A payment line with its checkout attempt's state, as the suites written
+-- before #1112 read it off payments: the attempt holds the status, payment
+-- method, paid_at and payer (user_id) for every line it covers.
+CREATE VIEW test.payment_lines AS
+SELECT p.*, a.status, a.payment_method, a.paid_at, a.payer_user_id AS user_id, a.chip_purchase_id
+FROM payments p
+JOIN checkout_attempts a ON a.id = p.checkout_attempt_id;

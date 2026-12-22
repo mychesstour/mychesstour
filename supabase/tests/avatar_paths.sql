@@ -30,7 +30,8 @@ DECLARE
 BEGIN
   v_user := test.account('avatar-a@test.local', 'Avatar', 'A', gen_random_uuid());
   v_other := test.account('avatar-b@test.local', 'Avatar', 'B', gen_random_uuid());
-  INSERT INTO organizations (name, entity_type) VALUES ('AVATAR ORG', 'individual') RETURNING id INTO v_org;
+  v_org := test.organization('AVATAR ORG');
+  INSERT INTO organization_pricing_plans (organization_id, plan) VALUES (v_org, 'standard');
   SELECT id INTO STRICT v_player FROM players WHERE user_id = v_user;
   SELECT id INTO STRICT v_other_player FROM players WHERE user_id = v_other;
 

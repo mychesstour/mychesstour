@@ -236,7 +236,7 @@ BEGIN
   PERFORM set_config('request.jwt.claims',
     json_build_object('sub', v_helper_auth, 'role', 'authenticated')::text, true);
   SET LOCAL ROLE authenticated;
-  SELECT count(*) INTO v_count FROM players WHERE user_id = v_player;
+  SELECT count(*) INTO v_count FROM player_details WHERE player_id = test.pid(v_player);
   RESET ROLE;
   PERFORM set_config('request.jwt.claims', '{}', true);
   IF v_count <> 1 THEN
@@ -264,7 +264,7 @@ BEGIN
   PERFORM set_config('request.jwt.claims',
     json_build_object('sub', v_helper_auth, 'role', 'authenticated')::text, true);
   SET LOCAL ROLE authenticated;
-  SELECT count(*) INTO v_count FROM players WHERE user_id = v_player;
+  SELECT count(*) INTO v_count FROM player_details WHERE player_id = test.pid(v_player);
   RESET ROLE;
   PERFORM set_config('request.jwt.claims', '{}', true);
   IF v_count <> 0 THEN
