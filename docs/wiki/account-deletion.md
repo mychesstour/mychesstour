@@ -21,14 +21,14 @@ An account is a `users` row, keyed by the Supabase Auth id: `users.id` *is* `aut
 | `waitlist` entry for their email | Deleted | Pre-launch email capture (removed from the app in #615; production serves the form again until launch, #822). Production only: the table isn't in the migrations, so skip this line elsewhere |
 | `organization_invitations` addressed to their email | Deleted | An invitation holds the invitee's address, whether or not they ever had an account |
 | Audit history of invitations addressed to them, at any address the account has had | Kept as rows, the address (and everything but ids, status and timestamps) replaced with `[anonymised]` | Invitations are audited (#470); the organization's record of who was invited when survives, by id |
-| `guardianships`, `account_claims` they are either side of; `helper_invitations` they sent or that reached their mailbox | Deleted by hand in step 4, once support has settled who looks after any dependent | The foreign keys refuse the account's delete while these exist (below) |
-| Audit history of those guardianship rows | Kept as rows, ids, states and timestamps only; the address, token hash and relationship replaced with `[anonymised]` (#965). A guardianship also keeps its Terms version and acceptance time | Who acted for whom, and when, survives by id; what the link said about the person does not |
+| `guardianships` they are either side of | Deleted by the foreign key cascade. Setting `deleted_at` is refused (`GUARDIAN_HAS_DEPENDENTS`) while they are the guardian on an active guardianship, and revokes every active guardianship over their own player (`end_guardianships_on_deletion`, #1087) | Support settles who looks after any dependent before the account goes |
+| `account_claims` they are either side of; `helper_invitations` they sent or that reached their mailbox | Deleted by hand in step 4 | The foreign keys refuse the account's delete while these exist (below) |
+| Audit history of those guardianship rows | Kept as rows, ids, states and timestamps only; the address, token hash and relationship replaced with `[anonymised]` (#965) | Who acted for whom, and when, survives by id; what the link said about the person does not |
 
-Most foreign keys to `users` and `players` are `ON DELETE SET NULL` or `ON DELETE CASCADE`. Six are `ON DELETE RESTRICT`, so the delete fails with a foreign key violation while any of these rows exist:
+Most foreign keys to `users` and `players` are `ON DELETE SET NULL` or `ON DELETE CASCADE`. Three are `ON DELETE RESTRICT`, so the delete fails with a foreign key violation while any of these rows exist:
 
 | Foreign key | Why it refuses |
 | -- | -- |
-| `guardianships.guardian_user_id`, `guardianships.dependent_player_id` | A dependent's entries and payments can't lose the person who acted for them by cascade (#706) |
 | `account_claims.guardian_user_id`, `account_claims.dependent_player_id` | A handover in progress belongs to both sides |
 | `helper_invitations.player_user_id` | The invitation is the player's request for a helper |
 
@@ -70,7 +70,8 @@ SELECT
   (SELECT count(*) FROM user_global_roles WHERE user_id = '<users.id>')        AS global_roles,
   -- Someone they act for, or who acts for them, through an active
   -- guardianship. Settle who looks after the dependent first: a guardian
-  -- revokes or hands over the account (account claim); a helper is removed by
+  -- revokes or hands over the account (account claim), and setting deleted_at
+  -- is refused (GUARDIAN_HAS_DEPENDENTS) until they do; a helper is removed by
   -- the player. Ended guardianships are deleted in step 4.
   (SELECT count(*) FROM guardianships
     WHERE (guardian_user_id = '<users.id>' OR dependent_player_id = '<player id>')

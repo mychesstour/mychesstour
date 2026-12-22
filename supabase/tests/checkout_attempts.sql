@@ -113,9 +113,9 @@ BEGIN
     ) AS v(user_id, date_of_birth)
     WHERE d.player_id = test.pid(v.user_id) AND v.date_of_birth IS NOT NULL;
   INSERT INTO guardianships (guardian_user_id, dependent_player_id, relationship,
-                             basis, authorisation_method, terms_version, terms_accepted_at)
-  VALUES (v_gwen, test.pid(v_kid1), 'parent', 'minor', NULL, '2026-11-24', now()),
-    (v_gwen, test.pid(v_kid2), 'parent', 'minor', NULL, '2026-11-24', now());
+                             basis, authorisation_method)
+  VALUES (v_gwen, test.pid(v_kid1), 'parent', 'minor', NULL),
+    (v_gwen, test.pid(v_kid2), 'parent', 'minor', NULL);
 
   v_t := pg_temp.tournament(v_org, 'CART T1', 100);
   SELECT gross_amount_cents INTO v_std

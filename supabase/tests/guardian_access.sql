@@ -61,17 +61,14 @@ BEGIN
   v_helped := test.account('access-helped@test.local', 'Hal', 'Helped', v_helped_auth);
   v_stranger := test.account('access-stranger@test.local', 'Stan', 'Stranger', v_stranger_auth);
 
-  INSERT INTO guardianships (guardian_user_id, dependent_player_id, relationship, basis,
-                             terms_version, terms_accepted_at)
-    VALUES (v_guardian, test.pid(v_child), 'parent', 'minor', '2026-11-23', now())
+  INSERT INTO guardianships (guardian_user_id, dependent_player_id, relationship, basis)
+    VALUES (v_guardian, test.pid(v_child), 'parent', 'minor')
     RETURNING id INTO v_g_child;
-  INSERT INTO guardianships (guardian_user_id, dependent_player_id, relationship, basis,
-                             terms_version, terms_accepted_at, authorisation_method)
-    VALUES (v_guardian, test.pid(v_adult), 'carer', 'authorised', '2026-11-23', now(), 'player_invite')
+  INSERT INTO guardianships (guardian_user_id, dependent_player_id, relationship, basis, authorisation_method)
+    VALUES (v_guardian, test.pid(v_adult), 'carer', 'authorised', 'player_invite')
     RETURNING id INTO v_g_adult;
-  INSERT INTO guardianships (guardian_user_id, dependent_player_id, relationship, basis,
-                             terms_version, terms_accepted_at, authorisation_method)
-    VALUES (v_guardian, test.pid(v_helped), 'carer', 'authorised', '2026-11-23', now(), 'player_invite');
+  INSERT INTO guardianships (guardian_user_id, dependent_player_id, relationship, basis, authorisation_method)
+    VALUES (v_guardian, test.pid(v_helped), 'carer', 'authorised', 'player_invite');
 
   -- The helped adult's roles: a platform admin, and the owner of an
   -- organization other than the tournament's.

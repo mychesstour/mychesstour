@@ -220,8 +220,8 @@ BEGIN
   v_guardian := test.account('fr-guardian@test.local', 'Gus', 'Guardian');
   v_child := test.dependent('Lea', 'Leap', '2000-02-29');
   INSERT INTO guardianships (guardian_user_id, dependent_player_id, relationship,
-                             basis, terms_version, terms_accepted_at)
-    VALUES (v_guardian, v_child, 'parent', 'minor', '2026-11-24', now());
+                             basis)
+    VALUES (v_guardian, v_child, 'parent', 'minor');
   SELECT * INTO v_row FROM end_aged_out_minor_guardianships(0) WHERE dependent_player_id = v_child;
   IF v_row.turns_18_on IS DISTINCT FROM '2018-03-01'::date THEN
     RAISE EXCEPTION 'F8 FAIL: the age-out job gave a 29 February birth an eighteenth birthday of %', v_row.turns_18_on;

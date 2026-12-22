@@ -44,8 +44,6 @@ export interface DependentView extends DependentProfile {
   relationship: GuardianshipRelationship;
   basis: GuardianshipBasis;
   authorisation_method: AuthorisationMethod | null;
-  terms_version: string;
-  terms_accepted_at: string;
   added_at: string;
 }
 
@@ -54,8 +52,6 @@ interface DependentRow {
   relationship: GuardianshipRelationship;
   basis: GuardianshipBasis;
   authorisation_method: AuthorisationMethod | null;
-  terms_version: string;
-  terms_accepted_at: string;
   created_at: string;
   dependent:
     | (Omit<
@@ -74,7 +70,7 @@ interface DependentRow {
 }
 
 const DEPENDENT_SELECT = `id, relationship, basis, authorisation_method,
-  terms_version, terms_accepted_at, created_at,
+  created_at,
   dependent:players!dependent_player_id(id, first_name, last_name, user_id,
     ...player_details(contact_email, date_of_birth), gender, nationality, fide_id, mcf_id:national_rating_id, oku:oku_verifications(status, review_note),
     fide:current_fide_rating(standard, rapid, blitz), fide_player:fide_players!fide_id(name, title), mcf:current_mcf_rating(rating))`;
@@ -93,8 +89,6 @@ function toDependentView(row: DependentRow): DependentView | null {
     relationship: row.relationship,
     basis: row.basis,
     authorisation_method: row.authorisation_method,
-    terms_version: row.terms_version,
-    terms_accepted_at: row.terms_accepted_at,
     added_at: row.created_at,
     date_of_birth: profile.date_of_birth ?? null,
     gender: profile.gender ?? null,

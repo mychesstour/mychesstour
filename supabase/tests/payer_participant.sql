@@ -60,10 +60,10 @@ BEGIN
   v_kid := test.account('payer-kid@test.local', 'Kit', 'Kid');
 
   INSERT INTO guardianships (guardian_user_id, dependent_player_id, relationship,
-                             basis, authorisation_method, terms_version, terms_accepted_at)
-  VALUES (v_guardian, test.pid(v_player), 'carer', 'authorised', 'guardian_attestation', '2026-11-24', now()),
-    (v_helper, test.pid(v_player), 'carer', 'authorised', 'player_invite', '2026-11-24', now()),
-    (v_guardian, test.pid(v_kid), 'parent', 'minor', NULL, '2026-11-24', now());
+                             basis, authorisation_method)
+  VALUES (v_guardian, test.pid(v_player), 'carer', 'authorised', 'guardian_attestation'),
+    (v_helper, test.pid(v_player), 'carer', 'authorised', 'player_invite'),
+    (v_guardian, test.pid(v_kid), 'parent', 'minor', NULL);
 
   INSERT INTO tournaments (
     organization_id, name, venue_name, venue_state, venue_address,

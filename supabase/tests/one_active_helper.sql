@@ -13,7 +13,8 @@
 --       accepted, and stays pending
 --   O5  once the helper is removed, the player can invite and accept another
 --   O6  a guardianship established another way (guardian_attestation)
---       doesn't count: the player can still have one helper
+--       counts too: a dependent has one active guardianship of any method
+--       (uq_guardianships_one_active, #1087)
 --
 -- HOW TO RUN: paste into the Supabase SQL editor AFTER applying the current
 -- migrations. Runs inside a transaction that ROLLBACKs, so it builds throwaway
@@ -86,16 +87,16 @@ BEGIN
   -- ===== O3 ===============================================================
   BEGIN
     INSERT INTO guardianships (guardian_user_id, dependent_player_id, relationship, basis,
-                               authorisation_method, terms_version, terms_accepted_at)
-      VALUES (v_third, test.pid(v_player), 'carer', 'authorised', 'player_invite', '2026-11-24', now());
+                               authorisation_method)
+      VALUES (v_third, test.pid(v_player), 'carer', 'authorised', 'player_invite');
     RAISE EXCEPTION 'O3 FAIL: a second active helper row was inserted';
   EXCEPTION WHEN unique_violation THEN NULL;
   END;
 
   UPDATE guardianships SET status = 'revoked', revoked_at = now() WHERE id = v_helpership;
   INSERT INTO guardianships (guardian_user_id, dependent_player_id, relationship, basis,
-                             authorisation_method, terms_version, terms_accepted_at)
-    VALUES (v_third, test.pid(v_player), 'carer', 'authorised', 'player_invite', '2026-11-24', now())
+                             authorisation_method)
+    VALUES (v_third, test.pid(v_player), 'carer', 'authorised', 'player_invite')
     RETURNING id INTO v_extra;
   BEGIN
     UPDATE guardianships SET status = 'active', revoked_at = NULL WHERE id = v_helpership;
@@ -141,15 +142,16 @@ BEGIN
 
   -- ===== O6 ===============================================================
   INSERT INTO guardianships (guardian_user_id, dependent_player_id, relationship, basis,
-                             authorisation_method, terms_version, terms_accepted_at)
-    VALUES (v_third, test.pid(v_attested), 'coach', 'authorised', 'guardian_attestation', '2026-11-24', now());
-  PERFORM create_helper_invitation(v_attested, 'o-second@test.local', 'carer', repeat('6', 64));
-  v_res := accept_helper_invitation(repeat('6', 64), v_second, '2026-11-24');
-  IF (SELECT count(*) FROM guardianships
-      WHERE dependent_player_id = test.pid(v_attested) AND status = 'active') <> 2 THEN
-    RAISE EXCEPTION 'O6 FAIL: an attested guardianship blocked a helper';
-  END IF;
-  RAISE NOTICE 'O6 PASS: only player_invite guardianships count';
+                             authorisation_method)
+    VALUES (v_third, test.pid(v_attested), 'coach', 'authorised', 'guardian_attestation');
+  BEGIN
+    INSERT INTO guardianships (guardian_user_id, dependent_player_id, relationship, basis,
+                               authorisation_method)
+      VALUES (v_second, test.pid(v_attested), 'carer', 'authorised', 'player_invite');
+    RAISE EXCEPTION 'O6 FAIL: a helper joined an attested guardianship';
+  EXCEPTION WHEN unique_violation THEN NULL;
+  END;
+  RAISE NOTICE 'O6 PASS: an attested guardianship takes the one active place';
 
   RAISE NOTICE 'ALL SCENARIOS PASSED';
 END $$;

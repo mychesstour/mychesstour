@@ -107,7 +107,6 @@ interface GuardianshipRow {
   relationship: string;
   authorisation_method: string | null;
   created_at: string;
-  terms_accepted_at: string;
   person: (NonNullable<Person> & { user_id?: string | null }) | null;
 }
 
@@ -117,7 +116,7 @@ function toHelperView(row: GuardianshipRow): HelperView {
     name: personName(row.person),
     relationship: row.relationship,
     authorisation_method: row.authorisation_method,
-    since: row.terms_accepted_at ?? row.created_at,
+    since: row.created_at,
   };
 }
 
@@ -131,7 +130,7 @@ export async function loadHelpersOverview(
     supabaseAdmin
       .from("guardianships")
       .select(
-        "id, relationship, authorisation_method, created_at, terms_accepted_at, person:users!guardian_user_id(...players!user_id(first_name, last_name)), dependent:players!dependent_player_id!inner(user_id)",
+        "id, relationship, authorisation_method, created_at, person:users!guardian_user_id(...players!user_id(first_name, last_name)), dependent:players!dependent_player_id!inner(user_id)",
       )
       .eq("dependent.user_id", userId)
       .eq("status", "active")
@@ -145,7 +144,7 @@ export async function loadHelpersOverview(
     supabaseAdmin
       .from("guardianships")
       .select(
-        "id, relationship, authorisation_method, created_at, terms_accepted_at, person:players!dependent_player_id(first_name, last_name, user_id)",
+        "id, relationship, authorisation_method, created_at, person:players!dependent_player_id(first_name, last_name, user_id)",
       )
       .eq("guardian_user_id", userId)
       .eq("status", "active")

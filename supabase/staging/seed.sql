@@ -630,11 +630,14 @@ BEGIN
   -- guardianship it created, as accept_helper_invitation leaves them.
   INSERT INTO public.guardianships (
     guardian_user_id, dependent_player_id, relationship, basis,
-    terms_version, terms_accepted_at, authorisation_method, created_at
+    authorisation_method, created_at
   ) VALUES (
     player_user_ids[2], player_ids[3], 'carer', 'authorised',
-    c_terms_version, now() - interval '9 days', 'player_invite', now() - interval '9 days'
+    'player_invite', now() - interval '9 days'
   ) RETURNING id INTO v_guardianship_id;
+  -- The helper accepts the Terms for the player they help (#1084).
+  INSERT INTO terms_acceptances (version, accepted_by, accepted_at, on_behalf, on_behalf_basis)
+  VALUES (c_terms_version, player_user_ids[2], now() - interval '9 days', player_ids[3], 'authorised');
 
   INSERT INTO public.helper_invitations (
     player_user_id, email, relationship, token_hash, status,

@@ -309,11 +309,16 @@ The helpers:
   (`src/services/supabase/permission.ts`).
 - **`can_act_for(p_player_id)`** answers "may the caller act on this player's
   behalf": the player is the caller's own, or the caller holds an `active`
-  guardianship of them (#707). A revoked or claimed guardianship stops
-  counting at once, and a dependent never gains access to their guardian. Used
-  by the `players`, `registrations`, `payments`, `refunds` and
-  `sensitive_data_consents` read policies, and by the OKU card storage policy
-  on `players/<player id>/`.
+  guardianship of them (#707). A dependent has at most one active
+  guardianship (`uq_guardianships_one_active`, #1087), whichever way it was
+  made. A revoked or claimed guardianship stops counting at once, and a
+  dependent never gains access to their guardian. Used by the `players`,
+  `player_details`, `terms_acceptances`, `oku_verifications`,
+  `sensitive_data_consents`, `registrations`, `payments` and `refunds` read
+  policies, and by the avatar and OKU card
+  storage policies on `players/<player id>/`. A guardian on an active
+  guardianship can't set their account's `deleted_at`
+  (`GUARDIAN_HAS_DEPENDENTS`).
   `supabase/tests/guardian_access.sql` covers it.
 
 > ⚠️ **Four policy groups deliberately do NOT use `can_act_for()`** and must not

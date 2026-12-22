@@ -113,9 +113,13 @@ BEGIN
   SELECT * INTO v_row FROM guardianships WHERE id = v_child_g;
   IF v_row.guardian_user_id <> v_guardian OR v_row.dependent_player_id <> test.pid(v_child)
      OR v_row.status <> 'active' OR v_row.basis <> 'minor'
-     OR v_row.relationship <> 'parent' OR v_row.authorisation_method IS NOT NULL
-     OR v_row.terms_version <> '2026-11-24' OR v_row.terms_accepted_at IS NULL THEN
+     OR v_row.relationship <> 'parent' OR v_row.authorisation_method IS NOT NULL THEN
     RAISE EXCEPTION 'D1 FAIL: guardianship is %', row_to_json(v_row);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM terms_acceptances
+                 WHERE on_behalf = test.pid(v_child) AND accepted_by = v_guardian
+                   AND version = '2026-11-24' AND on_behalf_basis = 'minor') THEN
+    RAISE EXCEPTION 'D1 FAIL: the guardian''s Terms acceptance for the dependent is missing';
   END IF;
 
   PERFORM set_config('request.jwt.claims',
@@ -262,8 +266,13 @@ BEGIN
   END IF;
   SELECT * INTO v_row FROM guardianships WHERE id = v_child_g;
   IF v_row.status <> 'active' OR v_row.revoked_at IS NOT NULL
-     OR v_row.relationship <> 'legal_guardian' OR v_row.terms_version <> '2026-12-01' THEN
+     OR v_row.relationship <> 'legal_guardian' THEN
     RAISE EXCEPTION 'D5 FAIL: reactivated guardianship is %', row_to_json(v_row);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM terms_acceptances
+                 WHERE on_behalf = test.pid(v_child) AND accepted_by = v_guardian
+                   AND version = '2026-12-01') THEN
+    RAISE EXCEPTION 'D5 FAIL: reactivating did not record the newer Terms version';
   END IF;
   RAISE NOTICE 'D5 PASS: re-adding reactivates the existing record';
 

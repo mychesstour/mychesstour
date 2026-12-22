@@ -83,8 +83,8 @@ BEGIN
     WHERE d.player_id = test.pid(v.user_id) AND v.date_of_birth IS NOT NULL;
 
   INSERT INTO guardianships (guardian_user_id, dependent_player_id, relationship,
-                             basis, terms_version, terms_accepted_at)
-    VALUES (v_guardian, test.pid(v_dependent), 'parent', 'minor', '2026-11-24', now());
+                             basis)
+    VALUES (v_guardian, test.pid(v_dependent), 'parent', 'minor');
 
   -- ===== U1 ===============================================================
   IF NOT self_managed_minor(test.pid(v_minor)) OR NOT self_managed_minor(test.pid(v_almost)) THEN
