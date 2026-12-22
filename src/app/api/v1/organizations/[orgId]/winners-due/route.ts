@@ -29,7 +29,6 @@ async function handleGet(
       tournament_id: t.tournament_id,
       name: t.name,
       end_date: t.end_date,
-      platform_prizes: t.distribution === "platform",
     })),
   });
 }

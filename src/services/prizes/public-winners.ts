@@ -1,31 +1,28 @@
 import { supabaseAdmin } from "@/services/supabase/admin";
-import type { PrizesJson } from "@/lib/tournaments/prize-funding";
-import { declaredPrizeOptions, prizeKey } from "@/lib/tournaments/winners";
+import { prizeOptions } from "@/lib/tournaments/winners";
+import type { PrizeCategoryRow } from "@/lib/tournaments/prizes";
 import { winnerDisplayName } from "./winners";
 
-export interface PublicPrizeWinners {
-  key: string;
+export interface PublicPrizeWinner {
+  prize_id: string;
   category: string;
-  place: string | null;
-  amount_cents: number;
-  winners: { player_id: string; name: string }[];
+  placement: number | null;
+  cash_cents: number | null;
+  winner: { player_id: string; name: string };
 }
-
-type Name = { first_name: string | null; last_name: string | null } | null;
 
 export async function loadPublicWinners(
   tournamentId: string,
-  prizes: PrizesJson | null | undefined,
-): Promise<PublicPrizeWinners[]> {
-  const options = declaredPrizeOptions(prizes);
+  categories: readonly PrizeCategoryRow[] | null | undefined,
+): Promise<PublicPrizeWinner[]> {
+  const options = prizeOptions(categories);
   if (options.length === 0) return [];
 
   const results = await supabaseAdmin
-    .from("tournament_winners")
-    .select(
-      "category, place, player_id, entered_at, winner:players!player_id(first_name, last_name)",
-    )
-    .eq("tournament_id", tournamentId);
+    .from("tournament_prizes")
+    .select("id, winner, player:players!winner(first_name, last_name)")
+    .eq("tournament_id", tournamentId)
+    .not("winner", "is", null);
   if (results.error) {
     console.error(
       `Tournament ${tournamentId}: failed to load its winners`,
@@ -34,39 +31,25 @@ export async function loadPublicWinners(
     return [];
   }
 
-  const rows: {
-    category: string;
-    place: string | null;
-    player_id: string | null;
-    entered_at: string;
-    winner: Name;
-  }[] = [...(results.data ?? [])].sort((a, b) =>
-    a.entered_at.localeCompare(b.entered_at),
-  );
-
-  const byPrize = new Map<string, PublicPrizeWinners["winners"]>();
-  for (const row of rows) {
-    if (!row.player_id) continue;
-    const key = prizeKey(row.category, row.place);
-    const list = byPrize.get(key) ?? [];
-    if (list.some((w) => w.player_id === row.player_id)) continue;
-    list.push({
-      player_id: row.player_id,
-      name: winnerDisplayName(row.winner),
+  const byPrize = new Map<string, PublicPrizeWinner["winner"]>();
+  for (const row of results.data ?? []) {
+    if (!row.winner) continue;
+    byPrize.set(row.id, {
+      player_id: row.winner,
+      name: winnerDisplayName(row.player),
     });
-    byPrize.set(key, list);
   }
 
   return options.flatMap((o) => {
-    const winners = byPrize.get(o.key);
-    return winners
+    const winner = byPrize.get(o.id);
+    return winner
       ? [
           {
-            key: o.key,
+            prize_id: o.id,
             category: o.category,
-            place: o.place,
-            amount_cents: o.amount_cents,
-            winners,
+            placement: o.placement,
+            cash_cents: o.cash_cents,
+            winner,
           },
         ]
       : [];

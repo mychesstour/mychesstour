@@ -9,6 +9,14 @@
   `validateFunderContacts` and `prize_funder_contacts` no longer exist, so the
   last two Decision bullets and the Consequence are history. Funding sources
   and funder names stay, as a disclosure on the tournament page.
+- Update (2026-12-22, #1106/#1107): prizes are rows now
+  (`tournament_prize_categories`, `tournament_prizes`), not the
+  `tournaments.prizes` document, and `prize-funding.ts` is gone. A prize has
+  no funding source or funder name any more, so the first Decision bullet is
+  history (the type is gone; entry fees still never fund prizes). Empty
+  categories can't be saved (a category is its prizes). Special prizes still
+  can't stand alone: `specialWithoutPlacings` in
+  `src/lib/tournaments/prizes.ts` is the publish check.
 
 ## Context
 

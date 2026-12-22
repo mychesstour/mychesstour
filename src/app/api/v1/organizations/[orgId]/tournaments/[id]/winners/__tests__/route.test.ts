@@ -47,7 +47,7 @@ vi.mock("@/services/prizes/winners", async (importOriginal) => ({
 }));
 
 import { GET, POST } from "../route";
-import { DELETE } from "../[winnerId]/route";
+import { DELETE } from "../[prizeId]/route";
 
 const USER_ID = "aaaaaaaa-0000-4000-8000-000000000001";
 const ORG_ID = "bbbbbbbb-0000-4000-8000-000000000001";
@@ -67,12 +67,12 @@ const post = (body: unknown) =>
     params,
   );
 
-const remove = (winnerId = ROW_ID) =>
-  DELETE(new NextRequest(`${url}/${winnerId}`, { method: "DELETE" }), {
-    params: Promise.resolve({ orgId: ORG_ID, id: T_ID, winnerId }),
+const remove = (prizeId = ROW_ID) =>
+  DELETE(new NextRequest(`${url}/${prizeId}`, { method: "DELETE" }), {
+    params: Promise.resolve({ orgId: ORG_ID, id: T_ID, prizeId }),
   });
 
-const VALID = { player_id: WINNER, category: "Open", place: "2nd" };
+const VALID = { player_id: WINNER, prize_id: ROW_ID };
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -92,33 +92,20 @@ describe("POST winners", () => {
   it("records the winner through record_tournament_winner", async () => {
     const res = await post(VALID);
     expect(res.status).toBe(201);
-    expect(await res.json()).toEqual({ data: { id: ROW_ID } });
+    expect(await res.json()).toEqual({ data: { prize_id: ROW_ID } });
     expect(mockHasPermission).toHaveBeenCalledWith(ORG_ID, "winner.update");
     expect(mockRpc).toHaveBeenCalledWith("record_tournament_winner", {
       p_tournament_id: T_ID,
-      p_category: "Open",
-      p_place: "2nd",
+      p_prize_id: ROW_ID,
       p_player_id: WINNER,
       p_entered_by: USER_ID,
     });
   });
 
-  it("records a special prize with no place", async () => {
-    await post({ player_id: WINNER, category: " Best Junior ", place: "  " });
-    expect(mockRpc.mock.calls[0][1]).toMatchObject({
-      p_category: "Best Junior",
-      p_place: null,
-    });
-  });
-
   it.each([
     [{ ...VALID, player_id: "nope" }, "player_id must be a valid ID"],
-    [{ ...VALID, category: "" }, "category is required"],
-    [{ ...VALID, place: 3 }, "place must be text or null"],
-    [
-      { ...VALID, place: "x".repeat(51) },
-      "place must be 50 characters or fewer",
-    ],
+    [{ ...VALID, prize_id: "nope" }, "Invalid prize ID"],
+    [{ player_id: WINNER }, "Invalid prize ID"],
   ])("refuses %j", async (body, message) => {
     const res = await post(body);
     expect(res.status).toBe(400);
@@ -131,7 +118,7 @@ describe("POST winners", () => {
       data: null,
       error: {
         code: "P0001",
-        message: "TOURNAMENT_WINNER_NOT_ALLOWED: prize_not_declared",
+        message: "TOURNAMENT_WINNER_NOT_ALLOWED: tournament_not_finished",
       },
     });
     const res = await post(VALID);
@@ -139,12 +126,22 @@ describe("POST winners", () => {
     expect(await res.json()).toEqual({
       error: {
         code: "WINNER_REFUSED",
-        message: "That prize isn't one this tournament declares.",
+        message: "Winners can be entered from the last day of play.",
       },
     });
   });
 
-  it("409s the same winner twice for one prize", async () => {
+  it("404s a prize that isn't this tournament's", async () => {
+    mockRpc.mockResolvedValue({
+      data: null,
+      error: { code: "P0002", message: "missing" },
+    });
+    const res = await post(VALID);
+    expect(res.status).toBe(404);
+    expect((await res.json()).error.message).toBe("Prize not found");
+  });
+
+  it("409s a prize that already has a winner, or a player who already won one", async () => {
     mockRpc.mockResolvedValue({
       data: null,
       error: { code: "23505", message: "dup" },
@@ -199,7 +196,7 @@ describe("GET winners", () => {
   });
 });
 
-describe("DELETE winners/[winnerId]", () => {
+describe("DELETE winners/[prizeId]", () => {
   it("removes the winner through remove_tournament_winner", async () => {
     mockRpc.mockResolvedValue({ data: null, error: null });
     const res = await remove();
@@ -207,7 +204,7 @@ describe("DELETE winners/[winnerId]", () => {
     expect(mockHasPermission).toHaveBeenCalledWith(ORG_ID, "winner.update");
     expect(mockRpc).toHaveBeenCalledWith("remove_tournament_winner", {
       p_tournament_id: T_ID,
-      p_winner_id: ROW_ID,
+      p_prize_id: ROW_ID,
       p_removed_by: USER_ID,
     });
   });

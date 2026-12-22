@@ -21,9 +21,9 @@ import {
 } from "@/lib/tournaments/datetime";
 import type { RefundState } from "@/lib/refunds/state";
 import { formatRinggit } from "@/services/payouts/format";
-import type { PrizesJson } from "@/lib/tournaments/prize-funding";
+import type { PrizeCategoryRow } from "@/lib/tournaments/prizes";
 import WinnersPanel from "./WinnersPanel";
-import { declaredPrizeOptions, resultsWindow } from "@/lib/tournaments/winners";
+import { prizeOptions, resultsWindow } from "@/lib/tournaments/winners";
 import { formatRate } from "@/lib/commission/rate";
 
 type TournamentStatus =
@@ -61,7 +61,7 @@ interface Tournament {
   commission_min_cents?: number | null;
   organization?: { id: string | null; name: string | null };
   /** The declared prizes. */
-  prizes?: PrizesJson | null;
+  prizes?: PrizeCategoryRow[];
   schedule?: ScheduleItem[];
 }
 
@@ -408,7 +408,7 @@ export default function TournamentManageClient({
   const showWinners =
     !isAdminView &&
     tournament.status === "published" &&
-    declaredPrizeOptions(tournament.prizes).length > 0;
+    prizeOptions(tournament.prizes).length > 0;
 
   // The whole roster, whatever the search box holds: it seeds pairing software.
   const exportUrl = `/api/v1/organizations/${orgId}/tournaments/${tournament.id}/participants/export`;
@@ -520,7 +520,7 @@ export default function TournamentManageClient({
         <WinnersPanel
           orgId={orgId}
           tournamentId={tournament.id}
-          prizes={tournament.prizes ?? null}
+          prizes={tournament.prizes ?? []}
           participants={participants}
           results={results}
         />

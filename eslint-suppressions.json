@@ -271,7 +271,7 @@
   },
   "src/app/[locale]/my/organizations/[orgId]/tournaments/[id]/edit/page.tsx": {
     "local/no-comments": {
-      "count": 12
+      "count": 10
     }
   },
   "src/app/[locale]/my/organizations/[orgId]/tournaments/create/_components/LockedFieldset.tsx": {
@@ -286,7 +286,7 @@
   },
   "src/app/[locale]/my/organizations/[orgId]/tournaments/create/_components/WizardShell.tsx": {
     "local/no-comments": {
-      "count": 41
+      "count": 38
     }
   },
   "src/app/[locale]/my/organizations/[orgId]/tournaments/create/_components/__tests__/LockedSteps.test.tsx": {
@@ -346,7 +346,7 @@
   },
   "src/app/[locale]/my/organizations/[orgId]/tournaments/create/_components/steps/PrizesStep.tsx": {
     "local/no-comments": {
-      "count": 17
+      "count": 10
     }
   },
   "src/app/[locale]/my/organizations/[orgId]/tournaments/create/_components/steps/ReviewStep.tsx": {
@@ -356,7 +356,7 @@
   },
   "src/app/[locale]/my/organizations/[orgId]/tournaments/create/types.ts": {
     "local/no-comments": {
-      "count": 32
+      "count": 29
     }
   },
   "src/app/[locale]/my/organizations/__tests__/navigationLinks.test.tsx": {
@@ -481,7 +481,7 @@
   },
   "src/app/[locale]/tournaments/[slug]/_components/TournamentDetail.tsx": {
     "local/no-comments": {
-      "count": 29
+      "count": 27
     }
   },
   "src/app/[locale]/tournaments/[slug]/_components/__tests__/StartingRankTab.test.tsx": {
@@ -491,7 +491,7 @@
   },
   "src/app/[locale]/tournaments/[slug]/_components/__tests__/TournamentDetail.test.tsx": {
     "local/no-comments": {
-      "count": 24
+      "count": 23
     }
   },
   "src/app/[locale]/tournaments/[slug]/_components/__tests__/TournamentTabs.test.tsx": {
@@ -526,7 +526,7 @@
   },
   "src/app/[locale]/tournaments/[slug]/types.ts": {
     "local/no-comments": {
-      "count": 2
+      "count": 1
     }
   },
   "src/app/[locale]/tournaments/__tests__/utils.test.ts": {

@@ -5,13 +5,11 @@ import { useLocale, useTranslations } from "next-intl";
 import type { Locale } from "@/i18n/locales";
 import { formatRinggit } from "@/services/payouts/format";
 import type { TournamentWinnerView } from "@/services/prizes/winners";
-import type { PrizesJson } from "@/lib/tournaments/prize-funding";
 import { formatCalendarDate } from "@/lib/tournaments/datetime";
+import { prizeLabel, type PrizeCategoryRow } from "@/lib/tournaments/prizes";
 import {
-  declaredPrizeOptions,
-  prizeKey,
-  prizeLabel,
-  type DeclaredPrizeOption,
+  prizeOptions,
+  type PrizeOption,
   type ResultsWindow,
 } from "@/lib/tournaments/winners";
 
@@ -43,13 +41,17 @@ async function fetchResults(base: string): Promise<Loaded> {
 }
 
 function optionText(
-  o: DeclaredPrizeOption,
+  o: PrizeOption,
   t: ReturnType<typeof useTranslations<"OrgWinners">>,
   locale: Locale,
 ) {
-  const label = prizeLabel(o.category, o.place);
-  const amount = formatRinggit(o.amount_cents, locale);
-  return o.amount_cents > 0 ? t("optionAmount", { label, amount }) : label;
+  const label = prizeLabel(o.category, o.placement, locale);
+  return o.cash_cents === null
+    ? label
+    : t("optionAmount", {
+        label,
+        amount: formatRinggit(o.cash_cents, locale),
+      });
 }
 
 export default function WinnersPanel({
@@ -61,14 +63,14 @@ export default function WinnersPanel({
 }: {
   orgId: string;
   tournamentId: string;
-  prizes: PrizesJson | null;
+  prizes: PrizeCategoryRow[];
   participants: Participant[];
   results: Exclude<ResultsWindow, { state: "not_finished" }>;
 }) {
   const t = useTranslations("OrgWinners");
   const locale = useLocale() as Locale;
   const base = `/api/v1/organizations/${orgId}/tournaments/${tournamentId}`;
-  const options = declaredPrizeOptions(prizes);
+  const options = prizeOptions(prizes);
   const players = participants.flatMap((p) =>
     p.status === "confirmed" && p.player_id
       ? [{ ...p, player_id: p.player_id }]
@@ -103,13 +105,13 @@ export default function WinnersPanel({
   }, [base, version]);
 
   const [winnerId, setWinnerId] = useState("");
-  const [chosenKey, setChosenKey] = useState("");
+  const [chosenId, setChosenId] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [actingId, setActingId] = useState<string | null>(null);
 
-  const chosen = options.find((o) => o.key === chosenKey) ?? null;
+  const chosen = options.find((o) => o.id === chosenId) ?? null;
 
   async function post(url: string, body: unknown) {
     const res = await fetch(url, {
@@ -131,8 +133,7 @@ export default function WinnersPanel({
     try {
       const { res, json } = await post(`${base}/winners`, {
         player_id: winnerId,
-        category: chosen.category,
-        place: chosen.place,
+        prize_id: chosen.id,
       });
       if (!res.ok) {
         setError(json?.error?.message ?? t("enterFailed"));
@@ -140,7 +141,7 @@ export default function WinnersPanel({
       }
       setMessage(t("entered"));
       setWinnerId("");
-      setChosenKey("");
+      setChosenId("");
       reload();
     } catch {
       setError(t("network"));
@@ -169,12 +170,13 @@ export default function WinnersPanel({
     }
   }
 
-  const rows = options
-    .map((o) => ({
-      option: o,
-      winners: winners.filter((w) => prizeKey(w.category, w.place) === o.key),
-    }))
-    .filter((r) => r.winners.length > 0);
+  const rows = options.flatMap((o) => {
+    const winner = winners.find((w) => w.prize_id === o.id);
+    return winner ? [{ option: o, winner }] : [];
+  });
+  const openPrizes = options.filter(
+    (o) => !winners.some((w) => w.prize_id === o.id),
+  );
 
   return (
     <div className="mb-8" id="winners">
@@ -201,13 +203,13 @@ export default function WinnersPanel({
             <select
               className="input text-sm"
               aria-label={t("prize")}
-              value={chosenKey}
-              onChange={(e) => setChosenKey(e.target.value)}
+              value={chosenId}
+              onChange={(e) => setChosenId(e.target.value)}
               disabled={busy}
             >
               <option value="">{t("prizePlaceholder")}</option>
-              {options.map((o) => (
-                <option key={o.key} value={o.key}>
+              {openPrizes.map((o) => (
+                <option key={o.id} value={o.id}>
                   {optionText(o, t, locale)}
                 </option>
               ))}
@@ -244,39 +246,42 @@ export default function WinnersPanel({
         )}
         {rows.length > 0 && (
           <ul className="flex flex-col gap-3">
-            {rows.map(({ option, winners: ws }) => (
-              <li key={option.key}>
-                <p className="font-cinzel text-gold-muted mb-1 text-xs font-semibold tracking-widest uppercase">
-                  {prizeLabel(option.category, option.place)}
-                </p>
-                <ul className="flex flex-col gap-1">
-                  {ws.map((w) => (
-                    <li
-                      key={w.id}
-                      className="font-lato flex flex-wrap items-center justify-between gap-2 text-sm"
+            {rows.map(({ option, winner }) => {
+              const label = prizeLabel(
+                option.category,
+                option.placement,
+                locale,
+              );
+              return (
+                <li
+                  key={option.id}
+                  className="font-lato flex flex-wrap items-center justify-between gap-2 text-sm"
+                >
+                  <span>
+                    <span className="font-cinzel text-gold-muted mr-2 text-xs font-semibold tracking-widest uppercase">
+                      {label}
+                    </span>
+                    <span className="text-text-body">{winner.winner_name}</span>
+                  </span>
+                  {open && (
+                    <button
+                      type="button"
+                      className="text-accent cursor-pointer text-xs underline disabled:cursor-not-allowed disabled:opacity-50"
+                      onClick={() =>
+                        remove(option.id, `${base}/winners/${option.id}`)
+                      }
+                      disabled={actingId !== null}
+                      aria-label={t("removeAria", {
+                        name: winner.winner_name,
+                        prize: label,
+                      })}
                     >
-                      <span className="text-text-body">{w.winner_name}</span>
-                      {open && (
-                        <button
-                          type="button"
-                          className="text-accent cursor-pointer text-xs underline disabled:cursor-not-allowed disabled:opacity-50"
-                          onClick={() =>
-                            remove(w.id, `${base}/winners/${w.id}`)
-                          }
-                          disabled={actingId !== null}
-                          aria-label={t("removeAria", {
-                            name: w.winner_name,
-                            prize: prizeLabel(option.category, option.place),
-                          })}
-                        >
-                          {actingId === w.id ? t("removing") : t("remove")}
-                        </button>
-                      )}
-                    </li>
-                  ))}
-                </ul>
-              </li>
-            ))}
+                      {actingId === option.id ? t("removing") : t("remove")}
+                    </button>
+                  )}
+                </li>
+              );
+            })}
           </ul>
         )}
       </div>

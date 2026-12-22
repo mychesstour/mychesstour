@@ -14,6 +14,7 @@ import {
 } from "@/services/supabase/permission";
 import { TournamentWizardProvider } from "@/app/[locale]/my/organizations/[orgId]/tournaments/create/_components/TournamentWizardContext";
 import type { ScheduleItem } from "@/lib/tournaments/schedule";
+import type { PrizeCategoryRow } from "@/lib/tournaments/prizes";
 import { toScheduleRows } from "@/app/[locale]/my/organizations/[orgId]/tournaments/create/_components/schedule";
 import type {
   PersistedRestriction,
@@ -36,10 +37,7 @@ import { fixedTerms } from "@/lib/commission/terms";
 import { loadCommissionTerms } from "@/services/commission/schedule";
 import { loadOrganizationPlan } from "@/services/organizations/pricing-plan";
 import { DEFAULT_COUNTRY_CODE } from "@/lib/tournaments/venues";
-import {
-  isPrizeFundingSource,
-  type PrizesJson,
-} from "@/lib/tournaments/prize-funding";
+import { fromPrizeCategories } from "@/app/[locale]/my/organizations/[orgId]/tournaments/create/_components/prizes";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("Wizard");
@@ -73,7 +71,7 @@ interface TournamentForEdit {
   commission_rate: number | null;
   commission_min_cents: number | null;
   entry_fees: EntryFee[] | null;
-  prizes: PrizesJson | null;
+  prizes: PrizeCategoryRow[];
   restrictions: PersistedRestriction[] | null;
   schedule?: ScheduleItem[];
   beneficiary: {
@@ -164,36 +162,7 @@ function buildInitialData(t: TournamentForEdit): PersistedState {
 
   const feesData = fromEntryFees(t.entry_fees, timeZone);
 
-  const prizeCategories = (t.prizes?.categories ?? []).map((cat, ci) => ({
-    id: `cat-${ci}`,
-    name: cat.name ?? "",
-    prizes: (cat.entries ?? []).map((e, ei) => ({
-      id: `prize-${ci}-${ei}`,
-      placement: e.place ?? "",
-      amount: (e.amount_cents ?? 0) / 100,
-    })),
-    // Tournaments created before funding was declarable have no `funding`;
-    // they hydrate as unselected and must pick a source before re-publishing.
-    fundingSource: isPrizeFundingSource(cat.funding?.source)
-      ? cat.funding.source
-      : ("" as const),
-    funderName: cat.funding?.funder_name ?? "",
-  }));
-
-  const specialPrizes = (t.prizes?.special ?? []).map((sp, si) => ({
-    id: `sp-${si}`,
-    name: sp.name ?? "",
-    amount: (sp.amount_cents ?? 0) / 100,
-    fundingSource: isPrizeFundingSource(sp.funding?.source)
-      ? sp.funding.source
-      : ("" as const),
-    funderName: sp.funding?.funder_name ?? "",
-  }));
-
-  const prizesData = {
-    categories: prizeCategories,
-    specialPrizes,
-  };
+  const prizesData = fromPrizeCategories(t.prizes);
 
   const payoutData = {
     beneficiaryOrgId: t.beneficiary?.organization_id ?? null,

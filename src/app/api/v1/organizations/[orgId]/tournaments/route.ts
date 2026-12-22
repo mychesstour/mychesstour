@@ -13,7 +13,6 @@ import { optionalText } from "@/lib/text/optional-text";
 import { NextRequest, NextResponse } from "next/server";
 import { internalErrorResponse } from "@/lib/http/internal-error";
 import { withAuditContext } from "@/services/supabase/audit-context";
-import type { Json } from "@/services/supabase/database";
 import { errorText, withRequestLocale } from "@/i18n/api-locale";
 import {
   ageCutoffDate,
@@ -27,6 +26,10 @@ import {
   parseSchedule,
   replaceSchedule,
 } from "@/app/api/v1/organizations/_lib/schedule";
+import {
+  parsePrizes,
+  replacePrizes,
+} from "@/app/api/v1/organizations/_lib/prizes";
 import {
   formatColumnsFromInput,
   timeControlColumnsFromInput,
@@ -55,11 +58,6 @@ type Restriction = {
   max?: number | null;
 };
 
-type PrizesInput = {
-  categories?: Json[];
-  special?: Json[];
-};
-
 interface CreateTournamentBody {
   name?: unknown;
   description?: unknown;
@@ -77,7 +75,7 @@ interface CreateTournamentBody {
   is_fide_rated?: unknown;
   is_national_rated?: unknown;
   entry_fees?: unknown;
-  prizes?: PrizesInput;
+  prizes?: unknown;
   restrictions?: Restriction[];
   schedule?: unknown;
 }
@@ -269,12 +267,8 @@ async function handlePost(
   const schedule = parseSchedule(body.schedule ?? [], { start_date, end_date });
   if (!schedule.ok) return schedule.response;
 
-  const prizes =
-    body.prizes &&
-    (Array.isArray(body.prizes.categories) ||
-      Array.isArray(body.prizes.special))
-      ? body.prizes
-      : null;
+  const prizes = parsePrizes(body.prizes ?? []);
+  if (!prizes.ok) return prizes.response;
 
   const restricted = restrictionColumnsFromInput(body.restrictions, start_date);
   if (!restricted.ok) {
@@ -317,7 +311,6 @@ async function handlePost(
       ...time_control,
       is_fide_rated,
       is_national_rated,
-      prizes,
       ...restricted.columns,
       max_participants,
       status: "draft",
@@ -355,6 +348,19 @@ async function handlePost(
     if (scheduleError) {
       await supabaseAdmin.from("tournaments").delete().eq("id", tournament.id);
       return scheduleError;
+    }
+  }
+
+  if (prizes.categories.length > 0) {
+    const prizesError = await replacePrizes(
+      tournament.id,
+      claims.id,
+      prizes.categories,
+      "POST /api/v1/organizations/[orgId]/tournaments: prizesError",
+    );
+    if (prizesError) {
+      await supabaseAdmin.from("tournaments").delete().eq("id", tournament.id);
+      return prizesError;
     }
   }
 

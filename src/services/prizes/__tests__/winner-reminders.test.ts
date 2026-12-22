@@ -89,7 +89,7 @@ describe("sendWinnerReminders", () => {
         orgName: "KL Chess",
         tournamentName: "Merdeka Open",
         endDate: "2026-12-06",
-        finalAfter: "2027-01-05",
+        finalAfter: "2026-12-08",
         stage: "first",
         manageUrl:
           "https://mychesstour.com/en/my/organizations/org-1/tournaments/t-1#winners",

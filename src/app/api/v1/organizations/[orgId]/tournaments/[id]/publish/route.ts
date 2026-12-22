@@ -15,7 +15,7 @@ import {
   resolveTimeZone,
 } from "@/lib/tournaments/datetime";
 import { scheduleErrorResponse } from "@/app/api/v1/organizations/_lib/schedule";
-import type { PrizesJson } from "@/lib/tournaments/prize-funding";
+import type { PrizeInput } from "@/lib/tournaments/prizes";
 import type { ScheduleItem } from "@/lib/tournaments/schedule";
 import { validatePublishable } from "@/lib/tournaments/publish-validation";
 import { revalidateTag } from "next/cache";
@@ -49,7 +49,7 @@ interface TournamentRow {
   max_participants: number | null;
   entry_fees: { tier: EntryFeeTier }[] | null;
   schedule: ScheduleItem[] | null;
-  prizes: PrizesJson | null;
+  prizes: { prizes: PrizeInput[] }[] | null;
   status: string;
 }
 
@@ -139,7 +139,7 @@ async function handlePost(
   const { data: tournament, error: tournamentError } = await supabaseAdmin
     .from("tournaments")
     .select(
-      "id, organization_id, slug, name, venue_name, venue_state, venue_city, timezone, start_date, end_date, registration_deadline, time_control_category, rounds, format, base_minutes, max_participants, prizes, status, entry_fees:tournament_entry_fees(tier), schedule:tournament_schedules(title, starts_at, ends_at)",
+      "id, organization_id, slug, name, venue_name, venue_state, venue_city, timezone, start_date, end_date, registration_deadline, time_control_category, rounds, format, base_minutes, max_participants, status, entry_fees:tournament_entry_fees(tier), schedule:tournament_schedules(title, starts_at, ends_at), prizes:tournament_prize_categories(prizes:tournament_prizes(placement, cash_cents, items, description))",
     )
     .eq("id", id)
     .eq("organization_id", orgId)

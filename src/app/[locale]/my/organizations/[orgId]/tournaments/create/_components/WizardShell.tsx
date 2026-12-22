@@ -7,6 +7,7 @@ import { WIZARD_STEPS, useTournamentWizard } from "./TournamentWizardContext";
 import WizardProgressBar from "./WizardProgressBar";
 import { toPersistedRestrictions } from "./restrictions";
 import { toEntryFees } from "./entryFees";
+import { toPrizeCategories } from "./prizes";
 import { toScheduleItems } from "./schedule";
 import { toInstantInTimeZone } from "@/lib/tournaments/datetime";
 import { timeZoneForRegion } from "@/lib/tournaments/venues";
@@ -112,32 +113,7 @@ export default function WizardShell({
         : null,
     );
 
-    // Funding is persisted as a nested object (matching PrizesJson) rather than
-    // flat columns, and omitted entirely when the source hasn't been chosen —
-    // an absent `funding` is what publish validation reports on.
-    const funding = (source: string, funderName: string) =>
-      source ? { source, funder_name: funderName.trim() } : undefined;
-
-    const prizes =
-      prizesData.categories.length > 0 || prizesData.specialPrizes.length > 0
-        ? {
-            categories: prizesData.categories.map((cat) => ({
-              name: cat.name,
-              funding: funding(cat.fundingSource, cat.funderName),
-              entries: cat.prizes.map((p) => ({
-                place: p.placement,
-                amount_cents:
-                  p.amount === "" ? 0 : Math.round(Number(p.amount) * 100),
-              })),
-            })),
-            special: prizesData.specialPrizes.map((sp) => ({
-              name: sp.name,
-              funding: funding(sp.fundingSource, sp.funderName),
-              amount_cents:
-                sp.amount === "" ? 0 : Math.round(Number(sp.amount) * 100),
-            })),
-          }
-        : undefined;
+    const prizes = toPrizeCategories(prizesData);
 
     const body: Record<string, unknown> = {
       name: basicInfoData.name,
@@ -190,7 +166,7 @@ export default function WizardShell({
 
     body.entry_fees = entryFees;
     body.schedule = toScheduleItems(formatData.schedule ?? []);
-    if (prizes) body.prizes = prizes;
+    body.prizes = prizes;
 
     // Locked fields are left out rather than resent. The route would accept
     // an unchanged value, but "unchanged" means byte-for-byte after a round
