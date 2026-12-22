@@ -15,6 +15,7 @@ import BankAccountFields, {
 } from "@/components/BankAccountFields";
 import { acceptedLegalVersionPath } from "@/lib/reference/legal";
 import { MALAYSIAN_BANKS } from "@/lib/reference/malaysian-banks";
+import { ORG_ENTITY_TYPES } from "@/lib/reference/org-entity";
 import type {
   MaskedBankAccount,
   OrgDocumentSummary,
@@ -24,7 +25,7 @@ import type {
 const AVATAR_ACCEPT = "image/png,image/jpeg,image/webp";
 const AVATAR_MAX_BYTES = 2 * 1024 * 1024;
 
-const ENTITY_TYPES = ["company", "society", "individual"] as const;
+const ENTITY_TYPES = ORG_ENTITY_TYPES;
 
 const DOC_TYPES = [
   "ssm",
@@ -101,9 +102,6 @@ export default function OrgSettingsClient({
   const initialPhone = splitPhone(organization.phone);
   const [phoneCode, setPhoneCode] = useState(initialPhone.countryCode);
   const [phoneNumber, setPhoneNumber] = useState(initialPhone.number);
-  const [pastRefs, setPastRefs] = useState(
-    organization.past_tournament_refs ?? "",
-  );
   const [avatarUrl, setAvatarUrl] = useState(organization.avatar_url);
   const [avatarFile, setAvatarFile] = useState<File | null>(null);
   const [profileSaving, setProfileSaving] = useState(false);
@@ -135,7 +133,6 @@ export default function OrgSettingsClient({
         description: description.trim() || null,
         email: email.trim(),
         phone: composePhone(phoneCode, phoneNumber),
-        past_tournament_refs: pastRefs.trim() || null,
       };
 
       if (avatarFile) {
@@ -372,21 +369,6 @@ export default function OrgSettingsClient({
             </div>
           </div>
 
-          <div className="form-group">
-            <div className="label-row">
-              <label className="input-label" htmlFor="org_past_refs">
-                {t("pastRefs")}
-              </label>
-            </div>
-            <textarea
-              id="org_past_refs"
-              className="input resize-y"
-              rows={3}
-              value={pastRefs}
-              onChange={(e) => setPastRefs(e.target.value)}
-            />
-          </div>
-
           {profileError && (
             <p className="font-lato text-error mb-3 text-sm" role="alert">
               {profileError}
@@ -570,6 +552,12 @@ export default function OrgSettingsClient({
             </dt>
             <dd className="text-text-primary">
               {organization.registration_number ?? "—"}
+            </dd>
+          </div>
+          <div className="border-border grid grid-cols-[140px_1fr] border-b py-2">
+            <dt className="text-text-muted text-xs">{t("pastRefs")}</dt>
+            <dd className="text-text-primary whitespace-pre-line">
+              {organization.past_tournament_refs ?? "—"}
             </dd>
           </div>
           <div className="grid grid-cols-[140px_1fr] py-2">

@@ -12,6 +12,11 @@ import {
   AGREEMENT_ACCEPTANCES_EMBED,
   latestAgreement,
 } from "@/services/organizations/agreement";
+import {
+  APPLICATIONS_EMBED,
+  latestApplication,
+} from "@/services/organizations/application";
+import type { OrgEntityType } from "@/lib/reference/org-entity";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("OrgSettings");
@@ -30,7 +35,7 @@ export interface OrgProfile {
   phone: string | null;
   past_tournament_refs: string | null;
   avatar_url: string | null;
-  entity_type: "company" | "society" | "individual" | null;
+  entity_type: OrgEntityType | null;
   registration_number: string | null;
   agreement_version: string | null;
 }
@@ -94,8 +99,8 @@ export default async function OrganizationSettingsPage({
   const { data: org } = await supabaseAdmin
     .from("organizations")
     .select(
-      `id, name, description, links, email, phone, past_tournament_refs,
-       avatar_path, entity_type, registration_number, ${AGREEMENT_ACCEPTANCES_EMBED}`,
+      `id, name, description, links, email, phone, avatar_path,
+       ${APPLICATIONS_EMBED}, ${AGREEMENT_ACCEPTANCES_EMBED}`,
     )
     .eq("id", orgId)
     .is("deleted_at", null)
@@ -103,31 +108,25 @@ export default async function OrganizationSettingsPage({
 
   if (!org) notFound();
 
-  const [{ data: bankRow }, { data: documents }, { data: registeredNameRow }] =
-    await Promise.all([
-      canManageBank
-        ? supabaseAdmin
-            .from("organization_bank_accounts")
-            .select(
-              "bank_name, bank_code, account_holder, account_number, status, rejection_reason, verified_at, bank_holder_name",
-            )
-            .eq("organization_id", orgId)
-            .eq("is_active", true)
-            .maybeSingle()
-        : Promise.resolve({ data: null }),
-      supabaseAdmin
-        .from("organization_documents")
-        .select("id, doc_type, original_filename, created_at")
-        .eq("organization_id", orgId)
-        .order("created_at", { ascending: true }),
-      canManageBank
-        ? supabaseAdmin
-            .from("organization_registered_names")
-            .select("registered_name")
-            .eq("organization_id", orgId)
-            .maybeSingle()
-        : Promise.resolve({ data: null }),
-    ]);
+  const { applications, agreements, ...profile } = org;
+  const application = latestApplication(applications);
+  const [{ data: bankRow }, { data: documents }] = await Promise.all([
+    canManageBank
+      ? supabaseAdmin
+          .from("organization_bank_accounts")
+          .select(
+            "bank_name, bank_code, account_holder, account_number, status, rejection_reason, verified_at, bank_holder_name",
+          )
+          .eq("organization_id", orgId)
+          .eq("is_active", true)
+          .maybeSingle()
+      : Promise.resolve({ data: null }),
+    supabaseAdmin
+      .from("organization_documents")
+      .select("id, doc_type, original_filename, created_at")
+      .eq("organization_id", orgId)
+      .order("created_at", { ascending: true }),
+  ]);
 
   // Masked before it crosses into the client bundle, the same rule the API
   // follows: the full account number never leaves the database.
@@ -150,15 +149,17 @@ export default async function OrganizationSettingsPage({
       <OrgSettingsClient
         organization={
           {
-            ...org,
-            agreement_version: latestAgreement(org.agreements)?.version ?? null,
-            avatar_url: avatarUrl(org.avatar_path),
+            ...profile,
+            past_tournament_refs: application?.past_tournament_refs ?? null,
+            entity_type: application?.entity_type ?? null,
+            registration_number: application?.registration_number ?? null,
+            agreement_version: latestAgreement(agreements)?.version ?? null,
+            avatar_url: avatarUrl(profile.avatar_path),
           } as OrgProfile
         }
         bankAccount={bankAccount}
         registeredName={
-          (registeredNameRow as { registered_name: string } | null)
-            ?.registered_name ?? null
+          canManageBank ? (application?.registered_name ?? null) : null
         }
         canManageBank={canManageBank === true}
         documents={(documents ?? []) as OrgDocumentSummary[]}

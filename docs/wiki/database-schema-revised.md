@@ -1901,7 +1901,7 @@ Every index in `002_indexes.sql`, in file order, and what happens to it:
 | `organizations` | `track_partnership_end` | `track_organization_partnership_end` | drop | `track_organization_partnership_end` is dropped |
 | `terms_acceptances` | `guard_append_only` | `guard_append_only` | new | Evidence of which wording a player accepted |
 | `organizer_agreement_acceptances` | `guard_append_only` | `guard_append_only` | new | The version in force for a past payout must stay answerable |
-| `organization_applications` | `audit_trail` | `audit_trigger_func` | new | Business verification; a rejected application is amended in place, so earlier versions survive only here |
+| `organization_applications` | `audit_trail` | `audit_trigger_func` | new | Business verification; the rows are append-only, and the log records each review as it happened |
 | `organization_pricing_plans` | `audit_trail` | `audit_trigger_func` | new | Sets an organization's commission tier |
 | `organization_pricing_plans` | `guard_append_only` | `guard_append_only` | new | The plan a past tournament was published under must stay answerable |
 | `organization_bank_accounts` | `set_updated_at` | `update_updated_at_column` | drop | `updated_at` removed |

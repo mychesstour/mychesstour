@@ -112,9 +112,7 @@ async function handlePatch(
     .from("organizations")
     .update(update)
     .eq("id", orgId)
-    .select(
-      "id, name, description, links, email, phone, past_tournament_refs, avatar_path",
-    )
+    .select("id, name, description, links, email, phone, avatar_path")
     .single();
 
   if (updateError) {

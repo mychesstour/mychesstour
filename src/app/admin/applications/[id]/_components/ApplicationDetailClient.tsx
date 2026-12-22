@@ -13,12 +13,9 @@ import type {
   OrgLinks,
   PlayerProfile,
 } from "../page";
+import { ORG_ENTITY_LABELS } from "@/lib/reference/org-entity";
 
-const ENTITY_LABELS: Record<string, string> = {
-  company: "Company (Sdn Bhd / Enterprise)",
-  society: "Society / Association",
-  individual: "Individual organizer",
-};
+const ENTITY_LABELS: Record<string, string> = ORG_ENTITY_LABELS;
 
 const DOC_LABELS: Record<string, string> = {
   ssm: "SSM registration",
@@ -62,8 +59,8 @@ const EVENT_LABELS: Record<ApplicationEvent["event"], string> = {
 
 /**
  * Every submission and decision on the application, oldest first (#582). A
- * resubmission clears the rejection on the application itself, so this is
- * where the reviewer sees what was asked for last time.
+ * resubmission is a new application row (#1095), so this is where the
+ * reviewer sees what was asked for last time.
  */
 function ApplicationHistory({ history }: { history: ApplicationEvent[] }) {
   return (
@@ -90,7 +87,7 @@ function ApplicationHistory({ history }: { history: ApplicationEvent[] }) {
                 minute: "2-digit",
               })}
               {entry.actor &&
-                ` · ${entry.actor.first_name} ${entry.actor.last_name}`}
+                ` · ${[entry.actor.first_name, entry.actor.last_name].filter(Boolean).join(" ")}`}
             </span>
             {entry.reason && (
               <p className="text-text-secondary mt-0.5">{entry.reason}</p>

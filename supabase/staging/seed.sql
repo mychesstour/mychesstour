@@ -467,15 +467,16 @@ BEGIN
     INSERT INTO public.organizer_agreement_acceptances (organization_id, version, accepted_by, accepted_at)
     VALUES (new_org_id, current_organizer_agreement_version(), new_user_id, v_org_created);
 
-    -- A society's registered name is the one on its ROS registration, which
-    -- payout holder names are matched against (#374).
-    INSERT INTO public.organization_registered_names (organization_id, registered_name, created_at, updated_at)
-    VALUES (new_org_id, upper(org_names[i]), v_org_created, v_org_created);
-
-    INSERT INTO public.organization_application_events (organization_id, event, actor_id, created_at)
-    VALUES
-      (new_org_id, 'submitted', new_user_id, v_org_created),
-      (new_org_id, 'approved',  v_admin_id,  v_org_reviewed);
+    -- The approved application. A society's registered name is the one on
+    -- its ROS registration, which payout holder names are matched against
+    -- (#374).
+    INSERT INTO public.organization_applications (
+      organization_id, registered_name, registration_number, entity_type,
+      status, submitted_by, submitted_at, reviewed_by, reviewed_at
+    ) VALUES (
+      new_org_id, upper(org_names[i]), 'PPM-' || lpad((1000 + i)::text, 6, '0') || '-14',
+      'society', 'approved', new_user_id, v_org_created, v_admin_id, v_org_reviewed
+    );
 
     INSERT INTO public.organization_memberships (organization_id, user_id, role_id, joined_at)
     VALUES (new_org_id, new_user_id, r_owner_id, v_org_reviewed);

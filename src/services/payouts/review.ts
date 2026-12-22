@@ -5,6 +5,7 @@ import { describeEarlyPayoutProblem } from "./recipient-problem";
 import { canResend } from "./resend";
 import { checkHolderName, type HolderNameCheck } from "./holder-name";
 import { hasDates } from "@/lib/tournaments/scheduled";
+import { latestApplication } from "@/services/organizations/application";
 import {
   AGREEMENT_ACCEPTANCES_EMBED,
   latestAgreement,
@@ -135,7 +136,8 @@ export async function loadPayoutReview(
        reviewer:users!reviewed_by(...players!user_id(first_name, last_name)),
        tournament:tournaments(id, name, status, start_date, end_date, registration_closed_at),
        recipient:organizations!recipient_organization_id(
-         id, name, approval_status, entity_type, registration_number,
+         id, name,
+         applications:organization_applications(id, status, entity_type, registration_number, registered_name),
          ${AGREEMENT_ACCEPTANCES_EMBED}
        ),
        bank:organization_bank_accounts!bank_account_id(${BANK_COLUMNS})`,
@@ -153,12 +155,13 @@ export async function loadPayoutReview(
   if (!tournament || !recipient || !hasDates(tournament)) {
     return { data: null, error: "payout is missing its tournament or recipient" };
   }
-  const { agreements, ...recipientRest } = recipient;
+  const { agreements, applications, ...recipientRest } = recipient;
   const agreement = latestAgreement(agreements);
+  const application = latestApplication(applications);
 
   const pending = p.approval === "pending";
 
-  const [capRes, problemRes, activeBankRes, documentsRes, registeredNameRes] = await Promise.all([
+  const [capRes, problemRes, activeBankRes, documentsRes] = await Promise.all([
     supabaseAdmin.rpc("early_payout_cap", {
       p_tournament_id: p.tournament_id,
       p_exclude_payout_id: p.id,
@@ -182,19 +185,13 @@ export async function loadPayoutReview(
       .select("id, doc_type, storage_path, original_filename")
       .eq("organization_id", p.recipient_organization_id)
       .order("created_at", { ascending: true }),
-    supabaseAdmin
-      .from("organization_registered_names")
-      .select("registered_name")
-      .eq("organization_id", p.recipient_organization_id)
-      .maybeSingle(),
   ]);
 
   const loadError =
     capRes.error ??
     problemRes.error ??
     activeBankRes.error ??
-    documentsRes.error ??
-    registeredNameRes.error;
+    documentsRes.error;
   if (loadError) return { data: null, error: loadError.message };
 
   const cap = capRes.data?.[0] ?? null;
@@ -219,8 +216,7 @@ export async function loadPayoutReview(
     }),
   );
 
-  const registeredName =
-    (registeredNameRes.data as { registered_name: string } | null)?.registered_name ?? null;
+  const registeredName = application?.registered_name ?? null;
   const requester = p.requester;
   const reviewer = p.reviewer;
   const problem = problemRes.data as string | null;
@@ -247,6 +243,9 @@ export async function loadPayoutReview(
       tournament,
       organization: {
         ...recipientRest,
+        approval_status: application?.status ?? "pending",
+        entity_type: application?.entity_type ?? null,
+        registration_number: application?.registration_number ?? null,
         agreement_version: agreement?.version ?? null,
         agreement_accepted_at: agreement?.accepted_at ?? null,
         agreement_current: agreement?.version === ORGANIZER_AGREEMENT_VERSION,

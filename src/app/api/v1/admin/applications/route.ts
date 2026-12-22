@@ -3,6 +3,10 @@ import { createClient } from "@/services/supabase/server";
 import { getAuthClaims } from "@/services/supabase/permission";
 import { NextRequest, NextResponse } from "next/server";
 import { internalErrorResponse } from "@/lib/http/internal-error";
+import {
+  APPLICATIONS_EMBED,
+  toApplicationSummary,
+} from "@/services/organizations/application";
 
 type ApprovalStatus = "pending" | "approved" | "rejected";
 
@@ -50,9 +54,7 @@ export async function GET(_request: NextRequest): Promise<NextResponse> {
 
   const { data, error } = await supabaseAdmin
     .from("organizations")
-    .select(
-      "id, name, description, email, phone, approval_status, rejection_reason, created_at, reviewed_at",
-    )
+    .select(`id, name, description, email, phone, created_at, ${APPLICATIONS_EMBED}`)
     .is("deleted_at", null)
     .order("created_at", { ascending: false });
 
@@ -63,7 +65,12 @@ export async function GET(_request: NextRequest): Promise<NextResponse> {
     );
   }
 
-  const applications = (data ?? []) as ApplicationRow[];
+  const applications: ApplicationRow[] = (data ?? []).map((row) => ({
+    ...toApplicationSummary(row),
+    description: row.description,
+    email: row.email,
+    phone: row.phone,
+  }));
 
   const counts = {
     pending: applications.filter((a) => a.approval_status === "pending").length,

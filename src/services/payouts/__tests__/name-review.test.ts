@@ -65,8 +65,9 @@ describe("loadBankNameReviews", () => {
       ],
       error: null,
     };
-    results.organization_registered_names = {
+    results.organization_applications = {
       data: [
+        { organization_id: "org-1", registered_name: "Old Name" },
         { organization_id: "org-1", registered_name: "Persatuan Catur KL" },
       ],
       error: null,

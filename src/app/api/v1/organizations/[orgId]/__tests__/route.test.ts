@@ -195,8 +195,9 @@ describe("PATCH /api/v1/organizations/[orgId]", () => {
     // Changing these after approval would silently invalidate the admin's KYB
     // decision, so the shape simply has no room for them.
     it.each([
-      ["entity_type", "individual"],
+      ["entity_type", "independent"],
       ["registration_number", "PPM-999"],
+      ["past_tournament_refs", "KL Open 2025"],
       ["approved_at", "2026-01-01T00:00:00Z"],
       ["slug", "kl-chess"],
       ["agreement_version", "1999-01-01"],

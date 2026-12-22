@@ -46,15 +46,22 @@ import {
 
 const ORG = "22222222-2222-2222-2222-222222222222";
 
-function givenOrg(overrides: Record<string, unknown> = {}) {
+function givenOrg(
+  overrides: Record<string, unknown> = {},
+  application: { status: string; review_note?: string | null } = {
+    status: "approved",
+  },
+) {
   tables.organizations = [
     {
       data: {
         id: ORG,
         name: "KL Chess Club",
         email: "club@example.com",
-        approval_status: "approved",
-        rejection_reason: null,
+        applications: [
+          { id: 1, status: "rejected", review_note: "An earlier rejection" },
+          { id: 2, review_note: null, ...application },
+        ],
         applicant: { email: "aisha@example.com", first_name: "Aisha" },
         ...overrides,
       },
@@ -92,7 +99,7 @@ describe("notifyApplicationReviewed", () => {
   });
 
   it("emails a rejection only to the applicant, by their name, with the reason", async () => {
-    givenOrg({ approval_status: "rejected", rejection_reason: "Missing SSM document" });
+    givenOrg({}, { status: "rejected", review_note: "Missing SSM document" });
     await notifyApplicationReviewed(ORG);
 
     expect(mockReview).toHaveBeenCalledOnce();
@@ -106,11 +113,10 @@ describe("notifyApplicationReviewed", () => {
   });
 
   it("doesn't fall back to the contact address when a rejected applicant has no email", async () => {
-    givenOrg({
-      approval_status: "rejected",
-      rejection_reason: "Missing SSM document",
-      applicant: { email: null, first_name: "Aisha" },
-    });
+    givenOrg(
+      { applicant: { email: null, first_name: "Aisha" } },
+      { status: "rejected", review_note: "Missing SSM document" },
+    );
     await notifyApplicationReviewed(ORG);
 
     expect(mockReview).not.toHaveBeenCalled();
@@ -129,7 +135,7 @@ describe("notifyApplicationReviewed", () => {
   });
 
   it("sends nothing for an application still pending", async () => {
-    givenOrg({ approval_status: "pending" });
+    givenOrg({}, { status: "pending" });
     await notifyApplicationReviewed(ORG);
     expect(mockReview).not.toHaveBeenCalled();
   });

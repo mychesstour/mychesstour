@@ -1066,6 +1066,15 @@
       "other": "Lain-lain"
     },
     "entity": {
+      "sports_body": {
+        "label": "Badan sukan",
+        "hint": "Berdaftar dengan Pejabat Pesuruhjaya Sukan.",
+        "registrationLabel": "Nombor Pendaftaran Pesuruhjaya Sukan",
+        "registeredNameLabel": "Nama Berdaftar",
+        "registeredNameHint": "Tepat seperti pada pendaftaran Pesuruhjaya Sukan anda. Pembayaran hanya dibuat ke akaun bank atas nama ini.",
+        "registeredNameRequired": "Sila masukkan nama berdaftar anda.",
+        "docLabel": "dokumen pendaftaran Pesuruhjaya Sukan"
+      },
       "company": {
         "label": "Syarikat (Sdn Bhd / Enterprise)",
         "hint": "Berdaftar dengan SSM.",
@@ -1084,8 +1093,17 @@
         "registeredNameRequired": "Sila masukkan nama pertubuhan berdaftar anda.",
         "docLabel": "dokumen pendaftaran ROS"
       },
-      "individual": {
-        "label": "Penganjur individu",
+      "institution": {
+        "label": "Sekolah, universiti atau institusi lain",
+        "hint": "Sekolah, universiti atau badan kerajaan, dengan atau tanpa nombor pendaftaran.",
+        "registrationLabel": "Nombor Pendaftaran (jika ada)",
+        "registeredNameLabel": "Nama Institusi",
+        "registeredNameHint": "Tepat seperti pada kepala surat atau dokumen rasmi anda. Pembayaran hanya dibuat ke akaun bank atas nama ini.",
+        "registeredNameRequired": "Sila masukkan nama institusi anda.",
+        "docLabel": "surat kebenaran berkepala surat institusi"
+      },
+      "independent": {
+        "label": "Penganjur bebas",
         "hint": "Menganjur atas nama sendiri, tanpa entiti berdaftar.",
         "registrationLabel": "Nombor Pendaftaran",
         "registeredNameLabel": "Nama Penuh",
@@ -1099,6 +1117,7 @@
       "ros": "Pendaftaran ROS",
       "authorization_letter": "Surat kebenaran",
       "identity_document": "Dokumen pengenalan diri",
+      "sports_registration": "Pendaftaran Pesuruhjaya Sukan",
       "identity_document_individual": "Dokumen pengenalan diri (MyKad/pasport)",
       "other": "Dokumen sokongan lain"
     },

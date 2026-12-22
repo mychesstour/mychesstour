@@ -3,8 +3,11 @@ import { validateEmail } from "@/services/auth/auth-validation";
 import { validateOrgLinks, type OrgLink } from "../_lib/org-fields";
 import { normalizePhone } from "@/lib/contact/phone";
 import { errorText } from "@/i18n/api-locale";
-
-type OrgEntityType = "company" | "society" | "individual";
+import {
+  isOrgEntityType,
+  needsRegistrationNumber,
+  type OrgEntityType,
+} from "@/lib/reference/org-entity";
 
 type OrgDocumentType =
   | "ssm"
@@ -13,11 +16,14 @@ type OrgDocumentType =
   | "identity_document"
   | "other";
 
-const ENTITY_TYPES: readonly OrgEntityType[] = [
-  "company",
-  "society",
-  "individual",
-];
+const REGISTERED_NAME_REQUIRED: Record<OrgEntityType, string> = {
+  sports_body:
+    "The registered name on your Sports Commissioner registration is required",
+  company: "The registered name on your SSM registration is required",
+  society: "The registered name on your ROS registration is required",
+  institution: "Your institution's name is required",
+  independent: "Your full name as on your identity document is required",
+};
 
 const DOCUMENT_TYPES: readonly OrgDocumentType[] = [
   "ssm",
@@ -128,24 +134,23 @@ function validateOrgFields(b: Record<string, unknown>): Validated<OrgFields> {
   const linksError = validateOrgLinks(b.links);
   if (linksError) return invalid(linksError);
 
-  if (
-    typeof b.entity_type !== "string" ||
-    !ENTITY_TYPES.includes(b.entity_type as OrgEntityType)
-  ) {
+  if (!isOrgEntityType(b.entity_type)) {
     return invalid(errorText("chooseEntityType"));
   }
-  const entityType = b.entity_type as OrgEntityType;
+  const entityType = b.entity_type;
 
   const registrationNumber =
     typeof b.registration_number === "string"
       ? b.registration_number.trim() || null
       : null;
 
-  if (entityType !== "individual" && !registrationNumber) {
+  if (needsRegistrationNumber(entityType) && !registrationNumber) {
     return invalid(
       entityType === "company"
         ? "An SSM registration number is required"
-        : "An ROS registration number is required",
+        : entityType === "society"
+          ? "An ROS registration number is required"
+          : "A Sports Commissioner registration number is required",
     );
   }
 
@@ -158,11 +163,7 @@ function validateOrgFields(b: Record<string, unknown>): Validated<OrgFields> {
       ? b.registered_name.trim().replace(/\s+/g, " ")
       : "";
   if (!registeredName) {
-    return invalid(
-      entityType === "individual"
-        ? "Your full name as on your identity document is required"
-        : `The registered name on your ${entityType === "company" ? "SSM" : "ROS"} registration is required`,
-    );
+    return invalid(REGISTERED_NAME_REQUIRED[entityType]);
   }
   if (registeredName.length > 255) {
     return invalid(errorText("registeredNameTooLong"));
@@ -184,10 +185,10 @@ function validateOrgFields(b: Record<string, unknown>): Validated<OrgFields> {
           ? b.past_tournament_refs.trim() || null
           : null,
       entity_type: entityType,
-      // An individual has no registry entry; normalised away so the column
-      // means exactly one thing (the RPC does the same).
+      // An independent organizer has no registry entry; normalised away so the
+      // column means exactly one thing (the RPC does the same).
       registration_number:
-        entityType === "individual" ? null : registrationNumber,
+        entityType === "independent" ? null : registrationNumber,
       registered_name: registeredName,
     },
   };
@@ -259,12 +260,15 @@ function missingEntityDocument(
   entityType: OrgEntityType,
   docTypes: string[],
 ): string | null {
-  if (entityType === "individual") {
+  if (entityType === "sports_body" || entityType === "institution") {
+    return null;
+  }
+  if (entityType === "independent") {
     return docTypes.some(
       (t) => t === "identity_document" || t === "authorization_letter",
     )
       ? null
-      : "An identity document or authorization letter is required for an individual organizer";
+      : "An identity document or authorization letter is required for an independent organizer";
   }
   if (entityType === "company") {
     return docTypes.includes("ssm")

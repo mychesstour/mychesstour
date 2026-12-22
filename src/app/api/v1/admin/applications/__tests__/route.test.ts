@@ -78,10 +78,10 @@ const PENDING_APP = {
   description: "Community club in Georgetown",
   email: "penang@chess.my",
   phone: "+60123456789",
-  approval_status: "pending",
-  rejection_reason: null,
   created_at: "2026-02-22T10:00:00Z",
-  reviewed_at: null,
+  applications: [
+    { id: 10, status: "pending", review_note: null, reviewed_at: null },
+  ],
 };
 
 const APPROVED_APP = {
@@ -90,10 +90,21 @@ const APPROVED_APP = {
   description: "Premier chess org in KL",
   email: "kl@chess.my",
   phone: "+60198765432",
-  approval_status: "approved",
-  rejection_reason: null,
   created_at: "2026-01-10T08:00:00Z",
-  reviewed_at: "2026-01-12T09:00:00Z",
+  applications: [
+    {
+      id: 20,
+      status: "rejected",
+      review_note: "Missing SSM document",
+      reviewed_at: "2026-01-11T09:00:00Z",
+    },
+    {
+      id: 21,
+      status: "approved",
+      review_note: null,
+      reviewed_at: "2026-01-12T09:00:00Z",
+    },
+  ],
 };
 
 const REJECTED_APP = {
@@ -102,10 +113,15 @@ const REJECTED_APP = {
   description: null,
   email: "fake@chess.my",
   phone: null,
-  approval_status: "rejected",
-  rejection_reason: "Insufficient information provided",
   created_at: "2026-01-05T07:00:00Z",
-  reviewed_at: "2026-01-06T08:00:00Z",
+  applications: [
+    {
+      id: 30,
+      status: "rejected",
+      review_note: "Insufficient information provided",
+      reviewed_at: "2026-01-06T08:00:00Z",
+    },
+  ],
 };
 
 function makeRequest(): NextRequest {

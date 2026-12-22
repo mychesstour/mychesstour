@@ -9,12 +9,9 @@ import BankHolderNameCheck from "@/components/BankHolderNameCheck";
 import { formatRinggit } from "@/services/payouts/format";
 import type { PayoutReview } from "@/services/payouts/review";
 import ResendPayoutButton from "../../_components/ResendPayoutButton";
+import { ORG_ENTITY_LABELS } from "@/lib/reference/org-entity";
 
-const ENTITY_LABELS: Record<string, string> = {
-  company: "Company (Sdn Bhd / Enterprise)",
-  society: "Society / Association",
-  individual: "Individual organizer",
-};
+const ENTITY_LABELS: Record<string, string> = ORG_ENTITY_LABELS;
 
 const DOC_LABELS: Record<string, string> = {
   ssm: "SSM registration",

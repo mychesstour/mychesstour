@@ -61,10 +61,10 @@ function makeApplicationRows() {
       description: "Community club",
       email: "penang@chess.my",
       phone: "+60123456789",
-      approval_status: "pending",
-      rejection_reason: null,
       created_at: "2026-02-22T10:00:00Z",
-      reviewed_at: null,
+      applications: [
+        { id: 1, status: "pending", review_note: null, reviewed_at: null },
+      ],
     },
     {
       id: "org-2",
@@ -72,10 +72,21 @@ function makeApplicationRows() {
       description: null,
       email: "kl@chess.my",
       phone: null,
-      approval_status: "approved",
-      rejection_reason: null,
       created_at: "2026-02-20T10:00:00Z",
-      reviewed_at: "2026-02-21T10:00:00Z",
+      applications: [
+        {
+          id: 2,
+          status: "rejected",
+          review_note: "Missing SSM",
+          reviewed_at: "2026-02-20T12:00:00Z",
+        },
+        {
+          id: 3,
+          status: "approved",
+          review_note: null,
+          reviewed_at: "2026-02-21T10:00:00Z",
+        },
+      ],
     },
     {
       id: "org-3",
@@ -83,10 +94,15 @@ function makeApplicationRows() {
       description: null,
       email: null,
       phone: null,
-      approval_status: "rejected",
-      rejection_reason: "Incomplete info",
       created_at: "2026-02-18T10:00:00Z",
-      reviewed_at: "2026-02-19T10:00:00Z",
+      applications: [
+        {
+          id: 4,
+          status: "rejected",
+          review_note: "Incomplete info",
+          reviewed_at: "2026-02-19T10:00:00Z",
+        },
+      ],
     },
   ];
 }
@@ -195,11 +211,29 @@ describe("AdminApplicationsPage", () => {
     mockOrder.mockResolvedValue({ data: makeApplicationRows(), error: null });
 
     const AdminApplicationsPage = await importPage();
-    await AdminApplicationsPage();
+    const result = await AdminApplicationsPage();
 
     // Verify counts by checking what was passed to ApplicationsClient.
     expect(mockFrom).toHaveBeenCalledWith("organizations");
     expect(mockOrder).toHaveBeenCalledWith("created_at", { ascending: false });
+    const data = (
+      result as unknown as {
+        props: { children: { props: { data: Record<string, unknown> } }[] };
+      }
+    ).props.children[1].props.data as {
+      counts: Record<string, number>;
+      applications: Record<string, unknown>[];
+    };
+    expect(data.counts).toEqual({ pending: 1, approved: 1, rejected: 1, total: 3 });
+    expect(data.applications[1]).toMatchObject({
+      approval_status: "approved",
+      rejection_reason: null,
+      reviewed_at: "2026-02-21T10:00:00Z",
+    });
+    expect(data.applications[2]).toMatchObject({
+      approval_status: "rejected",
+      rejection_reason: "Incomplete info",
+    });
   });
 
   it("queries organizations without deleted records ordered by created_at desc", async () => {

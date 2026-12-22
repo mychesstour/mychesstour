@@ -5,6 +5,10 @@ import { createClient } from "@/services/supabase/server";
 import { getAuthClaims } from "@/services/supabase/permission";
 import { supabaseAdmin } from "@/services/supabase/admin";
 import ApplicationsClient from "./_components/ApplicationsClient";
+import {
+  APPLICATIONS_EMBED,
+  toApplicationSummary,
+} from "@/services/organizations/application";
 
 export const metadata: Metadata = {
   title: "Organizer Applications",
@@ -56,9 +60,7 @@ export default async function AdminApplicationsPage() {
 
   const { data: rows, error } = await supabaseAdmin
     .from("organizations")
-    .select(
-      "id, name, description, email, phone, approval_status, rejection_reason, created_at, reviewed_at",
-    )
+    .select(`id, name, description, email, phone, created_at, ${APPLICATIONS_EMBED}`)
     .is("deleted_at", null)
     .order("created_at", { ascending: false });
 
@@ -66,7 +68,12 @@ export default async function AdminApplicationsPage() {
     redirect("/");
   }
 
-  const applications = (rows ?? []) as Application[];
+  const applications: Application[] = (rows ?? []).map((row) => ({
+    ...toApplicationSummary(row),
+    description: row.description,
+    email: row.email,
+    phone: row.phone,
+  }));
 
   const data: ApplicationsData = {
     counts: {
