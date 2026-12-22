@@ -79,14 +79,14 @@ isOneToOne: false
                   ]
                 },"chargebacks": {
                   Row: {
-                    "amount_cents": number,"checkout_attempt_id": string | null,"chip_payment_id": string,"chip_purchase_id": string,"id": string,"opened_at": string,"payment_method": string | null,"prize_funding_id": string | null,"resolved_at": string | null,"resolved_by": string | null,"reversal_chip_payment_id": string | null,"status": Database["public"]['Enums']["chargeback_status"],"tournament_id": string
+                    "amount_cents": number,"checkout_attempt_id": string,"chip_payment_id": string,"chip_purchase_id": string,"id": number,"opened_at": string,"payment_method": string | null,"resolved_at": string | null,"resolved_by": string | null,"reversal_chip_payment_id": string | null,"status": Database["public"]['Enums']["chargeback_status"],"tournament_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "amount_cents": number,"checkout_attempt_id"?: string | null,"chip_payment_id": string,"chip_purchase_id": string,"id"?: string,"opened_at"?: string,"payment_method"?: string | null,"prize_funding_id"?: string | null,"resolved_at"?: string | null,"resolved_by"?: string | null,"reversal_chip_payment_id"?: string | null,"status"?: Database["public"]['Enums']["chargeback_status"],"tournament_id": string
+                    "amount_cents": number,"checkout_attempt_id": string,"chip_payment_id": string,"chip_purchase_id": string,"id"?: never,"opened_at"?: string,"payment_method"?: string | null,"resolved_at"?: string | null,"resolved_by"?: string | null,"reversal_chip_payment_id"?: string | null,"status"?: Database["public"]['Enums']["chargeback_status"],"tournament_id": string
                   }
                   Update: {
-                    "amount_cents"?: number,"checkout_attempt_id"?: string | null,"chip_payment_id"?: string,"chip_purchase_id"?: string,"id"?: string,"opened_at"?: string,"payment_method"?: string | null,"prize_funding_id"?: string | null,"resolved_at"?: string | null,"resolved_by"?: string | null,"reversal_chip_payment_id"?: string | null,"status"?: Database["public"]['Enums']["chargeback_status"],"tournament_id"?: string
+                    "amount_cents"?: number,"checkout_attempt_id"?: string,"chip_payment_id"?: string,"chip_purchase_id"?: string,"id"?: never,"opened_at"?: string,"payment_method"?: string | null,"resolved_at"?: string | null,"resolved_by"?: string | null,"reversal_chip_payment_id"?: string | null,"status"?: Database["public"]['Enums']["chargeback_status"],"tournament_id"?: string
                   }
                   Relationships: [
                     {
@@ -94,12 +94,6 @@ isOneToOne: false
       columns: ["checkout_attempt_id"]
 isOneToOne: false
       referencedRelation: "checkout_attempts"
-      referencedColumns: ["id"]
-    },{
-      foreignKeyName: "chargebacks_prize_funding_id_fkey"
-      columns: ["prize_funding_id"]
-isOneToOne: false
-      referencedRelation: "prize_fundings"
       referencedColumns: ["id"]
     },{
       foreignKeyName: "chargebacks_resolved_by_fkey"
@@ -1631,7 +1625,7 @@ isOneToOne: false
             }[]
                            },
 "close_chargeback":
-{ Args: { "p_admin_id": string,"p_chargeback_id": string }; Returns: string
+{ Args: { "p_admin_id": string,"p_chargeback_id": number }; Returns: string
                            },
 "commission_rate_at":
 { Args: { "p_at": string,"p_plan": Database["public"]['Enums']["pricing_plan"] }; Returns: {

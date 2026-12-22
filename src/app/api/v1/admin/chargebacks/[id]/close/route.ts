@@ -4,19 +4,22 @@ import { internalErrorResponse } from "@/lib/http/internal-error";
 import {
   authorizePlatformAdmin,
   errorResponse,
-  UUID_RE,
 } from "@/app/api/v1/admin/_lib/authorize";
 import { withAuditContext } from "@/services/supabase/audit-context";
 
 export const runtime = "nodejs";
+
+const ID_RE = /^[1-9]\d{0,9}$/;
+const MAX_ID = 2_147_483_647;
 
 async function handlePost(
   _request: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ): Promise<NextResponse> {
   const { id } = await params;
-  if (!UUID_RE.test(id))
+  if (!ID_RE.test(id) || Number(id) > MAX_ID)
     return errorResponse("VALIDATION_ERROR", "Invalid chargeback ID", 400);
+  const chargebackId = Number(id);
 
   const auth = await authorizePlatformAdmin(
     "Admin chargeback close",
@@ -25,7 +28,7 @@ async function handlePost(
   if (!auth.ok) return auth.response;
 
   const { data, error } = await supabaseAdmin.rpc("close_chargeback", {
-    p_chargeback_id: id,
+    p_chargeback_id: chargebackId,
     p_admin_id: auth.userId,
   });
   if (error) {
@@ -47,7 +50,7 @@ async function handlePost(
     `Admin chargeback close: admin ${auth.userId} closed chargeback ${id} as lost`,
   );
   return NextResponse.json(
-    { data: { chargeback_id: id, status: "lost" } },
+    { data: { chargeback_id: chargebackId, status: "lost" } },
     { status: 200 },
   );
 }

@@ -495,7 +495,20 @@ describe("chargebacks", () => {
     ]);
   });
 
-  it("hides them from a manager without refund.read", async () => {
+  it("hides them from a manager without chargeback.read", async () => {
+    asOrgOwner();
+    mockHasOrg.mockImplementation((_org: string, key: string) =>
+      Promise.resolve(key !== "chargeback.read"),
+    );
+
+    const result = await getTournamentManageData(ORG_ID, TOUR_ID);
+
+    expect(result.ok && result.data.chargebacks).toBeNull();
+    expect(result.ok && result.data.refunds).not.toBeNull();
+    expect(mockRpc).not.toHaveBeenCalledWith("list_chargebacks", expect.anything());
+  });
+
+  it("shows them to a manager with chargeback.read but not refund.read", async () => {
     asOrgOwner();
     mockHasOrg.mockImplementation((_org: string, key: string) =>
       Promise.resolve(key !== "refund.read"),
@@ -503,8 +516,17 @@ describe("chargebacks", () => {
 
     const result = await getTournamentManageData(ORG_ID, TOUR_ID);
 
-    expect(result.ok && result.data.chargebacks).toBeNull();
-    expect(mockRpc).not.toHaveBeenCalledWith("list_chargebacks", expect.anything());
+    expect(mockHasOrg).toHaveBeenCalledWith(ORG_ID, "chargeback.read");
+    expect(result.ok && result.data.refunds).toBeNull();
+    expect(mockRpc).toHaveBeenCalledWith("list_chargebacks", {
+      p_tournament_id: TOUR_ID,
+    });
+  });
+
+  it("asks the admin's platform.chargeback.read", async () => {
+    await getAdminTournamentManageData(TOUR_ID);
+
+    expect(mockHasGlobal).toHaveBeenCalledWith("platform.chargeback.read");
   });
 
   it("fails the load when they can't be read", async () => {
