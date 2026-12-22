@@ -131,7 +131,7 @@ function RequestCard({ req }: { req: RescheduleRequest }) {
         </div>
         <div className="flex items-center gap-3">
           <span className="font-lato text-text-muted text-xs">
-            {formatSubmitted(req.created_at)}
+            {formatSubmitted(req.requested_at)}
           </span>
           <span
             className={`font-cinzel rounded-md px-2.5 py-1 text-xs font-bold tracking-widest whitespace-nowrap uppercase ${config.className}`}
@@ -160,13 +160,13 @@ function RequestCard({ req }: { req: RescheduleRequest }) {
 
       {req.status === "approved" && <ChoiceSummary req={req} />}
 
-      {req.status === "rejected" && req.rejection_reason && (
+      {req.status === "rejected" && req.review_note && (
         <div className="bg-bg-raised border-border rounded-lg border p-3">
           <p className="font-lato text-text-muted text-xs font-semibold tracking-wide uppercase">
             Rejected — reason
           </p>
           <p className="font-lato text-text-primary mt-1 text-sm">
-            {req.rejection_reason}
+            {req.review_note}
           </p>
         </div>
       )}

@@ -2109,6 +2109,7 @@
     "rescheduleNotPaid": "Belum ada pemain yang membayar, jadi tukar tarikh dengan menyunting kejohanan",
     "rescheduleCancellationPending": "Kejohanan ini mempunyai permintaan pembatalan yang sedang disemak",
     "reschedulePending": "Permintaan penjadualan semula untuk kejohanan ini sudah menunggu semakan",
+    "rescheduleAlreadyUsed": "Kejohanan ini sudah dijadualkan semula sekali, jadi ia tidak boleh dipindahkan lagi",
     "rescheduleChoiceInvalid": "Pilih kekal atau bayaran balik",
     "rescheduleChoiceNotFound": "Tiada perubahan tarikh untuk dijawab bagi pendaftaran ini",
     "rescheduleChoiceClosed": "Tempoh untuk memilih telah tamat, jadi tempat itu dikekalkan",

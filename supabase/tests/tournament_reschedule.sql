@@ -29,7 +29,7 @@ DECLARE
   v_pay    uuid;
   v_res    jsonb;
   v_gross  integer;
-  v_request uuid;
+  v_request integer;
   v_t_row  tournaments;
   v_old_deadline timestamptz;
   v_early  timestamptz := date_trunc('second', now()) + interval '5 days';
@@ -193,7 +193,7 @@ BEGIN
   END;
   PERFORM review_tournament_reschedule(v_request, v_admin, 'reject', 'Pick a closer date');
   IF (SELECT status FROM tournament_reschedule_requests WHERE id = v_request) <> 'rejected'
-     OR (SELECT rejection_reason FROM tournament_reschedule_requests WHERE id = v_request) <> 'Pick a closer date'
+     OR (SELECT review_note FROM tournament_reschedule_requests WHERE id = v_request) <> 'Pick a closer date'
      OR (SELECT start_date FROM tournaments WHERE id = v_t) <> current_date + 30 THEN
     RAISE EXCEPTION 'R4 FAIL: reject did not record the reason, or moved the tournament';
   END IF;

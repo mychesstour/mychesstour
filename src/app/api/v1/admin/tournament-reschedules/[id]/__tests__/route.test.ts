@@ -60,7 +60,7 @@ vi.mock("@/services/reschedules/notify", () => ({
 import { PATCH } from "../route";
 
 const ADMIN_USER_ID = "aaaaaaaa-0000-0000-0000-000000000001";
-const REQUEST_ID = "dddddddd-0000-0000-0000-000000000001";
+const REQUEST_ID = "17";
 const ORG_ID = "bbbbbbbb-0000-0000-0000-000000000001";
 
 const REQUEST_ROW = {
