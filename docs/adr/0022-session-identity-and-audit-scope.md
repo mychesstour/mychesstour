@@ -7,6 +7,9 @@
   `auth_user_id` is gone; a record without a login is a `player_profiles` row,
   not a `users` row. `lookupAppUserId` still confirms the account row exists.
   The audit scope below stands.
+- Update (2026-12-22): since #1076 `app_user_id()` is gone; policies compare
+  `(SELECT auth.uid())`, which is the account id now that `users.id` is the
+  Auth id.
 
 ## Context
 

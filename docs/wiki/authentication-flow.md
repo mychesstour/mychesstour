@@ -217,7 +217,7 @@ in Postgres RLS + RPCs, surfaced through helpers in `permission.ts`:
 - `requireOrgPermission(...)` / `requireGlobalPermission(...)` — throw if missing
 
 They check the **signed-in user** (the RPCs take no user id and check
-`app_user_id()`, #952), so they run on the server client, never `supabaseAdmin`:
+`(SELECT auth.uid())`, #952), so they run on the server client, never `supabaseAdmin`:
 
 ```ts
 const claims = await getAuthClaims();

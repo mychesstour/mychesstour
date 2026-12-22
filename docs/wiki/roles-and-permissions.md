@@ -204,10 +204,10 @@ and there is deliberately **no general staff SELECT** on that table.
 
 ```
 has_global_permission(permission_key)
-  → has_global_permission_for_user(app_user_id(), permission_key)
+  → has_global_permission_for_user((SELECT auth.uid()), permission_key)
   → EXISTS user_global_roles → role_permissions → permissions WHERE key = permission_key
 has_org_permission(org_id, permission_key)
-  → has_org_permission_for_user(app_user_id(), org_id, permission_key)
+  → has_org_permission_for_user((SELECT auth.uid()), org_id, permission_key)
   → EXISTS organization_memberships (in that org) → role_permissions → permissions WHERE key = permission_key
 ```
 
@@ -218,7 +218,7 @@ breaks RLS recursion.
 **The client-callable helpers check the caller only (#952).**
 `has_global_permission`, `has_org_permission` and `is_org_member` have to be
 executable by `anon` and `authenticated`, because RLS policies call them, so they
-take no user id: they always check `app_user_id()`. A server function that checks
+take no user id: they always check `(SELECT auth.uid())`. A server function that checks
 a user it was given (`p_user_id`, `p_admin_id`, `p_invited_by`) calls
 `has_global_permission_for_user` / `has_org_permission_for_user` instead, which
 only `service_role` can execute. `supabase/tests/function_privileges.sql` P6
@@ -298,13 +298,12 @@ There are two kinds of id, and every helper says which it takes:
 
 The helpers:
 
-- **`app_user_id()`** (`003_functions_triggers.sql`) is the caller's account
-  id: `auth.uid()`, when a `users` row exists for it. It is `STABLE`, so
-  Postgres evaluates it once per statement rather than once per row, and
-  returns NULL for an unauthenticated session or one with no account row,
-  which makes every comparison fail closed. **`auth.uid()` appears nowhere
-  else in the schema**, not in a policy and not in a storage policy. The
-  app-side twin is `lookupAppUserId` (`src/services/supabase/identity.ts`).
+- **`(SELECT auth.uid())`** is the caller's account id, since `users.id` is the
+  Auth id. Policies and helpers wrap it in a sub-select so Postgres evaluates
+  it once per statement rather than once per row. It is NULL for an
+  unauthenticated session, which makes every comparison fail closed, and an
+  Auth id with no `users` row matches nothing. `app_user_id()` is gone (#1076).
+  The app-side twin is `lookupAppUserId` (`src/services/supabase/identity.ts`).
 - **`app_player_id()`** is the caller's own player id. The app-side twins are
   `lookupAppPlayerId` and the request-cached `getAppPlayerId()`
   (`src/services/supabase/permission.ts`).
@@ -346,7 +345,7 @@ policies in the `*_storage.sql` migrations.
 `users` was the first table locked down. It used to have a blanket
 `USING (app_user_id() = id)` UPDATE policy with no column restriction. Postgres
 reuses an UPDATE policy's `USING` as its `WITH CHECK` when none is given, and
-`app_user_id()` is `STABLE` (resolved against the pre-update snapshot), so that
+the old `app_user_id()` was `STABLE` (resolved against the pre-update snapshot), so that
 check only ever pinned `id`. Every other column was writable through PostgREST
 by anyone holding that user's JWT, including the verification flag
 (self-verify, skipping the emailed code).

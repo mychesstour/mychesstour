@@ -129,7 +129,6 @@ DECLARE
   -- security decision: the function must check the caller itself or expose
   -- nothing sensitive.
   v_client_callable text[] := ARRAY[
-    'app_user_id',
     'app_player_id',
     'can_act_for',
     'has_global_permission',
@@ -251,7 +250,7 @@ BEGIN
            OR has_function_privilege('authenticated', p.oid, 'EXECUTE'))
       AND p.proargnames && ARRAY['p_user_id', 'p_admin_id', 'p_actor_id']::text[];
   IF v_leaks IS NOT NULL THEN
-    RAISE EXCEPTION 'P6 FAIL: client-callable functions that take a user id: %. Check app_user_id() instead.', v_leaks;
+    RAISE EXCEPTION 'P6 FAIL: client-callable functions that take a user id: %. Check auth.uid() instead.', v_leaks;
   END IF;
   IF has_function_privilege('authenticated', 'has_global_permission_for_user(uuid, varchar)', 'EXECUTE')
      OR has_function_privilege('anon', 'has_org_permission_for_user(uuid, uuid, text)', 'EXECUTE') THEN

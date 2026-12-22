@@ -1303,9 +1303,6 @@ isOneToOne: false
 "app_player_id":
 { Args: Record<PropertyKey, never>; Returns: string
                            },
-"app_user_id":
-{ Args: Record<PropertyKey, never>; Returns: string
-                           },
 "assert_email_shaped":
 { Args: { "p_email": string }; Returns: undefined
                            },
@@ -1605,9 +1602,6 @@ isOneToOne: false
 { Args: { "p_limit": number,"p_min_age": string }; Returns: {
               "queued_at": string,"return_id": string,"tournament_id": string
             }[]
-                           },
-"malaysia_today":
-{ Args: Record<PropertyKey, never>; Returns: string
                            },
 "minor_guardianship_aged_out":
 { Args: { "p_basis": Database["public"]['Enums']["guardianship_basis"],"p_date_of_birth": string }; Returns: boolean
