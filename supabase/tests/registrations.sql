@@ -15,7 +15,7 @@
 --       their tournament's, an outsider sees none, and clients write nothing;
 --       the view follows the caller's RLS
 -- revoke_dependent is covered by dependents.sql; tournaments_awaiting_winners
--- by winner_reminders.sql.
+-- by winner_entry_reminders.sql.
 --
 -- HOW TO RUN: paste into the Supabase SQL editor (service role) AFTER applying
 -- the current migrations. The whole thing runs inside a transaction that
