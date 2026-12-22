@@ -5,8 +5,6 @@ import {
   chipSendOutcome,
   createChipSendInstruction,
   getChipSendAccounts,
-  getChipSendLimit,
-  increaseChipSendLimit,
   toChipSendDescription,
 } from "@/services/chip/send";
 import { CHIP_SEND_FEE_CENTS, MIN_PAYOUT_CENTS } from "./constants";
@@ -20,6 +18,7 @@ import {
 import { formatRinggit } from "./format";
 import { notifyAdminsOfPayout } from "./notify";
 import { settlePayout } from "./settle";
+import { requestSendBudget } from "./send-budget";
 import { afterResponse } from "@/lib/http/after-response";
 
 export type ExecutePayoutResult =
@@ -101,43 +100,31 @@ async function awaitBudget(
   payout: PayoutRow,
   amountCents: number,
 ): Promise<ExecutePayoutResult> {
-  if (payout.chip_send_limit_id !== null) {
-    try {
-      const limit = await getChipSendLimit(payout.chip_send_limit_id);
-      if (limit.status === "pending") {
-        console.warn(
-          `Payout ${payout.id}: send limit ${limit.id} is still waiting for approval; left pending`,
-        );
-        return "awaiting_budget";
-      }
-      console.info(
-        `Payout ${payout.id}: send limit ${limit.id} is ${limit.status}${limit.expiry_reason ? ` (${limit.expiry_reason})` : ""}; requesting a new one`,
-      );
-    } catch (err) {
-      console.error(
-        `Payout ${payout.id}: could not read send limit ${payout.chip_send_limit_id}`,
-        describeError(err),
-      );
-      return "awaiting_budget";
-    }
-  }
-
   const requestCents = amountCents + CHIP_SEND_FEE_CENTS;
-  try {
-    const limit = await increaseChipSendLimit(requestCents);
+  const budget = await requestSendBudget(requestCents, `Payout ${payout.id}`);
+  if (budget.state === "unknown") return "awaiting_budget";
+
+  const limitId =
+    budget.state === "waiting"
+      ? budget.request.chip_send_limit_id
+      : budget.chipSendLimitId;
+  if (payout.chip_send_limit_id !== limitId) {
     const { error } = await supabaseAdmin
       .from("payouts")
-      .update({ chip_send_limit_id: limit.id })
+      .update({ chip_send_limit_id: limitId })
       .eq("id", payout.id)
       .is("processed_at", null);
     if (error) {
       console.error(
-        `Payout ${payout.id}: failed to persist send limit ${limit.id}`,
+        `Payout ${payout.id}: failed to point at send limit ${limitId}`,
         describeDbError(error),
       );
     }
+  }
+
+  if (budget.state === "requested") {
     console.warn(
-      `Payout ${payout.id}: requested send limit ${limit.id} for ${requestCents} cents (${amountCents} payout + ${CHIP_SEND_FEE_CENTS} fee); left pending until it is approved`,
+      `Payout ${payout.id}: requested send limit ${limitId} for ${requestCents} cents (${amountCents} payout + ${CHIP_SEND_FEE_CENTS} fee); left pending until it is approved`,
     );
     afterResponse(() =>
       notifyAdminsOfPayout(
@@ -145,11 +132,6 @@ async function awaitBudget(
         "awaiting_budget",
         `A CHIP Send budget increase of ${formatRinggit(requestCents)} (payout plus the ${formatRinggit(CHIP_SEND_FEE_CENTS)} transfer fee) is waiting for an approver.`,
       ),
-    );
-  } catch (err) {
-    console.error(
-      `Payout ${payout.id}: could not request send budget`,
-      describeError(err),
     );
   }
 

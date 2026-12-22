@@ -1064,6 +1064,20 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
+                },"send_budget_requests": {
+                  Row: {
+                    "amount_cents": number,"approved_at": string | null,"chip_send_limit_id": number,"created_at": string,"expired_at": string | null,"expiry_reason": string | null,"id": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "amount_cents": number,"approved_at"?: string | null,"chip_send_limit_id": number,"created_at"?: string,"expired_at"?: string | null,"expiry_reason"?: string | null,"id"?: never
+                  }
+                  Update: {
+                    "amount_cents"?: number,"approved_at"?: string | null,"chip_send_limit_id"?: number,"created_at"?: string,"expired_at"?: string | null,"expiry_reason"?: string | null,"id"?: never
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"sensitive_data_consents": {
                   Row: {
                     "category": Database["public"]['Enums']["sensitive_data_category"],"created_at": string,"granted_by": string | null,"id": number,"on_behalf_basis": Database["public"]['Enums']["guardianship_basis"] | null,"player_id": string,"version": string,"withdrawn_at": string | null,"withdrawn_by": string | null,"withdrawn_on_behalf_basis": Database["public"]['Enums']["guardianship_basis"] | null
