@@ -68,8 +68,8 @@ BEGIN
     RETURNING id INTO v_org;
   PERFORM test.grant(v_owner, 'owner', v_org);
 
-  INSERT INTO tournaments (organization_id, name, entry_fees)
-    VALUES (v_org, 'FR DRAFT', '{"standard": {"amount_cents": 0}}')
+  INSERT INTO tournaments (organization_id, name)
+    VALUES (v_org, 'FR DRAFT')
     RETURNING id INTO v_t;
 
   -- ===== F1 ===============================================================

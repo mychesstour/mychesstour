@@ -304,11 +304,6 @@
       "count": 28
     }
   },
-  "src/app/[locale]/my/organizations/[orgId]/tournaments/create/_components/__tests__/entryFees.test.ts": {
-    "local/no-comments": {
-      "count": 14
-    }
-  },
   "src/app/[locale]/my/organizations/[orgId]/tournaments/create/_components/__tests__/restrictions.test.ts": {
     "local/no-comments": {
       "count": 2
@@ -316,7 +311,7 @@
   },
   "src/app/[locale]/my/organizations/[orgId]/tournaments/create/_components/entryFees.ts": {
     "local/no-comments": {
-      "count": 26
+      "count": 10
     }
   },
   "src/app/[locale]/my/organizations/[orgId]/tournaments/create/_components/restrictions.ts": {
@@ -336,7 +331,7 @@
   },
   "src/app/[locale]/my/organizations/[orgId]/tournaments/create/_components/steps/FeesStep.tsx": {
     "local/no-comments": {
-      "count": 10
+      "count": 9
     }
   },
   "src/app/[locale]/my/organizations/[orgId]/tournaments/create/_components/steps/FormatStep.tsx": {
@@ -361,7 +356,7 @@
   },
   "src/app/[locale]/my/organizations/[orgId]/tournaments/create/types.ts": {
     "local/no-comments": {
-      "count": 40
+      "count": 32
     }
   },
   "src/app/[locale]/my/organizations/__tests__/navigationLinks.test.tsx": {

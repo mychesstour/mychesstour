@@ -40,13 +40,11 @@ BEGIN
   INSERT INTO tournaments (
     organization_id, name, venue_name, venue_state, venue_city,
     start_date, end_date, registration_deadline,
-    time_control_category, rounds, format, base_minutes, increment_seconds, entry_fees,
-    prizes, max_participants, status, slug, published_at, registration_closed_at
+    time_control_category, rounds, format, base_minutes, increment_seconds, prizes, max_participants, status, slug, published_at, registration_closed_at
   ) VALUES (
     p_org, 'MONEY OUT', 'Venue', 'Selangor', 'Address',
     v_start, v_start + 1, (v_start::timestamp AT TIME ZONE 'Asia/Kuala_Lumpur') - interval '2 days',
-    'classical', 5, 'swiss', 90, 0, '{"standard": {"amount_cents": 10000}}',
-    '{"categories": [{"name": "Open", "funding": {"source": "sponsor", "funder_name": "Acme"}, "entries": [{"place": "1st", "amount_cents": 5000}]}], "special": [], "distribution": "organizer"}',
+    'classical', 5, 'swiss', 90, 0, '{"categories": [{"name": "Open", "funding": {"source": "sponsor", "funder_name": "Acme"}, "entries": [{"place": "1st", "amount_cents": 5000}]}], "special": [], "distribution": "organizer"}',
     100, 'published', 't-' || gen_random_uuid(),
     (v_start::timestamp AT TIME ZONE 'Asia/Kuala_Lumpur') - interval '30 days',
     (v_start::timestamp AT TIME ZONE 'Asia/Kuala_Lumpur') - interval '2 days'

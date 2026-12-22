@@ -15,7 +15,14 @@ import { internalErrorResponse } from "@/lib/http/internal-error";
 import { withAuditContext } from "@/services/supabase/audit-context";
 import type { Json } from "@/services/supabase/database";
 import { errorText, withRequestLocale } from "@/i18n/api-locale";
-import { restrictionColumnsFromInput } from "@/lib/tournaments/restrictions";
+import {
+  ageCutoffDate,
+  restrictionColumnsFromInput,
+} from "@/lib/tournaments/restrictions";
+import {
+  parseEntryFees,
+  replaceEntryFees,
+} from "@/app/api/v1/organizations/_lib/entry-fees";
 import {
   formatColumnsFromInput,
   timeControlColumnsFromInput,
@@ -36,11 +43,6 @@ interface TimeControlInput {
   increment_seconds?: number;
   delay_seconds?: number;
 }
-
-type EntryFeesInput = {
-  standard?: { amount_cents?: number };
-  additional?: Json[];
-};
 
 type Restriction = {
   type: string;
@@ -70,7 +72,7 @@ interface CreateTournamentBody {
   max_participants?: unknown;
   is_fide_rated?: unknown;
   is_national_rated?: unknown;
-  entry_fees?: EntryFeesInput;
+  entry_fees?: unknown;
   prizes?: PrizesInput;
   restrictions?: Restriction[];
 }
@@ -256,16 +258,8 @@ async function handlePost(
     );
   }
 
-  const entry_fees: EntryFeesInput = body.entry_fees ?? {
-    standard: { amount_cents: 0 },
-    additional: [],
-  };
-  if (!entry_fees.standard) {
-    entry_fees.standard = { amount_cents: 0 };
-  }
-  if (!entry_fees.additional) {
-    entry_fees.additional = [];
-  }
+  const entryFees = parseEntryFees(body.entry_fees ?? []);
+  if (!entryFees.ok) return entryFees.response;
 
   const prizes =
     body.prizes &&
@@ -290,6 +284,12 @@ async function handlePost(
       { status: 400 },
     );
   }
+  if (
+    restricted.columns.age_cutoff_date === null &&
+    entryFees.fees.some((f) => f.tier === "age_based")
+  ) {
+    restricted.columns.age_cutoff_date = ageCutoffDate(start_date);
+  }
 
   const { data: tournament, error: insertError } = await supabaseAdmin
     .from("tournaments")
@@ -309,7 +309,6 @@ async function handlePost(
       ...time_control,
       is_fide_rated,
       is_national_rated,
-      entry_fees,
       prizes,
       ...restricted.columns,
       max_participants,
@@ -323,6 +322,19 @@ async function handlePost(
       "POST /api/v1/organizations/[orgId]/tournaments: insertError",
       insertError,
     );
+  }
+
+  if (entryFees.fees.length > 0) {
+    const feesError = await replaceEntryFees(
+      tournament.id,
+      claims.id,
+      entryFees.fees,
+      "POST /api/v1/organizations/[orgId]/tournaments: entryFeesError",
+    );
+    if (feesError) {
+      await supabaseAdmin.from("tournaments").delete().eq("id", tournament.id);
+      return feesError;
+    }
   }
 
   return NextResponse.json({ data: tournament }, { status: 201 });

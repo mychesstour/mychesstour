@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { feeRow } from "@/test/entry-fees";
 import { NextRequest } from "next/server";
 
 // ---------------------------------------------------------------------------
@@ -147,7 +148,7 @@ const TOURNAMENT_DATA = {
   is_fide_rated: true,
   is_national_rated: false,
   max_participants: 64,
-  entry_fees: { standard: { amount_cents: 5000 } },
+  entry_fees: [feeRow()],
   prizes: null,
   max_rating: null,
   min_age: null,

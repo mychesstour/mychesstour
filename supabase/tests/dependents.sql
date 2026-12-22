@@ -70,24 +70,24 @@ BEGIN
   INSERT INTO tournaments (
     organization_id, name, venue_name, venue_state, venue_city,
     start_date, end_date, registration_deadline,
-    time_control_category, rounds, format, base_minutes, increment_seconds, entry_fees, max_participants, status, slug, published_at, registration_closed_at
+    time_control_category, rounds, format, base_minutes, increment_seconds, max_participants, status, slug, published_at, registration_closed_at
   ) VALUES
     (v_org, 'DEPENDENTS UPCOMING', 'Venue', 'Selangor', 'Address',
      current_date + 30, current_date + 31, now() + interval '20 days',
      'classical', 9, 'swiss',
      90, 30,
-     '{"standard": {"amount_cents": 10000}}', 100, 'published', 't-' || gen_random_uuid(), LEAST(now(), (now() + interval '20 days') - interval '1 day'), (now() + interval '20 days'))
+     100, 'published', 't-' || gen_random_uuid(), LEAST(now(), (now() + interval '20 days') - interval '1 day'), (now() + interval '20 days'))
   RETURNING id INTO v_t_upcoming;
   INSERT INTO tournaments (
     organization_id, name, venue_name, venue_state, venue_city,
     start_date, end_date, registration_deadline,
-    time_control_category, rounds, format, base_minutes, increment_seconds, entry_fees, max_participants, status, slug, published_at, registration_closed_at
+    time_control_category, rounds, format, base_minutes, increment_seconds, max_participants, status, slug, published_at, registration_closed_at
   ) VALUES
     (v_org, 'DEPENDENTS SECOND', 'Venue', 'Selangor', 'Address',
      current_date + 40, current_date + 41, now() + interval '30 days',
      'classical', 9, 'swiss',
      90, 30,
-     '{"standard": {"amount_cents": 10000}}', 100, 'published', 't-' || gen_random_uuid(), LEAST(now(), (now() + interval '30 days') - interval '1 day'), (now() + interval '30 days'))
+     100, 'published', 't-' || gen_random_uuid(), LEAST(now(), (now() + interval '30 days') - interval '1 day'), (now() + interval '30 days'))
   RETURNING id INTO v_t_second;
 
   -- ===== D1 ===============================================================

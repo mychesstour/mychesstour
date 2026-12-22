@@ -137,13 +137,13 @@ BEGIN
   INSERT INTO tournaments (
     organization_id, name, venue_name, venue_state, venue_city,
     start_date, end_date, registration_deadline,
-    time_control_category, rounds, format, base_minutes, increment_seconds, entry_fees, max_participants, status, slug, published_at, registration_closed_at
+    time_control_category, rounds, format, base_minutes, increment_seconds, max_participants, status, slug, published_at, registration_closed_at
   ) VALUES (
     v_paying, 'ODR PAYING T', 'Venue', 'Selangor', 'Address',
     current_date - 400, current_date - 399, (current_date - 401)::timestamptz,
     'classical', 9, 'swiss',
     90, 30,
-    '{"standard": {"amount_cents": 4000}}', 10, 'published', 't-' || gen_random_uuid(), LEAST(now(), ((current_date - 401)::timestamptz) - interval '1 day'), ((current_date - 401)::timestamptz)
+    10, 'published', 't-' || gen_random_uuid(), LEAST(now(), ((current_date - 401)::timestamptz) - interval '1 day'), ((current_date - 401)::timestamptz)
   ) RETURNING id INTO v_t;
   INSERT INTO payouts (tournament_id, organization_id, recipient_organization_id, kind, amount_cents, approval)
     VALUES (v_t, v_paying, v_paying, 'automatic', 10000, 'approved');

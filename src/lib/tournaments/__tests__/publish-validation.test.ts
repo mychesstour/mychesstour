@@ -20,7 +20,7 @@ const COMPLETE: PublishableTournament = {
   format: "swiss",
   base_minutes: 15,
   max_participants: 64,
-  entry_fees: { standard: { amount_cents: 5000 } },
+  entry_fees: [{ tier: "standard" }],
   prizes: null,
 };
 

@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { feeRow } from "@/test/entry-fees";
 import { GET } from "../route";
 import { INTERNAL_ERROR_MESSAGE } from "@/lib/http/internal-error";
 
@@ -50,7 +51,7 @@ function makeTournament(overrides: Record<string, unknown> = {}) {
     delay_seconds: 0,
     is_fide_rated: true,
     is_national_rated: false,
-    entry_fees: { standard: { amount_cents: 5000 }, additional: [] },
+    entry_fees: [feeRow()],
     max_rating: null,
     min_age: null,
     max_age: null,

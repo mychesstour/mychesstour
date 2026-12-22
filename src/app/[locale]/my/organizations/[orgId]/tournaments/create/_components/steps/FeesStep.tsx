@@ -2,37 +2,22 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
-import type messages from "@/i18n/messages/en.json";
 import type { FeesData, FeeTier, TierType } from "../../types";
 import { useTournamentWizard } from "../TournamentWizardContext";
 import LockedFieldset from "../LockedFieldset";
 import { TIER_TYPES } from "../entryFees";
+import { CHESS_TITLES } from "@/lib/tournaments/entry-fees";
+import {
+  validateFees,
+  type ErrorKey,
+  type FeesErrors,
+} from "../feesValidation";
 import {
   organizerReceivesCents,
   commissionCents,
 } from "@/lib/commission/amounts";
 import { formatRate } from "@/lib/commission/rate";
 import { useCommissionTerms } from "../useCommissionTerms";
-
-const CHESS_TITLES = ["GM", "IM", "FM", "WGM", "WIM", "WFM", "CM", "WCM", "NM"];
-
-type ErrorKey = keyof (typeof messages)["Wizard"]["fees"]["errors"];
-
-type TierErrors = Partial<{
-  amount: ErrorKey;
-  validUntil: ErrorKey;
-  titles: ErrorKey;
-  ratingFrom: ErrorKey;
-  ratingTo: ErrorKey;
-  ageFrom: ErrorKey;
-  ageTo: ErrorKey;
-}>;
-
-// Keyed by tier type — a tournament can hold at most one tier of each.
-type FeesErrors = {
-  standardFee?: ErrorKey;
-  tiers: Partial<Record<TierType, TierErrors>>;
-};
 
 const NO_ERRORS: FeesErrors = { tiers: {} };
 
@@ -42,68 +27,6 @@ function numAmt(v: number | ""): number {
 
 function fmtRM(val: number): string {
   return `RM ${val.toFixed(2)}`;
-}
-
-function validate(data: FeesData): FeesErrors {
-  const errors: FeesErrors = { tiers: {} };
-
-  if (data.standardFee === "") {
-    errors.standardFee = "standardRequired";
-  } else if (Number(data.standardFee) < 0) {
-    errors.standardFee = "negative";
-  }
-
-  for (const tier of data.tiers) {
-    const te: TierErrors = {};
-
-    if (tier.amount === "") {
-      te.amount = "amountRequired";
-    } else if (Number(tier.amount) < 0) {
-      te.amount = "negative";
-    }
-
-    if (tier.type === "early_bird") {
-      if (!tier.validUntil) te.validUntil = "validUntilRequired";
-    } else if (tier.type === "titled_players") {
-      if (tier.titles.length === 0) te.titles = "titlesRequired";
-    } else if (tier.type === "rating_based") {
-      if (tier.ratingFrom === "") {
-        te.ratingFrom = "ratingFromRequired";
-      } else if (Number(tier.ratingFrom) < 0) {
-        te.ratingFrom = "atLeastZero";
-      }
-      if (tier.ratingTo === "") {
-        te.ratingTo = "ratingToRequired";
-      } else if (
-        typeof tier.ratingFrom === "number" &&
-        typeof tier.ratingTo === "number" &&
-        tier.ratingTo < tier.ratingFrom
-      ) {
-        te.ratingTo = "ratingOrder";
-      }
-    } else if (tier.type === "age_based") {
-      if (tier.ageFrom === "") {
-        te.ageFrom = "ageFromRequired";
-      } else if (Number(tier.ageFrom) < 0) {
-        te.ageFrom = "atLeastZero";
-      }
-      if (tier.ageTo === "") {
-        te.ageTo = "ageToRequired";
-      } else if (
-        typeof tier.ageFrom === "number" &&
-        typeof tier.ageTo === "number" &&
-        tier.ageTo < tier.ageFrom
-      ) {
-        te.ageTo = "ageOrder";
-      }
-    }
-
-    if (Object.keys(te).length > 0) {
-      errors.tiers[tier.type] = te;
-    }
-  }
-
-  return errors;
 }
 
 function NetBreakdown({
@@ -258,7 +181,7 @@ export default function FeesStep() {
   const dropdownRef = useRef<HTMLDivElement>(null);
 
   // Errors are derived from the form — no need to mirror them into state.
-  const errors = showErrors ? validate(form) : NO_ERRORS;
+  const errors = showErrors ? validateFees(form) : NO_ERRORS;
 
   useEffect(() => {
     function handler(e: MouseEvent) {
@@ -309,7 +232,7 @@ export default function FeesStep() {
       return;
     }
     setShowErrors(true);
-    const fieldErrors = validate(form);
+    const fieldErrors = validateFees(form);
     const hasErrors =
       !!fieldErrors.standardFee || Object.keys(fieldErrors.tiers).length > 0;
     if (hasErrors) return;

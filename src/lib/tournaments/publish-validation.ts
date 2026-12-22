@@ -1,3 +1,4 @@
+import type { EntryFeeTier } from "@/lib/tournaments/entry-fees";
 import type { PrizesJson } from "@/lib/tournaments/prize-funding";
 import {
   validatePrizeFunding,
@@ -18,7 +19,7 @@ export interface PublishableTournament {
   format: string | null;
   base_minutes: number | null;
   max_participants: number | null;
-  entry_fees: { standard?: { amount_cents?: number } } | null;
+  entry_fees: readonly { tier: EntryFeeTier }[] | null;
   prizes: PrizesJson | null;
 }
 
@@ -85,7 +86,7 @@ export function validatePublishable(
     errors.push(errorText("publishMaxParticipantsRequired"));
   }
 
-  if (!t.entry_fees?.standard) {
+  if (!t.entry_fees?.some((f) => f.tier === "standard")) {
     errors.push(errorText("publishStandardFeeRequired"));
   }
 

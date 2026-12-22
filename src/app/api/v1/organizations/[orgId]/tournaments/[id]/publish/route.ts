@@ -1,3 +1,4 @@
+import type { EntryFeeTier } from "@/lib/tournaments/entry-fees";
 import { supabaseAdmin } from "@/services/supabase/admin";
 import {
   getAuthClaims,
@@ -44,7 +45,7 @@ interface TournamentRow {
   format: string | null;
   base_minutes: number;
   max_participants: number | null;
-  entry_fees: { standard?: { amount_cents?: number } } | null;
+  entry_fees: { tier: EntryFeeTier }[] | null;
   prizes: PrizesJson | null;
   status: string;
 }
@@ -135,7 +136,7 @@ async function handlePost(
   const { data: tournament, error: tournamentError } = await supabaseAdmin
     .from("tournaments")
     .select(
-      "id, organization_id, slug, name, venue_name, venue_state, venue_city, timezone, start_date, end_date, registration_deadline, time_control_category, rounds, format, base_minutes, max_participants, entry_fees, prizes, status",
+      "id, organization_id, slug, name, venue_name, venue_state, venue_city, timezone, start_date, end_date, registration_deadline, time_control_category, rounds, format, base_minutes, max_participants, prizes, status, entry_fees:tournament_entry_fees(tier)",
     )
     .eq("id", id)
     .eq("organization_id", orgId)

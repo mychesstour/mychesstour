@@ -20,18 +20,23 @@ BEGIN;
 
 CREATE FUNCTION pg_temp.new_tournament(p_org uuid, p_name text, p_fee integer) RETURNS uuid
 LANGUAGE sql AS $$
-  INSERT INTO tournaments (
-    organization_id, name, venue_name, venue_state, venue_city,
-    start_date, end_date, registration_deadline,
-    time_control_category, rounds, format, base_minutes, increment_seconds, entry_fees, max_participants, status, slug, published_at, registration_closed_at
-  ) VALUES (
-    p_org, p_name, 'Venue', 'Selangor', 'Address',
-    current_date + 30, current_date + 31, now() + interval '20 days',
-    'classical', 9, 'swiss',
-    90, 30,
-    jsonb_build_object('standard', jsonb_build_object('amount_cents', p_fee)),
-    100, 'published', 't-' || gen_random_uuid(), LEAST(now(), (now() + interval '20 days') - interval '1 day'), (now() + interval '20 days')
-  ) RETURNING id;
+  WITH t AS (
+    INSERT INTO tournaments (
+      organization_id, name, venue_name, venue_state, venue_city,
+      start_date, end_date, registration_deadline,
+      time_control_category, rounds, format, base_minutes, increment_seconds, max_participants, status, slug, published_at, registration_closed_at
+    ) VALUES (
+      p_org, p_name, 'Venue', 'Selangor', 'Address',
+      current_date + 30, current_date + 31, now() + interval '20 days',
+      'classical', 9, 'swiss',
+      90, 30,
+      100, 'published', 't-' || gen_random_uuid(), LEAST(now(), (now() + interval '20 days') - interval '1 day'), (now() + interval '20 days')
+    ) RETURNING id
+  ), fee AS (
+    INSERT INTO tournament_entry_fees (id, tournament_id, tier, amount_cents)
+    SELECT 1, id, 'standard', p_fee FROM t
+  )
+  SELECT id FROM t;
 $$;
 
 DO $$

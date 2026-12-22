@@ -137,6 +137,7 @@ DECLARE
   v_eligible   boolean;
   v_tier       public.registration_fee_tier;
   v_base_cents integer;
+  v_discount   integer;
   v_amounts    record;
   v_win_start  timestamptz;
   v_win_end    timestamptz;
@@ -180,9 +181,7 @@ DECLARE
   t_fee          integer;
   v_idx          integer;
   f_idx          integer;
-  t_local_end    timestamp;
-  t_utc_offset   interval;
-  t_valid_until  text;
+  t_early_until  timestamptz;
 
   -- Name pools
   malay_first  text[] := ARRAY[
@@ -762,24 +761,14 @@ BEGIN
     t_fee := fee_opts[((idx - 1) % 5) + 1];
     f_idx := (idx % array_length(funding_srcs, 1)) + 1;
 
-    -- Entry fees (t_fee, t_valid_until) move to tournament_entry_fees (#1104)
-    -- and prizes to tournament_prize_categories / tournament_prizes (#1106,
-    -- #1107); the tournaments row no longer carries them.
+    -- Entry fees are tournament_entry_fees rows, inserted below; prizes move
+    -- to tournament_prize_categories / tournament_prizes (#1106, #1107).
     --
-    -- An early-bird tier's `valid_until` is the instant its last day ENDS at
-    -- the venue, not the deadline instant itself: consumers test it with
-    -- `new Date(valid_until) < now`, so midnight would expire the tier for
-    -- the whole of the day the UI says is still included.
-    t_local_end  := (t_deadline AT TIME ZONE venue_tz[v_idx])::date + time '23:59:59';
-    t_utc_offset := t_local_end - ((t_local_end AT TIME ZONE venue_tz[v_idx]) AT TIME ZONE 'UTC');
-    t_valid_until := to_char(t_local_end, 'YYYY-MM-DD"T"HH24:MI:SS')
-                  || CASE WHEN t_utc_offset < interval '0' THEN '-' ELSE '+' END
-                  -- No abs() for intervals, and `@` was dropped in PG 14.
-                  || to_char(
-                       CASE WHEN t_utc_offset < interval '0'
-                            THEN -t_utc_offset ELSE t_utc_offset END,
-                       'HH24:MI'
-                     );
+    -- The early bird ends when the day a week before the deadline ends at the
+    -- venue: "on or before this date" holds all of that day, and the early
+    -- bird has to end by the deadline (trg_tournament_entry_fees_periods).
+    t_early_until := (((t_deadline - interval '7 days') AT TIME ZONE venue_tz[v_idx])::date
+                      + time '23:59:59') AT TIME ZONE venue_tz[v_idx];
 
     INSERT INTO public.tournaments (
       organization_id, name, slug, description,
@@ -822,11 +811,12 @@ BEGIN
       true,
       -- Restrictions (pl_restr): 0 open, 1 nationals only, 2 under 18,
       -- 3 women only, 4 under 1800, 5 nationals and under 21. Ages are counted
-      -- on 1 January of the start year, the wizard's default age_cutoff.
+      -- on 1 January of the start year, the wizard's default age_cutoff;
+      -- every tournament has one, for its under-13 fee.
       CASE WHEN pl_restr[idx] = 4 THEN 1799 END,
       NULL,
       CASE pl_restr[idx] WHEN 2 THEN 18 WHEN 5 THEN 21 END,
-      CASE WHEN pl_restr[idx] IN (2, 5) THEN date_trunc('year', t_start)::date END,
+      'january_1'::age_cutoff,
       CASE WHEN pl_restr[idx] IN (1, 5) THEN 'MY' END,
       CASE WHEN pl_restr[idx] = 3 THEN 'female'::gender END,
       max_parts[((idx - 1) % 5) + 1],
@@ -835,6 +825,14 @@ BEGIN
       -- registration_closed_at defaults to the deadline at publish; drafts NULL.
       CASE WHEN t_status <> 'draft'::tournament_status THEN t_deadline ELSE NULL END
     ) RETURNING id INTO new_t_id;
+
+    -- Standard, with a 20% early bird, and 40% off for players under 13.
+    INSERT INTO public.tournament_entry_fees (
+      id, tournament_id, tier, amount_cents, max_age,
+      early_bird_until, early_bird_discount_cents
+    ) VALUES
+      (1, new_t_id, 'standard', t_fee, NULL, t_early_until, (t_fee * 0.2)::integer),
+      (2, new_t_id, 'age_based', (t_fee * 0.6)::integer, 13, NULL, NULL);
 
     -- The insert made the tournament_details row (create_tournament_details)
     -- and, for a published one, fixed its commission from the organization's
@@ -1028,15 +1026,16 @@ BEGIN
       v_reg_at    := v_win_start + (v_win_end - v_win_start) * (((reg_idx * 37) % 97) / 97.0);
       v_settled_at := v_reg_at + make_interval(mins => 2 + reg_idx % 7);
 
-      -- Early bird is valid through the deadline day, which bounds the window,
-      -- so either tier is a price the player could genuinely have been charged.
-      v_tier := CASE WHEN reg_idx % 3 = 0 THEN 'standard' ELSE 'early_bird' END;
-      v_base_cents := CASE v_tier
-        WHEN 'standard' THEN (v_t.entry_fees->'standard'->>'amount_cents')::integer
-        ELSE (SELECT (e->>'amount_cents')::integer
-                FROM jsonb_array_elements(v_t.entry_fees->'additional') e
-               WHERE e->>'type' = 'early_bird')
-      END;
+      -- The early bird only for a registration before it ended, so either
+      -- tier is a price the player could genuinely have been charged.
+      SELECT f.amount_cents,
+             CASE WHEN reg_idx % 3 <> 0 AND v_reg_at <= f.early_bird_until
+                  THEN f.early_bird_discount_cents ELSE 0 END
+        INTO v_base_cents, v_discount
+        FROM public.tournament_entry_fees f
+       WHERE f.tournament_id = v_t.id AND f.tier = 'standard';
+      v_tier := CASE WHEN v_discount > 0 THEN 'early_bird' ELSE 'standard' END;
+      v_base_cents := v_base_cents - v_discount;
       SELECT * INTO v_amounts FROM compute_registration_amounts(
         v_base_cents, v_t.commission_rate
       );

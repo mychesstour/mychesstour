@@ -1,3 +1,4 @@
+import { sortedEntryFees, type EntryFee } from "@/lib/tournaments/entry-fees";
 import { cache } from "react";
 import {
   restrictionItemsOf,
@@ -89,7 +90,7 @@ interface TournamentManageData {
     max_participants: number | null;
     commission_rate: number | null;
     commission_min_cents: number | null;
-    entry_fees: unknown;
+    entry_fees: EntryFee[];
     prizes: PrizesJson | null;
     restrictions: RestrictionItem[];
     schedule: ScheduleItem[];
@@ -222,7 +223,7 @@ async function loadTournamentManageData(
   let query = supabase
     .from("tournaments")
     .select(
-      "id, name, description, status, start_date, end_date, registration_deadline, registration_closed_at, venue_name, venue_state, venue_city, venue_country, timezone, time_control_category, rounds, format, base_minutes, increment_seconds, delay_seconds, is_fide_rated, is_national_rated, max_participants, entry_fees, prizes, max_rating, min_age, max_age, age_cutoff_date, nationality, gender, organization_id, organization:organizations!organization_id(name), details:tournament_details(commission_rate, commission_min_cents, beneficiary_organization_id, beneficiary_accepted_at, beneficiary:organizations!beneficiary_organization_id(name)), schedule:tournament_schedule_items(title, starts_at, ends_at, sort_order)",
+      "id, name, description, status, start_date, end_date, registration_deadline, registration_closed_at, venue_name, venue_state, venue_city, venue_country, timezone, time_control_category, rounds, format, base_minutes, increment_seconds, delay_seconds, is_fide_rated, is_national_rated, max_participants, prizes, max_rating, min_age, max_age, age_cutoff_date, nationality, gender, organization_id, organization:organizations!organization_id(name), details:tournament_details(commission_rate, commission_min_cents, beneficiary_organization_id, beneficiary_accepted_at, beneficiary:organizations!beneficiary_organization_id(name)), schedule:tournament_schedule_items(title, starts_at, ends_at, sort_order), entry_fees:tournament_entry_fees(*)",
     )
     .eq("id", id);
   if (orgId) query = query.eq("organization_id", orgId);
@@ -369,7 +370,7 @@ async function loadTournamentManageData(
             ? null
             : Number(details.commission_rate),
         commission_min_cents: details?.commission_min_cents ?? null,
-        entry_fees: tournament.entry_fees,
+        entry_fees: sortedEntryFees(tournament.entry_fees),
         prizes: (tournament.prizes ?? null) as PrizesJson | null,
         restrictions: restrictionItemsOf(tournament),
         schedule: [...(tournament.schedule ?? [])]

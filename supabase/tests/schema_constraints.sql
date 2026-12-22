@@ -69,22 +69,22 @@ BEGIN
   INSERT INTO tournaments (
     organization_id, name, venue_name, venue_state, venue_city,
     start_date, end_date, registration_deadline,
-    time_control_category, rounds, format, base_minutes, increment_seconds, entry_fees, max_participants,
+    time_control_category, rounds, format, base_minutes, increment_seconds, max_participants,
     status, slug, published_at, registration_closed_at
   ) VALUES (
     v_org, 'SC T', 'Venue', 'Selangor', 'Address',
     current_date + 30, current_date + 31, now() + interval '20 days',
-    'classical', 9, 'swiss', 90, 30, '{"standard": {"amount_cents": 4000}}', 100,
+    'classical', 9, 'swiss', 90, 30, 100,
     'published', 'sc-t', now(), now() + interval '20 days'
   ) RETURNING id INTO v_t;
   INSERT INTO tournaments (
     organization_id, name, venue_name, venue_state, venue_city,
     start_date, end_date, registration_deadline,
-    time_control_category, rounds, format, base_minutes, increment_seconds, entry_fees, max_participants
+    time_control_category, rounds, format, base_minutes, increment_seconds, max_participants
   ) VALUES (
     v_org, 'SC DRAFT', 'Venue', 'Selangor', 'Address',
     current_date + 30, current_date + 31, now() + interval '20 days',
-    'classical', 9, 'swiss', 90, 30, '{"standard": {"amount_cents": 4000}}', 100
+    'classical', 9, 'swiss', 90, 30, 100
   ) RETURNING id INTO v_draft;
 
   -- ===== C1 ===============================================================
@@ -186,8 +186,8 @@ BEGIN
   RAISE NOTICE 'C5 PASS — an automatic payout needs no review; a withdrawn award needs no reviewer';
 
   -- ===== C6 ===============================================================
-  INSERT INTO tournaments (organization_id, name, entry_fees)
-    VALUES (v_org, 'SC BARE DRAFT', '{"standard": {"amount_cents": 0}}')
+  INSERT INTO tournaments (organization_id, name)
+    VALUES (v_org, 'SC BARE DRAFT')
     RETURNING id INTO v_draft;
   IF (SELECT start_date IS NOT NULL OR registration_deadline IS NOT NULL OR venue_name IS NOT NULL
              OR max_participants IS NOT NULL
@@ -286,8 +286,8 @@ BEGIN
   -- A publisher on a draft: tournament_details.sql D7.
   PERFORM pg_temp.expect_check('C7 age without a cutoff date', 'chk_tournaments_age_cutoff_set',
     format('UPDATE tournaments SET max_age = 12 WHERE id = %L', v_draft));
-  PERFORM pg_temp.expect_check('C7 entry fees array', 'chk_tournament_entry_fees_object',
-    format('UPDATE tournaments SET entry_fees = ''[]'' WHERE id = %L', v_draft));
+  PERFORM pg_temp.expect_check('C7 paid fee under RM5', 'chk_tournament_entry_fees_amount',
+    format('INSERT INTO tournament_entry_fees (id, tournament_id, tier, amount_cents) VALUES (1, %L, ''standard'', 100)', v_draft));
   PERFORM pg_temp.expect_check('C7 prizes array', 'chk_tournament_prizes_object',
     format('UPDATE tournaments SET prizes = ''[]'' WHERE id = %L', v_draft));
   RAISE NOTICE 'C7 PASS — the remaining shape, reviewer, value and jsonb-type CHECKs refuse what they rule out';

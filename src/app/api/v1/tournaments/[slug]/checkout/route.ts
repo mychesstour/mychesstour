@@ -1,3 +1,4 @@
+import { legacyEntryFees } from "@/lib/tournaments/entry-fees";
 import { supabaseAdmin } from "@/services/supabase/admin";
 import { createClient } from "@/services/supabase/server";
 import {
@@ -5,7 +6,6 @@ import {
   lookupAppUserId,
 } from "@/services/supabase/identity";
 import { NextRequest, NextResponse } from "next/server";
-import type { EntryFees } from "@/app/[locale]/tournaments/types";
 import type {
   EligibilityProfile,
   PlayerSubject,
@@ -571,7 +571,7 @@ async function handlePost(
   const { data: tournament, error: tErr } = await supabaseAdmin
     .from("tournaments")
     .select(
-      "id, name, entry_fees, max_participants, registration_deadline, registration_closed_at, start_date, end_date, timezone, venue_name, venue_city, venue_state, max_rating, min_age, max_age, age_cutoff_date, nationality, gender, time_control_category, is_fide_rated, is_national_rated",
+      "id, name, max_participants, registration_deadline, registration_closed_at, start_date, end_date, timezone, venue_name, venue_city, venue_state, max_rating, min_age, max_age, age_cutoff_date, nationality, gender, time_control_category, is_fide_rated, is_national_rated, entry_fees:tournament_entry_fees(*)",
     )
     .eq("slug", slug)
     .eq("status", "published")
@@ -619,7 +619,7 @@ async function handlePost(
   const checkoutTournament = {
     ...tournament,
     max_participants: tournament.max_participants,
-    entry_fees: tournament.entry_fees as EntryFees,
+    entry_fees: legacyEntryFees(tournament.entry_fees),
     restrictions: restrictionsOf(tournament),
   };
   const cart: CartItem[] = [];

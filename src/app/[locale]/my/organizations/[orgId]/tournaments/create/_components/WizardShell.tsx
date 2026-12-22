@@ -6,7 +6,7 @@ import { useState } from "react";
 import { WIZARD_STEPS, useTournamentWizard } from "./TournamentWizardContext";
 import WizardProgressBar from "./WizardProgressBar";
 import { toPersistedRestrictions } from "./restrictions";
-import { toPersistedEntryFees } from "./entryFees";
+import { toEntryFees } from "./entryFees";
 import { toScheduleItems } from "./schedule";
 import { toInstantInTimeZone } from "@/lib/tournaments/datetime";
 import { timeZoneForRegion } from "@/lib/tournaments/venues";
@@ -104,7 +104,7 @@ export default function WizardShell({
       basicInfoData.venueCountry,
       basicInfoData.venueState,
     );
-    const entryFees = toPersistedEntryFees(feesData, timeZone);
+    const entryFees = toEntryFees(feesData, timeZone);
 
     // Funding is persisted as a nested object (matching PrizesJson) rather than
     // flat columns, and omitted entirely when the source hasn't been chosen —

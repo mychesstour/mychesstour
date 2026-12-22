@@ -148,7 +148,7 @@ const VALID_DRAFT_TOURNAMENT = {
   max_participants: 50,
   increment_seconds: 5,
   delay_seconds: 0,
-  entry_fees: { standard: { amount_cents: 5000 }, additional: [] },
+  entry_fees: [{ tier: "standard" }],
   status: "draft",
 };
 
@@ -477,7 +477,7 @@ describe("POST /api/v1/organizations/[orgId]/tournaments/[id]/publish", () => {
       setUser();
       setTournamentFetchResult({
         ...VALID_DRAFT_TOURNAMENT,
-        entry_fees: { additional: [] },
+        entry_fees: [{ tier: "titled_players" }],
       });
       const res = await POST(makeRequest(), {
         params: Promise.resolve({ orgId: ORG_ID, id: TOUR_ID }),
