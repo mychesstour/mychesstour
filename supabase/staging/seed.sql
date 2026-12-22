@@ -761,8 +761,9 @@ BEGIN
     t_fee := fee_opts[((idx - 1) % 5) + 1];
     f_idx := (idx % array_length(funding_srcs, 1)) + 1;
 
-    -- Entry fees are tournament_entry_fees rows, inserted below; prizes move
-    -- to tournament_prize_categories / tournament_prizes (#1106, #1107).
+    -- Entry fees are tournament_entry_fees rows and prize categories
+    -- tournament_prize_categories rows, inserted below; prizes move to
+    -- tournament_prizes (#1107).
     --
     -- The early bird ends when the day a week before the deadline ends at the
     -- venue: "on or before this date" holds all of that day, and the early
@@ -847,6 +848,15 @@ BEGIN
       (4, 'Prize giving', t_end + time '18:00', t_end + time '18:30')
     ) AS item(ord, title, starts_at, ends_at)
     WHERE item.title <> 'Rounds 5–7' OR pl_format[idx] = 'classical';
+
+    -- Prize categories: the Open placings and two special prizes, a special
+    -- prize being a category with one prize and no placement. Their prizes
+    -- are tournament_prizes rows (#1107).
+    INSERT INTO public.tournament_prize_categories (tournament_id, name, sort_order)
+    VALUES
+      (new_t_id, 'Open', 0),
+      (new_t_id, 'Best Under-1500', 1),
+      (new_t_id, 'Best Female Player', 2);
 
     -- The insert made the tournament_details row (create_tournament_details)
     -- and, for a published one, fixed its commission from the organization's
