@@ -53,8 +53,8 @@ DECLARE
   v_adult          uuid;
   v_reg_confirmed  uuid;
   v_reg_pending    uuid;
-  v_pay_confirmed  uuid;
-  v_pay_pending    uuid;
+  v_pay_confirmed  bigint;
+  v_pay_pending    bigint;
   v_gross          integer;
   v_users_before   integer;
   v_count          integer;
@@ -279,13 +279,13 @@ BEGIN
   -- ===== D6 ===============================================================
   v_res := test.create_registration_with_payment(test.pid(v_child), v_t_upcoming, 'standard', 10000, v_guardian);
   v_reg_confirmed := (v_res->>'registration_id')::uuid;
-  v_pay_confirmed := (v_res->>'payment_id')::uuid;
+  v_pay_confirmed := (v_res->>'payment_id')::bigint;
   SELECT gross_amount_cents INTO v_gross FROM payments WHERE id = v_pay_confirmed;
   PERFORM test.settle_registration_payment(v_pay_confirmed, true, v_gross, 'fpx_b2c');
 
   v_res := test.create_registration_with_payment(test.pid(v_child), v_t_second, 'standard', 10000, v_guardian);
   v_reg_pending := (v_res->>'registration_id')::uuid;
-  v_pay_pending := (v_res->>'payment_id')::uuid;
+  v_pay_pending := (v_res->>'payment_id')::bigint;
 
   BEGIN
     PERFORM revoke_dependent(v_other, v_child);

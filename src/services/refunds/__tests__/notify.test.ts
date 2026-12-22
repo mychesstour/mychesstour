@@ -48,7 +48,7 @@ function givenRefund(overrides: Record<string, unknown> = {}) {
           tournament: { name: "KL Open" },
           payment: {
             payment_method: "razer_grabpay",
-            user_id: "farid-id",
+            payer_user_id: "farid-id",
             payer: { email: "farid@example.com", first_name: "Farid" },
           },
         },
@@ -74,7 +74,7 @@ describe("notifyRefundSettlement", () => {
         tournament: null,
         payment: {
           payment_method: "visa",
-          user_id: "farid-id",
+          payer_user_id: "farid-id",
           payer: { email: "farid@example.com", first_name: "Farid", locale: "ms" },
         },
       },
@@ -112,7 +112,7 @@ describe("notifyRefundSettlement", () => {
         tournament: { name: "KL Open" },
         payment: {
           payment_method: "fpx_b2c",
-          user_id: "siti-id",
+          payer_user_id: "siti-id",
           payer: { email: "mum@example.com", first_name: "Siti" },
         },
       },
@@ -133,7 +133,7 @@ describe("notifyRefundSettlement", () => {
     const builder = mockFrom.mock.results[0].value as { select: ReturnType<typeof vi.fn> };
     const columns = (builder.select.mock.calls[0][0] as string).replace(/\s+/g, " ");
     expect(columns).toContain(
-      "payment:payments!current_payment_id( payment_method, user_id, payer:users!user_id(email, locale, ...players!user_id(first_name)) )",
+      "payment:payments!current_payment_id( ...checkout_attempts!checkout_attempt_id( payment_method, payer_user_id, payer:users!payer_user_id(email, locale, ...players!user_id(first_name)) ) )",
     );
     expect(columns).not.toMatch(/registrations!registration_id\( user:/);
   });
@@ -167,7 +167,7 @@ describe("notifyRefundSettlement", () => {
         tournament: null,
         payment: {
           payment_method: null,
-          user_id: "farid-id",
+          payer_user_id: "farid-id",
           payer: { email: "farid@example.com", first_name: null },
         },
       },

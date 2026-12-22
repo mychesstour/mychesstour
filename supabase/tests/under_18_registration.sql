@@ -41,7 +41,7 @@ DECLARE
   v_late       uuid;
   v_res        jsonb;
   v_reg        uuid;
-  v_pay        uuid;
+  v_pay        bigint;
   v_status     text;
   v_count      integer;
 BEGIN
@@ -132,7 +132,7 @@ BEGIN
   -- ===== U5 ===============================================================
   v_res := test.create_registration_with_payment(test.pid(v_late), v_tournament, 'standard', 10000);
   v_reg := (v_res->>'registration_id')::uuid;
-  v_pay := (v_res->>'payment_id')::uuid;
+  v_pay := (v_res->>'payment_id')::bigint;
   PERFORM test.settle_registration_payment(v_pay, false);
   UPDATE player_details SET date_of_birth = (v_today - interval '16 years')::date
     WHERE player_id = test.pid(v_late);

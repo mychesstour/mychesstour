@@ -303,7 +303,7 @@ END;
 $$;
 
 CREATE FUNCTION test.settle_registration_payment(
-  p_payment_id     uuid,
+  p_payment_id     bigint,
   p_paid           boolean,
   p_amount_cents   integer DEFAULT NULL,
   p_payment_method varchar(50) DEFAULT NULL

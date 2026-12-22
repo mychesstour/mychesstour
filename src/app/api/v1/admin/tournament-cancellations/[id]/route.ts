@@ -48,7 +48,7 @@ async function notifyRegisteredPlayers(
   const { data, error } = await supabaseAdmin
     .from("registrations")
     .select(
-      "player_id, payment:payments!current_payment_id(payer:users!user_id(email, locale, ...players!user_id(first_name)))",
+      "player_id, payment:payments!current_payment_id(...checkout_attempts!checkout_attempt_id(payer:users!payer_user_id(email, locale, ...players!user_id(first_name))))",
     )
     .eq("tournament_id", tournamentId)
     .in("status", NOTIFIABLE_STATUSES);

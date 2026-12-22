@@ -42,7 +42,7 @@ DECLARE
   v_res         jsonb;
   v_reg_player  uuid;
   v_reg_other   uuid;
-  v_pay         uuid;
+  v_pay         bigint;
   v_gross       integer;
   v_request     integer;
   v_count       integer;
@@ -72,13 +72,13 @@ BEGIN
   -- Both players registered and paid, the real way.
   v_res := test.create_registration_with_payment(test.pid(v_player), v_tournament, 'standard', 10000);
   v_reg_player := (v_res->>'registration_id')::uuid;
-  v_pay := (v_res->>'payment_id')::uuid;
+  v_pay := (v_res->>'payment_id')::bigint;
   SELECT gross_amount_cents INTO v_gross FROM payments WHERE id = v_pay;
   PERFORM test.settle_registration_payment(v_pay, true, v_gross, 'fpx_b2c');
 
   v_res := test.create_registration_with_payment(test.pid(v_other), v_tournament, 'standard', 10000);
   v_reg_other := (v_res->>'registration_id')::uuid;
-  PERFORM test.settle_registration_payment((v_res->>'payment_id')::uuid, true, v_gross, 'visa');
+  PERFORM test.settle_registration_payment((v_res->>'payment_id')::bigint, true, v_gross, 'visa');
 
   -- ===== F1 ===============================================================
   FOREACH v_role IN ARRAY ARRAY['anon', 'authenticated'] LOOP

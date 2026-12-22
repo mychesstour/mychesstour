@@ -255,7 +255,7 @@ BEGIN
   -- ===== B8: the first paid registration freezes the nomination =============
   PERFORM nominate_payout_beneficiary(v_t, v_good, v_owner);
   v_res := test.create_registration_with_payment(test.pid(v_player), v_t, 'standard', 10000);
-  PERFORM test.settle_registration_payment((v_res->>'payment_id')::uuid, true, 10000);
+  PERFORM test.settle_registration_payment((v_res->>'payment_id')::bigint, true, 10000);
 
   BEGIN
     PERFORM accept_payout_nomination(v_t, v_good_owner);

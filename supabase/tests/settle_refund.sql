@@ -33,7 +33,7 @@ DECLARE
   v_user_a uuid; v_user_b uuid; v_user_c uuid; v_user_d uuid;
   v_res     jsonb;
   v_reg_a uuid; v_reg_b uuid; v_reg_c uuid; v_reg_d uuid;
-  v_pay_a uuid; v_pay_b uuid;
+  v_pay_a bigint; v_pay_b bigint;
   v_gross   integer;
   v_request integer;
   v_refund_a uuid; v_refund_b uuid;
@@ -71,13 +71,13 @@ BEGIN
   -- A, B: confirmed (paid) — must be refunded.
   v_res := test.create_registration_with_payment(test.pid(v_user_a), v_tournament, 'standard', 10000);
   v_reg_a := (v_res->>'registration_id')::uuid;
-  v_pay_a := (v_res->>'payment_id')::uuid;
+  v_pay_a := (v_res->>'payment_id')::bigint;
   SELECT gross_amount_cents INTO v_gross FROM payments WHERE id = v_pay_a;
   PERFORM test.settle_registration_payment(v_pay_a, true, v_gross, 'fpx_b2c');
 
   v_res := test.create_registration_with_payment(test.pid(v_user_b), v_tournament, 'standard', 10000);
   v_reg_b := (v_res->>'registration_id')::uuid;
-  v_pay_b := (v_res->>'payment_id')::uuid;
+  v_pay_b := (v_res->>'payment_id')::bigint;
   PERFORM test.settle_registration_payment(v_pay_b, true, v_gross, 'visa');
 
   -- ===== R0: the payment is organizer-borne ==================================
@@ -96,7 +96,7 @@ BEGIN
   -- D: a failed payment (cancelled, payment_failed) — no refund.
   v_res := test.create_registration_with_payment(test.pid(v_user_d), v_tournament, 'standard', 10000);
   v_reg_d := (v_res->>'registration_id')::uuid;
-  PERFORM test.settle_registration_payment((v_res->>'payment_id')::uuid, false, NULL);
+  PERFORM test.settle_registration_payment((v_res->>'payment_id')::bigint, false, NULL);
 
   -- The organizer's cancellation request the admin will approve.
   INSERT INTO tournament_cancellation_requests (tournament_id, requested_by, reason)

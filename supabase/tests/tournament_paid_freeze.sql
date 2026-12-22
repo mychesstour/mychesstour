@@ -69,7 +69,7 @@ BEGIN
   RAISE NOTICE 'M2 PASS — a pending payment does not freeze money fields';
 
   -- ===== M3: the first paid registration freezes them =======================
-  PERFORM test.settle_registration_payment((v_res->>'payment_id')::uuid, true, 10000);
+  PERFORM test.settle_registration_payment((v_res->>'payment_id')::bigint, true, 10000);
   BEGIN
     UPDATE tournaments SET max_participants = 90 WHERE id = v_t;
     RAISE EXCEPTION 'M3 FAIL: max_participants changed after a player paid';

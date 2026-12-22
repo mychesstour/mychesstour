@@ -46,9 +46,9 @@ DECLARE
   v_old_user     uuid;
   v_res          jsonb;
   v_paid_reg     uuid;
-  v_paid_pay     uuid;
+  v_paid_pay     bigint;
   v_unpaid_reg   uuid;
-  v_unpaid_pay   uuid;
+  v_unpaid_pay   bigint;
   v_recent_reg   uuid;
   v_closed_t     uuid;
   v_recent_t     uuid;
@@ -103,7 +103,7 @@ BEGIN
   -- ===== R1 ==================================================================
   v_res        := test.create_registration_with_payment(test.pid(v_paid_user), v_tournament, 'standard', 4000);
   v_paid_reg   := (v_res ->> 'registration_id')::uuid;
-  v_paid_pay   := (v_res ->> 'payment_id')::uuid;
+  v_paid_pay   := (v_res ->> 'payment_id')::bigint;
 
   SELECT count(*) INTO v_n FROM audit_logs
     WHERE table_name = 'registrations' AND record_id = v_paid_reg::text;
@@ -132,7 +132,7 @@ BEGIN
 
   v_res        := test.create_registration_with_payment(test.pid(v_unpaid_user), v_tournament, 'standard', 4000);
   v_unpaid_reg := (v_res ->> 'registration_id')::uuid;
-  v_unpaid_pay := (v_res ->> 'payment_id')::uuid;
+  v_unpaid_pay := (v_res ->> 'payment_id')::bigint;
   PERFORM test.settle_registration_payment(v_unpaid_pay, false);
   IF (SELECT status FROM registrations WHERE id = v_unpaid_reg) <> 'cancelled' THEN
     RAISE EXCEPTION 'R1 FAILED: fixture registration did not fail';
@@ -143,10 +143,10 @@ BEGIN
 
   v_res        := test.create_registration_with_payment(test.pid(v_closed_user), v_closed_t, 'standard', 4000);
   v_closed_reg := (v_res ->> 'registration_id')::uuid;
-  PERFORM test.settle_registration_payment((v_res ->> 'payment_id')::uuid, false);
+  PERFORM test.settle_registration_payment((v_res ->> 'payment_id')::bigint, false);
   v_res         := test.create_registration_with_payment(test.pid(v_rclosed_user), v_recent_t, 'standard', 4000);
   v_rclosed_reg := (v_res ->> 'registration_id')::uuid;
-  PERFORM test.settle_registration_payment((v_res ->> 'payment_id')::uuid, false);
+  PERFORM test.settle_registration_payment((v_res ->> 'payment_id')::bigint, false);
 
   UPDATE tournaments SET registration_closed_at = now() - interval '40 days' WHERE id = v_closed_t;
   UPDATE tournaments SET registration_closed_at = now() - interval '10 days' WHERE id = v_recent_t;
@@ -295,7 +295,7 @@ BEGIN
 
   -- ===== R8 ==================================================================
   v_res := test.start_new_payment_attempt(v_unpaid_reg, 'standard', 4000);
-  PERFORM test.settle_registration_payment((v_res ->> 'payment_id')::uuid, true, NULL, 'fpx');
+  PERFORM test.settle_registration_payment((v_res ->> 'payment_id')::bigint, true, NULL, 'fpx');
   IF (SELECT status FROM registrations WHERE id = v_unpaid_reg) <> 'confirmed' THEN
     RAISE EXCEPTION 'R8 FAILED: the retried registration was not confirmed';
   END IF;

@@ -350,11 +350,11 @@ BEGIN
   PERFORM settle_checkout_attempt((v_res->>'checkout_attempt_id')::uuid, true, v_total);
   v_t2 := pg_temp.tournament(v_org, 'CART T8', 100);
   v_res := test.create_registration_with_payment(test.pid(v_gwen), v_t2, 'standard', 4000);
-  PERFORM test.settle_registration_payment((v_res->>'payment_id')::uuid, true, v_std);
+  PERFORM test.settle_registration_payment((v_res->>'payment_id')::bigint, true, v_std);
   v_res := test.create_registration_with_payment(test.pid(v_kid1), v_t2, 'age_based', 2000, v_gwen);
-  PERFORM test.settle_registration_payment((v_res->>'payment_id')::uuid, true, v_jun);
+  PERFORM test.settle_registration_payment((v_res->>'payment_id')::bigint, true, v_jun);
   v_res := test.create_registration_with_payment(test.pid(v_kid2), v_t2, 'age_based', 2000, v_gwen);
-  PERFORM test.settle_registration_payment((v_res->>'payment_id')::uuid, true, v_jun);
+  PERFORM test.settle_registration_payment((v_res->>'payment_id')::bigint, true, v_jun);
   SELECT net_payout_cents INTO v_sum_cart FROM tournament_payout_summary WHERE tournament_id = v_t;
   SELECT net_payout_cents INTO v_sum_solo FROM tournament_payout_summary WHERE tournament_id = v_t2;
   IF v_sum_cart IS DISTINCT FROM v_sum_solo OR v_sum_cart IS NULL THEN

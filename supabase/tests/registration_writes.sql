@@ -37,7 +37,7 @@ DECLARE
   v_other      uuid;
   v_res        jsonb;
   v_reg        uuid;
-  v_pay        uuid;
+  v_pay        bigint;
   v_gross      integer;
   v_status     text;
   v_seen       integer;
@@ -121,7 +121,7 @@ BEGIN
   -- ===== R5 ===============================================================
   SET LOCAL ROLE service_role;
   v_res := test.create_registration_with_payment(test.pid(v_other), v_tournament, 'standard', 4000);
-  v_pay := (v_res->>'payment_id')::uuid;
+  v_pay := (v_res->>'payment_id')::bigint;
   RESET ROLE;
   SELECT gross_amount_cents INTO v_gross FROM payments WHERE id = v_pay;
 

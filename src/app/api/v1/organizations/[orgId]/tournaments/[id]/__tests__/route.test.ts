@@ -62,7 +62,7 @@ const {
 
   const mockFrom = vi.fn((table: string) => {
     if (table === "organizations") return mockOrgBuilder;
-    if (table === "payments") return mockPaymentsBuilder;
+    if (table === "checkout_attempts") return mockPaymentsBuilder;
     if (table === "tournaments") {
       const builder =
         tournamentCallIndex === 0
@@ -1068,7 +1068,7 @@ describe("PATCH /api/v1/organizations/[orgId]/tournaments/[id]", () => {
         { params: Promise.resolve({ orgId: ORG_ID, id: TOUR_ID }) },
       );
       expect(res.status).toBe(200);
-      expect(mockFrom).not.toHaveBeenCalledWith("payments");
+      expect(mockFrom).not.toHaveBeenCalledWith("checkout_attempts");
     });
 
     it("allows a description edit once the tournament has started", async () => {
@@ -1127,7 +1127,7 @@ describe("PATCH /api/v1/organizations/[orgId]/tournaments/[id]", () => {
       );
       expect(res.status).toBe(200);
       // A raise is allowed paid or not, so there's nothing to ask.
-      expect(mockFrom).not.toHaveBeenCalledWith("payments");
+      expect(mockFrom).not.toHaveBeenCalledWith("checkout_attempts");
     });
 
     it("409s on lowering capacity after a payment", async () => {
@@ -1158,7 +1158,7 @@ describe("PATCH /api/v1/organizations/[orgId]/tournaments/[id]", () => {
         { params: Promise.resolve({ orgId: ORG_ID, id: TOUR_ID }) },
       );
       expect(res.status).toBe(200);
-      expect(mockFrom).toHaveBeenCalledWith("payments");
+      expect(mockFrom).toHaveBeenCalledWith("checkout_attempts");
     });
 
     it("409s on raising capacity once the tournament has started", async () => {

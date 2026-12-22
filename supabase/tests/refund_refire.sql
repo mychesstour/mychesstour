@@ -28,7 +28,7 @@ DECLARE
   v_admin      uuid;
   v_user_a uuid; v_user_b uuid; v_user_c uuid;
   v_reg_a  uuid; v_reg_b  uuid; v_reg_c  uuid;
-  v_pay_a  uuid; v_pay_b  uuid; v_pay_c  uuid;
+  v_pay_a  bigint; v_pay_b  bigint; v_pay_c  bigint;
   v_refund_a uuid; v_refund_b uuid; v_refund_c uuid;
   v_res     jsonb;
   v_gross   integer;
@@ -61,7 +61,7 @@ BEGIN
   -- A, B, C all paid. C's payment lost its CHIP purchase id (the no_purchase case).
   v_res := test.create_registration_with_payment(test.pid(v_user_a), v_tournament, 'standard', 10000);
   v_reg_a := (v_res->>'registration_id')::uuid;
-  v_pay_a := (v_res->>'payment_id')::uuid;
+  v_pay_a := (v_res->>'payment_id')::bigint;
   SELECT gross_amount_cents INTO v_gross FROM payments WHERE id = v_pay_a;
   PERFORM test.settle_registration_payment(v_pay_a, true, v_gross, 'fpx_b2c');
   UPDATE checkout_attempts SET chip_purchase_id = 'refire-purchase-a'
@@ -69,14 +69,14 @@ BEGIN
 
   v_res := test.create_registration_with_payment(test.pid(v_user_b), v_tournament, 'standard', 10000);
   v_reg_b := (v_res->>'registration_id')::uuid;
-  v_pay_b := (v_res->>'payment_id')::uuid;
+  v_pay_b := (v_res->>'payment_id')::bigint;
   PERFORM test.settle_registration_payment(v_pay_b, true, v_gross, 'visa');
   UPDATE checkout_attempts SET chip_purchase_id = 'refire-purchase-b'
     WHERE id = (SELECT checkout_attempt_id FROM payments WHERE id = v_pay_b);
 
   v_res := test.create_registration_with_payment(test.pid(v_user_c), v_tournament, 'standard', 10000);
   v_reg_c := (v_res->>'registration_id')::uuid;
-  v_pay_c := (v_res->>'payment_id')::uuid;
+  v_pay_c := (v_res->>'payment_id')::bigint;
   PERFORM test.settle_registration_payment(v_pay_c, true, v_gross, 'visa');
   UPDATE checkout_attempts SET chip_purchase_id = NULL
     WHERE id = (SELECT checkout_attempt_id FROM payments WHERE id = v_pay_c);

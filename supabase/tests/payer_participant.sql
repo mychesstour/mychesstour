@@ -37,10 +37,10 @@ DECLARE
   v_solo        uuid;
   v_res         jsonb;
   v_reg         uuid;
-  v_pay         uuid;
-  v_pay2        uuid;
+  v_pay         bigint;
+  v_pay2        bigint;
   v_solo_reg    uuid;
-  v_solo_pay    uuid;
+  v_solo_pay    bigint;
   v_refund      uuid;
   v_gross       integer;
   v_reg_user    uuid;
@@ -48,7 +48,7 @@ DECLARE
   v_comment     text;
   v_kid         uuid;
   v_kid_reg     uuid;
-  v_kid_pay     uuid;
+  v_kid_pay     bigint;
   v_row         record;
 BEGIN
   -- ---- fixtures -----------------------------------------------------------
@@ -80,7 +80,7 @@ BEGIN
   -- ===== P1 ===============================================================
   v_res := test.create_registration_with_payment(test.pid(v_player), v_tournament, 'standard', 4000, p_payer_user_id => v_guardian);
   v_reg := (v_res->>'registration_id')::uuid;
-  v_pay := (v_res->>'payment_id')::uuid;
+  v_pay := (v_res->>'payment_id')::bigint;
 
   SELECT player_id INTO v_reg_user FROM registrations WHERE id = v_reg;
   SELECT user_id INTO v_pay_user FROM payments WHERE id = v_pay;
@@ -95,7 +95,7 @@ BEGIN
   -- ===== P2 ===============================================================
   v_res := test.create_registration_with_payment(test.pid(v_solo), v_tournament, 'standard', 4000);
   v_solo_reg := (v_res->>'registration_id')::uuid;
-  v_solo_pay := (v_res->>'payment_id')::uuid;
+  v_solo_pay := (v_res->>'payment_id')::bigint;
 
   SELECT player_id INTO v_reg_user FROM registrations WHERE id = v_solo_reg;
   SELECT user_id INTO v_pay_user FROM payments WHERE id = v_solo_pay;
@@ -107,7 +107,7 @@ BEGIN
   -- ===== P3 ===============================================================
   PERFORM test.settle_registration_payment(v_pay, false, NULL);
   v_res := test.start_new_payment_attempt(v_reg, 'standard', 4000, p_payer_user_id => v_helper);
-  v_pay2 := (v_res->>'payment_id')::uuid;
+  v_pay2 := (v_res->>'payment_id')::bigint;
 
   SELECT user_id INTO v_pay_user FROM payments WHERE id = v_pay2;
   IF v_pay_user IS DISTINCT FROM v_helper THEN
@@ -151,7 +151,7 @@ BEGIN
   -- ===== P6 ===============================================================
   v_res := test.create_registration_with_payment(test.pid(v_kid), v_tournament, 'standard', 4000, p_payer_user_id => v_guardian);
   v_kid_reg := (v_res->>'registration_id')::uuid;
-  v_kid_pay := (v_res->>'payment_id')::uuid;
+  v_kid_pay := (v_res->>'payment_id')::bigint;
   PERFORM test.settle_registration_payment(v_kid_pay, true, v_gross, 'fpx_b2c');
 
   INSERT INTO refunds (registration_id, refund_amount_cents, reason, requested_at)

@@ -53,7 +53,7 @@ BEGIN
   FOR i IN 1..p_players LOOP
     v_player := test.account('mo-' || gen_random_uuid() || '@test.local', 'M', 'O');
     v_res := test.create_registration_with_payment(test.pid(v_player), v_t, 'standard', 10000);
-    PERFORM test.settle_registration_payment((v_res->>'payment_id')::uuid, true, 10000);
+    PERFORM test.settle_registration_payment((v_res->>'payment_id')::bigint, true, 10000);
   END LOOP;
   RETURN v_t;
 END $$;

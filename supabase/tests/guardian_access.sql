@@ -47,9 +47,9 @@ DECLARE
   v_reg_adult     uuid;
   v_reg_guardian  uuid;
   v_reg_stranger  uuid;
-  v_pay_child     uuid;
-  v_pay_adult     uuid;
-  v_pay_stranger  uuid;
+  v_pay_child     bigint;
+  v_pay_adult     bigint;
+  v_pay_stranger  bigint;
   v_g_child       uuid;
   v_g_adult       uuid;
   v_count         integer;
@@ -95,22 +95,22 @@ BEGIN
   -- themselves.
   v_res := test.create_registration_with_payment(test.pid(v_child), v_tournament, 'standard', 10000, v_guardian);
   v_reg_child := (v_res->>'registration_id')::uuid;
-  v_pay_child := (v_res->>'payment_id')::uuid;
+  v_pay_child := (v_res->>'payment_id')::bigint;
   SELECT gross_amount_cents INTO v_gross FROM payments WHERE id = v_pay_child;
   PERFORM test.settle_registration_payment(v_pay_child, true, v_gross, 'fpx_b2c');
 
   v_res := test.create_registration_with_payment(test.pid(v_adult), v_tournament, 'standard', 10000);
   v_reg_adult := (v_res->>'registration_id')::uuid;
-  v_pay_adult := (v_res->>'payment_id')::uuid;
+  v_pay_adult := (v_res->>'payment_id')::bigint;
   PERFORM test.settle_registration_payment(v_pay_adult, true, v_gross, 'fpx_b2c');
 
   v_res := test.create_registration_with_payment(test.pid(v_guardian), v_tournament, 'standard', 10000);
   v_reg_guardian := (v_res->>'registration_id')::uuid;
-  PERFORM test.settle_registration_payment((v_res->>'payment_id')::uuid, true, v_gross, 'fpx_b2c');
+  PERFORM test.settle_registration_payment((v_res->>'payment_id')::bigint, true, v_gross, 'fpx_b2c');
 
   v_res := test.create_registration_with_payment(test.pid(v_stranger), v_tournament, 'standard', 10000);
   v_reg_stranger := (v_res->>'registration_id')::uuid;
-  v_pay_stranger := (v_res->>'payment_id')::uuid;
+  v_pay_stranger := (v_res->>'payment_id')::bigint;
   PERFORM test.settle_registration_payment(v_pay_stranger, true, v_gross, 'visa');
 
   INSERT INTO refunds (registration_id, refund_amount_cents, reason, requested_by)

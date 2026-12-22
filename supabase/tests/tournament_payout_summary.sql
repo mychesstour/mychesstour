@@ -25,7 +25,7 @@ DECLARE
   v_user_a uuid; v_user_b uuid; v_user_c uuid; v_user_d uuid; v_user_e uuid;
   v_res    jsonb;
   v_reg    uuid;
-  v_pay    uuid;
+  v_pay    bigint;
   v_gross  integer;
   v_row    tournament_payout_summary%ROWTYPE;
 BEGIN
@@ -81,7 +81,7 @@ BEGIN
   -- ===== S1: single paid registration; a pending one must be ignored ========
   -- The player is charged RM100, MCT keeps RM8 and the organizer earns RM92.
   v_res  := test.create_registration_with_payment(test.pid(v_user_a), v_t1, 'standard', 10000);
-  v_pay  := (v_res->>'payment_id')::uuid;
+  v_pay  := (v_res->>'payment_id')::bigint;
   SELECT gross_amount_cents INTO v_gross FROM payments WHERE id = v_pay;   -- 10000
   PERFORM test.settle_registration_payment(v_pay, true, v_gross);
 
@@ -108,7 +108,7 @@ BEGIN
 
   -- ===== S2: an executed organizer_payout drains pending payout to zero ======
   v_res  := test.create_registration_with_payment(test.pid(v_user_c), v_t2, 'standard', 10000);
-  v_pay  := (v_res->>'payment_id')::uuid;
+  v_pay  := (v_res->>'payment_id')::bigint;
   SELECT gross_amount_cents INTO v_gross FROM payments WHERE id = v_pay;
   PERFORM test.settle_registration_payment(v_pay, true, v_gross);
 
@@ -131,12 +131,12 @@ BEGIN
 
   -- ===== S3: refunds net out; prizes are ring-fenced from the payout ========
   v_res  := test.create_registration_with_payment(test.pid(v_user_d), v_t3, 'standard', 10000);
-  v_pay  := (v_res->>'payment_id')::uuid;
+  v_pay  := (v_res->>'payment_id')::bigint;
   SELECT gross_amount_cents INTO v_gross FROM payments WHERE id = v_pay;
   PERFORM test.settle_registration_payment(v_pay, true, v_gross);
 
   v_res  := test.create_registration_with_payment(test.pid(v_user_e), v_t3, 'standard', 10000);
-  v_pay  := (v_res->>'payment_id')::uuid;
+  v_pay  := (v_res->>'payment_id')::bigint;
   SELECT gross_amount_cents INTO v_gross FROM payments WHERE id = v_pay;
   PERFORM test.settle_registration_payment(v_pay, true, v_gross);
 

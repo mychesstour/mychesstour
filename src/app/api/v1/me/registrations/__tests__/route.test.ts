@@ -333,6 +333,19 @@ describe("GET /api/v1/me/registrations", () => {
       expect(json.data[0].entry_fee_cents).toBe(0);
     });
 
+    it("shows what the current line charged once there is one", async () => {
+      setQueryResult([
+        makeRegistration({
+          fee: { tier: "standard", amount_cents: 5000 },
+          current_payment: { gross_amount_cents: 4000 },
+        }),
+      ]);
+
+      const json = await (await GET(makeRequest())).json();
+
+      expect(json.data[0].entry_fee_cents).toBe(4000);
+    });
+
     it("passes the cancellation reason through", async () => {
       setQueryResult([
         makeRegistration({

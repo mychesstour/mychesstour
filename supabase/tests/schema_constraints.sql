@@ -5,9 +5,10 @@
 --   C1  every new CHECK refuses the state it rules out, by constraint name
 --   C2  organizations: an E.164 phone, an entity type, and a registration
 --       number exactly when the entity isn't an individual
---   C3  the code columns are enums, and start_checkout refuses an unknown fee
---       tier as INVALID_CART instead of storing it
---   C4  organizations behind a tournament or a payment can't be hard-deleted;
+--   C3  the code columns are enums or fee-row ids, and start_checkout refuses
+--       an unknown entry fee as INVALID_CART instead of storing it
+--   C4  organizations behind a tournament can't be hard-deleted; nor can a
+--       tournament with payment lines;
 --       deleting a user who granted consent for someone else nulls granted_by
 --   C5  the exceptions hold: an automatic payout is approved with no review,
 --       and a withdrawn award is rejected with no reviewer or reason
@@ -53,7 +54,7 @@ DECLARE
   v_t      uuid;
   v_draft  uuid;
   v_reg    uuid;
-  v_pay    uuid;
+  v_pay    bigint;
   v_payout uuid;
   v_award  uuid;
   v_org2   uuid;
@@ -107,14 +108,12 @@ BEGIN
 
   v_res := test.create_registration_with_payment(test.pid(v_player), v_t, 'standard', 4000);
   v_reg := (v_res ->> 'registration_id')::uuid;
-  v_pay := (v_res ->> 'payment_id')::uuid;
-  PERFORM pg_temp.expect_check('C1 paid without paid_at', 'chk_payment_paid_at',
-    format('UPDATE payments SET status = ''paid'' WHERE id = %L', v_pay));
-  PERFORM pg_temp.expect_check('C1 net', 'chk_payment_net_amount',
+  v_pay := (v_res ->> 'payment_id')::bigint;
+  PERFORM pg_temp.expect_check('C1 net', 'chk_payments_net_amount',
     format('UPDATE payments SET net_amount_cents = net_amount_cents + 1 WHERE id = %L', v_pay));
-  PERFORM pg_temp.expect_check('C1 currency', 'chk_payment_currency',
-    format('UPDATE payments SET currency = ''myr'' WHERE id = %L', v_pay));
-  PERFORM pg_temp.expect_check('C1 attempt paid', 'chk_checkout_attempt_paid_at',
+  PERFORM pg_temp.expect_check('C1 currency', 'chk_checkout_attempts_currency',
+    format('UPDATE checkout_attempts SET currency = ''myr'' WHERE id = (SELECT checkout_attempt_id FROM payments WHERE id = %L)', v_pay));
+  PERFORM pg_temp.expect_check('C1 attempt paid', 'chk_checkout_attempts_paid_at',
     format('UPDATE checkout_attempts SET status = ''paid'' WHERE id = (SELECT checkout_attempt_id FROM payments WHERE id = %L)', v_pay));
   PERFORM pg_temp.expect_check('C1 refund amount', 'chk_refund_amount_positive',
     format('INSERT INTO refunds (registration_id, refund_amount_cents, reason) VALUES (%L, 0, ''tournament_cancelled'')', v_reg));
@@ -138,31 +137,31 @@ BEGIN
 
   -- ===== C3 ===============================================================
   IF (SELECT atttypid::regtype::text FROM pg_attribute WHERE attrelid = 'registrations'::regclass AND attname = 'entry_fee_id') <> 'smallint'
-     OR (SELECT atttypid::regtype::text FROM pg_attribute WHERE attrelid = 'payments'::regclass AND attname = 'fee_tier') <> 'registration_fee_tier'
+     OR (SELECT atttypid::regtype::text FROM pg_attribute WHERE attrelid = 'payments'::regclass AND attname = 'entry_fee_id') <> 'smallint'
      OR (SELECT atttypid::regtype::text FROM pg_attribute WHERE attrelid = 'registrations'::regclass AND attname = 'cancellation_reason') <> 'registration_cancellation_reason'
      OR (SELECT atttypid::regtype::text FROM pg_attribute WHERE attrelid = 'refunds'::regclass AND attname = 'reason') <> 'refund_reason'
-     OR (SELECT time_control_category(atttypid, atttypmod) FROM pg_attribute WHERE attrelid = 'payments'::regclass AND attname = 'currency') <> 'character(3)' THEN
+     OR (SELECT format_type(atttypid, atttypmod) FROM pg_attribute WHERE attrelid = 'checkout_attempts'::regclass AND attname = 'currency') <> 'character(3)' THEN
     RAISE EXCEPTION 'C3 FAIL: a code column has the wrong type';
   END IF;
   BEGIN
-    PERFORM test.create_registration_with_payment(test.pid(v_user), v_t, 'junior', 4000);
-    RAISE EXCEPTION 'C3 FAIL: an unknown fee tier was stored';
+    PERFORM start_checkout(v_user, v_t, jsonb_build_array(jsonb_build_object('player_id', test.pid(v_user), 'entry_fee_id', 99)));
+    RAISE EXCEPTION 'C3 FAIL: an unknown entry fee was stored';
   EXCEPTION WHEN raise_exception THEN
-    IF SQLERRM NOT LIKE 'INVALID_CART: junior is not a fee tier%' THEN RAISE; END IF;
+    IF SQLERRM NOT LIKE 'INVALID_CART: 99 is not an entry fee of this tournament%' THEN RAISE; END IF;
   END;
-  RAISE NOTICE 'C3 PASS — fee tiers, cancellation and refund reasons are enums';
+  RAISE NOTICE 'C3 PASS — lines name a fee row; cancellation and refund reasons are enums';
 
   -- ===== C4 ===============================================================
   PERFORM pg_temp.expect_check('C4 organizer', 'tournaments_organization_id_fkey',
     format('DELETE FROM organizations WHERE id = %L', v_org));
-  IF (SELECT confdeltype FROM pg_constraint WHERE conname = 'payments_organization_id_fkey') <> 'r'
+  IF (SELECT confdeltype FROM pg_constraint WHERE conname = 'payments_tournament_id_fkey') <> 'r'
      OR (SELECT confdeltype FROM pg_constraint WHERE conname = 'tournaments_organization_id_fkey') <> 'r' THEN
     RAISE EXCEPTION 'C4 FAIL: a foreign key is not ON DELETE RESTRICT';
   END IF;
   IF (SELECT confdeltype FROM pg_constraint WHERE conname = 'sensitive_data_consents_granted_by_fkey') <> 'n' THEN
     RAISE EXCEPTION 'C4 FAIL: sensitive_data_consents.granted_by is not ON DELETE SET NULL';
   END IF;
-  IF EXISTS (SELECT 1 FROM pg_attribute WHERE attrelid IN ('tournaments'::regclass, 'payments'::regclass)
+  IF EXISTS (SELECT 1 FROM pg_attribute WHERE attrelid = 'tournaments'::regclass
               AND attname = 'organization_id' AND NOT attnotnull) THEN
     RAISE EXCEPTION 'C4 FAIL: organization_id is nullable';
   END IF;
@@ -229,10 +228,6 @@ BEGIN
     format('UPDATE registrations SET confirmed_at = now() WHERE id = %L', v_reg));
   PERFORM pg_temp.expect_check('C7 registration cancellation reason', 'chk_registration_cancellation_reason',
     format('UPDATE registrations SET cancellation_reason = ''payment_expired'' WHERE id = %L', v_reg));
-  PERFORM pg_temp.expect_check('C7 payment fee tier', 'chk_payment_fee_tier',
-    format('UPDATE payments SET fee_tier = NULL WHERE id = %L', v_pay));
-  PERFORM pg_temp.expect_check('C7 refund without registration', 'chk_payment_registration_link',
-    format('INSERT INTO payments (type, tournament_id, organization_id, gross_amount_cents, platform_fee_cents, net_amount_cents) VALUES (''refund'', %L, %L, 100, 0, 100)', v_t, v_org));
 
   PERFORM pg_temp.expect_check('C7 payout superseded while pending', 'chk_payout_superseded_failed',
     format('UPDATE payouts SET superseded_by = id WHERE id = %L', v_payout));
