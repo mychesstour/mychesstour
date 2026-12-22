@@ -67,7 +67,7 @@ BEGIN
   v_res := create_helper_invitation(v_player, '  HelperOne+carer@Gmail.com ', 'carer', repeat('a', 64));
   v_inv := (v_res->>'invitation_id')::uuid;
   SELECT * INTO v_row FROM helper_invitations WHERE id = v_inv;
-  IF v_row.status <> 'pending' OR v_row.email <> 'helperone+carer@gmail.com'
+  IF v_row.status <> 'pending' OR v_row.target_email <> 'helperone+carer@gmail.com'
      OR v_row.token_hash <> repeat('a', 64) OR v_row.relationship <> 'carer'
      OR v_row.expires_at NOT BETWEEN now() + interval '71 hours' AND now() + interval '73 hours' THEN
     RAISE EXCEPTION 'H1 FAIL: invitation is %', row_to_json(v_row);
@@ -124,8 +124,7 @@ BEGIN
   -- ===== H4 ===============================================================
   v_res := create_helper_invitation(v_player, 'helper-other@test.local', 'other', repeat('d', 64));
   v_inv2 := (v_res->>'invitation_id')::uuid;
-  UPDATE helper_invitations SET created_at = now() - interval '4 days',
-                                last_sent_at = now() - interval '4 days',
+  UPDATE helper_invitations SET sent_at = now() - interval '4 days',
                                 expires_at = now() - interval '1 day'
     WHERE id = v_inv2;
   BEGIN
@@ -149,7 +148,7 @@ BEGIN
   IF (v_res->>'already_declined')::boolean THEN
     RAISE EXCEPTION 'H4 FAIL: a first decline reported already_declined';
   END IF;
-  v_res := decline_helper_invitation(repeat('e', 64), v_other);
+  v_res := decline_helper_invitation(repeat('e', 64));
   IF NOT (v_res->>'already_declined')::boolean THEN
     RAISE EXCEPTION 'H4 FAIL: a second decline wasn''t idempotent';
   END IF;
@@ -202,16 +201,20 @@ BEGIN
   SELECT * INTO v_row FROM guardianships WHERE id = v_guardianship;
   IF v_row.guardian_user_id <> v_helper OR v_row.dependent_player_id <> test.pid(v_player)
      OR v_row.status <> 'active' OR v_row.basis <> 'authorised'
-     OR v_row.authorisation_method <> 'player_invite' OR v_row.relationship <> 'coach'
-     OR v_row.terms_version <> '2026-11-24' THEN
+     OR v_row.authorisation_method <> 'player_invite' OR v_row.relationship <> 'coach' THEN
     RAISE EXCEPTION 'H3 FAIL: guardianship is %', row_to_json(v_row);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM terms_acceptances
+                 WHERE on_behalf = test.pid(v_player) AND accepted_by = v_helper
+                   AND version = '2026-11-24' AND on_behalf_basis = 'authorised') THEN
+    RAISE EXCEPTION 'H3 FAIL: the helper''s Terms acceptance for the player is missing';
   END IF;
   IF NOT EXISTS (SELECT 1 FROM users WHERE id = v_player AND deleted_at IS NULL)
      OR (SELECT user_id FROM players WHERE id = test.pid(v_player)) IS DISTINCT FROM v_player THEN
     RAISE EXCEPTION 'H3 FAIL: the player''s account changed';
   END IF;
   SELECT * INTO v_row FROM helper_invitations WHERE id = v_inv;
-  IF v_row.status <> 'accepted' OR v_row.responded_by <> v_helper
+  IF v_row.status <> 'accepted'
      OR v_row.guardianship_id <> v_guardianship OR v_row.responded_at IS NULL THEN
     RAISE EXCEPTION 'H3 FAIL: invitation after accept is %', row_to_json(v_row);
   END IF;
@@ -282,8 +285,13 @@ BEGIN
   END IF;
   SELECT * INTO v_row FROM guardianships WHERE id = v_guardianship;
   IF v_row.status <> 'active' OR v_row.revoked_at IS NOT NULL
-     OR v_row.relationship <> 'carer' OR v_row.terms_version <> '2026-12-01' THEN
+     OR v_row.relationship <> 'carer' THEN
     RAISE EXCEPTION 'H6 FAIL: reactivated guardianship is %', row_to_json(v_row);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM terms_acceptances
+                 WHERE on_behalf = test.pid(v_player) AND accepted_by = v_helper
+                   AND version = '2026-12-01') THEN
+    RAISE EXCEPTION 'H6 FAIL: reactivating did not record the newer Terms version';
   END IF;
 
   v_res := end_helper_guardianship(v_helper, v_guardianship);
@@ -354,7 +362,7 @@ BEGIN
   END;
   BEGIN
     SET LOCAL ROLE authenticated;
-    INSERT INTO helper_invitations (player_user_id, email, relationship, token_hash, expires_at)
+    INSERT INTO helper_invitations (player_user_id, target_email, relationship, token_hash, expires_at)
       VALUES (v_helper, 'x@test.local', 'carer', repeat('4', 64), now() + interval '1 day');
     RAISE EXCEPTION 'H9 FAIL: a client inserted an invitation';
   EXCEPTION WHEN insufficient_privilege THEN NULL;

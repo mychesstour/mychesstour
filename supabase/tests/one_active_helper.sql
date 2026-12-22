@@ -55,8 +55,8 @@ BEGIN
   END IF;
   IF EXISTS (SELECT 1 FROM helper_invitations
              WHERE token_hash = repeat('2', 64)
-               AND (responded_at IS NULL OR responded_by IS NOT NULL)) THEN
-    RAISE EXCEPTION 'O1 FAIL: the revoked invitation should say when, and no one as responder';
+               AND (revoked_at IS NULL OR responded_at IS NOT NULL)) THEN
+    RAISE EXCEPTION 'O1 FAIL: the revoked invitation should carry revoked_at, not responded_at';
   END IF;
   BEGIN
     PERFORM accept_helper_invitation(repeat('2', 64), v_second, '2026-11-24');
@@ -150,6 +150,12 @@ BEGIN
       VALUES (v_second, test.pid(v_attested), 'carer', 'authorised', 'player_invite');
     RAISE EXCEPTION 'O6 FAIL: a helper joined an attested guardianship';
   EXCEPTION WHEN unique_violation THEN NULL;
+  END;
+  BEGIN
+    PERFORM create_helper_invitation(v_attested, 'o-second@test.local', 'carer', repeat('6', 64));
+    PERFORM accept_helper_invitation(repeat('6', 64), v_second, '2026-11-24');
+    RAISE EXCEPTION 'O6 FAIL: an invited helper joined an attested guardianship';
+  EXCEPTION WHEN unique_violation OR raise_exception THEN NULL;
   END;
   RAISE NOTICE 'O6 PASS: an attested guardianship takes the one active place';
 

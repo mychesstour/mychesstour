@@ -55,7 +55,7 @@ export async function getHelperInvitationByToken(
   const { data, error } = await supabaseAdmin
     .from("helper_invitations")
     .select(
-      "id, email, relationship, status, expires_at, player:users!player_user_id(...players!user_id(first_name, last_name))",
+      "id, email:target_email, relationship, status, expires_at, player:users!player_user_id(...players!user_id(first_name, last_name))",
     )
     .eq("token_hash", hashInvitationToken(token))
     .maybeSingle();
@@ -137,10 +137,10 @@ export async function loadHelpersOverview(
       .order("created_at", { ascending: true }),
     supabaseAdmin
       .from("helper_invitations")
-      .select("id, email, relationship, status, expires_at")
+      .select("id, email:target_email, relationship, status, expires_at")
       .eq("player_user_id", userId)
       .eq("status", "pending")
-      .order("created_at", { ascending: false }),
+      .order("sent_at", { ascending: false }),
     supabaseAdmin
       .from("guardianships")
       .select(
