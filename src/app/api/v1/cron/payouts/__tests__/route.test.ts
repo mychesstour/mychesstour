@@ -516,7 +516,7 @@ describe("POST /api/v1/cron/payouts", () => {
   });
 
   it("500s when the winner reminder pass can't run, after running everything else", async () => {
-    mockWinnerReminders.mockRejectedValue(new Error("claim_winner_reminders failed"));
+    mockWinnerReminders.mockRejectedValue(new Error("claim_winner_entry_reminders failed"));
     setRpcs([]);
     const res = await authed();
     expect(res.status).toBe(500);

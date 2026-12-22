@@ -7,8 +7,6 @@ import { pageUrl } from "@/i18n/urls";
 import { translatorFor } from "@/i18n/translator";
 import type { Locale } from "@/i18n/locales";
 
-const SECOND_REMINDER_AFTER_DAYS = 7;
-
 export interface WinnerReminderStats {
   reminders: number;
   emailed: number;
@@ -27,11 +25,11 @@ function winnersUrl(
 }
 
 export async function sendWinnerReminders(): Promise<WinnerReminderStats> {
-  const { data, error } = await supabaseAdmin.rpc("claim_winner_reminders", {
-    p_second_after_days: SECOND_REMINDER_AFTER_DAYS,
-  });
+  const { data, error } = await supabaseAdmin.rpc(
+    "claim_winner_entry_reminders",
+  );
   if (error) {
-    throw new Error(`claim_winner_reminders failed: ${error.message}`);
+    throw new Error(`claim_winner_entry_reminders failed: ${error.message}`);
   }
   const rows = data ?? [];
   const stats: WinnerReminderStats = {
