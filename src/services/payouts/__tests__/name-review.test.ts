@@ -91,7 +91,7 @@ describe("loadBankNameReviews", () => {
       "organization_bank_accounts",
       "or",
       [
-        "and(status.eq.name_mismatch,is_active.is.true),name_reviewed_at.not.is.null",
+        "and(status.eq.name_mismatch,is_active.is.true),reviewed_at.not.is.null",
       ],
     ]);
   });

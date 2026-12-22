@@ -53,7 +53,6 @@ export interface SettleBankAccountResult {
 }
 
 type BankVerdictRow = {
-  owner?: BankAccountOwner;
   organization_id: string | null;
   already_processed: boolean;
   is_active: boolean;

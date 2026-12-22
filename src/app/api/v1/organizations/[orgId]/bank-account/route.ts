@@ -18,7 +18,7 @@ const UUID_RE =
 /**
  * The organization's payout destination.
  *
- * Gated on `bank_account.manage`, which only the org `owner` holds — a
+ * Gated on `bank_account.read` / `.replace`, which the org `owner` holds — a
  * delegated `admin` has no business reading or redirecting where the money
  * lands. Matches the RLS policy on organization_bank_accounts, which this route
  * bypasses by using the service-role client.
@@ -117,7 +117,7 @@ async function handleGet(
   const { data, error } = await supabaseAdmin
     .from("organization_bank_accounts")
     .select(
-      "bank_name, bank_code, account_holder, account_number, status, rejection_reason, verified_at, bank_holder_name",
+      "bank_name, bank_code, account_holder, account_number, status, rejection_reason, checked_at, bank_holder_name:chip_bank_holder_name",
     )
     .eq("organization_id", orgId)
     .eq("is_active", true)
@@ -134,12 +134,13 @@ async function handleGet(
     return NextResponse.json({ data: null }, { status: 200 });
   }
 
-  const { account_number, ...rest } = data;
+  const { account_number, checked_at, ...rest } = data;
 
   return NextResponse.json(
     {
       data: {
         ...rest,
+        verified_at: rest.status === "verified" ? checked_at : null,
         account_number_last4: account_number.slice(-4),
       },
     },

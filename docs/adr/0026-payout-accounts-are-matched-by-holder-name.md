@@ -9,6 +9,12 @@
   resubmission is a new row), so the approved name still can't change. Every
   organization has one, so the fallback to the submitted account holder only
   matters for a player.
+- Update (2026-12-22): since #1097 the bank's name is `chip_bank_holder_name`,
+  the review is `reviewed_by` / `reviewed_at` / `review_note`, and every verdict
+  stamps `checked_at` (`verified_at` is gone). Only organizations have payout
+  accounts now. A verdict for an account that was replaced in the meantime is
+  ignored, and a replaced account is deleted, or masked when a payout points at
+  it.
 
 ## Context
 

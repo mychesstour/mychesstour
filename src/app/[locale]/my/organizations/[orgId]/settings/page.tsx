@@ -67,7 +67,7 @@ export interface OrgDocumentSummary {
  * previously unreachable from anywhere in the app.
  *
  * Gated on `org.manage` (owner). The bank account additionally requires
- * `bank_account.manage`; the two are held by the same role today, but the check
+ * `bank_account.read`; the two are held by the same role today, but the check
  * is separate so a future role split doesn't silently widen who sees the payout
  * destination.
  */
@@ -115,7 +115,7 @@ export default async function OrganizationSettingsPage({
       ? supabaseAdmin
           .from("organization_bank_accounts")
           .select(
-            "bank_name, bank_code, account_holder, account_number, status, rejection_reason, verified_at, bank_holder_name",
+            "bank_name, bank_code, account_holder, account_number, status, rejection_reason, checked_at, bank_holder_name:chip_bank_holder_name",
           )
           .eq("organization_id", orgId)
           .eq("is_active", true)
@@ -138,7 +138,7 @@ export default async function OrganizationSettingsPage({
         account_number_last4: (bankRow.account_number as string).slice(-4),
         status: bankRow.status,
         rejection_reason: bankRow.rejection_reason,
-        verified_at: bankRow.verified_at,
+        verified_at: bankRow.status === "verified" ? bankRow.checked_at : null,
         bank_holder_name: bankRow.bank_holder_name,
       }
     : null;

@@ -160,7 +160,7 @@ export default async function AdminApplicationDetailPage({
       supabaseAdmin
         .from("organization_bank_accounts")
         .select(
-          "id, is_active, chip_bank_account_id, verified_at, created_at, bank_name, bank_code, account_holder, account_number, status, rejection_reason, bank_holder_name",
+          "id, is_active, chip_bank_account_id, checked_at, created_at, bank_name, bank_code, account_holder, account_number, status, rejection_reason, bank_holder_name:chip_bank_holder_name",
         )
         .eq("organization_id", id)
         // The newest row, not the active one: rejecting an application
@@ -199,7 +199,7 @@ export default async function AdminApplicationDetailPage({
         id: bankRow.id,
         is_active: bankRow.is_active,
         registered_with_chip: bankRow.chip_bank_account_id !== null,
-        verified_at: bankRow.verified_at,
+        verified_at: bankRow.status === "verified" ? bankRow.checked_at : null,
         waiting:
           bankRow.status === "pending" && bankRow.is_active
             ? waitingFor(bankRow.created_at, new Date())

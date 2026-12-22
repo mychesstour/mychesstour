@@ -373,14 +373,14 @@ isOneToOne: false
                   ]
                 },"organization_bank_accounts": {
                   Row: {
-                    "account_holder": string,"account_number": string,"bank_code": string,"bank_holder_name": string | null,"bank_name": string,"chip_bank_account_id": number | null,"created_at": string,"created_by": string | null,"id": string,"is_active": boolean,"name_review_note": string | null,"name_reviewed_at": string | null,"name_reviewed_by": string | null,"organization_id": string,"rejection_reason": string | null,"status": Database["public"]['Enums']["bank_account_status"],"updated_at": string,"verified_at": string | null
+                    "account_holder": string,"account_number": string,"bank_code": string,"bank_name": string,"checked_at": string | null,"chip_bank_account_id": number | null,"chip_bank_holder_name": string | null,"created_at": string,"created_by": string | null,"id": string,"is_active": boolean,"organization_id": string,"redacted_at": string | null,"rejection_reason": string | null,"review_note": string | null,"reviewed_at": string | null,"reviewed_by": string | null,"status": Database["public"]['Enums']["bank_account_status"]
                   }
                   ComputedFields: never
                   Insert: {
-                    "account_holder": string,"account_number": string,"bank_code": string,"bank_holder_name"?: string | null,"bank_name": string,"chip_bank_account_id"?: number | null,"created_at"?: string,"created_by"?: string | null,"id"?: string,"is_active"?: boolean,"name_review_note"?: string | null,"name_reviewed_at"?: string | null,"name_reviewed_by"?: string | null,"organization_id": string,"rejection_reason"?: string | null,"status"?: Database["public"]['Enums']["bank_account_status"],"updated_at"?: string,"verified_at"?: string | null
+                    "account_holder": string,"account_number": string,"bank_code": string,"bank_name": string,"checked_at"?: string | null,"chip_bank_account_id"?: number | null,"chip_bank_holder_name"?: string | null,"created_at"?: string,"created_by"?: string | null,"id"?: string,"is_active"?: boolean,"organization_id": string,"redacted_at"?: string | null,"rejection_reason"?: string | null,"review_note"?: string | null,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"status"?: Database["public"]['Enums']["bank_account_status"]
                   }
                   Update: {
-                    "account_holder"?: string,"account_number"?: string,"bank_code"?: string,"bank_holder_name"?: string | null,"bank_name"?: string,"chip_bank_account_id"?: number | null,"created_at"?: string,"created_by"?: string | null,"id"?: string,"is_active"?: boolean,"name_review_note"?: string | null,"name_reviewed_at"?: string | null,"name_reviewed_by"?: string | null,"organization_id"?: string,"rejection_reason"?: string | null,"status"?: Database["public"]['Enums']["bank_account_status"],"updated_at"?: string,"verified_at"?: string | null
+                    "account_holder"?: string,"account_number"?: string,"bank_code"?: string,"bank_name"?: string,"checked_at"?: string | null,"chip_bank_account_id"?: number | null,"chip_bank_holder_name"?: string | null,"created_at"?: string,"created_by"?: string | null,"id"?: string,"is_active"?: boolean,"organization_id"?: string,"redacted_at"?: string | null,"rejection_reason"?: string | null,"review_note"?: string | null,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"status"?: Database["public"]['Enums']["bank_account_status"]
                   }
                   Relationships: [
                     {
@@ -390,16 +390,16 @@ isOneToOne: false
       referencedRelation: "users"
       referencedColumns: ["id"]
     },{
-      foreignKeyName: "organization_bank_accounts_name_reviewed_by_fkey"
-      columns: ["name_reviewed_by"]
-isOneToOne: false
-      referencedRelation: "users"
-      referencedColumns: ["id"]
-    },{
       foreignKeyName: "organization_bank_accounts_organization_id_fkey"
       columns: ["organization_id"]
 isOneToOne: false
       referencedRelation: "organizations"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "organization_bank_accounts_reviewed_by_fkey"
+      columns: ["reviewed_by"]
+isOneToOne: false
+      referencedRelation: "users"
       referencedColumns: ["id"]
     }
                   ]
@@ -716,38 +716,6 @@ isOneToOne: false
                   }
                   Relationships: [
                     
-                  ]
-                },"player_bank_accounts": {
-                  Row: {
-                    "account_holder": string,"account_number": string,"bank_code": string,"bank_holder_name": string | null,"bank_name": string,"chip_bank_account_id": number | null,"created_at": string,"entered_by": string | null,"id": string,"is_active": boolean,"name_review_note": string | null,"name_reviewed_at": string | null,"name_reviewed_by": string | null,"player_id": string,"redacted_at": string | null,"rejection_reason": string | null,"status": Database["public"]['Enums']["bank_account_status"],"updated_at": string,"verified_at": string | null
-                  }
-                  ComputedFields: never
-                  Insert: {
-                    "account_holder": string,"account_number": string,"bank_code": string,"bank_holder_name"?: string | null,"bank_name": string,"chip_bank_account_id"?: number | null,"created_at"?: string,"entered_by"?: string | null,"id"?: string,"is_active"?: boolean,"name_review_note"?: string | null,"name_reviewed_at"?: string | null,"name_reviewed_by"?: string | null,"player_id": string,"redacted_at"?: string | null,"rejection_reason"?: string | null,"status"?: Database["public"]['Enums']["bank_account_status"],"updated_at"?: string,"verified_at"?: string | null
-                  }
-                  Update: {
-                    "account_holder"?: string,"account_number"?: string,"bank_code"?: string,"bank_holder_name"?: string | null,"bank_name"?: string,"chip_bank_account_id"?: number | null,"created_at"?: string,"entered_by"?: string | null,"id"?: string,"is_active"?: boolean,"name_review_note"?: string | null,"name_reviewed_at"?: string | null,"name_reviewed_by"?: string | null,"player_id"?: string,"redacted_at"?: string | null,"rejection_reason"?: string | null,"status"?: Database["public"]['Enums']["bank_account_status"],"updated_at"?: string,"verified_at"?: string | null
-                  }
-                  Relationships: [
-                    {
-      foreignKeyName: "player_bank_accounts_entered_by_fkey"
-      columns: ["entered_by"]
-isOneToOne: false
-      referencedRelation: "users"
-      referencedColumns: ["id"]
-    },{
-      foreignKeyName: "player_bank_accounts_name_reviewed_by_fkey"
-      columns: ["name_reviewed_by"]
-isOneToOne: false
-      referencedRelation: "users"
-      referencedColumns: ["id"]
-    },{
-      foreignKeyName: "player_bank_accounts_player_id_fkey"
-      columns: ["player_id"]
-isOneToOne: false
-      referencedRelation: "players"
-      referencedColumns: ["id"]
-    }
                   ]
                 },"player_details": {
                   Row: {
@@ -1973,9 +1941,6 @@ isOneToOne: false
                            },
 "set_organization_registered_name":
 { Args: { "p_name": string,"p_org_id": string }; Returns: undefined
-                           },
-"set_player_bank_account":
-{ Args: { "p_account_holder": string,"p_account_number": string,"p_bank_code": string,"p_bank_name": string,"p_entered_by"?: string,"p_player_id": string }; Returns: Json
                            },
 "set_prize_funder_contacts":
 { Args: { "p_contacts": Json,"p_tournament_id": string }; Returns: number

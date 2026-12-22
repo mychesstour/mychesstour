@@ -60,7 +60,7 @@ interface PayoutHistoryRow {
  * tournaments it organized and those it accepted as beneficiary.
  *
  * Gated on payout.view, which org admins hold. Bank details are deliberately absent:
- * where the money lands is bank_account.manage, owner only.
+ * where the money lands is bank_account.read, owner only.
  *
  * `early_payout` says how much could be requested early and, if nothing can, why.
  * `can_request_early_payout` is whether this viewer holds payout.request (owners).
