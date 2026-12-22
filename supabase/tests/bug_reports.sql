@@ -1,5 +1,5 @@
 -- =============================================================================
--- Regression test for the bug_reports table (#616).
+-- Regression test for the bug_reports table (#616, revised in #1121).
 --
 -- An in-app bug report is filed as an issue on the PUBLIC GitHub repo, so the
 -- issue never names the reporter. This table is where the reporter is kept,
@@ -11,8 +11,9 @@
 --   B3  a platform admin reads every report
 --   B4  the reporter link goes (SET NULL) when the account is deleted, and the
 --       report itself stays
---   B5  chk_bug_report_filed: an issue number and filed_at come together
---   B6  chk_bug_report_description rejects a blank report
+--   B5  chk_bug_reports_filed: an issue number and filed_at come together
+--   B6  chk_bug_reports_description rejects a blank report
+--   B7  chk_bug_reports_filing_error: a filed report keeps no filing error
 --
 -- HOW TO RUN: paste into the Supabase SQL editor (service role) AFTER applying
 -- the current migrations. Runs inside a transaction that ROLLBACKs, so it builds
@@ -127,7 +128,7 @@ BEGIN
     UPDATE bug_reports SET github_issue_number = 42 WHERE id = v_report;
     RAISE EXCEPTION 'B5 FAIL: an issue number was stored without filed_at';
   EXCEPTION WHEN check_violation THEN
-    NULL;
+    IF SQLERRM NOT LIKE '%chk_bug_reports_filed%' THEN RAISE; END IF;
   END;
   UPDATE bug_reports SET github_issue_number = 42, filed_at = now() WHERE id = v_report;
   RAISE NOTICE 'B5 PASS — a filed report records both the issue number and filed_at';
@@ -137,9 +138,20 @@ BEGIN
     INSERT INTO bug_reports (description) VALUES (E'  \n ');
     RAISE EXCEPTION 'B6 FAIL: a blank description was stored';
   EXCEPTION WHEN check_violation THEN
-    NULL;
+    IF SQLERRM NOT LIKE '%chk_bug_reports_description%' THEN RAISE; END IF;
   END;
   RAISE NOTICE 'B6 PASS — a blank description is refused';
+
+  -- ===== B7: a filed report keeps no filing error ===========================
+  BEGIN
+    UPDATE bug_reports SET filing_error = 'GitHub 502' WHERE id = v_report;
+    RAISE EXCEPTION 'B7 FAIL: a filed report kept a filing error';
+  EXCEPTION WHEN check_violation THEN
+    IF SQLERRM NOT LIKE '%chk_bug_reports_filing_error%' THEN RAISE; END IF;
+  END;
+  UPDATE bug_reports SET github_issue_number = NULL, filed_at = NULL, filing_error = 'GitHub 502'
+  WHERE id = v_report;
+  RAISE NOTICE 'B7 PASS — only an unfiled report keeps why filing failed';
 
   RAISE NOTICE 'ALL SCENARIOS PASSED';
 END;
