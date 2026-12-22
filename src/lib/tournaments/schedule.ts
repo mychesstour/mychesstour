@@ -1,8 +1,4 @@
-import {
-  addCalendarDays,
-  toInstantInTimeZone,
-  toLocalDateTimeInput,
-} from "@/lib/tournaments/datetime";
+import { addCalendarDays } from "@/lib/tournaments/datetime";
 
 export const MAX_SCHEDULE_ITEMS = 50;
 const SCHEDULE_TITLE_MAX = 120;
@@ -18,33 +14,29 @@ export type ScheduleItemProblem = "title" | "times" | "order" | "outside_dates";
 interface TournamentDates {
   startDate: string;
   endDate: string;
-  timeZone: string;
 }
 
-function instant(value: string): number {
-  return new Date(value).getTime();
-}
+const WALL_CLOCK = /^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2})(:\d{2})?/;
 
-function dateWindow({ startDate, endDate, timeZone }: TournamentDates) {
-  return {
-    first: instant(toInstantInTimeZone(`${startDate}T00:00`, timeZone)),
-    last: instant(
-      toInstantInTimeZone(`${addCalendarDays(endDate, 1)}T00:00`, timeZone),
-    ),
-  };
+export function wallClock(value: string): string | null {
+  const match = WALL_CLOCK.exec(value);
+  if (!match) return null;
+  const normalized = `${match[1]}T${match[2]}${match[3] ?? ":00"}`;
+  return Number.isNaN(Date.parse(`${normalized}Z`)) ? null : normalized;
 }
 
 export function scheduleItemProblem(
   item: ScheduleItem,
-  dates: TournamentDates,
+  { startDate, endDate }: TournamentDates,
 ): ScheduleItemProblem | null {
   const title = item.title.trim();
   if (!title || title.length > SCHEDULE_TITLE_MAX) return "title";
-  const starts = instant(item.starts_at);
-  const ends = instant(item.ends_at);
-  if (Number.isNaN(starts) || Number.isNaN(ends)) return "times";
+  const starts = wallClock(item.starts_at);
+  const ends = wallClock(item.ends_at);
+  if (!starts || !ends) return "times";
   if (ends < starts) return "order";
-  const { first, last } = dateWindow(dates);
+  const first = `${startDate}T00:00:00`;
+  const last = `${addCalendarDays(endDate, 1)}T00:00:00`;
   if (starts < first || ends > last) return "outside_dates";
   return null;
 }
@@ -86,18 +78,19 @@ export interface ScheduleDay {
   items: ScheduleItem[];
 }
 
-export function groupScheduleByDay(
-  items: ScheduleItem[],
-  timeZone: string,
-): ScheduleDay[] {
+function sortKey(value: string): string {
+  return wallClock(value) ?? value;
+}
+
+export function groupScheduleByDay(items: ScheduleItem[]): ScheduleDay[] {
   const days = new Map<string, ScheduleItem[]>();
   const sorted = [...items].sort(
     (a, b) =>
-      instant(a.starts_at) - instant(b.starts_at) ||
-      instant(a.ends_at) - instant(b.ends_at),
+      sortKey(a.starts_at).localeCompare(sortKey(b.starts_at)) ||
+      sortKey(a.ends_at).localeCompare(sortKey(b.ends_at)),
   );
   for (const item of sorted) {
-    const date = toLocalDateTimeInput(item.starts_at, timeZone).slice(0, 10);
+    const date = sortKey(item.starts_at).slice(0, 10);
     const list = days.get(date) ?? [];
     list.push(item);
     days.set(date, list);

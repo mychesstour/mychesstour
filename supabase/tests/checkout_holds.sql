@@ -161,10 +161,10 @@ BEGIN
   v_d := pg_temp.draft(v_org, current_date + 40);
   PERFORM replace_tournament_schedule(v_d, jsonb_build_array(jsonb_build_object(
     'title', 'Round 1',
-    'starts_at', ((current_date + 40)::timestamp + interval '9 hours') AT TIME ZONE 'Asia/Kuala_Lumpur',
-    'ends_at',   ((current_date + 40)::timestamp + interval '12 hours') AT TIME ZONE 'Asia/Kuala_Lumpur')));
+    'starts_at', (current_date + 40)::timestamp + interval '9 hours',
+    'ends_at',   (current_date + 40)::timestamp + interval '12 hours')));
   UPDATE tournaments SET start_date = NULL WHERE id = v_d;
-  SELECT count(*) INTO v_n FROM tournament_schedule_items WHERE tournament_id = v_d;
+  SELECT count(*) INTO v_n FROM tournament_schedules WHERE tournament_id = v_d;
   IF v_n <> 0 THEN
     RAISE EXCEPTION 'H4 FAIL: clearing the start date left % item(s)', v_n;
   END IF;

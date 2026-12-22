@@ -104,6 +104,24 @@ describe("toEntryFees", () => {
     );
   });
 
+  it("ends the early bird at the deadline when its last day runs past it", () => {
+    const data = feesData({
+      standardFee: 50,
+      tiers: [
+        tier({ type: "early_bird", amount: 40, validUntil: "2026-02-19" }),
+      ],
+    });
+
+    expect(
+      toEntryFees(data, "Asia/Kuala_Lumpur", "2026-02-19T10:00:00.000Z")[0]
+        .early_bird_until,
+    ).toBe("2026-02-19T10:00:00.000Z");
+    expect(
+      toEntryFees(data, "Asia/Kuala_Lumpur", "2026-02-25T10:00:00.000Z")[0]
+        .early_bird_until,
+    ).toBe("2026-02-19T23:59:59+08:00");
+  });
+
   it("leaves out a zero lower bound, which every rating and age meets", () => {
     const fees = toEntryFees(
       feesData({

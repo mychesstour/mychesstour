@@ -42,8 +42,8 @@ const TOUR_ID = "cccccccc-0000-0000-0000-000000000001";
 
 const ROUND_1 = {
   title: "Round 1",
-  starts_at: "2026-08-01T09:00:00+08:00",
-  ends_at: "2026-08-01T13:00:00+08:00",
+  starts_at: "2026-08-01T09:00:00",
+  ends_at: "2026-08-01T13:00:00",
 };
 
 function put(body: unknown, id = TOUR_ID) {
@@ -150,8 +150,8 @@ describe("PUT .../tournaments/[id]/schedule", () => {
         ROUND_1,
         {
           title: "Prize giving",
-          starts_at: "2026-08-03T18:00:00+08:00",
-          ends_at: "2026-08-03T19:00:00+08:00",
+          starts_at: "2026-08-03T18:00:00",
+          ends_at: "2026-08-03T19:00:00",
         },
       ],
     });

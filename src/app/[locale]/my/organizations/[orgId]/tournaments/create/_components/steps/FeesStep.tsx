@@ -168,7 +168,9 @@ export default function FeesStep() {
     registerStepHandler,
     isLocked,
     commission,
+    formatData,
   } = useTournamentWizard();
+  const deadlineDate = formatData.registrationDeadline.slice(0, 10);
   const rate = commission?.rate ?? null;
   const minCents = commission?.minCents ?? 0;
   const locked = isLocked("entry_fees");
@@ -181,7 +183,7 @@ export default function FeesStep() {
   const dropdownRef = useRef<HTMLDivElement>(null);
 
   // Errors are derived from the form — no need to mirror them into state.
-  const errors = showErrors ? validateFees(form) : NO_ERRORS;
+  const errors = showErrors ? validateFees(form, deadlineDate) : NO_ERRORS;
 
   useEffect(() => {
     function handler(e: MouseEvent) {
@@ -232,7 +234,7 @@ export default function FeesStep() {
       return;
     }
     setShowErrors(true);
-    const fieldErrors = validateFees(form);
+    const fieldErrors = validateFees(form, deadlineDate);
     const hasErrors =
       !!fieldErrors.standardFee || Object.keys(fieldErrors.tiers).length > 0;
     if (hasErrors) return;

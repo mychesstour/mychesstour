@@ -112,7 +112,6 @@ async function handlePut(
     ? {
         startDate: tournament.start_date,
         endDate: tournament.end_date,
-        timeZone,
       }
     : null;
   for (const item of items) {

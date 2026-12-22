@@ -5,11 +5,11 @@
 -- Covers:
 --   K1  ids that never leave the server are identity integers of the right
 --       size, and role_id / permission_id follow roles and permissions
---   K2  tournament_schedule_items and prize_funder_contacts have no id; their
+--   K2  tournament_schedules and prize_funder_contacts have no id; their
 --       primary keys are the natural keys
 --   K3  set_prize_funder_contacts upserts on funder_key: a funder re-entered
 --       in another case or with spaces updates the one row
---   K4  a schedule item's audit row is keyed by its tournament
+--   K4  schedule items are not audited (#1105)
 --   K5  the four redundant or unused indexes are gone
 --
 -- HOW TO RUN: paste into the Supabase SQL editor (service role) AFTER applying
@@ -68,7 +68,7 @@ BEGIN
   IF EXISTS (
     SELECT 1 FROM information_schema.columns
      WHERE table_schema = 'public' AND column_name = 'id'
-       AND table_name IN ('tournament_schedule_items', 'prize_funder_contacts')
+       AND table_name IN ('tournament_schedules', 'prize_funder_contacts')
   ) THEN
     RAISE EXCEPTION 'K2 FAIL: a natural-key table still has an id';
   END IF;
@@ -76,11 +76,11 @@ BEGIN
     SELECT c.conrelid::regclass::text, pg_get_constraintdef(c.oid)
       FROM pg_constraint c
      WHERE c.contype = 'p'
-       AND c.conrelid IN ('tournament_schedule_items'::regclass,
+       AND c.conrelid IN ('tournament_schedules'::regclass,
                           'prize_funder_contacts'::regclass)
   LOOP
     IF v_type <> (CASE v_pk
-                    WHEN 'tournament_schedule_items' THEN 'PRIMARY KEY (tournament_id, sort_order)'
+                    WHEN 'tournament_schedules' THEN 'PRIMARY KEY (tournament_id, sort_order)'
                     WHEN 'prize_funder_contacts' THEN 'PRIMARY KEY (tournament_id, funder_key)'
                   END) THEN
       RAISE EXCEPTION 'K2 FAIL: % has %', v_pk, v_type;
@@ -88,7 +88,7 @@ BEGIN
   END LOOP;
   IF (SELECT count(*) FROM pg_constraint
        WHERE contype = 'p'
-         AND conrelid IN ('tournament_schedule_items'::regclass,
+         AND conrelid IN ('tournament_schedules'::regclass,
                           'prize_funder_contacts'::regclass)) <> 2 THEN
     RAISE EXCEPTION 'K2 FAIL: a natural-key table has no primary key';
   END IF;
@@ -117,16 +117,15 @@ BEGIN
   RAISE NOTICE 'K3 PASS — funder contacts upsert on funder_key';
 
   -- ===== K4 ===============================================================
-  INSERT INTO tournament_schedule_items (tournament_id, title, starts_at, ends_at, sort_order)
+  INSERT INTO tournament_schedules (tournament_id, title, starts_at, ends_at, sort_order)
     VALUES (v_t, 'Round 1', (current_date + 30) + time '09:00', (current_date + 30) + time '12:00', 0);
-  IF NOT EXISTS (
+  IF EXISTS (
     SELECT 1 FROM audit_logs
-     WHERE table_name = 'tournament_schedule_items'
-       AND action = 'INSERT' AND record_id = v_t::text
+     WHERE table_name = 'tournament_schedules' AND record_id = v_t::text
   ) THEN
-    RAISE EXCEPTION 'K4 FAIL: the schedule item''s audit row isn''t keyed by its tournament';
+    RAISE EXCEPTION 'K4 FAIL: schedule items are audited';
   END IF;
-  RAISE NOTICE 'K4 PASS — schedule audit rows are keyed by tournament';
+  RAISE NOTICE 'K4 PASS — schedule items are not audited (#1105)';
 
   -- ===== K5 ===============================================================
   SELECT count(*) INTO v_count FROM pg_indexes

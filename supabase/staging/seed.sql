@@ -834,6 +834,20 @@ BEGIN
       (1, new_t_id, 'standard', t_fee, NULL, t_early_until, (t_fee * 0.2)::integer),
       (2, new_t_id, 'age_based', (t_fee * 0.6)::integer, 13, NULL, NULL);
 
+    -- The agenda, in wall-clock times at the venue (tournament_schedules):
+    -- check-in, the rounds (a classical event's split over its two days),
+    -- and the prize giving on the last day.
+    INSERT INTO public.tournament_schedules (tournament_id, sort_order, title, starts_at, ends_at)
+    SELECT new_t_id, row_number() OVER (ORDER BY ord) - 1, item.title, item.starts_at, item.ends_at
+    FROM (VALUES
+      (1, 'Registration and check-in', t_start + time '08:00', t_start + time '08:45'),
+      (2, CASE WHEN pl_format[idx] = 'classical' THEN 'Rounds 1–4' ELSE 'All rounds' END,
+       t_start + time '09:00', t_start + time '18:00'),
+      (3, 'Rounds 5–7', t_end + time '09:00', t_end + time '17:00'),
+      (4, 'Prize giving', t_end + time '18:00', t_end + time '18:30')
+    ) AS item(ord, title, starts_at, ends_at)
+    WHERE item.title <> 'Rounds 5–7' OR pl_format[idx] = 'classical';
+
     -- The insert made the tournament_details row (create_tournament_details)
     -- and, for a published one, fixed its commission from the organization's
     -- plan (fix_tournament_commission_rate). The publisher is the owner.

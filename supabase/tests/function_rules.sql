@@ -85,11 +85,9 @@ BEGIN
   INSERT INTO tournament_cancellation_requests (tournament_id, requested_by, reason)
     VALUES (v_t, v_owner, 'Venue lost')
     RETURNING id INTO v_req;
-  INSERT INTO tournament_schedule_items (tournament_id, title, starts_at, ends_at, sort_order)
-    VALUES (v_t, 'Round 1', now() + interval '30 days', now() + interval '30 days 3 hours', 0);
   INSERT INTO organization_registered_names (organization_id, registered_name)
     VALUES (v_org, 'FR ORGANISATION');
-  FOREACH v_name IN ARRAY ARRAY['tournament_cancellation_requests', 'tournament_schedule_items',
+  FOREACH v_name IN ARRAY ARRAY['tournament_cancellation_requests',
                                 'organization_registered_names'] LOOP
     IF NOT EXISTS (
       SELECT 1 FROM audit_logs

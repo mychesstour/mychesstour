@@ -1,13 +1,14 @@
 -- =============================================================================
--- DB regression test for tournament schedules (#524):
+-- DB regression test for tournament schedules (#524, tournament_schedules
+-- #1105), whose times are wall-clock times at the venue:
 --   * replace_tournament_schedule stores items in start order and replaces the
 --     previous schedule; it refuses items outside the dates, an end before the
 --     start, a blank title, too many items, and a started or cancelled
 --     tournament
---   * tournament_end_instant uses the last item's end only when it falls on
---     the final day, else midnight after end_date
+--   * correcting the tournament's timezone leaves the wall-clock times alone
+--     (tournament_end_instant has its own suite)
 --   * moving the start date moves the items by the same number of days at the
---     venue's wall clock, including the reschedule bypass (#592)
+--     venue's wall clock
 --   * a published tournament's schedule is public; a draft's isn't, and
 --     clients can't write items
 --
@@ -27,18 +28,14 @@ DECLARE
   v_start   date := current_date + 30;
   v_tz      text;
   v_count   integer;
-  v_end     timestamptz;
   v_titles  text;
   v_items   jsonb;
   v_failed  boolean;
   v_msg     text;
-  v_user    uuid;
-  v_res     jsonb;
-  v_pay     uuid;
-  v_gross   integer;
 
 BEGIN
-  INSERT INTO organizations (name, entity_type) VALUES ('SCHEDULE ORG', 'individual') RETURNING id INTO v_org;
+  v_org := test.organization('SCHEDULE ORG');
+  INSERT INTO organization_pricing_plans (organization_id, plan) VALUES (v_org, 'standard');
 
   INSERT INTO tournaments (
     organization_id, name, venue_name, venue_state, venue_city,
@@ -79,16 +76,16 @@ BEGIN
 
   -- ===== S1: stored in start order, replacing what was there ===============
   PERFORM replace_tournament_schedule(v_t, jsonb_build_array(
-    jsonb_build_object('title', 'Round 2', 'starts_at', (v_start::timestamp + interval '14 hours') AT TIME ZONE v_tz, 'ends_at', (v_start::timestamp + interval '18 hours') AT TIME ZONE v_tz),
-    jsonb_build_object('title', 'Old item', 'starts_at', (v_start::timestamp + interval '8 hours') AT TIME ZONE v_tz, 'ends_at', (v_start::timestamp + interval '9 hours') AT TIME ZONE v_tz)
+    jsonb_build_object('title', 'Round 2', 'starts_at', v_start::timestamp + interval '14 hours', 'ends_at', (v_start::timestamp + interval '18 hours')),
+    jsonb_build_object('title', 'Old item', 'starts_at', (v_start::timestamp + interval '8 hours'), 'ends_at', (v_start::timestamp + interval '9 hours'))
   ));
   v_count := replace_tournament_schedule(v_t, jsonb_build_array(
-    jsonb_build_object('title', ' Round 2 ', 'starts_at', (v_start::timestamp + interval '14 hours') AT TIME ZONE v_tz, 'ends_at', (v_start::timestamp + interval '18 hours') AT TIME ZONE v_tz),
-    jsonb_build_object('title', 'Round 1', 'starts_at', (v_start::timestamp + interval '9 hours') AT TIME ZONE v_tz, 'ends_at', (v_start::timestamp + interval '13 hours') AT TIME ZONE v_tz),
-    jsonb_build_object('title', 'Prize giving', 'starts_at', ((v_start + 1)::timestamp + interval '18 hours') AT TIME ZONE v_tz, 'ends_at', ((v_start + 1)::timestamp + interval '18 hours') AT TIME ZONE v_tz)
+    jsonb_build_object('title', ' Round 2 ', 'starts_at', v_start::timestamp + interval '14 hours', 'ends_at', (v_start::timestamp + interval '18 hours')),
+    jsonb_build_object('title', 'Round 1', 'starts_at', (v_start::timestamp + interval '9 hours'), 'ends_at', (v_start::timestamp + interval '13 hours')),
+    jsonb_build_object('title', 'Prize giving', 'starts_at', ((v_start + 1)::timestamp + interval '18 hours'), 'ends_at', ((v_start + 1)::timestamp + interval '18 hours'))
   ));
   SELECT string_agg(title, ',' ORDER BY sort_order) INTO v_titles
-    FROM tournament_schedule_items WHERE tournament_id = v_t;
+    FROM tournament_schedules WHERE tournament_id = v_t;
   IF v_count <> 3 OR v_titles IS DISTINCT FROM 'Round 1,Round 2,Prize giving' THEN
     RAISE EXCEPTION 'S1 FAIL: expected Round 1,Round 2,Prize giving, got % (%)', v_titles, v_count;
   END IF;
@@ -98,21 +95,21 @@ BEGIN
   FOR v_items, v_msg IN
     SELECT * FROM (VALUES
       (jsonb_build_array(jsonb_build_object('title', 'Too early',
-         'starts_at', (v_start::timestamp - interval '1 hour') AT TIME ZONE v_tz,
-         'ends_at', (v_start::timestamp + interval '1 hour') AT TIME ZONE v_tz)), 'SCHEDULE_INVALID: outside_dates'),
+         'starts_at', (v_start::timestamp - interval '1 hour'),
+         'ends_at', (v_start::timestamp + interval '1 hour'))), 'SCHEDULE_INVALID: outside_dates'),
       (jsonb_build_array(jsonb_build_object('title', 'Too late',
-         'starts_at', ((v_start + 1)::timestamp + interval '23 hours') AT TIME ZONE v_tz,
-         'ends_at', ((v_start + 2)::timestamp + interval '1 hour') AT TIME ZONE v_tz)), 'SCHEDULE_INVALID: outside_dates'),
+         'starts_at', ((v_start + 1)::timestamp + interval '23 hours'),
+         'ends_at', ((v_start + 2)::timestamp + interval '1 hour'))), 'SCHEDULE_INVALID: outside_dates'),
       (jsonb_build_array(jsonb_build_object('title', 'Backwards',
-         'starts_at', (v_start::timestamp + interval '10 hours') AT TIME ZONE v_tz,
-         'ends_at', (v_start::timestamp + interval '9 hours') AT TIME ZONE v_tz)), 'SCHEDULE_INVALID: order'),
+         'starts_at', (v_start::timestamp + interval '10 hours'),
+         'ends_at', (v_start::timestamp + interval '9 hours'))), 'SCHEDULE_INVALID: order'),
       (jsonb_build_array(jsonb_build_object('title', '   ',
-         'starts_at', (v_start::timestamp + interval '9 hours') AT TIME ZONE v_tz,
-         'ends_at', (v_start::timestamp + interval '10 hours') AT TIME ZONE v_tz)), 'SCHEDULE_INVALID: title'),
+         'starts_at', (v_start::timestamp + interval '9 hours'),
+         'ends_at', (v_start::timestamp + interval '10 hours'))), 'SCHEDULE_INVALID: title'),
       (jsonb_build_array(jsonb_build_object('title', 'Garbage', 'starts_at', 'soon', 'ends_at', 'later')), 'SCHEDULE_INVALID: times'),
       ((SELECT jsonb_agg(jsonb_build_object('title', 'Item ' || g,
-         'starts_at', (v_start::timestamp + interval '9 hours') AT TIME ZONE v_tz,
-         'ends_at', (v_start::timestamp + interval '10 hours') AT TIME ZONE v_tz))
+         'starts_at', (v_start::timestamp + interval '9 hours'),
+         'ends_at', (v_start::timestamp + interval '10 hours')))
         FROM generate_series(1, 51) g), 'SCHEDULE_INVALID: too_many')
     ) AS cases(items, expected)
   LOOP
@@ -130,7 +127,7 @@ BEGIN
     END IF;
   END LOOP;
 
-  SELECT count(*) INTO v_count FROM tournament_schedule_items WHERE tournament_id = v_t;
+  SELECT count(*) INTO v_count FROM tournament_schedules WHERE tournament_id = v_t;
   IF v_count <> 3 THEN
     RAISE EXCEPTION 'S2 FAIL: a refused write changed the schedule (% items)', v_count;
   END IF;
@@ -161,76 +158,61 @@ BEGIN
   END;
   RAISE NOTICE 'S2 PASS — items outside the dates, backwards, untitled, unreadable or too many are refused, as is a started or cancelled tournament';
 
-  -- ===== S3: the payout anchor =============================================
-  v_end := tournament_end_instant(v_t);
-  IF v_end <> ((v_start + 1)::timestamp + interval '18 hours') AT TIME ZONE v_tz THEN
-    RAISE EXCEPTION 'S3 FAIL: end instant % should be the prize giving at 18:00 on the last day', v_end;
+  -- ===== S3: a timezone correction keeps the wall clock ===================
+  UPDATE tournaments SET timezone = 'Asia/Bangkok' WHERE id = v_t;
+  SELECT count(*) INTO v_count FROM tournament_schedules
+   WHERE tournament_id = v_t AND starts_at = v_start::timestamp + interval '9 hours';
+  IF v_count <> 1 THEN
+    RAISE EXCEPTION 'S3 FAIL: correcting the timezone moved Round 1 off 09:00';
   END IF;
-
-  IF tournament_end_instant(v_draft) <> (v_start + 1)::timestamp AT TIME ZONE v_tz THEN
-    RAISE EXCEPTION 'S3 FAIL: with no schedule the end should be midnight after end_date';
-  END IF;
-
-  PERFORM replace_tournament_schedule(v_t, jsonb_build_array(
-    jsonb_build_object('title', 'Round 1', 'starts_at', (v_start::timestamp + interval '9 hours') AT TIME ZONE v_tz, 'ends_at', (v_start::timestamp + interval '13 hours') AT TIME ZONE v_tz)
-  ));
-  IF tournament_end_instant(v_t) <> (v_start + 2)::timestamp AT TIME ZONE v_tz THEN
-    RAISE EXCEPTION 'S3 FAIL: a schedule that stops before the last day should leave the end at midnight';
-  END IF;
-  RAISE NOTICE 'S3 PASS — the end is the last item''s end only when it falls on the final day';
+  UPDATE tournaments SET timezone = v_tz WHERE id = v_t;
+  RAISE NOTICE 'S3 PASS — a timezone correction leaves the items at their wall-clock times';
 
   -- ===== S4: items follow the start date ===================================
   PERFORM replace_tournament_schedule(v_draft, jsonb_build_array(
-    jsonb_build_object('title', 'Round 1', 'starts_at', (v_start::timestamp + interval '9 hours') AT TIME ZONE v_tz, 'ends_at', (v_start::timestamp + interval '12 hours') AT TIME ZONE v_tz)
+    jsonb_build_object('title', 'Round 1', 'starts_at', (v_start::timestamp + interval '9 hours'), 'ends_at', (v_start::timestamp + interval '12 hours'))
   ));
   UPDATE tournaments SET start_date = start_date + 7, end_date = end_date + 7 WHERE id = v_draft;
-  SELECT count(*) INTO v_count FROM tournament_schedule_items
+  SELECT count(*) INTO v_count FROM tournament_schedules
    WHERE tournament_id = v_draft
-     AND starts_at = ((v_start + 7)::timestamp + interval '9 hours') AT TIME ZONE v_tz
-     AND ends_at = ((v_start + 7)::timestamp + interval '12 hours') AT TIME ZONE v_tz;
+     AND starts_at = (v_start + 7)::timestamp + interval '9 hours'
+     AND ends_at = (v_start + 7)::timestamp + interval '12 hours';
   IF v_count <> 1 THEN
     RAISE EXCEPTION 'S4 FAIL: the item did not move a week with the dates';
   END IF;
 
   UPDATE tournaments SET end_date = end_date + 1 WHERE id = v_draft;
-  SELECT count(*) INTO v_count FROM tournament_schedule_items
+  SELECT count(*) INTO v_count FROM tournament_schedules
    WHERE tournament_id = v_draft
-     AND starts_at = ((v_start + 7)::timestamp + interval '9 hours') AT TIME ZONE v_tz;
+     AND starts_at = (v_start + 7)::timestamp + interval '9 hours';
   IF v_count <> 1 THEN
     RAISE EXCEPTION 'S4 FAIL: changing only the end date moved the items';
   END IF;
 
-  v_user := test.account('sch-a@test.local', 'Aina', 'T');
-  v_res := test.create_registration_with_payment(test.pid(v_user), v_t, 'standard', 10000);
-  v_pay := (v_res->>'payment_id')::uuid;
-  SELECT gross_amount_cents INTO v_gross FROM payments WHERE id = v_pay;
-  PERFORM test.settle_registration_payment(v_pay, true, v_gross, 'visa');
-  PERFORM set_config('app.reschedule_tournament_id', v_t::text, true);
   UPDATE tournaments SET start_date = start_date + 14, end_date = end_date + 14 WHERE id = v_t;
-  PERFORM set_config('app.reschedule_tournament_id', '', true);
-  SELECT count(*) INTO v_count FROM tournament_schedule_items
+  SELECT count(*) INTO v_count FROM tournament_schedules
    WHERE tournament_id = v_t
-     AND starts_at = ((v_start + 14)::timestamp + interval '9 hours') AT TIME ZONE v_tz;
+     AND starts_at = (v_start + 14)::timestamp + interval '9 hours';
   IF v_count <> 1 THEN
-    RAISE EXCEPTION 'S4 FAIL: a reschedule did not move the schedule';
+    RAISE EXCEPTION 'S4 FAIL: a published tournament''s schedule did not move with its dates';
   END IF;
   RAISE NOTICE 'S4 PASS — moving the start moves the items by the same days at the same wall-clock time';
 
   -- ===== S5: who can read and write ========================================
   PERFORM set_config('request.jwt.claims', '{}', true);
   SET LOCAL ROLE anon;
-  SELECT count(*) INTO v_count FROM tournament_schedule_items WHERE tournament_id = v_t;
-  IF v_count <> 1 THEN
+  SELECT count(*) INTO v_count FROM tournament_schedules WHERE tournament_id = v_t;
+  IF v_count <> 3 THEN
     RESET ROLE;
     RAISE EXCEPTION 'S5 FAIL: a published tournament''s schedule is hidden from the public (% rows)', v_count;
   END IF;
-  SELECT count(*) INTO v_count FROM tournament_schedule_items WHERE tournament_id = v_draft;
+  SELECT count(*) INTO v_count FROM tournament_schedules WHERE tournament_id = v_draft;
   IF v_count <> 0 THEN
     RESET ROLE;
     RAISE EXCEPTION 'S5 FAIL: a draft''s schedule is public';
   END IF;
   BEGIN
-    DELETE FROM tournament_schedule_items WHERE tournament_id = v_t;
+    DELETE FROM tournament_schedules WHERE tournament_id = v_t;
     RESET ROLE;
     RAISE EXCEPTION 'S5 FAIL: anon deleted schedule items';
   EXCEPTION WHEN insufficient_privilege THEN

@@ -28,7 +28,10 @@ function belowMinimum(amount: number | ""): boolean {
   return cents > 0 && cents < MIN_PAID_FEE_CENTS;
 }
 
-export function validateFees(data: FeesData): FeesErrors {
+export function validateFees(
+  data: FeesData,
+  deadlineDate: string = "",
+): FeesErrors {
   const errors: FeesErrors = { tiers: {} };
 
   if (data.standardFee === "") {
@@ -58,6 +61,9 @@ export function validateFees(data: FeesData): FeesErrors {
 
     if (tier.type === "early_bird") {
       if (!tier.validUntil) te.validUntil = "validUntilRequired";
+      else if (deadlineDate && tier.validUntil > deadlineDate) {
+        te.validUntil = "earlyBirdAfterDeadline";
+      }
     } else if (tier.type === "titled_players") {
       if (tier.titles.length === 0) te.titles = "titlesRequired";
     } else if (tier.type === "rating_based") {

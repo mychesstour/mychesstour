@@ -21,7 +21,7 @@ export default function ManageSchedule({
   const t = useTranslations("OrgManage");
   const outside =
     startDate && endDate
-      ? countItemsOutsideDates(items, { startDate, endDate, timeZone })
+      ? countItemsOutsideDates(items, { startDate, endDate })
       : items.length;
 
   return (

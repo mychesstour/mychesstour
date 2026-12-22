@@ -104,7 +104,13 @@ export default function WizardShell({
       basicInfoData.venueCountry,
       basicInfoData.venueState,
     );
-    const entryFees = toEntryFees(feesData, timeZone);
+    const entryFees = toEntryFees(
+      feesData,
+      timeZone,
+      formatData.registrationDeadline
+        ? toInstantInTimeZone(formatData.registrationDeadline, timeZone)
+        : null,
+    );
 
     // Funding is persisted as a nested object (matching PrizesJson) rather than
     // flat columns, and omitted entirely when the source hasn't been chosen —
@@ -305,17 +311,13 @@ export default function WizardShell({
   // the next attempt must update that tournament rather than create a second one.
   async function syncSchedule(id: string): Promise<SaveResult> {
     if (isLocked("schedule")) return { ok: true, id };
-    const timeZone = timeZoneForRegion(
-      basicInfoData.venueCountry,
-      basicInfoData.venueState,
-    );
     const res = await fetch(
       `/api/v1/organizations/${orgId}/tournaments/${id}/schedule`,
       {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          items: toScheduleItems(formatData.schedule ?? [], timeZone),
+          items: toScheduleItems(formatData.schedule ?? []),
         }),
       },
     );

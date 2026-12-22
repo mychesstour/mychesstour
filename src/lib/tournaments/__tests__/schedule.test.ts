@@ -4,22 +4,40 @@ import {
   groupScheduleByDay,
   parseScheduleItems,
   scheduleItemProblem,
+  wallClock,
 } from "../schedule";
 import { formatInstantTime } from "../datetime";
 
 const KL = "Asia/Kuala_Lumpur";
-const DATES = { startDate: "2027-03-06", endDate: "2027-03-07", timeZone: KL };
+const DATES = { startDate: "2027-03-06", endDate: "2027-03-07" };
 const item = (starts_at: string, ends_at: string, title = "Round 1") => ({
   title,
   starts_at,
   ends_at,
 });
 
+describe("wallClock", () => {
+  it("reads the venue wall clock as written, seconds optional", () => {
+    expect(wallClock("2027-03-06T09:00")).toBe("2027-03-06T09:00:00");
+    expect(wallClock("2027-03-06 09:00:30")).toBe("2027-03-06T09:00:30");
+  });
+
+  it("ignores an offset, as the database does", () => {
+    expect(wallClock("2027-03-06T09:00:00+08:00")).toBe("2027-03-06T09:00:00");
+    expect(wallClock("2027-03-06T09:00:00Z")).toBe("2027-03-06T09:00:00");
+  });
+
+  it("refuses anything that isn't a date and time", () => {
+    expect(wallClock("soon")).toBeNull();
+    expect(wallClock("2027-13-40T09:00")).toBeNull();
+  });
+});
+
 describe("scheduleItemProblem", () => {
-  it("accepts an item inside the dates at the venue", () => {
+  it("accepts an item inside the dates", () => {
     expect(
       scheduleItemProblem(
-        item("2027-03-06T09:00:00+08:00", "2027-03-06T13:00:00+08:00"),
+        item("2027-03-06T09:00:00", "2027-03-06T13:00:00"),
         DATES,
       ),
     ).toBeNull();
@@ -28,32 +46,29 @@ describe("scheduleItemProblem", () => {
   it("accepts the first and last minutes of the tournament", () => {
     expect(
       scheduleItemProblem(
-        item("2027-03-06T00:00:00+08:00", "2027-03-08T00:00:00+08:00"),
+        item("2027-03-06T00:00:00", "2027-03-08T00:00:00"),
         DATES,
       ),
     ).toBeNull();
   });
 
-  it("reads the dates in the venue's zone, not UTC", () => {
+  it("compares wall clocks, whatever offset a client adds", () => {
     expect(
       scheduleItemProblem(
-        item("2027-03-05T17:00:00Z", "2027-03-05T18:00:00Z"),
+        item("2027-03-06T01:00:00Z", "2027-03-06T02:00:00Z"),
         DATES,
       ),
     ).toBeNull();
     expect(
       scheduleItemProblem(
-        item("2027-03-05T15:00:00Z", "2027-03-05T16:30:00Z"),
+        item("2027-03-05T23:00:00+08:00", "2027-03-06T01:00:00+08:00"),
         DATES,
       ),
     ).toBe("outside_dates");
   });
 
   it("refuses a blank or overlong title", () => {
-    const at = [
-      "2027-03-06T09:00:00+08:00",
-      "2027-03-06T10:00:00+08:00",
-    ] as const;
+    const at = ["2027-03-06T09:00:00", "2027-03-06T10:00:00"] as const;
     expect(scheduleItemProblem(item(...at, "  "), DATES)).toBe("title");
     expect(scheduleItemProblem(item(...at, "x".repeat(121)), DATES)).toBe(
       "title",
@@ -64,7 +79,7 @@ describe("scheduleItemProblem", () => {
     expect(scheduleItemProblem(item("soon", "later"), DATES)).toBe("times");
     expect(
       scheduleItemProblem(
-        item("2027-03-06T10:00:00+08:00", "2027-03-06T09:00:00+08:00"),
+        item("2027-03-06T10:00:00", "2027-03-06T09:00:00"),
         DATES,
       ),
     ).toBe("order");
@@ -73,7 +88,7 @@ describe("scheduleItemProblem", () => {
   it("refuses an item past midnight closing the last day", () => {
     expect(
       scheduleItemProblem(
-        item("2027-03-07T23:00:00+08:00", "2027-03-08T01:00:00+08:00"),
+        item("2027-03-07T23:00:00", "2027-03-08T01:00:00"),
         DATES,
       ),
     ).toBe("outside_dates");
@@ -112,8 +127,8 @@ describe("countItemsOutsideDates", () => {
     expect(
       countItemsOutsideDates(
         [
-          item("2027-03-06T09:00:00+08:00", "2027-03-06T10:00:00+08:00"),
-          item("2027-03-08T09:00:00+08:00", "2027-03-08T10:00:00+08:00"),
+          item("2027-03-06T09:00:00", "2027-03-06T10:00:00"),
+          item("2027-03-08T09:00:00", "2027-03-08T10:00:00"),
           item("bad", "bad"),
         ],
         DATES,
@@ -123,24 +138,13 @@ describe("countItemsOutsideDates", () => {
 });
 
 describe("groupScheduleByDay", () => {
-  it("groups by the venue's day and sorts by start, then end", () => {
-    const days = groupScheduleByDay(
-      [
-        item(
-          "2027-03-07T09:00:00+08:00",
-          "2027-03-07T12:00:00+08:00",
-          "Round 3",
-        ),
-        item(
-          "2027-03-06T14:00:00+08:00",
-          "2027-03-06T18:00:00+08:00",
-          "Round 2",
-        ),
-        item("2027-03-05T16:30:00Z", "2027-03-05T17:00:00Z", "Opening"),
-        item("2027-03-06T14:00:00+08:00", "2027-03-06T14:30:00+08:00", "Photo"),
-      ],
-      KL,
-    );
+  it("groups by the wall-clock day and sorts by start, then end", () => {
+    const days = groupScheduleByDay([
+      item("2027-03-07T09:00:00", "2027-03-07T12:00:00", "Round 3"),
+      item("2027-03-06T14:00:00", "2027-03-06T18:00:00", "Round 2"),
+      item("2027-03-06T00:30:00", "2027-03-06T01:00:00", "Opening"),
+      item("2027-03-06T14:00:00", "2027-03-06T14:30:00", "Photo"),
+    ]);
     expect(days.map((d) => [d.date, d.items.map((i) => i.title)])).toEqual([
       ["2027-03-06", ["Opening", "Photo", "Round 2"]],
       ["2027-03-07", ["Round 3"]],

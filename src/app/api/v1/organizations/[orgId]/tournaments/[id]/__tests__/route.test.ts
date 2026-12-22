@@ -1437,6 +1437,36 @@ describe("PATCH /api/v1/organizations/[orgId]/tournaments/[id]", () => {
       expect((await res.json()).error.details).toEqual(["entry_fees"]);
     });
 
+    it("422s when the fee periods don't fit the tournament", async () => {
+      setUser();
+      setTournamentUpdateResult(null, {
+        code: "23514", message: "ENTRY_FEE_PERIODS: fee 1 of tournament x",
+      });
+      const res = await PATCH(
+        makeRequest(ORG_ID, TOUR_ID, {
+          entry_fees: [{ tier: "standard", amount_cents: 4500 }],
+        }),
+        { params: Promise.resolve({ orgId: ORG_ID, id: TOUR_ID }) },
+      );
+      expect(res.status).toBe(422);
+      expect((await res.json()).error.message).toMatch(/registration deadline/);
+    });
+
+    it("422s when a new deadline comes before an early bird ends", async () => {
+      setUser();
+      setTournamentUpdateResult(null, {
+        code: "23514",
+        message: "ENTRY_FEE_PERIODS: fee 1 of tournament x",
+      });
+      const res = await PATCH(
+        makeRequest(ORG_ID, TOUR_ID, {
+          registration_deadline: "2099-08-01T00:00:00Z",
+        }),
+        { params: Promise.resolve({ orgId: ORG_ID, id: TOUR_ID }) },
+      );
+      expect(res.status).toBe(422);
+    });
+
     it("gives the tournament an age cutoff when an age-based fee is added", async () => {
       setUser();
       await PATCH(

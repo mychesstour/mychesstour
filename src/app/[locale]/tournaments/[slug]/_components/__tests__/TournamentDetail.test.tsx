@@ -794,7 +794,7 @@ describe("schedule", () => {
   it("lists the items at the venue's clock", () => {
     const html = render({
       schedule: [
-        { title: "Round 1", starts_at: "2026-05-10T01:00:00Z", ends_at: "2026-05-10T05:00:00Z" },
+        { title: "Round 1", starts_at: "2026-05-10T09:00:00", ends_at: "2026-05-10T13:00:00" },
       ],
     });
     expect(html).toContain(">Schedule<");

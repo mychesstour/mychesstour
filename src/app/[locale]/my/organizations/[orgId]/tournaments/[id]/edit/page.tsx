@@ -159,7 +159,7 @@ function buildInitialData(t: TournamentForEdit): PersistedState {
     fideRated: t.is_fide_rated,
     mcfRated: t.is_national_rated,
     restrictions,
-    schedule: toScheduleRows(t.schedule ?? [], timeZone),
+    schedule: toScheduleRows(t.schedule ?? []),
   };
 
   const feesData = fromEntryFees(t.entry_fees, timeZone);
