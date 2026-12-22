@@ -122,7 +122,7 @@ DECLARE
     'list_chargebacks',
     'has_global_permission_for_user',
     'has_org_permission_for_user',
-    'assert_platform_permission',
+    'assert_global_permission',
     'assert_org_permission'
   ];
   -- SECURITY DEFINER functions clients may call. Adding to this list is a

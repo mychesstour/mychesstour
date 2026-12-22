@@ -325,7 +325,7 @@ BEGIN
 
   -- ===========================================================================
   -- 0. PLATFORM ADMIN
-  -- A global-scope admin (platform.manage) — assigned via user_global_roles, not
+  -- A global-scope admin (every platform.* key) — assigned via user_global_roles, not
   -- an organization membership. Reviews organizer applications, CHIP checks, etc.
   -- ===========================================================================
   RAISE NOTICE '[0/5] Seeding platform admin...';
