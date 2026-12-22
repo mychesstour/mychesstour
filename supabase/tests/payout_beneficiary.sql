@@ -8,8 +8,7 @@
 --
 -- Covers:
 --   B1  nomination is refused for self, and for an unapproved, bank-unverified
---       or stale-agreement nominee (entity_type is NOT NULL, so none is
---       entity-less)
+--       or stale-agreement nominee
 --   B2  a valid nomination is stored as pending (accepted_at NULL)
 --   B3  nominating needs payout.beneficiary.nominate on the ORGANIZING org; an org admin is refused
 --   B4  acceptance needs payout.beneficiary.respond on the NOMINEE; the nominating owner is refused
@@ -102,11 +101,12 @@ BEGIN
 
   FOREACH v_case IN ARRAY ARRAY['unapproved', 'bank', 'agreement'] LOOP
     IF v_case = 'unapproved' THEN
-      UPDATE organizations SET approval_status = 'pending', reviewed_at = NULL WHERE id = v_bad;
+      UPDATE organizations SET approved_at = NULL, slug = NULL WHERE id = v_bad;
     ELSIF v_case = 'bank' THEN
-      UPDATE organization_bank_accounts SET status = 'pending', verified_at = NULL WHERE organization_id = v_bad;
+      UPDATE organization_bank_accounts SET status = 'pending', checked_at = NULL WHERE organization_id = v_bad;
     ELSE
-      UPDATE organizations SET agreement_version = '2020-01-01' WHERE id = v_bad;
+      DELETE FROM organizer_agreement_acceptances WHERE organization_id = v_bad;
+      INSERT INTO organizer_agreement_acceptances (organization_id, version) VALUES (v_bad, '2020-01-01');
     END IF;
 
     BEGIN
@@ -118,11 +118,11 @@ BEGIN
     END;
 
     -- Restore, so each case tests one thing.
-    UPDATE organizations
-      SET approval_status = 'approved', reviewed_at = now(), entity_type = 'society',
-          agreement_version = current_organizer_agreement_version()
-      WHERE id = v_bad;
-    UPDATE organization_bank_accounts SET status = 'verified', verified_at = now() WHERE organization_id = v_bad;
+    UPDATE organizations SET approved_at = coalesce(approved_at, now()), slug = coalesce(slug, 'ben-bad') WHERE id = v_bad;
+    DELETE FROM organizer_agreement_acceptances WHERE organization_id = v_bad;
+    INSERT INTO organizer_agreement_acceptances (organization_id, version)
+      VALUES (v_bad, current_organizer_agreement_version());
+    UPDATE organization_bank_accounts SET status = 'verified', checked_at = now() WHERE organization_id = v_bad;
   END LOOP;
   RAISE NOTICE 'B1 PASS — self and every ineligible nominee refused';
 
