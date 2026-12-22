@@ -49,7 +49,7 @@ function StatusBadge({ status }: { status: RequestStatus }) {
   );
 }
 
-// For instants (a request's created_at). Calendar dates go through
+// For instants (a request's requested_at). Calendar dates go through
 // formatCalendarDate, which reads them from their own parts.
 function formatInstant(iso: string): string {
   return new Date(iso).toLocaleDateString("en-MY", {
@@ -131,7 +131,7 @@ function RequestCard({ req }: { req: CancellationRequest }) {
         </div>
         <div className="flex items-center gap-3">
           <span className="font-lato text-text-muted text-xs">
-            {formatInstant(req.created_at)}
+            {formatInstant(req.requested_at)}
           </span>
           <StatusBadge status={req.status} />
         </div>
@@ -146,13 +146,13 @@ function RequestCard({ req }: { req: CancellationRequest }) {
         </p>
       </div>
 
-      {req.status === "rejected" && req.rejection_reason && (
+      {req.status === "rejected" && req.review_note && (
         <div className="bg-bg-raised border-border rounded-lg border p-3">
           <p className="font-lato text-text-muted text-xs font-semibold tracking-wide uppercase">
             Rejected — reason
           </p>
           <p className="font-lato text-text-primary mt-1 text-sm">
-            {req.rejection_reason}
+            {req.review_note}
           </p>
         </div>
       )}

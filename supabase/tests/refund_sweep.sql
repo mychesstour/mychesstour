@@ -29,7 +29,7 @@ DECLARE
   v_refund_a uuid; v_refund_b uuid; v_refund_c uuid; v_refund_d uuid;
   v_res     jsonb;
   v_gross   integer;
-  v_request uuid;
+  v_request integer;
   v_ids     uuid[];
   c_grace   constant interval := interval '1 minute';
 BEGIN
