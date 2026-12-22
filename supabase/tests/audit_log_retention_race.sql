@@ -57,6 +57,7 @@ DECLARE
     WHERE table_name = 'registrations' AND record_id = %L
   $q$;
   v_cleanup text := $q$
+    DELETE FROM ledger        WHERE tournament_id = %1$L;
     UPDATE registrations SET current_payment_id = NULL WHERE tournament_id = %1$L;
     DELETE FROM payments      WHERE tournament_id = %1$L;
     DELETE FROM checkout_attempts WHERE tournament_id = %1$L;
@@ -74,7 +75,9 @@ BEGIN
     -- Two players whose checkouts expired unpaid, on a tournament whose
     -- registration closed 40 days ago, with history 60 days old.
     SELECT id INTO v_org FROM dblink('race_a', format(
-      $q$INSERT INTO organizations (name, entity_type) VALUES (%L, 'individual') RETURNING id$q$,
+      $q$WITH o AS (SELECT test.organization(%L) AS id),
+           p AS (INSERT INTO organization_pricing_plans (organization_id, plan) SELECT id, 'standard' FROM o)
+         SELECT id FROM o$q$,
       'RETENTION RACE ORG ' || v_tag)
     ) AS r(id uuid);
 
@@ -84,7 +87,7 @@ BEGIN
     ) AS r(id uuid);
 
     SELECT id INTO v_t FROM dblink('race_a', format(
-      $q$INSERT INTO tournaments (
+      $q$WITH t AS (INSERT INTO tournaments (
            organization_id, name, venue_name, venue_state, venue_city,
            start_date, end_date, registration_deadline,
            time_control_category, rounds, format, base_minutes, increment_seconds, max_participants, status, slug, published_at, registration_closed_at
@@ -94,7 +97,9 @@ BEGIN
            'classical', 9, 'swiss',
            90, 30,
            10, 'published', 't-' || gen_random_uuid(), LEAST(now(), (now() + interval '20 days') - interval '1 day'), (now() + interval '20 days')
-         ) RETURNING id$q$, v_org)
+         ) RETURNING id),
+         f AS (INSERT INTO tournament_entry_fees (tournament_id, id, tier, amount_cents) SELECT id, 1, 'standard', 4000 FROM t)
+         SELECT id FROM t$q$, v_org)
     ) AS r(id uuid);
 
     FOR i IN 1..2 LOOP

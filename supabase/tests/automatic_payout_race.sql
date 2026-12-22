@@ -41,6 +41,7 @@ DECLARE
   v_live    integer;
   v_tag     text := substr(md5(random()::text), 1, 8);
   v_cleanup text := $q$
+    DELETE FROM ledger            WHERE tournament_id = %1$L;
     DELETE FROM payouts           WHERE tournament_id = %1$L;
     UPDATE registrations SET current_payment_id = NULL WHERE tournament_id = %1$L;
     DELETE FROM payments          WHERE tournament_id = %1$L;
@@ -57,13 +58,17 @@ BEGIN
 
   BEGIN
     SELECT id INTO v_org FROM dblink('race_a', format(
-      $q$INSERT INTO organizations (name, email, entity_type, agreement_version, agreement_accepted_at, approval_status, registration_number, reviewed_at)
-         VALUES (%L, %L, 'company', current_organizer_agreement_version(), now(), 'approved', 'TEST-REG-1', now()) RETURNING id$q$,
+      $q$WITH o AS (SELECT test.organization(%L) AS id),
+           p AS (INSERT INTO organization_pricing_plans (organization_id, plan) SELECT id, 'standard' FROM o),
+           e AS (UPDATE organizations SET email = %L WHERE id = (SELECT id FROM o)),
+           a AS (INSERT INTO organizer_agreement_acceptances (organization_id, version)
+                 SELECT id, current_organizer_agreement_version() FROM o)
+         SELECT id FROM o$q$,
       'PAYOUT RACE ORG ' || v_tag, 'payout-race-' || v_tag || '@test.local')
     ) AS r(id uuid);
     PERFORM dblink_exec('race_a', format(
       $q$INSERT INTO organization_bank_accounts (organization_id, bank_name, bank_code, account_holder,
-           account_number, status, chip_bank_account_id, verified_at)
+           account_number, status, chip_bank_account_id, checked_at)
          VALUES (%L, 'Maybank', 'MBBEMYKL', 'Race', '5141' || floor(random() * 1e8)::bigint, 'verified',
                  990000 + floor(random() * 9999)::int, now())$q$, v_org));
 
@@ -73,7 +78,7 @@ BEGIN
     ) AS r(id uuid);
 
     SELECT id INTO v_t FROM dblink('race_a', format(
-      $q$INSERT INTO tournaments (
+      $q$WITH t AS (INSERT INTO tournaments (
            organization_id, name, venue_name, venue_state, venue_city, timezone,
            start_date, end_date, registration_deadline,
            time_control_category, rounds, format, base_minutes, increment_seconds, max_participants, status, slug, published_at, registration_closed_at
@@ -81,25 +86,13 @@ BEGIN
            %L, 'PAYOUT RACE T', 'Venue', 'Selangor', 'Address', 'Asia/Kuala_Lumpur',
            current_date - 11, current_date - 10, (current_date - 12)::timestamptz,
            'classical', 5, 'swiss', 90, 0, 100, 'published', 't-' || gen_random_uuid(), LEAST(now(), ((current_date - 12)::timestamptz) - interval '1 day'), ((current_date - 12)::timestamptz)
-         ) RETURNING id$q$, v_org)
+         ) RETURNING id),
+         f AS (INSERT INTO tournament_entry_fees (tournament_id, id, tier, amount_cents) SELECT id, 1, 'standard', 10000 FROM t)
+         SELECT id FROM t$q$, v_org)
     ) AS r(id uuid);
 
-    PERFORM dblink_exec('race_a', format(
-      $q$WITH reg AS (
-           INSERT INTO registrations (player_id, tournament_id, entry_fee_id, status, confirmed_at)
-           VALUES (test.pid(%1$L), %2$L, 1, 'confirmed', now()) RETURNING id
-         ), attempt AS (
-           INSERT INTO checkout_attempts (tournament_id, payer_user_id, total_gross_cents, due_at)
-           VALUES (%2$L, %1$L, 10000, now() + interval '10 minutes') RETURNING id
-         ), pay AS (
-           INSERT INTO payments (type, tournament_id, registration_id, user_id, organization_id,
-                                 gross_amount_cents, platform_fee_cents, net_amount_cents,
-                                 status, paid_at, checkout_attempt_id, fee_tier)
-           SELECT 'registration', %2$L, reg.id, %1$L, %3$L, 10000, 800, 9200, 'paid', now(), attempt.id, 'standard'
-           FROM reg, attempt RETURNING id, registration_id
-         )
-         UPDATE registrations SET current_payment_id = pay.id FROM pay WHERE registrations.id = pay.registration_id$q$,
-      v_player, v_t, v_org));
+    PERFORM * FROM dblink('race_a', format(
+      $q$SELECT test.paid_registration(%L, 10000, %L)$q$, v_t, v_player)) AS r(id uuid);
 
     SELECT id INTO v_first FROM dblink('race_a', format(
       $q$SELECT queue_payout(%L, 4000, NULL)$q$, v_t)) AS r(id uuid);
@@ -131,7 +124,7 @@ BEGIN
     END IF;
     SELECT n INTO v_live FROM dblink('race_a', format(
       $q$SELECT count(*)::int FROM payouts
-         WHERE tournament_id = %L AND kind = 'automatic' AND status IN ('pending', 'processing')$q$, v_t)
+         WHERE tournament_id = %L AND early_payout_request_id IS NULL AND status IN ('pending', 'processing')$q$, v_t)
     ) AS r(n integer);
     IF v_live <> 1 THEN
       RAISE EXCEPTION 'R1 FAIL: % automatic payouts in progress (expected 1)', v_live;

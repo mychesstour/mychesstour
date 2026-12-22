@@ -5,10 +5,9 @@
 -- Covers:
 --   K1  ids that never leave the server are identity integers of the right
 --       size, and role_id / permission_id follow roles and permissions
---   K2  tournament_schedules and prize_funder_contacts have no id; their
---       primary keys are the natural keys
---   K3  set_prize_funder_contacts upserts on funder_key: a funder re-entered
---       in another case or with spaces updates the one row
+--   K2  tournament_schedules has no id; its primary key is the natural key
+--       (prize_funder_contacts and K3, its upsert, went with platform prize
+--       funding in the revised schema)
 --   K4  schedule items are not audited (#1105)
 --   K5  the four redundant or unused indexes are gone
 --
@@ -24,7 +23,7 @@ DO $$
 DECLARE
   v_expected text[][] := ARRAY[
     ['account_handover', 'id', 'integer'],
-    ['organization_application_events', 'id', 'integer'],
+    ['organization_applications', 'id', 'integer'],
     ['sensitive_data_consents', 'id', 'integer'],
     ['roles', 'id', 'smallint'],
     ['permissions', 'id', 'smallint'],
@@ -36,11 +35,9 @@ DECLARE
   ];
   v_i     integer;
   v_type  text;
-  v_pk    text;
   v_org   uuid;
   v_t     uuid;
   v_count integer;
-  v_email text;
 BEGIN
   -- ===== K1 ===============================================================
   FOR v_i IN 1 .. array_length(v_expected, 1) LOOP
@@ -57,7 +54,7 @@ BEGIN
   IF EXISTS (
     SELECT 1 FROM information_schema.columns
      WHERE table_schema = 'public'
-       AND table_name IN ('account_handover', 'organization_application_events')
+       AND table_name IN ('account_handover', 'organization_applications')
        AND column_name = 'id' AND is_identity <> 'YES'
   ) THEN
     RAISE EXCEPTION 'K1 FAIL: a replaced id is not an identity column';
@@ -68,34 +65,20 @@ BEGIN
   IF EXISTS (
     SELECT 1 FROM information_schema.columns
      WHERE table_schema = 'public' AND column_name = 'id'
-       AND table_name IN ('tournament_schedules', 'prize_funder_contacts')
+       AND table_name = 'tournament_schedules'
   ) THEN
-    RAISE EXCEPTION 'K2 FAIL: a natural-key table still has an id';
+    RAISE EXCEPTION 'K2 FAIL: tournament_schedules still has an id';
   END IF;
-  FOR v_pk, v_type IN
-    SELECT c.conrelid::regclass::text, pg_get_constraintdef(c.oid)
-      FROM pg_constraint c
-     WHERE c.contype = 'p'
-       AND c.conrelid IN ('tournament_schedules'::regclass,
-                          'prize_funder_contacts'::regclass)
-  LOOP
-    IF v_type <> (CASE v_pk
-                    WHEN 'tournament_schedules' THEN 'PRIMARY KEY (tournament_id, sort_order)'
-                    WHEN 'prize_funder_contacts' THEN 'PRIMARY KEY (tournament_id, funder_key)'
-                  END) THEN
-      RAISE EXCEPTION 'K2 FAIL: % has %', v_pk, v_type;
-    END IF;
-  END LOOP;
-  IF (SELECT count(*) FROM pg_constraint
-       WHERE contype = 'p'
-         AND conrelid IN ('tournament_schedules'::regclass,
-                          'prize_funder_contacts'::regclass)) <> 2 THEN
-    RAISE EXCEPTION 'K2 FAIL: a natural-key table has no primary key';
+  SELECT pg_get_constraintdef(c.oid) INTO v_type
+    FROM pg_constraint c
+   WHERE c.contype = 'p' AND c.conrelid = 'tournament_schedules'::regclass;
+  IF v_type IS DISTINCT FROM 'PRIMARY KEY (tournament_id, sort_order)' THEN
+    RAISE EXCEPTION 'K2 FAIL: tournament_schedules has %', v_type;
   END IF;
-  RAISE NOTICE 'K2 PASS — natural keys replace the surrogate ids';
+  RAISE NOTICE 'K2 PASS — the natural key replaces the surrogate id';
 
-  -- ===== K3 ===============================================================
-  INSERT INTO organizations (name, entity_type) VALUES ('KEYS ORG', 'individual') RETURNING id INTO v_org;
+  v_org := test.organization('KEYS ORG');
+  INSERT INTO organization_pricing_plans (organization_id, plan) VALUES (v_org, 'standard');
   INSERT INTO tournaments (
     organization_id, name, venue_name, venue_state, venue_city,
     start_date, end_date, registration_deadline, max_participants
@@ -104,17 +87,6 @@ BEGIN
     current_date + 30, current_date + 31, now() + interval '20 days',
     100
   ) RETURNING id INTO v_t;
-
-  PERFORM set_prize_funder_contacts(v_t,
-    '[{"funder_name": "Acme Sdn Bhd", "funder_email": "a@acme.test"}]');
-  PERFORM set_prize_funder_contacts(v_t,
-    '[{"funder_name": "  ACME sdn bhd ", "funder_email": "b@acme.test"}]');
-  SELECT count(*), max(funder_email) INTO v_count, v_email
-    FROM prize_funder_contacts WHERE tournament_id = v_t;
-  IF v_count <> 1 OR v_email <> 'b@acme.test' THEN
-    RAISE EXCEPTION 'K3 FAIL: % rows, email %', v_count, v_email;
-  END IF;
-  RAISE NOTICE 'K3 PASS — funder contacts upsert on funder_key';
 
   -- ===== K4 ===============================================================
   INSERT INTO tournament_schedules (tournament_id, title, starts_at, ends_at, sort_order)
