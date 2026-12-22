@@ -1,10 +1,10 @@
 -- =============================================================================
--- Regression test: FIDE and MCF ratings by month (#1005).
+-- Regression test: FIDE and national (MCF) ratings by month (#1005).
 --
 -- Covers:
 --   R1  two syncs in one month leave one row with the later values; a sync in
 --       the next month adds a row
---   R2  current_fide_ratings / current_mcf_ratings and the computed
+--   R2  current_fide_ratings / current_national_ratings and the computed
 --       relationships current_fide_rating / current_mcf_rating return the
 --       latest month
 --   R3  the CHECKs (positive ids and ratings, month on its first day), and a
@@ -90,9 +90,10 @@ BEGIN
     RAISE EXCEPTION 'R2 FAIL: current_fide_ratings is not the latest month';
   END IF;
 
-  INSERT INTO mcf_ratings (mcf_id, month, rating) VALUES (700001, v_this, 1200), (700001, v_next, 1250);
-  IF (SELECT rating FROM current_mcf_ratings WHERE mcf_id = 700001) <> 1250 THEN
-    RAISE EXCEPTION 'R2 FAIL: current_mcf_ratings is not the latest month';
+  INSERT INTO national_ratings (id, country, month, rating)
+    VALUES (700001, 'MY', v_this, 1200), (700001, 'MY', v_next, 1250);
+  IF (SELECT rating FROM current_national_ratings WHERE id = 700001 AND country = 'MY') <> 1250 THEN
+    RAISE EXCEPTION 'R2 FAIL: current_national_ratings is not the latest month';
   END IF;
 
   v_user := test.account('rh-player@test.local', 'Rh', 'Player');
@@ -122,23 +123,28 @@ BEGIN
     format('INSERT INTO fide_ratings (id, month) VALUES (900002, %L)', v_this + 3));
   PERFORM pg_temp.expect_check('R3 zero FIDE rating', 'chk_fide_ratings_positive',
     format('INSERT INTO fide_ratings (id, month, blitz) VALUES (900002, %L, 0)', v_this));
-  PERFORM pg_temp.expect_check('R3 zero MCF id', 'chk_mcf_ratings_mcf_id_positive',
-    format('INSERT INTO mcf_ratings (mcf_id, month) VALUES (0, %L)', v_this));
-  PERFORM pg_temp.expect_check('R3 MCF mid-month', 'chk_mcf_ratings_month_first_day',
-    format('INSERT INTO mcf_ratings (mcf_id, month) VALUES (700002, %L)', v_this + 3));
-  PERFORM pg_temp.expect_check('R3 zero MCF rating', 'chk_mcf_ratings_positive',
-    format('INSERT INTO mcf_ratings (mcf_id, month, rating) VALUES (700002, %L, 0)', v_this));
+  PERFORM pg_temp.expect_check('R3 zero MCF id', 'chk_national_players_id_positive',
+    'INSERT INTO national_players (id, country, name) VALUES (0, ''MY'', ''Zero'')');
+  BEGIN
+    INSERT INTO national_ratings (id, country, month) VALUES (700003, 'MY', v_this);
+    RAISE EXCEPTION 'R3 FAIL: a rating was stored for a national id with no national_players row';
+  EXCEPTION WHEN foreign_key_violation THEN NULL;
+  END;
+  PERFORM pg_temp.expect_check('R3 MCF mid-month', 'chk_national_ratings_month_first_day',
+    format('INSERT INTO national_ratings (id, country, month) VALUES (700002, ''MY'', %L)', v_this + 3));
+  PERFORM pg_temp.expect_check('R3 zero MCF rating', 'chk_national_ratings_positive',
+    format('INSERT INTO national_ratings (id, country, month, rating) VALUES (700002, ''MY'', %L, 0)', v_this));
   RAISE NOTICE 'R3 PASS — ids and ratings positive, month on its first day, FIDE id known';
 
   -- ===== R4: public to read, no client writes ===============================
   IF NOT has_table_privilege('anon', 'fide_ratings', 'SELECT')
      OR NOT has_table_privilege('anon', 'current_fide_ratings', 'SELECT')
-     OR NOT has_table_privilege('anon', 'mcf_ratings', 'SELECT')
-     OR NOT has_table_privilege('anon', 'current_mcf_ratings', 'SELECT') THEN
+     OR NOT has_table_privilege('anon', 'national_ratings', 'SELECT')
+     OR NOT has_table_privilege('anon', 'current_national_ratings', 'SELECT') THEN
     RAISE EXCEPTION 'R4 FAIL: anon cannot read the ratings';
   END IF;
   IF has_table_privilege('authenticated', 'fide_ratings', 'INSERT')
-     OR has_table_privilege('authenticated', 'mcf_ratings', 'UPDATE') THEN
+     OR has_table_privilege('authenticated', 'national_ratings', 'UPDATE') THEN
     RAISE EXCEPTION 'R4 FAIL: a client can write ratings';
   END IF;
   SET LOCAL ROLE anon;
