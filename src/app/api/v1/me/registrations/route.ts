@@ -59,7 +59,8 @@ type RegistrationRow = {
   cancellation_reason: string | null;
   created_at: string;
   confirmed_at: string | null;
-  current_payment_id: string | null;
+  current_payment_id: number | null;
+  current_payment: { gross_amount_cents: number } | null;
   tournaments: TournamentRow;
   refunds: RefundRow[] | null;
 };
@@ -71,7 +72,7 @@ async function paidTogether(
 ): Promise<Map<string, string[]>> {
   const paymentIds = rows
     .map((r) => r.current_payment_id)
-    .filter((id): id is string => !!id);
+    .filter((id): id is number => id !== null);
   if (paymentIds.length === 0) return new Map();
 
   const { data } = await supabaseAdmin
@@ -79,9 +80,7 @@ async function paidTogether(
     .select("id, checkout_attempt_id")
     .in("id", paymentIds);
   const attemptOf = new Map(
-    ((data ?? []) as { id: string; checkout_attempt_id: string | null }[])
-      .filter((p) => p.checkout_attempt_id)
-      .map((p) => [p.id, p.checkout_attempt_id as string]),
+    (data ?? []).map((p) => [p.id, p.checkout_attempt_id]),
   );
 
   const byAttempt = new Map<string, RegistrationRow[]>();
@@ -213,6 +212,7 @@ async function handleGet(request: NextRequest): Promise<NextResponse> {
     .select(
       `id, player_id, status, cancellation_reason, created_at, confirmed_at, current_payment_id,
       fee:tournament_entry_fees!registrations_tournament_id_entry_fee_id_fkey(tier, amount_cents),
+      current_payment:payments!current_payment_id(gross_amount_cents),
       tournaments!inner (
         id, slug, name, start_date, end_date, timezone, venue_name, venue_state, time_control_category, rounds, format, base_minutes, increment_seconds, delay_seconds, status
       ),
@@ -280,7 +280,8 @@ async function handleGet(request: NextRequest): Promise<NextResponse> {
         status: row.tournaments.status,
       },
       fee_tier: row.fee.tier,
-      entry_fee_cents: row.fee.amount_cents,
+      entry_fee_cents:
+        row.current_payment?.gross_amount_cents ?? row.fee.amount_cents,
       status: row.status,
       cancellation_reason: row.cancellation_reason,
       created_at: row.created_at,

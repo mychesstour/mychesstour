@@ -48,7 +48,7 @@ DECLARE
   v_t       uuid;
   v_users   uuid[];
   v_regs    uuid[];
-  v_pays    uuid[];
+  v_pays    bigint[];
   v_res     jsonb;
   v_left    integer;
   v_tag     text := substr(md5(random()::text), 1, 8);
@@ -102,7 +102,7 @@ BEGIN
         $q$SELECT test.create_registration_with_payment(test.pid(%L), %L, 'standard', 4000)::text$q$,
         v_users[i], v_t)) AS r(res text);
       v_regs := v_regs || (v_res ->> 'registration_id')::uuid;
-      v_pays := v_pays || (v_res ->> 'payment_id')::uuid;
+      v_pays := v_pays || (v_res ->> 'payment_id')::bigint;
     END LOOP;
 
     PERFORM dblink_exec('race_a', format(

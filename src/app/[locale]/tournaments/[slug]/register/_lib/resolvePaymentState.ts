@@ -80,7 +80,7 @@ async function expireIfStale(registrationId: string): Promise<boolean> {
 }
 
 async function attemptOfPayment(
-  paymentId: string | null,
+  paymentId: number | null,
 ): Promise<CheckoutAttemptRow | null> {
   if (!paymentId) return null;
   const { data: payment } = await supabaseAdmin
@@ -117,7 +117,7 @@ async function resolveRegistrationInScope(
     .maybeSingle();
 
   if (!data) return { state: "none", registration: null };
-  const reg = data as RegistrationRow & { current_payment_id: string | null };
+  const reg = data as RegistrationRow & { current_payment_id: number | null };
 
   if (reg.status === "confirmed") {
     return { state: "confirmed", registration: reg };

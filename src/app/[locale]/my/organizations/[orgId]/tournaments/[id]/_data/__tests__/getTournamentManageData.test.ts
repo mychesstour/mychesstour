@@ -35,7 +35,7 @@ const {
       users: makeBuilder(),
       players: makeBuilder(),
       tournament_cancellation_requests: makeBuilder(),
-      payments: makeBuilder(),
+      checkout_attempts: makeBuilder(),
       refunds: makeBuilder(),
     };
 
@@ -137,7 +137,7 @@ beforeEach(() => {
     error: null,
     count: 0,
   };
-  builders.payments.result = { data: null, error: null, count: 0 };
+  builders.checkout_attempts.result = { data: null, error: null, count: 0 };
   builders.refunds.result = { data: [], error: null };
   mockGetAuthClaims.mockResolvedValue({ id: USER_ID });
   mockHasGlobal.mockResolvedValue(true);
@@ -318,10 +318,10 @@ describe("hasPaidRegistration", () => {
   });
 
   // A refunded registration is forfeited, so nobody is confirmed, but its
-  // payment row stays 'paid' and the API still locks the paid-stage fields.
+  // checkout attempt stays 'paid' and the API still locks the paid-stage fields.
   it("is true for a paid registration that is no longer confirmed", async () => {
     builders.registrations.result = { data: [], error: null };
-    builders.payments.result = { data: null, error: null, count: 1 };
+    builders.checkout_attempts.result = { data: null, error: null, count: 1 };
 
     const result = await getAdminTournamentManageData(TOUR_ID);
 
@@ -329,15 +329,14 @@ describe("hasPaidRegistration", () => {
     if (!result.ok) return;
     expect(result.data.stats.confirmed).toBe(0);
     expect(result.data.hasPaidRegistration).toBe(true);
-    expect(eqCalls("payments")).toEqual([
+    expect(eqCalls("checkout_attempts")).toEqual([
       ["tournament_id", TOUR_ID],
-      ["type", "registration"],
       ["status", "paid"],
     ]);
   });
 
   it("fails the load rather than guess when the check fails", async () => {
-    builders.payments.result = {
+    builders.checkout_attempts.result = {
       data: null,
       error: { message: "db down" },
     };

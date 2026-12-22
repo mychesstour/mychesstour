@@ -25,7 +25,7 @@ DECLARE
   v_admin      uuid;
   v_user_a uuid; v_user_b uuid; v_user_c uuid; v_user_d uuid;
   v_reg_a  uuid; v_reg_b  uuid; v_reg_c  uuid; v_reg_d  uuid;
-  v_pay    uuid;
+  v_pay    bigint;
   v_refund_a uuid; v_refund_b uuid; v_refund_c uuid; v_refund_d uuid;
   v_res     jsonb;
   v_gross   integer;
@@ -70,7 +70,7 @@ BEGIN
   -- CHIP purchase id (the no_purchase case).
   v_res := test.create_registration_with_payment(test.pid(v_user_a), v_cancelled, 'standard', 10000);
   v_reg_a := (v_res->>'registration_id')::uuid;
-  v_pay := (v_res->>'payment_id')::uuid;
+  v_pay := (v_res->>'payment_id')::bigint;
   SELECT gross_amount_cents INTO v_gross FROM payments WHERE id = v_pay;
   PERFORM test.settle_registration_payment(v_pay, true, v_gross, 'fpx_b2c');
   UPDATE checkout_attempts SET chip_purchase_id = 'sweep-purchase-a'
@@ -78,14 +78,14 @@ BEGIN
 
   v_res := test.create_registration_with_payment(test.pid(v_user_b), v_cancelled, 'standard', 10000);
   v_reg_b := (v_res->>'registration_id')::uuid;
-  v_pay := (v_res->>'payment_id')::uuid;
+  v_pay := (v_res->>'payment_id')::bigint;
   PERFORM test.settle_registration_payment(v_pay, true, v_gross, 'visa');
   UPDATE checkout_attempts SET chip_purchase_id = 'sweep-purchase-b'
     WHERE id = (SELECT checkout_attempt_id FROM payments WHERE id = v_pay);
 
   v_res := test.create_registration_with_payment(test.pid(v_user_c), v_cancelled, 'standard', 10000);
   v_reg_c := (v_res->>'registration_id')::uuid;
-  v_pay := (v_res->>'payment_id')::uuid;
+  v_pay := (v_res->>'payment_id')::bigint;
   PERFORM test.settle_registration_payment(v_pay, true, v_gross, 'visa');
   UPDATE checkout_attempts SET chip_purchase_id = NULL
     WHERE id = (SELECT checkout_attempt_id FROM payments WHERE id = v_pay);
@@ -94,7 +94,7 @@ BEGIN
   -- the shape a player-requested refund awaiting review (#509) would have.
   v_res := test.create_registration_with_payment(test.pid(v_user_d), v_live, 'standard', 10000);
   v_reg_d := (v_res->>'registration_id')::uuid;
-  v_pay := (v_res->>'payment_id')::uuid;
+  v_pay := (v_res->>'payment_id')::bigint;
   PERFORM test.settle_registration_payment(v_pay, true, v_gross, 'visa');
   UPDATE checkout_attempts SET chip_purchase_id = 'sweep-purchase-d'
     WHERE id = (SELECT checkout_attempt_id FROM payments WHERE id = v_pay);

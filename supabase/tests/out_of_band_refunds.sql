@@ -25,10 +25,10 @@ CREATE FUNCTION pg_temp.paid_registration(p_user uuid, p_t uuid) RETURNS jsonb
 LANGUAGE plpgsql AS $$
 DECLARE
   v_res jsonb;
-  v_pay uuid;
+  v_pay bigint;
 BEGIN
   v_res := test.create_registration_with_payment(test.pid(p_user), p_t, 'standard', 10000);
-  v_pay := (v_res->>'payment_id')::uuid;
+  v_pay := (v_res->>'payment_id')::bigint;
   PERFORM test.settle_registration_payment(v_pay, true, (SELECT gross_amount_cents FROM payments WHERE id = v_pay), 'fpx_b2c');
   RETURN v_res;
 END $$;
@@ -47,7 +47,7 @@ BEGIN
     IF v_attempt IS NULL THEN
       v_attempt := (v_res->>'checkout_attempt_id')::uuid;
     ELSE
-      UPDATE payments SET checkout_attempt_id = v_attempt WHERE id = (v_res->>'payment_id')::uuid;
+      UPDATE payments SET checkout_attempt_id = v_attempt WHERE id = (v_res->>'payment_id')::bigint;
     END IF;
   END LOOP;
   UPDATE checkout_attempts SET chip_purchase_id = p_purchase WHERE id = v_attempt;

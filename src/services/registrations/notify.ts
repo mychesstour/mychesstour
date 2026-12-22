@@ -17,7 +17,7 @@ export async function notifyRegistrationConfirmed(registrationId: string): Promi
       .select(
         `status, player_id,
          tournament:tournaments(name, slug, start_date, end_date, timezone, venue_name, venue_state),
-         payment:payments!current_payment_id(gross_amount_cents, payer:users!user_id(email, locale, ...players!user_id(first_name)))`,
+         payment:payments!current_payment_id(gross_amount_cents, ...checkout_attempts!checkout_attempt_id(payer:users!payer_user_id(email, locale, ...players!user_id(first_name))))`,
       )
       .eq("id", registrationId)
       .single();
