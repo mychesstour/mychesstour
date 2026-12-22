@@ -154,23 +154,24 @@ An account on the platform (#1000). The password lives in Supabase Auth; a perso
 | ------------------- | -------------- | ------------------------- | --------------------------------------------------------------------------------------------------------- | --- |
 | `id`                | `uuid`         | required                  | The Supabase Auth user id (`auth.users.id`); deleting the auth user deletes the row.                      | private |
 | `email`             | `varchar(255)` | required                  | Sign-in and mail address, stored lower-cased.                                                             | private |
-| `email_canonical`   | `varchar(255)` | generated                 | The mailbox the address reaches (lower-cased, `+tag` and Gmail dots dropped); unique among active users.  | private |
+| `email_canonical`   | `varchar(255)` | generated                 | The mailbox the address reaches (lower-cased, `+tag` and Gmail dots dropped); unique across all accounts. | private |
 | `locale`            | `app_locale`   | required, default `'en'`  | Language the person reads the site in; emails go out in it.                                               | private |
 | `verified_at`       | `timestamptz`  | optional                  | When the email address was confirmed.                                                                     | private |
 | `created_at`        | `timestamptz`  | required, default `now()` | When the account was created.                                                                             | private |
 | `updated_at`        | `timestamptz`  | required, default `now()` | Last update.                                                                                              | private |
-| `deleted_at`        | `timestamptz`  | optional                  | When the user asked to delete the account; the account is hard-deleted (auth user and this row) 30 days later, or, for a payer with a `paid` checkout attempt, 7 years after their latest paid attempt's `paid_at` (see below). | private |
+| `deleted_at`        | `timestamptz`  | optional                  | When the user asked to delete the account, which deactivates it; signing in before the purge clears it (#1051). The account is hard-deleted (auth user and this row) 30 days later, or, for a payer with a `paid` checkout attempt, 7 years after their latest paid attempt's `paid_at` (see below). | private |
 
 Constraints on `users`:
 
 - Primary key: `(id)`
 - Foreign key `id` → `auth.users(id)`, on delete cascade
-- Unique `(email)` where `deleted_at IS NULL` (index `uq_users_email_active`)
-- Unique `(email_canonical)` where `deleted_at IS NULL` (index `uq_users_email_canonical_active`)
+- Unique `(email)` (index `uq_users_email`)
+- Unique `(email_canonical)` (index `uq_users_email_canonical`)
+- A deactivated account (`deleted_at` set) keeps its address: its owner can sign in to bring it back (#1051), so nobody else signs up with that mailbox until the purge (#1050) deletes the account.
 - `chk_users_email_lower`: `email = lower(email)`
 - Not a CHECK (it needs to read `guardianships`): `deleted_at` can't be set while the user is the guardian on an `active` guardianship (#1040); they revoke or hand over first. Enforced by a trigger.
 - Setting `deleted_at` revokes, in the same transaction, every `active` guardianship where the user's player is the dependent: a helper's access ends when deletion starts, not 30 days later.
-- **A payer's account is closed, not deleted, until their records' retention ends.** Transaction records are kept for 7 years from the latest paid attempt, and `checkout_attempts.payer_user_id` restricts the delete. 30 days after `deleted_at`, the deletion first sets `payer_user_id` NULL on the user's attempts that were never paid (`pending` or `failed`: no money moved, so no record to keep). An account left with no attempts is hard-deleted as usual. One with a `paid` attempt is closed instead: sign-in is disabled (the auth user is banned; deleting it would cascade to this row) and everything not needed to say who paid is deleted, as for any account; the row, with `email`, stays. Once their latest paid attempt's `paid_at` is 7 years old, the retention purge sets `payer_user_id` NULL on their paid attempts and hard-deletes the account.
+- **A payer's account is closed, not deleted, until their records' retention ends.** Transaction records are kept for 7 years from the latest paid attempt, and `checkout_attempts.payer_user_id` restricts the delete. 30 days after `deleted_at`, the deletion first sets `payer_user_id` NULL on the user's attempts that were never paid (`pending` or `failed`: no money moved, so no record to keep). An account left with no attempts is hard-deleted as usual. One with a `paid` attempt is closed instead: sign-in is disabled (the auth user is banned; deleting it would cascade to this row) and everything not needed to say who paid is deleted, as for any account; the row, with `email`, stays. Closing has to free the address for a new signup: the unique indexes cover every row, so a closed row that kept its `email` would block that mailbox for up to 7 years (#1050). Once their latest paid attempt's `paid_at` is 7 years old, the retention purge sets `payer_user_id` NULL on their paid attempts and hard-deletes the account.
 
 ### user_global_roles
 
@@ -1602,8 +1603,8 @@ Every index in `002_indexes.sql`, in file order, and what happens to it:
 | --- | --- | --- | --- |
 | `role_permissions` | `idx_role_permissions_permission` | drop | Tens of rows; the primary key `(role_id, permission_id)` serves the per-role lookup the permission checks make |
 | `user_global_roles` | `idx_user_global_roles_role` | drop | A few rows; the primary key `(user_id, role_id)` serves the per-user check |
-| `users` | `idx_users_email_active` | keep as `uq_users_email_active` | An address belongs to one live account and can be reused after a soft delete |
-| `users` | `idx_users_email_canonical_active` | keep as `uq_users_email_canonical_active` | One live account per mailbox (#286) |
+| `users` | `idx_users_email_active` | replace with `uq_users_email` | One account per address; a deactivated account keeps its address until it is purged, so its owner can sign in to bring it back (#1051) |
+| `users` | `idx_users_email_canonical_active` | replace with `uq_users_email_canonical` | One account per mailbox (#286), deactivated accounts included |
 | `player_profiles` → `players` / `player_details` | `player_profiles_fide_id_key` | replace with `uq_players_fide_id` | `fide_id` moves to `players`; a plain unique constraint already lets any number of rows leave it NULL, so the partial index isn't needed |
 | `player_profiles` → `players` / `player_details` | `player_profiles_mcf_id_key` | replace with `uq_players_national_rating` | `mcf_id` becomes `(national_rating_country, national_rating_id)`: a national id is unique within its federation |
 | `guardianships` | `idx_guardianships_dependent` | drop | `uq_guardianships_one_active` finds a player's active guardianship and `uq_guardianships_pair` serves the acts-for check; revoked rows are read rarely |
@@ -1692,7 +1693,8 @@ Every index in `002_indexes.sql`, in file order, and what happens to it:
 | `users` | `eighteenth_birthday` | `003_functions_triggers.sql` | The date a person turns 18 (a 29 February birth turns 18 on 1 March). Callers compare it with `current_date`, the server's date (UTC), so a person counts as 18 from 00:00 UTC that day | keep | Date arithmetic on its argument, with no clock or timezone: the age-18 rule and the 29 February case stay. Only its callers change, from `malaysia_today` to `current_date`; the app's copy (`isUnderAdultAge` in `src`) must compare in UTC too |
 | `users` | `handle_new_user` | `003_functions_triggers.sql` | Auth signup trigger: creates the `users` row and the player profile | rewrite | `player_profiles` is now `players` / `player_details`; `account_claims` is removed; `users` loses `terms_version` and `terms_accepted_at`; calls `link_claimed_account`, which is dropped; uses `current_date` instead of `malaysia_today`, which is dropped |
 | `users` | `lower_users_email` | `003_functions_triggers.sql` | Trigger: lower-cases `users.email` on every write | keep | Reads `users` (`email`), and every column it uses stays |
-| `users` | `email_registered` | `003_functions_triggers.sql` | Whether a live account already uses the mailbox an address reaches; asked by signup | keep | Reads `users` (`deleted_at`, `email_canonical`), and every column it uses stays; calls `canonical_email`, which is kept |
+| `users` | `email_registered` | `003_functions_triggers.sql` | Whether an account, live or deactivated, already uses the mailbox an address reaches; asked by signup | rewrite | Counts deactivated accounts too, as the unique indexes do: their owner signs in rather than signing up again. Calls `canonical_email`, which is kept |
+| `users` | `reactivate_account_on_sign_in` | — | Trigger: a sign-in (a new `auth.users.last_sign_in_at`) clears the account's `deleted_at` | new | Cancelling a deletion by signing in (#1051), in the database so every sign-in method is covered |
 | `users` | `app_user_id` | `003_functions_triggers.sql` | The caller's `users.id`, or NULL; used in policies | drop | `users.id` is the Supabase Auth id (#1000), so it is `auth.uid()` behind an extra lookup on `users` (#1049). Every caller compares it with a column that references `users(id)`, which only matches an existing account anyway, and it doesn't check `deleted_at`. Callers use `(select auth.uid())`, which Postgres evaluates once per statement |
 | `user_global_roles` | `assert_platform_permission` → `assert_global_permission` | `003_functions_triggers.sql` | Raises unless the acting user (passed in by a server-only function) holds a platform permission | rename | Matches the other global-permission functions (`has_global_permission`, `has_global_permission_for_user`); the body stays: passes the acting user and the key to `has_global_permission_for_user`, which is kept, and raises on false; the key is an argument, so the new single-action keys need no change here |
 | `user_global_roles` | `has_global_permission_for_user` | `003_functions_triggers.sql` | Whether a given user holds a platform permission (server-only) | keep | Reads `permissions` (`id`, `key`), `role_permissions` (`role_id`, `permission_id`) and `user_global_roles` (`user_id`, `role_id`), and every column it uses stays; the permission key is an argument, so the new keys need no change here |
@@ -1866,6 +1868,7 @@ Every index in `002_indexes.sql`, in file order, and what happens to it:
 | `users` | `set_updated_at` | `update_updated_at_column` | keep | Same table; `update_updated_at_column` is kept |
 | `auth.users` | `on_auth_user_created` | `handle_new_user` | keep | Same table; only `handle_new_user` is rewritten |
 | `users` | `lower_email` | `lower_users_email` | keep | Same table; `lower_users_email` is kept |
+| `auth.users` | `on_auth_user_signed_in` | `reactivate_account_on_sign_in` | new | Signing in cancels a pending deletion (#1051) |
 | `users` | `audit_trail` | `audit_trigger_func` | keep | Same table; only `audit_trigger_func` is rewritten |
 | `auth.users` | `on_auth_user_confirmed` | `handle_claimed_user_confirmed` | drop | `handle_claimed_user_confirmed` is dropped |
 | `user_global_roles` | `audit_trail` | `audit_trigger_func` | keep | Same table; only `audit_trigger_func` is rewritten |

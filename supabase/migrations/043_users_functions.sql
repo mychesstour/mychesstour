@@ -48,9 +48,11 @@ BEGIN
 END;
 $$;
 
--- Whether a live account already uses the mailbox p_email reaches. The signup
--- route asks before creating the auth user, so a variant gets the usual
--- "already exists" answer instead of failing inside handle_new_user.
+-- Whether an account, live or deactivated, already uses the mailbox p_email
+-- reaches. The signup route asks before creating the auth user, so a variant
+-- gets the usual "already exists" answer instead of failing inside
+-- handle_new_user. A deactivated account counts: its owner signs in to bring
+-- it back rather than signing up again.
 CREATE FUNCTION email_registered(p_email text)
 RETURNS boolean
 LANGUAGE sql
@@ -61,9 +63,38 @@ AS $$
     SELECT 1
     FROM users
     WHERE email_canonical = canonical_email(p_email)
-      AND deleted_at IS NULL
   );
 $$;
 
 REVOKE EXECUTE ON FUNCTION email_registered(text) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION email_registered(text) TO service_role;
+
+-- Cancels a pending account deletion when its owner signs in (#1051).
+-- Deleting an account sets deleted_at, and the purge (#1050) deletes the auth
+-- user 30 days later. A sign-in before then moves auth.users.last_sign_in_at,
+-- and this clears deleted_at: the account is live again and the purge passes
+-- it by. It runs in the database, so every sign-in method (password, OAuth,
+-- magic link) is covered. What deletion ended stays ended: the guardianships
+-- over the user's own player that end_guardianships_on_account_deletion
+-- revoked (153) are not restored. #1051 still has to confirm that a token
+-- refresh leaves last_sign_in_at alone, and to sign the user out everywhere
+-- when deletion starts.
+CREATE FUNCTION reactivate_account_on_sign_in()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+BEGIN
+  IF NEW.last_sign_in_at IS NOT NULL
+     AND NEW.last_sign_in_at IS DISTINCT FROM OLD.last_sign_in_at THEN
+    UPDATE users
+       SET deleted_at = NULL
+     WHERE id = NEW.id
+       AND deleted_at IS NOT NULL;
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+REVOKE EXECUTE ON FUNCTION reactivate_account_on_sign_in() FROM PUBLIC, anon, authenticated;

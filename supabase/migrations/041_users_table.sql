@@ -73,11 +73,12 @@ CREATE TABLE users (
   CONSTRAINT chk_users_email_lower CHECK (email = lower(email))
 );
 
--- An address belongs to one live account and can be reused after a soft
--- delete; one live account per mailbox (#286).
-CREATE UNIQUE INDEX uq_users_email_active
-  ON users (email)
-  WHERE deleted_at IS NULL;
-CREATE UNIQUE INDEX uq_users_email_canonical_active
-  ON users (email_canonical)
-  WHERE deleted_at IS NULL;
+-- One account per address and per mailbox (#286), deactivated accounts
+-- included. Deleting an account sets deleted_at: the account is deactivated,
+-- keeps its address, and comes back if its owner signs in again
+-- (reactivate_account_on_sign_in, 043; #1051). The purge deletes the auth user, and so this
+-- row, 30 days after deleted_at; only then can the address sign up again.
+CREATE UNIQUE INDEX uq_users_email
+  ON users (email);
+CREATE UNIQUE INDEX uq_users_email_canonical
+  ON users (email_canonical);
