@@ -227,11 +227,14 @@ describe("POST /api/v1/organizations/[orgId]/agreement", () => {
     expect((await res.json()).error.message).toMatch(/access denied/i);
   });
 
-  it("returns 403 without the org.manage permission", async () => {
+  it("returns 403 without the org.agreement.accept permission", async () => {
     mockHasOrgPermission.mockResolvedValue(false);
     const res = await POST(makeRequest(), params());
     expect(res.status).toBe(403);
-    expect(mockHasOrgPermission).toHaveBeenCalledWith(ORG_ID, "org.manage");
+    expect(mockHasOrgPermission).toHaveBeenCalledWith(
+      ORG_ID,
+      "org.agreement.accept",
+    );
   });
 
   it("lets a pending organization accept a new version", async () => {

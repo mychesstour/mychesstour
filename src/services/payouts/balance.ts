@@ -94,7 +94,9 @@ async function alertAdmins(params: {
   detail: string;
 }): Promise<void> {
   try {
-    const recipients = await loadPlatformAdminRecipients();
+    const recipients = await loadPlatformAdminRecipients(
+      "platform.payout.read",
+    );
     if (recipients.size === 0) {
       console.error(`No platform admins to alert (${params.alert})`);
       return;

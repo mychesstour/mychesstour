@@ -48,7 +48,7 @@ net          = amount - platform_fee                   -- what the organizer net
 Platform admins change the commission through a schedule (#856: `commission_rates` in `001_tables.sql`, the functions in `006_payment_functions.sql`), never by editing a tournament:
 
 - `commission_rates` holds one row per change: `rate`, `effective_at`, who scheduled it, and who cancelled it if anyone did. The first row is 8%. `commission_rate_at(at)` is the rate in effect at a moment: the latest uncancelled change effective at or before it.
-- `schedule_commission_change(rate, effective_at, admin_id)` and `cancel_commission_change(id, admin_id)` are server-only and refuse anyone without `platform.manage` (`COMMISSION_FORBIDDEN`, 42501).
+- `schedule_commission_change(rate, effective_at, admin_id)` and `cancel_commission_change(id, admin_id)` are server-only and refuse anyone without `platform.commission.schedule` / `platform.commission.cancel` (`COMMISSION_FORBIDDEN`, 42501).
   - Only one change can be pending at a time (`COMMISSION_CHANGE_PENDING`): cancel it before scheduling another. So "increase" always means higher than the rate in effect now.
   - An increase takes effect at least 28 days (28 × 24 hours) after it's scheduled (`COMMISSION_INCREASE_TOO_SOON`). A form offering calendar dates at 00:00 Malaysia time has to offer the first midnight that is still 28 full days away.
   - A reduction takes effect at any time. A NULL date, or one in the past, means now; the stored `effective_at` is never earlier than when the change was made.

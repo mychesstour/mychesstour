@@ -60,9 +60,11 @@ export async function loadOrganizationRecipients(
   return recipients;
 }
 
-export async function loadPlatformAdminRecipients(): Promise<Map<string, EmailRecipient>> {
+export async function loadPlatformAdminRecipients(
+  permission: string,
+): Promise<Map<string, EmailRecipient>> {
   const { data, error } = await supabaseAdmin.rpc("list_global_permission_holders", {
-    p_permission: "platform.manage",
+    p_permission: permission,
   });
   if (error) throw new Error(error.message);
 

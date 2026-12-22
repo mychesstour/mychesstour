@@ -26,6 +26,7 @@ async function handlePost(
   const auth = await authorizeTournamentManager(
     orgId,
     id,
+    "tournament.cancel",
     "cancel tournaments",
   );
   if (!auth.ok) return auth.response;

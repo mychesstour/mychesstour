@@ -25,7 +25,7 @@ async function handleGet(
 ): Promise<NextResponse> {
   const { orgId } = await params;
 
-  const auth = await authorizeOrgPermission(orgId, "payout.request");
+  const auth = await authorizeOrgPermission(orgId, "payout.beneficiary.respond");
   if (!auth.ok) return auth.response;
 
   const { data, error } = await supabaseAdmin.rpc("list_pending_payout_nominations", {

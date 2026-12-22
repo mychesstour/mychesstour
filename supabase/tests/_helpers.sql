@@ -87,7 +87,7 @@ AS $$
 $$;
 
 -- A platform admin: an account holding the platform_admin role, which grants
--- platform.manage. The admin functions check the actor they are given (#1002).
+-- every platform.* key. The admin functions check the actor they are given (#1002).
 CREATE FUNCTION test.admin(
   p_email text DEFAULT 'admin+' || gen_random_uuid() || '@test.local'
 )

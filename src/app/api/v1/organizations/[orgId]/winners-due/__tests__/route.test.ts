@@ -74,13 +74,13 @@ describe("GET winners-due", () => {
         },
       ],
     });
-    expect(mockHasPermission).toHaveBeenCalledWith(ORG_ID, "tournament.edit");
+    expect(mockHasPermission).toHaveBeenCalledWith(ORG_ID, "winner.update");
     expect(mockRpc).toHaveBeenCalledWith("tournaments_awaiting_winners", {
       p_organization_id: ORG_ID,
     });
   });
 
-  it("needs tournament.edit", async () => {
+  it("needs winner.update", async () => {
     mockHasPermission.mockResolvedValue(false);
     const res = await get();
     expect(res.status).toBe(403);

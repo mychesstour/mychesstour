@@ -104,11 +104,11 @@ describe("PATCH /api/v1/admin/payouts/[id]: gate and validation", () => {
     expect(mockAdminRpc).not.toHaveBeenCalled();
   });
 
-  it("403s without platform.manage", async () => {
+  it("403s without platform.payout.review", async () => {
     setAdmin(false);
     expect((await patch({ action: "approve" })).status).toBe(403);
     expect(mockRpc).toHaveBeenCalledWith("has_global_permission", {
-      p_permission: "platform.manage",
+      p_permission: "platform.payout.review",
     });
     expect(mockAdminRpc).not.toHaveBeenCalled();
   });

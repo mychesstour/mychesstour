@@ -16,7 +16,10 @@ export const runtime = "nodejs";
 const CONTEXT = "POST /api/v1/admin/commission-changes";
 
 async function handlePost(request: NextRequest): Promise<NextResponse> {
-  const admin = await requirePlatformAdmin(CONTEXT);
+  const admin = await requirePlatformAdmin(
+    CONTEXT,
+    "platform.commission.schedule",
+  );
   if (admin.response) return admin.response;
 
   let body: { rate?: unknown; effective_date?: unknown };

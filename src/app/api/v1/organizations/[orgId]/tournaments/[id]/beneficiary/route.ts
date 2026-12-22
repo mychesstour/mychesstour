@@ -27,7 +27,7 @@ async function handlePut(
 ): Promise<NextResponse> {
   const { orgId, id } = await params;
 
-  const auth = await authorizeOrgPermission(orgId, "payout.request");
+  const auth = await authorizeOrgPermission(orgId, "payout.beneficiary.nominate");
   if (!auth.ok) return auth.response;
 
   // A nomination emails the nominee organization's owners.

@@ -1,5 +1,8 @@
 import { supabaseAdmin } from "@/services/supabase/admin";
-import { getAuthClaims } from "@/services/supabase/permission";
+import {
+  getAuthClaims,
+  hasOrgPermission,
+} from "@/services/supabase/permission";
 import { ensureUniqueSlug, slugify } from "@/lib/tournaments/slugs";
 import {
   PURGE_PROFILE,
@@ -119,22 +122,7 @@ async function handlePost(
     );
   }
 
-  const { data: membership, error: memberError } = await supabaseAdmin
-    .from("organization_memberships")
-    .select("roles!inner(name)")
-    .eq("organization_id", orgId)
-    .eq("user_id", claims.id)
-    .single();
-
-  if (memberError || !membership) {
-    return NextResponse.json(
-      { error: { code: "FORBIDDEN", message: errorText("accessDenied") } },
-      { status: 403 },
-    );
-  }
-
-  const roleName = membership.roles?.name;
-  if (roleName !== "owner" && roleName !== "admin") {
+  if (!(await hasOrgPermission(orgId, "tournament.publish"))) {
     return NextResponse.json(
       {
         error: {

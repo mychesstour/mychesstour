@@ -15,7 +15,6 @@ import {
 
 const {
   mockOrgBuilder,
-  mockMembershipBuilder,
   mockTournamentFetchBuilder,
   mockTournamentUpdateBuilder,
   mockPaymentsBuilder,
@@ -50,7 +49,6 @@ const {
   }
 
   const mockOrgBuilder = makeBuilder({ data: null, error: null });
-  const mockMembershipBuilder = makeBuilder({ data: null, error: null });
   const mockTournamentFetchBuilder = makeBuilder({ data: null, error: null });
   const mockTournamentUpdateBuilder = makeBuilder({ data: null, error: null });
   // Paid-registration probe for the edit freeze. count 0 = nobody has paid
@@ -62,7 +60,6 @@ const {
 
   const mockFrom = vi.fn((table: string) => {
     if (table === "organizations") return mockOrgBuilder;
-    if (table === "organization_memberships") return mockMembershipBuilder;
     if (table === "payments") return mockPaymentsBuilder;
     if (table === "tournaments") {
       const builder =
@@ -85,8 +82,7 @@ const {
 
   return {
     mockOrgBuilder,
-    mockMembershipBuilder,
-    mockTournamentFetchBuilder,
+      mockTournamentFetchBuilder,
     mockTournamentUpdateBuilder,
     mockPaymentsBuilder,
     mockFrom,
@@ -102,6 +98,15 @@ vi.mock("@/services/supabase/server", () => ({
   createClient: vi.fn().mockResolvedValue({
     auth: { getClaims: mockGetClaims },
   }),
+}));
+
+const { mockHasOrgPermission } = vi.hoisted(() => ({
+  mockHasOrgPermission: vi.fn(),
+}));
+
+vi.mock("@/services/supabase/permission", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/services/supabase/permission")>()),
+  hasOrgPermission: mockHasOrgPermission,
 }));
 
 vi.mock("next/headers", () => ({
@@ -229,13 +234,6 @@ function setOrgResult(data: unknown, error: unknown = null) {
   ) => Promise.resolve({ data, error }).then(onfulfilled, onrejected);
 }
 
-function setMembershipResult(data: unknown, error: unknown = null) {
-  (mockMembershipBuilder as Record<string, unknown>).then = (
-    onfulfilled: (v: unknown) => unknown,
-    onrejected?: (r: unknown) => unknown,
-  ) => Promise.resolve({ data, error }).then(onfulfilled, onrejected);
-}
-
 function setTournamentFetchResult(data: unknown, error: unknown = null) {
   (mockTournamentFetchBuilder as Record<string, unknown>).then = (
     onfulfilled: (v: unknown) => unknown,
@@ -268,7 +266,7 @@ beforeEach(() => {
     mockFrom as unknown as { _resetTournamentCallIndex: () => void }
   )._resetTournamentCallIndex();
   setOrgResult(APPROVED_ORG);
-  setMembershipResult({ roles: { name: "owner" } });
+  mockHasOrgPermission.mockResolvedValue(true);
   setTournamentFetchResult(EXISTING_TOURNAMENT);
   setTournamentUpdateResult(UPDATED_TOURNAMENT);
   setPaidRegistrationCount(0);
@@ -446,7 +444,6 @@ describe("PATCH /api/v1/organizations/[orgId]/tournaments/[id]", () => {
     it("allows an org admin member to update a tournament", async () => {
       setUser(MEMBER_USER_ID);
       setOrgResult({ ...APPROVED_ORG, created_by: USER_ID });
-      setMembershipResult({ roles: { name: "admin" } });
       const res = await PATCH(makeRequest(), {
         params: Promise.resolve({ orgId: ORG_ID, id: TOUR_ID }),
       });
@@ -456,34 +453,25 @@ describe("PATCH /api/v1/organizations/[orgId]/tournaments/[id]", () => {
     it("allows an org owner member to update a tournament", async () => {
       setUser(MEMBER_USER_ID);
       setOrgResult({ ...APPROVED_ORG, created_by: USER_ID });
-      setMembershipResult({ roles: { name: "owner" } });
       const res = await PATCH(makeRequest(), {
         params: Promise.resolve({ orgId: ORG_ID, id: TOUR_ID }),
       });
       expect(res.status).toBe(200);
     });
 
-    it("returns 403 for a member-role user", async () => {
+    it("returns 403 without tournament.update", async () => {
       setUser(MEMBER_USER_ID);
       setOrgResult({ ...APPROVED_ORG, created_by: USER_ID });
-      setMembershipResult({ roles: { name: "member" } });
+      mockHasOrgPermission.mockResolvedValue(false);
       const res = await PATCH(makeRequest(), {
         params: Promise.resolve({ orgId: ORG_ID, id: TOUR_ID }),
       });
       expect(res.status).toBe(403);
+      expect(mockHasOrgPermission).toHaveBeenCalledWith(ORG_ID, "tournament.update");
       const body = await res.json();
       expect(body.error.code).toBe("FORBIDDEN");
     });
 
-    it("returns 403 for a non-member user", async () => {
-      setUser(MEMBER_USER_ID);
-      setOrgResult({ ...APPROVED_ORG, created_by: USER_ID });
-      setMembershipResult(null, { code: "PGRST116", message: "Not found" });
-      const res = await PATCH(makeRequest(), {
-        params: Promise.resolve({ orgId: ORG_ID, id: TOUR_ID }),
-      });
-      expect(res.status).toBe(403);
-    });
   });
 
   describe("tournament checks", () => {

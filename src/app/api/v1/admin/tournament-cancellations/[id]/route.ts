@@ -217,7 +217,7 @@ async function checkAdminAccess(
     return { user: null, isAdmin: false, error: null };
   }
   const { data: isAdmin, error } = await supabase.rpc("has_global_permission", {
-    p_permission: "platform.manage",
+    p_permission: "platform.tournament_cancellation.review",
   });
   return { user: claims, isAdmin: !!isAdmin, error };
 }

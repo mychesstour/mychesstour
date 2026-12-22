@@ -21,7 +21,7 @@ async function handleDelete(
 ): Promise<NextResponse> {
   const { orgId, id, winnerId } = await params;
 
-  const auth = await authorizeOrgPermission(orgId, "tournament.edit");
+  const auth = await authorizeOrgPermission(orgId, "winner.update");
   if (!auth.ok) return auth.response;
 
   if (!UUID_RE.test(winnerId)) {

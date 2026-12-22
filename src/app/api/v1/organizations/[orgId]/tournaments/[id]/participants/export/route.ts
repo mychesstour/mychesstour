@@ -120,6 +120,7 @@ async function handleGet(
   const auth = await authorizeTournamentManager(
     orgId,
     id,
+    "registration.export",
     "export participants",
   );
   if (!auth.ok) return auth.response;

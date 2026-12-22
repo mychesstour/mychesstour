@@ -29,7 +29,7 @@ async function handlePatch(
   const { id } = await params;
   if (!UUID_RE.test(id)) return errorResponse("VALIDATION_ERROR", "Invalid prize award ID", 400);
 
-  const auth = await authorizePlatformAdmin("Admin prize review");
+  const auth = await authorizePlatformAdmin("Admin prize review", "platform.manage");
   if (!auth.ok) return auth.response;
 
   let body: { action?: unknown; rejection_reason?: unknown };

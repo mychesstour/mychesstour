@@ -49,7 +49,7 @@ export default async function CreateTournamentPage({
 
   const [data, canNominate, commission] = await Promise.all([
     fetchOrg(orgId),
-    hasOrgPermission(orgId, "payout.request"),
+    hasOrgPermission(orgId, "payout.beneficiary.nominate"),
     loadCommissionTerms(),
   ]);
 

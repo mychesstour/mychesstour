@@ -17,7 +17,10 @@ async function handlePost(
   if (!UUID_RE.test(id))
     return errorResponse("VALIDATION_ERROR", "Invalid prize return ID", 400);
 
-  const auth = await authorizePlatformAdmin("Admin prize return re-fire");
+  const auth = await authorizePlatformAdmin(
+    "Admin prize return re-fire",
+    "platform.manage",
+  );
   if (!auth.ok) return auth.response;
 
   const outcome = await firePrizeReturn(id, { reconcile: true });

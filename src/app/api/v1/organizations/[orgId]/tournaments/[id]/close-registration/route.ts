@@ -23,7 +23,12 @@ async function handlePost(
 ): Promise<NextResponse> {
   const { orgId, id } = await params;
 
-  const auth = await authorizeTournamentManager(orgId, id, "close registration");
+  const auth = await authorizeTournamentManager(
+    orgId,
+    id,
+    "tournament.registration.close",
+    "close registration",
+  );
   if (!auth.ok) return auth.response;
 
   const { data: tournament, error: tErr } = await supabaseAdmin

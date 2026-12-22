@@ -96,7 +96,7 @@ Every published tournament that declares prizes gets a **Winners** section on th
 - **Checks.** The same as entering an award, apart from the money: published, not cancelled, no cancellation under review, from the last day of play, a declared prize (`is_declared_prize`, any amount), a winner with a confirmed registration. Ties are several winners for one prize; the same player can't hold one prize twice (`23505`).
 - **Corrections.** `DELETE .../winners/[winnerId]` → `remove_tournament_winner` takes a result back so the right player can be entered.
 - **Final after 30 days.** Both functions refuse with `results_final` once 30 days have passed since the last day of play (venue timezone), so published results stop changing. After that a wrong result is a support request. Prize awards keep their own review and are unaffected.
-- **Permission.** `tournament.edit` (owner and admin), since no money moves. Prize awards stay `payout.request` (owner only); the section offers those prizes to the owner only.
+- **Permission.** `winner.update` (owner and admin), since no money moves. Prize awards stay `payout.request` (owner only); the section offers those prizes to the owner only.
 - **Audit.** Entries and removals are audited under `tournament-winner.record` and `tournament-winner.remove`, scoped to the organization through the tournament.
 
 ### Showing the winners to players (#833)
@@ -113,7 +113,7 @@ The public tournament page (`/tournaments/[slug]`) gets a **Winners** tab once a
 `tournaments_awaiting_winners(organization)` lists the published tournaments that declare a prize (`declares_prizes`), have a confirmed player and no cancellation under review, are inside the results window, and have no winner yet: no `tournament_winners` row and no live prize award (one not rejected, withdrawn or failed).
 
 - **Email.** The daily run's last pass (`winnerReminders`, `src/services/prizes/winner-reminders.ts`) calls `claim_winner_reminders(7)` and emails the organization's owners and admins `winners-reminder`, linking to the manage page's Winners section. The first goes out the day after the last day of play; a second goes 7 days later if the winners are still missing; then no more. Each is recorded in `winner_reminders` before it is sent, so a rerun never sends it twice, and a failed send isn't retried. For a platform-distributed pool the email says the winners' prize money is waiting for these entries.
-- **Dashboard.** The organization dashboard shows "Enter the winners of …" for the same tournaments from the last day of play (`GET /api/v1/organizations/[orgId]/winners-due`, `tournament.edit`).
+- **Dashboard.** The organization dashboard shows "Enter the winners of …" for the same tournaments from the last day of play (`GET /api/v1/organizations/[orgId]/winners-due`, `winner.update`).
 
 ## Money out: awards
 

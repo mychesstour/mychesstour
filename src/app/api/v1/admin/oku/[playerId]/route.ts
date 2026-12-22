@@ -20,7 +20,7 @@ async function checkAdminAccess(
   if (!claims) return { user: null, isAdmin: false, error: null };
 
   const { data: isAdmin, error } = await supabase.rpc("has_global_permission", {
-    p_permission: "platform.manage",
+    p_permission: "platform.oku.review",
   });
 
   return { user: claims, isAdmin: !!isAdmin, error };

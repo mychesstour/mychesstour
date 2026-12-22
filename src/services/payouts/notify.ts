@@ -37,7 +37,7 @@ export async function notifyAdminsOfPayout(
     }
     const payout = data;
 
-    const recipients = await loadPlatformAdminRecipients();
+    const recipients = await loadPlatformAdminRecipients("platform.payout.read");
     if (recipients.size === 0) {
       console.error(`Payout ${payoutId}: no platform admins to alert (${alert})`);
       return;

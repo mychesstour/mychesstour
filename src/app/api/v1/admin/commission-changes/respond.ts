@@ -16,6 +16,7 @@ export function fail(
 
 export async function requirePlatformAdmin(
   context: string,
+  permission: string,
 ): Promise<
   | { adminId: string; response: null }
   | { adminId: null; response: NextResponse }
@@ -29,7 +30,7 @@ export async function requirePlatformAdmin(
   }
   const supabase = await createClient();
   const { data: isAdmin, error } = await supabase.rpc("has_global_permission", {
-    p_permission: "platform.manage",
+    p_permission: permission,
   });
   if (error) {
     return {

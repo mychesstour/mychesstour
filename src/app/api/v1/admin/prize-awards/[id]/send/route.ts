@@ -23,7 +23,7 @@ async function handlePost(
   const { id } = await params;
   if (!UUID_RE.test(id)) return errorResponse("VALIDATION_ERROR", "Invalid prize award ID", 400);
 
-  const auth = await authorizePlatformAdmin("Admin prize send");
+  const auth = await authorizePlatformAdmin("Admin prize send", "platform.manage");
   if (!auth.ok) return auth.response;
 
   const { data: award, error } = await supabaseAdmin

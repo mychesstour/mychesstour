@@ -276,7 +276,7 @@ export default async function EditTournamentPage({
   const [tournament, orgName, canNominate, funderContacts] = await Promise.all([
     fetchTournamentForEdit(orgId, id),
     fetchOrgName(orgId),
-    hasOrgPermission(orgId, "payout.request"),
+    hasOrgPermission(orgId, "payout.beneficiary.nominate"),
     fetchFunderContacts(orgId, id),
   ]);
 

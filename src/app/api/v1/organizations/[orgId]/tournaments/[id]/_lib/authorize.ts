@@ -1,5 +1,8 @@
 import { supabaseAdmin } from "@/services/supabase/admin";
-import { getAuthClaims } from "@/services/supabase/permission";
+import {
+  getAuthClaims,
+  hasOrgPermission,
+} from "@/services/supabase/permission";
 import { NextResponse } from "next/server";
 import { internalErrorResponse } from "@/lib/http/internal-error";
 import { errorText } from "@/i18n/api-locale";
@@ -12,8 +15,8 @@ type AuthorizeErr = { ok: false; response: NextResponse };
 
 /**
  * Shared gate for organizer tournament-management actions: validates the ids,
- * the session, that the org exists and is approved, and that the caller is an
- * owner/admin of it. Mirrors the inline checks in the sibling publish/PATCH
+ * the session, that the org exists and is approved, and that the caller holds
+ * `permission` in it. Mirrors the inline checks in the sibling publish/PATCH
  * routes but returns a typed result so callers can proceed once authorized.
  *
  * `action` phrases the 403 message (e.g. "close registration") and labels the
@@ -22,6 +25,7 @@ type AuthorizeErr = { ok: false; response: NextResponse };
 export async function authorizeTournamentManager(
   orgId: string,
   id: string,
+  permission: string,
   action: string,
 ): Promise<AuthorizeOk | AuthorizeErr> {
   const err = (
@@ -69,20 +73,8 @@ export async function authorizeTournamentManager(
     return err("FORBIDDEN", errorText("orgNotApproved"), 403);
   }
 
-  const { data: membership, error: memberError } = await supabaseAdmin
-    .from("organization_memberships")
-    .select("roles!inner(name)")
-    .eq("organization_id", orgId)
-    .eq("user_id", claims.id)
-    .single();
-
-  if (memberError || !membership) {
-    return err("FORBIDDEN", errorText("accessDenied"), 403);
-  }
-
-  const roleName = membership.roles?.name;
-  if (roleName !== "owner" && roleName !== "admin") {
-    return err("FORBIDDEN", `Admin or owner role required to ${action}`, 403);
+  if (!(await hasOrgPermission(orgId, permission))) {
+    return err("FORBIDDEN", `Permission required to ${action}`, 403);
   }
 
   return { ok: true, userId: claims.id };

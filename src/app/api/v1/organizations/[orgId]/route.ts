@@ -95,7 +95,7 @@ async function handlePatch(
     );
   }
 
-  const allowed = await hasOrgPermission(orgId, "org.manage");
+  const allowed = await hasOrgPermission(orgId, "org.update");
   if (!allowed) {
     return NextResponse.json(
       {

@@ -224,7 +224,7 @@ describe("AdminApplicationsPage", () => {
     await AdminApplicationsPage();
 
     expect(mockRpc).toHaveBeenCalledWith("has_global_permission", {
-      p_permission: "platform.manage",
+      p_permission: "platform.org_application.read",
     });
   });
 });

@@ -192,6 +192,7 @@ describe("GET participants/export", () => {
     expect(mockAuthorize).toHaveBeenCalledWith(
       ORG_ID,
       TOUR_ID,
+      "registration.export",
       "export participants",
     );
     expect(mockFrom).not.toHaveBeenCalled();

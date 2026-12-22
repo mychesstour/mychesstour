@@ -77,11 +77,11 @@ describe.each([
     expect(mockRpc).not.toHaveBeenCalled();
   });
 
-  it("checks platform.manage, and 403s without it", async () => {
+  it("checks the verb's permission, and 403s without it", async () => {
     mockIsAdmin.mockResolvedValue({ data: false, error: null });
     expect((await call()).status).toBe(403);
     expect(mockIsAdmin).toHaveBeenCalledWith("has_global_permission", {
-      p_permission: "platform.manage",
+      p_permission: _verb === "GET" ? "platform.payout.read" : "platform.payout.queue",
     });
     expect(mockRpc).not.toHaveBeenCalled();
     expect(mockExecute).not.toHaveBeenCalled();

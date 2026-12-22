@@ -5,7 +5,7 @@ import { authorizePlatformAdmin } from "./authorize";
 
 /** The admin prize queue (#523): awards to review, in flight, and recently settled. */
 export async function GET(): Promise<NextResponse> {
-  const auth = await authorizePlatformAdmin("Admin prize awards");
+  const auth = await authorizePlatformAdmin("Admin prize awards", "platform.manage");
   if (!auth.ok) return auth.response;
 
   const result = await listAdminAwards();

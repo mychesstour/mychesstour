@@ -122,7 +122,7 @@ Cancelling refunds every confirmed player their full **gross** from the Collect 
 
 When an organizer pays money back (a payout returned so a cancellation's refunds can go out, or a chargeback shortfall), book it as an **adjustment**: a paid `payments` row with `type='adjustment'`, gross = net, no platform fee, no registration, and the bank or transfer reference in `manual_reference`. `tournament_payout_summary.total_adjustment_cents` sums these rows, and `net_payout_cents` adds them, so a negative balance after a chargeback climbs back to zero.
 
-Write it only through `record_payout_adjustment`, never by hand. It is server-only (service role), refuses anyone without `platform.manage`, and the audit log names the admin:
+Write it only through `record_payout_adjustment`, never by hand. It is server-only (service role), refuses anyone without `platform.payout.adjust`, and the audit log names the admin:
 
 ```sql
 SELECT record_payout_adjustment(
@@ -188,7 +188,7 @@ Organization emails go to owners, admins and the contact address (`loadOrganizat
 
 ## Beneficiary nomination
 
-A tournament may nominate another approved organization to receive its payout. `nominate_payout_beneficiary` takes `payout.request` on the organizing org, and `accept_payout_nomination` takes it on the nominee, so a one-sided nomination can't move money. Until accepted, the payout stays with the organizing org. The nominee can instead decline a pending nomination (`decline_payout_nomination`, same permission), which clears it; an accepted one can only be withdrawn by the organizer. Nominating emails the nominee's payout managers, and the nominee's answer emails the organizing org's: accepted (the payout now goes to the nominee) or declined (it stays with the organizer). A repeated accept emails no one (#562).
+A tournament may nominate another approved organization to receive its payout. `nominate_payout_beneficiary` takes `payout.beneficiary.nominate` on the organizing org, and `accept_payout_nomination` takes `payout.beneficiary.respond` on the nominee, so a one-sided nomination can't move money. Until accepted, the payout stays with the organizing org. The nominee can instead decline a pending nomination (`decline_payout_nomination`, same permission), which clears it; an accepted one can only be withdrawn by the organizer. Nominating emails the nominee's payout managers, and the nominee's answer emails the organizing org's: accepted (the payout now goes to the nominee) or declined (it stays with the organizer). A repeated accept emails no one (#562).
 
 Both columns are money fields, frozen at the first paid registration, so a nomination still pending at that point lapses. They also lock when the tournament starts, like every other field in the edit policy ([tournament-editing.md](./tournament-editing.md)): from the start date, nominating, withdrawing, accepting and declining are all refused, and the nominee's pending list leaves the nomination out (#594). A trigger also refuses any write to them from a user JWT, because the tournaments UPDATE policy has no column restriction. Early payouts are blocked whenever a beneficiary is set. The organizing org stays liable for any claw-back.
 

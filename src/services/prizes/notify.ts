@@ -169,7 +169,7 @@ export async function notifyAdminsOfPrizes(
     }
     const tournament = data;
 
-    const recipients: Map<string, EmailRecipient> = await loadPlatformAdminRecipients();
+    const recipients: Map<string, EmailRecipient> = await loadPlatformAdminRecipients("platform.manage");
     if (recipients.size === 0) {
       console.error(`Tournament ${tournamentId}: no platform admins to alert (${alert})`);
       return;

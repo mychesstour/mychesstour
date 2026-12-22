@@ -22,7 +22,9 @@ export async function alertLatePaid(
       );
       return;
     }
-    const recipients = await loadPlatformAdminRecipients();
+    const recipients = await loadPlatformAdminRecipients(
+      "platform.payment.read",
+    );
     if (recipients.size === 0) {
       console.error(
         `Tournament ${tournamentId}: no platform admins to alert (${alert})`,

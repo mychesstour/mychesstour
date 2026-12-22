@@ -24,7 +24,7 @@ async function handleGet(
 ): Promise<NextResponse> {
   const { orgId, id } = await params;
 
-  const auth = await authorizeOrgPermission(orgId, "tournament.view");
+  const auth = await authorizeOrgPermission(orgId, "tournament.read");
   if (!auth.ok) return auth.response;
   const missing = await tournamentInOrg(orgId, id, CONTEXT);
   if (missing) return missing;
@@ -45,7 +45,7 @@ async function handlePost(
 ): Promise<NextResponse> {
   const { orgId, id } = await params;
 
-  const auth = await authorizeOrgPermission(orgId, "tournament.edit");
+  const auth = await authorizeOrgPermission(orgId, "winner.update");
   if (!auth.ok) return auth.response;
 
   let body: { player_id?: unknown; category?: unknown; place?: unknown };

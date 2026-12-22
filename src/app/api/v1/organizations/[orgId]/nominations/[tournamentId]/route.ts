@@ -19,7 +19,7 @@ type Params = { params: Promise<{ orgId: string; tournamentId: string }> };
 
 /**
  * The shared front half of accepting and declining: the caller must hold
- * payout.request on this organization, the tournament must nominate it, and
+ * payout.beneficiary.respond on this organization, the tournament must nominate it, and
  * the beneficiary must still be changeable.
  *
  * Both are refused once the tournament starts. Accepting moves the payout and
@@ -36,7 +36,7 @@ async function authorizeNominee(
   tournamentId: string,
   action: string,
 ): Promise<{ ok: true; userId: string } | { ok: false; response: NextResponse }> {
-  const auth = await authorizeOrgPermission(orgId, "payout.request");
+  const auth = await authorizeOrgPermission(orgId, "payout.beneficiary.respond");
   if (!auth.ok) return auth;
 
   if (!UUID_RE.test(tournamentId)) {

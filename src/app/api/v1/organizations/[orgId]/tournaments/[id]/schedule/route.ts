@@ -42,7 +42,7 @@ async function handlePut(
 ): Promise<NextResponse> {
   const { orgId, id } = await params;
 
-  const auth = await authorizeOrgPermission(orgId, "tournament.edit");
+  const auth = await authorizeOrgPermission(orgId, "tournament.update");
   if (!auth.ok) return auth.response;
 
   if (!UUID_RE.test(id)) {

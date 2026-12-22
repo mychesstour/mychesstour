@@ -159,10 +159,10 @@ describe("getAdminTournamentManageData", () => {
     expect(mockFrom).not.toHaveBeenCalled();
   });
 
-  it("refuses a user without platform.manage before reading anything", async () => {
+  it("refuses a user without platform.tournament.read before reading anything", async () => {
     mockHasGlobal.mockResolvedValue(false);
     const result = await getAdminTournamentManageData(TOUR_ID);
-    expect(mockHasGlobal).toHaveBeenCalledWith("platform.manage");
+    expect(mockHasGlobal).toHaveBeenCalledWith("platform.tournament.read");
     expect(result).toMatchObject({ ok: false, status: 403 });
     expect(mockFrom).not.toHaveBeenCalled();
   });
@@ -332,7 +332,7 @@ describe("refunds", () => {
 
     const result = await getTournamentManageData(ORG_ID, TOUR_ID);
 
-    expect(mockHasOrg).toHaveBeenCalledWith(ORG_ID, "refund.manage");
+    expect(mockHasOrg).toHaveBeenCalledWith(ORG_ID, "refund.read");
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.data.refunds).toEqual([
@@ -343,9 +343,11 @@ describe("refunds", () => {
     expect(eqCalls("refunds")).toEqual([["registration.tournament_id", TOUR_ID]]);
   });
 
-  it("hides refunds from a manager without refund.manage", async () => {
+  it("hides refunds from a manager without refund.read", async () => {
     asOrgOwner();
-    mockHasOrg.mockResolvedValue(false);
+    mockHasOrg.mockImplementation((_org: string, key: string) =>
+      Promise.resolve(key !== "refund.read"),
+    );
 
     const result = await getTournamentManageData(ORG_ID, TOUR_ID);
 
@@ -435,9 +437,11 @@ describe("chargebacks", () => {
     ]);
   });
 
-  it("hides them from a manager without refund.manage", async () => {
+  it("hides them from a manager without refund.read", async () => {
     asOrgOwner();
-    mockHasOrg.mockResolvedValue(false);
+    mockHasOrg.mockImplementation((_org: string, key: string) =>
+      Promise.resolve(key !== "refund.read"),
+    );
 
     const result = await getTournamentManageData(ORG_ID, TOUR_ID);
 

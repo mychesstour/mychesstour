@@ -92,7 +92,7 @@ beforeEach(() => {
     data: { claims: { sub: USER_ID } },
     error: null,
   });
-  // Org exists; caller holds bank_account.manage.
+  // Org exists; caller holds the bank account permissions.
   single().mockResolvedValue({ data: { id: ORG_ID }, error: null });
   mockPermissionRpc.mockResolvedValue({ data: true, error: null });
   maybeSingle().mockResolvedValue({ data: null, error: null });
@@ -145,18 +145,18 @@ describe.each([
 
   // Owner-only: a delegated org `admin` has no business reading or redirecting
   // where the organization's money lands.
-  it("403 without bank_account.manage", async () => {
+  it("403 without the bank account permission", async () => {
     mockPermissionRpc.mockResolvedValue({ data: false, error: null });
     const res = await call();
     expect(res.status).toBe(403);
     expect(mockRpc).not.toHaveBeenCalled();
   });
 
-  it("checks bank_account.manage, not org.manage", async () => {
+  it("checks bank_account.read for GET and bank_account.replace for PUT", async () => {
     await call();
     expect(mockPermissionRpc).toHaveBeenCalledWith("has_org_permission", {
       p_org_id: ORG_ID,
-      p_permission: "bank_account.manage",
+      p_permission: _verb === "GET" ? "bank_account.read" : "bank_account.replace",
     });
   });
 });

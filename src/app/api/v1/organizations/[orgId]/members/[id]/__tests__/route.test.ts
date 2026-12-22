@@ -379,7 +379,7 @@ describe("PATCH /api/v1/organizations/:orgId/members/:id", () => {
       expect(json.error.message).toMatch(/access denied/i);
     });
 
-    it("returns 403 when caller lacks org.manage permission", async () => {
+    it("returns 403 when caller lacks staff.role.update", async () => {
       setOrgResult({ ...APPROVED_ORG, created_by: TARGET_ID });
       setCallerMembershipCheck(1);
       mockHasOrgPermission.mockResolvedValue(false);
@@ -392,13 +392,13 @@ describe("PATCH /api/v1/organizations/:orgId/members/:id", () => {
       expect(json.error.message).toMatch(/insufficient permissions/i);
     });
 
-    it("checks org.manage permission for the org creator", async () => {
+    it("checks staff.role.update for the org creator", async () => {
       const res = await PATCH(makePatchRequest(), {
         params: Promise.resolve({ orgId: ORG_ID, id: TARGET_ID }),
       });
       expect(res.status).toBe(200);
       expect(mockHasOrgPermission).toHaveBeenCalledWith(
-        ORG_ID, "org.manage",
+        ORG_ID, "staff.role.update",
       );
     });
 
@@ -589,7 +589,7 @@ describe("DELETE /api/v1/organizations/:orgId/members/:id", () => {
       expect(json.error.message).toMatch(/access denied/i);
     });
 
-    it("returns 403 when caller lacks org.manage permission", async () => {
+    it("returns 403 when caller lacks staff.remove", async () => {
       setOrgResult({ ...APPROVED_ORG, created_by: TARGET_ID });
       setCallerMembershipCheck(1);
       mockHasOrgPermission.mockResolvedValue(false);
@@ -602,13 +602,13 @@ describe("DELETE /api/v1/organizations/:orgId/members/:id", () => {
       expect(json.error.message).toMatch(/insufficient permissions/i);
     });
 
-    it("checks org.manage permission for the org creator", async () => {
+    it("checks staff.remove for the org creator", async () => {
       const res = await DELETE(makeDeleteRequest(), {
         params: Promise.resolve({ orgId: ORG_ID, id: TARGET_ID }),
       });
       expect(res.status).toBe(204);
       expect(mockHasOrgPermission).toHaveBeenCalledWith(
-        ORG_ID, "org.manage",
+        ORG_ID, "staff.remove",
       );
     });
 

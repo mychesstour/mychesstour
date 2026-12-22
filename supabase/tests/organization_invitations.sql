@@ -12,7 +12,7 @@
 -- Covers:
 --   I1  create inserts a pending row, lowercased, expiring in 30 days
 --   I2  inviting the same address again refreshes the same row (resent = true)
---   I3  a caller without org.invite is refused (42501)
+--   I3  a caller without staff.invite is refused (42501)
 --   I4  owner and unknown roles are refused (22023)
 --   I5  an address that already belongs to a member is refused (23505)
 --   I6  an unapproved organization can't invite (INVITATION_ORG_UNAVAILABLE)
@@ -20,7 +20,7 @@
 --   I8  accepting inserts the membership with the offered role; again is a no-op
 --   I9  an expired invitation can be neither accepted nor declined
 --   I10 declining needs no account; accepting afterwards is refused
---   I11 revoking needs org.invite; a revoked link can't be accepted
+--   I11 revoking needs staff.invite; a revoked link can't be accepted
 --   I12 a closed invitation frees the address for a fresh one
 --   I13 clients have no access to the table at all
 --   I14 from the invitee's own list (by id), only the invitee can decline
@@ -119,12 +119,12 @@ BEGIN
   END IF;
   RAISE NOTICE 'I2 PASS — re-invite refreshes token, role and expiry on the same row';
 
-  -- ---- I3: no org.invite ----------------------------------------------------
+  -- ---- I3: no staff.invite --------------------------------------------------
   BEGIN
     PERFORM create_organization_invitation(v_org, 'x@test.local', 'admin', v_member, v_hash_c);
-    RAISE EXCEPTION 'I3 FAIL: an account without org.invite created an invitation';
+    RAISE EXCEPTION 'I3 FAIL: an account without staff.invite created an invitation';
   EXCEPTION WHEN insufficient_privilege THEN
-    RAISE NOTICE 'I3 PASS — org.invite required';
+    RAISE NOTICE 'I3 PASS — staff.invite required';
   END;
 
   -- ---- I4: roles that can't be offered -------------------------------------
@@ -241,7 +241,7 @@ BEGIN
   v_id := (v_res->>'id')::uuid;
   BEGIN
     PERFORM revoke_organization_invitation(v_id, v_org, v_member);
-    RAISE EXCEPTION 'I11 FAIL: an account without org.invite revoked an invitation';
+    RAISE EXCEPTION 'I11 FAIL: an account without staff.invite revoked an invitation';
   EXCEPTION WHEN insufficient_privilege THEN NULL;
   END;
   PERFORM revoke_organization_invitation(v_id, v_org, v_owner);
@@ -256,7 +256,7 @@ BEGIN
     RAISE EXCEPTION 'I11 FAIL: revoked through another organization';
   EXCEPTION WHEN sqlstate 'P0002' THEN NULL;
   END;
-  RAISE NOTICE 'I11 PASS — revoke needs org.invite and kills the link';
+  RAISE NOTICE 'I11 PASS — revoke needs staff.invite and kills the link';
 
   -- ---- I12: a closed invitation frees the address ---------------------------
   v_res := create_organization_invitation(v_org, 'inv-stranger@test.local', 'admin', v_owner,

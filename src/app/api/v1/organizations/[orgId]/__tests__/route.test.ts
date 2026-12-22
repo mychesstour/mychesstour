@@ -136,18 +136,18 @@ describe("PATCH /api/v1/organizations/[orgId]", () => {
       expect(res.status).toBe(404);
     });
 
-    it("403 without org.manage", async () => {
+    it("403 without org.update", async () => {
       mockPermissionRpc.mockResolvedValue({ data: false, error: null });
       const res = await PATCH(makePatch({ name: "X" }), params());
       expect(res.status).toBe(403);
       expect(builder.update).not.toHaveBeenCalled();
     });
 
-    it("checks org.manage for this organization", async () => {
+    it("checks org.update for this organization", async () => {
       await PATCH(makePatch({ name: "X" }), params());
       expect(mockPermissionRpc).toHaveBeenCalledWith("has_org_permission", {
         p_org_id: ORG_ID,
-        p_permission: "org.manage",
+        p_permission: "org.update",
       });
     });
   });

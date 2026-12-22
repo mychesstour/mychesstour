@@ -10,11 +10,12 @@ export const errorResponse = (code: string, message: string, status: number) =>
   NextResponse.json({ error: { code, message } }, { status });
 
 /**
- * The gate for the admin prize award routes (#523): a session holding the
- * global platform.manage permission, as for admin payouts.
+ * The gate for admin routes that check one global permission key: a session
+ * holding `permission`, refused with 403 otherwise.
  */
 export async function authorizePlatformAdmin(
   context: string,
+  permission: string,
 ): Promise<{ ok: true; userId: string } | { ok: false; response: NextResponse }> {
   const claims = await getAuthClaims();
   if (!claims) {
@@ -22,7 +23,7 @@ export async function authorizePlatformAdmin(
   }
   const supabase = await createClient();
   const { data: isAdmin, error } = await supabase.rpc("has_global_permission", {
-    p_permission: "platform.manage",
+    p_permission: permission,
   });
   if (error) {
     return { ok: false, response: internalErrorResponse(`${context}: permission check failed`, error) };

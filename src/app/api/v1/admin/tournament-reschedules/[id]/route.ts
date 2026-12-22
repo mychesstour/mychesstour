@@ -53,7 +53,10 @@ async function handlePatch(
     return errorResponse("VALIDATION_ERROR", "Invalid request ID", 400);
   }
 
-  const auth = await authorizePlatformAdmin(CONTEXT);
+  const auth = await authorizePlatformAdmin(
+    CONTEXT,
+    "platform.tournament_reschedule.review",
+  );
   if (!auth.ok) return auth.response;
 
   let body: { action?: unknown; rejection_reason?: unknown };

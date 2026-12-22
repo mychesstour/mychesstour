@@ -1,5 +1,5 @@
 import { supabaseAdmin } from "@/services/supabase/admin";
-import { getAuthClaims } from "@/services/supabase/permission";
+import { getAuthClaims, hasOrgPermission } from "@/services/supabase/permission";
 import { getTournamentManageData } from "@/app/[locale]/my/organizations/[orgId]/tournaments/[id]/_data/getTournamentManageData";
 import {
   PURGE_PROFILE,
@@ -123,7 +123,6 @@ interface UpdateTournamentBody {
 
 async function resolvePermission(
   orgId: string,
-  userId: string,
 ): Promise<NextResponse | null> {
   const { data: org, error: orgError } = await supabaseAdmin
     .from("organizations")
@@ -157,23 +156,7 @@ async function resolvePermission(
     );
   }
 
-  const { data: membership, error: memberError } = await supabaseAdmin
-    .from("organization_memberships")
-    .select("roles!inner(name)")
-    .eq("organization_id", orgId)
-    .eq("user_id", userId)
-    .single();
-
-  if (memberError || !membership) {
-    return NextResponse.json(
-      { error: { code: "FORBIDDEN", message: errorText("accessDenied") } },
-      { status: 403 },
-    );
-  }
-
-  const roleName = membership.roles
-    ?.name;
-  if (roleName !== "owner" && roleName !== "admin") {
+  if (!(await hasOrgPermission(orgId, "tournament.update"))) {
     return NextResponse.json(
       {
         error: {
@@ -516,7 +499,7 @@ async function handlePatch(
     );
   }
 
-  const permissionError = await resolvePermission(orgId, claims.id);
+  const permissionError = await resolvePermission(orgId);
   if (permissionError) return permissionError;
 
   const { data: existing, error: tournamentError } = await supabaseAdmin

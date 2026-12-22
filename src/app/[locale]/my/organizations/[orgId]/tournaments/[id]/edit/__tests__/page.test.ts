@@ -196,7 +196,7 @@ describe("EditTournamentPage access", () => {
   it("passes whether the user may nominate a beneficiary", async () => {
     mockHasOrgPermission.mockResolvedValue(false);
     const { provider } = await render();
-    expect(mockHasOrgPermission).toHaveBeenCalledWith(ORG_ID, "payout.request");
+    expect(mockHasOrgPermission).toHaveBeenCalledWith(ORG_ID, "payout.beneficiary.nominate");
     expect(provider.canNominate).toBe(false);
   });
 });
