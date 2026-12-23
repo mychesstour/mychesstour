@@ -1,3 +1,4 @@
+import { ageCountingOf } from "@/lib/tournaments/age-cutoff";
 import { describe, expect, it } from "vitest";
 import {
   formatRm,
@@ -139,7 +140,12 @@ describe("calculateAge", () => {
 });
 
 describe("checkAgeEligibility", () => {
-  const CUTOFF = "2026-01-01";
+  const CUTOFF = ageCountingOf({
+    age_cutoff: "january_1",
+    start_date: "2026-07-15",
+  });
+  const birthday = (start_date: string) =>
+    ageCountingOf({ age_cutoff: "birthday", start_date });
 
   it("admits a U12 player who is 11 on the cutoff, and refuses one who is 12", () => {
     expect(checkAgeEligibility("2014-02-01", CUTOFF, null, 12)).toBeNull();
@@ -162,10 +168,10 @@ describe("checkAgeEligibility", () => {
   });
 
   it("gives a 29 February birthday its new age on 1 March", () => {
-    expect(checkAgeEligibility("2008-02-29", "2026-02-28", 18, null)).toBe(
+    expect(checkAgeEligibility("2008-02-29", birthday("2026-02-28"), 18, null)).toBe(
       "too_young",
     );
-    expect(checkAgeEligibility("2008-02-29", "2026-03-01", 18, null)).toBeNull();
+    expect(checkAgeEligibility("2008-02-29", birthday("2026-03-01"), 18, null)).toBeNull();
   });
 
   it("admits anyone when there are no bounds", () => {

@@ -11,7 +11,6 @@ import type {
   RegistrationRequest,
 } from "../types";
 import {
-  ageCutoffOf,
   buildTiers,
   checkHardEligibility,
   getMissingProfileFields,
@@ -24,6 +23,7 @@ import PlayerEntry from "./PlayerEntry";
 import type { CompletableField } from "./CompleteProfilePrompt";
 import { useFeeDescriber } from "@/app/[locale]/tournaments/_components/useFeeDescriber";
 import { formatCalendarDate } from "@/lib/tournaments/datetime";
+import { ageCountingOf } from "@/lib/tournaments/age-cutoff";
 
 export type UnavailableReason =
   | "confirmed"
@@ -168,7 +168,7 @@ export default function RegisterForm({
   const pendingRef = useRef<HTMLDivElement>(null);
 
   const entries: Entry[] = useMemo(() => {
-    const ageCutoffDate = ageCutoffOf(tournament);
+    const ageCounting = ageCountingOf(tournament);
     const rating = ratingContextOf(tournament);
     return players
       .filter((p) => selected.includes(p.id))
@@ -182,13 +182,13 @@ export default function RegisterForm({
           tier.fee,
           restrictions,
           profile,
-          ageCutoffDate,
+          ageCounting,
           rating,
         );
         const eligibilityError = ineligibility
           ? tIneligible(ineligibility.key, {
               ...ineligibility.values,
-              date: formatCalendarDate(ageCutoffDate, undefined, locale),
+              date: formatCalendarDate(ageCounting.date, undefined, locale),
             })
           : null;
         return {

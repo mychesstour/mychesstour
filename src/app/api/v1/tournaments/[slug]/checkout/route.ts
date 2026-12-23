@@ -575,7 +575,7 @@ async function handlePost(
   const { data: tournament, error: tErr } = await supabaseAdmin
     .from("tournaments")
     .select(
-      "id, name, max_participants, registration_deadline, registration_closed_at, start_date, end_date, timezone, venue_name, venue_city, venue_state, max_rating, min_age, max_age, age_cutoff_date, nationality, gender, time_control_category, is_fide_rated, is_national_rated, entry_fees:tournament_entry_fees(*)",
+      "id, name, max_participants, registration_deadline, registration_closed_at, start_date, end_date, timezone, venue_name, venue_city, venue_state, max_rating, min_age, max_age, age_cutoff, nationality, gender, time_control_category, is_fide_rated, is_national_rated, entry_fees:tournament_entry_fees(*)",
     )
     .eq("slug", slug)
     .eq("status", "published")

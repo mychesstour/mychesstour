@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { ageCountingOf, type AgeCutoff } from "@/lib/tournaments/age-cutoff";
 import { entryFeePeriod, type EntryFee } from "@/lib/tournaments/entry-fees";
 import {
   checkFeeTierEligibility,
@@ -15,7 +16,7 @@ export interface CheckoutTournament {
   name: string;
   entry_fees: EntryFee[];
   start_date: string;
-  age_cutoff_date: string | null;
+  age_cutoff: AgeCutoff | null;
   restrictions: unknown;
   time_control_category: string | null;
   is_fide_rated: boolean | null;
@@ -58,7 +59,7 @@ export function checkItem(
   });
   if (ageError) return { ok: false, response: ageError };
 
-  const ageCutoffDate = tournament.age_cutoff_date ?? tournament.start_date;
+  const ageCounting = ageCountingOf(tournament);
   const ratingContext = {
     formatType: tournament.time_control_category ?? "",
     isFideRated: tournament.is_fide_rated === true,
@@ -71,7 +72,7 @@ export function checkItem(
       restrictions,
       participant.profile,
       ratingContext,
-      ageCutoffDate,
+      ageCounting,
       participant.subject,
     );
     if (restrictionError) return { ok: false, response: restrictionError };
@@ -80,7 +81,7 @@ export function checkItem(
   const tierError = checkFeeTierEligibility(
     fee,
     participant.profile,
-    ageCutoffDate,
+    ageCounting,
     ratingContext,
     participant.subject,
   );

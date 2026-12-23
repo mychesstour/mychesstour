@@ -1551,7 +1551,7 @@
           "label": "1 Januari",
           "hint": "Piawaian FIDE dan MCF. Pemain boleh mencapai umur {age} dalam tahun itu."
         },
-        "start_date": {
+        "birthday": {
           "label": "Hari lahir pemain",
           "hint": "Pemain mestilah berumur bawah {age} pada hari pertama kejohanan."
         },

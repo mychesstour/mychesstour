@@ -1,3 +1,4 @@
+import type { AgeCutoff } from "@/lib/tournaments/age-cutoff";
 import type { EntryFee } from "@/lib/tournaments/entry-fees";
 import type { TournamentFormat, TimeControl, ChessTitle } from "../types";
 import type { ScheduleItem } from "@/lib/tournaments/schedule";
@@ -55,7 +56,7 @@ export interface TournamentDetail {
   is_fide_rated: boolean;
   is_national_rated: boolean;
   entry_fees: EntryFee[];
-  age_cutoff_date: string | null;
+  age_cutoff: AgeCutoff | null;
   prizes?: PrizeCategoryRow[];
   restrictions?: Restrictions | null;
   schedule?: ScheduleItem[];

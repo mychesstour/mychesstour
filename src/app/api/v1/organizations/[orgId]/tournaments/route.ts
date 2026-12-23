@@ -1,8 +1,4 @@
-import {
-  DEFAULT_AGE_CUTOFF,
-  ageCutoffDate,
-  isAgeCutoff,
-} from "@/lib/tournaments/age-cutoff";
+import { DEFAULT_AGE_CUTOFF, isAgeCutoff } from "@/lib/tournaments/age-cutoff";
 import { supabaseAdmin } from "@/services/supabase/admin";
 import {
   getAuthClaims,
@@ -285,11 +281,7 @@ async function handlePost(
       { status: 400 },
     );
   }
-  const restricted = restrictionColumnsFromInput(
-    body.restrictions,
-    start_date,
-    ageCutoff,
-  );
+  const restricted = restrictionColumnsFromInput(body.restrictions, ageCutoff);
   if (!restricted.ok) {
     return NextResponse.json(
       {
@@ -306,10 +298,10 @@ async function handlePost(
     );
   }
   if (
-    restricted.columns.age_cutoff_date === null &&
+    restricted.columns.age_cutoff === null &&
     entryFees.fees.some((f) => f.tier === "age_based")
   ) {
-    restricted.columns.age_cutoff_date = ageCutoffDate(start_date, ageCutoff);
+    restricted.columns.age_cutoff = ageCutoff;
   }
 
   const { data: tournament, error: insertError } = await supabaseAdmin

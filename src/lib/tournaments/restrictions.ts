@@ -1,5 +1,8 @@
 import { normalizeCountryCode } from "@/lib/reference/countries";
-import { ageCutoffDate, type AgeCutoff } from "@/lib/tournaments/age-cutoff";
+import {
+  DEFAULT_AGE_CUTOFF,
+  type AgeCutoff,
+} from "@/lib/tournaments/age-cutoff";
 
 type RestrictionInput = {
   type?: unknown;
@@ -12,7 +15,7 @@ export interface RestrictionColumns {
   max_rating: number | null;
   min_age: number | null;
   max_age: number | null;
-  age_cutoff_date: string | null;
+  age_cutoff: AgeCutoff | null;
   nationality: string | null;
   gender: "male" | "female" | null;
 }
@@ -21,7 +24,7 @@ export const RESTRICTION_COLUMN_KEYS = [
   "max_rating",
   "min_age",
   "max_age",
-  "age_cutoff_date",
+  "age_cutoff",
   "nationality",
   "gender",
 ] as const;
@@ -30,7 +33,7 @@ export const NO_RESTRICTIONS: RestrictionColumns = {
   max_rating: null,
   min_age: null,
   max_age: null,
-  age_cutoff_date: null,
+  age_cutoff: null,
   nationality: null,
   gender: null,
 };
@@ -47,7 +50,7 @@ export interface RestrictionSummary {
   max_rating?: number;
   gender?: string;
   nationality?: string;
-  age_cutoff_date?: string;
+  age_cutoff?: AgeCutoff;
 }
 
 type ColumnsResult =
@@ -62,8 +65,7 @@ function positiveSmallint(raw: unknown): number | null | undefined {
 
 export function restrictionColumnsFromInput(
   raw: unknown,
-  startDate: string | null,
-  cutoff?: AgeCutoff,
+  cutoff: AgeCutoff = DEFAULT_AGE_CUTOFF,
 ): ColumnsResult {
   const columns: RestrictionColumns = { ...NO_RESTRICTIONS };
   if (raw == null) return { ok: true, columns };
@@ -116,7 +118,7 @@ export function restrictionColumnsFromInput(
     return { ok: false, reason: "invalid" };
   }
   if (columns.min_age != null || columns.max_age != null) {
-    columns.age_cutoff_date = ageCutoffDate(startDate, cutoff);
+    columns.age_cutoff = cutoff;
   }
   return { ok: true, columns };
 }
@@ -131,8 +133,8 @@ export function restrictionsOf(
   if (row.gender != null) summary.gender = row.gender;
   if (row.nationality != null) summary.nationality = row.nationality;
   if (Object.keys(summary).length === 0) return null;
-  if (row.age_cutoff_date != null) {
-    summary.age_cutoff_date = row.age_cutoff_date;
+  if (row.age_cutoff != null) {
+    summary.age_cutoff = row.age_cutoff;
   }
   return summary;
 }

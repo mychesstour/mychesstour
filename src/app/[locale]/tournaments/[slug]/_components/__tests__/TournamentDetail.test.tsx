@@ -38,7 +38,7 @@ const base: TournamentDetailType = {
       early_bird_discount_cents: 1500,
     }),
   ],
-  age_cutoff_date: null,
+  age_cutoff: null,
   prizes: [
     prizeCategory({
       prizes: [

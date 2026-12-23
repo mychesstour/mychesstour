@@ -1,3 +1,4 @@
+import type { AgeCounting } from "@/lib/tournaments/age-cutoff";
 import { NextResponse } from "next/server";
 import type { ChessTitle } from "@/app/[locale]/tournaments/types";
 import type { Restrictions } from "@/app/[locale]/tournaments/[slug]/types";
@@ -29,8 +30,8 @@ export interface EligibilityProfile {
   nationality: string | null;
 }
 
-function cutoffLabel(ageCutoffDate: string): string {
-  return formatCalendarDate(ageCutoffDate, undefined, apiLocale());
+function cutoffLabel({ date }: AgeCounting): string {
+  return formatCalendarDate(date, undefined, apiLocale());
 }
 
 export interface PlayerSubject {
@@ -119,7 +120,7 @@ export function checkRestrictions(
   restrictions: Restrictions,
   profile: EligibilityProfile | null,
   rating: RatingContext,
-  ageCutoffDate: string,
+  ageCounting: AgeCounting,
   subject: PlayerSubject | null = null,
 ): NextResponse | null {
   if (restrictions.gender != null && profile?.gender !== restrictions.gender) {
@@ -221,7 +222,7 @@ export function checkRestrictions(
 
     const ageResult = checkAgeEligibility(
       profile.date_of_birth,
-      ageCutoffDate,
+      ageCounting,
       restrictions.min_age ?? null,
       restrictions.max_age ?? null,
     );
@@ -234,7 +235,7 @@ export function checkRestrictions(
             message: errorText("eligibilityTooYoung", {
               ...about(subject),
               age: restrictions.min_age ?? 0,
-              date: cutoffLabel(ageCutoffDate),
+              date: cutoffLabel(ageCounting),
             }),
           },
         },
@@ -250,7 +251,7 @@ export function checkRestrictions(
             message: errorText("eligibilityTooOld", {
               ...about(subject),
               age: restrictions.max_age ?? 0,
-              date: cutoffLabel(ageCutoffDate),
+              date: cutoffLabel(ageCounting),
             }),
           },
         },
@@ -271,7 +272,7 @@ export function checkRestrictions(
 export function checkFeeTierEligibility(
   fee: EntryFeeConditions,
   profile: EligibilityProfile | null,
-  ageCutoffDate: string,
+  ageCounting: AgeCounting,
   rating: RatingContext,
   subject: PlayerSubject | null = null,
 ): NextResponse | null {
@@ -390,7 +391,7 @@ export function checkFeeTierEligibility(
 
     const ageResult = checkAgeEligibility(
       profile.date_of_birth,
-      ageCutoffDate,
+      ageCounting,
       fee.min_age,
       fee.max_age,
     );
@@ -403,7 +404,7 @@ export function checkFeeTierEligibility(
             message: errorText("tierTooYoung", {
               ...about(subject),
               age: fee.min_age ?? 0,
-              date: cutoffLabel(ageCutoffDate),
+              date: cutoffLabel(ageCounting),
             }),
           },
         },
@@ -419,7 +420,7 @@ export function checkFeeTierEligibility(
             message: errorText("tierTooOld", {
               ...about(subject),
               age: fee.max_age ?? 0,
-              date: cutoffLabel(ageCutoffDate),
+              date: cutoffLabel(ageCounting),
             }),
           },
         },
