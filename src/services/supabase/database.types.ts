@@ -1905,9 +1905,9 @@ isOneToOne: false
               "available_cents": number,"end_instant": string,"recipient_organization_id": string,"tournament_id": string,"tournament_name": string
             }[]
                            },
-"list_pending_payout_nominations":
+"list_payout_nominations":
 { Args: { "p_org_id": string }; Returns: {
-              "organizing_organization": string,"start_date": string,"tournament_id": string,"tournament_name": string
+              "end_date": string,"organizing_organization": string,"pending": boolean,"start_date": string,"status": Database["public"]['Enums']["tournament_status"],"timezone": string,"tournament_id": string,"tournament_name": string
             }[]
                            },
 "list_prize_pool_return_candidates":
