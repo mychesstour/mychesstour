@@ -8,7 +8,7 @@
 --       rating_based    the rating the tournament is rated on within
 --                       min_rating..max_rating; unrated only with no
 --                       min_rating
---       age_based       whole-year age on age_cutoff_date, max_age exclusive
+--       age_based       age by age_cutoff, max_age exclusive
 --       nationality     the fee's country; a player with none doesn't qualify
 --       oku             an approved OKU card, not a pending or rejected one
 --       A player who qualifies for nothing else pays the standard fee.
@@ -56,12 +56,12 @@ DECLARE
 BEGIN
   INSERT INTO tournaments (
     organization_id, name, venue_name, venue_state, venue_city,
-    start_date, end_date, registration_deadline, age_cutoff_date,
+    start_date, end_date, registration_deadline, age_cutoff,
     time_control_category, rounds, format, base_minutes, increment_seconds, max_participants,
     is_fide_rated, status, slug, published_at, registration_closed_at
   ) VALUES (
     p_org, p_name, 'Venue', 'Selangor', 'Shah Alam',
-    current_date + 30, current_date + 31, now() + interval '20 days', DATE '2027-01-01',
+    current_date + 30, current_date + 31, now() + interval '20 days', 'january_1',
     'classical', 9, 'swiss', 90, 30, 100,
     true, 'published', 'ck-' || gen_random_uuid(), now() - interval '1 day', now() + interval '20 days'
   ) RETURNING id INTO v_t;
@@ -95,6 +95,7 @@ DECLARE
   v_eighteen      uuid;
   v_ages_org      uuid;
   v_ages          uuid;
+  v_earliest      date;
   v_cut           record;
   v_res           jsonb;
   v_reg           registrations;
@@ -227,28 +228,46 @@ BEGIN
     RAISE EXCEPTION 'P2 FAIL: a 16-year-old should get the under-18 fee';
   END IF;
 
-  -- The three cutoffs, for an under-12 fee at an event starting 2026-07-15:
-  -- the earliest birth date that qualifies, and the day before it.
+  -- The three cutoffs for an under-12 rule: the earliest birth date that
+  -- qualifies, and the day before it.
   -- An organization of its own, so S1 can count v_org's attempts.
   v_ages_org := test.organization('CK AGES ORG');
   INSERT INTO organization_pricing_plans (organization_id, plan) VALUES (v_ages_org, 'standard');
   FOR v_cut IN
     SELECT * FROM (VALUES
-      (DATE '2026-01-01', DATE '2014-01-01'),
-      (DATE '2026-07-15', DATE '2014-07-16'),
-      (DATE '2026-12-31', DATE '2015-01-01')) AS c(cutoff, earliest)
+      ('january_1'::age_cutoff, DATE '2026-07-15', DATE '2014-01-01'),
+      ('birthday',              DATE '2026-07-15', DATE '2014-07-16'),
+      ('december_31',           DATE '2026-07-15', DATE '2015-01-01'),
+      -- Starting on 1 January, the choice still tells the two apart.
+      ('january_1',             DATE '2027-01-01', DATE '2015-01-01'),
+      ('birthday',              DATE '2027-01-01', DATE '2015-01-02')) AS c(cutoff, starts, earliest)
+  LOOP
+    IF NOT meets_age_rule(v_cut.earliest, v_cut.cutoff, v_cut.starts, NULL, 12::smallint)
+       OR meets_age_rule(v_cut.earliest - 1, v_cut.cutoff, v_cut.starts, NULL, 12::smallint) THEN
+      RAISE EXCEPTION 'P2 FAIL: on % for %, % should be the first birth date admitted', v_cut.cutoff, v_cut.starts, v_cut.earliest;
+    END IF;
+  END LOOP;
+
+  -- And through checkout, from the start date the tournament has.
+  FOR v_cut IN SELECT unnest(enum_range(NULL::age_cutoff)) AS cutoff
   LOOP
     v_ages := pg_temp.tournament(v_ages_org, 'CK AGES ' || v_cut.cutoff);
-    UPDATE tournaments SET age_cutoff_date = v_cut.cutoff WHERE id = v_ages;
+    UPDATE tournaments SET age_cutoff = v_cut.cutoff WHERE id = v_ages;
+    SELECT CASE v_cut.cutoff
+             WHEN 'january_1' THEN make_date(date_part('year', start_date)::integer - 12, 1, 1)
+             WHEN 'birthday' THEN (start_date - interval '12 years')::date + 1
+             ELSE make_date(date_part('year', start_date)::integer - 11, 1, 1)
+           END
+    INTO v_earliest FROM tournaments WHERE id = v_ages;
     INSERT INTO tournament_entry_fees (tournament_id, id, tier, amount_cents, max_age)
     VALUES (v_ages, 1, 'age_based', 2000, 12);
-    UPDATE player_details SET date_of_birth = v_cut.earliest - 1 WHERE player_id = v_teen;
+    UPDATE player_details SET date_of_birth = v_earliest - 1 WHERE player_id = v_teen;
     PERFORM pg_temp.expect_error('P2 a day too old on ' || v_cut.cutoff,
       pg_temp.error_of(pg_temp.checkout_sql(v_payer, v_ages, pg_temp.cart(v_teen, 1))), 'P0001%FEE_NOT_ELIGIBLE%');
-    UPDATE player_details SET date_of_birth = v_cut.earliest WHERE player_id = v_teen;
+    UPDATE player_details SET date_of_birth = v_earliest WHERE player_id = v_teen;
     v_res := start_checkout(v_payer, v_ages, pg_temp.cart(v_teen, 1));
     IF (v_res -> 'items' -> 0 ->> 'gross_amount_cents')::integer <> 2000 THEN
-      RAISE EXCEPTION 'P2 FAIL: born % should be under 12 on %', v_cut.earliest, v_cut.cutoff;
+      RAISE EXCEPTION 'P2 FAIL: born % should be under 12 on %', v_earliest, v_cut.cutoff;
     END IF;
   END LOOP;
   UPDATE player_details SET date_of_birth = '2010-06-01' WHERE player_id = v_teen;
