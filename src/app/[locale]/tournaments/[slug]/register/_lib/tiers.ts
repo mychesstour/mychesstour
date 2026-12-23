@@ -1,5 +1,6 @@
 import type { TournamentDetail, Restrictions } from "../../types";
 import type messages from "@/i18n/messages/en.json";
+import { ageCountingOf, type AgeCounting } from "@/lib/tournaments/age-cutoff";
 import {
   entryFeePrice,
   type EntryFee,
@@ -40,17 +41,11 @@ function highest(...limits: (number | null | undefined)[]): number | null {
   return set.length > 0 ? Math.max(...set) : null;
 }
 
-export function ageCutoffOf(
-  tournament: Pick<TournamentDetail, "age_cutoff_date" | "start_date">,
-): string {
-  return tournament.age_cutoff_date ?? tournament.start_date;
-}
-
 export function checkHardEligibility(
   fee: EntryFeeConditions,
   restrictions: Restrictions | null,
   profile: PlayerProfile | null,
-  ageCutoffDate: string,
+  ageCounting: AgeCounting,
   rating: RatingContext,
 ): Ineligibility | null {
   if (
@@ -133,7 +128,7 @@ export function checkHardEligibility(
   if ((minAge != null || maxAge != null) && profile?.date_of_birth) {
     const ageResult = checkAgeEligibility(
       profile.date_of_birth,
-      ageCutoffDate,
+      ageCounting,
       minAge,
       maxAge,
     );
@@ -196,7 +191,7 @@ export function buildTiers(
   profile: PlayerProfile | null,
   now: Date,
 ): TierOption[] {
-  const ageCutoffDate = ageCutoffOf(tournament);
+  const ageCounting = ageCountingOf(tournament);
   const rating = ratingContextOf(tournament);
   return tournament.entry_fees
     .map((fee) => ({
@@ -207,7 +202,7 @@ export function buildTiers(
           fee,
           restrictions,
           profile,
-          ageCutoffDate,
+          ageCounting,
           rating,
         ) === null,
     }))

@@ -153,7 +153,7 @@ const TOURNAMENT_DATA = {
   max_rating: null,
   min_age: null,
   max_age: null,
-  age_cutoff_date: null,
+  age_cutoff: null,
   nationality: null,
   gender: null,
 };

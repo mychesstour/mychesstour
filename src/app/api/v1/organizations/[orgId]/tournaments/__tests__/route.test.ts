@@ -262,7 +262,7 @@ describe("POST /api/v1/organizations/[orgId]/tournaments", () => {
           max_rating: 1600,
           gender: "female",
           max_age: null,
-          age_cutoff_date: null,
+          age_cutoff: null,
         }),
       );
     });
@@ -531,17 +531,13 @@ describe("POST /api/v1/organizations/[orgId]/tournaments", () => {
         { params: Promise.resolve({ orgId: ORG_ID }) },
       );
       expect(mockInsertBuilder.insert).toHaveBeenCalledWith(
-        expect.objectContaining({ age_cutoff_date: "2026-01-01" }),
+        expect.objectContaining({ age_cutoff: "january_1" }),
       );
     });
 
-    it.each([
-      ["january_1", "2026-01-01"],
-      ["start_date", "2026-08-15"],
-      ["december_31", "2026-12-31"],
-    ])(
+    it.each(["january_1", "birthday", "december_31"])(
       "counts ages on the organizer's choice: %s",
-      async (age_cutoff, date) => {
+      async (age_cutoff) => {
         setUser();
         const res = await POST(
           makeRequest(ORG_ID, {
@@ -553,7 +549,7 @@ describe("POST /api/v1/organizations/[orgId]/tournaments", () => {
         );
         expect(res.status).toBe(201);
         expect(mockInsertBuilder.insert).toHaveBeenCalledWith(
-          expect.objectContaining({ max_age: 12, age_cutoff_date: date }),
+          expect.objectContaining({ max_age: 12, age_cutoff }),
         );
       },
     );

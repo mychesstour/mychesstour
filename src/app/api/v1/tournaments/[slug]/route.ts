@@ -26,7 +26,7 @@ async function handleGet(
       `id, slug, name, description, venue_name, venue_state, venue_city,
        timezone, start_date, end_date, registration_deadline, registration_closed_at,
        time_control_category, rounds, format, base_minutes, increment_seconds, delay_seconds, is_fide_rated, is_national_rated,
-       max_rating, min_age, max_age, age_cutoff_date, nationality, gender, max_participants, status, published_at, updated_at,
+       max_rating, min_age, max_age, age_cutoff, nationality, gender, max_participants, status, published_at, updated_at,
        organizations!organization_id(id, name, description, avatar_path, links, email, phone),
        schedule:tournament_schedules(title, starts_at, ends_at, sort_order),
        entry_fees:tournament_entry_fees(${ENTRY_FEE_COLUMNS}),
@@ -86,7 +86,7 @@ async function handleGet(
     entry_fees: sortedEntryFees(t.entry_fees),
     prizes: sortedPrizeCategories(t.prizes),
     restrictions: restrictionsOf(t),
-    age_cutoff_date: t.age_cutoff_date,
+    age_cutoff: t.age_cutoff,
     schedule: [...(t.schedule ?? [])]
       .sort((a, b) => a.sort_order - b.sort_order)
       .map(({ title, starts_at, ends_at }) => ({ title, starts_at, ends_at })),

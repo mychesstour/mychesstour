@@ -120,7 +120,7 @@ function makeTournament(overrides: Record<string, unknown> = {}) {
     id: TOURNAMENT_ID,
     name: "Test Open",
     entry_fees: [feeRow(), feeRow({ id: 2, tier: "age_based", amount_cents: 2000, max_age: 19 })],
-    age_cutoff_date: "2027-01-01",
+    age_cutoff: "january_1",
     prizes: null,
     max_participants: 100,
     registration_deadline: "2099-12-31T23:59:59Z",

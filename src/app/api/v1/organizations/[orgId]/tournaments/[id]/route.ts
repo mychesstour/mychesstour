@@ -1,6 +1,5 @@
 import {
-  ageCutoffDate,
-  ageCutoffOf,
+  DEFAULT_AGE_CUTOFF,
   isAgeCutoff,
 } from "@/lib/tournaments/age-cutoff";
 import { supabaseAdmin } from "@/services/supabase/admin";
@@ -497,7 +496,7 @@ async function handlePatch(
       // row as it will be after the patch, so both need the current values.
       // venue_country/venue_state are also needed because the timezone is
       // derived from the pair, and a patch may only carry one half of it.
-      "id, status, name, description, venue_name, venue_city, venue_state, venue_country, timezone, start_date, end_date, registration_deadline, registration_closed_at, time_control_category, rounds, format, base_minutes, increment_seconds, delay_seconds, is_fide_rated, is_national_rated, max_rating, min_age, max_age, age_cutoff_date, nationality, gender, max_participants, fees:tournament_entry_fees(*), schedule:tournament_schedules(title, starts_at, ends_at), prize_categories:tournament_prize_categories(id, name, sort_order, prizes:tournament_prizes(id, placement, cash_cents, items, description))",
+      "id, status, name, description, venue_name, venue_city, venue_state, venue_country, timezone, start_date, end_date, registration_deadline, registration_closed_at, time_control_category, rounds, format, base_minutes, increment_seconds, delay_seconds, is_fide_rated, is_national_rated, max_rating, min_age, max_age, age_cutoff, nationality, gender, max_participants, fees:tournament_entry_fees(*), schedule:tournament_schedules(title, starts_at, ends_at), prize_categories:tournament_prize_categories(id, name, sort_order, prizes:tournament_prizes(id, placement, cash_cents, items, description))",
     )
     .eq("id", id)
     .eq("organization_id", orgId)
@@ -721,15 +720,12 @@ async function handlePatch(
   }
   const ageCutoff = isAgeCutoff(body.age_cutoff)
     ? body.age_cutoff
-    : ageCutoffOf(existing.age_cutoff_date, existing.start_date);
+    : (existing.age_cutoff ?? DEFAULT_AGE_CUTOFF);
 
   if ("restrictions" in body) {
     const restricted = restrictionColumnsFromInput(
       body.restrictions,
-      typeof patch.start_date === "string"
-        ? patch.start_date
-        : existing.start_date,
-      ageCutoff ?? undefined,
+      ageCutoff,
     );
     if (!restricted.ok) {
       return NextResponse.json(
@@ -747,17 +743,8 @@ async function handlePatch(
       );
     }
     Object.assign(patch, restricted.columns);
-  } else if (
-    ageCutoff !== null &&
-    existing.age_cutoff_date != null &&
-    (typeof patch.start_date === "string" || "age_cutoff" in body)
-  ) {
-    patch.age_cutoff_date = ageCutoffDate(
-      typeof patch.start_date === "string"
-        ? patch.start_date
-        : existing.start_date,
-      ageCutoff,
-    );
+  } else if ("age_cutoff" in body && existing.age_cutoff != null) {
+    patch.age_cutoff = ageCutoff;
   }
 
   const {
@@ -773,16 +760,9 @@ async function handlePatch(
 
   const feesAfter = patch.entry_fees ?? tournament.entry_fees;
   const cutoffAfter =
-    "age_cutoff_date" in patch
-      ? patch.age_cutoff_date
-      : tournament.age_cutoff_date;
+    "age_cutoff" in patch ? patch.age_cutoff : tournament.age_cutoff;
   if (cutoffAfter == null && feesAfter.some((f) => f.tier === "age_based")) {
-    patch.age_cutoff_date = ageCutoffDate(
-      typeof patch.start_date === "string"
-        ? patch.start_date
-        : tournament.start_date,
-      ageCutoff ?? undefined,
-    );
+    patch.age_cutoff = ageCutoff;
   }
 
   if ("schedule" in body) {

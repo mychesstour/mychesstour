@@ -1,3 +1,4 @@
+import type { AgeCutoff } from "@/lib/tournaments/age-cutoff";
 import {
   ENTRY_FEE_COLUMNS,
   sortedEntryFees,
@@ -34,7 +35,7 @@ interface TournamentRow {
   max_rating: number | null;
   min_age: number | null;
   max_age: number | null;
-  age_cutoff_date: string | null;
+  age_cutoff: AgeCutoff | null;
   nationality: string | null;
   gender: "male" | "female" | null;
   max_participants: number;
@@ -53,7 +54,7 @@ async function handleGet() {
     .select(
       `id, slug, organization_id, name, venue_name, venue_state, timezone,
       start_date, end_date, time_control_category, rounds, format, base_minutes, increment_seconds, delay_seconds, is_fide_rated, is_national_rated,
-      max_rating, min_age, max_age, age_cutoff_date, nationality, gender, max_participants, status,
+      max_rating, min_age, max_age, age_cutoff, nationality, gender, max_participants, status,
       entry_fees:tournament_entry_fees(${ENTRY_FEE_COLUMNS})`,
     )
     .eq("status", "published")

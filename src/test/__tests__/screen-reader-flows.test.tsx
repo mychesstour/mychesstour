@@ -56,7 +56,7 @@ const TOURNAMENT: TournamentDetailType = {
   venue: { name: "Dewan Bandaraya", state: "W.P. Kuala Lumpur" },
   timezone: "Asia/Kuala_Lumpur",
   start_date: "2027-06-01",
-  age_cutoff_date: null,
+  age_cutoff: null,
   end_date: "2027-06-02",
   registration_deadline: "2027-05-28T08:00:00Z",
   format: { type: "rapid", system: "swiss", rounds: 7 },

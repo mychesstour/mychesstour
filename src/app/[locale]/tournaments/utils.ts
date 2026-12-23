@@ -1,4 +1,4 @@
-import { maxAgeJudgedOn } from "@/lib/tournaments/age-cutoff";
+import type { AgeCounting } from "@/lib/tournaments/age-cutoff";
 import { DEFAULT_LOCALE, intlLocale, type Locale } from "@/i18n/locales";
 import {
   entryFeePeriod,
@@ -31,16 +31,16 @@ function wholeYearsOn(dateOfBirth: string, date: string): number {
 
 export function checkAgeEligibility(
   dateOfBirth: string,
-  cutoffDate: string,
+  counting: AgeCounting,
   minAge: number | null,
   maxAge: number | null,
 ): AgeEligibility {
-  if (minAge != null && wholeYearsOn(dateOfBirth, cutoffDate) < minAge) {
+  if (minAge != null && wholeYearsOn(dateOfBirth, counting.date) < minAge) {
     return "too_young";
   }
   if (
     maxAge != null &&
-    wholeYearsOn(dateOfBirth, maxAgeJudgedOn(cutoffDate)) >= maxAge
+    wholeYearsOn(dateOfBirth, counting.maxAgeDate) >= maxAge
   ) {
     return "too_old";
   }

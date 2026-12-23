@@ -1551,7 +1551,7 @@
           "label": "1 January",
           "hint": "The FIDE and MCF standard. Players may turn {age} during the year."
         },
-        "start_date": {
+        "birthday": {
           "label": "Player's birthday",
           "hint": "Players must be under {age} on the tournament's first day."
         },

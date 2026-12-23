@@ -1,3 +1,4 @@
+import { ageCountingOf } from "@/lib/tournaments/age-cutoff";
 import { describe, expect, it } from "vitest";
 import {
   checkParticipantAge,
@@ -14,7 +15,10 @@ import type { RatingContext } from "@/app/[locale]/tournaments/utils";
 // Fixtures
 // ---------------------------------------------------------------------------
 
-const CUTOFF = "2026-05-12";
+const CUTOFF = ageCountingOf({
+  age_cutoff: "birthday",
+  start_date: "2026-05-12",
+});
 
 // Which rating list a check reads. A FIDE-rated event is judged on the FIDE
 // list for its format and an MCF-rated one on the national rating, with no

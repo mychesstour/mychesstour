@@ -86,7 +86,7 @@ function makeTournament(overrides: Record<string, unknown> = {}) {
     max_rating: 2200,
     min_age: null,
     max_age: null,
-    age_cutoff_date: null,
+    age_cutoff: null,
     nationality: null,
     gender: null,
     max_participants: 120,
@@ -189,7 +189,7 @@ describe("GET /api/v1/tournaments/:slug", () => {
       expect(item.is_fide_rated).toBe(true);
       expect(item.is_national_rated).toBe(false);
       expect(item.entry_fees).toEqual([feeRow()]);
-      expect(item).toHaveProperty("age_cutoff_date");
+      expect(item).toHaveProperty("age_cutoff");
       expect(item.prizes).toEqual([
         prizeCategory({
           prizes: [prizeRow(), prizeRow({ id: "p2", placement: 2 })],

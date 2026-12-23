@@ -557,7 +557,7 @@ describe("PATCH /api/v1/organizations/[orgId]/tournaments/[id]", () => {
           max_rating: null,
           min_age: null,
           max_age: 12,
-          age_cutoff_date: "2099-01-01",
+          age_cutoff: "january_1",
           nationality: "MY",
           gender: null,
         }),
@@ -1662,41 +1662,41 @@ describe("PATCH /api/v1/organizations/[orgId]/tournaments/[id]", () => {
 
       it("changes on its own", async () => {
         const res = await patchWith(
-          { age_cutoff_date: "2099-01-01" },
+          { age_cutoff: "january_1" },
           { age_cutoff: "december_31" },
         );
         expect(res.status).toBe(200);
         expect(mockTournamentUpdateBuilder.update).toHaveBeenCalledWith(
-          expect.objectContaining({ age_cutoff_date: "2099-12-31" }),
+          expect.objectContaining({ age_cutoff: "december_31" }),
         );
       });
 
-      it("follows a moved start date when it is the player's birthday", async () => {
+      it("isn't touched when the start date moves", async () => {
         const res = await patchWith(
-          { age_cutoff_date: "2099-09-01" },
+          { age_cutoff: "birthday" },
           { start_date: "2099-09-02" },
         );
         expect(res.status).toBe(200);
         expect(mockTournamentUpdateBuilder.update).toHaveBeenCalledWith(
-          expect.objectContaining({ age_cutoff_date: "2099-09-02" }),
+          expect.not.objectContaining({ age_cutoff: expect.anything() }),
         );
       });
 
       it("survives an edit to the restrictions that doesn't mention it", async () => {
         const res = await patchWith(
-          { age_cutoff_date: "2099-12-31" },
+          { age_cutoff: "december_31" },
           { restrictions: [{ type: "age", max: 14 }] },
         );
         expect(res.status).toBe(200);
         expect(mockTournamentUpdateBuilder.update).toHaveBeenCalledWith(
-          expect.objectContaining({ max_age: 14, age_cutoff_date: "2099-12-31" }),
+          expect.objectContaining({ max_age: 14, age_cutoff: "december_31" }),
         );
       });
 
       it("goes with the last age rule, and stays for an age-based fee", async () => {
         const stored = {
           max_rating: 1600,
-          age_cutoff_date: "2099-12-31",
+          age_cutoff: "december_31",
           fees: [feeRow({ tier: "age_based", max_age: 12 })],
         };
         await patchWith(stored, { restrictions: [] });
@@ -1704,18 +1704,18 @@ describe("PATCH /api/v1/organizations/[orgId]/tournaments/[id]", () => {
           expect.objectContaining({
             max_age: null,
             max_rating: null,
-            age_cutoff_date: "2099-12-31",
+            age_cutoff: "december_31",
           }),
         );
         await patchWith({ ...stored, fees: [] }, { restrictions: [] });
         expect(mockTournamentUpdateBuilder.update).toHaveBeenLastCalledWith(
-          expect.objectContaining({ max_age: null, age_cutoff_date: null }),
+          expect.objectContaining({ max_age: null, age_cutoff: null }),
         );
       });
 
       it("refuses a value outside the list", async () => {
         const res = await patchWith(
-          { age_cutoff_date: "2099-01-01" },
+          { age_cutoff: "january_1" },
           { age_cutoff: "easter" },
         );
         expect(res.status).toBe(400);
@@ -1737,7 +1737,7 @@ describe("PATCH /api/v1/organizations/[orgId]/tournaments/[id]", () => {
       expect(mockRpc).toHaveBeenCalledWith(
         "update_tournament",
         expect.objectContaining({
-          p_columns: { age_cutoff_date: expect.stringMatching(/-01-01$/) },
+          p_columns: { age_cutoff: "january_1" },
         }),
       );
     });
@@ -1746,7 +1746,7 @@ describe("PATCH /api/v1/organizations/[orgId]/tournaments/[id]", () => {
       setUser();
       setTournamentFetchResult({
         ...EXISTING_TOURNAMENT,
-        age_cutoff_date: "2099-01-01",
+        age_cutoff: "january_1",
         fees: [
           feeRow({ amount_cents: 4000 }),
           feeRow({ id: 2, tier: "age_based", amount_cents: 2000, max_age: 12 }),
@@ -1767,7 +1767,7 @@ describe("PATCH /api/v1/organizations/[orgId]/tournaments/[id]", () => {
         p_user_id: appIdFor(USER_ID),
         p_columns: expect.objectContaining({
           name: "No Age Fee",
-          age_cutoff_date: null,
+          age_cutoff: null,
         }),
         p_fees: [
           expect.objectContaining({ tier: "standard", amount_cents: 4000 }),
