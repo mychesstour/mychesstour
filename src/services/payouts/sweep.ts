@@ -139,8 +139,8 @@ export async function reconcileStuckPayouts(
     .select("id, chip_send_instruction_id")
     .eq("status", "processing")
     .is("processed_at", null)
-    .lt("updated_at", cutoff.toISOString())
-    .order("updated_at", { ascending: true });
+    .lt("sent_at", cutoff.toISOString())
+    .order("sent_at", { ascending: true });
   if (error) {
     throw new PayoutPassError("failed to load stuck payouts", error);
   }

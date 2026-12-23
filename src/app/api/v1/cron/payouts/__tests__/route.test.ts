@@ -18,7 +18,7 @@ const {
   mockRegisterBanks,
 } = vi.hoisted(() => {
   // Each from("payouts") query records its filters; the stuck pass is the one
-  // filtering on updated_at.
+  // filtering on sent_at.
   const payoutQueries: Array<Record<string, unknown>> = [];
   const responses = {
     stuck: { data: [] as unknown, error: null as unknown },
@@ -42,7 +42,7 @@ const {
       onrejected?: (r: unknown) => unknown,
     ) =>
       Promise.resolve(
-        "lt:updated_at" in filters ? responses.stuck : responses.pending,
+        "lt:sent_at" in filters ? responses.stuck : responses.pending,
       ).then(onfulfilled, onrejected);
     return b;
   }
@@ -298,11 +298,11 @@ describe("POST /api/v1/cron/payouts", () => {
     } finally {
       vi.useRealTimers();
     }
-    const stuck = payoutQueries.find((q) => "lt:updated_at" in q);
+    const stuck = payoutQueries.find((q) => "lt:sent_at" in q);
     expect(stuck).toMatchObject({
       "eq:status": "processing",
       "is:processed_at": null,
-      "lt:updated_at": new Date(
+      "lt:sent_at": new Date(
         Date.parse("2026-11-15T01:00:00Z") - PAYOUT_STUCK_HOURS * 3_600_000,
       ).toISOString(),
     });
@@ -400,7 +400,7 @@ describe("POST /api/v1/cron/payouts", () => {
     );
 
     const { data } = await (await authed()).json();
-    const pending = payoutQueries.find((q) => !("lt:updated_at" in q));
+    const pending = payoutQueries.find((q) => !("lt:sent_at" in q));
     expect(pending).toMatchObject({
       "eq:status": "pending",
       "is:processed_at": null,
