@@ -20,6 +20,8 @@
 --   A6  reads: an applicant sees their own submissions and nobody else's;
 --       admins holding platform.org_application.read see all; anyone else,
 --       signed in or not, sees none; clients write nothing
+--   A7  an applicant sees the organization they applied for while it is under
+--       review, not someone else's, and not once it is soft-deleted
 --
 -- HOW TO RUN: paste into the Supabase SQL editor AFTER applying the current
 -- migrations. Runs inside a transaction that ROLLBACKs, so it builds throwaway
@@ -229,6 +231,26 @@ BEGIN
     RAISE EXCEPTION 'A6 FAIL: a visitor reads % applications', v_count;
   END IF;
   RAISE NOTICE 'A6 PASS — applicants read their own, admins all; clients write none';
+
+  -- ---- A7: the organization under review ---------------------------------------
+  PERFORM set_config('request.jwt.claims',
+    json_build_object('sub', v_owner_auth, 'role', 'authenticated')::text, true);
+  SET LOCAL ROLE authenticated;
+  SELECT count(*) INTO v_count FROM organizations WHERE id IN (v_org, v_other_org);
+  IF v_count <> 1 OR NOT EXISTS (SELECT 1 FROM organizations WHERE id = v_org) THEN
+    RESET ROLE;
+    RAISE EXCEPTION 'A7 FAIL: the applicant reads % organizations under review, not their own one', v_count;
+  END IF;
+  RESET ROLE;
+  UPDATE organizations SET deleted_at = now() WHERE id = v_org;
+  SET LOCAL ROLE authenticated;
+  SELECT count(*) INTO v_count FROM organizations WHERE id = v_org;
+  RESET ROLE;
+  PERFORM set_config('request.jwt.claims', '{}', true);
+  IF v_count <> 0 THEN
+    RAISE EXCEPTION 'A7 FAIL: the applicant reads a soft-deleted organization';
+  END IF;
+  RAISE NOTICE 'A7 PASS — an applicant reads their own organization under review';
 
   RAISE NOTICE 'ALL SCENARIOS PASSED';
 END $$;

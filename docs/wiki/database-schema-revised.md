@@ -2045,6 +2045,7 @@ Every policy once the rewrite is done, by table in table order, with what happen
 | `profile_claim_requests` | private | Users can view own profile claim requests | SELECT | the account holder who asked | new | `user_id = (select auth.uid())` |
 | `profile_claim_requests` | private | Platform admins can view profile claim requests | SELECT | `platform_admin` (`platform.profile_claim.read`) | new | Checks `platform.profile_claim.read` |
 | `organizations` | public | Public can view approved organizations | SELECT | anyone | rewrite | `organizations` loses `approval_status`. Now needs `deleted_at IS NULL` too: only platform admins see soft-deleted organizations |
+| `organizations` | private | Applicants can view own organization | SELECT | the account holder who applied (`created_by`) | new | An organization under review has no staff yet, and the public can't see it. Needs `deleted_at IS NULL` |
 | `organizations` | private | Staff can view own org | SELECT | `owner`, `admin` (`is_org_member`) | rename | Was "Members can view own org". Same table and rule. There is no `member` role, so the name says staff |
 | `organizations` | private | Platform admins can view organizations | SELECT | `platform_admin` (`platform.organization.read`) | rewrite | Checks `platform.manage`, now `platform.organization.read` |
 | `storage.objects` (`avatars`) | private | Org managers can manage org avatar | INSERT | `owner` (`org.update`) | rewrite | Checks `org.manage`, now `org.update` |
