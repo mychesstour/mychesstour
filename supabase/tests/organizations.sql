@@ -11,8 +11,9 @@
 --       organization being renamed
 --   O3  links is an array, phone is E.164, and the avatar sits directly in
 --       the organization's own folder
---   O4  reads: anyone sees approved organizations, not ones under review;
---       an admin holding platform.organization.read sees every one;
+--   O4  reads: anyone sees approved organizations, not ones under review or
+--       soft-deleted; an admin holding platform.organization.read sees every
+--       one;
 --       clients write nothing and can't call assert_org_name_available
 --   O5  the creator's account going clears created_by
 --
@@ -127,19 +128,21 @@ BEGIN
   RAISE NOTICE 'O3 PASS: links, phone and avatar path are checked';
 
   -- ===== O4 ===============================================================
-  -- v_approved is deleted by now: the public policy still shows it (routes
-  -- filter deleted_at), so the public sees it and v_pending2.
+  -- v_approved is soft-deleted by now, so the public sees v_pending2 only.
+  IF (SELECT deleted_at FROM organizations WHERE id = v_approved) IS NULL THEN
+    RAISE EXCEPTION 'O4 FAIL: the fixture is not soft-deleted';
+  END IF;
   SET LOCAL ROLE anon;
   SELECT count(*) INTO v_count FROM organizations WHERE id IN (v_approved, v_pending, v_pending2);
   RESET ROLE;
-  IF v_count <> 2 THEN
-    RAISE EXCEPTION 'O4 FAIL: the public sees % of the 2 approved organizations', v_count;
+  IF v_count <> 1 THEN
+    RAISE EXCEPTION 'O4 FAIL: the public sees % organizations, not the 1 live approved one', v_count;
   END IF;
   SET LOCAL ROLE anon;
-  SELECT count(*) INTO v_count FROM organizations WHERE id = v_pending;
+  SELECT count(*) INTO v_count FROM organizations WHERE id IN (v_approved, v_pending);
   RESET ROLE;
   IF v_count <> 0 THEN
-    RAISE EXCEPTION 'O4 FAIL: the public sees an organization under review';
+    RAISE EXCEPTION 'O4 FAIL: the public sees an organization under review or a soft-deleted one';
   END IF;
 
   PERFORM set_config('request.jwt.claims',
@@ -168,7 +171,7 @@ BEGIN
   END;
   RESET ROLE;
   PERFORM set_config('request.jwt.claims', '{}', true);
-  RAISE NOTICE 'O4 PASS: approved organizations are public, admins see all, clients write nothing';
+  RAISE NOTICE 'O4 PASS: live approved organizations are public, admins see all, clients write nothing';
 
   -- ===== O5 ===============================================================
   DELETE FROM auth.users WHERE id = v_owner_auth;

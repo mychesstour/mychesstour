@@ -2006,7 +2006,7 @@ Every policy once the rewrite is done, by table in table order, with what happen
 | `roles` | public | Signed-in users can read roles | SELECT | any signed-in user | rename | Was "Anyone can read roles". Same table and rule. It is granted only to `authenticated`, so the name says signed-in users, not anyone |
 | `permissions` | public | Signed-in users can read permissions | SELECT | any signed-in user | rename | Was "Anyone can read permissions". Same table and rule. It is granted only to `authenticated`, so the name says signed-in users, not anyone |
 | `role_permissions` | public | Signed-in users can read role_permissions | SELECT | any signed-in user | rename | Was "Anyone can read role_permissions". Same table and rule. It is granted only to `authenticated`, so the name says signed-in users, not anyone |
-| `users` | private | Users can view own profile | SELECT | the account holder | rewrite | Same rule, but calls `app_user_id`, which is dropped, so it compares with `(select auth.uid())` |
+| `users` | private | Users can view own profile | SELECT | the account holder, unless the account is soft-deleted | rewrite | Calls `app_user_id`, which is dropped, so it compares with `(select auth.uid())`. Now needs `deleted_at IS NULL`: only platform admins see soft-deleted accounts |
 | `users` | private | Platform admins can view all users | SELECT | `platform_admin` (`platform.user.read`) | rewrite | Checks `platform.manage`, now `platform.user.read` |
 | `user_global_roles` | private | Users can view own global roles | SELECT | the account holder | rewrite | Same rule, but calls `app_user_id`, which is dropped, so it compares with `(select auth.uid())` |
 | `user_global_roles` | private | Platform admins can view global roles | SELECT | `platform_admin` (`platform.role.read`) | rewrite | Checks `platform.manage`, now `platform.role.read` |
@@ -2032,7 +2032,7 @@ Every policy once the rewrite is done, by table in table order, with what happen
 | `helper_invitations` | private | Players can view their own helper invitations | SELECT | the player who invited (`player_user_id`) | rewrite | Same rule, but calls `app_user_id`, which is dropped, so it compares with `(select auth.uid())` |
 | `profile_claim_requests` | private | Users can view own profile claim requests | SELECT | the account holder who asked | new | `user_id = (select auth.uid())` |
 | `profile_claim_requests` | private | Platform admins can view profile claim requests | SELECT | `platform_admin` (`platform.profile_claim.read`) | new | Checks `platform.profile_claim.read` |
-| `organizations` | public | Public can view approved organizations | SELECT | anyone | rewrite | `organizations` loses `approval_status` |
+| `organizations` | public | Public can view approved organizations | SELECT | anyone | rewrite | `organizations` loses `approval_status`. Now needs `deleted_at IS NULL` too: only platform admins see soft-deleted organizations |
 | `organizations` | private | Staff can view own org | SELECT | `owner`, `admin` (`is_org_member`) | rename | Was "Members can view own org". Same table and rule. There is no `member` role, so the name says staff |
 | `organizations` | private | Platform admins can view organizations | SELECT | `platform_admin` (`platform.organization.read`) | rewrite | Checks `platform.manage`, now `platform.organization.read` |
 | `storage.objects` (`avatars`) | private | Org managers can manage org avatar | INSERT | `owner` (`org.update`) | rewrite | Checks `org.manage`, now `org.update` |
