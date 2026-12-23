@@ -1,11 +1,11 @@
 -- =============================================================================
 -- DB regression test for prune_audit_logs' payment rules (#1112):
 --   P1  a never-paid registration's history goes once it is past 1 year and
---       its tournament's registration has closed, and so does a free entry's;
---       a dry run counts them and deletes nothing
---   P2  a registration paid for keeps its history past 1 year, even after it
---       is withdrawn; so does a never-paid one whose tournament is still open
---   P3  payments, checkout_attempts and paid registrations' history stays 6
+--       its tournament's registration has closed; a dry run counts it and
+--       deletes nothing
+--   P2  a confirmed registration, paid or free, keeps its history past 1
+--       year, even after it is withdrawn or cancelled with a refund; so does a never-paid one whose tournament is still open
+--   P3  payments, checkout_attempts and confirmed registrations' history stays 6
 --       years on and goes after 7
 --   P4  p_dry_run and p_limit are required
 -- The retention table and the other tables' policies are covered by
@@ -110,6 +110,7 @@ DECLARE
   v_recent_reg uuid;
   v_free_t     uuid;
   v_free       uuid;
+  v_refunded   uuid;
   v_paid       uuid;
   v_row        record;
 BEGIN
@@ -143,6 +144,12 @@ BEGIN
   IF (SELECT status FROM registrations WHERE id = v_free) <> 'confirmed' THEN
     RAISE EXCEPTION 'setup FAIL: the free entry is not confirmed';
   END IF;
+  v_res := pg_temp.checkout(v_b, v_free_t, test.player_of(v_b));
+  v_refunded := (v_res->'items'->0->>'registration_id')::uuid;
+  PERFORM settle_checkout_attempt((v_res->>'checkout_attempt_id')::uuid, true, 0, NULL);
+  UPDATE registrations SET status = 'cancelled', confirmed_at = NULL, cancelled_at = now(),
+                           cancellation_reason = 'checkout_superseded'
+  WHERE id = v_refunded;
 
   -- Age everything: AP OLD and AP FREE closed 60 days ago, AP RECENT is
   -- still open; every registration's history is 2 years old, and the money
@@ -155,7 +162,7 @@ BEGIN
   SET LOCAL session_replication_role = origin;
   UPDATE audit_logs SET created_at = now() - interval '2 years'
   WHERE table_name = 'registrations'
-    AND record_id IN (v_expired::text, v_withdrawn::text, v_confirmed::text, v_recent_reg::text, v_free::text);
+    AND record_id IN (v_expired::text, v_withdrawn::text, v_confirmed::text, v_recent_reg::text, v_free::text, v_refunded::text);
   UPDATE audit_logs SET created_at = now() - interval '6 years'
   WHERE table_name IN ('payments', 'checkout_attempts');
   IF pg_temp.history(v_expired) = 0 OR pg_temp.history(v_withdrawn) = 0
@@ -166,24 +173,25 @@ BEGIN
   -- ===== P1: a never-paid registration's history goes ======================
   SELECT sum(eligible) AS eligible, sum(deleted) AS deleted INTO v_row
     FROM prune_audit_logs(true, 5000) WHERE audited_table = 'registrations';
-  IF v_row.eligible <> pg_temp.history(v_expired) + pg_temp.history(v_free) OR v_row.deleted <> 0 THEN
+  IF v_row.eligible <> pg_temp.history(v_expired) OR v_row.deleted <> 0 THEN
     RAISE EXCEPTION 'P1 FAIL: the dry run found % (expected %) and deleted %',
-      v_row.eligible, pg_temp.history(v_expired) + pg_temp.history(v_free), v_row.deleted;
+      v_row.eligible, pg_temp.history(v_expired), v_row.deleted;
   END IF;
   SELECT sum(deleted) AS deleted INTO v_row
     FROM prune_audit_logs(false, 5000) WHERE audited_table = 'registrations';
-  IF pg_temp.history(v_expired) <> 0 OR pg_temp.history(v_free) <> 0 OR v_row.deleted = 0 THEN
-    RAISE EXCEPTION 'P1 FAIL: the never-paid registration still has % history rows, the free one %',
-      pg_temp.history(v_expired), pg_temp.history(v_free);
+  IF pg_temp.history(v_expired) <> 0 OR v_row.deleted = 0 THEN
+    RAISE EXCEPTION 'P1 FAIL: the never-paid registration still has % history rows', pg_temp.history(v_expired);
   END IF;
-  RAISE NOTICE 'P1 PASS — an unpaid or free registration''s history goes after 1 year; a dry run only counts';
+  RAISE NOTICE 'P1 PASS — a never-confirmed registration''s history goes after 1 year; a dry run only counts';
 
   -- ===== P2: paid history, and unpaid history still open, stays ============
-  IF pg_temp.history(v_withdrawn) = 0 OR pg_temp.history(v_confirmed) = 0 OR pg_temp.history(v_recent_reg) = 0 THEN
-    RAISE EXCEPTION 'P2 FAIL: withdrawn % / confirmed % / still open % history rows left',
-      pg_temp.history(v_withdrawn), pg_temp.history(v_confirmed), pg_temp.history(v_recent_reg);
+  IF pg_temp.history(v_withdrawn) = 0 OR pg_temp.history(v_confirmed) = 0 OR pg_temp.history(v_recent_reg) = 0
+     OR pg_temp.history(v_free) = 0 OR pg_temp.history(v_refunded) = 0 THEN
+    RAISE EXCEPTION 'P2 FAIL: withdrawn % / confirmed % / still open % / free % / refunded % history rows left',
+      pg_temp.history(v_withdrawn), pg_temp.history(v_confirmed), pg_temp.history(v_recent_reg),
+      pg_temp.history(v_free), pg_temp.history(v_refunded);
   END IF;
-  RAISE NOTICE 'P2 PASS — paid registrations, and unpaid ones that can still pay, keep their history';
+  RAISE NOTICE 'P2 PASS — confirmed registrations, free or refunded ones too, and ones that can still pay keep their history';
 
   -- ===== P3: money history goes after 7 years, not before ==================
   IF NOT EXISTS (SELECT 1 FROM audit_logs WHERE table_name = 'payments')
@@ -193,9 +201,10 @@ BEGIN
   UPDATE audit_logs SET created_at = now() - interval '7 years 1 day'
   WHERE (table_name = 'checkout_attempts' AND record_id = v_paid::text)
      OR (table_name = 'payments' AND record_id IN (SELECT id::text FROM payments WHERE checkout_attempt_id = v_paid))
-     OR (table_name = 'registrations' AND record_id IN (v_withdrawn::text, v_confirmed::text));
+     OR (table_name = 'registrations' AND record_id IN (v_withdrawn::text, v_confirmed::text, v_free::text, v_refunded::text));
   PERFORM prune_audit_logs(false, 5000);
   IF pg_temp.history(v_withdrawn) <> 0 OR pg_temp.history(v_confirmed) <> 0
+     OR pg_temp.history(v_free) <> 0 OR pg_temp.history(v_refunded) <> 0
      OR EXISTS (SELECT 1 FROM audit_logs WHERE table_name = 'checkout_attempts' AND record_id = v_paid::text)
      OR EXISTS (SELECT 1 FROM audit_logs WHERE table_name = 'payments'
                  AND record_id IN (SELECT id::text FROM payments WHERE checkout_attempt_id = v_paid)) THEN
