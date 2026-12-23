@@ -538,7 +538,7 @@ const AMEND: AmendApplication = {
   entityType: "company",
   registrationNumber: "202001234567",
   registeredName: "KL Chess Association Sdn Bhd",
-  documentsDeletedAt: "2027-01-22T04:00:00.000Z",
+  documentsDeletedAt: "2027-01-22T20:00:00.000Z",
   documents: [
     {
       id: "cccccccc-0000-0000-0000-000000000001",

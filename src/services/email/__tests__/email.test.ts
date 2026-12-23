@@ -801,7 +801,7 @@ describe("sendOrganizerApplicationReviewEmail", () => {
           ...base,
           approved: false,
           rejectionReason: "Unreadable",
-          documentsDeletedAt: "2027-01-22T04:00:00.000Z",
+          documentsDeletedAt: "2027-01-22T20:00:00.000Z",
         },
         locale,
       );
