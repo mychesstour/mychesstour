@@ -13,6 +13,7 @@ import { RESTRICTION_KINDS } from "../restrictions";
 import { useFormatLabel } from "@/app/[locale]/tournaments/_components/useFormatLabel";
 import { CountryDropdown } from "@/components/ui/country-dropdown";
 import { getTodayInTimeZone } from "@/lib/tournaments/datetime";
+import { timeControlFitsCategory } from "@/lib/tournaments/format";
 import { timeZoneForRegion } from "@/lib/tournaments/venues";
 
 const FORMAT_TYPES = ["Rapid", "Blitz", "Classical"];
@@ -63,6 +64,14 @@ function validate(
     errors.baseTime = "baseTimeRequired";
   } else if (Number(data.baseTime) < 1) {
     errors.baseTime = "baseTimeMin";
+  } else if (
+    !timeControlFitsCategory(
+      data.formatType.toLowerCase(),
+      Number(data.baseTime),
+      Number(data.increment || 0),
+    )
+  ) {
+    errors.baseTime = "timeControlCategory";
   }
 
   // "Today" is today at the venue, not wherever the organizer's browser is: a
@@ -522,7 +531,7 @@ export default function FormatStep() {
             className="accent-gold-bright h-4 w-4 cursor-pointer"
             checked={form.mcfRated}
             onChange={(e) => field("mcfRated", e.target.checked)}
-            disabled={isLocked("is_mcf_rated")}
+            disabled={isLocked("is_national_rated")}
           />
           {tChess("mcfRated")}
         </label>

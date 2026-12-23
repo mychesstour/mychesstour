@@ -108,7 +108,7 @@ const VALID_BODY = {
   // A real region name — the route validates it against venue_country and
   // derives the timezone from it, so "Kuala Lumpur" is not a state.
   venue_state: "W.P. Kuala Lumpur",
-  venue_address: "Jalan Pinang, 50088 KL",
+  venue_city: "Jalan Pinang, 50088 KL",
   format: { type: "rapid", system: "swiss", rounds: 7 },
   time_control: { base_minutes: 10, increment_seconds: 5, delay_seconds: 0 },
   start_date: "2026-08-15",
@@ -116,7 +116,7 @@ const VALID_BODY = {
   registration_deadline: "2026-08-10T23:59:59Z",
   max_participants: 120,
   is_fide_rated: true,
-  is_mcf_rated: false,
+  is_national_rated: false,
   entry_fees: {
     standard: { amount_cents: 5000 },
     additional: [],
@@ -227,6 +227,42 @@ describe("POST /api/v1/organizations/[orgId]/tournaments", () => {
       );
       expect(res.status).toBe(400);
       expect((await res.json()).error.code).toBe("VALIDATION_ERROR");
+    });
+
+    it("returns 400 when the time control doesn't fit the category", async () => {
+      setUser();
+      const res = await POST(
+        makeRequest(ORG_ID, {
+          ...VALID_BODY,
+          format: { type: "classical", system: "swiss", rounds: 7 },
+        }),
+        { params: Promise.resolve({ orgId: ORG_ID }) },
+      );
+      expect(res.status).toBe(400);
+      expect(mockInsertBuilder.insert).not.toHaveBeenCalled();
+    });
+
+    it("inserts restrictions as columns", async () => {
+      setUser();
+      const res = await POST(
+        makeRequest(ORG_ID, {
+          ...VALID_BODY,
+          restrictions: [
+            { type: "rating", max: 1600 },
+            { type: "gender", value: "female" },
+          ],
+        }),
+        { params: Promise.resolve({ orgId: ORG_ID }) },
+      );
+      expect(res.status).toBe(201);
+      expect(mockInsertBuilder.insert).toHaveBeenCalledWith(
+        expect.objectContaining({
+          max_rating: 1600,
+          gender: "female",
+          max_age: null,
+          age_cutoff_date: null,
+        }),
+      );
     });
 
     it("returns 400 for a format type outside the list", async () => {
@@ -341,9 +377,9 @@ describe("POST /api/v1/organizations/[orgId]/tournaments", () => {
       expect(res.status).toBe(201);
       expect(mockInsertBuilder.insert).toHaveBeenCalledWith(
         expect.objectContaining({
-          format_type: null,
+          time_control_category: null,
           rounds: null,
-          pairing_system: null,
+          format: null,
           base_minutes: 0,
           increment_seconds: 0,
           delay_seconds: 0,
@@ -352,7 +388,7 @@ describe("POST /api/v1/organizations/[orgId]/tournaments", () => {
           registration_deadline: null,
           venue_name: null,
           venue_state: null,
-          venue_address: null,
+          venue_city: null,
           max_participants: null,
         }),
       );
@@ -364,12 +400,12 @@ describe("POST /api/v1/organizations/[orgId]/tournaments", () => {
         makeRequest(ORG_ID, {
           name: "My Draft",
           venue_name: "  ",
-          venue_address: "",
+          venue_city: "",
         }),
         { params: Promise.resolve({ orgId: ORG_ID }) },
       );
       expect(mockInsertBuilder.insert).toHaveBeenCalledWith(
-        expect.objectContaining({ venue_name: null, venue_address: null }),
+        expect.objectContaining({ venue_name: null, venue_city: null }),
       );
     });
 
@@ -381,9 +417,9 @@ describe("POST /api/v1/organizations/[orgId]/tournaments", () => {
       expect(res.status).toBe(201);
       expect(mockInsertBuilder.insert).toHaveBeenCalledWith(
         expect.objectContaining({
-          format_type: "rapid",
+          time_control_category: "rapid",
           rounds: 7,
-          pairing_system: "swiss",
+          format: "swiss",
           base_minutes: 10,
           increment_seconds: 5,
           delay_seconds: 0,

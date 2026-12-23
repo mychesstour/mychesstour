@@ -135,9 +135,9 @@ BEGIN
   INSERT INTO organization_document_holds (organization_id, reason) VALUES (v_held, 'Claw-back under clause 8');
 
   INSERT INTO tournaments (
-    organization_id, name, venue_name, venue_state, venue_address,
+    organization_id, name, venue_name, venue_state, venue_city,
     start_date, end_date, registration_deadline,
-    format_type, rounds, pairing_system, base_minutes, increment_seconds, entry_fees, max_participants, status, slug, published_at, registration_closed_at
+    time_control_category, rounds, format, base_minutes, increment_seconds, entry_fees, max_participants, status, slug, published_at, registration_closed_at
   ) VALUES (
     v_paying, 'ODR PAYING T', 'Venue', 'Selangor', 'Address',
     current_date - 400, current_date - 399, (current_date - 401)::timestamptz,

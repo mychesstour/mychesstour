@@ -28,9 +28,9 @@ BEGIN;
 CREATE FUNCTION pg_temp.ended_tournament(p_org uuid) RETURNS uuid
 LANGUAGE sql AS $$
   INSERT INTO tournaments (
-    organization_id, name, venue_name, venue_state, venue_address, timezone,
+    organization_id, name, venue_name, venue_state, venue_city, timezone,
     start_date, end_date, registration_deadline,
-    format_type, rounds, pairing_system, base_minutes, increment_seconds, entry_fees, max_participants, status, slug, published_at, registration_closed_at
+    time_control_category, rounds, format, base_minutes, increment_seconds, entry_fees, max_participants, status, slug, published_at, registration_closed_at
   ) VALUES (
     p_org, 'CB T', 'Venue', 'Selangor', 'Address', 'Asia/Kuala_Lumpur',
     current_date - 11, current_date - 10, (current_date - 12)::timestamptz,
@@ -242,9 +242,9 @@ BEGIN
 
   -- ===== C6: prize funding ==================================================
   INSERT INTO tournaments (
-    organization_id, name, venue_name, venue_state, venue_address, timezone,
+    organization_id, name, venue_name, venue_state, venue_city, timezone,
     start_date, end_date, registration_deadline,
-    format_type, rounds, pairing_system, base_minutes, increment_seconds, entry_fees, prizes, max_participants, status, slug, published_at, registration_closed_at
+    time_control_category, rounds, format, base_minutes, increment_seconds, entry_fees, prizes, max_participants, status, slug, published_at, registration_closed_at
   ) VALUES (
     v_org, 'CB POOL', 'Venue', 'Selangor', 'Address', 'Asia/Kuala_Lumpur',
     current_date + 30, current_date + 31, now() + interval '20 days',

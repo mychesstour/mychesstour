@@ -59,7 +59,7 @@ const TOURNAMENT: TournamentDetailType = {
   registration_deadline: "2027-05-28T08:00:00Z",
   format: { type: "rapid", system: "swiss", rounds: 7 },
   is_fide_rated: true,
-  is_mcf_rated: false,
+  is_national_rated: false,
   entry_fees: { standard: { amount_cents: 5000 } },
   max_participants: 120,
   current_participants: 78,

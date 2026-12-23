@@ -127,7 +127,7 @@ async function handleGet(
 
   const { data: tournament, error: tErr } = await supabaseAdmin
     .from("tournaments")
-    .select("id, name, slug, timezone, format_type")
+    .select("id, name, slug, timezone, time_control_category")
     .eq("id", id)
     .eq("organization_id", orgId)
     .single();
@@ -150,7 +150,7 @@ async function handleGet(
     );
   }
 
-  const roster = await loadRoster(id, tournament.format_type);
+  const roster = await loadRoster(id, tournament.time_control_category);
   if (!roster.ok) {
     return internalErrorResponse(
       `GET /api/v1/organizations/[orgId]/tournaments/[id]/participants/export: ${roster.context}`,

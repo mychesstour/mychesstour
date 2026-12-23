@@ -138,7 +138,7 @@ export default function WizardShell({
       description: basicInfoData.description || undefined,
       venue_name: basicInfoData.venueName || undefined,
       venue_state: basicInfoData.venueState || undefined,
-      venue_address: basicInfoData.venueAddress || undefined,
+      venue_city: basicInfoData.venueCity || undefined,
       venue_country: basicInfoData.venueCountry || undefined,
     };
 
@@ -176,7 +176,7 @@ export default function WizardShell({
       body.max_participants = formatData.maxParticipants;
 
     body.is_fide_rated = formatData.fideRated;
-    body.is_mcf_rated = formatData.mcfRated;
+    body.is_national_rated = formatData.mcfRated;
 
     if (formatData.restrictions.length > 0) {
       body.restrictions = toPersistedRestrictions(formatData.restrictions);

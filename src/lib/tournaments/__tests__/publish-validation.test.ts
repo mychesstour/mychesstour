@@ -11,13 +11,13 @@ const COMPLETE: PublishableTournament = {
   name: "KL Open",
   venue_name: "Dewan",
   venue_state: "Selangor",
-  venue_address: "1 Jalan",
+  venue_city: "1 Jalan",
   start_date: "2026-12-01",
   end_date: "2026-12-02",
   registration_deadline: "2026-11-30T15:59:00+00:00",
-  format_type: "rapid",
+  time_control_category: "rapid",
   rounds: 7,
-  pairing_system: "swiss",
+  format: "swiss",
   base_minutes: 15,
   max_participants: 64,
   entry_fees: { standard: { amount_cents: 5000 } },
@@ -33,8 +33,8 @@ describe("validatePublishable", () => {
 
   it("reports blanked required fields", () => {
     expect(
-      validatePublishable({ ...COMPLETE, venue_address: "  " }, opts),
-    ).toEqual(["Venue address is required"]);
+      validatePublishable({ ...COMPLETE, venue_city: "  " }, opts),
+    ).toEqual(["Venue city is required"]);
   });
 
   it("refuses a draft's unset dates, venue and capacity", () => {

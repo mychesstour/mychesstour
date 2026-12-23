@@ -22,7 +22,7 @@ const INITIAL = {
     venueName: "Dewan",
     venueCountry: "MY",
     venueState: "Selangor",
-    venueAddress: "1 Jalan",
+    venueCity: "1 Jalan",
   },
   formatData: {
     formatType: "Rapid",

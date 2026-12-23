@@ -36,9 +36,9 @@ type TournamentRow = {
   timezone: string;
   venue_name: string;
   venue_state: string;
-  format_type: string | null;
+  time_control_category: string | null;
   rounds: number | null;
-  pairing_system: string | null;
+  format: string | null;
   base_minutes: number;
   increment_seconds: number;
   delay_seconds: number;
@@ -214,7 +214,7 @@ async function handleGet(request: NextRequest): Promise<NextResponse> {
     .select(
       `id, player_id, fee_tier, status, registered_at, confirmed_at, current_payment_id,
       tournaments!inner (
-        id, slug, name, start_date, end_date, timezone, venue_name, venue_state, format_type, rounds, pairing_system, base_minutes, increment_seconds, delay_seconds, entry_fees, status
+        id, slug, name, start_date, end_date, timezone, venue_name, venue_state, time_control_category, rounds, format, base_minutes, increment_seconds, delay_seconds, entry_fees, status
       ),
       refunds (refund_amount_cents, requested_at, processed_at, failed_at)`,
     )

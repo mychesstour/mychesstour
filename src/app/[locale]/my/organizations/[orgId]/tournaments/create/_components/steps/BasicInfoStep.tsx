@@ -20,7 +20,7 @@ type FieldErrors = {
   name?: ErrorKey;
   venueName?: ErrorKey;
   venueState?: ErrorKey;
-  venueAddress?: ErrorKey;
+  venueCity?: ErrorKey;
 };
 
 const NO_ERRORS: FieldErrors = {};
@@ -62,8 +62,8 @@ function validate(data: BasicInfoData, nameStatus: NameStatus): FieldErrors {
   if (!data.venueState) {
     errors.venueState = "stateRequired";
   }
-  if (!data.venueAddress.trim()) {
-    errors.venueAddress = "venueAddressRequired";
+  if (!data.venueCity.trim()) {
+    errors.venueCity = "venueCityRequired";
   }
 
   return errors;
@@ -317,29 +317,28 @@ export default function BasicInfoStep() {
         </div>
       </div>
 
-      {/* Venue Address */}
+      {/* Venue City */}
       <div className="form-group">
         <div className="label-row">
-          <label htmlFor="venue-address" className="input-label">
-            {t("venueAddress")}
+          <label htmlFor="venue-city" className="input-label">
+            {t("venueCity")}
           </label>
           <span aria-hidden="true" className="text-danger ml-0.5 text-sm">
             *
           </span>
         </div>
         <input
-          id="venue-address"
+          id="venue-city"
           type="text"
-          className={`input ${showErrors && errors.venueAddress ? "input-error" : ""}`}
-          placeholder={t("venueAddressPlaceholder")}
-          value={form.venueAddress}
-          onChange={(e) => field("venueAddress", e.target.value)}
-          disabled={isLocked("venue_address")}
+          maxLength={100}
+          className={`input ${showErrors && errors.venueCity ? "input-error" : ""}`}
+          placeholder={t("venueCityPlaceholder")}
+          value={form.venueCity}
+          onChange={(e) => field("venueCity", e.target.value)}
+          disabled={isLocked("venue_city")}
         />
-        {showErrors && errors.venueAddress && (
-          <p className="input-hint error">
-            {t(`errors.${errors.venueAddress}`)}
-          </p>
+        {showErrors && errors.venueCity && (
+          <p className="input-hint error">{t(`errors.${errors.venueCity}`)}</p>
         )}
       </div>
     </div>

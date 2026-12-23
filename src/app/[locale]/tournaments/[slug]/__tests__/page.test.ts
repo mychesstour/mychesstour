@@ -99,7 +99,7 @@ function makeTournamentPayload(overrides: Record<string, unknown> = {}) {
         delay_seconds: 0,
       },
       is_fide_rated: true,
-      is_mcf_rated: false,
+      is_national_rated: false,
       entry_fees: { standard: { amount_cents: 5000 } },
       prizes: null,
       restrictions: null,
@@ -304,7 +304,7 @@ describe("generateMetadata", () => {
         makeTournamentPayload({
           description: "",
           is_fide_rated: true,
-          is_mcf_rated: true,
+          is_national_rated: true,
         }),
     });
 
@@ -324,7 +324,7 @@ describe("generateMetadata", () => {
         makeTournamentPayload({
           description: "",
           is_fide_rated: false,
-          is_mcf_rated: false,
+          is_national_rated: false,
         }),
     });
 

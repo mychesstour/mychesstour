@@ -9,13 +9,13 @@ export interface PublishableTournament {
   name: string | null;
   venue_name: string | null;
   venue_state: string | null;
-  venue_address: string | null;
+  venue_city: string | null;
   start_date: string | null;
   end_date: string | null;
   registration_deadline: string | null;
-  format_type: string | null;
+  time_control_category: string | null;
   rounds: number | null;
-  pairing_system: string | null;
+  format: string | null;
   base_minutes: number | null;
   max_participants: number | null;
   entry_fees: { standard?: { amount_cents?: number } } | null;
@@ -49,8 +49,8 @@ export function validatePublishable(
   if (!t.venue_state?.trim()) {
     errors.push(errorText("publishVenueStateRequired"));
   }
-  if (!t.venue_address?.trim()) {
-    errors.push(errorText("publishVenueAddressRequired"));
+  if (!t.venue_city?.trim()) {
+    errors.push(errorText("publishVenueCityRequired"));
   }
 
   if (!t.start_date || (requireFutureStartDate && t.start_date <= today)) {
@@ -67,10 +67,10 @@ export function validatePublishable(
     errors.push(errorText("publishDeadlineFuture"));
   }
 
-  if (!t.format_type) {
+  if (!t.time_control_category) {
     errors.push(errorText("publishFormatRequired"));
   }
-  if (!t.pairing_system) {
+  if (!t.format) {
     errors.push(errorText("publishSystemRequired"));
   }
   if (!t.rounds || t.rounds < 1) {

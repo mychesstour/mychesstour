@@ -25,14 +25,14 @@ A tournament moves through these stages, in this order. A field locked at one st
 |---|---|---|---|---|---|
 | `description` | ✓ | ✓ | ✓ | ✓ | ✗ |
 | `name` | ✓ | ✓ | ✓ | ✗ | ✗ |
-| `venue_name`, `venue_address` | ✓ | ✓ | ✓ | ✗ | ✗ |
+| `venue_name`, `venue_city` | ✓ | ✓ | ✓ | ✗ | ✗ |
 | `registration_deadline` | ✓ | ✓ | ✓ | ✗ | ✗ |
 | schedule (`tournament_schedule_items`, #524) | ✓ | ✓ | ✓ | ✗ | ✗ |
 | `venue_country`, `venue_state` (and the derived `timezone`) | ✓ | ✓ | ✗ | ✗ | ✗ |
 | `start_date`, `end_date` | ✓ | ✓ | ✗ | ✗ | ✗ |
-| `format` (`format_type`, `rounds`, `pairing_system`), `time_control` (`base_minutes`, `increment_seconds`, `delay_seconds`) | ✓ | ✓ | ✗ | ✗ | ✗ |
-| `is_fide_rated`, `is_mcf_rated` | ✓ | ✓ | ✗ | ✗ | ✗ |
-| `restrictions` (eligibility) | ✓ | ✓ | ✗ | ✗ | ✗ |
+| `format` (`format`, `rounds`), `time_control` (`time_control_category`, `base_minutes`, `increment_seconds`, `delay_seconds`) | ✓ | ✓ | ✗ | ✗ | ✗ |
+| `is_fide_rated`, `is_national_rated` | ✓ | ✓ | ✗ | ✗ | ✗ |
+| restrictions (`max_rating`, `min_age`, `max_age`, `age_cutoff_date`, `nationality`, `gender`) | ✓ | ✓ | ✗ | ✗ | ✗ |
 | `max_participants` (capacity) | ✓ | ✓ | ↑ | ✗ | ✗ |
 | `entry_fees`, `prizes` | ✓ | ✓ | ✗ | ✗ | ✗ |
 | `commission_rate` (not organizer-editable through the API at all; NULL on a draft, fixed at publish) | ✓ | ✗ | ✗ | ✗ | ✗ |
@@ -49,6 +49,17 @@ A tournament moves through these stages, in this order. A field locked at one st
 - **Ended and cancelled** tournaments are records.
 
 Only the commission rate locks *at* publish: publishing fixes it to the rate in effect at that moment, and it never changes after that, whether or not anyone has registered ([payment-flow.md](./payment-flow.md#commission-schedule), #856). Otherwise, what publishing adds is the publishable bar below.
+
+## Format, time control and restrictions
+
+These are plain columns on `tournaments` (#1102), and each is checked in the wizard, the create and edit routes and the database alike.
+
+- **The time control must fit its category**, on FIDE's time for 60 moves: base minutes plus increment seconds. Blitz is 10 or less, rapid over 10 and under 60, classical 60 or more (`timeControlFitsCategory` in `src/lib/tournaments/format.ts`, `chk_tournaments_time_control_category`). A draft with no base time yet passes. An edit that changes only the category is checked against the saved time control.
+- **Restrictions** are `max_rating`, `min_age`, `max_age` (exclusive: 18 means under 18), `nationality` (an ISO alpha-2 code) and `gender`. The wizard and the API still exchange them as a list of items; `restrictionColumnsFromInput` and `restrictionItemsOf` in `src/lib/tournaments/restrictions.ts` convert between the two. There is no minimum rating.
+- **Ages are counted on `age_cutoff_date`**, which the routes set to 1 January of the start year whenever an age is set. If an edit moves the start date into another year and the cutoff was still that default, the route moves the cutoff along with it.
+- **The venue city** (`venue_city`, at most 100 characters) replaces the free-text address; publishing needs it.
+
+The public archive (#620, `search_archived_tournaments`) filters on `time_control_category`: rapid, blitz or classical.
 
 ## Published tournaments stay publishable
 

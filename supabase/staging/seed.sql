@@ -133,7 +133,6 @@ DECLARE
   n_regs       integer;
   v_t          tournaments;
   v_pp         players;
-  v_r          jsonb;
   v_rating     integer;
   v_eligible   boolean;
   v_tier       public.registration_fee_tier;
@@ -181,7 +180,6 @@ DECLARE
   t_fee          integer;
   v_idx          integer;
   f_idx          integer;
-  t_restrictions jsonb;
   t_local_end    timestamp;
   t_utc_offset   interval;
   t_valid_until  text;
@@ -255,20 +253,14 @@ DECLARE
     'Kota Kinabalu Convention Centre','Kuching Chess Federation Hall',
     'Seremban Chess Hall',            'Kuantan Sports Complex'
   ];
-  venue_addrs text[] := ARRAY[
-    'Kuala Lumpur City Centre, 50088 Kuala Lumpur',
-    'Persiaran Lagoon, Bandar Sunway, 47500 Petaling Jaya',
-    '10 Jalan Masjid Negeri, 11600 George Town, Penang',
-    '15 Jalan Abdul Samad, 80100 Johor Bahru, Johor',
-    '5 Jalan Sultan Idris Shah, 30000 Ipoh, Perak',
-    'Jalan Badlishah, 05000 Alor Setar, Kedah',
-    '88 Sukhumvit Road, Khlong Toei, Bangkok 10110',
-    'Jalan Jenderal Sudirman 52, Jakarta 12190',
-    '1 Marina Boulevard, Singapore 018989',
-    'Jalan Tun Razak, 88000 Kota Kinabalu, Sabah',
-    '22 Jalan Padungan, 93100 Kuching, Sarawak',
-    'Jalan Dato Bandar Tunggal, 70000 Seremban, Negeri Sembilan',
-    'Jalan Stadium, 25200 Kuantan, Pahang'
+  venue_cities text[] := ARRAY[
+    'Kuala Lumpur',   'Petaling Jaya',
+    'George Town',    'Johor Bahru',
+    'Ipoh',           'Alor Setar',
+    'Bangkok',        'Jakarta',
+    'Singapore',
+    'Kota Kinabalu',  'Kuching',
+    'Seremban',       'Kuantan'
   ];
   venue_states text[] := ARRAY[
     'W.P. Kuala Lumpur','Selangor','Pulau Pinang','Johor',
@@ -770,17 +762,14 @@ BEGIN
     t_fee := fee_opts[((idx - 1) % 5) + 1];
     f_idx := (idx % array_length(funding_srcs, 1)) + 1;
 
+    -- Entry fees (t_fee, t_valid_until) move to tournament_entry_fees (#1104)
+    -- and prizes to tournament_prize_categories / tournament_prizes (#1106,
+    -- #1107); the tournaments row no longer carries them.
+    --
     -- An early-bird tier's `valid_until` is the instant its last day ENDS at
     -- the venue, not the deadline instant itself: consumers test it with
     -- `new Date(valid_until) < now`, so midnight would expire the tier for
     -- the whole of the day the UI says is still included.
-    --
-    -- Built to be byte-identical to toValidUntilTimestamp() in
-    -- src/app/my/organizations/[orgId]/tournaments/create/_components/entryFees.ts
-    -- ("YYYY-MM-DDTHH:MI:SS+HH:MM"). entry_fees is jsonb and the money-field
-    -- freeze compares it exactly, so a seed row in any other shape would look
-    -- like a fee change the moment an organizer saved an unrelated edit — and
-    -- be refused, because these tournaments have paid registrations.
     t_local_end  := (t_deadline AT TIME ZONE venue_tz[v_idx])::date + time '23:59:59';
     t_utc_offset := t_local_end - ((t_local_end AT TIME ZONE venue_tz[v_idx]) AT TIME ZONE 'UTC');
     t_valid_until := to_char(t_local_end, 'YYYY-MM-DD"T"HH24:MI:SS')
@@ -792,25 +781,16 @@ BEGIN
                        'HH24:MI'
                      );
 
-    t_restrictions := CASE pl_restr[idx]
-      WHEN 0 THEN NULL                                                                            -- open
-      WHEN 1 THEN '[{"type":"nationality","value":"MY"}]'::jsonb                                 -- nationals only
-      WHEN 2 THEN '[{"type":"age","max":18}]'::jsonb                                             -- under 18
-      WHEN 3 THEN '[{"type":"gender","value":"female"}]'::jsonb                                  -- women only
-      WHEN 4 THEN '[{"type":"rating","max":1799}]'::jsonb                                        -- under 1800
-      WHEN 5 THEN '[{"type":"nationality","value":"MY"},{"type":"age","max":20}]'::jsonb         -- nationals + under 21
-    END;
-
     INSERT INTO public.tournaments (
       organization_id, name, slug, description,
-      venue_name, venue_state, venue_address, venue_country, timezone,
+      venue_name, venue_state, venue_city, venue_country, timezone,
       start_date, end_date, registration_deadline,
-      format_type, rounds, pairing_system,
+      time_control_category, rounds, format,
       base_minutes, increment_seconds, delay_seconds,
-      is_fide_rated, is_mcf_rated,
-      entry_fees, prizes, restrictions,
+      is_fide_rated, is_national_rated,
+      max_rating, min_age, max_age, age_cutoff, nationality, gender,
       max_participants, status,
-      published_by, published_at, registration_closed_at
+      published_at, registration_closed_at
     ) VALUES (
       org_profile_ids[i],
       pl_name[idx],
@@ -828,11 +808,11 @@ BEGIN
       pl_name[idx] || ' — a competitive ' || pl_format[idx] || ' chess event.',
       venue_names[v_idx],
       venue_states[v_idx],
-      venue_addrs[v_idx],
+      venue_cities[v_idx],
       venue_countries[v_idx],
       venue_tz[v_idx],
       t_start, t_end, t_deadline,
-      pl_format[idx]::tournament_format_type,
+      pl_format[idx]::time_control_category,
       CASE pl_format[idx] WHEN 'classical' THEN 7 WHEN 'rapid' THEN 9 ELSE 11 END,
       'swiss',
       CASE pl_format[idx] WHEN 'classical' THEN 90 WHEN 'rapid' THEN 15 ELSE 3 END,
@@ -840,68 +820,17 @@ BEGIN
       0,
       (pl_format[idx] = 'classical' OR idx % 2 = 0),
       true,
-      json_build_object(
-        'standard', json_build_object('amount_cents', t_fee),
-        'additional', json_build_array(
-          json_build_object(
-            'type', 'early_bird',
-            'amount_cents', (t_fee * 0.8)::integer,
-            'valid_until', t_valid_until
-          ),
-          json_build_object(
-            'type', 'age_based',
-            'amount_cents', (t_fee * 0.6)::integer,
-            'age_min', 0, 'age_max', 12
-          )
-        )
-      ),
-      json_build_object(
-        'categories', json_build_array(
-          json_build_object(
-            'name', 'Open',
-            -- Every category carrying money names its source and funder;
-            -- publish validation refuses one that doesn't.
-            'funding', json_build_object(
-              'source', funding_srcs[f_idx],
-              'funder_name', COALESCE(funder_names[f_idx], org_names[i])
-            ),
-            'entries', json_build_array(
-              json_build_object('place', '1st', 'amount_cents', t_fee * 20),
-              json_build_object('place', '2nd', 'amount_cents', t_fee * 12),
-              json_build_object('place', '3rd', 'amount_cents', t_fee * 8)
-            )
-          )
-        ),
-        -- Special prizes are flat — one name, one amount, its own funding —
-        -- not category-shaped (SpecialPrizeJson, src/lib/tournaments/prize-funding.ts).
-        -- The eligibility rule lives in the name because nothing reads a
-        -- structured condition: the wizard's SpecialPrize has no field for one.
-        'special', json_build_array(
-          json_build_object(
-            'name', 'Best Under-1500',
-            'funding', json_build_object(
-              'source', funding_srcs[f_idx],
-              'funder_name', COALESCE(funder_names[f_idx], org_names[i])
-            ),
-            'amount_cents', t_fee * 5
-          ),
-          json_build_object(
-            'name', 'Best Female Player',
-            'funding', json_build_object(
-              'source', funding_srcs[f_idx],
-              'funder_name', COALESCE(funder_names[f_idx], org_names[i])
-            ),
-            'amount_cents', t_fee * 5
-          )
-        ),
-        -- Who hands the money to the winners: the organizer, or the platform
-        -- out of a ring-fenced, sponsor-funded pool.
-        'distribution', CASE WHEN pl_platform[idx] THEN 'platform' ELSE 'organizer' END
-      ),
-      t_restrictions,
+      -- Restrictions (pl_restr): 0 open, 1 nationals only, 2 under 18,
+      -- 3 women only, 4 under 1800, 5 nationals and under 21. Ages are counted
+      -- on 1 January of the start year, the wizard's default age_cutoff.
+      CASE WHEN pl_restr[idx] = 4 THEN 1799 END,
+      NULL,
+      CASE pl_restr[idx] WHEN 2 THEN 18 WHEN 5 THEN 21 END,
+      CASE WHEN pl_restr[idx] IN (2, 5) THEN date_trunc('year', t_start)::date END,
+      CASE WHEN pl_restr[idx] IN (1, 5) THEN 'MY' END,
+      CASE WHEN pl_restr[idx] = 3 THEN 'female'::gender END,
       max_parts[((idx - 1) % 5) + 1],
       t_status,
-      CASE WHEN t_status <> 'draft'::tournament_status THEN org_user_ids[i] ELSE NULL END,
       CASE WHEN t_status <> 'draft'::tournament_status THEN t_published_at ELSE NULL END,
       -- registration_closed_at defaults to the deadline at publish; drafts NULL.
       CASE WHEN t_status <> 'draft'::tournament_status THEN t_deadline ELSE NULL END
@@ -1013,8 +942,8 @@ BEGIN
   RAISE NOTICE '[5/5] Seeding registrations and payments...';
 
   scenario_ids := tourney_ids[1:3];
-  SELECT array_agg(id ORDER BY start_date) FILTER (WHERE restrictions IS NOT NULL),
-         array_agg(id ORDER BY start_date) FILTER (WHERE restrictions IS NULL)
+  SELECT array_agg(id ORDER BY start_date) FILTER (WHERE num_nonnulls(max_rating, min_age, max_age, nationality, gender) > 0),
+         array_agg(id ORDER BY start_date) FILTER (WHERE num_nonnulls(max_rating, min_age, max_age, nationality, gender) = 0)
     INTO cal_restricted_ids, cal_open_ids
     FROM tournaments
     WHERE id = ANY(tourney_ids[7:]);
@@ -1033,7 +962,7 @@ BEGIN
     cand_ids := cand_ids
       -- Age- and gender-restricted events first: the fewest players can enter.
       || (SELECT array_agg(c.id ORDER BY
-                   NOT jsonb_path_exists(t.restrictions, '$[*] ? (@.type == "age" || @.type == "gender")'),
+                   num_nonnulls(t.max_age, t.gender) = 0,
                    (c.ord + (i - 1) * 7) % array_length(cal_restricted_ids, 1))
             FROM unnest(cal_restricted_ids) WITH ORDINALITY AS c(id, ord)
             JOIN tournaments t ON t.id = c.id)
@@ -1043,44 +972,38 @@ BEGIN
     FOREACH new_t_id IN ARRAY cand_ids LOOP
       EXIT WHEN n_regs = 8;
       SELECT * INTO v_t FROM tournaments WHERE id = new_t_id;
-      CONTINUE WHEN v_t.restrictions IS NOT NULL
+      CONTINUE WHEN num_nonnulls(v_t.max_rating, v_t.min_age, v_t.max_age, v_t.nationality, v_t.gender) > 0
                 AND NOT (v_t.id = ANY(scenario_ids))
                 AND n_restricted = 3;
 
       -- Eligibility, mirroring checkRestrictions / resolvePlayerRating
       -- (src/app/api/v1/tournaments/[slug]/registrations/validators.ts,
       -- src/app/tournaments/utils.ts) for the restriction kinds seeded above.
-      v_eligible := true;
-      FOR v_r IN SELECT * FROM jsonb_array_elements(COALESCE(v_t.restrictions, '[]'::jsonb)) LOOP
-        CASE v_r->>'type'
-          WHEN 'gender' THEN
-            v_eligible := v_eligible AND v_pp.gender::text = v_r->>'value';
-          WHEN 'nationality' THEN
-            v_eligible := v_eligible AND v_pp.nationality = v_r->>'value';
-          WHEN 'age' THEN
-            -- Not yet `max` on the start date: DOB >= start_date - max years.
-            v_eligible := v_eligible
-              AND (SELECT d.date_of_birth FROM player_details d WHERE d.player_id = v_pp.id)
-              >= (v_t.start_date - make_interval(years => (v_r->>'max')::integer))::date;
-          WHEN 'rating' THEN
-            -- FIDE-rated: the FIDE list for the format. Otherwise MCF-rated (all
-            -- seeded tournaments are): the national rating. Unrated passes a max.
-            v_rating := CASE
-              WHEN v_t.is_fide_rated THEN
-                (SELECT CASE v_t.format_type
-                          WHEN 'blitz' THEN f.blitz
-                          WHEN 'rapid' THEN f.rapid
-                          ELSE f.standard
-                        END
-                 FROM current_fide_rating(v_pp) f)
-              ELSE (SELECT m.rating FROM current_mcf_rating(v_pp) m)
-            END;
-            v_eligible := v_eligible AND (v_rating IS NULL OR v_rating <= (v_r->>'max')::integer);
-          ELSE NULL;
-        END CASE;
-      END LOOP;
+      -- Ages are judged by age_cutoff, max_age exclusive (under 18 =
+      -- not yet 18 on the cutoff). An unrated player passes a max rating.
+      v_eligible := (v_t.gender IS NULL OR v_pp.gender = v_t.gender)
+        AND (v_t.nationality IS NULL OR v_pp.nationality = v_t.nationality)
+        AND (v_t.max_age IS NULL
+             OR meets_age_rule((SELECT d.date_of_birth FROM player_details d WHERE d.player_id = v_pp.id),
+                               v_t.age_cutoff, v_t.start_date, NULL, v_t.max_age));
+      IF v_eligible AND v_t.max_rating IS NOT NULL THEN
+        -- FIDE-rated: the FIDE list for the time control. Otherwise national-rated
+        -- (all seeded tournaments are): the national rating.
+        v_rating := CASE
+          WHEN v_t.is_fide_rated THEN
+            (SELECT CASE v_t.time_control_category
+                      WHEN 'blitz' THEN f.blitz
+                      WHEN 'rapid' THEN f.rapid
+                      ELSE f.standard
+                    END
+             FROM current_fide_rating(v_pp) f)
+          ELSE (SELECT m.rating FROM current_mcf_rating(v_pp) m)
+        END;
+        v_eligible := v_rating IS NULL OR v_rating <= v_t.max_rating;
+      END IF;
       CONTINUE WHEN NOT v_eligible;
-      IF v_t.restrictions IS NOT NULL AND NOT (v_t.id = ANY(scenario_ids)) THEN
+      IF num_nonnulls(v_t.max_rating, v_t.min_age, v_t.max_age, v_t.nationality, v_t.gender) > 0
+         AND NOT (v_t.id = ANY(scenario_ids)) THEN
         n_restricted := n_restricted + 1;
       END IF;
 

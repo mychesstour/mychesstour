@@ -57,7 +57,7 @@ interface TournamentForEdit {
   venue: {
     name: string | null;
     state: string | null;
-    address?: string | null;
+    city?: string | null;
     country?: string | null;
   };
   timezone: string;
@@ -68,7 +68,7 @@ interface TournamentForEdit {
     delay_seconds?: number;
   } | null;
   is_fide_rated: boolean;
-  is_mcf_rated: boolean;
+  is_national_rated: boolean;
   max_participants: number | null;
   commission_rate: number | null;
   entry_fees: StoredEntryFees | null;
@@ -134,7 +134,7 @@ function buildInitialData(t: TournamentForEdit): PersistedState {
     description: t.description ?? "",
     venueName: t.venue.name ?? "",
     venueState: t.venue.state ?? "",
-    venueAddress: t.venue.address ?? "",
+    venueCity: t.venue.city ?? "",
     venueCountry: t.venue.country ?? DEFAULT_COUNTRY_CODE,
   };
 
@@ -156,7 +156,7 @@ function buildInitialData(t: TournamentForEdit): PersistedState {
       : "",
     maxParticipants: t.max_participants ?? ("" as const),
     fideRated: t.is_fide_rated,
-    mcfRated: t.is_mcf_rated,
+    mcfRated: t.is_national_rated,
     restrictions,
     schedule: toScheduleRows(t.schedule ?? [], timeZone),
   };

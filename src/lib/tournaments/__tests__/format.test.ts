@@ -15,18 +15,18 @@ describe("formatColumnsFromInput", () => {
         rounds: 7,
       }),
     ).toEqual({
-      format_type: "rapid",
+      time_control_category: "rapid",
       rounds: 7,
-      pairing_system: "round_robin",
+      format: "round_robin",
     });
   });
 
   it("leaves an unset draft format NULL", () => {
     expect(formatColumnsFromInput({ type: "", system: "", rounds: 0 })).toEqual(
       {
-        format_type: null,
+        time_control_category: null,
         rounds: null,
-        pairing_system: null,
+        format: null,
       },
     );
   });
@@ -63,14 +63,14 @@ describe("timeControlColumnsFromInput", () => {
 describe("formatOf", () => {
   it("rebuilds the API's format object, with blanks for an unset draft", () => {
     expect(
-      formatOf({ format_type: "blitz", rounds: 11, pairing_system: "swiss" }),
+      formatOf({ time_control_category: "blitz", rounds: 11, format: "swiss" }),
     ).toEqual({
       type: "blitz",
       system: "swiss",
       rounds: 11,
     });
     expect(
-      formatOf({ format_type: null, rounds: null, pairing_system: null }),
+      formatOf({ time_control_category: null, rounds: null, format: null }),
     ).toEqual({
       type: "",
       system: "",

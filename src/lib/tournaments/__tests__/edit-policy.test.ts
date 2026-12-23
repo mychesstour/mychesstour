@@ -92,7 +92,7 @@ describe("isFieldEditable", () => {
       "format",
       "time_control",
       "is_fide_rated",
-      "is_mcf_rated",
+      "is_national_rated",
       "restrictions",
     ]);
   });
@@ -102,7 +102,7 @@ describe("isFieldEditable", () => {
       "name",
       "description",
       "venue_name",
-      "venue_address",
+      "venue_city",
       "registration_deadline",
     ] as const) {
       expect(isFieldEditable(f, "paid")).toBe(true);

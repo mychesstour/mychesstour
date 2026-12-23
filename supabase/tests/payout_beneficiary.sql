@@ -74,9 +74,9 @@ BEGIN
     (v_good, v_good_owner, v_owner_role);
 
   INSERT INTO tournaments (
-    organization_id, name, venue_name, venue_state, venue_address,
+    organization_id, name, venue_name, venue_state, venue_city,
     start_date, end_date, registration_deadline,
-    format_type, rounds, pairing_system, base_minutes, increment_seconds, entry_fees, max_participants, status, slug, published_at, registration_closed_at
+    time_control_category, rounds, format, base_minutes, increment_seconds, entry_fees, max_participants, status, slug, published_at, registration_closed_at
   ) VALUES (
     v_org, 'BEN T', 'Venue', 'Selangor', 'Address',
     current_date + 30, current_date + 31, now() + interval '20 days',
@@ -232,8 +232,8 @@ BEGIN
   END;
   BEGIN
     INSERT INTO tournaments (
-      organization_id, name, venue_name, venue_state, venue_address,
-      start_date, end_date, registration_deadline, format_type, rounds, pairing_system, base_minutes, increment_seconds, entry_fees, max_participants,
+      organization_id, name, venue_name, venue_state, venue_city,
+      start_date, end_date, registration_deadline, time_control_category, rounds, format, base_minutes, increment_seconds, entry_fees, max_participants,
       beneficiary_organization_id, beneficiary_accepted_at
     ) VALUES (
       v_org, 'BEN T2', 'Venue', 'Selangor', 'Address',

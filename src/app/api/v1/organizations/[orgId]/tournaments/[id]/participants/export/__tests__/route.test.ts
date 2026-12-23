@@ -45,9 +45,9 @@ const TOURNAMENT = {
   name: "KL Rapid Open 2026",
   slug: "kl-rapid-open-2026",
   timezone: "Asia/Kuala_Lumpur",
-  format_type: "rapid",
+  time_control_category: "rapid",
   rounds: 7,
-  pairing_system: "swiss",
+  format: "swiss",
 };
 
 const ENTRIES = [

@@ -72,7 +72,7 @@ describe("normalizeRestrictions", () => {
   });
 
   it("passes through a flat object unchanged", () => {
-    const flat = { min_rating: 1000, max_rating: 1800 };
+    const flat = { max_rating: 1800, max_age: 12 };
     expect(normalizeRestrictions(flat)).toEqual(flat);
   });
 
@@ -82,7 +82,6 @@ describe("normalizeRestrictions", () => {
 
   it("returns null for an object whose fields are all null", () => {
     const empty = {
-      min_rating: null,
       max_rating: null,
       min_age: null,
       max_age: null,
@@ -119,13 +118,12 @@ describe("normalizeRestrictions", () => {
     });
   });
 
-  it("maps both min and max for rating and age", () => {
+  it("maps both ends of an age range and only the top of a rating", () => {
     const raw = [
       { type: "rating", min: 1000, max: 1799 },
       { type: "age", min: 16, max: 20 },
     ];
     expect(normalizeRestrictions(raw)).toEqual({
-      min_rating: 1000,
       max_rating: 1799,
       min_age: 16,
       max_age: 20,
@@ -239,7 +237,7 @@ describe("checkRestrictions", () => {
   describe("no active restrictions", () => {
     it("returns null when all restriction fields are null", () => {
       const result = checkRestrictions(
-        { min_rating: null, max_rating: null, min_age: null, max_age: null },
+        { max_rating: null, min_age: null, max_age: null },
         makeProfile(),
         FIDE("rapid"),
         NOW,
@@ -300,9 +298,9 @@ describe("checkRestrictions", () => {
   // -------------------------------------------------------------------------
 
   describe("rating restriction", () => {
-    it("returns null when player rating is within min/max range", () => {
+    it("returns null when player rating is within the max", () => {
       const result = checkRestrictions(
-        { min_rating: 1000, max_rating: 1800 },
+        { max_rating: 1800 },
         makeProfile({
           fide_standard_rating: null,
           fide_rapid_rating: 1500,
@@ -312,38 +310,6 @@ describe("checkRestrictions", () => {
         NOW,
       );
       expect(result).toBeNull();
-    });
-
-    it("returns 422 when player FIDE rapid rating is below min_rating", async () => {
-      const result = checkRestrictions(
-        { min_rating: 1800 },
-        makeProfile({
-          fide_standard_rating: null,
-          fide_rapid_rating: 1600,
-          fide_blitz_rating: null,
-        }),
-        FIDE("rapid"),
-        NOW,
-      );
-      expect(result!.status).toBe(422);
-      const json = await result!.json();
-      expect(json.error.code).toBe("ELIGIBILITY_ERROR");
-      expect(json.error.message).toContain("1800");
-    });
-
-    it("returns 422 when player has no rating and min_rating is set", async () => {
-      const result = checkRestrictions(
-        { min_rating: 1800 },
-        makeProfile({
-          fide_standard_rating: null,
-          fide_rapid_rating: null,
-          fide_blitz_rating: null,
-          national_rating: null,
-        }),
-        FIDE("rapid"),
-        NOW,
-      );
-      expect(result!.status).toBe(422);
     });
 
     it("returns 422 when player FIDE rating exceeds max_rating", async () => {
@@ -378,9 +344,9 @@ describe("checkRestrictions", () => {
       expect(result).toBeNull();
     });
 
-    it("does not substitute national_rating on a FIDE-rated tournament", async () => {
+    it("does not substitute national_rating on a FIDE-rated tournament", () => {
       const result = checkRestrictions(
-        { min_rating: 1800 },
+        { max_rating: 1800 },
         makeProfile({
           fide_standard_rating: null,
           fide_rapid_rating: null,
@@ -390,12 +356,12 @@ describe("checkRestrictions", () => {
         FIDE("rapid"),
         NOW,
       );
-      expect(result!.status).toBe(422);
+      expect(result).toBeNull();
     });
 
-    it("does not substitute another FIDE list for the format's own", async () => {
+    it("does not substitute another FIDE list for the format's own", () => {
       const result = checkRestrictions(
-        { min_rating: 1800 },
+        { max_rating: 1800 },
         makeProfile({
           fide_standard_rating: 1900,
           fide_rapid_rating: null,
@@ -404,12 +370,12 @@ describe("checkRestrictions", () => {
         FIDE("rapid"),
         NOW,
       );
-      expect(result!.status).toBe(422);
+      expect(result).toBeNull();
     });
 
     it("reads the national rating on an MCF-rated tournament", () => {
       const result = checkRestrictions(
-        { min_rating: 1800 },
+        { max_rating: 1800 },
         makeProfile({
           fide_standard_rating: null,
           fide_rapid_rating: 1500,
@@ -419,13 +385,13 @@ describe("checkRestrictions", () => {
         MCF("rapid"),
         NOW,
       );
-      expect(result).toBeNull();
+      expect(result!.status).toBe(422);
     });
 
-    it("accepts either rating when the tournament is rated by neither federation", () => {
+    it("reads either rating when the tournament is rated by neither federation", () => {
       expect(
         checkRestrictions(
-          { min_rating: 1800 },
+          { max_rating: 1800 },
           makeProfile({
             fide_standard_rating: null,
             fide_rapid_rating: null,
@@ -434,12 +400,12 @@ describe("checkRestrictions", () => {
           }),
           UNRATED_EVENT("rapid"),
           NOW,
-        ),
-      ).toBeNull();
+        )!.status,
+      ).toBe(422);
 
       expect(
         checkRestrictions(
-          { min_rating: 1800 },
+          { max_rating: 1800 },
           makeProfile({
             fide_standard_rating: null,
             fide_rapid_rating: 1900,
@@ -448,13 +414,13 @@ describe("checkRestrictions", () => {
           }),
           UNRATED_EVENT("rapid"),
           NOW,
-        ),
-      ).toBeNull();
+        )!.status,
+      ).toBe(422);
     });
 
-    it("uses the blitz key for blitz format tournaments", async () => {
+    it("uses the blitz key for blitz format tournaments", () => {
       const result = checkRestrictions(
-        { min_rating: 1800 },
+        { max_rating: 1800 },
         makeProfile({
           fide_standard_rating: 2000,
           fide_rapid_rating: 2000,
@@ -463,12 +429,12 @@ describe("checkRestrictions", () => {
         FIDE("blitz"),
         NOW,
       );
-      expect(result!.status).toBe(422);
+      expect(result).toBeNull();
     });
 
-    it("uses the standard key for classical format tournaments", () => {
+    it("uses the standard key for classical format tournaments", async () => {
       const result = checkRestrictions(
-        { min_rating: 1800 },
+        { max_rating: 1800 },
         makeProfile({
           fide_standard_rating: 2000,
           fide_rapid_rating: 1600,
@@ -477,7 +443,7 @@ describe("checkRestrictions", () => {
         FIDE("classical"),
         NOW,
       );
-      expect(result).toBeNull();
+      expect(result!.status).toBe(422);
     });
   });
 
@@ -963,7 +929,7 @@ describe("checkFeeTierEligibility", () => {
 // ---------------------------------------------------------------------------
 
 describe("checkRatedRequirements", () => {
-  const UNRATED = { is_fide_rated: false, is_mcf_rated: false };
+  const UNRATED = { is_fide_rated: false, is_national_rated: false };
 
   it("returns null when the tournament is unrated", () => {
     expect(checkRatedRequirements(UNRATED, makeProfile())).toBeNull();
@@ -971,7 +937,7 @@ describe("checkRatedRequirements", () => {
 
   it("returns 422 when a FIDE-rated tournament player has no FIDE ID", async () => {
     const result = checkRatedRequirements(
-      { is_fide_rated: true, is_mcf_rated: false },
+      { is_fide_rated: true, is_national_rated: false },
       makeProfile({ fide_id: null }),
     );
     expect(result?.status).toBe(422);
@@ -982,7 +948,7 @@ describe("checkRatedRequirements", () => {
   it("returns null when a FIDE-rated tournament player has a FIDE ID", () => {
     expect(
       checkRatedRequirements(
-        { is_fide_rated: true, is_mcf_rated: false },
+        { is_fide_rated: true, is_national_rated: false },
         makeProfile({ fide_id: 5834567 }),
       ),
     ).toBeNull();
@@ -990,7 +956,7 @@ describe("checkRatedRequirements", () => {
 
   it("returns 422 when an MCF-rated tournament player has no MCF ID", async () => {
     const result = checkRatedRequirements(
-      { is_fide_rated: false, is_mcf_rated: true },
+      { is_fide_rated: false, is_national_rated: true },
       makeProfile({ mcf_id: null }),
     );
     expect(result?.status).toBe(422);
@@ -1001,7 +967,7 @@ describe("checkRatedRequirements", () => {
   it("returns null when an MCF-rated tournament player has an MCF ID", () => {
     expect(
       checkRatedRequirements(
-        { is_fide_rated: false, is_mcf_rated: true },
+        { is_fide_rated: false, is_national_rated: true },
         makeProfile({ mcf_id: 12345 }),
       ),
     ).toBeNull();
@@ -1009,7 +975,7 @@ describe("checkRatedRequirements", () => {
 
   it("flags the missing FIDE ID first when both ratings are required", async () => {
     const result = checkRatedRequirements(
-      { is_fide_rated: true, is_mcf_rated: true },
+      { is_fide_rated: true, is_national_rated: true },
       makeProfile({ fide_id: null, mcf_id: null }),
     );
     const json = await result!.json();
@@ -1018,7 +984,7 @@ describe("checkRatedRequirements", () => {
 
   it("returns 422 for a missing profile on a rated tournament", () => {
     const result = checkRatedRequirements(
-      { is_fide_rated: true, is_mcf_rated: false },
+      { is_fide_rated: true, is_national_rated: false },
       null,
     );
     expect(result?.status).toBe(422);
@@ -1150,7 +1116,7 @@ describe("naming the player when a guardian registers them (#714)", () => {
     expect(
       await messageOf(
         checkRatedRequirements(
-          { is_fide_rated: false, is_mcf_rated: true },
+          { is_fide_rated: false, is_national_rated: true },
           makeProfile(),
           AINA,
         ),
@@ -1164,7 +1130,7 @@ describe("naming the player when a guardian registers them (#714)", () => {
     expect(
       await messageOf(
         checkRatedRequirements(
-          { is_fide_rated: true, is_mcf_rated: false },
+          { is_fide_rated: true, is_national_rated: false },
           makeProfile(),
         ),
       ),

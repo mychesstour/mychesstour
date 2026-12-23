@@ -67,9 +67,9 @@ BEGIN
             current_organizer_agreement_version(), now())
     RETURNING id INTO v_org;
   INSERT INTO tournaments (
-    organization_id, name, venue_name, venue_state, venue_address,
+    organization_id, name, venue_name, venue_state, venue_city,
     start_date, end_date, registration_deadline,
-    format_type, rounds, pairing_system, base_minutes, increment_seconds, entry_fees, max_participants,
+    time_control_category, rounds, format, base_minutes, increment_seconds, entry_fees, max_participants,
     status, slug, published_at, registration_closed_at
   ) VALUES (
     v_org, 'SC T', 'Venue', 'Selangor', 'Address',
@@ -78,9 +78,9 @@ BEGIN
     'published', 'sc-t', now(), now() + interval '20 days'
   ) RETURNING id INTO v_t;
   INSERT INTO tournaments (
-    organization_id, name, venue_name, venue_state, venue_address,
+    organization_id, name, venue_name, venue_state, venue_city,
     start_date, end_date, registration_deadline,
-    format_type, rounds, pairing_system, base_minutes, increment_seconds, entry_fees, max_participants
+    time_control_category, rounds, format, base_minutes, increment_seconds, entry_fees, max_participants
   ) VALUES (
     v_org, 'SC DRAFT', 'Venue', 'Selangor', 'Address',
     current_date + 30, current_date + 31, now() + interval '20 days',
@@ -141,7 +141,7 @@ BEGIN
      OR (SELECT atttypid::regtype::text FROM pg_attribute WHERE attrelid = 'payments'::regclass AND attname = 'fee_tier') <> 'registration_fee_tier'
      OR (SELECT atttypid::regtype::text FROM pg_attribute WHERE attrelid = 'registrations'::regclass AND attname = 'cancellation_reason') <> 'registration_cancellation_reason'
      OR (SELECT atttypid::regtype::text FROM pg_attribute WHERE attrelid = 'refunds'::regclass AND attname = 'reason') <> 'refund_reason'
-     OR (SELECT format_type(atttypid, atttypmod) FROM pg_attribute WHERE attrelid = 'payments'::regclass AND attname = 'currency') <> 'character(3)' THEN
+     OR (SELECT time_control_category(atttypid, atttypmod) FROM pg_attribute WHERE attrelid = 'payments'::regclass AND attname = 'currency') <> 'character(3)' THEN
     RAISE EXCEPTION 'C3 FAIL: a code column has the wrong type';
   END IF;
   BEGIN
@@ -204,7 +204,7 @@ BEGIN
     WHERE id = v_draft;
   PERFORM pg_temp.expect_check('C6 publish without a format', 'chk_tournament_format_set',
     format('UPDATE tournaments SET status = ''published'', slug = ''sc-bare'', published_at = now(), registration_closed_at = registration_deadline WHERE id = %L', v_draft));
-  UPDATE tournaments SET format_type = 'classical', rounds = 7, pairing_system = 'swiss', base_minutes = 60 WHERE id = v_draft;
+  UPDATE tournaments SET time_control_category = 'classical', rounds = 7, format = 'swiss', base_minutes = 60 WHERE id = v_draft;
   PERFORM pg_temp.expect_check('C6 publish without capacity', 'chk_tournament_max_participants_set',
     format('UPDATE tournaments SET status = ''published'', slug = ''sc-bare'', published_at = now(), registration_closed_at = registration_deadline WHERE id = %L', v_draft));
   UPDATE tournaments SET max_participants = 50 WHERE id = v_draft;
@@ -284,8 +284,8 @@ BEGIN
 
   PERFORM pg_temp.expect_check('C7 publisher on a draft', 'chk_tournament_published_by',
     format('UPDATE tournaments SET published_by = %L WHERE id = %L', v_user, v_draft));
-  PERFORM pg_temp.expect_check('C7 restrictions object', 'chk_tournament_restrictions_array',
-    format('UPDATE tournaments SET restrictions = ''{}'' WHERE id = %L', v_draft));
+  PERFORM pg_temp.expect_check('C7 age without a cutoff date', 'chk_tournaments_age_cutoff_set',
+    format('UPDATE tournaments SET max_age = 12 WHERE id = %L', v_draft));
   PERFORM pg_temp.expect_check('C7 entry fees array', 'chk_tournament_entry_fees_object',
     format('UPDATE tournaments SET entry_fees = ''[]'' WHERE id = %L', v_draft));
   PERFORM pg_temp.expect_check('C7 prizes array', 'chk_tournament_prizes_object',

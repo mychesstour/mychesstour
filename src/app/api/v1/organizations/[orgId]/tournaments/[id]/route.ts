@@ -35,13 +35,18 @@ import { hasPaidRegistration } from "@/services/payments/paid-registration";
 import { withAuditContext } from "@/services/supabase/audit-context";
 import type { Json, TablesUpdate } from "@/services/supabase/database";
 import { errorText, lockMessage, withRequestLocale } from "@/i18n/api-locale";
-import { normalizeRestrictions } from "@/lib/tournaments/restrictions";
+import {
+  RESTRICTION_COLUMN_KEYS,
+  ageCutoffDate,
+  restrictionColumnsFromInput,
+} from "@/lib/tournaments/restrictions";
 import { optionalText } from "@/lib/text/optional-text";
 import {
   FORMAT_COLUMN_KEYS,
   TIME_CONTROL_COLUMN_KEYS,
   formatColumnsFromInput,
   timeControlColumnsFromInput,
+  timeControlFitsCategory,
 } from "@/lib/tournaments/format";
 
 const UUID_RE =
@@ -98,7 +103,7 @@ interface UpdateTournamentBody {
   description?: unknown;
   venue_name?: unknown;
   venue_state?: unknown;
-  venue_address?: unknown;
+  venue_city?: unknown;
   venue_country?: unknown;
   // No `timezone`: it is derived from venue_country + venue_state, not accepted.
   format?: FormatInput;
@@ -108,7 +113,7 @@ interface UpdateTournamentBody {
   registration_deadline?: unknown;
   max_participants?: unknown;
   is_fide_rated?: unknown;
-  is_mcf_rated?: unknown;
+  is_national_rated?: unknown;
   entry_fees?: EntryFeesInput;
   prizes?: PrizesInput;
   restrictions?: Restriction[];
@@ -223,6 +228,7 @@ function deepEquals(a: unknown, b: unknown): boolean {
 const COLUMNS_OF_FIELD: Partial<Record<EditableField, readonly string[]>> = {
   format: FORMAT_COLUMN_KEYS,
   time_control: TIME_CONTROL_COLUMN_KEYS,
+  restrictions: RESTRICTION_COLUMN_KEYS,
 };
 
 function invalidFormatResponse(): NextResponse {
@@ -449,7 +455,7 @@ async function handlePatch(
       // row as it will be after the patch, so both need the current values.
       // venue_country/venue_state are also needed because the timezone is
       // derived from the pair, and a patch may only carry one half of it.
-      "id, status, name, description, venue_name, venue_address, venue_state, venue_country, timezone, start_date, end_date, registration_deadline, registration_closed_at, format_type, rounds, pairing_system, base_minutes, increment_seconds, delay_seconds, is_fide_rated, is_mcf_rated, restrictions, entry_fees, prizes, max_participants, commission_rate",
+      "id, status, name, description, venue_name, venue_city, venue_state, venue_country, timezone, start_date, end_date, registration_deadline, registration_closed_at, time_control_category, rounds, format, base_minutes, increment_seconds, delay_seconds, is_fide_rated, is_national_rated, max_rating, min_age, max_age, age_cutoff_date, nationality, gender, entry_fees, prizes, max_participants, commission_rate",
     )
     .eq("id", id)
     .eq("organization_id", orgId)
@@ -511,8 +517,8 @@ async function handlePatch(
     patch.venue_state = optionalText(body.venue_state);
   }
 
-  if ("venue_address" in body) {
-    patch.venue_address = optionalText(body.venue_address);
+  if ("venue_city" in body) {
+    patch.venue_city = optionalText(body.venue_city);
   }
 
   // An unrecognised country — or a non-string one — falls back to the platform
@@ -571,6 +577,27 @@ async function handlePatch(
     Object.assign(patch, timeControl);
   }
 
+  if (
+    ("time_control_category" in patch || "base_minutes" in patch) &&
+    !timeControlFitsCategory(
+      ("time_control_category" in patch
+        ? patch.time_control_category
+        : existing.time_control_category) as string | null,
+      Number(patch.base_minutes ?? existing.base_minutes ?? 0),
+      Number(patch.increment_seconds ?? existing.increment_seconds ?? 0),
+    )
+  ) {
+    return NextResponse.json(
+      {
+        error: {
+          code: "VALIDATION_ERROR",
+          message: errorText("timeControlCategory"),
+        },
+      },
+      { status: 400 },
+    );
+  }
+
   if ("start_date" in body) {
     if (!isFilled(body.start_date)) return emptyFieldResponse("startDateEmpty");
     patch.start_date = body.start_date;
@@ -618,9 +645,9 @@ async function handlePatch(
       typeof body.is_fide_rated === "boolean" ? body.is_fide_rated : false;
   }
 
-  if ("is_mcf_rated" in body) {
-    patch.is_mcf_rated =
-      typeof body.is_mcf_rated === "boolean" ? body.is_mcf_rated : false;
+  if ("is_national_rated" in body) {
+    patch.is_national_rated =
+      typeof body.is_national_rated === "boolean" ? body.is_national_rated : false;
   }
 
   if ("entry_fees" in body && body.entry_fees) {
@@ -641,19 +668,34 @@ async function handlePatch(
   }
 
   if ("restrictions" in body) {
-    const normalized = normalizeRestrictions(body.restrictions);
-    if (!normalized.ok) {
+    const restricted = restrictionColumnsFromInput(
+      body.restrictions,
+      typeof patch.start_date === "string"
+        ? patch.start_date
+        : existing.start_date,
+    );
+    if (!restricted.ok) {
       return NextResponse.json(
         {
           error: {
             code: "VALIDATION_ERROR",
-            message: errorText("invalidNationalityRestriction"),
+            message: errorText(
+              restricted.reason === "nationality"
+                ? "invalidNationalityRestriction"
+                : "invalidRestrictions",
+            ),
           },
         },
         { status: 400 },
       );
     }
-    patch.restrictions = normalized.restrictions;
+    Object.assign(patch, restricted.columns);
+  } else if (
+    typeof patch.start_date === "string" &&
+    existing.age_cutoff_date != null &&
+    existing.age_cutoff_date === ageCutoffDate(existing.start_date)
+  ) {
+    patch.age_cutoff_date = ageCutoffDate(patch.start_date);
   }
 
   if (Object.keys(patch).length === 0) {

@@ -38,9 +38,9 @@ DECLARE
   v_start  date := current_date - p_days_ago - 1;
 BEGIN
   INSERT INTO tournaments (
-    organization_id, name, venue_name, venue_state, venue_address,
+    organization_id, name, venue_name, venue_state, venue_city,
     start_date, end_date, registration_deadline,
-    format_type, rounds, pairing_system, base_minutes, increment_seconds, entry_fees,
+    time_control_category, rounds, format, base_minutes, increment_seconds, entry_fees,
     prizes, max_participants, status, slug, published_at, registration_closed_at
   ) VALUES (
     p_org, 'MONEY OUT', 'Venue', 'Selangor', 'Address',

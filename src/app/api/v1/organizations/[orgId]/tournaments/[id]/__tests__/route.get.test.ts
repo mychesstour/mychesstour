@@ -136,19 +136,24 @@ const TOURNAMENT_DATA = {
   registration_deadline: "2026-08-25T23:59:59Z",
   venue_name: "KL Convention Centre",
   venue_state: "W.P. Kuala Lumpur",
-  venue_address: "Jalan Pinang",
-  format_type: "rapid",
+  venue_city: "Jalan Pinang",
+  time_control_category: "rapid",
   rounds: 7,
-  pairing_system: "swiss",
+  format: "swiss",
   base_minutes: 15,
   increment_seconds: 10,
   delay_seconds: 0,
   is_fide_rated: true,
-  is_mcf_rated: false,
+  is_national_rated: false,
   max_participants: 64,
   entry_fees: { standard: { amount_cents: 5000 } },
   prizes: null,
-  restrictions: null,
+  max_rating: null,
+  min_age: null,
+  max_age: null,
+  age_cutoff_date: null,
+  nationality: null,
+  gender: null,
 };
 
 // ---------------------------------------------------------------------------
@@ -371,7 +376,7 @@ describe("GET /api/v1/organizations/[orgId]/tournaments/[id]", () => {
       expect(t.name).toBe("Test Tournament");
       expect(t.venue.name).toBe("KL Convention Centre");
       expect(t.venue.state).toBe("W.P. Kuala Lumpur");
-      expect(t.venue.address).toBe("Jalan Pinang");
+      expect(t.venue.city).toBe("Jalan Pinang");
       expect(t.is_fide_rated).toBe(true);
       expect(t.prizes).toBeNull();
     });
@@ -435,9 +440,9 @@ describe("GET /api/v1/organizations/[orgId]/tournaments/[id]", () => {
     it("uses blitz rating when tournament format is blitz", async () => {
       setResult(mockTournamentBuilder, {
         ...TOURNAMENT_DATA,
-        format_type: "blitz",
+        time_control_category: "blitz",
         rounds: 9,
-        pairing_system: "swiss",
+        format: "swiss",
       });
       setResult(mockRegistrationsBuilder, [
         {
@@ -472,9 +477,9 @@ describe("GET /api/v1/organizations/[orgId]/tournaments/[id]", () => {
     it("falls back to rapid when blitz format has no blitz rating", async () => {
       setResult(mockTournamentBuilder, {
         ...TOURNAMENT_DATA,
-        format_type: "blitz",
+        time_control_category: "blitz",
         rounds: 9,
-        pairing_system: "swiss",
+        format: "swiss",
       });
       setResult(mockRegistrationsBuilder, [
         {
@@ -509,9 +514,9 @@ describe("GET /api/v1/organizations/[orgId]/tournaments/[id]", () => {
     it("uses standard rating when tournament format is classical", async () => {
       setResult(mockTournamentBuilder, {
         ...TOURNAMENT_DATA,
-        format_type: "classical",
+        time_control_category: "classical",
         rounds: 9,
-        pairing_system: "swiss",
+        format: "swiss",
       });
       setResult(mockRegistrationsBuilder, [
         {
@@ -628,9 +633,9 @@ describe("GET /api/v1/organizations/[orgId]/tournaments/[id]", () => {
     it("reads a draft without a format as an empty one", async () => {
       setResult(mockTournamentBuilder, {
         ...TOURNAMENT_DATA,
-        format_type: null,
+        time_control_category: null,
         rounds: null,
-        pairing_system: null,
+        format: null,
       });
       const res = await GET(makeRequest(), {
         params: Promise.resolve({ orgId: ORG_ID, id: TOUR_ID }),

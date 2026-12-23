@@ -173,7 +173,7 @@ export async function generateMetadata({
       state: tournament.venue.state,
       start: startDate,
       end: endDate,
-    })}${tournament.is_fide_rated ? t("metaFide") : ""}${tournament.is_mcf_rated ? t("metaMcf") : ""}`;
+    })}${tournament.is_fide_rated ? t("metaFide") : ""}${tournament.is_national_rated ? t("metaMcf") : ""}`;
 
   const ogTitle = `${tournament.name} | MY Chess Tour`;
 

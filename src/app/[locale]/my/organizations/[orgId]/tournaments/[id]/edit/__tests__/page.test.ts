@@ -69,14 +69,14 @@ const TOURNAMENT = {
   venue: {
     name: "Hall",
     state: "W.P. Kuala Lumpur",
-    address: "Jalan 1",
+    city: "Jalan 1",
     country: "MY",
   },
   timezone: "Asia/Kuala_Lumpur",
   format: { type: "rapid", system: "swiss", rounds: 7 },
   time_control: { base_minutes: 15, increment_seconds: 10, delay_seconds: 5 },
   is_fide_rated: true,
-  is_mcf_rated: false,
+  is_national_rated: false,
   max_participants: 64,
   commission_rate: 7.5,
   entry_fees: null,
@@ -274,7 +274,7 @@ describe("EditTournamentPage hydration", () => {
         description: "Seven rounds",
         venueName: "Hall",
         venueState: "W.P. Kuala Lumpur",
-        venueAddress: "Jalan 1",
+        venueCity: "Jalan 1",
         venueCountry: "MY",
       },
       formatData: {
@@ -331,7 +331,7 @@ describe("EditTournamentPage hydration", () => {
     const data = (await render()).provider.initialData as Json;
 
     expect(data).toMatchObject({
-      basicInfoData: { description: "", venueAddress: "", venueCountry: "MY" },
+      basicInfoData: { description: "", venueCity: "", venueCountry: "MY" },
       formatData: {
         formatType: "",
         system: "",

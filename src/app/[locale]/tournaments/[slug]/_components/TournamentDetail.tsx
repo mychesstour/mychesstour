@@ -163,9 +163,9 @@ export default function TournamentDetail({
               value={
                 <>
                   {t.venue.name}, {t.venue.state}
-                  {t.venue.address && (
+                  {t.venue.city && (
                     <span className="text-text-muted mt-0.5 block text-sm">
-                      {t.venue.address}
+                      {t.venue.city}
                     </span>
                   )}
                 </>
@@ -331,18 +331,10 @@ export default function TournamentDetail({
         {t.restrictions && (
           <Section title={tr("restrictions")}>
             <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              {(t.restrictions.min_rating != null ||
-                t.restrictions.max_rating != null) && (
+              {t.restrictions.max_rating != null && (
                 <InfoRow
                   label={tr("rating")}
-                  value={
-                    t.restrictions.min_rating != null &&
-                    t.restrictions.max_rating != null
-                      ? `${t.restrictions.min_rating} – ${t.restrictions.max_rating}`
-                      : t.restrictions.min_rating != null
-                        ? `${t.restrictions.min_rating}+`
-                        : tr("upTo", { max: t.restrictions.max_rating ?? 0 })
-                  }
+                  value={tr("upTo", { max: t.restrictions.max_rating })}
                 />
               )}
               {(t.restrictions.min_age != null ||
@@ -591,10 +583,10 @@ export default function TournamentDetail({
             {t.is_fide_rated && (
               <span className="badge-fide">{tChess("fideRated")}</span>
             )}
-            {t.is_mcf_rated && (
+            {t.is_national_rated && (
               <span className="badge-mcf">{tChess("mcfRated")}</span>
             )}
-            {!t.is_fide_rated && !t.is_mcf_rated && (
+            {!t.is_fide_rated && !t.is_national_rated && (
               <span className="badge-unrated">{tChess("unrated")}</span>
             )}
             {!t.restrictions && (

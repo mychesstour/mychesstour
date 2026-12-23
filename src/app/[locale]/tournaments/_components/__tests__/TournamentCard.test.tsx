@@ -33,7 +33,7 @@ const base: Tournament = {
   format: { type: "rapid", system: "swiss", rounds: 7 },
   time_control: { base_minutes: 15, increment_seconds: 10, delay_seconds: 0 },
   is_fide_rated: false,
-  is_mcf_rated: false,
+  is_national_rated: false,
   entry_fees: { standard: { amount_cents: 5000 } },
   max_participants: 100,
   current_participants: 50,
@@ -167,19 +167,19 @@ describe("entry fee", () => {
 
 describe("rating badges", () => {
   it("shows FIDE badge when FIDE rated", () => {
-    const html = render({ is_fide_rated: true, is_mcf_rated: false });
+    const html = render({ is_fide_rated: true, is_national_rated: false });
     expect(html).toContain("badge-fide");
     expect(html).not.toContain("badge-unrated");
   });
 
   it("shows MCF badge when MCF rated", () => {
-    const html = render({ is_fide_rated: false, is_mcf_rated: true });
+    const html = render({ is_fide_rated: false, is_national_rated: true });
     expect(html).toContain("badge-mcf");
     expect(html).not.toContain("badge-unrated");
   });
 
   it("shows unrated badge when neither FIDE nor MCF", () => {
-    const html = render({ is_fide_rated: false, is_mcf_rated: false });
+    const html = render({ is_fide_rated: false, is_national_rated: false });
     expect(html).toContain("badge-unrated");
   });
 });

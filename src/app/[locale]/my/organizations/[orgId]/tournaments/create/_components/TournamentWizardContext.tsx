@@ -42,7 +42,7 @@ const initialBasicInfo: BasicInfoData = {
   venueName: "",
   venueCountry: DEFAULT_COUNTRY_CODE,
   venueState: "",
-  venueAddress: "",
+  venueCity: "",
 };
 
 const initialFeesData: FeesData = {

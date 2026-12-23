@@ -8,18 +8,20 @@
 -- to a money field raised that error, including on a draft nobody had paid for.
 --
 -- Covers:
---   M1  every money field can be changed while nothing is paid
+--   M1  every frozen field can be changed while nothing is paid
 --   M2  a pending (unpaid) registration does not lock anything
 --   M3  after a paid registration a change is refused, naming the field
 --       (here a capacity decrease)
 --   M4  re-saving the same value after payment is still allowed
 --   M5  non-money fields stay editable after payment
---   M6  dates, region, format, time control, ratings and restrictions lock too
---   M7  name, venue name/address and the registration deadline stay editable
+--   M6  dates, region, format, time control, ratings, restriction columns
+--       and the age cutoff date lock too
+--   M7  name, venue name/city, rounds and the registration deadline stay editable
 --   M8  capacity can still be raised after payment (but M3: not lowered)
 --
 -- commission_rate is not here: it is fixed from publish, not from the first
--- payment (fix_commission_rate, commission_schedule.sql).
+-- payment (fix_commission_rate, commission_schedule.sql). Entry fees are frozen
+-- by replace_tournament_entry_fees (#1104), prizes by tournament_prizes.
 --
 -- HOW TO RUN: paste into the Supabase SQL editor (service role) AFTER applying
 -- the current migrations. Runs inside a transaction that ROLLBACKs, so it persists
@@ -37,32 +39,29 @@ DECLARE
   v_b    uuid;
   v_res  jsonb;
 BEGIN
-  INSERT INTO organizations (name, entity_type) VALUES ('FREEZE ORG', 'individual') RETURNING id INTO v_org;
+  v_org := test.organization('FREEZE ORG');
+  INSERT INTO organization_pricing_plans (organization_id, plan) VALUES (v_org, 'standard');
   v_a := test.account('freeze-a@test.local', 'A', 'T');
   v_b := test.account('freeze-b@test.local', 'B', 'T');
 
   INSERT INTO tournaments (
-    organization_id, name, venue_name, venue_state, venue_address,
+    organization_id, name, venue_name, venue_state, venue_city,
     start_date, end_date, registration_deadline,
-    format_type, rounds, pairing_system, base_minutes, increment_seconds, entry_fees, max_participants, status, slug, published_at, registration_closed_at
+    time_control_category, rounds, format, base_minutes, increment_seconds, max_participants, status, slug, published_at, registration_closed_at
   ) VALUES (
-    v_org, 'FREEZE T', 'Venue', 'Selangor', 'Address',
+    v_org, 'FREEZE T', 'Venue', 'Selangor', 'Shah Alam',
     current_date + 30, current_date + 31, now() + interval '20 days',
     'classical', 9, 'swiss',
     90, 30,
-    '{"standard": {"amount_cents": 10000}}', 100, 'published', 't-' || gen_random_uuid(), LEAST(now(), (now() + interval '20 days') - interval '1 day'), (now() + interval '20 days')
+    100, 'published', 't-' || gen_random_uuid(), LEAST(now(), (now() + interval '20 days') - interval '1 day'), (now() + interval '20 days')
   ) RETURNING id INTO v_t;
 
   -- ===== M1: everything is editable while nothing is paid ===================
   UPDATE tournaments
-    SET entry_fees = '{"standard": {"amount_cents": 12000}}',
-        prizes = '{"categories": []}',
-        max_participants = 120
+    SET max_participants = 120, rounds = 7, max_rating = 2000
     WHERE id = v_t;
-  UPDATE tournaments
-    SET entry_fees = '{"standard": {"amount_cents": 10000}}'
-    WHERE id = v_t;
-  RAISE NOTICE 'M1 PASS — money fields editable before any payment';
+  UPDATE tournaments SET rounds = 9, max_rating = NULL WHERE id = v_t;
+  RAISE NOTICE 'M1 PASS — frozen fields editable before any payment';
 
   -- ===== M2: an unpaid registration locks nothing ===========================
   v_res := test.create_registration_with_payment(test.pid(v_a), v_t, 'standard', 10000);
@@ -101,11 +100,16 @@ BEGIN
         ('venue_country', 'UPDATE tournaments SET venue_country = ''SG'' WHERE id = $1'),
         ('venue_state',   'UPDATE tournaments SET venue_state = ''Johor'' WHERE id = $1'),
         ('timezone',      'UPDATE tournaments SET timezone = ''Asia/Jakarta'' WHERE id = $1'),
-        ('format',        'UPDATE tournaments SET format_type = ''rapid'', rounds = 7 WHERE id = $1'),
-        ('time_control',  'UPDATE tournaments SET base_minutes = 15, increment_seconds = 0 WHERE id = $1'),
+        ('format',        'UPDATE tournaments SET format = ''knockout'' WHERE id = $1'),
+        ('time_control',  'UPDATE tournaments SET base_minutes = 120, increment_seconds = 0 WHERE id = $1'),
+        ('time_control',  'UPDATE tournaments SET time_control_category = ''rapid'', base_minutes = 15, increment_seconds = 10 WHERE id = $1'),
         ('is_fide_rated', 'UPDATE tournaments SET is_fide_rated = NOT is_fide_rated WHERE id = $1'),
-        ('is_mcf_rated',  'UPDATE tournaments SET is_mcf_rated = NOT is_mcf_rated WHERE id = $1'),
-        ('restrictions',  'UPDATE tournaments SET restrictions = ''[{"type":"rating","max":1600}]'' WHERE id = $1')
+        ('is_national_rated', 'UPDATE tournaments SET is_national_rated = NOT is_national_rated WHERE id = $1'),
+        ('restrictions',  'UPDATE tournaments SET max_rating = 1600 WHERE id = $1'),
+        ('restrictions',  'UPDATE tournaments SET gender = ''female'' WHERE id = $1'),
+        ('restrictions',  'UPDATE tournaments SET nationality = ''MY'' WHERE id = $1'),
+        ('restrictions',  'UPDATE tournaments SET max_age = 12, age_cutoff = ''january_1'' WHERE id = $1'),
+        ('age_cutoff', 'UPDATE tournaments SET age_cutoff = ''january_1'' WHERE id = $1')
       ) AS c(field, stmt)
     LOOP
       BEGIN
@@ -121,15 +125,16 @@ BEGIN
   END;
   RAISE NOTICE 'M6 PASS — dates, region, format, ratings and eligibility locked after payment';
 
-  -- ===== M7: cosmetic fields and the deadline stay editable =================
+  -- ===== M7: cosmetic fields, rounds and the deadline stay editable =========
   UPDATE tournaments
     SET name = 'FREEZE T (renamed)',
+        rounds = 7,
         venue_name = 'Hall B',
-        venue_address = 'New Address',
+        venue_city = 'Klang',
         registration_deadline = now() + interval '19 days',
         registration_closed_at = now() + interval '19 days'
     WHERE id = v_t;
-  RAISE NOTICE 'M7 PASS — cosmetic fields and the deadline stay editable';
+  RAISE NOTICE 'M7 PASS — cosmetic fields, rounds and the deadline stay editable';
 
   -- ===== M8: capacity can still grow ========================================
   UPDATE tournaments SET max_participants = 150 WHERE id = v_t;

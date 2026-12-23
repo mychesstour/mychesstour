@@ -56,7 +56,6 @@ type RawRestrictionItem = {
 
 function hasAnyRestriction(r: Restrictions): boolean {
   return (
-    r.min_rating != null ||
     r.max_rating != null ||
     r.min_age != null ||
     r.max_age != null ||
@@ -76,7 +75,6 @@ export function normalizeRestrictions(raw: unknown): Restrictions | null {
   for (const item of raw as RawRestrictionItem[]) {
     switch (item.type) {
       case "rating":
-        if (item.min != null) result.min_rating = item.min;
         if (item.max != null) result.max_rating = item.max;
         break;
       case "age":
@@ -189,26 +187,12 @@ export function checkRestrictions(
     }
   }
 
-  if (restrictions.min_rating != null || restrictions.max_rating != null) {
+  if (restrictions.max_rating != null) {
     const ratingResult = checkRatingEligibility(
       resolvePlayerRating(profile, rating),
-      restrictions.min_rating ?? null,
-      restrictions.max_rating ?? null,
+      null,
+      restrictions.max_rating,
     );
-
-    if (ratingResult === "below_min") {
-      return NextResponse.json(
-        {
-          error: {
-            code: "ELIGIBILITY_ERROR",
-            message: errorText("eligibilityMinRating", {
-              rating: restrictions.min_rating ?? 0,
-            }),
-          },
-        },
-        { status: 422 },
-      );
-    }
 
     if (ratingResult === "above_max") {
       return NextResponse.json(
@@ -439,7 +423,7 @@ export function checkFeeTierEligibility(
  * one is a fixable VALIDATION_ERROR rather than a hard ELIGIBILITY_ERROR.
  */
 export function checkRatedRequirements(
-  flags: { is_fide_rated: boolean; is_mcf_rated: boolean },
+  flags: { is_fide_rated: boolean; is_national_rated: boolean },
   profile: EligibilityProfile | null,
   subject: PlayerSubject | null = null,
 ): NextResponse | null {
@@ -455,7 +439,7 @@ export function checkRatedRequirements(
     );
   }
 
-  if (flags.is_mcf_rated && profile?.mcf_id == null) {
+  if (flags.is_national_rated && profile?.mcf_id == null) {
     return NextResponse.json(
       {
         error: {

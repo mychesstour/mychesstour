@@ -97,7 +97,7 @@ BEGIN
   -- ===== K3 ===============================================================
   INSERT INTO organizations (name, entity_type) VALUES ('KEYS ORG', 'individual') RETURNING id INTO v_org;
   INSERT INTO tournaments (
-    organization_id, name, venue_name, venue_state, venue_address,
+    organization_id, name, venue_name, venue_state, venue_city,
     start_date, end_date, registration_deadline, entry_fees, max_participants
   ) VALUES (
     v_org, 'KEYS T', 'Venue', 'Selangor', 'Address',

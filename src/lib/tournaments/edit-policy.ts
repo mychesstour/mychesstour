@@ -23,7 +23,7 @@ export type EditableField =
   | "name"
   | "description"
   | "venue_name"
-  | "venue_address"
+  | "venue_city"
   | "venue_state"
   | "venue_country"
   | "start_date"
@@ -32,7 +32,7 @@ export type EditableField =
   | "format"
   | "time_control"
   | "is_fide_rated"
-  | "is_mcf_rated"
+  | "is_national_rated"
   | "restrictions"
   | "entry_fees"
   | "prizes"
@@ -56,12 +56,12 @@ const LOCKS_AT: Record<EditableField, OrderedStage> = {
   format: "paid",
   time_control: "paid",
   is_fide_rated: "paid",
-  is_mcf_rated: "paid",
+  is_national_rated: "paid",
   restrictions: "paid",
 
   name: "ongoing",
   venue_name: "ongoing",
-  venue_address: "ongoing",
+  venue_city: "ongoing",
   registration_deadline: "ongoing",
   max_participants: "ongoing",
   schedule: "ongoing",
