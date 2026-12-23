@@ -166,9 +166,11 @@ REVOKE EXECUTE ON FUNCTION available_payout_cents(uuid, uuid, integer) FROM PUBL
 GRANT EXECUTE ON FUNCTION available_payout_cents(uuid, uuid, integer) TO service_role;
 
 -- Business documents past their retention, to delete (cron): every document
--- of an organization deleted at least 30 days ago, unless a payout to or for
--- it hasn't settled yet. The caller removes the storage objects, then the
--- rows.
+-- of an organization soft-deleted at least 1 year ago, or whose latest
+-- application was rejected at least 30 days ago, whichever came first, unless
+-- a payout to or for it hasn't settled yet. Sending a rejected application
+-- again makes the latest one pending, which stops the 30 days. The caller
+-- removes the storage objects, then the rows.
 CREATE FUNCTION organization_documents_due_for_purge(
   p_limit integer DEFAULT 20,
   p_now   timestamptz DEFAULT now()
@@ -186,7 +188,21 @@ AS $$
   WITH due AS (
     SELECT o.id
     FROM organizations o
-    WHERE o.deleted_at <= p_now - interval '30 days'
+    LEFT JOIN LATERAL (
+      SELECT a.status, a.reviewed_at
+      FROM organization_applications a
+      WHERE a.organization_id = o.id
+      ORDER BY a.submitted_at DESC, a.id DESC
+      LIMIT 1
+    ) latest ON true
+    -- LEAST ignores NULLs, so an organization with neither date is never due.
+    CROSS JOIN LATERAL (
+      SELECT LEAST(
+        o.deleted_at + interval '1 year',
+        CASE WHEN latest.status = 'rejected' THEN latest.reviewed_at + interval '30 days' END
+      ) AS due_at
+    ) retention
+    WHERE retention.due_at <= p_now
       AND EXISTS (SELECT 1 FROM organization_documents d WHERE d.organization_id = o.id)
       AND NOT EXISTS (
         SELECT 1
@@ -195,7 +211,7 @@ AS $$
         WHERE (t.organization_id = o.id OR p.recipient_org_id = o.id)
           AND p.processed_at IS NULL
       )
-    ORDER BY o.deleted_at, o.id
+    ORDER BY retention.due_at, o.id
     LIMIT GREATEST(p_limit, 0)
   )
   SELECT d.organization_id, d.id, d.storage_path::text

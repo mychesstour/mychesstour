@@ -1,14 +1,17 @@
 -- =============================================================================
 -- Retention of business verification documents (#1118):
 --   D1 organization_documents_due_for_purge lists the documents of an
---      organization deleted at least 30 days ago; not one deleted 29 days
---      ago, one still live, or one deleted with no documents
+--      organization deleted over 1 year ago; not one deleted a few days
+--      short of it, one still live, or one deleted with no documents
 --   D2 a payout not processed yet, on the organization's tournament or paid
 --      to it as recipient, holds its documents back; once processed they are
 --      due
---   D3 p_limit caps organizations, not documents, oldest deletion first
+--   D3 p_limit caps organizations, not documents, the longest overdue first
 --   D4 hard-deleting an organization takes its document rows with it
 --   D5 clients can't call the function
+--   D6 a rejected application's documents are due 30 days after the
+--      rejection; not sooner, not while pending or approved, and not once it
+--      is sent again; a rejection 30 days ago beats a recent deletion
 --
 -- HOW TO RUN: paste into the Supabase SQL editor (service role) AFTER applying
 -- the current migrations. It runs inside a transaction that ROLLBACKs at the
@@ -103,6 +106,23 @@ BEGIN
   RETURN v_org;
 END $$;
 
+-- An organization with a document and an application reviewed (or only
+-- submitted) p_days ago.
+CREATE FUNCTION pg_temp.applied(p_name text, p_status approval_status, p_days integer) RETURNS uuid
+LANGUAGE plpgsql AS $$
+DECLARE
+  v_org uuid := test.organization(p_name, p_status = 'approved');
+BEGIN
+  INSERT INTO organization_documents (organization_id, storage_path, original_filename)
+  VALUES (v_org, format('users/%s/org-kyb/1.pdf', gen_random_uuid()), 'ssm.pdf');
+  INSERT INTO organization_applications
+    (organization_id, registered_name, entity_type, status, submitted_at, reviewed_at, review_note)
+  VALUES (v_org, p_name, 'independent', p_status, now() - make_interval(days => p_days + 5),
+          CASE WHEN p_status <> 'pending' THEN now() - make_interval(days => p_days) END,
+          CASE WHEN p_status = 'rejected' THEN 'Unreadable scan' END);
+  RETURN v_org;
+END $$;
+
 CREATE FUNCTION pg_temp.due() RETURNS uuid[]
 LANGUAGE sql AS $$
   SELECT coalesce(array_agg(DISTINCT organization_id ORDER BY organization_id), '{}')
@@ -112,31 +132,37 @@ $$;
 DO $$
 DECLARE
   v_owner uuid := test.account('dr-owner@test.local', 'Dr', 'Owner');
-  v_old   uuid := pg_temp.org_with_docs('DR OLD', 2, 40);
-  v_due   uuid := pg_temp.org_with_docs('DR DUE', 1, 31);
-  v_young uuid := pg_temp.org_with_docs('DR YOUNG', 1, 29);
+  v_old   uuid := pg_temp.org_with_docs('DR OLD', 2, 500);
+  v_due   uuid := pg_temp.org_with_docs('DR DUE', 1, 370);
+  v_young uuid := pg_temp.org_with_docs('DR YOUNG', 1, 360);
   v_live  uuid := pg_temp.org_with_docs('DR LIVE', 1, NULL);
-  v_empty uuid := pg_temp.org_with_docs('DR EMPTY', 0, 60);
-  v_host  uuid := pg_temp.org_with_docs('DR HOST', 1, 35);
-  v_recv  uuid := pg_temp.org_with_docs('DR RECIPIENT', 1, 35);
+  v_empty uuid := pg_temp.org_with_docs('DR EMPTY', 0, 500);
+  v_host  uuid := pg_temp.org_with_docs('DR HOST', 1, 380);
+  v_recv  uuid := pg_temp.org_with_docs('DR RECIPIENT', 1, 380);
   v_t     uuid;
   v_pay   uuid;
+  v_rejected uuid;
+  v_recent   uuid;
+  v_pending  uuid;
+  v_approved uuid;
+  v_again    uuid;
+  v_both     uuid;
   v_n     integer;
 BEGIN
-  -- ===== D1: 30 days after deletion =========================================
+  -- ===== D1: 1 year after deletion ==========================================
   IF pg_temp.due() IS DISTINCT FROM (SELECT array_agg(o ORDER BY o) FROM unnest(ARRAY[v_old, v_due, v_host, v_recv]) o) THEN
     RAISE EXCEPTION 'D1 FAIL: due were %', pg_temp.due();
   END IF;
   IF (SELECT count(*) FROM organization_documents_due_for_purge(100, now()) WHERE organization_id = v_old) <> 2 THEN
     RAISE EXCEPTION 'D1 FAIL: every document of a due organization should be listed';
   END IF;
-  RAISE NOTICE 'D1 PASS — documents are due 30 days after the organization''s deletion';
+  RAISE NOTICE 'D1 PASS — documents are due 1 year after the organization''s deletion';
 
   -- ===== D2: an unsettled payout holds them back ============================
   UPDATE organizations SET deleted_at = NULL WHERE id = v_host;
   INSERT INTO organization_pricing_plans (organization_id, plan) VALUES (v_host, 'standard');
   v_t := pg_temp.tournament(v_host, 'DR OPEN', 0);
-  UPDATE organizations SET deleted_at = now() - interval '35 days' WHERE id = v_host;
+  UPDATE organizations SET deleted_at = now() - interval '380 days' WHERE id = v_host;
   INSERT INTO payouts (tournament_id, recipient_org_id, amount_cents)
   VALUES (v_t, v_recv, 5000) RETURNING id INTO v_pay;
   IF v_host = ANY (pg_temp.due()) OR v_recv = ANY (pg_temp.due()) THEN
@@ -175,7 +201,31 @@ BEGIN
   EXCEPTION WHEN insufficient_privilege THEN NULL;
   END;
   RESET ROLE;
+  PERFORM set_config('request.jwt.claims', '{}', true);
   RAISE NOTICE 'D5 PASS — clients can''t call the function';
+
+  -- ===== D6: a rejected application =========================================
+  v_rejected := pg_temp.applied('DR REJECTED', 'rejected', 31);
+  v_recent   := pg_temp.applied('DR REJECTED RECENTLY', 'rejected', 29);
+  v_pending  := pg_temp.applied('DR PENDING', 'pending', 90);
+  v_approved := pg_temp.applied('DR APPROVED', 'approved', 90);
+  v_again    := pg_temp.applied('DR SENT AGAIN', 'rejected', 60);
+  v_both     := pg_temp.applied('DR REJECTED AND DELETED', 'rejected', 31);
+  UPDATE organizations SET deleted_at = now() WHERE id = v_both;
+  INSERT INTO organization_applications (organization_id, registered_name, entity_type)
+  VALUES (v_again, 'DR SENT AGAIN', 'independent');
+  IF NOT (v_rejected = ANY (pg_temp.due()) AND v_both = ANY (pg_temp.due())) THEN
+    RAISE EXCEPTION 'D6 FAIL: documents of an application rejected 31 days ago should be due, due were %', pg_temp.due();
+  END IF;
+  IF pg_temp.due() && ARRAY[v_recent, v_pending, v_approved, v_again] THEN
+    RAISE EXCEPTION 'D6 FAIL: a recent rejection, or a pending, approved or resent application, is due: %', pg_temp.due();
+  END IF;
+  UPDATE organization_applications SET status = 'rejected', reviewed_at = now(), review_note = 'Still unreadable'
+  WHERE organization_id = v_again AND status = 'pending';
+  IF v_again = ANY (pg_temp.due()) THEN
+    RAISE EXCEPTION 'D6 FAIL: a second rejection should start its own 30 days';
+  END IF;
+  RAISE NOTICE 'D6 PASS — a rejected application''s documents are due after 30 days, unless it is sent again';
 
   RAISE NOTICE 'ALL SCENARIOS PASSED';
 END $$;
