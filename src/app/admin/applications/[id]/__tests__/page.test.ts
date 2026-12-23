@@ -312,7 +312,6 @@ describe("AdminApplicationDetailPage", () => {
       data: [
         {
           id: "dddddddd-0000-0000-0000-000000000001",
-          doc_type: "ros",
           storage_path: "users/u1/org-kyb/ros.pdf",
           original_filename: "ros.pdf",
         },

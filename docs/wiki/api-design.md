@@ -109,7 +109,7 @@ Only the token's SHA-256 is stored. Invitations expire 30 days after they were s
 
 | Method | Path | Who | What |
 | -- | -- | -- | -- |
-| GET, POST | `/organizations/applications` | Signed in | List your own applications, or apply. Apply creates the organization (pending), its KYB documents and agreement stamp in one transaction (`create_organization_application`). No bank account: an approved organization adds one with `PUT /organizations/[orgId]/bank-account` (#671). |
+| GET, POST | `/organizations/applications` | Signed in | List your own applications, or apply. Apply creates the organization, its first application (pending), its KYB documents and its agreement acceptance in one transaction (`create_organization_application`). Documents carry no type: the entity rule is a registration number where the entity has one and at least one document, and the reviewer reads the files. No bank account: an approved organization adds one with `PUT /organizations/[orgId]/bank-account` (#671). |
 | GET | `/organizations/search` | Signed in | Approved organizations by name (id + name), for picking a payout beneficiary. |
 | PATCH | `/organizations/:orgId` | `org.update` | Edit the organization profile. |
 | GET | `/organizations/:orgId/dashboard` | Member of an approved org | Dashboard stats, tournaments, agreement and bank-account notices. |
@@ -184,7 +184,7 @@ Admin **pages** with no route of their own read through the server (e.g. `/admin
 | POST | `/cron/fide-ratings` | `CRON_SECRET` | Store every player's FIDE record in `fide_players` and the month's ratings in `fide_ratings`. Monthly (`fide-ratings.yml`). |
 | POST | `/cron/guardianships` | `CRON_SECRET` | End the minor guardianships whose dependent has aged out and send the age-out notices (`guardianship_age_out_notices`). A player counts as 18 from 00:00 UTC on their 18th birthday (`current_date`). Daily at 03:00 UTC (`guardianship-age-outs.yml`). |
 | POST | `/cron/audit-logs` | `CRON_SECRET` | Prune audit rows past retention; a dry run unless `AUDIT_LOG_PRUNE=delete`. Daily at 02:30 UTC (`audit-log-retention.yml`). |
-| POST | `/cron/organization-documents` | `CRON_SECRET` | Remove business verification documents (files, then rows) a year after the organiser partnership ended. Daily at 03:30 UTC (`organization-document-retention.yml`, [organization-offboarding.md](./organization-offboarding.md)). |
+| POST | `/cron/organization-documents` | `CRON_SECRET` | Remove business verification documents (files, then rows) 30 days after the organization was deleted. Daily at 03:30 UTC (`organization-document-retention.yml`, [organization-offboarding.md](./organization-offboarding.md)). |
 
 ---
 

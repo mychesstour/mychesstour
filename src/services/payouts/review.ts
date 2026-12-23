@@ -36,7 +36,6 @@ interface PayoutReviewBankAccount {
 
 interface PayoutReviewDocument {
   id: string;
-  doc_type: string;
   original_filename: string | null;
   url: string | null;
 }
@@ -182,7 +181,7 @@ export async function loadPayoutReview(
       : Promise.resolve({ data: null, error: null }),
     supabaseAdmin
       .from("organization_documents")
-      .select("id, doc_type, storage_path, original_filename")
+      .select("id, storage_path, original_filename")
       .eq("organization_id", p.recipient_organization_id)
       .order("created_at", { ascending: true }),
   ]);
@@ -198,18 +197,12 @@ export async function loadPayoutReview(
   if (!cap) return { data: null, error: "early_payout_cap returned nothing" };
 
   const documents = await Promise.all(
-    ((documentsRes.data ?? []) as {
-      id: string;
-      doc_type: string;
-      storage_path: string;
-      original_filename: string | null;
-    }[]).map(async (doc) => {
+    (documentsRes.data ?? []).map(async (doc) => {
       const { data: signed } = await supabaseAdmin.storage
         .from("organization-documents")
         .createSignedUrl(doc.storage_path, DOCUMENT_URL_TTL_SECONDS);
       return {
         id: doc.id,
-        doc_type: doc.doc_type,
         original_filename: doc.original_filename,
         url: signed?.signedUrl ?? null,
       };

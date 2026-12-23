@@ -359,7 +359,6 @@ describe("ApplyForm", () => {
       const body = JSON.parse(mockFetch.mock.calls[0][1].body);
       expect(body.documents).toHaveLength(1);
       expect(body.documents[0]).toMatchObject({
-        doc_type: "ssm",
         storage_path: uploadedPath,
         original_filename: "ssm.pdf",
       });
@@ -387,7 +386,7 @@ describe("ApplyForm", () => {
       ).toBeDefined();
     });
 
-    it("refuses to submit without the document the entity type requires", async () => {
+    it("refuses to submit without a verification document", async () => {
       await submitWith(() => {
         fireEvent.change(screen.getByLabelText(/SSM Registration Number/), {
           target: { value: "202001234567" },
@@ -542,12 +541,10 @@ const AMEND: AmendApplication = {
   documents: [
     {
       id: "cccccccc-0000-0000-0000-000000000001",
-      docType: "ssm",
       originalFilename: "ssm-blurry.pdf",
     },
     {
       id: "cccccccc-0000-0000-0000-000000000002",
-      docType: "other",
       originalFilename: "flyer.pdf",
     },
   ],
@@ -645,11 +642,27 @@ describe("ApplyForm — amending a rejected application", () => {
     const body = sentBody();
     expect(body.keep_document_ids).toEqual([AMEND.documents[1].id]);
     expect(body.new_documents).toHaveLength(1);
-    expect(body.new_documents[0].doc_type).toBe("ssm");
     expect(body.new_documents[0].original_filename).toBe("ssm-clear.pdf");
   });
 
-  it("refuses to resubmit when the required document was removed and not replaced", async () => {
+  it("refuses to resubmit when every document was removed and none added", async () => {
+    render(<ApplyForm amend={AMEND} />);
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Remove ssm-blurry.pdf" }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Remove flyer.pdf" }));
+    acceptAgreement();
+    await submit();
+
+    expect(mockFetch).not.toHaveBeenCalled();
+    expect(
+      screen.getByText("Please upload your SSM registration document."),
+    ).toBeDefined();
+  });
+
+  it("resubmits with only a supporting document left: documents carry no type", async () => {
+    mockFetch.mockResolvedValueOnce(makeSuccessFetch());
     render(<ApplyForm amend={AMEND} />);
 
     fireEvent.click(
@@ -658,10 +671,7 @@ describe("ApplyForm — amending a rejected application", () => {
     acceptAgreement();
     await submit();
 
-    expect(mockFetch).not.toHaveBeenCalled();
-    expect(
-      screen.getByText("Please include your SSM registration document."),
-    ).toBeDefined();
+    expect(sentBody().keep_document_ids).toEqual([AMEND.documents[1].id]);
   });
 
   it("shows the server's error, such as a name now taken by an approved organization", async () => {

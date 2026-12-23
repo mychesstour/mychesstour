@@ -74,7 +74,6 @@ export interface ApplicationBankAccount {
 
 export interface ApplicationDocument {
   id: string;
-  doc_type: string;
   original_filename: string | null;
   /** Short-lived signed URL, minted server-side. Null if it couldn't be. */
   url: string | null;
@@ -172,7 +171,7 @@ export default async function AdminApplicationDetailPage({
         .maybeSingle(),
       supabaseAdmin
         .from("organization_documents")
-        .select("id, doc_type, storage_path, original_filename")
+        .select("id, storage_path, original_filename")
         .eq("organization_id", id)
         .order("created_at", { ascending: true }),
       // Every submission and decision, so an earlier rejection is still visible
@@ -227,7 +226,6 @@ export default async function AdminApplicationDetailPage({
         .createSignedUrl(doc.storage_path, DOCUMENT_URL_TTL_SECONDS);
       return {
         id: doc.id,
-        doc_type: doc.doc_type,
         original_filename: doc.original_filename,
         url: signed?.signedUrl ?? null,
       };

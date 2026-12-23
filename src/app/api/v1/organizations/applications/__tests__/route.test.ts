@@ -85,7 +85,7 @@ const VALID_BODY = {
   registration_number: "PPM-001-14-01012020",
   registered_name: "Persatuan Catur Kuala Lumpur",
   documents: [
-    { doc_type: "ros", storage_path: DOC_PATH, original_filename: "ros.pdf" },
+    { storage_path: DOC_PATH, original_filename: "ros.pdf" },
   ],
 };
 
@@ -474,64 +474,22 @@ describe("POST /api/v1/organizations/applications", () => {
       expect(json.error.message).toMatch(/ROS registration number/i);
     });
 
-    it("returns 400 when a company supplies no SSM document", async () => {
-      const res = await POST(
-        makePostRequest({
-          ...VALID_BODY,
-          entity_type: "company",
-          documents: [
-            {
-              doc_type: "other",
-              storage_path: DOC_PATH,
-              original_filename: "misc.pdf",
-            },
-          ],
-        }),
-      );
-      expect(res.status).toBe(400);
-      const json = await res.json();
-      expect(json.error.message).toMatch(/SSM document/i);
-    });
-
-    it("returns 400 when a company supplies only an ROS document", async () => {
+    it("accepts any document for a company: documents carry no type", async () => {
       const res = await POST(
         makePostRequest({
           ...VALID_BODY,
           entity_type: "company",
           registration_number: "202001234567",
-          documents: [
-            {
-              doc_type: "ros",
-              storage_path: DOC_PATH,
-              original_filename: "ros.pdf",
-            },
-          ],
+          documents: [{ storage_path: DOC_PATH, original_filename: "misc.pdf" }],
         }),
       );
-      expect(res.status).toBe(400);
-      const json = await res.json();
-      expect(json.error.message).toMatch(/SSM document/i);
-      expect(mockRpc).not.toHaveBeenCalled();
-    });
-
-    it("returns 400 when a society supplies only an SSM document", async () => {
-      const res = await POST(
-        makePostRequest({
-          ...VALID_BODY,
-          entity_type: "society",
-          documents: [
-            {
-              doc_type: "ssm",
-              storage_path: DOC_PATH,
-              original_filename: "ssm.pdf",
-            },
-          ],
+      expect(res.status).not.toBe(400);
+      expect(mockRpc).toHaveBeenCalledWith(
+        "create_organization_application",
+        expect.objectContaining({
+          p_documents: [{ storage_path: DOC_PATH, original_filename: "misc.pdf" }],
         }),
       );
-      expect(res.status).toBe(400);
-      const json = await res.json();
-      expect(json.error.message).toMatch(/ROS document/i);
-      expect(mockRpc).not.toHaveBeenCalled();
     });
 
     it("drops a registration number for an independent organizer", async () => {
@@ -542,7 +500,6 @@ describe("POST /api/v1/organizations/applications", () => {
           registration_number: "PPM-999",
           documents: [
             {
-              doc_type: "identity_document",
               storage_path: DOC_PATH,
               original_filename: "mykad.pdf",
             },
@@ -563,7 +520,6 @@ describe("POST /api/v1/organizations/applications", () => {
           registration_number: "",
           documents: [
             {
-              doc_type: "authorization_letter",
               storage_path: DOC_PATH,
               original_filename: "letter.pdf",
             },
@@ -664,7 +620,6 @@ describe("POST /api/v1/organizations/applications", () => {
           ...VALID_BODY,
           documents: [
             {
-              doc_type: "ros",
               storage_path:
                 "users/cccccccc-0000-0000-0000-000000000009/org-kyb/1.pdf",
               original_filename: "theirs.pdf",
@@ -682,7 +637,6 @@ describe("POST /api/v1/organizations/applications", () => {
           ...VALID_BODY,
           documents: [
             {
-              doc_type: "ros",
               storage_path: `users/${appIdFor(USER_ID)}/org-kyb/../../secret.pdf`,
               original_filename: "x.pdf",
             },
@@ -816,7 +770,7 @@ describe("POST /api/v1/organizations/applications", () => {
         error: {
           code: "P0001",
           message:
-            "ENTITY_DOCS_REQUIRED: a company must supply an SSM document",
+            "ENTITY_DOCS_REQUIRED: a company must supply its registration number",
         },
       });
       const res = await POST(makePostRequest());

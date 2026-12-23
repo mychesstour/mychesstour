@@ -13,14 +13,6 @@ import { ORG_ENTITY_LABELS } from "@/lib/reference/org-entity";
 
 const ENTITY_LABELS: Record<string, string> = ORG_ENTITY_LABELS;
 
-const DOC_LABELS: Record<string, string> = {
-  ssm: "SSM registration",
-  ros: "ROS registration",
-  authorization_letter: "Authorization letter",
-  identity_document: "Identity document",
-  other: "Other supporting document",
-};
-
 const BANK_STATUS_LABELS: Record<string, string> = {
   pending: "Awaiting verification",
   verified: "Verified",
@@ -505,9 +497,6 @@ export default function PayoutReviewClient({ review }: { review: PayoutReview })
           <div className="flex flex-col gap-1">
             {review.documents.map((doc) => (
               <span key={doc.id} className="font-lato text-sm">
-                <span className="text-text-muted">
-                  {DOC_LABELS[doc.doc_type] ?? doc.doc_type}:
-                </span>{" "}
                 {doc.url ? (
                   <a
                     href={doc.url}
