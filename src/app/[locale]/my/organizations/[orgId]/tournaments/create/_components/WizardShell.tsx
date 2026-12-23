@@ -105,13 +105,13 @@ export default function WizardShell({
       basicInfoData.venueCountry,
       basicInfoData.venueState,
     );
-    const entryFees = toEntryFees(
-      feesData,
+    const entryFees = toEntryFees(feesData, {
       timeZone,
-      formatData.registrationDeadline
+      registrationDeadline: formatData.registrationDeadline
         ? toInstantInTimeZone(formatData.registrationDeadline, timeZone)
         : null,
-    );
+      startDate: formatData.startDate,
+    });
 
     const prizes = toPrizeCategories(prizesData);
 

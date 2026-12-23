@@ -915,7 +915,7 @@ describe("PATCH /api/v1/organizations/[orgId]/tournaments/[id]", () => {
           name: "Renamed Tournament",
           entry_fees: toEntryFees(
             fromEntryFees(stored, "Asia/Kuala_Lumpur"),
-            "Asia/Kuala_Lumpur",
+            { timeZone: "Asia/Kuala_Lumpur" },
           ),
           max_participants: PUBLISHED.max_participants,
         }),

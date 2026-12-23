@@ -536,7 +536,8 @@
       "ratingMax": "Rating anda melebihi had maksimum untuk yuran ini ({max}).",
       "tooYoung": "Anda mesti berumur sekurang-kurangnya {min} tahun pada {date}.",
       "tooOld": "Anda mesti berumur bawah {max} tahun pada {date}.",
-      "oku": "Yuran ini untuk pemain OKU yang disahkan sahaja — dapatkan pengesahan di Tetapan."
+      "oku": "Yuran ini untuk pemain OKU yang disahkan sahaja — dapatkan pengesahan di Tetapan.",
+      "nationality": "Yuran ini untuk pemain {country} sahaja."
     },
     "profile": {
       "heading": "Beberapa butiran diperlukan untuk kejohanan ini",
@@ -1540,10 +1541,10 @@
       "scheduleMax": "Jadual boleh mempunyai paling banyak {max} item."
     },
     "tierTypes": {
-      "early_bird": "Awal",
       "titled_players": "Pemain Bergelar",
       "rating_based": "Berdasarkan Rating",
       "age_based": "Berdasarkan Umur",
+      "nationality": "Kewarganegaraan",
       "oku": "OKU"
     },
     "commission": {
@@ -1555,37 +1556,33 @@
     },
     "fees": {
       "heading": "Yuran Penyertaan",
-      "intro": "Tetapkan yuran standard, kemudian tambah peringkat pilihan untuk diskaun awal, pemain bergelar, berdasarkan rating, berdasarkan umur atau OKU.",
+      "intro": "Tetapkan yuran standard, dengan diskaun awal dan yuran lewat jika mahu. Kemudian tambah yuran lain, setiap satu untuk satu jenis pemain.",
       "commissionBanner": "MY Chess Tour menolak komisen platformnya daripada setiap yuran penyertaan. Pemain membayar yuran yang anda tetapkan, dan anda menerima bakinya. Untuk mengekalkan margin anda, naikkan yuran anda untuk menampungnya.",
       "commissionBannerRate": "MY Chess Tour menolak komisen platformnya sebanyak <strong>{rate}</strong> daripada setiap yuran penyertaan. Pemain membayar yuran yang anda tetapkan, dan anda menerima bakinya. Untuk mengekalkan margin anda, naikkan yuran anda untuk menampungnya.",
       "playerPays": "Pemain membayar",
       "free": "Percuma",
       "commission": "Komisen ({rate})",
       "youReceive": "Anda terima",
-      "removeTier": "Buang peringkat {label}",
+      "removeTier": "Buang yuran {label}",
       "standardFee": "Yuran Standard",
       "standard": "Standard",
-      "standardHint": "Yuran penyertaan asas yang dikenakan kepada semua pemain secara lalai. Peringkat ini tidak boleh dibuang.",
-      "additional": "Peringkat Yuran Tambahan",
-      "additionalHint": "Pilihan. Pemain yang layak akan melihat pilihan ini semasa pendaftaran.",
-      "validUntil": "Sah sehingga",
-      "earlyBirdHint": "Pemain yang mendaftar pada atau sebelum tarikh ini akan membayar yuran ini dan bukannya yuran standard.",
+      "standardHint": "Harga biasa untuk setiap pemain yang tiada yuran lain. Yuran ini tidak boleh dibuang.",
+      "additional": "Yuran Lain",
+      "additionalHint": "Pilihan. Setiap satu ada satu syarat: gelaran, julat rating, julat umur, kewarganegaraan atau OKU. Pemain memilih antara yuran yang mereka layak.",
       "appliesToTitles": "Terpakai kepada gelaran:",
       "ratingFrom": "Rating dari",
       "to": "hingga",
-      "ratingHint": "Pemain dengan rating dalam julat ini akan melihat pilihan yuran ini.",
+      "ratingHint": "Pemain dengan rating dalam julat ini akan melihat pilihan yuran ini. Mulakan dari 1 atau lebih untuk mengecualikan pemain tanpa rating.",
       "ageFrom": "Umur dari",
       "yearsOld": "tahun",
       "ageHint": "Pemain dalam julat umur ini akan melihat pilihan yuran ini.",
-      "addTier": "+ Tambah Peringkat Yuran",
-      "tip": "💡 Pemain akan melihat peringkat yuran yang mereka layak semasa pendaftaran. Pecahan dikemas kini secara automatik apabila anda menukar jumlah.",
+      "addTier": "+ Tambah Yuran",
+      "tip": "💡 Pemain melihat yuran yang mereka layak semasa mendaftar, pada harga hari itu.",
       "errors": {
         "standardRequired": "Yuran standard diperlukan.",
         "negative": "Yuran tidak boleh negatif.",
         "minimumFee": "Yuran berbayar sekurang-kurangnya RM5.",
-        "earlyBirdBelowStandard": "Mesti kurang daripada yuran standard, dan sekurang-kurangnya RM5.",
         "amountRequired": "Jumlah yuran diperlukan.",
-        "validUntilRequired": "Tarikh sah sehingga diperlukan.",
         "earlyBirdAfterDeadline": "Mesti pada atau sebelum tarikh tutup pendaftaran.",
         "titlesRequired": "Pilih sekurang-kurangnya satu gelaran.",
         "ratingFromRequired": "Rating dari diperlukan.",
@@ -1594,15 +1591,45 @@
         "ratingOrder": "Mestilah ≥ rating dari.",
         "ageFromRequired": "Umur dari diperlukan.",
         "ageToRequired": "Umur hingga diperlukan.",
-        "ageOrder": "Mestilah ≥ umur dari."
+        "ageOrder": "Mestilah ≥ umur dari.",
+        "discountRequired": "Masukkan diskaun.",
+        "earlyBirdTooLow": "Harga awal mestilah sekurang-kurangnya RM5.",
+        "sharedDiscountTooHigh": "Diskaun awal menjadikan yuran ini kurang daripada RM5. Naikkan yuran, atau tetapkan diskaun bagi setiap yuran.",
+        "lastDayRequired": "Hari terakhir diperlukan.",
+        "earlyBirdAfterLate": "Mesti tamat sebelum yuran lewat bermula.",
+        "lateFeeRequired": "Masukkan yuran lewat.",
+        "startDateFirst": "Tetapkan tarikh mula di langkah Format dahulu.",
+        "lateAfterDeadline": "Pendaftaran ditutup sebelum yuran lewat bermula. Lewatkan tarikh tutup, atau matikan yuran lewat.",
+        "nationalityRequired": "Pilih negara."
       },
-      "okuHint": "Pemain dengan kad OKU yang disahkan akan melihat pilihan yuran ini."
+      "okuHint": "Pemain dengan kad OKU yang disahkan akan melihat pilihan yuran ini.",
+      "earlyBirdToggle": "Diskaun awal",
+      "discount": "Diskaun",
+      "lastDay": "Hari terakhir",
+      "lateToggle": "Yuran lewat",
+      "lateFee": "Yuran lewat",
+      "lateStart": "Bermula",
+      "lateStartOn": "{date}, {hours} jam sebelum tarikh mula",
+      "lateStartHours": "{hours} jam sebelum tarikh mula",
+      "sameOffsets": "Guna diskaun awal dan yuran lewat yang sama untuk setiap yuran",
+      "sameOffsetsHint": "Matikan untuk menetapkannya bagi setiap yuran. Tarikhnya kekal sama.",
+      "freeNoOffsets": "Yuran percuma kekal percuma, tanpa diskaun awal atau yuran lewat.",
+      "normalFee": "Yuran {label}",
+      "tierDiscount": "Diskaun awal {label}",
+      "tierLateFee": "Yuran lewat {label}",
+      "period": {
+        "early": "Awal",
+        "normal": "Biasa",
+        "late": "Lewat"
+      },
+      "selectCountry": "Pilih negara",
+      "titledHint": "Pemain dengan salah satu gelaran ini akan melihat pilihan yuran ini.",
+      "nationalityHint": "Pemain dengan kewarganegaraan ini akan melihat pilihan yuran ini."
     },
     "review": {
       "heading": "Semak & Terbitkan",
       "intro": "Semak butiran kejohanan anda sebelum menerbitkan atau menyimpan sebagai draf.",
       "edit": "Sunting",
-      "until": "sehingga {date}",
       "ageYears": "{from}–{to} tahun",
       "rows": {
         "name": "Nama",
@@ -1641,7 +1668,9 @@
       "nominatedPending": "{name} (mesti menerima sebelum apa-apa berubah)",
       "yourOrg": "Organisasi anda",
       "schedule": "Jadual",
-      "scheduleItems": "{count, plural, =0 {Tiada jadual} other {# item}}"
+      "scheduleItems": "{count, plural, =0 {Tiada jadual} other {# item}}",
+      "earlyBirdPrice": "Awal {amount}",
+      "latePrice": "Lewat {amount}"
     },
     "payout": {
       "heading": "Penerima Pembayaran",
@@ -2109,7 +2138,9 @@
     "scheduleOutsideDates": "\"{title}\" berada di luar tarikh kejohanan.",
     "scheduleTooMany": "Jadual boleh mempunyai paling banyak {max} item.",
     "scheduleInvalid": "Jadual tidak dapat disimpan. Pastikan setiap item mempunyai tajuk dan berada dalam tarikh kejohanan.",
-    "tierOku": "Yuran ini untuk pemain OKU yang disahkan sahaja"
+    "tierOku": "Yuran ini untuk pemain OKU yang disahkan sahaja",
+    "tierNationality": "Yuran ini untuk pemain {country} sahaja",
+    "tierNationalityMissing": "Profil {subject, select, self {anda} other {{name}}} tiada kewarganegaraan yang diperlukan untuk yuran ini"
   },
   "Emails": {
     "greetingFallback": "tuan/puan",

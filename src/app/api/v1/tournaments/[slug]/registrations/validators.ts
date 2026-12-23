@@ -290,6 +290,33 @@ export function checkFeeTierEligibility(
     );
   }
 
+  if (fee.nationality !== null) {
+    if (profile?.nationality == null) {
+      return NextResponse.json(
+        {
+          error: {
+            code: "VALIDATION_ERROR",
+            message: errorText("tierNationalityMissing", about(subject)),
+          },
+        },
+        { status: 422 },
+      );
+    }
+    if (!nationalityMatches(fee.nationality, profile.nationality)) {
+      return NextResponse.json(
+        {
+          error: {
+            code: "INVALID_FEE_TIER",
+            message: errorText("tierNationality", {
+              country: countryName(fee.nationality),
+            }),
+          },
+        },
+        { status: 400 },
+      );
+    }
+  }
+
   if (fee.tier === "oku" && profile?.oku_verified !== true) {
     return NextResponse.json(
       {

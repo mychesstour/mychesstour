@@ -87,6 +87,16 @@ export function checkHardEligibility(
       values: { titles: restrictions.titles.join(", ") },
     };
 
+  if (
+    fee.nationality !== null &&
+    profile?.nationality != null &&
+    !nationalityMatches(fee.nationality, profile.nationality)
+  )
+    return {
+      key: "nationality",
+      values: { country: countryName(fee.nationality) },
+    };
+
   if (fee.tier === "oku" && profile?.oku_verified !== true)
     return { key: "oku" };
 
@@ -159,7 +169,10 @@ export function getMissingProfileFields(
 
   if (restrictions?.gender != null && !profile?.gender) missing.add("gender");
 
-  if (restrictions?.nationality != null && !profile?.nationality)
+  if (
+    (fee.nationality !== null || restrictions?.nationality != null) &&
+    !profile?.nationality
+  )
     missing.add("nationality");
 
   if (tournament.is_fide_rated && profile?.fide_id == null)
