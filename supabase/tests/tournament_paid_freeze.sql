@@ -16,7 +16,7 @@
 --   M5  non-money fields stay editable after payment
 --   M6  dates, region, format, time control, ratings, restriction columns
 --       and the age cutoff date lock too
---   M7  name, venue name/city and the registration deadline stay editable
+--   M7  name, venue name/city, rounds and the registration deadline stay editable
 --   M8  capacity can still be raised after payment (but M3: not lowered)
 --
 -- commission_rate is not here: it is fixed from publish, not from the first
@@ -101,7 +101,6 @@ BEGIN
         ('venue_state',   'UPDATE tournaments SET venue_state = ''Johor'' WHERE id = $1'),
         ('timezone',      'UPDATE tournaments SET timezone = ''Asia/Jakarta'' WHERE id = $1'),
         ('format',        'UPDATE tournaments SET format = ''knockout'' WHERE id = $1'),
-        ('format',        'UPDATE tournaments SET rounds = 7 WHERE id = $1'),
         ('time_control',  'UPDATE tournaments SET base_minutes = 120, increment_seconds = 0 WHERE id = $1'),
         ('time_control',  'UPDATE tournaments SET time_control_category = ''rapid'', base_minutes = 15, increment_seconds = 10 WHERE id = $1'),
         ('is_fide_rated', 'UPDATE tournaments SET is_fide_rated = NOT is_fide_rated WHERE id = $1'),
@@ -126,15 +125,16 @@ BEGIN
   END;
   RAISE NOTICE 'M6 PASS — dates, region, format, ratings and eligibility locked after payment';
 
-  -- ===== M7: cosmetic fields and the deadline stay editable =================
+  -- ===== M7: cosmetic fields, rounds and the deadline stay editable =========
   UPDATE tournaments
     SET name = 'FREEZE T (renamed)',
+        rounds = 7,
         venue_name = 'Hall B',
         venue_city = 'Klang',
         registration_deadline = now() + interval '19 days',
         registration_closed_at = now() + interval '19 days'
     WHERE id = v_t;
-  RAISE NOTICE 'M7 PASS — cosmetic fields and the deadline stay editable';
+  RAISE NOTICE 'M7 PASS — cosmetic fields, rounds and the deadline stay editable';
 
   -- ===== M8: capacity can still grow ========================================
   UPDATE tournaments SET max_participants = 150 WHERE id = v_t;

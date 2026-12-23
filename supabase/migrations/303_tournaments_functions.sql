@@ -48,12 +48,13 @@ REVOKE EXECUTE ON FUNCTION meets_age_rule(date, age_cutoff, date, smallint, smal
 --   when and where   start_date, end_date (except in an approved reschedule,
 --                    which sets app.reschedule_tournament_id), venue_country,
 --                    venue_state, timezone;
---   what kind        format and rounds; the time control and its category;
+--   what kind        format; the time control and its category;
 --                    is_fide_rated, is_national_rated;
 --   who may enter    max_rating, min_age, max_age, nationality, gender, and
 --                    age_cutoff;
 --   capacity         max_participants may only increase: a raise opens more
 --                    places.
+-- rounds stays open: organizers set it to the turnout.
 -- Entry fees are frozen by replace_tournament_entry_fees (#1104), the payout
 -- beneficiary by tournament_details' own rules, prizes by tournament_prizes'.
 -- Named so it fires before guard_seats_taken (same-event triggers run in name
@@ -89,7 +90,7 @@ BEGIN
     v_changed := array_append(v_changed, 'timezone');
   END IF;
 
-  IF (NEW.format, NEW.rounds) IS DISTINCT FROM (OLD.format, OLD.rounds) THEN
+  IF NEW.format IS DISTINCT FROM OLD.format THEN
     v_changed := array_append(v_changed, 'format');
   END IF;
   IF (NEW.time_control_category, NEW.base_minutes, NEW.increment_seconds, NEW.delay_seconds)
