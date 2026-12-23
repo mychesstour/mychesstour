@@ -5,6 +5,44 @@
 -- reads payments and checkout_attempts, all resolved when they run.
 -- =============================================================================
 
+-- Whether a birth date meets an age rule, a tournament's or an age_based
+-- fee's (301): p_min_age inclusive, p_max_age exclusive, NULL for no bound,
+-- at the age p_cutoff gives for the start date. On january_1 the top is
+-- judged the day before, so turning p_max_age on 1 January still counts as
+-- under it. False without a birth date or a cutoff.
+CREATE FUNCTION meets_age_rule(
+  p_date_of_birth date,
+  p_cutoff        age_cutoff,
+  p_start_date    date,
+  p_min_age       smallint,
+  p_max_age       smallint
+)
+RETURNS boolean
+LANGUAGE sql
+IMMUTABLE
+SET search_path = public
+AS $$
+  SELECT COALESCE(
+    (p_min_age IS NULL
+      OR date_part('year', age(c.cutoff::timestamp, p_date_of_birth::timestamp)) >= p_min_age)
+    AND (p_max_age IS NULL
+      OR date_part('year', age(
+           (c.cutoff - CASE WHEN p_cutoff = 'january_1' THEN 1 ELSE 0 END)::timestamp,
+           p_date_of_birth::timestamp)) < p_max_age)
+    AND p_date_of_birth IS NOT NULL
+    AND c.cutoff IS NOT NULL,
+    false)
+  FROM (
+    SELECT CASE p_cutoff
+             WHEN 'january_1'   THEN make_date(date_part('year', p_start_date)::integer, 1, 1)
+             WHEN 'december_31' THEN make_date(date_part('year', p_start_date)::integer, 12, 31)
+             WHEN 'birthday'    THEN p_start_date
+           END AS cutoff
+  ) c;
+$$;
+
+REVOKE EXECUTE ON FUNCTION meets_age_rule(date, age_cutoff, date, smallint, smallint) FROM PUBLIC, anon, authenticated;
+
 -- Freezes the fields that define what players paid for once anyone has paid
 -- (a line of a 'paid' checkout attempt for this tournament):
 --   when and where   start_date, end_date (except in an approved reschedule,
@@ -13,8 +51,7 @@
 --   what kind        format and rounds; the time control and its category;
 --                    is_fide_rated, is_national_rated;
 --   who may enter    max_rating, min_age, max_age, nationality, gender, and
---                    age_cutoff_date (a reschedule may move it with the
---                    dates);
+--                    age_cutoff;
 --   capacity         max_participants may only increase: a raise opens more
 --                    places.
 -- Entry fees are frozen by replace_tournament_entry_fees (#1104), the payout
@@ -71,8 +108,8 @@ BEGIN
      IS DISTINCT FROM (OLD.max_rating, OLD.min_age, OLD.max_age, OLD.nationality, OLD.gender) THEN
     v_changed := array_append(v_changed, 'restrictions');
   END IF;
-  IF NEW.age_cutoff_date IS DISTINCT FROM OLD.age_cutoff_date AND NOT v_rescheduling THEN
-    v_changed := array_append(v_changed, 'age_cutoff_date');
+  IF NEW.age_cutoff IS DISTINCT FROM OLD.age_cutoff THEN
+    v_changed := array_append(v_changed, 'age_cutoff');
   END IF;
 
   IF array_length(v_changed, 1) IS NULL THEN

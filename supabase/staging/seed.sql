@@ -788,7 +788,7 @@ BEGIN
       time_control_category, rounds, format,
       base_minutes, increment_seconds, delay_seconds,
       is_fide_rated, is_national_rated,
-      max_rating, min_age, max_age, age_cutoff_date, nationality, gender,
+      max_rating, min_age, max_age, age_cutoff, nationality, gender,
       max_participants, status,
       published_at, registration_closed_at
     ) VALUES (
@@ -822,7 +822,7 @@ BEGIN
       true,
       -- Restrictions (pl_restr): 0 open, 1 nationals only, 2 under 18,
       -- 3 women only, 4 under 1800, 5 nationals and under 21. Ages are counted
-      -- on 1 January of the start year, as the wizard sets age_cutoff_date.
+      -- on 1 January of the start year, the wizard's default age_cutoff.
       CASE WHEN pl_restr[idx] = 4 THEN 1799 END,
       NULL,
       CASE pl_restr[idx] WHEN 2 THEN 18 WHEN 5 THEN 21 END,
@@ -979,13 +979,13 @@ BEGIN
       -- Eligibility, mirroring checkRestrictions / resolvePlayerRating
       -- (src/app/api/v1/tournaments/[slug]/registrations/validators.ts,
       -- src/app/tournaments/utils.ts) for the restriction kinds seeded above.
-      -- Ages are counted on age_cutoff_date, max_age exclusive (under 18 =
+      -- Ages are judged by age_cutoff, max_age exclusive (under 18 =
       -- not yet 18 on the cutoff). An unrated player passes a max rating.
       v_eligible := (v_t.gender IS NULL OR v_pp.gender = v_t.gender)
         AND (v_t.nationality IS NULL OR v_pp.nationality = v_t.nationality)
         AND (v_t.max_age IS NULL
-             OR (SELECT d.date_of_birth FROM player_details d WHERE d.player_id = v_pp.id)
-                > (v_t.age_cutoff_date - make_interval(years => v_t.max_age))::date);
+             OR meets_age_rule((SELECT d.date_of_birth FROM player_details d WHERE d.player_id = v_pp.id),
+                               v_t.age_cutoff, v_t.start_date, NULL, v_t.max_age));
       IF v_eligible AND v_t.max_rating IS NOT NULL THEN
         -- FIDE-rated: the FIDE list for the time control. Otherwise national-rated
         -- (all seeded tournaments are): the national rating.

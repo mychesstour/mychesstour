@@ -807,15 +807,15 @@ Constraints on `commission_rates`:
 
 A tournament run by an organization. Drafts may leave fields empty; publishing requires them. Holds only what anyone may read once the tournament is published; the commission terms, who published it, and the payout beneficiary are in [tournament_details](#tournament_details). Entry fees are in [tournament_entry_fees](#tournament_entry_fees).
 
-**Age rules.** Every age rule, the `min_age` and `max_age` restrictions here and the `age_based` fees, counts a player's whole-year age on `age_cutoff_date`. Organizers choose one of three. For a U12 event (`max_age` 12) starting 15 July 2026:
+**Age rules.** The `min_age` and `max_age` restrictions here and the `age_based` fees judge a player's age by `age_cutoff`, which the organizer picks. The date itself isn't stored; it comes from `start_date`. For a U12 event (`max_age` 12) starting 15 July 2026:
 
-| choice | `age_cutoff_date` | born on or after | meaning |
+| `age_cutoff` | age is judged on | born on or after | meaning |
 | --- | --- | --- | --- |
-| 1 January (the FIDE and MCF standard, the wizard's default) | 2026-01-01 | 1 Jan 2014 | may turn 12 during the year |
-| Player's birthday | `start_date`, 2026-07-15 | 16 Jul 2014 | under 12 on the tournament's first day |
-| 31 December | 2026-12-31 | 1 Jan 2015 | under 12 all year |
+| `january_1` (the FIDE and MCF standard, the wizard's default) | 1 Jan 2026 | 1 Jan 2014 | may turn 12 during the year |
+| `birthday` | 15 Jul 2026, the start date | 16 Jul 2014 | under 12 on the tournament's first day |
+| `december_31` | 31 Dec 2026 | 1 Jan 2015 | under 12 all year |
 
-`min_age` is inclusive: with 50 (50+), a player who is 50 on the cutoff may enter. `max_age` is exclusive, as categories are named, with one exception: on a 1 January cutoff, a player who reaches the age that very day still counts as under it, since FIDE asks who reached it *before* 1 January. The choice isn't stored on its own; the date says which it was. An approved reschedule moves `age_cutoff_date` with the dates only when it was the old `start_date`; the other two stay.
+`min_age` is inclusive: with 50 (50+), a player who is 50 on that date may enter. `max_age` is exclusive, as categories are named, with one exception: on `january_1`, a player who reaches the age that very day still counts as under it, since FIDE asks who reached it *before* 1 January. `meets_age_rule` is the rule. Because the date follows `start_date`, a tournament rescheduled into another year is judged by its new year; players already registered keep their place.
 
 | column                        | data_type                | required / optional                     | usage / purpose                                                                               | visibility |
 | ----------------------------- | ------------------------ | --------------------------------------- | --------------------------------------------------------------------------------------------- | --- |
@@ -841,9 +841,9 @@ A tournament run by an organization. Drafts may leave fields empty; publishing r
 | `is_fide_rated`               | `boolean`                | required, default `false`               | Whether the tournament is FIDE rated.                                                         | public |
 | `is_national_rated`           | `boolean`                | required, default `false`               | Whether it is rated by the national federation of `venue_country` (MCF in Malaysia).          | public |
 | `max_rating`                  | `smallint`               | optional                                | Rating cap: a player rated above it can't register. The rating is the one the tournament is rated on (FIDE list for `time_control_category` if `is_fide_rated`, else national if `is_national_rated`, else FIDE then national); an unrated player may register. NULL = no cap. | public |
-| `min_age`                     | `smallint`               | optional                                | Senior events (50+, 65+): a player must be at least this age on `age_cutoff_date`. NULL = no floor. | public |
-| `max_age`                     | `smallint`               | optional                                | Junior events (U12, U18, …): a player must be under this age on `age_cutoff_date`, so a U12 event sets 12. NULL = no cap. | public |
-| `age_cutoff_date`             | `date`                   | optional                                | The date every age rule counts age on (see Age rules above): 1 January or 31 December of the start year, or `start_date`. Required once the tournament or one of its fees has an age rule. | public |
+| `min_age`                     | `smallint`               | optional                                | Senior events (50+, 65+): a player must be at least this age by `age_cutoff`. NULL = no floor. | public |
+| `max_age`                     | `smallint`               | optional                                | Junior events (U12, U18, …): a player must be under this age by `age_cutoff`, so a U12 event sets 12. NULL = no cap. | public |
+| `age_cutoff` | `age_cutoff` | optional | Which date the age rules judge age on: `january_1`, `birthday` or `december_31` (see Age rules above). Required once the tournament or one of its fees has an age rule. | public |
 | `nationality`                 | `char(2)`                | optional                                | ISO 3166-1 alpha-2 country a player's nationality must match. NULL = open to all.             | public |
 | `gender`                      | `gender`                 | optional                                | Gender a player must be (e.g. `female` for a women's event). NULL = open to all.              | public |
 | `max_participants`            | `smallint`               | optional                                | Capacity.                                                                                     | public |
@@ -880,7 +880,7 @@ Constraints on `tournaments`:
 - `chk_tournaments_max_age`: `max_age > 0`
 - `chk_tournaments_min_age`: `min_age > 0`
 - `chk_tournaments_age_range`: `min_age < max_age`
-- `chk_tournaments_age_cutoff_set`: `((min_age IS NULL) AND (max_age IS NULL)) OR (age_cutoff_date IS NOT NULL)`; an `age_based` fee needs it too (`trg_tournament_entry_fees_age_cutoff`)
+- `chk_tournaments_age_cutoff_set`: `((min_age IS NULL) AND (max_age IS NULL)) OR (age_cutoff IS NOT NULL)`; an `age_based` fee needs it too (`trg_tournament_entry_fees_age_cutoff`)
 - `chk_tournaments_nationality_iso`: `nationality ~ '^[A-Z]{2}$'`
 - `chk_tournaments_venue_country_iso`: `venue_country ~ '^[A-Z]{2}$'`
 - `trg_tournaments_has_details`: constraint trigger, checked at commit: every tournament has a `tournament_details` row
@@ -918,7 +918,7 @@ A tournament's entry fees, one row per fee: the `standard` fee anyone eligible p
 - **Written only by `replace_tournament_entry_fees`**, which saves the whole set at once (like `replace_tournament_schedule`). It numbers the fees 1, 2, 3, … in the order given, so a fee's `id` is its number within the tournament, and it refuses once any registration references one of the tournament's fees; from then on they don't change, except that an approved reschedule moves every `early_bird_until` and `late_from` by the shift (`review_tournament_reschedule`, was `shift_entry_fee_validity`).
 - **Checkout prices from this table.** `start_checkout` takes each participant's fee id (with the tournament, the fee's key), reads `amount_cents` here and checks the fee's conditions itself, instead of trusting the amount and tier the route sends (today it only checks the tier is an enum value).
 - **Each tier has its own early bird and late fee**, both optional. The price of a tier is its `amount_cents`, minus its `early_bird_discount_cents` before its `early_bird_until`, or plus its `late_fee_cents` from its `late_from` until registration closes; in between it is `amount_cents`. A free tier has neither, so it stays free in every period. The price is fixed when the checkout starts. So a payment's period follows from its `gross_amount_cents` against the tier's `amount_cents` (lower = early bird, higher = late), with no column for it.
-- **Rating and age are judged as for the restrictions:** the rating the tournament is rated on, age on `tournaments.age_cutoff_date`, `min_age` inclusive and `max_age` exclusive (see Age rules under [tournaments](#tournaments)). An unrated player (no rating on that list) qualifies for `unrated` and for a `rating_based` tier with only `max_rating`, not for one with `min_rating`. `unrated` has no condition columns.
+- **Rating and age are judged as for the restrictions:** the rating the tournament is rated on, age by `tournaments.age_cutoff`, `min_age` inclusive and `max_age` exclusive (see Age rules under [tournaments](#tournaments)). An unrated player (no rating on that list) qualifies for `unrated` and for a `rating_based` tier with only `max_rating`, not for one with `min_rating`. `unrated` has no condition columns.
 - **Conditions are checked on drafts too**, like the RM5 minimum: a tier can't be saved without the condition that defines it.
 
 | column          | data_type               | required / optional       | usage / purpose                                                                                 | visibility |
@@ -930,8 +930,8 @@ A tournament's entry fees, one row per fee: the `standard` fee anyone eligible p
 | `titles`        | `chess_title[]`         | optional                  | `titled_players` only: the titles that qualify.                                                 | public |
 | `min_rating`    | `smallint`              | optional                  | `rating_based` only: lowest rating that qualifies.                                              | public |
 | `max_rating`    | `smallint`              | optional                  | `rating_based` only: highest rating that qualifies.                                             | public |
-| `min_age`       | `smallint`              | optional                  | `age_based` only: the player is at least this age on `tournaments.age_cutoff_date`.             | public |
-| `max_age`       | `smallint`              | optional                  | `age_based` only: the player is under this age on `tournaments.age_cutoff_date` (12 = U12).     | public |
+| `min_age`       | `smallint`              | optional                  | `age_based` only: the player is at least this age by `tournaments.age_cutoff`.             | public |
+| `max_age`       | `smallint`              | optional                  | `age_based` only: the player is under this age by `tournaments.age_cutoff` (12 = U12).     | public |
 | `early_bird_until`          | `timestamptz` | optional | End of this tier's early-bird period (the end of the chosen day at the venue); NULL = no early bird. | public |
 | `early_bird_discount_cents` | `integer`     | optional | Early-bird discount in sen, taken off `amount_cents` until `early_bird_until`.                        | public |
 | `late_from`                 | `timestamptz` | optional | Start of this tier's late period, 24 to 48 hours before round 1; NULL = no late fee.                 | public |
@@ -957,7 +957,7 @@ Constraints on `tournament_entry_fees`:
 - `chk_tournament_entry_fees_periods_order`: `early_bird_until <= late_from`
 - `trg_tournament_entry_fees_standard`: constraint trigger on `tournament_entry_fees` and `tournaments.status`, checked at commit: every tournament that isn't a draft has a `standard` fee
 - `trg_tournament_entry_fees_periods`: constraint trigger on `tournament_entry_fees` and `tournaments.registration_deadline`, `start_date` and `timezone`, checked at commit: `early_bird_until <= registration_deadline`, `late_from < registration_deadline`, and `late_from` is 24 to 48 hours before round 1, between `(start_date)::timestamp AT TIME ZONE timezone - interval '48 hours'` and `- interval '24 hours'`. Round 1 is the start of `start_date` at the venue for now; it could later be the first `tournament_schedules.starts_at AT TIME ZONE tournaments.timezone`. Not CHECKs, because they read `tournaments`
-- `trg_tournament_entry_fees_age_cutoff`: constraint trigger on `tournament_entry_fees` and `tournaments.age_cutoff_date`, checked at commit: a tournament with an `age_based` fee has an `age_cutoff_date`
+- `trg_tournament_entry_fees_age_cutoff`: constraint trigger on `tournament_entry_fees` and `tournaments.age_cutoff`, checked at commit: a tournament with an `age_based` fee has an `age_cutoff`
 
 ### tournament_schedules
 
@@ -1553,6 +1553,7 @@ Constraints on `bug_reports`:
 
 | type                                | values                                                                                                                    |
 | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `age_cutoff`                        | `january_1`, `birthday`, `december_31`                                                                                    |
 | `app_locale`                        | `en`, `ms`                                                                                                                |
 | `approval_status`                   | `pending`, `approved`, `rejected`                                                                                         |
 | `audit_action`                      | `INSERT`, `UPDATE`, `DELETE`                                                                                              |
@@ -1779,6 +1780,7 @@ Every index in `002_indexes.sql`, in file order, and what happens to it:
 | `commission_rates` | `commission_rate_at` | `006_payment_functions.sql` | The commission rate in effect at a moment | rewrite | Rates are per pricing plan and carry a minimum (`plan`, `min_cents`) |
 | `commission_rates` | `schedule_commission_change` | `006_payment_functions.sql` | An admin schedules a commission change (#856) | rewrite | A change sets one plan's rate and minimum; checks `platform.manage`, now `platform.commission.schedule`; calls `assert_global_permission`, the new name of `assert_platform_permission` |
 | `commission_rates` | `cancel_commission_change` | `006_payment_functions.sql` | An admin cancels a scheduled commission change | rewrite | Checks `platform.manage`, now `platform.commission.cancel`; calls `assert_global_permission`, the new name of `assert_platform_permission` |
+| `tournaments` | `meets_age_rule` | — | Whether a birth date meets a minimum and maximum age by the tournament's `age_cutoff`; used by `start_checkout` | new | One place for the age rule |
 | `tournaments` | `guard_tournament_paid_fields` | `003_functions_triggers.sql` | Trigger: freezes the fields that define what players paid for once anyone has paid | rewrite | No `entry_fees` column; `replace_tournament_entry_fees` freezes the fees, early-bird and late columns included |
 | `tournaments` | `count_taken_seats` | `003_functions_triggers.sql` | A tournament's taken seats: confirmed registrations plus live checkout holds | keep | Reads `registrations` (`id`, `tournament_id`, `status`, `current_payment_id`), `checkout_attempts` (`id`, `status`, `due_at`) and `payments` (`id`, `checkout_attempt_id`), and every column it uses stays |
 | `tournaments` | `assert_tournament_capacity` | `003_functions_triggers.sql` | Locks the tournament and raises when it is full | keep | Reads `tournaments` (`id`, `max_participants`), and every column it uses stays; calls `count_taken_seats`, which is kept |

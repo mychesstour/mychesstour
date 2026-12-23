@@ -12,7 +12,7 @@
 --       over 10 and under 60, classical 60 or more. A draft with no base time
 --       yet passes.
 --   F5  restrictions: max_rating, min_age and max_age above 0, min_age below
---       max_age, an age needs age_cutoff_date, nationality an upper-case
+--       max_age, an age needs age_cutoff, nationality an upper-case
 --       alpha-2 code, gender only its enum values
 --   F6  a venue city may not be blank, and publishing needs one
 --
@@ -49,7 +49,7 @@ BEGIN
       v_row.time_control_category, v_row.rounds, v_row.format,
       v_row.base_minutes, v_row.increment_seconds, v_row.delay_seconds;
   END IF;
-  IF num_nonnulls(v_row.max_rating, v_row.min_age, v_row.max_age, v_row.age_cutoff_date,
+  IF num_nonnulls(v_row.max_rating, v_row.min_age, v_row.max_age, v_row.age_cutoff,
                   v_row.nationality, v_row.gender) <> 0 THEN
     RAISE EXCEPTION 'F1 FAIL: a bare draft has a restriction set';
   END IF;
@@ -125,10 +125,10 @@ BEGIN
   -- ===== F5 ===============================================================
   FOREACH v_stmt IN ARRAY ARRAY[
     'UPDATE tournaments SET max_rating = 0 WHERE id = $1',
-    'UPDATE tournaments SET min_age = 0, age_cutoff_date = ''2027-01-01'' WHERE id = $1',
-    'UPDATE tournaments SET max_age = 0, age_cutoff_date = ''2027-01-01'' WHERE id = $1',
-    'UPDATE tournaments SET min_age = 12, max_age = 12, age_cutoff_date = ''2027-01-01'' WHERE id = $1',
-    'UPDATE tournaments SET min_age = 14, max_age = 12, age_cutoff_date = ''2027-01-01'' WHERE id = $1',
+    'UPDATE tournaments SET min_age = 0, age_cutoff = ''january_1'' WHERE id = $1',
+    'UPDATE tournaments SET max_age = 0, age_cutoff = ''january_1'' WHERE id = $1',
+    'UPDATE tournaments SET min_age = 12, max_age = 12, age_cutoff = ''january_1'' WHERE id = $1',
+    'UPDATE tournaments SET min_age = 14, max_age = 12, age_cutoff = ''january_1'' WHERE id = $1',
     'UPDATE tournaments SET max_age = 12 WHERE id = $1',
     'UPDATE tournaments SET min_age = 8 WHERE id = $1',
     'UPDATE tournaments SET nationality = ''my'' WHERE id = $1',
@@ -154,10 +154,10 @@ BEGIN
     RAISE EXCEPTION 'F5 FAIL: gender ''Female'' was accepted';
   END IF;
   UPDATE tournaments
-  SET max_rating = 1800, min_age = 8, max_age = 12, age_cutoff_date = '2027-01-01',
+  SET max_rating = 1800, min_age = 8, max_age = 12, age_cutoff = 'january_1',
       nationality = 'MY', gender = 'female'
   WHERE id = v_t;
-  RAISE NOTICE 'F5 PASS — restriction columns hold only valid restrictions, ages with a cutoff date';
+  RAISE NOTICE 'F5 PASS — restriction columns hold only valid restrictions, ages with a cutoff';
 
   -- ===== F6 ===============================================================
   v_ok := false;

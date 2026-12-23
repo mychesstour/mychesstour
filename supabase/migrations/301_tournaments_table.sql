@@ -8,15 +8,15 @@
 -- Every tournament has a tournament_details row (trg_tournaments_has_details,
 -- with that table).
 --
--- Age rules: min_age, max_age and the age_based fees count a player's
--- whole-year age on age_cutoff_date, one of three the organizer picks:
--- 1 January of the start year (FIDE and MCF, the wizard's default),
--- 31 December of the start year, or start_date ("player's birthday").
--- min_age is inclusive, max_age exclusive (a U12 event sets 12), except that
--- on a 1 January cutoff a player who reaches max_age that very day still
--- counts as under it: FIDE asks who reached the age before 1 January. An
--- approved reschedule moves age_cutoff_date with the dates only when it was
--- the old start_date.
+-- Age rules: min_age, max_age and the age_based fees judge a player's age by
+-- age_cutoff, the organizer's choice; the date comes from start_date:
+--   january_1    1 January of the start year (FIDE and MCF, the default)
+--   birthday     the start date: the player's real age on the first day
+--   december_31  31 December of the start year
+-- min_age is inclusive, max_age exclusive (a U12 event sets 12). On
+-- january_1 a player who reaches max_age that very day still counts as under
+-- it: FIDE asks who reached the age before 1 January. meets_age_rule (303)
+-- is the rule.
 --
 -- Rating cap: max_rating applies to the rating the tournament is rated on
 -- (FIDE list for time_control_category if is_fide_rated, else national if
@@ -29,6 +29,7 @@
 
 CREATE TYPE tournament_format AS ENUM ('swiss', 'round_robin', 'knockout');
 CREATE TYPE time_control_category AS ENUM ('classical', 'rapid', 'blitz');
+CREATE TYPE age_cutoff AS ENUM ('january_1', 'birthday', 'december_31');
 CREATE TYPE tournament_status AS ENUM ('draft', 'published', 'cancelled');
 
 CREATE TABLE tournaments (
@@ -56,7 +57,7 @@ CREATE TABLE tournaments (
   max_rating             smallint,
   min_age                smallint,
   max_age                smallint,
-  age_cutoff_date        date,
+  age_cutoff             age_cutoff,
   nationality            char(2),
   gender                 gender,
   max_participants       smallint,
@@ -121,7 +122,7 @@ CREATE TABLE tournaments (
   CONSTRAINT chk_tournaments_age_range CHECK (min_age < max_age),
   -- An age_based fee needs it too (trg_tournament_entry_fees_age_cutoff).
   CONSTRAINT chk_tournaments_age_cutoff_set
-    CHECK (((min_age IS NULL) AND (max_age IS NULL)) OR (age_cutoff_date IS NOT NULL)),
+    CHECK (((min_age IS NULL) AND (max_age IS NULL)) OR (age_cutoff IS NOT NULL)),
   CONSTRAINT chk_tournaments_nationality_iso CHECK (nationality ~ '^[A-Z]{2}$'),
   CONSTRAINT chk_tournaments_venue_country_iso CHECK (venue_country ~ '^[A-Z]{2}$')
 );

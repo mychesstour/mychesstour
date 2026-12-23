@@ -109,8 +109,8 @@ BEGIN
         ('restrictions',  'UPDATE tournaments SET max_rating = 1600 WHERE id = $1'),
         ('restrictions',  'UPDATE tournaments SET gender = ''female'' WHERE id = $1'),
         ('restrictions',  'UPDATE tournaments SET nationality = ''MY'' WHERE id = $1'),
-        ('restrictions',  'UPDATE tournaments SET max_age = 12, age_cutoff_date = ''2027-01-01'' WHERE id = $1'),
-        ('age_cutoff_date', 'UPDATE tournaments SET age_cutoff_date = ''2027-01-01'' WHERE id = $1')
+        ('restrictions',  'UPDATE tournaments SET max_age = 12, age_cutoff = ''january_1'' WHERE id = $1'),
+        ('age_cutoff', 'UPDATE tournaments SET age_cutoff = ''january_1'' WHERE id = $1')
       ) AS c(field, stmt)
     LOOP
       BEGIN
