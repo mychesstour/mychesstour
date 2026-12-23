@@ -1400,6 +1400,7 @@ Constraints on `ledger`:
 - `chk_ledger_gateway_fee`: `(type <> 'gateway_fee') OR (num_nonnulls(checkout_attempt_id, refund_id, payout_id, chargeback_id) = 1)`: a fee has exactly one source
 - `chk_ledger_manual_reference`: `(type = 'adjustment') = (manual_reference IS NOT NULL)`
 - `chk_ledger_manual_reference_not_blank`: `(manual_reference IS NULL) OR (btrim(manual_reference) <> '')`
+- Append-only trigger: no UPDATE or DELETE, by any caller
 
 ## Prizes
 

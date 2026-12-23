@@ -1,11 +1,15 @@
 -- =============================================================================
 -- ledger: triggers (#1119)
--- Two commit-time checks, each created on both tables under one name, that
+-- guard_append_only, and two commit-time checks, each created on both tables under one name, that
 -- tie a settled refund or paid payout to its ledger entry. They replace
 -- chk_refunds_settled_shape and chk_payouts_payment / chk_payouts_paid_shape:
 -- the ledger entry points at the refund or payout now, not the other way.
 -- The ledger is append-only, so only its inserts are watched.
 -- =============================================================================
+
+CREATE TRIGGER guard_append_only
+  BEFORE UPDATE OR DELETE ON ledger
+  FOR EACH ROW EXECUTE FUNCTION guard_append_only();
 
 CREATE CONSTRAINT TRIGGER trg_refunds_booked
   AFTER INSERT OR UPDATE ON refunds

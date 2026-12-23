@@ -6,7 +6,8 @@
 -- fees. Signed: positive into the account, negative out, so a balance (the
 -- account's or a tournament's) is the sum of amount_cents.
 --
--- Append-only: a row records money that has already moved, so there is no
+-- Append-only (guard_append_only, 123, refuses edits and deletes from every
+-- caller): a row records money that has already moved, so there is no
 -- status; a correction is a new row (a won dispute adds chargeback_reversal
 -- rows). Each row points at what it books, one source per type. Written
 -- only by settle_checkout_attempt, settle_refund, record_out_of_band_refund,
