@@ -7,7 +7,7 @@
 --       only; any other registrations update is still audited
 --   R2  the policy names every audited table and no other; money tables are
 --       kept 7 years and the rest 1 year, with registrations split by whether
---       they were paid for
+--       they were ever confirmed
 --   R3  dry run reports per-table counts and deletes nothing
 --   R4  a real run deletes rows past retention: 1-year tables, an unpaid
 --       registration's rows over 1 year old once its tournament closed

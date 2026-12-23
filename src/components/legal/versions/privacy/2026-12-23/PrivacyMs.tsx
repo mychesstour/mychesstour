@@ -258,10 +258,10 @@ export default function PrivacyMs({ variant }: LegalContentProps) {
                 <td>Rekod audit dan sejarah perubahan</td>
                 <td>
                   Sejarah bayaran, bayaran balik, pembayaran kepada penganjur,
-                  hadiah, akaun bank, kejohanan dan pendaftaran yang dibayar
+                  hadiah, akaun bank, kejohanan dan pendaftaran yang disahkan
                   disimpan selama 7 tahun. Sejarah perubahan lain dipadamkan
-                  selepas 1 tahun (bagi pendaftaran yang tidak dibayar, tidak
-                  sebelum pendaftaran kejohanan ditutup). Apabila akaun
+                  selepas 1 tahun (bagi pendaftaran yang tidak pernah disahkan,
+                  tidak sebelum pendaftaran kejohanan ditutup). Apabila akaun
                   dipadamkan, sejarah perubahannya dipadamkan bersamanya,
                   kecuali sejarah yang disimpan selama 7 tahun, yang medan
                   peribadinya dianonimkan
