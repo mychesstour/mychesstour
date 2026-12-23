@@ -51,7 +51,7 @@ async function handlePost(_request: NextRequest, { params }: Params): Promise<Ne
   // A repeated answer (double-click, retry) changes nothing and tells no one.
   const result = data as { invitation_id: string; already_accepted?: boolean };
   if (!result.already_accepted) {
-    afterResponse(() => notifyInvitationResponded(result.invitation_id));
+    afterResponse(() => notifyInvitationResponded(result.invitation_id, claims.id));
   }
 
   return NextResponse.json({ data }, { status: 200 });

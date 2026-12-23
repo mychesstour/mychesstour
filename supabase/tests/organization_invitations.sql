@@ -22,7 +22,7 @@
 --   I10 declining needs no account; accepting afterwards is refused
 --   I11 revoking needs staff.invite; a revoked link can't be accepted
 --   I12 a closed invitation frees the address for a fresh one
---   I13 clients have no access to the table at all
+--   I13 clients read no invitation and write none (RLS with no policy)
 --   I14 from the invitee's own list (by id), only the invitee can decline
 --   I15 from the invitee's own list (by id), only the invitee can accept
 --   I16 the link-based functions report which invitation they answered
@@ -79,12 +79,8 @@ BEGIN
   v_invitee := test.account('inv-invitee@test.local', 'I', 'T');
   v_stranger := test.account('inv-stranger@test.local', 'S', 'T');
 
-  INSERT INTO organizations (name, entity_type, agreement_version, agreement_accepted_at, approval_status, registration_number, reviewed_at)
-    VALUES ('INV ORG', 'society', current_organizer_agreement_version(), now(), 'approved', 'TEST-REG-1', now())
-    RETURNING id INTO v_org;
-  INSERT INTO organizations (name, entity_type, agreement_version, agreement_accepted_at, approval_status, registration_number)
-    VALUES ('INV PENDING ORG', 'society', current_organizer_agreement_version(), now(), 'pending', 'TEST-REG-1')
-    RETURNING id INTO v_pending_org;
+  v_org := test.organization('INV ORG');
+  v_pending_org := test.organization('INV PENDING ORG', false);
 
   INSERT INTO organization_staff (organization_id, user_id, role_id) VALUES
     (v_org, v_owner, v_owner_role),
@@ -106,8 +102,8 @@ BEGIN
   RAISE NOTICE 'I1 PASS — pending, lowercased, expires in 30 days';
 
   -- ---- I2: invite again refreshes ------------------------------------------
-  UPDATE organization_invitations SET created_at = now() - interval '8 days',
-    last_sent_at = now() - interval '8 days', expires_at = now() - interval '1 day' WHERE id = v_id;
+  UPDATE organization_invitations SET sent_at = now() - interval '8 days',
+    expires_at = now() - interval '1 day' WHERE id = v_id;
   v_res := create_organization_invitation(v_org, 'inv-invitee@test.local', 'admin', v_owner, v_hash_b);
   SELECT count(*) INTO v_count FROM organization_invitations
    WHERE organization_id = v_org AND email = 'inv-invitee@test.local';
@@ -147,7 +143,7 @@ BEGIN
 
   -- ---- I5: already a member -------------------------------------------------
   BEGIN
-    PERFORM create_organization_invitation(v_org, 'INV-MEMBER@test.local', 'admin', v_owner, v_hash_c);
+    PERFORM create_organization_invitation(v_org, 'INV-OWNER@test.local', 'admin', v_owner, v_hash_c);
     RAISE EXCEPTION 'I5 FAIL: invited an existing member';
   EXCEPTION WHEN unique_violation THEN
     RAISE NOTICE 'I5 PASS — an existing member can''t be invited';
@@ -180,7 +176,7 @@ BEGIN
   v_res := accept_organization_invitation(v_hash_b, v_invitee);
   SELECT * INTO v_inv FROM organization_invitations WHERE id = v_id;
   IF (v_res->>'organization_id')::uuid <> v_org OR (v_res->>'already_accepted')::boolean
-     OR v_inv.status <> 'accepted' OR v_inv.responded_by <> v_invitee OR v_inv.responded_at IS NULL
+     OR v_inv.status <> 'accepted' OR v_inv.responded_at IS NULL
      OR NOT EXISTS (
        SELECT 1 FROM organization_staff
         WHERE organization_id = v_org AND user_id = v_invitee AND role_id = v_admin_role
@@ -195,8 +191,8 @@ BEGIN
 
   -- ---- I9: expired ----------------------------------------------------------
   v_res := create_organization_invitation(v_org, 'inv-stranger@test.local', 'admin', v_owner, v_hash_c);
-  UPDATE organization_invitations SET created_at = now() - interval '8 days',
-    last_sent_at = now() - interval '8 days', expires_at = now() - interval '1 second'
+  UPDATE organization_invitations SET sent_at = now() - interval '8 days',
+    expires_at = now() - interval '1 second'
    WHERE id = (v_res->>'id')::uuid;
   BEGIN
     PERFORM accept_organization_invitation(v_hash_c, v_stranger);
@@ -220,7 +216,7 @@ BEGIN
   PERFORM create_organization_invitation(v_org, 'inv-stranger@test.local', 'admin', v_owner, v_hash_d);
   v_res := decline_organization_invitation(v_hash_d, NULL);
   SELECT * INTO v_inv FROM organization_invitations WHERE token_hash = v_hash_d;
-  IF v_inv.status <> 'declined' OR v_inv.responded_by IS NOT NULL
+  IF v_inv.status <> 'declined' OR v_inv.responded_at IS NULL
      OR (v_res->>'already_declined')::boolean THEN
     RAISE EXCEPTION 'I10 FAIL: decline did not close the invitation (%)', row_to_json(v_inv);
   END IF;
@@ -272,20 +268,31 @@ BEGIN
   RAISE NOTICE 'I12 PASS — declined and revoked rows stay as history; a new invitation is a new row';
 
   -- ---- I13: no client access -----------------------------------------------
+  -- RLS is on with no policy (#1100), so a client reads no row even as the
+  -- invitee, and writes none.
+  PERFORM set_config('request.jwt.claims',
+    json_build_object('sub', v_invitee, 'role', 'authenticated')::text, true);
+  SET LOCAL ROLE authenticated;
+  SELECT count(*) INTO v_count FROM organization_invitations;
+  RESET ROLE;
+  IF v_count <> 0 THEN
+    RAISE EXCEPTION 'I13 FAIL: authenticated reads % invitations', v_count;
+  END IF;
+  SET LOCAL ROLE anon;
+  SELECT count(*) INTO v_count FROM organization_invitations;
+  RESET ROLE;
+  IF v_count <> 0 THEN
+    RAISE EXCEPTION 'I13 FAIL: anon reads % invitations', v_count;
+  END IF;
   BEGIN
     SET LOCAL ROLE authenticated;
-    PERFORM 1 FROM organization_invitations LIMIT 1;
-    RAISE EXCEPTION 'I13 FAIL: authenticated can read organization_invitations';
+    INSERT INTO organization_invitations (organization_id, email, role_id, token_hash, expires_at)
+      VALUES (v_org, 'self@test.local', v_admin_role, 'hash-i13', now() + interval '1 day');
+    RAISE EXCEPTION 'I13 FAIL: a client inserted an invitation';
   EXCEPTION WHEN insufficient_privilege THEN NULL;
   END;
   RESET ROLE;
-  BEGIN
-    SET LOCAL ROLE anon;
-    PERFORM 1 FROM organization_invitations LIMIT 1;
-    RAISE EXCEPTION 'I13 FAIL: anon can read organization_invitations';
-  EXCEPTION WHEN insufficient_privilege THEN NULL;
-  END;
-  RESET ROLE;
+  PERFORM set_config('request.jwt.claims', '{}', true);
   RAISE NOTICE 'I13 PASS — clients have no access to invitations';
 
   -- ---- I14: decline by id -------------------------------------------------
@@ -304,7 +311,7 @@ BEGIN
   END;
   v_res := decline_organization_invitation_by_id(v_id, v_stranger);
   SELECT * INTO v_inv FROM organization_invitations WHERE id = v_id;
-  IF v_inv.status <> 'declined' OR v_inv.responded_by <> v_stranger
+  IF v_inv.status <> 'declined' OR v_inv.responded_at IS NULL
      OR (v_res->>'invitation_id')::uuid <> v_id OR (v_res->>'already_declined')::boolean THEN
     RAISE EXCEPTION 'I14 FAIL: the invitee could not decline by id (%)', v_res;
   END IF;

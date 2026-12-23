@@ -146,7 +146,10 @@ export async function notifyMemberInvited(params: {
   }
 }
 
-export async function notifyInvitationResponded(invitationId: string): Promise<void> {
+export async function notifyInvitationResponded(
+  invitationId: string,
+  responderId: string | null,
+): Promise<void> {
   try {
     const { data, error } = await supabaseAdmin
       .from("organization_invitations")
@@ -154,8 +157,7 @@ export async function notifyInvitationResponded(invitationId: string): Promise<v
         `id, email, status, organization_id,
          roles(name),
          organizations(name),
-         inviter:users!invited_by(email, deleted_at, locale, ...players!user_id(first_name)),
-         responder:users!responded_by(...players!user_id(first_name, last_name))`,
+         inviter:users!invited_by(email, deleted_at, locale, ...players!user_id(first_name))`,
       )
       .eq("id", invitationId)
       .single();
@@ -176,11 +178,19 @@ export async function notifyInvitationResponded(invitationId: string): Promise<v
     }
     if (!inv.inviter?.email || inv.inviter.deleted_at) return;
 
+    const { data: responder } = responderId
+      ? await supabaseAdmin
+          .from("users")
+          .select("...players!user_id(first_name, last_name)")
+          .eq("id", responderId)
+          .maybeSingle()
+      : { data: null };
+
     await sendInvitationResponseEmail(
       inv.inviter.email,
       {
         recipientName: inv.inviter.first_name?.trim() ?? "",
-        inviteeName: personName(inv.responder) ?? inv.email,
+        inviteeName: personName(responder) ?? inv.email,
         inviteeEmail: inv.email,
         organizationName: inv.organizations?.name ?? "",
         orgId: inv.organization_id,

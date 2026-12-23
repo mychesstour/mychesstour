@@ -257,6 +257,7 @@ describe("notifyMemberInvited", () => {
 
 describe("notifyInvitationResponded", () => {
   const INVITATION = "eeeeeeee-0000-0000-0000-000000000001";
+  const RESPONDER = "ffffffff-0000-0000-0000-000000000001";
 
   function givenInvitation(overrides: Record<string, unknown> = {}) {
     tables.organization_invitations = [
@@ -269,18 +270,19 @@ describe("notifyInvitationResponded", () => {
           roles: { name: "admin" },
           organizations: { name: "KL Chess Club" },
           inviter: { email: "aisha@example.com", first_name: "Aisha", deleted_at: null },
-          responder: { first_name: "Farid", last_name: "Ali" },
           ...overrides,
         },
         error: null,
       },
     ];
+    tables.users = [{ data: { first_name: "Farid", last_name: "Ali" }, error: null }];
   }
 
   it("tells the inviter who accepted, as what", async () => {
     givenInvitation();
-    await notifyInvitationResponded(INVITATION);
+    await notifyInvitationResponded(INVITATION, RESPONDER);
 
+    expect(mockFrom).toHaveBeenCalledWith("users");
     expect(mockResponse).toHaveBeenCalledWith("aisha@example.com", {
       recipientName: "Aisha",
       inviteeName: "Farid Ali",
@@ -293,8 +295,8 @@ describe("notifyInvitationResponded", () => {
   });
 
   it("names a decliner without an account by their address", async () => {
-    givenInvitation({ status: "declined", responder: null });
-    await notifyInvitationResponded(INVITATION);
+    givenInvitation({ status: "declined" });
+    await notifyInvitationResponded(INVITATION, null);
 
     expect(mockResponse).toHaveBeenCalledWith(
       "aisha@example.com",
@@ -304,30 +306,30 @@ describe("notifyInvitationResponded", () => {
 
   it("sends nothing for an invitation that wasn't answered", async () => {
     givenInvitation({ status: "revoked" });
-    await notifyInvitationResponded(INVITATION);
+    await notifyInvitationResponded(INVITATION, RESPONDER);
     expect(mockResponse).not.toHaveBeenCalled();
   });
 
   it("sends nothing when the inviter's account is gone", async () => {
     givenInvitation({ inviter: null });
-    await notifyInvitationResponded(INVITATION);
+    await notifyInvitationResponded(INVITATION, RESPONDER);
     givenInvitation({
       inviter: { email: "aisha@example.com", first_name: "Aisha", deleted_at: "2026-01-01" },
     });
-    await notifyInvitationResponded(INVITATION);
+    await notifyInvitationResponded(INVITATION, RESPONDER);
     expect(mockResponse).not.toHaveBeenCalled();
   });
 
   it("logs and returns when the invitation can't be loaded", async () => {
     tables.organization_invitations = [{ data: null, error: { message: "boom" } }];
-    await expect(notifyInvitationResponded(INVITATION)).resolves.toBeUndefined();
+    await expect(notifyInvitationResponded(INVITATION, RESPONDER)).resolves.toBeUndefined();
     expect(console.error).toHaveBeenCalled();
   });
 
   it("never throws when the send fails", async () => {
     givenInvitation();
     mockResponse.mockRejectedValue(new Error("resend down"));
-    await expect(notifyInvitationResponded(INVITATION)).resolves.toBeUndefined();
+    await expect(notifyInvitationResponded(INVITATION, RESPONDER)).resolves.toBeUndefined();
     expect(console.error).toHaveBeenCalled();
   });
 });

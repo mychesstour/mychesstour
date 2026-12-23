@@ -201,7 +201,7 @@ describe("listInvitationsForUser", () => {
       "pending_organization_invitations_for_user",
       { p_user_id: "user-1" },
     );
-    expect(builder.order).toHaveBeenCalledWith("last_sent_at", {
+    expect(builder.order).toHaveBeenCalledWith("sent_at", {
       ascending: false,
     });
     expect(list).toHaveLength(1);

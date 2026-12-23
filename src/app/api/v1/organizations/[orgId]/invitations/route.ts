@@ -27,13 +27,13 @@ async function handleGet(
   const { data, error } = await supabaseAdmin
     .from("organization_invitations")
     .select(
-      `id, email, status, created_at, expires_at,
+      `id, email, status, sent_at, expires_at,
        roles(name),
        inviter:users!invited_by(...players!user_id(first_name, last_name))`,
     )
     .eq("organization_id", orgId)
     .eq("status", "pending")
-    .order("last_sent_at", { ascending: false });
+    .order("sent_at", { ascending: false });
 
   if (error) {
     return internalErrorResponse(
@@ -46,7 +46,7 @@ async function handleGet(
     id: row.id,
     email: row.email,
     role: row.roles?.name ?? "admin",
-    invited_at: row.created_at,
+    invited_at: row.sent_at,
     expires_at: row.expires_at,
     days_left: daysUntil(row.expires_at),
     expired: invitationState(row.status, row.expires_at) === "expired",
