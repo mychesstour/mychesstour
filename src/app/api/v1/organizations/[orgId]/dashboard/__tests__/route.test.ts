@@ -123,7 +123,10 @@ const APPROVED_ORG = {
   id: ORG_ID,
   name: "KL Chess Association",
   approved_at: "2026-01-01T00:00:00Z",
-  agreement_version: "2026-08-02",
+  agreements: [
+    { version: "2025-01-01", accepted_at: "2025-01-01T00:00:00Z" },
+    { version: "2026-08-02", accepted_at: "2026-08-02T00:00:00Z" },
+  ],
   created_by: USER_ID,
 };
 
@@ -397,7 +400,7 @@ describe("GET /api/v1/organizations/:orgId/dashboard", () => {
       expect(data.organization).not.toHaveProperty("approval_status");
     });
 
-    it("exposes agreement_version so the dashboard can gate on it", async () => {
+    it("exposes the latest accepted agreement_version so the dashboard can gate on it", async () => {
       const res = await GET(makeRequest(), {
         params: Promise.resolve({ orgId: ORG_ID }),
       });
@@ -409,7 +412,7 @@ describe("GET /api/v1/organizations/:orgId/dashboard", () => {
       // An org that predates the agreement must reach the gate as "stale", not
       // as "field missing" — those read the same to the component only because
       // it normalises undefined, and relying on that is how gaps get missed.
-      setOrgResult({ ...APPROVED_ORG, agreement_version: null });
+      setOrgResult({ ...APPROVED_ORG, agreements: [] });
 
       const res = await GET(makeRequest(), {
         params: Promise.resolve({ orgId: ORG_ID }),

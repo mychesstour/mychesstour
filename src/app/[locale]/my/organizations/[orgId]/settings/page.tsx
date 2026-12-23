@@ -8,6 +8,10 @@ import { getAuthClaims } from "@/services/supabase/permission";
 import { supabaseAdmin } from "@/services/supabase/admin";
 import OrgSettingsClient from "./_components/OrgSettingsClient";
 import { avatarUrl } from "@/lib/storage/avatar";
+import {
+  AGREEMENT_ACCEPTANCES_EMBED,
+  latestAgreement,
+} from "@/services/organizations/agreement";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("OrgSettings");
@@ -91,7 +95,7 @@ export default async function OrganizationSettingsPage({
     .from("organizations")
     .select(
       `id, name, description, links, email, phone, past_tournament_refs,
-       avatar_path, entity_type, registration_number, agreement_version`,
+       avatar_path, entity_type, registration_number, ${AGREEMENT_ACCEPTANCES_EMBED}`,
     )
     .eq("id", orgId)
     .is("deleted_at", null)
@@ -145,7 +149,11 @@ export default async function OrganizationSettingsPage({
       <NavBar />
       <OrgSettingsClient
         organization={
-          { ...org, avatar_url: avatarUrl(org.avatar_path) } as OrgProfile
+          {
+            ...org,
+            agreement_version: latestAgreement(org.agreements)?.version ?? null,
+            avatar_url: avatarUrl(org.avatar_path),
+          } as OrgProfile
         }
         bankAccount={bankAccount}
         registeredName={

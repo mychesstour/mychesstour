@@ -3,9 +3,11 @@
 --
 -- Acceptance of the Terms of Service and the Organizer Agreement is evidence
 -- that a specific document version was agreed to, and the payout machinery
--- (Phases 5-6) refuses to move money when an organization's agreement_version
--- is not current. A Terms acceptance is a terms_acceptances row (#1084): one
--- per version, per accepting account and per player it is accepted for.
+-- (Phases 5-6) refuses to move money when an organization hasn't accepted the
+-- current version. A Terms acceptance is a terms_acceptances row (#1084): one
+-- per version, per accepting account and per player it is accepted for. An
+-- Organizer Agreement acceptance is an organizer_agreement_acceptances row
+-- (#1094): one per organization and version.
 --
 -- Covers:
 --   L1  a Terms version is an ISO date (chk_terms_acceptances_version_iso)
@@ -13,15 +15,22 @@
 --       player, and set when a guardian accepts for a dependent
 --   L3  a version is accepted once per account and player; a new version is
 --       a new row, stamped with accepted_at
---   L4  organizations.chk_agreement_shape rejects half-written acceptances
---   L5  a full organization acceptance (version + timestamp + acceptor) stores
---   L6  agreement_accepted_by survives the acceptor being deleted (SET NULL) —
---       the acceptance itself must not vanish with the user record
+--   L4  an Organizer Agreement version is an ISO date, accepted once per
+--       organization
+--   L5  an acceptance stores its version, acceptor and accepted_at; a new
+--       version is a new row
+--   L6  the acceptance survives the acceptor being deleted (accepted_by SET
+--       NULL) and goes with the organization
 --   L7  handle_new_user records no Terms: the signup route inserts the
 --       acceptance itself, so a terms_version in the metadata changes nothing
 --   L8  a guardian's acceptance for a dependent survives the guardian's
 --       account deletion with accepted_by NULL (the basis check is on insert
 --       only)
+--   L9  Organizer Agreement acceptances are read by admins holding
+--       platform.org_application.read only; clients write none
+--   L10 an acceptance of either document can't be edited or deleted, by the
+--       server either (55000 APPEND_ONLY); the foreign key changes in L6 and
+--       L8 still go through
 --
 -- HOW TO RUN: paste into the Supabase SQL editor (service role) AFTER applying
 -- the current migrations. Runs inside a transaction that ROLLBACKs, so it builds
@@ -36,6 +45,7 @@ BEGIN;
 
 DO $$
 DECLARE
+  v_sql      text;
   v_user     uuid;
   v_acceptor uuid;
   v_org      uuid;
@@ -46,6 +56,8 @@ DECLARE
   v_player   uuid;
   v_kid      uuid;
   v_count    integer;
+  v_auth9    uuid := gen_random_uuid();
+  v_admin    uuid;
 BEGIN
   -- ---- L1: a version is an ISO date --------------------------------------
   v_user := test.account('legal-l1@test.local', 'L', 'One');
@@ -96,54 +108,52 @@ BEGIN
   v_acceptor := test.account('legal-l3b@test.local', 'L', 'ThreeB');
   RAISE NOTICE 'L3 PASS — a version once per account and player, a row per version';
 
-  -- ---- L4: the same rule on organizations ---------------------------------
+  -- ---- L4: the Organizer Agreement's version rules -----------------------
+  v_org := test.organization('LEGAL ORG');
   BEGIN
-    INSERT INTO organizations (name, agreement_version, entity_type)
-      VALUES ('LEGAL ORG L4', '2026-08-02', 'individual');
-    RAISE EXCEPTION 'L4 FAIL: organizations accepted an agreement_version with no timestamp';
-  EXCEPTION
-    WHEN check_violation THEN
-      NULL;
+    INSERT INTO organizer_agreement_acceptances (organization_id, version, accepted_by)
+      VALUES (v_org, '9 Dec 2026', v_acceptor);
+    RAISE EXCEPTION 'L4 FAIL: an Organizer Agreement version that isn''t an ISO date';
+  EXCEPTION WHEN check_violation THEN
+    IF SQLERRM NOT LIKE '%chk_organizer_agreement_acceptances_version_iso%' THEN RAISE; END IF;
   END;
-
+  INSERT INTO organizer_agreement_acceptances (organization_id, version, accepted_by)
+    VALUES (v_org, '2026-08-02', v_acceptor);
   BEGIN
-    INSERT INTO organizations (name, agreement_accepted_at, entity_type)
-      VALUES ('LEGAL ORG L4b', now(), 'individual');
-    RAISE EXCEPTION 'L4 FAIL: organizations accepted an agreement_accepted_at with no version';
-  EXCEPTION
-    WHEN check_violation THEN
-      RAISE NOTICE 'L4 PASS — half-written organization acceptances rejected';
+    INSERT INTO organizer_agreement_acceptances (organization_id, version, accepted_by)
+      VALUES (v_org, '2026-08-02', v_acceptor);
+    RAISE EXCEPTION 'L4 FAIL: the same version accepted twice';
+  EXCEPTION WHEN unique_violation THEN
+    IF SQLERRM NOT LIKE '%uq_organizer_agreement_acceptances_version%' THEN RAISE; END IF;
   END;
+  RAISE NOTICE 'L4 PASS — ISO versions, once per organization';
 
   -- ---- L5: a complete acceptance stores -----------------------------------
-  INSERT INTO organizations (name, agreement_version, agreement_accepted_at,
-                             agreement_accepted_by, entity_type)
-    VALUES ('LEGAL ORG', '2026-08-02', now(), v_acceptor, 'individual')
-    RETURNING id INTO v_org;
-
-  SELECT agreement_version, agreement_accepted_at, agreement_accepted_by
-    INTO v_version, v_at, v_by
-  FROM organizations WHERE id = v_org;
-
+  SELECT version, accepted_at, accepted_by INTO v_version, v_at, v_by
+    FROM organizer_agreement_acceptances WHERE organization_id = v_org;
   IF v_version <> '2026-08-02' OR v_at IS NULL OR v_by <> v_acceptor THEN
     RAISE EXCEPTION 'L5 FAIL: stored acceptance = (%, %, %)', v_version, v_at, v_by;
   END IF;
-  RAISE NOTICE 'L5 PASS — full acceptance stored';
+  INSERT INTO organizer_agreement_acceptances (organization_id, version, accepted_by)
+    VALUES (v_org, current_organizer_agreement_version(), v_acceptor);
+  SELECT count(*) INTO v_count FROM organizer_agreement_acceptances WHERE organization_id = v_org;
+  IF v_count <> 2 THEN
+    RAISE EXCEPTION 'L5 FAIL: % acceptance rows after a second version', v_count;
+  END IF;
+  RAISE NOTICE 'L5 PASS — full acceptance stored, a row per version';
 
   -- ---- L6: deleting the acceptor must not erase the acceptance ------------
   DELETE FROM users WHERE id = v_acceptor;
-
-  SELECT agreement_version, agreement_accepted_at, agreement_accepted_by
-    INTO v_version, v_at, v_by
-  FROM organizations WHERE id = v_org;
-
-  IF v_version IS NULL OR v_at IS NULL THEN
-    RAISE EXCEPTION 'L6 FAIL: acceptance lost when the acceptor was deleted';
+  IF EXISTS (SELECT 1 FROM organizer_agreement_acceptances
+              WHERE organization_id = v_org AND accepted_by IS NOT NULL)
+     OR (SELECT count(*) FROM organizer_agreement_acceptances WHERE organization_id = v_org) <> 2 THEN
+    RAISE EXCEPTION 'L6 FAIL: the acceptor''s deletion should only clear accepted_by';
   END IF;
-  IF v_by IS NOT NULL THEN
-    RAISE EXCEPTION 'L6 FAIL: agreement_accepted_by=% (expected NULL after ON DELETE SET NULL)', v_by;
+  DELETE FROM organizations WHERE id = v_org;
+  IF EXISTS (SELECT 1 FROM organizer_agreement_acceptances WHERE organization_id = v_org) THEN
+    RAISE EXCEPTION 'L6 FAIL: acceptances outlived their organization';
   END IF;
-  RAISE NOTICE 'L6 PASS — acceptance survives acceptor deletion, FK nulled';
+  RAISE NOTICE 'L6 PASS — acceptance survives acceptor deletion, goes with the organization';
 
   -- ---- L7: signup records no Terms itself ------------------------------
   INSERT INTO auth.users (id, email, raw_user_meta_data)
@@ -168,6 +178,79 @@ BEGIN
     RAISE EXCEPTION 'L8 FAIL: the deleted account''s own acceptances stayed';
   END IF;
   RAISE NOTICE 'L8 PASS — a guardian''s acceptance for a dependent survives, accepted_by NULL';
+
+  -- ---- L9: who reads Organizer Agreement acceptances ----------------------
+  v_user := test.account('legal-l9@test.local', 'L', 'Nine', v_auth9);
+  v_admin := test.admin();
+  v_org := test.organization('LEGAL ORG L9', true, v_user);
+  INSERT INTO organizer_agreement_acceptances (organization_id, version, accepted_by)
+    VALUES (v_org, current_organizer_agreement_version(), v_user);
+
+  PERFORM set_config('request.jwt.claims',
+    json_build_object('sub', v_auth9, 'role', 'authenticated')::text, true);
+  SET LOCAL ROLE authenticated;
+  SELECT count(*) INTO v_count FROM organizer_agreement_acceptances WHERE organization_id = v_org;
+  RESET ROLE;
+  IF v_count <> 0 THEN
+    RAISE EXCEPTION 'L9 FAIL: an organizer reads % acceptance rows through the table', v_count;
+  END IF;
+  BEGIN
+    SET LOCAL ROLE authenticated;
+    INSERT INTO organizer_agreement_acceptances (organization_id, version, accepted_by)
+      VALUES (v_org, '2027-01-01', v_user);
+    RAISE EXCEPTION 'L9 FAIL: a client recorded an acceptance';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+  RESET ROLE;
+
+  PERFORM set_config('request.jwt.claims',
+    json_build_object('sub', v_admin, 'role', 'authenticated')::text, true);
+  SET LOCAL ROLE authenticated;
+  SELECT count(*) INTO v_count FROM organizer_agreement_acceptances WHERE organization_id = v_org;
+  RESET ROLE;
+  IF v_count <> 1 THEN
+    RAISE EXCEPTION 'L9 FAIL: the admin reads % of 1 acceptance', v_count;
+  END IF;
+  PERFORM set_config('request.jwt.claims', '{}', true);
+  RAISE NOTICE 'L9 PASS — admins read acceptances, clients write none';
+
+  -- ---- L10: append-only ----------------------------------------------------
+  FOR v_sql IN SELECT unnest(ARRAY[
+    'UPDATE organizer_agreement_acceptances SET version = ''2027-01-01'' WHERE organization_id = %L',
+    'UPDATE organizer_agreement_acceptances SET accepted_at = now() - interval ''1 year'' WHERE organization_id = %L',
+    'UPDATE organizer_agreement_acceptances SET accepted_by = NULL WHERE organization_id = %L',
+    'DELETE FROM organizer_agreement_acceptances WHERE organization_id = %L'
+  ]) LOOP
+    BEGIN
+      EXECUTE format(v_sql, v_org);
+      RAISE EXCEPTION 'L10 FAIL: allowed: %', v_sql;
+    EXCEPTION WHEN SQLSTATE '55000' THEN
+      IF SQLERRM NOT LIKE 'APPEND_ONLY: organizer_agreement_acceptances%' THEN RAISE; END IF;
+    END;
+  END LOOP;
+  IF NOT EXISTS (SELECT 1 FROM organizer_agreement_acceptances
+                  WHERE organization_id = v_org AND accepted_by = v_user
+                    AND version = current_organizer_agreement_version()) THEN
+    RAISE EXCEPTION 'L10 FAIL: the acceptance changed';
+  END IF;
+  INSERT INTO terms_acceptances (version, accepted_by, on_behalf)
+    VALUES ('2026-12-01', v_user, test.pid(v_user));
+  FOR v_sql IN SELECT unnest(ARRAY[
+    'UPDATE terms_acceptances SET version = ''2027-01-01'' WHERE accepted_by = %L',
+    'UPDATE terms_acceptances SET accepted_at = now() - interval ''1 year'' WHERE accepted_by = %L',
+    'DELETE FROM terms_acceptances WHERE accepted_by = %L'
+  ]) LOOP
+    BEGIN
+      EXECUTE format(v_sql, v_user);
+      RAISE EXCEPTION 'L10 FAIL: allowed: %', v_sql;
+    EXCEPTION WHEN SQLSTATE '55000' THEN
+      IF SQLERRM NOT LIKE 'APPEND_ONLY: terms_acceptances%' THEN RAISE; END IF;
+    END;
+  END LOOP;
+  IF (SELECT count(*) FROM terms_acceptances WHERE accepted_by = v_user AND version = '2026-12-01') <> 1 THEN
+    RAISE EXCEPTION 'L10 FAIL: the Terms acceptance changed';
+  END IF;
+  RAISE NOTICE 'L10 PASS — an acceptance is never edited or deleted';
 
   RAISE NOTICE 'ALL SCENARIOS PASSED';
 END $$;

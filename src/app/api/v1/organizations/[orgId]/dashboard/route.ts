@@ -3,6 +3,10 @@ import { getAuthClaims } from "@/services/supabase/permission";
 import { NextRequest, NextResponse } from "next/server";
 import { internalErrorResponse } from "@/lib/http/internal-error";
 import { errorText, withRequestLocale } from "@/i18n/api-locale";
+import {
+  AGREEMENT_ACCEPTANCES_EMBED,
+  latestAgreement,
+} from "@/services/organizations/agreement";
 
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -57,7 +61,7 @@ async function handleGet(
   ] = await Promise.all([
     supabaseAdmin
       .from("organizations")
-      .select("id, name, approved_at, agreement_version")
+      .select(`id, name, approved_at, ${AGREEMENT_ACCEPTANCES_EMBED}`)
       .eq("id", orgId)
       .is("deleted_at", null)
       .single(),
@@ -228,7 +232,7 @@ async function handleGet(
           // Drives the re-acceptance gate on the dashboard. NULL for
           // organizations created before the agreement existed, which the gate
           // treats the same as a stale version.
-          agreement_version: org.agreement_version,
+          agreement_version: latestAgreement(org.agreements)?.version ?? null,
         },
         // NULL means no active account at all, which the banner reports
         // differently from one that is merely awaiting verification.

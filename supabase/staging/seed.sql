@@ -462,6 +462,11 @@ BEGIN
 
     org_profile_ids := array_append(org_profile_ids, new_org_id);
 
+    -- The current Organizer Agreement, otherwise every seeded dashboard opens
+    -- behind the re-acceptance gate.
+    INSERT INTO public.organizer_agreement_acceptances (organization_id, version, accepted_by, accepted_at)
+    VALUES (new_org_id, current_organizer_agreement_version(), new_user_id, v_org_created);
+
     -- A society's registered name is the one on its ROS registration, which
     -- payout holder names are matched against (#374).
     INSERT INTO public.organization_registered_names (organization_id, registered_name, created_at, updated_at)

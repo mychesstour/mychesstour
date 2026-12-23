@@ -211,6 +211,7 @@ Constraints on `terms_acceptances`:
 - Foreign key `on_behalf` → `players(id)`, on delete cascade
 - Unique `(on_behalf, accepted_by, version)` (`uq_terms_acceptances_version`): each version is accepted once per account for itself, and once per guardian for each dependent; leading with `on_behalf` lets it also serve the newest-row-per-player lookup
 - `chk_terms_acceptances_version_iso`: `version ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'`
+- Append-only trigger: no UPDATE or DELETE, except `accepted_by` set NULL with its account and the rows deleted with their player
 - Not a CHECK (it needs to read `players`): `on_behalf_basis IS NULL` exactly when `on_behalf` is the player whose `user_id = accepted_by`; enforced by a trigger on insert only (the table is append-only), so the `accepted_by` set to NULL by an account deletion doesn't fail it
 
 ## Players
@@ -597,6 +598,7 @@ Constraints on `organizer_agreement_acceptances`:
 - Foreign key `accepted_by` → `users(id)`, on delete set null
 - Unique `(organization_id, version)` (`uq_organizer_agreement_acceptances_version`)
 - `chk_organizer_agreement_acceptances_version_iso`: `version ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'`
+- Append-only trigger: no UPDATE or DELETE, except `accepted_by` set NULL with its account and the rows deleted with their organization
 
 ### organization_applications
 
@@ -1743,6 +1745,7 @@ Every index in `002_indexes.sql`, in file order, and what happens to it:
 | `payments` | `registration_was_paid` | — | Whether a registration was ever confirmed; decides how long its audit rows are kept | new | A line on a `paid` checkout attempt. A free entry settles as `paid` too |
 | `audit_logs` | `audit_logs_storage` | `003_functions_triggers.sql` | The size of `audit_logs`, for monitoring | keep | Reads only the size of `audit_logs`, which stays |
 | `organizer_agreement_acceptances` | `current_organizer_agreement_version` | `003_functions_triggers.sql` | The current Organizer Agreement version (SQL twin of the app constant) | keep | Returns the agreement version date, which changes with the agreement, not with the schema |
+| `terms_acceptances` | `guard_append_only` | — | Trigger: refuses UPDATE and DELETE on an append-only table, except by a foreign key action | new | Shared by `terms_acceptances`, `organizer_agreement_acceptances`, `organization_pricing_plans` and `ledger` |
 | `organization_applications` | `create_organization_application` | `003_functions_triggers.sql` | Creates the organization, its documents and its agreement acceptance in one transaction | rewrite | `organization_application_events` is now `organization_applications`; `organizations` loses `agreement_version`, `agreement_accepted_at`, `agreement_accepted_by` and `approval_status`; `past_tournament_refs`, `entity_type` and `registration_number` move from `organizations` to `organization_applications`; `organization_documents` loses `doc_type`; type `org_document_type` is gone; enum value `'submitted'` is gone; calls `set_organization_registered_name`, which is dropped |
 | `organization_applications` | `resubmit_organization_application` | `003_functions_triggers.sql` | Amends a rejected application and sends it back for review (#582) | rewrite | `organization_application_events` is now `organization_applications`; `organizations` loses `agreement_version`, `agreement_accepted_at`, `agreement_accepted_by`, `approval_status` and `rejection_reason`; `past_tournament_refs`, `entity_type`, `registration_number`, `reviewed_by` and `reviewed_at` move from `organizations` to `organization_applications`; `organization_documents` loses `doc_type`; type `org_document_type` is gone; enum value `'resubmitted'` is gone; calls `set_organization_registered_name`, which is dropped |
 | `organization_applications` | `review_organization_application` | `003_functions_triggers.sql` | Approves or rejects an application; approval makes the applicant owner | rewrite | `organization_application_events` is now `organization_applications`; `organization_memberships` is now `organization_staff`; `organizations` loses `approval_status`; `reviewed_by` and `reviewed_at` move from `organizations` to `organization_applications`; type `org_application_event` is gone; checks `platform.manage`, now `platform.org_application.review`; calls `assert_global_permission`, the new name of `assert_platform_permission` |
@@ -1896,8 +1899,11 @@ Every index in `002_indexes.sql`, in file order, and what happens to it:
 | `organizations` | `set_updated_at` | `update_updated_at_column` | keep | Same table; `update_updated_at_column` is kept |
 | `organizations` | `audit_trail` | `audit_trigger_func` | keep | Same table; only `audit_trigger_func` is rewritten |
 | `organizations` | `track_partnership_end` | `track_organization_partnership_end` | drop | `track_organization_partnership_end` is dropped |
+| `terms_acceptances` | `guard_append_only` | `guard_append_only` | new | Evidence of which wording a player accepted |
+| `organizer_agreement_acceptances` | `guard_append_only` | `guard_append_only` | new | The version in force for a past payout must stay answerable |
 | `organization_applications` | `audit_trail` | `audit_trigger_func` | new | Business verification; a rejected application is amended in place, so earlier versions survive only here |
 | `organization_pricing_plans` | `audit_trail` | `audit_trigger_func` | new | Sets an organization's commission tier |
+| `organization_pricing_plans` | `guard_append_only` | `guard_append_only` | new | The plan a past tournament was published under must stay answerable |
 | `organization_bank_accounts` | `set_updated_at` | `update_updated_at_column` | drop | `updated_at` removed |
 | `organization_bank_accounts` | `audit_trail` | `audit_trigger_func` | keep | Same table; only `audit_trigger_func` is rewritten |
 | `organization_documents` | `audit_trail` | `audit_trigger_func` | keep | Same table; only `audit_trigger_func` is rewritten |

@@ -95,8 +95,13 @@ function givenPayout(overrides: Record<string, unknown> = {}) {
           approval_status: "approved",
           entity_type: "company",
           registration_number: "202601000001",
-          agreement_version: ORGANIZER_AGREEMENT_VERSION,
-          agreement_accepted_at: "2026-08-03T00:00:00Z",
+          agreements: [
+            { version: "2020-01-01", accepted_at: "2020-01-02T00:00:00Z" },
+            {
+              version: ORGANIZER_AGREEMENT_VERSION,
+              accepted_at: "2026-08-03T00:00:00Z",
+            },
+          ],
         },
         bank: {
           bank_name: "Old Bank",
@@ -260,7 +265,11 @@ describe("loadPayoutReview", () => {
   });
 
   it("says whether the agreement is current", async () => {
-    expect((await loadPayoutReview(ID)).data?.organization.agreement_current).toBe(true);
+    const current = (await loadPayoutReview(ID)).data?.organization;
+    expect(current?.agreement_current).toBe(true);
+    expect(current?.agreement_version).toBe(ORGANIZER_AGREEMENT_VERSION);
+    expect(current?.agreement_accepted_at).toBe("2026-08-03T00:00:00Z");
+    expect(current).not.toHaveProperty("agreements");
     givenPayout({
       recipient: {
         id: ORG,
@@ -268,8 +277,7 @@ describe("loadPayoutReview", () => {
         approval_status: "approved",
         entity_type: "company",
         registration_number: null,
-        agreement_version: "2020-01-01",
-        agreement_accepted_at: null,
+        agreements: [{ version: "2020-01-01", accepted_at: "2020-01-02T00:00:00Z" }],
       },
     });
     tables.organization_documents = [{ data: [], error: null }];

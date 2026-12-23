@@ -8,6 +8,7 @@ import { ORGANIZER_AGREEMENT_VERSION } from "@/lib/reference/legal";
 import { internalErrorResponse } from "@/lib/http/internal-error";
 import { withAuditContext } from "@/services/supabase/audit-context";
 import { errorText, withRequestLocale } from "@/i18n/api-locale";
+import { AGREEMENT_ACCEPTANCES_EMBED } from "@/services/organizations/agreement";
 
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -85,7 +86,7 @@ async function handlePost(
   ] = await Promise.all([
     supabaseAdmin
       .from("organizations")
-      .select("id, agreement_version, agreement_accepted_at")
+      .select(`id, ${AGREEMENT_ACCEPTANCES_EMBED}`)
       .eq("id", orgId)
       .is("deleted_at", null)
       .single(),
@@ -141,37 +142,47 @@ async function handlePost(
 
   // Already on the current version — accepting again would only move the
   // timestamp, and the timestamp is evidence of when this version was accepted.
-  if (org.agreement_version === ORGANIZER_AGREEMENT_VERSION) {
+  const current = org.agreements.find(
+    (row) => row.version === ORGANIZER_AGREEMENT_VERSION,
+  );
+  if (current) {
     return NextResponse.json(
       {
         data: {
-          agreement_version: org.agreement_version,
-          agreement_accepted_at: org.agreement_accepted_at,
+          agreement_version: current.version,
+          agreement_accepted_at: current.accepted_at,
         },
       },
       { status: 200 },
     );
   }
 
-  const { data: updated, error: updateError } = await supabaseAdmin
-    .from("organizations")
-    .update({
-      agreement_version: ORGANIZER_AGREEMENT_VERSION,
-      agreement_accepted_at: new Date().toISOString(),
-      agreement_accepted_by: claims.id,
+  const { data: accepted, error: insertError } = await supabaseAdmin
+    .from("organizer_agreement_acceptances")
+    .insert({
+      organization_id: orgId,
+      version: ORGANIZER_AGREEMENT_VERSION,
+      accepted_by: claims.id,
     })
-    .eq("id", orgId)
-    .select("agreement_version, agreement_accepted_at")
+    .select("version, accepted_at")
     .single();
 
-  if (updateError) {
+  if (insertError) {
     return internalErrorResponse(
-      "POST /api/v1/organizations/[orgId]/agreement: updateError",
-      updateError,
+      "POST /api/v1/organizations/[orgId]/agreement: insertError",
+      insertError,
     );
   }
 
-  return NextResponse.json({ data: updated }, { status: 200 });
+  return NextResponse.json(
+    {
+      data: {
+        agreement_version: accepted.version,
+        agreement_accepted_at: accepted.accepted_at,
+      },
+    },
+    { status: 200 },
+  );
 }
 
 export const POST = withRequestLocale(
