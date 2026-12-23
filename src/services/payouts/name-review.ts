@@ -27,11 +27,12 @@ export interface BankNameReviews {
 const LIMIT = 100;
 const DECIDED_SHOWN = 20;
 
-const COMMON = `id, bank_name, account_holder, account_number, bank_holder_name, status,
-  is_active, created_at, name_reviewed_at, name_review_note`;
+const COMMON = `id, bank_name, account_holder, account_number,
+  bank_holder_name:chip_bank_holder_name, status, is_active, created_at,
+  name_reviewed_at:reviewed_at, name_review_note:review_note`;
 
 const ACTIVE_IN_REVIEW_OR_DECIDED =
-  "and(status.eq.name_mismatch,is_active.is.true),name_reviewed_at.not.is.null";
+  "and(status.eq.name_mismatch,is_active.is.true),reviewed_at.not.is.null";
 
 type CommonRow = Omit<
   BankNameReview,

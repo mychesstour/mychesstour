@@ -181,7 +181,8 @@ describe("GET /api/v1/organizations/[orgId]/bank-account", () => {
         account_number: "514012345678",
         status: "verified",
         rejection_reason: null,
-        verified_at: "2026-03-01T00:00:00Z",
+        checked_at: "2026-03-01T00:00:00Z",
+        bank_holder_name: "KL CHESS ASSOCIATION",
       },
       error: null,
     });
@@ -196,6 +197,30 @@ describe("GET /api/v1/organizations/[orgId]/bank-account", () => {
     const { data } = JSON.parse(body);
     expect(data.account_number_last4).toBe("5678");
     expect(data).not.toHaveProperty("account_number");
+    expect(data.verified_at).toBe("2026-03-01T00:00:00Z");
+    expect(data).not.toHaveProperty("checked_at");
+  });
+
+  it("gives a verified_at only for a verified account, though CHIP checked a rejected one too", async () => {
+    maybeSingle().mockResolvedValue({
+      data: {
+        bank_name: "Maybank",
+        bank_code: "MBBEMYKL",
+        account_holder: "KL Chess Association",
+        account_number: "514012345678",
+        status: "rejected",
+        rejection_reason: "Non-Active Status",
+        checked_at: "2026-03-01T00:00:00Z",
+        bank_holder_name: null,
+      },
+      error: null,
+    });
+
+    const { data } = await (await GET(makeGet(), params())).json();
+    expect(data.verified_at).toBeNull();
+    expect(builder.select).toHaveBeenCalledWith(
+      expect.stringContaining("bank_holder_name:chip_bank_holder_name"),
+    );
   });
 
   it("reads only the active row", async () => {

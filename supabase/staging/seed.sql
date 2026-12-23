@@ -499,7 +499,7 @@ BEGIN
     -- them until payouts run against a sandbox.
     INSERT INTO public.organization_bank_accounts (
       organization_id, bank_name, bank_code, account_holder, account_number,
-      status, chip_bank_account_id, verified_at, bank_holder_name, created_by
+      status, chip_bank_account_id, checked_at, chip_bank_holder_name, created_by
     ) VALUES (
       new_org_id, org_bank_names[i], org_bank_codes[i], org_names[i],
       '5140' || lpad((1000000 + i * 98765)::text, 8, '0'),

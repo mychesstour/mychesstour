@@ -121,7 +121,7 @@ const fullName = (u: RawUser) =>
   [u.first_name, u.last_name].filter(Boolean).join(" ") || "Unknown";
 
 const BANK_COLUMNS =
-  "bank_name, account_holder, account_number, status, is_active, bank_holder_name";
+  "bank_name, account_holder, account_number, status, is_active, bank_holder_name:chip_bank_holder_name";
 
 export async function loadPayoutReview(
   payoutId: string,
