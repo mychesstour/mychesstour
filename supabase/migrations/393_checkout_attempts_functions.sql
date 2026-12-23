@@ -102,6 +102,7 @@ GRANT EXECUTE ON FUNCTION assert_payer_acts_for(uuid, uuid) TO service_role;
 --                   for a tier with no min_rating
 --   age_based       whole-year age on age_cutoff_date, min_age inclusive,
 --                   max_age exclusive
+--   nationality     the player's nationality is the fee's
 --   oku             the player's OKU card is approved (oku_verified)
 -- The price is amount_cents, minus early_bird_discount_cents before
 -- early_bird_until, or plus late_fee_cents from late_from; fixed here.
@@ -295,6 +296,7 @@ BEGIN
                 OR v_rating > v_fee.max_rating))
        OR (v_fee.tier = 'age_based'
            AND (v_age IS NULL OR v_age < v_fee.min_age OR v_age >= v_fee.max_age))
+       OR (v_fee.tier = 'nationality' AND v_player.nationality IS DISTINCT FROM v_fee.nationality)
        OR (v_fee.tier = 'oku' AND NOT oku_verified(v_player)) THEN
       RAISE EXCEPTION 'FEE_NOT_ELIGIBLE: participant % does not qualify for entry fee %', v_player_id, v_fee_id
         USING ERRCODE = 'P0001';
