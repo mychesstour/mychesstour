@@ -538,6 +538,7 @@ const AMEND: AmendApplication = {
   entityType: "company",
   registrationNumber: "202001234567",
   registeredName: "KL Chess Association Sdn Bhd",
+  documentsDeletedAt: "2027-01-22T04:00:00.000Z",
   documents: [
     {
       id: "cccccccc-0000-0000-0000-000000000001",
@@ -599,6 +600,21 @@ describe("ApplyForm — amending a rejected application", () => {
     expect(screen.getByText("ssm-blurry.pdf")).toBeDefined();
     // The agreement is accepted again, never carried over.
     expect(getAgreementCheckbox().checked).toBe(false);
+  });
+
+  it("says when the uploaded documents will be deleted", () => {
+    render(<ApplyForm amend={AMEND} />);
+    expect(
+      screen.getByText(/^These files are deleted on 22 Jan(uary)? 2027\./),
+    ).toBeDefined();
+  });
+
+  it("says why there are none once they have been deleted", () => {
+    render(<ApplyForm amend={{ ...AMEND, documents: [] }} />);
+    expect(
+      screen.getByText(/declined more than 30 days ago\. Please upload them/),
+    ).toBeDefined();
+    expect(screen.queryByText(/These files are deleted on/)).toBeNull();
   });
 
   it("resubmits with PUT, keeping the documents left in place", async () => {

@@ -760,7 +760,7 @@ describe("sendOrganizerApplicationReviewEmail", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockLoadTemplate.mockReturnValue(
-      "{{recipientName}}|{{organizationName}}|{{dashboardUrl}}|{{applicationsUrl}}|{{siteUrl}}|{{rejectionReason}}",
+      "{{recipientName}}|{{organizationName}}|{{dashboardUrl}}|{{applicationsUrl}}|{{siteUrl}}|{{rejectionReason}}|{{documentsNote}}",
     );
     mockSend.mockResolvedValue({ error: null });
   });
@@ -788,6 +788,27 @@ describe("sendOrganizerApplicationReviewEmail", () => {
     expect(sent().html).toContain("Attach the &lt;SSM&gt; certificate");
     expect(sent().html).toContain("/my/organizations/applications|");
   });
+
+  it.each([
+    ["en", "Resubmit before 22 Jan"],
+    ["ms", "Hantar semula sebelum 22 Jan"],
+  ] as const)(
+    "tells a declined applicant when their documents are deleted (%s)",
+    async (locale, text) => {
+      await sendOrganizerApplicationReviewEmail(
+        "a@example.com",
+        {
+          ...base,
+          approved: false,
+          rejectionReason: "Unreadable",
+          documentsDeletedAt: "2027-01-22T04:00:00.000Z",
+        },
+        locale,
+      );
+      expect(sent().html).toContain(text);
+      expect(sent().html).not.toContain("{{");
+    },
+  );
 
   it("escapes the applicant-supplied organization name", async () => {
     await sendOrganizerApplicationReviewEmail("a@example.com", {

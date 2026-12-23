@@ -13,7 +13,7 @@ The documents are rows in `organization_documents` pointing at files in the priv
 
 If both apply, the earlier date counts. There is no separate "partnership ended" stamp any more (`partnership_ended_at` and `end_organization_partnership` were dropped in #1092 and #1098), and no hold table (`organization_document_holds` is gone).
 
-For those 30 days a rejected applicant can amend and resubmit (#582) without uploading everything again. Resubmitting puts the application back under review, which stops the clock. After the purge they can still resubmit, but need to upload at least one document again.
+For those 30 days a rejected applicant can amend and resubmit (#582) without uploading everything again. Resubmitting puts the application back under review, which stops the clock. After the purge they can still resubmit, but need to upload at least one document again. The rejection email and the amend page give the date (`REJECTED_DOCUMENT_DAYS` in `src/lib/organizations/document-retention.ts`, which a test keeps equal to the SQL).
 
 The purge still skips an organization while a payout to it or for its tournaments hasn't settled.
 

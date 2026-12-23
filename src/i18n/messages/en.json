@@ -1154,7 +1154,9 @@
     "submitting": "Submitting…",
     "resubmit": "Resubmit Application",
     "submit": "Submit Application",
-    "verificationDocsInput": "Verification documents"
+    "verificationDocsInput": "Verification documents",
+    "documentsDeletedOn": "These files are deleted on {date}. Resubmit before then, or you'll need to upload them again.",
+    "documentsDeleted": "The files you uploaded before have been deleted, because your application was declined more than {days} days ago. Please upload them again."
   },
   "OrgApplications": {
     "metaTitle": "My Organizations",
@@ -2197,7 +2199,8 @@
       "subject": "{organizer} nominated {nominee} to receive a tournament payout"
     },
     "applicationReview": {
-      "subject": "{approved, select, yes {{org} is approved on MY Chess Tour} other {Your application for {org} was declined}}"
+      "subject": "{approved, select, yes {{org} is approved on MY Chess Tour} other {Your application for {org} was declined}}",
+      "documentsNote": "Resubmit before {date} and you can keep the documents you uploaded. They are deleted on that date, and after that you would need to upload them again."
     },
     "memberRole": {
       "adminLabel": "an admin",

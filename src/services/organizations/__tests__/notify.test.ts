@@ -48,7 +48,7 @@ const ORG = "22222222-2222-2222-2222-222222222222";
 
 function givenOrg(
   overrides: Record<string, unknown> = {},
-  application: { status: string; review_note?: string | null } = {
+  application: { status: string; review_note?: string | null; reviewed_at?: string | null } = {
     status: "approved",
   },
 ) {
@@ -99,7 +99,14 @@ describe("notifyApplicationReviewed", () => {
   });
 
   it("emails a rejection only to the applicant, by their name, with the reason", async () => {
-    givenOrg({}, { status: "rejected", review_note: "Missing SSM document" });
+    givenOrg(
+      {},
+      {
+        status: "rejected",
+        review_note: "Missing SSM document",
+        reviewed_at: "2026-12-23T04:00:00+00:00",
+      },
+    );
     await notifyApplicationReviewed(ORG);
 
     expect(mockReview).toHaveBeenCalledOnce();
@@ -109,6 +116,7 @@ describe("notifyApplicationReviewed", () => {
       orgId: ORG,
       approved: false,
       rejectionReason: "Missing SSM document",
+      documentsDeletedAt: "2027-01-22T04:00:00.000Z",
     }, "en");
   });
 
