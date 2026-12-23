@@ -1,3 +1,4 @@
+import { earliestBirthDate } from "@/lib/tournaments/age-cutoff";
 import { useLocale, useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
 import type {
@@ -10,6 +11,7 @@ import {
   listFeeRows,
 } from "../../utils";
 import {
+  formatCalendarDate,
   formatCalendarDateRange,
   formatInstantDate,
   getTodayInTimeZone,
@@ -264,6 +266,18 @@ export default function TournamentDetail({
               ))}
             </tbody>
           </table>
+          {t.age_cutoff_date &&
+            t.entry_fees.some((fee) => fee.tier === "age_based") && (
+              <p className="font-lato text-text-muted mt-2 text-xs">
+                {tr("agesCountedOn", {
+                  date: formatCalendarDate(
+                    t.age_cutoff_date,
+                    undefined,
+                    locale,
+                  ),
+                })}
+              </p>
+            )}
         </Section>
 
         {/* Prizes */}
@@ -346,6 +360,21 @@ export default function TournamentDetail({
                         ? tr("yearsMin", { min: t.restrictions.min_age })
                         : tr("yearsMax", { max: t.restrictions.max_age ?? 0 })
                   }
+                />
+              )}
+              {t.restrictions.max_age != null && t.age_cutoff_date && (
+                <InfoRow
+                  label={tr("born")}
+                  value={tr("bornFrom", {
+                    date: formatCalendarDate(
+                      earliestBirthDate(
+                        t.restrictions.max_age,
+                        t.age_cutoff_date,
+                      ),
+                      undefined,
+                      locale,
+                    ),
+                  })}
                 />
               )}
               {t.restrictions.gender && (

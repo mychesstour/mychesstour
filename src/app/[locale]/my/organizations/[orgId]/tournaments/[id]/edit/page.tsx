@@ -21,6 +21,7 @@ import type {
   PersistedState,
 } from "@/app/[locale]/my/organizations/[orgId]/tournaments/create/types";
 import WizardShell from "@/app/[locale]/my/organizations/[orgId]/tournaments/create/_components/WizardShell";
+import { DEFAULT_AGE_CUTOFF, ageCutoffOf } from "@/lib/tournaments/age-cutoff";
 import { fromPersistedRestrictions } from "@/app/[locale]/my/organizations/[orgId]/tournaments/create/_components/restrictions";
 import { fromEntryFees } from "@/app/[locale]/my/organizations/[orgId]/tournaments/create/_components/entryFees";
 import {
@@ -73,6 +74,7 @@ interface TournamentForEdit {
   entry_fees: EntryFee[] | null;
   prizes: PrizeCategoryRow[];
   restrictions: PersistedRestriction[] | null;
+  age_cutoff_date: string | null;
   schedule?: ScheduleItem[];
   beneficiary: {
     organization_id: string;
@@ -157,6 +159,8 @@ function buildInitialData(t: TournamentForEdit): PersistedState {
     fideRated: t.is_fide_rated,
     mcfRated: t.is_national_rated,
     restrictions,
+    ageCutoff:
+      ageCutoffOf(t.age_cutoff_date, t.start_date) ?? DEFAULT_AGE_CUTOFF,
     schedule: toScheduleRows(t.schedule ?? []),
   };
 

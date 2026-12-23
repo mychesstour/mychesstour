@@ -1,3 +1,8 @@
+import {
+  DEFAULT_AGE_CUTOFF,
+  ageCutoffDate,
+  isAgeCutoff,
+} from "@/lib/tournaments/age-cutoff";
 import { supabaseAdmin } from "@/services/supabase/admin";
 import {
   getAuthClaims,
@@ -14,10 +19,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { internalErrorResponse } from "@/lib/http/internal-error";
 import { withAuditContext } from "@/services/supabase/audit-context";
 import { errorText, withRequestLocale } from "@/i18n/api-locale";
-import {
-  ageCutoffDate,
-  restrictionColumnsFromInput,
-} from "@/lib/tournaments/restrictions";
+import { restrictionColumnsFromInput } from "@/lib/tournaments/restrictions";
 import {
   parseEntryFees,
   replaceEntryFees,
@@ -77,6 +79,7 @@ interface CreateTournamentBody {
   entry_fees?: unknown;
   prizes?: unknown;
   restrictions?: Restriction[];
+  age_cutoff?: unknown;
   schedule?: unknown;
 }
 
@@ -270,7 +273,23 @@ async function handlePost(
   const prizes = parsePrizes(body.prizes ?? []);
   if (!prizes.ok) return prizes.response;
 
-  const restricted = restrictionColumnsFromInput(body.restrictions, start_date);
+  const ageCutoff = body.age_cutoff ?? DEFAULT_AGE_CUTOFF;
+  if (!isAgeCutoff(ageCutoff)) {
+    return NextResponse.json(
+      {
+        error: {
+          code: "VALIDATION_ERROR",
+          message: errorText("invalidRestrictions"),
+        },
+      },
+      { status: 400 },
+    );
+  }
+  const restricted = restrictionColumnsFromInput(
+    body.restrictions,
+    start_date,
+    ageCutoff,
+  );
   if (!restricted.ok) {
     return NextResponse.json(
       {
@@ -290,7 +309,7 @@ async function handlePost(
     restricted.columns.age_cutoff_date === null &&
     entryFees.fees.some((f) => f.tier === "age_based")
   ) {
-    restricted.columns.age_cutoff_date = ageCutoffDate(start_date);
+    restricted.columns.age_cutoff_date = ageCutoffDate(start_date, ageCutoff);
   }
 
   const { data: tournament, error: insertError } = await supabaseAdmin

@@ -60,6 +60,7 @@ const INITIAL: PersistedState = {
     fideRated: false,
     mcfRated: true,
     restrictions: [],
+    ageCutoff: "january_1",
     schedule: [],
   },
   feesData: {

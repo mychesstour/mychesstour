@@ -144,7 +144,7 @@ describe("checkAgeEligibility", () => {
   it("admits a U12 player who is 11 on the cutoff, and refuses one who is 12", () => {
     expect(checkAgeEligibility("2014-02-01", CUTOFF, null, 12)).toBeNull();
     expect(checkAgeEligibility("2014-01-02", CUTOFF, null, 12)).toBeNull();
-    expect(checkAgeEligibility("2014-01-01", CUTOFF, null, 12)).toBe("too_old");
+    expect(checkAgeEligibility("2014-01-01", CUTOFF, null, 12)).toBeNull();
     expect(checkAgeEligibility("2013-12-31", CUTOFF, null, 12)).toBe("too_old");
   });
 

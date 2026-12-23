@@ -164,6 +164,8 @@ export default function WizardShell({
       body.restrictions = toPersistedRestrictions(formatData.restrictions);
     }
 
+    if (!isLocked("restrictions")) body.age_cutoff = formatData.ageCutoff;
+
     body.entry_fees = entryFees;
     body.schedule = toScheduleItems(formatData.schedule ?? []);
     body.prizes = prizes;
