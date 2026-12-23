@@ -30,9 +30,10 @@ A tournament moves through these stages, in this order. A field locked at one st
 | schedule (`tournament_schedules`, #524) | ✓ | ✓ | ✓ | ✗ | ✗ |
 | `venue_country`, `venue_state` (and the derived `timezone`) | ✓ | ✓ | ✗ | ✗ | ✗ |
 | `start_date`, `end_date` | ✓ | ✓ | ✗ | ✗ | ✗ |
-| `format` (`format`, `rounds`), `time_control` (`time_control_category`, `base_minutes`, `increment_seconds`, `delay_seconds`) | ✓ | ✓ | ✗ | ✗ | ✗ |
+| `format` (`format`), `time_control` (`time_control_category`, `base_minutes`, `increment_seconds`, `delay_seconds`) | ✓ | ✓ | ✗ | ✗ | ✗ |
 | `is_fide_rated`, `is_national_rated` | ✓ | ✓ | ✗ | ✗ | ✗ |
 | restrictions (`max_rating`, `min_age`, `max_age`, `age_cutoff`, `nationality`, `gender`) | ✓ | ✓ | ✗ | ✗ | ✗ |
+| `rounds` | ✓ | ✓ | ✓ | ✗ | ✗ |
 | `max_participants` (capacity) | ✓ | ✓ | ↑ | ✗ | ✗ |
 | entry fees (`tournament_entry_fees`, #1104; the database freezes them at the first registration, paid or not) | ✓ | ✓ | ✗ | ✗ | ✗ |
 | `prizes` | ✓ | ✓ | ✗ | ✗ | ✗ |
@@ -44,6 +45,7 @@ A tournament moves through these stages, in this order. A field locked at one st
 - **At the first payment**, the fields that define what the player bought into lock: the price and prizes, who receives the money, when and where it runs, what kind of event it is, and who may enter. Changing any of them rewrites a transaction that has already happened. Tightening eligibility could disqualify someone who already paid. Moving the dates could make the event impossible for them to attend. The venue country decides which payout rails the money moves on. **A tournament that has to move after taking payment goes through a reschedule request** (see [reschedule-flow.md](./reschedule-flow.md)), not an edit: an admin approves the new dates and each paid player can keep their place or take a full refund.
 - **Capacity can still go up after the first payment, but not down.** More places harms nobody who has paid, and lets an organizer whose event sells out open more. Fewer places could leave a paid player without a seat. Once the tournament starts, registration has closed, so capacity locks with everything else. The rule lives in `INCREASE_ONLY_FROM` in the policy module; `isChangeAllowed` combines it with the locks.
 - **Capacity never goes below the seats already taken**, at any stage (#591). Settlement doesn't re-check capacity, because a player mid-checkout was promised the seat when the hold was taken. So before this, an organizer could lower capacity under live holds and all of them would still confirm: five players against a capacity of three. The floor is confirmed registrations plus live holds. It matters before the first payment; after it, increase-only already covers it.
+- **The number of rounds stays editable until the start**: organizers set it to the turnout, which they know only once players have paid. The API takes it as `rounds`, beside `format`.
 - **The schedule stays editable until the start**, after a payment too. The dates are what a player paid for and they lock; the times inside those days are logistics, like the hall. Items must fall within the dates (`replace_tournament_schedule` refuses anything else, and a published tournament can't be shortened past an item: `trg_tournament_schedules_dates`, checked when a draft is published too), and they move with the start date when it changes, keeping their wall-clock times, so an approved reschedule carries the schedule along.
 
 ## Schedule times are wall-clock times

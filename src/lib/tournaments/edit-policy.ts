@@ -30,6 +30,7 @@ export type EditableField =
   | "end_date"
   | "registration_deadline"
   | "format"
+  | "rounds"
   | "time_control"
   | "is_fide_rated"
   | "is_national_rated"
@@ -64,6 +65,7 @@ const LOCKS_AT: Record<EditableField, OrderedStage> = {
   venue_city: "ongoing",
   registration_deadline: "ongoing",
   max_participants: "ongoing",
+  rounds: "ongoing",
   schedule: "ongoing",
 
   description: "completed",

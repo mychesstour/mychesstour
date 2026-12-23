@@ -113,7 +113,8 @@ const VALID_BODY = {
   // derives the timezone from it, so "Kuala Lumpur" is not a state.
   venue_state: "W.P. Kuala Lumpur",
   venue_city: "Jalan Pinang, 50088 KL",
-  format: { type: "rapid", system: "swiss", rounds: 7 },
+  format: { type: "rapid", system: "swiss" },
+  rounds: 7,
   time_control: { base_minutes: 10, increment_seconds: 5, delay_seconds: 0 },
   start_date: "2026-08-15",
   end_date: "2026-08-16",
@@ -236,7 +237,8 @@ describe("POST /api/v1/organizations/[orgId]/tournaments", () => {
       const res = await POST(
         makeRequest(ORG_ID, {
           ...VALID_BODY,
-          format: { type: "classical", system: "swiss", rounds: 7 },
+          format: { type: "classical", system: "swiss" },
+          rounds: 7,
         }),
         { params: Promise.resolve({ orgId: ORG_ID }) },
       );
@@ -272,7 +274,8 @@ describe("POST /api/v1/organizations/[orgId]/tournaments", () => {
       const res = await POST(
         makeRequest(ORG_ID, {
           ...VALID_BODY,
-          format: { type: "bullet", system: "swiss", rounds: 7 },
+          format: { type: "bullet", system: "swiss" },
+          rounds: 7,
         }),
         { params: Promise.resolve({ orgId: ORG_ID }) },
       );

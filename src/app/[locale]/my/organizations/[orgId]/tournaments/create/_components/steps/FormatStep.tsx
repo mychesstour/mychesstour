@@ -315,34 +315,35 @@ export default function FormatStep() {
             )}
           </div>
         </div>
-
-        {/* Number of Rounds */}
-        <div className="form-group">
-          <div className="label-row">
-            <label htmlFor={`${uid}-rounds`} className="input-label">
-              {t("rounds")}
-            </label>
-            <span aria-hidden="true" className="text-danger ml-0.5 text-sm">
-              *
-            </span>
-          </div>
-          <input
-            id={`${uid}-rounds`}
-            type="number"
-            className={`input w-32 ${showErrors && errors.rounds ? "input-error" : ""}`}
-            value={form.rounds === "" ? "" : String(form.rounds)}
-            min={1}
-            max={20}
-            onChange={(e) => {
-              const raw = e.target.value;
-              field("rounds", raw === "" ? "" : Number(raw));
-            }}
-          />
-          {showErrors && errors.rounds && (
-            <p className="input-hint error">{errorText(errors.rounds)}</p>
-          )}
-        </div>
       </LockedFieldset>
+
+      {/* Number of Rounds */}
+      <div className="form-group">
+        <div className="label-row">
+          <label htmlFor={`${uid}-rounds`} className="input-label">
+            {t("rounds")}
+          </label>
+          <span aria-hidden="true" className="text-danger ml-0.5 text-sm">
+            *
+          </span>
+        </div>
+        <input
+          id={`${uid}-rounds`}
+          type="number"
+          disabled={isLocked("rounds")}
+          className={`input w-32 ${showErrors && errors.rounds ? "input-error" : ""}`}
+          value={form.rounds === "" ? "" : String(form.rounds)}
+          min={1}
+          max={20}
+          onChange={(e) => {
+            const raw = e.target.value;
+            field("rounds", raw === "" ? "" : Number(raw));
+          }}
+        />
+        {showErrors && errors.rounds && (
+          <p className="input-hint error">{errorText(errors.rounds)}</p>
+        )}
+      </div>
 
       <SectionHeader>{t("timeControl")}</SectionHeader>
 

@@ -73,6 +73,7 @@ import {
   FORMAT_COLUMN_KEYS,
   TIME_CONTROL_COLUMN_KEYS,
   formatColumnsFromInput,
+  roundsFromInput,
   timeControlColumnsFromInput,
   timeControlFitsCategory,
 } from "@/lib/tournaments/format";
@@ -100,7 +101,6 @@ async function handleGet(
 interface FormatInput {
   type?: string;
   system?: string;
-  rounds?: number;
 }
 
 interface TimeControlInput {
@@ -125,6 +125,7 @@ interface UpdateTournamentBody {
   venue_country?: unknown;
   // No `timezone`: it is derived from venue_country + venue_state, not accepted.
   format?: FormatInput;
+  rounds?: unknown;
   time_control?: TimeControlInput;
   start_date?: unknown;
   end_date?: unknown;
@@ -610,6 +611,12 @@ async function handlePatch(
     const format = formatColumnsFromInput(body.format);
     if (!format) return invalidFormatResponse();
     Object.assign(patch, format);
+  }
+
+  if ("rounds" in body) {
+    const rounds = roundsFromInput(body.rounds);
+    if (rounds === undefined) return invalidFormatResponse();
+    patch.rounds = rounds;
   }
 
   if (
