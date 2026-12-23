@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { localePath } from "@/i18n/server";
 import NavBar from "@/components/NavBar";
 import { getAuthClaims } from "@/services/supabase/permission";
-import { supabaseAdmin } from "@/services/supabase/admin";
+import { createClient } from "@/services/supabase/server";
 import {
   APPLICATIONS_EMBED,
   latestApplication,
@@ -50,7 +50,8 @@ export default async function AmendApplicationPage({
     redirect(await localePath(APPLICATIONS_PATH));
   }
 
-  const { data: org } = await supabaseAdmin
+  const supabase = await createClient();
+  const { data: org } = await supabase
     .from("organizations")
     .select(`id, name, description, links, email, phone, ${APPLICATIONS_EMBED}`)
     .eq("id", id)
@@ -63,7 +64,7 @@ export default async function AmendApplicationPage({
     redirect(await localePath(APPLICATIONS_PATH));
   }
 
-  const { data: documentRows } = await supabaseAdmin
+  const { data: documentRows } = await supabase
     .from("organization_documents")
     .select("id, original_filename")
     .eq("organization_id", id)
