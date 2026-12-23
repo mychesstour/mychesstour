@@ -184,10 +184,10 @@ describe("GET /organizations/[orgId]/payouts", () => {
     expect(data.payouts[0]).toMatchObject({
       tournament_name: "KL Open",
       kind: "early",
-      approval: "approved",
+      request_status: "approved",
       amount_cents: 40000,
       reason: "Venue deposit",
-      receipt_url: "https://chip.test/r/1",
+      chip_receipt_url: "https://chip.test/r/1",
       is_beneficiary: false,
     });
   });
@@ -231,11 +231,11 @@ describe("GET /organizations/[orgId]/payouts", () => {
     ]);
     expect(data.payouts[0]).toMatchObject({
       kind: "early",
-      approval: "rejected",
+      request_status: "rejected",
       status: "pending",
       amount_cents: 25000,
       reason: "Prize fund",
-      rejection_reason: "Send the invoice",
+      review_note: "Send the invoice",
     });
   });
 

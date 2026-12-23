@@ -88,7 +88,7 @@ function PersonRow({
           <p className="font-lato text-text-muted text-xs">
             {t("since", {
               relationship: format.relationship(person.relationship),
-              date: format.date(person.since),
+              date: format.date(person.created_at),
             })}
           </p>
         </div>
@@ -167,7 +167,7 @@ function InvitationRow({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <p className="font-lato text-text-primary text-sm">
-            {invitation.email}
+            {invitation.target_email}
           </p>
           <p className="font-lato text-text-muted text-xs">
             {expired
@@ -186,7 +186,7 @@ function InvitationRow({
             className="font-lato text-text-muted hover:text-text-secondary text-sm underline"
             disabled={busy}
             onClick={() => run(onResend)}
-            aria-label={t("resendLabel", { email: invitation.email })}
+            aria-label={t("resendLabel", { email: invitation.target_email })}
           >
             {t("resend")}
           </button>
@@ -195,7 +195,7 @@ function InvitationRow({
             className="font-lato text-text-muted hover:text-text-secondary text-sm underline"
             disabled={busy}
             onClick={() => run(onWithdraw)}
-            aria-label={t("withdrawLabel", { email: invitation.email })}
+            aria-label={t("withdrawLabel", { email: invitation.target_email })}
           >
             {t("withdraw")}
           </button>
@@ -245,7 +245,7 @@ export default function HelpersCard() {
       const res = await fetch("/api/v1/me/helpers", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: to, relationship: as }),
+        body: JSON.stringify({ target_email: to, relationship: as }),
       });
       if (!res.ok) {
         return errorMessage(res, t("sendFailed"));
@@ -253,8 +253,8 @@ export default function HelpersCard() {
       const json = await res.json();
       setInviteNotice(
         json.data.email_sent
-          ? t("sent", { email: json.data.email })
-          : t("savedNotSent", { email: json.data.email }),
+          ? t("sent", { email: json.data.target_email })
+          : t("savedNotSent", { email: json.data.target_email }),
       );
       await load();
       return null;
@@ -354,7 +354,10 @@ export default function HelpersCard() {
                           )
                         }
                         onResend={() =>
-                          invite(invitation.email, invitation.relationship)
+                          invite(
+                            invitation.target_email,
+                            invitation.relationship,
+                          )
                         }
                       />
                     ))}

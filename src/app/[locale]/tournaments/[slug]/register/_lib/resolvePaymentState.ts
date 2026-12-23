@@ -25,7 +25,7 @@ export interface ResolvedCheckout {
 type Reconciled = "paid" | "failed" | "pending" | "unsettled";
 
 const REGISTRATION_COLUMNS =
-  "id, player_id, tournament_id, status, created_at, confirmed_at, cancelled_at, cancellation_reason, current_payment_id, ...tournament_entry_fees!registrations_tournament_id_entry_fee_id_fkey(fee_tier:tier)";
+  "id, player_id, tournament_id, status, created_at, confirmed_at, cancelled_at, cancellation_reason, current_payment_id, ...tournament_entry_fees!registrations_tournament_id_entry_fee_id_fkey(tier)";
 
 function isPastHold(dueAt: string): boolean {
   return Date.now() >= new Date(dueAt).getTime();

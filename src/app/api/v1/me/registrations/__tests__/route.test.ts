@@ -288,7 +288,7 @@ describe("GET /api/v1/me/registrations", () => {
       const item = json.data[0];
 
       expect(item.id).toBe("reg-1");
-      expect(item.fee_tier).toBe("standard");
+      expect(item.tier).toBe("standard");
       expect(item.status).toBe("confirmed");
       expect(item.created_at).toBe("2026-02-22T12:00:00Z");
       expect(item.confirmed_at).toBe("2026-02-22T12:01:30Z");
@@ -334,7 +334,7 @@ describe("GET /api/v1/me/registrations", () => {
       const res = await GET(makeRequest());
       const json = await res.json();
 
-      expect(json.data[0].fee_tier).toBe("titled_players");
+      expect(json.data[0].tier).toBe("titled_players");
       expect(json.data[0].entry_fee_cents).toBe(0);
     });
 

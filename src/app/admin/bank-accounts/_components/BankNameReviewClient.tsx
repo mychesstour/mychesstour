@@ -78,7 +78,7 @@ function AccountDetails({ review }: { review: BankNameReview }) {
         <NameRow label="Submitted holder">{review.account_holder}</NameRow>
       )}
       <NameRow label="Bank holder name">
-        {review.bank_holder_name ?? (
+        {review.chip_bank_holder_name ?? (
           <span className="text-danger">Not returned by CHIP</span>
         )}
       </NameRow>
@@ -179,17 +179,14 @@ function DecidedCard({ review }: { review: BankNameReview }) {
         <span className={confirmed ? "text-success" : "text-danger"}>
           {confirmed ? "Confirmed" : "Rejected"}
         </span>
-        {review.name_reviewed_at && (
+        {review.reviewed_at && (
           <span className="text-text-muted">
             {" "}
-            on {formatDate(review.name_reviewed_at)}
+            on {formatDate(review.reviewed_at)}
           </span>
         )}
-        {review.name_review_note && (
-          <span className="text-text-primary">
-            {" "}
-            — {review.name_review_note}
-          </span>
+        {review.review_note && (
+          <span className="text-text-primary"> — {review.review_note}</span>
         )}
       </p>
     </li>

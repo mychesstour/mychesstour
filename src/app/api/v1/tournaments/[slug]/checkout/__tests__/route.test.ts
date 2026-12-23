@@ -233,7 +233,7 @@ function liveAttempt({
     id: `reg-${id}`,
     player_id: id,
     status: "pending_payment",
-    fee_tier: "standard",
+    tier: "standard",
     current_payment_id: `live-pay-${id}`,
   }));
   currentPayments = participants.map((id) => ({ id: `live-pay-${id}`, checkout_attempt_id: "live-attempt" }));
@@ -531,7 +531,7 @@ describe("checkout — one player", () => {
 
 describe("checkout — existing registrations", () => {
   it("says you're already registered", async () => {
-    existing = [{ id: "reg-1", player_id: ME, status: "confirmed", fee_tier: "standard", current_payment_id: "p" }];
+    existing = [{ id: "reg-1", player_id: ME, status: "confirmed", tier: "standard", current_payment_id: "p" }];
 
     const res = await checkout();
 
@@ -543,7 +543,7 @@ describe("checkout — existing registrations", () => {
   });
 
   it("refuses a withdrawn registration", async () => {
-    existing = [{ id: "reg-1", player_id: ME, status: "withdrawn", fee_tier: "standard", current_payment_id: "p" }];
+    existing = [{ id: "reg-1", player_id: ME, status: "withdrawn", tier: "standard", current_payment_id: "p" }];
 
     const res = await checkout();
 
@@ -552,7 +552,7 @@ describe("checkout — existing registrations", () => {
   });
 
   it.each(["payment_failed", "payment_expired"])("starts a fresh attempt for a registration cancelled for %s", async (reason) => {
-    existing = [{ id: "reg-1", player_id: ME, status: "cancelled", cancellation_reason: reason, fee_tier: "standard", current_payment_id: "p" }];
+    existing = [{ id: "reg-1", player_id: ME, status: "cancelled", cancellation_reason: reason, tier: "standard", current_payment_id: "p" }];
 
     const res = await checkout({ entry_fee_id: 1 });
 
@@ -741,7 +741,7 @@ describe("checkout — several players at once (#506)", () => {
   });
 
   it("names the dependent who is already registered", async () => {
-    existing = [{ id: "reg-kai", player_id: KAI, status: "confirmed", fee_tier: "age_based", current_payment_id: "p" }];
+    existing = [{ id: "reg-kai", player_id: KAI, status: "confirmed", tier: "age_based", current_payment_id: "p" }];
 
     const res = await checkout(cart);
     const json = await res.json();

@@ -14,11 +14,11 @@ export interface AdminPayout {
   request_id: number | null;
   kind: "automatic" | "early";
   status: PayoutStatus;
-  approval: "pending" | "approved" | "rejected";
+  request_status: "pending" | "approved" | "rejected";
   amount_cents: number;
   failure_reason: string | null;
   failure_detail: string | null;
-  receipt_url: string | null;
+  chip_receipt_url: string | null;
   awaiting_budget: boolean;
   can_resend: boolean;
   can_retry: boolean;
@@ -28,7 +28,7 @@ export interface AdminPayout {
   organizer: { id: string; name: string } | null;
   recipient: { id: string; name: string } | null;
   is_beneficiary: boolean;
-  bank: { name: string; account_last4: string; status: string } | null;
+  bank: { bank_name: string; account_last4: string; status: string } | null;
 }
 
 export interface AdminPayoutCandidate {
@@ -100,12 +100,12 @@ export async function loadAdminPayoutQueue(): Promise<
       request_id: p.early_payout_request_id,
       kind: p.early_payout_request_id === null ? "automatic" : "early",
       status: p.status,
-      approval: "approved",
+      request_status: "approved",
       amount_cents: p.amount_cents,
       failure_reason:
         p.status === "failed" ? describePayoutFailure(p.failure_reason) : null,
       failure_detail: p.status === "failed" ? p.failure_reason : null,
-      receipt_url: p.chip_receipt_url,
+      chip_receipt_url: p.chip_receipt_url,
       awaiting_budget:
         p.status === "pending" &&
         p.budget !== null &&
@@ -124,7 +124,7 @@ export async function loadAdminPayoutQueue(): Promise<
       is_beneficiary: organizer !== null && p.recipient_org_id !== organizer.id,
       bank: bank
         ? {
-            name: bank.bank_name,
+            bank_name: bank.bank_name,
             account_last4: bank.account_number.slice(-4),
             status: bank.status,
           }
@@ -140,11 +140,11 @@ export async function loadAdminPayoutQueue(): Promise<
       request_id: r.id,
       kind: "early",
       status: "pending",
-      approval: r.status,
+      request_status: r.status,
       amount_cents: r.amount_cents,
       failure_reason: null,
       failure_detail: null,
-      receipt_url: null,
+      chip_receipt_url: null,
       awaiting_budget: false,
       can_resend: false,
       can_retry: false,

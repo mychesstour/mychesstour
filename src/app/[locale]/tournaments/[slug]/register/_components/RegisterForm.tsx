@@ -288,7 +288,7 @@ export default function RegisterForm({
               entries[i];
             return {
               id: item.registration_id,
-              fee_tier: entry?.tier.type ?? "standard",
+              tier: entry?.tier.type ?? "standard",
               name:
                 several && entry
                   ? entry.player.isSelf

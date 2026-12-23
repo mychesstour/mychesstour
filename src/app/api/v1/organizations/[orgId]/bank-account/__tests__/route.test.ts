@@ -196,7 +196,7 @@ describe("GET /api/v1/organizations/[orgId]/bank-account", () => {
         status: "verified",
         rejection_reason: null,
         checked_at: "2026-03-01T00:00:00Z",
-        bank_holder_name: "KL CHESS ASSOCIATION",
+        chip_bank_holder_name: "KL CHESS ASSOCIATION",
       },
       error: null,
     });
@@ -225,7 +225,7 @@ describe("GET /api/v1/organizations/[orgId]/bank-account", () => {
         status: "rejected",
         rejection_reason: "Non-Active Status",
         checked_at: "2026-03-01T00:00:00Z",
-        bank_holder_name: null,
+        chip_bank_holder_name: null,
       },
       error: null,
     });
@@ -233,7 +233,7 @@ describe("GET /api/v1/organizations/[orgId]/bank-account", () => {
     const { data } = await (await GET(makeGet(), params())).json();
     expect(data.verified_at).toBeNull();
     expect(builder.select).toHaveBeenCalledWith(
-      expect.stringContaining("bank_holder_name:chip_bank_holder_name"),
+      expect.stringContaining("chip_bank_holder_name"),
     );
   });
 

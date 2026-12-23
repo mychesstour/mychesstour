@@ -30,7 +30,7 @@ function registration(
       status: "published",
       ...tournament,
     },
-    fee_tier: "standard",
+    tier: "standard",
     entry_fee_cents: 5000,
     status,
     cancellation_reason: status === "cancelled" ? "payment_expired" : null,

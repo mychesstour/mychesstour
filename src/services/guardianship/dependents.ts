@@ -31,7 +31,7 @@ interface DependentProfile {
   title: ChessTitle | null;
   national_rating: number | null;
   oku_status: OkuStatus;
-  oku_rejection_reason: string | null;
+  oku_review_note: string | null;
 }
 
 export interface DependentView extends DependentProfile {
@@ -44,7 +44,7 @@ export interface DependentView extends DependentProfile {
   relationship: GuardianshipRelationship;
   basis: GuardianshipBasis;
   authorisation_method: AuthorisationMethod | null;
-  added_at: string;
+  created_at: string;
 }
 
 interface DependentRow {
@@ -56,7 +56,7 @@ interface DependentRow {
   dependent:
     | (Omit<
         DependentProfile,
-        "title" | "national_rating" | "oku_status" | "oku_rejection_reason"
+        "title" | "national_rating" | "oku_status" | "oku_review_note"
       > &
         RatedProfile & {
           oku: OkuVerificationRow | null;
@@ -89,7 +89,7 @@ function toDependentView(row: DependentRow): DependentView | null {
     relationship: row.relationship,
     basis: row.basis,
     authorisation_method: row.authorisation_method,
-    added_at: row.created_at,
+    created_at: row.created_at,
     date_of_birth: profile.date_of_birth ?? null,
     gender: profile.gender ?? null,
     nationality: profile.nationality ?? null,
@@ -98,7 +98,7 @@ function toDependentView(row: DependentRow): DependentView | null {
     title: ratings.title,
     national_rating: ratings.national_rating,
     oku_status: okuStatusOf(profile.oku),
-    oku_rejection_reason: okuReviewNoteOf(profile.oku),
+    oku_review_note: okuReviewNoteOf(profile.oku),
   };
 }
 

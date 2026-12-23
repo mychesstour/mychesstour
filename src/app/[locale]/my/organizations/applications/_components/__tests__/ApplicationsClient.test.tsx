@@ -11,8 +11,8 @@ function application(overrides: Partial<OrgApplication>): OrgApplication {
   return {
     id: "bbbbbbbb-0000-0000-0000-000000000001",
     name: "KL Chess Association",
-    approval_status: "pending",
-    rejection_reason: null,
+    status: "pending",
+    review_note: null,
     created_at: "2026-11-01T00:00:00Z",
     reviewed_at: null,
     ...overrides,
@@ -25,8 +25,8 @@ describe("ApplicationsClient", () => {
       <ApplicationsClient
         applications={[
           application({
-            approval_status: "rejected",
-            rejection_reason: "SSM certificate unreadable",
+            status: "rejected",
+            review_note: "SSM certificate unreadable",
             reviewed_at: "2026-11-02T00:00:00Z",
           }),
         ]}
@@ -44,11 +44,11 @@ describe("ApplicationsClient", () => {
     render(
       <ApplicationsClient
         applications={[
-          application({ id: "b1", approval_status: "pending" }),
+          application({ id: "b1", status: "pending" }),
           application({
             id: "b2",
             name: "Penang Chess Club",
-            approval_status: "approved",
+            status: "approved",
           }),
         ]}
       />,
