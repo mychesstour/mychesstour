@@ -50,7 +50,7 @@ BEGIN
   v_adult := test.account('regdep-adult@test.local', 'Adam', 'Adult', gen_random_uuid());
   v_child := test.dependent('Cara', 'Child');
   v_former := test.dependent('Fred', 'Former');
-  UPDATE players p SET date_of_birth = v.date_of_birth
+  UPDATE player_details d SET date_of_birth = v.date_of_birth
     FROM (VALUES
       (v_guardian, NULL),
       (v_stranger, NULL),
@@ -59,7 +59,7 @@ BEGIN
       (v_child, v_child_dob),
       (v_former, v_child_dob)
     ) AS v(user_id, date_of_birth)
-    WHERE p.id = test.pid(v.user_id);
+    WHERE d.player_id = test.pid(v.user_id) AND v.date_of_birth IS NOT NULL;
 
   INSERT INTO guardianships (guardian_user_id, dependent_player_id, relationship,
                              basis, authorisation_method, terms_version, terms_accepted_at)

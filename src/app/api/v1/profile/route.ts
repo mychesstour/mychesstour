@@ -8,7 +8,7 @@ import {
   PROFILE_FIELDS_SELECT,
   checkNationalIdListed,
   checkPlayerIdsAvailable,
-  playerColumns,
+  splitProfileUpdate,
   playerIdConflictResponse,
   resolveNewFideId,
   validateProfileFields,
@@ -52,7 +52,7 @@ async function handleGet(): Promise<NextResponse> {
       supabaseAdmin
         .from("players")
         .select(
-          "id, first_name, last_name, avatar_path, date_of_birth, gender, nationality, oku_status, oku_rejection_reason, fide_id, mcf_id:national_rating_id, fide:current_fide_rating(standard, rapid, blitz, updated_at), fide_player:fide_players!fide_id(name, title), mcf:current_mcf_rating(rating)",
+          "id, first_name, last_name, avatar_path, ...player_details(date_of_birth), gender, nationality, oku_status, oku_rejection_reason, fide_id, mcf_id:national_rating_id, fide:current_fide_rating(standard, rapid, blitz, updated_at), fide_player:fide_players!fide_id(name, title), mcf:current_mcf_rating(rating)",
         )
         .eq("user_id", claims.id)
         .maybeSingle(),
@@ -221,10 +221,12 @@ async function handlePatch(request: NextRequest): Promise<NextResponse> {
     if (!fide.ok) return fide.response;
   }
 
-  if (Object.keys(update).length > 0) {
+  const { players: playerUpdate, details: detailsUpdate } =
+    splitProfileUpdate(update);
+  if (Object.keys(playerUpdate).length > 0) {
     const { error } = await supabaseAdmin
       .from("players")
-      .update(playerColumns(update))
+      .update(playerUpdate)
       .eq("id", existing.id);
 
     if (error) {
@@ -232,6 +234,17 @@ async function handlePatch(request: NextRequest): Promise<NextResponse> {
         playerIdConflictResponse(error, update) ??
         internalErrorResponse("PATCH /api/v1/profile: error", error)
       );
+    }
+  }
+
+  if (Object.keys(detailsUpdate).length > 0) {
+    const { error } = await supabaseAdmin
+      .from("player_details")
+      .update(detailsUpdate)
+      .eq("player_id", existing.id);
+
+    if (error) {
+      return internalErrorResponse("PATCH /api/v1/profile: error", error);
     }
   }
 

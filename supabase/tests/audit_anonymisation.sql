@@ -71,8 +71,8 @@ BEGIN
   -- ---- fixtures (service role: RLS not enforced) --------------------------
   v_a := test.account('anon-me@test.local', 'Aisyah', 'Rahmanova', v_auth_a);
   INSERT INTO fide_players (id, name) VALUES (98765432, 'Rahmanova, Aisyah');
+  UPDATE player_details SET date_of_birth = '2010-05-17' WHERE player_id = test.pid(v_a);
   UPDATE players SET
-      date_of_birth = '2010-05-17',
       gender = 'female',
       nationality = 'MY',
       fide_id = 98765432,
@@ -89,9 +89,8 @@ BEGIN
   PERFORM set_player_bank_account(test.pid(v_a), 'MBBEMYKL', 'Maybank', 'Aisyah Rahmanova', '514100009999');
 
   v_b := test.account('keep-me@test.local', 'Bryan', 'Keepwell', v_auth_b);
-  UPDATE players SET
-      date_of_birth = '2001-01-01'
-    WHERE id = test.pid(v_b);
+  UPDATE player_details SET date_of_birth = '2001-01-01'
+    WHERE player_id = test.pid(v_b);
   v_pb := test.pid(v_b);
 
   INSERT INTO organizations (name, entity_type) VALUES ('ANONYMISATION ORG', 'individual') RETURNING id INTO v_org;
@@ -254,8 +253,8 @@ BEGIN
   -- ---- X7: hard delete ----------------------------------------------------
   v_c := test.account('hard-delete@test.local', 'Chandra', 'Gonewell', gen_random_uuid());
   INSERT INTO national_players (id, country, name) VALUES (556677, 'MY', 'Chandra Gonewell');
+  UPDATE player_details SET date_of_birth = '1999-09-09' WHERE player_id = test.pid(v_c);
   UPDATE players SET
-      date_of_birth = '1999-09-09',
       national_rating_id = 556677,
       national_rating_country = 'MY'
     WHERE id = test.pid(v_c);

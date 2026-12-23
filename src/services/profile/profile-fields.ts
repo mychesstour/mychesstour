@@ -21,7 +21,7 @@ const VALID_GENDERS = new Set<string>(["male", "female"]);
 const MAX_DB_INTEGER = 2147483647;
 
 export const PROFILE_FIELDS_SELECT =
-  "date_of_birth, gender, nationality, fide_id, mcf_id:national_rating_id";
+  "gender, nationality, fide_id, mcf_id:national_rating_id, ...player_details(date_of_birth)";
 
 export const MCF_COUNTRY = "MY";
 
@@ -126,14 +126,10 @@ export function validateProfileFields(
   }
 
   if ("date_of_birth" in body) {
-    if (body.date_of_birth === null) {
-      update.date_of_birth = null;
-    } else if (isCalendarDate(body.date_of_birth)) {
+    if (isCalendarDate(body.date_of_birth)) {
       update.date_of_birth = body.date_of_birth;
     } else {
-      errors.push(
-        "date_of_birth must be a valid calendar date (YYYY-MM-DD) or null",
-      );
+      errors.push("date_of_birth must be a valid calendar date (YYYY-MM-DD)");
     }
     if (
       update.date_of_birth !== undefined &&
@@ -254,14 +250,18 @@ export async function resolveNewFideId(
   return { ok: true };
 }
 
-export function playerColumns(update: UpdateProfilePayload) {
-  const { mcf_id, ...rest } = update;
-  if (mcf_id === undefined) return rest;
-  return {
-    ...rest,
-    national_rating_id: mcf_id,
-    national_rating_country: mcf_id === null ? null : MCF_COUNTRY,
-  };
+export function splitProfileUpdate(update: UpdateProfilePayload) {
+  const { mcf_id, date_of_birth, ...rest } = update;
+  const players =
+    mcf_id === undefined
+      ? rest
+      : {
+          ...rest,
+          national_rating_id: mcf_id,
+          national_rating_country: mcf_id === null ? null : MCF_COUNTRY,
+        };
+  const details = date_of_birth == null ? {} : { date_of_birth };
+  return { players, details };
 }
 
 export async function checkNationalIdListed(

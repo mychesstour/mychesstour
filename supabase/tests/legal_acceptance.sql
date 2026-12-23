@@ -122,7 +122,7 @@ BEGIN
   -- ---- L7: handle_new_user carries the version through --------------------
   INSERT INTO auth.users (id, email, raw_user_meta_data)
     VALUES (v_auth, 'legal-l7@test.local',
-            '{"first_name":"L","last_name":"Seven","terms_version":"2026-08-02"}'::jsonb);
+            '{"first_name":"L","last_name":"Seven","date_of_birth":"1990-01-01","terms_version":"2026-08-02"}'::jsonb);
 
   SELECT id, terms_version, terms_accepted_at INTO v_user, v_version, v_at
   FROM users WHERE id = v_auth;
@@ -141,7 +141,7 @@ BEGIN
   -- ---- L8: no version supplied leaves both NULL ---------------------------
   INSERT INTO auth.users (id, email, raw_user_meta_data)
     VALUES (v_auth2, 'legal-l8@test.local',
-            '{"first_name":"L","last_name":"Eight"}'::jsonb);
+            '{"first_name":"L","last_name":"Eight","date_of_birth":"1990-01-01"}'::jsonb);
 
   SELECT terms_version, terms_accepted_at INTO v_version, v_at
   FROM users WHERE id = v_auth2;

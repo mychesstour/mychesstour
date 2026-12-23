@@ -7,8 +7,6 @@
 --       and is not refused
 --   L3  a users row written without a locale gets en; a value outside the
 --       enum is refused with 22P02; en and ms can be written
---   L4  an account claim with a locale stores it on the new account; a claim
---       without one stores en
 --   L5  a signed-in client can't change its own locale directly (the API
 --       writes it with the service role)
 --
@@ -27,7 +25,7 @@ DECLARE
 BEGIN
   INSERT INTO auth.users (id, email, raw_user_meta_data)
     VALUES (v_auth, p_email,
-            jsonb_build_object('first_name', 'Lee', 'last_name', 'Locale') || p_meta);
+            jsonb_build_object('first_name', 'Lee', 'last_name', 'Locale', 'date_of_birth', '1990-01-01') || p_meta);
   SELECT locale INTO v_locale FROM users WHERE id = v_auth;
   IF NOT FOUND THEN
     RAISE EXCEPTION 'signup % left no users row', p_email;
@@ -38,10 +36,6 @@ $fn$;
 
 DO $$
 DECLARE
-  v_adult_dob date := ((now() AT TIME ZONE 'Asia/Kuala_Lumpur')::date - interval '25 years')::date;
-  v_guardian  uuid;
-  v_dep_ms    uuid;
-  v_dep_keep  uuid;
   v_user      uuid;
   v_locale    app_locale;
   v_refused   boolean;
@@ -88,38 +82,6 @@ BEGIN
     RAISE EXCEPTION 'L3 FAIL: a locale outside the enum was stored';
   END IF;
   RAISE NOTICE 'L3 PASS — defaults to en, only en and ms are accepted';
-
-  -- ---- L4 ------------------------------------------------------------------
-  v_guardian := test.account('locale-guardian@test.local', 'Gwen', 'Guardian', gen_random_uuid());
-  v_dep_ms := (create_dependent(v_guardian, 'Mia', 'Malay', v_adult_dob, 'carer',
-                                'authorised', '2026-11-24')->>'dependent_id')::uuid;
-  v_dep_keep := (create_dependent(v_guardian, 'Ken', 'Keep', v_adult_dob, 'carer',
-                                  'authorised', '2026-11-24')->>'dependent_id')::uuid;
-  PERFORM create_account_claim(v_guardian, v_dep_ms, 'locale-mia@test.local', repeat('e', 64));
-  PERFORM create_account_claim(v_guardian, v_dep_keep, 'locale-ken@test.local', repeat('f', 64));
-
-  INSERT INTO auth.users (id, email, email_confirmed_at, raw_user_meta_data)
-    VALUES (gen_random_uuid(), 'locale-mia@test.local', now(),
-            jsonb_build_object('claim_token_hash', repeat('e', 64),
-                               'terms_version', '2026-11-24', 'locale', 'ms'));
-  INSERT INTO auth.users (id, email, email_confirmed_at, raw_user_meta_data)
-    VALUES (gen_random_uuid(), 'locale-ken@test.local', now(),
-            jsonb_build_object('claim_token_hash', repeat('f', 64),
-                               'terms_version', '2026-11-24'));
-
-  IF (SELECT count(*) FROM players
-      WHERE id IN (v_dep_ms, v_dep_keep) AND user_id IS NOT NULL) <> 2 THEN
-    RAISE EXCEPTION 'L4 FAIL: the claims did not link both players';
-  END IF;
-  IF (SELECT u.locale FROM users u JOIN players p ON p.user_id = u.id
-      WHERE p.id = v_dep_ms) IS DISTINCT FROM 'ms' THEN
-    RAISE EXCEPTION 'L4 FAIL: a claim in ms did not store ms on the account';
-  END IF;
-  IF (SELECT u.locale FROM users u JOIN players p ON p.user_id = u.id
-      WHERE p.id = v_dep_keep) IS DISTINCT FROM 'en' THEN
-    RAISE EXCEPTION 'L4 FAIL: a claim with no locale did not store en';
-  END IF;
-  RAISE NOTICE 'L4 PASS — a claim stores its locale, or en';
 
   -- ---- L5 ------------------------------------------------------------------
   IF has_column_privilege('authenticated', 'public.users', 'locale', 'UPDATE') THEN

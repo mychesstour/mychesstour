@@ -111,7 +111,7 @@ BEGIN
   BEGIN
     INSERT INTO auth.users (id, email, raw_user_meta_data)
       VALUES (v_auth, 'm.a.i.l.b.o.x.o.n.e+signup@gmail.com',
-              '{"first_name":"Mail","last_name":"Box"}'::jsonb);
+              '{"first_name":"Mail","last_name":"Box","date_of_birth":"1990-01-01"}'::jsonb);
   EXCEPTION WHEN unique_violation THEN
     v_raised := true;
   END;

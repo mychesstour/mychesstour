@@ -60,9 +60,8 @@ BEGIN
   v_other := test.account('helper-other@test.local', 'Otto', 'Other', v_other_auth);
   v_minor := test.account('helper-minor@test.local', 'Mo', 'Minor', v_minor_auth);
   v_managed := test.dependent('Mia', 'Managed');
-  UPDATE players SET
-      date_of_birth = v_minor_dob
-    WHERE id = test.pid(v_minor);
+  UPDATE player_details SET date_of_birth = v_minor_dob
+    WHERE player_id = test.pid(v_minor);
 
   -- ===== H1 ===============================================================
   v_res := create_helper_invitation(v_player, '  HelperOne+carer@Gmail.com ', 'carer', repeat('a', 64));

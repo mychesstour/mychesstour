@@ -64,17 +64,17 @@ BEGIN
   END;
 
   BEGIN
-    UPDATE players SET contact_email = 'ada@test.local' WHERE user_id = v_adult;
+    UPDATE player_details SET contact_email = 'ada@test.local' WHERE player_id = test.pid(v_adult);
     RAISE EXCEPTION 'G1 FAIL: a player with an account was given a contact email';
   EXCEPTION WHEN check_violation THEN NULL;
   END;
 
   BEGIN
-    UPDATE players SET contact_email = 'Kai@Test.Local' WHERE id = v_child;
+    UPDATE player_details SET contact_email = 'Kai@Test.Local' WHERE player_id = v_child;
     RAISE EXCEPTION 'G1 FAIL: a contact email was stored with capitals';
   EXCEPTION WHEN check_violation THEN NULL;
   END;
-  UPDATE players SET contact_email = 'kai@test.local' WHERE id = v_child;
+  UPDATE player_details SET contact_email = 'kai@test.local' WHERE player_id = v_child;
   RAISE NOTICE 'G1 PASS — account email, player name and contact email rules hold';
 
   -- ===== G3 ===============================================================

@@ -50,9 +50,8 @@ DECLARE
   v_id uuid;
 BEGIN
   v_id := test.dependent(p_name, 'Dependent');
-  UPDATE players SET
-      date_of_birth = p_dob
-    WHERE id = test.pid(v_id);
+  UPDATE player_details SET date_of_birth = p_dob
+    WHERE player_id = test.pid(v_id);
   RETURN v_id;
 END $$;
 

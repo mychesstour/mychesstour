@@ -368,6 +368,7 @@ BEGIN
     -- so handle_new_user records the acceptance the same way it does in
     -- production.
     json_build_object('first_name', 'CHIP', 'last_name', 'Review',
+                      'date_of_birth', '1985-06-01',
                       'terms_version', c_terms_version),
     now(), now(),
     '', '', '', '', '', '', '', ''
@@ -424,6 +425,7 @@ BEGIN
       now(),
       '{"provider":"email","providers":["email"]}',
       json_build_object('first_name', org_first[i], 'last_name', org_last[i],
+                        'date_of_birth', (date '1975-03-01' + i * 400)::text,
                         'terms_version', c_terms_version),
       now(), now(),
       '', '', '', '', '', '', '', ''
@@ -443,10 +445,9 @@ BEGIN
     -- accounts verified so they're immediately login-ready.
     UPDATE public.users SET verified_at = now() WHERE id = new_user_id;
 
-    -- Adult organizers: a date of birth, as signup now asks for one.
-    UPDATE public.players
-      SET date_of_birth = date '1975-03-01' + i * 400, nationality = 'MY'
-      WHERE user_id = new_user_id;
+    -- Adult organizers: the date of birth rode in the metadata, as signup
+    -- sends it (handle_new_user requires one, #1083).
+    UPDATE public.players SET nationality = 'MY' WHERE user_id = new_user_id;
 
     org_user_ids := array_append(org_user_ids, new_user_id);
 
@@ -1024,7 +1025,8 @@ BEGIN
             v_eligible := v_eligible AND v_pp.nationality = v_r->>'value';
           WHEN 'age' THEN
             -- Not yet `max` on the start date: DOB >= start_date - max years.
-            v_eligible := v_eligible AND v_pp.date_of_birth
+            v_eligible := v_eligible
+              AND (SELECT d.date_of_birth FROM player_details d WHERE d.player_id = v_pp.id)
               >= (v_t.start_date - make_interval(years => (v_r->>'max')::integer))::date;
           WHEN 'rating' THEN
             -- FIDE-rated: the FIDE list for the format. Otherwise MCF-rated (all

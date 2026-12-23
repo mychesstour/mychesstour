@@ -103,7 +103,7 @@ export async function loadParticipantRecipientsFor(
     supabaseAdmin
       .from("players")
       .select(
-        "id, contact_email, first_name, last_name, account:users!user_id(email, locale)",
+        "id, first_name, last_name, ...player_details(contact_email), account:users!user_id(email, locale)",
       )
       .in("id", ids),
     supabaseAdmin
