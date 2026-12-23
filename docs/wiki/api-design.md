@@ -184,7 +184,7 @@ Admin **pages** with no route of their own read through the server (e.g. `/admin
 | POST | `/cron/fide-ratings` | `CRON_SECRET` | Store every player's FIDE record in `fide_players` and the month's ratings in `fide_ratings`. Monthly (`fide-ratings.yml`). |
 | POST | `/cron/guardianships` | `CRON_SECRET` | End the minor guardianships whose dependent has aged out and send the age-out notices (`guardianship_age_out_notices`). A player counts as 18 from 00:00 UTC on their 18th birthday (`current_date`). Daily at 03:00 UTC (`guardianship-age-outs.yml`). |
 | POST | `/cron/audit-logs` | `CRON_SECRET` | Prune audit rows past retention; a dry run unless `AUDIT_LOG_PRUNE=delete`. Daily at 02:30 UTC (`audit-log-retention.yml`). |
-| POST | `/cron/organization-documents` | `CRON_SECRET` | Remove business verification documents (files, then rows) 30 days after the organization was deleted. Daily at 03:30 UTC (`organization-document-retention.yml`, [organization-offboarding.md](./organization-offboarding.md)). |
+| POST | `/cron/organization-documents` | `CRON_SECRET` | Remove business verification documents (files, then rows) 1 year after the organization was deleted, or 30 days after its application was rejected. Daily at 03:30 UTC (`organization-document-retention.yml`, [organization-offboarding.md](./organization-offboarding.md)). |
 
 ---
 

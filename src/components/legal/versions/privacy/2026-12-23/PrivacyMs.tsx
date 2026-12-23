@@ -278,10 +278,10 @@ export default function PrivacyMs({ variant }: LegalContentProps) {
               <tr>
                 <td>Dokumen pengesahan perniagaan (penganjur)</td>
                 <td>
-                  Sehingga 1 tahun selepas perkongsian penganjur tamat, atau
-                  selepas permohonan penganjur ditolak. Disimpan lebih lama
-                  hanya selagi pembayaran, tuntutan balik, pertikaian atau
-                  obligasi undang-undang masih memerlukannya
+                  1 tahun selepas organisasi dipadamkan, atau 30 hari selepas
+                  permohonannya ditolak, melainkan ia dihantar semula. Disimpan
+                  lebih lama hanya selagi pembayaran, tuntutan balik, pertikaian
+                  atau obligasi undang-undang masih memerlukannya
                 </td>
               </tr>
             </tbody>

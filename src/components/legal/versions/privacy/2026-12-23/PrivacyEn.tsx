@@ -261,10 +261,10 @@ export default function PrivacyEn({ variant }: LegalContentProps) {
               <tr>
                 <td>Business verification documents (organisers)</td>
                 <td>
-                  Up to 1 year after the organiser partnership ends, or after an
-                  organiser application is turned down. Kept longer only while a
-                  payout, claw-back, dispute or legal obligation still needs
-                  them
+                  1 year after the organisation is deleted, or 30 days after its
+                  application is turned down, unless it is sent again. Kept
+                  longer only while a payout, claw-back, dispute or legal
+                  obligation still needs them
                 </td>
               </tr>
             </tbody>
