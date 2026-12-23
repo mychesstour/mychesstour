@@ -66,8 +66,9 @@ export type NavUser = {
 
 const getUserOrganizations = cache(
   async (userId: string): Promise<UserOrganization[]> => {
-    const { data } = await supabaseAdmin
-      .from("organization_memberships")
+    const supabase = await createClient();
+    const { data } = await supabase
+      .from("organization_staff")
       .select("organizations!inner(id, name, avatar_path), roles(name)")
       .eq("user_id", userId)
       .not("organizations.approved_at", "is", null)

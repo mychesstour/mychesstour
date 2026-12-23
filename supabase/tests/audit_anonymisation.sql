@@ -290,7 +290,7 @@ BEGIN
   INSERT INTO organizations (name, entity_type, agreement_version, agreement_accepted_at, approval_status, registration_number, reviewed_at)
     VALUES ('X8 ORG', 'society', current_organizer_agreement_version(), now(), 'approved', 'TEST-REG-1', now())
     RETURNING id INTO v_inv_org;
-  INSERT INTO organization_memberships (organization_id, user_id, role_id)
+  INSERT INTO organization_staff (organization_id, user_id, role_id)
     SELECT v_inv_org, v_inviter, id FROM roles WHERE name = 'owner' AND scope = 'organization';
 
   PERFORM create_organization_invitation(v_inv_org, 'x8-old@test.local', 'admin', v_inviter,

@@ -16,7 +16,7 @@ export async function loadOrganizerRecipients(): Promise<
   Map<string, EmailRecipient>
 > {
   const { data, error } = await supabaseAdmin
-    .from("organization_memberships")
+    .from("organization_staff")
     .select(
       "user:users!inner(email, locale, ...players!user_id(first_name)), roles!inner(name), organization:organizations!inner(id)",
     )

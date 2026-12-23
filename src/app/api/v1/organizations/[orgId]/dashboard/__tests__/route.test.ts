@@ -55,7 +55,7 @@ const {
 
   const mockFrom = vi.fn((table: string) => {
     if (table === "organizations") return mockOrgBuilder;
-    if (table === "organization_memberships") return mockMemberBuilder;
+    if (table === "organization_staff") return mockMemberBuilder;
     if (table === "tournaments") return mockTournamentsBuilder;
     if (table === "tournament_payout_summary") return mockPayoutBuilder;
     if (table === "organization_bank_accounts") return mockBankBuilder;
@@ -89,13 +89,20 @@ const {
   };
 });
 
+const { mockAdminFrom } = vi.hoisted(() => ({ mockAdminFrom: vi.fn() }));
+
 vi.mock("@/services/supabase/admin", () => ({
-  supabaseAdmin: { from: mockFrom },
+  supabaseAdmin: {
+    from: mockAdminFrom.mockImplementation((table: string) =>
+      (mockFrom as (table: string) => unknown)(table),
+    ),
+  },
 }));
 
 vi.mock("@/services/supabase/server", () => ({
   createClient: vi.fn().mockResolvedValue({
     auth: { getClaims: mockGetClaims },
+    from: mockFrom,
   }),
 }));
 
@@ -107,6 +114,10 @@ vi.mock("next/headers", () => ({
 }));
 
 import { GET } from "../route";
+
+afterEach(() => {
+  expect(mockAdminFrom).not.toHaveBeenCalledWith("organization_staff");
+});
 
 // ---------------------------------------------------------------------------
 // Fixtures

@@ -56,7 +56,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   mockSendRescheduled.mockResolvedValue(undefined);
   mockSendReview.mockResolvedValue(undefined);
-  results.organization_memberships = {
+  results.organization_staff = {
     data: [
       {
         user: { email: "Owner@x.com", first_name: "Olivia", locale: "ms" },
@@ -102,7 +102,7 @@ describe("loadOrgManagerRecipients", () => {
   });
 
   it("is null when the members can't be loaded", async () => {
-    results.organization_memberships = {
+    results.organization_staff = {
       data: null,
       error: { message: "boom" },
     };
@@ -141,7 +141,7 @@ describe("notifyRescheduleReviewers", () => {
   });
 
   it("sends nothing when managers can't be loaded", async () => {
-    results.organization_memberships = {
+    results.organization_staff = {
       data: null,
       error: { message: "boom" },
     };

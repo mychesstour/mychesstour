@@ -31,7 +31,7 @@ DECLARE
     ['role_permissions', 'role_id', 'smallint'],
     ['role_permissions', 'permission_id', 'smallint'],
     ['user_global_roles', 'role_id', 'smallint'],
-    ['organization_memberships', 'role_id', 'smallint'],
+    ['organization_staff', 'role_id', 'smallint'],
     ['organization_invitations', 'role_id', 'smallint']
   ];
   v_i     integer;

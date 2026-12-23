@@ -75,7 +75,7 @@ BEGIN
   -- ===== F1 ===============================================================
   PERFORM pg_temp.expect('F1',
     pg_temp.error_of(format(
-      'INSERT INTO organization_memberships (organization_id, user_id, role_id)
+      'INSERT INTO organization_staff (organization_id, user_id, role_id)
        SELECT %L, %L, id FROM roles WHERE name = ''owner'' AND scope = ''organization''',
       v_org, v_owner)),
     '23505');

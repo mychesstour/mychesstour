@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
 // ---------------------------------------------------------------------------
@@ -37,7 +37,7 @@ const {
   // The route reads the org and then inserts an acceptance; each table has its
   // own builder so the read result and the write result can be set independently.
   const mockFrom = vi.fn((table: string) => {
-    if (table === "organization_memberships") return mockMembershipBuilder;
+    if (table === "organization_staff") return mockMembershipBuilder;
     if (table === "organizer_agreement_acceptances") return mockUpdateBuilder;
     return mockOrgBuilder;
   });
@@ -67,13 +67,20 @@ const {
   };
 });
 
+const { mockAdminFrom } = vi.hoisted(() => ({ mockAdminFrom: vi.fn() }));
+
 vi.mock("@/services/supabase/admin", () => ({
-  supabaseAdmin: { from: mockFrom },
+  supabaseAdmin: {
+    from: mockAdminFrom.mockImplementation((table: string) =>
+      (mockFrom as (table: string) => unknown)(table),
+    ),
+  },
 }));
 
 vi.mock("@/services/supabase/server", () => ({
   createClient: vi.fn().mockResolvedValue({
     auth: { getClaims: mockGetClaims },
+    from: mockFrom,
   }),
 }));
 
@@ -90,6 +97,10 @@ vi.mock("next/headers", () => ({
 }));
 
 import { POST } from "../route";
+
+afterEach(() => {
+  expect(mockAdminFrom).not.toHaveBeenCalledWith("organization_staff");
+});
 import { ORGANIZER_AGREEMENT_VERSION } from "@/lib/reference/legal";
 
 // ---------------------------------------------------------------------------

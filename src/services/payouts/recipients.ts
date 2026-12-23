@@ -12,7 +12,7 @@ export async function loadOrganizationRecipients(
 ): Promise<Map<string, EmailRecipient>> {
   const [membersRes, orgsRes] = await Promise.all([
     supabaseAdmin
-      .from("organization_memberships")
+      .from("organization_staff")
       .select(
         "organization_id, user:users(email, locale, ...players!user_id(first_name)), roles!inner(name)",
       )

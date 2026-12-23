@@ -95,7 +95,7 @@ BEGIN
   INSERT INTO organizations (name, email, entity_type, agreement_version, agreement_accepted_at, approval_status, registration_number, reviewed_at)
     VALUES ('WR OTHER', 'wr-other@test.local', 'company', current_organizer_agreement_version(), now(), 'approved', 'TEST-REG-1', now())
     RETURNING id INTO v_other_org;
-  INSERT INTO organization_memberships (organization_id, user_id, role_id) VALUES (v_org, v_owner, v_owner_role);
+  INSERT INTO organization_staff (organization_id, user_id, role_id) VALUES (v_org, v_owner, v_owner_role);
 
   v_due        := pg_temp.make_tournament(v_org, 'WR DUE',        -1,  'published', c_prizes);
   v_today_end  := pg_temp.make_tournament(v_org, 'WR TODAY',      0,   'published', c_prizes);

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { appIdFor } from "@/test/identity";
 import { NextRequest } from "next/server";
 import { runAfterCallbacks } from "@/test/after";
@@ -25,13 +25,21 @@ const { mockFrom, mockRpc, mockGetClaims, mockPermissionRpc, builder } =
     };
   });
 
+const { mockAdminFrom } = vi.hoisted(() => ({ mockAdminFrom: vi.fn() }));
+
 vi.mock("@/services/supabase/admin", () => ({
-  supabaseAdmin: { from: mockFrom, rpc: mockRpc },
+  supabaseAdmin: {
+    from: mockAdminFrom.mockImplementation((table: string) =>
+      (mockFrom as (table: string) => unknown)(table),
+    ),
+    rpc: mockRpc,
+  },
 }));
 
 vi.mock("@/services/supabase/server", () => ({
   createClient: vi.fn().mockResolvedValue({
     auth: { getClaims: mockGetClaims },
+    from: mockFrom,
     rpc: mockPermissionRpc,
   }),
 }));
@@ -50,6 +58,12 @@ vi.mock("@/services/payouts/bank-account", () => ({
 }));
 
 import { GET, PUT } from "../route";
+
+afterEach(() => {
+  expect(mockAdminFrom).not.toHaveBeenCalledWith(
+    "organization_bank_accounts",
+  );
+});
 
 // ---------------------------------------------------------------------------
 // Fixtures

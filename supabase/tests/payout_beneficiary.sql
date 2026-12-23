@@ -68,7 +68,7 @@ BEGIN
            (v_other, 'Maybank', 'MBBEMYKL', 'Other', '514000000002', 'verified', 910002, now()),
            (v_bad,   'Maybank', 'MBBEMYKL', 'Bad',   '514000000003', 'verified', 910003, now());
 
-  INSERT INTO organization_memberships (organization_id, user_id, role_id) VALUES
+  INSERT INTO organization_staff (organization_id, user_id, role_id) VALUES
     (v_org,  v_owner,      v_owner_role),
     (v_org,  v_admin,      v_admin_role),
     (v_good, v_good_owner, v_owner_role);

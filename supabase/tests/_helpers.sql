@@ -124,7 +124,7 @@ BEGIN
     SELECT p_user_id, id FROM roles WHERE name = p_role AND scope = 'global'
     ON CONFLICT DO NOTHING;
   ELSE
-    INSERT INTO organization_memberships (organization_id, user_id, role_id)
+    INSERT INTO organization_staff (organization_id, user_id, role_id)
     SELECT p_org_id, p_user_id, id FROM roles WHERE name = p_role AND scope = 'organization'
     ON CONFLICT (organization_id, user_id) DO UPDATE SET role_id = EXCLUDED.role_id;
   END IF;

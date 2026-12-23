@@ -188,7 +188,7 @@ describe("notifyBeneficiaryNominated", () => {
       { data: { name: "Selangor Chess" }, error: null },
       { data: [{ name: "Selangor Chess", email: "hello@selangor.test" }], error: null },
     ];
-    tables.organization_memberships = [
+    tables.organization_staff = [
       {
         data: [
           { user: { email: "owner@selangor.test", first_name: "Siti" }, roles: { name: "owner" } },
@@ -242,7 +242,7 @@ describe("notifyNominationResponded", () => {
       { data: { name: "Selangor Chess" }, error: null },
       { data: [{ name: "KL Chess Club", email: "hello@klchess.test" }], error: null },
     ];
-    tables.organization_memberships = [
+    tables.organization_staff = [
       {
         data: [
           { user: { email: "owner@klchess.test", first_name: "Aisha" }, roles: { name: "owner" } },
@@ -309,7 +309,7 @@ describe("notifyPayoutReviewed", () => {
         error: null,
       },
     ];
-    tables.organization_memberships = [
+    tables.organization_staff = [
       {
         data: [{ user: { email: "owner@x.test", first_name: "Olivia" }, roles: { name: "owner" } }],
         error: null,

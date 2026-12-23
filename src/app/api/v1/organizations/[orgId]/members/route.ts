@@ -1,4 +1,5 @@
 import { supabaseAdmin } from "@/services/supabase/admin";
+import { createClient } from "@/services/supabase/server";
 import { getAuthClaims } from "@/services/supabase/permission";
 import { NextRequest, NextResponse } from "next/server";
 import { internalErrorResponse } from "@/lib/http/internal-error";
@@ -35,6 +36,7 @@ async function handleGet(
     );
   }
 
+  const supabase = await createClient();
   const [
     { data: org, error: orgError },
     { count: memberCount, error: memberError },
@@ -45,8 +47,8 @@ async function handleGet(
       .eq("id", orgId)
       .is("deleted_at", null)
       .single(),
-    supabaseAdmin
-      .from("organization_memberships")
+    supabase
+      .from("organization_staff")
       .select("*", { count: "exact", head: true })
       .eq("organization_id", orgId)
       .eq("user_id", claims.id),
@@ -91,11 +93,9 @@ async function handleGet(
     );
   }
 
-  const { data: members, error: membersError } = await supabaseAdmin
-    .from("organization_memberships")
-    .select(
-      "user_id, joined_at, users(email, ...players!user_id(first_name, last_name, avatar_path)), roles(name)",
-    )
+  const { data: members, error: membersError } = await supabase
+    .from("organization_staff")
+    .select("user_id, joined_at, roles(name)")
     .eq("organization_id", orgId)
     .order("joined_at", { ascending: true });
 
@@ -107,18 +107,40 @@ async function handleGet(
   }
 
   const rows = members ?? [];
+  const { data: people, error: peopleError } = await supabaseAdmin
+    .from("users")
+    .select("id, email, ...players!user_id(first_name, last_name, avatar_path)")
+    .in(
+      "id",
+      rows.map((m) => m.user_id),
+    );
+
+  if (peopleError) {
+    return internalErrorResponse(
+      "GET /api/v1/organizations/[orgId]/members: peopleError",
+      peopleError,
+    );
+  }
+
+  const personById = new Map(people.map((person) => [person.id, person]));
 
   return NextResponse.json(
     {
-      data: rows.map((m) => ({
-        user_id: m.user_id,
-        email: m.users.email,
-        first_name: m.users.first_name,
-        last_name: m.users.last_name,
-        avatar_url: avatarUrl(m.users.avatar_path),
-        role: m.roles.name,
-        joined_at: m.joined_at,
-      })),
+      data: rows.flatMap((m) => {
+        const person = personById.get(m.user_id);
+        if (!person) return [];
+        return [
+          {
+            user_id: m.user_id,
+            email: person.email,
+            first_name: person.first_name,
+            last_name: person.last_name,
+            avatar_url: avatarUrl(person.avatar_path),
+            role: m.roles.name,
+            joined_at: m.joined_at,
+          },
+        ];
+      }),
     },
     { status: 200 },
   );

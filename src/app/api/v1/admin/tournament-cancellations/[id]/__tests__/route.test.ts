@@ -38,7 +38,7 @@ const {
   const mockOrganizationsBuilder = makeBuilder({ data: null, error: null });
   const mockFrom = vi.fn((table: string) => {
     if (table === "registrations") return mockRegistrationsBuilder;
-    if (table === "organization_memberships") return mockMembershipsBuilder;
+    if (table === "organization_staff") return mockMembershipsBuilder;
     if (table === "organizations") return mockOrganizationsBuilder;
     return mockTournamentBuilder;
   });
@@ -499,7 +499,7 @@ describe("PATCH /api/v1/admin/tournament-cancellations/[id]", () => {
     });
     await runAfterCallbacks();
 
-    expect(mockFrom).toHaveBeenCalledWith("organization_memberships");
+    expect(mockFrom).toHaveBeenCalledWith("organization_staff");
     expect(mockMembershipsBuilder.eq).toHaveBeenCalledWith(
       "organization_id",
       ORG_ID,

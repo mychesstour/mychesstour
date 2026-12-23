@@ -67,7 +67,7 @@ function queueEmailData(overrides: Record<string, unknown> = {}) {
       error: null,
     },
   ];
-  tables.organization_memberships = [
+  tables.organization_staff = [
     {
       data: [
         { user: { email: "owner@x.test", first_name: "Olu" }, roles: { name: "owner" } },
@@ -147,7 +147,7 @@ describe("settlePayout", () => {
     await settlePayout({ payoutId: PAYOUT_ID, chipSendInstructionId: 8, paid: true });
     await runAfterCallbacks();
     const inCall = (mockFrom.mock.results.find(
-      (_r, i) => mockFrom.mock.calls[i][0] === "organization_memberships",
+      (_r, i) => mockFrom.mock.calls[i][0] === "organization_staff",
     )?.value as { in: ReturnType<typeof vi.fn> }).in;
     expect(inCall).toHaveBeenCalledWith("organization_id", [ORG, BENEFICIARY]);
   });

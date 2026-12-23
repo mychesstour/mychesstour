@@ -38,9 +38,9 @@
 --   R1  reads: admins holding platform.bank_account.read only; clients write
 --       nothing and call none of the functions
 --
--- Replacing an account through set_organization_bank_account needs
--- organization staff (#1099), and the mask a payout forces on a replaced
--- account needs payouts (#1118); those suites cover them.
+-- Replacing an account through set_organization_bank_account is in
+-- organization_staff.sql (#1099), and the mask a payout forces on a replaced
+-- account needs payouts (#1118).
 --
 -- HOW TO RUN: paste into the Supabase SQL editor (service role) AFTER applying
 -- the current migrations. Runs inside a transaction that ROLLBACKs, so it builds
