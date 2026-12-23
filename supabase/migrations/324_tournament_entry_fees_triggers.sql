@@ -25,6 +25,6 @@ CREATE CONSTRAINT TRIGGER trg_tournament_entry_fees_age_cutoff
   FOR EACH ROW EXECUTE FUNCTION check_tournament_entry_fees('age_cutoff');
 
 CREATE CONSTRAINT TRIGGER trg_tournament_entry_fees_age_cutoff
-  AFTER UPDATE OF age_cutoff_date ON tournaments
+  AFTER UPDATE OF age_cutoff ON tournaments
   DEFERRABLE INITIALLY DEFERRED
   FOR EACH ROW EXECUTE FUNCTION check_tournament_entry_fees('age_cutoff');

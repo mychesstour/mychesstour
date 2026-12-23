@@ -212,11 +212,11 @@ BEGIN
   PERFORM pg_temp.expect_error(
     pg_temp.replace_sql(v_t2, v_owner, '[{"tier": "standard", "amount_cents": 1000}, {"tier": "age_based", "amount_cents": 500, "max_age": 12}]'),
     'AGE_CUTOFF_REQUIRED%', 'E6 age fee without a cutoff');
-  UPDATE tournaments SET age_cutoff_date = date_trunc('year', start_date)::date WHERE id = v_t2;
+  UPDATE tournaments SET age_cutoff = 'january_1' WHERE id = v_t2;
   PERFORM replace_tournament_entry_fees(v_t2, v_owner,
     '[{"tier": "standard", "amount_cents": 1000}, {"tier": "age_based", "amount_cents": 500, "max_age": 12}]'::jsonb);
   PERFORM pg_temp.expect_error(
-    format('UPDATE tournaments SET age_cutoff_date = NULL WHERE id = %L', v_t2),
+    format('UPDATE tournaments SET age_cutoff = NULL WHERE id = %L', v_t2),
     'AGE_CUTOFF_REQUIRED%', 'E6 clearing the cutoff');
   SET CONSTRAINTS trg_tournament_entry_fees_age_cutoff DEFERRED;
   RAISE NOTICE 'E6 PASS — an age_based fee needs the age cutoff, and keeps it';

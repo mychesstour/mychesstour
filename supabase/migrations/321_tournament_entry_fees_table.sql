@@ -20,7 +20,7 @@
 -- Price of a tier: amount_cents, minus early_bird_discount_cents before
 -- early_bird_until, or plus late_fee_cents from late_from until registration
 -- closes. A free tier has neither. Rating and age are judged as for the
--- tournament's restrictions (age on tournaments.age_cutoff_date).
+-- tournament's restrictions (age by tournaments.age_cutoff).
 -- The period rules against the tournament's dates
 -- (trg_tournament_entry_fees_periods) come with tournament_schedules (#1105).
 -- =============================================================================

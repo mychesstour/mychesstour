@@ -85,7 +85,7 @@ GRANT EXECUTE ON FUNCTION replace_tournament_entry_fees(uuid, uuid, jsonb) TO se
 -- watched tournaments columns):
 --   'standard'    a tournament that isn't a draft has a standard fee
 --                 (trg_tournament_entry_fees_standard);
---   'age_cutoff'  a tournament with an age_based fee has an age_cutoff_date
+--   'age_cutoff'  a tournament with an age_based fee has an age_cutoff
 --                 (trg_tournament_entry_fees_age_cutoff).
 CREATE FUNCTION check_tournament_entry_fees()
 RETURNS trigger
@@ -111,10 +111,10 @@ BEGIN
   END IF;
 
   IF TG_ARGV[0] = 'age_cutoff'
-     AND v_t.age_cutoff_date IS NULL
+     AND v_t.age_cutoff IS NULL
      AND EXISTS (SELECT 1 FROM tournament_entry_fees
                  WHERE tournament_id = v_id AND tier = 'age_based') THEN
-    RAISE EXCEPTION 'AGE_CUTOFF_REQUIRED: tournament % has an age_based fee but no age_cutoff_date', v_id
+    RAISE EXCEPTION 'AGE_CUTOFF_REQUIRED: tournament % has an age_based fee but no age_cutoff', v_id
       USING ERRCODE = '23514';
   END IF;
 

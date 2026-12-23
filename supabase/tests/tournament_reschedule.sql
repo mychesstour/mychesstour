@@ -49,14 +49,14 @@ BEGIN
     organization_id, name, venue_name, venue_state, venue_city,
     start_date, end_date, registration_deadline,
     time_control_category, rounds, format, base_minutes, increment_seconds, max_participants, status, slug, published_at, registration_closed_at,
-    age_cutoff_date
+    age_cutoff
   ) VALUES (
     v_org, 'RESCHEDULE ME', 'Venue', 'Selangor', 'Address',
     current_date + 30, current_date + 31, date_trunc('second', now()) + interval '20 days',
     'classical', 9, 'swiss',
     90, 30,
     100, 'published', 't-' || gen_random_uuid(), now(), (date_trunc('second', now()) + interval '20 days'),
-    date_trunc('year', current_date + 30)::date
+    'january_1'
   ) RETURNING id INTO v_t;
   INSERT INTO tournament_entry_fees (id, tournament_id, tier, amount_cents, early_bird_until, early_bird_discount_cents, max_age)
   VALUES (1, v_t, 'standard', 10000, v_early, 2000, NULL),
