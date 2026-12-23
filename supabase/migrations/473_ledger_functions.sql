@@ -48,8 +48,7 @@ GRANT EXECUTE ON FUNCTION list_pending_payout_nominations(uuid) TO service_role;
 --   * refuses once organizer money has left (a payout entry on the ledger)
 --     or is leaving (a processing payout);
 --   * moves start_date, end_date, registration_deadline, an early close,
---     age_cutoff_date when it was the old start_date, and every fee's
---     early_bird_until and late_from by the start date's shift (the
+--     and every fee's early_bird_until and late_from by the start date's shift (the
 --     schedule follows through shift_tournament_schedule);
 --   * opens a keep-or-refund response for every confirmed registration on
 --     a paid checkout attempt;
@@ -172,10 +171,6 @@ BEGIN
         WHEN registration_closed_at IS NULL THEN NULL
         WHEN registration_closed_at >= registration_deadline THEN v_new_deadline
         ELSE LEAST(registration_closed_at, v_new_deadline)
-      END,
-      age_cutoff_date        = CASE
-        WHEN age_cutoff_date = v_request.old_start_date THEN v_request.new_start_date
-        ELSE age_cutoff_date
       END
   WHERE id = v_tournament.id;
 
