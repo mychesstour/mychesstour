@@ -131,25 +131,40 @@ $$;
 REVOKE EXECUTE ON FUNCTION expire_stale_pending_payments(uuid, uuid, uuid) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION expire_stale_pending_payments(uuid, uuid, uuid) TO service_role;
 
+-- Whether money was paid for a registration: it has a line above zero on a
+-- paid checkout attempt. Decides how long its audit rows are kept. A free
+-- entry settles as paid too, for nothing, so the amount counts.
+CREATE FUNCTION registration_was_paid(p_registration_id uuid)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SET search_path = public
+AS $$
+  SELECT EXISTS (
+    SELECT 1
+    FROM payments p
+    JOIN checkout_attempts c ON c.id = p.checkout_attempt_id
+    WHERE p.registration_id = p_registration_id
+      AND p.gross_amount_cents > 0
+      AND c.status = 'paid'
+  );
+$$;
+
+REVOKE EXECUTE ON FUNCTION registration_was_paid(uuid) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION registration_was_paid(uuid) TO service_role;
+
 -- Deletes audit rows past retention (audit_log_retention) in batches, dry
--- run by default (cron). Financial tables are never pruned: a retention row
--- for one of them is a bug and raises. A never-paid registration's history
--- goes 30 days after its tournament's registration closed, unless any of
--- its lines is on a paid checkout attempt.
+-- run by default (cron): 7 years for money, 1 year for the rest.
+-- registrations has two rows in the policy. 'unpaid' takes the history of a
+-- registration nothing was paid for, once its tournament's registration has
+-- closed; it locks the registration, so one being settled right now is
+-- skipped. 'paid' takes the rest, and history whose registration is gone.
 CREATE FUNCTION prune_audit_logs(p_dry_run boolean DEFAULT true, p_limit integer DEFAULT 5000)
 RETURNS TABLE (audited_table text, eligible bigint, deleted bigint)
 LANGUAGE plpgsql
 SET search_path = public
 AS $$
 DECLARE
-  c_never_pruned constant text[] := ARRAY[
-    'payments', 'checkout_attempts', 'refunds', 'chargebacks', 'ledger',
-    'payouts', 'early_payout_requests', 'send_budget_requests',
-    'organization_bank_accounts', 'organization_pricing_plans', 'commission_rates',
-    'tournaments', 'tournament_details', 'tournament_entry_fees',
-    'tournament_cancellation_requests', 'tournament_reschedule_requests',
-    'tournament_reschedule_responses'
-  ];
   v_policy record;
   v_cutoff timestamptz;
   v_budget integer;
@@ -162,13 +177,9 @@ BEGIN
   END IF;
   v_budget := p_limit;
 
-  FOR v_policy IN SELECT * FROM audit_log_retention() ORDER BY 1 LOOP
-    IF v_policy.audited_table = ANY (c_never_pruned) THEN
-      RAISE EXCEPTION 'RETENTION_POLICY_COVERS_FINANCIAL_TABLE'
-        USING ERRCODE = 'P0001', DETAIL = v_policy.audited_table;
-    END IF;
-    IF v_policy.scope NOT IN ('all', 'never_paid')
-       OR (v_policy.scope = 'never_paid' AND v_policy.audited_table <> 'registrations') THEN
+  FOR v_policy IN SELECT * FROM audit_log_retention() ORDER BY 1, 3 LOOP
+    IF v_policy.scope NOT IN ('all', 'paid', 'unpaid')
+       OR (v_policy.scope <> 'all') <> (v_policy.audited_table = 'registrations') THEN
       RAISE EXCEPTION 'UNKNOWN_RETENTION_SCOPE'
         USING ERRCODE = 'P0001', DETAIL = v_policy.audited_table || ': ' || v_policy.scope;
     END IF;
@@ -177,39 +188,15 @@ BEGIN
     audited_table := v_policy.audited_table;
     deleted := 0;
 
-    IF v_policy.scope = 'all' THEN
-      SELECT count(*) INTO eligible
-      FROM audit_logs a
-      WHERE a.table_name = v_policy.audited_table
-        AND a.created_at < v_cutoff;
-
-      IF NOT p_dry_run AND v_budget > 0 AND eligible > 0 THEN
-        DELETE FROM audit_logs d
-        WHERE d.id IN (
-          SELECT a.id
-          FROM audit_logs a
-          WHERE a.table_name = v_policy.audited_table
-            AND a.table_name <> ALL (c_never_pruned)
-            AND a.created_at < v_cutoff
-          ORDER BY a.created_at
-          LIMIT v_budget
-        );
-        GET DIAGNOSTICS deleted = ROW_COUNT;
-      END IF;
-    ELSE
+    IF v_policy.scope = 'unpaid' THEN
       SELECT count(*) INTO eligible
       FROM audit_logs a
       JOIN registrations r ON r.id::text = a.record_id
       JOIN tournaments t ON t.id = r.tournament_id
       WHERE a.table_name = 'registrations'
         AND a.created_at < v_cutoff
-        AND COALESCE(t.registration_closed_at, t.registration_deadline) < v_cutoff
-        AND r.status <> 'confirmed'
-        AND NOT EXISTS (
-          SELECT 1 FROM payments p
-          JOIN checkout_attempts c ON c.id = p.checkout_attempt_id
-          WHERE p.registration_id = r.id AND c.status = 'paid'
-        );
+        AND COALESCE(t.registration_closed_at, t.registration_deadline) < now()
+        AND NOT registration_was_paid(r.id);
 
       IF NOT p_dry_run AND v_budget > 0 AND eligible > 0 THEN
         DELETE FROM audit_logs d
@@ -219,18 +206,40 @@ BEGIN
           JOIN registrations r ON r.id::text = a.record_id
           JOIN tournaments t ON t.id = r.tournament_id
           WHERE a.table_name = 'registrations'
-            AND a.table_name <> ALL (c_never_pruned)
             AND a.created_at < v_cutoff
-            AND COALESCE(t.registration_closed_at, t.registration_deadline) < v_cutoff
-            AND r.status <> 'confirmed'
-            AND NOT EXISTS (
-              SELECT 1 FROM payments p
-              JOIN checkout_attempts c ON c.id = p.checkout_attempt_id
-              WHERE p.registration_id = r.id AND c.status = 'paid'
-            )
+            AND COALESCE(t.registration_closed_at, t.registration_deadline) < now()
+            AND NOT registration_was_paid(r.id)
           ORDER BY a.created_at
           LIMIT v_budget
           FOR UPDATE OF r SKIP LOCKED
+        );
+        GET DIAGNOSTICS deleted = ROW_COUNT;
+      END IF;
+    ELSE
+      SELECT count(*) INTO eligible
+      FROM audit_logs a
+      WHERE a.table_name = v_policy.audited_table
+        AND a.created_at < v_cutoff
+        AND (   v_policy.scope = 'all'
+             OR NOT EXISTS (
+               SELECT 1 FROM registrations r
+               WHERE r.id::text = a.record_id AND NOT registration_was_paid(r.id)
+             ));
+
+      IF NOT p_dry_run AND v_budget > 0 AND eligible > 0 THEN
+        DELETE FROM audit_logs d
+        WHERE d.id IN (
+          SELECT a.id
+          FROM audit_logs a
+          WHERE a.table_name = v_policy.audited_table
+            AND a.created_at < v_cutoff
+            AND (   v_policy.scope = 'all'
+                 OR NOT EXISTS (
+                   SELECT 1 FROM registrations r
+                   WHERE r.id::text = a.record_id AND NOT registration_was_paid(r.id)
+                 ))
+          ORDER BY a.created_at
+          LIMIT v_budget
         );
         GET DIAGNOSTICS deleted = ROW_COUNT;
       END IF;
@@ -245,3 +254,119 @@ $$;
 
 REVOKE EXECUTE ON FUNCTION prune_audit_logs(boolean, integer) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION prune_audit_logs(boolean, integer) TO service_role;
+
+-- Account deletion: the audit history (#503). Deleting an account doesn't
+-- reach audit_logs: every write to the account's rows left a full snapshot
+-- behind. The purge, 30 days after deleted_at, ends by calling this, LAST, in
+-- the same transaction as the delete (the delete itself writes a snapshot).
+--   1. The person's rows in every table audit_log_retention keeps 1 year are
+--      deleted now, whatever their age: their account, player, OKU, staff
+--      and role rows; guardianships, handovers and profile claims they were
+--      part of; helper invitations they sent or that reached their mailbox;
+--      organization invitations that reached it; and registrations nothing
+--      was paid for.
+--   2. Their money rows stay their 7 years. Those hold ids, amounts, states
+--      and times, which survive; the one personal value, the CHIP payment
+--      link on checkout_attempts, becomes '[anonymised]'. That is an
+--      allowlist, so a column added later is anonymised by default.
+--   3. Rows they authored about someone else's record (an organization they
+--      edited) stay, without their id. Money rows keep changed_by: once the
+--      account is gone the foreign key clears it.
+-- p_user_id is a deleted account, or a deleted player with no account (a
+-- dependent): the ids never collide, so one argument serves both. It refuses
+-- a live account or player, so it can't erase a live history by mistake.
+-- Re-running it is safe; a second call reports zero rows.
+CREATE FUNCTION purge_account_audit_logs(p_user_id uuid)
+RETURNS TABLE (rows_deleted integer, rows_anonymised integer, changed_by_cleared integer)
+LANGUAGE plpgsql
+SET search_path = public
+AS $$
+DECLARE
+  c_keep_checkout constant text[] := ARRAY[
+    'id', 'tournament_id', 'payer_user_id', 'status', 'total_gross_cents', 'currency',
+    'chip_purchase_id', 'payment_method', 'due_at', 'paid_at', 'created_at'
+  ];
+  v_mailboxes text[];
+  v_players   text[];
+BEGIN
+  IF p_user_id IS NULL THEN
+    RAISE EXCEPTION 'USER_ID_REQUIRED' USING ERRCODE = 'P0001';
+  END IF;
+
+  IF EXISTS (SELECT 1 FROM users WHERE id = p_user_id AND deleted_at IS NULL)
+     OR EXISTS (SELECT 1 FROM players WHERE id = p_user_id) THEN
+    RAISE EXCEPTION 'USER_NOT_DELETED'
+      USING ERRCODE = 'P0001',
+            DETAIL  = 'Delete the users or players row, or set deleted_at, before purging its audit history.';
+  END IF;
+
+  -- Every mailbox the account has had, while the users snapshots still say.
+  SELECT array_agg(DISTINCT canonical_email(e.email)) INTO v_mailboxes
+  FROM (
+    SELECT a.old_data ->> 'email' AS email
+      FROM audit_logs a WHERE a.table_name = 'users' AND a.record_id = p_user_id::text
+    UNION ALL
+    SELECT a.new_data ->> 'email'
+      FROM audit_logs a WHERE a.table_name = 'users' AND a.record_id = p_user_id::text
+    UNION ALL
+    SELECT u.email FROM users u WHERE u.id = p_user_id
+  ) e
+  WHERE e.email IS NOT NULL;
+
+  -- The player rows the account held, found through the snapshots: the row
+  -- itself is gone with the account. For a dependent, the player is
+  -- p_user_id itself.
+  SELECT COALESCE(array_agg(DISTINCT a.record_id), '{}') INTO v_players
+  FROM audit_logs a
+  WHERE a.table_name = 'players'
+    AND (   a.record_id = p_user_id::text
+         OR p_user_id::text IN (a.old_data ->> 'user_id', a.new_data ->> 'user_id'));
+
+  DELETE FROM audit_logs a
+  WHERE (a.table_name IN ('users', 'user_global_roles', 'organization_staff')
+         AND a.record_id = p_user_id::text)
+     OR (a.table_name IN ('players', 'player_details', 'oku_verifications')
+         AND a.record_id = ANY (v_players))
+     OR (a.table_name IN ('guardianships', 'account_handover')
+         AND (   p_user_id::text IN (a.old_data ->> 'guardian_user_id', a.new_data ->> 'guardian_user_id',
+                                     a.old_data ->> 'auth_user_id', a.new_data ->> 'auth_user_id')
+              OR a.old_data ->> 'dependent_player_id' = ANY (v_players)
+              OR a.new_data ->> 'dependent_player_id' = ANY (v_players)))
+     OR (a.table_name = 'helper_invitations'
+         AND (   p_user_id::text IN (a.old_data ->> 'player_user_id', a.new_data ->> 'player_user_id')
+              OR canonical_email(COALESCE(a.new_data, a.old_data) ->> 'target_email') = ANY (v_mailboxes)))
+     OR (a.table_name = 'profile_claim_requests'
+         AND (   p_user_id::text IN (a.old_data ->> 'user_id', a.new_data ->> 'user_id')
+              OR a.old_data ->> 'player_id' = ANY (v_players)
+              OR a.new_data ->> 'player_id' = ANY (v_players)))
+     OR (a.table_name = 'organization_invitations'
+         AND canonical_email(COALESCE(a.new_data, a.old_data) ->> 'email') = ANY (v_mailboxes))
+     OR (a.table_name = 'registrations'
+         AND (   a.old_data ->> 'player_id' = ANY (v_players)
+              OR a.new_data ->> 'player_id' = ANY (v_players))
+         AND NOT registration_was_paid(a.record_id::uuid));
+  GET DIAGNOSTICS rows_deleted = ROW_COUNT;
+
+  UPDATE audit_logs a
+  SET old_data = anonymise_jsonb_except(a.old_data, c_keep_checkout),
+      new_data = anonymise_jsonb_except(a.new_data, c_keep_checkout)
+  WHERE a.table_name = 'checkout_attempts'
+    AND p_user_id::text IN (a.old_data ->> 'payer_user_id', a.new_data ->> 'payer_user_id')
+    AND (   a.old_data IS DISTINCT FROM anonymise_jsonb_except(a.old_data, c_keep_checkout)
+         OR a.new_data IS DISTINCT FROM anonymise_jsonb_except(a.new_data, c_keep_checkout));
+  GET DIAGNOSTICS rows_anonymised = ROW_COUNT;
+
+  UPDATE audit_logs a
+  SET changed_by = NULL
+  WHERE a.changed_by = p_user_id
+    AND a.table_name NOT IN (
+      SELECT r.audited_table FROM audit_log_retention() r WHERE r.keep_for >= interval '7 years'
+    );
+  GET DIAGNOSTICS changed_by_cleared = ROW_COUNT;
+
+  RETURN NEXT;
+END;
+$$;
+
+REVOKE EXECUTE ON FUNCTION purge_account_audit_logs(uuid) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION purge_account_audit_logs(uuid) TO service_role;
