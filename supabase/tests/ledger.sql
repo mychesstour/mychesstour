@@ -18,6 +18,7 @@
 --   L8 tournament_payout_summary from the ledger, gateway fees left out
 --   L9 RLS: the organization's payment.read staff read its entries but not
 --      CHIP's fees; admins read all; no client writes
+--   L10 an entry can't be edited or deleted, by the server either
 --
 -- HOW TO RUN: paste into the Supabase SQL editor (service role) AFTER applying
 -- the current migrations. The whole thing runs inside a transaction that
@@ -307,6 +308,16 @@ BEGIN
   IF v_n <> 8 THEN RESET ROLE; RAISE EXCEPTION 'L9 FAIL: an admin should read all 8 entries, read %', v_n; END IF;
   RESET ROLE;
   RAISE NOTICE 'L9 PASS — organizers read their entries but not fees; admins read all; no client writes';
+
+  -- ===== L10: append-only ===================================================
+  PERFORM pg_temp.expect_error('L10 edit',
+    pg_temp.error_of(format('UPDATE ledger SET amount_cents = amount_cents + 1 WHERE tournament_id = %L', v_t)), '55000 APPEND_ONLY: ledger%');
+  PERFORM pg_temp.expect_error('L10 delete',
+    pg_temp.error_of(format('DELETE FROM ledger WHERE tournament_id = %L', v_t)), '55000 APPEND_ONLY: ledger%');
+  IF (SELECT count(*) FROM ledger WHERE tournament_id = v_t) <> 8 THEN
+    RAISE EXCEPTION 'L10 FAIL: the entries changed';
+  END IF;
+  RAISE NOTICE 'L10 PASS — an entry is never edited or deleted';
 
   RAISE NOTICE 'ALL SCENARIOS PASSED';
 END $$;
