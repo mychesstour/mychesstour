@@ -515,6 +515,12 @@ describe("WizardShell — edit policy", () => {
     );
   });
 
+  it("clears the restrictions once the last one is removed", async () => {
+    await saveAt("published");
+    await waitFor(() => expect(mockPush).toHaveBeenCalled());
+    expect(patchBody()).toHaveProperty("restrictions", []);
+  });
+
   // Not resent at their current value: leaving them out can't trip the freeze.
   it("leaves out what a payment locked", async () => {
     await saveAt("paid", {
