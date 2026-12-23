@@ -237,10 +237,11 @@ $$;
 --   Money is the records themselves, the terms they were made under and the
 --   evidence for them: what a player paid for (tournaments, fees, prizes), the
 --   account a payout went to, the cancellation or date change behind a refund.
---   A registration is money only if something was paid for it (scope 'paid').
---   One that was never paid for, or was free, is kept 1 year (scope 'unpaid'),
---   and never deleted before its tournament's registration closes: until then
---   the player can still pay on it.
+--   A registration counts as money once it was confirmed, whatever happened to
+--   it later and even if the entry was free (scope 'paid'). One that never got
+--   that far, because the checkout failed, expired or was cancelled, is kept
+--   1 year (scope 'unpaid'), and never deleted before its tournament's
+--   registration closes: until then the player can still pay on it.
 -- Every audited table has a row here; audit_log_retention.sql fails for one
 -- that doesn't, so a newly audited table can't be kept for ever by accident.
 CREATE FUNCTION audit_log_retention()

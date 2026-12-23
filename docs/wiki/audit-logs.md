@@ -51,9 +51,9 @@ period; `supabase/tests/audit_log_retention.sql` fails for one that doesn't.
 | Audited table                                                                                                                                                                                                                                                                                                                                                             | Kept    |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
 | `payments`, `checkout_attempts`, `refunds`, `chargebacks`, `payouts`, `early_payout_requests`, `organization_bank_accounts`, `organization_pricing_plans`, `commission_rates`, `tournaments`, `tournament_details`, `tournament_entry_fees`, `tournament_prizes`, `tournament_cancellation_requests`, `tournament_reschedule_requests`, `tournament_reschedule_responses` | 7 years |
-| `registrations` that were paid for                                                                                                                                                                                                                                                                                                                                        | 7 years |
+| `registrations` that were ever confirmed: paid, or a free entry, and still so after a later cancellation or refund                                                                                                                                                                                                                                                        | 7 years |
 | `users`, `user_global_roles`, `players`, `player_details`, `oku_verifications`, `guardianships`, `helper_invitations`, `account_handover`, `profile_claim_requests`, `organizations`, `organization_applications`, `organization_documents`, `organization_invitations`, `organization_staff`                                                                             | 1 year  |
-| `registrations` nothing was paid for: abandoned, failed or expired checkouts, and free entries                                                                                                                                                                                                                                                                            | 1 year  |
+| `registrations` never confirmed: the checkout failed, expired or was cancelled                                                                                                                                                                                                                                                                                            | 1 year  |
 
 - **Money** covers the financial records and the evidence for them: the bank
   account a payout went to, the entry fee and prizes a player paid for, and the
@@ -63,7 +63,7 @@ period; `supabase/tests/audit_log_retention.sql` fails for one that doesn't.
   `organizations` row is its own, a row with `organization_id` uses it, and
   otherwise the organization of its `tournament_id` or `registration_id`.
   A row about a person carries none.
-- **An unpaid registration's rows wait for registration to close**
+- **A never-confirmed registration's rows wait for registration to close**
   (`COALESCE(registration_closed_at, registration_deadline)`), however old they
   are. Until then checkout reuses a failed or cancelled row for the same player
   (`start_checkout`), so someone who abandons on day 0 can pay on day 40 and
@@ -73,7 +73,7 @@ period; `supabase/tests/audit_log_retention.sql` fails for one that doesn't.
   retrying after 36h26m), reconciled later from the return page. The pruner
   locks the registration rows it deletes for (`FOR UPDATE … SKIP LOCKED`), so
   a settlement in flight is skipped, and once it commits the registration is
-  paid for and kept 7 years. `supabase/tests/audit_log_retention_race.sql`
+  confirmed and kept 7 years. `supabase/tests/audit_log_retention_race.sql`
   runs the two in separate sessions.
 
 ## When an account is deleted
@@ -84,7 +84,7 @@ The purge, 30 days after `deleted_at`, ends with
 - **Deleted at once:** the person's rows in every 1-year table, whatever their
   age: the account, player, OKU, guardianship, handover, profile claim, staff
   and role rows, invitations they sent as a player or that reached their
-  mailbox, and registrations nothing was paid for.
+  mailbox, and registrations that were never confirmed.
 - **Kept their 7 years, anonymised:** their money rows. These hold ids, amounts,
   states and times, which stay. Personal data in them is replaced with
   `[anonymised]`: today that is the CHIP payment link
