@@ -58,7 +58,7 @@ BEGIN
     90, 30,
     100, 'published', 't-' || gen_random_uuid(), LEAST(now(), (now() + interval '20 days') - interval '1 day'), (now() + interval '20 days')
   ) RETURNING id INTO v_tournament;
-  UPDATE tournaments SET age_cutoff_date = current_date + 30 WHERE id = v_tournament;
+  UPDATE tournaments SET age_cutoff = 'birthday' WHERE id = v_tournament;
   INSERT INTO tournament_entry_fees (tournament_id, id, tier, amount_cents, min_age)
   VALUES (v_tournament, 1, 'standard', 4000, NULL), (v_tournament, 2, 'age_based', 2000, 30);
 
