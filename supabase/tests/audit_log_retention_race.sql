@@ -2,14 +2,14 @@
 -- Concurrency test for prune_audit_logs (#507): a late paid settlement and a
 -- prune running at the same time, in two real sessions.
 --
--- An unpaid registration's audit rows are pruned 30 days after its
--- tournament's registration closed. A paid result can still arrive after that
+-- An unpaid registration's audit rows are pruned after 1 year, once its
+-- tournament's registration has closed. A paid result can still arrive then
 -- (a purchase paid before it expired, whose webhooks were all lost, reconciled
 -- later), and settle_registration_payment confirms the registration. The
 -- prune's DELETE locks the registration rows it deletes for with
 -- FOR UPDATE ... SKIP LOCKED, so it must skip a registration whose settlement
--- is still open, and once that settlement commits the registration is
--- confirmed and no longer eligible. audit_log_retention.sql runs in one
+-- is still open, and once that settlement commits the registration is paid
+-- for and kept 7 years. audit_log_retention.sql runs in one
 -- session and can't hold a lock against itself; this one can.
 --
 -- Covers:
@@ -73,7 +73,7 @@ BEGIN
   BEGIN
     -- ---- committed fixtures --------------------------------------------------
     -- Two players whose checkouts expired unpaid, on a tournament whose
-    -- registration closed 40 days ago, with history 60 days old.
+    -- registration closed 40 days ago, with history 2 years old.
     SELECT id INTO v_org FROM dblink('race_a', format(
       $q$WITH o AS (SELECT test.organization(%L) AS id),
            p AS (INSERT INTO organization_pricing_plans (organization_id, plan) SELECT id, 'standard' FROM o)
@@ -117,7 +117,7 @@ BEGIN
          WHERE tournament_id = %1$L;
          UPDATE tournaments SET registration_closed_at = now() - interval '40 days'
          WHERE id = %1$L;
-         UPDATE audit_logs SET created_at = now() - interval '60 days'
+         UPDATE audit_logs SET created_at = now() - interval '2 years'
          WHERE table_name = 'registrations'
            AND record_id IN (SELECT id::text FROM registrations WHERE tournament_id = %1$L)$q$,
       v_t));
