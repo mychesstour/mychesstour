@@ -121,7 +121,7 @@ export default function ApplyForm({ amend }: { amend?: AmendApplication }) {
       ? t("documentsDeleted", { days: REJECTED_DOCUMENT_DAYS })
       : amend.documentsDeletedAt &&
         t("documentsDeletedOn", {
-          date: formatInstantDate(amend.documentsDeletedAt, undefined, {
+          date: formatInstantDate(amend.documentsDeletedAt, "UTC", {
             withZone: false,
             locale,
           }),
