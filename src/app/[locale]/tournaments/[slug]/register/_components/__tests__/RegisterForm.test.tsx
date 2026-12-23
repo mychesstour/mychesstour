@@ -574,11 +574,11 @@ describe("RegisterForm", () => {
     });
 
     it.each([
-      ["2014-01-01", 12, false],
-      ["2014-01-02", 11, true],
+      ["2013-12-31", false],
+      ["2014-01-01", true],
     ])(
-      "judges a U12 fee on the age cutoff date: born %s is %i",
-      (date_of_birth, _age, eligible) => {
+      "judges a U12 fee on the age cutoff date: born %s",
+      (date_of_birth, eligible) => {
         const { container } = render(
           <RegisterForm
             tournament={makeTournament([

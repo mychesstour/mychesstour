@@ -4,9 +4,9 @@ import {
   ageCutoffDate,
   ageCutoffOf,
   earliestBirthDate,
-} from "../age-cutoff";
-import { addCalendarDays } from "../datetime";
-import { checkAgeEligibility } from "@/app/[locale]/tournaments/utils";
+} from "@/lib/tournaments/age-cutoff";
+import { addCalendarDays } from "@/lib/tournaments/datetime";
+import { checkAgeEligibility } from "../utils";
 
 const START = "2026-07-15";
 
