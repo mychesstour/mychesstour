@@ -93,6 +93,9 @@ DECLARE
   v_unrated       uuid;
   v_teen          uuid;
   v_eighteen      uuid;
+  v_ages_org      uuid;
+  v_ages          uuid;
+  v_cut           record;
   v_res           jsonb;
   v_reg           registrations;
   v_old_attempt   uuid;
@@ -136,7 +139,7 @@ BEGIN
   v_strong := test.dependent('Sam', 'CK', DATE '1990-01-01');
   v_unrated := test.dependent('Una', 'CK', DATE '1990-01-01');
   v_teen := test.dependent('Tia', 'CK', DATE '2010-06-01');
-  v_eighteen := test.dependent('Eli', 'CK', DATE '2009-01-01');
+  v_eighteen := test.dependent('Eli', 'CK', DATE '2008-12-31');
   UPDATE players SET fide_id = 9100001 WHERE id = v_gm;
   UPDATE players SET fide_id = 9100002 WHERE id = v_rated;
   UPDATE players SET fide_id = 9100003 WHERE id = v_strong;
@@ -223,7 +226,33 @@ BEGIN
   IF (v_res -> 'items' -> 0 ->> 'gross_amount_cents')::integer <> 4000 THEN
     RAISE EXCEPTION 'P2 FAIL: a 16-year-old should get the under-18 fee';
   END IF;
-  RAISE NOTICE 'P2 PASS — titled, rating range, nationality, OKU and age conditions';
+
+  -- The three cutoffs, for an under-12 fee at an event starting 2026-07-15:
+  -- the earliest birth date that qualifies, and the day before it.
+  -- An organization of its own, so S1 can count v_org's attempts.
+  v_ages_org := test.organization('CK AGES ORG');
+  INSERT INTO organization_pricing_plans (organization_id, plan) VALUES (v_ages_org, 'standard');
+  FOR v_cut IN
+    SELECT * FROM (VALUES
+      (DATE '2026-01-01', DATE '2014-01-01'),
+      (DATE '2026-07-15', DATE '2014-07-16'),
+      (DATE '2026-12-31', DATE '2015-01-01')) AS c(cutoff, earliest)
+  LOOP
+    v_ages := pg_temp.tournament(v_ages_org, 'CK AGES ' || v_cut.cutoff);
+    UPDATE tournaments SET age_cutoff_date = v_cut.cutoff WHERE id = v_ages;
+    INSERT INTO tournament_entry_fees (tournament_id, id, tier, amount_cents, max_age)
+    VALUES (v_ages, 1, 'age_based', 2000, 12);
+    UPDATE player_details SET date_of_birth = v_cut.earliest - 1 WHERE player_id = v_teen;
+    PERFORM pg_temp.expect_error('P2 a day too old on ' || v_cut.cutoff,
+      pg_temp.error_of(pg_temp.checkout_sql(v_payer, v_ages, pg_temp.cart(v_teen, 1))), 'P0001%FEE_NOT_ELIGIBLE%');
+    UPDATE player_details SET date_of_birth = v_cut.earliest WHERE player_id = v_teen;
+    v_res := start_checkout(v_payer, v_ages, pg_temp.cart(v_teen, 1));
+    IF (v_res -> 'items' -> 0 ->> 'gross_amount_cents')::integer <> 2000 THEN
+      RAISE EXCEPTION 'P2 FAIL: born % should be under 12 on %', v_cut.earliest, v_cut.cutoff;
+    END IF;
+  END LOOP;
+  UPDATE player_details SET date_of_birth = '2010-06-01' WHERE player_id = v_teen;
+  RAISE NOTICE 'P2 PASS — titled, rating range, nationality, OKU and age conditions, on each cutoff';
 
   -- ===== P3: invalid carts =================================================
   SELECT count(*) INTO v_count FROM checkout_attempts;
