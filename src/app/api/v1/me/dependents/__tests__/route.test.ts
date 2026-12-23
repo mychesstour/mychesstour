@@ -516,6 +516,7 @@ describe("PATCH /api/v1/me/dependents/[id]", () => {
   it("looks up a new FIDE ID against the dependent's name", async () => {
     mockFetchFidePlayer.mockResolvedValue({
       name: "Child, Kai",
+      status: "active",
       standard: 1500,
       rapid: null,
       blitz: null,
@@ -528,7 +529,13 @@ describe("PATCH /api/v1/me/dependents/[id]", () => {
       fide_id: 123,
       fide_name_verified: true,
     });
-    expect(mockRatingUpsert.mock.calls[0][0]).toMatchObject({
+    expect(mockRatingUpsert.mock.calls[0][0]).toEqual({
+      id: 123,
+      name: "Child, Kai",
+      title: null,
+      status: "active",
+    });
+    expect(mockRatingUpsert.mock.calls[1][0]).toMatchObject({
       fide_id: 123,
       standard_rating: 1500,
     });
@@ -537,6 +544,7 @@ describe("PATCH /api/v1/me/dependents/[id]", () => {
   it("rejects a FIDE ID whose name isn't the dependent's", async () => {
     mockFetchFidePlayer.mockResolvedValue({
       name: "Stranger, Sam",
+      status: "active",
       standard: 2400,
       rapid: null,
       blitz: null,

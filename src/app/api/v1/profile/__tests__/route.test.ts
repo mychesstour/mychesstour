@@ -86,6 +86,7 @@ const PLAYER_ROW = {
 
 const CARLSEN: FidePlayer = {
   name: "Carlsen, Magnus",
+  status: "active",
   standard: 2823,
   rapid: 2803,
   blitz: 2860,

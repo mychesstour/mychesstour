@@ -37,8 +37,11 @@ export interface LichessFidePlayer {
   gender?: "M" | "F";
 }
 
+export type FidePlayerStatus = "active" | "inactive";
+
 export interface FidePlayer {
   name: string;
+  status: FidePlayerStatus;
   standard: number | null;
   rapid: number | null;
   blitz: number | null;
@@ -115,6 +118,7 @@ export async function fetchFidePlayer(
 
   return {
     name,
+    status: player.inactive ? "inactive" : "active",
     standard: rating(player.standard),
     rapid: rating(player.rapid),
     blitz: rating(player.blitz),
@@ -168,11 +172,29 @@ export async function syncFidePlayer(
   return "updated";
 }
 
+export async function saveFidePlayer(
+  fideId: number,
+  player: FidePlayer,
+): Promise<{ message: string } | null> {
+  const { error } = await supabaseAdmin.from("fide_players").upsert(
+    {
+      id: fideId,
+      name: player.name,
+      title: player.title,
+      status: player.status,
+    },
+    { onConflict: "id" },
+  );
+  return error;
+}
+
 export async function saveFideRatings(
   fideId: number,
   syncedAt: string,
   player: FidePlayer,
 ): Promise<{ message: string } | null> {
+  const playerError = await saveFidePlayer(fideId, player);
+  if (playerError) return playerError;
   const { error } = await supabaseAdmin.from("fide_ratings").upsert(
     {
       fide_id: fideId,
