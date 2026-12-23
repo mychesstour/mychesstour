@@ -1,6 +1,7 @@
 -- =============================================================================
 -- tournament_details: RLS and policies (#1103)
--- The nominated beneficiary's read comes with the payout functions.
+-- The nominated beneficiary reads the row from the nomination on, accepted or
+-- not: it answers the nomination knowing the commission terms.
 -- =============================================================================
 
 ALTER TABLE tournament_details ENABLE ROW LEVEL SECURITY;
@@ -16,3 +17,7 @@ USING (EXISTS (
 CREATE POLICY "Platform admins can view tournaments"
 ON tournament_details FOR SELECT
 USING (has_global_permission('platform.tournament.read'));
+
+CREATE POLICY "Nominated beneficiaries can view tournament details"
+ON tournament_details FOR SELECT
+USING (has_org_permission(beneficiary_organization_id, 'payout.beneficiary.respond'));

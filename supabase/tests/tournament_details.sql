@@ -14,6 +14,8 @@
 --   D6  an organization with no pricing plan can't publish
 --   D7  published_by can't be set before the tournament is published
 --   D8  the beneficiary can't be the organizing organization
+--   D9  the nominated organization's owner reads the row while nominated;
+--       its admin, another organization's owner and a visitor don't
 --
 -- HOW TO RUN: paste into the Supabase SQL editor (service role) AFTER applying
 -- the current migrations. Runs inside a transaction that ROLLBACKs, so it
@@ -81,6 +83,9 @@ DECLARE
   v_after     uuid;
   v_inserted  uuid;
   v_change    commission_rates;
+  v_nominee   uuid;
+  v_reader    record;
+  v_seen      integer;
 BEGIN
   v_admin     := test.admin('details-admin@test.local');
   v_publisher := test.account('details-publisher@test.local', 'Pub', 'Lisher');
@@ -200,6 +205,49 @@ BEGIN
     RAISE EXCEPTION 'D8 FAIL: the organizing organization became its own beneficiary';
   END IF;
   RAISE NOTICE 'D8 PASS — the beneficiary is never the organizing organization';
+
+  -- ===== D9 ===============================================================
+  v_nominee := test.organization('DETAILS NOMINEE');
+  UPDATE tournament_details SET beneficiary_organization_id = v_nominee WHERE tournament_id = v_draft;
+  FOR v_reader IN
+    SELECT * FROM (VALUES
+      ('nominee owner', test.account('details-nominee-owner@test.local', 'N', 'O'), 'owner', v_nominee, 1),
+      ('nominee admin', test.account('details-nominee-admin@test.local', 'N', 'A'), 'admin', v_nominee, 0),
+      ('other owner',   test.account('details-other-owner@test.local', 'O', 'O'),   'owner', v_bare,    0)
+    ) AS r(label, user_id, role, org_id, expected)
+  LOOP
+    PERFORM test.grant(v_reader.user_id, v_reader.role, v_reader.org_id);
+    PERFORM set_config('request.jwt.claims',
+      json_build_object('sub', v_reader.user_id, 'role', 'authenticated')::text, true);
+    SET LOCAL ROLE authenticated;
+    SELECT count(*) INTO v_seen FROM tournament_details WHERE tournament_id = v_draft;
+    RESET ROLE;
+    PERFORM set_config('request.jwt.claims', '{}', true);
+    IF v_seen <> v_reader.expected THEN
+      RAISE EXCEPTION 'D9 FAIL: % sees % rows, expected %', v_reader.label, v_seen, v_reader.expected;
+    END IF;
+  END LOOP;
+  SET LOCAL ROLE anon;
+  SELECT count(*) INTO v_seen FROM tournament_details;
+  RESET ROLE;
+  IF v_seen <> 0 THEN
+    RAISE EXCEPTION 'D9 FAIL: a visitor sees % rows', v_seen;
+  END IF;
+
+  -- Clearing the nomination ends the access.
+  UPDATE tournament_details SET beneficiary_organization_id = NULL WHERE tournament_id = v_draft;
+  PERFORM set_config('request.jwt.claims', json_build_object(
+    'sub', (SELECT s.user_id FROM organization_staff s JOIN roles r ON r.id = s.role_id
+            WHERE s.organization_id = v_nominee AND r.name = 'owner'),
+    'role', 'authenticated')::text, true);
+  SET LOCAL ROLE authenticated;
+  SELECT count(*) INTO v_seen FROM tournament_details WHERE tournament_id = v_draft;
+  RESET ROLE;
+  PERFORM set_config('request.jwt.claims', '{}', true);
+  IF v_seen <> 0 THEN
+    RAISE EXCEPTION 'D9 FAIL: the owner still sees the row after the nomination was cleared';
+  END IF;
+  RAISE NOTICE 'D9 PASS — only the nominated organization''s owner reads the row, while nominated';
 
   RAISE NOTICE 'ALL SCENARIOS PASSED';
 END $$;

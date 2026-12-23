@@ -4,8 +4,8 @@
 -- tournaments row by create_tournament_details (a PostgREST client can't put
 -- two inserts in one transaction); trg_tournaments_has_details checks it.
 -- Readable by the organizing organization's staff (tournament.read), the
--- nominated beneficiary's staff (payout.beneficiary.respond, with the payout
--- functions), and platform admins. Written server-side only:
+-- nominated beneficiary's staff (payout.beneficiary.respond), and platform
+-- admins. Written server-side only:
 -- fix_tournament_commission_rate fixes the commission terms when the
 -- tournament leaves draft, publishing sets published_by, and the nomination
 -- functions set the beneficiary. A beneficiary organization that is deleted
