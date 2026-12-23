@@ -27,7 +27,7 @@ the same PR that adds it.** Tests: `supabase/tests/audit_redaction.sql`.
 `date_of_birth`, `gender`, `nationality`, `fide_id` and an OKU verification's
 `status` are kept on purpose: an eligibility dispute ("I was entered in the wrong age band") turns on
 them. They go when the account is deleted instead
-(`anonymise_user_audit_logs`, [account-deletion.md](./account-deletion.md)).
+(`purge_account_audit_logs`, [account-deletion.md](./account-deletion.md)).
 
 Who made a change comes from `withAuditContext` / `runWithAuditContext`
 (`src/services/supabase/audit-context.ts`, #470): the server sends
@@ -45,49 +45,63 @@ describes it, and the Privacy Policy (the current version's
 `PrivacyMs.tsx`, shown on `/privacy` and in the signup modal) publishes it. A
 change touches all of them, plus a new migration.
 
-| Audited table                                                                                                                                                     | Kept                                               |
-| ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------- |
-| `payments`, `refunds`, `payouts`, `organization_bank_accounts`, `tournaments`, `tournament_cancellation_requests`, and every other audited table not listed below | Never pruned (7 years)                             |
-| `registrations` that were ever paid, confirmed or forfeited                                                                                                       | Never pruned (7 years)                             |
-| `registrations` never paid (abandoned, failed or expired checkouts)                                                                                               | 30 days after the tournament's registration closes |
-| `users`, `players`, `player_details`, `organizations`, `organization_staff`, `organization_documents`, `organization_invitations`, `user_global_roles`            | 1 year                                             |
+**Money is kept 7 years, everything else 1 year.** Every audited table has a
+period; `supabase/tests/audit_log_retention.sql` fails for one that doesn't.
 
-- **Never pruned** covers the financial records and the evidence for them: the
-  bank account a payout went to, the entry fee and prizes a player paid for,
-  and the cancellation behind a refund. The 7-year obligation (Income Tax Act)
-  applies to them. Disposal after 7 years isn't automated; it'll be a
-  separate job when the first rows reach that age.
+| Audited table                                                                                                                                                                                                                                                                                                                                                             | Kept    |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
+| `payments`, `checkout_attempts`, `refunds`, `chargebacks`, `payouts`, `early_payout_requests`, `organization_bank_accounts`, `organization_pricing_plans`, `commission_rates`, `tournaments`, `tournament_details`, `tournament_entry_fees`, `tournament_prizes`, `tournament_cancellation_requests`, `tournament_reschedule_requests`, `tournament_reschedule_responses` | 7 years |
+| `registrations` that were paid for                                                                                                                                                                                                                                                                                                                                        | 7 years |
+| `users`, `user_global_roles`, `players`, `player_details`, `oku_verifications`, `guardianships`, `helper_invitations`, `account_handover`, `profile_claim_requests`, `organizations`, `organization_applications`, `organization_documents`, `organization_invitations`, `organization_staff`                                                                             | 1 year  |
+| `registrations` nothing was paid for: abandoned, failed or expired checkouts, and free entries                                                                                                                                                                                                                                                                            | 1 year  |
+
+- **Money** covers the financial records and the evidence for them: the bank
+  account a payout went to, the entry fee and prizes a player paid for, and the
+  cancellation or date change behind a refund. The 7-year obligation (Income
+  Tax Act) applies to them.
 - `audit_trigger_func` finds the row's organization itself (#1093): an
   `organizations` row is its own, a row with `organization_id` uses it, and
   otherwise the organization of its `tournament_id` or `registration_id`.
   A row about a person carries none.
-- A table not in `audit_log_retention()` is never pruned. A newly audited table
-  is kept until someone adds it to the policy. Audited but not in the policy,
-  so kept indefinitely, among others: `oku_verifications`, `guardianships`,
-  `helper_invitations`, `account_handover`, `profile_claim_requests`,
-  `checkout_attempts` and `commission_rates`.
-- A registration's rows qualify for the 30-day rule only while the registration
-  exists, isn't `confirmed` or `forfeited`, and has no `paid` payment, and only
-  once its tournament closed registration
-  (`COALESCE(registration_closed_at, registration_deadline)`) more than 30 days
-  ago. Before the close an unpaid registration isn't dead: checkout reuses a
-  failed or cancelled row for the same player (`start_checkout`), so
-  someone who abandons on day 0 can pay on day 40 and keep their whole history.
+- **An unpaid registration's rows wait for registration to close**
+  (`COALESCE(registration_closed_at, registration_deadline)`), however old they
+  are. Until then checkout reuses a failed or cancelled row for the same player
+  (`start_checkout`), so someone who abandons on day 0 can pay on day 40 and
+  keep their whole history.
 - After the close, a `paid` result can still arrive only for a purchase paid
   before `due_strict` expired it whose webhooks were all lost (CHIP stops
   retrying after 36h26m), reconciled later from the return page. The pruner
   locks the registration rows it deletes for (`FOR UPDATE … SKIP LOCKED`), so
   a settlement in flight is skipped, and once it commits the registration is
-  confirmed and no longer eligible. `supabase/tests/audit_log_retention_race.sql`
+  paid for and kept 7 years. `supabase/tests/audit_log_retention_race.sql`
   runs the two in separate sessions.
+
+## When an account is deleted
+
+The purge, 30 days after `deleted_at`, ends with
+`purge_account_audit_logs(<users.id>)` (#1112), in the same transaction:
+
+- **Deleted at once:** the person's rows in every 1-year table, whatever their
+  age: the account, player, OKU, guardianship, handover, profile claim, staff
+  and role rows, invitations they sent as a player or that reached their
+  mailbox, and registrations nothing was paid for.
+- **Kept their 7 years, anonymised:** their money rows. These hold ids, amounts,
+  states and times, which stay. Personal data in them is replaced with
+  `[anonymised]`: today that is the CHIP payment link
+  (`checkout_attempts.checkout_url`).
+- **Changes they made to someone else's records** (an organization they edited)
+  stay with that record, without their id.
+
+Tests: `supabase/tests/audit_account_purge.sql` and
+`guardianship_account_deletion.sql`.
 
 ## Volume
 
 Measured on a scratch database (2026-11-23), one paid single-player checkout
 writes **4 rows, about 3.8 KB of heap** (before indexes): the registration and
 payment inserts, then the payment and registration updates at settlement. An
-abandoned checkout writes 3 (two inserts and the expiry update), which go 30
-days after the tournament's registration closes.
+abandoned checkout writes 3 (two inserts and the expiry update). The
+registration's go after 1 year; the checkout's and payment's after 7.
 
 Pointing a new registration at its first payment attempt
 (`registrations.current_payment_id`) used to write a fifth row, about 0.9 KB,
@@ -100,10 +114,10 @@ now skips a `registrations` update whose snapshots differ only in
 `prune_audit_logs(p_dry_run DEFAULT true, p_limit DEFAULT 5000)` returns, for
 each table in the policy, how many rows are past retention (`eligible`) and how
 many it deleted. One call deletes at most `p_limit` rows, oldest first within
-each table, so no single statement removes millions of rows. The financial
-tables are excluded twice: the function refuses a policy that names one, and
-its `DELETE` filters them out regardless. `supabase/tests/audit_log_retention.sql`
-checks that decade-old rows of each survive an unbounded run.
+each table, so no single statement removes millions of rows. `registrations`
+appears twice, once for each period. `supabase/tests/audit_log_retention.sql`
+checks that 6-year-old rows of each money table survive an unbounded run, and
+that 8-year-old ones go.
 `idx_audit_logs_table_created` serves the per-table cutoff scans.
 
 **Schedule.** `.github/workflows/audit-log-retention.yml` POSTs
@@ -116,8 +130,8 @@ background jobs use the same scheduler; there's no `pg_cron`.
 returns the counts. To turn deletion on:
 
 1. Let the workflow run for a few days and read the per-table `eligible`
-   counts in its log. Check that they're plausible: no financial table should
-   appear, and registrations should only be abandoned checkouts.
+   counts in its log. Check that they're plausible: a money table should count
+   nothing until its first rows are 7 years old.
 2. Set the target's `AUDIT_LOG_PRUNE` to `"delete"` in `cloudflare.config.ts` and
    merge; the deploy applies it.
 3. Check the next run's log. `deleted` should match the previous day's

@@ -1,9 +1,8 @@
 -- =============================================================================
 -- audit_logs: functions (#1093)
 --
--- anonymise_user_audit_logs comes with organization_invitations (#1100) and
--- prune_audit_logs with payments (#1112): both read tables that don't exist
--- yet.
+-- prune_audit_logs and purge_account_audit_logs come with payments (#1112):
+-- both read tables that don't exist yet.
 -- =============================================================================
 
 -- audit_logs stores full row snapshots, so any sensitive column is copied
@@ -214,7 +213,7 @@ REVOKE EXECUTE ON FUNCTION audit_trigger_func() FROM PUBLIC, anon, authenticated
 -- Account deletion (#503): replaces every key of a snapshot except the listed
 -- ones with '[anonymised]'. An allowlist rather than a list of personal
 -- columns, so a column added later is anonymised by default.
--- anonymise_user_audit_logs (#1100) decides which keys survive.
+-- purge_account_audit_logs (#1112) decides which keys survive.
 CREATE FUNCTION anonymise_jsonb_except(p_data jsonb, p_keep text[])
 RETURNS jsonb
 LANGUAGE sql
@@ -233,16 +232,17 @@ AS $$
   END;
 $$;
 
--- How long audit rows of each table are kept (#507); prune_audit_logs (#1112)
--- deletes past it.
---   1 year     users, players, player_details, organizations,
---              organization_staff, organization_documents,
---              organization_invitations, user_global_roles
---   30 days    registrations that were never paid, counted from the day
---              their tournament's registration closed (scope 'never_paid')
--- A table not listed is never pruned by this rule: financial records and the
--- evidence for one, and the newer audited tables, are kept until someone
--- decides otherwise.
+-- How long audit rows of each table are kept (#507): 7 years for money, 1 year
+-- for everything else. prune_audit_logs (#1112) deletes past it.
+--   Money is the records themselves, the terms they were made under and the
+--   evidence for them: what a player paid for (tournaments, fees, prizes), the
+--   account a payout went to, the cancellation or date change behind a refund.
+--   A registration is money only if something was paid for it (scope 'paid').
+--   One that was never paid for, or was free, is kept 1 year (scope 'unpaid'),
+--   and never deleted before its tournament's registration closes: until then
+--   the player can still pay on it.
+-- Every audited table has a row here; audit_log_retention.sql fails for one
+-- that doesn't, so a newly audited table can't be kept for ever by accident.
 CREATE FUNCTION audit_log_retention()
 RETURNS TABLE (audited_table text, keep_for interval, scope text)
 LANGUAGE sql
@@ -250,15 +250,38 @@ IMMUTABLE
 SET search_path = public
 AS $$
   VALUES
-    ('organization_documents',   interval '1 year',  'all'),
-    ('organization_invitations', interval '1 year',  'all'),
-    ('organization_staff',       interval '1 year',  'all'),
-    ('organizations',            interval '1 year',  'all'),
-    ('player_details',           interval '1 year',  'all'),
-    ('players',                  interval '1 year',  'all'),
-    ('registrations',            interval '30 days', 'never_paid'),
-    ('user_global_roles',        interval '1 year',  'all'),
-    ('users',                    interval '1 year',  'all');
+    ('chargebacks',                      interval '7 years', 'all'),
+    ('checkout_attempts',                interval '7 years', 'all'),
+    ('commission_rates',                 interval '7 years', 'all'),
+    ('early_payout_requests',            interval '7 years', 'all'),
+    ('organization_bank_accounts',       interval '7 years', 'all'),
+    ('organization_pricing_plans',       interval '7 years', 'all'),
+    ('payments',                         interval '7 years', 'all'),
+    ('payouts',                          interval '7 years', 'all'),
+    ('refunds',                          interval '7 years', 'all'),
+    ('registrations',                    interval '7 years', 'paid'),
+    ('tournament_cancellation_requests', interval '7 years', 'all'),
+    ('tournament_details',               interval '7 years', 'all'),
+    ('tournament_entry_fees',            interval '7 years', 'all'),
+    ('tournament_prizes',                interval '7 years', 'all'),
+    ('tournament_reschedule_requests',   interval '7 years', 'all'),
+    ('tournament_reschedule_responses',  interval '7 years', 'all'),
+    ('tournaments',                      interval '7 years', 'all'),
+    ('account_handover',                 interval '1 year',  'all'),
+    ('guardianships',                    interval '1 year',  'all'),
+    ('helper_invitations',               interval '1 year',  'all'),
+    ('oku_verifications',                interval '1 year',  'all'),
+    ('organization_applications',        interval '1 year',  'all'),
+    ('organization_documents',           interval '1 year',  'all'),
+    ('organization_invitations',         interval '1 year',  'all'),
+    ('organization_staff',               interval '1 year',  'all'),
+    ('organizations',                    interval '1 year',  'all'),
+    ('player_details',                   interval '1 year',  'all'),
+    ('players',                          interval '1 year',  'all'),
+    ('profile_claim_requests',           interval '1 year',  'all'),
+    ('registrations',                    interval '1 year',  'unpaid'),
+    ('user_global_roles',                interval '1 year',  'all'),
+    ('users',                            interval '1 year',  'all');
 $$;
 
 REVOKE EXECUTE ON FUNCTION audit_log_retention() FROM PUBLIC, anon, authenticated;
