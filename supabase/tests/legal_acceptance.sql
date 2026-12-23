@@ -31,6 +31,8 @@
 --   L10 an acceptance of either document can't be edited or deleted, by the
 --       server either (55000 APPEND_ONLY); the foreign key changes in L6 and
 --       L8 still go through
+--   L11 a purge that sets app.append_only_purge can delete them, and still
+--       can't edit them; once it is unset, deletes are refused again
 --
 -- HOW TO RUN: paste into the Supabase SQL editor (service role) AFTER applying
 -- the current migrations. Runs inside a transaction that ROLLBACKs, so it builds
@@ -251,6 +253,30 @@ BEGIN
     RAISE EXCEPTION 'L10 FAIL: the Terms acceptance changed';
   END IF;
   RAISE NOTICE 'L10 PASS — an acceptance is never edited or deleted';
+
+  -- ---- L11: a retention purge ----------------------------------------------
+  PERFORM set_config('app.append_only_purge', 'on', true);
+  FOR v_sql IN SELECT unnest(ARRAY[
+    'UPDATE terms_acceptances SET version = ''2027-01-01''',
+    'UPDATE organizer_agreement_acceptances SET version = ''2027-01-01'''
+  ]) LOOP
+    BEGIN
+      EXECUTE v_sql;
+      RAISE EXCEPTION 'L11 FAIL: a purge edited rows: %', v_sql;
+    EXCEPTION WHEN SQLSTATE '55000' THEN NULL;
+    END;
+  END LOOP;
+  DELETE FROM terms_acceptances WHERE accepted_by = v_user;
+  PERFORM set_config('app.append_only_purge', '', true);
+  IF EXISTS (SELECT 1 FROM terms_acceptances WHERE accepted_by = v_user) THEN
+    RAISE EXCEPTION 'L11 FAIL: the purge deleted nothing';
+  END IF;
+  BEGIN
+    DELETE FROM organizer_agreement_acceptances WHERE organization_id = v_org;
+    RAISE EXCEPTION 'L11 FAIL: a delete after the purge was allowed';
+  EXCEPTION WHEN SQLSTATE '55000' THEN NULL;
+  END;
+  RAISE NOTICE 'L11 PASS — only a purge deletes, and it never edits';
 
   RAISE NOTICE 'ALL SCENARIOS PASSED';
 END $$;
