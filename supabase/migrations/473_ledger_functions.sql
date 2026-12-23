@@ -7,36 +7,46 @@
 -- A gateway_fee entry has no writer yet: CHIP's fee reports aren't read.
 -- =============================================================================
 
--- Nominations this organization can still accept: not cancelled, not yet
--- accepted, and no player has paid yet (no checkout entry on the ledger).
-CREATE FUNCTION list_pending_payout_nominations(p_org_id uuid)
+-- The tournaments that nominate this organization for their payout, for a
+-- caller who may answer the nominations (payout.beneficiary.respond); anyone
+-- else gets no rows. Clients call it, so it checks the caller itself. It is a
+-- definer function because the nominee can't read a draft tournament, and a
+-- draft may already nominate; it gives only what answering needs.
+-- pending: can still be accepted, so not cancelled, not yet accepted, and no
+-- player has paid (no checkout entry on the ledger).
+CREATE FUNCTION list_payout_nominations(p_org_id uuid)
 RETURNS TABLE (
   tournament_id           uuid,
   tournament_name         varchar(255),
+  status                  tournament_status,
   start_date              date,
-  organizing_organization varchar(255)
+  end_date                date,
+  timezone                varchar(64),
+  organizing_organization varchar(255),
+  pending                 boolean
 )
 LANGUAGE sql
 STABLE
 SECURITY DEFINER
 SET search_path = public
 AS $$
-  SELECT t.id, t.name, t.start_date, o.name
+  SELECT t.id, t.name, t.status, t.start_date, t.end_date, t.timezone, o.name,
+         d.beneficiary_accepted_at IS NULL
+           AND t.status <> 'cancelled'
+           AND NOT EXISTS (
+             SELECT 1 FROM ledger l
+             WHERE l.tournament_id = t.id AND l.type = 'checkout'
+           )
   FROM tournaments t
   JOIN tournament_details d ON d.tournament_id = t.id
   LEFT JOIN organizations o ON o.id = t.organization_id
   WHERE d.beneficiary_organization_id = p_org_id
-    AND d.beneficiary_accepted_at IS NULL
-    AND t.status <> 'cancelled'
-    AND NOT EXISTS (
-      SELECT 1 FROM ledger l
-      WHERE l.tournament_id = t.id AND l.type = 'checkout'
-    )
+    AND has_org_permission(p_org_id, 'payout.beneficiary.respond')
   ORDER BY t.start_date;
 $$;
 
-REVOKE EXECUTE ON FUNCTION list_pending_payout_nominations(uuid) FROM PUBLIC, anon, authenticated;
-GRANT EXECUTE ON FUNCTION list_pending_payout_nominations(uuid) TO service_role;
+REVOKE EXECUTE ON FUNCTION list_payout_nominations(uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION list_payout_nominations(uuid) TO authenticated, service_role;
 
 -- A platform admin approves or rejects an organizer's request to move a
 -- paid tournament (#592). Approve, in one transaction under the tournament

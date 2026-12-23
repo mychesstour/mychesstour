@@ -12,6 +12,7 @@ import { getTodayInTimeZone } from "@/lib/tournaments/datetime";
 const {
   mockFrom,
   mockRpc,
+  mockUserRpc,
   mockGetClaims,
   mockHasPermission,
   mockNotifyNominated,
@@ -54,6 +55,10 @@ const {
       ilikeCalls,
       mockFrom: vi.fn((table: string) => makeBuilder(table)),
       mockRpc: vi.fn(),
+      mockUserRpc: vi.fn((fn: string, args: unknown) => {
+        void args;
+        return makeBuilder(fn);
+      }),
       mockGetClaims: vi.fn(),
       mockHasPermission: vi.fn(),
       mockNotifyNominated: vi.fn(),
@@ -63,6 +68,9 @@ const {
 
 vi.mock("@/services/supabase/admin", () => ({
   supabaseAdmin: { from: mockFrom, rpc: mockRpc },
+}));
+vi.mock("@/services/supabase/server", () => ({
+  createClient: vi.fn(async () => ({ rpc: mockUserRpc })),
 }));
 vi.mock("@/services/supabase/permission", () => ({
   getAuthClaims: mockGetClaims,
@@ -101,6 +109,18 @@ function tournamentRow(overrides: Record<string, unknown> = {}) {
     start_date: "2099-12-01",
     end_date: "2099-12-02",
     timezone: TZ,
+    ...overrides,
+  };
+}
+
+function nominationRow(overrides: Record<string, unknown> = {}) {
+  const { id, ...tournament } = tournamentRow();
+  return {
+    tournament_id: id,
+    tournament_name: "KL Open",
+    organizing_organization: "KL Chess",
+    pending: true,
+    ...tournament,
     ...overrides,
   };
 }
@@ -147,6 +167,7 @@ beforeEach(() => {
   mockRpc.mockResolvedValue({ data: { tournament_id: T_ID }, error: null });
   tables.organizations = [{ data: { id: ORG_ID, approved_at: "2026-01-01T00:00:00Z" }, error: null }];
   tables.tournaments = [{ data: tournamentRow(), error: null }];
+  tables.list_payout_nominations = [{ data: nominationRow(), error: null }];
 });
 
 // ---------------------------------------------------------------------------
@@ -299,73 +320,49 @@ describe("PUT .../beneficiary", () => {
 // ---------------------------------------------------------------------------
 
 describe("GET .../nominations", () => {
-  it("lists what is waiting on this organization", async () => {
-    const rows = [{ tournament_id: T_ID, tournament_name: "KL Open" }];
-    mockRpc.mockResolvedValue({ data: rows, error: null });
-    tables.tournaments = [{ data: [tournamentRow()], error: null }];
+  const listed = {
+    tournament_id: T_ID,
+    tournament_name: "KL Open",
+    start_date: "2099-12-01",
+    organizing_organization: "KL Chess",
+  };
+
+  it("lists what is waiting on this organization, with the user's own access", async () => {
+    tables.list_payout_nominations = [{ data: [nominationRow()], error: null }];
     const res = await callList();
     expect(res.status).toBe(200);
-    expect(mockRpc).toHaveBeenCalledWith("list_pending_payout_nominations", {
+    expect(mockUserRpc).toHaveBeenCalledWith("list_payout_nominations", {
       p_org_id: ORG_ID,
     });
-    expect((await res.json()).data).toEqual(rows);
+    expect(eqCalls).toContainEqual(["pending", true]);
+    expect((await res.json()).data).toEqual([listed]);
+    expect(mockRpc).not.toHaveBeenCalled();
+    expect(mockFrom).not.toHaveBeenCalledWith("tournaments");
   });
 
   it("leaves out nominations for tournaments that have started or ended", async () => {
-    const STARTED_ID = "cccccccc-0000-4000-8000-000000000002";
-    const ENDED_ID = "cccccccc-0000-4000-8000-000000000003";
-    mockRpc.mockResolvedValue({
-      data: [
-        { tournament_id: T_ID, tournament_name: "Upcoming" },
-        { tournament_id: STARTED_ID, tournament_name: "Started" },
-        { tournament_id: ENDED_ID, tournament_name: "Ended" },
-      ],
-      error: null,
-    });
-    tables.tournaments = [
+    tables.list_payout_nominations = [
       {
         data: [
-          tournamentRow(),
-          tournamentRow({ id: STARTED_ID, ...STARTED }),
-          tournamentRow({ id: ENDED_ID, ...ENDED }),
+          nominationRow(),
+          nominationRow({ tournament_id: "cccccccc-0000-4000-8000-000000000002", ...STARTED }),
+          nominationRow({ tournament_id: "cccccccc-0000-4000-8000-000000000003", ...ENDED }),
         ],
         error: null,
       },
     ];
     const res = await callList();
-    expect((await res.json()).data).toEqual([
-      { tournament_id: T_ID, tournament_name: "Upcoming" },
-    ]);
-  });
-
-  it("skips the date lookup when nothing is pending", async () => {
-    mockRpc.mockResolvedValue({ data: [], error: null });
-    const res = await callList();
-    expect((await res.json()).data).toEqual([]);
-    expect(mockFrom).not.toHaveBeenCalledWith("tournaments");
+    expect((await res.json()).data).toEqual([listed]);
   });
 
   it("treats a null list as empty", async () => {
-    mockRpc.mockResolvedValue({ data: null, error: null });
+    tables.list_payout_nominations = [{ data: null, error: null }];
     const res = await callList();
     expect((await res.json()).data).toEqual([]);
-  });
-
-  it("lists nothing it couldn't find the dates for", async () => {
-    mockRpc.mockResolvedValue({ data: [{ tournament_id: T_ID }], error: null });
-    tables.tournaments = [{ data: null, error: null }];
-    const res = await callList();
-    expect((await res.json()).data).toEqual([]);
-  });
-
-  it("500s when the date lookup fails", async () => {
-    mockRpc.mockResolvedValue({ data: [{ tournament_id: T_ID }], error: null });
-    tables.tournaments = [{ data: null, error: { message: "db down" } }];
-    expect((await callList()).status).toBe(500);
   });
 
   it("500s when the list fails", async () => {
-    mockRpc.mockResolvedValue({ data: null, error: { message: "db down" } });
+    tables.list_payout_nominations = [{ data: null, error: { message: "db down" } }];
     expect((await callList()).status).toBe(500);
   });
 });
@@ -378,13 +375,19 @@ describe.each([
     ["started", STARTED, /has started/i],
     ["ended", ENDED, /has ended/i],
   ])("409s when it has %s", async (_when, dates, expected) => {
-    tables.tournaments = [{ data: tournamentRow(dates), error: null }];
+    tables.list_payout_nominations = [{ data: nominationRow(dates), error: null }];
     const res = await call();
     expect(res.status).toBe(409);
     expect((await res.json()).error.message).toMatch(expected);
     expect(mockRpc).not.toHaveBeenCalled();
     await runAfterCallbacks();
     expect(mockNotifyResponded).not.toHaveBeenCalled();
+  });
+
+  it("500s when the nomination lookup fails", async () => {
+    tables.list_payout_nominations = [{ data: null, error: { message: "db down" } }];
+    expect((await call()).status).toBe(500);
+    expect(mockRpc).not.toHaveBeenCalled();
   });
 
   it("goes through before the start date", async () => {
@@ -397,7 +400,9 @@ describe("POST .../nominations/[tournamentId]", () => {
   it("accepts on behalf of the nominee", async () => {
     const res = await callAccept();
     expect(res.status).toBe(200);
-    expect(eqCalls).toContainEqual(["details.beneficiary_organization_id", ORG_ID]);
+    expect(mockUserRpc).toHaveBeenCalledWith("list_payout_nominations", { p_org_id: ORG_ID });
+    expect(eqCalls).toContainEqual(["tournament_id", T_ID]);
+    expect(mockFrom).not.toHaveBeenCalledWith("tournaments");
     expect(mockRpc).toHaveBeenCalledWith("accept_payout_nomination", {
       p_tournament_id: T_ID,
       p_user_id: USER_ID,
@@ -423,7 +428,7 @@ describe("POST .../nominations/[tournamentId]", () => {
   });
 
   it("404s when the tournament doesn't nominate this organization", async () => {
-    tables.tournaments = [{ data: null, error: null }];
+    tables.list_payout_nominations = [{ data: null, error: null }];
     expect((await callAccept()).status).toBe(404);
     expect(mockRpc).not.toHaveBeenCalled();
   });
@@ -443,7 +448,9 @@ describe("DELETE .../nominations/[tournamentId]", () => {
   it("declines on behalf of the nominee", async () => {
     const res = await callDecline();
     expect(res.status).toBe(200);
-    expect(eqCalls).toContainEqual(["details.beneficiary_organization_id", ORG_ID]);
+    expect(mockUserRpc).toHaveBeenCalledWith("list_payout_nominations", { p_org_id: ORG_ID });
+    expect(eqCalls).toContainEqual(["tournament_id", T_ID]);
+    expect(mockFrom).not.toHaveBeenCalledWith("tournaments");
     expect(mockRpc).toHaveBeenCalledWith("decline_payout_nomination", {
       p_tournament_id: T_ID,
       p_user_id: USER_ID,
@@ -458,7 +465,7 @@ describe("DELETE .../nominations/[tournamentId]", () => {
   });
 
   it("404s when the tournament doesn't nominate this organization", async () => {
-    tables.tournaments = [{ data: null, error: null }];
+    tables.list_payout_nominations = [{ data: null, error: null }];
     expect((await callDecline()).status).toBe(404);
     expect(mockRpc).not.toHaveBeenCalled();
   });

@@ -91,7 +91,6 @@ DECLARE
     'queue_payout',
     'settle_payout',
     'list_organization_payout_overview',
-    'list_pending_payout_nominations',
     'list_admin_payout_candidates',
     'list_payable_tournaments',
     'withdraw_prize_award',
@@ -140,6 +139,7 @@ DECLARE
     'has_global_permission',
     'has_org_permission',
     'is_org_member',
+    'list_payout_nominations',
     'get_participant_counts'
   ];
   v_name    text;
