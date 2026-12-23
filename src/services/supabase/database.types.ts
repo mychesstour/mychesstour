@@ -1306,6 +1306,9 @@ isOneToOne: false
 "assert_email_shaped":
 { Args: { "p_email": string }; Returns: undefined
                            },
+"assert_global_permission":
+{ Args: { "p_code"?: string,"p_permission": string,"p_user_id": string }; Returns: undefined
+                           },
 "assert_org_entity_documents":
 { Args: { "p_doc_types": (string)[],"p_entity_type": Database["public"]['Enums']["org_entity_type"],"p_registration_number": string }; Returns: string
                            },
@@ -1323,9 +1326,6 @@ isOneToOne: false
                            },
 "assert_payer_acts_for":
 { Args: { "p_participant_id": string,"p_payer_user_id": string }; Returns: undefined
-                           },
-"assert_platform_permission":
-{ Args: { "p_code"?: string,"p_permission": string,"p_user_id": string }; Returns: undefined
                            },
 "assert_tournament_capacity":
 { Args: { "p_exclude_registration_id"?: string,"p_tournament_id": string }; Returns: undefined

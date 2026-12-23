@@ -167,15 +167,15 @@ describe("hasGlobalPermission", () => {
     const client = makeClient({ rpcResult: true });
     createClient.mockResolvedValue(client as never);
 
-    expect(await hasGlobalPermission("platform.manage")).toBe(true);
+    expect(await hasGlobalPermission("platform.user.read")).toBe(true);
     expect(client.rpc).toHaveBeenCalledWith("has_global_permission", {
-      p_permission: "platform.manage",
+      p_permission: "platform.user.read",
     });
   });
 
   it("returns false for non-admin user", async () => {
     createClient.mockResolvedValue(makeClient({ rpcResult: false }) as never);
-    expect(await hasGlobalPermission("platform.manage")).toBe(false);
+    expect(await hasGlobalPermission("platform.user.read")).toBe(false);
   });
 });
 
@@ -203,14 +203,14 @@ describe("requireGlobalPermission", () => {
   it("does not throw when user has the permission", async () => {
     createClient.mockResolvedValue(makeClient({ rpcResult: true }) as never);
     await expect(
-      requireGlobalPermission("platform.manage"),
+      requireGlobalPermission("platform.user.read"),
     ).resolves.toBeUndefined();
   });
 
   it("throws when user lacks the permission", async () => {
     createClient.mockResolvedValue(makeClient({ rpcResult: false }) as never);
     await expect(
-      requireGlobalPermission("platform.manage"),
+      requireGlobalPermission("platform.user.read"),
     ).rejects.toThrow("Insufficient permissions");
   });
 });
