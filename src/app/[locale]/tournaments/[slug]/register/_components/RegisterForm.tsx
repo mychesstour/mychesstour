@@ -93,7 +93,7 @@ function mergeProfile(
 ): PlayerProfile {
   return {
     gender: updated.gender ?? prev?.gender ?? null,
-    oku_status: prev?.oku_status ?? "none",
+    oku_verified: prev?.oku_verified ?? null,
     date_of_birth: updated.date_of_birth ?? prev?.date_of_birth ?? null,
     title: prev?.title ?? null,
     fide_standard_rating: prev?.fide_standard_rating ?? null,

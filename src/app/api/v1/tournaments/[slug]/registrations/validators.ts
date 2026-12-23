@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
 import type { ChessTitle } from "@/app/[locale]/tournaments/types";
 import type { Restrictions } from "@/app/[locale]/tournaments/[slug]/types";
-import type { OkuStatus } from "@/app/[locale]/profile/types";
 import {
   checkAgeEligibility,
   checkRatingEligibility,
@@ -17,7 +16,7 @@ import { apiLocale, errorText } from "@/i18n/api-locale";
 export interface EligibilityProfile {
   date_of_birth: string | null;
   gender: string | null;
-  oku_status: OkuStatus;
+  oku_verified: boolean | null;
   title: string | null;
   fide_standard_rating: number | null;
   fide_rapid_rating: number | null;
@@ -306,7 +305,7 @@ export function checkFeeTierEligibility(
     );
   }
 
-  if (tier.oku && profile?.oku_status !== "verified") {
+  if (tier.oku && profile?.oku_verified !== true) {
     return NextResponse.json(
       {
         error: {

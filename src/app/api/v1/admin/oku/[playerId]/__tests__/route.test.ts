@@ -67,7 +67,7 @@ describe("PATCH /api/v1/admin/oku/:playerId", () => {
     });
     mockRpc.mockResolvedValue({ data: true, error: null });
     setBuilder({
-      data: { user_id: USER, oku_status: "verified" },
+      data: { player_id: USER, status: "approved" },
       error: null,
     });
     mockFrom.mockReturnValue(mockBuilder);
@@ -117,7 +117,8 @@ describe("PATCH /api/v1/admin/oku/:playerId", () => {
     });
     expect(res.status).toBe(200);
     const json = await res.json();
-    expect(json.data.oku_status).toBe("verified");
+    expect(json.data.status).toBe("approved");
+    expect(mockFrom).toHaveBeenCalledWith("oku_verifications");
     // Sent after the response, not before it.
     expect(mockNotifyOku).not.toHaveBeenCalled();
     await runAfterCallbacks();
@@ -127,7 +128,7 @@ describe("PATCH /api/v1/admin/oku/:playerId", () => {
 
   it("200 on reject with a reason", async () => {
     setBuilder({
-      data: { user_id: USER, oku_status: "rejected" },
+      data: { player_id: USER, status: "rejected" },
       error: null,
     });
     const res = await PATCH(

@@ -1,9 +1,8 @@
 import type { ChessTitle } from "@/app/[locale]/tournaments/types";
-import type { OkuStatus } from "@/app/[locale]/profile/types";
 
 export interface PlayerProfile {
   gender: "male" | "female" | null;
-  oku_status: OkuStatus;
+  oku_verified: boolean | null;
   date_of_birth: string | null;
   title: ChessTitle | null;
   fide_standard_rating: number | null;

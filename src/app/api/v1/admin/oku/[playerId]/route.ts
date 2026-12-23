@@ -104,17 +104,16 @@ async function handlePatch(
 
   // Guard on the row still being 'pending' so two admins can't double-review.
   const { data, error } = await supabaseAdmin
-    .from("players")
+    .from("oku_verifications")
     .update({
-      oku_status: action === "approve" ? "verified" : "rejected",
-      oku_reviewed_by: user.id,
-      oku_reviewed_at: new Date().toISOString(),
-      oku_rejection_reason:
-        action === "reject" ? rejection_reason!.trim() : null,
+      status: action === "approve" ? "approved" : "rejected",
+      reviewed_by: user.id,
+      reviewed_at: new Date().toISOString(),
+      review_note: action === "reject" ? rejection_reason!.trim() : null,
     })
-    .eq("id", playerId)
-    .eq("oku_status", "pending")
-    .select("id, oku_status")
+    .eq("player_id", playerId)
+    .eq("status", "pending")
+    .select("player_id, status")
     .maybeSingle();
 
   if (error) {

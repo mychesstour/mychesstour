@@ -45,7 +45,7 @@ function makeProfile(
   return {
     date_of_birth: null,
     gender: "male",
-    oku_status: "none",
+    oku_verified: null,
     title: null,
     fide_standard_rating: null,
     fide_rapid_rating: null,
@@ -610,7 +610,7 @@ describe("checkFeeTierEligibility", () => {
       const tier: FeeTier = { oku: true };
       const result = checkFeeTierEligibility(
         tier,
-        makeProfile({ oku_status: "none" }),
+        makeProfile({ oku_verified: null }),
         NOW,
         FIDE("classical"),
       );
@@ -623,7 +623,7 @@ describe("checkFeeTierEligibility", () => {
       const tier: FeeTier = { oku: true };
       const result = checkFeeTierEligibility(
         tier,
-        makeProfile({ oku_status: "pending" }),
+        makeProfile({ oku_verified: false }),
         NOW,
         FIDE("classical"),
       );
@@ -634,7 +634,7 @@ describe("checkFeeTierEligibility", () => {
       const tier: FeeTier = { oku: true };
       const result = checkFeeTierEligibility(
         tier,
-        makeProfile({ oku_status: "verified" }),
+        makeProfile({ oku_verified: true }),
         NOW,
         FIDE("classical"),
       );

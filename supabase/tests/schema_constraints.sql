@@ -100,10 +100,10 @@ BEGIN
     format('UPDATE tournaments SET registration_closed_at = NULL WHERE id = %L', v_t));
   PERFORM pg_temp.expect_check('C1 capacity', 'chk_tournament_max_participants',
     format('UPDATE tournaments SET max_participants = 0 WHERE id = %L', v_draft));
-  PERFORM pg_temp.expect_check('C1 OKU document', 'chk_oku_document_path',
-    format('UPDATE players SET oku_status = ''pending'' WHERE id = %L', test.pid(v_player)));
-  PERFORM pg_temp.expect_check('C1 OKU review', 'chk_oku_reviewed_at',
-    format('UPDATE players SET oku_status = ''verified'', oku_document_path = ''players/%s/oku/a.pdf'' WHERE id = %L', test.pid(v_player), test.pid(v_player)));
+  PERFORM pg_temp.expect_check('C1 OKU rejection without a note', 'chk_oku_verifications_review_note',
+    format('INSERT INTO oku_verifications (player_id, status, document_path, reviewed_at) VALUES (%L, ''rejected'', ''players/%s/oku/a.pdf'', now())', test.pid(v_player), test.pid(v_player)));
+  PERFORM pg_temp.expect_check('C1 OKU review', 'chk_oku_verifications_reviewed_at',
+    format('INSERT INTO oku_verifications (player_id, status, document_path) VALUES (%L, ''approved'', ''players/%s/oku/a.pdf'')', test.pid(v_player), test.pid(v_player)));
 
   v_res := test.create_registration_with_payment(test.pid(v_player), v_t, 'standard', 4000);
   v_reg := (v_res ->> 'registration_id')::uuid;
@@ -263,10 +263,12 @@ BEGIN
   PERFORM pg_temp.expect_check('C7 email with capitals', 'chk_users_email_lower',
     format('UPDATE users SET email = ''SC-Owner@test.local'' WHERE id = %L', v_user));
   ALTER TABLE users ENABLE TRIGGER lower_email;
-  PERFORM pg_temp.expect_check('C7 OKU document in another folder', 'chk_oku_document_path_own_folder',
-    format('UPDATE players SET oku_status = ''pending'', oku_document_path = ''users/%s/oku/a.pdf'' WHERE user_id = %L', v_user, v_player));
-  PERFORM pg_temp.expect_check('C7 OKU reviewer without time', 'chk_oku_reviewed_by',
-    format('UPDATE players SET oku_reviewed_by = %L WHERE user_id = %L', v_user, v_player));
+  PERFORM pg_temp.expect_check('C7 OKU document in another folder', 'chk_oku_verifications_document_path_own_folder',
+    format('INSERT INTO oku_verifications (player_id, document_path) SELECT id, ''users/%s/oku/a.pdf'' FROM players WHERE user_id = %L', v_user, v_player));
+  PERFORM pg_temp.expect_check('C7 OKU reviewer without time', 'chk_oku_verifications_reviewed_by',
+    format('INSERT INTO oku_verifications (player_id, document_path, reviewed_by) SELECT id, ''players/'' || id || ''/oku/a.pdf'', %L FROM players WHERE user_id = %L', v_user, v_player));
+  PERFORM pg_temp.expect_check('C7 OKU pending with a note', 'chk_oku_verifications_review_note',
+    format('INSERT INTO oku_verifications (player_id, document_path, review_note) SELECT id, ''players/'' || id || ''/oku/a.pdf'', ''early'' FROM players WHERE user_id = %L', v_player));
   PERFORM pg_temp.expect_check('C7 national country without id', 'chk_players_national_rating_shape',
     format('UPDATE players SET national_rating_country = ''MY'' WHERE user_id = %L', v_player));
 

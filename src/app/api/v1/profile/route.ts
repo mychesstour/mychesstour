@@ -15,6 +15,7 @@ import {
   type ExistingProfileFields,
 } from "@/services/profile/profile-fields";
 import { internalErrorResponse } from "@/lib/http/internal-error";
+import { okuReviewNoteOf, okuStatusOf } from "@/lib/oku/status";
 import { withAuditContext } from "@/services/supabase/audit-context";
 import {
 
@@ -52,7 +53,7 @@ async function handleGet(): Promise<NextResponse> {
       supabaseAdmin
         .from("players")
         .select(
-          "id, first_name, last_name, avatar_path, ...player_details(date_of_birth), gender, nationality, oku_status, oku_rejection_reason, fide_id, mcf_id:national_rating_id, fide:current_fide_rating(standard, rapid, blitz, updated_at), fide_player:fide_players!fide_id(name, title), mcf:current_mcf_rating(rating)",
+          "id, first_name, last_name, avatar_path, ...player_details(date_of_birth), gender, nationality, oku:oku_verifications(status, review_note), fide_id, mcf_id:national_rating_id, fide:current_fide_rating(standard, rapid, blitz, updated_at), fide_player:fide_players!fide_id(name, title), mcf:current_mcf_rating(rating)",
         )
         .eq("user_id", claims.id)
         .maybeSingle(),
@@ -77,8 +78,8 @@ async function handleGet(): Promise<NextResponse> {
       date_of_birth: profileData?.date_of_birth ?? null,
       gender: profileData?.gender ?? null,
       nationality: profileData?.nationality ?? null,
-      oku_status: profileData?.oku_status ?? "none",
-      oku_rejection_reason: profileData?.oku_rejection_reason ?? null,
+      oku_status: okuStatusOf(profileData.oku),
+      oku_rejection_reason: okuReviewNoteOf(profileData.oku),
       fide_id: profileData?.fide_id ?? null,
       fide_rating: fideRatingOf(ratings),
       fide_rating_synced_at: profileData.fide?.updated_at ?? null,
