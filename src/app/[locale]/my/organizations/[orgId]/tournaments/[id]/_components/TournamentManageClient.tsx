@@ -78,7 +78,7 @@ interface Participant {
   name: string;
   fide_id: number | null;
   rating: number | null;
-  fee_tier: string;
+  tier: string;
   status: string;
   created_at: string;
 }
@@ -668,7 +668,7 @@ export default function TournamentManageClient({
                         </td>
                         <td className="px-4 py-3 whitespace-nowrap">
                           <span className="font-lato text-text-secondary text-sm">
-                            {feeTierLabel(p.fee_tier)}
+                            {feeTierLabel(p.tier)}
                           </span>
                         </td>
                         <td className="px-4 py-3">

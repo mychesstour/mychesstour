@@ -235,9 +235,9 @@ const REJECTED = {
 
 function PayoutCard({ payout }: { payout: AdminPayout }) {
   const status =
-    payout.approval === "pending"
+    payout.request_status === "pending"
       ? AWAITING_REVIEW
-      : payout.approval === "rejected"
+      : payout.request_status === "rejected"
         ? REJECTED
         : STATUS_CONFIG[payout.status];
   return (
@@ -276,7 +276,7 @@ function PayoutCard({ payout }: { payout: AdminPayout }) {
         {payout.bank && (
           <>
             {" "}
-            · {payout.bank.name} ending in {payout.bank.account_last4} (
+            · {payout.bank.bank_name} ending in {payout.bank.account_last4} (
             {payout.bank.status})
           </>
         )}
@@ -298,9 +298,9 @@ function PayoutCard({ payout }: { payout: AdminPayout }) {
           )}
         </div>
       )}
-      {payout.receipt_url && (
+      {payout.chip_receipt_url && (
         <a
-          href={payout.receipt_url}
+          href={payout.chip_receipt_url}
           target="_blank"
           rel="noreferrer"
           className="font-lato text-gold-bright text-xs hover:underline"
@@ -321,7 +321,7 @@ function PayoutCard({ payout }: { payout: AdminPayout }) {
           href={`/admin/payouts/${payout.request_id}`}
           className="font-lato text-gold-bright text-xs hover:underline"
         >
-          {payout.approval === "pending" ? "Review request →" : "View request"}
+          {payout.request_status === "pending" ? "Review request →" : "View request"}
         </Link>
       )}
     </div>

@@ -21,7 +21,7 @@ const BANK_STATUS_LABELS: Record<string, string> = {
 };
 
 const APPROVAL_CONFIG: Record<
-  PayoutReview["approval"],
+  PayoutReview["request_status"],
   { label: string; className: string }
 > = {
   pending: {
@@ -141,8 +141,8 @@ export default function PayoutReviewClient({ review }: { review: PayoutReview })
 
   const { cap, organization: org, tournament } = review;
   const remainingEarly = Math.max(0, cap.ceiling_cents - cap.early_committed_cents);
-  const isPendingReview = review.approval === "pending";
-  const approval = APPROVAL_CONFIG[review.approval];
+  const isPendingReview = review.request_status === "pending";
+  const approval = APPROVAL_CONFIG[review.request_status];
 
   function submit(body: { action: "approve" | "reject"; review_note?: string }) {
     setActionError(null);
@@ -209,7 +209,7 @@ export default function PayoutReviewClient({ review }: { review: PayoutReview })
               <strong className="text-text-primary">
                 {formatRinggit(review.amount_cents)}
               </strong>{" "}
-              requested {formatInstant(review.created_at)}
+              requested {formatInstant(review.requested_at)}
               {review.requested_by && (
                 <>
                   {" "}
@@ -325,12 +325,12 @@ export default function PayoutReviewClient({ review }: { review: PayoutReview })
         </div>
       )}
 
-      {review.approval === "rejected" && review.rejection_reason && (
+      {review.request_status === "rejected" && review.review_note && (
         <div className="bg-danger/10 border-danger/20 mb-4 rounded-lg border p-4">
           <p className="font-lato text-danger mb-1 text-xs font-semibold tracking-wide uppercase">
             Rejection Reason
           </p>
-          <p className="font-lato text-text-primary text-sm">{review.rejection_reason}</p>
+          <p className="font-lato text-text-primary text-sm">{review.review_note}</p>
         </div>
       )}
 
@@ -347,7 +347,7 @@ export default function PayoutReviewClient({ review }: { review: PayoutReview })
           )}
         </DetailRow>
         <DetailRow label="Requested">
-          {formatInstant(review.created_at)}
+          {formatInstant(review.requested_at)}
           {review.requested_by && (
             <span className="text-text-muted">
               {" "}
@@ -438,7 +438,7 @@ export default function PayoutReviewClient({ review }: { review: PayoutReview })
       <Section title="Recipient">
         <DetailRow label="Organization">
           {org.name}{" "}
-          <span className="text-text-muted">({org.approval_status})</span>
+          <span className="text-text-muted">({org.application_status})</span>
         </DetailRow>
         <DetailRow label="Entity Type">
           {org.entity_type ? (
@@ -471,7 +471,7 @@ export default function PayoutReviewClient({ review }: { review: PayoutReview })
             <DetailRow label="Account Holder">{review.bank_account.account_holder}</DetailRow>
             <DetailRow label="Bank's Holder Name">
               <BankHolderNameCheck
-                bankHolderName={review.bank_account.bank_holder_name}
+                bankHolderName={review.bank_account.chip_bank_holder_name}
                 check={review.bank_account.name_check}
                 underReview={review.bank_account.status === "name_mismatch"}
               />

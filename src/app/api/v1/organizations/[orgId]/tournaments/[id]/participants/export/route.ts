@@ -81,7 +81,7 @@ function rosterRows(entries: RosterEntry[], timeZone: string): Row[] {
         e.fide_rating,
         e.national_rating_id,
         e.national_rating,
-        toTitleCase(e.fee_tier),
+        toTitleCase(e.tier),
         STATUS_LABELS[e.status] ?? toTitleCase(e.status),
         toLocalDateTimeInput(e.created_at, timeZone).replace("T", " "),
       ],

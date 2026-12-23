@@ -30,7 +30,7 @@ interface PayoutReviewBankAccount {
   account_number_last4: string;
   status: "pending" | "verified" | "rejected" | "name_mismatch";
   is_active: boolean;
-  bank_holder_name: string | null;
+  chip_bank_holder_name: string | null;
   name_check: HolderNameCheck;
 }
 
@@ -43,15 +43,15 @@ interface PayoutReviewDocument {
 export interface PayoutReview {
   id: number;
   payout_id: string | null;
-  approval: "pending" | "approved" | "rejected";
+  request_status: "pending" | "approved" | "rejected";
   status: "pending" | "processing" | "paid" | "failed";
   amount_cents: number;
   request_seq: number;
   reason: string;
-  rejection_reason: string | null;
+  review_note: string | null;
   failure_reason: string | null;
   failure_detail: string | null;
-  created_at: string;
+  requested_at: string;
   reviewed_at: string | null;
   requested_by: { name: string; email: string } | null;
   reviewed_by: { name: string } | null;
@@ -66,7 +66,7 @@ export interface PayoutReview {
   organization: {
     id: string;
     name: string;
-    approval_status: string;
+    application_status: string;
     entity_type: string | null;
     registration_number: string | null;
     agreement_version: string | null;
@@ -94,7 +94,7 @@ interface RawBank {
   account_number: string;
   status: PayoutReviewBankAccount["status"];
   is_active: boolean;
-  bank_holder_name: string | null;
+  chip_bank_holder_name: string | null;
 }
 
 function mask(
@@ -108,9 +108,9 @@ function mask(
     account_number_last4: bank.account_number.slice(-4),
     status: bank.status,
     is_active: bank.is_active,
-    bank_holder_name: bank.bank_holder_name ?? null,
+    chip_bank_holder_name: bank.chip_bank_holder_name ?? null,
     name_check: checkHolderName(
-      bank.bank_holder_name,
+      bank.chip_bank_holder_name,
       registeredName ?? bank.account_holder,
     ),
   };
@@ -120,7 +120,7 @@ const fullName = (u: RawUser) =>
   [u.first_name, u.last_name].filter(Boolean).join(" ") || "Unknown";
 
 const BANK_COLUMNS =
-  "bank_name, account_holder, account_number, status, is_active, bank_holder_name:chip_bank_holder_name";
+  "bank_name, account_holder, account_number, status, is_active, chip_bank_holder_name";
 
 interface RawTransfer {
   id: string;
@@ -248,16 +248,16 @@ export async function loadPayoutReview(
     data: {
       id: row.id,
       payout_id: transfer?.id ?? null,
-      approval: row.status,
+      request_status: row.status,
       status,
       amount_cents: row.amount_cents,
       request_seq: row.request_seq,
       reason: row.reason,
-      rejection_reason: row.status === "rejected" ? row.review_note : null,
+      review_note: row.status === "rejected" ? row.review_note : null,
       failure_reason:
         status === "failed" ? describePayoutFailure(transfer?.failure_reason ?? null) : null,
       failure_detail: status === "failed" ? (transfer?.failure_reason ?? null) : null,
-      created_at: row.requested_at,
+      requested_at: row.requested_at,
       reviewed_at: row.reviewed_at,
       requested_by: requester
         ? { name: fullName(requester), email: requester.email ?? "" }
@@ -266,7 +266,7 @@ export async function loadPayoutReview(
       tournament,
       organization: {
         ...organizationRest,
-        approval_status: application?.status ?? "pending",
+        application_status: application?.status ?? "pending",
         entity_type: application?.entity_type ?? null,
         registration_number: application?.registration_number ?? null,
         agreement_version: agreement?.version ?? null,

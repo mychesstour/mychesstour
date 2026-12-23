@@ -44,7 +44,7 @@ const PARTICIPANTS = [
     name: "Ahmad Ali",
     fide_id: 123456,
     rating: 1800,
-    fee_tier: "standard",
+    tier: "standard",
     status: "confirmed",
     created_at: "2099-08-01T02:00:00Z",
   },

@@ -21,7 +21,7 @@ export interface RosterEntry {
   fide_rating: number | null;
   national_rating_id: number | null;
   national_rating: number | null;
-  fee_tier: string;
+  tier: string;
   status: string;
   created_at: string;
 }
@@ -97,7 +97,7 @@ export async function loadRoster(
       fide_rating: pickFideRating(fideRatingOf(ratings), formatType),
       national_rating_id: p?.national_rating_id ?? null,
       national_rating: ratings.national_rating,
-      fee_tier: reg.fee.tier,
+      tier: reg.fee.tier,
       status: reg.status,
       created_at: reg.created_at,
     };

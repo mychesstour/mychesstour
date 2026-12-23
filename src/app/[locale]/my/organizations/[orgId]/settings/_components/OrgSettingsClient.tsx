@@ -423,13 +423,13 @@ export default function OrgSettingsClient({
                     {bankAccount.account_holder}
                   </dd>
                 </div>
-                {bankAccount.bank_holder_name && (
+                {bankAccount.chip_bank_holder_name && (
                   <div className="border-border grid grid-cols-[140px_1fr] border-b py-2">
                     <dt className="text-text-muted text-xs">
                       {t("nameAtBank")}
                     </dt>
                     <dd className="text-text-primary">
-                      {bankAccount.bank_holder_name}
+                      {bankAccount.chip_bank_holder_name}
                     </dd>
                   </div>
                 )}

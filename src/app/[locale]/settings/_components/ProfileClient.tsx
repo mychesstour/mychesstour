@@ -714,7 +714,7 @@ export default function ProfileClient({ profile }: Props) {
           <OkuVerificationCard
             playerId={current.player_id}
             status={current.oku_status}
-            rejectionReason={current.oku_rejection_reason}
+            rejectionReason={current.oku_review_note}
           />
 
           <HelpersCard />
@@ -773,11 +773,11 @@ export default function ProfileClient({ profile }: Props) {
               ) : (
                 <span className="font-lato text-text-body text-sm">—</span>
               )}
-              {current.fide_rating_synced_at && (
+              {current.fide_rating_updated_at && (
                 <span className="font-lato text-text-muted mt-1 text-xs">
                   {t("asOf", {
                     date: new Date(
-                      current.fide_rating_synced_at,
+                      current.fide_rating_updated_at,
                     ).toLocaleDateString(intlLocale(locale), LONG_DATE),
                   })}
                 </span>

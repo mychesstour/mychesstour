@@ -80,7 +80,7 @@ function view(overrides: Partial<DependentView> = {}): DependentView {
     relationship: "parent",
     basis: "minor",
     authorisation_method: null,
-    added_at: "2026-11-24T00:00:00Z",
+    created_at: "2026-11-24T00:00:00Z",
     date_of_birth: "2016-05-01",
     gender: null,
     nationality: null,
@@ -89,7 +89,7 @@ function view(overrides: Partial<DependentView> = {}): DependentView {
     title: null,
     national_rating: null,
     oku_status: "none",
-    oku_rejection_reason: null,
+    oku_review_note: null,
     ...overrides,
   };
 }

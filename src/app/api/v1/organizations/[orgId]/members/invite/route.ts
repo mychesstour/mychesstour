@@ -103,7 +103,7 @@ async function handlePost(
         email,
         role,
         status: "pending",
-        invited_at: invitation.sent_at,
+        sent_at: invitation.sent_at,
         expires_at: invitation.expires_at,
         days_left: daysUntil(invitation.expires_at),
         resent: invitation.resent,

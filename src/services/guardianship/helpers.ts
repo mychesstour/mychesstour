@@ -30,7 +30,7 @@ type Person = { first_name: string | null; last_name: string | null } | null;
 
 export interface HelperInvitationView {
   id: string;
-  email: string;
+  targetEmail: string;
   relationship: HelperRelationship;
   state: InvitationState;
   expiresAt: string;
@@ -40,7 +40,7 @@ export interface HelperInvitationView {
 
 interface HelperInvitationRow {
   id: string;
-  email: string;
+  target_email: string;
   relationship: HelperRelationship;
   status: "pending" | "accepted" | "declined" | "revoked";
   expires_at: string;
@@ -55,7 +55,7 @@ export async function getHelperInvitationByToken(
   const { data, error } = await supabaseAdmin
     .from("helper_invitations")
     .select(
-      "id, email:target_email, relationship, status, expires_at, player:users!player_user_id(...players!user_id(first_name, last_name))",
+      "id, target_email, relationship, status, expires_at, player:users!player_user_id(...players!user_id(first_name, last_name))",
     )
     .eq("token_hash", hashInvitationToken(token))
     .maybeSingle();
@@ -68,7 +68,7 @@ export async function getHelperInvitationByToken(
   const row = data as HelperInvitationRow;
   return {
     id: row.id,
-    email: row.email,
+    targetEmail: row.target_email,
     relationship: row.relationship,
     state: invitationState(row.status, row.expires_at),
     expiresAt: row.expires_at,
@@ -82,12 +82,12 @@ export interface HelperView {
   name: string | null;
   relationship: string;
   authorisation_method: string | null;
-  since: string;
+  created_at: string;
 }
 
 export interface PendingHelperInvitation {
   id: string;
-  email: string;
+  target_email: string;
   relationship: HelperRelationship;
   expires_at: string;
   state: "pending" | "expired";
@@ -116,7 +116,7 @@ function toHelperView(row: GuardianshipRow): HelperView {
     name: personName(row.person),
     relationship: row.relationship,
     authorisation_method: row.authorisation_method,
-    since: row.created_at,
+    created_at: row.created_at,
   };
 }
 
@@ -137,7 +137,7 @@ export async function loadHelpersOverview(
       .order("created_at", { ascending: true }),
     supabaseAdmin
       .from("helper_invitations")
-      .select("id, email:target_email, relationship, status, expires_at")
+      .select("id, target_email, relationship, status, expires_at")
       .eq("player_user_id", userId)
       .eq("status", "pending")
       .order("sent_at", { ascending: false }),
@@ -158,7 +158,7 @@ export async function loadHelpersOverview(
     (invitationsRes.data ?? []) as HelperInvitationRow[]
   ).map((row) => ({
     id: row.id,
-    email: row.email,
+    target_email: row.target_email,
     relationship: row.relationship,
     expires_at: row.expires_at,
     state:

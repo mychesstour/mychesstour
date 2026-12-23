@@ -119,7 +119,7 @@ async function handleGet(
   const { data, error } = await supabase
     .from("organization_bank_accounts")
     .select(
-      "bank_name, bank_code, account_holder, account_number, status, rejection_reason, checked_at, bank_holder_name:chip_bank_holder_name",
+      "bank_name, bank_code, account_holder, account_number, status, rejection_reason, checked_at, chip_bank_holder_name",
     )
     .eq("organization_id", orgId)
     .eq("is_active", true)

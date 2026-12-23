@@ -50,9 +50,7 @@ export default function OkuReviewClient({ review }: Props) {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(
-          action === "reject"
-            ? { action, rejection_reason: reason }
-            : { action },
+          action === "reject" ? { action, review_note: reason } : { action },
         ),
       });
       if (!res.ok) {
@@ -165,13 +163,13 @@ export default function OkuReviewClient({ review }: Props) {
         <p className="font-lato text-danger mb-4 text-xs">{actionError}</p>
       )}
 
-      {review.oku_status === "rejected" && review.oku_rejection_reason && (
+      {review.oku_status === "rejected" && review.oku_review_note && (
         <div className="bg-danger/10 border-danger/20 mb-4 rounded-lg border p-4">
           <p className="font-lato text-danger mb-1 text-xs font-semibold tracking-wide uppercase">
             Rejection Reason
           </p>
           <p className="font-lato text-text-primary text-sm">
-            {review.oku_rejection_reason}
+            {review.oku_review_note}
           </p>
         </div>
       )}

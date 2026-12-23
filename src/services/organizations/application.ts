@@ -33,8 +33,8 @@ export function latestApplication<T extends { id: number }>(
 export interface ApplicationSummary {
   id: string;
   name: string;
-  approval_status: ApprovalStatus;
-  rejection_reason: string | null;
+  status: ApprovalStatus;
+  review_note: string | null;
   created_at: string;
   reviewed_at: string | null;
 }
@@ -49,8 +49,8 @@ export function toApplicationSummary(org: {
   return {
     id: org.id,
     name: org.name,
-    approval_status: application?.status ?? "pending",
-    rejection_reason:
+    status: application?.status ?? "pending",
+    review_note:
       application?.status === "rejected" ? application.review_note : null,
     created_at: org.created_at,
     reviewed_at: application?.reviewed_at ?? null,
@@ -62,7 +62,7 @@ type Actor = { first_name: string | null; last_name: string | null } | null;
 export interface ApplicationHistoryEntry {
   id: number;
   event: "submitted" | "resubmitted" | "approved" | "rejected";
-  reason: string | null;
+  review_note: string | null;
   created_at: string;
   actor: Actor;
 }
@@ -80,7 +80,7 @@ export function applicationHistory(
         {
           id: row.id * 2,
           event: index === 0 ? "submitted" : "resubmitted",
-          reason: null,
+          review_note: null,
           created_at: row.submitted_at,
           actor: row.submitter,
         },
@@ -89,7 +89,7 @@ export function applicationHistory(
         entries.push({
           id: row.id * 2 + 1,
           event: row.status,
-          reason: row.review_note,
+          review_note: row.review_note,
           created_at: row.reviewed_at,
           actor: row.reviewer,
         });

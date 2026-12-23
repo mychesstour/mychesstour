@@ -66,7 +66,7 @@ const ENTRIES = [
     fide_rating: 1750,
     national_rating_id: 1234,
     national_rating: 1690,
-    fee_tier: "standard",
+    tier: "standard",
     status: "confirmed",
     // 10:30 in Kuala Lumpur (UTC+8).
     created_at: "2026-11-01T02:30:00+00:00",
@@ -86,7 +86,7 @@ const ENTRIES = [
     fide_rating: null,
     national_rating_id: null,
     national_rating: null,
-    fee_tier: "student_u18",
+    tier: "student_u18",
     status: "pending_payment",
     created_at: "2026-11-02T16:05:00+00:00",
   },

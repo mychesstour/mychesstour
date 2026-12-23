@@ -34,7 +34,7 @@ export interface PendingInvitation {
   id: string;
   email: string;
   role: string;
-  invited_at: string;
+  sent_at: string;
   expires_at: string;
   days_left: number;
   expired: boolean;
@@ -56,7 +56,7 @@ interface InviteResponse {
   id: string;
   email: string;
   role: string;
-  invited_at: string;
+  sent_at: string;
   expires_at: string;
   days_left: number;
   resent: boolean;
@@ -89,7 +89,7 @@ function toPending(data: InviteResponse, invitedBy: string | null): PendingInvit
     id: data.id,
     email: data.email,
     role: data.role,
-    invited_at: data.invited_at,
+    sent_at: data.sent_at,
     expires_at: data.expires_at,
     days_left: data.days_left,
     expired: false,
@@ -113,7 +113,7 @@ function PendingInvitationRow({
     null,
   );
   const roleConfig = getRoleConfig(invitation.role);
-  const invitedDate = new Date(invitation.invited_at).toLocaleDateString(
+  const invitedDate = new Date(invitation.sent_at).toLocaleDateString(
     locale,
     SHORT_DATE,
   );

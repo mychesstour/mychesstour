@@ -47,7 +47,7 @@ describe("listTournamentWinners", () => {
           prize_id: "p-1",
           player_id: "u1",
           winner_name: "Aisyah Rahman",
-          entered_at: "2026-12-07T00:00:00Z",
+          winner_entered_at: "2026-12-07T00:00:00Z",
         },
       ],
     });
