@@ -26,6 +26,7 @@ import {
   type EditableField,
 } from "@/lib/tournaments/edit-policy";
 import type { CommissionTerms } from "@/lib/commission/terms";
+import { DEFAULT_AGE_CUTOFF } from "@/lib/tournaments/age-cutoff";
 import { NO_FEES } from "./entryFees";
 
 export const WIZARD_STEPS = [
@@ -72,6 +73,7 @@ const initialFormatData: FormatData = {
   fideRated: false,
   mcfRated: false,
   restrictions: [],
+  ageCutoff: DEFAULT_AGE_CUTOFF,
   schedule: [],
 };
 

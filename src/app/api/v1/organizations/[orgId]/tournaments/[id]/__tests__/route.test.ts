@@ -1644,6 +1644,65 @@ describe("PATCH /api/v1/organizations/[orgId]/tournaments/[id]", () => {
       expect(res.status).toBe(422);
     });
 
+    describe("the age cutoff", () => {
+      const patchWith = async (
+        stored: Record<string, unknown>,
+        body: Record<string, unknown>,
+      ) => {
+        setUser();
+        setTournamentFetchResult({
+          ...EXISTING_TOURNAMENT,
+          max_age: 12,
+          ...stored,
+        });
+        return PATCH(makeRequest(ORG_ID, TOUR_ID, body), {
+          params: Promise.resolve({ orgId: ORG_ID, id: TOUR_ID }),
+        });
+      };
+
+      it("changes on its own", async () => {
+        const res = await patchWith(
+          { age_cutoff_date: "2099-01-01" },
+          { age_cutoff: "december_31" },
+        );
+        expect(res.status).toBe(200);
+        expect(mockTournamentUpdateBuilder.update).toHaveBeenCalledWith(
+          expect.objectContaining({ age_cutoff_date: "2099-12-31" }),
+        );
+      });
+
+      it("follows a moved start date when it is the player's birthday", async () => {
+        const res = await patchWith(
+          { age_cutoff_date: "2099-09-01" },
+          { start_date: "2099-09-02" },
+        );
+        expect(res.status).toBe(200);
+        expect(mockTournamentUpdateBuilder.update).toHaveBeenCalledWith(
+          expect.objectContaining({ age_cutoff_date: "2099-09-02" }),
+        );
+      });
+
+      it("survives an edit to the restrictions that doesn't mention it", async () => {
+        const res = await patchWith(
+          { age_cutoff_date: "2099-12-31" },
+          { restrictions: [{ type: "age", max: 14 }] },
+        );
+        expect(res.status).toBe(200);
+        expect(mockTournamentUpdateBuilder.update).toHaveBeenCalledWith(
+          expect.objectContaining({ max_age: 14, age_cutoff_date: "2099-12-31" }),
+        );
+      });
+
+      it("refuses a value outside the list", async () => {
+        const res = await patchWith(
+          { age_cutoff_date: "2099-01-01" },
+          { age_cutoff: "easter" },
+        );
+        expect(res.status).toBe(400);
+        expect(mockTournamentUpdateBuilder.update).not.toHaveBeenCalled();
+      });
+    });
+
     it("gives the tournament an age cutoff when an age-based fee is added", async () => {
       setUser();
       await PATCH(

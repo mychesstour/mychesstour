@@ -479,7 +479,10 @@
     "closedOn": "Registration closed {date}",
     "closesOn": "Registration closes {date}",
     "schedule": "Schedule",
-    "scheduleZone": "Times are at the venue ({zone})."
+    "scheduleZone": "Times are at the venue ({zone}).",
+    "born": "Born",
+    "bornFrom": "{date} or later",
+    "agesCountedOn": "Ages for fees are counted on {date}."
   },
   "StartingRank": {
     "registerToView": "Register for this tournament to view the starting rank before the tournament begins.",
@@ -1540,7 +1543,24 @@
       "scheduleEnd": "Ends",
       "scheduleRemove": "Remove item",
       "scheduleAdd": "Add Schedule Item",
-      "scheduleMax": "A schedule can have at most {max} items."
+      "scheduleMax": "A schedule can have at most {max} items.",
+      "ageCutoff": {
+        "label": "Age Cutoff",
+        "hint": "Which date decides a player's age, for the age restriction and age-based fees.",
+        "january_1": {
+          "label": "1 January",
+          "hint": "The FIDE and MCF standard. Players may turn {age} during the year."
+        },
+        "start_date": {
+          "label": "Player's birthday",
+          "hint": "Players must be under {age} on the tournament's first day."
+        },
+        "december_31": {
+          "label": "31 December",
+          "hint": "Players must stay under {age} for the whole year."
+        },
+        "example": "Under {age}: born {date} or later."
+      }
     },
     "tierTypes": {
       "titled_players": "Titled Players",
@@ -1646,7 +1666,8 @@
         "deadline": "Deadline",
         "capacity": "Capacity",
         "rating": "Rating",
-        "restrictions": "Restrictions"
+        "restrictions": "Restrictions",
+        "ageCutoff": "Age Cutoff"
       },
       "baseMinutes": "{minutes} min",
       "incrementSeconds": "{seconds} sec increment",

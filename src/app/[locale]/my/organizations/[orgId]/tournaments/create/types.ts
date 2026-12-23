@@ -9,6 +9,7 @@
 
 import type { PrizeCategoryInput, PrizeItem } from "@/lib/tournaments/prizes";
 import type { RestrictionItem } from "@/lib/tournaments/restrictions";
+import type { AgeCutoff } from "@/lib/tournaments/age-cutoff";
 import type { EntryFeeInput } from "@/lib/tournaments/entry-fees";
 
 // =============================================
@@ -92,6 +93,7 @@ export interface FormatData {
   fideRated: boolean;
   mcfRated: boolean;
   restrictions: Restriction[];
+  ageCutoff: AgeCutoff;
   schedule: ScheduleRow[];
 }
 

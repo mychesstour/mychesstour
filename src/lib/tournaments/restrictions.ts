@@ -1,4 +1,5 @@
 import { normalizeCountryCode } from "@/lib/reference/countries";
+import { ageCutoffDate, type AgeCutoff } from "@/lib/tournaments/age-cutoff";
 
 type RestrictionInput = {
   type?: unknown;
@@ -59,17 +60,10 @@ function positiveSmallint(raw: unknown): number | null | undefined {
   return raw > 0 && raw <= 32767 ? raw : undefined;
 }
 
-export function ageCutoffDate(
-  startDate: string | null,
-  now: Date = new Date(),
-): string {
-  const year = startDate ? startDate.slice(0, 4) : String(now.getUTCFullYear());
-  return `${year}-01-01`;
-}
-
 export function restrictionColumnsFromInput(
   raw: unknown,
   startDate: string | null,
+  cutoff?: AgeCutoff,
 ): ColumnsResult {
   const columns: RestrictionColumns = { ...NO_RESTRICTIONS };
   if (raw == null) return { ok: true, columns };
@@ -122,7 +116,7 @@ export function restrictionColumnsFromInput(
     return { ok: false, reason: "invalid" };
   }
   if (columns.min_age != null || columns.max_age != null) {
-    columns.age_cutoff_date = ageCutoffDate(startDate);
+    columns.age_cutoff_date = ageCutoffDate(startDate, cutoff);
   }
   return { ok: true, columns };
 }

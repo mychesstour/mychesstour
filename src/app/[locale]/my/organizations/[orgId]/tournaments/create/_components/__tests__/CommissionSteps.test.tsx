@@ -38,6 +38,7 @@ const INITIAL = {
     fideRated: false,
     mcfRated: true,
     restrictions: [],
+    ageCutoff: "january_1",
     schedule: [],
   },
   feesData: {
