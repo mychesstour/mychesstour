@@ -1,4 +1,5 @@
 import { useLocale, useTranslations } from "next-intl";
+import { countryName } from "@/lib/reference/countries";
 import {
   entryFeePeriod,
   type EntryFee,
@@ -45,6 +46,7 @@ export function useFeeDescriber(timezone: string): FeeDescriber {
         ageCondition(fee.min_age, fee.max_age),
         ratingCondition(fee.min_rating, fee.max_rating),
         fee.titles?.join(", ") ?? null,
+        countryName(fee.nationality),
       ].filter((part): part is string => !!part),
     periodNotes: (fee, now) => {
       const notes: string[] = [];

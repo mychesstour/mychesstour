@@ -46,7 +46,8 @@ describe("organizer tournament wizard in Bahasa Malaysia", () => {
 
   it("names fee tiers and restriction kinds", () => {
     const t = malayTranslator("Wizard");
-    expect(t("tierTypes.early_bird")).toBe("Awal");
+    expect(t("tierTypes.nationality")).toBe("Kewarganegaraan");
+    expect(t("fees.period.early")).toBe("Awal");
     expect(t("restrictionKinds.max_rating")).toBe("Rating Maksimum");
   });
 
