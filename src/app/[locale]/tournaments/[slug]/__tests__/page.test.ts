@@ -490,6 +490,33 @@ describe("fetchStartingRank coverage", () => {
     expect(await TournamentDetailData({ slug: SLUG })).toBeDefined();
   });
 
+  it("leaves out a player whose account is soft-deleted", async () => {
+    mockFrom.mockImplementation(
+      makeFromMock(
+        { data: [{ player_id: "u1" }, { player_id: "u2" }], error: null },
+        [
+          { id: "u1", first_name: "Alice", last_name: "Wong" },
+          { id: "u2", first_name: "Ben", last_name: "Lim" },
+        ],
+        [
+          { player_id: "u1", account: { deleted_at: null } },
+          {
+            player_id: "u2",
+            account: { deleted_at: "2026-12-01T00:00:00Z" },
+          },
+        ],
+      ),
+    );
+    const { TournamentDetailData } = await import("../page");
+    const page = await TournamentDetailData({ slug: SLUG });
+    const listed = (
+      page.props as { startingRank: { name: string; rank: number }[] }
+    ).startingRank;
+    expect(listed.map(({ name, rank }) => ({ name, rank }))).toEqual([
+      { name: "Alice Wong", rank: 1 },
+    ]);
+  });
+
   it("covers rapid format: uses rapid fide_rating field", async () => {
     mockFrom.mockImplementation(
       makeFromMock(

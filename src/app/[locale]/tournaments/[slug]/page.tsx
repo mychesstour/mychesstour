@@ -30,6 +30,7 @@ import {
   tournamentTag,
 } from "@/lib/tournaments/cache-tags";
 import { ratingColumnsOf } from "@/lib/fide/rating";
+import { hasDeletedAccount } from "@/lib/profile/deleted-account";
 
 // Must be a literal — Next statically analyzes this export. Mirrors ONE_DAY_SECONDS (86400).
 export const revalidate = 86400;
@@ -68,7 +69,7 @@ async function fetchStartingRank(
   const { data: registrations, error: regError } = await supabaseAdmin
     .from("active_registrations")
     .select(
-      "player_id, player:players!player_id(first_name, last_name, fide_id, nationality, national_rating_id, gender, fide:current_fide_rating(standard, rapid, blitz), fide_player:fide_players!fide_id(name, title), mcf:current_mcf_rating(rating))",
+      "player_id, player:players!player_id(first_name, last_name, account:users!user_id(deleted_at), fide_id, nationality, national_rating_id, gender, fide:current_fide_rating(standard, rapid, blitz), fide_player:fide_players!fide_id(name, title), mcf:current_mcf_rating(rating))",
     )
     .eq("tournament_id", tournamentId);
 
@@ -78,7 +79,7 @@ async function fetchStartingRank(
 
   const players = registrations
     .map(({ player_id: playerId, player: profile }) => {
-      if (!playerId || !profile) return null;
+      if (!playerId || !profile || hasDeletedAccount(profile)) return null;
 
       const ratings = ratingColumnsOf(profile);
       const standard = ratings.fide_standard_rating;
