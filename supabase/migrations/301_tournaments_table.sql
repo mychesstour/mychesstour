@@ -9,10 +9,14 @@
 -- with that table).
 --
 -- Age rules: min_age, max_age and the age_based fees count a player's
--- whole-year age on age_cutoff_date: 1 January of the start year (FIDE and
--- MCF, the wizard's default) or start_date. min_age is inclusive, max_age
--- exclusive (a U12 event sets 12). An approved reschedule moves
--- age_cutoff_date with the dates only when it was the old start_date.
+-- whole-year age on age_cutoff_date, one of three the organizer picks:
+-- 1 January of the start year (FIDE and MCF, the wizard's default),
+-- 31 December of the start year, or start_date ("player's birthday").
+-- min_age is inclusive, max_age exclusive (a U12 event sets 12), except that
+-- on a 1 January cutoff a player who reaches max_age that very day still
+-- counts as under it: FIDE asks who reached the age before 1 January. An
+-- approved reschedule moves age_cutoff_date with the dates only when it was
+-- the old start_date.
 --
 -- Rating cap: max_rating applies to the rating the tournament is rated on
 -- (FIDE list for time_control_category if is_fide_rated, else national if

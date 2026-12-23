@@ -807,7 +807,15 @@ Constraints on `commission_rates`:
 
 A tournament run by an organization. Drafts may leave fields empty; publishing requires them. Holds only what anyone may read once the tournament is published; the commission terms, who published it, and the payout beneficiary are in [tournament_details](#tournament_details). Entry fees are in [tournament_entry_fees](#tournament_entry_fees).
 
-**Age rules.** Every age rule, the `min_age` and `max_age` restrictions here and the `age_based` fees, counts a player's whole-year age on `age_cutoff_date`. Organizers choose it: 1 January of the year of `start_date` (the FIDE and MCF standard, the wizard's default) or `start_date` (age at the tournament). `min_age` is inclusive and `max_age` exclusive, as categories are named: with a 1 January 2026 cutoff, `max_age` 12 (U12) admits a player born 1 Feb 2014 (11 on the cutoff) and refuses one born 31 Dec 2013 (12 on the cutoff); `min_age` 50 (50+) admits a player who is 50 on the cutoff. An approved reschedule moves `age_cutoff_date` with the dates only when it was the old `start_date`; a 1 January cutoff stays.
+**Age rules.** Every age rule, the `min_age` and `max_age` restrictions here and the `age_based` fees, counts a player's whole-year age on `age_cutoff_date`. Organizers choose one of three. For a U12 event (`max_age` 12) starting 15 July 2026:
+
+| choice | `age_cutoff_date` | born on or after | meaning |
+| --- | --- | --- | --- |
+| 1 January (the FIDE and MCF standard, the wizard's default) | 2026-01-01 | 1 Jan 2014 | may turn 12 during the year |
+| Player's birthday | `start_date`, 2026-07-15 | 16 Jul 2014 | under 12 on the tournament's first day |
+| 31 December | 2026-12-31 | 1 Jan 2015 | under 12 all year |
+
+`min_age` is inclusive: with 50 (50+), a player who is 50 on the cutoff may enter. `max_age` is exclusive, as categories are named, with one exception: on a 1 January cutoff, a player who reaches the age that very day still counts as under it, since FIDE asks who reached it *before* 1 January. The choice isn't stored on its own; the date says which it was. An approved reschedule moves `age_cutoff_date` with the dates only when it was the old `start_date`; the other two stay.
 
 | column                        | data_type                | required / optional                     | usage / purpose                                                                               | visibility |
 | ----------------------------- | ------------------------ | --------------------------------------- | --------------------------------------------------------------------------------------------- | --- |
@@ -835,7 +843,7 @@ A tournament run by an organization. Drafts may leave fields empty; publishing r
 | `max_rating`                  | `smallint`               | optional                                | Rating cap: a player rated above it can't register. The rating is the one the tournament is rated on (FIDE list for `time_control_category` if `is_fide_rated`, else national if `is_national_rated`, else FIDE then national); an unrated player may register. NULL = no cap. | public |
 | `min_age`                     | `smallint`               | optional                                | Senior events (50+, 65+): a player must be at least this age on `age_cutoff_date`. NULL = no floor. | public |
 | `max_age`                     | `smallint`               | optional                                | Junior events (U12, U18, …): a player must be under this age on `age_cutoff_date`, so a U12 event sets 12. NULL = no cap. | public |
-| `age_cutoff_date`             | `date`                   | optional                                | The date every age rule counts age on (see Age rules above): 1 January of the start year (FIDE) or `start_date`. Required once the tournament or one of its fees has an age rule. | public |
+| `age_cutoff_date`             | `date`                   | optional                                | The date every age rule counts age on (see Age rules above): 1 January or 31 December of the start year, or `start_date`. Required once the tournament or one of its fees has an age rule. | public |
 | `nationality`                 | `char(2)`                | optional                                | ISO 3166-1 alpha-2 country a player's nationality must match. NULL = open to all.             | public |
 | `gender`                      | `gender`                 | optional                                | Gender a player must be (e.g. `female` for a women's event). NULL = open to all.              | public |
 | `max_participants`            | `smallint`               | optional                                | Capacity.                                                                                     | public |
