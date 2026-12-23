@@ -1,9 +1,5 @@
 import { NextResponse } from "next/server";
-import {
-  entryFeeLabelAt,
-  legacyTierOfEntryFee,
-  type EntryFee,
-} from "@/lib/tournaments/entry-fees";
+import { entryFeePeriod, type EntryFee } from "@/lib/tournaments/entry-fees";
 import {
   checkFeeTierEligibility,
   checkParticipantAge,
@@ -19,6 +15,7 @@ export interface CheckoutTournament {
   name: string;
   entry_fees: EntryFee[];
   start_date: string;
+  age_cutoff_date: string | null;
   restrictions: unknown;
   time_control_category: string | null;
   is_fide_rated: boolean | null;
@@ -54,7 +51,6 @@ export function checkItem(
 ): ItemCheck {
   const fee = tournament.entry_fees.find((f) => f.id === entryFeeId);
   if (!fee) return invalidTier(`Invalid entry fee: ${entryFeeId}`);
-  const tier = legacyTierOfEntryFee(fee);
 
   const ageError = checkParticipantAge({
     has_account: participant.hasAccount,
@@ -62,7 +58,7 @@ export function checkItem(
   });
   if (ageError) return { ok: false, response: ageError };
 
-  const startDate = new Date(tournament.start_date);
+  const ageCutoffDate = tournament.age_cutoff_date ?? tournament.start_date;
   const ratingContext = {
     formatType: tournament.time_control_category ?? "",
     isFideRated: tournament.is_fide_rated === true,
@@ -75,16 +71,16 @@ export function checkItem(
       restrictions,
       participant.profile,
       ratingContext,
-      startDate,
+      ageCutoffDate,
       participant.subject,
     );
     if (restrictionError) return { ok: false, response: restrictionError };
   }
 
   const tierError = checkFeeTierEligibility(
-    tier,
+    fee,
     participant.profile,
-    startDate,
+    ageCutoffDate,
     ratingContext,
     participant.subject,
   );
@@ -100,5 +96,7 @@ export function checkItem(
   );
   if (ratedError) return { ok: false, response: ratedError };
 
-  return { ok: true, feeTier: entryFeeLabelAt(fee, now) };
+  const earlyBird =
+    fee.tier === "standard" && entryFeePeriod(fee, now) === "early_bird";
+  return { ok: true, feeTier: earlyBird ? "early_bird" : fee.tier };
 }
