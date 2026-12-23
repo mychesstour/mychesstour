@@ -194,8 +194,8 @@ BEGIN
     RAISE EXCEPTION 'A3 FAIL: a guardian''s grant for an 18-year-old gave %', COALESCE(v_err, 'no error');
   END IF;
 
-  INSERT INTO sensitive_data_consents (player_id, category, granted, version, granted_by, on_behalf_basis)
-    VALUES (test.pid(v_adult18), 'health', true, '2026-11-24', v_guardian, 'minor');
+  INSERT INTO sensitive_data_consents (player_id, category, version, granted_by, on_behalf_basis)
+    VALUES (test.pid(v_adult18), 'health', '2026-11-24', v_guardian, 'minor');
   IF NOT record_sensitive_data_consent(test.pid(v_adult18), 'health', false, NULL, v_guardian) THEN
     RAISE EXCEPTION 'A3 FAIL: the guardian''s withdrawal was not recorded';
   END IF;

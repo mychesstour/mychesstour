@@ -63,8 +63,8 @@ BEGIN
   INSERT INTO account_claims (dependent_player_id, guardian_user_id, email, token_hash, expires_at)
     VALUES (test.pid(v_dependent), v_guardian, 'dina.dependent@test.local', md5('d1') || md5('d2'), now() + interval '2 days')
     RETURNING id INTO v_claim;
-  INSERT INTO sensitive_data_consents (player_id, category, granted, version, granted_by, on_behalf_basis)
-    VALUES (test.pid(v_dependent), 'health', true, '2026-11-19', v_guardian, 'authorised');
+  INSERT INTO sensitive_data_consents (player_id, category, version, granted_by, on_behalf_basis)
+    VALUES (test.pid(v_dependent), 'health', '2026-11-19', v_guardian, 'authorised');
   INSERT INTO helper_invitations (player_user_id, email, relationship, token_hash, expires_at)
     VALUES (v_player, 'helper.gd@gmail.com', 'carer', repeat('5', 64), now() + interval '1 day')
     RETURNING id INTO v_invite;

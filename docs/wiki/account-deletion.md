@@ -12,7 +12,7 @@ An account is a `users` row, keyed by the Supabase Auth id: `users.id` *is* `aut
 | -- | -- | -- |
 | Auth account (`auth.users`), sign-in identities, `users` row, `players` row | Deleted, the last three by the foreign key cascade from `auth.users` | Personal profile data; the auth account holds the email and the name given at signup |
 | Avatar, OKU card (storage) | Deleted | Personal files |
-| `sensitive_data_consents` (health and financial consent history) | Deleted, by the foreign key cascade | It records consent to hold data that is now gone |
+| `sensitive_data_consents` (health consent history) | Deleted, by the foreign key cascade | It records consent to hold data that is now gone |
 | `users` / `players` audit history | Kept as rows, every personal field replaced with `[anonymised]` | The history of *when* the account changed survives; the content does not |
 | Other audit rows the user wrote (`changed_by`) | Kept, `changed_by` cleared | They record changes to other records, not to the user |
 | `registrations`, `payments`, `refunds`, `payouts` and their audit rows | Kept, `player_id` / `user_id` set to NULL by the foreign key | Financial records, kept 7 years (Income Tax Act). This overrides the deletion request |
@@ -31,7 +31,6 @@ Most foreign keys to `users` and `players` are `ON DELETE SET NULL` or `ON DELET
 | `guardianships.guardian_user_id`, `guardianships.dependent_player_id` | A dependent's entries and payments can't lose the person who acted for them by cascade (#706) |
 | `account_claims.guardian_user_id`, `account_claims.dependent_player_id` | A handover in progress belongs to both sides |
 | `helper_invitations.player_user_id` | The invitation is the player's request for a helper |
-| `sensitive_data_consents.granted_by` | A guardian's or helper's grant on someone else's behalf is the evidence that consent was given; it goes with the dependent's player row, not the grantor's account |
 
 Step 2 counts them, and step 4 deletes what can go. The audit-log step is the part that is easy to forget: deleting the rows does **not** reach `audit_logs`, which still holds full copies of them (#503).
 
@@ -79,12 +78,7 @@ SELECT
   -- A pending account handover. Let it expire or cancel it first.
   (SELECT count(*) FROM account_claims
     WHERE (guardian_user_id = '<users.id>' OR dependent_player_id = '<player id>')
-      AND status = 'pending')                                                AS pending_claims,
-  -- Consent they gave on another player's behalf. That record has to stay
-  -- with the other player: delete theirs only once the dependent's player
-  -- row is gone or the consent is withdrawn and re-granted by someone else.
-  (SELECT count(*) FROM sensitive_data_consents
-    WHERE granted_by = '<users.id>' AND player_id <> '<player id>')          AS consents_for_others;
+      AND status = 'pending')                                                AS pending_claims;
 ```
 
 ## 3. Delete their files
