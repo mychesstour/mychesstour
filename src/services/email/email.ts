@@ -1309,19 +1309,31 @@ export async function sendCommissionChangeEmail(
     kind: CommissionChangeEmailKind;
     currentRate: number;
     newRate: number;
+    currentMinCents?: number;
+    newMinCents?: number;
     effectiveAt: string;
   },
   locale: Locale,
 ) {
   const t = emailCopy(locale);
   const siteUrl = pageUrl("/", locale);
-  const currentRate = formatRate(params.currentRate);
-  const newRate = formatRate(params.newRate);
+  const currentMinCents = params.currentMinCents ?? 0;
+  const newMinCents = params.newMinCents ?? 0;
+  const terms = (rate: number, minCents: number) =>
+    minCents > 0
+      ? t("commission.rateWithMinimum", {
+          rate: formatRate(rate),
+          min: formatRinggit(minCents, locale),
+        })
+      : formatRate(rate);
+  const currentRate = terms(params.currentRate, currentMinCents);
+  const newRate = terms(params.newRate, newMinCents);
   const effectiveDate = formatInstantDate(params.effectiveAt, "Asia/Kuala_Lumpur", {
     withZone: false,
     locale,
   });
-  const increase = params.newRate > params.currentRate;
+  const increase =
+    params.newRate > params.currentRate || newMinCents > currentMinCents;
   const cancelled = params.kind === "cancelled";
 
   const html = loadTemplate(

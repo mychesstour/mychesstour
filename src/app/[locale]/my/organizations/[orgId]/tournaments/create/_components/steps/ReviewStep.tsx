@@ -317,7 +317,11 @@ export default function ReviewStep() {
                 >
                   {commission
                     ? fmtRM(
-                        organizerReceivesCents(feeCents, commission.rate) / 100,
+                        organizerReceivesCents(
+                          feeCents,
+                          commission.rate,
+                          commission.minCents,
+                        ) / 100,
                       )
                     : "—"}
                 </span>

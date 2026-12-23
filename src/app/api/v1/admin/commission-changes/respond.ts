@@ -61,25 +61,25 @@ export function commissionErrorResponse(
       return fail(
         400,
         "VALIDATION_ERROR",
-        "The rate must be between 0 and 100, with at most 2 decimal places.",
+        "Choose a plan, a rate from 0 to 99.99 with at most 2 decimal places, and a minimum of RM 0 or more.",
       );
     case "pending":
       return fail(
         409,
         "CHANGE_PENDING",
-        "A change is already scheduled. Only one change can be pending at a time, so cancel it first.",
+        "A change to this plan is already scheduled. Only one change per plan can be pending at a time, so cancel it first.",
       );
     case "unchanged":
       return fail(
         409,
         "RATE_UNCHANGED",
-        "That is already the commission rate.",
+        "That is already this plan's rate and minimum.",
       );
     case "too_soon":
       return fail(
         409,
         "INCREASE_TOO_SOON",
-        `An increase needs 28 days' notice. The earliest date it can take effect is ${formatCalendarDate(earliestIncreaseDate())}.`,
+        `An increase (a higher rate or minimum) needs 30 days' notice. The earliest date it can take effect is ${formatCalendarDate(earliestIncreaseDate())}.`,
       );
     case "not_found":
       return fail(404, "NOT_FOUND", "Commission change not found");

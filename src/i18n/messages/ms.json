@@ -1558,7 +1558,9 @@
     "commission": {
       "fixed": "Kadar kejohanan ini ditetapkan pada {rate} semasa ia diterbitkan.",
       "fixedOnPublish": "Kadar ditetapkan semasa anda menerbitkan. Kejohanan yang telah diterbitkan mengekalkan kadarnya.",
-      "changing": "{rate} sekarang. {next} untuk kejohanan yang diterbitkan mulai {from}."
+      "changing": "{rate} sekarang. {next} untuk kejohanan yang diterbitkan mulai {from}.",
+      "minimum": "Minimum {min} dikenakan bagi setiap penyertaan berbayar.",
+      "withMinimum": "{rate} (minimum {min})"
     },
     "fees": {
       "heading": "Yuran Penyertaan",
@@ -2254,11 +2256,12 @@
     "commission": {
       "headlineIncrease": "Kenaikan Komisen Platform",
       "headlineReduction": "Pengurangan Komisen Platform",
-      "noticeIncrease": "Ini ialah notis 4 minggu bagi kenaikan seperti yang dijanjikan dalam Perjanjian Penganjur.",
+      "noticeIncrease": "Ini ialah notis 30 hari bagi kenaikan seperti yang dijanjikan dalam Perjanjian Penganjur.",
       "noticeReduction": "Pengurangan boleh berkuat kuasa serta-merta, jadi ia tidak memerlukan notis.",
       "malaysiaTime": "{when} waktu Malaysia",
       "subjectCancelled": "Perubahan komisen kepada {rate} telah dibatalkan",
-      "subjectScheduled": "Komisen MY Chess Tour akan berubah kepada {rate} mulai {date}"
+      "subjectScheduled": "Komisen MY Chess Tour akan berubah kepada {rate} mulai {date}",
+      "rateWithMinimum": "{rate}, minimum {min} bagi setiap penyertaan berbayar"
     },
     "playerFallback": "Seorang pemain MY Chess Tour",
     "teammateFallback": "Seorang rakan sepasukan",

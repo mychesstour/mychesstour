@@ -46,8 +46,10 @@ vi.mock("@/services/email/email", () => ({
 import { loadOrganizerRecipients, notifyCommissionChange } from "../notify";
 
 const CHANGE = {
-  id: "change-1",
+  id: 21,
+  plan: "standard" as const,
   rate: 10,
+  min_cents: 300,
   effective_at: "2027-03-01T00:00:00+08:00",
   created_at: "2027-01-20T09:00:00+08:00",
   cancelled_at: null,
@@ -55,8 +57,12 @@ const CHANGE = {
   cancelled_by: null,
 };
 
-function member(email: string | null, firstName: string | null = "Aina") {
-  return { user: { email, first_name: firstName } };
+function member(
+  email: string | null,
+  firstName: string | null = "Aina",
+  plans: { id: number; plan: string; created_at: string }[] = [],
+) {
+  return { user: { email, first_name: firstName }, organization: { plans } };
 }
 
 beforeEach(() => {
@@ -65,19 +71,22 @@ beforeEach(() => {
     data: [member("aina@org.test"), member("bob@org.test", "Bob")],
     error: null,
   };
-  results.commission_rates = { data: { rate: 8 }, error: null };
+  results.commission_rates = {
+    data: { rate: "8.00", min_cents: 200 },
+    error: null,
+  };
   mockSend.mockResolvedValue(undefined);
   vi.spyOn(console, "error").mockImplementation(() => {});
 });
 
 describe("loadOrganizerRecipients", () => {
   it("asks only for owners and admins of approved, undeleted organizations and live users", async () => {
-    await loadOrganizerRecipients();
+    await loadOrganizerRecipients("standard");
     expect(calls.organization_staff).toEqual([
       [
         "select",
         [
-          "user:users!inner(email, locale, ...players!user_id(first_name)), roles!inner(name), organization:organizations!inner(id)",
+          "user:users!inner(email, locale, ...players!user_id(first_name)), roles!inner(name), organization:organizations!inner(id, plans:organization_pricing_plans(id, plan, created_at))",
         ],
       ],
       ["in", ["roles.name", ["owner", "admin"]]],
@@ -97,7 +106,7 @@ describe("loadOrganizerRecipients", () => {
       ],
       error: null,
     };
-    const recipients = await loadOrganizerRecipients();
+    const recipients = await loadOrganizerRecipients("standard");
     expect([...recipients.values()]).toEqual([
       { email: "aina@org.test", name: "Aina", locale: "en" },
       { email: "cara@org.test", name: "", locale: "en" },
@@ -109,7 +118,35 @@ describe("loadOrganizerRecipients", () => {
       data: null,
       error: { message: "db down" },
     };
-    await expect(loadOrganizerRecipients()).rejects.toThrow(/db down/);
+    await expect(loadOrganizerRecipients("standard")).rejects.toThrow(
+      /db down/,
+    );
+  });
+
+  it("emails only organizations whose latest plan is the change's plan", async () => {
+    results.organization_staff = {
+      data: [
+        member("std@org.test", "Std"),
+        member("body@org.test", "Body", [
+          { id: 1, plan: "standard", created_at: "2026-01-01T00:00:00Z" },
+          { id: 2, plan: "sports_body", created_at: "2026-06-01T00:00:00Z" },
+        ]),
+        member("back@org.test", "Back", [
+          { id: 3, plan: "sports_body", created_at: "2026-01-01T00:00:00Z" },
+          { id: 4, plan: "standard", created_at: "2026-06-01T00:00:00Z" },
+        ]),
+      ],
+      error: null,
+    };
+    const standard = await loadOrganizerRecipients("standard");
+    expect([...standard.values()].map((r) => r.email)).toEqual([
+      "std@org.test",
+      "back@org.test",
+    ]);
+    const sportsBody = await loadOrganizerRecipients("sports_body");
+    expect([...sportsBody.values()].map((r) => r.email)).toEqual([
+      "body@org.test",
+    ]);
   });
 });
 
@@ -124,6 +161,8 @@ describe("notifyCommissionChange", () => {
         kind: "scheduled",
         currentRate: 8,
         newRate: 10,
+        currentMinCents: 200,
+        newMinCents: 300,
         effectiveAt: "2027-03-01T00:00:00+08:00",
       },
       "en",
@@ -138,8 +177,9 @@ describe("notifyCommissionChange", () => {
   it("takes the rate before as the latest live change made earlier that is in effect by then", async () => {
     await notifyCommissionChange(CHANGE, "scheduled");
     expect(calls.commission_rates).toEqual([
-      ["select", ["rate"]],
-      ["neq", ["id", "change-1"]],
+      ["select", ["rate, min_cents"]],
+      ["eq", ["plan", "standard"]],
+      ["neq", ["id", 21]],
       ["is", ["cancelled_at", null]],
       ["lt", ["created_at", "2027-01-20T09:00:00+08:00"]],
       ["lte", ["effective_at", "2027-03-01T00:00:00+08:00"]],
@@ -155,7 +195,12 @@ describe("notifyCommissionChange", () => {
     await notifyCommissionChange(CHANGE, "scheduled");
     expect(mockSend).toHaveBeenCalledWith(
       "aina@org.test",
-      expect.objectContaining({ currentRate: 10, newRate: 10 }),
+      expect.objectContaining({
+        currentRate: 10,
+        newRate: 10,
+        currentMinCents: 300,
+        newMinCents: 300,
+      }),
       "en",
     );
   });
@@ -183,7 +228,7 @@ describe("notifyCommissionChange", () => {
     await notifyCommissionChange(CHANGE, "scheduled");
     expect(mockSend).toHaveBeenCalledTimes(2);
     expect(console.error).toHaveBeenCalledWith(
-      "Failed to send 1/2 commission change emails (scheduled, change change-1)",
+      "Failed to send 1/2 commission change emails (scheduled, change 21)",
       ["rejected by Cloudflare"],
     );
   });

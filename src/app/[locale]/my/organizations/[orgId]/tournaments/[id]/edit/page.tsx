@@ -34,6 +34,7 @@ import {
 } from "@/lib/tournaments/edit-policy";
 import { fixedTerms } from "@/lib/commission/terms";
 import { loadCommissionTerms } from "@/services/commission/schedule";
+import { loadOrganizationPlan } from "@/services/organizations/pricing-plan";
 import { DEFAULT_COUNTRY_CODE } from "@/lib/tournaments/venues";
 import {
   isPrizeFundingSource,
@@ -262,8 +263,8 @@ export default async function EditTournamentPage({
   const initialData = buildInitialData(tournament);
   const commission =
     typeof tournament.commission_rate === "number"
-      ? fixedTerms(tournament.commission_rate)
-      : await loadCommissionTerms();
+      ? fixedTerms(tournament.commission_rate, 0)
+      : await loadCommissionTerms(await loadOrganizationPlan(orgId));
 
   return (
     <div className="bg-bg-base flex-1">

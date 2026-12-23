@@ -7,10 +7,20 @@ import {
   formatCalendarDate,
   formatInstantDate,
 } from "@/lib/tournaments/datetime";
-import { formatRate, parseRate } from "@/lib/commission/rate";
+import {
+  formatRate,
+  parseRate,
+  parseRinggitToCents,
+} from "@/lib/commission/rate";
+import { formatRinggit } from "@/services/payouts/format";
+import {
+  PRICING_PLAN_LABELS,
+  type PricingPlan,
+} from "@/lib/reference/pricing-plan";
 import type {
   CommissionChange,
   CommissionSchedule,
+  PlanSchedule,
 } from "@/services/commission/schedule";
 
 interface Props {
@@ -49,7 +59,7 @@ function statusOf(
       className: "text-text-muted",
     };
   }
-  if (change.id === schedule.current?.id)
+  if (schedule.plans.some((p) => p.current?.id === change.id))
     return { label: "In effect", className: "text-success" };
   if (Date.parse(change.effective_at) > Date.parse(now)) {
     return { label: "Scheduled", className: "text-warning" };
@@ -99,32 +109,54 @@ function CancelButton({ change }: { change: CommissionChange }) {
   );
 }
 
+function termsLabel(change: { rate: number; min_cents: number }): string {
+  return `${formatRate(change.rate)} · min ${formatRinggit(change.min_cents)}`;
+}
+
+function minimumInput(plan: PlanSchedule | undefined): string {
+  return plan?.current ? (plan.current.min_cents / 100).toFixed(2) : "";
+}
+
 function ScheduleForm({
-  current,
-  disabled,
+  plans,
   today,
   earliestIncrease,
 }: {
-  current: number | null;
-  disabled: boolean;
+  plans: PlanSchedule[];
   today: string;
   earliestIncrease: string;
 }) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
+  const [plan, setPlan] = useState<PricingPlan>(plans[0]?.plan ?? "standard");
   const [rateInput, setRateInput] = useState("");
+  const [minInput, setMinInput] = useState(() => minimumInput(plans[0]));
   const [date, setDate] = useState(today);
   const [error, setError] = useState<string | null>(null);
 
+  const selected = plans.find((p) => p.plan === plan) ?? null;
+  const current = selected?.current ?? null;
+  const disabled = !!selected?.pending;
   const rate = parseRate(rateInput);
-  const isIncrease = rate !== null && current !== null && rate > current;
+  const minCents = parseRinggitToCents(minInput);
+  const isIncrease =
+    rate !== null &&
+    minCents !== null &&
+    current !== null &&
+    (rate > current.rate || minCents > current.min_cents);
   const minDate = isIncrease ? earliestIncrease : today;
   const rateProblem =
     rateInput.trim() && rate === null
-      ? "Enter a rate between 0 and 100, with at most 2 decimal places."
-      : rate !== null && rate === current
-        ? `The commission is already ${formatRate(rate)}.`
-        : null;
+      ? "Enter a rate from 0 to 99.99, with at most 2 decimal places."
+      : minInput.trim() && minCents === null
+        ? "Enter the minimum in RM, with at most 2 decimal places."
+        : rate !== null &&
+            minCents !== null &&
+            current !== null &&
+            rate === current.rate &&
+            minCents === current.min_cents
+          ? `The ${PRICING_PLAN_LABELS[plan]} plan is already ${termsLabel(current)}.`
+          : null;
   const dateProblem =
     rate !== null && date && date < minDate
       ? isIncrease
@@ -132,7 +164,12 @@ function ScheduleForm({
         : "The date can't be in the past."
       : null;
   const ready =
-    !disabled && rate !== null && !!date && !rateProblem && !dateProblem;
+    !disabled &&
+    rate !== null &&
+    minCents !== null &&
+    !!date &&
+    !rateProblem &&
+    !dateProblem;
 
   function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -142,7 +179,12 @@ function ScheduleForm({
       const res = await fetch("/api/v1/admin/commission-changes", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ rate: rateInput.trim(), effective_date: date }),
+        body: JSON.stringify({
+          plan,
+          rate: rateInput.trim(),
+          minimum: minInput.trim(),
+          effective_date: date,
+        }),
       });
       if (!res.ok) {
         const json = await res.json().catch(() => ({}));
@@ -159,14 +201,15 @@ function ScheduleForm({
     <form onSubmit={submit} className="card flex flex-col gap-4 px-5 py-4">
       {disabled && (
         <p className="font-lato text-warning text-sm">
-          Only one change can be pending at a time. Cancel the scheduled change
-          above to schedule a different one.
+          Only one change per plan can be pending at a time. Cancel this
+          plan&apos;s scheduled change above to schedule a different one.
         </p>
       )}
       <ul className="font-lato text-text-secondary list-disc pl-5 text-sm">
         <li>
-          <strong>Increase:</strong> takes 28 days&apos; notice. The earliest
-          date is {formatCalendarDate(earliestIncrease)}.
+          <strong>Increase</strong> (a higher rate or minimum): takes 30
+          days&apos; notice. The earliest date is{" "}
+          {formatCalendarDate(earliestIncrease)}.
         </li>
         <li>
           <strong>Reduction:</strong> any date, including today.
@@ -174,6 +217,25 @@ function ScheduleForm({
         <li>A change takes effect at 00:00 Malaysia time on its date.</li>
       </ul>
       <div className="flex flex-wrap gap-4">
+        <label className="font-lato text-text-secondary flex flex-col gap-1 text-sm font-medium">
+          Plan
+          <select
+            value={plan}
+            onChange={(e) => {
+              const next = e.target.value as PricingPlan;
+              setPlan(next);
+              setMinInput(minimumInput(plans.find((p) => p.plan === next)));
+            }}
+            disabled={isPending}
+            className="font-lato bg-bg-raised border-border text-text-primary focus:border-gold-bright rounded-lg border px-3 py-2 text-sm focus:outline-none disabled:opacity-50"
+          >
+            {plans.map((p) => (
+              <option key={p.plan} value={p.plan}>
+                {PRICING_PLAN_LABELS[p.plan]}
+              </option>
+            ))}
+          </select>
+        </label>
         <label className="font-lato text-text-secondary flex flex-col gap-1 text-sm font-medium">
           New rate (%)
           <input
@@ -183,6 +245,18 @@ function ScheduleForm({
             onChange={(e) => setRateInput(e.target.value)}
             disabled={disabled || isPending}
             placeholder="e.g. 7.25"
+            className="font-lato bg-bg-raised border-border text-text-primary placeholder:text-text-muted focus:border-gold-bright w-32 rounded-lg border px-3 py-2 text-sm focus:outline-none disabled:opacity-50"
+          />
+        </label>
+        <label className="font-lato text-text-secondary flex flex-col gap-1 text-sm font-medium">
+          Minimum (RM)
+          <input
+            type="text"
+            inputMode="decimal"
+            value={minInput}
+            onChange={(e) => setMinInput(e.target.value)}
+            disabled={disabled || isPending}
+            placeholder="e.g. 2.00"
             className="font-lato bg-bg-raised border-border text-text-primary placeholder:text-text-muted focus:border-gold-bright w-32 rounded-lg border px-3 py-2 text-sm focus:outline-none disabled:opacity-50"
           />
         </label>
@@ -203,14 +277,15 @@ function ScheduleForm({
           {rateProblem ?? dateProblem}
         </p>
       )}
-      {ready && rate !== null && (
+      {ready && rate !== null && minCents !== null && (
         <p
           data-testid="commission-preview"
           className="font-lato bg-bg-raised border-border text-text-primary rounded-md border px-4 py-3 text-sm"
         >
           Published tournaments keep their current rate. Tournaments published
-          from {formatCalendarDate(date)} pay {formatRate(rate)}. All organizers
-          will be emailed.
+          from {formatCalendarDate(date)} on the {PRICING_PLAN_LABELS[plan]}{" "}
+          plan pay {termsLabel({ rate, min_cents: minCents })}. Organizers on
+          that plan will be emailed.
         </p>
       )}
       {error && (
@@ -254,51 +329,59 @@ export default function CommissionClient({
         </p>
       ) : (
         <>
-          <section className="mb-8 grid gap-3 sm:grid-cols-2">
-            <div className="card px-5 py-4">
-              <p className="font-lato text-text-muted text-xs tracking-wide uppercase">
-                In effect now
-              </p>
-              <p className="font-cinzel text-text-primary mt-1 text-3xl font-bold">
-                {schedule.current ? formatRate(schedule.current.rate) : "None"}
-              </p>
-              {schedule.current && (
-                <p className="font-lato text-text-muted mt-1 text-xs">
-                  Since {formatInstant(schedule.current.effective_at)}
+          {schedule.plans.map((planSchedule) => (
+            <section
+              key={planSchedule.plan}
+              className="mb-8 grid gap-3 sm:grid-cols-2"
+            >
+              <div className="card px-5 py-4">
+                <p className="font-lato text-text-muted text-xs tracking-wide uppercase">
+                  {PRICING_PLAN_LABELS[planSchedule.plan]} · in effect now
                 </p>
-              )}
-            </div>
-            <div className="card flex flex-col gap-2 px-5 py-4">
-              <p className="font-lato text-text-muted text-xs tracking-wide uppercase">
-                Scheduled change
-              </p>
-              {schedule.pending ? (
-                <>
-                  <p className="font-cinzel text-text-primary text-3xl font-bold">
-                    {formatRate(schedule.pending.rate)}
-                  </p>
-                  <p className="font-lato text-text-muted text-xs">
-                    From {effectiveLabel(schedule.pending)}
-                    {schedule.pending.scheduled_by &&
-                      ` · scheduled by ${schedule.pending.scheduled_by}`}
-                  </p>
-                  <CancelButton change={schedule.pending} />
-                </>
-              ) : (
-                <p className="font-lato text-text-secondary text-sm">
-                  Nothing scheduled.
+                <p className="font-cinzel text-text-primary mt-1 text-3xl font-bold">
+                  {planSchedule.current
+                    ? formatRate(planSchedule.current.rate)
+                    : "None"}
                 </p>
-              )}
-            </div>
-          </section>
+                {planSchedule.current && (
+                  <p className="font-lato text-text-muted mt-1 text-xs">
+                    Minimum {formatRinggit(planSchedule.current.min_cents)} ·
+                    since {formatInstant(planSchedule.current.effective_at)}
+                  </p>
+                )}
+              </div>
+              <div className="card flex flex-col gap-2 px-5 py-4">
+                <p className="font-lato text-text-muted text-xs tracking-wide uppercase">
+                  {PRICING_PLAN_LABELS[planSchedule.plan]} · scheduled change
+                </p>
+                {planSchedule.pending ? (
+                  <>
+                    <p className="font-cinzel text-text-primary text-3xl font-bold">
+                      {formatRate(planSchedule.pending.rate)}
+                    </p>
+                    <p className="font-lato text-text-muted text-xs">
+                      Minimum {formatRinggit(planSchedule.pending.min_cents)} ·
+                      from {effectiveLabel(planSchedule.pending)}
+                      {planSchedule.pending.scheduled_by &&
+                        ` · scheduled by ${planSchedule.pending.scheduled_by}`}
+                    </p>
+                    <CancelButton change={planSchedule.pending} />
+                  </>
+                ) : (
+                  <p className="font-lato text-text-secondary text-sm">
+                    Nothing scheduled.
+                  </p>
+                )}
+              </div>
+            </section>
+          ))}
 
           <section className="mb-8">
             <h2 className="font-cinzel text-text-primary mb-3 text-base font-bold tracking-wide">
               Schedule a change
             </h2>
             <ScheduleForm
-              current={schedule.current?.rate ?? null}
-              disabled={!!schedule.pending}
+              plans={schedule.plans}
               today={today}
               earliestIncrease={earliestIncrease}
             />
@@ -312,7 +395,9 @@ export default function CommissionClient({
               <table className="font-lato w-full text-left text-sm">
                 <thead className="text-text-muted text-xs tracking-wide uppercase">
                   <tr>
+                    <th className="px-4 py-2 font-medium">Plan</th>
                     <th className="px-4 py-2 font-medium">Rate</th>
+                    <th className="px-4 py-2 font-medium">Minimum</th>
                     <th className="px-4 py-2 font-medium">Effective</th>
                     <th className="px-4 py-2 font-medium">Scheduled by</th>
                     <th className="px-4 py-2 font-medium">Status</th>
@@ -323,8 +408,14 @@ export default function CommissionClient({
                     const status = statusOf(change, schedule, now);
                     return (
                       <tr key={change.id} className="border-border border-t">
+                        <td className="text-text-secondary px-4 py-2">
+                          {PRICING_PLAN_LABELS[change.plan]}
+                        </td>
                         <td className="text-text-primary px-4 py-2 font-semibold">
                           {formatRate(change.rate)}
+                        </td>
+                        <td className="text-text-secondary px-4 py-2">
+                          {formatRinggit(change.min_cents)}
                         </td>
                         <td className="text-text-secondary px-4 py-2">
                           {effectiveLabel(change)}

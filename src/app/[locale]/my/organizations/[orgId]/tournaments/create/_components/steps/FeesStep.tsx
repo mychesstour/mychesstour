@@ -109,9 +109,11 @@ function validate(data: FeesData): FeesErrors {
 function NetBreakdown({
   amount,
   rate,
+  minCents,
 }: {
   amount: number | "";
   rate: number | null;
+  minCents: number;
 }) {
   const t = useTranslations("Wizard.fees");
   if (rate === null) return null;
@@ -137,7 +139,7 @@ function NetBreakdown({
           {t("commission", { rate: formatRate(rate) })}
         </span>
         <span className="font-lato text-text-body text-sm tabular-nums">
-          {fmtRM(commissionCents(feeCents, rate) / 100)}
+          {fmtRM(commissionCents(feeCents, rate, minCents) / 100)}
         </span>
       </div>
       <span className="text-text-disabled text-sm">=</span>
@@ -150,7 +152,7 @@ function NetBreakdown({
             isFree ? "text-success" : "text-gold-bright"
           }`}
         >
-          {fmtRM(organizerReceivesCents(feeCents, rate) / 100)}
+          {fmtRM(organizerReceivesCents(feeCents, rate, minCents) / 100)}
         </span>
       </div>
     </div>
@@ -245,6 +247,7 @@ export default function FeesStep() {
     commission,
   } = useTournamentWizard();
   const rate = commission?.rate ?? null;
+  const minCents = commission?.minCents ?? 0;
   const locked = isLocked("entry_fees");
 
   // WizardShell only mounts steps after the context has hydrated, so the
@@ -368,7 +371,11 @@ export default function FeesStep() {
         <p className="font-lato text-text-disabled text-xs">
           {t("standardHint")}
         </p>
-        <NetBreakdown amount={form.standardFee} rate={rate} />
+        <NetBreakdown
+          amount={form.standardFee}
+          rate={rate}
+          minCents={minCents}
+        />
       </div>
 
       {/* Additional Fee Tiers */}
@@ -422,7 +429,11 @@ export default function FeesStep() {
                   <p className="font-lato text-text-disabled text-xs">
                     {t("earlyBirdHint")}
                   </p>
-                  <NetBreakdown amount={tier.amount} rate={rate} />
+                  <NetBreakdown
+                    amount={tier.amount}
+                    rate={rate}
+                    minCents={minCents}
+                  />
                 </TierCard>
               );
             }
@@ -475,7 +486,11 @@ export default function FeesStep() {
                       )}
                     </div>
                   </div>
-                  <NetBreakdown amount={tier.amount} rate={rate} />
+                  <NetBreakdown
+                    amount={tier.amount}
+                    rate={rate}
+                    minCents={minCents}
+                  />
                 </TierCard>
               );
             }
@@ -545,7 +560,11 @@ export default function FeesStep() {
                   <p className="font-lato text-text-disabled text-xs">
                     {t("ratingHint")}
                   </p>
-                  <NetBreakdown amount={tier.amount} rate={rate} />
+                  <NetBreakdown
+                    amount={tier.amount}
+                    rate={rate}
+                    minCents={minCents}
+                  />
                 </TierCard>
               );
             }
@@ -614,7 +633,11 @@ export default function FeesStep() {
                   <p className="font-lato text-text-disabled text-xs">
                     {t("ageHint")}
                   </p>
-                  <NetBreakdown amount={tier.amount} rate={rate} />
+                  <NetBreakdown
+                    amount={tier.amount}
+                    rate={rate}
+                    minCents={minCents}
+                  />
                 </TierCard>
               );
             }

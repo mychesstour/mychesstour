@@ -143,14 +143,14 @@ isOneToOne: false
                   ]
                 },"commission_rates": {
                   Row: {
-                    "cancelled_at": string | null,"cancelled_by": string | null,"created_at": string,"created_by": string | null,"effective_at": string,"id": string,"rate": number
+                    "cancelled_at": string | null,"cancelled_by": string | null,"created_at": string,"created_by": string | null,"effective_at": string,"id": number,"min_cents": number,"plan": Database["public"]['Enums']["pricing_plan"],"rate": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "cancelled_at"?: string | null,"cancelled_by"?: string | null,"created_at"?: string,"created_by"?: string | null,"effective_at": string,"id"?: string,"rate": number
+                    "cancelled_at"?: string | null,"cancelled_by"?: string | null,"created_at"?: string,"created_by"?: string | null,"effective_at": string,"id"?: never,"min_cents": number,"plan": Database["public"]['Enums']["pricing_plan"],"rate": number
                   }
                   Update: {
-                    "cancelled_at"?: string | null,"cancelled_by"?: string | null,"created_at"?: string,"created_by"?: string | null,"effective_at"?: string,"id"?: string,"rate"?: number
+                    "cancelled_at"?: string | null,"cancelled_by"?: string | null,"created_at"?: string,"created_by"?: string | null,"effective_at"?: string,"id"?: never,"min_cents"?: number,"plan"?: Database["public"]['Enums']["pricing_plan"],"rate"?: number
                   }
                   Relationships: [
                     {
@@ -1484,13 +1484,15 @@ isOneToOne: false
 { Args: { "p_player_id": string }; Returns: boolean
                            },
 "cancel_commission_change":
-{ Args: { "p_admin_id": string,"p_change_id": string }; Returns: {
+{ Args: { "p_admin_id": string,"p_change_id": number }; Returns: {
               "cancelled_at": string | null,
 "cancelled_by": string | null,
 "created_at": string,
 "created_by": string | null,
 "effective_at": string,
-"id": string,
+"id": number,
+"min_cents": number,
+"plan": Database["public"]['Enums']["pricing_plan"],
 "rate": number
             }
                           SetofOptions: {
@@ -1540,8 +1542,23 @@ isOneToOne: false
 { Args: { "p_admin_id": string,"p_chargeback_id": string }; Returns: string
                            },
 "commission_rate_at":
-{ Args: { "p_at": string }; Returns: number
-                           },
+{ Args: { "p_at": string,"p_plan": Database["public"]['Enums']["pricing_plan"] }; Returns: {
+              "cancelled_at": string | null,
+"cancelled_by": string | null,
+"created_at": string,
+"created_by": string | null,
+"effective_at": string,
+"id": number,
+"min_cents": number,
+"plan": Database["public"]['Enums']["pricing_plan"],
+"rate": number
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "commission_rates"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
 "compute_registration_amounts":
 { Args: { "p_amount_cents": number,"p_commission_rate": number }; Returns: Record<string, unknown>
                            },
@@ -1880,13 +1897,15 @@ isOneToOne: false
 { Args: { "p_invitation_id": string,"p_org_id": string,"p_user_id": string }; Returns: Json
                            },
 "schedule_commission_change":
-{ Args: { "p_admin_id": string,"p_effective_at": string,"p_rate": number }; Returns: {
+{ Args: { "p_admin_id": string,"p_effective_at": string,"p_min_cents": number,"p_plan": Database["public"]['Enums']["pricing_plan"],"p_rate": number }; Returns: {
               "cancelled_at": string | null,
 "cancelled_by": string | null,
 "created_at": string,
 "created_by": string | null,
 "effective_at": string,
-"id": string,
+"id": number,
+"min_cents": number,
+"plan": Database["public"]['Enums']["pricing_plan"],
 "rate": number
             }
                           SetofOptions: {

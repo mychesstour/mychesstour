@@ -1,23 +1,32 @@
 export interface CommissionTerms {
   rate: number;
+  minCents: number;
   fixed: boolean;
-  next: { rate: number; effectiveAt: string } | null;
+  next: { rate: number; minCents: number; effectiveAt: string } | null;
 }
 
 export function currentTerms(
-  current: { rate: number } | null,
-  pending: { rate: number; effective_at: string } | null,
+  current: { rate: number; min_cents: number } | null,
+  pending: { rate: number; min_cents: number; effective_at: string } | null,
 ): CommissionTerms | null {
   if (!current) return null;
   return {
     rate: current.rate,
+    minCents: current.min_cents,
     fixed: false,
     next: pending
-      ? { rate: pending.rate, effectiveAt: pending.effective_at }
+      ? {
+          rate: pending.rate,
+          minCents: pending.min_cents,
+          effectiveAt: pending.effective_at,
+        }
       : null,
   };
 }
 
-export function fixedTerms(rate: number | string): CommissionTerms {
-  return { rate: Number(rate), fixed: true, next: null };
+export function fixedTerms(
+  rate: number | string,
+  minCents: number,
+): CommissionTerms {
+  return { rate: Number(rate), minCents, fixed: true, next: null };
 }

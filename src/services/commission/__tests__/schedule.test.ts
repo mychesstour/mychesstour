@@ -23,8 +23,10 @@ const NOW = new Date("2026-12-07T07:00:00Z");
 
 function change(overrides: Partial<CommissionChange>): CommissionChange {
   return {
-    id: "c",
+    id: 1,
+    plan: "standard",
     rate: 8,
+    min_cents: 200,
     effective_at: "2025-12-07T00:00:00Z",
     created_at: "2025-12-07T00:00:00Z",
     cancelled_at: null,
@@ -44,69 +46,94 @@ describe("summarizeSchedule", () => {
   it("picks the latest change in effect and the next pending one, skipping cancelled", () => {
     const changes = [
       change({
-        id: "future",
+        id: 10,
         rate: 10,
         effective_at: "2027-03-01T00:00:00+08:00",
       }),
       change({
-        id: "cancelled",
+        id: 11,
         rate: 9,
         effective_at: "2027-01-05T00:00:00+08:00",
         cancelled_at: "2026-12-01T00:00:00Z",
       }),
-      change({ id: "now", rate: 7.5, effective_at: "2026-12-01T00:00:00Z" }),
-      change({ id: "seed" }),
+      change({ id: 12, rate: 7.5, effective_at: "2026-12-01T00:00:00Z" }),
+      change({ id: 13 }),
     ];
     const schedule = summarizeSchedule(changes, NOW);
-    expect(schedule.current?.id).toBe("now");
-    expect(schedule.pending?.id).toBe("future");
+    expect(schedule.plans[0]).toMatchObject({ plan: "standard" });
+    expect(schedule.plans[0].current?.id).toBe(12);
+    expect(schedule.plans[0].pending?.id).toBe(10);
     expect(schedule.history).toBe(changes);
+  });
+
+  it("keeps each plan's schedule apart", () => {
+    const changes = [
+      change({ id: 1 }),
+      change({ id: 2, plan: "sports_body", rate: 5 }),
+      change({
+        id: 3,
+        plan: "sports_body",
+        rate: 4,
+        effective_at: "2027-03-01T00:00:00+08:00",
+      }),
+    ];
+    const [standard, sportsBody] = summarizeSchedule(changes, NOW).plans;
+    expect(standard).toMatchObject({ plan: "standard", pending: null });
+    expect(standard.current?.id).toBe(1);
+    expect(sportsBody.plan).toBe("sports_body");
+    expect(sportsBody.current?.id).toBe(2);
+    expect(sportsBody.pending?.id).toBe(3);
   });
 
   it("breaks a tie on the effective date by when the change was made", () => {
     const changes = [
       change({
-        id: "first",
+        id: 14,
         rate: 7.5,
         effective_at: NOW.toISOString(),
         created_at: "2026-12-07T06:59:00Z",
       }),
       change({
-        id: "second",
+        id: 15,
         rate: 7,
         effective_at: NOW.toISOString(),
         created_at: "2026-12-07T06:59:30Z",
       }),
     ];
-    expect(summarizeSchedule(changes, NOW).current?.id).toBe("second");
+    expect(summarizeSchedule(changes, NOW).plans[0].current?.id).toBe(15);
   });
 
   it("has no pending change when nothing is scheduled", () => {
-    expect(summarizeSchedule([change({})], NOW).pending).toBeNull();
+    expect(summarizeSchedule([change({})], NOW).plans[0].pending).toBeNull();
   });
 });
 
 describe("loadCommissionTerms", () => {
   function rows(result: { data: unknown; error: unknown }) {
     const is = vi.fn().mockResolvedValue(result);
-    const select = vi.fn(() => ({ is }));
+    const eq = vi.fn(() => ({ is }));
+    const select = vi.fn(() => ({ eq }));
     mockFrom.mockReturnValue({ select });
-    return { select, is };
+    return { select, eq, is };
   }
 
   it("is the rate in effect and the change scheduled after it, without who made them", async () => {
-    const { select, is } = rows({
+    const { select, eq, is } = rows({
       data: [
         {
-          id: "a",
-          rate: "8.00",
+          id: 1,
+          plan: "sports_body",
+          rate: "5.00",
+          min_cents: 200,
           effective_at: "2025-12-07T00:00:00Z",
           created_at: "2025-12-07T00:00:00Z",
           cancelled_at: null,
         },
         {
-          id: "b",
-          rate: "10.00",
+          id: 2,
+          plan: "sports_body",
+          rate: "5.00",
+          min_cents: 300,
           effective_at: "2027-03-01T00:00:00+08:00",
           created_at: "2026-12-01T00:00:00Z",
           cancelled_at: null,
@@ -114,21 +141,27 @@ describe("loadCommissionTerms", () => {
       ],
       error: null,
     });
-    expect(await loadCommissionTerms(NOW)).toEqual({
-      rate: 8,
+    expect(await loadCommissionTerms("sports_body", NOW)).toEqual({
+      rate: 5,
+      minCents: 200,
       fixed: false,
-      next: { rate: 10, effectiveAt: "2027-03-01T00:00:00+08:00" },
+      next: {
+        rate: 5,
+        minCents: 300,
+        effectiveAt: "2027-03-01T00:00:00+08:00",
+      },
     });
     expect(select).toHaveBeenCalledWith(
-      "id, rate, effective_at, created_at, cancelled_at",
+      "id, plan, rate, min_cents, effective_at, created_at, cancelled_at",
     );
+    expect(eq).toHaveBeenCalledWith("plan", "sports_body");
     expect(is).toHaveBeenCalledWith("cancelled_at", null);
   });
 
   it("is nothing when the rates can't be read", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     rows({ data: null, error: { message: "db down" } });
-    expect(await loadCommissionTerms(NOW)).toBeNull();
+    expect(await loadCommissionTerms("standard", NOW)).toBeNull();
   });
 });
 
@@ -137,8 +170,10 @@ describe("loadCommissionSchedule", () => {
     mockOrder.mockReturnValueOnce({ order: mockOrder }).mockResolvedValueOnce({
       data: [
         {
-          id: "a",
+          id: 2,
+          plan: "standard",
           rate: "9.00",
+          min_cents: 200,
           effective_at: "2027-01-05T00:00:00+08:00",
           created_at: "2026-12-01T00:00:00Z",
           cancelled_at: "2026-12-02T00:00:00Z",
@@ -154,8 +189,10 @@ describe("loadCommissionSchedule", () => {
           },
         },
         {
-          id: "b",
+          id: 1,
+          plan: "standard",
           rate: 8,
+          min_cents: 200,
           effective_at: "2025-12-07T00:00:00Z",
           created_at: "2025-12-07T00:00:00Z",
           cancelled_at: null,
@@ -168,7 +205,7 @@ describe("loadCommissionSchedule", () => {
     const { data, error } = await loadCommissionSchedule(NOW);
     expect(error).toBeNull();
     expect(mockFrom).toHaveBeenCalledWith("commission_rates");
-    expect(data?.current?.id).toBe("b");
+    expect(data?.plans[0].current?.id).toBe(1);
     expect(data?.history[0]).toMatchObject({
       rate: 9,
       scheduled_by: "Aisyah Rahman",
@@ -193,8 +230,10 @@ describe("scheduleCommissionChange", () => {
   it("calls the database function with the admin", async () => {
     mockRpc.mockResolvedValue({
       data: {
-        id: "n",
+        id: 3,
+        plan: "standard",
         rate: 7.25,
+        min_cents: 150,
         effective_at: "2026-12-07T07:00:00Z",
         created_at: "2026-12-07T07:00:00Z",
         cancelled_at: null,
@@ -202,16 +241,20 @@ describe("scheduleCommissionChange", () => {
       error: null,
     });
     const result = await scheduleCommissionChange({
+      plan: "standard",
       rate: 7.25,
+      minCents: 150,
       effectiveAt: "2026-12-07T00:00:00+08:00",
       adminId: "admin",
     });
     expect(mockRpc).toHaveBeenCalledWith("schedule_commission_change", {
+      p_plan: "standard",
       p_rate: 7.25,
+      p_min_cents: 150,
       p_effective_at: "2026-12-07T00:00:00+08:00",
       p_admin_id: "admin",
     });
-    expect(result.data?.rate).toBe(7.25);
+    expect(result.data).toMatchObject({ rate: 7.25, min_cents: 150 });
   });
 
   it.each([
@@ -227,7 +270,9 @@ describe("scheduleCommissionChange", () => {
       error: { code: "P0001", message },
     });
     const result = await scheduleCommissionChange({
+      plan: "standard",
       rate: 9,
+      minCents: 200,
       effectiveAt: "2027-01-05T00:00:00+08:00",
       adminId: "admin",
     });
@@ -239,8 +284,10 @@ describe("cancelCommissionChange", () => {
   it("calls the database function with the admin", async () => {
     mockRpc.mockResolvedValue({
       data: {
-        id: "n",
+        id: 4,
+        plan: "standard",
         rate: 9,
+        min_cents: 200,
         effective_at: "2027-01-05T00:00:00+08:00",
         created_at: "2026-12-07T07:00:00Z",
         cancelled_at: "2026-12-07T08:00:00Z",
@@ -248,11 +295,11 @@ describe("cancelCommissionChange", () => {
       error: null,
     });
     const result = await cancelCommissionChange({
-      changeId: "n",
+      changeId: 4,
       adminId: "admin",
     });
     expect(mockRpc).toHaveBeenCalledWith("cancel_commission_change", {
-      p_change_id: "n",
+      p_change_id: 4,
       p_admin_id: "admin",
     });
     expect(result.data?.cancelled_at).toBe("2026-12-07T08:00:00Z");
@@ -274,7 +321,7 @@ describe("cancelCommissionChange", () => {
   ])("maps %o to %s", async (error, kind) => {
     mockRpc.mockResolvedValue({ data: null, error });
     const result = await cancelCommissionChange({
-      changeId: "n",
+      changeId: 4,
       adminId: "admin",
     });
     expect(result.error?.kind).toBe(kind);

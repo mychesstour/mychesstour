@@ -1558,7 +1558,9 @@
     "commission": {
       "fixed": "This tournament's rate was fixed at {rate} when it was published.",
       "fixedOnPublish": "The rate is fixed when you publish. Tournaments already published keep theirs.",
-      "changing": "{rate} now. {next} for tournaments published from {from}."
+      "changing": "{rate} now. {next} for tournaments published from {from}.",
+      "minimum": "A minimum of {min} applies to each paid entry.",
+      "withMinimum": "{rate} (minimum {min})"
     },
     "fees": {
       "heading": "Entry Fees",
@@ -2254,11 +2256,12 @@
     "commission": {
       "headlineIncrease": "Platform Commission Increase",
       "headlineReduction": "Platform Commission Reduction",
-      "noticeIncrease": "This is the 4 weeks'' notice of an increase that the Organizer Agreement promises.",
+      "noticeIncrease": "This is the 30 days'' notice of an increase that the Organizer Agreement promises.",
       "noticeReduction": "A reduction can take effect straight away, so it needs no notice.",
       "malaysiaTime": "{when} Malaysia time",
       "subjectCancelled": "The commission change to {rate} has been cancelled",
-      "subjectScheduled": "The MY Chess Tour commission is changing to {rate} from {date}"
+      "subjectScheduled": "The MY Chess Tour commission is changing to {rate} from {date}",
+      "rateWithMinimum": "{rate}, minimum {min} per paid entry"
     },
     "playerFallback": "A MY Chess Tour player",
     "teammateFallback": "A teammate",
