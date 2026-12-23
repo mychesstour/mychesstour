@@ -15,19 +15,20 @@ From the moment `deleted_at` is set, the public can't see the player: their prof
 | Auth account (`auth.users`), sign-in identities, `users` row, `players` row | Deleted, the last three by the foreign key cascade from `auth.users` | Personal profile data; the auth account holds the email and the name given at signup |
 | Avatar, OKU card (storage) | Deleted | Personal files |
 | `sensitive_data_consents` (health consent history) | Deleted, by the foreign key cascade | It records consent to hold data that is now gone |
-| `users` / `players` / `player_details` / `oku_verifications` audit history | Kept as rows, every personal field replaced with `[anonymised]`; ids, timestamps and an OKU verification's status and reviewer survive | The history of *when* the account changed survives; the content does not |
-| Other audit rows the user wrote (`changed_by`) | Kept, `changed_by` cleared | They record changes to other records, not to the user |
-| `registrations`, `payments`, `refunds`, `payouts` and their audit rows | Kept, `player_id` / `user_id` set to NULL by the foreign key | Financial records, kept 7 years (Income Tax Act). This overrides the deletion request |
+| Their audit history outside money: `users`, `players`, `player_details`, `oku_verifications`, `user_global_roles`, `organization_staff`, and registrations nothing was paid for | Deleted at once (`purge_account_audit_logs`) | Change history that isn't about money is kept at most 1 year, and not past the account ([audit-logs.md](./audit-logs.md)) |
+| Audit rows the user wrote about someone else's record (`changed_by`) | Kept, `changed_by` cleared | They record changes to other records, not to the user |
+| `registrations`, `payments`, `refunds`, `payouts` | Kept, `player_id` / `user_id` set to NULL by the foreign key | Financial records, kept 7 years (Income Tax Act). This overrides the deletion request |
+| The audit rows of those, and of the other money tables | Kept until they are 7 years old, personal data replaced with `[anonymised]` (the CHIP payment link); ids, amounts, states and times survive | The same obligation |
 | Organisation documents the user uploaded | Kept | Business verification documents belong to the organisation, not the uploader. The daily purge removes them 30 days after the organization is deleted ([organization-offboarding.md](./organization-offboarding.md)) |
 | Bug reports they sent (`bug_reports`) | Kept, `user_id` set to NULL by the foreign key | The report itself was written for publication on GitHub and names no one; only the link to the account is personal |
 | `waitlist` entry for their email | Deleted | Pre-launch email capture (removed from the app in #615; production serves the form again until launch, #822). Production only: the table isn't in the migrations, so skip this line elsewhere |
 | `organization_invitations` addressed to their email | Deleted | An invitation holds the invitee's address, whether or not they ever had an account |
-| Audit history of invitations addressed to them, at any address the account has had | Kept as rows, the address (and everything but ids, status and timestamps) replaced with `[anonymised]` | Invitations are audited (#470); the organization's record of who was invited when survives, by id |
+| Audit history of invitations addressed to them, at any address the account has had | Deleted at once | An invitation's history holds the invitee's address |
 | `guardianships` they are either side of | Deleted by the foreign key cascade. Setting `deleted_at` is refused (`GUARDIAN_HAS_DEPENDENTS`) while they are the guardian on an active guardianship, and revokes every active guardianship over their own player (`end_guardianships_on_deletion`, #1087) | Support settles who looks after any dependent before the account goes |
 | `account_handover` they are either side of; `helper_invitations` they sent | Deleted by the foreign key cascade | A handover or invitation means nothing once either side is gone |
 | `helper_invitations` that reached their mailbox from someone else | Deleted by hand in step 4 | The row holds their address but no key to their account |
-| Audit history of those guardianship rows | Kept as rows, ids, states and timestamps only; the address, token hash and relationship replaced with `[anonymised]` (#965) | Who acted for whom, and when, survives by id; what the link said about the person does not |
-| Audit history of `profile_claim_requests` they made, or about their player | Kept as rows, ids, status and review times only; the review note replaced with `[anonymised]` (#1100) | The claim's outcome survives by id |
+| Audit history of those guardianships, handovers and helper invitations | Deleted at once, for either side | It says who acted for whom, and why |
+| Audit history of `profile_claim_requests` they made, or about their player | Deleted at once | Not about money |
 
 The foreign keys to `users` and `players` are `ON DELETE SET NULL` or `ON DELETE CASCADE`, so nothing on this list refuses the delete; step 2 is about what support has to settle first. The audit-log step is the part that is easy to forget: deleting the rows does **not** reach `audit_logs`, which still holds full copies of them (#503).
 
@@ -84,9 +85,9 @@ Supabase dashboard → **Storage**:
 
 Use the dashboard or the Storage API, not SQL: Supabase blocks direct deletes from `storage.objects`. Leave `organization-documents` alone: the retention purge removes those on its own schedule (see the table above).
 
-## 4. Delete the account and anonymise the audit history
+## 4. Delete the account and its audit history
 
-One transaction, in this order, run in the SQL editor. Deleting the `auth.users` row is what deletes the account: it cascades to the sign-in identities and sessions, to `users`, and from there to `players`. Doing it inside the transaction means they can't sign in and write new data halfway through, and a RESTRICT key left over rolls the whole thing back. `anonymise_user_audit_logs` has to run **after** the delete, because the delete itself writes one more audit row carrying the full pre-delete row.
+One transaction, in this order, run in the SQL editor. Deleting the `auth.users` row is what deletes the account: it cascades to the sign-in identities and sessions, to `users`, and from there to `players`. Doing it inside the transaction means they can't sign in and write new data halfway through, and a RESTRICT key left over rolls the whole thing back. `purge_account_audit_logs` has to run **after** the delete, because the delete itself writes one more audit row carrying the full pre-delete row.
 
 ```sql
 BEGIN;
@@ -106,19 +107,16 @@ WHERE canonical_email(target_email) = canonical_email('<their email>');
 -- with it, which is why step 2 has to show none.
 DELETE FROM auth.users WHERE id = '<users.id>';
 
--- Expect snapshots_anonymised > 0. changed_by_cleared is usually 0 here,
--- because the delete above already nulled changed_by through the foreign key.
--- Also anonymises the account's player row history, finding the player id
--- through the audit rows, the audit rows of invitations addressed to them,
--- finding every address they've had in their own users audit history, and of
--- the guardianships, account handovers, helper invitations and profile claims
--- they were part of (with player_details and oku_verifications, #1100).
-SELECT * FROM anonymise_user_audit_logs('<users.id>');
+-- Expect rows_deleted > 0, and rows_anonymised > 0 if they ever checked out.
+-- changed_by_cleared is usually 0 here, because the delete above already
+-- nulled changed_by through the foreign key. It finds the player id, and
+-- every address the account has had, in the audit rows themselves (#1112).
+SELECT * FROM purge_account_audit_logs('<users.id>');
 
 COMMIT;
 ```
 
-The function refuses (`USER_NOT_DELETED`) if the `users` row still exists without `deleted_at`, so it cannot strip the history of a live account. Running it again is safe and reports zero rows.
+The function refuses (`USER_NOT_DELETED`) if the `users` row still exists without `deleted_at`, so it cannot erase the history of a live account. Running it again is safe and reports zero rows.
 
 ## 5. Verify
 
@@ -128,22 +126,16 @@ SELECT count(*) FROM auth.users WHERE id = '<users.id>';
 SELECT count(*) FROM users WHERE id = '<users.id>';
 SELECT count(*) FROM players WHERE id = '<player id>';
 SELECT count(*) FROM audit_logs
-WHERE table_name IN ('users', 'players')
-  AND record_id IN ('<users.id>', '<player id>')
-  AND concat(old_data::text, new_data::text) ILIKE '%<their email>%';
-SELECT count(*) FROM audit_logs
-WHERE table_name = 'players'
-  AND record_id = '<player id>'
-  AND concat(old_data::text, new_data::text) ILIKE '%<their last name>%';
+WHERE table_name IN ('users', 'user_global_roles', 'organization_staff', 'players',
+                     'player_details', 'oku_verifications')
+  AND record_id IN ('<users.id>', '<player id>');
 SELECT count(*) FROM audit_logs
 WHERE table_name IN ('organization_invitations', 'helper_invitations', 'account_handover')
   AND concat(old_data::text, new_data::text) ILIKE '%<their email>%';
 SELECT count(*) FROM audit_logs
-WHERE table_name IN ('guardianships', 'account_handover', 'helper_invitations')
-  AND ('<users.id>' IN (COALESCE(new_data, old_data) ->> 'guardian_user_id',
-                        COALESCE(new_data, old_data) ->> 'player_user_id')
-       OR COALESCE(new_data, old_data) ->> 'dependent_player_id' = '<player id>')
-  AND concat(old_data::text, new_data::text) ~ '"relationship": "[a-z_]+"';
+WHERE table_name IN ('guardianships', 'account_handover', 'helper_invitations', 'profile_claim_requests')
+  AND (concat(old_data::text, new_data::text) LIKE '%<users.id>%'
+       OR concat(old_data::text, new_data::text) LIKE '%<player id>%');
 ```
 
 ## 6. Deleting a dependent
@@ -153,7 +145,7 @@ A guardian can ask for a dependent they look after to be deleted. The dependent 
 1. Confirm the request came from the guardian's own address, and that the guardianship is active.
 2. Run step 2 with the dependent's player id, and with `'<users.id>'` set to a value that matches nothing (`'00000000-0000-0000-0000-000000000000'`). Then revoke the guardianship (`revoke_dependent`) so the active count is 0.
 3. Delete the folder `players/<player id>/` in `oku-documents`. A dependent has no avatar.
-4. In one transaction: delete the dependent's helper invitations, claims and guardianships as in step 4 (by `dependent_player_id`), then `DELETE FROM players WHERE id = '<player id>'`, then `SELECT * FROM anonymise_user_audit_logs('<player id>')`. The function takes a deleted player id as well as a deleted account id: the two never collide.
+4. In one transaction: delete the dependent's helper invitations, claims and guardianships as in step 4 (by `dependent_player_id`), then `DELETE FROM players WHERE id = '<player id>'`, then `SELECT * FROM purge_account_audit_logs('<player id>')`. The function takes a deleted player id as well as a deleted account id: the two never collide.
 5. Verify with the `players` and guardianship queries from step 5.
 
 ## 7. Close the request

@@ -1,6 +1,6 @@
 -- =============================================================================
--- Regression test: registered names and reschedule choices are audited and
--- never pruned (#962, revised in #1095/#1110).
+-- Regression test: registered names and reschedule choices are audited, and
+-- how long that is kept (#962, revised in #1093/#1095/#1110).
 --
 -- The registered name moved onto organization_applications (#1095), and
 -- organization_document_holds went with the revised retention rules (#1098),
@@ -11,7 +11,8 @@
 --   N2  an application's registered name can't be rewritten; a new name is
 --       a new application, and both are audited, so every name an
 --       organization applied under is kept
---   N3  neither is in audit_log_retention(), so nothing prunes them
+--   N3  an application's history is kept 1 year (the application itself
+--       stays); a reschedule choice, which can end in a refund, 7 years
 --
 -- HOW TO RUN: paste into the Supabase SQL editor (service role) AFTER applying
 -- the current migrations. Runs inside a transaction that ROLLBACKs and keeps
@@ -73,14 +74,13 @@ BEGIN
   RAISE NOTICE 'N2 PASS — every registered name applied under is kept and audited';
 
   -- ===== N3 ===============================================================
-  IF EXISTS (
-    SELECT 1 FROM audit_log_retention()
-     WHERE audited_table IN ('organization_applications',
-                             'tournament_reschedule_responses')
-  ) THEN
-    RAISE EXCEPTION 'N3 FAIL: one of the tables has a retention period';
+  IF NOT EXISTS (SELECT 1 FROM audit_log_retention()
+                  WHERE audited_table = 'organization_applications' AND keep_for = interval '1 year')
+     OR NOT EXISTS (SELECT 1 FROM audit_log_retention()
+                     WHERE audited_table = 'tournament_reschedule_responses' AND keep_for = interval '7 years') THEN
+    RAISE EXCEPTION 'N3 FAIL: applications should be kept 1 year and reschedule choices 7';
   END IF;
-  RAISE NOTICE 'N3 PASS — their audit rows are never pruned';
+  RAISE NOTICE 'N3 PASS — applications are kept 1 year; a choice that can end in a refund, 7';
 
   RAISE NOTICE 'ALL SCENARIOS PASSED';
 END $$;
