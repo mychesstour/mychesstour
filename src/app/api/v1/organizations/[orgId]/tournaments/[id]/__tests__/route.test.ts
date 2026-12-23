@@ -859,7 +859,7 @@ describe("PATCH /api/v1/organizations/[orgId]/tournaments/[id]", () => {
             early_bird_until: "2099-08-01T00:00:00+00:00",
             early_bird_discount_cents: 800,
           }),
-          feeRow({ id: 2, tier: "unrated", amount_cents: 2000 }),
+          feeRow({ id: 2, tier: "oku", amount_cents: 2000 }),
         ],
       });
       setTournamentUpdateResult({ ...UPDATED_TOURNAMENT, status: "published" });
@@ -867,7 +867,7 @@ describe("PATCH /api/v1/organizations/[orgId]/tournaments/[id]", () => {
       const res = await PATCH(
         makeRequest(ORG_ID, TOUR_ID, {
           entry_fees: [
-            { tier: "unrated", amount_cents: 2000 },
+            { tier: "oku", amount_cents: 2000 },
             {
               tier: "standard",
               amount_cents: 4000,

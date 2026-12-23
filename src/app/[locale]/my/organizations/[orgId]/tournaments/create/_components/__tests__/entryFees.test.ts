@@ -166,7 +166,6 @@ describe("fromEntryFees", () => {
   });
 
   it("keeps fees it has no editor for, so a save doesn't drop them", () => {
-    const unrated = fee({ tier: "unrated", amount_cents: 1500 });
     const second = fee({
       tier: "rating_based",
       amount_cents: 2500,
@@ -180,12 +179,11 @@ describe("fromEntryFees", () => {
           late_fee_cents: 1000,
         }),
         fee({ tier: "rating_based", amount_cents: 3000, max_rating: 1200 }),
-        unrated,
         second,
       ),
     );
 
-    expect(data.preservedFees).toEqual([unrated, second]);
+    expect(data.preservedFees).toEqual([second]);
     expect(data.standardLate).toEqual({
       late_from: "2026-03-01T00:00:00+08:00",
       late_fee_cents: 1000,
@@ -216,7 +214,12 @@ describe("round trip", () => {
         late_fee_cents: 500,
       }),
       fee({ tier: "age_based", amount_cents: 2000, max_age: 12 }),
-      fee({ tier: "unrated", amount_cents: 1500 }),
+      fee({
+        tier: "oku",
+        amount_cents: 1500,
+        late_from: "2026-03-01T00:00:00+08:00",
+        late_fee_cents: 500,
+      }),
     ];
 
     expect(toEntryFees(fromEntryFees(rows(...stored)))).toEqual(stored);

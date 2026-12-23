@@ -565,6 +565,33 @@ export default function FeesStep() {
               );
             }
 
+            if (tier.type === "oku") {
+              return (
+                <TierCard
+                  key={tier.type}
+                  label={tWizard(`tierTypes.${tier.type}`)}
+                  onRemove={() => removeTier(tier.type)}
+                >
+                  <div className="mb-1.5">
+                    <AmountField
+                      id={`${tier.type}-amount`}
+                      value={tier.amount}
+                      onChange={(v) => updateTier(tier.type, { amount: v })}
+                      error={showErrors ? te.amount : undefined}
+                    />
+                  </div>
+                  <p className="font-lato text-text-disabled text-xs">
+                    {t("okuHint")}
+                  </p>
+                  <NetBreakdown
+                    amount={tier.amount}
+                    rate={rate}
+                    minCents={minCents}
+                  />
+                </TierCard>
+              );
+            }
+
             return null;
           })}
         </div>

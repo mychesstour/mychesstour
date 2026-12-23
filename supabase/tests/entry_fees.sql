@@ -7,7 +7,7 @@
 --       in the order given, and a second call replaces it
 --   E2  a paid fee is at least RM5; a free fee is allowed
 --   E3  each condition belongs to its tier (titles, rating band, age band),
---       bands are ordered, and only one standard and one unrated fee
+--       bands are ordered, and only one standard and one OKU fee
 --   E4  the early bird leaves at least RM5, a free fee has no early bird or
 --       late fee, and the early bird ends before the late fee starts
 --   E5  a tournament can't leave draft without a standard fee
@@ -103,16 +103,16 @@ BEGIN
     {"tier": "titled_players", "amount_cents": 0, "titles": ["GM", "IM"]},
     {"tier": "rating_based", "amount_cents": 3000, "max_rating": 1400},
     {"tier": "rating_based", "amount_cents": 4000, "min_rating": 1401, "max_rating": 1800},
-    {"tier": "unrated", "amount_cents": 2000}
+    {"tier": "oku", "amount_cents": 2000}
   ]'::jsonb);
-  IF pg_temp.fees(v_t) <> '1:standard:5000 2:titled_players:0 3:rating_based:3000 4:rating_based:4000 5:unrated:2000' THEN
+  IF pg_temp.fees(v_t) <> '1:standard:5000 2:titled_players:0 3:rating_based:3000 4:rating_based:4000 5:oku:2000' THEN
     RAISE EXCEPTION 'E1 FAIL: saved %', pg_temp.fees(v_t);
   END IF;
   PERFORM replace_tournament_entry_fees(v_t, v_owner, '[
-    {"tier": "unrated", "amount_cents": 1500},
+    {"tier": "oku", "amount_cents": 1500},
     {"tier": "standard", "amount_cents": 6000}
   ]'::jsonb);
-  IF pg_temp.fees(v_t) <> '1:unrated:1500 2:standard:6000' THEN
+  IF pg_temp.fees(v_t) <> '1:oku:1500 2:standard:6000' THEN
     RAISE EXCEPTION 'E1 FAIL: the second call left %', pg_temp.fees(v_t);
   END IF;
   RAISE NOTICE 'E1 PASS — the whole set is saved and renumbered on every call';
@@ -142,9 +142,9 @@ BEGIN
     pg_temp.replace_sql(v_t, v_owner, '[{"tier": "standard", "amount_cents": 0}, {"tier": "standard", "amount_cents": 500}]'),
     '%uq_tournament_entry_fees_one_unconditioned%', 'E3 two standard fees');
   PERFORM pg_temp.expect_error(
-    pg_temp.replace_sql(v_t, v_owner, '[{"tier": "unrated", "amount_cents": 0}, {"tier": "unrated", "amount_cents": 500}]'),
-    '%uq_tournament_entry_fees_one_unconditioned%', 'E3 two unrated fees');
-  RAISE NOTICE 'E3 PASS — conditions belong to their tier, bands are ordered, one standard and one unrated';
+    pg_temp.replace_sql(v_t, v_owner, '[{"tier": "oku", "amount_cents": 0}, {"tier": "oku", "amount_cents": 500}]'),
+    '%uq_tournament_entry_fees_one_unconditioned%', 'E3 two OKU fees');
+  RAISE NOTICE 'E3 PASS — conditions belong to their tier, bands are ordered, one standard and one OKU';
 
   -- ===== E4 ===============================================================
   PERFORM replace_tournament_entry_fees(v_t, v_owner, format('[{"tier": "standard", "amount_cents": 5000,
@@ -170,7 +170,7 @@ BEGIN
   RAISE NOTICE 'E4 PASS — early bird keeps RM5, free fees have no periods, early bird ends first';
 
   -- ===== E5 ===============================================================
-  PERFORM replace_tournament_entry_fees(v_t, v_owner, '[{"tier": "unrated", "amount_cents": 1000}]'::jsonb);
+  PERFORM replace_tournament_entry_fees(v_t, v_owner, '[{"tier": "oku", "amount_cents": 1000}]'::jsonb);
   BEGIN
     PERFORM pg_temp.publish(v_t);
     SET CONSTRAINTS trg_tournament_entry_fees_standard IMMEDIATE;

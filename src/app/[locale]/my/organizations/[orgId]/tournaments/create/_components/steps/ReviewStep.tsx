@@ -58,6 +58,8 @@ function tierSubLabel(
         return t("ageYears", { from: tier.ageFrom, to: tier.ageTo });
       }
       return "";
+    case "oku":
+      return "";
   }
 }
 

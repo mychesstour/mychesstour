@@ -25,6 +25,7 @@ export const TIER_TYPES: TierType[] = [
   "titled_players",
   "rating_based",
   "age_based",
+  "oku",
 ];
 
 const NO_PERIODS: FeePeriods = {
@@ -125,6 +126,8 @@ function feeOfTier(tier: FeeTier): EntryFeeInput | null {
         max_age: max === null ? null : max + 1,
       };
     }
+    case "oku":
+      return { ...fee, tier: tier.type };
     default:
       return null;
   }
@@ -175,7 +178,7 @@ export function fromEntryFees(
 
   for (const row of sortedEntryFees(rows)) {
     const fee = entryFeeInputOf(row);
-    if (fee.tier === "unrated" || seen.has(fee.tier)) {
+    if (seen.has(fee.tier)) {
       data.preservedFees.push(fee);
       continue;
     }

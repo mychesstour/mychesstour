@@ -105,7 +105,8 @@ export type TierType =
   | "early_bird"
   | "titled_players"
   | "rating_based"
-  | "age_based";
+  | "age_based"
+  | "oku";
 
 /**
  * A fee tier as the wizard edits it. No row id: the wizard offers each tier
@@ -142,7 +143,7 @@ export interface FeesData {
   standardFee: number | "";
   tiers: FeeTier[];
   /**
-   * What the wizard has no editor for yet (a late fee, an unrated fee, a second
+   * What the wizard has no editor for yet (a late fee, a second
    * fee of one tier), carried through so a save doesn't delete it.
    */
   standardLate: Pick<EntryFeeInput, "late_from" | "late_fee_cents"> | null;

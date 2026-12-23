@@ -33,7 +33,7 @@ describe("entryFeesFromInput", () => {
     const result = entryFeesFromInput([
       { tier: "standard", amount_cents: 5000 },
       { tier: "titled_players", amount_cents: 0, titles: ["GM", "GM", "IM"] },
-      { tier: "unrated", amount_cents: 2000 },
+      { tier: "oku", amount_cents: 2000 },
     ]);
 
     expect(result).toEqual({
@@ -41,7 +41,7 @@ describe("entryFeesFromInput", () => {
       fees: [
         fee(),
         fee({ tier: "titled_players", amount_cents: 0, titles: ["GM", "IM"] }),
-        fee({ tier: "unrated", amount_cents: 2000 }),
+        fee({ tier: "oku", amount_cents: 2000 }),
       ],
     });
   });
@@ -51,7 +51,7 @@ describe("entryFeesFromInput", () => {
     expect(problemOf([{ tier: "standard", amount_cents: 0 }])).toBeNull();
   });
 
-  it("allows one standard and one unrated fee, but several of the others", () => {
+  it("allows one standard and one OKU fee, but several of the others", () => {
     expect(
       problemOf([
         { tier: "standard", amount_cents: 0 },
@@ -60,10 +60,10 @@ describe("entryFeesFromInput", () => {
     ).toBe("standardCount");
     expect(
       problemOf([
-        { tier: "unrated", amount_cents: 500 },
-        { tier: "unrated", amount_cents: 600 },
+        { tier: "oku", amount_cents: 500 },
+        { tier: "oku", amount_cents: 600 },
       ]),
-    ).toBe("unratedCount");
+    ).toBe("okuCount");
     expect(
       problemOf([
         { tier: "rating_based", amount_cents: 500, max_rating: 1200 },
@@ -166,10 +166,10 @@ describe("sameEntryFees", () => {
         early_bird_until: "2026-02-19T23:59:59+08:00",
         early_bird_discount_cents: 500,
       }),
-      fee({ tier: "unrated", amount_cents: 2000 }),
+      fee({ tier: "oku", amount_cents: 2000 }),
     ];
     const b = [
-      fee({ tier: "unrated", amount_cents: 2000 }),
+      fee({ tier: "oku", amount_cents: 2000 }),
       fee({
         early_bird_until: "2026-02-19T15:59:59+00:00",
         early_bird_discount_cents: 500,
@@ -192,7 +192,7 @@ describe("legacyEntryFees", () => {
         }),
         id: 1,
       },
-      { ...fee({ tier: "unrated", amount_cents: 1500 }), id: 3 },
+      { ...fee({ tier: "oku", amount_cents: 1500 }), id: 3 },
     ]);
 
     expect(legacy).toEqual({
@@ -204,6 +204,7 @@ describe("legacyEntryFees", () => {
           valid_until: "2026-02-19T23:59:59+08:00",
         },
         { type: "age_based", amount_cents: 2000, age_max: 11 },
+        { type: "oku", amount_cents: 1500, oku: true },
       ],
     });
   });

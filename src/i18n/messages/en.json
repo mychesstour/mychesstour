@@ -1553,7 +1553,8 @@
       "early_bird": "Early Bird",
       "titled_players": "Titled Players",
       "rating_based": "Rating-Based",
-      "age_based": "Age-Based"
+      "age_based": "Age-Based",
+      "oku": "OKU"
     },
     "commission": {
       "fixed": "This tournament's rate was fixed at {rate} when it was published.",
@@ -1564,7 +1565,7 @@
     },
     "fees": {
       "heading": "Entry Fees",
-      "intro": "Set the standard fee, then add optional tiers for early bird, titled players, rating-based, or age-based discounts.",
+      "intro": "Set the standard fee, then add optional tiers for early bird, titled players, rating-based, age-based, or OKU discounts.",
       "commissionBanner": "MY Chess Tour deducts its platform commission from each entry fee. Players pay the fee you set, and you receive the rest. To keep your margin, raise your fee to cover it.",
       "commissionBannerRate": "MY Chess Tour deducts its platform commission of <strong>{rate}</strong> from each entry fee. Players pay the fee you set, and you receive the rest. To keep your margin, raise your fee to cover it.",
       "playerPays": "Player pays",
@@ -1603,7 +1604,8 @@
         "ageFromRequired": "Age from is required.",
         "ageToRequired": "Age to is required.",
         "ageOrder": "Must be ≥ age from."
-      }
+      },
+      "okuHint": "Players with a verified OKU card will see this fee option."
     },
     "review": {
       "heading": "Review & Publish",

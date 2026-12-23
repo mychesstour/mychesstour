@@ -3,10 +3,12 @@
 -- A tournament's entry fees, one row per fee (replaces tournaments.entry_fees
 -- jsonb): the standard fee anyone eligible pays, plus optional fees with
 -- their own price for the players who qualify (titled players, a rating
--- band, unrated players, an age band). Several fees may share a tier with
--- different conditions; only standard and unrated, which have no conditions,
--- are one per tournament. A player pays one fee they qualify for, on top of
--- meeting the tournament's restrictions.
+-- band, an age band, players with an approved OKU card). Several fees may
+-- share a tier with different conditions; only standard and oku, which have no
+-- condition columns, are one per tournament. A player pays one fee they
+-- qualify for, on top of meeting the tournament's restrictions. There is no
+-- fee for unrated players: the standard fee is what a player who qualifies
+-- for nothing else pays, so a cheaper rating_based fee does that job.
 --
 -- Written only by replace_tournament_entry_fees (323), which saves the whole
 -- set, numbers the fees 1, 2, 3, … in the order given (id is the fee's
@@ -22,7 +24,7 @@
 -- (trg_tournament_entry_fees_periods) come with tournament_schedules (#1105).
 -- =============================================================================
 
-CREATE TYPE entry_fee_tier AS ENUM ('standard', 'titled_players', 'rating_based', 'unrated', 'age_based');
+CREATE TYPE entry_fee_tier AS ENUM ('standard', 'titled_players', 'rating_based', 'age_based', 'oku');
 
 CREATE TABLE tournament_entry_fees (
   id                        smallint NOT NULL,
@@ -69,7 +71,7 @@ CREATE TABLE tournament_entry_fees (
   CONSTRAINT chk_tournament_entry_fees_periods_order CHECK (early_bird_until <= late_from)
 );
 
--- One standard and at most one unrated fee per tournament.
+-- One standard and at most one OKU fee per tournament.
 CREATE UNIQUE INDEX uq_tournament_entry_fees_one_unconditioned
   ON tournament_entry_fees (tournament_id, tier)
-  WHERE tier IN ('standard', 'unrated');
+  WHERE tier IN ('standard', 'oku');

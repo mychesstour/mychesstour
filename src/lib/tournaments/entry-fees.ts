@@ -7,8 +7,8 @@ const ENTRY_FEE_TIERS: readonly EntryFeeTier[] = [
   "standard",
   "titled_players",
   "rating_based",
-  "unrated",
   "age_based",
+  "oku",
 ];
 
 export const CHESS_TITLES: readonly ChessTitle[] = [
@@ -47,7 +47,7 @@ type EntryFeeProblem =
   | "tier"
   | "amount"
   | "standardCount"
-  | "unratedCount"
+  | "okuCount"
   | "titles"
   | "rating"
   | "age"
@@ -181,7 +181,7 @@ export function entryFeesFromInput(raw: unknown): EntryFeesResult {
   const count = (tier: EntryFeeTier) =>
     fees.filter((f) => f.tier === tier).length;
   if (count("standard") > 1) return { ok: false, problem: "standardCount" };
-  if (count("unrated") > 1) return { ok: false, problem: "unratedCount" };
+  if (count("oku") > 1) return { ok: false, problem: "okuCount" };
   return { ok: true, fees };
 }
 
@@ -251,6 +251,7 @@ interface LegacyFeeTier {
   rating_max?: number;
   age_min?: number;
   age_max?: number;
+  oku?: boolean;
 }
 
 interface LegacyEntryFees {
@@ -294,6 +295,12 @@ export function legacyEntryFees(
         amount_cents: fee.amount_cents,
         ...(fee.min_age !== null ? { age_min: fee.min_age } : {}),
         ...(fee.max_age !== null ? { age_max: fee.max_age - 1 } : {}),
+      });
+    } else if (fee.tier === "oku") {
+      additional.push({
+        type: fee.tier,
+        amount_cents: fee.amount_cents,
+        oku: true,
       });
     }
   }

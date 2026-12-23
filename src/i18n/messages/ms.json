@@ -1553,7 +1553,8 @@
       "early_bird": "Awal",
       "titled_players": "Pemain Bergelar",
       "rating_based": "Berdasarkan Rating",
-      "age_based": "Berdasarkan Umur"
+      "age_based": "Berdasarkan Umur",
+      "oku": "OKU"
     },
     "commission": {
       "fixed": "Kadar kejohanan ini ditetapkan pada {rate} semasa ia diterbitkan.",
@@ -1564,7 +1565,7 @@
     },
     "fees": {
       "heading": "Yuran Penyertaan",
-      "intro": "Tetapkan yuran standard, kemudian tambah peringkat pilihan untuk diskaun awal, pemain bergelar, berdasarkan rating atau berdasarkan umur.",
+      "intro": "Tetapkan yuran standard, kemudian tambah peringkat pilihan untuk diskaun awal, pemain bergelar, berdasarkan rating, berdasarkan umur atau OKU.",
       "commissionBanner": "MY Chess Tour menolak komisen platformnya daripada setiap yuran penyertaan. Pemain membayar yuran yang anda tetapkan, dan anda menerima bakinya. Untuk mengekalkan margin anda, naikkan yuran anda untuk menampungnya.",
       "commissionBannerRate": "MY Chess Tour menolak komisen platformnya sebanyak <strong>{rate}</strong> daripada setiap yuran penyertaan. Pemain membayar yuran yang anda tetapkan, dan anda menerima bakinya. Untuk mengekalkan margin anda, naikkan yuran anda untuk menampungnya.",
       "playerPays": "Pemain membayar",
@@ -1603,7 +1604,8 @@
         "ageFromRequired": "Umur dari diperlukan.",
         "ageToRequired": "Umur hingga diperlukan.",
         "ageOrder": "Mestilah ≥ umur dari."
-      }
+      },
+      "okuHint": "Pemain dengan kad OKU yang disahkan akan melihat pilihan yuran ini."
     },
     "review": {
       "heading": "Semak & Terbitkan",
