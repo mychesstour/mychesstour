@@ -6,9 +6,14 @@ The documents are rows in `organization_documents` pointing at files in the priv
 
 ## When the clock starts
 
-The clock starts when the organization is soft-deleted (`organizations.deleted_at`). Its documents are purged **30 days** later, like a deleted account. There is no separate "partnership ended" stamp any more (`partnership_ended_at` and `end_organization_partnership` were dropped in #1092 and #1098), and no hold table (`organization_document_holds` is gone).
+| Event | Documents purged | Clock |
+| --- | --- | --- |
+| The organization is soft-deleted | **1 year** later | `organizations.deleted_at` |
+| Its application is rejected, and not sent again | **30 days** later | `organization_applications.reviewed_at` of the latest submission |
 
-A rejected application keeps its documents until the organization is deleted, so the applicant can amend and resubmit (#582) without uploading everything again.
+If both apply, the earlier date counts. There is no separate "partnership ended" stamp any more (`partnership_ended_at` and `end_organization_partnership` were dropped in #1092 and #1098), and no hold table (`organization_document_holds` is gone).
+
+For those 30 days a rejected applicant can amend and resubmit (#582) without uploading everything again. Resubmitting puts the application back under review, which stops the clock. After the purge they can still resubmit, but need to upload at least one document again.
 
 The purge still skips an organization while a payout to it or for its tournaments hasn't settled.
 
@@ -16,7 +21,7 @@ The purge still skips an organization while a payout to it or for its tournament
 
 `organization-document-retention.yml` calls `POST /api/v1/cron/organization-documents` daily at 03:30 UTC (11:30 MYT). Each call:
 
-1. reads `organization_documents_due_for_purge(20)` (#1118): every document of up to 20 organizations deleted at least 30 days ago with documents left and no payout in flight, the longest-deleted first;
+1. reads `organization_documents_due_for_purge(20)` (#1118): every document of up to 20 organizations past their date above, with documents left and no payout in flight, the longest overdue first;
 2. for each organization, removes the files through the Storage API (Supabase blocks deleting `storage.objects` from SQL), then deletes the rows. If storage fails, the rows stay and the next run retries, so no file is orphaned;
 3. logs each organization's id and how many documents went, never the paths.
 
