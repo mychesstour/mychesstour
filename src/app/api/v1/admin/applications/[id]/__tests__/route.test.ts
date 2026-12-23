@@ -91,11 +91,23 @@ const FULL_APPLICATION = {
   links: { website: "https://penangchess.org", facebook: "fb.com/penang" },
   email: "penang@chess.my",
   phone: "+60123456789",
-  past_tournament_refs: "Penang Open 2025 — 80 participants",
-  approval_status: "pending",
-  rejection_reason: null,
   created_at: "2026-02-22T10:00:00Z",
-  reviewed_at: null,
+  applications: [
+    {
+      id: 1,
+      status: "rejected",
+      review_note: "Missing SSM",
+      reviewed_at: "2026-02-20T10:00:00Z",
+      past_tournament_refs: null,
+    },
+    {
+      id: 2,
+      status: "pending",
+      review_note: null,
+      reviewed_at: null,
+      past_tournament_refs: "Penang Open 2025 — 80 participants",
+    },
+  ],
   applicant: {
     id: "cccccccc-0000-0000-0000-000000000001",
     first_name: "Lee",
@@ -182,6 +194,20 @@ describe("GET /api/v1/admin/applications/:id", () => {
       const json = await res.json();
       expect(json.error.code).toBe("VALIDATION_ERROR");
     });
+  });
+
+  it("answers with the latest application's status and references", async () => {
+    const res = await GET(makeGetRequest(), {
+      params: Promise.resolve({ id: APP_ID }),
+    });
+    const { data } = await res.json();
+    expect(data).toMatchObject({
+      approval_status: "pending",
+      rejection_reason: null,
+      reviewed_at: null,
+      past_tournament_refs: "Penang Open 2025 — 80 participants",
+    });
+    expect(data).not.toHaveProperty("applications");
   });
 
   // ── Authentication ────────────────────────────────────────────────────────

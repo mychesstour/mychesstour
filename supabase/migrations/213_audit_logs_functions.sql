@@ -114,7 +114,10 @@ $$;
 -- roles).
 -- organization_id, for RLS scoping, comes from the row itself: the
 -- organization's own id, else an organization_id column, else the
--- organization of the row's tournament_id, else of its registration_id.
+-- organization of the row's tournament_id, else of its registration_id. It
+-- is left NULL when that organization no longer exists: the organization's
+-- own DELETE, and its children deleted by the cascade, are logged after the
+-- row is gone, and the foreign key would refuse them.
 -- changed_by is the signed-in user, else (for the service role) the
 -- app.audit_actor setting or the x-audit-actor request header, if it names a
 -- user. context is app.audit_context, else x-audit-context, else 'trigger'.
@@ -165,6 +168,11 @@ BEGIN
     SELECT t.organization_id INTO v_org_id
     FROM registrations r JOIN tournaments t ON t.id = r.tournament_id
     WHERE r.id = (v_row ->> 'registration_id')::uuid;
+  END IF;
+
+  IF v_org_id IS NOT NULL
+     AND NOT EXISTS (SELECT 1 FROM organizations o WHERE o.id = v_org_id) THEN
+    v_org_id := NULL;
   END IF;
 
   v_old := redact_audit_snapshot(TG_TABLE_NAME, v_old);

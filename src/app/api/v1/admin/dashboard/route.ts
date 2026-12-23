@@ -4,6 +4,7 @@ import { getAuthClaims } from "@/services/supabase/permission";
 import { NextRequest, NextResponse } from "next/server";
 import { internalErrorResponse } from "@/lib/http/internal-error";
 import { loadStuckRefunds } from "@/services/refunds/stuck";
+import { latestApplication } from "@/services/organizations/application";
 
 const DASHBOARD_PERMISSIONS = [
   "platform.user.read",
@@ -63,7 +64,7 @@ export async function GET(_request: NextRequest): Promise<NextResponse> {
       .is("deleted_at", null),
     supabaseAdmin
       .from("organizations")
-      .select("approval_status")
+      .select("applications:organization_applications(id, status)")
       .is("deleted_at", null),
     supabaseAdmin.from("tournaments").select("status"),
     supabaseAdmin
@@ -75,8 +76,8 @@ export async function GET(_request: NextRequest): Promise<NextResponse> {
       .select("effective_platform_fee_cents"),
     supabaseAdmin
       .from("organizations")
-      .select("id, name, email, created_at")
-      .eq("approval_status", "pending")
+      .select("id, name, email, created_at, pending:organization_applications!inner(id)")
+      .eq("pending.status", "pending")
       .is("deleted_at", null)
       .order("created_at", { ascending: true })
       .limit(5),
@@ -140,16 +141,12 @@ export async function GET(_request: NextRequest): Promise<NextResponse> {
     );
   }
 
-  const allOrgStatuses = orgStatusRows ?? [];
-  const pendingOrgCount = allOrgStatuses.filter(
-    (o) => o.approval_status === "pending",
-  ).length;
-  const approvedOrgCount = allOrgStatuses.filter(
-    (o) => o.approval_status === "approved",
-  ).length;
-  const rejectedOrgCount = allOrgStatuses.filter(
-    (o) => o.approval_status === "rejected",
-  ).length;
+  const allOrgStatuses = (orgStatusRows ?? []).map(
+    (o) => latestApplication(o.applications)?.status,
+  );
+  const pendingOrgCount = allOrgStatuses.filter((s) => s === "pending").length;
+  const approvedOrgCount = allOrgStatuses.filter((s) => s === "approved").length;
+  const rejectedOrgCount = allOrgStatuses.filter((s) => s === "rejected").length;
 
   const allTournamentStatuses = tournamentStatusRows ?? [];
   const publishedCount = allTournamentStatuses.filter(

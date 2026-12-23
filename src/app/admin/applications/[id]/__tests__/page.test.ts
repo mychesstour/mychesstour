@@ -72,11 +72,7 @@ function makeApplicationDetail() {
     links: [{ label: "Website", url: "https://penangchess.org" }],
     email: "penang@chess.my",
     phone: "+60123456789",
-    past_tournament_refs: "Penang Open 2025",
-    approval_status: "pending",
-    rejection_reason: null,
     created_at: "2026-02-22T10:00:00Z",
-    reviewed_at: null,
     applicant: {
       id: "cccccccc-0000-0000-0000-000000000001",
       first_name: "Lee",
@@ -334,8 +330,8 @@ describe("AdminApplicationDetailPage", () => {
   });
 
   it("passes the application's history to the client, oldest first (#582)", async () => {
-    // A resubmission clears the rejection on the application itself, so the
-    // history is where the reviewer sees what was asked for last time.
+    // A resubmission is a new application row, so the history is where the
+    // reviewer sees what was asked for last time.
     mockGetClaims.mockResolvedValue({ data: { claims: { sub: "admin-1" } } });
     mockRpc.mockResolvedValue({ data: true, error: null });
     mockSingle.mockResolvedValue({ data: makeApplicationDetail(), error: null });
@@ -343,25 +339,30 @@ describe("AdminApplicationDetailPage", () => {
     const historyOrder = vi.fn().mockResolvedValue({
       data: [
         {
-          id: "e1",
-          event: "submitted",
-          reason: null,
-          created_at: "2026-02-20T10:00:00Z",
-          actor: { first_name: "Lee", last_name: "Wei Hao" },
+          id: 2,
+          status: "pending",
+          review_note: null,
+          submitted_at: "2026-02-22T10:00:00Z",
+          reviewed_at: null,
+          entity_type: "society",
+          registration_number: "PPM-001",
+          registered_name: "Persatuan Catur Pulau Pinang",
+          past_tournament_refs: "Penang Open 2025",
+          submitter: { first_name: "Lee", last_name: "Wei Hao" },
+          reviewer: null,
         },
         {
-          id: "e2",
-          event: "rejected",
-          reason: "SSM certificate unreadable",
-          created_at: "2026-02-21T10:00:00Z",
-          actor: { first_name: "Admin", last_name: "One" },
-        },
-        {
-          id: "e3",
-          event: "resubmitted",
-          reason: null,
-          created_at: "2026-02-22T10:00:00Z",
-          actor: { first_name: "Lee", last_name: "Wei Hao" },
+          id: 1,
+          status: "rejected",
+          review_note: "SSM certificate unreadable",
+          submitted_at: "2026-02-20T10:00:00Z",
+          reviewed_at: "2026-02-21T10:00:00Z",
+          entity_type: "company",
+          registration_number: "202001234567",
+          registered_name: "Penang Chess Sdn Bhd",
+          past_tournament_refs: null,
+          submitter: { first_name: "Lee", last_name: "Wei Hao" },
+          reviewer: { first_name: "Admin", last_name: null },
         },
       ],
       error: null,
@@ -373,7 +374,7 @@ describe("AdminApplicationDetailPage", () => {
     };
     const defaultFrom = mockFrom.getMockImplementation()!;
     mockFrom.mockImplementation((table: string) =>
-      table === "organization_application_events"
+      table === "organization_applications"
         ? historyBuilder
         : defaultFrom(table),
     );
@@ -384,12 +385,45 @@ describe("AdminApplicationDetailPage", () => {
     });
 
     expect(historyBuilder.eq).toHaveBeenCalledWith("organization_id", APP_ID);
-    expect(historyOrder).toHaveBeenCalledWith("created_at", {
+    expect(historyOrder).toHaveBeenCalledWith("id", {
       ascending: true,
     });
-    const rendered = JSON.stringify(result);
-    expect(rendered).toContain("SSM certificate unreadable");
-    expect(rendered).toContain("resubmitted");
+    const props = (
+      result as unknown as {
+        props: { children: { props: { application: Record<string, unknown> } }[] };
+      }
+    ).props.children[1].props.application;
+    expect(props.history).toEqual([
+      {
+        id: 2,
+        event: "submitted",
+        reason: null,
+        created_at: "2026-02-20T10:00:00Z",
+        actor: { first_name: "Lee", last_name: "Wei Hao" },
+      },
+      {
+        id: 3,
+        event: "rejected",
+        reason: "SSM certificate unreadable",
+        created_at: "2026-02-21T10:00:00Z",
+        actor: { first_name: "Admin", last_name: null },
+      },
+      {
+        id: 4,
+        event: "resubmitted",
+        reason: null,
+        created_at: "2026-02-22T10:00:00Z",
+        actor: { first_name: "Lee", last_name: "Wei Hao" },
+      },
+    ]);
+    expect(props).toMatchObject({
+      approval_status: "pending",
+      rejection_reason: null,
+      entity_type: "society",
+      registration_number: "PPM-001",
+      registered_name: "Persatuan Catur Pulau Pinang",
+      past_tournament_refs: "Penang Open 2025",
+    });
   });
 
   it("passes the registered name to the review", async () => {
@@ -399,14 +433,28 @@ describe("AdminApplicationDetailPage", () => {
     const namesBuilder = {
       select: vi.fn(() => namesBuilder),
       eq: vi.fn(() => namesBuilder),
-      maybeSingle: vi.fn().mockResolvedValue({
-        data: { registered_name: "KL Chess Club Sdn Bhd" },
+      order: vi.fn().mockResolvedValue({
+        data: [
+          {
+            id: 7,
+            status: "pending",
+            review_note: null,
+            submitted_at: "2026-02-22T10:00:00Z",
+            reviewed_at: null,
+            entity_type: "company",
+            registration_number: "202001234567",
+            registered_name: "KL Chess Club Sdn Bhd",
+            past_tournament_refs: null,
+            submitter: null,
+            reviewer: null,
+          },
+        ],
         error: null,
       }),
     };
     const defaultFrom = mockFrom.getMockImplementation()!;
     mockFrom.mockImplementation((table: string) =>
-      table === "organization_registered_names"
+      table === "organization_applications"
         ? namesBuilder
         : defaultFrom(table),
     );

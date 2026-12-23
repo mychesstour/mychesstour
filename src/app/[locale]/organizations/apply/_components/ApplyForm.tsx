@@ -6,6 +6,11 @@ import { useEffect, useState } from "react";
 import { createClient } from "@/services/supabase/client";
 import { composePhone, splitPhone } from "@/lib/contact/phone";
 import {
+  ORG_ENTITY_TYPES,
+  needsRegistrationNumber,
+  type OrgEntityType,
+} from "@/lib/reference/org-entity";
+import {
   type NameAvailability,
   useOrgNameAvailability,
 } from "./useOrgNameAvailability";
@@ -32,9 +37,9 @@ interface PendingOrg {
   name: string;
 }
 
-type EntityType = "company" | "society" | "individual";
+type EntityType = OrgEntityType;
 
-const ENTITY_TYPES: EntityType[] = ["company", "society", "individual"];
+const ENTITY_TYPES = ORG_ENTITY_TYPES;
 
 type DocTypeLabel =
   | "ssm"
@@ -42,12 +47,18 @@ type DocTypeLabel =
   | "authorization_letter"
   | "identity_document"
   | "identity_document_individual"
+  | "sports_registration"
   | "other";
 
 const DOC_TYPES_BY_ENTITY: Record<
   EntityType,
   { value: string; label: DocTypeLabel }[]
 > = {
+  sports_body: [
+    { value: "other", label: "sports_registration" },
+    { value: "authorization_letter", label: "authorization_letter" },
+    { value: "identity_document", label: "identity_document" },
+  ],
   company: [
     { value: "ssm", label: "ssm" },
     { value: "authorization_letter", label: "authorization_letter" },
@@ -60,7 +71,12 @@ const DOC_TYPES_BY_ENTITY: Record<
     { value: "identity_document", label: "identity_document" },
     { value: "other", label: "other" },
   ],
-  individual: [
+  institution: [
+    { value: "authorization_letter", label: "authorization_letter" },
+    { value: "identity_document", label: "identity_document" },
+    { value: "other", label: "other" },
+  ],
+  independent: [
     { value: "identity_document", label: "identity_document_individual" },
     { value: "authorization_letter", label: "authorization_letter" },
     { value: "other", label: "other" },
@@ -205,9 +221,10 @@ export default function ApplyForm({ amend }: { amend?: AmendApplication }) {
 
   const entityConfig = {
     registrationLabel:
-      entityType === "individual"
+      entityType === "independent"
         ? null
         : t(`entity.${entityType}.registrationLabel`),
+    registrationRequired: needsRegistrationNumber(entityType),
     registeredNameLabel: t(`entity.${entityType}.registeredNameLabel`),
     registeredNameHint: t(`entity.${entityType}.registeredNameHint`),
     docLabel: t(`entity.${entityType}.docLabel`),
@@ -254,7 +271,10 @@ export default function ApplyForm({ amend }: { amend?: AmendApplication }) {
       ...keptDocuments.map((d) => d.docType),
       ...documents.map((d) => d.docType),
     ];
-    if (entityType === "individual") {
+    if (entityType === "sports_body" || entityType === "institution") {
+      return null;
+    }
+    if (entityType === "independent") {
       return types.some(
         (t) => t === "identity_document" || t === "authorization_letter",
       )
@@ -277,7 +297,7 @@ export default function ApplyForm({ amend }: { amend?: AmendApplication }) {
       return;
     }
 
-    if (entityType !== "individual" && !registrationNumber.trim()) {
+    if (entityConfig.registrationRequired && !registrationNumber.trim()) {
       setErrorMessage(
         t("registrationRequired", {
           label: entityConfig.registrationLabel ?? "",
@@ -366,7 +386,9 @@ export default function ApplyForm({ amend }: { amend?: AmendApplication }) {
         past_tournament_refs: pastTournamentRefs.trim() || null,
         entity_type: entityType,
         registration_number:
-          entityType === "individual" ? null : registrationNumber.trim(),
+          entityType === "independent"
+            ? null
+            : registrationNumber.trim() || null,
         registered_name: registeredName.trim(),
         // The version this is recorded against is the server's, not ours.
         agreement_accepted: agreementAccepted,
@@ -665,7 +687,9 @@ export default function ApplyForm({ amend }: { amend?: AmendApplication }) {
                 htmlFor="registration_number"
               >
                 {entityConfig.registrationLabel}{" "}
-                <span className="text-error">*</span>
+                {entityConfig.registrationRequired && (
+                  <span className="text-error">*</span>
+                )}
               </label>
               <input
                 id="registration_number"

@@ -1066,6 +1066,15 @@
       "other": "Other"
     },
     "entity": {
+      "sports_body": {
+        "label": "Sports body",
+        "hint": "Registered with the Sports Commissioner's Office.",
+        "registrationLabel": "Sports Commissioner Registration Number",
+        "registeredNameLabel": "Registered Name",
+        "registeredNameHint": "Exactly as on your Sports Commissioner registration. Payouts only go to a bank account in this name.",
+        "registeredNameRequired": "Please enter your registered name.",
+        "docLabel": "Sports Commissioner registration document"
+      },
       "company": {
         "label": "Company (Sdn Bhd / Enterprise)",
         "hint": "Registered with SSM.",
@@ -1084,8 +1093,17 @@
         "registeredNameRequired": "Please enter your registered society name.",
         "docLabel": "ROS registration document"
       },
-      "individual": {
-        "label": "Individual organizer",
+      "institution": {
+        "label": "School, university or other institution",
+        "hint": "A school, university or government body, with or without a registration number.",
+        "registrationLabel": "Registration Number (if any)",
+        "registeredNameLabel": "Institution Name",
+        "registeredNameHint": "Exactly as on your letterhead or official documents. Payouts only go to a bank account in this name.",
+        "registeredNameRequired": "Please enter your institution's name.",
+        "docLabel": "authorization letter on the institution's letterhead"
+      },
+      "independent": {
+        "label": "Independent organizer",
         "hint": "Organising in your own name, with no registered entity.",
         "registrationLabel": "Registration Number",
         "registeredNameLabel": "Full Name",
@@ -1099,6 +1117,7 @@
       "ros": "ROS registration",
       "authorization_letter": "Authorization letter",
       "identity_document": "Identity document",
+      "sports_registration": "Sports Commissioner registration",
       "identity_document_individual": "Identity document (MyKad/passport)",
       "other": "Other supporting document"
     },

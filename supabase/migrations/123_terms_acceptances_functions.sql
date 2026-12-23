@@ -27,10 +27,16 @@ $$;
 
 REVOKE EXECUTE ON FUNCTION check_terms_acceptance_basis() FROM PUBLIC, anon, authenticated;
 
--- Append-only tables: refuses UPDATE and DELETE, for the server too. A change
--- made by a foreign key action (pg_trigger_depth() > 1) is let through, so a
--- parent's delete still cascades and a deleted account's id is still set
--- NULL. Shared by every append-only table.
+-- Append-only tables: refuses UPDATE and DELETE, for the server too. Shared by
+-- every append-only table. Two things pass:
+--   - A change made by a foreign key action (pg_trigger_depth() > 1), so a
+--     parent's delete still cascades and a deleted account's id is still set
+--     NULL.
+--   - A DELETE by a retention purge, which says so for its own transaction:
+--       PERFORM set_config('app.append_only_purge', 'on', true);
+--     The function that purges sets it, and sets it back to '' when it is
+--     done. Only SQL can: a request through the API has no way to.
+--     An UPDATE is refused even then.
 CREATE FUNCTION guard_append_only()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -40,7 +46,10 @@ BEGIN
   IF pg_trigger_depth() > 1 THEN
     RETURN COALESCE(NEW, OLD);
   END IF;
-  RAISE EXCEPTION 'APPEND_ONLY: % rows are never changed or deleted', TG_TABLE_NAME
+  IF TG_OP = 'DELETE' AND current_setting('app.append_only_purge', true) = 'on' THEN
+    RETURN OLD;
+  END IF;
+  RAISE EXCEPTION 'APPEND_ONLY: % rows are never edited, and only a purge deletes them', TG_TABLE_NAME
     USING ERRCODE = '55000';
 END;
 $$;

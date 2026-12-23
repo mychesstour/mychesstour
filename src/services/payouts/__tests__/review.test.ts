@@ -92,9 +92,22 @@ function givenPayout(overrides: Record<string, unknown> = {}) {
         recipient: {
           id: ORG,
           name: "KL Chess",
-          approval_status: "approved",
-          entity_type: "company",
-          registration_number: "202601000001",
+          applications: [
+            {
+              id: 1,
+              status: "rejected",
+              entity_type: "society",
+              registration_number: "PPM-001",
+              registered_name: "Old Name",
+            },
+            {
+              id: 2,
+              status: "approved",
+              entity_type: "company",
+              registration_number: "202601000001",
+              registered_name: null,
+            },
+          ],
           agreements: [
             { version: "2020-01-01", accepted_at: "2020-01-02T00:00:00Z" },
             {
@@ -211,9 +224,22 @@ describe("loadPayoutReview", () => {
         error: null,
       },
     ];
-    tables.organization_registered_names = [
-      { data: { registered_name: "KL Chess Sdn Bhd" }, error: null },
-    ];
+    givenPayout({
+      recipient: {
+        id: ORG,
+        name: "KL Chess",
+        applications: [
+          {
+            id: 3,
+            status: "approved",
+            entity_type: "company",
+            registration_number: "202601000001",
+            registered_name: "KL Chess Sdn Bhd",
+          },
+        ],
+        agreements: [],
+      },
+    });
 
     const { data } = await loadPayoutReview(ID);
 
@@ -270,13 +296,17 @@ describe("loadPayoutReview", () => {
     expect(current?.agreement_version).toBe(ORGANIZER_AGREEMENT_VERSION);
     expect(current?.agreement_accepted_at).toBe("2026-08-03T00:00:00Z");
     expect(current).not.toHaveProperty("agreements");
+    expect(current).not.toHaveProperty("applications");
+    expect(current).toMatchObject({
+      approval_status: "approved",
+      entity_type: "company",
+      registration_number: "202601000001",
+    });
     givenPayout({
       recipient: {
         id: ORG,
         name: "KL Chess",
-        approval_status: "approved",
-        entity_type: "company",
-        registration_number: null,
+        applications: [],
         agreements: [{ version: "2020-01-01", accepted_at: "2020-01-02T00:00:00Z" }],
       },
     });

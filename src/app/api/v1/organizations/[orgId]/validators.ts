@@ -11,16 +11,15 @@ export interface OrgUpdate {
   links?: OrgLink[] | null;
   email?: string;
   phone?: string | null;
-  past_tournament_refs?: string | null;
   avatar_path?: string | null;
 }
 
 /**
  * A partial update of an organization's public profile.
  *
- * Deliberately does NOT accept `entity_type`, `registration_number`,
- * `approved_at`, `slug`, `agreement_*` or anything on organization_bank_accounts.
- * The first two are the business identity a platform admin approved — changing
+ * Deliberately does NOT accept the application's fields (`entity_type`,
+ * `registration_number`, `past_tournament_refs`), `approved_at`, `slug` or bank details.
+ * The application is the business identity a platform admin approved — changing
  * them would invalidate that decision silently — and the rest have their own
  * gated paths (the admin review RPC, the agreement route, the bank-account
  * route). A field absent from this shape cannot be written by this endpoint
@@ -83,13 +82,6 @@ export function validateOrgUpdate(
     } else {
       update.phone = null;
     }
-  }
-
-  if ("past_tournament_refs" in b) {
-    update.past_tournament_refs =
-      typeof b.past_tournament_refs === "string"
-        ? b.past_tournament_refs.trim() || null
-        : null;
   }
 
   if ("avatar_path" in b) {

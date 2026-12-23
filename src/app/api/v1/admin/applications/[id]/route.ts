@@ -7,6 +7,10 @@ import { NextRequest, NextResponse } from "next/server";
 import { internalErrorResponse } from "@/lib/http/internal-error";
 import { afterResponse, inOrderAfterResponse } from "@/lib/http/after-response";
 import { withAuditContext } from "@/services/supabase/audit-context";
+import {
+  APPLICATIONS_EMBED,
+  latestApplication,
+} from "@/services/organizations/application";
 
 // Reviewing emails the applicant, and email templates are read from disk.
 export const runtime = "nodejs";
@@ -77,8 +81,8 @@ export async function GET(
   const { data, error } = await supabaseAdmin
     .from("organizations")
     .select(
-      `id, name, description, links, email, phone, past_tournament_refs,
-       approval_status, rejection_reason, created_at, reviewed_at,
+      `id, name, description, links, email, phone, created_at,
+       ${APPLICATIONS_EMBED},
        applicant:users!created_by(
          id, email, created_at,
          players!user_id(first_name, last_name, fide_id, fide:current_fide_rating(standard, rapid, blitz), fide_player:fide_players!fide_id(name, title))
@@ -101,7 +105,21 @@ export async function GET(
     );
   }
 
-  return NextResponse.json({ data }, { status: 200 });
+  const { applications, ...org } = data;
+  const application = latestApplication(applications);
+  return NextResponse.json(
+    {
+      data: {
+        ...org,
+        past_tournament_refs: application?.past_tournament_refs ?? null,
+        approval_status: application?.status ?? "pending",
+        rejection_reason:
+          application?.status === "rejected" ? application.review_note : null,
+        reviewed_at: application?.reviewed_at ?? null,
+      },
+    },
+    { status: 200 },
+  );
 }
 
 async function handlePatch(

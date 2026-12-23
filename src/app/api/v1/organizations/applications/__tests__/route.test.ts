@@ -184,10 +184,10 @@ describe("GET /api/v1/organizations/applications", () => {
         {
           id: org.id,
           name: org.name,
-          approval_status: org.approval_status,
-          rejection_reason: org.rejection_reason,
           created_at: org.created_at,
-          reviewed_at: org.reviewed_at,
+          applications: [
+            { id: 1, status: "pending", review_note: null, reviewed_at: null },
+          ],
         },
       ]);
 
@@ -213,6 +213,40 @@ describe("GET /api/v1/organizations/applications", () => {
         {
           id: "bbbbbbbb-0000-0000-0000-000000000002",
           name: "Penang Chess Club",
+          created_at: "2026-02-01T00:00:00Z",
+          applications: [
+            {
+              id: 3,
+              status: "rejected",
+              review_note: "Insufficient history",
+              reviewed_at: "2026-02-03T00:00:00Z",
+            },
+          ],
+        },
+        {
+          id: ORG_ID,
+          name: "KL Chess Association",
+          created_at: "2026-01-01T00:00:00Z",
+          applications: [
+            {
+              id: 1,
+              status: "rejected",
+              review_note: "Missing SSM",
+              reviewed_at: "2026-01-02T00:00:00Z",
+            },
+            { id: 2, status: "pending", review_note: null, reviewed_at: null },
+          ],
+        },
+      ];
+      setQueryResult(orgs);
+
+      const res = await GET(makeGetRequest());
+      expect(res.status).toBe(200);
+      const json = await res.json();
+      expect(json.data).toEqual([
+        {
+          id: "bbbbbbbb-0000-0000-0000-000000000002",
+          name: "Penang Chess Club",
           approval_status: "rejected",
           rejection_reason: "Insufficient history",
           created_at: "2026-02-01T00:00:00Z",
@@ -226,13 +260,7 @@ describe("GET /api/v1/organizations/applications", () => {
           created_at: "2026-01-01T00:00:00Z",
           reviewed_at: null,
         },
-      ];
-      setQueryResult(orgs);
-
-      const res = await GET(makeGetRequest());
-      expect(res.status).toBe(200);
-      const json = await res.json();
-      expect(json.data).toHaveLength(2);
+      ]);
     });
 
     it("excludes soft-deleted organizations", async () => {
@@ -506,11 +534,11 @@ describe("POST /api/v1/organizations/applications", () => {
       expect(mockRpc).not.toHaveBeenCalled();
     });
 
-    it("drops a registration number for an individual organizer", async () => {
+    it("drops a registration number for an independent organizer", async () => {
       await POST(
         makePostRequest({
           ...VALID_BODY,
-          entity_type: "individual",
+          entity_type: "independent",
           registration_number: "PPM-999",
           documents: [
             {
@@ -525,6 +553,54 @@ describe("POST /api/v1/organizations/applications", () => {
         "create_organization_application",
         expect.objectContaining({ p_registration_number: null }),
       );
+    });
+
+    it("accepts an institution with no registration number", async () => {
+      const res = await POST(
+        makePostRequest({
+          ...VALID_BODY,
+          entity_type: "institution",
+          registration_number: "",
+          documents: [
+            {
+              doc_type: "authorization_letter",
+              storage_path: DOC_PATH,
+              original_filename: "letter.pdf",
+            },
+          ],
+        }),
+      );
+      expect(res.status).not.toBe(400);
+      expect(mockRpc).toHaveBeenCalledWith(
+        "create_organization_application",
+        expect.objectContaining({
+          p_entity_type: "institution",
+          p_registration_number: null,
+        }),
+      );
+    });
+
+    it("requires a registration number from a sports body", async () => {
+      const res = await POST(
+        makePostRequest({
+          ...VALID_BODY,
+          entity_type: "sports_body",
+          registration_number: "  ",
+        }),
+      );
+      expect(res.status).toBe(400);
+      expect((await res.json()).error.message).toMatch(
+        /Sports Commissioner registration number/,
+      );
+      expect(mockRpc).not.toHaveBeenCalled();
+    });
+
+    it("rejects the retired individual entity type", async () => {
+      const res = await POST(
+        makePostRequest({ ...VALID_BODY, entity_type: "individual" }),
+      );
+      expect(res.status).toBe(400);
+      expect(mockRpc).not.toHaveBeenCalled();
     });
 
     it("sends the registered name, trimmed and with single spaces", async () => {
@@ -543,7 +619,9 @@ describe("POST /api/v1/organizations/applications", () => {
     it.each([
       ["society", undefined, /ROS registration/],
       ["company", "  ", /SSM registration/],
-      ["individual", "", /identity document/],
+      ["independent", "", /identity document/],
+      ["institution", "", /institution's name/],
+      ["sports_body", "", /Sports Commissioner registration/],
     ])(
       "returns 400 when a %s gives no registered name",
       async (entityType, registeredName, message) => {

@@ -65,9 +65,10 @@ export async function loadBankNameReviews(): Promise<{
   const orgIds = [...new Set(orgRows.map((r) => r.organization_id))];
   if (orgIds.length > 0) {
     const { data, error: namesError } = await supabaseAdmin
-      .from("organization_registered_names")
+      .from("organization_applications")
       .select("organization_id, registered_name")
-      .in("organization_id", orgIds);
+      .in("organization_id", orgIds)
+      .order("id", { ascending: true });
     if (namesError) return { data: null, error: namesError.message };
     for (const r of (data ?? []) as {
       organization_id: string;

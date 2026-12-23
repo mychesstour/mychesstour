@@ -7,6 +7,10 @@ import { getAuthClaims } from "@/services/supabase/permission";
 import { supabaseAdmin } from "@/services/supabase/admin";
 import ApplicationsClient from "./_components/ApplicationsClient";
 import type { OrgApplication } from "./types";
+import {
+  APPLICATIONS_EMBED,
+  toApplicationSummary,
+} from "@/services/organizations/application";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("OrgApplications");
@@ -22,14 +26,12 @@ export default async function MyOrganizationsPage() {
 
   const { data } = await supabaseAdmin
     .from("organizations")
-    .select(
-      "id, name, approval_status, rejection_reason, created_at, reviewed_at",
-    )
+    .select(`id, name, created_at, ${APPLICATIONS_EMBED}`)
     .eq("created_by", claims.id)
     .is("deleted_at", null)
     .order("created_at", { ascending: false });
 
-  const applications: OrgApplication[] = data ?? [];
+  const applications: OrgApplication[] = (data ?? []).map(toApplicationSummary);
 
   return (
     <div className="bg-bg-base flex-1">

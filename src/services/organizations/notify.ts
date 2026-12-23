@@ -12,6 +12,7 @@ import {
   sendToAll,
 } from "@/services/email/recipients";
 import { invitationUrl, personName } from "./invitations";
+import { latestApplication } from "./application";
 import { translatorFor } from "@/i18n/translator";
 import type { Locale } from "@/i18n/locales";
 
@@ -20,7 +21,8 @@ export async function notifyApplicationReviewed(orgId: string): Promise<void> {
     const { data, error } = await supabaseAdmin
       .from("organizations")
       .select(
-        `id, name, email, approval_status, rejection_reason,
+        `id, name, email,
+         applications:organization_applications(id, status, review_note),
          applicant:users!created_by(email, locale, ...players!user_id(first_name))`,
       )
       .eq("id", orgId)
@@ -33,14 +35,15 @@ export async function notifyApplicationReviewed(orgId: string): Promise<void> {
       return;
     }
     const org = data;
-    if (org.approval_status === "pending") {
+    const application = latestApplication(org.applications);
+    if (!application || application.status === "pending") {
       console.error(
         `Organization ${orgId}: review email requested for an unreviewed application`,
       );
       return;
     }
 
-    const approved = org.approval_status === "approved";
+    const approved = application.status === "approved";
     const recipients = new Map<string, EmailRecipient>();
     const applicantLocale = org.applicant?.locale;
     addRecipient(
@@ -65,7 +68,7 @@ export async function notifyApplicationReviewed(orgId: string): Promise<void> {
             organizationName: org.name ?? "",
             orgId: org.id,
             approved,
-            rejectionReason: org.rejection_reason ?? undefined,
+            rejectionReason: application.review_note ?? undefined,
           },
           r.locale,
         ),

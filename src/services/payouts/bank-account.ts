@@ -78,9 +78,11 @@ async function expectedHolderName(
   if (org.data) {
     const row = org.data as { account_holder: string; organization_id: string };
     const registered = await supabaseAdmin
-      .from("organization_registered_names")
+      .from("organization_applications")
       .select("registered_name")
       .eq("organization_id", row.organization_id)
+      .order("id", { ascending: false })
+      .limit(1)
       .maybeSingle();
     if (registered.error) return { name: null, error: toDbError(registered.error) };
     const name = (registered.data as { registered_name: string } | null)?.registered_name;

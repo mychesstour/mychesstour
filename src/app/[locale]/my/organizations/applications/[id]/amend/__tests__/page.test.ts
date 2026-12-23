@@ -61,12 +61,27 @@ function rejectedOrg(overrides: Record<string, unknown> = {}) {
     links: null,
     email: "chess@klca.com",
     phone: null,
-    past_tournament_refs: null,
-    entity_type: "company",
-    registration_number: "202001234567",
-    approval_status: "rejected",
-    rejection_reason: "SSM certificate unreadable",
-    ...overrides,
+    applications: [
+      {
+        id: 1,
+        status: "rejected",
+        review_note: "An older rejection",
+        entity_type: "society",
+        registration_number: "PPM-001",
+        registered_name: "Old Name",
+        past_tournament_refs: null,
+      },
+      {
+        id: 2,
+        status: "rejected",
+        review_note: "SSM certificate unreadable",
+        entity_type: "company",
+        registration_number: "202001234567",
+        registered_name: "KL Chess Association Sdn Bhd",
+        past_tournament_refs: null,
+        ...overrides,
+      },
+    ],
   };
 }
 
@@ -106,8 +121,8 @@ describe("AmendApplicationPage", () => {
 
   it.each([
     ["not found (or someone else's)", null],
-    ["pending", rejectedOrg({ approval_status: "pending" })],
-    ["approved", rejectedOrg({ approval_status: "approved" })],
+    ["pending", rejectedOrg({ status: "pending", review_note: null })],
+    ["approved", rejectedOrg({ status: "approved", review_note: null })],
   ])(
     "goes back to the applications list when the application is %s",
     async (_label, org) => {
@@ -129,10 +144,6 @@ describe("AmendApplicationPage", () => {
     tables.organizations = { data: rejectedOrg(), calls: [] };
     tables.organization_documents = {
       data: [{ id: "d1", doc_type: "ssm", original_filename: "ssm.pdf" }],
-      calls: [],
-    };
-    tables.organization_registered_names = {
-      data: { registered_name: "KL Chess Association Sdn Bhd" },
       calls: [],
     };
 

@@ -8,7 +8,7 @@ const { mockFrom, mockRpc, tables, updates, mockRegister, mockSendEmail } =
 
     function makeBuilder(table: string) {
       const b: Record<string, unknown> = {};
-      for (const m of ["select", "eq", "not", "is", "lt", "order", "maybeSingle", "single"]) {
+      for (const m of ["select", "eq", "not", "is", "lt", "order", "limit", "maybeSingle", "single"]) {
         b[m] = vi.fn(() => b);
       }
       b.update = vi.fn((values: unknown) => {
@@ -93,7 +93,7 @@ function queueExpectedName(registeredName: string | null = null) {
     data: { account_holder: "KL Chess Club", organization_id: ORG_ID },
     error: null,
   });
-  queue("organization_registered_names", {
+  queue("organization_applications", {
     data: registeredName ? { registered_name: registeredName } : null,
     error: null,
   });
@@ -594,7 +594,7 @@ describe("settleBankAccountVerification", () => {
       verified: false,
       reason: "Non-Active Status",
     });
-    expect(mockFrom).not.toHaveBeenCalledWith("organization_registered_names");
+    expect(mockFrom).not.toHaveBeenCalledWith("organization_applications");
     expect(mockRpc).toHaveBeenCalledWith(
       "settle_bank_account_verification",
       expect.objectContaining({ p_verified: false, p_name_matched: false }),

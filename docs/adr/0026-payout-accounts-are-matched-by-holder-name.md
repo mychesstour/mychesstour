@@ -3,6 +3,12 @@
 - Status: Accepted
 - Date: 2026-11-22
 - Issue: #374, #551
+- Update (2026-12-22): since #1095 the registered name is `registered_name` on
+  the organization's latest `organization_applications` row, and
+  `organization_registered_names` is gone. Applications are append-only (a
+  resubmission is a new row), so the approved name still can't change. Every
+  organization has one, so the fallback to the submitted account holder only
+  matters for a player.
 
 ## Context
 

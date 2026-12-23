@@ -147,9 +147,14 @@ const ORG_ID_2 = "bbbbbbbb-0000-0000-0000-000000000002";
 const TOUR_ID_1 = "cccccccc-0000-0000-0000-000000000001";
 const TOUR_ID_2 = "cccccccc-0000-0000-0000-000000000002";
 
-const APPROVED_ORG_STATUS = { approval_status: "approved" };
-const PENDING_ORG_STATUS = { approval_status: "pending" };
-const REJECTED_ORG_STATUS = { approval_status: "rejected" };
+const APPROVED_ORG_STATUS = {
+  applications: [
+    { id: 1, status: "rejected" },
+    { id: 2, status: "approved" },
+  ],
+};
+const PENDING_ORG_STATUS = { applications: [{ id: 3, status: "pending" }] };
+const REJECTED_ORG_STATUS = { applications: [{ id: 4, status: "rejected" }] };
 
 const PUBLISHED_TOUR_STATUS = { status: "published" };
 const DRAFT_TOUR_STATUS = { status: "draft" };
@@ -369,6 +374,15 @@ describe("GET /api/v1/admin/dashboard", () => {
       expect(org).toHaveProperty("name");
       expect(org).toHaveProperty("email");
       expect(org).toHaveProperty("created_at");
+      expect(org).not.toHaveProperty("pending");
+    });
+
+    it("lists organizations whose application is pending", async () => {
+      await GET(makeRequest());
+      expect(mockPendingOrgsBuilder.eq).toHaveBeenCalledWith(
+        "pending.status",
+        "pending",
+      );
     });
 
     it("shapes each recent_tournament correctly", async () => {

@@ -397,11 +397,27 @@ describe("ApplyForm", () => {
       expect(mockUpload).not.toHaveBeenCalled();
     });
 
-    it("drops the registration number field for an individual organizer", async () => {
+    it("drops the registration number field for an independent organizer", async () => {
       render(<ApplyForm />);
-      fireEvent.click(screen.getByLabelText(/Individual organizer/));
+      fireEvent.click(screen.getByLabelText(/Independent organizer/));
       expect(screen.queryByLabelText(/Registration Number/)).toBeNull();
       expect(screen.getByLabelText(/Full Name/)).toBeDefined();
+    });
+
+    it("offers every entity type, with an optional registration number for an institution", async () => {
+      render(<ApplyForm />);
+      for (const label of [
+        /Sports body/,
+        /Company \(Sdn Bhd/,
+        /Society \/ Association/,
+        /School, university or other institution/,
+        /Independent organizer/,
+      ]) {
+        expect(screen.getByLabelText(label)).toBeDefined();
+      }
+      fireEvent.click(screen.getByLabelText(/School, university or other institution/));
+      const field = screen.getByLabelText(/Registration Number \(if any\)/);
+      expect(field.closest("div")?.textContent).not.toContain("*");
     });
 
     it("refuses to submit without the registered name", async () => {
