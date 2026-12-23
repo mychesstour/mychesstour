@@ -364,12 +364,8 @@ BEGIN
     'review@chip.com', pwd_hash,
     now(),
     '{"provider":"email","providers":["email"]}',
-    -- terms_version rides in the metadata exactly as the signup route sends it,
-    -- so handle_new_user records the acceptance the same way it does in
-    -- production.
     json_build_object('first_name', 'CHIP', 'last_name', 'Review',
-                      'date_of_birth', '1985-06-01',
-                      'terms_version', c_terms_version),
+                      'date_of_birth', '1985-06-01'),
     now(), now(),
     '', '', '', '', '', '', '', ''
   );
@@ -425,8 +421,7 @@ BEGIN
       now(),
       '{"provider":"email","providers":["email"]}',
       json_build_object('first_name', org_first[i], 'last_name', org_last[i],
-                        'date_of_birth', (date '1975-03-01' + i * 400)::text,
-                        'terms_version', c_terms_version),
+                        'date_of_birth', (date '1975-03-01' + i * 400)::text),
       now(), now(),
       '', '', '', '', '', '', '', ''
     );
@@ -587,7 +582,6 @@ BEGIN
       '{"provider":"email","providers":["email"]}',
       -- date_of_birth rides in the metadata as signup sends it (#710).
       json_build_object('first_name', p_first, 'last_name', p_last,
-                        'terms_version', c_terms_version,
                         'date_of_birth', p_dob),
       now() - (i || ' days')::interval,
       now() - (i || ' days')::interval,
@@ -657,6 +651,14 @@ BEGIN
   );
 
   RAISE NOTICE '  > 50 players created: 40 accounts, 10 junior dependents, 1 helper';
+
+  -- Every account accepts the current Terms for its own player, as the signup
+  -- route records it (terms_acceptances, #1084). Dependents' rows come from
+  -- create_dependent.
+  INSERT INTO terms_acceptances (version, accepted_by, on_behalf)
+  SELECT c_terms_version, p.user_id, p.id
+  FROM players p
+  WHERE p.user_id IS NOT NULL;
 
   -- ===========================================================================
   -- 3. TOURNAMENTS
