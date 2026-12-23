@@ -1417,6 +1417,9 @@ isOneToOne: false
             "accept_helper_invitation":
 { Args: { "p_helper_user_id": string,"p_terms_version": string,"p_token_hash": string }; Returns: Json
                            },
+"accept_account_handover":
+{ Args: { "p_auth_user_id": string,"p_terms_version": string,"p_token_hash": string }; Returns: string
+                           },
 "accept_organization_invitation":
 { Args: { "p_token_hash": string,"p_user_id": string }; Returns: Json
                            },

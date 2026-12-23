@@ -10,7 +10,7 @@ import { pageUrl } from "@/i18n/urls";
 import { errorText } from "@/i18n/api-locale";
 import type { Locale } from "@/i18n/locales";
 import { isUnderAdultAge } from "@/lib/auth/adult-age";
-import { recordOwnTermsAcceptance } from "@/services/legal/terms-acceptance";
+import { TERMS_VERSION } from "@/lib/reference/legal";
 import type { DependentView } from "@/services/guardianship/dependents";
 
 export function accountClaimUrl(token: string, locale: Locale): string {
@@ -224,15 +224,13 @@ export async function cancelAccountHandover(
   return { data: (data ?? []).length > 0, error: null };
 }
 
-type Undo = () => PromiseLike<unknown>;
-
-async function undoAll(undos: Undo[]): Promise<void> {
-  for (const undo of [...undos].reverse()) {
-    try {
-      await undo();
-    } catch (err) {
-      console.error("Account handover: undo step failed", err);
-    }
+async function deleteLogin(userId: string): Promise<void> {
+  const { error } = await supabaseAdmin.auth.admin.deleteUser(userId);
+  if (error) {
+    console.error(
+      `Account handover: could not delete login ${userId} after a refusal`,
+      error,
+    );
   }
 }
 
@@ -240,14 +238,12 @@ export async function completeAccountHandover(input: {
   claim: AccountClaimView;
   password: string;
   locale: Locale;
-  now?: Date;
 }): Promise<HandoverResult<{ userId: string }>> {
   const { claim, password, locale } = input;
-  const now = (input.now ?? new Date()).toISOString();
 
   const { data: details, error: detailsError } = await supabaseAdmin
     .from("player_details")
-    .select("date_of_birth, contact_email")
+    .select("date_of_birth")
     .eq("player_id", claim.dependentPlayerId)
     .single();
   if (detailsError) return { data: null, error: detailsError };
@@ -274,102 +270,27 @@ export async function completeAccountHandover(input: {
     };
   }
   const userId = created.user.id;
-  const undos: Undo[] = [() => supabaseAdmin.auth.admin.deleteUser(userId)];
+  const accept = async () =>
+    (
+      await supabaseAdmin.rpc("accept_account_handover", {
+        p_token_hash: claim.tokenHash,
+        p_auth_user_id: userId,
+        p_terms_version: TERMS_VERSION,
+      })
+    ).error;
 
-  const steps: Array<() => Promise<HandoverError | null>> = [
-    async () => {
-      const { error } = await supabaseAdmin
-        .from("users")
-        .update({ verified_at: now })
-        .eq("id", userId);
-      return error;
-    },
-    async () => {
-      const { error } = await supabaseAdmin
-        .from("players")
-        .delete()
-        .eq("user_id", userId);
-      return error;
-    },
-    async () => {
-      const { data, error } = await supabaseAdmin
-        .from("players")
-        .update({ user_id: userId })
-        .eq("id", claim.dependentPlayerId)
-        .is("user_id", null)
-        .select("id");
-      if (error) return error;
-      if (!data?.length)
-        return { message: "CLAIM_INVALID: the record already has an account" };
-      undos.push(() =>
-        supabaseAdmin
-          .from("players")
-          .update({ user_id: null })
-          .eq("id", claim.dependentPlayerId),
-      );
-      return null;
-    },
-    async () => {
-      if (details.contact_email === null) return null;
-      const { error } = await supabaseAdmin
-        .from("player_details")
-        .update({ contact_email: null })
-        .eq("player_id", claim.dependentPlayerId);
-      if (error) return error;
-      undos.push(() =>
-        supabaseAdmin
-          .from("player_details")
-          .update({ contact_email: details.contact_email })
-          .eq("player_id", claim.dependentPlayerId),
-      );
-      return null;
-    },
-    async () => {
-      const { data, error } = await supabaseAdmin
-        .from("guardianships")
-        .update({ status: "claimed" })
-        .eq("dependent_player_id", claim.dependentPlayerId)
-        .eq("status", "active")
-        .select("id");
-      if (error) return error;
-      const ids = (data ?? []).map((row) => row.id);
-      if (ids.length > 0) {
-        undos.push(() =>
-          supabaseAdmin
-            .from("guardianships")
-            .update({ status: "active" })
-            .in("id", ids),
-        );
-      }
-      return null;
-    },
-    async () => {
-      const { data, error } = await supabaseAdmin
-        .from("account_handover")
-        .update({ status: "accepted", responded_at: now, auth_user_id: userId })
-        .eq("id", claim.id)
-        .eq("status", "pending")
-        .select("id");
-      if (error) return error;
-      if (!data?.length)
-        return { message: "CLAIM_INVALID: this handover is no longer pending" };
-      undos.push(() =>
-        supabaseAdmin
-          .from("account_handover")
-          .update({ status: "pending", responded_at: null, auth_user_id: null })
-          .eq("id", claim.id),
-      );
-      return null;
-    },
-    () => recordOwnTermsAcceptance(userId),
-  ];
-
-  for (const step of steps) {
-    const error = await step();
-    if (error) {
-      await undoAll(undos);
-      return { data: null, error };
-    }
+  const refusal = await accept();
+  if (!refusal) return { data: { userId }, error: null };
+  if (refusal.code) {
+    await deleteLogin(userId);
+    return { data: null, error: refusal };
   }
-  return { data: { userId }, error: null };
+
+  const retryRefusal = await accept();
+  if (!retryRefusal) return { data: { userId }, error: null };
+  console.error(
+    `Account handover ${claim.id}: no clear answer from the database, login ${userId} left in place`,
+    retryRefusal,
+  );
+  return { data: null, error: retryRefusal };
 }

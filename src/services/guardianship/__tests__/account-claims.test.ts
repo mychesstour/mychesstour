@@ -1,53 +1,45 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const {
-  mockFrom,
-  mockRpc,
-  mockCreateUser,
-  mockDeleteUser,
-  mockTerms,
-  tables,
-  calls,
-} = vi.hoisted(() => {
-  const tables: Record<string, Array<{ data: unknown; error: unknown }>> = {};
-  const calls: Array<{ table: string; method: string; args: unknown[] }> = [];
-  function makeBuilder(table: string) {
-    const b: Record<string, unknown> = {};
-    for (const m of [
-      "select",
-      "eq",
-      "is",
-      "in",
-      "maybeSingle",
-      "single",
-      "insert",
-      "update",
-      "delete",
-    ]) {
-      b[m] = vi.fn((...args: unknown[]) => {
-        calls.push({ table, method: m, args });
-        return b;
-      });
+const { mockFrom, mockRpc, mockCreateUser, mockDeleteUser, tables, calls } =
+  vi.hoisted(() => {
+    const tables: Record<string, Array<{ data: unknown; error: unknown }>> = {};
+    const calls: Array<{ table: string; method: string; args: unknown[] }> = [];
+    function makeBuilder(table: string) {
+      const b: Record<string, unknown> = {};
+      for (const m of [
+        "select",
+        "eq",
+        "is",
+        "in",
+        "maybeSingle",
+        "single",
+        "insert",
+        "update",
+        "delete",
+      ]) {
+        b[m] = vi.fn((...args: unknown[]) => {
+          calls.push({ table, method: m, args });
+          return b;
+        });
+      }
+      b.then = (
+        onfulfilled: (v: unknown) => unknown,
+        onrejected?: (r: unknown) => unknown,
+      ) =>
+        Promise.resolve(
+          tables[table]?.shift() ?? { data: null, error: null },
+        ).then(onfulfilled, onrejected);
+      return b;
     }
-    b.then = (
-      onfulfilled: (v: unknown) => unknown,
-      onrejected?: (r: unknown) => unknown,
-    ) =>
-      Promise.resolve(
-        tables[table]?.shift() ?? { data: null, error: null },
-      ).then(onfulfilled, onrejected);
-    return b;
-  }
-  return {
-    tables,
-    calls,
-    mockFrom: vi.fn((table: string) => makeBuilder(table)),
-    mockRpc: vi.fn(),
-    mockCreateUser: vi.fn(),
-    mockDeleteUser: vi.fn(),
-    mockTerms: vi.fn(),
-  };
-});
+    return {
+      tables,
+      calls,
+      mockFrom: vi.fn((table: string) => makeBuilder(table)),
+      mockRpc: vi.fn(),
+      mockCreateUser: vi.fn(),
+      mockDeleteUser: vi.fn(),
+    };
+  });
 
 vi.mock("@/services/supabase/admin", () => ({
   supabaseAdmin: {
@@ -55,9 +47,6 @@ vi.mock("@/services/supabase/admin", () => ({
     rpc: mockRpc,
     auth: { admin: { createUser: mockCreateUser, deleteUser: mockDeleteUser } },
   },
-}));
-vi.mock("@/services/legal/terms-acceptance", () => ({
-  recordOwnTermsAcceptance: mockTerms,
 }));
 
 import {
@@ -70,6 +59,7 @@ import {
   type AccountClaimView,
 } from "../account-claims";
 import type { DependentView } from "../dependents";
+import { TERMS_VERSION } from "@/lib/reference/legal";
 import { hashInvitationToken } from "@/services/organizations/invitations";
 
 const TOKEN = "a".repeat(43);
@@ -369,7 +359,7 @@ function view(overrides: Partial<AccountClaimView> = {}): AccountClaimView {
   };
 }
 
-const COMPLETE = { password: "Password1!", locale: "en" as const, now: NOW };
+const COMPLETE = { password: "Password1!", locale: "en" as const };
 
 describe("completeAccountHandover", () => {
   beforeEach(() => {
@@ -378,20 +368,10 @@ describe("completeAccountHandover", () => {
       error: null,
     });
     mockDeleteUser.mockResolvedValue({ data: null, error: null });
-    mockTerms.mockResolvedValue(null);
+    mockRpc.mockResolvedValue({ data: "d-1", error: null });
     tables.player_details = [
-      {
-        data: { date_of_birth: "1990-01-01", contact_email: "ada@example.com" },
-        error: null,
-      },
-      { data: null, error: null },
+      { data: { date_of_birth: "1990-01-01" }, error: null },
     ];
-    tables.players = [
-      { data: null, error: null },
-      { data: [{ id: "d-1" }], error: null },
-    ];
-    tables.guardianships = [{ data: [{ id: "gs-1" }], error: null }];
-    tables.account_handover = [{ data: [{ id: 7 }], error: null }];
   });
 
   it("creates a verified login and moves the dependent's record onto it", async () => {
@@ -412,24 +392,17 @@ describe("completeAccountHandover", () => {
         locale: "en",
       },
     });
-    const updates = calls
-      .filter((c) => c.method === "update")
-      .map((c) => [c.table, c.args[0]]);
-    expect(updates).toEqual([
-      ["users", { verified_at: NOW.toISOString() }],
-      ["players", { user_id: "auth-1" }],
-      ["player_details", { contact_email: null }],
-      ["guardianships", { status: "claimed" }],
+    expect(mockRpc.mock.calls).toEqual([
       [
-        "account_handover",
+        "accept_account_handover",
         {
-          status: "accepted",
-          responded_at: NOW.toISOString(),
-          auth_user_id: "auth-1",
+          p_token_hash: "h".repeat(64),
+          p_auth_user_id: "auth-1",
+          p_terms_version: TERMS_VERSION,
         },
       ],
     ]);
-    expect(mockTerms).toHaveBeenCalledWith("auth-1");
+    expect(calls.map((c) => c.table)).not.toContain("players");
     expect(mockDeleteUser).not.toHaveBeenCalled();
   });
 
@@ -461,41 +434,54 @@ describe("completeAccountHandover", () => {
     expect(mockDeleteUser).not.toHaveBeenCalled();
   });
 
-  it("undoes every step, newest first, when the Terms can't be recorded", async () => {
-    mockTerms.mockResolvedValue({ message: "insert failed" });
+  it("deletes the new login when the database refuses the handover", async () => {
+    const refusal = { code: "P0001", message: "CLAIM_INVALID: expired" };
+    mockRpc.mockResolvedValue({ data: null, error: refusal });
     const result = await completeAccountHandover({
       ...COMPLETE,
       claim: view(),
     });
-
-    expect(result.error?.message).toBe("insert failed");
-    const undoUpdates = calls
-      .filter((c) => c.method === "update")
-      .slice(5)
-      .map((c) => [c.table, c.args[0]]);
-    expect(undoUpdates).toEqual([
-      [
-        "account_handover",
-        { status: "pending", responded_at: null, auth_user_id: null },
-      ],
-      ["guardianships", { status: "active" }],
-      ["player_details", { contact_email: "ada@example.com" }],
-      ["players", { user_id: null }],
-    ]);
+    expect(result).toEqual({ data: null, error: refusal });
+    expect(mockRpc).toHaveBeenCalledTimes(1);
     expect(mockDeleteUser).toHaveBeenCalledWith("auth-1");
   });
 
-  it("deletes the new login when the record already has one", async () => {
-    tables.players = [
-      { data: null, error: null },
-      { data: [], error: null },
-    ];
+  it("asks again when the reply is lost, and keeps the login the handover went to", async () => {
+    mockRpc
+      .mockResolvedValueOnce({
+        data: null,
+        error: { code: "", message: "TypeError: fetch failed" },
+      })
+      .mockResolvedValueOnce({ data: "d-1", error: null });
     const result = await completeAccountHandover({
       ...COMPLETE,
       claim: view(),
     });
-    expect(result.error?.message).toMatch(/^CLAIM_INVALID:/);
-    expect(calls.filter((c) => c.method === "update")).toHaveLength(2);
-    expect(mockDeleteUser).toHaveBeenCalledWith("auth-1");
+    expect(result).toEqual({ data: { userId: "auth-1" }, error: null });
+    expect(mockDeleteUser).not.toHaveBeenCalled();
+  });
+
+  it("never deletes the login after a lost reply, whatever the second answer", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    mockRpc
+      .mockResolvedValueOnce({
+        data: null,
+        error: { code: "", message: "TypeError: fetch failed" },
+      })
+      .mockResolvedValueOnce({
+        data: null,
+        error: { code: "57014", message: "statement timeout" },
+      });
+    const result = await completeAccountHandover({
+      ...COMPLETE,
+      claim: view(),
+    });
+    expect(result.error?.code).toBe("57014");
+    expect(mockDeleteUser).not.toHaveBeenCalled();
+    expect(log).toHaveBeenCalledWith(
+      expect.stringContaining("login auth-1 left in place"),
+      expect.anything(),
+    );
+    log.mockRestore();
   });
 });
