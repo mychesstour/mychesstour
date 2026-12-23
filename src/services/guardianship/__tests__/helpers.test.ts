@@ -92,7 +92,6 @@ describe("loadHelpersOverview", () => {
             relationship: "carer",
             authorisation_method: "player_invite",
             created_at: "2026-11-01T00:00:00Z",
-            terms_accepted_at: "2026-11-02T00:00:00Z",
             person: { first_name: "Hal", last_name: "Helper" },
           },
         ],
@@ -105,7 +104,6 @@ describe("loadHelpersOverview", () => {
             relationship: "coach",
             authorisation_method: "player_invite",
             created_at: "2026-11-03T00:00:00Z",
-            terms_accepted_at: "2026-11-03T00:00:00Z",
             person: {
               first_name: "Ada",
               last_name: "Adult",
@@ -117,7 +115,6 @@ describe("loadHelpersOverview", () => {
             relationship: "parent",
             authorisation_method: null,
             created_at: "2026-11-03T00:00:00Z",
-            terms_accepted_at: "2026-11-03T00:00:00Z",
             person: {
               first_name: "Kai",
               last_name: "Child",
@@ -162,7 +159,7 @@ describe("loadHelpersOverview", () => {
         name: "Hal Helper",
         relationship: "carer",
         authorisation_method: "player_invite",
-        since: "2026-11-02T00:00:00Z",
+        since: "2026-11-01T00:00:00Z",
       },
     ]);
     expect(result.data.invitations.map((i) => [i.id, i.state])).toEqual([
@@ -195,7 +192,6 @@ describe("loadHelpersOverview", () => {
             relationship: "coach",
             authorisation_method: "guardian_attestation",
             created_at: "2026-11-04T00:00:00Z",
-            terms_accepted_at: "2026-11-04T00:00:00Z",
             person: { first_name: "Gus", last_name: "Guardian" },
           },
         ],
@@ -222,7 +218,6 @@ describe("loadHelpersOverview", () => {
             relationship: "parent",
             authorisation_method: null,
             created_at: "2026-11-03T00:00:00Z",
-            terms_accepted_at: "2026-11-03T00:00:00Z",
             person: {
               first_name: "Kai",
               last_name: "Child",

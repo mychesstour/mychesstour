@@ -57,8 +57,8 @@ BEGIN
   v_player := test.account('gd-player@test.local', 'Pia', 'Player', gen_random_uuid());
 
   INSERT INTO guardianships (guardian_user_id, dependent_player_id, relationship,
-                             basis, authorisation_method, terms_version, terms_accepted_at)
-    VALUES (v_guardian, test.pid(v_dependent), 'carer', 'authorised', 'guardian_attestation', '2026-11-24', now())
+                             basis, authorisation_method)
+    VALUES (v_guardian, test.pid(v_dependent), 'carer', 'authorised', 'guardian_attestation')
     RETURNING id INTO v_g;
   INSERT INTO account_claims (dependent_player_id, guardian_user_id, email, token_hash, expires_at)
     VALUES (test.pid(v_dependent), v_guardian, 'dina.dependent@test.local', md5('d1') || md5('d2'), now() + interval '2 days')

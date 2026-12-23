@@ -62,10 +62,10 @@ BEGIN
     WHERE d.player_id = test.pid(v.user_id) AND v.date_of_birth IS NOT NULL;
 
   INSERT INTO guardianships (guardian_user_id, dependent_player_id, relationship,
-                             basis, authorisation_method, terms_version, terms_accepted_at)
-  VALUES (v_guardian, test.pid(v_child), 'parent', 'minor', NULL, '2026-11-24', now()),
-    (v_guardian, test.pid(v_former), 'parent', 'minor', NULL, '2026-11-24', now()),
-    (v_helper, test.pid(v_adult), 'carer', 'authorised', 'player_invite', '2026-11-24', now());
+                             basis, authorisation_method)
+  VALUES (v_guardian, test.pid(v_child), 'parent', 'minor', NULL),
+    (v_guardian, test.pid(v_former), 'parent', 'minor', NULL),
+    (v_helper, test.pid(v_adult), 'carer', 'authorised', 'player_invite');
   UPDATE guardianships SET status = 'revoked', revoked_at = now()
     WHERE dependent_player_id = test.pid(v_former);
 

@@ -62,8 +62,8 @@ DECLARE
   v_id uuid;
 BEGIN
   INSERT INTO guardianships (guardian_user_id, dependent_player_id, relationship,
-                             basis, authorisation_method, terms_version, terms_accepted_at)
-    VALUES (p_guardian, test.pid(p_dependent), CASE WHEN p_basis = 'minor' THEN 'parent' ELSE 'carer' END::guardianship_relationship, p_basis, CASE WHEN p_basis = 'minor' THEN NULL ELSE 'guardian_attestation' END::guardianship_authorisation_method, '2026-11-24', now())
+                             basis, authorisation_method)
+    VALUES (p_guardian, test.pid(p_dependent), CASE WHEN p_basis = 'minor' THEN 'parent' ELSE 'carer' END::guardianship_relationship, p_basis, CASE WHEN p_basis = 'minor' THEN NULL ELSE 'guardian_attestation' END::guardianship_authorisation_method)
     RETURNING id INTO v_id;
   RETURN v_id;
 END $$;

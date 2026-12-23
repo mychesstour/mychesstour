@@ -24,8 +24,6 @@ const ROW = {
   relationship: "carer",
   basis: "authorised",
   authorisation_method: "guardian_attestation",
-  terms_version: "2026-11-24",
-  terms_accepted_at: "2026-11-24T01:00:00Z",
   created_at: "2026-11-24T01:00:00Z",
   dependent: {
     id: "u1",
@@ -69,8 +67,6 @@ describe("listDependents", () => {
           relationship: "carer",
           basis: "authorised",
           authorisation_method: "guardian_attestation",
-          terms_version: "2026-11-24",
-          terms_accepted_at: "2026-11-24T01:00:00Z",
           added_at: "2026-11-24T01:00:00Z",
           date_of_birth: "1980-01-01",
           gender: "female",

@@ -106,8 +106,6 @@ function view(overrides: Partial<DependentView> = {}): DependentView {
     relationship: "parent",
     basis: "minor",
     authorisation_method: null,
-    terms_version: TERMS_VERSION,
-    terms_accepted_at: "2026-11-24T00:00:00Z",
     added_at: "2026-11-24T00:00:00Z",
     date_of_birth: "2016-05-01",
     gender: null,

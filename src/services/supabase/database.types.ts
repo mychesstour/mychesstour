@@ -223,14 +223,14 @@ isOneToOne: false
                   ]
                 },"guardianships": {
                   Row: {
-                    "authorisation_method": Database["public"]['Enums']["guardianship_authorisation_method"] | null,"basis": Database["public"]['Enums']["guardianship_basis"],"created_at": string,"dependent_player_id": string,"guardian_user_id": string,"id": string,"relationship": Database["public"]['Enums']["guardianship_relationship"],"revoked_at": string | null,"status": Database["public"]['Enums']["guardianship_status"],"terms_accepted_at": string,"terms_version": string
+                    "authorisation_method": Database["public"]['Enums']["guardianship_authorisation_method"] | null,"basis": Database["public"]['Enums']["guardianship_basis"],"created_at": string,"dependent_player_id": string,"guardian_user_id": string,"id": string,"relationship": Database["public"]['Enums']["guardianship_relationship"],"revoked_at": string | null,"status": Database["public"]['Enums']["guardianship_status"]
                   }
                   ComputedFields: never
                   Insert: {
-                    "authorisation_method"?: Database["public"]['Enums']["guardianship_authorisation_method"] | null,"basis": Database["public"]['Enums']["guardianship_basis"],"created_at"?: string,"dependent_player_id": string,"guardian_user_id": string,"id"?: string,"relationship": Database["public"]['Enums']["guardianship_relationship"],"revoked_at"?: string | null,"status"?: Database["public"]['Enums']["guardianship_status"],"terms_accepted_at": string,"terms_version": string
+                    "authorisation_method"?: Database["public"]['Enums']["guardianship_authorisation_method"] | null,"basis": Database["public"]['Enums']["guardianship_basis"],"created_at"?: string,"dependent_player_id": string,"guardian_user_id": string,"id"?: string,"relationship": Database["public"]['Enums']["guardianship_relationship"],"revoked_at"?: string | null,"status"?: Database["public"]['Enums']["guardianship_status"]
                   }
                   Update: {
-                    "authorisation_method"?: Database["public"]['Enums']["guardianship_authorisation_method"] | null,"basis"?: Database["public"]['Enums']["guardianship_basis"],"created_at"?: string,"dependent_player_id"?: string,"guardian_user_id"?: string,"id"?: string,"relationship"?: Database["public"]['Enums']["guardianship_relationship"],"revoked_at"?: string | null,"status"?: Database["public"]['Enums']["guardianship_status"],"terms_accepted_at"?: string,"terms_version"?: string
+                    "authorisation_method"?: Database["public"]['Enums']["guardianship_authorisation_method"] | null,"basis"?: Database["public"]['Enums']["guardianship_basis"],"created_at"?: string,"dependent_player_id"?: string,"guardian_user_id"?: string,"id"?: string,"relationship"?: Database["public"]['Enums']["guardianship_relationship"],"revoked_at"?: string | null,"status"?: Database["public"]['Enums']["guardianship_status"]
                   }
                   Relationships: [
                     {
