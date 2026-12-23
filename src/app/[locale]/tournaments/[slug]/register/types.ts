@@ -33,7 +33,7 @@ export interface RegistrationRow {
   id: string;
   player_id: string | null;
   tournament_id: string;
-  fee_tier: string;
+  tier: string;
   status: RegistrationStatus;
   created_at: string;
   confirmed_at: string | null;

@@ -48,7 +48,7 @@ export interface MaskedBankAccount {
   status: "pending" | "verified" | "rejected" | "name_mismatch";
   rejection_reason: string | null;
   verified_at: string | null;
-  bank_holder_name: string | null;
+  chip_bank_holder_name: string | null;
 }
 
 export interface OrgDocumentSummary {
@@ -114,7 +114,7 @@ export default async function OrganizationSettingsPage({
       ? supabase
           .from("organization_bank_accounts")
           .select(
-            "bank_name, bank_code, account_holder, account_number, status, rejection_reason, checked_at, bank_holder_name:chip_bank_holder_name",
+            "bank_name, bank_code, account_holder, account_number, status, rejection_reason, checked_at, chip_bank_holder_name",
           )
           .eq("organization_id", orgId)
           .eq("is_active", true)
@@ -138,7 +138,7 @@ export default async function OrganizationSettingsPage({
         status: bankRow.status,
         rejection_reason: bankRow.rejection_reason,
         verified_at: bankRow.status === "verified" ? bankRow.checked_at : null,
-        bank_holder_name: bankRow.bank_holder_name,
+        chip_bank_holder_name: bankRow.chip_bank_holder_name,
       }
     : null;
 

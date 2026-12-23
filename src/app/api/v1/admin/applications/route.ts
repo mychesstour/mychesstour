@@ -16,8 +16,8 @@ type ApplicationRow = {
   description: string | null;
   email: string | null;
   phone: string | null;
-  approval_status: ApprovalStatus;
-  rejection_reason: string | null;
+  status: ApprovalStatus;
+  review_note: string | null;
   created_at: string;
   reviewed_at: string | null;
 };
@@ -73,9 +73,9 @@ export async function GET(_request: NextRequest): Promise<NextResponse> {
   }));
 
   const counts = {
-    pending: applications.filter((a) => a.approval_status === "pending").length,
-    approved: applications.filter((a) => a.approval_status === "approved").length,
-    rejected: applications.filter((a) => a.approval_status === "rejected").length,
+    pending: applications.filter((a) => a.status === "pending").length,
+    approved: applications.filter((a) => a.status === "approved").length,
+    rejected: applications.filter((a) => a.status === "rejected").length,
     total: applications.length,
   };
 

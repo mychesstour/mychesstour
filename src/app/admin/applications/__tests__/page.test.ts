@@ -226,13 +226,13 @@ describe("AdminApplicationsPage", () => {
     };
     expect(data.counts).toEqual({ pending: 1, approved: 1, rejected: 1, total: 3 });
     expect(data.applications[1]).toMatchObject({
-      approval_status: "approved",
-      rejection_reason: null,
+      status: "approved",
+      review_note: null,
       reviewed_at: "2026-02-21T10:00:00Z",
     });
     expect(data.applications[2]).toMatchObject({
-      approval_status: "rejected",
-      rejection_reason: "Incomplete info",
+      status: "rejected",
+      review_note: "Incomplete info",
     });
   });
 

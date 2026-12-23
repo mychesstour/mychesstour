@@ -53,8 +53,8 @@ describe("toApplicationSummary", () => {
     ).toEqual({
       id: "org-1",
       name: "KL Chess",
-      approval_status: "approved",
-      rejection_reason: null,
+      status: "approved",
+      review_note: null,
       created_at: "2025-12-31T00:00:00Z",
       reviewed_at: "2026-01-05T00:00:00Z",
     });
@@ -85,9 +85,9 @@ describe("applicationHistory", () => {
           submitter: lee,
           reviewer: admin,
         },
-      ]).map(({ event, reason, created_at, actor }) => [
+      ]).map(({ event, review_note, created_at, actor }) => [
         event,
-        reason,
+        review_note,
         created_at,
         actor,
       ]),

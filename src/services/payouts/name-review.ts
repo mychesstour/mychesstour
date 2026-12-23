@@ -9,14 +9,14 @@ export interface BankNameReview {
   expected_name: string;
   expected_is_registered_name: boolean;
   account_holder: string;
-  bank_holder_name: string | null;
+  chip_bank_holder_name: string | null;
   bank_name: string;
   account_number_last4: string;
   status: BankAccountStatus;
   is_active: boolean;
   created_at: string;
-  name_reviewed_at: string | null;
-  name_review_note: string | null;
+  reviewed_at: string | null;
+  review_note: string | null;
 }
 
 export interface BankNameReviews {
@@ -28,8 +28,8 @@ const LIMIT = 100;
 const DECIDED_SHOWN = 20;
 
 const COMMON = `id, bank_name, account_holder, account_number,
-  bank_holder_name:chip_bank_holder_name, status, is_active, created_at,
-  name_reviewed_at:reviewed_at, name_review_note:review_note`;
+  chip_bank_holder_name, status, is_active, created_at,
+  reviewed_at, review_note`;
 
 const ACTIVE_IN_REVIEW_OR_DECIDED =
   "and(status.eq.name_mismatch,is_active.is.true),reviewed_at.not.is.null";
@@ -99,8 +99,8 @@ export async function loadBankNameReviews(): Promise<{
         .filter((r) => r.status === "name_mismatch" && r.is_active)
         .sort((a, b) => a.created_at.localeCompare(b.created_at)),
       decided: reviews
-        .filter((r) => r.name_reviewed_at !== null)
-        .sort((a, b) => b.name_reviewed_at!.localeCompare(a.name_reviewed_at!))
+        .filter((r) => r.reviewed_at !== null)
+        .sort((a, b) => b.reviewed_at!.localeCompare(a.reviewed_at!))
         .slice(0, DECIDED_SHOWN),
     },
     error: null,

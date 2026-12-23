@@ -72,7 +72,7 @@ async function handlePost(request: NextRequest): Promise<NextResponse> {
   const limited = await enforceRateLimit("helperInvite", request, claims.id);
   if (limited) return limited;
 
-  let body: { email?: unknown; relationship?: unknown };
+  let body: { target_email?: unknown; relationship?: unknown };
   try {
     body = await request.json();
   } catch {
@@ -83,10 +83,12 @@ async function handlePost(request: NextRequest): Promise<NextResponse> {
   }
 
   const email =
-    typeof body?.email === "string" ? body.email.trim().toLowerCase() : "";
+    typeof body?.target_email === "string"
+      ? body.target_email.trim().toLowerCase()
+      : "";
   const errors: string[] = [];
   if (!EMAIL_RE.test(email) || email.length > 255) {
-    errors.push("email must be a valid email address");
+    errors.push("target_email must be a valid email address");
   }
   if (!isHelperRelationship(body?.relationship)) {
     errors.push(
@@ -149,7 +151,7 @@ async function handlePost(request: NextRequest): Promise<NextResponse> {
     {
       data: {
         id: invitation.invitation_id,
-        email: invitation.email,
+        target_email: invitation.email,
         relationship,
         expires_at: invitation.expires_at,
         email_sent: emailSent,

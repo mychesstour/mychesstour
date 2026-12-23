@@ -69,7 +69,7 @@ function claimRow(overrides: Record<string, unknown> = {}) {
   return {
     id: 7,
     status: "pending",
-    email: "ada@example.com",
+    target_email: "ada@example.com",
     expires_at: "2026-11-27T12:00:00Z",
     guardian_user_id: "g-1",
     dependent_player_id: "d-1",
@@ -99,7 +99,7 @@ describe("getAccountClaimByToken", () => {
       dependentPlayerId: "d-1",
       tokenHash: hashInvitationToken(TOKEN),
       state: "pending",
-      email: "ada@example.com",
+      targetEmail: "ada@example.com",
       expiresAt: "2026-11-27T12:00:00Z",
       playerFirstName: "Ada",
       playerLastName: "Adult",
@@ -221,7 +221,7 @@ function dependent(overrides: Partial<DependentView> = {}): DependentView {
     relationship: "carer",
     basis: "authorised",
     authorisation_method: "guardian_attestation",
-    added_at: "2026-11-24T00:00:00Z",
+    created_at: "2026-11-24T00:00:00Z",
     date_of_birth: "1990-01-01",
     gender: null,
     nationality: null,
@@ -230,7 +230,7 @@ function dependent(overrides: Partial<DependentView> = {}): DependentView {
     title: null,
     national_rating: null,
     oku_status: "none",
-    oku_rejection_reason: null,
+    oku_review_note: null,
     ...overrides,
   };
 }
@@ -238,7 +238,7 @@ function dependent(overrides: Partial<DependentView> = {}): DependentView {
 const START = {
   guardianId: "g-1",
   dependentId: "d-1",
-  email: "ada@example.com",
+  targetEmail: "ada@example.com",
   tokenHash: "h".repeat(64),
 };
 
@@ -255,7 +255,11 @@ describe("startAccountHandover", () => {
     const result = await startAccountHandover(START);
 
     expect(result).toEqual({
-      data: { email: "ada@example.com", expires_at: "2026-11-27T12:00:00Z" },
+      data: {
+        id: 7,
+        target_email: "ada@example.com",
+        expires_at: "2026-11-27T12:00:00Z",
+      },
       error: null,
     });
     expect(mockRpc.mock.calls).toEqual([
@@ -309,7 +313,7 @@ function view(overrides: Partial<AccountClaimView> = {}): AccountClaimView {
     dependentPlayerId: "d-1",
     tokenHash: "h".repeat(64),
     state: "pending",
-    email: "ada@example.com",
+    targetEmail: "ada@example.com",
     expiresAt: "2026-11-27T12:00:00Z",
     playerFirstName: "Ada",
     playerLastName: "Adult",

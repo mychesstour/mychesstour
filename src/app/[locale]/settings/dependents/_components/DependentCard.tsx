@@ -463,16 +463,16 @@ export default function DependentCard({
 
       {mode === "view" && (
         <OkuVerificationCard
-          key={`${dependent.oku_status}-${dependent.oku_rejection_reason ?? ""}`}
+          key={`${dependent.oku_status}-${dependent.oku_review_note ?? ""}`}
           playerId={dependent.id}
           status={dependent.oku_status}
-          rejectionReason={dependent.oku_rejection_reason}
+          rejectionReason={dependent.oku_review_note}
           dependent={{
             firstName: dependent.first_name,
             basis: dependent.basis,
           }}
           onStatusChange={(oku_status) =>
-            onUpdated({ ...dependent, oku_status, oku_rejection_reason: null })
+            onUpdated({ ...dependent, oku_status, oku_review_note: null })
           }
         />
       )}

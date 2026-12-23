@@ -151,8 +151,8 @@ async function handlePost(
     return NextResponse.json(
       {
         data: {
-          agreement_version: current.version,
-          agreement_accepted_at: current.accepted_at,
+          version: current.version,
+          accepted_at: current.accepted_at,
         },
       },
       { status: 200 },
@@ -179,8 +179,8 @@ async function handlePost(
   return NextResponse.json(
     {
       data: {
-        agreement_version: accepted.version,
-        agreement_accepted_at: accepted.accepted_at,
+        version: accepted.version,
+        accepted_at: accepted.accepted_at,
       },
     },
     { status: 200 },

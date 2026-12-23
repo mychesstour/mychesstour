@@ -60,13 +60,13 @@ function ApplicationCardContent({
         <h4 className="font-lato text-text-primary truncate text-sm font-semibold">
           {application.name}
         </h4>
-        {application.rejection_reason ? (
+        {application.review_note ? (
           <p className="font-lato text-danger mt-0.5 line-clamp-1 text-xs">
-            {application.rejection_reason}
+            {application.review_note}
           </p>
         ) : (
           <p className="font-lato text-text-muted mt-0.5 text-xs">
-            {application.approval_status === "pending"
+            {application.status === "pending"
               ? t("reviewTime")
               : application.reviewed_at
                 ? t("reviewedOn", {
@@ -81,14 +81,14 @@ function ApplicationCardContent({
       </div>
 
       {/* Status badge */}
-      <StatusBadge status={application.approval_status} />
+      <StatusBadge status={application.status} />
     </>
   );
 }
 
 function ApplicationCard({ application }: { application: OrgApplication }) {
   const t = useTranslations("OrgApplications");
-  if (application.approval_status === "approved") {
+  if (application.status === "approved") {
     return (
       <Link
         href={`/my/organizations/${application.id}`}
@@ -99,7 +99,7 @@ function ApplicationCard({ application }: { application: OrgApplication }) {
     );
   }
 
-  if (application.approval_status === "rejected") {
+  if (application.status === "rejected") {
     return (
       <div className="card flex flex-col gap-3 px-5 py-4">
         <div className="flex items-center gap-4">

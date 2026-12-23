@@ -175,7 +175,7 @@ describe("POST /api/v1/me/helpers", () => {
     mockGetClaims.mockResolvedValue({ data: null, error: null });
     const res = await POST(
       jsonReq("/api/v1/me/helpers", "POST", {
-        email: "c@example.com",
+        target_email: "c@example.com",
         relationship: "carer",
       }),
     );
@@ -186,7 +186,7 @@ describe("POST /api/v1/me/helpers", () => {
   it("stores only the token's hash and emails the link", async () => {
     const res = await POST(
       jsonReq("/api/v1/me/helpers", "POST", {
-        email: " Carer@Example.com ",
+        target_email: " Carer@Example.com ",
         relationship: "carer",
       }),
     );
@@ -213,7 +213,7 @@ describe("POST /api/v1/me/helpers", () => {
     mockLocaleForAddress.mockResolvedValue("ms");
     await POST(
       jsonReq("/api/v1/me/helpers", "POST", {
-        email: "carer@example.com",
+        target_email: "carer@example.com",
         relationship: "parent",
       }),
     );
@@ -232,7 +232,7 @@ describe("POST /api/v1/me/helpers", () => {
     mockSendEmail.mockRejectedValue(new Error("down"));
     const res = await POST(
       jsonReq("/api/v1/me/helpers", "POST", {
-        email: "c@example.com",
+        target_email: "c@example.com",
         relationship: "coach",
       }),
     );
@@ -241,9 +241,9 @@ describe("POST /api/v1/me/helpers", () => {
   });
 
   it.each([
-    [{ email: "nope", relationship: "carer" }],
-    [{ email: "c@example.com", relationship: "legal_guardian" }],
-    [{ email: "c@example.com" }],
+    [{ target_email: "nope", relationship: "carer" }],
+    [{ target_email: "c@example.com", relationship: "legal_guardian" }],
+    [{ target_email: "c@example.com" }],
   ])("400s for %j", async (body) => {
     const res = await POST(jsonReq("/api/v1/me/helpers", "POST", body));
     expect(res.status).toBe(400);
@@ -263,7 +263,7 @@ describe("POST /api/v1/me/helpers", () => {
     });
     const res = await POST(
       jsonReq("/api/v1/me/helpers", "POST", {
-        email: "c@example.com",
+        target_email: "c@example.com",
         relationship: "carer",
       }),
     );
@@ -275,7 +275,7 @@ describe("POST /api/v1/me/helpers", () => {
     vi.mocked(hitWindow).mockResolvedValueOnce(300);
     const res = await POST(
       jsonReq("/api/v1/me/helpers", "POST", {
-        email: "c@example.com",
+        target_email: "c@example.com",
         relationship: "carer",
       }),
     );

@@ -289,7 +289,7 @@ async function handleGet(request: NextRequest): Promise<NextResponse> {
         time_control: timeControlOf(row.tournaments),
         status: row.tournaments.status,
       },
-      fee_tier: row.fee.tier,
+      tier: row.fee.tier,
       entry_fee_cents:
         row.current_payment?.gross_amount_cents ?? row.fee.amount_cents,
       status: row.status,

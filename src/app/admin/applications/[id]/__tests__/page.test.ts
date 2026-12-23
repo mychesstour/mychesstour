@@ -272,7 +272,7 @@ describe("AdminApplicationDetailPage", () => {
         account_number: "514012345678",
         status: "pending",
         rejection_reason: null,
-        bank_holder_name: null,
+        chip_bank_holder_name: null,
       },
       error: null,
     });
@@ -396,28 +396,28 @@ describe("AdminApplicationDetailPage", () => {
       {
         id: 2,
         event: "submitted",
-        reason: null,
+        review_note: null,
         created_at: "2026-02-20T10:00:00Z",
         actor: { first_name: "Lee", last_name: "Wei Hao" },
       },
       {
         id: 3,
         event: "rejected",
-        reason: "SSM certificate unreadable",
+        review_note: "SSM certificate unreadable",
         created_at: "2026-02-21T10:00:00Z",
         actor: { first_name: "Admin", last_name: null },
       },
       {
         id: 4,
         event: "resubmitted",
-        reason: null,
+        review_note: null,
         created_at: "2026-02-22T10:00:00Z",
         actor: { first_name: "Lee", last_name: "Wei Hao" },
       },
     ]);
     expect(props).toMatchObject({
-      approval_status: "pending",
-      rejection_reason: null,
+      status: "pending",
+      review_note: null,
       entity_type: "society",
       registration_number: "PPM-001",
       registered_name: "Persatuan Catur Pulau Pinang",

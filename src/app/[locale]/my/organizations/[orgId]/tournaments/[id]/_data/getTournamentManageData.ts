@@ -41,7 +41,7 @@ interface ManageParticipant {
   name: string;
   fide_id: number | null;
   rating: number | null;
-  fee_tier: string;
+  tier: string;
   status: string;
   created_at: string;
 }
@@ -261,7 +261,7 @@ async function loadTournamentManageData(
     name: rosterDisplayName(entry),
     fide_id: entry.fide_id,
     rating: entry.fide_rating,
-    fee_tier: entry.fee_tier,
+    tier: entry.tier,
     status: entry.status,
     created_at: entry.created_at,
   }));

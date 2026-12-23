@@ -106,7 +106,7 @@ describe("PUT /api/v1/organizations/applications/[id]", () => {
       data: {
         id: ORG_ID,
         name: "KL Chess Club",
-        approval_status: "pending",
+        status: "pending",
         removed_storage_paths: [DROPPED_PATH],
       },
       error: null,

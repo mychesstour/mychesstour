@@ -172,7 +172,7 @@ describe("POST /api/v1/organizations/:orgId/members/invite", () => {
         email: "new@example.com",
         role: "admin",
         status: "pending",
-        invited_at: CREATED_AT,
+        sent_at: CREATED_AT,
         expires_at: EXPIRES_AT,
         days_left: 30,
         resent: false,

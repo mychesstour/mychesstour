@@ -44,7 +44,7 @@ describe("getHelperInvitationByToken", () => {
       {
         data: {
           id: "i1",
-          email: "carer@example.com",
+          target_email: "carer@example.com",
           relationship: "carer",
           status: "pending",
           expires_at: FUTURE,
@@ -67,7 +67,7 @@ describe("getHelperInvitationByToken", () => {
       {
         data: {
           id: "i1",
-          email: "carer@example.com",
+          target_email: "carer@example.com",
           relationship: "carer",
           status: "pending",
           expires_at: PAST,
@@ -130,14 +130,14 @@ describe("loadHelpersOverview", () => {
         data: [
           {
             id: "i1",
-            email: "a@example.com",
+            target_email: "a@example.com",
             relationship: "carer",
             status: "pending",
             expires_at: FUTURE,
           },
           {
             id: "i2",
-            email: "b@example.com",
+            target_email: "b@example.com",
             relationship: "other",
             status: "pending",
             expires_at: PAST,
@@ -159,7 +159,7 @@ describe("loadHelpersOverview", () => {
         name: "Hal Helper",
         relationship: "carer",
         authorisation_method: "player_invite",
-        since: "2026-11-01T00:00:00Z",
+        created_at: "2026-11-01T00:00:00Z",
       },
     ]);
     expect(result.data.invitations.map((i) => [i.id, i.state])).toEqual([

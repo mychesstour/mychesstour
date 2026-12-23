@@ -27,7 +27,7 @@ export interface AccountClaimView {
   dependentPlayerId: string;
   tokenHash: string;
   state: AccountClaimState;
-  email: string;
+  targetEmail: string;
   expiresAt: string;
   playerFirstName: string;
   playerLastName: string;
@@ -54,7 +54,7 @@ export async function getAccountClaimByToken(
   const { data, error } = await supabaseAdmin
     .from("account_handover")
     .select(
-      `id, status, email:target_email, expires_at, guardian_user_id, dependent_player_id,
+      `id, status, target_email, expires_at, guardian_user_id, dependent_player_id,
        dependent:players!dependent_player_id(first_name, last_name, user_id),
        guardian:users!guardian_user_id(player:players!user_id(first_name, last_name))`,
     )
@@ -96,7 +96,7 @@ export async function getAccountClaimByToken(
     dependentPlayerId: row.dependent_player_id,
     tokenHash,
     state,
-    email: row.email,
+    targetEmail: row.target_email,
     expiresAt: row.expires_at,
     playerFirstName: row.dependent?.first_name ?? "",
     playerLastName: row.dependent?.last_name ?? "",
@@ -162,19 +162,18 @@ function fail<T>(message: string): HandoverResult<T> {
 export async function startAccountHandover(input: {
   guardianId: string;
   dependentId: string;
-  email: string;
+  targetEmail: string;
   tokenHash: string;
-}): Promise<HandoverResult<{ email: string; expires_at: string }>> {
+}): Promise<HandoverResult<{ target_email: string; expires_at: string }>> {
   const { data, error } = await supabaseAdmin.rpc("start_account_handover", {
     p_guardian_user_id: input.guardianId,
     p_dependent_player_id: input.dependentId,
-    p_email: input.email,
+    p_email: input.targetEmail,
     p_token_hash: input.tokenHash,
   });
   if (error) return { data: null, error };
-  const handover = data as { target_email: string; expires_at: string };
   return {
-    data: { email: handover.target_email, expires_at: handover.expires_at },
+    data: data as { target_email: string; expires_at: string },
     error: null,
   };
 }
@@ -222,7 +221,7 @@ export async function completeAccountHandover(input: {
 
   const { data: created, error: authError } =
     await supabaseAdmin.auth.admin.createUser({
-      email: claim.email,
+      email: claim.targetEmail,
       password,
       email_confirm: true,
       user_metadata: {

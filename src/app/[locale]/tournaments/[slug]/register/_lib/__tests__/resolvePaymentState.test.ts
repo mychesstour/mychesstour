@@ -63,7 +63,7 @@ function registration(status: string, registeredAt = OLD, id = "reg-uuid", playe
     id,
     player_id: playerId,
     tournament_id: TOURNAMENT_ID,
-    fee_tier: "standard",
+    tier: "standard",
     status: state,
     created_at: registeredAt,
     confirmed_at: null,

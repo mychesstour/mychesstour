@@ -216,7 +216,7 @@ describe("loadPayoutReview", () => {
       account_number_last4: "1234",
       status: "verified",
       is_active: true,
-      bank_holder_name: null,
+      chip_bank_holder_name: null,
       name_check: "not_recorded",
     });
     expect(JSON.stringify(data)).not.toContain("514100001234");
@@ -232,7 +232,7 @@ describe("loadPayoutReview", () => {
           account_number: "514100001234",
           status: "name_mismatch",
           is_active: true,
-          bank_holder_name: "KL CHESS",
+          chip_bank_holder_name: "KL CHESS",
         },
         error: null,
       },
@@ -256,7 +256,7 @@ describe("loadPayoutReview", () => {
 
     expect(data?.organization.registered_name).toBe("KL Chess Sdn Bhd");
     expect(data?.bank_account).toMatchObject({
-      bank_holder_name: "KL CHESS",
+      chip_bank_holder_name: "KL CHESS",
       name_check: "mismatch",
       status: "name_mismatch",
     });
@@ -271,7 +271,7 @@ describe("loadPayoutReview", () => {
           account_number: "514100001234",
           status: "verified",
           is_active: true,
-          bank_holder_name: "KL CHESS",
+          chip_bank_holder_name: "KL CHESS",
         },
         error: null,
       },
@@ -313,7 +313,7 @@ describe("loadPayoutReview", () => {
     expect(current).not.toHaveProperty("agreements");
     expect(current).not.toHaveProperty("applications");
     expect(current).toMatchObject({
-      approval_status: "approved",
+      application_status: "approved",
       entity_type: "company",
       registration_number: "202601000001",
     });
@@ -381,8 +381,8 @@ describe("loadPayoutReview", () => {
       review_note: "Send the invoice first",
     });
     const { data } = await loadPayoutReview(ID);
-    expect(data?.approval).toBe("rejected");
-    expect(data?.rejection_reason).toBe("Send the invoice first");
+    expect(data?.request_status).toBe("rejected");
+    expect(data?.review_note).toBe("Send the invoice first");
   });
 
   it("names the requester", async () => {

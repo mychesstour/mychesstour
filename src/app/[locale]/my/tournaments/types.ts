@@ -28,7 +28,7 @@ export interface PlayerRegistration {
     time_control: TimeControl;
     status: string;
   };
-  fee_tier: string;
+  tier: string;
   entry_fee_cents: number | null;
   status: RegistrationStatus;
   cancellation_reason: string | null;
