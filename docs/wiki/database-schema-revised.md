@@ -1953,6 +1953,7 @@ Every index in `002_indexes.sql`, in file order, and what happens to it:
 | `tournament_reschedule_choices` → `tournament_reschedule_responses` | `audit_trail` | `audit_trigger_func` | rewrite | Goes on `tournament_reschedule_responses` |
 | `payouts` | `set_updated_at` | `update_updated_at_column` | drop | `updated_at` removed |
 | `payouts` → `payouts` / `early_payout_requests` | `audit_trail` | `audit_trigger_func` | rewrite | Stays on `payouts` and is added on `early_payout_requests` |
+| `ledger` | `guard_append_only` | `guard_append_only` | new | An entry is money that has already moved; a correction is a new entry |
 | `player_bank_accounts` (table removed) | `set_updated_at` | `update_updated_at_column` | drop | Table removed |
 | `player_bank_accounts` (table removed) | `audit_trail` | `audit_trigger_func` | drop | Table removed |
 | `organization_registered_names` (table removed) | `set_updated_at` | `update_updated_at_column` | drop | Table removed |
