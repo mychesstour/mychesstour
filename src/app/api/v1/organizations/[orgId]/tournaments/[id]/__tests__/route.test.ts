@@ -1693,6 +1693,26 @@ describe("PATCH /api/v1/organizations/[orgId]/tournaments/[id]", () => {
         );
       });
 
+      it("goes with the last age rule, and stays for an age-based fee", async () => {
+        const stored = {
+          max_rating: 1600,
+          age_cutoff_date: "2099-12-31",
+          fees: [feeRow({ tier: "age_based", max_age: 12 })],
+        };
+        await patchWith(stored, { restrictions: [] });
+        expect(mockTournamentUpdateBuilder.update).toHaveBeenLastCalledWith(
+          expect.objectContaining({
+            max_age: null,
+            max_rating: null,
+            age_cutoff_date: "2099-12-31",
+          }),
+        );
+        await patchWith({ ...stored, fees: [] }, { restrictions: [] });
+        expect(mockTournamentUpdateBuilder.update).toHaveBeenLastCalledWith(
+          expect.objectContaining({ max_age: null, age_cutoff_date: null }),
+        );
+      });
+
       it("refuses a value outside the list", async () => {
         const res = await patchWith(
           { age_cutoff_date: "2099-01-01" },

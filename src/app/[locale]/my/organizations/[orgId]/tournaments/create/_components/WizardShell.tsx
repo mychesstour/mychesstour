@@ -160,9 +160,7 @@ export default function WizardShell({
     body.is_fide_rated = formatData.fideRated;
     body.is_national_rated = formatData.mcfRated;
 
-    if (formatData.restrictions.length > 0) {
-      body.restrictions = toPersistedRestrictions(formatData.restrictions);
-    }
+    body.restrictions = toPersistedRestrictions(formatData.restrictions);
 
     if (!isLocked("restrictions")) body.age_cutoff = formatData.ageCutoff;
 
