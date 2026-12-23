@@ -307,6 +307,26 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
+                },"national_ratings": {
+                  Row: {
+                    "country": string,"id": number,"month": string,"rating": number | null,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "country": string,"id": number,"month": string,"rating"?: number | null,"updated_at"?: string
+                  }
+                  Update: {
+                    "country"?: string,"id"?: number,"month"?: string,"rating"?: number | null,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "national_ratings_id_country_fkey"
+      columns: ["id","country"]
+isOneToOne: false
+      referencedRelation: "national_players"
+      referencedColumns: ["id","country"]
+    }
+                  ]
                 },"organization_application_events": {
                   Row: {
                     "actor_id": string | null,"created_at": string,"event": Database["public"]['Enums']["org_application_event"],"id": number,"organization_id": string,"reason": string | null
@@ -1296,6 +1316,20 @@ isOneToOne: false
                   ComputedFields: never
                   Relationships: [
                     
+                  ]
+                },"current_national_ratings": {
+                  Row: {
+                    "country": string,"id": number,"month": string,"rating": number | null,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Relationships: [
+                    {
+      foreignKeyName: "national_ratings_id_country_fkey"
+      columns: ["id","country"]
+isOneToOne: false
+      referencedRelation: "national_players"
+      referencedColumns: ["id","country"]
+    }
                   ]
                 },"tournament_payout_summary": {
                   Row: {

@@ -73,7 +73,7 @@ BEGIN
      WHERE id = p_player;
   END IF;
   IF v_pp.mcf_id IS NOT NULL THEN
-    INSERT INTO mcf_ratings (mcf_id, month, rating) VALUES (v_pp.mcf_id, v_month, p_nat);
+    INSERT INTO national_ratings (id, country, month, rating) VALUES (v_pp.mcf_id, 'MY', v_month, p_nat);
   END IF;
 END;
 $fn$;
