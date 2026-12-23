@@ -74,7 +74,7 @@ const samplePlayers: StartingRankPlayer[] = [
     fide_rating: 2100,
     national_rating: null,
     nationality: "MY",
-    mcf_id: 10001,
+    national_rating_id: 10001,
     gender: "female",
   },
   {
@@ -86,7 +86,7 @@ const samplePlayers: StartingRankPlayer[] = [
     fide_rating: null,
     national_rating: 1500,
     nationality: "SG",
-    mcf_id: null,
+    national_rating_id: null,
     gender: "male",
   },
 ];

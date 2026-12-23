@@ -36,7 +36,7 @@ type EditForm = {
   gender: Gender | "";
   nationality: string;
   fide_id: string;
-  mcf_id: string;
+  national_rating_id: string;
 };
 
 interface ProfileFieldProps {
@@ -122,7 +122,10 @@ export default function ProfileClient({ profile }: Props) {
     gender: profile.gender ?? "",
     nationality: profile.nationality ?? "",
     fide_id: profile.fide_id != null ? String(profile.fide_id) : "",
-    mcf_id: profile.mcf_id != null ? String(profile.mcf_id) : "",
+    national_rating_id:
+      profile.national_rating_id != null
+        ? String(profile.national_rating_id)
+        : "",
   });
 
   // Set-once fields are editable only while still null at load time; once a
@@ -132,7 +135,7 @@ export default function ProfileClient({ profile }: Props) {
   const canEditGender = profile.gender == null;
   const canEditNationality = profile.nationality == null;
   const canEditFideId = profile.fide_id == null;
-  const canEditMcfId = profile.mcf_id == null;
+  const canEditMcfId = profile.national_rating_id == null;
 
   function handleEdit() {
     setEditing(true);
@@ -190,7 +193,10 @@ export default function ProfileClient({ profile }: Props) {
       gender: current.gender ?? "",
       nationality: current.nationality ?? "",
       fide_id: current.fide_id != null ? String(current.fide_id) : "",
-      mcf_id: current.mcf_id != null ? String(current.mcf_id) : "",
+      national_rating_id:
+        current.national_rating_id != null
+          ? String(current.national_rating_id)
+          : "",
     });
   }
 
@@ -203,7 +209,7 @@ export default function ProfileClient({ profile }: Props) {
     if (canEditNationality && form.nationality.trim())
       fields.push(t("nationality"));
     if (canEditFideId && form.fide_id) fields.push(t("fideId"));
-    if (canEditMcfId && form.mcf_id) fields.push(t("mcfId"));
+    if (canEditMcfId && form.national_rating_id) fields.push(t("mcfId"));
     return fields;
   }
 
@@ -234,7 +240,9 @@ export default function ProfileClient({ profile }: Props) {
     if (canEditFideId)
       payload.fide_id = form.fide_id ? parseInt(form.fide_id, 10) : null;
     if (canEditMcfId)
-      payload.mcf_id = form.mcf_id ? parseInt(form.mcf_id, 10) : null;
+      payload.national_rating_id = form.national_rating_id
+        ? parseInt(form.national_rating_id, 10)
+        : null;
 
     // Tracks the avatar value to apply locally on success: undefined = no
     // change, null = removed, string = newly uploaded URL.
@@ -305,7 +313,9 @@ export default function ProfileClient({ profile }: Props) {
           nationality: payload.nationality as string | null,
         }),
         ...(canEditFideId && { fide_id: payload.fide_id as number | null }),
-        ...(canEditMcfId && { mcf_id: payload.mcf_id as number | null }),
+        ...(canEditMcfId && {
+          national_rating_id: payload.national_rating_id as number | null,
+        }),
         ...(nextAvatarUrl !== undefined && { avatar_url: nextAvatarUrl }),
       });
 
@@ -617,7 +627,7 @@ export default function ProfileClient({ profile }: Props) {
             {canEditMcfId ? (
               <div className="form-group">
                 <div className="label-row">
-                  <label className="input-label" htmlFor="mcf_id">
+                  <label className="input-label" htmlFor="national_rating_id">
                     {t("mcfId")}
                   </label>
                   <span className="label-optional">{t("optional")}</span>
@@ -633,16 +643,16 @@ export default function ProfileClient({ profile }: Props) {
                   </span>
                 </div>
                 <input
-                  id="mcf_id"
+                  id="national_rating_id"
                   className="input"
                   type="text"
                   inputMode="numeric"
                   placeholder={t("example", { example: "1234567" })}
-                  value={form.mcf_id}
+                  value={form.national_rating_id}
                   onChange={(e) =>
                     setForm((f) => ({
                       ...f,
-                      mcf_id: e.target.value.replace(/\D/g, ""),
+                      national_rating_id: e.target.value.replace(/\D/g, ""),
                     }))
                   }
                 />
@@ -650,7 +660,11 @@ export default function ProfileClient({ profile }: Props) {
             ) : (
               <LockedField
                 label={t("mcfId")}
-                value={current.mcf_id != null ? String(current.mcf_id) : ""}
+                value={
+                  current.national_rating_id != null
+                    ? String(current.national_rating_id)
+                    : ""
+                }
               />
             )}
           </div>
@@ -771,7 +785,11 @@ export default function ProfileClient({ profile }: Props) {
             </div>
             <ProfileField
               label={t("mcfId")}
-              value={current.mcf_id != null ? String(current.mcf_id) : ""}
+              value={
+                current.national_rating_id != null
+                  ? String(current.national_rating_id)
+                  : ""
+              }
             />
             <ProfileField
               label={t("nationalRating")}

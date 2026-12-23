@@ -101,7 +101,8 @@ function mergeProfile(
     fide_blitz_rating: prev?.fide_blitz_rating ?? null,
     national_rating: prev?.national_rating ?? null,
     fide_id: updated.fide_id ?? prev?.fide_id ?? null,
-    mcf_id: updated.mcf_id ?? prev?.mcf_id ?? null,
+    national_rating_id:
+      updated.national_rating_id ?? prev?.national_rating_id ?? null,
     nationality: updated.nationality ?? prev?.nationality ?? null,
   };
 }

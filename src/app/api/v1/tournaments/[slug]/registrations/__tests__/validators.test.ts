@@ -52,7 +52,7 @@ function makeProfile(
     fide_blitz_rating: null,
     national_rating: null,
     fide_id: null,
-    mcf_id: null,
+    national_rating_id: null,
     nationality: null,
     ...overrides,
   };
@@ -957,7 +957,7 @@ describe("checkRatedRequirements", () => {
   it("returns 422 when an MCF-rated tournament player has no MCF ID", async () => {
     const result = checkRatedRequirements(
       { is_fide_rated: false, is_national_rated: true },
-      makeProfile({ mcf_id: null }),
+      makeProfile({ national_rating_id: null }),
     );
     expect(result?.status).toBe(422);
     const json = await result!.json();
@@ -968,7 +968,7 @@ describe("checkRatedRequirements", () => {
     expect(
       checkRatedRequirements(
         { is_fide_rated: false, is_national_rated: true },
-        makeProfile({ mcf_id: 12345 }),
+        makeProfile({ national_rating_id: 12345 }),
       ),
     ).toBeNull();
   });
@@ -976,7 +976,7 @@ describe("checkRatedRequirements", () => {
   it("flags the missing FIDE ID first when both ratings are required", async () => {
     const result = checkRatedRequirements(
       { is_fide_rated: true, is_national_rated: true },
-      makeProfile({ fide_id: null, mcf_id: null }),
+      makeProfile({ fide_id: null, national_rating_id: null }),
     );
     const json = await result!.json();
     expect(json.error.message).toMatch(/FIDE ID/);
