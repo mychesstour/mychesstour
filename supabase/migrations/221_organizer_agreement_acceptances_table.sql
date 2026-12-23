@@ -7,7 +7,8 @@
 -- version in force for a past payout or claw-back stays answerable. Written
 -- server-side only; version comes from legal.ts. The money functions refuse
 -- to move money unless a row exists for the organization at
--- current_organizer_agreement_version(). Not audited: rows are never edited.
+-- current_organizer_agreement_version(). guard_append_only (223) refuses
+-- edits and deletes, so the rows are their own history and aren't audited.
 -- =============================================================================
 
 CREATE TABLE organizer_agreement_acceptances (

@@ -28,6 +28,8 @@
 --       only)
 --   L9  Organizer Agreement acceptances are read by admins holding
 --       platform.org_application.read only; clients write none
+--   L10 an acceptance can't be edited or deleted, by the server either (55000
+--       APPEND_ONLY); L6's foreign key changes still go through
 --
 -- HOW TO RUN: paste into the Supabase SQL editor (service role) AFTER applying
 -- the current migrations. Runs inside a transaction that ROLLBACKs, so it builds
@@ -42,6 +44,7 @@ BEGIN;
 
 DO $$
 DECLARE
+  v_sql      text;
   v_user     uuid;
   v_acceptor uuid;
   v_org      uuid;
@@ -209,6 +212,27 @@ BEGIN
   END IF;
   PERFORM set_config('request.jwt.claims', '{}', true);
   RAISE NOTICE 'L9 PASS — admins read acceptances, clients write none';
+
+  -- ---- L10: append-only ----------------------------------------------------
+  FOR v_sql IN SELECT unnest(ARRAY[
+    'UPDATE organizer_agreement_acceptances SET version = ''2027-01-01'' WHERE organization_id = %L',
+    'UPDATE organizer_agreement_acceptances SET accepted_at = now() - interval ''1 year'' WHERE organization_id = %L',
+    'UPDATE organizer_agreement_acceptances SET accepted_by = NULL WHERE organization_id = %L',
+    'DELETE FROM organizer_agreement_acceptances WHERE organization_id = %L'
+  ]) LOOP
+    BEGIN
+      EXECUTE format(v_sql, v_org);
+      RAISE EXCEPTION 'L10 FAIL: allowed: %', v_sql;
+    EXCEPTION WHEN SQLSTATE '55000' THEN
+      IF SQLERRM NOT LIKE 'APPEND_ONLY: organizer_agreement_acceptances%' THEN RAISE; END IF;
+    END;
+  END LOOP;
+  IF NOT EXISTS (SELECT 1 FROM organizer_agreement_acceptances
+                  WHERE organization_id = v_org AND accepted_by = v_user
+                    AND version = current_organizer_agreement_version()) THEN
+    RAISE EXCEPTION 'L10 FAIL: the acceptance changed';
+  END IF;
+  RAISE NOTICE 'L10 PASS — an acceptance is never edited or deleted';
 
   RAISE NOTICE 'ALL SCENARIOS PASSED';
 END $$;
