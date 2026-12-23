@@ -105,8 +105,7 @@ BEGIN
     ELSIF v_case = 'bank' THEN
       UPDATE organization_bank_accounts SET status = 'pending', checked_at = NULL WHERE organization_id = v_bad;
     ELSE
-      DELETE FROM organizer_agreement_acceptances WHERE organization_id = v_bad;
-      INSERT INTO organizer_agreement_acceptances (organization_id, version) VALUES (v_bad, '2020-01-01');
+      PERFORM test.set_accepted_agreement(v_bad, '2020-01-01');
     END IF;
 
     BEGIN
@@ -119,9 +118,7 @@ BEGIN
 
     -- Restore, so each case tests one thing.
     UPDATE organizations SET approved_at = coalesce(approved_at, now()), slug = coalesce(slug, 'ben-bad') WHERE id = v_bad;
-    DELETE FROM organizer_agreement_acceptances WHERE organization_id = v_bad;
-    INSERT INTO organizer_agreement_acceptances (organization_id, version)
-      VALUES (v_bad, current_organizer_agreement_version());
+    PERFORM test.set_accepted_agreement(v_bad);
     UPDATE organization_bank_accounts SET status = 'verified', checked_at = now() WHERE organization_id = v_bad;
   END LOOP;
   RAISE NOTICE 'B1 PASS — self and every ineligible nominee refused';

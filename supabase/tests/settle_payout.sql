@@ -323,16 +323,14 @@ BEGIN
   END;
   UPDATE organization_bank_accounts SET status = 'verified', checked_at = now() WHERE organization_id = v_org;
 
-  DELETE FROM organizer_agreement_acceptances WHERE organization_id = v_org;
-  INSERT INTO organizer_agreement_acceptances (organization_id, version) VALUES (v_org, '2020-01-01');
+  PERFORM test.set_accepted_agreement(v_org, '2020-01-01');
   BEGIN
     PERFORM queue_payout(v_t, NULL, v_org_owner);
     RAISE EXCEPTION 'Q FAIL: payout queued on a stale agreement';
   EXCEPTION WHEN raise_exception THEN
     IF SQLERRM NOT LIKE 'PAYOUT_RECIPIENT_INELIGIBLE: agreement_not_current%' THEN RAISE; END IF;
   END;
-  DELETE FROM organizer_agreement_acceptances WHERE organization_id = v_org;
-  INSERT INTO organizer_agreement_acceptances (organization_id, version) VALUES (v_org, current_organizer_agreement_version());
+  PERFORM test.set_accepted_agreement(v_org);
 
   INSERT INTO tournament_cancellation_requests (tournament_id, requested_by, reason)
     VALUES (v_t, v_org_owner, 'Venue fell through') RETURNING id INTO v_req;
@@ -688,11 +686,9 @@ BEGIN
   PERFORM pg_temp.expect_early_refusal('E6 unverified bank', v_t, v_owner, 2000, 'EARLY_PAYOUT_NOT_ALLOWED: bank_account_not_verified');
   UPDATE organization_bank_accounts SET status = 'verified', checked_at = now() WHERE organization_id = v_org;
 
-  DELETE FROM organizer_agreement_acceptances WHERE organization_id = v_org;
-  INSERT INTO organizer_agreement_acceptances (organization_id, version) VALUES (v_org, '2020-01-01');
+  PERFORM test.set_accepted_agreement(v_org, '2020-01-01');
   PERFORM pg_temp.expect_early_refusal('E6 stale agreement', v_t, v_owner, 2000, 'EARLY_PAYOUT_NOT_ALLOWED: agreement_not_current');
-  DELETE FROM organizer_agreement_acceptances WHERE organization_id = v_org;
-  INSERT INTO organizer_agreement_acceptances (organization_id, version) VALUES (v_org, current_organizer_agreement_version());
+  PERFORM test.set_accepted_agreement(v_org);
 
   -- Still requestable once every obstacle is cleared.
   PERFORM request_early_payout(v_t, v_owner, 2000, 'Venue deposit');
@@ -750,16 +746,14 @@ BEGIN
   -- The organizer fell behind on the agreement.
   v_t := pg_temp.closed_tournament(v_org, 2);
   v_rq2 := request_early_payout(v_t, v_owner, 2000, 'Venue deposit');
-  DELETE FROM organizer_agreement_acceptances WHERE organization_id = v_org;
-  INSERT INTO organizer_agreement_acceptances (organization_id, version) VALUES (v_org, '2020-01-01');
+  PERFORM test.set_accepted_agreement(v_org, '2020-01-01');
   BEGIN
     PERFORM review_payout_request(v_rq2, v_reviewer, 'approve', NULL);
     RAISE EXCEPTION 'V3 FAIL: approved on a stale agreement';
   EXCEPTION WHEN raise_exception THEN
     IF SQLERRM NOT LIKE 'EARLY_PAYOUT_NOT_ALLOWED: agreement_not_current%' THEN RAISE; END IF;
   END;
-  DELETE FROM organizer_agreement_acceptances WHERE organization_id = v_org;
-  INSERT INTO organizer_agreement_acceptances (organization_id, version) VALUES (v_org, current_organizer_agreement_version());
+  PERFORM test.set_accepted_agreement(v_org);
   RAISE NOTICE 'V3 PASS — approve re-runs cancellation, refund, cap and recipient checks';
 
   -- ===== V4: approval sends to the account verified at approval =============

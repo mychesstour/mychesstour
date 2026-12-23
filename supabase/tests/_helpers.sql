@@ -407,3 +407,21 @@ CREATE VIEW test.payment_lines AS
 SELECT p.*, a.status, a.payment_method, a.paid_at, a.payer_user_id AS user_id, a.chip_purchase_id
 FROM payments p
 JOIN checkout_attempts a ON a.id = p.checkout_attempt_id;
+
+-- Makes an organization's only accepted agreement the given version, for a
+-- suite that needs one to have fallen behind. Acceptances are append-only, so
+-- this turns triggers off for the delete.
+CREATE FUNCTION test.set_accepted_agreement(
+  p_org     uuid,
+  p_version text DEFAULT current_organizer_agreement_version()
+)
+RETURNS void
+LANGUAGE plpgsql
+AS $$
+BEGIN
+  PERFORM set_config('session_replication_role', 'replica', true);
+  DELETE FROM organizer_agreement_acceptances WHERE organization_id = p_org;
+  PERFORM set_config('session_replication_role', 'origin', true);
+  INSERT INTO organizer_agreement_acceptances (organization_id, version) VALUES (p_org, p_version);
+END;
+$$;
