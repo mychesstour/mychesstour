@@ -652,18 +652,19 @@ BEGIN
 
   -- Two OKU cards for the admin review queue (oku_verifications, #1085): one
   -- approved, one waiting. The card files are not uploaded, so the review
-  -- page shows no preview. Each player gave health consent first
-  -- (sensitive_data_consents, #1086), granted by their own account.
-  INSERT INTO sensitive_data_consents (player_id, category, version, granted_by, created_at)
+  -- page shows no preview. Health consent came first (sensitive_data_consents,
+  -- #1086). Player 5 is a junior, so their parent gave it and sent the card;
+  -- player 6 did both from their own account.
+  INSERT INTO sensitive_data_consents (player_id, category, version, granted_by, on_behalf_basis, created_at)
   VALUES
-    (player_ids[5], 'health', '2026-11-19', player_user_ids[5], now() - interval '21 days'),
-    (player_ids[6], 'health', '2026-11-19', player_user_ids[6], now() - interval '3 days');
+    (player_ids[5], 'health', '2026-11-19', payer_user_ids[5], 'minor', now() - interval '21 days'),
+    (player_ids[6], 'health', '2026-11-19', player_user_ids[6], NULL, now() - interval '3 days');
   INSERT INTO oku_verifications (
     player_id, status, document_path, submitted_by, submitted_at,
     reviewed_by, reviewed_at
   ) VALUES
     (player_ids[5], 'approved', 'players/' || player_ids[5] || '/oku/seed-card.png',
-     player_user_ids[5], now() - interval '20 days', v_admin_id, now() - interval '19 days'),
+     payer_user_ids[5], now() - interval '20 days', v_admin_id, now() - interval '19 days'),
     (player_ids[6], 'pending', 'players/' || player_ids[6] || '/oku/seed-card.png',
      player_user_ids[6], now() - interval '2 days', NULL, NULL);
 
