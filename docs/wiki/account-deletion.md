@@ -6,6 +6,8 @@ An account is a `users` row, keyed by the Supabase Auth id: `users.id` *is* `aut
 
 `/privacy` promises that personal profile data is gone **within 30 days of the request**. Start the clock when the request arrives.
 
+From the moment `deleted_at` is set, the public can't see the player: their profile page is gone, and they are left out of starting lists and prize winners, as they will be after the purge. Organizers still see them in their tournament's participants, and platform admins see everything. Signing in within the 30 days brings them back.
+
 ## What goes and what stays
 
 | Data | What happens | Why |

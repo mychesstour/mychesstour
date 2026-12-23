@@ -1971,6 +1971,9 @@ isOneToOne: false
         isOneToOne: false
         isSetofReturn: true
       } },
+"player_account_is_deleted":
+{ Args: { "p_player_id": string }; Returns: boolean
+                           },
 "prize_claim_deadline":
 { Args: { "p_tournament_id": string }; Returns: string
                            },

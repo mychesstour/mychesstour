@@ -103,6 +103,27 @@ describe("loadPublicWinners", () => {
     ]);
   });
 
+  it("leaves out a winner whose account is soft-deleted", async () => {
+    const live = row("p-1st", "u1", "Ann");
+    const deleted = row("p-2nd", "u2", "Ben");
+    results.tournament_prizes = {
+      data: [
+        { ...live, player: { ...live.player, account: { deleted_at: null } } },
+        {
+          ...deleted,
+          player: {
+            ...deleted.player,
+            account: { deleted_at: "2026-12-01T00:00:00Z" },
+          },
+        },
+      ],
+      error: null,
+    };
+
+    const winners = await loadPublicWinners("t-1", PRIZES);
+    expect(winners.map((w) => w.winner.name)).toEqual(["Ann T"]);
+  });
+
   it("leaves out prizes without a winner", async () => {
     results.tournament_prizes = {
       data: [row("p-1st", "u1", "Ann")],
