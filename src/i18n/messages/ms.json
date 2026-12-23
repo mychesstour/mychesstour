@@ -1154,7 +1154,9 @@
     "submitting": "Menghantar…",
     "resubmit": "Hantar Semula Permohonan",
     "submit": "Hantar Permohonan",
-    "verificationDocsInput": "Dokumen pengesahan"
+    "verificationDocsInput": "Dokumen pengesahan",
+    "documentsDeletedOn": "Fail ini akan dipadamkan pada {date}. Hantar semula sebelum tarikh itu, atau anda perlu memuat naiknya sekali lagi.",
+    "documentsDeleted": "Fail yang anda muat naik sebelum ini telah dipadamkan kerana permohonan anda ditolak lebih {days} hari yang lalu. Sila muat naik sekali lagi."
   },
   "OrgApplications": {
     "metaTitle": "Organisasi Saya",
@@ -2196,7 +2198,8 @@
       "subject": "{organizer} telah mencalonkan {nominee} untuk menerima pembayaran kejohanan"
     },
     "applicationReview": {
-      "subject": "{approved, select, yes {{org} telah diluluskan di MY Chess Tour} other {Permohonan anda untuk {org} telah ditolak}}"
+      "subject": "{approved, select, yes {{org} telah diluluskan di MY Chess Tour} other {Permohonan anda untuk {org} telah ditolak}}",
+      "documentsNote": "Hantar semula sebelum {date} dan anda boleh mengekalkan dokumen yang telah dimuat naik. Dokumen itu akan dipadamkan pada tarikh tersebut, dan selepas itu anda perlu memuat naiknya sekali lagi."
     },
     "memberRole": {
       "adminLabel": "pentadbir",

@@ -9,6 +9,7 @@ import {
   APPLICATIONS_EMBED,
   latestApplication,
 } from "@/services/organizations/application";
+import { rejectedDocumentsDeletedAt } from "@/lib/organizations/document-retention";
 import ApplyForm, {
   type AmendApplication,
 } from "@/app/[locale]/organizations/apply/_components/ApplyForm";
@@ -82,6 +83,9 @@ export default async function AmendApplicationPage({
     entityType: application.entity_type,
     registrationNumber: application.registration_number,
     registeredName: application.registered_name,
+    documentsDeletedAt: application.reviewed_at
+      ? rejectedDocumentsDeletedAt(application.reviewed_at)
+      : null,
     documents: (documentRows ?? []).map((doc) => ({
       id: doc.id as string,
       originalFilename: doc.original_filename as string | null,

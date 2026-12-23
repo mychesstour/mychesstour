@@ -1,10 +1,12 @@
 "use client";
 
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { Link, useRouter } from "@/i18n/navigation";
 import { useEffect, useState } from "react";
 import { createClient } from "@/services/supabase/client";
 import { composePhone, splitPhone } from "@/lib/contact/phone";
+import { REJECTED_DOCUMENT_DAYS } from "@/lib/organizations/document-retention";
+import { formatInstantDate } from "@/lib/tournaments/datetime";
 import {
   ORG_ENTITY_TYPES,
   needsRegistrationNumber,
@@ -68,6 +70,7 @@ export interface AmendApplication {
   entityType: EntityType | null;
   registrationNumber: string | null;
   registeredName: string | null;
+  documentsDeletedAt: string | null;
   documents: ExistingDocument[];
 }
 
@@ -111,6 +114,18 @@ export default function ApplyForm({ amend }: { amend?: AmendApplication }) {
     type.value === "website" || type.value === "other"
       ? t(`linkTypes.${type.value}`)
       : type.label;
+  const locale = useLocale();
+  const documentsNote = !amend
+    ? null
+    : amend.documents.length === 0
+      ? t("documentsDeleted", { days: REJECTED_DOCUMENT_DAYS })
+      : amend.documentsDeletedAt &&
+        t("documentsDeletedOn", {
+          date: formatInstantDate(amend.documentsDeletedAt, undefined, {
+            withZone: false,
+            locale,
+          }),
+        });
   const [name, setName] = useState(amend?.name ?? "");
   const nameAvailability = useOrgNameAvailability(name);
   const [description, setDescription] = useState(amend?.description ?? "");
@@ -663,6 +678,12 @@ export default function ApplyForm({ amend }: { amend?: AmendApplication }) {
             >
               {t("verificationDocs")} <span className="text-error">*</span>
             </label>
+
+            {documentsNote && (
+              <p className="font-lato text-text-muted text-xs">
+                {documentsNote}
+              </p>
+            )}
 
             {keptDocuments.map((doc) => (
               <div key={doc.id} className="flex items-center gap-2">
