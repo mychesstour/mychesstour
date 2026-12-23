@@ -28,8 +28,9 @@
 --       only)
 --   L9  Organizer Agreement acceptances are read by admins holding
 --       platform.org_application.read only; clients write none
---   L10 an acceptance can't be edited or deleted, by the server either (55000
---       APPEND_ONLY); L6's foreign key changes still go through
+--   L10 an acceptance of either document can't be edited or deleted, by the
+--       server either (55000 APPEND_ONLY); the foreign key changes in L6 and
+--       L8 still go through
 --
 -- HOW TO RUN: paste into the Supabase SQL editor (service role) AFTER applying
 -- the current migrations. Runs inside a transaction that ROLLBACKs, so it builds
@@ -231,6 +232,23 @@ BEGIN
                   WHERE organization_id = v_org AND accepted_by = v_user
                     AND version = current_organizer_agreement_version()) THEN
     RAISE EXCEPTION 'L10 FAIL: the acceptance changed';
+  END IF;
+  INSERT INTO terms_acceptances (version, accepted_by, on_behalf)
+    VALUES ('2026-12-01', v_user, test.pid(v_user));
+  FOR v_sql IN SELECT unnest(ARRAY[
+    'UPDATE terms_acceptances SET version = ''2027-01-01'' WHERE accepted_by = %L',
+    'UPDATE terms_acceptances SET accepted_at = now() - interval ''1 year'' WHERE accepted_by = %L',
+    'DELETE FROM terms_acceptances WHERE accepted_by = %L'
+  ]) LOOP
+    BEGIN
+      EXECUTE format(v_sql, v_user);
+      RAISE EXCEPTION 'L10 FAIL: allowed: %', v_sql;
+    EXCEPTION WHEN SQLSTATE '55000' THEN
+      IF SQLERRM NOT LIKE 'APPEND_ONLY: terms_acceptances%' THEN RAISE; END IF;
+    END;
+  END LOOP;
+  IF (SELECT count(*) FROM terms_acceptances WHERE accepted_by = v_user AND version = '2026-12-01') <> 1 THEN
+    RAISE EXCEPTION 'L10 FAIL: the Terms acceptance changed';
   END IF;
   RAISE NOTICE 'L10 PASS — an acceptance is never edited or deleted';
 
