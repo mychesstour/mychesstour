@@ -54,7 +54,7 @@ DECLARE
 BEGIN
   SELECT * INTO v_pp FROM player_profiles WHERE id = p_player;
   IF v_pp.fide_id IS NOT NULL THEN
-    INSERT INTO fide_ratings (fide_id, month, standard_rating, rapid_rating, blitz_rating)
+    INSERT INTO fide_ratings (id, month, standard, rapid, blitz)
       VALUES (v_pp.fide_id, v_month, p_std, p_rpd, p_blz);
     UPDATE player_profiles
        SET fide_rating_synced_at = now(),

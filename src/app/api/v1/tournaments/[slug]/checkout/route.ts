@@ -36,7 +36,7 @@ import { hasDates, hasDeadline } from "@/lib/tournaments/scheduled";
 import { ratingColumnsOf } from "@/lib/fide/rating";
 
 const PROFILE_COLUMNS =
-  "id, user_id, first_name, last_name, date_of_birth, gender, oku_status, fide_id, mcf_id, nationality, fide_name_verified, fide:current_fide_rating(standard_rating, rapid_rating, blitz_rating, title), mcf:current_mcf_rating(rating)";
+  "id, user_id, first_name, last_name, date_of_birth, gender, oku_status, fide_id, mcf_id, nationality, fide_name_verified, fide:current_fide_rating(standard, rapid, blitz), mcf:current_mcf_rating(rating)";
 
 const RESUMABLE = new Set([
   "pending_payment",

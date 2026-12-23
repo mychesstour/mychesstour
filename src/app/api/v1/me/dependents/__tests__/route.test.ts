@@ -536,8 +536,8 @@ describe("PATCH /api/v1/me/dependents/[id]", () => {
       status: "active",
     });
     expect(mockRatingUpsert.mock.calls[1][0]).toMatchObject({
-      fide_id: 123,
-      standard_rating: 1500,
+      id: 123,
+      standard: 1500,
     });
   });
 

@@ -120,16 +120,20 @@ describe("PATCH /api/v1/profile — FIDE sync", () => {
     const res = await PATCH(makeReq({ fide_id: 1503014 }));
     expect(res.status).toBe(200);
     expect(mockFetchFidePlayer).toHaveBeenCalledWith(1503014);
+    expect(mockFrom).toHaveBeenCalledWith("fide_players");
+    expect(mockUpsert).toHaveBeenCalledWith(
+      { id: 1503014, name: "Carlsen, Magnus", title: "GM", status: "active" },
+      { onConflict: "id" },
+    );
     expect(mockFrom).toHaveBeenCalledWith("fide_ratings");
     expect(mockUpsert).toHaveBeenCalledWith(
       expect.objectContaining({
-        fide_id: 1503014,
-        standard_rating: 2823,
-        rapid_rating: 2803,
-        blitz_rating: 2860,
-        title: "GM",
+        id: 1503014,
+        standard: 2823,
+        rapid: 2803,
+        blitz: 2860,
       }),
-      { onConflict: "fide_id,month" },
+      { onConflict: "id,month" },
     );
     const payload = mockSaveProfile.mock.calls[0][0];
     expect(payload.fide_id).toBe(1503014);

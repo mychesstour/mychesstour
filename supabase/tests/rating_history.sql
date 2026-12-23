@@ -7,7 +7,8 @@
 --   R2  current_fide_ratings / current_mcf_ratings and the computed
 --       relationships current_fide_rating / current_mcf_rating return the
 --       latest month
---   R3  the CHECKs: positive ids and ratings, month on its first day
+--   R3  the CHECKs (positive ids and ratings, month on its first day), and a
+--       FIDE rating needs FIDE's record in fide_players
 --   R4  clients can read the tables and views but not write them
 --   R5  player_profiles no longer carries the rating columns
 --
@@ -38,17 +39,18 @@ BEGIN
 END;
 $$;
 
--- The sync's write: one row per FIDE id and month, the later sync winning.
+-- The sync's write: FIDE's record (the title is the player's), then one row
+-- per FIDE id and month, the later sync winning.
 CREATE FUNCTION pg_temp.sync(p_fide_id integer, p_month date, p_standard smallint, p_title chess_title)
 RETURNS void
 LANGUAGE sql AS $$
-  INSERT INTO fide_ratings (fide_id, month, standard_rating, title)
-  VALUES (p_fide_id, p_month, p_standard, p_title)
-  ON CONFLICT (fide_id, month) DO UPDATE
-    SET standard_rating = EXCLUDED.standard_rating,
-        rapid_rating    = EXCLUDED.rapid_rating,
-        blitz_rating    = EXCLUDED.blitz_rating,
-        title           = EXCLUDED.title;
+  UPDATE fide_players SET title = p_title WHERE id = p_fide_id;
+  INSERT INTO fide_ratings (id, month, standard)
+  VALUES (p_fide_id, p_month, p_standard)
+  ON CONFLICT (id, month) DO UPDATE
+    SET standard = EXCLUDED.standard,
+        rapid    = EXCLUDED.rapid,
+        blitz    = EXCLUDED.blitz;
 $$;
 
 DO $$
@@ -66,22 +68,22 @@ BEGIN
   -- ===== R1: one row per month, the later sync winning =======================
   PERFORM pg_temp.sync(900001, v_this, 1500::smallint, NULL);
   PERFORM pg_temp.sync(900001, v_this, 1520::smallint, 'CM');
-  IF (SELECT count(*) FROM fide_ratings WHERE fide_id = 900001) <> 1 THEN
+  IF (SELECT count(*) FROM fide_ratings WHERE id = 900001) <> 1 THEN
     RAISE EXCEPTION 'R1 FAIL: two syncs in one month left two rows';
   END IF;
-  SELECT * INTO v_row FROM fide_ratings WHERE fide_id = 900001;
-  IF v_row.standard_rating <> 1520 OR v_row.title IS DISTINCT FROM 'CM' THEN
+  SELECT * INTO v_row FROM fide_ratings WHERE id = 900001;
+  IF v_row.standard <> 1520 OR (SELECT title FROM fide_players WHERE id = 900001) IS DISTINCT FROM 'CM' THEN
     RAISE EXCEPTION 'R1 FAIL: the later sync did not win: %', row_to_json(v_row);
   END IF;
   PERFORM pg_temp.sync(900001, v_next, 1540::smallint, 'CM');
-  IF (SELECT count(*) FROM fide_ratings WHERE fide_id = 900001) <> 2 THEN
+  IF (SELECT count(*) FROM fide_ratings WHERE id = 900001) <> 2 THEN
     RAISE EXCEPTION 'R1 FAIL: the next month did not add a row';
   END IF;
   RAISE NOTICE 'R1 PASS — one row per month, the next month adds one';
 
   -- ===== R2: the latest month ================================================
-  IF (SELECT standard_rating FROM current_fide_ratings WHERE fide_id = 900001) <> 1540
-     OR (SELECT count(*) FROM current_fide_ratings WHERE fide_id = 900001) <> 1 THEN
+  IF (SELECT standard FROM current_fide_ratings WHERE id = 900001) <> 1540
+     OR (SELECT count(*) FROM current_fide_ratings WHERE id = 900001) <> 1 THEN
     RAISE EXCEPTION 'R2 FAIL: current_fide_ratings is not the latest month';
   END IF;
 
@@ -93,7 +95,7 @@ BEGIN
   v_user := test.account('rh-player@test.local', 'Rh', 'Player');
   UPDATE player_profiles SET fide_id = 900001, mcf_id = 700001 WHERE user_id = v_user
     RETURNING * INTO v_player;
-  IF (SELECT standard_rating FROM current_fide_rating(v_player)) <> 1540
+  IF (SELECT standard FROM current_fide_rating(v_player)) <> 1540
      OR (SELECT count(*) FROM current_fide_rating(v_player)) <> 1
      OR (SELECT rating FROM current_mcf_rating(v_player)) <> 1250 THEN
     RAISE EXCEPTION 'R2 FAIL: the computed relationships are not the latest month';
@@ -106,19 +108,24 @@ BEGIN
   RAISE NOTICE 'R2 PASS — the views and computed relationships give the latest month';
 
   -- ===== R3: CHECKs ==========================================================
-  PERFORM pg_temp.expect_check('R3 zero FIDE id', 'chk_fide_ratings_fide_id_positive',
-    format('INSERT INTO fide_ratings (fide_id, month) VALUES (0, %L)', v_this));
+  PERFORM pg_temp.expect_check('R3 zero FIDE id', 'chk_fide_players_id_positive',
+    'INSERT INTO fide_players (id, name) VALUES (0, ''Zero'')');
+  BEGIN
+    INSERT INTO fide_ratings (id, month) VALUES (900003, v_this);
+    RAISE EXCEPTION 'R3 FAIL: a rating was stored for a FIDE id with no fide_players row';
+  EXCEPTION WHEN foreign_key_violation THEN NULL;
+  END;
   PERFORM pg_temp.expect_check('R3 mid-month', 'chk_fide_ratings_month_first_day',
-    format('INSERT INTO fide_ratings (fide_id, month) VALUES (900002, %L)', v_this + 3));
+    format('INSERT INTO fide_ratings (id, month) VALUES (900002, %L)', v_this + 3));
   PERFORM pg_temp.expect_check('R3 zero FIDE rating', 'chk_fide_ratings_positive',
-    format('INSERT INTO fide_ratings (fide_id, month, blitz_rating) VALUES (900002, %L, 0)', v_this));
+    format('INSERT INTO fide_ratings (id, month, blitz) VALUES (900002, %L, 0)', v_this));
   PERFORM pg_temp.expect_check('R3 zero MCF id', 'chk_mcf_ratings_mcf_id_positive',
     format('INSERT INTO mcf_ratings (mcf_id, month) VALUES (0, %L)', v_this));
   PERFORM pg_temp.expect_check('R3 MCF mid-month', 'chk_mcf_ratings_month_first_day',
     format('INSERT INTO mcf_ratings (mcf_id, month) VALUES (700002, %L)', v_this + 3));
   PERFORM pg_temp.expect_check('R3 zero MCF rating', 'chk_mcf_ratings_positive',
     format('INSERT INTO mcf_ratings (mcf_id, month, rating) VALUES (700002, %L, 0)', v_this));
-  RAISE NOTICE 'R3 PASS — ids and ratings positive, month on its first day';
+  RAISE NOTICE 'R3 PASS — ids and ratings positive, month on its first day, FIDE id known';
 
   -- ===== R4: public to read, no client writes ===============================
   IF NOT has_table_privilege('anon', 'fide_ratings', 'SELECT')
@@ -132,7 +139,7 @@ BEGIN
     RAISE EXCEPTION 'R4 FAIL: a client can write ratings';
   END IF;
   SET LOCAL ROLE anon;
-  IF (SELECT count(*) FROM current_fide_ratings WHERE fide_id = 900001) <> 1 THEN
+  IF (SELECT count(*) FROM current_fide_ratings WHERE id = 900001) <> 1 THEN
     RAISE EXCEPTION 'R4 FAIL: RLS hides ratings from anon';
   END IF;
   RESET ROLE;

@@ -25,18 +25,15 @@ describe("fideRatingOf", () => {
 });
 
 describe("ratingColumnsOf", () => {
-  const fide = {
-    standard_rating: 2100,
-    rapid_rating: 2050,
-    blitz_rating: null,
-    title: "FM" as const,
-  };
+  const fide = { standard: 2100, rapid: 2050, blitz: null };
+  const fide_player = { title: "FM" as const };
 
   it("reads the month's FIDE ratings and title once the name is verified", () => {
     expect(
       ratingColumnsOf({
         fide_name_verified: true,
         fide,
+        fide_player,
         mcf: { rating: 1900 },
       }),
     ).toEqual({
@@ -51,7 +48,12 @@ describe("ratingColumnsOf", () => {
   it("hides FIDE ratings and title while the name is unverified or unchecked", () => {
     for (const fide_name_verified of [false, null]) {
       expect(
-        ratingColumnsOf({ fide_name_verified, fide, mcf: { rating: 1900 } }),
+        ratingColumnsOf({
+          fide_name_verified,
+          fide,
+          fide_player,
+          mcf: { rating: 1900 },
+        }),
       ).toEqual({
         title: null,
         fide_standard_rating: null,

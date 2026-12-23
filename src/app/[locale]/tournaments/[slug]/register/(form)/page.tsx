@@ -26,7 +26,7 @@ import { ratingColumnsOf } from "@/lib/fide/rating";
 export const dynamic = "force-dynamic";
 
 const PROFILE_COLUMNS =
-  "id, gender, oku_status, date_of_birth, fide_id, mcf_id, nationality, fide_name_verified, fide:current_fide_rating(standard_rating, rapid_rating, blitz_rating, title), mcf:current_mcf_rating(rating)";
+  "id, gender, oku_status, date_of_birth, fide_id, mcf_id, nationality, fide_name_verified, fide:current_fide_rating(standard, rapid, blitz), mcf:current_mcf_rating(rating)";
 
 async function fetchTournament(slug: string): Promise<TournamentDetail | null> {
   try {
