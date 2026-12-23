@@ -55,12 +55,12 @@ export const TERMS_HISTORY: readonly LegalVersion[] = [
 
 export const ORGANIZER_AGREEMENT_HISTORY: readonly LegalVersion[] = [
   {
-    version: "2026-12-09",
+    version: "2026-12-24",
     changes: {
       en: [
         "Entry fees are an administration fee for running the event. They never fund prizes, and every declared prize must name an external source — a sponsor, a grant, or your own funds.",
-        "MY Chess Tour's commission is 8% of the entry fee, rounded down to the sen, and always deducted from your revenue. Players pay exactly your entry fee.",
-        "MY Chess Tour may change the commission rate. An increase takes effect no earlier than 4 weeks after we email you about it, and a reduction may take effect immediately. A tournament's rate is fixed when it is published, and later changes never apply to it, whether or not anyone has registered.",
+        "MY Chess Tour's commission on each paid entry is a percentage of the entry fee, or a minimum amount if that is higher, as set by your pricing plan and shown when you create a tournament. It is always deducted from your revenue: players pay exactly your entry fee, and free entries pay no commission.",
+        "MY Chess Tour may change the commission rate and minimum. An increase takes effect no earlier than 30 days after we email you about it, and a reduction may take effect immediately. A tournament's rate and minimum are fixed when it is published, and later changes never apply to it, whether or not anyone has registered.",
         "Payouts are your net revenue in full, disbursed automatically three days after the tournament's final scheduled session in the venue's timezone. MYR only, minimum RM 10.",
         "Early payouts are capped at 50% of net revenue, limited to two per tournament, available even while registration is still open, and granted at the platform's discretion.",
         "Early payouts are advances: if a tournament is later cancelled or refunded, the shortfall is repayable, and if a significant amount is not repaid on demand we may take legal action to recover it.",
@@ -73,8 +73,8 @@ export const ORGANIZER_AGREEMENT_HISTORY: readonly LegalVersion[] = [
       ],
       ms: [
         "Yuran penyertaan ialah yuran pentadbiran untuk menganjurkan acara. Yuran ini tidak sekali-kali membiayai hadiah, dan setiap hadiah yang diisytiharkan mesti menamakan sumber luar — penaja, geran atau dana anda sendiri.",
-        "Komisen MY Chess Tour ialah 8% daripada yuran penyertaan, dibundarkan ke bawah kepada sen, dan sentiasa ditolak daripada hasil anda. Pemain membayar tepat yuran penyertaan anda.",
-        "MY Chess Tour boleh mengubah kadar komisen. Kenaikan berkuat kuasa tidak lebih awal daripada 4 minggu selepas kami menghantar e-mel kepada anda mengenainya, dan penurunan boleh berkuat kuasa serta-merta. Kadar sesuatu kejohanan ditetapkan apabila ia diterbitkan, dan perubahan kemudian tidak sekali-kali terpakai kepadanya, sama ada atau tidak sesiapa telah mendaftar.",
+        "Komisen MY Chess Tour bagi setiap penyertaan berbayar ialah peratusan daripada yuran penyertaan, atau amaun minimum jika amaun itu lebih tinggi, mengikut pelan harga anda dan dipaparkan semasa anda membuat kejohanan. Ia sentiasa ditolak daripada hasil anda: pemain membayar tepat yuran penyertaan anda, dan penyertaan percuma tidak dikenakan komisen.",
+        "MY Chess Tour boleh mengubah kadar dan minimum komisen. Kenaikan berkuat kuasa tidak lebih awal daripada 30 hari selepas kami menghantar e-mel kepada anda mengenainya, dan penurunan boleh berkuat kuasa serta-merta. Kadar dan minimum sesuatu kejohanan ditetapkan apabila ia diterbitkan, dan perubahan kemudian tidak sekali-kali terpakai kepadanya, sama ada atau tidak sesiapa telah mendaftar.",
         "Pembayaran ialah hasil bersih anda sepenuhnya, dibayar secara automatik tiga hari selepas sesi terakhir yang dijadualkan bagi kejohanan mengikut zon waktu tempat kejohanan. MYR sahaja, minimum RM 10.",
         "Pembayaran awal dihadkan kepada 50% daripada hasil bersih, paling banyak dua bagi setiap kejohanan, boleh diminta walaupun pendaftaran masih dibuka, dan diberikan mengikut budi bicara platform.",
         "Pembayaran awal ialah pendahuluan: jika kejohanan kemudiannya dibatalkan atau bayaran balik dibuat, kekurangannya perlu dibayar balik, dan jika amaun yang ketara tidak dibayar balik apabila dituntut, kami boleh mengambil tindakan undang-undang untuk mendapatkannya semula.",

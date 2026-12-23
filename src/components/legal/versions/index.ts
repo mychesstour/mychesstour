@@ -2,8 +2,8 @@ import type { ComponentType } from "react";
 import type { Locale } from "@/i18n/locales";
 import type { LegalDocument } from "@/lib/reference/legal";
 import type { LegalContentProps } from "../shared";
-import OrganizerAgreementEn20261209 from "./organizer-agreement/2026-12-09/OrganizerAgreementEn";
-import OrganizerAgreementMs20261209 from "./organizer-agreement/2026-12-09/OrganizerAgreementMs";
+import OrganizerAgreementEn20261224 from "./organizer-agreement/2026-12-24/OrganizerAgreementEn";
+import OrganizerAgreementMs20261224 from "./organizer-agreement/2026-12-24/OrganizerAgreementMs";
 import PrivacyEn20261223 from "./privacy/2026-12-23/PrivacyEn";
 import PrivacyMs20261223 from "./privacy/2026-12-23/PrivacyMs";
 import TermsEn20261223 from "./terms/2026-12-23/TermsEn";
@@ -21,9 +21,9 @@ export const LEGAL_VERSIONS: Readonly<
     "2026-12-23": { en: PrivacyEn20261223, ms: PrivacyMs20261223 },
   },
   organizerAgreement: {
-    "2026-12-09": {
-      en: OrganizerAgreementEn20261209,
-      ms: OrganizerAgreementMs20261209,
+    "2026-12-24": {
+      en: OrganizerAgreementEn20261224,
+      ms: OrganizerAgreementMs20261224,
     },
   },
 };
