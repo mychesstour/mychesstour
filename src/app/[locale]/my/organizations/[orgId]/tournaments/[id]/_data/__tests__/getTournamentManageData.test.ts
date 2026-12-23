@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const {
   builders,
   mockFrom,
+  mockUserFrom,
   mockRpc,
   mockGetAuthClaims,
   mockHasGlobal,
@@ -41,6 +42,7 @@ const {
     return {
       builders,
       mockFrom: vi.fn((table: keyof typeof builders) => builders[table]),
+      mockUserFrom: vi.fn((table: keyof typeof builders) => builders[table]),
       mockRpc: vi.fn().mockResolvedValue({ data: [], error: null }),
       mockGetAuthClaims: vi.fn(),
       mockHasGlobal: vi.fn(),
@@ -56,6 +58,10 @@ vi.mock("@/services/reschedules/manage", () => ({
 
 vi.mock("@/services/supabase/admin", () => ({
   supabaseAdmin: { from: mockFrom, rpc: mockRpc },
+}));
+
+vi.mock("@/services/supabase/server", () => ({
+  createClient: vi.fn(async () => ({ from: mockUserFrom })),
 }));
 
 vi.mock("@/services/supabase/permission", () => ({
@@ -196,6 +202,21 @@ describe("getAdminTournamentManageData", () => {
     };
     const result = await getAdminTournamentManageData(TOUR_ID);
     expect(result).toMatchObject({ ok: false, status: 404 });
+  });
+});
+
+describe("the tournament and its private details", () => {
+  it.each([
+    ["organizer", () => getTournamentManageData(ORG_ID, TOUR_ID)],
+    ["platform admin", () => getAdminTournamentManageData(TOUR_ID)],
+  ])("are read with the %s's own access", async (_label, load) => {
+    builders.organizations.result = {
+      data: { id: ORG_ID, approved_at: "2026-01-01T00:00:00Z" },
+      error: null,
+    };
+    expect((await load()).ok).toBe(true);
+    expect(mockUserFrom).toHaveBeenCalledWith("tournaments");
+    expect(mockFrom).not.toHaveBeenCalledWith("tournaments");
   });
 });
 

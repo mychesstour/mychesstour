@@ -4,6 +4,7 @@ import {
   type RestrictionItem,
 } from "@/lib/tournaments/restrictions";
 import { supabaseAdmin } from "@/services/supabase/admin";
+import { createClient } from "@/services/supabase/server";
 import {
   getAuthClaims,
   hasGlobalPermission,
@@ -217,7 +218,8 @@ async function loadTournamentManageData(
   orgId: string | null,
   canViewRefunds: boolean,
 ): Promise<TournamentManageResult> {
-  let query = supabaseAdmin
+  const supabase = await createClient();
+  let query = supabase
     .from("tournaments")
     .select(
       "id, name, description, status, start_date, end_date, registration_deadline, registration_closed_at, venue_name, venue_state, venue_city, venue_country, timezone, time_control_category, rounds, format, base_minutes, increment_seconds, delay_seconds, is_fide_rated, is_national_rated, max_participants, entry_fees, prizes, max_rating, min_age, max_age, age_cutoff_date, nationality, gender, organization_id, organization:organizations!organization_id(name), details:tournament_details(commission_rate, commission_min_cents, beneficiary_organization_id, beneficiary_accepted_at, beneficiary:organizations!beneficiary_organization_id(name)), schedule:tournament_schedule_items(title, starts_at, ends_at, sort_order)",
