@@ -31,7 +31,7 @@
 --       a blank registered name; a refusal changes nothing
 --   A1  audit snapshots of a document redact the storage path and file name,
 --       and carry the organization_id
---   S1  reads: platform.org_application.read only, not the applicant; clients
+--   S1  reads: the uploader and platform.org_application.read, no one else; clients
 --       call neither function
 --
 -- Approving an application (review_organization_application) and the
@@ -297,7 +297,13 @@ BEGIN
   SET LOCAL ROLE authenticated;
   SELECT count(*) INTO v_count FROM organization_documents WHERE organization_id = v_org;
   RESET ROLE;
-  IF v_count <> 0 THEN RAISE EXCEPTION 'S1 FAIL: the applicant reads % document rows', v_count; END IF;
+  IF v_count <> 2 THEN RAISE EXCEPTION 'S1 FAIL: the applicant reads % of their 2 document rows', v_count; END IF;
+  PERFORM set_config('request.jwt.claims',
+    json_build_object('sub', test.account('doc.outsider@gmail.com', 'Dot', 'Outsider'), 'role', 'authenticated')::text, true);
+  SET LOCAL ROLE authenticated;
+  SELECT count(*) INTO v_count FROM organization_documents;
+  RESET ROLE;
+  IF v_count <> 0 THEN RAISE EXCEPTION 'S1 FAIL: an outsider reads % document rows', v_count; END IF;
   BEGIN
     SET LOCAL ROLE authenticated;
     PERFORM pg_temp.apply(v_user, 'Client Club', 'institution', NULL, pg_temp.docs(v_user, ARRAY['a.pdf']), 'Client');
@@ -312,7 +318,7 @@ BEGIN
   RESET ROLE;
   IF v_count <> 2 THEN RAISE EXCEPTION 'S1 FAIL: the admin reads % document rows', v_count; END IF;
   PERFORM set_config('request.jwt.claims', '{}', true);
-  RAISE NOTICE 'S1 PASS — admins read documents; clients call neither function';
+  RAISE NOTICE 'S1 PASS — the uploader and admins read documents; clients call neither function';
 
   RAISE NOTICE 'ALL SCENARIOS PASSED';
 END $$;

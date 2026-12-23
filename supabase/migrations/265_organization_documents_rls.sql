@@ -6,6 +6,12 @@
 
 ALTER TABLE organization_documents ENABLE ROW LEVEL SECURITY;
 
+-- The applicant amending a rejected application sees what they uploaded. The
+-- storage policy (266) already lets the uploader open the files.
+CREATE POLICY "Uploaders can view own org documents"
+ON organization_documents FOR SELECT
+USING (uploaded_by = (SELECT auth.uid()));
+
 CREATE POLICY "Platform admins can view org documents"
 ON organization_documents FOR SELECT
 USING (has_global_permission('platform.org_application.read'));
