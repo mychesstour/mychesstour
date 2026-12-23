@@ -469,13 +469,23 @@ BEGIN
 
     -- The approved application. A society's registered name is the one on
     -- its ROS registration, which payout holder names are matched against
-    -- (#374).
+    -- (#374). The national federation (the last one) is a sports body
+    -- registered with the Sports Commissioner, on the sports-body plan.
     INSERT INTO public.organization_applications (
       organization_id, registered_name, registration_number, entity_type,
       status, submitted_by, submitted_at, reviewed_by, reviewed_at
     ) VALUES (
-      new_org_id, upper(org_names[i]), 'PPM-' || lpad((1000 + i)::text, 6, '0') || '-14',
-      'society', 'approved', new_user_id, v_org_created, v_admin_id, v_org_reviewed
+      new_org_id, upper(org_names[i]),
+      CASE WHEN i = 5 THEN 'PJS-' ELSE 'PPM-' END || lpad((1000 + i)::text, 6, '0') || '-14',
+      CASE WHEN i = 5 THEN 'sports_body' ELSE 'society' END::org_entity_type,
+      'approved', new_user_id, v_org_created, v_admin_id, v_org_reviewed
+    );
+
+    INSERT INTO public.organization_pricing_plans (organization_id, plan, created_at)
+    VALUES (
+      new_org_id,
+      CASE WHEN i = 5 THEN 'sports_body' ELSE 'standard' END::pricing_plan,
+      v_org_reviewed
     );
 
     INSERT INTO public.organization_memberships (organization_id, user_id, role_id, joined_at)
