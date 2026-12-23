@@ -17,8 +17,9 @@
 --       account going clears the column, and the organization's hard delete
 --       takes its applications with it
 --   A5  every change is audited
---   A6  reads: admins holding platform.org_application.read only; clients
---       write nothing
+--   A6  reads: an applicant sees their own submissions and nobody else's;
+--       admins holding platform.org_application.read see all; anyone else,
+--       signed in or not, sees none; clients write nothing
 --
 -- HOW TO RUN: paste into the Supabase SQL editor AFTER applying the current
 -- migrations. Runs inside a transaction that ROLLBACKs, so it builds throwaway
@@ -38,6 +39,9 @@ DECLARE
   v_first      integer;
   v_second     integer;
   v_count      integer;
+  v_outsider   uuid;
+  v_other      uuid;
+  v_other_org  uuid;
   v_type       org_entity_type;
 BEGIN
   -- ---- fixtures ------------------------------------------------------------
@@ -172,15 +176,24 @@ BEGIN
   v_org := test.organization('READ ORG', false, v_owner);
   INSERT INTO organization_applications (organization_id, registered_name, entity_type, submitted_by)
     VALUES (v_org, 'Aisha Applicant', 'independent', v_owner);
+  v_other := test.account('other.applicant@gmail.com', 'Omar', 'Other');
+  v_other_org := test.organization('OTHER READ ORG', false, v_other);
+  INSERT INTO organization_applications (organization_id, registered_name, entity_type, submitted_by)
+    VALUES (v_other_org, 'Omar Other', 'independent', v_other);
 
   PERFORM set_config('request.jwt.claims',
     json_build_object('sub', v_owner_auth, 'role', 'authenticated')::text, true);
   SET LOCAL ROLE authenticated;
-  SELECT count(*) INTO v_count FROM organization_applications WHERE organization_id = v_org;
+  SELECT count(*) INTO v_count FROM organization_applications WHERE organization_id IN (v_org, v_other_org);
   RESET ROLE;
-  IF v_count <> 0 THEN
-    RAISE EXCEPTION 'A6 FAIL: the applicant reads % applications through the table', v_count;
+  IF v_count <> 1 THEN
+    RAISE EXCEPTION 'A6 FAIL: the applicant reads % applications, not their own one', v_count;
   END IF;
+  SET LOCAL ROLE authenticated;
+  IF EXISTS (SELECT 1 FROM organization_applications WHERE submitted_by IS DISTINCT FROM v_owner) THEN
+    RAISE EXCEPTION 'A6 FAIL: the applicant reads someone else''s application';
+  END IF;
+  RESET ROLE;
   BEGIN
     SET LOCAL ROLE authenticated;
     INSERT INTO organization_applications (organization_id, registered_name, entity_type, submitted_by)
@@ -193,13 +206,29 @@ BEGIN
   PERFORM set_config('request.jwt.claims',
     json_build_object('sub', v_admin, 'role', 'authenticated')::text, true);
   SET LOCAL ROLE authenticated;
-  SELECT count(*) INTO v_count FROM organization_applications WHERE organization_id = v_org;
+  SELECT count(*) INTO v_count FROM organization_applications WHERE organization_id IN (v_org, v_other_org);
   RESET ROLE;
-  IF v_count <> 1 THEN
-    RAISE EXCEPTION 'A6 FAIL: the admin reads % of 1 application', v_count;
+  IF v_count <> 2 THEN
+    RAISE EXCEPTION 'A6 FAIL: the admin reads % of 2 applications', v_count;
+  END IF;
+
+  v_outsider := test.account('no.application@gmail.com', 'Nora', 'None');
+  PERFORM set_config('request.jwt.claims',
+    json_build_object('sub', v_outsider, 'role', 'authenticated')::text, true);
+  SET LOCAL ROLE authenticated;
+  SELECT count(*) INTO v_count FROM organization_applications;
+  RESET ROLE;
+  IF v_count <> 0 THEN
+    RAISE EXCEPTION 'A6 FAIL: an account with no application reads %', v_count;
   END IF;
   PERFORM set_config('request.jwt.claims', '{}', true);
-  RAISE NOTICE 'A6 PASS — admins read applications; clients write none';
+  SET LOCAL ROLE anon;
+  SELECT count(*) INTO v_count FROM organization_applications;
+  RESET ROLE;
+  IF v_count <> 0 THEN
+    RAISE EXCEPTION 'A6 FAIL: a visitor reads % applications', v_count;
+  END IF;
+  RAISE NOTICE 'A6 PASS — applicants read their own, admins all; clients write none';
 
   RAISE NOTICE 'ALL SCENARIOS PASSED';
 END $$;

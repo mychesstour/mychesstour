@@ -602,7 +602,7 @@ Constraints on `organizer_agreement_acceptances`:
 
 ### organization_applications
 
-History of an organizer application (#582). Append-only: every submission is a new row and is never overwritten; a resubmission after a rejection adds another row. The only change a row takes is its review, `pending` → `approved` or `rejected`. Written server-side only; platform admins with `platform.org_application.read` can read it.
+History of an organizer application (#582). Append-only: every submission is a new row and is never overwritten; a resubmission after a rejection adds another row. The only change a row takes is its review, `pending` → `approved` or `rejected`. Written server-side only; the applicant (`submitted_by`) can read their own submissions, and platform admins with `platform.org_application.read` can read them all.
 
 | column                 | data_type         | required / optional       | usage / purpose                                                                                                                   | visibility |
 | ---------------------- | ----------------- | ------------------------- | --------------------------------------------------------------------------------------------------------------------------------- | --- |
@@ -2053,6 +2053,7 @@ Every policy once the rewrite is done, by table in table order, with what happen
 | `audit_logs` | private | Org admins can view org-scoped audit logs | SELECT | `owner` (`org.audit_log.read`) | rewrite | Checks `org.manage`, now `org.audit_log.read` |
 | `audit_logs` | private | Users can view own account audit logs | SELECT | the account holder, for their own account and player rows | rewrite | `player_profiles` is now `players` / `player_details`; calls `app_user_id`, which is dropped, so it compares with `(select auth.uid())` |
 | `organizer_agreement_acceptances` | private | Platform admins can view organizer agreement acceptances | SELECT | `platform_admin` (`platform.org_application.read`) | new | Checks `platform.org_application.read`: the agreement is first accepted in the application |
+| `organization_applications` | private | Applicants can view own applications | SELECT | the account holder who submitted it (`submitted_by`) | new | `submitted_by = (select auth.uid())`, so an applicant sees each of their submissions and its review |
 | `organization_applications` | private | Platform admins can view organization applications | SELECT | `platform_admin` (`platform.org_application.read`) | new | Checks `platform.org_application.read` |
 | `organization_pricing_plans` | private | Org staff can view their pricing plans | SELECT | `owner`, `admin` (`pricing_plan.read`) | new | Checks `pricing_plan.read` in the organization |
 | `organization_pricing_plans` | private | Platform admins can view pricing plans | SELECT | `platform_admin` (`platform.org_pricing_plan.read`) | new | Checks `platform.org_pricing_plan.read` |
