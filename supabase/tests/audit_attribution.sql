@@ -45,7 +45,7 @@ BEGIN
   -- ---- fixtures -------------------------------------------------------------
   v_a := test.account('attr-a@test.local', 'Ana', 'Actor', v_auth_a);
   v_b := test.account('attr-b@test.local', 'Ben', 'Bystander', v_auth_b);
-  INSERT INTO organizations (name, entity_type) VALUES ('ATTRIBUTION ORG', 'individual') RETURNING id INTO v_org;
+  v_org := test.organization('ATTRIBUTION ORG');
 
   -- ---- A1: nothing set --------------------------------------------------------
   PERFORM set_config('request.jwt.claims', '', true);
@@ -154,20 +154,19 @@ BEGIN
   RAISE NOTICE 'A6 PASS — app.audit_* settings win; context cut to 100';
 
   -- ---- A7: through a SECURITY DEFINER function -------------------------------
-  -- record_sensitive_data_consent is not audited, but set_player_bank_account
-  -- (player_bank_accounts) is, and it is called exactly this way by the server.
+  -- create_helper_invitation writes helper_invitations, which is audited, and
+  -- the server calls it exactly this way.
   PERFORM set_config('request.headers',
-    json_build_object('x-audit-actor', v_a, 'x-audit-context', 'profile.banking')::text, true);
-  PERFORM record_sensitive_data_consent(test.pid(v_a), 'financial', true, '2026-11-19');
+    json_build_object('x-audit-actor', v_a, 'x-audit-context', 'helper.invite')::text, true);
   SELECT max(id) INTO v_id FROM audit_logs;
-  PERFORM set_player_bank_account(test.pid(v_a), 'MBBEMYKL', 'Maybank', 'Ana Actor', '514100001234');
-  IF NOT EXISTS (SELECT 1 FROM audit_logs WHERE id > v_id AND table_name = 'player_bank_accounts') THEN
-    RAISE EXCEPTION 'A7 FAIL: set_player_bank_account wrote no audit row';
+  PERFORM create_helper_invitation(v_a, 'attr-helper@test.local', 'carer', repeat('a', 64));
+  IF NOT EXISTS (SELECT 1 FROM audit_logs WHERE id > v_id AND table_name = 'helper_invitations') THEN
+    RAISE EXCEPTION 'A7 FAIL: create_helper_invitation wrote no audit row';
   END IF;
   IF EXISTS (
     SELECT 1 FROM audit_logs
      WHERE id > v_id
-       AND (changed_by IS DISTINCT FROM v_a OR context <> 'profile.banking')
+       AND (changed_by IS DISTINCT FROM v_a OR context <> 'helper.invite')
   ) THEN
     RAISE EXCEPTION 'A7 FAIL: a row written inside the function was not attributed';
   END IF;

@@ -21,7 +21,9 @@
 --       auth.users.last_sign_in_at clears deleted_at; another change to the
 --       auth user doesn't, and no one else's account moves
 --   E9  reads: a user sees their own account, but not once it is
---       deactivated; an admin holding platform.user.read sees both
+--       deactivated; a deactivated account's player is hidden from the
+--       public and from its owner; an admin holding platform.user.read sees
+--       both of each
 --
 -- HOW TO RUN: paste into the Supabase SQL editor AFTER applying the current
 -- migrations. Runs inside a transaction that ROLLBACKs. A failing assertion
@@ -39,7 +41,9 @@ DECLARE
   v_canon  text;
   v_raised boolean;
   v_admin  uuid;
+  v_dependent uuid;
   v_count  integer;
+  v_hidden integer;
 BEGIN
   -- ---- E1 ------------------------------------------------------------------
   IF canonical_email('  Test@Gmail.com ') <> 'test@gmail.com' THEN
@@ -213,6 +217,14 @@ BEGIN
   -- ---- E9 ------------------------------------------------------------------
   -- v_mailbox is live again after E8; v_b is still deactivated.
   v_admin := test.admin();
+  INSERT INTO players (first_name, last_name) VALUES ('No', 'Account') RETURNING id INTO v_dependent;
+  SET LOCAL ROLE anon;
+  SELECT count(*), count(*) FILTER (WHERE user_id = v_b) INTO v_count, v_hidden
+    FROM players WHERE user_id IN (v_mailbox, v_b) OR id = v_dependent;
+  RESET ROLE;
+  IF v_count <> 2 OR v_hidden <> 0 THEN
+    RAISE EXCEPTION 'E9 FAILED: the public reads % players, % of a deactivated account', v_count, v_hidden;
+  END IF;
   PERFORM set_config('request.jwt.claims',
     json_build_object('sub', v_mailbox, 'role', 'authenticated')::text, true);
   SET LOCAL ROLE authenticated;
@@ -224,7 +236,8 @@ BEGIN
   PERFORM set_config('request.jwt.claims',
     json_build_object('sub', v_b, 'role', 'authenticated')::text, true);
   SET LOCAL ROLE authenticated;
-  SELECT count(*) INTO v_count FROM users WHERE id IN (v_mailbox, v_b);
+  SELECT (SELECT count(*) FROM users WHERE id IN (v_mailbox, v_b))
+       + (SELECT count(*) FROM players WHERE user_id = v_b) INTO v_count;
   RESET ROLE;
   IF v_count <> 0 THEN
     RAISE EXCEPTION 'E9 FAILED: a deactivated account reads % rows', v_count;
@@ -232,10 +245,11 @@ BEGIN
   PERFORM set_config('request.jwt.claims',
     json_build_object('sub', v_admin, 'role', 'authenticated')::text, true);
   SET LOCAL ROLE authenticated;
-  SELECT count(*) INTO v_count FROM users WHERE id IN (v_mailbox, v_b);
+  SELECT (SELECT count(*) FROM users WHERE id IN (v_mailbox, v_b))
+       + (SELECT count(*) FROM players WHERE user_id IN (v_mailbox, v_b)) INTO v_count;
   RESET ROLE;
-  IF v_count <> 2 THEN
-    RAISE EXCEPTION 'E9 FAILED: the admin reads % of the 2 accounts', v_count;
+  IF v_count <> 4 THEN
+    RAISE EXCEPTION 'E9 FAILED: the admin reads % of the 2 accounts and 2 players', v_count;
   END IF;
   PERFORM set_config('request.jwt.claims', '{}', true);
 

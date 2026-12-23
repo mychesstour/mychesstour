@@ -132,6 +132,7 @@ DECLARE
   -- nothing sensitive.
   v_client_callable text[] := ARRAY[
     'app_player_id',
+    'player_account_is_deleted',
     'can_act_for',
     'has_global_permission',
     'has_org_permission',
