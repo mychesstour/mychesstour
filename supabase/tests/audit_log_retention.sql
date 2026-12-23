@@ -5,15 +5,16 @@
 --   R1  a pointer-only registrations update (current_payment_id) writes no
 --       audit row; the checkout writes the registration and payment inserts
 --       only; any other registrations update is still audited
---   R2  the policy names no financial table, and every table it names is one
---       that is actually audited
+--   R2  the policy names every audited table and no other; money tables are
+--       kept 7 years and the rest 1 year, with registrations split by whether
+--       they were paid for
 --   R3  dry run reports per-table counts and deletes nothing
---   R4  a real run deletes rows past retention: 1-year tables, and an unpaid
---       registration's 30 days after its tournament closed registration. It
---       keeps recent rows, an unpaid registration on a tournament still open
---       or closed under 30 days ago however old its rows, paid and confirmed
---       registrations however old, and every financial table's rows however
---       old, even with an unbounded limit
+--   R4  a real run deletes rows past retention: 1-year tables, an unpaid
+--       registration's rows over 1 year old once its tournament closed
+--       registration, and money rows over 7 years old. It keeps recent rows,
+--       an unpaid registration on a tournament still open however old its
+--       rows, and 6-year-old rows of paid registrations and of every money
+--       table, even with an unbounded limit
 --   R5  p_limit caps the rows deleted per call
 --   R6  bad arguments are refused, and only service_role may execute the
 --       functions
@@ -34,9 +35,12 @@ BEGIN;
 DO $$
 DECLARE
   c_financial constant text[] := ARRAY[
-    'payments', 'refunds', 'payouts', 'prize_awards', 'prize_fundings',
-    'organization_bank_accounts', 'player_bank_accounts',
-    'tournaments', 'tournament_cancellation_requests'
+    'payments', 'checkout_attempts', 'refunds', 'chargebacks', 'payouts',
+    'early_payout_requests', 'organization_bank_accounts',
+    'organization_pricing_plans', 'commission_rates', 'tournaments',
+    'tournament_details', 'tournament_entry_fees', 'tournament_prizes',
+    'tournament_cancellation_requests', 'tournament_reschedule_requests',
+    'tournament_reschedule_responses'
   ];
   v_org          uuid;
   v_tournament   uuid;
@@ -61,6 +65,8 @@ DECLARE
   v_fin_ids      bigint[];
   v_eligible     bigint;
   v_raised       boolean;
+  v_names        text;
+  v_old_ids      bigint[];
   v_row          record;
 BEGIN
   -- ---- fixtures -------------------------------------------------------------
@@ -153,38 +159,56 @@ BEGIN
   UPDATE tournaments SET registration_closed_at = now() - interval '10 days' WHERE id = v_recent_t;
 
   -- ===== R2 ==================================================================
-  IF EXISTS (SELECT 1 FROM audit_log_retention() WHERE audited_table = ANY (c_financial)) THEN
-    RAISE EXCEPTION 'R2 FAILED: the retention policy names a financial table';
+  SELECT string_agg(COALESCE(p.audited_table, t.relname), ', ') INTO v_names
+    FROM (SELECT DISTINCT audited_table FROM audit_log_retention()) p
+    FULL JOIN (
+      SELECT c.relname::text FROM pg_trigger g JOIN pg_class c ON c.oid = g.tgrelid
+      WHERE g.tgname = 'audit_trail'
+    ) t ON t.relname = p.audited_table
+    WHERE p.audited_table IS NULL OR t.relname IS NULL;
+  IF v_names IS NOT NULL THEN
+    RAISE EXCEPTION 'R2 FAILED: audited with no retention period, or the reverse: %. Add it to audit_log_retention().', v_names;
   END IF;
-  FOR v_row IN SELECT audited_table FROM audit_log_retention() LOOP
-    IF NOT EXISTS (
-      SELECT 1 FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid
-      WHERE t.tgname = 'audit_trail' AND c.relname = v_row.audited_table
-    ) THEN
-      RAISE EXCEPTION 'R2 FAILED: policy names %, which is not audited', v_row.audited_table;
-    END IF;
-  END LOOP;
+  SELECT string_agg(p.audited_table || ' ' || p.keep_for || ' ' || p.scope, ', ') INTO v_names
+    FROM audit_log_retention() p
+    WHERE (p.audited_table, p.keep_for, p.scope) NOT IN (
+      ('registrations', interval '7 years', 'paid'), ('registrations', interval '1 year', 'unpaid'))
+      AND (p.scope <> 'all'
+           OR p.keep_for <> CASE WHEN p.audited_table = ANY (c_financial)
+                                 THEN interval '7 years' ELSE interval '1 year' END);
+  IF v_names IS NOT NULL THEN
+    RAISE EXCEPTION 'R2 FAILED: wrong period for %', v_names;
+  END IF;
 
   -- ---- age the fixtures' history -------------------------------------------
   UPDATE audit_logs SET created_at = now() - interval '2 years'
     WHERE table_name = 'users' AND record_id = v_old_user::text;
-  UPDATE audit_logs SET created_at = now() - interval '10 years'
+  UPDATE audit_logs SET created_at = now() - interval '6 years'
     WHERE (table_name = 'registrations' AND record_id = v_paid_reg::text)
        OR (table_name = 'payments' AND record_id IN (v_paid_pay::text, v_unpaid_pay::text))
        OR (table_name = 'tournaments' AND record_id = v_tournament::text);
-  UPDATE audit_logs SET created_at = now() - interval '60 days'
+  UPDATE audit_logs SET created_at = now() - interval '13 months'
     WHERE table_name = 'registrations'
-      AND record_id IN (v_unpaid_reg::text, v_closed_reg::text, v_rclosed_reg::text);
+      AND record_id IN (v_unpaid_reg::text, v_closed_reg::text);
+  UPDATE audit_logs SET created_at = now() - interval '11 months'
+    WHERE table_name = 'registrations' AND record_id = v_rclosed_reg::text;
   UPDATE audit_logs SET created_at = now() - interval '10 days'
     WHERE table_name = 'registrations' AND record_id = v_recent_reg::text;
 
   WITH ins AS (
     INSERT INTO audit_logs (table_name, record_id, action, new_data, created_at)
-    SELECT t, gen_random_uuid()::text, 'INSERT', '{}'::jsonb, now() - interval '10 years'
+    SELECT t, gen_random_uuid()::text, 'INSERT', '{}'::jsonb, now() - interval '6 years'
     FROM unnest(c_financial) AS t
     RETURNING id
   )
   SELECT array_agg(id) INTO v_fin_ids FROM ins;
+  WITH ins AS (
+    INSERT INTO audit_logs (table_name, record_id, action, new_data, created_at)
+    SELECT t, gen_random_uuid()::text, 'INSERT', '{}'::jsonb, now() - interval '8 years'
+    FROM unnest(c_financial) AS t
+    RETURNING id
+  )
+  SELECT array_agg(id) INTO v_old_ids FROM ins;
 
   -- ===== R3 ==================================================================
   SELECT count(*) INTO v_m FROM audit_logs;
@@ -192,7 +216,7 @@ BEGIN
   IF v_n < 1 THEN
     RAISE EXCEPTION 'R3 FAILED: dry run reports no users rows past retention';
   END IF;
-  SELECT eligible INTO v_n FROM prune_audit_logs(true) WHERE audited_table = 'registrations';
+  SELECT sum(eligible) INTO v_n FROM prune_audit_logs(true) WHERE audited_table = 'registrations';
   IF v_n < 1 THEN
     RAISE EXCEPTION 'R3 FAILED: dry run reports no unpaid registration rows past retention';
   END IF;
@@ -224,14 +248,14 @@ BEGIN
     RAISE EXCEPTION 'R4 FAILED: a 2-year-old users row survived';
   END IF;
   IF EXISTS (SELECT 1 FROM audit_logs WHERE table_name = 'registrations' AND record_id = v_closed_reg::text) THEN
-    RAISE EXCEPTION 'R4 FAILED: an unpaid registration on a tournament closed 40 days ago kept its history';
+    RAISE EXCEPTION 'R4 FAILED: an unpaid registration kept 13-month-old history after registration closed';
   END IF;
   SELECT count(*) INTO v_n FROM audit_logs WHERE table_name = 'registrations' AND record_id = v_unpaid_reg::text;
   IF v_n <> 2 THEN
     RAISE EXCEPTION 'R4 FAILED: an unpaid registration on an open tournament lost history (% rows left)', v_n;
   END IF;
   IF NOT EXISTS (SELECT 1 FROM audit_logs WHERE table_name = 'registrations' AND record_id = v_rclosed_reg::text) THEN
-    RAISE EXCEPTION 'R4 FAILED: an unpaid registration on a tournament closed 10 days ago lost its history';
+    RAISE EXCEPTION 'R4 FAILED: an unpaid registration lost 11-month-old history';
   END IF;
   IF NOT EXISTS (SELECT 1 FROM audit_logs WHERE table_name = 'users' AND record_id = v_recent_user::text) THEN
     RAISE EXCEPTION 'R4 FAILED: a recent users row was deleted';
@@ -251,7 +275,10 @@ BEGIN
   END IF;
   SELECT count(*) INTO v_n FROM audit_logs WHERE id = ANY (v_fin_ids);
   IF v_n <> array_length(c_financial, 1) THEN
-    RAISE EXCEPTION 'R4 FAILED: % of % decade-old financial audit rows survived', v_n, array_length(c_financial, 1);
+    RAISE EXCEPTION 'R4 FAILED: % of % 6-year-old money rows survived', v_n, array_length(c_financial, 1);
+  END IF;
+  IF EXISTS (SELECT 1 FROM audit_logs WHERE id = ANY (v_old_ids)) THEN
+    RAISE EXCEPTION 'R4 FAILED: an 8-year-old money row survived';
   END IF;
   IF EXISTS (SELECT 1 FROM prune_audit_logs(true) WHERE eligible <> 0) THEN
     RAISE EXCEPTION 'R4 FAILED: rows past retention remain after an unbounded run';

@@ -241,11 +241,13 @@ export default function PrivacyEn({ variant }: LegalContentProps) {
               <tr>
                 <td>Audit and change-history records</td>
                 <td>
-                  History of payments, refunds, payouts, prizes, bank accounts
-                  and tournaments retained for 7 years. Other change history
-                  deleted after 1 year. For a registration that was never paid,
-                  deleted 30 days after the tournament&apos;s registration
-                  closes. Personal fields anonymised alongside the account
+                  History of payments, refunds, payouts, prizes, bank accounts,
+                  tournaments and paid registrations retained for 7 years. Other
+                  change history deleted after 1 year (for an unpaid
+                  registration, not before the tournament&apos;s registration
+                  closes). When an account is deleted, its change history is
+                  deleted with it, except the history kept for 7 years, where
+                  personal fields are anonymised
                 </td>
               </tr>
               <tr>

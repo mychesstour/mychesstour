@@ -1620,11 +1620,6 @@ isOneToOne: false
 "anonymise_jsonb_except":
 { Args: { "p_data": Json,"p_keep": (string)[] }; Returns: Json
                            },
-"anonymise_user_audit_logs":
-{ Args: { "p_user_id": string }; Returns: {
-              "changed_by_cleared": number,"snapshots_anonymised": number
-            }[]
-                           },
 "app_player_id":
 { Args: Record<PropertyKey, never>; Returns: string
                            },
@@ -2006,6 +2001,11 @@ isOneToOne: false
               "audited_table": string,"deleted": number,"eligible": number
             }[]
                            },
+"purge_account_audit_logs":
+{ Args: { "p_user_id": string }; Returns: {
+              "changed_by_cleared": number,"rows_anonymised": number,"rows_deleted": number
+            }[]
+                           },
 "queue_payout":
 { Args: { "p_amount_cents": number,"p_early_payout_request_id"?: number,"p_requested_by": string,"p_tournament_id": string }; Returns: string
                            },
@@ -2047,6 +2047,9 @@ isOneToOne: false
                            },
 "refund_fire_due":
 { Args: { "p_last_fired_at": string,"p_min_age": string }; Returns: boolean
+                           },
+"registration_was_paid":
+{ Args: { "p_registration_id": string }; Returns: boolean
                            },
 "release_funded_tournament":
 { Args: { "p_tournament_id": string }; Returns: boolean
