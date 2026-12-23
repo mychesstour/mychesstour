@@ -1949,6 +1949,9 @@ isOneToOne: false
 "shift_entry_fee_validity":
 { Args: { "p_days": number,"p_fees": Json }; Returns: Json
                            },
+"start_account_handover":
+{ Args: { "p_dependent_player_id": string,"p_email": string,"p_guardian_user_id": string,"p_token_hash": string }; Returns: Json
+                           },
 "start_checkout":
 { Args: { "p_items": Json,"p_payer_user_id": string,"p_tournament_id": string }; Returns: Json
                            },

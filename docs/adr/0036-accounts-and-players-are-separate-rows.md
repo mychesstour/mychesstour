@@ -14,7 +14,8 @@
   `users!fk(email, ...players!user_id(first_name, last_name, avatar_path))`.
   The avatar moved from `users` to `players` (`players/<player id>/…`).
 - Update (2026-12-22): since #1090 `account_claims` is `account_handover`
-  and `link_claimed_account` is gone. `handle_new_user` always creates a new
+  and `link_claimed_account` is gone. `start_account_handover` starts or
+  renews a handover in one transaction. `handle_new_user` always creates a new
   player, so the accept route (`completeAccountHandover` in
   `src/services/guardianship/account-claims.ts`) creates the verified login,
   then calls `accept_account_handover` (`183_account_handover_functions.sql`).

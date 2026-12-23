@@ -4,7 +4,8 @@
 -- per attempt; server-only, so RLS with no policies. Replaces account_claims.
 -- sent_at is the first send and never changes; a resend issues a new token
 -- and moves expires_at forward (72 hours after the last send).
--- accept_account_handover (183) accepts one, in one transaction.
+-- start_account_handover and accept_account_handover (183) start and accept
+-- one, each in one transaction.
 -- auth_user_id is the auth user the claim was bound to on acceptance; the
 -- doc gives it no foreign key, so the record of the handover survives that
 -- account.

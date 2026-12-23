@@ -26,11 +26,19 @@
 --       guardian who no longer acts for the player, an under-18 and blank
 --       Terms
 --   A9  atomic: a failure in its last write leaves nothing changed
---   A10 only the service role can run it
+--   A10 only the service role can run accept_account_handover and
+--       start_account_handover
+--   A11 start_account_handover starts one for 72 hours; the same mailbox
+--       renews the row (new token, later expiry, sent_at kept), another
+--       mailbox revokes it and starts a new one
+--   A12 it refuses someone who isn't the guardian, a player with an account,
+--       an under-18, a malformed or registered address, and a mailbox with a
+--       pending handover for someone else, and leaves the pending link as it
+--       was
 --
--- Starting and cancelling a handover run in the routes through the service
--- role (src/services/guardianship/account-claims.ts), as does making the
--- login; the vitest suite there covers them.
+-- Cancelling a handover and making the login run in the routes through the
+-- service role (src/services/guardianship/account-claims.ts); the vitest
+-- suite there covers them.
 --
 -- HOW TO RUN: paste into the Supabase SQL editor AFTER applying the current
 -- migrations. Runs inside a transaction that ROLLBACKs, so it builds throwaway
@@ -277,10 +285,95 @@ BEGIN
   -- ===== A10 ==============================================================
   IF has_function_privilege('anon', 'accept_account_handover(text, uuid, text)', 'EXECUTE')
      OR has_function_privilege('authenticated', 'accept_account_handover(text, uuid, text)', 'EXECUTE')
-     OR NOT has_function_privilege('service_role', 'accept_account_handover(text, uuid, text)', 'EXECUTE') THEN
-    RAISE EXCEPTION 'A10 FAIL: only the service role should run it';
+     OR NOT has_function_privilege('service_role', 'accept_account_handover(text, uuid, text)', 'EXECUTE')
+     OR has_function_privilege('anon', 'start_account_handover(uuid, uuid, text, text)', 'EXECUTE')
+     OR has_function_privilege('authenticated', 'start_account_handover(uuid, uuid, text, text)', 'EXECUTE')
+     OR NOT has_function_privilege('service_role', 'start_account_handover(uuid, uuid, text, text)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'A10 FAIL: only the service role should run them';
   END IF;
   RAISE NOTICE 'A10 PASS: server-only';
+END;
+$$;
+
+-- Runs a start that must be refused with p_like and leave every handover as
+-- it was.
+CREATE FUNCTION pg_temp.expect_not_started(
+  p_label text, p_like text, p_guardian uuid, p_player uuid, p_email text
+) RETURNS void
+LANGUAGE plpgsql AS $$
+DECLARE
+  v_before jsonb := (SELECT jsonb_agg(to_jsonb(h) ORDER BY id) FROM account_handover h);
+  v_error  text;
+BEGIN
+  BEGIN
+    PERFORM start_account_handover(p_guardian, p_player, p_email, repeat('0', 64));
+  EXCEPTION WHEN OTHERS THEN
+    v_error := SQLERRM;
+  END;
+  IF v_error IS NULL OR v_error NOT LIKE p_like THEN
+    RAISE EXCEPTION '% FAIL: expected %, got %', p_label, p_like, COALESCE(v_error, 'no error');
+  END IF;
+  IF (SELECT jsonb_agg(to_jsonb(h) ORDER BY id) FROM account_handover h) IS DISTINCT FROM v_before THEN
+    RAISE EXCEPTION '% FAIL: a refused start changed the pending handover', p_label;
+  END IF;
+END;
+$$;
+
+DO $$
+DECLARE
+  v_guardian uuid := test.account('start.guardian@test.local', 'Gwen', 'Guardian');
+  v_stranger uuid := test.account('start.stranger@test.local', 'Sam', 'Stranger');
+  v_bea      uuid := test.dependent('Bea', 'Adult', DATE '1990-01-01');
+  v_cal      uuid := test.dependent('Cal', 'Adult', DATE '1991-01-01');
+  v_kid      uuid := test.dependent('Kit', 'Kid', (current_date - interval '10 years')::date);
+  v_first    account_handover;
+  v_row      account_handover;
+  v_res      jsonb;
+BEGIN
+  INSERT INTO guardianships (guardian_user_id, dependent_player_id, relationship, basis, authorisation_method) VALUES
+    (v_guardian, v_bea, 'carer', 'authorised', 'guardian_attestation'),
+    (v_guardian, v_cal, 'carer', 'authorised', 'guardian_attestation'),
+    (v_guardian, v_kid, 'parent', 'minor', NULL);
+
+  -- ===== A11 ==============================================================
+  v_res := start_account_handover(v_guardian, v_bea, ' Bea.Adult@Gmail.com ', repeat('3', 64));
+  SELECT * INTO v_first FROM account_handover WHERE dependent_player_id = v_bea;
+  IF v_res->>'target_email' <> 'bea.adult@gmail.com' OR (v_res->>'id')::integer <> v_first.id
+     OR v_first.status <> 'pending' OR v_first.guardian_user_id <> v_guardian
+     OR v_first.target_email <> 'bea.adult@gmail.com' OR v_first.token_hash <> repeat('3', 64)
+     OR v_first.expires_at <> now() + interval '72 hours' THEN
+    RAISE EXCEPTION 'A11 FAIL: started % / %', v_res, row_to_json(v_first);
+  END IF;
+
+  UPDATE account_handover SET sent_at = now() - interval '4 days', expires_at = now() - interval '1 day'
+   WHERE id = v_first.id;
+  PERFORM start_account_handover(v_guardian, v_bea, 'beaadult+again@gmail.com', repeat('4', 64));
+  SELECT * INTO v_row FROM account_handover WHERE dependent_player_id = v_bea;
+  IF v_row.id <> v_first.id OR v_row.token_hash <> repeat('4', 64) OR v_row.status <> 'pending'
+     OR v_row.target_email <> 'beaadult+again@gmail.com' OR v_row.sent_at <> now() - interval '4 days'
+     OR v_row.expires_at <> now() + interval '72 hours' THEN
+    RAISE EXCEPTION 'A11 FAIL: the same mailbox should renew the handover, got %', row_to_json(v_row);
+  END IF;
+
+  PERFORM start_account_handover(v_guardian, v_bea, 'bea@test.local', repeat('5', 64));
+  IF (SELECT status FROM account_handover WHERE id = v_first.id) <> 'revoked'
+     OR (SELECT target_email FROM account_handover WHERE dependent_player_id = v_bea AND status = 'pending') <> 'bea@test.local' THEN
+    RAISE EXCEPTION 'A11 FAIL: another mailbox should revoke the first handover and start one';
+  END IF;
+  RAISE NOTICE 'A11 PASS: a handover starts, renews and moves to another mailbox';
+
+  -- ===== A12 ==============================================================
+  PERFORM start_account_handover(v_guardian, v_cal, 'cal@test.local', repeat('6', 64));
+  PERFORM pg_temp.expect_not_started('A12 mailbox pending elsewhere', '%uq_account_handover_pending_target_email%', v_guardian, v_bea, 'cal@test.local');
+  PERFORM pg_temp.expect_not_started('A12 registered address', 'EMAIL_TAKEN%', v_guardian, v_bea, 'start.stranger+x@test.local');
+  PERFORM pg_temp.expect_not_started('A12 malformed address', 'INVALID_EMAIL%', v_guardian, v_bea, 'not-an-email');
+  PERFORM pg_temp.expect_not_started('A12 not the guardian', 'DEPENDENT_NOT_FOUND%', v_stranger, v_bea, 'bea2@test.local');
+  PERFORM pg_temp.expect_not_started('A12 under 18', 'UNDER_18%', v_guardian, v_kid, 'kit@test.local');
+  UPDATE player_details SET contact_email = NULL WHERE player_id = v_cal;
+  DELETE FROM players WHERE user_id = v_stranger;
+  UPDATE players SET user_id = v_stranger WHERE id = v_cal;
+  PERFORM pg_temp.expect_not_started('A12 has an account', 'CLAIM_NOT_ALLOWED%', v_guardian, v_cal, 'cal2@test.local');
+  RAISE NOTICE 'A12 PASS: every refusal leaves the pending link working';
 
   RAISE NOTICE 'ALL SCENARIOS PASSED';
 END;

@@ -116,7 +116,7 @@ async function handlePost(
   const token = generateInvitationToken();
   const { data: claim, error } = await startAccountHandover({
     guardianId,
-    dependent,
+    dependentId: dependent.id,
     email,
     tokenHash: hashInvitationToken(token),
   });

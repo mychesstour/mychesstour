@@ -134,7 +134,7 @@ describe("POST /api/v1/me/dependents/[id]/claim", () => {
       guardianId: GUARDIAN,
       email: "ada@example.com",
     });
-    expect(args.dependent.id).toBe(ADULT_ID);
+    expect(args.dependentId).toBe(ADULT_ID);
     const sent = mockSendClaim.mock.calls[0];
     expect(sent[0]).toBe("ada@example.com");
     expect(sent[1]).toMatchObject({

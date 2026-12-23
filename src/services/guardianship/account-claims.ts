@@ -11,7 +11,6 @@ import { errorText } from "@/i18n/api-locale";
 import type { Locale } from "@/i18n/locales";
 import { isUnderAdultAge } from "@/lib/auth/adult-age";
 import { TERMS_VERSION } from "@/lib/reference/legal";
-import type { DependentView } from "@/services/guardianship/dependents";
 
 export function accountClaimUrl(token: string, locale: Locale): string {
   return pageUrl(`/claim/${token}`, locale);
@@ -156,58 +155,28 @@ type HandoverResult<T> =
   | { data: T; error: null }
   | { data: null; error: HandoverError };
 
-const HANDOVER_TTL_MS = 72 * 60 * 60 * 1000;
-
 function fail<T>(message: string): HandoverResult<T> {
   return { data: null, error: { message } };
 }
 
 export async function startAccountHandover(input: {
   guardianId: string;
-  dependent: DependentView;
+  dependentId: string;
   email: string;
   tokenHash: string;
-  now?: Date;
 }): Promise<HandoverResult<{ email: string; expires_at: string }>> {
-  const { guardianId, dependent, email, tokenHash } = input;
-  const now = input.now ?? new Date();
-  if (dependent.has_account) {
-    return fail("CLAIM_NOT_ALLOWED: the player already has an account");
-  }
-  if (!dependent.date_of_birth || isUnderAdultAge(dependent.date_of_birth)) {
-    return fail("UNDER_18: a player must be 18 or over to hold an account");
-  }
-
-  const { data: registered, error: lookupError } = await supabaseAdmin.rpc(
-    "email_registered",
-    { p_email: email },
-  );
-  if (lookupError) return { data: null, error: lookupError };
-  if (registered === true) {
-    return fail("EMAIL_TAKEN: an account already uses this email");
-  }
-
-  const { error: revokeError } = await supabaseAdmin
-    .from("account_handover")
-    .update({ status: "revoked", revoked_at: now.toISOString() })
-    .eq("dependent_player_id", dependent.id)
-    .eq("status", "pending");
-  if (revokeError) return { data: null, error: revokeError };
-
-  const { data, error } = await supabaseAdmin
-    .from("account_handover")
-    .insert({
-      dependent_player_id: dependent.id,
-      guardian_user_id: guardianId,
-      target_email: email,
-      token_hash: tokenHash,
-      sent_at: now.toISOString(),
-      expires_at: new Date(now.getTime() + HANDOVER_TTL_MS).toISOString(),
-    })
-    .select("email:target_email, expires_at")
-    .single();
+  const { data, error } = await supabaseAdmin.rpc("start_account_handover", {
+    p_guardian_user_id: input.guardianId,
+    p_dependent_player_id: input.dependentId,
+    p_email: input.email,
+    p_token_hash: input.tokenHash,
+  });
   if (error) return { data: null, error };
-  return { data, error: null };
+  const handover = data as { target_email: string; expires_at: string };
+  return {
+    data: { email: handover.target_email, expires_at: handover.expires_at },
+    error: null,
+  };
 }
 
 export async function cancelAccountHandover(

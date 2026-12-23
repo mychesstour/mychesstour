@@ -237,89 +237,48 @@ function dependent(overrides: Partial<DependentView> = {}): DependentView {
 
 const START = {
   guardianId: "g-1",
+  dependentId: "d-1",
   email: "ada@example.com",
   tokenHash: "h".repeat(64),
-  now: NOW,
 };
 
 describe("startAccountHandover", () => {
-  beforeEach(() => {
-    mockRpc.mockResolvedValue({ data: false, error: null });
-  });
-
-  it("revokes the pending handover and records a new one for 72 hours", async () => {
-    tables.account_handover = [
-      { data: null, error: null },
-      {
-        data: { email: "ada@example.com", expires_at: "2026-11-27T12:00:00Z" },
-        error: null,
+  it("starts the handover in one database call", async () => {
+    mockRpc.mockResolvedValue({
+      data: {
+        id: 7,
+        target_email: "ada@example.com",
+        expires_at: "2026-11-27T12:00:00Z",
       },
-    ];
-    const result = await startAccountHandover({
-      ...START,
-      dependent: dependent(),
+      error: null,
     });
+    const result = await startAccountHandover(START);
 
     expect(result).toEqual({
       data: { email: "ada@example.com", expires_at: "2026-11-27T12:00:00Z" },
       error: null,
     });
-    expect(mockRpc).toHaveBeenCalledWith("email_registered", {
-      p_email: "ada@example.com",
-    });
-    const update = calls.find((c) => c.method === "update");
-    expect(update?.args[0]).toEqual({
-      status: "revoked",
-      revoked_at: NOW.toISOString(),
-    });
-    const insert = calls.find((c) => c.method === "insert");
-    expect(insert?.args[0]).toEqual({
-      dependent_player_id: "d-1",
-      guardian_user_id: "g-1",
-      target_email: "ada@example.com",
-      token_hash: "h".repeat(64),
-      sent_at: NOW.toISOString(),
-      expires_at: "2026-11-27T12:00:00.000Z",
-    });
-  });
-
-  it.each([
-    ["CLAIM_NOT_ALLOWED", { has_account: true }],
-    ["UNDER_18", { date_of_birth: "2015-01-01" }],
-    ["UNDER_18", { date_of_birth: null }],
-  ] as const)("refuses with %s", async (code, overrides) => {
-    const result = await startAccountHandover({
-      ...START,
-      dependent: dependent(overrides),
-    });
-    expect(result.error?.message).toMatch(new RegExp(`^${code}:`));
-    expect(mockRpc).not.toHaveBeenCalled();
+    expect(mockRpc.mock.calls).toEqual([
+      [
+        "start_account_handover",
+        {
+          p_guardian_user_id: "g-1",
+          p_dependent_player_id: "d-1",
+          p_email: "ada@example.com",
+          p_token_hash: "h".repeat(64),
+        },
+      ],
+    ]);
     expect(mockFrom).not.toHaveBeenCalled();
   });
 
-  it("refuses an address that already has an account", async () => {
-    mockRpc.mockResolvedValue({ data: true, error: null });
-    const result = await startAccountHandover({
-      ...START,
-      dependent: dependent(),
+  it("passes the database's refusal through for the error mapping", async () => {
+    const refusal = { code: "P0001", message: "EMAIL_TAKEN: in use" };
+    mockRpc.mockResolvedValue({ data: null, error: refusal });
+    expect(await startAccountHandover(START)).toEqual({
+      data: null,
+      error: refusal,
     });
-    expect(result.error?.message).toMatch(/^EMAIL_TAKEN:/);
-    expect(mockFrom).not.toHaveBeenCalled();
-  });
-
-  it("passes a unique violation through for the error mapping", async () => {
-    tables.account_handover = [
-      { data: null, error: null },
-      {
-        data: null,
-        error: { code: "23505", message: "uq_account_handover_one_pending" },
-      },
-    ];
-    const result = await startAccountHandover({
-      ...START,
-      dependent: dependent(),
-    });
-    expect(result.error?.code).toBe("23505");
   });
 });
 
