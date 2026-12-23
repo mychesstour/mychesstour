@@ -176,7 +176,7 @@ export async function notifyBankVerification(
   const [membersRes, orgRes, bankRes] = await Promise.all([
     supabaseAdmin
       .from("organization_memberships")
-      .select("user:users(email, locale, ...player_profiles!user_id(first_name)), roles!inner(name)")
+      .select("user:users(email, locale, ...players!user_id(first_name)), roles!inner(name)")
       .eq("organization_id", organizationId),
     supabaseAdmin
       .from("organizations")

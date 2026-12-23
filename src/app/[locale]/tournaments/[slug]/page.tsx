@@ -68,7 +68,7 @@ async function fetchStartingRank(
   const { data: registrations, error: regError } = await supabaseAdmin
     .from("registrations")
     .select(
-      "player_id, player:player_profiles!player_id(first_name, last_name, fide_id, nationality, mcf_id, gender, fide_name_verified, fide:current_fide_rating(standard, rapid, blitz), mcf:current_mcf_rating(rating))",
+      "player_id, player:players!player_id(first_name, last_name, fide_id, nationality, mcf_id:national_rating_id, gender, fide:current_fide_rating(standard, rapid, blitz), fide_player:fide_players!fide_id(name, title), mcf:current_mcf_rating(rating))",
     )
     .eq("tournament_id", tournamentId)
     .eq("status", "confirmed");
@@ -245,7 +245,7 @@ export async function TournamentDetailData({ slug }: { slug: string }) {
   if (claims) {
     const { data: registration } = await supabaseAdmin
       .from("registrations")
-      .select("status, player:player_profiles!player_id!inner(user_id)")
+      .select("status, player:players!player_id!inner(user_id)")
       .eq("player.user_id", claims.id)
       .eq("tournament_id", tournamentId)
       .maybeSingle();

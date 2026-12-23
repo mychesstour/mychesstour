@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fideRatingOf, ratingColumnsOf } from "../rating";
+import { fideNameVerified, fideRatingOf, ratingColumnsOf } from "../rating";
 
 describe("fideRatingOf", () => {
   it("groups the three columns", () => {
@@ -24,14 +24,42 @@ describe("fideRatingOf", () => {
   });
 });
 
+describe("fideNameVerified", () => {
+  it("matches the player's name against FIDE's record", () => {
+    const fide_player = { name: "Carlsen, Magnus" };
+    expect(
+      fideNameVerified({
+        first_name: "Magnus",
+        last_name: "Carlsen",
+        fide_player,
+      }),
+    ).toBe(true);
+    expect(
+      fideNameVerified({
+        first_name: "Alice",
+        last_name: "Smith",
+        fide_player,
+      }),
+    ).toBe(false);
+  });
+
+  it("is null without a FIDE record", () => {
+    expect(
+      fideNameVerified({ first_name: "Magnus", last_name: "Carlsen" }),
+    ).toBeNull();
+    expect(fideNameVerified(null)).toBeNull();
+  });
+});
+
 describe("ratingColumnsOf", () => {
   const fide = { standard: 2100, rapid: 2050, blitz: null };
-  const fide_player = { title: "FM" as const };
+  const fide_player = { name: "Tan, Wei Ming", title: "FM" as const };
 
-  it("reads the month's FIDE ratings and title once the name is verified", () => {
+  it("reads the month's FIDE ratings and title while the name matches FIDE's", () => {
     expect(
       ratingColumnsOf({
-        fide_name_verified: true,
+        first_name: "Wei Ming",
+        last_name: "Tan",
         fide,
         fide_player,
         mcf: { rating: 1900 },
@@ -45,13 +73,14 @@ describe("ratingColumnsOf", () => {
     });
   });
 
-  it("hides FIDE ratings and title while the name is unverified or unchecked", () => {
-    for (const fide_name_verified of [false, null]) {
+  it("hides FIDE ratings and title while the name doesn't match or has no FIDE record", () => {
+    for (const record of [fide_player, null]) {
       expect(
         ratingColumnsOf({
-          fide_name_verified,
+          first_name: "Ali",
+          last_name: "Bakar",
           fide,
-          fide_player,
+          fide_player: record,
           mcf: { rating: 1900 },
         }),
       ).toEqual({
@@ -73,7 +102,13 @@ describe("ratingColumnsOf", () => {
       national_rating: null,
     };
     expect(
-      ratingColumnsOf({ fide_name_verified: true, fide: null, mcf: null }),
+      ratingColumnsOf({
+        first_name: "Wei Ming",
+        last_name: "Tan",
+        fide: null,
+        fide_player: null,
+        mcf: null,
+      }),
     ).toEqual(empty);
     expect(ratingColumnsOf(null)).toEqual(empty);
   });

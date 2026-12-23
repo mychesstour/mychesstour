@@ -289,8 +289,8 @@ There are two kinds of id, and every helper says which it takes:
   (`auth.users.id`, foreign key, `ON DELETE CASCADE`), so the JWT `sub` names
   the account directly. Roles, memberships, payers, guardians and every `*_by`
   column hold account ids.
-- A **player** is a `player_profiles` row with its own random id.
-  `player_profiles.user_id` is the account that signs in as that player, NULL
+- A **player** is a `players` row with its own random id.
+  `players.user_id` is the account that signs in as that player, NULL
   for a dependent who has no login. Registrations, winners, consents and OKU
   cards hold player ids. A player who
   signs up gets a fresh id too, so a user id is never mistaken for a player
@@ -311,7 +311,7 @@ The helpers:
   behalf": the player is the caller's own, or the caller holds an `active`
   guardianship of them (#707). A revoked or claimed guardianship stops
   counting at once, and a dependent never gains access to their guardian. Used
-  by the `player_profiles`, `registrations`, `payments`, `refunds` and
+  by the `players`, `registrations`, `payments`, `refunds` and
   `sensitive_data_consents` read policies, and by the OKU card storage policy
   on `players/<player id>/`.
   `supabase/tests/guardian_access.sql` covers it.
@@ -351,7 +351,7 @@ by anyone holding that user's JWT, including the verification flag
 (self-verify, skipping the emailed code).
 
 With no client write privilege on any table (#951), nothing a session sends
-can change `users.id`, `users.verified_at` or `player_profiles.user_id`, the
+can change `users.id`, `users.verified_at` or `players.user_id`, the
 link between an account and its player. `supabase/tests/players_vs_users.sql`
 scenario I6 checks all three.
 

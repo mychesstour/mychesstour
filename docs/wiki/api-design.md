@@ -66,7 +66,7 @@ Paths are relative to `/api/v1`. "Signed in" means any authenticated user; a key
 
 | Method | Path | Who | What |
 | -- | -- | -- | -- |
-| POST | `/auth/signup/create-account` | Public | Create the account (`handle_new_user` creates `users` + `player_profiles`) and email a 6-character code. Rolls the account back if the code can't be stored or sent. |
+| POST | `/auth/signup/create-account` | Public | Create the account (`handle_new_user` creates `users` + `players`) and email a 6-character code. Rolls the account back if the code can't be stored or sent. |
 | POST | `/auth/signup/verify-code` | Public | Check the code (15-minute TTL, attempt-limited), mark the account verified and sign in. |
 | POST | `/auth/signup/request-code` | Public | Send a new code. Always a generic 200, so it can't be used to find accounts. |
 | GET | `/auth/callback` | Public | Email-link landing: `verifyOtp` on `token_hash` + `type` (password recovery), then redirect to `next`. |
@@ -77,7 +77,7 @@ The verify step is gated by the `SIGNUP_STEP_COOKIE`. Details in [authentication
 
 | Method | Path | Who | What |
 | -- | -- | -- | -- |
-| GET, PATCH | `/profile` | Signed in | Read or update the player profile. DOB, gender, nationality, `fide_id` and `mcf_id` are set-once. Nationality is an ISO 3166-1 alpha-2 code from the country list (#954); a name or alpha-3 code is a `VALIDATION_ERROR`. A new `fide_id` is checked against FIDE and stores this month's ratings and title in `fide_ratings` (#1005). |
+| GET, PATCH | `/profile` | Signed in | Read or update the player profile. DOB, gender, nationality, `fide_id` and `mcf_id` are set-once. Nationality is an ISO 3166-1 alpha-2 code from the country list (#954); a name or alpha-3 code is a `VALIDATION_ERROR`. A new `fide_id` is checked against FIDE and stores FIDE's name and title in `fide_players` and this month's ratings in `fide_ratings` (#1005). `mcf_id` is saved as `players.national_rating_id` with country `MY`, and only an id on MCF's imported list (`national_players`) is accepted (#1082). `avatar_path` is a file in `players/<player id>/`. |
 | PATCH | `/profile/banking` | Signed in | Save or remove the player's bank account (prize payouts). Needs a current financial-data consent (`409 CONSENT_REQUIRED`). The full number is never returned. |
 | POST | `/profile/consents` | Signed in | Record a grant of health or financial data consent (#451). Called before the OKU upload or a bank save. |
 | POST, DELETE | `/profile/oku` | Signed in | Submit the uploaded OKU card for review (`oku_status = 'pending'`), or withdraw it, which deletes the files. |

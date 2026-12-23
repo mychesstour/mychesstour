@@ -51,8 +51,8 @@ export async function getAccountClaimByToken(
     .from("account_claims")
     .select(
       `status, email, expires_at, guardian_user_id, dependent_player_id,
-       dependent:player_profiles!dependent_player_id(first_name, last_name, user_id),
-       guardian:users!guardian_user_id(player:player_profiles!user_id(first_name, last_name))`,
+       dependent:players!dependent_player_id(first_name, last_name, user_id),
+       guardian:users!guardian_user_id(player:players!user_id(first_name, last_name))`,
     )
     .eq("token_hash", tokenHash)
     .maybeSingle();

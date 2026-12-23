@@ -107,15 +107,15 @@ BEGIN
             jsonb_build_object('claim_token_hash', repeat('f', 64),
                                'terms_version', '2026-11-24'));
 
-  IF (SELECT count(*) FROM player_profiles
+  IF (SELECT count(*) FROM players
       WHERE id IN (v_dep_ms, v_dep_keep) AND user_id IS NOT NULL) <> 2 THEN
     RAISE EXCEPTION 'L4 FAIL: the claims did not link both players';
   END IF;
-  IF (SELECT u.locale FROM users u JOIN player_profiles p ON p.user_id = u.id
+  IF (SELECT u.locale FROM users u JOIN players p ON p.user_id = u.id
       WHERE p.id = v_dep_ms) IS DISTINCT FROM 'ms' THEN
     RAISE EXCEPTION 'L4 FAIL: a claim in ms did not store ms on the account';
   END IF;
-  IF (SELECT u.locale FROM users u JOIN player_profiles p ON p.user_id = u.id
+  IF (SELECT u.locale FROM users u JOIN players p ON p.user_id = u.id
       WHERE p.id = v_dep_keep) IS DISTINCT FROM 'en' THEN
     RAISE EXCEPTION 'L4 FAIL: a claim with no locale did not store en';
   END IF;

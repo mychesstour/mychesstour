@@ -68,7 +68,7 @@ describe("lookupAppPlayerId", () => {
     mockMaybeSingle.mockResolvedValue({ data: { id: PLAYER_ID }, error: null });
 
     await expect(lookupAppPlayerId(APP_ID)).resolves.toBe(PLAYER_ID);
-    expect(mockFrom).toHaveBeenCalledWith("player_profiles");
+    expect(mockFrom).toHaveBeenCalledWith("players");
     expect(mockEq).toHaveBeenCalledWith("user_id", APP_ID);
   });
 

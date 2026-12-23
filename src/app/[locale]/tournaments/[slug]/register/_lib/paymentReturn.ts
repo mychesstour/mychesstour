@@ -28,7 +28,7 @@ function single(value: string | string[] | undefined): string | undefined {
 async function firstNames(ids: string[]): Promise<Map<string, string>> {
   if (ids.length === 0) return new Map();
   const { data } = await supabaseAdmin
-    .from("player_profiles")
+    .from("players")
     .select("id, first_name")
     .in("id", ids);
   return new Map((data ?? []).map((p) => [p.id, p.first_name]));

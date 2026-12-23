@@ -66,9 +66,9 @@ interface DependentRow {
 
 const DEPENDENT_SELECT = `id, relationship, basis, authorisation_method,
   terms_version, terms_accepted_at, created_at,
-  dependent:player_profiles!dependent_player_id(id, first_name, last_name, user_id, contact_email,
-    date_of_birth, gender, nationality, fide_id, mcf_id, oku_status, oku_rejection_reason,
-    fide_name_verified, fide:current_fide_rating(standard, rapid, blitz), mcf:current_mcf_rating(rating))`;
+  dependent:players!dependent_player_id(id, first_name, last_name, user_id, contact_email,
+    date_of_birth, gender, nationality, fide_id, mcf_id:national_rating_id, oku_status, oku_rejection_reason,
+    fide:current_fide_rating(standard, rapid, blitz), fide_player:fide_players!fide_id(name, title), mcf:current_mcf_rating(rating))`;
 
 function toDependentView(row: DependentRow): DependentView | null {
   if (!row.dependent) return null;

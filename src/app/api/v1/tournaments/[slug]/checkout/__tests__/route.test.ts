@@ -255,7 +255,7 @@ beforeEach(() => {
 
   db.handlers = {
     tournaments: () => ({ data: tournament, error: null }),
-    player_profiles: (calls) => {
+    players: (calls) => {
       const ids = (calls.find((c) => c[0] === "in")?.[2] as string[]) ?? [];
       return {
         data: people
@@ -788,7 +788,7 @@ describe("checkout — eligibility", () => {
   });
 
   it("500s when the participants can't be read", async () => {
-    db.handlers.player_profiles = () => ({ data: null, error: { message: "boom" } });
+    db.handlers.players = () => ({ data: null, error: { message: "boom" } });
 
     const res = await checkout();
 
@@ -813,7 +813,7 @@ describe("checkout — identity, audit and rate limit", () => {
     await checkout();
 
     expect(rpcCalls("start_checkout")[0].p_payer_user_id).toBe(ACCOUNT);
-    const profiles = db.log.find((l) => l.table === "player_profiles");
+    const profiles = db.log.find((l) => l.table === "players");
     expect(has(profiles!.calls, "in", "id", [ME])).toBe(true);
   });
 

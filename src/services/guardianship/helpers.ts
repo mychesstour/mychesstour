@@ -55,7 +55,7 @@ export async function getHelperInvitationByToken(
   const { data, error } = await supabaseAdmin
     .from("helper_invitations")
     .select(
-      "id, email, relationship, status, expires_at, player:users!player_user_id(...player_profiles!user_id(first_name, last_name))",
+      "id, email, relationship, status, expires_at, player:users!player_user_id(...players!user_id(first_name, last_name))",
     )
     .eq("token_hash", hashInvitationToken(token))
     .maybeSingle();
@@ -131,7 +131,7 @@ export async function loadHelpersOverview(
     supabaseAdmin
       .from("guardianships")
       .select(
-        "id, relationship, authorisation_method, created_at, terms_accepted_at, person:users!guardian_user_id(...player_profiles!user_id(first_name, last_name)), dependent:player_profiles!dependent_player_id!inner(user_id)",
+        "id, relationship, authorisation_method, created_at, terms_accepted_at, person:users!guardian_user_id(...players!user_id(first_name, last_name)), dependent:players!dependent_player_id!inner(user_id)",
       )
       .eq("dependent.user_id", userId)
       .eq("status", "active")
@@ -145,7 +145,7 @@ export async function loadHelpersOverview(
     supabaseAdmin
       .from("guardianships")
       .select(
-        "id, relationship, authorisation_method, created_at, terms_accepted_at, person:player_profiles!dependent_player_id(first_name, last_name, user_id)",
+        "id, relationship, authorisation_method, created_at, terms_accepted_at, person:players!dependent_player_id(first_name, last_name, user_id)",
       )
       .eq("guardian_user_id", userId)
       .eq("status", "active")

@@ -66,7 +66,7 @@ $$;
 CREATE FUNCTION pg_temp.statuses(p_tournament uuid)
 RETURNS text LANGUAGE sql AS $$
   SELECT string_agg(r.status::text, ',' ORDER BY u.first_name)
-  FROM registrations r JOIN player_profiles u ON u.id = r.player_id
+  FROM registrations r JOIN players u ON u.id = r.player_id
   WHERE r.tournament_id = p_tournament;
 $$;
 
@@ -103,7 +103,7 @@ BEGIN
   v_solo := test.account('cart-solo@test.local', 'Sol', 'Solo', gen_random_uuid());
   v_kid1 := test.dependent('Kai', 'Kid');
   v_kid2 := test.dependent('Lia', 'Kid');
-  UPDATE player_profiles p SET date_of_birth = v.date_of_birth
+  UPDATE players p SET date_of_birth = v.date_of_birth
     FROM (VALUES
       (v_gwen, NULL),
       (v_stranger, NULL),

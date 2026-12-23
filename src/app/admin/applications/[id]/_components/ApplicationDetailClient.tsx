@@ -181,7 +181,7 @@ export default function ApplicationDetailClient({ application }: Props) {
   );
 
   const applicant = application.applicant;
-  const profile = getPlayerProfile(applicant?.player_profiles);
+  const profile = getPlayerProfile(applicant?.players);
 
   async function handleApprove() {
     setActionError(null);

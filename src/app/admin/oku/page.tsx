@@ -42,7 +42,7 @@ export default async function AdminOkuPage() {
   if (permissionError || !isAdmin) redirect("/");
 
   const { data: profiles, error } = await supabaseAdmin
-    .from("player_profiles")
+    .from("players")
     .select(
       "id, first_name, last_name, contact_email, oku_status, oku_reviewed_at, updated_at, account:users!user_id(email)",
     )

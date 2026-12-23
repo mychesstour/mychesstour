@@ -23,7 +23,7 @@ export async function loadPublicWinners(
   const results = await supabaseAdmin
     .from("tournament_winners")
     .select(
-      "category, place, player_id, entered_at, winner:player_profiles!player_id(first_name, last_name)",
+      "category, place, player_id, entered_at, winner:players!player_id(first_name, last_name)",
     )
     .eq("tournament_id", tournamentId);
   if (results.error) {

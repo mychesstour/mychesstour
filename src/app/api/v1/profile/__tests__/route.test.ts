@@ -21,7 +21,8 @@ const {
   const mockNeq = vi.fn(() => ({ or: mockOr }));
   const mockMaybeSingle = vi.fn();
   const mockSingle = vi.fn();
-  const eq = vi.fn(() => ({
+  const eq: ReturnType<typeof vi.fn> = vi.fn(() => ({
+    eq,
     maybeSingle: mockMaybeSingle,
     single: mockSingle,
   }));
@@ -34,7 +35,7 @@ const {
   const mockUpsert = vi.fn();
   const mockFrom = vi.fn((table: string) => ({
     select,
-    update: table === "player_profiles" ? saveProfile : mockUpdate,
+    update: table === "players" ? saveProfile : mockUpdate,
     upsert: mockUpsert,
   }));
   return {
@@ -67,7 +68,7 @@ vi.mock("@/services/supabase/server", () => ({
 vi.mock("next/headers", () => ({
   cookies: vi.fn().mockResolvedValue({ getAll: () => [], set: vi.fn() }),
 }));
-// Keep the real fideNameCheck/matchesFideName; only stub the network fetch.
+// Keep the real saveFideRatings; only stub the network fetch.
 vi.mock("@/services/fide/fide", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/services/fide/fide")>();
   return { ...actual, fetchFidePlayer: mockFetchFidePlayer };
@@ -138,9 +139,7 @@ describe("PATCH /api/v1/profile — FIDE sync", () => {
     const payload = mockSaveProfile.mock.calls[0][0];
     expect(payload.fide_id).toBe(1503014);
     expect(payload).not.toHaveProperty("title");
-    expect(payload.fide_name_verified).toBe(true);
-    expect(payload.fide_verified_name).toBe("Carlsen, Magnus");
-    expect(typeof payload.fide_rating_synced_at).toBe("string");
+    expect(payload).not.toHaveProperty("fide_name_verified");
   });
 
   it("rejects a FIDE ID registered to someone else, saving nothing", async () => {
@@ -304,8 +303,9 @@ describe("PATCH /api/v1/profile — FIDE and MCF IDs held by another player", ()
   const UNIQUE_VIOLATION = {
     code: "23505",
     message:
-      'duplicate key value violates unique constraint "player_profiles_mcf_id_key"',
-    details: "Key (mcf_id)=(4242) already exists.",
+      'duplicate key value violates unique constraint "uq_players_national_rating"',
+    details:
+      "Key (national_rating_country, national_rating_id)=(MY, 4242) already exists.",
   };
 
   beforeEach(() => {
@@ -325,7 +325,32 @@ describe("PATCH /api/v1/profile — FIDE and MCF IDs held by another player", ()
     const res = await PATCH(makeReq({ fide_id: 1503014, mcf_id: 4242 }));
     expect(res.status).toBe(200);
     expect(mockNeq).toHaveBeenCalledWith("id", PLAYER_ROW.id);
-    expect(mockOr).toHaveBeenCalledWith("fide_id.eq.1503014,mcf_id.eq.4242");
+    expect(mockOr).toHaveBeenCalledWith(
+      "fide_id.eq.1503014,and(national_rating_country.eq.MY,national_rating_id.eq.4242)",
+    );
+  });
+
+  it("saves an MCF ID as Malaysia's national rating id", async () => {
+    const res = await PATCH(makeReq({ mcf_id: 4242 }));
+    expect(res.status).toBe(200);
+    expect(mockFrom).toHaveBeenCalledWith("national_players");
+    const payload = mockSaveProfile.mock.calls[0][0];
+    expect(payload).toEqual({
+      national_rating_id: 4242,
+      national_rating_country: "MY",
+    });
+  });
+
+  it("refuses an MCF ID that isn't on MCF's list, saving nothing", async () => {
+    mockMaybeSingle
+      .mockResolvedValueOnce({ data: PLAYER_ROW, error: null })
+      .mockResolvedValueOnce({ data: null, error: null });
+    const res = await PATCH(makeReq({ mcf_id: 4242 }));
+    expect(res.status).toBe(400);
+    const { error } = await res.json();
+    expect(error.code).toBe("VALIDATION_ERROR");
+    expect(error.message).toContain("4242");
+    expect(mockSaveProfile).not.toHaveBeenCalled();
   });
 
   it("409s a FIDE ID another player holds before calling FIDE, saving nothing", async () => {
@@ -385,7 +410,7 @@ describe("PATCH /api/v1/profile — FIDE and MCF IDs held by another player", ()
 
   it("still 500s on any other save error", async () => {
     mockSaveProfile.mockResolvedValue({
-      error: { code: "23505", message: "player_profiles_pkey" },
+      error: { code: "23505", message: "players_pkey" },
     });
     const res = await PATCH(makeReq({ mcf_id: 4242 }));
     expect(res.status).toBe(500);
@@ -393,7 +418,7 @@ describe("PATCH /api/v1/profile — FIDE and MCF IDs held by another player", ()
 });
 
 describe("PATCH /api/v1/profile — avatar", () => {
-  const OWN = `users/${appIdFor(USER)}/1700000000000.png`;
+  const OWN = `players/${PLAYER_ROW.id}/1700000000000.png`;
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -401,12 +426,11 @@ describe("PATCH /api/v1/profile — avatar", () => {
       data: { claims: { sub: USER } },
       error: null,
     });
-    mockMaybeSingle.mockResolvedValue({ data: PLAYER_ROW, error: null });
-    mockSingle.mockResolvedValue({
-      data: { avatar_path: `users/${appIdFor(USER)}/old.png` },
+    mockMaybeSingle.mockResolvedValue({
+      data: { ...PLAYER_ROW, avatar_path: `players/${PLAYER_ROW.id}/old.png` },
       error: null,
     });
-    mockUpdateEq.mockResolvedValue({ error: null });
+    mockSaveProfile.mockResolvedValue({ error: null });
     mockRemove.mockResolvedValue({ error: null });
   });
   afterEach(() => vi.restoreAllMocks());
@@ -414,25 +438,27 @@ describe("PATCH /api/v1/profile — avatar", () => {
   it("stores a path in the caller's own folder and removes the old file", async () => {
     const res = await PATCH(makeReq({ avatar_path: OWN }));
     expect(res.status).toBe(200);
-    expect(mockUpdate).toHaveBeenCalledWith({ avatar_path: OWN });
+    expect(mockFrom).not.toHaveBeenCalledWith("users");
+    expect(mockSaveProfile).toHaveBeenCalledWith({ avatar_path: OWN });
     expect(mockRemove).toHaveBeenCalledWith([
-      `users/${appIdFor(USER)}/old.png`,
+      `players/${PLAYER_ROW.id}/old.png`,
     ]);
   });
 
   it("clears the avatar with null", async () => {
     const res = await PATCH(makeReq({ avatar_path: null }));
     expect(res.status).toBe(200);
-    expect(mockUpdate).toHaveBeenCalledWith({ avatar_path: null });
+    expect(mockSaveProfile).toHaveBeenCalledWith({ avatar_path: null });
   });
 
   it.each([
     `https://project.supabase.co/storage/v1/object/public/avatars/${OWN}`,
-    "users/cccccccc-0000-0000-0000-000000000009/1.png",
-    `users/${appIdFor(USER)}/nested/1.png`,
+    "players/cccccccc-0000-0000-0000-000000000009/1.png",
+    `players/${PLAYER_ROW.id}/nested/1.png`,
+    `users/${appIdFor(USER)}/1.png`,
   ])("400 for a path outside the caller's folder: %s", async (path) => {
     const res = await PATCH(makeReq({ avatar_path: path }));
     expect(res.status).toBe(400);
-    expect(mockUpdate).not.toHaveBeenCalled();
+    expect(mockSaveProfile).not.toHaveBeenCalled();
   });
 });

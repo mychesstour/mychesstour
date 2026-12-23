@@ -14,7 +14,9 @@ const {
   mockGetDependent,
   mockFetchFidePlayer,
   mockRatingUpsert,
+  mockNationalPlayer,
 } = vi.hoisted(() => {
+  const mockNationalPlayer = vi.fn();
   const mockUpsert = vi.fn();
   const mockRatingUpsert = vi.fn();
   const mockOr = vi.fn();
@@ -34,10 +36,16 @@ const {
     mockUpdateEq,
     mockUpdate,
     mockRatingUpsert,
+    mockNationalPlayer,
     mockFrom: vi.fn(() => ({
       update,
       upsert: mockRatingUpsert,
-      select: vi.fn(() => ({ neq: vi.fn(() => ({ or: mockOr })) })),
+      select: vi.fn(() => ({
+        neq: vi.fn(() => ({ or: mockOr })),
+        eq: vi.fn(() => ({
+          eq: vi.fn(() => ({ maybeSingle: mockNationalPlayer })),
+        })),
+      })),
     })),
     mockGetClaims: vi.fn(),
     mockListDependents: vi.fn(),
@@ -168,6 +176,7 @@ beforeEach(() => {
   mockRatingUpsert.mockResolvedValue({ error: null });
   mockUpdateEq.mockResolvedValue({ error: null });
   mockOr.mockResolvedValue({ data: [], error: null });
+  mockNationalPlayer.mockResolvedValue({ data: { id: 4242 }, error: null });
 });
 
 describe("GET /api/v1/me/dependents", () => {
@@ -469,7 +478,7 @@ describe("PATCH /api/v1/me/dependents/[id]", () => {
   it("updates the dependent's profile, not the guardian's", async () => {
     const res = await patch({ nationality: " my ", gender: "male" });
     expect(res.status).toBe(200);
-    expect(mockFrom).toHaveBeenCalledWith("player_profiles");
+    expect(mockFrom).toHaveBeenCalledWith("players");
     expect(mockUpsert).toHaveBeenCalledWith({
       nationality: "MY",
       gender: "male",
@@ -525,10 +534,7 @@ describe("PATCH /api/v1/me/dependents/[id]", () => {
     const res = await patch({ fide_id: 123 });
     expect(res.status).toBe(200);
     expect(mockFetchFidePlayer).toHaveBeenCalledWith(123);
-    expect(mockUpsert.mock.calls[0][0]).toMatchObject({
-      fide_id: 123,
-      fide_name_verified: true,
-    });
+    expect(mockUpsert.mock.calls[0][0]).toEqual({ fide_id: 123 });
     expect(mockRatingUpsert.mock.calls[0][0]).toEqual({
       id: 123,
       name: "Child, Kai",
@@ -577,12 +583,24 @@ describe("PATCH /api/v1/me/dependents/[id]", () => {
       error: {
         code: "23505",
         message:
-          'duplicate key value violates unique constraint "player_profiles_mcf_id_key"',
+          'duplicate key value violates unique constraint "uq_players_national_rating"',
       },
     });
     const res = await patch({ mcf_id: 4242 });
     expect(res.status).toBe(409);
     expect((await res.json()).error.message).toContain("MCF ID 4242");
+    expect(mockUpsert).toHaveBeenCalledWith({
+      national_rating_id: 4242,
+      national_rating_country: "MY",
+    });
+  });
+
+  it("refuses an MCF ID that isn't on MCF's list", async () => {
+    mockNationalPlayer.mockResolvedValue({ data: null, error: null });
+    const res = await patch({ mcf_id: 4242 });
+    expect(res.status).toBe(400);
+    expect((await res.json()).error.message).toContain("4242");
+    expect(mockUpsert).not.toHaveBeenCalled();
   });
 
   it("sets and clears an adult dependent's contact email", async () => {

@@ -2,9 +2,9 @@
 -- Regression test: accounts and players are kept apart (#1000).
 --
 -- users holds registered accounts only, and users.id is the auth id (the JWT
--- sub). A person who plays is a player_profiles row with its own random id;
+-- sub). A person who plays is a players row with its own random id;
 -- an account holder's player row points back at the account through
--- player_profiles.user_id, and a dependent's has none. Registrations,
+-- players.user_id, and a dependent's has none. Registrations,
 -- consents, bank accounts, winners and prize awards name the player.
 --
 -- WHY THE IDS NEVER MATCH: a player's id is never the account's id, so a
@@ -16,13 +16,13 @@
 --       player row, which has a different id
 --   I2  with no guardianship, can_act_for() is the self check on the player
 --       id; the caller's account id never authorises anything
---   I3  per-player isolation on player_profiles, registrations, payments and
+--   I3  per-player isolation on players, registrations, payments and
 --       refunds
 --   I4  users: own row visible, others not
 --   I5  user_global_roles and audit_logs stay self-only: the caller sees the
 --       audit rows of their own account and their own player row
 --   I6  a client session can't rewrite users.id, users.verified_at or
---       player_profiles.user_id
+--       players.user_id
 --   I7  a session with no account resolves to no player and sees nothing
 --   I8  a signup writes one users row and one player row, linked
 --   I9  deleting an account deletes its player row and keeps the financial
@@ -130,9 +130,9 @@ BEGIN
   RAISE NOTICE 'I2 PASS — can_act_for() authorises the own player only, never an account id';
 
   -- ===== I3 ================================================================
-  SELECT count(*) INTO v_count FROM player_profiles;
-  IF v_count <> 1 OR NOT EXISTS (SELECT 1 FROM player_profiles WHERE id = v_pa) THEN
-    RAISE EXCEPTION 'I3 FAIL: player_profiles visible=% (expected own only)', v_count;
+  SELECT count(*) INTO v_count FROM players;
+  IF v_count <> 1 OR NOT EXISTS (SELECT 1 FROM players WHERE id = v_pa) THEN
+    RAISE EXCEPTION 'I3 FAIL: players visible=% (expected own only)', v_count;
   END IF;
 
   SELECT count(*) INTO v_count FROM registrations;
@@ -149,7 +149,7 @@ BEGIN
      OR NOT EXISTS (SELECT 1 FROM refunds WHERE registration_id = v_reg_a) THEN
     RAISE EXCEPTION 'I3 FAIL: refunds are not scoped to the caller';
   END IF;
-  RAISE NOTICE 'I3 PASS — player_profiles/registrations/payments/refunds scoped to the caller';
+  RAISE NOTICE 'I3 PASS — players/registrations/payments/refunds scoped to the caller';
 
   -- ===== I4 ================================================================
   IF NOT EXISTS (SELECT 1 FROM users WHERE id = v_a) THEN
@@ -166,11 +166,11 @@ BEGIN
   END IF;
   IF EXISTS (SELECT 1 FROM audit_logs
              WHERE (table_name = 'users' AND record_id = v_b::text)
-                OR (table_name = 'player_profiles' AND record_id = v_pb::text)) THEN
+                OR (table_name = 'players' AND record_id = v_pb::text)) THEN
     RAISE EXCEPTION 'I5 FAIL: another user''s account or player audit logs were readable';
   END IF;
   IF NOT EXISTS (SELECT 1 FROM audit_logs WHERE table_name = 'users' AND record_id = v_a::text)
-     OR NOT EXISTS (SELECT 1 FROM audit_logs WHERE table_name = 'player_profiles' AND record_id = v_pa::text) THEN
+     OR NOT EXISTS (SELECT 1 FROM audit_logs WHERE table_name = 'players' AND record_id = v_pa::text) THEN
     RAISE EXCEPTION 'I5 FAIL: the caller can''t read their own account and player audit logs';
   END IF;
   RAISE NOTICE 'I5 PASS — user_global_roles and audit_logs remain self-only';
@@ -197,21 +197,21 @@ BEGIN
   END IF;
 
   BEGIN
-    UPDATE player_profiles SET user_id = NULL WHERE id = v_pa;
+    UPDATE players SET user_id = NULL WHERE id = v_pa;
   EXCEPTION WHEN OTHERS THEN NULL;
   END;
-  SELECT user_id INTO v_got FROM player_profiles WHERE id = v_pa;
+  SELECT user_id INTO v_got FROM players WHERE id = v_pa;
   IF v_got IS DISTINCT FROM v_a THEN
     RAISE EXCEPTION 'I6 FAIL: a client session unlinked its own player row';
   END IF;
-  RAISE NOTICE 'I6 PASS — users.id, verified_at and player_profiles.user_id are not client-writable';
+  RAISE NOTICE 'I6 PASS — users.id, verified_at and players.user_id are not client-writable';
 
   -- ===== I7 ================================================================
   PERFORM set_config('request.jwt.claims', json_build_object('sub', gen_random_uuid())::text, true);
   IF app_player_id() IS NOT NULL THEN
     RAISE EXCEPTION 'I7 FAIL: a sub with no account resolved to a player';
   END IF;
-  IF EXISTS (SELECT 1 FROM registrations) OR EXISTS (SELECT 1 FROM player_profiles) THEN
+  IF EXISTS (SELECT 1 FROM registrations) OR EXISTS (SELECT 1 FROM players) THEN
     RAISE EXCEPTION 'I7 FAIL: a session with no account read rows (must fail closed)';
   END IF;
   RAISE NOTICE 'I7 PASS — a session with no account resolves NULL and every policy fails closed';
@@ -220,12 +220,12 @@ BEGIN
   PERFORM set_config('request.jwt.claims', '{}', true);
 
   -- ===== I8 ================================================================
-  SELECT count(*) INTO v_count FROM player_profiles;
+  SELECT count(*) INTO v_count FROM players;
   INSERT INTO auth.users (id, email, raw_user_meta_data)
     VALUES (v_c, 'identity-c@test.local', '{"first_name":" Cy ","last_name":"Signup"}'::jsonb);
   IF (SELECT count(*) FROM users WHERE id = v_c) <> 1
-     OR (SELECT count(*) FROM player_profiles) <> v_count + 1
-     OR NOT EXISTS (SELECT 1 FROM player_profiles
+     OR (SELECT count(*) FROM players) <> v_count + 1
+     OR NOT EXISTS (SELECT 1 FROM players
                     WHERE user_id = v_c AND id <> v_c
                       AND first_name = 'Cy' AND last_name = 'Signup') THEN
     RAISE EXCEPTION 'I8 FAIL: a signup did not write exactly one account and one linked player';
@@ -235,7 +235,7 @@ BEGIN
   -- ===== I9 ================================================================
   DELETE FROM user_global_roles WHERE user_id = v_b;
   DELETE FROM users WHERE id = v_b;
-  IF EXISTS (SELECT 1 FROM player_profiles WHERE id = v_pb) THEN
+  IF EXISTS (SELECT 1 FROM players WHERE id = v_pb) THEN
     RAISE EXCEPTION 'I9 FAIL: the deleted account''s player row survived';
   END IF;
   IF NOT EXISTS (SELECT 1 FROM registrations WHERE id = v_reg_b AND player_id IS NULL)

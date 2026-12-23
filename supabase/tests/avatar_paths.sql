@@ -3,9 +3,10 @@
 -- folder of the avatars bucket, not as URLs (#963).
 --
 -- Covers:
---   A1  a user's avatar_path accepts a file directly in users/{id}/ and NULL
---   A2  it refuses a full URL, another user's folder, a nested path and an
---       empty file name
+--   A1  a player's avatar_path accepts a file directly in players/{id}/ and
+--       NULL (#1082 moved avatars from users to players)
+--   A2  it refuses a full URL, another player's folder, the old users/ folder,
+--       a nested path and an empty file name
 --   A3  an organization's avatar_path follows the same rule under
 --       organizations/{id}/
 --
@@ -21,6 +22,8 @@ DO $$
 DECLARE
   v_user  uuid;
   v_other uuid;
+  v_player       uuid;
+  v_other_player uuid;
   v_org   uuid;
   v_path  text;
   v_ok    boolean;
@@ -28,31 +31,34 @@ BEGIN
   v_user := test.account('avatar-a@test.local', 'Avatar', 'A', gen_random_uuid());
   v_other := test.account('avatar-b@test.local', 'Avatar', 'B', gen_random_uuid());
   INSERT INTO organizations (name, entity_type) VALUES ('AVATAR ORG', 'individual') RETURNING id INTO v_org;
+  SELECT id INTO STRICT v_player FROM players WHERE user_id = v_user;
+  SELECT id INTO STRICT v_other_player FROM players WHERE user_id = v_other;
 
   -- ===== A1 ===============================================================
-  UPDATE users SET avatar_path = 'users/' || v_user || '/1700000000000.png' WHERE id = v_user;
-  UPDATE users SET avatar_path = NULL WHERE id = v_user;
-  RAISE NOTICE 'A1 PASS — a user avatar is a file in the user''s own folder, or NULL';
+  UPDATE players SET avatar_path = 'players/' || v_player || '/1700000000000.png' WHERE id = v_player;
+  UPDATE players SET avatar_path = NULL WHERE id = v_player;
+  RAISE NOTICE 'A1 PASS — a player avatar is a file in the player''s own folder, or NULL';
 
   -- ===== A2 ===============================================================
   FOREACH v_path IN ARRAY ARRAY[
-    'https://project.supabase.co/storage/v1/object/public/avatars/users/' || v_user || '/1.png',
-    'users/' || v_other || '/1.png',
-    'organizations/' || v_user || '/1.png',
-    'users/' || v_user || '/nested/1.png',
-    'users/' || v_user || '/'
+    'https://project.supabase.co/storage/v1/object/public/avatars/players/' || v_player || '/1.png',
+    'players/' || v_other_player || '/1.png',
+    'users/' || v_user || '/1.png',
+    'organizations/' || v_player || '/1.png',
+    'players/' || v_player || '/nested/1.png',
+    'players/' || v_player || '/'
   ] LOOP
     v_ok := false;
     BEGIN
-      UPDATE users SET avatar_path = v_path WHERE id = v_user;
+      UPDATE players SET avatar_path = v_path WHERE id = v_player;
     EXCEPTION WHEN check_violation THEN
       v_ok := true;
     END;
     IF NOT v_ok THEN
-      RAISE EXCEPTION 'A2 FAIL: users.avatar_path accepted %', v_path;
+      RAISE EXCEPTION 'A2 FAIL: players.avatar_path accepted %', v_path;
     END IF;
   END LOOP;
-  RAISE NOTICE 'A2 PASS — URLs and paths outside the user''s folder are refused';
+  RAISE NOTICE 'A2 PASS — URLs and paths outside the player''s folder are refused';
 
   -- ===== A3 ===============================================================
   UPDATE organizations SET avatar_path = 'organizations/' || v_org || '/1.webp' WHERE id = v_org;

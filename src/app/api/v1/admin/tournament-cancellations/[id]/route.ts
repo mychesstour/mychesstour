@@ -48,7 +48,7 @@ async function notifyRegisteredPlayers(
   const { data, error } = await supabaseAdmin
     .from("registrations")
     .select(
-      "player_id, payment:payments!current_payment_id(payer:users!user_id(email, locale, ...player_profiles!user_id(first_name)))",
+      "player_id, payment:payments!current_payment_id(payer:users!user_id(email, locale, ...players!user_id(first_name)))",
     )
     .eq("tournament_id", tournamentId)
     .in("status", NOTIFIABLE_STATUSES);
@@ -122,7 +122,7 @@ async function notifyCancellationReviewers(
   const [membersRes, orgRes] = await Promise.all([
     supabaseAdmin
       .from("organization_memberships")
-      .select("user:users(email, locale, ...player_profiles!user_id(first_name)), roles!inner(name)")
+      .select("user:users(email, locale, ...players!user_id(first_name)), roles!inner(name)")
       .eq("organization_id", organizationId),
     supabaseAdmin
       .from("organizations")

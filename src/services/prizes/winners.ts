@@ -29,7 +29,7 @@ export async function listTournamentWinners(
   const { data, error } = await supabaseAdmin
     .from("tournament_winners")
     .select(
-      "id, category, place, player_id, entered_at, winner:player_profiles!player_id(first_name, last_name)",
+      "id, category, place, player_id, entered_at, winner:players!player_id(first_name, last_name)",
     )
     .eq("tournament_id", tournamentId)
     .order("entered_at", { ascending: true });

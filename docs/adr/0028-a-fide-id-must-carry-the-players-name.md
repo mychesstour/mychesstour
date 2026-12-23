@@ -13,6 +13,15 @@
   `fide_name_verified` is true, so every reader applies this ADR in one
   place. `buildFideProfileUpdate` split into `saveFideRatings` and
   `fideNameCheck`, and an admin can no longer enter a title by hand.
+- Update (2026-12-22): since #1082 the name check is no longer stored.
+  `fide_name_verified`, `fide_verified_name` and `fide_rating_synced_at` are
+  gone, and `fideNameCheck` with them. Every lookup and the monthly sync write
+  FIDE's name and title to `fide_players`, and `ratingColumnsOf` matches the
+  player's name against `fide_players.name` with `matchesFideName` (now in
+  `src/lib/fide/name.ts`) each time it reads. A FIDE-side rename still hides
+  the ratings and title from the next sync, and the save-time gate is
+  unchanged. The profile's sync time is the current rating row's
+  `updated_at`.
 
 ## Context
 

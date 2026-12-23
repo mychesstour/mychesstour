@@ -68,27 +68,6 @@ function isLichessFidePlayer(body: unknown): body is LichessFidePlayer {
   );
 }
 
-function nameTokens(value: string): string[] {
-  return value
-    .normalize("NFD")
-    .replace(/\p{Diacritic}/gu, "")
-    .toLowerCase()
-    .split(/[^a-z0-9]+/)
-    .filter(Boolean);
-}
-
-export function matchesFideName(
-  firstName: string,
-  lastName: string,
-  fideName: string,
-): boolean {
-  const fideSet = new Set(nameTokens(fideName));
-  if (fideSet.size === 0) return false;
-  const stored = [...nameTokens(firstName), ...nameTokens(lastName)];
-  if (stored.length === 0) return false;
-  return stored.every((token) => fideSet.has(token));
-}
-
 export async function fetchFidePlayer(
   fideId: number,
 ): Promise<FidePlayer | null> {
@@ -131,8 +110,6 @@ export type FideSyncResult = "updated" | "not_found" | "failed";
 export async function syncFidePlayer(
   playerId: string,
   fideId: number,
-  firstName: string,
-  lastName: string,
   syncedAt: string,
 ): Promise<FideSyncResult> {
   let player: FidePlayer | null;
@@ -153,19 +130,6 @@ export async function syncFidePlayer(
     console.error(
       `FIDE rating write failed for player ${playerId} (fide_id ${fideId}):`,
       ratingError.message,
-    );
-    return "failed";
-  }
-
-  const { error } = await supabaseAdmin
-    .from("player_profiles")
-    .update(fideNameCheck(player, firstName, lastName, syncedAt))
-    .eq("id", playerId);
-
-  if (error) {
-    console.error(
-      `FIDE sync write failed for player ${playerId}:`,
-      error.message,
     );
     return "failed";
   }
@@ -206,17 +170,4 @@ export async function saveFideRatings(
     { onConflict: "id,month" },
   );
   return error;
-}
-
-export function fideNameCheck(
-  player: FidePlayer,
-  firstName: string,
-  lastName: string,
-  syncedAt: string,
-) {
-  return {
-    fide_rating_synced_at: syncedAt,
-    fide_name_verified: matchesFideName(firstName, lastName, player.name),
-    fide_verified_name: player.name,
-  };
 }

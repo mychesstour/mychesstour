@@ -8,6 +8,11 @@
   and `player_profiles` is split into `players` (`101_players_table.sql`) and
   `player_details` (`111_player_details_table.sql`). `app_user_id()` is gone
   (#1076): SQL reads the caller's account as `(SELECT auth.uid())`.
+- Update (2026-12-22): since #1082 the code reads and writes `players`, so
+  every rule below that names `player_profiles` now names `players`: a new
+  table about a person references `players(id)`, and the members list embeds
+  `users!fk(email, ...players!user_id(first_name, last_name, avatar_path))`.
+  The avatar moved from `users` to `players` (`players/<player id>/…`).
 
 ## Context
 

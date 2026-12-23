@@ -25,7 +25,7 @@ export async function lookupAppPlayerId(
   appUserId: string,
 ): Promise<string | null> {
   const { data, error } = await supabaseAdmin
-    .from("player_profiles")
+    .from("players")
     .select("id")
     .eq("user_id", appUserId)
     .maybeSingle();

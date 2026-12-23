@@ -69,7 +69,7 @@ BEGIN
   v_late := test.account('u18-late@test.local', 'Lee', 'Late', gen_random_uuid());
   v_dependent := test.dependent('Dee', 'Dependent');
 
-  UPDATE player_profiles p SET date_of_birth = v.date_of_birth
+  UPDATE players p SET date_of_birth = v.date_of_birth
     FROM (VALUES
       (v_adult,     date '1990-01-01'),
       (v_minor,     (v_today - interval '15 years')::date),
@@ -135,7 +135,7 @@ BEGIN
   v_reg := (v_res->>'registration_id')::uuid;
   v_pay := (v_res->>'payment_id')::uuid;
   PERFORM test.settle_registration_payment(v_pay, false);
-  UPDATE player_profiles SET date_of_birth = (v_today - interval '16 years')::date
+  UPDATE players SET date_of_birth = (v_today - interval '16 years')::date
     WHERE user_id = v_late;
 
   BEGIN

@@ -2,7 +2,7 @@
 
 How support deletes a player's account when they ask. There is no self-serve deletion yet, so this is a manual process run by a platform admin with Supabase dashboard access.
 
-An account is a `users` row, keyed by the Supabase Auth id: `users.id` *is* `auth.users.id`, and deleting the auth user deletes the `users` row by cascade. The person who plays is a `player_profiles` row with its own id; `player_profiles.user_id` links it to the account, and deleting the account deletes the player row too (#1000). A dependent with no login is a player row with no account: see [Deleting a dependent](#6-deleting-a-dependent).
+An account is a `users` row, keyed by the Supabase Auth id: `users.id` *is* `auth.users.id`, and deleting the auth user deletes the `users` row by cascade. The person who plays is a `players` row with its own id; `players.user_id` links it to the account, and deleting the account deletes the player row too (#1000). A dependent with no login is a player row with no account: see [Deleting a dependent](#6-deleting-a-dependent).
 
 `/privacy` promises that personal profile data is gone **within 30 days of the request**. Start the clock when the request arrives.
 
@@ -10,10 +10,10 @@ An account is a `users` row, keyed by the Supabase Auth id: `users.id` *is* `aut
 
 | Data | What happens | Why |
 | -- | -- | -- |
-| Auth account (`auth.users`), sign-in identities, `users` row, `player_profiles` row | Deleted, the last three by the foreign key cascade from `auth.users` | Personal profile data; the auth account holds the email and the name given at signup |
+| Auth account (`auth.users`), sign-in identities, `users` row, `players` row | Deleted, the last three by the foreign key cascade from `auth.users` | Personal profile data; the auth account holds the email and the name given at signup |
 | Avatar, OKU card (storage) | Deleted | Personal files |
 | `sensitive_data_consents` (health and financial consent history) | Deleted, by the foreign key cascade | It records consent to hold data that is now gone |
-| `users` / `player_profiles` audit history | Kept as rows, every personal field replaced with `[anonymised]` | The history of *when* the account changed survives; the content does not |
+| `users` / `players` audit history | Kept as rows, every personal field replaced with `[anonymised]` | The history of *when* the account changed survives; the content does not |
 | Other audit rows the user wrote (`changed_by`) | Kept, `changed_by` cleared | They record changes to other records, not to the user |
 | `registrations`, `payments`, `refunds`, `payouts` and their audit rows | Kept, `player_id` / `user_id` set to NULL by the foreign key | Financial records, kept 7 years (Income Tax Act). This overrides the deletion request |
 | Organisation documents the user uploaded | Kept | Business verification documents belong to the organisation, not the uploader. The daily purge removes them 1 year after the organiser partnership ends or the application was turned down ([organization-offboarding.md](./organization-offboarding.md)) |
@@ -24,7 +24,7 @@ An account is a `users` row, keyed by the Supabase Auth id: `users.id` *is* `aut
 | `guardianships`, `account_claims` they are either side of; `helper_invitations` they sent or that reached their mailbox | Deleted by hand in step 4, once support has settled who looks after any dependent | The foreign keys refuse the account's delete while these exist (below) |
 | Audit history of those guardianship rows | Kept as rows, ids, states and timestamps only; the address, token hash and relationship replaced with `[anonymised]` (#965). A guardianship also keeps its Terms version and acceptance time | Who acted for whom, and when, survives by id; what the link said about the person does not |
 
-Most foreign keys to `users` and `player_profiles` are `ON DELETE SET NULL` or `ON DELETE CASCADE`. Six are `ON DELETE RESTRICT`, so the delete fails with a foreign key violation while any of these rows exist:
+Most foreign keys to `users` and `players` are `ON DELETE SET NULL` or `ON DELETE CASCADE`. Six are `ON DELETE RESTRICT`, so the delete fails with a foreign key violation while any of these rows exist:
 
 | Foreign key | Why it refuses |
 | -- | -- |
@@ -42,7 +42,7 @@ Step 2 counts them, and step 4 deletes what can go. The audit-log step is the pa
 
    ```sql
    SELECT u.id AS user_id, p.id AS player_id, u.email, p.first_name, p.last_name, u.deleted_at
-   FROM users u LEFT JOIN player_profiles p ON p.user_id = u.id
+   FROM users u LEFT JOIN players p ON p.user_id = u.id
    WHERE lower(u.email) = lower('<their email>');
    ```
 
@@ -98,7 +98,7 @@ Use the dashboard or the Storage API, not SQL: Supabase blocks direct deletes fr
 
 ## 4. Delete the account and anonymise the audit history
 
-One transaction, in this order, run in the SQL editor. Deleting the `auth.users` row is what deletes the account: it cascades to the sign-in identities and sessions, to `users`, and from there to `player_profiles`. Doing it inside the transaction means they can't sign in and write new data halfway through, and a RESTRICT key left over rolls the whole thing back. `anonymise_user_audit_logs` has to run **after** the delete, because the delete itself writes one more audit row carrying the full pre-delete row.
+One transaction, in this order, run in the SQL editor. Deleting the `auth.users` row is what deletes the account: it cascades to the sign-in identities and sessions, to `users`, and from there to `players`. Doing it inside the transaction means they can't sign in and write new data halfway through, and a RESTRICT key left over rolls the whole thing back. `anonymise_user_audit_logs` has to run **after** the delete, because the delete itself writes one more audit row carrying the full pre-delete row.
 
 ```sql
 BEGIN;
@@ -122,7 +122,7 @@ DELETE FROM guardianships
 WHERE (guardian_user_id = '<users.id>' OR dependent_player_id = '<player id>')
   AND status <> 'active';
 
--- Cascades to users, then player_profiles, sensitive_data_consents,
+-- Cascades to users, then players, sensitive_data_consents,
 -- tournament_winners, organization_memberships and
 -- user_global_roles; sets player_id / user_id / *_by to NULL everywhere else.
 -- Still refused (foreign key violation) if step 2 wasn't clean: see the
@@ -148,13 +148,13 @@ The function refuses (`USER_NOT_DELETED`) if the `users` row still exists withou
 -- All of these should return 0.
 SELECT count(*) FROM auth.users WHERE id = '<users.id>';
 SELECT count(*) FROM users WHERE id = '<users.id>';
-SELECT count(*) FROM player_profiles WHERE id = '<player id>';
+SELECT count(*) FROM players WHERE id = '<player id>';
 SELECT count(*) FROM audit_logs
-WHERE table_name IN ('users', 'player_profiles')
+WHERE table_name IN ('users', 'players')
   AND record_id IN ('<users.id>', '<player id>')
   AND concat(old_data::text, new_data::text) ILIKE '%<their email>%';
 SELECT count(*) FROM audit_logs
-WHERE table_name = 'player_profiles'
+WHERE table_name = 'players'
   AND record_id = '<player id>'
   AND concat(old_data::text, new_data::text) ILIKE '%<their last name>%';
 SELECT count(*) FROM audit_logs
@@ -175,8 +175,8 @@ A guardian can ask for a dependent they look after to be deleted. The dependent 
 1. Confirm the request came from the guardian's own address, and that the guardianship is active.
 2. Run step 2 with the dependent's player id, and with `'<users.id>'` set to a value that matches nothing (`'00000000-0000-0000-0000-000000000000'`). Then revoke the guardianship (`revoke_dependent`) so the active count is 0.
 3. Delete the folder `players/<player id>/` in `oku-documents`. A dependent has no avatar.
-4. In one transaction: delete the dependent's helper invitations, claims and guardianships as in step 4 (by `dependent_player_id`), then `DELETE FROM player_profiles WHERE id = '<player id>'`, then `SELECT * FROM anonymise_user_audit_logs('<player id>')`. The function takes a deleted player id as well as a deleted account id: the two never collide.
-5. Verify with the `player_profiles` and guardianship queries from step 5.
+4. In one transaction: delete the dependent's helper invitations, claims and guardianships as in step 4 (by `dependent_player_id`), then `DELETE FROM players WHERE id = '<player id>'`, then `SELECT * FROM anonymise_user_audit_logs('<player id>')`. The function takes a deleted player id as well as a deleted account id: the two never collide.
+5. Verify with the `players` and guardianship queries from step 5.
 
 ## 7. Close the request
 

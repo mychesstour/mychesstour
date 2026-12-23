@@ -30,7 +30,7 @@ LANGUAGE plpgsql AS $$
 BEGIN
   BEGIN
     DELETE FROM users WHERE id = p_id;
-    DELETE FROM player_profiles WHERE id = p_id;
+    DELETE FROM players WHERE id = p_id;
   EXCEPTION WHEN foreign_key_violation THEN
     RETURN true;
   END;
@@ -96,7 +96,7 @@ BEGIN
     SELECT id FROM guardianships WHERE v_dependent IN (guardian_user_id, dependent_player_id));
   DELETE FROM account_claims WHERE v_dependent IN (dependent_player_id, guardian_user_id);
   DELETE FROM guardianships WHERE v_dependent IN (guardian_user_id, dependent_player_id) AND status <> 'active';
-  DELETE FROM player_profiles WHERE id = v_dependent;
+  DELETE FROM players WHERE id = v_dependent;
   SELECT * INTO v_res FROM anonymise_user_audit_logs(v_dependent);
   IF EXISTS (SELECT 1 FROM sensitive_data_consents WHERE player_id = v_dependent) THEN
     RAISE EXCEPTION 'D3 FAIL: the dependent''s consents survived';

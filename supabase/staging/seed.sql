@@ -24,14 +24,14 @@
 --
 -- Identity note: inserting into auth.users fires on_auth_user_created, which
 -- writes the public.users row (id = the auth id) and the account holder's own
--- player_profiles row, as signup does. The seed then marks the account
+-- players row, as signup does. The seed then marks the account
 -- verified. Registrations, winners and other person columns take the
--- player's id (player_profiles.id), never the account's.
+-- player's id (players.id), never the account's.
 --
 -- Ratings (#1005): this month's FIDE and MCF rows for the player's ids, as
--- the monthly sync leaves them, with the FIDE name check passed. A FIDE id
--- gets its fide_players row (#1078), and an MCF id its national_players row
--- (#1080), before a player claims it.
+-- the monthly sync leaves them. A FIDE id gets its fide_players row (#1078),
+-- named as the player is so the readers' name check passes (#1082), and an
+-- MCF id its national_players row (#1080), before a player claims it.
 -- =============================================================================
 
 -- Tag all audit log entries created during seeding
@@ -41,7 +41,7 @@ CREATE FUNCTION pg_temp.seed_fide_player(p_player uuid, p_fide_id integer)
 RETURNS void
 LANGUAGE sql AS $fn$
   INSERT INTO fide_players (id, name)
-  SELECT p_fide_id, last_name || ', ' || first_name FROM player_profiles
+  SELECT p_fide_id, last_name || ', ' || first_name FROM players
    WHERE id = p_player AND p_fide_id IS NOT NULL
   ON CONFLICT (id) DO NOTHING;
 $fn$;
@@ -50,7 +50,7 @@ CREATE FUNCTION pg_temp.seed_national_player(p_player uuid, p_mcf_id integer)
 RETURNS void
 LANGUAGE sql AS $fn$
   INSERT INTO national_players (id, country, name)
-  SELECT p_mcf_id, 'MY', first_name || ' ' || last_name FROM player_profiles
+  SELECT p_mcf_id, 'MY', first_name || ' ' || last_name FROM players
    WHERE id = p_player AND p_mcf_id IS NOT NULL
   ON CONFLICT (id, country) DO NOTHING;
 $fn$;
@@ -59,21 +59,17 @@ CREATE FUNCTION pg_temp.seed_ratings(p_player uuid, p_std integer, p_rpd integer
 RETURNS void
 LANGUAGE plpgsql AS $fn$
 DECLARE
-  v_pp    player_profiles;
+  v_pp    players;
   v_month date := date_trunc('month', (now() AT TIME ZONE 'Asia/Kuala_Lumpur'))::date;
 BEGIN
-  SELECT * INTO v_pp FROM player_profiles WHERE id = p_player;
+  SELECT * INTO v_pp FROM players WHERE id = p_player;
   IF v_pp.fide_id IS NOT NULL THEN
     INSERT INTO fide_ratings (id, month, standard, rapid, blitz)
       VALUES (v_pp.fide_id, v_month, p_std, p_rpd, p_blz);
-    UPDATE player_profiles
-       SET fide_rating_synced_at = now(),
-           fide_name_verified    = true,
-           fide_verified_name    = last_name || ', ' || first_name
-     WHERE id = p_player;
   END IF;
-  IF v_pp.mcf_id IS NOT NULL THEN
-    INSERT INTO national_ratings (id, country, month, rating) VALUES (v_pp.mcf_id, 'MY', v_month, p_nat);
+  IF v_pp.national_rating_id IS NOT NULL THEN
+    INSERT INTO national_ratings (id, country, month, rating)
+      VALUES (v_pp.national_rating_id, v_pp.national_rating_country, v_month, p_nat);
   END IF;
 END;
 $fn$;
@@ -136,7 +132,7 @@ DECLARE
   k            integer;
   n_regs       integer;
   v_t          tournaments;
-  v_pp         player_profiles;
+  v_pp         players;
   v_r          jsonb;
   v_rating     integer;
   v_eligible   boolean;
@@ -448,7 +444,7 @@ BEGIN
     UPDATE public.users SET verified_at = now() WHERE id = new_user_id;
 
     -- Adult organizers: a date of birth, as signup now asks for one.
-    UPDATE public.player_profiles
+    UPDATE public.players
       SET date_of_birth = date '1975-03-01' + i * 400, nationality = 'MY'
       WHERE user_id = new_user_id;
 
@@ -542,7 +538,7 @@ BEGIN
         p_guardian_user_id => player_user_ids[i - 1],
         p_first_name       => junior_first[i / 5],
         -- The parent's surname.
-        p_last_name        => (SELECT last_name FROM player_profiles WHERE user_id = player_user_ids[i - 1]),
+        p_last_name        => (SELECT last_name FROM players WHERE user_id = player_user_ids[i - 1]),
         p_date_of_birth    => p_dob,
         p_relationship     => (CASE WHEN i % 10 = 0 THEN 'legal_guardian' ELSE 'parent' END)::guardianship_relationship,
         p_basis            => 'minor',
@@ -554,9 +550,10 @@ BEGIN
 
       PERFORM pg_temp.seed_fide_player(new_player_id, CASE WHEN p_fide_std IS NOT NULL THEN 10000000 + i * 7 END);
       PERFORM pg_temp.seed_national_player(new_player_id, 20000 + i);
-      UPDATE public.player_profiles SET
-        fide_id         = CASE WHEN p_fide_std IS NOT NULL THEN 10000000 + i * 7 END,
-        mcf_id          = 20000 + i
+      UPDATE public.players SET
+        fide_id                 = CASE WHEN p_fide_std IS NOT NULL THEN 10000000 + i * 7 END,
+        national_rating_id      = 20000 + i,
+        national_rating_country = 'MY'
       WHERE id = new_player_id;
       PERFORM pg_temp.seed_ratings(new_player_id, p_fide_std, p_fide_rpd, p_fide_blz, p_nat);
 
@@ -614,13 +611,14 @@ BEGIN
 
     -- The trigger created the player row from the signup metadata; fill in
     -- the chess details.
-    PERFORM pg_temp.seed_fide_player((SELECT id FROM public.player_profiles WHERE user_id = new_user_id),
+    PERFORM pg_temp.seed_fide_player((SELECT id FROM public.players WHERE user_id = new_user_id),
                                      CASE WHEN p_fide_std IS NOT NULL THEN 10000000 + i * 7 END);
-    PERFORM pg_temp.seed_national_player((SELECT id FROM public.player_profiles WHERE user_id = new_user_id),
+    PERFORM pg_temp.seed_national_player((SELECT id FROM public.players WHERE user_id = new_user_id),
                                          CASE WHEN i % 2 = 0 THEN 20000 + i END);
-    UPDATE public.player_profiles SET
-      fide_id              = CASE WHEN p_fide_std IS NOT NULL THEN 10000000 + i * 7 END,
-      mcf_id               = CASE WHEN i % 2 = 0 THEN 20000 + i END,
+    UPDATE public.players SET
+      fide_id                 = CASE WHEN p_fide_std IS NOT NULL THEN 10000000 + i * 7 END,
+      national_rating_id      = CASE WHEN i % 2 = 0 THEN 20000 + i END,
+      national_rating_country = CASE WHEN i % 2 = 0 THEN 'MY' END,
       gender               = p_gender::gender,
       nationality          = 'MY'
     WHERE user_id = new_user_id
@@ -987,7 +985,7 @@ BEGIN
     WHERE id = ANY(tourney_ids[7:]);
 
   FOR i IN 1..50 LOOP
-    SELECT * INTO v_pp FROM player_profiles WHERE id = player_ids[i];
+    SELECT * INTO v_pp FROM players WHERE id = player_ids[i];
     n_regs := 0;
     n_restricted := 0;
 
@@ -1034,12 +1032,11 @@ BEGIN
             v_rating := CASE
               WHEN v_t.is_fide_rated THEN
                 (SELECT CASE v_t.format_type
-                          WHEN 'blitz' THEN f.blitz_rating
-                          WHEN 'rapid' THEN f.rapid_rating
-                          ELSE f.standard_rating
+                          WHEN 'blitz' THEN f.blitz
+                          WHEN 'rapid' THEN f.rapid
+                          ELSE f.standard
                         END
-                 FROM current_fide_rating(v_pp) f
-                 WHERE v_pp.fide_name_verified)
+                 FROM current_fide_rating(v_pp) f)
               ELSE (SELECT m.rating FROM current_mcf_rating(v_pp) m)
             END;
             v_eligible := v_eligible AND (v_rating IS NULL OR v_rating <= (v_r->>'max')::integer);

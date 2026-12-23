@@ -32,7 +32,7 @@ const {
       tournaments: makeBuilder(),
       registrations: makeBuilder(),
       users: makeBuilder(),
-      player_profiles: makeBuilder(),
+      players: makeBuilder(),
       tournament_cancellation_requests: makeBuilder(),
       payments: makeBuilder(),
       refunds: makeBuilder(),

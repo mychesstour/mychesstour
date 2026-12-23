@@ -55,8 +55,8 @@ interface CommissionRateRow {
 }
 
 const SELECT = `id, rate, effective_at, created_at, cancelled_at,
-  creator:users!created_by(email, ...player_profiles!user_id(first_name, last_name)),
-  canceller:users!cancelled_by(email, ...player_profiles!user_id(first_name, last_name))`;
+  creator:users!created_by(email, ...players!user_id(first_name, last_name)),
+  canceller:users!cancelled_by(email, ...players!user_id(first_name, last_name))`;
 
 const SENTINELS: [string, CommissionChangeErrorKind][] = [
   ["COMMISSION_FORBIDDEN", "forbidden"],

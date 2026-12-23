@@ -26,7 +26,7 @@ import { ratingColumnsOf } from "@/lib/fide/rating";
 export const dynamic = "force-dynamic";
 
 const PROFILE_COLUMNS =
-  "id, gender, oku_status, date_of_birth, fide_id, mcf_id, nationality, fide_name_verified, fide:current_fide_rating(standard, rapid, blitz), mcf:current_mcf_rating(rating)";
+  "id, first_name, last_name, gender, oku_status, date_of_birth, fide_id, mcf_id:national_rating_id, nationality, fide:current_fide_rating(standard, rapid, blitz), fide_player:fide_players!fide_id(name, title), mcf:current_mcf_rating(rating)";
 
 async function fetchTournament(slug: string): Promise<TournamentDetail | null> {
   try {
@@ -142,7 +142,7 @@ async function RegisterPageContent({
 
   const supabase = await createClient();
   const [{ data: profileRows }, cart] = await Promise.all([
-    supabase.from("player_profiles").select(PROFILE_COLUMNS).in("id", ids),
+    supabase.from("players").select(PROFILE_COLUMNS).in("id", ids),
     loadCartState(tournamentId, ids),
   ]);
 
@@ -173,15 +173,17 @@ async function RegisterPageContent({
     (profileRows ?? []).map(
       ({
         id,
-        fide_name_verified,
+        first_name,
+        last_name,
         fide,
+        fide_player,
         mcf,
         ...profile
       }): [string, PlayerProfile] => [
         id,
         {
           ...profile,
-          ...ratingColumnsOf({ fide_name_verified, fide, mcf }),
+          ...ratingColumnsOf({ first_name, last_name, fide, fide_player, mcf }),
         },
       ],
     ),

@@ -79,7 +79,7 @@ export function personName(
 const INVITATION_VIEW_SELECT = `id, email, status, expires_at,
   roles(name),
   organizations(id, name, approval_status, deleted_at),
-  inviter:users!invited_by(...player_profiles!user_id(first_name, last_name))`;
+  inviter:users!invited_by(...players!user_id(first_name, last_name))`;
 
 function toInvitationView(row: InvitationRow): InvitationView | null {
   if (!row.organizations || !row.roles) return null;

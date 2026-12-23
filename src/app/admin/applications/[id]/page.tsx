@@ -10,7 +10,7 @@ import {
   checkHolderName,
   type HolderNameCheck,
 } from "@/services/payouts/holder-name";
-import { ratingColumnsOf } from "@/lib/fide/rating";
+import { fideNameVerified, ratingColumnsOf } from "@/lib/fide/rating";
 
 export const metadata: Metadata = {
   title: "Application Review",
@@ -44,7 +44,7 @@ export interface Applicant {
   last_name: string;
   email: string;
   created_at: string;
-  player_profiles: PlayerProfile | PlayerProfile[] | null;
+  players: PlayerProfile | PlayerProfile[] | null;
 }
 
 export type OrgEntityType = "company" | "society" | "individual";
@@ -146,7 +146,7 @@ export default async function AdminApplicationDetailPage({
        approval_status, rejection_reason, created_at, reviewed_at,
        applicant:users!created_by(
          id, email, created_at,
-         player_profiles!user_id(first_name, last_name, fide_id, fide_name_verified, fide_verified_name, fide:current_fide_rating(standard, rapid, blitz))
+         players!user_id(first_name, last_name, fide_id, fide:current_fide_rating(standard, rapid, blitz), fide_player:fide_players!fide_id(name, title))
        )`,
     )
     .eq("id", id)
@@ -186,7 +186,7 @@ export default async function AdminApplicationDetailPage({
     supabaseAdmin
       .from("organization_application_events")
       .select(
-        "id, event, reason, created_at, actor:users!actor_id(...player_profiles!user_id(first_name, last_name))",
+        "id, event, reason, created_at, actor:users!actor_id(...players!user_id(first_name, last_name))",
       )
       .eq("organization_id", id)
       .order("created_at", { ascending: true }),
@@ -243,7 +243,7 @@ export default async function AdminApplicationDetailPage({
     }),
   );
 
-  const applicantProfile = data.applicant?.player_profiles ?? null;
+  const applicantProfile = data.applicant?.players ?? null;
   const applicant: Applicant | null = data.applicant
     ? {
         id: data.applicant.id,
@@ -251,11 +251,11 @@ export default async function AdminApplicationDetailPage({
         created_at: data.applicant.created_at,
         first_name: applicantProfile?.first_name ?? "",
         last_name: applicantProfile?.last_name ?? "",
-        player_profiles: applicantProfile
+        players: applicantProfile
           ? {
               fide_id: applicantProfile.fide_id,
-              fide_name_verified: applicantProfile.fide_name_verified,
-              fide_verified_name: applicantProfile.fide_verified_name,
+              fide_name_verified: fideNameVerified(applicantProfile),
+              fide_verified_name: applicantProfile.fide_player?.name ?? null,
               ...ratingColumnsOf(applicantProfile),
             }
           : null,

@@ -40,7 +40,7 @@ async function handleGet(): Promise<NextResponse> {
   if (!claims) return unauthorized();
 
   const profileRes = await supabaseAdmin
-    .from("player_profiles")
+    .from("players")
     .select("date_of_birth")
     .eq("user_id", claims.id)
     .maybeSingle();
@@ -118,7 +118,7 @@ async function handlePost(request: NextRequest): Promise<NextResponse> {
   };
 
   const { data: player } = await supabaseAdmin
-    .from("player_profiles")
+    .from("players")
     .select("first_name, last_name")
     .eq("user_id", claims.id)
     .single();

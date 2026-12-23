@@ -89,9 +89,9 @@ export const getNavUser = cache(async (): Promise<NavUser | null> => {
   if (!claims) return null;
   const [{ data }, organizations] = await Promise.all([
     supabaseAdmin
-      .from("users")
+      .from("players")
       .select("avatar_path")
-      .eq("id", claims.id)
+      .eq("user_id", claims.id)
       .maybeSingle(),
     getUserOrganizations(claims.id),
   ]);

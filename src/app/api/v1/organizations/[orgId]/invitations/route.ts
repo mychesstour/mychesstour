@@ -29,7 +29,7 @@ async function handleGet(
     .select(
       `id, email, status, created_at, expires_at,
        roles(name),
-       inviter:users!invited_by(...player_profiles!user_id(first_name, last_name))`,
+       inviter:users!invited_by(...players!user_id(first_name, last_name))`,
     )
     .eq("organization_id", orgId)
     .eq("status", "pending")

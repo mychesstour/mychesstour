@@ -7,7 +7,7 @@
 --
 -- Covers:
 --   D1  handle_new_user copies date_of_birth from auth metadata onto
---       player_profiles
+--       players
 --   D2  no date_of_birth in the metadata leaves it NULL, so rows created outside
 --       signup still work
 --   D3  an under-18 date of birth refuses the signup and creates no users row;
@@ -34,13 +34,13 @@ DECLARE
   v_dob         date;
   v_refused     boolean;
 BEGIN
-  -- ---- D1: the date of birth reaches player_profiles ----------------------
+  -- ---- D1: the date of birth reaches players ----------------------
   v_auth := gen_random_uuid();
   INSERT INTO auth.users (id, email, raw_user_meta_data)
     VALUES (v_auth, 'dob-d1@test.local',
             '{"first_name":"D","last_name":"One","date_of_birth":"1990-05-17"}'::jsonb);
   SELECT p.date_of_birth INTO v_dob
-  FROM player_profiles p JOIN users u ON u.id = p.user_id
+  FROM players p JOIN users u ON u.id = p.user_id
   WHERE u.id = v_auth;
   IF v_dob IS DISTINCT FROM DATE '1990-05-17' THEN
     RAISE EXCEPTION 'D1 FAIL: date_of_birth = % (expected 1990-05-17)', v_dob;
@@ -52,7 +52,7 @@ BEGIN
   INSERT INTO auth.users (id, email, raw_user_meta_data)
     VALUES (v_auth, 'dob-d2@test.local', '{"first_name":"D","last_name":"Two"}'::jsonb);
   SELECT p.date_of_birth INTO v_dob
-  FROM player_profiles p JOIN users u ON u.id = p.user_id
+  FROM players p JOIN users u ON u.id = p.user_id
   WHERE u.id = v_auth;
   IF NOT FOUND OR v_dob IS NOT NULL THEN
     RAISE EXCEPTION 'D2 FAIL: expected a profile with no date of birth (found %, dob %)', FOUND, v_dob;
@@ -100,7 +100,7 @@ BEGIN
             jsonb_build_object('first_name', 'D', 'last_name', 'ThreeC',
                                'date_of_birth', v_turns_18::text));
   SELECT p.date_of_birth INTO v_dob
-  FROM player_profiles p JOIN users u ON u.id = p.user_id
+  FROM players p JOIN users u ON u.id = p.user_id
   WHERE u.id = v_auth;
   IF v_dob IS DISTINCT FROM v_turns_18 THEN
     RAISE EXCEPTION 'D3 FAIL: a signup on the 18th birthday was not stored (dob %)', v_dob;

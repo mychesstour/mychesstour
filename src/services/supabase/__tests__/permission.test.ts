@@ -34,7 +34,7 @@ function mockAdminNavQueries(
   avatarData: { avatar_path?: string } | null,
   orgRows: unknown[] = [],
 ) {
-  const usersChain = {
+  const playersChain = {
     select: vi.fn().mockReturnValue({
       eq: vi.fn().mockReturnValue({
         maybeSingle: vi.fn().mockResolvedValue({ data: avatarData }),
@@ -53,7 +53,7 @@ function mockAdminNavQueries(
     }),
   };
   mockAdmin.from.mockImplementation((table: string) =>
-    (table === "users" ? usersChain : membershipsChain) as never,
+    (table === "players" ? playersChain : membershipsChain) as never,
   );
 }
 
@@ -85,7 +85,7 @@ describe("getNavUser", () => {
       role: "authenticated",
     };
     createClient.mockResolvedValue(makeClient({ claims }) as never);
-    mockAdminNavQueries({ avatar_path: "users/u1/avatar.png" });
+    mockAdminNavQueries({ avatar_path: "players/p1/avatar.png" });
 
     const result = await getNavUser();
 
@@ -97,7 +97,7 @@ describe("getNavUser", () => {
         userMetadata: { first_name: "Alice" },
         role: "authenticated",
       },
-      avatarUrl: `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/avatars/users/u1/avatar.png`,
+      avatarUrl: `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/avatars/players/p1/avatar.png`,
       organizations: [],
     });
   });

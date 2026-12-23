@@ -221,17 +221,17 @@ BEGIN
   RAISE NOTICE 'A6 PASS (part 1) — bad links are refused and create no login';
 
   -- ===== A4 ===============================================================
-  SELECT count(*) INTO v_count FROM player_profiles;
+  SELECT count(*) INTO v_count FROM players;
   v_auth := pg_temp.claim_signup('Ada.Player@test.local', v_hash2);
 
-  IF (SELECT count(*) FROM player_profiles) <> v_count THEN
+  IF (SELECT count(*) FROM players) <> v_count THEN
     RAISE EXCEPTION 'A4 FAIL: signup created a second player row';
   END IF;
   SELECT u.id, u.email, p.contact_email,
          p.first_name, u.terms_version, u.terms_accepted_at, u.verified_at,
          p.date_of_birth, p.nationality
     INTO v_row
-    FROM users u JOIN player_profiles p ON p.user_id = u.id
+    FROM users u JOIN players p ON p.user_id = u.id
     WHERE p.id = v_adult;
   IF v_row.id IS DISTINCT FROM v_auth
      OR v_row.email <> 'ada.player@test.local' OR v_row.contact_email IS NOT NULL
@@ -254,7 +254,7 @@ BEGIN
   IF v_row.status <> 'accepted' OR v_row.auth_user_id IS DISTINCT FROM v_auth OR v_row.accepted_at IS NULL THEN
     RAISE EXCEPTION 'A4 FAIL: the claim is %', row_to_json(v_row);
   END IF;
-  IF (SELECT id FROM player_profiles WHERE user_id = v_auth) IS DISTINCT FROM v_adult THEN
+  IF (SELECT id FROM players WHERE user_id = v_auth) IS DISTINCT FROM v_adult THEN
     RAISE EXCEPTION 'A4 FAIL: the new login doesn''t resolve to the existing record';
   END IF;
   RAISE NOTICE 'A4 PASS — the player now signs in to the same record, with its history';
@@ -306,7 +306,7 @@ BEGIN
             jsonb_build_object('first_name', 'Fresh', 'last_name', 'Signup',
                                'terms_version', '2026-11-24'));
   IF (SELECT count(*) FROM users) <> v_count + 1
-     OR NOT EXISTS (SELECT 1 FROM player_profiles WHERE user_id = v_auth) THEN
+     OR NOT EXISTS (SELECT 1 FROM players WHERE user_id = v_auth) THEN
     RAISE EXCEPTION 'A8 FAIL: an ordinary signup didn''t create its own record';
   END IF;
   RAISE NOTICE 'A8 PASS — ordinary signup unchanged';
@@ -333,13 +333,13 @@ BEGIN
   SELECT count(*) INTO v_count FROM users;
   v_auth := pg_temp.claim_signup('una@test.local', repeat('9', 64), false);
   IF (SELECT count(*) FROM users) <> v_count
-     OR (SELECT user_id FROM player_profiles WHERE id = v_other) IS NOT NULL
+     OR (SELECT user_id FROM players WHERE id = v_other) IS NOT NULL
      OR (SELECT status FROM account_claims WHERE token_hash = repeat('9', 64)) <> 'pending' THEN
     RAISE EXCEPTION 'A10 FAIL: an unconfirmed signup linked or created a record';
   END IF;
 
   UPDATE auth.users SET email_confirmed_at = now() WHERE id = v_auth;
-  IF (SELECT user_id FROM player_profiles WHERE id = v_other) IS DISTINCT FROM v_auth
+  IF (SELECT user_id FROM players WHERE id = v_other) IS DISTINCT FROM v_auth
      OR (SELECT verified_at FROM users WHERE id = v_auth) IS NULL
      OR (SELECT status FROM account_claims WHERE token_hash = repeat('9', 64)) <> 'accepted'
      OR (SELECT count(*) FROM users) <> v_count + 1 THEN
