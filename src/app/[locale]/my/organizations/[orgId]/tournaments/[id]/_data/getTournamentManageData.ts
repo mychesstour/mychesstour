@@ -96,6 +96,7 @@ interface TournamentManageData {
     entry_fees: EntryFee[];
     prizes: PrizeCategoryRow[];
     restrictions: RestrictionItem[];
+    age_cutoff_date: string | null;
     schedule: ScheduleItem[];
     /** The organization that runs the tournament. */
     organization: { id: string | null; name: string | null };
@@ -375,6 +376,7 @@ async function loadTournamentManageData(
         entry_fees: sortedEntryFees(tournament.entry_fees),
         prizes: sortedPrizeCategories(tournament.prizes),
         restrictions: restrictionItemsOf(tournament),
+        age_cutoff_date: tournament.age_cutoff_date,
         schedule: [...(tournament.schedule ?? [])]
           .sort((a, b) => a.sort_order - b.sort_order)
           .map(({ title, starts_at, ends_at }) => ({

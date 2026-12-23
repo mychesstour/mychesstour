@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useId, useMemo, useState } from "react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import type messages from "@/i18n/messages/en.json";
 import type { FormatData, Restriction, RestrictionKind } from "../../types";
 import { useTournamentWizard } from "../TournamentWizardContext";
@@ -12,7 +12,15 @@ import { newRowId } from "../rowId";
 import { RESTRICTION_KINDS } from "../restrictions";
 import { useFormatLabel } from "@/app/[locale]/tournaments/_components/useFormatLabel";
 import { CountryDropdown } from "@/components/ui/country-dropdown";
-import { getTodayInTimeZone } from "@/lib/tournaments/datetime";
+import {
+  formatCalendarDate,
+  getTodayInTimeZone,
+} from "@/lib/tournaments/datetime";
+import {
+  AGE_CUTOFFS,
+  ageCutoffDate,
+  earliestBirthDate,
+} from "@/lib/tournaments/age-cutoff";
 import { timeControlFitsCategory } from "@/lib/tournaments/format";
 import { timeZoneForRegion } from "@/lib/tournaments/venues";
 
@@ -236,6 +244,12 @@ export default function FormatStep() {
   useEffect(() => {
     registerStepHandler(1, attemptNext);
   }, [registerStepHandler, attemptNext]);
+
+  const locale = useLocale();
+  const maxAge = Number(
+    form.restrictions.find((r) => r.kind === "max_age")?.value,
+  );
+  const exampleAge = Number.isInteger(maxAge) && maxAge > 0 ? maxAge : 12;
 
   return (
     <div>
@@ -633,6 +647,53 @@ export default function FormatStep() {
         >
           {t("addRestriction")}
         </button>
+
+        <fieldset className="mt-5">
+          <legend className="font-lato text-text-secondary text-sm font-medium">
+            {t("ageCutoff.label")}
+          </legend>
+          <p className="font-lato text-text-muted mt-1 mb-3 text-xs">
+            {t("ageCutoff.hint")}
+          </p>
+          <div className="flex flex-col gap-3">
+            {AGE_CUTOFFS.map((cutoff) => (
+              <label
+                key={cutoff}
+                className="font-lato text-text-body flex cursor-pointer items-start gap-2 text-sm"
+              >
+                <input
+                  type="radio"
+                  name="age-cutoff"
+                  className="accent-gold-bright mt-0.5 h-4 w-4 cursor-pointer"
+                  checked={form.ageCutoff === cutoff}
+                  onChange={() => setForm((f) => ({ ...f, ageCutoff: cutoff }))}
+                />
+                <span>
+                  {t(`ageCutoff.${cutoff}.label`)}
+                  <span className="text-text-muted block text-xs">
+                    {t(`ageCutoff.${cutoff}.hint`, { age: exampleAge })}
+                    {form.startDate && (
+                      <>
+                        {" "}
+                        {t("ageCutoff.example", {
+                          age: exampleAge,
+                          date: formatCalendarDate(
+                            earliestBirthDate(
+                              exampleAge,
+                              ageCutoffDate(form.startDate, cutoff),
+                            ),
+                            undefined,
+                            locale,
+                          ),
+                        })}
+                      </>
+                    )}
+                  </span>
+                </span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
       </LockedFieldset>
 
       <SectionHeader>{t("scheduleTitle")}</SectionHeader>

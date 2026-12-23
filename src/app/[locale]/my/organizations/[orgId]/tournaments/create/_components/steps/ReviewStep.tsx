@@ -211,6 +211,10 @@ export default function ReviewStep() {
           .join(", ")
       : null;
 
+  const hasAgeRule =
+    formatData.restrictions.some((r) => r.kind === "max_age") ||
+    feesData.tiers.some((tier) => tier.type === "age_based");
+
   const formatRows: [string, React.ReactNode][] = [
     [t("rows.format"), formatSummary || "—"],
     [t("rows.timeControl"), timeControl],
@@ -232,6 +236,14 @@ export default function ReviewStep() {
           string,
           React.ReactNode,
         ][])
+      : []),
+    ...(hasAgeRule
+      ? ([
+          [
+            t("rows.ageCutoff"),
+            tWizard(`format.ageCutoff.${formatData.ageCutoff}.label`),
+          ],
+        ] as [string, React.ReactNode][])
       : []),
   ];
 

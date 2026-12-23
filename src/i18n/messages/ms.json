@@ -479,7 +479,10 @@
     "closedOn": "Pendaftaran ditutup {date}",
     "closesOn": "Pendaftaran ditutup pada {date}",
     "schedule": "Jadual",
-    "scheduleZone": "Masa adalah mengikut waktu tempat ({zone})."
+    "scheduleZone": "Masa adalah mengikut waktu tempat ({zone}).",
+    "born": "Tarikh lahir",
+    "bornFrom": "{date} atau selepasnya",
+    "agesCountedOn": "Umur bagi yuran dikira pada {date}."
   },
   "StartingRank": {
     "registerToView": "Daftar untuk kejohanan ini bagi melihat kedudukan permulaan sebelum kejohanan bermula.",
@@ -1540,7 +1543,24 @@
       "scheduleEnd": "Tamat",
       "scheduleRemove": "Buang item",
       "scheduleAdd": "Tambah Item Jadual",
-      "scheduleMax": "Jadual boleh mempunyai paling banyak {max} item."
+      "scheduleMax": "Jadual boleh mempunyai paling banyak {max} item.",
+      "ageCutoff": {
+        "label": "Tarikh Kiraan Umur",
+        "hint": "Tarikh yang menentukan umur pemain, bagi had umur dan yuran mengikut umur.",
+        "january_1": {
+          "label": "1 Januari",
+          "hint": "Piawaian FIDE dan MCF. Pemain boleh mencapai umur {age} dalam tahun itu."
+        },
+        "start_date": {
+          "label": "Hari lahir pemain",
+          "hint": "Pemain mestilah berumur bawah {age} pada hari pertama kejohanan."
+        },
+        "december_31": {
+          "label": "31 Disember",
+          "hint": "Pemain mestilah kekal berumur bawah {age} sepanjang tahun."
+        },
+        "example": "Bawah {age}: lahir pada {date} atau selepasnya."
+      }
     },
     "tierTypes": {
       "titled_players": "Pemain Bergelar",
@@ -1646,7 +1666,8 @@
         "deadline": "Tarikh Akhir",
         "capacity": "Kapasiti",
         "rating": "Rating",
-        "restrictions": "Sekatan"
+        "restrictions": "Sekatan",
+        "ageCutoff": "Tarikh Kiraan Umur"
       },
       "baseMinutes": "{minutes} min",
       "incrementSeconds": "tambahan {seconds} saat",

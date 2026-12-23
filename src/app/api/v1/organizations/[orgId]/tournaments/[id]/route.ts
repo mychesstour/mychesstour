@@ -1,3 +1,8 @@
+import {
+  ageCutoffDate,
+  ageCutoffOf,
+  isAgeCutoff,
+} from "@/lib/tournaments/age-cutoff";
 import { supabaseAdmin } from "@/services/supabase/admin";
 import { getAuthClaims, hasOrgPermission } from "@/services/supabase/permission";
 import { getTournamentManageData } from "@/app/[locale]/my/organizations/[orgId]/tournaments/[id]/_data/getTournamentManageData";
@@ -62,7 +67,6 @@ import type { Json, TablesUpdate } from "@/services/supabase/database";
 import { errorText, lockMessage, withRequestLocale } from "@/i18n/api-locale";
 import {
   RESTRICTION_COLUMN_KEYS,
-  ageCutoffDate,
   restrictionColumnsFromInput,
 } from "@/lib/tournaments/restrictions";
 import { optionalText } from "@/lib/text/optional-text";
@@ -132,6 +136,7 @@ interface UpdateTournamentBody {
   entry_fees?: unknown;
   prizes?: unknown;
   restrictions?: Restriction[];
+  age_cutoff?: unknown;
   schedule?: unknown;
 }
 
@@ -703,12 +708,28 @@ async function handlePatch(
     patch.prizes = prizes.categories;
   }
 
+  if ("age_cutoff" in body && !isAgeCutoff(body.age_cutoff)) {
+    return NextResponse.json(
+      {
+        error: {
+          code: "VALIDATION_ERROR",
+          message: errorText("invalidRestrictions"),
+        },
+      },
+      { status: 400 },
+    );
+  }
+  const ageCutoff = isAgeCutoff(body.age_cutoff)
+    ? body.age_cutoff
+    : ageCutoffOf(existing.age_cutoff_date, existing.start_date);
+
   if ("restrictions" in body) {
     const restricted = restrictionColumnsFromInput(
       body.restrictions,
       typeof patch.start_date === "string"
         ? patch.start_date
         : existing.start_date,
+      ageCutoff ?? undefined,
     );
     if (!restricted.ok) {
       return NextResponse.json(
@@ -727,11 +748,16 @@ async function handlePatch(
     }
     Object.assign(patch, restricted.columns);
   } else if (
-    typeof patch.start_date === "string" &&
+    ageCutoff !== null &&
     existing.age_cutoff_date != null &&
-    existing.age_cutoff_date === ageCutoffDate(existing.start_date)
+    (typeof patch.start_date === "string" || "age_cutoff" in body)
   ) {
-    patch.age_cutoff_date = ageCutoffDate(patch.start_date);
+    patch.age_cutoff_date = ageCutoffDate(
+      typeof patch.start_date === "string"
+        ? patch.start_date
+        : existing.start_date,
+      ageCutoff,
+    );
   }
 
   const {
@@ -755,6 +781,7 @@ async function handlePatch(
       typeof patch.start_date === "string"
         ? patch.start_date
         : tournament.start_date,
+      ageCutoff ?? undefined,
     );
   }
 

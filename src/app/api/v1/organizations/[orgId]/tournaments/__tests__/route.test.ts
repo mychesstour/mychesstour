@@ -535,6 +535,39 @@ describe("POST /api/v1/organizations/[orgId]/tournaments", () => {
       );
     });
 
+    it.each([
+      ["january_1", "2026-01-01"],
+      ["start_date", "2026-08-15"],
+      ["december_31", "2026-12-31"],
+    ])(
+      "counts ages on the organizer's choice: %s",
+      async (age_cutoff, date) => {
+        setUser();
+        const res = await POST(
+          makeRequest(ORG_ID, {
+            ...VALID_BODY,
+            age_cutoff,
+            restrictions: [{ type: "age", max: 12 }],
+          }),
+          { params: Promise.resolve({ orgId: ORG_ID }) },
+        );
+        expect(res.status).toBe(201);
+        expect(mockInsertBuilder.insert).toHaveBeenCalledWith(
+          expect.objectContaining({ max_age: 12, age_cutoff_date: date }),
+        );
+      },
+    );
+
+    it("returns 400 for an age cutoff outside the list", async () => {
+      setUser();
+      const res = await POST(
+        makeRequest(ORG_ID, { ...VALID_BODY, age_cutoff: "easter" }),
+        { params: Promise.resolve({ orgId: ORG_ID }) },
+      );
+      expect(res.status).toBe(400);
+      expect(mockInsertBuilder.insert).not.toHaveBeenCalled();
+    });
+
     it("removes the new draft when the fees are refused", async () => {
       setUser();
       mockRpc.mockResolvedValue({

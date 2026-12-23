@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
   NO_RESTRICTIONS,
-  ageCutoffDate,
   restrictionColumnsFromInput,
   restrictionItemsOf,
   restrictionsOf,
@@ -76,15 +75,6 @@ describe("restrictionColumnsFromInput", () => {
       ok: false,
       reason: "invalid",
     });
-  });
-});
-
-describe("ageCutoffDate", () => {
-  it("is 1 January of the start year, or of this year with no start date", () => {
-    expect(ageCutoffDate("2027-08-15")).toBe("2027-01-01");
-    expect(ageCutoffDate(null, new Date("2026-12-22T00:00:00Z"))).toBe(
-      "2026-01-01",
-    );
   });
 });
 
