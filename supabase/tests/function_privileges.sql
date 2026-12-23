@@ -51,6 +51,8 @@ DECLARE
     'assert_payer_acts_for',
     'create_helper_invitation',
     'accept_helper_invitation',
+    'accept_account_handover',
+    'start_account_handover',
     'decline_helper_invitation',
     'revoke_helper_invitation',
     'end_helper_guardianship',

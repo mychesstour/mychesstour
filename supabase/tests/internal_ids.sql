@@ -23,7 +23,7 @@ BEGIN;
 DO $$
 DECLARE
   v_expected text[][] := ARRAY[
-    ['account_claims', 'id', 'integer'],
+    ['account_handover', 'id', 'integer'],
     ['organization_application_events', 'id', 'integer'],
     ['sensitive_data_consents', 'id', 'integer'],
     ['roles', 'id', 'smallint'],
@@ -57,7 +57,7 @@ BEGIN
   IF EXISTS (
     SELECT 1 FROM information_schema.columns
      WHERE table_schema = 'public'
-       AND table_name IN ('account_claims', 'organization_application_events')
+       AND table_name IN ('account_handover', 'organization_application_events')
        AND column_name = 'id' AND is_identity <> 'YES'
   ) THEN
     RAISE EXCEPTION 'K1 FAIL: a replaced id is not an identity column';

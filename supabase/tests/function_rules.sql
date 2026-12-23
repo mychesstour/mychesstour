@@ -6,7 +6,7 @@
 --   F1  a unique violation inside an audited write reaches the caller as 23505,
 --       not as a P0001 re-raised by the trigger
 --   F2  audit rows of the tournament-scoped tables carry the organization
---   F3  token_hash is masked in helper_invitations and account_claims snapshots
+--   F3  token_hash is masked in helper_invitations and account_handover snapshots
 --   F4  every admin function refuses an actor without its platform.* key (42501),
 --       and the payout sweep (no actor) still queues
 --   F5  an organization function refuses a member without the permission
@@ -101,7 +101,7 @@ BEGIN
   RAISE NOTICE 'F2 PASS — tournament-scoped audit rows carry the organization';
 
   -- ===== F3 ===============================================================
-  FOREACH v_name IN ARRAY ARRAY['helper_invitations', 'account_claims'] LOOP
+  FOREACH v_name IN ARRAY ARRAY['helper_invitations', 'account_handover'] LOOP
     v_snapshot := redact_audit_snapshot(v_name, jsonb_build_object('token_hash', repeat('a', 64)));
     IF v_snapshot->>'token_hash' = repeat('a', 64) THEN
       RAISE EXCEPTION 'F3 FAIL: % token_hash kept in the audit snapshot', v_name;

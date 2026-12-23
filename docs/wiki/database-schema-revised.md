@@ -454,6 +454,7 @@ Constraints on `account_handover`:
 - `chk_account_handover_email_lower`: `target_email = lower(target_email)`
 - `chk_account_handover_expires_after_sent`: `expires_at > sent_at`
 - `chk_account_handover_revoked`: `(status = 'revoked') = (revoked_at IS NOT NULL)`
+- Started or renewed only through `start_account_handover`, and accepted only through `accept_account_handover`, which does every write in one transaction (`183_account_handover_functions.sql`). The login itself is made first, through Supabase Auth; the route deletes it when the function refuses.
 
 ### profile_claim_requests
 
@@ -1722,6 +1723,8 @@ Every index in `002_indexes.sql`, in file order, and what happens to it:
 | `helper_invitations` | `accept_helper_invitation` | `003_functions_triggers.sql` | The helper accepts and the guardianship is created | rewrite | `player_profiles` is now `players` / `player_details`; `helper_invitations` loses `responded_by` |
 | `helper_invitations` | `decline_helper_invitation` | `003_functions_triggers.sql` | Anyone with the token declines a helper invitation | rewrite | `helper_invitations` loses `responded_by` |
 | `helper_invitations` | `revoke_helper_invitation` | `003_functions_triggers.sql` | The player withdraws a pending helper invitation | rewrite | `helper_invitations` loses `responded_by` |
+| `account_handover` | `start_account_handover` | — | A guardian starts handing a dependent's record over to the player (#720), or renews the pending handover | new | One transaction, so the pending link still works when a new one can't be started. The same mailbox renews the row (new token, 72 more hours); another revokes it and starts a new one. Server-only; replaces `create_account_claim` |
+| `account_handover` | `accept_account_handover` | — | The player accepts a handover: their record moves onto the login just made for them, the guardianship becomes `claimed` and the Terms are recorded | new | One transaction, so a failure leaves nothing half-moved. Repeating it for the same login is a no-op. Server-only; takes the emailed token's hash, the login and the Terms version |
 | `organizations` | `assert_org_name_available` | `003_functions_triggers.sql` | Raises `NAME_TAKEN` when an approved organization already uses the name | rewrite | `organizations` loses `approval_status` |
 | `organizations` | `track_organization_partnership_end` | `003_functions_triggers.sql` | Trigger: keeps an organization's partnership end date in step (#669) | drop | `organizations` loses `partnership_ended_at`: an organization's documents are purged 30 days after its `deleted_at`, so ending a partnership is a soft delete |
 | `organizations` | `end_organization_partnership` | `003_functions_triggers.sql` | Records the end of an organization's partnership | drop | `organizations` loses `partnership_ended_at`: an organization's documents are purged 30 days after its `deleted_at`, so ending a partnership is a soft delete |

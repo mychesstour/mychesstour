@@ -19,6 +19,8 @@ import {
 import {
   accountClaimErrorResponse,
   accountClaimUrl,
+  cancelAccountHandover,
+  startAccountHandover,
 } from "@/services/guardianship/account-claims";
 import { apiLocale, errorText, withRequestLocale } from "@/i18n/api-locale";
 
@@ -112,14 +114,13 @@ async function handlePost(
   }
 
   const token = generateInvitationToken();
-  const { data, error } = await supabaseAdmin.rpc("create_account_claim", {
-    p_guardian_user_id: guardianId,
-    p_dependent_player_id: dependent.id,
-    p_email: email,
-    p_token_hash: hashInvitationToken(token),
+  const { data: claim, error } = await startAccountHandover({
+    guardianId,
+    dependentId: dependent.id,
+    email,
+    tokenHash: hashInvitationToken(token),
   });
   if (error) return accountClaimErrorResponse(error, "starting a handover");
-  const claim = data as { email: string; expires_at: string };
 
   let emailSent = true;
   try {
@@ -157,10 +158,7 @@ async function handleDelete(
   const resolved = await resolve(context, label);
   if (!resolved.ok) return resolved.response;
 
-  const { data, error } = await supabaseAdmin.rpc("cancel_account_claim", {
-    p_guardian_user_id: resolved.guardianId,
-    p_dependent_player_id: resolved.dependent.id,
-  });
+  const { data, error } = await cancelAccountHandover(resolved.dependent.id);
   if (error) return accountClaimErrorResponse(error, "cancelling a handover");
 
   return NextResponse.json({ data: { cancelled: data === true } });

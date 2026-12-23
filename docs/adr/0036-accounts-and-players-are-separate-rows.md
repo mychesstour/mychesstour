@@ -13,6 +13,19 @@
   table about a person references `players(id)`, and the members list embeds
   `users!fk(email, ...players!user_id(first_name, last_name, avatar_path))`.
   The avatar moved from `users` to `players` (`players/<player id>/…`).
+- Update (2026-12-22): since #1090 `account_claims` is `account_handover`
+  and `link_claimed_account` is gone. `start_account_handover` starts or
+  renews a handover in one transaction. `handle_new_user` always creates a new
+  player, so the accept route (`completeAccountHandover` in
+  `src/services/guardianship/account-claims.ts`) creates the verified login,
+  then calls `accept_account_handover` (`183_account_handover_functions.sql`).
+  In one transaction it deletes the player row signup just made, sets
+  `user_id` on the dependent's row, marks the guardianship `claimed` and the
+  handover `accepted`, and records the Terms. Making the login is a Supabase
+  Auth call outside that transaction, so the route deletes the login when the
+  function refuses. When the reply is lost it repeats the call, which is a
+  no-op for the same login, and never deletes the login on a guess: that
+  would delete the player's record too.
 
 ## Context
 
