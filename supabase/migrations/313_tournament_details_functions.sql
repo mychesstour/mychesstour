@@ -13,7 +13,9 @@
 -- For every session it also refuses a beneficiary that is the organizing
 -- organization itself (the doc's "not a CHECK" rule: it reads tournaments),
 -- and any change to the beneficiary pair once a player has paid (a line of a
--- 'paid' checkout attempt), so a nomination still pending then lapses. The
+-- 'paid' checkout attempt), so a nomination still pending then lapses. Only
+-- deleting the beneficiary organization itself still clears its id (ON DELETE
+-- SET NULL), or a lapsed nomination would block that deletion for good. The
 -- message matches guard_tournament_paid_fields', which the routes map to a
 -- 409. payments and checkout_attempts come later (#1111, #1112), resolved
 -- when this runs.
@@ -42,6 +44,11 @@ BEGIN
        JOIN checkout_attempts c ON c.id = p.checkout_attempt_id
        WHERE p.tournament_id = NEW.tournament_id
          AND c.status = 'paid'
+     )
+     AND NOT (
+       NEW.beneficiary_organization_id IS NULL
+       AND NEW.beneficiary_accepted_at IS NOT DISTINCT FROM OLD.beneficiary_accepted_at
+       AND NOT EXISTS (SELECT 1 FROM organizations o WHERE o.id = OLD.beneficiary_organization_id)
      ) THEN
     RAISE EXCEPTION
       'tournament % has paid registrations; these fields are locked: beneficiary_organization_id, beneficiary_accepted_at',

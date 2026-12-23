@@ -19,6 +19,8 @@
 --   B8  the first paid registration freezes the nomination, and a pending one lapses
 --   B9  declining needs payout.beneficiary.respond on the NOMINEE, clears a pending nomination,
 --       and is refused once accepted or when there is nothing to decline
+--   B10 after a payment, deleting the nominated organization clears the
+--       nomination; clearing it by hand is still refused
 --
 -- HOW TO RUN: paste into the Supabase SQL editor (service role) AFTER applying
 -- the current migrations (the owner/admin roles come from 011_roles_table.sql). Runs
@@ -277,6 +279,20 @@ BEGIN
     IF SQLERRM NOT LIKE '%these fields are locked%' THEN RAISE EXCEPTION 'B8 FAIL (decline): %', SQLERRM; END IF;
   END;
   RAISE NOTICE 'B8 PASS — nomination frozen at the first paid registration';
+
+  -- ===== B10: only deleting the organization clears a frozen nomination =====
+  BEGIN
+    UPDATE tournament_details SET beneficiary_organization_id = NULL WHERE tournament_id = v_t;
+    RAISE EXCEPTION 'B10 FAIL: a frozen nomination was cleared by hand';
+  EXCEPTION WHEN raise_exception THEN
+    IF SQLERRM LIKE 'B10 FAIL%' THEN RAISE; END IF;
+    IF SQLERRM NOT LIKE '%these fields are locked%' THEN RAISE EXCEPTION 'B10 FAIL: %', SQLERRM; END IF;
+  END;
+  DELETE FROM organizations WHERE id = v_good;
+  IF (SELECT beneficiary_organization_id FROM tournament_details WHERE tournament_id = v_t) IS NOT NULL THEN
+    RAISE EXCEPTION 'B10 FAIL: the deleted organization is still nominated';
+  END IF;
+  RAISE NOTICE 'B10 PASS — deleting the nominated organization clears its nomination';
 
   RAISE NOTICE 'ALL SCENARIOS PASSED';
 END $$;
