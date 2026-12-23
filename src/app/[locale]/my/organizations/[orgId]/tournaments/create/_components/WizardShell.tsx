@@ -124,17 +124,13 @@ export default function WizardShell({
       venue_country: basicInfoData.venueCountry || undefined,
     };
 
-    if (
-      formatData.formatType ||
-      formatData.system ||
-      formatData.rounds !== ""
-    ) {
+    if (formatData.formatType || formatData.system) {
       body.format = {
         type: formatData.formatType,
         system: formatData.system,
-        rounds: formatData.rounds === "" ? 0 : formatData.rounds,
       };
     }
+    body.rounds = formatData.rounds === "" ? 0 : formatData.rounds;
 
     if (formatData.baseTime !== "") {
       body.time_control = {

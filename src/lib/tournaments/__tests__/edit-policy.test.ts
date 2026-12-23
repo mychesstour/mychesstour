@@ -104,6 +104,7 @@ describe("isFieldEditable", () => {
       "venue_name",
       "venue_city",
       "registration_deadline",
+      "rounds",
     ] as const) {
       expect(isFieldEditable(f, "paid")).toBe(true);
     }

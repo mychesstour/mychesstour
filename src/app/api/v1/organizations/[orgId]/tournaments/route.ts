@@ -30,6 +30,7 @@ import {
 } from "@/app/api/v1/organizations/_lib/prizes";
 import {
   formatColumnsFromInput,
+  roundsFromInput,
   timeControlColumnsFromInput,
   timeControlFitsCategory,
 } from "@/lib/tournaments/format";
@@ -40,7 +41,6 @@ const UUID_RE =
 interface FormatInput {
   type?: string;
   system?: string;
-  rounds?: number;
 }
 
 interface TimeControlInput {
@@ -65,6 +65,7 @@ interface CreateTournamentBody {
   venue_country?: unknown;
   // No `timezone`: it is derived from venue_country + venue_state, not accepted.
   format?: FormatInput;
+  rounds?: unknown;
   time_control?: TimeControlInput;
   start_date?: unknown;
   end_date?: unknown;
@@ -230,8 +231,9 @@ async function handlePost(
       : false;
 
   const format = formatColumnsFromInput(body.format ?? {});
+  const rounds = roundsFromInput(body.rounds);
   const time_control = timeControlColumnsFromInput(body.time_control ?? {});
-  if (!format || !time_control) {
+  if (!format || rounds === undefined || !time_control) {
     return NextResponse.json(
       {
         error: {
@@ -319,6 +321,7 @@ async function handlePost(
       end_date,
       registration_deadline,
       ...format,
+      rounds,
       ...time_control,
       is_fide_rated,
       is_national_rated,

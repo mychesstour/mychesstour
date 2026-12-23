@@ -552,6 +552,7 @@ describe("WizardShell — edit policy", () => {
       venue_city: INITIAL.basicInfoData.venueCity,
     });
     expect(body).toHaveProperty("registration_deadline");
+    expect(body).toHaveProperty("rounds", INITIAL.formatData.rounds);
     // Increase-only, not locked: the API refuses a decrease.
     expect(body).toHaveProperty("max_participants");
   });

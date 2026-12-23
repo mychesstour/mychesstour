@@ -179,7 +179,8 @@ const VALID_PATCH_BODY = {
   // derives the timezone from it, so "Kuala Lumpur" is not a state.
   venue_state: "W.P. Kuala Lumpur",
   venue_city: "Jalan Pinang, 50088 KL",
-  format: { type: "rapid", system: "swiss", rounds: 9 },
+  format: { type: "rapid", system: "swiss" },
+  rounds: 9,
   time_control: { base_minutes: 15, increment_seconds: 10, delay_seconds: 0 },
   start_date: "2099-09-01",
   end_date: "2099-09-02",
@@ -305,8 +306,8 @@ describe("PATCH /api/v1/organizations/[orgId]/tournaments/[id]", () => {
     });
 
     it.each([
-      { format: { type: "bullet", system: "swiss", rounds: 7 } },
-      { format: { type: "rapid", system: "swiss", rounds: 1.5 } },
+      { format: { type: "bullet", system: "swiss" }, rounds: 7 },
+      { format: { type: "rapid", system: "swiss" }, rounds: 1.5 },
       { time_control: { base_minutes: -5 } },
     ])("returns 400 for a format or time control outside the lists: %j", async (body) => {
       setUser();
@@ -325,7 +326,8 @@ describe("PATCH /api/v1/organizations/[orgId]/tournaments/[id]", () => {
       setTournamentUpdateResult(UPDATED_TOURNAMENT);
       const res = await PATCH(
         makeRequest(ORG_ID, TOUR_ID, {
-          format: { type: "Rapid", system: "Round Robin", rounds: 9 },
+          format: { type: "Rapid", system: "Round Robin" },
+          rounds: 9,
           time_control: { base_minutes: 15, increment_seconds: 10 },
         }),
         { params: Promise.resolve({ orgId: ORG_ID, id: TOUR_ID }) },
@@ -574,7 +576,8 @@ describe("PATCH /api/v1/organizations/[orgId]/tournaments/[id]", () => {
       });
       const res = await PATCH(
         makeRequest(ORG_ID, TOUR_ID, {
-          format: { type: "blitz", system: "swiss", rounds: 9 },
+          format: { type: "blitz", system: "swiss" },
+          rounds: 9,
         }),
         { params: Promise.resolve({ orgId: ORG_ID, id: TOUR_ID }) },
       );
@@ -1030,7 +1033,8 @@ describe("PATCH /api/v1/organizations/[orgId]/tournaments/[id]", () => {
       setPaidRegistrationCount(1);
       const res = await PATCH(
         makeRequest(ORG_ID, TOUR_ID, {
-          format: { type: "rapid", system: "swiss", rounds: 9 },
+          format: { type: "rapid", system: "knockout" },
+          rounds: 9,
           time_control: {
             base_minutes: 15,
             increment_seconds: 10,
@@ -1041,6 +1045,35 @@ describe("PATCH /api/v1/organizations/[orgId]/tournaments/[id]", () => {
       );
       expect(res.status).toBe(409);
       expect((await res.json()).error.details).toEqual(["format"]);
+    });
+
+    it("allows changing the rounds after a payment", async () => {
+      setUser();
+      setTournamentFetchResult({ ...PUBLISHED, rounds: 7 });
+      setTournamentUpdateResult({ ...UPDATED_TOURNAMENT, status: "published" });
+      setPaidRegistrationCount(1);
+      const res = await PATCH(makeRequest(ORG_ID, TOUR_ID, { rounds: 9 }), {
+        params: Promise.resolve({ orgId: ORG_ID, id: TOUR_ID }),
+      });
+      expect(res.status).toBe(200);
+      expect(mockTournamentUpdateBuilder.update).toHaveBeenCalledWith({
+        rounds: 9,
+      });
+    });
+
+    it("409s on changing the rounds once the tournament has started", async () => {
+      setUser();
+      setTournamentFetchResult({
+        ...PUBLISHED,
+        rounds: 7,
+        start_date: "2020-01-01",
+        end_date: "2099-09-02",
+      });
+      const res = await PATCH(makeRequest(ORG_ID, TOUR_ID, { rounds: 9 }), {
+        params: Promise.resolve({ orgId: ORG_ID, id: TOUR_ID }),
+      });
+      expect(res.status).toBe(409);
+      expect((await res.json()).error.details).toEqual(["rounds"]);
     });
 
     it("still allows moving the registration deadline after a payment", async () => {
