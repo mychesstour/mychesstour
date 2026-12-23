@@ -249,14 +249,14 @@ isOneToOne: false
                   ]
                 },"helper_invitations": {
                   Row: {
-                    "created_at": string,"email": string,"expires_at": string,"guardianship_id": string | null,"id": string,"last_sent_at": string,"player_user_id": string,"relationship": Database["public"]['Enums']["guardianship_relationship"],"responded_at": string | null,"responded_by": string | null,"status": Database["public"]['Enums']["invitation_status"],"token_hash": string
+                    "expires_at": string,"guardianship_id": string | null,"id": string,"player_user_id": string,"relationship": Database["public"]['Enums']["guardianship_relationship"],"responded_at": string | null,"revoked_at": string | null,"sent_at": string,"status": Database["public"]['Enums']["invitation_status"],"target_email": string,"token_hash": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"email": string,"expires_at": string,"guardianship_id"?: string | null,"id"?: string,"last_sent_at"?: string,"player_user_id": string,"relationship": Database["public"]['Enums']["guardianship_relationship"],"responded_at"?: string | null,"responded_by"?: string | null,"status"?: Database["public"]['Enums']["invitation_status"],"token_hash": string
+                    "expires_at": string,"guardianship_id"?: string | null,"id"?: string,"player_user_id": string,"relationship": Database["public"]['Enums']["guardianship_relationship"],"responded_at"?: string | null,"revoked_at"?: string | null,"sent_at"?: string,"status"?: Database["public"]['Enums']["invitation_status"],"target_email": string,"token_hash": string
                   }
                   Update: {
-                    "created_at"?: string,"email"?: string,"expires_at"?: string,"guardianship_id"?: string | null,"id"?: string,"last_sent_at"?: string,"player_user_id"?: string,"relationship"?: Database["public"]['Enums']["guardianship_relationship"],"responded_at"?: string | null,"responded_by"?: string | null,"status"?: Database["public"]['Enums']["invitation_status"],"token_hash"?: string
+                    "expires_at"?: string,"guardianship_id"?: string | null,"id"?: string,"player_user_id"?: string,"relationship"?: Database["public"]['Enums']["guardianship_relationship"],"responded_at"?: string | null,"revoked_at"?: string | null,"sent_at"?: string,"status"?: Database["public"]['Enums']["invitation_status"],"target_email"?: string,"token_hash"?: string
                   }
                   Relationships: [
                     {
@@ -268,12 +268,6 @@ isOneToOne: false
     },{
       foreignKeyName: "helper_invitations_player_user_id_fkey"
       columns: ["player_user_id"]
-isOneToOne: false
-      referencedRelation: "users"
-      referencedColumns: ["id"]
-    },{
-      foreignKeyName: "helper_invitations_responded_by_fkey"
-      columns: ["responded_by"]
 isOneToOne: false
       referencedRelation: "users"
       referencedColumns: ["id"]
@@ -1609,7 +1603,7 @@ isOneToOne: false
 { Args: { "p_prizes": Json }; Returns: boolean
                            },
 "decline_helper_invitation":
-{ Args: { "p_token_hash": string,"p_user_id"?: string }; Returns: Json
+{ Args: { "p_token_hash": string }; Returns: Json
                            },
 "decline_organization_invitation":
 { Args: { "p_token_hash": string,"p_user_id"?: string }; Returns: Json
