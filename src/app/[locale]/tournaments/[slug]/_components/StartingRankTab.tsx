@@ -160,9 +160,9 @@ export default function StartingRankTab({
                     )}
                   </td>
                   <td className="text-right">
-                    {player.mcf_id != null ? (
+                    {player.national_rating_id != null ? (
                       <span className="font-lato text-xs text-text-body">
-                        {player.mcf_id}
+                        {player.national_rating_id}
                       </span>
                     ) : (
                       <span className="text-text-disabled">—</span>

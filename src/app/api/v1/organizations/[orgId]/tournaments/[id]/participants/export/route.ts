@@ -79,7 +79,7 @@ function rosterRows(entries: RosterEntry[], timeZone: string): Row[] {
         e.is_oku ? "Yes" : "No",
         e.fide_id,
         e.fide_rating,
-        e.mcf_id,
+        e.national_rating_id,
         e.national_rating,
         toTitleCase(e.fee_tier),
         STATUS_LABELS[e.status] ?? toTitleCase(e.status),

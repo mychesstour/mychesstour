@@ -10,7 +10,7 @@ export interface PlayerProfile {
   fide_blitz_rating: number | null;
   national_rating: number | null;
   fide_id: number | null;
-  mcf_id: number | null;
+  national_rating_id: number | null;
   nationality: string | null;
 }
 
