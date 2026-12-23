@@ -1,7 +1,7 @@
 -- =============================================================================
 -- organization_pricing_plans (#1096)
 -- Which pricing plan an organization is on, and the plans it was on before
--- (#1058). Append-only (guard_append_only, 223): the latest row is the
+-- (#1058). Append-only (guard_append_only, 123): the latest row is the
 -- current plan, and every approved organization has at least one.
 -- review_organization_application (#1099) writes the first row with the
 -- approval; set_organization_pricing_plan changes it afterwards. A change
