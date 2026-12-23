@@ -728,6 +728,7 @@ export async function sendOrganizerApplicationReviewEmail(
     orgId: string;
     approved: boolean;
     rejectionReason?: string;
+    documentsDeletedAt?: string;
   },
   locale: Locale,
 ) {
@@ -749,10 +750,24 @@ export async function sendOrganizerApplicationReviewEmail(
     .replace(/\{\{siteUrl\}\}/g, siteUrl);
 
   if (!params.approved) {
-    html = html.replace(
-      /\{\{rejectionReason\}\}/g,
-      escapeHtml(params.rejectionReason ?? ""),
-    );
+    html = html
+      .replace(
+        /\{\{rejectionReason\}\}/g,
+        escapeHtml(params.rejectionReason ?? ""),
+      )
+      .replace(
+        /\{\{documentsNote\}\}/g,
+        params.documentsDeletedAt
+          ? escapeHtml(
+              t("applicationReview.documentsNote", {
+                date: formatInstantDate(params.documentsDeletedAt, undefined, {
+                  withZone: false,
+                  locale,
+                }),
+              }),
+            )
+          : "",
+      );
   }
 
   const subject = t("applicationReview.subject", {
