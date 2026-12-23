@@ -100,9 +100,9 @@ GRANT EXECUTE ON FUNCTION assert_payer_acts_for(uuid, uuid) TO service_role;
 --                   is_national_rated, else FIDE then national) is within
 --                   min_rating..max_rating; an unrated player qualifies only
 --                   for a tier with no min_rating
---   unrated         no rating on that list
 --   age_based       whole-year age on age_cutoff_date, min_age inclusive,
 --                   max_age exclusive
+--   oku             the player's OKU card is approved (oku_verified)
 -- The price is amount_cents, minus early_bird_discount_cents before
 -- early_bird_until, or plus late_fee_cents from late_from; fixed here.
 -- Commission is the tournament's fixed terms (tournament_details).
@@ -265,7 +265,7 @@ BEGIN
 
     v_title := NULL;
     v_rating := NULL;
-    IF v_fee.tier IN ('titled_players', 'rating_based', 'unrated') THEN
+    IF v_fee.tier IN ('titled_players', 'rating_based') THEN
       SELECT fp.title INTO v_title FROM fide_players fp WHERE fp.id = v_player.fide_id;
       IF v_t.is_fide_rated OR NOT v_t.is_national_rated THEN
         SELECT CASE v_t.time_control_category
@@ -293,9 +293,9 @@ BEGIN
            AND ((v_rating IS NULL AND v_fee.min_rating IS NOT NULL)
                 OR v_rating < v_fee.min_rating
                 OR v_rating > v_fee.max_rating))
-       OR (v_fee.tier = 'unrated' AND v_rating IS NOT NULL)
        OR (v_fee.tier = 'age_based'
-           AND (v_age IS NULL OR v_age < v_fee.min_age OR v_age >= v_fee.max_age)) THEN
+           AND (v_age IS NULL OR v_age < v_fee.min_age OR v_age >= v_fee.max_age))
+       OR (v_fee.tier = 'oku' AND NOT oku_verified(v_player)) THEN
       RAISE EXCEPTION 'FEE_NOT_ELIGIBLE: participant % does not qualify for entry fee %', v_player_id, v_fee_id
         USING ERRCODE = 'P0001';
     END IF;

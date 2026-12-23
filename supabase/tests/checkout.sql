@@ -8,8 +8,9 @@
 --       rating_based    the rating the tournament is rated on within
 --                       min_rating..max_rating; unrated only with no
 --                       min_rating
---       unrated         no rating on that list
 --       age_based       whole-year age on age_cutoff_date, max_age exclusive
+--       oku             an approved OKU card, not a pending or rejected one
+--       A player who qualifies for nothing else pays the standard fee.
 --   P3  a fee that isn't the tournament's, an item without a fee, and a
 --       participant listed twice are INVALID_CART, with nothing written
 --   P4  a retry moves the registration to the new fee row and clears its
@@ -112,7 +113,7 @@ BEGIN
   VALUES (v_t, 1, 'standard',       10000, now() + interval '1 day', 2000, NULL,              NULL, NULL, NULL),
          (v_t, 2, 'titled_players',     0, NULL,                     NULL, ARRAY['GM','IM']::chess_title[], NULL, NULL, NULL),
          (v_t, 3, 'rating_based',    6000, NULL,                     NULL, NULL,              1800, NULL, NULL),
-         (v_t, 4, 'unrated',         7000, NULL,                     NULL, NULL,              NULL, NULL, NULL),
+         (v_t, 4, 'oku',             7000, NULL,                     NULL, NULL,              NULL, NULL, NULL),
          (v_t, 5, 'age_based',       4000, NULL,                     NULL, NULL,              NULL, NULL, 18),
          (v_t, 6, 'rating_based',    5000, NULL,                     NULL, NULL,              2400, 2000, NULL);
 
@@ -181,11 +182,24 @@ BEGIN
     RAISE EXCEPTION 'P2 FAIL: a 2100 should get the 2000..2400 fee';
   END IF;
 
-  PERFORM pg_temp.expect_error('P2 unrated fee for a rated player',
-    pg_temp.error_of(pg_temp.checkout_sql(v_payer, v_t, pg_temp.cart(v_gm, 4))), 'P0001%FEE_NOT_ELIGIBLE%');
+  v_res := start_checkout(v_payer, v_t, pg_temp.cart(v_unrated, 1));
+  IF (v_res -> 'items' -> 0 ->> 'entry_fee_id')::integer <> 1 THEN
+    RAISE EXCEPTION 'P2 FAIL: an unrated player should pay the standard fee';
+  END IF;
+
+  PERFORM pg_temp.expect_error('P2 OKU fee without a card',
+    pg_temp.error_of(pg_temp.checkout_sql(v_payer, v_t, pg_temp.cart(v_unrated, 4))), 'P0001%FEE_NOT_ELIGIBLE%');
+  INSERT INTO oku_verifications (player_id, status, document_path, submitted_at)
+  VALUES (v_unrated, 'pending', 'players/' || v_unrated || '/oku/card.jpg', now());
+  PERFORM pg_temp.expect_error('P2 OKU fee with a pending card',
+    pg_temp.error_of(pg_temp.checkout_sql(v_payer, v_t, pg_temp.cart(v_unrated, 4))), 'P0001%FEE_NOT_ELIGIBLE%');
+  UPDATE oku_verifications SET status = 'rejected', reviewed_at = now(), review_note = 'Blurry' WHERE player_id = v_unrated;
+  PERFORM pg_temp.expect_error('P2 OKU fee with a rejected card',
+    pg_temp.error_of(pg_temp.checkout_sql(v_payer, v_t, pg_temp.cart(v_unrated, 4))), 'P0001%FEE_NOT_ELIGIBLE%');
+  UPDATE oku_verifications SET status = 'approved', review_note = NULL WHERE player_id = v_unrated;
   v_res := start_checkout(v_payer, v_t, pg_temp.cart(v_unrated, 4));
   IF (v_res -> 'items' -> 0 ->> 'gross_amount_cents')::integer <> 7000 THEN
-    RAISE EXCEPTION 'P2 FAIL: an unrated player should get the unrated fee';
+    RAISE EXCEPTION 'P2 FAIL: a player with an approved OKU card should get the OKU fee';
   END IF;
 
   PERFORM pg_temp.expect_error('P2 18 on the cutoff',
@@ -194,7 +208,7 @@ BEGIN
   IF (v_res -> 'items' -> 0 ->> 'gross_amount_cents')::integer <> 4000 THEN
     RAISE EXCEPTION 'P2 FAIL: a 16-year-old should get the under-18 fee';
   END IF;
-  RAISE NOTICE 'P2 PASS — titled, rating range, unrated and age conditions';
+  RAISE NOTICE 'P2 PASS — titled, rating range, OKU and age conditions';
 
   -- ===== P3: invalid carts =================================================
   SELECT count(*) INTO v_count FROM checkout_attempts;

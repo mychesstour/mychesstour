@@ -274,12 +274,17 @@ describe("legacyTierOfEntryFee", () => {
     });
   });
 
-  it("gives a fee with no conditions just its id, tier and price", () => {
+  it("marks an OKU fee, which has no other condition", () => {
     expect(
       legacyTierOfEntryFee({
-        ...fee({ tier: "unrated", amount_cents: 1500 }),
+        ...fee({ tier: "oku", amount_cents: 1500 }),
         id: 3,
       }),
-    ).toEqual({ entry_fee_id: 3, type: "unrated", amount_cents: 1500 });
+    ).toEqual({
+      entry_fee_id: 3,
+      type: "oku",
+      amount_cents: 1500,
+      oku: true,
+    });
   });
 });
