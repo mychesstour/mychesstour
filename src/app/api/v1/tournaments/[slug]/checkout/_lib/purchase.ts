@@ -70,7 +70,10 @@ export function chipProductName(
   tournamentName: string,
   line: Pick<CheckoutLine, "participantName" | "feeTier">,
 ): string {
-  const tier = `${toTitleCase(line.feeTier || "standard")} entry`;
+  const tier =
+    line.feeTier === "oku"
+      ? "Entry"
+      : `${toTitleCase(line.feeTier || "standard")} entry`;
   return [
     tournamentName,
     line.participantName && `Player: ${line.participantName}`,

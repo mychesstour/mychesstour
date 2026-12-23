@@ -536,7 +536,7 @@
       "ratingMax": "Rating anda melebihi had maksimum untuk yuran ini ({max}).",
       "tooYoung": "Anda mesti berumur sekurang-kurangnya {min} tahun pada {date}.",
       "tooOld": "Anda mesti berumur bawah {max} tahun pada {date}.",
-      "unrated": "Yuran ini untuk pemain tanpa rating sahaja."
+      "oku": "Yuran ini untuk pemain OKU yang disahkan sahaja — dapatkan pengesahan di Tetapan."
     },
     "profile": {
       "heading": "Beberapa butiran diperlukan untuk kejohanan ini",
@@ -2110,7 +2110,7 @@
     "scheduleOutsideDates": "\"{title}\" berada di luar tarikh kejohanan.",
     "scheduleTooMany": "Jadual boleh mempunyai paling banyak {max} item.",
     "scheduleInvalid": "Jadual tidak dapat disimpan. Pastikan setiap item mempunyai tajuk dan berada dalam tarikh kejohanan.",
-    "tierUnrated": "Yuran ini untuk pemain tanpa rating sahaja"
+    "tierOku": "Yuran ini untuk pemain OKU yang disahkan sahaja"
   },
   "Emails": {
     "greetingFallback": "tuan/puan",

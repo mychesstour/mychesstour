@@ -150,6 +150,10 @@ export function toTitleCase(s: string): string {
   return s.replace(/[_\s]+/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
+export function feeTierName(tier: string): string {
+  return tier === "oku" ? "OKU" : toTitleCase(tier);
+}
+
 /** One of a tournament's entry fees, at the price it costs now. */
 export interface FeeRow {
   fee: EntryFee;

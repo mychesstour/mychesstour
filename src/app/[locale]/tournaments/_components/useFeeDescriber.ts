@@ -10,7 +10,7 @@ import {
   formatInstantDateTime,
   resolveTimeZone,
 } from "@/lib/tournaments/datetime";
-import { formatRm, toTitleCase } from "../utils";
+import { formatRm, feeTierName } from "../utils";
 
 export interface FeeDescriber {
   label: (tier: EntryFeeTier) => string;
@@ -39,7 +39,7 @@ export function useFeeDescriber(timezone: string): FeeDescriber {
 
   return {
     label: (tier) =>
-      tier === "standard" ? t("standardFee") : toTitleCase(tier),
+      tier === "standard" ? t("standardFee") : feeTierName(tier),
     conditions: (fee) =>
       [
         ageCondition(fee.min_age, fee.max_age),

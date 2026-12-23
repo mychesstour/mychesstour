@@ -693,24 +693,21 @@ describe("checkFeeTierEligibility", () => {
       ).toBeNull();
     });
 
-    it("keeps an unrated fee for players without a rating on the list", async () => {
-      const unrated = feeRow({ tier: "unrated" });
-      expect(
+    it("keeps the OKU fee for players with a verified OKU card", async () => {
+      const oku = feeRow({ tier: "oku" });
+      const check = (oku_verified: boolean | null) =>
         checkFeeTierEligibility(
-          unrated,
-          makeProfile({ national_rating: 1600 }),
+          oku,
+          makeProfile({ oku_verified }),
           CUTOFF,
           FIDE("classical"),
-        ),
-      ).toBeNull();
-      const result = checkFeeTierEligibility(
-        unrated,
-        makeProfile({ fide_standard_rating: 1600 }),
-        CUTOFF,
-        FIDE("classical"),
-      );
-      expect(result!.status).toBe(400);
-      expect((await result!.json()).error.message).toContain("unrated players");
+        );
+      expect(check(true)).toBeNull();
+      for (const unverified of [false, null]) {
+        const result = check(unverified);
+        expect(result!.status).toBe(400);
+        expect((await result!.json()).error.message).toContain("OKU");
+      }
     });
 
     it("ignores the national rating on a FIDE-rated tournament", async () => {
