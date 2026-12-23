@@ -100,7 +100,7 @@ GRANT EXECUTE ON FUNCTION assert_payer_acts_for(uuid, uuid) TO service_role;
 --                   is_national_rated, else FIDE then national) is within
 --                   min_rating..max_rating; an unrated player qualifies only
 --                   for a tier with no min_rating
---   age_based       whole-year age on age_cutoff_date (301), min_age inclusive,
+--   age_based       meets_age_rule (303) by the age_cutoff: min_age inclusive,
 --                   max_age exclusive
 --   nationality     the player's nationality is the fee's
 --   oku             the player's OKU card is approved (oku_verified)
@@ -130,8 +130,7 @@ DECLARE
   v_player               players;
   v_title                chess_title;
   v_rating               integer;
-  v_age                  integer;
-  v_age_for_max          integer;
+  v_age_ok               boolean;
   v_price                integer;
   v_amounts              record;
   v_reg                  registrations;
@@ -284,13 +283,8 @@ BEGIN
     END IF;
 
     IF v_fee.tier = 'age_based' THEN
-      -- On a 1 January cutoff, a player who reaches max_age that day still
-      -- counts as under it (301), so the top is judged on the day before.
-      SELECT date_part('year', age(v_t.age_cutoff_date, d.date_of_birth))::integer,
-             date_part('year', age(
-               v_t.age_cutoff_date - CASE WHEN to_char(v_t.age_cutoff_date, 'MMDD') = '0101' THEN 1 ELSE 0 END,
-               d.date_of_birth))::integer
-      INTO v_age, v_age_for_max
+      SELECT meets_age_rule(d.date_of_birth, v_t.age_cutoff, v_t.start_date, v_fee.min_age, v_fee.max_age)
+      INTO v_age_ok
       FROM player_details d
       WHERE d.player_id = v_player_id;
     END IF;
@@ -301,7 +295,7 @@ BEGIN
                 OR v_rating < v_fee.min_rating
                 OR v_rating > v_fee.max_rating))
        OR (v_fee.tier = 'age_based'
-           AND (v_age IS NULL OR v_age < v_fee.min_age OR v_age_for_max >= v_fee.max_age))
+           AND v_age_ok IS NOT TRUE)
        OR (v_fee.tier = 'nationality' AND v_player.nationality IS DISTINCT FROM v_fee.nationality)
        OR (v_fee.tier = 'oku' AND NOT oku_verified(v_player)) THEN
       RAISE EXCEPTION 'FEE_NOT_ELIGIBLE: participant % does not qualify for entry fee %', v_player_id, v_fee_id
