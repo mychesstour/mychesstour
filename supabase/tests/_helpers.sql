@@ -410,7 +410,7 @@ JOIN checkout_attempts a ON a.id = p.checkout_attempt_id;
 
 -- Makes an organization's only accepted agreement the given version, for a
 -- suite that needs one to have fallen behind. Acceptances are append-only, so
--- this turns triggers off for the delete.
+-- this deletes as a purge does.
 CREATE FUNCTION test.set_accepted_agreement(
   p_org     uuid,
   p_version text DEFAULT current_organizer_agreement_version()
@@ -419,9 +419,9 @@ RETURNS void
 LANGUAGE plpgsql
 AS $$
 BEGIN
-  PERFORM set_config('session_replication_role', 'replica', true);
+  PERFORM set_config('app.append_only_purge', 'on', true);
   DELETE FROM organizer_agreement_acceptances WHERE organization_id = p_org;
-  PERFORM set_config('session_replication_role', 'origin', true);
+  PERFORM set_config('app.append_only_purge', '', true);
   INSERT INTO organizer_agreement_acceptances (organization_id, version) VALUES (p_org, p_version);
 END;
 $$;

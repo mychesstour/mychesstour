@@ -41,9 +41,9 @@ DECLARE
   v_live    integer;
   v_tag     text := substr(md5(random()::text), 1, 8);
   v_cleanup text := $q$
-    SET session_replication_role = replica;  -- ledger is append-only
+    SET app.append_only_purge = 'on';
     DELETE FROM ledger            WHERE tournament_id = %1$L;
-    RESET session_replication_role;
+    RESET app.append_only_purge;
     DELETE FROM payouts           WHERE tournament_id = %1$L;
     UPDATE registrations SET current_payment_id = NULL WHERE tournament_id = %1$L;
     DELETE FROM payments          WHERE tournament_id = %1$L;
