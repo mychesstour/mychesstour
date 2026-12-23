@@ -44,6 +44,7 @@ import TournamentDetail from "@/app/[locale]/tournaments/[slug]/_components/Tour
 import RegisterForm from "@/app/[locale]/tournaments/[slug]/register/_components/RegisterForm";
 import PaymentInProgress from "@/app/[locale]/tournaments/[slug]/register/_components/PaymentInProgress";
 import PaymentStatusView from "@/app/[locale]/tournaments/[slug]/register/_components/PaymentStatusView";
+import { feeRow } from "@/test/entry-fees";
 
 afterEach(cleanup);
 
@@ -55,12 +56,13 @@ const TOURNAMENT: TournamentDetailType = {
   venue: { name: "Dewan Bandaraya", state: "W.P. Kuala Lumpur" },
   timezone: "Asia/Kuala_Lumpur",
   start_date: "2027-06-01",
+  age_cutoff_date: null,
   end_date: "2027-06-02",
   registration_deadline: "2027-05-28T08:00:00Z",
   format: { type: "rapid", system: "swiss", rounds: 7 },
   is_fide_rated: true,
   is_national_rated: false,
-  entry_fees: { standard: { entry_fee_id: 1, amount_cents: 5000 } },
+  entry_fees: [feeRow({ amount_cents: 5000 })],
   max_participants: 120,
   current_participants: 78,
   status: "published",

@@ -11,6 +11,7 @@ import type {
   RegistrationRequest,
 } from "../types";
 import {
+  ageCutoffOf,
   buildTiers,
   checkHardEligibility,
   getMissingProfileFields,
@@ -21,7 +22,8 @@ import type { PendingRegistration } from "./RegistrationPending";
 import RegistrationPending from "./RegistrationPending";
 import PlayerEntry from "./PlayerEntry";
 import type { CompletableField } from "./CompleteProfilePrompt";
-import { useTierDescriber } from "./useTierDescriber";
+import { useFeeDescriber } from "@/app/[locale]/tournaments/_components/useFeeDescriber";
+import { formatCalendarDate } from "@/lib/tournaments/datetime";
 
 export type UnavailableReason =
   | "confirmed"
@@ -125,7 +127,7 @@ export default function RegisterForm({
   const t = useTranslations("Register");
   const tIneligible = useTranslations("Register.ineligible");
   const locale = useLocale();
-  const describe = useTierDescriber(tournament.timezone);
+  const describe = useFeeDescriber(tournament.timezone);
   const [players] = useState<CartPlayer[]>(
     () =>
       givenPlayers ?? [
@@ -148,15 +150,15 @@ export default function RegisterForm({
     return wanted.length > 0 ? wanted : available.slice(0, 1);
   });
   const [now] = useState(() => new Date());
-  const [initialTiers] = useState<Record<string, string | undefined>>(() =>
+  const [initialTiers] = useState<Record<string, number | undefined>>(() =>
     Object.fromEntries(
       players.map((p) => [
         p.id,
-        buildTiers(tournament, restrictions, p.profile, now, describe)[0]?.type,
+        buildTiers(tournament, restrictions, p.profile, now)[0]?.fee.id,
       ]),
     ),
   );
-  const [tierBy, setTierBy] = useState<Record<string, string>>({});
+  const [tierBy, setTierBy] = useState<Record<string, number>>({});
   const [serverErrors, setServerErrors] = useState<Record<string, string>>({});
   const [status, setStatus] = useState<FormStatus>("idle");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -166,32 +168,28 @@ export default function RegisterForm({
   const pendingRef = useRef<HTMLDivElement>(null);
 
   const entries: Entry[] = useMemo(() => {
-    const startDate = new Date(tournament.start_date);
+    const ageCutoffDate = ageCutoffOf(tournament);
     const rating = ratingContextOf(tournament);
     return players
       .filter((p) => selected.includes(p.id))
       .map((player) => {
         const profile = profiles[player.id] ?? null;
-        const tiers = buildTiers(
-          tournament,
+        const tiers = buildTiers(tournament, restrictions, profile, now);
+        const wanted = tierBy[player.id] ?? initialTiers[player.id];
+        const tier =
+          tiers.find((option) => option.fee.id === wanted) ?? tiers[0];
+        const ineligibility = checkHardEligibility(
+          tier.fee,
           restrictions,
           profile,
-          now,
-          describe,
+          ageCutoffDate,
+          rating,
         );
-        const wanted = tierBy[player.id] ?? initialTiers[player.id];
-        const tier = tiers.find((option) => option.type === wanted) ?? tiers[0];
-        const ineligibility = tier.expired
-          ? { key: "expired" as const }
-          : checkHardEligibility(
-              tier,
-              restrictions,
-              profile,
-              startDate,
-              rating,
-            );
         const eligibilityError = ineligibility
-          ? tIneligible(ineligibility.key, ineligibility.values)
+          ? tIneligible(ineligibility.key, {
+              ...ineligibility.values,
+              date: formatCalendarDate(ageCutoffDate, undefined, locale),
+            })
           : null;
         return {
           player,
@@ -200,7 +198,12 @@ export default function RegisterForm({
           eligibilityError,
           missingFields: eligibilityError
             ? []
-            : getMissingProfileFields(tier, tournament, restrictions, profile),
+            : getMissingProfileFields(
+                tier.fee,
+                tournament,
+                restrictions,
+                profile,
+              ),
         };
       });
   }, [
@@ -212,7 +215,7 @@ export default function RegisterForm({
     tournament,
     restrictions,
     now,
-    describe,
+    locale,
     tIneligible,
   ]);
 
@@ -262,9 +265,9 @@ export default function RegisterForm({
           body: JSON.stringify({
             items: entries.map((entry) =>
               entry.player.id === userId
-                ? { entry_fee_id: entry.tier.entry_fee_id }
+                ? { entry_fee_id: entry.tier.fee.id }
                 : {
-                    entry_fee_id: entry.tier.entry_fee_id,
+                    entry_fee_id: entry.tier.fee.id,
                     participant_id: entry.player.id,
                   },
             ),
@@ -288,7 +291,7 @@ export default function RegisterForm({
               entries[i];
             return {
               id: item.registration_id,
-              tier: entry?.tier.type ?? "standard",
+              tier: entry?.tier.fee.tier ?? "standard",
               name:
                 several && entry
                   ? entry.player.isSelf
@@ -390,12 +393,14 @@ export default function RegisterForm({
                 : `/api/v1/me/dependents/${entry.player.id}`
             }
             tiers={entry.tiers}
-            selectedTier={entry.tier.type}
+            describe={describe}
+            now={now}
+            selectedFeeId={entry.tier.fee.id}
             eligibilityError={entry.eligibilityError}
             serverError={serverErrors[entry.player.id] ?? null}
             missingFields={entry.missingFields}
-            onTierChange={(tier) => {
-              setTierBy((prev) => ({ ...prev, [entry.player.id]: tier }));
+            onFeeChange={(feeId) => {
+              setTierBy((prev) => ({ ...prev, [entry.player.id]: feeId }));
               setServerErrors((prev) => without(prev, entry.player.id));
             }}
             onProfileSaved={(updated) => {
@@ -426,8 +431,10 @@ export default function RegisterForm({
               >
                 <span>
                   {several
-                    ? `${entry.player.name} — ${entry.tier.label}`
-                    : t("entryFeeFor", { tier: entry.tier.label })}
+                    ? `${entry.player.name} — ${describe.label(entry.tier.fee.tier)}`
+                    : t("entryFeeFor", {
+                        tier: describe.label(entry.tier.fee.tier),
+                      })}
                 </span>
                 <span>{formatRm(entry.tier.amount_cents, locale)}</span>
               </div>

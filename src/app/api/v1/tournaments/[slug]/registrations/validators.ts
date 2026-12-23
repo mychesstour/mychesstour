@@ -8,7 +8,9 @@ import {
   resolvePlayerRating,
 } from "@/app/[locale]/tournaments/utils";
 import type { RatingContext } from "@/app/[locale]/tournaments/utils";
+import type { EntryFeeConditions } from "@/lib/tournaments/entry-fees";
 import { countryName, nationalityMatches } from "@/lib/reference/countries";
+import { formatCalendarDate } from "@/lib/tournaments/datetime";
 import { isUnderAdultAge } from "@/lib/auth/adult-age";
 import { translatorFor } from "@/i18n/translator";
 import { apiLocale, errorText } from "@/i18n/api-locale";
@@ -27,6 +29,10 @@ export interface EligibilityProfile {
   nationality: string | null;
 }
 
+function cutoffLabel(ageCutoffDate: string): string {
+  return formatCalendarDate(ageCutoffDate, undefined, apiLocale());
+}
+
 export interface PlayerSubject {
   name: string;
 }
@@ -35,16 +41,6 @@ function about(subject: PlayerSubject | null) {
   return subject
     ? { subject: "other", name: subject.name }
     : { subject: "self", name: "" };
-}
-
-export interface FeeTier {
-  age_min?: number | null;
-  age_max?: number | null;
-  rating_min?: number | null;
-  rating_max?: number | null;
-  gender?: string | null;
-  oku?: boolean | null;
-  titles?: ChessTitle[] | null;
 }
 
 type RawRestrictionItem = {
@@ -123,7 +119,7 @@ export function checkRestrictions(
   restrictions: Restrictions,
   profile: EligibilityProfile | null,
   rating: RatingContext,
-  startDate: Date,
+  ageCutoffDate: string,
   subject: PlayerSubject | null = null,
 ): NextResponse | null {
   if (restrictions.gender != null && profile?.gender !== restrictions.gender) {
@@ -224,8 +220,8 @@ export function checkRestrictions(
     }
 
     const ageResult = checkAgeEligibility(
-      new Date(profile.date_of_birth),
-      startDate,
+      profile.date_of_birth,
+      ageCutoffDate,
       restrictions.min_age ?? null,
       restrictions.max_age ?? null,
     );
@@ -238,6 +234,7 @@ export function checkRestrictions(
             message: errorText("eligibilityTooYoung", {
               ...about(subject),
               age: restrictions.min_age ?? 0,
+              date: cutoffLabel(ageCutoffDate),
             }),
           },
         },
@@ -253,6 +250,7 @@ export function checkRestrictions(
             message: errorText("eligibilityTooOld", {
               ...about(subject),
               age: restrictions.max_age ?? 0,
+              date: cutoffLabel(ageCutoffDate),
             }),
           },
         },
@@ -265,63 +263,51 @@ export function checkRestrictions(
 }
 
 /**
- * Whether the player may claim `tier`'s price. `rating` names the list a
- * rating-based tier is judged against — the tournament's format plus which
+ * Whether the player may pay `fee`. `rating` names the list a
+ * rating-based or unrated fee is judged against — the tournament's format plus which
  * federation rates it (see resolvePlayerRating), the same way checkRestrictions
  * does.
  */
 export function checkFeeTierEligibility(
-  tier: FeeTier,
+  fee: EntryFeeConditions,
   profile: EligibilityProfile | null,
-  startDate: Date,
+  ageCutoffDate: string,
   rating: RatingContext,
   subject: PlayerSubject | null = null,
 ): NextResponse | null {
-  if (tier.gender === "female" && profile?.gender !== "female") {
-    return NextResponse.json(
-      {
-        error: {
-          code: "INVALID_FEE_TIER",
-          message: errorText("tierFemale"),
-        },
-      },
-      { status: 400 },
-    );
-  }
-
-  if (tier.oku && profile?.oku_verified !== true) {
-    return NextResponse.json(
-      {
-        error: {
-          code: "INVALID_FEE_TIER",
-          message: errorText("tierOku"),
-        },
-      },
-      { status: 400 },
-    );
-  }
-
   if (
-    tier.titles?.length &&
-    (!profile?.title || !tier.titles.includes(profile.title as ChessTitle))
+    fee.titles?.length &&
+    (!profile?.title || !fee.titles.includes(profile.title as ChessTitle))
   ) {
     return NextResponse.json(
       {
         error: {
           code: "INVALID_FEE_TIER",
-          message: errorText("tierTitles", { titles: tier.titles.join(", ") }),
+          message: errorText("tierTitles", { titles: fee.titles.join(", ") }),
         },
       },
       { status: 400 },
     );
   }
 
-  if (tier.rating_min != null || tier.rating_max != null) {
+  if (fee.tier === "unrated" && resolvePlayerRating(profile, rating) != null) {
+    return NextResponse.json(
+      {
+        error: {
+          code: "INVALID_FEE_TIER",
+          message: errorText("tierUnrated"),
+        },
+      },
+      { status: 400 },
+    );
+  }
+
+  if (fee.min_rating != null || fee.max_rating != null) {
     const playerRating = resolvePlayerRating(profile, rating);
     const ratingResult = checkRatingEligibility(
       playerRating,
-      tier.rating_min ?? null,
-      tier.rating_max ?? null,
+      fee.min_rating,
+      fee.max_rating,
     );
 
     // A rating isn't self-serviceable (FIDE ratings are synced, national ones
@@ -336,10 +322,10 @@ export function checkFeeTierEligibility(
               playerRating == null
                 ? errorText("tierMinRatingNone", {
                     ...about(subject),
-                    rating: tier.rating_min ?? 0,
+                    rating: fee.min_rating ?? 0,
                     list: describeRatingList(rating),
                   })
-                : errorText("tierMinRating", { rating: tier.rating_min ?? 0 }),
+                : errorText("tierMinRating", { rating: fee.min_rating ?? 0 }),
           },
         },
         { status: 400 },
@@ -353,7 +339,7 @@ export function checkFeeTierEligibility(
             code: "INVALID_FEE_TIER",
             message: errorText("tierMaxRating", {
               ...about(subject),
-              rating: tier.rating_max ?? 0,
+              rating: fee.max_rating ?? 0,
             }),
           },
         },
@@ -362,7 +348,7 @@ export function checkFeeTierEligibility(
     }
   }
 
-  if (tier.age_min != null || tier.age_max != null) {
+  if (fee.min_age != null || fee.max_age != null) {
     if (!profile?.date_of_birth) {
       return NextResponse.json(
         {
@@ -376,10 +362,10 @@ export function checkFeeTierEligibility(
     }
 
     const ageResult = checkAgeEligibility(
-      new Date(profile.date_of_birth),
-      startDate,
-      tier.age_min ?? null,
-      tier.age_max ?? null,
+      profile.date_of_birth,
+      ageCutoffDate,
+      fee.min_age,
+      fee.max_age,
     );
 
     if (ageResult === "too_young") {
@@ -389,7 +375,8 @@ export function checkFeeTierEligibility(
             code: "INVALID_FEE_TIER",
             message: errorText("tierTooYoung", {
               ...about(subject),
-              age: tier.age_min ?? 0,
+              age: fee.min_age ?? 0,
+              date: cutoffLabel(ageCutoffDate),
             }),
           },
         },
@@ -404,7 +391,8 @@ export function checkFeeTierEligibility(
             code: "INVALID_FEE_TIER",
             message: errorText("tierTooOld", {
               ...about(subject),
-              age: tier.age_max ?? 0,
+              age: fee.max_age ?? 0,
+              date: cutoffLabel(ageCutoffDate),
             }),
           },
         },

@@ -10,6 +10,7 @@ vi.mock("next/navigation", () => ({
 import type { TournamentDetail as TournamentDetailType } from "../../types";
 import type { StartingRankPlayer } from "../../types";
 import { prizeCategory, prizeRow } from "@/test/prizes";
+import { feeRow } from "@/test/entry-fees";
 
 // ── Fixtures ─────────────────────────────────────────────────
 
@@ -31,12 +32,13 @@ const base: TournamentDetailType = {
   time_control: { base_minutes: 15, increment_seconds: 10, delay_seconds: 0 },
   is_fide_rated: true,
   is_national_rated: false,
-  entry_fees: {
-    standard: { entry_fee_id: 1, amount_cents: 5000 },
-    additional: [
-      { entry_fee_id: 2, type: "Early Bird", amount_cents: 3500, valid_until: "2026-05-01" },
-    ],
-  },
+  entry_fees: [
+    feeRow({
+      early_bird_until: "2026-05-01T15:59:59Z",
+      early_bird_discount_cents: 1500,
+    }),
+  ],
+  age_cutoff_date: null,
   prizes: [
     prizeCategory({
       prizes: [
@@ -230,24 +232,69 @@ describe("tournament details section", () => {
 
 describe("entry fees section", () => {
   it("renders the standard fee", () => {
-    const html = render({ entry_fees: { standard: { entry_fee_id: 1, amount_cents: 5000 } } });
+    const html = render({ entry_fees: [feeRow({ amount_cents: 5000 })] });
     expect(html).toContain("RM50");
   });
 
   it("renders 'Free' for zero standard fee", () => {
-    const html = render({ entry_fees: { standard: { entry_fee_id: 1, amount_cents: 0 } } });
+    const html = render({ entry_fees: [feeRow({ amount_cents: 0 })] });
     expect(html).toContain("Free");
   });
 
-  it("renders additional fee tiers when present", () => {
+  it("shows the early-bird price and what it becomes", () => {
     const html = render();
-    expect(html).toContain("Early Bird");
-    expect(html).toContain("RM35");
+    expect(html).toContain("RM35.00");
+    expect(html).toMatch(/Early bird until 1 May 2026 .*?, then RM50\.00/);
   });
 
-  it("omits additional fees section when not present", () => {
-    const html = render({ entry_fees: { standard: { entry_fee_id: 1, amount_cents: 5000 } } });
-    expect(html).not.toContain("Early Bird");
+  it("shows only the regular price once the early bird has ended", () => {
+    const html = render({}, false, null, false, null, "2026-06-01T00:00:00.000Z");
+    expect(html).toContain("RM50.00");
+    expect(html).not.toContain("Early bird");
+  });
+
+  it("says when a late fee starts, and includes it once it has", () => {
+    const late = {
+      entry_fees: [
+        feeRow({ late_from: "2026-05-30T16:00:00Z", late_fee_cents: 1000 }),
+      ],
+    };
+    expect(render(late)).toMatch(/RM60\.00 from 31 May 2026/);
+    const html = render(late, false, null, false, null, "2026-05-31T00:00:00.000Z");
+    expect(html).toContain("RM60.00");
+    expect(html).toContain("Includes a late fee of RM10.00");
+  });
+
+  it("lists every fee with its conditions, an unrated one included", () => {
+    const html = render({
+      entry_fees: [
+        feeRow(),
+        feeRow({ id: 2, tier: "unrated", amount_cents: 2000 }),
+        feeRow({ id: 3, tier: "age_based", amount_cents: 2500, max_age: 12 }),
+        feeRow({
+          id: 4,
+          tier: "age_based",
+          amount_cents: 3000,
+          min_age: 12,
+          max_age: 18,
+        }),
+        feeRow({
+          id: 5,
+          tier: "titled_players",
+          amount_cents: 1000,
+          titles: ["GM", "IM"],
+        }),
+      ],
+    });
+    for (const text of [
+      "Unrated",
+      "Under 12",
+      "Age 12–17",
+      "Titled Players",
+      "GM, IM",
+    ]) {
+      expect(html).toContain(text);
+    }
   });
 
   // The fee table, not the sidebar: the part of the page after its heading.
@@ -259,27 +306,22 @@ describe("entry fees section", () => {
   it("lists fees from lowest to highest (#353)", () => {
     const html = feeTable(
       render({
-        entry_fees: {
-          standard: { entry_fee_id: 1, amount_cents: 5000 },
-          additional: [
-            { entry_fee_id: 2, type: "titled", amount_cents: 4500, titles: ["FM"] },
-            { entry_fee_id: 2, type: "junior", amount_cents: 2000, age_max: 18 },
-            { entry_fee_id: 2, type: "early_bird", amount_cents: 3500, valid_until: "2026-05-01T00:00:00Z" },
-          ],
-        },
+        entry_fees: [
+          feeRow(),
+          feeRow({
+            id: 2,
+            tier: "titled_players",
+            amount_cents: 4500,
+            titles: ["FM"],
+          }),
+          feeRow({ id: 3, tier: "age_based", amount_cents: 2000, max_age: 18 }),
+          feeRow({ id: 4, tier: "unrated", amount_cents: 3500 }),
+        ],
       }),
     );
     const order = ["RM20.00", "RM35.00", "RM45.00", "RM50.00"].map((p) => html.indexOf(p));
     expect(order.every((i) => i >= 0)).toBe(true);
     expect(order).toEqual([...order].sort((a, b) => a - b));
-  });
-
-  it("moves an ended tier to the end, struck through and marked ended", () => {
-    const html = feeTable(render({}, false, null, false, null, "2026-06-01T00:00:00.000Z"));
-    expect(html.indexOf("Standard")).toBeLessThan(html.indexOf("Early Bird"));
-    expect(html).toContain("ended");
-    expect(html).toContain("<s>RM35.00</s>");
-    expect(html).not.toContain("before");
   });
 });
 
@@ -291,26 +333,27 @@ describe("register card price", () => {
 
   // The Selangor case from #258.
   const selangor = {
-    entry_fees: {
-      standard: { entry_fee_id: 1, amount_cents: 4000 },
-      additional: [
-        { entry_fee_id: 2, type: "early_bird", amount_cents: 3200, valid_until: "2026-05-01T00:00:00Z" },
-        { entry_fee_id: 2, type: "age_based", amount_cents: 2400, age_min: 0, age_max: 12 },
-      ],
-    },
+    entry_fees: [
+      feeRow({
+        amount_cents: 4000,
+        early_bird_until: "2026-05-01T00:00:00Z",
+        early_bird_discount_cents: 800,
+      }),
+      feeRow({ id: 2, tier: "age_based", amount_cents: 2400, max_age: 12 }),
+    ],
   };
 
   it("leads with an early bird while it's open", () => {
     const html = card(render(selangor));
     expect(html).toContain("RM32.00");
-    expect(html).toContain("Early Bird price (ends");
+    expect(html).toContain("Early bird until");
   });
 
   it("leads with the standard fee once the early bird has ended (#258)", () => {
     const html = card(render(selangor, false, null, false, null, "2026-06-01T00:00:00.000Z"));
     expect(html).toContain("RM40.00");
     expect(html).not.toContain("RM32.00");
-    expect(html).not.toContain("price (ends");
+    expect(html).not.toContain("Early bird");
   });
 
   it("never leads with a tier only some players qualify for, but mentions it", () => {
@@ -322,10 +365,15 @@ describe("register card price", () => {
   it("says when eligible players enter free", () => {
     const html = card(
       render({
-        entry_fees: {
-          standard: { entry_fee_id: 1, amount_cents: 3000 },
-          additional: [{ entry_fee_id: 2, type: "oku", amount_cents: 0, oku: true }],
-        },
+        entry_fees: [
+          feeRow({ amount_cents: 3000 }),
+          feeRow({
+            id: 2,
+            tier: "titled_players",
+            amount_cents: 0,
+            titles: ["GM"],
+          }),
+        ],
       }),
     );
     expect(html).toContain("RM30.00");
@@ -333,7 +381,7 @@ describe("register card price", () => {
   });
 
   it("shows Free for a free tournament", () => {
-    const html = card(render({ entry_fees: { standard: { entry_fee_id: 1, amount_cents: 0 } } }));
+    const html = card(render({ entry_fees: [feeRow({ amount_cents: 0 })] }));
     expect(html).toContain("Free");
     expect(html).not.toContain("eligible players");
   });
@@ -467,7 +515,7 @@ describe("restrictions section", () => {
         max_age: 18,
       },
     });
-    expect(html).toContain("18");
+    expect(html).toContain("Under 18 years");
   });
 
   it("renders gender restriction and hides 'Open to All' badge", () => {

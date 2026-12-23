@@ -1,5 +1,10 @@
 import { DEFAULT_LOCALE, intlLocale, type Locale } from "@/i18n/locales";
-import type { EntryFees } from "./types";
+import {
+  entryFeePeriod,
+  entryFeePrice,
+  type EntryFee,
+  type EntryFeePeriod,
+} from "@/lib/tournaments/entry-fees";
 
 export function calculateAge(dob: Date, now: Date): number {
   let age = now.getFullYear() - dob.getFullYear();
@@ -10,55 +15,28 @@ export function calculateAge(dob: Date, now: Date): number {
   return age;
 }
 
-function subtractYearsUTC(date: Date, years: number): Date {
-  return new Date(
-    Date.UTC(
-      date.getUTCFullYear() - years,
-      date.getUTCMonth(),
-      date.getUTCDate(),
-    ),
-  );
-}
-
 export type AgeEligibility = "too_young" | "too_old" | null;
 
-// Age eligibility for tournament categories / fee tiers is judged as of the
-// tournament's START DATE with day precision (FIDE-style, but anchored to the
-// start date rather than Jan 1): a player is eligible for an "under ageMax" cap
-// only if they have NOT reached ageMax before the start date, i.e.
-//   DOB >= start_date - ageMax years.
-// Symmetrically, ageMin requires the player to have reached ageMin by the start
-// date: DOB <= start_date - ageMin years.
-//
-// Example — event starting 2026-07-01 with ageMax 12: born 2014-07-01 (turns 12
-// exactly on the start day) is eligible; born 2014-06-30 (12y 0m 1d) is not.
-// This is stricter than completed-whole-years age, so it can't reuse
-// calculateAge(). Both `date_of_birth` and `start_date` are Postgres `date`
-// columns (parsed at UTC midnight), so the comparison is a pure calendar-date
-// one, independent of the runtime timezone.
+function wholeYearsOn(dateOfBirth: string, date: string): number {
+  const [birthYear, birthMonth, birthDay] = dateOfBirth
+    .slice(0, 10)
+    .split("-")
+    .map(Number);
+  const [year, month, day] = date.slice(0, 10).split("-").map(Number);
+  const hadBirthday =
+    month > birthMonth || (month === birthMonth && day >= birthDay);
+  return year - birthYear - (hadBirthday ? 0 : 1);
+}
+
 export function checkAgeEligibility(
-  dob: Date,
-  startDate: Date,
-  ageMin: number | null,
-  ageMax: number | null,
+  dateOfBirth: string,
+  cutoffDate: string,
+  minAge: number | null,
+  maxAge: number | null,
 ): AgeEligibility {
-  const dobDay = Date.UTC(
-    dob.getUTCFullYear(),
-    dob.getUTCMonth(),
-    dob.getUTCDate(),
-  );
-  if (
-    ageMax != null &&
-    dobDay < subtractYearsUTC(startDate, ageMax).getTime()
-  ) {
-    return "too_old";
-  }
-  if (
-    ageMin != null &&
-    dobDay > subtractYearsUTC(startDate, ageMin).getTime()
-  ) {
-    return "too_young";
-  }
+  const age = wholeYearsOn(dateOfBirth, cutoffDate);
+  if (minAge != null && age < minAge) return "too_young";
+  if (maxAge != null && age >= maxAge) return "too_old";
   return null;
 }
 
@@ -172,78 +150,28 @@ export function toTitleCase(s: string): string {
   return s.replace(/[_\s]+/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
-export type FeeTier = NonNullable<EntryFees["additional"]>[number];
-
-/** One row of a tournament's fee schedule: the standard fee or an additional tier. */
+/** One of a tournament's entry fees, at the price it costs now. */
 export interface FeeRow {
-  type: string;
+  fee: EntryFee;
   amount_cents: number;
-  /** The additional tier this row is, or null for the standard fee. */
-  tier: FeeTier | null;
-  /** Its valid_until has passed, so nobody can register at it any more. */
-  expired: boolean;
-  /** Only some players qualify for it (age, rating, gender, OKU or title). */
+  period: EntryFeePeriod;
+  /** Only some players qualify for it (title, rating or age). */
   restricted: boolean;
 }
 
-/** Whether a tier is open only to players who meet a condition. */
-export function isRestrictedTier(tier: FeeTier): boolean {
-  return (
-    tier.age_min != null ||
-    tier.age_max != null ||
-    tier.rating_min != null ||
-    tier.rating_max != null ||
-    tier.gender != null ||
-    tier.oku === true ||
-    (tier.titles?.length ?? 0) > 0
-  );
-}
-
-/**
- * The fee schedule as players should read it: tiers still open first, cheapest
- * to dearest, then any that have ended (also by price), since an ended tier is
- * no longer an option. Same order the register form offers them in. Rows with
- * a missing or non-numeric amount are dropped (entry_fees is jsonb). Ties keep
- * the organizer's order, with the standard fee after the tiers.
- */
+/** The entry fees at their price now, cheapest first. */
 export function listFeeRows(
-  fees: EntryFees | null | undefined,
+  fees: readonly EntryFee[] | null | undefined,
   now: Date,
 ): FeeRow[] {
-  if (!fees) return [];
-  const valid = (n: unknown): n is number =>
-    typeof n === "number" && Number.isFinite(n);
-
-  const rows: FeeRow[] = [];
-  for (const tier of fees.additional ?? []) {
-    if (!valid(tier.amount_cents)) continue;
-    rows.push({
-      type: tier.type,
-      amount_cents: tier.amount_cents,
-      tier,
-      expired: !!tier.valid_until && new Date(tier.valid_until) <= now,
-      restricted: isRestrictedTier(tier),
-    });
-  }
-  if (valid(fees.standard?.amount_cents)) {
-    rows.push({
-      type: "standard",
-      amount_cents: fees.standard.amount_cents,
-      tier: null,
-      expired: false,
-      restricted: false,
-    });
-  }
-
-  return rows
-    .map((row, index) => ({ row, index }))
-    .sort(
-      (a, b) =>
-        Number(a.row.expired) - Number(b.row.expired) ||
-        a.row.amount_cents - b.row.amount_cents ||
-        a.index - b.index,
-    )
-    .map(({ row }) => row);
+  return (fees ?? [])
+    .map((fee) => ({
+      fee,
+      amount_cents: entryFeePrice(fee, now),
+      period: entryFeePeriod(fee, now),
+      restricted: fee.tier !== "standard",
+    }))
+    .sort((a, b) => a.amount_cents - b.amount_cents || a.fee.id - b.fee.id);
 }
 
 export interface StartingFee {
@@ -259,22 +187,21 @@ export interface StartingFee {
 }
 
 /**
- * The "starting from" price: the lowest fee anyone can still register at now.
- * Ended tiers don't count, and neither do tiers only some players qualify for,
- * since leading with an under-12 price misleads everyone else (#258). Those
- * cheaper restricted tiers are reported separately.
+ * The "starting from" price: the lowest fee anyone can register at now. Fees
+ * only some players qualify for don't count, since leading with an under-12
+ * price misleads everyone else (#258). A cheaper one is reported separately.
  */
 export function getStartingFee(
-  fees: EntryFees | null | undefined,
+  fees: readonly EntryFee[] | null | undefined,
   now: Date,
 ): StartingFee {
-  const open = listFeeRows(fees, now).filter((row) => !row.expired);
-  const row = open.find((r) => !r.restricted) ?? null;
+  const rows = listFeeRows(fees, now);
+  const row = rows.find((r) => !r.restricted) ?? null;
   const amount = row?.amount_cents ?? 0;
   const cheaperRestricted =
     row === null
       ? null
-      : (open.find((r) => r.restricted && r.amount_cents < amount) ?? null);
+      : (rows.find((r) => r.restricted && r.amount_cents < amount) ?? null);
   return { amount_cents: amount, row, cheaperRestricted };
 }
 
