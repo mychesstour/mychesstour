@@ -188,10 +188,8 @@ describe("GET /api/v1/tournaments/:slug", () => {
       });
       expect(item.is_fide_rated).toBe(true);
       expect(item.is_national_rated).toBe(false);
-      expect(item.entry_fees).toEqual({
-        standard: { entry_fee_id: 1, amount_cents: 5000 },
-        additional: [],
-      });
+      expect(item.entry_fees).toEqual([feeRow()]);
+      expect(item).toHaveProperty("age_cutoff_date");
       expect(item.prizes).toEqual([
         prizeCategory({
           prizes: [prizeRow(), prizeRow({ id: "p2", placement: 2 })],

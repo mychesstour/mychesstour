@@ -1,14 +1,14 @@
 import { useLocale, useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
 import type { Tournament } from "../types";
-import { formatRm, getStartingFee, listFeeRows } from "../utils";
+import { formatRm, getStartingFee } from "../utils";
 import { formatCalendarDateRange, resolveTimeZone } from "@/lib/tournaments/datetime";
 import { useFormatLabel } from "./useFormatLabel";
 
 interface Props {
   tournament: Tournament;
   dimmed?: boolean;
-  /** ISO instant from the server, for which fee tiers have ended. */
+  /** ISO instant from the server, for what each fee costs now. */
   now: string;
 }
 
@@ -25,11 +25,10 @@ export default function TournamentCard({
   const spotsRatio =
     t.max_participants > 0 ? spotsLeft / t.max_participants : 0;
   // The same price the tournament page leads with: a fee anyone can still
-  // register at, not an ended early bird or an under-12 tier (#258).
+  // register at, not an under-12 fee (#258).
   const nowDate = new Date(now);
   const startingFee = getStartingFee(t.entry_fees, nowDate);
-  const hasMultipleFees =
-    listFeeRows(t.entry_fees, nowDate).filter((row) => !row.expired).length > 1;
+  const hasMultipleFees = t.entry_fees.length > 1;
 
   const formatType = t.format?.type ?? "";
   const rounds = t.format?.rounds;

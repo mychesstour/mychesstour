@@ -8,7 +8,6 @@ import {
   formatRm,
   getStartingFee,
   listFeeRows,
-  toTitleCase,
 } from "../../utils";
 import {
   formatCalendarDateRange,
@@ -28,6 +27,7 @@ import {
   placementLabel,
   type PrizeInput,
 } from "@/lib/tournaments/prizes";
+import { useFeeDescriber } from "../../_components/useFeeDescriber";
 import { useFormatLabel } from "../../_components/useFormatLabel";
 import ScheduleList from "../../_components/ScheduleList";
 
@@ -100,8 +100,7 @@ export default function TournamentDetail({
   const locale = useLocale();
   const formatLabel = useFormatLabel();
   const money = (cents: number) => formatRm(cents, locale);
-  const tierLabel = (type: string) =>
-    type === "standard" ? tChess("standardFee") : toTitleCase(type);
+  const describe = useFeeDescriber(t.timezone);
   const genderLabel = (gender: string) =>
     gender === "male" || gender === "female"
       ? tChess(`gender.${gender}`)
@@ -115,9 +114,9 @@ export default function TournamentDetail({
   const spotsRatio =
     t.max_participants > 0 ? spotsLeft / t.max_participants : 0;
   const nowDate = new Date(now);
-  // Open tiers cheapest first, then ended ones (#353).
+  // At their price now, cheapest first (#353).
   const feeRows = listFeeRows(t.entry_fees, nowDate);
-  // What anyone can register at now, not an ended or restricted tier (#258).
+  // What anyone can register at now, not a restricted fee (#258).
   const startingFee = getStartingFee(t.entry_fees, nowDate);
   // registration_closed_at is the effective close time (deadline by default,
   // earlier if the organizer closed registration early).
@@ -242,45 +241,24 @@ export default function TournamentDetail({
               </tr>
             </thead>
             <tbody>
-              {feeRows.map(({ tier: fee, amount_cents, expired }, i) => (
-                <tr key={i} className={expired ? "opacity-50" : undefined}>
+              {feeRows.map(({ fee, amount_cents }) => (
+                <tr key={fee.id}>
                   <td>
-                    {fee ? tierLabel(fee.type) : tChess("standardFee")}
-                    {fee?.valid_until && (
-                      <span className="text-text-muted block text-xs">
-                        {tr(expired ? "endedOn" : "before", {
-                          date: instant(fee.valid_until),
-                        })}
+                    {describe.label(fee.tier)}
+                    {[
+                      ...describe.conditions(fee),
+                      ...describe.periodNotes(fee, nowDate),
+                    ].map((note) => (
+                      <span
+                        key={note}
+                        className="text-text-muted block text-xs"
+                      >
+                        {note}
                       </span>
-                    )}
-                    {fee && (fee.age_min != null || fee.age_max != null) && (
-                      <span className="text-text-muted block text-xs">
-                        {fee.age_min != null && fee.age_max != null
-                          ? tChess("ageRange", {
-                              min: fee.age_min,
-                              max: fee.age_max,
-                            })
-                          : fee.age_min != null
-                            ? tChess("ageMin", { min: fee.age_min })
-                            : tChess("ageMax", { max: fee.age_max ?? 0 })}
-                      </span>
-                    )}
-                    {fee &&
-                      (fee.rating_min != null || fee.rating_max != null) && (
-                      <span className="text-text-muted block text-xs">
-                        {fee.rating_min != null && fee.rating_max != null
-                          ? tChess("ratingRange", {
-                              min: fee.rating_min,
-                              max: fee.rating_max,
-                            })
-                          : fee.rating_min != null
-                            ? tChess("ratingMin", { min: fee.rating_min })
-                            : tChess("ratingMax", { max: fee.rating_max ?? 0 })}
-                      </span>
-                    )}
+                    ))}
                   </td>
                   <td className="font-cinzel text-text-primary text-right font-semibold">
-                    {expired ? <s>{money(amount_cents)}</s> : money(amount_cents)}
+                    {money(amount_cents)}
                   </td>
                 </tr>
               ))}
@@ -362,7 +340,7 @@ export default function TournamentDetail({
                     t.restrictions.max_age != null
                       ? tr("years", {
                           min: t.restrictions.min_age,
-                          max: t.restrictions.max_age,
+                          max: t.restrictions.max_age - 1,
                         })
                       : t.restrictions.min_age != null
                         ? tr("yearsMin", { min: t.restrictions.min_age })
@@ -457,15 +435,17 @@ export default function TournamentDetail({
             <div className="font-cinzel text-text-primary text-3xl font-bold">
               {money(startingFee.amount_cents)}
             </div>
-            {startingFee.row?.tier && (
-              <p className="font-lato text-text-muted text-sm">
-                {tr("tierPrice", { tier: tierLabel(startingFee.row.tier.type) })}
-                {startingFee.row.tier.valid_until &&
-                  tr("tierEnds", {
-                    date: instant(startingFee.row.tier.valid_until),
-                  })}
-              </p>
-            )}
+            {startingFee.row &&
+              describe
+                .periodNotes(startingFee.row.fee, nowDate)
+                .map((note) => (
+                  <p
+                    key={note}
+                    className="font-lato text-text-muted text-sm"
+                  >
+                    {note}
+                  </p>
+                ))}
             {startingFee.cheaperRestricted && (
               <p className="font-lato text-text-muted mt-1 text-xs">
                 {startingFee.cheaperRestricted.amount_cents === 0

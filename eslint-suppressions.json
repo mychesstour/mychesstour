@@ -511,7 +511,7 @@
   },
   "src/app/[locale]/tournaments/[slug]/register/_components/__tests__/RegisterForm.test.tsx": {
     "local/no-comments": {
-      "count": 59
+      "count": 43
     }
   },
   "src/app/[locale]/tournaments/[slug]/register/failure/page.tsx": {
@@ -531,7 +531,7 @@
   },
   "src/app/[locale]/tournaments/__tests__/utils.test.ts": {
     "local/no-comments": {
-      "count": 11
+      "count": 2
     }
   },
   "src/app/[locale]/tournaments/_components/FilterBar.tsx": {
@@ -581,12 +581,12 @@
   },
   "src/app/[locale]/tournaments/types.ts": {
     "local/no-comments": {
-      "count": 3
+      "count": 1
     }
   },
   "src/app/[locale]/tournaments/utils.ts": {
     "local/no-comments": {
-      "count": 52
+      "count": 35
     }
   },
   "src/app/__tests__/redirects.test.ts": {
@@ -1176,7 +1176,7 @@
   },
   "src/app/api/v1/tournaments/[slug]/registrations/__tests__/validators.test.ts": {
     "local/no-comments": {
-      "count": 46
+      "count": 40
     }
   },
   "src/app/api/v1/tournaments/[slug]/registrations/validators.ts": {

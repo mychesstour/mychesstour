@@ -4,7 +4,6 @@ import {
   afterAll,
   afterEach,
   beforeAll,
-  beforeEach,
   describe,
   expect,
   it,
@@ -19,6 +18,8 @@ import {
 } from "@testing-library/react";
 import type { TournamentDetail } from "@/app/[locale]/tournaments/[slug]/types";
 import type { PlayerProfile } from "../../types";
+import type { EntryFee } from "@/lib/tournaments/entry-fees";
+import { feeRow } from "@/test/entry-fees";
 
 // ---------------------------------------------------------------------------
 // Mocks
@@ -58,9 +59,7 @@ import RegisterForm, { type UnavailableReason } from "../RegisterForm";
 
 const TOURNAMENT_ID = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee";
 
-function makeTournament(
-  additional?: TournamentDetail["entry_fees"]["additional"],
-): TournamentDetail {
+function makeTournament(additional: EntryFee[] = []): TournamentDetail {
   return {
     id: TOURNAMENT_ID,
     slug: "test-open-2026",
@@ -73,10 +72,8 @@ function makeTournament(
     format: { type: "swiss", system: "swiss", rounds: 7 },
     is_fide_rated: false,
     is_national_rated: false,
-    entry_fees: {
-      standard: { entry_fee_id: 1, amount_cents: 3000 },
-      additional,
-    },
+    entry_fees: [feeRow({ amount_cents: 3000 }), ...additional],
+    age_cutoff_date: "2026-01-01",
     max_participants: 100,
     current_participants: 0,
     status: "published",
@@ -89,32 +86,6 @@ const MALE_PROFILE: PlayerProfile = {
   gender: "male",
   oku_verified: null,
   date_of_birth: "1990-01-01", // age 36
-  title: null,
-  fide_standard_rating: null,
-  fide_rapid_rating: null,
-  fide_blitz_rating: null,
-  national_rating: null,
-  fide_id: null,
-  national_rating_id: null,
-  nationality: null,
-};
-const FEMALE_PROFILE: PlayerProfile = {
-  gender: "female",
-  oku_verified: null,
-  date_of_birth: "1990-01-01",
-  title: null,
-  fide_standard_rating: null,
-  fide_rapid_rating: null,
-  fide_blitz_rating: null,
-  national_rating: null,
-  fide_id: null,
-  national_rating_id: null,
-  nationality: null,
-};
-const OKU_PROFILE: PlayerProfile = {
-  gender: "male",
-  oku_verified: true,
-  date_of_birth: "1990-01-01",
   title: null,
   fide_standard_rating: null,
   fide_rapid_rating: null,
@@ -258,59 +229,58 @@ describe("RegisterForm", () => {
           playerProfile={MALE_PROFILE}
         />,
       );
-      expect(selectEl(container).value).toBe("standard");
+      expect(selectEl(container).value).toBe("1");
     });
 
     it("selects the cheapest eligible tier, not standard, when a cheaper tier exists", () => {
       const { container } = render(
         <RegisterForm
           tournament={makeTournament([
-            { entry_fee_id: 2, type: "early_bird", amount_cents: 2000 },
+            feeRow({ id: 2, tier: "unrated", amount_cents: 2000 }),
           ])}
           userId="u1"
           playerProfile={MALE_PROFILE}
         />,
       );
-      expect(selectEl(container).value).toBe("early_bird");
+      expect(selectEl(container).value).toBe("2");
     });
 
     it("skips ineligible tiers when choosing the default", () => {
-      // women tier is cheaper but ineligible for male profile; standard wins
       const { container } = render(
         <RegisterForm
           tournament={makeTournament([
-            {
-              entry_fee_id: 2,
-              type: "women",
+            feeRow({
+              id: 2,
+              tier: "titled_players",
               amount_cents: 1500,
-              gender: "female",
-            },
+              titles: ["GM"],
+            }),
           ])}
           userId="u1"
           playerProfile={MALE_PROFILE}
         />,
       );
-      expect(selectEl(container).value).toBe("standard");
+      expect(selectEl(container).value).toBe("1");
     });
 
     it("selects the cheapest among multiple eligible tiers", () => {
       const { container } = render(
         <RegisterForm
           tournament={makeTournament([
-            { entry_fee_id: 2, type: "early_bird", amount_cents: 2500 },
-            {
-              entry_fee_id: 2,
-              type: "youth",
+            feeRow({ id: 2, tier: "unrated", amount_cents: 2500 }),
+            feeRow({
+              id: 3,
+              tier: "age_based",
               amount_cents: 2000,
-              age_min: 10,
-              age_max: 20,
-            },
+              min_age: 10,
+              max_age: 20,
+            }),
           ])}
           userId="u1"
-          playerProfile={YOUNG_PROFILE} // age 10 — eligible for youth tier
+          playerProfile={YOUNG_PROFILE}
         />,
       );
-      expect(selectEl(container).value).toBe("youth");
+      expect(selectEl(container).value).toBe("3");
     });
   });
 
@@ -321,69 +291,63 @@ describe("RegisterForm", () => {
       const { container } = render(
         <RegisterForm
           tournament={makeTournament([
-            {
-              entry_fee_id: 2,
-              type: "women",
+            feeRow({
+              id: 2,
+              tier: "titled_players",
               amount_cents: 1800,
-              gender: "female",
-            },
-            { entry_fee_id: 2, type: "early_bird", amount_cents: 2400 },
+              titles: ["GM"],
+            }),
+            feeRow({ id: 3, tier: "unrated", amount_cents: 2400 }),
           ])}
           userId="u1"
           playerProfile={MALE_PROFILE}
         />,
       );
-      const values = optionValues(container);
-      const earlyIdx = values.indexOf("early_bird");
-      const womenIdx = values.indexOf("women");
-      expect(earlyIdx).toBeLessThan(womenIdx);
+      expect(optionValues(container)).toEqual(["3", "1", "2"]);
     });
 
     it("sorts eligible tiers cheapest to most expensive", () => {
       const { container } = render(
         <RegisterForm
           tournament={makeTournament([
-            { entry_fee_id: 2, type: "early_bird", amount_cents: 2400 },
-            {
-              entry_fee_id: 2,
-              type: "junior",
+            feeRow({ id: 2, tier: "unrated", amount_cents: 2400 }),
+            feeRow({
+              id: 3,
+              tier: "age_based",
               amount_cents: 1500,
-              age_min: 5,
-              age_max: 12,
-            },
+              min_age: 5,
+              max_age: 12,
+            }),
           ])}
           userId="u1"
-          // adult male — only standard and early_bird are eligible
           playerProfile={ADULT_PROFILE}
         />,
       );
-      const values = optionValues(container);
-      // eligible: early_bird (2400) < standard (3000); junior is ineligible (age 36 > 12)
-      expect(values.indexOf("early_bird")).toBeLessThan(
-        values.indexOf("standard"),
-      );
-      expect(values.indexOf("standard")).toBeLessThan(values.indexOf("junior"));
+      expect(optionValues(container)).toEqual(["2", "1", "3"]);
     });
 
     it("sorts ineligible tiers cheapest to most expensive within their group", () => {
       const { container } = render(
         <RegisterForm
           tournament={makeTournament([
-            { entry_fee_id: 2, type: "oku", amount_cents: 1000, oku: true },
-            {
-              entry_fee_id: 2,
-              type: "women",
+            feeRow({
+              id: 2,
+              tier: "titled_players",
+              amount_cents: 1000,
+              titles: ["WGM"],
+            }),
+            feeRow({
+              id: 3,
+              tier: "titled_players",
               amount_cents: 1800,
-              gender: "female",
-            },
+              titles: ["GM"],
+            }),
           ])}
           userId="u1"
-          playerProfile={MALE_PROFILE} // ineligible for both oku and women
+          playerProfile={MALE_PROFILE}
         />,
       );
-      const values = optionValues(container);
-      // both oku (1000) and women (1800) ineligible; oku should come first
-      expect(values.indexOf("oku")).toBeLessThan(values.indexOf("women"));
+      expect(optionValues(container)).toEqual(["1", "2", "3"]);
     });
 
     it("marks eligible options as not disabled", () => {
@@ -395,7 +359,7 @@ describe("RegisterForm", () => {
         />,
       );
       const stdOption = Array.from(selectEl(container).options).find(
-        (o) => o.value === "standard",
+        (o) => o.value === "1",
       );
       expect(stdOption?.disabled).toBe(false);
     });
@@ -404,207 +368,42 @@ describe("RegisterForm", () => {
       const { container } = render(
         <RegisterForm
           tournament={makeTournament([
-            {
-              entry_fee_id: 2,
-              type: "women",
+            feeRow({
+              id: 2,
+              tier: "titled_players",
               amount_cents: 1800,
-              gender: "female",
-            },
-          ])}
-          userId="u1"
-          playerProfile={MALE_PROFILE}
-        />,
-      );
-      const womenOption = Array.from(selectEl(container).options).find(
-        (o) => o.value === "women",
-      );
-      expect(womenOption?.disabled).toBe(true);
-    });
-
-    it("labels ineligible non-expired options with (Ineligible)", () => {
-      const { container } = render(
-        <RegisterForm
-          tournament={makeTournament([
-            {
-              entry_fee_id: 2,
-              type: "women",
-              amount_cents: 1800,
-              gender: "female",
-            },
-          ])}
-          userId="u1"
-          playerProfile={MALE_PROFILE}
-        />,
-      );
-      const womenOption = Array.from(selectEl(container).options).find(
-        (o) => o.value === "women",
-      );
-      expect(womenOption?.text).toContain("(Ineligible)");
-    });
-
-    it("labels expired options with (Expired)", () => {
-      const { container } = render(
-        <RegisterForm
-          tournament={makeTournament([
-            {
-              entry_fee_id: 2,
-              type: "early_bird",
-              amount_cents: 2000,
-              valid_until: "2025-01-01",
-            },
+              titles: ["GM"],
+            }),
           ])}
           userId="u1"
           playerProfile={MALE_PROFILE}
         />,
       );
       const option = Array.from(selectEl(container).options).find(
-        (o) => o.value === "early_bird",
+        (o) => o.value === "2",
       );
-      expect(option?.text).toContain("(Expired)");
-    });
-  });
-
-  // --- Eligibility: gender --------------------------------------------------
-
-  describe("eligibility — gender", () => {
-    beforeEach(() => {
-      mockFetch.mockResolvedValue(makeSuccessFetch());
+      expect(option?.disabled).toBe(true);
     });
 
-    it("shows an error when a female-only tier is selected by a non-female player", async () => {
+    it("labels ineligible options with (Ineligible)", () => {
       const { container } = render(
         <RegisterForm
           tournament={makeTournament([
-            {
-              entry_fee_id: 2,
-              type: "women",
+            feeRow({
+              id: 2,
+              tier: "titled_players",
               amount_cents: 1800,
-              gender: "female",
-            },
+              titles: ["GM"],
+            }),
           ])}
           userId="u1"
           playerProfile={MALE_PROFILE}
         />,
       );
-      await act(async () => {
-        fireEvent.change(selectEl(container), { target: { value: "women" } });
-      });
-      expect(
-        screen.getByText("This fee is for female players only."),
-      ).toBeDefined();
-    });
-
-    it("shows no error when a female-only tier is selected by a female player", async () => {
-      const { container } = render(
-        <RegisterForm
-          tournament={makeTournament([
-            {
-              entry_fee_id: 2,
-              type: "women",
-              amount_cents: 1800,
-              gender: "female",
-            },
-          ])}
-          userId="u1"
-          playerProfile={FEMALE_PROFILE}
-        />,
+      const option = Array.from(selectEl(container).options).find(
+        (o) => o.value === "2",
       );
-      // women tier should be the cheapest eligible → selected by default
-      expect(selectEl(container).value).toBe("women");
-      expect(
-        screen.queryByText("This fee is for female players only."),
-      ).toBeNull();
-    });
-
-    it("prompts to complete gender when a female-only tier is selected with no gender set", async () => {
-      const { container } = render(
-        <RegisterForm
-          tournament={makeTournament([
-            {
-              entry_fee_id: 2,
-              type: "women",
-              amount_cents: 1800,
-              gender: "female",
-            },
-          ])}
-          userId="u1"
-          playerProfile={null}
-        />,
-      );
-      await act(async () => {
-        fireEvent.change(selectEl(container), { target: { value: "women" } });
-      });
-      expect(
-        screen.getByText("A few details are needed for this tournament"),
-      ).toBeDefined();
-      expect(screen.getByText("Gender")).toBeDefined();
-    });
-  });
-
-  // --- Eligibility: OKU -----------------------------------------------------
-
-  describe("eligibility — OKU", () => {
-    it("shows an error when an OKU tier is selected by a non-OKU player", async () => {
-      const { container } = render(
-        <RegisterForm
-          tournament={makeTournament([
-            { entry_fee_id: 2, type: "oku", amount_cents: 1500, oku: true },
-          ])}
-          userId="u1"
-          playerProfile={MALE_PROFILE}
-        />,
-      );
-      await act(async () => {
-        fireEvent.change(selectEl(container), { target: { value: "oku" } });
-      });
-      expect(
-        screen.getByText(
-          "This fee is for verified OKU players only — get verified in Settings.",
-        ),
-      ).toBeDefined();
-    });
-
-    it("shows no error when an OKU tier is selected by an OKU player", () => {
-      const { container } = render(
-        <RegisterForm
-          tournament={makeTournament([
-            { entry_fee_id: 2, type: "oku", amount_cents: 1500, oku: true },
-          ])}
-          userId="u1"
-          playerProfile={OKU_PROFILE}
-        />,
-      );
-      // oku tier is cheapest eligible for OKU player
-      expect(selectEl(container).value).toBe("oku");
-      expect(
-        screen.queryByText(
-          "This fee is for verified OKU players only — get verified in Settings.",
-        ),
-      ).toBeNull();
-    });
-
-    it("shows the OKU-only error (no prompt) for an OKU tier when profile is null", async () => {
-      const { container } = render(
-        <RegisterForm
-          tournament={makeTournament([
-            { entry_fee_id: 2, type: "oku", amount_cents: 1500, oku: true },
-          ])}
-          userId="u1"
-          playerProfile={null}
-        />,
-      );
-      await act(async () => {
-        fireEvent.change(selectEl(container), { target: { value: "oku" } });
-      });
-      // OKU is not self-serviceable, so it stays a hard block — no prompt.
-      expect(
-        screen.getByText(
-          "This fee is for verified OKU players only — get verified in Settings.",
-        ),
-      ).toBeDefined();
-      expect(
-        screen.queryByText("A few details are needed for this tournament"),
-      ).toBeNull();
+      expect(option?.text).toContain("(Ineligible)");
     });
   });
 
@@ -615,19 +414,19 @@ describe("RegisterForm", () => {
       const { container } = render(
         <RegisterForm
           tournament={makeTournament([
-            {
-              entry_fee_id: 2,
-              type: "titled",
+            feeRow({
+              id: 2,
+              tier: "titled_players",
               amount_cents: 1000,
               titles: ["GM", "IM"],
-            },
+            }),
           ])}
           userId="u1"
           playerProfile={MALE_PROFILE}
         />,
       );
       await act(async () => {
-        fireEvent.change(selectEl(container), { target: { value: "titled" } });
+        fireEvent.change(selectEl(container), { target: { value: "2" } });
       });
       expect(
         screen.getByText("This fee is for titled players only (GM, IM)."),
@@ -638,19 +437,19 @@ describe("RegisterForm", () => {
       const { container } = render(
         <RegisterForm
           tournament={makeTournament([
-            {
-              entry_fee_id: 2,
-              type: "titled",
+            feeRow({
+              id: 2,
+              tier: "titled_players",
               amount_cents: 1000,
               titles: ["GM", "IM"],
-            },
+            }),
           ])}
           userId="u1"
           playerProfile={GM_PROFILE}
         />,
       );
       // titled tier is cheapest eligible
-      expect(selectEl(container).value).toBe("titled");
+      expect(selectEl(container).value).toBe("2");
       expect(screen.queryByText(/titled players only/)).toBeNull();
     });
 
@@ -658,19 +457,19 @@ describe("RegisterForm", () => {
       const { container } = render(
         <RegisterForm
           tournament={makeTournament([
-            {
-              entry_fee_id: 2,
-              type: "titled",
+            feeRow({
+              id: 2,
+              tier: "titled_players",
               amount_cents: 1000,
               titles: ["GM"],
-            },
+            }),
           ])}
           userId="u1"
           playerProfile={null}
         />,
       );
       await act(async () => {
-        fireEvent.change(selectEl(container), { target: { value: "titled" } });
+        fireEvent.change(selectEl(container), { target: { value: "2" } });
       });
       // Title is admin-set, not self-serviceable — stays a hard block.
       expect(
@@ -686,146 +485,115 @@ describe("RegisterForm", () => {
 
   describe("eligibility — age", () => {
     it("shows an error when the player is too young for the minimum age", async () => {
-      // YOUNG_PROFILE DOB 2016-01-01 → age 10 on the 2026-07-01 start; age_min=18 fails
+      // YOUNG_PROFILE, born 2016-01-01, is 10 on the 2026-01-01 cutoff.
       const { container } = render(
         <RegisterForm
           tournament={makeTournament([
-            { entry_fee_id: 2, type: "adult", amount_cents: 2000, age_min: 18 },
+            feeRow({
+              id: 2,
+              tier: "age_based",
+              amount_cents: 2000,
+              min_age: 18,
+            }),
           ])}
           userId="u1"
           playerProfile={YOUNG_PROFILE}
         />,
       );
       await act(async () => {
-        fireEvent.change(selectEl(container), { target: { value: "adult" } });
+        fireEvent.change(selectEl(container), { target: { value: "2" } });
       });
       expect(
-        screen.getByText(
-          "You must be at least 18 years old on the tournament start date for this tier.",
-        ),
+        screen.getByText("You must be at least 18 years old on 1 Jan 2026."),
       ).toBeDefined();
     });
 
     it("shows an error when the player is too old for the maximum age", async () => {
-      // ADULT_PROFILE DOB 1990-01-01 → turned 12 long before the start; age_max=12 fails
+      // ADULT_PROFILE, born 1990-01-01, is 36 on the 2026-01-01 cutoff.
       const { container } = render(
         <RegisterForm
           tournament={makeTournament([
-            {
-              entry_fee_id: 2,
-              type: "junior",
+            feeRow({
+              id: 2,
+              tier: "age_based",
               amount_cents: 2000,
-              age_max: 12,
-            },
+              max_age: 12,
+            }),
           ])}
           userId="u1"
           playerProfile={ADULT_PROFILE}
         />,
       );
       await act(async () => {
-        fireEvent.change(selectEl(container), { target: { value: "junior" } });
+        fireEvent.change(selectEl(container), { target: { value: "2" } });
       });
       expect(
-        screen.getByText(
-          "You must not turn 12 before the tournament start date for this tier.",
-        ),
+        screen.getByText("You must be under 12 years old on 1 Jan 2026."),
       ).toBeDefined();
     });
 
     it("shows no error when the player age is within the allowed range", () => {
-      // YOUNG_PROFILE age 10; age_min=5, age_max=15 → eligible
+      // YOUNG_PROFILE is 10 on the cutoff.
       const { container } = render(
         <RegisterForm
           tournament={makeTournament([
-            {
-              entry_fee_id: 2,
-              type: "junior",
+            feeRow({
+              id: 2,
+              tier: "age_based",
               amount_cents: 1500,
-              age_min: 5,
-              age_max: 15,
-            },
+              min_age: 5,
+              max_age: 15,
+            }),
           ])}
           userId="u1"
           playerProfile={YOUNG_PROFILE}
         />,
       );
-      expect(selectEl(container).value).toBe("junior");
+      expect(selectEl(container).value).toBe("2");
       expect(screen.queryByText(/years old/)).toBeNull();
     });
 
-    it("rejects a 12y5m player for an age_max 12 tier, judged at the start date (regression)", async () => {
-      // start_date 2026-07-01. Born 2014-02-01 → 12 years 5 months on the start
-      // date → already turned 12 → ineligible for an "under 12" tier, even though
-      // registration happens earlier (frozen 2026-05-12).
-      const profile: PlayerProfile = {
-        ...YOUNG_PROFILE,
-        date_of_birth: "2014-02-01",
-      };
-      const { container } = render(
-        <RegisterForm
-          tournament={makeTournament([
-            {
-              entry_fee_id: 2,
-              type: "junior",
-              amount_cents: 1500,
-              age_max: 12,
-            },
-          ])}
-          userId="u1"
-          playerProfile={profile}
-        />,
-      );
-      await act(async () => {
-        fireEvent.change(selectEl(container), { target: { value: "junior" } });
-      });
-      expect(
-        screen.getByText(
-          "You must not turn 12 before the tournament start date for this tier.",
-        ),
-      ).toBeDefined();
-    });
-
-    it("admits a player who turns the cap age exactly on the start date (boundary)", () => {
-      // Born 2014-07-01 → turns 12 exactly on the 2026-07-01 start date → eligible.
-      const profile: PlayerProfile = {
-        ...YOUNG_PROFILE,
-        date_of_birth: "2014-07-01",
-      };
-      const { container } = render(
-        <RegisterForm
-          tournament={makeTournament([
-            {
-              entry_fee_id: 2,
-              type: "junior",
-              amount_cents: 1500,
-              age_max: 12,
-            },
-          ])}
-          userId="u1"
-          playerProfile={profile}
-        />,
-      );
-      expect(selectEl(container).value).toBe("junior");
-      expect(screen.queryByText(/tournament start date/)).toBeNull();
-    });
+    it.each([
+      ["2014-01-01", 12, false],
+      ["2014-01-02", 11, true],
+    ])(
+      "judges a U12 fee on the age cutoff date: born %s is %i",
+      (date_of_birth, _age, eligible) => {
+        const { container } = render(
+          <RegisterForm
+            tournament={makeTournament([
+              feeRow({
+                id: 2,
+                tier: "age_based",
+                amount_cents: 1500,
+                max_age: 12,
+              }),
+            ])}
+            userId="u1"
+            playerProfile={{ ...YOUNG_PROFILE, date_of_birth }}
+          />,
+        );
+        expect(selectEl(container).value).toBe(eligible ? "2" : "1");
+      },
+    );
 
     it("prompts for date of birth when it is null for an age-restricted tier", async () => {
       const { container } = render(
         <RegisterForm
           tournament={makeTournament([
-            {
-              entry_fee_id: 2,
-              type: "junior",
+            feeRow({
+              id: 2,
+              tier: "age_based",
               amount_cents: 1500,
-              age_max: 12,
-            },
+              max_age: 12,
+            }),
           ])}
           userId="u1"
           playerProfile={NO_DOB_PROFILE}
         />,
       );
       await act(async () => {
-        fireEvent.change(selectEl(container), { target: { value: "junior" } });
+        fireEvent.change(selectEl(container), { target: { value: "2" } });
       });
       expect(
         screen.getByText("A few details are needed for this tournament"),
@@ -856,19 +624,19 @@ describe("RegisterForm", () => {
       const { container } = render(
         <RegisterForm
           tournament={makeTournament([
-            {
-              entry_fee_id: 2,
-              type: "masters",
+            feeRow({
+              id: 2,
+              tier: "rating_based",
               amount_cents: 2000,
-              rating_min: 1800,
-            },
+              min_rating: 1800,
+            }),
           ])}
           userId="u1"
           playerProfile={RATED_1600}
         />,
       );
       await act(async () => {
-        fireEvent.change(selectEl(container), { target: { value: "masters" } });
+        fireEvent.change(selectEl(container), { target: { value: "2" } });
       });
       expect(
         screen.getByText("This fee requires a minimum rating of 1800."),
@@ -879,19 +647,19 @@ describe("RegisterForm", () => {
       const { container } = render(
         <RegisterForm
           tournament={makeTournament([
-            {
-              entry_fee_id: 2,
-              type: "amateur",
+            feeRow({
+              id: 2,
+              tier: "rating_based",
               amount_cents: 2000,
-              rating_max: 1500,
-            },
+              max_rating: 1500,
+            }),
           ])}
           userId="u1"
           playerProfile={RATED_1600}
         />,
       );
       await act(async () => {
-        fireEvent.change(selectEl(container), { target: { value: "amateur" } });
+        fireEvent.change(selectEl(container), { target: { value: "2" } });
       });
       expect(
         screen.getByText(
@@ -904,19 +672,19 @@ describe("RegisterForm", () => {
       const { container } = render(
         <RegisterForm
           tournament={makeTournament([
-            {
-              entry_fee_id: 2,
-              type: "masters",
+            feeRow({
+              id: 2,
+              tier: "rating_based",
               amount_cents: 2000,
-              rating_min: 1800,
-            },
+              min_rating: 1800,
+            }),
           ])}
           userId="u1"
           playerProfile={RATED_1600}
         />,
       );
       const option = Array.from(selectEl(container).options).find(
-        (o) => o.value === "masters",
+        (o) => o.value === "2",
       );
       expect(option?.text).toContain("(Ineligible)");
       expect(option?.disabled).toBe(true);
@@ -926,21 +694,21 @@ describe("RegisterForm", () => {
       const { container } = render(
         <RegisterForm
           tournament={makeTournament([
-            {
-              entry_fee_id: 2,
-              type: "amateur",
+            feeRow({
+              id: 2,
+              tier: "rating_based",
               amount_cents: 2000,
-              rating_min: 1500,
-              rating_max: 1800,
-            },
+              min_rating: 1500,
+              max_rating: 1800,
+            }),
           ])}
           userId="u1"
           playerProfile={RATED_1600}
         />,
       );
       // Cheaper and eligible, so it sorts first and is selected by default.
-      expect(selectEl(container).value).toBe("amateur");
-      expect(screen.queryByText(/rating/i)).not.toBeNull();
+      expect(selectEl(container).value).toBe("2");
+      expect(screen.getByText("Rating 1500–1800")).toBeDefined();
       expect(screen.queryByText(/minimum rating/)).toBeNull();
     });
 
@@ -948,19 +716,19 @@ describe("RegisterForm", () => {
       const { container } = render(
         <RegisterForm
           tournament={makeTournament([
-            {
-              entry_fee_id: 2,
-              type: "masters",
+            feeRow({
+              id: 2,
+              tier: "rating_based",
               amount_cents: 2000,
-              rating_min: 1800,
-            },
+              min_rating: 1800,
+            }),
           ])}
           userId="u1"
           playerProfile={UNRATED}
         />,
       );
       await act(async () => {
-        fireEvent.change(selectEl(container), { target: { value: "masters" } });
+        fireEvent.change(selectEl(container), { target: { value: "2" } });
       });
       expect(
         screen.getByText(/no FIDE standard or national rating/),
@@ -971,18 +739,18 @@ describe("RegisterForm", () => {
       const { container } = render(
         <RegisterForm
           tournament={makeTournament([
-            {
-              entry_fee_id: 2,
-              type: "amateur",
+            feeRow({
+              id: 2,
+              tier: "rating_based",
               amount_cents: 2000,
-              rating_max: 1500,
-            },
+              max_rating: 1500,
+            }),
           ])}
           userId="u1"
           playerProfile={UNRATED}
         />,
       );
-      expect(selectEl(container).value).toBe("amateur");
+      expect(selectEl(container).value).toBe("2");
       expect(screen.queryByText(/exceeds the maximum/)).toBeNull();
     });
 
@@ -990,20 +758,20 @@ describe("RegisterForm", () => {
       const { container } = render(
         <RegisterForm
           tournament={makeTournament([
-            {
-              entry_fee_id: 2,
-              type: "amateur",
+            feeRow({
+              id: 2,
+              tier: "rating_based",
               amount_cents: 2000,
-              rating_min: 1500,
-              rating_max: 1800,
-            },
+              min_rating: 1500,
+              max_rating: 1800,
+            }),
           ])}
           userId="u1"
           playerProfile={RATED_1600}
         />,
       );
-      expect(selectEl(container).value).toBe("amateur");
-      expect(screen.getByText("rating 1500–1800")).toBeDefined();
+      expect(selectEl(container).value).toBe("2");
+      expect(screen.getByText("Rating 1500–1800")).toBeDefined();
     });
 
     it("ignores a national rating on a FIDE-rated tournament", async () => {
@@ -1013,12 +781,12 @@ describe("RegisterForm", () => {
         <RegisterForm
           tournament={{
             ...makeTournament([
-              {
-                entry_fee_id: 2,
-                type: "masters",
+              feeRow({
+                id: 2,
+                tier: "rating_based",
                 amount_cents: 2000,
-                rating_min: 1500,
-              },
+                min_rating: 1500,
+              }),
             ]),
             is_fide_rated: true,
           }}
@@ -1027,7 +795,7 @@ describe("RegisterForm", () => {
         />,
       );
       await act(async () => {
-        fireEvent.change(selectEl(container), { target: { value: "masters" } });
+        fireEvent.change(selectEl(container), { target: { value: "2" } });
       });
       expect(screen.getByText(/no FIDE standard rating/)).toBeDefined();
     });
@@ -1036,19 +804,19 @@ describe("RegisterForm", () => {
       const { container } = render(
         <RegisterForm
           tournament={makeTournament([
-            {
-              entry_fee_id: 2,
-              type: "masters",
+            feeRow({
+              id: 2,
+              tier: "rating_based",
               amount_cents: 2000,
-              rating_min: 1500,
-            },
+              min_rating: 1500,
+            }),
           ])}
           userId="u1"
           playerProfile={NATIONAL_1600}
         />,
       );
-      expect(selectEl(container).value).toBe("masters");
-      expect(screen.queryByText(/rating/i)).not.toBeNull();
+      expect(selectEl(container).value).toBe("2");
+      expect(screen.getByText("Rating 1500+")).toBeDefined();
       expect(screen.queryByText(/no FIDE/)).toBeNull();
     });
 
@@ -1057,12 +825,12 @@ describe("RegisterForm", () => {
         <RegisterForm
           tournament={{
             ...makeTournament([
-              {
-                entry_fee_id: 2,
-                type: "amateur",
+              feeRow({
+                id: 2,
+                tier: "rating_based",
                 amount_cents: 2000,
-                rating_max: 1500,
-              },
+                max_rating: 1500,
+              }),
             ]),
             is_national_rated: true,
           }}
@@ -1071,7 +839,7 @@ describe("RegisterForm", () => {
         />,
       );
       await act(async () => {
-        fireEvent.change(selectEl(container), { target: { value: "amateur" } });
+        fireEvent.change(selectEl(container), { target: { value: "2" } });
       });
       expect(
         screen.getByText(
@@ -1088,19 +856,19 @@ describe("RegisterForm", () => {
       const { container } = render(
         <RegisterForm
           tournament={makeTournament([
-            {
-              entry_fee_id: 2,
-              type: "women",
+            feeRow({
+              id: 2,
+              tier: "titled_players",
               amount_cents: 1800,
-              gender: "female",
-            },
+              titles: ["GM"],
+            }),
           ])}
           userId="u1"
           playerProfile={MALE_PROFILE}
         />,
       );
       await act(async () => {
-        fireEvent.change(selectEl(container), { target: { value: "women" } });
+        fireEvent.change(selectEl(container), { target: { value: "2" } });
       });
       const btn = screen.getByRole("button", {
         name: "Confirm & Pay",
@@ -1230,13 +998,12 @@ describe("RegisterForm", () => {
       const { container } = render(
         <RegisterForm
           tournament={makeTournament([
-            { entry_fee_id: 2, type: "early_bird", amount_cents: 2000 },
+            feeRow({ id: 2, tier: "unrated", amount_cents: 2000 }),
           ])}
           userId="u1"
           playerProfile={MALE_PROFILE}
         />,
       );
-      // early_bird is cheapest eligible → already selected
       await act(async () => {
         fireEvent.submit(container.querySelector("form")!);
       });
@@ -1245,47 +1012,151 @@ describe("RegisterForm", () => {
     });
   });
 
+  // --- What a fee costs now ---------------------------------------------------
+
+  describe("what a fee costs now", () => {
+    function renderFee(fee: EntryFee, profile = MALE_PROFILE) {
+      return render(
+        <RegisterForm
+          tournament={{ ...makeTournament(), entry_fees: [fee] }}
+          userId="u1"
+          playerProfile={profile}
+        />,
+      );
+    }
+    const total = () =>
+      screen.getByText("Total").nextElementSibling?.textContent;
+
+    it("charges the early-bird price and says when it ends", () => {
+      renderFee(
+        feeRow({
+          amount_cents: 3000,
+          early_bird_until: "2026-05-31T15:59:59Z",
+          early_bird_discount_cents: 1000,
+        }),
+      );
+      expect(total()).toBe("RM20.00");
+      expect(
+        screen.getByText(/^Early bird until 31 May 2026 .*, then RM30\.00$/),
+      ).toBeDefined();
+    });
+
+    it("charges the late fee once it has started", () => {
+      renderFee(
+        feeRow({
+          amount_cents: 3000,
+          late_from: "2026-05-11T00:00:00Z",
+          late_fee_cents: 500,
+        }),
+      );
+      expect(total()).toBe("RM35.00");
+      expect(screen.getByText("Includes a late fee of RM5.00")).toBeDefined();
+    });
+
+    it("offers an unrated fee to an unrated player only", () => {
+      const fees = [feeRow({ id: 2, tier: "unrated", amount_cents: 1000 })];
+      const { container, unmount } = render(
+        <RegisterForm
+          tournament={makeTournament(fees)}
+          userId="u1"
+          playerProfile={MALE_PROFILE}
+        />,
+      );
+      expect(selectEl(container).value).toBe("2");
+      unmount();
+
+      const rated = render(
+        <RegisterForm
+          tournament={makeTournament(fees)}
+          userId="u1"
+          playerProfile={{ ...MALE_PROFILE, fide_standard_rating: 1600 }}
+        />,
+      );
+      expect(selectEl(rated.container).value).toBe("1");
+      fireEvent.change(selectEl(rated.container), { target: { value: "2" } });
+      expect(
+        screen.getByText("This fee is for unrated players only."),
+      ).toBeDefined();
+    });
+
+    it("tells two fees of one tier apart, and sends the chosen one", async () => {
+      mockFetch.mockResolvedValueOnce(makeSuccessFetch());
+      const { container } = render(
+        <RegisterForm
+          tournament={makeTournament([
+            feeRow({
+              id: 2,
+              tier: "titled_players",
+              amount_cents: 1000,
+              titles: ["GM"],
+            }),
+            feeRow({
+              id: 3,
+              tier: "titled_players",
+              amount_cents: 1500,
+              titles: ["GM", "IM"],
+            }),
+          ])}
+          userId="u1"
+          playerProfile={GM_PROFILE}
+        />,
+      );
+      expect(
+        Array.from(selectEl(container).options).map((o) => o.text),
+      ).toEqual([
+        "Titled Players (GM) — RM10.00",
+        "Titled Players (GM, IM) — RM15.00",
+        "Standard — RM30.00",
+      ]);
+      fireEvent.change(selectEl(container), { target: { value: "3" } });
+      await act(async () => {
+        fireEvent.submit(container.querySelector("form")!);
+      });
+      const body = JSON.parse(mockFetch.mock.calls[0][1].body);
+      expect(body.items).toEqual([{ entry_fee_id: 3 }]);
+    });
+  });
+
   // --- UI details -----------------------------------------------------------
 
   describe("UI details", () => {
     it("shows the subtitle for a tier that has restrictions when no eligibility error", () => {
-      // Female player selects women tier — eligible, subtitle should show
       render(
         <RegisterForm
           tournament={makeTournament([
-            {
-              entry_fee_id: 2,
-              type: "women",
+            feeRow({
+              id: 2,
+              tier: "titled_players",
               amount_cents: 1800,
-              gender: "female",
-            },
+              titles: ["GM"],
+            }),
           ])}
           userId="u1"
-          playerProfile={FEMALE_PROFILE}
+          playerProfile={GM_PROFILE}
         />,
       );
-      expect(screen.getByText(/female only/)).toBeDefined();
+      expect(screen.getByText("GM")).toBeDefined();
     });
 
     it("hides the subtitle when an eligibility error is displayed", async () => {
       const { container } = render(
         <RegisterForm
           tournament={makeTournament([
-            {
-              entry_fee_id: 2,
-              type: "women",
+            feeRow({
+              id: 2,
+              tier: "titled_players",
               amount_cents: 1800,
-              gender: "female",
-            },
+              titles: ["GM"],
+            }),
           ])}
           userId="u1"
           playerProfile={MALE_PROFILE}
         />,
       );
       await act(async () => {
-        fireEvent.change(selectEl(container), { target: { value: "women" } });
+        fireEvent.change(selectEl(container), { target: { value: "2" } });
       });
-      expect(screen.queryByText(/female only/)).toBeNull();
+      expect(screen.queryByText("GM")).toBeNull();
     });
 
     it("shows the cost summary section", () => {
@@ -1318,7 +1189,7 @@ describe("RegisterForm", () => {
       const { container } = render(
         <RegisterForm
           tournament={makeTournament([
-            { entry_fee_id: 2, type: "early_bird", amount_cents: 2000 },
+            feeRow({ id: 2, tier: "unrated", amount_cents: 2000 }),
           ])}
           userId="u1"
           playerProfile={MALE_PROFILE}
@@ -1327,7 +1198,7 @@ describe("RegisterForm", () => {
       // Switch to standard (3000 cents = RM30.00)
       await act(async () => {
         fireEvent.change(selectEl(container), {
-          target: { value: "standard" },
+          target: { value: "1" },
         });
       });
       expect(screen.getAllByText("RM30.00").length).toBeGreaterThan(0);
@@ -1543,12 +1414,12 @@ describe("RegisterForm", () => {
       render(
         <RegisterForm
           tournament={makeTournament([
-            {
-              entry_fee_id: 2,
-              type: "women",
+            feeRow({
+              id: 2,
+              tier: "titled_players",
               amount_cents: 1800,
-              gender: "female",
-            },
+              titles: ["GM"],
+            }),
           ])}
           userId="u1"
           playerProfile={MALE_PROFILE}
@@ -1561,12 +1432,14 @@ describe("RegisterForm", () => {
       );
 
       await act(async () => {
-        fireEvent.change(select, { target: { value: "women" } });
+        fireEvent.change(select, { target: { value: "2" } });
       });
 
       const note = document.getElementById("register-fee-tier-note")!;
       expect(note.getAttribute("aria-live")).toBe("polite");
-      expect(note.textContent).toBe("This fee is for female players only.");
+      expect(note.textContent).toBe(
+        "This fee is for titled players only (GM).",
+      );
       expect(select.getAttribute("aria-invalid")).toBe("true");
     });
 
@@ -1592,7 +1465,7 @@ describe("RegisterForm", () => {
         <RegisterForm
           tournament={{
             ...makeTournament(),
-            entry_fees: { standard: { entry_fee_id: 1, amount_cents: 0 } },
+            entry_fees: [feeRow({ amount_cents: 0 })],
           }}
           userId="u1"
           playerProfile={MALE_PROFILE}
@@ -1699,8 +1572,8 @@ describe("RegisterForm", () => {
 
 describe("RegisterForm for several players", () => {
   const JUNIOR = [
-    { entry_fee_id: 2, type: "junior", amount_cents: 1000, age_max: 12 },
-  ] as TournamentDetail["entry_fees"]["additional"];
+    feeRow({ id: 2, tier: "age_based", amount_cents: 1000, max_age: 12 }),
+  ];
 
   function players(
     overrides: { liaUnavailable?: UnavailableReason | null } = {},
@@ -1765,7 +1638,7 @@ describe("RegisterForm for several players", () => {
   it("adds up everyone ticked into one total", () => {
     renderCart();
     expect(screen.getByText("Myself — Standard")).toBeDefined();
-    expect(screen.getByText("Kai Kid — Junior")).toBeDefined();
+    expect(screen.getByText("Kai Kid — Age Based")).toBeDefined();
     expect(screen.getByText("RM40.00")).toBeDefined();
   });
 
@@ -1824,7 +1697,7 @@ describe("RegisterForm for several players", () => {
         userId="u1"
         players={players()}
         initialSelected={["u1", "kai"]}
-        restrictions={{ max_age: 12 } as never}
+        restrictions={{ max_age: 12 }}
       />,
     );
     const confirm = screen.getByRole("button", { name: "Confirm & Pay" });

@@ -1,9 +1,5 @@
-import type {
-  EntryFees,
-  TournamentFormat,
-  TimeControl,
-  ChessTitle,
-} from "../types";
+import type { EntryFee } from "@/lib/tournaments/entry-fees";
+import type { TournamentFormat, TimeControl, ChessTitle } from "../types";
 import type { ScheduleItem } from "@/lib/tournaments/schedule";
 import type { PrizeCategoryRow } from "@/lib/tournaments/prizes";
 
@@ -58,7 +54,8 @@ export interface TournamentDetail {
   time_control?: TimeControl;
   is_fide_rated: boolean;
   is_national_rated: boolean;
-  entry_fees: EntryFees;
+  entry_fees: EntryFee[];
+  age_cutoff_date: string | null;
   prizes?: PrizeCategoryRow[];
   restrictions?: Restrictions | null;
   schedule?: ScheduleItem[];
