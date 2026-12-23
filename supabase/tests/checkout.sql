@@ -9,6 +9,7 @@
 --                       min_rating..max_rating; unrated only with no
 --                       min_rating
 --       age_based       whole-year age on age_cutoff_date, max_age exclusive
+--       nationality     the fee's country; a player with none doesn't qualify
 --       oku             an approved OKU card, not a pending or rejected one
 --       A player who qualifies for nothing else pays the standard fee.
 --   P3  a fee that isn't the tournament's, an item without a fee, and a
@@ -117,6 +118,9 @@ BEGIN
          (v_t, 5, 'age_based',       4000, NULL,                     NULL, NULL,              NULL, NULL, 18),
          (v_t, 6, 'rating_based',    5000, NULL,                     NULL, NULL,              2400, 2000, NULL);
 
+  INSERT INTO tournament_entry_fees (tournament_id, id, tier, amount_cents, nationality, late_from, late_fee_cents)
+  VALUES (v_t, 7, 'nationality', 3000, 'MY', now() - interval '1 hour', 1000);
+
   v_late := pg_temp.tournament(v_org, 'CK LATE');
   INSERT INTO tournament_entry_fees (tournament_id, id, tier, amount_cents, late_from, late_fee_cents)
   VALUES (v_late, 1, 'standard', 10000, now() - interval '1 hour', 1500);
@@ -187,6 +191,17 @@ BEGIN
     RAISE EXCEPTION 'P2 FAIL: an unrated player should pay the standard fee';
   END IF;
 
+  PERFORM pg_temp.expect_error('P2 nationality fee without a nationality',
+    pg_temp.error_of(pg_temp.checkout_sql(v_payer, v_t, pg_temp.cart(v_unrated, 7))), 'P0001%FEE_NOT_ELIGIBLE%');
+  UPDATE players SET nationality = 'SG' WHERE id = v_unrated;
+  PERFORM pg_temp.expect_error('P2 nationality fee for another country',
+    pg_temp.error_of(pg_temp.checkout_sql(v_payer, v_t, pg_temp.cart(v_unrated, 7))), 'P0001%FEE_NOT_ELIGIBLE%');
+  UPDATE players SET nationality = 'MY' WHERE id = v_unrated;
+  v_res := start_checkout(v_payer, v_t, pg_temp.cart(v_unrated, 7));
+  IF (v_res -> 'items' -> 0 ->> 'gross_amount_cents')::integer <> 4000 THEN
+    RAISE EXCEPTION 'P2 FAIL: a Malaysian should pay the MY fee with its own late fee, 3000 + 1000, got %', v_res;
+  END IF;
+
   PERFORM pg_temp.expect_error('P2 OKU fee without a card',
     pg_temp.error_of(pg_temp.checkout_sql(v_payer, v_t, pg_temp.cart(v_unrated, 4))), 'P0001%FEE_NOT_ELIGIBLE%');
   INSERT INTO oku_verifications (player_id, status, document_path, submitted_at)
@@ -208,7 +223,7 @@ BEGIN
   IF (v_res -> 'items' -> 0 ->> 'gross_amount_cents')::integer <> 4000 THEN
     RAISE EXCEPTION 'P2 FAIL: a 16-year-old should get the under-18 fee';
   END IF;
-  RAISE NOTICE 'P2 PASS — titled, rating range, OKU and age conditions';
+  RAISE NOTICE 'P2 PASS — titled, rating range, nationality, OKU and age conditions';
 
   -- ===== P3: invalid carts =================================================
   SELECT count(*) INTO v_count FROM checkout_attempts;
