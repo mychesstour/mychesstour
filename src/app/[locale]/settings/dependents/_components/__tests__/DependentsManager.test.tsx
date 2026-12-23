@@ -33,7 +33,7 @@ function dependent(overrides: Partial<DependentView> = {}): DependentView {
     gender: "female",
     nationality: null,
     fide_id: null,
-    mcf_id: 12345,
+    national_rating_id: 12345,
     title: null,
     national_rating: null,
     oku_status: "none",

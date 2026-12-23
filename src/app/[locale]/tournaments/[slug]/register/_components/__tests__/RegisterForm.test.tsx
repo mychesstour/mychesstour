@@ -95,7 +95,7 @@ const MALE_PROFILE: PlayerProfile = {
   fide_blitz_rating: null,
   national_rating: null,
   fide_id: null,
-  mcf_id: null,
+  national_rating_id: null,
   nationality: null,
 };
 const FEMALE_PROFILE: PlayerProfile = {
@@ -108,7 +108,7 @@ const FEMALE_PROFILE: PlayerProfile = {
   fide_blitz_rating: null,
   national_rating: null,
   fide_id: null,
-  mcf_id: null,
+  national_rating_id: null,
   nationality: null,
 };
 const OKU_PROFILE: PlayerProfile = {
@@ -121,7 +121,7 @@ const OKU_PROFILE: PlayerProfile = {
   fide_blitz_rating: null,
   national_rating: null,
   fide_id: null,
-  mcf_id: null,
+  national_rating_id: null,
   nationality: null,
 };
 const GM_PROFILE: PlayerProfile = {
@@ -134,7 +134,7 @@ const GM_PROFILE: PlayerProfile = {
   fide_blitz_rating: null,
   national_rating: null,
   fide_id: null,
-  mcf_id: null,
+  national_rating_id: null,
   nationality: null,
 };
 // Age 10 on 2026-05-12 (born 2016-01-01 → 10 years old)
@@ -148,7 +148,7 @@ const YOUNG_PROFILE: PlayerProfile = {
   fide_blitz_rating: null,
   national_rating: null,
   fide_id: null,
-  mcf_id: null,
+  national_rating_id: null,
   nationality: null,
 };
 // Age 36 — reuse MALE_PROFILE
@@ -164,7 +164,7 @@ const NO_DOB_PROFILE: PlayerProfile = {
   fide_blitz_rating: null,
   national_rating: null,
   fide_id: null,
-  mcf_id: null,
+  national_rating_id: null,
   nationality: null,
 };
 

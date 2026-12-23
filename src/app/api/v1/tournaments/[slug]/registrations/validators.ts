@@ -23,7 +23,7 @@ export interface EligibilityProfile {
   fide_blitz_rating: number | null;
   national_rating: number | null;
   fide_id: number | null;
-  mcf_id: number | null;
+  national_rating_id: number | null;
   nationality: string | null;
 }
 
@@ -439,7 +439,7 @@ export function checkRatedRequirements(
     );
   }
 
-  if (flags.is_national_rated && profile?.mcf_id == null) {
+  if (flags.is_national_rated && profile?.national_rating_id == null) {
     return NextResponse.json(
       {
         error: {

@@ -111,7 +111,7 @@ function view(overrides: Partial<DependentView> = {}): DependentView {
     gender: null,
     nationality: null,
     fide_id: null,
-    mcf_id: null,
+    national_rating_id: null,
     title: null,
     national_rating: null,
     oku_status: "none",
@@ -563,7 +563,7 @@ describe("PATCH /api/v1/me/dependents/[id]", () => {
 
   it("409s a FIDE ID another player holds before calling FIDE", async () => {
     mockOr.mockResolvedValue({
-      data: [{ fide_id: 123, mcf_id: null }],
+      data: [{ fide_id: 123, national_rating_id: null }],
       error: null,
     });
     const res = await patch({ fide_id: 123 });
@@ -584,7 +584,7 @@ describe("PATCH /api/v1/me/dependents/[id]", () => {
           'duplicate key value violates unique constraint "uq_players_national_rating"',
       },
     });
-    const res = await patch({ mcf_id: 4242 });
+    const res = await patch({ national_rating_id: 4242 });
     expect(res.status).toBe(409);
     expect((await res.json()).error.message).toContain("MCF ID 4242");
     expect(mockUpsert).toHaveBeenCalledWith({
@@ -595,7 +595,7 @@ describe("PATCH /api/v1/me/dependents/[id]", () => {
 
   it("refuses an MCF ID that isn't on MCF's list", async () => {
     mockNationalPlayer.mockResolvedValue({ data: null, error: null });
-    const res = await patch({ mcf_id: 4242 });
+    const res = await patch({ national_rating_id: 4242 });
     expect(res.status).toBe(400);
     expect((await res.json()).error.message).toContain("4242");
     expect(mockUpsert).not.toHaveBeenCalled();

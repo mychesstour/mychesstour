@@ -36,7 +36,7 @@ import { ratingColumnsOf } from "@/lib/fide/rating";
 import { restrictionsOf } from "@/lib/tournaments/restrictions";
 
 const PROFILE_COLUMNS =
-  "id, user_id, first_name, last_name, ...player_details(date_of_birth), gender, oku_verified, fide_id, mcf_id:national_rating_id, nationality, fide:current_fide_rating(standard, rapid, blitz), fide_player:fide_players!fide_id(name, title), mcf:current_mcf_rating(rating)";
+  "id, user_id, first_name, last_name, ...player_details(date_of_birth), gender, oku_verified, fide_id, national_rating_id, nationality, fide:current_fide_rating(standard, rapid, blitz), fide_player:fide_players!fide_id(name, title), mcf:current_mcf_rating(rating)";
 
 const RESUMABLE = new Set(["pending_payment", "cancelled"]);
 

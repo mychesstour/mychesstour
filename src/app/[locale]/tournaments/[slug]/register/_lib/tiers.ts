@@ -162,7 +162,7 @@ export function getMissingProfileFields(
 
   if (tournament.is_fide_rated && profile?.fide_id == null)
     missing.add("fide_id");
-  if (tournament.is_national_rated && profile?.mcf_id == null) missing.add("mcf_id");
+  if (tournament.is_national_rated && profile?.national_rating_id == null) missing.add("national_rating_id");
 
   return Array.from(missing);
 }

@@ -35,7 +35,7 @@ export type PlayerProfile = {
   // Raw name FIDE reported ("Last, First"), shown to admins on a mismatch.
   fide_verified_name: string | null;
   title: ChessTitle | null;
-  mcf_id: number | null;
+  national_rating_id: number | null;
   national_rating: number | null;
 };
 
@@ -56,7 +56,7 @@ export type PublicPlayerProfile = {
   fide_id: number | null;
   fide_rating: FideRatings | null;
   title: ChessTitle | null;
-  mcf_id: number | null;
+  national_rating_id: number | null;
   national_rating: number | null;
   tournaments_joined: number;
 };
@@ -66,5 +66,5 @@ export type UpdateProfilePayload = {
   gender?: Gender | null;
   nationality?: string | null;
   fide_id?: number | null;
-  mcf_id?: number | null;
+  national_rating_id?: number | null;
 };
