@@ -264,7 +264,7 @@ export function checkRestrictions(
 
 /**
  * Whether the player may pay `fee`. `rating` names the list a
- * rating-based or unrated fee is judged against — the tournament's format plus which
+ * rating-based fee is judged against — the tournament's format plus which
  * federation rates it (see resolvePlayerRating), the same way checkRestrictions
  * does.
  */
@@ -290,12 +290,12 @@ export function checkFeeTierEligibility(
     );
   }
 
-  if (fee.tier === "unrated" && resolvePlayerRating(profile, rating) != null) {
+  if (fee.tier === "oku" && profile?.oku_verified !== true) {
     return NextResponse.json(
       {
         error: {
           code: "INVALID_FEE_TIER",
-          message: errorText("tierUnrated"),
+          message: errorText("tierOku"),
         },
       },
       { status: 400 },

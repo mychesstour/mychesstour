@@ -79,7 +79,7 @@ vi.mock("@/services/chip/chip", () => ({
 }));
 
 import { POST } from "../route";
-import { chipReceiptNotes } from "../_lib/purchase";
+import { chipProductName, chipReceiptNotes } from "../_lib/purchase";
 import { lookupAppUserId } from "@/services/supabase/identity";
 import { appIdFor, playerIdFor } from "@/test/identity";
 import { hitWindow } from "@/services/rate-limit/window";
@@ -485,6 +485,11 @@ describe("checkout — one player", () => {
       price: gross(price),
       quantity: "1",
     });
+  });
+
+  it("doesn't tell CHIP that a player pays the OKU fee", () => {
+    const line = { participantName: "Pat Player", feeTier: "oku" };
+    expect(chipProductName("Test Open", line)).toBe("Test Open · Player: Pat Player · Entry");
   });
 
   it.each([

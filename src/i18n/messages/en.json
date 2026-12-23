@@ -536,7 +536,7 @@
       "ratingMax": "Your rating exceeds the maximum for this fee ({max}).",
       "tooYoung": "You must be at least {min} years old on {date}.",
       "tooOld": "You must be under {max} years old on {date}.",
-      "unrated": "This fee is for unrated players only."
+      "oku": "This fee is for verified OKU players only — get verified in Settings."
     },
     "profile": {
       "heading": "A few details are needed for this tournament",
@@ -2110,7 +2110,7 @@
     "scheduleOutsideDates": "\"{title}\" falls outside the tournament's dates.",
     "scheduleTooMany": "A schedule can have at most {max} items.",
     "scheduleInvalid": "The schedule couldn't be saved. Check that every item has a title and falls within the tournament's dates.",
-    "tierUnrated": "This fee is for unrated players only"
+    "tierOku": "This fee is for verified OKU players only"
   },
   "Emails": {
     "greetingFallback": "there",

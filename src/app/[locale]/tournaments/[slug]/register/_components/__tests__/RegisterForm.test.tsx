@@ -236,7 +236,12 @@ describe("RegisterForm", () => {
       const { container } = render(
         <RegisterForm
           tournament={makeTournament([
-            feeRow({ id: 2, tier: "unrated", amount_cents: 2000 }),
+            feeRow({
+              id: 2,
+              tier: "rating_based",
+              max_rating: 3000,
+              amount_cents: 2000,
+            }),
           ])}
           userId="u1"
           playerProfile={MALE_PROFILE}
@@ -267,7 +272,12 @@ describe("RegisterForm", () => {
       const { container } = render(
         <RegisterForm
           tournament={makeTournament([
-            feeRow({ id: 2, tier: "unrated", amount_cents: 2500 }),
+            feeRow({
+              id: 2,
+              tier: "rating_based",
+              max_rating: 3000,
+              amount_cents: 2500,
+            }),
             feeRow({
               id: 3,
               tier: "age_based",
@@ -297,7 +307,12 @@ describe("RegisterForm", () => {
               amount_cents: 1800,
               titles: ["GM"],
             }),
-            feeRow({ id: 3, tier: "unrated", amount_cents: 2400 }),
+            feeRow({
+              id: 3,
+              tier: "rating_based",
+              max_rating: 3000,
+              amount_cents: 2400,
+            }),
           ])}
           userId="u1"
           playerProfile={MALE_PROFILE}
@@ -310,7 +325,12 @@ describe("RegisterForm", () => {
       const { container } = render(
         <RegisterForm
           tournament={makeTournament([
-            feeRow({ id: 2, tier: "unrated", amount_cents: 2400 }),
+            feeRow({
+              id: 2,
+              tier: "rating_based",
+              max_rating: 3000,
+              amount_cents: 2400,
+            }),
             feeRow({
               id: 3,
               tier: "age_based",
@@ -998,7 +1018,12 @@ describe("RegisterForm", () => {
       const { container } = render(
         <RegisterForm
           tournament={makeTournament([
-            feeRow({ id: 2, tier: "unrated", amount_cents: 2000 }),
+            feeRow({
+              id: 2,
+              tier: "rating_based",
+              max_rating: 3000,
+              amount_cents: 2000,
+            }),
           ])}
           userId="u1"
           playerProfile={MALE_PROFILE}
@@ -1053,29 +1078,32 @@ describe("RegisterForm", () => {
       expect(screen.getByText("Includes a late fee of RM5.00")).toBeDefined();
     });
 
-    it("offers an unrated fee to an unrated player only", () => {
-      const fees = [feeRow({ id: 2, tier: "unrated", amount_cents: 1000 })];
-      const { container, unmount } = render(
+    it("offers the OKU fee to a player with a verified OKU card only", () => {
+      const fees = [feeRow({ id: 2, tier: "oku", amount_cents: 1000 })];
+      const verified = render(
+        <RegisterForm
+          tournament={makeTournament(fees)}
+          userId="u1"
+          playerProfile={{ ...MALE_PROFILE, oku_verified: true }}
+        />,
+      );
+      expect(selectEl(verified.container).value).toBe("2");
+      expect(selectEl(verified.container).options[0].text).toBe(
+        "OKU — RM10.00",
+      );
+      verified.unmount();
+
+      const { container } = render(
         <RegisterForm
           tournament={makeTournament(fees)}
           userId="u1"
           playerProfile={MALE_PROFILE}
         />,
       );
-      expect(selectEl(container).value).toBe("2");
-      unmount();
-
-      const rated = render(
-        <RegisterForm
-          tournament={makeTournament(fees)}
-          userId="u1"
-          playerProfile={{ ...MALE_PROFILE, fide_standard_rating: 1600 }}
-        />,
-      );
-      expect(selectEl(rated.container).value).toBe("1");
-      fireEvent.change(selectEl(rated.container), { target: { value: "2" } });
+      expect(selectEl(container).value).toBe("1");
+      fireEvent.change(selectEl(container), { target: { value: "2" } });
       expect(
-        screen.getByText("This fee is for unrated players only."),
+        screen.getByText(/^This fee is for verified OKU players only/),
       ).toBeDefined();
     });
 
@@ -1189,7 +1217,12 @@ describe("RegisterForm", () => {
       const { container } = render(
         <RegisterForm
           tournament={makeTournament([
-            feeRow({ id: 2, tier: "unrated", amount_cents: 2000 }),
+            feeRow({
+              id: 2,
+              tier: "rating_based",
+              max_rating: 3000,
+              amount_cents: 2000,
+            }),
           ])}
           userId="u1"
           playerProfile={MALE_PROFILE}

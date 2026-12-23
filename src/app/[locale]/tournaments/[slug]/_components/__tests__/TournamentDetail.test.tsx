@@ -265,11 +265,11 @@ describe("entry fees section", () => {
     expect(html).toContain("Includes a late fee of RM10.00");
   });
 
-  it("lists every fee with its conditions, an unrated one included", () => {
+  it("lists every fee with its conditions", () => {
     const html = render({
       entry_fees: [
         feeRow(),
-        feeRow({ id: 2, tier: "unrated", amount_cents: 2000 }),
+        feeRow({ id: 2, tier: "oku", amount_cents: 2000 }),
         feeRow({ id: 3, tier: "age_based", amount_cents: 2500, max_age: 12 }),
         feeRow({
           id: 4,
@@ -287,7 +287,7 @@ describe("entry fees section", () => {
       ],
     });
     for (const text of [
-      "Unrated",
+      "OKU",
       "Under 12",
       "Age 12–17",
       "Titled Players",
@@ -315,7 +315,7 @@ describe("entry fees section", () => {
             titles: ["FM"],
           }),
           feeRow({ id: 3, tier: "age_based", amount_cents: 2000, max_age: 18 }),
-          feeRow({ id: 4, tier: "unrated", amount_cents: 3500 }),
+          feeRow({ id: 4, tier: "oku", amount_cents: 3500 }),
         ],
       }),
     );
