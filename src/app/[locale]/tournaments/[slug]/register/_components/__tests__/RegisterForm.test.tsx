@@ -73,7 +73,7 @@ function makeTournament(additional: EntryFee[] = []): TournamentDetail {
     is_fide_rated: false,
     is_national_rated: false,
     entry_fees: [feeRow({ amount_cents: 3000 }), ...additional],
-    age_cutoff_date: "2026-01-01",
+    age_cutoff: "january_1",
     max_participants: 100,
     current_participants: 0,
     status: "published",

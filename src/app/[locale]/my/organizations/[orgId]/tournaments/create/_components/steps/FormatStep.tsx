@@ -18,7 +18,7 @@ import {
 } from "@/lib/tournaments/datetime";
 import {
   AGE_CUTOFFS,
-  ageCutoffDate,
+  ageCountingOf,
   earliestBirthDate,
 } from "@/lib/tournaments/age-cutoff";
 import { timeControlFitsCategory } from "@/lib/tournaments/format";
@@ -680,7 +680,10 @@ export default function FormatStep() {
                           date: formatCalendarDate(
                             earliestBirthDate(
                               exampleAge,
-                              ageCutoffDate(form.startDate, cutoff),
+                              ageCountingOf({
+                                age_cutoff: cutoff,
+                                start_date: form.startDate,
+                              }),
                             ),
                             undefined,
                             locale,
