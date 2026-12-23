@@ -1,4 +1,5 @@
 import { supabaseAdmin } from "@/services/supabase/admin";
+import { createClient } from "@/services/supabase/server";
 import { getAuthClaims } from "@/services/supabase/permission";
 import { NextRequest, NextResponse } from "next/server";
 import { internalErrorResponse } from "@/lib/http/internal-error";
@@ -55,6 +56,7 @@ async function handleGet(
     );
   }
 
+  const supabase = await createClient();
   const [
     { data: org, error: orgError },
     { count: memberCount, error: memberError },
@@ -65,7 +67,7 @@ async function handleGet(
       .eq("id", orgId)
       .is("deleted_at", null)
       .single(),
-    supabaseAdmin
+    supabase
       .from("organization_staff")
       .select("*", { count: "exact", head: true })
       .eq("organization_id", orgId)

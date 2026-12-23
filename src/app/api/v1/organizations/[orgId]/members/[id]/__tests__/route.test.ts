@@ -105,13 +105,20 @@ const {
   };
 });
 
+const { mockAdminFrom } = vi.hoisted(() => ({ mockAdminFrom: vi.fn() }));
+
 vi.mock("@/services/supabase/admin", () => ({
-  supabaseAdmin: { from: mockFrom },
+  supabaseAdmin: {
+    from: mockAdminFrom.mockImplementation((table: string) =>
+      (mockFrom as (table: string) => unknown)(table),
+    ),
+  },
 }));
 
 vi.mock("@/services/supabase/server", () => ({
   createClient: vi.fn().mockResolvedValue({
     auth: { getClaims: mockGetClaims },
+    from: mockFrom,
   }),
 }));
 
@@ -128,6 +135,13 @@ vi.mock("next/headers", () => ({
 }));
 
 import { PATCH, DELETE } from "../route";
+
+afterEach(() => {
+  const staffWrites = mockAdminFrom.mock.calls.filter(
+    ([table]) => table === "organization_staff",
+  );
+  expect(staffWrites.length).toBeLessThanOrEqual(1);
+});
 
 // ---------------------------------------------------------------------------
 // Fixtures

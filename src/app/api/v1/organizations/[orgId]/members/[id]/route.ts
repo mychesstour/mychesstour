@@ -1,4 +1,5 @@
 import { supabaseAdmin } from "@/services/supabase/admin";
+import { createClient } from "@/services/supabase/server";
 import {
   hasOrgPermission,
   getAuthClaims,
@@ -18,6 +19,7 @@ async function resolveOrgAccess(
   orgId: string,
   userId: string,
 ): Promise<NextResponse | null> {
+  const supabase = await createClient();
   const [
     { data: org, error: orgError },
     { count: memberCount, error: memberError },
@@ -28,7 +30,7 @@ async function resolveOrgAccess(
       .eq("id", orgId)
       .is("deleted_at", null)
       .single(),
-    supabaseAdmin
+    supabase
       .from("organization_staff")
       .select("*", { count: "exact", head: true })
       .eq("organization_id", orgId)
@@ -186,7 +188,8 @@ async function handlePatch(
 
   const role = b.role as MemberRole;
 
-  const { data: membership, error: membershipError } = await supabaseAdmin
+  const supabase = await createClient();
+  const { data: membership, error: membershipError } = await supabase
     .from("organization_staff")
     .select("user_id")
     .eq("organization_id", orgId)
@@ -319,7 +322,8 @@ async function handleDelete(
     );
   }
 
-  const { data: membership, error: membershipError } = await supabaseAdmin
+  const supabase = await createClient();
+  const { data: membership, error: membershipError } = await supabase
     .from("organization_staff")
     .select("user_id")
     .eq("organization_id", orgId)

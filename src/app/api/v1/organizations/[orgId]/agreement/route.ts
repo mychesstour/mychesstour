@@ -1,4 +1,5 @@
 import { supabaseAdmin } from "@/services/supabase/admin";
+import { createClient } from "@/services/supabase/server";
 import {
   hasOrgPermission,
   getAuthClaims,
@@ -80,6 +81,7 @@ async function handlePost(
     );
   }
 
+  const supabase = await createClient();
   const [
     { data: org, error: orgError },
     { count: memberCount, error: memberError },
@@ -90,7 +92,7 @@ async function handlePost(
       .eq("id", orgId)
       .is("deleted_at", null)
       .single(),
-    supabaseAdmin
+    supabase
       .from("organization_staff")
       .select("*", { count: "exact", head: true })
       .eq("organization_id", orgId)

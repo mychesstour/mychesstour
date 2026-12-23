@@ -30,6 +30,8 @@ import { supabaseAdmin } from "@/services/supabase/admin";
 const createClient = vi.mocked(supabaseServer.createClient);
 const mockAdmin = vi.mocked(supabaseAdmin);
 
+const sessionFrom = vi.fn();
+
 function mockAdminNavQueries(
   avatarData: { avatar_path?: string } | null,
   orgRows: unknown[] = [],
@@ -52,9 +54,16 @@ function mockAdminNavQueries(
       }),
     }),
   };
-  mockAdmin.from.mockImplementation((table: string) =>
-    (table === "players" ? playersChain : membershipsChain) as never,
-  );
+  mockAdmin.from.mockImplementation((table: string) => {
+    if (table !== "players") throw new Error(`admin read of ${table}`);
+    return playersChain as never;
+  });
+  sessionFrom.mockImplementation((table: string) => {
+    if (table !== "organization_staff") {
+      throw new Error(`session read of ${table}`);
+    }
+    return membershipsChain;
+  });
 }
 
 function makeClient({
@@ -63,6 +72,7 @@ function makeClient({
 } = {}) {
   return {
     rpc: vi.fn().mockResolvedValue({ data: rpcResult }),
+    from: sessionFrom,
     auth: {
       getClaims: vi.fn().mockResolvedValue({ data: { claims } }),
     },

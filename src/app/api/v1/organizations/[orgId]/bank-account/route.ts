@@ -1,4 +1,5 @@
 import { supabaseAdmin } from "@/services/supabase/admin";
+import { createClient } from "@/services/supabase/server";
 import {
   hasOrgPermission,
   getAuthClaims,
@@ -114,7 +115,8 @@ async function handleGet(
   const auth = await authorize(orgId, "bank_account.read");
   if ("error" in auth) return auth.error;
 
-  const { data, error } = await supabaseAdmin
+  const supabase = await createClient();
+  const { data, error } = await supabase
     .from("organization_bank_accounts")
     .select(
       "bank_name, bank_code, account_holder, account_number, status, rejection_reason, checked_at, bank_holder_name:chip_bank_holder_name",

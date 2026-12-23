@@ -10,6 +10,7 @@ const {
   mockOrgBuilder,
   mockMembershipCheckBuilder,
   mockMembersListBuilder,
+  mockUsersBuilder,
   mockFrom,
   mockGetClaims,
 } = vi.hoisted(() => {
@@ -42,12 +43,15 @@ const {
   const mockMembershipCheckBuilder = makeBuilder({ count: 0, error: null });
   const mockMembersListBuilder = makeBuilder({ data: [], error: null });
 
+  const mockUsersBuilder = makeBuilder({ data: [], error: null });
+
   // Track call index to distinguish the two organization_staff queries:
   // first call = membership check (count), second call = members list
   let membershipCallIndex = 0;
 
   const mockFrom = vi.fn((table: string) => {
     if (table === "organizations") return mockOrgBuilder;
+    if (table === "users") return mockUsersBuilder;
     if (table === "organization_staff") {
       return membershipCallIndex++ % 2 === 0
         ? mockMembershipCheckBuilder
@@ -66,18 +70,26 @@ const {
     mockOrgBuilder,
     mockMembershipCheckBuilder,
     mockMembersListBuilder,
+    mockUsersBuilder,
     mockFrom,
     mockGetClaims,
   };
 });
 
+const { mockAdminFrom } = vi.hoisted(() => ({ mockAdminFrom: vi.fn() }));
+
 vi.mock("@/services/supabase/admin", () => ({
-  supabaseAdmin: { from: mockFrom },
+  supabaseAdmin: {
+    from: mockAdminFrom.mockImplementation((table: string) =>
+      (mockFrom as (table: string) => unknown)(table),
+    ),
+  },
 }));
 
 vi.mock("@/services/supabase/server", () => ({
   createClient: vi.fn().mockResolvedValue({
     auth: { getClaims: mockGetClaims },
+    from: mockFrom,
   }),
 }));
 
@@ -89,6 +101,10 @@ vi.mock("next/headers", () => ({
 }));
 
 import { GET } from "../route";
+
+afterEach(() => {
+  expect(mockAdminFrom).not.toHaveBeenCalledWith("organization_staff");
+});
 
 // ---------------------------------------------------------------------------
 // Fixtures
@@ -163,6 +179,15 @@ function setMembershipCheckResult(count: number | null, error: unknown = null) {
 
 function setMembersListResult(data: unknown, error: unknown = null) {
   (mockMembersListBuilder as Record<string, unknown>).then = (
+    onfulfilled: (v: unknown) => unknown,
+    onrejected?: (r: unknown) => unknown,
+  ) => Promise.resolve({ data, error }).then(onfulfilled, onrejected);
+  const rows = (data ?? []) as Partial<typeof MEMBER_ROW>[];
+  setPeopleResult(rows.map((row) => ({ id: row.user_id, ...row.users })));
+}
+
+function setPeopleResult(data: unknown, error: unknown = null) {
+  (mockUsersBuilder as Record<string, unknown>).then = (
     onfulfilled: (v: unknown) => unknown,
     onrejected?: (r: unknown) => unknown,
   ) => Promise.resolve({ data, error }).then(onfulfilled, onrejected);

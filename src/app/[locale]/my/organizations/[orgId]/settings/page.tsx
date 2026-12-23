@@ -111,7 +111,7 @@ export default async function OrganizationSettingsPage({
   const application = latestApplication(applications);
   const [{ data: bankRow }, { data: documents }] = await Promise.all([
     canManageBank
-      ? supabaseAdmin
+      ? supabase
           .from("organization_bank_accounts")
           .select(
             "bank_name, bank_code, account_holder, account_number, status, rejection_reason, checked_at, bank_holder_name:chip_bank_holder_name",
@@ -120,7 +120,7 @@ export default async function OrganizationSettingsPage({
           .eq("is_active", true)
           .maybeSingle()
       : Promise.resolve({ data: null }),
-    supabaseAdmin
+    supabase
       .from("organization_documents")
       .select("id, original_filename, created_at")
       .eq("organization_id", orgId)
