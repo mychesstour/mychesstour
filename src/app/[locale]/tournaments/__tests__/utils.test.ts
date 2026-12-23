@@ -382,7 +382,7 @@ describe("fee schedule", () => {
     it("prices each fee as of now, cheapest first (#353)", () => {
       const late = feeRow({
         id: 3,
-        tier: "unrated",
+        tier: "oku",
         amount_cents: 3000,
         late_from: PAST,
         late_fee_cents: 500,
@@ -403,7 +403,7 @@ describe("fee schedule", () => {
 
     it("keeps the organizer's order on a tie", () => {
       const rows = listFeeRows(
-        [feeRow({ id: 3, tier: "unrated" }), feeRow({ id: 2 })],
+        [feeRow({ id: 3, tier: "oku" }), feeRow({ id: 2 })],
         NOW,
       );
       expect(rows.map((r) => r.fee.id)).toEqual([2, 3]);

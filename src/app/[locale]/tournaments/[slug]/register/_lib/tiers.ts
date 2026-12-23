@@ -87,8 +87,8 @@ export function checkHardEligibility(
       values: { titles: restrictions.titles.join(", ") },
     };
 
-  if (fee.tier === "unrated" && resolvePlayerRating(profile, rating) != null)
-    return { key: "unrated" };
+  if (fee.tier === "oku" && profile?.oku_verified !== true)
+    return { key: "oku" };
 
   const ratingMin = fee.min_rating;
   const ratingMax = lowest(fee.max_rating, restrictions?.max_rating);

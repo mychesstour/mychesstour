@@ -54,15 +54,15 @@ RETURNS uuid LANGUAGE sql AS $$
   ) RETURNING id;
 $$;
 
--- Fee rows: 1 standard RM40, 2 under-18 RM20, 3 unrated free.
+-- Fee rows: 1 standard RM40, 2 under-18 RM20, 3 rated under 3000 (or unrated) free.
 CREATE FUNCTION pg_temp.tournament_with_fees(p_org uuid, p_name text, p_seats integer)
 RETURNS uuid LANGUAGE plpgsql AS $$
 DECLARE
   v_t uuid := pg_temp.tournament_bare(p_org, p_name, p_seats);
 BEGIN
   UPDATE tournaments SET age_cutoff_date = current_date + 30 WHERE id = v_t;
-  INSERT INTO tournament_entry_fees (tournament_id, id, tier, amount_cents, max_age)
-  VALUES (v_t, 1, 'standard', 4000, NULL), (v_t, 2, 'age_based', 2000, 18), (v_t, 3, 'unrated', 0, NULL);
+  INSERT INTO tournament_entry_fees (tournament_id, id, tier, amount_cents, max_age, max_rating)
+  VALUES (v_t, 1, 'standard', 4000, NULL, NULL), (v_t, 2, 'age_based', 2000, 18, NULL), (v_t, 3, 'rating_based', 0, NULL, 3000);
   RETURN v_t;
 END $$;
 
