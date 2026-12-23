@@ -3,10 +3,11 @@
 -- A tournament's entry fees, one row per fee (replaces tournaments.entry_fees
 -- jsonb): the standard fee anyone eligible pays, plus optional fees with
 -- their own price for the players who qualify (titled players, a rating
--- band, an age band, players with an approved OKU card). Several fees may
--- share a tier with different conditions; only standard and oku, which have no
--- condition columns, are one per tournament. A player pays one fee they
--- qualify for, on top of meeting the tournament's restrictions. There is no
+-- band, an age band, a nationality, players with an approved OKU card). A fee
+-- has one kind of condition, its tier's; kinds aren't combined. Several fees
+-- may share a tier with different conditions; only standard and oku, which
+-- have no condition columns, are one per tournament. A player pays one fee
+-- they qualify for, on top of meeting the tournament's restrictions. There is no
 -- fee for unrated players: the standard fee is what a player who qualifies
 -- for nothing else pays, so a cheaper rating_based fee does that job.
 --
@@ -24,7 +25,7 @@
 -- (trg_tournament_entry_fees_periods) come with tournament_schedules (#1105).
 -- =============================================================================
 
-CREATE TYPE entry_fee_tier AS ENUM ('standard', 'titled_players', 'rating_based', 'age_based', 'oku');
+CREATE TYPE entry_fee_tier AS ENUM ('standard', 'titled_players', 'rating_based', 'age_based', 'nationality', 'oku');
 
 CREATE TABLE tournament_entry_fees (
   id                        smallint NOT NULL,
@@ -36,6 +37,7 @@ CREATE TABLE tournament_entry_fees (
   max_rating                smallint,
   min_age                   smallint,
   max_age                   smallint,
+  nationality               char(2),
   early_bird_until          timestamptz,
   early_bird_discount_cents integer,
   late_from                 timestamptz,
@@ -57,6 +59,9 @@ CREATE TABLE tournament_entry_fees (
     CHECK ((tier = 'age_based') = ((min_age IS NOT NULL) OR (max_age IS NOT NULL))),
   CONSTRAINT chk_tournament_entry_fees_age_range
     CHECK ((min_age >= 0) AND (max_age > 0) AND (min_age < max_age)),
+  CONSTRAINT chk_tournament_entry_fees_nationality
+    CHECK ((tier = 'nationality') = (nationality IS NOT NULL)),
+  CONSTRAINT chk_tournament_entry_fees_nationality_iso CHECK (nationality ~ '^[A-Z]{2}$'),
   CONSTRAINT chk_tournament_entry_fees_early_bird_shape
     CHECK ((early_bird_until IS NULL) = (early_bird_discount_cents IS NULL)),
   -- The discounted fee is still at least RM5, so a free tier has no early bird.

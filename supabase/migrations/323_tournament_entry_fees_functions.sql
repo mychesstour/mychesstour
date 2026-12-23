@@ -6,7 +6,7 @@
 -- The only write path for a tournament's entry fees: replaces the whole set
 -- with p_fees, a JSON array of fee objects
 --   {tier, amount_cents, titles, min_rating, max_rating, min_age, max_age,
---    early_bird_until, early_bird_discount_cents, late_from, late_fee_cents}
+--    nationality, early_bird_until, early_bird_discount_cents, late_from, late_fee_cents}
 -- numbered 1, 2, 3, … in the order given. Every rule on a single fee is a
 -- CHECK, so a bad fee fails the insert with its constraint's name; the rules
 -- against the tournament (a standard fee once published, an age cutoff for
@@ -54,7 +54,7 @@ BEGIN
   RETURN QUERY
   INSERT INTO tournament_entry_fees (
     id, tournament_id, tier, amount_cents, titles, min_rating, max_rating, min_age, max_age,
-    early_bird_until, early_bird_discount_cents, late_from, late_fee_cents
+    nationality, early_bird_until, early_bird_discount_cents, late_from, late_fee_cents
   )
   SELECT
     f.n::smallint,
@@ -67,6 +67,7 @@ BEGIN
     (f.fee ->> 'max_rating')::smallint,
     (f.fee ->> 'min_age')::smallint,
     (f.fee ->> 'max_age')::smallint,
+    f.fee ->> 'nationality',
     (f.fee ->> 'early_bird_until')::timestamptz,
     (f.fee ->> 'early_bird_discount_cents')::integer,
     (f.fee ->> 'late_from')::timestamptz,

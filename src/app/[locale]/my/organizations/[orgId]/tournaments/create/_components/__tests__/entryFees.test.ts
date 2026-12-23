@@ -40,6 +40,7 @@ function fee(overrides: Partial<EntryFeeInput>): EntryFeeInput {
     max_rating: null,
     min_age: null,
     max_age: null,
+    nationality: null,
     early_bird_until: null,
     early_bird_discount_cents: null,
     late_from: null,

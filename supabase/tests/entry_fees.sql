@@ -6,8 +6,9 @@
 --   E1  replace_tournament_entry_fees saves the whole set, numbered 1, 2, 3, …
 --       in the order given, and a second call replaces it
 --   E2  a paid fee is at least RM5; a free fee is allowed
---   E3  each condition belongs to its tier (titles, rating band, age band),
---       bands are ordered, and only one standard and one OKU fee
+--   E3  each condition belongs to its tier (titles, rating band, age band,
+--       a two-letter nationality), bands are ordered, and only one standard
+--       and one OKU fee
 --   E4  the early bird leaves at least RM5, a free fee has no early bird or
 --       late fee, and the early bird ends before the late fee starts
 --   E5  a tournament can't leave draft without a standard fee
@@ -138,6 +139,20 @@ BEGIN
   PERFORM pg_temp.expect_error(
     pg_temp.replace_sql(v_t, v_owner, '[{"tier": "age_based", "amount_cents": 0, "min_age": 12, "max_age": 12}]'),
     '%chk_tournament_entry_fees_age_range%', 'E3 empty age band');
+  PERFORM pg_temp.expect_error(
+    pg_temp.replace_sql(v_t, v_owner, '[{"tier": "nationality", "amount_cents": 0}]'),
+    '%chk_tournament_entry_fees_nationality%', 'E3 nationality fee without a country');
+  PERFORM pg_temp.expect_error(
+    pg_temp.replace_sql(v_t, v_owner, '[{"tier": "oku", "amount_cents": 0, "nationality": "MY"}]'),
+    '%chk_tournament_entry_fees_nationality%', 'E3 two conditions on one fee');
+  PERFORM pg_temp.expect_error(
+    pg_temp.replace_sql(v_t, v_owner, '[{"tier": "nationality", "amount_cents": 0, "nationality": "my"}]'),
+    '%chk_tournament_entry_fees_nationality_iso%', 'E3 a country that is not an ISO code');
+  PERFORM replace_tournament_entry_fees(v_t, v_owner,
+    '[{"tier": "nationality", "amount_cents": 3000, "nationality": "MY"}, {"tier": "nationality", "amount_cents": 4000, "nationality": "SG"}]'::jsonb);
+  IF (SELECT string_agg(nationality, ' ' ORDER BY id) FROM tournament_entry_fees WHERE tournament_id = v_t) <> 'MY SG' THEN
+    RAISE EXCEPTION 'E3 FAIL: two nationality fees were not saved';
+  END IF;
   PERFORM pg_temp.expect_error(
     pg_temp.replace_sql(v_t, v_owner, '[{"tier": "standard", "amount_cents": 0}, {"tier": "standard", "amount_cents": 500}]'),
     '%uq_tournament_entry_fees_one_unconditioned%', 'E3 two standard fees');

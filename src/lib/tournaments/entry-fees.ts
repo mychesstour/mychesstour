@@ -1,3 +1,4 @@
+import { normalizeCountryCode } from "@/lib/reference/countries";
 import type { Database } from "@/services/supabase/database.types";
 
 export type EntryFeeTier = Database["public"]["Enums"]["entry_fee_tier"];
@@ -8,6 +9,7 @@ const ENTRY_FEE_TIERS: readonly EntryFeeTier[] = [
   "titled_players",
   "rating_based",
   "age_based",
+  "nationality",
   "oku",
 ];
 
@@ -32,6 +34,7 @@ export interface EntryFeeInput {
   max_rating: number | null;
   min_age: number | null;
   max_age: number | null;
+  nationality: string | null;
   early_bird_until: string | null;
   early_bird_discount_cents: number | null;
   late_from: string | null;
@@ -51,6 +54,7 @@ type EntryFeeProblem =
   | "titles"
   | "rating"
   | "age"
+  | "nationality"
   | "earlyBird"
   | "lateFee"
   | "periods";
@@ -130,6 +134,15 @@ function parseFee(raw: unknown): EntryFeeInput | EntryFeeProblem {
     return "age";
   }
 
+  const nationality =
+    r.nationality === undefined || r.nationality === null
+      ? null
+      : normalizeCountryCode(r.nationality);
+  if (r.nationality != null && !nationality) return "nationality";
+  if ((tier === "nationality") !== (nationality !== null)) {
+    return "nationality";
+  }
+
   const earlyUntil = instantOrNull(r.early_bird_until);
   const discount = wholeOrNull(r.early_bird_discount_cents);
   if (earlyUntil === undefined || discount === undefined) return "earlyBird";
@@ -163,6 +176,7 @@ function parseFee(raw: unknown): EntryFeeInput | EntryFeeProblem {
     max_rating: maxRating,
     min_age: minAge,
     max_age: maxAge,
+    nationality,
     early_bird_until: earlyUntil,
     early_bird_discount_cents: discount,
     late_from: lateFrom,
@@ -194,6 +208,7 @@ export function entryFeeInputOf(fee: EntryFee): EntryFeeInput {
     max_rating: fee.max_rating,
     min_age: fee.min_age,
     max_age: fee.max_age,
+    nationality: fee.nationality,
     early_bird_until: fee.early_bird_until,
     early_bird_discount_cents: fee.early_bird_discount_cents,
     late_from: fee.late_from,
@@ -215,6 +230,7 @@ function sameFee(a: EntryFeeInput, b: EntryFeeInput): boolean {
     a.max_rating === b.max_rating &&
     a.min_age === b.min_age &&
     a.max_age === b.max_age &&
+    a.nationality === b.nationality &&
     sameInstant(a.early_bird_until, b.early_bird_until) &&
     a.early_bird_discount_cents === b.early_bird_discount_cents &&
     sameInstant(a.late_from, b.late_from) &&

@@ -15,6 +15,7 @@ function fee(overrides: Partial<EntryFeeInput> = {}): EntryFeeInput {
     max_rating: null,
     min_age: null,
     max_age: null,
+    nationality: null,
     early_bird_until: null,
     early_bird_discount_cents: null,
     late_from: null,
@@ -97,6 +98,25 @@ describe("entryFeesFromInput", () => {
         { tier: "age_based", amount_cents: 0, min_age: 12, max_age: 12 },
       ]),
     ).toBe("age");
+  });
+
+  it("reads a nationality fee's country, and refuses one on another tier", () => {
+    const result = entryFeesFromInput([
+      { tier: "nationality", amount_cents: 3000, nationality: "my" },
+    ]);
+    expect(result).toEqual({
+      ok: true,
+      fees: [
+        fee({ tier: "nationality", amount_cents: 3000, nationality: "MY" }),
+      ],
+    });
+    for (const raw of [
+      { tier: "nationality", amount_cents: 3000 },
+      { tier: "nationality", amount_cents: 3000, nationality: "Narnia" },
+      { tier: "oku", amount_cents: 3000, nationality: "MY" },
+    ]) {
+      expect(problemOf([raw])).toBe("nationality");
+    }
   });
 
   it("treats a zero minimum age as none", () => {

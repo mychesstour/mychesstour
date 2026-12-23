@@ -143,7 +143,7 @@ export interface FeesData {
   standardFee: number | "";
   tiers: FeeTier[];
   /**
-   * What the wizard has no editor for yet (a late fee, a second
+   * What the wizard has no editor for yet (a late fee, a nationality fee, a second
    * fee of one tier), carried through so a save doesn't delete it.
    */
   standardLate: Pick<EntryFeeInput, "late_from" | "late_fee_cents"> | null;

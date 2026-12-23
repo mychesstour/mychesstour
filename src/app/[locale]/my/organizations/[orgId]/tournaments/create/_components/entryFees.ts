@@ -91,6 +91,7 @@ function emptyFee(tier: EntryFeeInput["tier"], amount: number): EntryFeeInput {
     max_rating: null,
     min_age: null,
     max_age: null,
+    nationality: null,
     ...NO_PERIODS,
   };
 }
@@ -178,7 +179,7 @@ export function fromEntryFees(
 
   for (const row of sortedEntryFees(rows)) {
     const fee = entryFeeInputOf(row);
-    if (seen.has(fee.tier)) {
+    if (fee.tier === "nationality" || seen.has(fee.tier)) {
       data.preservedFees.push(fee);
       continue;
     }
