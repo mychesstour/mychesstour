@@ -760,7 +760,7 @@ export async function sendOrganizerApplicationReviewEmail(
         params.documentsDeletedAt
           ? escapeHtml(
               t("applicationReview.documentsNote", {
-                date: formatInstantDate(params.documentsDeletedAt, undefined, {
+                date: formatInstantDate(params.documentsDeletedAt, "UTC", {
                   withZone: false,
                   locale,
                 }),
