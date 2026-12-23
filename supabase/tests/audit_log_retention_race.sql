@@ -57,7 +57,9 @@ DECLARE
     WHERE table_name = 'registrations' AND record_id = %L
   $q$;
   v_cleanup text := $q$
+    SET session_replication_role = replica;  -- ledger is append-only
     DELETE FROM ledger        WHERE tournament_id = %1$L;
+    RESET session_replication_role;
     UPDATE registrations SET current_payment_id = NULL WHERE tournament_id = %1$L;
     DELETE FROM payments      WHERE tournament_id = %1$L;
     DELETE FROM checkout_attempts WHERE tournament_id = %1$L;
