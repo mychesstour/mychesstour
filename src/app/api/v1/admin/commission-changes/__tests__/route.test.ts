@@ -252,6 +252,6 @@ describe("POST /api/v1/admin/commission-changes", () => {
       rate: 9,
       effective_date: "2027-01-04",
     });
-    expect((await res.json()).error.message).toContain("5 Jan 2027");
+    expect((await res.json()).error.message).toContain("7 Jan 2027");
   });
 });

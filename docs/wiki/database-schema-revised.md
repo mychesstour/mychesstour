@@ -777,7 +777,7 @@ Constraints on `organization_invitations`:
 Platform commission schedule (#856), one per pricing plan (#1058). A plan's terms at a moment, a rate and a minimum, come from the latest uncancelled change for that plan effective by then.
 
 - **Commission on a paid entry** is `max(min_cents, floor(amount × rate / 100))`. A free entry pays nothing (`compute_registration_amounts`).
-- **Increases need notice.** An increase raises the plan's rate **or** its minimum above the terms in effect now, and must take effect at least 28 days after it's scheduled.
+- **Increases need notice.** An increase raises the plan's rate **or** its minimum above the terms in effect now, and must take effect at least 30 days after it's scheduled.
 - **One pending change per plan.** This is enforced by `schedule_commission_change`: "pending" depends on `now()`, so an index can't enforce it.
 - **Seed:** `standard` 7% with a 200 sen minimum, and `sports_body` 5% with a 200 sen minimum.
 - **The launch promotion is two changes on `standard`:** a reduction to 5% effective at launch, then the increase back to 7% at the promotion's end. Every tournament published before then keeps 5%.

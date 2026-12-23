@@ -79,7 +79,7 @@ export function commissionErrorResponse(
       return fail(
         409,
         "INCREASE_TOO_SOON",
-        `An increase (a higher rate or minimum) needs 28 days' notice. The earliest date it can take effect is ${formatCalendarDate(earliestIncreaseDate())}.`,
+        `An increase (a higher rate or minimum) needs 30 days' notice. The earliest date it can take effect is ${formatCalendarDate(earliestIncreaseDate())}.`,
       );
     case "not_found":
       return fail(404, "NOT_FOUND", "Commission change not found");

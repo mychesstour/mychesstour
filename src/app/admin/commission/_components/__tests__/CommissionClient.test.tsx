@@ -83,7 +83,7 @@ function renderClient(schedule: CommissionSchedule | null, loadFailed = false) {
       loadFailed={loadFailed}
       now={NOW}
       today="2026-12-07"
-      earliestIncrease="2027-01-05"
+      earliestIncrease="2027-01-07"
     />,
   );
 }
@@ -179,11 +179,11 @@ describe("CommissionClient", () => {
     });
   });
 
-  it("holds a higher minimum to 28 days' notice", () => {
+  it("holds a higher minimum to 30 days' notice", () => {
     renderClient(standardOnly(CURRENT, null, [CURRENT]));
     fireEvent.change(rateInput(), { target: { value: "8" } });
     fireEvent.change(minInput(), { target: { value: "3" } });
-    expect(dateInput().min).toBe("2027-01-05");
+    expect(dateInput().min).toBe("2027-01-07");
     expect(submit().disabled).toBe(true);
   });
 
@@ -206,16 +206,16 @@ describe("CommissionClient", () => {
     ).toBeTruthy();
   });
 
-  it("holds an increase to 28 days' notice", () => {
+  it("holds an increase to 30 days' notice", () => {
     renderClient(standardOnly(CURRENT, null, [CURRENT]));
     fireEvent.change(rateInput(), { target: { value: "10" } });
-    expect(dateInput().min).toBe("2027-01-05");
-    expect(screen.getByText(/no earlier than 5 Jan 2027/)).toBeTruthy();
+    expect(dateInput().min).toBe("2027-01-07");
+    expect(screen.getByText(/no earlier than 7 Jan 2027/)).toBeTruthy();
     expect(submit().disabled).toBe(true);
-    fireEvent.change(dateInput(), { target: { value: "2027-01-05" } });
+    fireEvent.change(dateInput(), { target: { value: "2027-01-07" } });
     expect(submit().disabled).toBe(false);
     expect(screen.getByTestId("commission-preview").textContent).toContain(
-      "from 5 Jan 2027 on the Standard plan pay 10% · min RM 2.00",
+      "from 7 Jan 2027 on the Standard plan pay 10% · min RM 2.00",
     );
   });
 

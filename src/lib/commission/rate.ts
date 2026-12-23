@@ -5,7 +5,7 @@ import {
   toInstantInTimeZone,
 } from "@/lib/tournaments/datetime";
 
-const INCREASE_NOTICE_DAYS = 28;
+const INCREASE_NOTICE_DAYS = 30;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const RATE_RE = /^\d{1,3}(\.\d{1,2})?$/;

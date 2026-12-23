@@ -3,8 +3,8 @@
 -- (#1058, #1101: 29*_commission_rates_*.sql):
 --   S1  only platform admins can schedule or cancel a change, and clients
 --       can't call either function at all
---   S2  an increase less than 28 days out is refused
---   S3  an increase 28 or more days out is accepted, from then on only
+--   S2  an increase less than 30 days out is refused
+--   S3  an increase 30 or more days out is accepted, from then on only
 --   S4  one pending change per plan: another on the same plan is refused
 --       until it's cancelled, while the other plan stays free
 --   S5  a pending change can be cancelled, once
@@ -97,34 +97,34 @@ BEGIN
   END IF;
   RAISE NOTICE 'S1 PASS — non-admins and client roles cannot schedule or cancel (cancel by a non-admin: S4)';
 
-  -- ===== S2: an increase under 28 days out is refused =======================
+  -- ===== S2: an increase under 30 days out is refused =======================
   PERFORM pg_temp.expect_error(
     format('SELECT schedule_commission_change(''standard'', 9, 200, now() + interval ''27 days'', %L)', v_admin),
     'COMMISSION_INCREASE_TOO_SOON%', 'S2 (27 days)');
   PERFORM pg_temp.expect_error(
-    format('SELECT schedule_commission_change(''standard'', 9, 200, now() + interval ''28 days'' - interval ''1 second'', %L)', v_admin),
-    'COMMISSION_INCREASE_TOO_SOON%', 'S2 (a second short of 28 days)');
+    format('SELECT schedule_commission_change(''standard'', 9, 200, now() + interval ''30 days'' - interval ''1 second'', %L)', v_admin),
+    'COMMISSION_INCREASE_TOO_SOON%', 'S2 (a second short of 30 days)');
   PERFORM pg_temp.expect_error(
     format('SELECT schedule_commission_change(''standard'', 9, 200, NULL, %L)', v_admin),
     'COMMISSION_INCREASE_TOO_SOON%', 'S2 (immediately)');
-  RAISE NOTICE 'S2 PASS — an increase less than 28 days out is refused';
+  RAISE NOTICE 'S2 PASS — an increase less than 30 days out is refused';
 
-  -- ===== S3: an increase 28 days out is accepted ============================
-  v_change := schedule_commission_change('standard', 9, 250, now() + interval '28 days', v_admin);
+  -- ===== S3: an increase 30 days out is accepted ============================
+  v_change := schedule_commission_change('standard', 9, 250, now() + interval '30 days', v_admin);
   IF v_change.plan <> 'standard' OR v_change.rate <> 9 OR v_change.min_cents <> 250
-     OR v_change.effective_at <> now() + interval '28 days'
+     OR v_change.effective_at <> now() + interval '30 days'
      OR v_change.created_by IS DISTINCT FROM v_admin OR v_change.cancelled_at IS NOT NULL THEN
     RAISE EXCEPTION 'S3 FAIL: unexpected row %', row_to_json(v_change);
   END IF;
   IF pg_temp.terms('standard', now()) <> '8.00/200'
-     OR pg_temp.terms('standard', now() + interval '28 days' - interval '1 second') <> '8.00/200'
-     OR pg_temp.terms('standard', now() + interval '28 days') <> '9.00/250' THEN
+     OR pg_temp.terms('standard', now() + interval '30 days' - interval '1 second') <> '8.00/200'
+     OR pg_temp.terms('standard', now() + interval '30 days') <> '9.00/250' THEN
     RAISE EXCEPTION 'S3 FAIL: terms now % / just before % / at %',
       pg_temp.terms('standard', now()),
-      pg_temp.terms('standard', now() + interval '28 days' - interval '1 second'),
-      pg_temp.terms('standard', now() + interval '28 days');
+      pg_temp.terms('standard', now() + interval '30 days' - interval '1 second'),
+      pg_temp.terms('standard', now() + interval '30 days');
   END IF;
-  RAISE NOTICE 'S3 PASS — an increase 28 days out is accepted and applies from its effective date';
+  RAISE NOTICE 'S3 PASS — an increase 30 days out is accepted and applies from its effective date';
 
   -- ===== S4: one pending change per plan ====================================
   PERFORM pg_temp.expect_error(
@@ -226,12 +226,12 @@ BEGIN
   IF pg_temp.terms('standard', now()) <> '7.00/100' THEN
     RAISE EXCEPTION 'S9 FAIL: a lower minimum gave % now', pg_temp.terms('standard', now());
   END IF;
-  v_change := schedule_commission_change('standard', 7, 300, now() + interval '28 days', v_admin);
-  IF pg_temp.terms('standard', now() + interval '28 days') <> '7.00/300' THEN
-    RAISE EXCEPTION 'S9 FAIL: a higher minimum 28 days out gave %',
-      pg_temp.terms('standard', now() + interval '28 days');
+  v_change := schedule_commission_change('standard', 7, 300, now() + interval '30 days', v_admin);
+  IF pg_temp.terms('standard', now() + interval '30 days') <> '7.00/300' THEN
+    RAISE EXCEPTION 'S9 FAIL: a higher minimum 30 days out gave %',
+      pg_temp.terms('standard', now() + interval '30 days');
   END IF;
-  RAISE NOTICE 'S9 PASS — a higher minimum needs 28 days'' notice even at a lower rate, and a lower one applies at once';
+  RAISE NOTICE 'S9 PASS — a higher minimum needs 30 days'' notice even at a lower rate, and a lower one applies at once';
 
   -- ===== S10: plans keep their own schedules ================================
   IF pg_temp.terms('sports_body', now()) <> '5.00/200'

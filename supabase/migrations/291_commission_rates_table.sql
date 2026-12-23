@@ -6,7 +6,7 @@
 -- a paid entry is max(min_cents, floor(amount × rate / 100)); a free entry
 -- pays nothing. Written only by schedule_commission_change and
 -- cancel_commission_change, which hold the rest of the rules: an increase
--- (rate or minimum) needs 28 days' notice, and one pending change per plan
+-- (rate or minimum) needs 30 days' notice, and one pending change per plan
 -- ("pending" depends on now(), so an index can't enforce it).
 -- The launch promotion is two changes an admin schedules on standard: down
 -- to 5% at launch, back to 7% when it ends.

@@ -2256,7 +2256,7 @@
     "commission": {
       "headlineIncrease": "Platform Commission Increase",
       "headlineReduction": "Platform Commission Reduction",
-      "noticeIncrease": "This is the 4 weeks'' notice of an increase that the Organizer Agreement promises.",
+      "noticeIncrease": "This is the 30 days'' notice of an increase that the Organizer Agreement promises.",
       "noticeReduction": "A reduction can take effect straight away, so it needs no notice.",
       "malaysiaTime": "{when} Malaysia time",
       "subjectCancelled": "The commission change to {rate} has been cancelled",

@@ -207,7 +207,7 @@ function ScheduleForm({
       )}
       <ul className="font-lato text-text-secondary list-disc pl-5 text-sm">
         <li>
-          <strong>Increase</strong> (a higher rate or minimum): takes 28
+          <strong>Increase</strong> (a higher rate or minimum): takes 30
           days&apos; notice. The earliest date is{" "}
           {formatCalendarDate(earliestIncrease)}.
         </li>
