@@ -131,9 +131,10 @@ $$;
 REVOKE EXECUTE ON FUNCTION expire_stale_pending_payments(uuid, uuid, uuid) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION expire_stale_pending_payments(uuid, uuid, uuid) TO service_role;
 
--- Whether money was paid for a registration: it has a line above zero on a
--- paid checkout attempt. Decides how long its audit rows are kept. A free
--- entry settles as paid too, for nothing, so the amount counts.
+-- Whether a registration was ever confirmed: it has a line on a paid checkout
+-- attempt. A free entry settles as paid too, so it counts. The registration
+-- itself can't say, because a later cancellation clears confirmed_at. Decides
+-- how long its audit rows are kept.
 CREATE FUNCTION registration_was_paid(p_registration_id uuid)
 RETURNS boolean
 LANGUAGE sql
@@ -145,7 +146,6 @@ AS $$
     FROM payments p
     JOIN checkout_attempts c ON c.id = p.checkout_attempt_id
     WHERE p.registration_id = p_registration_id
-      AND p.gross_amount_cents > 0
       AND c.status = 'paid'
   );
 $$;
@@ -156,7 +156,7 @@ GRANT EXECUTE ON FUNCTION registration_was_paid(uuid) TO service_role;
 -- Deletes audit rows past retention (audit_log_retention) in batches, dry
 -- run by default (cron): 7 years for money, 1 year for the rest.
 -- registrations has two rows in the policy. 'unpaid' takes the history of a
--- registration nothing was paid for, once its tournament's registration has
+-- registration that was never confirmed, once its tournament's registration has
 -- closed; it locks the registration, so one being settled right now is
 -- skipped. 'paid' takes the rest, and history whose registration is gone.
 CREATE FUNCTION prune_audit_logs(p_dry_run boolean DEFAULT true, p_limit integer DEFAULT 5000)
@@ -263,8 +263,8 @@ GRANT EXECUTE ON FUNCTION prune_audit_logs(boolean, integer) TO service_role;
 --      deleted now, whatever their age: their account, player, OKU, staff
 --      and role rows; guardianships, handovers and profile claims they were
 --      part of; helper invitations they sent or that reached their mailbox;
---      organization invitations that reached it; and registrations nothing
---      was paid for.
+--      organization invitations that reached it; and registrations that
+--      were never confirmed.
 --   2. Their money rows stay their 7 years. Those hold ids, amounts, states
 --      and times, which survive; the one personal value, the CHIP payment
 --      link on checkout_attempts, becomes '[anonymised]'. That is an

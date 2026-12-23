@@ -12,7 +12,7 @@
 --   X2  after a soft delete, every users, players, player_details,
 --       oku_verifications, organization_staff and user_global_roles audit row
 --       of the person is gone
---   X3  a registration nothing was paid for loses its history; one paid for
+--   X3  a registration never confirmed loses its history; a confirmed one
 --       keeps it, as do its payment and checkout attempt; the attempt's
 --       checkout link is anonymised and its amounts, ids and states are not
 --   X4  a row the person authored about an organization stays, without
@@ -175,12 +175,12 @@ BEGIN
 
   -- ---- X3: money stays, anonymised ----------------------------------------
   IF pg_temp.history('registrations', v_unpaid_reg::text) <> 0 THEN
-    RAISE EXCEPTION 'X3 FAIL: a registration nothing was paid for kept its history';
+    RAISE EXCEPTION 'X3 FAIL: a registration never confirmed kept its history';
   END IF;
   IF pg_temp.history('registrations', v_paid_reg::text) = 0
      OR NOT EXISTS (SELECT 1 FROM audit_logs WHERE table_name = 'payments'
                      AND new_data ->> 'registration_id' = v_paid_reg::text) THEN
-    RAISE EXCEPTION 'X3 FAIL: the paid registration or its payment lost its history';
+    RAISE EXCEPTION 'X3 FAIL: the confirmed registration or its payment lost its history';
   END IF;
   IF v_run.rows_anonymised = 0 OR EXISTS (
     SELECT 1 FROM audit_logs WHERE table_name = 'checkout_attempts'
