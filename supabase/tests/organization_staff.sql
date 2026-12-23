@@ -7,7 +7,8 @@
 --   P1  has_org_permission_for_user / has_org_permission follow the staff
 --       row's role (owner: bank_account.read; admin: pricing_plan.read but
 --       not bank_account.read); is_org_member; outsiders get nothing
---   P2  reads: staff see their organization (approved or not) and its staff;
+--   P2  reads: staff see their organization (approved or not, but not
+--       soft-deleted; a platform admin sees that too) and its staff;
 --       the owner sees its bank accounts, documents, pricing plans and
 --       org-scoped audit logs; an admin sees the plans only; an outsider
 --       sees none of it
@@ -143,6 +144,17 @@ BEGIN
       RAISE EXCEPTION 'P2 FAIL: the admin reads % from: %', v_count, v_sql;
     END IF;
   END LOOP;
+  -- Soft-deleted, the organization is hidden from its staff; the platform
+  -- admin still sees it.
+  UPDATE organizations SET deleted_at = now() WHERE id = v_org;
+  v_sql := format('SELECT count(*) FROM organizations WHERE id = %L', v_org);
+  IF pg_temp.read_as(v_owner, v_sql) <> 0 OR pg_temp.read_as(v_admin, v_sql) <> 0 THEN
+    RAISE EXCEPTION 'P2 FAIL: staff read a soft-deleted organization';
+  END IF;
+  IF pg_temp.read_as(v_reviewer, v_sql) <> 1 THEN
+    RAISE EXCEPTION 'P2 FAIL: the platform admin can''t read a soft-deleted organization';
+  END IF;
+  UPDATE organizations SET deleted_at = NULL WHERE id = v_org;
   RAISE NOTICE 'P2 PASS — staff read what their role allows';
 
   -- ---- V1 / V2: approve -------------------------------------------------------------------

@@ -8,7 +8,7 @@ ALTER TABLE organization_staff ENABLE ROW LEVEL SECURITY;
 
 CREATE POLICY "Staff can view own org"
 ON organizations FOR SELECT
-USING (is_org_member(id));
+USING (deleted_at IS NULL AND is_org_member(id));
 
 CREATE POLICY "Org admins can view org-scoped audit logs"
 ON audit_logs FOR SELECT
