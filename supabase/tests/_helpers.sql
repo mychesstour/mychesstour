@@ -134,6 +134,32 @@ BEGIN
 END;
 $$;
 
+-- An organization (#1092). Approved by default: approved_at set and a slug
+-- made from the name plus a random suffix, so suites can reuse a name.
+-- Pass p_approved => false for one still under review (no slug).
+CREATE FUNCTION test.organization(
+  p_name       text DEFAULT 'Test Org',
+  p_approved   boolean DEFAULT true,
+  p_created_by uuid DEFAULT NULL
+)
+RETURNS uuid
+LANGUAGE sql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  INSERT INTO organizations (name, slug, approved_at, created_by)
+  VALUES (
+    p_name,
+    CASE WHEN p_approved THEN
+      trim(both '-' from lower(regexp_replace(p_name, '[^A-Za-z0-9]+', '-', 'g')))
+        || '-' || substr(md5(gen_random_uuid()::text), 1, 6)
+    END,
+    CASE WHEN p_approved THEN now() END,
+    p_created_by
+  )
+  RETURNING id;
+$$;
+
 -- The #506 single-registration wrappers, kept for the suites: one participant,
 -- one checkout attempt, through start_checkout and settle_checkout_attempt.
 -- The app never had a use for them, so they left the schema in #1003.

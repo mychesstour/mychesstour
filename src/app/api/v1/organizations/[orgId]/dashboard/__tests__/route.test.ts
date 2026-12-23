@@ -122,7 +122,7 @@ const OTHER_USER_ID = "aaaaaaaa-0000-0000-0000-000000000002";
 const APPROVED_ORG = {
   id: ORG_ID,
   name: "KL Chess Association",
-  approval_status: "approved",
+  approved_at: "2026-01-01T00:00:00Z",
   agreement_version: "2026-08-02",
   created_by: USER_ID,
 };
@@ -320,7 +320,7 @@ describe("GET /api/v1/organizations/:orgId/dashboard", () => {
     });
 
     it("returns 403 when organization is not approved", async () => {
-      setOrgResult({ ...APPROVED_ORG, approval_status: "pending" });
+      setOrgResult({ ...APPROVED_ORG, approved_at: null });
       const res = await GET(makeRequest(), {
         params: Promise.resolve({ orgId: ORG_ID }),
       });
@@ -331,7 +331,7 @@ describe("GET /api/v1/organizations/:orgId/dashboard", () => {
     });
 
     it("returns 403 when org is rejected", async () => {
-      setOrgResult({ ...APPROVED_ORG, approval_status: "rejected" });
+      setOrgResult({ ...APPROVED_ORG, approved_at: null });
       const res = await GET(makeRequest(), {
         params: Promise.resolve({ orgId: ORG_ID }),
       });
@@ -387,14 +387,14 @@ describe("GET /api/v1/organizations/:orgId/dashboard", () => {
       expect(json.data).toHaveProperty("recent_tournaments");
     });
 
-    it("includes organization id, name, and approval_status", async () => {
+    it("includes organization id and name", async () => {
       const res = await GET(makeRequest(), {
         params: Promise.resolve({ orgId: ORG_ID }),
       });
       const { data } = await res.json();
       expect(data.organization.id).toBe(ORG_ID);
       expect(data.organization.name).toBe("KL Chess Association");
-      expect(data.organization.approval_status).toBe("approved");
+      expect(data.organization).not.toHaveProperty("approval_status");
     });
 
     it("exposes agreement_version so the dashboard can gate on it", async () => {

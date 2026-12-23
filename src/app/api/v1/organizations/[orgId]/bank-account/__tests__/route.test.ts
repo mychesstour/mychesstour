@@ -328,7 +328,10 @@ describe("PUT /api/v1/organizations/[orgId]/bank-account — CHIP Send registrat
 
   function asApproved(status = "approved") {
     single().mockResolvedValue({
-      data: { id: ORG_ID, approval_status: status },
+      data: {
+        id: ORG_ID,
+        approved_at: status === "approved" ? "2026-01-01T00:00:00Z" : null,
+      },
       error: null,
     });
   }

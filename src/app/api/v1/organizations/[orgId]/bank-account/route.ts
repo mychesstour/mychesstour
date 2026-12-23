@@ -58,7 +58,7 @@ async function authorize(
 
   const { data: org, error: orgError } = await supabaseAdmin
     .from("organizations")
-    .select("id, approval_status")
+    .select("id, approved_at")
     .eq("id", orgId)
     .is("deleted_at", null)
     .single();
@@ -80,7 +80,7 @@ async function authorize(
     };
   }
 
-  // Deliberately no approval_status check: an organization must be able to fix
+  // Deliberately no approved_at check: an organization must be able to fix
   // its bank details while pending, and after a rejection, otherwise a typo at
   // application time is unrecoverable.
   const allowed = await hasOrgPermission(orgId, permission);
@@ -101,8 +101,7 @@ async function authorize(
 
   return {
     userId: claims.id,
-    approved:
-      (org as { approval_status?: string }).approval_status === "approved",
+    approved: org.approved_at !== null,
   };
 }
 

@@ -27,9 +27,7 @@ async function handlePost(
 
   const { data: row, error } = await supabaseAdmin
     .from("organization_bank_accounts")
-    .select(
-      "id, status, is_active, organization:organizations(approval_status)",
-    )
+    .select("id, status, is_active, organization:organizations(approved_at)")
     .eq("id", id)
     .maybeSingle();
   if (error) {
@@ -39,7 +37,7 @@ async function handlePost(
     );
   }
   if (!row) return errorResponse("NOT_FOUND", "Bank account not found", 404);
-  if (row.organization?.approval_status !== "approved") {
+  if (!row.organization?.approved_at) {
     return errorResponse(
       "NOT_APPROVED",
       "The organization isn't approved, so its account isn't registered yet.",

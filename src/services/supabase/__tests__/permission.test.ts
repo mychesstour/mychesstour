@@ -44,7 +44,7 @@ function mockAdminNavQueries(
   const membershipsChain = {
     select: vi.fn().mockReturnValue({
       eq: vi.fn().mockReturnValue({
-        eq: vi.fn().mockReturnValue({
+        not: vi.fn().mockReturnValue({
           is: vi.fn().mockReturnValue({
             order: vi.fn().mockResolvedValue({ data: orgRows }),
           }),

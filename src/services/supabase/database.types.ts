@@ -541,31 +541,19 @@ isOneToOne: true
                   ]
                 },"organizations": {
                   Row: {
-                    "agreement_accepted_at": string | null,"agreement_accepted_by": string | null,"agreement_version": string | null,"approval_status": Database["public"]['Enums']["approval_status"],"avatar_path": string | null,"created_at": string,"created_by": string | null,"deleted_at": string | null,"description": string | null,"email": string | null,"entity_type": Database["public"]['Enums']["org_entity_type"],"id": string,"links": Json | null,"name": string,"partnership_ended_at": string | null,"past_tournament_refs": string | null,"phone": string | null,"registration_number": string | null,"rejection_reason": string | null,"reviewed_at": string | null,"reviewed_by": string | null,"updated_at": string
+                    "agreement_accepted_at": string | null,"agreement_accepted_by": string | null,"agreement_version": string | null,"approval_status": Database["public"]['Enums']["approval_status"],"approved_at": string | null,"avatar_path": string | null,"created_at": string,"created_by": string | null,"deleted_at": string | null,"description": string | null,"email": string | null,"entity_type": Database["public"]['Enums']["org_entity_type"],"id": string,"links": Json | null,"name": string,"partnership_ended_at": string | null,"past_tournament_refs": string | null,"phone": string | null,"registration_number": string | null,"rejection_reason": string | null,"reviewed_at": string | null,"reviewed_by": string | null,"slug": string | null,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "agreement_accepted_at"?: string | null,"agreement_accepted_by"?: string | null,"agreement_version"?: string | null,"approval_status"?: Database["public"]['Enums']["approval_status"],"avatar_path"?: string | null,"created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"description"?: string | null,"email"?: string | null,"entity_type": Database["public"]['Enums']["org_entity_type"],"id"?: string,"links"?: Json | null,"name": string,"partnership_ended_at"?: string | null,"past_tournament_refs"?: string | null,"phone"?: string | null,"registration_number"?: string | null,"rejection_reason"?: string | null,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"updated_at"?: string
+                    "agreement_accepted_at"?: string | null,"agreement_accepted_by"?: string | null,"agreement_version"?: string | null,"approval_status"?: Database["public"]['Enums']["approval_status"],"approved_at"?: string | null,"avatar_path"?: string | null,"created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"description"?: string | null,"email"?: string | null,"entity_type": Database["public"]['Enums']["org_entity_type"],"id"?: string,"links"?: Json | null,"name": string,"partnership_ended_at"?: string | null,"past_tournament_refs"?: string | null,"phone"?: string | null,"registration_number"?: string | null,"rejection_reason"?: string | null,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"slug"?: string | null,"updated_at"?: string
                   }
                   Update: {
-                    "agreement_accepted_at"?: string | null,"agreement_accepted_by"?: string | null,"agreement_version"?: string | null,"approval_status"?: Database["public"]['Enums']["approval_status"],"avatar_path"?: string | null,"created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"description"?: string | null,"email"?: string | null,"entity_type"?: Database["public"]['Enums']["org_entity_type"],"id"?: string,"links"?: Json | null,"name"?: string,"partnership_ended_at"?: string | null,"past_tournament_refs"?: string | null,"phone"?: string | null,"registration_number"?: string | null,"rejection_reason"?: string | null,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"updated_at"?: string
+                    "agreement_accepted_at"?: string | null,"agreement_accepted_by"?: string | null,"agreement_version"?: string | null,"approval_status"?: Database["public"]['Enums']["approval_status"],"approved_at"?: string | null,"avatar_path"?: string | null,"created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"description"?: string | null,"email"?: string | null,"entity_type"?: Database["public"]['Enums']["org_entity_type"],"id"?: string,"links"?: Json | null,"name"?: string,"partnership_ended_at"?: string | null,"past_tournament_refs"?: string | null,"phone"?: string | null,"registration_number"?: string | null,"rejection_reason"?: string | null,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"slug"?: string | null,"updated_at"?: string
                   }
                   Relationships: [
                     {
-      foreignKeyName: "organizations_agreement_accepted_by_fkey"
-      columns: ["agreement_accepted_by"]
-isOneToOne: false
-      referencedRelation: "users"
-      referencedColumns: ["id"]
-    },{
       foreignKeyName: "organizations_created_by_fkey"
       columns: ["created_by"]
-isOneToOne: false
-      referencedRelation: "users"
-      referencedColumns: ["id"]
-    },{
-      foreignKeyName: "organizations_reviewed_by_fkey"
-      columns: ["reviewed_by"]
 isOneToOne: false
       referencedRelation: "users"
       referencedColumns: ["id"]

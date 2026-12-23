@@ -22,7 +22,6 @@ interface DashboardData {
   organization: {
     id: string;
     name: string;
-    approval_status: string;
     agreement_version: string | null;
   };
   // NULL when the organization has no active bank account. Typed here as well

@@ -116,7 +116,7 @@ beforeEach(() => {
   orCalls.length = 0;
   mockGetClaims.mockResolvedValue({ id: USER_ID });
   mockHasPermission.mockResolvedValue(true);
-  tables.organizations = [{ data: { id: ORG_ID, approval_status: "approved" }, error: null }];
+  tables.organizations = [{ data: { id: ORG_ID, approved_at: "2026-01-01T00:00:00Z" }, error: null }];
   tables.payouts = [{ data: [historyRow], error: null }];
   mockRpc.mockResolvedValue({ data: [overviewRow], error: null });
 });
@@ -141,7 +141,7 @@ describe("GET /organizations/[orgId]/payouts: gate", () => {
   });
 
   it("403s on an unapproved organization", async () => {
-    tables.organizations = [{ data: { id: ORG_ID, approval_status: "pending" }, error: null }];
+    tables.organizations = [{ data: { id: ORG_ID, approved_at: null }, error: null }];
     expect((await call()).status).toBe(403);
   });
 

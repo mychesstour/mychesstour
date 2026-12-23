@@ -431,10 +431,10 @@ export async function registerPendingBankAccounts(
   const cutoff = new Date(now.getTime() - BANK_REGISTRATION_GRACE_MINUTES * 60_000);
   const { data, error } = await supabaseAdmin
     .from("organization_bank_accounts")
-    .select("id, organizations!inner(approval_status)")
+    .select("id, organizations!inner(approved_at)")
     .eq("is_active", true)
     .eq("status", "pending")
-    .eq("organizations.approval_status", "approved")
+    .not("organizations.approved_at", "is", null)
     .lt("created_at", cutoff.toISOString())
     .order("created_at", { ascending: true });
   if (error) {

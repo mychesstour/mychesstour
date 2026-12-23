@@ -51,7 +51,7 @@ export async function authorizeTournamentManager(
 
   const { data: org, error: orgError } = await supabaseAdmin
     .from("organizations")
-    .select("id, approval_status")
+    .select("id, approved_at")
     .eq("id", orgId)
     .is("deleted_at", null)
     .single();
@@ -69,7 +69,7 @@ export async function authorizeTournamentManager(
     };
   }
 
-  if (org.approval_status !== "approved") {
+  if (org.approved_at === null) {
     return err("FORBIDDEN", errorText("orgNotApproved"), 403);
   }
 

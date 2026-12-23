@@ -9,7 +9,7 @@ const { mockFrom, mockRpc, mockGetClaims, mockHasPermission } = vi.hoisted(
     }
     builder.then = (onfulfilled: (v: unknown) => unknown) =>
       Promise.resolve({
-        data: { id: "org", approval_status: "approved" },
+        data: { id: "org", approved_at: "2026-01-01T00:00:00Z" },
         error: null,
       }).then(onfulfilled);
     return {

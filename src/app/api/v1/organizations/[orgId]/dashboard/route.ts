@@ -57,7 +57,7 @@ async function handleGet(
   ] = await Promise.all([
     supabaseAdmin
       .from("organizations")
-      .select("id, name, approval_status, agreement_version")
+      .select("id, name, approved_at, agreement_version")
       .eq("id", orgId)
       .is("deleted_at", null)
       .single(),
@@ -88,7 +88,7 @@ async function handleGet(
     );
   }
 
-  if (org.approval_status !== "approved") {
+  if (org.approved_at === null) {
     return NextResponse.json(
       {
         error: {
@@ -225,7 +225,6 @@ async function handleGet(
         organization: {
           id: org.id,
           name: org.name,
-          approval_status: org.approval_status,
           // Drives the re-acceptance gate on the dashboard. NULL for
           // organizations created before the agreement existed, which the gate
           // treats the same as a stale version.

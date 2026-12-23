@@ -18,6 +18,7 @@ const { mockFrom, mockSend, calls, results } = vi.hoisted(() => {
       "in",
       "eq",
       "neq",
+      "not",
       "is",
       "lt",
       "lte",
@@ -80,7 +81,7 @@ describe("loadOrganizerRecipients", () => {
         ],
       ],
       ["in", ["roles.name", ["owner", "admin"]]],
-      ["eq", ["organization.approval_status", "approved"]],
+      ["not", ["organization.approved_at", "is", null]],
       ["is", ["organization.deleted_at", null]],
       ["is", ["user.deleted_at", null]],
     ]);

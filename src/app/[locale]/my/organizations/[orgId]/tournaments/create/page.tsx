@@ -16,7 +16,7 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 interface OrgData {
-  organization: { id: string; name: string; approval_status: string };
+  organization: { id: string; name: string };
 }
 
 async function fetchOrg(orgId: string): Promise<OrgData | null> {

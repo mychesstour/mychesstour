@@ -123,7 +123,7 @@ async function handlePost(
     );
   }
 
-  // Deliberately no approval_status check, unlike the other org routes: a
+  // Deliberately no approved_at check, unlike the other org routes: a
   // pending or rejected organization must still be able to accept a new version
   // of the agreement, otherwise a version bump would strand it permanently.
   const allowed = await hasOrgPermission(orgId, "org.agreement.accept");

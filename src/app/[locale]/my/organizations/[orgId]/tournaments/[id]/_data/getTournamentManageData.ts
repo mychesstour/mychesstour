@@ -150,7 +150,7 @@ async function checkManageAccess(
 ): Promise<TournamentManageFailure | null> {
   const { data: org, error: orgError } = await supabaseAdmin
     .from("organizations")
-    .select("id, approval_status")
+    .select("id, approved_at")
     .eq("id", orgId)
     .is("deleted_at", null)
     .single();
@@ -167,7 +167,7 @@ async function checkManageAccess(
     return internalError(`failed to load organization ${orgId}`, orgError);
   }
 
-  if (org.approval_status !== "approved") {
+  if (org.approved_at === null) {
     return {
       ok: false,
       status: 403,

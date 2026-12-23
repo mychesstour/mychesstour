@@ -20,6 +20,8 @@
 --   E8  signing in to a deactivated account brings it back (#1051): a new
 --       auth.users.last_sign_in_at clears deleted_at; another change to the
 --       auth user doesn't, and no one else's account moves
+--   E9  reads: a user sees their own account, but not once it is
+--       deactivated; an admin holding platform.user.read sees both
 --
 -- HOW TO RUN: paste into the Supabase SQL editor AFTER applying the current
 -- migrations. Runs inside a transaction that ROLLBACKs. A failing assertion
@@ -36,6 +38,8 @@ DECLARE
   v_auth   uuid := gen_random_uuid();
   v_canon  text;
   v_raised boolean;
+  v_admin  uuid;
+  v_count  integer;
 BEGIN
   -- ---- E1 ------------------------------------------------------------------
   IF canonical_email('  Test@Gmail.com ') <> 'test@gmail.com' THEN
@@ -205,6 +209,35 @@ BEGIN
      OR has_function_privilege('authenticated', 'reactivate_account_on_sign_in()', 'EXECUTE') THEN
     RAISE EXCEPTION 'E8 FAILED: the trigger function is executable by a client role';
   END IF;
+
+  -- ---- E9 ------------------------------------------------------------------
+  -- v_mailbox is live again after E8; v_b is still deactivated.
+  v_admin := test.admin();
+  PERFORM set_config('request.jwt.claims',
+    json_build_object('sub', v_mailbox, 'role', 'authenticated')::text, true);
+  SET LOCAL ROLE authenticated;
+  SELECT count(*) INTO v_count FROM users WHERE id IN (v_mailbox, v_b);
+  RESET ROLE;
+  IF v_count <> 1 THEN
+    RAISE EXCEPTION 'E9 FAILED: a live account reads % rows, not its own', v_count;
+  END IF;
+  PERFORM set_config('request.jwt.claims',
+    json_build_object('sub', v_b, 'role', 'authenticated')::text, true);
+  SET LOCAL ROLE authenticated;
+  SELECT count(*) INTO v_count FROM users WHERE id IN (v_mailbox, v_b);
+  RESET ROLE;
+  IF v_count <> 0 THEN
+    RAISE EXCEPTION 'E9 FAILED: a deactivated account reads % rows', v_count;
+  END IF;
+  PERFORM set_config('request.jwt.claims',
+    json_build_object('sub', v_admin, 'role', 'authenticated')::text, true);
+  SET LOCAL ROLE authenticated;
+  SELECT count(*) INTO v_count FROM users WHERE id IN (v_mailbox, v_b);
+  RESET ROLE;
+  IF v_count <> 2 THEN
+    RAISE EXCEPTION 'E9 FAILED: the admin reads % of the 2 accounts', v_count;
+  END IF;
+  PERFORM set_config('request.jwt.claims', '{}', true);
 
   RAISE NOTICE 'ALL SCENARIOS PASSED';
 END;

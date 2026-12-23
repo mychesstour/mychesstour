@@ -5,7 +5,7 @@ const { builder, result } = vi.hoisted(() => {
     value: { data: [], error: null },
   };
   const builder: Record<string, ReturnType<typeof vi.fn> | unknown> = {};
-  for (const m of ["select", "eq", "neq", "is", "order"]) {
+  for (const m of ["select", "eq", "neq", "not", "is", "order"]) {
     builder[m] = vi.fn(() => builder);
   }
   builder.then = (ok: (v: unknown) => unknown) =>
@@ -30,10 +30,7 @@ describe("loadUnverifiedBankAccounts", () => {
     const b = builder as Record<string, ReturnType<typeof vi.fn>>;
     expect(b.eq).toHaveBeenCalledWith("is_active", true);
     expect(b.neq).toHaveBeenCalledWith("status", "verified");
-    expect(b.eq).toHaveBeenCalledWith(
-      "organization.approval_status",
-      "approved",
-    );
+    expect(b.not).toHaveBeenCalledWith("organization.approved_at", "is", null);
     expect(b.is).toHaveBeenCalledWith("organization.deleted_at", null);
     expect(b.order).toHaveBeenCalledWith("created_at", { ascending: true });
   });

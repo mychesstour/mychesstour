@@ -132,7 +132,7 @@ beforeEach(() => {
 
 function asOrgOwner() {
   builders.organizations.result = {
-    data: { id: ORG_ID, approval_status: "approved" },
+    data: { id: ORG_ID, approved_at: "2026-01-01T00:00:00Z" },
     error: null,
   };
   builders.organization_memberships.result = {
@@ -233,7 +233,7 @@ describe("commission_rate", () => {
 describe("getTournamentManageData", () => {
   it("still scopes the tournament read to the manager's organization", async () => {
     builders.organizations.result = {
-      data: { id: ORG_ID, approval_status: "approved" },
+      data: { id: ORG_ID, approved_at: "2026-01-01T00:00:00Z" },
       error: null,
     };
     builders.organization_memberships.result = {
