@@ -43,7 +43,9 @@ const INITIAL = {
   feesData: {
     standardFee: 22,
     tiers: [],
-    standardLate: null,
+    earlyBird: null,
+    late: null,
+    sameOffsets: true,
     preservedFees: [],
   },
   prizesData: { categories: [], specialPrizes: [] },

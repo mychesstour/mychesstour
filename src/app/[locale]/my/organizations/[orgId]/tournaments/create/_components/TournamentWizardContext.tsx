@@ -26,6 +26,7 @@ import {
   type EditableField,
 } from "@/lib/tournaments/edit-policy";
 import type { CommissionTerms } from "@/lib/commission/terms";
+import { NO_FEES } from "./entryFees";
 
 export const WIZARD_STEPS = [
   { id: "basic-info" },
@@ -43,13 +44,6 @@ const initialBasicInfo: BasicInfoData = {
   venueCountry: DEFAULT_COUNTRY_CODE,
   venueState: "",
   venueCity: "",
-};
-
-const initialFeesData: FeesData = {
-  standardFee: "",
-  tiers: [],
-  standardLate: null,
-  preservedFees: [],
 };
 
 const initialPrizesData: PrizesData = {
@@ -181,7 +175,7 @@ export function TournamentWizardProvider({
   const [basicInfoData, setBasicInfoData] =
     useState<BasicInfoData>(initialBasicInfo);
   const [formatData, setFormatData] = useState<FormatData>(initialFormatData);
-  const [feesData, setFeesData] = useState<FeesData>(initialFeesData);
+  const [feesData, setFeesData] = useState<FeesData>(NO_FEES);
   const [prizesData, setPrizesData] = useState<PrizesData>(initialPrizesData);
   const [payoutData, setPayoutData] = useState<PayoutData>(initialPayoutData);
   const [tournamentId, setTournamentId] = useState<string | null>(null);
@@ -208,7 +202,7 @@ export function TournamentWizardProvider({
     if (saved) {
       setBasicInfoData(saved.basicInfoData ?? initialBasicInfo);
       setFormatData({ ...initialFormatData, ...saved.formatData });
-      setFeesData(saved.feesData ?? initialFeesData);
+      setFeesData({ ...NO_FEES, ...saved.feesData });
       setPrizesData(saved.prizesData ?? initialPrizesData);
       // Once the nomination is locked, the server's copy wins over a session
       // saved before the lock: the controls are disabled, so an unsaved pick

@@ -65,7 +65,9 @@ const INITIAL: PersistedState = {
   feesData: {
     standardFee: 50,
     tiers: [],
-    standardLate: null,
+    earlyBird: null,
+    late: null,
+    sameOffsets: true,
     preservedFees: [],
   },
   prizesData: { categories: [], specialPrizes: [] },

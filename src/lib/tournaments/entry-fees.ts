@@ -46,11 +46,17 @@ export interface EntryFee extends EntryFeeInput {
 }
 
 export const ENTRY_FEE_COLUMNS =
-  "id, tier, amount_cents, titles, min_rating, max_rating, min_age, max_age, early_bird_until, early_bird_discount_cents, late_from, late_fee_cents";
+  "id, tier, amount_cents, titles, min_rating, max_rating, min_age, max_age, nationality, early_bird_until, early_bird_discount_cents, late_from, late_fee_cents";
 
 export type EntryFeeConditions = Pick<
   EntryFee,
-  "tier" | "titles" | "min_rating" | "max_rating" | "min_age" | "max_age"
+  | "tier"
+  | "titles"
+  | "min_rating"
+  | "max_rating"
+  | "min_age"
+  | "max_age"
+  | "nationality"
 >;
 
 type EntryFeeProblem =

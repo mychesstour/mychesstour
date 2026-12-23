@@ -5,6 +5,8 @@ import { useLocale, useTranslations } from "next-intl";
 import type { Locale } from "@/i18n/locales";
 import { useTournamentWizard } from "../TournamentWizardContext";
 import type { FeeTier } from "../../types";
+import { offsetsOf, toCents } from "../entryFees";
+import { countryName } from "@/lib/reference/countries";
 import { useFormatLabel } from "@/app/[locale]/tournaments/_components/useFormatLabel";
 import {
   VENUE_TIME_ZONES,
@@ -40,13 +42,8 @@ function fmtDateTime(local: string, timeZone: string, locale: Locale): string {
 function tierSubLabel(
   tier: FeeTier,
   t: ReturnType<typeof useTranslations<"Wizard.review">>,
-  locale: Locale,
 ): string {
   switch (tier.type) {
-    case "early_bird":
-      return tier.validUntil
-        ? t("until", { date: fmtDate(tier.validUntil, locale) })
-        : "";
     case "titled_players":
       return tier.titles.length > 0 ? tier.titles.join(", ") : "";
     case "rating_based":
@@ -59,6 +56,8 @@ function tierSubLabel(
         return t("ageYears", { from: tier.ageFrom, to: tier.ageTo });
       }
       return "";
+    case "nationality":
+      return tier.nationality ? countryName(tier.nationality) : "";
     case "oku":
       return "";
   }
@@ -239,17 +238,33 @@ export default function ReviewStep() {
   // ── Entry Fees ────────────────────────────────────────────
 
   const stdFee = Number(feesData.standardFee) || 0;
+  const periodPrices = (tier: FeeTier | null) => {
+    const normal = toCents(tier ? tier.amount : feesData.standardFee);
+    const { earlyBirdDiscountCents, lateFeeCents } = offsetsOf(feesData, tier);
+    return [
+      earlyBirdDiscountCents > 0 &&
+        t("earlyBirdPrice", {
+          amount: fmtRM((normal - earlyBirdDiscountCents) / 100),
+        }),
+      lateFeeCents > 0 &&
+        t("latePrice", { amount: fmtRM((normal + lateFeeCents) / 100) }),
+    ]
+      .filter(Boolean)
+      .join(" · ");
+  };
   const allTiers = [
     {
       id: "standard",
       label: tChess("standardFee"),
       subLabel: "",
+      periods: periodPrices(null),
       organiserFee: stdFee,
     },
     ...feesData.tiers.map((tier) => ({
-      id: tier.type,
+      id: tier.id,
       label: tWizard(`tierTypes.${tier.type}`),
-      subLabel: tierSubLabel(tier, t, locale),
+      subLabel: tierSubLabel(tier, t),
+      periods: periodPrices(tier),
       organiserFee: Number(tier.amount) || 0,
     })),
   ];
@@ -309,6 +324,11 @@ export default function ReviewStep() {
                   {tier.subLabel && (
                     <span className="text-text-disabled ml-1.5 text-xs">
                       ({tier.subLabel})
+                    </span>
+                  )}
+                  {tier.periods && (
+                    <span className="text-text-disabled block text-xs">
+                      {tier.periods}
                     </span>
                   )}
                 </span>

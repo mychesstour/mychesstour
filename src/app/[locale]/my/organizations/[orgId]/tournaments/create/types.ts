@@ -95,58 +95,37 @@ export interface FormatData {
   schedule: ScheduleRow[];
 }
 
-/**
- * The fee tiers the wizard edits. `early_bird` is the standard fee's early-bird
- * price; the others are rows of `tournament_entry_fees`. A registration points
- * at its fee row (`registrations.entry_fee_id`), and so does a cart item. See
- * Wizard.tierTypes for the UI copy.
- */
 export type TierType =
-  | "early_bird"
   | "titled_players"
   | "rating_based"
   | "age_based"
+  | "nationality"
   | "oku";
 
-/**
- * A fee tier as the wizard edits it. No row id: the wizard offers each tier
- * type once (FeesStep only offers types not already present), so it is the
- * row key. Amounts are in ringgit and bounds may be "" while a field is
- * cleared; `ageTo` is the oldest age that qualifies, one under `max_age`.
- */
 export interface FeeTier {
+  id: string;
   type: TierType;
   amount: number | "";
-  validUntil: string;
-  /**
-   * The `early_bird_until` instant this tier hydrated from, kept so an untouched
-   * date is written back as it was: `validUntil` is only its calendar date.
-   */
-  validUntilSource?: string;
   titles: string[];
   ratingFrom: number | "";
   ratingTo: number | "";
   ageFrom: number | "";
   ageTo: number | "";
-  periods?: FeePeriods;
+  nationality: string;
+  earlyBirdDiscount: number | "";
+  lateFee: number | "";
 }
-
-export type FeePeriods = Pick<
-  EntryFeeInput,
-  | "early_bird_until"
-  | "early_bird_discount_cents"
-  | "late_from"
-  | "late_fee_cents"
->;
 
 export interface FeesData {
   standardFee: number | "";
+  earlyBird: {
+    discount: number | "";
+    lastDay: string;
+    source?: string;
+  } | null;
+  late: { fee: number | ""; hoursBefore: number } | null;
+  sameOffsets: boolean;
   tiers: FeeTier[];
-  /**
-   * What the wizard has no editor for yet (a late fee, a nationality fee, a second
-   * fee of one tier), carried through so a save doesn't delete it.
-   */
-  standardLate: Pick<EntryFeeInput, "late_from" | "late_fee_cents"> | null;
   preservedFees: EntryFeeInput[];
 }
 

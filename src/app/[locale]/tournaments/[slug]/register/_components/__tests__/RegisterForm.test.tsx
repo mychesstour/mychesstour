@@ -1078,6 +1078,43 @@ describe("RegisterForm", () => {
       expect(screen.getByText("Includes a late fee of RM5.00")).toBeDefined();
     });
 
+    it("offers a nationality fee to players of that country, and asks when it's unknown", () => {
+      const renderFor = (nationality: string | null) =>
+        render(
+          <RegisterForm
+            tournament={makeTournament([
+              feeRow({
+                id: 2,
+                tier: "nationality",
+                amount_cents: 1000,
+                nationality: "MY",
+              }),
+            ])}
+            userId="u1"
+            playerProfile={{ ...MALE_PROFILE, nationality }}
+          />,
+        );
+      const malaysian = renderFor("MY");
+      expect(selectEl(malaysian.container).value).toBe("2");
+      expect(screen.getByText("Malaysia")).toBeDefined();
+      malaysian.unmount();
+
+      const singaporean = renderFor("SG");
+      expect(selectEl(singaporean.container).value).toBe("1");
+      fireEvent.change(selectEl(singaporean.container), {
+        target: { value: "2" },
+      });
+      expect(
+        screen.getByText("This fee is for Malaysia players only."),
+      ).toBeDefined();
+      singaporean.unmount();
+
+      renderFor(null);
+      expect(
+        screen.getByText("A few details are needed for this tournament"),
+      ).toBeDefined();
+    });
+
     it("offers the OKU fee to a player with a verified OKU card only", () => {
       const fees = [feeRow({ id: 2, tier: "oku", amount_cents: 1000 })];
       const verified = render(

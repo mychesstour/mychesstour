@@ -536,7 +536,8 @@
       "ratingMax": "Your rating exceeds the maximum for this fee ({max}).",
       "tooYoung": "You must be at least {min} years old on {date}.",
       "tooOld": "You must be under {max} years old on {date}.",
-      "oku": "This fee is for verified OKU players only — get verified in Settings."
+      "oku": "This fee is for verified OKU players only — get verified in Settings.",
+      "nationality": "This fee is for {country} players only."
     },
     "profile": {
       "heading": "A few details are needed for this tournament",
@@ -1540,10 +1541,10 @@
       "scheduleMax": "A schedule can have at most {max} items."
     },
     "tierTypes": {
-      "early_bird": "Early Bird",
       "titled_players": "Titled Players",
       "rating_based": "Rating-Based",
       "age_based": "Age-Based",
+      "nationality": "Nationality",
       "oku": "OKU"
     },
     "commission": {
@@ -1555,37 +1556,33 @@
     },
     "fees": {
       "heading": "Entry Fees",
-      "intro": "Set the standard fee, then add optional tiers for early bird, titled players, rating-based, age-based, or OKU discounts.",
+      "intro": "Set the standard fee, with an early-bird discount and a late fee if you want them. Then add other fees, each for one kind of player.",
       "commissionBanner": "MY Chess Tour deducts its platform commission from each entry fee. Players pay the fee you set, and you receive the rest. To keep your margin, raise your fee to cover it.",
       "commissionBannerRate": "MY Chess Tour deducts its platform commission of <strong>{rate}</strong> from each entry fee. Players pay the fee you set, and you receive the rest. To keep your margin, raise your fee to cover it.",
       "playerPays": "Player pays",
       "free": "Free",
       "commission": "Commission ({rate})",
       "youReceive": "You receive",
-      "removeTier": "Remove {label} tier",
+      "removeTier": "Remove {label} fee",
       "standardFee": "Standard Fee",
       "standard": "Standard",
-      "standardHint": "The base entry fee applied to all players by default. This tier cannot be removed.",
-      "additional": "Additional Fee Tiers",
-      "additionalHint": "Optional. Players who qualify will see these options during registration.",
-      "validUntil": "Valid until",
-      "earlyBirdHint": "Players who register on or before this date will pay this fee instead of the standard fee.",
+      "standardHint": "The normal price for every player who has no other fee. This fee cannot be removed.",
+      "additional": "Other Fees",
+      "additionalHint": "Optional. Each has one condition: titles, a rating range, an age range, a nationality or OKU. Players choose among the fees they qualify for.",
       "appliesToTitles": "Applies to titles:",
       "ratingFrom": "Rating from",
       "to": "to",
-      "ratingHint": "Players with a rating within this range will see this fee option.",
+      "ratingHint": "Players with a rating within this range will see this fee option. Start from 1 or more to leave out unrated players.",
       "ageFrom": "Age from",
       "yearsOld": "years old",
       "ageHint": "Players within this age range will see this fee option.",
-      "addTier": "+ Add Fee Tier",
-      "tip": "💡 Players will see the fee tiers they qualify for during registration. The breakdown updates automatically as you change amounts.",
+      "addTier": "+ Add Fee",
+      "tip": "💡 Players see the fees they qualify for when they register, at the price for that day.",
       "errors": {
         "standardRequired": "Standard fee is required.",
         "negative": "Fee cannot be negative.",
         "minimumFee": "A paid fee is at least RM5.",
-        "earlyBirdBelowStandard": "Must be less than the standard fee, and at least RM5.",
         "amountRequired": "Fee amount is required.",
-        "validUntilRequired": "Valid-until date is required.",
         "earlyBirdAfterDeadline": "Must be on or before the registration deadline.",
         "titlesRequired": "Select at least one title.",
         "ratingFromRequired": "Rating from is required.",
@@ -1594,15 +1591,45 @@
         "ratingOrder": "Must be ≥ rating from.",
         "ageFromRequired": "Age from is required.",
         "ageToRequired": "Age to is required.",
-        "ageOrder": "Must be ≥ age from."
+        "ageOrder": "Must be ≥ age from.",
+        "discountRequired": "Enter the discount.",
+        "earlyBirdTooLow": "The early-bird price must be at least RM5.",
+        "sharedDiscountTooHigh": "The early-bird discount leaves this under RM5. Raise the fee, or set the discount for each fee.",
+        "lastDayRequired": "Last day is required.",
+        "earlyBirdAfterLate": "Must end before the late fee starts.",
+        "lateFeeRequired": "Enter the late fee.",
+        "startDateFirst": "Set the start date in the Format step first.",
+        "lateAfterDeadline": "Registration closes before the late fee would start. Move the deadline later, or turn the late fee off.",
+        "nationalityRequired": "Select a country."
       },
-      "okuHint": "Players with a verified OKU card will see this fee option."
+      "okuHint": "Players with a verified OKU card will see this fee option.",
+      "earlyBirdToggle": "Early-bird discount",
+      "discount": "Discount",
+      "lastDay": "Last day",
+      "lateToggle": "Late fee",
+      "lateFee": "Late fee",
+      "lateStart": "Starts",
+      "lateStartOn": "{date}, {hours} hours before the start date",
+      "lateStartHours": "{hours} hours before the start date",
+      "sameOffsets": "Use the same early-bird discount and late fee for every fee",
+      "sameOffsetsHint": "Turn this off to set them for each fee. The dates stay the same.",
+      "freeNoOffsets": "A free fee stays free, with no early bird or late fee.",
+      "normalFee": "{label} fee",
+      "tierDiscount": "{label} early-bird discount",
+      "tierLateFee": "{label} late fee",
+      "period": {
+        "early": "Early bird",
+        "normal": "Normal",
+        "late": "Late"
+      },
+      "selectCountry": "Select country",
+      "titledHint": "Players with one of these titles will see this fee option.",
+      "nationalityHint": "Players of this nationality will see this fee option."
     },
     "review": {
       "heading": "Review & Publish",
       "intro": "Review your tournament details before publishing or saving as a draft.",
       "edit": "Edit",
-      "until": "until {date}",
       "ageYears": "{from}–{to} yrs",
       "rows": {
         "name": "Name",
@@ -1641,7 +1668,9 @@
       "nominatedPending": "{name} (must accept before anything changes)",
       "yourOrg": "Your organization",
       "schedule": "Schedule",
-      "scheduleItems": "{count, plural, =0 {No schedule} one {# item} other {# items}}"
+      "scheduleItems": "{count, plural, =0 {No schedule} one {# item} other {# items}}",
+      "earlyBirdPrice": "Early bird {amount}",
+      "latePrice": "Late {amount}"
     },
     "payout": {
       "heading": "Payout Recipient",
@@ -2110,7 +2139,9 @@
     "scheduleOutsideDates": "\"{title}\" falls outside the tournament's dates.",
     "scheduleTooMany": "A schedule can have at most {max} items.",
     "scheduleInvalid": "The schedule couldn't be saved. Check that every item has a title and falls within the tournament's dates.",
-    "tierOku": "This fee is for verified OKU players only"
+    "tierOku": "This fee is for verified OKU players only",
+    "tierNationality": "This fee is for {country} players only",
+    "tierNationalityMissing": "{subject, select, self {Your} other {{name}'s}} profile is missing a nationality required for this fee"
   },
   "Emails": {
     "greetingFallback": "there",

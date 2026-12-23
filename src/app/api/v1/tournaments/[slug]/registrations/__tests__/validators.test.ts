@@ -693,6 +693,20 @@ describe("checkFeeTierEligibility", () => {
       ).toBeNull();
     });
 
+    it("keeps a nationality fee for players of that country", async () => {
+      const check = (nationality: string | null) =>
+        checkFeeTierEligibility(
+          feeRow({ tier: "nationality", nationality: "MY" }),
+          makeProfile({ nationality }),
+          CUTOFF,
+          FIDE("classical"),
+        );
+      expect(check("MY")).toBeNull();
+      expect(check("SG")!.status).toBe(400);
+      expect((await check("SG")!.json()).error.message).toContain("Malaysia");
+      expect(check(null)!.status).toBe(422);
+    });
+
     it("keeps the OKU fee for players with a verified OKU card", async () => {
       const oku = feeRow({ tier: "oku" });
       const check = (oku_verified: boolean | null) =>
