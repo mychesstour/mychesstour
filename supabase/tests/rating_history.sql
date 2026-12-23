@@ -62,8 +62,11 @@ DECLARE
   v_row     fide_ratings;
   v_failed  boolean;
 BEGIN
-  -- FIDE's record comes first: ratings and claims need the id in fide_players.
+  -- The federations' records come first: ratings and claims need the id in
+  -- fide_players / national_players.
   INSERT INTO fide_players (id, name) VALUES (900001, 'History, One'), (900002, 'History, Two');
+  INSERT INTO national_players (id, country, name)
+    VALUES (700001, 'MY', 'History One'), (700002, 'MY', 'History Two');
 
   -- ===== R1: one row per month, the later sync winning =======================
   PERFORM pg_temp.sync(900001, v_this, 1500::smallint, NULL);
