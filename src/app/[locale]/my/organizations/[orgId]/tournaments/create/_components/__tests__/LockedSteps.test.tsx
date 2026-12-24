@@ -158,10 +158,11 @@ describe("wizard steps under the edit policy", () => {
     expect(screen.queryByText(/can only go up/i)).toBeNull();
   });
 
-  it("locks an unset limit after a payment, since none can be added", async () => {
+  it("lets a limit be set after a payment when there is none", async () => {
     renderStep(<FormatStep />, "paid", null);
     await screen.findByText(/format & schedule/i);
-    expect(field(/max participants/i).disabled).toBe(true);
+    expect(field(/max participants/i).disabled).toBe(false);
+    screen.getByText(/new limit must be more than/i);
   });
 
   it("accepts an empty maximum as no limit", async () => {

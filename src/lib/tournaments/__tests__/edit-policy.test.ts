@@ -157,9 +157,9 @@ describe("capacity", () => {
     );
   });
 
-  it("treats null as no limit", () => {
+  it("lets the limit be removed, and set where there is none", () => {
     expect(isChangeAllowed("max_participants", "paid", 32, null)).toBe(true);
-    expect(isChangeAllowed("max_participants", "paid", null, 64)).toBe(false);
+    expect(isChangeAllowed("max_participants", "paid", null, 64)).toBe(true);
     expect(isChangeAllowed("max_participants", "published", null, 64)).toBe(
       true,
     );
