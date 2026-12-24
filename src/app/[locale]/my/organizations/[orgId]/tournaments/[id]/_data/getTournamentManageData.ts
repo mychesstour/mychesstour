@@ -270,7 +270,7 @@ async function loadTournamentManageData(
     created_at: entry.created_at,
   }));
 
-  const total = participants.length;
+  const total = roster.entries.filter((entry) => !entry.dispute_lost).length;
   const confirmed = participants.filter(
     (p) => p.status === "confirmed" && !p.charged_back,
   ).length;

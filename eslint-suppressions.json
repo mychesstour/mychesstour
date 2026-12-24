@@ -706,7 +706,7 @@
   },
   "src/app/api/v1/admin/dashboard/__tests__/route.test.ts": {
     "local/no-comments": {
-      "count": 43
+      "count": 42
     }
   },
   "src/app/api/v1/admin/dashboard/route.ts": {
@@ -906,7 +906,7 @@
   },
   "src/app/api/v1/organizations/[orgId]/dashboard/__tests__/route.test.ts": {
     "local/no-comments": {
-      "count": 51
+      "count": 47
     }
   },
   "src/app/api/v1/organizations/[orgId]/dashboard/route.ts": {

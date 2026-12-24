@@ -4,6 +4,7 @@ import {
 } from "@/lib/tournaments/entry-fees";
 import { sortedPrizeCategories } from "@/lib/tournaments/prizes";
 import { supabaseAdmin } from "@/services/supabase/admin";
+import { loadParticipantCounts } from "@/services/registrations/participant-counts";
 import { NextRequest, NextResponse } from "next/server";
 import { resolveTimeZone } from "@/lib/tournaments/datetime";
 import { internalErrorResponse } from "@/lib/http/internal-error";
@@ -56,11 +57,7 @@ async function handleGet(
 
   const t = row;
 
-  const { count: currentParticipants } = await supabaseAdmin
-    .from("registrations")
-    .select("*", { count: "exact", head: true })
-    .eq("tournament_id", t.id)
-    .eq("status", "confirmed");
+  const { counts: participantCounts } = await loadParticipantCounts([t.id]);
 
   const org = t.organizations;
 
@@ -91,7 +88,7 @@ async function handleGet(
       .sort((a, b) => a.sort_order - b.sort_order)
       .map(({ title, starts_at, ends_at }) => ({ title, starts_at, ends_at })),
     max_participants: t.max_participants,
-    current_participants: currentParticipants ?? 0,
+    current_participants: participantCounts[t.id] ?? 0,
     status: t.status,
     published_at: t.published_at,
     updated_at: t.updated_at,

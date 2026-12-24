@@ -557,7 +557,7 @@ export default function TournamentManageClient({
       <div>
         <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
           <h2 className="font-cinzel text-text-primary text-base font-bold tracking-wide">
-            {t("participants", { count: stats.total })}
+            {t("participants", { count: participants.length })}
           </h2>
           {participants.length > 0 && (
             <div className="flex flex-wrap items-center gap-2">

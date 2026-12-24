@@ -273,7 +273,7 @@ BEGIN
   PERFORM record_chargeback('tp_cb', 'tp_purchase', 10000, NULL);
   PERFORM pg_temp.expect_refusal('R2 charged back', pg_temp.record(v_t, v_second, v_p[2], v_owner), 'winner_charged_back');
   PERFORM record_chargeback_reversal('tp_cb', 'tp_purchase');
-  IF EXISTS (SELECT 1 FROM charged_back_registrations(v_t)) THEN
+  IF EXISTS (SELECT 1 FROM charged_back_registrations(ARRAY[v_t])) THEN
     RAISE EXCEPTION 'R2 FAIL: a dispute won should make the player eligible again';
   END IF;
   PERFORM pg_temp.expect_refusal('R2 future', pg_temp.record(v_future, pg_temp.prize(v_future, 'Open', 2), v_p[1], v_owner), 'tournament_not_finished');
