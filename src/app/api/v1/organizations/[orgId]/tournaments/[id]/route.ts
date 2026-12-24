@@ -870,12 +870,7 @@ async function handlePatch(
         {
           error: {
             code: "VALIDATION_ERROR",
-            message: errorText(
-              tournament.max_participants === null
-                ? "newLimitAboveTaken"
-                : "capacityBelowTaken",
-              { taken },
-            ),
+            message: errorText("capacityBelowTaken", { taken }),
           },
         },
         { status: 422 },
