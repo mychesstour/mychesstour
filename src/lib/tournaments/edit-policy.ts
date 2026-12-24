@@ -97,13 +97,6 @@ export function isIncreaseOnly(
   );
 }
 
-const NO_LIMIT = Infinity;
-
-function limitOf(value: unknown): number {
-  if (value === null) return NO_LIMIT;
-  return typeof value === "number" ? value : NaN;
-}
-
 export function isChangeAllowed(
   field: EditableField,
   stage: EditStage,
@@ -112,7 +105,10 @@ export function isChangeAllowed(
 ): boolean {
   if (!isFieldEditable(field, stage)) return false;
   if (!isIncreaseOnly(field, stage)) return true;
-  return limitOf(after) > limitOf(before);
+  if (before === null || after === null) return true;
+  return (
+    typeof before === "number" && typeof after === "number" && after > before
+  );
 }
 
 export function lockedFields(stage: EditStage): EditableField[] {
