@@ -114,7 +114,7 @@ GRANT EXECUTE ON FUNCTION replace_tournament_prizes(uuid, uuid, jsonb) TO servic
 -- An organizer records the winner of a prize (#831), from the tournament's
 -- last day of play until results_final_on (venue date). The winner must hold
 -- a confirmed registration whose fee wasn't charged back
--- (charged_back_registrations, 473). Takes the tournament row lock, so it is ordered
+-- (charged_back_registrations, 383). Takes the tournament row lock, so it is ordered
 -- against a prize edit or a cancellation. Returns the prize id.
 -- Refusals are P0001 'TOURNAMENT_WINNER_NOT_ALLOWED: <code>'; a missing
 -- tournament or prize is P0002; a prize that already has a winner, or a
@@ -180,7 +180,7 @@ BEGIN
     RAISE EXCEPTION 'TOURNAMENT_WINNER_NOT_ALLOWED: winner_not_registered' USING ERRCODE = 'P0001';
   END IF;
   IF EXISTS (
-    SELECT 1 FROM charged_back_registrations(p_tournament_id) c
+    SELECT 1 FROM charged_back_registrations(ARRAY[p_tournament_id]) c
     JOIN registrations r ON r.id = c.registration_id
     WHERE r.player_id = p_player_id
   ) THEN

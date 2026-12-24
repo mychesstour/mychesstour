@@ -35,7 +35,8 @@ $$;
 
 -- The seats a tournament has given out: confirmed registrations, plus holds:
 -- a registration whose current line is on a pending checkout attempt that
--- hasn't reached its due_at. The one definition of "taken", shared by the
+-- hasn't reached its due_at. A chargeback closed as lost frees the seat
+-- (charged_back_registrations). The one definition of "taken", shared by the
 -- capacity guard (assert_tournament_capacity) and the capacity floor
 -- (guard_tournament_seats_taken). p_exclude_registration_id lets a resume
 -- ignore its own row. Counts without locking: callers hold the tournament
@@ -55,7 +56,13 @@ AS $$
   LEFT JOIN checkout_attempts a ON a.id = p.checkout_attempt_id
   WHERE r.tournament_id = p_tournament_id
     AND (
-      r.status = 'confirmed'
+      (
+        r.status = 'confirmed'
+        AND NOT EXISTS (
+          SELECT 1 FROM charged_back_registrations(ARRAY[p_tournament_id]) c
+          WHERE c.registration_id = r.id AND c.dispute_lost
+        )
+      )
       OR (
         r.status = 'pending_payment'
         AND a.status = 'pending'

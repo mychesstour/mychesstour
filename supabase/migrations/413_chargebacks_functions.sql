@@ -3,7 +3,8 @@
 -- =============================================================================
 
 -- An admin closes an open chargeback as lost: the dispute is final and the
--- booked loss stands, and it stops blocking payouts. Returns NULL on
+-- booked loss stands, it stops blocking payouts, and the players' seats are
+-- free again (charged_back_registrations). Returns NULL on
 -- success, else 'not_found' or 'not_open'. Takes the tournament row lock
 -- first, as the payout paths do.
 CREATE FUNCTION close_chargeback(p_chargeback_id integer, p_admin_id uuid)

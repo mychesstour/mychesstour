@@ -145,7 +145,7 @@ describe("loadRoster", () => {
       Promise.resolve({
         data:
           fn === "charged_back_registrations"
-            ? [{ registration_id: "r1" }]
+            ? [{ registration_id: "r1", dispute_lost: true }]
             : null,
         error: null,
       }),
@@ -211,6 +211,7 @@ describe("loadRoster", () => {
           tier: "standard",
           status: "confirmed",
           charged_back: true,
+          dispute_lost: true,
           created_at: "2026-11-01T02:00:00+00:00",
         },
         {
@@ -231,6 +232,7 @@ describe("loadRoster", () => {
           tier: "age_based",
           status: "pending_payment",
           charged_back: false,
+          dispute_lost: false,
           created_at: "2026-11-02T02:00:00+00:00",
         },
       ],

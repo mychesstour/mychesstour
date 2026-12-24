@@ -25,6 +25,7 @@ export interface RosterEntry {
   tier: string;
   status: string;
   charged_back: boolean;
+  dispute_lost: boolean;
   created_at: string;
 }
 
@@ -111,6 +112,7 @@ export async function loadRoster(
       tier: reg.fee.tier,
       status: reg.status,
       charged_back: chargedBack.ids.has(reg.id),
+      dispute_lost: chargedBack.lostIds.has(reg.id),
       created_at: reg.created_at,
     };
   });

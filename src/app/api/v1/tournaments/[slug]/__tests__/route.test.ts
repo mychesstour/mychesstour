@@ -9,35 +9,31 @@ import { prizeCategory, prizeRow } from "@/test/prizes";
 // Mock Supabase
 // ---------------------------------------------------------------------------
 
-const { mockTournamentBuilder, mockRegistrationsBuilder, mockFrom } =
-  vi.hoisted(() => {
-    function makeBuilder(finalResult: {
-      data?: unknown;
-      count?: unknown;
-      error: unknown;
-    }) {
-      const chain: Record<string, unknown> = {};
-      const methods = ["select", "eq", "single", "in"];
-      for (const m of methods) {
-        chain[m] = vi.fn(() => chain);
-      }
-      chain.then = (
-        onfulfilled: (v: unknown) => unknown,
-        onrejected?: (r: unknown) => unknown,
-      ) => Promise.resolve(finalResult).then(onfulfilled, onrejected);
-      return chain;
+const { mockTournamentBuilder, mockRpc, mockFrom } = vi.hoisted(() => {
+  function makeBuilder(finalResult: {
+    data?: unknown;
+    count?: unknown;
+    error: unknown;
+  }) {
+    const chain: Record<string, unknown> = {};
+    const methods = ["select", "eq", "single", "in"];
+    for (const m of methods) {
+      chain[m] = vi.fn(() => chain);
     }
-    const mockTournamentBuilder = makeBuilder({ data: null, error: null });
-    const mockRegistrationsBuilder = makeBuilder({ count: 0, error: null });
-    const mockFrom = vi.fn((table: string) => {
-      if (table === "registrations") return mockRegistrationsBuilder;
-      return mockTournamentBuilder;
-    });
-    return { mockTournamentBuilder, mockRegistrationsBuilder, mockFrom };
-  });
+    chain.then = (
+      onfulfilled: (v: unknown) => unknown,
+      onrejected?: (r: unknown) => unknown,
+    ) => Promise.resolve(finalResult).then(onfulfilled, onrejected);
+    return chain;
+  }
+  const mockTournamentBuilder = makeBuilder({ data: null, error: null });
+  const mockRpc = vi.fn();
+  const mockFrom = vi.fn(() => mockTournamentBuilder);
+  return { mockTournamentBuilder, mockRpc, mockFrom };
+});
 
 vi.mock("@/services/supabase/admin", () => ({
-  supabaseAdmin: { from: mockFrom },
+  supabaseAdmin: { from: mockFrom, rpc: mockRpc },
 }));
 
 // ---------------------------------------------------------------------------
@@ -115,11 +111,10 @@ function setTournamentResult(data: unknown, error: unknown = null) {
 }
 
 function setRegistrationsCount(count: number | null, error: unknown = null) {
-  const result = { count, error };
-  (mockRegistrationsBuilder as Record<string, unknown>).then = (
-    onfulfilled: (v: unknown) => unknown,
-    onrejected?: (r: unknown) => unknown,
-  ) => Promise.resolve(result).then(onfulfilled, onrejected);
+  mockRpc.mockResolvedValue({
+    data: count ? [{ tournament_id: VALID_UUID, count }] : [],
+    error,
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -324,7 +319,7 @@ describe("GET /api/v1/tournaments/:slug", () => {
       expect(json.data.current_participants).toBe(0);
     });
 
-    it("queries registrations filtered by tournament_id and status=confirmed", async () => {
+    it("counts this tournament's seats in the database", async () => {
       setTournamentResult(makeTournament());
       setRegistrationsCount(0);
 
@@ -332,9 +327,9 @@ describe("GET /api/v1/tournaments/:slug", () => {
         params: Promise.resolve({ slug: SLUG }),
       });
 
-      const eqMock = mockRegistrationsBuilder.eq as ReturnType<typeof vi.fn>;
-      expect(eqMock).toHaveBeenCalledWith("tournament_id", VALID_UUID);
-      expect(eqMock).toHaveBeenCalledWith("status", "confirmed");
+      expect(mockRpc).toHaveBeenCalledWith("get_participant_counts", {
+        tournament_ids: [VALID_UUID],
+      });
     });
   });
 

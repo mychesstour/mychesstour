@@ -1771,7 +1771,7 @@
     "refundsExplain": "{summary}. Setiap pemain mendapat semula yuran penyertaan mereka sepenuhnya, dan MY Chess Tour melepaskan komisennya. Bayaran balik yang telah selesai ditolak daripada hasil kejohanan ini.",
     "refundsFailed": "Bayaran balik yang gagal masih terhutang kepada pemain, dan sokongan MY Chess Tour akan menguruskannya dengan mereka.",
     "chargebacks": "Caj balik ({count})",
-    "chargebacksExplain": "Pembayar telah mempertikaikan bayaran ini dengan pengeluar kad atau e-dompet mereka, dan wang itu telah diambil balik. Caj balik ditolak daripada hasil kejohanan ini seperti bayaran balik, melainkan pertikaian itu diterbalikkan. Selagi ada yang masih dipertikaikan, pembayaran kepada anda bagi kejohanan ini ditangguhkan. Pemain kekal dalam senarai peserta, tetapi ditanda sebagai tidak layak bermain melainkan pertikaian itu diterbalikkan.",
+    "chargebacksExplain": "Pembayar telah mempertikaikan bayaran ini dengan pengeluar kad atau e-dompet mereka, dan wang itu telah diambil balik. Caj balik ditolak daripada hasil kejohanan ini seperti bayaran balik, melainkan pertikaian itu diterbalikkan. Selagi ada yang masih dipertikaikan, pembayaran kepada anda bagi kejohanan ini ditangguhkan. Pemain kekal dalam senarai peserta, tetapi ditanda sebagai tidak layak bermain melainkan pertikaian itu diterbalikkan. Tempat mereka dibuka semula apabila pertikaian itu kalah.",
     "chargebacksShortfall": "Anda telah dibayar {amount} lebih daripada hasil kejohanan ini sekarang. Di bawah Perjanjian Penganjur, jumlah ini perlu dibayar balik kepada MY Chess Tour, dan sebarang hasil kemudian daripada kejohanan ini akan digunakan untuknya dahulu.",
     "chargebackState": {
       "open": "Dipertikai",
