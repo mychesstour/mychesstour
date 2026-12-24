@@ -33,6 +33,31 @@ BEGIN
 END;
 $$;
 
+-- Whether a line's money went back through a chargeback that hasn't been
+-- reversed. Nothing more is owed on it, so no refund is queued or sent for
+-- it. PL/pgSQL, because ledger comes in a later file.
+CREATE FUNCTION is_payment_charged_back(p_payment_id bigint)
+RETURNS boolean
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+BEGIN
+  RETURN EXISTS (
+    SELECT 1
+    FROM ledger l
+    JOIN chargebacks c ON c.id = l.chargeback_id
+    WHERE l.payment_id = p_payment_id
+      AND l.type = 'chargeback'
+      AND c.status <> 'reversed'
+  );
+END;
+$$;
+
+REVOKE EXECUTE ON FUNCTION is_payment_charged_back(bigint) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION is_payment_charged_back(bigint) TO service_role;
+
 -- The seats a tournament has given out: confirmed registrations, plus holds:
 -- a registration whose current line is on a pending checkout attempt that
 -- hasn't reached its due_at. A chargeback closed as lost frees the seat

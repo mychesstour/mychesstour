@@ -2164,6 +2164,7 @@
     "rescheduleChoiceCancelled": "This tournament has been cancelled, so every player who paid is refunded",
     "rescheduleChoiceNotConfirmed": "This registration is no longer confirmed",
     "rescheduleChoiceFree": "This entry was free, so there is nothing to refund",
+    "rescheduleChoiceChargedBack": "The payment for this entry was disputed with the bank or e-wallet, which has already returned the money, so there is nothing to refund",
     "blockReschedulePending": "A change of dates is under review, or players can still choose a refund.",
     "scheduleTitleInvalid": "Each schedule item needs a title of up to 120 characters.",
     "scheduleTimesInvalid": "\"{title}\" has a start or end time that can't be read.",

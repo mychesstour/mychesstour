@@ -67,7 +67,7 @@ export async function loadRoster(
     );
   }
 
-  const chargedBack = await loadChargedBackIds(tournamentId);
+  const chargedBack = await loadChargedBackIds([tournamentId]);
   if (chargedBack.error) {
     return {
       ok: false,

@@ -161,6 +161,7 @@ describe("recordChargebackReversal", () => {
         chargeback_id: 1,
         tournament_id: "t-1",
         restored_cents: 10000,
+        refund_by_hand_cents: 0,
       },
       error: null,
     });
@@ -176,6 +177,26 @@ describe("recordChargebackReversal", () => {
       alert: "chargeback_reversed",
       amountCents: 10000,
     });
+  });
+
+  it("says when a cancelled tournament now owes the payer", async () => {
+    mockRpc.mockResolvedValue({
+      data: {
+        recorded: true,
+        chargeback_id: 1,
+        tournament_id: "t-1",
+        restored_cents: 10000,
+        refund_by_hand_cents: 10000,
+      },
+      error: null,
+    });
+
+    await recordChargebackReversal("cb-pay-1", "purchase-1");
+    await runAfterCallbacks();
+
+    expect(JSON.stringify(mockSendAlert.mock.calls[0][1])).toMatch(
+      /cancelled, so RM 100\.00 is now owed to the payer/,
+    );
   });
 
   it("alerts nobody when there is nothing to reverse", async () => {

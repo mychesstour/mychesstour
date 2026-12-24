@@ -81,6 +81,7 @@ Nothing retries a pending refund on its own. A refund gets stuck when the sweep 
 - `settled`: `processed_at` or `chip_refund_id` is set. Re-POSTing `/refund/` on a refunded purchase returns `400 purchase_refund_error`. `settle_refund` would shrug off a repeat, but CHIP shouldn't be asked to move the money twice.
 - `not_found`.
 - `in_flight`: not due yet.
+- `charged_back`: the payer's bank already returned the money. Left unstamped, so it is sent if the dispute is won.
 - `no_purchase`: the registration payment's checkout attempt has no CHIP purchase. Left unstamped so it stays on the list for someone to refund by hand.
 
 Otherwise it stamps `last_fired_at = now()` and returns the purchase id, the line's amount, the purchase total, and what other refunds on the purchase already returned. The lock means two admins pressing Retry together (or a retry racing the sweep) reach CHIP once.
@@ -137,6 +138,14 @@ If that subscription is ever narrowed, phase 4 dies silently.
 5. ~~**Out-of-band CHIP-dashboard refunds.**~~ **Resolved (#498):** reconciled automatically against the purchase's registration lines, and the admins are emailed. See [Refunds made in the CHIP dashboard](#refunds-made-in-the-chip-dashboard-498).
 
 Chargebacks (`payment.charged_back`, `payment.chargeback_reversed`) are routed out before the refund path and booked on their own (#916, see [payout-flow.md](./payout-flow.md#chargebacks-916)). The registration status is intentionally **left `confirmed`** (the enum has no `refunded` value; `tournament.status='cancelled'` + the `refunds`/`payments` ledger are the authoritative refund state).
+
+**A charged-back player isn't refunded.** Their bank has already returned the money, so a refund on top would pay them twice. `is_payment_charged_back(payment_id)` is true while a line has a chargeback that hasn't been reversed, open or lost, and:
+
+- approving a cancellation queues no refund for that line, and the cancellation email leaves out the refund promise;
+- a date change offers no refund (`RESCHEDULE_CHOICE_CLOSED: charged_back`);
+- a refund already queued but not sent when the dispute arrives is never sent: the claim refuses it, and the sweep, the stuck list and the payout hold leave it out. The dispute is booked as usual. A refund already sent to CHIP is left alone, and the dispute is recorded without being booked.
+
+If the dispute is then won, a queued refund is due again and the sweep sends it. A line the cancellation skipped has no refund row, so `record_chargeback_reversal` returns what is owed as `refund_by_hand_cents` and the admin alert says to refund it from the CHIP dashboard, which records it through [the path above](#refunds-made-in-the-chip-dashboard-498).
 
 ## Files
 

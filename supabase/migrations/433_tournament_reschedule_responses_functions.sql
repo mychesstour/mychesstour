@@ -84,6 +84,9 @@ BEGIN
     IF v_payment_id IS NULL THEN
       RAISE EXCEPTION 'RESCHEDULE_CHOICE_CLOSED: nothing_to_refund' USING ERRCODE = 'P0001';
     END IF;
+    IF is_payment_charged_back(v_payment_id) THEN
+      RAISE EXCEPTION 'RESCHEDULE_CHOICE_CLOSED: charged_back' USING ERRCODE = 'P0001';
+    END IF;
 
     INSERT INTO refunds (registration_id, payment_id, reason, created_at)
     VALUES (p_registration_id, v_payment_id, 'tournament_rescheduled', v_now)

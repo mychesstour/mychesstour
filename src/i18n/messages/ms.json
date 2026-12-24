@@ -2164,6 +2164,7 @@
     "rescheduleChoiceCancelled": "Kejohanan ini telah dibatalkan, jadi setiap pemain yang membayar akan menerima bayaran balik",
     "rescheduleChoiceNotConfirmed": "Pendaftaran ini tidak lagi disahkan",
     "rescheduleChoiceFree": "Penyertaan ini percuma, jadi tiada apa-apa untuk dipulangkan",
+    "rescheduleChoiceChargedBack": "Bayaran untuk penyertaan ini telah dipertikaikan dengan bank atau e-dompet, yang telah memulangkan wang itu, jadi tiada apa-apa untuk dipulangkan",
     "blockReschedulePending": "Perubahan tarikh sedang disemak, atau pemain masih boleh memilih bayaran balik.",
     "scheduleTitleInvalid": "Setiap item jadual memerlukan tajuk sehingga 120 aksara.",
     "scheduleTimesInvalid": "\"{title}\" mempunyai masa mula atau tamat yang tidak dapat dibaca.",
