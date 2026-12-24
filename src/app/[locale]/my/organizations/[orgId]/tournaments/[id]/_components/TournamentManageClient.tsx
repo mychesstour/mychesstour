@@ -80,6 +80,7 @@ interface Participant {
   rating: number | null;
   tier: string;
   status: string;
+  charged_back: boolean;
   created_at: string;
 }
 
@@ -134,6 +135,9 @@ const STATUS_CLASS: Record<TournamentStatus, string> = {
   completed: "bg-bg-raised text-text-muted border border-border",
   cancelled: "bg-danger/15 text-danger border border-danger/20",
 };
+
+const NOT_ELIGIBLE_CLASS =
+  "bg-danger/15 text-danger border border-danger/20 whitespace-nowrap";
 
 const REG_STATUSES = ["confirmed", "pending_payment"] as const;
 type RegStatus = (typeof REG_STATUSES)[number];
@@ -413,6 +417,8 @@ export default function TournamentManageClient({
   // The whole roster, whatever the search box holds: it seeds pairing software.
   const exportUrl = `/api/v1/organizations/${orgId}/tournaments/${tournament.id}/participants/export`;
 
+  const notEligible = participants.filter((p) => p.charged_back).length;
+
   const filtered = participants.filter(
     (p) =>
       p.name.toLowerCase().includes(search.toLowerCase()) ||
@@ -585,6 +591,12 @@ export default function TournamentManageClient({
           )}
         </div>
 
+        {notEligible > 0 && (
+          <p role="status" className="font-lato text-danger mb-3 text-xs">
+            {t("notEligibleNote", { count: notEligible })}
+          </p>
+        )}
+
         {participants.length === 0 ? (
           <div className="card px-5 py-10 text-center">
             <p className="font-lato text-text-muted text-sm">
@@ -631,16 +643,21 @@ export default function TournamentManageClient({
                   </tr>
                 ) : (
                   filtered.map((p) => {
-                    const regStatus = isOneOf(REG_STATUSES, p.status)
+                    const regStatus = p.charged_back
                       ? {
-                          label: t(`regStatus.${p.status}`),
-                          className: REG_STATUS_CLASS[p.status],
+                          label: t("notEligible"),
+                          className: NOT_ELIGIBLE_CLASS,
                         }
-                      : {
-                          label: toTitleCase(p.status),
-                          className:
-                            "bg-bg-raised text-text-muted border border-border",
-                        };
+                      : isOneOf(REG_STATUSES, p.status)
+                        ? {
+                            label: t(`regStatus.${p.status}`),
+                            className: REG_STATUS_CLASS[p.status],
+                          }
+                        : {
+                            label: toTitleCase(p.status),
+                            className:
+                              "bg-bg-raised text-text-muted border border-border",
+                          };
                     return (
                       <tr
                         key={p.id}

@@ -17,6 +17,7 @@ interface Participant {
   player_id: string | null;
   name: string;
   status: string;
+  charged_back: boolean;
 }
 
 async function readJson(res: Response) {
@@ -72,7 +73,7 @@ export default function WinnersPanel({
   const base = `/api/v1/organizations/${orgId}/tournaments/${tournamentId}`;
   const options = prizeOptions(prizes);
   const players = participants.flatMap((p) =>
-    p.status === "confirmed" && p.player_id
+    p.status === "confirmed" && !p.charged_back && p.player_id
       ? [{ ...p, player_id: p.player_id }]
       : [],
   );

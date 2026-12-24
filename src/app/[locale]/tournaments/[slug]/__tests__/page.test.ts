@@ -5,6 +5,10 @@ import { prizeCategory } from "@/test/prizes";
 
 const mockNotFound = vi.hoisted(() => vi.fn());
 
+const mockChargedBack = vi.hoisted(() =>
+  vi.fn(async () => ({ ids: new Set<string>(), error: null })),
+);
+
 vi.mock("next/navigation", () => ({
   notFound: mockNotFound,
 }));
@@ -39,6 +43,10 @@ const mockSelect = vi.hoisted(() =>
     maybeSingle: vi.fn().mockResolvedValue({ data: null, error: null }),
   }),
 );
+
+vi.mock("@/services/registrations/charged-back", () => ({
+  loadChargedBackIds: mockChargedBack,
+}));
 
 vi.mock("@/services/supabase/admin", () => ({
   supabaseAdmin: {
@@ -515,6 +523,36 @@ describe("fetchStartingRank coverage", () => {
     expect(listed.map(({ name, rank }) => ({ name, rank }))).toEqual([
       { name: "Alice Wong", rank: 1 },
     ]);
+  });
+
+  it("leaves out a charged-back player", async () => {
+    mockChargedBack.mockResolvedValueOnce({
+      ids: new Set(["r2"]),
+      error: null,
+    });
+    mockFrom.mockImplementation(
+      makeFromMock(
+        {
+          data: [
+            { id: "r1", player_id: "u1" },
+            { id: "r2", player_id: "u2" },
+          ],
+          error: null,
+        },
+        [
+          { id: "u1", first_name: "Alice", last_name: "Wong" },
+          { id: "u2", first_name: "Ben", last_name: "Lim" },
+        ],
+        [{ player_id: "u1" }, { player_id: "u2" }],
+      ),
+    );
+    const { TournamentDetailData } = await import("../page");
+    const page = await TournamentDetailData({ slug: SLUG });
+    expect(
+      (page.props as { startingRank: { name: string }[] }).startingRank.map(
+        ({ name }) => name,
+      ),
+    ).toEqual(["Alice Wong"]);
   });
 
   it("covers rapid format: uses rapid fide_rating field", async () => {

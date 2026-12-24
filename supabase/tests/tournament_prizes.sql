@@ -127,6 +127,7 @@ DECLARE
   v_member     uuid;
   v_outsider   uuid;
   v_p          uuid[];
+  v_payment    bigint;
   v_t          uuid;   -- ended yesterday
   v_other      uuid;   -- ended yesterday, for cross-tournament ids
   v_today_end  uuid;   -- ends today
@@ -259,6 +260,26 @@ BEGIN
   -- ===== R2: what is refused ===============================================
   PERFORM pg_temp.expect_refusal('R2 pending registration', pg_temp.record(v_t, v_second, v_p[4], v_owner), 'winner_not_registered');
   PERFORM pg_temp.expect_refusal('R2 not registered', pg_temp.record(v_t, v_second, test.player_of(v_outsider), v_owner), 'winner_not_registered');
+  -- A charged-back player, until the dispute is won (#1121).
+  WITH a AS (
+    INSERT INTO checkout_attempts (tournament_id, payer_user_id, total_gross_cents, due_at, chip_purchase_id)
+    VALUES (v_t, v_owner, 10000, now() + interval '10 minutes', 'tp_purchase') RETURNING id
+  ), p AS (
+    INSERT INTO payments (checkout_attempt_id, registration_id, tournament_id, entry_fee_id, net_amount_cents, platform_fee_cents, gross_amount_cents)
+    SELECT a.id, r.id, v_t, 1, 9300, 700, 10000
+    FROM a, registrations r WHERE r.tournament_id = v_t AND r.player_id = v_p[2]
+    RETURNING id
+  )
+  SELECT id INTO v_payment FROM p;
+  UPDATE registrations SET status = 'pending_payment', confirmed_at = NULL, current_payment_id = v_payment
+    WHERE tournament_id = v_t AND player_id = v_p[2];
+  PERFORM settle_checkout_attempt((SELECT checkout_attempt_id FROM payments WHERE id = v_payment), true, 10000, 'visa');
+  PERFORM record_chargeback('tp_cb', 'tp_purchase', 10000, NULL);
+  PERFORM pg_temp.expect_refusal('R2 charged back', pg_temp.record(v_t, v_second, v_p[2], v_owner), 'winner_charged_back');
+  PERFORM record_chargeback_reversal('tp_cb', 'tp_purchase');
+  IF EXISTS (SELECT 1 FROM charged_back_registrations(v_t)) THEN
+    RAISE EXCEPTION 'R2 FAIL: a dispute won should make the player eligible again';
+  END IF;
   PERFORM pg_temp.expect_refusal('R2 future', pg_temp.record(v_future, pg_temp.prize(v_future, 'Open', 2), v_p[1], v_owner), 'tournament_not_finished');
   PERFORM pg_temp.expect_refusal('R2 draft', pg_temp.record(v_draft, pg_temp.prize(v_draft, 'Open', 2), v_p[1], v_owner), 'tournament_not_published');
   PERFORM pg_temp.expect_refusal('R2 cancelled', pg_temp.record(v_cancelled, pg_temp.prize(v_cancelled, 'Open', 2), v_p[1], v_owner), 'tournament_cancelled');

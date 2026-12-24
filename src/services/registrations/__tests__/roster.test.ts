@@ -119,13 +119,37 @@ describe("loadRoster", () => {
 
   it("still loads when the sweep fails", async () => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
-    mockRpc.mockResolvedValue({ data: null, error: { message: "boom" } });
+    mockRpc.mockResolvedValueOnce({ data: null, error: { message: "boom" } });
 
     const result = await loadRoster(TOUR_ID, "rapid");
     expect(result).toEqual({ ok: true, entries: [] });
   });
 
+  it("fails rather than list charged-back players as eligible", async () => {
+    mockRpc.mockImplementation((fn: string) =>
+      Promise.resolve(
+        fn === "charged_back_registrations"
+          ? { data: null, error: { message: "boom" } }
+          : { data: null, error: null },
+      ),
+    );
+    expect(await loadRoster(TOUR_ID, "rapid")).toEqual({
+      ok: false,
+      context: "charged_back_registrations",
+      error: { message: "boom" },
+    });
+  });
+
   it("joins each registration to its player, in registration order", async () => {
+    mockRpc.mockImplementation((fn: string) =>
+      Promise.resolve({
+        data:
+          fn === "charged_back_registrations"
+            ? [{ registration_id: "r1" }]
+            : null,
+        error: null,
+      }),
+    );
     builders.registrations.result = {
       data: [
         {
@@ -186,6 +210,7 @@ describe("loadRoster", () => {
           national_rating: 1690,
           tier: "standard",
           status: "confirmed",
+          charged_back: true,
           created_at: "2026-11-01T02:00:00+00:00",
         },
         {
@@ -205,6 +230,7 @@ describe("loadRoster", () => {
           national_rating: null,
           tier: "age_based",
           status: "pending_payment",
+          charged_back: false,
           created_at: "2026-11-02T02:00:00+00:00",
         },
       ],
@@ -289,7 +315,7 @@ describe("loadRoster", () => {
 describe("loadRoster audit scope (#470)", () => {
   it("expires stale payments as housekeeping: its own label, no actor", async () => {
     let headers: Headers | undefined;
-    mockRpc.mockImplementation(async () => {
+    mockRpc.mockImplementationOnce(async () => {
       headers = new Headers(withAuditHeaders()?.headers);
       return { data: null, error: null };
     });

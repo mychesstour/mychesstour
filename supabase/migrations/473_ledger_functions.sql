@@ -596,6 +596,40 @@ $$;
 REVOKE EXECUTE ON FUNCTION record_chargeback_reversal(varchar, varchar) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION record_chargeback_reversal(varchar, varchar) TO service_role;
 
+-- A tournament's registrations whose entry fee was charged back and hasn't
+-- come back. They stay confirmed, as the record of what was paid, and keep
+-- their seat, but the player isn't eligible to play: the participant list
+-- and its export flag them and record_tournament_winner refuses them. A
+-- dispute won (chargeback_reversal) makes them eligible again; one closed as
+-- lost doesn't. Only the line the registration is confirmed on counts, not
+-- a duplicate payment.
+CREATE FUNCTION charged_back_registrations(p_tournament_id uuid)
+RETURNS TABLE (registration_id uuid)
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  SELECT r.id
+  FROM registrations r
+  WHERE r.tournament_id = p_tournament_id
+    AND r.status = 'confirmed'
+    AND EXISTS (
+      SELECT 1 FROM ledger cb
+      WHERE cb.payment_id = r.current_payment_id
+        AND cb.type = 'chargeback'
+        AND NOT EXISTS (
+          SELECT 1 FROM ledger rev
+          WHERE rev.payment_id = cb.payment_id
+            AND rev.chargeback_id = cb.chargeback_id
+            AND rev.type = 'chargeback_reversal'
+        )
+    );
+$$;
+
+REVOKE EXECUTE ON FUNCTION charged_back_registrations(uuid) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION charged_back_registrations(uuid) TO service_role;
+
 -- Chargebacks, open first, for /admin/chargebacks, or one tournament's for
 -- its manage page. booked_cents and organizer_loss_cents are net of
 -- reversals: a reversed dispute shows 0.

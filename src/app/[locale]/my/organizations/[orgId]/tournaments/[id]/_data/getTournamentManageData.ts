@@ -44,6 +44,7 @@ interface ManageParticipant {
   rating: number | null;
   tier: string;
   status: string;
+  charged_back: boolean;
   created_at: string;
 }
 
@@ -265,11 +266,14 @@ async function loadTournamentManageData(
     rating: entry.fide_rating,
     tier: entry.tier,
     status: entry.status,
+    charged_back: entry.charged_back,
     created_at: entry.created_at,
   }));
 
   const total = participants.length;
-  const confirmed = participants.filter((p) => p.status === "confirmed").length;
+  const confirmed = participants.filter(
+    (p) => p.status === "confirmed" && !p.charged_back,
+  ).length;
   const pending = participants.filter(
     (p) => p.status === "pending_payment",
   ).length;
