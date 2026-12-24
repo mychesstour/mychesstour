@@ -86,6 +86,11 @@ describe("describeWinnerRefusal", () => {
       ),
     ).toBe("The winner must be a confirmed participant of this tournament.");
     expect(
+      describeWinnerRefusal(
+        "TOURNAMENT_WINNER_NOT_ALLOWED: winner_charged_back",
+      ),
+    ).toMatch(/charged back, so they aren't eligible/);
+    expect(
       describeWinnerRefusal("TOURNAMENT_WINNER_NOT_ALLOWED: something_new"),
     ).toBe("This winner can't be entered now.");
   });

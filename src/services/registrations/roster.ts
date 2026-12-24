@@ -1,4 +1,5 @@
 import { supabaseAdmin } from "@/services/supabase/admin";
+import { loadChargedBackIds } from "./charged-back";
 import { runWithAuditContext } from "@/services/supabase/audit-context";
 import {
   fideRatingOf,
@@ -23,6 +24,7 @@ export interface RosterEntry {
   national_rating: number | null;
   tier: string;
   status: string;
+  charged_back: boolean;
   created_at: string;
 }
 
@@ -64,6 +66,15 @@ export async function loadRoster(
     );
   }
 
+  const chargedBack = await loadChargedBackIds(tournamentId);
+  if (chargedBack.error) {
+    return {
+      ok: false,
+      context: "charged_back_registrations",
+      error: chargedBack.error,
+    };
+  }
+
   const { data: regs, error: regErr } = await supabaseAdmin
     .from("registrations")
     .select(
@@ -99,6 +110,7 @@ export async function loadRoster(
       national_rating: ratings.national_rating,
       tier: reg.fee.tier,
       status: reg.status,
+      charged_back: chargedBack.ids.has(reg.id),
       created_at: reg.created_at,
     };
   });

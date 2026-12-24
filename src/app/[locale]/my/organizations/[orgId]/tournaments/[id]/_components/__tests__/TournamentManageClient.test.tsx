@@ -46,6 +46,7 @@ const PARTICIPANTS = [
     rating: 1800,
     tier: "standard",
     status: "confirmed",
+    charged_back: false,
     created_at: "2099-08-01T02:00:00Z",
   },
 ];
@@ -150,6 +151,39 @@ describe("TournamentManageClient", () => {
     renderClient("organizer", { ...TOURNAMENT, status: "cancelled" });
     expect(screen.queryByText("Edit Tournament")).toBeNull();
   });
+});
+
+describe("TournamentManageClient charged-back players", () => {
+  it.each(["organizer", "admin"] as const)(
+    "marks them as not eligible for the %s",
+    (viewer) => {
+      render(
+        <TournamentManageClient
+          orgId={ORG_ID}
+          tournament={TOURNAMENT}
+          stats={{ total: 2, confirmed: 1, pending: 0 }}
+          participants={[
+            ...PARTICIPANTS,
+            {
+              ...PARTICIPANTS[0],
+              index: 2,
+              id: "reg-2",
+              name: "Siti Aminah",
+              charged_back: true,
+            },
+          ]}
+          cancellationPending={false}
+          viewer={viewer}
+        />,
+      );
+      const siti = screen.getByText("Siti Aminah").closest("tr");
+      const ahmad = screen.getByText("Ahmad Ali").closest("tr");
+      expect(siti?.textContent).toContain("Not eligible");
+      expect(siti?.textContent).not.toContain("Confirmed");
+      expect(ahmad?.textContent).toContain("Confirmed");
+      expect(screen.getByText(/1 player isn't eligible to play/)).toBeTruthy();
+    },
+  );
 });
 
 describe("TournamentManageClient chargebacks", () => {

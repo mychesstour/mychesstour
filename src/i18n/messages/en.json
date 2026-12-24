@@ -1750,6 +1750,8 @@
     "metaFallback": "Tournament",
     "metaDescription": "Manage your tournament registrations and participants.",
     "loading": "Loading tournament…",
+    "notEligible": "Not eligible",
+    "notEligibleNote": "{count, plural, one {# player isn't eligible to play because their payment was charged back.} other {# players aren't eligible to play because their payments were charged back.}} Leave them out of the pairings. They stay on this list as a record.",
     "regStatus": {
       "confirmed": "Confirmed",
       "pending_payment": "Pending"
@@ -1768,7 +1770,7 @@
     "refundsExplain": "{summary}. Each player gets their entry fee back in full, and MY Chess Tour gives up its commission on it. Refunds that have cleared are deducted from this tournament's revenue.",
     "refundsFailed": "A failed refund is still owed to the player, and MY Chess Tour support will arrange it with them.",
     "chargebacks": "Chargebacks ({count})",
-    "chargebacksExplain": "A payer disputed these payments with their card issuer or e-wallet, and the money was taken back. A chargeback comes off this tournament's revenue as a refund would, unless the dispute is reversed. While one is disputed, payouts for this tournament are on hold. The players stay registered.",
+    "chargebacksExplain": "A payer disputed these payments with their card issuer or e-wallet, and the money was taken back. A chargeback comes off this tournament's revenue as a refund would, unless the dispute is reversed. While one is disputed, payouts for this tournament are on hold. The players stay on the participant list, but are marked as not eligible to play unless the dispute is reversed.",
     "chargebacksShortfall": "You have already been paid {amount} more than this tournament has now earned. Under the Organizer Agreement this is owed back to MY Chess Tour, and any later revenue from this tournament goes towards it first.",
     "chargebackState": {
       "open": "Disputed",
@@ -2103,6 +2105,7 @@
     "winnerNotFinished": "Winners can be entered from the last day of play.",
     "winnerResultsFinal": "The results are final. Contact support if one of them is wrong.",
     "winnerNotParticipant": "The winner must be a confirmed participant of this tournament.",
+    "winnerChargedBack": "This player's entry fee was charged back, so they aren't eligible to play or win a prize.",
     "winnerNotAllowed": "This winner can't be entered now.",
     "startDateEmpty": "Start date cannot be empty",
     "endDateEmpty": "End date cannot be empty",

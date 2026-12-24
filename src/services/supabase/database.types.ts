@@ -1696,6 +1696,11 @@ isOneToOne: false
 "canonical_email":
 { Args: { "p_email": string }; Returns: string
                            },
+"charged_back_registrations":
+{ Args: { "p_tournament_id": string }; Returns: {
+              "registration_id": string
+            }[]
+                           },
 "checkout_hold_interval":
 { Args: Record<PropertyKey, never>; Returns: string
                            },

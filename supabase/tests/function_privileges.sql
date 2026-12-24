@@ -105,6 +105,7 @@ DECLARE
     'record_chargeback_reversal',
     'close_chargeback',
     'record_payout_adjustment',
+    'charged_back_registrations',
     'list_chargebacks',
     'has_global_permission_for_user',
     'has_org_permission_for_user',
