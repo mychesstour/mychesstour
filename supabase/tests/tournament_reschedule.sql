@@ -235,7 +235,7 @@ BEGIN
       FROM tournament_entry_fees WHERE tournament_id = v_t) <> 'standard:10000:- age_based:6000:13' THEN
     RAISE EXCEPTION 'R5 FAIL: fees other than the early bird changed';
   END IF;
-  IF (v_res->>'choice_deadline')::timestamptz <> now() + interval '7 days' THEN
+  IF (v_res->>'choice_deadline')::timestamptz <> now() + interval '3 days' THEN
     RAISE EXCEPTION 'R5 FAIL: choice deadline is %', v_res->>'choice_deadline';
   END IF;
   IF (SELECT array_agg(registration_id ORDER BY registration_id) FROM tournament_reschedule_responses WHERE request_id = v_request)

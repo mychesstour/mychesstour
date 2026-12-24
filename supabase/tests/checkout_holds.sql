@@ -219,7 +219,7 @@ BEGIN
     status, reviewed_by, reviewed_at, choice_deadline
   ) VALUES (
     v_t, v_owner, 'Venue moved', current_date + 30, current_date + 31, current_date + 37, current_date + 38,
-    'approved', v_owner, now(), now() + interval '7 days'
+    'approved', v_owner, now(), now() + interval '3 days'
   ) RETURNING id INTO v_req;
 
   v_res := settle_checkout_attempt(v_attempt, true, 4000);

@@ -106,7 +106,7 @@ BEGIN
   END IF;
 
   UPDATE tournament_reschedule_requests
-  SET status = 'approved', reviewed_by = v_admin_user, reviewed_at = now(), choice_deadline = now() + interval '7 days'
+  SET status = 'approved', reviewed_by = v_admin_user, reviewed_at = now(), choice_deadline = now() + interval '3 days'
   WHERE id = v_req2;
   PERFORM pg_temp.expect_error('Q1 after approval',
     pg_temp.error_of(pg_temp.insert_sql(v_t, '', '')), '23505%uq_tournament_reschedule_requests_not_rejected%');

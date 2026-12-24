@@ -282,7 +282,7 @@ export default function ReschedulesClient({
         <p className="font-lato text-text-muted mt-1 text-sm">
           Review organizer requests to move a paid tournament to new dates.
           Approving moves the tournament at once and emails every paid player,
-          who can keep their place or take a full refund for 7 days (or until
+          who can keep their place or take a full refund for 3 days (or until
           the new start, if sooner). Players who don&apos;t answer keep their
           place.
         </p>
