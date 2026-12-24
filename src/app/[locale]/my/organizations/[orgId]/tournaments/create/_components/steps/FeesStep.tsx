@@ -6,6 +6,7 @@ import type { FeesData, FeeTier, TierType } from "../../types";
 import { useTournamentWizard } from "../TournamentWizardContext";
 import LockedFieldset from "../LockedFieldset";
 import {
+  DEFAULT_LATE_START_HOURS,
   LATE_START_HOURS,
   TIER_TYPES,
   blankTier,
@@ -601,7 +602,9 @@ export default function FeesStep() {
             checked={late !== null}
             onChange={(on) =>
               patch({
-                late: on ? { fee: "", hoursBefore: LATE_START_HOURS[0] } : null,
+                late: on
+                  ? { fee: "", hoursBefore: DEFAULT_LATE_START_HOURS }
+                  : null,
               })
             }
           />

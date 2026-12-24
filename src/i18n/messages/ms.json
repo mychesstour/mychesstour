@@ -2021,7 +2021,7 @@
     "entryFeesFrozen": "Yuran penyertaan tidak boleh diubah selepas pemain mendaftar",
     "invalidPrizes": "Semak hadiah: setiap satu perlu nama, tempat yang digunakan sekali bagi setiap kategori, dan jumlah tunai atau barangan",
     "prizesFrozen": "Hadiah tidak boleh diubah selepas pemenang direkodkan",
-    "entryFeePeriods": "Harga awal yuran penyertaan mesti tamat sebelum tarikh tutup pendaftaran, dan yuran lewat mesti bermula 24 hingga 48 jam sebelum pusingan 1 dan sebelum tarikh tutup",
+    "entryFeePeriods": "Harga awal yuran penyertaan mesti tamat sebelum tarikh tutup pendaftaran, dan yuran lewat mesti bermula 24 hingga 72 jam sebelum pusingan 1 dan sebelum tarikh tutup",
     "timeControlCategory": "Kawalan masa tidak sepadan dengan kategorinya: blitz ialah 10 minit atau kurang (minit asas campur saat tambahan), rapid lebih 10 dan kurang 60, klasik 60 atau lebih",
     "invalidNationalityRestriction": "Pilih sekatan kewarganegaraan daripada senarai negara",
     "invalidRestrictions": "Sekatan boleh berupa julat umur, rating maksimum, jantina atau kewarganegaraan",
