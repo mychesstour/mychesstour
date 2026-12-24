@@ -1,0 +1,314 @@
+# Business rules
+
+Every business rule on the platform, in plain words. Use it to answer "is this allowed?" and to check a change against what was decided. Each section links to the page that explains how the rule is enforced.
+
+- A rule with no marker is enforced today.
+- **Planned (#issue)** means it's decided but not built. Nothing enforces it yet.
+- [Open questions](#open-questions) lists the rules that conflict or aren't settled.
+
+When a rule changes, change this page in the same pull request.
+
+## Contents
+
+1. [Accounts](#accounts)
+2. [Identity](#identity)
+3. [Guardians and helpers](#guardians-and-helpers)
+4. [OKU and health consent](#oku-and-health-consent)
+5. [Ratings and titles](#ratings-and-titles)
+6. [Organizations and staff](#organizations-and-staff)
+7. [Commission](#commission)
+8. [Tournaments](#tournaments)
+9. [Entry fees](#entry-fees)
+10. [Registration and payment](#registration-and-payment)
+11. [Cancellation, refunds and new dates](#cancellation-refunds-and-new-dates)
+12. [Payouts](#payouts)
+13. [Prizes and winners](#prizes-and-winners)
+14. [Deletion and records](#deletion-and-records)
+15. [Open questions](#open-questions)
+
+## Accounts
+
+See [authentication-flow.md](./authentication-flow.md).
+
+- An account holder must be 18 or over and must give a date of birth. Someone under 18 takes part only as the dependent of a parent or legal guardian.
+- One account per mailbox. Capitals don't make a new address, and neither do `+tags` or Gmail dots.
+- The Terms must be accepted at signup. Every acceptance is kept, with its version.
+- 5 failed logins lock that email address for 15 minutes.
+
+## Identity
+
+The database can hold a player's document type (NRIC or passport), a scrambled form of the number and its last 4 digits. Nothing collects or checks them yet.
+
+- **Planned (#1037):**
+  - One person has one player record, checked by NRIC or passport number. A number already in use is refused.
+  - The document is required when adding a dependent, and before an account holder's first registration.
+  - The full number is never stored.
+  - The first 6 digits of a MyKad must match the date of birth.
+  - Passports from any country are accepted. Another country's national ID isn't, until that country is added.
+
+## Guardians and helpers
+
+A **guardian** acts for someone under 18. A **helper** acts for an adult. Either can register and pay for the player.
+
+**Limits**
+
+- A dependent record has one active guardian or helper at a time. Until #1037 is built, the same person can still be added twice as two separate records.
+- One person can act for at most 10 players.
+- Someone who has a helper can't act for others, and someone who acts for others can't have a helper.
+
+**Guardians**
+
+- Only a parent or legal guardian can act for someone under 18, and they accept the Terms for them.
+- The same dependent (name and date of birth) can't be added twice to one account.
+- Only an adult dependent can have a contact email.
+- A dependent with a payment in progress can't be removed.
+- An account can't be deleted while it acts for a dependent.
+
+**Helpers**
+
+- Only an adult who manages their own account can invite a helper, and they can't invite themselves.
+- A helper must be 18 or over with their own account, and can't be named as a "legal guardian".
+- A player has one helper at a time. Accepting an invitation cancels the player's other pending ones.
+
+**Links**
+
+- A helper invitation or an account handover expires after 72 hours, and works only for the address it was sent to.
+
+**Turning 18**
+
+- The guardian is told 30 days before the dependent's 18th birthday.
+- From the birthday, the guardian can't register them for new tournaments.
+- The guardianship ends 30 days after the birthday. A handover that is still open is allowed to finish first.
+- A handover gives the dependent their own account and keeps their history.
+- **Planned (#1038):** an adult with no guardian can claim their old profile from a new account, with an admin's approval.
+
+## OKU and health consent
+
+- Explicit consent to use health data is needed before an OKU card can be uploaded. Withdrawing it deletes the card.
+- An admin approves or rejects the card, and a rejection needs a note. A new upload goes back to pending.
+- An approved card gives the public OKU badge and the OKU entry fee.
+- A player's age and approved OKU status are public. The date of birth and the card are private, except that an organizer sees the date of birth of players registered for their tournament.
+
+## Ratings and titles
+
+See [ADR 0028](../adr/0028-a-fide-id-must-carry-the-players-name.md).
+
+- A FIDE ID or a national (MCF) ID belongs to one player only.
+- The name on the FIDE profile must match the player's name.
+- FIDE ratings and titles come from FIDE and refresh every month. Nobody can type them in.
+- **Planned (#1007):** importing MCF ratings.
+
+## Organizations and staff
+
+See [roles-and-permissions.md](./roles-and-permissions.md) for the full list of who can do what.
+
+**Applying**
+
+- One person can apply for as many organizations as they like, with at most 5 submissions a day.
+- An organization has at most one pending or approved application. Once approved, it can't apply again.
+- An application needs an entity type, the legal registered name, acceptance of the Organizer Agreement, and 1 to 10 documents.
+- A registration number is required, except for an independent organizer or an institution.
+- An admin approves or rejects the application, and a rejection needs a note. A rejected application can be corrected and sent again.
+- Approved organizations can't share a name. Pending ones can.
+- **Planned (#1174):** approved organizations can't share a registration number, and the admin is warned about a match.
+- An organization's web address is set at approval and is never given to another organization.
+
+**Staff**
+
+- An organization has exactly one owner, the person who applied. **Planned (#959):** transferring ownership.
+- Only the owner can:
+  - change the organization's profile, accept the agreement, and see its documents, bank account and audit log
+  - replace the bank account
+  - change staff roles and remove staff
+  - request a cancellation or an early payout
+  - nominate a payout beneficiary, or answer a nomination
+- An organization admin can invite staff, run tournaments, ask for new dates, enter winners, and see registrations and money.
+- A staff invitation expires after 30 days and works only for the address it was sent to. It can't offer the owner role.
+
+**Bank account**
+
+- An organization has one active bank account, and two organizations can't use the same one.
+- The bank's account holder name must match the registered name. If it doesn't, an admin decides, with a note.
+- Replacing the account means verifying the new one before any payout.
+
+## Commission
+
+See [payment-flow.md](./payment-flow.md).
+
+- The commission comes out of the organizer's share. A player pays the entry fee and nothing more.
+- It is a percentage of the entry fee or a minimum per paid entry, whichever is higher:
+
+| Plan        | Rate | Minimum | Who                                                    |
+| ----------- | ---- | ------- | ------------------------------------------------------ |
+| Standard    | 7%   | RM2     | Every organization                                     |
+| Sports body | 5%   | RM2     | National and state sports bodies an admin has verified |
+
+- A free entry pays no commission.
+- A tournament's rate is fixed when it is published, and never changes after that.
+- An increase needs at least 30 days' notice. A reduction can start any time.
+- A plan has one pending change at a time. It can be cancelled until it takes effect.
+- **Launch promotion:** standard drops to 5%, then goes back to 7%. A tournament published before it ends keeps 5%. An admin has to schedule both changes at launch; nothing sets them up automatically.
+
+## Tournaments
+
+See [tournament-editing.md](./tournament-editing.md).
+
+**Publishing**
+
+- The organization must be approved and on a pricing plan.
+- The tournament needs a name, a venue (name, city and state), dates, a registration deadline, a format, rounds, a time control, at least 2 places and a standard entry fee.
+- The start date and the deadline must be in the future. The deadline can't be later than the start date, and the end date can't be before the start date.
+- The time control must fit FIDE's category. Base minutes plus increment seconds: up to 10 is blitz, over 10 and under 60 is rapid, 60 or more is classical.
+- A published tournament can't go back to being a draft.
+- Dates are always read in the venue's time zone.
+
+**Who can enter**
+
+- An organizer can limit a tournament by maximum rating, minimum age, maximum age, gender and nationality. There is no minimum rating.
+- A minimum age includes that age, and a maximum age doesn't: "under 12" means 11 or younger.
+- The organizer picks the date ages are counted on: 1 January of the tournament's year (the default), the start date (the player's birthday), or 31 December.
+- For 1 January, a player who turns the maximum age on that day still counts as under it.
+- An unrated player can enter a tournament that has a maximum rating.
+- A FIDE-rated tournament needs a FIDE ID, and an MCF-rated one needs an MCF ID.
+
+**Editing**
+
+| When                       | What can change                                                                                  |
+| -------------------------- | ------------------------------------------------------------------------------------------------ |
+| Published, nobody has paid | Everything except the commission                                                                 |
+| After the first payment    | Name, description, venue name and city, registration deadline, rounds, schedule, and more places |
+| Started                    | Description only                                                                                 |
+| Ended or cancelled         | Nothing                                                                                          |
+
+- Entry fees lock earlier: at the first registration, even a free one.
+- The number of places can't go below the seats already taken.
+- The schedule has at most 50 items, all within the tournament's dates.
+- **Planned (#1173):** registered players are emailed about changes that affect them, with one email for all the changes made within 15 minutes.
+
+**Listing**
+
+- A past tournament stays in the list for 30 days, then moves to the archive.
+
+## Entry fees
+
+- A fee is free or at least RM5. The early-bird price must be at least RM5 too.
+- Every tournament has exactly one standard fee.
+- It can also have fees by title, rating, age or nationality, several of each, and one OKU fee.
+- A fee has one kind of condition. A player pays one fee, and must qualify for it.
+- There is no fee for unrated players. An unrated player qualifies for a rating fee that has only a maximum.
+- A paid fee can have an early-bird price and a late price. A free fee has neither.
+- The early bird ends by the registration deadline. The late price starts 24 to 48 hours before round 1, and before the deadline.
+- The price is set when checkout starts, and doesn't change while the player pays.
+
+## Registration and payment
+
+See [payment-flow.md](./payment-flow.md).
+
+- A player has one registration per tournament.
+- A checkout is for one tournament and 1 to 10 players.
+- You can register yourself and the players you act for, and nobody else.
+- Seats are held for 10 minutes while the payer pays. A held seat counts as taken.
+- A payment that arrives after the 10 minutes still counts, and the player is registered.
+- Payment is by FPX or DuitNow QR. A free checkout skips payment.
+- A player who took a refund for a date change can't register for that tournament again.
+- **Planned (#1006):** refunding a registration that was paid for twice. Today an admin is alerted.
+
+## Cancellation, refunds and new dates
+
+See [refund-flow.md](./refund-flow.md) and [reschedule-flow.md](./reschedule-flow.md).
+
+**Cancelling a published tournament**
+
+- The owner asks, with a reason. An admin approves or rejects, and a rejection needs a note.
+- Every paid player gets back the full entry fee. The organizer gives back their share and the platform its commission.
+- It's refused while a payout is being sent, or after one was sent until the organizer has paid back enough to cover the refunds.
+
+**Refunds**
+
+- A player is refunded only when the tournament is cancelled or its dates change. A player who just withdraws isn't.
+- A registration is refunded once.
+
+**New dates after a player has paid**
+
+- An organizer asks, with a reason, and an admin decides. Before the first payment the organizer simply edits the dates.
+- The new start must be in the future, and at most 6 months after the original one.
+- A tournament can be moved once. A rejected request doesn't count.
+- It's refused once the tournament has started or been cancelled, or once a payout has been sent or is being sent.
+- The deadline, the schedule and the early-bird and late dates move by the same number of days.
+- Paid players have 7 days, or until the new start if that's sooner, to keep their place or take a full refund. No answer keeps the place.
+- A refund choice is final and frees the seat. A free entry has nothing to refund.
+
+## Payouts
+
+See [payout-flow.md](./payout-flow.md).
+
+**Automatic**
+
+- Sent 3 days after the tournament ends, for at least RM10.
+- The organization must be approved, have a verified bank account, and have accepted the current Organizer Agreement.
+- Held while a cancellation, a date change, a refund or a chargeback is open.
+
+**Early**
+
+- The owner can ask for up to 50% of net revenue in total before the tournament ends, with a reason. An admin decides.
+- At most 2 per tournament, one at a time. A rejected request doesn't count.
+- Not available when the payout goes to another organization.
+
+**To another organization**
+
+- A tournament can nominate another approved organization to receive its payout. That organization has to accept.
+- The choice locks at the first payment, or at the start date if that comes first. A nomination not accepted by then lapses, and the money goes to the organizer.
+- Only the organizer can withdraw an accepted nomination. The nominee can't (#584).
+
+**Chargebacks**
+
+- The organizer loses their share and the platform its commission. The player stays registered.
+- If the organizer was already paid, they owe the shortfall back.
+
+**Records**
+
+- Entries in the money ledger are never edited. A correction is a new entry.
+
+## Prizes and winners
+
+See [prize-flow.md](./prize-flow.md).
+
+- The organizer pays the winners directly. The platform never collects or pays prize money.
+- A prize has cash, items or both. An "other" item needs a description.
+- A prize category's name is used once per tournament. Special prizes need at least one placed category beside them.
+- A prize has one winner, and a player wins at most one prize per tournament.
+- A winner must be a registered player of the tournament.
+- Winners can be entered and corrected on the last day and the 2 days after it. From the 3rd day the results are final.
+- The organizer is reminded the day after the tournament ends, and again the next day, while no winner is entered.
+- Prizes lock at the first payment, and can't change once a winner is recorded.
+
+## Deletion and records
+
+See [account-deletion.md](./account-deletion.md), [organization-offboarding.md](./organization-offboarding.md) and [audit-logs.md](./audit-logs.md).
+
+**Accounts**
+
+- **Planned (#1050):** an account is deleted 30 days after its owner asks. Until then, signing in brings it back (#1051).
+- **Planned:** an account that has paid is closed after 30 days instead, and deleted 7 years after its last payment.
+- **Planned (#1039):** a dependent with no guardian and no account is deleted after 30 days, or 30 days after their last tournament if that's later.
+
+**Organizations**
+
+- **Planned (#676):**
+  - A deleted organization is removed for good after 30 days.
+  - An organization can't be deleted while it has an upcoming or running tournament, or a payout it's still owed.
+  - Its past tournaments stay public.
+- Its verification documents are deleted 1 year after the organization is deleted, or 30 days after its application is rejected and not sent again.
+
+**Records**
+
+- History about money is kept for 7 years, and all other history for 1 year.
+- A deleted account or organization is hidden from the public. Admins can still see it, and an organizer still sees the player in their own participant list.
+- **Planned (#1172):** an invitation is deleted 1 year after it ended.
+
+## Open questions
+
+1. **When is a deleted organization removed for good?** The rule says 30 days, but its documents are kept for 1 year. One that took payments also can't be removed at 30 days, because its money records are kept for 7 years. (#676)
+2. **Accounts that have paid.** The 7-year rule is in [database-schema-revised.md](./database-schema-revised.md) but not in #1050 or [account-deletion.md](./account-deletion.md).
+3. **The country of an identity document.** #1037 needs it to tell two passports apart, but the revised schema has no column for it.
+4. **Platform-paid prizes.** #1065 and #1066 add rules for them, but the platform no longer pays prizes. They can probably be closed.
