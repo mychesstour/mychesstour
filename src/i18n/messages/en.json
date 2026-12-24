@@ -2022,7 +2022,7 @@
     "entryFeesFrozen": "Entry fees can't change once a player has registered",
     "invalidPrizes": "Check the prizes: each category needs a name and at least one prize, a place is used once per category, and each prize needs a cash amount or an item",
     "prizesFrozen": "Prizes can't change once a winner has been recorded",
-    "entryFeePeriods": "An entry fee's early bird must end by the registration deadline, and a late fee must start 24 to 48 hours before round 1 and before the deadline",
+    "entryFeePeriods": "An entry fee's early bird must end by the registration deadline, and a late fee must start 24 to 72 hours before round 1 and before the deadline",
     "timeControlCategory": "The time control doesn't fit its category: blitz is 10 minutes or less (base minutes plus increment seconds), rapid is over 10 and under 60, classical is 60 or more",
     "invalidNationalityRestriction": "Pick the nationality restriction from the country list",
     "invalidRestrictions": "Restrictions can be an age range, a maximum rating, a gender or a nationality",

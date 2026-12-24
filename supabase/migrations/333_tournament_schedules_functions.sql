@@ -191,7 +191,7 @@ REVOKE EXECUTE ON FUNCTION check_tournament_schedule_dates() FROM PUBLIC, anon, 
 -- the tournament (trg_tournament_entry_fees_periods):
 --   early_bird_until <= registration_deadline,
 --   late_from < registration_deadline,
---   late_from 24 to 48 hours before round 1.
+--   late_from 24 to 72 hours before round 1.
 -- Round 1 is the start of start_date at the venue for now; it could later be
 -- the first schedule item's starts_at AT TIME ZONE tournaments.timezone.
 -- A draft without the dates yet skips the comparisons it can't make.
@@ -217,13 +217,13 @@ BEGIN
   WHERE f.tournament_id = v_id
     AND (f.early_bird_until > v_t.registration_deadline
          OR f.late_from >= v_t.registration_deadline
-         OR f.late_from < v_round1 - interval '48 hours'
+         OR f.late_from < v_round1 - interval '72 hours'
          OR f.late_from > v_round1 - interval '24 hours')
   ORDER BY f.id
   LIMIT 1;
 
   IF v_fee IS NOT NULL THEN
-    RAISE EXCEPTION 'ENTRY_FEE_PERIODS: fee % of tournament % has an early bird after the registration deadline, or a late period that does not start 24 to 48 hours before round 1 and before the deadline',
+    RAISE EXCEPTION 'ENTRY_FEE_PERIODS: fee % of tournament % has an early bird after the registration deadline, or a late period that does not start 24 to 72 hours before round 1 and before the deadline',
       v_fee, v_id
       USING ERRCODE = '23514';
   END IF;

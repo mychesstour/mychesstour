@@ -136,7 +136,13 @@ describe("FeesStep", () => {
       true,
     );
     expect(
-      screen.getByRole("option", { name: /^8 Sept? 2099.*48 hours before/ }),
+      screen.getByRole("option", {
+        name: /^8 Sept? 2099.*48 hours before/,
+        selected: true,
+      }),
+    ).toBeDefined();
+    expect(
+      screen.getByRole("option", { name: /72 hours before/ }),
     ).toBeDefined();
   });
 });
