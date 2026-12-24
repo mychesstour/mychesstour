@@ -22,7 +22,8 @@ export const TIER_TYPES: TierType[] = [
   "oku",
 ];
 
-export const LATE_START_HOURS = [48, 36, 24] as const;
+export const LATE_START_HOURS = [72, 48, 36, 24] as const;
+export const DEFAULT_LATE_START_HOURS = 48;
 
 const HOUR_MS = 3_600_000;
 
