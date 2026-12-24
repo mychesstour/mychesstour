@@ -78,7 +78,7 @@ CREATE TABLE tournaments (
   CONSTRAINT chk_tournaments_registration_closed_at
     CHECK ((registration_closed_at IS NULL) OR (registration_closed_at <= registration_deadline)),
   CONSTRAINT chk_tournaments_registration_deadline
-    CHECK (registration_deadline <= ((start_date)::timestamp AT TIME ZONE timezone)),
+    CHECK (registration_deadline < ((start_date + 1)::timestamp AT TIME ZONE timezone)),
   CONSTRAINT chk_tournaments_dates_set
     CHECK ((status = 'draft')
            OR ((start_date IS NOT NULL) AND (end_date IS NOT NULL) AND (registration_deadline IS NOT NULL))),

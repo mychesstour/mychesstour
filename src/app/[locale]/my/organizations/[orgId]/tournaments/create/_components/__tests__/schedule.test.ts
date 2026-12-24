@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  latestDeadline,
   scheduleRowErrors,
   toScheduleItems,
   toScheduleRows,
@@ -13,6 +14,19 @@ const row = (overrides = {}) => ({
   startTime: "09:00",
   endTime: "13:00",
   ...overrides,
+});
+
+describe("latestDeadline", () => {
+  it("is an hour before the first item, whatever order they are in", () => {
+    expect(latestDeadline([row(), row({ id: "r0", startTime: "08:00" })])).toBe(
+      "2027-03-06T07:00",
+    );
+    expect(latestDeadline([row({ startTime: "00:30" })])).toBe(
+      "2027-03-05T23:30",
+    );
+    expect(latestDeadline([row({ startTime: "" })])).toBeNull();
+    expect(latestDeadline([])).toBeNull();
+  });
 });
 
 describe("tournamentDays", () => {

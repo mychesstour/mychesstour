@@ -110,7 +110,6 @@ export default function WizardShell({
       registrationDeadline: formatData.registrationDeadline
         ? toInstantInTimeZone(formatData.registrationDeadline, timeZone)
         : null,
-      startDate: formatData.startDate,
     });
 
     const prizes = toPrizeCategories(prizesData);

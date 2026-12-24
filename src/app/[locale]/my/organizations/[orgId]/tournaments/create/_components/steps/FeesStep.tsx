@@ -15,7 +15,10 @@ import {
   toCents,
 } from "../entryFees";
 import { CHESS_TITLES } from "@/lib/tournaments/entry-fees";
-import { formatInstantDateTime } from "@/lib/tournaments/datetime";
+import {
+  formatInstantDateTime,
+  toInstantInTimeZone,
+} from "@/lib/tournaments/datetime";
 import { timeZoneForRegion } from "@/lib/tournaments/venues";
 import { CountryDropdown } from "@/components/ui/country-dropdown";
 import {
@@ -391,7 +394,7 @@ export default function FeesStep() {
     formatData,
     basicInfoData,
   } = useTournamentWizard();
-  const { registrationDeadline, startDate } = formatData;
+  const { registrationDeadline } = formatData;
   const timeZone = timeZoneForRegion(
     basicInfoData.venueCountry,
     basicInfoData.venueState,
@@ -407,7 +410,7 @@ export default function FeesStep() {
   const { earlyBird, late, sameOffsets } = form;
 
   const errors = showErrors
-    ? validateFees(form, { timeZone, registrationDeadline, startDate })
+    ? validateFees(form, { timeZone, registrationDeadline })
     : NO_ERRORS;
 
   useEffect(() => {
@@ -465,11 +468,7 @@ export default function FeesStep() {
       return;
     }
     setShowErrors(true);
-    const found = validateFees(form, {
-      timeZone,
-      registrationDeadline,
-      startDate,
-    });
+    const found = validateFees(form, { timeZone, registrationDeadline });
     if (hasFeesErrors(found)) return;
     setFeesData(form);
     goNext();
@@ -481,7 +480,6 @@ export default function FeesStep() {
     goNext,
     timeZone,
     registrationDeadline,
-    startDate,
   ]);
 
   useEffect(() => {
@@ -494,7 +492,9 @@ export default function FeesStep() {
       )
     : [];
   const lateStartLabel = (hours: number) => {
-    const from = lateFrom(startDate, hours, timeZone);
+    const from = registrationDeadline
+      ? lateFrom(toInstantInTimeZone(registrationDeadline, timeZone), hours)
+      : null;
     return from
       ? t("lateStartOn", {
           hours,

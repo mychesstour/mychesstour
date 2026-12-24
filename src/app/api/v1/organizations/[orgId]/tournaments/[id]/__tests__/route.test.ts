@@ -1540,6 +1540,18 @@ describe("PATCH /api/v1/organizations/[orgId]/tournaments/[id]", () => {
   });
 
   describe("database errors", () => {
+    it.each([
+      ["23514", "REGISTRATION_DEADLINE_LATE: 1 hour", 422],
+      ["23505", 'violates "uq_tournaments_name_published"', 409],
+    ])("maps %s %s to a %i", async (code, message, status) => {
+      setUser();
+      setTournamentUpdateResult(null, { code, message });
+      const res = await PATCH(makeRequest(), {
+        params: Promise.resolve({ orgId: ORG_ID, id: TOUR_ID }),
+      });
+      expect(res.status).toBe(status);
+    });
+
     it("returns 500 when the update fails", async () => {
       setUser();
       setTournamentUpdateResult(null, { message: "DB constraint violation" });

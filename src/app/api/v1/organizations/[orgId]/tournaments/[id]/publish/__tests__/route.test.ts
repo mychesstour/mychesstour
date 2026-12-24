@@ -480,6 +480,23 @@ describe("POST /api/v1/organizations/[orgId]/tournaments/[id]/publish", () => {
       expect((await res.json()).error.code).toBe("NAME_TAKEN");
     });
 
+    it("returns 422 when registration closes too close to the first item", async () => {
+      setUser();
+      setOrgResult(APPROVED_ORG);
+      setTournamentFetchResult(VALID_DRAFT_TOURNAMENT);
+      setTournamentUpdateResult(null, {
+        code: "23514",
+        message: "REGISTRATION_DEADLINE_LATE: registration must close earlier",
+      });
+      const res = await POST(makeRequest(), {
+        params: Promise.resolve({ orgId: ORG_ID, id: TOUR_ID }),
+      });
+      expect(res.status).toBe(422);
+      expect((await res.json()).error.message).toBe(
+        "Registration must close at least 1 hour before the first schedule item.",
+      );
+    });
+
     it("returns 422 when format type is empty", async () => {
       setUser();
       setTournamentFetchResult({

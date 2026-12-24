@@ -3,10 +3,7 @@ import { NO_FEES, blankTier } from "../entryFees";
 import { validateFees } from "../feesValidation";
 import type { FeeTier, FeesData } from "../../types";
 
-const DATES = {
-  registrationDeadline: "2099-01-09T12:00",
-  startDate: "2099-01-10",
-};
+const DATES = { registrationDeadline: "2099-01-09T12:00" };
 
 function tier(overrides: Partial<FeeTier> & Pick<FeeTier, "type">): FeeTier {
   return { ...blankTier(overrides.type), id: "t", ...overrides };
@@ -45,23 +42,17 @@ describe("validateFees", () => {
     expect(lastDay("")).toBe("lastDayRequired");
     expect(lastDay("2099-01-09")).toBeUndefined();
     expect(lastDay("2099-01-10")).toBe("earlyBirdAfterDeadline");
-    expect(lastDay("2099-01-07", LATE)).toBeUndefined();
-    expect(lastDay("2099-01-08", LATE)).toBe("earlyBirdAfterLate");
+    expect(lastDay("2099-01-06", LATE)).toBeUndefined();
+    expect(lastDay("2099-01-07", LATE)).toBe("earlyBirdAfterLate");
   });
 
-  it("needs the late fee, a start date, and a deadline after it starts", () => {
+  it("needs the late fee, and a deadline to count it back from", () => {
     expect(check({ late: { ...LATE, fee: "" } }).lateFee).toBe(
       "lateFeeRequired",
     );
-    expect(check({ late: LATE }, { ...DATES, startDate: "" }).lateStart).toBe(
-      "startDateFirst",
+    expect(check({ late: LATE }, { registrationDeadline: "" }).lateStart).toBe(
+      "deadlineFirst",
     );
-    expect(
-      check(
-        { late: LATE },
-        { ...DATES, registrationDeadline: "2099-01-05T23:59" },
-      ).lateStart,
-    ).toBe("lateAfterDeadline");
   });
 
   it("checks the shared discount against every paid fee", () => {

@@ -22,6 +22,10 @@ import {
   isTournamentNameTaken,
   tournamentNameTakenResponse,
 } from "@/app/api/v1/organizations/_lib/tournament-name";
+import {
+  deadlineLateResponse,
+  isDeadlineLate,
+} from "@/app/api/v1/organizations/_lib/deadline-late";
 import { revalidateTag } from "next/cache";
 import { NextRequest, NextResponse } from "next/server";
 import {
@@ -235,6 +239,7 @@ async function handlePost(
   if (updateError) {
     const refused = scheduleErrorResponse(updateError);
     if (refused) return refused;
+    if (isDeadlineLate(updateError)) return deadlineLateResponse();
     if (isTournamentNameTaken(updateError)) {
       return tournamentNameTakenResponse();
     }

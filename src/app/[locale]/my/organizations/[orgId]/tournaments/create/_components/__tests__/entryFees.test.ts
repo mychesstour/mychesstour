@@ -12,10 +12,10 @@ import type { FeeTier, FeesData } from "../../types";
 import type { EntryFeeInput } from "@/lib/tournaments/entry-fees";
 import { feeRow } from "@/test/entry-fees";
 
-const START = "2026-03-10";
+const DEADLINE = "2026-03-09T16:00:00.000Z";
 const EARLY = "2026-02-19T23:59:59+08:00";
 const LATE = "2026-03-07T16:00:00.000Z";
-const SCHEDULE = { startDate: START };
+const SCHEDULE = { registrationDeadline: DEADLINE };
 
 function tier(overrides: Partial<FeeTier> & Pick<FeeTier, "type">): FeeTier {
   return { ...blankTier(overrides.type), ...overrides };
@@ -179,7 +179,7 @@ describe("fromEntryFees", () => {
         fee({ tier: "titled_players", amount_cents: 0, titles: ["GM"] }),
       ),
       "Asia/Kuala_Lumpur",
-      START,
+      DEADLINE,
     );
 
     expect(form).toMatchObject({
@@ -238,7 +238,7 @@ describe("round trip", () => {
       }),
       fee({ tier: "oku", amount_cents: 5000, ...early(e), ...late(l) }),
     ];
-    const form = fromEntryFees(rows(...stored), "Asia/Kuala_Lumpur", START);
+    const form = fromEntryFees(rows(...stored), "Asia/Kuala_Lumpur", DEADLINE);
 
     expect(form.preservedFees).toEqual([]);
     expect(toEntryFees(form, SCHEDULE)).toEqual(stored);
@@ -291,11 +291,11 @@ describe("period instants", () => {
     expect(fromValidUntilTimestamp(null)).toBe("");
   });
 
-  it("counts the late fee back from the start of the start date there", () => {
-    expect(lateFrom(START, 48, "Asia/Kuala_Lumpur")).toBe(LATE);
-    expect(lateFrom(START, 24, "Asia/Bangkok")).toBe(
-      "2026-03-08T17:00:00.000Z",
+  it("counts the late fee back from the registration deadline", () => {
+    expect(lateFrom(DEADLINE, 48)).toBe(LATE);
+    expect(lateFrom("2026-03-09T20:00:00+08:00", 24)).toBe(
+      "2026-03-08T12:00:00.000Z",
     );
-    expect(lateFrom("", 48, "Asia/Kuala_Lumpur")).toBeNull();
+    expect(lateFrom(null, 48)).toBeNull();
   });
 });

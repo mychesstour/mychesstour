@@ -32,7 +32,6 @@ export type FeesErrors = Partial<
 export interface FeeDates {
   timeZone?: string;
   registrationDeadline?: string;
-  startDate?: string;
 }
 
 function amountError(
@@ -84,11 +83,7 @@ function conditionError(tier: FeeTier): TierErrors {
 
 export function validateFees(
   data: FeesData,
-  {
-    timeZone = DEFAULT_TIME_ZONE,
-    registrationDeadline = "",
-    startDate = "",
-  }: FeeDates = {},
+  { timeZone = DEFAULT_TIME_ZONE, registrationDeadline = "" }: FeeDates = {},
 ): FeesErrors {
   const errors: FeesErrors = { tiers: {} };
   const set = (
@@ -98,10 +93,10 @@ export function validateFees(
     if (error) errors[key] = error;
   };
   const deadline = registrationDeadline
-    ? Date.parse(toInstantInTimeZone(registrationDeadline, timeZone))
+    ? toInstantInTimeZone(registrationDeadline, timeZone)
     : null;
   const lateStart = data.late
-    ? lateFrom(startDate, data.late.hoursBefore, timeZone)
+    ? lateFrom(deadline, data.late.hoursBefore)
     : null;
 
   set("standardFee", amountError(data.standardFee, "standardRequired"));
@@ -131,14 +126,7 @@ export function validateFees(
       "lateFee",
       offsetError(data.late.fee, data.sameOffsets, "lateFeeRequired"),
     );
-    set(
-      "lateStart",
-      lateStart === null
-        ? "startDateFirst"
-        : deadline !== null &&
-            Date.parse(lateStart) >= deadline &&
-            "lateAfterDeadline",
-    );
+    set("lateStart", lateStart === null && "deadlineFirst");
   }
 
   for (const tier of data.tiers) {
