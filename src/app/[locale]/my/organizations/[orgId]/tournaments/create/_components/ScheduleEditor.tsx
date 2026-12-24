@@ -154,6 +154,12 @@ export default function ScheduleEditor({
             </div>
           )}
 
+          {showErrors && !locked && rows.length === 0 && (
+            <p className="input-hint error mb-2">
+              {t("errors.scheduleRequired")}
+            </p>
+          )}
+
           {rows.length < MAX_SCHEDULE_ITEMS ? (
             <button
               type="button"

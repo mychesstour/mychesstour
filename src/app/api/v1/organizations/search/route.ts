@@ -3,14 +3,10 @@ import { getAuthClaims } from "@/services/supabase/permission";
 import { NextRequest, NextResponse } from "next/server";
 import { internalErrorResponse } from "@/lib/http/internal-error";
 import { errorText, withRequestLocale } from "@/i18n/api-locale";
+import { escapeLike } from "@/lib/text/escape-like";
 
 const MIN_QUERY_LENGTH = 2;
 const MAX_RESULTS = 10;
-
-// %, _ and \ are wildcards to ILIKE, so typed literally they must be escaped.
-function escapeLike(value: string): string {
-  return value.replace(/[\\%_]/g, (c) => `\\${c}`);
-}
 
 /**
  * Approved organizations by name, for picking a payout beneficiary. Name and id only.

@@ -18,6 +18,10 @@ import { scheduleErrorResponse } from "@/app/api/v1/organizations/_lib/schedule"
 import type { PrizeInput } from "@/lib/tournaments/prizes";
 import type { ScheduleItem } from "@/lib/tournaments/schedule";
 import { validatePublishable } from "@/lib/tournaments/publish-validation";
+import {
+  isTournamentNameTaken,
+  tournamentNameTakenResponse,
+} from "@/app/api/v1/organizations/_lib/tournament-name";
 import { revalidateTag } from "next/cache";
 import { NextRequest, NextResponse } from "next/server";
 import {
@@ -231,6 +235,9 @@ async function handlePost(
   if (updateError) {
     const refused = scheduleErrorResponse(updateError);
     if (refused) return refused;
+    if (isTournamentNameTaken(updateError)) {
+      return tournamentNameTakenResponse();
+    }
     return internalErrorResponse(
       "POST /api/v1/organizations/[orgId]/tournaments/[id]/publish: updateError",
       updateError,

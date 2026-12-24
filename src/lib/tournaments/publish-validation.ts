@@ -106,6 +106,10 @@ export function validatePublishable(
     errors.push(errorText("publishStandardFeeRequired"));
   }
 
+  if (t.schedule !== undefined && !t.schedule?.length) {
+    errors.push(errorText("publishScheduleRequired"));
+  }
+
   if (specialWithoutPlacings(t.prizes)) {
     errors.push(errorText("prizeStructure"));
   }

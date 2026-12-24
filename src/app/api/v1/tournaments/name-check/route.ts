@@ -2,6 +2,7 @@ import { supabaseAdmin } from "@/services/supabase/admin";
 import { NextRequest, NextResponse } from "next/server";
 import { internalErrorResponse } from "@/lib/http/internal-error";
 import { withRequestLocale } from "@/i18n/api-locale";
+import { escapeLike } from "@/lib/text/escape-like";
 
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -20,7 +21,8 @@ async function handleGet(request: NextRequest): Promise<NextResponse> {
   let query = supabaseAdmin
     .from("tournaments")
     .select("id", { count: "exact", head: true })
-    .ilike("name", name);
+    .eq("status", "published")
+    .ilike("name", escapeLike(name));
 
   if (excludeId && UUID_RE.test(excludeId)) {
     query = query.neq("id", excludeId);

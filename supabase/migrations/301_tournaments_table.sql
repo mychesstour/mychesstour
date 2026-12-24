@@ -127,3 +127,9 @@ CREATE TABLE tournaments (
 );
 
 CREATE UNIQUE INDEX uq_tournaments_slug ON tournaments (slug);
+
+-- A published tournament's name is taken for good, past ones included, case
+-- ignored. Drafts and cancelled tournaments don't hold a name.
+CREATE UNIQUE INDEX uq_tournaments_name_published
+  ON tournaments (lower(name))
+  WHERE status = 'published';

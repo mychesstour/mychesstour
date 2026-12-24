@@ -91,6 +91,9 @@ The public archive (#620, `search_archived_tournaments`) filters on `time_contro
 A published tournament (`status = 'published'`) is checked after every edit against the same validator the publish route uses (`validatePublishable`, `src/lib/tournaments/publish-validation.ts`). An edit that blanks a required field or moves a date into the past is refused with a **422** listing what it broke.
 
 - Only problems **the edit introduces** are reported. A listing published before a rule existed can still have its description fixed without first being brought up to date.
+- The schedule can't be emptied, and its items must stay inside the dates (**422**).
+- Renaming it to a name another published tournament has, past ones included, is refused with a **409** `NAME_TAKEN` (`uq_tournaments_name_published`). Publishing a draft under such a name is refused the same way.
+- Prizes and a player limit are optional.
 - The "must be in the future" checks only apply to a date **the edit changes**. A deadline that has already passed is a closed registration, and resending it unchanged is not an error.
 
 ## Enforcement

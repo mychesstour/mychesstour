@@ -70,6 +70,10 @@ import {
 } from "@/lib/tournaments/restrictions";
 import { optionalText } from "@/lib/text/optional-text";
 import {
+  isTournamentNameTaken,
+  tournamentNameTakenResponse,
+} from "@/app/api/v1/organizations/_lib/tournament-name";
+import {
   FORMAT_COLUMN_KEYS,
   TIME_CONTROL_COLUMN_KEYS,
   formatColumnsFromInput,
@@ -393,7 +397,7 @@ function checkStillPublishable(
   };
   const before = new Set(validatePublishable(existing, options));
   const introduced = validatePublishable(
-    { ...merged, schedule: scheduleMoves ? null : merged.schedule },
+    { ...merged, schedule: scheduleMoves ? undefined : merged.schedule },
     options,
   ).filter((e) => !before.has(e));
   if (introduced.length === 0) return null;
@@ -852,6 +856,9 @@ async function handlePatch(
       scheduleErrorResponse(updateError) ??
       prizesErrorResponse(updateError);
     if (refused) return refused;
+    if (isTournamentNameTaken(updateError)) {
+      return tournamentNameTakenResponse();
+    }
     const taken = seatsTakenFrom(updateError);
     if (taken !== null) {
       return NextResponse.json(
