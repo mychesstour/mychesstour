@@ -234,8 +234,7 @@ See [refund-flow.md](./refund-flow.md) and [reschedule-flow.md](./reschedule-flo
 
 **Refunds**
 
-- A player is refunded only when the tournament is cancelled, or its dates or venue change. A player who just withdraws isn't.
-- **Planned:** refunds for a venue change. Today only a cancellation or a date change gives one, and the organizer can change the venue's name and city without asking.
+- A player is refunded only when the tournament is cancelled or its dates change. A venue change doesn't give a refund, and neither does a player withdrawing.
 - A registration is refunded once.
 
 **New dates after a player has paid**
