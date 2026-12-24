@@ -230,13 +230,14 @@ See [refund-flow.md](./refund-flow.md) and [reschedule-flow.md](./reschedule-flo
 **Cancelling a published tournament**
 
 - The owner asks, with a reason. An admin approves or rejects, and a rejection needs a note.
-- Every paid player gets back the full entry fee. The organizer gives back their share and the platform its commission.
+- Every paid player gets back the full entry fee, except one whose bank already returned it (see Chargebacks under [Payouts](#payouts)). The organizer gives back their share and the platform its commission.
 - It's refused while a payout is being sent, or after one was sent until the organizer has paid back enough to cover the refunds.
 
 **Refunds**
 
 - A player is refunded only when the tournament is cancelled or its dates change. A venue change doesn't give a refund, and neither does a player withdrawing.
 - A registration is refunded once.
+- A player whose bank already returned the money isn't refunded, for a cancellation or for new dates. If the dispute is later won, they are owed the refund again: a refund that was already waiting is then sent, otherwise an admin makes it by hand in CHIP.
 
 **New dates after a player has paid**
 
@@ -277,8 +278,9 @@ See [payout-flow.md](./payout-flow.md).
 **Chargebacks**
 
 - The organizer loses their share and the platform its commission.
-- The player stays on record as registered and keeps their seat, but isn't eligible to play. The participant list and its export mark them as not eligible for the organizer and platform admins, the public starting rank leaves them out, and they can't win a prize.
-- They become eligible again if the dispute is decided for the platform.
+- The player stays on record as registered, but isn't eligible to play. The participant list and its export mark them as not eligible for the organizer and platform admins, the public starting rank leaves them out, and they can't win a prize.
+- Their seat is held while the dispute is open. Once it's lost, the seat is free for someone else.
+- If the dispute is won, they're eligible again. If it had already been closed as lost, they take the seat back, even above the maximum.
 - If the organizer was already paid, they owe the shortfall back.
 
 **Records**
