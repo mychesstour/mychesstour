@@ -166,7 +166,8 @@ See [tournament-editing.md](./tournament-editing.md).
 - A published tournament keeps meeting these: it can't be renamed to a taken name, or left without a schedule.
 - Prizes are optional.
 - A maximum number of players is optional, and is at least 2. Without one there is no limit.
-- The start date and the deadline must be in the future. The deadline can't be later than the start date, and the end date can't be before the start date.
+- The start date and the deadline must be in the future. The end date can't be before the start date.
+- Registration closes at least 1 hour before the first item on the schedule, so it can stay open into the morning of the first day.
 - The time control must fit FIDE's category. Base minutes plus increment seconds: up to 10 is blitz, over 10 and under 60 is rapid, 60 or more is classical.
 - A published tournament can't go back to being a draft.
 - Dates are always read in the venue's time zone.
@@ -190,7 +191,7 @@ See [tournament-editing.md](./tournament-editing.md).
 | Ended or cancelled         | Nothing                                                                                                                 |
 
 - Entry fees lock earlier: at the first registration, even a free one.
-- The maximum number of players can't go below the seats already taken. After the first payment it can be raised or removed, not lowered, and a tournament without a maximum can't be given one.
+- The maximum number of players can't go below the seats already taken. After the first payment it can be raised or removed, not lowered. A tournament without a maximum can still be given one, as long as it's more than the number of players registered.
 - The schedule has at most 50 items, all within the tournament's dates.
 - **Planned (#1173):** registered players are emailed about changes that affect them, with one email for all the changes made within 15 minutes.
 
@@ -206,7 +207,7 @@ See [tournament-editing.md](./tournament-editing.md).
 - A fee has one kind of condition. A player pays one fee, and must qualify for it.
 - There is no fee for unrated players. An unrated player qualifies for a rating fee that has only a maximum.
 - A paid fee can have an early-bird price and a late price. A free fee has neither.
-- The early bird ends by the registration deadline. The late price starts 1 to 3 days before round 1, and before the deadline.
+- The early bird ends by the registration deadline. The late price starts 1 to 3 days before the registration deadline. If the deadline moves, the start of the late price moves with it.
 - The price is set when checkout starts, and doesn't change while the player pays.
 
 ## Registration and payment
@@ -244,7 +245,7 @@ See [refund-flow.md](./refund-flow.md) and [reschedule-flow.md](./reschedule-flo
 - A tournament can be moved once. A rejected request doesn't count.
 - It's refused once the tournament has started or been cancelled, or once a payout has been sent or is being sent.
 - The deadline, the schedule and the early-bird and late dates move by the same number of days.
-- Paid players have 7 days, or until the new start if that's sooner, to keep their place or take a full refund. No answer keeps the place.
+- Paid players have 3 days, or until the new start if that's sooner, to keep their place or take a full refund. No answer keeps the place.
 - A refund choice is final and frees the seat. A free entry has nothing to refund.
 
 ## Payouts
@@ -270,12 +271,14 @@ See [payout-flow.md](./payout-flow.md).
 - Only the organizer can withdraw an accepted nomination. The nominee can't (#584).
 - **Planned:** replacing the locking rule above.
   - An organization can be nominated only before the tournament is published.
-  - Publishing with a nomination waiting for an answer keeps the tournament pending until the nominated organization accepts or declines.
+  - Publishing with a nomination waiting for an answer keeps the tournament pending until the nominated organization accepts or declines. It has 3 days to answer.
   - If it doesn't answer in time, the tournament is published and the organizer receives the payout.
 
 **Chargebacks**
 
-- The organizer loses their share and the platform its commission. The player stays registered.
+- The organizer loses their share and the platform its commission.
+- The player stays on record as registered and keeps their seat, but isn't eligible to play. The participant list and its export mark them as not eligible for the organizer and platform admins, the public starting rank leaves them out, and they can't win a prize.
+- They become eligible again if the dispute is decided for the platform.
 - If the organizer was already paid, they owe the shortfall back.
 
 **Records**
@@ -290,7 +293,7 @@ See [prize-flow.md](./prize-flow.md).
 - A prize has cash, items or both. An "other" item needs a description.
 - A prize category's name is used once per tournament. Special prizes need at least one placed category beside them.
 - A prize has one winner, and a player wins at most one prize per tournament.
-- A winner must be a registered player of the tournament.
+- A winner must be a registered player of the tournament who is eligible to play.
 - Winners can be entered and corrected on the last day and the 2 days after it. From the 3rd day the results are final.
 - The organizer is reminded the day after the tournament ends, and again the next day, while no winner is entered.
 - Prizes lock at the first payment, and can't change once a winner is recorded.
