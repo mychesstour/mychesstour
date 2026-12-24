@@ -110,7 +110,7 @@ See [roles-and-permissions.md](./roles-and-permissions.md) for the full list of 
 - A registration number is required, except for an independent organizer or an institution.
 - An admin approves or rejects the application, and a rejection needs a note. A rejected application can be corrected and sent again.
 - Approved organizations can't share a name. Pending ones can.
-- **Planned (#1174):** approved organizations can't share a registration number, and the admin is warned about a match.
+- **Planned (#1174):** a company gives its new 12-digit SSM number, not the old format. Approved organizations can't share a registration number, and the admin is warned about a match.
 - An organization's web address is set at approval and is never given to another organization.
 
 **Staff**
@@ -156,7 +156,16 @@ See [tournament-editing.md](./tournament-editing.md).
 **Publishing**
 
 - The organization must be approved and on a pricing plan.
-- The tournament needs a name, a venue (name, city and state), dates, a registration deadline, a format, rounds, a time control, at least 2 places and a standard entry fee.
+- The tournament needs:
+  - a name that no other tournament uses
+  - a venue name, city and state
+  - a start date, an end date and a registration deadline
+  - a format, the number of rounds and a time control
+  - the number of places, at least 2
+  - a normal price for the standard entry fee
+  - a schedule
+  - prizes
+- **Planned:** requiring the schedule and the prizes, and refusing a name already in use when the tournament is published. Today only the form checks the name, and a tournament can be published with no schedule or prizes.
 - The start date and the deadline must be in the future. The deadline can't be later than the start date, and the end date can't be before the start date.
 - The time control must fit FIDE's category. Base minutes plus increment seconds: up to 10 is blitz, over 10 and under 60 is rapid, 60 or more is classical.
 - A published tournament can't go back to being a draft.
