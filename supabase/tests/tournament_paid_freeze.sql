@@ -153,13 +153,18 @@ BEGIN
   END;
   RAISE NOTICE 'M8 PASS — capacity can be raised after payment, never lowered';
 
-  -- ===== M9: the limit can be removed, and a new one set ====================
+  -- ===== M9: no limit is the highest capacity ===============================
   UPDATE tournaments SET max_participants = NULL WHERE id = v_t;
-  UPDATE tournaments SET max_participants = 2 WHERE id = v_t;
-  IF (SELECT max_participants FROM tournaments WHERE id = v_t) IS DISTINCT FROM 2 THEN
-    RAISE EXCEPTION 'M9 FAIL: a limit above the one paid seat did not land';
-  END IF;
-  RAISE NOTICE 'M9 PASS — after payment the limit can be removed, and set where there is none';
+  BEGIN
+    UPDATE tournaments SET max_participants = 500 WHERE id = v_t;
+    RAISE EXCEPTION 'M9 FAIL: a limit was added after a player paid';
+  EXCEPTION WHEN raise_exception THEN
+    IF SQLERRM LIKE 'M9 FAIL%' THEN RAISE; END IF;
+    IF SQLERRM NOT LIKE '%max_participants (can only increase)%' THEN
+      RAISE EXCEPTION 'M9 FAIL: unexpected error: %', SQLERRM;
+    END IF;
+  END;
+  RAISE NOTICE 'M9 PASS — after payment the limit can be removed, not added';
 
   RAISE NOTICE 'ALL SCENARIOS PASSED';
 END $$;

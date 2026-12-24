@@ -12,8 +12,8 @@
 --   C1  lowering below the live holds is refused, naming the count
 --   C2  lowering to exactly the seats taken is allowed
 --   C3  raising, or saving capacity unchanged, is always allowed
---   C3b removing the limit is allowed; a new one must be above the live
---       holds, not equal to them
+--   C3b removing the limit is allowed; setting one again is a decrease, so it
+--       is refused below the live holds
 --   C4  a lapsed hold (older than 10 minutes) doesn't count
 --   C5  cancelled and failed registrations don't count
 --   C6  confirmed registrations count; once one is paid, a decrease reports
@@ -97,17 +97,15 @@ BEGIN
 
   -- ===== C3b: no limit, and setting one again ===============================
   UPDATE tournaments SET max_participants = NULL WHERE id = v_t;
-  FOREACH i IN ARRAY ARRAY[3, 5] LOOP
-    BEGIN
-      UPDATE tournaments SET max_participants = i WHERE id = v_t;
-      RAISE EXCEPTION 'C3b FAIL: a limit of % was set over 5 live holds', i;
-    EXCEPTION WHEN raise_exception THEN
-      IF SQLERRM LIKE 'C3b FAIL%' THEN RAISE; END IF;
-      IF SQLERRM NOT LIKE 'CAPACITY_BELOW_TAKEN: 5 places are already taken%' THEN
-        RAISE EXCEPTION 'C3b FAIL: unexpected error: %', SQLERRM;
-      END IF;
-    END;
-  END LOOP;
+  BEGIN
+    UPDATE tournaments SET max_participants = 3 WHERE id = v_t;
+    RAISE EXCEPTION 'C3b FAIL: a limit of 3 was set over 5 live holds';
+  EXCEPTION WHEN raise_exception THEN
+    IF SQLERRM LIKE 'C3b FAIL%' THEN RAISE; END IF;
+    IF SQLERRM NOT LIKE 'CAPACITY_BELOW_TAKEN: 5 places are already taken%' THEN
+      RAISE EXCEPTION 'C3b FAIL: unexpected error: %', SQLERRM;
+    END IF;
+  END;
   UPDATE tournaments SET max_participants = 6 WHERE id = v_t;
   RAISE NOTICE 'C3b PASS — the limit can be removed, and set again only above the live holds';
 

@@ -1191,16 +1191,16 @@ describe("PATCH /api/v1/organizations/[orgId]/tournaments/[id]", () => {
       expect(res.status).toBe(200);
     });
 
-    it("allows adding a limit after a payment", async () => {
+    it("409s on adding a limit after a payment", async () => {
       setUser();
       setTournamentFetchResult({ ...PUBLISHED, max_participants: null });
-      setTournamentUpdateResult({ ...UPDATED_TOURNAMENT, status: "published" });
       setPaidRegistrationCount(1);
       const res = await PATCH(
         makeRequest(ORG_ID, TOUR_ID, { max_participants: 500 }),
         { params: Promise.resolve({ orgId: ORG_ID, id: TOUR_ID }) },
       );
-      expect(res.status).toBe(200);
+      expect(res.status).toBe(409);
+      expect((await res.json()).error.details).toEqual(["max_participants"]);
     });
 
     it("400s on a maximum below 2 instead of removing the limit", async () => {
@@ -1485,7 +1485,7 @@ describe("PATCH /api/v1/organizations/[orgId]/tournaments/[id]", () => {
       setUser();
       setTournamentUpdateResult(null, {
         code: "P0001",
-        message: `CAPACITY_BELOW_TAKEN: 5 places are already taken; tournament ${TOUR_ID} cannot be limited to 3`,
+        message: `CAPACITY_BELOW_TAKEN: 5 places are already taken; tournament ${TOUR_ID} cannot drop to 3`,
       });
       const res = await PATCH(makeRequest(ORG_ID, TOUR_ID, { max_participants: 3 }), {
         params: Promise.resolve({ orgId: ORG_ID, id: TOUR_ID }),
@@ -1495,22 +1495,6 @@ describe("PATCH /api/v1/organizations/[orgId]/tournaments/[id]", () => {
       expect(body.error.code).toBe("VALIDATION_ERROR");
       expect(body.error.message).toBe(
         "5 places are already taken, so capacity can't go below 5.",
-      );
-    });
-
-    it("says a new limit must be above the seats taken", async () => {
-      setUser();
-      setTournamentFetchResult({ ...EXISTING_TOURNAMENT, max_participants: null });
-      setTournamentUpdateResult(null, {
-        code: "P0001",
-        message: `CAPACITY_BELOW_TAKEN: 5 places are already taken; tournament ${TOUR_ID} cannot be limited to 5`,
-      });
-      const res = await PATCH(makeRequest(ORG_ID, TOUR_ID, { max_participants: 5 }), {
-        params: Promise.resolve({ orgId: ORG_ID, id: TOUR_ID }),
-      });
-      expect(res.status).toBe(422);
-      expect((await res.json()).error.message).toBe(
-        "5 places are already taken, so a new limit must be more than 5.",
       );
     });
 
