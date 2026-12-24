@@ -68,6 +68,7 @@ const ENTRIES = [
     national_rating: 1690,
     tier: "standard",
     status: "confirmed",
+    charged_back: false,
     // 10:30 in Kuala Lumpur (UTC+8).
     created_at: "2026-11-01T02:30:00+00:00",
   },
@@ -88,6 +89,7 @@ const ENTRIES = [
     national_rating: null,
     tier: "student_u18",
     status: "pending_payment",
+    charged_back: false,
     created_at: "2026-11-02T16:05:00+00:00",
   },
 ];
@@ -156,6 +158,16 @@ describe("GET participants/export", () => {
     expect(res.headers.get("Content-Disposition")).toBe(
       'attachment; filename="draft-kejohanan-catur-participants.csv"',
     );
+  });
+
+  it("marks a charged-back player as not eligible", async () => {
+    mockLoadRoster.mockResolvedValue({
+      ok: true,
+      entries: [{ ...ENTRIES[0], charged_back: true }],
+    });
+    const csv = await (await call()).text();
+    expect(csv).toContain(",Standard,Not eligible (chargeback),");
+    expect(csv).not.toContain("Confirmed");
   });
 
   it("exports just the header when nobody has registered", async () => {

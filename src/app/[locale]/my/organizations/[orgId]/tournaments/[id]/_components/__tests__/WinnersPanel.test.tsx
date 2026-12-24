@@ -47,9 +47,30 @@ const PRIZES = [
 ];
 
 const PARTICIPANTS = [
-  { player_id: "u1", name: "Aisyah Rahman", status: "confirmed" },
-  { player_id: "u2", name: "Pending Player", status: "pending_payment" },
-  { player_id: "u3", name: "Wei Jie Tan", status: "confirmed" },
+  {
+    player_id: "u1",
+    name: "Aisyah Rahman",
+    status: "confirmed",
+    charged_back: false,
+  },
+  {
+    player_id: "u2",
+    name: "Pending Player",
+    status: "pending_payment",
+    charged_back: false,
+  },
+  {
+    player_id: "u3",
+    name: "Wei Jie Tan",
+    status: "confirmed",
+    charged_back: false,
+  },
+  {
+    player_id: "u4",
+    name: "Charged Back",
+    status: "confirmed",
+    charged_back: true,
+  },
 ];
 
 const winner = (over: Record<string, unknown>) => ({
