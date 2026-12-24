@@ -157,15 +157,15 @@ See [tournament-editing.md](./tournament-editing.md).
 
 - The organization must be approved and on a pricing plan.
 - The tournament needs:
-  - a name that no other tournament uses
+  - a name that no other published tournament has, past ones included. Capital letters don't make it different. Drafts and cancelled tournaments don't count
   - a venue name, city and state
   - a start date, an end date and a registration deadline
   - a format, the number of rounds and a time control
-  - the number of places, at least 2
   - a normal price for the standard entry fee
-  - a schedule
-  - prizes
-- **Planned:** requiring the schedule and the prizes, and refusing a name already in use when the tournament is published. Today only the form checks the name, and a tournament can be published with no schedule or prizes.
+  - a schedule with at least one item
+- A published tournament keeps meeting these: it can't be renamed to a taken name, or left without a schedule.
+- Prizes are optional.
+- A maximum number of players is optional, and is at least 2. Without one there is no limit.
 - The start date and the deadline must be in the future. The deadline can't be later than the start date, and the end date can't be before the start date.
 - The time control must fit FIDE's category. Base minutes plus increment seconds: up to 10 is blitz, over 10 and under 60 is rapid, 60 or more is classical.
 - A published tournament can't go back to being a draft.
@@ -182,15 +182,15 @@ See [tournament-editing.md](./tournament-editing.md).
 
 **Editing**
 
-| When                       | What can change                                                                                  |
-| -------------------------- | ------------------------------------------------------------------------------------------------ |
-| Published, nobody has paid | Everything except the commission                                                                 |
-| After the first payment    | Name, description, venue name and city, registration deadline, rounds, schedule, and more places |
-| Started                    | Description only                                                                                 |
-| Ended or cancelled         | Nothing                                                                                          |
+| When                       | What can change                                                                                                         |
+| -------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| Published, nobody has paid | Everything except the commission                                                                                        |
+| After the first payment    | Name, description, venue name and city, registration deadline, rounds, schedule, and a higher maximum number of players |
+| Started                    | Description only                                                                                                        |
+| Ended or cancelled         | Nothing                                                                                                                 |
 
 - Entry fees lock earlier: at the first registration, even a free one.
-- The number of places can't go below the seats already taken.
+- The maximum number of players can't go below the seats already taken. After the first payment it can be raised or removed, not lowered, and a tournament without a maximum can't be given one.
 - The schedule has at most 50 items, all within the tournament's dates.
 - **Planned (#1173):** registered players are emailed about changes that affect them, with one email for all the changes made within 15 minutes.
 
@@ -206,7 +206,7 @@ See [tournament-editing.md](./tournament-editing.md).
 - A fee has one kind of condition. A player pays one fee, and must qualify for it.
 - There is no fee for unrated players. An unrated player qualifies for a rating fee that has only a maximum.
 - A paid fee can have an early-bird price and a late price. A free fee has neither.
-- The early bird ends by the registration deadline. The late price starts 24 to 48 hours before round 1, and before the deadline.
+- The early bird ends by the registration deadline. The late price starts 1 to 3 days before round 1, and before the deadline.
 - The price is set when checkout starts, and doesn't change while the player pays.
 
 ## Registration and payment
@@ -234,7 +234,8 @@ See [refund-flow.md](./refund-flow.md) and [reschedule-flow.md](./reschedule-flo
 
 **Refunds**
 
-- A player is refunded only when the tournament is cancelled or its dates change. A player who just withdraws isn't.
+- A player is refunded only when the tournament is cancelled, or its dates or venue change. A player who just withdraws isn't.
+- **Planned:** refunds for a venue change. Today only a cancellation or a date change gives one, and the organizer can change the venue's name and city without asking.
 - A registration is refunded once.
 
 **New dates after a player has paid**
@@ -268,6 +269,10 @@ See [payout-flow.md](./payout-flow.md).
 - A tournament can nominate another approved organization to receive its payout. That organization has to accept.
 - The choice locks at the first payment, or at the start date if that comes first. A nomination not accepted by then lapses, and the money goes to the organizer.
 - Only the organizer can withdraw an accepted nomination. The nominee can't (#584).
+- **Planned:** replacing the locking rule above.
+  - An organization can be nominated only before the tournament is published.
+  - Publishing with a nomination waiting for an answer keeps the tournament pending until the nominated organization accepts or declines.
+  - If it doesn't answer in time, the tournament is published and the organizer receives the payout.
 
 **Chargebacks**
 
