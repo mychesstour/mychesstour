@@ -44,7 +44,7 @@ interface AdminDashboardData {
     start_date: string;
     status: string;
     current_participants: number;
-    max_participants: number;
+    max_participants: number | null;
   }[];
 }
 

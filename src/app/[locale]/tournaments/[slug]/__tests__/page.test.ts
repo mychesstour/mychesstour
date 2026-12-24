@@ -950,7 +950,7 @@ describe("starting rank visibility rules", () => {
     expect(canViewProp(result)).toBe(true);
   });
 
-  it("does not treat max_participants of 0 as full capacity", async () => {
+  it("never treats a tournament without a limit as full", async () => {
     mockCallRoute.mockResolvedValue({
       ok: true,
       json: async () =>
@@ -958,7 +958,7 @@ describe("starting rank visibility rules", () => {
           start_date: "2999-01-01",
           end_date: "2999-01-02",
           registration_deadline: "2999-01-01T00:00:00Z",
-          max_participants: 0,
+          max_participants: null,
           current_participants: 0,
         }),
     });

@@ -226,7 +226,7 @@ BEGIN
   -- it; the suites still need it, so it is written the way start_checkout
   -- would have written it while registration was open.
   SELECT * INTO v_t FROM tournaments WHERE id = p_tournament_id;
-  IF v_t.status IN ('published', 'cancelled') AND v_t.max_participants IS NOT NULL
+  IF v_t.status IN ('published', 'cancelled')
      AND now() >= COALESCE(v_t.registration_closed_at, v_t.registration_deadline) THEN
     PERFORM assert_participant_not_self_managed_minor(p_player_id);
     PERFORM assert_payer_acts_for(v_payer, p_player_id);

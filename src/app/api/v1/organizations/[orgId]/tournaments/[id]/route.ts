@@ -73,6 +73,7 @@ import {
   FORMAT_COLUMN_KEYS,
   TIME_CONTROL_COLUMN_KEYS,
   formatColumnsFromInput,
+  maxParticipantsFromInput,
   roundsFromInput,
   timeControlColumnsFromInput,
   timeControlFitsCategory,
@@ -686,10 +687,19 @@ async function handlePatch(
   }
 
   if ("max_participants" in body) {
-    patch.max_participants =
-      typeof body.max_participants === "number" && body.max_participants >= 2
-        ? body.max_participants
-        : null;
+    const maxParticipants = maxParticipantsFromInput(body.max_participants);
+    if (maxParticipants === undefined) {
+      return NextResponse.json(
+        {
+          error: {
+            code: "VALIDATION_ERROR",
+            message: errorText("maxParticipantsInvalid"),
+          },
+        },
+        { status: 400 },
+      );
+    }
+    patch.max_participants = maxParticipants;
   }
 
   if ("is_fide_rated" in body) {

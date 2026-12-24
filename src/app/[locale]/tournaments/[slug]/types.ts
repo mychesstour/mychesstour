@@ -60,7 +60,7 @@ export interface TournamentDetail {
   prizes?: PrizeCategoryRow[];
   restrictions?: Restrictions | null;
   schedule?: ScheduleItem[];
-  max_participants: number;
+  max_participants: number | null;
   current_participants: number;
   status: string;
   organization: OrganizerDetail | null;

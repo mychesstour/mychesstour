@@ -515,6 +515,15 @@ describe("WizardShell — edit policy", () => {
     );
   });
 
+  it("clears the limit when the maximum is emptied", async () => {
+    await saveAt("published", {
+      ...INITIAL,
+      formatData: { ...INITIAL.formatData, maxParticipants: "" },
+    });
+    await waitFor(() => expect(mockPush).toHaveBeenCalled());
+    expect(patchBody()).toHaveProperty("max_participants", null);
+  });
+
   it("clears the restrictions once the last one is removed", async () => {
     await saveAt("published");
     await waitFor(() => expect(mockPush).toHaveBeenCalled());
