@@ -74,6 +74,10 @@ import {
   tournamentNameTakenResponse,
 } from "@/app/api/v1/organizations/_lib/tournament-name";
 import {
+  deadlineLateResponse,
+  isDeadlineLate,
+} from "@/app/api/v1/organizations/_lib/deadline-late";
+import {
   FORMAT_COLUMN_KEYS,
   TIME_CONTROL_COLUMN_KEYS,
   formatColumnsFromInput,
@@ -856,6 +860,7 @@ async function handlePatch(
       scheduleErrorResponse(updateError) ??
       prizesErrorResponse(updateError);
     if (refused) return refused;
+    if (isDeadlineLate(updateError)) return deadlineLateResponse();
     if (isTournamentNameTaken(updateError)) {
       return tournamentNameTakenResponse();
     }

@@ -7,7 +7,7 @@ import type { FormatData, Restriction, RestrictionKind } from "../../types";
 import { useTournamentWizard } from "../TournamentWizardContext";
 import LockedFieldset from "../LockedFieldset";
 import ScheduleEditor from "../ScheduleEditor";
-import { scheduleRowErrors } from "../schedule";
+import { latestDeadline, scheduleRowErrors } from "../schedule";
 import { newRowId } from "../rowId";
 import { RESTRICTION_KINDS } from "../restrictions";
 import { useFormatLabel } from "@/app/[locale]/tournaments/_components/useFormatLabel";
@@ -109,8 +109,10 @@ function validate(
   if (!data.registrationDeadline) {
     errors.registrationDeadline = "deadlineRequired";
   } else if (
-    data.startDate &&
-    data.registrationDeadline.slice(0, 10) > data.startDate
+    (data.startDate &&
+      data.registrationDeadline.slice(0, 10) > data.startDate) ||
+    data.registrationDeadline >
+      (latestDeadline(data.schedule) ?? data.registrationDeadline)
   ) {
     errors.registrationDeadline = "deadlineOrder";
   }
@@ -494,10 +496,12 @@ export default function FormatStep() {
             onChange={(e) => field("registrationDeadline", e.target.value)}
             disabled={isLocked("registration_deadline")}
           />
-          {showErrors && errors.registrationDeadline && (
+          {showErrors && errors.registrationDeadline ? (
             <p className="input-hint error">
               {errorText(errors.registrationDeadline)}
             </p>
+          ) : (
+            <p className="input-hint">{t("deadlineHint")}</p>
           )}
         </div>
 

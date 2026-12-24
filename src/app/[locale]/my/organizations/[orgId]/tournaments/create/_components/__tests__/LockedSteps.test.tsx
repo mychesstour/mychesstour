@@ -89,6 +89,10 @@ function field(label: RegExp) {
   return { disabled: isDisabled(screen.getByLabelText(label)) };
 }
 
+function Hydrated({ children }: { children: React.ReactNode }) {
+  return useTournamentWizard().isHydrated ? children : null;
+}
+
 /** Stands in for WizardShell's Next button, which runs the step's handler. */
 function NextButton() {
   const { triggerStepHandler } = useTournamentWizard();
@@ -163,6 +167,44 @@ describe("wizard steps under the edit policy", () => {
     await screen.findByText(/format & schedule/i);
     expect(field(/max participants/i).disabled).toBe(false);
     screen.getByText(/new limit must be more than/i);
+  });
+
+  it("wants registration closed an hour before the first schedule item", async () => {
+    render(
+      <TournamentWizardProvider
+        orgId={ORG_ID}
+        initialData={{
+          ...INITIAL,
+          formatData: {
+            ...INITIAL.formatData,
+            registrationDeadline: "2099-09-01T08:01",
+            schedule: [
+              {
+                id: "r1",
+                title: "Round 1",
+                date: "2099-09-01",
+                startTime: "09:00",
+                endTime: "13:00",
+              },
+            ],
+          },
+        }}
+      >
+        <Hydrated>
+          <FormatStep />
+          <NextButton />
+        </Hydrated>
+      </TournamentWizardProvider>,
+    );
+    await screen.findByText(/format & schedule/i);
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    await screen.findByText(/must close at least 1 hour before/i);
+    fireEvent.change(screen.getByLabelText(/registration deadline/i), {
+      target: { value: "2099-09-01T08:00" },
+    });
+    await waitFor(() =>
+      expect(screen.queryByText(/must close at least 1 hour/i)).toBeNull(),
+    );
   });
 
   it("accepts an empty maximum as no limit", async () => {

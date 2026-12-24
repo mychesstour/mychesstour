@@ -167,9 +167,6 @@ BEGIN
   IF v_tournament.published_at IS NOT NULL AND v_new_deadline < v_tournament.published_at THEN
     v_new_deadline := v_tournament.published_at;
   END IF;
-  IF v_new_deadline > v_new_start THEN
-    v_new_deadline := v_new_start;
-  END IF;
 
   PERFORM set_config('app.reschedule_tournament_id', v_tournament.id::text, true);
 
@@ -186,7 +183,7 @@ BEGIN
 
   UPDATE tournament_entry_fees
   SET early_bird_until = LEAST(early_bird_until + make_interval(days => v_shift), v_new_deadline),
-      late_from        = late_from + make_interval(days => v_shift)
+      late_from        = late_from + (v_new_deadline - v_tournament.registration_deadline)
   WHERE tournament_id = v_tournament.id
     AND (early_bird_until IS NOT NULL OR late_from IS NOT NULL);
 

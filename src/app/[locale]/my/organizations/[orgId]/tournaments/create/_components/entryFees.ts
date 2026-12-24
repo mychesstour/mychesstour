@@ -1,7 +1,6 @@
 import {
   DEFAULT_TIME_ZONE,
   toCalendarDateInTimeZone,
-  toInstantInTimeZone,
   utcOffsetInTimeZone,
 } from "@/lib/tournaments/datetime";
 import {
@@ -68,18 +67,13 @@ export function earlyBirdUntil(
   return toValidUntilTimestamp(earlyBird.lastDay, timeZone);
 }
 
-function roundOneMs(startDate: string, timeZone: string): number {
-  return Date.parse(toInstantInTimeZone(`${startDate}T00:00`, timeZone));
-}
-
 export function lateFrom(
-  startDate: string,
+  registrationDeadline: string | null,
   hoursBefore: number,
-  timeZone: string,
 ): string | null {
-  const roundOne = roundOneMs(startDate, timeZone);
-  if (!startDate || Number.isNaN(roundOne)) return null;
-  return new Date(Math.round(roundOne - hoursBefore * HOUR_MS)).toISOString();
+  const deadline = Date.parse(registrationDeadline ?? "");
+  if (Number.isNaN(deadline)) return null;
+  return new Date(Math.round(deadline - hoursBefore * HOUR_MS)).toISOString();
 }
 
 export interface FeeOffsets {
@@ -104,7 +98,6 @@ export function offsetsOf(data: FeesData, tier: FeeTier | null): FeeOffsets {
 export interface FeeSchedule {
   timeZone?: string;
   registrationDeadline?: string | null;
-  startDate?: string;
 }
 
 function conditionOf(tier: FeeTier): Partial<EntryFeeInput> {
@@ -137,7 +130,6 @@ export function toEntryFees(
   {
     timeZone = DEFAULT_TIME_ZONE,
     registrationDeadline = null,
-    startDate = "",
   }: FeeSchedule = {},
 ): EntryFeeInput[] {
   const until = data.earlyBird
@@ -150,7 +142,7 @@ export function toEntryFees(
       ? registrationDeadline
       : until;
   const late = data.late
-    ? lateFrom(startDate, data.late.hoursBefore, timeZone)
+    ? lateFrom(registrationDeadline, data.late.hoursBefore)
     : null;
 
   const feeOf = (tier: FeeTier | null): EntryFeeInput => {
@@ -188,7 +180,7 @@ function samePeriod(a: string | null, b: string | null): boolean {
 export function fromEntryFees(
   rows: readonly EntryFee[] | null | undefined,
   timeZone: string = DEFAULT_TIME_ZONE,
-  startDate: string = "",
+  registrationDeadline: string | null = null,
 ): FeesData {
   const fees = sortedEntryFees(rows).map(entryFeeInputOf);
   const paid = fees.filter((fee) => fee.amount_cents > 0);
@@ -199,7 +191,7 @@ export function fromEntryFees(
       )
       .find((fee) => fee[key] !== null) ?? null;
   const early = periodsOf("early_bird_until");
-  const late = startDate ? periodsOf("late_from") : null;
+  const late = registrationDeadline ? periodsOf("late_from") : null;
 
   const standard = fees.find((fee) => fee.tier === "standard") ?? null;
   const sharedEarly =
@@ -219,14 +211,15 @@ export function fromEntryFees(
           source: early.early_bird_until,
         }
       : null,
-    late: late?.late_from
-      ? {
-          fee: fromCents(sharedLate ?? 0),
-          hoursBefore:
-            (roundOneMs(startDate, timeZone) - Date.parse(late.late_from)) /
-            HOUR_MS,
-        }
-      : null,
+    late:
+      late?.late_from && registrationDeadline
+        ? {
+            fee: fromCents(sharedLate ?? 0),
+            hoursBefore:
+              (Date.parse(registrationDeadline) - Date.parse(late.late_from)) /
+              HOUR_MS,
+          }
+        : null,
     tiers: [],
     preservedFees: [],
   };

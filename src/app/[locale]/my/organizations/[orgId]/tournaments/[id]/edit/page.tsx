@@ -166,7 +166,11 @@ function buildInitialData(t: TournamentForEdit): PersistedState {
     schedule: toScheduleRows(t.schedule ?? []),
   };
 
-  const feesData = fromEntryFees(t.entry_fees, timeZone, t.start_date ?? "");
+  const feesData = fromEntryFees(
+    t.entry_fees,
+    timeZone,
+    t.registration_deadline,
+  );
 
   const prizesData = fromPrizeCategories(t.prizes);
 

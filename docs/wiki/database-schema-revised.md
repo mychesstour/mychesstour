@@ -862,7 +862,8 @@ Constraints on `tournaments`:
 - `chk_tournaments_dates_order`: `end_date >= start_date`
 - `chk_tournaments_published_at`: `(published_at IS NULL) OR ((published_at <= registration_deadline) AND (published_at <= ((start_date)::timestamp AT TIME ZONE timezone)))`
 - `chk_tournaments_registration_closed_at`: `(registration_closed_at IS NULL) OR (registration_closed_at <= registration_deadline)`
-- `chk_tournaments_registration_deadline`: `registration_deadline <= ((start_date)::timestamp AT TIME ZONE timezone)`
+- `chk_tournaments_registration_deadline`: `registration_deadline < ((start_date + 1)::timestamp AT TIME ZONE timezone)`, so it can fall on the first day
+- `trg_tournaments_deadline_before_schedule`: constraint trigger on `tournament_schedules` and `tournaments.registration_deadline`, `start_date`, `timezone` and `status`, checked at commit: a published tournament's `registration_deadline` is at least 1 hour before its first `tournament_schedules.starts_at`, read at the venue
 - `chk_tournaments_dates_set`: `(status = 'draft') OR ((start_date IS NOT NULL) AND (end_date IS NOT NULL) AND (registration_deadline IS NOT NULL))`
 - `chk_tournaments_draft_published_at`: `(status = 'draft') = (published_at IS NULL)`
 - `chk_tournaments_draft_registration_closed_at`: `(status = 'draft') = (registration_closed_at IS NULL)`
@@ -935,7 +936,7 @@ A tournament's entry fees, one row per fee: the `standard` fee anyone eligible p
 | `nationality`   | `char(2)`               | optional                  | `nationality` only: the ISO alpha-2 country the player holds.                                   | public |
 | `early_bird_until`          | `timestamptz` | optional | End of this tier's early-bird period (the end of the chosen day at the venue); NULL = no early bird. | public |
 | `early_bird_discount_cents` | `integer`     | optional | Early-bird discount in sen, taken off `amount_cents` until `early_bird_until`.                        | public |
-| `late_from`                 | `timestamptz` | optional | Start of this tier's late period, 24 to 72 hours before round 1; NULL = no late fee.                 | public |
+| `late_from`                 | `timestamptz` | optional | Start of this tier's late period, 24 to 72 hours before the registration deadline; NULL = no late fee.                 | public |
 | `late_fee_cents`            | `integer`     | optional | Late fee in sen, added to `amount_cents` from `late_from` until registration closes.                 | public |
 | `created_at`    | `timestamptz`           | required, default `now()` | When it was saved.                                                                              | public |
 
@@ -959,7 +960,7 @@ Constraints on `tournament_entry_fees`:
 - `chk_tournament_entry_fees_late_fee`: `(late_fee_cents IS NULL) OR ((late_fee_cents > 0) AND (amount_cents > 0))`; a free tier has no late fee
 - `chk_tournament_entry_fees_periods_order`: `early_bird_until <= late_from`
 - `trg_tournament_entry_fees_standard`: constraint trigger on `tournament_entry_fees` and `tournaments.status`, checked at commit: every tournament that isn't a draft has a `standard` fee
-- `trg_tournament_entry_fees_periods`: constraint trigger on `tournament_entry_fees` and `tournaments.registration_deadline`, `start_date` and `timezone`, checked at commit: `early_bird_until <= registration_deadline`, `late_from < registration_deadline`, and `late_from` is 24 to 72 hours before round 1, between `(start_date)::timestamp AT TIME ZONE timezone - interval '48 hours'` and `- interval '24 hours'`. Round 1 is the start of `start_date` at the venue for now; it could later be the first `tournament_schedules.starts_at AT TIME ZONE tournaments.timezone`. Not CHECKs, because they read `tournaments`
+- `trg_tournament_entry_fees_periods`: constraint trigger on `tournament_entry_fees` and `tournaments.registration_deadline`, checked at commit: `early_bird_until <= registration_deadline`, and `late_from` is 24 to 72 hours before `registration_deadline`. Not CHECKs, because they read `tournaments`. Moving the deadline moves every `late_from` by the same amount (`shift_tournament_late_fees`)
 - `trg_tournament_entry_fees_age_cutoff`: constraint trigger on `tournament_entry_fees` and `tournaments.age_cutoff`, checked at commit: a tournament with an `age_based` fee has an `age_cutoff`
 
 ### tournament_schedules
