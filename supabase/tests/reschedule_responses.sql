@@ -153,7 +153,7 @@ BEGIN
   v_reg_kid := (v_res->'items'->1->>'registration_id')::uuid;
   v_res := pg_temp.paid(v_b, v_t, test.player_of(v_b));
   v_reg_b := (v_res->'items'->0->>'registration_id')::uuid;
-  v_req := pg_temp.approved_reschedule(v_t, now() + interval '7 days');
+  v_req := pg_temp.approved_reschedule(v_t, now() + interval '3 days');
 
   -- ===== RS1: keep, then refund =============================================
   v_res := choose_reschedule_option(v_reg_kid, v_a, 'keep');
@@ -190,7 +190,7 @@ BEGIN
   UPDATE tournament_reschedule_requests SET choice_deadline = now() - interval '1 minute' WHERE id = v_req;
   PERFORM pg_temp.expect_error('RS2 deadline',
     pg_temp.error_of(pg_temp.choose_sql(v_reg_a, v_a, 'refund')), 'P0001%deadline_passed%');
-  UPDATE tournament_reschedule_requests SET choice_deadline = now() + interval '7 days' WHERE id = v_req;
+  UPDATE tournament_reschedule_requests SET choice_deadline = now() + interval '3 days' WHERE id = v_req;
   UPDATE tournaments SET status = 'cancelled' WHERE id = v_t;
   PERFORM pg_temp.expect_error('RS2 cancelled',
     pg_temp.error_of(pg_temp.choose_sql(v_reg_a, v_a, 'refund')), 'P0001%tournament_cancelled%');

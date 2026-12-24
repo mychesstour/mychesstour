@@ -62,7 +62,7 @@ GRANT EXECUTE ON FUNCTION list_payout_nominations(uuid) TO authenticated, servic
 --     schedule follows through shift_tournament_schedule);
 --   * opens a keep-or-refund response for every confirmed registration on
 --     a paid checkout attempt;
---   * sets the choice deadline: 7 days from now, or the new start if sooner.
+--   * sets the choice deadline: 3 days from now, or the new start if sooner.
 -- Reject records the note (required) and changes nothing else.
 -- Errors: P0002 not found; P0001 already reviewed; P0001 with a sentinel:
 --   RESCHEDULE_NOT_ALLOWED: <tournament_not_published | tournament_started |
@@ -192,7 +192,7 @@ BEGIN
 
   PERFORM set_config('app.reschedule_tournament_id', '', true);
 
-  v_choice_until := LEAST(v_now + interval '7 days', v_new_start);
+  v_choice_until := LEAST(v_now + interval '3 days', v_new_start);
 
   UPDATE tournament_reschedule_requests
   SET status          = 'approved',
