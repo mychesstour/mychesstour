@@ -179,7 +179,7 @@ BEGIN
 
   -- What the route checked before calling, checked again under the lock: a
   -- cancellation approved or registration closed in between commits first.
-  IF v_t.status <> 'published' OR v_t.registration_deadline IS NULL OR v_t.max_participants IS NULL
+  IF v_t.status <> 'published' OR v_t.registration_deadline IS NULL
      OR now() >= COALESCE(v_t.registration_closed_at, v_t.registration_deadline) THEN
     RAISE EXCEPTION 'TOURNAMENT_NOT_OPEN: registration for tournament % is not open', p_tournament_id
       USING ERRCODE = 'P0001';

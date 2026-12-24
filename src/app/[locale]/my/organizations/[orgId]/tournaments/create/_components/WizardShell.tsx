@@ -150,8 +150,8 @@ export default function WizardShell({
         formatData.registrationDeadline,
         timeZone,
       );
-    if (formatData.maxParticipants !== "")
-      body.max_participants = formatData.maxParticipants;
+    body.max_participants =
+      formatData.maxParticipants === "" ? null : formatData.maxParticipants;
 
     body.is_fide_rated = formatData.fideRated;
     body.is_national_rated = formatData.mcfRated;

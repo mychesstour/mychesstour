@@ -183,9 +183,6 @@ BEGIN
   PERFORM pg_temp.expect_check('C6 publish without a format', 'chk_tournaments_format_set',
     format('UPDATE tournaments SET status = ''published'', slug = ''sc-bare'', published_at = now(), registration_closed_at = registration_deadline WHERE id = %L', v_draft));
   UPDATE tournaments SET time_control_category = 'classical', rounds = 7, format = 'swiss', base_minutes = 60 WHERE id = v_draft;
-  PERFORM pg_temp.expect_check('C6 publish without capacity', 'chk_tournaments_max_participants_set',
-    format('UPDATE tournaments SET status = ''published'', slug = ''sc-bare'', published_at = now(), registration_closed_at = registration_deadline WHERE id = %L', v_draft));
-  UPDATE tournaments SET max_participants = 50 WHERE id = v_draft;
   PERFORM pg_temp.expect_check('C6 publish without a venue', 'chk_tournaments_venue_set',
     format('UPDATE tournaments SET status = ''published'', slug = ''sc-bare'', published_at = now(), registration_closed_at = registration_deadline WHERE id = %L', v_draft));
 

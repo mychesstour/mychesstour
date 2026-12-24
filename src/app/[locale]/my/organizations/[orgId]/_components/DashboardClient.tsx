@@ -24,7 +24,7 @@ interface RecentTournament {
   name: string;
   start_date: string;
   current_participants: number;
-  max_participants: number;
+  max_participants: number | null;
   status: TournamentStatus;
 }
 
@@ -145,7 +145,9 @@ function TournamentRow({ tournament: t, orgId }: TournamentRowProps) {
       </td>
       <td className="px-5 py-3.5 whitespace-nowrap">
         <span className="font-lato text-text-secondary text-sm">
-          {t.current_participants} / {t.max_participants}
+          {t.max_participants === null
+            ? t.current_participants
+            : `${t.current_participants} / ${t.max_participants}`}
         </span>
       </td>
       <td className="px-5 py-3.5">

@@ -846,7 +846,7 @@ A tournament run by an organization. Drafts may leave fields empty; publishing r
 | `age_cutoff` | `age_cutoff` | optional | Which date the age rules judge age on: `january_1`, `birthday` or `december_31` (see Age rules above). Required once the tournament or one of its fees has an age rule. | public |
 | `nationality`                 | `char(2)`                | optional                                | ISO 3166-1 alpha-2 country a player's nationality must match. NULL = open to all.             | public |
 | `gender`                      | `gender`                 | optional                                | Gender a player must be (e.g. `female` for a women's event). NULL = open to all.              | public |
-| `max_participants`            | `smallint`               | optional                                | Capacity.                                                                                     | public |
+| `max_participants`            | `smallint`               | optional                                | Capacity; `NULL` is no limit.                                                                 | public |
 | `status`                      | `tournament_status`      | required, default `'draft'`             | `draft`, `published` or `cancelled`.                                                          | public |
 | `published_at`                | `timestamptz`            | optional                                | When it was published.                                                                        | public |
 | `registration_closed_at`      | `timestamptz`            | optional                                | Effective registration close; moved earlier when the organizer closes early.                  | public |
@@ -868,7 +868,6 @@ Constraints on `tournaments`:
 - `chk_tournaments_draft_slug`: `(status = 'draft') = (slug IS NULL)`
 - `chk_tournaments_format_set`: `(status = 'draft') OR ((format IS NOT NULL) AND (rounds IS NOT NULL) AND (time_control_category IS NOT NULL) AND (base_minutes > 0))`
 - `chk_tournaments_max_participants`: `max_participants > 0`
-- `chk_tournaments_max_participants_set`: `(status = 'draft') OR (max_participants IS NOT NULL)`
 - `chk_tournaments_venue_not_blank`: `((venue_name IS NULL) OR (btrim(venue_name) <> '')) AND ((venue_city IS NULL) OR (btrim(venue_city) <> '')) AND ((venue_state IS NULL) OR (btrim(venue_state) <> ''))`
 - `chk_tournaments_venue_set`: `(status = 'draft') OR ((venue_name IS NOT NULL) AND (venue_city IS NOT NULL) AND (venue_state IS NOT NULL))`
 - `chk_tournaments_base_minutes`: `base_minutes >= 0`

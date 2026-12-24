@@ -227,7 +227,7 @@ export default function ReviewStep() {
       t("rows.capacity"),
       formatData.maxParticipants
         ? t("players", { count: Number(formatData.maxParticipants) })
-        : "—",
+        : t("noLimit"),
     ],
     [t("rows.rating"), ratingLabels],
     [t("schedule"), t("scheduleItems", { count: formatData.schedule?.length ?? 0 })],

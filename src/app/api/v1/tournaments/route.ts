@@ -38,7 +38,7 @@ interface TournamentRow {
   age_cutoff: AgeCutoff | null;
   nationality: string | null;
   gender: "male" | "female" | null;
-  max_participants: number;
+  max_participants: number | null;
   status: string;
 }
 

@@ -23,7 +23,7 @@ interface RecentTournament {
   start_date: string;
   status: string;
   current_participants: number;
-  max_participants: number;
+  max_participants: number | null;
 }
 
 interface AdminDashboardData {
@@ -196,8 +196,9 @@ function TournamentRow({ tournament }: { tournament: RecentTournament }) {
           </p>
         )}
         <p className="font-lato text-text-muted mt-0.5 text-xs">
-          {tournament.current_participants} / {tournament.max_participants}{" "}
-          participants
+          {tournament.max_participants === null
+            ? `${tournament.current_participants} participants, no limit`
+            : `${tournament.current_participants} / ${tournament.max_participants} participants`}
         </p>
       </div>
 

@@ -103,6 +103,12 @@ export function roundsFromInput(raw: unknown): number | null | undefined {
   return raw === 0 ? null : smallint(raw, 1);
 }
 
+export function maxParticipantsFromInput(
+  raw: unknown,
+): number | null | undefined {
+  return smallint(raw, 2);
+}
+
 export function timeControlColumnsFromInput(input: {
   base_minutes?: unknown;
   increment_seconds?: unknown;

@@ -30,6 +30,7 @@ import {
 } from "@/app/api/v1/organizations/_lib/prizes";
 import {
   formatColumnsFromInput,
+  maxParticipantsFromInput,
   roundsFromInput,
   timeControlColumnsFromInput,
   timeControlFitsCategory,
@@ -218,10 +219,18 @@ async function handlePost(
   const end_date = optionalText(body.end_date);
   const registration_deadline = optionalText(body.registration_deadline);
 
-  const max_participants =
-    typeof body.max_participants === "number" && body.max_participants >= 2
-      ? body.max_participants
-      : null;
+  const max_participants = maxParticipantsFromInput(body.max_participants);
+  if (max_participants === undefined) {
+    return NextResponse.json(
+      {
+        error: {
+          code: "VALIDATION_ERROR",
+          message: errorText("maxParticipantsInvalid"),
+        },
+      },
+      { status: 400 },
+    );
+  }
 
   const is_fide_rated =
     typeof body.is_fide_rated === "boolean" ? body.is_fide_rated : false;

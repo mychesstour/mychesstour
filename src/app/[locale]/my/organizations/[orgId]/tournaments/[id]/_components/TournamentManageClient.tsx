@@ -486,7 +486,7 @@ export default function TournamentManageClient({
           value={stats.total}
           note={
             tournament.max_participants === null
-              ? t("stats.capacityNotSet")
+              ? t("stats.noCapacityLimit")
               : t("stats.capacity", { count: tournament.max_participants })
           }
         />

@@ -59,6 +59,12 @@ describe("spots badge", () => {
     expect(html).toContain("50 spots left");
   });
 
+  it("shows no badge when there is no limit", () => {
+    const html = render({ max_participants: null, current_participants: 500 });
+    expect(html).not.toContain("spots");
+    expect(html).not.toContain("Full");
+  });
+
   it("uses singular 'spot' when exactly 1 remains", () => {
     const html = render({ max_participants: 100, current_participants: 99 });
     expect(html).toContain("1 spot left");

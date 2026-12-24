@@ -6,8 +6,9 @@
 --   H1  a seat is held until the attempt's due_at; a retry keeps
 --       created_at and returns the new due_at; once due_at passes the seat
 --       is free and the expiry sweep cancels the registration
---   H2  a draft with no capacity refuses a registration (TOURNAMENT_NOT_OPEN),
---       in start_checkout and in assert_tournament_capacity
+--   H2  a draft refuses a registration (TOURNAMENT_NOT_OPEN); a published
+--       tournament with no max_participants is never full, in start_checkout
+--       and in assert_tournament_capacity
 --   H3  start_checkout refuses once a cancellation or an early close has
 --       committed
 --   H4  schedules need both dates: items are refused while a date is NULL,
@@ -134,17 +135,23 @@ BEGIN
   PERFORM start_checkout(v_p[2], v_t, pg_temp.line(v_p[2]));
   RAISE NOTICE 'H1 PASS — a seat is held until due_at, a retry keeps created_at, a lapsed hold frees the seat';
 
-  -- ===== H2: no capacity, no registration ====================================
+  -- ===== H2: no limit, never full ============================================
   v_d := pg_temp.draft(v_org, current_date + 40);
   v_err := pg_temp.error_of(format('SELECT start_checkout(%L, %L, %L)', v_p[1], v_d, pg_temp.line(v_p[1])));
   IF v_err IS NULL OR v_err NOT LIKE 'P0001 TOURNAMENT_NOT_OPEN:%' THEN
     RAISE EXCEPTION 'H2 FAIL: start_checkout on a draft gave %', COALESCE(v_err, 'no error');
   END IF;
-  v_err := pg_temp.error_of(format('SELECT assert_tournament_capacity(%L)', v_d));
-  IF v_err IS NULL OR v_err NOT LIKE 'P0001 TOURNAMENT_NOT_OPEN:%' THEN
-    RAISE EXCEPTION 'H2 FAIL: assert_tournament_capacity with no capacity gave %', COALESCE(v_err, 'no error');
+  v_t := pg_temp.tournament(v_org, 'CH UNLIMITED', NULL);
+  IF (SELECT max_participants FROM tournaments WHERE id = v_t) IS NOT NULL THEN
+    RAISE EXCEPTION 'H2 FAIL: the fixture has a limit';
   END IF;
-  RAISE NOTICE 'H2 PASS — a tournament with no capacity refuses registrations';
+  PERFORM start_checkout(v_p[1], v_t, pg_temp.line(v_p[1]));
+  PERFORM start_checkout(v_p[2], v_t, pg_temp.line(v_p[2]));
+  PERFORM assert_tournament_capacity(v_t);
+  IF count_taken_seats(v_t) <> 2 THEN
+    RAISE EXCEPTION 'H2 FAIL: expected 2 seats taken, counted %', count_taken_seats(v_t);
+  END IF;
+  RAISE NOTICE 'H2 PASS — a draft refuses registrations; with no limit a tournament is never full';
 
   -- ===== H3: re-checked under the lock =======================================
   v_t := pg_temp.tournament(v_org, 'CH CLOSED', 10);

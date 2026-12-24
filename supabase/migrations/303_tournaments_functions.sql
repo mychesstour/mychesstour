@@ -53,7 +53,8 @@ REVOKE EXECUTE ON FUNCTION meets_age_rule(date, age_cutoff, date, smallint, smal
 --   who may enter    max_rating, min_age, max_age, nationality, gender, and
 --                    age_cutoff;
 --   capacity         max_participants may only increase: a raise opens more
---                    places.
+--                    places. NULL is no limit, so removing the limit is a
+--                    raise and setting one where there was none isn't.
 -- rounds stays open: organizers set it to the turnout.
 -- Entry fees are frozen by replace_tournament_entry_fees (#1104), the payout
 -- beneficiary by tournament_details' own rules, prizes by tournament_prizes'.
@@ -70,7 +71,8 @@ DECLARE
   v_rescheduling boolean :=
     COALESCE(current_setting('app.reschedule_tournament_id', true), '') = NEW.id::text;
 BEGIN
-  IF NEW.max_participants < OLD.max_participants THEN
+  IF NEW.max_participants IS NOT NULL
+     AND (OLD.max_participants IS NULL OR NEW.max_participants < OLD.max_participants) THEN
     v_changed := array_append(v_changed, 'max_participants (can only increase)');
   END IF;
 
@@ -137,8 +139,8 @@ $$;
 REVOKE EXECUTE ON FUNCTION guard_tournament_paid_fields() FROM PUBLIC, anon, authenticated;
 
 -- Shared capacity guard. Locks the tournament row, counts the seats taken,
--- and raises if at capacity. p_exclude_registration_id lets a resume ignore
--- its own row.
+-- and raises if at capacity. A tournament with no max_participants is never
+-- full. p_exclude_registration_id lets a resume ignore its own row.
 CREATE FUNCTION assert_tournament_capacity(
   p_tournament_id           uuid,
   p_exclude_registration_id uuid DEFAULT NULL
@@ -158,8 +160,7 @@ BEGIN
   FOR UPDATE;
 
   IF v_max IS NULL THEN
-    RAISE EXCEPTION 'TOURNAMENT_NOT_OPEN: the tournament has no capacity set'
-      USING ERRCODE = 'P0001';
+    RETURN;
   END IF;
 
   v_current := count_taken_seats(p_tournament_id, p_exclude_registration_id);
@@ -181,9 +182,9 @@ GRANT EXECUTE ON FUNCTION assert_tournament_capacity(uuid, uuid) TO service_role
 -- capacity increase-only anyway; this covers the window before that.
 -- The UPDATE has already locked the tournament row by the time this fires,
 -- which conflicts with assert_tournament_capacity's FOR UPDATE, so a hold
--- and a decrease serialize. Only a decrease is checked: setting capacity
--- for the first time, or clearing it on a draft, isn't one. SECURITY DEFINER so
--- the count isn't filtered by the caller's RLS. The route turns
+-- and a decrease serialize. Setting a limit where there was none is a
+-- decrease; removing the limit isn't. SECURITY DEFINER so the count isn't
+-- filtered by the caller's RLS. The route turns
 -- CAPACITY_BELOW_TAKEN into a readable 422.
 CREATE FUNCTION guard_tournament_seats_taken()
 RETURNS trigger
@@ -194,8 +195,7 @@ AS $$
 DECLARE
   v_taken integer;
 BEGIN
-  IF OLD.max_participants IS NULL
-     OR NEW.max_participants IS NULL
+  IF NEW.max_participants IS NULL
      OR NEW.max_participants >= OLD.max_participants THEN
     RETURN NEW;
   END IF;

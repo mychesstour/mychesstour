@@ -268,7 +268,7 @@ export async function TournamentDetailData({ slug }: { slug: string }) {
     now,
   );
   const isAtCapacity =
-    tournament.max_participants > 0 &&
+    tournament.max_participants !== null &&
     tournament.current_participants >= tournament.max_participants;
   const canViewStartingRank = registrationClosed || isAtCapacity || isConfirmed;
 
