@@ -15,7 +15,7 @@
 --       moved to early_payout_requests and prize awards went in the revised
 --       schema)
 --   C6  a draft saves with no dates, venue or capacity, and can't publish
---       without dates or a venue, or under a published tournament's name; the deadline and publish time are checked at the venue's midnight
+--       without dates or a venue, or under a published tournament's name; the deadline and publish time are read at the venue
 --       (#988)
 --   C7  the remaining two-way, x_by => x_at, value and jsonb-type CHECKs
 --       (#992); ratings are checked in rating_history.sql (#1005)
@@ -205,11 +205,11 @@ BEGIN
   END;
   UPDATE tournaments SET name = 'SC BARE DRAFT' WHERE id = v_draft;
 
-  -- Kuala Lumpur is UTC+8: the first day starts at 16:00 UTC the day before.
-  -- A deadline at 01:00 local on the start date passed the old UTC check.
+  -- Kuala Lumpur is UTC+8: the first day ends at 16:00 UTC. The deadline can
+  -- be on the first day at the venue, not after it.
   UPDATE tournaments SET timezone = 'Asia/Kuala_Lumpur' WHERE id = v_draft;
-  PERFORM pg_temp.expect_check('C6 deadline after the venue''s midnight', 'chk_tournaments_registration_deadline',
-    format('UPDATE tournaments SET registration_deadline = (start_date::timestamp + interval ''1 hour'') AT TIME ZONE ''Asia/Kuala_Lumpur'' WHERE id = %L', v_draft));
+  PERFORM pg_temp.expect_check('C6 deadline after the first day at the venue', 'chk_tournaments_registration_deadline',
+    format('UPDATE tournaments SET registration_deadline = (start_date + 1)::timestamp AT TIME ZONE ''Asia/Kuala_Lumpur'' WHERE id = %L', v_draft));
   UPDATE tournaments
     SET registration_deadline = (start_date::timestamp - interval '1 minute') AT TIME ZONE 'Asia/Kuala_Lumpur'
     WHERE id = v_draft;

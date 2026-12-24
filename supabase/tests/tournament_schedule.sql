@@ -9,6 +9,8 @@
 --     (tournament_end_instant has its own suite)
 --   * moving the start date moves the items by the same number of days at the
 --     venue's wall clock
+--   * a published tournament closes registration at least 1 hour before its
+--     first item, whichever of the two moves
 --   * a published tournament's items stay inside its dates, whichever of the
 --     two changes; update_tournament saves both in one step, or neither
 --   * a published tournament's schedule is public; a draft's isn't, and
@@ -209,6 +211,46 @@ BEGIN
     RAISE EXCEPTION 'S4 FAIL: a published tournament''s schedule did not move with its dates';
   END IF;
   RAISE NOTICE 'S4 PASS — moving the start moves the items by the same days at the same wall-clock time';
+
+  -- ===== S6: registration closes an hour before the first item ============
+  -- Round 1 is at 09:00 on the first day; the check waits for the commit.
+  UPDATE tournaments
+    SET registration_deadline = ((v_start + 14)::timestamp + interval '8 hours') AT TIME ZONE v_tz
+    WHERE id = v_t;
+  SET CONSTRAINTS trg_tournaments_deadline_before_schedule IMMEDIATE;
+  SET CONSTRAINTS trg_tournaments_deadline_before_schedule DEFERRED;
+  FOR v_msg IN
+    SELECT * FROM (VALUES
+      (format('UPDATE tournaments SET registration_deadline = registration_deadline + interval ''1 minute'' WHERE id = %L', v_t)),
+      (format('UPDATE tournament_schedules SET starts_at = starts_at - interval ''1 minute'' WHERE tournament_id = %L AND sort_order = 0', v_t)),
+      (format('UPDATE tournaments SET timezone = ''Asia/Tokyo'' WHERE id = %L', v_t))
+    ) AS late(stmt)
+  LOOP
+    BEGIN
+      EXECUTE v_msg;
+      SET CONSTRAINTS trg_tournaments_deadline_before_schedule IMMEDIATE;
+      RAISE EXCEPTION 'S6 FAIL: accepted: %', v_msg;
+    EXCEPTION WHEN check_violation THEN
+      IF SQLERRM NOT LIKE 'REGISTRATION_DEADLINE_LATE:%' THEN RAISE; END IF;
+      SET CONSTRAINTS trg_tournaments_deadline_before_schedule DEFERRED;
+    END;
+  END LOOP;
+
+  UPDATE tournaments
+    SET registration_deadline = ((v_start + 7)::timestamp + interval '10 hours') AT TIME ZONE timezone
+    WHERE id = v_draft;
+  SET CONSTRAINTS trg_tournaments_deadline_before_schedule IMMEDIATE;
+  BEGIN
+    UPDATE tournaments
+      SET status = 'published', slug = 't-' || gen_random_uuid(), published_at = now(),
+          registration_closed_at = registration_deadline
+      WHERE id = v_draft;
+    RAISE EXCEPTION 'S6 FAIL: a draft closing after its first item was published';
+  EXCEPTION WHEN check_violation THEN
+    IF SQLERRM NOT LIKE 'REGISTRATION_DEADLINE_LATE:%' THEN RAISE; END IF;
+  END;
+  SET CONSTRAINTS trg_tournaments_deadline_before_schedule DEFERRED;
+  RAISE NOTICE 'S6 PASS — a published tournament closes registration at least 1 hour before its first item; a draft is checked when published';
 
   -- ===== S5: who can read and write ========================================
   PERFORM set_config('request.jwt.claims', '{}', true);

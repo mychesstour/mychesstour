@@ -27,6 +27,22 @@ CREATE CONSTRAINT TRIGGER trg_tournament_entry_fees_periods
   FOR EACH ROW EXECUTE FUNCTION check_tournament_entry_fee_periods();
 
 CREATE CONSTRAINT TRIGGER trg_tournament_entry_fees_periods
-  AFTER UPDATE OF registration_deadline, start_date, timezone ON tournaments
+  AFTER UPDATE OF registration_deadline ON tournaments
   DEFERRABLE INITIALLY DEFERRED
   FOR EACH ROW EXECUTE FUNCTION check_tournament_entry_fee_periods();
+
+CREATE TRIGGER shift_tournament_late_fees
+  AFTER UPDATE OF registration_deadline ON tournaments
+  FOR EACH ROW
+  WHEN (OLD.registration_deadline IS DISTINCT FROM NEW.registration_deadline)
+  EXECUTE FUNCTION shift_tournament_late_fees();
+
+CREATE CONSTRAINT TRIGGER trg_tournaments_deadline_before_schedule
+  AFTER INSERT OR UPDATE ON tournament_schedules
+  DEFERRABLE INITIALLY DEFERRED
+  FOR EACH ROW EXECUTE FUNCTION check_tournament_deadline_before_schedule();
+
+CREATE CONSTRAINT TRIGGER trg_tournaments_deadline_before_schedule
+  AFTER UPDATE OF registration_deadline, start_date, timezone, status ON tournaments
+  DEFERRABLE INITIALLY DEFERRED
+  FOR EACH ROW EXECUTE FUNCTION check_tournament_deadline_before_schedule();

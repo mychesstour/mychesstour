@@ -187,43 +187,34 @@ $$;
 REVOKE EXECUTE ON FUNCTION check_tournament_schedule_dates() FROM PUBLIC, anon, authenticated;
 
 -- At commit, for a tournament a statement touched (through its fees or its
--- registration_deadline, start_date or timezone), every fee's periods fit
--- the tournament (trg_tournament_entry_fees_periods):
+-- registration_deadline), every fee's periods fit the tournament
+-- (trg_tournament_entry_fees_periods):
 --   early_bird_until <= registration_deadline,
---   late_from < registration_deadline,
---   late_from 24 to 72 hours before round 1.
--- Round 1 is the start of start_date at the venue for now; it could later be
--- the first schedule item's starts_at AT TIME ZONE tournaments.timezone.
--- A draft without the dates yet skips the comparisons it can't make.
+--   late_from 24 to 72 hours before registration_deadline.
+-- A draft without a deadline yet skips the comparisons it can't make.
 CREATE FUNCTION check_tournament_entry_fee_periods()
 RETURNS trigger
 LANGUAGE plpgsql
 SET search_path = public
 AS $$
 DECLARE
-  v_id     uuid := (to_jsonb(NEW) ->> CASE WHEN TG_TABLE_NAME = 'tournaments' THEN 'id' ELSE 'tournament_id' END)::uuid;
-  v_t      tournaments;
-  v_round1 timestamptz;
-  v_fee    smallint;
+  v_id       uuid := (to_jsonb(NEW) ->> CASE WHEN TG_TABLE_NAME = 'tournaments' THEN 'id' ELSE 'tournament_id' END)::uuid;
+  v_deadline timestamptz;
+  v_fee      smallint;
 BEGIN
-  SELECT * INTO v_t FROM tournaments WHERE id = v_id;
-  IF NOT FOUND THEN
-    RETURN NULL;
-  END IF;
-  v_round1 := v_t.start_date::timestamp AT TIME ZONE v_t.timezone;
+  SELECT registration_deadline INTO v_deadline FROM tournaments WHERE id = v_id;
 
   SELECT f.id INTO v_fee
   FROM tournament_entry_fees f
   WHERE f.tournament_id = v_id
-    AND (f.early_bird_until > v_t.registration_deadline
-         OR f.late_from >= v_t.registration_deadline
-         OR f.late_from < v_round1 - interval '72 hours'
-         OR f.late_from > v_round1 - interval '24 hours')
+    AND (f.early_bird_until > v_deadline
+         OR f.late_from < v_deadline - interval '72 hours'
+         OR f.late_from > v_deadline - interval '24 hours')
   ORDER BY f.id
   LIMIT 1;
 
   IF v_fee IS NOT NULL THEN
-    RAISE EXCEPTION 'ENTRY_FEE_PERIODS: fee % of tournament % has an early bird after the registration deadline, or a late period that does not start 24 to 72 hours before round 1 and before the deadline',
+    RAISE EXCEPTION 'ENTRY_FEE_PERIODS: fee % of tournament % has an early bird after the registration deadline, or a late period that does not start 24 to 72 hours before it',
       v_fee, v_id
       USING ERRCODE = '23514';
   END IF;
@@ -233,3 +224,69 @@ END;
 $$;
 
 REVOKE EXECUTE ON FUNCTION check_tournament_entry_fee_periods() FROM PUBLIC, anon, authenticated;
+
+-- The late price keeps its distance from the registration deadline: moving
+-- the deadline moves every fee's late_from by the same amount, also once the
+-- fees are frozen (#1104), because the deadline stays editable until the
+-- start. An approved reschedule moves the fees itself.
+CREATE FUNCTION shift_tournament_late_fees()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_shift interval := NEW.registration_deadline - OLD.registration_deadline;
+BEGIN
+  IF v_shift IS NULL
+     OR COALESCE(current_setting('app.reschedule_tournament_id', true), '') = NEW.id::text THEN
+    RETURN NULL;
+  END IF;
+
+  IF EXISTS (
+    SELECT 1 FROM tournament_entry_fees
+    WHERE tournament_id = NEW.id AND early_bird_until > late_from + v_shift
+  ) THEN
+    RAISE EXCEPTION 'ENTRY_FEE_PERIODS: the new deadline of tournament % starts the late price before the early bird ends', NEW.id
+      USING ERRCODE = '23514';
+  END IF;
+
+  UPDATE tournament_entry_fees
+  SET late_from = late_from + v_shift
+  WHERE tournament_id = NEW.id AND late_from IS NOT NULL;
+  RETURN NULL;
+END;
+$$;
+
+REVOKE EXECUTE ON FUNCTION shift_tournament_late_fees() FROM PUBLIC, anon, authenticated;
+
+-- At commit, a published tournament's registration closes at least 1 hour
+-- before its first schedule item, read at the venue
+-- (trg_tournaments_deadline_before_schedule). A draft can be saved in any
+-- state; publishing checks it.
+CREATE FUNCTION check_tournament_deadline_before_schedule()
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = public
+AS $$
+DECLARE
+  v_id uuid := (to_jsonb(NEW) ->> CASE WHEN TG_TABLE_NAME = 'tournaments' THEN 'id' ELSE 'tournament_id' END)::uuid;
+BEGIN
+  IF EXISTS (
+    SELECT 1
+    FROM tournaments t
+    WHERE t.id = v_id
+      AND t.status = 'published'
+      AND t.registration_deadline >
+          (SELECT min(s.starts_at) FROM tournament_schedules s WHERE s.tournament_id = t.id)
+            AT TIME ZONE t.timezone - interval '1 hour'
+  ) THEN
+    RAISE EXCEPTION 'REGISTRATION_DEADLINE_LATE: registration for tournament % must close at least 1 hour before its first schedule item', v_id
+      USING ERRCODE = '23514';
+  END IF;
+
+  RETURN NULL;
+END;
+$$;
+
+REVOKE EXECUTE ON FUNCTION check_tournament_deadline_before_schedule() FROM PUBLIC, anon, authenticated;
