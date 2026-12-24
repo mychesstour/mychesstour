@@ -19,7 +19,8 @@
 --
 --   C11 a charged-back player isn't eligible to play, open or lost, until the
 --       dispute is won, and can't be recorded as a winner; the registration
---       stays confirmed and keeps its seat
+--       stays confirmed and keeps its seat while the dispute is open; losing
+--       it frees the seat, and winning it later takes the seat back
 --   C10 close_chargeback needs platform.chargeback.close and marks the
 --       chargeback lost, resolved now by that admin; RLS lets org staff with
 --       chargeback.read and platform admins read a tournament's chargebacks,
@@ -266,11 +267,11 @@ BEGIN
   -- ===== C11: eligibility ===================================================
   v_t := pg_temp.ended_tournament(v_org);
   v_attempt := pg_temp.paid_cart(v_t, v_org, 'cb_p11', 2);
-  IF EXISTS (SELECT 1 FROM charged_back_registrations(v_t)) THEN
+  IF EXISTS (SELECT 1 FROM charged_back_registrations(ARRAY[v_t])) THEN
     RAISE EXCEPTION 'C11 FAIL: nobody is charged back yet';
   END IF;
   v_res := record_chargeback('cb_c11', 'cb_p11', 10000, NULL);
-  IF ARRAY(SELECT registration_id FROM charged_back_registrations(v_t))
+  IF ARRAY(SELECT registration_id FROM charged_back_registrations(ARRAY[v_t]))
        <> ARRAY[(v_res->'registration_ids'->>0)::uuid] THEN
     RAISE EXCEPTION 'C11 FAIL: only the player charged back';
   END IF;
@@ -279,13 +280,22 @@ BEGIN
     RAISE EXCEPTION 'C11 FAIL: the registration and its seat stay';
   END IF;
   PERFORM record_chargeback_reversal('cb_c11', 'cb_p11');
-  IF EXISTS (SELECT 1 FROM charged_back_registrations(v_t)) THEN
+  IF EXISTS (SELECT 1 FROM charged_back_registrations(ARRAY[v_t])) THEN
     RAISE EXCEPTION 'C11 FAIL: a dispute won makes the player eligible again';
   END IF;
   v_res := record_chargeback('cb_c11b', 'cb_p11', 20000, NULL);
   PERFORM close_chargeback((v_res->>'chargeback_id')::integer, v_admin);
-  IF (SELECT count(*) FROM charged_back_registrations(v_t)) <> 2 THEN
+  IF (SELECT count(*) FROM charged_back_registrations(ARRAY[v_t])) <> 2 THEN
     RAISE EXCEPTION 'C11 FAIL: a dispute lost leaves them not eligible, got %', v_res;
+  END IF;
+  IF count_taken_seats(v_t) <> 0 OR EXISTS (SELECT 1 FROM get_participant_counts(ARRAY[v_t]))
+     OR (SELECT count(*) FROM registrations WHERE tournament_id = v_t AND status = 'confirmed') <> 2 THEN
+    RAISE EXCEPTION 'C11 FAIL: a dispute lost frees the seats and keeps the registrations';
+  END IF;
+  PERFORM record_chargeback_reversal('cb_c11b', 'cb_p11');
+  IF count_taken_seats(v_t) <> 2 OR (SELECT count FROM get_participant_counts(ARRAY[v_t])) <> 2
+     OR EXISTS (SELECT 1 FROM charged_back_registrations(ARRAY[v_t])) THEN
+    RAISE EXCEPTION 'C11 FAIL: a reversal after the loss takes the seats back';
   END IF;
 
   RAISE NOTICE 'C1–C5, C7–C9, C11 PASS';

@@ -1,4 +1,5 @@
 import { supabaseAdmin } from "@/services/supabase/admin";
+import { loadParticipantCounts } from "@/services/registrations/participant-counts";
 import { createClient } from "@/services/supabase/server";
 import { getAuthClaims } from "@/services/supabase/permission";
 import { NextRequest, NextResponse } from "next/server";
@@ -23,10 +24,6 @@ type TournamentRow = {
 type PayoutSummaryRow = {
   net_revenue_cents: number;
   net_payout_cents: number;
-};
-
-type RegistrationRow = {
-  tournament_id: string;
 };
 
 async function handleGet(
@@ -166,7 +163,6 @@ async function handleGet(
   const allTournaments = (tournaments ?? []) as TournamentRow[];
   const allIds = allTournaments.map((t) => t.id);
   const recentTournaments = allTournaments.slice(0, 5);
-  const recentIds = recentTournaments.map((t) => t.id);
 
   const payout = (payoutRows ?? []) as PayoutSummaryRow[];
   const totalRevenueCents = payout.reduce(
@@ -183,21 +179,22 @@ async function handleGet(
   ).length;
 
   let totalRegistrations = 0;
-  const participantCounts: Record<string, number> = {};
+  let participantCounts: Record<string, number> = {};
 
   if (allIds.length > 0) {
     const [
       { count: regCount, error: regCountError },
-      { data: recentRegs, error: recentRegsError },
+      { counts, error: countsError },
     ] = await Promise.all([
       supabaseAdmin
         .from("active_registrations")
         .select("*", { count: "exact", head: true })
         .in("tournament_id", allIds),
-      supabaseAdmin
-        .from("active_registrations")
-        .select("tournament_id")
-        .in("tournament_id", recentIds),
+      loadParticipantCounts(
+        recentTournaments
+          .filter((t) => t.status !== "cancelled")
+          .map((t) => t.id),
+      ),
     ]);
 
     if (regCountError) {
@@ -207,20 +204,16 @@ async function handleGet(
       );
     }
 
-    if (recentRegsError) {
+    if (countsError) {
       return internalErrorResponse(
-        "GET /api/v1/organizations/[orgId]/dashboard: recentRegsError",
-        recentRegsError,
+        "GET /api/v1/organizations/[orgId]/dashboard: countsError",
+        countsError,
       );
     }
 
     totalRegistrations = regCount ?? 0;
 
-    const regs = (recentRegs ?? []) as RegistrationRow[];
-    for (const reg of regs) {
-      participantCounts[reg.tournament_id] =
-        (participantCounts[reg.tournament_id] ?? 0) + 1;
-    }
+    participantCounts = counts;
   }
 
   return NextResponse.json(

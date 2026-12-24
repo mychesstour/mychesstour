@@ -1697,8 +1697,8 @@ isOneToOne: false
 { Args: { "p_email": string }; Returns: string
                            },
 "charged_back_registrations":
-{ Args: { "p_tournament_id": string }; Returns: {
-              "registration_id": string
+{ Args: { "p_tournament_ids": (string)[] }; Returns: {
+              "dispute_lost": boolean,"registration_id": string
             }[]
                            },
 "checkout_hold_interval":

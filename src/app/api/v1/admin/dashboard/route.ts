@@ -1,4 +1,5 @@
 import { supabaseAdmin } from "@/services/supabase/admin";
+import { loadParticipantCounts } from "@/services/registrations/participant-counts";
 import { createClient } from "@/services/supabase/server";
 import { getAuthClaims } from "@/services/supabase/permission";
 import { NextRequest, NextResponse } from "next/server";
@@ -174,16 +175,15 @@ export async function GET(_request: NextRequest): Promise<NextResponse> {
     ),
   ];
 
-  const participantCounts: Record<string, number> = {};
+  let participantCounts: Record<string, number> = {};
   const orgNameMap: Record<string, string> = {};
 
   if (recentIds.length > 0) {
-    const [{ data: recentRegs, error: recentRegsError }, { data: orgs, error: orgsError }] =
+    const [{ counts, error: countsError }, { data: orgs, error: orgsError }] =
       await Promise.all([
-        supabaseAdmin
-          .from("active_registrations")
-          .select("tournament_id")
-          .in("tournament_id", recentIds),
+        loadParticipantCounts(
+          recentTours.filter((t) => t.status !== "cancelled").map((t) => t.id),
+        ),
         orgIds.length > 0
           ? supabaseAdmin
               .from("organizations")
@@ -192,10 +192,10 @@ export async function GET(_request: NextRequest): Promise<NextResponse> {
           : Promise.resolve({ data: [], error: null }),
       ]);
 
-    if (recentRegsError) {
+    if (countsError) {
       return internalErrorResponse(
-        "GET /api/v1/admin/dashboard: recentRegsError",
-        recentRegsError,
+        "GET /api/v1/admin/dashboard: countsError",
+        countsError,
       );
     }
     if (orgsError) {
@@ -205,10 +205,7 @@ export async function GET(_request: NextRequest): Promise<NextResponse> {
       );
     }
 
-    for (const reg of recentRegs ?? []) {
-      participantCounts[reg.tournament_id] =
-        (participantCounts[reg.tournament_id] ?? 0) + 1;
-    }
+    participantCounts = counts;
 
     for (const org of orgs ?? []) {
       orgNameMap[org.id] = org.name;

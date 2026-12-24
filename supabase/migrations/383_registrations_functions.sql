@@ -135,8 +135,43 @@ $$;
 
 REVOKE EXECUTE ON FUNCTION check_tournament_capacity() FROM PUBLIC, anon, authenticated;
 
--- Confirmed-participant counts for many tournaments at once (tournament list
--- API).
+-- The registrations of these tournaments whose entry fee was charged back
+-- and hasn't come back. They stay confirmed, as the record of what was paid,
+-- but the player isn't eligible to play: the participant list and its export
+-- flag them, the starting rank leaves them out and record_tournament_winner
+-- refuses them. While the dispute is open the player keeps the seat; dispute_lost
+-- (an admin closed it as lost) frees it, so count_taken_seats and
+-- get_participant_counts leave those out. A dispute won, even after that,
+-- takes the registration off this list. Only the line the registration is
+-- confirmed on counts, not a duplicate payment. PL/pgSQL, because payments,
+-- chargebacks and ledger come in later files.
+CREATE FUNCTION charged_back_registrations(p_tournament_ids uuid[])
+RETURNS TABLE (registration_id uuid, dispute_lost boolean)
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+BEGIN
+  RETURN QUERY
+  SELECT r.id, bool_or(c.status = 'lost')
+  FROM chargebacks c
+  JOIN ledger l        ON l.chargeback_id = c.id AND l.type = 'chargeback'
+  JOIN registrations r ON r.current_payment_id = l.payment_id
+                      AND r.tournament_id = c.tournament_id
+  WHERE c.tournament_id = ANY(p_tournament_ids)
+    AND c.status <> 'reversed'
+    AND r.status = 'confirmed'
+  GROUP BY r.id;
+END;
+$$;
+
+REVOKE EXECUTE ON FUNCTION charged_back_registrations(uuid[]) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION charged_back_registrations(uuid[]) TO service_role;
+
+-- Confirmed-participant counts for many tournaments at once (tournament
+-- list, tournament page and dashboards), without the seats a lost
+-- chargeback freed.
 CREATE FUNCTION get_participant_counts(tournament_ids uuid[])
 RETURNS TABLE (tournament_id uuid, count bigint)
 LANGUAGE sql
@@ -144,11 +179,15 @@ STABLE
 SECURITY DEFINER
 SET search_path = public
 AS $$
-  SELECT tournament_id, COUNT(*)
-  FROM registrations
-  WHERE tournament_id = ANY(tournament_ids)
-    AND status = 'confirmed'
-  GROUP BY tournament_id;
+  SELECT r.tournament_id, COUNT(*)
+  FROM registrations r
+  WHERE r.tournament_id = ANY(tournament_ids)
+    AND r.status = 'confirmed'
+    AND NOT EXISTS (
+      SELECT 1 FROM charged_back_registrations(tournament_ids) c
+      WHERE c.registration_id = r.id AND c.dispute_lost
+    )
+  GROUP BY r.tournament_id;
 $$;
 
 -- A withdrawn registration is final (#592). Checkout resumes a cancelled
