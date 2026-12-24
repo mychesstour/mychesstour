@@ -858,6 +858,7 @@ Constraints on `tournaments`:
 - Primary key: `(id)`
 - Foreign key `organization_id` → `organizations(id)`, on delete cascade
 - Unique `(slug)` (index `uq_tournaments_slug`)
+- Unique `(lower(name))` where `status = 'published'` (index `uq_tournaments_name_published`): a published name is taken for good, past tournaments included; drafts and cancelled tournaments don't hold one
 - `chk_tournaments_dates_order`: `end_date >= start_date`
 - `chk_tournaments_published_at`: `(published_at IS NULL) OR ((published_at <= registration_deadline) AND (published_at <= ((start_date)::timestamp AT TIME ZONE timezone)))`
 - `chk_tournaments_registration_closed_at`: `(registration_closed_at IS NULL) OR (registration_closed_at <= registration_deadline)`
@@ -1650,6 +1651,7 @@ Every index in `002_indexes.sql`, in file order, and what happens to it:
 | `tournaments` | `idx_tournaments_status_end` | drop | Read by the daily payout run, which can afford a scan |
 | `tournaments` | `idx_tournaments_beneficiary` | drop | `beneficiary_organization_id` moves to `tournament_details`, and nominations are rare |
 | `tournaments` | `tournaments_slug_key` | keep as `uq_tournaments_slug` | Public URL slug; NULL while a draft, so drafts don't collide |
+| `tournaments` | `uq_tournaments_name_published` | add | No two published tournaments share a name, case ignored, past ones included |
 | `registrations` | `idx_registrations_player` | drop | `uq_registrations_player_tournament` leads with `player_id`, so it serves a player's registrations |
 | `registrations` | `idx_registrations_tournament_status` | drop | Volumes don't need it yet; the participant list and capacity count read it, so it is the likeliest to come back |
 | `tournament_cancellation_requests` | `uniq_pending_cancellation_per_tournament` | replace with `uq_tournament_cancellation_requests_not_rejected` | Widens to pending or approved: no new request while one is pending or once one is approved |

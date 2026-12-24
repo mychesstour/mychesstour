@@ -52,6 +52,18 @@ const ROW: ScheduleRow = {
 };
 
 describe("ScheduleEditor", () => {
+  it("asks for an item once the step is submitted with none", () => {
+    render(<Harness showErrors />);
+    expect(
+      screen.getByText("Add at least one item to the schedule."),
+    ).toBeTruthy();
+    cleanup();
+    render(<Harness showErrors locked />);
+    expect(
+      screen.queryByText("Add at least one item to the schedule."),
+    ).toBeNull();
+  });
+
   it("asks for the dates before offering a schedule", () => {
     render(<Harness startDate="" />);
     expect(screen.getByText("Set the start and end dates first.")).toBeTruthy();

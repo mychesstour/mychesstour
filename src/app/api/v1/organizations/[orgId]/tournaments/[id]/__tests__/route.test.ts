@@ -1306,6 +1306,37 @@ describe("PATCH /api/v1/organizations/[orgId]/tournaments/[id]", () => {
       ]);
     });
 
+    it("422s when an edit empties the schedule", async () => {
+      const schedule = [
+        {
+          title: "Round 1",
+          starts_at: "2099-09-01T09:00:00",
+          ends_at: "2099-09-01T13:00:00",
+        },
+      ];
+      const res = await patchListed({ schedule: [] }, { ...LISTED, schedule });
+      expect(res.status).toBe(422);
+      expect((await res.json()).error.details).toEqual([
+        "Add at least one item to the schedule",
+      ]);
+      expect(mockRpc).not.toHaveBeenCalled();
+    });
+
+    it("allows new dates without the schedule, which moves with them", async () => {
+      const schedule = [
+        {
+          title: "Round 1",
+          starts_at: "2099-09-01T09:00:00",
+          ends_at: "2099-09-01T13:00:00",
+        },
+      ];
+      const res = await patchListed(
+        { start_date: "2099-09-05", end_date: "2099-09-06" },
+        { ...LISTED, schedule },
+      );
+      expect(res.status).toBe(200);
+    });
+
     it("422s when an edit moves the start date into the past", async () => {
       const today = getTodayInTimeZone(LISTED.timezone);
       const res = await patchListed({ start_date: today, end_date: today });

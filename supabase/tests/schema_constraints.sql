@@ -14,8 +14,8 @@
 --   C5  a payout's failure reason and processed_at follow its status (review
 --       moved to early_payout_requests and prize awards went in the revised
 --       schema)
---   C6  a draft saves with no dates, venue or capacity and can't publish that
---       way; the deadline and publish time are checked at the venue's midnight
+--   C6  a draft saves with no dates, venue or capacity, and can't publish
+--       without dates or a venue, or under a published tournament's name; the deadline and publish time are checked at the venue's midnight
 --       (#988)
 --   C7  the remaining two-way, x_by => x_at, value and jsonb-type CHECKs
 --       (#992); ratings are checked in rating_history.sql (#1005)
@@ -185,6 +185,25 @@ BEGIN
   UPDATE tournaments SET time_control_category = 'classical', rounds = 7, format = 'swiss', base_minutes = 60 WHERE id = v_draft;
   PERFORM pg_temp.expect_check('C6 publish without a venue', 'chk_tournaments_venue_set',
     format('UPDATE tournaments SET status = ''published'', slug = ''sc-bare'', published_at = now(), registration_closed_at = registration_deadline WHERE id = %L', v_draft));
+
+  -- A published name is taken, case ignored.
+  -- 'SC T' is the published tournament above, and any draft may share it.
+  UPDATE tournaments SET name = 'sc t' WHERE id = v_draft;
+  DECLARE
+    v_name text;
+  BEGIN
+    UPDATE tournaments
+      SET venue_name = 'Venue', venue_state = 'Selangor', venue_city = 'Address',
+          status = 'published', slug = 'sc-bare', published_at = now(), registration_closed_at = registration_deadline
+      WHERE id = v_draft;
+    RAISE EXCEPTION 'C6 FAIL: published under a name already taken';
+  EXCEPTION WHEN unique_violation THEN
+    GET STACKED DIAGNOSTICS v_name = CONSTRAINT_NAME;
+    IF v_name <> 'uq_tournaments_name_published' THEN
+      RAISE EXCEPTION 'C6 FAIL: refused by % instead of the name index', v_name;
+    END IF;
+  END;
+  UPDATE tournaments SET name = 'SC BARE DRAFT' WHERE id = v_draft;
 
   -- Kuala Lumpur is UTC+8: the first day starts at 16:00 UTC the day before.
   -- A deadline at 01:00 local on the start date passed the old UTC check.
