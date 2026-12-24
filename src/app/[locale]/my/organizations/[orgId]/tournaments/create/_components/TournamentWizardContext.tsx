@@ -309,12 +309,8 @@ export function TournamentWizardProvider({
   // the server on every load, so a session saved before the first payment
   // can't reopen with fields unlocked.
   const isLocked = useCallback(
-    (field: EditableField) =>
-      !isFieldEditable(field, editStage) ||
-      (field === "max_participants" &&
-        savedCapacity === null &&
-        isIncreaseOnly(field, editStage)),
-    [editStage, savedCapacity],
+    (field: EditableField) => !isFieldEditable(field, editStage),
+    [editStage],
   );
   const capacityFloor = isIncreaseOnly("max_participants", editStage)
     ? savedCapacity

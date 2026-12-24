@@ -53,8 +53,9 @@ REVOKE EXECUTE ON FUNCTION meets_age_rule(date, age_cutoff, date, smallint, smal
 --   who may enter    max_rating, min_age, max_age, nationality, gender, and
 --                    age_cutoff;
 --   capacity         max_participants may only increase: a raise opens more
---                    places. NULL is no limit, so removing the limit is a
---                    raise and setting one where there was none isn't.
+--                    places. NULL is no limit: the limit can be removed,
+--                    and one can be set where there was none, above the
+--                    seats taken (guard_tournament_seats_taken).
 -- rounds stays open: organizers set it to the turnout.
 -- Entry fees are frozen by replace_tournament_entry_fees (#1104), the payout
 -- beneficiary by tournament_details' own rules, prizes by tournament_prizes'.
@@ -71,8 +72,7 @@ DECLARE
   v_rescheduling boolean :=
     COALESCE(current_setting('app.reschedule_tournament_id', true), '') = NEW.id::text;
 BEGIN
-  IF NEW.max_participants IS NOT NULL
-     AND (OLD.max_participants IS NULL OR NEW.max_participants < OLD.max_participants) THEN
+  IF NEW.max_participants < OLD.max_participants THEN
     v_changed := array_append(v_changed, 'max_participants (can only increase)');
   END IF;
 
@@ -182,9 +182,9 @@ GRANT EXECUTE ON FUNCTION assert_tournament_capacity(uuid, uuid) TO service_role
 -- capacity increase-only anyway; this covers the window before that.
 -- The UPDATE has already locked the tournament row by the time this fires,
 -- which conflicts with assert_tournament_capacity's FOR UPDATE, so a hold
--- and a decrease serialize. Setting a limit where there was none is a
--- decrease; removing the limit isn't. SECURITY DEFINER so the count isn't
--- filtered by the caller's RLS. The route turns
+-- and a decrease serialize. A limit set where there was none must be above
+-- the seats taken, not equal to them, also after a payment. SECURITY DEFINER
+-- so the count isn't filtered by the caller's RLS. The route turns
 -- CAPACITY_BELOW_TAKEN into a readable 422.
 CREATE FUNCTION guard_tournament_seats_taken()
 RETURNS trigger
@@ -202,9 +202,10 @@ BEGIN
 
   v_taken := count_taken_seats(NEW.id);
 
-  IF NEW.max_participants < v_taken THEN
+  IF NEW.max_participants < v_taken
+     OR (OLD.max_participants IS NULL AND NEW.max_participants = v_taken) THEN
     RAISE EXCEPTION
-      'CAPACITY_BELOW_TAKEN: % places are already taken; tournament % cannot drop to %',
+      'CAPACITY_BELOW_TAKEN: % places are already taken; tournament % cannot be limited to %',
       v_taken, NEW.id, NEW.max_participants
       USING ERRCODE = 'P0001';
   END IF;
