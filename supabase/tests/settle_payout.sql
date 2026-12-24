@@ -43,7 +43,7 @@ BEGIN
     start_date, end_date, registration_deadline,
     time_control_category, rounds, format, base_minutes, increment_seconds, max_participants, status, slug, published_at, registration_closed_at
   ) VALUES (
-    p_org, 'PAYOUT T', 'Venue', 'Selangor', 'Address',
+    p_org, 'PAYOUT T ' || gen_random_uuid(), 'Venue', 'Selangor', 'Address',
     current_date - 10, current_date - 9, now() - interval '12 days',
     'classical', 9, 'swiss',
     90, 30,
@@ -468,7 +468,7 @@ BEGIN
     start_date, end_date, registration_deadline,
     time_control_category, rounds, format, base_minutes, increment_seconds, max_participants, status, slug, published_at, registration_closed_at
   ) VALUES (
-    p_org, 'EARLY T', 'Venue', 'Selangor', 'Address',
+    p_org, 'EARLY T ' || gen_random_uuid(), 'Venue', 'Selangor', 'Address',
     current_date + 30, current_date + 31, now() + interval '20 days',
     'classical', 5, 'swiss', 90, 0, 100, 'published', 't-' || gen_random_uuid(), LEAST(now(), (now() + interval '20 days') - interval '1 day'), (now() + interval '20 days')
   ) RETURNING id INTO v_t;
@@ -1011,7 +1011,7 @@ BEGIN
     start_date, end_date, registration_deadline,
     time_control_category, rounds, format, base_minutes, increment_seconds, max_participants, status, slug, published_at, registration_closed_at
   ) VALUES (
-    p_org, 'SWEEP T', 'Venue', 'Selangor', 'Address', p_tz,
+    p_org, 'SWEEP T ' || gen_random_uuid(), 'Venue', 'Selangor', 'Address', p_tz,
     p_end - 1, p_end, (p_end - 2)::timestamptz,
     'classical', 5, 'swiss', 90, 0, 100, 'published', 't-' || gen_random_uuid(), LEAST(now(), ((p_end - 2)::timestamptz) - interval '1 day'), ((p_end - 2)::timestamptz)
   ) RETURNING id INTO v_t;

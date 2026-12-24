@@ -149,6 +149,13 @@ const VALID_DRAFT_TOURNAMENT = {
   increment_seconds: 5,
   delay_seconds: 0,
   entry_fees: [{ tier: "standard" }],
+  schedule: [
+    {
+      title: "Round 1",
+      starts_at: "2099-01-15T09:00:00",
+      ends_at: "2099-01-15T13:00:00",
+    },
+  ],
   status: "draft",
 };
 
@@ -427,6 +434,50 @@ describe("POST /api/v1/organizations/[orgId]/tournaments/[id]/publish", () => {
       expect(res.status).toBe(422);
       const body = await res.json();
       expect(body.error.code).toBe("VALIDATION_ERROR");
+    });
+
+    it("returns 422 when there is no schedule", async () => {
+      setUser();
+      setOrgResult(APPROVED_ORG);
+      setTournamentFetchResult({ ...VALID_DRAFT_TOURNAMENT, schedule: [] });
+      const res = await POST(makeRequest(), {
+        params: Promise.resolve({ orgId: ORG_ID, id: TOUR_ID }),
+      });
+      expect(res.status).toBe(422);
+      expect((await res.json()).error.details).toEqual([
+        "Add at least one item to the schedule",
+      ]);
+    });
+
+    it("publishes without prizes or a player limit", async () => {
+      setUser();
+      setOrgResult(APPROVED_ORG);
+      setTournamentFetchResult({
+        ...VALID_DRAFT_TOURNAMENT,
+        prizes: [],
+        max_participants: null,
+      });
+      setTournamentUpdateResult(PUBLISHED_RESULT);
+      const res = await POST(makeRequest(), {
+        params: Promise.resolve({ orgId: ORG_ID, id: TOUR_ID }),
+      });
+      expect(res.status).toBe(200);
+    });
+
+    it("returns 409 when another published tournament has the name", async () => {
+      setUser();
+      setOrgResult(APPROVED_ORG);
+      setTournamentFetchResult(VALID_DRAFT_TOURNAMENT);
+      setTournamentUpdateResult(null, {
+        code: "23505",
+        message:
+          'duplicate key value violates unique constraint "uq_tournaments_name_published"',
+      });
+      const res = await POST(makeRequest(), {
+        params: Promise.resolve({ orgId: ORG_ID, id: TOUR_ID }),
+      });
+      expect(res.status).toBe(409);
+      expect((await res.json()).error.code).toBe("NAME_TAKEN");
     });
 
     it("returns 422 when format type is empty", async () => {

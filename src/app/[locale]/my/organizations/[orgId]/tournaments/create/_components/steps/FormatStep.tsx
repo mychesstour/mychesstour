@@ -224,6 +224,8 @@ export default function FormatStep() {
     }));
   };
 
+  const scheduleLocked = isLocked("schedule");
+
   const attemptNext = useCallback(async () => {
     setShowErrors(true);
     const fieldErrors = validate(form, timeZone, {
@@ -233,13 +235,22 @@ export default function FormatStep() {
     const hasErrors =
       Object.keys(fieldErrors).filter((k) => k !== "restrictions").length > 0 ||
       Object.keys(fieldErrors.restrictions ?? {}).length > 0 ||
+      (!scheduleLocked && form.schedule.length === 0) ||
       Object.keys(
         scheduleRowErrors(form.schedule, form.startDate, form.endDate),
       ).length > 0;
     if (hasErrors) return;
     setFormatData(form);
     goNext();
-  }, [form, timeZone, startDateLocked, capacityFloor, setFormatData, goNext]);
+  }, [
+    form,
+    timeZone,
+    startDateLocked,
+    capacityFloor,
+    scheduleLocked,
+    setFormatData,
+    goNext,
+  ]);
 
   useEffect(() => {
     registerStepHandler(1, attemptNext);
@@ -705,7 +716,7 @@ export default function FormatStep() {
         startDate={form.startDate}
         endDate={form.endDate}
         timeZone={timeZone}
-        locked={isLocked("schedule")}
+        locked={scheduleLocked}
         showErrors={showErrors}
       />
     </div>
