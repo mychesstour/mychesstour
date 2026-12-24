@@ -82,6 +82,7 @@ BEGIN
       WHERE r.tournament_id = v_request.tournament_id
         AND r.status = 'confirmed'
         AND c.status = 'paid'
+        AND NOT is_payment_charged_back(p.id)
         AND NOT EXISTS (SELECT 1 FROM refunds f WHERE f.registration_id = r.id);
 
       SELECT COALESCE(SUM(l.amount_cents), 0) INTO v_held
@@ -120,6 +121,7 @@ BEGIN
       AND r.status = 'confirmed'
       AND c.status = 'paid'
       AND p.gross_amount_cents > 0
+      AND NOT is_payment_charged_back(p.id)
     ON CONFLICT (registration_id) DO NOTHING;
   END IF;
 

@@ -67,7 +67,7 @@ async function fetchStartingRank(
   tournamentId: string,
   formatType: string,
 ): Promise<StartingRankPlayer[]> {
-  const chargedBack = await loadChargedBackIds(tournamentId);
+  const chargedBack = await loadChargedBackIds([tournamentId]);
   if (chargedBack.error) return [];
 
   const { data: registrations, error: regError } = await supabaseAdmin

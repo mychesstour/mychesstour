@@ -3,6 +3,7 @@ import {
   getAuthClaims,
 } from "@/services/supabase/permission";
 import { supabaseAdmin } from "@/services/supabase/admin";
+import { loadChargedBackIds } from "@/services/registrations/charged-back";
 import { NextRequest, NextResponse } from "next/server";
 import { internalErrorResponse } from "@/lib/http/internal-error";
 import { registrationRefund, refundState } from "@/lib/refunds/state";
@@ -70,9 +71,9 @@ type RegistrationRow = {
 
 function withRefundable(
   reschedule: RegistrationReschedule | null,
-  paidCents: number,
+  refundable: boolean,
 ): (RegistrationReschedule & { refundable: boolean }) | null {
-  return reschedule ? { ...reschedule, refundable: paidCents > 0 } : null;
+  return reschedule ? { ...reschedule, refundable } : null;
 }
 
 async function paidTogether(
@@ -249,8 +250,9 @@ async function handleGet(request: NextRequest): Promise<NextResponse> {
   }
 
   const rows = (data ?? []) as RegistrationRow[];
-  const [paidWith, reschedules] = await Promise.all([
+  const [paidWith, chargedBack, reschedules] = await Promise.all([
     paidTogether(rows, selfPlayerId, dependentNames),
+    loadChargedBackIds([...new Set(rows.map((r) => r.tournaments.id))]),
     reschedulesFor(
       rows.map((r) => ({
         id: r.id,
@@ -260,6 +262,13 @@ async function handleGet(request: NextRequest): Promise<NextResponse> {
       new Date(),
     ),
   ]);
+
+  if (chargedBack.error) {
+    console.error(
+      "GET /api/v1/me/registrations: failed to check chargebacks (continuing)",
+      chargedBack.error,
+    );
+  }
 
   const formatted = rows.map((row) => {
     // Today only a tournament cancellation creates a refund (#477), so this is
@@ -299,9 +308,10 @@ async function handleGet(request: NextRequest): Promise<NextResponse> {
       paid_with: paidWith.get(row.id) ?? [],
       reschedule: withRefundable(
         reschedules.get(row.id) ?? null,
-        row.current_payment?.gross_amount_cents ?? 0,
+        (row.current_payment?.gross_amount_cents ?? 0) > 0 &&
+          !chargedBack.ids.has(row.id),
       ),
-      refund: refund
+      refund: refund && (refund.processed_at || !chargedBack.ids.has(row.id))
         ? {
             state: refundState(refund),
             amount_cents: refund.payment.gross_amount_cents,

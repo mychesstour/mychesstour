@@ -29,6 +29,7 @@ type ReverseChargebackResult =
       chargeback_id: number;
       tournament_id: string;
       restored_cents: number;
+      refund_by_hand_cents: number;
     }
   | {
       recorded: false;
@@ -92,12 +93,16 @@ export async function recordChargebackReversal(
   const result = data as unknown as ReverseChargebackResult;
 
   if (result.recorded) {
+    const byHand =
+      result.refund_by_hand_cents > 0
+        ? ` The tournament was cancelled, so ${formatRinggit(result.refund_by_hand_cents)} is now owed to the payer: refund it from the CHIP dashboard.`
+        : "";
     afterResponse(() =>
       notifyAdminsOfChargeback(
         result.tournament_id,
         "chargeback_reversed",
         result.restored_cents,
-        `CHIP payment ${chipPaymentId} on purchase ${purchaseId}.`,
+        `CHIP payment ${chipPaymentId} on purchase ${purchaseId}.${byHand}`,
       ),
     );
   }

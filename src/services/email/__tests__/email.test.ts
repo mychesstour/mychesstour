@@ -1,3 +1,4 @@
+import fs from "fs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const { mockLoadTemplate, mockSend } = vi.hoisted(() => ({
@@ -186,6 +187,30 @@ describe("sendPasswordResetEmail", () => {
 });
 
 describe("sendTournamentCancellationEmail", () => {
+  it.each(["en", "ms"] as const)(
+    "promises no refund when none is due (%s)",
+    async (locale) => {
+      const params = { recipientName: "Alice", tournamentName: "KL Open" };
+      mockLoadTemplate.mockReturnValue(
+        fs.readFileSync(
+          `src/services/email/templates/${locale}/tournament-cancellation.html`,
+          "utf-8",
+        ),
+      );
+      await sendTournamentCancellationEmail("a@example.com", params, locale);
+      await sendTournamentCancellationEmail(
+        "a@example.com",
+        { ...params, refundDue: false },
+        locale,
+      );
+      const [due, notDue] = mockSend.mock.calls.map(([mail]) => mail.html);
+      const heading = locale === "en" ? "Refunds:" : "Bayaran balik:";
+      expect(due).toContain(heading);
+      expect(notDue).not.toContain(heading);
+      expect(notDue).toContain("KL Open");
+    },
+  );
+
   it("names the dependent to a guardian (#716)", async () => {
     await sendTournamentCancellationEmail("g@example.com", {
       recipientName: "Siti",

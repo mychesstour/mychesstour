@@ -4,6 +4,9 @@
 --     sent to CHIP yet, oldest first and capped, leaving out refunds queued
 --     too recently, already fired, settled, with no CHIP purchase, or
 --     on a tournament that isn't cancelled
+--   * a refund still waiting when its line is charged back: the dispute is
+--     booked, the refund is never sent, isn't stuck and doesn't hold payouts;
+--     if the dispute is won, the refund is due again
 --
 -- HOW TO RUN: paste into the Supabase SQL editor (service role) AFTER applying
 -- the current migrations. The whole thing runs inside a transaction that
@@ -175,6 +178,40 @@ BEGIN
   END IF;
 
   RAISE NOTICE 'S5 PASS — settled and mid-settle refunds are not swept';
+
+  -- ===== S6: a chargeback stops a refund that hasn't been sent ==============
+  v_res := record_chargeback('sweep-cb-b', 'sweep-purchase-b', v_gross);
+  IF (v_res->>'booked_cents')::integer IS DISTINCT FROM 0 THEN
+    RAISE EXCEPTION 'S6 FAIL: a chargeback on a refund already sent should book nothing, got %', v_res;
+  END IF;
+
+  UPDATE refunds SET created_at = now() - interval '1 hour' WHERE id = v_refund_d;
+  UPDATE tournaments SET status = 'cancelled' WHERE id = v_live;
+  IF NOT EXISTS (SELECT 1 FROM list_unfired_cancellation_refunds(c_grace, 100) WHERE refund_id = v_refund_d) THEN
+    RAISE EXCEPTION 'S6 SETUP FAIL: D''s refund should be due';
+  END IF;
+  v_res := record_chargeback('sweep-cb-d', 'sweep-purchase-d', v_gross);
+  IF COALESCE((v_res->>'booked_cents')::integer, 0) = 0 THEN
+    RAISE EXCEPTION 'S6 FAIL: a chargeback on an unsent refund should be booked, got %', v_res;
+  END IF;
+  IF EXISTS (SELECT 1 FROM list_unfired_cancellation_refunds(c_grace, 100) WHERE refund_id = v_refund_d)
+     OR EXISTS (SELECT 1 FROM list_stuck_refunds(interval '15 minutes') WHERE refund_id = v_refund_d) THEN
+    RAISE EXCEPTION 'S6 FAIL: a charged-back refund should be on neither list';
+  END IF;
+  IF (claim_refund_fire(v_refund_d, interval '15 minutes')->>'reason') IS DISTINCT FROM 'charged_back'
+     OR (SELECT last_fired_at FROM refunds WHERE id = v_refund_d) IS NOT NULL THEN
+    RAISE EXCEPTION 'S6 FAIL: claiming a charged-back refund should be refused, unstamped';
+  END IF;
+  UPDATE tournaments SET status = 'published' WHERE id = v_live;
+  IF tournament_payout_block_reason(v_live) IS DISTINCT FROM 'chargeback_open' THEN
+    RAISE EXCEPTION 'S6 FAIL: the dispute, not the refund, should hold payouts, got %', tournament_payout_block_reason(v_live);
+  END IF;
+  UPDATE tournaments SET status = 'cancelled' WHERE id = v_live;
+  PERFORM record_chargeback_reversal('sweep-cb-d', 'sweep-purchase-d');
+  IF NOT EXISTS (SELECT 1 FROM list_unfired_cancellation_refunds(c_grace, 100) WHERE refund_id = v_refund_d) THEN
+    RAISE EXCEPTION 'S6 FAIL: once the dispute is won the refund is due again';
+  END IF;
+  RAISE NOTICE 'S6 PASS — a charged-back refund is never sent, and is due again if the dispute is won';
 
   RAISE NOTICE 'ALL SCENARIOS PASSED';
 END $$;

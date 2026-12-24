@@ -396,11 +396,12 @@ GRANT EXECUTE ON FUNCTION settle_checkout_attempt(uuid, boolean, integer, varcha
 
 -- Records a CHIP chargeback (#916), idempotent by CHIP payment id. Books a
 -- chargeback entry on the ledger for each line it covers: every line of the
--- purchase still standing (not refunded, not charged back) when the amount
+-- purchase still standing (no refund sent, not charged back) when the amount
 -- is their total, else the first standing line of exactly that amount. An
 -- amount matching neither books nothing; the dispute is still recorded and
 -- shows on the admin page. The organizer bears the line's net share; the
--- registration keeps its seat and is flagged by the dispute. Returns the
+-- registration keeps its seat and is flagged by the dispute. A refund
+-- queued for a line and not sent yet is then never sent. Returns the
 -- shortfall (what the organizer now owes back, if paid out already).
 CREATE FUNCTION record_chargeback(
   p_chip_payment_id  varchar(255),
@@ -461,7 +462,14 @@ BEGIN
       FROM payments p
       WHERE p.checkout_attempt_id = v_attempt.id
         AND p.gross_amount_cents > 0
-        AND NOT EXISTS (SELECT 1 FROM refunds rf WHERE rf.payment_id = p.id)
+        AND NOT EXISTS (
+          SELECT 1 FROM refunds rf
+          WHERE rf.payment_id = p.id
+            AND (rf.processed_at IS NOT NULL
+                 OR rf.chip_refund_id IS NOT NULL
+                 OR (rf.last_fired_at IS NOT NULL
+                     AND (rf.failed_at IS NULL OR rf.failed_at < rf.last_fired_at)))
+        )
         AND NOT EXISTS (
           SELECT 1 FROM ledger c
           WHERE c.type = 'chargeback'
@@ -525,6 +533,8 @@ GRANT EXECUTE ON FUNCTION record_chargeback(varchar, varchar, integer, varchar) 
 -- CHIP payment id (or reversal id), else the purchase's only unreversed
 -- dispute. Marks it reversed and adds a chargeback_reversal entry on the
 -- ledger for each line it booked, returning the money to the tournament.
+-- refund_by_hand_cents is what a cancelled tournament now owes on those
+-- lines and nothing will send: the cancellation skipped them.
 CREATE FUNCTION record_chargeback_reversal(
   p_chip_payment_id  varchar(255),
   p_chip_purchase_id varchar(255)
@@ -538,6 +548,7 @@ DECLARE
   v_id       integer;
   v_cb       chargebacks;
   v_restored integer;
+  v_by_hand  integer;
 BEGIN
   SELECT id INTO v_id FROM chargebacks
   WHERE chip_payment_id = p_chip_payment_id OR reversal_chip_payment_id = p_chip_payment_id;
@@ -584,11 +595,21 @@ BEGIN
   )
   SELECT COALESCE(SUM(amount_cents), 0)::integer INTO v_restored FROM restored;
 
+  SELECT COALESCE(SUM(p.gross_amount_cents), 0)::integer INTO v_by_hand
+  FROM ledger l
+  JOIN payments p      ON p.id = l.payment_id
+  JOIN registrations r ON r.current_payment_id = p.id AND r.status = 'confirmed'
+  JOIN tournaments t   ON t.id = r.tournament_id AND t.status = 'cancelled'
+  WHERE l.type = 'chargeback_reversal'
+    AND l.chargeback_id = v_cb.id
+    AND NOT EXISTS (SELECT 1 FROM refunds rf WHERE rf.registration_id = r.id);
+
   RETURN jsonb_build_object(
     'recorded',       true,
     'chargeback_id',  v_cb.id,
     'tournament_id',  v_cb.tournament_id,
-    'restored_cents', v_restored
+    'restored_cents', v_restored,
+    'refund_by_hand_cents', v_by_hand
   );
 END;
 $$;
@@ -675,7 +696,8 @@ GRANT EXECUTE ON FUNCTION list_chargebacks(uuid) TO service_role;
 -- reschedule refund choice, oldest first, at most p_limit. Leaves out
 -- refunds queued less than p_min_age ago (so the "tournament is off" email
 -- goes first) and those whose line's purchase has no CHIP id
--- (claim_refund_fire would refuse them; they show on the stuck list).
+-- (claim_refund_fire would refuse them; they show on the stuck list), and
+-- those whose line was charged back.
 CREATE FUNCTION list_unfired_cancellation_refunds(
   p_min_age interval,
   p_limit   integer
@@ -702,6 +724,7 @@ AS $$
     AND rf.chip_refund_id IS NULL
     AND rf.last_fired_at IS NULL
     AND rf.created_at <= now() - p_min_age
+    AND NOT is_payment_charged_back(rf.payment_id)
   ORDER BY rf.created_at, rf.id
   LIMIT p_limit;
 $$;
@@ -713,7 +736,8 @@ GRANT EXECUTE ON FUNCTION list_unfired_cancellation_refunds(interval, integer) T
 -- the ops re-fire (#497): locks the refund, re-checks it and stamps
 -- last_fired_at in one step, so two callers can't both reach CHIP.
 -- Refuses, without stamping: 'not_found'; 'settled' (processed or has a
--- CHIP refund id); 'in_flight' (not refund_fire_due); 'no_purchase' (its
+-- CHIP refund id); 'in_flight' (not refund_fire_due); 'charged_back' (the
+-- payer's bank already returned the money); 'no_purchase' (its
 -- line's checkout attempt isn't paid or has no CHIP purchase id).
 -- One purchase may pay for several lines (#506) and a refund returns its
 -- own line only, so a claim hands back the line's amount, the purchase
@@ -748,6 +772,10 @@ BEGIN
     RETURN jsonb_build_object('claimed', false, 'reason', 'in_flight');
   END IF;
 
+  IF is_payment_charged_back(v_refund.payment_id) THEN
+    RETURN jsonb_build_object('claimed', false, 'reason', 'charged_back');
+  END IF;
+
   SELECT * INTO v_line FROM payments WHERE id = v_refund.payment_id;
   SELECT * INTO v_attempt FROM checkout_attempts WHERE id = v_line.checkout_attempt_id;
   IF v_attempt.status IS DISTINCT FROM 'paid' OR v_attempt.chip_purchase_id IS NULL THEN
@@ -780,7 +808,8 @@ GRANT EXECUTE ON FUNCTION claim_refund_fire(integer, interval) TO service_role;
 -- admin "Stuck refunds" page and dashboard count, oldest first. A never-
 -- fired refund counts only once queued p_min_age ago (the sweep sends new
 -- ones). original_chip_purchase_id is NULL when its line's purchase can't
--- be refunded through CHIP (claim_refund_fire says 'no_purchase'). The
+-- be refunded through CHIP (claim_refund_fire says 'no_purchase'). One
+-- whose line was charged back isn't owed, so it isn't listed. The
 -- payer is the checkout attempt's account; the name is its own player's.
 CREATE FUNCTION list_stuck_refunds(p_min_age interval)
 RETURNS TABLE (
@@ -816,6 +845,7 @@ AS $$
     AND rf.chip_refund_id IS NULL
     AND refund_fire_due(rf.last_fired_at, p_min_age)
     AND (rf.last_fired_at IS NOT NULL OR rf.created_at <= now() - p_min_age)
+    AND NOT is_payment_charged_back(rf.payment_id)
   ORDER BY rf.created_at, rf.id;
 $$;
 
@@ -1045,6 +1075,7 @@ BEGIN
         JOIN payments p ON p.id = rf.payment_id
         WHERE p.tournament_id = p_tournament_id
           AND rf.processed_at IS NULL
+          AND NOT is_payment_charged_back(p.id)
       ), 0)::bigint AS live_refunds,
       COALESCE((
         SELECT SUM(COALESCE((

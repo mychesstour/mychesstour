@@ -73,7 +73,8 @@ GRANT EXECUTE ON FUNCTION payout_recipient_problem(uuid) TO service_role;
 
 -- Why no money may leave for this tournament right now, or NULL if it may:
 -- cancelled, a cancellation or reschedule under way, a player refund still
--- unsettled, or an open chargeback. Checked when a payout is queued and
+-- unsettled (unless its line was charged back, when it is never sent), or an
+-- open chargeback. Checked when a payout is queued and
 -- again just before it is sent, because a payout can wait days for budget.
 CREATE FUNCTION tournament_payout_block_reason(p_tournament_id uuid)
 RETURNS text
@@ -103,6 +104,7 @@ AS $$
       JOIN registrations r ON r.id = rf.registration_id
       WHERE r.tournament_id = p_tournament_id
         AND rf.processed_at IS NULL
+        AND NOT is_payment_charged_back(rf.payment_id)
     )
       THEN 'refund_pending'
     WHEN EXISTS (
