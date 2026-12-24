@@ -89,12 +89,18 @@ export async function sendTournamentCancellationEmail(
     recipientName: string;
     tournamentName: string;
     aboutPlayer?: string | null;
+    refundDue?: boolean;
   },
   locale: Locale,
 ) {
   const t = emailCopy(locale);
   const about = params.aboutPlayer ?? null;
-  const html = loadTemplate("tournament-cancellation.html", locale)
+  const template = loadTemplate("tournament-cancellation.html", locale);
+  const html = (
+    params.refundDue === false
+      ? template.replace(/<div class="notice">[\s\S]*?<\/div>/, "")
+      : template
+  )
     .replace(
       /\{\{lead\}\}/g,
       escapeHtml(t("tournamentCancellation.lead", whom(about))),
@@ -600,7 +606,7 @@ const ADMIN_ALERTS: Record<
   chargeback_reversed: {
     headline: "Chargeback Reversed",
     intro:
-      "CHIP has reversed a chargeback: the dispute was decided for MY Chess Tour and the money is back in the account. The booking has been undone, and the tournament's figures count the money again.",
+      "CHIP has reversed a chargeback: the dispute was decided for MY Chess Tour and the money is back in the account. The booking has been undone, and the tournament's figures count the money again. The player is eligible to play again.",
     subject: "Chargeback reversed",
     ctaLabel: "View Chargebacks",
   },

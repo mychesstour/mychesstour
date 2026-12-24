@@ -375,6 +375,38 @@ describe("GET /api/v1/me/registrations", () => {
       },
     );
 
+    it("offers a charged-back player no refund", async () => {
+      const reg = makeRegistration({
+        current_payment: { gross_amount_cents: 4000 },
+        refunds: [
+          {
+            created_at: "2026-03-10T00:00:00Z",
+            processed_at: null,
+            failed_at: null,
+            payment: { gross_amount_cents: 4000 },
+          },
+        ],
+      });
+      setQueryResult([reg]);
+      mockReschedulesFor.mockResolvedValueOnce(
+        new Map([[reg.id, { open: true, choice: null }]]),
+      );
+      mockRpc.mockImplementation((fn: string) =>
+        Promise.resolve({
+          data:
+            fn === "charged_back_registrations"
+              ? [{ registration_id: reg.id, dispute_lost: false }]
+              : [],
+          error: null,
+        }),
+      );
+
+      const json = await (await GET(makeRequest())).json();
+
+      expect(json.data[0].reschedule.refundable).toBe(false);
+      expect(json.data[0].refund).toBeNull();
+    });
+
     it("passes the cancellation reason through", async () => {
       setQueryResult([
         makeRegistration({

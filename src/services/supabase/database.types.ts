@@ -1880,6 +1880,9 @@ isOneToOne: false
 "is_org_member":
 { Args: { "p_org_id": string }; Returns: boolean
                            },
+"is_payment_charged_back":
+{ Args: { "p_payment_id": number }; Returns: boolean
+                           },
 "list_admin_payout_candidates":
 { Args: Record<PropertyKey, never>; Returns: {
               "available_cents": number,"block_reason": string,"end_date": string,"is_beneficiary": boolean,"organizing_organization": string,"recipient_organization": string,"recipient_organization_id": string,"recipient_problem": string,"tournament_id": string,"tournament_name": string
