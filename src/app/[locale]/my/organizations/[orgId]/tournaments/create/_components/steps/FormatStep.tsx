@@ -115,15 +115,15 @@ function validate(
     errors.registrationDeadline = "deadlineOrder";
   }
 
-  if (data.maxParticipants === "") {
-    errors.maxParticipants = "maxRequired";
-  } else if (Number(data.maxParticipants) < 2) {
-    errors.maxParticipants = "maxMin";
-  } else if (
-    capacityFloor !== null &&
-    Number(data.maxParticipants) < capacityFloor
-  ) {
-    errors.maxParticipants = "maxFloor";
+  if (data.maxParticipants !== "") {
+    if (Number(data.maxParticipants) < 2) {
+      errors.maxParticipants = "maxMin";
+    } else if (
+      capacityFloor !== null &&
+      Number(data.maxParticipants) < capacityFloor
+    ) {
+      errors.maxParticipants = "maxFloor";
+    }
   }
 
   const restrictionErrors: Record<string, ErrorKey> = {};
@@ -495,13 +495,11 @@ export default function FormatStep() {
             <label htmlFor={`${uid}-max-participants`} className="input-label">
               {t("maxParticipants")}
             </label>
-            <span aria-hidden="true" className="text-danger ml-0.5 text-sm">
-              *
-            </span>
           </div>
           <input
             id={`${uid}-max-participants`}
             type="number"
+            aria-describedby={`${uid}-max-participants-hint`}
             className={`input w-32 ${showErrors && errors.maxParticipants ? "input-error" : ""}`}
             value={
               form.maxParticipants === "" ? "" : String(form.maxParticipants)
@@ -513,17 +511,16 @@ export default function FormatStep() {
             }}
             disabled={isLocked("max_participants")}
           />
-          {showErrors && errors.maxParticipants ? (
-            <p className="input-hint error">
-              {errorText(errors.maxParticipants)}
-            </p>
-          ) : (
-            capacityFloor !== null && (
-              <p className="input-hint">
-                {t("capacityFloor", { floor: capacityFloor })}
-              </p>
-            )
-          )}
+          <p
+            id={`${uid}-max-participants-hint`}
+            className={`input-hint ${showErrors && errors.maxParticipants ? "error" : ""}`}
+          >
+            {showErrors && errors.maxParticipants
+              ? errorText(errors.maxParticipants)
+              : capacityFloor !== null
+                ? t("capacityFloor", { floor: capacityFloor })
+                : t("maxParticipantsHint")}
+          </p>
         </div>
       </div>
 

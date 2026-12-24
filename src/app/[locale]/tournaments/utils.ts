@@ -220,6 +220,22 @@ export function getStartingFee(
 // for the pages that already import it from this module.
 export { getTournamentDateState } from "@/lib/tournaments/datetime";
 
+export interface Spots {
+  total: number;
+  left: number;
+  ratio: number;
+}
+
+export function spotsOf(tournament: {
+  max_participants: number | null;
+  current_participants: number;
+}): Spots | null {
+  const { max_participants: total, current_participants } = tournament;
+  if (total === null) return null;
+  const left = Math.max(0, total - current_participants);
+  return { total, left, ratio: total > 0 ? left / total : 0 };
+}
+
 export function paginate<T>(
   items: T[],
   page: number,

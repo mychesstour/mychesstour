@@ -114,7 +114,7 @@ describe("wizard steps under the edit policy", () => {
   });
 
   it("disables what a payment locked, and only that", async () => {
-    renderStep(<FormatStep />, "paid");
+    renderStep(<FormatStep />, "paid", 64);
     await screen.findByText(/format & schedule/i);
     expect(field(/start date/i).disabled).toBe(true);
     expect(field(/end date/i).disabled).toBe(true);
@@ -156,6 +156,33 @@ describe("wizard steps under the edit policy", () => {
       "2",
     );
     expect(screen.queryByText(/can only go up/i)).toBeNull();
+  });
+
+  it("locks an unset limit after a payment, since none can be added", async () => {
+    renderStep(<FormatStep />, "paid", null);
+    await screen.findByText(/format & schedule/i);
+    expect(field(/max participants/i).disabled).toBe(true);
+  });
+
+  it("accepts an empty maximum as no limit", async () => {
+    renderStep(
+      <>
+        <FormatStep />
+        <NextButton />
+      </>,
+      "published",
+      64,
+    );
+    await screen.findByText(/format & schedule/i);
+    const input = screen.getByLabelText(/max participants/i);
+    screen.getByText(/leave empty for no limit/i);
+    fireEvent.change(input, { target: { value: "1" } });
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    await screen.findByText(/at least 2 participants/i);
+    fireEvent.change(input, { target: { value: "" } });
+    await waitFor(() =>
+      expect(screen.queryByText(/at least 2 participants/i)).toBeNull(),
+    );
   });
 
   it("locks capacity once the tournament has started", async () => {

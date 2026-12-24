@@ -152,7 +152,17 @@ describe("capacity", () => {
     expect(isIncreaseOnly("max_participants", "paid")).toBe(true);
     expect(isChangeAllowed("max_participants", "paid", 32, 64)).toBe(true);
     expect(isChangeAllowed("max_participants", "paid", 32, 16)).toBe(false);
-    expect(isChangeAllowed("max_participants", "paid", 32, null)).toBe(false);
+    expect(isChangeAllowed("max_participants", "paid", 32, undefined)).toBe(
+      false,
+    );
+  });
+
+  it("treats null as no limit", () => {
+    expect(isChangeAllowed("max_participants", "paid", 32, null)).toBe(true);
+    expect(isChangeAllowed("max_participants", "paid", null, 64)).toBe(false);
+    expect(isChangeAllowed("max_participants", "published", null, 64)).toBe(
+      true,
+    );
   });
 
   it("locks outright once the tournament starts", () => {

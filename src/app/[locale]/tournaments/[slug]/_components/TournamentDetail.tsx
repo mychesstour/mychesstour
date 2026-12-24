@@ -9,6 +9,7 @@ import {
   formatRm,
   getStartingFee,
   listFeeRows,
+  spotsOf,
 } from "../../utils";
 import {
   formatCalendarDate,
@@ -112,9 +113,8 @@ export default function TournamentDetail({
   const timeZone = resolveTimeZone(t.timezone);
   const instant = (iso: string) =>
     formatInstantDate(iso, timeZone, { locale });
-  const spotsLeft = t.max_participants - t.current_participants;
-  const spotsRatio =
-    t.max_participants > 0 ? spotsLeft / t.max_participants : 0;
+  const spots = spotsOf(t);
+  const isFull = spots?.left === 0;
   const nowDate = new Date(now);
   // At their price now, cheapest first (#353).
   const feeRows = listFeeRows(t.entry_fees, nowDate);
@@ -147,8 +147,8 @@ export default function TournamentDetail({
       .join(" · ");
 
   let spotsClass = "text-gold-bright";
-  if (spotsLeft === 0) spotsClass = "text-red-500";
-  else if (spotsRatio <= 0.2) spotsClass = "text-amber-400";
+  if (isFull) spotsClass = "text-red-500";
+  else if (spots && spots.ratio <= 0.2) spotsClass = "text-amber-400";
 
   const orgLinks =
     t.organization?.links && Array.isArray(t.organization.links)
@@ -212,16 +212,20 @@ export default function TournamentDetail({
             <InfoRow
               label={tr("capacity")}
               value={
-                <>
-                  {tr("players", { count: t.max_participants })}{" "}
-                  <span className={spotsClass}>
-                    (
-                    {spotsLeft > 0
-                      ? tTournaments("spotsLeft", { count: spotsLeft })
-                      : tTournaments("full")}
-                    )
-                  </span>
-                </>
+                spots ? (
+                  <>
+                    {tr("players", { count: spots.total })}{" "}
+                    <span className={spotsClass}>
+                      (
+                      {isFull
+                        ? tTournaments("full")
+                        : tTournaments("spotsLeft", { count: spots.left })}
+                      )
+                    </span>
+                  </>
+                ) : (
+                  tr("noLimit")
+                )
               }
             />
           </dl>
@@ -490,7 +494,7 @@ export default function TournamentDetail({
           {registrationStatus === "confirmed" &&
           dependentToRegisterId &&
           !isRegistrationClosed &&
-          spotsLeft > 0 ? (
+          !isFull ? (
             <div className="flex flex-col gap-2">
               <p className="font-lato text-text-secondary text-sm">
                 {tr("youreRegistered")}
@@ -523,7 +527,7 @@ export default function TournamentDetail({
             >
               {tr("completePayment")}
             </Link>
-          ) : spotsLeft === 0 ? (
+          ) : isFull ? (
             <button
               className="btn-primary w-full rounded-md opacity-50"
               disabled
@@ -548,17 +552,19 @@ export default function TournamentDetail({
 
           {/* Spots */}
           <div className="font-lato text-text-secondary text-sm">
-            <p>
-              {tr.rich("spotsRemaining", {
-                left: spotsLeft,
-                total: t.max_participants,
-                count: (chunks) => (
-                  <span className={`font-semibold ${spotsClass}`}>
-                    {chunks}
-                  </span>
-                ),
-              })}
-            </p>
+            {spots && (
+              <p>
+                {tr.rich("spotsRemaining", {
+                  left: spots.left,
+                  total: spots.total,
+                  count: (chunks) => (
+                    <span className={`font-semibold ${spotsClass}`}>
+                      {chunks}
+                    </span>
+                  ),
+                })}
+              </p>
+            )}
             {/* Deadline */}
             <p className="font-lato text-text-muted text-sm">
               <span aria-hidden="true">⏰ </span>

@@ -207,6 +207,13 @@ describe("tournament details section", () => {
     expect(html).toContain("42");
   });
 
+  it("shows no limit, and stays open, without a maximum", () => {
+    const html = render({ max_participants: null, current_participants: 500 });
+    expect(html).toContain("No limit");
+    expect(html).not.toMatch(/spots? (left|remaining)/);
+    expect(html).toContain("/auth/login");
+  });
+
   it("renders date range when start and end differ", () => {
     const html = render({ start_date: "2026-06-01", end_date: "2026-06-02" });
     expect(html).toContain("–");

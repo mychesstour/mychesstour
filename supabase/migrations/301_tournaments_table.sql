@@ -90,9 +90,8 @@ CREATE TABLE tournaments (
     CHECK ((status = 'draft')
            OR ((format IS NOT NULL) AND (rounds IS NOT NULL)
                AND (time_control_category IS NOT NULL) AND (base_minutes > 0))),
+  -- NULL is no limit, on a draft and once published.
   CONSTRAINT chk_tournaments_max_participants CHECK (max_participants > 0),
-  CONSTRAINT chk_tournaments_max_participants_set
-    CHECK ((status = 'draft') OR (max_participants IS NOT NULL)),
   CONSTRAINT chk_tournaments_venue_not_blank
     CHECK (((venue_name IS NULL) OR (btrim(venue_name) <> ''))
            AND ((venue_city IS NULL) OR (btrim(venue_city) <> ''))

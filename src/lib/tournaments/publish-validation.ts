@@ -98,8 +98,8 @@ export function validatePublishable(
     errors.push(errorText("publishBaseTimeRequired"));
   }
 
-  if (!t.max_participants || t.max_participants < 2) {
-    errors.push(errorText("publishMaxParticipantsRequired"));
+  if (t.max_participants !== null && t.max_participants < 2) {
+    errors.push(errorText("maxParticipantsInvalid"));
   }
 
   if (!t.entry_fees?.some((f) => f.tier === "standard")) {

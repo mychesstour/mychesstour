@@ -37,7 +37,7 @@ describe("validatePublishable", () => {
     ).toEqual(["Venue city is required"]);
   });
 
-  it("refuses a draft's unset dates, venue and capacity", () => {
+  it("refuses a draft's unset dates and venue, but not an unset limit", () => {
     expect(
       validatePublishable(
         {
@@ -55,7 +55,6 @@ describe("validatePublishable", () => {
       "Start date must be a future date",
       "End date is required",
       "Registration deadline must be a future date",
-      "Maximum participants must be at least 2",
     ]);
   });
 

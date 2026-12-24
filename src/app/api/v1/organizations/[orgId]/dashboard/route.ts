@@ -16,7 +16,7 @@ type TournamentRow = {
   id: string;
   name: string;
   start_date: string;
-  max_participants: number;
+  max_participants: number | null;
   status: string;
 };
 

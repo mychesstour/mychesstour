@@ -40,7 +40,7 @@ export interface Tournament {
   is_fide_rated: boolean;
   is_national_rated: boolean;
   entry_fees: EntryFee[];
-  max_participants: number;
+  max_participants: number | null;
   current_participants: number;
   status: string;
   organizer: {

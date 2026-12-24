@@ -399,6 +399,19 @@ describe("POST /api/v1/organizations/[orgId]/tournaments", () => {
       );
     });
 
+    it.each([1, 0, 2.5, "50", 40000])(
+      "refuses a maximum of %s instead of storing no limit",
+      async (max_participants) => {
+        setUser();
+        const res = await POST(
+          makeRequest(ORG_ID, { name: "My Draft", max_participants }),
+          { params: Promise.resolve({ orgId: ORG_ID }) },
+        );
+        expect(res.status).toBe(400);
+        expect(mockInsertBuilder.insert).not.toHaveBeenCalled();
+      },
+    );
+
     it("stores blank venue text as unset, not as an empty string", async () => {
       setUser();
       await POST(

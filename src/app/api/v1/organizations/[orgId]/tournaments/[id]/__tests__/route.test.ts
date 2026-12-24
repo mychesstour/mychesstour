@@ -1179,6 +1179,40 @@ describe("PATCH /api/v1/organizations/[orgId]/tournaments/[id]", () => {
       expect(body.error.message).toMatch(/capacity can only be increased/i);
     });
 
+    it("allows removing the limit after a payment", async () => {
+      setUser();
+      setTournamentFetchResult(PUBLISHED);
+      setTournamentUpdateResult({ ...UPDATED_TOURNAMENT, status: "published" });
+      setPaidRegistrationCount(1);
+      const res = await PATCH(
+        makeRequest(ORG_ID, TOUR_ID, { max_participants: null }),
+        { params: Promise.resolve({ orgId: ORG_ID, id: TOUR_ID }) },
+      );
+      expect(res.status).toBe(200);
+    });
+
+    it("409s on adding a limit after a payment", async () => {
+      setUser();
+      setTournamentFetchResult({ ...PUBLISHED, max_participants: null });
+      setPaidRegistrationCount(1);
+      const res = await PATCH(
+        makeRequest(ORG_ID, TOUR_ID, { max_participants: 500 }),
+        { params: Promise.resolve({ orgId: ORG_ID, id: TOUR_ID }) },
+      );
+      expect(res.status).toBe(409);
+      expect((await res.json()).error.details).toEqual(["max_participants"]);
+    });
+
+    it("400s on a maximum below 2 instead of removing the limit", async () => {
+      setUser();
+      setTournamentFetchResult(PUBLISHED);
+      const res = await PATCH(
+        makeRequest(ORG_ID, TOUR_ID, { max_participants: 1 }),
+        { params: Promise.resolve({ orgId: ORG_ID, id: TOUR_ID }) },
+      );
+      expect(res.status).toBe(400);
+    });
+
     it("allows lowering capacity before anyone has paid", async () => {
       setUser();
       setTournamentFetchResult(PUBLISHED);
