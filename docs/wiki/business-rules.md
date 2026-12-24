@@ -191,7 +191,7 @@ See [tournament-editing.md](./tournament-editing.md).
 | Ended or cancelled         | Nothing                                                                                                                 |
 
 - Entry fees lock earlier: at the first registration, even a free one.
-- The maximum number of players can't go below the seats already taken. After the first payment it can be raised or removed, not lowered. A tournament without a maximum can still be given one, as long as it's more than the number of players registered.
+- The maximum number of players can't go below the seats already taken. After the first payment it can be raised or removed, not lowered. A tournament without a maximum can't be given one after that, so removing it is final.
 - The schedule has at most 50 items, all within the tournament's dates.
 - **Planned (#1173):** registered players are emailed about changes that affect them, with one email for all the changes made within 15 minutes.
 
