@@ -6,6 +6,7 @@ import {
   chipSendAmountToCents,
   chipSendChecksum,
   chipSendHeaders,
+  chipSendNonce,
   chipSendOutcome,
   createChipSendInstruction,
   getChipSendAccounts,
@@ -24,74 +25,126 @@ const API_KEY = "mct-test-key-0001";
 const API_SECRET = "mct-test-secret-0001";
 const STAGING_URL = "https://staging-api.chip-in.asia/api";
 
-describe("chipSendChecksum", () => {
-  it("matches the project's pinned vector", () => {
-    expect(chipSendChecksum("1700000000", API_KEY, API_SECRET)).toBe(
-      "7f05dd2003045197f833e4387a151269d3684a6ba056646db2c5c53f407212ff5be5b32b894254207a7a82af82dff91ad18bc6f4e45ad3314a5d1d67eb266f24",
-    );
-  });
+const EMPTY_BODY_SHA256 =
+  "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855";
 
-  it("reproduces the vendor's published example", () => {
+function independentChecksum(lines: string[], secret = API_SECRET): string {
+  return crypto
+    .createHmac("sha512", secret)
+    .update(lines.join("\n"))
+    .digest("hex");
+}
+
+describe("chipSendChecksum", () => {
+  it("reproduces the vendor's version 2 worked example", () => {
     expect(
       chipSendChecksum(
-        1689826456,
+        {
+          method: "POST",
+          pathAndQuery: "/api/send/send_instructions",
+          body: '{"amount":10,"reference":"INV-001"}',
+          epoch: "1796223638",
+          nonce: "abcdefghijklmnop1234",
+        },
         "e0645c9e-fcf2-4f29-a327-202f7ed3d969",
         "a118729e-4243-4145-83b3-0b8cb213fe8e",
       ),
     ).toBe(
-      "45bee62dba8087ab1e7e767d92f8d6e26f8bd19ee5fd2fef6386bb9425976498a86ffdbddb7a49919998e993c20626196ea652320f438a9528d2b8c9d19ec266",
+      "1f0a633e903160a1c50b277a7f6cdcabcda0286dfbe2be19c71fc0b1a108cb3cc7d286f89d043c34d270763b5e75c52370d2b1c26e438f73358eeb94d8dc07f3",
     );
   });
 
-  it("signs epoch + apiKey with NO separator", () => {
-    const epoch = "1700000000";
-    const independent = crypto
-      .createHmac("sha512", API_SECRET)
-      .update(epoch + API_KEY)
-      .digest("hex");
-    expect(chipSendChecksum(epoch, API_KEY, API_SECRET)).toBe(independent);
+  it("signs an empty body as the SHA-256 of no bytes", () => {
+    expect(
+      chipSendChecksum(
+        {
+          method: "GET",
+          pathAndQuery: "/api/send/accounts",
+          body: "",
+          epoch: "1700000000",
+          nonce: "abcdefghijklmnop1234",
+        },
+        API_KEY,
+        API_SECRET,
+      ),
+    ).toBe(
+      independentChecksum([
+        "v2",
+        "GET",
+        "/api/send/accounts",
+        EMPTY_BODY_SHA256,
+        "1700000000",
+        "abcdefghijklmnop1234",
+        API_KEY,
+      ]),
+    );
+  });
 
-    for (const sep of [":", "|", " ", "\n", ","]) {
-      const withSep = crypto
-        .createHmac("sha512", API_SECRET)
-        .update(`${epoch}${sep}${API_KEY}`)
-        .digest("hex");
-      expect(chipSendChecksum(epoch, API_KEY, API_SECRET)).not.toBe(withSep);
+  it("upper-cases the method", () => {
+    const request = {
+      pathAndQuery: "/api/send/accounts",
+      body: "",
+      epoch: "1700000000",
+      nonce: "abcdefghijklmnop1234",
+    };
+    expect(
+      chipSendChecksum({ ...request, method: "get" }, API_KEY, API_SECRET),
+    ).toBe(chipSendChecksum({ ...request, method: "GET" }, API_KEY, API_SECRET));
+  });
+
+  it("changes when any signed field changes", () => {
+    const request = {
+      method: "POST",
+      pathAndQuery: "/api/send/send_limits",
+      body: '{"amount":500}',
+      epoch: "1700000000",
+      nonce: "abcdefghijklmnop1234",
+    };
+    const base = chipSendChecksum(request, API_KEY, API_SECRET);
+    for (const changed of [
+      { ...request, method: "GET" },
+      { ...request, pathAndQuery: "/api/send/send_limits?limit=10" },
+      { ...request, body: '{"amount": 500}' },
+      { ...request, epoch: "1700000001" },
+      { ...request, nonce: "abcdefghijklmnop1235" },
+    ]) {
+      expect(chipSendChecksum(changed, API_KEY, API_SECRET)).not.toBe(base);
     }
-
-    const reversed = crypto
-      .createHmac("sha512", API_SECRET)
-      .update(API_KEY + epoch)
-      .digest("hex");
-    expect(chipSendChecksum(epoch, API_KEY, API_SECRET)).not.toBe(reversed);
+    expect(chipSendChecksum(request, `${API_KEY}x`, API_SECRET)).not.toBe(base);
+    expect(chipSendChecksum(request, API_KEY, `${API_SECRET}x`)).not.toBe(base);
   });
 
-  it("is lowercase hex SHA-512 — not base64, not SHA-256", () => {
-    const digest = chipSendChecksum("1700000000", API_KEY, API_SECRET);
-    expect(digest).toMatch(/^[0-9a-f]{128}$/);
+  it("is lowercase hex SHA-512", () => {
+    expect(
+      chipSendChecksum(
+        {
+          method: "GET",
+          pathAndQuery: "/api/send/accounts",
+          body: "",
+          epoch: "1700000000",
+          nonce: "abcdefghijklmnop1234",
+        },
+        API_KEY,
+        API_SECRET,
+      ),
+    ).toMatch(/^[0-9a-f]{128}$/);
+  });
+});
 
-    const sha256 = crypto
-      .createHmac("sha256", API_SECRET)
-      .update("1700000000" + API_KEY)
-      .digest("hex");
-    expect(digest).not.toBe(sha256);
-    expect(sha256).toHaveLength(64);
-
-    const base64 = crypto
-      .createHmac("sha512", API_SECRET)
-      .update("1700000000" + API_KEY)
-      .digest("base64");
-    expect(digest).not.toBe(base64);
+describe("chipSendNonce", () => {
+  it("is 16 to 64 characters from the allowed set", () => {
+    expect(chipSendNonce()).toMatch(/^[A-Za-z0-9_-]{16,64}$/);
   });
 
-  it("is keyed on the secret, not the api key", () => {
-    expect(chipSendChecksum("1700000000", API_KEY, API_SECRET)).not.toBe(
-      chipSendChecksum("1700000000", API_KEY, API_KEY),
-    );
+  it("is new on every call", () => {
+    const nonces = new Set(Array.from({ length: 50 }, () => chipSendNonce()));
+    expect(nonces.size).toBe(50);
   });
 });
 
 describe("chipSendHeaders", () => {
+  const URL_WITH_QUERY = `${STAGING_URL}/send/send_instructions?limit=10`;
+
   beforeEach(() => {
     vi.stubEnv("CHIP_SEND_API_KEY", API_KEY);
     vi.stubEnv("CHIP_SEND_API_SECRET", API_SECRET);
@@ -103,31 +156,46 @@ describe("chipSendHeaders", () => {
     vi.unstubAllEnvs();
   });
 
-  it("sends the three auth headers with a checksum over the current epoch", () => {
+  it("sends the version 2 auth headers over the current epoch", () => {
     vi.setSystemTime(new Date(1_700_000_000_500));
-    const h = chipSendHeaders();
+    const h = chipSendHeaders("GET", URL_WITH_QUERY, "");
     expect(h.Authorization).toBe(`Bearer ${API_KEY}`);
     expect(h.epoch).toBe("1700000000");
-    expect(h.checksum).toBe(chipSendChecksum("1700000000", API_KEY, API_SECRET));
+    expect(h["checksum-version"]).toBe("2");
+    expect(h.nonce).toMatch(/^[A-Za-z0-9_-]{16,64}$/);
     expect(h["Content-Type"]).toBe("application/json");
   });
 
-  it("computes a fresh epoch and checksum on every call (never memoized)", () => {
+  it("signs the path and query after the host, including /api", () => {
     vi.setSystemTime(new Date(1_700_000_000_000));
-    const first = chipSendHeaders();
-    vi.setSystemTime(new Date(1_700_000_045_000));
-    const second = chipSendHeaders();
-
-    expect(second.epoch).toBe("1700000045");
-    expect(second.epoch).not.toBe(first.epoch);
-    expect(second.checksum).not.toBe(first.checksum);
-    expect(second.checksum).toBe(
-      chipSendChecksum("1700000045", API_KEY, API_SECRET),
+    const body = '{"amount":"1.00"}';
+    const h = chipSendHeaders("POST", URL_WITH_QUERY, body);
+    expect(h.checksum).toBe(
+      chipSendChecksum(
+        {
+          method: "POST",
+          pathAndQuery: "/api/send/send_instructions?limit=10",
+          body,
+          epoch: h.epoch,
+          nonce: h.nonce,
+        },
+        API_KEY,
+        API_SECRET,
+      ),
     );
   });
 
+  it("uses a fresh nonce and checksum on every call, even in the same second", () => {
+    vi.setSystemTime(new Date(1_700_000_000_000));
+    const first = chipSendHeaders("GET", URL_WITH_QUERY, "");
+    const second = chipSendHeaders("GET", URL_WITH_QUERY, "");
+    expect(second.epoch).toBe(first.epoch);
+    expect(second.nonce).not.toBe(first.nonce);
+    expect(second.checksum).not.toBe(first.checksum);
+  });
+
   it("never puts the secret in a header", () => {
-    const h = chipSendHeaders();
+    const h = chipSendHeaders("GET", URL_WITH_QUERY, "");
     for (const value of Object.values(h)) {
       expect(value).not.toContain(API_SECRET);
     }
@@ -135,7 +203,9 @@ describe("chipSendHeaders", () => {
 
   it("throws without credentials", () => {
     vi.stubEnv("CHIP_SEND_API_SECRET", "");
-    expect(() => chipSendHeaders()).toThrow(/CHIP_SEND_API_SECRET/);
+    expect(() => chipSendHeaders("GET", URL_WITH_QUERY, "")).toThrow(
+      /CHIP_SEND_API_SECRET/,
+    );
   });
 });
 
@@ -189,15 +259,58 @@ describe("CHIP Send HTTP calls", () => {
     };
   }
 
-  it("calls the configured host with the three auth headers", async () => {
+  function sentHeaders(index = -1): Record<string, string> {
+    const [, init] = fetchMock.mock.calls.at(index) as [string, RequestInit];
+    return init.headers as Record<string, string>;
+  }
+
+  function checksumFor(
+    method: string,
+    pathAndQuery: string,
+    body: string,
+    headers: Record<string, string>,
+  ): string {
+    return chipSendChecksum(
+      { method, pathAndQuery, body, epoch: headers.epoch, nonce: headers.nonce },
+      API_KEY,
+      API_SECRET,
+    );
+  }
+
+  it("calls the configured host with the version 2 auth headers", async () => {
     await getChipSendAccounts();
     const { url, init } = lastCall();
     expect(url).toBe(`${STAGING_URL}/send/accounts`);
     expect(init.method).toBe("GET");
-    const headers = init.headers as Record<string, string>;
+    expect(init.body).toBeUndefined();
+    const headers = sentHeaders();
     expect(headers.Authorization).toBe(`Bearer ${API_KEY}`);
     expect(headers.epoch).toMatch(/^\d+$/);
-    expect(headers.checksum).toMatch(/^[0-9a-f]{128}$/);
+    expect(headers["checksum-version"]).toBe("2");
+    expect(headers.checksum).toBe(
+      checksumFor("GET", "/api/send/accounts", "", headers),
+    );
+  });
+
+  it("sends byte for byte the body it signed", async () => {
+    await createChipSendInstruction({
+      amountCents: 1000,
+      bank_account_id: 7,
+      description: "Payout",
+      reference: "INV-001",
+      email: "organizer@example.com",
+    });
+    const { init } = lastCall();
+    expect(typeof init.body).toBe("string");
+    const headers = sentHeaders();
+    expect(headers.checksum).toBe(
+      checksumFor(
+        "POST",
+        "/api/send/send_instructions",
+        init.body as string,
+        headers,
+      ),
+    );
   });
 
   it("honours CHIP_SEND_API_URL (trailing slash tolerated)", async () => {
@@ -219,11 +332,10 @@ describe("CHIP Send HTTP calls", () => {
     try {
       vi.setSystemTime(new Date(1_700_000_000_000));
       await getChipSendAccounts();
-      const h1 = fetchMock.mock.calls[0][1].headers as Record<string, string>;
-      vi.setSystemTime(new Date(1_700_000_031_000));
       await getChipSendAccounts();
-      const h2 = fetchMock.mock.calls[1][1].headers as Record<string, string>;
-      expect(h1.epoch).not.toBe(h2.epoch);
+      const h1 = sentHeaders(0);
+      const h2 = sentHeaders(1);
+      expect(h1.nonce).not.toBe(h2.nonce);
       expect(h1.checksum).not.toBe(h2.checksum);
     } finally {
       vi.useRealTimers();
