@@ -52,7 +52,6 @@ export type PaymentMethod =
   | "fpx_b2b1"
   | "crypto_coin"
   | "dnqr"
-  | "duitnow_qr"
   | "maestro"
   | "mastercard"
   | "mpgs_apple_pay"
