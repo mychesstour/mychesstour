@@ -50,9 +50,9 @@ BEGIN
 
   -- ===== C1: a published tournament is 8%; the organizer's share is gone ====
   v_t := pg_temp.new_tournament(v_org, 'COMMISSION T1', 10000);
-  IF (SELECT commission_rate FROM tournaments WHERE id = v_t) <> 8 THEN
+  IF (SELECT commission_rate FROM tournament_details WHERE tournament_id = v_t) <> 8 THEN
     RAISE EXCEPTION 'C1 FAIL: published at a commission_rate of % (expected 8)',
-      (SELECT commission_rate FROM tournaments WHERE id = v_t);
+      (SELECT commission_rate FROM tournament_details WHERE tournament_id = v_t);
   END IF;
   IF EXISTS (
     SELECT 1 FROM information_schema.columns

@@ -17,7 +17,10 @@ import type { PrizesJson } from "@/lib/tournaments/prize-funding";
 import { validatePublishable } from "@/lib/tournaments/publish-validation";
 import { revalidateTag } from "next/cache";
 import { NextRequest, NextResponse } from "next/server";
-import { internalErrorResponse } from "@/lib/http/internal-error";
+import {
+  internalErrorResponse,
+  logInternalError,
+} from "@/lib/http/internal-error";
 import { withAuditContext } from "@/services/supabase/audit-context";
 import { errorText, withRequestLocale } from "@/i18n/api-locale";
 
@@ -210,7 +213,6 @@ async function handlePost(
     .from("tournaments")
     .update({
       status: "published",
-      published_by: claims.id,
       published_at: publishedAt,
       slug,
       // Registration closes at the deadline by default. This is the single
@@ -226,6 +228,17 @@ async function handlePost(
     return internalErrorResponse(
       "POST /api/v1/organizations/[orgId]/tournaments/[id]/publish: updateError",
       updateError,
+    );
+  }
+
+  const { error: publisherError } = await supabaseAdmin
+    .from("tournament_details")
+    .update({ published_by: claims.id })
+    .eq("tournament_id", id);
+  if (publisherError) {
+    logInternalError(
+      `POST /api/v1/organizations/[orgId]/tournaments/[id]/publish: published_by not recorded for ${id}`,
+      publisherError,
     );
   }
 

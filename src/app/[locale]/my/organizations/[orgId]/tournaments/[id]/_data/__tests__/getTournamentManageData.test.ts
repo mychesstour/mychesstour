@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const {
   builders,
   mockFrom,
+  mockUserFrom,
   mockRpc,
   mockGetAuthClaims,
   mockHasGlobal,
@@ -41,6 +42,7 @@ const {
     return {
       builders,
       mockFrom: vi.fn((table: keyof typeof builders) => builders[table]),
+      mockUserFrom: vi.fn((table: keyof typeof builders) => builders[table]),
       mockRpc: vi.fn().mockResolvedValue({ data: [], error: null }),
       mockGetAuthClaims: vi.fn(),
       mockHasGlobal: vi.fn(),
@@ -56,6 +58,10 @@ vi.mock("@/services/reschedules/manage", () => ({
 
 vi.mock("@/services/supabase/admin", () => ({
   supabaseAdmin: { from: mockFrom, rpc: mockRpc },
+}));
+
+vi.mock("@/services/supabase/server", () => ({
+  createClient: vi.fn(async () => ({ from: mockUserFrom })),
 }));
 
 vi.mock("@/services/supabase/permission", () => ({
@@ -96,7 +102,6 @@ const DRAFT_TOURNAMENT = {
   is_fide_rated: false,
   is_national_rated: false,
   max_participants: 64,
-  commission_rate: null,
   entry_fees: null,
   prizes: null,
   max_rating: null,
@@ -107,9 +112,13 @@ const DRAFT_TOURNAMENT = {
   gender: null,
   organization_id: ORG_ID,
   organization: { name: "KL Chess Club" },
-  beneficiary_organization_id: null,
-  beneficiary_accepted_at: null,
-  beneficiary: null,
+  details: {
+    commission_rate: null,
+    commission_min_cents: null,
+    beneficiary_organization_id: null,
+    beneficiary_accepted_at: null,
+    beneficiary: null,
+  },
 };
 
 function eqCalls(table: keyof typeof builders) {
@@ -196,19 +205,64 @@ describe("getAdminTournamentManageData", () => {
   });
 });
 
+describe("the tournament and its private details", () => {
+  it.each([
+    ["organizer", () => getTournamentManageData(ORG_ID, TOUR_ID)],
+    ["platform admin", () => getAdminTournamentManageData(TOUR_ID)],
+  ])("are read with the %s's own access", async (_label, load) => {
+    builders.organizations.result = {
+      data: { id: ORG_ID, approved_at: "2026-01-01T00:00:00Z" },
+      error: null,
+    };
+    expect((await load()).ok).toBe(true);
+    expect(mockUserFrom).toHaveBeenCalledWith("tournaments");
+    expect(mockFrom).not.toHaveBeenCalledWith("tournaments");
+  });
+});
+
 describe("commission_rate", () => {
   it("is null on a draft, whose rate isn't fixed yet", async () => {
     const result = await getAdminTournamentManageData(TOUR_ID);
     expect(result.ok && result.data.tournament.commission_rate).toBeNull();
   });
 
-  it("is the rate fixed when the tournament was published, as a number", async () => {
+  it("is the rate fixed when the tournament was published, as a number, with its minimum", async () => {
     builders.tournaments.result = {
-      data: { ...DRAFT_TOURNAMENT, status: "published", commission_rate: "7.50" },
+      data: {
+        ...DRAFT_TOURNAMENT,
+        status: "published",
+        details: {
+          ...DRAFT_TOURNAMENT.details,
+          commission_rate: "7.50",
+          commission_min_cents: 200,
+        },
+      },
       error: null,
     };
     const result = await getAdminTournamentManageData(TOUR_ID);
     expect(result.ok && result.data.tournament.commission_rate).toBe(7.5);
+    expect(result.ok && result.data.tournament.commission_min_cents).toBe(200);
+  });
+
+  it("reads the nominated beneficiary from the details row", async () => {
+    builders.tournaments.result = {
+      data: {
+        ...DRAFT_TOURNAMENT,
+        details: {
+          ...DRAFT_TOURNAMENT.details,
+          beneficiary_organization_id: "dddddddd-0000-0000-0000-000000000001",
+          beneficiary_accepted_at: "2026-12-01T00:00:00Z",
+          beneficiary: { name: "State Association" },
+        },
+      },
+      error: null,
+    };
+    const result = await getAdminTournamentManageData(TOUR_ID);
+    expect(result.ok && result.data.tournament.beneficiary).toEqual({
+      organization_id: "dddddddd-0000-0000-0000-000000000001",
+      name: "State Association",
+      accepted: true,
+    });
   });
 
   it("returns the schedule in its stored order", async () => {

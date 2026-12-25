@@ -4,7 +4,7 @@
 --     decline_payout_nomination
 --     (003_functions_triggers.sql)
 --   * the paid-registration freeze and the client-session guard on the beneficiary
---     columns (guard_tournament_paid_fields / guard_tournament_beneficiary_columns)
+--     columns of tournament_details (guard_tournament_beneficiary_columns)
 --
 -- Covers:
 --   B1  nomination is refused for self, and for an unapproved, bank-unverified
@@ -19,6 +19,8 @@
 --   B8  the first paid registration freezes the nomination, and a pending one lapses
 --   B9  declining needs payout.beneficiary.respond on the NOMINEE, clears a pending nomination,
 --       and is refused once accepted or when there is nothing to decline
+--   B10 after a payment, deleting the nominated organization clears the
+--       nomination; clearing it by hand is still refused
 --
 -- HOW TO RUN: paste into the Supabase SQL editor (service role) AFTER applying
 -- the current migrations (the owner/admin roles come from 011_roles_table.sql). Runs
@@ -43,7 +45,7 @@ DECLARE
   v_t2         uuid;
   v_player     uuid;
   v_res        jsonb;
-  v_row        tournaments;
+  v_row        tournament_details;
   v_case       text;
 BEGIN
   SELECT id INTO v_owner_role FROM roles WHERE name = 'owner' AND scope = 'organization';
@@ -122,7 +124,7 @@ BEGIN
 
   -- ===== B2: a valid nomination is pending ==================================
   PERFORM nominate_payout_beneficiary(v_t, v_good, v_owner);
-  SELECT * INTO v_row FROM tournaments WHERE id = v_t;
+  SELECT * INTO v_row FROM tournament_details WHERE tournament_id = v_t;
   IF v_row.beneficiary_organization_id <> v_good OR v_row.beneficiary_accepted_at IS NOT NULL THEN
     RAISE EXCEPTION 'B2 FAIL: expected a pending nomination, got org=% accepted=%',
       v_row.beneficiary_organization_id, v_row.beneficiary_accepted_at;
@@ -145,7 +147,7 @@ BEGIN
   EXCEPTION WHEN insufficient_privilege THEN
     NULL;
   END;
-  IF (SELECT beneficiary_accepted_at FROM tournaments WHERE id = v_t) IS NOT NULL THEN
+  IF (SELECT beneficiary_accepted_at FROM tournament_details WHERE tournament_id = v_t) IS NOT NULL THEN
     RAISE EXCEPTION 'B4 FAIL: a refused acceptance still stamped accepted_at';
   END IF;
   RAISE NOTICE 'B4 PASS — a one-sided nomination cannot be accepted by its nominator';
@@ -153,7 +155,7 @@ BEGIN
   -- ===== B5: the nominee's owner accepts; repeating is a no-op ==============
   v_res := accept_payout_nomination(v_t, v_good_owner);
   IF (v_res->>'already_accepted')::boolean IS NOT FALSE
-     OR (SELECT beneficiary_accepted_at FROM tournaments WHERE id = v_t) IS NULL THEN
+     OR (SELECT beneficiary_accepted_at FROM tournament_details WHERE tournament_id = v_t) IS NULL THEN
     RAISE EXCEPTION 'B5 FAIL: acceptance not recorded: %', v_res;
   END IF;
   v_res := accept_payout_nomination(v_t, v_good_owner);
@@ -164,12 +166,12 @@ BEGIN
 
   -- ===== B6: re-nominating resets acceptance; NULL withdraws ================
   PERFORM nominate_payout_beneficiary(v_t, v_other, v_owner);
-  SELECT * INTO v_row FROM tournaments WHERE id = v_t;
+  SELECT * INTO v_row FROM tournament_details WHERE tournament_id = v_t;
   IF v_row.beneficiary_organization_id <> v_other OR v_row.beneficiary_accepted_at IS NOT NULL THEN
     RAISE EXCEPTION 'B6 FAIL: re-nomination kept the old acceptance';
   END IF;
   PERFORM nominate_payout_beneficiary(v_t, NULL, v_owner);
-  SELECT * INTO v_row FROM tournaments WHERE id = v_t;
+  SELECT * INTO v_row FROM tournament_details WHERE tournament_id = v_t;
   IF v_row.beneficiary_organization_id IS NOT NULL THEN
     RAISE EXCEPTION 'B6 FAIL: withdrawal left a nominee';
   END IF;
@@ -183,12 +185,12 @@ BEGIN
   EXCEPTION WHEN insufficient_privilege THEN
     NULL;
   END;
-  IF (SELECT beneficiary_organization_id FROM tournaments WHERE id = v_t) IS DISTINCT FROM v_good THEN
+  IF (SELECT beneficiary_organization_id FROM tournament_details WHERE tournament_id = v_t) IS DISTINCT FROM v_good THEN
     RAISE EXCEPTION 'B9 FAIL: a refused decline still cleared the nomination';
   END IF;
 
   v_res := decline_payout_nomination(v_t, v_good_owner);
-  SELECT * INTO v_row FROM tournaments WHERE id = v_t;
+  SELECT * INTO v_row FROM tournament_details WHERE tournament_id = v_t;
   IF v_row.beneficiary_organization_id IS NOT NULL OR v_row.beneficiary_accepted_at IS NOT NULL
      OR (v_res->>'declined_organization_id')::uuid IS DISTINCT FROM v_good THEN
     RAISE EXCEPTION 'B9 FAIL: decline did not clear the nomination: % / org=%', v_res, v_row.beneficiary_organization_id;
@@ -210,37 +212,38 @@ BEGIN
     IF SQLERRM LIKE 'B9 FAIL%' THEN RAISE; END IF;
     IF SQLERRM NOT LIKE 'NOMINATION_ACCEPTED%' THEN RAISE EXCEPTION 'B9 FAIL (accepted): %', SQLERRM; END IF;
   END;
-  IF (SELECT beneficiary_accepted_at FROM tournaments WHERE id = v_t) IS NULL THEN
+  IF (SELECT beneficiary_accepted_at FROM tournament_details WHERE tournament_id = v_t) IS NULL THEN
     RAISE EXCEPTION 'B9 FAIL: a refused decline undid the acceptance';
   END IF;
   PERFORM nominate_payout_beneficiary(v_t, NULL, v_owner);
   RAISE NOTICE 'B9 PASS — the nominee can decline a pending nomination, and only that';
 
   -- ===== B7: a user JWT cannot write the columns directly ===================
-  -- This is the RLS "Org members can update tournaments" path: the policy would
-  -- let this through, so the trigger is what stops it.
+  -- Clients have no write policy on tournament_details; were one ever added,
+  -- the trigger is what stops a session redirecting the payout.
+  INSERT INTO tournaments (
+    organization_id, name, venue_name, venue_state, venue_city,
+    start_date, end_date, registration_deadline, time_control_category, rounds, format, base_minutes, increment_seconds, max_participants
+  ) VALUES (
+    v_org, 'BEN T2', 'Venue', 'Selangor', 'Address',
+    current_date + 30, current_date + 31, now() + interval '20 days',
+    'classical', 5, 'swiss', 90, 0, 100
+  ) RETURNING id INTO v_t2;
   PERFORM set_config('request.jwt.claims',
     jsonb_build_object('sub', v_owner_auth, 'role', 'authenticated')::text, true);
   BEGIN
-    UPDATE tournaments
+    UPDATE tournament_details
       SET beneficiary_organization_id = v_good, beneficiary_accepted_at = now()
-      WHERE id = v_t;
+      WHERE tournament_id = v_t;
     RAISE EXCEPTION 'B7 FAIL: a client session redirected the payout';
   EXCEPTION WHEN raise_exception THEN
     IF SQLERRM LIKE 'B7 FAIL%' THEN RAISE; END IF;
     IF SQLERRM NOT LIKE '%cannot be set by a client session%' THEN RAISE EXCEPTION 'B7 FAIL (update): %', SQLERRM; END IF;
   END;
   BEGIN
-    INSERT INTO tournaments (
-      organization_id, name, venue_name, venue_state, venue_city,
-      start_date, end_date, registration_deadline, time_control_category, rounds, format, base_minutes, increment_seconds, entry_fees, max_participants,
-      beneficiary_organization_id, beneficiary_accepted_at
-    ) VALUES (
-      v_org, 'BEN T2', 'Venue', 'Selangor', 'Address',
-      current_date + 30, current_date + 31, now() + interval '20 days',
-      'classical', 5, 'swiss', 90, 0, '{"standard": {"amount_cents": 10000}}', 100,
-      v_good, now()
-    ) RETURNING id INTO v_t2;
+    DELETE FROM tournament_details WHERE tournament_id = v_t2;
+    INSERT INTO tournament_details (tournament_id, beneficiary_organization_id, beneficiary_accepted_at)
+    VALUES (v_t2, v_good, now());
     RAISE EXCEPTION 'B7 FAIL: a client session inserted a pre-accepted beneficiary';
   EXCEPTION WHEN raise_exception THEN
     IF SQLERRM LIKE 'B7 FAIL%' THEN RAISE; END IF;
@@ -276,6 +279,20 @@ BEGIN
     IF SQLERRM NOT LIKE '%these fields are locked%' THEN RAISE EXCEPTION 'B8 FAIL (decline): %', SQLERRM; END IF;
   END;
   RAISE NOTICE 'B8 PASS — nomination frozen at the first paid registration';
+
+  -- ===== B10: only deleting the organization clears a frozen nomination =====
+  BEGIN
+    UPDATE tournament_details SET beneficiary_organization_id = NULL WHERE tournament_id = v_t;
+    RAISE EXCEPTION 'B10 FAIL: a frozen nomination was cleared by hand';
+  EXCEPTION WHEN raise_exception THEN
+    IF SQLERRM LIKE 'B10 FAIL%' THEN RAISE; END IF;
+    IF SQLERRM NOT LIKE '%these fields are locked%' THEN RAISE EXCEPTION 'B10 FAIL: %', SQLERRM; END IF;
+  END;
+  DELETE FROM organizations WHERE id = v_good;
+  IF (SELECT beneficiary_organization_id FROM tournament_details WHERE tournament_id = v_t) IS NOT NULL THEN
+    RAISE EXCEPTION 'B10 FAIL: the deleted organization is still nominated';
+  END IF;
+  RAISE NOTICE 'B10 PASS — deleting the nominated organization clears its nomination';
 
   RAISE NOTICE 'ALL SCENARIOS PASSED';
 END $$;

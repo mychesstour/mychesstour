@@ -1269,15 +1269,14 @@ BEGIN
   PERFORM settle_payout(v_id, NULL, false, NULL, NULL, 'chip_send_422: bad account');
   IF NOT pg_temp.payable(v_t) THEN RAISE EXCEPTION 'S3 FAIL: a failed automatic payout is not retried'; END IF;
 
-  -- A draft never is, ended or not. Nothing moves a tournament back to draft,
-  -- and its commission is fixed (#988), so the trigger is set aside for this.
+  -- A draft never is, ended or not. Nothing moves a tournament back to draft:
+  -- its fixed commission (tournament_details) would fail
+  -- trg_tournament_details_commission_fixed at commit, which this rolled-back
+  -- suite never reaches.
   v_t := pg_temp.ended_tournament(v_org, v_ended);
-  ALTER TABLE tournaments DISABLE TRIGGER fix_commission_rate;
   UPDATE tournaments
-    SET status = 'draft', slug = NULL, published_at = NULL, registration_closed_at = NULL,
-        commission_rate = NULL
+    SET status = 'draft', slug = NULL, published_at = NULL, registration_closed_at = NULL
     WHERE id = v_t;
-  ALTER TABLE tournaments ENABLE TRIGGER fix_commission_rate;
   IF pg_temp.payable(v_t) THEN RAISE EXCEPTION 'S3 FAIL: a draft tournament is payable'; END IF;
   RAISE NOTICE 'S3 PASS — cancelled, cancelling, refunding, unpayable recipient, live payout and draft are all excluded';
 

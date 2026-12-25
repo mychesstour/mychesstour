@@ -87,6 +87,7 @@ vi.mock("@/services/supabase/admin", () => ({
 
 vi.mock("@/services/supabase/server", () => ({
   createClient: vi.fn().mockResolvedValue({
+    from: mockFrom,
     auth: { getClaims: mockGetClaims },
     // has_org_permission, for the refund.manage gate on the refunds list.
     rpc: vi.fn().mockResolvedValue({ data: true, error: null }),

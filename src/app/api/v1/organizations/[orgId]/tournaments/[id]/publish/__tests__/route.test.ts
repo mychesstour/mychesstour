@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
+import { appIdFor } from "@/test/identity";
 
 // ---------------------------------------------------------------------------
 // Mocks
@@ -9,6 +10,7 @@ const {
   mockOrgBuilder,
   mockTournamentFetchBuilder,
   mockTournamentUpdateBuilder,
+  mockDetailsBuilder,
   mockFrom,
   mockGetClaims,
 } = vi.hoisted(() => {
@@ -43,12 +45,14 @@ const {
   const mockOrgBuilder = makeBuilder({ data: null, error: null });
   const mockTournamentFetchBuilder = makeBuilder({ data: null, error: null });
   const mockTournamentUpdateBuilder = makeBuilder({ data: null, error: null });
+  const mockDetailsBuilder = makeBuilder({ data: null, error: null });
 
   // Track tournament table calls: first is fetch, second is update
   let tournamentCallIndex = 0;
 
   const mockFrom = vi.fn((table: string) => {
     if (table === "organizations") return mockOrgBuilder;
+    if (table === "tournament_details") return mockDetailsBuilder;
     if (table === "tournaments") {
       const builder =
         tournamentCallIndex === 0
@@ -73,6 +77,7 @@ const {
     mockOrgBuilder,
       mockTournamentFetchBuilder,
     mockTournamentUpdateBuilder,
+    mockDetailsBuilder,
     mockFrom,
     mockGetClaims,
   };
@@ -526,6 +531,43 @@ describe("POST /api/v1/organizations/[orgId]/tournaments/[id]/publish", () => {
           registration_closed_at: VALID_DRAFT_TOURNAMENT.registration_deadline,
         }),
       );
+    });
+
+    it("records who published on the tournament's details row", async () => {
+      setUser();
+      await POST(makeRequest(), {
+        params: Promise.resolve({ orgId: ORG_ID, id: TOUR_ID }),
+      });
+      expect(mockTournamentUpdateBuilder.update).toHaveBeenCalledWith(
+        expect.not.objectContaining({ published_by: expect.anything() }),
+      );
+      expect(mockDetailsBuilder.update).toHaveBeenCalledWith({
+        published_by: appIdFor(USER_ID),
+      });
+      expect(mockDetailsBuilder.eq).toHaveBeenCalledWith(
+        "tournament_id",
+        TOUR_ID,
+      );
+    });
+
+    it("still reports the publish when the publisher can't be recorded", async () => {
+      setUser();
+      const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+      (mockDetailsBuilder as Record<string, unknown>).then = (
+        onfulfilled: (v: unknown) => unknown,
+      ) =>
+        Promise.resolve({ data: null, error: { message: "boom" } }).then(
+          onfulfilled,
+        );
+      const res = await POST(makeRequest(), {
+        params: Promise.resolve({ orgId: ORG_ID, id: TOUR_ID }),
+      });
+      expect(res.status).toBe(200);
+      expect(errorSpy).toHaveBeenCalled();
+      (mockDetailsBuilder as Record<string, unknown>).then = (
+        onfulfilled: (v: unknown) => unknown,
+      ) => Promise.resolve({ data: null, error: null }).then(onfulfilled);
+      errorSpy.mockRestore();
     });
   });
 

@@ -397,7 +397,7 @@ describe("POST .../nominations/[tournamentId]", () => {
   it("accepts on behalf of the nominee", async () => {
     const res = await callAccept();
     expect(res.status).toBe(200);
-    expect(eqCalls).toContainEqual(["beneficiary_organization_id", ORG_ID]);
+    expect(eqCalls).toContainEqual(["details.beneficiary_organization_id", ORG_ID]);
     expect(mockRpc).toHaveBeenCalledWith("accept_payout_nomination", {
       p_tournament_id: T_ID,
       p_user_id: USER_ID,
@@ -443,7 +443,7 @@ describe("DELETE .../nominations/[tournamentId]", () => {
   it("declines on behalf of the nominee", async () => {
     const res = await callDecline();
     expect(res.status).toBe(200);
-    expect(eqCalls).toContainEqual(["beneficiary_organization_id", ORG_ID]);
+    expect(eqCalls).toContainEqual(["details.beneficiary_organization_id", ORG_ID]);
     expect(mockRpc).toHaveBeenCalledWith("decline_payout_nomination", {
       p_tournament_id: T_ID,
       p_user_id: USER_ID,

@@ -146,7 +146,7 @@ BEGIN
   END;
 
   -- Cancelled inside a block that is undone after: nothing moves a tournament
-  -- back to draft (chk_commission_rate_fixed, #988).
+  -- back to draft (trg_tournament_details_commission_fixed).
   BEGIN
     UPDATE tournaments
       SET status = 'cancelled', slug = 't-' || gen_random_uuid(), published_at = now(),

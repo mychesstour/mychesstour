@@ -1140,6 +1140,38 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"tournament_details": {
+                  Row: {
+                    "beneficiary_accepted_at": string | null,"beneficiary_organization_id": string | null,"commission_min_cents": number | null,"commission_rate": number | null,"published_by": string | null,"tournament_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "beneficiary_accepted_at"?: string | null,"beneficiary_organization_id"?: string | null,"commission_min_cents"?: number | null,"commission_rate"?: number | null,"published_by"?: string | null,"tournament_id": string
+                  }
+                  Update: {
+                    "beneficiary_accepted_at"?: string | null,"beneficiary_organization_id"?: string | null,"commission_min_cents"?: number | null,"commission_rate"?: number | null,"published_by"?: string | null,"tournament_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "tournament_details_beneficiary_organization_id_fkey"
+      columns: ["beneficiary_organization_id"]
+isOneToOne: false
+      referencedRelation: "organizations"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "tournament_details_published_by_fkey"
+      columns: ["published_by"]
+isOneToOne: false
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "tournament_details_tournament_id_fkey"
+      columns: ["tournament_id"]
+isOneToOne: true
+      referencedRelation: "tournaments"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"tournament_reschedule_choices": {
                   Row: {
                     "choice": Database["public"]['Enums']["reschedule_choice"] | null,"chosen_at": string | null,"chosen_by": string | null,"refund_id": string | null,"registration_id": string,"request_id": string
@@ -1264,23 +1296,17 @@ isOneToOne: false
                   ]
                 },"tournaments": {
                   Row: {
-                    "age_cutoff_date": string | null,"base_minutes": number,"beneficiary_accepted_at": string | null,"beneficiary_organization_id": string | null,"commission_rate": number | null,"created_at": string,"delay_seconds": number,"description": string | null,"end_date": string | null,"entry_fees": NonNullable<Json>,"format": Database["public"]['Enums']["tournament_format"] | null,"gender": Database["public"]['Enums']["gender"] | null,"id": string,"increment_seconds": number,"is_fide_rated": boolean,"is_national_rated": boolean,"max_age": number | null,"max_participants": number | null,"max_rating": number | null,"min_age": number | null,"name": string,"nationality": string | null,"organization_id": string,"prizes": Json | null,"published_at": string | null,"published_by": string | null,"registration_closed_at": string | null,"registration_deadline": string | null,"rounds": number | null,"slug": string | null,"start_date": string | null,"status": Database["public"]['Enums']["tournament_status"],"time_control_category": Database["public"]['Enums']["time_control_category"] | null,"timezone": string,"updated_at": string,"venue_city": string | null,"venue_country": string,"venue_name": string | null,"venue_state": string | null
+                    "age_cutoff_date": string | null,"base_minutes": number,"created_at": string,"delay_seconds": number,"description": string | null,"end_date": string | null,"entry_fees": NonNullable<Json>,"format": Database["public"]['Enums']["tournament_format"] | null,"gender": Database["public"]['Enums']["gender"] | null,"id": string,"increment_seconds": number,"is_fide_rated": boolean,"is_national_rated": boolean,"max_age": number | null,"max_participants": number | null,"max_rating": number | null,"min_age": number | null,"name": string,"nationality": string | null,"organization_id": string,"prizes": Json | null,"published_at": string | null,"registration_closed_at": string | null,"registration_deadline": string | null,"rounds": number | null,"slug": string | null,"start_date": string | null,"status": Database["public"]['Enums']["tournament_status"],"time_control_category": Database["public"]['Enums']["time_control_category"] | null,"timezone": string,"updated_at": string,"venue_city": string | null,"venue_country": string,"venue_name": string | null,"venue_state": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "age_cutoff_date"?: string | null,"base_minutes"?: number,"beneficiary_accepted_at"?: string | null,"beneficiary_organization_id"?: string | null,"commission_rate"?: number | null,"created_at"?: string,"delay_seconds"?: number,"description"?: string | null,"end_date"?: string | null,"entry_fees": NonNullable<Json>,"format"?: Database["public"]['Enums']["tournament_format"] | null,"gender"?: Database["public"]['Enums']["gender"] | null,"id"?: string,"increment_seconds"?: number,"is_fide_rated"?: boolean,"is_national_rated"?: boolean,"max_age"?: number | null,"max_participants"?: number | null,"max_rating"?: number | null,"min_age"?: number | null,"name": string,"nationality"?: string | null,"organization_id": string,"prizes"?: Json | null,"published_at"?: string | null,"published_by"?: string | null,"registration_closed_at"?: string | null,"registration_deadline"?: string | null,"rounds"?: number | null,"slug"?: string | null,"start_date"?: string | null,"status"?: Database["public"]['Enums']["tournament_status"],"time_control_category"?: Database["public"]['Enums']["time_control_category"] | null,"timezone"?: string,"updated_at"?: string,"venue_city"?: string | null,"venue_country"?: string,"venue_name"?: string | null,"venue_state"?: string | null
+                    "age_cutoff_date"?: string | null,"base_minutes"?: number,"created_at"?: string,"delay_seconds"?: number,"description"?: string | null,"end_date"?: string | null,"entry_fees": NonNullable<Json>,"format"?: Database["public"]['Enums']["tournament_format"] | null,"gender"?: Database["public"]['Enums']["gender"] | null,"id"?: string,"increment_seconds"?: number,"is_fide_rated"?: boolean,"is_national_rated"?: boolean,"max_age"?: number | null,"max_participants"?: number | null,"max_rating"?: number | null,"min_age"?: number | null,"name": string,"nationality"?: string | null,"organization_id": string,"prizes"?: Json | null,"published_at"?: string | null,"registration_closed_at"?: string | null,"registration_deadline"?: string | null,"rounds"?: number | null,"slug"?: string | null,"start_date"?: string | null,"status"?: Database["public"]['Enums']["tournament_status"],"time_control_category"?: Database["public"]['Enums']["time_control_category"] | null,"timezone"?: string,"updated_at"?: string,"venue_city"?: string | null,"venue_country"?: string,"venue_name"?: string | null,"venue_state"?: string | null
                   }
                   Update: {
-                    "age_cutoff_date"?: string | null,"base_minutes"?: number,"beneficiary_accepted_at"?: string | null,"beneficiary_organization_id"?: string | null,"commission_rate"?: number | null,"created_at"?: string,"delay_seconds"?: number,"description"?: string | null,"end_date"?: string | null,"entry_fees"?: NonNullable<Json>,"format"?: Database["public"]['Enums']["tournament_format"] | null,"gender"?: Database["public"]['Enums']["gender"] | null,"id"?: string,"increment_seconds"?: number,"is_fide_rated"?: boolean,"is_national_rated"?: boolean,"max_age"?: number | null,"max_participants"?: number | null,"max_rating"?: number | null,"min_age"?: number | null,"name"?: string,"nationality"?: string | null,"organization_id"?: string,"prizes"?: Json | null,"published_at"?: string | null,"published_by"?: string | null,"registration_closed_at"?: string | null,"registration_deadline"?: string | null,"rounds"?: number | null,"slug"?: string | null,"start_date"?: string | null,"status"?: Database["public"]['Enums']["tournament_status"],"time_control_category"?: Database["public"]['Enums']["time_control_category"] | null,"timezone"?: string,"updated_at"?: string,"venue_city"?: string | null,"venue_country"?: string,"venue_name"?: string | null,"venue_state"?: string | null
+                    "age_cutoff_date"?: string | null,"base_minutes"?: number,"created_at"?: string,"delay_seconds"?: number,"description"?: string | null,"end_date"?: string | null,"entry_fees"?: NonNullable<Json>,"format"?: Database["public"]['Enums']["tournament_format"] | null,"gender"?: Database["public"]['Enums']["gender"] | null,"id"?: string,"increment_seconds"?: number,"is_fide_rated"?: boolean,"is_national_rated"?: boolean,"max_age"?: number | null,"max_participants"?: number | null,"max_rating"?: number | null,"min_age"?: number | null,"name"?: string,"nationality"?: string | null,"organization_id"?: string,"prizes"?: Json | null,"published_at"?: string | null,"registration_closed_at"?: string | null,"registration_deadline"?: string | null,"rounds"?: number | null,"slug"?: string | null,"start_date"?: string | null,"status"?: Database["public"]['Enums']["tournament_status"],"time_control_category"?: Database["public"]['Enums']["time_control_category"] | null,"timezone"?: string,"updated_at"?: string,"venue_city"?: string | null,"venue_country"?: string,"venue_name"?: string | null,"venue_state"?: string | null
                   }
                   Relationships: [
                     {
-      foreignKeyName: "tournaments_beneficiary_organization_id_fkey"
-      columns: ["beneficiary_organization_id"]
-isOneToOne: false
-      referencedRelation: "organizations"
-      referencedColumns: ["id"]
-    },{
       foreignKeyName: "tournaments_organization_id_fkey"
       columns: ["organization_id"]
 isOneToOne: false

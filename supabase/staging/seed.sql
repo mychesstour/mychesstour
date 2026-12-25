@@ -836,6 +836,15 @@ BEGIN
       CASE WHEN t_status <> 'draft'::tournament_status THEN t_deadline ELSE NULL END
     ) RETURNING id INTO new_t_id;
 
+    -- The insert made the tournament_details row (create_tournament_details)
+    -- and, for a published one, fixed its commission from the organization's
+    -- plan (fix_tournament_commission_rate). The publisher is the owner.
+    IF t_status <> 'draft'::tournament_status THEN
+      UPDATE public.tournament_details
+      SET published_by = org_user_ids[i]
+      WHERE tournament_id = new_t_id;
+    END IF;
+
     tourney_ids := array_append(tourney_ids, new_t_id);
   END LOOP;
 
