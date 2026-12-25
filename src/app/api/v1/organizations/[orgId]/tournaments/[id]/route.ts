@@ -37,7 +37,10 @@ import {
   sortedEntryFees,
   type EntryFeeInput,
 } from "@/lib/tournaments/entry-fees";
-import { parseEntryFees, replaceEntryFees } from "@/app/api/v1/organizations/_lib/entry-fees";
+import {
+  entryFeesErrorResponse,
+  parseEntryFees,
+} from "@/app/api/v1/organizations/_lib/entry-fees";
 import { hasPaidRegistration } from "@/services/payments/paid-registration";
 import { withAuditContext } from "@/services/supabase/audit-context";
 import type { Json, TablesUpdate } from "@/services/supabase/database";
@@ -746,16 +749,23 @@ async function handlePatch(
   if (publishableError) return publishableError;
 
   const { entry_fees: newFees, ...columns } = patch;
-  const updateQuery =
-    Object.keys(columns).length > 0
-      ? supabaseAdmin.from("tournaments").update(columns)
-      : supabaseAdmin.from("tournaments").select();
+  const updateQuery = changed.includes("entry_fees")
+    ? supabaseAdmin.rpc("update_tournament", {
+        p_tournament_id: id,
+        p_user_id: claims.id,
+        p_columns: columns as Json,
+        p_fees: (newFees ?? []) as unknown as Json,
+      })
+    : Object.keys(columns).length > 0
+      ? supabaseAdmin.from("tournaments").update(columns).eq("id", id)
+      : supabaseAdmin.from("tournaments").select().eq("id", id);
   const { data: updated, error: updateError } = await updateQuery
-    .eq("id", id)
     .select("id, slug, name, status, updated_at")
     .single();
 
   if (updateError) {
+    const feesError = entryFeesErrorResponse(updateError);
+    if (feesError) return feesError;
     const taken = seatsTakenFrom(updateError);
     if (taken !== null) {
       return NextResponse.json(
@@ -772,16 +782,6 @@ async function handlePatch(
       "PATCH /api/v1/organizations/[orgId]/tournaments/[id]: updateError",
       updateError,
     );
-  }
-
-  if (changed.includes("entry_fees")) {
-    const feesError = await replaceEntryFees(
-      id,
-      claims.id,
-      newFees ?? [],
-      "PATCH /api/v1/organizations/[orgId]/tournaments/[id]: entryFeesError",
-    );
-    if (feesError) return feesError;
   }
 
   // Edited details are visible on the detail page and the list (name, venue,

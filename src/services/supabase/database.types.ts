@@ -2045,6 +2045,49 @@ isOneToOne: false
               "distribution": string,"end_date": string,"name": string,"organization_id": string,"tournament_id": string,"venue_today": string
             }[]
                            },
+"update_tournament":
+{ Args: { "p_columns": Json,"p_fees"?: Json,"p_tournament_id": string,"p_user_id": string }; Returns: {
+              "age_cutoff_date": string | null,
+"base_minutes": number,
+"created_at": string,
+"delay_seconds": number,
+"description": string | null,
+"end_date": string | null,
+"format": Database["public"]['Enums']["tournament_format"] | null,
+"gender": Database["public"]['Enums']["gender"] | null,
+"id": string,
+"increment_seconds": number,
+"is_fide_rated": boolean,
+"is_national_rated": boolean,
+"max_age": number | null,
+"max_participants": number | null,
+"max_rating": number | null,
+"min_age": number | null,
+"name": string,
+"nationality": string | null,
+"organization_id": string,
+"prizes": Json | null,
+"published_at": string | null,
+"registration_closed_at": string | null,
+"registration_deadline": string | null,
+"rounds": number | null,
+"slug": string | null,
+"start_date": string | null,
+"status": Database["public"]['Enums']["tournament_status"],
+"time_control_category": Database["public"]['Enums']["time_control_category"] | null,
+"timezone": string,
+"updated_at": string,
+"venue_city": string | null,
+"venue_country": string,
+"venue_name": string | null,
+"venue_state": string | null
+            }[]
+                          SetofOptions: {
+        from: "*"
+        to: "tournaments"
+        isOneToOne: false
+        isSetofReturn: true
+      } },
 "withdraw_prize_award":
 { Args: { "p_award_id": string,"p_tournament_id": string,"p_withdrawn_by": string }; Returns: Json
                            }

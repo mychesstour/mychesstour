@@ -17,6 +17,9 @@
 --   E8  the caller needs tournament.update; a missing tournament and a
 --       non-array are refused
 --   E9  RLS: anyone reads a published tournament's fees, nobody else's draft
+--   E10 update_tournament saves columns and fees together, or either alone
+--   E11 fees it can't save undo the columns too
+--   E12 it needs tournament.update and takes only the columns an edit can change
 --
 -- HOW TO RUN: paste into the Supabase SQL editor (service role) AFTER applying
 -- the current migrations. Runs inside a transaction that ROLLBACKs, so it
@@ -249,6 +252,51 @@ BEGIN
     RAISE EXCEPTION 'E9 FAIL: anon reads % fees (expected the published tournament''s 1)', v_count;
   END IF;
   RAISE NOTICE 'E9 PASS — anyone reads a published tournament''s fees, not a draft''s';
+
+  -- ===== E10 ==============================================================
+  -- v_t2 still has its January 1 cutoff and U12 fee from E6.
+  PERFORM update_tournament(v_t2, v_owner,
+    '{"name": "FEES NO AGE", "age_cutoff": null, "max_participants": 64}'::jsonb,
+    '[{"tier": "standard", "amount_cents": 2000}]'::jsonb);
+  SET CONSTRAINTS ALL IMMEDIATE;
+  SET CONSTRAINTS ALL DEFERRED;
+  IF pg_temp.fees(v_t2) <> '1:standard:2000' OR NOT EXISTS (
+    SELECT 1 FROM tournaments
+    WHERE id = v_t2 AND name = 'FEES NO AGE' AND age_cutoff IS NULL AND max_participants = 64 AND rounds = 9
+  ) THEN
+    RAISE EXCEPTION 'E10 FAIL: saved fees %', pg_temp.fees(v_t2);
+  END IF;
+  PERFORM update_tournament(v_t2, v_owner, '{}'::jsonb, '[{"tier": "standard", "amount_cents": 2500}]'::jsonb);
+  PERFORM update_tournament(v_t2, v_owner, '{"rounds": 7}'::jsonb);
+  IF pg_temp.fees(v_t2) <> '1:standard:2500' OR (SELECT rounds FROM tournaments WHERE id = v_t2) <> 7 THEN
+    RAISE EXCEPTION 'E10 FAIL: fees alone, then columns alone, left %', pg_temp.fees(v_t2);
+  END IF;
+  RAISE NOTICE 'E10 PASS — the last age fee and the cutoff go together, and either half can be saved alone';
+
+  -- ===== E11 ==============================================================
+  PERFORM pg_temp.expect_error(
+    format('SELECT update_tournament(%L, %L, %L, %L)', v_t, v_owner,
+      '{"name": "FEES RENAMED"}', '[{"tier": "standard", "amount_cents": 1000}]'),
+    'ENTRY_FEES_FROZEN%', 'E11');
+  IF (SELECT name FROM tournaments WHERE id = v_t) <> 'FEES DRAFT' THEN
+    RAISE EXCEPTION 'E11 FAIL: refused fees still saved the name';
+  END IF;
+  RAISE NOTICE 'E11 PASS — refused fees undo the rest of the edit';
+
+  -- ===== E12 ==============================================================
+  PERFORM pg_temp.expect_error(
+    format('SELECT update_tournament(%L, %L, %L)', v_t2, v_stranger, '{"rounds": 5}'),
+    'FORBIDDEN%', 'E12 no permission');
+  PERFORM pg_temp.expect_error(
+    format('SELECT update_tournament(%L, %L, %L)', gen_random_uuid(), v_owner, '{"rounds": 5}'),
+    '%not found%', 'E12 no tournament');
+  PERFORM pg_temp.expect_error(
+    format('SELECT update_tournament(%L, %L, %L)', v_t2, v_owner, '{"rounds": 5, "status": "published"}'),
+    'INVALID_TOURNAMENT_COLUMNS: status %', 'E12 a column an edit cannot change');
+  PERFORM pg_temp.expect_error(
+    format('SELECT update_tournament(%L, %L, %L)', v_t2, v_owner, '["rounds"]'),
+    'INVALID_TOURNAMENT_COLUMNS%', 'E12 not an object');
+  RAISE NOTICE 'E12 PASS — tournament.update required; only editable columns are taken';
 
   RAISE NOTICE 'ALL SCENARIOS PASSED';
 END;

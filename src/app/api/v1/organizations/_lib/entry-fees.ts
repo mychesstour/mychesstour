@@ -9,6 +9,8 @@ import {
 } from "@/lib/tournaments/entry-fees";
 
 const INVALID_FEE_CODES = new Set(["23514", "23505", "22023", "22P02"]);
+const INVALID_FEE_MESSAGE =
+  /tournament_entry_fees|^(INVALID_ENTRY_FEES|STANDARD_FEE_REQUIRED|AGE_CUTOFF_REQUIRED)/;
 
 function invalidEntryFeesResponse(): NextResponse {
   return NextResponse.json(
@@ -30,6 +32,27 @@ export function parseEntryFees(
   return { ok: true, fees: parsed.fees };
 }
 
+export function entryFeesErrorResponse(error: {
+  message?: string;
+}): NextResponse | null {
+  if (error.message?.startsWith("ENTRY_FEES_FROZEN")) {
+    return NextResponse.json(
+      {
+        error: {
+          code: "CONFLICT",
+          message: errorText("entryFeesFrozen"),
+          details: ["entry_fees"],
+        },
+      },
+      { status: 409 },
+    );
+  }
+  if (INVALID_FEE_MESSAGE.test(error.message ?? "")) {
+    return invalidEntryFeesResponse();
+  }
+  return null;
+}
+
 export async function replaceEntryFees(
   tournamentId: string,
   userId: string,
@@ -43,18 +66,8 @@ export async function replaceEntryFees(
   });
   if (!error) return null;
 
-  if (error.message?.startsWith("ENTRY_FEES_FROZEN")) {
-    return NextResponse.json(
-      {
-        error: {
-          code: "CONFLICT",
-          message: errorText("entryFeesFrozen"),
-          details: ["entry_fees"],
-        },
-      },
-      { status: 409 },
-    );
-  }
+  const refused = entryFeesErrorResponse(error);
+  if (refused) return refused;
   if (error.code && INVALID_FEE_CODES.has(error.code)) {
     return invalidEntryFeesResponse();
   }

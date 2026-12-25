@@ -254,7 +254,7 @@ function setPaidRegistrationCount(count: number, error: unknown = null) {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  mockRpc.mockResolvedValue({ data: [], error: null });
+  mockRpc.mockReturnValue(mockTournamentUpdateBuilder);
   (
     mockFrom as unknown as { _resetTournamentCallIndex: () => void }
   )._resetTournamentCallIndex();
@@ -1385,7 +1385,7 @@ describe("PATCH /api/v1/organizations/[orgId]/tournaments/[id]", () => {
       expect(res.status).toBe(200);
     });
 
-    it("saves changed fees through replace_tournament_entry_fees", async () => {
+    it("saves changed fees through update_tournament", async () => {
       setUser();
       const fees = [
         {
@@ -1400,9 +1400,10 @@ describe("PATCH /api/v1/organizations/[orgId]/tournaments/[id]", () => {
         params: Promise.resolve({ orgId: ORG_ID, id: TOUR_ID }),
       });
       expect(res.status).toBe(200);
-      expect(mockRpc).toHaveBeenCalledWith("replace_tournament_entry_fees", {
+      expect(mockRpc).toHaveBeenCalledWith("update_tournament", {
         p_tournament_id: TOUR_ID,
         p_user_id: appIdFor(USER_ID),
+        p_columns: {},
         p_fees: [expect.objectContaining(fees[0]), expect.objectContaining(fees[1])],
       });
       expect(mockTournamentUpdateBuilder.update).not.toHaveBeenCalled();
@@ -1422,9 +1423,9 @@ describe("PATCH /api/v1/organizations/[orgId]/tournaments/[id]", () => {
 
     it("409s with entry_fees when a registration already froze them", async () => {
       setUser();
-      mockRpc.mockResolvedValue({
-        data: null,
-        error: { code: "P0001", message: "ENTRY_FEES_FROZEN: tournament x has registrations" },
+      setTournamentUpdateResult(null, {
+        code: "P0001",
+        message: "ENTRY_FEES_FROZEN: tournament x has registrations",
       });
       const res = await PATCH(
         makeRequest(ORG_ID, TOUR_ID, {
@@ -1447,9 +1448,62 @@ describe("PATCH /api/v1/organizations/[orgId]/tournaments/[id]", () => {
         }),
         { params: Promise.resolve({ orgId: ORG_ID, id: TOUR_ID }) },
       );
-      expect(mockTournamentUpdateBuilder.update).toHaveBeenCalledWith(
-        expect.objectContaining({ age_cutoff_date: expect.stringMatching(/-01-01$/) }),
+      expect(mockRpc).toHaveBeenCalledWith(
+        "update_tournament",
+        expect.objectContaining({
+          p_columns: { age_cutoff_date: expect.stringMatching(/-01-01$/) },
+        }),
       );
+    });
+
+    it("saves the columns and the fees in one call when both change", async () => {
+      setUser();
+      setTournamentFetchResult({
+        ...EXISTING_TOURNAMENT,
+        age_cutoff_date: "2099-01-01",
+        fees: [
+          feeRow({ amount_cents: 4000 }),
+          feeRow({ id: 2, tier: "age_based", amount_cents: 2000, max_age: 12 }),
+        ],
+      });
+      const res = await PATCH(
+        makeRequest(ORG_ID, TOUR_ID, {
+          name: "No Age Fee",
+          restrictions: [],
+          entry_fees: [{ tier: "standard", amount_cents: 4000 }],
+        }),
+        { params: Promise.resolve({ orgId: ORG_ID, id: TOUR_ID }) },
+      );
+      expect(res.status).toBe(200);
+      expect(mockRpc).toHaveBeenCalledTimes(1);
+      expect(mockRpc).toHaveBeenCalledWith("update_tournament", {
+        p_tournament_id: TOUR_ID,
+        p_user_id: appIdFor(USER_ID),
+        p_columns: expect.objectContaining({
+          name: "No Age Fee",
+          age_cutoff_date: null,
+        }),
+        p_fees: [
+          expect.objectContaining({ tier: "standard", amount_cents: 4000 }),
+        ],
+      });
+      expect(mockTournamentUpdateBuilder.update).not.toHaveBeenCalled();
+    });
+
+    it("400s on fees the database refuses", async () => {
+      setUser();
+      setTournamentUpdateResult(null, {
+        code: "23514",
+        message:
+          'new row for relation "tournament_entry_fees" violates check constraint "chk_tournament_entry_fees_amount"',
+      });
+      const res = await PATCH(
+        makeRequest(ORG_ID, TOUR_ID, {
+          entry_fees: [{ tier: "standard", amount_cents: 4500 }],
+        }),
+        { params: Promise.resolve({ orgId: ORG_ID, id: TOUR_ID }) },
+      );
+      expect(res.status).toBe(400);
     });
   });
 });

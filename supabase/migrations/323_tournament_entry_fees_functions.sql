@@ -3,7 +3,7 @@
 -- replace_tournament_entry_fees reads registrations (#1110) when it runs.
 -- =============================================================================
 
--- The only write path for a tournament's entry fees: replaces the whole set
+-- The only writer of a tournament's entry fees: replaces the whole set
 -- with p_fees, a JSON array of fee objects
 --   {tier, amount_cents, titles, min_rating, max_rating, min_age, max_age,
 --    nationality, early_bird_until, early_bird_discount_cents, late_from, late_fee_cents}
@@ -80,6 +80,87 @@ $$;
 
 REVOKE EXECUTE ON FUNCTION replace_tournament_entry_fees(uuid, uuid, jsonb) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION replace_tournament_entry_fees(uuid, uuid, jsonb) TO service_role;
+
+-- The edit route's save when the fees change: the tournament's columns and its
+-- fees in one transaction, so either everything is saved or nothing is, and
+-- the rules comparing the two (an age_based fee needs an age_cutoff) see only
+-- the end result. p_columns holds the columns to change, in the tournaments
+-- table's names; only those are in the UPDATE, so triggers on UPDATE OF a
+-- column fire as they do for a plain update. p_fees is
+-- replace_tournament_entry_fees' array, or NULL to leave the fees alone.
+-- Refuses with:
+--   FORBIDDEN (42501)                  p_user_id lacks tournament.update
+--   (P0002)                            no such tournament
+--   INVALID_TOURNAMENT_COLUMNS (22023) p_columns isn't a JSON object, or names
+--                                      a column an edit can't change
+--   and whatever the update or replace_tournament_entry_fees refuses with
+CREATE FUNCTION update_tournament(
+  p_tournament_id uuid,
+  p_user_id       uuid,
+  p_columns       jsonb,
+  p_fees          jsonb DEFAULT NULL
+)
+RETURNS SETOF tournaments
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  c_editable constant text[] := ARRAY[
+    'name', 'description', 'venue_name', 'venue_city', 'venue_state', 'venue_country', 'timezone',
+    'start_date', 'end_date', 'registration_deadline', 'registration_closed_at',
+    'format', 'rounds', 'time_control_category', 'base_minutes', 'increment_seconds', 'delay_seconds',
+    'is_fide_rated', 'is_national_rated',
+    'max_rating', 'min_age', 'max_age', 'age_cutoff', 'nationality', 'gender', 'max_participants'
+  ];
+  v_org_id  uuid;
+  v_unknown text;
+  v_columns text;
+BEGIN
+  SELECT organization_id INTO v_org_id
+  FROM tournaments
+  WHERE id = p_tournament_id
+  FOR UPDATE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'tournament % not found', p_tournament_id USING ERRCODE = 'P0002';
+  END IF;
+  PERFORM assert_org_permission(p_user_id, v_org_id, 'tournament.update');
+
+  IF p_columns IS NULL OR jsonb_typeof(p_columns) <> 'object' THEN
+    RAISE EXCEPTION 'INVALID_TOURNAMENT_COLUMNS: columns must be a JSON object' USING ERRCODE = '22023';
+  END IF;
+  SELECT string_agg(k, ', ' ORDER BY k) FILTER (WHERE k <> ALL (c_editable)),
+         string_agg(quote_ident(k), ', ' ORDER BY k)
+  INTO v_unknown, v_columns
+  FROM jsonb_object_keys(p_columns) AS k;
+  IF v_unknown IS NOT NULL THEN
+    RAISE EXCEPTION 'INVALID_TOURNAMENT_COLUMNS: % cannot be changed by an edit', v_unknown
+      USING ERRCODE = '22023';
+  END IF;
+
+  -- The old fees go first, so no check on the update compares the new values
+  -- with fees that are about to be replaced.
+  IF p_fees IS NOT NULL THEN
+    PERFORM replace_tournament_entry_fees(p_tournament_id, p_user_id, '[]'::jsonb);
+  END IF;
+
+  IF v_columns IS NOT NULL THEN
+    EXECUTE format(
+      'UPDATE tournaments SET (%1$s) = (SELECT %1$s FROM jsonb_populate_record(NULL::tournaments, $1)) WHERE id = $2',
+      v_columns
+    ) USING p_columns, p_tournament_id;
+  END IF;
+
+  IF p_fees IS NOT NULL THEN
+    PERFORM replace_tournament_entry_fees(p_tournament_id, p_user_id, p_fees);
+  END IF;
+
+  RETURN QUERY SELECT * FROM tournaments WHERE id = p_tournament_id;
+END;
+$$;
+
+REVOKE EXECUTE ON FUNCTION update_tournament(uuid, uuid, jsonb, jsonb) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION update_tournament(uuid, uuid, jsonb, jsonb) TO service_role;
 
 -- At commit, for a tournament a statement touched (through its fees or the
 -- watched tournaments columns):
