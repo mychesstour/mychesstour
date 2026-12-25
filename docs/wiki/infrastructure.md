@@ -17,6 +17,7 @@ The app calls these while serving requests.
 | **Cloudflare Email Service** | Every email the app sends, including the auth emails (links come from `auth.admin.generateLink` and go out through Email Sending's REST API, not Supabase's mailer). See [Email sending](#email-sending) | **unconfirmed**: Cloudflare doesn't say where outbound email is processed. Domain `mychesstour.com` | Same domain and account | `CLOUDFLARE_EMAIL_ACCOUNT_ID`, `CLOUDFLARE_EMAIL_API_TOKEN`, `EMAIL_FROM_ADDRESS` |
 | **CHIP Collect** | Registration and sponsor payments, plus the payment webhook | `gate.chip-in.asia` (shared host, sandbox keys) | `gate.chip-in.asia` | `CHIP_API_KEY`, `CHIP_BRAND_ID`, `CHIP_WEBHOOK_PUBLIC_KEY` |
 | **CHIP Send** | Payouts, refunds and prize transfers, plus the payout webhook | `staging-api.chip-in.asia` | `api.chip-in.asia` | `CHIP_SEND_API_URL`, `CHIP_SEND_API_KEY`, `CHIP_SEND_API_SECRET`, `CHIP_SEND_WEBHOOK_PUBLIC_KEY` |
+| **Fly.io** | The proxy every CHIP Send call goes through, for its fixed outbound IP ([chip-send-proxy.md](./chip-send-proxy.md)) | `sin` (Singapore), app `mychesstour-chip-send`. Outbound IPv4: **to be recorded at setup** | Same app and IP | `CHIP_SEND_PROXY_URL`, `CHIP_SEND_PROXY_TOKEN` |
 | **Sentry** | Error monitoring | US region (`us.sentry.io`) | US region | `NEXT_PUBLIC_SENTRY_DSN`, `NEXT_PUBLIC_SENTRY_ENVIRONMENT`, `SENTRY_AUTH_TOKEN`, `SENTRY_ORG`, `SENTRY_PROJECT` |
 | **PostHog** | Product analytics (cookieless, never identifies users). Browsers reach it through the site's own `/relay` ([analytics.md](./analytics.md#the-relay)) | US Cloud (`us.i.posthog.com`), one project for both sites | US Cloud | `NEXT_PUBLIC_POSTHOG_KEY` |
 | **GitHub API** | Turns in-app bug reports into issues, reads releases for the changelog, receives the release webhook | US (github.com) | US | `GITHUB_TOKEN`, `GITHUB_WEBHOOK_SECRET` |
@@ -94,7 +95,9 @@ Users are mostly in Malaysia, but none of their data is stored there:
 - **Unconfirmed:** email content and recipient addresses pass through Cloudflare Email Service, which doesn't say where it processes them. Resend (Japan) keeps its delivery logs for emails sent before #243 until the account is deleted.
 - **United States:** error events (Sentry), analytics events (PostHog), bug reports filed as GitHub issues.
 
-The privacy policy currently lists only the US transfers (Sentry and PostHog). Section 7 still needs the Supabase, Cloudflare and Upstash entries (#917). That's the open item in [error-monitoring.md](./error-monitoring.md).
+The CHIP Send proxy on Fly.io (Singapore) stores nothing, but recipients' bank details and emails pass through it.
+
+The privacy policy currently lists only the US transfers (Sentry and PostHog). Section 7 still needs the Supabase, Cloudflare, Upstash and Fly.io entries (#917). That's the open item in [error-monitoring.md](./error-monitoring.md).
 
 ## How to re-check
 
@@ -104,6 +107,7 @@ The privacy policy currently lists only the US transfers (Sentry and PostHog). S
 | Supabase | Project settings → General → Region, or the Supabase MCP `list_projects` |
 | Upstash | Console → database → Details → Region |
 | Cloudflare Email Service | Compute → Email Service → Email Sending → `mychesstour.com` → Settings shows the DNS records and their status. No region is shown |
+| Fly.io | `fly status` and `fly ips list` in `infra/chip-send-proxy` |
 | Sentry | Organization settings → Data storage location (`us.sentry.io` means US) |
 | PostHog | Project settings, or `api_host` in `project-get` (`us.i.posthog.com` means US Cloud) |
 | DNS records | Cloudflare → `mychesstour.com` → DNS → Records |

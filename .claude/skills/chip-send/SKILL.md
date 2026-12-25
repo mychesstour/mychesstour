@@ -656,6 +656,7 @@ Canonical reference:
 | `401 Unauthorized` with auth error | `Authorization: Bearer <API Key>` header missing/malformed | Confirm header is present and the API Key is correct |
 | `400 Bad Request` on a valid-looking payload | `epoch` or `checksum` header missing or has unexpected characters | All five headers required on every request |
 | Works in Postman, fails from code | Checksum is being computed once and reused, or the body is re-serialised after signing | Sign every request afresh, and send the exact string that was signed |
+| `403` with an empty body, on any call | The caller's IP address isn't on CHIP's allowlist (sandbox included) | Call from an allowed IP address; see `docs/wiki/chip-send-proxy.md` |
 | `403 Forbidden` on create-send-instruction | Insufficient balance | Call `POST /send/send_limits` to allocate more, or wait for the existing allocation to be approved |
 | Recipient never receives the email | `send_recipient_receipt` is `false`, or email went to spam | Set the field to `true`; verify the recipient's email address |
 | `amount` field rejected as "must be string" | Sent a JSON number instead of a string | Send `"100"` (string) — Send requires string amounts to avoid float precision loss |
