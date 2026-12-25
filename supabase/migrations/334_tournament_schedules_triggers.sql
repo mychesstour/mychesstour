@@ -11,6 +11,16 @@ CREATE TRIGGER shift_tournament_schedule
         OR OLD.end_date IS DISTINCT FROM NEW.end_date)
   EXECUTE FUNCTION shift_tournament_schedule();
 
+CREATE CONSTRAINT TRIGGER trg_tournament_schedules_dates
+  AFTER INSERT OR UPDATE ON tournament_schedules
+  DEFERRABLE INITIALLY DEFERRED
+  FOR EACH ROW EXECUTE FUNCTION check_tournament_schedule_dates();
+
+CREATE CONSTRAINT TRIGGER trg_tournament_schedules_dates
+  AFTER UPDATE OF start_date, end_date, status ON tournaments
+  DEFERRABLE INITIALLY DEFERRED
+  FOR EACH ROW EXECUTE FUNCTION check_tournament_schedule_dates();
+
 CREATE CONSTRAINT TRIGGER trg_tournament_entry_fees_periods
   AFTER INSERT OR UPDATE ON tournament_entry_fees
   DEFERRABLE INITIALLY DEFERRED

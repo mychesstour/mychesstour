@@ -189,6 +189,7 @@ export default function WizardShell({
     }
 
     body.entry_fees = entryFees;
+    body.schedule = toScheduleItems(formatData.schedule ?? []);
     if (prizes) body.prizes = prizes;
 
     // Locked fields are left out rather than resent. The route would accept
@@ -309,33 +310,10 @@ export default function WizardShell({
 
   // Remembers the id before nominating: if the nomination fails on a new tournament,
   // the next attempt must update that tournament rather than create a second one.
-  async function syncSchedule(id: string): Promise<SaveResult> {
-    if (isLocked("schedule")) return { ok: true, id };
-    const res = await fetch(
-      `/api/v1/organizations/${orgId}/tournaments/${id}/schedule`,
-      {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          items: toScheduleItems(formatData.schedule ?? []),
-        }),
-      },
-    );
-    if (!res.ok) {
-      return {
-        ok: false,
-        message: await errorMessageFrom(res, t("scheduleFailed")),
-      };
-    }
-    return { ok: true, id };
-  }
-
   async function saveAll(): Promise<SaveResult> {
     const saved = await saveDraftToApi();
     if (!saved.ok) return saved;
     setTournamentId(saved.id);
-    const schedule = await syncSchedule(saved.id);
-    if (!schedule.ok) return schedule;
     return syncBeneficiary(saved.id);
   }
 

@@ -73,6 +73,24 @@ export function countItemsOutsideDates(
   ).length;
 }
 
+export function sameSchedule(
+  a: readonly ScheduleItem[],
+  b: readonly ScheduleItem[],
+): boolean {
+  const keys = (items: readonly ScheduleItem[]) =>
+    items
+      .map((item) =>
+        JSON.stringify([
+          sortKey(item.starts_at),
+          sortKey(item.ends_at),
+          item.title.trim(),
+        ]),
+      )
+      .sort()
+      .join();
+  return keys(a) === keys(b);
+}
+
 export interface ScheduleDay {
   date: string;
   items: ScheduleItem[];

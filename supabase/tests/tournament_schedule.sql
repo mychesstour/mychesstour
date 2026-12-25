@@ -4,11 +4,13 @@
 --   * replace_tournament_schedule stores items in start order and replaces the
 --     previous schedule; it refuses items outside the dates, an end before the
 --     start, a blank title, too many items, and a started or cancelled
---     tournament
+--     tournament, and a user without tournament.update
 --   * correcting the tournament's timezone leaves the wall-clock times alone
 --     (tournament_end_instant has its own suite)
 --   * moving the start date moves the items by the same number of days at the
 --     venue's wall clock
+--   * a published tournament's items stay inside its dates, whichever of the
+--     two changes; update_tournament saves both in one step, or neither
 --   * a published tournament's schedule is public; a draft's isn't, and
 --     clients can't write items
 --
@@ -22,6 +24,7 @@ BEGIN;
 DO $$
 DECLARE
   v_org     uuid;
+  v_owner   uuid;
   v_t       uuid;
   v_draft   uuid;
   v_today   uuid;
@@ -35,6 +38,8 @@ DECLARE
 
 BEGIN
   v_org := test.organization('SCHEDULE ORG');
+  v_owner := test.account('schedule-owner@test.local', 'O', 'T');
+  PERFORM test.grant(v_owner, 'owner', v_org);
   INSERT INTO organization_pricing_plans (organization_id, plan) VALUES (v_org, 'standard');
 
   INSERT INTO tournaments (
@@ -75,11 +80,11 @@ BEGIN
   ) RETURNING id INTO v_today;
 
   -- ===== S1: stored in start order, replacing what was there ===============
-  PERFORM replace_tournament_schedule(v_t, jsonb_build_array(
+  PERFORM replace_tournament_schedule(v_t, v_owner, jsonb_build_array(
     jsonb_build_object('title', 'Round 2', 'starts_at', v_start::timestamp + interval '14 hours', 'ends_at', (v_start::timestamp + interval '18 hours')),
     jsonb_build_object('title', 'Old item', 'starts_at', (v_start::timestamp + interval '8 hours'), 'ends_at', (v_start::timestamp + interval '9 hours'))
   ));
-  v_count := replace_tournament_schedule(v_t, jsonb_build_array(
+  v_count := replace_tournament_schedule(v_t, v_owner, jsonb_build_array(
     jsonb_build_object('title', ' Round 2 ', 'starts_at', v_start::timestamp + interval '14 hours', 'ends_at', (v_start::timestamp + interval '18 hours')),
     jsonb_build_object('title', 'Round 1', 'starts_at', (v_start::timestamp + interval '9 hours'), 'ends_at', (v_start::timestamp + interval '13 hours')),
     jsonb_build_object('title', 'Prize giving', 'starts_at', ((v_start + 1)::timestamp + interval '18 hours'), 'ends_at', ((v_start + 1)::timestamp + interval '18 hours'))
@@ -115,7 +120,7 @@ BEGIN
   LOOP
     v_failed := false;
     BEGIN
-      PERFORM replace_tournament_schedule(v_t, v_items);
+      PERFORM replace_tournament_schedule(v_t, v_owner, v_items);
     EXCEPTION WHEN SQLSTATE 'P0001' THEN
       IF SQLERRM <> v_msg THEN
         RAISE EXCEPTION 'S2 FAIL: expected %, got %', v_msg, SQLERRM;
@@ -133,7 +138,14 @@ BEGIN
   END IF;
 
   BEGIN
-    PERFORM replace_tournament_schedule(v_today, '[]');
+    PERFORM replace_tournament_schedule(v_t, test.account('schedule-other@test.local', 'X', 'T'), '[]');
+    RAISE EXCEPTION 'S2 FAIL: a user outside the organization wrote the schedule';
+  EXCEPTION WHEN insufficient_privilege THEN
+    IF SQLERRM NOT LIKE 'FORBIDDEN%' THEN RAISE; END IF;
+  END;
+
+  BEGIN
+    PERFORM replace_tournament_schedule(v_today, v_owner, '[]');
     RAISE EXCEPTION 'S2 FAIL: a started tournament''s schedule was written';
   EXCEPTION WHEN SQLSTATE 'P0001' THEN
     IF SQLERRM <> 'SCHEDULE_LOCKED: started' THEN RAISE; END IF;
@@ -147,7 +159,7 @@ BEGIN
           registration_closed_at = registration_deadline
       WHERE id = v_draft;
     BEGIN
-      PERFORM replace_tournament_schedule(v_draft, '[]');
+      PERFORM replace_tournament_schedule(v_draft, v_owner, '[]');
       RAISE EXCEPTION 'S2 FAIL: a cancelled tournament''s schedule was written';
     EXCEPTION WHEN SQLSTATE 'P0001' THEN
       IF SQLERRM <> 'SCHEDULE_LOCKED: cancelled' THEN RAISE; END IF;
@@ -169,7 +181,7 @@ BEGIN
   RAISE NOTICE 'S3 PASS — a timezone correction leaves the items at their wall-clock times';
 
   -- ===== S4: items follow the start date ===================================
-  PERFORM replace_tournament_schedule(v_draft, jsonb_build_array(
+  PERFORM replace_tournament_schedule(v_draft, v_owner, jsonb_build_array(
     jsonb_build_object('title', 'Round 1', 'starts_at', (v_start::timestamp + interval '9 hours'), 'ends_at', (v_start::timestamp + interval '12 hours'))
   ));
   UPDATE tournaments SET start_date = start_date + 7, end_date = end_date + 7 WHERE id = v_draft;
@@ -220,6 +232,70 @@ BEGIN
   END;
   RESET ROLE;
   RAISE NOTICE 'S5 PASS — the schedule is as visible as its tournament, and read-only to clients';
+
+  -- ===== S7: a published tournament's items stay inside its dates ==========
+  -- v_t now runs from v_start + 14 to v_start + 15, its last item on the last day.
+  BEGIN
+    UPDATE tournaments SET end_date = start_date WHERE id = v_t;
+    SET CONSTRAINTS trg_tournament_schedules_dates IMMEDIATE;
+    RAISE EXCEPTION 'S7 FAIL: a published tournament was shortened past its last item';
+  EXCEPTION WHEN check_violation THEN
+    IF SQLERRM NOT LIKE 'SCHEDULE_OUTSIDE_DATES:%' THEN RAISE; END IF;
+    SET CONSTRAINTS trg_tournament_schedules_dates DEFERRED;
+  END;
+  BEGIN
+    UPDATE tournament_schedules SET ends_at = ends_at + interval '1 day'
+     WHERE tournament_id = v_t AND title = 'Prize giving';
+    SET CONSTRAINTS trg_tournament_schedules_dates IMMEDIATE;
+    RAISE EXCEPTION 'S7 FAIL: a published tournament''s item was moved past the last day';
+  EXCEPTION WHEN check_violation THEN
+    IF SQLERRM NOT LIKE 'SCHEDULE_OUTSIDE_DATES:%' THEN RAISE; END IF;
+    SET CONSTRAINTS trg_tournament_schedules_dates DEFERRED;
+  END;
+
+  UPDATE tournaments SET end_date = start_date + 1 WHERE id = v_draft;
+  PERFORM replace_tournament_schedule(v_draft, v_owner, jsonb_build_array(
+    jsonb_build_object('title', 'Day 2', 'starts_at', (v_start + 8)::timestamp + interval '9 hours', 'ends_at', (v_start + 8)::timestamp + interval '12 hours')
+  ));
+  BEGIN
+    UPDATE tournaments SET end_date = start_date WHERE id = v_draft;
+    SET CONSTRAINTS trg_tournament_schedules_dates IMMEDIATE;
+    SET CONSTRAINTS trg_tournament_schedules_dates DEFERRED;
+    UPDATE tournaments
+      SET status = 'published', slug = 't-' || gen_random_uuid(), published_at = now(),
+          registration_closed_at = registration_deadline
+      WHERE id = v_draft;
+    SET CONSTRAINTS trg_tournament_schedules_dates IMMEDIATE;
+    RAISE EXCEPTION 'S7 FAIL: a draft with an item outside its dates was published';
+  EXCEPTION WHEN check_violation THEN
+    IF SQLERRM NOT LIKE 'SCHEDULE_OUTSIDE_DATES:%' THEN RAISE; END IF;
+    SET CONSTRAINTS trg_tournament_schedules_dates DEFERRED;
+  END;
+  RAISE NOTICE 'S7 PASS — a published tournament''s items stay inside its dates; a draft is checked when published';
+
+  -- ===== S8: details and schedule saved in one step, or not at all =========
+  PERFORM update_tournament(v_t, v_owner, jsonb_build_object('end_date', v_start + 14), p_schedule => jsonb_build_array(
+    jsonb_build_object('title', 'Only round', 'starts_at', (v_start + 14)::timestamp + interval '9 hours', 'ends_at', (v_start + 14)::timestamp + interval '12 hours')
+  ));
+  SET CONSTRAINTS trg_tournament_schedules_dates IMMEDIATE;
+  SET CONSTRAINTS trg_tournament_schedules_dates DEFERRED;
+  SELECT count(*) INTO v_count FROM tournament_schedules s JOIN tournaments t ON t.id = s.tournament_id
+   WHERE t.id = v_t AND t.end_date = v_start + 14 AND s.title = 'Only round';
+  IF v_count <> 1 THEN
+    RAISE EXCEPTION 'S8 FAIL: the shorter dates and the new schedule were not saved together';
+  END IF;
+  BEGIN
+    PERFORM update_tournament(v_t, v_owner, '{"name": "HALF SAVED"}', p_schedule => jsonb_build_array(
+      jsonb_build_object('title', 'Late', 'starts_at', (v_start + 20)::timestamp, 'ends_at', (v_start + 20)::timestamp)
+    ));
+    RAISE EXCEPTION 'S8 FAIL: an item outside the dates was accepted';
+  EXCEPTION WHEN SQLSTATE 'P0001' THEN
+    IF SQLERRM <> 'SCHEDULE_INVALID: outside_dates' THEN RAISE; END IF;
+  END;
+  IF EXISTS (SELECT 1 FROM tournaments WHERE id = v_t AND name = 'HALF SAVED') THEN
+    RAISE EXCEPTION 'S8 FAIL: the name was saved without the schedule';
+  END IF;
+  RAISE NOTICE 'S8 PASS — update_tournament saves the details and the schedule together, or neither';
 
   RAISE NOTICE 'ALL SCENARIOS PASSED';
 END $$;

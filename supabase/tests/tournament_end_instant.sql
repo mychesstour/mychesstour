@@ -23,10 +23,12 @@ BEGIN;
 DO $$
 DECLARE
   v_org   uuid := test.organization('END INSTANT ORG');
+  v_owner uuid := test.account('end-instant@test.local', 'O', 'T');
   v_t     uuid;
   v_start date := current_date + 30;
   v_end   date := current_date + 31;
 BEGIN
+  PERFORM test.grant(v_owner, 'owner', v_org);
   INSERT INTO tournaments (
     organization_id, name, venue_name, venue_state, venue_city,
     start_date, end_date, registration_deadline,
@@ -45,7 +47,7 @@ BEGIN
   RAISE NOTICE 'T1 PASS — with no schedule, the end is midnight at the venue closing end_date';
 
   -- ===== T2 ================================================================
-  PERFORM replace_tournament_schedule(v_t, jsonb_build_array(
+  PERFORM replace_tournament_schedule(v_t, v_owner, jsonb_build_array(
     jsonb_build_object('title', 'Round 1', 'starts_at', v_start::timestamp + interval '9 hours', 'ends_at', v_start::timestamp + interval '13 hours'),
     jsonb_build_object('title', 'Prize giving', 'starts_at', v_end::timestamp + interval '18 hours', 'ends_at', v_end::timestamp + interval '19 hours')
   ));
@@ -53,7 +55,7 @@ BEGIN
     RAISE EXCEPTION 'T2 FAIL: the end should be the prize giving''s end, got %', tournament_end_instant(v_t);
   END IF;
 
-  PERFORM replace_tournament_schedule(v_t, jsonb_build_array(
+  PERFORM replace_tournament_schedule(v_t, v_owner, jsonb_build_array(
     jsonb_build_object('title', 'Blitz night', 'starts_at', v_end::timestamp + interval '20 hours', 'ends_at', (v_end + 1)::timestamp)
   ));
   IF tournament_end_instant(v_t) <> (v_end + 1)::timestamp AT TIME ZONE 'Asia/Kuala_Lumpur' THEN
@@ -62,7 +64,7 @@ BEGIN
   RAISE NOTICE 'T2 PASS — the last item''s end on end_date is the end';
 
   -- ===== T3 ================================================================
-  PERFORM replace_tournament_schedule(v_t, jsonb_build_array(
+  PERFORM replace_tournament_schedule(v_t, v_owner, jsonb_build_array(
     jsonb_build_object('title', 'Round 1', 'starts_at', v_start::timestamp + interval '9 hours', 'ends_at', v_start::timestamp + interval '13 hours')
   ));
   IF tournament_end_instant(v_t) <> (v_end + 1)::timestamp AT TIME ZONE 'Asia/Kuala_Lumpur' THEN
@@ -80,7 +82,7 @@ BEGIN
   RAISE NOTICE 'T3 PASS — a schedule that stops early, or runs past end_date, leaves the end at midnight';
 
   -- ===== T4 ================================================================
-  PERFORM replace_tournament_schedule(v_t, jsonb_build_array(
+  PERFORM replace_tournament_schedule(v_t, v_owner, jsonb_build_array(
     jsonb_build_object('title', 'Prize giving', 'starts_at', v_end::timestamp + interval '18 hours', 'ends_at', v_end::timestamp + interval '19 hours')
   ));
   UPDATE tournaments SET timezone = 'Asia/Bangkok' WHERE id = v_t;

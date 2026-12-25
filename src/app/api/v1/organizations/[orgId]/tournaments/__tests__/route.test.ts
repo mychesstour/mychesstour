@@ -550,6 +550,56 @@ describe("POST /api/v1/organizations/[orgId]/tournaments", () => {
     });
   });
 
+  describe("schedule", () => {
+    const ROUND_1 = {
+      title: "Round 1",
+      starts_at: "2026-08-15T09:00:00",
+      ends_at: "2026-08-15T13:00:00",
+    };
+
+    it("saves the items with the new draft", async () => {
+      setUser();
+      const res = await POST(
+        makeRequest(ORG_ID, { ...VALID_BODY, schedule: [ROUND_1] }),
+        { params: Promise.resolve({ orgId: ORG_ID }) },
+      );
+      expect(res.status).toBe(201);
+      expect(mockRpc).toHaveBeenCalledWith("replace_tournament_schedule", {
+        p_tournament_id: TOUR_ID,
+        p_user_id: appIdFor(USER_ID),
+        p_items: [ROUND_1],
+      });
+    });
+
+    it("422s on an item outside the dates, before creating anything", async () => {
+      setUser();
+      const res = await POST(
+        makeRequest(ORG_ID, {
+          ...VALID_BODY,
+          schedule: [{ ...ROUND_1, ends_at: "2026-08-17T09:00:00" }],
+        }),
+        { params: Promise.resolve({ orgId: ORG_ID }) },
+      );
+      expect(res.status).toBe(422);
+      expect(mockInsertBuilder.insert).not.toHaveBeenCalled();
+    });
+
+    it("removes the new draft when the schedule is refused", async () => {
+      setUser();
+      mockRpc.mockImplementation(async (name: string) =>
+        name === "replace_tournament_schedule"
+          ? { data: null, error: { message: "SCHEDULE_INVALID: times" } }
+          : { data: 1, error: null },
+      );
+      const res = await POST(
+        makeRequest(ORG_ID, { ...VALID_BODY, schedule: [ROUND_1] }),
+        { params: Promise.resolve({ orgId: ORG_ID }) },
+      );
+      expect(res.status).toBe(422);
+      expect(mockInsertBuilder.delete).toHaveBeenCalled();
+    });
+  });
+
   describe("database errors", () => {
     it("returns 500 when the insert fails", async () => {
       setUser();

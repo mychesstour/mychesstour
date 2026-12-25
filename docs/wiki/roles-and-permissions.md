@@ -158,7 +158,7 @@ through an organization role.
 | Tournaments | read, incl. drafts | `tournament.read` | ✅ | ✅ | RLS |
 | | create a draft | `tournament.create` | ✅ | ✅ | route `POST /api/v1/organizations/[orgId]/tournaments` |
 | | delete a draft | `tournament.delete` | ✅ | ✅ | not built yet |
-| | edit details and schedule | `tournament.update` | ✅ | ✅ | routes `PATCH /api/v1/organizations/[orgId]/tournaments/[id]` and `PUT /api/v1/organizations/[orgId]/tournaments/[id]/schedule` |
+| | edit details and schedule | `tournament.update` | ✅ | ✅ | route `PATCH /api/v1/organizations/[orgId]/tournaments/[id]` |
 | | publish | `tournament.publish` | ✅ | ✅ | route `POST /api/v1/organizations/[orgId]/tournaments/[id]/publish` |
 | | close registration | `tournament.registration.close` | ✅ | ✅ | route `POST /api/v1/organizations/[orgId]/tournaments/[id]/close-registration` |
 | | request reschedule | `tournament.reschedule` | ✅ | ✅ | route `POST /api/v1/organizations/[orgId]/tournaments/[id]/reschedule` |

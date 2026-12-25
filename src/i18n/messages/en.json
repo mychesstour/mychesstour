@@ -1704,8 +1704,7 @@
     },
     "editMetaTitle": "Edit Tournament",
     "editMetaDescription": "Edit your tournament details.",
-    "editTitle": "Edit Tournament",
-    "scheduleFailed": "The tournament was saved, but its schedule wasn't."
+    "editTitle": "Edit Tournament"
   },
   "OrgManage": {
     "metaTitle": "Manage: {name}",
@@ -2043,6 +2042,7 @@
     "publishVenueStateRequired": "Venue state is required",
     "publishVenueCityRequired": "Venue city is required",
     "publishStartDateFuture": "Start date must be a future date",
+    "publishScheduleOutside": "Some schedule items fall outside the tournament's dates. Change the schedule or the dates.",
     "publishEndDateRequired": "End date is required",
     "publishDeadlineFuture": "Registration deadline must be a future date",
     "publishFormatRequired": "Tournament format type is required",

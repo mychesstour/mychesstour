@@ -41,6 +41,11 @@ import {
   entryFeesErrorResponse,
   parseEntryFees,
 } from "@/app/api/v1/organizations/_lib/entry-fees";
+import {
+  parseSchedule,
+  scheduleErrorResponse,
+} from "@/app/api/v1/organizations/_lib/schedule";
+import { sameSchedule, type ScheduleItem } from "@/lib/tournaments/schedule";
 import { hasPaidRegistration } from "@/services/payments/paid-registration";
 import { withAuditContext } from "@/services/supabase/audit-context";
 import type { Json, TablesUpdate } from "@/services/supabase/database";
@@ -122,6 +127,7 @@ interface UpdateTournamentBody {
   entry_fees?: unknown;
   prizes?: PrizesInput;
   restrictions?: Restriction[];
+  schedule?: unknown;
 }
 
 async function resolvePermission(
@@ -177,6 +183,7 @@ async function resolvePermission(
 interface ExistingTournament extends PublishableTournament {
   id: string;
   entry_fees: EntryFeeInput[];
+  schedule: ScheduleItem[];
   status: string;
   start_date: string;
   end_date: string;
@@ -263,6 +270,9 @@ function changedFields(
         patch.entry_fees as EntryFeeInput[],
         existing.entry_fees,
       );
+    }
+    if (f === "schedule") {
+      return !sameSchedule(patch.schedule as ScheduleItem[], existing.schedule);
     }
     // An instant: the client sends `...Z`, the column reads back `...+00:00`.
     if (f === "registration_deadline") {
@@ -353,6 +363,8 @@ function checkStillPublishable(
   if (existing.status !== "published") return null;
 
   const merged = { ...existing, ...patch } as ExistingTournament;
+  const scheduleMoves =
+    !("schedule" in patch) && changed.includes("start_date");
   const options = {
     today: getTodayInTimeZone(resolveTimeZone(merged.timezone)),
     now: new Date().toISOString(),
@@ -362,9 +374,10 @@ function checkStillPublishable(
     requireFutureDeadline: changed.includes("registration_deadline"),
   };
   const before = new Set(validatePublishable(existing, options));
-  const introduced = validatePublishable(merged, options).filter(
-    (e) => !before.has(e),
-  );
+  const introduced = validatePublishable(
+    { ...merged, schedule: scheduleMoves ? null : merged.schedule },
+    options,
+  ).filter((e) => !before.has(e));
   if (introduced.length === 0) return null;
 
   return NextResponse.json(
@@ -467,7 +480,7 @@ async function handlePatch(
       // row as it will be after the patch, so both need the current values.
       // venue_country/venue_state are also needed because the timezone is
       // derived from the pair, and a patch may only carry one half of it.
-      "id, status, name, description, venue_name, venue_city, venue_state, venue_country, timezone, start_date, end_date, registration_deadline, registration_closed_at, time_control_category, rounds, format, base_minutes, increment_seconds, delay_seconds, is_fide_rated, is_national_rated, max_rating, min_age, max_age, age_cutoff_date, nationality, gender, prizes, max_participants, fees:tournament_entry_fees(*)",
+      "id, status, name, description, venue_name, venue_city, venue_state, venue_country, timezone, start_date, end_date, registration_deadline, registration_closed_at, time_control_category, rounds, format, base_minutes, increment_seconds, delay_seconds, is_fide_rated, is_national_rated, max_rating, min_age, max_age, age_cutoff_date, nationality, gender, prizes, max_participants, fees:tournament_entry_fees(*), schedule:tournament_schedules(title, starts_at, ends_at)",
     )
     .eq("id", id)
     .eq("organization_id", orgId)
@@ -496,8 +509,10 @@ async function handlePatch(
     );
   }
 
-  const patch: TablesUpdate<"tournaments"> & { entry_fees?: EntryFeeInput[] } =
-    {};
+  const patch: TablesUpdate<"tournaments"> & {
+    entry_fees?: EntryFeeInput[];
+    schedule?: ScheduleItem[];
+  } = {};
 
   if ("name" in body) {
     const name = typeof body.name === "string" ? body.name.trim() : "";
@@ -728,6 +743,17 @@ async function handlePatch(
     );
   }
 
+  if ("schedule" in body) {
+    const schedule = parseSchedule(body.schedule, {
+      start_date:
+        patch.start_date === undefined ? existing.start_date : patch.start_date,
+      end_date:
+        patch.end_date === undefined ? existing.end_date : patch.end_date,
+    });
+    if (!schedule.ok) return schedule.response;
+    patch.schedule = schedule.items;
+  }
+
   if (Object.keys(patch).length === 0) {
     return NextResponse.json(
       {
@@ -748,13 +774,22 @@ async function handlePatch(
   const publishableError = checkStillPublishable(tournament, patch, changed);
   if (publishableError) return publishableError;
 
-  const { entry_fees: newFees, ...columns } = patch;
-  const updateQuery = changed.includes("entry_fees")
+  const { entry_fees: newFees, schedule: newSchedule, ...columns } = patch;
+  const feesChanged = changed.includes("entry_fees");
+  const scheduleChanged =
+    newSchedule !== undefined &&
+    (["schedule", "start_date", "end_date"] as const).some((f) =>
+      changed.includes(f),
+    );
+  const updateQuery = feesChanged || scheduleChanged
     ? supabaseAdmin.rpc("update_tournament", {
         p_tournament_id: id,
         p_user_id: claims.id,
         p_columns: columns as Json,
-        p_fees: (newFees ?? []) as unknown as Json,
+        ...(feesChanged
+          ? { p_fees: (newFees ?? []) as unknown as Json }
+          : {}),
+        ...(scheduleChanged ? { p_schedule: newSchedule } : {}),
       })
     : Object.keys(columns).length > 0
       ? supabaseAdmin.from("tournaments").update(columns).eq("id", id)
@@ -764,8 +799,9 @@ async function handlePatch(
     .single();
 
   if (updateError) {
-    const feesError = entryFeesErrorResponse(updateError);
-    if (feesError) return feesError;
+    const refused =
+      entryFeesErrorResponse(updateError) ?? scheduleErrorResponse(updateError);
+    if (refused) return refused;
     const taken = seatsTakenFrom(updateError);
     if (taken !== null) {
       return NextResponse.json(

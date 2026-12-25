@@ -571,6 +571,42 @@ describe("POST /api/v1/organizations/[orgId]/tournaments/[id]/publish", () => {
     });
   });
 
+  describe("schedule", () => {
+    it("422s when an item falls outside the dates", async () => {
+      setUser();
+      setTournamentFetchResult({
+        ...VALID_DRAFT_TOURNAMENT,
+        schedule: [
+          {
+            title: "Round 1",
+            starts_at: "2000-01-01T09:00:00",
+            ends_at: "2000-01-01T13:00:00",
+          },
+        ],
+      });
+      const res = await POST(makeRequest(), {
+        params: Promise.resolve({ orgId: ORG_ID, id: TOUR_ID }),
+      });
+      expect(res.status).toBe(422);
+      expect((await res.json()).error.details).toEqual([
+        "Some schedule items fall outside the tournament's dates. Change the schedule or the dates.",
+      ]);
+      expect(mockTournamentUpdateBuilder.update).not.toHaveBeenCalled();
+    });
+
+    it("422s when the database finds one", async () => {
+      setUser();
+      setTournamentUpdateResult(null, {
+        code: "23514",
+        message: "SCHEDULE_OUTSIDE_DATES: tournament x",
+      });
+      const res = await POST(makeRequest(), {
+        params: Promise.resolve({ orgId: ORG_ID, id: TOUR_ID }),
+      });
+      expect(res.status).toBe(422);
+    });
+  });
+
   describe("database errors", () => {
     it("returns 500 when the update fails", async () => {
       setUser();

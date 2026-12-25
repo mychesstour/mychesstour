@@ -3,6 +3,7 @@ import {
   countItemsOutsideDates,
   groupScheduleByDay,
   parseScheduleItems,
+  sameSchedule,
   scheduleItemProblem,
   wallClock,
 } from "../schedule";
@@ -119,6 +120,28 @@ describe("parseScheduleItems", () => {
         })),
       ),
     ).toBe("too_many");
+  });
+});
+
+describe("sameSchedule", () => {
+  const a = item("2027-03-06T09:00:00", "2027-03-06T10:00:00");
+  const b = item("2027-03-07T09:00:00", "2027-03-07T10:00:00", "Round 2");
+
+  it("ignores order, seconds and padding around a title", () => {
+    expect(
+      sameSchedule(
+        [a, b],
+        [b, item("2027-03-06T09:00", "2027-03-06T10:00", " Round 1 ")],
+      ),
+    ).toBe(true);
+  });
+
+  it("notices a time, a title or an item changing", () => {
+    expect(sameSchedule([a], [{ ...a, title: "Round 9" }])).toBe(false);
+    expect(sameSchedule([a], [{ ...a, ends_at: "2027-03-06T11:00:00" }])).toBe(
+      false,
+    );
+    expect(sameSchedule([a, b], [a])).toBe(false);
   });
 });
 

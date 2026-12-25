@@ -59,6 +59,25 @@ describe("validatePublishable", () => {
     ]);
   });
 
+  it("refuses schedule items outside the dates", () => {
+    const item = {
+      title: "Round 1",
+      starts_at: "2026-12-02T09:00:00",
+      ends_at: "2026-12-02T13:00:00",
+    };
+    expect(
+      validatePublishable({ ...COMPLETE, schedule: [item] }, opts),
+    ).toEqual([]);
+    expect(
+      validatePublishable(
+        { ...COMPLETE, end_date: "2026-12-01", schedule: [item] },
+        opts,
+      ),
+    ).toEqual([
+      "Some schedule items fall outside the tournament's dates. Change the schedule or the dates.",
+    ]);
+  });
+
   it("requires future dates by default", () => {
     expect(
       validatePublishable(

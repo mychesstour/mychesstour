@@ -159,7 +159,7 @@ BEGIN
 
   -- ===== H4: schedules need both dates =======================================
   v_d := pg_temp.draft(v_org, current_date + 40);
-  PERFORM replace_tournament_schedule(v_d, jsonb_build_array(jsonb_build_object(
+  PERFORM replace_tournament_schedule(v_d, v_owner, jsonb_build_array(jsonb_build_object(
     'title', 'Round 1',
     'starts_at', (current_date + 40)::timestamp + interval '9 hours',
     'ends_at',   (current_date + 40)::timestamp + interval '12 hours')));
@@ -168,7 +168,7 @@ BEGIN
   IF v_n <> 0 THEN
     RAISE EXCEPTION 'H4 FAIL: clearing the start date left % item(s)', v_n;
   END IF;
-  v_err := pg_temp.error_of(format($q$SELECT replace_tournament_schedule(%L, '[{"title": "R1", "starts_at": "2030-01-01T09:00:00Z", "ends_at": "2030-01-01T12:00:00Z"}]')$q$, v_d));
+  v_err := pg_temp.error_of(format($q$SELECT replace_tournament_schedule(%L, %L, '[{"title": "R1", "starts_at": "2030-01-01T09:00:00Z", "ends_at": "2030-01-01T12:00:00Z"}]')$q$, v_d, v_owner));
   IF v_err IS NULL OR v_err NOT LIKE 'P0001 SCHEDULE_INVALID: outside_dates%' THEN
     RAISE EXCEPTION 'H4 FAIL: items on a tournament with no start date gave %', COALESCE(v_err, 'no error');
   END IF;

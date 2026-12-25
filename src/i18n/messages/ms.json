@@ -1704,8 +1704,7 @@
     },
     "editMetaTitle": "Sunting Kejohanan",
     "editMetaDescription": "Sunting butiran kejohanan anda.",
-    "editTitle": "Sunting Kejohanan",
-    "scheduleFailed": "Kejohanan telah disimpan, tetapi jadualnya tidak."
+    "editTitle": "Sunting Kejohanan"
   },
   "OrgManage": {
     "metaTitle": "Urus: {name}",
@@ -2043,6 +2042,7 @@
     "publishVenueStateRequired": "Negeri tempat diperlukan",
     "publishVenueCityRequired": "Bandar tempat diperlukan",
     "publishStartDateFuture": "Tarikh mula mestilah tarikh pada masa hadapan",
+    "publishScheduleOutside": "Sesetengah item jadual berada di luar tarikh kejohanan. Ubah jadual atau tarikhnya.",
     "publishEndDateRequired": "Tarikh tamat diperlukan",
     "publishDeadlineFuture": "Tarikh akhir pendaftaran mestilah tarikh pada masa hadapan",
     "publishFormatRequired": "Jenis format kejohanan diperlukan",

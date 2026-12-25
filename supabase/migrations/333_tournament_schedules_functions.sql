@@ -34,13 +34,14 @@ $$;
 -- venue (an offset in the string is ignored); the array order is ignored and
 -- items are stored in start order (ties by end, then title). An empty array
 -- clears it. Returns the number of items.
--- Refuses (P0001):
+-- Refuses with FORBIDDEN (42501) when p_user_id lacks tournament.update, and (P0001):
 --   SCHEDULE_LOCKED: cancelled | started
 --   SCHEDULE_INVALID: too_many | title | times | order | outside_dates
 -- The app checks the same rules first and shows them per row; these are the
 -- backstop for any other writer.
 CREATE FUNCTION replace_tournament_schedule(
   p_tournament_id uuid,
+  p_user_id       uuid,
   p_items         jsonb
 )
 RETURNS integer
@@ -62,6 +63,7 @@ BEGIN
   IF NOT FOUND THEN
     RAISE EXCEPTION 'tournament % not found', p_tournament_id USING ERRCODE = 'P0002';
   END IF;
+  PERFORM assert_org_permission(p_user_id, v_t.organization_id, 'tournament.update');
 
   IF v_t.status = 'cancelled' THEN
     RAISE EXCEPTION 'SCHEDULE_LOCKED: cancelled' USING ERRCODE = 'P0001';
@@ -122,8 +124,8 @@ BEGIN
 END;
 $$;
 
-REVOKE EXECUTE ON FUNCTION replace_tournament_schedule(uuid, jsonb) FROM PUBLIC, anon, authenticated;
-GRANT EXECUTE ON FUNCTION replace_tournament_schedule(uuid, jsonb) TO service_role;
+REVOKE EXECUTE ON FUNCTION replace_tournament_schedule(uuid, uuid, jsonb) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION replace_tournament_schedule(uuid, uuid, jsonb) TO service_role;
 
 -- Items follow the start date, by whole days on the venue's wall clock, so
 -- "Round 1, 9:00" stays at 9:00 on the matching day of the new dates. Runs
@@ -154,6 +156,35 @@ END;
 $$;
 
 REVOKE EXECUTE ON FUNCTION shift_tournament_schedule() FROM PUBLIC, anon, authenticated;
+
+-- At commit, every item of a published tournament is inside its dates
+-- (trg_tournament_schedules_dates), whichever of the two changed. A draft's
+-- dates can move first; publishing it is checked.
+CREATE FUNCTION check_tournament_schedule_dates()
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = public
+AS $$
+DECLARE
+  v_id uuid := (to_jsonb(NEW) ->> CASE WHEN TG_TABLE_NAME = 'tournaments' THEN 'id' ELSE 'tournament_id' END)::uuid;
+BEGIN
+  IF EXISTS (
+    SELECT 1
+    FROM tournaments t
+    JOIN tournament_schedules s ON s.tournament_id = t.id
+    WHERE t.id = v_id
+      AND t.status = 'published'
+      AND (s.starts_at < t.start_date::timestamp OR s.ends_at > (t.end_date + 1)::timestamp)
+  ) THEN
+    RAISE EXCEPTION 'SCHEDULE_OUTSIDE_DATES: tournament % has schedule items outside its dates', v_id
+      USING ERRCODE = '23514';
+  END IF;
+
+  RETURN NULL;
+END;
+$$;
+
+REVOKE EXECUTE ON FUNCTION check_tournament_schedule_dates() FROM PUBLIC, anon, authenticated;
 
 -- At commit, for a tournament a statement touched (through its fees or its
 -- registration_deadline, start_date or timezone), every fee's periods fit
