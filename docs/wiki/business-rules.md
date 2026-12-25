@@ -163,7 +163,7 @@ See [tournament-editing.md](./tournament-editing.md).
   - a format, the number of rounds and a time control
   - a normal price for the standard entry fee
   - a schedule with at least one item
-- A published tournament keeps meeting these: it can't be renamed to a taken name, or left without a schedule.
+- A published tournament keeps meeting these: it can't be renamed to a taken name, left without a schedule, or left with schedule items outside its dates.
 - Prizes are optional.
 - A maximum number of players is optional, and is at least 2. Without one there is no limit.
 - The start date and the deadline must be in the future. The end date can't be before the start date.
@@ -193,7 +193,8 @@ See [tournament-editing.md](./tournament-editing.md).
 - The maximum number of players can't go below the seats already taken. After the first payment it can be raised or removed, not lowered. A tournament without a maximum can't be given one after that, so removing it is final.
 - After the first payment, prizes can only be added to: more placements or categories, more cash, or more items (trophy, medal, certificate, other). A prize already there can't be removed, lowered or lose an item.
 - An organizer who wants to stop entries before the deadline closes registration instead.
-- The schedule has at most 50 items, all within the tournament's dates.
+- The schedule has at most 50 items, all within the tournament's dates. A draft is checked again when it's published.
+- The details, fees, prizes and schedule of one edit are saved together: if one is refused, nothing is saved.
 - **Planned (#1173):** registered players are emailed about changes that affect them, with one email for all the changes made within 15 minutes.
 
 **Listing**
