@@ -12,6 +12,7 @@
 --   P4  the check waits for the commit, so a statement can move the deadline
 --       and the next one fix the fee
 --   P5  a draft without a deadline yet skips the comparisons it can't make
+--   P6  update_tournament moves the deadline and the fees' periods in one edit
 --
 -- The check is deferred to commit and this suite ROLLBACKs, so each scenario
 -- forces it with SET CONSTRAINTS ... IMMEDIATE.
@@ -152,6 +153,26 @@ BEGIN
     'early_bird_until', v_round1 - interval '3 days', 'early_bird_discount_cents', 1000,
     'late_from', v_round1 - interval '36 hours', 'late_fee_cents', 1000)));
   RAISE NOTICE 'P5 PASS — a draft without a deadline skips the checks it can''t make yet';
+
+  -- ===== P6 ================================================================
+  PERFORM pg_temp.accept(pg_temp.fee_sql(v_t, v_owner, jsonb_build_object(
+    'tier', 'standard', 'amount_cents', 5000,
+    'early_bird_until', v_deadline - interval '9 days', 'early_bird_discount_cents', 1000,
+    'late_from', v_deadline - interval '8 days', 'late_fee_cents', 1000)));
+  PERFORM pg_temp.accept(format('SELECT update_tournament(%L, %L, %L, %L)', v_t, v_owner,
+    jsonb_build_object('registration_deadline', v_deadline - interval '12 days'),
+    jsonb_build_array(jsonb_build_object(
+      'tier', 'standard', 'amount_cents', 5000,
+      'early_bird_until', v_deadline - interval '15 days', 'early_bird_discount_cents', 1000,
+      'late_from', v_deadline - interval '14 days', 'late_fee_cents', 1000))));
+  IF NOT EXISTS (
+    SELECT 1 FROM tournament_entry_fees f JOIN tournaments t ON t.id = f.tournament_id
+    WHERE t.id = v_t AND t.registration_deadline = v_deadline - interval '12 days'
+      AND f.early_bird_until = v_deadline - interval '15 days' AND f.late_from = v_deadline - interval '14 days'
+  ) THEN
+    RAISE EXCEPTION 'P6 FAIL: the deadline and the fee dates should be saved as sent';
+  END IF;
+  RAISE NOTICE 'P6 PASS — one edit moves the deadline, the early bird and the late price together';
 
   RAISE NOTICE 'ALL SCENARIOS PASSED';
 END $$;
