@@ -274,8 +274,12 @@ See [payout-flow.md](./payout-flow.md).
 - Only the organizer can withdraw an accepted nomination. The nominee can't (#584).
 - **Planned (#1177):** replacing the locking rule above.
   - An organization can be nominated only before the tournament is published.
-  - Publishing with a nomination waiting for an answer keeps the tournament pending until the nominated organization accepts or declines. It has 3 days to answer.
-  - If it doesn't answer in time, the tournament is published and the organizer receives the payout.
+  - Publishing with a nomination waiting for an answer keeps the tournament pending until the nominated organization accepts or declines. It has 3 days to answer, from when the organizer clicks Publish.
+  - If it declines or doesn't answer in time, the tournament is published and the organizer receives the payout.
+  - The organizer can withdraw the nomination while it's pending, which publishes the tournament at once.
+  - A pending tournament can be edited as a draft can. Nominating a different organization means going back to draft first.
+  - If the tournament can't be published any more when the wait ends, it goes back to draft and the organizer is emailed why.
+  - Once published, who receives the payout is fixed: neither side can withdraw an accepted nomination.
 
 **Chargebacks**
 
