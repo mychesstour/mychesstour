@@ -122,10 +122,10 @@ export interface FeesData {
   standardFee: number | "";
   earlyBird: {
     discount: number | "";
-    lastDay: string;
+    until: string;
     source?: string;
   } | null;
-  late: { fee: number | ""; hoursBefore: number } | null;
+  late: { fee: number | ""; hoursBefore: number | null } | null;
   sameOffsets: boolean;
   tiers: FeeTier[];
   preservedFees: EntryFeeInput[];

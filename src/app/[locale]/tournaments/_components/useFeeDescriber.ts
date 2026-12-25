@@ -7,7 +7,6 @@ import {
   type EntryFeeTier,
 } from "@/lib/tournaments/entry-fees";
 import {
-  formatInstantDate,
   formatInstantDateTime,
   resolveTimeZone,
 } from "@/lib/tournaments/datetime";
@@ -54,7 +53,7 @@ export function useFeeDescriber(timezone: string): FeeDescriber {
       if (period === "early_bird" && fee.early_bird_until !== null) {
         notes.push(
           t("earlyBirdUntil", {
-            date: formatInstantDate(fee.early_bird_until, timeZone, { locale }),
+            date: formatInstantDateTime(fee.early_bird_until, timeZone, locale),
             amount: formatRm(fee.amount_cents, locale),
           }),
         );

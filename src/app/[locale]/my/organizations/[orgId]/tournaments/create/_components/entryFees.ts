@@ -1,7 +1,7 @@
 import {
   DEFAULT_TIME_ZONE,
-  toCalendarDateInTimeZone,
-  utcOffsetInTimeZone,
+  toInstantInTimeZone,
+  toLocalDateTimeInput,
 } from "@/lib/tournaments/datetime";
 import {
   entryFeeInputOf,
@@ -21,7 +21,7 @@ export const TIER_TYPES: TierType[] = [
   "oku",
 ];
 
-export const LATE_START_HOURS = [72, 48, 36, 24] as const;
+export const LATE_START_WINDOW_HOURS = { earliest: 72, latest: 24 } as const;
 export const DEFAULT_LATE_START_HOURS = 48;
 
 const HOUR_MS = 3_600_000;
@@ -38,42 +38,32 @@ function boundOrNull(value: number | ""): number | null {
   return value === "" ? null : Number(value);
 }
 
-export function toValidUntilTimestamp(
-  date: string,
-  timeZone: string = DEFAULT_TIME_ZONE,
-): string {
-  const offset = utcOffsetInTimeZone(timeZone, new Date(`${date}T12:00:00Z`));
-  return `${date}T23:59:59${offset}`;
-}
-
-export function fromValidUntilTimestamp(
-  value: string | null | undefined,
-  timeZone: string = DEFAULT_TIME_ZONE,
-): string {
-  return toCalendarDateInTimeZone(value, timeZone);
-}
-
 export function earlyBirdUntil(
-  earlyBird: NonNullable<FeesData["earlyBird"]>,
+  { until, source }: NonNullable<FeesData["earlyBird"]>,
   timeZone: string,
 ): string | null {
-  if (!earlyBird.lastDay) return null;
-  if (
-    earlyBird.source &&
-    toCalendarDateInTimeZone(earlyBird.source, timeZone) === earlyBird.lastDay
-  ) {
-    return earlyBird.source;
-  }
-  return toValidUntilTimestamp(earlyBird.lastDay, timeZone);
+  if (!until) return null;
+  return source && toLocalDateTimeInput(source, timeZone) === until
+    ? source
+    : toInstantInTimeZone(until, timeZone);
 }
 
 export function lateFrom(
   registrationDeadline: string | null,
-  hoursBefore: number,
+  hoursBefore: number | null,
 ): string | null {
   const deadline = Date.parse(registrationDeadline ?? "");
-  if (Number.isNaN(deadline)) return null;
+  if (Number.isNaN(deadline) || hoursBefore === null) return null;
   return new Date(Math.round(deadline - hoursBefore * HOUR_MS)).toISOString();
+}
+
+export function hoursBeforeDeadline(
+  registrationDeadline: string | null,
+  start: string,
+): number | null {
+  const hours =
+    (Date.parse(registrationDeadline ?? "") - Date.parse(start)) / HOUR_MS;
+  return Number.isNaN(hours) ? null : hours;
 }
 
 export interface FeeOffsets {
@@ -132,15 +122,9 @@ export function toEntryFees(
     registrationDeadline = null,
   }: FeeSchedule = {},
 ): EntryFeeInput[] {
-  const until = data.earlyBird
+  const early = data.earlyBird
     ? earlyBirdUntil(data.earlyBird, timeZone)
     : null;
-  const early =
-    until &&
-    registrationDeadline &&
-    Date.parse(registrationDeadline) < Date.parse(until)
-      ? registrationDeadline
-      : until;
   const late = data.late
     ? lateFrom(registrationDeadline, data.late.hoursBefore)
     : null;
@@ -207,7 +191,7 @@ export function fromEntryFees(
     earlyBird: early?.early_bird_until
       ? {
           discount: fromCents(sharedEarly ?? 0),
-          lastDay: fromValidUntilTimestamp(early.early_bird_until, timeZone),
+          until: toLocalDateTimeInput(early.early_bird_until, timeZone),
           source: early.early_bird_until,
         }
       : null,
@@ -215,9 +199,10 @@ export function fromEntryFees(
       late?.late_from && registrationDeadline
         ? {
             fee: fromCents(sharedLate ?? 0),
-            hoursBefore:
-              (Date.parse(registrationDeadline) - Date.parse(late.late_from)) /
-              HOUR_MS,
+            hoursBefore: hoursBeforeDeadline(
+              registrationDeadline,
+              late.late_from,
+            ),
           }
         : null,
     tiers: [],

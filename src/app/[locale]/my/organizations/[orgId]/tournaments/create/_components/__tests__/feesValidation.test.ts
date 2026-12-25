@@ -12,7 +12,7 @@ function tier(overrides: Partial<FeeTier> & Pick<FeeTier, "type">): FeeTier {
 const check = (overrides: Partial<FeesData>, dates = DATES) =>
   validateFees({ ...NO_FEES, standardFee: 50, ...overrides }, dates);
 
-const EARLY = { discount: 20, lastDay: "2099-01-01" };
+const EARLY = { discount: 20, until: "2099-01-01T18:00" };
 const LATE = { fee: 10, hoursBefore: 48 };
 
 describe("validateFees", () => {
@@ -37,13 +37,23 @@ describe("validateFees", () => {
   });
 
   it("ends the early bird by the deadline, and before the late fee starts", () => {
-    const lastDay = (value: string, late: FeesData["late"] = null) =>
-      check({ earlyBird: { ...EARLY, lastDay: value }, late }).lastDay;
-    expect(lastDay("")).toBe("lastDayRequired");
-    expect(lastDay("2099-01-09")).toBeUndefined();
-    expect(lastDay("2099-01-10")).toBe("earlyBirdAfterDeadline");
-    expect(lastDay("2099-01-06", LATE)).toBeUndefined();
-    expect(lastDay("2099-01-07", LATE)).toBe("earlyBirdAfterLate");
+    const end = (until: string, late: FeesData["late"] = null) =>
+      check({ earlyBird: { ...EARLY, until }, late }).earlyBirdEnd;
+    expect(end("")).toBe("earlyBirdEndRequired");
+    expect(end("2099-01-09T12:00")).toBeUndefined();
+    expect(end("2099-01-09T12:01")).toBe("earlyBirdAfterDeadline");
+    expect(end("2099-01-07T12:00", LATE)).toBeUndefined();
+    expect(end("2099-01-07T12:01", LATE)).toBe("earlyBirdAfterLate");
+  });
+
+  it("starts the late fee 24 to 72 hours before the deadline", () => {
+    const start = (hoursBefore: number | null) =>
+      check({ late: { ...LATE, hoursBefore } }).lateStart;
+    expect(start(null)).toBe("lateStartRequired");
+    expect(start(72)).toBeUndefined();
+    expect(start(72 + 1 / 60)).toBe("lateStartWindow");
+    expect(start(24)).toBeUndefined();
+    expect(start(24 - 1 / 60)).toBe("lateStartWindow");
   });
 
   it("needs the late fee, and a deadline to count it back from", () => {

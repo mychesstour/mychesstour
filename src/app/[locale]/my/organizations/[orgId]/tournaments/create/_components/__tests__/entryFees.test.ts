@@ -3,17 +3,16 @@ import {
   NO_FEES,
   blankTier,
   fromEntryFees,
-  fromValidUntilTimestamp,
+  hoursBeforeDeadline,
   lateFrom,
   toEntryFees,
-  toValidUntilTimestamp,
 } from "../entryFees";
 import type { FeeTier, FeesData } from "../../types";
 import type { EntryFeeInput } from "@/lib/tournaments/entry-fees";
 import { feeRow } from "@/test/entry-fees";
 
 const DEADLINE = "2026-03-09T16:00:00.000Z";
-const EARLY = "2026-02-19T23:59:59+08:00";
+const EARLY = "2026-02-19T18:30:00+08:00";
 const LATE = "2026-03-07T16:00:00.000Z";
 const SCHEDULE = { registrationDeadline: DEADLINE };
 
@@ -40,7 +39,7 @@ const early = (cents: number) => ({
 const late = (cents: number) => ({ late_from: LATE, late_fee_cents: cents });
 
 const PERIODS = {
-  earlyBird: { discount: 20, lastDay: "2026-02-19" },
+  earlyBird: { discount: 20, until: "2026-02-19T18:30" },
   late: { fee: 10, hoursBefore: 48 },
 } as const;
 
@@ -135,13 +134,27 @@ describe("toEntryFees", () => {
     );
   });
 
-  it("ends the early bird at the deadline when its last day runs past it", () => {
-    const fees = data({ standardFee: 50, earlyBird: PERIODS.earlyBird });
-    const until = (registrationDeadline: string) =>
-      toEntryFees(fees, { registrationDeadline })[0].early_bird_until;
+  it("ends the early bird at the time set, in the venue's zone", () => {
+    const until = (timeZone: string) =>
+      toEntryFees(data({ standardFee: 50, earlyBird: PERIODS.earlyBird }), {
+        ...SCHEDULE,
+        timeZone,
+      })[0].early_bird_until;
+    expect(until("Asia/Kuala_Lumpur")).toBe(EARLY);
+    expect(until("Asia/Bangkok")).toBe("2026-02-19T18:30:00+07:00");
+  });
 
-    expect(until("2026-02-19T10:00:00.000Z")).toBe("2026-02-19T10:00:00.000Z");
-    expect(until("2026-02-25T10:00:00.000Z")).toBe(EARLY);
+  it("starts the late fee at any time, and moves it with the deadline", () => {
+    const hoursBefore = hoursBeforeDeadline(
+      DEADLINE,
+      "2026-03-07T21:07:00+08:00",
+    );
+    const from = (registrationDeadline: string) =>
+      toEntryFees(data({ standardFee: 50, late: { fee: 10, hoursBefore } }), {
+        registrationDeadline,
+      })[0].late_from;
+    expect(from(DEADLINE)).toBe("2026-03-07T13:07:00.000Z");
+    expect(from("2026-03-10T16:00:00.000Z")).toBe("2026-03-08T13:07:00.000Z");
   });
 
   it("leaves out a zero lower bound, which every rating and age meets", () => {
@@ -184,7 +197,7 @@ describe("fromEntryFees", () => {
 
     expect(form).toMatchObject({
       standardFee: 100,
-      earlyBird: { discount: 20, lastDay: "2026-02-19", source: EARLY },
+      earlyBird: { discount: 20, until: "2026-02-19T18:30", source: EARLY },
       late: { fee: 10, hoursBefore: 48 },
       sameOffsets: true,
       preservedFees: [],
@@ -258,44 +271,29 @@ describe("round trip", () => {
     expect(toEntryFees(form)).toEqual(stored);
   });
 
-  it("keeps the stored early-bird instant until the organizer picks a day", () => {
+  it("keeps the stored early-bird instant until the organizer changes it", () => {
+    const stored = "2026-02-19T23:59:59+08:00";
     const form = fromEntryFees(
-      rows(
-        fee({
-          early_bird_until: "2026-02-19T20:00:00+08:00",
-          early_bird_discount_cents: 1000,
-        }),
-      ),
+      rows(fee({ early_bird_until: stored, early_bird_discount_cents: 1000 })),
     );
+    expect(form.earlyBird!.until).toBe("2026-02-19T23:59");
+    expect(toEntryFees(form)[0].early_bird_until).toBe(stored);
+    form.earlyBird!.until = "2026-02-20T09:15";
     expect(toEntryFees(form)[0].early_bird_until).toBe(
-      "2026-02-19T20:00:00+08:00",
-    );
-    form.earlyBird!.lastDay = "2026-02-20";
-    expect(toEntryFees(form)[0].early_bird_until).toBe(
-      "2026-02-20T23:59:59+08:00",
+      "2026-02-20T09:15:00+08:00",
     );
   });
 });
 
 describe("period instants", () => {
-  it("ends the early bird when the day ends at the venue", () => {
-    expect(toValidUntilTimestamp("2026-02-19")).toBe(EARLY);
-    expect(toValidUntilTimestamp("2026-02-19", "Asia/Bangkok")).toBe(
-      "2026-02-19T23:59:59+07:00",
-    );
-  });
-
-  it("reduces a stored instant to its calendar date at the venue", () => {
-    expect(fromValidUntilTimestamp(EARLY)).toBe("2026-02-19");
-    expect(fromValidUntilTimestamp("2026-02-19T20:00:00Z")).toBe("2026-02-20");
-    expect(fromValidUntilTimestamp(null)).toBe("");
-  });
-
   it("counts the late fee back from the registration deadline", () => {
     expect(lateFrom(DEADLINE, 48)).toBe(LATE);
     expect(lateFrom("2026-03-09T20:00:00+08:00", 24)).toBe(
       "2026-03-08T12:00:00.000Z",
     );
     expect(lateFrom(null, 48)).toBeNull();
+    expect(lateFrom(DEADLINE, null)).toBeNull();
+    expect(hoursBeforeDeadline(DEADLINE, LATE)).toBe(48);
+    expect(hoursBeforeDeadline(null, LATE)).toBeNull();
   });
 });

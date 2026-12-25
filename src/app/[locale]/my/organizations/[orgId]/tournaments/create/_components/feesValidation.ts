@@ -5,7 +5,13 @@ import {
   toInstantInTimeZone,
 } from "@/lib/tournaments/datetime";
 import type { FeesData, FeeTier } from "../types";
-import { earlyBirdUntil, lateFrom, offsetsOf, toCents } from "./entryFees";
+import {
+  LATE_START_WINDOW_HOURS,
+  earlyBirdUntil,
+  lateFrom,
+  offsetsOf,
+  toCents,
+} from "./entryFees";
 
 export type ErrorKey = keyof (typeof messages)["Wizard"]["fees"]["errors"];
 
@@ -24,7 +30,7 @@ type TierErrors = Partial<
 
 export type FeesErrors = Partial<
   Record<
-    "standardFee" | "discount" | "lastDay" | "lateFee" | "lateStart",
+    "standardFee" | "discount" | "earlyBirdEnd" | "lateFee" | "lateStart",
     ErrorKey
   >
 > & { tiers: Record<string, TierErrors> };
@@ -52,6 +58,18 @@ function offsetError(
   if (offset === "") return required;
   if (offset < 0) return "negative";
   return shared && offset === 0 ? required : undefined;
+}
+
+function lateStartError(
+  deadline: string | null,
+  hoursBefore: number | null,
+): ErrorKey | undefined {
+  if (deadline === null) return "deadlineFirst";
+  if (hoursBefore === null) return "lateStartRequired";
+  const { earliest, latest } = LATE_START_WINDOW_HOURS;
+  return hoursBefore > earliest || hoursBefore < latest
+    ? "lateStartWindow"
+    : undefined;
 }
 
 function leavesTooLittle(data: FeesData, tier: FeeTier | null): boolean {
@@ -102,7 +120,7 @@ export function validateFees(
   set("standardFee", amountError(data.standardFee, "standardRequired"));
 
   if (data.earlyBird) {
-    const { discount, lastDay } = data.earlyBird;
+    const { discount } = data.earlyBird;
     set(
       "discount",
       offsetError(discount, data.sameOffsets, "discountRequired") ??
@@ -110,10 +128,10 @@ export function validateFees(
     );
     const until = earlyBirdUntil(data.earlyBird, timeZone);
     set(
-      "lastDay",
+      "earlyBirdEnd",
       until === null
-        ? "lastDayRequired"
-        : registrationDeadline && lastDay > registrationDeadline.slice(0, 10)
+        ? "earlyBirdEndRequired"
+        : deadline !== null && Date.parse(until) > Date.parse(deadline)
           ? "earlyBirdAfterDeadline"
           : lateStart !== null &&
             Date.parse(until) > Date.parse(lateStart) &&
@@ -126,7 +144,7 @@ export function validateFees(
       "lateFee",
       offsetError(data.late.fee, data.sameOffsets, "lateFeeRequired"),
     );
-    set("lateStart", lateStart === null && "deadlineFirst");
+    set("lateStart", lateStartError(deadline, data.late.hoursBefore));
   }
 
   for (const tier of data.tiers) {
