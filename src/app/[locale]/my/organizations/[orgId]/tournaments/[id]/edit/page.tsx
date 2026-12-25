@@ -1,3 +1,4 @@
+import type { EntryFee } from "@/lib/tournaments/entry-fees";
 import { redirect, notFound } from "next/navigation";
 import { localePath } from "@/i18n/server";
 import type { Metadata } from "next";
@@ -17,11 +18,10 @@ import { toScheduleRows } from "@/app/[locale]/my/organizations/[orgId]/tourname
 import type {
   PersistedRestriction,
   PersistedState,
-  StoredEntryFees,
 } from "@/app/[locale]/my/organizations/[orgId]/tournaments/create/types";
 import WizardShell from "@/app/[locale]/my/organizations/[orgId]/tournaments/create/_components/WizardShell";
 import { fromPersistedRestrictions } from "@/app/[locale]/my/organizations/[orgId]/tournaments/create/_components/restrictions";
-import { fromPersistedEntryFees } from "@/app/[locale]/my/organizations/[orgId]/tournaments/create/_components/entryFees";
+import { fromEntryFees } from "@/app/[locale]/my/organizations/[orgId]/tournaments/create/_components/entryFees";
 import {
   getTodayInTimeZone,
   resolveTimeZone,
@@ -72,7 +72,7 @@ interface TournamentForEdit {
   max_participants: number | null;
   commission_rate: number | null;
   commission_min_cents: number | null;
-  entry_fees: StoredEntryFees | null;
+  entry_fees: EntryFee[] | null;
   prizes: PrizesJson | null;
   restrictions: PersistedRestriction[] | null;
   schedule?: ScheduleItem[];
@@ -162,7 +162,7 @@ function buildInitialData(t: TournamentForEdit): PersistedState {
     schedule: toScheduleRows(t.schedule ?? [], timeZone),
   };
 
-  const feesData = fromPersistedEntryFees(t.entry_fees, timeZone);
+  const feesData = fromEntryFees(t.entry_fees, timeZone);
 
   const prizeCategories = (t.prizes?.categories ?? []).map((cat, ci) => ({
     id: `cat-${ci}`,

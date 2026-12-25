@@ -31,6 +31,16 @@ import {
 import { revalidateTag } from "next/cache";
 import { NextRequest, NextResponse } from "next/server";
 import { internalErrorResponse } from "@/lib/http/internal-error";
+import {
+  entryFeeInputOf,
+  sameEntryFees,
+  sortedEntryFees,
+  type EntryFeeInput,
+} from "@/lib/tournaments/entry-fees";
+import {
+  entryFeesErrorResponse,
+  parseEntryFees,
+} from "@/app/api/v1/organizations/_lib/entry-fees";
 import { hasPaidRegistration } from "@/services/payments/paid-registration";
 import { withAuditContext } from "@/services/supabase/audit-context";
 import type { Json, TablesUpdate } from "@/services/supabase/database";
@@ -81,11 +91,6 @@ interface TimeControlInput {
   delay_seconds?: number;
 }
 
-type EntryFeesInput = {
-  standard?: { amount_cents?: number };
-  additional?: Json[];
-};
-
 type Restriction = {
   type: string;
   value?: string;
@@ -114,7 +119,7 @@ interface UpdateTournamentBody {
   max_participants?: unknown;
   is_fide_rated?: unknown;
   is_national_rated?: unknown;
-  entry_fees?: EntryFeesInput;
+  entry_fees?: unknown;
   prizes?: PrizesInput;
   restrictions?: Restriction[];
 }
@@ -171,6 +176,7 @@ async function resolvePermission(
 
 interface ExistingTournament extends PublishableTournament {
   id: string;
+  entry_fees: EntryFeeInput[];
   status: string;
   start_date: string;
   end_date: string;
@@ -252,6 +258,12 @@ function changedFields(
       );
     }
     if (!(f in patch)) return false;
+    if (f === "entry_fees") {
+      return !sameEntryFees(
+        patch.entry_fees as EntryFeeInput[],
+        existing.entry_fees,
+      );
+    }
     // An instant: the client sends `...Z`, the column reads back `...+00:00`.
     if (f === "registration_deadline") {
       const next = patch[f] as string | null;
@@ -455,7 +467,7 @@ async function handlePatch(
       // row as it will be after the patch, so both need the current values.
       // venue_country/venue_state are also needed because the timezone is
       // derived from the pair, and a patch may only carry one half of it.
-      "id, status, name, description, venue_name, venue_city, venue_state, venue_country, timezone, start_date, end_date, registration_deadline, registration_closed_at, time_control_category, rounds, format, base_minutes, increment_seconds, delay_seconds, is_fide_rated, is_national_rated, max_rating, min_age, max_age, age_cutoff_date, nationality, gender, entry_fees, prizes, max_participants",
+      "id, status, name, description, venue_name, venue_city, venue_state, venue_country, timezone, start_date, end_date, registration_deadline, registration_closed_at, time_control_category, rounds, format, base_minutes, increment_seconds, delay_seconds, is_fide_rated, is_national_rated, max_rating, min_age, max_age, age_cutoff_date, nationality, gender, prizes, max_participants, fees:tournament_entry_fees(*)",
     )
     .eq("id", id)
     .eq("organization_id", orgId)
@@ -484,7 +496,8 @@ async function handlePatch(
     );
   }
 
-  const patch: TablesUpdate<"tournaments"> = {};
+  const patch: TablesUpdate<"tournaments"> & { entry_fees?: EntryFeeInput[] } =
+    {};
 
   if ("name" in body) {
     const name = typeof body.name === "string" ? body.name.trim() : "";
@@ -650,12 +663,10 @@ async function handlePatch(
       typeof body.is_national_rated === "boolean" ? body.is_national_rated : false;
   }
 
-  if ("entry_fees" in body && body.entry_fees) {
-    const ef = body.entry_fees;
-    patch.entry_fees = {
-      standard: ef.standard ?? { amount_cents: 0 },
-      additional: Array.isArray(ef.additional) ? ef.additional : [],
-    };
+  if ("entry_fees" in body) {
+    const entryFees = parseEntryFees(body.entry_fees);
+    if (!entryFees.ok) return entryFees.response;
+    patch.entry_fees = entryFees.fees;
   }
 
   if ("prizes" in body) {
@@ -698,6 +709,25 @@ async function handlePatch(
     patch.age_cutoff_date = ageCutoffDate(patch.start_date);
   }
 
+  const { fees: existingFees, ...existingRow } = existing;
+  const tournament = {
+    ...existingRow,
+    entry_fees: sortedEntryFees(existingFees).map(entryFeeInputOf),
+  } as ExistingTournament;
+
+  const feesAfter = patch.entry_fees ?? tournament.entry_fees;
+  const cutoffAfter =
+    "age_cutoff_date" in patch
+      ? patch.age_cutoff_date
+      : tournament.age_cutoff_date;
+  if (cutoffAfter == null && feesAfter.some((f) => f.tier === "age_based")) {
+    patch.age_cutoff_date = ageCutoffDate(
+      typeof patch.start_date === "string"
+        ? patch.start_date
+        : tournament.start_date,
+    );
+  }
+
   if (Object.keys(patch).length === 0) {
     return NextResponse.json(
       {
@@ -710,7 +740,6 @@ async function handlePatch(
     );
   }
 
-  const tournament = existing as ExistingTournament;
   const changed = changedFields(tournament, patch);
 
   const freezeError = await checkEditFreeze(id, tournament, patch, changed);
@@ -719,14 +748,24 @@ async function handlePatch(
   const publishableError = checkStillPublishable(tournament, patch, changed);
   if (publishableError) return publishableError;
 
-  const { data: updated, error: updateError } = await supabaseAdmin
-    .from("tournaments")
-    .update(patch)
-    .eq("id", id)
+  const { entry_fees: newFees, ...columns } = patch;
+  const updateQuery = changed.includes("entry_fees")
+    ? supabaseAdmin.rpc("update_tournament", {
+        p_tournament_id: id,
+        p_user_id: claims.id,
+        p_columns: columns as Json,
+        p_fees: (newFees ?? []) as unknown as Json,
+      })
+    : Object.keys(columns).length > 0
+      ? supabaseAdmin.from("tournaments").update(columns).eq("id", id)
+      : supabaseAdmin.from("tournaments").select().eq("id", id);
+  const { data: updated, error: updateError } = await updateQuery
     .select("id, slug, name, status, updated_at")
     .single();
 
   if (updateError) {
+    const feesError = entryFeesErrorResponse(updateError);
+    if (feesError) return feesError;
     const taken = seatsTakenFrom(updateError);
     if (taken !== null) {
       return NextResponse.json(

@@ -1,10 +1,10 @@
+import { legacyEntryFees, type EntryFee } from "@/lib/tournaments/entry-fees";
 import {
   getAppPlayerId,
   getAuthClaims,
 } from "@/services/supabase/permission";
 import { supabaseAdmin } from "@/services/supabase/admin";
 import { NextRequest, NextResponse } from "next/server";
-import type { EntryFees } from "@/app/[locale]/tournaments/types";
 import { internalErrorResponse } from "@/lib/http/internal-error";
 import { registrationRefund, refundState } from "@/lib/refunds/state";
 import { resolveTimeZone } from "@/lib/tournaments/datetime";
@@ -42,7 +42,7 @@ type TournamentRow = {
   base_minutes: number;
   increment_seconds: number;
   delay_seconds: number;
-  entry_fees: EntryFees;
+  entry_fees: EntryFee[];
   status: string;
 };
 
@@ -214,7 +214,8 @@ async function handleGet(request: NextRequest): Promise<NextResponse> {
     .select(
       `id, player_id, fee_tier, status, registered_at, confirmed_at, current_payment_id,
       tournaments!inner (
-        id, slug, name, start_date, end_date, timezone, venue_name, venue_state, time_control_category, rounds, format, base_minutes, increment_seconds, delay_seconds, entry_fees, status
+        id, slug, name, start_date, end_date, timezone, venue_name, venue_state, time_control_category, rounds, format, base_minutes, increment_seconds, delay_seconds, status,
+        entry_fees:tournament_entry_fees(*)
       ),
       refunds (refund_amount_cents, requested_at, processed_at, failed_at)`,
     )
@@ -252,7 +253,7 @@ async function handleGet(request: NextRequest): Promise<NextResponse> {
   ]);
 
   const formatted = rows.map((row) => {
-    const fees = row.tournaments.entry_fees;
+    const fees = legacyEntryFees(row.tournaments.entry_fees);
     let entry_fee_cents: number | null = null;
     if (fees) {
       if (row.fee_tier === "standard") {

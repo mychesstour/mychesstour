@@ -29,14 +29,13 @@ BEGIN
   INSERT INTO tournaments (
     organization_id, name, venue_name, venue_state, venue_city,
     start_date, end_date, registration_deadline,
-    time_control_category, rounds, format, base_minutes, increment_seconds, entry_fees, prizes, max_participants, status, slug, published_at, registration_closed_at
+    time_control_category, rounds, format, base_minutes, increment_seconds, prizes, max_participants, status, slug, published_at, registration_closed_at
   ) VALUES (
     p_org, p_name, 'Venue', 'Selangor', 'Address',
     v_today + p_end_offset - 1, v_today + p_end_offset,
     (v_today + p_end_offset - 1)::timestamptz - interval '1 day',
     'classical', 9, 'swiss',
     90, 30,
-    '{"standard": {"amount_cents": 10000}}',
     p_prizes, 100, p_status::tournament_status, CASE WHEN (p_status::tournament_status)::text <> 'draft' THEN 't-' || gen_random_uuid() END, CASE WHEN (p_status::tournament_status)::text <> 'draft' THEN ((v_today + p_end_offset - 1)::timestamptz - interval '1 day') - interval '1 day' END, CASE WHEN (p_status::tournament_status)::text <> 'draft' THEN ((v_today + p_end_offset - 1)::timestamptz - interval '1 day') END
   ) RETURNING id INTO v_t;
   RETURN v_t;

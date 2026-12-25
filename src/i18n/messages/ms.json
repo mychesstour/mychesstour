@@ -1553,7 +1553,8 @@
       "early_bird": "Awal",
       "titled_players": "Pemain Bergelar",
       "rating_based": "Berdasarkan Rating",
-      "age_based": "Berdasarkan Umur"
+      "age_based": "Berdasarkan Umur",
+      "oku": "OKU"
     },
     "commission": {
       "fixed": "Kadar kejohanan ini ditetapkan pada {rate} semasa ia diterbitkan.",
@@ -1564,7 +1565,7 @@
     },
     "fees": {
       "heading": "Yuran Penyertaan",
-      "intro": "Tetapkan yuran standard, kemudian tambah peringkat pilihan untuk diskaun awal, pemain bergelar, berdasarkan rating atau berdasarkan umur.",
+      "intro": "Tetapkan yuran standard, kemudian tambah peringkat pilihan untuk diskaun awal, pemain bergelar, berdasarkan rating, berdasarkan umur atau OKU.",
       "commissionBanner": "MY Chess Tour menolak komisen platformnya daripada setiap yuran penyertaan. Pemain membayar yuran yang anda tetapkan, dan anda menerima bakinya. Untuk mengekalkan margin anda, naikkan yuran anda untuk menampungnya.",
       "commissionBannerRate": "MY Chess Tour menolak komisen platformnya sebanyak <strong>{rate}</strong> daripada setiap yuran penyertaan. Pemain membayar yuran yang anda tetapkan, dan anda menerima bakinya. Untuk mengekalkan margin anda, naikkan yuran anda untuk menampungnya.",
       "playerPays": "Pemain membayar",
@@ -1591,6 +1592,8 @@
       "errors": {
         "standardRequired": "Yuran standard diperlukan.",
         "negative": "Yuran tidak boleh negatif.",
+        "minimumFee": "Yuran berbayar sekurang-kurangnya RM5.",
+        "earlyBirdBelowStandard": "Mesti kurang daripada yuran standard, dan sekurang-kurangnya RM5.",
         "amountRequired": "Jumlah yuran diperlukan.",
         "validUntilRequired": "Tarikh sah sehingga diperlukan.",
         "titlesRequired": "Pilih sekurang-kurangnya satu gelaran.",
@@ -1601,7 +1604,8 @@
         "ageFromRequired": "Umur dari diperlukan.",
         "ageToRequired": "Umur hingga diperlukan.",
         "ageOrder": "Mestilah ≥ umur dari."
-      }
+      },
+      "okuHint": "Pemain dengan kad OKU yang disahkan akan melihat pilihan yuran ini."
     },
     "review": {
       "heading": "Semak & Terbitkan",
@@ -1974,6 +1978,8 @@
     "updateTournamentRole": "Peranan admin atau pemilik diperlukan untuk mengemas kini kejohanan",
     "publishTournamentRole": "Peranan admin atau pemilik diperlukan untuk menerbitkan kejohanan",
     "invalidFormat": "Pilih format, sistem pasangan dan kawalan masa daripada senarai; pusingan dan masa mestilah nombor bulat",
+    "invalidEntryFees": "Yuran penyertaan tidak sah: yuran berbayar sekurang-kurangnya RM5, harga awal masih sekurang-kurangnya RM5, dan yuran percuma tiada harga awal atau yuran lewat",
+    "entryFeesFrozen": "Yuran penyertaan tidak boleh diubah selepas pemain mendaftar",
     "timeControlCategory": "Kawalan masa tidak sepadan dengan kategorinya: blitz ialah 10 minit atau kurang (minit asas campur saat tambahan), rapid lebih 10 dan kurang 60, klasik 60 atau lebih",
     "invalidNationalityRestriction": "Pilih sekatan kewarganegaraan daripada senarai negara",
     "invalidRestrictions": "Sekatan boleh berupa julat umur, rating maksimum, jantina atau kewarganegaraan",

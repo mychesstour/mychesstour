@@ -9,6 +9,7 @@
 
 import type { PrizeFundingSource } from "@/lib/tournaments/prize-funding";
 import type { RestrictionItem } from "@/lib/tournaments/restrictions";
+import type { EntryFeeInput } from "@/lib/tournaments/entry-fees";
 
 // =============================================
 // WIZARD STATE
@@ -95,33 +96,31 @@ export interface FormatData {
 }
 
 /**
- * Tier discriminator, shared by the wizard and the stored JSON. These strings
- * are also what `registrations.fee_tier` records and what checkout matches a
- * registration against, so they are not a display concern — see
- * Wizard.tierTypes in the message catalogues for the UI copy.
+ * The fee tiers the wizard edits. `early_bird` is the standard fee's early-bird
+ * price; the others are rows of `tournament_entry_fees`. These strings are also
+ * what `registrations.fee_tier` records and what checkout matches a
+ * registration against — see Wizard.tierTypes for the UI copy.
  */
 export type TierType =
   | "early_bird"
   | "titled_players"
   | "rating_based"
-  | "age_based";
+  | "age_based"
+  | "oku";
 
 /**
- * A fee tier as the wizard edits it. No row id: the tier type is unique within
- * a tournament (FeesStep only offers types not already present), so it is the
+ * A fee tier as the wizard edits it. No row id: the wizard offers each tier
+ * type once (FeesStep only offers types not already present), so it is the
  * row key. Amounts are in ringgit and bounds may be "" while a field is
- * cleared — see entryFees.ts for the conversion to the stored shape.
+ * cleared; `ageTo` is the oldest age that qualifies, one under `max_age`.
  */
 export interface FeeTier {
   type: TierType;
   amount: number | "";
   validUntil: string;
   /**
-   * The `valid_until` instant this tier hydrated from, kept so an untouched
-   * tier can be written back byte-for-byte. `validUntil` above is only its
-   * calendar date, so re-deriving an instant from it would rewrite any value
-   * not already anchored to end-of-day — and `entry_fees` is compared exactly
-   * by the money-field freeze. Absent on tiers the organizer just added.
+   * The `early_bird_until` instant this tier hydrated from, kept so an untouched
+   * date is written back as it was: `validUntil` is only its calendar date.
    */
   validUntilSource?: string;
   titles: string[];
@@ -129,24 +128,26 @@ export interface FeeTier {
   ratingTo: number | "";
   ageFrom: number | "";
   ageTo: number | "";
+  periods?: FeePeriods;
 }
+
+export type FeePeriods = Pick<
+  EntryFeeInput,
+  | "early_bird_until"
+  | "early_bird_discount_cents"
+  | "late_from"
+  | "late_fee_cents"
+>;
 
 export interface FeesData {
   standardFee: number | "";
   tiers: FeeTier[];
   /**
-   * Tiers the wizard has no editor for (the canonical gender/oku tiers), held
-   * at their original index so they can be spliced back on save. Dropping them
-   * silently deleted a tournament's pricing and, because `entry_fees` is
-   * compared exactly, made every save look like a money-field edit.
+   * What the wizard has no editor for yet (a late fee, a nationality fee, a second
+   * fee of one tier), carried through so a save doesn't delete it.
    */
-  preservedTiers: PreservedFeeTier[];
-}
-
-export interface PreservedFeeTier {
-  /** Index in the stored `additional` array. jsonb arrays compare in order. */
-  index: number;
-  tier: StoredFeeTier;
+  standardLate: Pick<EntryFeeInput, "late_from" | "late_fee_cents"> | null;
+  preservedFees: EntryFeeInput[];
 }
 
 export interface PrizeRow {
@@ -217,50 +218,3 @@ export interface PersistedState {
  * wizard-created restrictions actually enforce.
  */
 export type PersistedRestriction = RestrictionItem;
-
-// =============================================
-// ENTRY FEES — canonical `tournaments.entry_fees` JSON
-// See entryFees.ts for the mapping to and from FeesData.
-// =============================================
-
-/** A tier as the wizard writes it. */
-export interface PersistedFeeTier {
-  type: TierType;
-  amount_cents: number;
-  valid_until?: string;
-  titles?: string[];
-  rating_min?: number;
-  rating_max?: number;
-  age_min?: number;
-  age_max?: number;
-}
-
-export interface PersistedEntryFees {
-  standard: { amount_cents: number };
-  /**
-   * `StoredFeeTier` is in the union because tiers the wizard cannot edit are
-   * carried through untouched rather than rewritten — see FeesData.preservedTiers.
-   */
-  additional: (PersistedFeeTier | StoredFeeTier)[];
-}
-
-/**
- * A tier as it comes back out of the jsonb column: `type` widened because tiers
- * the wizard cannot express (gender/oku) are part of the canonical model, and
- * every field nullable because nothing constrains the column's contents.
- */
-export interface StoredFeeTier {
-  type: string;
-  amount_cents?: number;
-  valid_until?: string | null;
-  titles?: string[] | null;
-  rating_min?: number | null;
-  rating_max?: number | null;
-  age_min?: number | null;
-  age_max?: number | null;
-}
-
-export interface StoredEntryFees {
-  standard?: { amount_cents?: number } | null;
-  additional?: StoredFeeTier[] | null;
-}

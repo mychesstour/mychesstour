@@ -913,25 +913,26 @@ Constraints on `tournament_details`:
 
 ### tournament_entry_fees
 
-A tournament's entry fees, one row per fee: the `standard` fee anyone eligible pays, plus optional fees with their own price for the players who qualify (titled players, a rating band, unrated players, an age band). Replaces the `tournaments.entry_fees` jsonb. Several fees may share a tier with different conditions, e.g. `titled_players` GM and IM free plus `titled_players` FM and CM RM5, or `age_based` U12 RM20 plus U18 RM30; only `standard` and `unrated`, which have no conditions, are one per tournament. A fee's conditions are its columns and apply to that fee only; conditions may overlap between fees. A player pays one fee they qualify for, on top of meeting the tournament's restrictions (`tournaments.max_rating`, `min_age`, `max_age`, `nationality`, `gender`).
+A tournament's entry fees, one row per fee: the `standard` fee anyone eligible pays, plus optional fees with their own price for the players who qualify (titled players, a rating band, an age band, a nationality, OKU players). A fee has one kind of condition, its tier's; kinds aren't combined. Replaces the `tournaments.entry_fees` jsonb. Several fees may share a tier with different conditions, e.g. `titled_players` GM and IM free plus `titled_players` FM and CM RM5, or `age_based` U12 RM20 plus U18 RM30; only `standard` and `oku`, which have no condition columns, are one per tournament. A fee's conditions are its columns and apply to that fee only; conditions may overlap between fees. A player pays one fee they qualify for, on top of meeting the tournament's restrictions (`tournaments.max_rating`, `min_age`, `max_age`, `nationality`, `gender`).
 
 - **Written only by `replace_tournament_entry_fees`**, which saves the whole set at once (like `replace_tournament_schedule`). It numbers the fees 1, 2, 3, … in the order given, so a fee's `id` is its number within the tournament, and it refuses once any registration references one of the tournament's fees; from then on they don't change, except that an approved reschedule moves every `early_bird_until` and `late_from` by the shift (`review_tournament_reschedule`, was `shift_entry_fee_validity`).
 - **Checkout prices from this table.** `start_checkout` takes each participant's fee id (with the tournament, the fee's key), reads `amount_cents` here and checks the fee's conditions itself, instead of trusting the amount and tier the route sends (today it only checks the tier is an enum value).
 - **Each tier has its own early bird and late fee**, both optional. The price of a tier is its `amount_cents`, minus its `early_bird_discount_cents` before its `early_bird_until`, or plus its `late_fee_cents` from its `late_from` until registration closes; in between it is `amount_cents`. A free tier has neither, so it stays free in every period. The price is fixed when the checkout starts. So a payment's period follows from its `gross_amount_cents` against the tier's `amount_cents` (lower = early bird, higher = late), with no column for it.
-- **Rating and age are judged as for the restrictions:** the rating the tournament is rated on, age by `tournaments.age_cutoff`, `min_age` inclusive and `max_age` exclusive (see Age rules under [tournaments](#tournaments)). An unrated player (no rating on that list) qualifies for `unrated` and for a `rating_based` tier with only `max_rating`, not for one with `min_rating`. `unrated` has no condition columns.
+- **Rating and age are judged as for the restrictions:** the rating the tournament is rated on, age by `tournaments.age_cutoff`, `min_age` inclusive and `max_age` exclusive (see Age rules under [tournaments](#tournaments)). An unrated player (no rating on that list) qualifies for a `rating_based` tier with only `max_rating`, not for one with `min_rating`. `oku` has no condition columns: it is for a player whose OKU card is approved (`oku_verified`). There is no fee for unrated players; the standard fee is what a player who qualifies for nothing else pays.
 - **Conditions are checked on drafts too**, like the RM5 minimum: a tier can't be saved without the condition that defines it.
 
 | column          | data_type               | required / optional       | usage / purpose                                                                                 | visibility |
 | --------------- | ----------------------- | ------------------------- | ----------------------------------------------------------------------------------------------- | --- |
 | `id`            | `smallint`              | required                  | Fee number within the tournament, from 1, set by `replace_tournament_entry_fees`; per tournament, so it reveals nothing about other tournaments, and not a `uuid`. | public |
 | `tournament_id` | `uuid`                  | required                  | The tournament.                                                                                 | public |
-| `tier`          | `entry_fee_tier`        | required                  | `standard`, `titled_players`, `rating_based`, `unrated` or `age_based`.                         | public |
+| `tier`          | `entry_fee_tier`        | required                  | `standard`, `titled_players`, `rating_based`, `age_based`, `nationality` or `oku`.                         | public |
 | `amount_cents`  | `integer`               | required                  | The fee in sen: free (0) or at least RM5 (500).                                                 | public |
 | `titles`        | `chess_title[]`         | optional                  | `titled_players` only: the titles that qualify.                                                 | public |
 | `min_rating`    | `smallint`              | optional                  | `rating_based` only: lowest rating that qualifies.                                              | public |
 | `max_rating`    | `smallint`              | optional                  | `rating_based` only: highest rating that qualifies.                                             | public |
 | `min_age`       | `smallint`              | optional                  | `age_based` only: the player is at least this age by `tournaments.age_cutoff`.             | public |
 | `max_age`       | `smallint`              | optional                  | `age_based` only: the player is under this age by `tournaments.age_cutoff` (12 = U12).     | public |
+| `nationality`   | `char(2)`               | optional                  | `nationality` only: the ISO alpha-2 country the player holds.                                   | public |
 | `early_bird_until`          | `timestamptz` | optional | End of this tier's early-bird period (the end of the chosen day at the venue); NULL = no early bird. | public |
 | `early_bird_discount_cents` | `integer`     | optional | Early-bird discount in sen, taken off `amount_cents` until `early_bird_until`.                        | public |
 | `late_from`                 | `timestamptz` | optional | Start of this tier's late period, 24 to 48 hours before round 1; NULL = no late fee.                 | public |
@@ -941,7 +942,7 @@ A tournament's entry fees, one row per fee: the `standard` fee anyone eligible p
 Constraints on `tournament_entry_fees`:
 
 - Primary key: `(tournament_id, id)`: the target of the fee foreign keys from `registrations` and `payments`
-- Unique `(tournament_id, tier)` where `tier IN ('standard', 'unrated')` (index `uq_tournament_entry_fees_one_unconditioned`): one `standard` and at most one `unrated` fee per tournament
+- Unique `(tournament_id, tier)` where `tier IN ('standard', 'oku')` (index `uq_tournament_entry_fees_one_unconditioned`): one `standard` and at most one `oku` fee per tournament
 - Foreign key `tournament_id` → `tournaments(id)`, on delete cascade
 - `chk_tournament_entry_fees_id`: `id >= 1`
 - `chk_tournament_entry_fees_amount`: `(amount_cents = 0) OR (amount_cents >= 500)`; replaces the jsonpath `chk_tournaments_entry_fee_minimum`
@@ -950,6 +951,8 @@ Constraints on `tournament_entry_fees`:
 - `chk_tournament_entry_fees_rating_range`: `(min_rating > 0) AND (max_rating > 0) AND (min_rating <= max_rating)`
 - `chk_tournament_entry_fees_age`: `(tier = 'age_based') = ((min_age IS NOT NULL) OR (max_age IS NOT NULL))`
 - `chk_tournament_entry_fees_age_range`: `(min_age >= 0) AND (max_age > 0) AND (min_age < max_age)`
+- `chk_tournament_entry_fees_nationality`: `(tier = 'nationality') = (nationality IS NOT NULL)`
+- `chk_tournament_entry_fees_nationality_iso`: `nationality ~ '^[A-Z]{2}$'`
 - `chk_tournament_entry_fees_early_bird_shape`: `(early_bird_until IS NULL) = (early_bird_discount_cents IS NULL)`
 - `chk_tournament_entry_fees_early_bird_discount`: `(early_bird_discount_cents IS NULL) OR ((early_bird_discount_cents > 0) AND (amount_cents - early_bird_discount_cents >= 500))`; the discounted fee is still at least RM5, so a free tier has no early bird
 - `chk_tournament_entry_fees_late_fee_shape`: `(late_from IS NULL) = (late_fee_cents IS NULL)`
@@ -1560,7 +1563,7 @@ Constraints on `bug_reports`:
 | `bank_account_status`               | `pending`, `verified`, `rejected`, `name_mismatch`                                                                        |
 | `chargeback_status`                 | `open`, `reversed`, `lost`                                                                                                |
 | `chess_title`                       | `GM`, `WGM`, `IM`, `WIM`, `FM`, `WFM`, `CM`, `WCM`                                                                        |
-| `entry_fee_tier`                    | `standard`, `titled_players`, `rating_based`, `unrated`, `age_based` (was `registration_fee_tier`)                        |
+| `entry_fee_tier`                    | `standard`, `titled_players`, `rating_based`, `age_based`, `nationality`, `oku` (was `registration_fee_tier`)                        |
 | `gender`                            | `male`, `female`                                                                                                          |
 | `guardianship_age_out_stage`        | `upcoming`, `turned_18`, `ended`                                                                                          |
 | `guardianship_authorisation_method` | `player_invite`, `guardian_attestation`                                                                                   |
@@ -1796,6 +1799,7 @@ Every index in `002_indexes.sql`, in file order, and what happens to it:
 | `tournament_details` | `decline_payout_nomination` | `003_functions_triggers.sql` | The nominee declines a payout nomination | rewrite | `beneficiary_organization_id` and `beneficiary_accepted_at` move from `tournaments` to `tournament_details`; checks `payout.request`, now `payout.beneficiary.respond` |
 | `tournament_details` | `list_pending_payout_nominations` | `006_payment_functions.sql` | Payout nominations an organization can still accept | rewrite | `beneficiary_organization_id` and `beneficiary_accepted_at` move from `tournaments` to `tournament_details`; `payments` loses `status`; `type` moves from `payments` to `ledger` |
 | `tournament_details` | `fix_tournament_commission_rate` | `006_payment_functions.sql` | Trigger: fixes a tournament's commission terms when it leaves draft | rewrite | `commission_rate` moves from `tournaments` to `tournament_details`; fixes the rate and minimum from the organization's pricing plan |
+| `tournament_entry_fees` | `update_tournament` | — | The edit route's save when the fees change: the tournament's columns and `replace_tournament_entry_fees` in one transaction | new | Saved apart, a valid edit could be refused halfway, or half saved |
 | `tournament_entry_fees` | `entry_fees_without_validity` | `006_payment_functions.sql` | Entry fees with tier validity dates removed, for the reschedule guard | drop | Fees are `tournament_entry_fees` rows, frozen by `replace_tournament_entry_fees` |
 | `tournament_entry_fees` | `shift_entry_fee_validity` | `006_payment_functions.sql` | Moves entry-fee tier validity dates by a number of days | drop | `review_tournament_reschedule` moves `tournament_entry_fees.early_bird_until` and `late_from` with the dates |
 | `tournament_schedules` | `replace_tournament_schedule` | `003_functions_triggers.sql` | Replaces a tournament's whole schedule in one transaction (#524) | rewrite | `tournament_schedule_items` is now `tournament_schedules` |

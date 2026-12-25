@@ -62,7 +62,12 @@ const INITIAL: PersistedState = {
     restrictions: [],
     schedule: [],
   },
-  feesData: { standardFee: 50, tiers: [], preservedTiers: [] },
+  feesData: {
+    standardFee: 50,
+    tiers: [],
+    standardLate: null,
+    preservedFees: [],
+  },
   prizesData: { categories: [], specialPrizes: [] },
   tournamentId: TOUR_ID,
   // The Review step is the only one that shows "Save Changes".

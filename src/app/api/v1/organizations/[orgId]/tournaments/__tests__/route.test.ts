@@ -5,7 +5,7 @@ import { NextRequest } from "next/server";
 // Mocks
 // ---------------------------------------------------------------------------
 
-const { mockOrgBuilder, mockInsertBuilder, mockFrom, mockGetClaims } =
+const { mockOrgBuilder, mockInsertBuilder, mockFrom, mockGetClaims, mockRpc } =
   vi.hoisted(() => {
     function makeBuilder(finalResult: {
       data?: unknown;
@@ -23,6 +23,7 @@ const { mockOrgBuilder, mockInsertBuilder, mockFrom, mockGetClaims } =
         "single",
         "maybeSingle",
         "insert",
+        "delete",
       ]) {
         b[m] = vi.fn(() => b);
       }
@@ -43,17 +44,19 @@ const { mockOrgBuilder, mockInsertBuilder, mockFrom, mockGetClaims } =
     });
 
     const mockGetClaims = vi.fn();
+    const mockRpc = vi.fn();
 
     return {
       mockOrgBuilder,
       mockInsertBuilder,
       mockFrom,
       mockGetClaims,
+      mockRpc,
     };
   });
 
 vi.mock("@/services/supabase/admin", () => ({
-  supabaseAdmin: { from: mockFrom },
+  supabaseAdmin: { from: mockFrom, rpc: mockRpc },
 }));
 
 vi.mock("@/services/supabase/server", () => ({
@@ -79,6 +82,7 @@ vi.mock("next/headers", () => ({
 }));
 
 import { POST } from "../route";
+import { appIdFor } from "@/test/identity";
 
 // ---------------------------------------------------------------------------
 // Fixtures
@@ -117,10 +121,7 @@ const VALID_BODY = {
   max_participants: 120,
   is_fide_rated: true,
   is_national_rated: false,
-  entry_fees: {
-    standard: { amount_cents: 5000 },
-    additional: [],
-  },
+  entry_fees: [{ tier: "standard", amount_cents: 5000 }],
 };
 
 function makeRequest(
@@ -172,6 +173,7 @@ function setInsertResult(data: unknown, error: unknown = null) {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  mockRpc.mockResolvedValue({ data: [], error: null });
   setOrgResult(APPROVED_ORG);
   mockHasOrgPermission.mockResolvedValue(true);
   setInsertResult(CREATED_TOURNAMENT);
@@ -460,6 +462,91 @@ describe("POST /api/v1/organizations/[orgId]/tournaments", () => {
       expect(res.status).toBe(400);
       const body = await res.json();
       expect(body.error.code).toBe("VALIDATION_ERROR");
+    });
+  });
+
+  describe("entry fees", () => {
+    it("saves the fees through replace_tournament_entry_fees as the caller", async () => {
+      setUser();
+      const res = await POST(makeRequest(), {
+        params: Promise.resolve({ orgId: ORG_ID }),
+      });
+      expect(res.status).toBe(201);
+      expect(mockInsertBuilder.insert).toHaveBeenCalledWith(
+        expect.not.objectContaining({ entry_fees: expect.anything() }),
+      );
+      expect(mockRpc).toHaveBeenCalledWith("replace_tournament_entry_fees", {
+        p_tournament_id: TOUR_ID,
+        p_user_id: appIdFor(USER_ID),
+        p_fees: [
+          expect.objectContaining({ tier: "standard", amount_cents: 5000 }),
+        ],
+      });
+    });
+
+    it("skips the call for a draft with no fees yet", async () => {
+      setUser();
+      await POST(makeRequest(ORG_ID, { name: "My Draft" }), {
+        params: Promise.resolve({ orgId: ORG_ID }),
+      });
+      expect(mockRpc).not.toHaveBeenCalled();
+    });
+
+    it("400s on fees in the old shape, before inserting anything", async () => {
+      setUser();
+      const res = await POST(
+        makeRequest(ORG_ID, {
+          ...VALID_BODY,
+          entry_fees: { standard: { amount_cents: 5000 }, additional: [] },
+        }),
+        { params: Promise.resolve({ orgId: ORG_ID }) },
+      );
+      expect(res.status).toBe(400);
+      expect(mockInsertBuilder.insert).not.toHaveBeenCalled();
+    });
+
+    it("400s on a paid fee under RM5", async () => {
+      setUser();
+      const res = await POST(
+        makeRequest(ORG_ID, {
+          ...VALID_BODY,
+          entry_fees: [{ tier: "standard", amount_cents: 300 }],
+        }),
+        { params: Promise.resolve({ orgId: ORG_ID }) },
+      );
+      expect(res.status).toBe(400);
+      expect(mockInsertBuilder.insert).not.toHaveBeenCalled();
+    });
+
+    it("gives a tournament with an age-based fee an age cutoff", async () => {
+      setUser();
+      await POST(
+        makeRequest(ORG_ID, {
+          ...VALID_BODY,
+          entry_fees: [
+            { tier: "standard", amount_cents: 5000 },
+            { tier: "age_based", amount_cents: 2000, max_age: 12 },
+          ],
+        }),
+        { params: Promise.resolve({ orgId: ORG_ID }) },
+      );
+      expect(mockInsertBuilder.insert).toHaveBeenCalledWith(
+        expect.objectContaining({ age_cutoff_date: "2026-01-01" }),
+      );
+    });
+
+    it("removes the new draft when the fees are refused", async () => {
+      setUser();
+      mockRpc.mockResolvedValue({
+        data: null,
+        error: { code: "23514", message: "chk_tournament_entry_fees_amount" },
+      });
+      const res = await POST(makeRequest(), {
+        params: Promise.resolve({ orgId: ORG_ID }),
+      });
+      expect(res.status).toBe(400);
+      expect(mockInsertBuilder.delete).toHaveBeenCalled();
+      expect(mockInsertBuilder.eq).toHaveBeenCalledWith("id", TOUR_ID);
     });
   });
 

@@ -48,7 +48,8 @@ const initialBasicInfo: BasicInfoData = {
 const initialFeesData: FeesData = {
   standardFee: "",
   tiers: [],
-  preservedTiers: [],
+  standardLate: null,
+  preservedFees: [],
 };
 
 const initialPrizesData: PrizesData = {

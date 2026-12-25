@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { feeRow } from "@/test/entry-fees";
 import { appIdFor, playerIdFor } from "@/test/identity";
 import { NextRequest } from "next/server";
 import { GET } from "../route";
@@ -87,7 +88,7 @@ function makeRegistration(overrides: Record<string, unknown> = {}) {
       base_minutes: 10,
       increment_seconds: 5,
       delay_seconds: 0,
-      entry_fees: { standard: { amount_cents: 5000 }, additional: [] },
+      entry_fees: [feeRow()],
       status: "published",
     },
     ...overrides,
@@ -346,16 +347,12 @@ describe("GET /api/v1/me/registrations", () => {
             base_minutes: 10,
             increment_seconds: 5,
             delay_seconds: 0,
-            entry_fees: {
-              standard: { amount_cents: 5000 },
-              additional: [
-                {
-                  type: "early_bird",
-                  amount_cents: 3500,
-                  valid_until: "2026-03-01",
-                },
-              ],
-            },
+            entry_fees: [
+              feeRow({
+                early_bird_until: "2026-03-01T23:59:59+08:00",
+                early_bird_discount_cents: 1500,
+              }),
+            ],
             status: "published",
           },
         }),

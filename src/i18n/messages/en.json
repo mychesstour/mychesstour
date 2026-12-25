@@ -1553,7 +1553,8 @@
       "early_bird": "Early Bird",
       "titled_players": "Titled Players",
       "rating_based": "Rating-Based",
-      "age_based": "Age-Based"
+      "age_based": "Age-Based",
+      "oku": "OKU"
     },
     "commission": {
       "fixed": "This tournament's rate was fixed at {rate} when it was published.",
@@ -1564,7 +1565,7 @@
     },
     "fees": {
       "heading": "Entry Fees",
-      "intro": "Set the standard fee, then add optional tiers for early bird, titled players, rating-based, or age-based discounts.",
+      "intro": "Set the standard fee, then add optional tiers for early bird, titled players, rating-based, age-based, or OKU discounts.",
       "commissionBanner": "MY Chess Tour deducts its platform commission from each entry fee. Players pay the fee you set, and you receive the rest. To keep your margin, raise your fee to cover it.",
       "commissionBannerRate": "MY Chess Tour deducts its platform commission of <strong>{rate}</strong> from each entry fee. Players pay the fee you set, and you receive the rest. To keep your margin, raise your fee to cover it.",
       "playerPays": "Player pays",
@@ -1591,6 +1592,8 @@
       "errors": {
         "standardRequired": "Standard fee is required.",
         "negative": "Fee cannot be negative.",
+        "minimumFee": "A paid fee is at least RM5.",
+        "earlyBirdBelowStandard": "Must be less than the standard fee, and at least RM5.",
         "amountRequired": "Fee amount is required.",
         "validUntilRequired": "Valid-until date is required.",
         "titlesRequired": "Select at least one title.",
@@ -1601,7 +1604,8 @@
         "ageFromRequired": "Age from is required.",
         "ageToRequired": "Age to is required.",
         "ageOrder": "Must be ≥ age from."
-      }
+      },
+      "okuHint": "Players with a verified OKU card will see this fee option."
     },
     "review": {
       "heading": "Review & Publish",
@@ -1974,6 +1978,8 @@
     "updateTournamentRole": "Admin or owner role required to update tournaments",
     "publishTournamentRole": "Admin or owner role required to publish tournaments",
     "invalidFormat": "Pick the format, pairing system and time control from the lists; rounds and times must be whole numbers",
+    "invalidEntryFees": "The entry fees aren't valid: a paid fee is at least RM5, an early-bird price is still at least RM5, and a free fee has no early bird or late fee",
+    "entryFeesFrozen": "Entry fees can't change once a player has registered",
     "timeControlCategory": "The time control doesn't fit its category: blitz is 10 minutes or less (base minutes plus increment seconds), rapid is over 10 and under 60, classical is 60 or more",
     "invalidNationalityRestriction": "Pick the nationality restriction from the country list",
     "invalidRestrictions": "Restrictions can be an age range, a maximum rating, a gender or a nationality",

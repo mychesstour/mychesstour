@@ -4,9 +4,11 @@ import { getTodayInTimeZone } from "@/lib/tournaments/datetime";
 // The real wizard mapping, so a round-trip test exercises what the client
 // actually sends rather than a hand-built approximation of it.
 import {
-  fromPersistedEntryFees,
-  toPersistedEntryFees,
+  fromEntryFees,
+  toEntryFees,
 } from "@/app/[locale]/my/organizations/[orgId]/tournaments/create/_components/entryFees";
+import { feeRow } from "@/test/entry-fees";
+import { appIdFor } from "@/test/identity";
 
 // ---------------------------------------------------------------------------
 // Mocks
@@ -19,6 +21,7 @@ const {
   mockPaymentsBuilder,
   mockFrom,
   mockGetClaims,
+  mockRpc,
 } = vi.hoisted(() => {
   function makeBuilder(finalResult: {
     data?: unknown;
@@ -78,8 +81,10 @@ const {
   };
 
   const mockGetClaims = vi.fn();
+  const mockRpc = vi.fn();
 
   return {
+    mockRpc,
     mockOrgBuilder,
       mockTournamentFetchBuilder,
     mockTournamentUpdateBuilder,
@@ -90,7 +95,7 @@ const {
 });
 
 vi.mock("@/services/supabase/admin", () => ({
-  supabaseAdmin: { from: mockFrom },
+  supabaseAdmin: { from: mockFrom, rpc: mockRpc },
 }));
 
 vi.mock("@/services/supabase/server", () => ({
@@ -150,10 +155,10 @@ const EXISTING_TOURNAMENT = {
   // them, so the route falls back to the stored value for the other.
   venue_country: "MY",
   venue_state: "Selangor",
-  // The money columns the freeze compares against. Shaped exactly as the PATCH
-  // route writes them, because that is what a row edited through this route
-  // actually holds — and an unchanged resend has to compare equal to it.
-  entry_fees: { standard: { amount_cents: 4000 }, additional: [] },
+  // The money values the freeze compares against: the fee rows, as embedded
+  // under `fees`, and the columns. An unchanged resend has to compare equal to
+  // what the route reads back.
+  fees: [feeRow({ amount_cents: 4000 })],
   prizes: null,
   max_participants: 32,
   commission_rate: 10,
@@ -181,10 +186,7 @@ const VALID_PATCH_BODY = {
   max_participants: 64,
   is_fide_rated: true,
   is_national_rated: true,
-  entry_fees: {
-    standard: { amount_cents: 6000 },
-    additional: [],
-  },
+  entry_fees: [{ tier: "standard", amount_cents: 6000 }],
 };
 
 function makeRequest(
@@ -252,6 +254,7 @@ function setPaidRegistrationCount(count: number, error: unknown = null) {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  mockRpc.mockReturnValue(mockTournamentUpdateBuilder);
   (
     mockFrom as unknown as { _resetTournamentCallIndex: () => void }
   )._resetTournamentCallIndex();
@@ -506,7 +509,7 @@ describe("PATCH /api/v1/organizations/[orgId]/tournaments/[id]", () => {
       setUser();
       const res = await PATCH(
         makeRequest(ORG_ID, TOUR_ID, {
-          entry_fees: { standard: { amount_cents: 3000 }, additional: [] },
+          entry_fees: [{ tier: "standard", amount_cents: 3000 }],
         }),
         { params: Promise.resolve({ orgId: ORG_ID, id: TOUR_ID }) },
       );
@@ -787,7 +790,7 @@ describe("PATCH /api/v1/organizations/[orgId]/tournaments/[id]", () => {
       setPaidRegistrationCount(0);
       const res = await PATCH(
         makeRequest(ORG_ID, TOUR_ID, {
-          entry_fees: { standard: { amount_cents: 5000 } },
+          entry_fees: [{ tier: "standard", amount_cents: 5000 }],
         }),
         { params: Promise.resolve({ orgId: ORG_ID, id: TOUR_ID }) },
       );
@@ -836,7 +839,7 @@ describe("PATCH /api/v1/organizations/[orgId]/tournaments/[id]", () => {
       const res = await PATCH(
         makeRequest(ORG_ID, TOUR_ID, {
           venue_city: "2 New Road",
-          entry_fees: PUBLISHED.entry_fees,
+          entry_fees: [{ tier: "standard", amount_cents: 4000 }],
           max_participants: PUBLISHED.max_participants,
         }),
         { params: Promise.resolve({ orgId: ORG_ID, id: TOUR_ID }) },
@@ -844,20 +847,39 @@ describe("PATCH /api/v1/organizations/[orgId]/tournaments/[id]", () => {
       expect(res.status).toBe(200);
     });
 
-    // jsonb equality ignores key order, so the freeze must too — otherwise the
-    // check would depend on how the client happened to serialise the object.
-    it("ignores key order when deciding a money field is unchanged", async () => {
+    // Fees compare as a set of rows with instants compared as instants, so
+    // the freeze doesn't depend on how the client wrote them.
+    it("ignores fee order and instant spelling when deciding fees are unchanged", async () => {
       setUser();
-      setTournamentFetchResult(PUBLISHED);
+      setTournamentFetchResult({
+        ...PUBLISHED,
+        fees: [
+          feeRow({
+            amount_cents: 4000,
+            early_bird_until: "2099-08-01T00:00:00+00:00",
+            early_bird_discount_cents: 800,
+          }),
+          feeRow({ id: 2, tier: "oku", amount_cents: 2000 }),
+        ],
+      });
       setTournamentUpdateResult({ ...UPDATED_TOURNAMENT, status: "published" });
       setPaidRegistrationCount(1);
       const res = await PATCH(
         makeRequest(ORG_ID, TOUR_ID, {
-          entry_fees: { additional: [], standard: { amount_cents: 4000 } },
+          entry_fees: [
+            { tier: "oku", amount_cents: 2000 },
+            {
+              tier: "standard",
+              amount_cents: 4000,
+              early_bird_until: "2099-08-01T08:00:00+08:00",
+              early_bird_discount_cents: 800,
+            },
+          ],
         }),
         { params: Promise.resolve({ orgId: ORG_ID, id: TOUR_ID }) },
       );
       expect(res.status).toBe(200);
+      expect(mockRpc).not.toHaveBeenCalled();
     });
 
     // The regression the user hit on a seeded tournament: the wizard hydrates
@@ -867,28 +889,25 @@ describe("PATCH /api/v1/organizations/[orgId]/tournaments/[id]", () => {
     // client showed nothing. Built with the real helpers, so it fails if either
     // direction of the mapping drifts.
     it("allows a rename that resends fees hydrated from a non-canonical row", async () => {
-      const stored = {
-        standard: { amount_cents: 4000 },
-        additional: [
-          {
-            type: "early_bird",
-            amount_cents: 3200,
-            // The shape the seed used to write: the deadline instant, not the
-            // end of the day at the venue.
-            valid_until: "2099-08-01T00:00:00+00:00",
-          },
-        ],
-      };
+      const stored = [
+        feeRow({
+          amount_cents: 4000,
+          // The shape the seed used to write: the deadline instant, not the
+          // end of the day at the venue.
+          early_bird_until: "2099-08-01T00:00:00+00:00",
+          early_bird_discount_cents: 800,
+        }),
+      ];
       setUser();
-      setTournamentFetchResult({ ...PUBLISHED, entry_fees: stored });
+      setTournamentFetchResult({ ...PUBLISHED, fees: stored });
       setTournamentUpdateResult({ ...UPDATED_TOURNAMENT, status: "published" });
       setPaidRegistrationCount(1);
 
       const res = await PATCH(
         makeRequest(ORG_ID, TOUR_ID, {
           name: "Renamed Tournament",
-          entry_fees: toPersistedEntryFees(
-            fromPersistedEntryFees(stored, "Asia/Kuala_Lumpur"),
+          entry_fees: toEntryFees(
+            fromEntryFees(stored, "Asia/Kuala_Lumpur"),
             "Asia/Kuala_Lumpur",
           ),
           max_participants: PUBLISHED.max_participants,
@@ -906,7 +925,7 @@ describe("PATCH /api/v1/organizations/[orgId]/tournaments/[id]", () => {
       const res = await PATCH(
         makeRequest(ORG_ID, TOUR_ID, {
           venue_city: "2 New Road",
-          entry_fees: { standard: { amount_cents: 4001 }, additional: [] },
+          entry_fees: [{ tier: "standard", amount_cents: 4001 }],
         }),
         { params: Promise.resolve({ orgId: ORG_ID, id: TOUR_ID }) },
       );
@@ -953,7 +972,7 @@ describe("PATCH /api/v1/organizations/[orgId]/tournaments/[id]", () => {
       setPaidRegistrationCount(1);
       const res = await PATCH(
         makeRequest(ORG_ID, TOUR_ID, {
-          entry_fees: { standard: { amount_cents: 5000 } },
+          entry_fees: [{ tier: "standard", amount_cents: 5000 }],
         }),
         { params: Promise.resolve({ orgId: ORG_ID, id: TOUR_ID }) },
       );
@@ -1366,18 +1385,125 @@ describe("PATCH /api/v1/organizations/[orgId]/tournaments/[id]", () => {
       expect(res.status).toBe(200);
     });
 
-    it("patches entry_fees with additional tiers", async () => {
+    it("saves changed fees through update_tournament", async () => {
+      setUser();
+      const fees = [
+        {
+          tier: "standard",
+          amount_cents: 5000,
+          early_bird_until: "2099-08-01T23:59:59+08:00",
+          early_bird_discount_cents: 1000,
+        },
+        { tier: "rating_based", amount_cents: 3000, max_rating: 1400 },
+      ];
+      const res = await PATCH(makeRequest(ORG_ID, TOUR_ID, { entry_fees: fees }), {
+        params: Promise.resolve({ orgId: ORG_ID, id: TOUR_ID }),
+      });
+      expect(res.status).toBe(200);
+      expect(mockRpc).toHaveBeenCalledWith("update_tournament", {
+        p_tournament_id: TOUR_ID,
+        p_user_id: appIdFor(USER_ID),
+        p_columns: {},
+        p_fees: [expect.objectContaining(fees[0]), expect.objectContaining(fees[1])],
+      });
+      expect(mockTournamentUpdateBuilder.update).not.toHaveBeenCalled();
+    });
+
+    it("400s on fees in the old shape", async () => {
       setUser();
       const res = await PATCH(
         makeRequest(ORG_ID, TOUR_ID, {
-          entry_fees: {
-            standard: { amount_cents: 5000 },
-            additional: [{ type: "early_bird", amount_cents: 4000 }],
-          },
+          entry_fees: { standard: { amount_cents: 5000 }, additional: [] },
+        }),
+        { params: Promise.resolve({ orgId: ORG_ID, id: TOUR_ID }) },
+      );
+      expect(res.status).toBe(400);
+      expect(mockRpc).not.toHaveBeenCalled();
+    });
+
+    it("409s with entry_fees when a registration already froze them", async () => {
+      setUser();
+      setTournamentUpdateResult(null, {
+        code: "P0001",
+        message: "ENTRY_FEES_FROZEN: tournament x has registrations",
+      });
+      const res = await PATCH(
+        makeRequest(ORG_ID, TOUR_ID, {
+          entry_fees: [{ tier: "standard", amount_cents: 4500 }],
+        }),
+        { params: Promise.resolve({ orgId: ORG_ID, id: TOUR_ID }) },
+      );
+      expect(res.status).toBe(409);
+      expect((await res.json()).error.details).toEqual(["entry_fees"]);
+    });
+
+    it("gives the tournament an age cutoff when an age-based fee is added", async () => {
+      setUser();
+      await PATCH(
+        makeRequest(ORG_ID, TOUR_ID, {
+          entry_fees: [
+            { tier: "standard", amount_cents: 4000 },
+            { tier: "age_based", amount_cents: 2000, max_age: 12 },
+          ],
+        }),
+        { params: Promise.resolve({ orgId: ORG_ID, id: TOUR_ID }) },
+      );
+      expect(mockRpc).toHaveBeenCalledWith(
+        "update_tournament",
+        expect.objectContaining({
+          p_columns: { age_cutoff_date: expect.stringMatching(/-01-01$/) },
+        }),
+      );
+    });
+
+    it("saves the columns and the fees in one call when both change", async () => {
+      setUser();
+      setTournamentFetchResult({
+        ...EXISTING_TOURNAMENT,
+        age_cutoff_date: "2099-01-01",
+        fees: [
+          feeRow({ amount_cents: 4000 }),
+          feeRow({ id: 2, tier: "age_based", amount_cents: 2000, max_age: 12 }),
+        ],
+      });
+      const res = await PATCH(
+        makeRequest(ORG_ID, TOUR_ID, {
+          name: "No Age Fee",
+          restrictions: [],
+          entry_fees: [{ tier: "standard", amount_cents: 4000 }],
         }),
         { params: Promise.resolve({ orgId: ORG_ID, id: TOUR_ID }) },
       );
       expect(res.status).toBe(200);
+      expect(mockRpc).toHaveBeenCalledTimes(1);
+      expect(mockRpc).toHaveBeenCalledWith("update_tournament", {
+        p_tournament_id: TOUR_ID,
+        p_user_id: appIdFor(USER_ID),
+        p_columns: expect.objectContaining({
+          name: "No Age Fee",
+          age_cutoff_date: null,
+        }),
+        p_fees: [
+          expect.objectContaining({ tier: "standard", amount_cents: 4000 }),
+        ],
+      });
+      expect(mockTournamentUpdateBuilder.update).not.toHaveBeenCalled();
+    });
+
+    it("400s on fees the database refuses", async () => {
+      setUser();
+      setTournamentUpdateResult(null, {
+        code: "23514",
+        message:
+          'new row for relation "tournament_entry_fees" violates check constraint "chk_tournament_entry_fees_amount"',
+      });
+      const res = await PATCH(
+        makeRequest(ORG_ID, TOUR_ID, {
+          entry_fees: [{ tier: "standard", amount_cents: 4500 }],
+        }),
+        { params: Promise.resolve({ orgId: ORG_ID, id: TOUR_ID }) },
+      );
+      expect(res.status).toBe(400);
     });
   });
 });

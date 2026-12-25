@@ -43,40 +43,37 @@ BEGIN
   INSERT INTO tournaments (
     organization_id, name, venue_name, venue_state, venue_city,
     start_date, end_date, registration_deadline,
-    time_control_category, rounds, format, base_minutes, increment_seconds, entry_fees, max_participants, status, slug, published_at, registration_closed_at
+    time_control_category, rounds, format, base_minutes, increment_seconds, max_participants, status, slug, published_at, registration_closed_at
   ) VALUES (
     v_org, 'SCHEDULED', 'Venue', 'Selangor', 'Address',
     v_start, v_start + 1, date_trunc('second', now()) + interval '20 days',
     'classical', 9, 'swiss',
     90, 30,
-    '{"standard": {"amount_cents": 10000}}',
     100, 'published', 't-' || gen_random_uuid(), now(), (date_trunc('second', now()) + interval '20 days')
   ) RETURNING id, timezone INTO v_t, v_tz;
 
   INSERT INTO tournaments (
     organization_id, name, venue_name, venue_state, venue_city,
     start_date, end_date, registration_deadline,
-    time_control_category, rounds, format, base_minutes, increment_seconds, entry_fees, max_participants, status
+    time_control_category, rounds, format, base_minutes, increment_seconds, max_participants, status
   ) VALUES (
     v_org, 'SCHEDULED DRAFT', 'Venue', 'Selangor', 'Address',
     v_start, v_start, date_trunc('second', now()) + interval '20 days',
     'rapid', 7, 'swiss',
     15, 10,
-    '{"standard": {"amount_cents": 5000}}',
     100, 'draft'
   ) RETURNING id INTO v_draft;
 
   INSERT INTO tournaments (
     organization_id, name, venue_name, venue_state, venue_city,
     start_date, end_date, registration_deadline,
-    time_control_category, rounds, format, base_minutes, increment_seconds, entry_fees, max_participants, status
+    time_control_category, rounds, format, base_minutes, increment_seconds, max_participants, status
   ) VALUES (
     v_org, 'SCHEDULED TODAY', 'Venue', 'Selangor', 'Address',
     (now() AT TIME ZONE 'Asia/Kuala_Lumpur')::date, (now() AT TIME ZONE 'Asia/Kuala_Lumpur')::date + 1,
     (now() AT TIME ZONE 'Asia/Kuala_Lumpur')::date - 1,
     'rapid', 7, 'swiss',
     15, 10,
-    '{"standard": {"amount_cents": 5000}}',
     100, 'draft'
   ) RETURNING id INTO v_today;
 

@@ -30,11 +30,11 @@ LANGUAGE sql AS $$
   INSERT INTO tournaments (
     organization_id, name, venue_name, venue_state, venue_city, timezone,
     start_date, end_date, registration_deadline,
-    time_control_category, rounds, format, base_minutes, increment_seconds, entry_fees, max_participants, status, slug, published_at, registration_closed_at
+    time_control_category, rounds, format, base_minutes, increment_seconds, max_participants, status, slug, published_at, registration_closed_at
   ) VALUES (
     p_org, 'CB T', 'Venue', 'Selangor', 'Address', 'Asia/Kuala_Lumpur',
     current_date - 11, current_date - 10, (current_date - 12)::timestamptz,
-    'classical', 5, 'swiss', 90, 0, '{"standard": {"amount_cents": 10000}}', 100, 'published', 't-' || gen_random_uuid(), LEAST(now(), ((current_date - 12)::timestamptz) - interval '1 day'), ((current_date - 12)::timestamptz)
+    'classical', 5, 'swiss', 90, 0, 100, 'published', 't-' || gen_random_uuid(), LEAST(now(), ((current_date - 12)::timestamptz) - interval '1 day'), ((current_date - 12)::timestamptz)
   ) RETURNING id;
 $$;
 
@@ -244,12 +244,11 @@ BEGIN
   INSERT INTO tournaments (
     organization_id, name, venue_name, venue_state, venue_city, timezone,
     start_date, end_date, registration_deadline,
-    time_control_category, rounds, format, base_minutes, increment_seconds, entry_fees, prizes, max_participants, status, slug, published_at, registration_closed_at
+    time_control_category, rounds, format, base_minutes, increment_seconds, prizes, max_participants, status, slug, published_at, registration_closed_at
   ) VALUES (
     v_org, 'CB POOL', 'Venue', 'Selangor', 'Address', 'Asia/Kuala_Lumpur',
     current_date + 30, current_date + 31, now() + interval '20 days',
-    'classical', 5, 'swiss', 90, 0, '{"standard": {"amount_cents": 10000}}',
-    jsonb_build_object(
+    'classical', 5, 'swiss', 90, 0, jsonb_build_object(
       'categories', jsonb_build_array(jsonb_build_object(
         'name', 'Open',
         'funding', jsonb_build_object('source', 'sponsor', 'funder_name', 'Acme'),

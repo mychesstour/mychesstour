@@ -1,3 +1,4 @@
+import { legacyEntryFees } from "@/lib/tournaments/entry-fees";
 import { supabaseAdmin } from "@/services/supabase/admin";
 import { NextRequest, NextResponse } from "next/server";
 import { resolveTimeZone } from "@/lib/tournaments/datetime";
@@ -20,10 +21,11 @@ async function handleGet(
     .select(
       `id, slug, name, description, venue_name, venue_state, venue_city,
        timezone, start_date, end_date, registration_deadline, registration_closed_at,
-       time_control_category, rounds, format, base_minutes, increment_seconds, delay_seconds, is_fide_rated, is_national_rated, entry_fees, prizes,
+       time_control_category, rounds, format, base_minutes, increment_seconds, delay_seconds, is_fide_rated, is_national_rated, prizes,
        max_rating, min_age, max_age, age_cutoff_date, nationality, gender, max_participants, status, published_at, updated_at,
        organizations!organization_id(id, name, description, avatar_path, links, email, phone),
-       schedule:tournament_schedule_items(title, starts_at, ends_at, sort_order)`,
+       schedule:tournament_schedule_items(title, starts_at, ends_at, sort_order),
+       entry_fees:tournament_entry_fees(*)`,
     )
     .eq("slug", slug)
     .eq("status", "published")
@@ -76,7 +78,7 @@ async function handleGet(
     time_control: timeControlOf(t),
     is_fide_rated: t.is_fide_rated,
     is_national_rated: t.is_national_rated,
-    entry_fees: t.entry_fees,
+    entry_fees: legacyEntryFees(t.entry_fees),
     prizes: t.prizes,
     restrictions: restrictionsOf(t),
     schedule: [...(t.schedule ?? [])]

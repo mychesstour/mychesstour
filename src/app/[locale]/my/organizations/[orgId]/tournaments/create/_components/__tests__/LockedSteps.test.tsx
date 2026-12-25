@@ -47,7 +47,12 @@ const INITIAL = {
     restrictions: [],
     schedule: [],
   },
-  feesData: { standardFee: 50, tiers: [], preservedTiers: [] },
+  feesData: {
+    standardFee: 50,
+    tiers: [],
+    standardLate: null,
+    preservedFees: [],
+  },
   prizesData: { categories: [], specialPrizes: [] },
   tournamentId: "t1",
   currentStepIndex: 0,

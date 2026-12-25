@@ -98,11 +98,11 @@ BEGIN
   INSERT INTO organizations (name, entity_type) VALUES ('KEYS ORG', 'individual') RETURNING id INTO v_org;
   INSERT INTO tournaments (
     organization_id, name, venue_name, venue_state, venue_city,
-    start_date, end_date, registration_deadline, entry_fees, max_participants
+    start_date, end_date, registration_deadline, max_participants
   ) VALUES (
     v_org, 'KEYS T', 'Venue', 'Selangor', 'Address',
     current_date + 30, current_date + 31, now() + interval '20 days',
-    '{"standard": {"amount_cents": 4000}}', 100
+    100
   ) RETURNING id INTO v_t;
 
   PERFORM set_prize_funder_contacts(v_t,

@@ -34,7 +34,8 @@ A tournament moves through these stages, in this order. A field locked at one st
 | `is_fide_rated`, `is_national_rated` | ✓ | ✓ | ✗ | ✗ | ✗ |
 | restrictions (`max_rating`, `min_age`, `max_age`, `age_cutoff_date`, `nationality`, `gender`) | ✓ | ✓ | ✗ | ✗ | ✗ |
 | `max_participants` (capacity) | ✓ | ✓ | ↑ | ✗ | ✗ |
-| `entry_fees`, `prizes` | ✓ | ✓ | ✗ | ✗ | ✗ |
+| entry fees (`tournament_entry_fees`, #1104; the database freezes them at the first registration, paid or not) | ✓ | ✓ | ✗ | ✗ | ✗ |
+| `prizes` | ✓ | ✓ | ✗ | ✗ | ✗ |
 | commission terms (`tournament_details.commission_rate`, `commission_min_cents`; not organizer-editable through the API at all; NULL on a draft, fixed at publish) | ✓ | ✗ | ✗ | ✗ | ✗ |
 | payout beneficiary (nomination, `tournament_details`) | ✓ | ✓ | ✗ | ✗ | ✗ |
 
@@ -58,6 +59,18 @@ These are plain columns on `tournaments` (#1102), and each is checked in the wiz
 - **Restrictions** are `max_rating`, `min_age`, `max_age` (exclusive: 18 means under 18), `nationality` (an ISO alpha-2 code) and `gender`. The wizard and the API still exchange them as a list of items; `restrictionColumnsFromInput` and `restrictionItemsOf` in `src/lib/tournaments/restrictions.ts` convert between the two. There is no minimum rating.
 - **Ages are counted on `age_cutoff_date`**, which the routes set to 1 January of the start year whenever an age is set. If an edit moves the start date into another year and the cutoff was still that default, the route moves the cutoff along with it.
 - **The venue city** (`venue_city`, at most 100 characters) replaces the free-text address; publishing needs it.
+
+## Entry fees
+
+A tournament's fees are rows of `tournament_entry_fees` (#1104), one per fee: the standard fee anyone eligible pays, plus fees for titled players, a rating band, an age band, a nationality or OKU players (an approved OKU card). A fee has one kind of condition; kinds aren't combined. There is no unrated fee: the standard fee is what a player who qualifies for nothing else pays, so an organizer who charges unrated players most sets that as the standard fee and adds a cheaper rating-based one. The create and edit routes take them as an array (`entry_fees`), check it with `entryFeesFromInput` in `src/lib/tournaments/entry-fees.ts`, and save the whole set with `replace_tournament_entry_fees`, the table's only writer. It numbers the fees 1, 2, 3, … in the order sent.
+
+- **A paid fee is at least RM5**, and so is an early-bird price. A free fee has no early bird or late fee. The wizard checks both (`validateFees`), and the database has the same CHECKs.
+- **The wizard's "Early Bird" tier is the standard fee's early bird.** The organizer enters a price and a last day; the row stores the discount off the standard fee and the instant that day ends at the venue. Its age tier reads "from X to Y years old", stored as `min_age` X and `max_age` Y + 1 (exclusive, like the restriction).
+- **What the wizard can't edit yet is carried through**: a late fee, a nationality fee, an early bird on a tier other than standard, and a second fee of one tier. A save writes them back unchanged.
+- **An age-based fee needs `age_cutoff_date`**; the routes set it to 1 January of the start year when it's missing.
+- **An edit that changes the fees is saved in one step** by `update_tournament`, which updates the tournament's columns and calls `replace_tournament_entry_fees` in one transaction: either everything is saved or nothing is, and the rules comparing fees with the tournament see only the end result. Other edits are a plain update. The route compares the set regardless of order, and compares instants as instants. Once the tournament has a registration the function refuses any change (`ENTRY_FEES_FROZEN`, a 409 naming `entry_fees`). The edit policy still locks fees at the first payment, so a change in between is refused by the database rather than by the wizard.
+- **Creating a draft with fees is two writes**: the tournament insert, then the function. If the function refuses the fees, the route deletes the new draft.
+- **Readers convert the rows to the old `{ standard, additional }` shape** with `legacyEntryFees` until checkout prices from a fee id (#1110, #1111). A late fee and an early bird on a tier other than standard don't show there yet.
 
 The public archive (#620, `search_archived_tournaments`) filters on `time_control_category`: rapid, blitz or classical.
 

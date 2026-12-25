@@ -48,33 +48,29 @@ BEGIN
   INSERT INTO tournaments (
     organization_id, name, venue_name, venue_state, venue_city,
     start_date, end_date, registration_deadline,
-    time_control_category, rounds, format, base_minutes, increment_seconds, entry_fees, max_participants, status, slug, published_at, registration_closed_at
+    time_control_category, rounds, format, base_minutes, increment_seconds, max_participants, status, slug, published_at, registration_closed_at,
+    age_cutoff
   ) VALUES (
     v_org, 'RESCHEDULE ME', 'Venue', 'Selangor', 'Address',
     current_date + 30, current_date + 31, date_trunc('second', now()) + interval '20 days',
     'classical', 9, 'swiss',
     90, 30,
-    jsonb_build_object(
-      'standard', jsonb_build_object('amount_cents', 10000),
-      'additional', jsonb_build_array(
-        jsonb_build_object('type', 'early_bird', 'amount_cents', 8000,
-          'valid_until', to_char(v_early AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"+00:00"')),
-        jsonb_build_object('type', 'age_based', 'amount_cents', 6000, 'age_max', 12)
-      )
-    ),
-    100, 'published', 't-' || gen_random_uuid(), now(), (date_trunc('second', now()) + interval '20 days')
+    100, 'published', 't-' || gen_random_uuid(), now(), (date_trunc('second', now()) + interval '20 days'),
+    'january_1'
   ) RETURNING id INTO v_t;
+  INSERT INTO tournament_entry_fees (id, tournament_id, tier, amount_cents, early_bird_until, early_bird_discount_cents, max_age)
+  VALUES (1, v_t, 'standard', 10000, v_early, 2000, NULL),
+         (2, v_t, 'age_based', 6000, NULL, NULL, 13);
 
   INSERT INTO tournaments (
     organization_id, name, venue_name, venue_state, venue_city,
     start_date, end_date, registration_deadline,
-    time_control_category, rounds, format, base_minutes, increment_seconds, entry_fees, max_participants, status, slug, published_at, registration_closed_at
+    time_control_category, rounds, format, base_minutes, increment_seconds, max_participants, status, slug, published_at, registration_closed_at
   ) VALUES (
     v_org, 'RESCHEDULE SOON', 'Venue', 'Selangor', 'Address',
     current_date + 30, current_date + 30, date_trunc('second', now()) + interval '20 days',
     'classical', 9, 'swiss',
     90, 30,
-    '{"standard": {"amount_cents": 10000}}',
     100, 'published', 't-' || gen_random_uuid(), now(), (date_trunc('second', now()) + interval '20 days')
   ) RETURNING id INTO v_soon;
 
@@ -115,17 +111,6 @@ BEGIN
 
   -- ===== R2: the bypass lets through only the dates and fee validity ========
   PERFORM set_config('app.reschedule_tournament_id', v_t::text, true);
-  v_failed := false;
-  BEGIN
-    UPDATE tournaments
-      SET entry_fees = jsonb_set(entry_fees, '{standard,amount_cents}', '1')
-      WHERE id = v_t;
-  EXCEPTION WHEN SQLSTATE 'P0001' THEN
-    v_failed := true;
-  END;
-  IF NOT v_failed THEN
-    RAISE EXCEPTION 'R2 FAIL: the reschedule bypass let a fee amount change';
-  END IF;
   v_failed := false;
   BEGIN
     UPDATE tournaments SET time_control_category = 'rapid', rounds = 7 WHERE id = v_t;
@@ -240,12 +225,14 @@ BEGIN
   IF v_t_row.registration_deadline <> v_old_deadline + interval '14 days' THEN
     RAISE EXCEPTION 'R5 FAIL: deadline % did not move 14 days from %', v_t_row.registration_deadline, v_old_deadline;
   END IF;
-  IF (v_t_row.entry_fees #>> '{additional,0,valid_until}')::timestamptz <> v_early + interval '14 days' THEN
-    RAISE EXCEPTION 'R5 FAIL: early bird valid_until is %', v_t_row.entry_fees #>> '{additional,0,valid_until}';
+  IF (SELECT early_bird_until FROM tournament_entry_fees WHERE tournament_id = v_t AND id = 1)
+     <> v_early + interval '14 days' THEN
+    RAISE EXCEPTION 'R5 FAIL: early bird ends %',
+      (SELECT early_bird_until FROM tournament_entry_fees WHERE tournament_id = v_t AND id = 1);
   END IF;
-  IF v_t_row.entry_fees -> 'additional' -> 1 <> '{"type":"age_based","amount_cents":6000,"age_max":12}'::jsonb
-     OR (v_t_row.entry_fees #>> '{standard,amount_cents}')::integer <> 10000 THEN
-    RAISE EXCEPTION 'R5 FAIL: fees other than valid_until changed: %', v_t_row.entry_fees;
+  IF (SELECT string_agg(tier || ':' || amount_cents || ':' || COALESCE(max_age::text, '-'), ' ' ORDER BY id)
+      FROM tournament_entry_fees WHERE tournament_id = v_t) <> 'standard:10000:- age_based:6000:13' THEN
+    RAISE EXCEPTION 'R5 FAIL: fees other than the early bird changed';
   END IF;
   IF (v_res->>'choice_deadline')::timestamptz <> now() + interval '7 days' THEN
     RAISE EXCEPTION 'R5 FAIL: choice deadline is %', v_res->>'choice_deadline';

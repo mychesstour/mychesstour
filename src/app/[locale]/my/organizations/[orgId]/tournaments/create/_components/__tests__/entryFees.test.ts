@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
-  fromPersistedEntryFees,
+  fromEntryFees,
   fromValidUntilTimestamp,
-  toPersistedEntryFees,
+  toEntryFees,
   toValidUntilTimestamp,
 } from "../entryFees";
-import type { FeeTier, FeesData, StoredEntryFees } from "../../types";
+import type { FeeTier, FeesData } from "../../types";
+import type { EntryFee, EntryFeeInput } from "@/lib/tournaments/entry-fees";
 
 function tier(overrides: Partial<FeeTier> & Pick<FeeTier, "type">): FeeTier {
   return {
@@ -21,241 +22,230 @@ function tier(overrides: Partial<FeeTier> & Pick<FeeTier, "type">): FeeTier {
 }
 
 function feesData(overrides: Partial<FeesData> = {}): FeesData {
-  return { standardFee: "", tiers: [], preservedTiers: [], ...overrides };
+  return {
+    standardFee: "",
+    tiers: [],
+    standardLate: null,
+    preservedFees: [],
+    ...overrides,
+  };
 }
 
-describe("toPersistedEntryFees", () => {
-  it("writes the canonical key names every consumer reads", () => {
-    const persisted = toPersistedEntryFees(
+function fee(overrides: Partial<EntryFeeInput>): EntryFeeInput {
+  return {
+    tier: "standard",
+    amount_cents: 0,
+    titles: null,
+    min_rating: null,
+    max_rating: null,
+    min_age: null,
+    max_age: null,
+    nationality: null,
+    early_bird_until: null,
+    early_bird_discount_cents: null,
+    late_from: null,
+    late_fee_cents: null,
+    ...overrides,
+  };
+}
+
+function rows(...fees: EntryFeeInput[]): EntryFee[] {
+  return fees.map((f, i) => ({ ...f, id: i + 1 }));
+}
+
+describe("toEntryFees", () => {
+  it("writes the standard fee and each tier as its own row", () => {
+    const fees = toEntryFees(
+      feesData({
+        standardFee: 50,
+        tiers: [
+          tier({ type: "titled_players", amount: 0, titles: ["GM", "IM"] }),
+          tier({
+            type: "rating_based",
+            amount: 30,
+            ratingFrom: 1200,
+            ratingTo: 1600,
+          }),
+          tier({ type: "age_based", amount: 20, ageFrom: 5, ageTo: 11 }),
+        ],
+      }),
+    );
+
+    expect(fees).toEqual([
+      fee({ amount_cents: 5000 }),
+      fee({ tier: "titled_players", amount_cents: 0, titles: ["GM", "IM"] }),
+      fee({
+        tier: "rating_based",
+        amount_cents: 3000,
+        min_rating: 1200,
+        max_rating: 1600,
+      }),
+      fee({ tier: "age_based", amount_cents: 2000, min_age: 5, max_age: 12 }),
+    ]);
+  });
+
+  it("turns the early-bird price into the standard fee's discount", () => {
+    const [standard, ...rest] = toEntryFees(
       feesData({
         standardFee: 50,
         tiers: [
           tier({ type: "early_bird", amount: 40, validUntil: "2026-02-19" }),
-          tier({ type: "titled_players", amount: 0, titles: ["GM", "IM"] }),
+        ],
+      }),
+    );
+
+    expect(rest).toEqual([]);
+    expect(standard).toEqual(
+      fee({
+        amount_cents: 5000,
+        early_bird_until: "2026-02-19T23:59:59+08:00",
+        early_bird_discount_cents: 1000,
+      }),
+    );
+  });
+
+  it("leaves out a zero lower bound, which every rating and age meets", () => {
+    const fees = toEntryFees(
+      feesData({
+        standardFee: 50,
+        tiers: [
           tier({
             type: "rating_based",
-            amount: 35,
+            amount: 30,
             ratingFrom: 0,
-            ratingTo: 1800,
+            ratingTo: 1400,
           }),
-          tier({ type: "age_based", amount: 30, ageFrom: 0, ageTo: 12 }),
+          tier({ type: "age_based", amount: 20, ageFrom: 0, ageTo: 11 }),
         ],
       }),
     );
 
-    expect(persisted).toEqual({
-      standard: { amount_cents: 5000 },
-      additional: [
-        {
-          type: "early_bird",
-          amount_cents: 4000,
-          valid_until: "2026-02-19T23:59:59+08:00",
-        },
-        { type: "titled_players", amount_cents: 0, titles: ["GM", "IM"] },
-        {
-          type: "rating_based",
-          amount_cents: 3500,
-          rating_min: 0,
-          rating_max: 1800,
-        },
-        { type: "age_based", amount_cents: 3000, age_min: 0, age_max: 12 },
-      ],
-    });
+    expect(fees[1]).toMatchObject({ min_rating: null, max_rating: 1400 });
+    expect(fees[2]).toMatchObject({ min_age: null, max_age: 12 });
   });
 
-  it("omits criteria that were left blank", () => {
-    const persisted = toPersistedEntryFees(
-      feesData({
-        tiers: [
-          tier({ type: "early_bird", amount: "" }),
-          tier({ type: "age_based", amount: 20, ageFrom: 8, ageTo: "" }),
-        ],
-      }),
-    );
-
-    expect(persisted).toEqual({
-      standard: { amount_cents: 0 },
-      additional: [
-        { type: "early_bird", amount_cents: 0 },
-        { type: "age_based", amount_cents: 2000, age_min: 8 },
-      ],
-    });
+  it("writes nothing for a draft with no standard fee or tiers yet", () => {
+    expect(toEntryFees(feesData())).toEqual([]);
   });
 });
 
-describe("fromPersistedEntryFees", () => {
-  it("restores the criteria of a canonically stored tournament (#478)", () => {
-    // The shape written by supabase/staging/seed.sql: `age_min`/`age_max` and
-    // a full timestamp for `valid_until`.
-    const stored: StoredEntryFees = {
-      standard: { amount_cents: 5000 },
-      additional: [
-        {
-          type: "early_bird",
-          amount_cents: 4000,
-          valid_until: "2026-02-19T23:59:59+08:00",
-        },
-        { type: "age_based", amount_cents: 3000, age_min: 0, age_max: 12 },
-      ],
-    };
-
-    expect(fromPersistedEntryFees(stored)).toEqual({
-      standardFee: 50,
-      preservedTiers: [],
-      tiers: [
-        {
-          type: "early_bird",
-          amount: 40,
-          validUntil: "2026-02-19",
-          validUntilSource: "2026-02-19T23:59:59+08:00",
-          titles: [],
-          ratingFrom: "",
-          ratingTo: "",
-          ageFrom: "",
-          ageTo: "",
-        },
-        {
-          type: "age_based",
-          amount: 30,
-          validUntil: "",
-          validUntilSource: undefined,
-          titles: [],
-          ratingFrom: "",
-          ratingTo: "",
-          ageFrom: 0,
-          ageTo: 12,
-        },
-      ],
-    });
-  });
-
-  it("sets aside tiers the wizard cannot edit instead of coercing them", () => {
-    const fees = fromPersistedEntryFees({
-      standard: { amount_cents: 5000 },
-      additional: [
-        { type: "standard", amount_cents: 5000 },
-        { type: "gender", amount_cents: 2500 },
-        { type: "age_based", amount_cents: 3000, age_min: 0, age_max: 12 },
-      ],
-    });
-
-    expect(fees.tiers.map((t) => t.type)).toEqual(["age_based"]);
-    expect(fees.preservedTiers).toEqual([
-      { index: 0, tier: { type: "standard", amount_cents: 5000 } },
-      { index: 1, tier: { type: "gender", amount_cents: 2500 } },
-    ]);
-  });
-
-  it("falls back to an empty form for a tournament with no fees", () => {
-    expect(fromPersistedEntryFees(null)).toEqual({
-      standardFee: "",
-      tiers: [],
-      preservedTiers: [],
-    });
-  });
-});
-
-describe("entry fee round trip", () => {
-  it("survives save → resume unchanged", () => {
-    const original = feesData({
-      standardFee: 50,
-      tiers: [
-        tier({ type: "early_bird", amount: 40, validUntil: "2026-02-19" }),
-        tier({ type: "titled_players", amount: 0, titles: ["GM"] }),
-        tier({
-          type: "rating_based",
-          amount: 35,
-          ratingFrom: 1200,
-          ratingTo: 1800,
+describe("fromEntryFees", () => {
+  it("hydrates the standard fee, its early bird and the tiers", () => {
+    const data = fromEntryFees(
+      rows(
+        fee({
+          amount_cents: 5000,
+          early_bird_until: "2026-02-19T23:59:59+08:00",
+          early_bird_discount_cents: 1000,
         }),
-        tier({ type: "age_based", amount: 30, ageFrom: 0, ageTo: 12 }),
-      ],
-    });
-
-    const restored = fromPersistedEntryFees(toPersistedEntryFees(original));
-
-    // Resuming a draft picks up the instant that was just written, so the next
-    // save can reproduce it exactly. Nothing else about the form changes.
-    expect(restored.tiers[0].validUntilSource).toBe(
-      "2026-02-19T23:59:59+08:00",
+        fee({ tier: "titled_players", amount_cents: 0, titles: ["GM"] }),
+        fee({ tier: "age_based", amount_cents: 2000, min_age: 5, max_age: 12 }),
+      ),
     );
-    expect(restored).toEqual({
-      ...original,
-      tiers: original.tiers.map((t, i) => ({
-        ...t,
-        validUntilSource: restored.tiers[i].validUntilSource,
-      })),
+
+    expect(data.standardFee).toBe(50);
+    expect(data.tiers).toEqual([
+      tier({
+        type: "early_bird",
+        amount: 40,
+        validUntil: "2026-02-19",
+        validUntilSource: "2026-02-19T23:59:59+08:00",
+      }),
+      expect.objectContaining({
+        type: "titled_players",
+        amount: 0,
+        titles: ["GM"],
+      }),
+      expect.objectContaining({
+        type: "age_based",
+        amount: 20,
+        ageFrom: 5,
+        ageTo: 11,
+      }),
+    ]);
+    expect(data.preservedFees).toEqual([]);
+  });
+
+  it("keeps fees it has no editor for, so a save doesn't drop them", () => {
+    const second = fee({
+      tier: "rating_based",
+      amount_cents: 2500,
+      min_rating: 1800,
+    });
+    const data = fromEntryFees(
+      rows(
+        fee({
+          amount_cents: 5000,
+          late_from: "2026-03-01T00:00:00+08:00",
+          late_fee_cents: 1000,
+        }),
+        fee({ tier: "rating_based", amount_cents: 3000, max_rating: 1200 }),
+        second,
+      ),
+    );
+
+    expect(data.preservedFees).toEqual([second]);
+    expect(data.standardLate).toEqual({
+      late_from: "2026-03-01T00:00:00+08:00",
+      late_fee_cents: 1000,
     });
   });
 
-  // The regression this suite exists to hold. `entry_fees` is jsonb, and both
-  // the PATCH route's deepEquals and guard_tournament_paid_fields' IS DISTINCT
-  // FROM read any difference at all as a fee change — which is refused outright
-  // on a tournament that has taken payment. So hydrating a row and saving it
-  // back untouched has to reproduce it byte for byte, whatever shape it is in.
-  it.each([
-    ["canonical end-of-day", "2026-02-19T23:59:59+08:00"],
-    ["a midnight instant, as the seed wrote", "2026-02-19T00:00:00+00:00"],
-    ["a bare calendar date, as the wizard once wrote", "2026-02-19"],
-  ])("re-saves an untouched tier holding %s verbatim", (_label, stamp) => {
-    const stored: StoredEntryFees = {
-      standard: { amount_cents: 5000 },
-      additional: [
-        { type: "early_bird", amount_cents: 4000, valid_until: stamp },
-        { type: "age_based", amount_cents: 3000, age_min: 0, age_max: 12 },
-      ],
-    };
+  it("returns an empty form for a tournament with no fees", () => {
+    expect(fromEntryFees(null)).toEqual(feesData());
+  });
+});
 
-    expect(toPersistedEntryFees(fromPersistedEntryFees(stored))).toEqual(
-      stored,
-    );
+describe("round trip", () => {
+  it("writes back exactly the rows it read", () => {
+    const stored = [
+      fee({
+        amount_cents: 5000,
+        early_bird_until: "2026-02-19T20:00:00+08:00",
+        early_bird_discount_cents: 1000,
+        late_from: "2026-03-01T00:00:00+08:00",
+        late_fee_cents: 500,
+      }),
+      fee({ tier: "titled_players", amount_cents: 0, titles: ["GM", "WGM"] }),
+      fee({
+        tier: "rating_based",
+        amount_cents: 3000,
+        max_rating: 1400,
+        late_from: "2026-03-01T00:00:00+08:00",
+        late_fee_cents: 500,
+      }),
+      fee({ tier: "age_based", amount_cents: 2000, max_age: 12 }),
+      fee({
+        tier: "oku",
+        amount_cents: 1500,
+        late_from: "2026-03-01T00:00:00+08:00",
+        late_fee_cents: 500,
+      }),
+    ];
+
+    expect(toEntryFees(fromEntryFees(rows(...stored)))).toEqual(stored);
   });
 
-  it("carries a non-editable tier through at its original index", () => {
-    const stored: StoredEntryFees = {
-      standard: { amount_cents: 5000 },
-      additional: [
-        { type: "gender", amount_cents: 2500 },
-        {
-          type: "early_bird",
-          amount_cents: 4000,
-          valid_until: "2026-02-19T23:59:59+08:00",
-        },
-        { type: "oku", amount_cents: 1000 },
-      ],
-    };
-
-    expect(toPersistedEntryFees(fromPersistedEntryFees(stored))).toEqual(
-      stored,
+  it("normalises an early-bird date only when the organizer picks a new one", () => {
+    const hydrated = fromEntryFees(
+      rows(
+        fee({
+          amount_cents: 5000,
+          early_bird_until: "2026-02-19T20:00:00+08:00",
+          early_bird_discount_cents: 1000,
+        }),
+      ),
     );
-  });
+    hydrated.tiers[0] = { ...hydrated.tiers[0], validUntil: "2026-02-20" };
 
-  it("normalises a date the organizer actually moved", () => {
-    const hydrated = fromPersistedEntryFees({
-      standard: { amount_cents: 5000 },
-      additional: [
-        {
-          type: "early_bird",
-          amount_cents: 4000,
-          valid_until: "2026-02-19T00:00:00+00:00",
-        },
-      ],
-    });
-
-    hydrated.tiers[0].validUntil = "2026-02-25";
-
-    expect(toPersistedEntryFees(hydrated).additional[0]).toEqual({
-      type: "early_bird",
-      amount_cents: 4000,
-      valid_until: "2026-02-25T23:59:59+08:00",
-    });
+    expect(toEntryFees(hydrated)[0].early_bird_until).toBe(
+      "2026-02-20T23:59:59+08:00",
+    );
   });
 });
 
 describe("valid_until", () => {
   it("anchors the picked date to the end of that day in the venue timezone", () => {
-    // The tier must stay usable for the whole of the 19th — storing the bare
-    // date would expire it at 08:00 local.
     const stamp = toValidUntilTimestamp("2026-02-19");
     expect(stamp).toBe("2026-02-19T23:59:59+08:00");
     expect(new Date(stamp).toISOString()).toBe("2026-02-19T15:59:59.000Z");
@@ -265,7 +255,6 @@ describe("valid_until", () => {
     expect(fromValidUntilTimestamp("2026-02-19T23:59:59+08:00")).toBe(
       "2026-02-19",
     );
-    // Late UTC on the 19th is already the 20th in KL.
     expect(fromValidUntilTimestamp("2026-02-19T20:00:00Z")).toBe("2026-02-20");
   });
 
@@ -275,33 +264,21 @@ describe("valid_until", () => {
     expect(fromValidUntilTimestamp("not a date")).toBe("");
   });
 
-  it("ends the tier when the day ends at the venue, not in Malaysia", () => {
-    // A Bangkok tournament's early-bird day ends an hour after a KL one's.
+  it("ends the early bird when the day ends at the venue", () => {
     expect(toValidUntilTimestamp("2026-02-19", "Asia/Bangkok")).toBe(
       "2026-02-19T23:59:59+07:00",
     );
-    // And reads back as the same calendar day at that venue.
-    expect(
-      fromValidUntilTimestamp("2026-02-19T23:59:59+07:00", "Asia/Bangkok"),
-    ).toBe("2026-02-19");
-  });
-
-  it("round-trips a tier's valid_until through the venue timezone", () => {
-    const persisted = toPersistedEntryFees(
+    const [standard] = toEntryFees(
       feesData({
         standardFee: 50,
         tiers: [
           tier({ type: "early_bird", amount: 40, validUntil: "2026-02-19" }),
         ],
       }),
-      "Asia/Manila",
-    );
-    expect(persisted.additional[0].valid_until).toBe(
-      "2026-02-19T23:59:59+08:00",
+      "Asia/Bangkok",
     );
     expect(
-      fromPersistedEntryFees(persisted as StoredEntryFees, "Asia/Manila")
-        .tiers[0].validUntil,
+      fromEntryFees(rows(standard), "Asia/Bangkok").tiers[0].validUntil,
     ).toBe("2026-02-19");
   });
 });
