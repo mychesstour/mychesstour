@@ -7,9 +7,10 @@ import { useTournamentWizard } from "../TournamentWizardContext";
 import LockedFieldset from "../LockedFieldset";
 import {
   DEFAULT_LATE_START_HOURS,
-  LATE_START_HOURS,
+  LATE_START_WINDOW_HOURS,
   TIER_TYPES,
   blankTier,
+  hoursBeforeDeadline,
   lateFrom,
   offsetsOf,
   toCents,
@@ -18,6 +19,7 @@ import { CHESS_TITLES } from "@/lib/tournaments/entry-fees";
 import {
   formatInstantDateTime,
   toInstantInTimeZone,
+  toLocalDateTimeInput,
 } from "@/lib/tournaments/datetime";
 import { timeZoneForRegion } from "@/lib/tournaments/venues";
 import { CountryDropdown } from "@/components/ui/country-dropdown";
@@ -404,6 +406,7 @@ export default function FeesStep() {
   const locked = isLocked("entry_fees");
 
   const [form, setForm] = useState<FeesData>(feesData);
+  const [lateStartInput, setLateStartInput] = useState<string | null>(null);
   const [showErrors, setShowErrors] = useState(false);
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
@@ -486,21 +489,24 @@ export default function FeesStep() {
     registerStepHandler(2, attemptNext);
   }, [registerStepHandler, attemptNext]);
 
-  const lateHours = late
-    ? [...new Set<number>([...LATE_START_HOURS, late.hoursBefore])].sort(
-        (a, b) => b - a,
-      )
-    : [];
-  const lateStartLabel = (hours: number) => {
-    const from = registrationDeadline
-      ? lateFrom(toInstantInTimeZone(registrationDeadline, timeZone), hours)
-      : null;
-    return from
-      ? t("lateStartOn", {
-          hours,
-          date: formatInstantDateTime(from, timeZone, locale),
-        })
-      : t("lateStartHours", { hours });
+  const deadline = registrationDeadline
+    ? toInstantInTimeZone(registrationDeadline, timeZone)
+    : null;
+  const lateWindow = {
+    from: lateFrom(deadline, LATE_START_WINDOW_HOURS.earliest),
+    to: lateFrom(deadline, LATE_START_WINDOW_HOURS.latest),
+  };
+  const setLateStart = (value: string) => {
+    if (!late) return;
+    setLateStartInput(value);
+    patch({
+      late: {
+        ...late,
+        hoursBefore: value
+          ? hoursBeforeDeadline(deadline, toInstantInTimeZone(value, timeZone))
+          : null,
+      },
+    });
   };
   const tierLabel = (tier: FeeTier) => {
     const alike = form.tiers.filter((other) => other.type === tier.type);
@@ -563,7 +569,7 @@ export default function FeesStep() {
             label={t("earlyBirdToggle")}
             checked={earlyBird !== null}
             onChange={(on) =>
-              patch({ earlyBird: on ? { discount: "", lastDay: "" } : null })
+              patch({ earlyBird: on ? { discount: "", until: "" } : null })
             }
           />
           {earlyBird && (
@@ -580,19 +586,20 @@ export default function FeesStep() {
               />
               <div>
                 <label className="font-lato text-text-muted flex items-center gap-2 text-sm">
-                  {t("lastDay")}
+                  {t("earlyBirdEnd")}
                   <input
-                    type="date"
-                    className={`input ${errors.lastDay ? "input-error" : ""}`}
-                    value={earlyBird.lastDay}
+                    type="datetime-local"
+                    className={`input ${errors.earlyBirdEnd ? "input-error" : ""}`}
+                    value={earlyBird.until}
+                    max={registrationDeadline || undefined}
                     onChange={(e) =>
                       patch({
-                        earlyBird: { ...earlyBird, lastDay: e.target.value },
+                        earlyBird: { ...earlyBird, until: e.target.value },
                       })
                     }
                   />
                 </label>
-                <ErrorHint error={errors.lastDay} />
+                <ErrorHint error={errors.earlyBirdEnd} />
               </div>
             </div>
           )}
@@ -600,13 +607,14 @@ export default function FeesStep() {
           <Toggle
             label={t("lateToggle")}
             checked={late !== null}
-            onChange={(on) =>
+            onChange={(on) => {
+              setLateStartInput(null);
               patch({
                 late: on
                   ? { fee: "", hoursBefore: DEFAULT_LATE_START_HOURS }
                   : null,
-              })
-            }
+              });
+            }}
           />
           {late && (
             <div className="ml-6 flex flex-wrap items-start gap-x-6 gap-y-3">
@@ -621,23 +629,46 @@ export default function FeesStep() {
               <div>
                 <label className="font-lato text-text-muted flex items-center gap-2 text-sm">
                   {t("lateStart")}
-                  <select
+                  <input
+                    type="datetime-local"
                     className={`input ${errors.lateStart ? "input-error" : ""}`}
-                    value={late.hoursBefore}
-                    onChange={(e) =>
-                      patch({
-                        late: { ...late, hoursBefore: Number(e.target.value) },
-                      })
+                    value={
+                      lateStartInput ??
+                      toLocalDateTimeInput(
+                        lateFrom(deadline, late.hoursBefore),
+                        timeZone,
+                      )
                     }
-                  >
-                    {lateHours.map((hours) => (
-                      <option key={hours} value={hours}>
-                        {lateStartLabel(hours)}
-                      </option>
-                    ))}
-                  </select>
+                    min={
+                      toLocalDateTimeInput(lateWindow.from, timeZone) ||
+                      undefined
+                    }
+                    max={
+                      toLocalDateTimeInput(lateWindow.to, timeZone) || undefined
+                    }
+                    disabled={deadline === null}
+                    onChange={(e) => setLateStart(e.target.value)}
+                  />
                 </label>
-                <ErrorHint error={errors.lateStart} />
+                {lateWindow.from && lateWindow.to && (
+                  <p className="font-lato text-text-disabled mt-1 text-xs">
+                    {t("lateStartHint", {
+                      from: formatInstantDateTime(
+                        lateWindow.from,
+                        timeZone,
+                        locale,
+                      ),
+                      to: formatInstantDateTime(
+                        lateWindow.to,
+                        timeZone,
+                        locale,
+                      ),
+                    })}
+                  </p>
+                )}
+                <ErrorHint
+                  error={deadline === null ? "deadlineFirst" : errors.lateStart}
+                />
               </div>
             </div>
           )}

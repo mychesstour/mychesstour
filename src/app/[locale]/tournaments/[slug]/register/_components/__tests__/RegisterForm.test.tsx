@@ -1062,7 +1062,9 @@ describe("RegisterForm", () => {
       );
       expect(total()).toBe("RM20.00");
       expect(
-        screen.getByText(/^Early bird until 31 May 2026 .*, then RM30\.00$/),
+        screen.getByText(
+          /^Early bird until 31 May 2026, 11:59\spm \(MYT\), then RM30\.00$/,
+        ),
       ).toBeDefined();
     });
 
