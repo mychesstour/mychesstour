@@ -3,8 +3,8 @@
 -- Business verification uploads (SSM/ROS extracts, letters, ID) for an
 -- organization's application. Files live in the private
 -- organization-documents bucket (266). No document type any more: the
--- reviewer reads the file. Files and rows are purged 1 year after the
--- organization is soft-deleted, or 30 days after its application is rejected
+-- reviewer reads the file. Files and rows are purged 6 months after
+-- the organization is soft-deleted (30 days if it never published), or 30 days after its application is rejected
 -- if it hasn't been sent again (organization_documents_due_for_purge, #1118).
 -- =============================================================================
 

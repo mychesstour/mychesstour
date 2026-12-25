@@ -1,8 +1,8 @@
 name: Audit-log retention
 
 # Prunes audit_logs rows past their retention period
-# (src/app/api/v1/cron/audit-logs/route.ts, #507). The policy lives in
-# audit_log_retention() and docs/wiki/audit-logs.md.
+# (src/app/api/v1/cron/audit-logs/route.ts, #507). The period lives in
+# prune_audit_logs() and docs/wiki/audit-logs.md.
 #
 # The route only reports what it would delete until the server's
 # AUDIT_LOG_PRUNE env var is set to "delete". Check a few dry-run results here

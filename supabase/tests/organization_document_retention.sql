@@ -1,8 +1,9 @@
 -- =============================================================================
 -- Retention of business verification documents (#1118):
 --   D1 organization_documents_due_for_purge lists the documents of an
---      organization deleted over 1 year ago; not one deleted a few days
---      short of it, one still live, or one deleted with no documents
+--      organization that never published a tournament, deleted over 30 days
+--      ago; not one deleted a day short of it, one still live, or one
+--      deleted with no documents
 --   D2 a payout not processed yet, on the organization's tournament or paid
 --      to it as recipient, holds its documents back; once processed they are
 --      due
@@ -12,6 +13,8 @@
 --   D6 a rejected application's documents are due 30 days after the
 --      rejection; not sooner, not while pending or approved, and not once it
 --      is sent again; a rejection 30 days ago beats a recent deletion
+--   D7 an organization that published a tournament keeps them 6 months
+--   D8 an open chargeback on one of its tournaments holds them back
 --
 -- HOW TO RUN: paste into the Supabase SQL editor (service role) AFTER applying
 -- the current migrations. It runs inside a transaction that ROLLBACKs at the
@@ -133,8 +136,8 @@ DO $$
 DECLARE
   v_owner uuid := test.account('dr-owner@test.local', 'Dr', 'Owner');
   v_old   uuid := pg_temp.org_with_docs('DR OLD', 2, 500);
-  v_due   uuid := pg_temp.org_with_docs('DR DUE', 1, 370);
-  v_young uuid := pg_temp.org_with_docs('DR YOUNG', 1, 360);
+  v_due   uuid := pg_temp.org_with_docs('DR DUE', 1, 31);
+  v_young uuid := pg_temp.org_with_docs('DR YOUNG', 1, 29);
   v_live  uuid := pg_temp.org_with_docs('DR LIVE', 1, NULL);
   v_empty uuid := pg_temp.org_with_docs('DR EMPTY', 0, 500);
   v_host  uuid := pg_temp.org_with_docs('DR HOST', 1, 380);
@@ -147,16 +150,16 @@ DECLARE
   v_approved uuid;
   v_again    uuid;
   v_both     uuid;
-  v_n     integer;
+  v_res   jsonb;
 BEGIN
-  -- ===== D1: 1 year after deletion ==========================================
+  -- ===== D1: 30 days after deletion, never published ========================
   IF pg_temp.due() IS DISTINCT FROM (SELECT array_agg(o ORDER BY o) FROM unnest(ARRAY[v_old, v_due, v_host, v_recv]) o) THEN
     RAISE EXCEPTION 'D1 FAIL: due were %', pg_temp.due();
   END IF;
   IF (SELECT count(*) FROM organization_documents_due_for_purge(100, now()) WHERE organization_id = v_old) <> 2 THEN
     RAISE EXCEPTION 'D1 FAIL: every document of a due organization should be listed';
   END IF;
-  RAISE NOTICE 'D1 PASS — documents are due 1 year after the organization''s deletion';
+  RAISE NOTICE 'D1 PASS — an organization that never published loses its documents 30 days after its deletion';
 
   -- ===== D2: an unsettled payout holds them back ============================
   UPDATE organizations SET deleted_at = NULL WHERE id = v_host;
@@ -226,6 +229,30 @@ BEGIN
     RAISE EXCEPTION 'D6 FAIL: a second rejection should start its own 30 days';
   END IF;
   RAISE NOTICE 'D6 PASS — a rejected application''s documents are due after 30 days, unless it is sent again';
+
+  -- ===== D7: one that published: 6 months ==================================
+  UPDATE organizations SET deleted_at = now() - interval '6 months' + interval '1 day' WHERE id = v_host;
+  IF v_host = ANY (pg_temp.due()) THEN
+    RAISE EXCEPTION 'D7 FAIL: an organization that published is due before 6 months';
+  END IF;
+  UPDATE organizations SET deleted_at = now() - interval '6 months' - interval '1 day' WHERE id = v_host;
+  IF NOT v_host = ANY (pg_temp.due()) THEN
+    RAISE EXCEPTION 'D7 FAIL: an organization that published should be due after 6 months';
+  END IF;
+  RAISE NOTICE 'D7 PASS — an organization that published keeps its documents 6 months';
+
+  -- ===== D8: an open chargeback holds them back =============================
+  v_res := pg_temp.checkout(v_owner, v_t, test.player_of(v_owner));
+  INSERT INTO chargebacks (chip_payment_id, chip_purchase_id, tournament_id, checkout_attempt_id, amount_cents)
+  VALUES ('dr-cb', 'dr-purchase', v_t, (v_res ->> 'checkout_attempt_id')::uuid, 100);
+  IF v_host = ANY (pg_temp.due()) THEN
+    RAISE EXCEPTION 'D8 FAIL: documents are due while a chargeback is open';
+  END IF;
+  UPDATE chargebacks SET status = 'lost', resolved_at = now() WHERE chip_payment_id = 'dr-cb';
+  IF NOT v_host = ANY (pg_temp.due()) THEN
+    RAISE EXCEPTION 'D8 FAIL: a resolved chargeback should no longer hold the documents';
+  END IF;
+  RAISE NOTICE 'D8 PASS — an open chargeback holds the documents until it is resolved';
 
   RAISE NOTICE 'ALL SCENARIOS PASSED';
 END $$;

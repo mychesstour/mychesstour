@@ -3,7 +3,7 @@
 --
 -- audit_logs keeps full snapshots, so deleting an account leaves its data
 -- behind unless the purge (docs/wiki/account-deletion.md) also clears that
--- history: deleted at once, except money rows, which stay their 7 years with
+-- history: deleted at once, except money rows, which stay until they are 1 year old, with
 -- personal data anonymised.
 --
 -- Covers:
