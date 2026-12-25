@@ -125,8 +125,7 @@ describe("TournamentManageClient", () => {
     expect(screen.queryByRole("link", { name: /export/i })).toBeNull();
   });
 
-  // The edit policy leaves the description editable while a tournament runs.
-  it("offers Edit while a published tournament is under way", () => {
+  it("hides Edit while a published tournament is under way", () => {
     const today = getTodayInTimeZone(TOURNAMENT.timezone);
     renderClient("organizer", {
       ...TOURNAMENT,
@@ -134,7 +133,7 @@ describe("TournamentManageClient", () => {
       start_date: today,
       end_date: today,
     });
-    expect(screen.getByText("Edit Tournament")).toBeTruthy();
+    expect(screen.queryByText("Edit Tournament")).toBeNull();
   });
 
   it("hides Edit once the tournament has ended", () => {

@@ -1076,19 +1076,58 @@ describe("PATCH /api/v1/organizations/[orgId]/tournaments/[id]", () => {
       expect((await res.json()).error.details).toEqual(["rounds"]);
     });
 
-    it("still allows moving the registration deadline after a payment", async () => {
-      setUser();
-      setTournamentFetchResult(PUBLISHED);
-      setTournamentUpdateResult({ ...UPDATED_TOURNAMENT, status: "published" });
-      setPaidRegistrationCount(1);
-      const res = await PATCH(
-        makeRequest(ORG_ID, TOUR_ID, {
-          registration_deadline: "2099-08-15T00:00:00Z",
-        }),
-        { params: Promise.resolve({ orgId: ORG_ID, id: TOUR_ID }) },
-      );
-      expect(res.status).toBe(200);
-    });
+    it.each([
+      [0, 60_000, 200],
+      [1, 60_000, 200],
+      [0, -60_000, 409],
+      [1, -60_000, 409],
+    ])(
+      "only moves a published deadline later (%i paid, %i ms)",
+      async (paid, ms, status) => {
+        setUser();
+        setTournamentFetchResult(PUBLISHED);
+        setTournamentUpdateResult({ ...UPDATED_TOURNAMENT, status: "published" });
+        setPaidRegistrationCount(paid);
+        const res = await PATCH(
+          makeRequest(ORG_ID, TOUR_ID, {
+            registration_deadline: new Date(
+              Date.parse(PUBLISHED.registration_deadline) + ms,
+            ).toISOString(),
+          }),
+          { params: Promise.resolve({ orgId: ORG_ID, id: TOUR_ID }) },
+        );
+
+        expect(res.status).toBe(status);
+        if (status === 200) return;
+        const { error } = await res.json();
+        expect(error.details).toEqual(["registration_deadline"]);
+        expect(error.message).toMatch(/can only move later/);
+      },
+    );
+
+    it.each([
+      [0, 20000, 200],
+      [1, 40000, 200],
+      [1, 20000, 409],
+    ])(
+      "lets prizes grow, not shrink, after a payment (%i paid, %i cents)",
+      async (paid, cash_cents, status) => {
+        setUser();
+        setTournamentFetchResult(PUBLISHED);
+        setTournamentUpdateResult({ ...UPDATED_TOURNAMENT, status: "published" });
+        setPaidRegistrationCount(paid);
+        const res = await PATCH(
+          makeRequest(ORG_ID, TOUR_ID, {
+            prizes: [{ name: "Open", prizes: [{ placement: 1, cash_cents }] }],
+          }),
+          { params: Promise.resolve({ orgId: ORG_ID, id: TOUR_ID }) },
+        );
+
+        expect(res.status).toBe(status);
+        if (status === 200) return;
+        expect((await res.json()).error.message).toMatch(/only be added to/);
+      },
+    );
 
     // Cosmetic fields never lock on payment, so there is nothing to ask the
     // database about.
@@ -1104,7 +1143,7 @@ describe("PATCH /api/v1/organizations/[orgId]/tournaments/[id]", () => {
       expect(mockFrom).not.toHaveBeenCalledWith("checkout_attempts");
     });
 
-    it("allows a description edit once the tournament has started", async () => {
+    it("409s on a description edit once the tournament has started", async () => {
       setUser();
       setTournamentFetchResult(ONGOING_TODAY);
       setTournamentUpdateResult({ ...UPDATED_TOURNAMENT, status: "published" });
@@ -1114,7 +1153,7 @@ describe("PATCH /api/v1/organizations/[orgId]/tournaments/[id]", () => {
         }),
         { params: Promise.resolve({ orgId: ORG_ID, id: TOUR_ID }) },
       );
-      expect(res.status).toBe(200);
+      expect(res.status).toBe(409);
     });
 
     it("names the refused field when a started tournament is renamed", async () => {
@@ -1128,7 +1167,7 @@ describe("PATCH /api/v1/organizations/[orgId]/tournaments/[id]", () => {
         { params: Promise.resolve({ orgId: ORG_ID, id: TOUR_ID }) },
       );
       expect(res.status).toBe(409);
-      expect((await res.json()).error.details).toEqual(["name"]);
+      expect((await res.json()).error.details).toEqual(["name", "description"]);
     });
 
     it("allows resending unchanged values once the tournament has started", async () => {
@@ -1176,7 +1215,7 @@ describe("PATCH /api/v1/organizations/[orgId]/tournaments/[id]", () => {
       expect(res.status).toBe(409);
       const body = await res.json();
       expect(body.error.details).toEqual(["max_participants"]);
-      expect(body.error.message).toMatch(/capacity can only be increased/i);
+      expect(body.error.message).toMatch(/capacity and prizes can only be increased/i);
     });
 
     it("allows removing the limit after a payment", async () => {
@@ -1346,13 +1385,13 @@ describe("PATCH /api/v1/organizations/[orgId]/tournaments/[id]", () => {
       );
     });
 
-    it("422s when an edit moves the deadline into the past", async () => {
+    it("409s when an edit moves the deadline into the past", async () => {
       const res = await patchListed({
         registration_deadline: "2020-01-01T00:00:00Z",
       });
-      expect(res.status).toBe(422);
+      expect(res.status).toBe(409);
       expect((await res.json()).error.details).toEqual([
-        "Registration deadline must be a future date",
+        "registration_deadline",
       ]);
     });
 
@@ -1646,6 +1685,19 @@ describe("PATCH /api/v1/organizations/[orgId]/tournaments/[id]", () => {
       );
       expect(res.status).toBe(400);
       expect(mockRpc).not.toHaveBeenCalled();
+    });
+
+    it("409s prizes a payment made final in the meantime", async () => {
+      setUser();
+      setTournamentUpdateResult(null, {
+        code: "P0001",
+        message: "PRIZES_REDUCED: tournament x",
+      });
+      const res = await PATCH(makeRequest(ORG_ID, TOUR_ID, { prizes: [] }), {
+        params: Promise.resolve({ orgId: ORG_ID, id: TOUR_ID }),
+      });
+      expect(res.status).toBe(409);
+      expect((await res.json()).error.message).toMatch(/only be added to/);
     });
 
     it("409s prizes once a winner is recorded", async () => {

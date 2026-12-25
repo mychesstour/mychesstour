@@ -40,7 +40,7 @@ describe("organizer tournament wizard in Bahasa Malaysia", () => {
   it("explains why the wizard is locked", () => {
     const t = malayTranslator("Wizard.lockReason");
     expect(t("ongoing")).toBe(
-      "Kejohanan ini telah bermula. Hanya penerangan masih boleh disunting.",
+      "Kejohanan ini telah bermula dan tidak boleh disunting lagi.",
     );
   });
 

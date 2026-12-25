@@ -83,6 +83,18 @@ beforeEach(() => {
       start_date: "2026-08-01",
       end_date: "2026-08-02",
       timezone: "Asia/Kuala_Lumpur",
+      schedule: [
+        {
+          title: "Round 1",
+          starts_at: "2026-08-01T09:00:00",
+          ends_at: "2026-08-01T13:00:00",
+        },
+        {
+          title: "Round 2",
+          starts_at: "2026-08-02T09:00:00",
+          ends_at: "2026-08-02T13:00:00",
+        },
+      ],
     },
     error: null,
   };
@@ -118,6 +130,15 @@ describe("POST .../tournaments/[id]/reschedule", () => {
         new_end_date: "2026-09-06",
       },
     );
+  });
+
+  it("refuses fewer days than the schedule needs", async () => {
+    const res = await post({ ...VALID, end_date: VALID.start_date });
+    expect(res.status).toBe(422);
+    expect((await res.json()).error.message).toMatch(/schedule has items/i);
+    expect(
+      builders.tournament_reschedule_requests.insert,
+    ).not.toHaveBeenCalled();
   });
 
   it("refuses a tournament that was already rescheduled once", async () => {

@@ -57,7 +57,8 @@ REVOKE EXECUTE ON FUNCTION meets_age_rule(date, age_cutoff, date, smallint, smal
 --                    raise and setting one where there was none isn't.
 -- rounds stays open: organizers set it to the turnout.
 -- Entry fees are frozen by replace_tournament_entry_fees (#1104), the payout
--- beneficiary by tournament_details' own rules, prizes by tournament_prizes'.
+-- beneficiary by tournament_details' own rules, prizes by
+-- replace_tournament_prizes, which only lets them grow.
 -- Named so it fires before guard_seats_taken (same-event triggers run in name
 -- order): a decrease after payment reports this lock, not the capacity floor.
 CREATE FUNCTION guard_tournament_paid_fields()
@@ -137,6 +138,25 @@ END;
 $$;
 
 REVOKE EXECUTE ON FUNCTION guard_tournament_paid_fields() FROM PUBLIC, anon, authenticated;
+
+-- Once published, the registration deadline only moves later: players plan
+-- around the date they were shown. An approved reschedule moves it with the
+-- dates, either way.
+CREATE FUNCTION guard_tournament_deadline_later()
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = public
+AS $$
+BEGIN
+  IF COALESCE(current_setting('app.reschedule_tournament_id', true), '') <> NEW.id::text THEN
+    RAISE EXCEPTION 'REGISTRATION_DEADLINE_EARLIER: the registration deadline of published tournament % can only move later', NEW.id
+      USING ERRCODE = 'P0001';
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+REVOKE EXECUTE ON FUNCTION guard_tournament_deadline_later() FROM PUBLIC, anon, authenticated;
 
 -- Shared capacity guard. Locks the tournament row, counts the seats taken,
 -- and raises if at capacity. A tournament with no max_participants is never
