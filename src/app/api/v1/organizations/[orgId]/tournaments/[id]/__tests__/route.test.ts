@@ -1214,6 +1214,24 @@ describe("PATCH /api/v1/organizations/[orgId]/tournaments/[id]", () => {
       expect(mockTournamentUpdateBuilder.update).not.toHaveBeenCalled();
     });
 
+    it("422s when an edit shortens the dates past a schedule item", async () => {
+      const schedule = [
+        {
+          title: "Prize giving",
+          starts_at: "2099-09-02T18:00:00",
+          ends_at: "2099-09-02T19:00:00",
+        },
+      ];
+      const res = await patchListed(
+        { end_date: "2099-09-01" },
+        { ...LISTED, schedule },
+      );
+      expect(res.status).toBe(422);
+      expect((await res.json()).error.details).toEqual([
+        "Some schedule items fall outside the tournament's dates. Change the schedule or the dates.",
+      ]);
+    });
+
     it("422s when an edit moves the start date into the past", async () => {
       const today = getTodayInTimeZone(LISTED.timezone);
       const res = await patchListed({ start_date: today, end_date: today });
@@ -1252,6 +1270,108 @@ describe("PATCH /api/v1/organizations/[orgId]/tournaments/[id]", () => {
         { ...LISTED, base_minutes: 0 },
       );
       expect(res.status).toBe(200);
+    });
+  });
+
+  describe("schedule", () => {
+    const ROUND_1 = {
+      title: "Round 1",
+      starts_at: "2099-09-01T09:00:00",
+      ends_at: "2099-09-01T13:00:00",
+    };
+    const DAY_2 = {
+      title: "Prize giving",
+      starts_at: "2099-09-02T18:00:00",
+      ends_at: "2099-09-02T19:00:00",
+    };
+    const SCHEDULED = { ...EXISTING_TOURNAMENT, schedule: [ROUND_1, DAY_2] };
+
+    function patchSchedule(body: unknown, row: unknown = SCHEDULED) {
+      setUser();
+      setTournamentFetchResult(row);
+      return PATCH(makeRequest(ORG_ID, TOUR_ID, body), {
+        params: Promise.resolve({ orgId: ORG_ID, id: TOUR_ID }),
+      });
+    }
+
+    it("saves the details and the schedule in one call", async () => {
+      const res = await patchSchedule({
+        name: "Renamed",
+        schedule: [{ ...ROUND_1, title: " Round 1 " }],
+      });
+      expect(res.status).toBe(200);
+      expect(mockRpc).toHaveBeenCalledExactlyOnceWith("update_tournament", {
+        p_tournament_id: TOUR_ID,
+        p_user_id: appIdFor(USER_ID),
+        p_columns: { name: "Renamed" },
+        p_schedule: [ROUND_1],
+      });
+      expect(mockTournamentUpdateBuilder.update).not.toHaveBeenCalled();
+    });
+
+    it("leaves an unchanged schedule alone, in any order", async () => {
+      const res = await patchSchedule({
+        name: "Renamed",
+        schedule: [DAY_2, ROUND_1],
+      });
+      expect(res.status).toBe(200);
+      expect(mockRpc).not.toHaveBeenCalled();
+    });
+
+    it("sends the schedule again when the dates change, as they move it", async () => {
+      const res = await patchSchedule({
+        start_date: "2099-08-31",
+        schedule: [ROUND_1, DAY_2],
+      });
+      expect(res.status).toBe(200);
+      expect(mockRpc).toHaveBeenCalledWith(
+        "update_tournament",
+        expect.objectContaining({ p_schedule: [ROUND_1, DAY_2] }),
+      );
+    });
+
+    it("names the item outside the dates being saved", async () => {
+      const res = await patchSchedule({
+        end_date: "2099-09-01",
+        schedule: [ROUND_1, DAY_2],
+      });
+      expect(res.status).toBe(422);
+      expect((await res.json()).error.message).toBe(
+        '"Prize giving" falls outside the tournament\'s dates.',
+      );
+      expect(mockRpc).not.toHaveBeenCalled();
+    });
+
+    it("400s on a list that can't be read or is too long", async () => {
+      expect((await patchSchedule({ schedule: "x" })).status).toBe(400);
+      (
+        mockFrom as unknown as { _resetTournamentCallIndex: () => void }
+      )._resetTournamentCallIndex();
+      const tooMany = await patchSchedule({
+        schedule: Array.from({ length: 51 }, () => ROUND_1),
+      });
+      expect(tooMany.status).toBe(400);
+      expect((await tooMany.json()).error.message).toMatch(/at most 50/);
+    });
+
+    it("refuses once the tournament was cancelled", async () => {
+      const res = await patchSchedule(
+        { schedule: [ROUND_1] },
+        { ...SCHEDULED, status: "cancelled" },
+      );
+      expect(res.status).toBe(409);
+      expect(mockRpc).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ["SCHEDULE_LOCKED: started", 409],
+      ["SCHEDULE_INVALID: outside_dates", 422],
+      ["SCHEDULE_OUTSIDE_DATES: tournament x", 422],
+    ])("maps the database's %s to %i", async (message, status) => {
+      setTournamentUpdateResult(null, { code: "P0001", message });
+      expect((await patchSchedule({ schedule: [ROUND_1] })).status).toBe(
+        status,
+      );
     });
   });
 
@@ -1435,6 +1555,36 @@ describe("PATCH /api/v1/organizations/[orgId]/tournaments/[id]", () => {
       );
       expect(res.status).toBe(409);
       expect((await res.json()).error.details).toEqual(["entry_fees"]);
+    });
+
+    it("422s when the fee periods don't fit the tournament", async () => {
+      setUser();
+      setTournamentUpdateResult(null, {
+        code: "23514", message: "ENTRY_FEE_PERIODS: fee 1 of tournament x",
+      });
+      const res = await PATCH(
+        makeRequest(ORG_ID, TOUR_ID, {
+          entry_fees: [{ tier: "standard", amount_cents: 4500 }],
+        }),
+        { params: Promise.resolve({ orgId: ORG_ID, id: TOUR_ID }) },
+      );
+      expect(res.status).toBe(422);
+      expect((await res.json()).error.message).toMatch(/registration deadline/);
+    });
+
+    it("422s when a new deadline comes before an early bird ends", async () => {
+      setUser();
+      setTournamentUpdateResult(null, {
+        code: "23514",
+        message: "ENTRY_FEE_PERIODS: fee 1 of tournament x",
+      });
+      const res = await PATCH(
+        makeRequest(ORG_ID, TOUR_ID, {
+          registration_deadline: "2099-08-01T00:00:00Z",
+        }),
+        { params: Promise.resolve({ orgId: ORG_ID, id: TOUR_ID }) },
+      );
+      expect(res.status).toBe(422);
     });
 
     it("gives the tournament an age cutoff when an age-based fee is added", async () => {

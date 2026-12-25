@@ -198,9 +198,9 @@ describe("WizardShell — Save Changes", () => {
   });
 
   it("redirects and clears the draft once the save succeeds", async () => {
-    mockFetch
-      .mockResolvedValueOnce(jsonResponse(200, { data: { id: TOUR_ID } }))
-      .mockResolvedValueOnce(jsonResponse(200, { data: [] }));
+    mockFetch.mockResolvedValueOnce(
+      jsonResponse(200, { data: { id: TOUR_ID } }),
+    );
 
     await clickSaveChanges();
 
@@ -216,23 +216,16 @@ describe("WizardShell — Save Changes", () => {
     expect(init.method).toBe("PATCH");
     // The venue names the zone; the client does not send one.
     expect(JSON.parse(init.body)).not.toHaveProperty("timezone");
-
-    const [scheduleUrl, scheduleInit] = mockFetch.mock.calls[1];
-    expect(scheduleUrl).toBe(
-      `/api/v1/organizations/${ORG_ID}/tournaments/${TOUR_ID}/schedule`,
-    );
-    expect(scheduleInit.method).toBe("PUT");
-    expect(JSON.parse(scheduleInit.body)).toEqual({ items: [] });
+    expect(JSON.parse(init.body).schedule).toEqual([]);
+    expect(mockFetch).toHaveBeenCalledTimes(1);
   });
 
   it("stays put and explains when the schedule can't be saved", async () => {
-    mockFetch
-      .mockResolvedValueOnce(jsonResponse(200, { data: { id: TOUR_ID } }))
-      .mockResolvedValueOnce(
-        jsonResponse(422, {
-          error: { message: "Round 1 falls outside the tournament's dates." },
-        }),
-      );
+    mockFetch.mockResolvedValueOnce(
+      jsonResponse(422, {
+        error: { message: "Round 1 falls outside the tournament's dates." },
+      }),
+    );
 
     await clickSaveChanges();
 
@@ -261,7 +254,6 @@ describe("WizardShell — editing a draft", () => {
   it("saves the edits, then publishes, then returns to the tournament", async () => {
     mockFetch
       .mockResolvedValueOnce(jsonResponse(200, { data: { id: TOUR_ID } }))
-      .mockResolvedValueOnce(jsonResponse(200, { data: [] }))
       .mockResolvedValueOnce(
         jsonResponse(200, { data: { id: TOUR_ID, status: "published" } }),
       );
@@ -278,15 +270,13 @@ describe("WizardShell — editing a draft", () => {
     const base = `/api/v1/organizations/${ORG_ID}/tournaments/${TOUR_ID}`;
     expect(mockFetch.mock.calls[0][0]).toBe(base);
     expect(mockFetch.mock.calls[0][1].method).toBe("PATCH");
-    expect(mockFetch.mock.calls[1][0]).toBe(`${base}/schedule`);
-    expect(mockFetch.mock.calls[2][0]).toBe(`${base}/publish`);
-    expect(mockFetch.mock.calls[2][1].method).toBe("POST");
+    expect(mockFetch.mock.calls[1][0]).toBe(`${base}/publish`);
+    expect(mockFetch.mock.calls[1][1].method).toBe("POST");
   });
 
   it("shows the publish validator's reasons and stays put when refused", async () => {
     mockFetch
       .mockResolvedValueOnce(jsonResponse(200, { data: { id: TOUR_ID } }))
-      .mockResolvedValueOnce(jsonResponse(200, { data: [] }))
       .mockResolvedValueOnce(
         jsonResponse(422, {
           error: {

@@ -129,7 +129,7 @@ Constraints on `role_permissions`:
 | Tournaments | read, incl. drafts | `tournament.read` | ✅ | ✅ | RLS |
 | | create a draft | `tournament.create` | ✅ | ✅ | route `POST /api/v1/organizations/[orgId]/tournaments` |
 | | delete a draft | `tournament.delete` | ✅ | ✅ | not built yet |
-| | edit details and schedule | `tournament.update` | ✅ | ✅ | routes `PATCH /api/v1/organizations/[orgId]/tournaments/[id]` and `PUT /api/v1/organizations/[orgId]/tournaments/[id]/schedule` |
+| | edit details and schedule | `tournament.update` | ✅ | ✅ | route `PATCH /api/v1/organizations/[orgId]/tournaments/[id]` |
 | | publish | `tournament.publish` | ✅ | ✅ | route `POST /api/v1/organizations/[orgId]/tournaments/[id]/publish` |
 | | close registration | `tournament.registration.close` | ✅ | ✅ | route `POST /api/v1/organizations/[orgId]/tournaments/[id]/close-registration` |
 | | request reschedule | `tournament.reschedule` | ✅ | ✅ | route `POST /api/v1/organizations/[orgId]/tournaments/[id]/reschedule` |
@@ -964,7 +964,7 @@ Constraints on `tournament_entry_fees`:
 
 ### tournament_schedules
 
-A tournament's agenda (#524), one row per item (was `tournament_schedule_items`). Times are wall-clock times at the venue (`timestamp`, was `timestamptz`), read in `tournaments.timezone`: "Round 1 at 09:00" stays 09:00 if the tournament's timezone is corrected, and an instant, where one is needed (reminders, comparisons with `now()`), is `starts_at AT TIME ZONE tournaments.timezone`. Written only by `replace_tournament_schedule`.
+A tournament's agenda (#524), one row per item (was `tournament_schedule_items`). Times are wall-clock times at the venue (`timestamp`, was `timestamptz`), read in `tournaments.timezone`: "Round 1 at 09:00" stays 09:00 if the tournament's timezone is corrected, and an instant, where one is needed (reminders, comparisons with `now()`), is `starts_at AT TIME ZONE tournaments.timezone`. Written only by `replace_tournament_schedule`, which the edit route calls through `update_tournament`.
 
 | column          | data_type      | required / optional       | usage / purpose             | visibility |
 | --------------- | -------------- | ------------------------- | --------------------------- | --- |
@@ -982,6 +982,7 @@ Constraints on `tournament_schedules`:
 - `chk_tournament_schedules_order`: `ends_at >= starts_at`
 - `chk_tournament_schedules_sort_order`: `sort_order >= 0`
 - `chk_tournament_schedules_title`: `btrim(title) <> ''`
+- `trg_tournament_schedules_dates`: constraint trigger on `tournament_schedules` and on `tournaments.start_date`, `end_date` and `status`, checked at commit: every item of a published tournament is inside its dates (`SCHEDULE_OUTSIDE_DATES`). A draft is checked when it is published
 
 ### tournament_cancellation_requests
 
@@ -1799,10 +1800,11 @@ Every index in `002_indexes.sql`, in file order, and what happens to it:
 | `tournament_details` | `decline_payout_nomination` | `003_functions_triggers.sql` | The nominee declines a payout nomination | rewrite | `beneficiary_organization_id` and `beneficiary_accepted_at` move from `tournaments` to `tournament_details`; checks `payout.request`, now `payout.beneficiary.respond` |
 | `tournament_details` | `list_pending_payout_nominations` | `006_payment_functions.sql` | Payout nominations an organization can still accept | rewrite | `beneficiary_organization_id` and `beneficiary_accepted_at` move from `tournaments` to `tournament_details`; `payments` loses `status`; `type` moves from `payments` to `ledger` |
 | `tournament_details` | `fix_tournament_commission_rate` | `006_payment_functions.sql` | Trigger: fixes a tournament's commission terms when it leaves draft | rewrite | `commission_rate` moves from `tournaments` to `tournament_details`; fixes the rate and minimum from the organization's pricing plan |
-| `tournament_entry_fees` | `update_tournament` | — | The edit route's save when the fees change: the tournament's columns and `replace_tournament_entry_fees` in one transaction | new | Saved apart, a valid edit could be refused halfway, or half saved |
+| `tournament_entry_fees` | `update_tournament` | — | The edit route's save when the fees or schedule change: the tournament's columns, `replace_tournament_entry_fees` and `replace_tournament_schedule` in one transaction | new | Saved apart, a valid edit could be refused halfway, or half saved |
 | `tournament_entry_fees` | `entry_fees_without_validity` | `006_payment_functions.sql` | Entry fees with tier validity dates removed, for the reschedule guard | drop | Fees are `tournament_entry_fees` rows, frozen by `replace_tournament_entry_fees` |
 | `tournament_entry_fees` | `shift_entry_fee_validity` | `006_payment_functions.sql` | Moves entry-fee tier validity dates by a number of days | drop | `review_tournament_reschedule` moves `tournament_entry_fees.early_bird_until` and `late_from` with the dates |
-| `tournament_schedules` | `replace_tournament_schedule` | `003_functions_triggers.sql` | Replaces a tournament's whole schedule in one transaction (#524) | rewrite | `tournament_schedule_items` is now `tournament_schedules` |
+| `tournament_schedules` | `replace_tournament_schedule` | `003_functions_triggers.sql` | Replaces a tournament's whole schedule in one transaction (#524) | rewrite | `tournament_schedule_items` is now `tournament_schedules`; checks that the user has `tournament.update` |
+| `tournament_schedules` | `check_tournament_schedule_dates` | — | Trigger: a published tournament's items stay inside its dates | new | Nothing checked a schedule against dates changed later |
 | `tournament_schedules` | `shift_tournament_schedule` | `003_functions_triggers.sql` | Trigger: moves the schedule with the start date | rewrite | `tournament_schedule_items` is now `tournament_schedules` |
 | `tournament_prizes` | `results_final_on` | `003_functions_triggers.sql` | The first day a tournament's winners can no longer be corrected | rewrite | `end_date + 3`, so results are final from the 3rd day after the last day of play (was `+ 31`) |
 | `tournament_prizes` | `is_declared_prize` | `003_functions_triggers.sql` | Whether a tournament declares a given prize | drop | The `prize_id` foreign keys replace it |

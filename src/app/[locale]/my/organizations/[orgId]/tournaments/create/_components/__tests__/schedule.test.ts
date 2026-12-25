@@ -6,7 +6,6 @@ import {
   tournamentDays,
 } from "../schedule";
 
-const KL = "Asia/Kuala_Lumpur";
 const row = (overrides = {}) => ({
   id: "r1",
   title: "Round 1",
@@ -34,30 +33,27 @@ describe("tournamentDays", () => {
 });
 
 describe("toScheduleItems / toScheduleRows", () => {
-  it("turns venue wall-clock times into instants and back", () => {
-    const items = toScheduleItems([row({ title: " Round 1 " })], KL);
+  it("sends venue wall-clock times as they are and reads them back", () => {
+    const items = toScheduleItems([row({ title: " Round 1 " })]);
     expect(items).toEqual([
       {
         title: "Round 1",
-        starts_at: "2027-03-06T09:00:00+08:00",
-        ends_at: "2027-03-06T13:00:00+08:00",
+        starts_at: "2027-03-06T09:00:00",
+        ends_at: "2027-03-06T13:00:00",
       },
     ]);
-    expect(toScheduleRows(items, KL)).toEqual([{ ...row(), id: "schedule-0" }]);
+    expect(toScheduleRows(items)).toEqual([{ ...row(), id: "schedule-0" }]);
   });
 
   it("shows an item ending at midnight as ending at 23:59", () => {
     expect(
-      toScheduleRows(
-        [
-          {
-            title: "Blitz night",
-            starts_at: "2027-03-06T20:00:00+08:00",
-            ends_at: "2027-03-07T00:00:00+08:00",
-          },
-        ],
-        KL,
-      )[0],
+      toScheduleRows([
+        {
+          title: "Blitz night",
+          starts_at: "2027-03-06T20:00:00",
+          ends_at: "2027-03-07T00:00:00",
+        },
+      ])[0],
     ).toMatchObject({
       date: "2027-03-06",
       startTime: "20:00",

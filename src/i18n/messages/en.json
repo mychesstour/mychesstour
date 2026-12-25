@@ -1596,6 +1596,7 @@
         "earlyBirdBelowStandard": "Must be less than the standard fee, and at least RM5.",
         "amountRequired": "Fee amount is required.",
         "validUntilRequired": "Valid-until date is required.",
+        "earlyBirdAfterDeadline": "Must be on or before the registration deadline.",
         "titlesRequired": "Select at least one title.",
         "ratingFromRequired": "Rating from is required.",
         "atLeastZero": "Must be 0 or above.",
@@ -1703,8 +1704,7 @@
     },
     "editMetaTitle": "Edit Tournament",
     "editMetaDescription": "Edit your tournament details.",
-    "editTitle": "Edit Tournament",
-    "scheduleFailed": "The tournament was saved, but its schedule wasn't."
+    "editTitle": "Edit Tournament"
   },
   "OrgManage": {
     "metaTitle": "Manage: {name}",
@@ -1980,6 +1980,7 @@
     "invalidFormat": "Pick the format, pairing system and time control from the lists; rounds and times must be whole numbers",
     "invalidEntryFees": "The entry fees aren't valid: a paid fee is at least RM5, an early-bird price is still at least RM5, and a free fee has no early bird or late fee",
     "entryFeesFrozen": "Entry fees can't change once a player has registered",
+    "entryFeePeriods": "An entry fee's early bird must end by the registration deadline, and a late fee must start 24 to 48 hours before round 1 and before the deadline",
     "timeControlCategory": "The time control doesn't fit its category: blitz is 10 minutes or less (base minutes plus increment seconds), rapid is over 10 and under 60, classical is 60 or more",
     "invalidNationalityRestriction": "Pick the nationality restriction from the country list",
     "invalidRestrictions": "Restrictions can be an age range, a maximum rating, a gender or a nationality",
@@ -2041,6 +2042,7 @@
     "publishVenueStateRequired": "Venue state is required",
     "publishVenueCityRequired": "Venue city is required",
     "publishStartDateFuture": "Start date must be a future date",
+    "publishScheduleOutside": "Some schedule items fall outside the tournament's dates. Change the schedule or the dates.",
     "publishEndDateRequired": "End date is required",
     "publishDeadlineFuture": "Registration deadline must be a future date",
     "publishFormatRequired": "Tournament format type is required",

@@ -135,12 +135,13 @@ function feeOfTier(tier: FeeTier): EntryFeeInput | null {
 }
 
 /**
- * Wizard fee state → the fee rows to save. `timeZone` is the venue's: an
- * early bird "until the 19th" ends when the 19th ends at the venue.
+ * Wizard fee state → the fee rows to save. The early bird ends when its last
+ * day ends at the venue (`timeZone`), or at the deadline if that's sooner.
  */
 export function toEntryFees(
   data: FeesData,
   timeZone: string = DEFAULT_TIME_ZONE,
+  registrationDeadline: string | null = null,
 ): EntryFeeInput[] {
   const fees: EntryFeeInput[] = [];
 
@@ -148,7 +149,12 @@ export function toEntryFees(
     const standard = emptyFee("standard", toCents(data.standardFee));
     const earlyBird = data.tiers.find((t) => t.type === "early_bird");
     if (earlyBird?.validUntil) {
-      standard.early_bird_until = validUntilFor(earlyBird, timeZone);
+      const until = validUntilFor(earlyBird, timeZone);
+      standard.early_bird_until =
+        registrationDeadline &&
+        Date.parse(registrationDeadline) < Date.parse(until)
+          ? registrationDeadline
+          : until;
       standard.early_bird_discount_cents =
         standard.amount_cents - toCents(earlyBird.amount);
     }

@@ -1596,6 +1596,7 @@
         "earlyBirdBelowStandard": "Mesti kurang daripada yuran standard, dan sekurang-kurangnya RM5.",
         "amountRequired": "Jumlah yuran diperlukan.",
         "validUntilRequired": "Tarikh sah sehingga diperlukan.",
+        "earlyBirdAfterDeadline": "Mesti pada atau sebelum tarikh tutup pendaftaran.",
         "titlesRequired": "Pilih sekurang-kurangnya satu gelaran.",
         "ratingFromRequired": "Rating dari diperlukan.",
         "atLeastZero": "Mestilah 0 atau lebih.",
@@ -1703,8 +1704,7 @@
     },
     "editMetaTitle": "Sunting Kejohanan",
     "editMetaDescription": "Sunting butiran kejohanan anda.",
-    "editTitle": "Sunting Kejohanan",
-    "scheduleFailed": "Kejohanan telah disimpan, tetapi jadualnya tidak."
+    "editTitle": "Sunting Kejohanan"
   },
   "OrgManage": {
     "metaTitle": "Urus: {name}",
@@ -1980,6 +1980,7 @@
     "invalidFormat": "Pilih format, sistem pasangan dan kawalan masa daripada senarai; pusingan dan masa mestilah nombor bulat",
     "invalidEntryFees": "Yuran penyertaan tidak sah: yuran berbayar sekurang-kurangnya RM5, harga awal masih sekurang-kurangnya RM5, dan yuran percuma tiada harga awal atau yuran lewat",
     "entryFeesFrozen": "Yuran penyertaan tidak boleh diubah selepas pemain mendaftar",
+    "entryFeePeriods": "Harga awal yuran penyertaan mesti tamat sebelum tarikh tutup pendaftaran, dan yuran lewat mesti bermula 24 hingga 48 jam sebelum pusingan 1 dan sebelum tarikh tutup",
     "timeControlCategory": "Kawalan masa tidak sepadan dengan kategorinya: blitz ialah 10 minit atau kurang (minit asas campur saat tambahan), rapid lebih 10 dan kurang 60, klasik 60 atau lebih",
     "invalidNationalityRestriction": "Pilih sekatan kewarganegaraan daripada senarai negara",
     "invalidRestrictions": "Sekatan boleh berupa julat umur, rating maksimum, jantina atau kewarganegaraan",
@@ -2041,6 +2042,7 @@
     "publishVenueStateRequired": "Negeri tempat diperlukan",
     "publishVenueCityRequired": "Bandar tempat diperlukan",
     "publishStartDateFuture": "Tarikh mula mestilah tarikh pada masa hadapan",
+    "publishScheduleOutside": "Sesetengah item jadual berada di luar tarikh kejohanan. Ubah jadual atau tarikhnya.",
     "publishEndDateRequired": "Tarikh tamat diperlukan",
     "publishDeadlineFuture": "Tarikh akhir pendaftaran mestilah tarikh pada masa hadapan",
     "publishFormatRequired": "Jenis format kejohanan diperlukan",

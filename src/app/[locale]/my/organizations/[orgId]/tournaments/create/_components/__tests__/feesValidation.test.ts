@@ -59,4 +59,17 @@ describe("validateFees", () => {
     expect(earlyBird(0, 50)).toBe("earlyBirdBelowStandard");
     expect(earlyBird(5, 0)).toBe("earlyBirdBelowStandard");
   });
+
+  it("ends the early bird by the registration deadline", () => {
+    const validUntil = (date: string) =>
+      validateFees(
+        data({
+          tiers: [tier({ type: "early_bird", amount: 40, validUntil: date })],
+        }),
+        "2099-01-10",
+      ).tiers.early_bird?.validUntil;
+
+    expect(validUntil("2099-01-10")).toBeUndefined();
+    expect(validUntil("2099-01-11")).toBe("earlyBirdAfterDeadline");
+  });
 });

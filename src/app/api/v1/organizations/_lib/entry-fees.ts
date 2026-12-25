@@ -24,6 +24,18 @@ function invalidEntryFeesResponse(): NextResponse {
   );
 }
 
+function entryFeePeriodsResponse(): NextResponse {
+  return NextResponse.json(
+    {
+      error: {
+        code: "VALIDATION_ERROR",
+        message: errorText("entryFeePeriods"),
+      },
+    },
+    { status: 422 },
+  );
+}
+
 export function parseEntryFees(
   raw: unknown,
 ): { ok: true; fees: EntryFeeInput[] } | { ok: false; response: NextResponse } {
@@ -46,6 +58,9 @@ export function entryFeesErrorResponse(error: {
       },
       { status: 409 },
     );
+  }
+  if (error.message?.startsWith("ENTRY_FEE_PERIODS")) {
+    return entryFeePeriodsResponse();
   }
   if (INVALID_FEE_MESSAGE.test(error.message ?? "")) {
     return invalidEntryFeesResponse();

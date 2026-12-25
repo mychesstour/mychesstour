@@ -24,6 +24,10 @@ import {
   replaceEntryFees,
 } from "@/app/api/v1/organizations/_lib/entry-fees";
 import {
+  parseSchedule,
+  replaceSchedule,
+} from "@/app/api/v1/organizations/_lib/schedule";
+import {
   formatColumnsFromInput,
   timeControlColumnsFromInput,
   timeControlFitsCategory,
@@ -75,6 +79,7 @@ interface CreateTournamentBody {
   entry_fees?: unknown;
   prizes?: PrizesInput;
   restrictions?: Restriction[];
+  schedule?: unknown;
 }
 
 async function handlePost(
@@ -261,6 +266,9 @@ async function handlePost(
   const entryFees = parseEntryFees(body.entry_fees ?? []);
   if (!entryFees.ok) return entryFees.response;
 
+  const schedule = parseSchedule(body.schedule ?? [], { start_date, end_date });
+  if (!schedule.ok) return schedule.response;
+
   const prizes =
     body.prizes &&
     (Array.isArray(body.prizes.categories) ||
@@ -334,6 +342,19 @@ async function handlePost(
     if (feesError) {
       await supabaseAdmin.from("tournaments").delete().eq("id", tournament.id);
       return feesError;
+    }
+  }
+
+  if (schedule.items.length > 0) {
+    const scheduleError = await replaceSchedule(
+      tournament.id,
+      claims.id,
+      schedule.items,
+      "POST /api/v1/organizations/[orgId]/tournaments: scheduleError",
+    );
+    if (scheduleError) {
+      await supabaseAdmin.from("tournaments").delete().eq("id", tournament.id);
+      return scheduleError;
     }
   }
 

@@ -24,7 +24,7 @@ async function handleGet(
        time_control_category, rounds, format, base_minutes, increment_seconds, delay_seconds, is_fide_rated, is_national_rated, prizes,
        max_rating, min_age, max_age, age_cutoff_date, nationality, gender, max_participants, status, published_at, updated_at,
        organizations!organization_id(id, name, description, avatar_path, links, email, phone),
-       schedule:tournament_schedule_items(title, starts_at, ends_at, sort_order),
+       schedule:tournament_schedules(title, starts_at, ends_at, sort_order),
        entry_fees:tournament_entry_fees(*)`,
     )
     .eq("slug", slug)

@@ -4,6 +4,10 @@ import {
   validatePrizeFunding,
   validatePrizeStructure,
 } from "@/lib/tournaments/prize-validation";
+import {
+  countItemsOutsideDates,
+  type ScheduleItem,
+} from "@/lib/tournaments/schedule";
 import { errorText } from "@/i18n/api-locale";
 
 export interface PublishableTournament {
@@ -21,6 +25,7 @@ export interface PublishableTournament {
   max_participants: number | null;
   entry_fees: readonly { tier: EntryFeeTier }[] | null;
   prizes: PrizesJson | null;
+  schedule?: ScheduleItem[] | null;
 }
 
 interface PublishValidationOptions {
@@ -66,6 +71,18 @@ export function validatePublishable(
       new Date(t.registration_deadline).getTime() <= new Date(now).getTime())
   ) {
     errors.push(errorText("publishDeadlineFuture"));
+  }
+
+  if (
+    t.schedule &&
+    t.start_date &&
+    t.end_date &&
+    countItemsOutsideDates(t.schedule, {
+      startDate: t.start_date,
+      endDate: t.end_date,
+    }) > 0
+  ) {
+    errors.push(errorText("publishScheduleOutside"));
   }
 
   if (!t.time_control_category) {

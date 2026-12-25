@@ -1262,20 +1262,20 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
-                },"tournament_schedule_items": {
+                },"tournament_schedules": {
                   Row: {
-                    "created_at": string,"ends_at": string,"sort_order": number,"starts_at": string,"title": string,"tournament_id": string,"updated_at": string
+                    "created_at": string,"ends_at": string,"sort_order": number,"starts_at": string,"title": string,"tournament_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"ends_at": string,"sort_order": number,"starts_at": string,"title": string,"tournament_id": string,"updated_at"?: string
+                    "created_at"?: string,"ends_at": string,"sort_order": number,"starts_at": string,"title": string,"tournament_id": string
                   }
                   Update: {
-                    "created_at"?: string,"ends_at"?: string,"sort_order"?: number,"starts_at"?: string,"title"?: string,"tournament_id"?: string,"updated_at"?: string
+                    "created_at"?: string,"ends_at"?: string,"sort_order"?: number,"starts_at"?: string,"title"?: string,"tournament_id"?: string
                   }
                   Relationships: [
                     {
-      foreignKeyName: "tournament_schedule_items_tournament_id_fkey"
+      foreignKeyName: "tournament_schedules_tournament_id_fkey"
       columns: ["tournament_id"]
 isOneToOne: false
       referencedRelation: "tournaments"
@@ -1922,7 +1922,7 @@ isOneToOne: false
         isSetofReturn: true
       } },
 "replace_tournament_schedule":
-{ Args: { "p_items": Json,"p_tournament_id": string }; Returns: number
+{ Args: { "p_items": Json,"p_tournament_id": string,"p_user_id": string }; Returns: number
                            },
 "request_early_payout":
 { Args: { "p_amount_cents": number,"p_reason": string,"p_tournament_id": string,"p_user_id": string }; Returns: string
@@ -2046,7 +2046,7 @@ isOneToOne: false
             }[]
                            },
 "update_tournament":
-{ Args: { "p_columns": Json,"p_fees"?: Json,"p_tournament_id": string,"p_user_id": string }; Returns: {
+{ Args: { "p_columns": Json,"p_fees"?: Json,"p_schedule"?: Json,"p_tournament_id": string,"p_user_id": string }; Returns: {
               "age_cutoff_date": string | null,
 "base_minutes": number,
 "created_at": string,
