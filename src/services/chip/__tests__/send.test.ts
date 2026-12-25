@@ -238,6 +238,8 @@ describe("CHIP Send HTTP calls", () => {
     vi.stubEnv("CHIP_SEND_API_KEY", API_KEY);
     vi.stubEnv("CHIP_SEND_API_SECRET", API_SECRET);
     vi.stubEnv("CHIP_SEND_API_URL", STAGING_URL);
+    vi.stubEnv("CHIP_SEND_PROXY_URL", "");
+    vi.stubEnv("CHIP_SEND_PROXY_TOKEN", "");
     vi.stubGlobal("fetch", fetchMock);
     fetchMock.mockReset();
     fetchMock.mockImplementation(() =>
@@ -325,6 +327,51 @@ describe("CHIP Send HTTP calls", () => {
       "CHIP_SEND_API_URL must be configured",
     );
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  describe("through the proxy", () => {
+    const PROXY_URL = "https://proxy.example";
+
+    beforeEach(() => {
+      vi.stubEnv("CHIP_SEND_PROXY_URL", PROXY_URL);
+      vi.stubEnv("CHIP_SEND_PROXY_TOKEN", "proxy-token");
+    });
+
+    it("keeps CHIP's path and query, and adds the proxy token", async () => {
+      vi.stubEnv("CHIP_SEND_PROXY_URL", `${PROXY_URL}/`);
+      await getChipSendInstruction(8);
+      expect(lastCall().url).toBe(`${PROXY_URL}/api/send/send_instructions/8`);
+      expect(sentHeaders()["X-Proxy-Token"]).toBe("proxy-token");
+    });
+
+    it("signs the request as CHIP receives it", async () => {
+      await increaseChipSendLimit(50_000);
+      const headers = sentHeaders();
+      expect(headers.Authorization).toBe(`Bearer ${API_KEY}`);
+      expect(headers.checksum).toBe(
+        checksumFor(
+          "POST",
+          "/api/send/send_limits",
+          lastCall().init.body as string,
+          headers,
+        ),
+      );
+    });
+
+    it("throws before any request when the token is unset", async () => {
+      vi.stubEnv("CHIP_SEND_PROXY_TOKEN", "");
+      await expect(getChipSendAccounts()).rejects.toThrow(
+        "CHIP_SEND_PROXY_TOKEN must be configured",
+      );
+      expect(fetchMock).not.toHaveBeenCalled();
+    });
+  });
+
+  it("calls CHIP directly, with no proxy token, when no proxy is set", async () => {
+    vi.stubEnv("CHIP_SEND_PROXY_TOKEN", "proxy-token");
+    await getChipSendAccounts();
+    expect(lastCall().url).toBe(`${STAGING_URL}/send/accounts`);
+    expect(sentHeaders()).not.toHaveProperty("X-Proxy-Token");
   });
 
   it("signs each request independently", async () => {
