@@ -36,6 +36,11 @@ $$;
 --   FORBIDDEN (42501)          p_user_id lacks tournament.update
 --   (P0002)                    no such tournament
 --   PRIZES_FROZEN (P0001)      a prize already has a winner
+--   PRIZES_REDUCED (P0001)     a player has paid, and a prize already there
+--                              would lose out. From the first payment every
+--                              prize keeps its category and placement, at
+--                              least its cash, its items and its description;
+--                              new prizes, more cash and more items are fine
 --   INVALID_PRIZES (22023)     p_categories isn't a JSON array of objects
 --                              with a prizes array
 CREATE FUNCTION replace_tournament_prizes(
@@ -71,6 +76,32 @@ BEGIN
   IF EXISTS (SELECT 1 FROM tournament_prizes
              WHERE tournament_id = p_tournament_id AND winner IS NOT NULL) THEN
     RAISE EXCEPTION 'PRIZES_FROZEN: tournament % has recorded winners; its prizes can no longer change', p_tournament_id
+      USING ERRCODE = 'P0001';
+  END IF;
+
+  IF EXISTS (
+    SELECT 1 FROM payments p
+    JOIN checkout_attempts a ON a.id = p.checkout_attempt_id
+    WHERE p.tournament_id = p_tournament_id AND a.status = 'paid'
+  ) AND EXISTS (
+    SELECT 1
+    FROM tournament_prizes old
+    JOIN tournament_prize_categories c ON c.id = old.category_id
+    WHERE old.tournament_id = p_tournament_id
+      AND NOT EXISTS (
+        SELECT 1
+        FROM jsonb_array_elements(p_categories) AS nc
+        CROSS JOIN LATERAL jsonb_array_elements(
+          CASE WHEN jsonb_typeof(nc -> 'prizes') = 'array' THEN nc -> 'prizes' ELSE '[]' END) AS np
+        WHERE lower(btrim(nc ->> 'name')) = lower(btrim(c.name))
+          AND (np ->> 'placement')::smallint IS NOT DISTINCT FROM old.placement
+          AND COALESCE((np ->> 'cash_cents')::integer, 0) >= COALESCE(old.cash_cents, 0)
+          AND COALESCE(np -> 'items', '[]') @> to_jsonb(old.items)
+          AND (old.description IS NULL
+               OR position(old.description IN COALESCE(np ->> 'description', '')) > 0)
+      )
+  ) THEN
+    RAISE EXCEPTION 'PRIZES_REDUCED: a player has paid for tournament %, so its prizes can only be added to', p_tournament_id
       USING ERRCODE = 'P0001';
   END IF;
 

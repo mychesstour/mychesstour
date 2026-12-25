@@ -13,6 +13,8 @@
 --   R3  the window: open from the last day of play to the 2nd day after it;
 --       results_final_on is the 3rd day
 --   F2  a tournament with a recorded winner can't change its prizes
+--   F3  once a player has paid, prizes can only be added to: more cash, items,
+--       placements and categories
 --   X1  remove_tournament_winner: another tournament's prize, twice, re-entry,
 --       refused once the results are final
 --   A1  entries and removals are audited under the organization
@@ -298,6 +300,43 @@ BEGIN
   PERFORM pg_temp.expect_error('F2 frozen',
     pg_temp.error_of(format('SELECT replace_tournament_prizes(%L, %L, %L)', v_t, v_owner, pg_temp.prizes())), 'P0001 PRIZES_FROZEN%');
   RAISE NOTICE 'F2 PASS — a tournament with a recorded winner keeps its prizes';
+
+  -- ===== F3: after a payment prizes only grow ==============================
+  WITH a AS (
+    INSERT INTO checkout_attempts (tournament_id, payer_user_id, total_gross_cents, due_at, chip_purchase_id)
+    VALUES (v_future, v_owner, 10000, now() + interval '10 minutes', 'tp_f3') RETURNING id
+  ), p AS (
+    INSERT INTO payments (checkout_attempt_id, registration_id, tournament_id, entry_fee_id, net_amount_cents, platform_fee_cents, gross_amount_cents)
+    SELECT a.id, r.id, v_future, 1, 9300, 700, 10000
+    FROM a, registrations r WHERE r.tournament_id = v_future AND r.player_id = v_p[1]
+    RETURNING id
+  )
+  SELECT id INTO v_payment FROM p;
+  UPDATE registrations SET status = 'pending_payment', confirmed_at = NULL, current_payment_id = v_payment
+    WHERE tournament_id = v_future AND player_id = v_p[1];
+  PERFORM settle_checkout_attempt((SELECT checkout_attempt_id FROM payments WHERE id = v_payment), true, 10000, 'visa');
+
+  PERFORM pg_temp.expect_error('F3 ' || label,
+    pg_temp.error_of(format('SELECT replace_tournament_prizes(%L, %L, %L)', v_future, v_owner, prizes)), 'P0001 PRIZES_REDUCED%')
+  FROM (VALUES
+    ('none left',   '[]'::jsonb),
+    ('less cash',   jsonb_set(pg_temp.prizes(), '{0,prizes,0,cash_cents}', '29999')),
+    ('lost item',   jsonb_set(pg_temp.prizes(), '{0,prizes,1,items}', '["medal"]')),
+    ('lost place',  pg_temp.prizes() #- '{0,prizes,1}'),
+    ('renamed',     jsonb_set(pg_temp.prizes(), '{0,name}', '"Main"')),
+    ('lost special', pg_temp.prizes() - 1)
+  ) AS v(label, prizes);
+  PERFORM replace_tournament_prizes(v_future, v_owner, '[
+    {"name": "Open", "prizes": [
+      {"placement": 1, "cash_cents": 40000, "items": ["trophy"]},
+      {"placement": 2, "items": ["trophy", "medal"], "cash_cents": 5000},
+      {"placement": 3, "items": ["medal"]}]},
+    {"name": "U12", "prizes": [{"placement": 1, "cash_cents": 1000}]},
+    {"name": "Best Junior", "prizes": [{"items": ["medal", "other"], "description": "Chess clock"}]}
+  ]');
+  PERFORM pg_temp.expect_error('F3 the raise is the new floor',
+    pg_temp.error_of(format('SELECT replace_tournament_prizes(%L, %L, %L)', v_future, v_owner, pg_temp.prizes())), 'P0001 PRIZES_REDUCED%');
+  RAISE NOTICE 'F3 PASS — after a payment prizes can be added to, not taken from';
 
   -- ===== X1: corrections ===================================================
   PERFORM pg_temp.expect_error('X1 another tournament',

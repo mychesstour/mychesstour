@@ -383,9 +383,8 @@ export default function TournamentManageClient({
       : isOneOf(TIER_TYPES, tier)
         ? tWizard(`tierTypes.${tier}`)
         : toTitleCase(tier);
-  // Offered while the edit policy leaves anything editable: up to the end date
-  // (only the description, once started), never once cancelled. Past the end
-  // date the PATCH route refuses every field, so offering the button would
+  // Offered while the edit policy leaves anything editable: up to the start
+  // date, never once cancelled. From the start date the PATCH route refuses every field, so offering the button would
   // just walk the organizer into a 409. "ongoing" and "completed" are
   // date-derived and never stored, so the status column alone can't answer
   // this; resolve today in the venue's own timezone, exactly as the server

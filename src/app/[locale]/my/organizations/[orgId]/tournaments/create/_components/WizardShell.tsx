@@ -64,6 +64,7 @@ export default function WizardShell({
     setPayoutData,
     canNominate,
     editStage,
+    deadlineFloor,
     isLocked,
     tournamentId,
     setTournamentId,
@@ -167,6 +168,9 @@ export default function WizardShell({
     // an unchanged value, but "unchanged" means byte-for-byte after a round
     // trip through the wizard's state, and not sending them can't go wrong.
     for (const field of lockedFields(editStage)) delete body[field];
+    if (formatData.registrationDeadline === deadlineFloor) {
+      delete body.registration_deadline;
+    }
 
     return body;
   }
@@ -201,9 +205,8 @@ export default function WizardShell({
   async function saveDraftToApi(): Promise<SaveResult> {
     const body = buildDraftBody();
 
-    // Once a tournament has started, the description may be all that's left
-    // to send. With nothing editable changed there's nothing to save, and the
-    // route would answer an empty patch with a 400.
+    // With nothing editable there's nothing to save, and the route would
+    // answer an empty patch with a 400.
     // (An undefined value is dropped by JSON.stringify, so it's nothing too.)
     if (tournamentId && Object.values(body).every((v) => v === undefined)) {
       return { ok: true, id: tournamentId };

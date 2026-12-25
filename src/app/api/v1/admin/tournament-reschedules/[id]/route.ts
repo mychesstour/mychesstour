@@ -35,6 +35,8 @@ const NOT_ALLOWED_MESSAGES: Record<string, string> = {
     "The requested start date has already passed. Reject the request so the organizer can choose new dates.",
   new_start_too_late:
     "The requested start date is more than 6 months after the original start.",
+  schedule_outside_dates:
+    "The tournament's schedule has items that don't fit in the new dates. Reject the request and ask the organizer to change the schedule first.",
 };
 
 interface ReviewResult {

@@ -4,7 +4,9 @@ import { authorizeTournamentManager } from "../_lib/authorize";
 import { internalErrorResponse } from "@/lib/http/internal-error";
 import { withAuditContext } from "@/services/supabase/audit-context";
 import { errorText, withRequestLocale, type ErrorKey } from "@/i18n/api-locale";
+import { countItemsOutsideDates } from "@/lib/tournaments/schedule";
 import {
+  addCalendarDays,
   getTodayInTimeZone,
   getTournamentDateState,
   resolveTimeZone,
@@ -30,6 +32,9 @@ const DATE_PROBLEM_KEYS: Record<RescheduleDateProblem, ErrorKey> = {
   not_future: "rescheduleNotFuture",
   too_late: "rescheduleTooLate",
 };
+
+const daysBetween = (from: string, to: string) =>
+  Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000);
 
 function failure(
   code: string,
@@ -71,7 +76,9 @@ async function handlePost(
 
   const { data: tournament, error: tErr } = await supabaseAdmin
     .from("tournaments")
-    .select("id, status, start_date, end_date, timezone")
+    .select(
+      "id, status, start_date, end_date, timezone, schedule:tournament_schedules(title, starts_at, ends_at)",
+    )
     .eq("id", id)
     .eq("organization_id", orgId)
     .single();
@@ -123,6 +130,19 @@ async function handlePost(
     return failure("VALIDATION_ERROR", DATE_PROBLEM_KEYS[problem], 422, {
       latest: latestRescheduleStart(tournament.start_date),
     });
+  }
+
+  const spanDays = daysBetween(
+    body.start_date as string,
+    body.end_date as string,
+  );
+  if (
+    countItemsOutsideDates(tournament.schedule, {
+      startDate: tournament.start_date,
+      endDate: addCalendarDays(tournament.start_date, spanDays),
+    }) > 0
+  ) {
+    return failure("VALIDATION_ERROR", "rescheduleScheduleOutside", 422);
   }
 
   const { count: pendingCancellations, error: cancelErr } = await supabaseAdmin

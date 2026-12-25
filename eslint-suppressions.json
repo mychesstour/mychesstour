@@ -241,7 +241,7 @@
   },
   "src/app/[locale]/my/organizations/[orgId]/tournaments/[id]/_components/TournamentManageClient.tsx": {
     "local/no-comments": {
-      "count": 21
+      "count": 20
     }
   },
   "src/app/[locale]/my/organizations/[orgId]/tournaments/[id]/_components/__tests__/TournamentActions.test.tsx": {
@@ -251,7 +251,7 @@
   },
   "src/app/[locale]/my/organizations/[orgId]/tournaments/[id]/_components/__tests__/TournamentManageClient.test.tsx": {
     "local/no-comments": {
-      "count": 2
+      "count": 1
     }
   },
   "src/app/[locale]/my/organizations/[orgId]/tournaments/[id]/_data/__tests__/getTournamentManageData.test.ts": {
@@ -286,7 +286,7 @@
   },
   "src/app/[locale]/my/organizations/[orgId]/tournaments/create/_components/WizardShell.tsx": {
     "local/no-comments": {
-      "count": 38
+      "count": 37
     }
   },
   "src/app/[locale]/my/organizations/[orgId]/tournaments/create/_components/__tests__/LockedSteps.test.tsx": {

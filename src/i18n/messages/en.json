@@ -1432,8 +1432,8 @@
       "review": "Review"
     },
     "lockReason": {
-      "paid": "A player has already paid, so the fee, prizes, dates, region, format and eligibility are locked, and capacity can only be increased.",
-      "ongoing": "This tournament has started. Only the description can still be edited.",
+      "paid": "A player has already paid, so the fee, dates, region, format and eligibility are locked. Capacity and prizes can only be increased.",
+      "ongoing": "This tournament has started and can no longer be edited.",
       "completed": "This tournament has ended and can no longer be edited.",
       "cancelled": "This tournament was cancelled and can no longer be edited."
     },
@@ -1534,7 +1534,8 @@
         "scheduleTitleRequired": "Give the item a title.",
         "scheduleDayRequired": "Pick a day within the tournament's dates.",
         "scheduleTimeRequired": "Enter both times.",
-        "scheduleEndBeforeStart": "The item ends before it starts."
+        "scheduleEndBeforeStart": "The item ends before it starts.",
+        "deadlineEarlier": "A published tournament's deadline can only move later."
       },
       "scheduleTitle": "Schedule",
       "scheduleIntro": "List the rounds and other sessions so players know when to arrive. Times are at the venue ({zone}).",
@@ -1563,7 +1564,8 @@
           "hint": "Players must stay under {age} for the whole year."
         },
         "example": "Under {age}: born {date} or later."
-      }
+      },
+      "deadlineHintPublished": "Can only be moved later. At the latest 1 hour before the first schedule item."
     },
     "tierTypes": {
       "titled_players": "Titled Players",
@@ -1735,10 +1737,21 @@
         "placementDuplicate": "Each place can appear once in a category.",
         "nameDuplicate": "Another category or special prize already has this name.",
         "placementRequired": "Placement is required.",
-        "amountRequired": "Amount is required.",
+        "amountRequired": "Enter an amount or pick an item.",
         "amountPositive": "Enter an amount above RM0.",
         "prizeNameRequired": "Prize name is required.",
-        "structure": "Add at least one prize category with a placing — special prizes cannot be the only prizes you award."
+        "structure": "Add at least one prize category with a placing — special prizes cannot be the only prizes you award.",
+        "amountLower": "This can't be lower than before: a player has already paid.",
+        "descriptionRequired": "Describe the other item.",
+        "descriptionKept": "Keep the current description. You can add to it."
+      },
+      "introPaid": "A player has already paid, so prizes can only be added to: more placements, more cash or more items.",
+      "description": "Describe the prize (e.g. chess clock)",
+      "items": {
+        "trophy": "Trophy",
+        "medal": "Medal",
+        "certificate": "Certificate",
+        "other": "Other"
       }
     },
     "editMetaTitle": "Edit Tournament",
@@ -2023,6 +2036,9 @@
     "entryFeesFrozen": "Entry fees can't change once a player has registered",
     "invalidPrizes": "Check the prizes: each needs a name, a place used once per category, and a cash amount or an item",
     "prizesFrozen": "Prizes can't change once a winner has been recorded",
+    "prizesOnlyImprove": "A player has already paid, so prizes can only be added to: more placements, more cash or more items",
+    "deadlineOnlyLater": "Once a tournament is published, its registration deadline can only move later",
+    "rescheduleScheduleOutside": "The schedule has items that don't fit in the new dates. Change the schedule first, then ask for the new dates.",
     "entryFeePeriods": "An entry fee's early bird must end by the registration deadline and before the late price starts, and the late price must start 24 to 72 hours before the deadline",
     "deadlineBeforeSchedule": "Registration must close at least 1 hour before the first schedule item.",
     "timeControlCategory": "The time control doesn't fit its category: blitz is 10 minutes or less (base minutes plus increment seconds), rapid is over 10 and under 60, classical is 60 or more",
@@ -2079,8 +2095,8 @@
     "tierTooOld": "{subject, select, self {You} other {{name}}} must be under {age} years old on {date} for this fee",
     "fideIdMissing": "{subject, select, self {Your} other {{name}'s}} profile is missing a FIDE ID required for this FIDE-rated tournament",
     "mcfIdMissing": "{subject, select, self {Your} other {{name}'s}} profile is missing an MCF ID required for this MCF-rated tournament",
-    "lockPaid": "A player has already paid, so the fee, prizes, dates, region, format and eligibility are locked, and capacity can only be increased. To move the dates, request new dates from the tournament's page.",
-    "lockOngoing": "This tournament has started. Only the description can still be edited.",
+    "lockPaid": "A player has already paid, so the fee, dates, region, format and eligibility are locked. Capacity and prizes can only be increased. To move the dates, request new dates from the tournament's page.",
+    "lockOngoing": "This tournament has started and can no longer be edited.",
     "lockCompleted": "This tournament has ended and can no longer be edited.",
     "lockCancelled": "This tournament was cancelled and can no longer be edited.",
     "publishVenueNameRequired": "Venue name is required",

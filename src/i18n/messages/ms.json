@@ -1432,8 +1432,8 @@
       "review": "Semakan"
     },
     "lockReason": {
-      "paid": "Seorang pemain telah membayar, jadi yuran, hadiah, tarikh, wilayah, format dan kelayakan dikunci, dan kapasiti hanya boleh ditambah.",
-      "ongoing": "Kejohanan ini telah bermula. Hanya penerangan masih boleh disunting.",
+      "paid": "Seorang pemain telah membayar, jadi yuran, tarikh, wilayah, format dan kelayakan dikunci. Kapasiti dan hadiah hanya boleh ditambah.",
+      "ongoing": "Kejohanan ini telah bermula dan tidak boleh disunting lagi.",
       "completed": "Kejohanan ini telah tamat dan tidak boleh disunting lagi.",
       "cancelled": "Kejohanan ini telah dibatalkan dan tidak boleh disunting lagi."
     },
@@ -1534,7 +1534,8 @@
         "scheduleTitleRequired": "Berikan tajuk untuk item ini.",
         "scheduleDayRequired": "Pilih hari dalam tarikh kejohanan.",
         "scheduleTimeRequired": "Masukkan kedua-dua masa.",
-        "scheduleEndBeforeStart": "Item ini tamat sebelum ia bermula."
+        "scheduleEndBeforeStart": "Item ini tamat sebelum ia bermula.",
+        "deadlineEarlier": "Tarikh akhir kejohanan yang telah diterbitkan hanya boleh dilewatkan."
       },
       "scheduleTitle": "Jadual",
       "scheduleIntro": "Pilihan. Senaraikan pusingan dan sesi lain supaya pemain tahu bila perlu tiba. Masa adalah mengikut waktu tempat ({zone}).",
@@ -1563,7 +1564,8 @@
           "hint": "Pemain mestilah kekal berumur bawah {age} sepanjang tahun."
         },
         "example": "Bawah {age}: lahir pada {date} atau selepasnya."
-      }
+      },
+      "deadlineHintPublished": "Hanya boleh dilewatkan. Selewat-lewatnya 1 jam sebelum item pertama dalam jadual."
     },
     "tierTypes": {
       "titled_players": "Pemain Bergelar",
@@ -1735,10 +1737,21 @@
         "placementDuplicate": "Setiap tempat hanya boleh muncul sekali dalam satu kategori.",
         "nameDuplicate": "Kategori atau hadiah khas lain sudah menggunakan nama ini.",
         "placementRequired": "Kedudukan diperlukan.",
-        "amountRequired": "Jumlah diperlukan.",
+        "amountRequired": "Masukkan jumlah atau pilih barang.",
         "amountPositive": "Masukkan jumlah melebihi RM0.",
         "prizeNameRequired": "Nama hadiah diperlukan.",
-        "structure": "Tambah sekurang-kurangnya satu kategori hadiah dengan kedudukan — hadiah khas tidak boleh menjadi satu-satunya hadiah yang anda berikan."
+        "structure": "Tambah sekurang-kurangnya satu kategori hadiah dengan kedudukan — hadiah khas tidak boleh menjadi satu-satunya hadiah yang anda berikan.",
+        "amountLower": "Jumlah ini tidak boleh lebih rendah daripada sebelumnya: seorang pemain telah membayar.",
+        "descriptionRequired": "Terangkan barang lain itu.",
+        "descriptionKept": "Kekalkan penerangan semasa. Anda boleh menambahnya."
+      },
+      "introPaid": "Seorang pemain telah membayar, jadi hadiah hanya boleh ditambah: lebih banyak tempat, wang tunai atau barang.",
+      "description": "Terangkan hadiah (cth. jam catur)",
+      "items": {
+        "trophy": "Trofi",
+        "medal": "Pingat",
+        "certificate": "Sijil",
+        "other": "Lain-lain"
       }
     },
     "editMetaTitle": "Sunting Kejohanan",
@@ -2023,6 +2036,9 @@
     "entryFeesFrozen": "Yuran penyertaan tidak boleh diubah selepas pemain mendaftar",
     "invalidPrizes": "Semak hadiah: setiap satu perlu nama, tempat yang digunakan sekali bagi setiap kategori, dan jumlah tunai atau barangan",
     "prizesFrozen": "Hadiah tidak boleh diubah selepas pemenang direkodkan",
+    "prizesOnlyImprove": "Seorang pemain telah membayar, jadi hadiah hanya boleh ditambah: lebih banyak tempat, wang tunai atau barang",
+    "deadlineOnlyLater": "Selepas kejohanan diterbitkan, tarikh akhir pendaftaran hanya boleh dilewatkan",
+    "rescheduleScheduleOutside": "Jadual mempunyai item yang tidak muat dalam tarikh baharu. Ubah jadual dahulu, kemudian mohon tarikh baharu.",
     "entryFeePeriods": "Harga awal yuran penyertaan mesti tamat sebelum tarikh akhir pendaftaran dan sebelum harga lewat bermula, dan harga lewat mesti bermula 24 hingga 72 jam sebelum tarikh akhir itu",
     "deadlineBeforeSchedule": "Pendaftaran mesti ditutup sekurang-kurangnya 1 jam sebelum item pertama dalam jadual.",
     "timeControlCategory": "Kawalan masa tidak sepadan dengan kategorinya: blitz ialah 10 minit atau kurang (minit asas campur saat tambahan), rapid lebih 10 dan kurang 60, klasik 60 atau lebih",
@@ -2079,8 +2095,8 @@
     "tierTooOld": "{subject, select, self {Anda} other {{name}}} mesti berumur bawah {age} tahun pada {date} untuk yuran ini",
     "fideIdMissing": "Profil {subject, select, self {anda} other {{name}}} tiada ID FIDE yang diperlukan untuk kejohanan bertaraf FIDE ini",
     "mcfIdMissing": "Profil {subject, select, self {anda} other {{name}}} tiada ID MCF yang diperlukan untuk kejohanan bertaraf MCF ini",
-    "lockPaid": "Seorang pemain telah membayar, jadi yuran, hadiah, tarikh, wilayah, format dan kelayakan dikunci, dan kapasiti hanya boleh ditambah. Untuk memindahkan tarikh, mohon tarikh baharu dari halaman kejohanan.",
-    "lockOngoing": "Kejohanan ini telah bermula. Hanya penerangan masih boleh disunting.",
+    "lockPaid": "Seorang pemain telah membayar, jadi yuran, tarikh, wilayah, format dan kelayakan dikunci. Kapasiti dan hadiah hanya boleh ditambah. Untuk memindahkan tarikh, mohon tarikh baharu dari halaman kejohanan.",
+    "lockOngoing": "Kejohanan ini telah bermula dan tidak boleh disunting lagi.",
     "lockCompleted": "Kejohanan ini telah tamat dan tidak boleh disunting lagi.",
     "lockCancelled": "Kejohanan ini telah dibatalkan dan tidak boleh disunting lagi.",
     "publishVenueNameRequired": "Nama tempat diperlukan",
