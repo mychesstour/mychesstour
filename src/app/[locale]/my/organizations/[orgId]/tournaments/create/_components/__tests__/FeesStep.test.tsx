@@ -135,14 +135,30 @@ describe("FeesStep", () => {
       "checked",
       true,
     );
-    expect(
-      screen.getByRole("option", {
-        name: /^7 Sept? 2099.*48 hours before/,
-        selected: true,
-      }),
-    ).toBeDefined();
-    expect(
-      screen.getByRole("option", { name: /72 hours before/ }),
-    ).toBeDefined();
+  });
+
+  it("sets the date and time the early bird ends and the late fee starts", () => {
+    renderFees();
+    toggle("Early-bird discount");
+    type("Ends", "2099-08-31T18:30");
+    expect(screen.getByLabelText("Ends")).toHaveProperty(
+      "value",
+      "2099-08-31T18:30",
+    );
+
+    toggle("Late fee");
+    const start = () => screen.getByLabelText("Starts") as HTMLInputElement;
+    expect(start().value).toBe("2099-09-07T12:00");
+    expect([start().min, start().max]).toEqual([
+      "2099-09-06T12:00",
+      "2099-09-08T12:00",
+    ]);
+    type("Starts", "2099-09-07T21:07");
+    expect(start().value).toBe("2099-09-07T21:07");
+    type("Starts", "");
+    expect(start().value).toBe("");
+    toggle("Late fee");
+    toggle("Late fee");
+    expect(start().value).toBe("2099-09-07T12:00");
   });
 });

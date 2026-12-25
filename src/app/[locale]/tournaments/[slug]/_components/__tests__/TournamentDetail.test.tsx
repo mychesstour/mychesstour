@@ -251,7 +251,7 @@ describe("entry fees section", () => {
   it("shows the early-bird price and what it becomes", () => {
     const html = render();
     expect(html).toContain("RM35.00");
-    expect(html).toMatch(/Early bird until 1 May 2026 .*?, then RM50\.00/);
+    expect(html).toMatch(/Early bird until 1 May 2026, 11:59\spm \(MYT\), then RM50\.00/);
   });
 
   it("shows only the regular price once the early bird has ended", () => {

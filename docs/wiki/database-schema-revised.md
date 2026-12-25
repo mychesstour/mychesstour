@@ -934,7 +934,7 @@ A tournament's entry fees, one row per fee: the `standard` fee anyone eligible p
 | `min_age`       | `smallint`              | optional                  | `age_based` only: the player is at least this age by `tournaments.age_cutoff`.             | public |
 | `max_age`       | `smallint`              | optional                  | `age_based` only: the player is under this age by `tournaments.age_cutoff` (12 = U12).     | public |
 | `nationality`   | `char(2)`               | optional                  | `nationality` only: the ISO alpha-2 country the player holds.                                   | public |
-| `early_bird_until`          | `timestamptz` | optional | End of this tier's early-bird period (the end of the chosen day at the venue); NULL = no early bird. | public |
+| `early_bird_until`          | `timestamptz` | optional | End of this tier's early-bird period (the date and time the organizer sets, at the venue); NULL = no early bird. | public |
 | `early_bird_discount_cents` | `integer`     | optional | Early-bird discount in sen, taken off `amount_cents` until `early_bird_until`.                        | public |
 | `late_from`                 | `timestamptz` | optional | Start of this tier's late period, 24 to 72 hours before the registration deadline; NULL = no late fee.                 | public |
 | `late_fee_cents`            | `integer`     | optional | Late fee in sen, added to `amount_cents` from `late_from` until registration closes.                 | public |
