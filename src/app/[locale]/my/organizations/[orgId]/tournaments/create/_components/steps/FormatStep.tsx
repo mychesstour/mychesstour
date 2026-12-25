@@ -55,7 +55,12 @@ function validate(
   {
     startDateLocked = false,
     capacityFloor = null,
-  }: { startDateLocked?: boolean; capacityFloor?: number | null } = {},
+    deadlineFloor = null,
+  }: {
+    startDateLocked?: boolean;
+    capacityFloor?: number | null;
+    deadlineFloor?: string | null;
+  } = {},
 ): FieldErrors {
   const errors: FieldErrors = {};
 
@@ -115,6 +120,11 @@ function validate(
       (latestDeadline(data.schedule) ?? data.registrationDeadline)
   ) {
     errors.registrationDeadline = "deadlineOrder";
+  } else if (
+    deadlineFloor !== null &&
+    data.registrationDeadline < deadlineFloor
+  ) {
+    errors.registrationDeadline = "deadlineEarlier";
   }
 
   if (data.maxParticipants !== "") {
@@ -158,6 +168,7 @@ export default function FormatStep() {
     registerStepHandler,
     isLocked,
     capacityFloor,
+    deadlineFloor,
   } = useTournamentWizard();
 
   // Memoized so it is a stable dependency of attemptNext below.
@@ -180,7 +191,11 @@ export default function FormatStep() {
 
   // Errors are derived from the form — no need to mirror them into state.
   const errors = showErrors
-    ? validate(form, timeZone, { startDateLocked, capacityFloor })
+    ? validate(form, timeZone, {
+        startDateLocked,
+        capacityFloor,
+        deadlineFloor,
+      })
     : NO_ERRORS;
   const errorText = (key: ErrorKey | undefined) =>
     key ? t(`errors.${key}`, { floor: capacityFloor ?? 0 }) : null;
@@ -233,6 +248,7 @@ export default function FormatStep() {
     const fieldErrors = validate(form, timeZone, {
       startDateLocked,
       capacityFloor,
+      deadlineFloor,
     });
     const hasErrors =
       Object.keys(fieldErrors).filter((k) => k !== "restrictions").length > 0 ||
@@ -249,6 +265,7 @@ export default function FormatStep() {
     timeZone,
     startDateLocked,
     capacityFloor,
+    deadlineFloor,
     scheduleLocked,
     setFormatData,
     goNext,
@@ -493,6 +510,7 @@ export default function FormatStep() {
             type="datetime-local"
             className={`input ${showErrors && errors.registrationDeadline ? "input-error" : ""}`}
             value={form.registrationDeadline}
+            min={deadlineFloor ?? undefined}
             onChange={(e) => field("registrationDeadline", e.target.value)}
             disabled={isLocked("registration_deadline")}
           />
@@ -501,7 +519,9 @@ export default function FormatStep() {
               {errorText(errors.registrationDeadline)}
             </p>
           ) : (
-            <p className="input-hint">{t("deadlineHint")}</p>
+            <p className="input-hint">
+              {t(deadlineFloor ? "deadlineHintPublished" : "deadlineHint")}
+            </p>
           )}
         </div>
 

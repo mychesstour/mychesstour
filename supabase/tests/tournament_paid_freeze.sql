@@ -16,7 +16,8 @@
 --   M5  non-money fields stay editable after payment
 --   M6  dates, region, format, time control, ratings, restriction columns
 --       and the age cutoff date lock too
---   M7  name, venue name/city, rounds and the registration deadline stay editable
+--   M7  name, venue name/city, rounds and the registration deadline stay
+--       editable, the deadline only to a later time
 --   M8  capacity can still be raised after payment (but M3: not lowered)
 --
 -- commission_rate is not here: it is fixed from publish, not from the first
@@ -131,9 +132,15 @@ BEGIN
         rounds = 7,
         venue_name = 'Hall B',
         venue_city = 'Klang',
-        registration_deadline = now() + interval '19 days',
-        registration_closed_at = now() + interval '19 days'
+        registration_deadline = now() + interval '21 days',
+        registration_closed_at = now() + interval '21 days'
     WHERE id = v_t;
+  BEGIN
+    UPDATE tournaments SET registration_deadline = now() + interval '19 days' WHERE id = v_t;
+    RAISE EXCEPTION 'M7 FAIL: a published deadline moved earlier';
+  EXCEPTION WHEN raise_exception THEN
+    IF SQLERRM NOT LIKE 'REGISTRATION_DEADLINE_EARLIER%' THEN RAISE; END IF;
+  END;
   RAISE NOTICE 'M7 PASS — cosmetic fields, rounds and the deadline stay editable';
 
   -- ===== M8: capacity can still grow ========================================

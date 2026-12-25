@@ -1,15 +1,23 @@
 import type messages from "@/i18n/messages/en.json";
-import type { PrizesData } from "../types";
+import type { PrizeRow, PrizesData } from "../types";
 
 type ErrorKey = keyof (typeof messages)["Wizard"]["prizes"]["errors"];
 
-type PrizeRowErrors = Partial<{ placement: ErrorKey; amount: ErrorKey }>;
+type PrizeRowErrors = Partial<{
+  placement: ErrorKey;
+  amount: ErrorKey;
+  description: ErrorKey;
+}>;
 export type CategoryErrors = Partial<{
   name: ErrorKey;
   empty: ErrorKey;
   prizes: Record<string, PrizeRowErrors>;
 }>;
-type SpecialPrizeErrors = Partial<{ name: ErrorKey; amount: ErrorKey }>;
+type SpecialPrizeErrors = Partial<{
+  name: ErrorKey;
+  amount: ErrorKey;
+  description: ErrorKey;
+}>;
 
 export type PrizesErrors = {
   categories: Record<string, CategoryErrors>;
@@ -28,7 +36,45 @@ function amountError(
   return undefined;
 }
 
-export function validatePrizes(data: PrizesData): PrizesErrors {
+type PrizeValue = Pick<PrizeRow, "id" | "amount" | "items" | "description">;
+
+export function savedPrizeRows(
+  saved: PrizesData | null,
+): Map<string, PrizeValue> {
+  return new Map(
+    [
+      ...(saved?.categories.flatMap((c) => c.prizes) ?? []),
+      ...(saved?.specialPrizes ?? []),
+    ].map((row) => [row.id, row]),
+  );
+}
+
+function valueErrors(
+  row: PrizeValue,
+  saved: PrizeValue | undefined,
+): Pick<PrizeRowErrors, "amount" | "description"> {
+  const errors: Pick<PrizeRowErrors, "amount" | "description"> = {};
+  const items = row.items ?? [];
+  const amount =
+    saved && Number(row.amount) < Number(saved.amount)
+      ? "amountLower"
+      : amountError(row.amount, items.length > 0);
+  if (amount) errors.amount = amount;
+
+  const description = row.description?.trim() ?? "";
+  if (saved && !description.includes(saved.description ?? "")) {
+    errors.description = "descriptionKept";
+  } else if (items.includes("other") && !description) {
+    errors.description = "descriptionRequired";
+  }
+  return errors;
+}
+
+export function validatePrizes(
+  data: PrizesData,
+  saved: PrizesData | null = null,
+): PrizesErrors {
+  const savedRows = savedPrizeRows(saved);
   const errors: PrizesErrors = { categories: {}, specialPrizes: {} };
   const nameCounts = new Map<string, number>();
   const nameKey = (name: string) => name.trim().toLowerCase();
@@ -61,8 +107,7 @@ export function validatePrizes(data: PrizesData): PrizesErrors {
       } else {
         seen.add(row.placement);
       }
-      const amount = amountError(row.amount, (row.items ?? []).length > 0);
-      if (amount) re.amount = amount;
+      Object.assign(re, valueErrors(row, savedRows.get(row.id)));
       if (Object.keys(re).length > 0) prizeErrors[row.id] = re;
     }
     if (Object.keys(prizeErrors).length > 0) ce.prizes = prizeErrors;
@@ -73,8 +118,7 @@ export function validatePrizes(data: PrizesData): PrizesErrors {
     const se: SpecialPrizeErrors = {};
     if (!sp.name.trim()) se.name = "prizeNameRequired";
     else if (duplicate(sp.name)) se.name = "nameDuplicate";
-    const amount = amountError(sp.amount, (sp.items ?? []).length > 0);
-    if (amount) se.amount = amount;
+    Object.assign(se, valueErrors(sp, savedRows.get(sp.id)));
     if (Object.keys(se).length > 0) errors.specialPrizes[sp.id] = se;
   }
 

@@ -1,5 +1,9 @@
 import type { ErrorKey } from "@/i18n/api-locale";
 import { getTournamentDateState } from "@/lib/tournaments/datetime";
+import {
+  prizesOnlyImproved,
+  type PrizeCategoryInput,
+} from "@/lib/tournaments/prizes";
 
 export type EditStage =
   | "draft"
@@ -46,7 +50,6 @@ const LOCKS_AT: Record<EditableField, OrderedStage> = {
   commission_rate: "published",
 
   entry_fees: "paid",
-  prizes: "paid",
   beneficiary: "paid",
 
   start_date: "paid",
@@ -64,16 +67,18 @@ const LOCKS_AT: Record<EditableField, OrderedStage> = {
   venue_name: "ongoing",
   venue_city: "ongoing",
   registration_deadline: "ongoing",
+  prizes: "ongoing",
   max_participants: "ongoing",
   rounds: "ongoing",
   schedule: "ongoing",
-
-  description: "completed",
+  description: "ongoing",
 };
 
 const INCREASE_ONLY_FROM: Partial<Record<EditableField, OrderedStage>> =
   {
+    registration_deadline: "published",
     max_participants: "paid",
+    prizes: "paid",
   };
 
 export const EDITABLE_FIELDS = Object.keys(LOCKS_AT) as EditableField[];
@@ -112,6 +117,15 @@ export function isChangeAllowed(
 ): boolean {
   if (!isFieldEditable(field, stage)) return false;
   if (!isIncreaseOnly(field, stage)) return true;
+  if (field === "registration_deadline") {
+    return Date.parse(String(after)) >= Date.parse(String(before));
+  }
+  if (field === "prizes") {
+    return prizesOnlyImproved(
+      before as PrizeCategoryInput[],
+      after as PrizeCategoryInput[],
+    );
+  }
   return limitOf(after) > limitOf(before);
 }
 
@@ -157,6 +171,19 @@ const LOCK_REASON: Partial<Record<EditStage, ErrorKey>> = {
   completed: "lockCompleted",
   cancelled: "lockCancelled",
 };
+
+export function refusalKey(
+  stage: EditStage,
+  refused: readonly EditableField[],
+): ErrorKey | null {
+  if (stage === "published" || stage === "paid") {
+    if (refused.every((f) => f === "registration_deadline")) {
+      return "deadlineOnlyLater";
+    }
+    if (refused.every((f) => f === "prizes")) return "prizesOnlyImprove";
+  }
+  return lockReasonKey(stage);
+}
 
 export function lockReasonKey(stage: EditStage): ErrorKey | null {
   return LOCK_REASON[stage] ?? null;

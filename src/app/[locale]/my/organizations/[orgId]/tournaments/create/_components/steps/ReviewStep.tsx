@@ -4,7 +4,7 @@ import React from "react";
 import { useLocale, useTranslations } from "next-intl";
 import type { Locale } from "@/i18n/locales";
 import { useTournamentWizard } from "../TournamentWizardContext";
-import type { FeeTier } from "../../types";
+import type { FeeTier, PrizeRow } from "../../types";
 import { offsetsOf, toCents } from "../entryFees";
 import { countryName } from "@/lib/reference/countries";
 import { useFormatLabel } from "@/app/[locale]/tournaments/_components/useFormatLabel";
@@ -283,6 +283,16 @@ export default function ReviewStep() {
 
   // ── Prizes ────────────────────────────────────────────────
 
+  const prizeValue = (row: Pick<PrizeRow, "amount" | "items" | "description">) =>
+    [
+      row.amount !== "" ? fmtRM(Number(row.amount)) : null,
+      ...(row.items ?? [])
+        .filter((item) => item !== "other")
+        .map((item) => tWizard(`prizes.items.${item}`)),
+      row.description,
+    ]
+      .filter(Boolean)
+      .join(" · ") || "—";
   const hasCategories = prizesData.categories.length > 0;
   const hasSpecialPrizes = prizesData.specialPrizes.length > 0;
 
@@ -396,7 +406,7 @@ export default function ReviewStep() {
                         : placementLabel(row.placement, locale)}
                     </span>
                     <span className="font-mono tabular-nums">
-                      {row.amount !== "" ? fmtRM(Number(row.amount)) : "—"}
+                      {prizeValue(row)}
                     </span>
                   </div>
                 ))}
@@ -412,7 +422,7 @@ export default function ReviewStep() {
                 <div key={sp.id} className="flex justify-between py-0.5">
                   <span>{sp.name}</span>
                   <span className="font-mono tabular-nums">
-                    {sp.amount !== "" ? fmtRM(Number(sp.amount)) : "—"}
+                    {prizeValue(sp)}
                   </span>
                 </div>
               ))}

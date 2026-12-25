@@ -130,6 +130,8 @@ interface TournamentWizardContextType {
   editStage: EditStage;
   /** True when the edit policy has locked `field` at the current stage. */
   isLocked: (field: EditableField) => boolean;
+  deadlineFloor: string | null;
+  savedPrizes: PrizesData | null;
   /**
    * The lowest capacity the organizer may save: the saved capacity once a
    * player has paid (it can only go up from there), else null for no floor
@@ -319,6 +321,12 @@ export function TournamentWizardProvider({
   const capacityFloor = isIncreaseOnly("max_participants", editStage)
     ? savedCapacity
     : null;
+  const deadlineFloor = isIncreaseOnly("registration_deadline", editStage)
+    ? initialData?.formatData?.registrationDeadline || null
+    : null;
+  const savedPrizes = isIncreaseOnly("prizes", editStage)
+    ? (initialData?.prizesData ?? null)
+    : null;
 
   return (
     <TournamentWizardContext.Provider
@@ -343,6 +351,8 @@ export function TournamentWizardProvider({
         editStage,
         isLocked,
         capacityFloor,
+        deadlineFloor,
+        savedPrizes,
         commission,
         orgId,
         tournamentId,

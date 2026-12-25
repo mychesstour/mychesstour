@@ -207,6 +207,22 @@ BEGIN
   RAISE NOTICE 'R4 PASS — reject keeps the dates and closes the request';
 
   -- ===== R5: approve moves everything by the start date's shift =============
+  -- Not onto dates the schedule doesn't fit (rounds stay within the dates).
+  INSERT INTO tournament_schedules (tournament_id, title, starts_at, ends_at, sort_order)
+  VALUES (v_t, 'Round 1', current_date + 30 + time '10:00', current_date + 30 + time '14:00', 0),
+         (v_t, 'Round 2', current_date + 31 + time '10:00', current_date + 31 + time '14:00', 1);
+  INSERT INTO tournament_reschedule_requests
+    (tournament_id, requested_by, reason, old_start_date, old_end_date, new_start_date, new_end_date)
+    VALUES (v_t, v_user_a, 'One day only', current_date + 30, current_date + 31, current_date + 44, current_date + 44)
+    RETURNING id INTO v_request;
+  BEGIN
+    PERFORM review_tournament_reschedule(v_request, v_admin, 'approve', NULL);
+    RAISE EXCEPTION 'R5 FAIL: approved onto dates that leave a round outside';
+  EXCEPTION WHEN SQLSTATE 'P0001' THEN
+    IF SQLERRM <> 'RESCHEDULE_NOT_ALLOWED: schedule_outside_dates' THEN RAISE; END IF;
+  END;
+  PERFORM review_tournament_reschedule(v_request, v_admin, 'reject', 'Fix the schedule first');
+
   SELECT registration_deadline INTO v_old_deadline FROM tournaments WHERE id = v_t;
   INSERT INTO tournament_reschedule_requests
     (tournament_id, requested_by, reason, old_start_date, old_end_date, new_start_date, new_end_date)

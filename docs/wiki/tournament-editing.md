@@ -11,7 +11,7 @@ A tournament moves through these stages, in this order. A field locked at one st
 | `draft` | `status = 'draft'` | Everything is editable. Fields not filled in yet (dates, deadline, venue) are NULL, and a draft with no dates doesn't count as "past". The database requires them once the tournament leaves draft (#988). |
 | `published` | published, start date not reached, no paid registration | Everything but the commission rate is editable, but the tournament has to **stay publishable** (see below). |
 | `paid` | published, start date not reached, at least one paid checkout attempt | What the player paid for is locked. Capacity can only go up. |
-| `ongoing` | the venue's today is between the start and end dates | Only the description is editable. |
+| `ongoing` | the venue's today is between the start and end dates | Nothing is editable. |
 | `completed` | the venue's today is after the end date | Nothing is editable. |
 | `cancelled` | `status = 'cancelled'` | Nothing is editable. |
 
@@ -19,14 +19,14 @@ A tournament moves through these stages, in this order. A field locked at one st
 
 ## Field matrix
 
-✓ = editable, ↑ = may only increase, ✗ = locked.
+✓ = editable, ↑ = may only increase, "later only" = may only move later, ✗ = locked.
 
 | Field | draft | published | paid | ongoing | completed / cancelled |
 |---|---|---|---|---|---|
-| `description` | ✓ | ✓ | ✓ | ✓ | ✗ |
+| `description` | ✓ | ✓ | ✓ | ✗ | ✗ |
 | `name` | ✓ | ✓ | ✓ | ✗ | ✗ |
 | `venue_name`, `venue_city` | ✓ | ✓ | ✓ | ✗ | ✗ |
-| `registration_deadline` | ✓ | ✓ | ✓ | ✗ | ✗ |
+| `registration_deadline` | ✓ | later only | later only | ✗ | ✗ |
 | schedule (`tournament_schedules`, #524) | ✓ | ✓ | ✓ | ✗ | ✗ |
 | `venue_country`, `venue_state` (and the derived `timezone`) | ✓ | ✓ | ✗ | ✗ | ✗ |
 | `start_date`, `end_date` | ✓ | ✓ | ✗ | ✗ | ✗ |
@@ -36,20 +36,22 @@ A tournament moves through these stages, in this order. A field locked at one st
 | `rounds` | ✓ | ✓ | ✓ | ✗ | ✗ |
 | `max_participants` (capacity) | ✓ | ✓ | ↑ | ✗ | ✗ |
 | entry fees (`tournament_entry_fees`, #1104; the database freezes them at the first registration, paid or not) | ✓ | ✓ | ✗ | ✗ | ✗ |
-| `prizes` | ✓ | ✓ | ✗ | ✗ | ✗ |
+| `prizes` | ✓ | ✓ | ↑ | ✗ | ✗ |
 | commission terms (`tournament_details.commission_rate`, `commission_min_cents`; not organizer-editable through the API at all; NULL on a draft, fixed at publish) | ✓ | ✗ | ✗ | ✗ | ✗ |
 | payout beneficiary (nomination, `tournament_details`) | ✓ | ✓ | ✗ | ✗ | ✗ |
 
 ### Why
 
-- **At the first payment**, the fields that define what the player bought into lock: the price and prizes, who receives the money, when and where it runs, what kind of event it is, and who may enter. Changing any of them rewrites a transaction that has already happened. Tightening eligibility could disqualify someone who already paid. Moving the dates could make the event impossible for them to attend. The venue country decides which payout rails the money moves on. **A tournament that has to move after taking payment goes through a reschedule request** (see [reschedule-flow.md](./reschedule-flow.md)), not an edit: an admin approves the new dates and each paid player can keep their place or take a full refund.
+- **At the first payment**, the fields that define what the player bought into lock: the price, who receives the money, when and where it runs, what kind of event it is, and who may enter. Changing any of them rewrites a transaction that has already happened. Tightening eligibility could disqualify someone who already paid. Moving the dates could make the event impossible for them to attend. The venue country decides which payout rails the money moves on. **A tournament that has to move after taking payment goes through a reschedule request** (see [reschedule-flow.md](./reschedule-flow.md)), not an edit: an admin approves the new dates and each paid player can keep their place or take a full refund.
 - **Capacity can still go up after the first payment, but not down.** More places harms nobody who has paid, and lets an organizer whose event sells out open more. Fewer places could leave a paid player without a seat. Once the tournament starts, registration has closed, so capacity locks with everything else. The rule lives in `INCREASE_ONLY_FROM` in the policy module; `isChangeAllowed` combines it with the locks.
+- **Prizes can only be added to after the first payment.** Players entered for the prizes they saw, and better ones harm nobody. Allowed: more placements or categories, more cash, more items (trophy, medal, certificate, other). Every prize already there keeps its category and placement, at least its cash, its items, and its description (which can be extended). `prizesOnlyImproved` (`src/lib/tournaments/prizes.ts`) checks it for the route, and `replace_tournament_prizes` for any writer (`PRIZES_REDUCED`, a 409).
+- **The registration deadline only moves later once published**, paid or not: players plan around the date they were shown. An organizer who wants to stop entries sooner closes registration instead. `guard_tournament_deadline_later` refuses an earlier one for any writer (`REGISTRATION_DEADLINE_EARLIER`), except an approved reschedule. A start date can therefore only move earlier while the deadline still fits before it. The wizard leaves an unchanged deadline out of the save.
 - **Capacity is optional: an empty `max_participants` means no limit**, on a draft and once published. No limit counts as the highest capacity, so after the first payment a limit can be removed, but not set where there was none. The wizard says so under the field, and locks it in that case.
 - **Capacity never goes below the seats already taken**, at any stage (#591). Settlement doesn't re-check capacity, because a player mid-checkout was promised the seat when the hold was taken. So before this, an organizer could lower capacity under live holds and all of them would still confirm: five players against a capacity of three. The floor is confirmed registrations plus live holds. It matters before the first payment; after it, increase-only already covers it.
 - **The number of rounds stays editable until the start**: organizers set it to the turnout, which they know only once players have paid. The API takes it as `rounds`, beside `format`.
-- **The schedule stays editable until the start**, after a payment too. The dates are what a player paid for and they lock; the times inside those days are logistics, like the hall. Items must fall within the dates (`replace_tournament_schedule` refuses anything else, and a published tournament can't be shortened past an item: `trg_tournament_schedules_dates`, checked when a draft is published too), and they move with the start date when it changes, keeping their wall-clock times, so an approved reschedule carries the schedule along.
-- **Cosmetic fields stay editable until the start**: correcting a typo in the name, or moving to another hall at the same venue, doesn't change what anyone paid for. The registration deadline can still move too, because extending or shortening it doesn't touch an existing entry (and `chk_registration_deadline` keeps it on or before the start date).
-- **Once started**, only the description is editable, so it can carry notices (pairings links, changes on the day).
+- **The schedule stays editable until the start**, after a payment too. The dates are what a player paid for and they lock; the times inside those days are logistics, like the hall. Items must fall within the dates (`replace_tournament_schedule` refuses anything else, and a published tournament can't be shortened past an item: `trg_tournament_schedules_dates`, checked when a draft is published too; a reschedule to dates the schedule doesn't fit is refused), and they move with the start date when it changes, keeping their wall-clock times, so an approved reschedule carries the schedule along.
+- **Cosmetic fields stay editable until the start**: correcting a typo in the name, or moving to another hall at the same venue, doesn't change what anyone paid for.
+- **Once started**, nothing is editable, the same as once ended or cancelled.
 - **Ended and cancelled** tournaments are records.
 
 Only the commission rate locks *at* publish: publishing fixes it to the rate in effect at that moment, and it never changes after that, whether or not anyone has registered ([payment-flow.md](./payment-flow.md#commission-schedule), #856). Otherwise, what publishing adds is the publishable bar below.
@@ -101,7 +103,8 @@ A published tournament (`status = 'published'`) is checked after every edit agai
 
 | Layer | Where | Covers |
 |---|---|---|
-| Database (authority for the `paid` stage) | `guard_tournament_paid_fields` trigger, `supabase/migrations/003_functions_triggers.sql` | Every `paid`-locked column, and a capacity decrease, for any writer (service role, SQL editor). Raises `P0001` naming the columns. |
+| Database (authority for the `paid` stage) | `guard_tournament_paid_fields` trigger, `supabase/migrations/003_functions_triggers.sql` | Every `paid`-locked column, and a capacity decrease, for any writer (service role, SQL editor). Raises `P0001` naming the columns. Prizes are checked by `replace_tournament_prizes`. |
+| Database, deadline | `guard_tournament_deadline_later` trigger, `303_tournaments_functions.sql` | A published tournament's deadline moving earlier, for any writer. |
 | Database, capacity floor (every stage) | `guard_tournament_seats_taken` trigger, same file | A capacity below the seats already taken: confirmed registrations plus checkout holds still inside the 10-minute window (`count_taken_seats`, the count `assert_tournament_capacity` uses). Raises `P0001` with a `CAPACITY_BELOW_TAKEN: <n>` sentinel. |
 | API (readable errors, the date stages) | `PATCH /api/v1/organizations/[orgId]/tournaments/[id]` | Every stage. **409** `CONFLICT`, with `message` saying why and `details` listing the refused field names. **422** for the publishable bar, and for a capacity below the seats taken ("5 places are already taken, so capacity can't go below 5."), mapped from the trigger's error rather than checked first. |
 | API, payout beneficiary | `PUT .../tournaments/[id]/beneficiary` (nominate, withdraw) and `POST`/`DELETE .../nominations/[tournamentId]` (accept, decline), via `beneficiaryLockResponse` in `src/app/api/v1/organizations/_lib/beneficiary-lock.ts` | The date stages: from the start date, all four are refused with a **409** and `lockReason(stage)`. `guard_tournament_beneficiary_columns` covers `paid` for all four, and the RPCs refuse a cancelled tournament. The nominee's pending list (`GET .../nominations`) leaves out the ones the dates have locked. |

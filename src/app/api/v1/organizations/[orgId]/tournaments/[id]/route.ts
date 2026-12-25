@@ -63,7 +63,7 @@ import { sameSchedule, type ScheduleItem } from "@/lib/tournaments/schedule";
 import { hasPaidRegistration } from "@/services/payments/paid-registration";
 import { withAuditContext } from "@/services/supabase/audit-context";
 import type { Json, TablesUpdate } from "@/services/supabase/database";
-import { errorText, lockMessage, withRequestLocale } from "@/i18n/api-locale";
+import { errorText, refusalMessage, withRequestLocale } from "@/i18n/api-locale";
 import {
   RESTRICTION_COLUMN_KEYS,
   restrictionColumnsFromInput,
@@ -315,7 +315,8 @@ function changedFields(
 
 /**
  * Refuses a change to a field the edit policy has locked, and a decrease to
- * one it has made increase-only (capacity, once someone has paid). Which
+ * one it has made increase-only (the deadline once published; capacity and
+ * prizes once someone has paid). Which
  * fields lock when, and why, is in src/lib/tournaments/edit-policy.ts.
  *
  * The paid-registration stage is also enforced by guard_tournament_paid_fields
@@ -363,7 +364,7 @@ async function checkEditFreeze(
     {
       error: {
         code: "CONFLICT",
-        message: lockMessage(stage),
+        message: refusalMessage(stage, refused),
         // The organizer needs to know WHICH fields were refused.
         details: refused,
       },
@@ -860,6 +861,18 @@ async function handlePatch(
       scheduleErrorResponse(updateError) ??
       prizesErrorResponse(updateError);
     if (refused) return refused;
+    if (updateError.message?.startsWith("REGISTRATION_DEADLINE_EARLIER")) {
+      return NextResponse.json(
+        {
+          error: {
+            code: "CONFLICT",
+            message: errorText("deadlineOnlyLater"),
+            details: ["registration_deadline"],
+          },
+        },
+        { status: 409 },
+      );
+    }
     if (isDeadlineLate(updateError)) return deadlineLateResponse();
     if (isTournamentNameTaken(updateError)) {
       return tournamentNameTakenResponse();

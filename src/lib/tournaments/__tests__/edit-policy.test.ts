@@ -7,6 +7,7 @@ import {
   isIncreaseOnly,
   lockedFields,
   needsPaymentCheck,
+  refusalKey,
   resolveEditStage,
   type EditStage,
 } from "../edit-policy";
@@ -83,7 +84,6 @@ describe("isFieldEditable", () => {
     expect(lockedFields("paid")).toEqual([
       "commission_rate",
       "entry_fees",
-      "prizes",
       "beneficiary",
       "start_date",
       "end_date",
@@ -110,13 +110,8 @@ describe("isFieldEditable", () => {
     }
   });
 
-  it("leaves only the description editable once started", () => {
-    expect(
-      EDITABLE_FIELDS.filter((f) => isFieldEditable(f, "ongoing")),
-    ).toEqual(["description"]);
-  });
-
-  it("locks everything once ended or cancelled", () => {
+  it("locks everything once started, ended or cancelled", () => {
+    expect(lockedFields("ongoing")).toEqual(EDITABLE_FIELDS);
     expect(lockedFields("completed")).toEqual(EDITABLE_FIELDS);
     expect(lockedFields("cancelled")).toEqual(EDITABLE_FIELDS);
   });
@@ -172,10 +167,89 @@ describe("capacity", () => {
     }
   });
 
-  it("is the only increase-only field", () => {
-    expect(EDITABLE_FIELDS.filter((f) => isIncreaseOnly(f, "paid"))).toEqual([
+  it("shares increase-only with the deadline and the prizes", () => {
+    const at = (s: EditStage) =>
+      EDITABLE_FIELDS.filter((f) => isIncreaseOnly(f, s)).sort();
+    expect(at("draft")).toEqual([]);
+    expect(at("published")).toEqual(["registration_deadline"]);
+    expect(at("paid")).toEqual([
       "max_participants",
+      "prizes",
+      "registration_deadline",
     ]);
+  });
+});
+
+describe("registration deadline", () => {
+  const before = "2099-08-25T23:59:00+00:00";
+  const allowed = (stage: EditStage, after: string) =>
+    isChangeAllowed("registration_deadline", stage, before, after);
+
+  it("moves either way on a draft, and only later once published", () => {
+    expect(allowed("draft", "2099-08-20T00:00:00Z")).toBe(true);
+    for (const s of ["published", "paid"] as const) {
+      expect(allowed(s, "2099-08-25T23:58:00Z")).toBe(false);
+      expect(allowed(s, "2099-08-26T00:00:00Z")).toBe(true);
+    }
+    expect(allowed("ongoing", "2099-08-26T00:00:00Z")).toBe(false);
+  });
+});
+
+describe("prizes", () => {
+  const prize = {
+    placement: 1,
+    cash_cents: 30000,
+    items: ["trophy" as const],
+    description: "Rotating trophy",
+  };
+  const before = [{ name: "Open", prizes: [prize] }];
+  const allowed = (after: unknown, stage: EditStage = "paid") =>
+    isChangeAllowed("prizes", stage, before, after);
+
+  it("change freely until someone pays", () => {
+    expect(allowed([], "published")).toBe(true);
+  });
+
+  it.each([
+    ["more cash", [{ ...prize, cash_cents: 40000 }]],
+    ["another item", [{ ...prize, items: ["medal", "trophy"] }]],
+    [
+      "a longer description",
+      [{ ...prize, description: "Rotating trophy and a clock" }],
+    ],
+    ["another placement", [prize, { ...prize, placement: 2, cash_cents: 1 }]],
+  ])("allow %s after a payment", (_what, prizes) => {
+    expect(allowed([{ name: "open", prizes }])).toBe(true);
+  });
+
+  it("allow a new category after a payment", () => {
+    expect(allowed([{ name: "U12", prizes: [prize] }, ...before])).toBe(true);
+  });
+
+  it.each([
+    ["less cash", [{ ...prize, cash_cents: 29999 }]],
+    ["no cash", [{ ...prize, cash_cents: null }]],
+    ["a lost item", [{ ...prize, items: ["medal"] }]],
+    ["another description", [{ ...prize, description: "Cup" }]],
+    ["another placement instead", [{ ...prize, placement: 2 }]],
+    ["no prizes", []],
+  ])("refuse %s after a payment", (_what, prizes) => {
+    expect(allowed([{ name: "Open", prizes }])).toBe(false);
+  });
+
+  it("refuse a renamed category after a payment", () => {
+    expect(allowed([{ name: "Main", prizes: [prize] }])).toBe(false);
+  });
+});
+
+describe("refusalKey", () => {
+  it("names the rule when only that field was refused", () => {
+    expect(refusalKey("published", ["registration_deadline"])).toBe(
+      "deadlineOnlyLater",
+    );
+    expect(refusalKey("paid", ["prizes"])).toBe("prizesOnlyImprove");
+    expect(refusalKey("paid", ["prizes", "start_date"])).toBe("lockPaid");
+    expect(refusalKey("ongoing", ["prizes"])).toBe("lockOngoing");
   });
 });
 
@@ -191,7 +265,7 @@ describe("isChangeAllowed", () => {
     ];
     for (const s of stages) {
       for (const f of EDITABLE_FIELDS) {
-        if (f === "max_participants") continue;
+        if (isIncreaseOnly(f, s)) continue;
         expect(isChangeAllowed(f, s, "a", "b")).toBe(isFieldEditable(f, s));
       }
     }
@@ -199,11 +273,11 @@ describe("isChangeAllowed", () => {
 });
 
 describe("canEditAnything", () => {
-  it("is false only once ended or cancelled", () => {
+  it("is false once started, ended or cancelled", () => {
     expect(canEditAnything("draft")).toBe(true);
     expect(canEditAnything("published")).toBe(true);
     expect(canEditAnything("paid")).toBe(true);
-    expect(canEditAnything("ongoing")).toBe(true);
+    expect(canEditAnything("ongoing")).toBe(false);
     expect(canEditAnything("completed")).toBe(false);
     expect(canEditAnything("cancelled")).toBe(false);
   });

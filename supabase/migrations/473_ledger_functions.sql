@@ -66,7 +66,8 @@ GRANT EXECUTE ON FUNCTION list_payout_nominations(uuid) TO authenticated, servic
 -- Reject records the note (required) and changes nothing else.
 -- Errors: P0002 not found; P0001 already reviewed; P0001 with a sentinel:
 --   RESCHEDULE_NOT_ALLOWED: <tournament_not_published | tournament_started |
---     dates_changed | new_start_not_future | new_start_too_late>
+--     dates_changed | new_start_not_future | new_start_too_late |
+--     schedule_outside_dates>
 --   RESCHEDULE_BLOCKED_BY_PAYOUT: <detail>
 CREATE FUNCTION review_tournament_reschedule(
   p_request_id  integer,
@@ -180,6 +181,15 @@ BEGIN
         ELSE LEAST(registration_closed_at, v_new_deadline)
       END
   WHERE id = v_tournament.id;
+
+  IF EXISTS (
+    SELECT 1 FROM tournament_schedules s
+    WHERE s.tournament_id = v_tournament.id
+      AND (s.starts_at < v_request.new_start_date::timestamp
+           OR s.ends_at > (v_request.new_end_date + 1)::timestamp)
+  ) THEN
+    RAISE EXCEPTION 'RESCHEDULE_NOT_ALLOWED: schedule_outside_dates' USING ERRCODE = 'P0001';
+  END IF;
 
   UPDATE tournament_entry_fees
   SET early_bird_until = LEAST(early_bird_until + make_interval(days => v_shift), v_new_deadline),
