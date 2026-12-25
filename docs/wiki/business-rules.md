@@ -272,7 +272,7 @@ See [payout-flow.md](./payout-flow.md).
 - A tournament can nominate another approved organization to receive its payout. That organization has to accept.
 - The choice locks at the first payment, or at the start date if that comes first. A nomination not accepted by then lapses, and the money goes to the organizer.
 - Only the organizer can withdraw an accepted nomination. The nominee can't (#584).
-- **Planned:** replacing the locking rule above.
+- **Planned (#1177):** replacing the locking rule above.
   - An organization can be nominated only before the tournament is published.
   - Publishing with a nomination waiting for an answer keeps the tournament pending until the nominated organization accepts or declines. It has 3 days to answer.
   - If it doesn't answer in time, the tournament is published and the organizer receives the payout.
