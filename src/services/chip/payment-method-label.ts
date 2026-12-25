@@ -12,7 +12,6 @@ const LABELS: Record<PaymentMethod, Label> = {
   fpx_b2b1: { key: "fpxBusiness" },
   crypto_coin: { key: "crypto" },
   dnqr: { brand: "DuitNow QR" },
-  duitnow_qr: { brand: "DuitNow QR" },
   maestro: { card: "maestro" },
   mastercard: { card: "mastercard" },
   mpgs_apple_pay: { brand: "Apple Pay" },
