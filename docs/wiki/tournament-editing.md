@@ -45,17 +45,17 @@ A tournament moves through these stages, in this order. A field locked at one st
 - **Capacity can still go up after the first payment, but not down.** More places harms nobody who has paid, and lets an organizer whose event sells out open more. Fewer places could leave a paid player without a seat. Once the tournament starts, registration has closed, so capacity locks with everything else. The rule lives in `INCREASE_ONLY_FROM` in the policy module; `isChangeAllowed` combines it with the locks.
 - **Capacity never goes below the seats already taken**, at any stage (#591). Settlement doesn't re-check capacity, because a player mid-checkout was promised the seat when the hold was taken. So before this, an organizer could lower capacity under live holds and all of them would still confirm: five players against a capacity of three. The floor is confirmed registrations plus live holds. It matters before the first payment; after it, increase-only already covers it.
 - **The schedule stays editable until the start**, after a payment too. The dates are what a player paid for and they lock; the times inside those days are logistics, like the hall. Items must fall within the dates (`replace_tournament_schedule` refuses anything else, and a published tournament can't be shortened past an item: `trg_tournament_schedules_dates`, checked when a draft is published too), and they move with the start date when it changes, keeping their wall-clock times, so an approved reschedule carries the schedule along.
+- **Cosmetic fields stay editable until the start**: correcting a typo in the name, or moving to another hall at the same venue, doesn't change what anyone paid for. The registration deadline can still move too, because extending or shortening it doesn't touch an existing entry (and `chk_registration_deadline` keeps it on or before the start date).
+- **Once started**, only the description is editable, so it can carry notices (pairings links, changes on the day).
+- **Ended and cancelled** tournaments are records.
+
+Only the commission rate locks *at* publish: publishing fixes it to the rate in effect at that moment, and it never changes after that, whether or not anyone has registered ([payment-flow.md](./payment-flow.md#commission-schedule), #856). Otherwise, what publishing adds is the publishable bar below.
 
 ## Schedule times are wall-clock times
 
 `tournament_schedules.starts_at` / `ends_at` are `timestamp` without a time zone (#1105): "9:00 on 6 March" at the venue, whatever the venue's zone. The editor sends them as `YYYY-MM-DDTHH:MM:SS` (`toScheduleItems`) and reads them back the same way (`toScheduleRows`); the tournament page prints them as written (`ScheduleList`, through `wallClock` in `src/lib/tournaments/schedule.ts`), with the venue's zone named under the list. Nothing converts them between zones on the way in or out, so correcting a tournament's `timezone` leaves the agenda alone, and the checks against the tournament's dates (`scheduleItemProblem`, `replace_tournament_schedule`) compare wall clocks. An offset in a string a client sends is ignored, by the app and by the database.
 
 When an instant is needed, the tournament's timezone makes it: `tournament_end_instant` reads the last item `AT TIME ZONE tournaments.timezone`, and anything that compares an item with `now()` (a reminder, for instance) does the same, in SQL or in the app with the tournament's `timezone`.
-- **Cosmetic fields stay editable until the start**: correcting a typo in the name, or moving to another hall at the same venue, doesn't change what anyone paid for. The registration deadline can still move too, because extending or shortening it doesn't touch an existing entry (and `chk_registration_deadline` keeps it on or before the start date).
-- **Once started**, only the description is editable, so it can carry notices (pairings links, changes on the day).
-- **Ended and cancelled** tournaments are records.
-
-Only the commission rate locks *at* publish: publishing fixes it to the rate in effect at that moment, and it never changes after that, whether or not anyone has registered ([payment-flow.md](./payment-flow.md#commission-schedule), #856). Otherwise, what publishing adds is the publishable bar below.
 
 ## Format, time control and restrictions
 
