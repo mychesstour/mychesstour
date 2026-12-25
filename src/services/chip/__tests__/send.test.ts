@@ -401,9 +401,9 @@ describe("CHIP Send HTTP calls", () => {
     expect(init.method).toBe("GET");
   });
 
-  it("a 403 on create-send-instruction is insufficient balance", async () => {
+  it("a 403 that mentions the balance is insufficient balance", async () => {
     fetchMock.mockResolvedValue(
-      new Response('{"message":"forbidden"}', { status: 403 }),
+      new Response('{"message":"Insufficient balance"}', { status: 403 }),
     );
     const err = await createChipSendInstruction({
       bank_account_id: 1,
@@ -466,11 +466,19 @@ describe("CHIP Send HTTP calls", () => {
     expect(init.method).toBe("GET");
   });
 
-  it("a 403 elsewhere is NOT flagged as insufficient balance", async () => {
-    fetchMock.mockResolvedValue(new Response("nope", { status: 403 }));
-    const err = (await increaseChipSendLimit(100).catch(
-      (e: unknown) => e,
-    )) as ChipSendError;
+  it.each([
+    ["an empty body, as CHIP sends for an IP it doesn't allow", ""],
+    ["a message about something else", '{"message":"IP not allowed"}'],
+  ])("a 403 with %s is NOT insufficient balance", async (_label, body) => {
+    fetchMock.mockResolvedValue(new Response(body, { status: 403 }));
+    const err = (await createChipSendInstruction({
+      bank_account_id: 1,
+      amountCents: 100,
+      email: "a@b.c",
+      description: "d",
+      reference: "r",
+    }).catch((e: unknown) => e)) as ChipSendError;
+    expect(err.status).toBe(403);
     expect(err.insufficientBalance).toBe(false);
   });
 

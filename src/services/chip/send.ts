@@ -111,11 +111,15 @@ export class ChipSendError extends Error {
   }
 }
 
+function isInsufficientBalance(status: number, body: string): boolean {
+  if (status === 400) return /balance not enough/i.test(body);
+  return status === 403 && /balance/i.test(body);
+}
+
 async function chipSendRequest<T>(
   method: "GET" | "POST",
   path: string,
   body?: unknown,
-  options: { forbiddenMeansInsufficientBalance?: boolean } = {},
 ): Promise<T> {
   const url = `${chipSendBaseUrl()}${path}`;
   const payload = body === undefined ? "" : JSON.stringify(body);
@@ -131,8 +135,7 @@ async function chipSendRequest<T>(
     throw new ChipSendError(
       res.status,
       text,
-      (res.status === 403 && !!options.forbiddenMeansInsufficientBalance) ||
-        (res.status === 400 && /balance not enough/i.test(text)),
+      isInsufficientBalance(res.status, text),
     );
   }
 
@@ -241,9 +244,7 @@ export async function createChipSendInstruction(
     ...rest,
     amount: toChipSendInstructionAmount(amountCents),
   };
-  return chipSendRequest("POST", "/send/send_instructions", body, {
-    forbiddenMeansInsufficientBalance: true,
-  });
+  return chipSendRequest("POST", "/send/send_instructions", body);
 }
 
 export async function getChipSendInstruction(
