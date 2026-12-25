@@ -183,15 +183,16 @@ See [tournament-editing.md](./tournament-editing.md).
 
 **Editing**
 
-| When                       | What can change                                                                                                         |
-| -------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| Published, nobody has paid | Everything except the commission                                                                                        |
-| After the first payment    | Name, description, venue name and city, registration deadline, rounds, schedule, and a higher maximum number of players |
-| Started                    | Description only                                                                                                        |
-| Ended or cancelled         | Nothing                                                                                                                 |
+| When                        | What can change                                                                                                                                                             |
+| --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Published, nobody has paid  | Everything except the commission. The registration deadline can only move later                                                                                             |
+| After the first payment     | Name, description, venue name and city, rounds and schedule. The registration deadline can only move later, and the maximum number of players and the prizes can only go up |
+| Started, ended or cancelled | Nothing                                                                                                                                                                     |
 
 - Entry fees lock earlier: at the first registration, even a free one.
 - The maximum number of players can't go below the seats already taken. After the first payment it can be raised or removed, not lowered. A tournament without a maximum can't be given one after that, so removing it is final.
+- After the first payment, prizes can only be added to: more placements or categories, more cash, or more items (trophy, medal, certificate, other). A prize already there can't be removed, lowered or lose an item.
+- An organizer who wants to stop entries before the deadline closes registration instead.
 - The schedule has at most 50 items, all within the tournament's dates.
 - **Planned (#1173):** registered players are emailed about changes that affect them, with one email for all the changes made within 15 minutes.
 
@@ -246,6 +247,7 @@ See [refund-flow.md](./refund-flow.md) and [reschedule-flow.md](./reschedule-flo
 - A tournament can be moved once. A rejected request doesn't count.
 - It's refused once the tournament has started or been cancelled, or once a payout has been sent or is being sent.
 - The deadline, the schedule and the early-bird and late dates move by the same number of days.
+- It's refused when the schedule has items that don't fit in the new dates. The organizer changes the schedule first.
 - Paid players have 3 days, or until the new start if that's sooner, to keep their place or take a full refund. No answer keeps the place.
 - A refund choice is final and frees the seat. A free entry has nothing to refund.
 
@@ -298,7 +300,7 @@ See [prize-flow.md](./prize-flow.md).
 - A winner must be a registered player of the tournament who is eligible to play.
 - Winners can be entered and corrected on the last day and the 2 days after it. From the 3rd day the results are final.
 - The organizer is reminded the day after the tournament ends, and again the next day, while no winner is entered.
-- Prizes lock at the first payment, and can't change once a winner is recorded.
+- After the first payment prizes can only be added to. They can't change once the tournament starts.
 
 ## Deletion and records
 
