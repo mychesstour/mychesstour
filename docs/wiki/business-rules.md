@@ -62,7 +62,7 @@ A **guardian** acts for someone under 18. A **helper** acts for an adult. Either
 - The same dependent (name and date of birth) can't be added twice to one account.
 - Only an adult dependent can have a contact email.
 - A dependent with a payment in progress can't be removed.
-- An account can't be deleted while it acts for a dependent.
+- An account can't be deleted while it acts for a dependent. The guardian hands them over or removes them first.
 
 **Helpers**
 
@@ -310,25 +310,46 @@ See [account-deletion.md](./account-deletion.md), [organization-offboarding.md](
 
 - **Planned (#1050):** an account is deleted 30 days after its owner asks. Until then, signing in brings it back (#1051).
 - **Planned:** an account that has paid is closed after 30 days instead, and deleted 7 years after its last payment.
-- **Planned (#1039):** a dependent with no guardian and no account is deleted after 30 days, or 30 days after their last tournament if that's later.
+- An account can't be deleted while it acts for a dependent. **Planned (#1050):** nor while it owns an organization. The owner first transfers it (#959) or deletes it (#676).
+
+**Players**
+
+- **Planned (#1050):** a player with a FIDE ID or a national rating ID keeps a public profile after their account is deleted: name, gender, nationality and those IDs. The photo, date of birth, contact email, identity number, OKU card and health consent are deleted.
+- **Planned (#1050):** a player with neither is deleted completely. Past entries stay without a name, and a prize they won shows "Deleted player".
+- **Planned (#1039):** the same goes for a dependent with no guardian and no account, after 30 days, or 30 days after their last tournament if that's later. A parent or guardian can ask for a kept profile to be removed.
 
 **Organizations**
 
-- **Planned (#676):**
-  - A deleted organization is removed for good after 30 days.
-  - An organization can't be deleted while it has an upcoming or running tournament, or a payout it's still owed.
-  - Its past tournaments stay public.
-- Its verification documents are deleted 1 year after the organization is deleted, or 30 days after its application is rejected and not sent again.
+- **Planned (#676):** an organization can't be deleted while it has an upcoming or running tournament, or a payout it's still owed. Its tournaments aren't transferred to another organizer.
+- **Planned (#676):** what happens once it's deleted:
+
+| When                   | It has published a tournament                        | It never published one                 |
+| ---------------------- | ---------------------------------------------------- | -------------------------------------- |
+| At once                | Hidden from the public, and staff lose access        | Same                                   |
+| After 30 days          | Contact details and staff list removed               | Everything removed, documents included |
+| After 6 months         | Verification documents removed                       | –                                      |
+| After at least 7 years | Money records removed                                | –                                      |
+| Kept                   | Its name, on its past tournaments, which stay public | Nothing                                |
+
+- The documents of a rejected application are deleted 30 days after the rejection, unless it's sent again.
+- Documents aren't deleted while a payout is unfinished or a chargeback is open.
+
+**Tournaments**
+
+- A published tournament can be cancelled, never deleted.
+- **Planned (#1176):** an organizer can delete a draft at any time. A draft not edited for 90 days is deleted automatically, with an email 14 days before.
 
 **Records**
 
-- History about money is kept for 7 years, and all other history for 1 year.
+- Money records are kept for at least 7 years.
+- Audit logs, the history of who changed what, are kept for 1 year, money included.
+- Bug reports are kept for good. A report loses its link to the account when the account is deleted.
+- There are no database backups yet, so there is no rule for them.
 - A deleted account or organization is hidden from the public. Admins can still see it, and an organizer still sees the player in their own participant list.
 - **Planned (#1172):** an invitation is deleted 1 year after it ended.
 
 ## Open questions
 
-1. **When is a deleted organization removed for good?** The rule says 30 days, but its documents are kept for 1 year. One that took payments also can't be removed at 30 days, because its money records are kept for 7 years. (#676)
-2. **Accounts that have paid.** The 7-year rule is in [database-schema-revised.md](./database-schema-revised.md) but not in #1050 or [account-deletion.md](./account-deletion.md).
-3. **The country of an identity document.** #1037 needs it to tell two passports apart, but the revised schema has no column for it.
-4. **Platform-paid prizes.** #1065 and #1066 add rules for them, but the platform no longer pays prizes. They can probably be closed.
+1. **Accounts that have paid.** The 7-year rule is in [database-schema-revised.md](./database-schema-revised.md) but not in #1050 or [account-deletion.md](./account-deletion.md).
+2. **The country of an identity document.** #1037 needs it to tell two passports apart, but the revised schema has no column for it.
+3. **Platform-paid prizes.** #1065 and #1066 add rules for them, but the platform no longer pays prizes. They can probably be closed.
