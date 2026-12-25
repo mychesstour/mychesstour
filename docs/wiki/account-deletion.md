@@ -8,6 +8,16 @@ An account is a `users` row, keyed by the Supabase Auth id: `users.id` *is* `aut
 
 From the moment `deleted_at` is set, the public can't see the player: their profile page is gone, and they are left out of starting lists and prize winners, as they will be after the purge. Organizers still see them in their tournament's participants, and platform admins see everything. Signing in within the 30 days brings them back.
 
+## Changes planned in #1050
+
+Decided on 2026-12-25 and published in the Privacy Policy, but not built yet:
+
+- **A player with a FIDE ID or a national rating ID keeps their public profile**: the `players` row (name, gender, nationality and the IDs) stays without an account. The avatar, `player_details`, OKU card and consents go.
+- **A player with neither is deleted completely**, as below. Their entries stay without a name.
+- **An organization's owner can't delete their account** until they transfer ownership (#959) or delete the organization (#676).
+
+The steps below delete the `players` row in every case, so until #1050 is built, don't run them for a player with either ID.
+
 ## What goes and what stays
 
 | Data | What happens | Why |
@@ -15,11 +25,11 @@ From the moment `deleted_at` is set, the public can't see the player: their prof
 | Auth account (`auth.users`), sign-in identities, `users` row, `players` row | Deleted, the last three by the foreign key cascade from `auth.users` | Personal profile data; the auth account holds the email and the name given at signup |
 | Avatar, OKU card (storage) | Deleted | Personal files |
 | `sensitive_data_consents` (health consent history) | Deleted, by the foreign key cascade | It records consent to hold data that is now gone |
-| Their audit history outside money: `users`, `players`, `player_details`, `oku_verifications`, `user_global_roles`, `organization_staff`, and registrations never confirmed | Deleted at once (`purge_account_audit_logs`) | Change history that isn't about money is kept at most 1 year, and not past the account ([audit-logs.md](./audit-logs.md)) |
+| Their audit history outside money: `users`, `players`, `player_details`, `oku_verifications`, `user_global_roles`, `organization_staff`, and registrations never confirmed | Deleted at once (`purge_account_audit_logs`) | Change history that isn't about money doesn't outlive the account ([audit-logs.md](./audit-logs.md)) |
 | Audit rows the user wrote about someone else's record (`changed_by`) | Kept, `changed_by` cleared | They record changes to other records, not to the user |
-| `registrations`, `payments`, `refunds`, `payouts` | Kept, `player_id` / `user_id` set to NULL by the foreign key | Financial records, kept 7 years (Income Tax Act). This overrides the deletion request |
-| The audit rows of those, and of the other money tables | Kept until they are 7 years old, personal data replaced with `[anonymised]` (the CHIP payment link); ids, amounts, states and times survive | The same obligation |
-| Organisation documents the user uploaded | Kept | Business verification documents belong to the organisation, not the uploader. The daily purge removes them 1 year after the organization is deleted, or 30 days after its application is rejected ([organization-offboarding.md](./organization-offboarding.md)) |
+| `registrations`, `payments`, `refunds`, `payouts` | Kept, `player_id` / `user_id` set to NULL by the foreign key | Financial records, kept at least 7 years (Income Tax Act). This overrides the deletion request |
+| The audit rows of those, and of the other money tables | Kept until they are 1 year old, like all audit history, personal data replaced with `[anonymised]` (the CHIP payment link); ids, amounts, states and times survive | They explain a money record for a while after the account is gone |
+| Organisation documents the user uploaded | Kept | Business verification documents belong to the organisation, not the uploader. The daily purge removes them 6 months after the organization is deleted (30 days if it never published a tournament), or 30 days after its application is rejected ([organization-offboarding.md](./organization-offboarding.md)) |
 | Bug reports they sent (`bug_reports`) | Kept, `user_id` set to NULL by the foreign key | The report itself was written for publication on GitHub and names no one; only the link to the account is personal |
 | `waitlist` entry for their email | Deleted | Pre-launch email capture (removed from the app in #615; production serves the form again until launch, #822). Production only: the table isn't in the migrations, so skip this line elsewhere |
 | `organization_invitations` addressed to their email | Deleted | An invitation holds the invitee's address, whether or not they ever had an account |
@@ -150,7 +160,7 @@ A guardian can ask for a dependent they look after to be deleted. The dependent 
 
 ## 7. Close the request
 
-Reply to the requester that their account has been deleted, and note that payment records are kept for 7 years as the law requires. Record only the ticket and the completion date. Don't copy their personal details into the ticket or anywhere else.
+Reply to the requester that their account has been deleted, and note that payment records are kept for at least 7 years as the law requires. Record only the ticket and the completion date. Don't copy their personal details into the ticket or anywhere else.
 
 ## Outside this database
 

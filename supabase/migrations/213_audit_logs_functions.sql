@@ -1,8 +1,8 @@
 -- =============================================================================
 -- audit_logs: functions (#1093)
 --
--- prune_audit_logs and purge_account_audit_logs come with payments (#1112):
--- both read tables that don't exist yet.
+-- purge_account_audit_logs comes with payments (#1112): it reads tables that
+-- don't exist yet.
 -- =============================================================================
 
 -- audit_logs stores full row snapshots, so any sensitive column is copied
@@ -240,61 +240,53 @@ AS $$
   END;
 $$;
 
--- How long audit rows of each table are kept (#507): 7 years for money, 1 year
--- for everything else. prune_audit_logs (#1112) deletes past it.
---   Money is the records themselves, the terms they were made under and the
---   evidence for them: what a player paid for (tournaments, fees, prizes), the
---   account a payout went to, the cancellation or date change behind a refund.
---   A registration counts as money once it was confirmed, whatever happened to
---   it later and even if the entry was free (scope 'paid'). One that never got
---   that far, because the checkout failed, expired or was cancelled, is kept
---   1 year (scope 'unpaid'), and never deleted before its tournament's
---   registration closes: until then the player can still pay on it.
--- Every audited table has a row here; audit_log_retention.sql fails for one
--- that doesn't, so a newly audited table can't be kept for ever by accident.
-CREATE FUNCTION audit_log_retention()
-RETURNS TABLE (audited_table text, keep_for interval, scope text)
-LANGUAGE sql
-IMMUTABLE
+-- Deletes audit rows over 1 year old in batches, oldest first, dry run by
+-- default (cron, #507). One period for every table, money included: the money
+-- records themselves are kept at least 7 years in their own tables, so the
+-- history of their changes isn't needed that long.
+-- Returns a row per table with rows past retention.
+CREATE FUNCTION prune_audit_logs(p_dry_run boolean DEFAULT true, p_limit integer DEFAULT 5000)
+RETURNS TABLE (audited_table text, eligible bigint, deleted bigint)
+LANGUAGE plpgsql
 SET search_path = public
 AS $$
-  VALUES
-    ('chargebacks',                      interval '7 years', 'all'),
-    ('checkout_attempts',                interval '7 years', 'all'),
-    ('commission_rates',                 interval '7 years', 'all'),
-    ('early_payout_requests',            interval '7 years', 'all'),
-    ('organization_bank_accounts',       interval '7 years', 'all'),
-    ('organization_pricing_plans',       interval '7 years', 'all'),
-    ('payments',                         interval '7 years', 'all'),
-    ('payouts',                          interval '7 years', 'all'),
-    ('refunds',                          interval '7 years', 'all'),
-    ('registrations',                    interval '7 years', 'paid'),
-    ('tournament_cancellation_requests', interval '7 years', 'all'),
-    ('tournament_details',               interval '7 years', 'all'),
-    ('tournament_entry_fees',            interval '7 years', 'all'),
-    ('tournament_prizes',                interval '7 years', 'all'),
-    ('tournament_reschedule_requests',   interval '7 years', 'all'),
-    ('tournament_reschedule_responses',  interval '7 years', 'all'),
-    ('tournaments',                      interval '7 years', 'all'),
-    ('account_handover',                 interval '1 year',  'all'),
-    ('guardianships',                    interval '1 year',  'all'),
-    ('helper_invitations',               interval '1 year',  'all'),
-    ('oku_verifications',                interval '1 year',  'all'),
-    ('organization_applications',        interval '1 year',  'all'),
-    ('organization_documents',           interval '1 year',  'all'),
-    ('organization_invitations',         interval '1 year',  'all'),
-    ('organization_staff',               interval '1 year',  'all'),
-    ('organizations',                    interval '1 year',  'all'),
-    ('player_details',                   interval '1 year',  'all'),
-    ('players',                          interval '1 year',  'all'),
-    ('profile_claim_requests',           interval '1 year',  'all'),
-    ('registrations',                    interval '1 year',  'unpaid'),
-    ('user_global_roles',                interval '1 year',  'all'),
-    ('users',                            interval '1 year',  'all');
+DECLARE
+  v_cutoff timestamptz := now() - interval '1 year';
+BEGIN
+  IF p_dry_run IS NULL THEN
+    RAISE EXCEPTION 'DRY_RUN_REQUIRED' USING ERRCODE = 'P0001';
+  END IF;
+  IF p_limit IS NULL OR p_limit < 1 THEN
+    RAISE EXCEPTION 'LIMIT_REQUIRED' USING ERRCODE = 'P0001';
+  END IF;
+
+  RETURN QUERY
+  WITH due AS (
+    SELECT a.table_name, count(*) AS n
+    FROM audit_logs a
+    WHERE a.created_at < v_cutoff
+    GROUP BY a.table_name
+  ), gone AS (
+    DELETE FROM audit_logs d
+    WHERE NOT p_dry_run
+      AND d.id IN (
+        SELECT a.id
+        FROM audit_logs a
+        WHERE a.created_at < v_cutoff
+        ORDER BY a.created_at, a.id
+        LIMIT p_limit
+      )
+    RETURNING d.table_name
+  )
+  SELECT due.table_name::text, due.n,
+         (SELECT count(*) FROM gone WHERE gone.table_name = due.table_name)
+  FROM due
+  ORDER BY 1;
+END;
 $$;
 
-REVOKE EXECUTE ON FUNCTION audit_log_retention() FROM PUBLIC, anon, authenticated;
-GRANT EXECUTE ON FUNCTION audit_log_retention() TO service_role;
+REVOKE EXECUTE ON FUNCTION prune_audit_logs(boolean, integer) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION prune_audit_logs(boolean, integer) TO service_role;
 
 -- The audit_logs table's size, for monitoring.
 CREATE FUNCTION audit_logs_storage()

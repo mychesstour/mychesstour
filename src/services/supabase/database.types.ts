@@ -1650,11 +1650,6 @@ isOneToOne: false
 "assert_tournament_capacity":
 { Args: { "p_exclude_registration_id"?: string,"p_tournament_id": string }; Returns: undefined
                            },
-"audit_log_retention":
-{ Args: Record<PropertyKey, never>; Returns: {
-              "audited_table": string,"keep_for": string,"scope": string
-            }[]
-                           },
 "audit_logs_storage":
 { Args: Record<PropertyKey, never>; Returns: {
               "estimated_rows": number,"total_bytes": number

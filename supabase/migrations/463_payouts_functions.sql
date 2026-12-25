@@ -168,9 +168,10 @@ REVOKE EXECUTE ON FUNCTION available_payout_cents(uuid, uuid, integer) FROM PUBL
 GRANT EXECUTE ON FUNCTION available_payout_cents(uuid, uuid, integer) TO service_role;
 
 -- Business documents past their retention, to delete (cron): every document
--- of an organization soft-deleted at least 1 year ago, or whose latest
--- application was rejected at least 30 days ago, whichever came first, unless
--- a payout to or for it hasn't settled yet. Sending a rejected application
+-- of an organization soft-deleted at least 6 months ago (30 days if it never
+-- published a tournament), or whose latest application was rejected at least
+-- 30 days ago, whichever came first, unless a payout to or for it hasn't
+-- settled yet or one of its tournaments has an open chargeback. Sending a rejected application
 -- again makes the latest one pending, which stops the 30 days. The caller
 -- removes the storage objects, then the rows.
 CREATE FUNCTION organization_documents_due_for_purge(
@@ -200,7 +201,13 @@ AS $$
     -- LEAST ignores NULLs, so an organization with neither date is never due.
     CROSS JOIN LATERAL (
       SELECT LEAST(
-        o.deleted_at + interval '1 year',
+        o.deleted_at + CASE
+          WHEN EXISTS (
+            SELECT 1 FROM tournaments t
+            WHERE t.organization_id = o.id AND t.published_at IS NOT NULL
+          ) THEN interval '6 months'
+          ELSE interval '30 days'
+        END,
         CASE WHEN latest.status = 'rejected' THEN latest.reviewed_at + interval '30 days' END
       ) AS due_at
     ) retention
@@ -212,6 +219,12 @@ AS $$
         JOIN tournaments t ON t.id = p.tournament_id
         WHERE (t.organization_id = o.id OR p.recipient_org_id = o.id)
           AND p.processed_at IS NULL
+      )
+      AND NOT EXISTS (
+        SELECT 1
+        FROM chargebacks cb
+        JOIN tournaments t ON t.id = cb.tournament_id
+        WHERE t.organization_id = o.id AND cb.status = 'open'
       )
     ORDER BY retention.due_at, o.id
     LIMIT GREATEST(p_limit, 0)

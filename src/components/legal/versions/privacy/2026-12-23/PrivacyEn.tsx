@@ -222,32 +222,36 @@ export default function PrivacyEn({ variant }: LegalContentProps) {
                 <td>30 days after account deletion request</td>
               </tr>
               <tr>
-                <td>Financial / payment records</td>
+                <td>Public player profile</td>
                 <td>
-                  7 years from transaction date (Income Tax Act requirement)
+                  If you have a FIDE ID or a national rating ID, your name,
+                  gender, nationality and those IDs stay public after your
+                  account is deleted, as FIDE and the national federation
+                  already publish them. If you have neither, the whole profile
+                  is deleted with your account
                 </td>
               </tr>
               <tr>
-                <td>Tournament results &amp; pairings</td>
-                <td>Kept indefinitely (not personal data)</td>
+                <td>Financial / payment records</td>
+                <td>
+                  At least 7 years from transaction date (Income Tax Act
+                  requirement)
+                </td>
               </tr>
               <tr>
-                <td>Registration records</td>
+                <td>Tournament results, pairings and registration records</td>
                 <td>
-                  Personal fields anonymised after account deletion; financial
-                  facts retained for 7 years
+                  Kept indefinitely. After account deletion they show your name
+                  only if your public player profile stays
                 </td>
               </tr>
               <tr>
                 <td>Audit and change-history records</td>
                 <td>
-                  History of payments, refunds, payouts, prizes, bank accounts,
-                  tournaments and confirmed registrations retained for 7 years.
-                  Other change history deleted after 1 year (for a registration
-                  that was never confirmed, not before the tournament&apos;s
-                  registration closes). When an account is deleted, its change
-                  history is deleted with it, except the history kept for 7
-                  years, where personal fields are anonymised
+                  1 year, then deleted. When an account is deleted, its change
+                  history is deleted with it, except the history of payments and
+                  other money records and of confirmed registrations, which
+                  stays for the rest of its year with personal fields anonymised
                 </td>
               </tr>
               <tr>
@@ -261,7 +265,8 @@ export default function PrivacyEn({ variant }: LegalContentProps) {
               <tr>
                 <td>Business verification documents (organisers)</td>
                 <td>
-                  1 year after the organisation is deleted, or 30 days after its
+                  6 months after the organisation is deleted (30 days if it
+                  never published a tournament), or 30 days after its
                   application is turned down, unless it is sent again. Kept
                   longer only while a payout, claw-back, dispute or legal
                   obligation still needs them

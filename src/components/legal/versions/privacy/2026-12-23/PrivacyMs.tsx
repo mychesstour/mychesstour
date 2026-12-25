@@ -237,34 +237,38 @@ export default function PrivacyMs({ variant }: LegalContentProps) {
                 <td>30 hari selepas permintaan pemadaman akaun</td>
               </tr>
               <tr>
-                <td>Rekod kewangan / bayaran</td>
+                <td>Profil pemain awam</td>
                 <td>
-                  7 tahun dari tarikh transaksi (keperluan Akta Cukai
-                  Pendapatan)
+                  Jika anda mempunyai ID FIDE atau ID penarafan kebangsaan,
+                  nama, jantina, kewarganegaraan dan ID tersebut kekal terbuka
+                  kepada umum selepas akaun anda dipadamkan, kerana FIDE dan
+                  persekutuan kebangsaan sudah menerbitkannya. Jika anda tidak
+                  mempunyai kedua-duanya, seluruh profil dipadamkan bersama
+                  akaun anda
                 </td>
               </tr>
               <tr>
-                <td>Keputusan &amp; pasangan kejohanan</td>
-                <td>Disimpan selama-lamanya (bukan data peribadi)</td>
+                <td>Rekod kewangan / bayaran</td>
+                <td>
+                  Sekurang-kurangnya 7 tahun dari tarikh transaksi (keperluan
+                  Akta Cukai Pendapatan)
+                </td>
               </tr>
               <tr>
-                <td>Rekod pendaftaran</td>
+                <td>Keputusan, pasangan dan rekod pendaftaran kejohanan</td>
                 <td>
-                  Medan peribadi dianonimkan selepas pemadaman akaun; fakta
-                  kewangan disimpan selama 7 tahun
+                  Disimpan selama-lamanya. Selepas akaun dipadamkan, rekod ini
+                  memaparkan nama anda hanya jika profil pemain awam anda kekal
                 </td>
               </tr>
               <tr>
                 <td>Rekod audit dan sejarah perubahan</td>
                 <td>
-                  Sejarah bayaran, bayaran balik, pembayaran kepada penganjur,
-                  hadiah, akaun bank, kejohanan dan pendaftaran yang disahkan
-                  disimpan selama 7 tahun. Sejarah perubahan lain dipadamkan
-                  selepas 1 tahun (bagi pendaftaran yang tidak pernah disahkan,
-                  tidak sebelum pendaftaran kejohanan ditutup). Apabila akaun
-                  dipadamkan, sejarah perubahannya dipadamkan bersamanya,
-                  kecuali sejarah yang disimpan selama 7 tahun, yang medan
-                  peribadinya dianonimkan
+                  1 tahun, kemudian dipadamkan. Apabila akaun dipadamkan,
+                  sejarah perubahannya dipadamkan bersamanya, kecuali sejarah
+                  bayaran dan rekod kewangan lain serta pendaftaran yang
+                  disahkan, yang kekal sehingga genap 1 tahun dengan medan
+                  peribadi dianonimkan
                 </td>
               </tr>
               <tr>
@@ -278,7 +282,8 @@ export default function PrivacyMs({ variant }: LegalContentProps) {
               <tr>
                 <td>Dokumen pengesahan perniagaan (penganjur)</td>
                 <td>
-                  1 tahun selepas organisasi dipadamkan, atau 30 hari selepas
+                  6 bulan selepas organisasi dipadamkan (30 hari jika ia tidak
+                  pernah menerbitkan kejohanan), atau 30 hari selepas
                   permohonannya ditolak, melainkan ia dihantar semula. Disimpan
                   lebih lama hanya selagi pembayaran, tuntutan balik, pertikaian
                   atau obligasi undang-undang masih memerlukannya
