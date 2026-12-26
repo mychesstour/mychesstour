@@ -45,7 +45,7 @@ interface ManageParticipant {
   tier: string;
   status: string;
   charged_back: boolean;
-  created_at: string;
+  registered_at: string;
 }
 
 /** A live (non-rejected) refund to one of the tournament's players. */
@@ -267,7 +267,7 @@ async function loadTournamentManageData(
     tier: entry.tier,
     status: entry.status,
     charged_back: entry.charged_back,
-    created_at: entry.created_at,
+    registered_at: entry.registered_at,
   }));
 
   const total = roster.entries.filter((entry) => !entry.dispute_lost).length;

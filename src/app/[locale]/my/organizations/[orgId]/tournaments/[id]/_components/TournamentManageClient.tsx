@@ -81,7 +81,7 @@ interface Participant {
   tier: string;
   status: string;
   charged_back: boolean;
-  created_at: string;
+  registered_at: string;
 }
 
 interface Refund {
@@ -697,7 +697,7 @@ export default function TournamentManageClient({
                         <td className="px-4 py-3 whitespace-nowrap">
                           <span className="font-lato text-text-secondary text-sm">
                             {formatInstantDate(
-                              p.created_at,
+                              p.registered_at,
                               resolveTimeZone(tournament.timezone),
                               { withZone: false, locale },
                             )}

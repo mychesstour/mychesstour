@@ -47,7 +47,7 @@ const PARTICIPANTS = [
     tier: "standard",
     status: "confirmed",
     charged_back: false,
-    created_at: "2099-08-01T02:00:00Z",
+    registered_at: "2099-08-01T02:00:00Z",
   },
 ];
 
@@ -91,6 +91,7 @@ describe("TournamentManageClient", () => {
     ).toBe("/admin/dashboard");
     expect(screen.getByText("Organized by KL Chess Club")).toBeTruthy();
     expect(screen.getByText("Ahmad Ali")).toBeTruthy();
+    expect(screen.getByText(/1 Aug 2099/)).toBeTruthy();
     expect(screen.queryByText("Edit Tournament")).toBeNull();
     expect(screen.queryByRole("button")).toBeNull();
   });

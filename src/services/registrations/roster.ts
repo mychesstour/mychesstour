@@ -26,7 +26,7 @@ export interface RosterEntry {
   status: string;
   charged_back: boolean;
   dispute_lost: boolean;
-  created_at: string;
+  registered_at: string;
 }
 
 export type RosterResult =
@@ -79,7 +79,7 @@ export async function loadRoster(
   const { data: regs, error: regErr } = await supabaseAdmin
     .from("registrations")
     .select(
-      "id, player_id, status, created_at, fee:tournament_entry_fees!registrations_tournament_id_entry_fee_id_fkey(tier), player:players!player_id(first_name, last_name, gender, ...player_details(date_of_birth), nationality, oku_verified, fide_id, national_rating_id, fide:current_fide_rating(standard, rapid, blitz), fide_player:fide_players!fide_id(name, title), mcf:current_mcf_rating(rating))",
+      "id, player_id, status, created_at, confirmed_at, fee:tournament_entry_fees!registrations_tournament_id_entry_fee_id_fkey(tier), player:players!player_id(first_name, last_name, gender, ...player_details(date_of_birth), nationality, oku_verified, fide_id, national_rating_id, fide:current_fide_rating(standard, rapid, blitz), fide_player:fide_players!fide_id(name, title), mcf:current_mcf_rating(rating))",
     )
     .eq("tournament_id", tournamentId)
     .in("status", [...ROSTER_STATUSES])
@@ -113,7 +113,7 @@ export async function loadRoster(
       status: reg.status,
       charged_back: chargedBack.ids.has(reg.id),
       dispute_lost: chargedBack.lostIds.has(reg.id),
-      created_at: reg.created_at,
+      registered_at: reg.confirmed_at ?? reg.created_at,
     };
   });
 
