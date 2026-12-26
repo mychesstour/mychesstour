@@ -607,10 +607,10 @@ const ADMIN_ALERTS: Record<
     ctaLabel: "Review Request",
   },
   awaiting_budget: {
-    headline: "Payout Awaiting Budget",
+    headline: "Payouts Awaiting Budget",
     intro:
-      "A payout could not be sent because the CHIP Send balance is too low. A budget increase has been requested; the payout goes out on the next run once it is approved.",
-    subject: "Payout waiting on CHIP Send budget",
+      "The CHIP Send balance is too low to send every payout. A budget increase has been requested for all of the payouts waiting; they go out on the next run once it is approved.",
+    subject: "Payouts waiting on CHIP Send budget",
     ctaLabel: "View Payouts",
   },
   out_of_band_refund: {

@@ -76,6 +76,10 @@ vi.mock("@/services/payouts/balance", () => ({
   checkChipSendBalance: mockCheckBalance,
 }));
 const { mockWinnerReminders } = vi.hoisted(() => ({ mockWinnerReminders: vi.fn() }));
+const { mockTopUp } = vi.hoisted(() => ({ mockTopUp: vi.fn() }));
+vi.mock("@/services/payouts/send-budget", () => ({
+  topUpSendBudget: mockTopUp,
+}));
 const { mockCloseUnreviewed } = vi.hoisted(() => ({ mockCloseUnreviewed: vi.fn() }));
 vi.mock("@/services/payouts/unreviewed", () => ({
   closeUnreviewedEarlyRequests: mockCloseUnreviewed,
@@ -167,6 +171,7 @@ describe("POST /api/v1/cron/payouts", () => {
     mockCheckBalance.mockResolvedValue({ balance_cents: 50000, threshold_cents: 2000, low: false });
     mockWinnerReminders.mockResolvedValue({ reminders: 0, emailed: 0, failed: 0 });
     mockCloseUnreviewed.mockResolvedValue({ closed: 0 });
+    mockTopUp.mockResolvedValue({ short: 0, outcome: "none", requested_cents: null });
     vi.spyOn(console, "info").mockImplementation(() => {});
     vi.spyOn(console, "warn").mockImplementation(() => {});
     vi.spyOn(console, "error").mockImplementation(() => {});
@@ -223,8 +228,8 @@ describe("POST /api/v1/cron/payouts", () => {
       p_amount_cents: null,
       p_requested_by: null,
     });
-    expect(mockExecute).toHaveBeenCalledWith("payout-t1");
-    expect(mockExecute).toHaveBeenCalledWith("payout-t2");
+    expect(mockExecute).toHaveBeenCalledWith("payout-t1", expect.anything());
+    expect(mockExecute).toHaveBeenCalledWith("payout-t2", expect.anything());
     expect(data.sweep).toEqual({ ...ZERO, swept: 2, queued: 2, sent: 1, paid: 1 });
   });
 
@@ -261,7 +266,7 @@ describe("POST /api/v1/cron/payouts", () => {
       skipped: 1, // the refusal
       error: 3, // the throw, the database error, the execute throw
     });
-    expect(mockExecute).toHaveBeenCalledWith("payout-ok");
+    expect(mockExecute).toHaveBeenCalledWith("payout-ok", expect.anything());
   });
 
   it("queues nothing on a re-run", async () => {
@@ -372,7 +377,7 @@ describe("POST /api/v1/cron/payouts", () => {
 
     const { data } = await (await authed()).json();
     expect(mockGetInstruction).not.toHaveBeenCalled();
-    expect(mockExecute).toHaveBeenCalledWith("p-claimed");
+    expect(mockExecute).toHaveBeenCalledWith("p-claimed", expect.anything());
     expect(data.stuck).toEqual({ ...ZERO, checked: 1, paid: 1 });
   });
 
@@ -411,8 +416,8 @@ describe("POST /api/v1/cron/payouts", () => {
       "is:processed_at": null,
     });
     expect(pending).not.toHaveProperty("eq:approval");
-    expect(mockExecute).toHaveBeenCalledWith("p-budget");
-    expect(mockExecute).toHaveBeenCalledWith("p-blocked");
+    expect(mockExecute).toHaveBeenCalledWith("p-budget", expect.anything());
+    expect(mockExecute).toHaveBeenCalledWith("p-blocked", expect.anything());
     expect(data.retried).toEqual({ ...ZERO, checked: 2, sent: 1, blocked: 1 });
   });
 
@@ -509,6 +514,43 @@ describe("POST /api/v1/cron/payouts", () => {
     const body = await res.json();
     expect(body.data.sweep).toBeNull();
     expect(mockExecute).not.toHaveBeenCalled();
+  });
+
+  it("asks for one top-up, after the sweep, for every payout that came up short", async () => {
+    responses.pending = { data: [{ id: "p-old" }, { id: "p-ok" }], error: null };
+    setRpcs(["t1", "t2", "t3", "t4"]);
+    mockExecute.mockImplementation(async (id: string, { short }: { short: string[] }) => {
+      if (id === "p-ok") return "sent";
+      short.push(id);
+      return "awaiting_budget";
+    });
+    mockTopUp.mockResolvedValue({ short: 5, outcome: "requested", requested_cents: 50500 });
+
+    const res = await authed();
+    expect((await res.json()).data.topUp).toEqual({
+      short: 5,
+      outcome: "requested",
+      requested_cents: 50500,
+    });
+    expect(mockTopUp).toHaveBeenCalledOnce();
+    expect(mockTopUp).toHaveBeenCalledWith([
+      "p-old",
+      "payout-t1",
+      "payout-t2",
+      "payout-t3",
+      "payout-t4",
+    ]);
+    expect(mockTopUp.mock.invocationCallOrder[0]).toBeGreaterThan(
+      Math.max(...mockExecute.mock.invocationCallOrder),
+    );
+  });
+
+  it("500s when the top-up pass can't run", async () => {
+    mockTopUp.mockRejectedValue(new Error("db down"));
+    setRpcs([]);
+    const res = await authed();
+    expect(res.status).toBe(500);
+    expect((await res.json()).data.topUp).toBeNull();
   });
 
   it("closes unreviewed early requests before the sweep works out what is payable", async () => {

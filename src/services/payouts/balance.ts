@@ -80,8 +80,30 @@ export async function alertVerificationRefusedForBalance(
   });
 }
 
+export async function alertBudgetRequested(params: {
+  payouts: number;
+  totalCents: number;
+  balanceCents: number;
+  requestCents: number;
+  capped: boolean;
+}): Promise<void> {
+  await alertAdmins({
+    alert: "awaiting_budget",
+    amountCents: params.requestCents,
+    detail: [
+      `${params.payouts} payout(s) are waiting: ${formatRinggit(params.totalCents)} with fees. The CHIP Send balance is ${formatRinggit(params.balanceCents)}.`,
+      params.capped
+        ? "CHIP can't move the full amount yet, so the rest is requested on a later run."
+        : null,
+      "CHIP has emailed the approvers, who must approve it before its 12:00 PM (MYT) cut-off.",
+    ]
+      .filter(Boolean)
+      .join(" "),
+  });
+}
+
 async function alertAdmins(params: {
-  alert: "send_balance_low" | "send_balance_empty";
+  alert: "awaiting_budget" | "send_balance_low" | "send_balance_empty";
   organizationName?: string;
   amountCents?: number;
   detail: string;

@@ -34,6 +34,7 @@ vi.mock("@/services/payouts/recipients", () => ({
 }));
 
 import {
+  alertBudgetRequested,
   alertVerificationRefusedForBalance,
   checkChipSendBalance,
 } from "../balance";
@@ -161,5 +162,38 @@ describe("alertVerificationRefusedForBalance", () => {
       detail: "Bank account bank-1.",
       path: "/admin/payouts",
     });
+  });
+});
+
+describe("alertBudgetRequested", () => {
+  const request = {
+    payouts: 3,
+    totalCents: 90300,
+    balanceCents: 5000,
+    requestCents: 85300,
+    capped: false,
+  };
+
+  it("says how much was requested, for how many payouts, and the cut-off", async () => {
+    await alertBudgetRequested(request);
+    expect(mockSendAlert).toHaveBeenCalledWith("ops@mct.test", {
+      alert: "awaiting_budget",
+      recipientName: "Ops",
+      amountCents: 85300,
+      detail:
+        "3 payout(s) are waiting: RM 903.00 with fees. The CHIP Send balance is RM 50.00. CHIP has emailed the approvers, who must approve it before its 12:00 PM (MYT) cut-off.",
+      path: "/admin/payouts",
+    });
+  });
+
+  it("says when CHIP can only move part of it", async () => {
+    await alertBudgetRequested({ ...request, requestCents: 40000, capped: true });
+    expect(mockSendAlert).toHaveBeenCalledWith(
+      "ops@mct.test",
+      expect.objectContaining({
+        amountCents: 40000,
+        detail: expect.stringContaining("the rest is requested on a later run"),
+      }),
+    );
   });
 });

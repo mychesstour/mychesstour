@@ -702,7 +702,7 @@ describe("sendAdminPayoutAlertEmail", () => {
       path: "/admin/payouts",
     });
     expect(sent().subject).toMatch(/CHIP Send budget/);
-    expect(sent().html).toContain("Payout Awaiting Budget|");
+    expect(sent().html).toContain("Payouts Awaiting Budget|");
     expect(sent().html).toContain("/admin/payouts|View Payouts");
   });
 
