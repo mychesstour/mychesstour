@@ -778,6 +778,7 @@ Platform commission schedule (#856), one per pricing plan (#1058). A plan's term
 
 - **Commission on a paid entry** is `max(min_cents, floor(amount × rate / 100))`. A free entry pays nothing (`compute_registration_amounts`).
 - **Increases need notice.** An increase raises the plan's rate **or** its minimum above the terms in effect now, and must take effect at least 30 days after it's scheduled.
+- **A minimum can't be above the lowest paid entry**, `min_paid_entry_cents()` (RM5), so commission never exceeds the fee. `schedule_commission_change` refuses it, and the entry fee CHECKs use the same function.
 - **One pending change per plan.** This is enforced by `schedule_commission_change`: "pending" depends on `now()`, so an index can't enforce it.
 - **Seed:** `standard` 7% with a 200 sen minimum, and `sports_body` 5% with a 200 sen minimum.
 - **The launch promotion is two changes on `standard`:** a reduction to 5% effective at launch, then the increase back to 7% at the promotion's end. Every tournament published before then keeps 5%.
@@ -946,7 +947,7 @@ Constraints on `tournament_entry_fees`:
 - Unique `(tournament_id, tier)` where `tier IN ('standard', 'oku')` (index `uq_tournament_entry_fees_one_unconditioned`): one `standard` and at most one `oku` fee per tournament
 - Foreign key `tournament_id` → `tournaments(id)`, on delete cascade
 - `chk_tournament_entry_fees_id`: `id >= 1`
-- `chk_tournament_entry_fees_amount`: `(amount_cents = 0) OR (amount_cents >= 500)`; replaces the jsonpath `chk_tournaments_entry_fee_minimum`
+- `chk_tournament_entry_fees_amount`: `(amount_cents = 0) OR (amount_cents >= min_paid_entry_cents())`; replaces the jsonpath `chk_tournaments_entry_fee_minimum`
 - `chk_tournament_entry_fees_titles`: `(tier = 'titled_players') = (COALESCE(cardinality(titles), 0) > 0)`
 - `chk_tournament_entry_fees_rating`: `(tier = 'rating_based') = ((min_rating IS NOT NULL) OR (max_rating IS NOT NULL))`
 - `chk_tournament_entry_fees_rating_range`: `(min_rating > 0) AND (max_rating > 0) AND (min_rating <= max_rating)`
@@ -955,7 +956,7 @@ Constraints on `tournament_entry_fees`:
 - `chk_tournament_entry_fees_nationality`: `(tier = 'nationality') = (nationality IS NOT NULL)`
 - `chk_tournament_entry_fees_nationality_iso`: `nationality ~ '^[A-Z]{2}$'`
 - `chk_tournament_entry_fees_early_bird_shape`: `(early_bird_until IS NULL) = (early_bird_discount_cents IS NULL)`
-- `chk_tournament_entry_fees_early_bird_discount`: `(early_bird_discount_cents IS NULL) OR ((early_bird_discount_cents > 0) AND (amount_cents - early_bird_discount_cents >= 500))`; the discounted fee is still at least RM5, so a free tier has no early bird
+- `chk_tournament_entry_fees_early_bird_discount`: `(early_bird_discount_cents IS NULL) OR ((early_bird_discount_cents > 0) AND (amount_cents - early_bird_discount_cents >= min_paid_entry_cents()))`; the discounted fee is still at least RM5, so a free tier has no early bird
 - `chk_tournament_entry_fees_late_fee_shape`: `(late_from IS NULL) = (late_fee_cents IS NULL)`
 - `chk_tournament_entry_fees_late_fee`: `(late_fee_cents IS NULL) OR ((late_fee_cents > 0) AND (amount_cents > 0))`; a free tier has no late fee
 - `chk_tournament_entry_fees_periods_order`: `early_bird_until <= late_from`
@@ -1783,7 +1784,8 @@ Every index in `002_indexes.sql`, in file order, and what happens to it:
 | `organization_invitations` | `revoke_organization_invitation` | `003_functions_triggers.sql` | The inviter withdraws a pending invitation | rewrite | `organization_invitations` loses `responded_by`; checks `org.invite`, now `staff.invite` |
 | `organization_invitations` | `pending_organization_invitations_for_user` | `003_functions_triggers.sql` | Pending invitations sent to any address reaching the user's mailbox (#961) | keep | Reads `users` (`id`, `deleted_at`, `email_canonical`) and `organization_invitations` (`email`, `status`, `expires_at`), and every column it uses stays; calls `canonical_email`, which is kept |
 | `commission_rates` | `commission_rate_at` | `006_payment_functions.sql` | The commission rate in effect at a moment | rewrite | Rates are per pricing plan and carry a minimum (`plan`, `min_cents`) |
-| `commission_rates` | `schedule_commission_change` | `006_payment_functions.sql` | An admin schedules a commission change (#856) | rewrite | A change sets one plan's rate and minimum; checks `platform.manage`, now `platform.commission.schedule`; calls `assert_global_permission`, the new name of `assert_platform_permission` |
+| `commission_rates` | `min_paid_entry_cents` | — | The lowest a paid entry can cost | new | RM5: the floor for a paid entry fee and its early-bird price, and the ceiling for a plan's minimum commission |
+| `commission_rates` | `schedule_commission_change` | `006_payment_functions.sql` | An admin schedules a commission change (#856) | rewrite | A change sets one plan's rate and minimum, the minimum at most `min_paid_entry_cents`; checks `platform.manage`, now `platform.commission.schedule`; calls `assert_global_permission`, the new name of `assert_platform_permission` |
 | `commission_rates` | `cancel_commission_change` | `006_payment_functions.sql` | An admin cancels a scheduled commission change | rewrite | Checks `platform.manage`, now `platform.commission.cancel`; calls `assert_global_permission`, the new name of `assert_platform_permission` |
 | `tournaments` | `meets_age_rule` | — | Whether a birth date meets a minimum and maximum age by the tournament's `age_cutoff`; used by `start_checkout` | new | One place for the age rule |
 | `tournaments` | `guard_tournament_paid_fields` | `003_functions_triggers.sql` | Trigger: freezes the fields that define what players paid for once anyone has paid | rewrite | No `entry_fees` column; `replace_tournament_entry_fees` freezes the fees, early-bird and late columns included |

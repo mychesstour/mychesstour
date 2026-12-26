@@ -1,5 +1,7 @@
+import fs from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
+  MIN_PAID_FEE_CENTS,
   entryFeesFromInput,
   entryFeePeriod,
   entryFeePrice,
@@ -29,6 +31,19 @@ function problemOf(raw: unknown): string | null {
   const result = entryFeesFromInput(raw);
   return result.ok ? null : result.problem;
 }
+
+describe("MIN_PAID_FEE_CENTS", () => {
+  it("matches min_paid_entry_cents() in the database", () => {
+    const sql = fs.readFileSync(
+      "supabase/migrations/293_commission_rates_functions.sql",
+      "utf-8",
+    );
+    const value = sql.match(
+      /FUNCTION min_paid_entry_cents\(\)[\s\S]*?SELECT (\d+);/,
+    )?.[1];
+    expect(Number(value)).toBe(MIN_PAID_FEE_CENTS);
+  });
+});
 
 describe("entryFeesFromInput", () => {
   it("accepts a full set and fills missing fields with null", () => {
