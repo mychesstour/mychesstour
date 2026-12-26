@@ -4,6 +4,10 @@ import { sendToAll } from "@/services/email/recipients";
 import { loadPlatformAdminRecipients } from "@/services/payouts/recipients";
 import { afterResponse } from "@/lib/http/after-response";
 import { formatRinggit } from "@/services/payouts/format";
+import {
+  DEFAULT_TIME_ZONE,
+  formatInstantDate,
+} from "@/lib/tournaments/datetime";
 import type { Database } from "@/services/supabase/database.types";
 
 type RecordChargebackResult =
@@ -120,6 +124,53 @@ export async function loadChargebacks(
   );
   if (error) return { data: null, error };
   return { data: data ?? [], error: null };
+}
+
+export interface ChargebackReminderStats {
+  open: number;
+  recipients: number;
+}
+
+export async function remindAdminsOfOpenChargebacks(): Promise<ChargebackReminderStats> {
+  const { data, error } = await loadChargebacks();
+  if (error) throw error;
+  const open = (data ?? []).filter((c) => c.status === "open");
+  if (open.length === 0) return { open: 0, recipients: 0 };
+
+  const recipients = await loadPlatformAdminRecipients(
+    "platform.chargeback.read",
+  );
+  if (recipients.size === 0) {
+    throw new Error(
+      `No platform admins to remind of ${open.length} open chargeback(s)`,
+    );
+  }
+
+  for (const chargeback of open) {
+    const opened = formatInstantDate(chargeback.opened_at, DEFAULT_TIME_ZONE, {
+      withZone: false,
+    });
+    const unbooked =
+      chargeback.booked_cents === 0
+        ? " Its amount matched no whole registrations, so correct the ledger by hand before closing it."
+        : "";
+    await sendToAll(
+      recipients,
+      (r) =>
+        sendAdminPayoutAlertEmail(r.email, {
+          alert: "chargeback_still_open",
+          recipientName: r.name,
+          tournamentName: chargeback.tournament_name,
+          organizationName:
+            chargeback.organization_name ?? "Unknown organization",
+          amountCents: chargeback.amount_cents,
+          detail: `Open since ${opened}.${unbooked}`,
+          path: "/admin/chargebacks",
+        }),
+      `reminder(s) for open chargeback ${chargeback.id}`,
+    );
+  }
+  return { open: open.length, recipients: recipients.size };
 }
 
 async function notifyAdminsOfChargeback(

@@ -553,6 +553,7 @@ export type AdminPayoutAlert =
   | "chargeback_opened"
   | "chargeback_unmatched"
   | "chargeback_reversed"
+  | "chargeback_still_open"
   | "duplicate_payment"
   | "payout_paid_after_failed"
   | "send_balance_low"
@@ -608,6 +609,13 @@ const ADMIN_ALERTS: Record<
     intro:
       "CHIP has reversed a chargeback: the dispute was decided for MY Chess Tour and the money is back in the account. The booking has been undone, and the tournament's figures count the money again. The player is eligible to play again.",
     subject: "Chargeback reversed",
+    ctaLabel: "View Chargebacks",
+  },
+  chargeback_still_open: {
+    headline: "Chargeback Still Open",
+    intro:
+      "This chargeback hasn't been closed. While it is open, payouts for the tournament are held and the player's seat stays taken. CHIP doesn't say when a dispute is lost, so check it in the CHIP dashboard: close it as lost if the dispute has failed. If CHIP reverses it, it closes on its own. You'll get this reminder every week until it is closed.",
+    subject: "Chargeback still open",
     ctaLabel: "View Chargebacks",
   },
   duplicate_payment: {
