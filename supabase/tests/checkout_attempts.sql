@@ -16,7 +16,7 @@
 --   C5  a 3-seat cart against 2 free seats is refused and creates nothing
 --   C6  expiring one registration of a cart expires all of it, and a late paid
 --       then rescues all of it
---   C7  a retry that drops a participant releases them (cancelled_payment,
+--   C7  a retry that drops a participant releases them (cancelled,
 --       'checkout_superseded'), and the superseded attempt's failure can't
 --       touch the live attempt
 --   C8  a refund for one participant: claim_refund_fire returns that line's
@@ -64,7 +64,7 @@ $$;
 
 CREATE FUNCTION pg_temp.statuses(p_tournament uuid)
 RETURNS text LANGUAGE sql AS $$
-  SELECT string_agg(r.status::text, ',' ORDER BY u.first_name)
+  SELECT string_agg(r.status::text || COALESCE(':' || r.cancellation_reason, ''), ',' ORDER BY u.first_name)
   FROM registrations r JOIN players u ON u.id = r.player_id
   WHERE r.tournament_id = p_tournament;
 $$;
@@ -209,7 +209,7 @@ BEGIN
   v_old := (v_res->>'checkout_attempt_id')::uuid;
   UPDATE checkout_attempts SET chip_purchase_id = 'cart-purchase-old' WHERE id = v_old;
   PERFORM settle_checkout_attempt(v_old, false);
-  IF pg_temp.statuses(v_t2) <> 'failed_payment,failed_payment,failed_payment' THEN
+  IF pg_temp.statuses(v_t2) <> 'cancelled:payment_failed,cancelled:payment_failed,cancelled:payment_failed' THEN
     RAISE EXCEPTION 'C4 FAIL: a declined cart left %', pg_temp.statuses(v_t2);
   END IF;
 
@@ -265,7 +265,7 @@ BEGIN
     FROM expire_stale_pending_payments(
            p_registration_id => (v_res->'items'->1->>'registration_id')::uuid) e;
   IF cardinality(v_ids) <> 3
-     OR pg_temp.statuses(v_t) <> 'cancelled_payment,cancelled_payment,cancelled_payment' THEN
+     OR pg_temp.statuses(v_t) <> 'cancelled:payment_expired,cancelled:payment_expired,cancelled:payment_expired' THEN
     RAISE EXCEPTION 'C6 FAIL: expiring one registration of the cart expired % (%)', cardinality(v_ids), pg_temp.statuses(v_t);
   END IF;
   IF EXISTS (SELECT 1 FROM payments WHERE checkout_attempt_id = v_attempt AND status <> 'pending') THEN
@@ -292,7 +292,7 @@ BEGIN
     RAISE EXCEPTION 'C7 FAIL: superseded purchases %', v_res->'superseded_purchase_ids';
   END IF;
   SELECT status, cancellation_reason INTO v_row FROM registrations WHERE tournament_id = v_t AND player_id = test.pid(v_kid2);
-  IF v_row.status <> 'cancelled_payment' OR v_row.cancellation_reason <> 'checkout_superseded' THEN
+  IF v_row.status <> 'cancelled' OR v_row.cancellation_reason <> 'checkout_superseded' THEN
     RAISE EXCEPTION 'C7 FAIL: the dropped participant is % (%)', v_row.status, v_row.cancellation_reason;
   END IF;
   IF (SELECT status FROM checkout_attempts WHERE id = v_old) <> 'failed'
@@ -300,7 +300,7 @@ BEGIN
     RAISE EXCEPTION 'C7 FAIL: the old attempt wasn''t superseded';
   END IF;
   PERFORM settle_checkout_attempt(v_old, false);
-  IF pg_temp.statuses(v_t) <> 'pending_payment,pending_payment,cancelled_payment'
+  IF pg_temp.statuses(v_t) <> 'pending_payment,pending_payment,cancelled:checkout_superseded'
      OR (SELECT status FROM checkout_attempts WHERE id = v_attempt) <> 'pending' THEN
     RAISE EXCEPTION 'C7 FAIL: the old attempt''s failure reached the live one: %', pg_temp.statuses(v_t);
   END IF;

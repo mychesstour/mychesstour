@@ -34,7 +34,7 @@ const base: Tournament = {
   time_control: { base_minutes: 15, increment_seconds: 10, delay_seconds: 0 },
   is_fide_rated: false,
   is_national_rated: false,
-  entry_fees: { standard: { amount_cents: 5000 } },
+  entry_fees: { standard: { entry_fee_id: 1, amount_cents: 5000 } },
   max_participants: 100,
   current_participants: 50,
   status: "published",
@@ -100,37 +100,37 @@ describe("date range", () => {
 
 describe("entry fee", () => {
   it("shows formatted price", () => {
-    const html = render({ entry_fees: { standard: { amount_cents: 3000 } } });
+    const html = render({ entry_fees: { standard: { entry_fee_id: 1, amount_cents: 3000 } } });
     expect(html).toContain("RM30");
   });
 
   it("shows Free when entry fee is zero", () => {
-    const html = render({ entry_fees: { standard: { amount_cents: 0 } } });
+    const html = render({ entry_fees: { standard: { entry_fee_id: 1, amount_cents: 0 } } });
     expect(html).toContain("Free");
   });
 
   it("shows 'starting from' label when multiple fees exist", () => {
     const html = render({
       entry_fees: {
-        standard: { amount_cents: 5000 },
-        additional: [{ type: "u18", amount_cents: 3000 }],
+        standard: { entry_fee_id: 1, amount_cents: 5000 },
+        additional: [{ entry_fee_id: 2, type: "u18", amount_cents: 3000 }],
       },
     });
     expect(html).toContain("starting from");
   });
 
   it("omits 'starting from' label for single fee", () => {
-    const html = render({ entry_fees: { standard: { amount_cents: 5000 } } });
+    const html = render({ entry_fees: { standard: { entry_fee_id: 1, amount_cents: 5000 } } });
     expect(html).not.toContain("starting from");
   });
 
   // The Selangor case from #258.
   const selangor = {
     entry_fees: {
-      standard: { amount_cents: 4000 },
+      standard: { entry_fee_id: 1, amount_cents: 4000 },
       additional: [
-        { type: "early_bird", amount_cents: 3200, valid_until: "2026-05-01T00:00:00Z" },
-        { type: "age_based", amount_cents: 2400, age_min: 0, age_max: 12 },
+        { entry_fee_id: 2, type: "early_bird", amount_cents: 3200, valid_until: "2026-05-01T00:00:00Z" },
+        { entry_fee_id: 2, type: "age_based", amount_cents: 2400, age_min: 0, age_max: 12 },
       ],
     },
   };
@@ -151,9 +151,9 @@ describe("entry fee", () => {
     const html = render(
       {
         entry_fees: {
-          standard: { amount_cents: 4000 },
+          standard: { entry_fee_id: 1, amount_cents: 4000 },
           additional: [
-            { type: "early_bird", amount_cents: 3200, valid_until: "2026-05-01T00:00:00Z" },
+            { entry_fee_id: 2, type: "early_bird", amount_cents: 3200, valid_until: "2026-05-01T00:00:00Z" },
           ],
         },
       },

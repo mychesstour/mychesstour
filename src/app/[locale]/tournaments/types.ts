@@ -21,8 +21,9 @@ export type ChessTitle =
   | "WCM";
 
 export type EntryFees = {
-  standard: { amount_cents: number };
+  standard: { entry_fee_id: number; amount_cents: number };
   additional?: Array<{
+    entry_fee_id: number;
     type: string;
     amount_cents: number;
     valid_until?: string;

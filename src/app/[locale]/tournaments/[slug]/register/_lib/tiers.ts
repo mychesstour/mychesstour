@@ -39,6 +39,7 @@ export interface TierDescriber {
 }
 
 export interface TierOption extends TierRestrictions {
+  entry_fee_id: number;
   type: string;
   amount_cents: number;
   label: string;
@@ -185,6 +186,7 @@ export function buildTiers(
   const rating = ratingContextOf(tournament);
   const raw: Omit<TierOption, "eligible">[] = [
     {
+      entry_fee_id: tournament.entry_fees.standard.entry_fee_id,
       type: "standard",
       amount_cents: tournament.entry_fees.standard.amount_cents,
       label: describe.label("standard"),
@@ -192,6 +194,7 @@ export function buildTiers(
       expired: false,
     },
     ...(tournament.entry_fees.additional ?? []).map((t) => ({
+      entry_fee_id: t.entry_fee_id,
       type: t.type,
       amount_cents: t.amount_cents,
       label: describe.label(t.type),

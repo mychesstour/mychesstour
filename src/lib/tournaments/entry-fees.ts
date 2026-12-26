@@ -259,6 +259,7 @@ export function sortedEntryFees<T extends { id: number }>(
 }
 
 interface LegacyFeeTier {
+  entry_fee_id: number;
   type: string;
   amount_cents: number;
   valid_until?: string;
@@ -271,8 +272,52 @@ interface LegacyFeeTier {
 }
 
 interface LegacyEntryFees {
-  standard: { amount_cents: number };
+  standard: { entry_fee_id: number; amount_cents: number };
   additional: LegacyFeeTier[];
+}
+
+export function entryFeeLabelAt(fee: EntryFee, now: Date): string {
+  return fee.tier === "standard" &&
+    fee.early_bird_until !== null &&
+    now < new Date(fee.early_bird_until)
+    ? "early_bird"
+    : fee.tier;
+}
+
+function legacyTierOf(fee: EntryFee): LegacyFeeTier | null {
+  const base = {
+    entry_fee_id: fee.id,
+    type: fee.tier,
+    amount_cents: fee.amount_cents,
+  };
+  if (fee.tier === "titled_players")
+    return { ...base, titles: fee.titles ?? [] };
+  if (fee.tier === "rating_based") {
+    return {
+      ...base,
+      ...(fee.min_rating !== null ? { rating_min: fee.min_rating } : {}),
+      ...(fee.max_rating !== null ? { rating_max: fee.max_rating } : {}),
+    };
+  }
+  if (fee.tier === "age_based") {
+    return {
+      ...base,
+      ...(fee.min_age !== null ? { age_min: fee.min_age } : {}),
+      ...(fee.max_age !== null ? { age_max: fee.max_age - 1 } : {}),
+    };
+  }
+  if (fee.tier === "oku") return { ...base, oku: true };
+  return null;
+}
+
+export function legacyTierOfEntryFee(fee: EntryFee): LegacyFeeTier {
+  return (
+    legacyTierOf(fee) ?? {
+      entry_fee_id: fee.id,
+      type: fee.tier,
+      amount_cents: fee.amount_cents,
+    }
+  );
 }
 
 export function legacyEntryFees(
@@ -286,42 +331,21 @@ export function legacyEntryFees(
     standard.early_bird_discount_cents !== null
   ) {
     additional.push({
+      entry_fee_id: standard.id,
       type: "early_bird",
       amount_cents: standard.amount_cents - standard.early_bird_discount_cents,
       valid_until: standard.early_bird_until,
     });
   }
   for (const fee of sorted) {
-    if (fee.tier === "titled_players") {
-      additional.push({
-        type: fee.tier,
-        amount_cents: fee.amount_cents,
-        titles: fee.titles ?? [],
-      });
-    } else if (fee.tier === "rating_based") {
-      additional.push({
-        type: fee.tier,
-        amount_cents: fee.amount_cents,
-        ...(fee.min_rating !== null ? { rating_min: fee.min_rating } : {}),
-        ...(fee.max_rating !== null ? { rating_max: fee.max_rating } : {}),
-      });
-    } else if (fee.tier === "age_based") {
-      additional.push({
-        type: fee.tier,
-        amount_cents: fee.amount_cents,
-        ...(fee.min_age !== null ? { age_min: fee.min_age } : {}),
-        ...(fee.max_age !== null ? { age_max: fee.max_age - 1 } : {}),
-      });
-    } else if (fee.tier === "oku") {
-      additional.push({
-        type: fee.tier,
-        amount_cents: fee.amount_cents,
-        oku: true,
-      });
-    }
+    const tier = legacyTierOf(fee);
+    if (tier) additional.push(tier);
   }
   return {
-    standard: { amount_cents: standard?.amount_cents ?? 0 },
+    standard: {
+      entry_fee_id: standard?.id ?? 0,
+      amount_cents: standard?.amount_cents ?? 0,
+    },
     additional,
   };
 }

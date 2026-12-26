@@ -15,7 +15,7 @@ export interface PlayerProfile {
 }
 
 interface CheckoutItemRequest {
-  fee_tier: string;
+  entry_fee_id: number;
   participant_id?: string | null;
 }
 

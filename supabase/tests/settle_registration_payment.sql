@@ -172,8 +172,8 @@ BEGIN
   END IF;
   SELECT status INTO v_pay   FROM payments      WHERE id = v_pay_a;
   SELECT status INTO v_regst FROM registrations WHERE id = v_reg;
-  IF v_regst <> 'cancelled_payment' OR v_pay <> 'pending' THEN
-    RAISE EXCEPTION 'S4 FAIL: registration=% payment=% (expected cancelled_payment/pending)', v_regst, v_pay;
+  IF v_regst <> 'cancelled' OR v_pay <> 'pending' THEN
+    RAISE EXCEPTION 'S4 FAIL: registration=% payment=% (expected cancelled/pending)', v_regst, v_pay;
   END IF;
   RAISE NOTICE 'S4 PASS — stale hold expired, payment left pending';
 
@@ -239,13 +239,13 @@ BEGIN
   EXCEPTION WHEN check_violation THEN NULL;
   END;
   BEGIN
-    UPDATE registrations SET status = 'cancelled_payment' WHERE id = v_reg;
-    RAISE EXCEPTION 'S8 FAIL: cancelled_payment without a cancelled_at was accepted';
+    UPDATE registrations SET status = 'cancelled', cancellation_reason = 'payment_expired' WHERE id = v_reg;
+    RAISE EXCEPTION 'S8 FAIL: cancelled without a cancelled_at was accepted';
   EXCEPTION WHEN check_violation THEN NULL;
   END;
   BEGIN
-    UPDATE registrations SET status = 'failed_payment', cancelled_at = now() WHERE id = v_reg;
-    RAISE EXCEPTION 'S8 FAIL: failed_payment with a cancelled_at was accepted';
+    UPDATE registrations SET status = 'cancelled', cancelled_at = now() WHERE id = v_reg;
+    RAISE EXCEPTION 'S8 FAIL: cancelled without a reason was accepted';
   EXCEPTION WHEN check_violation THEN NULL;
   END;
   RAISE NOTICE 'S8 PASS — cancelled_at and status cannot disagree';
