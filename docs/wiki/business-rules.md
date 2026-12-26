@@ -23,8 +23,9 @@ When a rule changes, change this page in the same pull request.
 11. [Cancellation, refunds and new dates](#cancellation-refunds-and-new-dates)
 12. [Payouts](#payouts)
 13. [Prizes and winners](#prizes-and-winners)
-14. [Deletion and records](#deletion-and-records)
-15. [Open questions](#open-questions)
+14. [Personal data](#personal-data)
+15. [Deletion and records](#deletion-and-records)
+16. [Open questions](#open-questions)
 
 ## Accounts
 
@@ -86,8 +87,9 @@ A **guardian** acts for someone under 18. A **helper** acts for an adult. Either
 
 - Explicit consent to use health data is needed before an OKU card can be uploaded. Withdrawing it deletes the card.
 - An admin approves or rejects the card, and a rejection needs a note. A new upload goes back to pending.
-- An approved card gives the public OKU badge and the OKU entry fee.
-- A player's age and approved OKU status are public. The date of birth and the card are private, except that an organizer sees the date of birth of players registered for their tournament.
+- An approved card gives the OKU badge and the OKU entry fee.
+- A player's age and approved OKU status are public. **Planned:** neither is. Approved OKU status is health data, so only the organizers of tournaments the player enters see it.
+- The date of birth and the card are private, except that an organizer sees the date of birth of players registered for their tournament.
 
 ## Ratings and titles
 
@@ -122,7 +124,7 @@ See [roles-and-permissions.md](./roles-and-permissions.md) for the full list of 
   - change staff roles and remove staff
   - request a cancellation or an early payout
   - nominate a payout beneficiary, or answer a nomination
-- An organization admin can invite staff, run tournaments, ask for new dates, enter winners, and see registrations and money.
+- An organization admin can invite staff, run tournaments, ask for new dates, enter winners, and see registrations and money. For how long they see players' data, see [Personal data](#personal-data).
 - A staff invitation expires after 30 days and works only for the address it was sent to. It can't offer the owner role.
 
 **Bank account**
@@ -307,6 +309,24 @@ See [prize-flow.md](./prize-flow.md).
 - The organizer is reminded the day after the tournament ends, and again the next day, while no winner is entered.
 - After the first payment prizes can only be added to. They can't change once the tournament starts.
 
+## Personal data
+
+These rules follow Malaysia's Personal Data Protection Act 2010 (PDPA). A lawyer still has to confirm them before launch.
+
+**What organizers see**
+
+- An organizer sees and can export the players registered for their tournament: name, gender, date of birth, nationality, ratings and whether they are verified OKU. Today this has no end date.
+- **Planned:** both stop on the 3rd day after the tournament ends, when the results become final. The organizer keeps the results and the money totals.
+- **Planned:** the Organizer Agreement says an organizer uses players' data only to run that tournament, and then deletes their copies.
+
+**If data leaks**
+
+- **Planned:** the Personal Data Protection Commissioner is told within 72 hours. If serious harm is likely, the people affected are told within 7 days after that.
+
+**Data protection officer**
+
+- **Planned:** one is appointed before the platform holds the data of more than 20,000 people, or the health or financial data of more than 10,000.
+
 ## Deletion and records
 
 See [account-deletion.md](./account-deletion.md), [organization-offboarding.md](./organization-offboarding.md) and [audit-logs.md](./audit-logs.md).
@@ -314,14 +334,15 @@ See [account-deletion.md](./account-deletion.md), [organization-offboarding.md](
 **Accounts**
 
 - **Planned (#1050):** an account is deleted 30 days after its owner asks. Until then, signing in brings it back (#1051).
-- **Planned:** an account that has paid is closed after 30 days instead, and deleted 7 years after its last payment.
+- **Planned:** an account that has paid is closed after 30 days instead. Only what proves its payments is kept, and that is deleted when those records can be (see Records below).
+- **Planned:** an account nobody has signed in to for 60 months is deleted. Its owner is emailed 90 days, 30 days and 1 day before, and signing in keeps the account.
 - An account can't be deleted while it acts for a dependent. **Planned (#1050):** nor while it owns an organization. The owner first transfers it (#959) or deletes it (#676).
 
 **Players**
 
-- **Planned (#1050):** a player with a FIDE ID or a national rating ID keeps a public profile after their account is deleted: name, gender, nationality and those IDs. The photo, date of birth, contact email, identity number, OKU card and health consent are deleted.
-- **Planned (#1050):** a player with neither is deleted completely. Past entries stay without a name, and a prize they won shows "Deleted player".
-- **Planned (#1039):** the same goes for a dependent with no guardian and no account, after 30 days, or 30 days after their last tournament if that's later. A parent or guardian can ask for a kept profile to be removed.
+- **Planned (#1050):** a player is deleted completely with their account, whether or not they have a FIDE ID or a national rating ID. Our copy of their FIDE or national rating record goes too.
+- **Planned (#1050):** past entries stay without a name, and a prize they won shows "Deleted player".
+- **Planned (#1039):** the same goes for a dependent with no guardian and no account, after 30 days, or 30 days after their last tournament if that's later.
 
 **Organizations**
 
@@ -346,15 +367,17 @@ See [account-deletion.md](./account-deletion.md), [organization-offboarding.md](
 
 **Records**
 
-- Money records are kept for at least 7 years.
+- Money records are kept for at least 7 years. **Planned:** the 7 years count from the end of the year in which the tax return covering them is filed, not from the payment.
 - Audit logs, the history of who changed what, are kept for 1 year, money included.
-- Bug reports are kept for good. A report loses its link to the account when the account is deleted.
+- Bug reports are kept for good. A report loses its link to the account when the account is deleted. **Planned:** a report is deleted after 1 year, and personal details in it are removed sooner when someone asks, from its public GitHub issue too.
 - There are no database backups yet, so there is no rule for them.
-- A deleted account or organization is hidden from the public. Admins can still see it, and an organizer still sees the player in their own participant list.
-- **Planned (#1172):** an invitation is deleted 1 year after it ended.
+- A deleted account or organization is hidden from the public. Admins can still see it, and an organizer still sees the player in their own participant list. **Planned:** the organizer sees them only until that tournament's results are final.
+- **Planned (#1172):** an invitation is deleted 30 days after it ended.
 
 ## Open questions
 
-1. **Accounts that have paid.** The 7-year rule is in [database-schema-revised.md](./database-schema-revised.md) but not in #1050 or [account-deletion.md](./account-deletion.md).
+1. **Accounts that have paid.** An accountant confirms how the 7 years are counted. [database-schema-revised.md](./database-schema-revised.md) still counts from the last payment, and #1050 and [account-deletion.md](./account-deletion.md) don't have the rule.
 2. **The country of an identity document.** #1037 needs it to tell two passports apart, but the revised schema has no column for it.
 3. **Platform-paid prizes.** #1065 and #1066 add rules for them, but the platform no longer pays prizes. They can probably be closed.
+4. **Inactive accounts that can't be deleted.** An account that acts for a dependent or owns an organization can't be deleted, so what happens to it after 60 months isn't settled.
+5. **The 60 months.** The Personal Data Protection Standard 2015 asks for a disposal schedule for data inactive for 24 months. A lawyer confirms that 60 is allowed.
