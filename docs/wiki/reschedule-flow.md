@@ -24,7 +24,7 @@ Only the dates move. The venue country and state stay locked, because the countr
    - sets `choice_deadline`;
    - inserts one `tournament_reschedule_responses` row (choice NULL) per **confirmed** registration with a paid registration payment.
      The paid-fields guard lets those columns change only while `app.reschedule_tournament_id` names this tournament, which the function sets for that one UPDATE.
-4. **Notify.** After the response, every paid player (participant, guardian, payer) gets the "tournament rescheduled" email with both date ranges, the reason and the deadline. The listing and the tournament page are revalidated.
+4. **Notify.** After the response, every paid player (participant, guardian, payer) gets the "tournament rescheduled" email with both date ranges, the reason and the deadline. A free or charged-back entry has no refund to choose, so its email only says the dates moved, and the organizer's and admin's counts leave it out while it has no answer (`src/services/reschedules/refund-option.ts`). A player who was mid-checkout at the approval gets the choice, and this email, when the payment settles before the deadline (`notifyLateRescheduleChoices`). The listing and the tournament page are revalidated.
 5. **Choose.** `/my` shows the choice on the registration card. `POST /api/v1/me/registrations/[id]/reschedule-choice` → `choose_reschedule_option(registration_id, actor_id, choice)` (`433_tournament_reschedule_responses_functions.sql`, #1115). The actor is the player, or a guardian or helper with an active guardianship; the response records `responded_by` and `responded_at` (was `chosen_by` / `chosen_at` on `tournament_reschedule_choices`), and the result carries `responded_at` and `refund_id`.
    - `keep` records the answer.
    - `refund` inserts a `refunds` row pinned to the registration's paid line (`reason = 'tournament_rescheduled'`, the line's full gross, like a cancellation refund), points the response's `refund_id` at it, and sets the registration to **`withdrawn`**, which frees the seat. A refund choice is final.
@@ -40,7 +40,6 @@ Only the dates move. The venue country and state stay locked, because the countr
 
 ## Known limits
 
-- A player who is mid-checkout at the moment of approval (payment not yet settled) gets no choice row, so they can't take a refund. The checkout window is 10 minutes, so this is rare; a follow-up could add a choice row when such a payment settles.
 - The organizer's refund list names a withdrawn player "Player", because names come from the roster, which leaves withdrawn registrations out.
 - Organizer Agreement §7/§10 and Terms §4 still describe refunds as cancellation-only. The legal text needs rewording separately.
 

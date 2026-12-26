@@ -6,6 +6,7 @@ const {
   mockSendRescheduled,
   mockSendReview,
   mockLoadContacts,
+  mockChargedBack,
 } = vi.hoisted(() => {
   const results: Record<string, { data: unknown; error: unknown }> = {};
   function builder(table: string) {
@@ -21,11 +22,15 @@ const {
     mockSendRescheduled: vi.fn(),
     mockSendReview: vi.fn(),
     mockLoadContacts: vi.fn(),
+    mockChargedBack: vi.fn(),
   };
 });
 
 vi.mock("@/services/supabase/admin", () => ({
   supabaseAdmin: { from: mockFrom },
+}));
+vi.mock("@/services/registrations/charged-back", () => ({
+  loadChargedBackIds: mockChargedBack,
 }));
 vi.mock("@/services/email/email", () => ({
   sendTournamentRescheduledEmail: mockSendRescheduled,
@@ -56,6 +61,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   mockSendRescheduled.mockResolvedValue(undefined);
   mockSendReview.mockResolvedValue(undefined);
+  mockChargedBack.mockResolvedValue({ ids: new Set(), error: null });
   results.organization_staff = {
     data: [
       {
@@ -239,6 +245,44 @@ describe("notifyRescheduledPlayers", () => {
       expect.anything(),
       "ms",
     );
+  });
+
+  it("says which players have no refund to choose", async () => {
+    const entry = (id: string, player: string, cents: number) => ({
+      registration: {
+        id,
+        tournament_id: "t1",
+        player_id: player,
+        payment: { gross_amount_cents: cents, payer: null },
+      },
+    });
+    results.tournament_reschedule_responses = {
+      data: [
+        entry("r1", "u1", 5000),
+        entry("r2", "u2", 0),
+        entry("r3", "u3", 5000),
+      ],
+      error: null,
+    };
+    mockChargedBack.mockResolvedValue({ ids: new Set(["r3"]), error: null });
+    mockLoadContacts.mockResolvedValue(
+      new Map([
+        ["u1", contacts("paid@x.com", "Pia")],
+        ["u2", contacts("free@x.com", "Fay")],
+        ["u3", contacts("disputed@x.com", "Dee")],
+      ]),
+    );
+
+    await notifyRescheduledPlayers(4, params);
+
+    expect(mockChargedBack).toHaveBeenCalledWith(["t1"]);
+    expect(
+      mockSendRescheduled.mock.calls.map((c) => [c[0], c[1].refund]),
+    ).toEqual([
+      ["paid@x.com", "available"],
+      ["free@x.com", "free"],
+      ["disputed@x.com", "charged_back"],
+    ]);
   });
 
   it("sends nothing when the choices can't be loaded", async () => {
