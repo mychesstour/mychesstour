@@ -42,6 +42,16 @@ import {
   parseEntryFees,
 } from "@/app/api/v1/organizations/_lib/entry-fees";
 import {
+  prizeCategoryInputsOf,
+  samePrizeCategories,
+  type PrizeCategoryInput,
+  type PrizeCategoryRow,
+} from "@/lib/tournaments/prizes";
+import {
+  parsePrizes,
+  prizesErrorResponse,
+} from "@/app/api/v1/organizations/_lib/prizes";
+import {
   parseSchedule,
   scheduleErrorResponse,
 } from "@/app/api/v1/organizations/_lib/schedule";
@@ -103,11 +113,6 @@ type Restriction = {
   max?: number | null;
 };
 
-type PrizesInput = {
-  categories?: Json[];
-  special?: Json[];
-};
-
 interface UpdateTournamentBody {
   name?: unknown;
   description?: unknown;
@@ -125,7 +130,7 @@ interface UpdateTournamentBody {
   is_fide_rated?: unknown;
   is_national_rated?: unknown;
   entry_fees?: unknown;
-  prizes?: PrizesInput;
+  prizes?: unknown;
   restrictions?: Restriction[];
   schedule?: unknown;
 }
@@ -184,6 +189,7 @@ interface ExistingTournament extends PublishableTournament {
   id: string;
   entry_fees: EntryFeeInput[];
   schedule: ScheduleItem[];
+  prizes: PrizeCategoryInput[];
   status: string;
   start_date: string;
   end_date: string;
@@ -273,6 +279,12 @@ function changedFields(
     }
     if (f === "schedule") {
       return !sameSchedule(patch.schedule as ScheduleItem[], existing.schedule);
+    }
+    if (f === "prizes") {
+      return !samePrizeCategories(
+        patch.prizes as PrizeCategoryInput[],
+        existing.prizes,
+      );
     }
     // An instant: the client sends `...Z`, the column reads back `...+00:00`.
     if (f === "registration_deadline") {
@@ -480,7 +492,7 @@ async function handlePatch(
       // row as it will be after the patch, so both need the current values.
       // venue_country/venue_state are also needed because the timezone is
       // derived from the pair, and a patch may only carry one half of it.
-      "id, status, name, description, venue_name, venue_city, venue_state, venue_country, timezone, start_date, end_date, registration_deadline, registration_closed_at, time_control_category, rounds, format, base_minutes, increment_seconds, delay_seconds, is_fide_rated, is_national_rated, max_rating, min_age, max_age, age_cutoff_date, nationality, gender, prizes, max_participants, fees:tournament_entry_fees(*), schedule:tournament_schedules(title, starts_at, ends_at)",
+      "id, status, name, description, venue_name, venue_city, venue_state, venue_country, timezone, start_date, end_date, registration_deadline, registration_closed_at, time_control_category, rounds, format, base_minutes, increment_seconds, delay_seconds, is_fide_rated, is_national_rated, max_rating, min_age, max_age, age_cutoff_date, nationality, gender, max_participants, fees:tournament_entry_fees(*), schedule:tournament_schedules(title, starts_at, ends_at), prize_categories:tournament_prize_categories(id, name, sort_order, prizes:tournament_prizes(id, placement, cash_cents, items, description))",
     )
     .eq("id", id)
     .eq("organization_id", orgId)
@@ -512,6 +524,7 @@ async function handlePatch(
   const patch: TablesUpdate<"tournaments"> & {
     entry_fees?: EntryFeeInput[];
     schedule?: ScheduleItem[];
+    prizes?: PrizeCategoryInput[];
   } = {};
 
   if ("name" in body) {
@@ -685,12 +698,9 @@ async function handlePatch(
   }
 
   if ("prizes" in body) {
-    patch.prizes =
-      body.prizes &&
-      (Array.isArray(body.prizes.categories) ||
-        Array.isArray(body.prizes.special))
-        ? body.prizes
-        : null;
+    const prizes = parsePrizes(body.prizes ?? []);
+    if (!prizes.ok) return prizes.response;
+    patch.prizes = prizes.categories;
   }
 
   if ("restrictions" in body) {
@@ -724,10 +734,15 @@ async function handlePatch(
     patch.age_cutoff_date = ageCutoffDate(patch.start_date);
   }
 
-  const { fees: existingFees, ...existingRow } = existing;
+  const {
+    fees: existingFees,
+    prize_categories: existingPrizes,
+    ...existingRow
+  } = existing;
   const tournament = {
     ...existingRow,
     entry_fees: sortedEntryFees(existingFees).map(entryFeeInputOf),
+    prizes: prizeCategoryInputsOf(existingPrizes as PrizeCategoryRow[]),
   } as ExistingTournament;
 
   const feesAfter = patch.entry_fees ?? tournament.entry_fees;
@@ -774,14 +789,20 @@ async function handlePatch(
   const publishableError = checkStillPublishable(tournament, patch, changed);
   if (publishableError) return publishableError;
 
-  const { entry_fees: newFees, schedule: newSchedule, ...columns } = patch;
+  const {
+    entry_fees: newFees,
+    schedule: newSchedule,
+    prizes: newPrizes,
+    ...columns
+  } = patch;
   const feesChanged = changed.includes("entry_fees");
   const scheduleChanged =
     newSchedule !== undefined &&
     (["schedule", "start_date", "end_date"] as const).some((f) =>
       changed.includes(f),
     );
-  const updateQuery = feesChanged || scheduleChanged
+  const prizesChanged = changed.includes("prizes");
+  const updateQuery = feesChanged || scheduleChanged || prizesChanged
     ? supabaseAdmin.rpc("update_tournament", {
         p_tournament_id: id,
         p_user_id: claims.id,
@@ -790,6 +811,9 @@ async function handlePatch(
           ? { p_fees: (newFees ?? []) as unknown as Json }
           : {}),
         ...(scheduleChanged ? { p_schedule: newSchedule } : {}),
+        ...(prizesChanged
+          ? { p_prizes: (newPrizes ?? []) as unknown as Json }
+          : {}),
       })
     : Object.keys(columns).length > 0
       ? supabaseAdmin.from("tournaments").update(columns).eq("id", id)
@@ -800,7 +824,9 @@ async function handlePatch(
 
   if (updateError) {
     const refused =
-      entryFeesErrorResponse(updateError) ?? scheduleErrorResponse(updateError);
+      entryFeesErrorResponse(updateError) ??
+      scheduleErrorResponse(updateError) ??
+      prizesErrorResponse(updateError);
     if (refused) return refused;
     const taken = seatsTakenFrom(updateError);
     if (taken !== null) {

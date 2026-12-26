@@ -1460,7 +1460,7 @@ Constraints on `tournament_prizes`:
 - `chk_tournament_prizes_other_described`: `(NOT ('other' = ANY (items))) OR (description IS NOT NULL)`
 - `chk_tournament_prizes_placement_positive`: `placement > 0`
 - `chk_tournament_prizes_winner_entered_at`: `(winner IS NULL) OR (winner_entered_at IS NOT NULL)`
-- `chk_tournament_prizes_winner_entered_by`: `(winner_entered_by IS NULL) OR (winner IS NOT NULL)`: cleared with the winner
+- `chk_tournament_prizes_winner_entered_by`: `(winner_entered_by IS NULL) OR (winner IS NOT NULL)`: cleared with the winner, by a trigger when the player is deleted
 
 ### winner_entry_reminders
 
@@ -1800,7 +1800,7 @@ Every index in `002_indexes.sql`, in file order, and what happens to it:
 | `tournament_details` | `decline_payout_nomination` | `003_functions_triggers.sql` | The nominee declines a payout nomination | rewrite | `beneficiary_organization_id` and `beneficiary_accepted_at` move from `tournaments` to `tournament_details`; checks `payout.request`, now `payout.beneficiary.respond` |
 | `tournament_details` | `list_pending_payout_nominations` | `006_payment_functions.sql` | Payout nominations an organization can still accept | rewrite | `beneficiary_organization_id` and `beneficiary_accepted_at` move from `tournaments` to `tournament_details`; `payments` loses `status`; `type` moves from `payments` to `ledger` |
 | `tournament_details` | `fix_tournament_commission_rate` | `006_payment_functions.sql` | Trigger: fixes a tournament's commission terms when it leaves draft | rewrite | `commission_rate` moves from `tournaments` to `tournament_details`; fixes the rate and minimum from the organization's pricing plan |
-| `tournament_entry_fees` | `update_tournament` | — | The edit route's save when the fees or schedule change: the tournament's columns, `replace_tournament_entry_fees` and `replace_tournament_schedule` in one transaction | new | Saved apart, a valid edit could be refused halfway, or half saved |
+| `tournament_entry_fees` | `update_tournament` | — | The edit route's save when the fees, schedule or prizes change: the tournament's columns, `replace_tournament_entry_fees`, `replace_tournament_schedule` and `replace_tournament_prizes` in one transaction | new | Saved apart, a valid edit could be refused halfway, or half saved |
 | `tournament_entry_fees` | `entry_fees_without_validity` | `006_payment_functions.sql` | Entry fees with tier validity dates removed, for the reschedule guard | drop | Fees are `tournament_entry_fees` rows, frozen by `replace_tournament_entry_fees` |
 | `tournament_entry_fees` | `shift_entry_fee_validity` | `006_payment_functions.sql` | Moves entry-fee tier validity dates by a number of days | drop | `review_tournament_reschedule` moves `tournament_entry_fees.early_bird_until` and `late_from` with the dates |
 | `tournament_schedules` | `replace_tournament_schedule` | `003_functions_triggers.sql` | Replaces a tournament's whole schedule in one transaction (#524) | rewrite | `tournament_schedule_items` is now `tournament_schedules`; checks that the user has `tournament.update` |
@@ -1811,6 +1811,7 @@ Every index in `002_indexes.sql`, in file order, and what happens to it:
 | `tournament_prizes` | `record_tournament_winner` | `003_functions_triggers.sql` | An organizer records the winner of a prize (#831) | rewrite | `tournament_winners` is now `tournament_prizes`; `tournaments` loses `prizes`; calls `is_declared_prize`, which is dropped; calls `declared_prize_amount_cents`, which is dropped; checks `tournament.edit`, now `winner.update` |
 | `tournament_prizes` | `remove_tournament_winner` | `003_functions_triggers.sql` | An organizer takes a recorded winner back | rewrite | `tournament_winners` is now `tournament_prizes`; checks `tournament.edit`, now `winner.update` |
 | `tournament_prizes` | `declares_prizes` | `003_functions_triggers.sql` | Whether a prizes document declares any prize | rewrite | Prizes are `tournament_prizes` rows, not the `tournaments.prizes` jsonb it reads |
+| `tournament_prizes` | `clear_prize_winner_entered_by` | — | Trigger: clears `winner_entered_by` when `winner` is cleared | new | Deleting a player clears only `winner`, which `chk_tournament_prizes_winner_entered_by` would refuse |
 | `tournament_prizes` | `tournaments_awaiting_winners` | `003_functions_triggers.sql` | Published tournaments with prizes still waiting for winners (#832) | rewrite | `prize_awards` is removed; `tournament_winners` is now `tournament_prizes`; `tournaments` loses `prizes` |
 | `tournament_prizes` | `declared_prize_total_cents` | `006_payment_functions.sql` | Total prize money in a prizes document | drop | Organizers pay winners directly, no prize money through the platform |
 | `tournament_prizes` | `declared_prize_amount_cents` | `006_payment_functions.sql` | The declared amount of one prize | drop | Organizers pay winners directly, no prize money through the platform |
@@ -1938,6 +1939,7 @@ Every index in `002_indexes.sql`, in file order, and what happens to it:
 | `tournament_schedule_items` → `tournament_schedules` | `set_updated_at` | `update_updated_at_column` | drop | `updated_at` removed |
 | `tournament_schedule_items` → `tournament_schedules` | `audit_trail` | `audit_trigger_func` | drop | A public schedule with nothing riding on its changes, so not audited |
 | `tournament_winners` → `tournament_prizes` | `audit_trail` | `audit_trigger_func` | rewrite | Goes on `tournament_prizes` |
+| `tournament_prizes` | `clear_winner_entered_by` | `clear_prize_winner_entered_by` | new | A deleted player's prize keeps only when the winner was entered |
 | `tournament_cancellation_requests` | `set_updated_at` | `update_updated_at_column` | drop | `updated_at` removed |
 | `tournament_cancellation_requests` | `audit_trail` | `audit_trigger_func` | keep | Same table; only `audit_trigger_func` is rewritten |
 | `tournament_reschedule_requests` | `set_updated_at` | `update_updated_at_column` | drop | `updated_at` removed |

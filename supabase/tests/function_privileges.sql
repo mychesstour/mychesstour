@@ -68,6 +68,7 @@ DECLARE
     'review_tournament_reschedule',
     'choose_reschedule_option',
     'replace_tournament_entry_fees',
+    'replace_tournament_prizes',
     'update_tournament',
     'replace_tournament_schedule',
     'settle_refund',

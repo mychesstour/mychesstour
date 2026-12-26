@@ -4,30 +4,37 @@ How a tournament's prizes are declared, how its winners are recorded and shown, 
 
 > The platform prize pool (#523: sponsors paying prize money in through CHIP, the platform paying winners through CHIP Send, returns to funders, the claim deadline) was dropped with the revised schema (#1072, decided 2026-12-20). Its tables, functions, routes, pages and emails are gone; `tournaments.status` no longer has `pending_funding`.
 
-Entry fees never fund prizes (`src/lib/tournaments/prize-funding.ts`). Every declared prize with money names where it comes from (sponsor, grant or the organizer's own funds) and, for a sponsor or grant, who: the tournament page shows it as a disclosure, nothing more.
+Entry fees never fund prizes. Since the revised schema (#1107) a prize no longer records where its money comes from: the organizer pays, so there is no funding source or funder name to disclose.
 
 ## Declaring prizes
 
-The wizard's Prizes step declares categories with placed prizes and special prizes (`prizes` on the tournament). Each prize with an amount needs a funding source and, unless the organizer funds it, a funder name (`validatePrizeFunding`, `src/lib/tournaments/prize-validation.ts`). Prizes may also have no money (trophies, medals, certificates). See [ADR 0014](../adr/0014-prize-declarations.md).
+A tournament's prizes are rows (#1106, #1107):
+
+- **`tournament_prize_categories`**: a named category (Open, Best Under-1500, …) in display order (`sort_order`). It holds at least one prize: the wizard, the routes and `replace_tournament_prizes` (`INVALID_PRIZES`) refuse an empty one.
+- **`tournament_prizes`**: one prize in a category. A placed prize has a `placement` (1, 2, 3, …, unique within its category); a **special prize** is a category holding a single prize with no placement. A prize has cash (`cash_cents`, above zero), items (`prize_item`: trophy, medal, certificate, other) or both; "other" needs a `description`.
+
+The wizard's Prizes step edits placed categories and special prizes; both the create route and `PATCH` (through `update_tournament`, together with the rest of the edit) send the whole set to `replace_tournament_prizes(tournament, user, categories)`, which deletes and re-inserts every category and prize. The table's CHECKs and unique indexes are the rules, so a bad prize fails with its constraint's name (`400`); `prizeCategoriesFromInput` (`src/lib/tournaments/prizes.ts`) mirrors them so the route can answer first. Special prizes can't be a tournament's only prizes (publish refuses with `prizeStructure`). Once any prize has a winner the set is frozen: `replace_tournament_prizes` refuses with `PRIZES_FROZEN` (`409`). The wizard has no items editor yet: it keeps the items a prize already has, and a category it can't show (a placed prize beside one without a placement) is sent back unchanged. See [ADR 0014](../adr/0014-prize-declarations.md).
 
 ## Winners of every tournament (#831)
 
 Every published tournament that declares prizes gets a **Winners** section on the manage page from its last day of play (venue timezone).
 
-- **Entering.** `POST .../winners` → `record_tournament_winner` stores a row in `tournament_winners` (tournament, category and place, player, who entered it and when). It moves no money and nothing reviews it.
-- **Checks.** Published, not cancelled, no cancellation under review, from the last day of play, a declared prize (`is_declared_prize`, any amount), a winner with a confirmed registration. Ties are several winners for one prize; the same player can't hold one prize twice (`23505`), and a player wins one prize per tournament (#901).
-- **Corrections.** `DELETE .../winners/[winnerId]` → `remove_tournament_winner` takes a result back so the right player can be entered.
-- **Final after 30 days.** Both functions refuse with `results_final` once 30 days have passed since the last day of play (venue timezone), so published results stop changing. After that a wrong result is a support request.
+- **Entering.** `POST .../winners` with `{player_id, prize_id}` → `record_tournament_winner(tournament, prize, player, entered_by)` sets the prize's `winner`, `winner_entered_by` and `winner_entered_at`. It moves no money and nothing reviews it.
+- **Checks.** Published, not cancelled, no cancellation under review, from the last day of play, a prize of this tournament (`404` otherwise), a winner with a confirmed registration. **One winner per prize**: the arbiter's final standings, after tie-breaks, give every placement to one player. A prize that already has a winner is `23505`, and so is a player who already won a prize in the tournament (#901, the `uq_tournament_prizes_one_per_player` index).
+- **Corrections.** `DELETE .../winners/[prizeId]` → `remove_tournament_winner` clears the prize's winner so the right player can be entered.
+- **A winner's account is deleted.** The prize stays. The foreign key clears `winner`, and the `clear_winner_entered_by` trigger clears `winner_entered_by` with it; `winner_entered_at` stays, which tells it from a prize that never had a winner.
+- **Final from the 3rd day.** Results can be corrected on the last day of play and the 2 days after it; from the 3rd day after the last day of play (`results_final_on(end_date)`, venue timezone) both functions refuse with `results_final`, so published results stop changing. After that a wrong result is a support request. (`RESULTS_CORRECTION_DAYS` in `src/lib/tournaments/winners.ts` matches it.)
 - **Permission.** `winner.update`; reading them is `tournament.read`.
-- **Audit.** Entries and removals are audited under `tournament-winner.record` and `tournament-winner.remove`, scoped to the organization through the tournament.
+- **Audit.** The prize row's `audit_trail` trigger keeps every entry and removal (the old and new `winner`) in `audit_logs`, scoped to the organization through the tournament.
 
 ### Showing the winners to players (#833)
 
-The public tournament page (`/tournaments/[slug]`) gets a **Winners** tab once at least one winner is recorded (`loadPublicWinners`, `src/services/prizes/public-winners.ts`). It lists each declared prize in the order the tournament declares them, its winners in the order they were entered, and the declared prize money where there is some.
+The public tournament page (`/tournaments/[slug]`) gets a **Winners** tab once at least one winner is recorded (`loadPublicWinners`, `src/services/prizes/public-winners.ts`). It lists each prize that has a winner, in the tournament's display order, with its winner and its cash where there is some.
 
 - **Names only.** Each winner is shown by the name the starting rank shows (first and last name).
 - **Read live.** The winners are read on each request, outside the cached tournament document (as the starting rank is), so entering or removing a winner shows at once and there is no cache entry to invalidate. They are only read from the last day of play.
 - **Past tournaments.** The tab works on any published tournament's page, so it covers the 30-day past list now and the archive later (#620).
+- **Visibility.** A prize, and its winner, is readable wherever its tournament is (`tournament_prizes` RLS follows `tournaments`), so a published tournament's winners are public.
 
 ### Reminding the organizer (#832)
 

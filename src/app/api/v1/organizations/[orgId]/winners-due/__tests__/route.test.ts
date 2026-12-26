@@ -57,7 +57,6 @@ describe("GET winners-due", () => {
           name: "Merdeka Open",
           end_date: "2026-12-06",
           venue_today: "2026-12-08",
-          distribution: "platform",
         },
       ],
       error: null,
@@ -70,7 +69,6 @@ describe("GET winners-due", () => {
           tournament_id: "t-1",
           name: "Merdeka Open",
           end_date: "2026-12-06",
-          platform_prizes: true,
         },
       ],
     });

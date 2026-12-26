@@ -1,9 +1,8 @@
 import type { EntryFeeTier } from "@/lib/tournaments/entry-fees";
-import type { PrizesJson } from "@/lib/tournaments/prize-funding";
 import {
-  validatePrizeFunding,
-  validatePrizeStructure,
-} from "@/lib/tournaments/prize-validation";
+  specialWithoutPlacings,
+  type PrizeInput,
+} from "@/lib/tournaments/prizes";
 import {
   countItemsOutsideDates,
   type ScheduleItem,
@@ -24,7 +23,7 @@ export interface PublishableTournament {
   base_minutes: number | null;
   max_participants: number | null;
   entry_fees: readonly { tier: EntryFeeTier }[] | null;
-  prizes: PrizesJson | null;
+  prizes: readonly { prizes: readonly PrizeInput[] }[] | null;
   schedule?: ScheduleItem[] | null;
 }
 
@@ -107,8 +106,9 @@ export function validatePublishable(
     errors.push(errorText("publishStandardFeeRequired"));
   }
 
-  errors.push(...validatePrizeFunding(t.prizes));
-  errors.push(...validatePrizeStructure(t.prizes));
+  if (specialWithoutPlacings(t.prizes)) {
+    errors.push(errorText("prizeStructure"));
+  }
 
   return errors;
 }

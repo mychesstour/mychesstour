@@ -17,22 +17,22 @@ async function handleDelete(
   _request: NextRequest,
   {
     params,
-  }: { params: Promise<{ orgId: string; id: string; winnerId: string }> },
+  }: { params: Promise<{ orgId: string; id: string; prizeId: string }> },
 ): Promise<NextResponse> {
-  const { orgId, id, winnerId } = await params;
+  const { orgId, id, prizeId } = await params;
 
   const auth = await authorizeOrgPermission(orgId, "winner.update");
   if (!auth.ok) return auth.response;
 
-  if (!UUID_RE.test(winnerId)) {
-    return errorResponse("VALIDATION_ERROR", errorText("invalidWinnerId"), 400);
+  if (!UUID_RE.test(prizeId)) {
+    return errorResponse("VALIDATION_ERROR", errorText("invalidPrizeId"), 400);
   }
   const missing = await tournamentInOrg(orgId, id, "Tournament winners");
   if (missing) return missing;
 
   const { error } = await supabaseAdmin.rpc("remove_tournament_winner", {
     p_tournament_id: id,
-    p_winner_id: winnerId,
+    p_prize_id: prizeId,
     p_removed_by: auth.userId,
   });
 
@@ -42,7 +42,7 @@ async function handleDelete(
     }
     if (error.code === "P0001") {
       console.warn(
-        `Tournament winners: refused to remove winner ${winnerId}`,
+        `Tournament winners: refused to remove the winner of prize ${prizeId}`,
         error.message,
       );
       return errorResponse(
@@ -53,12 +53,12 @@ async function handleDelete(
       );
     }
     return internalErrorResponse(
-      `Tournament winners: remove_tournament_winner failed for ${winnerId}`,
+      `Tournament winners: remove_tournament_winner failed for prize ${prizeId}`,
       error,
     );
   }
 
-  return NextResponse.json({ data: { id: winnerId } });
+  return NextResponse.json({ data: { prize_id: prizeId } });
 }
 
 export const DELETE = withRequestLocale(

@@ -13,8 +13,8 @@
 --     so every week of the year has at least one. Fixed dates.
 --   * Six relative to the day the seed runs, for the flows a fixed calendar
 --     can't keep current: two that ended within the listing's 30-day "past"
---     window, one ongoing, two drafts, and one published but waiting for its
---     prize pool (pending_funding).
+--     window (their winners entered), one ongoing, two drafts, and one
+--     upcoming.
 --
 -- Run it on a freshly built database (supabase/staging/drop_all.sql, then
 -- `supabase db push`): every migration first, since the roles come from
@@ -154,12 +154,9 @@ DECLARE
   cand_ids      uuid[];
   n_restricted  integer;
 
-  -- Prize funding vars
-  v_funder       record;
-  new_fund_id    uuid;
-  v_chip_id      text;
-  v_funder_email text;
-  n_funded       integer := 0;
+  n_winners      integer := 0;
+  v_prize        record;
+  v_winner       uuid;
 
   -- The tournament plan, one entry per tournament, built before inserting.
   pl_name     text[] := '{}';
@@ -169,7 +166,6 @@ DECLARE
   pl_venue    integer[] := '{}';
   pl_format   text[] := '{}';
   pl_restr    integer[] := '{}';
-  pl_platform boolean[] := '{}';
   s           integer;
 
   -- Tournament vars
@@ -180,7 +176,6 @@ DECLARE
   t_status     tournament_status;
   t_fee          integer;
   v_idx          integer;
-  f_idx          integer;
   t_early_until  timestamptz;
 
   -- Name pools
@@ -312,16 +307,6 @@ DECLARE
   ];
   series_restr  integer[] := ARRAY[0, 0, 0, 0, 1, 4, 0, 0, 0, 0, 3, 5, 2];
 
-  -- Prize funding. Entry fees never fund prizes (src/lib/tournaments/prize-funding.ts), so
-  -- every category carrying money must name an external source and the party
-  -- putting it up. Publish validation rejects one that doesn't, so seeded
-  -- tournaments have to declare it or they could not be re-published.
-  funding_srcs text[] := ARRAY['sponsor','grant','organizer'];
-  funder_names text[] := ARRAY[
-    'Maybank Foundation',
-    'Ministry of Youth and Sports',
-    NULL  -- 'organizer' names the organizing body itself; filled in per row
-  ];
   fee_opts  integer[] := ARRAY[3000, 4000, 5000, 6000, 8000];
   max_parts integer[] := ARRAY[64, 80, 100, 128, 150];
 
@@ -709,21 +694,14 @@ BEGIN
   pl_start    := ARRAY[current_date - 20, current_date - 6, current_date - 1,
                        current_date + 80, current_date + 94, current_date + 108];
   pl_status   := ARRAY['published', 'published', 'published',
-                       'draft', 'draft', 'pending_funding']::tournament_status[];
+                       'draft', 'draft', 'published']::tournament_status[];
   pl_org      := ARRAY[1, 2, 3, 4, 5, 5];
   pl_venue    := ARRAY[1, 3, 5, 12, 13, 1];
   pl_format   := ARRAY['rapid', 'rapid', 'classical', 'classical', 'classical', 'classical'];
   pl_restr    := ARRAY[0, 1, 0, 0, 4, 0];
-  -- The pending_funding one distributes its prizes through the platform, so
-  -- publishing it parked it there: visible to its organizer, hidden from the
-  -- public. Seeded without funder contacts, so no funding request exists: the
-  -- daily reconcile run reports the missing addresses instead of creating CHIP
-  -- purchases and emailing sponsors from staging.
-  pl_platform := ARRAY[false, false, false, false, false, true];
 
   -- Every Saturday of 2027, then the year-end blitz on Friday 31 December, the
-  -- one week (27–31 December) without a Saturday in 2027. Every 5th week's
-  -- prizes go through the platform, funded below.
+  -- one week (27–31 December) without a Saturday in 2027.
   FOR w IN 1..52 LOOP
     s := ((w - 1) % array_length(series_names, 1)) + 1;
     pl_name     := pl_name || (series_names[s] || ' (' || to_char(date '2027-01-02' + (w - 1) * 7, 'FMMonth YYYY') || ')');
@@ -733,7 +711,6 @@ BEGIN
     pl_venue    := pl_venue || series_venue[s];
     pl_format   := pl_format || series_format[s];
     pl_restr    := pl_restr || series_restr[s];
-    pl_platform := pl_platform || (w % 5 = 0);
   END LOOP;
   pl_name     := pl_name || 'KL Year-End Blitz (December 2027)'::text;
   pl_start    := pl_start || date '2027-12-31';
@@ -742,7 +719,6 @@ BEGIN
   pl_venue    := pl_venue || 1;
   pl_format   := pl_format || 'blitz'::text;
   pl_restr    := pl_restr || 0;
-  pl_platform := pl_platform || false;
 
   FOR idx IN 1..array_length(pl_name, 1) LOOP
     t_start    := pl_start[idx];
@@ -759,12 +735,7 @@ BEGIN
     t_published_at := LEAST((t_start - 14)::timestamptz, now() - interval '21 days');
 
     t_fee := fee_opts[((idx - 1) % 5) + 1];
-    f_idx := (idx % array_length(funding_srcs, 1)) + 1;
 
-    -- Entry fees are tournament_entry_fees rows and prize categories
-    -- tournament_prize_categories rows, inserted below; prizes move to
-    -- tournament_prizes (#1107).
-    --
     -- The early bird ends when the day a week before the deadline ends at the
     -- venue: "on or before this date" holds all of that day, and the early
     -- bird has to end by the deadline (trg_tournament_entry_fees_periods).
@@ -785,8 +756,7 @@ BEGIN
       org_profile_ids[i],
       pl_name[idx],
       -- Published tournaments get a public slug (matches slugify() in
-      -- src/lib/tournaments/slugs.ts), pending_funding included; drafts have
-      -- none. Seed names are unique → no collision.
+      -- src/lib/tournaments/slugs.ts); drafts have none. Seed names are unique → no collision.
       CASE
         WHEN t_status <> 'draft'::tournament_status
         THEN regexp_replace(
@@ -849,14 +819,19 @@ BEGIN
     ) AS item(ord, title, starts_at, ends_at)
     WHERE item.title <> 'Rounds 5–7' OR pl_format[idx] = 'classical';
 
-    -- Prize categories: the Open placings and two special prizes, a special
-    -- prize being a category with one prize and no placement. Their prizes
-    -- are tournament_prizes rows (#1107).
-    INSERT INTO public.tournament_prize_categories (tournament_id, name, sort_order)
-    VALUES
-      (new_t_id, 'Open', 0),
-      (new_t_id, 'Best Under-1500', 1),
-      (new_t_id, 'Best Female Player', 2);
+    -- Prizes, saved as the wizard saves them (replace_tournament_prizes, as
+    -- the organizer): the Open placings, cash with a trophy or medal, and two
+    -- special prizes, a special prize being a category with one prize and no
+    -- placement. The organizer pays them; entry fees never fund prizes.
+    PERFORM replace_tournament_prizes(new_t_id, org_user_ids[i], jsonb_build_array(
+      jsonb_build_object('name', 'Open', 'prizes', jsonb_build_array(
+        jsonb_build_object('placement', 1, 'cash_cents', t_fee * 20, 'items', jsonb_build_array('trophy')),
+        jsonb_build_object('placement', 2, 'cash_cents', t_fee * 12, 'items', jsonb_build_array('medal')),
+        jsonb_build_object('placement', 3, 'cash_cents', t_fee * 8, 'items', jsonb_build_array('medal')))),
+      jsonb_build_object('name', 'Best Under-1500', 'prizes', jsonb_build_array(
+        jsonb_build_object('cash_cents', t_fee * 5))),
+      jsonb_build_object('name', 'Best Female Player', 'prizes', jsonb_build_array(
+        jsonb_build_object('cash_cents', t_fee * 5, 'items', jsonb_build_array('trophy'))))));
 
     -- The insert made the tournament_details row (create_tournament_details)
     -- and, for a published one, fixed its commission from the organization's
@@ -870,79 +845,11 @@ BEGIN
     tourney_ids := array_append(tourney_ids, new_t_id);
   END LOOP;
 
-  RAISE NOTICE '  > % tournaments created: 53 on the 2027 calendar, 2 recently ended, 1 ongoing, 1 awaiting prize funding, 2 drafts',
+  RAISE NOTICE '  > % tournaments created: 53 on the 2027 calendar, 2 recently ended, 1 ongoing, 1 upcoming, 2 drafts',
     array_length(tourney_ids, 1);
 
   -- ===========================================================================
-  -- 4. PRIZE FUNDING
-  --
-  -- A platform-distributed tournament is only listed once its prize pool is
-  -- fully funded (release_funded_tournament, 006); until then it waits in
-  -- 'pending_funding' and nobody can register. So every published one here must
-  -- carry its sponsors' paid contributions, or it would be listed with the
-  -- registration button disabled (#660). Shaped like what the app produces:
-  --   * one prize_funder_contacts row per funder, as the organizer enters them;
-  --   * one prize_fundings request per funder for its declared share
-  --     (reconcile_prize_funding_requests), settled as settle_prize_funding
-  --     settles a paid one: a type='prize_funding' ledger row in payments, which
-  --     is what prize_pool_position counts as funded.
-  -- Paid half an hour after publishing, which releases the tournament before
-  -- the first registration (an hour after publishing, section 5).
-  -- ===========================================================================
-  RAISE NOTICE '[4/5] Seeding prize funding...';
-
-  FOR v_t IN
-    SELECT * FROM tournaments
-    WHERE id = ANY(tourney_ids)
-      AND status = 'published'
-      AND prizes->>'distribution' = 'platform'
-  LOOP
-    FOR v_funder IN SELECT * FROM declared_prize_funders(v_t.prizes) LOOP
-      new_fund_id  := gen_random_uuid();
-      v_settled_at := v_t.published_at + interval '30 minutes';
-      v_chip_id    := 'SEED-' || upper(substring(md5(new_fund_id::text), 1, 12));
-      -- example.com never receives mail, should anything ever email it.
-      v_funder_email := 'prizes@'
-        || regexp_replace(
-             regexp_replace(v_funder.funder_key, '[^a-z0-9]+', '-', 'g'),
-             '(^-+|-+$)', '', 'g'
-           )
-        || '.example.com';
-
-      INSERT INTO public.prize_funder_contacts (tournament_id, funder_name, funder_email, created_at, updated_at)
-      VALUES (v_t.id, v_funder.funder_name, v_funder_email, v_t.published_at, v_t.published_at);
-
-      INSERT INTO public.payments (
-        type, tournament_id, user_id, organization_id,
-        gross_amount_cents, platform_fee_cents, net_amount_cents, currency,
-        payment_method, status, paid_at, created_at
-      ) VALUES (
-        'prize_funding', v_t.id, NULL, v_t.organization_id,
-        v_funder.amount_cents, 0, v_funder.amount_cents, 'MYR',
-        'fpx_b2c', 'paid', v_settled_at, v_settled_at
-      ) RETURNING id INTO new_pay_id;
-
-      INSERT INTO public.prize_fundings (
-        id, tournament_id, funder_name, funder_email, amount_cents,
-        status, chip_purchase_id, payment_method, payment_id, paid_at,
-        created_at, updated_at
-      ) VALUES (
-        new_fund_id, v_t.id, v_funder.funder_name, v_funder_email, v_funder.amount_cents,
-        'paid', v_chip_id, 'fpx_b2c', new_pay_id, v_settled_at,
-        v_t.published_at, v_settled_at
-      );
-    END LOOP;
-
-    IF NOT (SELECT p.fully_funded FROM prize_pool_position(v_t.id) p) THEN
-      RAISE EXCEPTION 'seed: % is listed but its prize pool is not fully funded', v_t.name;
-    END IF;
-    n_funded := n_funded + 1;
-  END LOOP;
-
-  RAISE NOTICE '  > % listed platform-distributed tournaments fully funded', n_funded;
-
-  -- ===========================================================================
-  -- 5. REGISTRATIONS & PAYMENTS
+  -- 4. REGISTRATIONS & PAYMENTS
   --
   -- Shaped like what the payment functions in 006 produce, not hand-rolled:
   --   * every registration has one payment attempt (payments is a per-attempt
@@ -970,7 +877,7 @@ BEGIN
   -- events have entrants), then the open ones, each list starting from the
   -- player's own week, until they have eight registrations.
   -- ===========================================================================
-  RAISE NOTICE '[5/5] Seeding registrations and payments...';
+  RAISE NOTICE '[4/5] Seeding registrations and payments...';
 
   scenario_ids := tourney_ids[1:3];
   SELECT array_agg(id ORDER BY start_date) FILTER (WHERE num_nonnulls(max_rating, min_age, max_age, nationality, gender) > 0),
@@ -1139,6 +1046,55 @@ BEGIN
 
   RAISE NOTICE '  > % registrations, each with one payment attempt (% confirmed/paid, % failed, % expired)',
     reg_idx, n_confirmed, n_failed, n_expired;
+
+  -- ===========================================================================
+  -- 5. WINNERS
+  --
+  -- The two tournaments that ended within the past list's window have their
+  -- winners entered, as record_tournament_winner stores them: one confirmed
+  -- player per prize, a player winning one prize per tournament, entered by
+  -- the owner on the evening of the last day. Written directly because the
+  -- function refuses once the results are final (results_final_on). The
+  -- ongoing one is left for its organizer to enter.
+  --   Open 1st–3rd        the first three confirmed players
+  --   Best Female Player  the first confirmed woman not already a winner
+  --   Best Under-1500     the next confirmed player not already a winner
+  -- ===========================================================================
+  RAISE NOTICE '[5/5] Seeding winners...';
+
+  FOR v_t IN SELECT * FROM tournaments WHERE id = ANY(tourney_ids[1:2]) LOOP
+    FOR v_prize IN
+      SELECT p.id, c.name AS category, p.placement
+      FROM tournament_prizes p
+      JOIN tournament_prize_categories c ON c.id = p.category_id
+      WHERE p.tournament_id = v_t.id
+      ORDER BY c.name = 'Best Under-1500', c.sort_order, p.placement
+    LOOP
+      SELECT r.player_id INTO v_winner
+      FROM registrations r
+      JOIN players pl ON pl.id = r.player_id
+      WHERE r.tournament_id = v_t.id
+        AND r.status = 'confirmed'
+        AND (v_prize.category <> 'Best Female Player' OR pl.gender = 'female')
+        AND NOT EXISTS (SELECT 1 FROM tournament_prizes w
+                        WHERE w.tournament_id = v_t.id AND w.winner = r.player_id)
+      ORDER BY r.confirmed_at, r.id
+      LIMIT 1;
+      CONTINUE WHEN NOT FOUND;
+
+      UPDATE public.tournament_prizes
+      SET winner            = v_winner,
+          winner_entered_by = (SELECT owner.user_id FROM organization_staff owner
+                               WHERE owner.organization_id = v_t.organization_id
+                                 AND owner.role_id = r_owner_id),
+          winner_entered_at = (v_t.end_date + time '19:00') AT TIME ZONE v_t.timezone
+      WHERE id = v_prize.id;
+    END LOOP;
+    n_winners := n_winners + (SELECT count(*) FROM tournament_prizes
+                              WHERE tournament_id = v_t.id AND winner IS NOT NULL);
+  END LOOP;
+
+  RAISE NOTICE '  > % winners entered on the 2 recently ended tournaments', n_winners;
   RAISE NOTICE '';
   RAISE NOTICE '=== Seed complete ===';
   RAISE NOTICE 'All accounts are verified and login-ready. Password: Abcd!234';

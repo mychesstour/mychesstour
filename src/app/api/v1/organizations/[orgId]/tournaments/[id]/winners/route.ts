@@ -48,7 +48,7 @@ async function handlePost(
   const auth = await authorizeOrgPermission(orgId, "winner.update");
   if (!auth.ok) return auth.response;
 
-  let body: { player_id?: unknown; category?: unknown; place?: unknown };
+  let body: { player_id?: unknown; prize_id?: unknown };
   try {
     body = await request.json();
   } catch {
@@ -66,28 +66,8 @@ async function handlePost(
       400,
     );
   }
-  const category =
-    typeof body.category === "string" ? body.category.trim() : "";
-  if (!category || category.length > 255) {
-    return errorResponse("VALIDATION_ERROR", "category is required", 400);
-  }
-  if (
-    body.place !== undefined &&
-    body.place !== null &&
-    typeof body.place !== "string"
-  ) {
-    return errorResponse("VALIDATION_ERROR", "place must be text or null", 400);
-  }
-  const place =
-    typeof body.place === "string" && body.place.trim()
-      ? body.place.trim()
-      : null;
-  if (place && place.length > 50) {
-    return errorResponse(
-      "VALIDATION_ERROR",
-      "place must be 50 characters or fewer",
-      400,
-    );
+  if (typeof body.prize_id !== "string" || !UUID_RE.test(body.prize_id)) {
+    return errorResponse("VALIDATION_ERROR", errorText("invalidPrizeId"), 400);
   }
 
   const missing = await tournamentInOrg(orgId, id, CONTEXT);
@@ -95,8 +75,7 @@ async function handlePost(
 
   const { data, error } = await supabaseAdmin.rpc("record_tournament_winner", {
     p_tournament_id: id,
-    p_category: category,
-    p_place: place,
+    p_prize_id: body.prize_id,
     p_player_id: body.player_id,
     p_entered_by: auth.userId,
   });
@@ -117,7 +96,7 @@ async function handlePost(
       );
     }
     if (error.code === "P0002") {
-      return errorResponse("NOT_FOUND", errorText("tournamentNotFound"), 404);
+      return errorResponse("NOT_FOUND", errorText("prizeNotFound"), 404);
     }
     return internalErrorResponse(
       `Tournament winners: record_tournament_winner failed for ${id}`,
@@ -125,7 +104,10 @@ async function handlePost(
     );
   }
 
-  return NextResponse.json({ data: { id: data as string } }, { status: 201 });
+  return NextResponse.json(
+    { data: { prize_id: data as string } },
+    { status: 201 },
+  );
 }
 
 export const POST = withRequestLocale(

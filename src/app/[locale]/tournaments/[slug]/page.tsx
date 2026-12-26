@@ -280,10 +280,7 @@ export async function TournamentDetailData({ slug }: { slug: string }) {
     tournament.end_date <=
     getTodayInTimeZone(resolveTimeZone(tournament.timezone));
   const winners = finished
-    ? await loadPublicWinners(tournamentId, {
-        categories: tournament.prizes?.categories,
-        special: tournament.prizes?.special ?? undefined,
-      })
+    ? await loadPublicWinners(tournamentId, tournament.prizes)
     : [];
 
   return (

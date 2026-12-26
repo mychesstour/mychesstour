@@ -98,8 +98,8 @@ DELETE FROM helper_invitations
 WHERE canonical_email(target_email) = canonical_email('<their email>');
 
 -- Cascades to users, then players, sensitive_data_consents,
--- tournament_winners, organization_staff and
--- user_global_roles; sets player_id / user_id / *_by to NULL everywhere else.
+-- organization_staff and user_global_roles; sets player_id / user_id /
+-- winner / *_by to NULL everywhere else.
 -- Nothing refuses this delete: an active guardianship over a dependent goes
 -- with it, which is why step 2 has to show none.
 DELETE FROM auth.users WHERE id = '<users.id>';

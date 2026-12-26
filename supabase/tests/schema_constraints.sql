@@ -288,8 +288,6 @@ BEGIN
     format('UPDATE tournaments SET max_age = 12 WHERE id = %L', v_draft));
   PERFORM pg_temp.expect_check('C7 paid fee under RM5', 'chk_tournament_entry_fees_amount',
     format('INSERT INTO tournament_entry_fees (id, tournament_id, tier, amount_cents) VALUES (1, %L, ''standard'', 100)', v_draft));
-  PERFORM pg_temp.expect_check('C7 prizes array', 'chk_tournament_prizes_object',
-    format('UPDATE tournaments SET prizes = ''[]'' WHERE id = %L', v_draft));
   RAISE NOTICE 'C7 PASS — the remaining shape, reviewer, value and jsonb-type CHECKs refuse what they rule out';
 
   RAISE NOTICE 'ALL SCENARIOS PASSED';
