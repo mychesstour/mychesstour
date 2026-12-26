@@ -274,6 +274,8 @@ See [payout-flow.md](./payout-flow.md).
 
 - The owner can ask for up to 50% of net revenue in total before the tournament ends, with a reason. An admin decides.
 - At most 2 per tournament, one at a time. A rejected request doesn't count.
+- A request not reviewed before the tournament ends is closed automatically. The organizer is emailed, and the money goes out in the automatic payout.
+- An early payout approved before the end is still sent. If its transfer fails after the end, the money goes out in the automatic payout too.
 - Not available when the payout goes to another organization.
 
 **To another organization**
