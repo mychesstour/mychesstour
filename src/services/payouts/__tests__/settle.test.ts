@@ -41,6 +41,9 @@ vi.mock("@/services/email/email", () => ({
 const { mockAlertLatePaid } = vi.hoisted(() => ({ mockAlertLatePaid: vi.fn() }));
 vi.mock("../late-paid", () => ({ alertLatePaid: mockAlertLatePaid }));
 
+const { mockNotifyFailed } = vi.hoisted(() => ({ mockNotifyFailed: vi.fn() }));
+vi.mock("../notify", () => ({ notifyAdminsOfFailedPayout: mockNotifyFailed }));
+
 import { settlePayout } from "../settle";
 
 const PAYOUT_ID = "11111111-1111-4111-8111-111111111111";
@@ -131,6 +134,7 @@ describe("settlePayout", () => {
       receiptUrl: "https://chip.test/r/1",
       early: false,
     });
+    expect(mockNotifyFailed).not.toHaveBeenCalled();
   });
 
   it("emails what CHIP says left, not what was queued", async () => {
@@ -185,6 +189,7 @@ describe("settlePayout", () => {
     expect(mockFailed.mock.calls[0][1].failureReason).toBe(
       "The transfer could not be completed.",
     );
+    expect(mockNotifyFailed).toHaveBeenCalledExactlyOnceWith(PAYOUT_ID);
   });
 
   it("stays quiet on a duplicate settle", async () => {
@@ -200,6 +205,7 @@ describe("settlePayout", () => {
     await runAfterCallbacks();
     expect(res).toEqual({ error: null, settled: false });
     expect(mockProcessed).not.toHaveBeenCalled();
+    expect(mockNotifyFailed).not.toHaveBeenCalled();
     expect(console.error).not.toHaveBeenCalled();
   });
 

@@ -73,6 +73,7 @@ DECLARE
     'settle_bank_account_verification',
     'review_bank_account_name',
     'payout_recipient_problem',
+    'payout_failures_in_a_row',
     'nominate_payout_beneficiary',
     'accept_payout_nomination',
     'decline_payout_nomination',

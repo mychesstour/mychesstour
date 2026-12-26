@@ -756,13 +756,48 @@ $$;
 REVOKE EXECUTE ON FUNCTION list_admin_payout_candidates() FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION list_admin_payout_candidates() TO service_role;
 
+-- How many automatic payouts of a tournament have failed in a row at one bank
+-- account: those sent to it (sent_at; a payout stopped before the send says
+-- nothing about the account) since the last one that was paid into it.
+CREATE FUNCTION payout_failures_in_a_row(
+  p_tournament_id uuid,
+  p_bank_acc_id   uuid
+)
+RETURNS integer
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  SELECT count(*)::integer
+  FROM payouts f
+  WHERE f.tournament_id = p_tournament_id
+    AND f.recipient_org_bank_acc_id = p_bank_acc_id
+    AND f.early_payout_request_id IS NULL
+    AND f.status = 'failed'
+    AND f.sent_at IS NOT NULL
+    AND NOT EXISTS (
+      SELECT 1 FROM payouts p
+      WHERE p.tournament_id = f.tournament_id
+        AND p.recipient_org_bank_acc_id = f.recipient_org_bank_acc_id
+        AND p.status = 'paid'
+        AND p.processed_at >= f.processed_at
+    );
+$$;
+
+REVOKE EXECUTE ON FUNCTION payout_failures_in_a_row(uuid, uuid) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION payout_failures_in_a_row(uuid, uuid) TO service_role;
+
 -- Tournaments due their automatic payout (payout cron): ended at least
--- p_hold_days ago, nothing blocking, recipient eligible, no payout live, and
--- at least p_min_cents available.
+-- p_hold_days ago, nothing blocking, recipient eligible, no payout live, at
+-- least p_min_cents available, and fewer than p_max_failures in a row at the
+-- recipient's current bank account. A tournament left out for its failures
+-- comes back with a new account, or once a payout an admin queues is paid.
 CREATE FUNCTION list_payable_tournaments(
-  p_hold_days integer,
-  p_min_cents integer,
-  p_as_of     timestamptz DEFAULT now()
+  p_hold_days    integer,
+  p_min_cents    integer,
+  p_as_of        timestamptz DEFAULT now(),
+  p_max_failures integer DEFAULT 3
 )
 RETURNS TABLE (
   tournament_id             uuid,
@@ -795,6 +830,12 @@ AS $$
         WHERE p.tournament_id = e.id
           AND p.status IN ('pending', 'processing')
       )
+      AND NOT EXISTS (
+        SELECT 1 FROM organization_bank_accounts b
+        WHERE b.organization_id = e.recipient_id
+          AND b.is_active
+          AND payout_failures_in_a_row(e.id, b.id) >= p_max_failures
+      )
   )
   SELECT c.id, c.name, c.recipient_id, c.end_instant, c.available
   FROM candidates c
@@ -802,8 +843,8 @@ AS $$
   ORDER BY c.end_instant, c.id;
 $$;
 
-REVOKE EXECUTE ON FUNCTION list_payable_tournaments(integer, integer, timestamptz) FROM PUBLIC, anon, authenticated;
-GRANT EXECUTE ON FUNCTION list_payable_tournaments(integer, integer, timestamptz) TO service_role;
+REVOKE EXECUTE ON FUNCTION list_payable_tournaments(integer, integer, timestamptz, integer) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION list_payable_tournaments(integer, integer, timestamptz, integer) TO service_role;
 
 -- trg_payouts_early_request: an early payout's request is approved, and the
 -- transfer sends at most the request's amount.
