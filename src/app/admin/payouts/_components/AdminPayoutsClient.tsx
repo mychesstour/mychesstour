@@ -308,10 +308,17 @@ function PayoutCard({ payout }: { payout: AdminPayout }) {
           View CHIP receipt
         </a>
       )}
-      {payout.can_resend && <ResendPayoutButton payoutId={payout.id} />}
-      {payout.kind === "early" && (
+      {payout.can_resend && payout.payout_id && (
+        <ResendPayoutButton payoutId={payout.payout_id} />
+      )}
+      {payout.can_retry && payout.tournament && payout.request_id !== null && (
+        <ResendPayoutButton
+          retry={{ tournamentId: payout.tournament.id, requestId: payout.request_id }}
+        />
+      )}
+      {payout.request_id !== null && (
         <Link
-          href={`/admin/payouts/${payout.id}`}
+          href={`/admin/payouts/${payout.request_id}`}
           className="font-lato text-gold-bright text-xs hover:underline"
         >
           {payout.approval === "pending" ? "Review request →" : "View request"}

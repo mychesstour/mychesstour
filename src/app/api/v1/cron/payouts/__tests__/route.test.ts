@@ -18,7 +18,7 @@ const {
   mockRegisterBanks,
 } = vi.hoisted(() => {
   // Each from("payouts") query records its filters; the stuck pass is the one
-  // filtering on updated_at.
+  // filtering on sent_at.
   const payoutQueries: Array<Record<string, unknown>> = [];
   const responses = {
     stuck: { data: [] as unknown, error: null as unknown },
@@ -42,7 +42,7 @@ const {
       onrejected?: (r: unknown) => unknown,
     ) =>
       Promise.resolve(
-        "lt:updated_at" in filters ? responses.stuck : responses.pending,
+        "lt:sent_at" in filters ? responses.stuck : responses.pending,
       ).then(onfulfilled, onrejected);
     return b;
   }
@@ -298,11 +298,11 @@ describe("POST /api/v1/cron/payouts", () => {
     } finally {
       vi.useRealTimers();
     }
-    const stuck = payoutQueries.find((q) => "lt:updated_at" in q);
+    const stuck = payoutQueries.find((q) => "lt:sent_at" in q);
     expect(stuck).toMatchObject({
       "eq:status": "processing",
       "is:processed_at": null,
-      "lt:updated_at": new Date(
+      "lt:sent_at": new Date(
         Date.parse("2026-11-15T01:00:00Z") - PAYOUT_STUCK_HOURS * 3_600_000,
       ).toISOString(),
     });
@@ -393,19 +393,19 @@ describe("POST /api/v1/cron/payouts", () => {
 
   // ----- pending payouts ---------------------------------------------------
 
-  it("retries every approved payout still pending", async () => {
+  it("retries every payout still pending", async () => {
     responses.pending = { data: [{ id: "p-budget" }, { id: "p-blocked" }], error: null };
     mockExecute.mockImplementation(async (id: string) =>
       id === "p-budget" ? "sent" : "blocked",
     );
 
     const { data } = await (await authed()).json();
-    const pending = payoutQueries.find((q) => !("lt:updated_at" in q));
+    const pending = payoutQueries.find((q) => !("lt:sent_at" in q));
     expect(pending).toMatchObject({
       "eq:status": "pending",
-      "eq:approval": "approved",
       "is:processed_at": null,
     });
+    expect(pending).not.toHaveProperty("eq:approval");
     expect(mockExecute).toHaveBeenCalledWith("p-budget");
     expect(mockExecute).toHaveBeenCalledWith("p-blocked");
     expect(data.retried).toEqual({ ...ZERO, checked: 2, sent: 1, blocked: 1 });

@@ -40,7 +40,7 @@
 --
 -- Replacing an account through set_organization_bank_account is in
 -- organization_staff.sql (#1099), and the mask a payout forces on a replaced
--- account needs payouts (#1118).
+-- account is in payouts.sql (PO8).
 --
 -- HOW TO RUN: paste into the Supabase SQL editor (service role) AFTER applying
 -- the current migrations. Runs inside a transaction that ROLLBACKs, so it builds

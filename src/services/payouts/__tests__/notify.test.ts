@@ -42,24 +42,35 @@ vi.mock("@/services/email/email", () => ({
 }));
 
 import {
+  notifyAdminsOfEarlyRequest,
   notifyAdminsOfPayout,
   notifyBeneficiaryNominated,
+  notifyEarlyPayoutReviewed,
   notifyNominationResponded,
-  notifyPayoutReviewed,
 } from "../notify";
 
 const ID = "11111111-1111-1111-1111-111111111111";
 
+const REQUEST_ID = 7;
+
+const TOURNAMENT = { name: "KL Open", organizer: { name: "KL Chess Club" } };
+
 function givenPayout(overrides: Record<string, unknown> = {}) {
   tables.payouts = [
     {
+      data: { amount_cents: 400000, tournament: TOURNAMENT, ...overrides },
+      error: null,
+    },
+  ];
+}
+
+function givenRequest(overrides: Record<string, unknown> = {}) {
+  tables.early_payout_requests = [
+    {
       data: {
-        id: ID,
-        kind: "early",
         amount_cents: 400000,
         reason: "Venue deposit",
-        tournament: { name: "KL Open" },
-        organizer: { name: "KL Chess Club" },
+        tournament: TOURNAMENT,
         ...overrides,
       },
       error: null,
@@ -81,9 +92,9 @@ beforeEach(() => {
   vi.spyOn(console, "error").mockImplementation(() => {});
 });
 
-describe("notifyAdminsOfPayout", () => {
+describe("notifyAdminsOfEarlyRequest", () => {
   it("emails every platform admin, once per address, linking to the review page", async () => {
-    givenPayout();
+    givenRequest();
     givenAdmins([
       { email: "a@x.test", first_name: "Aida" },
       { email: "A@x.test", first_name: "Aida again" },
@@ -91,7 +102,7 @@ describe("notifyAdminsOfPayout", () => {
       { email: null, first_name: "No email" },
     ]);
 
-    await notifyAdminsOfPayout(ID, "early_request");
+    await notifyAdminsOfEarlyRequest(REQUEST_ID);
 
     expect(mockRpc).toHaveBeenCalledWith("list_global_permission_holders", {
       p_permission: "platform.payout.read",
@@ -104,7 +115,7 @@ describe("notifyAdminsOfPayout", () => {
       organizationName: "KL Chess Club",
       amountCents: 400000,
       detail: "Reason given: Venue deposit",
-      path: `/admin/payouts/${ID}`,
+      path: `/admin/payouts/${REQUEST_ID}`,
     });
     expect(mockAlert).toHaveBeenCalledWith(
       "b@x.test",
@@ -112,8 +123,20 @@ describe("notifyAdminsOfPayout", () => {
     );
   });
 
+  it("logs and gives up when the request can't be loaded", async () => {
+    tables.early_payout_requests = [{ data: null, error: { message: "db down" } }];
+    await notifyAdminsOfEarlyRequest(REQUEST_ID);
+    expect(mockAlert).not.toHaveBeenCalled();
+    expect(console.error).toHaveBeenCalledWith(
+      `Early payout request ${REQUEST_ID}: failed to load admin alert data`,
+      "db down",
+    );
+  });
+});
+
+describe("notifyAdminsOfPayout", () => {
   it("uses the given detail and the queue page for a budget alert", async () => {
-    givenPayout({ kind: "automatic", reason: null });
+    givenPayout();
     givenAdmins([{ email: "a@x.test", first_name: "Aida" }]);
 
     await notifyAdminsOfPayout(ID, "awaiting_budget", "RM 101.00 requested");
@@ -130,7 +153,7 @@ describe("notifyAdminsOfPayout", () => {
 
   it("logs and gives up when the payout can't be loaded", async () => {
     tables.payouts = [{ data: null, error: { message: "db down" } }];
-    await notifyAdminsOfPayout(ID, "early_request");
+    await notifyAdminsOfPayout(ID, "awaiting_budget");
     expect(mockAlert).not.toHaveBeenCalled();
     expect(console.error).toHaveBeenCalledWith(
       expect.stringContaining("failed to load admin alert data"),
@@ -141,7 +164,7 @@ describe("notifyAdminsOfPayout", () => {
   it("never throws when the admin lookup fails", async () => {
     givenPayout();
     mockRpc.mockResolvedValue({ data: null, error: { message: "rpc down" } });
-    await expect(notifyAdminsOfPayout(ID, "early_request")).resolves.toBeUndefined();
+    await expect(notifyAdminsOfPayout(ID, "awaiting_budget")).resolves.toBeUndefined();
     expect(console.error).toHaveBeenCalledWith(
       expect.stringContaining("admin alert failed"),
       "rpc down",
@@ -156,7 +179,7 @@ describe("notifyAdminsOfPayout", () => {
     ]);
     mockAlert.mockRejectedValueOnce(new Error("resend down"));
 
-    await notifyAdminsOfPayout(ID, "early_request");
+    await notifyAdminsOfPayout(ID, "awaiting_budget");
 
     expect(mockAlert).toHaveBeenCalledTimes(2);
     expect(console.error).toHaveBeenCalledWith(
@@ -168,7 +191,7 @@ describe("notifyAdminsOfPayout", () => {
   it("says so when there is nobody to alert", async () => {
     givenPayout();
     givenAdmins([]);
-    await notifyAdminsOfPayout(ID, "early_request");
+    await notifyAdminsOfPayout(ID, "awaiting_budget");
     expect(mockAlert).not.toHaveBeenCalled();
     expect(console.error).toHaveBeenCalledWith(
       expect.stringContaining("no platform admins to alert"),
@@ -293,17 +316,15 @@ describe("notifyNominationResponded", () => {
   });
 });
 
-describe("notifyPayoutReviewed", () => {
+describe("notifyEarlyPayoutReviewed", () => {
   function givenReviewed(overrides: Record<string, unknown> = {}) {
-    tables.payouts = [
+    tables.early_payout_requests = [
       {
         data: {
-          id: ID,
-          approval: "rejected",
+          status: "rejected",
           amount_cents: 250000,
-          rejection_reason: "Send the invoice first",
-          organization_id: "org-1",
-          tournament: { name: "KL Open" },
+          review_note: "Send the invoice first",
+          tournament: { name: "KL Open", organization_id: "org-1" },
           ...overrides,
         },
         error: null,
@@ -320,7 +341,7 @@ describe("notifyPayoutReviewed", () => {
 
   it("emails the organizing organization the rejection and its reason", async () => {
     givenReviewed();
-    await notifyPayoutReviewed(ID);
+    await notifyEarlyPayoutReviewed(REQUEST_ID);
     expect(mockReview).toHaveBeenCalledWith("owner@x.test", {
       recipientName: "Olivia",
       tournamentName: "KL Open",
@@ -331,17 +352,17 @@ describe("notifyPayoutReviewed", () => {
   });
 
   it("emails an approval", async () => {
-    givenReviewed({ approval: "approved", rejection_reason: null });
-    await notifyPayoutReviewed(ID);
+    givenReviewed({ status: "approved", review_note: "Fine" });
+    await notifyEarlyPayoutReviewed(REQUEST_ID);
     expect(mockReview).toHaveBeenCalledWith(
       "owner@x.test",
       expect.objectContaining({ approved: true, rejectionReason: undefined }), "en",
     );
   });
 
-  it("sends nothing for a payout that hasn't been reviewed", async () => {
-    givenReviewed({ approval: "pending" });
-    await notifyPayoutReviewed(ID);
+  it("sends nothing for a request that hasn't been reviewed", async () => {
+    givenReviewed({ status: "pending", review_note: null });
+    await notifyEarlyPayoutReviewed(REQUEST_ID);
     expect(mockReview).not.toHaveBeenCalled();
   });
 });

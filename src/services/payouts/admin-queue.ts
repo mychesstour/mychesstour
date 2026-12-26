@@ -10,6 +10,8 @@ export type PayoutStatus = "pending" | "processing" | "paid" | "failed";
 
 export interface AdminPayout {
   id: string;
+  payout_id: string | null;
+  request_id: number | null;
   kind: "automatic" | "early";
   status: PayoutStatus;
   approval: "pending" | "approved" | "rejected";
@@ -19,6 +21,7 @@ export interface AdminPayout {
   receipt_url: string | null;
   awaiting_budget: boolean;
   can_resend: boolean;
+  can_retry: boolean;
   created_at: string;
   processed_at: string | null;
   tournament: { id: string; name: string } | null;
@@ -61,56 +64,102 @@ const QUEUE_SIZE = 200;
 export async function loadAdminPayoutQueue(): Promise<
   { data: AdminPayoutQueue; error: null } | { data: null; error: string }
 > {
-  const [payoutsRes, candidatesRes] = await Promise.all([
+  const [payoutsRes, requestsRes, candidatesRes] = await Promise.all([
     supabaseAdmin
       .from("payouts")
       .select(
-        `id, kind, status, approval, amount_cents, settled_amount_cents, failure_reason,
-         chip_receipt_url, chip_send_instruction_id, chip_send_limit_id, created_at, processed_at,
-         organization_id, recipient_organization_id,
-         tournament:tournaments(id, name),
-         organizer:organizations!organization_id(id, name),
-         recipient:organizations!recipient_organization_id(id, name),
-         bank:organization_bank_accounts!bank_account_id(bank_name, account_number, status)`,
+        `id, early_payout_request_id, superseded_by, status, amount_cents, failure_reason,
+         chip_receipt_url, chip_send_instruction_id, created_at, processed_at, recipient_org_id,
+         budget:send_budget_requests(approved_at, expired_at),
+         tournament:tournaments(id, name, organizer:organizations!organization_id(id, name)),
+         recipient:organizations!payouts_recipient_org_id_fkey(id, name),
+         bank:organization_bank_accounts!payouts_recipient_org_bank_acc_id_recipient_org_id_fkey(bank_name, account_number, status)`,
       )
       .order("created_at", { ascending: false })
+      .limit(QUEUE_SIZE),
+    supabaseAdmin
+      .from("early_payout_requests")
+      .select(
+        "id, status, amount_cents, requested_at, tournament:tournaments(id, name, organizer:organizations!organization_id(id, name))",
+      )
+      .neq("status", "approved")
+      .order("requested_at", { ascending: false })
       .limit(QUEUE_SIZE),
     supabaseAdmin.rpc("list_admin_payout_candidates"),
   ]);
 
-  const error = payoutsRes.error ?? candidatesRes.error;
+  const error = payoutsRes.error ?? requestsRes.error ?? candidatesRes.error;
   if (error) return { data: null, error: error.message };
 
-  const payouts = ((payoutsRes.data ?? [])).map(
-    (p): AdminPayout => {
-      const bank = p.bank;
-      return {
-        id: p.id,
-        kind: p.kind,
-        status: p.status,
-        approval: p.approval,
-        amount_cents: p.settled_amount_cents ?? p.amount_cents,
-        failure_reason:
-          p.status === "failed" ? describePayoutFailure(p.failure_reason) : null,
-        failure_detail: p.status === "failed" ? p.failure_reason : null,
-        receipt_url: p.chip_receipt_url,
-        awaiting_budget: p.status === "pending" && p.chip_send_limit_id !== null,
-        can_resend: canResend(p),
-        created_at: p.created_at,
-        processed_at: p.processed_at,
-        tournament: p.tournament,
-        organizer: p.organizer,
-        recipient: p.recipient,
-        is_beneficiary: p.recipient_organization_id !== p.organization_id,
-        bank: bank
-          ? {
-              name: bank.bank_name,
-              account_last4: bank.account_number.slice(-4),
-              status: bank.status,
-            }
-          : null,
-      };
-    },
+  const transfers = (payoutsRes.data ?? []).map((p): AdminPayout => {
+    const bank = p.bank;
+    const organizer = p.tournament?.organizer ?? null;
+    return {
+      id: p.id,
+      payout_id: p.id,
+      request_id: p.early_payout_request_id,
+      kind: p.early_payout_request_id === null ? "automatic" : "early",
+      status: p.status,
+      approval: "approved",
+      amount_cents: p.amount_cents,
+      failure_reason:
+        p.status === "failed" ? describePayoutFailure(p.failure_reason) : null,
+      failure_detail: p.status === "failed" ? p.failure_reason : null,
+      receipt_url: p.chip_receipt_url,
+      awaiting_budget:
+        p.status === "pending" &&
+        p.budget !== null &&
+        p.budget.approved_at === null &&
+        p.budget.expired_at === null,
+      can_resend: canResend(p),
+      can_retry:
+        p.early_payout_request_id !== null &&
+        p.status === "failed" &&
+        p.superseded_by === null,
+      created_at: p.created_at,
+      processed_at: p.processed_at,
+      tournament: p.tournament ? { id: p.tournament.id, name: p.tournament.name } : null,
+      organizer,
+      recipient: p.recipient,
+      is_beneficiary: organizer !== null && p.recipient_org_id !== organizer.id,
+      bank: bank
+        ? {
+            name: bank.bank_name,
+            account_last4: bank.account_number.slice(-4),
+            status: bank.status,
+          }
+        : null,
+    };
+  });
+
+  const unsent = (requestsRes.data ?? []).map((r): AdminPayout => {
+    const organizer = r.tournament?.organizer ?? null;
+    return {
+      id: `request-${r.id}`,
+      payout_id: null,
+      request_id: r.id,
+      kind: "early",
+      status: "pending",
+      approval: r.status,
+      amount_cents: r.amount_cents,
+      failure_reason: null,
+      failure_detail: null,
+      receipt_url: null,
+      awaiting_budget: false,
+      can_resend: false,
+      can_retry: false,
+      created_at: r.requested_at,
+      processed_at: null,
+      tournament: r.tournament ? { id: r.tournament.id, name: r.tournament.name } : null,
+      organizer,
+      recipient: organizer,
+      is_beneficiary: false,
+      bank: null,
+    };
+  });
+
+  const payouts = [...transfers, ...unsent].sort((a, b) =>
+    b.created_at.localeCompare(a.created_at),
   );
 
   const candidates = ((candidatesRes.data ?? []) as RawCandidate[]).map(

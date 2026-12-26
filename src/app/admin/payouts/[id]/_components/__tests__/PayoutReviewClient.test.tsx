@@ -14,16 +14,16 @@ vi.mock("next/navigation", () => ({
 const mockFetch = vi.fn();
 vi.stubGlobal("fetch", mockFetch);
 
-const ID = "bbbbbbbb-0000-0000-0000-000000000001";
+const ID = 7;
+const PAYOUT = "bbbbbbbb-0000-0000-0000-000000000001";
 
 function makeReview(overrides: Partial<PayoutReview> = {}): PayoutReview {
   return {
     id: ID,
-    kind: "early",
+    payout_id: null,
     approval: "pending",
     status: "pending",
     amount_cents: 400000,
-    settled_amount_cents: null,
     request_seq: 1,
     reason: "Venue deposit",
     rejection_reason: null,
@@ -76,6 +76,7 @@ function makeReview(overrides: Partial<PayoutReview> = {}): PayoutReview {
     },
     approval_blocked: null,
     can_resend: false,
+    can_retry: false,
     ...overrides,
   };
 }
@@ -100,16 +101,36 @@ describe("PayoutReviewClient", () => {
     });
     render(
       <PayoutReviewClient
-        review={makeReview({ approval: "approved", can_resend: true })}
+        review={makeReview({ approval: "approved", payout_id: PAYOUT, can_resend: true })}
       />,
     );
     fireEvent.click(screen.getByRole("button", { name: "Retry send" }));
     await waitFor(() => expect(screen.getByRole("status")).toBeTruthy());
-    expect(mockFetch).toHaveBeenCalledWith(`/api/v1/admin/payouts/${ID}/send`, {
+    expect(mockFetch).toHaveBeenCalledWith(`/api/v1/admin/payouts/${PAYOUT}/send`, {
       method: "POST",
     });
     expect(screen.getByRole("status").textContent).toMatch(/Sent to CHIP/);
     expect(mockRefresh).toHaveBeenCalled();
+  });
+
+  it("retries a failed transfer by queueing the request again", async () => {
+    render(
+      <PayoutReviewClient
+        review={makeReview({
+          approval: "approved",
+          status: "failed",
+          payout_id: PAYOUT,
+          can_retry: true,
+        })}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Retry send" }));
+    await waitFor(() => expect(mockFetch).toHaveBeenCalled());
+    expect(mockFetch).toHaveBeenCalledWith("/api/v1/admin/payouts", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ tournament_id: "t1", early_payout_request_id: ID }),
+    });
   });
 
   it("offers no retry for a payout that can't be re-sent", () => {
@@ -243,7 +264,7 @@ describe("PayoutReviewClient", () => {
     await waitFor(() => expect(mockFetch).toHaveBeenCalled());
     expect(JSON.parse(mockFetch.mock.calls[0][1].body)).toEqual({
       action: "reject",
-      rejection_reason: "Send the invoice",
+      review_note: "Send the invoice",
     });
   });
 

@@ -91,7 +91,9 @@ describe("AdminPayoutsClient amount", () => {
 
 describe("AdminPayoutsClient early payouts", () => {
   const EARLY: AdminPayout = {
-    id: "bbbbbbbb-0000-0000-0000-000000000001",
+    id: "request-4",
+    payout_id: null,
+    request_id: 4,
     kind: "early",
     status: "pending",
     approval: "pending",
@@ -101,6 +103,7 @@ describe("AdminPayoutsClient early payouts", () => {
     receipt_url: null,
     awaiting_budget: false,
     can_resend: false,
+    can_retry: false,
     created_at: "2026-11-01T00:00:00Z",
     processed_at: null,
     tournament: { id: "t1", name: "Selangor Open" },
@@ -115,7 +118,7 @@ describe("AdminPayoutsClient early payouts", () => {
     expect(screen.getByText("Awaiting review")).toBeTruthy();
     expect(
       screen.getByRole("link", { name: "Review request →" }).getAttribute("href"),
-    ).toBe(`/admin/payouts/${EARLY.id}`);
+    ).toBe("/admin/payouts/4");
   });
 
   it("labels a rejected request as rejected, not pending", () => {
@@ -138,7 +141,15 @@ describe("AdminPayoutsClient early payouts", () => {
         data={{
           candidates: [],
           payouts: [
-            { ...EARLY, kind: "automatic", approval: "approved", can_resend: true },
+            {
+              ...EARLY,
+              id: "p-1",
+              payout_id: "p-1",
+              request_id: null,
+              kind: "automatic",
+              approval: "approved",
+              can_resend: true,
+            },
             { ...EARLY, id: "other", approval: "approved" },
           ],
         }}
@@ -148,10 +159,41 @@ describe("AdminPayoutsClient early payouts", () => {
     expect(buttons).toHaveLength(1);
     fireEvent.click(buttons[0]);
     await waitFor(() => expect(screen.getByRole("status")).toBeTruthy());
-    expect(mockFetch).toHaveBeenCalledWith(`/api/v1/admin/payouts/${EARLY.id}/send`, {
+    expect(mockFetch).toHaveBeenCalledWith("/api/v1/admin/payouts/p-1/send", {
       method: "POST",
     });
     expect(screen.getByRole("status").textContent).toMatch(/Still waiting on CHIP Send budget/);
+  });
+
+  it("retries a failed early transfer by queueing its request again", async () => {
+    mockFetch.mockResolvedValue({
+      ok: true,
+      json: async () => ({ data: { outcome: "sent" } }),
+    });
+    render(
+      <AdminPayoutsClient
+        data={{
+          candidates: [],
+          payouts: [
+            {
+              ...EARLY,
+              id: "p-2",
+              payout_id: "p-2",
+              status: "failed",
+              approval: "approved",
+              can_retry: true,
+            },
+          ],
+        }}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Retry send" }));
+    await waitFor(() => expect(screen.getByRole("status")).toBeTruthy());
+    expect(mockFetch).toHaveBeenCalledWith("/api/v1/admin/payouts", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ tournament_id: "t1", early_payout_request_id: 4 }),
+    });
   });
 
   it("gives automatic payouts no review link", () => {
@@ -159,7 +201,9 @@ describe("AdminPayoutsClient early payouts", () => {
       <AdminPayoutsClient
         data={{
           candidates: [],
-          payouts: [{ ...EARLY, kind: "automatic", approval: "approved" }],
+          payouts: [
+            { ...EARLY, request_id: null, kind: "automatic", approval: "approved" },
+          ],
         }}
       />,
     );

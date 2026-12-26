@@ -1,14 +1,23 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { mockFrom, mockRpc, result } = vi.hoisted(() => {
+const { mockFrom, mockRpc, result, requests } = vi.hoisted(() => {
   const result: { data: unknown; error: unknown } = { data: [], error: null };
-  const builder: Record<string, unknown> = {};
-  for (const m of ["select", "order", "limit"]) {
-    builder[m] = vi.fn(() => builder);
+  const requests: { data: unknown; error: unknown } = { data: [], error: null };
+  function builderFor(table: string) {
+    const builder: Record<string, unknown> = {};
+    for (const m of ["select", "order", "limit", "neq"]) {
+      builder[m] = vi.fn(() => builder);
+    }
+    builder.then = (onfulfilled: (v: unknown) => unknown) =>
+      Promise.resolve(table === "payouts" ? result : requests).then(onfulfilled);
+    return builder;
   }
-  builder.then = (onfulfilled: (v: unknown) => unknown) =>
-    Promise.resolve(result).then(onfulfilled);
-  return { result, mockFrom: vi.fn(() => builder), mockRpc: vi.fn() };
+  return {
+    result,
+    requests,
+    mockFrom: vi.fn((table: string) => builderFor(table)),
+    mockRpc: vi.fn(),
+  };
 });
 
 vi.mock("@/services/supabase/admin", () => ({
@@ -19,21 +28,18 @@ import { loadAdminPayoutQueue } from "../admin-queue";
 
 const rawPayout = {
   id: "p-1",
-  kind: "automatic",
+  early_payout_request_id: null,
+  superseded_by: null,
   status: "paid",
-  approval: "approved",
   amount_cents: 10000,
-  settled_amount_cents: 9500,
   failure_reason: null,
   chip_receipt_url: "https://chip.test/r/1",
   chip_send_instruction_id: 8,
-  chip_send_limit_id: null,
+  budget: null,
   created_at: "2026-10-01T00:00:00Z",
   processed_at: "2026-10-02T00:00:00Z",
-  organization_id: "org-1",
-  recipient_organization_id: "org-1",
-  tournament: { id: "t-1", name: "KL Open" },
-  organizer: { id: "org-1", name: "KL Chess" },
+  recipient_org_id: "org-1",
+  tournament: { id: "t-1", name: "KL Open", organizer: { id: "org-1", name: "KL Chess" } },
   recipient: { id: "org-1", name: "KL Chess" },
   bank: { bank_name: "Maybank", account_number: "514000001234", status: "verified" },
 };
@@ -54,6 +60,8 @@ beforeEach(() => {
   vi.clearAllMocks();
   result.data = [rawPayout];
   result.error = null;
+  requests.data = [];
+  requests.error = null;
   mockRpc.mockResolvedValue({ data: [rawCandidate], error: null });
 });
 
@@ -68,21 +76,50 @@ describe("loadAdminPayoutQueue", () => {
     expect(JSON.stringify(data)).not.toContain("514000001234");
   });
 
-  it("shows what actually settled, not what was requested", async () => {
-    const { data } = await loadAdminPayoutQueue();
-    expect(data?.payouts[0].amount_cents).toBe(9500);
-  });
-
   it("marks a beneficiary payout, so it stands out on the review screen", async () => {
-    result.data = [{ ...rawPayout, recipient_organization_id: "org-2" }];
+    result.data = [{ ...rawPayout, recipient_org_id: "org-2" }];
     const { data } = await loadAdminPayoutQueue();
     expect(data?.payouts[0].is_beneficiary).toBe(true);
   });
 
-  it("flags a pending payout parked on a budget request", async () => {
-    result.data = [{ ...rawPayout, status: "pending", chip_send_limit_id: 7 }];
+  it("flags a pending payout parked on a budget request still pending", async () => {
+    const budget = { approved_at: null, expired_at: null };
+    result.data = [
+      { ...rawPayout, status: "pending", budget },
+      { ...rawPayout, id: "p-2", status: "pending", budget: { ...budget, approved_at: "2026-10-01T05:00:00Z" } },
+    ];
     const { data } = await loadAdminPayoutQueue();
-    expect(data?.payouts[0].awaiting_budget).toBe(true);
+    expect(data?.payouts.map((p) => p.awaiting_budget)).toEqual([true, false]);
+  });
+
+  it("lists early requests not yet sent beside the transfers, newest first", async () => {
+    result.data = [{ ...rawPayout, early_payout_request_id: 3, created_at: "2026-10-01T00:00:00Z" }];
+    requests.data = [
+      {
+        id: 4,
+        status: "pending",
+        amount_cents: 2500,
+        requested_at: "2026-10-05T00:00:00Z",
+        tournament: rawPayout.tournament,
+      },
+    ];
+    const { data } = await loadAdminPayoutQueue();
+    expect(data?.payouts.map((p) => [p.id, p.request_id, p.kind, p.approval, p.payout_id])).toEqual([
+      ["request-4", 4, "early", "pending", null],
+      ["p-1", 3, "early", "approved", "p-1"],
+    ]);
+    expect(mockFrom).toHaveBeenCalledWith("early_payout_requests");
+  });
+
+  it("offers a retry only on the latest failed transfer of an early request", async () => {
+    const failed = { ...rawPayout, status: "failed", early_payout_request_id: 3, failure_reason: "x" };
+    result.data = [
+      failed,
+      { ...failed, id: "p-2", superseded_by: "p-3" },
+      { ...rawPayout, id: "p-4", status: "failed", failure_reason: "x" },
+    ];
+    const { data } = await loadAdminPayoutQueue();
+    expect(data?.payouts.map((p) => p.can_retry)).toEqual([true, false, false]);
   });
 
   it("offers a re-send only on an approved payout not yet out with CHIP", async () => {
@@ -142,9 +179,14 @@ describe("loadAdminPayoutQueue", () => {
     expect(data?.candidates[2].blocked).toBeNull();
   });
 
-  it("reports a failed load from either source", async () => {
+  it("reports a failed load from any source", async () => {
     result.error = { message: "payouts down" };
     expect((await loadAdminPayoutQueue()).error).toBe("payouts down");
+
+    result.error = null;
+    requests.error = { message: "requests down" };
+    expect((await loadAdminPayoutQueue()).error).toBe("requests down");
+    requests.error = null;
 
     result.error = null;
     mockRpc.mockResolvedValue({ data: null, error: { message: "rpc down" } });
