@@ -70,7 +70,7 @@ const ENTRIES = [
     status: "confirmed",
     charged_back: false,
     // 10:30 in Kuala Lumpur (UTC+8).
-    created_at: "2026-11-01T02:30:00+00:00",
+    registered_at: "2026-11-01T02:30:00+00:00",
   },
   {
     index: 2,
@@ -90,7 +90,7 @@ const ENTRIES = [
     tier: "student_u18",
     status: "pending_payment",
     charged_back: false,
-    created_at: "2026-11-02T16:05:00+00:00",
+    registered_at: "2026-11-02T16:05:00+00:00",
   },
 ];
 

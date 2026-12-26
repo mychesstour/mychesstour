@@ -140,7 +140,7 @@ describe("loadRoster", () => {
     });
   });
 
-  it("joins each registration to its player, in registration order", async () => {
+  it("joins each registration to its player, dated by payment or, until paid, by checkout", async () => {
     mockRpc.mockImplementation((fn: string) =>
       Promise.resolve({
         data:
@@ -158,6 +158,7 @@ describe("loadRoster", () => {
           fee: { tier: "standard" },
           status: "confirmed",
           created_at: "2026-11-01T02:00:00+00:00",
+          confirmed_at: "2026-11-05T02:00:00+00:00",
           player: {
             first_name: "Alice",
             last_name: "Tan",
@@ -182,6 +183,7 @@ describe("loadRoster", () => {
           fee: { tier: "age_based" },
           status: "pending_payment",
           created_at: "2026-11-02T02:00:00+00:00",
+          confirmed_at: null,
           player: { first_name: "Bob", last_name: "Lim" },
         },
       ],
@@ -212,7 +214,7 @@ describe("loadRoster", () => {
           status: "confirmed",
           charged_back: true,
           dispute_lost: true,
-          created_at: "2026-11-01T02:00:00+00:00",
+          registered_at: "2026-11-05T02:00:00+00:00",
         },
         {
           index: 2,
@@ -233,7 +235,7 @@ describe("loadRoster", () => {
           status: "pending_payment",
           charged_back: false,
           dispute_lost: false,
-          created_at: "2026-11-02T02:00:00+00:00",
+          registered_at: "2026-11-02T02:00:00+00:00",
         },
       ],
     });

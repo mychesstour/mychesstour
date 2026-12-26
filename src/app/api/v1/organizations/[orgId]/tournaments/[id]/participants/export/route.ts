@@ -86,7 +86,7 @@ function rosterRows(entries: RosterEntry[], timeZone: string): Row[] {
         e.charged_back
           ? "Not eligible (chargeback)"
           : (STATUS_LABELS[e.status] ?? toTitleCase(e.status)),
-        toLocalDateTimeInput(e.created_at, timeZone).replace("T", " "),
+        toLocalDateTimeInput(e.registered_at, timeZone).replace("T", " "),
       ],
     ),
   ];
