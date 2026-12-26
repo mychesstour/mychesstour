@@ -1400,6 +1400,7 @@ Constraints on `ledger`:
 - `chk_ledger_gateway_fee`: `(type <> 'gateway_fee') OR (num_nonnulls(checkout_attempt_id, refund_id, payout_id, chargeback_id) = 1)`: a fee has exactly one source
 - `chk_ledger_manual_reference`: `(type = 'adjustment') = (manual_reference IS NOT NULL)`
 - `chk_ledger_manual_reference_not_blank`: `(manual_reference IS NULL) OR (btrim(manual_reference) <> '')`
+- Append-only trigger: no UPDATE or DELETE, except a retention purge's deletes
 
 ## Prizes
 
@@ -1798,7 +1799,7 @@ Every index in `002_indexes.sql`, in file order, and what happens to it:
 | `tournament_details` | `nominate_payout_beneficiary` | `003_functions_triggers.sql` | Nominates another organization to receive a tournament's payout | rewrite | `beneficiary_organization_id` and `beneficiary_accepted_at` move from `tournaments` to `tournament_details`; checks `payout.request`, now `payout.beneficiary.nominate` |
 | `tournament_details` | `accept_payout_nomination` | `003_functions_triggers.sql` | The nominee accepts a payout nomination | rewrite | `beneficiary_organization_id` and `beneficiary_accepted_at` move from `tournaments` to `tournament_details`; checks `payout.request`, now `payout.beneficiary.respond` |
 | `tournament_details` | `decline_payout_nomination` | `003_functions_triggers.sql` | The nominee declines a payout nomination | rewrite | `beneficiary_organization_id` and `beneficiary_accepted_at` move from `tournaments` to `tournament_details`; checks `payout.request`, now `payout.beneficiary.respond` |
-| `tournament_details` | `list_pending_payout_nominations` | `006_payment_functions.sql` | Payout nominations an organization can still accept | rewrite | `beneficiary_organization_id` and `beneficiary_accepted_at` move from `tournaments` to `tournament_details`; `payments` loses `status`; `type` moves from `payments` to `ledger` |
+| `tournament_details` | `list_pending_payout_nominations` | `006_payment_functions.sql` | Payout nominations of an organization, and whether each can still be accepted | rewrite | `beneficiary_organization_id` and `beneficiary_accepted_at` move from `tournaments` to `tournament_details`; `payments` loses `status`; `type` moves from `payments` to `ledger`; now `list_payout_nominations`, which signed-in users call directly: it checks `payout.beneficiary.respond` itself and also returns the status, the dates and the accepted nominations |
 | `tournament_details` | `fix_tournament_commission_rate` | `006_payment_functions.sql` | Trigger: fixes a tournament's commission terms when it leaves draft | rewrite | `commission_rate` moves from `tournaments` to `tournament_details`; fixes the rate and minimum from the organization's pricing plan |
 | `tournament_entry_fees` | `update_tournament` | — | The edit route's save when the fees, schedule or prizes change: the tournament's columns, `replace_tournament_entry_fees`, `replace_tournament_schedule` and `replace_tournament_prizes` in one transaction | new | Saved apart, a valid edit could be refused halfway, or half saved |
 | `tournament_entry_fees` | `entry_fees_without_validity` | `006_payment_functions.sql` | Entry fees with tier validity dates removed, for the reschedule guard | drop | Fees are `tournament_entry_fees` rows, frozen by `replace_tournament_entry_fees` |

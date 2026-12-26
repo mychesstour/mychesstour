@@ -27,14 +27,14 @@ import { GET } from "../route";
 import { REFUND_STUCK_AFTER_MINUTES } from "@/lib/refunds/stuck-after";
 
 const STUCK = {
-  refund_id: "rf-1",
+  refund_id: 1,
   registration_id: "reg-1",
   tournament_id: "t-1",
   tournament_name: "KL Open",
   payer_name: "Aina Tan",
   payer_email: "aina@example.com",
   amount_cents: 5500,
-  requested_at: "2026-11-01T00:00:00Z",
+  created_at: "2026-11-01T00:00:00Z",
   last_fired_at: null,
   failed_at: null,
   original_chip_purchase_id: "purchase-1",

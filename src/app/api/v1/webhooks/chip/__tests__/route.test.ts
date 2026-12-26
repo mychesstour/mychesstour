@@ -132,7 +132,7 @@ beforeEach(() => {
   vi.stubEnv("CHIP_WEBHOOK_PUBLIC_KEY", publicKey);
   mockFindAttempt.mockResolvedValue({ attempt: ATTEMPT });
   mockSettleAttempt.mockResolvedValue(settled());
-  mockFindRefund.mockResolvedValue({ refundId: "rf-1" });
+  mockFindRefund.mockResolvedValue({ refundId: 1 });
   vi.spyOn(console, "warn").mockImplementation(() => {});
   vi.spyOn(console, "error").mockImplementation(() => {});
 });
@@ -249,10 +249,9 @@ describe("POST /api/v1/webhooks/chip", () => {
     expect(res.status).toBe(200);
     expect(mockFindRefund).toHaveBeenCalledWith("chip-orig-1", "refund-pay-1", 2100);
     expect(mockRpc).toHaveBeenCalledWith("settle_refund", {
-      p_refund_id: "rf-1",
+      p_refund_id: 1,
       p_chip_refund_id: "refund-pay-1",
       p_paid: true,
-      p_payment_method: "fpx_b2c",
     });
     expect(mockSettleAttempt).not.toHaveBeenCalled();
   });
@@ -263,10 +262,9 @@ describe("POST /api/v1/webhooks/chip", () => {
     expect(res.status).toBe(200);
     expect(mockFindRefund).toHaveBeenCalledWith(SANDBOX_REFUNDED_PURCHASE_ID, SANDBOX_REFUND_PAYMENT_ID, 100);
     expect(mockRpc).toHaveBeenCalledWith("settle_refund", {
-      p_refund_id: "rf-1",
+      p_refund_id: 1,
       p_chip_refund_id: SANDBOX_REFUND_PAYMENT_ID,
       p_paid: true,
-      p_payment_method: "fpx",
     });
   });
 
@@ -308,10 +306,9 @@ describe("POST /api/v1/webhooks/chip", () => {
 
     expect(mockFindRefund).toHaveBeenCalledWith("chip-orig-1", null, null);
     expect(mockRpc).toHaveBeenCalledWith("settle_refund", {
-      p_refund_id: "rf-1",
+      p_refund_id: 1,
       p_chip_refund_id: null,
       p_paid: false,
-      p_payment_method: null,
     });
   });
 
@@ -354,7 +351,7 @@ describe("POST /api/v1/webhooks/chip", () => {
       const res = await POST(makeRequest(refunded));
 
       expect(res.status).toBe(200);
-      expect(mockRecordOutOfBand).toHaveBeenCalledWith("chip-orig-1", "refund-pay-1", 5500, "fpx_b2c");
+      expect(mockRecordOutOfBand).toHaveBeenCalledWith("chip-orig-1", "refund-pay-1", 5500);
       expect(mockRpc).not.toHaveBeenCalled();
     });
 
@@ -449,24 +446,24 @@ describe("refund outcome email", () => {
   };
 
   it("hands settle_refund's result to the notifier, which decides whether to send", async () => {
-    const result = { refund_id: "rf-1", newly_settled: true, newly_failed: false };
+    const result = { refund_id: 1, newly_settled: true, newly_failed: false };
     mockRpc.mockResolvedValueOnce({ data: result, error: null });
 
     const res = await POST(makeRequest(refundedEvent));
 
     expect(res.status).toBe(200);
     await runAfterCallbacks();
-    expect(mockNotifyRefund).toHaveBeenCalledWith("rf-1", result);
+    expect(mockNotifyRefund).toHaveBeenCalledWith(1, result);
   });
 
   it("hands over a refund failure too", async () => {
-    const result = { refund_id: "rf-1", newly_settled: false, newly_failed: true };
+    const result = { refund_id: 1, newly_settled: false, newly_failed: true };
     mockRpc.mockResolvedValueOnce({ data: result, error: null });
 
     await POST(makeRequest({ id: "chip-orig-1", status: "error", event_type: "purchase.refund_failure" }));
 
     await runAfterCallbacks();
-    expect(mockNotifyRefund).toHaveBeenCalledWith("rf-1", result);
+    expect(mockNotifyRefund).toHaveBeenCalledWith(1, result);
   });
 
   it("does not notify when settle_refund errors (CHIP will redeliver)", async () => {
@@ -507,9 +504,8 @@ describe("POST /api/v1/webhooks/chip — chargebacks (#916)", () => {
   beforeEach(() => {
     mockRecordChargeback.mockResolvedValue({
       recorded: true,
-      chargeback_id: "cb-1",
+      chargeback_id: 1,
       tournament_id: "t-1",
-      kind: "registration",
       booked_cents: 10000,
       organizer_loss_cents: 9200,
       registration_ids: ["reg-1"],
@@ -517,9 +513,8 @@ describe("POST /api/v1/webhooks/chip — chargebacks (#916)", () => {
     });
     mockRecordReversal.mockResolvedValue({
       recorded: true,
-      chargeback_id: "cb-1",
+      chargeback_id: 1,
       tournament_id: "t-1",
-      kind: "registration",
       restored_cents: 10000,
     });
   });

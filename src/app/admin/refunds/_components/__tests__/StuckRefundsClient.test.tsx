@@ -20,14 +20,14 @@ afterEach(() => {
 
 function refund(overrides: Partial<StuckRefund> = {}): StuckRefund {
   return {
-    refund_id: "aaaaaaaa-0000-0000-0000-000000000001",
+    refund_id: 1,
     registration_id: "reg-1",
     tournament_id: "t-1",
     tournament_name: "KL Open",
     payer_name: "Aina Tan",
     payer_email: "aina@example.com",
     amount_cents: 5500,
-    requested_at: "2026-11-01T02:00:00Z",
+    created_at: "2026-11-01T02:00:00Z",
     last_fired_at: null,
     failed_at: null,
     original_chip_purchase_id: "purchase-1",
@@ -50,7 +50,7 @@ describe("StuckRefundsClient", () => {
       <StuckRefundsClient
         refunds={[
           refund(),
-          refund({ refund_id: "aaaaaaaa-0000-0000-0000-000000000002", amount_cents: 4500 }),
+          refund({ refund_id: 2, amount_cents: 4500 }),
         ]}
       />,
     );
@@ -80,7 +80,7 @@ describe("StuckRefundsClient", () => {
 
     await waitFor(() =>
       expect(mockFetch).toHaveBeenCalledWith(
-        "/api/v1/admin/refunds/aaaaaaaa-0000-0000-0000-000000000001/refire",
+        "/api/v1/admin/refunds/1/refire",
         { method: "POST" },
       ),
     );

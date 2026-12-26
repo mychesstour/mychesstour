@@ -86,7 +86,6 @@ async function handleOutOfBandRefund(
     originalPurchaseId,
     chipRefundId,
     payload.payment?.amount ?? null,
-    payload.transaction_data?.payment_method ?? null,
   );
   if ("error" in result) {
     return internalErrorResponse(
@@ -224,7 +223,6 @@ async function handleRefundEvent(
     p_refund_id: refund.id,
     p_chip_refund_id: chipRefundId,
     p_paid: paid,
-    p_payment_method: payload.transaction_data?.payment_method ?? null,
   });
   if (rpcErr) {
     return internalErrorResponse(

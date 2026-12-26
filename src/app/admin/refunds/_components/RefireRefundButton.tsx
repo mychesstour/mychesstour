@@ -58,7 +58,7 @@ export default function RefireRefundButton({
   refundId,
   onResult,
 }: {
-  refundId: string;
+  refundId: number;
   onResult: (result: RefireResult) => void;
 }) {
   const router = useRouter();
