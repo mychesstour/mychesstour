@@ -121,7 +121,7 @@ What `early_payout_problem` refuses, in order: tournament cancelled or not publi
 
 ## Cancellation after a payout
 
-Cancelling refunds every confirmed player their full **gross** from the Collect balance, but money already sent to the organizer has left through CHIP Send and there is no automated claw-back. So `review_tournament_cancellation` refuses approval (`CANCELLATION_BLOCKED_BY_PAYOUT`, a 409 that names the shortfall) once an organizer payout has been **paid**, or while one is **being sent** (claimed or out with CHIP). A payout approved but not yet claimed doesn't block it: its claim refuses, and `executePayout` fails it on the cancelled tournament. The shortfall is what the refunds need beyond what the platform still holds: gross collected, less refunds, chargebacks and paid payouts, plus anything the organizer has paid back. Approval goes through once that reaches zero.
+Cancelling refunds every confirmed player their full **gross** from the Collect balance, but money already sent to the organizer has left through CHIP Send and there is no automated claw-back. So `review_tournament_cancellation` refuses approval (`CANCELLATION_BLOCKED_BY_PAYOUT`, a 409 that names the shortfall) once an organizer payout has been **paid**, or while one is **being sent** (claimed or out with CHIP). A payout approved but not yet claimed doesn't block it: its claim refuses, and `executePayout` fails it on the cancelled tournament. The shortfall is what the refunds, those already waiting included, need beyond what the platform still holds: gross collected, less refunds, chargebacks and paid payouts, plus anything the organizer has paid back. Approval goes through once that reaches zero.
 
 ### Recording a repayment (#991)
 

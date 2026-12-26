@@ -15,6 +15,8 @@
 --       can't cover the refunds; nothing changes
 --   V5  a line whose money went back through a chargeback gets no refund;
 --       winning that dispute later reports what must be refunded by hand
+--   V6  a refund already waiting counts towards what must be covered, unless
+--       its payment is charged back
 --
 -- HOW TO RUN: paste into the Supabase SQL editor (service role) AFTER applying
 -- the current migrations. The whole thing runs inside a transaction that
@@ -249,6 +251,41 @@ BEGIN
     RAISE EXCEPTION 'V5 FAIL: a dispute won after the cancellation should report the refund owed, got %', v_res_b;
   END IF;
   RAISE NOTICE 'V5 PASS — a charged-back player is not refunded again, and a dispute won later reports what is owed';
+
+  -- ===== V6: a refund already waiting is owed too ===========================
+  -- The refund waits through a dispute closed as lost, the organizer is paid,
+  -- then CHIP reverses the dispute.
+  v_t := pg_temp.tournament(v_org, 'CR WAITING', 4000);
+  v_res_a := pg_temp.paid(v_a, v_t, test.player_of(v_a));
+  PERFORM pg_temp.paid(v_b, v_t, test.player_of(v_b));
+  UPDATE checkout_attempts SET chip_purchase_id = 'cr-waiting' WHERE id = (v_res_a->>'checkout_attempt_id')::uuid;
+  INSERT INTO refunds (registration_id, payment_id, reason)
+  SELECT r.id, r.current_payment_id, 'tournament_rescheduled'
+  FROM registrations r WHERE r.player_id = test.player_of(v_a) AND r.tournament_id = v_t;
+  PERFORM record_chargeback('cr-waiting-cb', 'cr-waiting', 4000, 'visa');
+  PERFORM close_chargeback((SELECT id FROM chargebacks WHERE chip_payment_id = 'cr-waiting-cb'), v_admin);
+  IF tournament_payout_block_reason(v_t) IS NOT NULL THEN
+    RAISE EXCEPTION 'V6 FAIL: a lost dispute should not hold the payout, got %', tournament_payout_block_reason(v_t);
+  END IF;
+  INSERT INTO payouts (tournament_id, recipient_org_id, amount_cents, status, sent_at, processed_at)
+  VALUES (v_t, v_org, 3500, 'paid', now(), now()) RETURNING id INTO v_payout;
+  INSERT INTO ledger (type, amount_cents, currency, tournament_id, organization_id, payout_id)
+  VALUES ('payout', -3500, 'MYR', v_t, v_org, v_payout);
+  v_req := pg_temp.request(v_t);
+  PERFORM pg_temp.expect_error('V6 dispute lost',
+    pg_temp.error_of(format('SELECT review_tournament_cancellation(%s, %L, ''approve'', NULL)', v_req, v_admin)),
+    'P0001%CANCELLATION_BLOCKED_BY_PAYOUT: 3500 cents paid out, 3500 cents short of the refunds%');
+  PERFORM record_chargeback_reversal('cr-waiting-cb', 'cr-waiting');
+  PERFORM pg_temp.expect_error('V6 refund waiting',
+    pg_temp.error_of(format('SELECT review_tournament_cancellation(%s, %L, ''approve'', NULL)', v_req, v_admin)),
+    'P0001%CANCELLATION_BLOCKED_BY_PAYOUT: 3500 cents paid out, 3500 cents short of the refunds%');
+  INSERT INTO ledger (type, amount_cents, currency, tournament_id, organization_id, manual_reference)
+  VALUES ('adjustment', 3500, 'MYR', v_t, v_org, 'TRX-repaid-2');
+  PERFORM review_tournament_cancellation(v_req, v_admin, 'approve', NULL);
+  IF (SELECT count(*) FROM refunds f JOIN registrations r ON r.id = f.registration_id WHERE r.tournament_id = v_t) <> 2 THEN
+    RAISE EXCEPTION 'V6 FAIL: both players should have one refund each';
+  END IF;
+  RAISE NOTICE 'V6 PASS — a refund already waiting counts towards the shortfall, unless its payment is charged back';
 
   RAISE NOTICE 'ALL SCENARIOS PASSED';
 END $$;
