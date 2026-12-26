@@ -269,6 +269,7 @@ See [payout-flow.md](./payout-flow.md).
 - Sent 3 days after the tournament ends, for at least RM10.
 - The organization must be approved, have a verified bank account, and have accepted the current Organizer Agreement.
 - Held while a cancellation, a date change, a refund or a chargeback is open.
+- If the CHIP Send balance is too low, payouts wait. One top-up is requested for all of them, with fees, and an approver must approve it in CHIP before 12 noon. The payouts go out on the next daily run.
 
 **Early**
 
