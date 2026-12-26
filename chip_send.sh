@@ -3,13 +3,20 @@
 export CHIP_SEND_API_URL=https://staging-api.chip-in.asia/api   # prod: https://api.chip-in.asia/api
 read -rp  'CHIP Send API key: '    CHIP_SEND_API_KEY;    export CHIP_SEND_API_KEY
 read -rsp 'CHIP Send API secret: ' CHIP_SEND_API_SECRET; export CHIP_SEND_API_SECRET; echo
+# CHIP refuses IP addresses that aren't on its allowlist, so calls go through
+# our proxy: docs/wiki/chip-send-proxy.md.
+CHIP_SEND_PROXY_URL=https://mychesstour-chip-send.fly.dev
+read -rsp 'Proxy token (empty to call CHIP directly): ' CHIP_SEND_PROXY_TOKEN; echo
 
 # chip_send METHOD PATH [JSON_BODY]
 # Signs with checksum version 2, like src/services/chip/send.ts: the signing
 # string is v2, METHOD, path+query after the host, SHA-256 of the body, epoch,
 # nonce and API key, one per line. The body is sent exactly as it was signed.
 chip_send() {
-  local epoch nonce checksum
+  local epoch nonce checksum target=$CHIP_SEND_API_URL$2
+  if [[ -n $CHIP_SEND_PROXY_TOKEN ]]; then
+    target=$CHIP_SEND_PROXY_URL/${target#https://*/}
+  fi
   epoch=$(date +%s)
   # `command node` bypasses Git Bash's `node` -> `winpty node.exe` alias, which
   # fails inside $( ) with "stdout is not a tty" and leaves the checksum empty.
@@ -21,7 +28,8 @@ chip_send() {
       e.CHIP_SEND_API_KEY].join("\n");
     process.stdout.write(nonce + " " + c.createHmac("sha512", e.CHIP_SEND_API_SECRET).update(signing).digest("hex"));')
   [[ $checksum =~ ^[0-9a-f]{128}$ ]] || { echo "checksum not computed: '$checksum'" >&2; return 1; }
-  curl -sS -X "$1" "$CHIP_SEND_API_URL$2" \
+  curl -sS -X "$1" "$target" \
+    ${CHIP_SEND_PROXY_TOKEN:+-H "X-Proxy-Token: $CHIP_SEND_PROXY_TOKEN"} \
     -H "Authorization: Bearer $CHIP_SEND_API_KEY" -H "epoch: $epoch" \
     -H "checksum-version: 2" -H "nonce: $nonce" -H "checksum: $checksum" \
     -H 'Content-Type: application/json' ${3:+--data-raw "$3"} -w '\nHTTP %{http_code}\n'

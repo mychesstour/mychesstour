@@ -3,6 +3,7 @@ import { createWorkersResponseStoreSelfContainedConfig } from "@vinext/cloudflar
 
 const ACCOUNT_ID = "155588e6fa575d7eb41f807a7396fec5";
 const EMAIL_FROM_ADDRESS = "noreply@mychesstour.com";
+const CHIP_SEND_PROXY_URL = "https://mychesstour-chip-send.fly.dev";
 
 const targets = {
   staging: {
@@ -80,6 +81,7 @@ export default defineConfig(async ({ mode, isPreview }) => {
         CHIP_WEBHOOK_PUBLIC_KEY: bindings.secret(),
         CHIP_SEND_API_KEY: bindings.secret(),
         CHIP_SEND_API_SECRET: bindings.secret(),
+        CHIP_SEND_PROXY_TOKEN: bindings.secret(),
         CHIP_SEND_WEBHOOK_PUBLIC_KEY: bindings.secret(),
         CLOUDFLARE_EMAIL_API_TOKEN: bindings.secret(),
         UPSTASH_REDIS_REST_URL: bindings.secret(),
@@ -88,6 +90,7 @@ export default defineConfig(async ({ mode, isPreview }) => {
         GITHUB_TOKEN: bindings.secret(),
         GITHUB_WEBHOOK_SECRET: bindings.secret(),
         CHIP_SEND_API_URL: bindings.text(vars.CHIP_SEND_API_URL),
+        CHIP_SEND_PROXY_URL: bindings.text(CHIP_SEND_PROXY_URL),
         AUDIT_LOG_PRUNE: bindings.text(vars.AUDIT_LOG_PRUNE),
         PRE_LAUNCH: bindings.text(vars.PRE_LAUNCH),
         CLOUDFLARE_EMAIL_ACCOUNT_ID: bindings.text(ACCOUNT_ID),

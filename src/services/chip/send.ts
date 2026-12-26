@@ -23,6 +23,25 @@ function chipSendBaseUrl(): string {
   return url.replace(/\/+$/, "");
 }
 
+function chipSendDestination(url: string): {
+  url: string;
+  headers: Record<string, string>;
+} {
+  const proxyUrl = process.env.CHIP_SEND_PROXY_URL;
+  if (!proxyUrl) return { url, headers: {} };
+  const token = process.env.CHIP_SEND_PROXY_TOKEN;
+  if (!token) {
+    throw new Error(
+      "CHIP_SEND_PROXY_TOKEN must be configured when CHIP_SEND_PROXY_URL is set",
+    );
+  }
+  const { pathname, search } = new URL(url);
+  return {
+    url: `${new URL(proxyUrl).origin}${pathname}${search}`,
+    headers: { "X-Proxy-Token": token },
+  };
+}
+
 function chipSendCredentials(): { apiKey: string; apiSecret: string } {
   const apiKey = process.env.CHIP_SEND_API_KEY;
   const apiSecret = process.env.CHIP_SEND_API_SECRET;
@@ -111,17 +130,25 @@ export class ChipSendError extends Error {
   }
 }
 
+function isInsufficientBalance(status: number, body: string): boolean {
+  if (status === 400) return /balance not enough/i.test(body);
+  return status === 403 && /balance/i.test(body);
+}
+
 async function chipSendRequest<T>(
   method: "GET" | "POST",
   path: string,
   body?: unknown,
-  options: { forbiddenMeansInsufficientBalance?: boolean } = {},
 ): Promise<T> {
   const url = `${chipSendBaseUrl()}${path}`;
   const payload = body === undefined ? "" : JSON.stringify(body);
-  const res = await fetch(url, {
+  const destination = chipSendDestination(url);
+  const res = await fetch(destination.url, {
     method,
-    headers: chipSendHeaders(method, url, payload),
+    headers: {
+      ...chipSendHeaders(method, url, payload),
+      ...destination.headers,
+    },
     body: payload === "" ? undefined : payload,
     cache: "no-store",
   });
@@ -131,8 +158,7 @@ async function chipSendRequest<T>(
     throw new ChipSendError(
       res.status,
       text,
-      (res.status === 403 && !!options.forbiddenMeansInsufficientBalance) ||
-        (res.status === 400 && /balance not enough/i.test(text)),
+      isInsufficientBalance(res.status, text),
     );
   }
 
@@ -241,9 +267,7 @@ export async function createChipSendInstruction(
     ...rest,
     amount: toChipSendInstructionAmount(amountCents),
   };
-  return chipSendRequest("POST", "/send/send_instructions", body, {
-    forbiddenMeansInsufficientBalance: true,
-  });
+  return chipSendRequest("POST", "/send/send_instructions", body);
 }
 
 export async function getChipSendInstruction(

@@ -8,6 +8,9 @@
   nonce and the key. Version 1 signed only the epoch and the key, so a
   captured checksum could be replayed on another request, and CHIP now accepts
   it only during migration. Landmine 2 below describes version 2.
+- Update (2026-12-25): CHIP answers a request from an IP it doesn't allow with
+  a 403 and an empty body (#1054), so a 403 alone no longer means insufficient
+  balance. Landmine 3 below describes the new rule.
 
 ## Context
 
@@ -108,7 +111,9 @@ CHIP's own field documentation, which is read there rather than repeated.
    not enough. Please increase your Send Limit" that the sandbox actually
    returns for instructions and bank-account registration (#520).
    `ChipSendError.insufficientBalance` flags both, so a payout waits for budget
-   instead of failing for good.
+   instead of failing for good. A 403 is flagged only when its message mentions
+   the balance. Any other 403 is CHIP refusing us, such as an IP it doesn't
+   allow: nothing was sent, so the claim is released and the row stays pending.
 
 **Amounts are ringgit.** The spec documents every Send amount in ringgit, while
 CHIP's skill notes say MYR × 100 as in Collect. We follow the spec, which is

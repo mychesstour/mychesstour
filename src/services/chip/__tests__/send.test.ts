@@ -238,6 +238,8 @@ describe("CHIP Send HTTP calls", () => {
     vi.stubEnv("CHIP_SEND_API_KEY", API_KEY);
     vi.stubEnv("CHIP_SEND_API_SECRET", API_SECRET);
     vi.stubEnv("CHIP_SEND_API_URL", STAGING_URL);
+    vi.stubEnv("CHIP_SEND_PROXY_URL", "");
+    vi.stubEnv("CHIP_SEND_PROXY_TOKEN", "");
     vi.stubGlobal("fetch", fetchMock);
     fetchMock.mockReset();
     fetchMock.mockImplementation(() =>
@@ -327,6 +329,51 @@ describe("CHIP Send HTTP calls", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  describe("through the proxy", () => {
+    const PROXY_URL = "https://proxy.example";
+
+    beforeEach(() => {
+      vi.stubEnv("CHIP_SEND_PROXY_URL", PROXY_URL);
+      vi.stubEnv("CHIP_SEND_PROXY_TOKEN", "proxy-token");
+    });
+
+    it("keeps CHIP's path and query, and adds the proxy token", async () => {
+      vi.stubEnv("CHIP_SEND_PROXY_URL", `${PROXY_URL}/`);
+      await getChipSendInstruction(8);
+      expect(lastCall().url).toBe(`${PROXY_URL}/api/send/send_instructions/8`);
+      expect(sentHeaders()["X-Proxy-Token"]).toBe("proxy-token");
+    });
+
+    it("signs the request as CHIP receives it", async () => {
+      await increaseChipSendLimit(50_000);
+      const headers = sentHeaders();
+      expect(headers.Authorization).toBe(`Bearer ${API_KEY}`);
+      expect(headers.checksum).toBe(
+        checksumFor(
+          "POST",
+          "/api/send/send_limits",
+          lastCall().init.body as string,
+          headers,
+        ),
+      );
+    });
+
+    it("throws before any request when the token is unset", async () => {
+      vi.stubEnv("CHIP_SEND_PROXY_TOKEN", "");
+      await expect(getChipSendAccounts()).rejects.toThrow(
+        "CHIP_SEND_PROXY_TOKEN must be configured",
+      );
+      expect(fetchMock).not.toHaveBeenCalled();
+    });
+  });
+
+  it("calls CHIP directly, with no proxy token, when no proxy is set", async () => {
+    vi.stubEnv("CHIP_SEND_PROXY_TOKEN", "proxy-token");
+    await getChipSendAccounts();
+    expect(lastCall().url).toBe(`${STAGING_URL}/send/accounts`);
+    expect(sentHeaders()).not.toHaveProperty("X-Proxy-Token");
+  });
+
   it("signs each request independently", async () => {
     vi.useFakeTimers();
     try {
@@ -401,9 +448,9 @@ describe("CHIP Send HTTP calls", () => {
     expect(init.method).toBe("GET");
   });
 
-  it("a 403 on create-send-instruction is insufficient balance", async () => {
+  it("a 403 that mentions the balance is insufficient balance", async () => {
     fetchMock.mockResolvedValue(
-      new Response('{"message":"forbidden"}', { status: 403 }),
+      new Response('{"message":"Insufficient balance"}', { status: 403 }),
     );
     const err = await createChipSendInstruction({
       bank_account_id: 1,
@@ -466,11 +513,19 @@ describe("CHIP Send HTTP calls", () => {
     expect(init.method).toBe("GET");
   });
 
-  it("a 403 elsewhere is NOT flagged as insufficient balance", async () => {
-    fetchMock.mockResolvedValue(new Response("nope", { status: 403 }));
-    const err = (await increaseChipSendLimit(100).catch(
-      (e: unknown) => e,
-    )) as ChipSendError;
+  it.each([
+    ["an empty body, as CHIP sends for an IP it doesn't allow", ""],
+    ["a message about something else", '{"message":"IP not allowed"}'],
+  ])("a 403 with %s is NOT insufficient balance", async (_label, body) => {
+    fetchMock.mockResolvedValue(new Response(body, { status: 403 }));
+    const err = (await createChipSendInstruction({
+      bank_account_id: 1,
+      amountCents: 100,
+      email: "a@b.c",
+      description: "d",
+      reference: "r",
+    }).catch((e: unknown) => e)) as ChipSendError;
+    expect(err.status).toBe(403);
     expect(err.insufficientBalance).toBe(false);
   });
 

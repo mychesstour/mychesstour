@@ -16,9 +16,9 @@ export function describeDbError(error: { code?: string; message: string }): stri
 }
 
 export function isRetryableStatus(status: number): boolean {
-  return status === 401 || status === 408 || status === 429 || status >= 500;
+  return isRefusedBeforeSending(status) || status === 408 || status >= 500;
 }
 
 export function isRefusedBeforeSending(status: number): boolean {
-  return status === 401 || status === 429;
+  return status === 401 || status === 403 || status === 429;
 }
