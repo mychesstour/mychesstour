@@ -161,6 +161,38 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"early_payout_requests": {
+                  Row: {
+                    "amount_cents": number,"id": number,"reason": string,"request_seq": number,"requested_at": string,"requested_by": string | null,"review_note": string | null,"reviewed_at": string | null,"reviewed_by": string | null,"status": Database["public"]['Enums']["approval_status"],"tournament_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "amount_cents": number,"id"?: never,"reason": string,"request_seq": number,"requested_at"?: string,"requested_by"?: string | null,"review_note"?: string | null,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"status"?: Database["public"]['Enums']["approval_status"],"tournament_id": string
+                  }
+                  Update: {
+                    "amount_cents"?: number,"id"?: never,"reason"?: string,"request_seq"?: number,"requested_at"?: string,"requested_by"?: string | null,"review_note"?: string | null,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"status"?: Database["public"]['Enums']["approval_status"],"tournament_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "early_payout_requests_requested_by_fkey"
+      columns: ["requested_by"]
+isOneToOne: false
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "early_payout_requests_reviewed_by_fkey"
+      columns: ["reviewed_by"]
+isOneToOne: false
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "early_payout_requests_tournament_id_fkey"
+      columns: ["tournament_id"]
+isOneToOne: false
+      referencedRelation: "tournaments"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"fide_players": {
                   Row: {
                     "created_at": string,"id": number,"name": string,"status": Database["public"]['Enums']["player_status"],"title": Database["public"]['Enums']["chess_title"] | null,"updated_at": string
@@ -1708,7 +1740,7 @@ isOneToOne: false
             }[]
                            },
 "early_payout_problem":
-{ Args: { "p_exclude_payout_id"?: string,"p_tournament_id": string }; Returns: string
+{ Args: { "p_exclude_request_id"?: number,"p_tournament_id": string }; Returns: string
                            },
 "eighteenth_birthday":
 { Args: { "p_date_of_birth": string }; Returns: string
