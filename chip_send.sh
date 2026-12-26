@@ -5,7 +5,7 @@ read -rp  'CHIP Send API key: '    CHIP_SEND_API_KEY;    export CHIP_SEND_API_KE
 read -rsp 'CHIP Send API secret: ' CHIP_SEND_API_SECRET; export CHIP_SEND_API_SECRET; echo
 # CHIP refuses IP addresses that aren't on its allowlist, so calls go through
 # our proxy: docs/wiki/chip-send-proxy.md.
-CHIP_SEND_PROXY_URL=https://mychesstour-chip-send.fly.dev
+CHIP_SEND_PROXY_URL=https://mychesstour.fly.dev
 read -rsp 'Proxy token (empty to call CHIP directly): ' CHIP_SEND_PROXY_TOKEN; echo
 
 # chip_send METHOD PATH [JSON_BODY]

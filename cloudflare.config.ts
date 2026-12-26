@@ -3,7 +3,7 @@ import { createWorkersResponseStoreSelfContainedConfig } from "@vinext/cloudflar
 
 const ACCOUNT_ID = "155588e6fa575d7eb41f807a7396fec5";
 const EMAIL_FROM_ADDRESS = "noreply@mychesstour.com";
-const CHIP_SEND_PROXY_URL = "https://mychesstour-chip-send.fly.dev";
+const CHIP_SEND_PROXY_URL = "https://mychesstour.fly.dev";
 
 const targets = {
   staging: {
