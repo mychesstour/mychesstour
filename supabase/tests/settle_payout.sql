@@ -66,7 +66,7 @@ DECLARE
   v_id2   uuid;
   v_res   jsonb;
   v_reg   uuid;
-  v_refund uuid;
+  v_refund integer;
   v_req   integer;
   v_count integer;
   v_row   tournament_payout_summary%ROWTYPE;
@@ -248,8 +248,8 @@ BEGIN
   -- ===== 7: over_payout — refund to zero, then settle a stale in-flight payout
   -- v_id2 is in flight for 9200 when the only registration is fully refunded.
   SELECT r.id INTO v_reg FROM registrations r WHERE r.tournament_id = v_t;
-  INSERT INTO refunds (registration_id, refund_amount_cents, reason)
-    VALUES (v_reg, 10000, 'tournament_cancelled') RETURNING id INTO v_refund;
+  INSERT INTO refunds (registration_id, payment_id, reason)
+    VALUES (v_reg, (SELECT current_payment_id FROM registrations WHERE id = v_reg), 'tournament_cancelled') RETURNING id INTO v_refund;
   PERFORM settle_refund(v_refund, 'chip-refund-po', true, NULL);
 
   SELECT * INTO v_row FROM tournament_payout_summary WHERE tournament_id = v_t;
@@ -348,8 +348,8 @@ BEGIN
   DELETE FROM tournament_cancellation_requests WHERE id = v_req;
 
   SELECT r.id INTO v_reg FROM registrations r WHERE r.tournament_id = v_t;
-  INSERT INTO refunds (registration_id, refund_amount_cents, reason)
-    VALUES (v_reg, 10000, 'tournament_cancelled') RETURNING id INTO v_refund;
+  INSERT INTO refunds (registration_id, payment_id, reason)
+    VALUES (v_reg, (SELECT current_payment_id FROM registrations WHERE id = v_reg), 'tournament_cancelled') RETURNING id INTO v_refund;
   BEGIN
     PERFORM queue_payout(v_t, NULL, v_org_owner);
     RAISE EXCEPTION 'Q FAIL: payout queued with a live refund outstanding';
@@ -505,7 +505,7 @@ DECLARE
   v_id       uuid;
   v_id2      uuid;
   v_reg      uuid;
-  v_refund   uuid;
+  v_refund   integer;
   v_req      integer;
   v_po       payouts;
   v_cap      record;
@@ -667,8 +667,8 @@ BEGIN
   DELETE FROM tournament_cancellation_requests WHERE id = v_req;
 
   SELECT r.id INTO v_reg FROM registrations r WHERE r.tournament_id = v_t LIMIT 1;
-  INSERT INTO refunds (registration_id, refund_amount_cents, reason)
-    VALUES (v_reg, 10000, 'tournament_cancelled') RETURNING id INTO v_refund;
+  INSERT INTO refunds (registration_id, payment_id, reason)
+    VALUES (v_reg, (SELECT current_payment_id FROM registrations WHERE id = v_reg), 'tournament_cancelled') RETURNING id INTO v_refund;
   PERFORM pg_temp.expect_early_refusal('E6 live refund', v_t, v_owner, 2000, 'EARLY_PAYOUT_NOT_ALLOWED: refund_pending');
   IF (SELECT c.live_refund_cents FROM early_payout_cap(v_t) c) <> 10000 THEN
     RAISE EXCEPTION 'E6 FAIL: live refund exposure not reported';
@@ -717,7 +717,7 @@ DECLARE
   v_id2      uuid;
   v_auto     uuid;
   v_reg      uuid;
-  v_refund   uuid;
+  v_refund   integer;
   v_req      integer;
   v_new_bank uuid;
   v_res      jsonb;
@@ -799,8 +799,8 @@ BEGIN
 
   -- A refund that landed while it waited: net 27600 -> 18400, so the ceiling is 9200.
   SELECT r.id INTO v_reg FROM registrations r WHERE r.tournament_id = v_t LIMIT 1;
-  INSERT INTO refunds (registration_id, refund_amount_cents, reason)
-    VALUES (v_reg, 10000, 'tournament_cancelled') RETURNING id INTO v_refund;
+  INSERT INTO refunds (registration_id, payment_id, reason)
+    VALUES (v_reg, (SELECT current_payment_id FROM registrations WHERE id = v_reg), 'tournament_cancelled') RETURNING id INTO v_refund;
   BEGIN
     PERFORM review_payout_request(v_id, v_reviewer, 'approve', NULL);
     RAISE EXCEPTION 'V3 FAIL: approved with a refund outstanding';
@@ -1239,7 +1239,7 @@ BEGIN
   -- A player refund not yet settled.
   v_t := pg_temp.ended_tournament(v_org, v_ended);
   SELECT id INTO v_reg FROM registrations WHERE tournament_id = v_t;
-  INSERT INTO refunds (registration_id, refund_amount_cents, reason) VALUES (v_reg, 10000, 'tournament_cancelled');
+  INSERT INTO refunds (registration_id, payment_id, reason) VALUES (v_reg, (SELECT current_payment_id FROM registrations WHERE id = v_reg), 'tournament_cancelled');
   IF pg_temp.payable(v_t) THEN RAISE EXCEPTION 'S3 FAIL: payable with a refund unsettled'; END IF;
 
   -- A recipient whose bank account isn't verified.

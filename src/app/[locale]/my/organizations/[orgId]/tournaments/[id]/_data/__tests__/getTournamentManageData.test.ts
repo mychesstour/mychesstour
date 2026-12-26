@@ -369,18 +369,18 @@ describe("refunds", () => {
     builders.refunds.result = {
       data: [
         {
-          id: "rf-1",
+          id: 1,
           registration_id: REG_ID,
-          refund_amount_cents: 5500,
-          requested_at: "2026-11-10T00:00:00Z",
+          payment: { gross_amount_cents: 5500 },
+          created_at: "2026-11-10T00:00:00Z",
           processed_at: null,
           failed_at: "2026-11-10T01:00:00Z",
         },
         {
-          id: "rf-2",
+          id: 2,
           registration_id: "dddddddd-0000-0000-0000-00000000dead",
-          refund_amount_cents: 4000,
-          requested_at: "2026-11-10T00:00:00Z",
+          payment: { gross_amount_cents: 4000 },
+          created_at: "2026-11-10T00:00:00Z",
           processed_at: "2026-11-11T00:00:00Z",
           failed_at: null,
         },
@@ -394,9 +394,9 @@ describe("refunds", () => {
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.data.refunds).toEqual([
-      expect.objectContaining({ id: "rf-1", amount_cents: 5500, state: "failed" }),
+      expect.objectContaining({ id: 1, amount_cents: 5500, state: "failed" }),
       // Not on the roster: shown, with a placeholder name.
-      expect.objectContaining({ id: "rf-2", player_name: "Player", state: "refunded" }),
+      expect.objectContaining({ id: 2, player_name: "Player", state: "refunded" }),
     ]);
     expect(eqCalls("refunds")).toEqual([["registration.tournament_id", TOUR_ID]]);
   });

@@ -134,7 +134,7 @@ import { PATCH } from "../route";
 // ---------------------------------------------------------------------------
 
 const ADMIN_USER_ID = "aaaaaaaa-0000-0000-0000-000000000001";
-const REQ_ID = "bbbbbbbb-0000-0000-0000-000000000001";
+const REQ_ID = "7";
 const TOUR_ID = "cccccccc-0000-0000-0000-000000000001";
 const ORG_ID = "dddddddd-0000-0000-0000-000000000001";
 
@@ -253,6 +253,18 @@ describe("PATCH /api/v1/admin/tournament-cancellations/[id]", () => {
     expect(res.status).toBe(403);
   });
 
+  it.each(["bbbbbbbb-0000-0000-0000-000000000001", "0", "-3", "2147483648"])(
+    "returns 400 for the request id %s",
+    async (id) => {
+      setAdmin();
+      const res = await PATCH(makeRequest({ action: "approve" }, id), {
+        params: Promise.resolve({ id }),
+      });
+      expect(res.status).toBe(400);
+      expect(mockAdminRpc).not.toHaveBeenCalled();
+    },
+  );
+
   it("returns 400 for an invalid action", async () => {
     const res = await PATCH(makeRequest({ action: "maybe" }), {
       params: Promise.resolve({ id: REQ_ID }),
@@ -275,10 +287,10 @@ describe("PATCH /api/v1/admin/tournament-cancellations/[id]", () => {
     expect(mockAdminRpc).toHaveBeenCalledWith(
       "review_tournament_cancellation",
       expect.objectContaining({
-        p_request_id: REQ_ID,
+        p_request_id: 7,
         p_reviewer_id: appIdFor(ADMIN_USER_ID),
         p_action: "approve",
-        p_rejection_reason: null,
+        p_review_note: null,
       }),
     );
   });
@@ -289,7 +301,7 @@ describe("PATCH /api/v1/admin/tournament-cancellations/[id]", () => {
       error: null,
     });
     const res = await PATCH(
-      makeRequest({ action: "reject", rejection_reason: "Event is proceeding" }),
+      makeRequest({ action: "reject", review_note: "Event is proceeding" }),
       { params: Promise.resolve({ id: REQ_ID }) },
     );
     expect(res.status).toBe(200);
@@ -297,7 +309,7 @@ describe("PATCH /api/v1/admin/tournament-cancellations/[id]", () => {
       "review_tournament_cancellation",
       expect.objectContaining({
         p_action: "reject",
-        p_rejection_reason: "Event is proceeding",
+        p_review_note: "Event is proceeding",
       }),
     );
   });
@@ -435,7 +447,7 @@ describe("PATCH /api/v1/admin/tournament-cancellations/[id]", () => {
       error: null,
     });
     await PATCH(
-      makeRequest({ action: "reject", rejection_reason: "Event is proceeding" }),
+      makeRequest({ action: "reject", review_note: "Event is proceeding" }),
       { params: Promise.resolve({ id: REQ_ID }) },
     );
 
@@ -578,7 +590,7 @@ describe("PATCH /api/v1/admin/tournament-cancellations/[id]", () => {
       error: null,
     });
     await PATCH(
-      makeRequest({ action: "reject", rejection_reason: "Event is proceeding" }),
+      makeRequest({ action: "reject", review_note: "Event is proceeding" }),
       { params: Promise.resolve({ id: REQ_ID }) },
     );
 

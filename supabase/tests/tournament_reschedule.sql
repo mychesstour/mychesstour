@@ -33,7 +33,7 @@ DECLARE
   v_t_row  tournaments;
   v_old_deadline timestamptz;
   v_early  timestamptz := date_trunc('second', now()) + interval '5 days';
-  v_refund uuid;
+  v_refund integer;
   v_seats  integer;
   v_failed boolean;
 BEGIN
@@ -288,9 +288,9 @@ BEGIN
 
   v_seats := count_taken_seats(v_t);
   v_res := choose_reschedule_option(v_reg_a, v_user_a, 'refund');
-  v_refund := (v_res->>'refund_id')::uuid;
+  v_refund := (v_res->>'refund_id')::integer;
   IF v_refund IS NULL
-     OR (SELECT refund_amount_cents FROM refunds WHERE id = v_refund) <> v_gross
+     OR (SELECT p.gross_amount_cents FROM refunds f JOIN payments p ON p.id = f.payment_id WHERE f.id = v_refund) <> v_gross
      OR (SELECT reason FROM refunds WHERE id = v_refund) <> 'tournament_rescheduled'
      OR (SELECT processed_at FROM refunds WHERE id = v_refund) IS NOT NULL THEN
     RAISE EXCEPTION 'R7 FAIL: the refund was not queued in full';

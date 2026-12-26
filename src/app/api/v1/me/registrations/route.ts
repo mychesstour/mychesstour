@@ -45,8 +45,8 @@ type TournamentRow = {
 };
 
 type RefundRow = {
-  refund_amount_cents: number;
-  requested_at: string;
+  created_at: string;
+  payment: { gross_amount_cents: number };
   processed_at: string | null;
   failed_at: string | null;
 };
@@ -216,7 +216,7 @@ async function handleGet(request: NextRequest): Promise<NextResponse> {
       tournaments!inner (
         id, slug, name, start_date, end_date, timezone, venue_name, venue_state, time_control_category, rounds, format, base_minutes, increment_seconds, delay_seconds, status
       ),
-      refunds (refund_amount_cents, requested_at, processed_at, failed_at)`,
+      refunds!refunds_registration_id_fkey (created_at, processed_at, failed_at, payment:payments!refunds_payment_id_registration_id_fkey(gross_amount_cents))`,
     )
     .in("player_id", playerIds)
     // Deterministic base order so equal sort keys (e.g. same start_date) resolve
@@ -291,8 +291,8 @@ async function handleGet(request: NextRequest): Promise<NextResponse> {
       refund: refund
         ? {
             state: refundState(refund),
-            amount_cents: refund.refund_amount_cents,
-            requested_at: refund.requested_at,
+            amount_cents: refund.payment.gross_amount_cents,
+            created_at: refund.created_at,
             processed_at: refund.processed_at,
           }
         : null,

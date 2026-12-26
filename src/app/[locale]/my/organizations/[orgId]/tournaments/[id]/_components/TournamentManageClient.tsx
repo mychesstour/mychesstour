@@ -84,11 +84,11 @@ interface Participant {
 }
 
 interface Refund {
-  id: string;
+  id: number;
   player_name: string;
   amount_cents: number;
   state: RefundState;
-  requested_at: string;
+  created_at: string;
   processed_at: string | null;
 }
 
@@ -236,7 +236,7 @@ function RefundsSection({
                   </td>
                   <td className="font-lato text-text-secondary px-4 py-3 text-sm whitespace-nowrap">
                     {formatInstantDate(
-                      r.processed_at ?? r.requested_at,
+                      r.processed_at ?? r.created_at,
                       timeZone,
                       {
                         withZone: false,

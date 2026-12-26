@@ -20,14 +20,18 @@ vi.mock("@/services/supabase/admin", () => ({
 
 import { findRefundForPurchase } from "../correlate";
 
-function refund(id: string, overrides: Record<string, unknown> = {}) {
+function refund(
+  id: number,
+  overrides: Record<string, unknown> = {},
+  grossCents = 2100,
+) {
   return {
     id,
     chip_refund_id: null,
-    refund_amount_cents: 2100,
     processed_at: null,
     last_fired_at: null,
-    requested_at: "2026-12-01T00:00:00Z",
+    created_at: "2026-12-01T00:00:00Z",
+    payment: { gross_amount_cents: grossCents },
     ...overrides,
   };
 }
@@ -53,45 +57,42 @@ describe("findRefundForPurchase", () => {
   it("matches the refund CHIP already told us about, so a redelivery is a no-op", async () => {
     tables.refunds = {
       data: [
-        refund("rf-me", {
+        refund(1, {
           processed_at: "2026-12-02T00:00:00Z",
           chip_refund_id: "chip-r-1",
         }),
-        refund("rf-kai"),
+        refund(2),
       ],
       error: null,
     };
 
     await expect(findRefundForPurchase("p", "chip-r-1", 2100)).resolves.toEqual(
-      { refundId: "rf-me" },
+      { refundId: "1" },
     );
   });
 
   it("picks the open refund for the amount CHIP refunded", async () => {
     tables.refunds = {
-      data: [
-        refund("rf-me", { refund_amount_cents: 5300 }),
-        refund("rf-kai", { refund_amount_cents: 2100 }),
-      ],
+      data: [refund(1, {}, 5300), refund(2, {}, 2100)],
       error: null,
     };
 
     await expect(findRefundForPurchase("p", "chip-r-2", 2100)).resolves.toEqual(
-      { refundId: "rf-kai" },
+      { refundId: "2" },
     );
   });
 
   it("prefers the most recently fired open refund", async () => {
     tables.refunds = {
       data: [
-        refund("rf-me", { last_fired_at: "2026-12-02T00:00:00Z" }),
-        refund("rf-kai", { last_fired_at: "2026-12-03T00:00:00Z" }),
+        refund(1, { last_fired_at: "2026-12-02T00:00:00Z" }),
+        refund(2, { last_fired_at: "2026-12-03T00:00:00Z" }),
       ],
       error: null,
     };
 
     await expect(findRefundForPurchase("p", null, null)).resolves.toEqual({
-      refundId: "rf-kai",
+      refundId: "2",
     });
   });
 
@@ -99,7 +100,7 @@ describe("findRefundForPurchase", () => {
     tables.payments = { data: [{ registration_id: "reg-me" }], error: null };
     tables.refunds = {
       data: [
-        refund("rf-me", {
+        refund(1, {
           processed_at: "2026-12-02T00:00:00Z",
         }),
       ],
@@ -107,7 +108,7 @@ describe("findRefundForPurchase", () => {
     };
 
     await expect(findRefundForPurchase("p", "chip-r-9", null)).resolves.toEqual(
-      { refundId: "rf-me" },
+      { refundId: "1" },
     );
   });
 
@@ -115,7 +116,7 @@ describe("findRefundForPurchase", () => {
     tables.payments = { data: [{ registration_id: "reg-me" }], error: null };
     tables.refunds = {
       data: [
-        refund("rf-me", {
+        refund(1, {
           chip_refund_id: "chip-r-1",
           processed_at: "2026-12-02T00:00:00Z",
         }),
@@ -131,10 +132,10 @@ describe("findRefundForPurchase", () => {
   it("won't guess between settled refunds on a shared purchase", async () => {
     tables.refunds = {
       data: [
-        refund("rf-me", {
+        refund(1, {
           processed_at: "2026-12-02T00:00:00Z",
         }),
-        refund("rf-kai", {
+        refund(2, {
           processed_at: "2026-12-02T00:00:00Z",
         }),
       ],
