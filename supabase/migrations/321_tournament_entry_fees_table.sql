@@ -48,7 +48,7 @@ CREATE TABLE tournament_entry_fees (
   CONSTRAINT tournament_entry_fees_tournament_id_fkey FOREIGN KEY (tournament_id)
     REFERENCES tournaments(id) ON DELETE CASCADE,
   CONSTRAINT chk_tournament_entry_fees_id CHECK (id >= 1),
-  CONSTRAINT chk_tournament_entry_fees_amount CHECK ((amount_cents = 0) OR (amount_cents >= 500)),
+  CONSTRAINT chk_tournament_entry_fees_amount CHECK ((amount_cents = 0) OR (amount_cents >= min_paid_entry_cents())),
   CONSTRAINT chk_tournament_entry_fees_titles
     CHECK ((tier = 'titled_players') = (COALESCE(cardinality(titles), 0) > 0)),
   CONSTRAINT chk_tournament_entry_fees_rating
@@ -64,10 +64,10 @@ CREATE TABLE tournament_entry_fees (
   CONSTRAINT chk_tournament_entry_fees_nationality_iso CHECK (nationality ~ '^[A-Z]{2}$'),
   CONSTRAINT chk_tournament_entry_fees_early_bird_shape
     CHECK ((early_bird_until IS NULL) = (early_bird_discount_cents IS NULL)),
-  -- The discounted fee is still at least RM5, so a free tier has no early bird.
+  -- The discounted fee is still a paid entry (min_paid_entry_cents, 293), so a free tier has no early bird.
   CONSTRAINT chk_tournament_entry_fees_early_bird_discount
     CHECK ((early_bird_discount_cents IS NULL)
-           OR ((early_bird_discount_cents > 0) AND (amount_cents - early_bird_discount_cents >= 500))),
+           OR ((early_bird_discount_cents > 0) AND (amount_cents - early_bird_discount_cents >= min_paid_entry_cents()))),
   CONSTRAINT chk_tournament_entry_fees_late_fee_shape
     CHECK ((late_from IS NULL) = (late_fee_cents IS NULL)),
   -- A free tier has no late fee.

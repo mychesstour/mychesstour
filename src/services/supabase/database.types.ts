@@ -1931,6 +1931,9 @@ isOneToOne: false
               "queued_at": string,"return_id": string,"tournament_id": string
             }[]
                            },
+"min_paid_entry_cents":
+{ Args: never; Returns: number
+                           },
 "minor_guardianship_aged_out":
 { Args: { "p_basis": Database["public"]['Enums']["guardianship_basis"],"p_date_of_birth": string }; Returns: boolean
                            },

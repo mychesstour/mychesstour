@@ -10,7 +10,9 @@
 --   S5  a pending change can be cancelled, once
 --   S6  a reduction effective now is accepted; one dated in the past takes
 --       effect now; a change in effect can't be cancelled
---   S7  bad terms and no-op changes are refused
+--   S7  bad terms and no-op changes are refused; the minimum goes up to the
+--       lowest paid entry (min_paid_entry_cents) and no further, and none in
+--       the schedule is above it
 --   S8  an increase is measured against the terms in effect now
 --   S9  a higher minimum is an increase, even at a lower rate; a lower
 --       minimum alone is a reduction
@@ -60,6 +62,9 @@ DECLARE
   v_reduction commission_rates;
   v_state     text;
 BEGIN
+  IF EXISTS (SELECT 1 FROM commission_rates WHERE min_cents > min_paid_entry_cents()) THEN
+    RAISE EXCEPTION 'S7 FAIL: a minimum in the schedule is above the lowest paid entry (% sen)', min_paid_entry_cents();
+  END IF;
   DELETE FROM commission_rates;
   INSERT INTO commission_rates (plan, rate, min_cents, effective_at) VALUES
     ('standard',    8, 200, now() - interval '1 year'),
@@ -201,12 +206,21 @@ BEGIN
     format('SELECT schedule_commission_change(''standard'', 6, -1, NULL, %L)', v_admin),
     'INVALID_COMMISSION_RATE%', 'S7 (negative minimum)');
   PERFORM pg_temp.expect_error(
+    format('SELECT schedule_commission_change(''standard'', 6, %s, now() + interval ''60 days'', %L)',
+           min_paid_entry_cents() + 1, v_admin),
+    'INVALID_COMMISSION_RATE%', 'S7 (minimum above the lowest paid entry)');
+  v_change := schedule_commission_change('standard', 6, min_paid_entry_cents(), now() + interval '60 days', v_admin);
+  IF (compute_registration_amounts(min_paid_entry_cents(), v_change.rate, v_change.min_cents)).net_amount_cents < 0 THEN
+    RAISE EXCEPTION 'S7 FAIL: the highest minimum leaves the organizer owing on the lowest paid entry';
+  END IF;
+  PERFORM cancel_commission_change(v_change.id, v_admin);
+  PERFORM pg_temp.expect_error(
     format('SELECT schedule_commission_change(''standard'', 6, NULL, NULL, %L)', v_admin),
     'INVALID_COMMISSION_RATE%', 'S7 (null minimum)');
   PERFORM pg_temp.expect_error(
     format('SELECT schedule_commission_change(NULL, 6, 200, NULL, %L)', v_admin),
     'INVALID_COMMISSION_RATE%', 'S7 (no plan)');
-  RAISE NOTICE 'S7 PASS — no plan, rates outside 0-99.99 or with 3 decimals, a missing or negative minimum, or terms already in effect are refused';
+  RAISE NOTICE 'S7 PASS — no plan, rates outside 0-99.99 or with 3 decimals, a missing or negative minimum or one above the lowest paid entry, or terms already in effect are refused';
 
   -- ===== S8: "increase" means above the terms in effect now =================
   -- 7.5 was the rate a moment ago, but the rate now is 7.

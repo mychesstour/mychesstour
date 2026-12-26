@@ -8,8 +8,8 @@
 --   gross        = amount
 --   net          = amount - platform_fee
 -- rate and min_cents are the tournament's fixed terms (tournament_details).
--- A paid entry is at least RM5 (chk_tournament_entry_fees_amount) and the
--- minimum is RM2 today, so net stays positive.
+-- A plan's minimum is never above the lowest paid entry
+-- (min_paid_entry_cents), so net is never negative.
 CREATE FUNCTION compute_registration_amounts(
   p_amount_cents         integer,
   p_commission_rate      numeric,

@@ -11,6 +11,8 @@ import {
   todayInMalaysia,
 } from "@/lib/commission/rate";
 import { isPricingPlan } from "@/lib/reference/pricing-plan";
+import { MIN_PAID_FEE_CENTS } from "@/lib/tournaments/entry-fees";
+import { formatRinggit } from "@/services/payouts/format";
 import { commissionErrorResponse, fail, requirePlatformAdmin } from "./respond";
 
 export const runtime = "nodejs";
@@ -54,6 +56,13 @@ async function handlePost(request: NextRequest): Promise<NextResponse> {
       400,
       "VALIDATION_ERROR",
       "The minimum must be an amount in RM, with at most 2 decimal places.",
+    );
+  }
+  if (minCents > MIN_PAID_FEE_CENTS) {
+    return fail(
+      400,
+      "VALIDATION_ERROR",
+      `The minimum can't be more than ${formatRinggit(MIN_PAID_FEE_CENTS)}, the lowest a paid entry can cost.`,
     );
   }
   const date = body?.effective_date;

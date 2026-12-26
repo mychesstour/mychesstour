@@ -50,7 +50,7 @@ gross        = amount                                  -- what the player is cha
 net          = amount - platform_fee                   -- what the organizer nets
 ```
 
-The minimum is per entry: at 7% / RM2, a RM25 entry pays RM2 (not RM1.75) and a free one pays nothing. A paid entry is at least RM5, so net stays positive.
+The minimum is per entry: at 7% / RM2, a RM25 entry pays RM2 (not RM1.75) and a free one pays nothing. A plan's minimum can't be above the lowest paid entry (`min_paid_entry_cents()`, RM5), so net is never negative.
 
 **What each side sees.** At checkout (`RegisterForm.tsx`) the player sees one line per entry fee and the total: there's no processing fee line (#852). The organizer sees the commission and what they receive per tier in the wizard's Fees and Review steps (`FeesStep.tsx`, `ReviewStep.tsx`, at the rate in effect and any scheduled change), and on the manage page once the tournament is published, at its own fixed rate (`TournamentManageClient.tsx`, #853). Organizer Agreement §3 promises the rate, the rounding and the rules for changing it, and the Terms tell players they pay the entry fee and nothing more (#854).
 
@@ -59,7 +59,7 @@ The minimum is per entry: at 7% / RM2, a RM25 entry pays RM2 (not RM1.75) and a 
 Platform admins change the commission through a schedule, one per pricing plan (#856, #1101: `commission_rates` and its functions in `29*_commission_rates_*.sql`), never by editing a tournament:
 
 - `commission_rates` holds one row per change: its `plan`, `rate`, `min_cents` (the minimum commission per paid entry), `effective_at`, who scheduled it, and who cancelled it if anyone did. The migration seeds standard at 7% and sports_body at 5%, each with a 200 sen minimum. `commission_rate_at(plan, at)` is the plan's change in effect at a moment: the latest uncancelled change for that plan effective at or before it.
-- `schedule_commission_change(plan, rate, min_cents, effective_at, admin_id)` and `cancel_commission_change(id, admin_id)` are server-only and refuse anyone without `platform.commission.schedule` / `platform.commission.cancel` (`COMMISSION_FORBIDDEN`, 42501). A rate runs from 0 to 99.99 with at most 2 decimal places, and the minimum is 0 or more (`INVALID_COMMISSION_RATE`). Terms already in effect are refused (`COMMISSION_RATE_UNCHANGED`).
+- `schedule_commission_change(plan, rate, min_cents, effective_at, admin_id)` and `cancel_commission_change(id, admin_id)` are server-only and refuse anyone without `platform.commission.schedule` / `platform.commission.cancel` (`COMMISSION_FORBIDDEN`, 42501). A rate runs from 0 to 99.99 with at most 2 decimal places, and the minimum from 0 to the lowest paid entry, `min_paid_entry_cents()` (`INVALID_COMMISSION_RATE`). Terms already in effect are refused (`COMMISSION_RATE_UNCHANGED`).
   - Only one change per plan can be pending at a time (`COMMISSION_CHANGE_PENDING`): cancel it before scheduling another on that plan. So "increase" always means higher than the terms in effect now.
   - An increase, a higher rate or a higher minimum, takes effect at least 30 days (30 × 24 hours) after it's scheduled (`COMMISSION_INCREASE_TOO_SOON`). A lower rate with a higher minimum is still an increase. A form offering calendar dates at 00:00 Malaysia time has to offer the first midnight that is still 30 full days away.
   - A reduction takes effect at any time. A NULL date, or one in the past, means now; the stored `effective_at` is never earlier than when the change was made.

@@ -161,6 +161,15 @@ describe("POST /api/v1/admin/commission-changes", () => {
       },
     ],
     [
+      "a minimum above the lowest paid entry",
+      {
+        plan: "standard",
+        rate: 7,
+        minimum: "5.01",
+        effective_date: "2027-01-07",
+      },
+    ],
+    [
       "a rate of 100",
       {
         plan: "standard",

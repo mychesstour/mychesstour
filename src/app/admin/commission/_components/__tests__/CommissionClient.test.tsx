@@ -230,6 +230,21 @@ describe("CommissionClient", () => {
     expect(submit().disabled).toBe(true);
   });
 
+  it("refuses a minimum above the lowest paid entry before sending", () => {
+    renderClient(standardOnly(CURRENT, null, [CURRENT]));
+    fireEvent.change(rateInput(), { target: { value: "5" } });
+    fireEvent.change(minInput(), { target: { value: "5.01" } });
+    fireEvent.change(dateInput(), { target: { value: "2027-01-07" } });
+    expect(
+      screen.getByText(
+        "The minimum can't be more than RM 5.00, the lowest a paid entry can cost.",
+      ),
+    ).toBeTruthy();
+    expect(submit().disabled).toBe(true);
+    fireEvent.change(minInput(), { target: { value: "5.00" } });
+    expect(submit().disabled).toBe(false);
+  });
+
   it("shows the function's error when scheduling is refused", async () => {
     answer(409, {
       error: {
