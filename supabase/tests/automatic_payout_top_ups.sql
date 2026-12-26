@@ -29,8 +29,9 @@ DECLARE
   v_attempt uuid;
 BEGIN
   v_player := test.account('topup-' || gen_random_uuid() || '@test.local', 'T', 'U');
-  INSERT INTO registrations (player_id, tournament_id, fee_tier, status, confirmed_at)
-    VALUES (test.pid(v_player), p_t, 'standard', 'confirmed', now())
+  INSERT INTO tournament_entry_fees (tournament_id, id, tier, amount_cents) VALUES (p_t, 1, 'standard', 10000) ON CONFLICT DO NOTHING;
+  INSERT INTO registrations (player_id, tournament_id, entry_fee_id, status, confirmed_at)
+    VALUES (test.pid(v_player), p_t, 1, 'confirmed', now())
     RETURNING id INTO v_reg;
   INSERT INTO checkout_attempts (tournament_id, payer_user_id, total_gross_cents, due_at)
     VALUES (p_t, v_player, 10000, now() + interval '10 minutes') RETURNING id INTO v_attempt;

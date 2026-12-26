@@ -108,9 +108,13 @@ describe("loadRoster", () => {
       "confirmed",
       "pending_payment",
     ]);
-    expect(builders.registrations.order).toHaveBeenCalledWith("registered_at", {
-      ascending: true,
-    });
+    expect(
+      (builders.registrations.order as ReturnType<typeof vi.fn>).mock.calls,
+    ).toEqual([
+      ["confirmed_at", { ascending: true, nullsFirst: false }],
+      ["created_at", { ascending: true }],
+      ["id", { ascending: true }],
+    ]);
   });
 
   it("still loads when the sweep fails", async () => {
@@ -127,9 +131,9 @@ describe("loadRoster", () => {
         {
           id: "r1",
           player_id: ALICE,
-          fee_tier: "standard",
+          fee: { tier: "standard" },
           status: "confirmed",
-          registered_at: "2026-11-01T02:00:00+00:00",
+          created_at: "2026-11-01T02:00:00+00:00",
           player: {
             first_name: "Alice",
             last_name: "Tan",
@@ -151,9 +155,9 @@ describe("loadRoster", () => {
         {
           id: "r2",
           player_id: BOB,
-          fee_tier: "junior",
+          fee: { tier: "age_based" },
           status: "pending_payment",
-          registered_at: "2026-11-02T02:00:00+00:00",
+          created_at: "2026-11-02T02:00:00+00:00",
           player: { first_name: "Bob", last_name: "Lim" },
         },
       ],
@@ -182,7 +186,7 @@ describe("loadRoster", () => {
           national_rating: 1690,
           fee_tier: "standard",
           status: "confirmed",
-          registered_at: "2026-11-01T02:00:00+00:00",
+          created_at: "2026-11-01T02:00:00+00:00",
         },
         {
           index: 2,
@@ -199,9 +203,9 @@ describe("loadRoster", () => {
           fide_rating: null,
           mcf_id: null,
           national_rating: null,
-          fee_tier: "junior",
+          fee_tier: "age_based",
           status: "pending_payment",
-          registered_at: "2026-11-02T02:00:00+00:00",
+          created_at: "2026-11-02T02:00:00+00:00",
         },
       ],
     });
@@ -215,9 +219,9 @@ describe("loadRoster", () => {
           {
             id: "r1",
             player_id: ALICE,
-            fee_tier: "standard",
+            fee: { tier: "standard" },
             status: "confirmed",
-            registered_at: "2026-11-01T02:00:00+00:00",
+            created_at: "2026-11-01T02:00:00+00:00",
             player: { oku_verified: okuVerified },
           },
         ],
@@ -235,9 +239,9 @@ describe("loadRoster", () => {
         {
           id: "r1",
           player_id: ALICE,
-          fee_tier: "standard",
+          fee: { tier: "standard" },
           status: "confirmed",
-          registered_at: "2026-11-01T02:00:00+00:00",
+          created_at: "2026-11-01T02:00:00+00:00",
         },
       ],
       error: null,
@@ -266,9 +270,9 @@ describe("loadRoster", () => {
           {
             id: "r1",
             player_id: ALICE,
-            fee_tier: "standard",
+            fee: { tier: "standard" },
             status: "confirmed",
-            registered_at: "2026-11-01T02:00:00+00:00",
+            created_at: "2026-11-01T02:00:00+00:00",
           },
         ],
         error: null,

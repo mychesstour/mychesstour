@@ -59,7 +59,7 @@ const {
     if (table === "tournaments") return mockTournamentsBuilder;
     if (table === "tournament_payout_summary") return mockPayoutBuilder;
     if (table === "organization_bank_accounts") return mockBankBuilder;
-    if (table === "registrations") {
+    if (table === "active_registrations") {
       // Alternate between count builder and list builder on successive calls
       return regCallIndex++ % 2 === 0
         ? mockRegistrationsCountBuilder

@@ -97,9 +97,9 @@ export interface FormatData {
 
 /**
  * The fee tiers the wizard edits. `early_bird` is the standard fee's early-bird
- * price; the others are rows of `tournament_entry_fees`. These strings are also
- * what `registrations.fee_tier` records and what checkout matches a
- * registration against — see Wizard.tierTypes for the UI copy.
+ * price; the others are rows of `tournament_entry_fees`. A registration points
+ * at its fee row (`registrations.entry_fee_id`); checkout still matches a
+ * cart item by these strings — see Wizard.tierTypes for the UI copy.
  */
 export type TierType =
   | "early_bird"

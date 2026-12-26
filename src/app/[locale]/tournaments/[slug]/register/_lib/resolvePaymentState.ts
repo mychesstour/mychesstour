@@ -25,7 +25,7 @@ export interface ResolvedCheckout {
 type Reconciled = "paid" | "failed" | "pending" | "unsettled";
 
 const REGISTRATION_COLUMNS =
-  "id, player_id, tournament_id, fee_tier, status, registered_at, confirmed_at, cancelled_at, cancellation_reason, current_payment_id";
+  "id, player_id, tournament_id, status, created_at, confirmed_at, cancelled_at, cancellation_reason, current_payment_id, ...tournament_entry_fees!registrations_tournament_id_entry_fee_id_fkey(fee_tier:tier)";
 
 function isPastHold(dueAt: string): boolean {
   return Date.now() >= new Date(dueAt).getTime();
@@ -122,11 +122,12 @@ async function resolveRegistrationInScope(
   if (reg.status === "confirmed") {
     return { state: "confirmed", registration: reg };
   }
-  if (reg.status !== "pending_payment" && reg.status !== "failed_payment") {
+  const wasFailed =
+    reg.status === "cancelled" && reg.cancellation_reason === "payment_failed";
+  if (reg.status !== "pending_payment" && !wasFailed) {
     return { state: "none", registration: reg };
   }
 
-  const wasFailed = reg.status === "failed_payment";
   const attempt = await attemptOfPayment(reg.current_payment_id);
   const outcome = attempt ? await reconcileAttempt(attempt) : "unsettled";
 
@@ -140,7 +141,11 @@ async function resolveRegistrationInScope(
   if (outcome === "failed") {
     return {
       state: "failed",
-      registration: { ...reg, status: "failed_payment" },
+      registration: {
+        ...reg,
+        status: "cancelled",
+        cancellation_reason: "payment_failed",
+      },
     };
   }
   if (
@@ -150,7 +155,11 @@ async function resolveRegistrationInScope(
   ) {
     return {
       state: "failed",
-      registration: { ...reg, status: "cancelled_payment" },
+      registration: {
+        ...reg,
+        status: "cancelled",
+        cancellation_reason: "payment_expired",
+      },
     };
   }
   return { state: "pending", registration: reg };

@@ -55,8 +55,9 @@ BEGIN
     VALUES (p_t, v_payer, 10000 * p_lines, now() + interval '10 minutes', p_purchase, 'paid', now()) RETURNING id INTO v_attempt;
   FOR i IN 1..p_lines LOOP
     v_player := test.account('cb-' || p_purchase || '-' || i || '@test.local', 'Player', p_purchase || '-' || i);
-    INSERT INTO registrations (player_id, tournament_id, fee_tier, status, confirmed_at)
-      VALUES (test.pid(v_player), p_t, 'standard', 'confirmed', now())
+    INSERT INTO tournament_entry_fees (tournament_id, id, tier, amount_cents) VALUES (p_t, 1, 'standard', 10000) ON CONFLICT DO NOTHING;
+    INSERT INTO registrations (player_id, tournament_id, entry_fee_id, status, confirmed_at)
+      VALUES (test.pid(v_player), p_t, 1, 'confirmed', now())
     RETURNING id INTO v_reg;
     INSERT INTO payments (
       type, tournament_id, registration_id, user_id, organization_id,

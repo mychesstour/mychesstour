@@ -69,7 +69,7 @@ const ENTRIES = [
     fee_tier: "standard",
     status: "confirmed",
     // 10:30 in Kuala Lumpur (UTC+8).
-    registered_at: "2026-11-01T02:30:00+00:00",
+    created_at: "2026-11-01T02:30:00+00:00",
   },
   {
     index: 2,
@@ -88,7 +88,7 @@ const ENTRIES = [
     national_rating: null,
     fee_tier: "student_u18",
     status: "pending_payment",
-    registered_at: "2026-11-02T16:05:00+00:00",
+    created_at: "2026-11-02T16:05:00+00:00",
   },
 ];
 

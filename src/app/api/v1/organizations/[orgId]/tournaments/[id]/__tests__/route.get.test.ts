@@ -388,9 +388,9 @@ describe("GET /api/v1/organizations/[orgId]/tournaments/[id]", () => {
         {
           id: "reg-1",
           player_id: "u1",
-          fee_tier: "standard",
+          fee: { tier: "standard" },
           status: "confirmed",
-          registered_at: "2026-01-01T00:00:00Z",
+          created_at: "2026-01-01T00:00:00Z",
           player: {
             first_name: "Alice",
             last_name: "Wong",
@@ -407,9 +407,9 @@ describe("GET /api/v1/organizations/[orgId]/tournaments/[id]", () => {
         {
           id: "reg-2",
           player_id: "u2",
-          fee_tier: "early_bird",
+          fee: { tier: "rating_based" },
           status: "pending_payment",
-          registered_at: "2026-01-02T00:00:00Z",
+          created_at: "2026-01-02T00:00:00Z",
           player: {
             first_name: "Bob",
             last_name: "Lee",
@@ -450,9 +450,9 @@ describe("GET /api/v1/organizations/[orgId]/tournaments/[id]", () => {
         {
           id: "reg-1",
           player_id: "u1",
-          fee_tier: "standard",
+          fee: { tier: "standard" },
           status: "confirmed",
-          registered_at: "2026-01-01T00:00:00Z",
+          created_at: "2026-01-01T00:00:00Z",
           player: {
             first_name: "Alice",
             last_name: "Wong",
@@ -487,9 +487,9 @@ describe("GET /api/v1/organizations/[orgId]/tournaments/[id]", () => {
         {
           id: "reg-1",
           player_id: "u1",
-          fee_tier: "standard",
+          fee: { tier: "standard" },
           status: "confirmed",
-          registered_at: "2026-01-01T00:00:00Z",
+          created_at: "2026-01-01T00:00:00Z",
           player: {
             first_name: "Alice",
             last_name: "Wong",
@@ -524,9 +524,9 @@ describe("GET /api/v1/organizations/[orgId]/tournaments/[id]", () => {
         {
           id: "reg-1",
           player_id: "u1",
-          fee_tier: "standard",
+          fee: { tier: "standard" },
           status: "confirmed",
-          registered_at: "2026-01-01T00:00:00Z",
+          created_at: "2026-01-01T00:00:00Z",
           player: {
             first_name: "Alice",
             last_name: "Wong",
@@ -555,9 +555,9 @@ describe("GET /api/v1/organizations/[orgId]/tournaments/[id]", () => {
         {
           id: "reg-1",
           player_id: "u1",
-          fee_tier: "standard",
+          fee: { tier: "standard" },
           status: "confirmed",
-          registered_at: "2026-01-01T00:00:00Z",
+          created_at: "2026-01-01T00:00:00Z",
           player: {
             first_name: "Alice",
             last_name: "Wong",
@@ -586,9 +586,9 @@ describe("GET /api/v1/organizations/[orgId]/tournaments/[id]", () => {
         {
           id: "reg-1",
           player_id: "u1",
-          fee_tier: "standard",
+          fee: { tier: "standard" },
           status: "confirmed",
-          registered_at: "2026-01-01T00:00:00Z",
+          created_at: "2026-01-01T00:00:00Z",
           player: {
             first_name: "Alice",
             last_name: "Wong",
@@ -617,9 +617,9 @@ describe("GET /api/v1/organizations/[orgId]/tournaments/[id]", () => {
         {
           id: "reg-1",
           player_id: "missing-user",
-          fee_tier: "standard",
+          fee: { tier: "standard" },
           status: "confirmed",
-          registered_at: "2026-01-01T00:00:00Z",
+          created_at: "2026-01-01T00:00:00Z",
           player: null,
         },
       ]);
@@ -656,9 +656,9 @@ describe("GET /api/v1/organizations/[orgId]/tournaments/[id]", () => {
         {
           id: "reg-1",
           player_id: "u1",
-          fee_tier: "standard",
+          fee: { tier: "standard" },
           status: "confirmed",
-          registered_at: "2026-01-01T00:00:00Z",
+          created_at: "2026-01-01T00:00:00Z",
           player: {
             first_name: "Alice",
             last_name: "Wong",
@@ -667,9 +667,9 @@ describe("GET /api/v1/organizations/[orgId]/tournaments/[id]", () => {
         {
           id: "reg-2",
           player_id: "u2",
-          fee_tier: "standard",
+          fee: { tier: "standard" },
           status: "confirmed",
-          registered_at: "2026-01-02T00:00:00Z",
+          created_at: "2026-01-02T00:00:00Z",
           player: {
             first_name: "Bob",
             last_name: "Lee",

@@ -1,4 +1,3 @@
-import { legacyEntryFees, type EntryFee } from "@/lib/tournaments/entry-fees";
 import {
   getAppPlayerId,
   getAuthClaims,
@@ -24,7 +23,7 @@ const VALID_STATUSES: ReadonlySet<string> = new Set(
 function isRegistrationStatus(value: string): value is RegistrationStatus {
   return VALID_STATUSES.has(value);
 }
-const VALID_SORT = new Set(["start_date", "registered_at", "confirmed_at"]);
+const VALID_SORT = new Set(["start_date", "created_at", "confirmed_at"]);
 const VALID_ORDER = new Set(["asc", "desc"]);
 
 type TournamentRow = {
@@ -42,7 +41,6 @@ type TournamentRow = {
   base_minutes: number;
   increment_seconds: number;
   delay_seconds: number;
-  entry_fees: EntryFee[];
   status: string;
 };
 
@@ -56,9 +54,10 @@ type RefundRow = {
 type RegistrationRow = {
   id: string;
   player_id: string | null;
-  fee_tier: string;
+  fee: { tier: string; amount_cents: number };
   status: string;
-  registered_at: string;
+  cancellation_reason: string | null;
+  created_at: string;
   confirmed_at: string | null;
   current_payment_id: string | null;
   tournaments: TournamentRow;
@@ -212,10 +211,10 @@ async function handleGet(request: NextRequest): Promise<NextResponse> {
   let query = supabaseAdmin
     .from("registrations")
     .select(
-      `id, player_id, fee_tier, status, registered_at, confirmed_at, current_payment_id,
+      `id, player_id, status, cancellation_reason, created_at, confirmed_at, current_payment_id,
+      fee:tournament_entry_fees!registrations_tournament_id_entry_fee_id_fkey(tier, amount_cents),
       tournaments!inner (
-        id, slug, name, start_date, end_date, timezone, venue_name, venue_state, time_control_category, rounds, format, base_minutes, increment_seconds, delay_seconds, status,
-        entry_fees:tournament_entry_fees(*)
+        id, slug, name, start_date, end_date, timezone, venue_name, venue_state, time_control_category, rounds, format, base_minutes, increment_seconds, delay_seconds, status
       ),
       refunds (refund_amount_cents, requested_at, processed_at, failed_at)`,
     )
@@ -224,7 +223,7 @@ async function handleGet(request: NextRequest): Promise<NextResponse> {
     // to a stable "most recently registered first" tiebreak. The requested sort
     // is applied in-memory below because `start_date` lives on the joined
     // tournaments table, which PostgREST cannot use to order the parent rows.
-    .order("registered_at", { ascending: false });
+    .order("created_at", { ascending: false });
 
   if (statuses) {
     query = query.in("status", statuses);
@@ -253,17 +252,6 @@ async function handleGet(request: NextRequest): Promise<NextResponse> {
   ]);
 
   const formatted = rows.map((row) => {
-    const fees = legacyEntryFees(row.tournaments.entry_fees);
-    let entry_fee_cents: number | null = null;
-    if (fees) {
-      if (row.fee_tier === "standard") {
-        entry_fee_cents = fees.standard?.amount_cents ?? null;
-      } else {
-        const tier = fees.additional?.find((t) => t.type === row.fee_tier);
-        entry_fee_cents = tier?.amount_cents ?? null;
-      }
-    }
-
     // Today only a tournament cancellation creates a refund (#477), so this is
     // how a player follows the money the cancellation email promised (#511).
     const refund = registrationRefund(row.refunds);
@@ -291,10 +279,11 @@ async function handleGet(request: NextRequest): Promise<NextResponse> {
         time_control: timeControlOf(row.tournaments),
         status: row.tournaments.status,
       },
-      fee_tier: row.fee_tier,
-      entry_fee_cents,
+      fee_tier: row.fee.tier,
+      entry_fee_cents: row.fee.amount_cents,
       status: row.status,
-      registered_at: row.registered_at,
+      cancellation_reason: row.cancellation_reason,
+      created_at: row.created_at,
       confirmed_at: row.confirmed_at,
       paid_with: paidWith.get(row.id) ?? [],
       reschedule: reschedules.get(row.id) ?? null,
@@ -312,7 +301,7 @@ async function handleGet(request: NextRequest): Promise<NextResponse> {
   const sortKey = (item: (typeof formatted)[number]): string => {
     if (sort === "start_date") return item.tournament.start_date;
     if (sort === "confirmed_at") return item.confirmed_at ?? "";
-    return item.registered_at;
+    return item.created_at;
   };
   const direction = order === "asc" ? 1 : -1;
   // Stable sort (V8) keeps the DB tiebreak order for equal keys.

@@ -145,7 +145,7 @@ BEGIN
   END;
   SELECT status INTO v_status FROM registrations WHERE id = v_reg;
   SELECT count(*) INTO v_count FROM payments WHERE registration_id = v_reg;
-  IF v_status <> 'failed_payment' OR v_count <> 1 THEN
+  IF v_status <> 'cancelled' OR v_count <> 1 THEN
     RAISE EXCEPTION 'U5 FAIL: a refused retry changed the registration (%, % payments)', v_status, v_count;
   END IF;
   RAISE NOTICE 'U5 PASS: a retry is refused once the date of birth says under 18';

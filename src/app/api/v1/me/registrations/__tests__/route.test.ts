@@ -1,5 +1,4 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { feeRow } from "@/test/entry-fees";
 import { appIdFor, playerIdFor } from "@/test/identity";
 import { NextRequest } from "next/server";
 import { GET } from "../route";
@@ -70,9 +69,10 @@ const AUTHENTICATED_USER = { id: "user-123" };
 function makeRegistration(overrides: Record<string, unknown> = {}) {
   return {
     id: "reg-1",
-    fee_tier: "standard",
+    fee: { tier: "standard", amount_cents: 5000 },
     status: "confirmed",
-    registered_at: "2026-02-22T12:00:00Z",
+    cancellation_reason: null,
+    created_at: "2026-02-22T12:00:00Z",
     confirmed_at: "2026-02-22T12:01:30Z",
     tournaments: {
       id: "tournament-1",
@@ -88,7 +88,6 @@ function makeRegistration(overrides: Record<string, unknown> = {}) {
       base_minutes: 10,
       increment_seconds: 5,
       delay_seconds: 0,
-      entry_fees: [feeRow()],
       status: "published",
     },
     ...overrides,
@@ -286,7 +285,7 @@ describe("GET /api/v1/me/registrations", () => {
       expect(item.id).toBe("reg-1");
       expect(item.fee_tier).toBe("standard");
       expect(item.status).toBe("confirmed");
-      expect(item.registered_at).toBe("2026-02-22T12:00:00Z");
+      expect(item.created_at).toBe("2026-02-22T12:00:00Z");
       expect(item.confirmed_at).toBe("2026-02-22T12:01:30Z");
       expect(item.tournament).toEqual({
         id: "tournament-1",
@@ -322,55 +321,32 @@ describe("GET /api/v1/me/registrations", () => {
       expect(json.data[0].tournament.timezone).toBe("Asia/Kuala_Lumpur");
     });
 
-    it("computes entry_fee_cents from standard fee tier", async () => {
-      setQueryResult([makeRegistration({ fee_tier: "standard" })]);
-
-      const res = await GET(makeRequest());
-      const json = await res.json();
-
-      expect(json.data[0].entry_fee_cents).toBe(5000);
-    });
-
-    it("computes entry_fee_cents from additional fee tier", async () => {
+    it("reads entry_fee_cents from the registration's own fee row", async () => {
       setQueryResult([
-        makeRegistration({
-          fee_tier: "early_bird",
-          tournaments: {
-            id: "tournament-1",
-            name: "KL Open Rapid 2026",
-            start_date: "2026-03-15",
-            venue_name: "KLCC",
-            venue_state: "Kuala Lumpur",
-            time_control_category: "rapid",
-            rounds: 7,
-            format: "swiss",
-            base_minutes: 10,
-            increment_seconds: 5,
-            delay_seconds: 0,
-            entry_fees: [
-              feeRow({
-                early_bird_until: "2026-03-01T23:59:59+08:00",
-                early_bird_discount_cents: 1500,
-              }),
-            ],
-            status: "published",
-          },
-        }),
+        makeRegistration({ fee: { tier: "titled_players", amount_cents: 0 } }),
       ]);
 
       const res = await GET(makeRequest());
       const json = await res.json();
 
-      expect(json.data[0].entry_fee_cents).toBe(3500);
+      expect(json.data[0].fee_tier).toBe("titled_players");
+      expect(json.data[0].entry_fee_cents).toBe(0);
     });
 
-    it("sets entry_fee_cents to null for unknown fee tier", async () => {
-      setQueryResult([makeRegistration({ fee_tier: "unknown_tier" })]);
+    it("passes the cancellation reason through", async () => {
+      setQueryResult([
+        makeRegistration({
+          status: "cancelled",
+          cancellation_reason: "payment_failed",
+        }),
+      ]);
 
-      const res = await GET(makeRequest());
-      const json = await res.json();
+      const json = await (await GET(makeRequest())).json();
 
-      expect(json.data[0].entry_fee_cents).toBeNull();
+      expect(json.data[0]).toMatchObject({
+        status: "cancelled",
+        cancellation_reason: "payment_failed",
+      });
     });
 
     it("has no refund when none was issued", async () => {
@@ -493,7 +469,7 @@ describe("GET /api/v1/me/registrations", () => {
     function regWithStart(id: string, startDate: string, registeredAt: string) {
       return makeRegistration({
         id,
-        registered_at: registeredAt,
+        created_at: registeredAt,
         tournaments: {
           ...makeRegistration().tournaments,
           start_date: startDate,
@@ -502,7 +478,7 @@ describe("GET /api/v1/me/registrations", () => {
     }
 
     it("defaults to sorting by tournament start_date ascending", async () => {
-      // DB returns rows in registered_at-desc order; the API re-sorts by start_date.
+      // DB returns rows in created_at-desc order; the API re-sorts by start_date.
       setQueryResult([
         regWithStart("reg-aug", "2026-08-10", "2026-02-01T00:00:00Z"),
         regWithStart("reg-jul", "2026-07-05", "2026-01-01T00:00:00Z"),
@@ -536,7 +512,7 @@ describe("GET /api/v1/me/registrations", () => {
     });
 
     it("breaks start_date ties by most recently registered first", async () => {
-      // Same start_date; DB base order is registered_at desc, preserved by the
+      // Same start_date; DB base order is created_at desc, preserved by the
       // stable sort so the newer registration stays on top.
       setQueryResult([
         regWithStart("reg-new", "2026-07-05", "2026-03-01T00:00:00Z"),
@@ -552,13 +528,13 @@ describe("GET /api/v1/me/registrations", () => {
       ]);
     });
 
-    it("can sort by registered_at when requested", async () => {
+    it("can sort by created_at when requested", async () => {
       setQueryResult([
         regWithStart("reg-aug", "2026-08-10", "2026-01-01T00:00:00Z"),
         regWithStart("reg-jul", "2026-07-05", "2026-02-01T00:00:00Z"),
       ]);
       const req = makeRequest(
-        "http://localhost/api/v1/me/registrations?sort=registered_at&order=asc",
+        "http://localhost/api/v1/me/registrations?sort=created_at&order=asc",
       );
 
       const res = await GET(req);
