@@ -1,4 +1,4 @@
-app = "mychesstour-chip-send"
+app = "mychesstour"
 primary_region = "sin"
 
 [http_service]
