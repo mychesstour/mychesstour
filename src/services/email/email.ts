@@ -13,6 +13,7 @@ import { formatRinggit } from "@/services/payouts/format";
 import { pageUrl } from "@/i18n/urls";
 import { intlLocale, type Locale } from "@/i18n/locales";
 import { MESSAGES } from "@/i18n/messages";
+import type { RefundOption } from "@/services/reschedules/refund-option";
 
 function emailCopy(locale: Locale) {
   return createTranslator({
@@ -186,9 +187,31 @@ export interface RescheduleDates {
   timeZone: string;
 }
 
+function rescheduleChoice(
+  t: ReturnType<typeof emailCopy>,
+  refund: RefundOption,
+  about: string | null,
+): string {
+  if (refund !== "available") {
+    return escapeHtml(
+      t(
+        refund === "free"
+          ? "tournamentRescheduled.freeEntry"
+          : "tournamentRescheduled.chargedBack",
+        whom(about),
+      ),
+    );
+  }
+  const chooseBy = escapeHtml(
+    t("tournamentRescheduled.chooseBy", { deadline: "{{choiceDeadline}}" }),
+  ).replace("{{choiceDeadline}}", "<strong>{{choiceDeadline}}</strong>");
+  return `<strong>${escapeHtml(t("tournamentRescheduled.choiceLabel"))}</strong> ${escapeHtml(t("tournamentRescheduled.choice", whom(about)))} ${chooseBy}`;
+}
+
 export async function sendTournamentRescheduledEmail(
   email: string,
   params: {
+    refund: RefundOption;
     recipientName: string;
     tournamentName: string;
     aboutPlayer?: string | null;
@@ -203,7 +226,17 @@ export async function sendTournamentRescheduledEmail(
   const { dates } = params;
   const html = loadTemplate("tournament-rescheduled.html", locale)
     .replace(/\{\{lead\}\}/g, escapeHtml(t("tournamentRescheduled.lead", whom(about))))
-    .replace(/\{\{choice\}\}/g, escapeHtml(t("tournamentRescheduled.choice", whom(about))))
+    .replace(/\{\{choice\}\}/g, rescheduleChoice(t, params.refund, about))
+    .replace(
+      /\{\{ctaLabel\}\}/g,
+      escapeHtml(
+        t(
+          params.refund === "available"
+            ? "tournamentRescheduled.choose"
+            : "tournamentRescheduled.view",
+        ),
+      ),
+    )
     .replace(
       /\{\{footerReason\}\}/g,
       escapeHtml(t("tournamentRescheduled.footerReason", whom(about))),

@@ -2361,6 +2361,12 @@
     "tournamentRescheduled": {
       "lead": "{subject, select, self {We're writing to let you know that} other {We're writing to let you know that {player}''s tournament}}",
       "choice": "{subject, select, self {You can keep your place on the new dates or take a full refund of your entry fee.} other {You can keep {player}''s place on the new dates or take a full refund of the entry fee.}}",
+      "choiceLabel": "Your choice:",
+      "chooseBy": "Choose on My Tournaments by {deadline}. If no choice is made by then, the place is kept and nothing is refunded.",
+      "freeEntry": "{subject, select, self {Your place is kept on the new dates. Your entry was free, so there is nothing to refund and nothing you need to do.} other {{player}''s place is kept on the new dates. The entry was free, so there is nothing to refund and nothing you need to do.}}",
+      "chargedBack": "{subject, select, self {The payment for your entry was disputed and returned by the bank, so there is no refund to choose.} other {The payment for {player}''s entry was disputed and returned by the bank, so there is no refund to choose.}}",
+      "choose": "Choose Now",
+      "view": "View My Tournaments",
       "footerReason": "{subject, select, self {You received this email because you are registered for} other {You received this email because {player} is registered for}}",
       "subject": "{subject, select, self {{tournament} has new dates} other {{tournament}, which {player} entered, has new dates}}"
     },

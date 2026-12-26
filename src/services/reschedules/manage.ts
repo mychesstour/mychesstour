@@ -1,4 +1,6 @@
 import { supabaseAdmin } from "@/services/supabase/admin";
+import { loadChargedBackIds } from "@/services/registrations/charged-back";
+import { openToChoice } from "./refund-option";
 
 export interface ManageReschedule {
   pending: { new_start_date: string; new_end_date: string } | null;
@@ -21,7 +23,15 @@ type RequestRow = {
   new_start_date: string;
   new_end_date: string;
   choice_deadline: string | null;
-  choices: { choice: "keep" | "refund" | null }[] | null;
+  choices:
+    | {
+        choice: "keep" | "refund" | null;
+        registration: {
+          id: string;
+          payment: { gross_amount_cents: number } | null;
+        };
+      }[]
+    | null;
 };
 
 export async function loadManageReschedule(
@@ -30,7 +40,7 @@ export async function loadManageReschedule(
   const { data, error } = await supabaseAdmin
     .from("tournament_reschedule_requests")
     .select(
-      "status, old_start_date, old_end_date, new_start_date, new_end_date, choice_deadline, choices:tournament_reschedule_responses(choice)",
+      "status, old_start_date, old_end_date, new_start_date, new_end_date, choice_deadline, choices:tournament_reschedule_responses(choice, registration:registrations(id, payment:payments!current_payment_id(gross_amount_cents)))",
     )
     .eq("tournament_id", tournamentId)
     .in("status", ["pending", "approved"])
@@ -43,7 +53,12 @@ export async function loadManageReschedule(
   const approved = rows.find(
     (r) => r.status === "approved" && r.choice_deadline,
   );
-  const choices = approved?.choices ?? [];
+  let choices = approved?.choices ?? [];
+  if (choices.length > 0) {
+    const chargedBack = await loadChargedBackIds([tournamentId]);
+    if (chargedBack.error) return { error: chargedBack.error };
+    choices = openToChoice(choices, chargedBack.ids);
+  }
 
   return {
     data: {

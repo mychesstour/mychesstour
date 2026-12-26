@@ -2361,6 +2361,12 @@
     "tournamentRescheduled": {
       "lead": "{subject, select, self {Kami ingin memaklumkan bahawa} other {Kami ingin memaklumkan bahawa kejohanan {player}}}",
       "choice": "{subject, select, self {Anda boleh mengekalkan tempat anda pada tarikh baharu atau mengambil bayaran balik penuh yuran penyertaan anda.} other {Anda boleh mengekalkan tempat {player} pada tarikh baharu atau mengambil bayaran balik penuh yuran penyertaan.}}",
+      "choiceLabel": "Pilihan anda:",
+      "chooseBy": "Buat pilihan di Kejohanan Saya sebelum {deadline}. Jika tiada pilihan dibuat, tempat itu dikekalkan dan tiada bayaran balik dibuat.",
+      "freeEntry": "{subject, select, self {Tempat anda dikekalkan pada tarikh baharu. Penyertaan anda percuma, jadi tiada bayaran untuk dipulangkan dan anda tidak perlu berbuat apa-apa.} other {Tempat {player} dikekalkan pada tarikh baharu. Penyertaan ini percuma, jadi tiada bayaran untuk dipulangkan dan anda tidak perlu berbuat apa-apa.}}",
+      "chargedBack": "{subject, select, self {Bayaran untuk penyertaan anda telah dipertikaikan dan dipulangkan oleh bank, jadi tiada bayaran balik untuk dipilih.} other {Bayaran untuk penyertaan {player} telah dipertikaikan dan dipulangkan oleh bank, jadi tiada bayaran balik untuk dipilih.}}",
+      "choose": "Pilih Sekarang",
+      "view": "Lihat Kejohanan Saya",
       "footerReason": "{subject, select, self {Anda menerima e-mel ini kerana anda berdaftar untuk} other {Anda menerima e-mel ini kerana {player} berdaftar untuk}}",
       "subject": "{subject, select, self {{tournament} mempunyai tarikh baharu} other {{tournament}, yang disertai {player}, mempunyai tarikh baharu}}"
     },
