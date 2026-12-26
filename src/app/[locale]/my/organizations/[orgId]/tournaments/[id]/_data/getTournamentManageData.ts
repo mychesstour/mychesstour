@@ -213,7 +213,7 @@ const UNAUTHENTICATED: TournamentManageFailure = {
 };
 
 // Reads everything the tournament management view needs (tournament details,
-// registration stats, participant roster, and refunds when `canViewRefunds`).
+// registration stats, participant roster, refunds and chargebacks when allowed).
 // Performs NO access check — callers gate first. `orgId`, when given, also
 // scopes the read to that organization so an org manager can't reach another
 // org's tournament by id.
@@ -221,6 +221,7 @@ async function loadTournamentManageData(
   id: string,
   orgId: string | null,
   canViewRefunds: boolean,
+  canViewChargebacks: boolean,
 ): Promise<TournamentManageResult> {
   const supabase = await createClient();
   let query = supabase
@@ -321,7 +322,7 @@ async function loadTournamentManageData(
   }
 
   let chargebacks: ManageChargeback[] | null = null;
-  if (canViewRefunds) {
+  if (canViewChargebacks) {
     const loaded = await loadChargebacks(id);
     if (loaded.error) {
       return internalError(
@@ -431,9 +432,17 @@ export const getTournamentManageData = cache(
 
     // The "Org refund managers can view tournament refunds" RLS policy's gate.
     // Owners and admins hold it today, but the role mapping is data.
-    const canViewRefunds = await hasOrgPermission(orgId, "refund.read");
+    const [canViewRefunds, canViewChargebacks] = await Promise.all([
+      hasOrgPermission(orgId, "refund.read"),
+      hasOrgPermission(orgId, "chargeback.read"),
+    ]);
 
-    return loadTournamentManageData(id, orgId, canViewRefunds);
+    return loadTournamentManageData(
+      id,
+      orgId,
+      canViewRefunds,
+      canViewChargebacks,
+    );
   },
 );
 
@@ -457,7 +466,15 @@ export const getAdminTournamentManageData = cache(
       };
     }
 
-    const canViewRefunds = await hasGlobalPermission("platform.refund.read");
-    return loadTournamentManageData(id, null, canViewRefunds);
+    const [canViewRefunds, canViewChargebacks] = await Promise.all([
+      hasGlobalPermission("platform.refund.read"),
+      hasGlobalPermission("platform.chargeback.read"),
+    ]);
+    return loadTournamentManageData(
+      id,
+      null,
+      canViewRefunds,
+      canViewChargebacks,
+    );
   },
 );

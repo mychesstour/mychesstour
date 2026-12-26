@@ -29,7 +29,7 @@ vi.mock("@/services/supabase/admin", () => ({
 import { POST } from "../route";
 
 const ADMIN_USER_ID = "aaaaaaaa-0000-0000-0000-000000000001";
-const CHARGEBACK_ID = "cccccccc-0000-0000-0000-000000000001";
+const CHARGEBACK_ID = "42";
 
 const close = (id = CHARGEBACK_ID) =>
   POST(
@@ -52,10 +52,13 @@ beforeEach(() => {
 });
 
 describe("POST /api/v1/admin/chargebacks/[id]/close", () => {
-  it("refuses a malformed id", async () => {
-    expect((await close("nope")).status).toBe(400);
-    expect(mockAdminRpc).not.toHaveBeenCalled();
-  });
+  it.each(["nope", "0", "07", "-1", "1.5", "2147483648"])(
+    "refuses the id %s",
+    async (id) => {
+      expect((await close(id)).status).toBe(400);
+      expect(mockAdminRpc).not.toHaveBeenCalled();
+    },
+  );
 
   it("requires a platform admin", async () => {
     mockRpc.mockResolvedValue({ data: false, error: null });
@@ -67,10 +70,10 @@ describe("POST /api/v1/admin/chargebacks/[id]/close", () => {
     const res = await close();
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({
-      data: { chargeback_id: CHARGEBACK_ID, status: "lost" },
+      data: { chargeback_id: 42, status: "lost" },
     });
     expect(mockAdminRpc).toHaveBeenCalledWith("close_chargeback", {
-      p_chargeback_id: CHARGEBACK_ID,
+      p_chargeback_id: 42,
       p_admin_id: appIdFor(ADMIN_USER_ID),
     });
   });
