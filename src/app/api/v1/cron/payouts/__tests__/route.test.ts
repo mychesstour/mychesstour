@@ -97,6 +97,7 @@ import {
   MIN_PAYOUT_CENTS,
   PAYOUT_CONCURRENCY,
   PAYOUT_HOLD_DAYS,
+  PAYOUT_MAX_FAILURES,
   PAYOUT_STUCK_HOURS,
 } from "@/services/payouts/constants";
 
@@ -222,6 +223,7 @@ describe("POST /api/v1/cron/payouts", () => {
     expect(mockRpc).toHaveBeenCalledWith("list_payable_tournaments", {
       p_hold_days: PAYOUT_HOLD_DAYS,
       p_min_cents: MIN_PAYOUT_CENTS,
+      p_max_failures: PAYOUT_MAX_FAILURES,
     });
     expect(mockRpc).toHaveBeenCalledWith("queue_payout", {
       p_tournament_id: "t1",

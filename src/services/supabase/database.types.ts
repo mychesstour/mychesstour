@@ -1902,7 +1902,7 @@ isOneToOne: false
             }[]
                            },
 "list_payable_tournaments":
-{ Args: { "p_as_of"?: string,"p_hold_days": number,"p_min_cents": number }; Returns: {
+{ Args: { "p_as_of"?: string,"p_hold_days": number,"p_max_failures"?: number,"p_min_cents": number }; Returns: {
               "available_cents": number,"end_instant": string,"recipient_organization_id": string,"tournament_id": string,"tournament_name": string
             }[]
                            },
@@ -1950,6 +1950,9 @@ isOneToOne: false
 { Args: { "p_limit"?: number,"p_now"?: string }; Returns: {
               "document_id": string,"organization_id": string,"storage_path": string
             }[]
+                           },
+"payout_failures_in_a_row":
+{ Args: { "p_bank_acc_id": string,"p_tournament_id": string }; Returns: number
                            },
 "payout_recipient_problem":
 { Args: { "p_org_id": string }; Returns: string

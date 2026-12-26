@@ -592,6 +592,7 @@ export type AdminPayoutAlert =
   | "chargeback_reversed"
   | "chargeback_still_open"
   | "duplicate_payment"
+  | "payout_failed"
   | "payout_paid_after_failed"
   | "send_balance_low"
   | "send_balance_empty";
@@ -661,6 +662,13 @@ const ADMIN_ALERTS: Record<
       "A payer completed a second checkout for a registration that was already confirmed, so the money came in twice. The registration stays confirmed on the first payment. The second payment needs refunding, which MY Chess Tour can't do on its own yet: check the purchase below and handle it by hand.",
     subject: "Registration paid twice",
     ctaLabel: "View Tournament",
+  },
+  payout_failed: {
+    headline: "Payout Failed",
+    intro:
+      "A payout to an organizer didn't go through. No money has left, and the organization has been emailed.",
+    subject: "Payout failed",
+    ctaLabel: "View Payouts",
   },
   payout_paid_after_failed: {
     headline: "Failed Payout Paid After All",

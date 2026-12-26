@@ -11,6 +11,8 @@ export const EARLY_PAYOUT_CLOSED_NOTE =
 
 export const PAYOUT_CONCURRENCY = 3;
 
+export const PAYOUT_MAX_FAILURES = 3;
+
 export const PAYOUT_STUCK_HOURS = 24;
 
 export const BANK_REGISTRATION_GRACE_MINUTES = 15;

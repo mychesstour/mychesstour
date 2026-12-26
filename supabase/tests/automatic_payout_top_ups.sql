@@ -11,6 +11,10 @@
 --       with a pending one
 --   T6  the admin's candidate list shows a tournament with a paid automatic
 --       payout and money left, and hides one with a payout in progress
+--   T7  three failures in a row at one bank account take a tournament off the
+--       sweep's list, not the admin's; a payout an admin sends, or a new
+--       account, brings it back. Failures before the send don't count, nor do
+--       another tournament's
 --
 -- HOW TO RUN: paste into the Supabase SQL editor (service role) AFTER applying
 -- the current migrations. It runs inside a transaction that ROLLBACKs at the
@@ -55,6 +59,17 @@ LANGUAGE sql AS $$
                        (SELECT amount_cents FROM payouts WHERE id = p_payout), NULL, NULL);
 $$;
 
+-- now() doesn't move inside the test, so a failure is dated p_days_ago.
+CREATE FUNCTION pg_temp.failed(p_payout uuid, p_instruction bigint, p_days_ago integer) RETURNS void
+LANGUAGE plpgsql AS $$
+BEGIN
+  IF claim_payout_send(p_payout) IS NOT NULL THEN
+    RAISE EXCEPTION 'could not claim payout %', p_payout;
+  END IF;
+  PERFORM settle_payout(p_payout, p_instruction, false, NULL, NULL, 'send_instruction_rejected');
+  UPDATE payouts SET processed_at = now() - make_interval(days => p_days_ago) WHERE id = p_payout;
+END $$;
+
 CREATE FUNCTION pg_temp.error_of(p_sql text) RETURNS text
 LANGUAGE plpgsql AS $$
 BEGIN
@@ -69,6 +84,7 @@ DECLARE
   v_org   uuid;
   v_admin uuid;
   v_t     uuid;
+  v_other uuid;
   v_first uuid;
   v_next  uuid;
   v_err   text;
@@ -165,6 +181,52 @@ BEGIN
   PERFORM pg_temp.paid(v_next, 915007);
   IF (SELECT available_cents FROM list_admin_payout_candidates() WHERE tournament_id = v_t) IS DISTINCT FROM 4300 THEN
     RAISE EXCEPTION 'T6 FAIL: the rest is a candidate again';
+  END IF;
+
+  -- ===== T7: failures in a row ===============================================
+  v_t := pg_temp.ended_tournament(v_org);
+  v_other := pg_temp.ended_tournament(v_org);
+  FOR i IN 1..3 LOOP
+    IF pg_temp.listed(v_t) IS DISTINCT FROM 9300 THEN
+      RAISE EXCEPTION 'T7 FAIL: after % failure(s) the sweep still tries, got %', i - 1, pg_temp.listed(v_t);
+    END IF;
+    PERFORM pg_temp.failed(queue_payout(v_t, NULL, NULL), 915100 + i, 10 - i);
+  END LOOP;
+  IF pg_temp.listed(v_t) IS NOT NULL THEN
+    RAISE EXCEPTION 'T7 FAIL: a third failure in a row stops the sweep';
+  END IF;
+  IF pg_temp.listed(v_other) IS DISTINCT FROM 9300 THEN
+    RAISE EXCEPTION 'T7 FAIL: another tournament paid to the same account is still listed';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM list_admin_payout_candidates() WHERE tournament_id = v_t) THEN
+    RAISE EXCEPTION 'T7 FAIL: an admin can still send it by hand';
+  END IF;
+
+  v_next := queue_payout(v_t, 2000, v_admin);
+  PERFORM claim_payout_send(v_next);
+  PERFORM pg_temp.paid(v_next, 915110);
+  IF pg_temp.listed(v_t) IS DISTINCT FROM 7300 THEN
+    RAISE EXCEPTION 'T7 FAIL: a paid payout starts the sweep again, got %', pg_temp.listed(v_t);
+  END IF;
+
+  FOR i IN 1..3 LOOP
+    PERFORM settle_payout(queue_payout(v_other, NULL, NULL), NULL, false, NULL, NULL, 'bank_account_not_verified');
+  END LOOP;
+  IF pg_temp.listed(v_other) IS DISTINCT FROM 9300 THEN
+    RAISE EXCEPTION 'T7 FAIL: failures before the send do not count';
+  END IF;
+
+  FOR i IN 1..3 LOOP
+    PERFORM pg_temp.failed(queue_payout(v_other, NULL, NULL), 915120 + i, 10 - i);
+  END LOOP;
+  IF pg_temp.listed(v_other) IS NOT NULL THEN
+    RAISE EXCEPTION 'T7 FAIL: the second tournament stops at its own third failure';
+  END IF;
+  PERFORM set_organization_bank_account(v_org, 'MBBEMYKL', 'Maybank', 'Org', '514100009152', v_admin);
+  UPDATE organization_bank_accounts SET status = 'verified', chip_bank_account_id = 991502, checked_at = now()
+    WHERE organization_id = v_org AND is_active;
+  IF pg_temp.listed(v_other) IS DISTINCT FROM 9300 THEN
+    RAISE EXCEPTION 'T7 FAIL: a new bank account starts the sweep again';
   END IF;
 
   RAISE NOTICE 'ALL SCENARIOS PASSED';

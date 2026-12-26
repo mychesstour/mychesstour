@@ -43,11 +43,12 @@ vi.mock("@/services/email/email", () => ({
 
 import {
   notifyAdminsOfEarlyRequest,
+  notifyAdminsOfFailedPayout,
   notifyBeneficiaryNominated,
   notifyEarlyPayoutReviewed,
   notifyNominationResponded,
 } from "../notify";
-import { EARLY_PAYOUT_CLOSED_NOTE } from "../constants";
+import { EARLY_PAYOUT_CLOSED_NOTE, PAYOUT_MAX_FAILURES } from "../constants";
 
 const REQUEST_ID = 7;
 
@@ -156,6 +157,105 @@ describe("notifyAdminsOfEarlyRequest", () => {
     expect(mockAlert).not.toHaveBeenCalled();
     expect(console.error).toHaveBeenCalledWith(
       expect.stringContaining("no platform admins to alert"),
+    );
+  });
+});
+
+describe("notifyAdminsOfFailedPayout", () => {
+  const PAYOUT_ID = "11111111-1111-4111-8111-111111111111";
+
+  function givenFailure(
+    overrides: Record<string, unknown> = {},
+    failures: { data: unknown; error: unknown } = { data: 1, error: null },
+  ) {
+    tables.payouts = [
+      {
+        data: {
+          amount_cents: 93000,
+          tournament_id: "t-1",
+          recipient_org_bank_acc_id: "bank-1",
+          early_payout_request_id: null,
+          sent_at: "2026-12-20T01:00:00Z",
+          failure_reason: "send_instruction_rejected",
+          tournament: { name: "KL Open" },
+          recipient: { name: "KL Chess Club" },
+          ...overrides,
+        },
+        error: null,
+      },
+    ];
+    mockRpc.mockImplementation(async (fn: string) =>
+      fn === "payout_failures_in_a_row"
+        ? failures
+        : { data: [{ email: "a@x.test", first_name: "Aida" }], error: null },
+    );
+  }
+
+  const detail = () => mockAlert.mock.calls[0][1].detail as string;
+
+  it("says why it failed and that the daily run tries again", async () => {
+    givenFailure();
+    await notifyAdminsOfFailedPayout(PAYOUT_ID);
+    expect(mockRpc).toHaveBeenCalledWith("payout_failures_in_a_row", {
+      p_tournament_id: "t-1",
+      p_bank_acc_id: "bank-1",
+    });
+    expect(mockAlert).toHaveBeenCalledExactlyOnceWith("a@x.test", {
+      alert: "payout_failed",
+      recipientName: "Aida",
+      tournamentName: "KL Open",
+      organizationName: "KL Chess Club",
+      amountCents: 93000,
+      detail: expect.stringContaining("Failure 1 of 3 to this bank account."),
+      path: "/admin/payouts",
+    });
+    expect(detail()).toMatch(/^The transfer .+ The next daily run tries again\.$/);
+  });
+
+  it.each([PAYOUT_MAX_FAILURES, PAYOUT_MAX_FAILURES + 1])(
+    "says the daily run has stopped after %i failures",
+    async (count) => {
+      givenFailure({}, { data: count, error: null });
+      await notifyAdminsOfFailedPayout(PAYOUT_ID);
+      expect(detail()).toContain(
+        `failed ${count} times in a row to this bank account, so the daily run has stopped trying`,
+      );
+    },
+  );
+
+  it("points to the request's page for an early payout, which isn't retried", async () => {
+    givenFailure({ early_payout_request_id: 7 });
+    await notifyAdminsOfFailedPayout(PAYOUT_ID);
+    expect(detail()).toContain("isn't tried again automatically");
+    expect(mockAlert.mock.calls[0][1].path).toBe("/admin/payouts/7");
+    expect(mockRpc).not.toHaveBeenCalledWith("payout_failures_in_a_row", expect.anything());
+  });
+
+  it("gives only the reason when the payout never reached the bank", async () => {
+    givenFailure({ sent_at: null, failure_reason: "tournament_cancelled" });
+    await notifyAdminsOfFailedPayout(PAYOUT_ID);
+    expect(detail()).not.toContain("daily run");
+    expect(detail()).not.toBe("");
+  });
+
+  it("still alerts when the failures can't be counted", async () => {
+    givenFailure({}, { data: null, error: { message: "db down" } });
+    await notifyAdminsOfFailedPayout(PAYOUT_ID);
+    expect(mockAlert).toHaveBeenCalledOnce();
+    expect(detail()).not.toContain("null");
+    expect(console.error).toHaveBeenCalledWith(
+      expect.stringContaining("failed to count its failed payouts"),
+      "db down",
+    );
+  });
+
+  it("logs and gives up when the payout can't be loaded", async () => {
+    tables.payouts = [{ data: null, error: { message: "db down" } }];
+    await notifyAdminsOfFailedPayout(PAYOUT_ID);
+    expect(mockAlert).not.toHaveBeenCalled();
+    expect(console.error).toHaveBeenCalledWith(
+      expect.stringContaining("failed to load admin alert data"),
+      "db down",
     );
   });
 });

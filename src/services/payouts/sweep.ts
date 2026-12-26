@@ -9,6 +9,7 @@ import {
   MIN_PAYOUT_CENTS,
   PAYOUT_CONCURRENCY,
   PAYOUT_HOLD_DAYS,
+  PAYOUT_MAX_FAILURES,
   PAYOUT_STUCK_HOURS,
 } from "./constants";
 import { type ExecutePayoutResult, executePayout } from "./execute";
@@ -235,6 +236,7 @@ export async function sweepPayableTournaments(
   const { data, error } = await supabaseAdmin.rpc("list_payable_tournaments", {
     p_hold_days: PAYOUT_HOLD_DAYS,
     p_min_cents: MIN_PAYOUT_CENTS,
+    p_max_failures: PAYOUT_MAX_FAILURES,
   });
   if (error) {
     throw new PayoutPassError("list_payable_tournaments failed", error);

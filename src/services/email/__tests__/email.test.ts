@@ -706,6 +706,18 @@ describe("sendAdminPayoutAlertEmail", () => {
     expect(sent().html).toContain("/admin/payouts|View Payouts");
   });
 
+  it("renders a failed payout alert", async () => {
+    await sendAdminPayoutAlertEmail("admin@example.com", {
+      ...base,
+      alert: "payout_failed",
+      detail: "Failure 1 of 3 to this bank account.",
+      path: "/admin/payouts",
+    });
+    expect(sent().subject).toBe("Payout failed: KL Open");
+    expect(sent().html).toContain("Payout Failed|");
+    expect(sent().html).toContain("|Failure 1 of 3 to this bank account.|");
+  });
+
   it("renders the weekly reminder of an open chargeback", async () => {
     await sendAdminPayoutAlertEmail("admin@example.com", {
       ...base,
