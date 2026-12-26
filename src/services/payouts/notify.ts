@@ -8,6 +8,7 @@ import {
   sendPayoutReviewEmail,
 } from "@/services/email/email";
 import { sendToAll } from "@/services/email/recipients";
+import { EARLY_PAYOUT_CLOSED_NOTE } from "./constants";
 import {
   loadOrganizationRecipients,
   loadPlatformAdminRecipients,
@@ -193,7 +194,12 @@ export async function notifyEarlyPayoutReviewed(
       return;
     }
     const tournament = data.tournament;
-    const approved = data.status === "approved";
+    const outcome =
+      data.status === "approved"
+        ? "approved"
+        : data.review_note === EARLY_PAYOUT_CLOSED_NOTE
+          ? "closed"
+          : "declined";
 
     const recipients = await loadOrganizationRecipients([tournament.organization_id]);
     await sendToAll(
@@ -203,8 +209,9 @@ export async function notifyEarlyPayoutReviewed(
           recipientName: r.name,
           tournamentName: tournament.name ?? translatorFor(r.locale)("Emails.tournamentFallback"),
           amountCents: data.amount_cents,
-          approved,
-          rejectionReason: approved ? undefined : (data.review_note ?? undefined),
+          outcome,
+          rejectionReason:
+            outcome === "declined" ? (data.review_note ?? undefined) : undefined,
         }, r.locale),
       `payout review email(s) for early payout request ${requestId}`,
     );

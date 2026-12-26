@@ -1031,6 +1031,16 @@ BEGIN
   RETURN v_t;
 END $$;
 
+-- Moves the tournament's two days so it ends on p_end: an early payout can
+-- only be requested before the end.
+CREATE FUNCTION pg_temp.move_end(p_t uuid, p_end date) RETURNS void
+LANGUAGE plpgsql AS $$
+BEGIN
+  PERFORM set_config('app.reschedule_tournament_id', p_t::text, true);
+  UPDATE tournaments SET start_date = p_end - 1, end_date = p_end WHERE id = p_t;
+  PERFORM set_config('app.reschedule_tournament_id', '', true);
+END $$;
+
 -- Whether list_payable_tournaments lists p_t at p_as_of.
 CREATE FUNCTION pg_temp.payable(p_t uuid, p_as_of timestamptz DEFAULT now())
 RETURNS boolean
@@ -1163,7 +1173,9 @@ BEGIN
   -- request reserves nothing.
   v_t := pg_temp.ended_tournament(v_org, v_ended);
   UPDATE tournaments SET registration_closed_at = registration_deadline WHERE id = v_t;
+  PERFORM pg_temp.move_end(v_t, current_date + 10);
   v_rq := request_early_payout(v_t, v_owner, 4000, 'Venue deposit');
+  PERFORM pg_temp.move_end(v_t, v_ended);
   IF (SELECT l.available_cents FROM list_payable_tournaments(3, 1000) l WHERE l.tournament_id = v_t) IS DISTINCT FROM 5300 THEN
     RAISE EXCEPTION 'S3 FAIL: the sweep does not hold back a pending early request';
   END IF;
@@ -1174,7 +1186,9 @@ BEGIN
   -- Approved, its transfer is live and keeps the tournament off the list.
   v_t := pg_temp.ended_tournament(v_org, v_ended);
   UPDATE tournaments SET registration_closed_at = registration_deadline WHERE id = v_t;
+  PERFORM pg_temp.move_end(v_t, current_date + 10);
   PERFORM review_payout_request(request_early_payout(v_t, v_owner, 4000, 'Venue deposit'), v_reviewer, 'approve', NULL);
+  PERFORM pg_temp.move_end(v_t, v_ended);
   IF pg_temp.payable(v_t) THEN RAISE EXCEPTION 'S3 FAIL: payable with an early transfer live'; END IF;
 
   -- A failed automatic payout is retried.

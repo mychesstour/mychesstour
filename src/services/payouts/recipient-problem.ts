@@ -26,6 +26,7 @@ export function describeBlockReason(code: string): string {
 
 const EARLY_PAYOUT_PROBLEMS: Record<string, ErrorKey> = {
   tournament_not_published: "earlyNotPublished",
+  tournament_ended: "earlyTournamentEnded",
   beneficiary_set: "earlyBeneficiarySet",
   early_payout_limit_reached: "earlyLimitReached",
   early_payout_in_flight: "earlyInFlight",

@@ -29,7 +29,7 @@ export interface PayoutHistoryItem {
   kind: "automatic" | "early";
   amount_cents: number;
   status: "pending" | "processing" | "paid" | "failed";
-  request_status: "pending" | "approved" | "rejected";
+  request_status: "pending" | "approved" | "rejected" | "closed";
   /** The organizer's reason, for an early request. */
   reason: string | null;
   review_note: string | null;
@@ -177,7 +177,15 @@ function HistoryRow({ payout: p }: { payout: PayoutHistoryItem }) {
             label: t("status.declined"),
             className: "bg-danger/15 text-danger border border-danger/20",
           }
-        : { label: t(`status.${p.status}`), className: STATUS_CLASS[p.status] };
+        : p.request_status === "closed"
+          ? {
+              label: t("status.closed"),
+              className: "bg-warning/15 text-warning border border-warning/20",
+            }
+          : {
+              label: t(`status.${p.status}`),
+              className: STATUS_CLASS[p.status],
+            };
   return (
     <div className="border-border flex flex-col gap-1 border-b px-5 py-3.5 last:border-b-0">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -205,6 +213,11 @@ function HistoryRow({ payout: p }: { payout: PayoutHistoryItem }) {
       {p.reason && (
         <p className="font-lato text-text-muted text-xs">
           {t("for", { reason: p.reason })}
+        </p>
+      )}
+      {p.request_status === "closed" && (
+        <p className="font-lato text-text-muted text-xs">
+          {t("closedReason")}
         </p>
       )}
       {p.review_note && (

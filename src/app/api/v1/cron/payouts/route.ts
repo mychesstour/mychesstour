@@ -15,6 +15,10 @@ import {
   checkChipSendBalance,
 } from "@/services/payouts/balance";
 import {
+  type UnreviewedRequestStats,
+  closeUnreviewedEarlyRequests,
+} from "@/services/payouts/unreviewed";
+import {
   type BankRegistrationStats,
   registerPendingBankAccounts,
 } from "@/services/payouts/bank-account";
@@ -37,6 +41,7 @@ interface RunStats {
   bankAccounts: BankRegistrationStats | null;
   stuck: PassStats | null;
   retried: PassStats | null;
+  unreviewed: UnreviewedRequestStats | null;
   sweep: SweepStats | null;
   winnerReminders: WinnerReminderStats | null;
 }
@@ -62,7 +67,8 @@ async function runPass<T>(
  * .github/workflows/organizer-payouts.yml) that POSTs here with the shared
  * CRON_SECRET. Re-registers bank accounts still waiting on a CHIP Send verdict
  * (src/services/payouts/bank-account.ts), reconciles stuck payouts, retries
- * pending ones, then pays every tournament whose automatic payout has fallen due
+ * pending ones, closes early payout requests nobody reviewed before the end
+ * (src/services/payouts/unreviewed.ts), then pays every tournament whose automatic payout has fallen due
  * (src/services/payouts/sweep.ts).
  *
  * Per-payout failures are counted and skipped, never failing the whole run. A pass
@@ -100,6 +106,10 @@ async function handlePost(request: NextRequest): Promise<NextResponse> {
     ),
     stuck: await runPass("stuck payout", () => reconcileStuckPayouts()),
     retried: await runPass("pending payout", retryPendingPayouts),
+    unreviewed: await runPass(
+      "unreviewed early payout request",
+      closeUnreviewedEarlyRequests,
+    ),
     sweep: await runPass("payable tournament", sweepPayableTournaments),
     winnerReminders: await runPass("winner reminder", sendWinnerReminders),
   };
@@ -111,6 +121,7 @@ async function handlePost(request: NextRequest): Promise<NextResponse> {
     !stats.bankAccounts ||
     !stats.stuck ||
     !stats.retried ||
+    !stats.unreviewed ||
     !stats.sweep ||
     !stats.winnerReminders
   ) {

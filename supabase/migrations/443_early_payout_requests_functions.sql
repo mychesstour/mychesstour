@@ -11,6 +11,8 @@
 -- overview, so the dashboard explains a refusal before the organizer hits
 -- it. In order:
 --   tournament_not_found, tournament_cancelled, tournament_not_published
+--   tournament_ended         what is left goes out in the automatic payout;
+--                            this also stops a failed transfer's retry
 --   beneficiary_set          third-party payouts are final-only: the
 --                            organizing org would owe the claw-back on money
 --                            that went elsewhere
@@ -51,6 +53,9 @@ BEGIN
   END IF;
   IF v_tournament.status <> 'published' THEN
     RETURN 'tournament_not_published';
+  END IF;
+  IF tournament_end_instant(p_tournament_id) <= now() THEN
+    RETURN 'tournament_ended';
   END IF;
   IF EXISTS (SELECT 1 FROM tournament_details
              WHERE tournament_id = p_tournament_id

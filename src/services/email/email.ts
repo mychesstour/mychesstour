@@ -531,30 +531,34 @@ export async function sendWinnersReminderEmail(
   }
 }
 
+export type PayoutReviewOutcome = "approved" | "declined" | "closed";
+
+const PAYOUT_REVIEW_TEMPLATES: Record<PayoutReviewOutcome, string> = {
+  approved: "payout-request-approved.html",
+  declined: "payout-request-rejected.html",
+  closed: "payout-request-closed.html",
+};
+
 export async function sendPayoutReviewEmail(
   email: string,
   params: {
     recipientName: string;
     tournamentName: string;
     amountCents: number;
-    approved: boolean;
+    outcome: PayoutReviewOutcome;
     rejectionReason?: string;
   },
   locale: Locale,
 ) {
   const t = emailCopy(locale);
 
-  const template = params.approved
-    ? "payout-request-approved.html"
-    : "payout-request-rejected.html";
-
-  let html = loadTemplate(template, locale)
+  let html = loadTemplate(PAYOUT_REVIEW_TEMPLATES[params.outcome], locale)
     .replace(/\{\{recipientName\}\}/g, escapeHtml(greeting(params.recipientName, t)))
     .replace(/\{\{tournamentName\}\}/g, escapeHtml(params.tournamentName))
     .replace(/\{\{amount\}\}/g, formatRinggit(params.amountCents, locale))
     .replace(/\{\{dashboardUrl\}\}/g, pageUrl("/my/organizations", locale));
 
-  if (!params.approved) {
+  if (params.outcome === "declined") {
     html = html.replace(
       /\{\{rejectionReason\}\}/g,
       escapeHtml(params.rejectionReason ?? ""),
@@ -562,7 +566,7 @@ export async function sendPayoutReviewEmail(
   }
 
   const subject = t("payoutReview.subject", {
-    approved: yesNo(params.approved),
+    outcome: params.outcome,
     tournament: params.tournamentName,
   });
 

@@ -620,7 +620,7 @@ describe("sendPayoutReviewEmail", () => {
   const sent = () => mockSend.mock.calls[0][0] as { html: string; subject: string };
 
   it("uses the approved template and subject when approved", async () => {
-    await sendPayoutReviewEmail("o@example.com", { ...base, approved: true }, "en");
+    await sendPayoutReviewEmail("o@example.com", { ...base, outcome: "approved" }, "en");
     expect(mockLoadTemplate).toHaveBeenCalledWith("payout-request-approved.html", "en");
     expect(sent().subject).toMatch(/early payout request for KL Open was approved/);
     expect(sent().html).toContain("RM 2,500.00");
@@ -629,7 +629,7 @@ describe("sendPayoutReviewEmail", () => {
   it("uses the rejected template with the escaped reason when declined", async () => {
     await sendPayoutReviewEmail("o@example.com", {
       ...base,
-      approved: false,
+      outcome: "declined",
       rejectionReason: "Send <the> invoice",
     }, "en");
     expect(mockLoadTemplate).toHaveBeenCalledWith("payout-request-rejected.html", "en");
@@ -637,11 +637,18 @@ describe("sendPayoutReviewEmail", () => {
     expect(sent().html).toContain("Send &lt;the&gt; invoice");
   });
 
+  it("says a request was closed, with no reason, when the tournament ended first", async () => {
+    await sendPayoutReviewEmail("o@example.com", { ...base, outcome: "closed" }, "en");
+    expect(mockLoadTemplate).toHaveBeenCalledWith("payout-request-closed.html", "en");
+    expect(sent().subject).toMatch(/early payout request for KL Open was closed/);
+    expect(sent().html).toContain("RM 2,500.00");
+  });
+
   it("escapes the tournament name", async () => {
     await sendPayoutReviewEmail("o@example.com", {
       ...base,
       tournamentName: "<b>Open</b>",
-      approved: true,
+      outcome: "approved",
     }, "en");
     expect(sent().html).toContain("&lt;b&gt;Open&lt;/b&gt;");
   });
@@ -650,7 +657,7 @@ describe("sendPayoutReviewEmail", () => {
     mockSend.mockResolvedValue({ error: { message: "nope" } });
     vi.spyOn(console, "error").mockImplementation(() => {});
     await expect(
-      sendPayoutReviewEmail("o@example.com", { ...base, approved: true }, "en"),
+      sendPayoutReviewEmail("o@example.com", { ...base, outcome: "approved" }, "en"),
     ).rejects.toThrow(/nope/);
   });
 });

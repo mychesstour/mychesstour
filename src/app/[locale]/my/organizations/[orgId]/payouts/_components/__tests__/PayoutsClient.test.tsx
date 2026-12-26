@@ -87,4 +87,11 @@ describe("PayoutsClient early payouts", () => {
     expect(screen.getByText("Declined")).toBeTruthy();
     expect(screen.getByText("Declined: Send the invoice")).toBeTruthy();
   });
+
+  it("labels a request closed at the end of the tournament, not declined", () => {
+    renderClient({ payouts: [{ ...EARLY, request_status: "closed" }] });
+    expect(screen.getByText("Closed")).toBeTruthy();
+    expect(screen.getByText(/ended before this request was reviewed/)).toBeTruthy();
+    expect(screen.queryByText(/Declined/)).toBeNull();
+  });
 });
