@@ -2,7 +2,6 @@ import { NextRequest, NextResponse } from "next/server";
 import { revalidateTag } from "next/cache";
 import { supabaseAdmin } from "@/services/supabase/admin";
 import {
-  UUID_RE,
   authorizePlatformAdmin,
   errorResponse,
 } from "@/app/api/v1/admin/_lib/authorize";
@@ -22,6 +21,7 @@ import {
 } from "@/services/reschedules/notify";
 
 const CONTEXT = "PATCH /api/v1/admin/tournament-reschedules/[id]";
+const ID_RE = /^[1-9]\d{0,9}$/;
 
 const NOT_ALLOWED_MESSAGES: Record<string, string> = {
   tournament_not_published:
@@ -49,7 +49,7 @@ async function handlePatch(
 ): Promise<NextResponse> {
   const { id } = await params;
 
-  if (!UUID_RE.test(id)) {
+  if (!ID_RE.test(id)) {
     return errorResponse("VALIDATION_ERROR", "Invalid request ID", 400);
   }
 
@@ -91,7 +91,7 @@ async function handlePatch(
     .select(
       "reason, old_start_date, old_end_date, new_start_date, new_end_date, tournament:tournaments!inner(id, slug, name, timezone, organization_id)",
     )
-    .eq("id", id)
+    .eq("id", Number(id))
     .maybeSingle();
 
   if (loadError) return internalErrorResponse(`${CONTEXT}: load`, loadError);

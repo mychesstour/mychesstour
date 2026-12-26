@@ -2110,6 +2110,7 @@
     "rescheduleNotPaid": "No player has paid yet, so change the dates by editing the tournament",
     "rescheduleCancellationPending": "This tournament has a cancellation request under review",
     "reschedulePending": "A reschedule request for this tournament is already pending review",
+    "rescheduleAlreadyUsed": "This tournament has already been rescheduled once, so it can't be moved again",
     "rescheduleChoiceInvalid": "Choose keep or refund",
     "rescheduleChoiceNotFound": "There is no change of dates to answer for this registration",
     "rescheduleChoiceClosed": "The time to choose has passed, so the place is kept",

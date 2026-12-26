@@ -15,16 +15,16 @@ export const metadata: Metadata = {
 export type RescheduleStatus = "pending" | "approved" | "rejected";
 
 export interface RescheduleRequest {
-  id: string;
+  id: number;
   reason: string;
   status: RescheduleStatus;
-  rejection_reason: string | null;
+  review_note: string | null;
   old_start_date: string;
   old_end_date: string;
   new_start_date: string;
   new_end_date: string;
   choice_deadline: string | null;
-  created_at: string;
+  requested_at: string;
   tournament: {
     id: string;
     name: string;
@@ -54,14 +54,14 @@ export default async function AdminReschedulesPage() {
   const { data: rows, error } = await supabaseAdmin
     .from("tournament_reschedule_requests")
     .select(
-      `id, reason, status, rejection_reason, old_start_date, old_end_date,
-       new_start_date, new_end_date, choice_deadline, created_at,
+      `id, reason, status, review_note, old_start_date, old_end_date,
+       new_start_date, new_end_date, choice_deadline, requested_at,
        tournament:tournaments(id, name, timezone,
          organization:organizations!organization_id(id, name)),
        requester:users!requested_by(...players!user_id(first_name, last_name)),
        choices:tournament_reschedule_choices(choice)`,
     )
-    .order("created_at", { ascending: false });
+    .order("requested_at", { ascending: false });
 
   if (error) {
     redirect("/");

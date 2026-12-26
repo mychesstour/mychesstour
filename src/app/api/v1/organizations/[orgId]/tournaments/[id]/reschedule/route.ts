@@ -140,6 +140,21 @@ async function handlePost(
     return failure("CONFLICT", "rescheduleCancellationPending", 409);
   }
 
+  const { count: approvedReschedules, error: approvedErr } = await supabaseAdmin
+    .from("tournament_reschedule_requests")
+    .select("id", { count: "exact", head: true })
+    .eq("tournament_id", id)
+    .eq("status", "approved");
+  if (approvedErr) {
+    return internalErrorResponse(
+      "POST /api/v1/organizations/[orgId]/tournaments/[id]/reschedule: approvedErr",
+      approvedErr,
+    );
+  }
+  if ((approvedReschedules ?? 0) > 0) {
+    return failure("CONFLICT", "rescheduleAlreadyUsed", 409);
+  }
+
   const { data: created, error: insertError } = await supabaseAdmin
     .from("tournament_reschedule_requests")
     .insert({
@@ -152,7 +167,7 @@ async function handlePost(
       new_end_date: body.end_date as string,
     })
     .select(
-      "id, tournament_id, status, reason, old_start_date, old_end_date, new_start_date, new_end_date, created_at",
+      "id, tournament_id, status, reason, old_start_date, old_end_date, new_start_date, new_end_date, requested_at",
     )
     .single();
 
