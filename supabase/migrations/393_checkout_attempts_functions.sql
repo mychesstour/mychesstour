@@ -112,7 +112,17 @@ GRANT EXECUTE ON FUNCTION assert_payer_acts_for(uuid, uuid) TO service_role;
 -- attempt fails, and its other participants' registrations are cancelled
 -- (checkout_superseded). Returns the attempt, its total and due_at, the
 -- superseded CHIP purchases (for the route to cancel) and the lines.
-CREATE FUNCTION start_checkout(p_payer_user_id uuid, p_tournament_id uuid, p_items jsonb)
+--
+-- p_shown_total_cents is the total the payer was shown. A higher total now
+-- (the early bird ended, or the late fee started, while the page was open)
+-- raises PRICE_CHANGED, with the new total in DETAIL, and nothing is
+-- written; a lower one goes through. NULL skips the check.
+CREATE FUNCTION start_checkout(
+  p_payer_user_id     uuid,
+  p_tournament_id     uuid,
+  p_items             jsonb,
+  p_shown_total_cents integer DEFAULT NULL
+)
 RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
@@ -179,7 +189,7 @@ BEGIN
 
   -- What the route checked before calling, checked again under the lock: a
   -- cancellation approved or registration closed in between commits first.
-  IF v_t.status <> 'published' OR v_t.registration_deadline IS NULL OR v_t.max_participants IS NULL
+  IF v_t.status <> 'published' OR v_t.registration_deadline IS NULL
      OR now() >= COALESCE(v_t.registration_closed_at, v_t.registration_deadline) THEN
     RAISE EXCEPTION 'TOURNAMENT_NOT_OPEN: registration for tournament % is not open', p_tournament_id
       USING ERRCODE = 'P0001';
@@ -353,6 +363,11 @@ BEGIN
       USING ERRCODE = 'P0001';
   END IF;
 
+  IF v_total > p_shown_total_cents THEN
+    RAISE EXCEPTION 'PRICE_CHANGED: the total is now % sen, the payer was shown %', v_total, p_shown_total_cents
+      USING ERRCODE = 'P0001', DETAIL = v_total::text;
+  END IF;
+
   UPDATE checkout_attempts SET total_gross_cents = v_total WHERE id = v_attempt_id;
 
   RETURN jsonb_build_object(
@@ -365,5 +380,5 @@ BEGIN
 END;
 $$;
 
-REVOKE EXECUTE ON FUNCTION start_checkout(uuid, uuid, jsonb) FROM PUBLIC, anon, authenticated;
-GRANT EXECUTE ON FUNCTION start_checkout(uuid, uuid, jsonb) TO service_role;
+REVOKE EXECUTE ON FUNCTION start_checkout(uuid, uuid, jsonb, integer) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION start_checkout(uuid, uuid, jsonb, integer) TO service_role;

@@ -46,7 +46,8 @@ DECLARE
   v_count      integer;
 BEGIN
   -- ---- fixtures -----------------------------------------------------------
-  INSERT INTO organizations (name, entity_type) VALUES ('UNDER 18 ORG', 'individual') RETURNING id INTO v_org;
+  v_org := test.organization('UNDER 18 ORG');
+  INSERT INTO organization_pricing_plans (organization_id, plan) VALUES (v_org, 'standard');
   INSERT INTO tournaments (
     organization_id, name, venue_name, venue_state, venue_city,
     start_date, end_date, registration_deadline,

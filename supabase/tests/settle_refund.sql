@@ -2,8 +2,8 @@
 -- DB money-state regression test for the tournament-cancellation refund flow:
 --   * review_tournament_cancellation (003_functions_triggers.sql) queuing a
 --     pending refund per confirmed+paid registration on approve
---   * settle_refund (006_payment_functions.sql) booking the type='refund' ledger
---     row and stamping the refund (idempotent, "already processed" no-op)
+--   * settle_refund booking the refund's 'refund' entry on the ledger (#1119)
+--     and stamping the refund (idempotent, "already processed" no-op)
 --   * the uniq_refund_per_registration guard
 --   * tournament_payout_summary reversing a fully-refunded tournament to zero
 --   * settle_refund's newly_settled / newly_failed flags, which gate the refund
@@ -18,9 +18,8 @@
 -- A failing assertion RAISEs an exception (and rolls back); on success it prints
 -- "ALL SCENARIOS PASSED" via NOTICE.
 --
--- Pricing: entry RM100 (10000c), commission_rate 8 (the default, borne by the
--- organizer) => a paid registration is gross 10000 / fee 800 / organizer
--- commission 800 / player commission 0 / net 9200.
+-- Pricing: entry RM100 (10000c) on the standard plan, 7% borne by the
+-- organizer => a paid registration is gross 10000 / fee 700 / net 9300.
 -- =============================================================================
 
 BEGIN;
@@ -38,7 +37,7 @@ DECLARE
   v_request integer;
   v_refund_a integer; v_refund_b integer;
   v_src     payments;
-  v_ledger  payments;
+  v_ledger  ledger;
   v_count   integer;
   v_amount  integer;
   v_reason  text;
@@ -47,7 +46,8 @@ DECLARE
   v_row     tournament_payout_summary%ROWTYPE;
 BEGIN
   -- ---- fixtures -----------------------------------------------------------
-  INSERT INTO organizations (name, entity_type) VALUES ('REFUND ORG', 'individual') RETURNING id INTO v_org;
+  v_org := test.organization('REFUND ORG');
+  INSERT INTO organization_pricing_plans (organization_id, plan) VALUES (v_org, 'standard');
   v_admin := test.account('refund-admin@test.local', 'Ad', 'T');
   PERFORM test.grant(v_admin, 'platform_admin');
   v_user_a := test.account('refund-a@test.local', 'A', 'T');
@@ -81,12 +81,12 @@ BEGIN
 
   -- ===== R0: the payment is organizer-borne ==================================
   SELECT * INTO v_src FROM payments WHERE id = v_pay_a;
-  IF v_src.gross_amount_cents <> 10000 OR v_src.platform_fee_cents <> 800
-     OR v_src.net_amount_cents <> 9200 THEN
-    RAISE EXCEPTION 'R0 FAIL: expected gross 10000 / fee 800 / net 9200, got % / % / %',
+  IF v_src.gross_amount_cents <> 10000 OR v_src.platform_fee_cents <> 700
+     OR v_src.net_amount_cents <> 9300 THEN
+    RAISE EXCEPTION 'R0 FAIL: expected gross 10000 / fee 700 / net 9300, got % / % / %',
       v_src.gross_amount_cents, v_src.platform_fee_cents, v_src.net_amount_cents;
   END IF;
-  RAISE NOTICE 'R0 PASS — the player paid the entry fee; the organizer bears the 8%%';
+  RAISE NOTICE 'R0 PASS — the player paid the entry fee; the organizer bears the 7%%';
 
   -- C: pending_payment (never settled) — no money, no refund.
   v_res := test.create_registration_with_payment(test.pid(v_user_c), v_tournament, 'standard', 10000);
@@ -135,8 +135,8 @@ BEGIN
   END IF;
   RAISE NOTICE 'R1 PASS — approve queued full pending refunds for paid players only';
 
-  -- ===== R2: settle_refund books the mirrored paid ledger row ================
-  v_res := settle_refund(v_refund_a, 'chip-refund-a', true, 'fpx_b2c');
+  -- ===== R2: settle_refund books the refund on the ledger ====================
+  v_res := settle_refund(v_refund_a, 'chip-refund-a', true);
   IF (v_res->>'settled')::boolean IS NOT TRUE
      OR (v_res->>'newly_settled')::boolean IS NOT TRUE
      OR (v_res->>'newly_failed')::boolean IS NOT FALSE THEN
@@ -144,27 +144,22 @@ BEGIN
   END IF;
 
   SELECT * INTO v_src FROM payments WHERE id = v_pay_a;
-  SELECT * INTO v_ledger FROM payments
-    WHERE registration_id = v_reg_a AND type = 'refund' AND status = 'paid';
-  IF v_ledger.gross_amount_cents <> v_src.gross_amount_cents
-     OR v_ledger.platform_fee_cents <> v_src.platform_fee_cents
-     OR v_ledger.net_amount_cents <> v_src.net_amount_cents THEN
-    RAISE EXCEPTION 'R2 FAIL: refund ledger amounts do not mirror the registration payment';
-  END IF;
-  IF v_ledger.paid_at IS NULL
-     OR (SELECT payment_id FROM refunds WHERE registration_id = v_reg_a AND chip_refund_id = 'chip-refund-a')
-        IS DISTINCT FROM v_ledger.id THEN
-    RAISE EXCEPTION 'R2 FAIL: refund ledger paid_at not set, or the refund doesn''t point at it';
+  SELECT * INTO v_ledger FROM ledger WHERE refund_id = v_refund_a;
+  IF v_ledger.type IS DISTINCT FROM 'refund' OR v_ledger.amount_cents <> -v_src.gross_amount_cents
+     OR v_ledger.payment_id IS DISTINCT FROM v_pay_a
+     OR v_ledger.organization_id IS DISTINCT FROM v_org THEN
+    RAISE EXCEPTION 'R2 FAIL: expected a refund entry of -% on the line and the organizing org, got %',
+      v_src.gross_amount_cents, row_to_json(v_ledger);
   END IF;
 
   IF (SELECT processed_at FROM refunds WHERE id = v_refund_a) IS NULL
      OR (SELECT chip_refund_id FROM refunds WHERE id = v_refund_a) <> 'chip-refund-a' THEN
     RAISE EXCEPTION 'R2 FAIL: refund not stamped processed/chip_refund_id';
   END IF;
-  RAISE NOTICE 'R2 PASS — settle booked a mirrored paid refund ledger row';
+  RAISE NOTICE 'R2 PASS — settle booked the whole line back as a refund entry';
 
   -- ===== R3: settle_refund is idempotent (no duplicate ledger row) ==========
-  v_res := settle_refund(v_refund_a, 'chip-refund-a-DUP', true, NULL);
+  v_res := settle_refund(v_refund_a, 'chip-refund-a-DUP', true);
   IF (v_res->>'already_processed')::boolean IS NOT TRUE THEN
     RAISE EXCEPTION 'R3 FAIL: expected already_processed=true, got %', v_res;
   END IF;
@@ -172,14 +167,14 @@ BEGIN
      OR (v_res->>'newly_failed')::boolean IS NOT FALSE THEN
     RAISE EXCEPTION 'R3 FAIL: a duplicate settle must not report newly_settled/newly_failed, got %', v_res;
   END IF;
-  SELECT count(*) INTO v_count FROM payments WHERE registration_id = v_reg_a AND type = 'refund';
+  SELECT count(*) INTO v_count FROM ledger WHERE refund_id = v_refund_a;
   IF v_count <> 1 THEN
-    RAISE EXCEPTION 'R3 FAIL: refund payment rows=% (expected 1 — no duplicate)', v_count;
+    RAISE EXCEPTION 'R3 FAIL: refund ledger entries=% (expected 1 — no duplicate)', v_count;
   END IF;
   RAISE NOTICE 'R3 PASS — duplicate settle is an idempotent no-op';
 
   -- ===== R4: a refund failure books no ledger row, stays pending ============
-  v_res := settle_refund(v_refund_b, 'chip-refund-b', false, NULL);
+  v_res := settle_refund(v_refund_b, 'chip-refund-b', false);
   IF (v_res->>'settled')::boolean IS NOT FALSE
      OR (v_res->>'newly_settled')::boolean IS NOT FALSE
      OR (v_res->>'newly_failed')::boolean IS NOT TRUE THEN
@@ -189,7 +184,7 @@ BEGIN
   IF v_failed_at IS NULL THEN
     RAISE EXCEPTION 'R4 FAIL: failed_at not stamped on the first failure';
   END IF;
-  IF EXISTS (SELECT 1 FROM payments WHERE registration_id = v_reg_b AND type = 'refund') THEN
+  IF EXISTS (SELECT 1 FROM ledger WHERE refund_id = v_refund_b) THEN
     RAISE EXCEPTION 'R4 FAIL: a failed refund must not book a ledger row';
   END IF;
   IF (SELECT processed_at FROM refunds WHERE id = v_refund_b) IS NOT NULL THEN
@@ -199,7 +194,7 @@ BEGIN
 
   -- ===== R4b: a repeated failure is not "new" (no second failure email) ======
   -- e.g. CHIP redelivering purchase.refund_failure.
-  v_res := settle_refund(v_refund_b, NULL, false, NULL);
+  v_res := settle_refund(v_refund_b, NULL, false);
   IF (v_res->>'newly_failed')::boolean IS NOT FALSE THEN
     RAISE EXCEPTION 'R4b FAIL: a repeated failure reported newly_failed, got %', v_res;
   END IF;
@@ -212,7 +207,7 @@ BEGIN
   RAISE NOTICE 'R4b PASS — repeated failure is not reported as new';
 
   -- ===== R5: retry after failure settles; payout summary nets to zero ========
-  v_res := settle_refund(v_refund_b, 'chip-refund-b2', true, 'visa');
+  v_res := settle_refund(v_refund_b, 'chip-refund-b2', true);
   IF (v_res->>'newly_settled')::boolean IS NOT TRUE THEN
     RAISE EXCEPTION 'R5 FAIL: a retry that clears after a failure must report newly_settled, got %', v_res;
   END IF;
@@ -229,12 +224,10 @@ BEGIN
   IF v_row.total_refunded_cents <> 20000 THEN
     RAISE EXCEPTION 'R5 FAIL: total_refunded_cents=% (expected 20000)', v_row.total_refunded_cents;
   END IF;
-  SELECT sum(platform_fee_cents), sum(net_amount_cents) INTO v_amount, v_count
-  FROM payments
-  WHERE tournament_id = v_tournament AND type = 'refund' AND status = 'paid';
-  IF v_amount <> 1600 OR v_count <> 18400 THEN
-    RAISE EXCEPTION 'R5 FAIL: refunds returned commission %/net % (expected 1600/18400 — MCT gives up its 8%%)',
-      v_amount, v_count;
+  SELECT sum(amount_cents) INTO v_amount FROM ledger
+  WHERE tournament_id = v_tournament AND type = 'refund';
+  IF v_amount <> -20000 THEN
+    RAISE EXCEPTION 'R5 FAIL: refund entries sum to % (expected -20000 — the players get back all they paid)', v_amount;
   END IF;
   RAISE NOTICE 'R5 PASS — retried refund settled; payout summary reversed to zero';
 

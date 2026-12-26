@@ -1,3 +1,4 @@
+import { ageCountingOf } from "@/lib/tournaments/age-cutoff";
 import { describe, expect, it } from "vitest";
 import {
   formatRm,
@@ -9,12 +10,11 @@ import {
   resolvePlayerRating,
   getTournamentDateState,
   getStartingFee,
-  isRestrictedTier,
   listFeeRows,
   paginate,
 } from "../utils";
 import { getTodayInTimeZone } from "@/lib/tournaments/datetime";
-import type { EntryFees } from "../types";
+import { feeRow } from "@/test/entry-fees";
 
 describe("getTournamentDateState", () => {
   it("buckets against the day it is given", () => {
@@ -140,67 +140,42 @@ describe("calculateAge", () => {
 });
 
 describe("checkAgeEligibility", () => {
-  // Event starts 1 July 2026. An "under 12" cap (age_max: 12) admits anyone who
-  // has NOT reached 12 before the start date, i.e. born on/after 2014-07-01.
-  const start = new Date("2026-07-01");
+  const CUTOFF = ageCountingOf({
+    age_cutoff: "january_1",
+    start_date: "2026-07-15",
+  });
+  const birthday = (start_date: string) =>
+    ageCountingOf({ age_cutoff: "birthday", start_date });
 
-  it("admits a player who turns the cap age exactly on the start date (boundary)", () => {
-    expect(checkAgeEligibility(new Date("2014-07-01"), start, null, 12)).toBe(
-      null,
-    );
+  it("admits a U12 player who is 11 on the cutoff, and refuses one who is 12", () => {
+    expect(checkAgeEligibility("2014-02-01", CUTOFF, null, 12)).toBeNull();
+    expect(checkAgeEligibility("2014-01-02", CUTOFF, null, 12)).toBeNull();
+    expect(checkAgeEligibility("2014-01-01", CUTOFF, null, 12)).toBeNull();
+    expect(checkAgeEligibility("2013-12-31", CUTOFF, null, 12)).toBe("too_old");
   });
 
-  it("rejects a player who turned the cap age one day before the start date", () => {
-    expect(checkAgeEligibility(new Date("2014-06-30"), start, null, 12)).toBe(
-      "too_old",
-    );
-  });
-
-  it("rejects a 12y5m player for an age_max 12 tier (the reported regression)", () => {
-    // Born 2014-02-01 → 12 years 5 months on the 2026-07-01 start date.
-    expect(checkAgeEligibility(new Date("2014-02-01"), start, null, 12)).toBe(
-      "too_old",
-    );
-  });
-
-  it("admits a clearly-younger player for an age_max cap", () => {
-    expect(checkAgeEligibility(new Date("2016-01-01"), start, null, 12)).toBe(
-      null,
-    );
-  });
-
-  it("admits a player who reaches the min age exactly on the start date (boundary)", () => {
-    // age_min 17: must have reached 17 by the start → born on/before 2009-07-01.
-    expect(checkAgeEligibility(new Date("2009-07-01"), start, 17, null)).toBe(
-      null,
-    );
-  });
-
-  it("rejects a player who reaches the min age one day after the start date", () => {
-    expect(checkAgeEligibility(new Date("2009-07-02"), start, 17, null)).toBe(
+  it("counts the minimum age as reached on the birthday", () => {
+    expect(checkAgeEligibility("1976-01-01", CUTOFF, 50, null)).toBeNull();
+    expect(checkAgeEligibility("1976-01-02", CUTOFF, 50, null)).toBe(
       "too_young",
     );
   });
 
-  it("checks too_young before too_old when both bounds are set", () => {
-    // Band [12, 15]. A 10-year-old (born 2016-07-01) is too_young.
-    expect(checkAgeEligibility(new Date("2016-07-01"), start, 12, 15)).toBe(
-      "too_young",
-    );
-    // A 16-year-old (born 2010-01-01) is too_old.
-    expect(checkAgeEligibility(new Date("2010-01-01"), start, 12, 15)).toBe(
-      "too_old",
-    );
-    // Squarely inside the band.
-    expect(checkAgeEligibility(new Date("2013-01-01"), start, 12, 15)).toBe(
-      null,
-    );
+  it("checks both ends of a band", () => {
+    expect(checkAgeEligibility("2016-07-01", CUTOFF, 12, 15)).toBe("too_young");
+    expect(checkAgeEligibility("2010-01-01", CUTOFF, 12, 15)).toBe("too_old");
+    expect(checkAgeEligibility("2013-01-01", CUTOFF, 12, 15)).toBeNull();
   });
 
-  it("returns null when no age bounds are set", () => {
-    expect(checkAgeEligibility(new Date("2000-01-01"), start, null, null)).toBe(
-      null,
+  it("gives a 29 February birthday its new age on 1 March", () => {
+    expect(checkAgeEligibility("2008-02-29", birthday("2026-02-28"), 18, null)).toBe(
+      "too_young",
     );
+    expect(checkAgeEligibility("2008-02-29", birthday("2026-03-01"), 18, null)).toBeNull();
+  });
+
+  it("admits anyone when there are no bounds", () => {
+    expect(checkAgeEligibility("2000-01-01", CUTOFF, null, null)).toBeNull();
   });
 });
 
@@ -396,147 +371,88 @@ describe("fee schedule", () => {
   const NOW = new Date("2026-08-01T00:00:00Z");
   const PAST = "2026-07-15T16:00:00Z";
   const FUTURE = "2026-08-15T16:00:00Z";
-
-  // The Selangor case from #258: an under-12 tier is cheapest, the early bird
-  // has ended, and only the standard fee is open to everyone.
-  const selangor: EntryFees = {
-    standard: { entry_fee_id: 1, amount_cents: 4000 },
-    additional: [
-      { entry_fee_id: 2, type: "early_bird", amount_cents: 3200, valid_until: PAST },
-      { entry_fee_id: 2, type: "age_based", amount_cents: 2400, age_min: 0, age_max: 12 },
-    ],
-  };
-
-  describe("isRestrictedTier", () => {
-    it.each([
-      ["an age range", { age_max: 12 }],
-      ["a rating floor", { rating_min: 1800 }],
-      ["a rating cap", { rating_max: 1500 }],
-      ["women only", { gender: "female" as const }],
-      ["OKU", { oku: true }],
-      ["titled players", { titles: ["GM" as const] }],
-    ])("treats a tier with %s as restricted", (_label, extra) => {
-      expect(isRestrictedTier({ entry_fee_id: 2, type: "x", amount_cents: 1, ...extra })).toBe(true);
+  const standard = (early_bird_until: string) =>
+    feeRow({
+      amount_cents: 4000,
+      early_bird_until,
+      early_bird_discount_cents: 800,
     });
-
-    it("treats an early bird (only a deadline) as open to everyone", () => {
-      expect(
-        isRestrictedTier({ entry_fee_id: 2, type: "early_bird", amount_cents: 1, valid_until: FUTURE, titles: [] }),
-      ).toBe(false);
-    });
+  const junior = feeRow({
+    id: 2,
+    tier: "age_based",
+    amount_cents: 2400,
+    max_age: 12,
   });
 
   describe("listFeeRows", () => {
-    it("lists open tiers cheapest first, ended tiers last", () => {
-      const rows = listFeeRows(selangor, NOW);
-      expect(rows.map((r) => [r.type, r.amount_cents, r.expired])).toEqual([
-        ["age_based", 2400, false],
-        ["standard", 4000, false],
-        ["early_bird", 3200, true],
+    it("prices each fee as of now, cheapest first (#353)", () => {
+      const late = feeRow({
+        id: 3,
+        tier: "oku",
+        amount_cents: 3000,
+        late_from: PAST,
+        late_fee_cents: 500,
+      });
+      expect(
+        listFeeRows([late, standard(FUTURE), junior], NOW).map((r) => [
+          r.fee.id,
+          r.amount_cents,
+          r.period,
+          r.restricted,
+        ]),
+      ).toEqual([
+        [2, 2400, "regular", true],
+        [1, 3200, "early_bird", false],
+        [3, 3500, "late", true],
       ]);
     });
 
-    it("sorts by price even when the organizer entered tiers out of order (#353)", () => {
+    it("keeps the organizer's order on a tie", () => {
       const rows = listFeeRows(
-        {
-          standard: { entry_fee_id: 1, amount_cents: 5000 },
-          additional: [
-            { entry_fee_id: 2, type: "titled", amount_cents: 4500, titles: ["FM"] },
-            { entry_fee_id: 2, type: "junior", amount_cents: 2000, age_max: 18 },
-            { entry_fee_id: 2, type: "early_bird", amount_cents: 3500, valid_until: FUTURE },
-          ],
-        },
+        [feeRow({ id: 3, tier: "oku" }), feeRow({ id: 2 })],
         NOW,
       );
-      expect(rows.map((r) => r.amount_cents)).toEqual([2000, 3500, 4500, 5000]);
+      expect(rows.map((r) => r.fee.id)).toEqual([2, 3]);
     });
 
-    it("keeps the organizer's order on a tie, standard after the tiers", () => {
-      const rows = listFeeRows(
-        {
-          standard: { entry_fee_id: 1, amount_cents: 3000 },
-          additional: [
-            { entry_fee_id: 2, type: "b", amount_cents: 3000, age_max: 12 },
-            { entry_fee_id: 2, type: "a", amount_cents: 3000, oku: true },
-          ],
-        },
-        NOW,
-      );
-      expect(rows.map((r) => r.type)).toEqual(["b", "a", "standard"]);
-    });
-
-    it("counts a tier as ended from its valid_until instant", () => {
-      const rows = listFeeRows(
-        {
-          standard: { entry_fee_id: 1, amount_cents: 4000 },
-          additional: [{ entry_fee_id: 2, type: "early_bird", amount_cents: 3000, valid_until: NOW.toISOString() }],
-        },
-        NOW,
-      );
-      expect(rows.find((r) => r.type === "early_bird")?.expired).toBe(true);
-    });
-
-    it("drops rows with missing or non-numeric amounts", () => {
-      const fees = {
-        standard: {},
-        additional: [
-          { entry_fee_id: 2, type: "broken", amount_cents: "30" },
-          { entry_fee_id: 2, type: "early_bird", amount_cents: 2000 },
-        ],
-      } as unknown as EntryFees;
-      expect(listFeeRows(fees, NOW).map((r) => r.type)).toEqual(["early_bird"]);
+    it("is empty without fees", () => {
       expect(listFeeRows(null, NOW)).toEqual([]);
     });
   });
 
   describe("getStartingFee", () => {
-    it("starts from what anyone can pay now, not an ended or restricted tier (#258)", () => {
-      const fee = getStartingFee(selangor, NOW);
+    it("starts from what anyone can pay now, not a restricted fee (#258)", () => {
+      const fee = getStartingFee([standard(PAST), junior], NOW);
       expect(fee.amount_cents).toBe(4000);
-      expect(fee.row?.type).toBe("standard");
-      expect(fee.cheaperRestricted?.type).toBe("age_based");
+      expect(fee.row?.fee.tier).toBe("standard");
+      expect(fee.cheaperRestricted?.fee.tier).toBe("age_based");
     });
 
-    it("starts from an early bird while it is still open", () => {
-      const fee = getStartingFee(
-        {
-          standard: { entry_fee_id: 1, amount_cents: 4000 },
-          additional: [{ entry_fee_id: 2, type: "early_bird", amount_cents: 3200, valid_until: FUTURE }],
-        },
-        NOW,
-      );
+    it("starts from the early-bird price while it lasts", () => {
+      const fee = getStartingFee([standard(FUTURE)], NOW);
       expect(fee.amount_cents).toBe(3200);
-      expect(fee.row?.type).toBe("early_bird");
+      expect(fee.row?.period).toBe("early_bird");
       expect(fee.cheaperRestricted).toBeNull();
     });
 
-    it("ignores a restricted tier that isn't cheaper", () => {
+    it("ignores a restricted fee that isn't cheaper", () => {
       const fee = getStartingFee(
-        {
-          standard: { entry_fee_id: 1, amount_cents: 3000 },
-          additional: [{ entry_fee_id: 2, type: "titled", amount_cents: 5000, titles: ["GM"] }],
-        },
-        NOW,
-      );
-      expect(fee.cheaperRestricted).toBeNull();
-    });
-
-    it("ignores a cheaper restricted tier that has ended", () => {
-      const fee = getStartingFee(
-        {
-          standard: { entry_fee_id: 1, amount_cents: 4000 },
-          additional: [{ entry_fee_id: 2, type: "junior", amount_cents: 2000, age_max: 12, valid_until: PAST }],
-        },
+        [
+          feeRow({ amount_cents: 3000 }),
+          feeRow({ id: 2, tier: "titled_players", titles: ["GM"] }),
+        ],
         NOW,
       );
       expect(fee.cheaperRestricted).toBeNull();
     });
 
     it("is free when the standard fee is free", () => {
-      expect(getStartingFee({ standard: { entry_fee_id: 1, amount_cents: 0 } }, NOW).amount_cents).toBe(0);
+      expect(
+        getStartingFee([feeRow({ amount_cents: 0 })], NOW).amount_cents,
+      ).toBe(0);
     });
 
-    it("is 0 with no row when there are no valid fees", () => {
+    it("is 0 with no row when there are no fees", () => {
       expect(getStartingFee(null, NOW)).toEqual({
         amount_cents: 0,
         row: null,

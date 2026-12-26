@@ -332,7 +332,9 @@ describe("PATCH /api/v1/profile — FIDE and MCF IDs held by another player", ()
   });
 
   it("looks for the new IDs on every other profile", async () => {
-    const res = await PATCH(makeReq({ fide_id: 1503014, mcf_id: 4242 }));
+    const res = await PATCH(
+      makeReq({ fide_id: 1503014, national_rating_id: 4242 }),
+    );
     expect(res.status).toBe(200);
     expect(mockNeq).toHaveBeenCalledWith("id", PLAYER_ROW.id);
     expect(mockOr).toHaveBeenCalledWith(
@@ -341,7 +343,7 @@ describe("PATCH /api/v1/profile — FIDE and MCF IDs held by another player", ()
   });
 
   it("saves an MCF ID as Malaysia's national rating id", async () => {
-    const res = await PATCH(makeReq({ mcf_id: 4242 }));
+    const res = await PATCH(makeReq({ national_rating_id: 4242 }));
     expect(res.status).toBe(200);
     expect(mockFrom).toHaveBeenCalledWith("national_players");
     const payload = mockSaveProfile.mock.calls[0][0];
@@ -355,7 +357,7 @@ describe("PATCH /api/v1/profile — FIDE and MCF IDs held by another player", ()
     mockMaybeSingle
       .mockResolvedValueOnce({ data: PLAYER_ROW, error: null })
       .mockResolvedValueOnce({ data: null, error: null });
-    const res = await PATCH(makeReq({ mcf_id: 4242 }));
+    const res = await PATCH(makeReq({ national_rating_id: 4242 }));
     expect(res.status).toBe(400);
     const { error } = await res.json();
     expect(error.code).toBe("VALIDATION_ERROR");
@@ -365,7 +367,7 @@ describe("PATCH /api/v1/profile — FIDE and MCF IDs held by another player", ()
 
   it("409s a FIDE ID another player holds before calling FIDE, saving nothing", async () => {
     mockOr.mockResolvedValue({
-      data: [{ fide_id: 1503014, mcf_id: null }],
+      data: [{ fide_id: 1503014, national_rating_id: null }],
       error: null,
     });
     const res = await PATCH(makeReq({ fide_id: 1503014 }));
@@ -380,10 +382,12 @@ describe("PATCH /api/v1/profile — FIDE and MCF IDs held by another player", ()
 
   it("409s an MCF ID another player holds, saving nothing", async () => {
     mockOr.mockResolvedValue({
-      data: [{ fide_id: null, mcf_id: 4242 }],
+      data: [{ fide_id: null, national_rating_id: 4242 }],
       error: null,
     });
-    const res = await PATCH(makeReq({ mcf_id: 4242, gender: "male" }));
+    const res = await PATCH(
+      makeReq({ national_rating_id: 4242, gender: "male" }),
+    );
     expect(res.status).toBe(409);
     expect((await res.json()).error.message).toContain("MCF ID 4242");
     expect(mockSaveProfile).not.toHaveBeenCalled();
@@ -391,11 +395,11 @@ describe("PATCH /api/v1/profile — FIDE and MCF IDs held by another player", ()
 
   it("doesn't look up IDs that aren't changing", async () => {
     mockMaybeSingle.mockResolvedValue({
-      data: { ...PLAYER_ROW, fide_id: 1503014, mcf_id: 4242 },
+      data: { ...PLAYER_ROW, fide_id: 1503014, national_rating_id: 4242 },
       error: null,
     });
     const res = await PATCH(
-      makeReq({ fide_id: 1503014, mcf_id: 4242, gender: "male" }),
+      makeReq({ fide_id: 1503014, national_rating_id: 4242, gender: "male" }),
     );
     expect(res.status).toBe(200);
     expect(mockOr).not.toHaveBeenCalled();
@@ -403,7 +407,7 @@ describe("PATCH /api/v1/profile — FIDE and MCF IDs held by another player", ()
 
   it("500s when the ID check fails, saving nothing", async () => {
     mockOr.mockResolvedValue({ data: null, error: { message: "db down" } });
-    const res = await PATCH(makeReq({ mcf_id: 4242 }));
+    const res = await PATCH(makeReq({ national_rating_id: 4242 }));
     expect(res.status).toBe(500);
     expect(JSON.stringify(await res.json())).not.toContain("db down");
     expect(mockSaveProfile).not.toHaveBeenCalled();
@@ -411,7 +415,7 @@ describe("PATCH /api/v1/profile — FIDE and MCF IDs held by another player", ()
 
   it("409s when the unique index catches an ID taken since the check", async () => {
     mockSaveProfile.mockResolvedValue({ error: UNIQUE_VIOLATION });
-    const res = await PATCH(makeReq({ mcf_id: 4242 }));
+    const res = await PATCH(makeReq({ national_rating_id: 4242 }));
     expect(res.status).toBe(409);
     const { error } = await res.json();
     expect(error.code).toBe("PLAYER_ID_TAKEN");
@@ -422,7 +426,7 @@ describe("PATCH /api/v1/profile — FIDE and MCF IDs held by another player", ()
     mockSaveProfile.mockResolvedValue({
       error: { code: "23505", message: "players_pkey" },
     });
-    const res = await PATCH(makeReq({ mcf_id: 4242 }));
+    const res = await PATCH(makeReq({ national_rating_id: 4242 }));
     expect(res.status).toBe(500);
   });
 });

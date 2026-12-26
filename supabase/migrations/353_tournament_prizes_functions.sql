@@ -36,6 +36,11 @@ $$;
 --   FORBIDDEN (42501)          p_user_id lacks tournament.update
 --   (P0002)                    no such tournament
 --   PRIZES_FROZEN (P0001)      a prize already has a winner
+--   PRIZES_REDUCED (P0001)     a player has paid, and a prize already there
+--                              would lose out. From the first payment every
+--                              prize keeps its category and placement, at
+--                              least its cash, its items and its description;
+--                              new prizes, more cash and more items are fine
 --   INVALID_PRIZES (22023)     p_categories isn't a JSON array of objects
 --                              with a prizes array, or a category has no
 --                              prizes
@@ -72,6 +77,32 @@ BEGIN
   IF EXISTS (SELECT 1 FROM tournament_prizes
              WHERE tournament_id = p_tournament_id AND winner IS NOT NULL) THEN
     RAISE EXCEPTION 'PRIZES_FROZEN: tournament % has recorded winners; its prizes can no longer change', p_tournament_id
+      USING ERRCODE = 'P0001';
+  END IF;
+
+  IF EXISTS (
+    SELECT 1 FROM payments p
+    JOIN checkout_attempts a ON a.id = p.checkout_attempt_id
+    WHERE p.tournament_id = p_tournament_id AND a.status = 'paid'
+  ) AND EXISTS (
+    SELECT 1
+    FROM tournament_prizes old
+    JOIN tournament_prize_categories c ON c.id = old.category_id
+    WHERE old.tournament_id = p_tournament_id
+      AND NOT EXISTS (
+        SELECT 1
+        FROM jsonb_array_elements(p_categories) AS nc
+        CROSS JOIN LATERAL jsonb_array_elements(
+          CASE WHEN jsonb_typeof(nc -> 'prizes') = 'array' THEN nc -> 'prizes' ELSE '[]' END) AS np
+        WHERE lower(btrim(nc ->> 'name')) = lower(btrim(c.name))
+          AND (np ->> 'placement')::smallint IS NOT DISTINCT FROM old.placement
+          AND COALESCE((np ->> 'cash_cents')::integer, 0) >= COALESCE(old.cash_cents, 0)
+          AND COALESCE(np -> 'items', '[]') @> to_jsonb(old.items)
+          AND (old.description IS NULL
+               OR position(old.description IN COALESCE(np ->> 'description', '')) > 0)
+      )
+  ) THEN
+    RAISE EXCEPTION 'PRIZES_REDUCED: a player has paid for tournament %, so its prizes can only be added to', p_tournament_id
       USING ERRCODE = 'P0001';
   END IF;
 
@@ -113,7 +144,8 @@ GRANT EXECUTE ON FUNCTION replace_tournament_prizes(uuid, uuid, jsonb) TO servic
 
 -- An organizer records the winner of a prize (#831), from the tournament's
 -- last day of play until results_final_on (venue date). The winner must hold
--- a confirmed registration. Takes the tournament row lock, so it is ordered
+-- a confirmed registration whose fee wasn't charged back
+-- (charged_back_registrations, 383). Takes the tournament row lock, so it is ordered
 -- against a prize edit or a cancellation. Returns the prize id.
 -- Refusals are P0001 'TOURNAMENT_WINNER_NOT_ALLOWED: <code>'; a missing
 -- tournament or prize is P0002; a prize that already has a winner, or a
@@ -177,6 +209,13 @@ BEGIN
     WHERE r.tournament_id = p_tournament_id AND r.player_id = p_player_id AND r.status = 'confirmed'
   ) THEN
     RAISE EXCEPTION 'TOURNAMENT_WINNER_NOT_ALLOWED: winner_not_registered' USING ERRCODE = 'P0001';
+  END IF;
+  IF EXISTS (
+    SELECT 1 FROM charged_back_registrations(ARRAY[p_tournament_id]) c
+    JOIN registrations r ON r.id = c.registration_id
+    WHERE r.player_id = p_player_id
+  ) THEN
+    RAISE EXCEPTION 'TOURNAMENT_WINNER_NOT_ALLOWED: winner_charged_back' USING ERRCODE = 'P0001';
   END IF;
 
   UPDATE tournament_prizes

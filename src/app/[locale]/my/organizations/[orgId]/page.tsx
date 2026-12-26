@@ -42,7 +42,7 @@ interface DashboardData {
     name: string;
     start_date: string;
     current_participants: number;
-    max_participants: number;
+    max_participants: number | null;
     status: "draft" | "published" | "ongoing" | "completed" | "cancelled";
   }[];
 }

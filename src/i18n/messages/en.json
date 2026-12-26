@@ -375,7 +375,7 @@
     "openToAll": "Open to All",
     "ageRange": "Age {min}–{max}",
     "ageMin": "Age {min}+",
-    "ageMax": "Age up to {max}",
+    "ageMax": "Under {max}",
     "ratingRange": "Rating {min}–{max}",
     "ratingMin": "Rating {min}+",
     "ratingMax": "Rating up to {max}",
@@ -383,7 +383,10 @@
       "swiss": "Swiss",
       "roundRobin": "Round Robin",
       "knockout": "Knockout"
-    }
+    },
+    "earlyBirdUntil": "Early bird until {date}, then {amount}",
+    "lateFeeFrom": "{amount} from {date}",
+    "lateFeeIncluded": "Includes a late fee of {amount}"
   },
   "Pagination": {
     "previous": "Previous",
@@ -438,12 +441,11 @@
     "timeControl": "Time Control",
     "deadline": "Registration Deadline",
     "capacity": "Capacity",
+    "noLimit": "No limit",
     "players": "{count, plural, one {# player} other {# players}}",
     "entryFees": "Entry Fees",
     "category": "Category",
     "fee": "Fee",
-    "endedOn": "ended {date}",
-    "before": "before {date}",
     "prizes": "Prizes",
     "special": "Special",
     "prizeItems": {
@@ -457,14 +459,12 @@
     "age": "Age",
     "years": "{min} – {max} years",
     "yearsMin": "{min}+ years",
-    "yearsMax": "Up to {max} years",
+    "yearsMax": "Under {max} years",
     "gender": "Gender",
     "nationality": "Nationality",
     "titles": "Titles",
     "description": "Description",
     "registerHeading": "Register for this tournament",
-    "tierPrice": "{tier} price",
-    "tierEnds": " (ends {date})",
     "freeEntry": "Free entry for eligible players — see Entry Fees.",
     "fromForEligible": "From {amount} for eligible players — see Entry Fees.",
     "youreRegistered": "You're registered for this tournament.",
@@ -480,7 +480,10 @@
     "closedOn": "Registration closed {date}",
     "closesOn": "Registration closes {date}",
     "schedule": "Schedule",
-    "scheduleZone": "Times are at the venue ({zone})."
+    "scheduleZone": "Times are at the venue ({zone}).",
+    "born": "Born",
+    "bornFrom": "{date} or later",
+    "agesCountedOn": "Ages for fees are counted on {date}."
   },
   "StartingRank": {
     "registerToView": "Register for this tournament to view the starting rank before the tournament begins.",
@@ -524,33 +527,21 @@
     "statusToChip": "Taking you to CHIP to pay…",
     "statusConfirming": "Confirming your registration…",
     "selectFee": "Select Entry Fee",
-    "expiredOption": " (Expired)",
     "ineligibleOption": " (Ineligible)",
     "leaveOut": "Leave {name} out and continue",
     "leaveYourselfOut": "Leave yourself out and continue",
-    "tier": {
-      "until": "until {date}",
-      "ageRange": "age {min}–{max}",
-      "ageMin": "age {min}+",
-      "ageMax": "up to age {max}",
-      "ratingRange": "rating {min}–{max}",
-      "ratingMin": "rating {min}+",
-      "ratingMax": "rating up to {max}",
-      "femaleOnly": "female only"
-    },
     "ineligible": {
-      "expired": "This fee tier has expired.",
-      "femaleTier": "This fee is for female players only.",
       "tournamentGender": "This tournament is for {gender, select, female {female} male {male} other {{gender}}} players only.",
       "tournamentNationality": "This tournament is for {country} players only.",
-      "oku": "This fee is for verified OKU players only — get verified in Settings.",
       "tierTitles": "This fee is for titled players only ({titles}).",
       "tournamentTitles": "This tournament is for titled players only ({titles}).",
       "ratingMissing": "This fee requires a rating of at least {min}, and your profile has no {list, select, fide {FIDE {format}} national {national (MCF)} other {FIDE {format} or national}} rating.",
       "ratingMin": "This fee requires a minimum rating of {min}.",
       "ratingMax": "Your rating exceeds the maximum for this fee ({max}).",
-      "tooYoung": "You must be at least {min} years old on the tournament start date for this tier.",
-      "tooOld": "You must not turn {max} before the tournament start date for this tier."
+      "tooYoung": "You must be at least {min} years old on {date}.",
+      "tooOld": "You must be under {max} years old on {date}.",
+      "oku": "This fee is for verified OKU players only — get verified in Settings.",
+      "nationality": "This fee is for {country} players only."
     },
     "profile": {
       "heading": "A few details are needed for this tournament",
@@ -1167,7 +1158,9 @@
     "submitting": "Submitting…",
     "resubmit": "Resubmit Application",
     "submit": "Submit Application",
-    "verificationDocsInput": "Verification documents"
+    "verificationDocsInput": "Verification documents",
+    "documentsDeletedOn": "These files are deleted on {date}. Resubmit before then, or you'll need to upload them again.",
+    "documentsDeleted": "The files you uploaded before have been deleted, because your application was declined more than {days} days ago. Please upload them again."
   },
   "OrgApplications": {
     "metaTitle": "My Organizations",
@@ -1327,7 +1320,8 @@
       "paid": "Paid",
       "failed": "Failed",
       "awaitingReview": "Awaiting review",
-      "declined": "Declined"
+      "declined": "Declined",
+      "closed": "Closed"
     },
     "money": "MYR {amount}",
     "organizedBy": "Organized by {org}. This organization receives the payout.",
@@ -1345,6 +1339,7 @@
     "asBeneficiary": " · as beneficiary",
     "for": "For: {reason}",
     "declinedReason": "Declined: {reason}",
+    "closedReason": "The tournament ended before this request was reviewed. The money is part of the normal payout instead.",
     "receipt": "View receipt",
     "back": "‹ Back to dashboard",
     "heading": "Payouts",
@@ -1439,8 +1434,8 @@
       "review": "Review"
     },
     "lockReason": {
-      "paid": "A player has already paid, so the fee, prizes, dates, region, format and eligibility are locked, and capacity can only be increased.",
-      "ongoing": "This tournament has started. Only the description can still be edited.",
+      "paid": "A player has already paid, so the fee, dates, region, format and eligibility are locked. Capacity and prizes can only be increased.",
+      "ongoing": "This tournament has started and can no longer be edited.",
       "completed": "This tournament has ended and can no longer be edited.",
       "cancelled": "This tournament was cancelled and can no longer be edited."
     },
@@ -1476,7 +1471,7 @@
       "venueCityPlaceholder": "e.g. Petaling Jaya",
       "errors": {
         "nameRequired": "Tournament name is required.",
-        "nameTaken": "A tournament with this name already exists.",
+        "nameTaken": "Another tournament has already used this name. Try adding the year or the edition.",
         "nameError": "Could not verify name uniqueness. Please try again.",
         "venueNameRequired": "Venue name is required.",
         "stateRequired": "State is required.",
@@ -1506,8 +1501,10 @@
       "startDate": "Start Date",
       "endDate": "End Date",
       "registrationDeadline": "Registration Deadline",
+      "deadlineHint": "At the latest 1 hour before the first schedule item.",
       "maxParticipants": "Max Participants",
-      "capacityFloor": "Players have paid, so capacity can only go up from {floor}.",
+      "maxParticipantsHint": "Leave empty for no limit. Once a player has paid, a limit can be raised or removed, but not lowered. A tournament without a limit can't be given one after that.",
+      "capacityFloor": "Players have paid, so capacity can only go up from {floor}. Leave empty for no limit.",
       "rating": "Rating",
       "restrictions": "Restrictions",
       "restrictionsHint": "Optional. Leave empty if the tournament is open to all players.",
@@ -1531,18 +1528,19 @@
         "endDateRequired": "End date is required.",
         "endDateOrder": "End date must be on or after the start date.",
         "deadlineRequired": "Registration deadline is required.",
-        "deadlineOrder": "Registration deadline must be before the start date.",
-        "maxRequired": "Maximum participants is required.",
+        "deadlineOrder": "Registration must close at least 1 hour before the first schedule item.",
         "maxMin": "Must allow at least 2 participants.",
         "maxFloor": "A player has already paid, so capacity can't go below {floor}.",
         "valueRequired": "Value is required.",
+        "scheduleRequired": "Add at least one item to the schedule.",
         "scheduleTitleRequired": "Give the item a title.",
         "scheduleDayRequired": "Pick a day within the tournament's dates.",
         "scheduleTimeRequired": "Enter both times.",
-        "scheduleEndBeforeStart": "The item ends before it starts."
+        "scheduleEndBeforeStart": "The item ends before it starts.",
+        "deadlineEarlier": "A published tournament's deadline can only move later."
       },
       "scheduleTitle": "Schedule",
-      "scheduleIntro": "Optional. List the rounds and other sessions so players know when to arrive. Times are at the venue ({zone}).",
+      "scheduleIntro": "List the rounds and other sessions so players know when to arrive. Times are at the venue ({zone}).",
       "scheduleNeedsDates": "Set the start and end dates first.",
       "scheduleItem": "Item",
       "scheduleItemPlaceholder": "Round 1",
@@ -1551,13 +1549,31 @@
       "scheduleEnd": "Ends",
       "scheduleRemove": "Remove item",
       "scheduleAdd": "Add Schedule Item",
-      "scheduleMax": "A schedule can have at most {max} items."
+      "scheduleMax": "A schedule can have at most {max} items.",
+      "ageCutoff": {
+        "label": "Age Cutoff",
+        "hint": "Which date decides a player's age, for the age restriction and age-based fees.",
+        "january_1": {
+          "label": "1 January",
+          "hint": "The FIDE and MCF standard. Players may turn {age} during the year."
+        },
+        "birthday": {
+          "label": "Player's birthday",
+          "hint": "Players must be under {age} on the tournament's first day."
+        },
+        "december_31": {
+          "label": "31 December",
+          "hint": "Players must stay under {age} for the whole year."
+        },
+        "example": "Under {age}: born {date} or later."
+      },
+      "deadlineHintPublished": "Can only be moved later. At the latest 1 hour before the first schedule item."
     },
     "tierTypes": {
-      "early_bird": "Early Bird",
       "titled_players": "Titled Players",
       "rating_based": "Rating-Based",
       "age_based": "Age-Based",
+      "nationality": "Nationality",
       "oku": "OKU"
     },
     "commission": {
@@ -1569,38 +1585,34 @@
     },
     "fees": {
       "heading": "Entry Fees",
-      "intro": "Set the standard fee, then add optional tiers for early bird, titled players, rating-based, age-based, or OKU discounts.",
+      "intro": "Set the standard fee, with an early-bird discount and a late fee if you want them. Then add other fees, each for one kind of player.",
       "commissionBanner": "MY Chess Tour deducts its platform commission from each entry fee. Players pay the fee you set, and you receive the rest. To keep your margin, raise your fee to cover it.",
       "commissionBannerRate": "MY Chess Tour deducts its platform commission of <strong>{rate}</strong> from each entry fee. Players pay the fee you set, and you receive the rest. To keep your margin, raise your fee to cover it.",
       "playerPays": "Player pays",
       "free": "Free",
       "commission": "Commission ({rate})",
       "youReceive": "You receive",
-      "removeTier": "Remove {label} tier",
+      "removeTier": "Remove {label} fee",
       "standardFee": "Standard Fee",
       "standard": "Standard",
-      "standardHint": "The base entry fee applied to all players by default. This tier cannot be removed.",
-      "additional": "Additional Fee Tiers",
-      "additionalHint": "Optional. Players who qualify will see these options during registration.",
-      "validUntil": "Valid until",
-      "earlyBirdHint": "Players who register on or before this date will pay this fee instead of the standard fee.",
+      "standardHint": "The normal price for every player who has no other fee. This fee cannot be removed.",
+      "additional": "Other Fees",
+      "additionalHint": "Optional. Each has one condition: titles, a rating range, an age range, a nationality or OKU. Players choose among the fees they qualify for.",
       "appliesToTitles": "Applies to titles:",
       "ratingFrom": "Rating from",
       "to": "to",
-      "ratingHint": "Players with a rating within this range will see this fee option.",
+      "ratingHint": "Players with a rating within this range will see this fee option. Start from 1 or more to leave out unrated players.",
       "ageFrom": "Age from",
       "yearsOld": "years old",
       "ageHint": "Players within this age range will see this fee option.",
-      "addTier": "+ Add Fee Tier",
-      "tip": "💡 Players will see the fee tiers they qualify for during registration. The breakdown updates automatically as you change amounts.",
+      "addTier": "+ Add Fee",
+      "tip": "💡 Players see the fees they qualify for when they register, at the price for that day.",
       "errors": {
         "standardRequired": "Standard fee is required.",
         "negative": "Fee cannot be negative.",
         "minimumFee": "A paid fee is at least RM5.",
-        "earlyBirdBelowStandard": "Must be less than the standard fee, and at least RM5.",
         "amountRequired": "Fee amount is required.",
-        "validUntilRequired": "Valid-until date is required.",
-        "earlyBirdAfterDeadline": "Must be on or before the registration deadline.",
+        "earlyBirdAfterDeadline": "Must be at or before the registration deadline.",
         "titlesRequired": "Select at least one title.",
         "ratingFromRequired": "Rating from is required.",
         "atLeastZero": "Must be 0 or above.",
@@ -1608,15 +1620,45 @@
         "ratingOrder": "Must be ≥ rating from.",
         "ageFromRequired": "Age from is required.",
         "ageToRequired": "Age to is required.",
-        "ageOrder": "Must be ≥ age from."
+        "ageOrder": "Must be ≥ age from.",
+        "discountRequired": "Enter the discount.",
+        "earlyBirdTooLow": "The early-bird price must be at least RM5.",
+        "sharedDiscountTooHigh": "The early-bird discount leaves this under RM5. Raise the fee, or set the discount for each fee.",
+        "earlyBirdEndRequired": "Set when the early bird ends.",
+        "lateStartRequired": "Set when the late fee starts.",
+        "lateStartWindow": "Must be 24 to 72 hours before the registration deadline.",
+        "earlyBirdAfterLate": "Must end before the late fee starts.",
+        "lateFeeRequired": "Enter the late fee.",
+        "deadlineFirst": "Set the registration deadline in the Format step first.",
+        "nationalityRequired": "Select a country."
       },
-      "okuHint": "Players with a verified OKU card will see this fee option."
+      "okuHint": "Players with a verified OKU card will see this fee option.",
+      "earlyBirdToggle": "Early-bird discount",
+      "discount": "Discount",
+      "earlyBirdEnd": "Ends",
+      "lateToggle": "Late fee",
+      "lateFee": "Late fee",
+      "lateStart": "Starts",
+      "lateStartHint": "Between {from} and {to}: 1 to 3 days before the registration deadline. It moves with the deadline.",
+      "sameOffsets": "Use the same early-bird discount and late fee for every fee",
+      "sameOffsetsHint": "Turn this off to set them for each fee. The dates stay the same.",
+      "freeNoOffsets": "A free fee stays free, with no early bird or late fee.",
+      "normalFee": "{label} fee",
+      "tierDiscount": "{label} early-bird discount",
+      "tierLateFee": "{label} late fee",
+      "period": {
+        "early": "Early bird",
+        "normal": "Normal",
+        "late": "Late"
+      },
+      "selectCountry": "Select country",
+      "titledHint": "Players with one of these titles will see this fee option.",
+      "nationalityHint": "Players of this nationality will see this fee option."
     },
     "review": {
       "heading": "Review & Publish",
       "intro": "Review your tournament details before publishing or saving as a draft.",
       "edit": "Edit",
-      "until": "until {date}",
       "ageYears": "{from}–{to} yrs",
       "rows": {
         "name": "Name",
@@ -1631,11 +1673,13 @@
         "deadline": "Deadline",
         "capacity": "Capacity",
         "rating": "Rating",
-        "restrictions": "Restrictions"
+        "restrictions": "Restrictions",
+        "ageCutoff": "Age Cutoff"
       },
       "baseMinutes": "{minutes} min",
       "incrementSeconds": "{seconds} sec increment",
       "delaySeconds": "{seconds} sec delay",
+      "noLimit": "No limit",
       "players": "{count, plural, one {# player} other {# players}}",
       "basicInfo": "Basic Information",
       "formatSchedule": "Format & Schedule",
@@ -1655,7 +1699,9 @@
       "nominatedPending": "{name} (must accept before anything changes)",
       "yourOrg": "Your organization",
       "schedule": "Schedule",
-      "scheduleItems": "{count, plural, =0 {No schedule} one {# item} other {# items}}"
+      "scheduleItems": "{count, plural, =0 {No schedule} one {# item} other {# items}}",
+      "earlyBirdPrice": "Early bird {amount}",
+      "latePrice": "Late {amount}"
     },
     "payout": {
       "heading": "Payout Recipient",
@@ -1695,10 +1741,21 @@
         "placementDuplicate": "Each place can appear once in a category.",
         "nameDuplicate": "Another category or special prize already has this name.",
         "placementRequired": "Placement is required.",
-        "amountRequired": "Amount is required.",
+        "amountRequired": "Enter an amount or pick an item.",
         "amountPositive": "Enter an amount above RM0.",
         "prizeNameRequired": "Prize name is required.",
-        "structure": "Add at least one prize category with a placing — special prizes cannot be the only prizes you award."
+        "structure": "Add at least one prize category with a placing — special prizes cannot be the only prizes you award.",
+        "amountLower": "This can't be lower than before: a player has already paid.",
+        "descriptionRequired": "Describe the other item.",
+        "descriptionKept": "Keep the current description. You can add to it."
+      },
+      "introPaid": "A player has already paid, so prizes can only be added to: more placements, more cash or more items.",
+      "description": "Describe the prize (e.g. chess clock)",
+      "items": {
+        "trophy": "Trophy",
+        "medal": "Medal",
+        "certificate": "Certificate",
+        "other": "Other"
       }
     },
     "editMetaTitle": "Edit Tournament",
@@ -1710,6 +1767,8 @@
     "metaFallback": "Tournament",
     "metaDescription": "Manage your tournament registrations and participants.",
     "loading": "Loading tournament…",
+    "notEligible": "Not eligible",
+    "notEligibleNote": "{count, plural, one {# player isn't eligible to play because their payment was charged back.} other {# players aren't eligible to play because their payments were charged back.}} Leave them out of the pairings. They stay on this list as a record.",
     "regStatus": {
       "confirmed": "Confirmed",
       "pending_payment": "Pending"
@@ -1728,7 +1787,7 @@
     "refundsExplain": "{summary}. Each player gets their entry fee back in full, and MY Chess Tour gives up its commission on it. Refunds that have cleared are deducted from this tournament's revenue.",
     "refundsFailed": "A failed refund is still owed to the player, and MY Chess Tour support will arrange it with them.",
     "chargebacks": "Chargebacks ({count})",
-    "chargebacksExplain": "A payer disputed these payments with their card issuer or e-wallet, and the money was taken back. A chargeback comes off this tournament's revenue as a refund would, unless the dispute is reversed. While one is disputed, payouts for this tournament are on hold. The players stay registered.",
+    "chargebacksExplain": "A payer disputed these payments with their card issuer or e-wallet, and the money was taken back. A chargeback comes off this tournament's revenue as a refund would, unless the dispute is reversed. While one is disputed, payouts for this tournament are on hold. The players stay on the participant list, but are marked as not eligible to play unless the dispute is reversed. A place is freed once the dispute is lost.",
     "chargebacksShortfall": "You have already been paid {amount} more than this tournament has now earned. Under the Organizer Agreement this is owed back to MY Chess Tour, and any later revenue from this tournament goes towards it first.",
     "chargebackState": {
       "open": "Disputed",
@@ -1752,7 +1811,7 @@
     "stats": {
       "registered": "Registered",
       "capacity": "of {count} capacity",
-      "capacityNotSet": "Capacity not set yet",
+      "noCapacityLimit": "No player limit",
       "confirmed": "Confirmed",
       "paid": "Paid",
       "pending": "Pending",
@@ -1981,11 +2040,16 @@
     "entryFeesFrozen": "Entry fees can't change once a player has registered",
     "invalidPrizes": "Check the prizes: each category needs a name and at least one prize, a place is used once per category, and each prize needs a cash amount or an item",
     "prizesFrozen": "Prizes can't change once a winner has been recorded",
-    "entryFeePeriods": "An entry fee's early bird must end by the registration deadline, and a late fee must start 24 to 48 hours before round 1 and before the deadline",
+    "prizesOnlyImprove": "A player has already paid, so prizes can only be added to: more placements, more cash or more items",
+    "deadlineOnlyLater": "Once a tournament is published, its registration deadline can only move later",
+    "rescheduleScheduleOutside": "The schedule has items that don't fit in the new dates. Change the schedule first, then ask for the new dates.",
+    "entryFeePeriods": "An entry fee's early bird must end by the registration deadline and before the late price starts, and the late price must start 24 to 72 hours before the deadline",
+    "deadlineBeforeSchedule": "Registration must close at least 1 hour before the first schedule item.",
     "timeControlCategory": "The time control doesn't fit its category: blitz is 10 minutes or less (base minutes plus increment seconds), rapid is over 10 and under 60, classical is 60 or more",
     "invalidNationalityRestriction": "Pick the nationality restriction from the country list",
     "invalidRestrictions": "Restrictions can be an age range, a maximum rating, a gender or a nationality",
     "tournamentNameRequired": "Tournament name is required",
+    "tournamentNameTaken": "Another tournament has already used this name. Try adding the year or the edition.",
     "tournamentNameEmpty": "Tournament name cannot be empty",
     "stateNotInCountry": "\"{state}\" is not a state of the selected country",
     "capacityBelowTaken": "{taken} places are already taken, so capacity can't go below {taken}.",
@@ -2018,6 +2082,7 @@
     "tournamentFull": "Tournament is full",
     "registrationChanged": "This registration changed while you were checking out. Please try again.",
     "feeNotEligible": "This player doesn't qualify for the chosen entry fee. Choose another fee.",
+    "priceChanged": "The price is now {price}. Confirm again to pay this amount.",
     "playerListedOnce": "Each player can only be listed once",
     "paymentFailed": "Unable to initiate payment. Please try again.",
     "eligibilityGender": "This tournament is for {gender, select, male {male} female {female} other {{gender}}} players only",
@@ -2026,19 +2091,17 @@
     "eligibilityTitles": "This tournament is for titled players only ({titles})",
     "eligibilityMaxRating": "{subject, select, self {Your} other {{name}'s}} rating exceeds the maximum allowed ({rating})",
     "eligibilityDobMissing": "{subject, select, self {Your} other {{name}'s}} player profile is missing a date of birth required for this tournament",
-    "eligibilityTooYoung": "{subject, select, self {You} other {{name}}} must be at least {age} years old on the tournament start date to enter",
-    "eligibilityTooOld": "{subject, select, self {You} other {{name}}} must not turn {age} before the tournament start date to enter",
-    "tierFemale": "This fee tier is for female players only",
-    "tierOku": "This fee tier is for verified OKU players only",
+    "eligibilityTooYoung": "{subject, select, self {You} other {{name}}} must be at least {age} years old on {date} to enter",
+    "eligibilityTooOld": "{subject, select, self {You} other {{name}}} must be under {age} years old on {date} to enter",
     "tierTitles": "This fee tier is for titled players only ({titles})",
     "tierMaxRating": "{subject, select, self {Your} other {{name}'s}} rating exceeds this fee tier's maximum ({rating})",
     "tierDobMissing": "{subject, select, self {Your} other {{name}'s}} player profile is missing a date of birth required for this fee tier",
-    "tierTooYoung": "{subject, select, self {You} other {{name}}} must be at least {age} years old on the tournament start date for this tier",
-    "tierTooOld": "{subject, select, self {You} other {{name}}} must not turn {age} before the tournament start date for this tier",
+    "tierTooYoung": "{subject, select, self {You} other {{name}}} must be at least {age} years old on {date} for this fee",
+    "tierTooOld": "{subject, select, self {You} other {{name}}} must be under {age} years old on {date} for this fee",
     "fideIdMissing": "{subject, select, self {Your} other {{name}'s}} profile is missing a FIDE ID required for this FIDE-rated tournament",
     "mcfIdMissing": "{subject, select, self {Your} other {{name}'s}} profile is missing an MCF ID required for this MCF-rated tournament",
-    "lockPaid": "A player has already paid, so the fee, prizes, dates, region, format and eligibility are locked, and capacity can only be increased. To move the dates, request new dates from the tournament's page.",
-    "lockOngoing": "This tournament has started. Only the description can still be edited.",
+    "lockPaid": "A player has already paid, so the fee, dates, region, format and eligibility are locked. Capacity and prizes can only be increased. To move the dates, request new dates from the tournament's page.",
+    "lockOngoing": "This tournament has started and can no longer be edited.",
     "lockCompleted": "This tournament has ended and can no longer be edited.",
     "lockCancelled": "This tournament was cancelled and can no longer be edited.",
     "publishVenueNameRequired": "Venue name is required",
@@ -2050,10 +2113,11 @@
     "publishDeadlineFuture": "Registration deadline must be a future date",
     "publishFormatRequired": "Tournament format type is required",
     "publishSystemRequired": "Tournament system is required",
+    "publishScheduleRequired": "Add at least one item to the schedule",
     "publishRoundsMin": "Number of rounds must be at least 1",
     "publishBaseTimeRequired": "Time control base time is required",
     "publishStandardFeeRequired": "Standard entry fee is required",
-    "publishMaxParticipantsRequired": "Maximum participants must be at least 2",
+    "maxParticipantsInvalid": "Maximum participants must be a whole number of at least 2, or empty for no limit",
     "prizeStructure": "Add at least one prize category with a placing — special prizes cannot be the only prizes a tournament awards",
     "winnerTournamentNotPublished": "The tournament isn't published.",
     "winnerTournamentCancelled": "The tournament has been cancelled.",
@@ -2061,6 +2125,7 @@
     "winnerNotFinished": "Winners can be entered from the last day of play.",
     "winnerResultsFinal": "The results are final. Contact support if one of them is wrong.",
     "winnerNotParticipant": "The winner must be a confirmed participant of this tournament.",
+    "winnerChargedBack": "This player's entry fee was charged back, so they aren't eligible to play or win a prize.",
     "winnerNotAllowed": "This winner can't be entered now.",
     "startDateEmpty": "Start date cannot be empty",
     "endDateEmpty": "End date cannot be empty",
@@ -2088,6 +2153,7 @@
     "blockTournamentNotEnded": "The tournament hasn't ended yet. Money before the end goes out as an early payout.",
     "blockFallback": "This tournament cannot be paid out right now.",
     "earlyNotPublished": "Early payouts are only available for published tournaments.",
+    "earlyTournamentEnded": "Early payouts are only available before the tournament ends. Anything left to pay goes out in the normal payout.",
     "earlyBeneficiarySet": "This tournament pays out to a nominated organization, so it can only be paid out in full after it ends.",
     "earlyLimitReached": "Both early payouts for this tournament have been used.",
     "earlyInFlight": "An early payout for this tournament is already waiting for review or being sent.",
@@ -2119,13 +2185,17 @@
     "rescheduleChoiceCancelled": "This tournament has been cancelled, so every player who paid is refunded",
     "rescheduleChoiceNotConfirmed": "This registration is no longer confirmed",
     "rescheduleChoiceFree": "This entry was free, so there is nothing to refund",
+    "rescheduleChoiceChargedBack": "The payment for this entry was disputed with the bank or e-wallet, which has already returned the money, so there is nothing to refund",
     "blockReschedulePending": "A change of dates is under review, or players can still choose a refund.",
     "scheduleTitleInvalid": "Each schedule item needs a title of up to 120 characters.",
     "scheduleTimesInvalid": "\"{title}\" has a start or end time that can't be read.",
     "scheduleEndBeforeStart": "\"{title}\" ends before it starts.",
     "scheduleOutsideDates": "\"{title}\" falls outside the tournament's dates.",
     "scheduleTooMany": "A schedule can have at most {max} items.",
-    "scheduleInvalid": "The schedule couldn't be saved. Check that every item has a title and falls within the tournament's dates."
+    "scheduleInvalid": "The schedule couldn't be saved. Check that every item has a title and falls within the tournament's dates.",
+    "tierOku": "This fee is for verified OKU players only",
+    "tierNationality": "This fee is for {country} players only",
+    "tierNationalityMissing": "{subject, select, self {Your} other {{name}'s}} profile is missing a nationality required for this fee"
   },
   "Emails": {
     "greetingFallback": "there",
@@ -2175,13 +2245,14 @@
       "subject": "{stage, select, first {Enter the winners of {tournament}} other {Reminder: enter the winners of {tournament}}}"
     },
     "payoutReview": {
-      "subject": "{approved, select, yes {Your early payout request for {tournament} was approved} other {Your early payout request for {tournament} was declined}}"
+      "subject": "{outcome, select, approved {Your early payout request for {tournament} was approved} closed {Your early payout request for {tournament} was closed} other {Your early payout request for {tournament} was declined}}"
     },
     "beneficiaryNomination": {
       "subject": "{organizer} nominated {nominee} to receive a tournament payout"
     },
     "applicationReview": {
-      "subject": "{approved, select, yes {{org} is approved on MY Chess Tour} other {Your application for {org} was declined}}"
+      "subject": "{approved, select, yes {{org} is approved on MY Chess Tour} other {Your application for {org} was declined}}",
+      "documentsNote": "Resubmit before {date} and you can keep the documents you uploaded. They are deleted on that date, and after that you would need to upload them again."
     },
     "memberRole": {
       "adminLabel": "an admin",
@@ -2293,6 +2364,12 @@
     "tournamentRescheduled": {
       "lead": "{subject, select, self {We're writing to let you know that} other {We're writing to let you know that {player}''s tournament}}",
       "choice": "{subject, select, self {You can keep your place on the new dates or take a full refund of your entry fee.} other {You can keep {player}''s place on the new dates or take a full refund of the entry fee.}}",
+      "choiceLabel": "Your choice:",
+      "chooseBy": "Choose on My Tournaments by {deadline}. If no choice is made by then, the place is kept and nothing is refunded.",
+      "freeEntry": "{subject, select, self {Your place is kept on the new dates. Your entry was free, so there is nothing to refund and nothing you need to do.} other {{player}''s place is kept on the new dates. The entry was free, so there is nothing to refund and nothing you need to do.}}",
+      "chargedBack": "{subject, select, self {The payment for your entry was disputed and returned by the bank, so there is no refund to choose.} other {The payment for {player}''s entry was disputed and returned by the bank, so there is no refund to choose.}}",
+      "choose": "Choose Now",
+      "view": "View My Tournaments",
       "footerReason": "{subject, select, self {You received this email because you are registered for} other {You received this email because {player} is registered for}}",
       "subject": "{subject, select, self {{tournament} has new dates} other {{tournament}, which {player} entered, has new dates}}"
     },

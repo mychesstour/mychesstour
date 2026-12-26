@@ -39,7 +39,8 @@ DECLARE
   c_age     constant interval := interval '15 minutes';
 BEGIN
   -- ---- fixtures -----------------------------------------------------------
-  INSERT INTO organizations (name, entity_type) VALUES ('REFIRE ORG', 'individual') RETURNING id INTO v_org;
+  v_org := test.organization('REFIRE ORG');
+  INSERT INTO organization_pricing_plans (organization_id, plan) VALUES (v_org, 'standard');
   v_admin := test.account('refire-admin@test.local', 'Ad', 'T');
   PERFORM test.grant(v_admin, 'platform_admin');
   v_user_a := test.account('refire-a@test.local', 'Aina', 'Tan');
@@ -103,7 +104,7 @@ BEGIN
   RAISE NOTICE 'F0 PASS — an unfired refund queued moments ago is not stuck';
 
   -- Age the queue past the threshold: from here on the sweep has had its chance.
-  UPDATE refunds SET requested_at = now() - interval '20 minutes'
+  UPDATE refunds SET created_at = now() - interval '20 minutes'
     WHERE id IN (v_refund_a, v_refund_b, v_refund_c);
 
   -- ===== F1: a never-fired refund is stuck and listed with its details =======
@@ -164,7 +165,7 @@ BEGIN
   -- a fire may belong to an earlier one. It must not let a second claim through
   -- while the latest fire is still in flight (PR #602 review).
   UPDATE refunds SET last_fired_at = now() - interval '2 minutes' WHERE id = v_refund_a;
-  PERFORM settle_refund(v_refund_a, NULL, false, NULL);   -- failed_at := now()
+  PERFORM settle_refund(v_refund_a, NULL, false);   -- failed_at := now()
   IF EXISTS (SELECT 1 FROM list_stuck_refunds(c_age) WHERE refund_id = v_refund_a) THEN
     RAISE EXCEPTION 'F5 FAIL: a refund that failed 2 minutes after its fire is listed';
   END IF;
@@ -185,7 +186,7 @@ BEGIN
   RAISE NOTICE 'F5 PASS — a failure waits out the age rule like everything else';
 
   -- ===== F6: a settled refund is never re-fired ==============================
-  PERFORM settle_refund(v_refund_b, 'refire-refund-pay-b', true, 'visa');
+  PERFORM settle_refund(v_refund_b, 'refire-refund-pay-b', true);
   v_res := claim_refund_fire(v_refund_b, c_age);
   IF (v_res->>'claimed')::boolean OR v_res->>'reason' <> 'settled' THEN
     RAISE EXCEPTION 'F6 FAIL: claim of a settled refund returned %', v_res;
@@ -223,7 +224,7 @@ BEGIN
   RAISE NOTICE 'F7 PASS — a refund with nothing to refund against stays on the list for a hand';
 
   -- ===== F8: missing refunds =================================================
-  v_res := claim_refund_fire(gen_random_uuid(), c_age);
+  v_res := claim_refund_fire(2147483647, c_age);
   IF v_res->>'reason' IS DISTINCT FROM 'not_found' THEN
     RAISE EXCEPTION 'F8 FAIL: claim of a missing refund returned %', v_res;
   END IF;

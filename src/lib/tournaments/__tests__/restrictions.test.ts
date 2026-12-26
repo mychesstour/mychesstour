@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
   NO_RESTRICTIONS,
-  ageCutoffDate,
   restrictionColumnsFromInput,
   restrictionItemsOf,
   restrictionsOf,
@@ -9,11 +8,11 @@ import {
 
 describe("restrictionColumnsFromInput", () => {
   it("clears every column when there are no restrictions", () => {
-    expect(restrictionColumnsFromInput(undefined, "2027-03-01")).toEqual({
+    expect(restrictionColumnsFromInput(undefined)).toEqual({
       ok: true,
       columns: NO_RESTRICTIONS,
     });
-    expect(restrictionColumnsFromInput([], "2027-03-01")).toEqual({
+    expect(restrictionColumnsFromInput([])).toEqual({
       ok: true,
       columns: NO_RESTRICTIONS,
     });
@@ -21,22 +20,19 @@ describe("restrictionColumnsFromInput", () => {
 
   it("maps each restriction to its column, the nationality as an upper-case alpha-2 code", () => {
     expect(
-      restrictionColumnsFromInput(
-        [
-          { type: "nationality", value: "my" },
-          { type: "age", max: 12 },
-          { type: "rating", max: 1800 },
-          { type: "gender", value: "Female" },
-        ],
-        "2027-03-01",
-      ),
+      restrictionColumnsFromInput([
+        { type: "nationality", value: "my" },
+        { type: "age", max: 12 },
+        { type: "rating", max: 1800 },
+        { type: "gender", value: "Female" },
+      ]),
     ).toEqual({
       ok: true,
       columns: {
         max_rating: 1800,
         min_age: null,
         max_age: 12,
-        age_cutoff_date: "2027-01-01",
+        age_cutoff: "january_1",
         nationality: "MY",
         gender: "female",
       },
@@ -46,11 +42,11 @@ describe("restrictionColumnsFromInput", () => {
   it("counts ages on 1 January of the start year", () => {
     const result = restrictionColumnsFromInput(
       [{ type: "age", min: 8, max: 12 }],
-      "2026-12-30",
+      "december_31",
     );
     expect(result).toMatchObject({
       ok: true,
-      columns: { min_age: 8, max_age: 12, age_cutoff_date: "2026-01-01" },
+      columns: { min_age: 8, max_age: 12, age_cutoff: "december_31" },
     });
   });
 
@@ -58,7 +54,7 @@ describe("restrictionColumnsFromInput", () => {
     "refuses a nationality of %s",
     (value) => {
       expect(
-        restrictionColumnsFromInput([{ type: "nationality", value }], null),
+        restrictionColumnsFromInput([{ type: "nationality", value }]),
       ).toEqual({ ok: false, reason: "nationality" });
     },
   );
@@ -72,19 +68,10 @@ describe("restrictionColumnsFromInput", () => {
     ["an unknown kind", [{ type: "titles", value: "GM" }]],
     ["something that isn't a list", { type: "age", max: 12 }],
   ])("refuses %s", (_label, raw) => {
-    expect(restrictionColumnsFromInput(raw, "2027-03-01")).toEqual({
+    expect(restrictionColumnsFromInput(raw)).toEqual({
       ok: false,
       reason: "invalid",
     });
-  });
-});
-
-describe("ageCutoffDate", () => {
-  it("is 1 January of the start year, or of this year with no start date", () => {
-    expect(ageCutoffDate("2027-08-15")).toBe("2027-01-01");
-    expect(ageCutoffDate(null, new Date("2026-12-22T00:00:00Z"))).toBe(
-      "2026-01-01",
-    );
   });
 });
 
@@ -98,13 +85,13 @@ describe("restrictionsOf", () => {
       restrictionsOf({
         ...NO_RESTRICTIONS,
         max_age: 12,
-        age_cutoff_date: "2027-01-01",
+        age_cutoff: "january_1",
         nationality: "MY",
       }),
     ).toEqual({
       max_age: 12,
       nationality: "MY",
-      age_cutoff_date: "2027-01-01",
+      age_cutoff: "january_1",
     });
   });
 });
@@ -116,7 +103,7 @@ describe("restrictionItemsOf", () => {
         max_rating: 1800,
         min_age: null,
         max_age: 12,
-        age_cutoff_date: "2027-01-01",
+        age_cutoff: "january_1",
         nationality: "MY",
         gender: "female",
       }),

@@ -8,8 +8,7 @@
 --
 -- Covers:
 --   B1  nomination is refused for self, and for an unapproved, bank-unverified
---       or stale-agreement nominee (entity_type is NOT NULL, so none is
---       entity-less)
+--       or stale-agreement nominee
 --   B2  a valid nomination is stored as pending (accepted_at NULL)
 --   B3  nominating needs payout.beneficiary.nominate on the ORGANIZING org; an org admin is refused
 --   B4  acceptance needs payout.beneficiary.respond on the NOMINEE; the nominating owner is refused
@@ -56,16 +55,20 @@ BEGIN
   v_good_owner := test.account('ben-good@test.local', 'G', 'T');
   v_player := test.account('ben-player@test.local', 'P', 'T');
 
-  INSERT INTO organizations (name, entity_type, agreement_version, agreement_accepted_at, approval_status, registration_number, reviewed_at)
-    VALUES ('BEN ORG', 'company', current_organizer_agreement_version(), now(), 'approved', 'TEST-REG-1', now()) RETURNING id INTO v_org;
-  INSERT INTO organizations (name, entity_type, agreement_version, agreement_accepted_at, approval_status, registration_number, reviewed_at)
-    VALUES ('BEN GOOD', 'society', current_organizer_agreement_version(), now(), 'approved', 'TEST-REG-1', now()) RETURNING id INTO v_good;
-  INSERT INTO organizations (name, entity_type, agreement_version, agreement_accepted_at, approval_status, registration_number, reviewed_at)
-    VALUES ('BEN OTHER', 'society', current_organizer_agreement_version(), now(), 'approved', 'TEST-REG-1', now()) RETURNING id INTO v_other;
-  INSERT INTO organizations (name, entity_type, agreement_version, agreement_accepted_at, approval_status, registration_number, reviewed_at)
-    VALUES ('BEN BAD', 'society', current_organizer_agreement_version(), now(), 'approved', 'TEST-REG-1', now()) RETURNING id INTO v_bad;
+  v_org := test.organization('BEN ORG');
+  INSERT INTO organization_pricing_plans (organization_id, plan) VALUES (v_org, 'standard');
+  INSERT INTO organizer_agreement_acceptances (organization_id, version) VALUES (v_org, current_organizer_agreement_version());
+  v_good := test.organization('BEN GOOD');
+  INSERT INTO organization_pricing_plans (organization_id, plan) VALUES (v_good, 'standard');
+  INSERT INTO organizer_agreement_acceptances (organization_id, version) VALUES (v_good, current_organizer_agreement_version());
+  v_other := test.organization('BEN OTHER');
+  INSERT INTO organization_pricing_plans (organization_id, plan) VALUES (v_other, 'standard');
+  INSERT INTO organizer_agreement_acceptances (organization_id, version) VALUES (v_other, current_organizer_agreement_version());
+  v_bad := test.organization('BEN BAD');
+  INSERT INTO organization_pricing_plans (organization_id, plan) VALUES (v_bad, 'standard');
+  INSERT INTO organizer_agreement_acceptances (organization_id, version) VALUES (v_bad, current_organizer_agreement_version());
 
-  INSERT INTO organization_bank_accounts (organization_id, bank_name, bank_code, account_holder, account_number, status, chip_bank_account_id, verified_at)
+  INSERT INTO organization_bank_accounts (organization_id, bank_name, bank_code, account_holder, account_number, status, chip_bank_account_id, checked_at)
     VALUES (v_good,  'Maybank', 'MBBEMYKL', 'Good',  '514000000001', 'verified', 910001, now()),
            (v_other, 'Maybank', 'MBBEMYKL', 'Other', '514000000002', 'verified', 910002, now()),
            (v_bad,   'Maybank', 'MBBEMYKL', 'Bad',   '514000000003', 'verified', 910003, now());
@@ -98,11 +101,11 @@ BEGIN
 
   FOREACH v_case IN ARRAY ARRAY['unapproved', 'bank', 'agreement'] LOOP
     IF v_case = 'unapproved' THEN
-      UPDATE organizations SET approval_status = 'pending', reviewed_at = NULL WHERE id = v_bad;
+      UPDATE organizations SET approved_at = NULL, slug = NULL WHERE id = v_bad;
     ELSIF v_case = 'bank' THEN
-      UPDATE organization_bank_accounts SET status = 'pending', verified_at = NULL WHERE organization_id = v_bad;
+      UPDATE organization_bank_accounts SET status = 'pending', checked_at = NULL WHERE organization_id = v_bad;
     ELSE
-      UPDATE organizations SET agreement_version = '2020-01-01' WHERE id = v_bad;
+      PERFORM test.set_accepted_agreement(v_bad, '2020-01-01');
     END IF;
 
     BEGIN
@@ -114,11 +117,9 @@ BEGIN
     END;
 
     -- Restore, so each case tests one thing.
-    UPDATE organizations
-      SET approval_status = 'approved', reviewed_at = now(), entity_type = 'society',
-          agreement_version = current_organizer_agreement_version()
-      WHERE id = v_bad;
-    UPDATE organization_bank_accounts SET status = 'verified', verified_at = now() WHERE organization_id = v_bad;
+    UPDATE organizations SET approved_at = coalesce(approved_at, now()), slug = coalesce(slug, 'ben-bad') WHERE id = v_bad;
+    PERFORM test.set_accepted_agreement(v_bad);
+    UPDATE organization_bank_accounts SET status = 'verified', checked_at = now() WHERE organization_id = v_bad;
   END LOOP;
   RAISE NOTICE 'B1 PASS — self and every ineligible nominee refused';
 

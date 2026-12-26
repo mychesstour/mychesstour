@@ -81,8 +81,8 @@ function ApplicationHistory({ history }: { history: ApplicationEvent[] }) {
               {entry.actor &&
                 ` · ${[entry.actor.first_name, entry.actor.last_name].filter(Boolean).join(" ")}`}
             </span>
-            {entry.reason && (
-              <p className="text-text-secondary mt-0.5">{entry.reason}</p>
+            {entry.review_note && (
+              <p className="text-text-secondary mt-0.5">{entry.review_note}</p>
             )}
           </li>
         ))}
@@ -232,11 +232,11 @@ export default function ApplicationDetailClient({ application }: Props) {
         <h1 className="font-cinzel text-text-primary text-2xl font-bold tracking-wide">
           {application.name}
         </h1>
-        <StatusBadge status={application.approval_status} />
+        <StatusBadge status={application.status} />
       </div>
 
       {/* Action bar */}
-      {application.approval_status === "pending" && (
+      {application.status === "pending" && (
         <div className="card mb-4 flex flex-wrap items-center gap-3 px-5 py-4">
           <span className="font-lato text-text-muted text-sm">
             Applied on {appliedDate} at {appliedTime}
@@ -286,7 +286,7 @@ export default function ApplicationDetailClient({ application }: Props) {
       )}
 
       {/* Rejection reason form */}
-      {showRejectForm && application.approval_status === "pending" && (
+      {showRejectForm && application.status === "pending" && (
         <div className="bg-danger/10 border-danger/20 mb-4 rounded-lg border p-4">
           <p className="font-lato text-danger mb-3 text-sm font-semibold">
             Rejection Reason
@@ -331,17 +331,16 @@ export default function ApplicationDetailClient({ application }: Props) {
       )}
 
       {/* Rejection reason display (already rejected) */}
-      {application.approval_status === "rejected" &&
-        application.rejection_reason && (
-          <div className="bg-danger/10 border-danger/20 mb-4 rounded-lg border p-4">
-            <p className="font-lato text-danger mb-1 text-xs font-semibold tracking-wide uppercase">
-              Rejection Reason
-            </p>
-            <p className="font-lato text-text-primary text-sm">
-              {application.rejection_reason}
-            </p>
-          </div>
-        )}
+      {application.status === "rejected" && application.review_note && (
+        <div className="bg-danger/10 border-danger/20 mb-4 rounded-lg border p-4">
+          <p className="font-lato text-danger mb-1 text-xs font-semibold tracking-wide uppercase">
+            Rejection Reason
+          </p>
+          <p className="font-lato text-text-primary text-sm">
+            {application.review_note}
+          </p>
+        </div>
+      )}
 
       {application.history.length > 0 && (
         <ApplicationHistory history={application.history} />
@@ -394,7 +393,9 @@ export default function ApplicationDetailClient({ application }: Props) {
               </DetailRow>
               <DetailRow label="Bank's Holder Name">
                 <BankHolderNameCheck
-                  bankHolderName={application.bank_account.bank_holder_name}
+                  bankHolderName={
+                    application.bank_account.chip_bank_holder_name
+                  }
                   check={application.bank_account.name_check}
                   underReview={
                     application.bank_account.status === "name_mismatch"
@@ -439,7 +440,7 @@ export default function ApplicationDetailClient({ application }: Props) {
                 </DetailRow>
               )}
               {application.bank_account.waiting &&
-                application.approval_status === "approved" && (
+                application.status === "approved" && (
                   <div className="pt-2">
                     <RetryRegistrationButton
                       bankAccountId={application.bank_account.id}
@@ -588,8 +589,8 @@ export default function ApplicationDetailClient({ application }: Props) {
                       <span
                         className="ml-2 rounded bg-amber-500/15 px-1.5 py-0.5 text-xs font-semibold text-amber-500"
                         title={
-                          profile.fide_verified_name
-                            ? `FIDE lists this ID as "${profile.fide_verified_name}"`
+                          profile.fide_name
+                            ? `FIDE lists this ID as "${profile.fide_name}"`
                             : undefined
                         }
                       >

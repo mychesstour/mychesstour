@@ -23,6 +23,24 @@ export function tournamentDays(startDate: string, endDate: string): string[] {
   return days;
 }
 
+const HOUR_MS = 3_600_000;
+
+function firstStart(rows: ScheduleRow[]): string | null {
+  const starts = rows
+    .filter((row) => row.date && row.startTime)
+    .map((row) => `${row.date}T${row.startTime}`)
+    .sort();
+  return starts[0] ?? null;
+}
+
+export function latestDeadline(rows: ScheduleRow[]): string | null {
+  const first = firstStart(rows);
+  if (!first) return null;
+  return new Date(Date.parse(`${first}:00Z`) - HOUR_MS)
+    .toISOString()
+    .slice(0, 16);
+}
+
 export function toScheduleRows(items: ScheduleItem[]): ScheduleRow[] {
   return items.map((item, index) => {
     const start = wallClock(item.starts_at) ?? "";

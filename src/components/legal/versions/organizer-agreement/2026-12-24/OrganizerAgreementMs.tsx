@@ -58,40 +58,41 @@ export default function OrganizerAgreementMs({ variant }: LegalContentProps) {
       <section>
         <Heading>3. Komisen dan Fi</Heading>
         <p>
-          MCT mengenakan komisen platform sebanyak <strong>8%</strong> daripada
-          yuran penyertaan yang anda tetapkan, melainkan kadar itu diubah
-          seperti yang dinyatakan di bawah. Komisen sentiasa ditolak daripada
-          hasil anda: pemain membayar tepat yuran penyertaan anda, dan tiada
-          apa-apa ditambah semasa pembayaran. Komisen MCT bagi setiap penyertaan
-          dibundarkan ke bawah kepada sen yang terdekat.
+          MCT mengenakan komisen platform bagi setiap penyertaan berbayar:
+          peratusan daripada yuran penyertaan yang anda tetapkan, dibundarkan ke
+          bawah kepada sen yang terdekat, atau amaun minimum jika amaun itu
+          lebih tinggi. Kedua-duanya bergantung pada pelan harga organisasi
+          anda. Penyertaan percuma tidak dikenakan komisen. Komisen sentiasa
+          ditolak daripada hasil anda: pemain membayar tepat yuran penyertaan
+          anda, dan tiada apa-apa ditambah semasa pembayaran.
+        </p>
+        <p>
+          Kadar dan minimum yang terpakai dipaparkan semasa anda membuat
+          kejohanan dan, setelah ia diterbitkan, di halaman pengurusannya.
         </p>
         <p>
           Caj pemprosesan bayaran yang dikenakan oleh pemproses pembayaran kami
           ditanggung oleh MCT daripada komisen, kecuali jika sesuatu pindahan
           gagal disebabkan butiran yang anda berikan (lihat fasal 11).
         </p>
-        <p>MCT boleh mengubah kadar komisen:</p>
+        <p>MCT boleh mengubah kadar dan minimum komisen:</p>
         <ul>
           <li>
-            <strong>kenaikan</strong> berkuat kuasa tidak lebih awal daripada{" "}
-            <strong>4 minggu</strong> selepas MCT memaklumkan anda mengenainya
-            melalui e-mel;
+            <strong>kenaikan</strong> mana-mana satu berkuat kuasa tidak lebih
+            awal daripada <strong>30 hari</strong> selepas MCT memaklumkan anda
+            mengenainya melalui e-mel;
           </li>
           <li>
             <strong>penurunan</strong> boleh berkuat kuasa serta-merta; dan
           </li>
           <li>
-            kadar sesuatu kejohanan{" "}
+            kadar dan minimum sesuatu kejohanan{" "}
             <strong>ditetapkan apabila ia diterbitkan</strong>, termasuk apabila
             ia diterbitkan untuk menunggu pembiayaan hadiah. Perubahan kemudian
             tidak sekali-kali terpakai kepadanya, sama ada atau tidak sesiapa
             telah mendaftar.
           </li>
         </ul>
-        <p>
-          Kadar yang terpakai dipaparkan semasa anda membuat kejohanan dan,
-          setelah ia diterbitkan, di halaman pengurusannya.
-        </p>
       </section>
 
       <section>

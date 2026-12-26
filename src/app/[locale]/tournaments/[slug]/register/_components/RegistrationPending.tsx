@@ -1,9 +1,9 @@
 import { useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
 import type { RegistrationRow } from "../types";
-import { toTitleCase } from "@/app/[locale]/tournaments/utils";
+import { feeTierName } from "@/app/[locale]/tournaments/utils";
 
-export type PendingRegistration = Pick<RegistrationRow, "id" | "fee_tier"> & {
+export type PendingRegistration = Pick<RegistrationRow, "id" | "tier"> & {
   name?: string | null;
 };
 
@@ -45,9 +45,9 @@ export default function RegistrationPending({
             <div className="session-row">
               <span className="session-key">{t("feeTier")}</span>
               <span className="session-val">
-                {registration.fee_tier === "standard"
+                {registration.tier === "standard"
                   ? tChess("standardFee")
-                  : toTitleCase(registration.fee_tier)}
+                  : feeTierName(registration.tier)}
               </span>
             </div>
             <div className="session-row">

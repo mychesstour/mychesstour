@@ -6,13 +6,13 @@
 -- Covers:
 --   P1  an early bird ending at the registration deadline is accepted; one
 --       ending after it is refused
---   P2  a late fee starts 24 to 48 hours before round 1 (the start of
---       start_date at the venue) and before the deadline
---   P3  the tournament side: moving the deadline, the start date or the
---       timezone so that a saved fee no longer fits is refused
+--   P2  a late fee starts 24 to 72 hours before the registration deadline
+--   P3  moving the deadline moves the late fee with it, and is refused when an
+--       early bird would end after the deadline or after the late fee starts
 --   P4  the check waits for the commit, so a statement can move the deadline
 --       and the next one fix the fee
 --   P5  a draft without a deadline yet skips the comparisons it can't make
+--   P6  update_tournament moves the deadline and the fees' periods in one edit
 --
 -- The check is deferred to commit and this suite ROLLBACKs, so each scenario
 -- forces it with SET CONSTRAINTS ... IMMEDIATE.
@@ -98,44 +98,42 @@ BEGIN
   -- ===== P2 ================================================================
   PERFORM pg_temp.accept(pg_temp.fee_sql(v_t, v_owner, jsonb_build_object(
     'tier', 'standard', 'amount_cents', 5000,
-    'late_from', v_round1 - interval '48 hours', 'late_fee_cents', 1000)));
+    'late_from', v_deadline - interval '72 hours', 'late_fee_cents', 1000)));
   PERFORM pg_temp.accept(pg_temp.fee_sql(v_t, v_owner, jsonb_build_object(
     'tier', 'standard', 'amount_cents', 5000,
-    'late_from', v_round1 - interval '24 hours', 'late_fee_cents', 1000)));
+    'late_from', v_deadline - interval '24 hours', 'late_fee_cents', 1000)));
   PERFORM pg_temp.expect_periods_error(pg_temp.fee_sql(v_t, v_owner, jsonb_build_object(
     'tier', 'standard', 'amount_cents', 5000,
-    'late_from', v_round1 - interval '49 hours', 'late_fee_cents', 1000)),
-    'P2 late fee more than 48 hours before round 1');
+    'late_from', v_deadline - interval '73 hours', 'late_fee_cents', 1000)),
+    'P2 late fee more than 72 hours before the deadline');
   PERFORM pg_temp.expect_periods_error(pg_temp.fee_sql(v_t, v_owner, jsonb_build_object(
     'tier', 'standard', 'amount_cents', 5000,
-    'late_from', v_round1 - interval '23 hours', 'late_fee_cents', 1000)),
-    'P2 late fee less than 24 hours before round 1');
-
-  UPDATE tournaments SET registration_deadline = v_round1 - interval '30 hours' WHERE id = v_t;
-  PERFORM pg_temp.expect_periods_error(pg_temp.fee_sql(v_t, v_owner, jsonb_build_object(
-    'tier', 'standard', 'amount_cents', 5000,
-    'late_from', v_round1 - interval '30 hours', 'late_fee_cents', 1000)),
-    'P2 late fee starting at the deadline');
-  UPDATE tournaments SET registration_deadline = v_deadline WHERE id = v_t;
-  RAISE NOTICE 'P2 PASS — the late fee starts 24 to 48 hours before round 1, before the deadline';
+    'late_from', v_deadline - interval '23 hours', 'late_fee_cents', 1000)),
+    'P2 late fee less than 24 hours before the deadline');
+  RAISE NOTICE 'P2 PASS — the late fee starts 24 to 72 hours before the registration deadline';
 
   -- ===== P3 ================================================================
   PERFORM pg_temp.accept(pg_temp.fee_sql(v_t, v_owner, jsonb_build_object(
     'tier', 'standard', 'amount_cents', 5000,
     'early_bird_until', v_deadline - interval '5 days', 'early_bird_discount_cents', 1000,
-    'late_from', v_round1 - interval '36 hours', 'late_fee_cents', 1000)));
+    'late_from', v_deadline - interval '72 hours', 'late_fee_cents', 1000)));
+  PERFORM pg_temp.accept(format(
+    'UPDATE tournaments SET registration_deadline = %L WHERE id = %L',
+    v_deadline - interval '1 day', v_t));
+  IF (SELECT late_from FROM tournament_entry_fees WHERE tournament_id = v_t) <> v_deadline - interval '4 days' THEN
+    RAISE EXCEPTION 'P3 FAIL: the late fee did not follow the deadline';
+  END IF;
+  PERFORM pg_temp.expect_periods_error(format(
+    'UPDATE tournaments SET registration_deadline = %L WHERE id = %L',
+    v_deadline - interval '3 days', v_t), 'P3 late fee moved before the early bird ends');
+  UPDATE tournaments SET registration_deadline = v_deadline WHERE id = v_t;
+  PERFORM replace_tournament_entry_fees(v_t, v_owner, jsonb_build_array(jsonb_build_object(
+    'tier', 'standard', 'amount_cents', 5000,
+    'early_bird_until', v_deadline - interval '5 days', 'early_bird_discount_cents', 1000)));
   PERFORM pg_temp.expect_periods_error(format(
     'UPDATE tournaments SET registration_deadline = %L WHERE id = %L',
     v_deadline - interval '6 days', v_t), 'P3 deadline before the early bird ends');
-  PERFORM pg_temp.expect_periods_error(format(
-    'UPDATE tournaments SET start_date = start_date + 7, end_date = end_date + 7 WHERE id = %L',
-    v_t), 'P3 start date moved away from the late fee');
-  PERFORM pg_temp.expect_periods_error(format(
-    'UPDATE tournaments SET timezone = %L WHERE id = %L', 'Pacific/Pago_Pago', v_t),
-    'P3 timezone moving round 1 away from the late fee');
-  PERFORM pg_temp.accept(format(
-    'UPDATE tournaments SET timezone = %L WHERE id = %L', 'Asia/Singapore', v_t));
-  RAISE NOTICE 'P3 PASS — the tournament can''t move its deadline, start or timezone away from a saved fee';
+  RAISE NOTICE 'P3 PASS — the late fee follows the deadline, which can''t move before the early bird ends';
 
   -- ===== P4 ================================================================
   UPDATE tournaments SET registration_deadline = v_deadline - interval '6 days' WHERE id = v_t;
@@ -155,6 +153,26 @@ BEGIN
     'early_bird_until', v_round1 - interval '3 days', 'early_bird_discount_cents', 1000,
     'late_from', v_round1 - interval '36 hours', 'late_fee_cents', 1000)));
   RAISE NOTICE 'P5 PASS — a draft without a deadline skips the checks it can''t make yet';
+
+  -- ===== P6 ================================================================
+  PERFORM pg_temp.accept(pg_temp.fee_sql(v_t, v_owner, jsonb_build_object(
+    'tier', 'standard', 'amount_cents', 5000,
+    'early_bird_until', v_deadline - interval '9 days', 'early_bird_discount_cents', 1000,
+    'late_from', v_deadline - interval '8 days', 'late_fee_cents', 1000)));
+  PERFORM pg_temp.accept(format('SELECT update_tournament(%L, %L, %L, %L)', v_t, v_owner,
+    jsonb_build_object('registration_deadline', v_deadline - interval '12 days'),
+    jsonb_build_array(jsonb_build_object(
+      'tier', 'standard', 'amount_cents', 5000,
+      'early_bird_until', v_deadline - interval '15 days', 'early_bird_discount_cents', 1000,
+      'late_from', v_deadline - interval '14 days', 'late_fee_cents', 1000))));
+  IF NOT EXISTS (
+    SELECT 1 FROM tournament_entry_fees f JOIN tournaments t ON t.id = f.tournament_id
+    WHERE t.id = v_t AND t.registration_deadline = v_deadline - interval '12 days'
+      AND f.early_bird_until = v_deadline - interval '15 days' AND f.late_from = v_deadline - interval '14 days'
+  ) THEN
+    RAISE EXCEPTION 'P6 FAIL: the deadline and the fee dates should be saved as sent';
+  END IF;
+  RAISE NOTICE 'P6 PASS — one edit moves the deadline, the early bird and the late price together';
 
   RAISE NOTICE 'ALL SCENARIOS PASSED';
 END $$;

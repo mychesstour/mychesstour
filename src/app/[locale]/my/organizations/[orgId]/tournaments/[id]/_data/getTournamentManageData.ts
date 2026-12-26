@@ -1,3 +1,4 @@
+import type { AgeCutoff } from "@/lib/tournaments/age-cutoff";
 import { sortedEntryFees, type EntryFee } from "@/lib/tournaments/entry-fees";
 import { cache } from "react";
 import {
@@ -41,9 +42,10 @@ interface ManageParticipant {
   name: string;
   fide_id: number | null;
   rating: number | null;
-  fee_tier: string;
+  tier: string;
   status: string;
-  created_at: string;
+  charged_back: boolean;
+  registered_at: string;
 }
 
 /** A live (non-rejected) refund to one of the tournament's players. */
@@ -96,6 +98,7 @@ interface TournamentManageData {
     entry_fees: EntryFee[];
     prizes: PrizeCategoryRow[];
     restrictions: RestrictionItem[];
+    age_cutoff: AgeCutoff | null;
     schedule: ScheduleItem[];
     /** The organization that runs the tournament. */
     organization: { id: string | null; name: string | null };
@@ -227,7 +230,7 @@ async function loadTournamentManageData(
   let query = supabase
     .from("tournaments")
     .select(
-      "id, name, description, status, start_date, end_date, registration_deadline, registration_closed_at, venue_name, venue_state, venue_city, venue_country, timezone, time_control_category, rounds, format, base_minutes, increment_seconds, delay_seconds, is_fide_rated, is_national_rated, max_participants, max_rating, min_age, max_age, age_cutoff_date, nationality, gender, organization_id, organization:organizations!organization_id(name), details:tournament_details(commission_rate, commission_min_cents, beneficiary_organization_id, beneficiary_accepted_at, beneficiary:organizations!beneficiary_organization_id(name)), schedule:tournament_schedules(title, starts_at, ends_at, sort_order), entry_fees:tournament_entry_fees(*), prizes:tournament_prize_categories(id, name, sort_order, prizes:tournament_prizes(id, placement, cash_cents, items, description))",
+      "id, name, description, status, start_date, end_date, registration_deadline, registration_closed_at, venue_name, venue_state, venue_city, venue_country, timezone, time_control_category, rounds, format, base_minutes, increment_seconds, delay_seconds, is_fide_rated, is_national_rated, max_participants, max_rating, min_age, max_age, age_cutoff, nationality, gender, organization_id, organization:organizations!organization_id(name), details:tournament_details(commission_rate, commission_min_cents, beneficiary_organization_id, beneficiary_accepted_at, beneficiary:organizations!beneficiary_organization_id(name)), schedule:tournament_schedules(title, starts_at, ends_at, sort_order), entry_fees:tournament_entry_fees(*), prizes:tournament_prize_categories(id, name, sort_order, prizes:tournament_prizes(id, placement, cash_cents, items, description))",
     )
     .eq("id", id);
   if (orgId) query = query.eq("organization_id", orgId);
@@ -261,13 +264,16 @@ async function loadTournamentManageData(
     name: rosterDisplayName(entry),
     fide_id: entry.fide_id,
     rating: entry.fide_rating,
-    fee_tier: entry.fee_tier,
+    tier: entry.tier,
     status: entry.status,
-    created_at: entry.created_at,
+    charged_back: entry.charged_back,
+    registered_at: entry.registered_at,
   }));
 
-  const total = participants.length;
-  const confirmed = participants.filter((p) => p.status === "confirmed").length;
+  const total = roster.entries.filter((entry) => !entry.dispute_lost).length;
+  const confirmed = participants.filter(
+    (p) => p.status === "confirmed" && !p.charged_back,
+  ).length;
   const pending = participants.filter(
     (p) => p.status === "pending_payment",
   ).length;
@@ -375,6 +381,7 @@ async function loadTournamentManageData(
         entry_fees: sortedEntryFees(tournament.entry_fees),
         prizes: sortedPrizeCategories(tournament.prizes),
         restrictions: restrictionItemsOf(tournament),
+        age_cutoff: tournament.age_cutoff,
         schedule: [...(tournament.schedule ?? [])]
           .sort((a, b) => a.sort_order - b.sort_order)
           .map(({ title, starts_at, ends_at }) => ({

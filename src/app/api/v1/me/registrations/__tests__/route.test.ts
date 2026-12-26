@@ -288,7 +288,7 @@ describe("GET /api/v1/me/registrations", () => {
       const item = json.data[0];
 
       expect(item.id).toBe("reg-1");
-      expect(item.fee_tier).toBe("standard");
+      expect(item.tier).toBe("standard");
       expect(item.status).toBe("confirmed");
       expect(item.created_at).toBe("2026-02-22T12:00:00Z");
       expect(item.confirmed_at).toBe("2026-02-22T12:01:30Z");
@@ -334,7 +334,7 @@ describe("GET /api/v1/me/registrations", () => {
       const res = await GET(makeRequest());
       const json = await res.json();
 
-      expect(json.data[0].fee_tier).toBe("titled_players");
+      expect(json.data[0].tier).toBe("titled_players");
       expect(json.data[0].entry_fee_cents).toBe(0);
     });
 
@@ -374,6 +374,38 @@ describe("GET /api/v1/me/registrations", () => {
         });
       },
     );
+
+    it("offers a charged-back player no refund", async () => {
+      const reg = makeRegistration({
+        current_payment: { gross_amount_cents: 4000 },
+        refunds: [
+          {
+            created_at: "2026-03-10T00:00:00Z",
+            processed_at: null,
+            failed_at: null,
+            payment: { gross_amount_cents: 4000 },
+          },
+        ],
+      });
+      setQueryResult([reg]);
+      mockReschedulesFor.mockResolvedValueOnce(
+        new Map([[reg.id, { open: true, choice: null }]]),
+      );
+      mockRpc.mockImplementation((fn: string) =>
+        Promise.resolve({
+          data:
+            fn === "charged_back_registrations"
+              ? [{ registration_id: reg.id, dispute_lost: false }]
+              : [],
+          error: null,
+        }),
+      );
+
+      const json = await (await GET(makeRequest())).json();
+
+      expect(json.data[0].reschedule.refundable).toBe(false);
+      expect(json.data[0].refund).toBeNull();
+    });
 
     it("passes the cancellation reason through", async () => {
       setQueryResult([

@@ -6,8 +6,9 @@
 --   H1  a seat is held until the attempt's due_at; a retry keeps
 --       created_at and returns the new due_at; once due_at passes the seat
 --       is free and the expiry sweep cancels the registration
---   H2  a draft with no capacity refuses a registration (TOURNAMENT_NOT_OPEN),
---       in start_checkout and in assert_tournament_capacity
+--   H2  a draft refuses a registration (TOURNAMENT_NOT_OPEN); a published
+--       tournament with no max_participants is never full, in start_checkout
+--       and in assert_tournament_capacity
 --   H3  start_checkout refuses once a cancellation or an early close has
 --       committed
 --   H4  schedules need both dates: items are refused while a date is NULL,
@@ -29,7 +30,7 @@ BEGIN;
 
 CREATE FUNCTION pg_temp.tournament(p_org uuid, p_name text, p_seats integer)
 RETURNS uuid LANGUAGE sql AS $$
-  INSERT INTO tournaments (
+  WITH t AS (INSERT INTO tournaments (
     organization_id, name, venue_name, venue_state, venue_city,
     start_date, end_date, registration_deadline,
     time_control_category, rounds, format, base_minutes, increment_seconds, max_participants, status, slug, published_at, registration_closed_at
@@ -39,7 +40,10 @@ RETURNS uuid LANGUAGE sql AS $$
     'classical', 9, 'swiss',
     90, 30,
     p_seats, 'published', 't-' || gen_random_uuid(), now(), now() + interval '20 days'
-  ) RETURNING id;
+  ) RETURNING id),
+  f AS (INSERT INTO tournament_entry_fees (tournament_id, id, tier, amount_cents)
+        SELECT id, 1, 'standard', 4000 FROM t)
+  SELECT id FROM t;
 $$;
 
 CREATE FUNCTION pg_temp.draft(p_org uuid, p_start date)
@@ -52,7 +56,7 @@ $$;
 CREATE FUNCTION pg_temp.line(p_user uuid)
 RETURNS jsonb LANGUAGE sql AS $$
   SELECT jsonb_build_array(jsonb_build_object(
-    'player_id', test.pid(p_user), 'fee_tier', 'standard', 'amount_cents', 4000));
+    'player_id', test.pid(p_user), 'entry_fee_id', 1));
 $$;
 
 CREATE FUNCTION pg_temp.error_of(p_sql text) RETURNS text
@@ -82,15 +86,16 @@ DECLARE
   v_err      text;
   v_n        integer;
   v_status   text;
-  v_req      uuid;
-  v_pay      uuid;
+  v_req      integer;
+  v_pay      bigint;
 BEGIN
   v_owner := test.account('ch-owner@test.local', 'O', 'T');
   SELECT array_agg(test.account(format('ch-player-%s@test.local', i), 'P' || i, 'T') ORDER BY i)
     INTO v_p FROM generate_series(1, 8) i;
-  INSERT INTO organizations (name, email, entity_type, agreement_version, agreement_accepted_at, approval_status, registration_number, reviewed_at)
-    VALUES ('CH ORG', 'ch-org@test.local', 'company', current_organizer_agreement_version(), now(), 'approved', 'TEST-REG-CH', now())
-    RETURNING id INTO v_org;
+  v_org := test.organization('CH ORG');
+  INSERT INTO organization_pricing_plans (organization_id, plan) VALUES (v_org, 'standard');
+  UPDATE organizations SET email = 'ch-org@test.local' WHERE id = v_org;
+  INSERT INTO organizer_agreement_acceptances (organization_id, version) VALUES (v_org, current_organizer_agreement_version());
   PERFORM test.grant(v_owner, 'owner', v_org);
 
   -- ===== H1: the hold is the attempt's due_at ================================
@@ -130,17 +135,23 @@ BEGIN
   PERFORM start_checkout(v_p[2], v_t, pg_temp.line(v_p[2]));
   RAISE NOTICE 'H1 PASS — a seat is held until due_at, a retry keeps created_at, a lapsed hold frees the seat';
 
-  -- ===== H2: no capacity, no registration ====================================
+  -- ===== H2: no limit, never full ============================================
   v_d := pg_temp.draft(v_org, current_date + 40);
   v_err := pg_temp.error_of(format('SELECT start_checkout(%L, %L, %L)', v_p[1], v_d, pg_temp.line(v_p[1])));
   IF v_err IS NULL OR v_err NOT LIKE 'P0001 TOURNAMENT_NOT_OPEN:%' THEN
     RAISE EXCEPTION 'H2 FAIL: start_checkout on a draft gave %', COALESCE(v_err, 'no error');
   END IF;
-  v_err := pg_temp.error_of(format('SELECT assert_tournament_capacity(%L)', v_d));
-  IF v_err IS NULL OR v_err NOT LIKE 'P0001 TOURNAMENT_NOT_OPEN:%' THEN
-    RAISE EXCEPTION 'H2 FAIL: assert_tournament_capacity with no capacity gave %', COALESCE(v_err, 'no error');
+  v_t := pg_temp.tournament(v_org, 'CH UNLIMITED', NULL);
+  IF (SELECT max_participants FROM tournaments WHERE id = v_t) IS NOT NULL THEN
+    RAISE EXCEPTION 'H2 FAIL: the fixture has a limit';
   END IF;
-  RAISE NOTICE 'H2 PASS — a tournament with no capacity refuses registrations';
+  PERFORM start_checkout(v_p[1], v_t, pg_temp.line(v_p[1]));
+  PERFORM start_checkout(v_p[2], v_t, pg_temp.line(v_p[2]));
+  PERFORM assert_tournament_capacity(v_t);
+  IF count_taken_seats(v_t) <> 2 THEN
+    RAISE EXCEPTION 'H2 FAIL: expected 2 seats taken, counted %', count_taken_seats(v_t);
+  END IF;
+  RAISE NOTICE 'H2 PASS — a draft refuses registrations; with no limit a tournament is never full';
 
   -- ===== H3: re-checked under the lock =======================================
   v_t := pg_temp.tournament(v_org, 'CH CLOSED', 10);
@@ -208,12 +219,12 @@ BEGIN
     status, reviewed_by, reviewed_at, choice_deadline
   ) VALUES (
     v_t, v_owner, 'Venue moved', current_date + 30, current_date + 31, current_date + 37, current_date + 38,
-    'approved', v_owner, now(), now() + interval '7 days'
+    'approved', v_owner, now(), now() + interval '3 days'
   ) RETURNING id INTO v_req;
 
   v_res := settle_checkout_attempt(v_attempt, true, 4000);
   IF NOT (v_res->'reschedule_choice_opened') ? v_reg::text
-     OR (v_res->>'reschedule_request_id')::uuid IS DISTINCT FROM v_req
+     OR (v_res->>'reschedule_request_id')::integer IS DISTINCT FROM v_req
      OR NOT EXISTS (SELECT 1 FROM tournament_reschedule_responses WHERE request_id = v_req AND registration_id = v_reg) THEN
     RAISE EXCEPTION 'H6 FAIL: a checkout started before the approval got no choice: %', v_res;
   END IF;

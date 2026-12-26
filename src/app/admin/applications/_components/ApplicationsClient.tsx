@@ -79,7 +79,7 @@ function ApplicationRow({ app }: { app: Application }) {
 
       <div className="flex items-center gap-3 shrink-0">
         <span className="font-lato text-xs text-text-muted">{appliedDate}</span>
-        <StatusBadge status={app.approval_status} />
+        <StatusBadge status={app.status} />
       </div>
     </Link>
   );
@@ -101,7 +101,7 @@ export default function ApplicationsClient({ data }: Props) {
     const byTab =
       activeTab === "all"
         ? applications
-        : applications.filter((a) => a.approval_status === activeTab);
+        : applications.filter((a) => a.status === activeTab);
 
     if (!search.trim()) return byTab;
 

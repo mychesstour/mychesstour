@@ -69,7 +69,7 @@ describe("loadAdminPayoutQueue", () => {
   it("never lets the full account number out", async () => {
     const { data } = await loadAdminPayoutQueue();
     expect(data?.payouts[0].bank).toEqual({
-      name: "Maybank",
+      bank_name: "Maybank",
       account_last4: "1234",
       status: "verified",
     });
@@ -104,7 +104,7 @@ describe("loadAdminPayoutQueue", () => {
       },
     ];
     const { data } = await loadAdminPayoutQueue();
-    expect(data?.payouts.map((p) => [p.id, p.request_id, p.kind, p.approval, p.payout_id])).toEqual([
+    expect(data?.payouts.map((p) => [p.id, p.request_id, p.kind, p.request_status, p.payout_id])).toEqual([
       ["request-4", 4, "early", "pending", null],
       ["p-1", 3, "early", "approved", "p-1"],
     ]);

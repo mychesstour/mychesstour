@@ -375,7 +375,7 @@
     "openToAll": "Terbuka kepada Semua",
     "ageRange": "Umur {min}–{max}",
     "ageMin": "Umur {min}+",
-    "ageMax": "Umur sehingga {max}",
+    "ageMax": "Bawah {max}",
     "ratingRange": "Rating {min}–{max}",
     "ratingMin": "Rating {min}+",
     "ratingMax": "Rating sehingga {max}",
@@ -383,7 +383,10 @@
       "swiss": "Swiss",
       "roundRobin": "Round Robin",
       "knockout": "Kalah Mati"
-    }
+    },
+    "earlyBirdUntil": "Harga awal sehingga {date}, kemudian {amount}",
+    "lateFeeFrom": "{amount} mulai {date}",
+    "lateFeeIncluded": "Termasuk yuran lewat {amount}"
   },
   "Pagination": {
     "previous": "Sebelumnya",
@@ -438,12 +441,11 @@
     "timeControl": "Kawalan Masa",
     "deadline": "Tarikh Tutup Pendaftaran",
     "capacity": "Kapasiti",
+    "noLimit": "Tiada had",
     "players": "{count} pemain",
     "entryFees": "Yuran Penyertaan",
     "category": "Kategori",
     "fee": "Yuran",
-    "endedOn": "tamat {date}",
-    "before": "sebelum {date}",
     "prizes": "Hadiah",
     "special": "Khas",
     "prizeItems": {
@@ -457,14 +459,12 @@
     "age": "Umur",
     "years": "{min} – {max} tahun",
     "yearsMin": "{min}+ tahun",
-    "yearsMax": "Sehingga {max} tahun",
+    "yearsMax": "Bawah {max} tahun",
     "gender": "Jantina",
     "nationality": "Kewarganegaraan",
     "titles": "Gelaran",
     "description": "Penerangan",
     "registerHeading": "Daftar untuk kejohanan ini",
-    "tierPrice": "Harga {tier}",
-    "tierEnds": " (tamat {date})",
     "freeEntry": "Penyertaan percuma untuk pemain yang layak — lihat Yuran Penyertaan.",
     "fromForEligible": "Dari {amount} untuk pemain yang layak — lihat Yuran Penyertaan.",
     "youreRegistered": "Anda telah berdaftar untuk kejohanan ini.",
@@ -480,7 +480,10 @@
     "closedOn": "Pendaftaran ditutup {date}",
     "closesOn": "Pendaftaran ditutup pada {date}",
     "schedule": "Jadual",
-    "scheduleZone": "Masa adalah mengikut waktu tempat ({zone})."
+    "scheduleZone": "Masa adalah mengikut waktu tempat ({zone}).",
+    "born": "Tarikh lahir",
+    "bornFrom": "{date} atau selepasnya",
+    "agesCountedOn": "Umur bagi yuran dikira pada {date}."
   },
   "StartingRank": {
     "registerToView": "Daftar untuk kejohanan ini bagi melihat kedudukan permulaan sebelum kejohanan bermula.",
@@ -524,33 +527,21 @@
     "statusToChip": "Membawa anda ke CHIP untuk membayar…",
     "statusConfirming": "Mengesahkan pendaftaran anda…",
     "selectFee": "Pilih Yuran Penyertaan",
-    "expiredOption": " (Tamat)",
     "ineligibleOption": " (Tidak layak)",
     "leaveOut": "Keluarkan {name} dan teruskan",
     "leaveYourselfOut": "Keluarkan diri anda dan teruskan",
-    "tier": {
-      "until": "sehingga {date}",
-      "ageRange": "umur {min}–{max}",
-      "ageMin": "umur {min}+",
-      "ageMax": "sehingga umur {max}",
-      "ratingRange": "rating {min}–{max}",
-      "ratingMin": "rating {min}+",
-      "ratingMax": "rating sehingga {max}",
-      "femaleOnly": "perempuan sahaja"
-    },
     "ineligible": {
-      "expired": "Kategori yuran ini telah tamat.",
-      "femaleTier": "Yuran ini untuk pemain perempuan sahaja.",
       "tournamentGender": "Kejohanan ini untuk pemain {gender, select, female {perempuan} male {lelaki} other {{gender}}} sahaja.",
       "tournamentNationality": "Kejohanan ini untuk pemain {country} sahaja.",
-      "oku": "Yuran ini untuk pemain OKU yang disahkan sahaja — dapatkan pengesahan di Tetapan.",
       "tierTitles": "Yuran ini untuk pemain bergelar sahaja ({titles}).",
       "tournamentTitles": "Kejohanan ini untuk pemain bergelar sahaja ({titles}).",
       "ratingMissing": "Yuran ini memerlukan rating sekurang-kurangnya {min}, dan profil anda tiada rating {list, select, fide {FIDE {format}} national {kebangsaan (MCF)} other {FIDE {format} atau kebangsaan}}.",
       "ratingMin": "Yuran ini memerlukan rating minimum {min}.",
       "ratingMax": "Rating anda melebihi had maksimum untuk yuran ini ({max}).",
-      "tooYoung": "Anda mesti berumur sekurang-kurangnya {min} tahun pada tarikh kejohanan bermula untuk kategori ini.",
-      "tooOld": "Anda tidak boleh mencapai umur {max} tahun sebelum tarikh kejohanan bermula untuk kategori ini."
+      "tooYoung": "Anda mesti berumur sekurang-kurangnya {min} tahun pada {date}.",
+      "tooOld": "Anda mesti berumur bawah {max} tahun pada {date}.",
+      "oku": "Yuran ini untuk pemain OKU yang disahkan sahaja — dapatkan pengesahan di Tetapan.",
+      "nationality": "Yuran ini untuk pemain {country} sahaja."
     },
     "profile": {
       "heading": "Beberapa butiran diperlukan untuk kejohanan ini",
@@ -1167,7 +1158,9 @@
     "submitting": "Menghantar…",
     "resubmit": "Hantar Semula Permohonan",
     "submit": "Hantar Permohonan",
-    "verificationDocsInput": "Dokumen pengesahan"
+    "verificationDocsInput": "Dokumen pengesahan",
+    "documentsDeletedOn": "Fail ini akan dipadamkan pada {date}. Hantar semula sebelum tarikh itu, atau anda perlu memuat naiknya sekali lagi.",
+    "documentsDeleted": "Fail yang anda muat naik sebelum ini telah dipadamkan kerana permohonan anda ditolak lebih {days} hari yang lalu. Sila muat naik sekali lagi."
   },
   "OrgApplications": {
     "metaTitle": "Organisasi Saya",
@@ -1327,7 +1320,8 @@
       "paid": "Dibayar",
       "failed": "Gagal",
       "awaitingReview": "Menunggu semakan",
-      "declined": "Ditolak"
+      "declined": "Ditolak",
+      "closed": "Ditutup"
     },
     "money": "MYR {amount}",
     "organizedBy": "Dianjurkan oleh {org}. Organisasi ini menerima pembayaran.",
@@ -1345,6 +1339,7 @@
     "asBeneficiary": " · sebagai penerima",
     "for": "Untuk: {reason}",
     "declinedReason": "Ditolak: {reason}",
+    "closedReason": "Kejohanan tamat sebelum permohonan ini disemak. Wang ini termasuk dalam pembayaran biasa.",
     "receipt": "Lihat resit",
     "back": "‹ Kembali ke papan pemuka",
     "heading": "Pembayaran",
@@ -1439,8 +1434,8 @@
       "review": "Semakan"
     },
     "lockReason": {
-      "paid": "Seorang pemain telah membayar, jadi yuran, hadiah, tarikh, wilayah, format dan kelayakan dikunci, dan kapasiti hanya boleh ditambah.",
-      "ongoing": "Kejohanan ini telah bermula. Hanya penerangan masih boleh disunting.",
+      "paid": "Seorang pemain telah membayar, jadi yuran, tarikh, wilayah, format dan kelayakan dikunci. Kapasiti dan hadiah hanya boleh ditambah.",
+      "ongoing": "Kejohanan ini telah bermula dan tidak boleh disunting lagi.",
       "completed": "Kejohanan ini telah tamat dan tidak boleh disunting lagi.",
       "cancelled": "Kejohanan ini telah dibatalkan dan tidak boleh disunting lagi."
     },
@@ -1476,7 +1471,7 @@
       "venueCityPlaceholder": "cth. Petaling Jaya",
       "errors": {
         "nameRequired": "Nama kejohanan diperlukan.",
-        "nameTaken": "Kejohanan dengan nama ini sudah wujud.",
+        "nameTaken": "Kejohanan lain telah menggunakan nama ini. Cuba tambah tahun atau edisi.",
         "nameError": "Keunikan nama tidak dapat disahkan. Sila cuba lagi.",
         "venueNameRequired": "Nama tempat diperlukan.",
         "stateRequired": "Negeri diperlukan.",
@@ -1506,8 +1501,10 @@
       "startDate": "Tarikh Mula",
       "endDate": "Tarikh Tamat",
       "registrationDeadline": "Tarikh Akhir Pendaftaran",
+      "deadlineHint": "Selewat-lewatnya 1 jam sebelum item pertama dalam jadual.",
       "maxParticipants": "Peserta Maksimum",
-      "capacityFloor": "Pemain telah membayar, jadi kapasiti hanya boleh dinaikkan daripada {floor}.",
+      "maxParticipantsHint": "Biarkan kosong jika tiada had. Selepas seorang pemain membayar, had boleh dinaikkan atau dibuang, tetapi tidak boleh dikurangkan. Selepas itu, kejohanan tanpa had tidak boleh diberi had.",
+      "capacityFloor": "Pemain telah membayar, jadi kapasiti hanya boleh dinaikkan daripada {floor}. Biarkan kosong jika tiada had.",
       "rating": "Rating",
       "restrictions": "Sekatan",
       "restrictionsHint": "Pilihan. Biarkan kosong jika kejohanan terbuka kepada semua pemain.",
@@ -1531,15 +1528,16 @@
         "endDateRequired": "Tarikh tamat diperlukan.",
         "endDateOrder": "Tarikh tamat mestilah pada atau selepas tarikh mula.",
         "deadlineRequired": "Tarikh akhir pendaftaran diperlukan.",
-        "deadlineOrder": "Tarikh akhir pendaftaran mestilah sebelum tarikh mula.",
-        "maxRequired": "Bilangan peserta maksimum diperlukan.",
+        "deadlineOrder": "Pendaftaran mesti ditutup sekurang-kurangnya 1 jam sebelum item pertama dalam jadual.",
         "maxMin": "Mesti membenarkan sekurang-kurangnya 2 peserta.",
         "maxFloor": "Seorang pemain telah membayar, jadi kapasiti tidak boleh kurang daripada {floor}.",
         "valueRequired": "Nilai diperlukan.",
+        "scheduleRequired": "Tambah sekurang-kurangnya satu item pada jadual.",
         "scheduleTitleRequired": "Berikan tajuk untuk item ini.",
         "scheduleDayRequired": "Pilih hari dalam tarikh kejohanan.",
         "scheduleTimeRequired": "Masukkan kedua-dua masa.",
-        "scheduleEndBeforeStart": "Item ini tamat sebelum ia bermula."
+        "scheduleEndBeforeStart": "Item ini tamat sebelum ia bermula.",
+        "deadlineEarlier": "Tarikh akhir kejohanan yang telah diterbitkan hanya boleh dilewatkan."
       },
       "scheduleTitle": "Jadual",
       "scheduleIntro": "Pilihan. Senaraikan pusingan dan sesi lain supaya pemain tahu bila perlu tiba. Masa adalah mengikut waktu tempat ({zone}).",
@@ -1551,13 +1549,31 @@
       "scheduleEnd": "Tamat",
       "scheduleRemove": "Buang item",
       "scheduleAdd": "Tambah Item Jadual",
-      "scheduleMax": "Jadual boleh mempunyai paling banyak {max} item."
+      "scheduleMax": "Jadual boleh mempunyai paling banyak {max} item.",
+      "ageCutoff": {
+        "label": "Tarikh Kiraan Umur",
+        "hint": "Tarikh yang menentukan umur pemain, bagi had umur dan yuran mengikut umur.",
+        "january_1": {
+          "label": "1 Januari",
+          "hint": "Piawaian FIDE dan MCF. Pemain boleh mencapai umur {age} dalam tahun itu."
+        },
+        "birthday": {
+          "label": "Hari lahir pemain",
+          "hint": "Pemain mestilah berumur bawah {age} pada hari pertama kejohanan."
+        },
+        "december_31": {
+          "label": "31 Disember",
+          "hint": "Pemain mestilah kekal berumur bawah {age} sepanjang tahun."
+        },
+        "example": "Bawah {age}: lahir pada {date} atau selepasnya."
+      },
+      "deadlineHintPublished": "Hanya boleh dilewatkan. Selewat-lewatnya 1 jam sebelum item pertama dalam jadual."
     },
     "tierTypes": {
-      "early_bird": "Awal",
       "titled_players": "Pemain Bergelar",
       "rating_based": "Berdasarkan Rating",
       "age_based": "Berdasarkan Umur",
+      "nationality": "Kewarganegaraan",
       "oku": "OKU"
     },
     "commission": {
@@ -1569,37 +1585,33 @@
     },
     "fees": {
       "heading": "Yuran Penyertaan",
-      "intro": "Tetapkan yuran standard, kemudian tambah peringkat pilihan untuk diskaun awal, pemain bergelar, berdasarkan rating, berdasarkan umur atau OKU.",
+      "intro": "Tetapkan yuran standard, dengan diskaun awal dan yuran lewat jika mahu. Kemudian tambah yuran lain, setiap satu untuk satu jenis pemain.",
       "commissionBanner": "MY Chess Tour menolak komisen platformnya daripada setiap yuran penyertaan. Pemain membayar yuran yang anda tetapkan, dan anda menerima bakinya. Untuk mengekalkan margin anda, naikkan yuran anda untuk menampungnya.",
       "commissionBannerRate": "MY Chess Tour menolak komisen platformnya sebanyak <strong>{rate}</strong> daripada setiap yuran penyertaan. Pemain membayar yuran yang anda tetapkan, dan anda menerima bakinya. Untuk mengekalkan margin anda, naikkan yuran anda untuk menampungnya.",
       "playerPays": "Pemain membayar",
       "free": "Percuma",
       "commission": "Komisen ({rate})",
       "youReceive": "Anda terima",
-      "removeTier": "Buang peringkat {label}",
+      "removeTier": "Buang yuran {label}",
       "standardFee": "Yuran Standard",
       "standard": "Standard",
-      "standardHint": "Yuran penyertaan asas yang dikenakan kepada semua pemain secara lalai. Peringkat ini tidak boleh dibuang.",
-      "additional": "Peringkat Yuran Tambahan",
-      "additionalHint": "Pilihan. Pemain yang layak akan melihat pilihan ini semasa pendaftaran.",
-      "validUntil": "Sah sehingga",
-      "earlyBirdHint": "Pemain yang mendaftar pada atau sebelum tarikh ini akan membayar yuran ini dan bukannya yuran standard.",
+      "standardHint": "Harga biasa untuk setiap pemain yang tiada yuran lain. Yuran ini tidak boleh dibuang.",
+      "additional": "Yuran Lain",
+      "additionalHint": "Pilihan. Setiap satu ada satu syarat: gelaran, julat rating, julat umur, kewarganegaraan atau OKU. Pemain memilih antara yuran yang mereka layak.",
       "appliesToTitles": "Terpakai kepada gelaran:",
       "ratingFrom": "Rating dari",
       "to": "hingga",
-      "ratingHint": "Pemain dengan rating dalam julat ini akan melihat pilihan yuran ini.",
+      "ratingHint": "Pemain dengan rating dalam julat ini akan melihat pilihan yuran ini. Mulakan dari 1 atau lebih untuk mengecualikan pemain tanpa rating.",
       "ageFrom": "Umur dari",
       "yearsOld": "tahun",
       "ageHint": "Pemain dalam julat umur ini akan melihat pilihan yuran ini.",
-      "addTier": "+ Tambah Peringkat Yuran",
-      "tip": "💡 Pemain akan melihat peringkat yuran yang mereka layak semasa pendaftaran. Pecahan dikemas kini secara automatik apabila anda menukar jumlah.",
+      "addTier": "+ Tambah Yuran",
+      "tip": "💡 Pemain melihat yuran yang mereka layak semasa mendaftar, pada harga hari itu.",
       "errors": {
         "standardRequired": "Yuran standard diperlukan.",
         "negative": "Yuran tidak boleh negatif.",
         "minimumFee": "Yuran berbayar sekurang-kurangnya RM5.",
-        "earlyBirdBelowStandard": "Mesti kurang daripada yuran standard, dan sekurang-kurangnya RM5.",
         "amountRequired": "Jumlah yuran diperlukan.",
-        "validUntilRequired": "Tarikh sah sehingga diperlukan.",
         "earlyBirdAfterDeadline": "Mesti pada atau sebelum tarikh tutup pendaftaran.",
         "titlesRequired": "Pilih sekurang-kurangnya satu gelaran.",
         "ratingFromRequired": "Rating dari diperlukan.",
@@ -1608,15 +1620,45 @@
         "ratingOrder": "Mestilah ≥ rating dari.",
         "ageFromRequired": "Umur dari diperlukan.",
         "ageToRequired": "Umur hingga diperlukan.",
-        "ageOrder": "Mestilah ≥ umur dari."
+        "ageOrder": "Mestilah ≥ umur dari.",
+        "discountRequired": "Masukkan diskaun.",
+        "earlyBirdTooLow": "Harga awal mestilah sekurang-kurangnya RM5.",
+        "sharedDiscountTooHigh": "Diskaun awal menjadikan yuran ini kurang daripada RM5. Naikkan yuran, atau tetapkan diskaun bagi setiap yuran.",
+        "earlyBirdEndRequired": "Tetapkan bila harga awal tamat.",
+        "lateStartRequired": "Tetapkan bila yuran lewat bermula.",
+        "lateStartWindow": "Mesti 24 hingga 72 jam sebelum tarikh akhir pendaftaran.",
+        "earlyBirdAfterLate": "Mesti tamat sebelum yuran lewat bermula.",
+        "lateFeeRequired": "Masukkan yuran lewat.",
+        "deadlineFirst": "Tetapkan tarikh akhir pendaftaran di langkah Format dahulu.",
+        "nationalityRequired": "Pilih negara."
       },
-      "okuHint": "Pemain dengan kad OKU yang disahkan akan melihat pilihan yuran ini."
+      "okuHint": "Pemain dengan kad OKU yang disahkan akan melihat pilihan yuran ini.",
+      "earlyBirdToggle": "Diskaun awal",
+      "discount": "Diskaun",
+      "earlyBirdEnd": "Tamat",
+      "lateToggle": "Yuran lewat",
+      "lateFee": "Yuran lewat",
+      "lateStart": "Bermula",
+      "lateStartHint": "Antara {from} dan {to}: 1 hingga 3 hari sebelum tarikh akhir pendaftaran. Masa ini beralih bersama tarikh akhir.",
+      "sameOffsets": "Guna diskaun awal dan yuran lewat yang sama untuk setiap yuran",
+      "sameOffsetsHint": "Matikan untuk menetapkannya bagi setiap yuran. Tarikhnya kekal sama.",
+      "freeNoOffsets": "Yuran percuma kekal percuma, tanpa diskaun awal atau yuran lewat.",
+      "normalFee": "Yuran {label}",
+      "tierDiscount": "Diskaun awal {label}",
+      "tierLateFee": "Yuran lewat {label}",
+      "period": {
+        "early": "Awal",
+        "normal": "Biasa",
+        "late": "Lewat"
+      },
+      "selectCountry": "Pilih negara",
+      "titledHint": "Pemain dengan salah satu gelaran ini akan melihat pilihan yuran ini.",
+      "nationalityHint": "Pemain dengan kewarganegaraan ini akan melihat pilihan yuran ini."
     },
     "review": {
       "heading": "Semak & Terbitkan",
       "intro": "Semak butiran kejohanan anda sebelum menerbitkan atau menyimpan sebagai draf.",
       "edit": "Sunting",
-      "until": "sehingga {date}",
       "ageYears": "{from}–{to} tahun",
       "rows": {
         "name": "Nama",
@@ -1631,11 +1673,13 @@
         "deadline": "Tarikh Akhir",
         "capacity": "Kapasiti",
         "rating": "Rating",
-        "restrictions": "Sekatan"
+        "restrictions": "Sekatan",
+        "ageCutoff": "Tarikh Kiraan Umur"
       },
       "baseMinutes": "{minutes} min",
       "incrementSeconds": "tambahan {seconds} saat",
       "delaySeconds": "lengah {seconds} saat",
+      "noLimit": "Tiada had",
       "players": "{count, plural, other {# pemain}}",
       "basicInfo": "Maklumat Asas",
       "formatSchedule": "Format & Jadual",
@@ -1655,7 +1699,9 @@
       "nominatedPending": "{name} (mesti menerima sebelum apa-apa berubah)",
       "yourOrg": "Organisasi anda",
       "schedule": "Jadual",
-      "scheduleItems": "{count, plural, =0 {Tiada jadual} other {# item}}"
+      "scheduleItems": "{count, plural, =0 {Tiada jadual} other {# item}}",
+      "earlyBirdPrice": "Awal {amount}",
+      "latePrice": "Lewat {amount}"
     },
     "payout": {
       "heading": "Penerima Pembayaran",
@@ -1695,10 +1741,21 @@
         "placementDuplicate": "Setiap tempat hanya boleh muncul sekali dalam satu kategori.",
         "nameDuplicate": "Kategori atau hadiah khas lain sudah menggunakan nama ini.",
         "placementRequired": "Kedudukan diperlukan.",
-        "amountRequired": "Jumlah diperlukan.",
+        "amountRequired": "Masukkan jumlah atau pilih barang.",
         "amountPositive": "Masukkan jumlah melebihi RM0.",
         "prizeNameRequired": "Nama hadiah diperlukan.",
-        "structure": "Tambah sekurang-kurangnya satu kategori hadiah dengan kedudukan — hadiah khas tidak boleh menjadi satu-satunya hadiah yang anda berikan."
+        "structure": "Tambah sekurang-kurangnya satu kategori hadiah dengan kedudukan — hadiah khas tidak boleh menjadi satu-satunya hadiah yang anda berikan.",
+        "amountLower": "Jumlah ini tidak boleh lebih rendah daripada sebelumnya: seorang pemain telah membayar.",
+        "descriptionRequired": "Terangkan barang lain itu.",
+        "descriptionKept": "Kekalkan penerangan semasa. Anda boleh menambahnya."
+      },
+      "introPaid": "Seorang pemain telah membayar, jadi hadiah hanya boleh ditambah: lebih banyak tempat, wang tunai atau barang.",
+      "description": "Terangkan hadiah (cth. jam catur)",
+      "items": {
+        "trophy": "Trofi",
+        "medal": "Pingat",
+        "certificate": "Sijil",
+        "other": "Lain-lain"
       }
     },
     "editMetaTitle": "Sunting Kejohanan",
@@ -1710,6 +1767,8 @@
     "metaFallback": "Kejohanan",
     "metaDescription": "Urus pendaftaran dan peserta kejohanan anda.",
     "loading": "Memuatkan kejohanan…",
+    "notEligible": "Tidak layak",
+    "notEligibleNote": "{count, plural, other {# pemain tidak layak bermain kerana bayaran mereka telah dicaj balik.}} Jangan masukkan mereka dalam padanan. Mereka kekal dalam senarai ini sebagai rekod.",
     "regStatus": {
       "confirmed": "Disahkan",
       "pending_payment": "Belum Selesai"
@@ -1728,7 +1787,7 @@
     "refundsExplain": "{summary}. Setiap pemain mendapat semula yuran penyertaan mereka sepenuhnya, dan MY Chess Tour melepaskan komisennya. Bayaran balik yang telah selesai ditolak daripada hasil kejohanan ini.",
     "refundsFailed": "Bayaran balik yang gagal masih terhutang kepada pemain, dan sokongan MY Chess Tour akan menguruskannya dengan mereka.",
     "chargebacks": "Caj balik ({count})",
-    "chargebacksExplain": "Pembayar telah mempertikaikan bayaran ini dengan pengeluar kad atau e-dompet mereka, dan wang itu telah diambil balik. Caj balik ditolak daripada hasil kejohanan ini seperti bayaran balik, melainkan pertikaian itu diterbalikkan. Selagi ada yang masih dipertikaikan, pembayaran kepada anda bagi kejohanan ini ditangguhkan. Pemain kekal berdaftar.",
+    "chargebacksExplain": "Pembayar telah mempertikaikan bayaran ini dengan pengeluar kad atau e-dompet mereka, dan wang itu telah diambil balik. Caj balik ditolak daripada hasil kejohanan ini seperti bayaran balik, melainkan pertikaian itu diterbalikkan. Selagi ada yang masih dipertikaikan, pembayaran kepada anda bagi kejohanan ini ditangguhkan. Pemain kekal dalam senarai peserta, tetapi ditanda sebagai tidak layak bermain melainkan pertikaian itu diterbalikkan. Tempat mereka dibuka semula apabila pertikaian itu kalah.",
     "chargebacksShortfall": "Anda telah dibayar {amount} lebih daripada hasil kejohanan ini sekarang. Di bawah Perjanjian Penganjur, jumlah ini perlu dibayar balik kepada MY Chess Tour, dan sebarang hasil kemudian daripada kejohanan ini akan digunakan untuknya dahulu.",
     "chargebackState": {
       "open": "Dipertikai",
@@ -1752,7 +1811,7 @@
     "stats": {
       "registered": "Didaftarkan",
       "capacity": "daripada kapasiti {count}",
-      "capacityNotSet": "Kapasiti belum ditetapkan",
+      "noCapacityLimit": "Tiada had pemain",
       "confirmed": "Disahkan",
       "paid": "Dibayar",
       "pending": "Belum Selesai",
@@ -1981,11 +2040,16 @@
     "entryFeesFrozen": "Yuran penyertaan tidak boleh diubah selepas pemain mendaftar",
     "invalidPrizes": "Semak hadiah: setiap kategori perlu nama dan sekurang-kurangnya satu hadiah, setiap tempat digunakan sekali sahaja dalam satu kategori, dan setiap hadiah perlu jumlah tunai atau barangan",
     "prizesFrozen": "Hadiah tidak boleh diubah selepas pemenang direkodkan",
-    "entryFeePeriods": "Harga awal yuran penyertaan mesti tamat sebelum tarikh tutup pendaftaran, dan yuran lewat mesti bermula 24 hingga 48 jam sebelum pusingan 1 dan sebelum tarikh tutup",
+    "prizesOnlyImprove": "Seorang pemain telah membayar, jadi hadiah hanya boleh ditambah: lebih banyak tempat, wang tunai atau barang",
+    "deadlineOnlyLater": "Selepas kejohanan diterbitkan, tarikh akhir pendaftaran hanya boleh dilewatkan",
+    "rescheduleScheduleOutside": "Jadual mempunyai item yang tidak muat dalam tarikh baharu. Ubah jadual dahulu, kemudian mohon tarikh baharu.",
+    "entryFeePeriods": "Harga awal yuran penyertaan mesti tamat sebelum tarikh akhir pendaftaran dan sebelum harga lewat bermula, dan harga lewat mesti bermula 24 hingga 72 jam sebelum tarikh akhir itu",
+    "deadlineBeforeSchedule": "Pendaftaran mesti ditutup sekurang-kurangnya 1 jam sebelum item pertama dalam jadual.",
     "timeControlCategory": "Kawalan masa tidak sepadan dengan kategorinya: blitz ialah 10 minit atau kurang (minit asas campur saat tambahan), rapid lebih 10 dan kurang 60, klasik 60 atau lebih",
     "invalidNationalityRestriction": "Pilih sekatan kewarganegaraan daripada senarai negara",
     "invalidRestrictions": "Sekatan boleh berupa julat umur, rating maksimum, jantina atau kewarganegaraan",
     "tournamentNameRequired": "Nama kejohanan diperlukan",
+    "tournamentNameTaken": "Kejohanan lain telah menggunakan nama ini. Cuba tambah tahun atau edisi.",
     "tournamentNameEmpty": "Nama kejohanan tidak boleh kosong",
     "stateNotInCountry": "\"{state}\" bukan negeri dalam negara yang dipilih",
     "capacityBelowTaken": "{taken} tempat telah diambil, jadi kapasiti tidak boleh kurang daripada {taken}.",
@@ -2018,6 +2082,7 @@
     "tournamentFull": "Kejohanan sudah penuh",
     "registrationChanged": "Pendaftaran ini berubah semasa anda membuat pembayaran. Sila cuba lagi.",
     "feeNotEligible": "Pemain ini tidak layak untuk yuran penyertaan yang dipilih. Pilih yuran lain.",
+    "priceChanged": "Harga kini {price}. Sahkan semula untuk membayar jumlah ini.",
     "playerListedOnce": "Setiap pemain hanya boleh disenaraikan sekali",
     "paymentFailed": "Tidak dapat memulakan pembayaran. Sila cuba lagi.",
     "eligibilityGender": "Kejohanan ini untuk pemain {gender, select, male {lelaki} female {wanita} other {{gender}}} sahaja",
@@ -2026,19 +2091,17 @@
     "eligibilityTitles": "Kejohanan ini untuk pemain bergelar sahaja ({titles})",
     "eligibilityMaxRating": "Rating {subject, select, self {anda} other {{name}}} melebihi maksimum yang dibenarkan ({rating})",
     "eligibilityDobMissing": "Profil pemain {subject, select, self {anda} other {{name}}} tiada tarikh lahir yang diperlukan untuk kejohanan ini",
-    "eligibilityTooYoung": "{subject, select, self {Anda} other {{name}}} mesti berumur sekurang-kurangnya {age} tahun pada tarikh mula kejohanan untuk menyertai",
-    "eligibilityTooOld": "{subject, select, self {Anda} other {{name}}} tidak boleh mencapai umur {age} tahun sebelum tarikh mula kejohanan untuk menyertai",
-    "tierFemale": "Peringkat yuran ini untuk pemain wanita sahaja",
-    "tierOku": "Peringkat yuran ini untuk pemain OKU yang disahkan sahaja",
+    "eligibilityTooYoung": "{subject, select, self {Anda} other {{name}}} mesti berumur sekurang-kurangnya {age} tahun pada {date} untuk menyertai",
+    "eligibilityTooOld": "{subject, select, self {Anda} other {{name}}} mesti berumur bawah {age} tahun pada {date} untuk menyertai",
     "tierTitles": "Peringkat yuran ini untuk pemain bergelar sahaja ({titles})",
     "tierMaxRating": "Rating {subject, select, self {anda} other {{name}}} melebihi maksimum peringkat yuran ini ({rating})",
     "tierDobMissing": "Profil pemain {subject, select, self {anda} other {{name}}} tiada tarikh lahir yang diperlukan untuk peringkat yuran ini",
-    "tierTooYoung": "{subject, select, self {Anda} other {{name}}} mesti berumur sekurang-kurangnya {age} tahun pada tarikh mula kejohanan untuk peringkat ini",
-    "tierTooOld": "{subject, select, self {Anda} other {{name}}} tidak boleh mencapai umur {age} tahun sebelum tarikh mula kejohanan untuk peringkat ini",
+    "tierTooYoung": "{subject, select, self {Anda} other {{name}}} mesti berumur sekurang-kurangnya {age} tahun pada {date} untuk yuran ini",
+    "tierTooOld": "{subject, select, self {Anda} other {{name}}} mesti berumur bawah {age} tahun pada {date} untuk yuran ini",
     "fideIdMissing": "Profil {subject, select, self {anda} other {{name}}} tiada ID FIDE yang diperlukan untuk kejohanan bertaraf FIDE ini",
     "mcfIdMissing": "Profil {subject, select, self {anda} other {{name}}} tiada ID MCF yang diperlukan untuk kejohanan bertaraf MCF ini",
-    "lockPaid": "Seorang pemain telah membayar, jadi yuran, hadiah, tarikh, wilayah, format dan kelayakan dikunci, dan kapasiti hanya boleh ditambah. Untuk memindahkan tarikh, mohon tarikh baharu dari halaman kejohanan.",
-    "lockOngoing": "Kejohanan ini telah bermula. Hanya penerangan masih boleh disunting.",
+    "lockPaid": "Seorang pemain telah membayar, jadi yuran, tarikh, wilayah, format dan kelayakan dikunci. Kapasiti dan hadiah hanya boleh ditambah. Untuk memindahkan tarikh, mohon tarikh baharu dari halaman kejohanan.",
+    "lockOngoing": "Kejohanan ini telah bermula dan tidak boleh disunting lagi.",
     "lockCompleted": "Kejohanan ini telah tamat dan tidak boleh disunting lagi.",
     "lockCancelled": "Kejohanan ini telah dibatalkan dan tidak boleh disunting lagi.",
     "publishVenueNameRequired": "Nama tempat diperlukan",
@@ -2050,10 +2113,11 @@
     "publishDeadlineFuture": "Tarikh akhir pendaftaran mestilah tarikh pada masa hadapan",
     "publishFormatRequired": "Jenis format kejohanan diperlukan",
     "publishSystemRequired": "Sistem kejohanan diperlukan",
+    "publishScheduleRequired": "Tambah sekurang-kurangnya satu item pada jadual",
     "publishRoundsMin": "Bilangan pusingan mestilah sekurang-kurangnya 1",
     "publishBaseTimeRequired": "Masa asas kawalan masa diperlukan",
     "publishStandardFeeRequired": "Yuran penyertaan standard diperlukan",
-    "publishMaxParticipantsRequired": "Bilangan peserta maksimum mestilah sekurang-kurangnya 2",
+    "maxParticipantsInvalid": "Bilangan peserta maksimum mestilah nombor bulat sekurang-kurangnya 2, atau dibiarkan kosong jika tiada had",
     "prizeStructure": "Tambah sekurang-kurangnya satu kategori hadiah dengan kedudukan — hadiah khas tidak boleh menjadi satu-satunya hadiah yang diberikan oleh kejohanan",
     "winnerTournamentNotPublished": "Kejohanan ini belum diterbitkan.",
     "winnerTournamentCancelled": "Kejohanan ini telah dibatalkan.",
@@ -2061,6 +2125,7 @@
     "winnerNotFinished": "Pemenang boleh dimasukkan mulai hari terakhir permainan.",
     "winnerResultsFinal": "Keputusan adalah muktamad. Hubungi sokongan jika salah satu daripadanya salah.",
     "winnerNotParticipant": "Pemenang mestilah peserta kejohanan ini yang disahkan.",
+    "winnerChargedBack": "Yuran penyertaan pemain ini telah dicaj balik, jadi mereka tidak layak bermain atau memenangi hadiah.",
     "winnerNotAllowed": "Pemenang ini tidak boleh dimasukkan sekarang.",
     "startDateEmpty": "Tarikh mula tidak boleh kosong",
     "endDateEmpty": "Tarikh tamat tidak boleh kosong",
@@ -2088,6 +2153,7 @@
     "blockTournamentNotEnded": "Kejohanan ini belum tamat. Wang sebelum tamat dibayar sebagai pembayaran awal.",
     "blockFallback": "Kejohanan ini tidak boleh dibayar buat masa ini.",
     "earlyNotPublished": "Pembayaran awal hanya tersedia untuk kejohanan yang diterbitkan.",
+    "earlyTournamentEnded": "Pembayaran awal hanya tersedia sebelum kejohanan tamat. Baki yang perlu dibayar akan dihantar dalam pembayaran biasa.",
     "earlyBeneficiarySet": "Kejohanan ini membuat pembayaran kepada organisasi yang dicalonkan, jadi ia hanya boleh dibayar sepenuhnya selepas tamat.",
     "earlyLimitReached": "Kedua-dua pembayaran awal untuk kejohanan ini telah digunakan.",
     "earlyInFlight": "Pembayaran awal untuk kejohanan ini sedang menunggu semakan atau sedang dihantar.",
@@ -2119,13 +2185,17 @@
     "rescheduleChoiceCancelled": "Kejohanan ini telah dibatalkan, jadi setiap pemain yang membayar akan menerima bayaran balik",
     "rescheduleChoiceNotConfirmed": "Pendaftaran ini tidak lagi disahkan",
     "rescheduleChoiceFree": "Penyertaan ini percuma, jadi tiada apa-apa untuk dipulangkan",
+    "rescheduleChoiceChargedBack": "Bayaran untuk penyertaan ini telah dipertikaikan dengan bank atau e-dompet, yang telah memulangkan wang itu, jadi tiada apa-apa untuk dipulangkan",
     "blockReschedulePending": "Perubahan tarikh sedang disemak, atau pemain masih boleh memilih bayaran balik.",
     "scheduleTitleInvalid": "Setiap item jadual memerlukan tajuk sehingga 120 aksara.",
     "scheduleTimesInvalid": "\"{title}\" mempunyai masa mula atau tamat yang tidak dapat dibaca.",
     "scheduleEndBeforeStart": "\"{title}\" tamat sebelum ia bermula.",
     "scheduleOutsideDates": "\"{title}\" berada di luar tarikh kejohanan.",
     "scheduleTooMany": "Jadual boleh mempunyai paling banyak {max} item.",
-    "scheduleInvalid": "Jadual tidak dapat disimpan. Pastikan setiap item mempunyai tajuk dan berada dalam tarikh kejohanan."
+    "scheduleInvalid": "Jadual tidak dapat disimpan. Pastikan setiap item mempunyai tajuk dan berada dalam tarikh kejohanan.",
+    "tierOku": "Yuran ini untuk pemain OKU yang disahkan sahaja",
+    "tierNationality": "Yuran ini untuk pemain {country} sahaja",
+    "tierNationalityMissing": "Profil {subject, select, self {anda} other {{name}}} tiada kewarganegaraan yang diperlukan untuk yuran ini"
   },
   "Emails": {
     "greetingFallback": "tuan/puan",
@@ -2175,13 +2245,14 @@
       "subject": "{stage, select, first {Masukkan pemenang {tournament}} other {Peringatan: masukkan pemenang {tournament}}}"
     },
     "payoutReview": {
-      "subject": "{approved, select, yes {Permohonan pembayaran awal anda untuk {tournament} telah diluluskan} other {Permohonan pembayaran awal anda untuk {tournament} telah ditolak}}"
+      "subject": "{outcome, select, approved {Permohonan pembayaran awal anda untuk {tournament} telah diluluskan} closed {Permohonan pembayaran awal anda untuk {tournament} telah ditutup} other {Permohonan pembayaran awal anda untuk {tournament} telah ditolak}}"
     },
     "beneficiaryNomination": {
       "subject": "{organizer} telah mencalonkan {nominee} untuk menerima pembayaran kejohanan"
     },
     "applicationReview": {
-      "subject": "{approved, select, yes {{org} telah diluluskan di MY Chess Tour} other {Permohonan anda untuk {org} telah ditolak}}"
+      "subject": "{approved, select, yes {{org} telah diluluskan di MY Chess Tour} other {Permohonan anda untuk {org} telah ditolak}}",
+      "documentsNote": "Hantar semula sebelum {date} dan anda boleh mengekalkan dokumen yang telah dimuat naik. Dokumen itu akan dipadamkan pada tarikh tersebut, dan selepas itu anda perlu memuat naiknya sekali lagi."
     },
     "memberRole": {
       "adminLabel": "pentadbir",
@@ -2293,6 +2364,12 @@
     "tournamentRescheduled": {
       "lead": "{subject, select, self {Kami ingin memaklumkan bahawa} other {Kami ingin memaklumkan bahawa kejohanan {player}}}",
       "choice": "{subject, select, self {Anda boleh mengekalkan tempat anda pada tarikh baharu atau mengambil bayaran balik penuh yuran penyertaan anda.} other {Anda boleh mengekalkan tempat {player} pada tarikh baharu atau mengambil bayaran balik penuh yuran penyertaan.}}",
+      "choiceLabel": "Pilihan anda:",
+      "chooseBy": "Buat pilihan di Kejohanan Saya sebelum {deadline}. Jika tiada pilihan dibuat, tempat itu dikekalkan dan tiada bayaran balik dibuat.",
+      "freeEntry": "{subject, select, self {Tempat anda dikekalkan pada tarikh baharu. Penyertaan anda percuma, jadi tiada bayaran untuk dipulangkan dan anda tidak perlu berbuat apa-apa.} other {Tempat {player} dikekalkan pada tarikh baharu. Penyertaan ini percuma, jadi tiada bayaran untuk dipulangkan dan anda tidak perlu berbuat apa-apa.}}",
+      "chargedBack": "{subject, select, self {Bayaran untuk penyertaan anda telah dipertikaikan dan dipulangkan oleh bank, jadi tiada bayaran balik untuk dipilih.} other {Bayaran untuk penyertaan {player} telah dipertikaikan dan dipulangkan oleh bank, jadi tiada bayaran balik untuk dipilih.}}",
+      "choose": "Pilih Sekarang",
+      "view": "Lihat Kejohanan Saya",
       "footerReason": "{subject, select, self {Anda menerima e-mel ini kerana anda berdaftar untuk} other {Anda menerima e-mel ini kerana {player} berdaftar untuk}}",
       "subject": "{subject, select, self {{tournament} mempunyai tarikh baharu} other {{tournament}, yang disertai {player}, mempunyai tarikh baharu}}"
     },

@@ -29,12 +29,12 @@ export interface PayoutHistoryItem {
   kind: "automatic" | "early";
   amount_cents: number;
   status: "pending" | "processing" | "paid" | "failed";
-  approval: "pending" | "approved" | "rejected";
+  request_status: "pending" | "approved" | "rejected" | "closed";
   /** The organizer's reason, for an early request. */
   reason: string | null;
-  rejection_reason: string | null;
+  review_note: string | null;
   failure_reason: string | null;
-  receipt_url: string | null;
+  chip_receipt_url: string | null;
   created_at: string;
   processed_at: string | null;
   is_beneficiary: boolean;
@@ -167,17 +167,25 @@ function HistoryRow({ payout: p }: { payout: PayoutHistoryItem }) {
   const t = useTranslations("OrgPayouts");
   const format = useFormatters();
   const status =
-    p.approval === "pending"
+    p.request_status === "pending"
       ? {
           label: t("status.awaitingReview"),
           className: "bg-warning/15 text-warning border border-warning/20",
         }
-      : p.approval === "rejected"
+      : p.request_status === "rejected"
         ? {
             label: t("status.declined"),
             className: "bg-danger/15 text-danger border border-danger/20",
           }
-        : { label: t(`status.${p.status}`), className: STATUS_CLASS[p.status] };
+        : p.request_status === "closed"
+          ? {
+              label: t("status.closed"),
+              className: "bg-warning/15 text-warning border border-warning/20",
+            }
+          : {
+              label: t(`status.${p.status}`),
+              className: STATUS_CLASS[p.status],
+            };
   return (
     <div className="border-border flex flex-col gap-1 border-b px-5 py-3.5 last:border-b-0">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -207,17 +215,22 @@ function HistoryRow({ payout: p }: { payout: PayoutHistoryItem }) {
           {t("for", { reason: p.reason })}
         </p>
       )}
-      {p.rejection_reason && (
+      {p.request_status === "closed" && (
+        <p className="font-lato text-text-muted text-xs">
+          {t("closedReason")}
+        </p>
+      )}
+      {p.review_note && (
         <p className="font-lato text-danger text-xs">
-          {t("declinedReason", { reason: p.rejection_reason })}
+          {t("declinedReason", { reason: p.review_note })}
         </p>
       )}
       {p.failure_reason && (
         <p className="font-lato text-danger text-xs">{p.failure_reason}</p>
       )}
-      {p.receipt_url && (
+      {p.chip_receipt_url && (
         <a
-          href={p.receipt_url}
+          href={p.chip_receipt_url}
           target="_blank"
           rel="noreferrer"
           className="font-lato text-gold-bright text-xs hover:underline"

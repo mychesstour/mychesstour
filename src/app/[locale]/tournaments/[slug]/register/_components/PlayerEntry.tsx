@@ -2,6 +2,7 @@
 
 import { useLocale, useTranslations } from "next-intl";
 import { formatRm } from "@/app/[locale]/tournaments/utils";
+import type { FeeDescriber } from "@/app/[locale]/tournaments/_components/useFeeDescriber";
 import type { TierOption } from "../_lib/tiers";
 import type { PlayerProfile } from "../types";
 import CompleteProfilePrompt, {
@@ -14,11 +15,13 @@ interface Props {
   playerName: string | null;
   saveUrl: string | undefined;
   tiers: TierOption[];
-  selectedTier: string;
+  describe: FeeDescriber;
+  now: Date;
+  selectedFeeId: number;
   eligibilityError: string | null;
   serverError: string | null;
   missingFields: CompletableField[];
-  onTierChange: (tier: string) => void;
+  onFeeChange: (feeId: number) => void;
   onProfileSaved: (updated: Partial<PlayerProfile>) => void;
   onLeaveOut: (() => void) | null;
 }
@@ -29,17 +32,31 @@ export default function PlayerEntry({
   playerName,
   saveUrl,
   tiers,
-  selectedTier,
+  describe,
+  now,
+  selectedFeeId,
   eligibilityError,
   serverError,
   missingFields,
-  onTierChange,
+  onFeeChange,
   onProfileSaved,
   onLeaveOut,
 }: Props) {
   const t = useTranslations("Register");
   const locale = useLocale();
-  const selected = tiers.find((tier) => tier.type === selectedTier) ?? tiers[0];
+  const selected =
+    tiers.find((tier) => tier.fee.id === selectedFeeId) ?? tiers[0];
+  const subtitle = [
+    ...describe.conditions(selected.fee),
+    ...describe.periodNotes(selected.fee, now),
+  ].join(" · ");
+  const optionLabel = ({ fee }: TierOption) => {
+    const label = describe.label(fee.tier);
+    const shared = tiers.some(
+      (other) => other.fee.id !== fee.id && other.fee.tier === fee.tier,
+    );
+    return shared ? `${label} (${describe.conditions(fee).join(", ")})` : label;
+  };
   const selectId =
     index === 0 ? "register-fee-tier" : `register-fee-tier-${index}`;
   const noteId = `${selectId}-note`;
@@ -65,22 +82,18 @@ export default function PlayerEntry({
             id={selectId}
             aria-describedby={noteId}
             aria-invalid={!!problem}
-            value={selectedTier}
-            onChange={(e) => onTierChange(e.target.value)}
+            value={selectedFeeId}
+            onChange={(e) => onFeeChange(Number(e.target.value))}
             className="border-border bg-bg-raised font-lato text-text-primary focus:border-gold-bright w-full cursor-pointer appearance-none rounded-md border px-3 py-2.5 pr-8 text-sm transition-colors focus:outline-none"
           >
             {tiers.map((tier) => (
               <option
-                key={tier.type}
-                value={tier.type}
+                key={tier.fee.id}
+                value={tier.fee.id}
                 disabled={!tier.eligible}
               >
-                {tier.label} — {formatRm(tier.amount_cents, locale)}
-                {tier.expired
-                  ? t("expiredOption")
-                  : !tier.eligible
-                    ? t("ineligibleOption")
-                    : ""}
+                {optionLabel(tier)} — {formatRm(tier.amount_cents, locale)}
+                {tier.eligible ? "" : t("ineligibleOption")}
               </option>
             ))}
           </select>
@@ -93,10 +106,8 @@ export default function PlayerEntry({
         </div>
 
         <div id={noteId} aria-live="polite">
-          {selected.subtitle && !problem && (
-            <p className="font-lato text-text-muted text-xs">
-              {selected.subtitle}
-            </p>
+          {subtitle && !problem && (
+            <p className="font-lato text-text-muted text-xs">{subtitle}</p>
           )}
 
           {problem && (

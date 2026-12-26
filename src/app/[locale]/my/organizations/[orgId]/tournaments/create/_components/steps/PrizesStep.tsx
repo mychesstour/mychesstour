@@ -11,8 +11,10 @@ import type {
 import { useTournamentWizard } from "../TournamentWizardContext";
 import LockedFieldset from "../LockedFieldset";
 import { newRowId } from "../rowId";
+import PrizeItemsFields from "../PrizeItemsFields";
 import {
   hasPrizesErrors,
+  savedPrizeRows,
   validatePrizes,
   type CategoryErrors,
   type PrizesErrors,
@@ -62,6 +64,8 @@ function PrizeCategoryBlock({
   category,
   catErrors,
   showErrors,
+  kept,
+  savedRows,
   onUpdateName,
   onRemoveCategory,
   onAddPrize,
@@ -71,6 +75,8 @@ function PrizeCategoryBlock({
   category: PrizeCategory;
   catErrors: CategoryErrors;
   showErrors: boolean;
+  kept: boolean;
+  savedRows: ReturnType<typeof savedPrizeRows>;
   onUpdateName: (name: string) => void;
   onRemoveCategory: () => void;
   onAddPrize: () => void;
@@ -90,6 +96,7 @@ function PrizeCategoryBlock({
             style={{ width: "200px", maxWidth: "100%" }}
             placeholder={t("categoryName")}
             value={category.name}
+            disabled={kept}
             onChange={(e) => onUpdateName(e.target.value)}
           />
           {showErrors && catErrors.name && (
@@ -98,69 +105,84 @@ function PrizeCategoryBlock({
             </p>
           )}
         </div>
-        <button
-          type="button"
-          className="font-lato border-border text-text-muted hover:text-danger hover:border-danger-border shrink-0 cursor-pointer rounded-md border bg-transparent px-3 py-1 text-xs transition duration-200"
-          onClick={onRemoveCategory}
-        >
-          {t("remove")}
-        </button>
+        {!kept && (
+          <button
+            type="button"
+            className="font-lato border-border text-text-muted hover:text-danger hover:border-danger-border shrink-0 cursor-pointer rounded-md border bg-transparent px-3 py-1 text-xs transition duration-200"
+            onClick={onRemoveCategory}
+          >
+            {t("remove")}
+          </button>
+        )}
       </div>
 
       <div className="mb-3 flex flex-col gap-2">
         {category.prizes.map((row) => {
           const re = prizeErrors[row.id] ?? {};
+          const kept = savedRows.get(row.id);
           return (
-            <div key={row.id} className="flex items-start gap-2">
-              <div className="min-w-0 flex-1">
-                <input
-                  type="number"
-                  className={`input w-full ${showErrors && re.placement ? "input-error" : ""}`}
-                  placeholder={t("placement")}
-                  min={1}
-                  step={1}
-                  value={row.placement === "" ? "" : String(row.placement)}
-                  onChange={(e) => {
-                    const raw = e.target.value;
-                    onUpdatePrize(row.id, {
-                      placement: raw === "" ? "" : Number(raw),
-                    });
-                  }}
-                />
-                {showErrors && re.placement && (
-                  <p className="input-hint error mt-0.5">
-                    {t(`errors.${re.placement}`)}
-                  </p>
-                )}
-              </div>
-              <div style={{ width: "130px", flexShrink: 0 }}>
-                <div className="flex items-center gap-1.5">
-                  <span className="font-lato text-text-muted shrink-0 text-sm">
-                    RM
-                  </span>
+            <div key={row.id}>
+              <div className="flex items-start gap-2">
+                <div className="min-w-0 flex-1">
                   <input
                     type="number"
-                    className={`input w-full text-right tabular-nums ${showErrors && re.amount ? "input-error" : ""}`}
-                    placeholder="0"
-                    min={0}
-                    value={row.amount === "" ? "" : String(row.amount)}
+                    className={`input w-full ${showErrors && re.placement ? "input-error" : ""}`}
+                    placeholder={t("placement")}
+                    min={1}
+                    step={1}
+                    value={row.placement === "" ? "" : String(row.placement)}
+                    disabled={Boolean(kept)}
                     onChange={(e) => {
                       const raw = e.target.value;
                       onUpdatePrize(row.id, {
-                        amount: raw === "" ? "" : Number(raw),
+                        placement: raw === "" ? "" : Number(raw),
                       });
                     }}
                   />
+                  {showErrors && re.placement && (
+                    <p className="input-hint error mt-0.5">
+                      {t(`errors.${re.placement}`)}
+                    </p>
+                  )}
                 </div>
-                {showErrors && re.amount && (
-                  <p className="input-hint error mt-0.5">
-                    {t(`errors.${re.amount}`)}
-                  </p>
+                <div style={{ width: "130px", flexShrink: 0 }}>
+                  <div className="flex items-center gap-1.5">
+                    <span className="font-lato text-text-muted shrink-0 text-sm">
+                      RM
+                    </span>
+                    <input
+                      type="number"
+                      className={`input w-full text-right tabular-nums ${showErrors && re.amount ? "input-error" : ""}`}
+                      placeholder="0"
+                      min={Number(kept?.amount ?? 0)}
+                      value={row.amount === "" ? "" : String(row.amount)}
+                      onChange={(e) => {
+                        const raw = e.target.value;
+                        onUpdatePrize(row.id, {
+                          amount: raw === "" ? "" : Number(raw),
+                        });
+                      }}
+                    />
+                  </div>
+                  {showErrors && re.amount && (
+                    <p className="input-hint error mt-0.5">
+                      {t(`errors.${re.amount}`)}
+                    </p>
+                  )}
+                </div>
+                {!kept && (
+                  <RemoveButton
+                    onClick={() => onRemovePrize(row.id)}
+                    label={t("removePrizeRow")}
+                  />
                 )}
               </div>
-              <RemoveButton
-                onClick={() => onRemovePrize(row.id)}
-                label={t("removePrizeRow")}
+              <PrizeItemsFields
+                items={row.items}
+                description={row.description}
+                keptItems={kept?.items}
+                error={showErrors ? re.description : undefined}
+                onChange={(changes) => onUpdatePrize(row.id, changes)}
               />
             </div>
           );
@@ -178,8 +200,17 @@ function PrizeCategoryBlock({
 }
 
 export default function PrizesStep() {
-  const { prizesData, setPrizesData, goNext, registerStepHandler, isLocked } =
-    useTournamentWizard();
+  const {
+    prizesData,
+    setPrizesData,
+    goNext,
+    registerStepHandler,
+    isLocked,
+    savedPrizes,
+  } = useTournamentWizard();
+  const savedRows = savedPrizeRows(savedPrizes);
+  const isKeptCategory = (id: string) =>
+    savedPrizes?.categories.some((c) => c.id === id) ?? false;
   const t = useTranslations("Wizard.prizes");
   const locked = isLocked("prizes");
 
@@ -189,7 +220,7 @@ export default function PrizesStep() {
   const [showErrors, setShowErrors] = useState(false);
 
   // Errors are derived from the form — no need to mirror them into state.
-  const errors = showErrors ? validatePrizes(form) : NO_ERRORS;
+  const errors = showErrors ? validatePrizes(form, savedPrizes) : NO_ERRORS;
 
   // ── Category helpers ──────────────────────────────────────
 
@@ -305,11 +336,11 @@ export default function PrizesStep() {
       return;
     }
     setShowErrors(true);
-    const fieldErrors = validatePrizes(form);
+    const fieldErrors = validatePrizes(form, savedPrizes);
     if (hasPrizesErrors(fieldErrors)) return;
     setPrizesData(form);
     goNext();
-  }, [form, locked, setPrizesData, goNext]);
+  }, [form, savedPrizes, locked, setPrizesData, goNext]);
 
   useEffect(() => {
     registerStepHandler(3, attemptNext);
@@ -322,7 +353,9 @@ export default function PrizesStep() {
       <h2 className="font-cinzel text-text-primary mb-1 text-lg font-bold tracking-wide">
         {t("heading")}
       </h2>
-      <p className="font-lato text-text-muted mb-6 text-sm">{t("intro")}</p>
+      <p className="font-lato text-text-muted mb-6 text-sm">
+        {t(savedPrizes ? "introPaid" : "intro")}
+      </p>
 
       {/* Prize Categories */}
       {form.categories.map((cat) => {
@@ -333,6 +366,8 @@ export default function PrizesStep() {
             category={cat}
             catErrors={catErrors}
             showErrors={showErrors}
+            kept={isKeptCategory(cat.id)}
+            savedRows={savedRows}
             onUpdateName={(name) => updateCategoryName(cat.id, name)}
             onRemoveCategory={() => removeCategory(cat.id)}
             onAddPrize={() => addPrize(cat.id)}
@@ -364,6 +399,7 @@ export default function PrizesStep() {
         <div className="mb-4 flex flex-col gap-2">
           {form.specialPrizes.map((sp) => {
             const se = errors.specialPrizes[sp.id] ?? {};
+            const kept = savedRows.get(sp.id);
             return (
               <div
                 key={sp.id}
@@ -376,6 +412,7 @@ export default function PrizesStep() {
                       className={`input w-full ${showErrors && se.name ? "input-error" : ""}`}
                       placeholder={t("specialName")}
                       value={sp.name}
+                      disabled={Boolean(kept)}
                       onChange={(e) =>
                         updateSpecialPrize(sp.id, { name: e.target.value })
                       }
@@ -395,7 +432,7 @@ export default function PrizesStep() {
                         type="number"
                         className={`input w-full text-right tabular-nums ${showErrors && se.amount ? "input-error" : ""}`}
                         placeholder="0"
-                        min={0}
+                        min={Number(kept?.amount ?? 0)}
                         value={sp.amount === "" ? "" : String(sp.amount)}
                         onChange={(e) => {
                           const raw = e.target.value;
@@ -411,11 +448,20 @@ export default function PrizesStep() {
                       </p>
                     )}
                   </div>
-                  <RemoveButton
-                    onClick={() => removeSpecialPrize(sp.id)}
-                    label={t("removeSpecial")}
-                  />
+                  {!kept && (
+                    <RemoveButton
+                      onClick={() => removeSpecialPrize(sp.id)}
+                      label={t("removeSpecial")}
+                    />
+                  )}
                 </div>
+                <PrizeItemsFields
+                  items={sp.items}
+                  description={sp.description}
+                  keptItems={kept?.items}
+                  error={showErrors ? se.description : undefined}
+                  onChange={(changes) => updateSpecialPrize(sp.id, changes)}
+                />
               </div>
             );
           })}

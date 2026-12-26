@@ -78,7 +78,7 @@ CREATE TABLE tournaments (
   CONSTRAINT chk_tournaments_registration_closed_at
     CHECK ((registration_closed_at IS NULL) OR (registration_closed_at <= registration_deadline)),
   CONSTRAINT chk_tournaments_registration_deadline
-    CHECK (registration_deadline <= ((start_date)::timestamp AT TIME ZONE timezone)),
+    CHECK (registration_deadline < ((start_date + 1)::timestamp AT TIME ZONE timezone)),
   CONSTRAINT chk_tournaments_dates_set
     CHECK ((status = 'draft')
            OR ((start_date IS NOT NULL) AND (end_date IS NOT NULL) AND (registration_deadline IS NOT NULL))),
@@ -90,9 +90,8 @@ CREATE TABLE tournaments (
     CHECK ((status = 'draft')
            OR ((format IS NOT NULL) AND (rounds IS NOT NULL)
                AND (time_control_category IS NOT NULL) AND (base_minutes > 0))),
+  -- NULL is no limit, on a draft and once published.
   CONSTRAINT chk_tournaments_max_participants CHECK (max_participants > 0),
-  CONSTRAINT chk_tournaments_max_participants_set
-    CHECK ((status = 'draft') OR (max_participants IS NOT NULL)),
   CONSTRAINT chk_tournaments_venue_not_blank
     CHECK (((venue_name IS NULL) OR (btrim(venue_name) <> ''))
            AND ((venue_city IS NULL) OR (btrim(venue_city) <> ''))
@@ -128,3 +127,9 @@ CREATE TABLE tournaments (
 );
 
 CREATE UNIQUE INDEX uq_tournaments_slug ON tournaments (slug);
+
+-- A published tournament's name is taken for good, past ones included, case
+-- ignored. Drafts and cancelled tournaments don't hold a name.
+CREATE UNIQUE INDEX uq_tournaments_name_published
+  ON tournaments (lower(name))
+  WHERE status = 'published';

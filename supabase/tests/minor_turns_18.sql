@@ -131,7 +131,8 @@ BEGIN
   VALUES (test.pid(v_claiming), v_guardian, 'cali@test.local', md5('cali') || md5('cali-2'), now(), now() + interval '2 days'),
     (test.pid(v_lapsed), v_guardian, 'lina@test.local', md5('lina') || md5('lina-2'), now() - interval '8 days', now() - interval '1 day');
 
-  INSERT INTO organizations (name, entity_type) VALUES ('MT18 ORG', 'individual') RETURNING id INTO v_org;
+  v_org := test.organization('MT18 ORG');
+  INSERT INTO organization_pricing_plans (organization_id, plan) VALUES (v_org, 'standard');
   INSERT INTO tournaments (
     organization_id, name, venue_name, venue_state, venue_city,
     start_date, end_date, registration_deadline,

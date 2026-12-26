@@ -61,6 +61,7 @@ vi.mock("@/services/payouts/notify", () => ({
 }));
 
 import { GET, POST } from "../route";
+import { EARLY_PAYOUT_CLOSED_NOTE } from "@/services/payouts/constants";
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -184,10 +185,10 @@ describe("GET /organizations/[orgId]/payouts", () => {
     expect(data.payouts[0]).toMatchObject({
       tournament_name: "KL Open",
       kind: "early",
-      approval: "approved",
+      request_status: "approved",
       amount_cents: 40000,
       reason: "Venue deposit",
-      receipt_url: "https://chip.test/r/1",
+      chip_receipt_url: "https://chip.test/r/1",
       is_beneficiary: false,
     });
   });
@@ -231,11 +232,22 @@ describe("GET /organizations/[orgId]/payouts", () => {
     ]);
     expect(data.payouts[0]).toMatchObject({
       kind: "early",
-      approval: "rejected",
+      request_status: "rejected",
       status: "pending",
       amount_cents: 25000,
       reason: "Prize fund",
-      rejection_reason: "Send the invoice",
+      review_note: "Send the invoice",
+    });
+  });
+
+  it("shows a request closed at the end of the tournament as closed, not declined", async () => {
+    tables.early_payout_requests = [
+      { data: [{ ...requestRow, review_note: EARLY_PAYOUT_CLOSED_NOTE }], error: null },
+    ];
+    const { data } = await (await call()).json();
+    expect(data.payouts[0]).toMatchObject({
+      request_status: "closed",
+      review_note: null,
     });
   });
 

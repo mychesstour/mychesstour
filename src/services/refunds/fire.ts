@@ -16,6 +16,7 @@ import { afterResponse } from "@/lib/http/after-response";
 type RefundFireRefusal =
   | "settled"
   | "in_flight"
+  | "charged_back"
   | "no_purchase"
   | "not_found";
 

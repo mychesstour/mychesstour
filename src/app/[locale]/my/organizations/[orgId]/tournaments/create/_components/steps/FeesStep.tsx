@@ -1,13 +1,30 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import type { FeesData, FeeTier, TierType } from "../../types";
 import { useTournamentWizard } from "../TournamentWizardContext";
 import LockedFieldset from "../LockedFieldset";
-import { TIER_TYPES } from "../entryFees";
+import {
+  DEFAULT_LATE_START_HOURS,
+  LATE_START_WINDOW_HOURS,
+  TIER_TYPES,
+  blankTier,
+  hoursBeforeDeadline,
+  lateFrom,
+  offsetsOf,
+  toCents,
+} from "../entryFees";
 import { CHESS_TITLES } from "@/lib/tournaments/entry-fees";
 import {
+  formatInstantDateTime,
+  toInstantInTimeZone,
+  toLocalDateTimeInput,
+} from "@/lib/tournaments/datetime";
+import { timeZoneForRegion } from "@/lib/tournaments/venues";
+import { CountryDropdown } from "@/components/ui/country-dropdown";
+import {
+  hasFeesErrors,
   validateFees,
   type ErrorKey,
   type FeesErrors,
@@ -21,9 +38,13 @@ import { useCommissionTerms } from "../useCommissionTerms";
 
 const NO_ERRORS: FeesErrors = { tiers: {} };
 
-function numAmt(v: number | ""): number {
-  return v === "" ? 0 : Number(v);
-}
+const HINTS = {
+  titled_players: "titledHint",
+  rating_based: "ratingHint",
+  age_based: "ageHint",
+  nationality: "nationalityHint",
+  oku: "okuHint",
+} as const satisfies Record<TierType, string>;
 
 function fmtRM(val: number): string {
   return `RM ${val.toFixed(2)}`;
@@ -40,7 +61,7 @@ function NetBreakdown({
 }) {
   const t = useTranslations("Wizard.fees");
   if (rate === null) return null;
-  const feeCents = Math.round(numAmt(amount) * 100);
+  const feeCents = toCents(amount);
   const isFree = feeCents === 0;
 
   return (
@@ -82,24 +103,76 @@ function NetBreakdown({
   );
 }
 
+function PeriodPrices({
+  data,
+  tier,
+}: {
+  data: FeesData;
+  tier: FeeTier | null;
+}) {
+  const t = useTranslations("Wizard.fees");
+  if (!data.earlyBird && !data.late) return null;
+  const normal = toCents(tier ? tier.amount : data.standardFee);
+  if (normal === 0) {
+    return (
+      <p className="font-lato text-text-disabled mt-2 text-xs">
+        {t("freeNoOffsets")}
+      </p>
+    );
+  }
+  const { earlyBirdDiscountCents, lateFeeCents } = offsetsOf(data, tier);
+  const prices: { key: "early" | "normal" | "late"; cents: number }[] = [];
+  if (data.earlyBird) {
+    prices.push({ key: "early", cents: normal - earlyBirdDiscountCents });
+  }
+  prices.push({ key: "normal", cents: normal });
+  if (data.late) prices.push({ key: "late", cents: normal + lateFeeCents });
+  return (
+    <dl
+      data-testid="period-prices"
+      className="font-lato mt-3 flex flex-wrap gap-x-6 gap-y-1 text-sm"
+    >
+      {prices.map(({ key, cents }) => (
+        <div key={key} className="flex gap-1.5">
+          <dt className="text-text-muted">{t(`period.${key}`)}</dt>
+          <dd className="text-text-body tabular-nums">{fmtRM(cents / 100)}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+function ErrorHint({ error }: { error?: ErrorKey }) {
+  const t = useTranslations("Wizard.fees");
+  return error ? (
+    <p className="input-hint error mt-1">{t(`errors.${error}`)}</p>
+  ) : null;
+}
+
 function AmountField({
   id,
+  label,
+  caption,
   value,
   onChange,
   error,
 }: {
   id: string;
+  label: string;
+  caption?: string;
   value: number | "";
   onChange: (v: number | "") => void;
   error?: ErrorKey;
 }) {
-  const t = useTranslations("Wizard.fees");
   return (
     <div>
       <div className="flex items-center gap-2">
-        <span className="font-lato text-text-muted text-sm">RM</span>
+        <span className="font-lato text-text-muted text-sm">
+          {caption ? `${caption} RM` : "RM"}
+        </span>
         <input
           id={id}
+          aria-label={label}
           type="number"
           className={`input text-right tabular-nums ${error ? "input-error" : ""}`}
           style={{ width: "100px" }}
@@ -113,9 +186,160 @@ function AmountField({
           }}
         />
       </div>
-      {error && <p className="input-hint error mt-1">{t(`errors.${error}`)}</p>}
+      <ErrorHint error={error} />
     </div>
   );
+}
+
+function Toggle({
+  label,
+  checked,
+  onChange,
+}: {
+  label: string;
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+}) {
+  return (
+    <label className="font-lato text-text-body flex cursor-pointer items-center gap-2 text-sm">
+      <input
+        type="checkbox"
+        className="accent-gold-bright h-4 w-4 cursor-pointer"
+        checked={checked}
+        onChange={(e) => onChange(e.target.checked)}
+      />
+      {label}
+    </label>
+  );
+}
+
+function RangeFields({
+  from,
+  to,
+  fromLabel,
+  suffix,
+  invalid,
+  onFrom,
+  onTo,
+}: {
+  from: number | "";
+  to: number | "";
+  fromLabel: string;
+  suffix?: string;
+  invalid: boolean;
+  onFrom: (value: number | "") => void;
+  onTo: (value: number | "") => void;
+}) {
+  const t = useTranslations("Wizard.fees");
+  const field = (
+    label: string,
+    value: number | "",
+    change: (value: number | "") => void,
+  ) => (
+    <input
+      type="number"
+      aria-label={label}
+      className={`input text-center tabular-nums ${invalid ? "input-error" : ""}`}
+      style={{ width: "80px" }}
+      value={value === "" ? "" : String(value)}
+      min={0}
+      onChange={(e) =>
+        change(e.target.value === "" ? "" : Number(e.target.value))
+      }
+    />
+  );
+  return (
+    <div className="flex items-center gap-2">
+      <span className="font-lato text-text-muted text-sm">{fromLabel}</span>
+      {field(fromLabel, from, onFrom)}
+      <span className="font-lato text-text-muted text-sm">{t("to")}</span>
+      {field(`${fromLabel} … ${t("to")}`, to, onTo)}
+      {suffix && (
+        <span className="font-lato text-text-disabled text-xs">{suffix}</span>
+      )}
+    </div>
+  );
+}
+
+function ConditionFields({
+  tier,
+  onChange,
+  invalid,
+}: {
+  tier: FeeTier;
+  onChange: (changes: Partial<FeeTier>) => void;
+  invalid: boolean;
+}) {
+  const t = useTranslations("Wizard.fees");
+  switch (tier.type) {
+    case "titled_players":
+      return (
+        <div className="min-w-55 flex-1">
+          <p className="font-lato text-text-muted mb-2 text-xs">
+            {t("appliesToTitles")}
+          </p>
+          <div className="flex flex-wrap gap-x-4 gap-y-2">
+            {CHESS_TITLES.map((title) => (
+              <label
+                key={title}
+                className="flex cursor-pointer items-center gap-1.5 select-none"
+              >
+                <input
+                  type="checkbox"
+                  className="accent-gold-bright h-3.5 w-3.5 cursor-pointer"
+                  checked={tier.titles.includes(title)}
+                  onChange={(e) =>
+                    onChange({
+                      titles: e.target.checked
+                        ? [...tier.titles, title]
+                        : tier.titles.filter((other) => other !== title),
+                    })
+                  }
+                />
+                <span className="font-cinzel text-text-secondary text-xs font-semibold">
+                  {title}
+                </span>
+              </label>
+            ))}
+          </div>
+        </div>
+      );
+    case "rating_based":
+      return (
+        <RangeFields
+          from={tier.ratingFrom}
+          to={tier.ratingTo}
+          fromLabel={t("ratingFrom")}
+          invalid={invalid}
+          onFrom={(ratingFrom) => onChange({ ratingFrom })}
+          onTo={(ratingTo) => onChange({ ratingTo })}
+        />
+      );
+    case "age_based":
+      return (
+        <RangeFields
+          from={tier.ageFrom}
+          to={tier.ageTo}
+          fromLabel={t("ageFrom")}
+          suffix={t("yearsOld")}
+          invalid={invalid}
+          onFrom={(ageFrom) => onChange({ ageFrom })}
+          onTo={(ageTo) => onChange({ ageTo })}
+        />
+      );
+    case "nationality":
+      return (
+        <div className="min-w-55">
+          <CountryDropdown
+            placeholder={t("selectCountry")}
+            defaultValue={tier.nationality || undefined}
+            onChange={(country) => onChange({ nationality: country.alpha2 })}
+          />
+        </div>
+      );
+    case "oku":
+      return null;
+  }
 }
 
 function TierCard({
@@ -160,6 +384,7 @@ function SectionHeader({ children }: { children: React.ReactNode }) {
 export default function FeesStep() {
   const t = useTranslations("Wizard.fees");
   const tWizard = useTranslations("Wizard");
+  const locale = useLocale();
   const describeTerms = useCommissionTerms();
   const {
     feesData,
@@ -169,21 +394,27 @@ export default function FeesStep() {
     isLocked,
     commission,
     formatData,
+    basicInfoData,
   } = useTournamentWizard();
-  const deadlineDate = formatData.registrationDeadline.slice(0, 10);
+  const { registrationDeadline } = formatData;
+  const timeZone = timeZoneForRegion(
+    basicInfoData.venueCountry,
+    basicInfoData.venueState,
+  );
   const rate = commission?.rate ?? null;
   const minCents = commission?.minCents ?? 0;
   const locked = isLocked("entry_fees");
 
-  // WizardShell only mounts steps after the context has hydrated, so the
-  // context value is already the restored one here.
   const [form, setForm] = useState<FeesData>(feesData);
+  const [lateStartInput, setLateStartInput] = useState<string | null>(null);
   const [showErrors, setShowErrors] = useState(false);
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
+  const { earlyBird, late, sameOffsets } = form;
 
-  // Errors are derived from the form — no need to mirror them into state.
-  const errors = showErrors ? validateFees(form, deadlineDate) : NO_ERRORS;
+  const errors = showErrors
+    ? validateFees(form, { timeZone, registrationDeadline })
+    : NO_ERRORS;
 
   useEffect(() => {
     function handler(e: MouseEvent) {
@@ -198,53 +429,90 @@ export default function FeesStep() {
     return () => document.removeEventListener("mousedown", handler);
   }, [dropdownOpen]);
 
-  const existingTypes = new Set(form.tiers.map((tier) => tier.type));
-  const availableTypes = TIER_TYPES.filter((type) => !existingTypes.has(type));
+  const availableTypes = TIER_TYPES.filter(
+    (type) => type !== "oku" || !form.tiers.some((tier) => tier.type === "oku"),
+  );
+
+  const patch = (changes: Partial<FeesData>) =>
+    setForm((f) => ({ ...f, ...changes }));
+
+  const sharedOffsets = {
+    earlyBirdDiscount: earlyBird?.discount ?? "",
+    lateFee: late?.fee ?? "",
+  } as const;
 
   const addTier = (type: TierType) => {
-    const newTier: FeeTier = {
-      type,
-      amount: "",
-      validUntil: "",
-      titles: [],
-      ratingFrom: 0,
-      ratingTo: "",
-      ageFrom: 0,
-      ageTo: "",
-    };
-    setForm((f) => ({ ...f, tiers: [...f.tiers, newTier] }));
+    patch({ tiers: [...form.tiers, { ...blankTier(type), ...sharedOffsets }] });
     setDropdownOpen(false);
   };
 
-  const removeTier = (type: TierType) => {
-    setForm((f) => ({ ...f, tiers: f.tiers.filter((t) => t.type !== type) }));
-  };
+  const removeTier = (id: string) =>
+    patch({ tiers: form.tiers.filter((tier) => tier.id !== id) });
 
-  const updateTier = (type: TierType, changes: Partial<FeeTier>) => {
+  const updateTier = (id: string, changes: Partial<FeeTier>) =>
     setForm((f) => ({
       ...f,
-      tiers: f.tiers.map((t) => (t.type === type ? { ...t, ...changes } : t)),
+      tiers: f.tiers.map((tier) =>
+        tier.id === id ? { ...tier, ...changes } : tier,
+      ),
     }));
-  };
+
+  const setSameOffsets = (same: boolean) =>
+    patch({
+      sameOffsets: same,
+      tiers: same
+        ? form.tiers
+        : form.tiers.map((tier) => ({ ...tier, ...sharedOffsets })),
+    });
 
   const attemptNext = useCallback(async () => {
-    // Nothing here can change, so there's nothing to check or to keep.
     if (locked) {
       goNext();
       return;
     }
     setShowErrors(true);
-    const fieldErrors = validateFees(form, deadlineDate);
-    const hasErrors =
-      !!fieldErrors.standardFee || Object.keys(fieldErrors.tiers).length > 0;
-    if (hasErrors) return;
+    const found = validateFees(form, { timeZone, registrationDeadline });
+    if (hasFeesErrors(found)) return;
     setFeesData(form);
     goNext();
-  }, [form, locked, setFeesData, goNext]);
+  }, [
+    form,
+    locked,
+    setShowErrors,
+    setFeesData,
+    goNext,
+    timeZone,
+    registrationDeadline,
+  ]);
 
   useEffect(() => {
     registerStepHandler(2, attemptNext);
   }, [registerStepHandler, attemptNext]);
+
+  const deadline = registrationDeadline
+    ? toInstantInTimeZone(registrationDeadline, timeZone)
+    : null;
+  const lateWindow = {
+    from: lateFrom(deadline, LATE_START_WINDOW_HOURS.earliest),
+    to: lateFrom(deadline, LATE_START_WINDOW_HOURS.latest),
+  };
+  const setLateStart = (value: string) => {
+    if (!late) return;
+    setLateStartInput(value);
+    patch({
+      late: {
+        ...late,
+        hoursBefore: value
+          ? hoursBeforeDeadline(deadline, toInstantInTimeZone(value, timeZone))
+          : null,
+      },
+    });
+  };
+  const tierLabel = (tier: FeeTier) => {
+    const alike = form.tiers.filter((other) => other.type === tier.type);
+    const label = tWizard(`tierTypes.${tier.type}`);
+    return alike.length > 1 ? `${label} ${alike.indexOf(tier) + 1}` : label;
+  };
 
   return (
     <LockedFieldset locked={locked}>
@@ -253,7 +521,6 @@ export default function FeesStep() {
       </h2>
       <p className="font-lato text-text-muted mb-6 text-sm">{t("intro")}</p>
 
-      {/* Commission info banner */}
       <div className="bg-bg-raised border-border mb-5 flex items-start gap-2.5 rounded-md border px-3.5 py-3">
         <span className="shrink-0 text-base leading-snug">ℹ️</span>
         <div className="font-lato text-text-muted text-xs leading-relaxed">
@@ -274,7 +541,6 @@ export default function FeesStep() {
         </div>
       </div>
 
-      {/* Standard Fee */}
       <h3 className="font-cinzel text-gold-muted mb-3 text-xs font-bold tracking-widest uppercase">
         {t("standardFee")}
       </h3>
@@ -288,14 +554,127 @@ export default function FeesStep() {
           </span>
           <AmountField
             id="standard-fee"
+            label={t("standardFee")}
             value={form.standardFee}
-            onChange={(v) => setForm((f) => ({ ...f, standardFee: v }))}
-            error={showErrors ? errors.standardFee : undefined}
+            onChange={(standardFee) => patch({ standardFee })}
+            error={errors.standardFee}
           />
         </div>
         <p className="font-lato text-text-disabled text-xs">
           {t("standardHint")}
         </p>
+
+        <div className="border-border mt-4 flex flex-col gap-3 border-t pt-4">
+          <Toggle
+            label={t("earlyBirdToggle")}
+            checked={earlyBird !== null}
+            onChange={(on) =>
+              patch({ earlyBird: on ? { discount: "", until: "" } : null })
+            }
+          />
+          {earlyBird && (
+            <div className="ml-6 flex flex-wrap items-start gap-x-6 gap-y-3">
+              <AmountField
+                id="early-bird-discount"
+                label={t("discount")}
+                caption={`${t("discount")} −`}
+                value={earlyBird.discount}
+                onChange={(discount) =>
+                  patch({ earlyBird: { ...earlyBird, discount } })
+                }
+                error={errors.discount}
+              />
+              <div>
+                <label className="font-lato text-text-muted flex items-center gap-2 text-sm">
+                  {t("earlyBirdEnd")}
+                  <input
+                    type="datetime-local"
+                    className={`input ${errors.earlyBirdEnd ? "input-error" : ""}`}
+                    value={earlyBird.until}
+                    max={registrationDeadline || undefined}
+                    onChange={(e) =>
+                      patch({
+                        earlyBird: { ...earlyBird, until: e.target.value },
+                      })
+                    }
+                  />
+                </label>
+                <ErrorHint error={errors.earlyBirdEnd} />
+              </div>
+            </div>
+          )}
+
+          <Toggle
+            label={t("lateToggle")}
+            checked={late !== null}
+            onChange={(on) => {
+              setLateStartInput(null);
+              patch({
+                late: on
+                  ? { fee: "", hoursBefore: DEFAULT_LATE_START_HOURS }
+                  : null,
+              });
+            }}
+          />
+          {late && (
+            <div className="ml-6 flex flex-wrap items-start gap-x-6 gap-y-3">
+              <AmountField
+                id="late-fee"
+                label={t("lateFee")}
+                caption={`${t("lateFee")} +`}
+                value={late.fee}
+                onChange={(fee) => patch({ late: { ...late, fee } })}
+                error={errors.lateFee}
+              />
+              <div>
+                <label className="font-lato text-text-muted flex items-center gap-2 text-sm">
+                  {t("lateStart")}
+                  <input
+                    type="datetime-local"
+                    className={`input ${errors.lateStart ? "input-error" : ""}`}
+                    value={
+                      lateStartInput ??
+                      toLocalDateTimeInput(
+                        lateFrom(deadline, late.hoursBefore),
+                        timeZone,
+                      )
+                    }
+                    min={
+                      toLocalDateTimeInput(lateWindow.from, timeZone) ||
+                      undefined
+                    }
+                    max={
+                      toLocalDateTimeInput(lateWindow.to, timeZone) || undefined
+                    }
+                    disabled={deadline === null}
+                    onChange={(e) => setLateStart(e.target.value)}
+                  />
+                </label>
+                {lateWindow.from && lateWindow.to && (
+                  <p className="font-lato text-text-disabled mt-1 text-xs">
+                    {t("lateStartHint", {
+                      from: formatInstantDateTime(
+                        lateWindow.from,
+                        timeZone,
+                        locale,
+                      ),
+                      to: formatInstantDateTime(
+                        lateWindow.to,
+                        timeZone,
+                        locale,
+                      ),
+                    })}
+                  </p>
+                )}
+                <ErrorHint
+                  error={deadline === null ? "deadlineFirst" : errors.lateStart}
+                />
+              </div>
+            </div>
+          )}
+        </div>
+
+        <PeriodPrices data={form} tier={null} />
         <NetBreakdown
           amount={form.standardFee}
           rate={rate}
@@ -303,333 +682,122 @@ export default function FeesStep() {
         />
       </div>
 
-      {/* Additional Fee Tiers */}
       <SectionHeader>{t("additional")}</SectionHeader>
       <p className="font-lato text-text-muted mb-4 text-xs">
         {t("additionalHint")}
       </p>
 
+      {(earlyBird || late) && (
+        <div className="mb-4">
+          <Toggle
+            label={t("sameOffsets")}
+            checked={sameOffsets}
+            onChange={setSameOffsets}
+          />
+          <p className="font-lato text-text-disabled mt-1 ml-6 text-xs">
+            {t("sameOffsetsHint")}
+          </p>
+        </div>
+      )}
+
       {form.tiers.length > 0 && (
         <div className="mb-4 flex flex-col gap-3">
           {form.tiers.map((tier) => {
-            const te = errors.tiers[tier.type] ?? {};
-
-            if (tier.type === "early_bird") {
-              return (
-                <TierCard
-                  key={tier.type}
-                  label={tWizard(`tierTypes.${tier.type}`)}
-                  onRemove={() => removeTier(tier.type)}
-                >
-                  <div className="mb-1.5 flex flex-wrap items-start gap-3">
-                    <AmountField
-                      id={`${tier.type}-amount`}
-                      value={tier.amount}
-                      onChange={(v) => updateTier(tier.type, { amount: v })}
-                      error={showErrors ? te.amount : undefined}
-                    />
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <span className="font-lato text-text-muted text-sm">
-                          {t("validUntil")}
-                        </span>
-                        <input
-                          type="date"
-                          className={`input ${showErrors && te.validUntil ? "input-error" : ""}`}
-                          value={tier.validUntil}
-                          onChange={(e) =>
-                            updateTier(tier.type, {
-                              validUntil: e.target.value,
-                            })
-                          }
-                        />
-                      </div>
-                      {showErrors && te.validUntil && (
-                        <p className="input-hint error mt-1">
-                          {t(`errors.${te.validUntil}`)}
-                        </p>
-                      )}
-                    </div>
-                  </div>
-                  <p className="font-lato text-text-disabled text-xs">
-                    {t("earlyBirdHint")}
-                  </p>
-                  <NetBreakdown
-                    amount={tier.amount}
-                    rate={rate}
-                    minCents={minCents}
+            const te = errors.tiers[tier.id] ?? {};
+            const conditionError =
+              te.titles ?? te.rating ?? te.age ?? te.nationality;
+            const label = tierLabel(tier);
+            return (
+              <TierCard
+                key={tier.id}
+                label={label}
+                onRemove={() => removeTier(tier.id)}
+              >
+                <div className="mb-1.5 flex flex-wrap items-start gap-3">
+                  <AmountField
+                    id={`${tier.id}-amount`}
+                    label={t("normalFee", { label })}
+                    value={tier.amount}
+                    onChange={(amount) => updateTier(tier.id, { amount })}
+                    error={te.amount}
                   />
-                </TierCard>
-              );
-            }
-
-            if (tier.type === "titled_players") {
-              return (
-                <TierCard
-                  key={tier.type}
-                  label={tWizard(`tierTypes.${tier.type}`)}
-                  onRemove={() => removeTier(tier.type)}
-                >
-                  <div className="mb-3 flex flex-wrap items-start gap-3">
-                    <AmountField
-                      id={`${tier.type}-amount`}
-                      value={tier.amount}
-                      onChange={(v) => updateTier(tier.type, { amount: v })}
-                      error={showErrors ? te.amount : undefined}
+                  <div>
+                    <ConditionFields
+                      tier={tier}
+                      onChange={(changes) => updateTier(tier.id, changes)}
+                      invalid={!!conditionError}
                     />
-                    <div className="min-w-55 flex-1">
-                      <p className="font-lato text-text-muted mb-2 text-xs">
-                        {t("appliesToTitles")}
-                      </p>
-                      <div className="flex flex-wrap gap-x-4 gap-y-2">
-                        {CHESS_TITLES.map((title) => (
-                          <label
-                            key={title}
-                            className="flex cursor-pointer items-center gap-1.5 select-none"
-                          >
-                            <input
-                              type="checkbox"
-                              className="accent-gold-bright h-3.5 w-3.5 cursor-pointer"
-                              checked={tier.titles.includes(title)}
-                              onChange={(e) => {
-                                const next = e.target.checked
-                                  ? [...tier.titles, title]
-                                  : tier.titles.filter((t) => t !== title);
-                                updateTier(tier.type, { titles: next });
-                              }}
-                            />
-                            <span className="font-cinzel text-text-secondary text-xs font-semibold">
-                              {title}
-                            </span>
-                          </label>
-                        ))}
-                      </div>
-                      {showErrors && te.titles && (
-                        <p className="input-hint error mt-1">
-                          {t(`errors.${te.titles}`)}
-                        </p>
-                      )}
-                    </div>
+                    <ErrorHint error={conditionError} />
                   </div>
-                  <NetBreakdown
-                    amount={tier.amount}
-                    rate={rate}
-                    minCents={minCents}
-                  />
-                </TierCard>
-              );
-            }
-
-            if (tier.type === "rating_based") {
-              return (
-                <TierCard
-                  key={tier.type}
-                  label={tWizard(`tierTypes.${tier.type}`)}
-                  onRemove={() => removeTier(tier.type)}
-                >
-                  <div className="mb-1.5 flex flex-wrap items-start gap-3">
-                    <AmountField
-                      id={`${tier.type}-amount`}
-                      value={tier.amount}
-                      onChange={(v) => updateTier(tier.type, { amount: v })}
-                      error={showErrors ? te.amount : undefined}
-                    />
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <span className="font-lato text-text-muted text-sm">
-                          {t("ratingFrom")}
-                        </span>
-                        <input
-                          type="number"
-                          className={`input text-center tabular-nums ${showErrors && te.ratingFrom ? "input-error" : ""}`}
-                          style={{ width: "80px" }}
-                          value={
-                            tier.ratingFrom === ""
-                              ? ""
-                              : String(tier.ratingFrom)
-                          }
-                          min={0}
-                          onChange={(e) => {
-                            const raw = e.target.value;
-                            updateTier(tier.type, {
-                              ratingFrom: raw === "" ? "" : Number(raw),
-                            });
-                          }}
-                        />
-                        <span className="font-lato text-text-muted text-sm">
-                          to
-                        </span>
-                        <input
-                          type="number"
-                          className={`input text-center tabular-nums ${showErrors && te.ratingTo ? "input-error" : ""}`}
-                          style={{ width: "80px" }}
-                          value={
-                            tier.ratingTo === "" ? "" : String(tier.ratingTo)
-                          }
-                          min={0}
-                          onChange={(e) => {
-                            const raw = e.target.value;
-                            updateTier(tier.type, {
-                              ratingTo: raw === "" ? "" : Number(raw),
-                            });
-                          }}
-                        />
-                      </div>
-                      {showErrors && (te.ratingFrom ?? te.ratingTo) && (
-                        <p className="input-hint error mt-1">
-                          {t(`errors.${(te.ratingFrom ?? te.ratingTo)!}`)}
-                        </p>
-                      )}
-                    </div>
+                </div>
+                <p className="font-lato text-text-disabled text-xs">
+                  {t(HINTS[tier.type])}
+                </p>
+                {!sameOffsets && (earlyBird || late) && (
+                  <div className="mt-3 flex flex-wrap items-start gap-x-6 gap-y-3">
+                    {earlyBird && (
+                      <AmountField
+                        id={`${tier.id}-early-bird-discount`}
+                        label={t("tierDiscount", { label })}
+                        caption={`${t("discount")} −`}
+                        value={tier.earlyBirdDiscount}
+                        onChange={(earlyBirdDiscount) =>
+                          updateTier(tier.id, { earlyBirdDiscount })
+                        }
+                        error={te.earlyBirdDiscount}
+                      />
+                    )}
+                    {late && (
+                      <AmountField
+                        id={`${tier.id}-late-fee`}
+                        label={t("tierLateFee", { label })}
+                        caption={`${t("lateFee")} +`}
+                        value={tier.lateFee}
+                        onChange={(lateFee) => updateTier(tier.id, { lateFee })}
+                        error={te.lateFee}
+                      />
+                    )}
                   </div>
-                  <p className="font-lato text-text-disabled text-xs">
-                    {t("ratingHint")}
-                  </p>
-                  <NetBreakdown
-                    amount={tier.amount}
-                    rate={rate}
-                    minCents={minCents}
-                  />
-                </TierCard>
-              );
-            }
-
-            if (tier.type === "age_based") {
-              return (
-                <TierCard
-                  key={tier.type}
-                  label={tWizard(`tierTypes.${tier.type}`)}
-                  onRemove={() => removeTier(tier.type)}
-                >
-                  <div className="mb-1.5 flex flex-wrap items-start gap-3">
-                    <AmountField
-                      id={`${tier.type}-amount`}
-                      value={tier.amount}
-                      onChange={(v) => updateTier(tier.type, { amount: v })}
-                      error={showErrors ? te.amount : undefined}
-                    />
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <span className="font-lato text-text-muted text-sm">
-                          {t("ageFrom")}
-                        </span>
-                        <input
-                          type="number"
-                          className={`input text-center tabular-nums ${showErrors && te.ageFrom ? "input-error" : ""}`}
-                          style={{ width: "70px" }}
-                          value={
-                            tier.ageFrom === "" ? "" : String(tier.ageFrom)
-                          }
-                          min={0}
-                          onChange={(e) => {
-                            const raw = e.target.value;
-                            updateTier(tier.type, {
-                              ageFrom: raw === "" ? "" : Number(raw),
-                            });
-                          }}
-                        />
-                        <span className="font-lato text-text-muted text-sm">
-                          to
-                        </span>
-                        <input
-                          type="number"
-                          className={`input text-center tabular-nums ${showErrors && te.ageTo ? "input-error" : ""}`}
-                          style={{ width: "70px" }}
-                          value={tier.ageTo === "" ? "" : String(tier.ageTo)}
-                          min={0}
-                          onChange={(e) => {
-                            const raw = e.target.value;
-                            updateTier(tier.type, {
-                              ageTo: raw === "" ? "" : Number(raw),
-                            });
-                          }}
-                        />
-                        <span className="font-lato text-text-disabled text-xs">
-                          {t("yearsOld")}
-                        </span>
-                      </div>
-                      {showErrors && (te.ageFrom ?? te.ageTo) && (
-                        <p className="input-hint error mt-1">
-                          {t(`errors.${(te.ageFrom ?? te.ageTo)!}`)}
-                        </p>
-                      )}
-                    </div>
-                  </div>
-                  <p className="font-lato text-text-disabled text-xs">
-                    {t("ageHint")}
-                  </p>
-                  <NetBreakdown
-                    amount={tier.amount}
-                    rate={rate}
-                    minCents={minCents}
-                  />
-                </TierCard>
-              );
-            }
-
-            if (tier.type === "oku") {
-              return (
-                <TierCard
-                  key={tier.type}
-                  label={tWizard(`tierTypes.${tier.type}`)}
-                  onRemove={() => removeTier(tier.type)}
-                >
-                  <div className="mb-1.5">
-                    <AmountField
-                      id={`${tier.type}-amount`}
-                      value={tier.amount}
-                      onChange={(v) => updateTier(tier.type, { amount: v })}
-                      error={showErrors ? te.amount : undefined}
-                    />
-                  </div>
-                  <p className="font-lato text-text-disabled text-xs">
-                    {t("okuHint")}
-                  </p>
-                  <NetBreakdown
-                    amount={tier.amount}
-                    rate={rate}
-                    minCents={minCents}
-                  />
-                </TierCard>
-              );
-            }
-
-            return null;
+                )}
+                <PeriodPrices data={form} tier={tier} />
+                <NetBreakdown
+                  amount={tier.amount}
+                  rate={rate}
+                  minCents={minCents}
+                />
+              </TierCard>
+            );
           })}
         </div>
       )}
 
-      {/* Add Fee Tier dropdown */}
-      {availableTypes.length > 0 && (
-        <div className="relative inline-block" ref={dropdownRef}>
-          <button
-            type="button"
-            className="font-cinzel border-border text-text-secondary hover:border-gold-muted hover:text-text-primary cursor-pointer rounded-md border bg-transparent px-4 py-2 text-xs font-bold tracking-widest uppercase transition duration-200"
-            onClick={() => setDropdownOpen((o) => !o)}
+      <div className="relative inline-block" ref={dropdownRef}>
+        <button
+          type="button"
+          className="font-cinzel border-border text-text-secondary hover:border-gold-muted hover:text-text-primary cursor-pointer rounded-md border bg-transparent px-4 py-2 text-xs font-bold tracking-widest uppercase transition duration-200"
+          onClick={() => setDropdownOpen((o) => !o)}
+        >
+          {t("addTier")}
+        </button>
+        {dropdownOpen && (
+          <div
+            className="bg-bg-surface border-border absolute top-[calc(100%+4px)] left-0 z-10 min-w-44 rounded-lg border py-1.5"
+            style={{ boxShadow: "0 4px 16px rgba(0,0,0,0.4)" }}
           >
-            {t("addTier")}
-          </button>
-          {dropdownOpen && (
-            <div
-              className="bg-bg-surface border-border absolute top-[calc(100%+4px)] left-0 z-10 min-w-44 rounded-lg border py-1.5"
-              style={{ boxShadow: "0 4px 16px rgba(0,0,0,0.4)" }}
-            >
-              {availableTypes.map((type) => (
-                <button
-                  key={type}
-                  type="button"
-                  className="font-lato text-text-body hover:bg-int-gold-bg w-full cursor-pointer border-0 bg-transparent px-3.5 py-2 text-left text-sm transition duration-100"
-                  onClick={() => addTier(type)}
-                >
-                  {tWizard(`tierTypes.${type}`)}
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
-      )}
+            {availableTypes.map((type) => (
+              <button
+                key={type}
+                type="button"
+                className="font-lato text-text-body hover:bg-int-gold-bg w-full cursor-pointer border-0 bg-transparent px-3.5 py-2 text-left text-sm transition duration-100"
+                onClick={() => addTier(type)}
+              >
+                {tWizard(`tierTypes.${type}`)}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
 
-      {/* Tip */}
       <div className="bg-int-gold-bg border-gold-ghost mt-5 rounded-md border px-3.5 py-3">
         <p className="font-lato text-gold-muted text-xs leading-relaxed">
           {t("tip")}

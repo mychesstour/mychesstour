@@ -6,7 +6,7 @@ export interface TournamentWinnerView {
   prize_id: string;
   player_id: string;
   winner_name: string;
-  entered_at: string;
+  winner_entered_at: string;
 }
 
 export type WinnersResult =
@@ -42,7 +42,7 @@ export async function listTournamentWinners(
               prize_id: row.id,
               player_id: row.winner,
               winner_name: winnerDisplayName(row.player),
-              entered_at: row.winner_entered_at,
+              winner_entered_at: row.winner_entered_at,
             },
           ]
         : [],
@@ -57,6 +57,7 @@ const NOT_ALLOWED: Record<string, ErrorKey> = {
   tournament_not_finished: "winnerNotFinished",
   results_final: "winnerResultsFinal",
   winner_not_registered: "winnerNotParticipant",
+  winner_charged_back: "winnerChargedBack",
 };
 
 export function describeWinnerRefusal(

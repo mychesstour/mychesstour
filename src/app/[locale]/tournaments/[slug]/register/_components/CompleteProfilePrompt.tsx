@@ -11,7 +11,7 @@ export type CompletableField =
   | "date_of_birth"
   | "gender"
   | "fide_id"
-  | "mcf_id"
+  | "national_rating_id"
   | "nationality";
 
 const inputClass =
@@ -43,7 +43,7 @@ export default function CompleteProfilePrompt({
   const [error, setError] = useState<string | null>(null);
 
   const needs = (f: CompletableField) => missing.includes(f);
-  const hasIdField = needs("fide_id") || needs("mcf_id");
+  const hasIdField = needs("fide_id") || needs("national_rating_id");
 
   function validate(): string | null {
     if (needs("gender") && gender !== "male" && gender !== "female") {
@@ -72,7 +72,7 @@ export default function CompleteProfilePrompt({
     if (needs("fide_id") && !/^\d+$/.test(fideId)) {
       return t("fideDigits");
     }
-    if (needs("mcf_id") && !/^\d+$/.test(mcfId)) {
+    if (needs("national_rating_id") && !/^\d+$/.test(mcfId)) {
       return t("mcfDigits");
     }
     return null;
@@ -108,10 +108,10 @@ export default function CompleteProfilePrompt({
       payload.fide_id = n;
       updated.fide_id = n;
     }
-    if (needs("mcf_id")) {
+    if (needs("national_rating_id")) {
       const n = parseInt(mcfId, 10);
-      payload.mcf_id = n;
-      updated.mcf_id = n;
+      payload.national_rating_id = n;
+      updated.national_rating_id = n;
     }
 
     try {
@@ -209,7 +209,7 @@ export default function CompleteProfilePrompt({
         </label>
       )}
 
-      {needs("mcf_id") && (
+      {needs("national_rating_id") && (
         <label className="flex flex-col gap-1">
           <span className="font-lato text-text-secondary text-sm">
             {t("mcfId")}

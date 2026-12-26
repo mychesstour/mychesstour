@@ -13,6 +13,7 @@ import { formatRinggit } from "@/services/payouts/format";
 import { pageUrl } from "@/i18n/urls";
 import { intlLocale, type Locale } from "@/i18n/locales";
 import { MESSAGES } from "@/i18n/messages";
+import type { RefundOption } from "@/services/reschedules/refund-option";
 
 function emailCopy(locale: Locale) {
   return createTranslator({
@@ -89,12 +90,18 @@ export async function sendTournamentCancellationEmail(
     recipientName: string;
     tournamentName: string;
     aboutPlayer?: string | null;
+    refundDue?: boolean;
   },
   locale: Locale,
 ) {
   const t = emailCopy(locale);
   const about = params.aboutPlayer ?? null;
-  const html = loadTemplate("tournament-cancellation.html", locale)
+  const template = loadTemplate("tournament-cancellation.html", locale);
+  const html = (
+    params.refundDue === false
+      ? template.replace(/<div class="notice">[\s\S]*?<\/div>/, "")
+      : template
+  )
     .replace(
       /\{\{lead\}\}/g,
       escapeHtml(t("tournamentCancellation.lead", whom(about))),
@@ -180,9 +187,31 @@ export interface RescheduleDates {
   timeZone: string;
 }
 
+function rescheduleChoice(
+  t: ReturnType<typeof emailCopy>,
+  refund: RefundOption,
+  about: string | null,
+): string {
+  if (refund !== "available") {
+    return escapeHtml(
+      t(
+        refund === "free"
+          ? "tournamentRescheduled.freeEntry"
+          : "tournamentRescheduled.chargedBack",
+        whom(about),
+      ),
+    );
+  }
+  const chooseBy = escapeHtml(
+    t("tournamentRescheduled.chooseBy", { deadline: "{{choiceDeadline}}" }),
+  ).replace("{{choiceDeadline}}", "<strong>{{choiceDeadline}}</strong>");
+  return `<strong>${escapeHtml(t("tournamentRescheduled.choiceLabel"))}</strong> ${escapeHtml(t("tournamentRescheduled.choice", whom(about)))} ${chooseBy}`;
+}
+
 export async function sendTournamentRescheduledEmail(
   email: string,
   params: {
+    refund: RefundOption;
     recipientName: string;
     tournamentName: string;
     aboutPlayer?: string | null;
@@ -197,7 +226,17 @@ export async function sendTournamentRescheduledEmail(
   const { dates } = params;
   const html = loadTemplate("tournament-rescheduled.html", locale)
     .replace(/\{\{lead\}\}/g, escapeHtml(t("tournamentRescheduled.lead", whom(about))))
-    .replace(/\{\{choice\}\}/g, escapeHtml(t("tournamentRescheduled.choice", whom(about))))
+    .replace(/\{\{choice\}\}/g, rescheduleChoice(t, params.refund, about))
+    .replace(
+      /\{\{ctaLabel\}\}/g,
+      escapeHtml(
+        t(
+          params.refund === "available"
+            ? "tournamentRescheduled.choose"
+            : "tournamentRescheduled.view",
+        ),
+      ),
+    )
     .replace(
       /\{\{footerReason\}\}/g,
       escapeHtml(t("tournamentRescheduled.footerReason", whom(about))),
@@ -492,30 +531,34 @@ export async function sendWinnersReminderEmail(
   }
 }
 
+export type PayoutReviewOutcome = "approved" | "declined" | "closed";
+
+const PAYOUT_REVIEW_TEMPLATES: Record<PayoutReviewOutcome, string> = {
+  approved: "payout-request-approved.html",
+  declined: "payout-request-rejected.html",
+  closed: "payout-request-closed.html",
+};
+
 export async function sendPayoutReviewEmail(
   email: string,
   params: {
     recipientName: string;
     tournamentName: string;
     amountCents: number;
-    approved: boolean;
+    outcome: PayoutReviewOutcome;
     rejectionReason?: string;
   },
   locale: Locale,
 ) {
   const t = emailCopy(locale);
 
-  const template = params.approved
-    ? "payout-request-approved.html"
-    : "payout-request-rejected.html";
-
-  let html = loadTemplate(template, locale)
+  let html = loadTemplate(PAYOUT_REVIEW_TEMPLATES[params.outcome], locale)
     .replace(/\{\{recipientName\}\}/g, escapeHtml(greeting(params.recipientName, t)))
     .replace(/\{\{tournamentName\}\}/g, escapeHtml(params.tournamentName))
     .replace(/\{\{amount\}\}/g, formatRinggit(params.amountCents, locale))
     .replace(/\{\{dashboardUrl\}\}/g, pageUrl("/my/organizations", locale));
 
-  if (!params.approved) {
+  if (params.outcome === "declined") {
     html = html.replace(
       /\{\{rejectionReason\}\}/g,
       escapeHtml(params.rejectionReason ?? ""),
@@ -523,7 +566,7 @@ export async function sendPayoutReviewEmail(
   }
 
   const subject = t("payoutReview.subject", {
-    approved: yesNo(params.approved),
+    outcome: params.outcome,
     tournament: params.tournamentName,
   });
 
@@ -547,7 +590,9 @@ export type AdminPayoutAlert =
   | "chargeback_opened"
   | "chargeback_unmatched"
   | "chargeback_reversed"
+  | "chargeback_still_open"
   | "duplicate_payment"
+  | "payout_failed"
   | "payout_paid_after_failed"
   | "send_balance_low"
   | "send_balance_empty";
@@ -563,10 +608,10 @@ const ADMIN_ALERTS: Record<
     ctaLabel: "Review Request",
   },
   awaiting_budget: {
-    headline: "Payout Awaiting Budget",
+    headline: "Payouts Awaiting Budget",
     intro:
-      "A payout could not be sent because the CHIP Send balance is too low. A budget increase has been requested; the payout goes out on the next run once it is approved.",
-    subject: "Payout waiting on CHIP Send budget",
+      "The CHIP Send balance is too low to send every payout. A budget increase has been requested for all of the payouts waiting; they go out on the next run once it is approved.",
+    subject: "Payouts waiting on CHIP Send budget",
     ctaLabel: "View Payouts",
   },
   out_of_band_refund: {
@@ -600,8 +645,15 @@ const ADMIN_ALERTS: Record<
   chargeback_reversed: {
     headline: "Chargeback Reversed",
     intro:
-      "CHIP has reversed a chargeback: the dispute was decided for MY Chess Tour and the money is back in the account. The booking has been undone, and the tournament's figures count the money again.",
+      "CHIP has reversed a chargeback: the dispute was decided for MY Chess Tour and the money is back in the account. The booking has been undone, and the tournament's figures count the money again. The player is eligible to play again.",
     subject: "Chargeback reversed",
+    ctaLabel: "View Chargebacks",
+  },
+  chargeback_still_open: {
+    headline: "Chargeback Still Open",
+    intro:
+      "This chargeback hasn't been closed. While it is open, payouts for the tournament are held and the player's seat stays taken. CHIP doesn't say when a dispute is lost, so check it in the CHIP dashboard: close it as lost if the dispute has failed. If CHIP reverses it, it closes on its own. You'll get this reminder every week until it is closed.",
+    subject: "Chargeback still open",
     ctaLabel: "View Chargebacks",
   },
   duplicate_payment: {
@@ -610,6 +662,13 @@ const ADMIN_ALERTS: Record<
       "A payer completed a second checkout for a registration that was already confirmed, so the money came in twice. The registration stays confirmed on the first payment. The second payment needs refunding, which MY Chess Tour can't do on its own yet: check the purchase below and handle it by hand.",
     subject: "Registration paid twice",
     ctaLabel: "View Tournament",
+  },
+  payout_failed: {
+    headline: "Payout Failed",
+    intro:
+      "A payout to an organizer didn't go through. No money has left, and the organization has been emailed.",
+    subject: "Payout failed",
+    ctaLabel: "View Payouts",
   },
   payout_paid_after_failed: {
     headline: "Failed Payout Paid After All",
@@ -728,6 +787,7 @@ export async function sendOrganizerApplicationReviewEmail(
     orgId: string;
     approved: boolean;
     rejectionReason?: string;
+    documentsDeletedAt?: string;
   },
   locale: Locale,
 ) {
@@ -749,10 +809,24 @@ export async function sendOrganizerApplicationReviewEmail(
     .replace(/\{\{siteUrl\}\}/g, siteUrl);
 
   if (!params.approved) {
-    html = html.replace(
-      /\{\{rejectionReason\}\}/g,
-      escapeHtml(params.rejectionReason ?? ""),
-    );
+    html = html
+      .replace(
+        /\{\{rejectionReason\}\}/g,
+        escapeHtml(params.rejectionReason ?? ""),
+      )
+      .replace(
+        /\{\{documentsNote\}\}/g,
+        params.documentsDeletedAt
+          ? escapeHtml(
+              t("applicationReview.documentsNote", {
+                date: formatInstantDate(params.documentsDeletedAt, "UTC", {
+                  withZone: false,
+                  locale,
+                }),
+              }),
+            )
+          : "",
+      );
   }
 
   const subject = t("applicationReview.subject", {

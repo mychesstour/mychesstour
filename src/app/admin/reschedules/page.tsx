@@ -4,6 +4,8 @@ import NavBar from "@/components/NavBar";
 import { createClient } from "@/services/supabase/server";
 import { getAuthClaims } from "@/services/supabase/permission";
 import { supabaseAdmin } from "@/services/supabase/admin";
+import { loadChargedBackIds } from "@/services/registrations/charged-back";
+import { openToChoice } from "@/services/reschedules/refund-option";
 import ReschedulesClient from "./_components/ReschedulesClient";
 
 export const metadata: Metadata = {
@@ -59,7 +61,7 @@ export default async function AdminReschedulesPage() {
        tournament:tournaments(id, name, timezone,
          organization:organizations!organization_id(id, name)),
        requester:users!requested_by(...players!user_id(first_name, last_name)),
-       choices:tournament_reschedule_responses(choice)`,
+       choices:tournament_reschedule_responses(choice, registration:registrations(id, payment:payments!current_payment_id(gross_amount_cents)))`,
     )
     .order("requested_at", { ascending: false });
 
@@ -67,7 +69,22 @@ export default async function AdminReschedulesPage() {
     redirect("/");
   }
 
-  const requests: RescheduleRequest[] = rows ?? [];
+  const chargedBack = await loadChargedBackIds([
+    ...new Set(rows.flatMap((r) => (r.tournament ? [r.tournament.id] : []))),
+  ]);
+  if (chargedBack.error) {
+    console.error(
+      "/admin/reschedules: failed to check chargebacks (continuing)",
+      chargedBack.error,
+    );
+  }
+
+  const requests: RescheduleRequest[] = rows.map((r) => ({
+    ...r,
+    choices: openToChoice(r.choices, chargedBack.ids).map(({ choice }) => ({
+      choice,
+    })),
+  }));
 
   return (
     <div className="bg-bg-base min-h-screen">

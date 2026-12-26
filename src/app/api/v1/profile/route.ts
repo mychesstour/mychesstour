@@ -53,7 +53,7 @@ async function handleGet(): Promise<NextResponse> {
       supabaseAdmin
         .from("players")
         .select(
-          "id, first_name, last_name, avatar_path, ...player_details(date_of_birth), gender, nationality, oku:oku_verifications(status, review_note), fide_id, mcf_id:national_rating_id, fide:current_fide_rating(standard, rapid, blitz, updated_at), fide_player:fide_players!fide_id(name, title), mcf:current_mcf_rating(rating)",
+          "id, first_name, last_name, avatar_path, ...player_details(date_of_birth), gender, nationality, oku:oku_verifications(status, review_note), fide_id, national_rating_id, fide:current_fide_rating(standard, rapid, blitz, updated_at), fide_player:fide_players!fide_id(name, title), mcf:current_mcf_rating(rating)",
         )
         .eq("user_id", claims.id)
         .maybeSingle(),
@@ -79,14 +79,14 @@ async function handleGet(): Promise<NextResponse> {
       gender: profileData?.gender ?? null,
       nationality: profileData?.nationality ?? null,
       oku_status: okuStatusOf(profileData.oku),
-      oku_rejection_reason: okuReviewNoteOf(profileData.oku),
+      oku_review_note: okuReviewNoteOf(profileData.oku),
       fide_id: profileData?.fide_id ?? null,
       fide_rating: fideRatingOf(ratings),
-      fide_rating_synced_at: profileData.fide?.updated_at ?? null,
+      fide_rating_updated_at: profileData.fide?.updated_at ?? null,
       fide_name_verified: fideNameVerified(profileData),
-      fide_verified_name: profileData.fide_player?.name ?? null,
+      fide_name: profileData.fide_player?.name ?? null,
       title: ratings.title,
-      mcf_id: profileData?.mcf_id ?? null,
+      national_rating_id: profileData?.national_rating_id ?? null,
       national_rating: ratings.national_rating,
     },
   });

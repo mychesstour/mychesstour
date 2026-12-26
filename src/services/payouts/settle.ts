@@ -10,6 +10,7 @@ import { sendToAll } from "@/services/email/recipients";
 import { loadOrganizationRecipients } from "./recipients";
 import { afterResponse } from "@/lib/http/after-response";
 import { alertLatePaid } from "./late-paid";
+import { notifyAdminsOfFailedPayout } from "./notify";
 
 export interface SettlePayoutInput {
   payoutId: string;
@@ -103,6 +104,8 @@ export async function settlePayout(
       );
     }
   });
+
+  if (!input.paid) afterResponse(() => notifyAdminsOfFailedPayout(input.payoutId));
 
   return { error: null, settled: true };
 }

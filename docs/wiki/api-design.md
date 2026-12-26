@@ -77,7 +77,7 @@ The verify step is gated by the `SIGNUP_STEP_COOKIE`. Details in [authentication
 
 | Method | Path | Who | What |
 | -- | -- | -- | -- |
-| GET, PATCH | `/profile` | Signed in | Read or update the player profile. DOB, gender, nationality, `fide_id` and `mcf_id` are set-once. Nationality is an ISO 3166-1 alpha-2 code from the country list (#954); a name or alpha-3 code is a `VALIDATION_ERROR`. A new `fide_id` is checked against FIDE and stores FIDE's name and title in `fide_players` and this month's ratings in `fide_ratings` (#1005). `mcf_id` is saved as `players.national_rating_id` with country `MY`, and only an id on MCF's imported list (`national_players`) is accepted (#1082). `avatar_path` is a file in `players/<player id>/`. |
+| GET, PATCH | `/profile` | Signed in | Read or update the player profile. DOB, gender, nationality, `fide_id` and `national_rating_id` are set-once. Nationality is an ISO 3166-1 alpha-2 code from the country list (#954); a name or alpha-3 code is a `VALIDATION_ERROR`. A new `fide_id` is checked against FIDE and stores FIDE's name and title in `fide_players` and this month's ratings in `fide_ratings` (#1005). `national_rating_id` is saved as `players.national_rating_id` with country `MY`, and only an id on MCF's imported list (`national_players`) is accepted (#1082). `avatar_path` is a file in `players/<player id>/`. |
 | PATCH | `/profile/banking` | Signed in | Save or remove the player's bank account (prize payouts). Needs a current financial-data consent (`409 CONSENT_REQUIRED`). The full number is never returned. |
 | POST | `/profile/consents` | Signed in | Record a grant of health or financial data consent (#451). Called before the OKU upload or a bank save. |
 | POST, DELETE | `/profile/oku` | Signed in | Submit the uploaded OKU card for review (upserts the `oku_verifications` row as `pending` and deletes a replaced card), or withdraw it, which deletes the row and the files. |
@@ -91,7 +91,7 @@ The verify step is gated by the `SIGNUP_STEP_COOKIE`. Details in [authentication
 | -- | -- | -- | -- |
 | GET | `/tournaments` | Public | Every published tournament with participant counts (`get_participant_counts`). |
 | GET | `/tournaments/:slug` | Public | One published tournament's details. |
-| GET | `/tournaments/name-check` | Public | `?name=…&excludeId=…`: whether a tournament name is free (wizard). |
+| GET | `/tournaments/name-check` | Public | `?name=…&excludeId=…`: whether a tournament name is free (wizard): no published tournament has it, past ones included, case ignored. Drafts and cancelled tournaments don't count. |
 | POST | `/tournaments/:slug/checkout` | Signed in | **The only register-and-pay entry point.** Checks deadline, eligibility, fee tier, and capacity; creates or resumes the registration and its payment attempt; returns `{ data: { checkout_url, items: [{ registration_id }] } }`. A zero-fee tier confirms without CHIP and returns `redirect_url` (the confirmation page) in place of `checkout_url`. `items` holds one entry per registration in the purchase; today that is always one (#513). See [payment-flow.md](./payment-flow.md). |
 
 There is no player cancellation route yet (#509).
@@ -181,10 +181,11 @@ Admin **pages** with no route of their own read through the server (e.g. `/admin
 | POST | `/webhooks/github` | HMAC-SHA256 `X-Hub-Signature-256` (`GITHUB_WEBHOOK_SECRET`) | GitHub release events: invalidate the cached changelog (#640). |
 | POST | `/cron/refunds` | `CRON_SECRET` | Fire queued cancellation refunds. Every 5 minutes (`.github/workflows/cancellation-refunds.yml`). |
 | POST | `/cron/payouts` | `CRON_SECRET` | Bank registrations, payout and prize sweeps. Daily at 01:00 UTC (`organizer-payouts.yml`). |
+| POST | `/cron/chargebacks` | `CRON_SECRET` | Remind platform admins of every open chargeback. Mondays at 01:30 UTC (`chargeback-reminders.yml`). |
 | POST | `/cron/fide-ratings` | `CRON_SECRET` | Store every player's FIDE record in `fide_players` and the month's ratings in `fide_ratings`. Monthly (`fide-ratings.yml`). |
 | POST | `/cron/guardianships` | `CRON_SECRET` | End the minor guardianships whose dependent has aged out and send the age-out notices (`guardianship_age_out_notices`). A player counts as 18 from 00:00 UTC on their 18th birthday (`current_date`). Daily at 03:00 UTC (`guardianship-age-outs.yml`). |
 | POST | `/cron/audit-logs` | `CRON_SECRET` | Prune audit rows past retention; a dry run unless `AUDIT_LOG_PRUNE=delete`. Daily at 02:30 UTC (`audit-log-retention.yml`). |
-| POST | `/cron/organization-documents` | `CRON_SECRET` | Remove business verification documents (files, then rows) 30 days after the organization was deleted. Daily at 03:30 UTC (`organization-document-retention.yml`, [organization-offboarding.md](./organization-offboarding.md)). |
+| POST | `/cron/organization-documents` | `CRON_SECRET` | Remove business verification documents (files, then rows) 6 months after the organization was deleted (30 days if it never published a tournament), or 30 days after its application was rejected. Daily at 03:30 UTC (`organization-document-retention.yml`, [organization-offboarding.md](./organization-offboarding.md)). |
 
 ---
 

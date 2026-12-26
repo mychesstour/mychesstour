@@ -46,7 +46,7 @@ async function handleGet(
     id: row.id,
     email: row.email,
     role: row.roles?.name ?? "admin",
-    invited_at: row.sent_at,
+    sent_at: row.sent_at,
     expires_at: row.expires_at,
     days_left: daysUntil(row.expires_at),
     expired: invitationState(row.status, row.expires_at) === "expired",

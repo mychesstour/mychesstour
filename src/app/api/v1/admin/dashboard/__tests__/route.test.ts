@@ -16,6 +16,7 @@ const {
   mockRecentRegsBuilder,
   mockOrgNamesBuilder,
   mockFrom,
+  mockAdminRpc,
   mockGetClaims,
   mockRpc,
 } = vi.hoisted(() => {
@@ -58,8 +59,6 @@ const {
   let orgCallIndex = 0;
   // Track which "tournaments" call this is — first for status, second for recent
   let tourCallIndex = 0;
-  // Track registrations calls — first for count, second for recent regs list
-  let regCallIndex = 0;
 
   const mockFrom = vi.fn((table: string) => {
     if (table === "users") return mockUsersBuilder;
@@ -75,22 +74,18 @@ const {
       if (idx === 0) return mockTourStatusBuilder;
       return mockRecentToursBuilder;
     }
-    if (table === "active_registrations") {
-      const idx = regCallIndex++;
-      if (idx === 0) return mockRegCountBuilder;
-      return mockRecentRegsBuilder;
-    }
+    if (table === "active_registrations") return mockRegCountBuilder;
     return mockUsersBuilder;
   });
 
   (mockFrom as unknown as { _reset: () => void })._reset = () => {
     orgCallIndex = 0;
     tourCallIndex = 0;
-    regCallIndex = 0;
   };
 
   const mockGetClaims = vi.fn();
   const mockRpc = vi.fn();
+  const mockAdminRpc = vi.fn(() => mockRecentRegsBuilder);
 
   return {
     mockUsersBuilder,
@@ -105,11 +100,12 @@ const {
     mockFrom,
     mockGetClaims,
     mockRpc,
+    mockAdminRpc,
   };
 });
 
 vi.mock("@/services/supabase/admin", () => ({
-  supabaseAdmin: { from: mockFrom },
+  supabaseAdmin: { from: mockFrom, rpc: mockAdminRpc },
 }));
 
 const { mockLoadStuckRefunds } = vi.hoisted(() => ({
@@ -531,9 +527,7 @@ describe("GET /api/v1/admin/dashboard", () => {
     it("counts current_participants for recent tournaments", async () => {
       setResult(mockRecentRegsBuilder, {
         data: [
-          { tournament_id: TOUR_ID_1 },
-          { tournament_id: TOUR_ID_1 },
-          { tournament_id: TOUR_ID_1 },
+          { tournament_id: TOUR_ID_1, count: 3 },
         ],
         error: null,
       });
@@ -695,8 +689,7 @@ describe("GET /api/v1/admin/dashboard", () => {
       setResult(mockPendingOrgsBuilder, { data: [], error: null });
       setResult(mockRecentToursBuilder, { data: [], error: null });
       await GET(makeRequest());
-      const regInMock = mockRecentRegsBuilder.in as ReturnType<typeof vi.fn>;
-      expect(regInMock).not.toHaveBeenCalled();
+      expect(mockAdminRpc).not.toHaveBeenCalled();
     });
   });
 });

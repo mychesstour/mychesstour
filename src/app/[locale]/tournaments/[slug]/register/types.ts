@@ -10,7 +10,7 @@ export interface PlayerProfile {
   fide_blitz_rating: number | null;
   national_rating: number | null;
   fide_id: number | null;
-  mcf_id: number | null;
+  national_rating_id: number | null;
   nationality: string | null;
 }
 
@@ -21,6 +21,7 @@ interface CheckoutItemRequest {
 
 export interface RegistrationRequest {
   items: CheckoutItemRequest[];
+  total_cents: number;
 }
 
 type RegistrationStatus =
@@ -33,7 +34,7 @@ export interface RegistrationRow {
   id: string;
   player_id: string | null;
   tournament_id: string;
-  fee_tier: string;
+  tier: string;
   status: RegistrationStatus;
   created_at: string;
   confirmed_at: string | null;

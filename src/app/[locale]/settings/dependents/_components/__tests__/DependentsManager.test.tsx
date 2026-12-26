@@ -28,16 +28,16 @@ function dependent(overrides: Partial<DependentView> = {}): DependentView {
     relationship: "parent",
     basis: "minor",
     authorisation_method: null,
-    added_at: "2026-11-24T00:00:00.000Z",
+    created_at: "2026-11-24T00:00:00.000Z",
     date_of_birth: MINOR_DOB,
     gender: "female",
     nationality: null,
     fide_id: null,
-    mcf_id: 12345,
+    national_rating_id: 12345,
     title: null,
     national_rating: null,
     oku_status: "none",
-    oku_rejection_reason: null,
+    oku_review_note: null,
     ...overrides,
   };
 }
@@ -138,7 +138,7 @@ describe("DependentsManager", () => {
       await renderWith([
         dependent({
           oku_status: "rejected",
-          oku_rejection_reason: "The card has expired.",
+          oku_review_note: "The card has expired.",
         }),
       ]);
       expect(screen.getByText("The card has expired.")).toBeDefined();

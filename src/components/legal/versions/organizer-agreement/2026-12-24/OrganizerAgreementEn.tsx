@@ -55,37 +55,38 @@ export default function OrganizerAgreementEn({ variant }: LegalContentProps) {
       <section>
         <Heading>3. Commission and Fees</Heading>
         <p>
-          MCT charges a platform commission of <strong>8%</strong> of the entry
-          fee you set, unless the rate is changed as set out below. The
-          commission is always deducted from your revenue: players pay exactly
-          your entry fee, and nothing is added at checkout. MCT&apos;s
-          commission on each entry is rounded down to the nearest sen.
+          MCT charges a platform commission on each paid entry: a percentage of
+          the entry fee you set, rounded down to the nearest sen, or a minimum
+          amount if that is higher. Both depend on your organization&apos;s
+          pricing plan. A free entry pays no commission. The commission is
+          always deducted from your revenue: players pay exactly your entry fee,
+          and nothing is added at checkout.
+        </p>
+        <p>
+          The rate and minimum that apply are shown when you create a tournament
+          and, once it is published, on its management page.
         </p>
         <p>
           Payment processing charges levied by our payment processor are borne
           by MCT out of the commission, except where a transfer fails because of
           details you supplied (see clause 11).
         </p>
-        <p>MCT may change the commission rate:</p>
+        <p>MCT may change the commission rate and minimum:</p>
         <ul>
           <li>
-            an <strong>increase</strong> takes effect no earlier than{" "}
-            <strong>4 weeks</strong> after MCT notifies you of it by email;
+            an <strong>increase</strong> in either takes effect no earlier than{" "}
+            <strong>30 days</strong> after MCT notifies you of it by email;
           </li>
           <li>
             a <strong>reduction</strong> may take effect immediately; and
           </li>
           <li>
-            a tournament&apos;s rate is{" "}
+            a tournament&apos;s rate and minimum are{" "}
             <strong>fixed when it is published</strong>, including when it is
             published to await prize funding. Later changes never apply to it,
             whether or not anyone has registered.
           </li>
         </ul>
-        <p>
-          The rate that applies is shown when you create a tournament and, once
-          it is published, on its management page.
-        </p>
       </section>
 
       <section>

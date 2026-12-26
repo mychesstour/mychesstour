@@ -1,4 +1,5 @@
 import { supabaseAdmin } from "@/services/supabase/admin";
+import { loadChargedBackIds } from "@/services/registrations/charged-back";
 import { createClient } from "@/services/supabase/server";
 import { getAuthClaims } from "@/services/supabase/permission";
 import {
@@ -48,7 +49,7 @@ async function notifyRegisteredPlayers(
   const { data, error } = await supabaseAdmin
     .from("registrations")
     .select(
-      "player_id, payment:payments!current_payment_id(...checkout_attempts!checkout_attempt_id(payer:users!payer_user_id(email, locale, ...players!user_id(first_name))))",
+      "id, player_id, payment:payments!current_payment_id(...checkout_attempts!checkout_attempt_id(payer:users!payer_user_id(email, locale, ...players!user_id(first_name))))",
     )
     .eq("tournament_id", tournamentId)
     .in("status", NOTIFIABLE_STATUSES);
@@ -62,6 +63,13 @@ async function notifyRegisteredPlayers(
   }
 
   const registrations = data;
+  const chargedBack = await loadChargedBackIds([tournamentId]);
+  if (chargedBack.error) {
+    console.error(
+      `Failed to check chargebacks for cancelled tournament ${tournamentId}:`,
+      chargedBack.error,
+    );
+  }
   const contactsById = await loadParticipantRecipientsFor(
     registrations.flatMap((r) => (r.player_id ? [r.player_id] : [])),
   );
@@ -86,6 +94,7 @@ async function notifyRegisteredPlayers(
           recipientName: recipient.name,
           tournamentName,
           aboutPlayer: nameForRecipient(contacts, recipient),
+          refundDue: !chargedBack.ids.has(registration.id),
         }, recipient.locale),
       );
     }

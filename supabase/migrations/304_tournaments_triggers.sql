@@ -16,6 +16,12 @@ CREATE TRIGGER guard_paid_fields
   BEFORE UPDATE ON tournaments
   FOR EACH ROW EXECUTE FUNCTION guard_tournament_paid_fields();
 
+CREATE TRIGGER guard_deadline_later
+  BEFORE UPDATE OF registration_deadline ON tournaments
+  FOR EACH ROW
+  WHEN (OLD.status = 'published' AND NEW.registration_deadline < OLD.registration_deadline)
+  EXECUTE FUNCTION guard_tournament_deadline_later();
+
 CREATE TRIGGER guard_seats_taken
   BEFORE UPDATE ON tournaments
   FOR EACH ROW EXECUTE FUNCTION guard_tournament_seats_taken();

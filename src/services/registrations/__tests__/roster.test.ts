@@ -119,13 +119,37 @@ describe("loadRoster", () => {
 
   it("still loads when the sweep fails", async () => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
-    mockRpc.mockResolvedValue({ data: null, error: { message: "boom" } });
+    mockRpc.mockResolvedValueOnce({ data: null, error: { message: "boom" } });
 
     const result = await loadRoster(TOUR_ID, "rapid");
     expect(result).toEqual({ ok: true, entries: [] });
   });
 
-  it("joins each registration to its player, in registration order", async () => {
+  it("fails rather than list charged-back players as eligible", async () => {
+    mockRpc.mockImplementation((fn: string) =>
+      Promise.resolve(
+        fn === "charged_back_registrations"
+          ? { data: null, error: { message: "boom" } }
+          : { data: null, error: null },
+      ),
+    );
+    expect(await loadRoster(TOUR_ID, "rapid")).toEqual({
+      ok: false,
+      context: "charged_back_registrations",
+      error: { message: "boom" },
+    });
+  });
+
+  it("joins each registration to its player, dated by payment or, until paid, by checkout", async () => {
+    mockRpc.mockImplementation((fn: string) =>
+      Promise.resolve({
+        data:
+          fn === "charged_back_registrations"
+            ? [{ registration_id: "r1", dispute_lost: true }]
+            : null,
+        error: null,
+      }),
+    );
     builders.registrations.result = {
       data: [
         {
@@ -134,6 +158,7 @@ describe("loadRoster", () => {
           fee: { tier: "standard" },
           status: "confirmed",
           created_at: "2026-11-01T02:00:00+00:00",
+          confirmed_at: "2026-11-05T02:00:00+00:00",
           player: {
             first_name: "Alice",
             last_name: "Tan",
@@ -142,7 +167,7 @@ describe("loadRoster", () => {
             nationality: "MY",
             oku_verified: true,
             fide_id: 5701234,
-            mcf_id: 1234,
+            national_rating_id: 1234,
             fide: {
               standard: 1800,
               rapid: 1750,
@@ -158,6 +183,7 @@ describe("loadRoster", () => {
           fee: { tier: "age_based" },
           status: "pending_payment",
           created_at: "2026-11-02T02:00:00+00:00",
+          confirmed_at: null,
           player: { first_name: "Bob", last_name: "Lim" },
         },
       ],
@@ -182,11 +208,13 @@ describe("loadRoster", () => {
           is_oku: true,
           fide_id: 5701234,
           fide_rating: 1750,
-          mcf_id: 1234,
+          national_rating_id: 1234,
           national_rating: 1690,
-          fee_tier: "standard",
+          tier: "standard",
           status: "confirmed",
-          created_at: "2026-11-01T02:00:00+00:00",
+          charged_back: true,
+          dispute_lost: true,
+          registered_at: "2026-11-05T02:00:00+00:00",
         },
         {
           index: 2,
@@ -201,11 +229,13 @@ describe("loadRoster", () => {
           is_oku: false,
           fide_id: null,
           fide_rating: null,
-          mcf_id: null,
+          national_rating_id: null,
           national_rating: null,
-          fee_tier: "age_based",
+          tier: "age_based",
           status: "pending_payment",
-          created_at: "2026-11-02T02:00:00+00:00",
+          charged_back: false,
+          dispute_lost: false,
+          registered_at: "2026-11-02T02:00:00+00:00",
         },
       ],
     });
@@ -289,7 +319,7 @@ describe("loadRoster", () => {
 describe("loadRoster audit scope (#470)", () => {
   it("expires stale payments as housekeeping: its own label, no actor", async () => {
     let headers: Headers | undefined;
-    mockRpc.mockImplementation(async () => {
+    mockRpc.mockImplementationOnce(async () => {
       headers = new Headers(withAuditHeaders()?.headers);
       return { data: null, error: null };
     });

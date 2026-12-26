@@ -36,10 +36,10 @@ import { loadBankNameReviews } from "../name-review";
 
 const common = {
   bank_name: "Maybank",
-  bank_holder_name: "SOMEONE ELSE",
+  chip_bank_holder_name: "SOMEONE ELSE",
   is_active: true,
-  name_reviewed_at: null,
-  name_review_note: null,
+  reviewed_at: null,
+  review_note: null,
 };
 
 beforeEach(() => {
@@ -167,8 +167,8 @@ describe("loadBankNameReviews", () => {
           account_number: "800000000201",
           status: "verified",
           created_at: "2026-11-19T00:00:00Z",
-          name_reviewed_at: "2026-11-20T00:00:00Z",
-          name_review_note: "ok",
+          reviewed_at: "2026-11-20T00:00:00Z",
+          review_note: "ok",
         },
         {
           ...common,
@@ -179,8 +179,8 @@ describe("loadBankNameReviews", () => {
           account_number: "800000000202",
           status: "rejected",
           created_at: "2026-11-18T00:00:00Z",
-          name_reviewed_at: "2026-11-21T00:00:00Z",
-          name_review_note: "not theirs",
+          reviewed_at: "2026-11-21T00:00:00Z",
+          review_note: "not theirs",
         },
       ],
       error: null,

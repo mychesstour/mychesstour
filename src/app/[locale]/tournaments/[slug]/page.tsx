@@ -14,6 +14,7 @@ import type {
 } from "./types";
 import { getAuthClaims } from "@/services/supabase/permission";
 import { supabaseAdmin } from "@/services/supabase/admin";
+import { loadChargedBackIds } from "@/services/registrations/charged-back";
 import { GET as getTournament } from "@/app/api/v1/tournaments/[slug]/route";
 import { callRoute } from "@/lib/http/call-route";
 import { loadRegisterParticipants } from "./register/_lib/participant";
@@ -30,6 +31,7 @@ import {
   tournamentTag,
 } from "@/lib/tournaments/cache-tags";
 import { ratingColumnsOf } from "@/lib/fide/rating";
+import { hasDeletedAccount } from "@/lib/profile/deleted-account";
 
 // Must be a literal — Next statically analyzes this export. Mirrors ONE_DAY_SECONDS (86400).
 export const revalidate = 86400;
@@ -65,10 +67,13 @@ async function fetchStartingRank(
   tournamentId: string,
   formatType: string,
 ): Promise<StartingRankPlayer[]> {
+  const chargedBack = await loadChargedBackIds([tournamentId]);
+  if (chargedBack.error) return [];
+
   const { data: registrations, error: regError } = await supabaseAdmin
     .from("active_registrations")
     .select(
-      "player_id, player:players!player_id(first_name, last_name, fide_id, nationality, mcf_id:national_rating_id, gender, fide:current_fide_rating(standard, rapid, blitz), fide_player:fide_players!fide_id(name, title), mcf:current_mcf_rating(rating))",
+      "id, player_id, player:players!player_id(first_name, last_name, account:users!user_id(deleted_at), fide_id, nationality, national_rating_id, gender, fide:current_fide_rating(standard, rapid, blitz), fide_player:fide_players!fide_id(name, title), mcf:current_mcf_rating(rating))",
     )
     .eq("tournament_id", tournamentId);
 
@@ -77,8 +82,9 @@ async function fetchStartingRank(
   }
 
   const players = registrations
-    .map(({ player_id: playerId, player: profile }) => {
-      if (!playerId || !profile) return null;
+    .map(({ id, player_id: playerId, player: profile }) => {
+      if (!playerId || !profile || hasDeletedAccount(profile)) return null;
+      if (id && chargedBack.ids.has(id)) return null;
 
       const ratings = ratingColumnsOf(profile);
       const standard = ratings.fide_standard_rating;
@@ -99,7 +105,7 @@ async function fetchStartingRank(
         fide_rating,
         national_rating: ratings.national_rating,
         nationality: profile?.nationality ?? null,
-        mcf_id: profile?.mcf_id ?? null,
+        national_rating_id: profile?.national_rating_id ?? null,
         gender: profile?.gender ?? null,
       };
     })
@@ -267,7 +273,7 @@ export async function TournamentDetailData({ slug }: { slug: string }) {
     now,
   );
   const isAtCapacity =
-    tournament.max_participants > 0 &&
+    tournament.max_participants !== null &&
     tournament.current_participants >= tournament.max_participants;
   const canViewStartingRank = registrationClosed || isAtCapacity || isConfirmed;
 

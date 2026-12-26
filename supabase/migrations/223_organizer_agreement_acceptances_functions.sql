@@ -11,5 +11,5 @@ LANGUAGE sql
 IMMUTABLE
 SET search_path = public
 AS $$
-  SELECT '2026-12-09'::varchar(20);
+  SELECT '2026-12-24'::varchar(20);
 $$;

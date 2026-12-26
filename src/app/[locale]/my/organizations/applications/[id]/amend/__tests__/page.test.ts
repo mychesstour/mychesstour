@@ -44,8 +44,8 @@ const { tables, mockFrom } = vi.hoisted(() => {
   return { tables, mockFrom };
 });
 
-vi.mock("@/services/supabase/admin", () => ({
-  supabaseAdmin: { from: mockFrom },
+vi.mock("@/services/supabase/server", () => ({
+  createClient: vi.fn(async () => ({ from: mockFrom })),
 }));
 
 // ── Fixtures ──────────────────────────────────────────────────
@@ -75,6 +75,7 @@ function rejectedOrg(overrides: Record<string, unknown> = {}) {
         id: 2,
         status: "rejected",
         review_note: "SSM certificate unreadable",
+        reviewed_at: "2026-12-23T04:00:00+00:00",
         entity_type: "company",
         registration_number: "202001234567",
         registered_name: "KL Chess Association Sdn Bhd",
@@ -154,6 +155,9 @@ describe("AmendApplicationPage", () => {
 
     expect(rendered).toContain("SSM certificate unreadable");
     expect(rendered).toContain("ssm.pdf");
+    expect(rendered).toContain(
+      '"documentsDeletedAt":"2027-01-22T04:00:00.000Z"',
+    );
     expect(rendered).not.toContain('"bank"');
     expect(tables.organization_bank_accounts).toBeUndefined();
   });

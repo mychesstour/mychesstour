@@ -12,8 +12,12 @@
 -- failing assertion RAISEs an exception (and rolls back); on success it prints
 -- "ALL SCENARIOS PASSED" via NOTICE.
 --
--- Pricing: entry RM100 (10000c), commission_rate 8 (the default, borne by the
--- organizer) => a paid registration is gross 10000 / fee 800 / net 9200.
+-- Pricing: entry RM100 (10000c) on the standard plan, 7% borne by the
+-- organizer => a paid registration is gross 10000 / fee 700 / net 9300.
+-- Since #1116 and #1118 an early payout is an early_payout_requests row
+-- reviewed by an admin, and its transfer a payouts row; payouts.sql and
+-- early_payout_requests.sql own those tables' own rules, so this suite keeps
+-- the money state around them.
 -- =============================================================================
 
 BEGIN;
@@ -26,8 +30,8 @@ RETURNS uuid LANGUAGE sql AS $$
   RETURNING id;
 $$;
 
--- An ended tournament with a declared RM500 prize pool and one paid
--- registration (net 9200). Only an ended tournament gets a full payout.
+-- An ended tournament with one paid registration (net 9300). Only an ended
+-- tournament gets a full payout.
 CREATE FUNCTION pg_temp.paid_tournament(p_org uuid, p_player uuid) RETURNS uuid
 LANGUAGE plpgsql AS $$
 DECLARE
@@ -37,13 +41,12 @@ BEGIN
   INSERT INTO tournaments (
     organization_id, name, venue_name, venue_state, venue_city,
     start_date, end_date, registration_deadline,
-    time_control_category, rounds, format, base_minutes, increment_seconds, prizes, max_participants, status, slug, published_at, registration_closed_at
+    time_control_category, rounds, format, base_minutes, increment_seconds, max_participants, status, slug, published_at, registration_closed_at
   ) VALUES (
-    p_org, 'PAYOUT T', 'Venue', 'Selangor', 'Address',
+    p_org, 'PAYOUT T ' || gen_random_uuid(), 'Venue', 'Selangor', 'Address',
     current_date - 10, current_date - 9, now() - interval '12 days',
     'classical', 9, 'swiss',
     90, 30,
-    '{"categories": [{"name": "Open", "funding": {"source": "sponsor", "funder_name": "Acme"}, "entries": [{"place": "1st", "amount_cents": 50000}]}], "special": [], "distribution": "organizer"}',
     100, 'published', 't-' || gen_random_uuid(), now() - interval '20 days', now() - interval '12 days'
   ) RETURNING id INTO v_t;
 
@@ -71,7 +74,7 @@ DECLARE
   v_count integer;
   v_row   tournament_payout_summary%ROWTYPE;
   v_po    payouts;
-  v_ledger payments;
+  v_ledger ledger;
 BEGIN
   SELECT id INTO v_owner_role FROM roles WHERE name = 'owner' AND scope = 'organization';
 
@@ -81,12 +84,16 @@ BEGIN
   v_player := test.account('po-player@test.local', 'P', 'T');
   v_player2 := test.account('po-player2@test.local', 'Q', 'T');
 
-  INSERT INTO organizations (name, email, entity_type, agreement_version, agreement_accepted_at, approval_status, registration_number, reviewed_at)
-    VALUES ('PO ORG', 'org@test.local', 'company', current_organizer_agreement_version(), now(), 'approved', 'TEST-REG-1', now()) RETURNING id INTO v_org;
-  INSERT INTO organizations (name, email, entity_type, agreement_version, agreement_accepted_at, approval_status, registration_number, reviewed_at)
-    VALUES ('PO BEN', 'ben@test.local', 'society', current_organizer_agreement_version(), now(), 'approved', 'TEST-REG-1', now()) RETURNING id INTO v_ben;
+  v_org := test.organization('PO ORG');
+  INSERT INTO organization_pricing_plans (organization_id, plan) VALUES (v_org, 'standard');
+  UPDATE organizations SET email = 'org@test.local' WHERE id = v_org;
+  INSERT INTO organizer_agreement_acceptances (organization_id, version) VALUES (v_org, current_organizer_agreement_version());
+  v_ben := test.organization('PO BEN');
+  INSERT INTO organization_pricing_plans (organization_id, plan) VALUES (v_ben, 'standard');
+  UPDATE organizations SET email = 'ben@test.local' WHERE id = v_ben;
+  INSERT INTO organizer_agreement_acceptances (organization_id, version) VALUES (v_ben, current_organizer_agreement_version());
 
-  INSERT INTO organization_bank_accounts (organization_id, bank_name, bank_code, account_holder, account_number, status, chip_bank_account_id, verified_at)
+  INSERT INTO organization_bank_accounts (organization_id, bank_name, bank_code, account_holder, account_number, status, chip_bank_account_id, checked_at)
     VALUES (v_org, 'Maybank', 'MBBEMYKL', 'Org', '514100000001', 'verified', 920001, now()),
            (v_ben, 'Maybank', 'MBBEMYKL', 'Ben', '514100000002', 'verified', 920002, now());
 
@@ -94,59 +101,48 @@ BEGIN
     (v_org, v_org_owner, v_owner_role),
     (v_ben, v_ben_owner, v_owner_role);
 
-  -- ===== 1: available = net payout, unaffected by a declared prize pool =====
+  -- ===== 1: available = net payout ========================================
   v_t := pg_temp.paid_tournament(v_org, v_player);
-  -- The pool is declared on the tournament above; here it is also funded and part-paid.
-  INSERT INTO payments (type, tournament_id, organization_id, gross_amount_cents, net_amount_cents, status, paid_at)
-    VALUES ('prize_funding', v_t, v_org, 500000, 500000, 'paid', now()),
-           ('player_prize',  v_t, v_org,   3000,   3000, 'paid', now());
-
   SELECT * INTO v_row FROM tournament_payout_summary WHERE tournament_id = v_t;
-  IF v_row.net_payout_cents <> 9200 THEN
-    RAISE EXCEPTION '1 FAIL: net_payout_cents=% (expected 9200; prizes must not reduce it)', v_row.net_payout_cents;
+  IF v_row.net_payout_cents <> 9300 THEN
+    RAISE EXCEPTION '1 FAIL: net_payout_cents=% (expected 9300)', v_row.net_payout_cents;
   END IF;
-  IF available_payout_cents(v_t) <> 9200 THEN
-    RAISE EXCEPTION '1 FAIL: available=% (expected 9200)', available_payout_cents(v_t);
+  IF available_payout_cents(v_t) <> 9300 THEN
+    RAISE EXCEPTION '1 FAIL: available=% (expected 9300)', available_payout_cents(v_t);
   END IF;
-  RAISE NOTICE '1 PASS — available equals net payout; prize money does not touch it';
+  RAISE NOTICE '1 PASS — available equals net payout';
 
   -- ===== 2: an in-flight payout reserves available, not net_payout ===========
   v_id := queue_payout(v_t, 4000, v_org_owner);
-  IF available_payout_cents(v_t) <> 5200 THEN
-    RAISE EXCEPTION '2 FAIL: available=% (expected 5200 with 4000 in flight)', available_payout_cents(v_t);
+  IF available_payout_cents(v_t) <> 5300 THEN
+    RAISE EXCEPTION '2 FAIL: available=% (expected 5300 with 4000 in flight)', available_payout_cents(v_t);
   END IF;
-  IF available_payout_cents(v_t, v_id) <> 9200 THEN
-    RAISE EXCEPTION '2 FAIL: available excluding self=% (expected 9200)', available_payout_cents(v_t, v_id);
+  IF available_payout_cents(v_t, v_id) <> 9300 THEN
+    RAISE EXCEPTION '2 FAIL: available excluding self=% (expected 9300)', available_payout_cents(v_t, v_id);
   END IF;
   SELECT * INTO v_row FROM tournament_payout_summary WHERE tournament_id = v_t;
-  IF v_row.net_payout_cents <> 9200 THEN
+  IF v_row.net_payout_cents <> 9300 THEN
     RAISE EXCEPTION '2 FAIL: net_payout_cents=% (a pending payout must not move it)', v_row.net_payout_cents;
   END IF;
   RAISE NOTICE '2 PASS — in-flight payout reserves available only';
 
-  -- ===== 3: settling books one ledger row and drains the balance =============
-  UPDATE payouts SET amount_cents = 9200 WHERE id = v_id;
-  v_res := settle_payout(v_id, 5001, true, 9200, 'https://receipt.test/1', NULL);
+  -- ===== 3: settling books one ledger entry and drains the balance ==========
+  UPDATE payouts SET amount_cents = 9300 WHERE id = v_id;
+  v_res := settle_payout(v_id, 5001, true, 9300, 'https://receipt.test/1', NULL);
   IF (v_res->>'over_payout')::boolean IS NOT FALSE THEN
     RAISE EXCEPTION '3 FAIL: unexpected over_payout: %', v_res;
   END IF;
-  SELECT count(*) INTO v_count FROM payments WHERE tournament_id = v_t AND type = 'organizer_payout';
-  IF v_count <> 1 THEN RAISE EXCEPTION '3 FAIL: ledger rows=% (expected 1)', v_count; END IF;
+  SELECT count(*) INTO v_count FROM ledger WHERE tournament_id = v_t AND type = 'payout';
+  IF v_count <> 1 THEN RAISE EXCEPTION '3 FAIL: ledger entries=% (expected 1)', v_count; END IF;
 
-  SELECT * INTO v_ledger FROM payments WHERE tournament_id = v_t AND type = 'organizer_payout';
-  IF v_ledger.gross_amount_cents <> 9200 OR v_ledger.net_amount_cents <> 9200
-     OR v_ledger.platform_fee_cents <> 0 THEN
-    RAISE EXCEPTION '3 FAIL: ledger amounts wrong: gross=% net=% fee=%',
-      v_ledger.gross_amount_cents, v_ledger.net_amount_cents, v_ledger.platform_fee_cents;
-  END IF;
-  IF v_ledger.status <> 'paid'
-     OR v_ledger.payment_method <> 'chip_send' OR v_ledger.user_id IS NOT NULL OR v_ledger.paid_at IS NULL THEN
-    RAISE EXCEPTION '3 FAIL: ledger metadata wrong: status=% method=%', v_ledger.status, v_ledger.payment_method;
+  SELECT * INTO v_ledger FROM ledger WHERE tournament_id = v_t AND type = 'payout';
+  IF v_ledger.amount_cents <> -9300 OR v_ledger.payout_id <> v_id OR v_ledger.organization_id <> v_org THEN
+    RAISE EXCEPTION '3 FAIL: ledger entry wrong: %', row_to_json(v_ledger);
   END IF;
 
   SELECT * INTO v_po FROM payouts WHERE id = v_id;
-  IF v_po.status <> 'paid' OR v_po.payment_id <> v_ledger.id OR v_po.processed_at IS NULL
-     OR v_po.settled_amount_cents <> 9200 OR v_po.chip_receipt_url <> 'https://receipt.test/1'
+  IF v_po.status <> 'paid' OR v_po.processed_at IS NULL
+     OR v_po.chip_receipt_url <> 'https://receipt.test/1'
      OR v_po.chip_send_instruction_id <> 5001 THEN
     RAISE EXCEPTION '3 FAIL: payout not stamped correctly';
   END IF;
@@ -155,15 +151,15 @@ BEGIN
   IF v_row.net_payout_cents <> 0 THEN
     RAISE EXCEPTION '3 FAIL: net_payout_cents=% (expected 0)', v_row.net_payout_cents;
   END IF;
-  RAISE NOTICE '3 PASS — settle booked one ledger row and drained the balance';
+  RAISE NOTICE '3 PASS — settle booked one ledger entry and drained the balance';
 
   -- ===== 5: a duplicate settle is a no-op ====================================
-  v_res := settle_payout(v_id, 5001, true, 9200, NULL, NULL);
+  v_res := settle_payout(v_id, 5001, true, 9300, NULL, NULL);
   IF (v_res->>'already_processed')::boolean IS NOT TRUE THEN
     RAISE EXCEPTION '5 FAIL: expected already_processed, got %', v_res;
   END IF;
-  SELECT count(*) INTO v_count FROM payments WHERE tournament_id = v_t AND type = 'organizer_payout';
-  IF v_count <> 1 THEN RAISE EXCEPTION '5 FAIL: ledger rows=% (expected 1)', v_count; END IF;
+  SELECT count(*) INTO v_count FROM ledger WHERE tournament_id = v_t AND type = 'payout';
+  IF v_count <> 1 THEN RAISE EXCEPTION '5 FAIL: ledger entries=% (expected 1)', v_count; END IF;
   RAISE NOTICE '5 PASS — duplicate settle is an idempotent no-op';
 
   -- ===== 4: with a beneficiary, the ledger row keeps the ORGANIZING org ======
@@ -184,13 +180,13 @@ BEGIN
 
   v_id := queue_payout(v_t, NULL, v_org_owner);
   SELECT * INTO v_po FROM payouts WHERE id = v_id;
-  IF v_po.organization_id <> v_org OR v_po.recipient_organization_id <> v_ben
-     OR v_po.bank_account_id <> (SELECT id FROM organization_bank_accounts WHERE organization_id = v_ben) THEN
+  IF v_po.recipient_org_id <> v_ben
+     OR v_po.recipient_org_bank_acc_id <> (SELECT id FROM organization_bank_accounts WHERE organization_id = v_ben) THEN
     RAISE EXCEPTION '4 FAIL: queue_payout did not route to the accepted beneficiary';
   END IF;
-  PERFORM settle_payout(v_id, 5002, true, 9200, NULL, NULL);
+  PERFORM settle_payout(v_id, 5002, true, 9300, NULL, NULL);
 
-  SELECT * INTO v_ledger FROM payments WHERE tournament_id = v_t AND type = 'organizer_payout';
+  SELECT * INTO v_ledger FROM ledger WHERE tournament_id = v_t AND type = 'payout';
   IF v_ledger.organization_id <> v_org THEN
     RAISE EXCEPTION '4 FAIL: ledger organization_id=% (expected the organizing org)', v_ledger.organization_id;
   END IF;
@@ -212,11 +208,11 @@ BEGIN
      OR v_po.failure_reason <> 'send_instruction_rejected' OR v_po.chip_send_instruction_id <> 5003 THEN
     RAISE EXCEPTION '6 FAIL: failed payout not stamped terminal';
   END IF;
-  IF EXISTS (SELECT 1 FROM payments WHERE tournament_id = v_t AND type = 'organizer_payout') THEN
-    RAISE EXCEPTION '6 FAIL: a failed payout booked a ledger row';
+  IF EXISTS (SELECT 1 FROM ledger WHERE tournament_id = v_t AND type = 'payout') THEN
+    RAISE EXCEPTION '6 FAIL: a failed payout booked a ledger entry';
   END IF;
   SELECT * INTO v_row FROM tournament_payout_summary WHERE tournament_id = v_t;
-  IF v_row.net_payout_cents <> 9200 OR available_payout_cents(v_t) <> 9200 THEN
+  IF v_row.net_payout_cents <> 9300 OR available_payout_cents(v_t) <> 9300 THEN
     RAISE EXCEPTION '6 FAIL: failure should release the money: net=% available=%',
       v_row.net_payout_cents, available_payout_cents(v_t);
   END IF;
@@ -237,32 +233,31 @@ BEGIN
   END IF;
   -- ... and the index is the last line of defence against a hand-rolled insert.
   BEGIN
-    INSERT INTO payouts (tournament_id, organization_id, recipient_organization_id, kind, amount_cents, approval)
-      VALUES (v_t, v_org, v_org, 'automatic', 2000, 'approved');
+    INSERT INTO payouts (tournament_id, recipient_org_id, amount_cents)
+      VALUES (v_t, v_org, 2000);
     RAISE EXCEPTION '8 FAIL: a second live automatic payout was inserted';
   EXCEPTION WHEN unique_violation THEN
     NULL;
   END;
-  RAISE NOTICE '8 PASS — uniq_automatic_payout_per_tournament holds while one is in progress; failed may re-queue';
+  RAISE NOTICE '8 PASS — uq_payouts_automatic_per_tournament holds while one is in progress; failed may re-queue';
 
   -- ===== 7: over_payout — refund to zero, then settle a stale in-flight payout
-  -- v_id2 is in flight for 9200 when the only registration is fully refunded.
+  -- v_id2 is in flight for 9300 when the only registration is fully refunded.
   SELECT r.id INTO v_reg FROM registrations r WHERE r.tournament_id = v_t;
   INSERT INTO refunds (registration_id, payment_id, reason)
     VALUES (v_reg, (SELECT current_payment_id FROM registrations WHERE id = v_reg), 'tournament_cancelled') RETURNING id INTO v_refund;
-  PERFORM settle_refund(v_refund, 'chip-refund-po', true, NULL);
+  PERFORM settle_refund(v_refund, 'chip-refund-po', true);
 
   SELECT * INTO v_row FROM tournament_payout_summary WHERE tournament_id = v_t;
   IF v_row.net_revenue_cents <> 0 THEN
     RAISE EXCEPTION '7 FAIL: precondition, net_revenue_cents=%', v_row.net_revenue_cents;
   END IF;
-  v_res := settle_payout(v_id2, 5004, true, 9200, NULL, NULL);
+  v_res := settle_payout(v_id2, 5004, true, 9300, NULL, NULL);
   IF (v_res->>'over_payout')::boolean IS NOT TRUE THEN
     RAISE EXCEPTION '7 FAIL: over_payout not flagged: %', v_res;
   END IF;
-  IF NOT EXISTS (SELECT 1 FROM payouts po JOIN payments p ON p.id = po.payment_id
-                  WHERE po.id = v_id2 AND po.chip_send_instruction_id = 5004 AND p.status = 'paid') THEN
-    RAISE EXCEPTION '7 FAIL: the money left, but no ledger row was booked';
+  IF NOT EXISTS (SELECT 1 FROM ledger WHERE payout_id = v_id2 AND type = 'payout' AND amount_cents = -9300) THEN
+    RAISE EXCEPTION '7 FAIL: the money left, but no ledger entry was booked';
   END IF;
   RAISE NOTICE '7 PASS — over-payout flagged and still booked';
 
@@ -281,7 +276,7 @@ BEGIN
   v_res := test.create_registration_with_payment(test.pid(v_player2), v_t, 'standard', 10000);
   PERFORM test.settle_registration_payment((v_res->>'payment_id')::bigint, true, 10000);
   v_id := queue_payout(v_t, NULL, v_org_owner);
-  IF (SELECT recipient_organization_id FROM payouts WHERE id = v_id) <> v_org THEN
+  IF (SELECT recipient_org_id FROM payouts WHERE id = v_id) <> v_org THEN
     RAISE EXCEPTION '9b FAIL: an unaccepted nomination redirected the payout';
   END IF;
   RAISE NOTICE '9b PASS — unaccepted nomination redirects nothing';
@@ -292,15 +287,15 @@ BEGIN
 
   -- An explicit amount above what is available is refused, not reduced (#560).
   BEGIN
-    PERFORM queue_payout(v_t, 9201, v_org_owner);
+    PERFORM queue_payout(v_t, 9301, v_org_owner);
     RAISE EXCEPTION 'Q FAIL: payout above the available balance queued';
   EXCEPTION WHEN raise_exception THEN
-    IF SQLERRM NOT LIKE 'PAYOUT_EXCEEDS_AVAILABLE: 9201 cents requested, 9200 cents is available%' THEN RAISE; END IF;
+    IF SQLERRM NOT LIKE 'PAYOUT_EXCEEDS_AVAILABLE: 9301 cents requested, 9300 cents is available%' THEN RAISE; END IF;
   END;
 
   -- Exactly what is available is fine.
-  v_id := queue_payout(v_t, 9200, v_org_owner);
-  IF (SELECT amount_cents FROM payouts WHERE id = v_id) <> 9200 THEN
+  v_id := queue_payout(v_t, 9300, v_org_owner);
+  IF (SELECT amount_cents FROM payouts WHERE id = v_id) <> 9300 THEN
     RAISE EXCEPTION 'Q FAIL: the full available amount was not queued as asked';
   END IF;
   DELETE FROM payouts WHERE id = v_id;
@@ -312,7 +307,7 @@ BEGIN
     IF SQLERRM NOT LIKE 'PAYOUT_BELOW_MINIMUM%' THEN RAISE; END IF;
   END;
 
-  UPDATE organization_bank_accounts SET status = 'pending', verified_at = NULL WHERE organization_id = v_org;
+  UPDATE organization_bank_accounts SET status = 'pending', checked_at = NULL WHERE organization_id = v_org;
   BEGIN
     PERFORM queue_payout(v_t, NULL, v_org_owner);
     RAISE EXCEPTION 'Q FAIL: payout queued to an unverified bank account';
@@ -321,21 +316,21 @@ BEGIN
   END;
   -- A bad amount is the admin's own mistake, so it is reported before the recipient's.
   BEGIN
-    PERFORM queue_payout(v_t, 9201, v_org_owner);
+    PERFORM queue_payout(v_t, 9301, v_org_owner);
     RAISE EXCEPTION 'Q FAIL: payout above the available balance queued';
   EXCEPTION WHEN raise_exception THEN
     IF SQLERRM NOT LIKE 'PAYOUT_EXCEEDS_AVAILABLE%' THEN RAISE; END IF;
   END;
-  UPDATE organization_bank_accounts SET status = 'verified', verified_at = now() WHERE organization_id = v_org;
+  UPDATE organization_bank_accounts SET status = 'verified', checked_at = now() WHERE organization_id = v_org;
 
-  UPDATE organizations SET agreement_version = '2020-01-01' WHERE id = v_org;
+  PERFORM test.set_accepted_agreement(v_org, '2020-01-01');
   BEGIN
     PERFORM queue_payout(v_t, NULL, v_org_owner);
     RAISE EXCEPTION 'Q FAIL: payout queued on a stale agreement';
   EXCEPTION WHEN raise_exception THEN
     IF SQLERRM NOT LIKE 'PAYOUT_RECIPIENT_INELIGIBLE: agreement_not_current%' THEN RAISE; END IF;
   END;
-  UPDATE organizations SET agreement_version = current_organizer_agreement_version() WHERE id = v_org;
+  PERFORM test.set_accepted_agreement(v_org);
 
   INSERT INTO tournament_cancellation_requests (tournament_id, requested_by, reason)
     VALUES (v_t, v_org_owner, 'Venue fell through') RETURNING id INTO v_req;
@@ -416,12 +411,12 @@ BEGIN
 
   v_res := test.create_registration_with_payment(test.pid(v_player2), v_id2, 'standard', 10000);
   PERFORM test.settle_registration_payment((v_res->>'payment_id')::bigint, true, 10000);
-  IF (SELECT o.available_cents FROM list_organization_payout_overview(v_org) o WHERE o.tournament_id = v_id2) <> 9200 THEN
+  IF (SELECT o.available_cents FROM list_organization_payout_overview(v_org) o WHERE o.tournament_id = v_id2) <> 9300 THEN
     RAISE EXCEPTION 'R FAIL: overview available_cents wrong';
   END IF;
   IF NOT EXISTS (
     SELECT 1 FROM list_admin_payout_candidates() c
-    WHERE c.tournament_id = v_id2 AND c.available_cents = 9200 AND c.is_beneficiary
+    WHERE c.tournament_id = v_id2 AND c.available_cents = 9300 AND c.is_beneficiary
       AND c.block_reason IS NULL AND c.recipient_problem IS NULL
   ) THEN
     RAISE EXCEPTION 'R FAIL: payable tournament missing from the admin candidates';
@@ -439,8 +434,8 @@ BEGIN
     jsonb_build_object('sub', v_org_owner_auth, 'role', 'authenticated')::text, true);
   EXECUTE 'SET LOCAL ROLE authenticated';
   BEGIN
-    INSERT INTO payouts (tournament_id, organization_id, recipient_organization_id, kind, amount_cents, approval)
-      VALUES (v_t, v_org, v_org, 'automatic', 2000, 'approved');
+    INSERT INTO payouts (tournament_id, recipient_org_id, amount_cents)
+      VALUES (v_t, v_org, 2000);
     RAISE EXCEPTION 'W FAIL: an org owner inserted a payout directly';
   EXCEPTION WHEN insufficient_privilege THEN
     NULL;
@@ -451,12 +446,14 @@ BEGIN
 END $$;
 
 -- =============================================================================
--- EARLY PAYOUTS (#521): request_early_payout, early_payout_cap/_problem and the
--- request_seq index.
+-- EARLY PAYOUTS (#521, #1116): request_early_payout, review_payout_request,
+-- early_payout_cap/_problem and the overview's early fields. The request's own
+-- CHECKs, slots and RLS are in early_payout_requests.sql; the transfer's in
+-- payouts.sql.
 -- =============================================================================
 
 -- A published tournament whose registration has closed, with p_players paid
--- registrations (net 9200 each). Optionally nominates a beneficiary first, since
+-- registrations (net 9300 each). Optionally nominates a beneficiary first, since
 -- the nomination freezes at the first paid registration.
 CREATE FUNCTION pg_temp.closed_tournament(p_org uuid, p_players integer, p_nominate uuid DEFAULT NULL, p_nominator uuid DEFAULT NULL)
 RETURNS uuid
@@ -471,7 +468,7 @@ BEGIN
     start_date, end_date, registration_deadline,
     time_control_category, rounds, format, base_minutes, increment_seconds, max_participants, status, slug, published_at, registration_closed_at
   ) VALUES (
-    p_org, 'EARLY T', 'Venue', 'Selangor', 'Address',
+    p_org, 'EARLY T ' || gen_random_uuid(), 'Venue', 'Selangor', 'Address',
     current_date + 30, current_date + 31, now() + interval '20 days',
     'classical', 5, 'swiss', 90, 0, 100, 'published', 't-' || gen_random_uuid(), LEAST(now(), (now() + interval '20 days') - interval '1 day'), (now() + interval '20 days')
   ) RETURNING id INTO v_t;
@@ -515,14 +512,18 @@ DECLARE
   v_ben      uuid;
   v_owner    uuid;
   v_admin    uuid;
+  v_reviewer uuid;
   v_ben_owner uuid;
   v_t        uuid;
-  v_id       uuid;
-  v_id2      uuid;
+  v_rq       integer;
+  v_rq2      integer;
+  v_pay      uuid;
   v_reg      uuid;
   v_refund   integer;
   v_req      integer;
-  v_po       payouts;
+  v_new_bank uuid;
+  v_res      jsonb;
+  v_er       early_payout_requests;
   v_cap      record;
 BEGIN
   SELECT id INTO v_owner_role FROM roles WHERE name = 'owner' AND scope = 'organization';
@@ -531,12 +532,17 @@ BEGIN
   v_owner := test.account('ep-owner@test.local', 'O', 'E');
   v_admin := test.account('ep-admin@test.local', 'A', 'E');
   v_ben_owner := test.account('ep-ben@test.local', 'B', 'E');
+  v_reviewer := test.admin('ep-reviewer@test.local');
 
-  INSERT INTO organizations (name, email, entity_type, agreement_version, agreement_accepted_at, approval_status, registration_number, reviewed_at)
-    VALUES ('EP ORG', 'ep-org@test.local', 'company', current_organizer_agreement_version(), now(), 'approved', 'TEST-REG-1', now()) RETURNING id INTO v_org;
-  INSERT INTO organizations (name, email, entity_type, agreement_version, agreement_accepted_at, approval_status, registration_number, reviewed_at)
-    VALUES ('EP BEN', 'ep-ben-org@test.local', 'society', current_organizer_agreement_version(), now(), 'approved', 'TEST-REG-1', now()) RETURNING id INTO v_ben;
-  INSERT INTO organization_bank_accounts (organization_id, bank_name, bank_code, account_holder, account_number, status, chip_bank_account_id, verified_at)
+  v_org := test.organization('EP ORG');
+  INSERT INTO organization_pricing_plans (organization_id, plan) VALUES (v_org, 'standard');
+  UPDATE organizations SET email = 'ep-org@test.local' WHERE id = v_org;
+  INSERT INTO organizer_agreement_acceptances (organization_id, version) VALUES (v_org, current_organizer_agreement_version());
+  v_ben := test.organization('EP BEN');
+  INSERT INTO organization_pricing_plans (organization_id, plan) VALUES (v_ben, 'standard');
+  UPDATE organizations SET email = 'ep-ben-org@test.local' WHERE id = v_ben;
+  INSERT INTO organizer_agreement_acceptances (organization_id, version) VALUES (v_ben, current_organizer_agreement_version());
+  INSERT INTO organization_bank_accounts (organization_id, bank_name, bank_code, account_holder, account_number, status, chip_bank_account_id, checked_at)
     VALUES (v_org, 'Maybank', 'MBBEMYKL', 'Org', '514100000101', 'verified', 930001, now()),
            (v_ben, 'Maybank', 'MBBEMYKL', 'Ben', '514100000102', 'verified', 930002, now());
   INSERT INTO organization_staff (organization_id, user_id, role_id) VALUES
@@ -545,30 +551,29 @@ BEGIN
     (v_ben, v_ben_owner, v_owner_role);
 
   -- ===== E1: a request reserves its amount and waits for review =============
-  -- Two players: net revenue 18400, so the 50% ceiling is 9200.
+  -- Two players: net revenue 18600, so the 50% ceiling is 9300.
   v_t := pg_temp.closed_tournament(v_org, 2);
   SELECT * INTO v_cap FROM early_payout_cap(v_t);
-  IF v_cap.net_revenue_cents <> 18400 OR v_cap.ceiling_cents <> 9200 OR v_cap.cap_cents <> 9200 THEN
+  IF v_cap.net_revenue_cents <> 18600 OR v_cap.ceiling_cents <> 9300 OR v_cap.cap_cents <> 9300 THEN
     RAISE EXCEPTION 'E1 FAIL: cap arithmetic wrong: %', row_to_json(v_cap);
   END IF;
-  -- The organizer's overview offers it before they ask.
   IF NOT EXISTS (
     SELECT 1 FROM list_organization_payout_overview(v_org) o
-    WHERE o.tournament_id = v_t AND o.early_payout_cap_cents = 9200 AND o.early_payout_problem IS NULL
+    WHERE o.tournament_id = v_t AND o.early_payout_cap_cents = 9300 AND o.early_payout_problem IS NULL
   ) THEN
     RAISE EXCEPTION 'E1 FAIL: overview does not offer the early payout';
   END IF;
 
-  v_id := request_early_payout(v_t, v_owner, 4000, '  Venue deposit  ');
-  SELECT * INTO v_po FROM payouts WHERE id = v_id;
-  IF v_po.kind <> 'early' OR v_po.request_seq <> 1 OR v_po.approval <> 'pending'
-     OR v_po.status <> 'pending' OR v_po.amount_cents <> 4000 OR v_po.reason <> 'Venue deposit'
-     OR v_po.recipient_organization_id <> v_org OR v_po.organization_id <> v_org
-     OR v_po.bank_account_id IS DISTINCT FROM (SELECT id FROM organization_bank_accounts WHERE organization_id = v_org)
-     OR v_po.requested_by <> v_owner THEN
-    RAISE EXCEPTION 'E1 FAIL: early payout row wrong: %', row_to_json(v_po);
+  v_rq := request_early_payout(v_t, v_owner, 4000, '  Venue deposit  ');
+  SELECT * INTO v_er FROM early_payout_requests WHERE id = v_rq;
+  IF v_er.request_seq <> 1 OR v_er.status <> 'pending' OR v_er.amount_cents <> 4000
+     OR v_er.reason <> 'Venue deposit' OR v_er.requested_by <> v_owner THEN
+    RAISE EXCEPTION 'E1 FAIL: request row wrong: %', row_to_json(v_er);
   END IF;
-  IF available_payout_cents(v_t) <> 14400 THEN
+  IF EXISTS (SELECT 1 FROM payouts WHERE early_payout_request_id = v_rq) THEN
+    RAISE EXCEPTION 'E1 FAIL: a pending request already has a transfer';
+  END IF;
+  IF available_payout_cents(v_t) <> 14600 THEN
     RAISE EXCEPTION 'E1 FAIL: a pending request must reserve its amount: available=%', available_payout_cents(v_t);
   END IF;
   RAISE NOTICE 'E1 PASS — request created pending review, amount reserved';
@@ -579,79 +584,68 @@ BEGIN
      IS DISTINCT FROM 'early_payout_in_flight' THEN
     RAISE EXCEPTION 'E2 FAIL: overview does not say a request is in flight';
   END IF;
-  BEGIN
-    INSERT INTO payouts (tournament_id, organization_id, recipient_organization_id, kind, request_seq, amount_cents, reason)
-      VALUES (v_t, v_org, v_org, 'early', 2, 2000, 'hand-rolled');
-    RAISE EXCEPTION 'E2 FAIL: a second live early payout was inserted';
-  EXCEPTION WHEN unique_violation THEN
-    NULL;
-  END;
-  RAISE NOTICE 'E2 PASS — a second live request is refused, and the index backs it';
+  RAISE NOTICE 'E2 PASS — a second live request is refused';
 
-  -- ===== E3: a rejected request does not consume a slot =====================
-  UPDATE payouts SET approval = 'rejected', reviewed_by = v_owner, reviewed_at = now(), rejection_reason = 'typo' WHERE id = v_id;
+  -- ===== E3: a rejection frees the reservation and the slot =================
+  PERFORM review_payout_request(v_rq, v_reviewer, 'reject', '  Send the invoice first  ');
+  SELECT * INTO v_er FROM early_payout_requests WHERE id = v_rq;
+  IF v_er.status <> 'rejected' OR v_er.review_note <> 'Send the invoice first' OR v_er.reviewed_by <> v_reviewer THEN
+    RAISE EXCEPTION 'E3 FAIL: rejection not recorded: %', row_to_json(v_er);
+  END IF;
+  IF available_payout_cents(v_t) <> 18600 THEN
+    RAISE EXCEPTION 'E3 FAIL: a rejected request still reserves money: available=%', available_payout_cents(v_t);
+  END IF;
   IF (SELECT o.early_requests_used FROM list_organization_payout_overview(v_org) o WHERE o.tournament_id = v_t) <> 0 THEN
     RAISE EXCEPTION 'E3 FAIL: a rejected request is counted as used';
   END IF;
-  v_id2 := request_early_payout(v_t, v_owner, 4000, 'Venue deposit, corrected');
-  IF (SELECT request_seq FROM payouts WHERE id = v_id2) <> 1 THEN
-    RAISE EXCEPTION 'E3 FAIL: the request after a rejection took seq % (expected 1)', (SELECT request_seq FROM payouts WHERE id = v_id2);
+  v_rq := request_early_payout(v_t, v_owner, 4000, 'Venue deposit, corrected');
+  IF (SELECT request_seq FROM early_payout_requests WHERE id = v_rq) <> 1 THEN
+    RAISE EXCEPTION 'E3 FAIL: the request after a rejection did not take seq 1';
   END IF;
-  RAISE NOTICE 'E3 PASS — a rejected request leaves its slot free';
+  RAISE NOTICE 'E3 PASS — a rejection frees the reservation and the slot';
 
   -- ===== E4: the cap counts committed early money; a third request is refused
-  UPDATE payouts SET approval = 'approved', reviewed_at = now() WHERE id = v_id2;
-  PERFORM settle_payout(v_id2, 7001, true, 4000, NULL, NULL);
-
-  -- Ceiling 9200, 4000 already paid early: 5200 left.
-  PERFORM pg_temp.expect_early_refusal('E4', v_t, v_owner, 5201, 'EARLY_PAYOUT_EXCEEDS_CAP: 5201 cents requested, 5200 cents can be paid early');
-  v_id := request_early_payout(v_t, v_owner, 3000, 'Arbiter fees');
-  IF (SELECT request_seq FROM payouts WHERE id = v_id) <> 2 THEN
-    RAISE EXCEPTION 'E4 FAIL: second request took seq % (expected 2)', (SELECT request_seq FROM payouts WHERE id = v_id);
+  v_res := review_payout_request(v_rq, v_reviewer, 'approve', NULL);
+  v_pay := (v_res->>'payout_id')::uuid;
+  IF (SELECT amount_cents FROM payouts WHERE id = v_pay) <> 4000
+     OR EXISTS (SELECT 1 FROM ledger WHERE tournament_id = v_t AND type = 'payout') THEN
+    RAISE EXCEPTION 'E4 FAIL: approval should write the transfer and book nothing';
   END IF;
-  UPDATE payouts SET approval = 'approved', reviewed_at = now() WHERE id = v_id;
-  PERFORM settle_payout(v_id, 7002, true, 3000, NULL, NULL);
+  PERFORM settle_payout(v_pay, 7001, true, 4000, NULL, NULL);
+
+  -- Ceiling 9300, 4000 already paid early: 5300 left.
+  PERFORM pg_temp.expect_early_refusal('E4', v_t, v_owner, 5301, 'EARLY_PAYOUT_EXCEEDS_CAP: 5301 cents requested, 5300 cents can be paid early');
+  v_rq := request_early_payout(v_t, v_owner, 3000, 'Arbiter fees');
+  IF (SELECT request_seq FROM early_payout_requests WHERE id = v_rq) <> 2 THEN
+    RAISE EXCEPTION 'E4 FAIL: the second request did not take seq 2';
+  END IF;
+  v_pay := (review_payout_request(v_rq, v_reviewer, 'approve', NULL)->>'payout_id')::uuid;
+  PERFORM settle_payout(v_pay, 7002, true, 3000, NULL, NULL);
 
   PERFORM pg_temp.expect_early_refusal('E4', v_t, v_owner, 1000, 'EARLY_PAYOUT_NOT_ALLOWED: early_payout_limit_reached');
   IF (SELECT o.early_requests_used FROM list_organization_payout_overview(v_org) o WHERE o.tournament_id = v_t) <> 2 THEN
     RAISE EXCEPTION 'E4 FAIL: overview does not show both slots used';
   END IF;
-  -- The index is the last line of defence. Nothing is live, so only the seq index can fire.
-  BEGIN
-    INSERT INTO payouts (tournament_id, organization_id, recipient_organization_id, kind, request_seq, amount_cents, reason, approval, reviewed_at)
-      VALUES (v_t, v_org, v_org, 'early', 1, 1000, 'hand-rolled', 'approved', now());
-    RAISE EXCEPTION 'E4 FAIL: a duplicate (tournament, request_seq) was inserted';
-  EXCEPTION WHEN unique_violation THEN
-    IF SQLERRM NOT LIKE '%uniq_early_payout_seq_per_tournament%' THEN RAISE; END IF;
-  END;
-  RAISE NOTICE 'E4 PASS — cap counts paid early money; third request and duplicate seq refused';
+  RAISE NOTICE 'E4 PASS — the cap counts paid early money; a third request is refused';
 
-  -- ===== E5: a failed request's retry reuses its seq ========================
+  -- ===== E5: a failed transfer isn't committed until its retry ==============
   v_t := pg_temp.closed_tournament(v_org, 2);
-  v_id := request_early_payout(v_t, v_owner, 5000, 'Venue deposit');
-  UPDATE payouts SET approval = 'approved', reviewed_at = now() WHERE id = v_id;
-  PERFORM settle_payout(v_id, 7003, false, NULL, NULL, 'send_instruction_rejected');
-
-  v_id2 := request_early_payout(v_t, v_owner, 5000, 'Venue deposit, new account');
-  IF (SELECT request_seq FROM payouts WHERE id = v_id2) <> 1 THEN
-    RAISE EXCEPTION 'E5 FAIL: retry took seq % (expected the failed request''s 1)', (SELECT request_seq FROM payouts WHERE id = v_id2);
-  END IF;
-  IF (SELECT superseded_by FROM payouts WHERE id = v_id) IS DISTINCT FROM v_id2 THEN
-    RAISE EXCEPTION 'E5 FAIL: failed request not linked to its retry';
-  END IF;
+  v_rq := request_early_payout(v_t, v_owner, 5000, 'Venue deposit');
+  v_pay := (review_payout_request(v_rq, v_reviewer, 'approve', NULL)->>'payout_id')::uuid;
+  PERFORM settle_payout(v_pay, 7003, false, NULL, NULL, 'send_instruction_rejected');
   IF (SELECT o.early_requests_used FROM list_organization_payout_overview(v_org) o WHERE o.tournament_id = v_t) <> 1 THEN
-    RAISE EXCEPTION 'E5 FAIL: the failed request and its retry count as two slots';
+    RAISE EXCEPTION 'E5 FAIL: a failed transfer gave its slot back';
   END IF;
-  -- The failed 5000 is not committed; only the retry is.
+  PERFORM queue_payout(v_t, NULL, v_reviewer, v_rq);
   IF (SELECT c.early_committed_cents FROM early_payout_cap(v_t) c) <> 5000 THEN
-    RAISE EXCEPTION 'E5 FAIL: a failed request counted against the cap';
+    RAISE EXCEPTION 'E5 FAIL: the retry is not committed: %', (SELECT c.early_committed_cents FROM early_payout_cap(v_t) c);
   END IF;
-  RAISE NOTICE 'E5 PASS — a failed request''s retry reuses its seq, linked via superseded_by';
+  RAISE NOTICE 'E5 PASS — a failed transfer keeps its slot, its retry is committed';
 
   -- ===== E6: every refusal =================================================
   v_t := pg_temp.closed_tournament(v_org, 2);
 
-  PERFORM pg_temp.expect_early_refusal('E6 over cap', v_t, v_owner, 9201, 'EARLY_PAYOUT_EXCEEDS_CAP: 9201 cents requested, 9200 cents');
+  PERFORM pg_temp.expect_early_refusal('E6 over cap', v_t, v_owner, 9301, 'EARLY_PAYOUT_EXCEEDS_CAP: 9301 cents requested, 9300 cents');
   PERFORM pg_temp.expect_early_refusal('E6 below min', v_t, v_owner, 999, 'PAYOUT_BELOW_MINIMUM: 999 cents requested');
   PERFORM pg_temp.expect_early_refusal('E6 no amount', v_t, v_owner, 0, 'EARLY_PAYOUT_INVALID');
   BEGIN
@@ -660,7 +654,6 @@ BEGIN
   EXCEPTION WHEN raise_exception THEN
     IF SQLERRM NOT LIKE 'EARLY_PAYOUT_INVALID: a reason is required%' THEN RAISE; END IF;
   END;
-  -- payout.request is owner-only; an org admin holds payout.read.
   BEGIN
     PERFORM request_early_payout(v_t, v_admin, 2000, 'Venue deposit');
     RAISE EXCEPTION 'E6 FAIL: an org admin requested an early payout';
@@ -668,8 +661,7 @@ BEGIN
     NULL;
   END;
 
-  -- Open registration is not a refusal (#663): an early payout can be asked
-  -- for before entries close, whether the close is still ahead or unset.
+  -- Open registration is not a refusal (#663).
   UPDATE tournaments SET registration_closed_at = now() + interval '1 day' WHERE id = v_t;
   IF early_payout_problem(v_t) IS NOT NULL THEN
     RAISE EXCEPTION 'E6 FAIL: open registration refused an early payout (%)', early_payout_problem(v_t);
@@ -690,14 +682,13 @@ BEGIN
   END IF;
   DELETE FROM refunds WHERE id = v_refund;
 
-  UPDATE organization_bank_accounts SET status = 'pending', verified_at = NULL WHERE organization_id = v_org;
+  UPDATE organization_bank_accounts SET status = 'pending', checked_at = NULL WHERE organization_id = v_org;
   PERFORM pg_temp.expect_early_refusal('E6 unverified bank', v_t, v_owner, 2000, 'EARLY_PAYOUT_NOT_ALLOWED: bank_account_not_verified');
-  UPDATE organization_bank_accounts SET status = 'verified', verified_at = now() WHERE organization_id = v_org;
+  UPDATE organization_bank_accounts SET status = 'verified', checked_at = now() WHERE organization_id = v_org;
 
-
-  UPDATE organizations SET agreement_version = '2020-01-01' WHERE id = v_org;
+  PERFORM test.set_accepted_agreement(v_org, '2020-01-01');
   PERFORM pg_temp.expect_early_refusal('E6 stale agreement', v_t, v_owner, 2000, 'EARLY_PAYOUT_NOT_ALLOWED: agreement_not_current');
-  UPDATE organizations SET agreement_version = current_organizer_agreement_version() WHERE id = v_org;
+  PERFORM test.set_accepted_agreement(v_org);
 
   -- Still requestable once every obstacle is cleared.
   PERFORM request_early_payout(v_t, v_owner, 2000, 'Venue deposit');
@@ -706,206 +697,111 @@ BEGIN
   v_t := pg_temp.closed_tournament(v_org, 2, v_ben, v_owner);
   PERFORM pg_temp.expect_early_refusal('E6 beneficiary', v_t, v_owner, 2000, 'EARLY_PAYOUT_NOT_ALLOWED: beneficiary_set');
 
-  -- One player: ceiling 4600. Less than RM10 of it left means nothing is payable early.
+  -- One player: ceiling 4650. Less than RM10 of it left means nothing is payable early.
   v_t := pg_temp.closed_tournament(v_org, 1);
-  v_id := request_early_payout(v_t, v_owner, 4500, 'Venue deposit');
-  UPDATE payouts SET approval = 'approved', reviewed_at = now() WHERE id = v_id;
-  PERFORM settle_payout(v_id, 7004, true, 4500, NULL, NULL);
+  v_rq := request_early_payout(v_t, v_owner, 4500, 'Venue deposit');
+  v_pay := (review_payout_request(v_rq, v_reviewer, 'approve', NULL)->>'payout_id')::uuid;
+  PERFORM settle_payout(v_pay, 7004, true, 4500, NULL, NULL);
   PERFORM pg_temp.expect_early_refusal('E6 nothing payable', v_t, v_owner, 1000, 'EARLY_PAYOUT_NOT_ALLOWED: nothing_payable_early');
 
   UPDATE tournaments SET status = 'cancelled' WHERE id = v_t;
   PERFORM pg_temp.expect_early_refusal('E6 cancelled', v_t, v_owner, 1000, 'EARLY_PAYOUT_NOT_ALLOWED: tournament_cancelled');
   RAISE NOTICE 'E6 PASS — every request_early_payout refusal holds';
-END $$;
-
--- =============================================================================
--- EARLY PAYOUT REVIEW (#521): review_payout_request
--- =============================================================================
-DO $$
-DECLARE
-  v_owner_role integer;
-  v_org      uuid;
-  v_owner    uuid;
-  v_reviewer uuid;
-  v_t        uuid;
-  v_id       uuid;
-  v_id2      uuid;
-  v_auto     uuid;
-  v_reg      uuid;
-  v_refund   integer;
-  v_req      integer;
-  v_new_bank uuid;
-  v_res      jsonb;
-  v_po       payouts;
-BEGIN
-  SELECT id INTO v_owner_role FROM roles WHERE name = 'owner' AND scope = 'organization';
-  v_owner := test.account('rv-owner@test.local', 'O', 'R');
-  v_reviewer := test.account('rv-admin@test.local', 'A', 'R');
-  PERFORM test.grant(v_reviewer, 'platform_admin');
-  INSERT INTO organizations (name, email, entity_type, agreement_version, agreement_accepted_at, approval_status, registration_number, reviewed_at)
-    VALUES ('RV ORG', 'rv-org@test.local', 'company', current_organizer_agreement_version(), now(), 'approved', 'TEST-REG-1', now()) RETURNING id INTO v_org;
-  INSERT INTO organization_bank_accounts (organization_id, bank_name, bank_code, account_holder, account_number, status, chip_bank_account_id, verified_at)
-    VALUES (v_org, 'Maybank', 'MBBEMYKL', 'Org', '514100000201', 'verified', 940001, now());
-  INSERT INTO organization_staff (organization_id, user_id, role_id) VALUES (v_org, v_owner, v_owner_role);
-
-  -- ===== V1: approve sets approval only; a second review is refused ==========
-  v_t := pg_temp.closed_tournament(v_org, 2);
-  v_id := request_early_payout(v_t, v_owner, 4000, 'Venue deposit');
-  v_res := review_payout_request(v_id, v_reviewer, 'approve', NULL);
-  SELECT * INTO v_po FROM payouts WHERE id = v_id;
-  IF v_po.approval <> 'approved' OR v_po.status <> 'pending' OR v_po.reviewed_by <> v_reviewer
-     OR v_po.reviewed_at IS NULL OR v_po.processed_at IS NOT NULL OR v_res->>'approval' <> 'approved' THEN
-    RAISE EXCEPTION 'V1 FAIL: approve did not leave an approved, unsent payout: %', row_to_json(v_po);
-  END IF;
-  IF EXISTS (SELECT 1 FROM payments WHERE tournament_id = v_t AND type = 'organizer_payout') THEN
-    RAISE EXCEPTION 'V1 FAIL: approving booked a ledger row';
-  END IF;
-  BEGIN
-    PERFORM review_payout_request(v_id, v_reviewer, 'reject', 'too late');
-    RAISE EXCEPTION 'V1 FAIL: a reviewed payout was reviewed again';
-  EXCEPTION WHEN raise_exception THEN
-    IF SQLSTATE <> 'P0001' OR SQLERRM NOT LIKE 'PAYOUT_ALREADY_REVIEWED%' THEN RAISE; END IF;
-  END;
-  RAISE NOTICE 'V1 PASS — approve moves no money; reviewing twice is P0001';
-
-  -- ===== V2: reject frees the reservation and records why ===================
-  PERFORM settle_payout(v_id, 8001, true, 4000, NULL, NULL);
-  v_id := request_early_payout(v_t, v_owner, 3000, 'Arbiter fees');
-  IF available_payout_cents(v_t) <> 11400 THEN
-    RAISE EXCEPTION 'V2 FAIL: precondition, available=%', available_payout_cents(v_t);
-  END IF;
-  PERFORM review_payout_request(v_id, v_reviewer, 'reject', '  Send the invoice first  ');
-  SELECT * INTO v_po FROM payouts WHERE id = v_id;
-  IF v_po.approval <> 'rejected' OR v_po.rejection_reason <> 'Send the invoice first' OR v_po.reviewed_by <> v_reviewer THEN
-    RAISE EXCEPTION 'V2 FAIL: rejection not recorded: %', row_to_json(v_po);
-  END IF;
-  IF available_payout_cents(v_t) <> 14400 THEN
-    RAISE EXCEPTION 'V2 FAIL: a rejected request still reserves money: available=%', available_payout_cents(v_t);
-  END IF;
-  BEGIN
-    PERFORM review_payout_request(v_id, v_reviewer, 'approve', NULL);
-    RAISE EXCEPTION 'V2 FAIL: a rejected payout was approved';
-  EXCEPTION WHEN raise_exception THEN
-    IF SQLERRM NOT LIKE 'PAYOUT_ALREADY_REVIEWED%' THEN RAISE; END IF;
-  END;
-  -- The rejection cost nothing: the second slot is still free.
-  v_id := request_early_payout(v_t, v_owner, 3000, 'Arbiter fees, with invoice');
-  IF (SELECT request_seq FROM payouts WHERE id = v_id) <> 2 THEN
-    RAISE EXCEPTION 'V2 FAIL: request after a rejection did not take seq 2';
-  END IF;
-  RAISE NOTICE 'V2 PASS — reject frees the reservation and the slot';
 
   -- ===== V3: approve re-runs the guards =====================================
   -- A cancellation filed while the request waited.
   v_t := pg_temp.closed_tournament(v_org, 3);
-  v_id := request_early_payout(v_t, v_owner, 13800, 'Venue deposit');
+  v_rq := request_early_payout(v_t, v_owner, 13900, 'Venue deposit');
   INSERT INTO tournament_cancellation_requests (tournament_id, requested_by, reason)
     VALUES (v_t, v_owner, 'Venue fell through') RETURNING id INTO v_req;
   BEGIN
-    PERFORM review_payout_request(v_id, v_reviewer, 'approve', NULL);
+    PERFORM review_payout_request(v_rq, v_reviewer, 'approve', NULL);
     RAISE EXCEPTION 'V3 FAIL: approved during a pending cancellation';
   EXCEPTION WHEN raise_exception THEN
     IF SQLERRM NOT LIKE 'EARLY_PAYOUT_NOT_ALLOWED: cancellation_pending%' THEN RAISE; END IF;
   END;
-  IF (SELECT approval FROM payouts WHERE id = v_id) <> 'pending' THEN
+  IF (SELECT status FROM early_payout_requests WHERE id = v_rq) <> 'pending' THEN
     RAISE EXCEPTION 'V3 FAIL: a refused approval changed the request';
   END IF;
   DELETE FROM tournament_cancellation_requests WHERE id = v_req;
 
-  -- A refund that landed while it waited: net 27600 -> 18400, so the ceiling is 9200.
+  -- A refund that landed while it waited: net 27900 -> 18600, so the ceiling is 9300.
   SELECT r.id INTO v_reg FROM registrations r WHERE r.tournament_id = v_t LIMIT 1;
   INSERT INTO refunds (registration_id, payment_id, reason)
     VALUES (v_reg, (SELECT current_payment_id FROM registrations WHERE id = v_reg), 'tournament_cancelled') RETURNING id INTO v_refund;
   BEGIN
-    PERFORM review_payout_request(v_id, v_reviewer, 'approve', NULL);
+    PERFORM review_payout_request(v_rq, v_reviewer, 'approve', NULL);
     RAISE EXCEPTION 'V3 FAIL: approved with a refund outstanding';
   EXCEPTION WHEN raise_exception THEN
     IF SQLERRM NOT LIKE 'EARLY_PAYOUT_NOT_ALLOWED: refund_pending%' THEN RAISE; END IF;
   END;
-  PERFORM settle_refund(v_refund, 'chip-refund-rv', true, NULL);
+  PERFORM settle_refund(v_refund, 'chip-refund-rv', true);
   BEGIN
-    PERFORM review_payout_request(v_id, v_reviewer, 'approve', NULL);
+    PERFORM review_payout_request(v_rq, v_reviewer, 'approve', NULL);
     RAISE EXCEPTION 'V3 FAIL: approved above the collapsed cap';
   EXCEPTION WHEN raise_exception THEN
-    IF SQLERRM NOT LIKE 'EARLY_PAYOUT_EXCEEDS_CAP: 13800 cents requested, 9200 cents can be paid early%' THEN RAISE; END IF;
+    IF SQLERRM NOT LIKE 'EARLY_PAYOUT_EXCEEDS_CAP: 13900 cents requested, 9300 cents can be paid early%' THEN RAISE; END IF;
   END;
 
   -- The organizer fell behind on the agreement.
   v_t := pg_temp.closed_tournament(v_org, 2);
-  v_id2 := request_early_payout(v_t, v_owner, 2000, 'Venue deposit');
-  UPDATE organizations SET agreement_version = '2020-01-01' WHERE id = v_org;
+  v_rq2 := request_early_payout(v_t, v_owner, 2000, 'Venue deposit');
+  PERFORM test.set_accepted_agreement(v_org, '2020-01-01');
   BEGIN
-    PERFORM review_payout_request(v_id2, v_reviewer, 'approve', NULL);
+    PERFORM review_payout_request(v_rq2, v_reviewer, 'approve', NULL);
     RAISE EXCEPTION 'V3 FAIL: approved on a stale agreement';
   EXCEPTION WHEN raise_exception THEN
     IF SQLERRM NOT LIKE 'EARLY_PAYOUT_NOT_ALLOWED: agreement_not_current%' THEN RAISE; END IF;
   END;
-  UPDATE organizations SET agreement_version = current_organizer_agreement_version() WHERE id = v_org;
+  PERFORM test.set_accepted_agreement(v_org);
   RAISE NOTICE 'V3 PASS — approve re-runs cancellation, refund, cap and recipient checks';
 
-  -- ===== V4: approve re-snapshots the bank account ==========================
-  -- v_id2 still waits. The organizer replaces their account in the meantime.
+  -- ===== V4: approval sends to the account verified at approval =============
+  -- v_rq2 still waits. The organizer replaces their account in the meantime.
   UPDATE organization_bank_accounts SET is_active = false WHERE organization_id = v_org AND is_active;
-  INSERT INTO organization_bank_accounts (organization_id, bank_name, bank_code, account_holder, account_number, status, chip_bank_account_id, verified_at)
+  INSERT INTO organization_bank_accounts (organization_id, bank_name, bank_code, account_holder, account_number, status, chip_bank_account_id, checked_at)
     VALUES (v_org, 'CIMB', 'CIBBMYKL', 'Org', '800100000202', 'verified', 940002, now()) RETURNING id INTO v_new_bank;
-  PERFORM review_payout_request(v_id2, v_reviewer, 'approve', NULL);
-  IF (SELECT bank_account_id FROM payouts WHERE id = v_id2) IS DISTINCT FROM v_new_bank THEN
-    RAISE EXCEPTION 'V4 FAIL: approval kept the replaced bank account';
+  v_pay := (review_payout_request(v_rq2, v_reviewer, 'approve', NULL)->>'payout_id')::uuid;
+  IF (SELECT recipient_org_bank_acc_id FROM payouts WHERE id = v_pay) IS DISTINCT FROM v_new_bank THEN
+    RAISE EXCEPTION 'V4 FAIL: the transfer went to the replaced bank account';
   END IF;
   RAISE NOTICE 'V4 PASS — approval sends to the current verified account';
 
-  -- ===== V5: missing, automatic and malformed reviews =======================
+  -- ===== V5: missing and malformed reviews ==================================
   BEGIN
-    PERFORM review_payout_request(gen_random_uuid(), v_reviewer, 'approve', NULL);
-    RAISE EXCEPTION 'V5 FAIL: reviewed a payout that does not exist';
+    PERFORM review_payout_request(2147483647, v_reviewer, 'approve', NULL);
+    RAISE EXCEPTION 'V5 FAIL: reviewed a request that does not exist';
   EXCEPTION WHEN no_data_found THEN
     NULL;
   END;
-  v_t := pg_temp.closed_tournament(v_org, 1);
-  INSERT INTO payouts (tournament_id, organization_id, recipient_organization_id, kind, amount_cents, approval)
-    VALUES (v_t, v_org, v_org, 'automatic', 1000, 'approved') RETURNING id INTO v_auto;
   BEGIN
-    PERFORM review_payout_request(v_auto, v_reviewer, 'reject', 'no');
-    RAISE EXCEPTION 'V5 FAIL: an automatic payout was reviewed';
-  EXCEPTION WHEN raise_exception THEN
-    IF SQLERRM NOT LIKE 'PAYOUT_ALREADY_REVIEWED%' THEN RAISE; END IF;
-  END;
-  BEGIN
-    PERFORM review_payout_request(v_id, v_reviewer, 'reject', '  ');
-    RAISE EXCEPTION 'V5 FAIL: rejected without a reason';
+    PERFORM review_payout_request(v_rq, v_reviewer, 'reject', '  ');
+    RAISE EXCEPTION 'V5 FAIL: rejected without a note';
   EXCEPTION WHEN invalid_parameter_value THEN
     NULL;
   END;
   BEGIN
-    PERFORM review_payout_request(v_id, v_reviewer, 'delete', NULL);
+    PERFORM review_payout_request(v_rq, v_reviewer, 'delete', NULL);
     RAISE EXCEPTION 'V5 FAIL: accepted an unknown action';
   EXCEPTION WHEN invalid_parameter_value THEN
     NULL;
   END;
-  RAISE NOTICE 'V5 PASS — missing is P0002; automatic and malformed reviews refused';
-
-  -- ===== V6: rejecting a retry unlinks the failed request it superseded =====
-  v_t := pg_temp.closed_tournament(v_org, 2);
-  v_id := request_early_payout(v_t, v_owner, 5000, 'Venue deposit');
-  PERFORM review_payout_request(v_id, v_reviewer, 'approve', NULL);
-  PERFORM settle_payout(v_id, 8002, false, NULL, NULL, 'send_instruction_rejected');
-  v_id2 := request_early_payout(v_t, v_owner, 5000, 'Venue deposit again');
-  PERFORM review_payout_request(v_id2, v_reviewer, 'reject', 'Wrong amount');
-  IF (SELECT superseded_by FROM payouts WHERE id = v_id) IS NOT NULL THEN
-    RAISE EXCEPTION 'V6 FAIL: the failed request still points at a rejected retry';
-  END IF;
-  v_id2 := request_early_payout(v_t, v_owner, 4000, 'Venue deposit, corrected');
-  IF (SELECT superseded_by FROM payouts WHERE id = v_id) IS DISTINCT FROM v_id2
-     OR (SELECT request_seq FROM payouts WHERE id = v_id2) <> 1 THEN
-    RAISE EXCEPTION 'V6 FAIL: the next request did not take over the failed slot';
-  END IF;
-  RAISE NOTICE 'V6 PASS — a rejected retry hands the failed slot back';
+  RAISE NOTICE 'V5 PASS — missing is P0002; malformed reviews are 22023';
 END $$;
 
 -- =============================================================================
 -- CANCELLATION GUARD (#521): review_tournament_cancellation refuses once an
 -- organizer payout has been paid or is being sent.
 -- =============================================================================
+-- An approved early request for p_amount; returns its transfer.
+CREATE FUNCTION pg_temp.early_transfer(p_t uuid, p_owner uuid, p_reviewer uuid, p_amount integer)
+RETURNS uuid
+LANGUAGE sql AS $$
+  SELECT (review_payout_request(
+    request_early_payout(p_t, p_owner, p_amount, 'Venue deposit'), p_reviewer, 'approve', NULL
+  )->>'payout_id')::uuid;
+$$;
+
 DO $$
 DECLARE
   v_owner_role integer;
@@ -918,14 +814,17 @@ DECLARE
   v_claim    text;
   v_net      bigint;
   v_pay      bigint;
+  v_rq       integer;
 BEGIN
   SELECT id INTO v_owner_role FROM roles WHERE name = 'owner' AND scope = 'organization';
   v_owner := test.account('cg-owner@test.local', 'O', 'C');
   v_reviewer := test.account('cg-admin@test.local', 'A', 'C');
   PERFORM test.grant(v_reviewer, 'platform_admin');
-  INSERT INTO organizations (name, email, entity_type, agreement_version, agreement_accepted_at, approval_status, registration_number, reviewed_at)
-    VALUES ('CG ORG', 'cg-org@test.local', 'company', current_organizer_agreement_version(), now(), 'approved', 'TEST-REG-1', now()) RETURNING id INTO v_org;
-  INSERT INTO organization_bank_accounts (organization_id, bank_name, bank_code, account_holder, account_number, status, chip_bank_account_id, verified_at)
+  v_org := test.organization('CG ORG');
+  INSERT INTO organization_pricing_plans (organization_id, plan) VALUES (v_org, 'standard');
+  UPDATE organizations SET email = 'cg-org@test.local' WHERE id = v_org;
+  INSERT INTO organizer_agreement_acceptances (organization_id, version) VALUES (v_org, current_organizer_agreement_version());
+  INSERT INTO organization_bank_accounts (organization_id, bank_name, bank_code, account_holder, account_number, status, chip_bank_account_id, checked_at)
     VALUES (v_org, 'Maybank', 'MBBEMYKL', 'Org', '514100000301', 'verified', 950001, now());
   INSERT INTO organization_staff (organization_id, user_id, role_id) VALUES (v_org, v_owner, v_owner_role);
 
@@ -933,8 +832,7 @@ BEGIN
   -- Two players paid 20000 gross; 4000 left early. Refunding both needs 20000,
   -- 16000 is held, so the refunds are 4000 short.
   v_t := pg_temp.closed_tournament(v_org, 2);
-  v_id := request_early_payout(v_t, v_owner, 4000, 'Venue deposit');
-  PERFORM review_payout_request(v_id, v_reviewer, 'approve', NULL);
+  v_id := pg_temp.early_transfer(v_t, v_owner, v_reviewer, 4000);
   PERFORM settle_payout(v_id, 9001, true, 4000, NULL, NULL);
 
   INSERT INTO tournament_cancellation_requests (tournament_id, requested_by, reason)
@@ -959,9 +857,8 @@ BEGIN
 
   -- ===== C2: a payout being sent blocks it too =============================
   v_t := pg_temp.closed_tournament(v_org, 2);
-  v_id := request_early_payout(v_t, v_owner, 4000, 'Venue deposit');
-  PERFORM review_payout_request(v_id, v_reviewer, 'approve', NULL);
-  UPDATE payouts SET status = 'processing', chip_send_instruction_id = 9002 WHERE id = v_id;
+  v_id := pg_temp.early_transfer(v_t, v_owner, v_reviewer, 4000);
+  UPDATE payouts SET status = 'processing', chip_send_instruction_id = 9002, sent_at = now() WHERE id = v_id;
   INSERT INTO tournament_cancellation_requests (tournament_id, requested_by, reason)
     VALUES (v_t, v_owner, 'Venue fell through') RETURNING id INTO v_req;
   BEGIN
@@ -975,8 +872,7 @@ BEGIN
   -- ===== C3: a payout not yet sent doesn't ==================================
   -- executePayout fails it on the cancelled tournament instead.
   v_t := pg_temp.closed_tournament(v_org, 2);
-  v_id := request_early_payout(v_t, v_owner, 4000, 'Venue deposit');
-  PERFORM review_payout_request(v_id, v_reviewer, 'approve', NULL);
+  v_id := pg_temp.early_transfer(v_t, v_owner, v_reviewer, 4000);
   INSERT INTO tournament_cancellation_requests (tournament_id, requested_by, reason)
     VALUES (v_t, v_owner, 'Venue fell through') RETURNING id INTO v_req;
   PERFORM review_tournament_cancellation(v_req, v_reviewer, 'approve', NULL);
@@ -989,11 +885,7 @@ BEGIN
   -- executePayout's block check and its call to CHIP are far apart; the claim
   -- closes that gap by re-checking and marking the row 'processing' together.
   v_t := pg_temp.closed_tournament(v_org, 2);
-  v_id := request_early_payout(v_t, v_owner, 4000, 'Venue deposit');
-  IF claim_payout_send(v_id) IS DISTINCT FROM 'not_claimable' THEN
-    RAISE EXCEPTION 'C4 FAIL: claimed a request nobody approved';
-  END IF;
-  PERFORM review_payout_request(v_id, v_reviewer, 'approve', NULL);
+  v_id := pg_temp.early_transfer(v_t, v_owner, v_reviewer, 4000);
   -- In its own statement: a subquery in the same expression reads the snapshot
   -- from before the claim's UPDATE.
   v_claim := claim_payout_send(v_id);
@@ -1019,8 +911,7 @@ BEGIN
   -- The cancellation was approved after executePayout's own check: the claim
   -- refuses, and nothing is marked as being sent.
   v_t := pg_temp.closed_tournament(v_org, 2);
-  v_id := request_early_payout(v_t, v_owner, 4000, 'Venue deposit');
-  PERFORM review_payout_request(v_id, v_reviewer, 'approve', NULL);
+  v_id := pg_temp.early_transfer(v_t, v_owner, v_reviewer, 4000);
   INSERT INTO tournament_cancellation_requests (tournament_id, requested_by, reason)
     VALUES (v_t, v_owner, 'Venue fell through') RETURNING id INTO v_req;
   IF claim_payout_send(v_id) IS DISTINCT FROM 'cancellation_pending' THEN
@@ -1037,8 +928,7 @@ BEGIN
   -- ===== C6: an adjustment counts as money the organizer paid back (#991) ===
   -- 4000 left early, as in C1. The organizer repays 1500, then the other 2500.
   v_t := pg_temp.closed_tournament(v_org, 2);
-  v_id := request_early_payout(v_t, v_owner, 4000, 'Venue deposit');
-  PERFORM review_payout_request(v_id, v_reviewer, 'approve', NULL);
+  v_id := pg_temp.early_transfer(v_t, v_owner, v_reviewer, 4000);
   PERFORM settle_payout(v_id, 9006, true, 4000, NULL, NULL);
   SELECT net_payout_cents INTO v_net FROM tournament_payout_summary WHERE tournament_id = v_t;
 
@@ -1058,28 +948,23 @@ BEGIN
   EXCEPTION WHEN invalid_parameter_value THEN NULL;
   END;
   BEGIN
-    INSERT INTO payments (type, tournament_id, organization_id, gross_amount_cents, net_amount_cents, status, paid_at, manual_reference)
-      VALUES ('adjustment', v_t, v_org, -100, -100, 'paid', now(), 'TRX-X');
-    RAISE EXCEPTION 'C6 FAIL: a negative adjustment row was accepted';
+    INSERT INTO ledger (type, amount_cents, tournament_id, organization_id, manual_reference)
+      VALUES ('adjustment', -100, v_t, v_org, 'TRX-X');
+    RAISE EXCEPTION 'C6 FAIL: a negative adjustment entry was accepted';
   EXCEPTION WHEN check_violation THEN NULL;
   END;
 
-  v_pay := (record_payout_adjustment(v_t, 1500, ' TRX-1 ', v_reviewer) ->> 'payment_id')::bigint;
+  v_pay := (record_payout_adjustment(v_t, 1500, ' TRX-1 ', v_reviewer) ->> 'ledger_id')::bigint;
   IF (SELECT net_payout_cents FROM tournament_payout_summary WHERE tournament_id = v_t) <> v_net + 1500
      OR (SELECT total_adjustment_cents FROM tournament_payout_summary WHERE tournament_id = v_t) <> 1500 THEN
     RAISE EXCEPTION 'C6 FAIL: the adjustment did not raise net_payout_cents by 1500';
   END IF;
   IF NOT EXISTS (
-    SELECT 1 FROM payments
-    WHERE id = v_pay AND type = 'adjustment' AND organization_id = v_org AND registration_id IS NULL
-      AND gross_amount_cents = 1500 AND platform_fee_cents = 0 AND net_amount_cents = 1500
-      AND status = 'paid' AND manual_reference = 'TRX-1'
+    SELECT 1 FROM ledger
+    WHERE id = v_pay AND type = 'adjustment' AND organization_id = v_org AND tournament_id = v_t
+      AND amount_cents = 1500 AND manual_reference = 'TRX-1'
   ) THEN
-    RAISE EXCEPTION 'C6 FAIL: the adjustment row has the wrong shape';
-  END IF;
-  IF (SELECT changed_by FROM audit_logs WHERE table_name = 'payments' AND record_id = v_pay::text AND action = 'INSERT')
-     IS DISTINCT FROM v_reviewer THEN
-    RAISE EXCEPTION 'C6 FAIL: the audit log does not name the admin';
+    RAISE EXCEPTION 'C6 FAIL: the adjustment entry has the wrong shape';
   END IF;
 
   INSERT INTO tournament_cancellation_requests (tournament_id, requested_by, reason)
@@ -1108,7 +993,7 @@ END $$;
 -- =============================================================================
 
 -- A published tournament that ended on p_end at a venue in p_tz, with one paid
--- registration (net 9200). Played in the past, so it is built directly: the
+-- registration (net 9300). Played in the past, so it is built directly: the
 -- registration functions refuse a closed tournament, and guard_paid_fields
 -- refuses moving the dates once someone has paid.
 CREATE FUNCTION pg_temp.ended_tournament(p_org uuid, p_end date, p_tz text DEFAULT 'Asia/Kuala_Lumpur')
@@ -1119,32 +1004,41 @@ DECLARE
   v_player uuid;
   v_reg    uuid;
   v_pay    bigint;
+  v_attempt uuid;
 BEGIN
   INSERT INTO tournaments (
     organization_id, name, venue_name, venue_state, venue_city, timezone,
     start_date, end_date, registration_deadline,
     time_control_category, rounds, format, base_minutes, increment_seconds, max_participants, status, slug, published_at, registration_closed_at
   ) VALUES (
-    p_org, 'SWEEP T', 'Venue', 'Selangor', 'Address', p_tz,
+    p_org, 'SWEEP T ' || gen_random_uuid(), 'Venue', 'Selangor', 'Address', p_tz,
     p_end - 1, p_end, (p_end - 2)::timestamptz,
     'classical', 5, 'swiss', 90, 0, 100, 'published', 't-' || gen_random_uuid(), LEAST(now(), ((p_end - 2)::timestamptz) - interval '1 day'), ((p_end - 2)::timestamptz)
   ) RETURNING id INTO v_t;
 
   v_player := test.account('sweep-' || gen_random_uuid() || '@test.local', 'S', 'W');
   INSERT INTO tournament_entry_fees (tournament_id, id, tier, amount_cents) VALUES (v_t, 1, 'standard', 10000) ON CONFLICT DO NOTHING;
-  INSERT INTO registrations (player_id, tournament_id, entry_fee_id, status, confirmed_at)
-    VALUES (test.pid(v_player), v_t, 1, 'confirmed', now())
+  v_attempt := pg_temp.new_attempt(v_t, v_player, 10000);
+  INSERT INTO registrations (player_id, tournament_id, entry_fee_id, status)
+    VALUES (test.pid(v_player), v_t, 1, 'pending_payment')
     RETURNING id INTO v_reg;
-  INSERT INTO payments (
-    type, tournament_id, registration_id, user_id, organization_id,
-    gross_amount_cents, platform_fee_cents, net_amount_cents,
-    status, paid_at, checkout_attempt_id, fee_tier
-  ) VALUES (
-    'registration', v_t, v_reg, v_player, p_org, 10000, 800, 9200,
-    'paid', now(), pg_temp.new_attempt(v_t, v_player, 10000), 'standard'
-  ) RETURNING id INTO v_pay;
+  INSERT INTO payments (checkout_attempt_id, registration_id, tournament_id, entry_fee_id,
+                        gross_amount_cents, platform_fee_cents, net_amount_cents)
+    VALUES (v_attempt, v_reg, v_t, 1, 10000, 700, 9300)
+    RETURNING id INTO v_pay;
   UPDATE registrations SET current_payment_id = v_pay WHERE id = v_reg;
+  PERFORM settle_checkout_attempt(v_attempt, true, 10000);
   RETURN v_t;
+END $$;
+
+-- Moves the tournament's two days so it ends on p_end: an early payout can
+-- only be requested before the end.
+CREATE FUNCTION pg_temp.move_end(p_t uuid, p_end date) RETURNS void
+LANGUAGE plpgsql AS $$
+BEGIN
+  PERFORM set_config('app.reschedule_tournament_id', p_t::text, true);
+  UPDATE tournaments SET start_date = p_end - 1, end_date = p_end WHERE id = p_t;
+  PERFORM set_config('app.reschedule_tournament_id', '', true);
 END $$;
 
 -- Whether list_payable_tournaments lists p_t at p_as_of.
@@ -1172,16 +1066,21 @@ DECLARE
   v_reg      uuid;
   v_row      record;
   v_ended    date := current_date - 10;
+  v_rq       integer;
 BEGIN
   SELECT id INTO v_owner_role FROM roles WHERE name = 'owner' AND scope = 'organization';
   v_owner := test.account('sw-owner@test.local', 'O', 'S');
   v_reviewer := test.account('sw-admin@test.local', 'A', 'S');
   PERFORM test.grant(v_reviewer, 'platform_admin');
-  INSERT INTO organizations (name, email, entity_type, agreement_version, agreement_accepted_at, approval_status, registration_number, reviewed_at)
-    VALUES ('SW ORG', 'sw-org@test.local', 'company', current_organizer_agreement_version(), now(), 'approved', 'TEST-REG-1', now()) RETURNING id INTO v_org;
-  INSERT INTO organizations (name, email, entity_type, agreement_version, agreement_accepted_at, approval_status, registration_number, reviewed_at)
-    VALUES ('SW LAPSED', 'sw-lapsed@test.local', 'company', current_organizer_agreement_version(), now(), 'approved', 'TEST-REG-1', now()) RETURNING id INTO v_lapsed;
-  INSERT INTO organization_bank_accounts (organization_id, bank_name, bank_code, account_holder, account_number, status, chip_bank_account_id, verified_at)
+  v_org := test.organization('SW ORG');
+  INSERT INTO organization_pricing_plans (organization_id, plan) VALUES (v_org, 'standard');
+  UPDATE organizations SET email = 'sw-org@test.local' WHERE id = v_org;
+  INSERT INTO organizer_agreement_acceptances (organization_id, version) VALUES (v_org, current_organizer_agreement_version());
+  v_lapsed := test.organization('SW LAPSED');
+  INSERT INTO organization_pricing_plans (organization_id, plan) VALUES (v_lapsed, 'standard');
+  UPDATE organizations SET email = 'sw-lapsed@test.local' WHERE id = v_lapsed;
+  INSERT INTO organizer_agreement_acceptances (organization_id, version) VALUES (v_lapsed, current_organizer_agreement_version());
+  INSERT INTO organization_bank_accounts (organization_id, bank_name, bank_code, account_holder, account_number, status, chip_bank_account_id, checked_at)
     VALUES (v_org, 'Maybank', 'MBBEMYKL', 'Org', '514100000401', 'verified', 960001, now());
   -- Registered with CHIP, not yet verified.
   INSERT INTO organization_bank_accounts (organization_id, bank_name, bank_code, account_holder, account_number, status, chip_bank_account_id)
@@ -1223,12 +1122,12 @@ BEGIN
   END IF;
   SELECT * INTO v_row FROM list_payable_tournaments(3, 1000, v_kl_end + interval '3 days 1 minute') l
     WHERE l.tournament_id = v_kl;
-  IF v_row.recipient_organization_id <> v_org OR v_row.available_cents <> 9200
+  IF v_row.recipient_organization_id <> v_org OR v_row.available_cents <> 9300
      OR v_row.end_instant <> v_kl_end THEN
     RAISE EXCEPTION 'S2 FAIL: listed row is wrong: %', row_to_json(v_row);
   END IF;
   -- Below the minimum, nothing is listed.
-  IF EXISTS (SELECT 1 FROM list_payable_tournaments(3, 9201, v_kl_end + interval '3 days 1 minute') l
+  IF EXISTS (SELECT 1 FROM list_payable_tournaments(3, 9301, v_kl_end + interval '3 days 1 minute') l
              WHERE l.tournament_id = v_kl) THEN
     RAISE EXCEPTION 'S2 FAIL: listed with less than p_min_cents available';
   END IF;
@@ -1261,7 +1160,7 @@ BEGIN
   v_t := pg_temp.ended_tournament(v_lapsed, v_ended);
   IF pg_temp.payable(v_t) THEN RAISE EXCEPTION 'S3 FAIL: payable to an unverified bank account'; END IF;
 
-  -- An automatic payout in progress. Once it is paid, the 4200 left is payable
+  -- An automatic payout in progress. Once it is paid, the 4300 left is payable
   -- as a top-up (#915, supabase/tests/automatic_payout_top_ups.sql).
   v_t := pg_temp.ended_tournament(v_org, v_ended);
   v_id := queue_payout(v_t, 5000, NULL);
@@ -1269,14 +1168,28 @@ BEGIN
   PERFORM settle_payout(v_id, 9101, true, 5000, NULL, NULL);
   IF NOT pg_temp.payable(v_t) THEN RAISE EXCEPTION 'S3 FAIL: the rest is not payable after a paid automatic payout'; END IF;
 
-  -- An early payout in flight.
+  -- An early request awaiting review has no transfer yet (#1116), so the
+  -- sweep lists the tournament for what the request leaves; rejected, the
+  -- request reserves nothing.
   v_t := pg_temp.ended_tournament(v_org, v_ended);
   UPDATE tournaments SET registration_closed_at = registration_deadline WHERE id = v_t;
-  v_id := request_early_payout(v_t, v_owner, 4000, 'Venue deposit');
-  IF pg_temp.payable(v_t) THEN RAISE EXCEPTION 'S3 FAIL: payable with an early request awaiting review'; END IF;
-  -- Rejected, it reserves nothing and no longer holds the sweep up.
-  PERFORM review_payout_request(v_id, v_reviewer, 'reject', 'Not needed');
-  IF NOT pg_temp.payable(v_t) THEN RAISE EXCEPTION 'S3 FAIL: a rejected early request blocks the sweep'; END IF;
+  PERFORM pg_temp.move_end(v_t, current_date + 10);
+  v_rq := request_early_payout(v_t, v_owner, 4000, 'Venue deposit');
+  PERFORM pg_temp.move_end(v_t, v_ended);
+  IF (SELECT l.available_cents FROM list_payable_tournaments(3, 1000) l WHERE l.tournament_id = v_t) IS DISTINCT FROM 5300 THEN
+    RAISE EXCEPTION 'S3 FAIL: the sweep does not hold back a pending early request';
+  END IF;
+  PERFORM review_payout_request(v_rq, v_reviewer, 'reject', 'Not needed');
+  IF (SELECT l.available_cents FROM list_payable_tournaments(3, 1000) l WHERE l.tournament_id = v_t) IS DISTINCT FROM 9300 THEN
+    RAISE EXCEPTION 'S3 FAIL: a rejected early request still holds money back';
+  END IF;
+  -- Approved, its transfer is live and keeps the tournament off the list.
+  v_t := pg_temp.ended_tournament(v_org, v_ended);
+  UPDATE tournaments SET registration_closed_at = registration_deadline WHERE id = v_t;
+  PERFORM pg_temp.move_end(v_t, current_date + 10);
+  PERFORM review_payout_request(request_early_payout(v_t, v_owner, 4000, 'Venue deposit'), v_reviewer, 'approve', NULL);
+  PERFORM pg_temp.move_end(v_t, v_ended);
+  IF pg_temp.payable(v_t) THEN RAISE EXCEPTION 'S3 FAIL: payable with an early transfer live'; END IF;
 
   -- A failed automatic payout is retried.
   v_t := pg_temp.ended_tournament(v_org, v_ended);
@@ -1293,7 +1206,7 @@ BEGIN
     SET status = 'draft', slug = NULL, published_at = NULL, registration_closed_at = NULL
     WHERE id = v_t;
   IF pg_temp.payable(v_t) THEN RAISE EXCEPTION 'S3 FAIL: a draft tournament is payable'; END IF;
-  RAISE NOTICE 'S3 PASS — cancelled, cancelling, refunding, unpayable recipient, live payout and draft are all excluded';
+  RAISE NOTICE 'S3 PASS — cancelled, cancelling, refunding, unpayable recipient, live payout and draft are all excluded; a pending early request is held back';
 
   -- ===== S4: running the sweep twice queues nothing new =====================
   -- What the cron route does: queue every listed tournament, then list again.
@@ -1305,7 +1218,7 @@ BEGIN
   END IF;
   -- And queueing a swept tournament again is a no-op, not an error.
   SELECT tournament_id INTO v_t FROM payouts
-    WHERE kind = 'automatic' AND status = 'pending' AND organization_id = v_org
+    WHERE early_payout_request_id IS NULL AND status = 'pending' AND recipient_org_id = v_org
     ORDER BY created_at DESC LIMIT 1;
   IF queue_payout(v_t, NULL, NULL) IS NOT NULL THEN
     RAISE EXCEPTION 'S4 FAIL: a second queue_payout created another automatic payout';

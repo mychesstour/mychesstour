@@ -1,14 +1,7 @@
-// Mapping between the wizard's fee tiers and `tournament_entry_fees` rows.
-//
-// The wizard shows the standard fee's early bird as its own "Early Bird" tier
-// with a price; a row stores it as a discount off the standard fee. Its age
-// tier says "from X to Y years old"; a row stores `max_age` exclusive (Y + 1).
-// What the wizard has no editor for is carried through untouched.
-
 import {
   DEFAULT_TIME_ZONE,
-  toCalendarDateInTimeZone,
-  utcOffsetInTimeZone,
+  toInstantInTimeZone,
+  toLocalDateTimeInput,
 } from "@/lib/tournaments/datetime";
 import {
   entryFeeInputOf,
@@ -17,25 +10,23 @@ import {
   type EntryFee,
   type EntryFeeInput,
 } from "@/lib/tournaments/entry-fees";
-import type { FeePeriods, FeesData, FeeTier, TierType } from "../types";
+import { newRowId } from "./rowId";
+import type { FeesData, FeeTier, TierType } from "../types";
 
-/** The tiers the wizard can edit, in the order its "Add Fee Tier" menu lists them. */
 export const TIER_TYPES: TierType[] = [
-  "early_bird",
   "titled_players",
   "rating_based",
   "age_based",
+  "nationality",
   "oku",
 ];
 
-const NO_PERIODS: FeePeriods = {
-  early_bird_until: null,
-  early_bird_discount_cents: null,
-  late_from: null,
-  late_fee_cents: null,
-};
+export const LATE_START_WINDOW_HOURS = { earliest: 72, latest: 24 } as const;
+export const DEFAULT_LATE_START_HOURS = 48;
 
-function toCents(amount: number | ""): number {
+const HOUR_MS = 3_600_000;
+
+export function toCents(amount: number | ""): number {
   return amount === "" ? 0 : Math.round(Number(amount) * 100);
 }
 
@@ -47,198 +38,231 @@ function boundOrNull(value: number | ""): number | null {
   return value === "" ? null : Number(value);
 }
 
-function boundOrEmpty(value: number | null | undefined): number | "" {
-  return typeof value === "number" && Number.isFinite(value) ? value : "";
+export function earlyBirdUntil(
+  { until, source }: NonNullable<FeesData["earlyBird"]>,
+  timeZone: string,
+): string | null {
+  if (!until) return null;
+  return source && toLocalDateTimeInput(source, timeZone) === until
+    ? source
+    : toInstantInTimeZone(until, timeZone);
 }
 
-/**
- * A wizard date ("2026-02-19") → the instant that day ends in the venue's
- * timezone ("2026-02-19T23:59:59+08:00"), so "on or before this date" holds
- * all day at the venue.
- */
-export function toValidUntilTimestamp(
-  date: string,
-  timeZone: string = DEFAULT_TIME_ZONE,
-): string {
-  const offset = utcOffsetInTimeZone(timeZone, new Date(`${date}T12:00:00Z`));
-  return `${date}T23:59:59${offset}`;
+export function lateFrom(
+  registrationDeadline: string | null,
+  hoursBefore: number | null,
+): string | null {
+  const deadline = Date.parse(registrationDeadline ?? "");
+  if (Number.isNaN(deadline) || hoursBefore === null) return null;
+  return new Date(Math.round(deadline - hoursBefore * HOUR_MS)).toISOString();
 }
 
-export function fromValidUntilTimestamp(
-  value: string | null | undefined,
-  timeZone: string = DEFAULT_TIME_ZONE,
-): string {
-  return toCalendarDateInTimeZone(value, timeZone);
+export function hoursBeforeDeadline(
+  registrationDeadline: string | null,
+  start: string,
+): number | null {
+  const hours =
+    (Date.parse(registrationDeadline ?? "") - Date.parse(start)) / HOUR_MS;
+  return Number.isNaN(hours) ? null : hours;
 }
 
-function validUntilFor(tier: FeeTier, timeZone: string): string {
-  if (
-    tier.validUntilSource &&
-    toCalendarDateInTimeZone(tier.validUntilSource, timeZone) ===
-      tier.validUntil
-  ) {
-    return tier.validUntilSource;
+export interface FeeOffsets {
+  earlyBirdDiscountCents: number;
+  lateFeeCents: number;
+}
+
+export function offsetsOf(data: FeesData, tier: FeeTier | null): FeeOffsets {
+  const own = tier !== null && !data.sameOffsets;
+  const amount = tier === null ? data.standardFee : tier.amount;
+  if (toCents(amount) === 0) {
+    return { earlyBirdDiscountCents: 0, lateFeeCents: 0 };
   }
-  return toValidUntilTimestamp(tier.validUntil, timeZone);
-}
-
-function emptyFee(tier: EntryFeeInput["tier"], amount: number): EntryFeeInput {
   return {
-    tier,
-    amount_cents: amount,
-    titles: null,
-    min_rating: null,
-    max_rating: null,
-    min_age: null,
-    max_age: null,
-    nationality: null,
-    ...NO_PERIODS,
+    earlyBirdDiscountCents: data.earlyBird
+      ? toCents(own ? tier.earlyBirdDiscount : data.earlyBird.discount)
+      : 0,
+    lateFeeCents: data.late ? toCents(own ? tier.lateFee : data.late.fee) : 0,
   };
 }
 
-function feeOfTier(tier: FeeTier): EntryFeeInput | null {
-  const fee = {
-    ...emptyFee("standard", toCents(tier.amount)),
-    ...(tier.periods ?? NO_PERIODS),
-  };
+export interface FeeSchedule {
+  timeZone?: string;
+  registrationDeadline?: string | null;
+}
+
+function conditionOf(tier: FeeTier): Partial<EntryFeeInput> {
   switch (tier.type) {
     case "titled_players":
       return {
-        ...fee,
-        tier: tier.type,
         titles: tier.titles.length > 0 ? (tier.titles as ChessTitle[]) : null,
       };
-    case "rating_based": {
-      const min = boundOrNull(tier.ratingFrom);
+    case "rating_based":
       return {
-        ...fee,
-        tier: tier.type,
-        min_rating: min === 0 ? null : min,
+        min_rating: boundOrNull(tier.ratingFrom) || null,
         max_rating: boundOrNull(tier.ratingTo),
       };
-    }
     case "age_based": {
-      const min = boundOrNull(tier.ageFrom);
       const max = boundOrNull(tier.ageTo);
       return {
-        ...fee,
-        tier: tier.type,
-        min_age: min === 0 ? null : min,
+        min_age: boundOrNull(tier.ageFrom) || null,
         max_age: max === null ? null : max + 1,
       };
     }
+    case "nationality":
+      return { nationality: tier.nationality || null };
     case "oku":
-      return { ...fee, tier: tier.type };
-    default:
-      return null;
+      return {};
   }
 }
 
-/**
- * Wizard fee state → the fee rows to save. The early bird ends when its last
- * day ends at the venue (`timeZone`), or at the deadline if that's sooner.
- */
 export function toEntryFees(
   data: FeesData,
-  timeZone: string = DEFAULT_TIME_ZONE,
-  registrationDeadline: string | null = null,
+  {
+    timeZone = DEFAULT_TIME_ZONE,
+    registrationDeadline = null,
+  }: FeeSchedule = {},
 ): EntryFeeInput[] {
-  const fees: EntryFeeInput[] = [];
+  const early = data.earlyBird
+    ? earlyBirdUntil(data.earlyBird, timeZone)
+    : null;
+  const late = data.late
+    ? lateFrom(registrationDeadline, data.late.hoursBefore)
+    : null;
 
-  if (data.standardFee !== "") {
-    const standard = emptyFee("standard", toCents(data.standardFee));
-    const earlyBird = data.tiers.find((t) => t.type === "early_bird");
-    if (earlyBird?.validUntil) {
-      const until = validUntilFor(earlyBird, timeZone);
-      standard.early_bird_until =
-        registrationDeadline &&
-        Date.parse(registrationDeadline) < Date.parse(until)
-          ? registrationDeadline
-          : until;
-      standard.early_bird_discount_cents =
-        standard.amount_cents - toCents(earlyBird.amount);
-    }
-    if (data.standardLate) Object.assign(standard, data.standardLate);
-    fees.push(standard);
-  }
+  const feeOf = (tier: FeeTier | null): EntryFeeInput => {
+    const { earlyBirdDiscountCents, lateFeeCents } = offsetsOf(data, tier);
+    const hasEarly = early !== null && earlyBirdDiscountCents > 0;
+    const hasLate = late !== null && lateFeeCents > 0;
+    return {
+      tier: tier?.type ?? "standard",
+      amount_cents: toCents(tier ? tier.amount : data.standardFee),
+      titles: null,
+      min_rating: null,
+      max_rating: null,
+      min_age: null,
+      max_age: null,
+      nationality: null,
+      ...(tier && conditionOf(tier)),
+      early_bird_until: hasEarly ? early : null,
+      early_bird_discount_cents: hasEarly ? earlyBirdDiscountCents : null,
+      late_from: hasLate ? late : null,
+      late_fee_cents: hasLate ? lateFeeCents : null,
+    };
+  };
 
-  for (const tier of data.tiers) {
-    const fee = feeOfTier(tier);
-    if (fee) fees.push(fee);
-  }
-
-  return [...fees, ...data.preservedFees];
+  return [
+    ...(data.standardFee === "" ? [] : [feeOf(null)]),
+    ...data.tiers.map(feeOf),
+    ...data.preservedFees,
+  ];
 }
 
-/** Fee rows (from the DB) → wizard fee state for editing. */
+function samePeriod(a: string | null, b: string | null): boolean {
+  return a === null || (b !== null && Date.parse(a) === Date.parse(b));
+}
+
 export function fromEntryFees(
   rows: readonly EntryFee[] | null | undefined,
   timeZone: string = DEFAULT_TIME_ZONE,
+  registrationDeadline: string | null = null,
 ): FeesData {
+  const fees = sortedEntryFees(rows).map(entryFeeInputOf);
+  const paid = fees.filter((fee) => fee.amount_cents > 0);
+  const periodsOf = (key: "early_bird_until" | "late_from") =>
+    [...paid]
+      .sort(
+        (a, b) => Number(b.tier === "standard") - Number(a.tier === "standard"),
+      )
+      .find((fee) => fee[key] !== null) ?? null;
+  const early = periodsOf("early_bird_until");
+  const late = registrationDeadline ? periodsOf("late_from") : null;
+
+  const standard = fees.find((fee) => fee.tier === "standard") ?? null;
+  const sharedEarly =
+    (standard && standard.amount_cents > 0 ? standard : early)
+      ?.early_bird_discount_cents ?? null;
+  const sharedLate =
+    (standard && standard.amount_cents > 0 ? standard : late)?.late_fee_cents ??
+    null;
+
   const data: FeesData = {
-    standardFee: "",
+    ...NO_FEES,
+    standardFee: standard ? fromCents(standard.amount_cents) : "",
+    earlyBird: early?.early_bird_until
+      ? {
+          discount: fromCents(sharedEarly ?? 0),
+          until: toLocalDateTimeInput(early.early_bird_until, timeZone),
+          source: early.early_bird_until,
+        }
+      : null,
+    late:
+      late?.late_from && registrationDeadline
+        ? {
+            fee: fromCents(sharedLate ?? 0),
+            hoursBefore: hoursBeforeDeadline(
+              registrationDeadline,
+              late.late_from,
+            ),
+          }
+        : null,
     tiers: [],
-    standardLate: null,
     preservedFees: [],
   };
-  const seen = new Set<string>();
 
-  for (const row of sortedEntryFees(rows)) {
-    const fee = entryFeeInputOf(row);
-    if (fee.tier === "nationality" || seen.has(fee.tier)) {
+  for (const fee of fees) {
+    if (fee.tier === "standard") continue;
+    if (
+      !samePeriod(fee.early_bird_until, early?.early_bird_until ?? null) ||
+      !samePeriod(fee.late_from, late?.late_from ?? null)
+    ) {
       data.preservedFees.push(fee);
       continue;
     }
-    seen.add(fee.tier);
-
-    if (fee.tier === "standard") {
-      data.standardFee = fromCents(fee.amount_cents);
-      if (fee.late_from !== null || fee.late_fee_cents !== null) {
-        data.standardLate = {
-          late_from: fee.late_from,
-          late_fee_cents: fee.late_fee_cents,
-        };
-      }
-      if (fee.early_bird_until && fee.early_bird_discount_cents !== null) {
-        data.tiers.unshift({
-          ...blankTier("early_bird"),
-          amount: fromCents(fee.amount_cents - fee.early_bird_discount_cents),
-          validUntil: fromValidUntilTimestamp(fee.early_bird_until, timeZone),
-          validUntilSource: fee.early_bird_until,
-        });
-      }
-      continue;
+    if (
+      fee.amount_cents > 0 &&
+      (fee.early_bird_discount_cents !== sharedEarly ||
+        fee.late_fee_cents !== sharedLate)
+    ) {
+      data.sameOffsets = false;
     }
-
     data.tiers.push({
       ...blankTier(fee.tier),
       amount: fromCents(fee.amount_cents),
       titles: fee.titles ?? [],
-      ratingFrom: fee.tier === "rating_based" ? (fee.min_rating ?? 0) : "",
-      ratingTo: boundOrEmpty(fee.max_rating),
-      ageFrom: fee.tier === "age_based" ? (fee.min_age ?? 0) : "",
+      ratingFrom: fee.tier === "rating_based" ? (fee.min_rating ?? 0) : 0,
+      ratingTo: fee.max_rating ?? "",
+      ageFrom: fee.tier === "age_based" ? (fee.min_age ?? 0) : 0,
       ageTo: fee.max_age === null ? "" : fee.max_age - 1,
-      periods: {
-        early_bird_until: fee.early_bird_until,
-        early_bird_discount_cents: fee.early_bird_discount_cents,
-        late_from: fee.late_from,
-        late_fee_cents: fee.late_fee_cents,
-      },
+      nationality: fee.nationality ?? "",
+      earlyBirdDiscount: fromCents(fee.early_bird_discount_cents ?? 0),
+      lateFee: fromCents(fee.late_fee_cents ?? 0),
     });
   }
 
   return data;
 }
 
-function blankTier(type: TierType): FeeTier {
+export const NO_FEES: FeesData = {
+  standardFee: "",
+  earlyBird: null,
+  late: null,
+  sameOffsets: true,
+  tiers: [],
+  preservedFees: [],
+};
+
+export function blankTier(type: TierType): FeeTier {
   return {
+    id: newRowId(),
     type,
     amount: "",
-    validUntil: "",
     titles: [],
-    ratingFrom: "",
+    ratingFrom: 0,
     ratingTo: "",
-    ageFrom: "",
+    ageFrom: 0,
     ageTo: "",
+    nationality: "",
+    earlyBirdDiscount: "",
+    lateFee: "",
   };
 }

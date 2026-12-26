@@ -2,10 +2,24 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 import { appIdFor } from "@/test/identity";
 
-const { mockGetClaims, mockRpc, mockAdminRpc } = vi.hoisted(() => ({
-  mockGetClaims: vi.fn(),
-  mockRpc: vi.fn(),
-  mockAdminRpc: vi.fn(),
+const { mockGetClaims, mockRpc, mockAdminRpc, mockPurge, chargebacks } =
+  vi.hoisted(() => ({
+    mockGetClaims: vi.fn(),
+    mockRpc: vi.fn(),
+    mockAdminRpc: vi.fn(),
+    mockPurge: vi.fn(),
+    chargebacks: {
+      select: vi.fn().mockReturnThis(),
+      eq: vi.fn().mockReturnThis(),
+      maybeSingle: vi.fn().mockResolvedValue({
+        data: { tournament_id: "tour-1" },
+        error: null,
+      }),
+    },
+  }));
+
+vi.mock("@/services/tournaments/purge-pages", () => ({
+  purgeTournamentPages: mockPurge,
 }));
 
 vi.mock("@/services/supabase/server", () => ({
@@ -23,7 +37,7 @@ vi.mock("next/headers", () => ({
 }));
 
 vi.mock("@/services/supabase/admin", () => ({
-  supabaseAdmin: { rpc: mockAdminRpc },
+  supabaseAdmin: { rpc: mockAdminRpc, from: () => chargebacks },
 }));
 
 import { POST } from "../route";
@@ -76,11 +90,14 @@ describe("POST /api/v1/admin/chargebacks/[id]/close", () => {
       p_chargeback_id: 42,
       p_admin_id: appIdFor(ADMIN_USER_ID),
     });
+    expect(chargebacks.eq).toHaveBeenCalledWith("id", 42);
+    expect(mockPurge).toHaveBeenCalledWith("tour-1");
   });
 
   it("is a 404 for an unknown chargeback", async () => {
     mockAdminRpc.mockResolvedValue({ data: "not_found", error: null });
     expect((await close()).status).toBe(404);
+    expect(mockPurge).not.toHaveBeenCalled();
   });
 
   it("is a 409 for one already resolved", async () => {

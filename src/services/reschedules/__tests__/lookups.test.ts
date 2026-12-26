@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { builder } = vi.hoisted(() => {
+const { builder, mockChargedBack } = vi.hoisted(() => {
   const builder: Record<string, unknown> & {
     result: { data: unknown; error: unknown };
   } = {
@@ -10,11 +10,15 @@ const { builder } = vi.hoisted(() => {
     builder[m] = vi.fn(() => builder);
   builder.then = (onfulfilled: (v: unknown) => unknown) =>
     Promise.resolve(builder.result).then(onfulfilled);
-  return { builder };
+  return { builder, mockChargedBack: vi.fn() };
 });
 
 vi.mock("@/services/supabase/admin", () => ({
   supabaseAdmin: { from: vi.fn(() => builder) },
+}));
+
+vi.mock("@/services/registrations/charged-back", () => ({
+  loadChargedBackIds: mockChargedBack,
 }));
 
 import { loadManageReschedule } from "../manage";
@@ -29,6 +33,10 @@ const DATES = {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  mockChargedBack.mockResolvedValue({
+    ids: new Set(["disputed"]),
+    error: null,
+  });
   vi.spyOn(console, "warn").mockImplementation(() => {});
 });
 
@@ -40,7 +48,12 @@ describe("loadManageReschedule", () => {
     });
   });
 
-  it("reports the pending request and counts the latest approved one's answers", async () => {
+  const answer = (id: string, choice: string | null, cents = 5000) => ({
+    choice,
+    registration: { id, payment: { gross_amount_cents: cents } },
+  });
+
+  it("reports the pending request and counts the latest approved one's answers, leaving out players with no choice to make", async () => {
     builder.result = {
       data: [
         {
@@ -56,10 +69,12 @@ describe("loadManageReschedule", () => {
           ...DATES,
           choice_deadline: "2027-01-17T04:00:00Z",
           choices: [
-            { choice: "keep" },
-            { choice: "refund" },
-            { choice: "refund" },
-            { choice: null },
+            answer("r1", "keep"),
+            answer("r2", "refund"),
+            answer("r3", "refund"),
+            answer("r4", null),
+            answer("free", null, 0),
+            answer("disputed", null),
           ],
         },
       ],

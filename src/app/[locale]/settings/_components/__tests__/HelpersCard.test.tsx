@@ -27,20 +27,20 @@ function overview(overrides: Partial<HelpersOverview> = {}): HelpersOverview {
         name: "Hal Helper",
         relationship: "carer",
         authorisation_method: "player_invite",
-        since: "2026-11-20T00:00:00.000Z",
+        created_at: "2026-11-20T00:00:00.000Z",
       },
     ],
     invitations: [
       {
         id: "i1",
-        email: "pending@example.com",
+        target_email: "pending@example.com",
         relationship: "coach",
         expires_at: FUTURE,
         state: "pending",
       },
       {
         id: "i2",
-        email: "lapsed@example.com",
+        target_email: "lapsed@example.com",
         relationship: "other",
         expires_at: "2026-11-01T00:00:00.000Z",
         state: "expired",
@@ -52,7 +52,7 @@ function overview(overrides: Partial<HelpersOverview> = {}): HelpersOverview {
         name: "Ada Adult",
         relationship: "carer",
         authorisation_method: "player_invite",
-        since: "2026-11-21T00:00:00.000Z",
+        created_at: "2026-11-21T00:00:00.000Z",
       },
     ],
     ...overrides,
@@ -74,7 +74,7 @@ function routeFetch(data: HelpersOverview) {
     if (url === "/api/v1/me/helpers" && init?.method === "POST") {
       const body = JSON.parse(String(init.body));
       return reply(201, {
-        data: { id: "new", email: body.email, email_sent: true },
+        data: { id: "new", target_email: body.target_email, email_sent: true },
       });
     }
     if (init?.method === "DELETE") return reply(200, { data: {} });
@@ -118,7 +118,11 @@ describe("HelpersCard", () => {
     const input = await screen.findByLabelText("Their email address");
     mockFetch.mockImplementationOnce(async () =>
       reply(201, {
-        data: { id: "new", email: "nobody@example.com", email_sent: false },
+        data: {
+          id: "new",
+          target_email: "nobody@example.com",
+          email_sent: false,
+        },
       }),
     );
     fireEvent.change(input, { target: { value: "nobody@example.com" } });
@@ -149,7 +153,7 @@ describe("HelpersCard", () => {
       ([, init]) => init?.method === "POST",
     );
     expect(JSON.parse(String(post?.[1].body))).toEqual({
-      email: "carer@example.com",
+      target_email: "carer@example.com",
       relationship: "parent",
     });
   });
@@ -225,7 +229,7 @@ describe("HelpersCard", () => {
         ([, init]) => init?.method === "POST",
       );
       expect(JSON.parse(String(post?.[1].body))).toEqual({
-        email: "lapsed@example.com",
+        target_email: "lapsed@example.com",
         relationship: "other",
       });
     });

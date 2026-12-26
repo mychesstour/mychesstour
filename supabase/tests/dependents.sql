@@ -66,7 +66,8 @@ BEGIN
   v_other := test.account('dependents-other@test.local', 'Otto', 'Other', v_other_auth);
   v_managed := test.dependent('Mia', 'Managed');
 
-  INSERT INTO organizations (name, entity_type) VALUES ('DEPENDENTS ORG', 'individual') RETURNING id INTO v_org;
+  v_org := test.organization('DEPENDENTS ORG');
+  INSERT INTO organization_pricing_plans (organization_id, plan) VALUES (v_org, 'standard');
   INSERT INTO tournaments (
     organization_id, name, venue_name, venue_state, venue_city,
     start_date, end_date, registration_deadline,
@@ -125,7 +126,7 @@ BEGIN
   PERFORM set_config('request.jwt.claims',
     json_build_object('sub', v_guardian_auth, 'role', 'authenticated')::text, true);
   SET LOCAL ROLE authenticated;
-  SELECT count(*) INTO v_count FROM players WHERE id = v_child;
+  SELECT count(*) INTO v_count FROM player_details WHERE player_id = v_child;
   RESET ROLE;
   PERFORM set_config('request.jwt.claims', '{}', true);
   IF v_count <> 1 THEN
@@ -320,7 +321,7 @@ BEGIN
     RAISE EXCEPTION 'D6 FAIL: guardianship after revoke is %', row_to_json(v_row);
   END IF;
   IF NOT EXISTS (SELECT 1 FROM registrations WHERE id = v_reg_confirmed AND status = 'confirmed' AND player_id = v_child)
-     OR NOT EXISTS (SELECT 1 FROM payments WHERE id = v_pay_confirmed AND status = 'paid' AND user_id = v_guardian)
+     OR NOT EXISTS (SELECT 1 FROM test.payment_lines WHERE id = v_pay_confirmed AND status = 'paid' AND user_id = v_guardian)
      OR NOT EXISTS (SELECT 1 FROM players WHERE id = v_child) THEN
     RAISE EXCEPTION 'D6 FAIL: revoke changed the dependent''s registrations, payments or record';
   END IF;
@@ -335,7 +336,7 @@ BEGIN
   PERFORM set_config('request.jwt.claims',
     json_build_object('sub', v_guardian_auth, 'role', 'authenticated')::text, true);
   SET LOCAL ROLE authenticated;
-  SELECT count(*) INTO v_count FROM players WHERE id = v_child;
+  SELECT count(*) INTO v_count FROM player_details WHERE player_id = v_child;
   RESET ROLE;
   PERFORM set_config('request.jwt.claims', '{}', true);
   IF v_count <> 0 THEN

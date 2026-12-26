@@ -16,8 +16,8 @@
 -- Approve is refused (P0001, CANCELLATION_BLOCKED_BY_PAYOUT) while a payout
 -- is being sent, or once money has been paid out and what the platform
 -- still holds for the tournament (its ledger entries, CHIP's fees left out)
--- can't cover the refunds: the organizer must pay the shortfall back first
--- (record_payout_adjustment). Locking the tournament serialises this with
+-- can't cover the refunds, those already waiting included: the organizer
+-- must pay the shortfall back first (record_payout_adjustment). Locking the tournament serialises this with
 -- the payout paths.
 CREATE FUNCTION review_tournament_cancellation(
   p_request_id  integer,
@@ -82,7 +82,17 @@ BEGIN
       WHERE r.tournament_id = v_request.tournament_id
         AND r.status = 'confirmed'
         AND c.status = 'paid'
+        AND NOT is_payment_charged_back(p.id)
         AND NOT EXISTS (SELECT 1 FROM refunds f WHERE f.registration_id = r.id);
+
+      -- A refund already waiting is still owed from the same money. One can
+      -- wait after a payout when a dispute closed as lost is reversed.
+      SELECT v_refunds_due + COALESCE(SUM(p.gross_amount_cents), 0) INTO v_refunds_due
+      FROM refunds f
+      JOIN payments p ON p.id = f.payment_id
+      WHERE p.tournament_id = v_request.tournament_id
+        AND f.processed_at IS NULL
+        AND NOT is_payment_charged_back(p.id);
 
       SELECT COALESCE(SUM(l.amount_cents), 0) INTO v_held
       FROM ledger l
@@ -120,6 +130,7 @@ BEGIN
       AND r.status = 'confirmed'
       AND c.status = 'paid'
       AND p.gross_amount_cents > 0
+      AND NOT is_payment_charged_back(p.id)
     ON CONFLICT (registration_id) DO NOTHING;
   END IF;
 

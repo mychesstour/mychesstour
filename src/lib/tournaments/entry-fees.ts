@@ -45,6 +45,20 @@ export interface EntryFee extends EntryFeeInput {
   id: number;
 }
 
+export const ENTRY_FEE_COLUMNS =
+  "id, tier, amount_cents, titles, min_rating, max_rating, min_age, max_age, nationality, early_bird_until, early_bird_discount_cents, late_from, late_fee_cents";
+
+export type EntryFeeConditions = Pick<
+  EntryFee,
+  | "tier"
+  | "titles"
+  | "min_rating"
+  | "max_rating"
+  | "min_age"
+  | "max_age"
+  | "nationality"
+>;
+
 type EntryFeeProblem =
   | "notArray"
   | "tier"
@@ -258,94 +272,26 @@ export function sortedEntryFees<T extends { id: number }>(
   return [...(fees ?? [])].sort((a, b) => a.id - b.id);
 }
 
-interface LegacyFeeTier {
-  entry_fee_id: number;
-  type: string;
-  amount_cents: number;
-  valid_until?: string;
-  titles?: ChessTitle[];
-  rating_min?: number;
-  rating_max?: number;
-  age_min?: number;
-  age_max?: number;
-  oku?: boolean;
-}
+export type EntryFeePeriod = "early_bird" | "regular" | "late";
 
-interface LegacyEntryFees {
-  standard: { entry_fee_id: number; amount_cents: number };
-  additional: LegacyFeeTier[];
-}
-
-export function entryFeeLabelAt(fee: EntryFee, now: Date): string {
-  return fee.tier === "standard" &&
-    fee.early_bird_until !== null &&
-    now < new Date(fee.early_bird_until)
-    ? "early_bird"
-    : fee.tier;
-}
-
-function legacyTierOf(fee: EntryFee): LegacyFeeTier | null {
-  const base = {
-    entry_fee_id: fee.id,
-    type: fee.tier,
-    amount_cents: fee.amount_cents,
-  };
-  if (fee.tier === "titled_players")
-    return { ...base, titles: fee.titles ?? [] };
-  if (fee.tier === "rating_based") {
-    return {
-      ...base,
-      ...(fee.min_rating !== null ? { rating_min: fee.min_rating } : {}),
-      ...(fee.max_rating !== null ? { rating_max: fee.max_rating } : {}),
-    };
+export function entryFeePeriod(
+  fee: Pick<EntryFee, "early_bird_until" | "late_from">,
+  now: Date,
+): EntryFeePeriod {
+  if (fee.early_bird_until !== null && now < new Date(fee.early_bird_until)) {
+    return "early_bird";
   }
-  if (fee.tier === "age_based") {
-    return {
-      ...base,
-      ...(fee.min_age !== null ? { age_min: fee.min_age } : {}),
-      ...(fee.max_age !== null ? { age_max: fee.max_age - 1 } : {}),
-    };
-  }
-  if (fee.tier === "oku") return { ...base, oku: true };
-  return null;
+  if (fee.late_from !== null && now >= new Date(fee.late_from)) return "late";
+  return "regular";
 }
 
-export function legacyTierOfEntryFee(fee: EntryFee): LegacyFeeTier {
-  return (
-    legacyTierOf(fee) ?? {
-      entry_fee_id: fee.id,
-      type: fee.tier,
-      amount_cents: fee.amount_cents,
-    }
-  );
-}
-
-export function legacyEntryFees(
-  fees: readonly EntryFee[] | null | undefined,
-): LegacyEntryFees {
-  const sorted = sortedEntryFees(fees);
-  const standard = sorted.find((f) => f.tier === "standard");
-  const additional: LegacyFeeTier[] = [];
-  if (
-    standard?.early_bird_until &&
-    standard.early_bird_discount_cents !== null
-  ) {
-    additional.push({
-      entry_fee_id: standard.id,
-      type: "early_bird",
-      amount_cents: standard.amount_cents - standard.early_bird_discount_cents,
-      valid_until: standard.early_bird_until,
-    });
+export function entryFeePrice(fee: EntryFee, now: Date): number {
+  switch (entryFeePeriod(fee, now)) {
+    case "early_bird":
+      return fee.amount_cents - (fee.early_bird_discount_cents ?? 0);
+    case "late":
+      return fee.amount_cents + (fee.late_fee_cents ?? 0);
+    case "regular":
+      return fee.amount_cents;
   }
-  for (const fee of sorted) {
-    const tier = legacyTierOf(fee);
-    if (tier) additional.push(tier);
-  }
-  return {
-    standard: {
-      entry_fee_id: standard?.id ?? 0,
-      amount_cents: standard?.amount_cents ?? 0,
-    },
-    additional,
-  };
 }

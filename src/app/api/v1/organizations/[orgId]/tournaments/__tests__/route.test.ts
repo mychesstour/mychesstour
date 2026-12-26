@@ -113,7 +113,8 @@ const VALID_BODY = {
   // derives the timezone from it, so "Kuala Lumpur" is not a state.
   venue_state: "W.P. Kuala Lumpur",
   venue_city: "Jalan Pinang, 50088 KL",
-  format: { type: "rapid", system: "swiss", rounds: 7 },
+  format: { type: "rapid", system: "swiss" },
+  rounds: 7,
   time_control: { base_minutes: 10, increment_seconds: 5, delay_seconds: 0 },
   start_date: "2026-08-15",
   end_date: "2026-08-16",
@@ -236,7 +237,8 @@ describe("POST /api/v1/organizations/[orgId]/tournaments", () => {
       const res = await POST(
         makeRequest(ORG_ID, {
           ...VALID_BODY,
-          format: { type: "classical", system: "swiss", rounds: 7 },
+          format: { type: "classical", system: "swiss" },
+          rounds: 7,
         }),
         { params: Promise.resolve({ orgId: ORG_ID }) },
       );
@@ -262,7 +264,7 @@ describe("POST /api/v1/organizations/[orgId]/tournaments", () => {
           max_rating: 1600,
           gender: "female",
           max_age: null,
-          age_cutoff_date: null,
+          age_cutoff: null,
         }),
       );
     });
@@ -272,7 +274,8 @@ describe("POST /api/v1/organizations/[orgId]/tournaments", () => {
       const res = await POST(
         makeRequest(ORG_ID, {
           ...VALID_BODY,
-          format: { type: "bullet", system: "swiss", rounds: 7 },
+          format: { type: "bullet", system: "swiss" },
+          rounds: 7,
         }),
         { params: Promise.resolve({ orgId: ORG_ID }) },
       );
@@ -395,6 +398,19 @@ describe("POST /api/v1/organizations/[orgId]/tournaments", () => {
         }),
       );
     });
+
+    it.each([1, 0, 2.5, "50", 40000])(
+      "refuses a maximum of %s instead of storing no limit",
+      async (max_participants) => {
+        setUser();
+        const res = await POST(
+          makeRequest(ORG_ID, { name: "My Draft", max_participants }),
+          { params: Promise.resolve({ orgId: ORG_ID }) },
+        );
+        expect(res.status).toBe(400);
+        expect(mockInsertBuilder.insert).not.toHaveBeenCalled();
+      },
+    );
 
     it("stores blank venue text as unset, not as an empty string", async () => {
       setUser();
@@ -531,8 +547,37 @@ describe("POST /api/v1/organizations/[orgId]/tournaments", () => {
         { params: Promise.resolve({ orgId: ORG_ID }) },
       );
       expect(mockInsertBuilder.insert).toHaveBeenCalledWith(
-        expect.objectContaining({ age_cutoff_date: "2026-01-01" }),
+        expect.objectContaining({ age_cutoff: "january_1" }),
       );
+    });
+
+    it.each(["january_1", "birthday", "december_31"])(
+      "counts ages on the organizer's choice: %s",
+      async (age_cutoff) => {
+        setUser();
+        const res = await POST(
+          makeRequest(ORG_ID, {
+            ...VALID_BODY,
+            age_cutoff,
+            restrictions: [{ type: "age", max: 12 }],
+          }),
+          { params: Promise.resolve({ orgId: ORG_ID }) },
+        );
+        expect(res.status).toBe(201);
+        expect(mockInsertBuilder.insert).toHaveBeenCalledWith(
+          expect.objectContaining({ max_age: 12, age_cutoff }),
+        );
+      },
+    );
+
+    it("returns 400 for an age cutoff outside the list", async () => {
+      setUser();
+      const res = await POST(
+        makeRequest(ORG_ID, { ...VALID_BODY, age_cutoff: "easter" }),
+        { params: Promise.resolve({ orgId: ORG_ID }) },
+      );
+      expect(res.status).toBe(400);
+      expect(mockInsertBuilder.insert).not.toHaveBeenCalled();
     });
 
     it("removes the new draft when the fees are refused", async () => {

@@ -39,6 +39,11 @@ const OUTCOMES: Record<string, RefireResult> = {
     message:
       "CHIP shows this purchase as partly refunded. Resolve it in the CHIP dashboard; it hasn't been retried.",
   },
+  charged_back: {
+    ok: false,
+    message:
+      "The payer's bank already returned this money through a chargeback, so it wasn't refunded.",
+  },
   no_purchase: {
     ok: false,
     message:
