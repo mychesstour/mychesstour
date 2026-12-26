@@ -1,0 +1,25 @@
+name: Chargeback reminders
+
+# Emails platform admins about every chargeback that is still open
+# (src/app/api/v1/cron/chargebacks/route.ts). CHIP doesn't say when a dispute is
+# lost, so an admin has to close it, and until then the tournament's payouts
+# stay on hold. Mondays at 01:30 UTC (09:30 MYT), clear of the payout run. Also
+# runnable on demand from the Actions tab; every run emails again.
+on:
+  schedule:
+    - cron: "30 1 * * 1"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: chargeback-reminders
+  cancel-in-progress: false
+
+jobs:
+  remind:
+    name: Remind admins of open chargebacks
+    uses: ./.github/workflows/cron-call.yml
+    secrets: inherit
+    with:
+      route: chargebacks

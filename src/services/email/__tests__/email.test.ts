@@ -699,6 +699,19 @@ describe("sendAdminPayoutAlertEmail", () => {
     expect(sent().html).toContain("/admin/payouts|View Payouts");
   });
 
+  it("renders the weekly reminder of an open chargeback", async () => {
+    await sendAdminPayoutAlertEmail("admin@example.com", {
+      ...base,
+      alert: "chargeback_still_open",
+      detail: "Open since 6 Dec 2026.",
+      path: "/admin/chargebacks",
+    });
+    expect(sent().subject).toBe("Chargeback still open: KL Open");
+    expect(sent().html).toContain("Chargeback Still Open|");
+    expect(sent().html).toContain("|Open since 6 Dec 2026.|");
+    expect(sent().html).toContain("/admin/chargebacks|View Chargebacks");
+  });
+
   it("lists the tournament, organization and amount it was given", async () => {
     await sendAdminPayoutAlertEmail("admin@example.com", {
       ...base,
