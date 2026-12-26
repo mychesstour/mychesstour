@@ -131,6 +131,7 @@ async function reconcileFromChip(
 }
 
 export async function reconcileStuckPayouts(
+  short: string[],
   now: Date = new Date(),
 ): Promise<PassStats> {
   const cutoff = new Date(now.getTime() - PAYOUT_STUCK_HOURS * 3_600_000);
@@ -152,14 +153,16 @@ export async function reconcileStuckPayouts(
     (row) => `stuck payout ${row.id}`,
     (row) =>
       row.chip_send_instruction_id === null
-        ? executePayout(row.id)
+        ? executePayout(row.id, { short })
         : reconcileFromChip(row.id, row.chip_send_instruction_id),
     stats,
   );
   return stats;
 }
 
-export async function retryPendingPayouts(): Promise<PassStats> {
+export async function retryPendingPayouts(
+  short: string[],
+): Promise<PassStats> {
   const { data, error } = await supabaseAdmin
     .from("payouts")
     .select("id")
@@ -175,7 +178,7 @@ export async function retryPendingPayouts(): Promise<PassStats> {
   await tallyInBatches(
     rows,
     (row) => `pending payout ${row.id}`,
-    (row) => executePayout(row.id),
+    (row) => executePayout(row.id, { short }),
     stats,
   );
   return stats;
@@ -189,6 +192,7 @@ interface PayableTournament {
 async function payTournament(
   tournament: PayableTournament,
   counters: { queued: number },
+  short: string[],
 ): Promise<ExecutePayoutResult> {
   const tournamentId = tournament.tournament_id;
   const { data: payoutId, error } = await supabaseAdmin.rpc("queue_payout", {
@@ -218,14 +222,16 @@ async function payTournament(
   }
 
   counters.queued++;
-  const outcome = await executePayout(payoutId as string);
+  const outcome = await executePayout(payoutId as string, { short });
   console.info(
     `Payout sweep: queued payout ${String(payoutId)} for tournament ${tournamentId} (${tournament.available_cents} cents available): ${outcome}`,
   );
   return outcome;
 }
 
-export async function sweepPayableTournaments(): Promise<SweepStats> {
+export async function sweepPayableTournaments(
+  short: string[],
+): Promise<SweepStats> {
   const { data, error } = await supabaseAdmin.rpc("list_payable_tournaments", {
     p_hold_days: PAYOUT_HOLD_DAYS,
     p_min_cents: MIN_PAYOUT_CENTS,
@@ -240,7 +246,7 @@ export async function sweepPayableTournaments(): Promise<SweepStats> {
   await tallyInBatches(
     tournaments,
     (t) => `tournament ${t.tournament_id}`,
-    (t) => payTournament(t, counters),
+    (t) => payTournament(t, counters, short),
     tally,
   );
   return { swept: tournaments.length, queued: counters.queued, ...tally };

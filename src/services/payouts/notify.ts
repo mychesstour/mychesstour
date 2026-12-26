@@ -48,45 +48,6 @@ async function alertAdmins(
   );
 }
 
-export async function notifyAdminsOfPayout(
-  payoutId: string,
-  alert: AdminPayoutAlert,
-  detail?: string,
-): Promise<void> {
-  try {
-    const { data, error } = await supabaseAdmin
-      .from("payouts")
-      .select(
-        "amount_cents, tournament:tournaments(name, organizer:organizations!organization_id(name))",
-      )
-      .eq("id", payoutId)
-      .single();
-    if (error || !data) {
-      console.error(
-        `Payout ${payoutId}: failed to load admin alert data`,
-        error?.message,
-      );
-      return;
-    }
-    await alertAdmins(
-      `Payout ${payoutId}`,
-      alert,
-      {
-        tournamentName: data.tournament?.name ?? null,
-        organizationName: data.tournament?.organizer?.name ?? null,
-        amountCents: data.amount_cents,
-      },
-      detail,
-      "/admin/payouts",
-    );
-  } catch (err) {
-    console.error(
-      `Payout ${payoutId}: admin alert failed`,
-      err instanceof Error ? err.message : err,
-    );
-  }
-}
-
 export async function notifyAdminsOfEarlyRequest(
   requestId: number,
 ): Promise<void> {

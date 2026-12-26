@@ -43,27 +43,15 @@ vi.mock("@/services/email/email", () => ({
 
 import {
   notifyAdminsOfEarlyRequest,
-  notifyAdminsOfPayout,
   notifyBeneficiaryNominated,
   notifyEarlyPayoutReviewed,
   notifyNominationResponded,
 } from "../notify";
 import { EARLY_PAYOUT_CLOSED_NOTE } from "../constants";
 
-const ID = "11111111-1111-1111-1111-111111111111";
-
 const REQUEST_ID = 7;
 
 const TOURNAMENT = { name: "KL Open", organizer: { name: "KL Chess Club" } };
-
-function givenPayout(overrides: Record<string, unknown> = {}) {
-  tables.payouts = [
-    {
-      data: { amount_cents: 400000, tournament: TOURNAMENT, ...overrides },
-      error: null,
-    },
-  ];
-}
 
 function givenRequest(overrides: Record<string, unknown> = {}) {
   tables.early_payout_requests = [
@@ -133,39 +121,11 @@ describe("notifyAdminsOfEarlyRequest", () => {
       "db down",
     );
   });
-});
-
-describe("notifyAdminsOfPayout", () => {
-  it("uses the given detail and the queue page for a budget alert", async () => {
-    givenPayout();
-    givenAdmins([{ email: "a@x.test", first_name: "Aida" }]);
-
-    await notifyAdminsOfPayout(ID, "awaiting_budget", "RM 101.00 requested");
-
-    expect(mockAlert).toHaveBeenCalledWith(
-      "a@x.test",
-      expect.objectContaining({
-        alert: "awaiting_budget",
-        detail: "RM 101.00 requested",
-        path: "/admin/payouts",
-      }),
-    );
-  });
-
-  it("logs and gives up when the payout can't be loaded", async () => {
-    tables.payouts = [{ data: null, error: { message: "db down" } }];
-    await notifyAdminsOfPayout(ID, "awaiting_budget");
-    expect(mockAlert).not.toHaveBeenCalled();
-    expect(console.error).toHaveBeenCalledWith(
-      expect.stringContaining("failed to load admin alert data"),
-      "db down",
-    );
-  });
 
   it("never throws when the admin lookup fails", async () => {
-    givenPayout();
+    givenRequest();
     mockRpc.mockResolvedValue({ data: null, error: { message: "rpc down" } });
-    await expect(notifyAdminsOfPayout(ID, "awaiting_budget")).resolves.toBeUndefined();
+    await expect(notifyAdminsOfEarlyRequest(REQUEST_ID)).resolves.toBeUndefined();
     expect(console.error).toHaveBeenCalledWith(
       expect.stringContaining("admin alert failed"),
       "rpc down",
@@ -173,14 +133,14 @@ describe("notifyAdminsOfPayout", () => {
   });
 
   it("logs, rather than throws, when an email fails", async () => {
-    givenPayout();
+    givenRequest();
     givenAdmins([
       { email: "a@x.test", first_name: "Aida" },
       { email: "b@x.test", first_name: "Bala" },
     ]);
     mockAlert.mockRejectedValueOnce(new Error("resend down"));
 
-    await notifyAdminsOfPayout(ID, "awaiting_budget");
+    await notifyAdminsOfEarlyRequest(REQUEST_ID);
 
     expect(mockAlert).toHaveBeenCalledTimes(2);
     expect(console.error).toHaveBeenCalledWith(
@@ -190,9 +150,9 @@ describe("notifyAdminsOfPayout", () => {
   });
 
   it("says so when there is nobody to alert", async () => {
-    givenPayout();
+    givenRequest();
     givenAdmins([]);
-    await notifyAdminsOfPayout(ID, "awaiting_budget");
+    await notifyAdminsOfEarlyRequest(REQUEST_ID);
     expect(mockAlert).not.toHaveBeenCalled();
     expect(console.error).toHaveBeenCalledWith(
       expect.stringContaining("no platform admins to alert"),
