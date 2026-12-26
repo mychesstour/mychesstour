@@ -35,6 +35,11 @@ vi.mock("next/link", () => ({
   }) => <a href={href}>{children}</a>,
 }));
 
+const mockRefresh = vi.fn();
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ refresh: mockRefresh }),
+}));
+
 const mockFetch = vi.fn();
 vi.stubGlobal("fetch", mockFetch);
 
@@ -1033,7 +1038,10 @@ describe("RegisterForm", () => {
         fireEvent.submit(container.querySelector("form")!);
       });
       const body = JSON.parse(mockFetch.mock.calls[0][1].body);
-      expect(body.items).toEqual([{ entry_fee_id: 2 }]);
+      expect(body).toEqual({
+        items: [{ entry_fee_id: 2 }],
+        total_cents: 2000,
+      });
     });
   });
 
@@ -1078,6 +1086,48 @@ describe("RegisterForm", () => {
       );
       expect(total()).toBe("RM35.00");
       expect(screen.getByText("Includes a late fee of RM5.00")).toBeDefined();
+    });
+
+    it("shows the new price and sends it once confirmed again, when the early bird ended while the page was open", async () => {
+      const { container } = renderFee(
+        feeRow({
+          amount_cents: 10000,
+          early_bird_until: "2026-05-12T00:05:00Z",
+          early_bird_discount_cents: 2000,
+        }),
+      );
+      expect(total()).toBe("RM80.00");
+
+      const submit = () =>
+        act(async () => {
+          fireEvent.submit(container.querySelector("form")!);
+        });
+      const sentTotals = () =>
+        mockFetch.mock.calls.map(
+          ([, init]) => JSON.parse(init.body).total_cents,
+        );
+
+      mockFetch.mockResolvedValueOnce({
+        ok: false,
+        json: async () => ({
+          error: {
+            code: "PRICE_CHANGED",
+            message: "The price is now RM100.00.",
+            total_cents: 10000,
+            now: "2026-05-12T00:05:01Z",
+          },
+        }),
+      });
+      await submit();
+      expect(screen.getByRole("alert").textContent).toBe(
+        "The price is now RM100.00.",
+      );
+      expect(total()).toBe("RM100.00");
+      expect(mockRefresh).toHaveBeenCalledOnce();
+
+      mockFetch.mockResolvedValueOnce(makeSuccessFetch());
+      await submit();
+      expect(sentTotals()).toEqual([8000, 10000]);
     });
 
     it("offers a nationality fee to players of that country, and asks when it's unknown", () => {
@@ -1424,6 +1474,7 @@ describe("RegisterForm", () => {
       const body = JSON.parse(mockFetch.mock.calls[0][1].body);
       expect(body).toEqual({
         items: [{ entry_fee_id: 1, participant_id: "dep-1" }],
+        total_cents: 3000,
       });
     });
 
@@ -1441,7 +1492,10 @@ describe("RegisterForm", () => {
         fireEvent.submit(container.querySelector("form")!);
       });
       const body = JSON.parse(mockFetch.mock.calls[0][1].body);
-      expect(body).toEqual({ items: [{ entry_fee_id: 1 }] });
+      expect(body).toEqual({
+        items: [{ entry_fee_id: 1 }],
+        total_cents: 3000,
+      });
     });
 
     it("completes the dependent's profile, not the guardian's", async () => {
@@ -1723,6 +1777,7 @@ describe("RegisterForm for several players", () => {
     const body = JSON.parse(mockFetch.mock.calls[0][1].body);
     expect(body).toEqual({
       items: [{ entry_fee_id: 1 }, { entry_fee_id: 2, participant_id: "kai" }],
+      total_cents: 4000,
     });
   });
 

@@ -21,6 +21,7 @@ interface CheckoutItemRequest {
 
 export interface RegistrationRequest {
   items: CheckoutItemRequest[];
+  total_cents: number;
 }
 
 type RegistrationStatus =

@@ -204,11 +204,15 @@ function rpcDefaults(overrides: Record<string, (args: Record<string, unknown>) =
   });
 }
 
+const SHOWN = 9000;
+
 function request(body: unknown = { entry_fee_id: 1 }, headers: Record<string, string> = {}) {
   return new NextRequest(`http://localhost/api/v1/tournaments/${SLUG}/checkout`, {
     method: "POST",
     headers: { "Content-Type": "application/json", ...headers },
-    body: JSON.stringify(body),
+    body: JSON.stringify(
+      body !== null && typeof body === "object" ? { total_cents: SHOWN, ...body } : body,
+    ),
   });
 }
 
@@ -318,6 +322,7 @@ describe("checkout — one player", () => {
         p_payer_user_id: ACCOUNT,
         p_tournament_id: TOURNAMENT_ID,
         p_items: [{ player_id: ME, entry_fee_id: 1 }],
+        p_shown_total_cents: SHOWN,
       },
     ]);
     expect(json.data).toEqual({
@@ -453,6 +458,33 @@ describe("checkout — one player", () => {
     expect(mockNotifyConfirmed).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ["en", "The price is now RM100.00. Confirm again to pay this amount."],
+    ["ms", "Harga kini RM100.00. Sahkan semula untuk membayar jumlah ini."],
+  ])("asks to confirm again, without a payment, when the price went up while the page was open (%s)", async (locale, message) => {
+    rpcDefaults({
+      start_checkout: () => ({
+        data: null,
+        error: {
+          code: "P0001",
+          message: "PRICE_CHANGED: the total is now 10000 sen, the payer was shown 8000",
+          details: "10000",
+        },
+      }),
+    });
+
+    const res = await checkout({ entry_fee_id: 1, total_cents: 8000 }, { cookie: `NEXT_LOCALE=${locale}` });
+
+    expect(res.status).toBe(409);
+    expect((await res.json()).error).toEqual({
+      code: "PRICE_CHANGED",
+      message,
+      total_cents: 10000,
+      now: expect.any(String),
+    });
+    expect(mockCreateChipPurchase).not.toHaveBeenCalled();
+  });
+
   it("returns 503 when CHIP won't create the purchase", async () => {
     mockCreateChipPurchase.mockRejectedValue(new Error("gateway down"));
 
@@ -496,6 +528,9 @@ describe("checkout — one player", () => {
     [{}, "entry_fee_id is required"],
     [{ entry_fee_id: "1" }, "entry_fee_id is required"],
     [{ entry_fee_id: 1.5 }, "entry_fee_id is required"],
+    [{ entry_fee_id: 1, total_cents: undefined }, "total_cents is required"],
+    [{ entry_fee_id: 1, total_cents: "9000" }, "total_cents is required"],
+    [{ entry_fee_id: 1, total_cents: -1 }, "total_cents is required"],
     [{ entry_fee_id: 1, participant_id: "not-a-uuid" }, "participant_id must be a player id"],
     [{ items: [] }, "items must list at least one player"],
     [{ items: Array.from({ length: 11 }, () => ({ entry_fee_id: 1 })) }, "A checkout can cover at most 10 players"],
@@ -711,6 +746,7 @@ describe("checkout — several players at once (#506)", () => {
         { player_id: KAI, entry_fee_id: 2 },
         { player_id: LIA, entry_fee_id: 2 },
       ],
+      p_shown_total_cents: SHOWN,
     });
     expect(json.data.items.map((i: { participant_id: string }) => i.participant_id)).toEqual([ME, KAI, LIA]);
   });

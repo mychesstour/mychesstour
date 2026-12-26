@@ -2192,7 +2192,7 @@ isOneToOne: false
 { Args: { "p_dependent_player_id": string,"p_email": string,"p_guardian_user_id": string,"p_token_hash": string }; Returns: Json
                            },
 "start_checkout":
-{ Args: { "p_items": Json,"p_payer_user_id": string,"p_tournament_id": string }; Returns: Json
+{ Args: { "p_items": Json,"p_payer_user_id": string,"p_shown_total_cents"?: number,"p_tournament_id": string }; Returns: Json
                            },
 "tournament_end_instant":
 { Args: { "p_tournament_id": string }; Returns: string

@@ -2080,6 +2080,7 @@
     "tournamentFull": "Tournament is full",
     "registrationChanged": "This registration changed while you were checking out. Please try again.",
     "feeNotEligible": "This player doesn't qualify for the chosen entry fee. Choose another fee.",
+    "priceChanged": "The price is now {price}. Confirm again to pay this amount.",
     "playerListedOnce": "Each player can only be listed once",
     "paymentFailed": "Unable to initiate payment. Please try again.",
     "eligibilityGender": "This tournament is for {gender, select, male {male} female {female} other {{gender}}} players only",

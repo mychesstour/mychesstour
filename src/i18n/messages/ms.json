@@ -2080,6 +2080,7 @@
     "tournamentFull": "Kejohanan sudah penuh",
     "registrationChanged": "Pendaftaran ini berubah semasa anda membuat pembayaran. Sila cuba lagi.",
     "feeNotEligible": "Pemain ini tidak layak untuk yuran penyertaan yang dipilih. Pilih yuran lain.",
+    "priceChanged": "Harga kini {price}. Sahkan semula untuk membayar jumlah ini.",
     "playerListedOnce": "Setiap pemain hanya boleh disenaraikan sekali",
     "paymentFailed": "Tidak dapat memulakan pembayaran. Sila cuba lagi.",
     "eligibilityGender": "Kejohanan ini untuk pemain {gender, select, male {lelaki} female {wanita} other {{gender}}} sahaja",
