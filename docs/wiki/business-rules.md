@@ -147,6 +147,7 @@ See [payment-flow.md](./payment-flow.md).
 | Sports body | 5%   | RM2     | National and state sports bodies an admin has verified |
 
 - A free entry pays no commission.
+- A plan's minimum can't be more than the lowest a paid entry can cost (see [Entry fees](#entry-fees)). If that amount changes, the limit changes with it.
 - A tournament's rate is fixed when it is published, and never changes after that.
 - An increase needs at least 30 days' notice. A reduction can start any time.
 - A plan has one pending change at a time. It can be cancelled until it takes effect.
