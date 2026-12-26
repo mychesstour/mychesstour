@@ -306,6 +306,7 @@ See [prize-flow.md](./prize-flow.md).
 - A prize category's name is used once per tournament. Special prizes need at least one placed category beside them.
 - A prize has one winner, and a player wins at most one prize per tournament.
 - A winner must be a registered player of the tournament who is eligible to play.
+- **Planned (#1180):** the organizer marks which prize categories and special prizes are for OKU players, with a checkbox. Only a player whose OKU card is approved when the winner is entered can win one. The tournament page tells players this before they register.
 - Winners can be entered and corrected on the last day and the 2 days after it. From the 3rd day the results are final.
 - The organizer is reminded the day after the tournament ends, and again the next day, while no winner is entered.
 - After the first payment prizes can only be added to. They can't change once the tournament starts.
