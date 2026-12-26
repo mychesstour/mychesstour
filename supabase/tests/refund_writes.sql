@@ -44,7 +44,7 @@ DECLARE
   v_reg_other   uuid;
   v_pay         uuid;
   v_gross       integer;
-  v_request     uuid;
+  v_request     integer;
   v_count       integer;
   v_amount      integer;
   v_role        text;

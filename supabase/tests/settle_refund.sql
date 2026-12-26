@@ -35,7 +35,7 @@ DECLARE
   v_reg_a uuid; v_reg_b uuid; v_reg_c uuid; v_reg_d uuid;
   v_pay_a uuid; v_pay_b uuid;
   v_gross   integer;
-  v_request uuid;
+  v_request integer;
   v_refund_a uuid; v_refund_b uuid;
   v_src     payments;
   v_ledger  payments;

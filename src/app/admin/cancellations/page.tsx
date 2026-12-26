@@ -32,11 +32,11 @@ interface Requester {
 }
 
 export interface CancellationRequest {
-  id: string;
+  id: number;
   reason: string;
   status: RequestStatus;
-  rejection_reason: string | null;
-  created_at: string;
+  review_note: string | null;
+  requested_at: string;
   reviewed_at: string | null;
   tournament: TournamentRef | null;
   requester: Requester | null;
@@ -68,12 +68,12 @@ export default async function AdminCancellationsPage() {
   const { data: rows, error } = await supabaseAdmin
     .from("tournament_cancellation_requests")
     .select(
-      `id, reason, status, rejection_reason, created_at, reviewed_at,
+      `id, reason, status, review_note, requested_at, reviewed_at,
        tournament:tournaments(id, name, start_date,
          organization:organizations!organization_id(id, name)),
        requester:users!requested_by(email, ...players!user_id(first_name, last_name))`,
     )
-    .order("created_at", { ascending: false });
+    .order("requested_at", { ascending: false });
 
   if (error) {
     redirect("/");

@@ -52,7 +52,7 @@ DECLARE
   v_org       uuid;
   v_approved  uuid;
   v_t         uuid;
-  v_req       uuid;
+  v_req       integer;
   v_result    jsonb;
   v_snapshot  jsonb;
   v_row       record;

@@ -32,7 +32,7 @@ DECLARE
   v_refund_a uuid; v_refund_b uuid; v_refund_c uuid;
   v_res     jsonb;
   v_gross   integer;
-  v_request uuid;
+  v_request integer;
   v_fired   timestamptz;
   v_count   integer;
   v_row     record;
