@@ -297,6 +297,7 @@ See [payout-flow.md](./payout-flow.md).
 - Their seat is held while the dispute is open. Once it's lost, the seat is free for someone else.
 - If the dispute is won, they're eligible again. If it had already been closed as lost, they take the seat back, even above the maximum.
 - If the organizer was already paid, they owe the shortfall back.
+- CHIP doesn't say when a dispute is lost, so an admin closes it by hand. Until then, admins are emailed about it every Monday.
 
 **Records**
 
