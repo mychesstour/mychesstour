@@ -115,11 +115,11 @@ export async function notifyRescheduledPlayers(
   registrationIds?: string[],
 ): Promise<void> {
   let query = supabaseAdmin
-    .from("tournament_reschedule_choices")
+    .from("tournament_reschedule_responses")
     .select(
       "registration:registrations!inner(player_id, payment:payments!current_payment_id(...checkout_attempts!checkout_attempt_id(payer:users!payer_user_id(email, locale, ...players!user_id(first_name)))))",
     )
-    .eq("request_id", requestId);
+    .eq("request_id", Number(requestId));
   if (registrationIds) query = query.in("registration_id", registrationIds);
   const { data, error } = await query;
 

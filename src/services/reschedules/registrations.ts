@@ -38,7 +38,7 @@ export async function reschedulesFor(
   if (ids.length === 0) return new Map();
 
   const { data, error } = await supabaseAdmin
-    .from("tournament_reschedule_choices")
+    .from("tournament_reschedule_responses")
     .select(
       "registration_id, choice, request:tournament_reschedule_requests!inner(status, old_start_date, old_end_date, new_start_date, new_end_date, choice_deadline, reviewed_at)",
     )

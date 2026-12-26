@@ -11,7 +11,10 @@ import { withAuditContext } from "@/services/supabase/audit-context";
 import { listDependents } from "@/services/guardianship/dependents";
 import { Constants, type Enums } from "@/services/supabase/database";
 import { errorText, withRequestLocale } from "@/i18n/api-locale";
-import { reschedulesFor } from "@/services/reschedules/registrations";
+import {
+  reschedulesFor,
+  type RegistrationReschedule,
+} from "@/services/reschedules/registrations";
 import { formatOf, timeControlOf } from "@/lib/tournaments/format";
 
 type RegistrationStatus = Enums<"registration_status">;
@@ -64,6 +67,13 @@ type RegistrationRow = {
   tournaments: TournamentRow;
   refunds: RefundRow[] | null;
 };
+
+function withRefundable(
+  reschedule: RegistrationReschedule | null,
+  paidCents: number,
+): (RegistrationReschedule & { refundable: boolean }) | null {
+  return reschedule ? { ...reschedule, refundable: paidCents > 0 } : null;
+}
 
 async function paidTogether(
   rows: RegistrationRow[],
@@ -287,7 +297,10 @@ async function handleGet(request: NextRequest): Promise<NextResponse> {
       created_at: row.created_at,
       confirmed_at: row.confirmed_at,
       paid_with: paidWith.get(row.id) ?? [],
-      reschedule: reschedules.get(row.id) ?? null,
+      reschedule: withRefundable(
+        reschedules.get(row.id) ?? null,
+        row.current_payment?.gross_amount_cents ?? 0,
+      ),
       refund: refund
         ? {
             state: refundState(refund),
