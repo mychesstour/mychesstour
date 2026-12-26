@@ -270,6 +270,7 @@ See [payout-flow.md](./payout-flow.md).
 - The organization must be approved, have a verified bank account, and have accepted the current Organizer Agreement.
 - Held while a cancellation, a date change, a refund or a chargeback is open.
 - If the CHIP Send balance is too low, payouts wait. One top-up is requested for all of them, with fees, and an approver must approve it in CHIP before 12 noon. The payouts go out on the next daily run.
+- A failed payout is tried again the next day. After 3 failures in a row to the same bank account, it stops until the organization changes the account or an admin's payout by hand goes through. Admins are emailed about every failed payout.
 
 **Early**
 
