@@ -1320,7 +1320,8 @@
       "paid": "Dibayar",
       "failed": "Gagal",
       "awaitingReview": "Menunggu semakan",
-      "declined": "Ditolak"
+      "declined": "Ditolak",
+      "closed": "Ditutup"
     },
     "money": "MYR {amount}",
     "organizedBy": "Dianjurkan oleh {org}. Organisasi ini menerima pembayaran.",
@@ -1338,6 +1339,7 @@
     "asBeneficiary": " · sebagai penerima",
     "for": "Untuk: {reason}",
     "declinedReason": "Ditolak: {reason}",
+    "closedReason": "Kejohanan tamat sebelum permohonan ini disemak. Wang ini termasuk dalam pembayaran biasa.",
     "receipt": "Lihat resit",
     "back": "‹ Kembali ke papan pemuka",
     "heading": "Pembayaran",
@@ -2151,6 +2153,7 @@
     "blockTournamentNotEnded": "Kejohanan ini belum tamat. Wang sebelum tamat dibayar sebagai pembayaran awal.",
     "blockFallback": "Kejohanan ini tidak boleh dibayar buat masa ini.",
     "earlyNotPublished": "Pembayaran awal hanya tersedia untuk kejohanan yang diterbitkan.",
+    "earlyTournamentEnded": "Pembayaran awal hanya tersedia sebelum kejohanan tamat. Baki yang perlu dibayar akan dihantar dalam pembayaran biasa.",
     "earlyBeneficiarySet": "Kejohanan ini membuat pembayaran kepada organisasi yang dicalonkan, jadi ia hanya boleh dibayar sepenuhnya selepas tamat.",
     "earlyLimitReached": "Kedua-dua pembayaran awal untuk kejohanan ini telah digunakan.",
     "earlyInFlight": "Pembayaran awal untuk kejohanan ini sedang menunggu semakan atau sedang dihantar.",
@@ -2242,7 +2245,7 @@
       "subject": "{stage, select, first {Masukkan pemenang {tournament}} other {Peringatan: masukkan pemenang {tournament}}}"
     },
     "payoutReview": {
-      "subject": "{approved, select, yes {Permohonan pembayaran awal anda untuk {tournament} telah diluluskan} other {Permohonan pembayaran awal anda untuk {tournament} telah ditolak}}"
+      "subject": "{outcome, select, approved {Permohonan pembayaran awal anda untuk {tournament} telah diluluskan} closed {Permohonan pembayaran awal anda untuk {tournament} telah ditutup} other {Permohonan pembayaran awal anda untuk {tournament} telah ditolak}}"
     },
     "beneficiaryNomination": {
       "subject": "{organizer} telah mencalonkan {nominee} untuk menerima pembayaran kejohanan"

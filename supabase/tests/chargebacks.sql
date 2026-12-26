@@ -47,6 +47,16 @@ LANGUAGE sql AS $$
   ) RETURNING id;
 $$;
 
+-- Moves the tournament's two days so it ends on p_end: an early payout can
+-- only be requested before the end.
+CREATE FUNCTION pg_temp.move_end(p_t uuid, p_end date) RETURNS void
+LANGUAGE plpgsql AS $$
+BEGIN
+  PERFORM set_config('app.reschedule_tournament_id', p_t::text, true);
+  UPDATE tournaments SET start_date = p_end - 1, end_date = p_end WHERE id = p_t;
+  PERFORM set_config('app.reschedule_tournament_id', '', true);
+END $$;
+
 -- A paid checkout attempt of p_lines registrations at RM100 each (net 9300
 -- at 7%), under CHIP purchase p_purchase, settled through
 -- settle_checkout_attempt so the ledger books it. Returns the attempt id.
@@ -135,9 +145,11 @@ BEGIN
   IF tournament_payout_block_reason(v_t) IS DISTINCT FROM 'chargeback_open' OR pg_temp.listed(v_t) THEN
     RAISE EXCEPTION 'C1 FAIL: an open chargeback blocks payouts';
   END IF;
+  PERFORM pg_temp.move_end(v_t, current_date + 10);
   IF early_payout_problem(v_t) IS DISTINCT FROM 'chargeback_open' THEN
     RAISE EXCEPTION 'C1 FAIL: and early payouts, got %', early_payout_problem(v_t);
   END IF;
+  PERFORM pg_temp.move_end(v_t, current_date - 10);
   IF (SELECT r.status FROM ledger l JOIN payments p ON p.id = l.payment_id
         JOIN registrations r ON r.id = p.registration_id
       WHERE l.chargeback_id = v_cb AND l.type = 'chargeback') <> 'confirmed' THEN

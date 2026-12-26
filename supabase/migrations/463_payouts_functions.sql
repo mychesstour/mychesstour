@@ -426,6 +426,59 @@ $$;
 REVOKE EXECUTE ON FUNCTION review_payout_request(integer, uuid, text, text) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION review_payout_request(integer, uuid, text, text) TO service_role;
 
+-- Closes every early payout request still pending once its tournament has
+-- ended: nobody can approve it any more (tournament_ended), and its amount
+-- would stay out of the automatic payout. The daily payout run calls it
+-- before the sweep and emails the organizer. A closed request is a rejected
+-- one with no reviewer and the note below. A cancelled tournament has no
+-- automatic payout, so its requests are left to an admin. Returns the
+-- requests it closed.
+CREATE FUNCTION close_unreviewed_early_payout_requests()
+RETURNS SETOF integer
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  -- Mirrors EARLY_PAYOUT_CLOSED_NOTE in src/services/payouts/constants.ts.
+  c_note CONSTANT text := 'The tournament ended before this request was reviewed.';
+  v_due  record;
+BEGIN
+  FOR v_due IN
+    SELECT r.id, r.tournament_id
+    FROM early_payout_requests r
+    JOIN tournaments t ON t.id = r.tournament_id
+    WHERE r.status = 'pending'
+      AND t.status = 'published'
+      AND tournament_end_instant(t.id) <= now()
+    ORDER BY r.id
+  LOOP
+    -- Tournament first, then the request: a review, a cancellation or a
+    -- change of dates may have got there first, so all are checked again
+    -- under the lock.
+    PERFORM 1 FROM tournaments
+    WHERE id = v_due.tournament_id AND status = 'published'
+    FOR UPDATE;
+    CONTINUE WHEN NOT FOUND;
+
+    UPDATE early_payout_requests
+    SET status      = 'rejected',
+        reviewed_at = now(),
+        review_note = c_note
+    WHERE id = v_due.id
+      AND status = 'pending'
+      AND tournament_end_instant(tournament_id) <= now();
+
+    IF FOUND THEN
+      RETURN NEXT v_due.id;
+    END IF;
+  END LOOP;
+END;
+$$;
+
+REVOKE EXECUTE ON FUNCTION close_unreviewed_early_payout_requests() FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION close_unreviewed_early_payout_requests() TO service_role;
+
 -- Creates the payout row that reserves the money before it is sent, under
 -- the tournament lock. Returns its id, or NULL when an automatic payout is
 -- already live.

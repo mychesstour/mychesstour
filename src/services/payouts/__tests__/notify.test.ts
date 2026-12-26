@@ -48,6 +48,7 @@ import {
   notifyEarlyPayoutReviewed,
   notifyNominationResponded,
 } from "../notify";
+import { EARLY_PAYOUT_CLOSED_NOTE } from "../constants";
 
 const ID = "11111111-1111-1111-1111-111111111111";
 
@@ -346,7 +347,7 @@ describe("notifyEarlyPayoutReviewed", () => {
       recipientName: "Olivia",
       tournamentName: "KL Open",
       amountCents: 250000,
-      approved: false,
+      outcome: "declined",
       rejectionReason: "Send the invoice first",
     }, "en");
   });
@@ -356,7 +357,16 @@ describe("notifyEarlyPayoutReviewed", () => {
     await notifyEarlyPayoutReviewed(REQUEST_ID);
     expect(mockReview).toHaveBeenCalledWith(
       "owner@x.test",
-      expect.objectContaining({ approved: true, rejectionReason: undefined }), "en",
+      expect.objectContaining({ outcome: "approved", rejectionReason: undefined }), "en",
+    );
+  });
+
+  it("says a request nobody reviewed was closed, not declined", async () => {
+    givenReviewed({ review_note: EARLY_PAYOUT_CLOSED_NOTE });
+    await notifyEarlyPayoutReviewed(REQUEST_ID);
+    expect(mockReview).toHaveBeenCalledWith(
+      "owner@x.test",
+      expect.objectContaining({ outcome: "closed", rejectionReason: undefined }), "en",
     );
   });
 

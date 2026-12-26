@@ -1320,7 +1320,8 @@
       "paid": "Paid",
       "failed": "Failed",
       "awaitingReview": "Awaiting review",
-      "declined": "Declined"
+      "declined": "Declined",
+      "closed": "Closed"
     },
     "money": "MYR {amount}",
     "organizedBy": "Organized by {org}. This organization receives the payout.",
@@ -1338,6 +1339,7 @@
     "asBeneficiary": " · as beneficiary",
     "for": "For: {reason}",
     "declinedReason": "Declined: {reason}",
+    "closedReason": "The tournament ended before this request was reviewed. The money is part of the normal payout instead.",
     "receipt": "View receipt",
     "back": "‹ Back to dashboard",
     "heading": "Payouts",
@@ -2151,6 +2153,7 @@
     "blockTournamentNotEnded": "The tournament hasn't ended yet. Money before the end goes out as an early payout.",
     "blockFallback": "This tournament cannot be paid out right now.",
     "earlyNotPublished": "Early payouts are only available for published tournaments.",
+    "earlyTournamentEnded": "Early payouts are only available before the tournament ends. Anything left to pay goes out in the normal payout.",
     "earlyBeneficiarySet": "This tournament pays out to a nominated organization, so it can only be paid out in full after it ends.",
     "earlyLimitReached": "Both early payouts for this tournament have been used.",
     "earlyInFlight": "An early payout for this tournament is already waiting for review or being sent.",
@@ -2242,7 +2245,7 @@
       "subject": "{stage, select, first {Enter the winners of {tournament}} other {Reminder: enter the winners of {tournament}}}"
     },
     "payoutReview": {
-      "subject": "{approved, select, yes {Your early payout request for {tournament} was approved} other {Your early payout request for {tournament} was declined}}"
+      "subject": "{outcome, select, approved {Your early payout request for {tournament} was approved} closed {Your early payout request for {tournament} was closed} other {Your early payout request for {tournament} was declined}}"
     },
     "beneficiaryNomination": {
       "subject": "{organizer} nominated {nominee} to receive a tournament payout"

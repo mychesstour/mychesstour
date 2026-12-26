@@ -61,6 +61,7 @@ vi.mock("@/services/payouts/notify", () => ({
 }));
 
 import { GET, POST } from "../route";
+import { EARLY_PAYOUT_CLOSED_NOTE } from "@/services/payouts/constants";
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -236,6 +237,17 @@ describe("GET /organizations/[orgId]/payouts", () => {
       amount_cents: 25000,
       reason: "Prize fund",
       review_note: "Send the invoice",
+    });
+  });
+
+  it("shows a request closed at the end of the tournament as closed, not declined", async () => {
+    tables.early_payout_requests = [
+      { data: [{ ...requestRow, review_note: EARLY_PAYOUT_CLOSED_NOTE }], error: null },
+    ];
+    const { data } = await (await call()).json();
+    expect(data.payouts[0]).toMatchObject({
+      request_status: "closed",
+      review_note: null,
     });
   });
 

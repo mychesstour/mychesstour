@@ -7,7 +7,10 @@ import {
   describeRecipientProblem,
 } from "@/services/payouts/recipient-problem";
 import { formatRinggit, parseSentinel } from "@/services/payouts/format";
-import { MIN_PAYOUT_CENTS } from "@/services/payouts/constants";
+import {
+  EARLY_PAYOUT_CLOSED_NOTE,
+  MIN_PAYOUT_CENTS,
+} from "@/services/payouts/constants";
 import { notifyAdminsOfEarlyRequest } from "@/services/payouts/notify";
 import { validateEarlyPayoutRequest } from "./validators";
 import { NextRequest, NextResponse } from "next/server";
@@ -152,6 +155,8 @@ async function handleGet(
     processed_at: p.processed_at,
     is_beneficiary: beneficiaryOf.has(p.tournament_id),
   }));
+  const isClosed = (r: { status: string; review_note: string | null }) =>
+    r.status === "rejected" && r.review_note === EARLY_PAYOUT_CLOSED_NOTE;
   const unsent = (requests.data ?? []).map((r) => ({
     id: `request-${r.id}`,
     tournament_id: r.tournament_id,
@@ -159,9 +164,10 @@ async function handleGet(
     kind: "early",
     amount_cents: r.amount_cents,
     status: "pending",
-    request_status: r.status,
+    request_status: isClosed(r) ? "closed" : r.status,
     reason: r.reason,
-    review_note: r.status === "rejected" ? r.review_note : null,
+    review_note:
+      r.status === "rejected" && !isClosed(r) ? r.review_note : null,
     failure_reason: null,
     chip_receipt_url: null,
     created_at: r.requested_at,

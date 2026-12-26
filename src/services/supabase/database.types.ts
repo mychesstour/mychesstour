@@ -1730,6 +1730,9 @@ isOneToOne: false
 "close_chargeback":
 { Args: { "p_admin_id": string,"p_chargeback_id": number }; Returns: string
                            },
+"close_unreviewed_early_payout_requests":
+{ Args: never; Returns: (number)[]
+                           },
 "commission_rate_at":
 { Args: { "p_at": string,"p_plan": Database["public"]['Enums']["pricing_plan"] }; Returns: {
               "cancelled_at": string | null,

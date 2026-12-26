@@ -76,6 +76,10 @@ vi.mock("@/services/payouts/balance", () => ({
   checkChipSendBalance: mockCheckBalance,
 }));
 const { mockWinnerReminders } = vi.hoisted(() => ({ mockWinnerReminders: vi.fn() }));
+const { mockCloseUnreviewed } = vi.hoisted(() => ({ mockCloseUnreviewed: vi.fn() }));
+vi.mock("@/services/payouts/unreviewed", () => ({
+  closeUnreviewedEarlyRequests: mockCloseUnreviewed,
+}));
 vi.mock("@/services/prizes/winner-reminders", () => ({
   sendWinnerReminders: mockWinnerReminders,
 }));
@@ -162,6 +166,7 @@ describe("POST /api/v1/cron/payouts", () => {
     mockRegisterBanks.mockResolvedValue(BANK_ZERO);
     mockCheckBalance.mockResolvedValue({ balance_cents: 50000, threshold_cents: 2000, low: false });
     mockWinnerReminders.mockResolvedValue({ reminders: 0, emailed: 0, failed: 0 });
+    mockCloseUnreviewed.mockResolvedValue({ closed: 0 });
     vi.spyOn(console, "info").mockImplementation(() => {});
     vi.spyOn(console, "warn").mockImplementation(() => {});
     vi.spyOn(console, "error").mockImplementation(() => {});
@@ -504,6 +509,28 @@ describe("POST /api/v1/cron/payouts", () => {
     const body = await res.json();
     expect(body.data.sweep).toBeNull();
     expect(mockExecute).not.toHaveBeenCalled();
+  });
+
+  it("closes unreviewed early requests before the sweep works out what is payable", async () => {
+    mockCloseUnreviewed.mockResolvedValue({ closed: 2 });
+    setRpcs([]);
+
+    const res = await authed();
+    expect((await res.json()).data.unreviewed).toEqual({ closed: 2 });
+    const listed = mockRpc.mock.calls.findIndex(([name]) => name === "list_payable_tournaments");
+    expect(mockCloseUnreviewed.mock.invocationCallOrder[0]).toBeLessThan(
+      mockRpc.mock.invocationCallOrder[listed],
+    );
+  });
+
+  it("500s when unreviewed early requests can't be closed, but still runs the sweep", async () => {
+    mockCloseUnreviewed.mockRejectedValue(new Error("db down"));
+    setRpcs([]);
+    const res = await authed();
+    expect(res.status).toBe(500);
+    const body = await res.json();
+    expect(body.data.unreviewed).toBeNull();
+    expect(body.data.sweep).not.toBeNull();
   });
 
   it("reminds organizers to enter winners after the payout sweep, and reports it", async () => {
