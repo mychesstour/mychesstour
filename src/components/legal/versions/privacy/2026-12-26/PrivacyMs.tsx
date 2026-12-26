@@ -239,12 +239,10 @@ export default function PrivacyMs({ variant }: LegalContentProps) {
               <tr>
                 <td>Profil pemain awam</td>
                 <td>
-                  Jika anda mempunyai ID FIDE atau ID penarafan kebangsaan,
-                  nama, jantina, kewarganegaraan dan ID tersebut kekal terbuka
-                  kepada umum selepas akaun anda dipadamkan, kerana FIDE dan
-                  persekutuan kebangsaan sudah menerbitkannya. Jika anda tidak
-                  mempunyai kedua-duanya, seluruh profil dipadamkan bersama
-                  akaun anda
+                  Dipadamkan bersama akaun anda, walaupun anda mempunyai ID FIDE
+                  atau ID penarafan kebangsaan. FIDE dan persekutuan kebangsaan
+                  menerbitkan rekod mereka sendiri tentang anda, yang tidak
+                  dapat kami padamkan
                 </td>
               </tr>
               <tr>
@@ -258,7 +256,7 @@ export default function PrivacyMs({ variant }: LegalContentProps) {
                 <td>Keputusan, pasangan dan rekod pendaftaran kejohanan</td>
                 <td>
                   Disimpan selama-lamanya. Selepas akaun dipadamkan, rekod ini
-                  memaparkan nama anda hanya jika profil pemain awam anda kekal
+                  tidak lagi memaparkan nama anda
                 </td>
               </tr>
               <tr>

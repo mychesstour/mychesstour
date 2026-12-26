@@ -224,11 +224,9 @@ export default function PrivacyEn({ variant }: LegalContentProps) {
               <tr>
                 <td>Public player profile</td>
                 <td>
-                  If you have a FIDE ID or a national rating ID, your name,
-                  gender, nationality and those IDs stay public after your
-                  account is deleted, as FIDE and the national federation
-                  already publish them. If you have neither, the whole profile
-                  is deleted with your account
+                  Deleted with your account, even if you have a FIDE ID or a
+                  national rating ID. FIDE and the national federation publish
+                  their own records of you, which we can&apos;t delete
                 </td>
               </tr>
               <tr>
@@ -241,8 +239,8 @@ export default function PrivacyEn({ variant }: LegalContentProps) {
               <tr>
                 <td>Tournament results, pairings and registration records</td>
                 <td>
-                  Kept indefinitely. After account deletion they show your name
-                  only if your public player profile stays
+                  Kept indefinitely. After account deletion they no longer show
+                  your name
                 </td>
               </tr>
               <tr>

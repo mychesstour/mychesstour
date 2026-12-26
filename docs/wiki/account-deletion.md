@@ -10,13 +10,12 @@ From the moment `deleted_at` is set, the public can't see the player: their prof
 
 ## Changes planned in #1050
 
-Decided on 2026-12-25 and published in the Privacy Policy, but not built yet:
+Decided on 2026-12-26, but not built yet:
 
-- **A player with a FIDE ID or a national rating ID keeps their public profile**: the `players` row (name, gender, nationality and the IDs) stays without an account. The avatar, `player_details`, OKU card and consents go.
-- **A player with neither is deleted completely**, as below. Their entries stay without a name.
+- **Every player is deleted completely**, as below, with or without a FIDE ID or a national rating ID. Their entries stay without a name. Our copy of their FIDE or national rating record goes too.
 - **An organization's owner can't delete their account** until they transfer ownership (#959) or delete the organization (#676).
 
-The steps below delete the `players` row in every case, so until #1050 is built, don't run them for a player with either ID.
+The steps below don't delete our copy of the FIDE or national rating record yet.
 
 ## What goes and what stays
 
