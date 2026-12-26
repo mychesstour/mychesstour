@@ -1,7 +1,7 @@
 "use client";
 
 import { useLocale, useTranslations } from "next-intl";
-import { Link } from "@/i18n/navigation";
+import { Link, useRouter } from "@/i18n/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { TournamentDetail, Restrictions } from "../../types";
 import { formatRm, formatRmExact } from "@/app/[locale]/tournaments/utils";
@@ -68,7 +68,9 @@ interface Entry {
 
 interface CheckoutErrorBody {
   error?: {
+    code?: string;
     message?: string;
+    now?: string;
     items?: { participant_id: string; message: string }[];
   };
 }
@@ -127,6 +129,7 @@ export default function RegisterForm({
   const t = useTranslations("Register");
   const tIneligible = useTranslations("Register.ineligible");
   const locale = useLocale();
+  const router = useRouter();
   const describe = useFeeDescriber(tournament.timezone);
   const [players] = useState<CartPlayer[]>(
     () =>
@@ -149,7 +152,7 @@ export default function RegisterForm({
     );
     return wanted.length > 0 ? wanted : available.slice(0, 1);
   });
-  const [now] = useState(() => new Date());
+  const [now, setNow] = useState(() => new Date());
   const [initialTiers] = useState<Record<string, number | undefined>>(() =>
     Object.fromEntries(
       players.map((p) => [
@@ -271,6 +274,7 @@ export default function RegisterForm({
                     participant_id: entry.player.id,
                   },
             ),
+            total_cents: totalCents,
           } satisfies RegistrationRequest),
         },
       );
@@ -279,7 +283,7 @@ export default function RegisterForm({
       const nextUrl = json.data?.checkout_url ?? json.data?.redirect_url;
       if (res.ok && nextUrl) {
         setStatus("redirecting");
-        window.location.href = nextUrl;
+        window.location.assign(nextUrl);
         return;
       }
       const items = json.data?.items ?? [];
@@ -303,6 +307,10 @@ export default function RegisterForm({
         );
         setStatus("success");
         return;
+      }
+      if (json.error?.code === "PRICE_CHANGED" && json.error.now) {
+        setNow(new Date(json.error.now));
+        router.refresh();
       }
       setServerErrors(
         Object.fromEntries(

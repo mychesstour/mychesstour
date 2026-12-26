@@ -2,7 +2,9 @@
 -- DB regression test for start_checkout's pricing (#1111):
 --   P1  the price is the fee row's amount, less the early-bird discount before
 --       early_bird_until, plus the late fee from late_from; the line, the
---       registration and the attempt carry the fee row and that price
+--       registration and the attempt carry the fee row and that price. A
+--       price above the total the payer was shown is PRICE_CHANGED, with
+--       nothing written; the same or a lower one goes through
 --   P2  each tier's conditions, refused as FEE_NOT_ELIGIBLE:
 --       titled_players  a title in titles
 --       rating_based    the rating the tournament is rated on within
@@ -101,6 +103,7 @@ DECLARE
   v_reg           registrations;
   v_old_attempt   uuid;
   v_count         integer;
+  v_detail        text;
 BEGIN
   v_owner := test.account('ck-owner@test.local');
   PERFORM test.account('ck-member@test.local', 'M', 'C', v_member_auth);
@@ -168,6 +171,29 @@ BEGIN
   v_res := start_checkout(v_payer, v_late, pg_temp.cart(v_rated, 1));
   IF (v_res -> 'items' -> 0 ->> 'gross_amount_cents')::integer <> 11500 THEN
     RAISE EXCEPTION 'P1 FAIL: the late price should be 10000 + 1500, got %', v_res;
+  END IF;
+  SELECT * INTO v_reg FROM registrations WHERE tournament_id = v_late AND player_id = v_rated;
+  SELECT count(*) INTO v_count FROM checkout_attempts;
+  BEGIN
+    PERFORM start_checkout(v_payer, v_late, pg_temp.cart(v_rated, 1), 10000);
+    RAISE EXCEPTION 'P1 FAIL: charged 11500 to a payer who was shown 10000';
+  EXCEPTION WHEN raise_exception THEN
+    GET STACKED DIAGNOSTICS v_detail = PG_EXCEPTION_DETAIL;
+    IF SQLERRM NOT LIKE 'PRICE_CHANGED%' THEN RAISE; END IF;
+    IF v_detail <> '11500' THEN
+      RAISE EXCEPTION 'P1 FAIL: the detail should be the new total, got %', v_detail;
+    END IF;
+  END;
+  IF (SELECT count(*) FROM checkout_attempts) <> v_count
+     OR (SELECT r.current_payment_id FROM registrations r WHERE r.id = v_reg.id) <> v_reg.current_payment_id
+     OR (SELECT a.status FROM checkout_attempts a JOIN payments p ON p.checkout_attempt_id = a.id
+         WHERE p.id = v_reg.current_payment_id) <> 'pending' THEN
+    RAISE EXCEPTION 'P1 FAIL: a changed price should write nothing and leave the open attempt alone';
+  END IF;
+  PERFORM start_checkout(v_payer, v_late, pg_temp.cart(v_rated, 1), 11500);
+  v_res := start_checkout(v_payer, v_late, pg_temp.cart(v_rated, 1), 12000);
+  IF (v_res ->> 'total_gross_cents')::integer <> 11500 THEN
+    RAISE EXCEPTION 'P1 FAIL: a lower price than shown should be charged as it is, got %', v_res;
   END IF;
   RAISE NOTICE 'P1 PASS — early-bird and late prices, carried by the line, registration and attempt';
 

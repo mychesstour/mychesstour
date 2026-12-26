@@ -34,6 +34,7 @@ import { apiLocale, errorText, withRequestLocale } from "@/i18n/api-locale";
 import { hasDates, hasDeadline } from "@/lib/tournaments/scheduled";
 import { ratingColumnsOf } from "@/lib/fide/rating";
 import { restrictionsOf } from "@/lib/tournaments/restrictions";
+import { formatRmExact } from "@/app/[locale]/tournaments/utils";
 
 const PROFILE_COLUMNS =
   "id, user_id, first_name, last_name, ...player_details(date_of_birth), gender, oku_verified, fide_id, national_rating_id, nationality, fide:current_fide_rating(standard, rapid, blitz), fide_player:fide_players!fide_id(name, title), mcf:current_mcf_rating(rating)";
@@ -94,6 +95,15 @@ const raceResponse = () =>
   errorResponse("ALREADY_REGISTERED", errorText("registrationChanged"), 409);
 const feeNotEligibleResponse = () =>
   errorResponse("FEE_NOT_ELIGIBLE", errorText("feeNotEligible"), 422);
+const priceChangedResponse = (totalCents: number) =>
+  errorResponse(
+    "PRICE_CHANGED",
+    errorText("priceChanged", {
+      price: formatRmExact(totalCents, apiLocale()),
+    }),
+    409,
+    { total_cents: totalCents, now: new Date().toISOString() },
+  );
 
 function alreadyRegisteredMessage(subject: PlayerSubject | null): string {
   return subject
@@ -418,7 +428,11 @@ type StartResult =
   | { ok: true; checkout: StartedCheckout; superseded: string[] }
   | { ok: false; retry: boolean; response: NextResponse };
 
-function startError(error: { code?: string; message?: string }): StartResult {
+function startError(error: {
+  code?: string;
+  message?: string;
+  details?: string | null;
+}): StartResult {
   const message = error.message ?? "";
   const fail = (response: NextResponse): StartResult => ({
     ok: false,
@@ -443,6 +457,8 @@ function startError(error: { code?: string; message?: string }): StartResult {
   if (message.startsWith("ALREADY_REGISTERED")) return fail(raceResponse());
   if (message.startsWith("FEE_NOT_ELIGIBLE"))
     return fail(feeNotEligibleResponse());
+  if (message.startsWith("PRICE_CHANGED"))
+    return fail(priceChangedResponse(Number(error.details)));
   if (message.startsWith("Tournament is full")) {
     return fail(capacityFullResponse());
   }
@@ -461,6 +477,7 @@ async function startCheckout(
   payerId: string,
   tournamentId: string,
   cart: CartItem[],
+  shownTotalCents: number,
 ): Promise<StartResult> {
   const { data, error } = await supabaseAdmin.rpc("start_checkout", {
     p_payer_user_id: payerId,
@@ -469,6 +486,7 @@ async function startCheckout(
       player_id: item.participantId,
       entry_fee_id: item.entryFeeId,
     })),
+    p_shown_total_cents: shownTotalCents,
   });
   if (error) return startError(error);
 
@@ -674,7 +692,12 @@ async function handlePost(
     );
     if (live) return live;
 
-    const started = await startCheckout(userId, tournamentId, cart);
+    const started = await startCheckout(
+      userId,
+      tournamentId,
+      cart,
+      parsed.shownTotalCents,
+    );
     if (!started.ok) {
       lastResponse = started.response;
       if (started.retry) continue;
