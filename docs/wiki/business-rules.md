@@ -88,7 +88,8 @@ A **guardian** acts for someone under 18. A **helper** acts for an adult. Either
 - Explicit consent to use health data is needed before an OKU card can be uploaded. Withdrawing it deletes the card.
 - An admin approves or rejects the card, and a rejection needs a note. A new upload goes back to pending.
 - An approved card gives the OKU badge and the OKU entry fee.
-- A player's age and approved OKU status are public. **Planned:** neither is. Approved OKU status is health data, so only the organizers of tournaments the player enters see it.
+- A player's age and approved OKU status are public. **Planned (#1180):** neither is. Approved OKU status is health data, so only the organizers of tournaments the player enters see it.
+- **Planned (#1180):** the winner of an OKU prize is named publicly, like any other winner. The consent given when the card is uploaded says so. If it's withdrawn, the name is hidden on that prize.
 - The date of birth and the card are private, except that an organizer sees the date of birth of players registered for their tournament.
 
 ## Ratings and titles
@@ -316,8 +317,8 @@ These rules follow Malaysia's Personal Data Protection Act 2010 (PDPA). A lawyer
 **What organizers see**
 
 - An organizer sees and can export the players registered for their tournament: name, gender, date of birth, nationality, ratings and whether they are verified OKU. Today this has no end date.
-- **Planned:** both stop on the 3rd day after the tournament ends, when the results become final. The organizer keeps the results and the money totals.
-- **Planned:** the Organizer Agreement says an organizer uses players' data only to run that tournament, and then deletes their copies.
+- **Planned (#1181):** both stop on the 3rd day after the tournament ends, when the results become final. For a cancelled tournament, that's the 3rd day after its planned last day. The organizer keeps the results and the money totals.
+- **Planned (#1181):** the Organizer Agreement says an organizer uses players' data only to run that tournament, and then deletes their copies.
 
 **If data leaks**
 
@@ -334,8 +335,8 @@ See [account-deletion.md](./account-deletion.md), [organization-offboarding.md](
 **Accounts**
 
 - **Planned (#1050):** an account is deleted 30 days after its owner asks. Until then, signing in brings it back (#1051).
-- **Planned:** an account that has paid is closed after 30 days instead. Only what proves its payments is kept, and that is deleted when those records can be (see Records below).
-- **Planned:** an account nobody has signed in to for 60 months is deleted. Its owner is emailed 90 days, 30 days and 1 day before, and signing in keeps the account.
+- **Planned (#1050):** an account that has paid is closed after 30 days instead. Only what proves its payments is kept, and that is deleted when those records can be (see Records below).
+- **Planned (#1182):** an account inactive for 60 months is deleted. Its owner is emailed 90 days, 30 days and 1 day before, and signing in keeps the account.
 - An account can't be deleted while it acts for a dependent. **Planned (#1050):** nor while it owns an organization. The owner first transfers it (#959) or deletes it (#676).
 
 **Players**
@@ -367,17 +368,17 @@ See [account-deletion.md](./account-deletion.md), [organization-offboarding.md](
 
 **Records**
 
-- Money records are kept for at least 7 years. **Planned:** the 7 years count from the end of the year in which the tax return covering them is filed, not from the payment.
+- Money records are kept for at least 7 years. **Planned (#1050):** the 7 years count from the end of the year in which the tax return covering them is filed, not from the payment.
 - Audit logs, the history of who changed what, are kept for 1 year, money included.
-- Bug reports are kept for good. A report loses its link to the account when the account is deleted. **Planned:** a report is deleted after 1 year, and personal details in it are removed sooner when someone asks, from its public GitHub issue too.
+- Bug reports are kept for good. A report loses its link to the account when the account is deleted. **Planned (#1183):** a report is deleted after 1 year. Its public GitHub issue stays, with no name, email or account in it. Personal details someone typed in a report are removed from both when they ask.
 - There are no database backups yet, so there is no rule for them.
-- A deleted account or organization is hidden from the public. Admins can still see it, and an organizer still sees the player in their own participant list. **Planned:** the organizer sees them only until that tournament's results are final.
+- A deleted account or organization is hidden from the public. Admins can still see it, and an organizer still sees the player in their own participant list. **Planned (#1181):** the organizer sees them only until that tournament's results are final.
 - **Planned (#1172):** an invitation is deleted 30 days after it ended.
 
 ## Open questions
 
-1. **Accounts that have paid.** An accountant confirms how the 7 years are counted. [database-schema-revised.md](./database-schema-revised.md) still counts from the last payment, and #1050 and [account-deletion.md](./account-deletion.md) don't have the rule.
+1. **Accounts that have paid.** An accountant confirms how the 7 years are counted. [database-schema-revised.md](./database-schema-revised.md) still counts from the last payment, and [account-deletion.md](./account-deletion.md) doesn't have the rule.
 2. **The country of an identity document.** #1037 needs it to tell two passports apart, but the revised schema has no column for it.
 3. **Platform-paid prizes.** #1065 and #1066 add rules for them, but the platform no longer pays prizes. They can probably be closed.
-4. **Inactive accounts that can't be deleted.** An account that acts for a dependent or owns an organization can't be deleted, so what happens to it after 60 months isn't settled.
-5. **The 60 months.** The Personal Data Protection Standard 2015 asks for a disposal schedule for data inactive for 24 months. A lawyer confirms that 60 is allowed.
+4. **Inactive accounts that can't be deleted (#1182).** An account that acts for a dependent or owns an organization can't be deleted, so what happens to it after 60 months isn't settled.
+5. **The 60 months (#1182).** The Personal Data Protection Standard 2015 asks for a disposal schedule for data inactive for 24 months. A lawyer confirms that 60 is allowed.
