@@ -14,7 +14,7 @@ interface LivePayment {
 interface RegistrationRow {
   player_id: string;
   status: string;
-  current_payment_id: string | null;
+  current_payment_id: number | null;
 }
 
 export interface CartState {
@@ -46,12 +46,10 @@ export async function loadCartState(
     .select("id, checkout_attempt_id")
     .in(
       "id",
-      held.map((r) => r.current_payment_id as string),
+      held.map((r) => r.current_payment_id as number),
     );
   const attemptOf = new Map(
-    ((current ?? []) as { id: string; checkout_attempt_id: string | null }[])
-      .filter((p) => p.checkout_attempt_id)
-      .map((p) => [p.id, p.checkout_attempt_id as string]),
+    (current ?? []).map((p) => [p.id, p.checkout_attempt_id]),
   );
   const attemptIds = [...new Set(attemptOf.values())];
   if (attemptIds.length === 0) return { statusByPlayer, live: [] };
@@ -66,7 +64,7 @@ export async function loadCartState(
     supabaseAdmin
       .from("payments")
       .select(
-        "checkout_attempt_id, fee_tier, gross_amount_cents, registration:registrations!registration_id(player_id, participant:players!player_id(first_name))",
+        "checkout_attempt_id, gross_amount_cents, fee:tournament_entry_fees!payments_tournament_id_entry_fee_id_fkey(tier), registration:registrations!registration_id(player_id, participant:players!player_id(first_name))",
       )
       .in("checkout_attempt_id", attemptIds)
       .order("id"),
@@ -94,7 +92,7 @@ export async function loadCartState(
         .map((l) => ({
           participantId: l.registration?.player_id ?? "",
           name: l.registration?.participant?.first_name ?? null,
-          feeTier: l.fee_tier ?? "standard",
+          feeTier: l.fee?.tier ?? "standard",
           grossCents: l.gross_amount_cents,
         }));
       return {

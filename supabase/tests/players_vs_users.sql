@@ -50,8 +50,8 @@ DECLARE
   v_res        jsonb;
   v_reg_a      uuid;
   v_reg_b      uuid;
-  v_pay_a      uuid;
-  v_pay_b      uuid;
+  v_pay_a      bigint;
+  v_pay_b      bigint;
   v_gross      integer;
   v_count      integer;
   v_got        uuid;
@@ -84,13 +84,13 @@ BEGIN
 
   v_res := test.create_registration_with_payment(v_pa, v_tournament, 'standard', 10000);
   v_reg_a := (v_res->>'registration_id')::uuid;
-  v_pay_a := (v_res->>'payment_id')::uuid;
+  v_pay_a := (v_res->>'payment_id')::bigint;
   SELECT gross_amount_cents INTO v_gross FROM payments WHERE id = v_pay_a;
   PERFORM test.settle_registration_payment(v_pay_a, true, v_gross, 'fpx_b2c');
 
   v_res := test.create_registration_with_payment(v_pb, v_tournament, 'standard', 10000);
   v_reg_b := (v_res->>'registration_id')::uuid;
-  v_pay_b := (v_res->>'payment_id')::uuid;
+  v_pay_b := (v_res->>'payment_id')::bigint;
   PERFORM test.settle_registration_payment(v_pay_b, true, v_gross, 'visa');
 
   INSERT INTO refunds (registration_id, refund_amount_cents, reason, requested_by)

@@ -48,7 +48,7 @@ BEGIN
   ) RETURNING id INTO v_t;
 
   v_res := test.create_registration_with_payment(test.pid(p_player), v_t, 'standard', 10000);
-  PERFORM test.settle_registration_payment((v_res->>'payment_id')::uuid, true, 10000);
+  PERFORM test.settle_registration_payment((v_res->>'payment_id')::bigint, true, 10000);
   RETURN v_t;
 END $$;
 
@@ -180,7 +180,7 @@ BEGIN
   PERFORM nominate_payout_beneficiary(v_t, v_ben, v_org_owner);
   PERFORM accept_payout_nomination(v_t, v_ben_owner);
   v_res := test.create_registration_with_payment(test.pid(v_player2), v_t, 'standard', 10000);
-  PERFORM test.settle_registration_payment((v_res->>'payment_id')::uuid, true, 10000);
+  PERFORM test.settle_registration_payment((v_res->>'payment_id')::bigint, true, 10000);
 
   v_id := queue_payout(v_t, NULL, v_org_owner);
   SELECT * INTO v_po FROM payouts WHERE id = v_id;
@@ -279,7 +279,7 @@ BEGIN
   PERFORM nominate_payout_beneficiary(v_t, v_ben, v_org_owner);
   v_player2 := test.account('po-p9@test.local', 'U', 'T');
   v_res := test.create_registration_with_payment(test.pid(v_player2), v_t, 'standard', 10000);
-  PERFORM test.settle_registration_payment((v_res->>'payment_id')::uuid, true, 10000);
+  PERFORM test.settle_registration_payment((v_res->>'payment_id')::bigint, true, 10000);
   v_id := queue_payout(v_t, NULL, v_org_owner);
   IF (SELECT recipient_organization_id FROM payouts WHERE id = v_id) <> v_org THEN
     RAISE EXCEPTION '9b FAIL: an unaccepted nomination redirected the payout';
@@ -400,7 +400,7 @@ BEGIN
   END IF;
 
   v_res := test.create_registration_with_payment(test.pid(v_player2), v_id2, 'standard', 10000);
-  PERFORM test.settle_registration_payment((v_res->>'payment_id')::uuid, true, 10000);
+  PERFORM test.settle_registration_payment((v_res->>'payment_id')::bigint, true, 10000);
   IF (SELECT o.available_cents FROM list_organization_payout_overview(v_org) o WHERE o.tournament_id = v_id2) <> 9200 THEN
     RAISE EXCEPTION 'R FAIL: overview available_cents wrong';
   END IF;
@@ -468,7 +468,7 @@ BEGIN
   FOR i IN 1..p_players LOOP
     v_player := test.account('early-' || gen_random_uuid() || '@test.local', 'E', 'T');
     v_res := test.create_registration_with_payment(test.pid(v_player), v_t, 'standard', 10000);
-    PERFORM test.settle_registration_payment((v_res->>'payment_id')::uuid, true, 10000);
+    PERFORM test.settle_registration_payment((v_res->>'payment_id')::bigint, true, 10000);
   END LOOP;
 
   -- now() is the transaction's start, so "closed" has to be strictly before it.
@@ -902,7 +902,7 @@ DECLARE
   v_req      integer;
   v_claim    text;
   v_net      bigint;
-  v_pay      uuid;
+  v_pay      bigint;
 BEGIN
   SELECT id INTO v_owner_role FROM roles WHERE name = 'owner' AND scope = 'organization';
   v_owner := test.account('cg-owner@test.local', 'O', 'C');
@@ -1049,7 +1049,7 @@ BEGIN
   EXCEPTION WHEN check_violation THEN NULL;
   END;
 
-  v_pay := (record_payout_adjustment(v_t, 1500, ' TRX-1 ', v_reviewer) ->> 'payment_id')::uuid;
+  v_pay := (record_payout_adjustment(v_t, 1500, ' TRX-1 ', v_reviewer) ->> 'payment_id')::bigint;
   IF (SELECT net_payout_cents FROM tournament_payout_summary WHERE tournament_id = v_t) <> v_net + 1500
      OR (SELECT total_adjustment_cents FROM tournament_payout_summary WHERE tournament_id = v_t) <> 1500 THEN
     RAISE EXCEPTION 'C6 FAIL: the adjustment did not raise net_payout_cents by 1500';
@@ -1103,7 +1103,7 @@ DECLARE
   v_t      uuid;
   v_player uuid;
   v_reg    uuid;
-  v_pay    uuid;
+  v_pay    bigint;
 BEGIN
   INSERT INTO tournaments (
     organization_id, name, venue_name, venue_state, venue_city, timezone,

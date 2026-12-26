@@ -135,7 +135,6 @@ DECLARE
   v_pp         players;
   v_rating     integer;
   v_eligible   boolean;
-  v_tier       public.registration_fee_tier;
   v_fee_id     smallint;
   v_base_cents integer;
   v_discount   integer;
@@ -144,7 +143,7 @@ DECLARE
   v_win_end    timestamptz;
   v_reg_at     timestamptz;
   v_settled_at timestamptz;
-  new_pay_id   uuid;
+  new_pay_id   bigint;
   new_att_id   uuid;
   n_confirmed  integer := 0;
   n_failed     integer := 0;
@@ -852,19 +851,21 @@ BEGIN
   -- ===========================================================================
   -- 4. REGISTRATIONS & PAYMENTS
   --
-  -- Shaped like what the payment functions in 006 produce, not hand-rolled:
-  --   * every registration has one payment attempt (payments is a per-attempt
-  --     ledger) and points at it through registrations.current_payment_id;
+  -- Shaped like what start_checkout and settle_checkout_attempt produce, not
+  -- hand-rolled:
+  --   * every registration has one checkout attempt with one line (payments)
+  --     and points at the line through registrations.current_payment_id;
   --   * the payer is kept apart from the participant (#708): a junior's
   --     registration is the junior's (registrations.player_id), made and paid
-  --     for by their parent (checkout_attempts.payer_user_id, payments.user_id);
-  --   * amounts come from compute_registration_amounts on the tournament's own
-  --     fee for the tier, at its commission rate;
+  --     for by their parent (checkout_attempts.payer_user_id);
+  --   * amounts come from compute_registration_amounts on the standard fee,
+  --     less the early bird when it applied, at the tournament's fixed terms
+  --     (tournament_details);
   --   * end states only, because a pending_payment row whose attempt is past
   --     its due_at is something the expiry sweep would immediately cancel:
-  --       confirmed                    payment 'paid'   (settle_checkout_attempt, paid)
-  --       cancelled, payment_failed    payment 'failed' (settle_checkout_attempt, declined)
-  --       cancelled, payment_expired   payment left 'pending'
+  --       confirmed                    attempt 'paid'   (settle_checkout_attempt, paid)
+  --       cancelled, payment_failed    attempt 'failed' (settle_checkout_attempt, declined)
+  --       cancelled, payment_expired   attempt left 'pending'
   --                                    (expire_stale_pending_payments; the pending row
   --                                    is what lets a late `paid` webhook still rescue it).
   -- Players only register for published tournaments they are eligible for, and
@@ -959,18 +960,18 @@ BEGIN
       v_settled_at := v_reg_at + make_interval(mins => 2 + reg_idx % 7);
 
       -- The early bird only for a registration before it ended, so either
-      -- tier is a price the player could genuinely have been charged.
+      -- price is one the player could genuinely have been charged.
       SELECT f.id, f.amount_cents,
              CASE WHEN reg_idx % 3 <> 0 AND v_reg_at <= f.early_bird_until
                   THEN f.early_bird_discount_cents ELSE 0 END
         INTO v_fee_id, v_base_cents, v_discount
         FROM public.tournament_entry_fees f
        WHERE f.tournament_id = v_t.id AND f.tier = 'standard';
-      v_tier := CASE WHEN v_discount > 0 THEN 'early_bird' ELSE 'standard' END;
       v_base_cents := v_base_cents - v_discount;
-      SELECT * INTO v_amounts FROM compute_registration_amounts(
-        v_base_cents, v_t.commission_rate
-      );
+      SELECT a.* INTO v_amounts
+        FROM public.tournament_details d,
+             compute_registration_amounts(v_base_cents, d.commission_rate, d.commission_min_cents) a
+       WHERE d.tournament_id = v_t.id;
 
       INSERT INTO public.registrations (
         player_id, tournament_id, entry_fee_id, status,
@@ -1011,27 +1012,12 @@ BEGIN
       ) RETURNING id INTO new_att_id;
 
       INSERT INTO public.payments (
-        type, tournament_id, registration_id, user_id, organization_id,
-        gross_amount_cents, platform_fee_cents, net_amount_cents,
-        fee_tier, currency, payment_method, checkout_attempt_id,
-        status, paid_at, created_at
+        checkout_attempt_id, registration_id, tournament_id, entry_fee_id,
+        gross_amount_cents, platform_fee_cents, net_amount_cents
       ) VALUES (
-        'registration', v_t.id, new_reg_id, payer_user_ids[i], v_t.organization_id,
+        new_att_id, new_reg_id, v_t.id, v_fee_id,
         v_amounts.gross_amount_cents, v_amounts.platform_fee_cents,
-        v_amounts.net_amount_cents,
-        v_tier,
-        'MYR',
-        CASE WHEN reg_status = 'confirmed'
-          THEN (ARRAY['fpx_b2c','visa','mastercard','dnqr','fpx_b2c'])[(reg_idx % 5) + 1]
-        END,
-        new_att_id,
-        CASE reg_status
-          WHEN 'confirmed'      THEN 'paid'::payment_status
-          WHEN 'payment_failed' THEN 'failed'::payment_status
-          ELSE                       'pending'::payment_status
-        END,
-        CASE WHEN reg_status = 'confirmed' THEN v_settled_at END,
-        v_reg_at
+        v_amounts.net_amount_cents
       ) RETURNING id INTO new_pay_id;
 
       UPDATE public.registrations SET current_payment_id = new_pay_id WHERE id = new_reg_id;

@@ -26,7 +26,7 @@ DECLARE
   v_soon      uuid;
   v_user_a uuid; v_user_b uuid; v_user_c uuid; v_stranger uuid;
   v_reg_a  uuid; v_reg_b  uuid; v_reg_c  uuid;
-  v_pay    uuid;
+  v_pay    bigint;
   v_res    jsonb;
   v_gross  integer;
   v_request integer;
@@ -77,7 +77,7 @@ BEGIN
   -- A and B paid; C is still mid-checkout.
   v_res := test.create_registration_with_payment(test.pid(v_user_a), v_t, 'standard', 10000);
   v_reg_a := (v_res->>'registration_id')::uuid;
-  v_pay := (v_res->>'payment_id')::uuid;
+  v_pay := (v_res->>'payment_id')::bigint;
   SELECT gross_amount_cents INTO v_gross FROM payments WHERE id = v_pay;
   PERFORM test.settle_registration_payment(v_pay, true, v_gross, 'fpx_b2c');
   UPDATE checkout_attempts SET chip_purchase_id = 'rs-purchase-a'
@@ -85,7 +85,7 @@ BEGIN
 
   v_res := test.create_registration_with_payment(test.pid(v_user_b), v_t, 'standard', 10000);
   v_reg_b := (v_res->>'registration_id')::uuid;
-  v_pay := (v_res->>'payment_id')::uuid;
+  v_pay := (v_res->>'payment_id')::bigint;
   PERFORM test.settle_registration_payment(v_pay, true, v_gross, 'visa');
   UPDATE checkout_attempts SET chip_purchase_id = 'rs-purchase-b'
     WHERE id = (SELECT checkout_attempt_id FROM payments WHERE id = v_pay);
@@ -94,7 +94,7 @@ BEGIN
   v_reg_c := (v_res->>'registration_id')::uuid;
 
   v_res := test.create_registration_with_payment(test.pid(v_user_a), v_soon, 'standard', 10000);
-  v_pay := (v_res->>'payment_id')::uuid;
+  v_pay := (v_res->>'payment_id')::bigint;
   PERFORM test.settle_registration_payment(v_pay, true, v_gross, 'visa');
 
   -- ===== R1: a paid tournament's dates can't be edited ======================

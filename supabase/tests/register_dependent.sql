@@ -37,7 +37,7 @@ DECLARE
   v_former      uuid;
   v_res         jsonb;
   v_reg         uuid;
-  v_pay         uuid;
+  v_pay         bigint;
   v_row         record;
   v_count       integer;
   v_state       text;
@@ -84,7 +84,7 @@ BEGIN
   -- ===== R1 ===============================================================
   v_res := test.create_registration_with_payment(test.pid(v_child), v_tournament, 'standard', 4000, p_payer_user_id => v_guardian);
   v_reg := (v_res->>'registration_id')::uuid;
-  v_pay := (v_res->>'payment_id')::uuid;
+  v_pay := (v_res->>'payment_id')::bigint;
 
   SELECT r.player_id, p.user_id AS payer
     INTO v_row
@@ -100,7 +100,7 @@ BEGIN
   -- ===== R2 ===============================================================
   v_res := test.create_registration_with_payment(test.pid(v_stranger), v_tournament, 'standard', 4000);
   SELECT user_id AS payer INTO v_row FROM payments
-    WHERE id = (v_res->>'payment_id')::uuid;
+    WHERE id = (v_res->>'payment_id')::bigint;
   IF v_row.payer IS DISTINCT FROM v_stranger THEN
     RAISE EXCEPTION 'R2 FAIL: a self registration was paid by %', v_row.payer;
   END IF;
@@ -134,7 +134,7 @@ BEGIN
   -- ===== R5 ===============================================================
   v_res := test.create_registration_with_payment(test.pid(v_adult), v_tournament, 'standard', 4000);
   v_reg := (v_res->>'registration_id')::uuid;
-  PERFORM test.settle_registration_payment((v_res->>'payment_id')::uuid, false, NULL);
+  PERFORM test.settle_registration_payment((v_res->>'payment_id')::bigint, false, NULL);
 
   v_res := test.start_new_payment_attempt(v_reg, 'standard', 4000, p_payer_user_id => v_helper);
   SELECT p.user_id AS payer INTO v_row
@@ -144,7 +144,7 @@ BEGIN
     RAISE EXCEPTION 'R5 FAIL: after the helper''s retry the row is %', row_to_json(v_row);
   END IF;
 
-  PERFORM test.settle_registration_payment((v_res->>'payment_id')::uuid, false, NULL);
+  PERFORM test.settle_registration_payment((v_res->>'payment_id')::bigint, false, NULL);
   v_res := test.start_new_payment_attempt(v_reg, 'standard', 4000, p_payer_user_id => v_adult);
   SELECT p.user_id AS payer INTO v_row
     FROM registrations r JOIN payments p ON p.id = r.current_payment_id
@@ -153,7 +153,7 @@ BEGIN
     RAISE EXCEPTION 'R5 FAIL: after the player''s own retry the row is %', row_to_json(v_row);
   END IF;
 
-  PERFORM test.settle_registration_payment((v_res->>'payment_id')::uuid, false, NULL);
+  PERFORM test.settle_registration_payment((v_res->>'payment_id')::bigint, false, NULL);
   SELECT current_payment_id::text INTO v_state FROM registrations WHERE id = v_reg;
   BEGIN
     PERFORM test.start_new_payment_attempt(v_reg, 'standard', 4000, p_payer_user_id => v_stranger);

@@ -52,7 +52,7 @@ interface ExistingRegistration {
   id: string;
   player_id: string;
   status: string;
-  current_payment_id: string | null;
+  current_payment_id: number | null;
 }
 
 interface ItemProblem {
@@ -285,7 +285,7 @@ async function loadLiveAttempts(
     .select("id, checkout_attempt_id")
     .in(
       "id",
-      live.map((r) => r.current_payment_id as string),
+      live.map((r) => r.current_payment_id as number),
     );
   const attemptOfPayment = new Map(
     (current ?? []).flatMap((p) =>

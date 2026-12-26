@@ -22,8 +22,8 @@ DECLARE
   v_user_f uuid; v_user_g uuid; v_user_h uuid; v_user_i uuid;
   v_res    jsonb;
   v_reg    uuid;
-  v_pay_a  uuid;
-  v_pay_b  uuid;
+  v_pay_a  bigint;
+  v_pay_b  bigint;
   v_gross  integer;
   v_pay    text;
   v_regst  text;
@@ -61,7 +61,7 @@ BEGIN
   -- ===== S1 (#1): decline, then retry-success on the SAME payment ===========
   v_res   := test.create_registration_with_payment(test.pid(v_user_a), v_tournament, 'standard', 4000);
   v_reg   := (v_res->>'registration_id')::uuid;
-  v_pay_a := (v_res->>'payment_id')::uuid;
+  v_pay_a := (v_res->>'payment_id')::bigint;
   SELECT gross_amount_cents INTO v_gross FROM payments WHERE id = v_pay_a;
 
   PERFORM test.settle_registration_payment(v_pay_a, false, NULL);                 -- purchase.payment_failure
@@ -83,11 +83,11 @@ BEGIN
   -- ===== S2 (#2/#4): supersede A with B, then a late paid for A =============
   v_res   := test.create_registration_with_payment(test.pid(v_user_b), v_tournament, 'standard', 4000);
   v_reg   := (v_res->>'registration_id')::uuid;
-  v_pay_a := (v_res->>'payment_id')::uuid;
+  v_pay_a := (v_res->>'payment_id')::bigint;
   SELECT gross_amount_cents INTO v_gross FROM payments WHERE id = v_pay_a;
 
   v_res   := test.start_new_payment_attempt(v_reg, 'standard', 4000); -- A superseded by B
-  v_pay_b := (v_res->>'payment_id')::uuid;
+  v_pay_b := (v_res->>'payment_id')::bigint;
 
   PERFORM test.settle_registration_payment(v_pay_a, true, v_gross);   -- late paid for the superseded A
 
@@ -104,7 +104,7 @@ BEGIN
   -- ===== S3a: duplicate paid is idempotent =================================
   v_res   := test.create_registration_with_payment(test.pid(v_user_c), v_tournament, 'standard', 4000);
   v_reg   := (v_res->>'registration_id')::uuid;
-  v_pay_a := (v_res->>'payment_id')::uuid;
+  v_pay_a := (v_res->>'payment_id')::bigint;
   SELECT gross_amount_cents INTO v_gross FROM payments WHERE id = v_pay_a;
   v_res := test.settle_registration_payment(v_pay_a, true, v_gross, 'visa');
   IF (v_res->>'newly_confirmed')::boolean IS NOT TRUE THEN
@@ -128,7 +128,7 @@ BEGIN
   -- ===== S3b: amount mismatch leaves it untouched ==========================
   v_res   := test.create_registration_with_payment(test.pid(v_user_d), v_tournament, 'standard', 4000);
   v_reg   := (v_res->>'registration_id')::uuid;
-  v_pay_a := (v_res->>'payment_id')::uuid;
+  v_pay_a := (v_res->>'payment_id')::bigint;
   SELECT gross_amount_cents INTO v_gross FROM payments WHERE id = v_pay_a;
   v_res := test.settle_registration_payment(v_pay_a, true, v_gross + 1);  -- wrong amount
   IF (v_res->>'newly_confirmed')::boolean IS NOT FALSE THEN
@@ -147,7 +147,7 @@ BEGIN
   -- ===== S3c: paid is protected from a stray late failure ==================
   v_res   := test.create_registration_with_payment(test.pid(v_user_e), v_tournament, 'standard', 4000);
   v_reg   := (v_res->>'registration_id')::uuid;
-  v_pay_a := (v_res->>'payment_id')::uuid;
+  v_pay_a := (v_res->>'payment_id')::bigint;
   SELECT gross_amount_cents INTO v_gross FROM payments WHERE id = v_pay_a;
   PERFORM test.settle_registration_payment(v_pay_a, true,  v_gross);  -- paid
   PERFORM test.settle_registration_payment(v_pay_a, false, NULL);     -- stray late failure
@@ -161,7 +161,7 @@ BEGIN
   -- ===== S4: expiry terminalizes a stale hold but leaves the payment pending =
   v_res   := test.create_registration_with_payment(test.pid(v_user_f), v_tournament, 'standard', 4000);
   v_reg   := (v_res->>'registration_id')::uuid;
-  v_pay_a := (v_res->>'payment_id')::uuid;
+  v_pay_a := (v_res->>'payment_id')::bigint;
   SELECT gross_amount_cents INTO v_gross FROM payments WHERE id = v_pay_a;
   PERFORM test.lapse_hold(v_reg);
 
@@ -192,10 +192,10 @@ BEGIN
   -- fresh confirmation, or the player is emailed twice.
   v_res   := test.create_registration_with_payment(test.pid(v_user_g), v_tournament, 'standard', 4000);
   v_reg   := (v_res->>'registration_id')::uuid;
-  v_pay_a := (v_res->>'payment_id')::uuid;
+  v_pay_a := (v_res->>'payment_id')::bigint;
   SELECT gross_amount_cents INTO v_gross FROM payments WHERE id = v_pay_a;
   v_res   := test.start_new_payment_attempt(v_reg, 'standard', 4000);
-  v_pay_b := (v_res->>'payment_id')::uuid;
+  v_pay_b := (v_res->>'payment_id')::bigint;
 
   v_res := test.settle_registration_payment(v_pay_b, true, v_gross);
   IF (v_res->>'newly_confirmed')::boolean IS NOT TRUE THEN
@@ -214,10 +214,10 @@ BEGIN
   -- tiers; registrations.fee_tier only follows the current attempt.
   v_res   := test.create_registration_with_payment(test.pid(v_user_h), v_tournament, 'age_based', 2000);
   v_reg   := (v_res->>'registration_id')::uuid;
-  v_pay_a := (v_res->>'payment_id')::uuid;
+  v_pay_a := (v_res->>'payment_id')::bigint;
   PERFORM test.settle_registration_payment(v_pay_a, false, NULL);
   v_res   := test.start_new_payment_attempt(v_reg, 'standard', 4000);
-  v_pay_b := (v_res->>'payment_id')::uuid;
+  v_pay_b := (v_res->>'payment_id')::bigint;
 
   SELECT fee_tier INTO v_tier_a FROM payments WHERE id = v_pay_a;
   SELECT fee_tier INTO v_tier_b FROM payments WHERE id = v_pay_b;
@@ -253,7 +253,7 @@ BEGIN
   -- ===== S9: a late paid rescue clears both cancellation fields ============
   v_res   := test.create_registration_with_payment(test.pid(v_user_i), v_tournament, 'standard', 4000);
   v_reg   := (v_res->>'registration_id')::uuid;
-  v_pay_a := (v_res->>'payment_id')::uuid;
+  v_pay_a := (v_res->>'payment_id')::bigint;
   SELECT gross_amount_cents INTO v_gross FROM payments WHERE id = v_pay_a;
   PERFORM test.lapse_hold(v_reg);
   PERFORM expire_stale_pending_payments(NULL, v_reg, NULL);
