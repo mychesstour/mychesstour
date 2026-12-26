@@ -6,6 +6,7 @@ type ErrorKey = keyof (typeof messages)["Wizard"]["prizes"]["errors"];
 type PrizeRowErrors = Partial<{ placement: ErrorKey; amount: ErrorKey }>;
 export type CategoryErrors = Partial<{
   name: ErrorKey;
+  empty: ErrorKey;
   prizes: Record<string, PrizeRowErrors>;
 }>;
 type SpecialPrizeErrors = Partial<{ name: ErrorKey; amount: ErrorKey }>;
@@ -46,6 +47,7 @@ export function validatePrizes(data: PrizesData): PrizesErrors {
     const ce: CategoryErrors = {};
     if (!cat.name.trim()) ce.name = "categoryNameRequired";
     else if (duplicate(cat.name)) ce.name = "nameDuplicate";
+    if (cat.prizes.length === 0) ce.empty = "categoryEmpty";
 
     const seen = new Set<number>();
     const prizeErrors: Record<string, PrizeRowErrors> = {};

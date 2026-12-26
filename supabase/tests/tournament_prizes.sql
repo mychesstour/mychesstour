@@ -2,7 +2,7 @@
 -- DB regression test for tournament prizes and their winners (#831, #1107):
 --   F1  replace_tournament_prizes stores categories and prizes in order,
 --       replaces them on a second call, and refuses what the table refuses
---       (bad JSON, a repeated placement, a prize with no value, a caller
+--       (bad JSON, an empty category, a repeated placement, a prize with no value, a caller
 --       without tournament.update, a missing tournament); declares_prizes
 --   U1  update_tournament saves the prizes with the rest of an edit, or
 --       nothing at all
@@ -18,6 +18,8 @@
 --   A1  entries and removals are audited under the organization
 --   S1  RLS: prizes and winners show wherever the tournament shows; clients
 --       write nothing and can't call the functions
+--   D1  deleting a winner's account keeps the prize and when the winner was
+--       entered, and clears the winner and who entered it
 --
 -- HOW TO RUN: paste into the Supabase SQL editor (service role) AFTER applying
 -- the current migrations. The whole thing runs inside a transaction that
@@ -180,6 +182,8 @@ BEGIN
     pg_temp.error_of(format('SELECT replace_tournament_prizes(%L, %L, %L)', v_draft, v_owner, '{}')), '22023 INVALID_PRIZES%');
   PERFORM pg_temp.expect_error('F1 no prizes array',
     pg_temp.error_of(format('SELECT replace_tournament_prizes(%L, %L, %L)', v_draft, v_owner, '[{"name": "Open"}]')), '22023 INVALID_PRIZES%');
+  PERFORM pg_temp.expect_error('F1 empty category',
+    pg_temp.error_of(format('SELECT replace_tournament_prizes(%L, %L, %L)', v_draft, v_owner, '[{"name": "Open", "prizes": []}]')), '22023 INVALID_PRIZES%');
   PERFORM pg_temp.expect_error('F1 repeated placement',
     pg_temp.error_of(format('SELECT replace_tournament_prizes(%L, %L, %L)', v_draft, v_owner,
       '[{"name": "Open", "prizes": [{"placement": 1, "cash_cents": 1}, {"placement": 1, "cash_cents": 2}]}]')), '23505%uq_tournament_prizes_placement%');
@@ -348,6 +352,19 @@ BEGIN
   RESET ROLE;
   PERFORM set_config('request.jwt.claims', '{}', true);
   RAISE NOTICE 'S1 PASS — prizes show with their tournament; clients write nothing';
+
+  -- ===== D1: a winner deletes their account ================================
+  IF (SELECT winner_entered_by FROM tournament_prizes WHERE id = v_first AND winner = v_p[1]) IS NULL THEN
+    RAISE EXCEPTION 'D1 SETUP: expected a winner entered by staff';
+  END IF;
+  DELETE FROM auth.users WHERE id = (SELECT user_id FROM players WHERE id = v_p[1]);
+  IF NOT EXISTS (
+    SELECT 1 FROM tournament_prizes
+    WHERE id = v_first AND winner IS NULL AND winner_entered_by IS NULL AND winner_entered_at IS NOT NULL
+  ) THEN
+    RAISE EXCEPTION 'D1 FAIL: the prize should stay, with no winner or who entered it, and still say when';
+  END IF;
+  RAISE NOTICE 'D1 PASS — a winner''s account can be deleted; the prize stays';
 
   RAISE NOTICE 'ALL SCENARIOS PASSED';
 END $$;

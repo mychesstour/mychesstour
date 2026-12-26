@@ -72,11 +72,12 @@ describe("prizeCategoriesFromInput", () => {
     expect(problem([{ name: " ", prizes: [] }])).toBe("name");
     expect(
       problem([
-        { name: "Open", prizes: [] },
-        { name: "open ", prizes: [] },
+        { name: "Open", prizes: [{ placement: 1, cash_cents: 1 }] },
+        { name: "open ", prizes: [{ placement: 1, cash_cents: 1 }] },
       ]),
     ).toBe("duplicateName");
     expect(problem([{ name: "Open" }])).toBe("notArray");
+    expect(problem([{ name: "Open", prizes: [] }])).toBe("empty");
     expect(
       problem([{ name: "Open", prizes: [{ placement: 0, cash_cents: 1 }] }]),
     ).toBe("placement");

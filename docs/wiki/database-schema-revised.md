@@ -1460,7 +1460,7 @@ Constraints on `tournament_prizes`:
 - `chk_tournament_prizes_other_described`: `(NOT ('other' = ANY (items))) OR (description IS NOT NULL)`
 - `chk_tournament_prizes_placement_positive`: `placement > 0`
 - `chk_tournament_prizes_winner_entered_at`: `(winner IS NULL) OR (winner_entered_at IS NOT NULL)`
-- `chk_tournament_prizes_winner_entered_by`: `(winner_entered_by IS NULL) OR (winner IS NOT NULL)`: cleared with the winner
+- `chk_tournament_prizes_winner_entered_by`: `(winner_entered_by IS NULL) OR (winner IS NOT NULL)`: cleared with the winner, by a trigger when the player is deleted
 
 ### winner_entry_reminders
 
@@ -1811,6 +1811,7 @@ Every index in `002_indexes.sql`, in file order, and what happens to it:
 | `tournament_prizes` | `record_tournament_winner` | `003_functions_triggers.sql` | An organizer records the winner of a prize (#831) | rewrite | `tournament_winners` is now `tournament_prizes`; `tournaments` loses `prizes`; calls `is_declared_prize`, which is dropped; calls `declared_prize_amount_cents`, which is dropped; checks `tournament.edit`, now `winner.update` |
 | `tournament_prizes` | `remove_tournament_winner` | `003_functions_triggers.sql` | An organizer takes a recorded winner back | rewrite | `tournament_winners` is now `tournament_prizes`; checks `tournament.edit`, now `winner.update` |
 | `tournament_prizes` | `declares_prizes` | `003_functions_triggers.sql` | Whether a prizes document declares any prize | rewrite | Prizes are `tournament_prizes` rows, not the `tournaments.prizes` jsonb it reads |
+| `tournament_prizes` | `clear_prize_winner_entered_by` | — | Trigger: clears `winner_entered_by` when `winner` is cleared | new | Deleting a player clears only `winner`, which `chk_tournament_prizes_winner_entered_by` would refuse |
 | `tournament_prizes` | `tournaments_awaiting_winners` | `003_functions_triggers.sql` | Published tournaments with prizes still waiting for winners (#832) | rewrite | `prize_awards` is removed; `tournament_winners` is now `tournament_prizes`; `tournaments` loses `prizes` |
 | `tournament_prizes` | `declared_prize_total_cents` | `006_payment_functions.sql` | Total prize money in a prizes document | drop | Organizers pay winners directly, no prize money through the platform |
 | `tournament_prizes` | `declared_prize_amount_cents` | `006_payment_functions.sql` | The declared amount of one prize | drop | Organizers pay winners directly, no prize money through the platform |
@@ -1938,6 +1939,7 @@ Every index in `002_indexes.sql`, in file order, and what happens to it:
 | `tournament_schedule_items` → `tournament_schedules` | `set_updated_at` | `update_updated_at_column` | drop | `updated_at` removed |
 | `tournament_schedule_items` → `tournament_schedules` | `audit_trail` | `audit_trigger_func` | drop | A public schedule with nothing riding on its changes, so not audited |
 | `tournament_winners` → `tournament_prizes` | `audit_trail` | `audit_trigger_func` | rewrite | Goes on `tournament_prizes` |
+| `tournament_prizes` | `clear_winner_entered_by` | `clear_prize_winner_entered_by` | new | A deleted player's prize keeps only when the winner was entered |
 | `tournament_cancellation_requests` | `set_updated_at` | `update_updated_at_column` | drop | `updated_at` removed |
 | `tournament_cancellation_requests` | `audit_trail` | `audit_trigger_func` | keep | Same table; only `audit_trigger_func` is rewritten |
 | `tournament_reschedule_requests` | `set_updated_at` | `update_updated_at_column` | drop | `updated_at` removed |

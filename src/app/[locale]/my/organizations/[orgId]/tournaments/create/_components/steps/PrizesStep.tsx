@@ -167,6 +167,11 @@ function PrizeCategoryBlock({
         })}
       </div>
 
+      {showErrors && catErrors.empty && (
+        <p className="input-hint error mb-2">
+          {t(`errors.${catErrors.empty}`)}
+        </p>
+      )}
       <AddRowButton onClick={onAddPrize}>{t("addPrize")}</AddRowButton>
     </div>
   );

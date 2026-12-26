@@ -42,6 +42,22 @@ describe("validatePrizes", () => {
     });
   });
 
+  it("refuses a category with no prizes", () => {
+    const errors = validatePrizes({
+      categories: [
+        open([]),
+        {
+          id: "u12",
+          name: "U12",
+          prizes: [{ id: "a", placement: 1, amount: 1 }],
+        },
+      ],
+      specialPrizes: [],
+    });
+    expect(errors.categories).toEqual({ open: { empty: "categoryEmpty" } });
+    expect(hasPrizesErrors(errors)).toBe(true);
+  });
+
   it("needs names, unique across categories and special prizes", () => {
     const errors = validatePrizes({
       categories: [
@@ -58,7 +74,7 @@ describe("validatePrizes", () => {
       ],
     });
     expect(errors.categories).toEqual({
-      x: { name: "categoryNameRequired" },
+      x: { name: "categoryNameRequired", empty: "categoryEmpty" },
       y: { name: "nameDuplicate" },
     });
     expect(errors.specialPrizes).toEqual({

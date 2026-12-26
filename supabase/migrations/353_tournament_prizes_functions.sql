@@ -37,7 +37,8 @@ $$;
 --   (P0002)                    no such tournament
 --   PRIZES_FROZEN (P0001)      a prize already has a winner
 --   INVALID_PRIZES (22023)     p_categories isn't a JSON array of objects
---                              with a prizes array
+--                              with a prizes array, or a category has no
+--                              prizes
 CREATE FUNCTION replace_tournament_prizes(
   p_tournament_id uuid,
   p_user_id       uuid,
@@ -81,6 +82,9 @@ BEGIN
   LOOP
     IF jsonb_typeof(v_category -> 'prizes') IS DISTINCT FROM 'array' THEN
       RAISE EXCEPTION 'INVALID_PRIZES: category % has no prizes array', v_n USING ERRCODE = '22023';
+    END IF;
+    IF jsonb_array_length(v_category -> 'prizes') = 0 THEN
+      RAISE EXCEPTION 'INVALID_PRIZES: category % has no prizes', v_n USING ERRCODE = '22023';
     END IF;
 
     INSERT INTO tournament_prize_categories (tournament_id, name, sort_order)
@@ -232,3 +236,19 @@ $$;
 
 REVOKE EXECUTE ON FUNCTION remove_tournament_winner(uuid, uuid, uuid) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION remove_tournament_winner(uuid, uuid, uuid) TO service_role;
+
+-- Clears who entered a winner when the winner goes. Deleting a player sets
+-- only winner to NULL (its foreign key), which
+-- chk_tournament_prizes_winner_entered_by would refuse, and with it the whole
+-- account deletion. winner_entered_at stays, so a prize whose winner was
+-- deleted can be told from one that never had a winner (#1050).
+CREATE FUNCTION clear_prize_winner_entered_by()
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = public
+AS $$
+BEGIN
+  NEW.winner_entered_by := NULL;
+  RETURN NEW;
+END;
+$$;

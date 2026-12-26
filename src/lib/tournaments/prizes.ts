@@ -40,6 +40,7 @@ type PrizesProblem =
   | "notArray"
   | "name"
   | "duplicateName"
+  | "empty"
   | "placement"
   | "duplicatePlacement"
   | "cash"
@@ -119,6 +120,7 @@ export function prizeCategoriesFromInput(raw: unknown): PrizesResult {
     names.add(key);
 
     if (!Array.isArray(r.prizes)) return { ok: false, problem: "notArray" };
+    if (r.prizes.length === 0) return { ok: false, problem: "empty" };
     const placements = new Set<number | null>();
     const prizes: PrizeInput[] = [];
     for (const rawPrize of r.prizes) {
