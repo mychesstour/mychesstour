@@ -235,6 +235,8 @@ See [refund-flow.md](./refund-flow.md) and [reschedule-flow.md](./reschedule-flo
 **Cancelling a published tournament**
 
 - The owner asks, with a reason. An admin approves or rejects, and a rejection needs a note.
+- **Planned (#1186):** registration is paused while a request is waiting. If it's rejected, registration opens again, unless it has closed in the meantime.
+- **Planned (#1186):** a request can't be approved once the tournament has started. It's closed automatically and the tournament goes ahead. Admins are reminded of a waiting request before the start date.
 - Every paid player gets back the full entry fee, except one whose bank already returned it (see Chargebacks under [Payouts](#payouts)). The organizer gives back their share and the platform its commission.
 - It's refused while a payout is being sent, or after one was sent until the organizer has paid back enough to cover the refunds.
 
