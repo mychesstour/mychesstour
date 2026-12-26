@@ -29,7 +29,7 @@ Needs a Fly.io account with a card, and [flyctl](https://fly.io/docs/flyctl/inst
 
    ```sh
    fly auth login
-   fly apps create mychesstour-chip-send
+   fly apps create mychesstour
    ```
 
 2. **Make two tokens,** one per environment, with `openssl rand -hex 32`. The proxy refuses to start unless both are 64 hex digits and they differ.
@@ -59,7 +59,7 @@ Needs a Fly.io account with a card, and [flyctl](https://fly.io/docs/flyctl/inst
 ## Check it
 
 ```sh
-P=https://mychesstour-chip-send.fly.dev
+P=https://mychesstour.fly.dev
 curl -s -o /dev/null -w '%{http_code}\n' $P/healthz                      # 204
 curl -s -o /dev/null -w '%{http_code}\n' $P/api/send/accounts            # 401: no token
 ```
