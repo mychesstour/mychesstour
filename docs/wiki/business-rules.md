@@ -319,7 +319,7 @@ See [prize-flow.md](./prize-flow.md).
 - A winner must be a registered player of the tournament who is eligible to play.
 - **Planned (#1180):** the organizer marks which prize categories and special prizes are for OKU players, with a checkbox. Only a player whose OKU card is approved when the winner is entered can win one. The tournament page tells players this before they register.
 - Winners can be entered and corrected on the last day and the 2 days after it. From the 3rd day the results are final.
-- The organizer is reminded the day after the tournament ends, and again the next day, while no winner is entered.
+- The organizer is reminded the day after the tournament ends, and again the next day, while any prize that a player could still win has no winner. The second reminder goes out on the last day winners can be entered, and says so. A prize that nobody won is left empty.
 - After the first payment prizes can only be added to. They can't change once the tournament starts.
 
 ## Personal data
