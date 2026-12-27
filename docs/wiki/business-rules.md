@@ -228,7 +228,7 @@ See [payment-flow.md](./payment-flow.md).
 - A payment that arrives after the 10 minutes still counts, and the player is registered.
 - Payment is by FPX or DuitNow QR. A free checkout skips payment.
 - A player who took a refund for a date change can't register for that tournament again.
-- **Planned (#1006):** refunding a registration that was paid for twice. Today an admin is alerted.
+- If an entry is paid for twice, the second payment is refunded in full automatically and the entry stays. The organizer is never paid for it. The payer and the admins are emailed.
 
 ## Cancellation, refunds and new dates
 
@@ -244,8 +244,8 @@ See [refund-flow.md](./refund-flow.md) and [reschedule-flow.md](./reschedule-flo
 
 **Refunds**
 
-- A player is refunded only when the tournament is cancelled or its dates change. A venue change doesn't give a refund, and neither does a player withdrawing.
-- A registration is refunded once.
+- A player is refunded only when the tournament is cancelled, its dates change, or the entry was paid for twice. A venue change doesn't give a refund, and neither does a player withdrawing.
+- Each payment is refunded once.
 - A player whose bank already returned the money isn't refunded, for a cancellation or for new dates. If the dispute is later won, they are owed the refund again: a refund that was already waiting is then sent, otherwise an admin makes it by hand in CHIP.
 
 **New dates after a player has paid**
@@ -271,6 +271,7 @@ See [payout-flow.md](./payout-flow.md).
 - Held while a cancellation, a date change, a refund or a chargeback is open.
 - If the CHIP Send balance is too low, payouts wait. One top-up is requested for all of them, with fees, and an approver must approve it in CHIP before 12 noon. The payouts go out on the next daily run.
 - A failed payout is tried again the next day. After 3 failures in a row to the same bank account, it stops until the organization changes the account or an admin's payout by hand goes through. Admins are emailed about every failed payout.
+- If CHIP completes a payout it had reported as failed, automatic or early, it's recorded and admins are emailed. A retry that hasn't gone out is stopped. If the retry goes out too, the organizer was paid twice and an admin recovers the second payout.
 
 **Early**
 
