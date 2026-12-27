@@ -229,8 +229,9 @@ A person who plays (#1000): an account holder's player record, or a dependent wi
 | `gender`                  | `gender`       | optional                              | Gender, for gender-restricted categories.                                                                 | public |
 | `nationality`             | `char(2)`      | optional                              | ISO 3166-1 alpha-2 country code, upper case. Player's nationality.                                        | public |
 | `fide_id`                 | `integer`      | optional                              | The player's FIDE id (record in `fide_players`, ratings in `fide_ratings`).                               | public |
-| `national_rating_id`      | `integer`      | optional                              | The player's MCF (national federation) id (record in `national_players`, ratings in `national_ratings`).  | public |
+| `national_rating_id`      | `integer`      | optional                              | The player's MCF (national federation) id. Its record is in `national_players` and its ratings in `national_ratings` once it's verified. | public |
 | `national_rating_country` | `char(2)`      | optional                              | The country that manages the rating system.                                                               | public |
+| `national_rating_verified` | `boolean`     | required, default `false`             | Whether the federation lists the id under the player's name (#1192). Set by the profile routes and by the monthly import (`verify_national_ids`). An unverified id has no rating, can still be changed, and is left out of public pages. | public |
 | `avatar_path`             | `varchar(255)` | optional                              | Object path of the avatar in the `avatars` bucket, inside the player's own folder; responses build the URL. | public |
 | `created_at`              | `timestamptz`  | required, default `now()`             | When the profile was created.                                                                             | public |
 | `updated_at`              | `timestamptz`  | required, default `now()`             | Last update.                                                                                              | public |
@@ -240,11 +241,14 @@ Constraints on `players`:
 - Primary key: `(id)`
 - Foreign key `user_id` → `users(id)`, on delete cascade
 - Foreign key `fide_id` → `fide_players(id)`, on delete restrict
-- Foreign key `(national_rating_id, national_rating_country)` → `national_players(id, country)`, on delete restrict
+- No foreign key from `(national_rating_id, national_rating_country)` to `national_players`: an unverified id may not be listed yet
 - Unique `(user_id)` (`uq_players_user_id`)
 - Unique `(fide_id)` (`uq_players_fide_id`)
-- Unique `(national_rating_country, national_rating_id)` (`uq_players_national_rating`): a national id is unique within its federation
+- Unique `(national_rating_country, national_rating_id)` where `national_rating_verified` (`uq_players_national_rating`): a verified national id is unique within its federation. An unverified one isn't, so a mistyped number can't block its real owner
 - `chk_players_national_rating_shape`: `(national_rating_id IS NULL) = (national_rating_country IS NULL)`
+- `chk_players_national_rating_id_positive`: `national_rating_id > 0`
+- `chk_players_national_rating_country_iso`: `national_rating_country ~ '^[A-Z]{2}$'`
+- `chk_players_national_rating_verified_has_id`: `national_rating_id IS NOT NULL OR NOT national_rating_verified`
 - `chk_players_name_not_blank`: `(btrim(first_name) <> '') AND (btrim(last_name) <> '')`
 - `chk_players_nationality_iso`: `nationality ~ '^[A-Z]{2}$'`
 - `chk_players_avatar_path_own_folder`: `(avatar_path IS NULL) OR (avatar_path ~ (('^players/' || id) || '/[^/]+$'))`

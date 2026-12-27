@@ -97,6 +97,47 @@ describe("CompleteProfilePrompt", () => {
     });
   });
 
+  it("saves an unlisted MCF ID after the player confirms the number", async () => {
+    mockFetch.mockResolvedValueOnce({
+      ok: false,
+      json: vi.fn().mockResolvedValue({
+        error: { code: "MCF_ID_UNLISTED", message: "Please check the number." },
+      }),
+    });
+    const onSaved = vi.fn();
+    render(
+      <CompleteProfilePrompt
+        missing={["national_rating_id"]}
+        onSaved={onSaved}
+      />,
+    );
+    const input = screen.getByRole("textbox");
+    const keep = "The number is right, save it";
+    const save = async (name: string) =>
+      act(async () => {
+        fireEvent.click(screen.getByRole("button", { name }));
+      });
+
+    fireEvent.change(input, { target: { value: "261200098" } });
+    await save("Save & Continue");
+    expect(screen.getByText("Please check the number.")).toBeDefined();
+    expect(onSaved).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: keep })).toBeDefined();
+
+    fireEvent.change(input, { target: { value: "261200099" } });
+    expect(screen.queryByRole("button", { name: keep })).toBeNull();
+
+    fireEvent.change(input, { target: { value: "261200098" } });
+    await save(keep);
+    expect(JSON.parse(mockFetch.mock.calls[1][1].body)).toEqual({
+      national_rating_id: 261200098,
+      accept_unlisted_national_rating_id: true,
+    });
+    expect(onSaved).toHaveBeenCalledWith({
+      national_rating_id: 261200098,
+    });
+  });
+
   it("surfaces the API error message when the PATCH fails", async () => {
     mockFetch.mockResolvedValueOnce({
       ok: false,

@@ -63,3 +63,4 @@ old one `Superseded by NNNN`, and link both ways.
 | 0038 | [CHIP Send goes through a fixed-IP proxy](0038-chip-send-goes-through-a-fixed-ip-proxy.md)             | Accepted           |
 | 0039 | [User-scoped reads go through the session client](0039-user-scoped-reads-go-through-the-session-client.md) | Accepted           |
 | 0040 | [MCF ratings are imported monthly from its published list](0040-mcf-ratings-are-imported-from-its-published-list.md) | Accepted           |
+| 0041 | [An MCF ID can be used before MCF lists it](0041-an-mcf-id-can-be-used-before-it-is-listed.md) | Accepted           |

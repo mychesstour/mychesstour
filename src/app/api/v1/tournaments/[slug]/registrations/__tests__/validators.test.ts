@@ -934,6 +934,15 @@ describe("checkRatedRequirements", () => {
     ).toBeNull();
   });
 
+  it("accepts an unconfirmed MCF ID for an MCF-rated tournament", () => {
+    expect(
+      checkRatedRequirements(
+        { is_fide_rated: false, is_national_rated: true },
+        makeProfile({ national_rating_id: 12345 }),
+      ),
+    ).toBeNull();
+  });
+
   it("flags the missing FIDE ID first when both ratings are required", async () => {
     const result = checkRatedRequirements(
       { is_fide_rated: true, is_national_rated: true },
@@ -1096,5 +1105,27 @@ describe("naming the player when a guardian registers them (#714)", () => {
     ).toBe(
       "Your profile is missing a FIDE ID required for this FIDE-rated tournament",
     );
+  });
+});
+
+describe("an unconfirmed MCF ID and a maximum rating", () => {
+  it("counts the player as unrated, so the limit lets them in", () => {
+    const profile = makeProfile({ national_rating_id: 12345 });
+    const mcfRated = {
+      formatType: "rapid",
+      isFideRated: false,
+      isMcfRated: true,
+    };
+    expect(
+      checkRestrictions({ max_rating: 1800 }, profile, mcfRated, CUTOFF),
+    ).toBeNull();
+    expect(
+      checkFeeTierEligibility(
+        feeRow({ max_rating: 1800 }),
+        profile,
+        CUTOFF,
+        mcfRated,
+      ),
+    ).toBeNull();
   });
 });

@@ -44,6 +44,8 @@ const PARTICIPANTS = [
     name: "Ahmad Ali",
     fide_id: 123456,
     rating: 1800,
+    national_rating_id: null,
+    national_rating_verified: false,
     tier: "standard",
     status: "confirmed",
     charged_back: false,
@@ -56,13 +58,16 @@ function renderClient(
   tournament: React.ComponentProps<
     typeof TournamentManageClient
   >["tournament"] = TOURNAMENT,
+  participants: React.ComponentProps<
+    typeof TournamentManageClient
+  >["participants"] = PARTICIPANTS,
 ) {
   return render(
     <TournamentManageClient
       orgId={ORG_ID}
       tournament={tournament}
       stats={{ total: 1, confirmed: 1, pending: 0 }}
-      participants={PARTICIPANTS}
+      participants={participants}
       cancellationPending={false}
       viewer={viewer}
     />,
@@ -81,6 +86,15 @@ describe("TournamentManageClient", () => {
     expect(screen.getByText("Edit Tournament")).toBeTruthy();
     expect(screen.getByRole("button", { name: /publish/i })).toBeTruthy();
     expect(screen.queryByText(/Organized by/)).toBeNull();
+  });
+
+  it("marks a participant whose MCF ID isn't confirmed", () => {
+    renderClient("organizer", TOURNAMENT, [
+      { ...PARTICIPANTS[0], national_rating_id: 261200098 },
+    ]);
+    expect(
+      screen.getByText("MCF ID 261200098, not confirmed by MCF yet"),
+    ).toBeTruthy();
   });
 
   it("shows the admin the roster read-only, without organizer actions", () => {

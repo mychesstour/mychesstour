@@ -12,7 +12,7 @@ export async function getPublicProfile(
       supabase
         .from("players")
         .select(
-          "id, first_name, last_name, gender, nationality, fide_id, national_rating_id, oku_verified, avatar_path, fide:current_fide_rating(standard, rapid, blitz), fide_player:fide_players!fide_id(name, title), mcf:current_mcf_rating(rating)",
+          "id, first_name, last_name, gender, nationality, fide_id, national_rating_id, national_rating_verified, oku_verified, avatar_path, fide:current_fide_rating(standard, rapid, blitz), fide_player:fide_players!fide_id(name, title), mcf:current_mcf_rating(rating)",
         )
         .eq("id", playerId)
         .maybeSingle(),
@@ -36,7 +36,9 @@ export async function getPublicProfile(
     fide_id: profileData?.fide_id ?? null,
     fide_rating: fideRatingOf(ratings),
     title: ratings.title,
-    national_rating_id: profileData?.national_rating_id ?? null,
+    national_rating_id: profileData.national_rating_verified
+      ? profileData.national_rating_id
+      : null,
     national_rating: ratings.national_rating,
     tournaments_joined: facts?.tournaments_joined ?? 0,
   };

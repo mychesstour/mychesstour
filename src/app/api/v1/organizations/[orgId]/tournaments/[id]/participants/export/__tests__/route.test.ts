@@ -68,6 +68,7 @@ const ENTRIES = [
     fide_id: 5701234,
     fide_rating: 1750,
     national_rating_id: 1234,
+    national_rating_verified: true,
     national_rating: 1690,
     tier: "standard",
     status: "confirmed",
@@ -88,7 +89,8 @@ const ENTRIES = [
     is_oku: false,
     fide_id: null,
     fide_rating: null,
-    national_rating_id: null,
+    national_rating_id: 261200098,
+    national_rating_verified: false,
     national_rating: null,
     tier: "student_u18",
     status: "pending_payment",
@@ -125,9 +127,9 @@ describe("GET participants/export", () => {
     const csv = await res.text();
     // Response.text() drops the BOM; check the raw bytes for it separately.
     expect(csv.split("\r\n")).toEqual([
-      "#,Title,First name,Last name,Gender,Date of birth,Nationality,OKU,FIDE ID,FIDE rating,MCF ID,National rating,Fee tier,Status,Registered (MYT)",
-      '1,WFM,Alice,"Tan, Jr.",Female,2008-03-14,Malaysia,Yes,5701234,1750,1234,1690,Standard,Confirmed,2026-11-01 10:30',
-      "2,,'=cmd,Lim,,,,No,,,,,Student U18,Pending payment,2026-11-03 00:05",
+      "#,Title,First name,Last name,Gender,Date of birth,Nationality,OKU,FIDE ID,FIDE rating,MCF ID,MCF ID confirmed,National rating,Fee tier,Status,Registered (MYT)",
+      '1,WFM,Alice,"Tan, Jr.",Female,2008-03-14,Malaysia,Yes,5701234,1750,1234,Yes,1690,Standard,Confirmed,2026-11-01 10:30',
+      "2,,'=cmd,Lim,,,,No,,,261200098,No,,Student U18,Pending payment,2026-11-03 00:05",
       "",
     ]);
   });

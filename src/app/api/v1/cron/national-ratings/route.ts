@@ -38,7 +38,7 @@ async function handlePost(request: NextRequest): Promise<NextResponse> {
   try {
     const result = await importMcfRatings(new Date().toISOString());
     console.info(
-      `National ratings import: ${result.listed} listed, ${result.added} added, ${result.dropped} dropped, ${result.skipped} skipped`,
+      `National ratings import: ${result.listed} listed, ${result.added} added, ${result.dropped} dropped, ${result.skipped} skipped, ${result.verified} verified`,
     );
     return NextResponse.json({ data: result }, { status: 200 });
   } catch (err) {

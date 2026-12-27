@@ -36,6 +36,7 @@ export type PlayerProfile = {
   fide_name: string | null;
   title: ChessTitle | null;
   national_rating_id: number | null;
+  national_rating_verified: boolean;
   national_rating: number | null;
 };
 
