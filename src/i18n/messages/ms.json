@@ -368,7 +368,7 @@
     "unrated": "Tanpa rating",
     "fideRated": "Rating FIDE",
     "mcfRated": "Rating MCF",
-    "timeControl": "{base} min{increment, plural, =0 {} other { + {increment} saat}}",
+    "timeControl": "{base} min{increment, plural, =0 {} other { + {increment} saat}}{delay, plural, =0 {} other { + lengah {delay} saat}}",
     "rounds": "{count} pusingan",
     "standardFee": "Standard",
     "system": "Sistem {system}",

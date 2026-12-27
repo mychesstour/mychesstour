@@ -18,11 +18,6 @@ interface Props {
   registrations: PlayerRegistration[] | null;
 }
 
-function formatTimeControl(tc: TimeControl): string {
-  return `${tc.base_minutes}+${tc.increment_seconds}`;
-}
-
-
 type BadgeKind = RegistrationStatus | "payment_failed";
 
 function StatusBadge({
@@ -113,6 +108,7 @@ interface RegistrationCardProps {
 
 function RegistrationCard({ registration, dimmed }: RegistrationCardProps) {
   const t = useTranslations("MyTournaments");
+  const tChess = useTranslations("Chess");
   const locale = useLocale();
   const formatLabel = useFormatLabel();
   const { tournament, status } = registration;
@@ -164,7 +160,11 @@ function RegistrationCard({ registration, dimmed }: RegistrationCardProps) {
               {" · "}
               {formatLabel(format.type)}
               {" · "}
-              {formatTimeControl(tc)}
+              {tChess("timeControl", {
+                base: tc.base_minutes,
+                increment: tc.increment_seconds,
+                delay: tc.delay_seconds,
+              })}
             </>
           )}
         </p>

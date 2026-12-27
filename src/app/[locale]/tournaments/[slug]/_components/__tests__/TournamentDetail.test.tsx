@@ -201,6 +201,21 @@ describe("tournament details section", () => {
     expect(html).not.toContain("+ 0 sec");
   });
 
+  it.each([
+    [0, 0, "90 min"],
+    [30, 0, "90 min + 30 sec"],
+    [0, 10, "90 min + 10 sec delay"],
+    [30, 10, "90 min + 30 sec + 10 sec delay"],
+  ])(
+    "shows increment %i and delay %i as %s",
+    (increment_seconds, delay_seconds, text) => {
+      const html = render({
+        time_control: { base_minutes: 90, increment_seconds, delay_seconds },
+      });
+      expect(html).toContain(`>${text}<`);
+    },
+  );
+
   it("renders capacity with spots remaining", () => {
     const html = render({ max_participants: 120, current_participants: 78 });
     expect(html).toContain("120");

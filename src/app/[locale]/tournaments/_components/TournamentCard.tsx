@@ -32,6 +32,7 @@ export default function TournamentCard({
   const rounds = t.format?.rounds;
   const timeBase = t.time_control?.base_minutes;
   const timeInc = t.time_control?.increment_seconds;
+  const timeDelay = t.time_control?.delay_seconds;
 
   let spotsClass = "spots-available";
 
@@ -93,6 +94,7 @@ export default function TournamentCard({
                 {tChess("timeControl", {
                   base: timeBase,
                   increment: timeInc ?? 0,
+                  delay: timeDelay ?? 0,
                 })}
               </span>
             </span>

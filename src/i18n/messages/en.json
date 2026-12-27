@@ -368,7 +368,7 @@
     "unrated": "Unrated",
     "fideRated": "FIDE Rated",
     "mcfRated": "MCF Rated",
-    "timeControl": "{base} min{increment, plural, =0 {} other { + {increment} sec}}",
+    "timeControl": "{base} min{increment, plural, =0 {} other { + {increment} sec}}{delay, plural, =0 {} other { + {delay} sec delay}}",
     "rounds": "{count, plural, one {# round} other {# rounds}}",
     "standardFee": "Standard",
     "system": "{system} System",
