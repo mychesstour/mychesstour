@@ -1,8 +1,9 @@
 name: Verification document retention
 
 # Removes business verification documents (SSM/ROS registrations and their
-# supporting evidence) 1 year after the organization is deleted, or 30 days
-# after its application is rejected
+# supporting evidence) 6 months after the organization is deleted (30 days if
+# it never published a tournament), or 30 days after its application is
+# rejected
 # (src/app/api/v1/cron/organization-documents/route.ts, #669). The policy
 # lives in organization_documents_due_for_purge() and
 # docs/wiki/organization-offboarding.md.
