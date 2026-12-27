@@ -7,7 +7,7 @@ How schema changes reach staging and production (#631). The Supabase CLI applies
 | Path                                    | What                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `supabase/migrations/010`–`495`         | The schema, rebuilt one table at a time in #1072 ([database-schema-revised.md](database-schema-revised.md#migrating-to-this-schema)). `010_privileges.sql` comes first, then each table in dependency order as `<NN><S>_<table>_<step>.sql`: S is 1 table (with its constraints and the enums it first uses), 2 indexes, 3 functions with their grants, 4 triggers, 5 RLS and policies, 6 storage, 7 views. A step with nothing in it has no file. |
-| `supabase/migrations/<14 digits>_*.sql` | Every change since the last flatten, one file each, applied in filename order.                                                                                                                                                                                                                                                                                                                                                                     |
+| `supabase/migrations/501`…`999`         | Every change since the last flatten, one file each, applied in filename order.                                                                                                                                                                                                                                                                                                                                                                     |
 | `supabase/staging/`                     | Staging-only scripts, run by hand: `seed.sql` (test data), `drop_all.sql` (local teardown), and the QA access scripts ([staging-db-access.md](staging-db-access.md)). Never run on production.                                                                                                                                                                                                                                                     |
 | `supabase/tests/`                       | SQL regression suites, run by CI on every PR ([Tests](#tests)). Each prints `ALL SCENARIOS PASSED`.                                                                                                                                                                                                                                                                                                                                                |
 
@@ -17,11 +17,10 @@ How schema changes reach staging and production (#631). The Supabase CLI applies
 
 ## Writing a migration
 
-```sh
-touch "supabase/migrations/$(date -u +%Y%m%d%H%M%S)_short_description.sql"
-```
+Name it with the next free three-digit number after the highest one in the folder, such as `502_short_description.sql`.
 
-(`npx supabase migration new short_description` does the same.)
+- **Never a timestamp,** which is what `npx supabase migration new` writes. The CLI applies files in text order, so on a fresh database `20261227…` would run between `201_…` and `203_…`, before most tables exist (#966).
+- **If another PR merges the same number first,** renumber yours. Two files can't share a version.
 
 - **Write it against the current schema:** `ALTER TABLE … ADD COLUMN`, not an edit to the `CREATE TABLE` in the table's `<NN>1_<table>_table.sql`. To change a function, copy its whole current definition into the new file as `CREATE OR REPLACE FUNCTION` and change it there, with its `REVOKE`/`GRANT` lines.
 - **No `BEGIN`, `COMMIT` or `ROLLBACK`.** The CLI runs each file in its own transaction. A file that ends it early is no longer all-or-nothing. (So no `CREATE INDEX CONCURRENTLY` either.)
@@ -66,7 +65,7 @@ The #861 review settled these for every table, new ones included:
 
 PRs don't trigger it. A PR runs the workflow file from its own branch, so it could be edited to print the database URL. The URL is therefore a secret of the `staging` GitHub environment, which only jobs on the `staging` branch and `v*` tags (release events) can use.
 
-`--include-all` lets through a migration whose timestamp is older than the newest one applied, which happens when two PRs merge in the opposite order from how they were written.
+`--include-all` lets through a migration whose number is lower than the newest one applied, which happens when two PRs merge in the opposite order from how they were written.
 
 Each migration commits or rolls back on its own. If the second of three fails, the first stays applied, the third is never tried, and the job goes red. Fix it with a new commit: the failed migration was never recorded, so you may still edit it.
 
