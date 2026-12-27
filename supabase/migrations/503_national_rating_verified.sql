@@ -1,9 +1,9 @@
 -- =============================================================================
--- 502 — National ids the federation hasn't listed yet (#1192)
+-- 503 — National ids the federation hasn't listed yet (#1192)
 --
 -- A player who has just joined their federation has a valid id before it is on
 -- the published list. players.national_rating_verified says whether the id was
--- found there under the player's name. The monthly import (501) sets it once
+-- found there under the player's name. The monthly import (502) sets it once
 -- the id is listed.
 --
 -- national_players holds only what a federation published, so an unverified id

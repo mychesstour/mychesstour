@@ -1,5 +1,5 @@
 -- =============================================================================
--- 501 — Import of the national rating lists (#1007)
+-- 502 — Import of the national rating lists (#1007)
 --
 -- import_national_ratings() stores one downloaded list in one transaction, so
 -- readers never see half of it: the federation's players, the month's ratings,
