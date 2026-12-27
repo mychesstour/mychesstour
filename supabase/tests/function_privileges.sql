@@ -104,7 +104,7 @@ DECLARE
     'record_tournament_winner',
     'remove_tournament_winner',
     'tournaments_awaiting_winners',
-    'claim_winner_reminders',
+    'claim_winner_entry_reminders',
     'prize_returns_in_flight_cents',
     'prize_pool_returnable',
     'queue_prize_pool_return',
