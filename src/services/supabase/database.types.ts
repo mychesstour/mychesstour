@@ -1821,6 +1821,9 @@ isOneToOne: false
 "nominate_payout_beneficiary":
 { Args: { "p_beneficiary_org_id": string,"p_tournament_id": string,"p_user_id": string }; Returns: Json
                            },
+"normalize_registration_number":
+{ Args: { "p_number": string }; Returns: string
+                           },
 "oku_verified":
 { Args: { "": Database["public"]['Tables']["players"]['Row'] }; Returns: { error: true } & "the function public.oku_verified with parameter or with a single unnamed json/jsonb parameter, but no matches were found in the schema cache"
                            },
@@ -1832,6 +1835,11 @@ isOneToOne: false
 "organization_documents_due_for_purge":
 { Args: { "p_limit"?: number,"p_now"?: string }; Returns: {
               "document_id": string,"organization_id": string,"storage_path": string
+            }[]
+                           },
+"organizations_sharing_registration_number":
+{ Args: { "p_org_id": string }; Returns: {
+              "id": string,"name": string,"status": Database["public"]['Enums']["approval_status"]
             }[]
                            },
 "participates_in_tournament":

@@ -280,6 +280,17 @@ async function handlePatch(
         { status: 409 },
       );
     }
+    if (error.message?.includes("REGISTRATION_NUMBER_TAKEN")) {
+      return NextResponse.json(
+        {
+          error: {
+            code: "REGISTRATION_NUMBER_TAKEN",
+            message: `"${error.details}" is already approved with this registration number. Reject this application, and say why in the note.`,
+          },
+        },
+        { status: 409 },
+      );
+    }
     if (error.message?.includes("APPLICANT_GONE")) {
       return NextResponse.json(
         {

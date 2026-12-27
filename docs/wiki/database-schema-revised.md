@@ -629,6 +629,7 @@ Constraints on `organization_applications`:
 - Foreign key `organization_id` → `organizations(id)`, on delete cascade
 - Foreign key `submitted_by` → `users(id)`, on delete set null
 - Foreign key `reviewed_by` → `users(id)`, on delete set null
+- A registration number belongs to at most one approved organization of the same entity type that isn't deleted (#1174). It is compared in upper case without spaces or dashes (`normalize_registration_number`). `review_organization_application` checks it under a lock on the number and raises `REGISTRATION_NUMBER_TAKEN`. No unique index can do it, because `deleted_at` is on `organizations`. Pending applications can share a number
 - Unique `(organization_id)` where `status IN ('pending', 'approved')` (index `uq_organization_applications_one_active`); one open submission at a time, an organization is approved once, and no new submission after approval
 - `chk_organization_applications_registration_number`: `(entity_type IN ('independent', 'institution')) OR (registration_number IS NOT NULL)`
 - `chk_organization_applications_company_registration_number`: `(entity_type <> 'company') OR (registration_number ~ '^[0-9]{12}$')`; the new SSM number, without the old one (#1174)

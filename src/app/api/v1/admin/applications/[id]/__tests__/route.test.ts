@@ -664,6 +664,28 @@ describe("PATCH /api/v1/admin/applications/:id", () => {
       expect(mockNotifyReviewed).not.toHaveBeenCalled();
     });
 
+    it("returns 409 naming the organization that has the registration number", async () => {
+      mockAdminRpc.mockResolvedValue({
+        data: null,
+        error: {
+          code: "P0001",
+          message:
+            "REGISTRATION_NUMBER_TAKEN: an approved organization already has this registration number",
+          details: "Georgetown Chess Club",
+        },
+      });
+      const res = await PATCH(makePatchRequest(), {
+        params: Promise.resolve({ id: APP_ID }),
+      });
+      expect(res.status).toBe(409);
+      const json = await res.json();
+      expect(json.error.code).toBe("REGISTRATION_NUMBER_TAKEN");
+      expect(json.error.message).toContain('"Georgetown Chess Club"');
+      await runAfterCallbacks();
+      expect(mockRegisterBank).not.toHaveBeenCalled();
+      expect(mockNotifyReviewed).not.toHaveBeenCalled();
+    });
+
     it("returns 500 on database error", async () => {
       mockAdminRpc.mockResolvedValue({
         data: null,
