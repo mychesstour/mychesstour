@@ -33,7 +33,6 @@ function dependent(overrides: Partial<DependentView> = {}): DependentView {
     gender: "female",
     nationality: null,
     id_type: null,
-    id_country: null,
     id_last4: null,
     fide_id: null,
     national_rating_id: 12345,
@@ -229,7 +228,6 @@ describe("DependentsManager", () => {
         last_name: "Rahman",
         date_of_birth: MINOR_DOB,
         id_type: "nric",
-        id_country: "MY",
         id_number: "150501-14-0001",
         gender: null,
         nationality: null,
@@ -340,6 +338,24 @@ describe("DependentsManager", () => {
       expect(mockFetch).toHaveBeenCalledTimes(1);
     });
 
+    it("asks for the nationality when the document is a passport", async () => {
+      await renderWith([]);
+      openAddForm();
+      fillMinor();
+      fireEvent.click(
+        screen.getByLabelText(/parent or legal guardian, I accept/),
+      );
+      fireEvent.change(screen.getByLabelText("Identity document"), {
+        target: { value: "passport" },
+      });
+      fireEvent.change(screen.getByLabelText("Passport number"), {
+        target: { value: "K1234567E" },
+      });
+      submitAdd();
+      expect(screen.getByText(/Choose the nationality too/)).toBeDefined();
+      expect(mockFetch).toHaveBeenCalledTimes(1);
+    });
+
     it("shows the server's refusal", async () => {
       await renderWith([]);
       openAddForm();
@@ -425,7 +441,6 @@ describe("DependentsManager", () => {
         reply(200, {
           data: dependent({
             id_type: "nric",
-            id_country: "MY",
             id_last4: "0001",
           }),
         }),
@@ -436,7 +451,6 @@ describe("DependentsManager", () => {
       ).toBeDefined();
       expect(lastCall("PATCH").body).toEqual({
         id_type: "nric",
-        id_country: "MY",
         id_number: "150501-14-0001",
       });
     });

@@ -247,7 +247,7 @@ BEGIN
 
   -- ---- R10: identity documents (#1037) ------------------------------------
   UPDATE player_details
-     SET id_type = 'nric', id_country = 'MY',
+     SET id_type = 'nric',
          id_hash = test.id_hash('r10'), id_last4 = '5678'
    WHERE player_id = test.player_of(v_user);
   SELECT new_data INTO v_json
@@ -260,7 +260,7 @@ BEGIN
   IF v_json ->> 'id_hash' IS DISTINCT FROM '****' || right(test.id_hash('r10'), 4) THEN
     RAISE EXCEPTION 'R10 FAIL: id_hash=% (expected masked to the last 4)', v_json ->> 'id_hash';
   END IF;
-  IF v_json ->> 'id_country' <> 'MY' OR v_json ->> 'id_last4' <> '5678' THEN
+  IF v_json ->> 'id_type' <> 'nric' OR v_json ->> 'id_last4' <> '5678' THEN
     RAISE EXCEPTION 'R10 FAIL: an unlisted key was altered: %', v_json;
   END IF;
   RAISE NOTICE 'R10 PASS — the identity document hash is masked';

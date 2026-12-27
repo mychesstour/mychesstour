@@ -266,9 +266,8 @@ The private part of a player, one row per player, written in the same transactio
 | `player_id`     | `uuid`                         | required            | The player.                                                                     | private |
 | `date_of_birth` | `date`                         | required            | Date of birth, for age categories and eligibility.                              | private: organizers get it for their registrants through the roster function; the public sees only the age |
 | `contact_email` | `varchar(255)`                 | optional            | Notification address for a dependent with no login; never a sign-in identity.   | private |
-| `id_type`       | `id_type` (`nric`, `passport`) | optional            | Kind of identity document the number comes from. Set once, with the three below (#1037). | private |
-| `id_country`    | `char(2)`                      | optional            | Country that issued it, ISO 3166-1 alpha-2.                                     | private |
-| `id_hash`       | `char(64)`                     | optional            | HMAC-SHA256 of the normalised number with a server secret, in hex ([ADR 0042](../adr/0042-identity-number-hashing.md)). | private |
+| `id_type`       | `id_type` (`nric`, `passport`) | optional            | Kind of identity document the number comes from. Set once, with the two below (#1037). | private |
+| `id_hash`       | `char(64)`                     | optional            | HMAC-SHA256 of the country and the normalised number with a server secret, in hex. The country is `players.nationality` for a passport and always `MY` for an `nric` ([ADR 0042](../adr/0042-identity-number-hashing.md)). | private |
 | `id_last4`      | `char(4)`                      | optional            | Last 4 characters, for display.                                                 | private |
 | `updated_at`    | `timestamptz`                  | required, default `now()` | Last update.                                                              | private |
 
@@ -276,10 +275,9 @@ Constraints on `player_details`:
 
 - Primary key: `(player_id)`
 - Foreign key `player_id` → `players(id)`, on delete cascade
-- Unique `uq_player_details_identity`: `(id_type, id_country, id_hash)`, so a person has one player record
+- Unique `uq_player_details_identity`: `(id_type, id_hash)`, so a person has one player record
 - `chk_player_details_contact_email_lower`: `contact_email = lower(contact_email)`
-- `chk_player_details_identity_complete`: `num_nonnulls(id_type, id_country, id_hash, id_last4) IN (0, 4)`
-- `chk_player_details_id_country_iso`: `id_country ~ '^[A-Z]{2}$'`
+- `chk_player_details_identity_complete`: `num_nonnulls(id_type, id_hash, id_last4) IN (0, 3)`
 - `chk_player_details_id_hash_hex`: `id_hash ~ '^[0-9a-f]{64}$'`
 - Not a CHECK (it needs to read `players`): `contact_email` is set only for a dependent (`players.user_id IS NULL`); enforced by a trigger
 

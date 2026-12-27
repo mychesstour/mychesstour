@@ -32,11 +32,10 @@ export default function PrivacyEn({ variant }: LegalContentProps) {
             to confirm you are 18 or over
           </li>
           <li>
-            Identity document (MyKad, MyKid or passport) — its type, the country
-            that issued it and its number, collected so that each person has one
-            player record. We ask for the number only, never a copy of the
-            document, and we keep a scrambled form of it and its last 4 digits,
-            never the full number
+            Identity document (MyKad, MyKid or passport) — its type and its
+            number, collected so that each person has one player record. We ask
+            for the number only, never a copy of the document, and we keep a
+            scrambled form of it and its last 4 digits, never the full number
           </li>
           <li>
             OKU (disability) status — collected to facilitate accessibility

@@ -7,40 +7,39 @@ export type IdentityProblem = keyof (typeof messages)["Identity"]["problems"];
 
 export interface IdentityOnFile {
   id_type: IdType | null;
-  id_country: string | null;
   id_last4: string | null;
 }
 
 export interface IdentityInput {
   id_type?: unknown;
-  id_country?: unknown;
   id_number?: unknown;
 }
 
 export interface IdentityDocument {
   id_type: IdType;
-  id_country: string;
+  country: string;
   number: string;
+}
+
+export interface IdentityHolder {
+  date_of_birth: string | null;
+  nationality: string | null;
 }
 
 export type IdentityCheck =
   | { ok: true; document: IdentityDocument }
   | { ok: false; problem: IdentityProblem };
 
-type NationalIdRule = (
+const NRIC_COUNTRY = "MY";
+
+function myKadProblem(
   number: string,
   dateOfBirth: string | null,
-) => IdentityProblem | null;
-
-const NATIONAL_ID_RULES: Readonly<Record<string, NationalIdRule>> = {
-  MY: (number, dateOfBirth) => {
-    if (!/^\d{12}$/.test(number)) return "myKadDigits";
-    const birthDigits = dateOfBirth?.slice(2).replaceAll("-", "");
-    return number.slice(0, 6) === birthDigits ? null : "myKadBirthDate";
-  },
-};
-
-export const NATIONAL_ID_COUNTRIES = Object.keys(NATIONAL_ID_RULES);
+): IdentityProblem | null {
+  if (!/^\d{12}$/.test(number)) return "myKadDigits";
+  const birthDigits = dateOfBirth?.slice(2).replaceAll("-", "");
+  return number.slice(0, 6) === birthDigits ? null : "myKadBirthDate";
+}
 
 const PASSPORT_LENGTH = { min: 5, max: 20 } as const;
 
@@ -57,7 +56,7 @@ export function lastFour(number: string): string {
 
 export function checkIdentityDocument(
   input: IdentityInput,
-  dateOfBirth: string | null,
+  holder: IdentityHolder,
 ): IdentityCheck {
   const refuse = (problem: IdentityProblem): IdentityCheck => ({
     ok: false,
@@ -66,8 +65,11 @@ export function checkIdentityDocument(
   const { id_type } = input;
   if (id_type !== "nric" && id_type !== "passport") return refuse("type");
 
-  const id_country = normalizeCountryCode(input.id_country);
-  if (!id_country) return refuse("country");
+  const country =
+    id_type === "nric"
+      ? NRIC_COUNTRY
+      : normalizeCountryCode(holder.nationality);
+  if (!country) return refuse("nationality");
 
   const number =
     typeof input.id_number === "string"
@@ -76,9 +78,7 @@ export function checkIdentityDocument(
   if (!number) return refuse("number");
 
   if (id_type === "nric") {
-    if (!Object.hasOwn(NATIONAL_ID_RULES, id_country))
-      return refuse("nationalIdCountry");
-    const problem = NATIONAL_ID_RULES[id_country](number, dateOfBirth);
+    const problem = myKadProblem(number, holder.date_of_birth);
     if (problem) return refuse(problem);
   } else {
     const { length } = Array.from(number);
@@ -86,5 +86,5 @@ export function checkIdentityDocument(
       return refuse("passportLength");
   }
 
-  return { ok: true, document: { id_type, id_country, number } };
+  return { ok: true, document: { id_type, country, number } };
 }

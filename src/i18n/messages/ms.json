@@ -1067,19 +1067,16 @@
       "nric": "MyKad atau MyKid",
       "passport": "Pasport"
     },
-    "country": "Negara yang mengeluarkannya",
-    "selectCountry": "Pilih negara",
     "numbers": {
       "nric": "Nombor MyKad atau MyKid",
       "passport": "Nombor pasport"
     },
     "hint": "Kami menggunakannya untuk memastikan setiap pemain hanya mempunyai satu rekod. Kami menyimpan nombor itu dalam bentuk yang diacak dan 4 aksara terakhirnya, tidak sekali-kali nombor penuh. Ia hanya boleh ditetapkan sekali.",
-    "onFile": "{type, select, nric {MyKad atau MyKid} other {Pasport ({country})}} berakhir dengan {last4}",
+    "onFile": "{type, select, nric {MyKad atau MyKid} other {Pasport}} berakhir dengan {last4}",
     "problems": {
       "type": "Pilih MyKad, MyKid atau pasport.",
-      "country": "Pilih negara yang mengeluarkan dokumen itu.",
+      "nationality": "Pilih kewarganegaraan juga. Dua negara boleh mengeluarkan nombor pasport yang sama.",
       "number": "Masukkan nombor dokumen.",
-      "nationalIdCountry": "Kami belum dapat menerima kad pengenalan dari negara itu. Gunakan pasport.",
       "myKadDigits": "Nombor MyKad atau MyKid mempunyai 12 digit.",
       "myKadBirthDate": "6 digit pertama nombor MyKad atau MyKid tidak sepadan dengan tarikh lahir.",
       "passportLength": "Masukkan nombor pasport seperti yang tercetak, 5 hingga 20 huruf dan digit."

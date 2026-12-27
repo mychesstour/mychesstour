@@ -534,10 +534,13 @@ describe("PATCH /api/v1/profile — FIDE and MCF IDs held by another player", ()
 describe("PATCH /api/v1/profile — identity document", () => {
   const PASSPORT = {
     id_type: "passport",
-    id_country: "MY",
     id_number: "a 1234 5678",
   };
-  const player = { ...PLAYER_ROW, date_of_birth: "1990-01-01" };
+  const player = {
+    ...PLAYER_ROW,
+    date_of_birth: "1990-01-01",
+    nationality: "MY",
+  };
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -558,8 +561,37 @@ describe("PATCH /api/v1/profile — identity document", () => {
     expect(res.status).toBe(200);
     expect(mockUpdate).toHaveBeenCalledExactlyOnceWith({
       id_type: "passport",
-      id_country: "MY",
-      id_hash: createHmac("sha256", "dummy").update("A12345678").digest("hex"),
+      id_hash: createHmac("sha256", "dummy")
+        .update("MY:A12345678")
+        .digest("hex"),
+      id_last4: "5678",
+    });
+  });
+
+  it("hashes a passport with the nationality sent with it, and needs one", async () => {
+    mockMaybeSingle
+      .mockReset()
+      .mockResolvedValueOnce({
+        data: { ...player, nationality: null },
+        error: null,
+      })
+      .mockResolvedValueOnce({
+        data: { ...player, nationality: null },
+        error: null,
+      })
+      .mockResolvedValue({ data: null, error: null });
+    const refused = await PATCH(makeReq(PASSPORT));
+    expect(refused.status).toBe(400);
+    expect((await refused.json()).error.message).toContain("nationality");
+    expect(mockUpdate).not.toHaveBeenCalled();
+
+    const saved = await PATCH(makeReq({ ...PASSPORT, nationality: "SG" }));
+    expect(saved.status).toBe(200);
+    expect(mockUpdate).toHaveBeenCalledWith({
+      id_type: "passport",
+      id_hash: createHmac("sha256", "dummy")
+        .update("SG:A12345678")
+        .digest("hex"),
       id_last4: "5678",
     });
   });
@@ -573,7 +605,6 @@ describe("PATCH /api/v1/profile — identity document", () => {
       makeReq({
         date_of_birth: "1990-01-01",
         id_type: "nric",
-        id_country: "MY",
         id_number: "900102-14-5678",
       }),
     );

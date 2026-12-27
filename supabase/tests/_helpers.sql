@@ -123,7 +123,7 @@ AS $$
   SELECT create_dependent(
     p_guardian_user_id, p_first_name, p_last_name, p_date_of_birth,
     p_relationship, p_basis, p_terms_version,
-    'passport', 'MY', test.id_hash(gen_random_uuid()::text), '0001',
+    'passport', test.id_hash(gen_random_uuid()::text), '0001',
     p_gender, p_nationality, p_contact_email
   );
 $$;

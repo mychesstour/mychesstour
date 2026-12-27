@@ -43,7 +43,7 @@ See [authentication-flow.md](./authentication-flow.md).
 - It can be set once. Support corrects a mistake.
 - The full number is never stored: we keep a scrambled form and the last 4 characters. No copy of the document is asked for.
 - The first 6 digits of a MyKad or MyKid must match the date of birth.
-- Passports from any country are accepted. Another country's national ID isn't, until that country is added.
+- Passports from any country are accepted, and need the player's nationality: two countries can issue the same number. Another country's national ID isn't accepted.
 - The same person can still be added twice with two different documents, such as a MyKad and a passport.
 
 ## Guardians and helpers

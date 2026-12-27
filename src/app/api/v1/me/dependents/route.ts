@@ -246,7 +246,7 @@ async function handlePost(request: NextRequest): Promise<NextResponse> {
 
   const identity = readIdentityDocument(
     body,
-    input.date_of_birth,
+    input,
     "POST /api/v1/me/dependents",
   );
   if (!identity.ok) return identity.response;
@@ -260,7 +260,6 @@ async function handlePost(request: NextRequest): Promise<NextResponse> {
     p_basis: input.basis,
     p_terms_version: TERMS_VERSION,
     p_id_type: identity.columns.id_type,
-    p_id_country: identity.columns.id_country,
     p_id_hash: identity.columns.id_hash,
     p_id_last4: identity.columns.id_last4,
     p_gender: input.gender,

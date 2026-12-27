@@ -74,7 +74,7 @@ interface DependentRow {
 const DEPENDENT_SELECT = `id, relationship, basis, authorisation_method,
   created_at,
   dependent:players!dependent_player_id(id, first_name, last_name, user_id,
-    ...player_details(contact_email, date_of_birth, id_type, id_country, id_last4), gender, nationality, fide_id, national_rating_id, national_rating_verified, oku:oku_verifications(status, review_note),
+    ...player_details(contact_email, date_of_birth, id_type, id_last4), gender, nationality, fide_id, national_rating_id, national_rating_verified, oku:oku_verifications(status, review_note),
     fide:current_fide_rating(standard, rapid, blitz), fide_player:fide_players!fide_id(name, title), mcf:current_mcf_rating(rating))`;
 
 function toDependentView(row: DependentRow): DependentView | null {
@@ -96,7 +96,6 @@ function toDependentView(row: DependentRow): DependentView | null {
     gender: profile.gender ?? null,
     nationality: profile.nationality ?? null,
     id_type: profile.id_type ?? null,
-    id_country: profile.id_country ?? null,
     id_last4: profile.id_last4 ?? null,
     fide_id: profile.fide_id ?? null,
     national_rating_id: profile.national_rating_id ?? null,

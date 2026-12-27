@@ -378,7 +378,7 @@ BEGIN
   BEGIN
     SET LOCAL ROLE authenticated;
     PERFORM create_dependent(v_guardian, 'Client', 'Child', v_child_dob, 'parent', 'minor', '2026-11-24',
-                             'passport', 'MY', test.id_hash('client'), '0001');
+                             'passport', test.id_hash('client'), '0001');
     RAISE EXCEPTION 'D9 FAIL: a client called create_dependent';
   EXCEPTION WHEN insufficient_privilege THEN NULL;
   END;

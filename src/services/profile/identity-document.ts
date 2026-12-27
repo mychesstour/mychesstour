@@ -6,6 +6,7 @@ import { internalErrorResponse } from "@/lib/http/internal-error";
 import {
   checkIdentityDocument,
   lastFour,
+  type IdentityHolder,
   type IdType,
   type IdentityInput,
 } from "@/lib/identity/document";
@@ -14,7 +15,6 @@ import { supabaseAdmin } from "@/services/supabase/admin";
 
 export interface IdentityColumns {
   id_type: IdType;
-  id_country: string;
   id_hash: string;
   id_last4: string;
 }
@@ -23,7 +23,7 @@ export type IdentityResult =
   | { ok: true; columns: IdentityColumns }
   | { ok: false; response: NextResponse };
 
-const IDENTITY_FIELDS = ["id_type", "id_country", "id_number"] as const;
+const IDENTITY_FIELDS = ["id_type", "id_number"] as const;
 
 export function hasIdentityFields(body: Record<string, unknown>): boolean {
   return IDENTITY_FIELDS.some((field) => body[field] != null);
@@ -38,10 +38,10 @@ function validationResponse(message: string): NextResponse {
 
 export function readIdentityDocument(
   body: IdentityInput,
-  dateOfBirth: string | null,
+  holder: IdentityHolder,
   context: string,
 ): IdentityResult {
-  const check = checkIdentityDocument(body, dateOfBirth);
+  const check = checkIdentityDocument(body, holder);
   if (!check.ok) {
     return {
       ok: false,
@@ -61,13 +61,15 @@ export function readIdentityDocument(
     };
   }
 
-  const { id_type, id_country, number } = check.document;
+  const { id_type, country, number } = check.document;
   return {
     ok: true,
     columns: {
       id_type,
-      id_country,
-      id_hash: crypto.createHmac("sha256", secret).update(number).digest("hex"),
+      id_hash: crypto
+        .createHmac("sha256", secret)
+        .update(`${country}:${number}`)
+        .digest("hex"),
       id_last4: lastFour(number),
     },
   };
@@ -75,8 +77,8 @@ export function readIdentityDocument(
 
 export function readNewIdentityDocument(
   body: IdentityInput,
-  existing: { id_type: IdType | null; date_of_birth: string | null },
-  newDateOfBirth: string | null | undefined,
+  existing: IdentityHolder & { id_type: IdType | null },
+  update: Partial<IdentityHolder>,
   context: string,
 ): IdentityResult {
   if (existing.id_type !== null) {
@@ -89,7 +91,10 @@ export function readNewIdentityDocument(
   }
   return readIdentityDocument(
     body,
-    newDateOfBirth ?? existing.date_of_birth,
+    {
+      date_of_birth: update.date_of_birth ?? existing.date_of_birth,
+      nationality: update.nationality ?? existing.nationality,
+    },
     context,
   );
 }
@@ -114,7 +119,7 @@ function inUseResponse(
 }
 
 export async function identityInUse(
-  { id_type, id_country, id_hash }: IdentityColumns,
+  { id_type, id_hash }: IdentityColumns,
   exceptPlayerId: string | null,
   context: string,
 ): Promise<NextResponse | null> {
@@ -124,7 +129,6 @@ export async function identityInUse(
       "player_id, player:players!player_id(user_id, guardianships!dependent_player_id(status))",
     )
     .eq("id_type", id_type)
-    .eq("id_country", id_country)
     .eq("id_hash", id_hash)
     .maybeSingle();
   if (error) {

@@ -1,24 +1,19 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { CountryDropdown } from "@/components/ui/country-dropdown";
 import {
-  NATIONAL_ID_COUNTRIES,
   type IdType,
   type IdentityOnFile,
   type IdentityProblem,
 } from "@/lib/identity/document";
-import { countryName } from "@/lib/reference/countries";
 
 export interface IdentityFormValue {
   id_type: IdType | "";
-  id_country: string;
   id_number: string;
 }
 
 export const EMPTY_IDENTITY: IdentityFormValue = {
   id_type: "",
-  id_country: "",
   id_number: "",
 };
 
@@ -26,11 +21,10 @@ const ID_TYPES: IdType[] = ["nric", "passport"];
 
 export function useIdentityLabel(): (document: IdentityOnFile) => string {
   const t = useTranslations("Identity");
-  return ({ id_type, id_country, id_last4 }) =>
+  return ({ id_type, id_last4 }) =>
     id_type && id_last4
       ? t("onFile", {
           type: id_type,
-          country: countryName(id_country) ?? "",
           last4: id_last4,
         })
       : "";
@@ -53,18 +47,15 @@ export default function IdentityDocumentFields({
 }: Props) {
   const t = useTranslations("Identity");
   const typeId = `${idPrefix}-id-type`;
-  const countryId = `${idPrefix}-id-country`;
   const numberId = `${idPrefix}-id-number`;
   const hintId = `${idPrefix}-id-hint`;
   const errorId = `${idPrefix}-id-error`;
+  const numberInvalid =
+    problem !== null && problem !== "type" && problem !== "nationality";
   const describedBy = problem ? `${errorId} ${hintId}` : hintId;
 
   function chooseType(id_type: IdType | "") {
-    onChange({
-      id_type,
-      id_country: id_type === "nric" ? NATIONAL_ID_COUNTRIES[0] : "",
-      id_number: "",
-    });
+    onChange({ id_type, id_number: "" });
   }
 
   return (
@@ -93,22 +84,6 @@ export default function IdentityDocumentFields({
         </select>
       </div>
 
-      {value.id_type === "passport" && (
-        <div className="form-group">
-          <div className="label-row">
-            <label className="input-label" htmlFor={countryId}>
-              {t("country")}
-            </label>
-          </div>
-          <CountryDropdown
-            id={countryId}
-            placeholder={t("selectCountry")}
-            defaultValue={value.id_country || undefined}
-            onChange={(c) => onChange({ ...value, id_country: c.alpha2 })}
-          />
-        </div>
-      )}
-
       {value.id_type && (
         <div className="form-group">
           <div className="label-row">
@@ -118,16 +93,14 @@ export default function IdentityDocumentFields({
           </div>
           <input
             id={numberId}
-            className={`input ${problem && problem !== "type" && problem !== "country" ? "input-error" : ""}`}
+            className={`input ${numberInvalid ? "input-error" : ""}`}
             inputMode={value.id_type === "nric" ? "numeric" : "text"}
             maxLength={40}
             autoComplete="off"
             spellCheck={false}
             value={value.id_number}
             onChange={(e) => onChange({ ...value, id_number: e.target.value })}
-            aria-invalid={
-              problem !== null && problem !== "type" && problem !== "country"
-            }
+            aria-invalid={numberInvalid}
             aria-describedby={describedBy}
           />
         </div>

@@ -41,15 +41,17 @@ const {
     mockRatingUpsert,
     mockNationalPlayer,
     mockIdentityHolder,
-    mockFrom: vi.fn(() => ({
+    mockFrom: vi.fn((table: string) => ({
       update,
       upsert: mockRatingUpsert,
       select: vi.fn(() => ({
         neq: vi.fn(() => ({ or: mockOr })),
         eq: vi.fn(() => ({
           eq: vi.fn(() => ({
-            maybeSingle: mockNationalPlayer,
-            eq: vi.fn(() => ({ maybeSingle: mockIdentityHolder })),
+            maybeSingle:
+              table === "player_details"
+                ? mockIdentityHolder
+                : mockNationalPlayer,
           })),
         })),
       })),
@@ -122,7 +124,6 @@ function view(overrides: Partial<DependentView> = {}): DependentView {
     gender: null,
     nationality: null,
     id_type: null,
-    id_country: null,
     id_last4: null,
     fide_id: null,
     national_rating_id: null,
@@ -165,7 +166,6 @@ const MINOR_BODY = {
   basis: "minor",
   accept_terms: true,
   id_type: "nric",
-  id_country: "MY",
   id_number: "160501-14-0001",
 };
 
@@ -178,13 +178,13 @@ const ADULT_BODY = {
   accept_terms: true,
   authorised_by_player: true,
   contact_email: " Ada@Example.com ",
+  nationality: "sg",
   id_type: "passport",
-  id_country: "sg",
   id_number: "k 1234 567e",
 };
 
-const hashOf = (number: string) =>
-  createHmac("sha256", "dummy").update(number).digest("hex");
+const hashOf = (countryAndNumber: string) =>
+  createHmac("sha256", "dummy").update(countryAndNumber).digest("hex");
 const IDENTITY_TAKEN = {
   code: "23505",
   message:
@@ -275,8 +275,7 @@ describe("POST /api/v1/me/dependents", () => {
       p_basis: "minor",
       p_terms_version: TERMS_VERSION,
       p_id_type: "nric",
-      p_id_country: "MY",
-      p_id_hash: hashOf("160501140001"),
+      p_id_hash: hashOf("MY:160501140001"),
       p_id_last4: "0001",
       p_gender: null,
       p_nationality: null,
@@ -305,8 +304,8 @@ describe("POST /api/v1/me/dependents", () => {
       p_basis: "authorised",
       p_contact_email: "ada@example.com",
       p_id_type: "passport",
-      p_id_country: "SG",
-      p_id_hash: hashOf("K1234567E"),
+      p_nationality: "SG",
+      p_id_hash: hashOf("SG:K1234567E"),
       p_id_last4: "567E",
     });
   });
@@ -340,12 +339,11 @@ describe("POST /api/v1/me/dependents", () => {
     ],
     ["no identity document", { ...MINOR_BODY, id_type: undefined }],
     ["no document number", { ...MINOR_BODY, id_number: " - " }],
-    ["no issuing country", { ...ADULT_BODY, id_country: undefined }],
+    ["a passport without a nationality", { ...ADULT_BODY, nationality: null }],
     [
       "a MyKad number that doesn't match the date of birth",
       { ...MINOR_BODY, id_number: "160502-14-0001" },
     ],
-    ["a national ID from another country", { ...MINOR_BODY, id_country: "SG" }],
     ["no player authorisation", { ...ADULT_BODY, authorised_by_player: false }],
   ])("400s for %s", async (_label, body) => {
     const res = await POST(jsonReq("/api/v1/me/dependents", "POST", body));
@@ -606,14 +604,12 @@ describe("PATCH /api/v1/me/dependents/[id]", () => {
   it("stores a missing identity document as a hash and last 4", async () => {
     const res = await patch({
       id_type: "nric",
-      id_country: "MY",
       id_number: "160501-14-0001",
     });
     expect(res.status).toBe(200);
     expect(mockUpsert).toHaveBeenCalledExactlyOnceWith({
       id_type: "nric",
-      id_country: "MY",
-      id_hash: hashOf("160501140001"),
+      id_hash: hashOf("MY:160501140001"),
       id_last4: "0001",
     });
   });
@@ -622,11 +618,10 @@ describe("PATCH /api/v1/me/dependents/[id]", () => {
     expect((await patch({ id_number: "160501140001" })).status).toBe(400);
     mockGetDependent.mockResolvedValue({
       ok: true,
-      data: view({ id_type: "nric", id_country: "MY", id_last4: "0001" }),
+      data: view({ id_type: "nric", id_last4: "0001" }),
     });
     const res = await patch({
       id_type: "passport",
-      id_country: "MY",
       id_number: "A12345678",
     });
     expect(res.status).toBe(400);
@@ -645,7 +640,6 @@ describe("PATCH /api/v1/me/dependents/[id]", () => {
     const res = await patch({
       gender: "male",
       id_type: "nric",
-      id_country: "MY",
       id_number: "160501-14-0001",
     });
     expect(res.status).toBe(409);

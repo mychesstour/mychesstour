@@ -8,10 +8,11 @@ import {
 const DOB = "2008-02-29";
 const check = (
   id_type: unknown,
-  id_country: unknown,
+  nationality: string | null,
   id_number: unknown,
-  dob: string | null = DOB,
-) => checkIdentityDocument({ id_type, id_country, id_number }, dob);
+  date_of_birth: string | null = DOB,
+) =>
+  checkIdentityDocument({ id_type, id_number }, { date_of_birth, nationality });
 
 describe("normalizeIdNumber", () => {
   it.each([
@@ -31,27 +32,30 @@ describe("lastFour", () => {
 });
 
 describe("checkIdentityDocument", () => {
-  it("accepts a MyKad number that matches the date of birth", () => {
-    expect(check("nric", "my", "080229-14-5678")).toEqual({
-      ok: true,
-      document: { id_type: "nric", id_country: "MY", number: "080229145678" },
-    });
-  });
+  it.each(["MY", "SG", null])(
+    "accepts a MyKad number that matches the date of birth, nationality %s",
+    (nationality) => {
+      expect(check("nric", nationality, "080229-14-5678")).toEqual({
+        ok: true,
+        document: { id_type: "nric", country: "MY", number: "080229145678" },
+      });
+    },
+  );
 
   it("accepts a passport from any country, with no check on its format", () => {
     expect(check("passport", "SG", "k1234567e")).toEqual({
       ok: true,
-      document: { id_type: "passport", id_country: "SG", number: "K1234567E" },
+      document: { id_type: "passport", country: "SG", number: "K1234567E" },
     });
   });
 
   it.each([
     ["type", check("mykad", "MY", "1")],
-    ["country", check("passport", "Malaysia", "A12345678")],
-    ["country", check("passport", undefined, "A12345678")],
+    ["nationality", check("passport", "Malaysia", "A12345678")],
+    ["nationality", check("passport", null, "A12345678")],
     ["number", check("passport", "MY", "--")],
     ["number", check("passport", "MY", 12345678)],
-    ["nationalIdCountry", check("nric", "SG", "S1234567D")],
+    ["myKadDigits", check("nric", "SG", "S1234567D")],
     ["myKadDigits", check("nric", "MY", "080229-14-567")],
     ["myKadDigits", check("nric", "MY", "A80229145678")],
     ["myKadBirthDate", check("nric", "MY", "080228-14-5678")],

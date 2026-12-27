@@ -3,13 +3,15 @@
 --
 -- One person, one player record: the same person can't be added by two
 -- accounts. player_details already had id_type, id_hash and id_last4, which
--- nothing filled. Two countries can issue the same number, so the issuing
--- country joins them.
+-- nothing filled.
 --
--- id_hash is the HMAC-SHA256 (hex) of the normalised number, made by the app
--- with a secret the database never sees (IDENTITY_HASH_KEY). The number itself
--- is never stored. The app also checks its format, and a MyKad against the
--- date of birth, because the hash can't be checked here.
+-- id_hash is the HMAC-SHA256 (hex) of the country and the normalised number,
+-- made by the app with a secret the database never sees (IDENTITY_HASH_KEY).
+-- The number itself is never stored. Two countries can issue the same passport
+-- number, so the country is part of what's hashed: players.nationality for a
+-- passport, always MY for an nric (MyKad or MyKid). The app also checks the
+-- number's format, and a MyKad against the date of birth, because the hash
+-- can't be checked here.
 --
 -- The columns stay optional: an account holder gives their document later than
 -- signup. Adding a dependent needs one.
@@ -18,22 +20,19 @@
 SET LOCAL lock_timeout = '10s';
 
 ALTER TABLE player_details
-  ADD COLUMN id_country char(2),
   ADD CONSTRAINT chk_player_details_identity_complete
-    CHECK (num_nonnulls(id_type, id_country, id_hash, id_last4) IN (0, 4)),
-  ADD CONSTRAINT chk_player_details_id_country_iso
-    CHECK (id_country ~ '^[A-Z]{2}$'),
+    CHECK (num_nonnulls(id_type, id_hash, id_last4) IN (0, 3)),
   ADD CONSTRAINT chk_player_details_id_hash_hex
     CHECK (id_hash ~ '^[0-9a-f]{64}$'),
   ADD CONSTRAINT uq_player_details_identity
-    UNIQUE (id_type, id_country, id_hash);
+    UNIQUE (id_type, id_hash);
 
 -- What gets masked in each audited table's snapshot: the one place that
 -- decides it, called by audit_trigger_func on the way in. Tables not listed
 -- come back unchanged. A new sensitive column belongs here in the same
 -- migration that adds it.
 --   player_details.id_hash: identifies a person across records, so it is
---     masked; id_type, id_country and id_last4 are what the player is shown.
+--     masked; id_type and id_last4 are what the player is shown.
 --   organization_bank_accounts.account_number: masked to the last 4 digits,
 --     as the row's own redaction does.
 --   oku_verifications.document_path: left out of the snapshot. It is
@@ -85,7 +84,8 @@ DROP FUNCTION create_dependent(uuid, text, text, date, guardianship_relationship
 -- instead of creating a duplicate player. It's the same dependent if the
 -- document matches, or the names and date of birth do (someone may have both a
 -- MyKad and a passport). The document already on file is kept, since it can
--- only be set once; one without a document gets this one.
+-- only be set once; one without a document gets this one, and the nationality
+-- hashed with it if theirs is missing.
 CREATE FUNCTION create_dependent(
   p_guardian_user_id uuid,
   p_first_name       text,
@@ -95,7 +95,6 @@ CREATE FUNCTION create_dependent(
   p_basis            guardianship_basis,
   p_terms_version    text,
   p_id_type          id_type,
-  p_id_country       text,
   p_id_hash          text,
   p_id_last4         text,
   p_gender           gender DEFAULT NULL,
@@ -139,7 +138,7 @@ BEGIN
     RAISE EXCEPTION 'INVALID_DEPENDENT: the guardian must accept the Terms'
       USING ERRCODE = 'P0001';
   END IF;
-  IF num_nonnulls(p_id_type, p_id_country, p_id_hash, p_id_last4) < 4 THEN
+  IF num_nonnulls(p_id_type, p_id_hash, p_id_last4) < 3 THEN
     RAISE EXCEPTION 'INVALID_DEPENDENT: an identity document is required'
       USING ERRCODE = 'P0001';
   END IF;
@@ -169,7 +168,7 @@ BEGIN
   JOIN player_details d ON d.player_id = p.id
   CROSS JOIN LATERAL (
     SELECT coalesce(
-      d.id_type = p_id_type AND d.id_country = p_id_country AND d.id_hash = p_id_hash,
+      d.id_type = p_id_type AND d.id_hash = p_id_hash,
       false
     ) AS same_document
   ) m
@@ -205,12 +204,18 @@ BEGIN
       AND contact_email IS DISTINCT FROM v_contact_email;
 
     UPDATE player_details
-    SET id_type    = p_id_type,
-        id_country = p_id_country,
-        id_hash    = p_id_hash,
-        id_last4   = p_id_last4
+    SET id_type  = p_id_type,
+        id_hash  = p_id_hash,
+        id_last4 = p_id_last4
     WHERE player_id = v_existing.dependent_id
       AND id_hash IS NULL;
+    IF FOUND THEN
+      UPDATE players
+      SET nationality = v_nationality
+      WHERE id = v_existing.dependent_id
+        AND nationality IS NULL
+        AND v_nationality IS NOT NULL;
+    END IF;
 
     INSERT INTO terms_acceptances (version, accepted_by, on_behalf, on_behalf_basis)
     VALUES (p_terms_version, p_guardian_user_id, v_existing.dependent_id, p_basis)
@@ -228,10 +233,10 @@ BEGIN
   RETURNING id INTO v_dependent_id;
 
   INSERT INTO player_details (
-    player_id, date_of_birth, contact_email, id_type, id_country, id_hash, id_last4
+    player_id, date_of_birth, contact_email, id_type, id_hash, id_last4
   ) VALUES (
     v_dependent_id, p_date_of_birth, v_contact_email,
-    p_id_type, p_id_country, p_id_hash, p_id_last4
+    p_id_type, p_id_hash, p_id_last4
   );
 
   INSERT INTO guardianships (
@@ -252,5 +257,5 @@ BEGIN
 END;
 $$;
 
-REVOKE EXECUTE ON FUNCTION create_dependent(uuid, text, text, date, guardianship_relationship, guardianship_basis, text, id_type, text, text, text, gender, text, text) FROM PUBLIC, anon, authenticated;
-GRANT EXECUTE ON FUNCTION create_dependent(uuid, text, text, date, guardianship_relationship, guardianship_basis, text, id_type, text, text, text, gender, text, text) TO service_role;
+REVOKE EXECUTE ON FUNCTION create_dependent(uuid, text, text, date, guardianship_relationship, guardianship_basis, text, id_type, text, text, gender, text, text) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION create_dependent(uuid, text, text, date, guardianship_relationship, guardianship_basis, text, id_type, text, text, gender, text, text) TO service_role;

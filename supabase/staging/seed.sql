@@ -529,7 +529,6 @@ BEGIN
         -- Not the app's hash, which needs its secret, so adding one of these
         -- numbers in the app isn't refused.
         p_id_type          => 'nric',
-        p_id_country       => 'MY',
         p_id_hash          => encode(sha256(('seed-junior-' || i)::bytea), 'hex'),
         p_id_last4         => lpad(i::text, 4, '0'),
         p_gender           => p_gender::gender,

@@ -120,7 +120,10 @@ function validate(form: FormState): FieldErrors {
 }
 
 function identityProblemOf(form: FormState): IdentityProblem | null {
-  const check = checkIdentityDocument(form.identity, form.dateOfBirth || null);
+  const check = checkIdentityDocument(form.identity, {
+    date_of_birth: form.dateOfBirth || null,
+    nationality: form.nationality || null,
+  });
   if (check.ok) return null;
   return check.problem === "myKadBirthDate" && !form.dateOfBirth
     ? null
@@ -391,13 +394,6 @@ export default function AddDependentForm({
             <FieldError id="dateOfBirth-error" message={errors.dateOfBirth} />
           </div>
 
-          <IdentityDocumentFields
-            idPrefix="dep"
-            value={form.identity}
-            onChange={(identity) => set("identity", identity)}
-            problem={identityProblem}
-          />
-
           <div className="input-row">
             <div className="form-group">
               <div className="label-row">
@@ -433,6 +429,13 @@ export default function AddDependentForm({
               />
             </div>
           </div>
+
+          <IdentityDocumentFields
+            idPrefix="dep"
+            value={form.identity}
+            onChange={(identity) => set("identity", identity)}
+            problem={identityProblem}
+          />
 
           {isAdult && (
             <div className="form-group">

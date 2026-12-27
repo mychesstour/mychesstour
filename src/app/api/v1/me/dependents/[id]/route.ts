@@ -137,7 +137,7 @@ async function handlePatch(
     const read = readNewIdentityDocument(
       body,
       dependent,
-      update.date_of_birth,
+      update,
       "PATCH /api/v1/me/dependents/[id]",
     );
     if (!read.ok) return read.response;

@@ -63,7 +63,7 @@ async function handleGet(): Promise<NextResponse> {
       supabase
         .from("players")
         .select(
-          "id, first_name, last_name, avatar_path, ...player_details(date_of_birth, id_type, id_country, id_last4), gender, nationality, oku:oku_verifications(status, review_note), fide_id, national_rating_id, national_rating_verified, fide:current_fide_rating(standard, rapid, blitz, updated_at), fide_player:fide_players!fide_id(name, title), mcf:current_mcf_rating(rating)",
+          "id, first_name, last_name, avatar_path, ...player_details(date_of_birth, id_type, id_last4), gender, nationality, oku:oku_verifications(status, review_note), fide_id, national_rating_id, national_rating_verified, fide:current_fide_rating(standard, rapid, blitz, updated_at), fide_player:fide_players!fide_id(name, title), mcf:current_mcf_rating(rating)",
         )
         .eq("user_id", claims.id)
         .maybeSingle(),
@@ -87,7 +87,6 @@ async function handleGet(): Promise<NextResponse> {
       avatar_url: avatarUrl(profileData.avatar_path),
       date_of_birth: profileData?.date_of_birth ?? null,
       id_type: profileData.id_type ?? null,
-      id_country: profileData.id_country ?? null,
       id_last4: profileData.id_last4 ?? null,
       gender: profileData?.gender ?? null,
       nationality: profileData?.nationality ?? null,
@@ -222,7 +221,7 @@ async function handlePatch(request: NextRequest): Promise<NextResponse> {
     const read = readNewIdentityDocument(
       body,
       { ...existing, id_type: existing.id_type ?? null },
-      update.date_of_birth,
+      update,
       "PATCH /api/v1/profile",
     );
     if (!read.ok) return read.response;

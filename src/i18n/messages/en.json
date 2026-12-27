@@ -1067,19 +1067,16 @@
       "nric": "MyKad or MyKid",
       "passport": "Passport"
     },
-    "country": "Country that issued it",
-    "selectCountry": "Select country",
     "numbers": {
       "nric": "MyKad or MyKid number",
       "passport": "Passport number"
     },
     "hint": "We use it to make sure each player has only one record. We keep a scrambled form of the number and its last 4 characters, never the full number. It can only be set once.",
-    "onFile": "{type, select, nric {MyKad or MyKid} other {Passport ({country})}} ending {last4}",
+    "onFile": "{type, select, nric {MyKad or MyKid} other {Passport}} ending {last4}",
     "problems": {
       "type": "Choose MyKad, MyKid or passport.",
-      "country": "Choose the country that issued the document.",
+      "nationality": "Choose the nationality too. Two countries can issue the same passport number.",
       "number": "Enter the document number.",
-      "nationalIdCountry": "We can't accept a national ID card from that country yet. Use a passport instead.",
       "myKadDigits": "A MyKad or MyKid number has 12 digits.",
       "myKadBirthDate": "The first 6 digits of the MyKad or MyKid number don't match the date of birth.",
       "passportLength": "Enter the passport number as printed, 5 to 20 letters and digits."

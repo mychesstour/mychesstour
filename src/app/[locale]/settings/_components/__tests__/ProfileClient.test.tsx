@@ -134,7 +134,6 @@ describe("ProfileClient identity document", () => {
     expect(sentBodies()).toEqual([
       {
         id_type: "nric",
-        id_country: "MY",
         id_number: "900101-14-5678",
         national_rating_id: null,
       },
@@ -144,17 +143,16 @@ describe("ProfileClient identity document", () => {
     expect(screen.queryByLabelText("Identity document")).toBeNull();
   });
 
-  it("names the country of a passport on file", () => {
+  it("shows the passport on file", () => {
     render(
       <ProfileClient
         profile={{
           ...PROFILE,
           id_type: "passport",
-          id_country: "SG",
           id_last4: "567E",
         }}
       />,
     );
-    expect(screen.getByText("Passport (Singapore) ending 567E")).toBeDefined();
+    expect(screen.getByText("Passport ending 567E")).toBeDefined();
   });
 });

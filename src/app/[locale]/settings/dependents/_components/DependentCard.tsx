@@ -116,7 +116,10 @@ function EditForm({
     if (dependent.nationality == null && nationality)
       body.nationality = nationality;
     if (identity.id_type) {
-      const check = checkIdentityDocument(identity, dependent.date_of_birth);
+      const check = checkIdentityDocument(identity, {
+        date_of_birth: dependent.date_of_birth,
+        nationality: dependent.nationality ?? (nationality || null),
+      });
       if (!check.ok) {
         setIdentityProblem(check.problem);
         return tIdentity(`problems.${check.problem}`);

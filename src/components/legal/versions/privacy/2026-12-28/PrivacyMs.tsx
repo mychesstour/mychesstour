@@ -31,12 +31,11 @@ export default function PrivacyMs({ variant }: LegalContentProps) {
             mendaftar, untuk mengesahkan bahawa anda berumur 18 tahun ke atas
           </li>
           <li>
-            Dokumen pengenalan (MyKad, MyKid atau pasport) — jenisnya, negara
-            yang mengeluarkannya dan nombornya, dikumpul supaya setiap orang
-            mempunyai satu rekod pemain sahaja. Kami hanya meminta nombornya,
-            tidak sekali-kali salinan dokumen itu, dan kami menyimpan nombor itu
-            dalam bentuk yang diacak dan 4 digit terakhirnya, tidak sekali-kali
-            nombor penuh
+            Dokumen pengenalan (MyKad, MyKid atau pasport) — jenisnya dan
+            nombornya, dikumpul supaya setiap orang mempunyai satu rekod pemain
+            sahaja. Kami hanya meminta nombornya, tidak sekali-kali salinan
+            dokumen itu, dan kami menyimpan nombor itu dalam bentuk yang diacak
+            dan 4 digit terakhirnya, tidak sekali-kali nombor penuh
           </li>
           <li>
             Status OKU (orang kurang upaya) — dikumpul untuk memudahkan

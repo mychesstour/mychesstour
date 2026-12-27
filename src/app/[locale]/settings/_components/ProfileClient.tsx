@@ -244,10 +244,10 @@ export default function ProfileClient({ profile }: Props) {
   }
 
   function readIdentity() {
-    return checkIdentityDocument(
-      identity,
-      current.date_of_birth ?? (form.date_of_birth || null),
-    );
+    return checkIdentityDocument(identity, {
+      date_of_birth: current.date_of_birth ?? (form.date_of_birth || null),
+      nationality: current.nationality ?? (form.nationality || null),
+    });
   }
 
   function handleSave(e: React.FormEvent) {
@@ -370,7 +370,6 @@ export default function ProfileClient({ profile }: Props) {
         }),
         ...(newIdentity && {
           id_type: newIdentity.id_type,
-          id_country: newIdentity.id_country,
           id_last4: lastFour(newIdentity.number),
         }),
         ...(canEditFideId && { fide_id: payload.fide_id as number | null }),

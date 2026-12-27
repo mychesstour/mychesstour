@@ -18,12 +18,16 @@ one back.
   wouldn't do: there are few enough MyKad numbers to try them all.
 - **The number is normalised first:** upper case, with everything that isn't a
   letter or a digit removed.
-- **It's unique with its type and issuing country** (`player_details`), so an
-  equal MyKad and passport number, or two countries' passports, don't collide.
-- **National ID numbers are accepted per country,** from a list in
-  `src/lib/identity/document.ts` that has only Malaysia. Its rule is 12 digits,
-  the first 6 matching the date of birth. Passports from any country are
-  accepted, checked only for length.
+- **The country is hashed with the number,** because two countries can issue
+  the same passport number. For a passport it's the player's nationality
+  (`players.nationality`), so a passport needs one. A MyKad or MyKid is always
+  Malaysian, whatever the holder's nationality. There is no column for the
+  issuing country: it would repeat the nationality.
+- **The hash is unique with its type** (`player_details`), so an equal MyKad
+  and passport number don't collide.
+- **The only national IDs accepted are MyKad and MyKid:** 12 digits, the first
+  6 matching the date of birth (`src/lib/identity/document.ts`). Passports from
+  any country are accepted, checked only for length.
 - **The key must be the same wherever the same database is used,** so local
   development and previews use staging's.
 
@@ -34,5 +38,9 @@ one back.
   and duplicates go unnoticed.
 - Someone who has both the key and the database can recover MyKad numbers by
   trying them all. The key is a Worker secret and never in the database.
-- Someone with two documents can still have two records.
+- Someone with two documents can still have two records. So can someone with
+  two nationalities who gives a different one each time.
+- If support corrects the nationality of a player whose document is a passport,
+  the document must be cleared and given again, because its hash has the old
+  nationality in it.
 - A mistyped number can take another person's place. Support corrects it.
