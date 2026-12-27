@@ -184,9 +184,10 @@ describe("UpdatePasswordForm", () => {
 
     const meter = screen.getByRole("meter", { name: "Password strength" });
     expect(meter.getAttribute("aria-valuenow")).toBe("5");
-    expect(screen.getByText("8+ characters").className).toContain(
+    expect([...screen.getByText("8+ characters").classList]).toEqual([
+      "pw-req",
       "pw-req--met",
-    );
+    ]);
   });
 
   // --- Pending state --------------------------------------------------------
