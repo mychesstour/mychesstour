@@ -30,7 +30,7 @@ function registration(
       venue_name: "KLCC",
       venue_state: "Kuala Lumpur",
       format: { type: "rapid", system: "swiss", rounds: 7 } as PlayerRegistration["tournament"]["format"],
-      time_control: { base_minutes: 10, increment_seconds: 5 } as PlayerRegistration["tournament"]["time_control"],
+      time_control: { base_minutes: 10, increment_seconds: 5, delay_seconds: 0 } as PlayerRegistration["tournament"]["time_control"],
       status: tournamentStatus,
     },
     tier: "standard",
@@ -50,6 +50,26 @@ function openCancelledTab() {
 }
 
 describe("RegistrationsClient", () => {
+  it.each([
+    [0, 0, "90 min"],
+    [30, 0, "90 min + 30 sec"],
+    [0, 10, "90 min + 10 sec delay"],
+    [30, 10, "90 min + 30 sec + 10 sec delay"],
+  ])(
+    "shows increment %i and delay %i as %s",
+    (increment_seconds, delay_seconds, text) => {
+      const entry = registration();
+      entry.tournament.time_control = {
+        base_minutes: 90,
+        increment_seconds,
+        delay_seconds,
+      };
+      render(<RegistrationsClient registrations={[entry]} />);
+      const line = screen.getByText(/KLCC/).textContent;
+      expect(line?.endsWith(` · ${text}`)).toBe(true);
+    },
+  );
+
   it("files a confirmed entry in a cancelled tournament under Cancelled, not Upcoming", () => {
     render(
       <RegistrationsClient
