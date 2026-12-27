@@ -58,6 +58,11 @@ export default function OkuReviewClient({ review }: Props) {
       if (!res.ok) {
         const json = await res.json().catch(() => ({}));
         setActionError(json.error?.message ?? `Failed to ${action}.`);
+        if (json.error?.code === "OKU_DOCUMENT_CHANGED") {
+          setShowRejectForm(false);
+          setRejectionReason("");
+          router.refresh();
+        }
         return;
       }
       router.push("/admin/oku");

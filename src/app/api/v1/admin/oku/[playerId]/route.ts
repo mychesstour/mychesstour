@@ -65,7 +65,7 @@ async function handlePatch(
     );
   }
 
-  let body: { action?: string; review_note?: string };
+  let body: { action?: string; review_note?: string; document_path?: unknown };
   try {
     body = await request.json();
   } catch {
@@ -75,7 +75,7 @@ async function handlePatch(
     );
   }
 
-  const { action, review_note } = body;
+  const { action, review_note, document_path } = body;
   if (action !== "approve" && action !== "reject") {
     return NextResponse.json(
       {
@@ -102,6 +102,18 @@ async function handlePatch(
     );
   }
 
+  if (typeof document_path !== "string" || !document_path) {
+    return NextResponse.json(
+      {
+        error: {
+          code: "VALIDATION_ERROR",
+          message: "document_path is required",
+        },
+      },
+      { status: 400 },
+    );
+  }
+
   // Guard on the row still being 'pending' so two admins can't double-review.
   const { data, error } = await supabaseAdmin
     .from("oku_verifications")
@@ -113,6 +125,7 @@ async function handlePatch(
     })
     .eq("player_id", playerId)
     .eq("status", "pending")
+    .eq("document_path", document_path)
     .select("player_id, status")
     .maybeSingle();
 
@@ -123,6 +136,29 @@ async function handlePatch(
     );
   }
   if (!data) {
+    const { data: current, error: currentError } = await supabaseAdmin
+      .from("oku_verifications")
+      .select("status")
+      .eq("player_id", playerId)
+      .maybeSingle();
+    if (currentError) {
+      return internalErrorResponse(
+        "PATCH /api/v1/admin/oku/[playerId]: currentError",
+        currentError,
+      );
+    }
+    if (current?.status === "pending") {
+      return NextResponse.json(
+        {
+          error: {
+            code: "OKU_DOCUMENT_CHANGED",
+            message:
+              "The player has uploaded a new card since you opened this page. Check the new card before you review it.",
+          },
+        },
+        { status: 409 },
+      );
+    }
     return NextResponse.json(
       {
         error: {
