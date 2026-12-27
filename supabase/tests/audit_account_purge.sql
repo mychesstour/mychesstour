@@ -87,7 +87,7 @@ DECLARE
   v_run        record;
 BEGIN
   -- ---- fixtures (service role: RLS not enforced) --------------------------
-  v_a := test.account('purge-me@test.local', 'Aisyah', 'Rahmanova', gen_random_uuid());
+  v_a := test.account('purge-me@test.local', 'Zzaisyah', 'Rahmanova', gen_random_uuid());
   v_pa := test.pid(v_a);
   UPDATE player_details SET date_of_birth = '2000-05-17' WHERE player_id = v_pa;
   INSERT INTO oku_verifications (player_id, status, document_path, submitted_by, submitted_at, reviewed_at, review_note)
@@ -165,7 +165,7 @@ BEGIN
   END IF;
   IF EXISTS (
     SELECT 1 FROM audit_logs a
-    WHERE concat(a.old_data::text, a.new_data::text) ~* 'purge-me@|aisyah|rahmanova|2000-05-17|zzcondition'
+    WHERE concat(a.old_data::text, a.new_data::text) ~* 'purge-me@|zzaisyah|rahmanova|2000-05-17|zzcondition'
        OR (a.table_name IN ('users', 'organization_staff', 'user_global_roles') AND a.record_id = v_a::text)
        OR (a.table_name IN ('players', 'player_details', 'oku_verifications') AND a.record_id = v_pa::text)
   ) THEN
@@ -231,7 +231,7 @@ BEGIN
   RAISE NOTICE 'X6 PASS — other users untouched; their own-account view still works';
 
   -- ---- X7: hard delete ----------------------------------------------------
-  v_c := test.account('hard-delete@test.local', 'Chandra', 'Gonewell', gen_random_uuid());
+  v_c := test.account('hard-delete@test.local', 'Zzchandra', 'Gonewell', gen_random_uuid());
   v_pc := test.pid(v_c);
   DELETE FROM users WHERE id = v_c;  -- cascades to players
   IF NOT EXISTS (
@@ -244,7 +244,7 @@ BEGIN
   PERFORM purge_account_audit_logs(v_c);
   IF EXISTS (SELECT 1 FROM audit_logs a
               WHERE a.record_id IN (v_c::text, v_pc::text)
-                 OR concat(a.old_data::text, a.new_data::text) ~* 'hard-delete@|chandra|gonewell') THEN
+                 OR concat(a.old_data::text, a.new_data::text) ~* 'hard-delete@|zzchandra|gonewell') THEN
     RAISE EXCEPTION 'X7 FAIL: history survives a hard delete';
   END IF;
   RAISE NOTICE 'X7 PASS — a hard-deleted account leaves nothing, DELETE snapshot included';
