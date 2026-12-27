@@ -1248,6 +1248,32 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"tournament_request_reminders": {
+                  Row: {
+                    "cancellation_request_id": number | null,"id": number,"reschedule_request_id": number | null,"sent_at": string,"stage": Database["public"]['Enums']["tournament_request_reminder_stage"]
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "cancellation_request_id"?: number | null,"id"?: never,"reschedule_request_id"?: number | null,"sent_at"?: string,"stage": Database["public"]['Enums']["tournament_request_reminder_stage"]
+                  }
+                  Update: {
+                    "cancellation_request_id"?: number | null,"id"?: never,"reschedule_request_id"?: number | null,"sent_at"?: string,"stage"?: Database["public"]['Enums']["tournament_request_reminder_stage"]
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "tournament_request_reminders_cancellation_request_id_fkey"
+      columns: ["cancellation_request_id"]
+isOneToOne: false
+      referencedRelation: "tournament_cancellation_requests"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "tournament_request_reminders_reschedule_request_id_fkey"
+      columns: ["reschedule_request_id"]
+isOneToOne: false
+      referencedRelation: "tournament_reschedule_requests"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"tournament_reschedule_requests": {
                   Row: {
                     "choice_deadline": string | null,"id": number,"new_end_date": string,"new_start_date": string,"old_end_date": string,"old_start_date": string,"reason": string,"requested_at": string,"requested_by": string | null,"review_note": string | null,"reviewed_at": string | null,"reviewed_by": string | null,"status": Database["public"]['Enums']["approval_status"],"tournament_id": string
@@ -1629,6 +1655,11 @@ isOneToOne: false
                            },
 "claim_refund_fire":
 { Args: { "p_min_age": string,"p_refund_id": number }; Returns: Json
+                           },
+"claim_tournament_request_reminders":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "kind": Database["public"]['Enums']["tournament_request_kind"],"request_id": number,"stage": Database["public"]['Enums']["tournament_request_reminder_stage"]
+            }[]
                            },
 "claim_winner_entry_reminders":
 { Args: Record<PropertyKey, never>; Returns: {
@@ -2136,7 +2167,7 @@ isOneToOne: false
                            }
           }
           Enums: {
-            "age_cutoff": "january_1"|"birthday"|"december_31","app_locale": "en"|"ms","approval_status": "pending"|"approved"|"rejected","audit_action": "INSERT"|"UPDATE"|"DELETE","bank_account_status": "pending"|"verified"|"rejected"|"name_mismatch","chargeback_status": "open"|"reversed"|"lost","chess_title": "GM"|"WGM"|"IM"|"WIM"|"FM"|"WFM"|"CM"|"WCM","entry_fee_tier": "standard"|"titled_players"|"rating_based"|"age_based"|"nationality"|"oku","gender": "male"|"female","guardianship_age_out_stage": "upcoming"|"turned_18"|"ended","guardianship_authorisation_method": "player_invite"|"guardian_attestation","guardianship_basis": "minor"|"authorised","guardianship_relationship": "parent"|"legal_guardian"|"carer"|"coach"|"other","guardianship_status": "active"|"revoked"|"claimed","id_type": "nric"|"passport","invitation_status": "pending"|"accepted"|"declined"|"revoked","ledger_entry_type": "checkout"|"refund"|"payout"|"chargeback"|"chargeback_reversal"|"adjustment"|"gateway_fee","org_entity_type": "sports_body"|"company"|"society"|"institution"|"independent","payment_status": "pending"|"paid"|"failed","payout_status": "pending"|"processing"|"paid"|"failed","player_status": "active"|"inactive","pricing_plan": "standard"|"sports_body","prize_item": "trophy"|"medal"|"certificate"|"other","refund_reason": "tournament_cancelled"|"tournament_rescheduled"|"chip_dashboard"|"duplicate_payment","registration_cancellation_reason": "payment_failed"|"payment_expired"|"checkout_superseded","registration_status": "pending_payment"|"confirmed"|"cancelled"|"withdrawn","reschedule_choice": "keep"|"refund","role_scope": "global"|"organization","sensitive_data_category": "health","time_control_category": "classical"|"rapid"|"blitz","tournament_format": "swiss"|"round_robin"|"knockout","tournament_request_kind": "cancellation"|"reschedule","tournament_status": "draft"|"published"|"cancelled","winner_entry_reminder_stage": "first"|"second"
+            "age_cutoff": "january_1"|"birthday"|"december_31","app_locale": "en"|"ms","approval_status": "pending"|"approved"|"rejected","audit_action": "INSERT"|"UPDATE"|"DELETE","bank_account_status": "pending"|"verified"|"rejected"|"name_mismatch","chargeback_status": "open"|"reversed"|"lost","chess_title": "GM"|"WGM"|"IM"|"WIM"|"FM"|"WFM"|"CM"|"WCM","entry_fee_tier": "standard"|"titled_players"|"rating_based"|"age_based"|"nationality"|"oku","gender": "male"|"female","guardianship_age_out_stage": "upcoming"|"turned_18"|"ended","guardianship_authorisation_method": "player_invite"|"guardian_attestation","guardianship_basis": "minor"|"authorised","guardianship_relationship": "parent"|"legal_guardian"|"carer"|"coach"|"other","guardianship_status": "active"|"revoked"|"claimed","id_type": "nric"|"passport","invitation_status": "pending"|"accepted"|"declined"|"revoked","ledger_entry_type": "checkout"|"refund"|"payout"|"chargeback"|"chargeback_reversal"|"adjustment"|"gateway_fee","org_entity_type": "sports_body"|"company"|"society"|"institution"|"independent","payment_status": "pending"|"paid"|"failed","payout_status": "pending"|"processing"|"paid"|"failed","player_status": "active"|"inactive","pricing_plan": "standard"|"sports_body","prize_item": "trophy"|"medal"|"certificate"|"other","refund_reason": "tournament_cancelled"|"tournament_rescheduled"|"chip_dashboard"|"duplicate_payment","registration_cancellation_reason": "payment_failed"|"payment_expired"|"checkout_superseded","registration_status": "pending_payment"|"confirmed"|"cancelled"|"withdrawn","reschedule_choice": "keep"|"refund","role_scope": "global"|"organization","sensitive_data_category": "health","time_control_category": "classical"|"rapid"|"blitz","tournament_format": "swiss"|"round_robin"|"knockout","tournament_request_kind": "cancellation"|"reschedule","tournament_request_reminder_stage": "three_days"|"one_day","tournament_status": "draft"|"published"|"cancelled","winner_entry_reminder_stage": "first"|"second"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -2252,7 +2283,7 @@ export type CompositeTypes<
 export const Constants = {
   "public": {
           Enums: {
-            "age_cutoff": ["january_1", "birthday", "december_31"],"app_locale": ["en", "ms"],"approval_status": ["pending", "approved", "rejected"],"audit_action": ["INSERT", "UPDATE", "DELETE"],"bank_account_status": ["pending", "verified", "rejected", "name_mismatch"],"chargeback_status": ["open", "reversed", "lost"],"chess_title": ["GM", "WGM", "IM", "WIM", "FM", "WFM", "CM", "WCM"],"entry_fee_tier": ["standard", "titled_players", "rating_based", "age_based", "nationality", "oku"],"gender": ["male", "female"],"guardianship_age_out_stage": ["upcoming", "turned_18", "ended"],"guardianship_authorisation_method": ["player_invite", "guardian_attestation"],"guardianship_basis": ["minor", "authorised"],"guardianship_relationship": ["parent", "legal_guardian", "carer", "coach", "other"],"guardianship_status": ["active", "revoked", "claimed"],"id_type": ["nric", "passport"],"invitation_status": ["pending", "accepted", "declined", "revoked"],"ledger_entry_type": ["checkout", "refund", "payout", "chargeback", "chargeback_reversal", "adjustment", "gateway_fee"],"org_entity_type": ["sports_body", "company", "society", "institution", "independent"],"payment_status": ["pending", "paid", "failed"],"payout_status": ["pending", "processing", "paid", "failed"],"player_status": ["active", "inactive"],"pricing_plan": ["standard", "sports_body"],"prize_item": ["trophy", "medal", "certificate", "other"],"refund_reason": ["tournament_cancelled", "tournament_rescheduled", "chip_dashboard", "duplicate_payment"],"registration_cancellation_reason": ["payment_failed", "payment_expired", "checkout_superseded"],"registration_status": ["pending_payment", "confirmed", "cancelled", "withdrawn"],"reschedule_choice": ["keep", "refund"],"role_scope": ["global", "organization"],"sensitive_data_category": ["health"],"time_control_category": ["classical", "rapid", "blitz"],"tournament_format": ["swiss", "round_robin", "knockout"],"tournament_request_kind": ["cancellation", "reschedule"],"tournament_status": ["draft", "published", "cancelled"],"winner_entry_reminder_stage": ["first", "second"]
+            "age_cutoff": ["january_1", "birthday", "december_31"],"app_locale": ["en", "ms"],"approval_status": ["pending", "approved", "rejected"],"audit_action": ["INSERT", "UPDATE", "DELETE"],"bank_account_status": ["pending", "verified", "rejected", "name_mismatch"],"chargeback_status": ["open", "reversed", "lost"],"chess_title": ["GM", "WGM", "IM", "WIM", "FM", "WFM", "CM", "WCM"],"entry_fee_tier": ["standard", "titled_players", "rating_based", "age_based", "nationality", "oku"],"gender": ["male", "female"],"guardianship_age_out_stage": ["upcoming", "turned_18", "ended"],"guardianship_authorisation_method": ["player_invite", "guardian_attestation"],"guardianship_basis": ["minor", "authorised"],"guardianship_relationship": ["parent", "legal_guardian", "carer", "coach", "other"],"guardianship_status": ["active", "revoked", "claimed"],"id_type": ["nric", "passport"],"invitation_status": ["pending", "accepted", "declined", "revoked"],"ledger_entry_type": ["checkout", "refund", "payout", "chargeback", "chargeback_reversal", "adjustment", "gateway_fee"],"org_entity_type": ["sports_body", "company", "society", "institution", "independent"],"payment_status": ["pending", "paid", "failed"],"payout_status": ["pending", "processing", "paid", "failed"],"player_status": ["active", "inactive"],"pricing_plan": ["standard", "sports_body"],"prize_item": ["trophy", "medal", "certificate", "other"],"refund_reason": ["tournament_cancelled", "tournament_rescheduled", "chip_dashboard", "duplicate_payment"],"registration_cancellation_reason": ["payment_failed", "payment_expired", "checkout_superseded"],"registration_status": ["pending_payment", "confirmed", "cancelled", "withdrawn"],"reschedule_choice": ["keep", "refund"],"role_scope": ["global", "organization"],"sensitive_data_category": ["health"],"time_control_category": ["classical", "rapid", "blitz"],"tournament_format": ["swiss", "round_robin", "knockout"],"tournament_request_kind": ["cancellation", "reschedule"],"tournament_request_reminder_stage": ["three_days", "one_day"],"tournament_status": ["draft", "published", "cancelled"],"winner_entry_reminder_stage": ["first", "second"]
           }
         }
 } as const

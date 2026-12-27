@@ -1,17 +1,23 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
-const { mockClose } = vi.hoisted(() => ({
+const { mockClose, mockRemind } = vi.hoisted(() => ({
   mockClose: vi.fn(),
+  mockRemind: vi.fn(),
 }));
 
 vi.mock("@/services/tournaments/unreviewed-requests", () => ({
   closeStartedRequests: mockClose,
 }));
+vi.mock("@/services/tournaments/request-alerts", () => ({
+  sendRequestReminders: mockRemind,
+}));
 
 import { POST } from "../route";
 
 const SECRET = "test-cron-secret";
+const CLOSED = { cancellations: 2, reschedules: 1 };
+const REMINDERS = { reminders: 3, failed: 0 };
 
 function makeReq(auth?: string) {
   return new NextRequest("http://localhost/api/v1/cron/tournament-requests", {
@@ -26,7 +32,8 @@ describe("POST /api/v1/cron/tournament-requests", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.stubEnv("CRON_SECRET", SECRET);
-    mockClose.mockResolvedValue({ cancellations: 0, reschedules: 0 });
+    mockClose.mockResolvedValue(CLOSED);
+    mockRemind.mockResolvedValue(REMINDERS);
     vi.spyOn(console, "info").mockImplementation(() => {});
     vi.spyOn(console, "error").mockImplementation(() => {});
   });
@@ -48,29 +55,44 @@ describe("POST /api/v1/cron/tournament-requests", () => {
 
   it("refuses a missing or wrong secret", async () => {
     for (const auth of [undefined, "Bearer nope", SECRET]) {
-      const res = await POST(makeReq(auth));
-      expect(res.status).toBe(401);
+      expect((await POST(makeReq(auth))).status).toBe(401);
     }
     expect(mockClose).not.toHaveBeenCalled();
+    expect(mockRemind).not.toHaveBeenCalled();
   });
 
-  it("closes the requests and returns their counts", async () => {
-    const stats = { cancellations: 2, reschedules: 1 };
-    mockClose.mockResolvedValue(stats);
-
+  it("closes the started requests, then reminds admins of the others", async () => {
     const res = await authed();
 
     expect(res.status).toBe(200);
-    expect(mockClose).toHaveBeenCalledTimes(1);
-    expect(await res.json()).toEqual({ data: { closed: stats } });
+    expect(await res.json()).toEqual({
+      data: { closed: CLOSED, reminders: REMINDERS },
+    });
+    expect(mockClose.mock.invocationCallOrder[0]).toBeLessThan(
+      mockRemind.mock.invocationCallOrder[0],
+    );
   });
 
-  it("is a 500 when the requests can't be closed", async () => {
-    mockClose.mockRejectedValue(new Error("db down"));
+  it.each([
+    [
+      "closing",
+      () => mockClose.mockRejectedValue(new Error("db down")),
+      { closed: null, reminders: REMINDERS },
+    ],
+    [
+      "reminder",
+      () => mockRemind.mockRejectedValue(new Error("db down")),
+      { closed: CLOSED, reminders: null },
+    ],
+  ])(
+    "is a 500 when the %s pass fails, and still runs the other",
+    async (_pass, fail, data) => {
+      fail();
 
-    const res = await authed();
+      const res = await authed();
 
-    expect(res.status).toBe(500);
-    expect((await res.json()).error.code).toBe("INTERNAL_ERROR");
-  });
+      expect(res.status).toBe(500);
+      expect((await res.json()).data).toEqual(data);
+    },
+  );
 });

@@ -597,7 +597,11 @@ export type AdminPayoutAlert =
   | "payout_failed"
   | "payout_paid_after_failed"
   | "send_balance_low"
-  | "send_balance_empty";
+  | "send_balance_empty"
+  | "cancellation_requested"
+  | "cancellation_waiting"
+  | "reschedule_requested"
+  | "reschedule_waiting";
 
 const ADMIN_ALERTS: Record<
   AdminPayoutAlert,
@@ -692,6 +696,34 @@ const ADMIN_ALERTS: Record<
       "CHIP refused to verify a bank account because the CHIP Send balance can't cover the verification fee. The account stays pending, and so will every other new or changed account, until the balance is topped up. Request a Send limit increase in CHIP and have an approver click Approve in CHIP's email; the daily run registers the account again once there is money.",
     subject: "CHIP Send balance too low to verify bank accounts",
     ctaLabel: "View Payouts",
+  },
+  cancellation_requested: {
+    headline: "Cancellation Request",
+    intro:
+      "An organizer has asked to cancel a published tournament. Registration is paused until you review the request.",
+    subject: "Cancellation request to review",
+    ctaLabel: "Review Request",
+  },
+  cancellation_waiting: {
+    headline: "Cancellation Request Still Waiting",
+    intro:
+      "This cancellation request hasn't been reviewed, and registration is still paused. If nobody reviews it before the tournament starts, it is closed automatically and the tournament goes ahead.",
+    subject: "Cancellation request still waiting",
+    ctaLabel: "Review Request",
+  },
+  reschedule_requested: {
+    headline: "New Dates Requested",
+    intro:
+      "An organizer has asked to move a tournament that players have paid for. It is waiting for your review.",
+    subject: "New dates to review",
+    ctaLabel: "Review Request",
+  },
+  reschedule_waiting: {
+    headline: "New Dates Still Waiting",
+    intro:
+      "This request for new dates hasn't been reviewed. If nobody reviews it before the tournament starts, it is closed automatically and the tournament keeps its dates.",
+    subject: "New dates still waiting for review",
+    ctaLabel: "Review Request",
   },
 };
 

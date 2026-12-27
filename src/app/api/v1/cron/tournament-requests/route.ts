@@ -3,11 +3,24 @@ import {
   INTERNAL_ERROR_MESSAGE,
   logInternalError,
 } from "@/lib/http/internal-error";
+import { sendRequestReminders } from "@/services/tournaments/request-alerts";
 import { closeStartedRequests } from "@/services/tournaments/unreviewed-requests";
 import { withAuditContext } from "@/services/supabase/audit-context";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
+
+async function runPass<T>(
+  name: string,
+  pass: () => Promise<T>,
+): Promise<T | null> {
+  try {
+    return await pass();
+  } catch (err) {
+    logInternalError(`Tournament requests: the ${name} pass failed`, err);
+    return null;
+  }
+}
 
 async function handlePost(request: NextRequest): Promise<NextResponse> {
   const secret = process.env.CRON_SECRET;
@@ -35,19 +48,22 @@ async function handlePost(request: NextRequest): Promise<NextResponse> {
     );
   }
 
-  try {
-    const closed = await closeStartedRequests();
-    if (closed.cancellations + closed.reschedules > 0) {
-      console.info(`Tournament requests: ${JSON.stringify({ closed })}`);
-    }
-    return NextResponse.json({ data: { closed } }, { status: 200 });
-  } catch (err) {
-    logInternalError("Tournament requests: the run failed", err);
+  const stats = {
+    closed: await runPass("closing", closeStartedRequests),
+    reminders: await runPass("reminder", sendRequestReminders),
+  };
+  console.info(`Tournament requests: ${JSON.stringify(stats)}`);
+
+  if (!stats.closed || !stats.reminders) {
     return NextResponse.json(
-      { error: { code: "INTERNAL_ERROR", message: INTERNAL_ERROR_MESSAGE } },
+      {
+        error: { code: "INTERNAL_ERROR", message: INTERNAL_ERROR_MESSAGE },
+        data: stats,
+      },
       { status: 500 },
     );
   }
+  return NextResponse.json({ data: stats }, { status: 200 });
 }
 
 export const POST = withAuditContext("cron.tournament-requests", handlePost);

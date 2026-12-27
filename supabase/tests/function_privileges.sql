@@ -107,6 +107,7 @@ DECLARE
     'tournaments_awaiting_winners',
     'claim_winner_entry_reminders',
     'close_started_tournament_requests',
+    'claim_tournament_request_reminders',
     'record_out_of_band_refund',
     'record_chargeback',
     'record_chargeback_reversal',
