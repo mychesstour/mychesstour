@@ -126,6 +126,7 @@ export default function TournamentDetail({
     computeRegistrationStatus(
       t.registration_closed_at,
       t.registration_deadline,
+      nowDate,
     );
   // "Started" is a calendar question at the venue: the starting rank opens when
   // the start date has arrived there, not when it arrives for the reader.

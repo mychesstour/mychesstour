@@ -697,14 +697,14 @@ describe("CTA button auth states", () => {
   });
 
   it("shows 'Registration Closed' when deadline has passed", () => {
-    const pastDeadline = new Date(Date.now() - 1000).toISOString();
+    const pastDeadline = new Date(Date.parse(NOW) - 1000).toISOString();
     const html = render({ registration_deadline: pastDeadline }, true);
     expect(html).toContain("Registration Closed");
     expect(html).toContain("disabled");
   });
 
   it("shows 'Registration Closed' for unauthenticated users when deadline has passed", () => {
-    const pastDeadline = new Date(Date.now() - 1000).toISOString();
+    const pastDeadline = new Date(Date.parse(NOW) - 1000).toISOString();
     const html = render({ registration_deadline: pastDeadline }, false);
     expect(html).toContain("Registration Closed");
     expect(html).not.toContain("Sign In to Register");
@@ -729,7 +729,7 @@ describe("CTA button auth states", () => {
   });
 
   it("shows 'Registration Closed' over 'Full Capacity' when deadline passed and tournament is full", () => {
-    const pastDeadline = new Date(Date.now() - 1000).toISOString();
+    const pastDeadline = new Date(Date.parse(NOW) - 1000).toISOString();
     const html = render(
       {
         max_participants: 100,
@@ -743,7 +743,7 @@ describe("CTA button auth states", () => {
   });
 
   it("shows 'Registered' over 'Registration Closed' when user is confirmed and deadline passed", () => {
-    const pastDeadline = new Date(Date.now() - 1000).toISOString();
+    const pastDeadline = new Date(Date.parse(NOW) - 1000).toISOString();
     const html = render(
       { registration_deadline: pastDeadline },
       true,
@@ -799,7 +799,7 @@ describe("registering a dependent (#774)", () => {
   });
 
   it("shows 'Registered' once registration has closed", () => {
-    const pastDeadline = new Date(Date.now() - 1000).toISOString();
+    const pastDeadline = new Date(Date.parse(NOW) - 1000).toISOString();
     const html = renderGuardian({ registration_deadline: pastDeadline });
     expect(html).toContain(">Registered<");
     expect(html).not.toContain("Register a Dependent");
