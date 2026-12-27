@@ -91,6 +91,11 @@ export async function loadAdminPayoutQueue(): Promise<
   const error = payoutsRes.error ?? requestsRes.error ?? candidatesRes.error;
   if (error) return { data: null, error: error.message };
 
+  const paidRequests = new Set(
+    (payoutsRes.data ?? [])
+      .filter((p) => p.status === "paid")
+      .map((p) => p.early_payout_request_id),
+  );
   const transfers = (payoutsRes.data ?? []).map((p): AdminPayout => {
     const bank = p.bank;
     const organizer = p.tournament?.organizer ?? null;
@@ -115,7 +120,8 @@ export async function loadAdminPayoutQueue(): Promise<
       can_retry:
         p.early_payout_request_id !== null &&
         p.status === "failed" &&
-        p.superseded_by === null,
+        p.superseded_by === null &&
+        !paidRequests.has(p.early_payout_request_id),
       created_at: p.created_at,
       processed_at: p.processed_at,
       tournament: p.tournament ? { id: p.tournament.id, name: p.tournament.name } : null,

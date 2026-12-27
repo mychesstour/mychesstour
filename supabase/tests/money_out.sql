@@ -8,11 +8,13 @@
 --   M2  with the retry already being sent, the late paid is still booked; the
 --       retry is left alone and reported
 --
--- M3 (an early transfer paid late beside its retry) is out until the revised
--- payouts decide that case: uq_payouts_per_early_request lets one transfer
--- per request be not failed, so the late paid hits a unique violation while
--- the retry is out. M4 (prize awards) went with platform prize distribution
--- in the revised schema.
+--   M3  an early transfer paid late while its retry is being sent is booked,
+--       and so is the retry: both count as committed, and the request can't be
+--       sent a third time
+--   M7  a transfer retried twice and then paid late stops the last retry
+--
+-- M4 (prize awards) went with platform prize distribution in the revised
+-- schema.
 --   M5  queue_payout refuses before the tournament ends, and the admin
 --       candidate list gives the same reason
 --   M6  an approved reschedule clamps the deadline to midnight at the venue,
@@ -128,6 +130,59 @@ BEGIN
     RAISE EXCEPTION 'M2 FAIL: %', v_res;
   END IF;
   RAISE NOTICE 'M2 PASS — a late paid is booked while its retry is in flight, which is reported';
+
+  -- ===== M3: an early transfer paid late beside its retry ====================
+  v_t := pg_temp.tournament(v_org, 6, -30);
+  v_request := request_early_payout(v_t, v_owner, 10000, 'Venue deposit');
+  v_f := (review_payout_request(v_request, v_admin, 'approve', NULL)->>'payout_id')::uuid;
+  PERFORM claim_payout_send(v_f);
+  PERFORM settle_payout(v_f, 960010, false, NULL, NULL, 'send_instruction_failed');
+  v_r := queue_payout(v_t, NULL, v_admin, v_request);
+  PERFORM claim_payout_send(v_r);
+
+  v_res := settle_payout(v_f, 960010, true, 10000);
+  IF NOT (v_res->>'paid_after_failed')::boolean OR v_res->>'retry_status' <> 'processing'
+     OR (SELECT status FROM payouts WHERE id = v_f) <> 'paid'
+     OR (SELECT status FROM payouts WHERE id = v_r) <> 'processing' THEN
+    RAISE EXCEPTION 'M3 FAIL: the late paid was not booked beside its retry: %', v_res;
+  END IF;
+  PERFORM settle_payout(v_r, 960011, true, 10000);
+  IF (SELECT net_payout_cents FROM tournament_payout_summary WHERE tournament_id = v_t) <> 6 * 9300 - 20000
+     OR (SELECT early_committed_cents FROM early_payout_cap(v_t)) <> 20000 THEN
+    RAISE EXCEPTION 'M3 FAIL: both transfers should be booked and committed, owed %, committed %',
+      (SELECT net_payout_cents FROM tournament_payout_summary WHERE tournament_id = v_t),
+      (SELECT early_committed_cents FROM early_payout_cap(v_t));
+  END IF;
+  v_err := NULL;
+  BEGIN
+    PERFORM queue_payout(v_t, NULL, v_admin, v_request);
+  EXCEPTION WHEN OTHERS THEN
+    v_err := SQLERRM;
+  END;
+  IF v_err IS DISTINCT FROM 'EARLY_PAYOUT_NOT_ALLOWED: request_already_paid_or_in_flight' THEN
+    RAISE EXCEPTION 'M3 FAIL: a third transfer gave %', COALESCE(v_err, 'no error');
+  END IF;
+  RAISE NOTICE 'M3 PASS — an early transfer paid late beside its retry is booked, both once';
+
+  -- ===== M7: paid late after two retries ======================================
+  v_t := pg_temp.tournament(v_org, 6, -30);
+  v_request := request_early_payout(v_t, v_owner, 10000, 'Venue deposit');
+  v_f := (review_payout_request(v_request, v_admin, 'approve', NULL)->>'payout_id')::uuid;
+  PERFORM claim_payout_send(v_f);
+  PERFORM settle_payout(v_f, 960020, false, NULL, NULL, 'send_instruction_failed');
+  v_r := queue_payout(v_t, NULL, v_admin, v_request);
+  PERFORM claim_payout_send(v_r);
+  PERFORM settle_payout(v_r, 960021, false, NULL, NULL, 'send_instruction_failed');
+  v_r := queue_payout(v_t, NULL, v_admin, v_request);
+
+  v_res := settle_payout(v_f, 960020, true, 10000);
+  IF v_res->>'retry_status' <> 'pending' OR (v_res->>'retry_payout_id')::uuid <> v_r
+     OR (SELECT failure_reason FROM payouts WHERE id = v_r) IS DISTINCT FROM 'superseded_by_late_paid'
+     OR (SELECT (status, superseded_by) FROM payouts WHERE id = v_f)
+        IS DISTINCT FROM ('paid'::payout_status, NULL::uuid) THEN
+    RAISE EXCEPTION 'M7 FAIL: the last retry was not stopped: %', v_res;
+  END IF;
+  RAISE NOTICE 'M7 PASS — a transfer paid late stops the last of its retries';
 
   -- ===== M5: no full payout before the end ===================================
   v_t := pg_temp.tournament(v_org, 1, -30);

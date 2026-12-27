@@ -1040,7 +1040,8 @@ GRANT EXECUTE ON FUNCTION record_out_of_band_refund(varchar, varchar, integer) T
 --   ceiling = FLOOR(net_revenue * EARLY_PAYOUT_MAX_PCT / 100)
 --   cap     = LEAST(available, ceiling - early payouts already committed)
 -- "Committed" is every early_payout_requests row awaiting review or
--- approved: at its paid transfer's ledger amount once paid, else at the
+-- approved: at its paid transfers' ledger amount once paid (two when one
+-- completed after its retry went out), else at the
 -- requested amount (an approved request whose transfer failed still holds
 -- it, for the retry). p_exclude_request_id is the request under review,
 -- which must not count against itself.
@@ -1089,7 +1090,7 @@ BEGIN
       ), 0)::bigint AS live_refunds,
       COALESCE((
         SELECT SUM(COALESCE((
-                 SELECT -l.amount_cents
+                 SELECT -SUM(l.amount_cents)
                  FROM payouts po
                  JOIN ledger l ON l.payout_id = po.id AND l.type = 'payout'
                  WHERE po.early_payout_request_id = r.id AND po.status = 'paid'
@@ -1147,6 +1148,7 @@ DECLARE
   v_over_payout boolean := false;
   v_late        boolean := false;
   v_retry       payouts;
+  v_retry_id    uuid;
   v_retry_was   payout_status;
 BEGIN
   SELECT * INTO v_payout FROM payouts WHERE id = p_payout_id FOR UPDATE;
@@ -1167,8 +1169,14 @@ BEGIN
     END IF;
 
     v_late := true;
-    IF v_payout.superseded_by IS NOT NULL THEN
-      SELECT * INTO v_retry FROM payouts WHERE id = v_payout.superseded_by FOR UPDATE;
+    v_retry_id := v_payout.superseded_by;
+    IF v_retry_id IS NOT NULL THEN
+      -- A retry that failed may have been retried too: the last one counts.
+      WHILE v_retry_id IS NOT NULL LOOP
+        SELECT * INTO v_retry FROM payouts WHERE id = v_retry_id FOR UPDATE;
+        EXIT WHEN v_retry.status <> 'failed';
+        v_retry_id := v_retry.superseded_by;
+      END LOOP;
       v_retry_was := v_retry.status;
       IF v_retry.status = 'pending' THEN
         UPDATE payouts

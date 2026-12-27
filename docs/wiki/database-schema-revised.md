@@ -1278,7 +1278,7 @@ Constraints on `payouts`:
 - Foreign key `superseded_by` → `payouts(id)`, on delete set null
 - Foreign key `tournament_id` → `tournaments(id)`, on delete restrict
 - Unique `(tournament_id)` where `(early_payout_request_id IS NULL) AND (status IN ('pending', 'processing'))` (index `uq_payouts_automatic_per_tournament`)
-- Unique `(early_payout_request_id)` where `status <> 'failed'` (index `uq_payouts_per_early_request`): a request is paid by one transfer; only a failed one may be retried
+- Unique `(early_payout_request_id)` where `(status <> 'failed') AND (superseded_by IS NULL)` (index `uq_payouts_per_early_request`): a request is paid by one transfer; only a failed one may be retried. One that was retried and then completed after all isn't counted, so it can be booked beside its retry
 - Unique `(tournament_id)` where `(early_payout_request_id IS NOT NULL) AND (status IN ('pending', 'processing'))` (index `uq_payouts_live_early_per_tournament`): one early payout in flight per tournament
 - Unique `(chip_send_instruction_id)` where `chip_send_instruction_id IS NOT NULL` (index `uq_payouts_chip_send_instruction`)
 - `chk_payouts_amount_positive`: `amount_cents > 0`

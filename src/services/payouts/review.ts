@@ -185,7 +185,9 @@ export async function loadPayoutReview(
   const { agreements, applications, ...organizationRest } = organization;
   const agreement = latestAgreement(agreements);
   const application = latestApplication(applications);
-  const transfer = latest((row.transfers ?? []) as RawTransfer[]);
+  const transfers = (row.transfers ?? []) as RawTransfer[];
+  const transfer =
+    latest(transfers.filter((t) => t.status !== "failed")) ?? latest(transfers);
 
   const pending = row.status === "pending";
 

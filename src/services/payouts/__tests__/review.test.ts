@@ -374,6 +374,21 @@ describe("loadPayoutReview", () => {
     expect(data?.can_retry).toBe(true);
   });
 
+  it("reads the transfer that completed after all, not its stopped retry", async () => {
+    givenPayout({
+      status: "approved",
+      reviewed_at: "2026-11-02T00:00:00Z",
+      transfers: [
+        transfer({ status: "paid" }),
+        transfer({ id: "retry", status: "failed", failure_reason: "superseded_by_late_paid", created_at: "2026-11-03T00:00:00Z" }),
+      ],
+    });
+    const { data } = await loadPayoutReview(ID);
+    expect(data?.payout_id).toBe(PAYOUT);
+    expect(data?.status).toBe("paid");
+    expect(data?.can_retry).toBe(false);
+  });
+
   it("gives a rejection's note as its reason", async () => {
     givenPayout({
       status: "rejected",
