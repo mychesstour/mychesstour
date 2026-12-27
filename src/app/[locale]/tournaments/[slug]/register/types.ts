@@ -11,6 +11,7 @@ export interface PlayerProfile {
   national_rating: number | null;
   fide_id: number | null;
   national_rating_id: number | null;
+  national_rating_verified: boolean;
   nationality: string | null;
 }
 

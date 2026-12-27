@@ -35,6 +35,11 @@ const STATUS_LABELS: Record<string, string> = {
   pending_payment: "Pending payment",
 };
 
+function mcfIdConfirmed(entry: RosterEntry): string | null {
+  if (entry.national_rating_id == null) return null;
+  return entry.national_rating_verified ? "Yes" : "No";
+}
+
 function toTitleCase(str: string): string {
   return str.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
 }
@@ -59,6 +64,7 @@ function rosterRows(entries: RosterEntry[], timeZone: string): Row[] {
     "FIDE ID",
     "FIDE rating",
     "MCF ID",
+    "MCF ID confirmed",
     "National rating",
     "Fee tier",
     "Status",
@@ -81,6 +87,7 @@ function rosterRows(entries: RosterEntry[], timeZone: string): Row[] {
         e.fide_id,
         e.fide_rating,
         e.national_rating_id,
+        mcfIdConfirmed(e),
         e.national_rating,
         feeTierName(e.tier),
         e.charged_back

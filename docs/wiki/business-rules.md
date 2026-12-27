@@ -96,11 +96,14 @@ A **guardian** acts for someone under 18. A **helper** acts for an adult. Either
 
 See [ADR 0028](../adr/0028-a-fide-id-must-carry-the-players-name.md) and [ADR 0040](../adr/0040-mcf-ratings-are-imported-from-its-published-list.md).
 
-- A FIDE ID or a national (MCF) ID belongs to one player only.
+- A FIDE ID or a confirmed national (MCF) ID belongs to one player only.
 - The name on the FIDE profile must match the player's name. So must the name on MCF's rating list, except that words such as bin, binti, a/l and a/p don't count.
 - FIDE ratings and titles come from FIDE and refresh every month. Nobody can type them in.
 - MCF ratings come from MCF's published rating list, imported once a month. Nobody can type them in.
-- A player can only add an MCF ID that is on that list.
+- An MCF ID that isn't on that list yet can be saved as unconfirmed, once the player has checked the number (#1192). Nobody else is stopped from adding the same number.
+- The monthly import confirms it when it's listed under the player's name. If two players have the same number and a matching name, the one added first gets it.
+- An unconfirmed ID can be corrected or removed, and stays until then. A confirmed one can't be changed.
+- Organizers see which of their participants have an unconfirmed ID. Public pages leave it out, and it never carries a rating.
 
 ## Organizations and staff
 
@@ -184,7 +187,8 @@ See [tournament-editing.md](./tournament-editing.md).
 - The organizer picks the date ages are counted on: 1 January of the tournament's year (the default), the start date (the player's birthday), or 31 December.
 - For 1 January, a player who turns the maximum age on that day still counts as under it.
 - An unrated player can enter a tournament that has a maximum rating.
-- A FIDE-rated tournament needs a FIDE ID, and an MCF-rated one needs an MCF ID.
+- A FIDE-rated tournament needs a FIDE ID, and an MCF-rated one needs an MCF ID. An unconfirmed MCF ID is enough, and the player counts as unrated.
+- An unconfirmed MCF ID isn't enough when an MCF-rated tournament or entry fee has a maximum rating, unless the tournament is also FIDE-rated. The limit is checked against the MCF rating, and we don't know it yet.
 
 **Editing**
 

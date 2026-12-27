@@ -536,7 +536,8 @@ BEGIN
       UPDATE public.players SET
         fide_id                 = CASE WHEN p_fide_std IS NOT NULL THEN 10000000 + i * 7 END,
         national_rating_id      = 20000 + i,
-        national_rating_country = 'MY'
+        national_rating_country = 'MY',
+        national_rating_verified = true
       WHERE id = new_player_id;
       PERFORM pg_temp.seed_ratings(new_player_id, p_fide_std, p_fide_rpd, p_fide_blz, p_nat);
 
@@ -601,6 +602,7 @@ BEGIN
       fide_id                 = CASE WHEN p_fide_std IS NOT NULL THEN 10000000 + i * 7 END,
       national_rating_id      = CASE WHEN i % 2 = 0 THEN 20000 + i END,
       national_rating_country = CASE WHEN i % 2 = 0 THEN 'MY' END,
+      national_rating_verified = i % 2 = 0,
       gender               = p_gender::gender,
       nationality          = 'MY'
     WHERE user_id = new_user_id

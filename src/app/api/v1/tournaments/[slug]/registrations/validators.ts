@@ -6,6 +6,7 @@ import {
   checkAgeEligibility,
   checkRatingEligibility,
   describeRatingList,
+  hasUncheckedRating,
   resolvePlayerRating,
 } from "@/app/[locale]/tournaments/utils";
 import type { RatingContext } from "@/app/[locale]/tournaments/utils";
@@ -27,7 +28,26 @@ export interface EligibilityProfile {
   national_rating: number | null;
   fide_id: number | null;
   national_rating_id: number | null;
+  national_rating_verified: boolean;
   nationality: string | null;
+}
+
+function uncheckedRatingResponse(
+  subject: PlayerSubject | null,
+  rating: number,
+): NextResponse {
+  return NextResponse.json(
+    {
+      error: {
+        code: "ELIGIBILITY_ERROR",
+        message: errorText("eligibilityUncheckedRating", {
+          ...about(subject),
+          rating,
+        }),
+      },
+    },
+    { status: 422 },
+  );
 }
 
 function cutoffLabel({ date }: AgeCounting): string {
@@ -185,6 +205,8 @@ export function checkRestrictions(
   }
 
   if (restrictions.max_rating != null) {
+    if (hasUncheckedRating(profile, rating))
+      return uncheckedRatingResponse(subject, restrictions.max_rating);
     const ratingResult = checkRatingEligibility(
       resolvePlayerRating(profile, rating),
       null,
@@ -329,6 +351,9 @@ export function checkFeeTierEligibility(
       { status: 400 },
     );
   }
+
+  if (fee.max_rating != null && hasUncheckedRating(profile, rating))
+    return uncheckedRatingResponse(subject, fee.max_rating);
 
   if (fee.min_rating != null || fee.max_rating != null) {
     const playerRating = resolvePlayerRating(profile, rating);

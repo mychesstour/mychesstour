@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { calculateAge } from "@/app/[locale]/tournaments/utils";
 import { CountryDropdown } from "@/components/ui/country-dropdown";
+import { MCF_ID_UNLISTED } from "@/lib/reference/mcf";
 import type { PlayerProfile } from "../types";
 
 /** Self-serviceable profile fields the registration prompt can collect inline. */
@@ -38,11 +39,14 @@ export default function CompleteProfilePrompt({
   const [dob, setDob] = useState("");
   const [fideId, setFideId] = useState("");
   const [mcfId, setMcfId] = useState("");
+  const [unlistedMcfId, setUnlistedMcfId] = useState<string | null>(null);
   const [nationality, setNationality] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const needs = (f: CompletableField) => missing.includes(f);
+  const acceptUnlisted =
+    needs("national_rating_id") && mcfId !== "" && mcfId === unlistedMcfId;
   const hasIdField = needs("fide_id") || needs("national_rating_id");
 
   function validate(): string | null {
@@ -111,7 +115,9 @@ export default function CompleteProfilePrompt({
     if (needs("national_rating_id")) {
       const n = parseInt(mcfId, 10);
       payload.national_rating_id = n;
+      if (acceptUnlisted) payload.accept_unlisted_national_rating_id = true;
       updated.national_rating_id = n;
+      updated.national_rating_verified = !acceptUnlisted;
     }
 
     try {
@@ -122,6 +128,7 @@ export default function CompleteProfilePrompt({
       });
       const json = await res.json();
       if (!res.ok) {
+        if (json.error?.code === MCF_ID_UNLISTED) setUnlistedMcfId(mcfId);
         setError(json.error?.message ?? t("saveFailed"));
         return;
       }
@@ -249,7 +256,11 @@ export default function CompleteProfilePrompt({
         disabled={saving}
         className="btn-primary w-full rounded-md"
       >
-        {saving ? t("saving") : t("save")}
+        {saving
+          ? t("saving")
+          : acceptUnlisted
+            ? tChess("mcfIdKeepUnlisted")
+            : t("save")}
       </button>
     </div>
   );

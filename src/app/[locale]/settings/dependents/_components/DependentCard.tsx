@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { CountryDropdown } from "@/components/ui/country-dropdown";
 import { countryName } from "@/lib/reference/countries";
+import { MCF_ID_UNLISTED } from "@/lib/reference/mcf";
 import { formatCalendarDate } from "@/lib/tournaments/datetime";
 import { CONTACT_EMAIL_RE } from "@/lib/guardianship/dependent-options";
 import type { DependentView } from "@/services/guardianship/dependents";
@@ -69,12 +70,19 @@ function EditForm({
   onCancel: () => void;
 }) {
   const t = useTranslations("Dependents");
+  const tChess = useTranslations("Chess");
   const genderLabel = useGenderLabel();
   const apiErrorText = useApiErrorText();
   const [gender, setGender] = useState("");
   const [nationality, setNationality] = useState("");
   const [fideId, setFideId] = useState("");
-  const [mcfId, setMcfId] = useState("");
+  const unconfirmedMcfId =
+    dependent.national_rating_id != null && !dependent.national_rating_verified
+      ? String(dependent.national_rating_id)
+      : "";
+  const [mcfId, setMcfId] = useState(unconfirmedMcfId);
+  const [unlistedMcfId, setUnlistedMcfId] = useState<string | null>(null);
+  const acceptUnlisted = mcfId.trim() !== "" && mcfId === unlistedMcfId;
   const [contactEmail, setContactEmail] = useState(
     dependent.contact_email ?? "",
   );
@@ -94,15 +102,24 @@ function EditForm({
     if (dependent.gender == null && gender) body.gender = gender;
     if (dependent.nationality == null && nationality)
       body.nationality = nationality;
-    for (const [key, raw, label] of [
-      ["fide_id", fideId, t("fideId")],
-      ["national_rating_id", mcfId, t("mcfId")],
+    for (const [key, raw, label, locked] of [
+      ["fide_id", fideId, t("fideId"), dependent.fide_id != null],
+      [
+        "national_rating_id",
+        mcfId,
+        t("mcfId"),
+        dependent.national_rating_verified,
+      ],
     ] as const) {
-      if (dependent[key] != null) continue;
+      if (locked) continue;
       const parsed = parseId(raw);
       if (parsed === "invalid") return t("idNotNumber", { label });
+      if (key === "national_rating_id" && raw.trim() === unconfirmedMcfId)
+        continue;
       if (parsed !== null) body[key] = parsed;
+      else if (key === "national_rating_id") body[key] = null;
     }
+    if (acceptUnlisted) body.accept_unlisted_national_rating_id = true;
     if (adultWithoutLogin) {
       const email = contactEmail.trim().toLowerCase();
       if (email && !CONTACT_EMAIL_RE.test(email)) {
@@ -132,7 +149,10 @@ function EditForm({
     const result = await updateDependent(dependent.id, body);
     setSaving(false);
     if (result.ok) onSaved(result.data);
-    else setError(apiErrorText(result));
+    else {
+      if (result.code === MCF_ID_UNLISTED) setUnlistedMcfId(mcfId);
+      setError(apiErrorText(result));
+    }
   }
 
   const idPrefix = `dep-${dependent.id}`;
@@ -223,7 +243,7 @@ function EditForm({
           <LockedValue label={t("fideId")} value={String(dependent.fide_id)} />
         )}
 
-        {dependent.national_rating_id == null ? (
+        {!dependent.national_rating_verified ? (
           <div className="form-group">
             <label
               className="input-label mb-1.5 block"
@@ -237,7 +257,15 @@ function EditForm({
               inputMode="numeric"
               value={mcfId}
               onChange={(e) => setMcfId(e.target.value)}
+              aria-describedby={
+                unconfirmedMcfId ? `${idPrefix}-mcf-hint` : undefined
+              }
             />
+            {unconfirmedMcfId && (
+              <p className="input-hint" id={`${idPrefix}-mcf-hint`}>
+                {tChess("mcfIdUnconfirmedHint")}
+              </p>
+            )}
           </div>
         ) : (
           <LockedValue
@@ -284,7 +312,11 @@ function EditForm({
           className="btn-primary px-6 sm:w-fit"
           disabled={saving}
         >
-          {saving ? t("saving") : t("save")}
+          {saving
+            ? t("saving")
+            : acceptUnlisted
+              ? tChess("mcfIdKeepUnlisted")
+              : t("save")}
         </button>
       </div>
     </form>
@@ -366,6 +398,7 @@ export default function DependentCard({
   onRemoved: (dependent: DependentView, result: RevokeResult) => void;
 }) {
   const t = useTranslations("Dependents");
+  const tChess = useTranslations("Chess");
   const locale = useLocale();
   const genderLabel = useGenderLabel();
   const [mode, setMode] = useState<Mode>("view");
@@ -447,9 +480,12 @@ export default function DependentCard({
           <Detail
             label={t("mcfId")}
             value={
-              dependent.national_rating_id != null
-                ? String(dependent.national_rating_id)
-                : ""
+              dependent.national_rating_id != null &&
+              !dependent.national_rating_verified
+                ? tChess("mcfIdUnconfirmed", {
+                    id: String(dependent.national_rating_id),
+                  })
+                : String(dependent.national_rating_id ?? "")
             }
           />
           {!isMinor && (

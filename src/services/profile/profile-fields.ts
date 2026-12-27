@@ -10,7 +10,7 @@ import {
   type FidePlayer,
 } from "@/services/fide/fide";
 import { matchesFideName, matchesNationalName } from "@/lib/fide/name";
-import { MCF_COUNTRY } from "@/lib/reference/mcf";
+import { MCF_COUNTRY, MCF_ID_UNLISTED } from "@/lib/reference/mcf";
 import { enforceRateLimit } from "@/services/rate-limit/limiter";
 import { SUPPORT_EMAIL } from "@/lib/reference/contact";
 import { supabaseAdmin } from "@/services/supabase/admin";
@@ -23,7 +23,7 @@ const VALID_GENDERS = new Set<string>(["male", "female"]);
 const MAX_DB_INTEGER = 2147483647;
 
 export const PROFILE_FIELDS_SELECT =
-  "gender, nationality, fide_id, national_rating_id, ...player_details(date_of_birth)";
+  "gender, nationality, fide_id, national_rating_id, national_rating_verified, ...player_details(date_of_birth)";
 
 export interface ExistingProfileFields {
   date_of_birth: string | null;
@@ -31,6 +31,7 @@ export interface ExistingProfileFields {
   nationality: string | null;
   fide_id: number | null;
   national_rating_id: number | null;
+  national_rating_verified: boolean;
 }
 
 export interface ProfileFieldsResult {
@@ -122,7 +123,7 @@ export function validateProfileFields(
   readPositiveInteger(
     body,
     "national_rating_id",
-    existing?.national_rating_id,
+    existing?.national_rating_verified ? existing.national_rating_id : null,
     update,
     errors,
   );
@@ -256,69 +257,92 @@ export async function resolveNewFideId(
   return { ok: true };
 }
 
-export function splitProfileUpdate(update: UpdateProfilePayload) {
+export type NationalIdResult =
+  | { ok: true; verified: boolean }
+  | { ok: false; response: NextResponse };
+
+export function splitProfileUpdate(
+  update: UpdateProfilePayload,
+  nationalIdVerified: boolean,
+) {
   const { national_rating_id, date_of_birth, ...rest } = update;
-  const players =
-    national_rating_id === undefined
-      ? rest
-      : {
-          ...rest,
-          national_rating_id,
-          national_rating_country:
-            national_rating_id === null ? null : MCF_COUNTRY,
-        };
   const details = date_of_birth == null ? {} : { date_of_birth };
-  return { players, details };
+  if (national_rating_id === undefined) return { players: rest, details };
+  return {
+    players: {
+      ...rest,
+      national_rating_id,
+      national_rating_country: national_rating_id === null ? null : MCF_COUNTRY,
+      national_rating_verified: nationalIdVerified,
+    },
+    details,
+  };
 }
 
-export async function checkNationalId(
+export async function resolveNationalId(
+  body: Record<string, unknown>,
   update: UpdateProfilePayload,
   existing: Partial<ExistingProfileFields> & {
     first_name: string;
     last_name: string;
   },
   context: string,
-): Promise<NextResponse | null> {
-  if (
-    update.national_rating_id == null ||
-    update.national_rating_id === existing.national_rating_id
-  )
-    return null;
+): Promise<NationalIdResult> {
+  const id = update.national_rating_id;
+  if (id == null) return { ok: true, verified: false };
+  const unchanged = id === existing.national_rating_id;
+  if (unchanged && existing.national_rating_verified)
+    return { ok: true, verified: true };
+
   const { data, error } = await createAnonClient()
     .from("national_players")
     .select("name")
-    .eq("id", update.national_rating_id)
+    .eq("id", id)
     .eq("country", MCF_COUNTRY)
     .maybeSingle();
   if (error) {
-    return internalErrorResponse(`${context}: national id check failed`, error);
+    return {
+      ok: false,
+      response: internalErrorResponse(
+        `${context}: national id check failed`,
+        error,
+      ),
+    };
   }
   if (!data) {
-    return NextResponse.json(
-      {
-        error: {
-          code: "VALIDATION_ERROR",
-          message: errorText("mcfNotFound", { id: update.national_rating_id }),
+    if (unchanged || body.accept_unlisted_national_rating_id === true)
+      return { ok: true, verified: false };
+    return {
+      ok: false,
+      response: NextResponse.json(
+        {
+          error: {
+            code: MCF_ID_UNLISTED,
+            message: errorText("mcfUnlisted", { id }),
+          },
         },
-      },
-      { status: 400 },
-    );
+        { status: 409 },
+      ),
+    };
   }
   if (matchesNationalName(existing.first_name, existing.last_name, data.name))
-    return null;
-  return NextResponse.json(
-    {
-      error: {
-        code: "MCF_NAME_MISMATCH",
-        message: errorText("mcfNameMismatch", {
-          id: update.national_rating_id,
-          name: data.name,
-          email: SUPPORT_EMAIL,
-        }),
+    return { ok: true, verified: true };
+  return {
+    ok: false,
+    response: NextResponse.json(
+      {
+        error: {
+          code: "MCF_NAME_MISMATCH",
+          message: errorText("mcfNameMismatch", {
+            id,
+            name: data.name,
+            email: SUPPORT_EMAIL,
+          }),
+        },
       },
-    },
-    { status: 422 },
-  );
+      { status: 422 },
+    ),
+  };
 }
 
 type PlayerIdField = "fide_id" | "national_rating_id";
@@ -341,7 +365,7 @@ const PLAYER_ID_INDEXES: Record<PlayerIdField, string> = {
 const PLAYER_ID_FILTERS: Record<PlayerIdField, (value: number) => string> = {
   fide_id: (value) => `fide_id.eq.${value}`,
   national_rating_id: (value) =>
-    `and(national_rating_country.eq.${MCF_COUNTRY},national_rating_id.eq.${value})`,
+    `and(national_rating_country.eq.${MCF_COUNTRY},national_rating_id.eq.${value},national_rating_verified.is.true)`,
 };
 
 function playerIdTakenResponse(

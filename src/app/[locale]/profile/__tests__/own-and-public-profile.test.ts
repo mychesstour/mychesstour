@@ -58,6 +58,19 @@ describe("getPublicProfile", () => {
     });
   });
 
+  it("shows an MCF ID only once it's confirmed", async () => {
+    player.data = {
+      ...ROW,
+      national_rating_id: 261200098,
+      national_rating_verified: false,
+    };
+    expect((await getPublicProfile("player-1"))?.national_rating_id).toBeNull();
+    player.data = { ...player.data, national_rating_verified: true };
+    expect((await getPublicProfile("player-1"))?.national_rating_id).toBe(
+      261200098,
+    );
+  });
+
   it("returns nothing for a player the public can't see", async () => {
     player.data = null;
     expect(await getPublicProfile("player-1")).toBeNull();

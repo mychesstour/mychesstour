@@ -7,6 +7,7 @@ import type { PlayerProfile, Gender } from "@/app/[locale]/profile/types";
 import { CountryDropdown } from "@/components/ui/country-dropdown";
 import { SUPPORT_EMAIL } from "@/lib/reference/contact";
 import { countryName } from "@/lib/reference/countries";
+import { MCF_ID_UNLISTED } from "@/lib/reference/mcf";
 import { createClient } from "@/services/supabase/client";
 import OkuVerificationCard from "./OkuVerificationCard";
 import HelpersCard from "./HelpersCard";
@@ -122,11 +123,18 @@ export default function ProfileClient({ profile }: Props) {
     gender: profile.gender ?? "",
     nationality: profile.nationality ?? "",
     fide_id: profile.fide_id != null ? String(profile.fide_id) : "",
-    national_rating_id:
-      profile.national_rating_id != null
-        ? String(profile.national_rating_id)
-        : "",
+    national_rating_id: String(profile.national_rating_id ?? ""),
   });
+  const [unlistedMcfId, setUnlistedMcfId] = useState<string | null>(null);
+  const mcfIdUnchanged =
+    current.national_rating_id != null &&
+    form.national_rating_id === String(current.national_rating_id);
+  const mcfIdUnconfirmed =
+    current.national_rating_id != null && !current.national_rating_verified;
+  const acceptUnlisted =
+    !mcfIdUnchanged &&
+    form.national_rating_id !== "" &&
+    form.national_rating_id === unlistedMcfId;
 
   // Set-once fields are editable only while still null at load time; once a
   // value exists they are locked (changing requires support). Derived from the
@@ -135,7 +143,7 @@ export default function ProfileClient({ profile }: Props) {
   const canEditGender = profile.gender == null;
   const canEditNationality = profile.nationality == null;
   const canEditFideId = profile.fide_id == null;
-  const canEditMcfId = profile.national_rating_id == null;
+  const canEditMcfId = !profile.national_rating_verified;
 
   function handleEdit() {
     setEditing(true);
@@ -193,10 +201,7 @@ export default function ProfileClient({ profile }: Props) {
       gender: current.gender ?? "",
       nationality: current.nationality ?? "",
       fide_id: current.fide_id != null ? String(current.fide_id) : "",
-      national_rating_id:
-        current.national_rating_id != null
-          ? String(current.national_rating_id)
-          : "",
+      national_rating_id: String(current.national_rating_id ?? ""),
     });
   }
 
@@ -209,7 +214,13 @@ export default function ProfileClient({ profile }: Props) {
     if (canEditNationality && form.nationality.trim())
       fields.push(t("nationality"));
     if (canEditFideId && form.fide_id) fields.push(t("fideId"));
-    if (canEditMcfId && form.national_rating_id) fields.push(t("mcfId"));
+    if (
+      canEditMcfId &&
+      form.national_rating_id &&
+      !mcfIdUnchanged &&
+      !acceptUnlisted
+    )
+      fields.push(t("mcfId"));
     return fields;
   }
 
@@ -239,10 +250,12 @@ export default function ProfileClient({ profile }: Props) {
       payload.nationality = form.nationality.trim() || null;
     if (canEditFideId)
       payload.fide_id = form.fide_id ? parseInt(form.fide_id, 10) : null;
-    if (canEditMcfId)
+    if (canEditMcfId && !mcfIdUnchanged)
       payload.national_rating_id = form.national_rating_id
         ? parseInt(form.national_rating_id, 10)
         : null;
+    if (canEditMcfId && acceptUnlisted)
+      payload.accept_unlisted_national_rating_id = true;
 
     // Tracks the avatar value to apply locally on success: undefined = no
     // change, null = removed, string = newly uploaded URL.
@@ -299,6 +312,8 @@ export default function ProfileClient({ profile }: Props) {
       const data = await res.json();
 
       if (!res.ok) {
+        if (data.error?.code === MCF_ID_UNLISTED)
+          setUnlistedMcfId(form.national_rating_id);
         setSaveError(data.error?.message ?? tCommon("somethingWentWrong"));
         return;
       }
@@ -313,9 +328,12 @@ export default function ProfileClient({ profile }: Props) {
           nationality: payload.nationality as string | null,
         }),
         ...(canEditFideId && { fide_id: payload.fide_id as number | null }),
-        ...(canEditMcfId && {
-          national_rating_id: payload.national_rating_id as number | null,
-        }),
+        ...(canEditMcfId &&
+          !mcfIdUnchanged && {
+            national_rating_id: payload.national_rating_id as number | null,
+            national_rating_verified:
+              payload.national_rating_id != null && !acceptUnlisted,
+          }),
         ...(nextAvatarUrl !== undefined && { avatar_url: nextAvatarUrl }),
       });
 
@@ -655,7 +673,15 @@ export default function ProfileClient({ profile }: Props) {
                       national_rating_id: e.target.value.replace(/\D/g, ""),
                     }))
                   }
+                  aria-describedby={
+                    mcfIdUnconfirmed ? "national_rating_id_hint" : undefined
+                  }
                 />
+                {mcfIdUnconfirmed && (
+                  <p className="input-hint" id="national_rating_id_hint">
+                    {tChess("mcfIdUnconfirmedHint")}
+                  </p>
+                )}
               </div>
             ) : (
               <LockedField
@@ -685,7 +711,11 @@ export default function ProfileClient({ profile }: Props) {
               disabled={saving}
               aria-disabled={saving}
             >
-              {saving ? t("saving") : t("save")}
+              {saving
+                ? t("saving")
+                : acceptUnlisted
+                  ? tChess("mcfIdKeepUnlisted")
+                  : t("save")}
             </button>
           </div>
         </form>
@@ -786,9 +816,11 @@ export default function ProfileClient({ profile }: Props) {
             <ProfileField
               label={t("mcfId")}
               value={
-                current.national_rating_id != null
-                  ? String(current.national_rating_id)
-                  : ""
+                mcfIdUnconfirmed
+                  ? tChess("mcfIdUnconfirmed", {
+                      id: String(current.national_rating_id),
+                    })
+                  : String(current.national_rating_id ?? "")
               }
             />
             <ProfileField

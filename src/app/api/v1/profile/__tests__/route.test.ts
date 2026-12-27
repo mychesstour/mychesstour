@@ -343,7 +343,7 @@ describe("PATCH /api/v1/profile — FIDE and MCF IDs held by another player", ()
     expect(res.status).toBe(200);
     expect(mockNeq).toHaveBeenCalledWith("id", PLAYER_ROW.id);
     expect(mockOr).toHaveBeenCalledWith(
-      "fide_id.eq.1503014,and(national_rating_country.eq.MY,national_rating_id.eq.4242)",
+      "fide_id.eq.1503014,and(national_rating_country.eq.MY,national_rating_id.eq.4242,national_rating_verified.is.true)",
     );
   });
 
@@ -355,18 +355,100 @@ describe("PATCH /api/v1/profile — FIDE and MCF IDs held by another player", ()
     expect(payload).toEqual({
       national_rating_id: 4242,
       national_rating_country: "MY",
+      national_rating_verified: true,
     });
   });
 
-  it("refuses an MCF ID that isn't on MCF's list, saving nothing", async () => {
+  it("asks the player to check an MCF ID that isn't on MCF's list, saving nothing", async () => {
     mockMaybeSingle
       .mockResolvedValueOnce({ data: PLAYER_ROW, error: null })
       .mockResolvedValueOnce({ data: null, error: null });
     const res = await PATCH(makeReq({ national_rating_id: 4242 }));
-    expect(res.status).toBe(400);
+    expect(res.status).toBe(409);
     const { error } = await res.json();
-    expect(error.code).toBe("VALIDATION_ERROR");
+    expect(error.code).toBe("MCF_ID_UNLISTED");
     expect(error.message).toContain("4242");
+    expect(mockSaveProfile).not.toHaveBeenCalled();
+  });
+
+  it("saves an unlisted MCF ID as unconfirmed once the player accepts it", async () => {
+    mockMaybeSingle
+      .mockResolvedValueOnce({ data: PLAYER_ROW, error: null })
+      .mockResolvedValueOnce({ data: null, error: null });
+    const res = await PATCH(
+      makeReq({
+        national_rating_id: 4242,
+        accept_unlisted_national_rating_id: true,
+      }),
+    );
+    expect(res.status).toBe(200);
+    expect(mockSaveProfile).toHaveBeenCalledExactlyOnceWith({
+      national_rating_id: 4242,
+      national_rating_country: "MY",
+      national_rating_verified: false,
+    });
+  });
+
+  it("doesn't ask again about an MCF ID already saved as unconfirmed", async () => {
+    mockMaybeSingle
+      .mockResolvedValueOnce({
+        data: { ...PLAYER_ROW, national_rating_id: 4242 },
+        error: null,
+      })
+      .mockResolvedValueOnce({ data: null, error: null });
+    const res = await PATCH(makeReq({ national_rating_id: 4242 }));
+    expect(res.status).toBe(200);
+    expect(mockSaveProfile).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ national_rating_verified: false }),
+    );
+  });
+
+  it("replaces an unconfirmed MCF ID with a listed one", async () => {
+    mockMaybeSingle
+      .mockResolvedValueOnce({
+        data: { ...PLAYER_ROW, national_rating_id: 4241 },
+        error: null,
+      })
+      .mockResolvedValueOnce({ data: PLAYER_ROW, error: null });
+    const res = await PATCH(makeReq({ national_rating_id: 4242 }));
+    expect(res.status).toBe(200);
+    expect(mockSaveProfile).toHaveBeenCalledExactlyOnceWith({
+      national_rating_id: 4242,
+      national_rating_country: "MY",
+      national_rating_verified: true,
+    });
+  });
+
+  it("removes an unconfirmed MCF ID", async () => {
+    mockMaybeSingle.mockResolvedValueOnce({
+      data: { ...PLAYER_ROW, national_rating_id: 4241 },
+      error: null,
+    });
+    const res = await PATCH(makeReq({ national_rating_id: null }));
+    expect(res.status).toBe(200);
+    expect(mockSaveProfile).toHaveBeenCalledExactlyOnceWith({
+      national_rating_id: null,
+      national_rating_country: null,
+      national_rating_verified: false,
+    });
+  });
+
+  it("refuses an unlisted MCF ID once one is confirmed", async () => {
+    mockMaybeSingle.mockResolvedValueOnce({
+      data: {
+        ...PLAYER_ROW,
+        national_rating_id: 4241,
+        national_rating_verified: true,
+      },
+      error: null,
+    });
+    const res = await PATCH(
+      makeReq({
+        national_rating_id: 4242,
+        accept_unlisted_national_rating_id: true,
+      }),
+    );
+    expect(res.status).toBe(400);
     expect(mockSaveProfile).not.toHaveBeenCalled();
   });
 

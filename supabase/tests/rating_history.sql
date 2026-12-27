@@ -98,7 +98,8 @@ BEGIN
   END IF;
 
   v_user := test.account('rh-player@test.local', 'Rh', 'Player');
-  UPDATE players SET fide_id = 900001, national_rating_id = 700001, national_rating_country = 'MY'
+  UPDATE players SET fide_id = 900001, national_rating_id = 700001, national_rating_country = 'MY',
+                     national_rating_verified = true
    WHERE user_id = v_user
     RETURNING * INTO v_player;
   IF (SELECT standard FROM current_fide_rating(v_player)) <> 1540
@@ -106,7 +107,8 @@ BEGIN
      OR (SELECT rating FROM current_mcf_rating(v_player)) <> 1250 THEN
     RAISE EXCEPTION 'R2 FAIL: the computed relationships are not the latest month';
   END IF;
-  UPDATE players SET fide_id = NULL, national_rating_id = NULL, national_rating_country = NULL
+  UPDATE players SET fide_id = NULL, national_rating_id = NULL, national_rating_country = NULL,
+                     national_rating_verified = false
    WHERE id = v_player.id
     RETURNING * INTO v_player;
   IF EXISTS (SELECT 1 FROM current_fide_rating(v_player)) OR EXISTS (SELECT 1 FROM current_mcf_rating(v_player)) THEN

@@ -112,6 +112,24 @@ export function resolvePlayerRating(
   return fide ?? national;
 }
 
+export function hasUncheckedRating(
+  profile:
+    | {
+        national_rating_id: number | null;
+        national_rating_verified: boolean;
+      }
+    | null
+    | undefined,
+  { isFideRated, isMcfRated }: RatingContext,
+): boolean {
+  return (
+    isMcfRated &&
+    !isFideRated &&
+    profile?.national_rating_id != null &&
+    !profile.national_rating_verified
+  );
+}
+
 export type RatingEligibility = "below_min" | "above_max" | null;
 
 // Rating eligibility for a fee tier or a tournament restriction. An unrated

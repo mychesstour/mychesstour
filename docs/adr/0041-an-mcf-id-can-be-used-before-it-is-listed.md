@@ -1,0 +1,47 @@
+# 0041. An MCF ID can be used before MCF lists it
+
+- Status: Accepted
+- Date: 2026-12-27
+- Issue: #1192
+
+## Context
+
+A player who has just joined MCF has a valid ID that may not be on its rating
+list yet, and we import that list once a month
+([ADR 0040](0040-mcf-ratings-are-imported-from-its-published-list.md)). Until
+then the ID was refused, and an MCF-rated tournament refused the player.
+
+## Decision
+
+- **An unlisted ID is saved as unconfirmed** after the player is asked to check
+  the number: `players.national_rating_id` with `national_rating_verified`
+  false. `national_players` holds only what MCF published, so there is no
+  foreign key to it.
+- **The import confirms it** when the ID is listed under the player's name
+  (`verify_national_ids`), with the name check from ADR 0040. Listed under
+  another name, it stays unconfirmed.
+- **It carries no rating and isn't shown on public pages.** The number may be
+  listed as somebody else.
+- **It isn't unique** until it's confirmed. A mistyped number must not stop its real owner. If two
+  players with a matching name have the same number, the one added first gets
+  it.
+- **It's enough to enter an MCF-rated tournament,** and the player counts as
+  unrated, except where a maximum rating is checked against the MCF rating.
+  There a rated player could make up a number to get past the limit, so the
+  entry waits until the ID is confirmed.
+- **It never expires.** The player can correct or remove it, and organizers see
+  it marked in the participant list and the export, so they can ask MCF.
+
+## Consequences
+
+- Confirming can take until the import after MCF lists the player, so up to a
+  month. A tournament with a maximum MCF rating refuses them until then.
+- A made-up number gets a player into an MCF-rated tournament that has no
+  maximum rating. The organizer sees that it isn't confirmed.
+- An entry isn't checked again when the ID is confirmed. The player's rating
+  shows from then on.
+- Anyone can read `players`, so an unconfirmed ID isn't secret. It's only left
+  out of our pages.
+- The database no longer checks that a confirmed ID is on the list. The profile
+  routes and `verify_national_ids` do.
+- FIDE IDs have the same gap (#1193) and aren't covered here.

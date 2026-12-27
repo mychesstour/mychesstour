@@ -12,7 +12,6 @@
 --       they were
 --   I5  a list with fewer than half of the active players, or none, is refused
 --       and changes nothing
---   I6  an imported id can be claimed by a player, and one that wasn't can't
 --
 -- HOW TO RUN: paste into the Supabase SQL editor (service role) AFTER applying
 -- the current migrations. Runs inside a transaction that ROLLBACKs and keeps
@@ -27,16 +26,12 @@ DECLARE
   v_this   date := date_trunc('month', current_date::timestamp)::date;
   v_next   date := (date_trunc('month', current_date::timestamp) + interval '1 month')::date;
   v_result record;
-  v_user   uuid;
-  v_player uuid;
   v_list   jsonb := '[
     {"id": 910000001, "name": "IMPORT ONE", "rating": 1500},
     {"id": 910000002, "name": "IMPORT TWO", "rating": null},
     {"id": 910000003, "name": "IMPORT THREE", "rating": 1700}
   ]';
 BEGIN
-  -- The seed's claims go first: players points at national_players with RESTRICT.
-  UPDATE players SET national_rating_id = NULL, national_rating_country = NULL;
   DELETE FROM national_players;
   INSERT INTO national_players (id, country, name) VALUES (910000001, 'SG', 'Elsewhere');
 
@@ -101,20 +96,6 @@ BEGIN
     RAISE EXCEPTION 'I5 FAIL: a refused list changed something';
   END IF;
   RAISE NOTICE 'I5 PASS — a broken list is refused whole';
-
-  -- ===== I6 =================================================================
-  v_user := test.account('import-claim@test.local', 'Import', 'One');
-  v_player := test.player_of(v_user);
-  UPDATE players SET national_rating_id = 910000001, national_rating_country = 'MY' WHERE id = v_player;
-  IF NOT FOUND THEN
-    RAISE EXCEPTION 'I6 FAIL: no player to claim the id';
-  END IF;
-  BEGIN
-    UPDATE players SET national_rating_id = 910000009 WHERE id = v_player;
-    RAISE EXCEPTION 'I6 FAIL: an id that was not imported was claimed';
-  EXCEPTION WHEN foreign_key_violation THEN NULL;
-  END;
-  RAISE NOTICE 'I6 PASS — only imported ids can be claimed';
 
   RAISE NOTICE 'ALL SCENARIOS PASSED';
 END $$;

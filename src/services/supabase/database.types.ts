@@ -819,7 +819,7 @@ isOneToOne: true
                   ]
                 },"players": {
                   Row: {
-                    "avatar_path": string | null,"created_at": string,"fide_id": number | null,"first_name": string,"gender": Database["public"]['Enums']["gender"] | null,"id": string,"last_name": string,"national_rating_country": string | null,"national_rating_id": number | null,"nationality": string | null,"updated_at": string,"user_id": string | null,"current_fide_rating": {
+                    "avatar_path": string | null,"created_at": string,"fide_id": number | null,"first_name": string,"gender": Database["public"]['Enums']["gender"] | null,"id": string,"last_name": string,"national_rating_country": string | null,"national_rating_id": number | null,"national_rating_verified": boolean,"nationality": string | null,"updated_at": string,"user_id": string | null,"current_fide_rating": {
               "blitz": number | null,
 "id": number,
 "month": string,
@@ -836,10 +836,10 @@ isOneToOne: true
                   }
                   ComputedFields: "current_fide_rating" | "current_mcf_rating" | "oku_verified"
                   Insert: {
-                    "avatar_path"?: string | null,"created_at"?: string,"fide_id"?: number | null,"first_name": string,"gender"?: Database["public"]['Enums']["gender"] | null,"id"?: string,"last_name": string,"national_rating_country"?: string | null,"national_rating_id"?: number | null,"nationality"?: string | null,"updated_at"?: string,"user_id"?: string | null
+                    "avatar_path"?: string | null,"created_at"?: string,"fide_id"?: number | null,"first_name": string,"gender"?: Database["public"]['Enums']["gender"] | null,"id"?: string,"last_name": string,"national_rating_country"?: string | null,"national_rating_id"?: number | null,"national_rating_verified"?: boolean,"nationality"?: string | null,"updated_at"?: string,"user_id"?: string | null
                   }
                   Update: {
-                    "avatar_path"?: string | null,"created_at"?: string,"fide_id"?: number | null,"first_name"?: string,"gender"?: Database["public"]['Enums']["gender"] | null,"id"?: string,"last_name"?: string,"national_rating_country"?: string | null,"national_rating_id"?: number | null,"nationality"?: string | null,"updated_at"?: string,"user_id"?: string | null
+                    "avatar_path"?: string | null,"created_at"?: string,"fide_id"?: number | null,"first_name"?: string,"gender"?: Database["public"]['Enums']["gender"] | null,"id"?: string,"last_name"?: string,"national_rating_country"?: string | null,"national_rating_id"?: number | null,"national_rating_verified"?: boolean,"nationality"?: string | null,"updated_at"?: string,"user_id"?: string | null
                   }
                   Relationships: [
                     {
@@ -848,12 +848,6 @@ isOneToOne: true
 isOneToOne: true
       referencedRelation: "fide_players"
       referencedColumns: ["id"]
-    },{
-      foreignKeyName: "players_national_rating_id_national_rating_country_fkey"
-      columns: ["national_rating_id","national_rating_country"]
-isOneToOne: true
-      referencedRelation: "national_players"
-      referencedColumns: ["id","country"]
     },{
       foreignKeyName: "players_user_id_fkey"
       columns: ["user_id"]
@@ -2063,6 +2057,7 @@ isOneToOne: false
 "last_name": string,
 "national_rating_country": string | null,
 "national_rating_id": number | null,
+"national_rating_verified": boolean | null,
 "nationality": string | null,
 "updated_at": string,
 "user_id": string | null
@@ -2119,7 +2114,10 @@ isOneToOne: false
         to: "tournaments"
         isOneToOne: false
         isSetofReturn: true
-      } }
+      } },
+"verify_national_ids":
+{ Args: { "p_claims": Json,"p_country": string }; Returns: number
+                           }
           }
           Enums: {
             "age_cutoff": "january_1"|"birthday"|"december_31","app_locale": "en"|"ms","approval_status": "pending"|"approved"|"rejected","audit_action": "INSERT"|"UPDATE"|"DELETE","bank_account_status": "pending"|"verified"|"rejected"|"name_mismatch","chargeback_status": "open"|"reversed"|"lost","chess_title": "GM"|"WGM"|"IM"|"WIM"|"FM"|"WFM"|"CM"|"WCM","entry_fee_tier": "standard"|"titled_players"|"rating_based"|"age_based"|"nationality"|"oku","gender": "male"|"female","guardianship_age_out_stage": "upcoming"|"turned_18"|"ended","guardianship_authorisation_method": "player_invite"|"guardian_attestation","guardianship_basis": "minor"|"authorised","guardianship_relationship": "parent"|"legal_guardian"|"carer"|"coach"|"other","guardianship_status": "active"|"revoked"|"claimed","id_type": "nric"|"passport","invitation_status": "pending"|"accepted"|"declined"|"revoked","ledger_entry_type": "checkout"|"refund"|"payout"|"chargeback"|"chargeback_reversal"|"adjustment"|"gateway_fee","org_entity_type": "sports_body"|"company"|"society"|"institution"|"independent","payment_status": "pending"|"paid"|"failed","payout_status": "pending"|"processing"|"paid"|"failed","player_status": "active"|"inactive","pricing_plan": "standard"|"sports_body","prize_item": "trophy"|"medal"|"certificate"|"other","refund_reason": "tournament_cancelled"|"tournament_rescheduled"|"chip_dashboard"|"duplicate_payment","registration_cancellation_reason": "payment_failed"|"payment_expired"|"checkout_superseded","registration_status": "pending_payment"|"confirmed"|"cancelled"|"withdrawn","reschedule_choice": "keep"|"refund","role_scope": "global"|"organization","sensitive_data_category": "health","time_control_category": "classical"|"rapid"|"blitz","tournament_format": "swiss"|"round_robin"|"knockout","tournament_status": "draft"|"published"|"cancelled","winner_entry_reminder_stage": "first"|"second"

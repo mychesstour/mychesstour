@@ -5,7 +5,12 @@ type ApiFailure = "load" | "create" | "update" | "revoke" | "network";
 
 export type ApiResult<T> =
   | { ok: true; data: T }
-  | { ok: false; error: string | null; fallback: ApiFailure };
+  | {
+      ok: false;
+      error: string | null;
+      code?: string;
+      fallback: ApiFailure;
+    };
 
 export interface UpcomingRegistration {
   registration_id: string;
@@ -37,7 +42,12 @@ async function send<T>(
     const res = await fetch(url, { cache: "no-store", ...init });
     const json = await res.json().catch(() => null);
     if (!res.ok) {
-      return { ok: false, error: json?.error?.message ?? null, fallback };
+      return {
+        ok: false,
+        error: json?.error?.message ?? null,
+        code: json?.error?.code,
+        fallback,
+      };
     }
     return { ok: true, data: json?.data as T };
   } catch {

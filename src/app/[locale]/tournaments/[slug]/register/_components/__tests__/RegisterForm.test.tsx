@@ -98,6 +98,7 @@ const MALE_PROFILE: PlayerProfile = {
   national_rating: null,
   fide_id: null,
   national_rating_id: null,
+  national_rating_verified: false,
   nationality: null,
 };
 const GM_PROFILE: PlayerProfile = {
@@ -111,6 +112,7 @@ const GM_PROFILE: PlayerProfile = {
   national_rating: null,
   fide_id: null,
   national_rating_id: null,
+  national_rating_verified: false,
   nationality: null,
 };
 // Age 10 on 2026-05-12 (born 2016-01-01 → 10 years old)
@@ -125,6 +127,7 @@ const YOUNG_PROFILE: PlayerProfile = {
   national_rating: null,
   fide_id: null,
   national_rating_id: null,
+  national_rating_verified: false,
   nationality: null,
 };
 // Age 36 — reuse MALE_PROFILE
@@ -141,6 +144,7 @@ const NO_DOB_PROFILE: PlayerProfile = {
   national_rating: null,
   fide_id: null,
   national_rating_id: null,
+  national_rating_verified: false,
   nationality: null,
 };
 

@@ -77,7 +77,7 @@ The verify step is gated by the `SIGNUP_STEP_COOKIE`. Details in [authentication
 
 | Method | Path | Who | What |
 | -- | -- | -- | -- |
-| GET, PATCH | `/profile` | Signed in | Read or update the player profile. DOB, gender, nationality, `fide_id` and `national_rating_id` are set-once. Nationality is an ISO 3166-1 alpha-2 code from the country list (#954); a name or alpha-3 code is a `VALIDATION_ERROR`. A new `fide_id` is checked against FIDE and stores FIDE's name and title in `fide_players` and this month's ratings in `fide_ratings` (#1005). `national_rating_id` is saved as `players.national_rating_id` with country `MY`, and only an id on MCF's imported list (`national_players`) is accepted (#1082), under the player's name (`MCF_NAME_MISMATCH`, #1007). `avatar_path` is a file in `players/<player id>/`. |
+| GET, PATCH | `/profile` | Signed in | Read or update the player profile. DOB, gender, nationality, `fide_id` and `national_rating_id` are set-once. Nationality is an ISO 3166-1 alpha-2 code from the country list (#954); a name or alpha-3 code is a `VALIDATION_ERROR`. A new `fide_id` is checked against FIDE and stores FIDE's name and title in `fide_players` and this month's ratings in `fide_ratings` (#1005). `national_rating_id` is saved as `players.national_rating_id` with country `MY`, if it's on MCF's imported list (`national_players`, #1082) under the player's name (`MCF_NAME_MISMATCH`, #1007). An id that isn't listed gets a 409 `MCF_ID_UNLISTED`; sent again with `accept_unlisted_national_rating_id: true`, it is saved with `national_rating_verified: false` and can still be changed (#1192). `avatar_path` is a file in `players/<player id>/`. |
 | POST | `/profile/consents` | Signed in | Record a grant of health data consent (#451). Called before the OKU upload. |
 | POST, DELETE | `/profile/oku` | Signed in | Submit the uploaded OKU card for review (upserts the `oku_verifications` row as `pending` and deletes a replaced card), or withdraw it, which deletes the row and the files. |
 | GET | `/me/registrations` | Signed in | The player's registrations with tournament, payment and live refund state. Runs the lazy payment-expiry sweep first. |
@@ -129,7 +129,7 @@ Only the token's SHA-256 is stored. Invitations expire 30 days after they were s
 | POST | `/organizations/:orgId/tournaments/:id/publish` | `tournament.publish` | Validate and publish a draft (slug on first publish). |
 | POST | `/organizations/:orgId/tournaments/:id/close-registration` | `tournament.registration.close` | Close registration now. Irreversible. |
 | POST | `/organizations/:orgId/tournaments/:id/cancel` | `tournament.cancel` | File a cancellation request with a reason. A platform admin approves it. |
-| GET | `/organizations/:orgId/tournaments/:id/participants/export` | `registration.export` | `?format=csv\|xlsx`: the roster for pairing software (#90). |
+| GET | `/organizations/:orgId/tournaments/:id/participants/export` | `registration.export` | `?format=csv\|xlsx`: the roster for pairing software (#90). "MCF ID confirmed" is No for an ID MCF hasn't listed yet (#1192). |
 | PUT | `/organizations/:orgId/tournaments/:id/beneficiary` | `payout.beneficiary.nominate` | Nominate another organization to receive the payout, or withdraw (`null`). |
 
 ### Organizer payouts

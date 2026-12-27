@@ -7,7 +7,7 @@ import { enforceRateLimit } from "@/services/rate-limit/limiter";
 import { NextRequest, NextResponse } from "next/server";
 import {
   PROFILE_FIELDS_SELECT,
-  checkNationalId,
+  resolveNationalId,
   checkPlayerIdsAvailable,
   splitProfileUpdate,
   playerIdConflictResponse,
@@ -55,7 +55,7 @@ async function handleGet(): Promise<NextResponse> {
       supabase
         .from("players")
         .select(
-          "id, first_name, last_name, avatar_path, ...player_details(date_of_birth), gender, nationality, oku:oku_verifications(status, review_note), fide_id, national_rating_id, fide:current_fide_rating(standard, rapid, blitz, updated_at), fide_player:fide_players!fide_id(name, title), mcf:current_mcf_rating(rating)",
+          "id, first_name, last_name, avatar_path, ...player_details(date_of_birth), gender, nationality, oku:oku_verifications(status, review_note), fide_id, national_rating_id, national_rating_verified, fide:current_fide_rating(standard, rapid, blitz, updated_at), fide_player:fide_players!fide_id(name, title), mcf:current_mcf_rating(rating)",
         )
         .eq("user_id", claims.id)
         .maybeSingle(),
@@ -89,6 +89,7 @@ async function handleGet(): Promise<NextResponse> {
       fide_name: profileData.fide_player?.name ?? null,
       title: ratings.title,
       national_rating_id: profileData?.national_rating_id ?? null,
+      national_rating_verified: profileData.national_rating_verified,
       national_rating: ratings.national_rating,
     },
   });
@@ -208,12 +209,13 @@ async function handlePatch(request: NextRequest): Promise<NextResponse> {
   );
   if (idTaken) return idTaken;
 
-  const nationalIdRefused = await checkNationalId(
+  const nationalId = await resolveNationalId(
+    body,
     update,
     existing,
     "PATCH /api/v1/profile",
   );
-  if (nationalIdRefused) return nationalIdRefused;
+  if (!nationalId.ok) return nationalId.response;
 
   if (update.fide_id != null && update.fide_id !== existing?.fide_id) {
     const fide = await resolveNewFideId(
@@ -226,7 +228,7 @@ async function handlePatch(request: NextRequest): Promise<NextResponse> {
   }
 
   const { players: playerUpdate, details: detailsUpdate } =
-    splitProfileUpdate(update);
+    splitProfileUpdate(update, nationalId.verified);
   if (Object.keys(playerUpdate).length > 0) {
     const { error } = await supabaseAdmin
       .from("players")

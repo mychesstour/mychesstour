@@ -7,7 +7,7 @@ import { withAuditContext } from "@/services/supabase/audit-context";
 import { internalErrorResponse } from "@/lib/http/internal-error";
 import { isUnderAdultAge } from "@/lib/auth/adult-age";
 import {
-  checkNationalId,
+  resolveNationalId,
   checkPlayerIdsAvailable,
   splitProfileUpdate,
   playerIdConflictResponse,
@@ -144,12 +144,13 @@ async function handlePatch(
   );
   if (idTaken) return idTaken;
 
-  const nationalIdRefused = await checkNationalId(
+  const nationalId = await resolveNationalId(
+    body,
     update,
     dependent,
     "PATCH /api/v1/me/dependents/[id]",
   );
-  if (nationalIdRefused) return nationalIdRefused;
+  if (!nationalId.ok) return nationalId.response;
 
   if (update.fide_id != null && update.fide_id !== dependent.fide_id) {
     const fide = await resolveNewFideId(
@@ -161,7 +162,10 @@ async function handlePatch(
     if (!fide.ok) return fide.response;
   }
 
-  const { players: playerUpdate, details } = splitProfileUpdate(update);
+  const { players: playerUpdate, details } = splitProfileUpdate(
+    update,
+    nationalId.verified,
+  );
   if (Object.keys(playerUpdate).length > 0) {
     const { error } = await supabaseAdmin
       .from("players")

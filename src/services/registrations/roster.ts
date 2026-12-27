@@ -21,6 +21,7 @@ export interface RosterEntry {
   fide_id: number | null;
   fide_rating: number | null;
   national_rating_id: number | null;
+  national_rating_verified: boolean;
   national_rating: number | null;
   tier: string;
   status: string;
@@ -79,7 +80,7 @@ export async function loadRoster(
   const { data: regs, error: regErr } = await supabaseAdmin
     .from("registrations")
     .select(
-      "id, player_id, status, created_at, confirmed_at, fee:tournament_entry_fees!registrations_tournament_id_entry_fee_id_fkey(tier), player:players!player_id(first_name, last_name, gender, ...player_details(date_of_birth), nationality, oku_verified, fide_id, national_rating_id, fide:current_fide_rating(standard, rapid, blitz), fide_player:fide_players!fide_id(name, title), mcf:current_mcf_rating(rating))",
+      "id, player_id, status, created_at, confirmed_at, fee:tournament_entry_fees!registrations_tournament_id_entry_fee_id_fkey(tier), player:players!player_id(first_name, last_name, gender, ...player_details(date_of_birth), nationality, oku_verified, fide_id, national_rating_id, national_rating_verified, fide:current_fide_rating(standard, rapid, blitz), fide_player:fide_players!fide_id(name, title), mcf:current_mcf_rating(rating))",
     )
     .eq("tournament_id", tournamentId)
     .in("status", [...ROSTER_STATUSES])
@@ -108,6 +109,7 @@ export async function loadRoster(
       fide_id: p?.fide_id ?? null,
       fide_rating: pickFideRating(fideRatingOf(ratings), formatType),
       national_rating_id: p?.national_rating_id ?? null,
+      national_rating_verified: p?.national_rating_verified === true,
       national_rating: ratings.national_rating,
       tier: reg.fee.tier,
       status: reg.status,

@@ -116,6 +116,7 @@ function view(overrides: Partial<DependentView> = {}): DependentView {
     nationality: null,
     fide_id: null,
     national_rating_id: null,
+    national_rating_verified: false,
     title: null,
     national_rating: null,
     oku_status: "none",
@@ -597,15 +598,27 @@ describe("PATCH /api/v1/me/dependents/[id]", () => {
     expect(mockUpsert).toHaveBeenCalledWith({
       national_rating_id: 4242,
       national_rating_country: "MY",
+      national_rating_verified: true,
     });
   });
 
-  it("refuses an MCF ID that isn't on MCF's list", async () => {
+  it("saves an MCF ID that isn't on MCF's list only once it's accepted", async () => {
     mockNationalPlayer.mockResolvedValue({ data: null, error: null });
     const res = await patch({ national_rating_id: 4242 });
-    expect(res.status).toBe(400);
-    expect((await res.json()).error.message).toContain("4242");
+    expect(res.status).toBe(409);
+    expect((await res.json()).error.code).toBe("MCF_ID_UNLISTED");
     expect(mockUpsert).not.toHaveBeenCalled();
+
+    const accepted = await patch({
+      national_rating_id: 4242,
+      accept_unlisted_national_rating_id: true,
+    });
+    expect(accepted.status).toBe(200);
+    expect(mockUpsert).toHaveBeenCalledExactlyOnceWith({
+      national_rating_id: 4242,
+      national_rating_country: "MY",
+      national_rating_verified: false,
+    });
   });
 
   it("sets and clears an adult dependent's contact email", async () => {

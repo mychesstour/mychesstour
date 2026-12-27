@@ -168,6 +168,7 @@ describe("loadRoster", () => {
             oku_verified: true,
             fide_id: 5701234,
             national_rating_id: 1234,
+            national_rating_verified: true,
             fide: {
               standard: 1800,
               rapid: 1750,
@@ -209,6 +210,7 @@ describe("loadRoster", () => {
           fide_id: 5701234,
           fide_rating: 1750,
           national_rating_id: 1234,
+          national_rating_verified: true,
           national_rating: 1690,
           tier: "standard",
           status: "confirmed",
@@ -230,6 +232,7 @@ describe("loadRoster", () => {
           fide_id: null,
           fide_rating: null,
           national_rating_id: null,
+          national_rating_verified: false,
           national_rating: null,
           tier: "age_based",
           status: "pending_payment",

@@ -58,6 +58,7 @@ function makeProfile(
     national_rating: null,
     fide_id: null,
     national_rating_id: null,
+    national_rating_verified: false,
     nationality: null,
     ...overrides,
   };
@@ -934,6 +935,15 @@ describe("checkRatedRequirements", () => {
     ).toBeNull();
   });
 
+  it("accepts an unconfirmed MCF ID for an MCF-rated tournament", () => {
+    expect(
+      checkRatedRequirements(
+        { is_fide_rated: false, is_national_rated: true },
+        makeProfile({ national_rating_id: 12345 }),
+      ),
+    ).toBeNull();
+  });
+
   it("flags the missing FIDE ID first when both ratings are required", async () => {
     const result = checkRatedRequirements(
       { is_fide_rated: true, is_national_rated: true },
@@ -1096,5 +1106,47 @@ describe("naming the player when a guardian registers them (#714)", () => {
     ).toBe(
       "Your profile is missing a FIDE ID required for this FIDE-rated tournament",
     );
+  });
+});
+
+describe("an unconfirmed MCF ID and a maximum rating", () => {
+  const profile = makeProfile({ national_rating_id: 12345 });
+  const mcfRated = {
+    formatType: "rapid",
+    isFideRated: false,
+    isMcfRated: true,
+  };
+
+  it("is refused by a tournament or fee whose limit can't be checked", async () => {
+    const results = [
+      checkRestrictions({ max_rating: 1800 }, profile, mcfRated, CUTOFF),
+      checkFeeTierEligibility(
+        feeRow({ max_rating: 1800 }),
+        profile,
+        CUTOFF,
+        mcfRated,
+      ),
+    ];
+    for (const result of results) {
+      expect(result?.status).toBe(422);
+      const { error } = await result!.json();
+      expect(error.code).toBe("ELIGIBILITY_ERROR");
+      expect(error.message).toContain("1800");
+      expect(error.message).toContain("confirmed");
+    }
+  });
+
+  it("doesn't matter when FIDE ratings decide or there is no limit", () => {
+    expect(
+      checkRestrictions(
+        { max_rating: 1800 },
+        profile,
+        { ...mcfRated, isFideRated: true },
+        CUTOFF,
+      ),
+    ).toBeNull();
+    expect(
+      checkFeeTierEligibility(feeRow({}), profile, CUTOFF, mcfRated),
+    ).toBeNull();
   });
 });
