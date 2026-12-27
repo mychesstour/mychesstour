@@ -198,8 +198,21 @@ export default function PrivacyEn({ variant }: LegalContentProps) {
                 <td>Public player profile</td>
                 <td>
                   Deleted with your account, even if you have a FIDE ID or a
-                  national rating ID. FIDE and the national federation publish
-                  their own records of you, which we can&apos;t delete
+                  national rating ID
+                </td>
+              </tr>
+              <tr>
+                <td>Ratings published by FIDE and MCF</td>
+                <td>
+                  Kept, including after your account is deleted. We hold a copy
+                  of MCF&apos;s published rating list, and of the FIDE record of
+                  each player who adds a FIDE ID: the name, ID, title, status
+                  and ratings, with nothing that links them to an account. To
+                  have our copy of your record deleted, email{" "}
+                  <strong>support@mychesstour.com</strong>. We copy MCF&apos;s
+                  list again every month, so ask MCF to remove you too, or your
+                  record comes back. We can&apos;t delete the records FIDE and
+                  MCF publish themselves
                 </td>
               </tr>
               <tr>

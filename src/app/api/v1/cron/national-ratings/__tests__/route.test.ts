@@ -16,7 +16,6 @@ const RESULT = {
   rated: 5,
   dropped: 0,
   skipped: 0,
-  removed: 0,
 };
 
 function makeReq(auth?: string) {

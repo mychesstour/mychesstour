@@ -970,20 +970,6 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
-                },"removed_national_players": {
-                  Row: {
-                    "country": string,"id_hash": string,"removed_at": string
-                  }
-                  ComputedFields: never
-                  Insert: {
-                    "country": string,"id_hash": string,"removed_at"?: string
-                  }
-                  Update: {
-                    "country"?: string,"id_hash"?: string,"removed_at"?: string
-                  }
-                  Relationships: [
-                    
-                  ]
                 },"role_permissions": {
                   Row: {
                     "permission_id": number,"role_id": number

@@ -13,7 +13,6 @@
 --   I5  a list with fewer than half of the active players, or none, is refused
 --       and changes nothing
 --   I6  an imported id can be claimed by a player, and one that wasn't can't
---   I7  removed_national_players takes only a hash, and clients can't read it
 --
 -- HOW TO RUN: paste into the Supabase SQL editor (service role) AFTER applying
 -- the current migrations. Runs inside a transaction that ROLLBACKs and keeps
@@ -116,19 +115,6 @@ BEGIN
   EXCEPTION WHEN foreign_key_violation THEN NULL;
   END;
   RAISE NOTICE 'I6 PASS — only imported ids can be claimed';
-
-  -- ===== I7 =================================================================
-  INSERT INTO removed_national_players (country, id_hash) VALUES ('MY', repeat('ab', 32));
-  BEGIN
-    INSERT INTO removed_national_players (country, id_hash) VALUES ('MY', '910000001');
-    RAISE EXCEPTION 'I7 FAIL: a bare id was stored';
-  EXCEPTION WHEN check_violation THEN NULL;
-  END;
-  IF has_table_privilege('anon', 'removed_national_players', 'SELECT')
-     OR has_table_privilege('authenticated', 'removed_national_players', 'SELECT') THEN
-    RAISE EXCEPTION 'I7 FAIL: a client can read the removed players';
-  END IF;
-  RAISE NOTICE 'I7 PASS — removed players are hashes only the server reads';
 
   RAISE NOTICE 'ALL SCENARIOS PASSED';
 END $$;

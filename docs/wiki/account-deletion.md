@@ -12,10 +12,10 @@ From the moment `deleted_at` is set, the public can't see the player: their prof
 
 Decided on 2026-12-26, but not built yet:
 
-- **Every player is deleted completely**, as below, with or without a FIDE ID or a national rating ID. Their entries stay without a name. Our copy of their FIDE or national rating record goes too.
+- **Every player is deleted completely**, as below, with or without a FIDE ID or a national rating ID. Their entries stay without a name.
 - **An organization's owner can't delete their account** until they transfer ownership (#959) or delete the organization (#676).
 
-The steps below don't delete our copy of the FIDE or national rating record yet. When a national record is deleted, its hash has to go into `removed_national_players`, or the next monthly import brings it back ([ADR 0040](../adr/0040-mcf-ratings-are-imported-from-its-published-list.md)).
+Our copy of their FIDE and national rating records stays (decided 2026-12-27). It's the federation's public record, and nothing in it points to the account once the player is gone. See [Deleting a rating record](#deleting-a-rating-record).
 
 ## What goes and what stays
 
@@ -167,3 +167,17 @@ These hold some of the same data under their own retention and are not touched b
 
 - **CHIP** keeps payment records under its own obligations as the payment processor.
 - **Cloudflare Email Service** keeps delivery logs for emails we sent the user. **Resend** keeps its logs of emails sent before #243 until the Resend account is deleted (#934).
+
+## Deleting a rating record
+
+Only when someone emails support and asks for this record to be deleted. Deleting an account doesn't do it, and the person may never have had an account: we hold MCF's whole list.
+
+1. Delete their account first, if they asked for that too. If they keep it, clear the ID on their `players` row (`fide_id`, or `national_rating_id` with `national_rating_country`): the delete below is refused while a player holds the ID.
+2. Delete the record. Its ratings go with it.
+
+   ```sql
+   DELETE FROM national_players WHERE id = <MCF ID> AND country = 'MY';
+   DELETE FROM fide_players WHERE id = <FIDE ID>;
+   ```
+
+3. Tell them that MCF's list is imported every month, so the MCF record comes back until MCF takes them off its list. The FIDE record only comes back if a player adds that FIDE ID again.

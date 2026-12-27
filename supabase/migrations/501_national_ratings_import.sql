@@ -7,28 +7,7 @@
 -- changed, so importing the same list twice changes nothing. A list with fewer
 -- than half of the players active today is refused (LIST_TOO_SMALL): it is a
 -- broken download, and storing it would mark most players inactive.
---
--- removed_national_players remembers the records deleted with an account
--- (#1050), so the next import doesn't bring them back. It keeps an HMAC-SHA256
--- of "<country>:<id>" with the server secret IDENTITY_HASH_KEY, not the id: the
--- federation publishes the names, so a bare id, or a plain hash of one, would
--- still say who the player is. The app compares the hashes before it calls the
--- import. No client may read it.
 -- =============================================================================
-
-CREATE TABLE removed_national_players (
-  country    char(2) NOT NULL,
-  id_hash    char(64) NOT NULL,
-  removed_at timestamptz NOT NULL DEFAULT now(),
-
-  CONSTRAINT removed_national_players_pkey PRIMARY KEY (country, id_hash),
-  CONSTRAINT chk_removed_national_players_country_iso CHECK (country ~ '^[A-Z]{2}$'),
-  CONSTRAINT chk_removed_national_players_id_hash_hex CHECK (id_hash ~ '^[0-9a-f]{64}$')
-);
-
-ALTER TABLE removed_national_players ENABLE ROW LEVEL SECURITY;
-
-REVOKE ALL ON removed_national_players FROM anon, authenticated;
 
 -- p_players is the whole list: [{"id": 220300003, "name": "...", "rating": 1500 | null}, ...]
 CREATE FUNCTION import_national_ratings(p_country text, p_month date, p_players jsonb)

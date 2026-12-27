@@ -213,9 +213,23 @@ export default function PrivacyMs({ variant }: LegalContentProps) {
                 <td>Profil pemain awam</td>
                 <td>
                   Dipadamkan bersama akaun anda, walaupun anda mempunyai ID FIDE
-                  atau ID penarafan kebangsaan. FIDE dan persekutuan kebangsaan
-                  menerbitkan rekod mereka sendiri tentang anda, yang tidak
-                  dapat kami padamkan
+                  atau ID penarafan kebangsaan
+                </td>
+              </tr>
+              <tr>
+                <td>Penarafan yang diterbitkan oleh FIDE dan MCF</td>
+                <td>
+                  Disimpan, termasuk selepas akaun anda dipadamkan. Kami
+                  menyimpan salinan senarai penarafan yang diterbitkan oleh MCF,
+                  dan rekod FIDE bagi setiap pemain yang menambah ID FIDE: nama,
+                  ID, gelaran, status dan penarafan, tanpa apa-apa yang
+                  mengaitkannya dengan sesuatu akaun. Untuk memadamkan salinan
+                  rekod anda yang kami simpan, e-mel{" "}
+                  <strong>support@mychesstour.com</strong>. Kami menyalin
+                  senarai MCF semula setiap bulan, jadi minta MCF mengeluarkan
+                  nama anda juga, jika tidak rekod anda akan kembali. Kami tidak
+                  dapat memadamkan rekod yang diterbitkan sendiri oleh FIDE dan
+                  MCF
                 </td>
               </tr>
               <tr>

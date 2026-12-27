@@ -41,10 +41,10 @@ The **Import MCF ratings** workflow calls it through
   a/l, a/p, s/o, d/o and anak in the player's name, because MCF writes them for
   some members and not for others. A mismatch is refused with 422
   `MCF_NAME_MISMATCH`.
-- **A deleted player isn't brought back.** `removed_national_players` keeps an
-  HMAC-SHA256 of the country and ID with `IDENTITY_HASH_KEY`, the same secret as
-  #1037, and the import leaves those IDs out. A plain hash wouldn't do: MCF
-  publishes every ID, so each one could be hashed and compared.
+- **Our copy stays when a player deletes their account,** like the FIDE record.
+  It's the federation's public record, and nothing in it points to the account.
+  Someone who wants it deleted has to ask support, who delete it by hand
+  ([account-deletion.md](../wiki/account-deletion.md)).
 
 ## Consequences
 
@@ -54,10 +54,5 @@ The **Import MCF ratings** workflow calls it through
   changes the format, the workflow fails and the last list stays in use.
 - A name MCF spells differently, for example `Mohd` against `Muhammad`, is
   refused and needs support, as with FIDE.
-- The account purge (#1050) has to add the hash to `removed_national_players`
-  when it deletes a `national_players` row, and to set `IDENTITY_HASH_KEY` on
-  the Workers and in `cloudflare.config.ts`. Until the table has a row, the
-  import runs without the secret. After that it fails without it, rather than
-  bring a deleted player back.
-- The secret can't change once the table has rows: the old hashes would stop
-  matching.
+- A record support deletes comes back with the next import while MCF still
+  lists the player. They have to ask MCF to take them off the list too.
