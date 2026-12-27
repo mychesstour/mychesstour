@@ -1219,7 +1219,7 @@
     },
     "winners": {
       "heading": "Winners to enter",
-      "intro": "These tournaments have finished, but their winners haven't been entered yet.",
+      "intro": "These tournaments have finished, but some of their winners haven't been entered yet.",
       "enterFor": "Enter the winners of {name}",
       "finished": "Finished {date}",
       "enter": "Enter Winners"
@@ -2238,12 +2238,12 @@
     },
     "winnersReminder": {
       "headlineFirst": "Enter Your Winners",
-      "headlineSecond": "Your Winners Are Still Missing",
-      "introFirst": "Enter its winners from the arbiter''s final results on the tournament''s manage page, so they''re on record.",
-      "introSecond": "Its winners still haven''t been entered. Enter them from the arbiter''s final results on the tournament''s manage page.",
-      "noticeLabelFinal": "Results become final:",
-      "noticeFinal": "You can correct the results until {date}. After that they''re final.",
-      "subject": "{stage, select, first {Enter the winners of {tournament}} other {Reminder: enter the winners of {tournament}}}"
+      "headlineSecond": "Last Day to Enter Your Winners",
+      "introFirst": "{count, plural, one {# winner hasn''t} other {# winners haven''t}} been entered yet. Enter them from the arbiter''s final results on the tournament''s manage page, so they''re on record. If nobody won a prize, leave it empty.",
+      "introSecond": "{count, plural, one {# winner still hasn''t} other {# winners still haven''t}} been entered. Enter them from the arbiter''s final results on the tournament''s manage page. If nobody won a prize, leave it empty.",
+      "noticeLabelFinal": "Deadline:",
+      "noticeFinal": "You can enter and correct winners until {date}. After that, the results are final and no winners can be added.",
+      "subject": "{stage, select, first {Enter the winners of {tournament}} other {Last day to enter the winners of {tournament}}}"
     },
     "payoutReview": {
       "subject": "{outcome, select, approved {Your early payout request for {tournament} was approved} closed {Your early payout request for {tournament} was closed} other {Your early payout request for {tournament} was declined}}"

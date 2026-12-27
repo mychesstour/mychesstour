@@ -278,9 +278,15 @@ BEGIN
   PERFORM settle_checkout_attempt((SELECT checkout_attempt_id FROM payments WHERE id = v_payment), true, 10000, 'visa');
   PERFORM record_chargeback('tp_cb', 'tp_purchase', 10000, NULL);
   PERFORM pg_temp.expect_refusal('R2 charged back', pg_temp.record(v_t, v_second, v_p[2], v_owner), 'winner_charged_back');
+  IF EXISTS (SELECT 1 FROM tournaments_awaiting_winners(v_org) WHERE tournament_id = v_t) THEN
+    RAISE EXCEPTION 'R2 FAIL: no winner is missing when only a charged-back player has no prize';
+  END IF;
   PERFORM record_chargeback_reversal('tp_cb', 'tp_purchase');
   IF EXISTS (SELECT 1 FROM charged_back_registrations(ARRAY[v_t])) THEN
     RAISE EXCEPTION 'R2 FAIL: a dispute won should make the player eligible again';
+  END IF;
+  IF (SELECT winners_missing FROM tournaments_awaiting_winners(v_org) WHERE tournament_id = v_t) IS DISTINCT FROM 1 THEN
+    RAISE EXCEPTION 'R2 FAIL: the player who can win again is a winner still to enter';
   END IF;
   PERFORM pg_temp.expect_refusal('R2 future', pg_temp.record(v_future, pg_temp.prize(v_future, 'Open', 2), v_p[1], v_owner), 'tournament_not_finished');
   PERFORM pg_temp.expect_refusal('R2 draft', pg_temp.record(v_draft, pg_temp.prize(v_draft, 'Open', 2), v_p[1], v_owner), 'tournament_not_published');

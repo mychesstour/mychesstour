@@ -474,6 +474,7 @@ export async function sendWinnersReminderEmail(
     tournamentName: string;
     endDate: string;
     finalAfter: string;
+    winnersMissing: number;
     stage: "first" | "second";
     manageUrl: string;
   },
@@ -505,6 +506,7 @@ export async function sendWinnersReminderEmail(
         params.stage === "first"
           ? "winnersReminder.introFirst"
           : "winnersReminder.introSecond",
+        { count: params.winnersMissing },
       ),
     )
     .replace(

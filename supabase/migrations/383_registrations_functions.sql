@@ -72,55 +72,6 @@ $$;
 REVOKE EXECUTE ON FUNCTION revoke_dependent(uuid, uuid) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION revoke_dependent(uuid, uuid) TO service_role;
 
--- Published tournaments still waiting for winners (#832), for the
--- organization dashboard's prompt and the winner-entry reminders: they
--- declare a prize, have no cancellation under review, have a confirmed
--- player, are inside the window record_tournament_winner allows (from the
--- last day of play until results_final_on, venue date), and have no winner
--- recorded yet. A NULL organization means every organization.
--- The old distribution column is gone: organizers pay winners.
-CREATE FUNCTION tournaments_awaiting_winners(p_organization_id uuid)
-RETURNS TABLE (
-  tournament_id   uuid,
-  organization_id uuid,
-  name            text,
-  end_date        date,
-  venue_today     date
-)
-LANGUAGE sql
-STABLE
-SECURITY DEFINER
-SET search_path = public
-AS $$
-  SELECT t.id,
-         t.organization_id,
-         t.name::text,
-         t.end_date,
-         (now() AT TIME ZONE t.timezone)::date
-    FROM tournaments t
-   WHERE t.status = 'published'
-     AND (p_organization_id IS NULL OR t.organization_id = p_organization_id)
-     AND (now() AT TIME ZONE t.timezone)::date >= t.end_date
-     AND (now() AT TIME ZONE t.timezone)::date < results_final_on(t.end_date)
-     AND declares_prizes(t.id)
-     AND NOT EXISTS (
-       SELECT 1 FROM tournament_cancellation_requests c
-        WHERE c.tournament_id = t.id AND c.status = 'pending'
-     )
-     AND EXISTS (
-       SELECT 1 FROM registrations r
-        WHERE r.tournament_id = t.id AND r.status = 'confirmed'
-     )
-     AND NOT EXISTS (
-       SELECT 1 FROM tournament_prizes p
-        WHERE p.tournament_id = t.id AND p.winner IS NOT NULL
-     )
-   ORDER BY t.end_date, t.name;
-$$;
-
-REVOKE EXECUTE ON FUNCTION tournaments_awaiting_winners(uuid) FROM PUBLIC, anon, authenticated;
-GRANT EXECUTE ON FUNCTION tournaments_awaiting_winners(uuid) TO service_role;
-
 -- INSERT-time capacity trigger: delegates to the shared guard.
 CREATE FUNCTION check_tournament_capacity()
 RETURNS trigger
@@ -168,6 +119,69 @@ $$;
 
 REVOKE EXECUTE ON FUNCTION charged_back_registrations(uuid[]) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION charged_back_registrations(uuid[]) TO service_role;
+
+-- Published tournaments still waiting for winners (#832), for the
+-- organization dashboard's prompt and the winner-entry reminders: they
+-- declare a prize, have no cancellation under review, are inside the window
+-- record_tournament_winner allows (from the last day of play until
+-- results_final_on, venue date), and still have a winner to enter.
+-- winners_missing is how many: the prizes with no winner, but no more than
+-- the players who could still win one (confirmed, not charged back, without
+-- a prize here), because a player wins one prize at most. A NULL
+-- organization means every organization.
+-- The old distribution column is gone: organizers pay winners.
+CREATE FUNCTION tournaments_awaiting_winners(p_organization_id uuid)
+RETURNS TABLE (
+  tournament_id   uuid,
+  organization_id uuid,
+  name            text,
+  end_date        date,
+  venue_today     date,
+  winners_missing integer
+)
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  SELECT t.id,
+         t.organization_id,
+         t.name::text,
+         t.end_date,
+         (now() AT TIME ZONE t.timezone)::date,
+         missing.winners::integer
+    FROM tournaments t
+   CROSS JOIN LATERAL (
+     SELECT LEAST(
+       (SELECT count(*) FROM tournament_prizes p
+         WHERE p.tournament_id = t.id AND p.winner IS NULL),
+       (SELECT count(*) FROM registrations r
+         WHERE r.tournament_id = t.id AND r.status = 'confirmed'
+           AND NOT EXISTS (
+             SELECT 1 FROM tournament_prizes p
+              WHERE p.tournament_id = t.id AND p.winner = r.player_id
+           )
+           AND NOT EXISTS (
+             SELECT 1 FROM charged_back_registrations(ARRAY[t.id]) c
+              WHERE c.registration_id = r.id
+           ))
+     ) AS winners
+   ) missing
+   WHERE t.status = 'published'
+     AND (p_organization_id IS NULL OR t.organization_id = p_organization_id)
+     AND (now() AT TIME ZONE t.timezone)::date >= t.end_date
+     AND (now() AT TIME ZONE t.timezone)::date < results_final_on(t.end_date)
+     AND declares_prizes(t.id)
+     AND NOT EXISTS (
+       SELECT 1 FROM tournament_cancellation_requests c
+        WHERE c.tournament_id = t.id AND c.status = 'pending'
+     )
+     AND missing.winners > 0
+   ORDER BY t.end_date, t.name;
+$$;
+
+REVOKE EXECUTE ON FUNCTION tournaments_awaiting_winners(uuid) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION tournaments_awaiting_winners(uuid) TO service_role;
 
 -- Confirmed-participant counts for many tournaments at once (tournament
 -- list, tournament page and dashboards), without the seats a lost

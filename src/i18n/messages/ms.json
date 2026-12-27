@@ -1219,7 +1219,7 @@
     },
     "winners": {
       "heading": "Pemenang untuk dimasukkan",
-      "intro": "Kejohanan ini telah tamat, tetapi pemenangnya belum dimasukkan.",
+      "intro": "Kejohanan ini telah tamat, tetapi ada pemenangnya yang belum dimasukkan.",
       "enterFor": "Masukkan pemenang {name}",
       "finished": "Tamat {date}",
       "enter": "Masukkan Pemenang"
@@ -2238,12 +2238,12 @@
     },
     "winnersReminder": {
       "headlineFirst": "Masukkan Pemenang Anda",
-      "headlineSecond": "Pemenang Anda Masih Belum Dimasukkan",
-      "introFirst": "Masukkan pemenangnya berdasarkan keputusan akhir pengadil di halaman pengurusan kejohanan, supaya ia direkodkan.",
-      "introSecond": "Pemenangnya masih belum dimasukkan. Masukkannya berdasarkan keputusan akhir pengadil di halaman pengurusan kejohanan.",
-      "noticeLabelFinal": "Keputusan menjadi muktamad:",
-      "noticeFinal": "Anda boleh membetulkan keputusan sehingga {date}. Selepas itu ia muktamad.",
-      "subject": "{stage, select, first {Masukkan pemenang {tournament}} other {Peringatan: masukkan pemenang {tournament}}}"
+      "headlineSecond": "Hari Terakhir untuk Memasukkan Pemenang",
+      "introFirst": "{count} pemenang belum dimasukkan. Masukkan mereka berdasarkan keputusan akhir pengadil di halaman pengurusan kejohanan, supaya direkodkan. Jika tiada pemenang bagi sesuatu hadiah, biarkan hadiah itu kosong.",
+      "introSecond": "{count} pemenang masih belum dimasukkan. Masukkan mereka berdasarkan keputusan akhir pengadil di halaman pengurusan kejohanan. Jika tiada pemenang bagi sesuatu hadiah, biarkan hadiah itu kosong.",
+      "noticeLabelFinal": "Tarikh akhir:",
+      "noticeFinal": "Anda boleh memasukkan dan membetulkan pemenang sehingga {date}. Selepas itu, keputusan adalah muktamad dan tiada pemenang boleh ditambah.",
+      "subject": "{stage, select, first {Masukkan pemenang {tournament}} other {Hari terakhir untuk memasukkan pemenang {tournament}}}"
     },
     "payoutReview": {
       "subject": "{outcome, select, approved {Permohonan pembayaran awal anda untuk {tournament} telah diluluskan} closed {Permohonan pembayaran awal anda untuk {tournament} telah ditutup} other {Permohonan pembayaran awal anda untuk {tournament} telah ditolak}}"

@@ -37,6 +37,7 @@ const row = (over: Record<string, unknown> = {}) => ({
   organization_id: "org-1",
   name: "Merdeka Open",
   end_date: "2026-12-06",
+  winners_missing: 3,
   ...over,
 });
 
@@ -87,6 +88,7 @@ describe("sendWinnerReminders", () => {
         tournamentName: "Merdeka Open",
         endDate: "2026-12-06",
         finalAfter: "2026-12-08",
+        winnersMissing: 3,
         stage: "first",
         manageUrl:
           "https://mychesstour.com/en/my/organizations/org-1/tournaments/t-1#winners",

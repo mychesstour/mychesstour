@@ -1724,7 +1724,7 @@ isOneToOne: false
                            },
 "claim_winner_entry_reminders":
 { Args: Record<PropertyKey, never>; Returns: {
-              "end_date": string,"name": string,"organization_id": string,"stage": Database["public"]['Enums']["winner_entry_reminder_stage"],"tournament_id": string
+              "end_date": string,"name": string,"organization_id": string,"stage": Database["public"]['Enums']["winner_entry_reminder_stage"],"tournament_id": string,"winners_missing": number
             }[]
                            },
 "close_chargeback":
@@ -2220,7 +2220,7 @@ isOneToOne: false
                            },
 "tournaments_awaiting_winners":
 { Args: { "p_organization_id": string }; Returns: {
-              "end_date": string,"name": string,"organization_id": string,"tournament_id": string,"venue_today": string
+              "end_date": string,"name": string,"organization_id": string,"tournament_id": string,"venue_today": string,"winners_missing": number
             }[]
                            },
 "update_tournament":

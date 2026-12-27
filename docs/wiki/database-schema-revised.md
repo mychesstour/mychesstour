@@ -1467,7 +1467,7 @@ Constraints on `tournament_prizes`:
 
 ### winner_entry_reminders
 
-Reminder emails asking organizers to enter their winners (#832; was `winner_reminders`, which read as reminders sent to winners), one row per tournament and stage, while a tournament with prizes has no winner entered. `first` goes out the day after the last day of play; `second` the day after the first (was 7 days), by venue date, so both land before the results are final on the 3rd day after the tournament. No third stage.
+Reminder emails asking organizers to enter their winners (#832; was `winner_reminders`, which read as reminders sent to winners), one row per tournament and stage, while a tournament has winners still to enter (`tournaments_awaiting_winners`). `first` goes out the day after the last day of play; `second` the day after the first (was 7 days), by venue date, so both land before the results are final on the 3rd day after the tournament. No third stage.
 
 | column          | data_type               | required / optional       | usage / purpose               | visibility |
 | --------------- | ----------------------- | ------------------------- | ----------------------------- | --- |

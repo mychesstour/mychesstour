@@ -1336,6 +1336,7 @@ describe("sendWinnersReminderEmail", () => {
     tournamentName: "Merdeka <Open>",
     endDate: "2026-12-06",
     finalAfter: "2027-01-05",
+    winnersMissing: 9,
     stage: "first" as const,
     manageUrl: "https://mychesstour.com/my/organizations/o/tournaments/t#winners",
   };
@@ -1348,18 +1349,40 @@ describe("sendWinnersReminderEmail", () => {
     mockSend.mockResolvedValue({ error: null });
   });
 
-  it("asks for the winners and says when the results become final", async () => {
+  it("asks for the winners still missing and gives the deadline to enter them", async () => {
     await sendWinnersReminderEmail("owner@org.test", base, "en");
     expect(mockLoadTemplate).toHaveBeenCalledWith("winners-reminder.html", "en");
     const sent = mockSend.mock.calls[0][0];
     expect(sent.to).toBe("owner@org.test");
     expect(sent.subject).toBe("Enter the winners of Merdeka <Open>");
     expect(sent.html).toContain("Enter Your Winners|Hafiz|KL Chess|Merdeka &lt;Open&gt;|6 Dec 2026|");
-    expect(sent.html).toContain("Results become final:|You can correct the results until 5 Jan 2027.");
+    expect(sent.html).toContain("|9 winners haven't been entered yet. Enter them from");
+    expect(sent.html).toContain(
+      "Deadline:|You can enter and correct winners until 5 Jan 2027. After that, the results are final and no winners can be added.",
+    );
     expect(sent.html).toContain(
       "|https://mychesstour.com/my/organizations/o/tournaments/t#winners",
     );
     expect(sent.html).not.toContain("{{");
+  });
+
+  it("says in the second that it's the last day", async () => {
+    await sendWinnersReminderEmail(
+      "owner@org.test",
+      { ...base, stage: "second", winnersMissing: 1 },
+      "en",
+    );
+    const sent = mockSend.mock.calls[0][0];
+    expect(sent.subject).toBe("Last day to enter the winners of Merdeka <Open>");
+    expect(sent.html).toContain("Last Day to Enter Your Winners|");
+    expect(sent.html).toContain("|1 winner still hasn't been entered. Enter them from");
+  });
+
+  it("writes in the recipient's language", async () => {
+    await sendWinnersReminderEmail("owner@org.test", { ...base, stage: "second" }, "ms");
+    const sent = mockSend.mock.calls[0][0];
+    expect(sent.subject).toBe("Hari terakhir untuk memasukkan pemenang Merdeka <Open>");
+    expect(sent.html).toContain("|9 pemenang masih belum dimasukkan.");
   });
 
   it("throws when the email can't be sent", async () => {

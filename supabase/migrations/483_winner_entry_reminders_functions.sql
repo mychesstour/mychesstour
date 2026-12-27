@@ -8,14 +8,16 @@
 -- of play is over; 'second' once the venue day the first was sent on is
 -- over. The second interval is fixed at one day (was p_second_after_days,
 -- 7), so the parameter is gone. ON CONFLICT makes concurrent runs safe:
--- only the run that records a row returns it.
+-- only the run that records a row returns it. winners_missing goes in the
+-- email.
 CREATE FUNCTION claim_winner_entry_reminders()
 RETURNS TABLE (
   stage           winner_entry_reminder_stage,
   tournament_id   uuid,
   organization_id uuid,
   name            text,
-  end_date        date
+  end_date        date,
+  winners_missing integer
 )
 LANGUAGE plpgsql
 SECURITY DEFINER
@@ -51,7 +53,7 @@ BEGIN
     ON CONFLICT DO NOTHING
     RETURNING winner_entry_reminders.tournament_id, winner_entry_reminders.stage
   )
-  SELECT r.stage, d.tournament_id, d.organization_id, d.name, d.end_date
+  SELECT r.stage, d.tournament_id, d.organization_id, d.name, d.end_date, d.winners_missing
   FROM recorded r
   JOIN due d ON d.tournament_id = r.tournament_id;
 END;
