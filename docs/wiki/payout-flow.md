@@ -45,7 +45,7 @@ The claim closes a race. Without it, a cancellation approved after `executePayou
 
 | CHIP's answer | Row left | Why |
 |---|---|---|
-| Insufficient balance; 401; 429 | `pending` (claim released) | CHIP certainly created nothing |
+| Insufficient balance; 401; any other 403; 429 | `pending` (claim released) | CHIP certainly created nothing |
 | 408, 5xx, network failure | `processing`, no instruction | The request may have landed |
 | Other 4xx | `failed` | Terminal |
 
@@ -195,8 +195,9 @@ Organization emails go to owners, admins and the contact address (`loadOrganizat
 
 ## CHIP Send behaviour worth knowing
 
-- **Insufficient balance is a 400 in practice, not the documented 403.** The sandbox answers create-send-instruction with `400 {"message":"Balance not enough. Please increase your Send Limit"}`. `ChipSendError.insufficientBalance` covers both.
-- 401, 408, 429 and 5xx stay retryable. Other 4xx are terminal.
+- **Insufficient balance is a 400 in practice, not the documented 403.** The sandbox answers create-send-instruction with `400 {"message":"Balance not enough. Please increase your Send Limit"}`. `ChipSendError.insufficientBalance` covers both, but a 403 counts only when its message mentions the balance.
+- **CHIP answers a request from an IP it doesn't allow with a 403 and an empty body** (CHIP support, 2026-12-25; the body may gain a message). That is "nothing was sent", so the claim is released and the row stays pending. See [chip-send-proxy.md](./chip-send-proxy.md).
+- 401, 403, 408, 429 and 5xx stay retryable. Other 4xx are terminal.
 - **Each successful transfer costs RM1 (`CHIP_SEND_FEE_CENTS`), taken from the Send balance.** The pre-send balance check and the budget request both count the fee of every payout, or an approved allocation would still leave one short.
 - A budget request emails every approver, so a re-run won't send another while one is pending. **It tops up the platform's balance, not one payout's**, so it is its own row: `send_budget_requests` (`451_send_budget_requests_table.sql`, #1117; was `payouts.chip_send_limit_id`), with CHIP's `chip_send_limit_id`, the `amount_cents` asked for, and its outcome. **It covers everything waiting:** every payout that came up short plus its fee, less the Send balance, and no more than CHIP can move (`convertible_balance_from_statement`); a capped request is followed by another for the rest. The daily run asks once, after its passes: CHIP lets a newer request supersede an older one, so one request per payout would leave only the last to approve and pay one payout a day. A payout an admin sends by hand asks straight away, for itself and those already parked. `uq_send_budget_requests_one_pending` allows **one pending request platform-wide**: a payout that comes up short while one is pending points at it and waits, with no new request and no second admin email (`topUpSendBudget`, `src/services/payouts/send-budget.ts`); what the pending one doesn't cover is asked for once it has ended. Each run that finds the pending request no longer pending in CHIP records the outcome once, `approved_at`, or `expired_at` with CHIP's `expiry_reason`, and asks again if the balance is still short. An expired one is replaced by a new row, and CHIP's `expiry_reason` is logged: the settlement balance no longer covered it, the 12:00 PM (MYT) approval cut-off passed, a newer request superseded it, or the settlement is on hold. If two runs race, the loser's CHIP request is logged and it waits on the winner's row. Only platform admins with `platform.payout.read` can read the table, and only the payout run writes it; `supabase/tests/send_budget_requests.sql` covers it.
 - **Rate limits are per API key, per 5 minutes:** 100 send instructions, 60 bank account registrations, 60 budget requests, and 300 for everything else under `/api/send`. A `429` releases the claim, so the payout goes back to `pending` for the next run. The daily run sends `PAYOUT_CONCURRENCY` at a time, which stays far below these limits at today's volume. See CHIP's [rate limits](https://docs.chip-in.asia/chip-send/api-reference/rate-limits).

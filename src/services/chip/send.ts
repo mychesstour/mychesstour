@@ -23,6 +23,25 @@ function chipSendBaseUrl(): string {
   return url.replace(/\/+$/, "");
 }
 
+function chipSendDestination(url: string): {
+  url: string;
+  headers: Record<string, string>;
+} {
+  const proxyUrl = process.env.CHIP_SEND_PROXY_URL;
+  if (!proxyUrl) return { url, headers: {} };
+  const token = process.env.CHIP_SEND_PROXY_TOKEN;
+  if (!token) {
+    throw new Error(
+      "CHIP_SEND_PROXY_TOKEN must be configured when CHIP_SEND_PROXY_URL is set",
+    );
+  }
+  const { pathname, search } = new URL(url);
+  return {
+    url: `${new URL(proxyUrl).origin}${pathname}${search}`,
+    headers: { "X-Proxy-Token": token },
+  };
+}
+
 function chipSendCredentials(): { apiKey: string; apiSecret: string } {
   const apiKey = process.env.CHIP_SEND_API_KEY;
   const apiSecret = process.env.CHIP_SEND_API_SECRET;
@@ -34,24 +53,61 @@ function chipSendCredentials(): { apiKey: string; apiSecret: string } {
   return { apiKey, apiSecret };
 }
 
+export interface ChipSendSignedRequest {
+  method: string;
+  pathAndQuery: string;
+  body: string;
+  epoch: string;
+  nonce: string;
+}
+
 export function chipSendChecksum(
-  epoch: string | number,
+  request: ChipSendSignedRequest,
   apiKey: string,
   apiSecret: string,
 ): string {
+  const bodyHash = crypto
+    .createHash("sha256")
+    .update(request.body)
+    .digest("hex");
+  const signingString = [
+    "v2",
+    request.method.toUpperCase(),
+    request.pathAndQuery,
+    bodyHash,
+    request.epoch,
+    request.nonce,
+    apiKey,
+  ].join("\n");
   return crypto
     .createHmac("sha512", apiSecret)
-    .update(`${epoch}${apiKey}`)
+    .update(signingString)
     .digest("hex");
 }
 
-export function chipSendHeaders(): Record<string, string> {
+export function chipSendNonce(): string {
+  return crypto.randomBytes(16).toString("hex");
+}
+
+export function chipSendHeaders(
+  method: string,
+  url: string,
+  body: string,
+): Record<string, string> {
   const { apiKey, apiSecret } = chipSendCredentials();
   const epoch = Math.floor(Date.now() / 1000).toString();
+  const nonce = chipSendNonce();
+  const { pathname, search } = new URL(url);
   return {
     Authorization: `Bearer ${apiKey}`,
     epoch,
-    checksum: chipSendChecksum(epoch, apiKey, apiSecret),
+    nonce,
+    "checksum-version": "2",
+    checksum: chipSendChecksum(
+      { method, pathAndQuery: `${pathname}${search}`, body, epoch, nonce },
+      apiKey,
+      apiSecret,
+    ),
     "Content-Type": "application/json",
   };
 }
@@ -74,16 +130,26 @@ export class ChipSendError extends Error {
   }
 }
 
+function isInsufficientBalance(status: number, body: string): boolean {
+  if (status === 400) return /balance not enough/i.test(body);
+  return status === 403 && /balance/i.test(body);
+}
+
 async function chipSendRequest<T>(
   method: "GET" | "POST",
   path: string,
   body?: unknown,
-  options: { forbiddenMeansInsufficientBalance?: boolean } = {},
 ): Promise<T> {
-  const res = await fetch(`${chipSendBaseUrl()}${path}`, {
+  const url = `${chipSendBaseUrl()}${path}`;
+  const payload = body === undefined ? "" : JSON.stringify(body);
+  const destination = chipSendDestination(url);
+  const res = await fetch(destination.url, {
     method,
-    headers: chipSendHeaders(),
-    body: body === undefined ? undefined : JSON.stringify(body),
+    headers: {
+      ...chipSendHeaders(method, url, payload),
+      ...destination.headers,
+    },
+    body: payload === "" ? undefined : payload,
     cache: "no-store",
   });
 
@@ -92,8 +158,7 @@ async function chipSendRequest<T>(
     throw new ChipSendError(
       res.status,
       text,
-      (res.status === 403 && !!options.forbiddenMeansInsufficientBalance) ||
-        (res.status === 400 && /balance not enough/i.test(text)),
+      isInsufficientBalance(res.status, text),
     );
   }
 
@@ -202,9 +267,7 @@ export async function createChipSendInstruction(
     ...rest,
     amount: toChipSendInstructionAmount(amountCents),
   };
-  return chipSendRequest("POST", "/send/send_instructions", body, {
-    forbiddenMeansInsufficientBalance: true,
-  });
+  return chipSendRequest("POST", "/send/send_instructions", body);
 }
 
 export async function getChipSendInstruction(

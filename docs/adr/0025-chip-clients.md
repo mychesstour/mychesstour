@@ -3,6 +3,14 @@
 - Status: Accepted
 - Date: 2026-11-21
 - Issue: #519, #520, #675
+- Update (2026-12-14): since #947 every Send request is signed with checksum
+  version 2, which signs the method, path and query, body hash, epoch, a fresh
+  nonce and the key. Version 1 signed only the epoch and the key, so a
+  captured checksum could be replayed on another request, and CHIP now accepts
+  it only during migration. Landmine 2 below describes version 2.
+- Update (2026-12-25): CHIP answers a request from an IP it doesn't allow with
+  a 403 and an empty body (#1054), so a 403 alone no longer means insufficient
+  balance. Landmine 3 below describes the new rule.
 
 ## Context
 
@@ -74,7 +82,7 @@ interval checks the purchase at CHIP first, so a fresh key there can't refund
 twice. The Errors page is the only source for the header; the OpenAPI document
 doesn't list it.
 
-**Send is its own module.** Different host, a three-header auth scheme, string
+**Send is its own module.** Different host, its own signed-header auth, string
 amounts on instructions and per-webhook RSA-SHA512 keys instead of one
 RSA-SHA256 key: sharing code with Collect invites the cross-wiring the vendor
 warns about. Its host comes from `CHIP_SEND_API_URL` with no fallback, because
@@ -90,18 +98,22 @@ CHIP's own field documentation, which is read there rather than repeated.
    string. The exported functions take integer cents and convert, so no caller
    builds either body by hand. Conversions use integer arithmetic and parse
    ringgit from its digits, so 19.99 can't land a sen short.
-2. The epoch and checksum (`HMAC-SHA512(secret, epoch + apiKey)`, lowercase hex)
-   are recomputed for every request. CHIP rejects an epoch more than about 30
-   seconds off, and the vendor calls a memoized checksum the most common
-   integration bug, so `chipSendHeaders()` is a function that is never cached.
-   The test pins both our own vector and the vendor's published example. When
-   #519 was written, the vendor's example omitted the API secret and couldn't be
-   reproduced; CHIP's Send introduction now includes it.
+2. Every request is signed afresh with checksum version 2: a new epoch and
+   nonce, and lowercase hex `HMAC-SHA512(secret, signing string)` over `v2`,
+   the method, the path and query after the host, the SHA-256 of the body, the
+   epoch, the nonce and the key. CHIP rejects an epoch more than 120 seconds
+   old or 60 seconds ahead and a nonce it has seen, and the vendor calls a
+   reused checksum the most common integration bug, so `chipSendHeaders()`
+   runs for every request and is never cached. `chipSendRequest` serialises
+   the body once and sends the string it signed, so the two can't drift. The
+   test pins the vendor's worked example.
 3. Insufficient balance has two faces: the documented 403, and the 400 "Balance
    not enough. Please increase your Send Limit" that the sandbox actually
    returns for instructions and bank-account registration (#520).
    `ChipSendError.insufficientBalance` flags both, so a payout waits for budget
-   instead of failing for good.
+   instead of failing for good. A 403 is flagged only when its message mentions
+   the balance. Any other 403 is CHIP refusing us, such as an IP it doesn't
+   allow: nothing was sent, so the claim is released and the row stays pending.
 
 **Amounts are ringgit.** The spec documents every Send amount in ringgit, while
 CHIP's skill notes say MYR × 100 as in Collect. We follow the spec, which is

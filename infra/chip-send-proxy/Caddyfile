@@ -1,0 +1,60 @@
+{
+	admin off
+	auto_https off
+	log {
+		output stderr
+		format filter {
+			wrap json
+			fields {
+				request>headers delete
+			}
+		}
+	}
+}
+
+# tcp4/: CHIP lists our IPv4 address only, and Fly also gives the machine an
+# IPv6 address that Caddy would otherwise be free to use.
+(chip_send) {
+	reverse_proxy tcp4/{args[0]}:443 {
+		header_up Host {args[0]}
+		header_up -X-Proxy-Token
+		header_up -X-Forwarded-*
+		header_up -Forwarded
+		header_up -Via
+		header_up -Fly-*
+		header_up -Cf-*
+		transport http {
+			tls
+			tls_server_name {args[0]}
+			dial_timeout 5s
+			compression off
+		}
+	}
+}
+
+:8080 {
+	@staging {
+		header X-Proxy-Token {$STAGING_TOKEN}
+		path /api/send/* /api/webhooks /api/webhooks/*
+	}
+	@production {
+		header X-Proxy-Token {$PRODUCTION_TOKEN}
+		path /api/send/* /api/webhooks /api/webhooks/*
+	}
+
+	handle /healthz {
+		respond 204
+	}
+	handle @staging {
+		import chip_send staging-api.chip-in.asia
+	}
+	handle @production {
+		import chip_send api.chip-in.asia
+	}
+
+	# 401, not 403 or 404: the app reads a 401 as "CHIP got nothing, retry
+	# later", and fails the payout for good on most other 4xx.
+	handle {
+		respond 401
+	}
+}

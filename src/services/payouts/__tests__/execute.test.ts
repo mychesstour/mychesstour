@@ -340,7 +340,7 @@ describe("awaiting budget", () => {
   });
 
   it.each([
-    ["the documented 403", new ChipSendError(403, "forbidden", true)],
+    ["the documented 403", new ChipSendError(403, "Insufficient balance", true)],
     [
       "the sandbox's 400",
       new ChipSendError(
@@ -461,6 +461,7 @@ describe("sending", () => {
 
   it.each([
     ["401 (our credentials or clock)", 401],
+    ["403 (our IP isn't on CHIP's allowlist)", 403],
     ["429 (rate limit)", 429],
   ])("hands the claim back on %s, since CHIP created nothing", async (_label, status) => {
     givenPayout();

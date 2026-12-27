@@ -60,3 +60,4 @@ old one `Superseded by NNNN`, and link both ways.
 | 0035 | [Client IP comes from `cf-connecting-ip`](0035-client-ip-comes-from-cf-connecting-ip.md)               | Accepted           |
 | 0036 | [Accounts and players are separate rows](0036-accounts-and-players-are-separate-rows.md)               | Accepted           |
 | 0037 | [Granular roles, least privilege and tournament staff](0037-granular-roles-and-tournament-staff.md)    | Proposed           |
+| 0038 | [CHIP Send goes through a fixed-IP proxy](0038-chip-send-goes-through-a-fixed-ip-proxy.md)             | Accepted           |

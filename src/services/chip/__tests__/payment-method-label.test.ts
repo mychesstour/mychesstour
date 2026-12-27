@@ -7,7 +7,7 @@ describe("describePaymentMethod", () => {
     ["visa", "your Visa card"],
     ["mastercard", "your Mastercard"],
     ["razer_tng", "Touch 'n Go eWallet"],
-    ["duitnow_qr", "DuitNow QR"],
+    ["dnqr", "DuitNow QR"],
   ])("names %s", (raw, label) => {
     expect(describePaymentMethod(raw)).toBe(label);
   });
@@ -15,7 +15,7 @@ describe("describePaymentMethod", () => {
   it.each([
     ["fpx", "perbankan dalam talian FPX"],
     ["visa", "kad Visa anda"],
-    ["duitnow_qr", "DuitNow QR"],
+    ["dnqr", "DuitNow QR"],
   ])("names %s in Bahasa Malaysia", (raw, label) => {
     expect(describePaymentMethod(raw, "ms")).toBe(label);
   });
