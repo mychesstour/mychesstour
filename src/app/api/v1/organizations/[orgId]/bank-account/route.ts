@@ -21,8 +21,8 @@ const UUID_RE =
  *
  * Gated on `bank_account.read` / `.replace`, which the org `owner` holds — a
  * delegated `admin` has no business reading or redirecting where the money
- * lands. Matches the RLS policy on organization_bank_accounts, which this route
- * bypasses by using the service-role client.
+ * lands. Matches the RLS policy on organization_bank_accounts, which the read
+ * goes through.
  *
  * NEITHER VERB EVER RETURNS THE FULL ACCOUNT NUMBER. The last 4 digits are
  * enough for an organizer to recognise their own account, and are all that
@@ -57,7 +57,8 @@ async function authorize(
     };
   }
 
-  const { data: org, error: orgError } = await supabaseAdmin
+  const supabase = await createClient();
+  const { data: org, error: orgError } = await supabase
     .from("organizations")
     .select("id, approved_at")
     .eq("id", orgId)

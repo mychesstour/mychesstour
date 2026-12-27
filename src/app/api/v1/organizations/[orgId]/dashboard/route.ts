@@ -1,4 +1,3 @@
-import { supabaseAdmin } from "@/services/supabase/admin";
 import { loadParticipantCounts } from "@/services/registrations/participant-counts";
 import { createClient } from "@/services/supabase/server";
 import { getAuthClaims } from "@/services/supabase/permission";
@@ -58,7 +57,7 @@ async function handleGet(
     { data: org, error: orgError },
     { count: memberCount, error: memberError },
   ] = await Promise.all([
-    supabaseAdmin
+    supabase
       .from("organizations")
       .select(`id, name, approved_at, ${AGREEMENT_ACCEPTANCES_EMBED}`)
       .eq("id", orgId)
@@ -115,23 +114,20 @@ async function handleGet(
     { data: payoutRows, error: payoutError },
     { data: bankAccount, error: bankError },
   ] = await Promise.all([
-    supabaseAdmin
+    supabase
       .from("tournaments")
       .select("id, name, start_date, max_participants, status")
       .eq("organization_id", orgId)
       .order("created_at", { ascending: false }),
-    supabaseAdmin
+    supabase
       .from("tournament_payout_summary")
       .select("net_revenue_cents, net_payout_cents")
       .eq("organization_id", orgId),
     // Status only — the dashboard needs to know whether payouts can land, not
     // where. The masked details are served by the bank-account route, which is
     // gated on bank_account.read; this endpoint is open to any member.
-    supabaseAdmin
-      .from("organization_bank_accounts")
-      .select("status, rejection_reason")
-      .eq("organization_id", orgId)
-      .eq("is_active", true)
+    supabase
+      .rpc("organization_bank_account_status", { p_org_id: orgId })
       .maybeSingle(),
   ]);
 
@@ -186,7 +182,7 @@ async function handleGet(
       { count: regCount, error: regCountError },
       { counts, error: countsError },
     ] = await Promise.all([
-      supabaseAdmin
+      supabase
         .from("active_registrations")
         .select("*", { count: "exact", head: true })
         .in("tournament_id", allIds),
