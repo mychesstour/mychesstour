@@ -22,6 +22,9 @@
 --   P6  no client-callable function takes a user id: the permission helpers
 --       check the caller only, and server code that checks another user calls
 --       the *_for_user variants (#952)
+--   P7  every trigger function deferred to commit is SECURITY DEFINER: it runs
+--       as the role that commits, which for signup is Supabase Auth's own role
+--       and can't read our tables
 --
 -- HOW TO RUN: paste into the Supabase SQL editor AFTER applying the current
 -- migrations. Runs inside a transaction that ROLLBACKs and creates nothing. A
@@ -253,6 +256,21 @@ BEGIN
     RAISE EXCEPTION 'P6 FAIL: a *_for_user permission variant is client-executable';
   END IF;
   RAISE NOTICE 'P6 PASS — client-callable helpers check the caller only';
+
+  -- P7 ---------------------------------------------------------------------
+  SELECT string_agg(DISTINCT p.oid::regprocedure::text, ', ')
+    INTO v_leaks
+    FROM pg_trigger t
+    JOIN pg_proc p ON p.oid = t.tgfoid
+    JOIN pg_namespace n ON n.oid = p.pronamespace
+    WHERE n.nspname = 'public'
+      AND NOT t.tgisinternal
+      AND t.tgdeferrable
+      AND NOT p.prosecdef;
+  IF v_leaks IS NOT NULL THEN
+    RAISE EXCEPTION 'P7 FAIL: deferrable trigger functions that run as the committing role: %. Make them SECURITY DEFINER.', v_leaks;
+  END IF;
+  RAISE NOTICE 'P7 PASS — checks made at commit run as their owner';
 
   RAISE NOTICE 'ALL SCENARIOS PASSED';
 END $$;

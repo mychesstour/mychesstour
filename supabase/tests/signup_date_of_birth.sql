@@ -14,6 +14,10 @@
 --       the day before the 18th birthday is refused and the birthday itself
 --       isn't (today is the database's current_date)
 --   D4  a value that isn't a date refuses the signup
+--   D5  the checks made at commit pass for a committing role with no rights on
+--       our tables, as Supabase Auth's is, both when an account is created and
+--       when one that owns nothing but has a staff role is deleted
+--   D6  they still refuse a player with no player_details row for that role
 --
 -- HOW TO RUN: paste into the Supabase SQL editor (service role) AFTER applying
 -- the current migrations. Runs inside a transaction that ROLLBACKs, so it builds
@@ -26,8 +30,14 @@
 
 BEGIN;
 
+-- Stands in for supabase_auth_admin, which the SQL editor's role can't become.
+CREATE ROLE test_committer NOLOGIN;
+GRANT test_committer TO CURRENT_USER;
+
 DO $$
 DECLARE
+  v_org         uuid;
+  v_owner       uuid;
   v_today       date := current_date;
   v_turns_18    date := (current_date - interval '18 years')::date;
   v_auth        uuid;
@@ -125,6 +135,58 @@ BEGIN
     RAISE EXCEPTION 'D4 FAIL: a signup with 2000-02-30 as its date of birth was accepted';
   END IF;
   RAISE NOTICE 'D4 PASS — a value that isn''t a date refuses the signup';
+
+  -- ---- D5: the commit checks don't need the committing role's rights ------
+  -- SET CONSTRAINTS ... IMMEDIATE runs the waiting checks now, as the current
+  -- role, which is what COMMIT does.
+  SET CONSTRAINTS ALL IMMEDIATE;
+  SET CONSTRAINTS ALL DEFERRED;
+  v_auth := gen_random_uuid();
+  INSERT INTO auth.users (id, email, raw_user_meta_data)
+    VALUES (v_auth, 'dob-d5@test.local',
+            '{"first_name":"D","last_name":"Five","date_of_birth":"1990-05-17"}'::jsonb);
+  BEGIN
+    SET LOCAL ROLE test_committer;
+    SET CONSTRAINTS ALL IMMEDIATE;
+    RESET ROLE;
+  EXCEPTION WHEN insufficient_privilege THEN
+    RAISE EXCEPTION 'D5 FAIL: a signup can''t commit as a role with no rights on our tables: %', SQLERRM;
+  END;
+  SET CONSTRAINTS ALL DEFERRED;
+
+  v_owner := test.account('dob-d5-owner@test.local');
+  v_org := test.organization('D5 Org');
+  PERFORM test.grant(v_owner, 'owner', v_org);
+  PERFORM test.grant(v_auth, 'admin', v_org);
+  SET CONSTRAINTS ALL IMMEDIATE;
+  SET CONSTRAINTS ALL DEFERRED;
+  DELETE FROM auth.users WHERE id = v_auth;
+  BEGIN
+    SET LOCAL ROLE test_committer;
+    SET CONSTRAINTS ALL IMMEDIATE;
+    RESET ROLE;
+  EXCEPTION WHEN insufficient_privilege THEN
+    RAISE EXCEPTION 'D5 FAIL: deleting a staff account can''t commit as a role with no rights on our tables: %', SQLERRM;
+  END;
+  SET CONSTRAINTS ALL DEFERRED;
+  RAISE NOTICE 'D5 PASS — signup and account deletion commit as a role with no rights on our tables';
+
+  -- ---- D6: the check still refuses a player with no details ---------------
+  v_refused := false;
+  BEGIN
+    INSERT INTO players (first_name, last_name) VALUES ('D', 'Six');
+    SET LOCAL ROLE test_committer;
+    SET CONSTRAINTS ALL IMMEDIATE;
+  EXCEPTION WHEN check_violation THEN
+    IF SQLERRM NOT LIKE 'PLAYER_DETAILS_MISSING%' THEN
+      RAISE EXCEPTION 'D6 FAIL: wrong error for a player with no details: %', SQLERRM;
+    END IF;
+    v_refused := true;
+  END;
+  IF NOT v_refused THEN
+    RAISE EXCEPTION 'D6 FAIL: a player with no player_details row was accepted';
+  END IF;
+  RAISE NOTICE 'D6 PASS — a player with no details is still refused at commit';
 
   RAISE NOTICE 'ALL SCENARIOS PASSED';
 END $$;

@@ -22,7 +22,7 @@ Name it with the next free three-digit number after the highest one in the folde
 - **Never a timestamp,** which is what `npx supabase migration new` writes. The CLI applies files in text order, so on a fresh database `20261227…` would run between `201_…` and `203_…`, before most tables exist (#966).
 - **If another PR merges the same number first,** renumber yours. Two files can't share a version.
 
-- **Write it against the current schema:** `ALTER TABLE … ADD COLUMN`, not an edit to the `CREATE TABLE` in the table's `<NN>1_<table>_table.sql`. To change a function, copy its whole current definition into the new file as `CREATE OR REPLACE FUNCTION` and change it there, with its `REVOKE`/`GRANT` lines.
+- **Write it against the current schema:** `ALTER TABLE … ADD COLUMN`, not an edit to the `CREATE TABLE` in the table's `<NN>1_<table>_table.sql`. To change a function, copy its whole current definition into the new file as `CREATE OR REPLACE FUNCTION` and change it there, with its `REVOKE`/`GRANT` lines. When only an attribute changes, `ALTER FUNCTION … SECURITY DEFINER` is enough.
 - **No `BEGIN`, `COMMIT` or `ROLLBACK`.** The CLI runs each file in its own transaction. A file that ends it early is no longer all-or-nothing. (So no `CREATE INDEX CONCURRENTLY` either.)
 - **No psql meta-commands** (`\i`, `\set`, …). The CLI isn't psql.
 - **Guards fail loudly.** A check that must pass first is a `DO` block that `RAISE EXCEPTION`s, which fails the file.
@@ -51,6 +51,7 @@ The #861 review settled these for every table, new ones included:
 - **Formats:** country codes are ISO 3166-1 alpha-2 (`char(2)`, `^[A-Z]{2}$`), currency is ISO 4217 (`char(3)`, `^[A-Z]{3}$`), and phone numbers are E.164 (`^\+[1-9][0-9]{6,14}$`, any country).
 - **Fixed-shape jsonb becomes columns.** jsonb is for open-ended lists and maps (entry fees, prizes, restrictions, links).
 - **A boolean that only means "this timestamp is set" goes**; keep the timestamp.
+- **A check deferred to commit is `SECURITY DEFINER`.** A deferred constraint trigger runs as the role that commits, not as the function that wrote the row. For signup that is Supabase Auth's own role, which can't read our tables. `function_privileges.sql` P7 fails on one that isn't.
 - **Every function pins `search_path`,** and a helper a client can call checks only the caller.
 - **A function checks the user it acts for.** A server-only function that takes the acting user's id calls `assert_global_permission` or `assert_org_permission` with the permission its route checks (#1002). Only a system caller (cron, webhook) passes no actor.
 - **No `WHEN OTHERS` re-raise.** A function or trigger lets an error reach the caller with its own SQLSTATE (23505, 40001, 40P01 …). Callers match on a code prefix at the start of the message (`UNDER_18: …`), so a handler that wraps every error as P0001 only hides the cause.
