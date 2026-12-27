@@ -79,6 +79,12 @@ export interface ApplicationDocument {
   url: string | null;
 }
 
+export interface RegistrationNumberMatch {
+  id: string;
+  name: string;
+  status: ApprovalStatus;
+}
+
 /** One submission, resubmission or review decision (#582), oldest first. */
 export type ApplicationEvent = ApplicationHistoryEntry;
 
@@ -92,6 +98,7 @@ export interface ApplicationDetail {
   past_tournament_refs: string | null;
   entity_type: OrgEntityType | null;
   registration_number: string | null;
+  registration_number_matches: RegistrationNumberMatch[];
   registered_name: string | null;
   status: ApprovalStatus;
   review_note: string | null;
@@ -154,39 +161,46 @@ export default async function AdminApplicationDetailPage({
     redirect("/admin/applications");
   }
 
-  const [{ data: bankRow }, { data: documentRows }, { data: applicationRows }] =
-    await Promise.all([
-      supabaseAdmin
-        .from("organization_bank_accounts")
-        .select(
-          "id, is_active, chip_bank_account_id, checked_at, created_at, bank_name, bank_code, account_holder, account_number, status, rejection_reason, chip_bank_holder_name",
-        )
-        .eq("organization_id", id)
-        // The newest row, not the active one: rejecting an application
-        // deactivates its account (#582), and the reviewer still needs to see it.
-        // While an organization has an active account it is always the newest,
-        // because replacing one inserts a fresh row.
-        .order("created_at", { ascending: false })
-        .limit(1)
-        .maybeSingle(),
-      supabaseAdmin
-        .from("organization_documents")
-        .select("id, storage_path, original_filename")
-        .eq("organization_id", id)
-        .order("created_at", { ascending: true }),
-      // Every submission and decision, so an earlier rejection is still visible
-      // after the applicant amends and resubmits (#582).
-      supabaseAdmin
-        .from("organization_applications")
-        .select(
-          `id, status, review_note, submitted_at, reviewed_at, entity_type,
+  const [
+    { data: bankRow },
+    { data: documentRows },
+    { data: applicationRows },
+    { data: registrationNumberMatches },
+  ] = await Promise.all([
+    supabaseAdmin
+      .from("organization_bank_accounts")
+      .select(
+        "id, is_active, chip_bank_account_id, checked_at, created_at, bank_name, bank_code, account_holder, account_number, status, rejection_reason, chip_bank_holder_name",
+      )
+      .eq("organization_id", id)
+      // The newest row, not the active one: rejecting an application
+      // deactivates its account (#582), and the reviewer still needs to see it.
+      // While an organization has an active account it is always the newest,
+      // because replacing one inserts a fresh row.
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle(),
+    supabaseAdmin
+      .from("organization_documents")
+      .select("id, storage_path, original_filename")
+      .eq("organization_id", id)
+      .order("created_at", { ascending: true }),
+    // Every submission and decision, so an earlier rejection is still visible
+    // after the applicant amends and resubmits (#582).
+    supabaseAdmin
+      .from("organization_applications")
+      .select(
+        `id, status, review_note, submitted_at, reviewed_at, entity_type,
          registration_number, registered_name, past_tournament_refs,
          submitter:users!submitted_by(...players!user_id(first_name, last_name)),
          reviewer:users!reviewed_by(...players!user_id(first_name, last_name))`,
-        )
-        .eq("organization_id", id)
-        .order("id", { ascending: true }),
-    ]);
+      )
+      .eq("organization_id", id)
+      .order("id", { ascending: true }),
+    supabaseAdmin.rpc("organizations_sharing_registration_number", {
+      p_org_id: id,
+    }),
+  ]);
 
   // Masked here, in the server component, so the full number never reaches the
   // client bundle — the same rule the API follows.
@@ -261,6 +275,7 @@ export default async function AdminApplicationDetailPage({
             past_tournament_refs: application?.past_tournament_refs ?? null,
             entity_type: application?.entity_type ?? null,
             registration_number: application?.registration_number ?? null,
+            registration_number_matches: registrationNumberMatches ?? [],
             status: application?.status ?? "pending",
             review_note:
               application?.status === "rejected"

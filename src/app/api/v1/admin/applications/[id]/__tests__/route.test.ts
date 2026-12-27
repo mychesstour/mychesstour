@@ -177,6 +177,7 @@ describe("GET /api/v1/admin/applications/:id", () => {
       error: null,
     });
     mockFrom.mockReturnValue(mockDetailBuilder);
+    mockAdminRpc.mockResolvedValue({ data: [], error: null });
   });
 
   afterEach(() => {
@@ -208,6 +209,31 @@ describe("GET /api/v1/admin/applications/:id", () => {
       past_tournament_refs: "Penang Open 2025 — 80 participants",
     });
     expect(data).not.toHaveProperty("applications");
+  });
+
+  it("returns the other organizations with the same registration number", async () => {
+    const matches = [
+      { id: "org-2", name: "Georgetown Chess Club", status: "approved" },
+    ];
+    mockAdminRpc.mockResolvedValue({ data: matches, error: null });
+    const res = await GET(makeGetRequest(), {
+      params: Promise.resolve({ id: APP_ID }),
+    });
+    expect((await res.json()).data.registration_number_matches).toEqual(
+      matches,
+    );
+    expect(mockAdminRpc).toHaveBeenCalledWith(
+      "organizations_sharing_registration_number",
+      { p_org_id: APP_ID },
+    );
+  });
+
+  it("returns 500 when the matches can't be read", async () => {
+    mockAdminRpc.mockResolvedValue({ data: null, error: { message: "down" } });
+    const res = await GET(makeGetRequest(), {
+      params: Promise.resolve({ id: APP_ID }),
+    });
+    expect(res.status).toBe(500);
   });
 
   // ── Authentication ────────────────────────────────────────────────────────

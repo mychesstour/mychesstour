@@ -105,6 +105,17 @@ export async function GET(
     );
   }
 
+  const { data: matches, error: matchesError } = await supabaseAdmin.rpc(
+    "organizations_sharing_registration_number",
+    { p_org_id: id },
+  );
+  if (matchesError) {
+    return internalErrorResponse(
+      "GET /api/v1/admin/applications/[id]: matchesError",
+      matchesError,
+    );
+  }
+
   const { applications, ...org } = data;
   const application = latestApplication(applications);
   return NextResponse.json(
@@ -116,6 +127,7 @@ export async function GET(
         review_note:
           application?.status === "rejected" ? application.review_note : null,
         reviewed_at: application?.reviewed_at ?? null,
+        registration_number_matches: matches,
       },
     },
     { status: 200 },

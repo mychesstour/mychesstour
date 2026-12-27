@@ -51,10 +51,12 @@ const mockBankOrder = vi.hoisted(() => vi.fn());
 const mockBankLimit = vi.hoisted(() => vi.fn());
 const mockFrom = vi.hoisted(() => vi.fn());
 const mockCreateSignedUrl = vi.hoisted(() => vi.fn());
+const mockAdminRpc = vi.hoisted(() => vi.fn());
 
 vi.mock("@/services/supabase/admin", () => ({
   supabaseAdmin: {
     from: mockFrom,
+    rpc: mockAdminRpc,
     storage: { from: vi.fn(() => ({ createSignedUrl: mockCreateSignedUrl })) },
   },
 }));
@@ -104,6 +106,7 @@ describe("AdminApplicationDetailPage", () => {
       single: mockSingle,
       maybeSingle: mockMaybeSingle,
     };
+    mockAdminRpc.mockResolvedValue({ data: [], error: null });
     mockSelect.mockReturnValue(builder);
     mockEq.mockReturnValue(builder);
     mockIs.mockReturnValue(builder);

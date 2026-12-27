@@ -12,6 +12,7 @@ import type {
   OrgLink,
   OrgLinks,
   PlayerProfile,
+  RegistrationNumberMatch,
 } from "../page";
 import { ORG_ENTITY_LABELS } from "@/lib/reference/org-entity";
 
@@ -88,6 +89,47 @@ function ApplicationHistory({ history }: { history: ApplicationEvent[] }) {
         ))}
       </ol>
     </section>
+  );
+}
+
+function RegistrationNumberWarning({
+  number,
+  matches,
+}: {
+  number: string | null;
+  matches: RegistrationNumberMatch[];
+}) {
+  if (matches.length === 0) return null;
+  const taken = matches.some((match) => match.status === "approved");
+  return (
+    <div
+      role="alert"
+      className="bg-warning/10 border-warning/20 mb-4 rounded-lg border p-4"
+    >
+      <p className="font-lato text-warning mb-2 text-sm font-semibold">
+        Registration number {number} is also on:
+      </p>
+      <ul className="font-lato flex flex-col gap-1 text-sm">
+        {matches.map((match) => (
+          <li key={match.id}>
+            <Link
+              href={`/admin/applications/${match.id}`}
+              className="text-gold-bright hover:underline"
+            >
+              {match.name}
+            </Link>{" "}
+            <span className="text-text-muted">
+              ({STATUS_CONFIG[match.status].label.toLowerCase()})
+            </span>
+          </li>
+        ))}
+      </ul>
+      <p className="font-lato text-text-secondary mt-2 text-xs">
+        {taken
+          ? "This application can't be approved while the number belongs to an approved organization."
+          : "Only one of them can be approved."}
+      </p>
+    </div>
   );
 }
 
@@ -234,6 +276,11 @@ export default function ApplicationDetailClient({ application }: Props) {
         </h1>
         <StatusBadge status={application.status} />
       </div>
+
+      <RegistrationNumberWarning
+        number={application.registration_number}
+        matches={application.registration_number_matches}
+      />
 
       {/* Action bar */}
       {application.status === "pending" && (
