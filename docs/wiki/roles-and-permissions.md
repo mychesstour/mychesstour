@@ -239,7 +239,9 @@ function's check are two layers, and a route that forgets one still can't act
 for a user without the permission.
 
 Every function in `public` pins `search_path` (P5), and SECURITY DEFINER trigger
-functions aren't executable by the client roles. `pg_graphql` is dropped: the API
+functions aren't executable by the client roles. A trigger function deferred to
+commit must be SECURITY DEFINER (P7), because it runs as whichever role commits.
+`pg_graphql` is dropped: the API
 is PostgREST only.
 
 ### 5.2 Two enforcement layers
