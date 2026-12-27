@@ -225,7 +225,7 @@ export default function PrivacyMs({ variant }: LegalContentProps) {
                   ID, gelaran, status dan penarafan, tanpa apa-apa yang
                   mengaitkannya dengan sesuatu akaun. Untuk memadamkan salinan
                   rekod anda yang kami simpan, e-mel{" "}
-                  <strong>support@mychesstour.com</strong>. Kami menyalin
+                  <strong>privacy@mychesstour.com</strong>. Kami menyalin
                   senarai MCF semula setiap bulan, jadi minta MCF mengeluarkan
                   nama anda juga, jika tidak rekod anda akan kembali. Kami tidak
                   dapat memadamkan rekod yang diterbitkan sendiri oleh FIDE dan

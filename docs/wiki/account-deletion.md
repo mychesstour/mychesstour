@@ -170,7 +170,7 @@ These hold some of the same data under their own retention and are not touched b
 
 ## Deleting a rating record
 
-Only when someone emails support and asks for this record to be deleted. Deleting an account doesn't do it, and the person may never have had an account: we hold MCF's whole list.
+Only when someone emails privacy@mychesstour.com and asks for this record to be deleted. Deleting an account doesn't do it, and the person may never have had an account: we hold MCF's whole list.
 
 1. Delete their account first, if they asked for that too. If they keep it, clear the ID on their `players` row (`fide_id`, or `national_rating_id` and `national_rating_country` with `national_rating_verified` set to false). A FIDE record can't be deleted while a player holds its ID.
 2. Delete the record. Its ratings go with it.
