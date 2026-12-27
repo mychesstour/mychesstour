@@ -45,5 +45,4 @@ The public tournament page (`/tournaments/[slug]`) gets a **Winners** tab once a
 
 ## Known limits
 
-- **The legal texts still describe the platform prize pool.** The Organizer Agreement (clause 2 and the prize-pool clauses), the Terms (section 5) and their summaries in `src/lib/reference/legal.ts` need a new version of both documents. Until then the app offers nothing they describe.
 - The platform doesn't check that the organizer paid a winner. A winner who wasn't paid takes it up with the organizer, or with support.

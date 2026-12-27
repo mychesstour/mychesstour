@@ -1836,7 +1836,7 @@
     "heading": "Tindakan Kejohanan",
     "publishFailed": "Gagal menerbitkan kejohanan.",
     "publishTitle": "Terbitkan kejohanan ini",
-    "publishBody": "Kejohanan ini ialah draf dan tidak kelihatan kepada pemain. Menerbitkannya akan menyenaraikannya secara umum dan membuka pendaftaran. Jika MY Chess Tour mengagihkan hadiahnya, setiap penaja akan menerima e-mel pautan pembayaran, dan ia disenaraikan sebaik sahaja semua telah membayar.",
+    "publishBody": "Kejohanan ini ialah draf dan tidak kelihatan kepada pemain. Menerbitkannya akan menyenaraikannya secara umum dan membuka pendaftaran.",
     "publish": "Terbitkan",
     "publishConfirm": "Terbitkan sekarang? Pemain akan dapat mencari dan mendaftar untuk kejohanan ini, dan <strong>ia tidak boleh dikembalikan kepada draf</strong>.",
     "notYet": "Belum Lagi",
@@ -2062,8 +2062,6 @@
     "onlyPublishedClosable": "Hanya kejohanan yang diterbitkan boleh ditutup pendaftarannya",
     "registrationAlreadyClosed": "Pendaftaran sudah ditutup",
     "tournamentCancelled": "Kejohanan ini telah dibatalkan",
-    "linksOnPublish": "Pautan pembayaran dihantar kepada penaja apabila kejohanan diterbitkan",
-    "linksPartlyFailed": "Sebahagian pautan pembayaran tidak dapat dicipta. Sila cuba lagi sebentar lagi.",
     "onlyDraftPublishable": "Hanya kejohanan draf boleh diterbitkan",
     "winnerNotFound": "Pemenang tidak ditemui",
     "alreadyWinner": "Hadiah itu sudah mempunyai pemenang, atau pemain ini sudah memenangi hadiah dalam kejohanan ini",
@@ -2233,9 +2231,6 @@
     },
     "payoutFailed": {
       "subject": "Tindakan diperlukan: pembayaran anda untuk {tournament} gagal"
-    },
-    "prize": {
-      "footerReason": "{subject, select, self {Anda menerima e-mel ini kerana anda memenangi hadiah dalam sebuah kejohanan} other {Anda menerima e-mel ini kerana {player} memenangi hadiah dalam sebuah kejohanan}}"
     },
     "winnersReminder": {
       "headlineFirst": "Masukkan Pemenang Anda",

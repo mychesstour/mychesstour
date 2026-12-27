@@ -137,10 +137,9 @@ export default function TermsMs({ variant }: LegalContentProps) {
       <section>
         <Heading>5. Hadiah</Heading>
         <p>
-          Hadiah bagi setiap acara, dan pihak yang membiayainya, ditetapkan oleh
-          penganjur dan dipaparkan di halaman acara. Wang hadiah datang daripada
-          penganjur, penaja atau geran — tidak sekali-kali daripada yuran
-          penyertaan.
+          Hadiah bagi setiap acara ditetapkan oleh penganjur dan dipaparkan di
+          halaman acara. Wang hadiah datang daripada penganjur, penaja atau
+          geran — tidak sekali-kali daripada yuran penyertaan.
         </p>
         <ul>
           <li>
@@ -154,30 +153,10 @@ export default function TermsMs({ variant }: LegalContentProps) {
             tidak berhak menerima hadiah daripada kategori tersebut.
           </li>
           <li>
-            Secara lalai, penganjur membayar hadiah terus kepada pemenang dan
-            bertanggungjawab berbuat demikian. Pertanyaan tentang hadiah yang
-            dibayar oleh penganjur hendaklah diajukan kepada penganjur.
-          </li>
-          <li>
-            Jika penganjur telah melantik MY Chess Tour untuk mengagihkan
-            hadiah, keseluruhan kumpulan wang hadiah dibayar kepada kami sebelum
-            acara disenaraikan, supaya hadiah yang diiklankan telah pun
-            dibiayai. Kami menyemak setiap pemenang berdasarkan keputusan yang
-            disahkan dan membayar hadiah melalui pindahan bank ke akaun bank
-            yang anda daftarkan dengan kami. Kami tidak sekali-kali membayar
-            lebih daripada jumlah yang kami kutip bagi acara itu.
-          </li>
-          <li>
-            Hadiah yang dimenangi oleh pemain bawah 18 tahun dibayar kepada ibu
-            bapa atau penjaga yang sah di sisi undang-undang. Hadiah yang
-            dimenangi oleh orang dewasa dibayar ke akaun bank pemain itu
-            sendiri, walaupun pembantu atau penjaga bertindak bagi pihaknya.
-          </li>
-          <li>
-            Hadiah yang kami agihkan dan masih belum dituntut dua belas bulan
-            selepas acara tamat — contohnya kerana tiada akaun bank yang sah
-            diberikan — akan dilucut hak dan dikembalikan kepada pihak yang
-            membiayainya.
+            Penganjur membayar hadiah terus kepada pemenang dan bertanggungjawab
+            berbuat demikian. MY Chess Tour tidak sekali-kali mengutip,
+            menyimpan atau membayar wang hadiah. Pertanyaan tentang hadiah
+            hendaklah diajukan kepada penganjur.
           </li>
           <li>
             Hadiah dibayar dalam Ringgit Malaysia (MYR). Anda bertanggungjawab
@@ -199,10 +178,10 @@ export default function TermsMs({ variant }: LegalContentProps) {
           >
             Perjanjian Penganjur
           </Link>{" "}
-          kami, yang mengawal komisen, masa pembayaran, bayaran balik,
-          pembiayaan hadiah dan liabiliti. Perjanjian itu mempunyai versi;
-          apabila versi baharu diterbitkan, penganjur mesti menerimanya sebelum
-          pembayaran seterusnya dilepaskan.
+          kami, yang mengawal komisen, masa pembayaran, bayaran balik, hadiah
+          dan liabiliti. Perjanjian itu mempunyai versi; apabila versi baharu
+          diterbitkan, penganjur mesti menerimanya sebelum pembayaran seterusnya
+          dilepaskan.
         </p>
         <p>
           Tiada apa-apa dalam Perjanjian Penganjur yang mengurangkan obligasi

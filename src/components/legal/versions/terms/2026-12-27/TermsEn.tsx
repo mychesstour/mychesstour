@@ -128,9 +128,9 @@ export default function TermsEn({ variant }: LegalContentProps) {
       <section>
         <Heading>5. Prizes</Heading>
         <p>
-          The prizes for each event, and who funds them, are set by the
-          organiser and shown on the event page. Prize money comes from the
-          organiser, a sponsor or a grant — never from entry fees.
+          The prizes for each event are set by the organiser and shown on the
+          event page. Prize money comes from the organiser, a sponsor or a grant
+          — never from entry fees.
         </p>
         <ul>
           <li>
@@ -144,27 +144,9 @@ export default function TermsEn({ variant }: LegalContentProps) {
             from it.
           </li>
           <li>
-            By default the organiser pays prizes directly to the winners and is
-            responsible for doing so. Questions about a prize the organiser pays
-            should go to the organiser.
-          </li>
-          <li>
-            Where the organiser has appointed MY Chess Tour to distribute the
-            prizes, the full prize pool is paid to us before the event is
-            listed, so the prizes advertised are already funded. We check each
-            winner against the certified results and pay the prize by bank
-            transfer to the bank account you register with us. We never pay out
-            more than we have collected for the event.
-          </li>
-          <li>
-            A prize won by a player under 18 is paid to their parent or legal
-            guardian. A prize won by an adult is paid to the player&apos;s own
-            bank account, even when a helper or guardian acts for them.
-          </li>
-          <li>
-            A prize we distribute that is still unclaimed twelve months after
-            the event ends — for example, because no valid bank account was
-            provided — is forfeited and returned to the parties who funded it.
+            The organiser pays prizes directly to the winners and is responsible
+            for doing so. MY Chess Tour never collects, holds or pays prize
+            money. Questions about a prize should go to the organiser.
           </li>
           <li>
             Prizes are paid in Malaysian Ringgit (MYR). You are responsible for
@@ -185,7 +167,7 @@ export default function TermsEn({ variant }: LegalContentProps) {
           >
             Organizer Agreement
           </Link>
-          , which governs commission, payout timing, refunds, prize funding and
+          , which governs commission, payout timing, refunds, prizes and
           liability. That agreement is versioned; when a new version is
           published, organisers must accept it before further payouts are
           released.

@@ -38,8 +38,7 @@ export default function OrganizerAgreementMs({ variant }: LegalContentProps) {
         <Heading>2. Pembiayaan Hadiah</Heading>
         <p>
           Setiap hadiah yang anda isytiharkan mesti dibiayai daripada sumber di
-          luar yuran penyertaan. Apabila anda membuat kejohanan, anda mesti
-          menamakan sumber tersebut bagi setiap hadiah:
+          luar yuran penyertaan:
         </p>
         <ul>
           <li>penaja;</li>
@@ -47,11 +46,8 @@ export default function OrganizerAgreementMs({ variant }: LegalContentProps) {
           <li>dana organisasi anda sendiri.</li>
         </ul>
         <p>
-          Anda menjamin bahawa sumber yang anda isytiharkan adalah tepat dan
-          wang tersebut ada atau akan ada. Kejohanan yang hadiah
-          diisytiharkannya tidak mempunyai sumber luar tidak boleh diterbitkan.
-          Salah mengisytiharkan sumber pembiayaan merupakan pelanggaran material
-          Perjanjian ini.
+          Anda menjamin bahawa wang bagi setiap hadiah yang anda isytiharkan ada
+          atau akan ada daripada sumber sedemikian.
         </p>
       </section>
 
@@ -87,10 +83,9 @@ export default function OrganizerAgreementMs({ variant }: LegalContentProps) {
           </li>
           <li>
             kadar dan minimum sesuatu kejohanan{" "}
-            <strong>ditetapkan apabila ia diterbitkan</strong>, termasuk apabila
-            ia diterbitkan untuk menunggu pembiayaan hadiah. Perubahan kemudian
-            tidak sekali-kali terpakai kepadanya, sama ada atau tidak sesiapa
-            telah mendaftar.
+            <strong>ditetapkan apabila ia diterbitkan</strong>. Perubahan
+            kemudian tidak sekali-kali terpakai kepadanya, sama ada atau tidak
+            sesiapa telah mendaftar.
           </li>
         </ul>
       </section>
@@ -222,60 +217,12 @@ export default function OrganizerAgreementMs({ variant }: LegalContentProps) {
       </section>
 
       <section>
-        <Heading>9. Pengagihan Hadiah Yang Diurus Oleh Platform</Heading>
+        <Heading>9. Pembayaran Hadiah</Heading>
         <p>
-          Secara lalai, anda membayar pemenang anda secara terus dan MCT tidak
-          terlibat. Sebaliknya, anda boleh melantik MCT untuk mengutip dan
-          mengagihkan kumpulan wang hadiah bagi sesuatu kejohanan. Jika anda
-          berbuat demikian:
+          Anda membayar pemenang anda secara terus, dan anda bertanggungjawab
+          membayar setiap hadiah yang anda isytiharkan. MCT tidak sekali-kali
+          mengutip, menyimpan atau membayar wang hadiah.
         </p>
-        <ul>
-          <li>
-            keseluruhan kumpulan wang hadiah yang diisytiharkan mesti dibayar
-            kepada MCT dan dijelaskan{" "}
-            <strong>sebelum mana-mana pemenang dibayar</strong>; kumpulan wang
-            yang dibiayai sebahagian sahaja tidak diagihkan;
-          </li>
-          <li>
-            wang hadiah disimpan berasingan daripada hasil yuran penyertaan anda
-            dan tidak sekali-kali digunakan untuk pembayaran, komisen atau
-            tuntutan balik anda;
-          </li>
-          <li>
-            apabila anda menerbitkan kejohanan, MCT menghantar permintaan kepada
-            setiap pembiaya yang anda namakan untuk membayar bahagian mereka.
-            Kejohanan tidak disenaraikan kepada umum, dan pendaftaran tidak
-            dibuka, sehingga kumpulan wang dibiayai sepenuhnya. Anda mesti
-            memberikan MCT maklumat hubungan yang sah bagi setiap pembiaya;
-          </li>
-          <li>
-            pengagihan mengikut keputusan akhir yang disahkan oleh pengadil
-            kejohanan: anda memasukkan setiap pemenang, MCT menyemak setiap
-            anugerah sebelum sebarang wang bergerak, dan hadiah hanya dibayar
-            kepada peserta yang disahkan, melalui pindahan ke akaun bank yang
-            didaftarkannya dengan MCT setelah akaun itu disahkan;
-          </li>
-          <li>
-            MCT tidak sekali-kali membayar wang hadiah melebihi jumlah yang
-            dikutipnya bagi kejohanan itu;
-          </li>
-          <li>
-            mana-mana bahagian kumpulan wang yang tidak dianugerahkan — hadiah
-            tanpa pemenang yang layak, hadiah yang dilucut hak, atau apa-apa
-            yang dibayar melebihi hadiah yang diisytiharkan — dikembalikan
-            kepada pihak yang membiayainya, mengikut kadar sumbangan
-            masing-masing dan selepas ditolak kos pindahan, setelah setiap
-            anugerah bagi kejohanan itu diselesaikan;
-          </li>
-          <li>
-            hadiah yang masih belum dituntut dua belas bulan selepas kejohanan
-            tamat dilayan dengan cara yang sama; dan
-          </li>
-          <li>
-            jika kejohanan dibatalkan sebelum keputusan disahkan, keseluruhan
-            kumpulan wang dikembalikan kepada pembiaya.
-          </li>
-        </ul>
       </section>
 
       <section>

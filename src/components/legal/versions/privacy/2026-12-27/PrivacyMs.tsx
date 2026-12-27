@@ -52,15 +52,6 @@ export default function PrivacyMs({ variant }: LegalContentProps) {
         </ul>
 
         <p className="legal-label">
-          Data Kewangan (dikumpul hanya untuk tujuan pembayaran hadiah)
-        </p>
-        <ul>
-          <li>Nombor akaun bank</li>
-          <li>Nama pemegang akaun bank</li>
-          <li>Nama bank</li>
-        </ul>
-
-        <p className="legal-label">
           Data Pengesahan Perniagaan (penganjur sahaja)
         </p>
         <ul>
@@ -91,14 +82,13 @@ export default function PrivacyMs({ variant }: LegalContentProps) {
         <p>
           Sesetengah data peribadi memerlukan lebih daripada persetujuan anda
           terhadap dasar ini. Data kesihatan (kad OKU anda dan status kurang
-          upaya yang dibuktikannya) dan data kewangan (butiran bank anda)
-          masing-masing hanya dikumpul dengan persetujuan nyata tersendiri:
-          kotak semak berasingan yang dipaparkan apabila anda memberikan data
-          tersebut, tidak sekali-kali ditanda terlebih dahulu dan tidak
-          sekali-kali digabungkan dengan penerimaan terma ini. Kami merekodkan
-          bila anda memberikan persetujuan dan bagi teks yang mana. Jadual di
-          bawah menyenaraikan data yang memerlukan penjagaan sebegini, dan data
-          yang memerlukan persetujuan berasingan anda:
+          upaya yang dibuktikannya) hanya dikumpul dengan persetujuan nyata
+          tersendiri: kotak semak berasingan yang dipaparkan apabila anda
+          memberikan data tersebut, tidak sekali-kali ditanda terlebih dahulu
+          dan tidak sekali-kali digabungkan dengan penerimaan terma ini. Kami
+          merekodkan bila anda memberikan persetujuan dan bagi teks yang mana.
+          Jadual di bawah menyenaraikan data yang memerlukan penjagaan sebegini,
+          dan data yang memerlukan persetujuan berasingan anda:
         </p>
         <div className="overflow-x-auto">
           <table>
@@ -123,16 +113,6 @@ export default function PrivacyMs({ variant }: LegalContentProps) {
                 </td>
               </tr>
               <tr>
-                <td>Butiran bank (bank, pemegang akaun, nombor akaun)</td>
-                <td>Diperlukan</td>
-                <td>
-                  Data kewangan. Digunakan untuk membayar hadiah yang diagihkan
-                  melalui MY Chess Tour kepada anda, dan dikongsi dengan CHIP,
-                  pemproses pembayaran kami, untuk mengesahkan akaun dan membuat
-                  pindahan. Tidak sekali-kali dikongsi dengan penganjur
-                </td>
-              </tr>
-              <tr>
                 <td>Tarikh lahir</td>
                 <td>Tidak diperlukan</td>
                 <td>
@@ -153,16 +133,11 @@ export default function PrivacyMs({ variant }: LegalContentProps) {
           </table>
         </div>
         <p>
-          Anda boleh menarik balik mana-mana persetujuan berasingan pada
-          bila-bila masa di Tetapan. Menarik balik persetujuan bagi data
-          kesihatan anda akan memadamkan kad OKU anda dan membatalkan pengesahan
-          OKU anda. Membuang butiran bank anda menarik balik persetujuan bagi
-          data kewangan anda dan memadamkannya, kecuali bagi akaun yang pernah
-          menerima hadiah, kami menyimpan nama bank, nama pemegang akaun dan 4
-          digit terakhir nombor akaun sebagai sebahagian daripada rekod bayaran,
-          seperti yang diterangkan di bawah Penyimpanan Data. Tarikh lahir anda
-          digunakan seperti yang diterangkan di atas sejak anda mendaftar, dan
-          jantina anda sebaik sahaja anda menambahkannya ke profil anda.
+          Anda boleh menarik balik persetujuan berasingan ini pada bila-bila
+          masa di Tetapan. Menarik baliknya akan memadamkan kad OKU anda dan
+          membatalkan pengesahan OKU anda. Tarikh lahir anda digunakan seperti
+          yang diterangkan di atas sejak anda mendaftar, dan jantina anda sebaik
+          sahaja anda menambahkannya ke profil anda.
         </p>
 
         <p className="legal-label">Data Yang Anda Berikan Tentang Orang Lain</p>
@@ -189,8 +164,7 @@ export default function PrivacyMs({ variant }: LegalContentProps) {
           PDPA, termasuk akses, pembetulan dan pemadaman. Kami hanya mengumpul
           apa yang diperlukan untuk penyertaan kejohanan, dan berkongsi data
           kanak-kanak hanya seperti yang diterangkan di bawah Perkongsian Data,
-          sama seperti bagi mana-mana pemain. Hadiah yang dimenangi oleh
-          kanak-kanak dibayar kepada ibu bapa atau penjaga yang sah.
+          sama seperti bagi mana-mana pemain.
         </p>
       </section>
 
@@ -204,7 +178,6 @@ export default function PrivacyMs({ variant }: LegalContentProps) {
           <li>
             Untuk menghantar penarafan kepada FIDE dan MCF bagi pihak anda.
           </li>
-          <li>Untuk memproses pembayaran hadiah melalui pindahan bank.</li>
           <li>
             Untuk menghantar kemas kini kejohanan, keputusan dan pemberitahuan
             penting kepada anda.
@@ -304,15 +277,15 @@ export default function PrivacyMs({ variant }: LegalContentProps) {
             (HTTPS/TLS).
           </li>
           <li>
-            Semua data yang kami simpan, termasuk butiran bank anda dan sebarang
-            dokumen yang anda muat naik, disulitkan semasa disimpan dalam
-            pangkalan data dan storan fail kami.
+            Semua data yang kami simpan, termasuk butiran bank penganjur dan
+            sebarang dokumen yang anda muat naik, disulitkan semasa disimpan
+            dalam pangkalan data dan storan fail kami.
           </li>
           <li>
-            Setelah disimpan, nombor akaun bank penuh anda tidak akan dipaparkan
-            lagi: platform dan e-mel kami hanya memaparkan 4 digit terakhirnya.
-            Ia juga disembunyikan dalam log perubahan dalaman kami, jadi tiada
-            salinan sejarahnya disimpan di sana.
+            Setelah disimpan, nombor akaun bank penuh penganjur tidak akan
+            dipaparkan lagi: platform dan e-mel kami hanya memaparkan 4 digit
+            terakhirnya. Ia juga disembunyikan dalam log perubahan dalaman kami,
+            jadi tiada salinan sejarahnya disimpan di sana.
           </li>
           <li>
             Akses dikuatkuasakan di peringkat pangkalan data melalui keselamatan
@@ -320,8 +293,8 @@ export default function PrivacyMs({ variant }: LegalContentProps) {
             pengguna tidak boleh dibaca oleh pengguna lain.
           </li>
           <li>
-            Data peribadi sensitif (status OKU, tarikh lahir, jantina) dan data
-            kewangan (butiran bank) dihadkan kepada ciri tertentu yang
+            Data peribadi sensitif (status OKU, tarikh lahir, jantina) dan
+            butiran bank penganjur dihadkan kepada ciri tertentu yang
             memerlukannya, dan kepada kakitangan yang diberi kuasa. Tarikh
             lahir, jantina dan status OKU yang disahkan juga dikongsi dengan
             penganjur kejohanan yang anda sertai, seperti yang diterangkan di
@@ -350,10 +323,9 @@ export default function PrivacyMs({ variant }: LegalContentProps) {
           </li>
           <li>
             <strong>Penarikan balik persetujuan</strong> — menarik balik
-            persetujuan bagi pemprosesan data kesihatan atau kewangan anda pada
-            bila-bila masa, di Tetapan atau dengan menghubungi kami. Penarikan
-            balik boleh menjejaskan keupayaan anda untuk menyertai kategori OKU
-            atau menerima hadiah yang dibayar melalui MY Chess Tour.
+            persetujuan bagi pemprosesan data kesihatan anda pada bila-bila
+            masa, di Tetapan atau dengan menghubungi kami. Penarikan balik boleh
+            menjejaskan keupayaan anda untuk menyertai kategori OKU.
           </li>
           <li>
             <strong>Pemadaman data</strong> — meminta pemadaman akaun anda dan
@@ -395,8 +367,8 @@ export default function PrivacyMs({ variant }: LegalContentProps) {
           <li>
             <strong>CHIP (chip-in.asia)</strong> — pemproses pembayaran berlesen
             kami, yang menerima butiran yang diperlukan untuk mengutip yuran
-            penyertaan dan untuk membuat pembayaran kepada penganjur dan hadiah,
-            termasuk butiran akaun bank.
+            penyertaan dan untuk membuat pembayaran kepada penganjur, termasuk
+            butiran akaun bank penganjur.
           </li>
           <li>
             <strong>Sentry (sentry.io)</strong> — perkhidmatan pemantauan ralat

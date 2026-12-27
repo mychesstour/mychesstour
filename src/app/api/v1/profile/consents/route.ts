@@ -6,17 +6,16 @@ import { grantSensitiveDataConsent } from "@/services/consent/sensitive-data";
 import { withAuditContext } from "@/services/supabase/audit-context";
 import { errorText, withRequestLocale } from "@/i18n/api-locale";
 
-// Records the user's separate consent to the processing of their health or
-// financial data (#451), from the checkbox shown beside the OKU uploader or the
-// bank details form. The client calls this BEFORE uploading the card or saving
-// the details: the database refuses both without a current grant.
+// Records the user's separate consent to the processing of their health
+// data (#451), from the checkbox shown beside the OKU uploader. The client calls
+// this BEFORE uploading the card: the database refuses it without a current
+// grant.
 //
 // Only the category comes from the request. The version is the statement the
 // server renders (legal.ts), because a version the client sends proves nothing.
 //
 // There is no withdrawal here on purpose. Withdrawing consent means the data
-// goes too, so it happens where the data is: DELETE /api/v1/profile/oku, and
-// clearing the details through PATCH /api/v1/profile/banking.
+// goes too, so it happens where the data is: DELETE /api/v1/profile/oku.
 async function handlePost(request: NextRequest): Promise<NextResponse> {
   const claims = await getAuthClaims();
 

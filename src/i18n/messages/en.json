@@ -1836,7 +1836,7 @@
     "heading": "Tournament Actions",
     "publishFailed": "Failed to publish tournament.",
     "publishTitle": "Publish this tournament",
-    "publishBody": "This tournament is a draft and is not visible to players. Publishing lists it publicly and opens registration. If MY Chess Tour distributes its prizes, each sponsor is emailed a payment link, and it is listed once they have all paid.",
+    "publishBody": "This tournament is a draft and is not visible to players. Publishing lists it publicly and opens registration.",
     "publish": "Publish",
     "publishConfirm": "Publish now? Players will be able to find and register for this tournament, and <strong>it cannot be returned to a draft</strong>.",
     "notYet": "Not Yet",
@@ -2062,8 +2062,6 @@
     "onlyPublishedClosable": "Only published tournaments can have registration closed",
     "registrationAlreadyClosed": "Registration is already closed",
     "tournamentCancelled": "This tournament has been cancelled",
-    "linksOnPublish": "Payment links are sent to the sponsors when the tournament is published",
-    "linksPartlyFailed": "Some payment links couldn't be created. Please try again shortly.",
     "onlyDraftPublishable": "Only draft tournaments can be published",
     "winnerNotFound": "Winner not found",
     "alreadyWinner": "That prize already has a winner, or this player has already won a prize in this tournament",
@@ -2233,9 +2231,6 @@
     },
     "payoutFailed": {
       "subject": "Action needed: your payout for {tournament} failed"
-    },
-    "prize": {
-      "footerReason": "{subject, select, self {You received this email because you won a prize in a tournament} other {You received this email because {player} won a prize in a tournament}}"
     },
     "winnersReminder": {
       "headlineFirst": "Enter Your Winners",

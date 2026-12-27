@@ -55,15 +55,6 @@ export default function PrivacyEn({ variant }: LegalContentProps) {
         </ul>
 
         <p className="legal-label">
-          Financial Data (collected only for prize payout purposes)
-        </p>
-        <ul>
-          <li>Bank account number</li>
-          <li>Bank account holder name</li>
-          <li>Bank name</li>
-        </ul>
-
-        <p className="legal-label">
           Business Verification Data (organisers only)
         </p>
         <ul>
@@ -90,13 +81,12 @@ export default function PrivacyEn({ variant }: LegalContentProps) {
         <Heading>2. Sensitive Personal Data and Separate Consent</Heading>
         <p>
           Some personal data needs more than your agreement to this policy.
-          Health data (your OKU card and the disability status it proves) and
-          financial data (your bank details) are each collected only with their
-          own explicit consent: a separate checkbox, shown when you give us that
-          data, never pre-ticked and never combined with accepting these terms.
-          We record when you consented and to which wording. The table below
-          lists the data that needs this kind of care, and which of it needs
-          your separate consent:
+          Health data (your OKU card and the disability status it proves) is
+          collected only with its own explicit consent: a separate checkbox,
+          shown when you give us that data, never pre-ticked and never combined
+          with accepting these terms. We record when you consented and to which
+          wording. The table below lists the data that needs this kind of care,
+          and which of it needs your separate consent:
         </p>
         <div className="overflow-x-auto">
           <table>
@@ -120,16 +110,6 @@ export default function PrivacyEn({ variant }: LegalContentProps) {
                 </td>
               </tr>
               <tr>
-                <td>Bank details (bank, account holder, account number)</td>
-                <td>Required</td>
-                <td>
-                  Financial data. Used to pay you prizes distributed through MY
-                  Chess Tour, and shared with CHIP, our payment processor, to
-                  verify the account and make the transfer. Never shared with
-                  organisers
-                </td>
-              </tr>
-              <tr>
                 <td>Date of birth</td>
                 <td>Not required</td>
                 <td>
@@ -150,15 +130,10 @@ export default function PrivacyEn({ variant }: LegalContentProps) {
           </table>
         </div>
         <p>
-          You can withdraw either separate consent at any time in Settings.
-          Withdrawing consent for your health data deletes your OKU card and
-          removes your OKU verification. Removing your bank details withdraws
-          consent for your financial data and deletes them, except that for an
-          account a prize was sent to we keep the bank, account holder name and
-          last 4 digits of the account number as part of the payment record, as
-          described under Data Retention. Your date of birth is used as
-          described above from when you sign up, and your gender once you add it
-          to your profile.
+          You can withdraw this separate consent at any time in Settings.
+          Withdrawing it deletes your OKU card and removes your OKU
+          verification. Your date of birth is used as described above from when
+          you sign up, and your gender once you add it to your profile.
         </p>
 
         <p className="legal-label">Data You Give Us About Someone Else</p>
@@ -181,8 +156,7 @@ export default function PrivacyEn({ variant }: LegalContentProps) {
           parent or legal guardian also exercises the child&apos;s rights under
           the PDPA, including access, correction and deletion. We collect only
           what tournament entry needs, and share a child&apos;s data only as
-          described under Sharing of Data, as for any player. A prize a child
-          wins is paid to their parent or legal guardian.
+          described under Sharing of Data, as for any player.
         </p>
       </section>
 
@@ -192,7 +166,6 @@ export default function PrivacyEn({ variant }: LegalContentProps) {
           <li>To create and manage your MCT account.</li>
           <li>To register you for tournaments and verify eligibility.</li>
           <li>To submit ratings to FIDE and MCF on your behalf.</li>
-          <li>To process prize payouts via bank transfer.</li>
           <li>
             To send you tournament updates, results, and important
             notifications.
@@ -287,14 +260,15 @@ export default function PrivacyEn({ variant }: LegalContentProps) {
             (HTTPS/TLS).
           </li>
           <li>
-            All data we store, including your bank details and any documents you
-            upload, is encrypted at rest in our database and file storage.
+            All data we store, including organisers&apos; bank details and any
+            documents you upload, is encrypted at rest in our database and file
+            storage.
           </li>
           <li>
-            Once saved, your full bank account number is never shown again: the
-            platform and our emails show only its last 4 digits. It is also
-            masked in our internal change logs, so no historical copies of it
-            are kept there.
+            Once saved, an organiser&apos;s full bank account number is never
+            shown again: the platform and our emails show only its last 4
+            digits. It is also masked in our internal change logs, so no
+            historical copies of it are kept there.
           </li>
           <li>
             Access is enforced at the database level by row-level security, so
@@ -302,7 +276,7 @@ export default function PrivacyEn({ variant }: LegalContentProps) {
           </li>
           <li>
             Sensitive personal data (OKU status, date of birth, gender) and
-            financial data (bank details) are restricted to the specific
+            organisers&apos; bank details are restricted to the specific
             features that need them, and to authorised personnel. Date of birth,
             gender and verified OKU status are also shared with the organisers
             of tournaments you enter, as described under Sharing of Data.
@@ -330,9 +304,9 @@ export default function PrivacyEn({ variant }: LegalContentProps) {
           </li>
           <li>
             <strong>Withdrawal of consent</strong> — withdraw consent for the
-            processing of your health or financial data at any time, in Settings
-            or by contacting us. Withdrawing may affect your ability to enter
-            OKU categories or receive prizes paid through MY Chess Tour.
+            processing of your health data at any time, in Settings or by
+            contacting us. Withdrawing may affect your ability to enter OKU
+            categories.
           </li>
           <li>
             <strong>Data deletion</strong> — request deletion of your account
@@ -372,8 +346,8 @@ export default function PrivacyEn({ variant }: LegalContentProps) {
           <li>
             <strong>CHIP (chip-in.asia)</strong> — our licensed payment
             processor, which receives the details needed to collect entry fees
-            and to disburse organiser payouts and prizes, including bank account
-            details.
+            and to disburse organiser payouts, including the organiser&apos;s
+            bank account details.
           </li>
           <li>
             <strong>Sentry (sentry.io)</strong> — our error-monitoring service.

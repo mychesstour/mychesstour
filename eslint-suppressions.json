@@ -1136,7 +1136,7 @@
   },
   "src/app/api/v1/profile/consents/route.ts": {
     "local/no-comments": {
-      "count": 11
+      "count": 10
     }
   },
   "src/app/api/v1/profile/oku/__tests__/route.test.ts": {
