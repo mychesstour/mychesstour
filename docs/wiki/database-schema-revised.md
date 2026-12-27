@@ -1,16 +1,16 @@
 # Database schema
 
-The proposed `public` schema from the #861 schema review: every table as it should look once the review's changes are made. This is a design document, not the database as it is today; [database-schema.md](database-schema.md) describes what migrations 001–007 (`supabase/migrations/`) create now.
+The `public` schema that `supabase/migrations/` creates. It was designed in the #861 schema review and built one table at a time in #1072.
 
 - **Required / optional** is the column's `NOT NULL`. A column a draft leaves empty is optional here even when publishing needs it; the table's CHECK constraints say when.
-- **Constraints** are the ones Postgres enforces on the table: primary and foreign keys, unique constraints and unique indexes, CHECKs, and constraint triggers. Rules enforced by ordinary triggers and functions (`003_functions_triggers.sql`, `006_payment_functions.sql`) and by RLS (`004_rls.sql`) aren't listed.
+- **Constraints** are the ones Postgres enforces on the table: primary and foreign keys, unique constraints and unique indexes, CHECKs, and constraint triggers. Rules enforced by ordinary triggers and functions (the `_functions` and `_triggers` files) and by RLS (the `_rls` files) aren't listed.
 - **Constraint names** follow one pattern, `<prefix>_<table>_<rule>`, with the table's full name: `uq_` for unique constraints and unique indexes, `chk_` for CHECKs, `trg_` for constraint triggers, and `idx_` for a non-unique index added for performance. Primary and foreign keys keep Postgres's default names (`<table>_pkey`, `<table>_<column>_fkey`).
-- **Visibility** says who can read the column today, by the RLS policies in `004_rls.sql` and what public pages show:
+- **Visibility** says who can read the column today, by the RLS policies in the `_rls` files and what public pages show:
   - `public`: anyone. Either the table's RLS lets anyone read the row (approved organizations, published tournaments and their schedules, ratings; roles and permissions need a sign-in), or a public page shows the value (participant lists, winners, player profiles).
   - `private`: only the person it's about, whoever acts for them, their organization's staff with the right permission, platform admins, or the server.
   - `leaked`: should be private but is readable more widely today; the cell says by whom. A new table that has no policies yet is marked by its intended visibility.
 - Enum types are listed [at the end](#enum-types). Views are under [Views](#views).
-- The schema changes through migrations ([database-migrations.md](database-migrations.md)). When a PR ships part of this design, it updates [database-schema.md](database-schema.md) to match.
+- The schema changes through migrations ([database-migrations.md](database-migrations.md)). A PR that changes a table updates this page to match.
 
 ## Contents
 
