@@ -61,3 +61,4 @@ old one `Superseded by NNNN`, and link both ways.
 | 0036 | [Accounts and players are separate rows](0036-accounts-and-players-are-separate-rows.md)               | Accepted           |
 | 0037 | [Granular roles, least privilege and tournament staff](0037-granular-roles-and-tournament-staff.md)    | Proposed           |
 | 0038 | [CHIP Send goes through a fixed-IP proxy](0038-chip-send-goes-through-a-fixed-ip-proxy.md)             | Accepted           |
+| 0039 | [User-scoped reads go through the session client](0039-user-scoped-reads-go-through-the-session-client.md) | Accepted           |
