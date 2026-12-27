@@ -1,4 +1,5 @@
 import type { FideRatings } from "@/lib/fide/rating";
+import type { IdentityOnFile } from "@/lib/identity/document";
 
 export type ChessTitle =
   | "GM"
@@ -14,7 +15,7 @@ import type { OkuStatus } from "@/lib/oku/status";
 
 export type { OkuStatus };
 
-export type PlayerProfile = {
+export type PlayerProfile = IdentityOnFile & {
   id: string;
   player_id: string;
   email: string;

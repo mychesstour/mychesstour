@@ -44,7 +44,7 @@ BEGIN
   v_other := test.account('x-other@test.local', 'Otto', 'Other', gen_random_uuid());
   v_inviter := test.account('x-inviter@test.local', 'Ivy', 'Inviter', gen_random_uuid());
 
-  v_res := create_dependent(
+  v_res := test.create_dependent(
     p_guardian_user_id => v_parent,
     p_first_name       => 'Kid',
     p_last_name        => 'Parent',
@@ -69,7 +69,7 @@ BEGIN
 
   -- ===== X2 ===============================================================
   PERFORM create_helper_invitation(v_player, 'x-helper@test.local', 'carer', repeat('2', 64));
-  PERFORM create_dependent(
+  PERFORM test.create_dependent(
     p_guardian_user_id => v_player,
     p_first_name       => 'Kid',
     p_last_name        => 'Player',
@@ -98,7 +98,7 @@ BEGIN
   v_res := accept_helper_invitation(repeat('3', 64), v_helper, '2026-11-24');
   v_helpership := (v_res->>'guardianship_id')::uuid;
   BEGIN
-    PERFORM create_dependent(
+    PERFORM test.create_dependent(
       p_guardian_user_id => v_other,
       p_first_name       => 'Kid',
       p_last_name        => 'Other',
@@ -116,7 +116,7 @@ BEGIN
   END IF;
 
   UPDATE guardianships SET status = 'revoked', revoked_at = now() WHERE id = v_helpership;
-  PERFORM create_dependent(
+  PERFORM test.create_dependent(
     p_guardian_user_id => v_other,
     p_first_name       => 'Kid',
     p_last_name        => 'Other',
@@ -129,7 +129,7 @@ BEGIN
   PERFORM revoke_dependent(v_other, v_child);
   UPDATE guardianships SET status = 'active', revoked_at = NULL WHERE id = v_helpership;
   BEGIN
-    PERFORM create_dependent(
+    PERFORM test.create_dependent(
       p_guardian_user_id => v_other,
       p_first_name       => 'Kid',
       p_last_name        => 'Other',
@@ -155,7 +155,7 @@ BEGIN
   RAISE NOTICE 'X4 PASS: a player with a helper can''t help someone else';
 
   -- ===== X5 ===============================================================
-  PERFORM create_dependent(
+  PERFORM test.create_dependent(
     p_guardian_user_id => v_helper,
     p_first_name       => 'Kid',
     p_last_name        => 'Helper',
@@ -171,7 +171,7 @@ BEGIN
 
   -- ===== X6 ===============================================================
   PERFORM end_helper_guardianship(v_other, v_helpership);
-  PERFORM create_dependent(
+  PERFORM test.create_dependent(
     p_guardian_user_id => v_other,
     p_first_name       => 'Kid',
     p_last_name        => 'Other',

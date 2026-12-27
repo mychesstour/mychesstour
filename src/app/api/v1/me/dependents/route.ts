@@ -9,6 +9,10 @@ import { getTodayInTimeZone } from "@/lib/tournaments/datetime";
 import { TERMS_VERSION } from "@/lib/reference/legal";
 import { isCalendarDate } from "@/services/profile/profile-fields";
 import {
+  identityConflictResponse,
+  readIdentityDocument,
+} from "@/services/profile/identity-document";
+import {
   CONTACT_EMAIL_RE,
   GUARDIANSHIP_BASES,
   GUARDIANSHIP_RELATIONSHIPS,
@@ -240,6 +244,13 @@ async function handlePost(request: NextRequest): Promise<NextResponse> {
   if (!parsed.ok) return parsed.response;
   const { input } = parsed;
 
+  const identity = readIdentityDocument(
+    body,
+    input.date_of_birth,
+    "POST /api/v1/me/dependents",
+  );
+  if (!identity.ok) return identity.response;
+
   const { data, error } = await supabaseAdmin.rpc("create_dependent", {
     p_guardian_user_id: claims.id,
     p_first_name: input.first_name,
@@ -248,10 +259,21 @@ async function handlePost(request: NextRequest): Promise<NextResponse> {
     p_relationship: input.relationship,
     p_basis: input.basis,
     p_terms_version: TERMS_VERSION,
+    p_id_type: identity.columns.id_type,
+    p_id_country: identity.columns.id_country,
+    p_id_hash: identity.columns.id_hash,
+    p_id_last4: identity.columns.id_last4,
     p_gender: input.gender,
     p_nationality: input.nationality,
     p_contact_email: input.contact_email,
   });
+  if (error?.code === "23505") {
+    return identityConflictResponse(
+      identity.columns,
+      null,
+      "POST /api/v1/me/dependents",
+    );
+  }
   if (error) return dependentErrorResponse(error, "creating a dependent");
 
   const created = data as { dependent_id: string; reactivated: boolean };

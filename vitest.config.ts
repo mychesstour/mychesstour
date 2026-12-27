@@ -11,6 +11,7 @@ export default defineConfig({
       UPSTASH_REDIS_REST_URL: "https://dummy.upstash.io",
       UPSTASH_REDIS_REST_TOKEN: "dummy",
       NEXT_PUBLIC_ENVIRONMENT: "development",
+      IDENTITY_HASH_KEY: "dummy",
     },
     css: false,
     server: {

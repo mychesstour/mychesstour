@@ -322,6 +322,11 @@ The helpers:
   guardianship can't set their account's `deleted_at`
   (`GUARDIAN_HAS_DEPENDENTS`).
   `supabase/tests/guardian_access.sql` covers it.
+- **An identity document is readable by whoever can act for the player**, and by
+  platform admins, like the rest of `player_details`. The API returns only its
+  type, country and last 4 characters, never `id_hash` (#1037). Organizers don't
+  get any of it. Whether a document is already in use is checked with the service
+  role, and the answer never says whose it is.
 
 > ⚠️ **Four policy groups deliberately do NOT use `can_act_for()`** and must not
 > start: `users`, `user_global_roles`, `organization_staff`, and the

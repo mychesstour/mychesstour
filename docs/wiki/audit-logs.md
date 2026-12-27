@@ -16,6 +16,7 @@ never enough to rebuild the value (#516, #518, #503).
 | -------------------------------------------------------------------- | ----------------------------------- | -------------------------------------------------- |
 | `organization_bank_accounts`                                         | `account_number`                    | Last 4 characters (`redact_jsonb_columns`)         |
 | `organization_invitations`, `helper_invitations`, `account_handover` | `token_hash`                        | Last 4 characters (#470)                           |
+| `player_details`                                                     | `id_hash`                           | Last 4 characters (#1037)                          |
 | `oku_verifications`                                                  | `document_path`                     | Nothing: left out of the snapshot (#1093)          |
 | `organization_documents`                                             | `storage_path`, `original_filename` | The file extension only (`redact_jsonb_filenames`) |
 

@@ -1059,6 +1059,32 @@
       }
     }
   },
+  "Identity": {
+    "document": "Identity document",
+    "optional": "(Optional)",
+    "select": "Select…",
+    "types": {
+      "nric": "MyKad or MyKid",
+      "passport": "Passport"
+    },
+    "country": "Country that issued it",
+    "selectCountry": "Select country",
+    "numbers": {
+      "nric": "MyKad or MyKid number",
+      "passport": "Passport number"
+    },
+    "hint": "We use it to make sure each player has only one record. We keep a scrambled form of the number and its last 4 characters, never the full number. It can only be set once.",
+    "onFile": "{type, select, nric {MyKad or MyKid} other {Passport ({country})}} ending {last4}",
+    "problems": {
+      "type": "Choose MyKad, MyKid or passport.",
+      "country": "Choose the country that issued the document.",
+      "number": "Enter the document number.",
+      "nationalIdCountry": "We can't accept a national ID card from that country yet. Use a passport instead.",
+      "myKadDigits": "A MyKad or MyKid number has 12 digits.",
+      "myKadBirthDate": "The first 6 digits of the MyKad or MyKid number don't match the date of birth.",
+      "passportLength": "Enter the passport number as printed, 5 to 20 letters and digits."
+    }
+  },
   "OrgApply": {
     "metaTitle": "Apply as Organizer",
     "linkTypes": {
@@ -1975,6 +2001,10 @@
     "invitationDetailsInvalid": "Some of the invitation's details are missing or invalid.",
     "dependentNotFound": "Dependent not found",
     "dependentAlreadyYours": "This dependent is already on your account.",
+    "identitySetOnce": "The identity document can only be set once. To correct it, contact {email}.",
+    "identityInUseAccount": "This identity document already belongs to another player. If it's yours, or your dependent's, contact {email}.",
+    "identityInUseManaged": "This player is already managed by another account. If that's wrong, contact {email}.",
+    "identityInUseUnmanaged": "This identity document belongs to a player record that nobody manages now. To claim the record, contact {email}.",
     "dependentPaymentPending": "This dependent has a registration waiting for payment. Finish or cancel that checkout before removing them.",
     "dependentsMax": "You can act for at most {max} players at a time. Remove one before adding another.",
     "dependentsHelperBlocks": "You have a helper on your account, so you can't add dependents. End that helper relationship in Settings first.",

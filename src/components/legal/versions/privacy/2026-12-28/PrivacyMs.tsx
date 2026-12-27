@@ -31,6 +31,14 @@ export default function PrivacyMs({ variant }: LegalContentProps) {
             mendaftar, untuk mengesahkan bahawa anda berumur 18 tahun ke atas
           </li>
           <li>
+            Dokumen pengenalan (MyKad, MyKid atau pasport) — jenisnya, negara
+            yang mengeluarkannya dan nombornya, dikumpul supaya setiap orang
+            mempunyai satu rekod pemain sahaja. Kami hanya meminta nombornya,
+            tidak sekali-kali salinan dokumen itu, dan kami menyimpan nombor itu
+            dalam bentuk yang diacak dan 4 digit terakhirnya, tidak sekali-kali
+            nombor penuh
+          </li>
+          <li>
             Status OKU (orang kurang upaya) — dikumpul untuk memudahkan
             keperluan aksesibiliti di acara serta untuk kategori dan hadiah OKU
           </li>
@@ -129,6 +137,15 @@ export default function PrivacyMs({ variant }: LegalContentProps) {
                   dikongsi dengan penganjur kejohanan yang anda sertai
                 </td>
               </tr>
+              <tr>
+                <td>Nombor MyKad, MyKid atau pasport</td>
+                <td>Tidak diperlukan</td>
+                <td>
+                  Memastikan setiap orang mempunyai satu rekod pemain sahaja.
+                  Hanya nombor dalam bentuk yang diacak dan 4 digit terakhirnya
+                  disimpan. Tidak sekali-kali dikongsi dengan penganjur
+                </td>
+              </tr>
             </tbody>
           </table>
         </div>
@@ -143,15 +160,15 @@ export default function PrivacyMs({ variant }: LegalContentProps) {
         <p className="legal-label">Data Yang Anda Berikan Tentang Orang Lain</p>
         <p>
           Penjaga atau pembantu boleh memberikan data orang lain kepada kami,
-          seperti tarikh lahir, status kurang upaya atau kad OKU orang itu.
-          Dengan berbuat demikian, mereka mengesahkan bahawa mereka mempunyai
-          kuasa untuk memberikannya: sebagai ibu bapa atau penjaga yang sah bagi
-          kanak-kanak, sebagai pembantu yang diberi kuasa oleh pemain, atau
-          sebagai seseorang yang dilantik di sisi undang-undang untuk bertindak
-          bagi pihak orang dewasa yang tidak berupaya. Persetujuan berasingan
-          bagi kad OKU diberikan oleh orang yang mempunyai kuasa tersebut. Ia
-          direkodkan dan boleh ditarik balik dengan cara yang sama seperti
-          persetujuan anda sendiri.
+          seperti tarikh lahir, nombor dokumen pengenalan, status kurang upaya
+          atau kad OKU orang itu. Dengan berbuat demikian, mereka mengesahkan
+          bahawa mereka mempunyai kuasa untuk memberikannya: sebagai ibu bapa
+          atau penjaga yang sah bagi kanak-kanak, sebagai pembantu yang diberi
+          kuasa oleh pemain, atau sebagai seseorang yang dilantik di sisi
+          undang-undang untuk bertindak bagi pihak orang dewasa yang tidak
+          berupaya. Persetujuan berasingan bagi kad OKU diberikan oleh orang
+          yang mempunyai kuasa tersebut. Ia direkodkan dan boleh ditarik balik
+          dengan cara yang sama seperti persetujuan anda sendiri.
         </p>
 
         <p className="legal-label">Data Kanak-Kanak</p>
@@ -300,6 +317,12 @@ export default function PrivacyMs({ variant }: LegalContentProps) {
             dipaparkan lagi: platform dan e-mel kami hanya memaparkan 4 digit
             terakhirnya. Ia juga disembunyikan dalam log perubahan dalaman kami,
             jadi tiada salinan sejarahnya disimpan di sana.
+          </li>
+          <li>
+            Nombor MyKad, MyKid atau pasport diacak dengan kunci rahsia sebelum
+            disimpan. Kami tidak boleh menukar bentuk yang diacak itu kembali
+            kepada nombor asal. Kami hanya memaparkan 4 digit terakhirnya,
+            kepada anda dan sesiapa yang bertindak bagi pihak anda.
           </li>
           <li>
             Akses dikuatkuasakan di peringkat pangkalan data melalui keselamatan

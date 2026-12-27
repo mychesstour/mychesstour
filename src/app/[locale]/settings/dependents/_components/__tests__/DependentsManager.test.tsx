@@ -32,6 +32,9 @@ function dependent(overrides: Partial<DependentView> = {}): DependentView {
     date_of_birth: MINOR_DOB,
     gender: "female",
     nationality: null,
+    id_type: null,
+    id_country: null,
+    id_last4: null,
     fide_id: null,
     national_rating_id: 12345,
     national_rating_verified: true,
@@ -79,6 +82,15 @@ function openAddForm() {
   fireEvent.click(screen.getByRole("button", { name: "Add a Dependent" }));
 }
 
+function fillMyKad(number: string) {
+  fireEvent.change(screen.getByLabelText("Identity document"), {
+    target: { value: "nric" },
+  });
+  fireEvent.change(screen.getByLabelText("MyKad or MyKid number"), {
+    target: { value: number },
+  });
+}
+
 function fillMinor() {
   fireEvent.click(screen.getByLabelText(/My child under 18/));
   fireEvent.change(screen.getByLabelText("You are their"), {
@@ -93,6 +105,7 @@ function fillMinor() {
   fireEvent.change(screen.getByLabelText("Date of birth"), {
     target: { value: MINOR_DOB },
   });
+  fillMyKad("150501-14-0001");
 }
 
 function fillAdult() {
@@ -109,6 +122,7 @@ function fillAdult() {
   fireEvent.change(screen.getByLabelText("Date of birth"), {
     target: { value: ADULT_DOB },
   });
+  fillMyKad("900101-14-0001");
 }
 
 function submitAdd() {
@@ -214,6 +228,9 @@ describe("DependentsManager", () => {
         first_name: "Aina",
         last_name: "Rahman",
         date_of_birth: MINOR_DOB,
+        id_type: "nric",
+        id_country: "MY",
+        id_number: "150501-14-0001",
         gender: null,
         nationality: null,
         contact_email: null,
@@ -300,6 +317,29 @@ describe("DependentsManager", () => {
       expect(mockFetch).toHaveBeenCalledTimes(1);
     });
 
+    it("asks for an identity document that matches the date of birth", async () => {
+      await renderWith([]);
+      openAddForm();
+      fillMinor();
+      fireEvent.click(
+        screen.getByLabelText(/parent or legal guardian, I accept/),
+      );
+      fireEvent.change(screen.getByLabelText("Identity document"), {
+        target: { value: "" },
+      });
+      submitAdd();
+      expect(
+        screen.getByText("Choose MyKad, MyKid or passport."),
+      ).toBeDefined();
+
+      fillMyKad("150502-14-0001");
+      submitAdd();
+      expect(
+        screen.getByText(/first 6 digits .* don't match the date of birth/),
+      ).toBeDefined();
+      expect(mockFetch).toHaveBeenCalledTimes(1);
+    });
+
     it("shows the server's refusal", async () => {
       await renderWith([]);
       openAddForm();
@@ -370,6 +410,35 @@ describe("DependentsManager", () => {
         "/api/v1/me/dependents/d1000000-0000-4000-8000-000000000001",
       );
       expect(body).toEqual({ fide_id: 36095765 });
+    });
+
+    it("takes a missing identity document, and shows the one on file", async () => {
+      await renderWith([dependent()]);
+      fireEvent.click(screen.getByRole("button", { name: "Edit Aina Rahman" }));
+      fillMyKad("150501");
+      fireEvent.click(screen.getByRole("button", { name: "Save Changes" }));
+      expect(screen.getAllByText(/has 12 digits/).length).toBeGreaterThan(0);
+      expect(mockFetch).toHaveBeenCalledTimes(1);
+
+      fillMyKad("150501-14-0001");
+      mockFetch.mockImplementationOnce(() =>
+        reply(200, {
+          data: dependent({
+            id_type: "nric",
+            id_country: "MY",
+            id_last4: "0001",
+          }),
+        }),
+      );
+      fireEvent.click(screen.getByRole("button", { name: "Save Changes" }));
+      expect(
+        await screen.findByText("MyKad or MyKid ending 0001"),
+      ).toBeDefined();
+      expect(lastCall("PATCH").body).toEqual({
+        id_type: "nric",
+        id_country: "MY",
+        id_number: "150501-14-0001",
+      });
     });
 
     it("lets an adult's contact email be changed or cleared", async () => {

@@ -26,6 +26,8 @@
 --   R9  token_hash on organization_invitations (#470), helper_invitations and
 --       account_handover is masked to its last 4 characters; the address and
 --       the rest of the row are kept
+--   R10 player_details.id_hash is masked to its last 4 characters (#1037); the
+--       document's type, country and last 4 are kept
 --
 -- HOW TO RUN: paste into the Supabase SQL editor (service role) AFTER applying
 -- the current migrations. Runs inside a transaction that ROLLBACKs, so it builds
@@ -242,6 +244,26 @@ BEGIN
     END IF;
   END LOOP;
   RAISE NOTICE 'R9 PASS — invitation token hashes are masked';
+
+  -- ---- R10: identity documents (#1037) ------------------------------------
+  UPDATE player_details
+     SET id_type = 'nric', id_country = 'MY',
+         id_hash = test.id_hash('r10'), id_last4 = '5678'
+   WHERE player_id = test.player_of(v_user);
+  SELECT new_data INTO v_json
+    FROM audit_logs
+   WHERE table_name = 'player_details'
+     AND record_id = test.player_of(v_user)::text
+     AND new_data ->> 'id_type' IS NOT NULL
+   ORDER BY id DESC
+   LIMIT 1;
+  IF v_json ->> 'id_hash' IS DISTINCT FROM '****' || right(test.id_hash('r10'), 4) THEN
+    RAISE EXCEPTION 'R10 FAIL: id_hash=% (expected masked to the last 4)', v_json ->> 'id_hash';
+  END IF;
+  IF v_json ->> 'id_country' <> 'MY' OR v_json ->> 'id_last4' <> '5678' THEN
+    RAISE EXCEPTION 'R10 FAIL: an unlisted key was altered: %', v_json;
+  END IF;
+  RAISE NOTICE 'R10 PASS — the identity document hash is masked';
 
   RAISE NOTICE 'ALL SCENARIOS PASSED';
 END $$;

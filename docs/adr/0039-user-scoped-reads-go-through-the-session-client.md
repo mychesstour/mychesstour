@@ -42,7 +42,7 @@ it returns.
   - A live checkout that someone else is paying for, and payment
     reconciliation.
   - Checks that would pass by mistake if a row were hidden, such as whether a
-    slug, name or player ID is taken, or whether anyone has paid.
+    slug, name, player ID or identity document is taken, or whether anyone has paid.
 
 Writes are unchanged: they go through the service role
 ([roles and permissions](../wiki/roles-and-permissions.md)).

@@ -4,7 +4,17 @@ import { useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import Image from "next/image";
 import type { PlayerProfile, Gender } from "@/app/[locale]/profile/types";
+import IdentityDocumentFields, {
+  EMPTY_IDENTITY,
+  useIdentityLabel,
+} from "@/components/IdentityDocumentFields";
 import { CountryDropdown } from "@/components/ui/country-dropdown";
+import {
+  checkIdentityDocument,
+  lastFour,
+  type IdentityDocument,
+  type IdentityProblem,
+} from "@/lib/identity/document";
 import { SUPPORT_EMAIL } from "@/lib/reference/contact";
 import { countryName } from "@/lib/reference/countries";
 import { MCF_ID_UNLISTED } from "@/lib/reference/mcf";
@@ -100,6 +110,8 @@ export default function ProfileClient({ profile }: Props) {
   const t = useTranslations("Settings");
   const tChess = useTranslations("Chess");
   const tCommon = useTranslations("Common");
+  const tIdentity = useTranslations("Identity");
+  const identityLabel = useIdentityLabel();
   const locale = useLocale();
   const calendarDate = (date: string) =>
     new Date(date + "T00:00:00").toLocaleDateString(
@@ -125,6 +137,9 @@ export default function ProfileClient({ profile }: Props) {
     fide_id: profile.fide_id != null ? String(profile.fide_id) : "",
     national_rating_id: String(profile.national_rating_id ?? ""),
   });
+  const [identity, setIdentity] = useState(EMPTY_IDENTITY);
+  const [identityProblem, setIdentityProblem] =
+    useState<IdentityProblem | null>(null);
   const [unlistedMcfId, setUnlistedMcfId] = useState<string | null>(null);
   const mcfIdUnchanged =
     current.national_rating_id != null &&
@@ -144,6 +159,7 @@ export default function ProfileClient({ profile }: Props) {
   const canEditNationality = profile.nationality == null;
   const canEditFideId = profile.fide_id == null;
   const canEditMcfId = !profile.national_rating_verified;
+  const canEditIdentity = current.id_type == null;
 
   function handleEdit() {
     setEditing(true);
@@ -196,6 +212,8 @@ export default function ProfileClient({ profile }: Props) {
     setAvatarFile(null);
     setAvatarPreview(null);
     setRemoveAvatar(false);
+    setIdentity(EMPTY_IDENTITY);
+    setIdentityProblem(null);
     setForm({
       date_of_birth: current.date_of_birth ?? "",
       gender: current.gender ?? "",
@@ -213,6 +231,7 @@ export default function ProfileClient({ profile }: Props) {
     if (canEditGender && form.gender) fields.push(t("gender"));
     if (canEditNationality && form.nationality.trim())
       fields.push(t("nationality"));
+    if (canEditIdentity && identity.id_type) fields.push(tIdentity("document"));
     if (canEditFideId && form.fide_id) fields.push(t("fideId"));
     if (
       canEditMcfId &&
@@ -224,8 +243,24 @@ export default function ProfileClient({ profile }: Props) {
     return fields;
   }
 
+  function readIdentity() {
+    return checkIdentityDocument(
+      identity,
+      current.date_of_birth ?? (form.date_of_birth || null),
+    );
+  }
+
   function handleSave(e: React.FormEvent) {
     e.preventDefault();
+    setIdentityProblem(null);
+    if (canEditIdentity && identity.id_type) {
+      const check = readIdentity();
+      if (!check.ok) {
+        setIdentityProblem(check.problem);
+        setSaveError(tIdentity(`problems.${check.problem}`));
+        return;
+      }
+    }
     const locking = getLockingFields();
     if (locking.length > 0) {
       setConfirmFields(locking);
@@ -248,6 +283,12 @@ export default function ProfileClient({ profile }: Props) {
     if (canEditGender) payload.gender = form.gender || null;
     if (canEditNationality)
       payload.nationality = form.nationality.trim() || null;
+    let newIdentity: IdentityDocument | null = null;
+    if (canEditIdentity && identity.id_type) {
+      Object.assign(payload, identity);
+      const check = readIdentity();
+      if (check.ok) newIdentity = check.document;
+    }
     if (canEditFideId)
       payload.fide_id = form.fide_id ? parseInt(form.fide_id, 10) : null;
     if (canEditMcfId && !mcfIdUnchanged)
@@ -327,6 +368,11 @@ export default function ProfileClient({ profile }: Props) {
         ...(canEditNationality && {
           nationality: payload.nationality as string | null,
         }),
+        ...(newIdentity && {
+          id_type: newIdentity.id_type,
+          id_country: newIdentity.id_country,
+          id_last4: lastFour(newIdentity.number),
+        }),
         ...(canEditFideId && { fide_id: payload.fide_id as number | null }),
         ...(canEditMcfId &&
           !mcfIdUnchanged && {
@@ -349,6 +395,7 @@ export default function ProfileClient({ profile }: Props) {
       setAvatarFile(null);
       setAvatarPreview(null);
       setRemoveAvatar(false);
+      setIdentity(EMPTY_IDENTITY);
       setSaveSuccess(true);
       setEditing(false);
     } catch {
@@ -592,6 +639,21 @@ export default function ProfileClient({ profile }: Props) {
                 value={countryName(current.nationality) ?? ""}
               />
             )}
+
+            {canEditIdentity ? (
+              <IdentityDocumentFields
+                idPrefix="profile"
+                value={identity}
+                onChange={setIdentity}
+                problem={identityProblem}
+                optional
+              />
+            ) : (
+              <LockedField
+                label={tIdentity("document")}
+                value={identityLabel(current)}
+              />
+            )}
           </div>
 
           {/* Chess Details */}
@@ -738,6 +800,10 @@ export default function ProfileClient({ profile }: Props) {
             <ProfileField
               label={t("nationality")}
               value={countryName(current.nationality) ?? ""}
+            />
+            <ProfileField
+              label={tIdentity("document")}
+              value={identityLabel(current)}
             />
           </SectionCard>
 

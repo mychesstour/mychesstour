@@ -9,6 +9,7 @@ import {
   saveFideRatings,
   type FidePlayer,
 } from "@/services/fide/fide";
+import type { IdType } from "@/lib/identity/document";
 import { matchesFideName, matchesNationalName } from "@/lib/fide/name";
 import { MCF_COUNTRY, MCF_ID_UNLISTED } from "@/lib/reference/mcf";
 import { enforceRateLimit } from "@/services/rate-limit/limiter";
@@ -23,10 +24,11 @@ const VALID_GENDERS = new Set<string>(["male", "female"]);
 const MAX_DB_INTEGER = 2147483647;
 
 export const PROFILE_FIELDS_SELECT =
-  "gender, nationality, fide_id, national_rating_id, national_rating_verified, ...player_details(date_of_birth)";
+  "gender, nationality, fide_id, national_rating_id, national_rating_verified, ...player_details(date_of_birth, id_type)";
 
 export interface ExistingProfileFields {
   date_of_birth: string | null;
+  id_type: IdType | null;
   gender: Gender | null;
   nationality: string | null;
   fide_id: number | null;

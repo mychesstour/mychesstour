@@ -92,6 +92,42 @@ AS $$
   SELECT id FROM p;
 $$;
 
+-- What the app stores for an identity number (#1037): 64 hex characters, here
+-- made from any text.
+CREATE FUNCTION test.id_hash(p_number text)
+RETURNS text
+LANGUAGE sql
+IMMUTABLE
+AS $$
+  SELECT encode(sha256(convert_to(p_number, 'UTF8')), 'hex');
+$$;
+
+-- create_dependent with a passport of its own for each call, for suites that
+-- don't test identity documents.
+CREATE FUNCTION test.create_dependent(
+  p_guardian_user_id uuid,
+  p_first_name       text,
+  p_last_name        text,
+  p_date_of_birth    date,
+  p_relationship     guardianship_relationship,
+  p_basis            guardianship_basis,
+  p_terms_version    text,
+  p_gender           gender DEFAULT NULL,
+  p_nationality      text DEFAULT NULL,
+  p_contact_email    text DEFAULT NULL
+)
+RETURNS jsonb
+LANGUAGE sql
+SET search_path = public
+AS $$
+  SELECT create_dependent(
+    p_guardian_user_id, p_first_name, p_last_name, p_date_of_birth,
+    p_relationship, p_basis, p_terms_version,
+    'passport', 'MY', test.id_hash(gen_random_uuid()::text), '0001',
+    p_gender, p_nationality, p_contact_email
+  );
+$$;
+
 -- A platform admin: an account holding the platform_admin role, which grants
 -- every platform.* key. The admin functions check the actor they are given (#1002).
 CREATE FUNCTION test.admin(
