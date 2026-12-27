@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import * as React from "react";
+import { malayTranslator } from "@/test/intl";
 
 vi.mock("next/link", () => ({
   default: ({
@@ -201,6 +202,31 @@ describe("time control", () => {
     });
     expect(html).toContain("90 min");
     expect(html).not.toContain("+ 0 sec");
+  });
+
+  it.each([
+    [0, 0, "90 min"],
+    [30, 0, "90 min + 30 sec"],
+    [0, 10, "90 min + 10 sec delay"],
+    [30, 10, "90 min + 30 sec + 10 sec delay"],
+  ])(
+    "shows increment %i and delay %i as %s",
+    (increment_seconds, delay_seconds, text) => {
+      const html = render({
+        time_control: { base_minutes: 90, increment_seconds, delay_seconds },
+      });
+      expect(html).toContain(`>${text}<`);
+    },
+  );
+
+  it("words the delay in Malay as the wizard does", () => {
+    const time = malayTranslator("Chess");
+    expect(time("timeControl", { base: 90, increment: 0, delay: 10 })).toBe(
+      "90 min + lengah 10 saat",
+    );
+    expect(time("timeControl", { base: 90, increment: 30, delay: 0 })).toBe(
+      "90 min + 30 saat",
+    );
   });
 
   it("renders Swiss rounds when no time control is set", () => {

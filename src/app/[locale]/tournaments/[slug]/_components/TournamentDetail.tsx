@@ -201,6 +201,7 @@ export default function TournamentDetail({
                   ? tChess("timeControl", {
                       base: t.time_control.base_minutes,
                       increment: t.time_control.increment_seconds,
+                      delay: t.time_control.delay_seconds,
                     })
                   : "—"
               }
