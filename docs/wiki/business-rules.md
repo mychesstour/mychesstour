@@ -213,7 +213,7 @@ See [tournament-editing.md](./tournament-editing.md).
 - A fee has one kind of condition. A player pays one fee, and must qualify for it.
 - There is no fee for unrated players. An unrated player qualifies for a rating fee that has only a maximum.
 - A paid fee can have an early-bird price and a late price. A free fee has neither.
-- The early bird ends by the registration deadline. The late price starts 1 to 3 days before the registration deadline. If the deadline moves, the start of the late price moves with it.
+- The early bird ends by the registration deadline. The late price starts 1 to 3 days before the registration deadline. If the deadline moves, the start of the late price moves with it, unless it has already started: then it stays on.
 - The price is set when checkout starts, and doesn't change while the player pays.
 - If the price went up while the register page was open, the player sees the new price and confirms again before paying. A lower price is charged without asking.
 
