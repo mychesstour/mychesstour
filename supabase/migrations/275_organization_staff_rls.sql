@@ -36,3 +36,12 @@ USING (is_org_member(organization_id));
 CREATE POLICY "Platform admins can view memberships"
 ON organization_staff FOR SELECT
 USING (has_global_permission('platform.organization.read'));
+
+CREATE POLICY "Staff can view own agreement acceptances"
+ON organizer_agreement_acceptances FOR SELECT
+USING (is_org_member(organization_id));
+
+-- The settings page shows what was verified, to whoever may edit it.
+CREATE POLICY "Org managers can view own applications"
+ON organization_applications FOR SELECT
+USING (has_org_permission(organization_id, 'org.update'));

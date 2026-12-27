@@ -251,6 +251,7 @@ $$;
 -- time control category (p_format: rapid, blitz or classical) and year. The
 -- UTC date prefilter is only a cheap first cut; tournament_is_archived
 -- decides. Cancelled tournaments aren't archived.
+-- Runs with the caller's own rights, and lists only what anyone may read.
 CREATE FUNCTION search_archived_tournaments(
   p_query  text DEFAULT NULL,
   p_state  text DEFAULT NULL,
@@ -311,5 +312,5 @@ AS $$
   OFFSET greatest(coalesce(p_offset, 0), 0);
 $$;
 
-REVOKE EXECUTE ON FUNCTION search_archived_tournaments(text, text, text, integer, integer, integer) FROM PUBLIC, anon, authenticated;
-GRANT EXECUTE ON FUNCTION search_archived_tournaments(text, text, text, integer, integer, integer) TO service_role;
+REVOKE EXECUTE ON FUNCTION search_archived_tournaments(text, text, text, integer, integer, integer) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION search_archived_tournaments(text, text, text, integer, integer, integer) TO anon, authenticated, service_role;

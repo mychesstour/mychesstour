@@ -17,7 +17,7 @@ How schema changes reach staging and production (#631). The Supabase CLI applies
 
 ## Writing a migration
 
-Name it with the next free three-digit number after the highest one in the folder, such as `502_short_description.sql`.
+Name it with the next free three-digit number after the highest one in the folder, starting at `501`, such as `501_short_description.sql`.
 
 - **Never a timestamp,** which is what `npx supabase migration new` writes. The CLI applies files in text order, so on a fresh database `20261227…` would run between `201_…` and `203_…`, before most tables exist (#966).
 - **If another PR merges the same number first,** renumber yours. Two files can't share a version.
@@ -138,7 +138,10 @@ The first full release afterwards then finds nothing to apply, or only what's ne
 
 ## Resetting a database
 
-Only when the migration history itself is rewritten, as in #696, #851, after the #861 schema fixes (#951–#968), after the second schema review (#988–#992) and after the third (#1000–#1005), each of which folded every timestamped migration into `001`–`007`, and #1072, which replaced `001`–`007` with the per-table files. A database that recorded the old files can't take `db push` afterwards: the CLI refuses a history that names versions the folder no longer has. Rebuild it instead.
+Only when the migration history itself is rewritten, as in #696, #851, after the #861 schema fixes (#951–#968), after the second schema review (#988–#992) and after the third (#1000–#1005), each of which folded every timestamped migration into `001`–`007`, and #1072, which replaced `001`–`007` with the per-table files, and #966, which was folded into them. A database that recorded the old files has to be rebuilt:
+
+- **If a file it recorded is gone,** `db push` refuses to run.
+- **If the recorded files were only edited,** as in #966, `db push` succeeds, applies nothing and leaves the database without the change. Nothing warns you, so reset before deploying.
 
 Staging:
 

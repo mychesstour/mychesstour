@@ -226,3 +226,59 @@ END;
 $$;
 
 REVOKE EXECUTE ON FUNCTION guard_withdrawn_registration() FROM PUBLIC, anon, authenticated;
+
+-- Whether the caller, or someone they act for, has a registration in the
+-- tournament, whatever its status. SECURITY DEFINER because the registrations
+-- policies read tournaments, and a tournaments policy reading registrations
+-- back would recurse.
+CREATE FUNCTION participates_in_tournament(p_tournament_id uuid)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  SELECT EXISTS (
+    SELECT 1 FROM registrations r
+    WHERE r.tournament_id = p_tournament_id
+      AND (r.player_id = app_player_id()
+           OR r.player_id IN (SELECT g.dependent_player_id FROM guardianships g
+                              WHERE g.guardian_user_id = (SELECT auth.uid())
+                                AND g.status = 'active'))
+  );
+$$;
+
+REVOKE EXECUTE ON FUNCTION participates_in_tournament(uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION participates_in_tournament(uuid) TO authenticated, service_role;
+
+-- The players of a published tournament's starting rank: confirmed, not
+-- charged back, account not deleted. Empty until the page would show it:
+-- registration has closed, the tournament is full, or the caller is playing.
+CREATE FUNCTION tournament_starting_list(p_tournament_id uuid)
+RETURNS SETOF players
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  SELECT p.*
+  FROM tournaments t
+  JOIN registrations r ON r.tournament_id = t.id AND r.status = 'confirmed'
+  JOIN players p ON p.id = r.player_id
+  WHERE t.id = p_tournament_id
+    AND t.status = 'published'
+    AND (
+      now() >= COALESCE(t.registration_closed_at, t.registration_deadline)
+      OR (SELECT c.count FROM get_participant_counts(ARRAY[p_tournament_id]) c) >= t.max_participants
+      OR EXISTS (SELECT 1 FROM registrations own
+                 WHERE own.tournament_id = t.id
+                   AND own.player_id = app_player_id()
+                   AND own.status = 'confirmed')
+    )
+    AND NOT player_account_is_deleted(p.id)
+    AND NOT EXISTS (SELECT 1 FROM charged_back_registrations(ARRAY[p_tournament_id]) c
+                    WHERE c.registration_id = r.id);
+$$;
+
+REVOKE EXECUTE ON FUNCTION tournament_starting_list(uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION tournament_starting_list(uuid) TO anon, authenticated, service_role;

@@ -315,3 +315,23 @@ $$;
 
 REVOKE EXECUTE ON FUNCTION review_organization_application(uuid, uuid, text, text, boolean) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION review_organization_application(uuid, uuid, text, text, boolean) TO service_role;
+
+-- Any member is told whether payouts can land; where they land needs
+-- bank_account.read. No row when there is no active account, or the caller
+-- isn't a member.
+CREATE FUNCTION organization_bank_account_status(p_org_id uuid)
+RETURNS TABLE (status bank_account_status, rejection_reason text)
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  SELECT b.status, b.rejection_reason
+  FROM organization_bank_accounts b
+  WHERE b.organization_id = p_org_id
+    AND b.is_active
+    AND is_org_member(p_org_id);
+$$;
+
+REVOKE EXECUTE ON FUNCTION organization_bank_account_status(uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION organization_bank_account_status(uuid) TO authenticated, service_role;
