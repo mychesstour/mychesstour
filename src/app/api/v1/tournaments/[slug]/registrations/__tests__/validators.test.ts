@@ -58,7 +58,6 @@ function makeProfile(
     national_rating: null,
     fide_id: null,
     national_rating_id: null,
-    national_rating_verified: false,
     nationality: null,
     ...overrides,
   };
@@ -1110,43 +1109,23 @@ describe("naming the player when a guardian registers them (#714)", () => {
 });
 
 describe("an unconfirmed MCF ID and a maximum rating", () => {
-  const profile = makeProfile({ national_rating_id: 12345 });
-  const mcfRated = {
-    formatType: "rapid",
-    isFideRated: false,
-    isMcfRated: true,
-  };
-
-  it("is refused by a tournament or fee whose limit can't be checked", async () => {
-    const results = [
+  it("counts the player as unrated, so the limit lets them in", () => {
+    const profile = makeProfile({ national_rating_id: 12345 });
+    const mcfRated = {
+      formatType: "rapid",
+      isFideRated: false,
+      isMcfRated: true,
+    };
+    expect(
       checkRestrictions({ max_rating: 1800 }, profile, mcfRated, CUTOFF),
+    ).toBeNull();
+    expect(
       checkFeeTierEligibility(
         feeRow({ max_rating: 1800 }),
         profile,
         CUTOFF,
         mcfRated,
       ),
-    ];
-    for (const result of results) {
-      expect(result?.status).toBe(422);
-      const { error } = await result!.json();
-      expect(error.code).toBe("ELIGIBILITY_ERROR");
-      expect(error.message).toContain("1800");
-      expect(error.message).toContain("confirmed");
-    }
-  });
-
-  it("doesn't matter when FIDE ratings decide or there is no limit", () => {
-    expect(
-      checkRestrictions(
-        { max_rating: 1800 },
-        profile,
-        { ...mcfRated, isFideRated: true },
-        CUTOFF,
-      ),
-    ).toBeNull();
-    expect(
-      checkFeeTierEligibility(feeRow({}), profile, CUTOFF, mcfRated),
     ).toBeNull();
   });
 });

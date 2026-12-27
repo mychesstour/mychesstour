@@ -9,7 +9,6 @@ import {
 import {
   checkAgeEligibility,
   checkRatingEligibility,
-  hasUncheckedRating,
   ratingListForFormat,
   resolvePlayerRating,
 } from "@/app/[locale]/tournaments/utils";
@@ -98,8 +97,6 @@ export function checkHardEligibility(
 
   const ratingMin = fee.min_rating;
   const ratingMax = lowest(fee.max_rating, restrictions?.max_rating);
-  if (ratingMax != null && hasUncheckedRating(profile, rating))
-    return { key: "ratingUnchecked", values: { max: ratingMax } };
   if (ratingMin != null || ratingMax != null) {
     const playerRating = resolvePlayerRating(profile, rating);
     const ratingResult = checkRatingEligibility(

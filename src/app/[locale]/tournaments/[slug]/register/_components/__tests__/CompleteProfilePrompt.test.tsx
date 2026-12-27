@@ -135,7 +135,6 @@ describe("CompleteProfilePrompt", () => {
     });
     expect(onSaved).toHaveBeenCalledWith({
       national_rating_id: 261200098,
-      national_rating_verified: false,
     });
   });
 

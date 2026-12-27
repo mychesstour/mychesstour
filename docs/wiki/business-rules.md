@@ -188,7 +188,6 @@ See [tournament-editing.md](./tournament-editing.md).
 - For 1 January, a player who turns the maximum age on that day still counts as under it.
 - An unrated player can enter a tournament that has a maximum rating.
 - A FIDE-rated tournament needs a FIDE ID, and an MCF-rated one needs an MCF ID. An unconfirmed MCF ID is enough, and the player counts as unrated.
-- An unconfirmed MCF ID isn't enough when an MCF-rated tournament or entry fee has a maximum rating, unless the tournament is also FIDE-rated. The limit is checked against the MCF rating, and we don't know it yet.
 
 **Editing**
 

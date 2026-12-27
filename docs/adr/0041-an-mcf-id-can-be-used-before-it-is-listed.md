@@ -22,22 +22,22 @@ then the ID was refused, and an MCF-rated tournament refused the player.
   another name, it stays unconfirmed.
 - **It carries no rating and isn't shown on public pages.** The number may be
   listed as somebody else.
-- **It isn't unique** until it's confirmed. A mistyped number must not stop its real owner. If two
-  players with a matching name have the same number, the one added first gets
-  it.
+- **It isn't unique** until it's confirmed. A mistyped number must not stop its
+  real owner. If two players with a matching name have the same number, the one
+  added first gets it.
 - **It's enough to enter an MCF-rated tournament,** and the player counts as
-  unrated, except where a maximum rating is checked against the MCF rating.
-  There a rated player could make up a number to get past the limit, so the
-  entry waits until the ID is confirmed.
+  unrated. That includes one with a maximum rating, which lets unrated players
+  in.
 - **It never expires.** The player can correct or remove it, and organizers see
   it marked in the participant list and the export, so they can ask MCF.
 
 ## Consequences
 
 - Confirming can take until the import after MCF lists the player, so up to a
-  month. A tournament with a maximum MCF rating refuses them until then.
-- A made-up number gets a player into an MCF-rated tournament that has no
-  maximum rating. The organizer sees that it isn't confirmed.
+  month.
+- A made-up number gets a player into an MCF-rated tournament. A rated player
+  could use one to count as unrated and get past a maximum rating. The
+  organizer sees that the ID isn't confirmed.
 - An entry isn't checked again when the ID is confirmed. The player's rating
   shows from then on.
 - Anyone can read `players`, so an unconfirmed ID isn't secret. It's only left

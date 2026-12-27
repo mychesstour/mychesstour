@@ -117,7 +117,6 @@ export default function CompleteProfilePrompt({
       payload.national_rating_id = n;
       if (acceptUnlisted) payload.accept_unlisted_national_rating_id = true;
       updated.national_rating_id = n;
-      updated.national_rating_verified = !acceptUnlisted;
     }
 
     try {

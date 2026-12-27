@@ -2057,7 +2057,7 @@ isOneToOne: false
 "last_name": string,
 "national_rating_country": string | null,
 "national_rating_id": number | null,
-"national_rating_verified": boolean | null,
+"national_rating_verified": boolean,
 "nationality": string | null,
 "updated_at": string,
 "user_id": string | null
