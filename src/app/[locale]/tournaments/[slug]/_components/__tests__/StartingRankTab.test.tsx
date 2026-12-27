@@ -237,17 +237,40 @@ describe("player table", () => {
     expect(html).toContain("10001");
   });
 
-  it("renders nationality flag emoji for known country", () => {
+  it("draws the flag as an image with the country's name", () => {
     const html = render({
       startingRank: samplePlayers,
       canViewStartingRank: true,
       tournamentStarted: false,
       isAuthenticated: true,
     });
-    // 🇲🇾 Malaysia flag
-    expect(html).toContain("🇲🇾");
-    // 🇸🇬 Singapore flag
-    expect(html).toContain("🇸🇬");
+    expect(html).toMatch(/<img[^>]*\/my\.svg/);
+    expect(html).toContain('title="Malaysia"');
+    expect(html).toContain('<span class="sr-only">Malaysia</span>');
+    expect(html).toMatch(/<img[^>]*\/sg\.svg/);
+    expect(html).toContain('<span class="sr-only">Singapore</span>');
+  });
+
+  it("shows a code it doesn't recognise as text", () => {
+    const html = render({
+      startingRank: [{ ...samplePlayers[0], nationality: "ZZ" }],
+      canViewStartingRank: true,
+      tournamentStarted: false,
+      isAuthenticated: true,
+    });
+    expect(html).toContain(">ZZ</span>");
+    expect(html).not.toContain("<img");
+  });
+
+  it("shows a dash for a player with no nationality", () => {
+    const html = render({
+      startingRank: [{ ...samplePlayers[0], nationality: null }],
+      canViewStartingRank: true,
+      tournamentStarted: false,
+      isAuthenticated: true,
+    });
+    expect(html).toContain('<td><span class="text-text-disabled">—</span>');
+    expect(html).not.toContain("<img");
   });
 
   it("renders female gender icon for female players", () => {

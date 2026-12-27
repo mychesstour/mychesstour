@@ -1,6 +1,7 @@
 import { useTranslations } from "next-intl";
+import { CircleFlag } from "react-circle-flags";
 import { FemaleIcon, MaleIcon } from "@/app/components/Icons";
-import { countryByCode, countryName } from "@/lib/reference/countries";
+import { countryByCode } from "@/lib/reference/countries";
 import type { StartingRankPlayer } from "../types";
 
 interface Props {
@@ -8,13 +9,6 @@ interface Props {
   canViewStartingRank: boolean;
   tournamentStarted: boolean;
   isAuthenticated: boolean;
-}
-
-function nationalityToFlag(code: string | null): string | null {
-  if (!code || !countryByCode(code)) return null;
-  return [...code]
-    .map((c) => String.fromCodePoint(c.charCodeAt(0) - 65 + 0x1f1e6))
-    .join("");
 }
 
 function AccessMessage({
@@ -108,8 +102,7 @@ export default function StartingRankTab({
           </thead>
           <tbody>
             {startingRank.map((player) => {
-              const flag = nationalityToFlag(player.nationality);
-              const nationality = countryName(player.nationality);
+              const country = countryByCode(player.nationality);
               return (
                 <tr key={player.player_id}>
                   <td>
@@ -118,16 +111,24 @@ export default function StartingRankTab({
                     </span>
                   </td>
                   <td>
-                    {flag ? (
+                    {country ? (
                       <span
-                        aria-label={nationality ?? undefined}
-                        title={nationality ?? undefined}
+                        className="inline-flex align-middle"
+                        title={country.name}
                       >
-                        {flag}
+                        <CircleFlag
+                          countryCode={country.alpha2.toLowerCase()}
+                          height={18}
+                          className="size-5"
+                          title={country.name}
+                          alt=""
+                          aria-hidden="true"
+                        />
+                        <span className="sr-only">{country.name}</span>
                       </span>
-                    ) : nationality ? (
+                    ) : player.nationality ? (
                       <span className="font-lato text-xs text-text-muted">
-                        {nationality}
+                        {player.nationality}
                       </span>
                     ) : (
                       <span className="text-text-disabled">—</span>
