@@ -246,8 +246,8 @@ export default function TermsEn({ variant }: LegalContentProps) {
       <section>
         <Heading>12. Language</Heading>
         <p>
-          These Terms are available in English and Bahasa Malaysia. If the two
-          versions differ, the English version prevails.
+          These Terms are available in English and Bahasa Malaysia. Both
+          versions have equal legal effect.
         </p>
       </section>
 

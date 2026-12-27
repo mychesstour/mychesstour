@@ -209,7 +209,7 @@ export default function PrivacyEn({ variant }: LegalContentProps) {
                   each player who adds a FIDE ID: the name, ID, title, status
                   and ratings, with nothing that links them to an account. To
                   have our copy of your record deleted, email{" "}
-                  <strong>support@mychesstour.com</strong>. We copy MCF&apos;s
+                  <strong>privacy@mychesstour.com</strong>. We copy MCF&apos;s
                   list again every month, so ask MCF to remove you too, or your
                   record comes back. We can&apos;t delete the records FIDE and
                   MCF publish themselves
@@ -421,8 +421,8 @@ export default function PrivacyEn({ variant }: LegalContentProps) {
       <section>
         <Heading>10. Language</Heading>
         <p>
-          This Privacy Policy is available in English and Bahasa Malaysia. If
-          the two versions differ, the English version prevails.
+          This Privacy Policy is available in English and Bahasa Malaysia. Both
+          versions have equal legal effect.
         </p>
       </section>
 

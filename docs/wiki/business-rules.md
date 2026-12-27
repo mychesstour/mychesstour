@@ -358,7 +358,7 @@ See [account-deletion.md](./account-deletion.md), [organization-offboarding.md](
 **Players**
 
 - **Planned (#1050):** a player is deleted completely with their account, whether or not they have a FIDE ID or a national rating ID.
-- Our copy of their FIDE and national rating records stays. It is deleted only when someone emails support and asks for that. The MCF record comes back with the next import until MCF takes them off its list.
+- Our copy of their FIDE and national rating records stays. It is deleted only when someone emails privacy@mychesstour.com and asks for that. The MCF record comes back with the next import until MCF takes them off its list.
 - **Planned (#1050):** past entries stay without a name, and a prize they won shows "Deleted player".
 - **Planned (#1039):** the same goes for a dependent with no guardian and no account, after 30 days, or 30 days after their last tournament if that's later.
 

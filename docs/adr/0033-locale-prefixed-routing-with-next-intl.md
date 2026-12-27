@@ -5,6 +5,8 @@
 - Issue: #892 (part of #452)
 - Update (2026-12-15): since #943 the token scrubber lives in
   `src/lib/http/scrub-url.ts`, shared by PostHog and Sentry.
+- Update (2026-12-27): the English and BM legal texts now have equal legal
+  effect. The English version used to prevail.
 
 ## Context
 
@@ -36,7 +38,7 @@ Pages already render per request, because the root layout reads the session. So 
   - **Server redirects:** `redirect(await localePath(path))` from `@/i18n/server`.
   - **Absolute links** (emails, invitations, CHIP returns): `pageUrl(path, locale)` from `@/i18n/urls`. A route handler reads the caller's language with `requestLocale(request)`.
 - **Old URLs get no special handling.** Nothing had been released when this was decided, so there are no compatibility redirects. Every URL the app builds already includes a locale.
-- **When the two texts differ, the English version prevails.** The legal pages say so in both languages.
+- **The English and BM legal texts have equal legal effect**. The legal pages say so in both languages.
 
 ## Consequences
 

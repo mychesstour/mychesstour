@@ -282,10 +282,9 @@ export default function OrganizerAgreementMs({ variant }: LegalContentProps) {
           Kutipan daripada pemain dan pembayaran kepada anda dilaksanakan oleh
           CHIP (chip-in.asia), pemproses pembayaran berlesen kami. Dana dipegang
           oleh pemproses, bukan oleh MCT, sehingga dibayar. Rekod transaksi
-          pemproses itu sendiri adalah muktamad tentang sama ada dan bila
-          sesuatu bayaran atau pindahan berlaku. Penggunaan platform oleh anda
-          juga tertakluk kepada terma pemproses setakat yang terpakai kepada
-          anda.
+          pemproses itu sendiri adalah sahih tentang sama ada dan bila sesuatu
+          bayaran atau pindahan berlaku. Penggunaan platform oleh anda juga
+          tertakluk kepada terma pemproses setakat yang terpakai kepada anda.
         </p>
       </section>
 
@@ -349,8 +348,7 @@ export default function OrganizerAgreementMs({ variant }: LegalContentProps) {
         <Heading>16. Bahasa</Heading>
         <p>
           Perjanjian ini disediakan dalam bahasa Inggeris dan Bahasa Malaysia.
-          Jika terdapat perbezaan antara kedua-dua versi, versi bahasa Inggeris
-          hendaklah diguna pakai.
+          Kedua-dua versi mempunyai kesan undang-undang yang sama.
         </p>
       </section>
     </>

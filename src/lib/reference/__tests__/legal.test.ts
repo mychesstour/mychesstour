@@ -147,13 +147,13 @@ describe("version histories", () => {
   );
 
   it.each(Object.entries(HISTORIES))(
-    "%s says the English version prevails, in both languages",
+    "%s says both language versions are equal",
     (_name, history) => {
       expect(history[0].changes.en.join(" ")).toMatch(
-        /English version prevails/,
+        /Both versions have equal legal effect/,
       );
       expect(history[0].changes.ms.join(" ")).toMatch(
-        /versi bahasa Inggeris hendaklah diguna pakai/,
+        /Kedua-dua versi mempunyai kesan undang-undang yang sama/,
       );
     },
   );

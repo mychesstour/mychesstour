@@ -225,7 +225,7 @@ export default function PrivacyMs({ variant }: LegalContentProps) {
                   ID, gelaran, status dan penarafan, tanpa apa-apa yang
                   mengaitkannya dengan sesuatu akaun. Untuk memadamkan salinan
                   rekod anda yang kami simpan, e-mel{" "}
-                  <strong>support@mychesstour.com</strong>. Kami menyalin
+                  <strong>privacy@mychesstour.com</strong>. Kami menyalin
                   senarai MCF semula setiap bulan, jadi minta MCF mengeluarkan
                   nama anda juga, jika tidak rekod anda akan kembali. Kami tidak
                   dapat memadamkan rekod yang diterbitkan sendiri oleh FIDE dan
@@ -242,7 +242,7 @@ export default function PrivacyMs({ variant }: LegalContentProps) {
               <tr>
                 <td>Keputusan, pasangan dan rekod pendaftaran kejohanan</td>
                 <td>
-                  Disimpan selama-lamanya. Selepas akaun dipadamkan, rekod ini
+                  Disimpan tanpa had masa. Selepas akaun dipadamkan, rekod ini
                   tidak lagi memaparkan nama anda
                 </td>
               </tr>
@@ -445,8 +445,7 @@ export default function PrivacyMs({ variant }: LegalContentProps) {
         <Heading>10. Bahasa</Heading>
         <p>
           Dasar Privasi ini disediakan dalam bahasa Inggeris dan Bahasa
-          Malaysia. Jika terdapat perbezaan antara kedua-dua versi, versi bahasa
-          Inggeris hendaklah diguna pakai.
+          Malaysia. Kedua-dua versi mempunyai kesan undang-undang yang sama.
         </p>
       </section>
 

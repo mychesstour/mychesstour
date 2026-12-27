@@ -233,7 +233,7 @@ export default function TermsMs({ variant }: LegalContentProps) {
         <p>
           MY Chess Tour menyediakan platformnya atas dasar &quot;sebagaimana
           adanya&quot;. Setakat yang dibenarkan sepenuhnya oleh undang-undang
-          Malaysia, kami tidak bertanggungan atas sebarang kerosakan tidak
+          Malaysia, kami tidak bertanggungan atas sebarang kerugian tidak
           langsung, sampingan atau berbangkit yang timbul daripada penggunaan
           platform oleh anda atau penyertaan anda dalam mana-mana acara.
         </p>
@@ -261,9 +261,8 @@ export default function TermsMs({ variant }: LegalContentProps) {
       <section>
         <Heading>12. Bahasa</Heading>
         <p>
-          Terma ini disediakan dalam bahasa Inggeris dan Bahasa Malaysia. Jika
-          terdapat perbezaan antara kedua-dua versi, versi bahasa Inggeris
-          hendaklah diguna pakai.
+          Terma ini disediakan dalam bahasa Inggeris dan Bahasa Malaysia.
+          Kedua-dua versi mempunyai kesan undang-undang yang sama.
         </p>
       </section>
 
