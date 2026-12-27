@@ -66,6 +66,24 @@ function unavailableReason(
   return null;
 }
 
+async function RegistrationPaused({ slug }: { slug: string }) {
+  const t = await getTranslations("Register");
+  return (
+    <div className="mx-auto max-w-lg">
+      <div className="card card--featured flex flex-col p-8 text-center">
+        <h1 className="confirm-title">{t("paused")}</h1>
+        <p className="confirm-body">{t("pausedBody")}</p>
+        <Link
+          href={`/tournaments/${slug}`}
+          className="btn-secondary mt-2 rounded-md text-center"
+        >
+          {t("backToTournament")}
+        </Link>
+      </div>
+    </div>
+  );
+}
+
 async function NothingToRegister({
   slug,
   onlySelf,
@@ -213,6 +231,10 @@ async function RegisterPageContent({
 
   if (players.every((p) => p.unavailable)) {
     return <NothingToRegister slug={slug} onlySelf={players.length === 1} />;
+  }
+
+  if (tournament.registration_paused) {
+    return <RegistrationPaused slug={slug} />;
   }
 
   return (

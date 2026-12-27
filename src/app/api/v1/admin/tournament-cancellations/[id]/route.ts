@@ -376,15 +376,13 @@ async function handlePatch(
     .single();
   const tournamentName = t?.name ?? "your tournament";
 
-  // On approval the tournament left the public 'published' listing; drop it
-  // from the caches so it disappears from the browse list and its detail page,
-  // and tell registered players that their tournament is off. Their refunds
+  revalidateTag(TOURNAMENTS_LIST_TAG, PURGE_PROFILE);
+  if (t?.slug) revalidateTag(tournamentTag(t.slug), PURGE_PROFILE);
+
+  // Tell registered players that their tournament is off. Their refunds
   // follow from the sweep, which waits out a grace period so this notice goes
   // out before any "refund completed" email.
   if (action === "approve") {
-    revalidateTag(TOURNAMENTS_LIST_TAG, PURGE_PROFILE);
-    if (t?.slug) revalidateTag(tournamentTag(t.slug), PURGE_PROFILE);
-
     afterResponse(() => notifyRegisteredPlayers(tournamentId, tournamentName));
   }
 

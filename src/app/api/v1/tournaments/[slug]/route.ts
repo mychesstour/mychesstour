@@ -25,7 +25,7 @@ async function handleGet(
     .from("tournaments")
     .select(
       `id, slug, name, description, venue_name, venue_state, venue_city,
-       timezone, start_date, end_date, registration_deadline, registration_closed_at,
+       timezone, start_date, end_date, registration_deadline, registration_closed_at, registration_paused,
        time_control_category, rounds, format, base_minutes, increment_seconds, delay_seconds, is_fide_rated, is_national_rated,
        max_rating, min_age, max_age, age_cutoff, nationality, gender, max_participants, status, published_at, updated_at,
        organizations!organization_id(id, name, description, avatar_path, links, email, phone),
@@ -76,6 +76,7 @@ async function handleGet(
     end_date: t.end_date,
     registration_deadline: t.registration_deadline,
     registration_closed_at: t.registration_closed_at,
+    registration_paused: t.registration_paused ?? false,
     format: formatOf(t),
     time_control: timeControlOf(t),
     is_fide_rated: t.is_fide_rated,

@@ -764,6 +764,39 @@ describe("CTA button auth states", () => {
   });
 });
 
+describe("registration paused", () => {
+  const paused = { registration_paused: true };
+
+  it.each([
+    ["a signed-in player", true, null],
+    ["a visitor", false, null],
+    ["a player whose payment failed", true, "cancelled"],
+  ])("tells %s, and offers no way to register", (_who, signedIn, status) => {
+    const html = render(paused, signedIn, status);
+    expect(html).toContain("Registration is paused");
+    expect(html).not.toMatch(/Register Now|Sign In to Register|cancell/i);
+  });
+
+  it("still lets a player finish a payment they started", () => {
+    const html = render(paused, true, "pending_payment");
+    expect(html).toContain("Complete Payment");
+  });
+
+  it("shows 'Registered' to a confirmed player", () => {
+    const html = render(paused, true, "confirmed");
+    expect(html).toContain(">Registered<");
+    expect(html).not.toContain("Registration is paused");
+  });
+
+  it("shows 'Registration Closed' once registration has closed", () => {
+    const html = render(
+      { ...paused, registration_closed_at: "2026-03-01T00:00:00Z" },
+      true,
+    );
+    expect(html).toContain("Registration Closed");
+  });
+});
+
 describe("registering a dependent (#774)", () => {
   function renderGuardian(
     overrides: Partial<TournamentDetailType> = {},
@@ -794,6 +827,12 @@ describe("registering a dependent (#774)", () => {
 
   it("shows 'Registered' when every dependent is registered too", () => {
     const html = renderGuardian({}, null);
+    expect(html).toContain(">Registered<");
+    expect(html).not.toContain("Register a Dependent");
+  });
+
+  it("shows 'Registered' while registration is paused", () => {
+    const html = renderGuardian({ registration_paused: true });
     expect(html).toContain(">Registered<");
     expect(html).not.toContain("Register a Dependent");
   });

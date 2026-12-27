@@ -475,6 +475,7 @@
     "registerDependent": "Daftarkan Tanggungan",
     "registered": "Berdaftar",
     "closed": "Pendaftaran Ditutup",
+    "paused": "Pendaftaran dijeda",
     "completePayment": "Lengkapkan Pembayaran",
     "fullCapacity": "Kapasiti Penuh",
     "signInToRegister": "Log Masuk untuk Mendaftar",
@@ -508,6 +509,8 @@
       "agedOut": "sudah 18 tahun, mendaftar sendiri",
       "paidElsewhere": "orang lain sedang membayar untuk mereka"
     },
+    "paused": "Pendaftaran dijeda",
+    "pausedBody": "Pendaftaran baharu tidak diterima buat masa ini. Sila semak semula kemudian.",
     "alreadyRegistered": "Anda sudah berdaftar",
     "noOneLeft": "Tiada sesiapa lagi untuk didaftarkan",
     "confirmedPlace": "Anda mempunyai tempat yang disahkan dalam kejohanan ini.",

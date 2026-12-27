@@ -496,6 +496,7 @@ export default function TournamentDetail({
           {registrationStatus === "confirmed" &&
           dependentToRegisterId &&
           !isRegistrationClosed &&
+          !t.registration_paused &&
           !isFull ? (
             <div className="flex flex-col gap-2">
               <p className="font-lato text-text-secondary text-sm">
@@ -529,6 +530,13 @@ export default function TournamentDetail({
             >
               {tr("completePayment")}
             </Link>
+          ) : t.registration_paused ? (
+            <button
+              className="btn-primary w-full rounded-md opacity-50"
+              disabled
+            >
+              {tr("paused")}
+            </button>
           ) : isFull ? (
             <button
               className="btn-primary w-full rounded-md opacity-50"

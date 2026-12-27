@@ -51,6 +51,7 @@ export interface TournamentDetail {
   end_date: string;
   registration_deadline: string;
   registration_closed_at?: string | null;
+  registration_paused?: boolean;
   format: TournamentFormat;
   time_control?: TimeControl;
   is_fide_rated: boolean;

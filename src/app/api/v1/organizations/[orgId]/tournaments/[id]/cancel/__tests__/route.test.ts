@@ -75,6 +75,11 @@ vi.mock("next/headers", () => ({
   }),
 }));
 
+const { mockPurge } = vi.hoisted(() => ({ mockPurge: vi.fn() }));
+vi.mock("@/services/tournaments/purge-pages", () => ({
+  purgeTournamentPages: mockPurge,
+}));
+
 import { POST } from "../route";
 
 // ---------------------------------------------------------------------------
@@ -190,6 +195,7 @@ describe("POST .../tournaments/[id]/cancel", () => {
         reason: "Venue fell through",
       }),
     );
+    expect(mockPurge).toHaveBeenCalledWith(TOUR_ID);
   });
 
   it("returns 409 when the tournament is not published", async () => {

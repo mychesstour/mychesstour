@@ -475,6 +475,7 @@
     "registerDependent": "Register a Dependent",
     "registered": "Registered",
     "closed": "Registration Closed",
+    "paused": "Registration is paused",
     "completePayment": "Complete Payment",
     "fullCapacity": "Full Capacity",
     "signInToRegister": "Sign In to Register",
@@ -508,6 +509,8 @@
       "agedOut": "turned 18, registers themselves",
       "paidElsewhere": "someone else is paying for them"
     },
+    "paused": "Registration is paused",
+    "pausedBody": "New registrations aren't being taken right now. Please check again later.",
     "alreadyRegistered": "You're already registered",
     "noOneLeft": "No one left to register",
     "confirmedPlace": "You have a confirmed place in this tournament.",

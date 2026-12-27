@@ -127,6 +127,7 @@ vi.mock("next/cache", () => ({
   revalidateTag: vi.fn(),
 }));
 
+import { revalidateTag } from "next/cache";
 import { PATCH } from "../route";
 
 // ---------------------------------------------------------------------------
@@ -477,6 +478,29 @@ describe("PATCH /api/v1/admin/tournament-cancellations/[id]", () => {
       aboutPlayer: "Nur Rahman",
       refundDue: true,
     }, "en");
+  });
+
+  it.each([
+    ["approve", undefined],
+    ["reject", "Move it instead"],
+  ])("refreshes the public pages on %s", async (action, review_note) => {
+    setAdminRpcDispatch({
+      data: { id: REQ_ID, tournament_id: TOUR_ID, status: action },
+      error: null,
+    });
+    mockTournamentBuilder.result = {
+      data: { slug: "kl-open", name: "KL Open", organization_id: null },
+      error: null,
+    };
+
+    await PATCH(makeRequest({ action, review_note }), {
+      params: Promise.resolve({ id: REQ_ID }),
+    });
+
+    expect(vi.mocked(revalidateTag).mock.calls.map(([tag]) => tag)).toEqual([
+      "tournaments",
+      "tournament:kl-open",
+    ]);
   });
 
   it("does not email players when the request is rejected", async () => {
