@@ -351,6 +351,21 @@ async function handlePatch(
         { status: 409 },
       );
     }
+    if (
+      error.code === "P0001" &&
+      blocked?.sentinel === "CANCELLATION_NOT_ALLOWED"
+    ) {
+      return NextResponse.json(
+        {
+          error: {
+            code: "TOURNAMENT_STARTED",
+            message:
+              "The tournament has already started, so it can't be cancelled. This request will be closed automatically.",
+          },
+        },
+        { status: 409 },
+      );
+    }
     if (error.code === "P0001") {
       return NextResponse.json(
         {

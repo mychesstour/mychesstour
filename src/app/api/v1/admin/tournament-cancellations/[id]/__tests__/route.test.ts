@@ -339,6 +339,24 @@ describe("PATCH /api/v1/admin/tournament-cancellations/[id]", () => {
     expect(res.status).toBe(409);
   });
 
+  it("says why a tournament that has started can't be cancelled", async () => {
+    mockAdminRpc.mockResolvedValue({
+      data: null,
+      error: {
+        code: "P0001",
+        message: "CANCELLATION_NOT_ALLOWED: tournament_started",
+      },
+    });
+    const res = await PATCH(makeRequest({ action: "approve" }), {
+      params: Promise.resolve({ id: REQ_ID }),
+    });
+    expect(res.status).toBe(409);
+    expect((await res.json()).error).toEqual({
+      code: "TOURNAMENT_STARTED",
+      message: expect.stringContaining("already started"),
+    });
+  });
+
   it("returns 409 with the shortfall when a payout has already been paid", async () => {
     mockAdminRpc.mockResolvedValue({
       data: null,
