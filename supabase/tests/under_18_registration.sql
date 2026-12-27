@@ -41,22 +41,22 @@ DECLARE
   v_late       uuid;
   v_res        jsonb;
   v_reg        uuid;
-  v_pay        uuid;
+  v_pay        bigint;
   v_status     text;
   v_count      integer;
 BEGIN
   -- ---- fixtures -----------------------------------------------------------
-  INSERT INTO organizations (name, entity_type) VALUES ('UNDER 18 ORG', 'individual') RETURNING id INTO v_org;
+  v_org := test.organization('UNDER 18 ORG');
+  INSERT INTO organization_pricing_plans (organization_id, plan) VALUES (v_org, 'standard');
   INSERT INTO tournaments (
-    organization_id, name, venue_name, venue_state, venue_address,
+    organization_id, name, venue_name, venue_state, venue_city,
     start_date, end_date, registration_deadline,
-    format_type, rounds, pairing_system, base_minutes, increment_seconds, entry_fees, max_participants, status, slug, published_at, registration_closed_at
+    time_control_category, rounds, format, base_minutes, increment_seconds, max_participants, status, slug, published_at, registration_closed_at
   ) VALUES (
     v_org, 'UNDER 18 T', 'Venue', 'Selangor', 'Address',
     current_date + 30, current_date + 31, now() + interval '20 days',
     'classical', 9, 'swiss',
     90, 30,
-    '{"standard": {"amount_cents": 10000}}',
     100, 'published', 't-' || gen_random_uuid(), LEAST(now(), (now() + interval '20 days') - interval '1 day'), (now() + interval '20 days')
   ) RETURNING id INTO v_tournament;
 
@@ -69,7 +69,7 @@ BEGIN
   v_late := test.account('u18-late@test.local', 'Lee', 'Late', gen_random_uuid());
   v_dependent := test.dependent('Dee', 'Dependent');
 
-  UPDATE player_profiles p SET date_of_birth = v.date_of_birth
+  UPDATE player_details d SET date_of_birth = v.date_of_birth
     FROM (VALUES
       (v_adult,     date '1990-01-01'),
       (v_minor,     (v_today - interval '15 years')::date),
@@ -80,11 +80,11 @@ BEGIN
       (v_late,      NULL),
       (v_dependent, (v_today - interval '10 years')::date)
     ) AS v(user_id, date_of_birth)
-    WHERE p.id = test.pid(v.user_id);
+    WHERE d.player_id = test.pid(v.user_id) AND v.date_of_birth IS NOT NULL;
 
   INSERT INTO guardianships (guardian_user_id, dependent_player_id, relationship,
-                             basis, terms_version, terms_accepted_at)
-    VALUES (v_guardian, test.pid(v_dependent), 'parent', 'minor', '2026-11-24', now());
+                             basis)
+    VALUES (v_guardian, test.pid(v_dependent), 'parent', 'minor');
 
   -- ===== U1 ===============================================================
   IF NOT self_managed_minor(test.pid(v_minor)) OR NOT self_managed_minor(test.pid(v_almost)) THEN
@@ -133,10 +133,10 @@ BEGIN
   -- ===== U5 ===============================================================
   v_res := test.create_registration_with_payment(test.pid(v_late), v_tournament, 'standard', 10000);
   v_reg := (v_res->>'registration_id')::uuid;
-  v_pay := (v_res->>'payment_id')::uuid;
+  v_pay := (v_res->>'payment_id')::bigint;
   PERFORM test.settle_registration_payment(v_pay, false);
-  UPDATE player_profiles SET date_of_birth = (v_today - interval '16 years')::date
-    WHERE user_id = v_late;
+  UPDATE player_details SET date_of_birth = (v_today - interval '16 years')::date
+    WHERE player_id = test.pid(v_late);
 
   BEGIN
     PERFORM test.start_new_payment_attempt(v_reg, 'standard', 10000);
@@ -146,7 +146,7 @@ BEGIN
   END;
   SELECT status INTO v_status FROM registrations WHERE id = v_reg;
   SELECT count(*) INTO v_count FROM payments WHERE registration_id = v_reg;
-  IF v_status <> 'failed_payment' OR v_count <> 1 THEN
+  IF v_status <> 'cancelled' OR v_count <> 1 THEN
     RAISE EXCEPTION 'U5 FAIL: a refused retry changed the registration (%, % payments)', v_status, v_count;
   END IF;
   RAISE NOTICE 'U5 PASS: a retry is refused once the date of birth says under 18';

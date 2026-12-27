@@ -15,6 +15,7 @@ import BankAccountFields, {
 } from "@/components/BankAccountFields";
 import { acceptedLegalVersionPath } from "@/lib/reference/legal";
 import { MALAYSIAN_BANKS } from "@/lib/reference/malaysian-banks";
+import { ORG_ENTITY_TYPES } from "@/lib/reference/org-entity";
 import type {
   MaskedBankAccount,
   OrgDocumentSummary,
@@ -24,15 +25,7 @@ import type {
 const AVATAR_ACCEPT = "image/png,image/jpeg,image/webp";
 const AVATAR_MAX_BYTES = 2 * 1024 * 1024;
 
-const ENTITY_TYPES = ["company", "society", "individual"] as const;
-
-const DOC_TYPES = [
-  "ssm",
-  "ros",
-  "authorization_letter",
-  "identity_document",
-  "other",
-] as const;
+const ENTITY_TYPES = ORG_ENTITY_TYPES;
 
 const BANK_STATUS_CLASS: Record<MaskedBankAccount["status"], string> = {
   pending: "bg-warning/15 text-warning border border-warning/20",
@@ -101,9 +94,6 @@ export default function OrgSettingsClient({
   const initialPhone = splitPhone(organization.phone);
   const [phoneCode, setPhoneCode] = useState(initialPhone.countryCode);
   const [phoneNumber, setPhoneNumber] = useState(initialPhone.number);
-  const [pastRefs, setPastRefs] = useState(
-    organization.past_tournament_refs ?? "",
-  );
   const [avatarUrl, setAvatarUrl] = useState(organization.avatar_url);
   const [avatarFile, setAvatarFile] = useState<File | null>(null);
   const [profileSaving, setProfileSaving] = useState(false);
@@ -135,7 +125,6 @@ export default function OrgSettingsClient({
         description: description.trim() || null,
         email: email.trim(),
         phone: composePhone(phoneCode, phoneNumber),
-        past_tournament_refs: pastRefs.trim() || null,
       };
 
       if (avatarFile) {
@@ -146,7 +135,7 @@ export default function OrgSettingsClient({
         const supabase = createClient();
         const ext = avatarFile.name.split(".").pop()?.toLowerCase() ?? "png";
         // The org-scoped avatars policy (005_bucket_policies.sql) checks
-        // has_org_permission(..., 'org.manage') on this folder segment.
+        // has_org_permission(..., 'org.update') on this folder segment.
         const path = `organizations/${organization.id}/${Date.now()}.${ext}`;
         const { error: uploadError } = await supabase.storage
           .from(AVATAR_BUCKET)
@@ -372,21 +361,6 @@ export default function OrgSettingsClient({
             </div>
           </div>
 
-          <div className="form-group">
-            <div className="label-row">
-              <label className="input-label" htmlFor="org_past_refs">
-                {t("pastRefs")}
-              </label>
-            </div>
-            <textarea
-              id="org_past_refs"
-              className="input resize-y"
-              rows={3}
-              value={pastRefs}
-              onChange={(e) => setPastRefs(e.target.value)}
-            />
-          </div>
-
           {profileError && (
             <p className="font-lato text-error mb-3 text-sm" role="alert">
               {profileError}
@@ -449,13 +423,13 @@ export default function OrgSettingsClient({
                     {bankAccount.account_holder}
                   </dd>
                 </div>
-                {bankAccount.bank_holder_name && (
+                {bankAccount.chip_bank_holder_name && (
                   <div className="border-border grid grid-cols-[140px_1fr] border-b py-2">
                     <dt className="text-text-muted text-xs">
                       {t("nameAtBank")}
                     </dt>
                     <dd className="text-text-primary">
-                      {bankAccount.bank_holder_name}
+                      {bankAccount.chip_bank_holder_name}
                     </dd>
                   </div>
                 )}
@@ -572,6 +546,12 @@ export default function OrgSettingsClient({
               {organization.registration_number ?? "—"}
             </dd>
           </div>
+          <div className="border-border grid grid-cols-[140px_1fr] border-b py-2">
+            <dt className="text-text-muted text-xs">{t("pastRefs")}</dt>
+            <dd className="text-text-primary whitespace-pre-line">
+              {organization.past_tournament_refs ?? "—"}
+            </dd>
+          </div>
           <div className="grid grid-cols-[140px_1fr] py-2">
             <dt className="text-text-muted text-xs">{t("agreement")}</dt>
             <dd className="text-text-primary">
@@ -584,12 +564,6 @@ export default function OrgSettingsClient({
           <ul className="font-lato text-text-secondary space-y-1 text-sm">
             {documents.map((doc) => (
               <li key={doc.id}>
-                <span className="text-text-muted">
-                  {isOneOf(DOC_TYPES, doc.doc_type)
-                    ? tApply(`docTypes.${doc.doc_type}`)
-                    : doc.doc_type}
-                  :
-                </span>{" "}
                 {doc.original_filename ?? t("uploadedDocument")}
               </li>
             ))}

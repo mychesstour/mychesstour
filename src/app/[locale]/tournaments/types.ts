@@ -1,3 +1,5 @@
+import type { EntryFee } from "@/lib/tournaments/entry-fees";
+
 export interface TournamentFormat {
   type: string;
   system: string;
@@ -20,24 +22,6 @@ export type ChessTitle =
   | "CM"
   | "WCM";
 
-export type EntryFees = {
-  standard: { amount_cents: number };
-  additional?: Array<{
-    type: string;
-    amount_cents: number;
-    valid_until?: string;
-    age_min?: number;
-    age_max?: number;
-    // Judged against the rating list matching the tournament's format — see
-    // resolvePlayerRating / checkRatingEligibility in ../utils.
-    rating_min?: number;
-    rating_max?: number;
-    gender?: "female";
-    oku?: boolean;
-    titles?: ChessTitle[];
-  }>;
-};
-
 export interface Tournament {
   id: string;
   slug: string;
@@ -54,9 +38,9 @@ export interface Tournament {
   format: TournamentFormat;
   time_control?: TimeControl;
   is_fide_rated: boolean;
-  is_mcf_rated: boolean;
-  entry_fees: EntryFees;
-  max_participants: number;
+  is_national_rated: boolean;
+  entry_fees: EntryFee[];
+  max_participants: number | null;
   current_participants: number;
   status: string;
   organizer: {

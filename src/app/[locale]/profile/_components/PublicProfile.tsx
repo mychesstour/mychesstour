@@ -94,7 +94,7 @@ export default function PublicProfile({ profile, isOwner }: Props) {
           </h1>
           {(profile.age != null ||
             profile.fide_id != null ||
-            profile.mcf_id != null) && (
+            profile.national_rating_id != null) && (
             <p className="font-lato text-text-muted mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm">
               {profile.age != null && (
                 <span>{t("age", { age: profile.age })}</span>
@@ -112,8 +112,8 @@ export default function PublicProfile({ profile, isOwner }: Props) {
                   </Link>
                 </span>
               )}
-              {profile.mcf_id != null && (
-                <span>{t("mcfId", { id: profile.mcf_id })}</span>
+              {profile.national_rating_id != null && (
+                <span>{t("mcfId", { id: profile.national_rating_id })}</span>
               )}
             </p>
           )}

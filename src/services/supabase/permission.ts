@@ -66,11 +66,12 @@ export type NavUser = {
 
 const getUserOrganizations = cache(
   async (userId: string): Promise<UserOrganization[]> => {
-    const { data } = await supabaseAdmin
-      .from("organization_memberships")
+    const supabase = await createClient();
+    const { data } = await supabase
+      .from("organization_staff")
       .select("organizations!inner(id, name, avatar_path), roles(name)")
       .eq("user_id", userId)
-      .eq("organizations.approval_status", "approved")
+      .not("organizations.approved_at", "is", null)
       .is("organizations.deleted_at", null)
       .order("joined_at", { ascending: true });
 
@@ -89,9 +90,9 @@ export const getNavUser = cache(async (): Promise<NavUser | null> => {
   if (!claims) return null;
   const [{ data }, organizations] = await Promise.all([
     supabaseAdmin
-      .from("users")
+      .from("players")
       .select("avatar_path")
-      .eq("id", claims.id)
+      .eq("user_id", claims.id)
       .maybeSingle(),
     getUserOrganizations(claims.id),
   ]);

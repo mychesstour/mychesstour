@@ -8,7 +8,7 @@
 -- there is something for the guardian not to inherit.
 --
 -- Covers:
---   A1  a guardian reads their active dependents' player_profiles,
+--   A1  a guardian reads their active dependents' players,
 --       registrations, payments and refunds; never a stranger's. Profile
 --       writes go through the API: the client can't write any profile, not
 --       even a dependent's (#951)
@@ -47,9 +47,9 @@ DECLARE
   v_reg_adult     uuid;
   v_reg_guardian  uuid;
   v_reg_stranger  uuid;
-  v_pay_child     uuid;
-  v_pay_adult     uuid;
-  v_pay_stranger  uuid;
+  v_pay_child     bigint;
+  v_pay_adult     bigint;
+  v_pay_stranger  bigint;
   v_g_child       uuid;
   v_g_adult       uuid;
   v_count         integer;
@@ -61,37 +61,35 @@ BEGIN
   v_helped := test.account('access-helped@test.local', 'Hal', 'Helped', v_helped_auth);
   v_stranger := test.account('access-stranger@test.local', 'Stan', 'Stranger', v_stranger_auth);
 
-  INSERT INTO guardianships (guardian_user_id, dependent_player_id, relationship, basis,
-                             terms_version, terms_accepted_at)
-    VALUES (v_guardian, test.pid(v_child), 'parent', 'minor', '2026-11-23', now())
+  INSERT INTO guardianships (guardian_user_id, dependent_player_id, relationship, basis)
+    VALUES (v_guardian, test.pid(v_child), 'parent', 'minor')
     RETURNING id INTO v_g_child;
-  INSERT INTO guardianships (guardian_user_id, dependent_player_id, relationship, basis,
-                             terms_version, terms_accepted_at, authorisation_method)
-    VALUES (v_guardian, test.pid(v_adult), 'carer', 'authorised', '2026-11-23', now(), 'player_invite')
+  INSERT INTO guardianships (guardian_user_id, dependent_player_id, relationship, basis, authorisation_method)
+    VALUES (v_guardian, test.pid(v_adult), 'carer', 'authorised', 'player_invite')
     RETURNING id INTO v_g_adult;
-  INSERT INTO guardianships (guardian_user_id, dependent_player_id, relationship, basis,
-                             terms_version, terms_accepted_at, authorisation_method)
-    VALUES (v_guardian, test.pid(v_helped), 'carer', 'authorised', '2026-11-23', now(), 'player_invite');
+  INSERT INTO guardianships (guardian_user_id, dependent_player_id, relationship, basis, authorisation_method)
+    VALUES (v_guardian, test.pid(v_helped), 'carer', 'authorised', 'player_invite');
 
   -- The helped adult's roles: a platform admin, and the owner of an
   -- organization other than the tournament's.
   INSERT INTO user_global_roles (user_id, role_id)
     SELECT v_adult, id FROM roles WHERE name = 'platform_admin';
-  INSERT INTO organizations (name, entity_type) VALUES ('ACCESS ADULT ORG', 'individual') RETURNING id INTO v_adult_org;
-  INSERT INTO organization_memberships (organization_id, user_id, role_id)
+  v_adult_org := test.organization('ACCESS ADULT ORG');
+  INSERT INTO organization_pricing_plans (organization_id, plan) VALUES (v_adult_org, 'standard');
+  INSERT INTO organization_staff (organization_id, user_id, role_id)
     SELECT v_adult_org, v_adult, id FROM roles WHERE name = 'owner' AND scope = 'organization';
 
-  INSERT INTO organizations (name, entity_type) VALUES ('ACCESS ORG', 'individual') RETURNING id INTO v_org;
+  v_org := test.organization('ACCESS ORG');
+  INSERT INTO organization_pricing_plans (organization_id, plan) VALUES (v_org, 'standard');
   INSERT INTO tournaments (
-    organization_id, name, venue_name, venue_state, venue_address,
+    organization_id, name, venue_name, venue_state, venue_city,
     start_date, end_date, registration_deadline,
-    format_type, rounds, pairing_system, base_minutes, increment_seconds, entry_fees, max_participants, status, slug, published_at, registration_closed_at
+    time_control_category, rounds, format, base_minutes, increment_seconds, max_participants, status, slug, published_at, registration_closed_at
   ) VALUES (
     v_org, 'ACCESS T', 'Venue', 'Selangor', 'Address',
     current_date + 30, current_date + 31, now() + interval '20 days',
     'classical', 9, 'swiss',
     90, 30,
-    '{"standard": {"amount_cents": 10000}}',
     100, 'published', 't-' || gen_random_uuid(), LEAST(now(), (now() + interval '20 days') - interval '1 day'), (now() + interval '20 days')
   ) RETURNING id INTO v_tournament;
 
@@ -99,30 +97,30 @@ BEGIN
   -- themselves.
   v_res := test.create_registration_with_payment(test.pid(v_child), v_tournament, 'standard', 10000, v_guardian);
   v_reg_child := (v_res->>'registration_id')::uuid;
-  v_pay_child := (v_res->>'payment_id')::uuid;
+  v_pay_child := (v_res->>'payment_id')::bigint;
   SELECT gross_amount_cents INTO v_gross FROM payments WHERE id = v_pay_child;
   PERFORM test.settle_registration_payment(v_pay_child, true, v_gross, 'fpx_b2c');
 
   v_res := test.create_registration_with_payment(test.pid(v_adult), v_tournament, 'standard', 10000);
   v_reg_adult := (v_res->>'registration_id')::uuid;
-  v_pay_adult := (v_res->>'payment_id')::uuid;
+  v_pay_adult := (v_res->>'payment_id')::bigint;
   PERFORM test.settle_registration_payment(v_pay_adult, true, v_gross, 'fpx_b2c');
 
   v_res := test.create_registration_with_payment(test.pid(v_guardian), v_tournament, 'standard', 10000);
   v_reg_guardian := (v_res->>'registration_id')::uuid;
-  PERFORM test.settle_registration_payment((v_res->>'payment_id')::uuid, true, v_gross, 'fpx_b2c');
+  PERFORM test.settle_registration_payment((v_res->>'payment_id')::bigint, true, v_gross, 'fpx_b2c');
 
   v_res := test.create_registration_with_payment(test.pid(v_stranger), v_tournament, 'standard', 10000);
   v_reg_stranger := (v_res->>'registration_id')::uuid;
-  v_pay_stranger := (v_res->>'payment_id')::uuid;
+  v_pay_stranger := (v_res->>'payment_id')::bigint;
   PERFORM test.settle_registration_payment(v_pay_stranger, true, v_gross, 'visa');
 
-  INSERT INTO refunds (registration_id, refund_amount_cents, reason, requested_by)
-    VALUES (v_reg_child, v_gross, 'tournament_cancelled', v_guardian),
-           (v_reg_adult, v_gross, 'tournament_cancelled', v_adult),
-           (v_reg_stranger, v_gross, 'tournament_cancelled', v_stranger);
+  INSERT INTO refunds (registration_id, payment_id, reason)
+    VALUES (v_reg_child, (SELECT current_payment_id FROM registrations WHERE id = v_reg_child), 'tournament_cancelled'),
+           (v_reg_adult, (SELECT current_payment_id FROM registrations WHERE id = v_reg_adult), 'tournament_cancelled'),
+           (v_reg_stranger, (SELECT current_payment_id FROM registrations WHERE id = v_reg_stranger), 'tournament_cancelled');
 
-  IF (SELECT user_id FROM payments WHERE id = v_pay_child) <> v_guardian THEN
+  IF (SELECT user_id FROM test.payment_lines WHERE id = v_pay_child) <> v_guardian THEN
     RAISE EXCEPTION 'SETUP FAIL: the child''s payment is not the guardian''s';
   END IF;
   IF NOT EXISTS (SELECT 1 FROM audit_logs WHERE table_name = 'users' AND record_id = v_adult::text) THEN
@@ -141,22 +139,22 @@ BEGIN
     RAISE EXCEPTION 'A1 FAIL: can_act_for allowed a stranger';
   END IF;
 
-  SELECT count(*) INTO v_count FROM player_profiles
-    WHERE id IN (test.pid(v_guardian), v_child, test.pid(v_adult), test.pid(v_helped));
+  SELECT count(*) INTO v_count FROM player_details
+    WHERE player_id IN (test.pid(v_guardian), v_child, test.pid(v_adult), test.pid(v_helped));
   IF v_count <> 4 THEN
     RAISE EXCEPTION 'A1 FAIL: guardian sees % of 4 own and dependent profiles', v_count;
   END IF;
-  IF EXISTS (SELECT 1 FROM player_profiles WHERE user_id = v_stranger) THEN
+  IF EXISTS (SELECT 1 FROM player_details WHERE player_id = test.pid(v_stranger)) THEN
     RAISE EXCEPTION 'A1 FAIL: guardian read a stranger''s profile';
   END IF;
 
   BEGIN
-    UPDATE player_profiles SET nationality = 'MY' WHERE id = v_child;
+    UPDATE players SET nationality = 'MY' WHERE id = v_child;
     RAISE EXCEPTION 'A1 FAIL: the client updated a dependent''s profile';
   EXCEPTION WHEN insufficient_privilege THEN NULL;
   END;
   BEGIN
-    INSERT INTO player_profiles (first_name, last_name) VALUES ('Nia', 'Newborn');
+    INSERT INTO players (first_name, last_name) VALUES ('Nia', 'Newborn');
     RAISE EXCEPTION 'A1 FAIL: the client inserted a dependent''s profile';
   EXCEPTION WHEN insufficient_privilege THEN NULL;
   END;
@@ -190,14 +188,14 @@ BEGIN
   IF EXISTS (SELECT 1 FROM user_global_roles WHERE user_id = v_adult) THEN
     RAISE EXCEPTION 'A2 FAIL: guardian read a dependent''s platform role';
   END IF;
-  IF has_global_permission('platform.manage') THEN
+  IF has_global_permission('platform.user.read') THEN
     RAISE EXCEPTION 'A2 FAIL: guardian inherited the platform admin permission';
   END IF;
-  IF EXISTS (SELECT 1 FROM organization_memberships WHERE organization_id = v_adult_org) THEN
+  IF EXISTS (SELECT 1 FROM organization_staff WHERE organization_id = v_adult_org) THEN
     RAISE EXCEPTION 'A2 FAIL: guardian read the dependent''s organization membership';
   END IF;
   IF is_org_member(v_adult_org)
-     OR has_org_permission(v_adult_org, 'org.manage') THEN
+     OR has_org_permission(v_adult_org, 'org.update') THEN
     RAISE EXCEPTION 'A2 FAIL: guardian inherited the dependent''s organization';
   END IF;
   IF EXISTS (SELECT 1 FROM audit_logs
@@ -211,7 +209,7 @@ BEGIN
   IF can_act_for(test.pid(v_guardian)) OR can_act_for(test.pid(v_child)) THEN
     RAISE EXCEPTION 'A3 FAIL: a dependent can act for their guardian, or another dependent';
   END IF;
-  SELECT count(*) INTO v_count FROM player_profiles;
+  SELECT count(*) INTO v_count FROM player_details;
   IF v_count <> 1 THEN
     RAISE EXCEPTION 'A3 FAIL: dependent sees % profiles (expected own only)', v_count;
   END IF;
@@ -232,7 +230,7 @@ BEGIN
   IF can_act_for(test.pid(v_child)) OR can_act_for(test.pid(v_adult)) THEN
     RAISE EXCEPTION 'A4 FAIL: can_act_for still allows a revoked or claimed guardianship';
   END IF;
-  IF EXISTS (SELECT 1 FROM player_profiles WHERE id IN (v_child, test.pid(v_adult))) THEN
+  IF EXISTS (SELECT 1 FROM player_details WHERE player_id IN (v_child, test.pid(v_adult))) THEN
     RAISE EXCEPTION 'A4 FAIL: guardian still reads a former dependent''s profile';
   END IF;
   IF EXISTS (SELECT 1 FROM registrations WHERE id IN (v_reg_child, v_reg_adult))
@@ -242,7 +240,7 @@ BEGIN
   END IF;
   IF NOT EXISTS (SELECT 1 FROM registrations WHERE id = v_reg_guardian)
      OR NOT EXISTS (SELECT 1 FROM payments WHERE id = v_pay_child)
-     OR NOT EXISTS (SELECT 1 FROM player_profiles WHERE user_id = v_helped) THEN
+     OR NOT EXISTS (SELECT 1 FROM player_details WHERE player_id = test.pid(v_helped)) THEN
     RAISE EXCEPTION 'A4 FAIL: guardian lost their own rows, or an unrelated active dependent''s';
   END IF;
   RAISE NOTICE 'A4 PASS: revoked and claimed guardianships stop counting at once';

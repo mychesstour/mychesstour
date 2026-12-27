@@ -42,7 +42,7 @@ async function handlePost(
   const supabase = await createClient();
   const { data: isAdmin, error: permissionError } = await supabase.rpc(
     "has_global_permission",
-    { p_permission: "platform.manage" },
+    { p_permission: "platform.payout.send" },
   );
   if (permissionError) {
     return internalErrorResponse(
@@ -58,7 +58,7 @@ async function handlePost(
   // getting executePayout's bare "skipped".
   const { data: payout, error } = await supabaseAdmin
     .from("payouts")
-    .select("approval, status, processed_at, chip_send_instruction_id")
+    .select("status, processed_at, chip_send_instruction_id")
     .eq("id", id)
     .maybeSingle();
   if (error) {
@@ -73,9 +73,7 @@ async function handlePost(
   if (!canResend(payout)) {
     return errorResponse(
       "NOT_RESENDABLE",
-      payout.approval !== "approved"
-        ? "Only an approved payout can be sent."
-        : "This payout is already with CHIP or settled.",
+      "This payout is already with CHIP or settled.",
       409,
     );
   }

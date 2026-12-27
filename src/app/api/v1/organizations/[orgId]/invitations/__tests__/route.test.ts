@@ -55,7 +55,7 @@ describe("GET /api/v1/organizations/:orgId/invitations", () => {
         id: INV_ID,
         email: "farid@example.com",
         status: "pending",
-        created_at: "2026-11-17T00:00:00Z",
+        sent_at: "2026-11-17T00:00:00Z",
         expires_at: FUTURE,
         roles: { name: "admin" },
         inviter: { first_name: "Aisha", last_name: "Rahman" },
@@ -64,16 +64,16 @@ describe("GET /api/v1/organizations/:orgId/invitations", () => {
         id: "eeeeeeee-0000-0000-0000-000000000002",
         email: "old@example.com",
         status: "pending",
-        created_at: "2026-10-01T00:00:00Z",
+        sent_at: "2026-10-01T00:00:00Z",
         expires_at: PAST,
-        roles: { name: "member" },
+        roles: { name: "admin" },
         inviter: null,
       },
     ];
 
     const res = await GET(req(), { params: Promise.resolve({ orgId: ORG_ID }) });
 
-    expect(mockAuthorize).toHaveBeenCalledWith(ORG_ID, "org.invite");
+    expect(mockAuthorize).toHaveBeenCalledWith(ORG_ID, "staff.invite");
     expect(builder.eq).toHaveBeenCalledWith("organization_id", ORG_ID);
     expect(builder.eq).toHaveBeenCalledWith("status", "pending");
     expect(res.status).toBe(200);
@@ -82,7 +82,7 @@ describe("GET /api/v1/organizations/:orgId/invitations", () => {
       id: INV_ID,
       email: "farid@example.com",
       role: "admin",
-      invited_at: "2026-11-17T00:00:00Z",
+      sent_at: "2026-11-17T00:00:00Z",
       expires_at: FUTURE,
       days_left: 10,
       expired: false,
@@ -116,7 +116,7 @@ describe("DELETE /api/v1/organizations/:orgId/invitations/:id", () => {
   it("revokes the invitation as the acting user", async () => {
     const res = await del();
     expect(res.status).toBe(200);
-    expect(mockAuthorize).toHaveBeenCalledWith(ORG_ID, "org.invite");
+    expect(mockAuthorize).toHaveBeenCalledWith(ORG_ID, "staff.invite");
     expect(mockRpc).toHaveBeenCalledWith("revoke_organization_invitation", {
       p_invitation_id: INV_ID,
       p_org_id: ORG_ID,

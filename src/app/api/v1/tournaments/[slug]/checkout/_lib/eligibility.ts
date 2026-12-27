@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import type { EntryFees } from "@/app/[locale]/tournaments/types";
+import { ageCountingOf, type AgeCutoff } from "@/lib/tournaments/age-cutoff";
+import { entryFeePeriod, type EntryFee } from "@/lib/tournaments/entry-fees";
 import {
   checkFeeTierEligibility,
   checkParticipantAge,
@@ -7,19 +8,19 @@ import {
   checkRestrictions,
   normalizeRestrictions,
   type EligibilityProfile,
-  type FeeTier,
   type PlayerSubject,
 } from "@/app/api/v1/tournaments/[slug]/registrations/validators";
 
 export interface CheckoutTournament {
   id: string;
   name: string;
-  entry_fees: EntryFees;
+  entry_fees: EntryFee[];
   start_date: string;
+  age_cutoff: AgeCutoff | null;
   restrictions: unknown;
-  format_type: string | null;
+  time_control_category: string | null;
   is_fide_rated: boolean | null;
-  is_mcf_rated: boolean | null;
+  is_national_rated: boolean | null;
 }
 
 export interface CheckoutParticipant {
@@ -29,18 +30,8 @@ export interface CheckoutParticipant {
   profile: EligibilityProfile | null;
 }
 
-type AdditionalTier = NonNullable<EntryFees["additional"]>[number];
-
-type Tier =
-  | (FeeTier & {
-      type: "standard";
-      amount_cents: number;
-      valid_until?: undefined;
-    })
-  | AdditionalTier;
-
 export type ItemCheck =
-  | { ok: true; amountCents: number }
+  | { ok: true; feeTier: string }
   | { ok: false; response: NextResponse };
 
 function invalidTier(message: string): ItemCheck {
@@ -53,24 +44,14 @@ function invalidTier(message: string): ItemCheck {
   };
 }
 
-function findTier(fees: EntryFees, feeTier: string): Tier | null {
-  if (feeTier === "standard") {
-    return { type: "standard", amount_cents: fees.standard.amount_cents };
-  }
-  return (fees.additional ?? []).find((t) => t.type === feeTier) ?? null;
-}
-
 export function checkItem(
   tournament: CheckoutTournament,
-  feeTier: string,
+  entryFeeId: number,
   participant: CheckoutParticipant,
   now: Date,
 ): ItemCheck {
-  const tier = findTier(tournament.entry_fees, feeTier);
-  if (!tier) return invalidTier(`Invalid fee tier: ${feeTier}`);
-  if (tier.valid_until && new Date(tier.valid_until) < now) {
-    return invalidTier("This fee tier has expired");
-  }
+  const fee = tournament.entry_fees.find((f) => f.id === entryFeeId);
+  if (!fee) return invalidTier(`Invalid entry fee: ${entryFeeId}`);
 
   const ageError = checkParticipantAge({
     has_account: participant.hasAccount,
@@ -78,11 +59,11 @@ export function checkItem(
   });
   if (ageError) return { ok: false, response: ageError };
 
-  const startDate = new Date(tournament.start_date);
+  const ageCounting = ageCountingOf(tournament);
   const ratingContext = {
-    formatType: tournament.format_type ?? "",
+    formatType: tournament.time_control_category ?? "",
     isFideRated: tournament.is_fide_rated === true,
-    isMcfRated: tournament.is_mcf_rated === true,
+    isMcfRated: tournament.is_national_rated === true,
   };
 
   const restrictions = normalizeRestrictions(tournament.restrictions);
@@ -91,16 +72,16 @@ export function checkItem(
       restrictions,
       participant.profile,
       ratingContext,
-      startDate,
+      ageCounting,
       participant.subject,
     );
     if (restrictionError) return { ok: false, response: restrictionError };
   }
 
   const tierError = checkFeeTierEligibility(
-    tier,
+    fee,
     participant.profile,
-    startDate,
+    ageCounting,
     ratingContext,
     participant.subject,
   );
@@ -109,12 +90,14 @@ export function checkItem(
   const ratedError = checkRatedRequirements(
     {
       is_fide_rated: tournament.is_fide_rated === true,
-      is_mcf_rated: tournament.is_mcf_rated === true,
+      is_national_rated: tournament.is_national_rated === true,
     },
     participant.profile,
     participant.subject,
   );
   if (ratedError) return { ok: false, response: ratedError };
 
-  return { ok: true, amountCents: tier.amount_cents };
+  const earlyBird =
+    fee.tier === "standard" && entryFeePeriod(fee, now) === "early_bird";
+  return { ok: true, feeTier: earlyBird ? "early_bird" : fee.tier };
 }

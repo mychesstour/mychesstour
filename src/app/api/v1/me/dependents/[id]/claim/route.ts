@@ -19,6 +19,8 @@ import {
 import {
   accountClaimErrorResponse,
   accountClaimUrl,
+  cancelAccountHandover,
+  startAccountHandover,
 } from "@/services/guardianship/account-claims";
 import { apiLocale, errorText, withRequestLocale } from "@/i18n/api-locale";
 
@@ -61,7 +63,7 @@ async function resolve(
 
 async function guardianName(guardianId: string): Promise<string> {
   const { data } = await supabaseAdmin
-    .from("player_profiles")
+    .from("players")
     .select("first_name, last_name")
     .eq("user_id", guardianId)
     .maybeSingle();
@@ -87,7 +89,7 @@ async function handlePost(
   const limited = await enforceRateLimit("accountClaim", request, guardianId);
   if (limited) return limited;
 
-  let body: { email?: unknown };
+  let body: { target_email?: unknown };
   try {
     body = await request.json();
   } catch {
@@ -97,9 +99,11 @@ async function handlePost(
     );
   }
 
-  const email =
-    typeof body?.email === "string" ? body.email.trim().toLowerCase() : "";
-  if (!validateEmail(email) || email.length > 255) {
+  const targetEmail =
+    typeof body?.target_email === "string"
+      ? body.target_email.trim().toLowerCase()
+      : "";
+  if (!validateEmail(targetEmail) || targetEmail.length > 255) {
     return NextResponse.json(
       {
         error: {
@@ -112,19 +116,18 @@ async function handlePost(
   }
 
   const token = generateInvitationToken();
-  const { data, error } = await supabaseAdmin.rpc("create_account_claim", {
-    p_guardian_user_id: guardianId,
-    p_dependent_player_id: dependent.id,
-    p_email: email,
-    p_token_hash: hashInvitationToken(token),
+  const { data: claim, error } = await startAccountHandover({
+    guardianId,
+    dependentId: dependent.id,
+    targetEmail,
+    tokenHash: hashInvitationToken(token),
   });
   if (error) return accountClaimErrorResponse(error, "starting a handover");
-  const claim = data as { email: string; expires_at: string };
 
   let emailSent = true;
   try {
     await sendAccountClaimEmail(
-      claim.email,
+      claim.target_email,
       {
         playerName: dependent.first_name,
         guardianName: await guardianName(guardianId),
@@ -140,7 +143,7 @@ async function handlePost(
   return NextResponse.json(
     {
       data: {
-        email: claim.email,
+        target_email: claim.target_email,
         expires_at: claim.expires_at,
         email_sent: emailSent,
       },
@@ -157,10 +160,7 @@ async function handleDelete(
   const resolved = await resolve(context, label);
   if (!resolved.ok) return resolved.response;
 
-  const { data, error } = await supabaseAdmin.rpc("cancel_account_claim", {
-    p_guardian_user_id: resolved.guardianId,
-    p_dependent_player_id: resolved.dependent.id,
-  });
+  const { data, error } = await cancelAccountHandover(resolved.dependent.id);
   if (error) return accountClaimErrorResponse(error, "cancelling a handover");
 
   return NextResponse.json({ data: { cancelled: data === true } });

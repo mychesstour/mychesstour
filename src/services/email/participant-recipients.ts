@@ -101,15 +101,15 @@ export async function loadParticipantRecipientsFor(
 
   const [participants, guardians] = await Promise.all([
     supabaseAdmin
-      .from("player_profiles")
+      .from("players")
       .select(
-        "id, contact_email, first_name, last_name, account:users!user_id(email, locale)",
+        "id, first_name, last_name, ...player_details(contact_email), account:users!user_id(email, locale)",
       )
       .in("id", ids),
     supabaseAdmin
       .from("guardianships")
       .select(
-        "dependent_player_id, guardian:users!guardian_user_id(email, locale, ...player_profiles!user_id(first_name))",
+        "dependent_player_id, guardian:users!guardian_user_id(email, locale, ...players!user_id(first_name))",
       )
       .in("dependent_player_id", ids)
       .eq("status", "active"),

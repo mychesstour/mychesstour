@@ -1,88 +1,62 @@
 // @vitest-environment jsdom
 import React from "react";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import PrizesStep, { formFunders } from "../steps/PrizesStep";
-import { TournamentWizardProvider, useTournamentWizard } from "../TournamentWizardContext";
-import type { PersistedState, PrizesData } from "../../types";
+import PrizesStep from "../steps/PrizesStep";
+import {
+  TournamentWizardProvider,
+  useTournamentWizard,
+} from "../TournamentWizardContext";
 
-const ORG_ID = "11111111-1111-4111-8111-111111111111";
+const PRIZES_STEP = 3;
+const EMPTY = "Add at least one prize, or remove this category.";
 
-const PRIZES: PrizesData = {
-  categories: [
-    {
-      id: "c1",
-      name: "Open",
-      prizes: [{ id: "p1", placement: "1st", amount: 300 }],
-      fundingSource: "sponsor",
-      funderName: "Acme",
-    },
-    {
-      id: "c2",
-      name: "Veterans",
-      prizes: [{ id: "p2", placement: "1st", amount: 0 }],
-      fundingSource: "sponsor",
-      funderName: "Placeholder Co",
-    },
-  ],
-  specialPrizes: [
-    { id: "s1", name: "Best Junior", amount: 50, fundingSource: "sponsor", funderName: " ACME " },
-    { id: "s2", name: "Best Female", amount: 20, fundingSource: "grant", funderName: "Ministry" },
-  ],
-  distribution: "platform",
-  funderEmails: { acme: "pay@acme.test" },
-};
-
-// WizardShell mounts a step only once the context has hydrated, and the step
-// takes its form from the context then; mirror that.
-function Hydrated() {
-  const { isHydrated } = useTournamentWizard();
-  return isHydrated ? <PrizesStep /> : null;
-}
-
-function renderStep(prizesData: PrizesData) {
-  return render(
-    <TournamentWizardProvider
-      orgId={ORG_ID}
-      initialData={{ prizesData } as PersistedState}
-      editStage="draft"
-    >
-      <Hydrated />
-    </TournamentWizardProvider>,
+function Step() {
+  const { isHydrated, triggerStepHandler, prizesData } = useTournamentWizard();
+  if (!isHydrated) return null;
+  return (
+    <>
+      <PrizesStep />
+      <button type="button" onClick={() => triggerStepHandler(PRIZES_STEP)}>
+        Next
+      </button>
+      <output>{prizesData.categories.map((c) => c.name).join()}</output>
+    </>
   );
 }
 
-beforeEach(() => sessionStorage.clear());
-afterEach(() => cleanup());
+const click = (name: string) =>
+  fireEvent.click(screen.getByRole("button", { name }));
 
-describe("formFunders", () => {
-  it("names each funder of a prize with money once, in order", () => {
-    expect(formFunders(PRIZES)).toEqual([
-      { key: "acme", name: "Acme" },
-      { key: "ministry", name: "Ministry" },
-    ]);
-  });
+afterEach(() => {
+  cleanup();
+  sessionStorage.clear();
 });
 
-describe("PrizesStep sponsor contacts", () => {
-  it("asks for each funder's address when the platform distributes the prizes", async () => {
-    renderStep(PRIZES);
-    const acme = (await screen.findByLabelText("Acme email")) as HTMLInputElement;
-    expect(acme.value).toBe("pay@acme.test");
-    expect(screen.getByLabelText("Ministry email")).toBeTruthy();
-    expect(screen.queryByLabelText("Placeholder Co email")).toBeNull();
-  });
+describe("PrizesStep", () => {
+  it("doesn't continue with a category that has no prizes", () => {
+    render(
+      <TournamentWizardProvider orgId="org-1" commission={null}>
+        <Step />
+      </TournamentWizardProvider>,
+    );
+    click("+ Add Prize Category");
+    fireEvent.change(screen.getByPlaceholderText("Category name"), {
+      target: { value: "Open" },
+    });
+    click("Remove prize row");
+    expect(screen.queryByText(EMPTY)).toBeNull();
 
-  it("asks for none when the organizer pays the winners", async () => {
-    renderStep({ ...PRIZES, distribution: "organizer" });
-    await screen.findByText("Prize Distribution");
-    expect(screen.queryByText("Sponsor Payment Links")).toBeNull();
-  });
+    click("Next");
+    expect(screen.getByText(EMPTY)).toBeDefined();
+    expect(screen.getByRole("status").textContent).toBe("");
 
-  it("appears once the organizer hands distribution to the platform", async () => {
-    renderStep({ ...PRIZES, distribution: "organizer" });
-    fireEvent.click(await screen.findByLabelText(/MY Chess Tour distributes the prizes/));
-    expect(screen.getByText("Sponsor Payment Links")).toBeTruthy();
-    expect(screen.getByLabelText("Acme email")).toBeTruthy();
+    click("+ Add Prize");
+    expect(screen.queryByText(EMPTY)).toBeNull();
+    fireEvent.change(screen.getByPlaceholderText("0"), {
+      target: { value: "100" },
+    });
+    click("Next");
+    expect(screen.getByRole("status").textContent).toBe("Open");
   });
 });

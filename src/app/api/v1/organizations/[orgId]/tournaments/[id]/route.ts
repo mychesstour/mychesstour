@@ -1,5 +1,9 @@
+import {
+  DEFAULT_AGE_CUTOFF,
+  isAgeCutoff,
+} from "@/lib/tournaments/age-cutoff";
 import { supabaseAdmin } from "@/services/supabase/admin";
-import { getAuthClaims } from "@/services/supabase/permission";
+import { getAuthClaims, hasOrgPermission } from "@/services/supabase/permission";
 import { getTournamentManageData } from "@/app/[locale]/my/organizations/[orgId]/tournaments/[id]/_data/getTournamentManageData";
 import {
   PURGE_PROFILE,
@@ -31,25 +35,57 @@ import {
 import { revalidateTag } from "next/cache";
 import { NextRequest, NextResponse } from "next/server";
 import { internalErrorResponse } from "@/lib/http/internal-error";
+import {
+  entryFeeInputOf,
+  sameEntryFees,
+  sortedEntryFees,
+  type EntryFeeInput,
+} from "@/lib/tournaments/entry-fees";
+import {
+  entryFeesErrorResponse,
+  parseEntryFees,
+} from "@/app/api/v1/organizations/_lib/entry-fees";
+import {
+  prizeCategoryInputsOf,
+  samePrizeCategories,
+  type PrizeCategoryInput,
+  type PrizeCategoryRow,
+} from "@/lib/tournaments/prizes";
+import {
+  parsePrizes,
+  prizesErrorResponse,
+} from "@/app/api/v1/organizations/_lib/prizes";
+import {
+  parseSchedule,
+  scheduleErrorResponse,
+} from "@/app/api/v1/organizations/_lib/schedule";
+import { sameSchedule, type ScheduleItem } from "@/lib/tournaments/schedule";
 import { hasPaidRegistration } from "@/services/payments/paid-registration";
-import { loadPrizePoolPosition } from "@/services/prizes/pool";
-import { syncPrizeFundingRequests } from "@/services/prizes/funding-requests";
-import type { PrizesJson } from "@/lib/tournaments/prize-funding";
 import { withAuditContext } from "@/services/supabase/audit-context";
 import type { Json, TablesUpdate } from "@/services/supabase/database";
-import { errorText, lockMessage, withRequestLocale } from "@/i18n/api-locale";
-import { normalizeRestrictions } from "@/lib/tournaments/restrictions";
+import { errorText, refusalMessage, withRequestLocale } from "@/i18n/api-locale";
+import {
+  RESTRICTION_COLUMN_KEYS,
+  restrictionColumnsFromInput,
+} from "@/lib/tournaments/restrictions";
 import { optionalText } from "@/lib/text/optional-text";
+import {
+  isTournamentNameTaken,
+  tournamentNameTakenResponse,
+} from "@/app/api/v1/organizations/_lib/tournament-name";
+import {
+  deadlineLateResponse,
+  isDeadlineLate,
+} from "@/app/api/v1/organizations/_lib/deadline-late";
 import {
   FORMAT_COLUMN_KEYS,
   TIME_CONTROL_COLUMN_KEYS,
   formatColumnsFromInput,
+  maxParticipantsFromInput,
+  roundsFromInput,
   timeControlColumnsFromInput,
+  timeControlFitsCategory,
 } from "@/lib/tournaments/format";
-
-/** Live to the organizer: published, or published and waiting for its prize pool. */
-const isOutOfDraft = (status: string) =>
-  status === "published" || status === "pending_funding";
 
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -74,7 +110,6 @@ async function handleGet(
 interface FormatInput {
   type?: string;
   system?: string;
-  rounds?: number;
 }
 
 interface TimeControlInput {
@@ -83,11 +118,6 @@ interface TimeControlInput {
   delay_seconds?: number;
 }
 
-type EntryFeesInput = {
-  standard?: { amount_cents?: number };
-  additional?: Json[];
-};
-
 type Restriction = {
   type: string;
   value?: string;
@@ -95,39 +125,36 @@ type Restriction = {
   max?: number | null;
 };
 
-type PrizesInput = {
-  categories?: Json[];
-  special?: Json[];
-};
-
 interface UpdateTournamentBody {
   name?: unknown;
   description?: unknown;
   venue_name?: unknown;
   venue_state?: unknown;
-  venue_address?: unknown;
+  venue_city?: unknown;
   venue_country?: unknown;
   // No `timezone`: it is derived from venue_country + venue_state, not accepted.
   format?: FormatInput;
+  rounds?: unknown;
   time_control?: TimeControlInput;
   start_date?: unknown;
   end_date?: unknown;
   registration_deadline?: unknown;
   max_participants?: unknown;
   is_fide_rated?: unknown;
-  is_mcf_rated?: unknown;
-  entry_fees?: EntryFeesInput;
-  prizes?: PrizesInput;
+  is_national_rated?: unknown;
+  entry_fees?: unknown;
+  prizes?: unknown;
   restrictions?: Restriction[];
+  age_cutoff?: unknown;
+  schedule?: unknown;
 }
 
 async function resolvePermission(
   orgId: string,
-  userId: string,
 ): Promise<NextResponse | null> {
   const { data: org, error: orgError } = await supabaseAdmin
     .from("organizations")
-    .select("id, approval_status")
+    .select("id, approved_at")
     .eq("id", orgId)
     .is("deleted_at", null)
     .single();
@@ -145,7 +172,7 @@ async function resolvePermission(
     );
   }
 
-  if (org.approval_status !== "approved") {
+  if (org.approved_at === null) {
     return NextResponse.json(
       {
         error: {
@@ -157,23 +184,7 @@ async function resolvePermission(
     );
   }
 
-  const { data: membership, error: memberError } = await supabaseAdmin
-    .from("organization_memberships")
-    .select("roles!inner(name)")
-    .eq("organization_id", orgId)
-    .eq("user_id", userId)
-    .single();
-
-  if (memberError || !membership) {
-    return NextResponse.json(
-      { error: { code: "FORBIDDEN", message: errorText("accessDenied") } },
-      { status: 403 },
-    );
-  }
-
-  const roleName = membership.roles
-    ?.name;
-  if (roleName !== "owner" && roleName !== "admin") {
+  if (!(await hasOrgPermission(orgId, "tournament.update"))) {
     return NextResponse.json(
       {
         error: {
@@ -190,6 +201,9 @@ async function resolvePermission(
 
 interface ExistingTournament extends PublishableTournament {
   id: string;
+  entry_fees: EntryFeeInput[];
+  schedule: ScheduleItem[];
+  prizes: PrizeCategoryInput[];
   status: string;
   start_date: string;
   end_date: string;
@@ -247,6 +261,7 @@ function deepEquals(a: unknown, b: unknown): boolean {
 const COLUMNS_OF_FIELD: Partial<Record<EditableField, readonly string[]>> = {
   format: FORMAT_COLUMN_KEYS,
   time_control: TIME_CONTROL_COLUMN_KEYS,
+  restrictions: RESTRICTION_COLUMN_KEYS,
 };
 
 function invalidFormatResponse(): NextResponse {
@@ -270,6 +285,21 @@ function changedFields(
       );
     }
     if (!(f in patch)) return false;
+    if (f === "entry_fees") {
+      return !sameEntryFees(
+        patch.entry_fees as EntryFeeInput[],
+        existing.entry_fees,
+      );
+    }
+    if (f === "schedule") {
+      return !sameSchedule(patch.schedule as ScheduleItem[], existing.schedule);
+    }
+    if (f === "prizes") {
+      return !samePrizeCategories(
+        patch.prizes as PrizeCategoryInput[],
+        existing.prizes,
+      );
+    }
     // An instant: the client sends `...Z`, the column reads back `...+00:00`.
     if (f === "registration_deadline") {
       const next = patch[f] as string | null;
@@ -285,7 +315,8 @@ function changedFields(
 
 /**
  * Refuses a change to a field the edit policy has locked, and a decrease to
- * one it has made increase-only (capacity, once someone has paid). Which
+ * one it has made increase-only (the deadline once published; capacity and
+ * prizes once someone has paid). Which
  * fields lock when, and why, is in src/lib/tournaments/edit-policy.ts.
  *
  * The paid-registration stage is also enforced by guard_tournament_paid_fields
@@ -333,7 +364,7 @@ async function checkEditFreeze(
     {
       error: {
         code: "CONFLICT",
-        message: lockMessage(stage),
+        message: refusalMessage(stage, refused),
         // The organizer needs to know WHICH fields were refused.
         details: refused,
       },
@@ -356,9 +387,11 @@ function checkStillPublishable(
   patch: Record<string, unknown>,
   changed: EditableField[],
 ): NextResponse | null {
-  if (!isOutOfDraft(existing.status)) return null;
+  if (existing.status !== "published") return null;
 
   const merged = { ...existing, ...patch } as ExistingTournament;
+  const scheduleMoves =
+    !("schedule" in patch) && changed.includes("start_date");
   const options = {
     today: getTodayInTimeZone(resolveTimeZone(merged.timezone)),
     now: new Date().toISOString(),
@@ -368,9 +401,10 @@ function checkStillPublishable(
     requireFutureDeadline: changed.includes("registration_deadline"),
   };
   const before = new Set(validatePublishable(existing, options));
-  const introduced = validatePublishable(merged, options).filter(
-    (e) => !before.has(e),
-  );
+  const introduced = validatePublishable(
+    { ...merged, schedule: scheduleMoves ? undefined : merged.schedule },
+    options,
+  ).filter((e) => !before.has(e));
   if (introduced.length === 0) return null;
 
   return NextResponse.json(
@@ -382,47 +416,6 @@ function checkStillPublishable(
       },
     },
     { status: 422 },
-  );
-}
-
-/**
- * Refuses taking prize distribution away from the platform once sponsors have
- * paid into the pool: that money is held for the winners, and handing the
- * payout back to the organizer would strand it. Before anything is paid in, the
- * switch is allowed (and lists a pending tournament, which no longer needs
- * funding).
- *
- * Returns a 409 response when refused, else null.
- */
-async function checkDistributionSwitch(
-  tournamentId: string,
-  existing: ExistingTournament,
-  patch: Record<string, unknown>,
-  changed: EditableField[],
-): Promise<NextResponse | null> {
-  if (!changed.includes("prizes")) return null;
-  const before = (existing.prizes as PrizesJson | null)?.distribution;
-  const after = (patch.prizes as PrizesJson | null)?.distribution;
-  if (before !== "platform" || after === "platform") return null;
-
-  const pool = await loadPrizePoolPosition(tournamentId);
-  if (!pool.ok) {
-    return internalErrorResponse(
-      "PATCH /api/v1/organizations/[orgId]/tournaments/[id]: prize pool",
-      pool.error,
-    );
-  }
-  if (pool.position.funded_cents <= 0) return null;
-
-  return NextResponse.json(
-    {
-      error: {
-        code: "CONFLICT",
-        message:
-          errorText("sponsorsPaidPlatform"),
-      },
-    },
-    { status: 409 },
   );
 }
 
@@ -444,19 +437,6 @@ function seatsTakenFrom(error: {
   if (error.code !== "P0001") return null;
   const match = CAPACITY_BELOW_TAKEN.exec(error.message);
   return match ? Number(match[1]) : null;
-}
-
-const PRIZES_IN_CHECKOUT = /^PRIZES_IN_CHECKOUT: /;
-
-/**
- * True when the update was refused for raising a platform-distributed pool's
- * prizes beyond what the funders have paid in while a player is mid-checkout
- * (guard_tournament_prizes_in_checkout, 003_functions_triggers.sql). Like the
- * capacity floor, only the trigger can answer this: it counts the live holds
- * under the tournament row lock.
- */
-function isPrizesInCheckout(error: { code?: string; message: string }): boolean {
-  return error.code === "P0001" && PRIZES_IN_CHECKOUT.test(error.message);
 }
 
 function isFilled(value: unknown): value is string {
@@ -516,7 +496,7 @@ async function handlePatch(
     );
   }
 
-  const permissionError = await resolvePermission(orgId, claims.id);
+  const permissionError = await resolvePermission(orgId);
   if (permissionError) return permissionError;
 
   const { data: existing, error: tournamentError } = await supabaseAdmin
@@ -527,7 +507,7 @@ async function handlePatch(
       // row as it will be after the patch, so both need the current values.
       // venue_country/venue_state are also needed because the timezone is
       // derived from the pair, and a patch may only carry one half of it.
-      "id, status, name, description, venue_name, venue_address, venue_state, venue_country, timezone, start_date, end_date, registration_deadline, registration_closed_at, format_type, rounds, pairing_system, base_minutes, increment_seconds, delay_seconds, is_fide_rated, is_mcf_rated, restrictions, entry_fees, prizes, max_participants, commission_rate",
+      "id, status, name, description, venue_name, venue_city, venue_state, venue_country, timezone, start_date, end_date, registration_deadline, registration_closed_at, time_control_category, rounds, format, base_minutes, increment_seconds, delay_seconds, is_fide_rated, is_national_rated, max_rating, min_age, max_age, age_cutoff, nationality, gender, max_participants, fees:tournament_entry_fees(*), schedule:tournament_schedules(title, starts_at, ends_at), prize_categories:tournament_prize_categories(id, name, sort_order, prizes:tournament_prizes(id, placement, cash_cents, items, description))",
     )
     .eq("id", id)
     .eq("organization_id", orgId)
@@ -556,7 +536,11 @@ async function handlePatch(
     );
   }
 
-  const patch: TablesUpdate<"tournaments"> = {};
+  const patch: TablesUpdate<"tournaments"> & {
+    entry_fees?: EntryFeeInput[];
+    schedule?: ScheduleItem[];
+    prizes?: PrizeCategoryInput[];
+  } = {};
 
   if ("name" in body) {
     const name = typeof body.name === "string" ? body.name.trim() : "";
@@ -589,8 +573,8 @@ async function handlePatch(
     patch.venue_state = optionalText(body.venue_state);
   }
 
-  if ("venue_address" in body) {
-    patch.venue_address = optionalText(body.venue_address);
+  if ("venue_city" in body) {
+    patch.venue_city = optionalText(body.venue_city);
   }
 
   // An unrecognised country — or a non-string one — falls back to the platform
@@ -639,6 +623,12 @@ async function handlePatch(
     Object.assign(patch, format);
   }
 
+  if ("rounds" in body) {
+    const rounds = roundsFromInput(body.rounds);
+    if (rounds === undefined) return invalidFormatResponse();
+    patch.rounds = rounds;
+  }
+
   if (
     "time_control" in body &&
     body.time_control &&
@@ -647,6 +637,27 @@ async function handlePatch(
     const timeControl = timeControlColumnsFromInput(body.time_control);
     if (!timeControl) return invalidFormatResponse();
     Object.assign(patch, timeControl);
+  }
+
+  if (
+    ("time_control_category" in patch || "base_minutes" in patch) &&
+    !timeControlFitsCategory(
+      ("time_control_category" in patch
+        ? patch.time_control_category
+        : existing.time_control_category) as string | null,
+      Number(patch.base_minutes ?? existing.base_minutes ?? 0),
+      Number(patch.increment_seconds ?? existing.increment_seconds ?? 0),
+    )
+  ) {
+    return NextResponse.json(
+      {
+        error: {
+          code: "VALIDATION_ERROR",
+          message: errorText("timeControlCategory"),
+        },
+      },
+      { status: 400 },
+    );
   }
 
   if ("start_date" in body) {
@@ -674,7 +685,7 @@ async function handlePatch(
     // so leave it. Drafts (closed_at IS NULL) get their default at publish.
     if (
       newDeadline &&
-      isOutOfDraft(existing.status) &&
+      existing.status === "published" &&
       existing.registration_closed_at != null &&
       existing.registration_deadline != null &&
       new Date(existing.registration_closed_at).getTime() ===
@@ -685,10 +696,19 @@ async function handlePatch(
   }
 
   if ("max_participants" in body) {
-    patch.max_participants =
-      typeof body.max_participants === "number" && body.max_participants >= 2
-        ? body.max_participants
-        : null;
+    const maxParticipants = maxParticipantsFromInput(body.max_participants);
+    if (maxParticipants === undefined) {
+      return NextResponse.json(
+        {
+          error: {
+            code: "VALIDATION_ERROR",
+            message: errorText("maxParticipantsInvalid"),
+          },
+        },
+        { status: 400 },
+      );
+    }
+    patch.max_participants = maxParticipants;
   }
 
   if ("is_fide_rated" in body) {
@@ -696,42 +716,90 @@ async function handlePatch(
       typeof body.is_fide_rated === "boolean" ? body.is_fide_rated : false;
   }
 
-  if ("is_mcf_rated" in body) {
-    patch.is_mcf_rated =
-      typeof body.is_mcf_rated === "boolean" ? body.is_mcf_rated : false;
+  if ("is_national_rated" in body) {
+    patch.is_national_rated =
+      typeof body.is_national_rated === "boolean" ? body.is_national_rated : false;
   }
 
-  if ("entry_fees" in body && body.entry_fees) {
-    const ef = body.entry_fees;
-    patch.entry_fees = {
-      standard: ef.standard ?? { amount_cents: 0 },
-      additional: Array.isArray(ef.additional) ? ef.additional : [],
-    };
+  if ("entry_fees" in body) {
+    const entryFees = parseEntryFees(body.entry_fees);
+    if (!entryFees.ok) return entryFees.response;
+    patch.entry_fees = entryFees.fees;
   }
 
   if ("prizes" in body) {
-    patch.prizes =
-      body.prizes &&
-      (Array.isArray(body.prizes.categories) ||
-        Array.isArray(body.prizes.special))
-        ? body.prizes
-        : null;
+    const prizes = parsePrizes(body.prizes ?? []);
+    if (!prizes.ok) return prizes.response;
+    patch.prizes = prizes.categories;
   }
 
+  if ("age_cutoff" in body && !isAgeCutoff(body.age_cutoff)) {
+    return NextResponse.json(
+      {
+        error: {
+          code: "VALIDATION_ERROR",
+          message: errorText("invalidRestrictions"),
+        },
+      },
+      { status: 400 },
+    );
+  }
+  const ageCutoff = isAgeCutoff(body.age_cutoff)
+    ? body.age_cutoff
+    : (existing.age_cutoff ?? DEFAULT_AGE_CUTOFF);
+
   if ("restrictions" in body) {
-    const normalized = normalizeRestrictions(body.restrictions);
-    if (!normalized.ok) {
+    const restricted = restrictionColumnsFromInput(
+      body.restrictions,
+      ageCutoff,
+    );
+    if (!restricted.ok) {
       return NextResponse.json(
         {
           error: {
             code: "VALIDATION_ERROR",
-            message: errorText("invalidNationalityRestriction"),
+            message: errorText(
+              restricted.reason === "nationality"
+                ? "invalidNationalityRestriction"
+                : "invalidRestrictions",
+            ),
           },
         },
         { status: 400 },
       );
     }
-    patch.restrictions = normalized.restrictions;
+    Object.assign(patch, restricted.columns);
+  } else if ("age_cutoff" in body && existing.age_cutoff != null) {
+    patch.age_cutoff = ageCutoff;
+  }
+
+  const {
+    fees: existingFees,
+    prize_categories: existingPrizes,
+    ...existingRow
+  } = existing;
+  const tournament = {
+    ...existingRow,
+    entry_fees: sortedEntryFees(existingFees).map(entryFeeInputOf),
+    prizes: prizeCategoryInputsOf(existingPrizes as PrizeCategoryRow[]),
+  } as ExistingTournament;
+
+  const feesAfter = patch.entry_fees ?? tournament.entry_fees;
+  const cutoffAfter =
+    "age_cutoff" in patch ? patch.age_cutoff : tournament.age_cutoff;
+  if (cutoffAfter == null && feesAfter.some((f) => f.tier === "age_based")) {
+    patch.age_cutoff = ageCutoff;
+  }
+
+  if ("schedule" in body) {
+    const schedule = parseSchedule(body.schedule, {
+      start_date:
+        patch.start_date === undefined ? existing.start_date : patch.start_date,
+      end_date:
+        patch.end_date === undefined ? existing.end_date : patch.end_date,
+    });
+    if (!schedule.ok) return schedule.response;
+    patch.schedule = schedule.items;
   }
 
   if (Object.keys(patch).length === 0) {
@@ -746,7 +814,6 @@ async function handlePatch(
     );
   }
 
-  const tournament = existing as ExistingTournament;
   const changed = changedFields(tournament, patch);
 
   const freezeError = await checkEditFreeze(id, tournament, patch, changed);
@@ -755,17 +822,61 @@ async function handlePatch(
   const publishableError = checkStillPublishable(tournament, patch, changed);
   if (publishableError) return publishableError;
 
-  const distributionError = await checkDistributionSwitch(id, tournament, patch, changed);
-  if (distributionError) return distributionError;
-
-  const { data: updated, error: updateError } = await supabaseAdmin
-    .from("tournaments")
-    .update(patch)
-    .eq("id", id)
+  const {
+    entry_fees: newFees,
+    schedule: newSchedule,
+    prizes: newPrizes,
+    ...columns
+  } = patch;
+  const feesChanged = changed.includes("entry_fees");
+  const scheduleChanged =
+    newSchedule !== undefined &&
+    (["schedule", "start_date", "end_date"] as const).some((f) =>
+      changed.includes(f),
+    );
+  const prizesChanged = changed.includes("prizes");
+  const updateQuery = feesChanged || scheduleChanged || prizesChanged
+    ? supabaseAdmin.rpc("update_tournament", {
+        p_tournament_id: id,
+        p_user_id: claims.id,
+        p_columns: columns as Json,
+        ...(feesChanged
+          ? { p_fees: (newFees ?? []) as unknown as Json }
+          : {}),
+        ...(scheduleChanged ? { p_schedule: newSchedule } : {}),
+        ...(prizesChanged
+          ? { p_prizes: (newPrizes ?? []) as unknown as Json }
+          : {}),
+      })
+    : Object.keys(columns).length > 0
+      ? supabaseAdmin.from("tournaments").update(columns).eq("id", id)
+      : supabaseAdmin.from("tournaments").select().eq("id", id);
+  const { data: updated, error: updateError } = await updateQuery
     .select("id, slug, name, status, updated_at")
     .single();
 
   if (updateError) {
+    const refused =
+      entryFeesErrorResponse(updateError) ??
+      scheduleErrorResponse(updateError) ??
+      prizesErrorResponse(updateError);
+    if (refused) return refused;
+    if (updateError.message?.startsWith("REGISTRATION_DEADLINE_EARLIER")) {
+      return NextResponse.json(
+        {
+          error: {
+            code: "CONFLICT",
+            message: errorText("deadlineOnlyLater"),
+            details: ["registration_deadline"],
+          },
+        },
+        { status: 409 },
+      );
+    }
+    if (isDeadlineLate(updateError)) return deadlineLateResponse();
+    if (isTournamentNameTaken(updateError)) {
+      return tournamentNameTakenResponse();
+    }
     const taken = seatsTakenFrom(updateError);
     if (taken !== null) {
       return NextResponse.json(
@@ -778,39 +889,10 @@ async function handlePatch(
         { status: 422 },
       );
     }
-    if (isPrizesInCheckout(updateError)) {
-      return NextResponse.json(
-        {
-          error: {
-            code: "CONFLICT",
-            message:
-              errorText("prizesCheckoutInProgress"),
-            details: ["prizes"],
-          },
-        },
-        { status: 409 },
-      );
-    }
     return internalErrorResponse(
       "PATCH /api/v1/organizations/[orgId]/tournaments/[id]: updateError",
       updateError,
     );
-  }
-
-  // Each funder is asked for their share of the prizes, so a prize edit on a
-  // tournament already asking for money changes what is asked: a superseded
-  // link is cancelled and a fresh one sent. An edit that leaves nothing to
-  // collect lists a pending tournament.
-  let status = updated.status as string;
-  if (changed.includes("prizes") && isOutOfDraft(tournament.status)) {
-    const funding = await syncPrizeFundingRequests(id, claims.id);
-    if (funding.error) {
-      console.error(
-        `PATCH tournament ${id}: saved, but its funding requests failed to reconcile`,
-        funding.error.message,
-      );
-    }
-    if (funding.released) status = "published";
   }
 
   // Edited details are visible on the detail page and the list (name, venue,
@@ -819,7 +901,7 @@ async function handlePatch(
   revalidateTag(TOURNAMENTS_LIST_TAG, PURGE_PROFILE);
   if (updated.slug) revalidateTag(tournamentTag(updated.slug), PURGE_PROFILE);
 
-  return NextResponse.json({ data: { ...updated, status } }, { status: 200 });
+  return NextResponse.json({ data: updated }, { status: 200 });
 }
 
 export const PATCH = withRequestLocale(withAuditContext("tournament.update", handlePatch));

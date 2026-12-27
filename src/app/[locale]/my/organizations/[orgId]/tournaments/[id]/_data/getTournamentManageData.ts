@@ -1,5 +1,12 @@
+import type { AgeCutoff } from "@/lib/tournaments/age-cutoff";
+import { sortedEntryFees, type EntryFee } from "@/lib/tournaments/entry-fees";
 import { cache } from "react";
+import {
+  restrictionItemsOf,
+  type RestrictionItem,
+} from "@/lib/tournaments/restrictions";
 import { supabaseAdmin } from "@/services/supabase/admin";
+import { createClient } from "@/services/supabase/server";
 import {
   getAuthClaims,
   hasGlobalPermission,
@@ -15,7 +22,10 @@ import { resolveTimeZone } from "@/lib/tournaments/datetime";
 import { formatOf, timeControlOf } from "@/lib/tournaments/format";
 import { refundState, type RefundState } from "@/lib/refunds/state";
 import { loadChargebacks } from "@/services/chargebacks/chargebacks";
-import type { PrizesJson } from "@/lib/tournaments/prize-funding";
+import {
+  sortedPrizeCategories,
+  type PrizeCategoryRow,
+} from "@/lib/tournaments/prizes";
 import type { ScheduleItem } from "@/lib/tournaments/schedule";
 import {
   INTERNAL_ERROR_MESSAGE,
@@ -32,25 +42,27 @@ interface ManageParticipant {
   name: string;
   fide_id: number | null;
   rating: number | null;
-  fee_tier: string;
+  tier: string;
   status: string;
+  charged_back: boolean;
   registered_at: string;
 }
 
 /** A live (non-rejected) refund to one of the tournament's players. */
 interface ManageRefund {
-  id: string;
+  id: number;
   registration_id: string;
   player_name: string;
   amount_cents: number;
   state: RefundState;
-  requested_at: string;
+  paid_twice: boolean;
+  created_at: string;
   /** When it cleared; set exactly when state is "refunded". */
   processed_at: string | null;
 }
 
 interface ManageChargeback {
-  id: string;
+  id: number;
   player_names: string[];
   amount_cents: number;
   status: "open" | "reversed" | "lost";
@@ -63,13 +75,7 @@ interface TournamentManageData {
     id: string;
     name: string;
     description: string | null;
-    status:
-      | "draft"
-      | "pending_funding"
-      | "published"
-      | "ongoing"
-      | "completed"
-      | "cancelled";
+    status: "draft" | "published" | "ongoing" | "completed" | "cancelled";
     start_date: string | null;
     end_date: string | null;
     registration_deadline: string | null;
@@ -77,7 +83,7 @@ interface TournamentManageData {
     venue: {
       name: string | null;
       state: string | null;
-      address?: string | null;
+      city?: string | null;
       /** ISO 3166-1 alpha-2 — decides the payout rails, not the clock. */
       country: string;
     };
@@ -86,12 +92,14 @@ interface TournamentManageData {
     format: { type: string; system: string; rounds: number };
     time_control: unknown;
     is_fide_rated: boolean;
-    is_mcf_rated: boolean;
+    is_national_rated: boolean;
     max_participants: number | null;
     commission_rate: number | null;
-    entry_fees: unknown;
-    prizes: PrizesJson | null;
-    restrictions: unknown;
+    commission_min_cents: number | null;
+    entry_fees: EntryFee[];
+    prizes: PrizeCategoryRow[];
+    restrictions: RestrictionItem[];
+    age_cutoff: AgeCutoff | null;
     schedule: ScheduleItem[];
     /** The organization that runs the tournament. */
     organization: { id: string | null; name: string | null };
@@ -120,7 +128,6 @@ interface TournamentManageData {
    */
   refunds: ManageRefund[] | null;
   chargebacks: ManageChargeback[] | null;
-  canEnterPrizeAwards: boolean;
 }
 
 export type TournamentManageResult =
@@ -154,11 +161,10 @@ function internalError(
 // typed result instead of an HTTP response so the page can consume it directly.
 async function checkManageAccess(
   orgId: string,
-  userId: string,
 ): Promise<TournamentManageFailure | null> {
   const { data: org, error: orgError } = await supabaseAdmin
     .from("organizations")
-    .select("id, approval_status")
+    .select("id, approved_at")
     .eq("id", orgId)
     .is("deleted_at", null)
     .single();
@@ -175,7 +181,7 @@ async function checkManageAccess(
     return internalError(`failed to load organization ${orgId}`, orgError);
   }
 
-  if (org.approval_status !== "approved") {
+  if (org.approved_at === null) {
     return {
       ok: false,
       status: 403,
@@ -184,29 +190,12 @@ async function checkManageAccess(
     };
   }
 
-  const { data: membership, error: memberError } = await supabaseAdmin
-    .from("organization_memberships")
-    .select("roles!inner(name)")
-    .eq("organization_id", orgId)
-    .eq("user_id", userId)
-    .single();
-
-  if (memberError || !membership) {
+  if (!(await hasOrgPermission(orgId, "tournament.read"))) {
     return {
       ok: false,
       status: 403,
       code: "FORBIDDEN",
       message: "Access denied",
-    };
-  }
-
-  const roleName = membership.roles?.name;
-  if (roleName !== "owner" && roleName !== "admin") {
-    return {
-      ok: false,
-      status: 403,
-      code: "FORBIDDEN",
-      message: "Admin or owner role required to update tournaments",
     };
   }
 
@@ -228,7 +217,7 @@ const UNAUTHENTICATED: TournamentManageFailure = {
 };
 
 // Reads everything the tournament management view needs (tournament details,
-// registration stats, participant roster, and refunds when `canViewRefunds`).
+// registration stats, participant roster, refunds and chargebacks when allowed).
 // Performs NO access check — callers gate first. `orgId`, when given, also
 // scopes the read to that organization so an org manager can't reach another
 // org's tournament by id.
@@ -236,12 +225,13 @@ async function loadTournamentManageData(
   id: string,
   orgId: string | null,
   canViewRefunds: boolean,
-  canEnterPrizeAwards: boolean,
+  canViewChargebacks: boolean,
 ): Promise<TournamentManageResult> {
-  let query = supabaseAdmin
+  const supabase = await createClient();
+  let query = supabase
     .from("tournaments")
     .select(
-      "id, name, description, status, start_date, end_date, registration_deadline, registration_closed_at, venue_name, venue_state, venue_address, venue_country, timezone, format_type, rounds, pairing_system, base_minutes, increment_seconds, delay_seconds, is_fide_rated, is_mcf_rated, max_participants, commission_rate, entry_fees, prizes, restrictions, organization_id, organization:organizations!organization_id(name), beneficiary_organization_id, beneficiary_accepted_at, beneficiary:organizations!beneficiary_organization_id(name), schedule:tournament_schedule_items(title, starts_at, ends_at, sort_order)",
+      "id, name, description, status, start_date, end_date, registration_deadline, registration_closed_at, venue_name, venue_state, venue_city, venue_country, timezone, time_control_category, rounds, format, base_minutes, increment_seconds, delay_seconds, is_fide_rated, is_national_rated, max_participants, max_rating, min_age, max_age, age_cutoff, nationality, gender, organization_id, organization:organizations!organization_id(name), details:tournament_details(commission_rate, commission_min_cents, beneficiary_organization_id, beneficiary_accepted_at, beneficiary:organizations!beneficiary_organization_id(name)), schedule:tournament_schedules(title, starts_at, ends_at, sort_order), entry_fees:tournament_entry_fees(*), prizes:tournament_prize_categories(id, name, sort_order, prizes:tournament_prizes(id, placement, cash_cents, items, description))",
     )
     .eq("id", id);
   if (orgId) query = query.eq("organization_id", orgId);
@@ -260,7 +250,7 @@ async function loadTournamentManageData(
     return internalError(`failed to load tournament ${id}`, tErr);
   }
 
-  const roster = await loadRoster(id, tournament.format_type);
+  const roster = await loadRoster(id, tournament.time_control_category);
   if (!roster.ok) {
     return internalError(
       `failed to load ${roster.context} for ${id}`,
@@ -275,13 +265,16 @@ async function loadTournamentManageData(
     name: rosterDisplayName(entry),
     fide_id: entry.fide_id,
     rating: entry.fide_rating,
-    fee_tier: entry.fee_tier,
+    tier: entry.tier,
     status: entry.status,
+    charged_back: entry.charged_back,
     registered_at: entry.registered_at,
   }));
 
-  const total = participants.length;
-  const confirmed = participants.filter((p) => p.status === "confirmed").length;
+  const total = roster.entries.filter((entry) => !entry.dispute_lost).length;
+  const confirmed = participants.filter(
+    (p) => p.status === "confirmed" && !p.charged_back,
+  ).length;
   const pending = participants.filter(
     (p) => p.status === "pending_payment",
   ).length;
@@ -314,10 +307,10 @@ async function loadTournamentManageData(
     const { data: refundRows, error: refundErr } = await supabaseAdmin
       .from("refunds")
       .select(
-        "id, registration_id, refund_amount_cents, requested_at, processed_at, failed_at, registration:registrations!inner(tournament_id)",
+        "id, registration_id, reason, created_at, processed_at, failed_at, registration:registrations!refunds_registration_id_fkey!inner(tournament_id), payment:payments!refunds_payment_id_registration_id_fkey(gross_amount_cents)",
       )
       .eq("registration.tournament_id", id)
-      .order("requested_at", { ascending: true });
+      .order("created_at", { ascending: true });
     if (refundErr) {
       return internalError(`failed to load refunds for ${id}`, refundErr);
     }
@@ -328,15 +321,16 @@ async function loadTournamentManageData(
       id: r.id,
       registration_id: r.registration_id,
       player_name: names.get(r.registration_id) ?? "Player",
-      amount_cents: r.refund_amount_cents,
+      amount_cents: r.payment.gross_amount_cents,
       state: refundState(r),
-      requested_at: r.requested_at,
+      paid_twice: r.reason === "duplicate_payment",
+      created_at: r.created_at,
       processed_at: r.processed_at,
     }));
   }
 
   let chargebacks: ManageChargeback[] | null = null;
-  if (canViewRefunds) {
+  if (canViewChargebacks) {
     const loaded = await loadChargebacks(id);
     if (loaded.error) {
       return internalError(
@@ -344,17 +338,17 @@ async function loadTournamentManageData(
         loaded.error,
       );
     }
-    chargebacks = (loaded.data ?? [])
-      .filter((c) => c.kind === "registration")
-      .map((c) => ({
-        id: c.id,
-        player_names: c.player_names,
-        amount_cents: c.booked_cents > 0 ? c.booked_cents : c.amount_cents,
-        status: c.status,
-        opened_at: c.opened_at,
-        shortfall_cents: c.shortfall_cents,
-      }));
+    chargebacks = (loaded.data ?? []).map((c) => ({
+      id: c.id,
+      player_names: c.player_names,
+      amount_cents: c.booked_cents > 0 ? c.booked_cents : c.amount_cents,
+      status: c.status,
+      opened_at: c.opened_at,
+      shortfall_cents: c.shortfall_cents,
+    }));
   }
+
+  const details = tournament.details;
 
   return {
     ok: true,
@@ -363,7 +357,8 @@ async function loadTournamentManageData(
         id: tournament.id,
         name: tournament.name,
         description: tournament.description ?? null,
-        status: tournament.status,
+        status:
+          tournament.status as TournamentManageData["tournament"]["status"],
         start_date: tournament.start_date,
         end_date: tournament.end_date,
         registration_deadline: tournament.registration_deadline,
@@ -371,22 +366,24 @@ async function loadTournamentManageData(
         venue: {
           name: tournament.venue_name,
           state: tournament.venue_state,
-          address: tournament.venue_address,
+          city: tournament.venue_city,
           country: tournament.venue_country,
         },
         timezone: resolveTimeZone(tournament.timezone),
         format: formatOf(tournament),
         time_control: timeControlOf(tournament),
         is_fide_rated: tournament.is_fide_rated,
-        is_mcf_rated: tournament.is_mcf_rated,
+        is_national_rated: tournament.is_national_rated,
         max_participants: tournament.max_participants,
         commission_rate:
-          tournament.commission_rate === null
+          details?.commission_rate == null
             ? null
-            : Number(tournament.commission_rate),
-        entry_fees: tournament.entry_fees,
-        prizes: (tournament.prizes ?? null) as PrizesJson | null,
-        restrictions: tournament.restrictions ?? null,
+            : Number(details.commission_rate),
+        commission_min_cents: details?.commission_min_cents ?? null,
+        entry_fees: sortedEntryFees(tournament.entry_fees),
+        prizes: sortedPrizeCategories(tournament.prizes),
+        restrictions: restrictionItemsOf(tournament),
+        age_cutoff: tournament.age_cutoff,
         schedule: [...(tournament.schedule ?? [])]
           .sort((a, b) => a.sort_order - b.sort_order)
           .map(({ title, starts_at, ends_at }) => ({
@@ -398,11 +395,11 @@ async function loadTournamentManageData(
           id: tournament.organization_id,
           name: tournament.organization?.name ?? null,
         },
-        beneficiary: tournament.beneficiary_organization_id
+        beneficiary: details?.beneficiary_organization_id
           ? {
-              organization_id: tournament.beneficiary_organization_id,
-              name: tournament.beneficiary?.name ?? null,
-              accepted: tournament.beneficiary_accepted_at !== null,
+              organization_id: details.beneficiary_organization_id,
+              name: details.beneficiary?.name ?? null,
+              accepted: details.beneficiary_accepted_at !== null,
             }
           : null,
       },
@@ -413,7 +410,6 @@ async function loadTournamentManageData(
       reschedule: rescheduleResult.data,
       refunds,
       chargebacks,
-      canEnterPrizeAwards,
     },
   };
 }
@@ -438,29 +434,29 @@ export const getTournamentManageData = cache(
     const claims = await getAuthClaims();
     if (!claims) return UNAUTHENTICATED;
 
-    const accessError = await checkManageAccess(orgId, claims.id);
+    const accessError = await checkManageAccess(orgId);
     if (accessError) return accessError;
 
     // The "Org refund managers can view tournament refunds" RLS policy's gate.
     // Owners and admins hold it today, but the role mapping is data.
-    const [canViewRefunds, canEnterPrizeAwards] = await Promise.all([
-      hasOrgPermission(orgId, "refund.manage"),
-      hasOrgPermission(orgId, "payout.request"),
+    const [canViewRefunds, canViewChargebacks] = await Promise.all([
+      hasOrgPermission(orgId, "refund.read"),
+      hasOrgPermission(orgId, "chargeback.read"),
     ]);
 
     return loadTournamentManageData(
       id,
       orgId,
       canViewRefunds,
-      canEnterPrizeAwards,
+      canViewChargebacks,
     );
   },
 );
 
 // The platform admin's view of the same data: any tournament, in any status
-// (draft, pending_funding, published, cancelled), regardless of which
+// (draft, published, cancelled), regardless of which
 // organization runs it.
-// Gated on the global `platform.manage` permission.
+// Gated on the global `platform.tournament.read` permission.
 export const getAdminTournamentManageData = cache(
   async (id: string): Promise<TournamentManageResult> => {
     if (!UUID_RE.test(id)) return INVALID_TOURNAMENT_ID;
@@ -468,7 +464,7 @@ export const getAdminTournamentManageData = cache(
     const claims = await getAuthClaims();
     if (!claims) return UNAUTHENTICATED;
 
-    if (!(await hasGlobalPermission("platform.manage"))) {
+    if (!(await hasGlobalPermission("platform.tournament.read"))) {
       return {
         ok: false,
         status: 403,
@@ -477,6 +473,15 @@ export const getAdminTournamentManageData = cache(
       };
     }
 
-    return loadTournamentManageData(id, null, true, false);
+    const [canViewRefunds, canViewChargebacks] = await Promise.all([
+      hasGlobalPermission("platform.refund.read"),
+      hasGlobalPermission("platform.chargeback.read"),
+    ]);
+    return loadTournamentManageData(
+      id,
+      null,
+      canViewRefunds,
+      canViewChargebacks,
+    );
   },
 );

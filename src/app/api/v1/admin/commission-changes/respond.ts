@@ -4,6 +4,8 @@ import { getAuthClaims } from "@/services/supabase/permission";
 import { internalErrorResponse } from "@/lib/http/internal-error";
 import { formatCalendarDate } from "@/lib/tournaments/datetime";
 import { earliestIncreaseDate } from "@/lib/commission/rate";
+import { MIN_PAID_FEE_CENTS } from "@/lib/tournaments/entry-fees";
+import { formatRinggit } from "@/services/payouts/format";
 import type { CommissionChangeError } from "@/services/commission/schedule";
 
 export function fail(
@@ -16,6 +18,7 @@ export function fail(
 
 export async function requirePlatformAdmin(
   context: string,
+  permission: string,
 ): Promise<
   | { adminId: string; response: null }
   | { adminId: null; response: NextResponse }
@@ -29,7 +32,7 @@ export async function requirePlatformAdmin(
   }
   const supabase = await createClient();
   const { data: isAdmin, error } = await supabase.rpc("has_global_permission", {
-    p_permission: "platform.manage",
+    p_permission: permission,
   });
   if (error) {
     return {
@@ -60,25 +63,25 @@ export function commissionErrorResponse(
       return fail(
         400,
         "VALIDATION_ERROR",
-        "The rate must be between 0 and 100, with at most 2 decimal places.",
+        `Choose a plan, a rate from 0 to 99.99 with at most 2 decimal places, and a minimum from RM 0 to ${formatRinggit(MIN_PAID_FEE_CENTS)}.`,
       );
     case "pending":
       return fail(
         409,
         "CHANGE_PENDING",
-        "A change is already scheduled. Only one change can be pending at a time, so cancel it first.",
+        "A change to this plan is already scheduled. Only one change per plan can be pending at a time, so cancel it first.",
       );
     case "unchanged":
       return fail(
         409,
         "RATE_UNCHANGED",
-        "That is already the commission rate.",
+        "That is already this plan's rate and minimum.",
       );
     case "too_soon":
       return fail(
         409,
         "INCREASE_TOO_SOON",
-        `An increase needs 28 days' notice. The earliest date it can take effect is ${formatCalendarDate(earliestIncreaseDate())}.`,
+        `An increase (a higher rate or minimum) needs 90 days' notice. The earliest date it can take effect is ${formatCalendarDate(earliestIncreaseDate())}.`,
       );
     case "not_found":
       return fail(404, "NOT_FOUND", "Commission change not found");

@@ -24,6 +24,7 @@ interface Props {
   registrationClosedAt: string | null;
   registrationDeadline: string | null;
   cancellationPending: boolean;
+  canCancel?: boolean;
   reschedule?: ManageReschedule | null;
   hasPaidRegistration?: boolean;
 }
@@ -33,11 +34,7 @@ interface Props {
 // without a router context don't invoke the router hook).
 export default function TournamentActions(props: Props) {
   if (props.status === "draft") return <DraftActions {...props} />;
-  // A tournament waiting for its prize pool is published but unlisted: it can
-  // be cancelled (a sponsor who never pays), but has no registration to close.
-  if (props.status !== "published" && props.status !== "pending_funding") {
-    return null;
-  }
+  if (props.status !== "published") return null;
   return <PublishedActions {...props} />;
 }
 
@@ -185,6 +182,7 @@ function PublishedActions({
   registrationClosedAt,
   registrationDeadline,
   cancellationPending,
+  canCancel = false,
   reschedule = null,
   hasPaidRegistration = false,
 }: Props) {
@@ -357,23 +355,28 @@ function PublishedActions({
                 ? t("cancelPendingBody")
                 : !cancellable
                   ? t("notCancellable")
-                  : t("cancelBody")}
+                  : canCancel
+                    ? t("cancelBody")
+                    : t("cancelOwnerOnly")}
             </p>
           </div>
 
-          {!cancellationPending && !showCancelForm && cancellable && (
-            <button
-              type="button"
-              onClick={() => {
-                setShowCancelForm(true);
-                setError(null);
-              }}
-              disabled={isPending}
-              className="font-lato bg-danger/10 text-danger border-danger/20 hover:bg-danger/20 shrink-0 rounded-md border px-4 py-2 text-sm font-semibold transition-colors disabled:opacity-50"
-            >
-              {t("requestCancellation")}
-            </button>
-          )}
+          {!cancellationPending &&
+            !showCancelForm &&
+            cancellable &&
+            canCancel && (
+              <button
+                type="button"
+                onClick={() => {
+                  setShowCancelForm(true);
+                  setError(null);
+                }}
+                disabled={isPending}
+                className="font-lato bg-danger/10 text-danger border-danger/20 hover:bg-danger/20 shrink-0 rounded-md border px-4 py-2 text-sm font-semibold transition-colors disabled:opacity-50"
+              >
+                {t("requestCancellation")}
+              </button>
+            )}
         </div>
 
         {cancellationPending && (

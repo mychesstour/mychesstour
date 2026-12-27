@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { feeRow } from "@/test/entry-fees";
 import { GET } from "../route";
 import { INTERNAL_ERROR_MESSAGE } from "@/lib/http/internal-error";
 
@@ -42,16 +43,21 @@ function makeTournament(overrides: Record<string, unknown> = {}) {
     venue_state: "Kuala Lumpur",
     start_date: "2026-03-15",
     end_date: "2026-03-16",
-    format_type: "rapid",
+    time_control_category: "rapid",
     rounds: 7,
-    pairing_system: "swiss",
+    format: "swiss",
     base_minutes: 15,
     increment_seconds: 10,
     delay_seconds: 0,
     is_fide_rated: true,
-    is_mcf_rated: false,
-    entry_fees: { standard: { amount_cents: 5000 }, additional: [] },
-    restrictions: null,
+    is_national_rated: false,
+    entry_fees: [feeRow()],
+    max_rating: null,
+    min_age: null,
+    max_age: null,
+    age_cutoff: null,
+    nationality: null,
+    gender: null,
     max_participants: 120,
     status: "published",
     ...overrides,
@@ -122,7 +128,7 @@ describe("GET /api/v1/tournaments", () => {
         rounds: 7,
       });
       expect(item.is_fide_rated).toBe(true);
-      expect(item.is_mcf_rated).toBe(false);
+      expect(item.is_national_rated).toBe(false);
       expect(item.max_participants).toBe(120);
       expect(item.status).toBe("published");
     });

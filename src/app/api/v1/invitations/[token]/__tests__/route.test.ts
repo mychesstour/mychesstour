@@ -54,7 +54,7 @@ describe("POST /api/v1/invitations/:token/accept", () => {
     });
     expect((await res.json()).data.organization_id).toBe(ORG_ID);
     await runAfterCallbacks();
-    expect(mockNotify).toHaveBeenCalledWith(INV_ID);
+    expect(mockNotify).toHaveBeenCalledWith(INV_ID, USER_ID);
   });
 
   it("doesn't tell the inviter twice about a repeated accept", async () => {
@@ -112,7 +112,7 @@ describe("POST /api/v1/invitations/:token/decline", () => {
       p_user_id: null,
     });
     await runAfterCallbacks();
-    expect(mockNotify).toHaveBeenCalledWith(INV_ID);
+    expect(mockNotify).toHaveBeenCalledWith(INV_ID, null);
   });
 
   it("doesn't tell the inviter twice about a repeated decline", async () => {

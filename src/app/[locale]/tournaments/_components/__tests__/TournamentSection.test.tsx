@@ -28,6 +28,7 @@ vi.mock("next/link", () => ({
 import TournamentSection, { TOURNAMENTS_PAGE_SIZE } from "../TournamentSection";
 import TournamentsClient from "../TournamentsClient";
 import type { Tournament } from "../../types";
+import { feeRow } from "@/test/entry-fees";
 
 const NOW = "2027-01-01T00:00:00.000Z";
 
@@ -47,8 +48,8 @@ function tournament(
     format: { type: "rapid", system: "swiss", rounds: 7 },
     time_control: { base_minutes: 15, increment_seconds: 10, delay_seconds: 0 },
     is_fide_rated: false,
-    is_mcf_rated: false,
-    entry_fees: { standard: { amount_cents: 5000 } },
+    is_national_rated: false,
+    entry_fees: [feeRow({ amount_cents: 5000 })],
     max_participants: 100,
     current_participants: 50,
     status: "published",

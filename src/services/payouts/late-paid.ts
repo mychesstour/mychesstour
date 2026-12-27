@@ -4,7 +4,7 @@ import { sendToAll } from "@/services/email/recipients";
 import { loadPlatformAdminRecipients } from "./recipients";
 
 export async function alertLatePaid(
-  alert: "payout_paid_after_failed" | "prize_paid_after_failed",
+  alert: "payout_paid_after_failed",
   tournamentId: string,
   amountCents: number | undefined,
   detail: string,
@@ -22,7 +22,9 @@ export async function alertLatePaid(
       );
       return;
     }
-    const recipients = await loadPlatformAdminRecipients();
+    const recipients = await loadPlatformAdminRecipients(
+      "platform.payment.read",
+    );
     if (recipients.size === 0) {
       console.error(
         `Tournament ${tournamentId}: no platform admins to alert (${alert})`,
@@ -39,10 +41,7 @@ export async function alertLatePaid(
           organizationName: data.organizer?.name ?? "Unknown organization",
           amountCents,
           detail,
-          path:
-            alert === "payout_paid_after_failed"
-              ? "/admin/payouts"
-              : "/admin/prizes",
+          path: "/admin/payouts",
         }),
       `admin ${alert} alert(s) for tournament ${tournamentId}`,
     );

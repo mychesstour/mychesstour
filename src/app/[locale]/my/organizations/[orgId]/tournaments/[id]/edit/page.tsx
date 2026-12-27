@@ -1,3 +1,4 @@
+import type { EntryFee } from "@/lib/tournaments/entry-fees";
 import { redirect, notFound } from "next/navigation";
 import { localePath } from "@/i18n/server";
 import type { Metadata } from "next";
@@ -5,7 +6,6 @@ import { getTranslations } from "next-intl/server";
 import NavBar from "@/components/NavBar";
 import { GET as getOrgDashboard } from "@/app/api/v1/organizations/[orgId]/dashboard/route";
 import { GET as getOrgTournament } from "@/app/api/v1/organizations/[orgId]/tournaments/[id]/route";
-import { GET as getFunderContacts } from "@/app/api/v1/organizations/[orgId]/tournaments/[id]/prize-funder-contacts/route";
 import { callRoute } from "@/lib/http/call-route";
 import { pairingSystemLabel } from "@/lib/tournaments/format";
 import {
@@ -14,15 +14,19 @@ import {
 } from "@/services/supabase/permission";
 import { TournamentWizardProvider } from "@/app/[locale]/my/organizations/[orgId]/tournaments/create/_components/TournamentWizardContext";
 import type { ScheduleItem } from "@/lib/tournaments/schedule";
+import type { PrizeCategoryRow } from "@/lib/tournaments/prizes";
 import { toScheduleRows } from "@/app/[locale]/my/organizations/[orgId]/tournaments/create/_components/schedule";
 import type {
   PersistedRestriction,
   PersistedState,
-  StoredEntryFees,
 } from "@/app/[locale]/my/organizations/[orgId]/tournaments/create/types";
 import WizardShell from "@/app/[locale]/my/organizations/[orgId]/tournaments/create/_components/WizardShell";
+import {
+  DEFAULT_AGE_CUTOFF,
+  type AgeCutoff,
+} from "@/lib/tournaments/age-cutoff";
 import { fromPersistedRestrictions } from "@/app/[locale]/my/organizations/[orgId]/tournaments/create/_components/restrictions";
-import { fromPersistedEntryFees } from "@/app/[locale]/my/organizations/[orgId]/tournaments/create/_components/entryFees";
+import { fromEntryFees } from "@/app/[locale]/my/organizations/[orgId]/tournaments/create/_components/entryFees";
 import {
   getTodayInTimeZone,
   resolveTimeZone,
@@ -35,14 +39,9 @@ import {
 } from "@/lib/tournaments/edit-policy";
 import { fixedTerms } from "@/lib/commission/terms";
 import { loadCommissionTerms } from "@/services/commission/schedule";
+import { loadOrganizationPlan } from "@/services/organizations/pricing-plan";
 import { DEFAULT_COUNTRY_CODE } from "@/lib/tournaments/venues";
-import {
-  funderKey,
-  isPrizeDistribution,
-  isPrizeFundingSource,
-  type FunderContact,
-  type PrizesJson,
-} from "@/lib/tournaments/prize-funding";
+import { fromPrizeCategories } from "@/app/[locale]/my/organizations/[orgId]/tournaments/create/_components/prizes";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("Wizard");
@@ -60,7 +59,7 @@ interface TournamentForEdit {
   venue: {
     name: string | null;
     state: string | null;
-    address?: string | null;
+    city?: string | null;
     country?: string | null;
   };
   timezone: string;
@@ -71,12 +70,14 @@ interface TournamentForEdit {
     delay_seconds?: number;
   } | null;
   is_fide_rated: boolean;
-  is_mcf_rated: boolean;
+  is_national_rated: boolean;
   max_participants: number | null;
   commission_rate: number | null;
-  entry_fees: StoredEntryFees | null;
-  prizes: PrizesJson | null;
+  commission_min_cents: number | null;
+  entry_fees: EntryFee[] | null;
+  prizes: PrizeCategoryRow[];
   restrictions: PersistedRestriction[] | null;
+  age_cutoff: AgeCutoff | null;
   schedule?: ScheduleItem[];
   beneficiary: {
     organization_id: string;
@@ -123,10 +124,7 @@ function editStageOf(t: TournamentForEdit): EditStage {
   });
 }
 
-function buildInitialData(
-  t: TournamentForEdit,
-  funderContacts: FunderContact[],
-): PersistedState {
+function buildInitialData(t: TournamentForEdit): PersistedState {
   // Times come back as instants; the organizer edits them at the venue's wall
   // clock, which is the one they entered — not the clock of whoever is editing.
   //
@@ -140,7 +138,7 @@ function buildInitialData(
     description: t.description ?? "",
     venueName: t.venue.name ?? "",
     venueState: t.venue.state ?? "",
-    venueAddress: t.venue.address ?? "",
+    venueCity: t.venue.city ?? "",
     venueCountry: t.venue.country ?? DEFAULT_COUNTRY_CODE,
   };
 
@@ -162,49 +160,20 @@ function buildInitialData(
       : "",
     maxParticipants: t.max_participants ?? ("" as const),
     fideRated: t.is_fide_rated,
-    mcfRated: t.is_mcf_rated,
+    mcfRated: t.is_national_rated,
     restrictions,
-    schedule: toScheduleRows(t.schedule ?? [], timeZone),
+    ageCutoff: t.age_cutoff ?? DEFAULT_AGE_CUTOFF,
+    schedule: toScheduleRows(t.schedule ?? []),
   };
 
-  const feesData = fromPersistedEntryFees(t.entry_fees, timeZone);
+  const feesData = fromEntryFees(
+    t.entry_fees,
+    timeZone,
+    t.registration_deadline,
+    t.status === "published" ? new Date() : null,
+  );
 
-  const prizeCategories = (t.prizes?.categories ?? []).map((cat, ci) => ({
-    id: `cat-${ci}`,
-    name: cat.name ?? "",
-    prizes: (cat.entries ?? []).map((e, ei) => ({
-      id: `prize-${ci}-${ei}`,
-      placement: e.place ?? "",
-      amount: (e.amount_cents ?? 0) / 100,
-    })),
-    // Tournaments created before funding was declarable have no `funding`;
-    // they hydrate as unselected and must pick a source before re-publishing.
-    fundingSource: isPrizeFundingSource(cat.funding?.source)
-      ? cat.funding.source
-      : ("" as const),
-    funderName: cat.funding?.funder_name ?? "",
-  }));
-
-  const specialPrizes = (t.prizes?.special ?? []).map((sp, si) => ({
-    id: `sp-${si}`,
-    name: sp.name ?? "",
-    amount: (sp.amount_cents ?? 0) / 100,
-    fundingSource: isPrizeFundingSource(sp.funding?.source)
-      ? sp.funding.source
-      : ("" as const),
-    funderName: sp.funding?.funder_name ?? "",
-  }));
-
-  const prizesData = {
-    categories: prizeCategories,
-    specialPrizes,
-    distribution: isPrizeDistribution(t.prizes?.distribution)
-      ? t.prizes.distribution
-      : ("organizer" as const),
-    funderEmails: Object.fromEntries(
-      funderContacts.map((c) => [funderKey(c.funder_name), c.funder_email]),
-    ),
-  };
+  const prizesData = fromPrizeCategories(t.prizes);
 
   const payoutData = {
     beneficiaryOrgId: t.beneficiary?.organization_id ?? null,
@@ -223,25 +192,6 @@ function buildInitialData(
     currentStepIndex: 0,
     completedSteps: [],
   };
-}
-
-/** Where each funder's payment link goes; private, so not in the tournament body. */
-async function fetchFunderContacts(
-  orgId: string,
-  id: string,
-): Promise<FunderContact[]> {
-  try {
-    const res = await callRoute(
-      getFunderContacts,
-      `/api/v1/organizations/${orgId}/tournaments/${id}/prize-funder-contacts`,
-      { orgId, id },
-    );
-    if (!res.ok) return [];
-    const json = await res.json();
-    return Array.isArray(json.data) ? (json.data as FunderContact[]) : [];
-  } catch {
-    return [];
-  }
 }
 
 async function fetchOrgName(orgId: string): Promise<string> {
@@ -273,11 +223,10 @@ export default async function EditTournamentPage({
     redirect(await localePath("/auth/login"));
   }
 
-  const [tournament, orgName, canNominate, funderContacts] = await Promise.all([
+  const [tournament, orgName, canNominate] = await Promise.all([
     fetchTournamentForEdit(orgId, id),
     fetchOrgName(orgId),
-    hasOrgPermission(orgId, "payout.request"),
-    fetchFunderContacts(orgId, id),
+    hasOrgPermission(orgId, "payout.beneficiary.nominate"),
   ]);
 
   if (!tournament) {
@@ -292,11 +241,14 @@ export default async function EditTournamentPage({
     redirect(await localePath(`/my/organizations/${orgId}/tournaments/${id}`));
   }
 
-  const initialData = buildInitialData(tournament, funderContacts);
+  const initialData = buildInitialData(tournament);
   const commission =
     typeof tournament.commission_rate === "number"
-      ? fixedTerms(tournament.commission_rate)
-      : await loadCommissionTerms();
+      ? fixedTerms(
+          tournament.commission_rate,
+          tournament.commission_min_cents ?? 0,
+        )
+      : await loadCommissionTerms(await loadOrganizationPlan(orgId));
 
   return (
     <div className="bg-bg-base flex-1">

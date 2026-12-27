@@ -130,17 +130,18 @@ describe("POST /api/v1/helper-invitations/[token]/decline", () => {
     expect(res.status).toBe(200);
     expect(mockRpc).toHaveBeenCalledWith("decline_helper_invitation", {
       p_token_hash: hashInvitationToken(TOKEN),
-      p_user_id: null,
     });
   });
 
-  it("records who declined when signed in", async () => {
+  it("passes only the token when signed in", async () => {
     mockRpc.mockResolvedValue({
       data: { invitation_id: "i", already_declined: true },
       error: null,
     });
     await decline(req("decline"), ctx());
-    expect(mockRpc.mock.calls[0][1].p_user_id).toBe(HELPER);
+    expect(mockRpc.mock.calls[0][1]).toEqual({
+      p_token_hash: hashInvitationToken(TOKEN),
+    });
   });
 
   it("410s for an expired invitation", async () => {

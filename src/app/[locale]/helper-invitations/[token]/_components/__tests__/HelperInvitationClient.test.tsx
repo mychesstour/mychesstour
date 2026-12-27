@@ -29,7 +29,7 @@ function invitation(
 ): HelperInvitationView {
   return {
     id: "inv-1",
-    email: "carer@example.com",
+    targetEmail: "carer@example.com",
     relationship: "carer",
     state: "pending",
     expiresAt: "2026-11-27T00:00:00.000Z",

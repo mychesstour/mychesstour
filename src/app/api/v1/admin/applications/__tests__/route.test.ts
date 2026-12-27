@@ -78,10 +78,10 @@ const PENDING_APP = {
   description: "Community club in Georgetown",
   email: "penang@chess.my",
   phone: "+60123456789",
-  approval_status: "pending",
-  rejection_reason: null,
   created_at: "2026-02-22T10:00:00Z",
-  reviewed_at: null,
+  applications: [
+    { id: 10, status: "pending", review_note: null, reviewed_at: null },
+  ],
 };
 
 const APPROVED_APP = {
@@ -90,10 +90,21 @@ const APPROVED_APP = {
   description: "Premier chess org in KL",
   email: "kl@chess.my",
   phone: "+60198765432",
-  approval_status: "approved",
-  rejection_reason: null,
   created_at: "2026-01-10T08:00:00Z",
-  reviewed_at: "2026-01-12T09:00:00Z",
+  applications: [
+    {
+      id: 20,
+      status: "rejected",
+      review_note: "Missing SSM document",
+      reviewed_at: "2026-01-11T09:00:00Z",
+    },
+    {
+      id: 21,
+      status: "approved",
+      review_note: null,
+      reviewed_at: "2026-01-12T09:00:00Z",
+    },
+  ],
 };
 
 const REJECTED_APP = {
@@ -102,10 +113,15 @@ const REJECTED_APP = {
   description: null,
   email: "fake@chess.my",
   phone: null,
-  approval_status: "rejected",
-  rejection_reason: "Insufficient information provided",
   created_at: "2026-01-05T07:00:00Z",
-  reviewed_at: "2026-01-06T08:00:00Z",
+  applications: [
+    {
+      id: 30,
+      status: "rejected",
+      review_note: "Insufficient information provided",
+      reviewed_at: "2026-01-06T08:00:00Z",
+    },
+  ],
 };
 
 function makeRequest(): NextRequest {
@@ -176,7 +192,7 @@ describe("GET /api/v1/admin/applications", () => {
   // -------------------------------------------------------------------------
 
   describe("authorization", () => {
-    it("returns 403 when user does not have platform.manage permission", async () => {
+    it("returns 403 when user does not have platform.org_application.read permission", async () => {
       setAdminPermission(false);
       const res = await GET(makeRequest());
       expect(res.status).toBe(403);
@@ -185,10 +201,10 @@ describe("GET /api/v1/admin/applications", () => {
       expect(json.error.message).toMatch(/admin access required/i);
     });
 
-    it("checks the platform.manage permission with the correct user id", async () => {
+    it("checks the platform.org_application.read permission with the correct user id", async () => {
       await GET(makeRequest());
       expect(mockRpc).toHaveBeenCalledWith("has_global_permission", {
-        p_permission: "platform.manage",
+        p_permission: "platform.org_application.read",
       });
     });
 
@@ -233,8 +249,8 @@ describe("GET /api/v1/admin/applications", () => {
       expect(app).toHaveProperty("description");
       expect(app).toHaveProperty("email");
       expect(app).toHaveProperty("phone");
-      expect(app).toHaveProperty("approval_status");
-      expect(app).toHaveProperty("rejection_reason");
+      expect(app).toHaveProperty("status");
+      expect(app).toHaveProperty("review_note");
       expect(app).toHaveProperty("created_at");
       expect(app).toHaveProperty("reviewed_at");
     });
@@ -296,17 +312,17 @@ describe("GET /api/v1/admin/applications", () => {
         (a: { id: string }) => a.id === ORG_ID_1,
       );
       expect(pending.name).toBe("Penang Chess Club");
-      expect(pending.approval_status).toBe("pending");
+      expect(pending.status).toBe("pending");
       expect(pending.reviewed_at).toBeNull();
     });
 
-    it("includes rejection_reason for rejected applications", async () => {
+    it("includes review_note for rejected applications", async () => {
       const res = await GET(makeRequest());
       const { data } = await res.json();
       const rejected = data.applications.find(
         (a: { id: string }) => a.id === ORG_ID_3,
       );
-      expect(rejected.rejection_reason).toBe(
+      expect(rejected.review_note).toBe(
         "Insufficient information provided",
       );
     });

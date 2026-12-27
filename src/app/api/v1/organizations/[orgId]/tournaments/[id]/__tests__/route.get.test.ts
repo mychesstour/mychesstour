@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { feeRow } from "@/test/entry-fees";
 import { NextRequest } from "next/server";
 
 // ---------------------------------------------------------------------------
@@ -7,7 +8,6 @@ import { NextRequest } from "next/server";
 
 const {
   mockOrgBuilder,
-  mockMembershipBuilder,
   mockTournamentBuilder,
   mockRegistrationsBuilder,
   mockFrom,
@@ -43,7 +43,6 @@ const {
   }
 
   const mockOrgBuilder = makeBuilder({ data: null, error: null });
-  const mockMembershipBuilder = makeBuilder({ data: null, error: null });
   const mockTournamentBuilder = makeBuilder({ data: null, error: null });
   const mockRegistrationsBuilder = makeBuilder({ data: null, error: null });
   const mockRefundsBuilder = makeBuilder({ data: [], error: null });
@@ -52,8 +51,6 @@ const {
     switch (table) {
       case "organizations":
         return mockOrgBuilder;
-      case "organization_memberships":
-        return mockMembershipBuilder;
       case "tournaments":
         return mockTournamentBuilder;
       case "registrations":
@@ -71,8 +68,7 @@ const {
 
   return {
     mockOrgBuilder,
-    mockMembershipBuilder,
-    mockTournamentBuilder,
+      mockTournamentBuilder,
     mockRegistrationsBuilder,
     mockFrom,
     mockRpc,
@@ -92,20 +88,21 @@ vi.mock("@/services/supabase/admin", () => ({
 
 vi.mock("@/services/supabase/server", () => ({
   createClient: vi.fn().mockResolvedValue({
+    from: mockFrom,
     auth: { getClaims: mockGetClaims },
     // has_org_permission, for the refund.manage gate on the refunds list.
     rpc: vi.fn().mockResolvedValue({ data: true, error: null }),
   }),
 }));
 
-const { mockSyncFunding, mockLoadPool } = vi.hoisted(() => ({
-  mockSyncFunding: vi.fn(),
-  mockLoadPool: vi.fn(),
+const { mockHasOrgPermission } = vi.hoisted(() => ({
+  mockHasOrgPermission: vi.fn(),
 }));
-vi.mock("@/services/prizes/funding-requests", () => ({
-  syncPrizeFundingRequests: mockSyncFunding,
+
+vi.mock("@/services/supabase/permission", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/services/supabase/permission")>()),
+  hasOrgPermission: mockHasOrgPermission,
 }));
-vi.mock("@/services/prizes/pool", () => ({ loadPrizePoolPosition: mockLoadPool }));
 
 vi.mock("next/headers", () => ({
   cookies: vi.fn().mockResolvedValue({
@@ -127,7 +124,7 @@ const MEMBER_USER_ID = "aaaaaaaa-0000-0000-0000-000000000002";
 
 const APPROVED_ORG = {
   id: ORG_ID,
-  approval_status: "approved",
+  approved_at: "2026-01-01T00:00:00Z",
   created_by: USER_ID,
 };
 
@@ -141,19 +138,24 @@ const TOURNAMENT_DATA = {
   registration_deadline: "2026-08-25T23:59:59Z",
   venue_name: "KL Convention Centre",
   venue_state: "W.P. Kuala Lumpur",
-  venue_address: "Jalan Pinang",
-  format_type: "rapid",
+  venue_city: "Jalan Pinang",
+  time_control_category: "rapid",
   rounds: 7,
-  pairing_system: "swiss",
+  format: "swiss",
   base_minutes: 15,
   increment_seconds: 10,
   delay_seconds: 0,
   is_fide_rated: true,
-  is_mcf_rated: false,
+  is_national_rated: false,
   max_participants: 64,
-  entry_fees: { standard: { amount_cents: 5000 } },
-  prizes: null,
-  restrictions: null,
+  entry_fees: [feeRow()],
+  prizes: [],
+  max_rating: null,
+  min_age: null,
+  max_age: null,
+  age_cutoff: null,
+  nationality: null,
+  gender: null,
 };
 
 // ---------------------------------------------------------------------------
@@ -197,7 +199,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   setUser();
   setResult(mockOrgBuilder, APPROVED_ORG);
-  setResult(mockMembershipBuilder, { roles: { name: "owner" } });
+  mockHasOrgPermission.mockResolvedValue(true);
   setResult(mockTournamentBuilder, TOURNAMENT_DATA);
   setResult(mockRegistrationsBuilder, []);
 });
@@ -269,7 +271,7 @@ describe("GET /api/v1/organizations/[orgId]/tournaments/[id]", () => {
     it("returns 403 when organization is not approved", async () => {
       setResult(mockOrgBuilder, {
         ...APPROVED_ORG,
-        approval_status: "pending",
+        approved_at: null,
       });
       const res = await GET(makeRequest(), {
         params: Promise.resolve({ orgId: ORG_ID, id: TOUR_ID }),
@@ -293,34 +295,21 @@ describe("GET /api/v1/organizations/[orgId]/tournaments/[id]", () => {
     it("allows an org admin member to view a tournament", async () => {
       setUser(MEMBER_USER_ID);
       setResult(mockOrgBuilder, { ...APPROVED_ORG, created_by: USER_ID });
-      setResult(mockMembershipBuilder, { roles: { name: "admin" } });
       const res = await GET(makeRequest(), {
         params: Promise.resolve({ orgId: ORG_ID, id: TOUR_ID }),
       });
       expect(res.status).toBe(200);
     });
 
-    it("returns 403 for a non-member user", async () => {
+    it("returns 403 without tournament.read", async () => {
       setUser(MEMBER_USER_ID);
       setResult(mockOrgBuilder, { ...APPROVED_ORG, created_by: USER_ID });
-      setResult(mockMembershipBuilder, null, {
-        code: "PGRST116",
-        message: "Not found",
-      });
+      mockHasOrgPermission.mockResolvedValue(false);
       const res = await GET(makeRequest(), {
         params: Promise.resolve({ orgId: ORG_ID, id: TOUR_ID }),
       });
       expect(res.status).toBe(403);
-    });
-
-    it("returns 403 for a member-role user", async () => {
-      setUser(MEMBER_USER_ID);
-      setResult(mockOrgBuilder, { ...APPROVED_ORG, created_by: USER_ID });
-      setResult(mockMembershipBuilder, { roles: { name: "member" } });
-      const res = await GET(makeRequest(), {
-        params: Promise.resolve({ orgId: ORG_ID, id: TOUR_ID }),
-      });
-      expect(res.status).toBe(403);
+      expect(mockHasOrgPermission).toHaveBeenCalledWith(ORG_ID, "tournament.read");
     });
   });
 
@@ -389,9 +378,9 @@ describe("GET /api/v1/organizations/[orgId]/tournaments/[id]", () => {
       expect(t.name).toBe("Test Tournament");
       expect(t.venue.name).toBe("KL Convention Centre");
       expect(t.venue.state).toBe("W.P. Kuala Lumpur");
-      expect(t.venue.address).toBe("Jalan Pinang");
+      expect(t.venue.city).toBe("Jalan Pinang");
       expect(t.is_fide_rated).toBe(true);
-      expect(t.prizes).toBeNull();
+      expect(t.prizes).toEqual([]);
     });
 
     it("returns participants with resolved user names and ratings", async () => {
@@ -399,40 +388,38 @@ describe("GET /api/v1/organizations/[orgId]/tournaments/[id]", () => {
         {
           id: "reg-1",
           player_id: "u1",
-          fee_tier: "standard",
+          fee: { tier: "standard" },
           status: "confirmed",
-          registered_at: "2026-01-01T00:00:00Z",
+          created_at: "2026-01-01T00:00:00Z",
           player: {
             first_name: "Alice",
             last_name: "Wong",
             fide_id: 1234567,
-            fide_name_verified: true,
             fide: {
-              standard_rating: null,
-              rapid_rating: 1800,
-              blitz_rating: null,
-              title: null,
+              standard: null,
+              rapid: 1800,
+              blitz: null,
             },
+            fide_player: { name: "Wong, Alice", title: null },
             mcf: { rating: null },
           },
         },
         {
           id: "reg-2",
           player_id: "u2",
-          fee_tier: "early_bird",
+          fee: { tier: "rating_based" },
           status: "pending_payment",
-          registered_at: "2026-01-02T00:00:00Z",
+          created_at: "2026-01-02T00:00:00Z",
           player: {
             first_name: "Bob",
             last_name: "Lee",
             fide_id: null,
-            fide_name_verified: true,
             fide: {
-              standard_rating: null,
-              rapid_rating: null,
-              blitz_rating: null,
-              title: null,
+              standard: null,
+              rapid: null,
+              blitz: null,
             },
+            fide_player: { name: "Lee, Bob", title: null },
             mcf: { rating: 1400 },
           },
         },
@@ -455,28 +442,27 @@ describe("GET /api/v1/organizations/[orgId]/tournaments/[id]", () => {
     it("uses blitz rating when tournament format is blitz", async () => {
       setResult(mockTournamentBuilder, {
         ...TOURNAMENT_DATA,
-        format_type: "blitz",
+        time_control_category: "blitz",
         rounds: 9,
-        pairing_system: "swiss",
+        format: "swiss",
       });
       setResult(mockRegistrationsBuilder, [
         {
           id: "reg-1",
           player_id: "u1",
-          fee_tier: "standard",
+          fee: { tier: "standard" },
           status: "confirmed",
-          registered_at: "2026-01-01T00:00:00Z",
+          created_at: "2026-01-01T00:00:00Z",
           player: {
             first_name: "Alice",
             last_name: "Wong",
             fide_id: null,
-            fide_name_verified: true,
             fide: {
-              standard_rating: 1750,
-              rapid_rating: 1700,
-              blitz_rating: 1600,
-              title: null,
+              standard: 1750,
+              rapid: 1700,
+              blitz: 1600,
             },
+            fide_player: { name: "Wong, Alice", title: null },
             mcf: { rating: null },
           },
         },
@@ -493,28 +479,27 @@ describe("GET /api/v1/organizations/[orgId]/tournaments/[id]", () => {
     it("falls back to rapid when blitz format has no blitz rating", async () => {
       setResult(mockTournamentBuilder, {
         ...TOURNAMENT_DATA,
-        format_type: "blitz",
+        time_control_category: "blitz",
         rounds: 9,
-        pairing_system: "swiss",
+        format: "swiss",
       });
       setResult(mockRegistrationsBuilder, [
         {
           id: "reg-1",
           player_id: "u1",
-          fee_tier: "standard",
+          fee: { tier: "standard" },
           status: "confirmed",
-          registered_at: "2026-01-01T00:00:00Z",
+          created_at: "2026-01-01T00:00:00Z",
           player: {
             first_name: "Alice",
             last_name: "Wong",
             fide_id: null,
-            fide_name_verified: true,
             fide: {
-              standard_rating: null,
-              rapid_rating: 1700,
-              blitz_rating: null,
-              title: null,
+              standard: null,
+              rapid: 1700,
+              blitz: null,
             },
+            fide_player: { name: "Wong, Alice", title: null },
             mcf: { rating: null },
           },
         },
@@ -531,28 +516,27 @@ describe("GET /api/v1/organizations/[orgId]/tournaments/[id]", () => {
     it("uses standard rating when tournament format is classical", async () => {
       setResult(mockTournamentBuilder, {
         ...TOURNAMENT_DATA,
-        format_type: "classical",
+        time_control_category: "classical",
         rounds: 9,
-        pairing_system: "swiss",
+        format: "swiss",
       });
       setResult(mockRegistrationsBuilder, [
         {
           id: "reg-1",
           player_id: "u1",
-          fee_tier: "standard",
+          fee: { tier: "standard" },
           status: "confirmed",
-          registered_at: "2026-01-01T00:00:00Z",
+          created_at: "2026-01-01T00:00:00Z",
           player: {
             first_name: "Alice",
             last_name: "Wong",
             fide_id: 9876543,
-            fide_name_verified: true,
             fide: {
-              standard_rating: 2000,
-              rapid_rating: null,
-              blitz_rating: null,
-              title: null,
+              standard: 2000,
+              rapid: null,
+              blitz: null,
             },
+            fide_player: { name: "Wong, Alice", title: null },
             mcf: { rating: null },
           },
         },
@@ -571,20 +555,19 @@ describe("GET /api/v1/organizations/[orgId]/tournaments/[id]", () => {
         {
           id: "reg-1",
           player_id: "u1",
-          fee_tier: "standard",
+          fee: { tier: "standard" },
           status: "confirmed",
-          registered_at: "2026-01-01T00:00:00Z",
+          created_at: "2026-01-01T00:00:00Z",
           player: {
             first_name: "Alice",
             last_name: "Wong",
             fide_id: null,
-            fide_name_verified: true,
             fide: {
-              standard_rating: 1900,
-              rapid_rating: null,
-              blitz_rating: null,
-              title: null,
+              standard: 1900,
+              rapid: null,
+              blitz: null,
             },
+            fide_player: { name: "Wong, Alice", title: null },
             mcf: { rating: null },
           },
         },
@@ -603,20 +586,19 @@ describe("GET /api/v1/organizations/[orgId]/tournaments/[id]", () => {
         {
           id: "reg-1",
           player_id: "u1",
-          fee_tier: "standard",
+          fee: { tier: "standard" },
           status: "confirmed",
-          registered_at: "2026-01-01T00:00:00Z",
+          created_at: "2026-01-01T00:00:00Z",
           player: {
             first_name: "Alice",
             last_name: "Wong",
             fide_id: null,
-            fide_name_verified: true,
             fide: {
-              standard_rating: null,
-              rapid_rating: null,
-              blitz_rating: null,
-              title: null,
+              standard: null,
+              rapid: null,
+              blitz: null,
             },
+            fide_player: { name: "Wong, Alice", title: null },
             mcf: { rating: null },
           },
         },
@@ -635,9 +617,9 @@ describe("GET /api/v1/organizations/[orgId]/tournaments/[id]", () => {
         {
           id: "reg-1",
           player_id: "missing-user",
-          fee_tier: "standard",
+          fee: { tier: "standard" },
           status: "confirmed",
-          registered_at: "2026-01-01T00:00:00Z",
+          created_at: "2026-01-01T00:00:00Z",
           player: null,
         },
       ]);
@@ -653,9 +635,9 @@ describe("GET /api/v1/organizations/[orgId]/tournaments/[id]", () => {
     it("reads a draft without a format as an empty one", async () => {
       setResult(mockTournamentBuilder, {
         ...TOURNAMENT_DATA,
-        format_type: null,
+        time_control_category: null,
         rounds: null,
-        pairing_system: null,
+        format: null,
       });
       const res = await GET(makeRequest(), {
         params: Promise.resolve({ orgId: ORG_ID, id: TOUR_ID }),
@@ -674,9 +656,9 @@ describe("GET /api/v1/organizations/[orgId]/tournaments/[id]", () => {
         {
           id: "reg-1",
           player_id: "u1",
-          fee_tier: "standard",
+          fee: { tier: "standard" },
           status: "confirmed",
-          registered_at: "2026-01-01T00:00:00Z",
+          created_at: "2026-01-01T00:00:00Z",
           player: {
             first_name: "Alice",
             last_name: "Wong",
@@ -685,9 +667,9 @@ describe("GET /api/v1/organizations/[orgId]/tournaments/[id]", () => {
         {
           id: "reg-2",
           player_id: "u2",
-          fee_tier: "standard",
+          fee: { tier: "standard" },
           status: "confirmed",
-          registered_at: "2026-01-02T00:00:00Z",
+          created_at: "2026-01-02T00:00:00Z",
           player: {
             first_name: "Bob",
             last_name: "Lee",

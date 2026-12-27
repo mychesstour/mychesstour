@@ -11,7 +11,7 @@ export interface SettleRefundResult {
 }
 
 export async function notifyRefundSettlement(
-  refundId: string,
+  refundId: number,
   result: SettleRefundResult | null | undefined,
 ): Promise<void> {
   const completed = result?.newly_settled === true;
@@ -21,15 +21,18 @@ export async function notifyRefundSettlement(
     const { data, error } = await supabaseAdmin
       .from("refunds")
       .select(
-        `refund_amount_cents,
-         registration:registrations!registration_id(
-           participant:player_profiles!player_id(first_name, last_name, user_id),
-           tournament:tournaments(name),
-           payment:payments!current_payment_id(
+        `reason,
+         payment:payments!refunds_payment_id_registration_id_fkey(
+           gross_amount_cents,
+           ...checkout_attempts!checkout_attempt_id(
              payment_method,
-             user_id,
-             payer:users!user_id(email, locale, ...player_profiles!user_id(first_name))
+             payer_user_id,
+             payer:users!payer_user_id(email, locale, ...players!user_id(first_name))
            )
+         ),
+         registration:registrations!refunds_registration_id_fkey(
+           participant:players!player_id(first_name, last_name, user_id),
+           tournament:tournaments(name)
          )`,
       )
       .eq("id", refundId)
@@ -43,7 +46,7 @@ export async function notifyRefundSettlement(
     }
 
     const row = data;
-    const payer = row.registration?.payment?.payer;
+    const payer = row.payment.payer;
     const email = payer?.email;
     if (!email) {
       console.error(`Refund ${refundId}: no payer address for the refund outcome email`);
@@ -52,9 +55,9 @@ export async function notifyRefundSettlement(
 
     const registration = row.registration;
     const paidForSomeoneElse =
-      registration?.payment?.user_id != null &&
-      registration.participant != null &&
-      registration.payment.user_id !== registration.participant.user_id;
+      row.payment.payer_user_id != null &&
+      registration?.participant != null &&
+      row.payment.payer_user_id !== registration.participant.user_id;
 
     const locale = recipientLocale(payer?.locale);
     await sendRefundOutcomeEmail(
@@ -67,12 +70,13 @@ export async function notifyRefundSettlement(
         tournamentName:
           row.registration?.tournament?.name ??
           translatorFor(locale)("Emails.tournamentFallback"),
-        amountCents: row.refund_amount_cents,
+        amountCents: row.payment.gross_amount_cents,
         paymentMethod: describePaymentMethod(
-          row.registration?.payment?.payment_method,
+          row.payment.payment_method,
           locale,
         ),
         completed,
+        duplicate: row.reason === "duplicate_payment",
       },
       locale,
     );

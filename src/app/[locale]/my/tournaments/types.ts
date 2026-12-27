@@ -6,9 +6,8 @@ import type { RefundState } from "@/lib/refunds/state";
 
 export type RegistrationStatus =
   | "pending_payment"
-  | "failed_payment"
-  | "cancelled_payment"
   | "confirmed"
+  | "cancelled"
   | "withdrawn";
 
 export interface PlayerRegistration {
@@ -29,10 +28,11 @@ export interface PlayerRegistration {
     time_control: TimeControl;
     status: string;
   };
-  fee_tier: string;
+  tier: string;
   entry_fee_cents: number | null;
   status: RegistrationStatus;
-  registered_at: string;
+  cancellation_reason: string | null;
+  created_at: string;
   confirmed_at: string | null;
   paid_with: string[];
   reschedule?: {
@@ -43,12 +43,13 @@ export interface PlayerRegistration {
     choice_deadline: string;
     choice: "keep" | "refund" | null;
     open: boolean;
+    refundable: boolean;
   } | null;
   /** The refund on this registration, if one has been issued. */
   refund: {
     state: RefundState;
     amount_cents: number;
-    requested_at: string;
+    created_at: string;
     /** When the refund cleared; set exactly when state is "refunded". */
     processed_at: string | null;
   } | null;

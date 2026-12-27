@@ -1,4 +1,5 @@
 import { supabaseAdmin } from "@/services/supabase/admin";
+import { loadChargedBackIds } from "@/services/registrations/charged-back";
 import { createClient } from "@/services/supabase/server";
 import { getAuthClaims } from "@/services/supabase/permission";
 import {
@@ -15,8 +16,6 @@ import { revalidateTag } from "next/cache";
 import { NextRequest, NextResponse } from "next/server";
 import { internalErrorResponse } from "@/lib/http/internal-error";
 import { afterResponse } from "@/lib/http/after-response";
-import { syncPrizeFundingRequests } from "@/services/prizes/funding-requests";
-import { queuePrizePoolReturn } from "@/services/prizes/returns";
 import { withAuditContext } from "@/services/supabase/audit-context";
 import {
   addRecipient,
@@ -29,8 +28,8 @@ import {
   nameForRecipient,
 } from "@/services/email/participant-recipients";
 
-const UUID_RE =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const ID_RE = /^[1-9]\d{0,9}$/;
+const MAX_ID = 2_147_483_647;
 
 // Registration states that still represent an active spot in the tournament and
 // therefore warrant a cancellation notice. Players whose registration already
@@ -50,7 +49,7 @@ async function notifyRegisteredPlayers(
   const { data, error } = await supabaseAdmin
     .from("registrations")
     .select(
-      "player_id, payment:payments!current_payment_id(payer:users!user_id(email, locale, ...player_profiles!user_id(first_name)))",
+      "id, player_id, payment:payments!current_payment_id(...checkout_attempts!checkout_attempt_id(payer:users!payer_user_id(email, locale, ...players!user_id(first_name))))",
     )
     .eq("tournament_id", tournamentId)
     .in("status", NOTIFIABLE_STATUSES);
@@ -64,6 +63,13 @@ async function notifyRegisteredPlayers(
   }
 
   const registrations = data;
+  const chargedBack = await loadChargedBackIds([tournamentId]);
+  if (chargedBack.error) {
+    console.error(
+      `Failed to check chargebacks for cancelled tournament ${tournamentId}:`,
+      chargedBack.error,
+    );
+  }
   const contactsById = await loadParticipantRecipientsFor(
     registrations.flatMap((r) => (r.player_id ? [r.player_id] : [])),
   );
@@ -88,6 +94,7 @@ async function notifyRegisteredPlayers(
           recipientName: recipient.name,
           tournamentName,
           aboutPlayer: nameForRecipient(contacts, recipient),
+          refundDue: !chargedBack.ids.has(registration.id),
         }, recipient.locale),
       );
     }
@@ -123,8 +130,8 @@ async function notifyCancellationReviewers(
 ): Promise<void> {
   const [membersRes, orgRes] = await Promise.all([
     supabaseAdmin
-      .from("organization_memberships")
-      .select("user:users(email, locale, ...player_profiles!user_id(first_name)), roles!inner(name)")
+      .from("organization_staff")
+      .select("user:users(email, locale, ...players!user_id(first_name)), roles!inner(name)")
       .eq("organization_id", organizationId),
     supabaseAdmin
       .from("organizations")
@@ -217,7 +224,7 @@ async function checkAdminAccess(
     return { user: null, isAdmin: false, error: null };
   }
   const { data: isAdmin, error } = await supabase.rpc("has_global_permission", {
-    p_permission: "platform.manage",
+    p_permission: "platform.tournament_cancellation.review",
   });
   return { user: claims, isAdmin: !!isAdmin, error };
 }
@@ -233,7 +240,7 @@ async function handlePatch(
 ): Promise<NextResponse> {
   const { id } = await params;
 
-  if (!UUID_RE.test(id)) {
+  if (!ID_RE.test(id) || Number(id) > MAX_ID) {
     return NextResponse.json(
       { error: { code: "VALIDATION_ERROR", message: "Invalid request ID" } },
       { status: 400 },
@@ -268,7 +275,7 @@ async function handlePatch(
     );
   }
 
-  let body: { action?: string; rejection_reason?: string };
+  let body: { action?: string; review_note?: string };
   try {
     body = await request.json();
   } catch {
@@ -278,7 +285,7 @@ async function handlePatch(
     );
   }
 
-  const { action, rejection_reason } = body;
+  const { action, review_note } = body;
 
   if (action !== "approve" && action !== "reject") {
     return NextResponse.json(
@@ -294,13 +301,13 @@ async function handlePatch(
 
   if (
     action === "reject" &&
-    (typeof rejection_reason !== "string" || !rejection_reason.trim())
+    (typeof review_note !== "string" || !review_note.trim())
   ) {
     return NextResponse.json(
       {
         error: {
           code: "VALIDATION_ERROR",
-          message: "rejection_reason must be a non-empty string when rejecting",
+          message: "review_note must be a non-empty string when rejecting",
         },
       },
       { status: 400 },
@@ -310,10 +317,10 @@ async function handlePatch(
   const { data, error } = await supabaseAdmin.rpc(
     "review_tournament_cancellation",
     {
-      p_request_id: id,
+      p_request_id: Number(id),
       p_reviewer_id: user.id,
       p_action: action,
-      p_rejection_reason: action === "reject" ? rejection_reason!.trim() : null,
+      p_review_note: action === "reject" ? review_note!.trim() : null,
     },
   );
 
@@ -378,24 +385,6 @@ async function handlePatch(
     revalidateTag(TOURNAMENTS_LIST_TAG, PURGE_PROFILE);
     if (t?.slug) revalidateTag(tournamentTag(t.slug), PURGE_PROFILE);
 
-    // A platform-distributed pool stops collecting: every open sponsor link is
-    // withdrawn (and its CHIP purchase cancelled), and money already paid in is
-    // queued to go back to the funders (docs/wiki/prize-flow.md).
-    const funding = await syncPrizeFundingRequests(tournamentId, null);
-    if (funding.error) {
-      console.error(
-        `Cancellation of tournament ${tournamentId}: failed to withdraw its prize-funding requests`,
-        funding.error.message,
-      );
-    }
-    const returned = await queuePrizePoolReturn(tournamentId);
-    if ("error" in returned) {
-      console.error(
-        `Cancellation of tournament ${tournamentId}: failed to queue the prize pool return; the daily run retries it`,
-        returned.error.message,
-      );
-    }
-
     afterResponse(() => notifyRegisteredPlayers(tournamentId, tournamentName));
   }
 
@@ -408,7 +397,7 @@ async function handlePatch(
         tournamentName,
         approved: action === "approve",
         rejectionReason:
-          action === "reject" ? rejection_reason!.trim() : undefined,
+          action === "reject" ? review_note!.trim() : undefined,
       }),
     );
   }

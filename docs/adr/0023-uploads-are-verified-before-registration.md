@@ -3,6 +3,12 @@
 - Status: Accepted
 - Date: 2026-11-21
 - Issue: #675
+- Update (2026-12-22): since #1085 a verified OKU card is recorded as the
+  player's `oku_verifications` row (upserted back to `pending`, with
+  `submitted_by` / `submitted_at`), not as `oku_*` columns on the player.
+  The path must sit directly in `players/<player id>/oku/`, which the
+  validator and `chk_oku_verifications_document_path_own_folder` both
+  enforce. A resubmission deletes the card it replaces.
 
 ## Context
 

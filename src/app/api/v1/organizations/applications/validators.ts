@@ -3,29 +3,20 @@ import { validateEmail } from "@/services/auth/auth-validation";
 import { validateOrgLinks, type OrgLink } from "../_lib/org-fields";
 import { normalizePhone } from "@/lib/contact/phone";
 import { errorText } from "@/i18n/api-locale";
+import {
+  isOrgEntityType,
+  needsRegistrationNumber,
+  type OrgEntityType,
+} from "@/lib/reference/org-entity";
 
-type OrgEntityType = "company" | "society" | "individual";
-
-type OrgDocumentType =
-  | "ssm"
-  | "ros"
-  | "authorization_letter"
-  | "identity_document"
-  | "other";
-
-const ENTITY_TYPES: readonly OrgEntityType[] = [
-  "company",
-  "society",
-  "individual",
-];
-
-const DOCUMENT_TYPES: readonly OrgDocumentType[] = [
-  "ssm",
-  "ros",
-  "authorization_letter",
-  "identity_document",
-  "other",
-];
+const REGISTERED_NAME_REQUIRED: Record<OrgEntityType, string> = {
+  sports_body:
+    "The registered name on your Sports Commissioner registration is required",
+  company: "The registered name on your SSM registration is required",
+  society: "The registered name on your ROS registration is required",
+  institution: "Your institution's name is required",
+  independent: "Your full name as on your identity document is required",
+};
 
 /** At most this many KYB documents per application — a bound, not a target. */
 const MAX_DOCUMENTS = 10;
@@ -34,7 +25,6 @@ const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 type OrgDocumentInput = {
-  doc_type: OrgDocumentType;
   storage_path: string;
   original_filename: string | null;
 };
@@ -128,24 +118,23 @@ function validateOrgFields(b: Record<string, unknown>): Validated<OrgFields> {
   const linksError = validateOrgLinks(b.links);
   if (linksError) return invalid(linksError);
 
-  if (
-    typeof b.entity_type !== "string" ||
-    !ENTITY_TYPES.includes(b.entity_type as OrgEntityType)
-  ) {
+  if (!isOrgEntityType(b.entity_type)) {
     return invalid(errorText("chooseEntityType"));
   }
-  const entityType = b.entity_type as OrgEntityType;
+  const entityType = b.entity_type;
 
   const registrationNumber =
     typeof b.registration_number === "string"
       ? b.registration_number.trim() || null
       : null;
 
-  if (entityType !== "individual" && !registrationNumber) {
+  if (needsRegistrationNumber(entityType) && !registrationNumber) {
     return invalid(
       entityType === "company"
         ? "An SSM registration number is required"
-        : "An ROS registration number is required",
+        : entityType === "society"
+          ? "An ROS registration number is required"
+          : "A Sports Commissioner registration number is required",
     );
   }
 
@@ -158,11 +147,7 @@ function validateOrgFields(b: Record<string, unknown>): Validated<OrgFields> {
       ? b.registered_name.trim().replace(/\s+/g, " ")
       : "";
   if (!registeredName) {
-    return invalid(
-      entityType === "individual"
-        ? "Your full name as on your identity document is required"
-        : `The registered name on your ${entityType === "company" ? "SSM" : "ROS"} registration is required`,
-    );
+    return invalid(REGISTERED_NAME_REQUIRED[entityType]);
   }
   if (registeredName.length > 255) {
     return invalid(errorText("registeredNameTooLong"));
@@ -184,10 +169,10 @@ function validateOrgFields(b: Record<string, unknown>): Validated<OrgFields> {
           ? b.past_tournament_refs.trim() || null
           : null,
       entity_type: entityType,
-      // An individual has no registry entry; normalised away so the column
-      // means exactly one thing (the RPC does the same).
+      // An independent organizer has no registry entry; normalised away so the
+      // column means exactly one thing (the RPC does the same).
       registration_number:
-        entityType === "individual" ? null : registrationNumber,
+        entityType === "independent" ? null : registrationNumber,
       registered_name: registeredName,
     },
   };
@@ -214,13 +199,6 @@ function validateDocuments(
       return invalid(errorText("documentNotObject"));
     }
 
-    if (
-      typeof d.doc_type !== "string" ||
-      !DOCUMENT_TYPES.includes(d.doc_type as OrgDocumentType)
-    ) {
-      return invalid(errorText("documentType"));
-    }
-
     // SECURITY-CRITICAL. Storage RLS stops a user writing outside their own
     // folder; nothing stops them CLAIMING a path they did not write. Without
     // this check a client can register any object in the bucket — including
@@ -236,7 +214,6 @@ function validateDocuments(
     }
 
     documents.push({
-      doc_type: d.doc_type as OrgDocumentType,
       storage_path: d.storage_path,
       original_filename:
         typeof d.original_filename === "string"
@@ -246,34 +223,6 @@ function validateDocuments(
   }
 
   return { data: documents };
-}
-
-/**
- * Mirrors the rule the application RPCs enforce in-transaction. Checked here
- * too so the applicant gets a readable message naming the document they're
- * missing, rather than a generic RPC failure. The registry that matches the
- * entity, not either one: a company is registered with SSM and a society with
- * ROS.
- */
-function missingEntityDocument(
-  entityType: OrgEntityType,
-  docTypes: string[],
-): string | null {
-  if (entityType === "individual") {
-    return docTypes.some(
-      (t) => t === "identity_document" || t === "authorization_letter",
-    )
-      ? null
-      : "An identity document or authorization letter is required for an individual organizer";
-  }
-  if (entityType === "company") {
-    return docTypes.includes("ssm")
-      ? null
-      : "An SSM document is required for a company";
-  }
-  return docTypes.includes("ros")
-    ? null
-    : "An ROS document is required for a society";
 }
 
 /**
@@ -297,12 +246,6 @@ export function validateApplyRequest(
   const documents = validateDocuments(b.documents, appUserId);
   if ("error" in documents) return documents;
 
-  const missing = missingEntityDocument(
-    fields.data.entity_type,
-    documents.data.map((d) => d.doc_type),
-  );
-  if (missing) return invalid(missing);
-
   return {
     data: { ...fields.data, documents: documents.data },
   };
@@ -310,8 +253,8 @@ export function validateApplyRequest(
 
 /**
  * Validates an amendment of a rejected application (#582). The entity rule is
- * checked by the RPC, which is the only place that knows the types of the kept
- * documents.
+ * checked by the RPC, which is the only place that knows how many of the kept
+ * documents are still on file.
  *
  * @param appUserId the CALLER's public.users.id, from the session.
  */

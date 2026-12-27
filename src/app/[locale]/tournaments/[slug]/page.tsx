@@ -14,6 +14,7 @@ import type {
 } from "./types";
 import { getAuthClaims } from "@/services/supabase/permission";
 import { supabaseAdmin } from "@/services/supabase/admin";
+import { loadChargedBackIds } from "@/services/registrations/charged-back";
 import { GET as getTournament } from "@/app/api/v1/tournaments/[slug]/route";
 import { callRoute } from "@/lib/http/call-route";
 import { loadRegisterParticipants } from "./register/_lib/participant";
@@ -30,6 +31,7 @@ import {
   tournamentTag,
 } from "@/lib/tournaments/cache-tags";
 import { ratingColumnsOf } from "@/lib/fide/rating";
+import { hasDeletedAccount } from "@/lib/profile/deleted-account";
 
 // Must be a literal — Next statically analyzes this export. Mirrors ONE_DAY_SECONDS (86400).
 export const revalidate = 86400;
@@ -65,21 +67,24 @@ async function fetchStartingRank(
   tournamentId: string,
   formatType: string,
 ): Promise<StartingRankPlayer[]> {
+  const chargedBack = await loadChargedBackIds([tournamentId]);
+  if (chargedBack.error) return [];
+
   const { data: registrations, error: regError } = await supabaseAdmin
-    .from("registrations")
+    .from("active_registrations")
     .select(
-      "player_id, player:player_profiles!player_id(first_name, last_name, fide_id, nationality, mcf_id, gender, fide_name_verified, fide:current_fide_rating(standard_rating, rapid_rating, blitz_rating, title), mcf:current_mcf_rating(rating))",
+      "id, player_id, player:players!player_id(first_name, last_name, account:users!user_id(deleted_at), fide_id, nationality, national_rating_id, gender, fide:current_fide_rating(standard, rapid, blitz), fide_player:fide_players!fide_id(name, title), mcf:current_mcf_rating(rating))",
     )
-    .eq("tournament_id", tournamentId)
-    .eq("status", "confirmed");
+    .eq("tournament_id", tournamentId);
 
   if (regError || !registrations || registrations.length === 0) {
     return [];
   }
 
   const players = registrations
-    .map(({ player_id: playerId, player: profile }) => {
-      if (!playerId || !profile) return null;
+    .map(({ id, player_id: playerId, player: profile }) => {
+      if (!playerId || !profile || hasDeletedAccount(profile)) return null;
+      if (id && chargedBack.ids.has(id)) return null;
 
       const ratings = ratingColumnsOf(profile);
       const standard = ratings.fide_standard_rating;
@@ -100,7 +105,7 @@ async function fetchStartingRank(
         fide_rating,
         national_rating: ratings.national_rating,
         nationality: profile?.nationality ?? null,
-        mcf_id: profile?.mcf_id ?? null,
+        national_rating_id: profile?.national_rating_id ?? null,
         gender: profile?.gender ?? null,
       };
     })
@@ -173,7 +178,7 @@ export async function generateMetadata({
       state: tournament.venue.state,
       start: startDate,
       end: endDate,
-    })}${tournament.is_fide_rated ? t("metaFide") : ""}${tournament.is_mcf_rated ? t("metaMcf") : ""}`;
+    })}${tournament.is_fide_rated ? t("metaFide") : ""}${tournament.is_national_rated ? t("metaMcf") : ""}`;
 
   const ogTitle = `${tournament.name} | MY Chess Tour`;
 
@@ -245,7 +250,7 @@ export async function TournamentDetailData({ slug }: { slug: string }) {
   if (claims) {
     const { data: registration } = await supabaseAdmin
       .from("registrations")
-      .select("status, player:player_profiles!player_id!inner(user_id)")
+      .select("status, player:players!player_id!inner(user_id)")
       .eq("player.user_id", claims.id)
       .eq("tournament_id", tournamentId)
       .maybeSingle();
@@ -256,25 +261,6 @@ export async function TournamentDetailData({ slug }: { slug: string }) {
     claims && isConfirmed
       ? await findDependentToRegister(claims.id, tournamentId)
       : null;
-
-  // A platform-distributed prize pool must be fully funded before anyone can
-  // register (#523). Read live, outside the tournament cache: it changes when a
-  // sponsor's payment clears, not when the tournament is edited.
-  let awaitingPrizeFunding = false;
-  if (tournament.prizes?.distribution === "platform") {
-    const { data: blocked, error: poolError } = await supabaseAdmin.rpc(
-      "prize_pool_blocks_registration",
-      { p_tournament_id: tournamentId },
-    );
-    if (poolError) {
-      // Fail closed, as checkout does: the button says why it's unavailable.
-      console.error(
-        `Tournament ${tournamentId}: failed to check the prize pool`,
-        poolError.message,
-      );
-    }
-    awaitingPrizeFunding = poolError ? true : blocked === true;
-  }
 
   const now = new Date();
   // registration_closed_at is the effective close time (the deadline by default,
@@ -287,7 +273,7 @@ export async function TournamentDetailData({ slug }: { slug: string }) {
     now,
   );
   const isAtCapacity =
-    tournament.max_participants > 0 &&
+    tournament.max_participants !== null &&
     tournament.current_participants >= tournament.max_participants;
   const canViewStartingRank = registrationClosed || isAtCapacity || isConfirmed;
 
@@ -299,11 +285,7 @@ export async function TournamentDetailData({ slug }: { slug: string }) {
     tournament.end_date <=
     getTodayInTimeZone(resolveTimeZone(tournament.timezone));
   const winners = finished
-    ? await loadPublicWinners(tournamentId, {
-        categories: tournament.prizes?.categories,
-        special: tournament.prizes?.special ?? undefined,
-        distribution: tournament.prizes?.distribution,
-      })
+    ? await loadPublicWinners(tournamentId, tournament.prizes)
     : [];
 
   return (
@@ -312,7 +294,6 @@ export async function TournamentDetailData({ slug }: { slug: string }) {
       isAuthenticated={!!claims}
       registrationStatus={registrationStatus}
       dependentToRegisterId={dependentToRegisterId}
-      awaitingPrizeFunding={awaitingPrizeFunding}
       canViewStartingRank={canViewStartingRank}
       startingRank={startingRank}
       winners={winners}

@@ -7,6 +7,10 @@ import { NextRequest, NextResponse } from "next/server";
 import { internalErrorResponse } from "@/lib/http/internal-error";
 import { afterResponse, inOrderAfterResponse } from "@/lib/http/after-response";
 import { withAuditContext } from "@/services/supabase/audit-context";
+import {
+  APPLICATIONS_EMBED,
+  latestApplication,
+} from "@/services/organizations/application";
 
 // Reviewing emails the applicant, and email templates are read from disk.
 export const runtime = "nodejs";
@@ -16,6 +20,7 @@ const UUID_RE =
 
 async function checkAdminAccess(
   supabase: Awaited<ReturnType<typeof createClient>>,
+  permission: string,
 ) {
   const claims = await getAuthClaims();
 
@@ -24,7 +29,7 @@ async function checkAdminAccess(
   }
 
   const { data: isAdmin, error } = await supabase.rpc("has_global_permission", {
-    p_permission: "platform.manage",
+    p_permission: permission,
   });
 
   return { user: claims, isAdmin: !!isAdmin, error };
@@ -50,7 +55,7 @@ export async function GET(
     user,
     isAdmin,
     error: permissionError,
-  } = await checkAdminAccess(supabase);
+  } = await checkAdminAccess(supabase, "platform.org_application.read");
 
   if (!user) {
     return NextResponse.json(
@@ -76,11 +81,11 @@ export async function GET(
   const { data, error } = await supabaseAdmin
     .from("organizations")
     .select(
-      `id, name, description, links, email, phone, past_tournament_refs,
-       approval_status, rejection_reason, created_at, reviewed_at,
+      `id, name, description, links, email, phone, created_at,
+       ${APPLICATIONS_EMBED},
        applicant:users!created_by(
          id, email, created_at,
-         player_profiles!user_id(first_name, last_name, fide_id, fide_name_verified, fide:current_fide_rating(standard_rating, rapid_rating, blitz_rating, title))
+         players!user_id(first_name, last_name, fide_id, fide:current_fide_rating(standard, rapid, blitz), fide_player:fide_players!fide_id(name, title))
        )`,
     )
     .eq("id", id)
@@ -100,7 +105,21 @@ export async function GET(
     );
   }
 
-  return NextResponse.json({ data }, { status: 200 });
+  const { applications, ...org } = data;
+  const application = latestApplication(applications);
+  return NextResponse.json(
+    {
+      data: {
+        ...org,
+        past_tournament_refs: application?.past_tournament_refs ?? null,
+        status: application?.status ?? "pending",
+        review_note:
+          application?.status === "rejected" ? application.review_note : null,
+        reviewed_at: application?.reviewed_at ?? null,
+      },
+    },
+    { status: 200 },
+  );
 }
 
 async function handlePatch(
@@ -123,7 +142,7 @@ async function handlePatch(
     user,
     isAdmin,
     error: permissionError,
-  } = await checkAdminAccess(supabase);
+  } = await checkAdminAccess(supabase, "platform.org_application.review");
 
   if (!user) {
     return NextResponse.json(
@@ -146,7 +165,11 @@ async function handlePatch(
     );
   }
 
-  let body: { action: string; rejection_reason?: string };
+  let body: {
+    action: string;
+    review_note?: string;
+    sports_body_verified?: boolean;
+  };
   try {
     body = await request.json();
   } catch {
@@ -156,7 +179,7 @@ async function handlePatch(
     );
   }
 
-  const { action, rejection_reason } = body;
+  const { action, review_note, sports_body_verified } = body;
 
   if (action !== "approve" && action !== "reject") {
     return NextResponse.json(
@@ -170,15 +193,40 @@ async function handlePatch(
     );
   }
 
+  if (review_note !== undefined && typeof review_note !== "string") {
+    return NextResponse.json(
+      {
+        error: {
+          code: "VALIDATION_ERROR",
+          message: "review_note must be a string",
+        },
+      },
+      { status: 400 },
+    );
+  }
+
+  const note = review_note?.trim() ?? "";
+  if (action === "reject" && !note) {
+    return NextResponse.json(
+      {
+        error: {
+          code: "VALIDATION_ERROR",
+          message: "review_note must be a non-empty string when rejecting",
+        },
+      },
+      { status: 400 },
+    );
+  }
+
   if (
-    action === "reject" &&
-    (typeof rejection_reason !== "string" || !rejection_reason.trim())
+    sports_body_verified !== undefined &&
+    typeof sports_body_verified !== "boolean"
   ) {
     return NextResponse.json(
       {
         error: {
           code: "VALIDATION_ERROR",
-          message: "rejection_reason must be a non-empty string when rejecting",
+          message: "sports_body_verified must be a boolean",
         },
       },
       { status: 400 },
@@ -191,7 +239,9 @@ async function handlePatch(
       p_org_id: id,
       p_reviewer_id: user.id,
       p_action: action,
-      p_rejection_reason: action === "reject" ? rejection_reason!.trim() : null,
+      p_review_note: note,
+      p_sports_body_verified:
+        action === "approve" && sports_body_verified === true,
     },
   );
 
@@ -204,13 +254,13 @@ async function handlePatch(
     }
     // A rejected application goes back to review only when the applicant
     // amends and resubmits it (#582).
-    if (error.message?.includes("APPLICATION_REJECTED")) {
+    if (error.message?.includes("APPLICATION_NOT_PENDING")) {
       return NextResponse.json(
         {
           error: {
-            code: "APPLICATION_REJECTED",
+            code: "APPLICATION_NOT_PENDING",
             message:
-              "A rejected application cannot be approved until the applicant amends and resubmits it.",
+              "This application has already been reviewed. A rejected one comes back when the applicant amends and resubmits it.",
           },
         },
         { status: 409 },
@@ -218,17 +268,6 @@ async function handlePatch(
     }
     // Only an approved organization holds its name (#582), so another one with
     // this name may have been approved since this application was submitted.
-    if (error.message?.includes("APPLICATION_NOT_PENDING")) {
-      return NextResponse.json(
-        {
-          error: {
-            code: "APPLICATION_NOT_PENDING",
-            message: "This application has already been reviewed.",
-          },
-        },
-        { status: 409 },
-      );
-    }
     if (error.message?.includes("NAME_TAKEN")) {
       return NextResponse.json(
         {
@@ -236,6 +275,18 @@ async function handlePatch(
             code: "NAME_TAKEN",
             message:
               "An approved organization already uses this name. Reject this application so the applicant can amend the name.",
+          },
+        },
+        { status: 409 },
+      );
+    }
+    if (error.message?.includes("APPLICANT_GONE")) {
+      return NextResponse.json(
+        {
+          error: {
+            code: "APPLICANT_GONE",
+            message:
+              "The applicant's account no longer exists, so there is no one to make owner. Reject the application instead.",
           },
         },
         { status: 409 },

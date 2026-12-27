@@ -45,9 +45,9 @@ const TOURNAMENT = {
   name: "KL Rapid Open 2026",
   slug: "kl-rapid-open-2026",
   timezone: "Asia/Kuala_Lumpur",
-  format_type: "rapid",
+  time_control_category: "rapid",
   rounds: 7,
-  pairing_system: "swiss",
+  format: "swiss",
 };
 
 const ENTRIES = [
@@ -64,10 +64,11 @@ const ENTRIES = [
     is_oku: true,
     fide_id: 5701234,
     fide_rating: 1750,
-    mcf_id: 1234,
+    national_rating_id: 1234,
     national_rating: 1690,
-    fee_tier: "standard",
+    tier: "standard",
     status: "confirmed",
+    charged_back: false,
     // 10:30 in Kuala Lumpur (UTC+8).
     registered_at: "2026-11-01T02:30:00+00:00",
   },
@@ -84,10 +85,11 @@ const ENTRIES = [
     is_oku: false,
     fide_id: null,
     fide_rating: null,
-    mcf_id: null,
+    national_rating_id: null,
     national_rating: null,
-    fee_tier: "student_u18",
+    tier: "student_u18",
     status: "pending_payment",
+    charged_back: false,
     registered_at: "2026-11-02T16:05:00+00:00",
   },
 ];
@@ -158,6 +160,16 @@ describe("GET participants/export", () => {
     );
   });
 
+  it("marks a charged-back player as not eligible", async () => {
+    mockLoadRoster.mockResolvedValue({
+      ok: true,
+      entries: [{ ...ENTRIES[0], charged_back: true }],
+    });
+    const csv = await (await call()).text();
+    expect(csv).toContain(",Standard,Not eligible (chargeback),");
+    expect(csv).not.toContain("Confirmed");
+  });
+
   it("exports just the header when nobody has registered", async () => {
     mockLoadRoster.mockResolvedValue({ ok: true, entries: [] });
     const csv = await (await call()).text();
@@ -192,6 +204,7 @@ describe("GET participants/export", () => {
     expect(mockAuthorize).toHaveBeenCalledWith(
       ORG_ID,
       TOUR_ID,
+      "registration.export",
       "export participants",
     );
     expect(mockFrom).not.toHaveBeenCalled();

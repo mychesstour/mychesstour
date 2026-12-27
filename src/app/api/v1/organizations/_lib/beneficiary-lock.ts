@@ -24,7 +24,7 @@ export interface BeneficiaryLockTournament {
  * change, judged by status and dates alone. The beneficiary locks once the
  * tournament starts (or is cancelled), the same as every other field.
  *
- * The "paid" stage is left to guard_tournament_paid_fields, which refuses the
+ * The "paid" stage is left to guard_tournament_beneficiary_columns, which refuses the
  * nomination RPCs' writes once a registration has been paid. The date stages
  * aren't in the database (see src/lib/tournaments/edit-policy.ts), so they
  * are checked here.

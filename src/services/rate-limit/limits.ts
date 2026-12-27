@@ -43,12 +43,6 @@ export const RATE_LIMITS = {
     perIp: 30,
     message: "You've sent several handover links in a short time.",
   },
-  funderLinks: {
-    windowSeconds: HOUR,
-    perUser: 30,
-    perIp: 60,
-    message: "You've sent a lot of payment links in a short time.",
-  },
   payoutNomination: {
     windowSeconds: HOUR,
     perUser: 20,

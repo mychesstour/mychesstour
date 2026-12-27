@@ -14,7 +14,6 @@ import WinnersDue, { type WinnersDueTournament } from "./WinnersDue";
 
 type TournamentStatus =
   | "draft"
-  | "pending_funding"
   | "published"
   | "ongoing"
   | "completed"
@@ -25,7 +24,7 @@ interface RecentTournament {
   name: string;
   start_date: string;
   current_participants: number;
-  max_participants: number;
+  max_participants: number | null;
   status: TournamentStatus;
 }
 
@@ -55,7 +54,6 @@ interface Props {
 
 const STATUS_CLASS: Record<TournamentStatus, string> = {
   draft: "bg-bg-raised text-text-muted border border-border",
-  pending_funding: "bg-warning/15 text-warning border border-warning/20",
   published: "bg-success/10 text-success border border-success/20",
   ongoing: "bg-warning/15 text-warning border border-warning/20",
   completed: "bg-bg-raised text-text-muted border border-border",
@@ -69,7 +67,6 @@ function getActionConfig(status: TournamentStatus): {
   switch (status) {
     case "draft":
       return { label: "edit", pathSuffix: "/edit" };
-    case "pending_funding":
     case "published":
     case "ongoing":
       return { label: "manage", pathSuffix: "" };
@@ -148,7 +145,9 @@ function TournamentRow({ tournament: t, orgId }: TournamentRowProps) {
       </td>
       <td className="px-5 py-3.5 whitespace-nowrap">
         <span className="font-lato text-text-secondary text-sm">
-          {t.current_participants} / {t.max_participants}
+          {t.max_participants === null
+            ? t.current_participants
+            : `${t.current_participants} / ${t.max_participants}`}
         </span>
       </td>
       <td className="px-5 py-3.5">

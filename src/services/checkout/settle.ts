@@ -9,7 +9,7 @@ export interface CheckoutSettlement {
   amount_mismatch: boolean;
   newly_confirmed: string[];
   refund_queued: string[];
-  reschedule_request_id: string | null;
+  reschedule_request_id: number | null;
   reschedule_choice_opened: string[];
   duplicate_payment: boolean;
   duplicate_registration_ids: string[];

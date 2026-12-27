@@ -42,44 +42,44 @@ DECLARE
   v_res         jsonb;
   v_reg_player  uuid;
   v_reg_other   uuid;
-  v_pay         uuid;
+  v_pay         bigint;
   v_gross       integer;
-  v_request     uuid;
+  v_request     integer;
   v_count       integer;
   v_amount      integer;
   v_role        text;
   v_priv        text;
 BEGIN
   -- ---- fixtures -----------------------------------------------------------
-  INSERT INTO organizations (name, entity_type) VALUES ('REFWRITE ORG', 'individual') RETURNING id INTO v_org;
+  v_org := test.organization('REFWRITE ORG');
+  INSERT INTO organization_pricing_plans (organization_id, plan) VALUES (v_org, 'standard');
   v_admin := test.account('refwrite-admin@test.local', 'Ref', 'Admin');
   PERFORM test.grant(v_admin, 'platform_admin');
   v_player := test.account('refwrite-player@test.local', 'Ref', 'Player', v_player_auth);
   v_other := test.account('refwrite-other@test.local', 'Ref', 'Other');
 
   INSERT INTO tournaments (
-    organization_id, name, venue_name, venue_state, venue_address,
+    organization_id, name, venue_name, venue_state, venue_city,
     start_date, end_date, registration_deadline,
-    format_type, rounds, pairing_system, base_minutes, increment_seconds, entry_fees, max_participants, status, slug, published_at, registration_closed_at
+    time_control_category, rounds, format, base_minutes, increment_seconds, max_participants, status, slug, published_at, registration_closed_at
   ) VALUES (
     v_org, 'REFWRITE T', 'Venue', 'Selangor', 'Address',
     current_date + 30, current_date + 31, now() + interval '20 days',
     'classical', 9, 'swiss',
     90, 30,
-    '{"standard": {"amount_cents": 10000}}',
     100, 'published', 't-' || gen_random_uuid(), LEAST(now(), (now() + interval '20 days') - interval '1 day'), (now() + interval '20 days')
   ) RETURNING id INTO v_tournament;
 
   -- Both players registered and paid, the real way.
   v_res := test.create_registration_with_payment(test.pid(v_player), v_tournament, 'standard', 10000);
   v_reg_player := (v_res->>'registration_id')::uuid;
-  v_pay := (v_res->>'payment_id')::uuid;
+  v_pay := (v_res->>'payment_id')::bigint;
   SELECT gross_amount_cents INTO v_gross FROM payments WHERE id = v_pay;
   PERFORM test.settle_registration_payment(v_pay, true, v_gross, 'fpx_b2c');
 
   v_res := test.create_registration_with_payment(test.pid(v_other), v_tournament, 'standard', 10000);
   v_reg_other := (v_res->>'registration_id')::uuid;
-  PERFORM test.settle_registration_payment((v_res->>'payment_id')::uuid, true, v_gross, 'visa');
+  PERFORM test.settle_registration_payment((v_res->>'payment_id')::bigint, true, v_gross, 'visa');
 
   -- ===== F1 ===============================================================
   FOREACH v_role IN ARRAY ARRAY['anon', 'authenticated'] LOOP
@@ -101,8 +101,8 @@ BEGIN
   -- ===== F2 ===============================================================
   BEGIN
     SET LOCAL ROLE authenticated;
-    INSERT INTO refunds (registration_id, refund_amount_cents, reason, requested_by)
-      VALUES (v_reg_player, v_gross * 100, 'tournament_cancelled', v_player);
+    INSERT INTO refunds (registration_id, payment_id, reason)
+      VALUES (v_reg_player, (SELECT current_payment_id FROM registrations WHERE id = v_reg_player), 'tournament_cancelled');
     RAISE EXCEPTION 'F2 FAIL: player inserted an inflated refund on own registration';
   EXCEPTION WHEN insufficient_privilege THEN
     NULL;
@@ -112,8 +112,8 @@ BEGIN
   -- ===== F3 ===============================================================
   BEGIN
     SET LOCAL ROLE authenticated;
-    INSERT INTO refunds (registration_id, refund_amount_cents, reason, requested_by)
-      VALUES (v_reg_other, 1, 'tournament_cancelled', v_player);
+    INSERT INTO refunds (registration_id, payment_id, reason)
+      VALUES (v_reg_other, (SELECT current_payment_id FROM registrations WHERE id = v_reg_other), 'tournament_cancelled');
     RAISE EXCEPTION 'F3 FAIL: player inserted a refund on another player''s registration';
   EXCEPTION WHEN insufficient_privilege THEN
     NULL;
@@ -140,7 +140,8 @@ BEGIN
   IF v_count <> 2 THEN
     RAISE EXCEPTION 'F4 FAIL: % refunds queued (expected 2)', v_count;
   END IF;
-  SELECT refund_amount_cents INTO v_amount FROM refunds WHERE registration_id = v_reg_player;
+  SELECT p.gross_amount_cents INTO v_amount FROM refunds f JOIN payments p ON p.id = f.payment_id
+  WHERE f.registration_id = v_reg_player;
   IF v_amount <> v_gross THEN
     RAISE EXCEPTION 'F4 FAIL: refund amount % (expected the % paid)', v_amount, v_gross;
   END IF;

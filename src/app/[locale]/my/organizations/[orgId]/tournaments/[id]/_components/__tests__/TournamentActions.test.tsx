@@ -21,7 +21,7 @@ vi.stubGlobal("fetch", mockFetch);
 const ORG_ID = "11111111-1111-4111-8111-111111111111";
 const TOUR_ID = "22222222-2222-4222-8222-222222222222";
 
-function renderActions(status: string) {
+function renderActions(status: string, canCancel = true) {
   return render(
     <TournamentActions
       orgId={ORG_ID}
@@ -33,6 +33,7 @@ function renderActions(status: string) {
       registrationClosedAt={null}
       registrationDeadline="2099-08-25T15:59:00Z"
       cancellationPending={false}
+      canCancel={canCancel}
     />,
   );
 }
@@ -155,6 +156,28 @@ describe("TournamentActions — other statuses", () => {
   it("does not offer Publish once published", () => {
     renderActions("published");
     expect(screen.queryByRole("button", { name: /^publish$/i })).toBeNull();
+    expect(
+      screen.getByRole("button", { name: /close registration/i }),
+    ).toBeTruthy();
+  });
+
+  it("offers cancellation to someone who can cancel", () => {
+    renderActions("published");
+    expect(
+      screen.getByRole("button", { name: /request cancellation/i }),
+    ).toBeTruthy();
+  });
+
+  it("says only the owner can cancel to someone who can't", () => {
+    renderActions("published", false);
+    expect(
+      screen.queryByRole("button", { name: /request cancellation/i }),
+    ).toBeNull();
+    expect(
+      screen.getByText(
+        "Only the organization's owner can request a cancellation.",
+      ),
+    ).toBeTruthy();
     expect(
       screen.getByRole("button", { name: /close registration/i }),
     ).toBeTruthy();

@@ -41,7 +41,7 @@ function openForm() {
 beforeEach(() => {
   mockFetch.mockResolvedValue({
     ok: true,
-    json: async () => ({ data: { payout_id: "p1" } }),
+    json: async () => ({ data: { request_id: 9 } }),
   });
 });
 

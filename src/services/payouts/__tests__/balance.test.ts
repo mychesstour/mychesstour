@@ -34,6 +34,7 @@ vi.mock("@/services/payouts/recipients", () => ({
 }));
 
 import {
+  alertBudgetRequested,
   alertVerificationRefusedForBalance,
   checkChipSendBalance,
 } from "../balance";
@@ -70,13 +71,12 @@ describe("checkChipSendBalance", () => {
       data: [{ amount_cents: 5000 }, { amount_cents: 2500 }],
       error: null,
     };
-    results.prize_awards = { data: [{ amount_cents: 1000 }], error: null };
 
     const stats = await checkChipSendBalance();
 
     expect(stats).toEqual({
       balance_cents: 12000,
-      threshold_cents: 2000 + 8500 + 300,
+      threshold_cents: 2000 + 7500 + 200,
       low: false,
     });
     expect(mockSendAlert).not.toHaveBeenCalled();
@@ -84,7 +84,7 @@ describe("checkChipSendBalance", () => {
       string,
       ReturnType<typeof vi.fn>
     >;
-    expect(payouts.eq).toHaveBeenCalledWith("approval", "approved");
+    expect(payouts.eq).not.toHaveBeenCalledWith("approval", expect.anything());
     expect(payouts.eq).toHaveBeenCalledWith("status", "pending");
     expect(payouts.is).toHaveBeenCalledWith("processed_at", null);
   });
@@ -105,7 +105,7 @@ describe("checkChipSendBalance", () => {
       recipientName: "Ops",
       amountCents: 500,
       detail:
-        "Needed: RM 71.00, for the next 20 bank account verifications (RM 20.00) and 1 payout(s) and prize(s) waiting to go out (RM 51.00, fees included).",
+        "Needed: RM 71.00, for the next 20 bank account verifications (RM 20.00) and 1 payout(s) waiting to go out (RM 51.00, fees included).",
       path: "/admin/payouts",
     });
   });
@@ -128,9 +128,9 @@ describe("checkChipSendBalance", () => {
     );
 
     mockAccounts.mockResolvedValue(account());
-    results.prize_awards = { data: null, error: { message: "db down" } };
+    results.payouts = { data: null, error: { message: "db down" } };
     await expect(checkChipSendBalance()).rejects.toThrow(
-      "failed to load waiting prize_awards: db down",
+      "failed to load waiting payouts: db down",
     );
   });
 
@@ -162,5 +162,38 @@ describe("alertVerificationRefusedForBalance", () => {
       detail: "Bank account bank-1.",
       path: "/admin/payouts",
     });
+  });
+});
+
+describe("alertBudgetRequested", () => {
+  const request = {
+    payouts: 3,
+    totalCents: 90300,
+    balanceCents: 5000,
+    requestCents: 85300,
+    capped: false,
+  };
+
+  it("says how much was requested, for how many payouts, and the cut-off", async () => {
+    await alertBudgetRequested(request);
+    expect(mockSendAlert).toHaveBeenCalledWith("ops@mct.test", {
+      alert: "awaiting_budget",
+      recipientName: "Ops",
+      amountCents: 85300,
+      detail:
+        "3 payout(s) are waiting: RM 903.00 with fees. The CHIP Send balance is RM 50.00. CHIP has emailed the approvers, who must approve it before its 12:00 PM (MYT) cut-off.",
+      path: "/admin/payouts",
+    });
+  });
+
+  it("says when CHIP can only move part of it", async () => {
+    await alertBudgetRequested({ ...request, requestCents: 40000, capped: true });
+    expect(mockSendAlert).toHaveBeenCalledWith(
+      "ops@mct.test",
+      expect.objectContaining({
+        amountCents: 40000,
+        detail: expect.stringContaining("the rest is requested on a later run"),
+      }),
+    );
   });
 });

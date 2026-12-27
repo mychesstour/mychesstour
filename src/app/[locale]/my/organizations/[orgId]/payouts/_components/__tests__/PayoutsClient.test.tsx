@@ -37,11 +37,11 @@ const EARLY: PayoutHistoryItem = {
   kind: "early",
   amount_cents: 250000,
   status: "pending",
-  approval: "pending",
+  request_status: "pending",
   reason: "Venue deposit",
-  rejection_reason: null,
+  review_note: null,
   failure_reason: null,
-  receipt_url: null,
+  chip_receipt_url: null,
   created_at: "2026-11-01T00:00:00Z",
   processed_at: null,
   is_beneficiary: false,
@@ -82,9 +82,16 @@ describe("PayoutsClient early payouts", () => {
 
   it("labels a declined request and says why", () => {
     renderClient({
-      payouts: [{ ...EARLY, approval: "rejected", rejection_reason: "Send the invoice" }],
+      payouts: [{ ...EARLY, request_status: "rejected", review_note: "Send the invoice" }],
     });
     expect(screen.getByText("Declined")).toBeTruthy();
     expect(screen.getByText("Declined: Send the invoice")).toBeTruthy();
+  });
+
+  it("labels a request closed at the end of the tournament, not declined", () => {
+    renderClient({ payouts: [{ ...EARLY, request_status: "closed" }] });
+    expect(screen.getByText("Closed")).toBeTruthy();
+    expect(screen.getByText(/ended before this request was reviewed/)).toBeTruthy();
+    expect(screen.queryByText(/Declined/)).toBeNull();
   });
 });

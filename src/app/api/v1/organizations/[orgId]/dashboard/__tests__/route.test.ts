@@ -47,32 +47,18 @@ const {
   const mockTournamentsBuilder = makeBuilder({ data: [], error: null });
   const mockPayoutBuilder = makeBuilder({ data: [], error: null });
   const mockBankBuilder = makeBuilder({ data: null, error: null });
-  // Two separate registrations builders: one for count, one for list.
-  // The route calls registrations twice in parallel when there are tournaments.
-  let regCallIndex = 0;
   const mockRegistrationsCountBuilder = makeBuilder({ count: 0, error: null });
   const mockRegistrationsListBuilder = makeBuilder({ data: [], error: null });
 
   const mockFrom = vi.fn((table: string) => {
     if (table === "organizations") return mockOrgBuilder;
-    if (table === "organization_memberships") return mockMemberBuilder;
+    if (table === "organization_staff") return mockMemberBuilder;
     if (table === "tournaments") return mockTournamentsBuilder;
     if (table === "tournament_payout_summary") return mockPayoutBuilder;
     if (table === "organization_bank_accounts") return mockBankBuilder;
-    if (table === "registrations") {
-      // Alternate between count builder and list builder on successive calls
-      return regCallIndex++ % 2 === 0
-        ? mockRegistrationsCountBuilder
-        : mockRegistrationsListBuilder;
-    }
+    if (table === "active_registrations") return mockRegistrationsCountBuilder;
     return mockOrgBuilder;
   });
-
-  // Reset regCallIndex via hoisted so tests can reset it
-  (mockFrom as unknown as { _resetRegIndex: () => void })._resetRegIndex =
-    () => {
-      regCallIndex = 0;
-    };
 
   const mockGetClaims = vi.fn();
 
@@ -89,13 +75,21 @@ const {
   };
 });
 
+const { mockAdminFrom } = vi.hoisted(() => ({ mockAdminFrom: vi.fn() }));
+
 vi.mock("@/services/supabase/admin", () => ({
-  supabaseAdmin: { from: mockFrom },
+  supabaseAdmin: {
+    from: mockAdminFrom.mockImplementation((table: string) =>
+      (mockFrom as (table: string) => unknown)(table),
+    ),
+    rpc: () => mockRegistrationsListBuilder,
+  },
 }));
 
 vi.mock("@/services/supabase/server", () => ({
   createClient: vi.fn().mockResolvedValue({
     auth: { getClaims: mockGetClaims },
+    from: mockFrom,
   }),
 }));
 
@@ -107,6 +101,10 @@ vi.mock("next/headers", () => ({
 }));
 
 import { GET } from "../route";
+
+afterEach(() => {
+  expect(mockAdminFrom).not.toHaveBeenCalledWith("organization_staff");
+});
 
 // ---------------------------------------------------------------------------
 // Fixtures
@@ -122,8 +120,11 @@ const OTHER_USER_ID = "aaaaaaaa-0000-0000-0000-000000000002";
 const APPROVED_ORG = {
   id: ORG_ID,
   name: "KL Chess Association",
-  approval_status: "approved",
-  agreement_version: "2026-08-02",
+  approved_at: "2026-01-01T00:00:00Z",
+  agreements: [
+    { version: "2025-01-01", accepted_at: "2025-01-01T00:00:00Z" },
+    { version: "2026-08-02", accepted_at: "2026-08-02T00:00:00Z" },
+  ],
   created_by: USER_ID,
 };
 
@@ -223,10 +224,6 @@ function setRegistrationsListResult(data: unknown, error: unknown = null) {
   ) => Promise.resolve({ data, error }).then(onfulfilled, onrejected);
 }
 
-function resetRegCallIndex() {
-  (mockFrom as unknown as { _resetRegIndex: () => void })._resetRegIndex();
-}
-
 // ---------------------------------------------------------------------------
 // Tests
 // ---------------------------------------------------------------------------
@@ -234,7 +231,6 @@ function resetRegCallIndex() {
 describe("GET /api/v1/organizations/:orgId/dashboard", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    resetRegCallIndex();
     setUser();
     setOrgResult(APPROVED_ORG);
     setMemberResult(1);
@@ -242,10 +238,7 @@ describe("GET /api/v1/organizations/:orgId/dashboard", () => {
     setPayoutResult([PAYOUT_ROW]);
     setBankResult(PENDING_BANK);
     setRegistrationsCountResult(5);
-    setRegistrationsListResult([
-      { tournament_id: TOUR_ID_1 },
-      { tournament_id: TOUR_ID_1 },
-    ]);
+    setRegistrationsListResult([{ tournament_id: TOUR_ID_1, count: 2 }]);
   });
 
   afterEach(() => {
@@ -320,7 +313,7 @@ describe("GET /api/v1/organizations/:orgId/dashboard", () => {
     });
 
     it("returns 403 when organization is not approved", async () => {
-      setOrgResult({ ...APPROVED_ORG, approval_status: "pending" });
+      setOrgResult({ ...APPROVED_ORG, approved_at: null });
       const res = await GET(makeRequest(), {
         params: Promise.resolve({ orgId: ORG_ID }),
       });
@@ -331,7 +324,7 @@ describe("GET /api/v1/organizations/:orgId/dashboard", () => {
     });
 
     it("returns 403 when org is rejected", async () => {
-      setOrgResult({ ...APPROVED_ORG, approval_status: "rejected" });
+      setOrgResult({ ...APPROVED_ORG, approved_at: null });
       const res = await GET(makeRequest(), {
         params: Promise.resolve({ orgId: ORG_ID }),
       });
@@ -387,17 +380,17 @@ describe("GET /api/v1/organizations/:orgId/dashboard", () => {
       expect(json.data).toHaveProperty("recent_tournaments");
     });
 
-    it("includes organization id, name, and approval_status", async () => {
+    it("includes organization id and name", async () => {
       const res = await GET(makeRequest(), {
         params: Promise.resolve({ orgId: ORG_ID }),
       });
       const { data } = await res.json();
       expect(data.organization.id).toBe(ORG_ID);
       expect(data.organization.name).toBe("KL Chess Association");
-      expect(data.organization.approval_status).toBe("approved");
+      expect(data.organization).not.toHaveProperty("approval_status");
     });
 
-    it("exposes agreement_version so the dashboard can gate on it", async () => {
+    it("exposes the latest accepted agreement_version so the dashboard can gate on it", async () => {
       const res = await GET(makeRequest(), {
         params: Promise.resolve({ orgId: ORG_ID }),
       });
@@ -409,7 +402,7 @@ describe("GET /api/v1/organizations/:orgId/dashboard", () => {
       // An org that predates the agreement must reach the gate as "stale", not
       // as "field missing" — those read the same to the component only because
       // it normalises undefined, and relying on that is how gaps get missed.
-      setOrgResult({ ...APPROVED_ORG, agreement_version: null });
+      setOrgResult({ ...APPROVED_ORG, agreements: [] });
 
       const res = await GET(makeRequest(), {
         params: Promise.resolve({ orgId: ORG_ID }),
@@ -452,7 +445,6 @@ describe("GET /api/v1/organizations/:orgId/dashboard", () => {
   describe("stats calculation", () => {
     it("counts only published tournaments as active", async () => {
       setTournamentsResult([PUBLISHED_TOURNAMENT, DRAFT_TOURNAMENT]);
-      resetRegCallIndex();
       const res = await GET(makeRequest(), {
         params: Promise.resolve({ orgId: ORG_ID }),
       });
@@ -462,7 +454,6 @@ describe("GET /api/v1/organizations/:orgId/dashboard", () => {
 
     it("reports 0 active tournaments when all are drafts", async () => {
       setTournamentsResult([DRAFT_TOURNAMENT]);
-      resetRegCallIndex();
       const res = await GET(makeRequest(), {
         params: Promise.resolve({ orgId: ORG_ID }),
       });
@@ -537,7 +528,6 @@ describe("GET /api/v1/organizations/:orgId/dashboard", () => {
         status: "published",
       }));
       setTournamentsResult(manyTournaments);
-      resetRegCallIndex();
       setRegistrationsListResult([]);
       const res = await GET(makeRequest(), {
         params: Promise.resolve({ orgId: ORG_ID }),
@@ -557,11 +547,7 @@ describe("GET /api/v1/organizations/:orgId/dashboard", () => {
     });
 
     it("counts current_participants for recent tournaments", async () => {
-      setRegistrationsListResult([
-        { tournament_id: TOUR_ID_1 },
-        { tournament_id: TOUR_ID_1 },
-        { tournament_id: TOUR_ID_1 },
-      ]);
+      setRegistrationsListResult([{ tournament_id: TOUR_ID_1, count: 3 }]);
       const res = await GET(makeRequest(), {
         params: Promise.resolve({ orgId: ORG_ID }),
       });

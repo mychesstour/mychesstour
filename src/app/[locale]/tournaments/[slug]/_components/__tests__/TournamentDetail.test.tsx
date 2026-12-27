@@ -9,6 +9,8 @@ vi.mock("next/navigation", () => ({
 }));
 import type { TournamentDetail as TournamentDetailType } from "../../types";
 import type { StartingRankPlayer } from "../../types";
+import { prizeCategory, prizeRow } from "@/test/prizes";
+import { feeRow } from "@/test/entry-fees";
 
 // ── Fixtures ─────────────────────────────────────────────────
 
@@ -20,7 +22,7 @@ const base: TournamentDetailType = {
   venue: {
     name: "Dewan Bandaraya KL",
     state: "W.P. Kuala Lumpur",
-    address: "Jalan Raja Laut, 50350 Kuala Lumpur",
+    city: "Bukit Bintang",
   },
   timezone: "Asia/Kuala_Lumpur",
   start_date: "2026-06-01",
@@ -29,27 +31,24 @@ const base: TournamentDetailType = {
   format: { type: "rapid", system: "swiss", rounds: 7 },
   time_control: { base_minutes: 15, increment_seconds: 10, delay_seconds: 0 },
   is_fide_rated: true,
-  is_mcf_rated: false,
-  entry_fees: {
-    standard: { amount_cents: 5000 },
-    additional: [
-      { type: "Early Bird", amount_cents: 3500, valid_until: "2026-05-01" },
-    ],
-  },
-  prizes: {
-    categories: [
-      {
-        name: "Open",
-        entries: [
-          { place: "1st Place", amount_cents: 300000 },
-          { place: "2nd Place", amount_cents: 200000 },
-          { place: "3rd Place", amount_cents: 100000 },
-        ],
-      },
-    ],
-  },
+  is_national_rated: false,
+  entry_fees: [
+    feeRow({
+      early_bird_until: "2026-05-01T15:59:59Z",
+      early_bird_discount_cents: 1500,
+    }),
+  ],
+  age_cutoff: null,
+  prizes: [
+    prizeCategory({
+      prizes: [
+        prizeRow({ id: "p1", placement: 1, cash_cents: 300000 }),
+        prizeRow({ id: "p2", placement: 2, cash_cents: 200000 }),
+        prizeRow({ id: "p3", placement: 3, cash_cents: 100000 }),
+      ],
+    }),
+  ],
   restrictions: {
-    min_rating: null,
     max_rating: 2200,
     min_age: null,
     max_age: null,
@@ -77,7 +76,7 @@ const samplePlayers: StartingRankPlayer[] = [
     fide_rating: 2100,
     national_rating: null,
     nationality: "MY",
-    mcf_id: 10001,
+    national_rating_id: 10001,
     gender: "female",
   },
   {
@@ -89,7 +88,7 @@ const samplePlayers: StartingRankPlayer[] = [
     fide_rating: null,
     national_rating: 1500,
     nationality: "SG",
-    mcf_id: null,
+    national_rating_id: null,
     gender: "male",
   },
 ];
@@ -154,17 +153,17 @@ describe("tournament header", () => {
 
 describe("rating badges", () => {
   it("shows FIDE badge when FIDE rated", () => {
-    const html = render({ is_fide_rated: true, is_mcf_rated: false });
+    const html = render({ is_fide_rated: true, is_national_rated: false });
     expect(html).toContain("FIDE");
   });
 
   it("shows MCF badge when MCF rated", () => {
-    const html = render({ is_fide_rated: false, is_mcf_rated: true });
+    const html = render({ is_fide_rated: false, is_national_rated: true });
     expect(html).toContain("MCF");
   });
 
   it("shows Unrated badge when neither FIDE nor MCF rated", () => {
-    const html = render({ is_fide_rated: false, is_mcf_rated: false });
+    const html = render({ is_fide_rated: false, is_national_rated: false });
     expect(html).toContain("Unrated");
   });
 });
@@ -208,6 +207,13 @@ describe("tournament details section", () => {
     expect(html).toContain("42");
   });
 
+  it("shows no limit, and stays open, without a maximum", () => {
+    const html = render({ max_participants: null, current_participants: 500 });
+    expect(html).toContain("No limit");
+    expect(html).not.toMatch(/spots? (left|remaining)/);
+    expect(html).toContain("/auth/login");
+  });
+
   it("renders date range when start and end differ", () => {
     const html = render({ start_date: "2026-06-01", end_date: "2026-06-02" });
     expect(html).toContain("–");
@@ -218,14 +224,14 @@ describe("tournament details section", () => {
     expect(html).not.toContain("–");
   });
 
-  it("renders the venue address when present", () => {
+  it("renders the venue city when present", () => {
     const html = render();
-    expect(html).toContain("Jalan Raja Laut");
+    expect(html).toContain("Bukit Bintang");
   });
 
-  it("omits venue address when not present", () => {
-    const html = render({ venue: { ...base.venue, address: null } });
-    expect(html).not.toContain("Jalan Raja Laut");
+  it("omits the venue city when not present", () => {
+    const html = render({ venue: { ...base.venue, city: null } });
+    expect(html).not.toContain("Bukit Bintang");
   });
 });
 
@@ -233,24 +239,69 @@ describe("tournament details section", () => {
 
 describe("entry fees section", () => {
   it("renders the standard fee", () => {
-    const html = render({ entry_fees: { standard: { amount_cents: 5000 } } });
+    const html = render({ entry_fees: [feeRow({ amount_cents: 5000 })] });
     expect(html).toContain("RM50");
   });
 
   it("renders 'Free' for zero standard fee", () => {
-    const html = render({ entry_fees: { standard: { amount_cents: 0 } } });
+    const html = render({ entry_fees: [feeRow({ amount_cents: 0 })] });
     expect(html).toContain("Free");
   });
 
-  it("renders additional fee tiers when present", () => {
+  it("shows the early-bird price and what it becomes", () => {
     const html = render();
-    expect(html).toContain("Early Bird");
-    expect(html).toContain("RM35");
+    expect(html).toContain("RM35.00");
+    expect(html).toMatch(/Early bird until 1 May 2026, 11:59\spm \(MYT\), then RM50\.00/);
   });
 
-  it("omits additional fees section when not present", () => {
-    const html = render({ entry_fees: { standard: { amount_cents: 5000 } } });
-    expect(html).not.toContain("Early Bird");
+  it("shows only the regular price once the early bird has ended", () => {
+    const html = render({}, false, null, false, null, "2026-06-01T00:00:00.000Z");
+    expect(html).toContain("RM50.00");
+    expect(html).not.toContain("Early bird");
+  });
+
+  it("says when a late fee starts, and includes it once it has", () => {
+    const late = {
+      entry_fees: [
+        feeRow({ late_from: "2026-05-30T16:00:00Z", late_fee_cents: 1000 }),
+      ],
+    };
+    expect(render(late)).toMatch(/RM60\.00 from 31 May 2026/);
+    const html = render(late, false, null, false, null, "2026-05-31T00:00:00.000Z");
+    expect(html).toContain("RM60.00");
+    expect(html).toContain("Includes a late fee of RM10.00");
+  });
+
+  it("lists every fee with its conditions", () => {
+    const html = render({
+      entry_fees: [
+        feeRow(),
+        feeRow({ id: 2, tier: "oku", amount_cents: 2000 }),
+        feeRow({ id: 3, tier: "age_based", amount_cents: 2500, max_age: 12 }),
+        feeRow({
+          id: 4,
+          tier: "age_based",
+          amount_cents: 3000,
+          min_age: 12,
+          max_age: 18,
+        }),
+        feeRow({
+          id: 5,
+          tier: "titled_players",
+          amount_cents: 1000,
+          titles: ["GM", "IM"],
+        }),
+      ],
+    });
+    for (const text of [
+      "OKU",
+      "Under 12",
+      "Age 12–17",
+      "Titled Players",
+      "GM, IM",
+    ]) {
+      expect(html).toContain(text);
+    }
   });
 
   // The fee table, not the sidebar: the part of the page after its heading.
@@ -262,27 +313,22 @@ describe("entry fees section", () => {
   it("lists fees from lowest to highest (#353)", () => {
     const html = feeTable(
       render({
-        entry_fees: {
-          standard: { amount_cents: 5000 },
-          additional: [
-            { type: "titled", amount_cents: 4500, titles: ["FM"] },
-            { type: "junior", amount_cents: 2000, age_max: 18 },
-            { type: "early_bird", amount_cents: 3500, valid_until: "2026-05-01T00:00:00Z" },
-          ],
-        },
+        entry_fees: [
+          feeRow(),
+          feeRow({
+            id: 2,
+            tier: "titled_players",
+            amount_cents: 4500,
+            titles: ["FM"],
+          }),
+          feeRow({ id: 3, tier: "age_based", amount_cents: 2000, max_age: 18 }),
+          feeRow({ id: 4, tier: "oku", amount_cents: 3500 }),
+        ],
       }),
     );
     const order = ["RM20.00", "RM35.00", "RM45.00", "RM50.00"].map((p) => html.indexOf(p));
     expect(order.every((i) => i >= 0)).toBe(true);
     expect(order).toEqual([...order].sort((a, b) => a - b));
-  });
-
-  it("moves an ended tier to the end, struck through and marked ended", () => {
-    const html = feeTable(render({}, false, null, false, null, "2026-06-01T00:00:00.000Z"));
-    expect(html.indexOf("Standard")).toBeLessThan(html.indexOf("Early Bird"));
-    expect(html).toContain("ended");
-    expect(html).toContain("<s>RM35.00</s>");
-    expect(html).not.toContain("before");
   });
 });
 
@@ -294,26 +340,27 @@ describe("register card price", () => {
 
   // The Selangor case from #258.
   const selangor = {
-    entry_fees: {
-      standard: { amount_cents: 4000 },
-      additional: [
-        { type: "early_bird", amount_cents: 3200, valid_until: "2026-05-01T00:00:00Z" },
-        { type: "age_based", amount_cents: 2400, age_min: 0, age_max: 12 },
-      ],
-    },
+    entry_fees: [
+      feeRow({
+        amount_cents: 4000,
+        early_bird_until: "2026-05-01T00:00:00Z",
+        early_bird_discount_cents: 800,
+      }),
+      feeRow({ id: 2, tier: "age_based", amount_cents: 2400, max_age: 12 }),
+    ],
   };
 
   it("leads with an early bird while it's open", () => {
     const html = card(render(selangor));
     expect(html).toContain("RM32.00");
-    expect(html).toContain("Early Bird price (ends");
+    expect(html).toContain("Early bird until");
   });
 
   it("leads with the standard fee once the early bird has ended (#258)", () => {
     const html = card(render(selangor, false, null, false, null, "2026-06-01T00:00:00.000Z"));
     expect(html).toContain("RM40.00");
     expect(html).not.toContain("RM32.00");
-    expect(html).not.toContain("price (ends");
+    expect(html).not.toContain("Early bird");
   });
 
   it("never leads with a tier only some players qualify for, but mentions it", () => {
@@ -325,10 +372,15 @@ describe("register card price", () => {
   it("says when eligible players enter free", () => {
     const html = card(
       render({
-        entry_fees: {
-          standard: { amount_cents: 3000 },
-          additional: [{ type: "oku", amount_cents: 0, oku: true }],
-        },
+        entry_fees: [
+          feeRow({ amount_cents: 3000 }),
+          feeRow({
+            id: 2,
+            tier: "titled_players",
+            amount_cents: 0,
+            titles: ["GM"],
+          }),
+        ],
       }),
     );
     expect(html).toContain("RM30.00");
@@ -336,7 +388,7 @@ describe("register card price", () => {
   });
 
   it("shows Free for a free tournament", () => {
-    const html = card(render({ entry_fees: { standard: { amount_cents: 0 } } }));
+    const html = card(render({ entry_fees: [feeRow({ amount_cents: 0 })] }));
     expect(html).toContain("Free");
     expect(html).not.toContain("eligible players");
   });
@@ -345,10 +397,18 @@ describe("register card price", () => {
 // ── Prizes section ────────────────────────────────────────────
 
 describe("prizes section", () => {
+  const special = (name: string, prize = {}) =>
+    prizeCategory({
+      id: name,
+      name,
+      sort_order: 5,
+      prizes: [prizeRow({ id: `${name}-p`, placement: null, ...prize })],
+    });
+
   it("renders prizes section when prizes are present", () => {
     const html = render();
     expect(html).toContain("Prizes");
-    expect(html).toContain("1st Place");
+    expect(html).toContain("1st");
     expect(html).toContain("RM3,000");
   });
 
@@ -357,44 +417,35 @@ describe("prizes section", () => {
     expect(html).toContain("Open");
   });
 
-  it("hides prizes section when prizes are null", () => {
-    const html = render({ prizes: null });
-    expect(html).not.toContain("1st Place");
+  it("hides prizes section when there are no prizes", () => {
+    const html = render({ prizes: [] });
+    expect(html).not.toContain("Prizes");
   });
 
   it("renders multiple categories when provided", () => {
     const html = render({
-      prizes: {
-        categories: [
-          {
-            name: "Open",
-            entries: [{ place: "1st Place", amount_cents: 300000 }],
-          },
-          {
-            name: "Under-12",
-            entries: [{ place: "1st Place", amount_cents: 50000 }],
-          },
-        ],
-      },
+      prizes: [
+        prizeCategory(),
+        prizeCategory({
+          id: "u12",
+          name: "Under-12",
+          sort_order: 1,
+          prizes: [prizeRow({ id: "u12-1", cash_cents: 50000 })],
+        }),
+      ],
     });
     expect(html).toContain("Open");
     expect(html).toContain("Under-12");
+    expect(html).toContain("RM500");
   });
 
   it("renders special prizes alongside categories", () => {
     const html = render({
-      prizes: {
-        categories: [
-          {
-            name: "Open",
-            entries: [{ place: "1st Place", amount_cents: 300000 }],
-          },
-        ],
-        special: [
-          { name: "Best Under-1500", amount_cents: 20000 },
-          { name: "Best Female Player", amount_cents: 25000 },
-        ],
-      },
+      prizes: [
+        prizeCategory(),
+        special("Best Under-1500", { cash_cents: 20000 }),
+        special("Best Female Player", { cash_cents: 25000 }),
+      ],
     });
     expect(html).toContain("Special");
     expect(html).toContain("Best Under-1500");
@@ -404,54 +455,38 @@ describe("prizes section", () => {
   });
 
   it("renders the prizes section when there are special prizes but no categories", () => {
-    const html = render({
-      prizes: {
-        categories: [],
-        special: [{ name: "Best Veteran", amount_cents: 15000 }],
-      },
-    });
+    const html = render({ prizes: [special("Best Veteran", { cash_cents: 15000 })] });
     expect(html).toContain("Prizes");
     expect(html).toContain("Best Veteran");
     expect(html).toContain("RM150");
   });
 
-  it("omits special prizes carrying no money", () => {
+  it("shows items and a description beside or instead of cash", () => {
     const html = render({
-      prizes: {
-        categories: [],
-        special: [
-          { name: "Best Female Player", amount_cents: 25000 },
-          { name: "Best Veteran", amount_cents: 0 },
-          { name: "Best Junior" },
-        ],
-      },
+      prizes: [
+        prizeCategory({
+          prizes: [
+            prizeRow({ id: "a", placement: 1, items: ["trophy"] }),
+            prizeRow({
+              id: "b",
+              placement: 2,
+              cash_cents: null,
+              items: ["medal", "other"],
+              description: "A chess clock",
+            }),
+          ],
+        }),
+      ],
     });
-    expect(html).toContain("Best Female Player");
-    expect(html).not.toContain("Best Veteran");
-    expect(html).not.toContain("Best Junior");
-    // formatRm(0) reads "Free" — no prize row should ever say that.
+    expect(html).toContain("RM300.00 · Trophy");
+    expect(html).toContain("Medal · A chess clock");
     expect(html).not.toContain("Free");
   });
 
-  it("omits the Special heading when every special prize is zero-amount", () => {
-    const html = render({
-      prizes: {
-        categories: [
-          {
-            name: "Open",
-            entries: [{ place: "1st Place", amount_cents: 300000 }],
-          },
-        ],
-        special: [{ name: "Best Veteran", amount_cents: 0 }],
-      },
-    });
+  it("leaves the Special heading out when there are no special prizes", () => {
+    const html = render();
     expect(html).toContain("Open");
     expect(html).not.toContain("Special");
-  });
-
-  it("hides the prizes section when categories and special prizes are both empty", () => {
-    const html = render({ prizes: { categories: [], special: [] } });
-    expect(html).not.toContain("1st Place");
   });
 });
 
@@ -474,24 +509,20 @@ describe("restrictions section", () => {
     expect(html).toContain("Open to All");
   });
 
-  it("renders min and max rating when both are set", () => {
-    const html = render({
-      restrictions: { min_rating: 1200, max_rating: 2200 },
-    });
-    expect(html).toContain("1200");
+  it("renders the max rating when set", () => {
+    const html = render({ restrictions: { max_rating: 2200 } });
     expect(html).toContain("2200");
   });
 
   it("renders max age restriction when set", () => {
     const html = render({
       restrictions: {
-        min_rating: null,
         max_rating: null,
         min_age: null,
         max_age: 18,
       },
     });
-    expect(html).toContain("18");
+    expect(html).toContain("Under 18 years");
   });
 
   it("renders gender restriction and hides 'Open to All' badge", () => {
@@ -678,7 +709,7 @@ describe("CTA button auth states", () => {
   });
 
   it("shows 'Register Now' when the user's previous payment failed", () => {
-    const html = render({}, true, "failed_payment");
+    const html = render({}, true, "cancelled");
     expect(html).toContain("Register Now");
   });
 
@@ -722,7 +753,6 @@ describe("registering a dependent (#774)", () => {
   function renderGuardian(
     overrides: Partial<TournamentDetailType> = {},
     dependentToRegisterId: string | null = "dep-1",
-    awaitingPrizeFunding = false,
   ): string {
     return renderToStaticMarkup(
       <TournamentDetail
@@ -730,7 +760,6 @@ describe("registering a dependent (#774)", () => {
         isAuthenticated
         registrationStatus="confirmed"
         dependentToRegisterId={dependentToRegisterId}
-        awaitingPrizeFunding={awaitingPrizeFunding}
         canViewStartingRank={false}
         startingRank={null}
         now={NOW}
@@ -769,12 +798,6 @@ describe("registering a dependent (#774)", () => {
     expect(html).toContain(">Registered<");
     expect(html).not.toContain("Register a Dependent");
   });
-
-  it("shows 'Registered' while the prize pool is unfunded", () => {
-    const html = renderGuardian({}, "dep-1", true);
-    expect(html).toContain(">Registered<");
-    expect(html).not.toContain("Register a Dependent");
-  });
 });
 
 // ── Starting rank tab visibility ──────────────────────────────
@@ -798,48 +821,6 @@ describe("starting rank tab integration", () => {
   });
 });
 
-// ── Platform-distributed prize pool (#523) ───────────────────
-
-describe("platform prize pool", () => {
-  const platformPrizes = { ...base.prizes!, distribution: "platform" as const };
-
-  function renderPool(awaitingPrizeFunding: boolean, registrationStatus: string | null = null) {
-    return renderToStaticMarkup(
-      <TournamentDetail
-        tournament={{ ...base, prizes: platformPrizes }}
-        isAuthenticated
-        registrationStatus={registrationStatus}
-        awaitingPrizeFunding={awaitingPrizeFunding}
-        canViewStartingRank={false}
-        startingRank={null}
-        now={NOW}
-      />,
-    );
-  }
-
-  it("keeps registration shut until the pool is funded", () => {
-    const html = renderPool(true);
-    expect(html).toContain("Opens Once Prizes Are Funded");
-    expect(html).not.toContain("Register Now");
-    expect(html).toContain("Registration opens once the full pool has been paid in");
-  });
-
-  it("opens registration once the pool is funded", () => {
-    const html = renderPool(false);
-    expect(html).toContain("Register Now");
-    expect(html).toContain("from a fully funded pool");
-  });
-
-  it("still shows a confirmed player as registered", () => {
-    expect(renderPool(true, "confirmed")).toContain("Registered");
-  });
-
-  it("says nothing about a pool when the organizer pays the winners", () => {
-    const html = render({}, true);
-    expect(html).not.toContain("funded pool");
-  });
-});
-
 describe("schedule", () => {
   it("is left out when the organizer hasn't added one", () => {
     expect(render()).not.toContain(">Schedule<");
@@ -849,7 +830,7 @@ describe("schedule", () => {
   it("lists the items at the venue's clock", () => {
     const html = render({
       schedule: [
-        { title: "Round 1", starts_at: "2026-05-10T01:00:00Z", ends_at: "2026-05-10T05:00:00Z" },
+        { title: "Round 1", starts_at: "2026-05-10T09:00:00", ends_at: "2026-05-10T13:00:00" },
       ],
     });
     expect(html).toContain(">Schedule<");

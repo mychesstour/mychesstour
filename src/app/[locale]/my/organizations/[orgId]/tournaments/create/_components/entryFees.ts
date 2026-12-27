@@ -1,46 +1,32 @@
-// Bidirectional mapping between the wizard's fee-tier rows and the canonical
-// `tournaments.entry_fees` JSON.
-//
-// The canonical shape is the one every consumer already reads — the schema
-// comment in supabase/migrations/001_tables.sql, the seed, EntryFees in
-// src/app/tournaments/types.ts, the public detail page, RegisterForm, checkout
-// and the registration eligibility validators: bounds are `age_min`/`age_max`
-// and `valid_until` is a full timestamp.
-//
-// The wizard used to write its own dialect (`age_from`/`age_to`,
-// `rating_from`/`rating_to`, a date-only `valid_until`), which meant resuming a
-// draft it had not written itself showed empty criteria (#478) — and, worse,
-// that wizard-written age bounds were invisible to the tier eligibility check
-// at registration time. Going through this module is what keeps the two
-// directions from drifting apart again.
-
 import {
   DEFAULT_TIME_ZONE,
-  toCalendarDateInTimeZone,
-  utcOffsetInTimeZone,
+  toInstantInTimeZone,
+  toLocalDateTimeInput,
 } from "@/lib/tournaments/datetime";
-import type {
-  FeesData,
-  FeeTier,
-  PersistedEntryFees,
-  PersistedFeeTier,
-  PreservedFeeTier,
-  StoredEntryFees,
-  StoredFeeTier,
-  TierType,
-} from "../types";
+import {
+  entryFeeInputOf,
+  sortedEntryFees,
+  type ChessTitle,
+  type EntryFee,
+  type EntryFeeInput,
+} from "@/lib/tournaments/entry-fees";
+import { newRowId } from "./rowId";
+import type { FeesData, FeeTier, TierType } from "../types";
 
-/** The tiers the wizard can edit, in the order its "Add Fee Tier" menu lists them. */
 export const TIER_TYPES: TierType[] = [
-  "early_bird",
   "titled_players",
   "rating_based",
   "age_based",
+  "nationality",
+  "oku",
 ];
 
-const EDITABLE_TIER_TYPES = new Set<string>(TIER_TYPES);
+export const LATE_START_WINDOW_HOURS = { earliest: 72, latest: 24 } as const;
+export const DEFAULT_LATE_START_HOURS = 48;
 
-function toCents(amount: number | ""): number {
+const HOUR_MS = 3_600_000;
+
+export function toCents(amount: number | ""): number {
   return amount === "" ? 0 : Math.round(Number(amount) * 100);
 }
 
@@ -48,179 +34,246 @@ function fromCents(cents: number | null | undefined): number | "" {
   return typeof cents === "number" && Number.isFinite(cents) ? cents / 100 : "";
 }
 
-function boundOrUndefined(value: number | ""): number | undefined {
-  return value === "" ? undefined : Number(value);
+function boundOrNull(value: number | ""): number | null {
+  return value === "" ? null : Number(value);
 }
 
-function boundOrEmpty(value: number | null | undefined): number | "" {
-  return typeof value === "number" && Number.isFinite(value) ? value : "";
+export function earlyBirdUntil(
+  { until, source }: NonNullable<FeesData["earlyBird"]>,
+  timeZone: string,
+): string | null {
+  if (!until) return null;
+  return source && toLocalDateTimeInput(source, timeZone) === until
+    ? source
+    : toInstantInTimeZone(until, timeZone);
 }
 
-/**
- * A wizard date ("2026-02-19") → the instant that day ends in the venue's
- * timezone ("2026-02-19T23:59:59+08:00").
- *
- * Consumers treat `valid_until` as an instant (`new Date(valid_until) < now`),
- * so storing the bare date would expire the tier at 08:00 local on the very day
- * the UI promises is still included ("register on or before this date").
- */
-export function toValidUntilTimestamp(
-  date: string,
-  timeZone: string = DEFAULT_TIME_ZONE,
-): string {
-  // Midday UTC is inside `date` in every real timezone, so the offset looked up
-  // for it is the offset that applies to that calendar day.
-  const offset = utcOffsetInTimeZone(timeZone, new Date(`${date}T12:00:00Z`));
-  return `${date}T23:59:59${offset}`;
+export function lateFrom(
+  registrationDeadline: string | null,
+  hoursBefore: number | null,
+): string | null {
+  const deadline = Date.parse(registrationDeadline ?? "");
+  if (Number.isNaN(deadline) || hoursBefore === null) return null;
+  return new Date(Math.round(deadline - hoursBefore * HOUR_MS)).toISOString();
 }
 
-/**
- * A stored `valid_until` → the "YYYY-MM-DD" an `<input type="date">` can show,
- * reduced to its calendar date in the venue's timezone. Nothing constrains the
- * column, so an unparseable value yields "" rather than a broken input.
- */
-export function fromValidUntilTimestamp(
-  value: string | null | undefined,
-  timeZone: string = DEFAULT_TIME_ZONE,
-): string {
-  return toCalendarDateInTimeZone(value, timeZone);
+export function lateStartOf(
+  late: FeesData["late"],
+  registrationDeadline: string | null,
+): string | null {
+  if (!late) return null;
+  return late.startedAt ?? lateFrom(registrationDeadline, late.hoursBefore);
 }
 
-/**
- * The instant to write for a tier's `valid_until`.
- *
- * A tier whose date the organizer did not move is written back exactly as it
- * was stored. `entry_fees` is compared byte-for-byte — by `deepEquals` in the
- * PATCH route and by `IS DISTINCT FROM` in guard_tournament_paid_fields — so
- * normalising an already-stored value would report a money-field edit on a save
- * that only changed the venue, and a tournament with a paid registration would
- * be refused outright. Only a date the organizer actually picked is normalised.
- */
-function validUntilFor(tier: FeeTier, timeZone: string): string {
-  if (
-    tier.validUntilSource &&
-    toCalendarDateInTimeZone(tier.validUntilSource, timeZone) ===
-      tier.validUntil
-  ) {
-    return tier.validUntilSource;
+export function hoursBeforeDeadline(
+  registrationDeadline: string | null,
+  start: string,
+): number | null {
+  const hours =
+    (Date.parse(registrationDeadline ?? "") - Date.parse(start)) / HOUR_MS;
+  return Number.isNaN(hours) ? null : hours;
+}
+
+export interface FeeOffsets {
+  earlyBirdDiscountCents: number;
+  lateFeeCents: number;
+}
+
+export function offsetsOf(data: FeesData, tier: FeeTier | null): FeeOffsets {
+  const own = tier !== null && !data.sameOffsets;
+  const amount = tier === null ? data.standardFee : tier.amount;
+  if (toCents(amount) === 0) {
+    return { earlyBirdDiscountCents: 0, lateFeeCents: 0 };
   }
-  return toValidUntilTimestamp(tier.validUntil, timeZone);
-}
-
-/**
- * Editable tiers with the non-editable ones spliced back at the indices they
- * were stored at, since jsonb array equality is order-sensitive.
- */
-function mergePreserved(
-  edited: PersistedFeeTier[],
-  preserved: PreservedFeeTier[],
-): (PersistedFeeTier | StoredFeeTier)[] {
-  if (preserved.length === 0) return edited;
-
-  const byIndex = new Map(preserved.map((p) => [p.index, p.tier]));
-  const merged: (PersistedFeeTier | StoredFeeTier)[] = [];
-  const remaining = [...edited];
-
-  for (let i = 0; i < edited.length + preserved.length; i++) {
-    const held = byIndex.get(i);
-    if (held) merged.push(held);
-    else if (remaining.length > 0) merged.push(remaining.shift()!);
-  }
-
-  // An index past the end of the merged array (a tier removed from the middle)
-  // leaves entries unplaced; append them rather than lose them.
-  return [...merged, ...remaining];
-}
-
-/**
- * Wizard fee state → canonical entry_fees for persistence. `timeZone` is the
- * venue's: an early-bird tier the organizer says runs "until the 19th" ends
- * when the 19th ends at the venue.
- */
-export function toPersistedEntryFees(
-  data: FeesData,
-  timeZone: string = DEFAULT_TIME_ZONE,
-): PersistedEntryFees {
-  const edited = data.tiers.map((tier) => {
-    const persisted: PersistedFeeTier = {
-      type: tier.type,
-      amount_cents: toCents(tier.amount),
-    };
-
-    switch (tier.type) {
-      case "early_bird":
-        if (tier.validUntil) {
-          persisted.valid_until = validUntilFor(tier, timeZone);
-        }
-        break;
-      case "titled_players":
-        if (tier.titles.length > 0) persisted.titles = tier.titles;
-        break;
-      case "rating_based": {
-        const min = boundOrUndefined(tier.ratingFrom);
-        const max = boundOrUndefined(tier.ratingTo);
-        if (min !== undefined) persisted.rating_min = min;
-        if (max !== undefined) persisted.rating_max = max;
-        break;
-      }
-      case "age_based": {
-        const min = boundOrUndefined(tier.ageFrom);
-        const max = boundOrUndefined(tier.ageTo);
-        if (min !== undefined) persisted.age_min = min;
-        if (max !== undefined) persisted.age_max = max;
-        break;
-      }
-    }
-
-    return persisted;
-  });
-
   return {
-    standard: { amount_cents: toCents(data.standardFee) },
-    additional: mergePreserved(edited, data.preservedTiers ?? []),
+    earlyBirdDiscountCents: data.earlyBird
+      ? toCents(own ? tier.earlyBirdDiscount : data.earlyBird.discount)
+      : 0,
+    lateFeeCents: data.late ? toCents(own ? tier.lateFee : data.late.fee) : 0,
   };
 }
 
-/**
- * Canonical entry_fees (from the DB) → wizard fee state for editing.
- *
- * Tiers the wizard has no editor for (the canonical gender/oku tiers, or the
- * implicit "standard" entry some rows carry) are not coerced into an early-bird
- * row — an unrecognised tier is not editable here and must not be silently
- * rewritten as a different one. They are set aside with their index instead of
- * discarded, so saving an unrelated field does not delete them.
- */
-export function fromPersistedEntryFees(
-  fees: StoredEntryFees | null | undefined,
-  timeZone: string = DEFAULT_TIME_ZONE,
-): FeesData {
-  const tiers: FeeTier[] = [];
-  const preservedTiers: PreservedFeeTier[] = [];
+export interface FeeSchedule {
+  timeZone?: string;
+  registrationDeadline?: string | null;
+}
 
-  const stored = fees?.additional ?? [];
-  for (let index = 0; index < stored.length; index++) {
-    const tier = stored[index];
-    if (!EDITABLE_TIER_TYPES.has(tier.type)) {
-      preservedTiers.push({ index, tier });
+function conditionOf(tier: FeeTier): Partial<EntryFeeInput> {
+  switch (tier.type) {
+    case "titled_players":
+      return {
+        titles: tier.titles.length > 0 ? (tier.titles as ChessTitle[]) : null,
+      };
+    case "rating_based":
+      return {
+        min_rating: boundOrNull(tier.ratingFrom) || null,
+        max_rating: boundOrNull(tier.ratingTo),
+      };
+    case "age_based": {
+      const max = boundOrNull(tier.ageTo);
+      return {
+        min_age: boundOrNull(tier.ageFrom) || null,
+        max_age: max === null ? null : max + 1,
+      };
+    }
+    case "nationality":
+      return { nationality: tier.nationality || null };
+    case "oku":
+      return {};
+  }
+}
+
+export function toEntryFees(
+  data: FeesData,
+  {
+    timeZone = DEFAULT_TIME_ZONE,
+    registrationDeadline = null,
+  }: FeeSchedule = {},
+): EntryFeeInput[] {
+  const early = data.earlyBird
+    ? earlyBirdUntil(data.earlyBird, timeZone)
+    : null;
+  const late = lateStartOf(data.late, registrationDeadline);
+
+  const feeOf = (tier: FeeTier | null): EntryFeeInput => {
+    const { earlyBirdDiscountCents, lateFeeCents } = offsetsOf(data, tier);
+    const hasEarly = early !== null && earlyBirdDiscountCents > 0;
+    const hasLate = late !== null && lateFeeCents > 0;
+    return {
+      tier: tier?.type ?? "standard",
+      amount_cents: toCents(tier ? tier.amount : data.standardFee),
+      titles: null,
+      min_rating: null,
+      max_rating: null,
+      min_age: null,
+      max_age: null,
+      nationality: null,
+      ...(tier && conditionOf(tier)),
+      early_bird_until: hasEarly ? early : null,
+      early_bird_discount_cents: hasEarly ? earlyBirdDiscountCents : null,
+      late_from: hasLate ? late : null,
+      late_fee_cents: hasLate ? lateFeeCents : null,
+    };
+  };
+
+  return [
+    ...(data.standardFee === "" ? [] : [feeOf(null)]),
+    ...data.tiers.map(feeOf),
+    ...data.preservedFees,
+  ];
+}
+
+function samePeriod(a: string | null, b: string | null): boolean {
+  return a === null || (b !== null && Date.parse(a) === Date.parse(b));
+}
+
+export function fromEntryFees(
+  rows: readonly EntryFee[] | null | undefined,
+  timeZone: string = DEFAULT_TIME_ZONE,
+  registrationDeadline: string | null = null,
+  publishedAsOf: Date | null = null,
+): FeesData {
+  const fees = sortedEntryFees(rows).map(entryFeeInputOf);
+  const paid = fees.filter((fee) => fee.amount_cents > 0);
+  const periodsOf = (key: "early_bird_until" | "late_from") =>
+    [...paid]
+      .sort(
+        (a, b) => Number(b.tier === "standard") - Number(a.tier === "standard"),
+      )
+      .find((fee) => fee[key] !== null) ?? null;
+  const early = periodsOf("early_bird_until");
+  const late = registrationDeadline ? periodsOf("late_from") : null;
+
+  const standard = fees.find((fee) => fee.tier === "standard") ?? null;
+  const sharedEarly =
+    (standard && standard.amount_cents > 0 ? standard : early)
+      ?.early_bird_discount_cents ?? null;
+  const sharedLate =
+    (standard && standard.amount_cents > 0 ? standard : late)?.late_fee_cents ??
+    null;
+
+  const data: FeesData = {
+    ...NO_FEES,
+    standardFee: standard ? fromCents(standard.amount_cents) : "",
+    earlyBird: early?.early_bird_until
+      ? {
+          discount: fromCents(sharedEarly ?? 0),
+          until: toLocalDateTimeInput(early.early_bird_until, timeZone),
+          source: early.early_bird_until,
+        }
+      : null,
+    late:
+      late?.late_from && registrationDeadline
+        ? {
+            fee: fromCents(sharedLate ?? 0),
+            hoursBefore: hoursBeforeDeadline(
+              registrationDeadline,
+              late.late_from,
+            ),
+            ...(publishedAsOf &&
+              publishedAsOf >= new Date(late.late_from) && {
+                startedAt: late.late_from,
+              }),
+          }
+        : null,
+    tiers: [],
+    preservedFees: [],
+  };
+
+  for (const fee of fees) {
+    if (fee.tier === "standard") continue;
+    if (
+      !samePeriod(fee.early_bird_until, early?.early_bird_until ?? null) ||
+      !samePeriod(fee.late_from, late?.late_from ?? null)
+    ) {
+      data.preservedFees.push(fee);
       continue;
     }
-
-    tiers.push({
-      type: tier.type as TierType,
-      amount: fromCents(tier.amount_cents),
-      validUntil: fromValidUntilTimestamp(tier.valid_until, timeZone),
-      validUntilSource: tier.valid_until ?? undefined,
-      titles: tier.titles ?? [],
-      ratingFrom: boundOrEmpty(tier.rating_min),
-      ratingTo: boundOrEmpty(tier.rating_max),
-      ageFrom: boundOrEmpty(tier.age_min),
-      ageTo: boundOrEmpty(tier.age_max),
+    if (
+      fee.amount_cents > 0 &&
+      (fee.early_bird_discount_cents !== sharedEarly ||
+        fee.late_fee_cents !== sharedLate)
+    ) {
+      data.sameOffsets = false;
+    }
+    data.tiers.push({
+      ...blankTier(fee.tier),
+      amount: fromCents(fee.amount_cents),
+      titles: fee.titles ?? [],
+      ratingFrom: fee.tier === "rating_based" ? (fee.min_rating ?? 0) : 0,
+      ratingTo: fee.max_rating ?? "",
+      ageFrom: fee.tier === "age_based" ? (fee.min_age ?? 0) : 0,
+      ageTo: fee.max_age === null ? "" : fee.max_age - 1,
+      nationality: fee.nationality ?? "",
+      earlyBirdDiscount: fromCents(fee.early_bird_discount_cents ?? 0),
+      lateFee: fromCents(fee.late_fee_cents ?? 0),
     });
   }
 
+  return data;
+}
+
+export const NO_FEES: FeesData = {
+  standardFee: "",
+  earlyBird: null,
+  late: null,
+  sameOffsets: true,
+  tiers: [],
+  preservedFees: [],
+};
+
+export function blankTier(type: TierType): FeeTier {
   return {
-    standardFee: fromCents(fees?.standard?.amount_cents),
-    tiers,
-    preservedTiers,
+    id: newRowId(),
+    type,
+    amount: "",
+    titles: [],
+    ratingFrom: 0,
+    ratingTo: "",
+    ageFrom: 0,
+    ageTo: "",
+    nationality: "",
+    earlyBirdDiscount: "",
+    lateFee: "",
   };
 }

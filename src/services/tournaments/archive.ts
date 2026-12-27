@@ -42,7 +42,7 @@ export async function searchArchivedTournaments(
         format: formatOf(r),
         time_control: timeControlOf(r),
         is_fide_rated: r.is_fide_rated,
-        is_mcf_rated: r.is_mcf_rated,
+        is_national_rated: r.is_national_rated,
         organization_name: r.organization_name ?? null,
       })),
       total,

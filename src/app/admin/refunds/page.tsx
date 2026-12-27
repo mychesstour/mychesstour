@@ -21,7 +21,7 @@ export default async function AdminRefundsPage() {
   const supabase = await createClient();
   const { data: isAdmin, error: permissionError } = await supabase.rpc(
     "has_global_permission",
-    { p_permission: "platform.manage" },
+    { p_permission: "platform.refund.read" },
   );
 
   if (permissionError || !isAdmin) {

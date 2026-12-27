@@ -20,7 +20,7 @@ type CreatedInvitation = {
   id: string;
   email: string;
   role: string;
-  created_at: string;
+  sent_at: string;
   expires_at: string;
   resent: boolean;
 };
@@ -38,7 +38,7 @@ async function handlePost(
 ): Promise<NextResponse> {
   const { orgId } = await params;
 
-  const auth = await authorizeOrgPermission(orgId, "org.invite");
+  const auth = await authorizeOrgPermission(orgId, "staff.invite");
   if (!auth.ok) return auth.response;
 
   // Every invitation emails an address the inviter typed in.
@@ -103,7 +103,7 @@ async function handlePost(
         email,
         role,
         status: "pending",
-        invited_at: invitation.created_at,
+        sent_at: invitation.sent_at,
         expires_at: invitation.expires_at,
         days_left: daysUntil(invitation.expires_at),
         resent: invitation.resent,

@@ -8,6 +8,15 @@ import { getAuthClaims } from "@/services/supabase/permission";
 import { supabaseAdmin } from "@/services/supabase/admin";
 import OrgSettingsClient from "./_components/OrgSettingsClient";
 import { avatarUrl } from "@/lib/storage/avatar";
+import {
+  AGREEMENT_ACCEPTANCES_EMBED,
+  latestAgreement,
+} from "@/services/organizations/agreement";
+import {
+  APPLICATIONS_EMBED,
+  latestApplication,
+} from "@/services/organizations/application";
+import type { OrgEntityType } from "@/lib/reference/org-entity";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("OrgSettings");
@@ -26,7 +35,7 @@ export interface OrgProfile {
   phone: string | null;
   past_tournament_refs: string | null;
   avatar_url: string | null;
-  entity_type: "company" | "society" | "individual" | null;
+  entity_type: OrgEntityType | null;
   registration_number: string | null;
   agreement_version: string | null;
 }
@@ -39,12 +48,11 @@ export interface MaskedBankAccount {
   status: "pending" | "verified" | "rejected" | "name_mismatch";
   rejection_reason: string | null;
   verified_at: string | null;
-  bank_holder_name: string | null;
+  chip_bank_holder_name: string | null;
 }
 
 export interface OrgDocumentSummary {
   id: string;
-  doc_type: string;
   original_filename: string | null;
   created_at: string;
 }
@@ -58,7 +66,7 @@ export interface OrgDocumentSummary {
  * previously unreachable from anywhere in the app.
  *
  * Gated on `org.manage` (owner). The bank account additionally requires
- * `bank_account.manage`; the two are held by the same role today, but the check
+ * `bank_account.read`; the two are held by the same role today, but the check
  * is separate so a future role split doesn't silently widen who sees the payout
  * destination.
  */
@@ -77,21 +85,21 @@ export default async function OrganizationSettingsPage({
   const supabase = await createClient();
   const { data: canManage } = await supabase.rpc("has_org_permission", {
     p_org_id: orgId,
-    p_permission: "org.manage",
+    p_permission: "org.update",
   });
 
   if (!canManage) notFound();
 
   const { data: canManageBank } = await supabase.rpc("has_org_permission", {
     p_org_id: orgId,
-    p_permission: "bank_account.manage",
+    p_permission: "bank_account.read",
   });
 
   const { data: org } = await supabaseAdmin
     .from("organizations")
     .select(
-      `id, name, description, links, email, phone, past_tournament_refs,
-       avatar_path, entity_type, registration_number, agreement_version`,
+      `id, name, description, links, email, phone, avatar_path,
+       ${APPLICATIONS_EMBED}, ${AGREEMENT_ACCEPTANCES_EMBED}`,
     )
     .eq("id", orgId)
     .is("deleted_at", null)
@@ -99,31 +107,25 @@ export default async function OrganizationSettingsPage({
 
   if (!org) notFound();
 
-  const [{ data: bankRow }, { data: documents }, { data: registeredNameRow }] =
-    await Promise.all([
-      canManageBank
-        ? supabaseAdmin
-            .from("organization_bank_accounts")
-            .select(
-              "bank_name, bank_code, account_holder, account_number, status, rejection_reason, verified_at, bank_holder_name",
-            )
-            .eq("organization_id", orgId)
-            .eq("is_active", true)
-            .maybeSingle()
-        : Promise.resolve({ data: null }),
-      supabaseAdmin
-        .from("organization_documents")
-        .select("id, doc_type, original_filename, created_at")
-        .eq("organization_id", orgId)
-        .order("created_at", { ascending: true }),
-      canManageBank
-        ? supabaseAdmin
-            .from("organization_registered_names")
-            .select("registered_name")
-            .eq("organization_id", orgId)
-            .maybeSingle()
-        : Promise.resolve({ data: null }),
-    ]);
+  const { applications, agreements, ...profile } = org;
+  const application = latestApplication(applications);
+  const [{ data: bankRow }, { data: documents }] = await Promise.all([
+    canManageBank
+      ? supabase
+          .from("organization_bank_accounts")
+          .select(
+            "bank_name, bank_code, account_holder, account_number, status, rejection_reason, checked_at, chip_bank_holder_name",
+          )
+          .eq("organization_id", orgId)
+          .eq("is_active", true)
+          .maybeSingle()
+      : Promise.resolve({ data: null }),
+    supabase
+      .from("organization_documents")
+      .select("id, original_filename, created_at")
+      .eq("organization_id", orgId)
+      .order("created_at", { ascending: true }),
+  ]);
 
   // Masked before it crosses into the client bundle, the same rule the API
   // follows: the full account number never leaves the database.
@@ -135,8 +137,8 @@ export default async function OrganizationSettingsPage({
         account_number_last4: (bankRow.account_number as string).slice(-4),
         status: bankRow.status,
         rejection_reason: bankRow.rejection_reason,
-        verified_at: bankRow.verified_at,
-        bank_holder_name: bankRow.bank_holder_name,
+        verified_at: bankRow.status === "verified" ? bankRow.checked_at : null,
+        chip_bank_holder_name: bankRow.chip_bank_holder_name,
       }
     : null;
 
@@ -145,12 +147,18 @@ export default async function OrganizationSettingsPage({
       <NavBar />
       <OrgSettingsClient
         organization={
-          { ...org, avatar_url: avatarUrl(org.avatar_path) } as OrgProfile
+          {
+            ...profile,
+            past_tournament_refs: application?.past_tournament_refs ?? null,
+            entity_type: application?.entity_type ?? null,
+            registration_number: application?.registration_number ?? null,
+            agreement_version: latestAgreement(agreements)?.version ?? null,
+            avatar_url: avatarUrl(profile.avatar_path),
+          } as OrgProfile
         }
         bankAccount={bankAccount}
         registeredName={
-          (registeredNameRow as { registered_name: string } | null)
-            ?.registered_name ?? null
+          canManageBank ? (application?.registered_name ?? null) : null
         }
         canManageBank={canManageBank === true}
         documents={(documents ?? []) as OrgDocumentSummary[]}

@@ -16,11 +16,9 @@ const {
   mockSettle,
   mockGetInstruction,
   mockRegisterBanks,
-  mockStuckPrizes,
-  mockRetryPrizes,
 } = vi.hoisted(() => {
   // Each from("payouts") query records its filters; the stuck pass is the one
-  // filtering on updated_at.
+  // filtering on sent_at.
   const payoutQueries: Array<Record<string, unknown>> = [];
   const responses = {
     stuck: { data: [] as unknown, error: null as unknown },
@@ -44,7 +42,7 @@ const {
       onrejected?: (r: unknown) => unknown,
     ) =>
       Promise.resolve(
-        "lt:updated_at" in filters ? responses.stuck : responses.pending,
+        "lt:sent_at" in filters ? responses.stuck : responses.pending,
       ).then(onfulfilled, onrejected);
     return b;
   }
@@ -58,8 +56,6 @@ const {
     mockSettle: vi.fn(),
     mockGetInstruction: vi.fn(),
     mockRegisterBanks: vi.fn(),
-    mockStuckPrizes: vi.fn(),
-    mockRetryPrizes: vi.fn(),
   };
 });
 
@@ -79,23 +75,17 @@ const { mockCheckBalance } = vi.hoisted(() => ({ mockCheckBalance: vi.fn() }));
 vi.mock("@/services/payouts/balance", () => ({
   checkChipSendBalance: mockCheckBalance,
 }));
-const { mockFundingSweep } = vi.hoisted(() => ({ mockFundingSweep: vi.fn() }));
 const { mockWinnerReminders } = vi.hoisted(() => ({ mockWinnerReminders: vi.fn() }));
-const { mockForfeitPrizes } = vi.hoisted(() => ({ mockForfeitPrizes: vi.fn() }));
-const { mockQueueReturns } = vi.hoisted(() => ({ mockQueueReturns: vi.fn() }));
-vi.mock("@/services/prizes/returns", () => ({
-  queuePrizePoolReturns: mockQueueReturns,
+const { mockTopUp } = vi.hoisted(() => ({ mockTopUp: vi.fn() }));
+vi.mock("@/services/payouts/send-budget", () => ({
+  topUpSendBudget: mockTopUp,
+}));
+const { mockCloseUnreviewed } = vi.hoisted(() => ({ mockCloseUnreviewed: vi.fn() }));
+vi.mock("@/services/payouts/unreviewed", () => ({
+  closeUnreviewedEarlyRequests: mockCloseUnreviewed,
 }));
 vi.mock("@/services/prizes/winner-reminders", () => ({
   sendWinnerReminders: mockWinnerReminders,
-}));
-vi.mock("@/services/prizes/funding-requests", () => ({
-  sweepPrizeFundingRequests: mockFundingSweep,
-}));
-vi.mock("@/services/prizes/sweep", () => ({
-  forfeitExpiredPrizeAwards: mockForfeitPrizes,
-  reconcileStuckPrizeAwards: mockStuckPrizes,
-  retryPendingPrizeAwards: mockRetryPrizes,
 }));
 vi.mock("@/services/chip/send", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/services/chip/send")>();
@@ -107,6 +97,7 @@ import {
   MIN_PAYOUT_CENTS,
   PAYOUT_CONCURRENCY,
   PAYOUT_HOLD_DAYS,
+  PAYOUT_MAX_FAILURES,
   PAYOUT_STUCK_HOURS,
 } from "@/services/payouts/constants";
 
@@ -179,12 +170,9 @@ describe("POST /api/v1/cron/payouts", () => {
     mockSettle.mockResolvedValue({ error: null, settled: true });
     mockRegisterBanks.mockResolvedValue(BANK_ZERO);
     mockCheckBalance.mockResolvedValue({ balance_cents: 50000, threshold_cents: 2000, low: false });
-    mockStuckPrizes.mockResolvedValue({ checked: 0, ...ZERO });
-    mockRetryPrizes.mockResolvedValue({ checked: 0, ...ZERO });
-    mockForfeitPrizes.mockResolvedValue({ forfeited: 0, tournaments: 0 });
-    mockFundingSweep.mockResolvedValue({ tournaments: 0, linked: 0, unlinked: 0, released: 0 });
-    mockQueueReturns.mockResolvedValue({ tournaments: 0, queued: 0, totalCents: 0, failed: 0 });
     mockWinnerReminders.mockResolvedValue({ reminders: 0, emailed: 0, failed: 0 });
+    mockCloseUnreviewed.mockResolvedValue({ closed: 0 });
+    mockTopUp.mockResolvedValue({ short: 0, outcome: "none", requested_cents: null });
     vi.spyOn(console, "info").mockImplementation(() => {});
     vi.spyOn(console, "warn").mockImplementation(() => {});
     vi.spyOn(console, "error").mockImplementation(() => {});
@@ -235,14 +223,15 @@ describe("POST /api/v1/cron/payouts", () => {
     expect(mockRpc).toHaveBeenCalledWith("list_payable_tournaments", {
       p_hold_days: PAYOUT_HOLD_DAYS,
       p_min_cents: MIN_PAYOUT_CENTS,
+      p_max_failures: PAYOUT_MAX_FAILURES,
     });
     expect(mockRpc).toHaveBeenCalledWith("queue_payout", {
       p_tournament_id: "t1",
       p_amount_cents: null,
       p_requested_by: null,
     });
-    expect(mockExecute).toHaveBeenCalledWith("payout-t1");
-    expect(mockExecute).toHaveBeenCalledWith("payout-t2");
+    expect(mockExecute).toHaveBeenCalledWith("payout-t1", expect.anything());
+    expect(mockExecute).toHaveBeenCalledWith("payout-t2", expect.anything());
     expect(data.sweep).toEqual({ ...ZERO, swept: 2, queued: 2, sent: 1, paid: 1 });
   });
 
@@ -279,7 +268,7 @@ describe("POST /api/v1/cron/payouts", () => {
       skipped: 1, // the refusal
       error: 3, // the throw, the database error, the execute throw
     });
-    expect(mockExecute).toHaveBeenCalledWith("payout-ok");
+    expect(mockExecute).toHaveBeenCalledWith("payout-ok", expect.anything());
   });
 
   it("queues nothing on a re-run", async () => {
@@ -321,11 +310,11 @@ describe("POST /api/v1/cron/payouts", () => {
     } finally {
       vi.useRealTimers();
     }
-    const stuck = payoutQueries.find((q) => "lt:updated_at" in q);
+    const stuck = payoutQueries.find((q) => "lt:sent_at" in q);
     expect(stuck).toMatchObject({
       "eq:status": "processing",
       "is:processed_at": null,
-      "lt:updated_at": new Date(
+      "lt:sent_at": new Date(
         Date.parse("2026-11-15T01:00:00Z") - PAYOUT_STUCK_HOURS * 3_600_000,
       ).toISOString(),
     });
@@ -390,7 +379,7 @@ describe("POST /api/v1/cron/payouts", () => {
 
     const { data } = await (await authed()).json();
     expect(mockGetInstruction).not.toHaveBeenCalled();
-    expect(mockExecute).toHaveBeenCalledWith("p-claimed");
+    expect(mockExecute).toHaveBeenCalledWith("p-claimed", expect.anything());
     expect(data.stuck).toEqual({ ...ZERO, checked: 1, paid: 1 });
   });
 
@@ -416,21 +405,21 @@ describe("POST /api/v1/cron/payouts", () => {
 
   // ----- pending payouts ---------------------------------------------------
 
-  it("retries every approved payout still pending", async () => {
+  it("retries every payout still pending", async () => {
     responses.pending = { data: [{ id: "p-budget" }, { id: "p-blocked" }], error: null };
     mockExecute.mockImplementation(async (id: string) =>
       id === "p-budget" ? "sent" : "blocked",
     );
 
     const { data } = await (await authed()).json();
-    const pending = payoutQueries.find((q) => !("lt:updated_at" in q));
+    const pending = payoutQueries.find((q) => !("lt:sent_at" in q));
     expect(pending).toMatchObject({
       "eq:status": "pending",
-      "eq:approval": "approved",
       "is:processed_at": null,
     });
-    expect(mockExecute).toHaveBeenCalledWith("p-budget");
-    expect(mockExecute).toHaveBeenCalledWith("p-blocked");
+    expect(pending).not.toHaveProperty("eq:approval");
+    expect(mockExecute).toHaveBeenCalledWith("p-budget", expect.anything());
+    expect(mockExecute).toHaveBeenCalledWith("p-blocked", expect.anything());
     expect(data.retried).toEqual({ ...ZERO, checked: 2, sent: 1, blocked: 1 });
   });
 
@@ -529,164 +518,81 @@ describe("POST /api/v1/cron/payouts", () => {
     expect(mockExecute).not.toHaveBeenCalled();
   });
 
-  // ----- prize awards (#523) -----------------------------------------------
-
-  it("reconciles and retries prize awards after the payout passes, and reports them", async () => {
-    const order: string[] = [];
-    mockExecute.mockImplementation(async () => {
-      order.push("payout");
-      return "sent";
+  it("asks for one top-up, after the sweep, for every payout that came up short", async () => {
+    responses.pending = { data: [{ id: "p-old" }, { id: "p-ok" }], error: null };
+    setRpcs(["t1", "t2", "t3", "t4"]);
+    mockExecute.mockImplementation(async (id: string, { short }: { short: string[] }) => {
+      if (id === "p-ok") return "sent";
+      short.push(id);
+      return "awaiting_budget";
     });
-    mockStuckPrizes.mockImplementation(async () => {
-      order.push("stuck-prizes");
-      return { ...ZERO, checked: 1, paid: 1 };
-    });
-    mockRetryPrizes.mockImplementation(async () => {
-      order.push("retry-prizes");
-      return { ...ZERO, checked: 2, blocked: 2 };
-    });
-    setRpcs(["t1"]);
+    mockTopUp.mockResolvedValue({ short: 5, outcome: "requested", requested_cents: 50500 });
 
     const res = await authed();
-    expect(res.status).toBe(200);
-    const body = await res.json();
-    expect(body.data.stuckPrizes).toEqual({ ...ZERO, checked: 1, paid: 1 });
-    expect(body.data.retriedPrizes).toEqual({ ...ZERO, checked: 2, blocked: 2 });
-    expect(order).toEqual(["payout", "stuck-prizes", "retry-prizes"]);
+    expect((await res.json()).data.topUp).toEqual({
+      short: 5,
+      outcome: "requested",
+      requested_cents: 50500,
+    });
+    expect(mockTopUp).toHaveBeenCalledOnce();
+    expect(mockTopUp).toHaveBeenCalledWith([
+      "p-old",
+      "payout-t1",
+      "payout-t2",
+      "payout-t3",
+      "payout-t4",
+    ]);
+    expect(mockTopUp.mock.invocationCallOrder[0]).toBeGreaterThan(
+      Math.max(...mockExecute.mock.invocationCallOrder),
+    );
   });
 
-  it("forfeits expired prize awards before retrying pending ones (#668)", async () => {
-    const order: string[] = [];
-    mockStuckPrizes.mockImplementation(async () => {
-      order.push("stuck-prizes");
-      return { ...ZERO, checked: 0 };
-    });
-    mockForfeitPrizes.mockImplementation(async () => {
-      order.push("forfeit-prizes");
-      return { forfeited: 3, tournaments: 2 };
-    });
-    mockRetryPrizes.mockImplementation(async () => {
-      order.push("retry-prizes");
-      return { ...ZERO, checked: 0 };
-    });
+  it("500s when the top-up pass can't run", async () => {
+    mockTopUp.mockRejectedValue(new Error("db down"));
+    setRpcs([]);
+    const res = await authed();
+    expect(res.status).toBe(500);
+    expect((await res.json()).data.topUp).toBeNull();
+  });
+
+  it("closes unreviewed early requests before the sweep works out what is payable", async () => {
+    mockCloseUnreviewed.mockResolvedValue({ closed: 2 });
     setRpcs([]);
 
     const res = await authed();
-    expect(res.status).toBe(200);
-    expect((await res.json()).data.forfeitedPrizes).toEqual({ forfeited: 3, tournaments: 2 });
-    expect(order).toEqual(["stuck-prizes", "forfeit-prizes", "retry-prizes"]);
+    expect((await res.json()).data.unreviewed).toEqual({ closed: 2 });
+    const listed = mockRpc.mock.calls.findIndex(([name]) => name === "list_payable_tournaments");
+    expect(mockCloseUnreviewed.mock.invocationCallOrder[0]).toBeLessThan(
+      mockRpc.mock.invocationCallOrder[listed],
+    );
   });
 
-  it("500s when the forfeit pass fails, after running everything else", async () => {
-    mockForfeitPrizes.mockRejectedValue(new Error("failed to forfeit expired prize awards"));
+  it("500s when unreviewed early requests can't be closed, but still runs the sweep", async () => {
+    mockCloseUnreviewed.mockRejectedValue(new Error("db down"));
     setRpcs([]);
-
     const res = await authed();
     expect(res.status).toBe(500);
     const body = await res.json();
-    expect(body.data.forfeitedPrizes).toBeNull();
-    expect(body.data.retriedPrizes).toEqual({ checked: 0, ...ZERO });
+    expect(body.data.unreviewed).toBeNull();
+    expect(body.data.sweep).not.toBeNull();
   });
 
-  it("sweeps the pools still being collected last, and reports it", async () => {
-    const order: string[] = [];
-    mockRetryPrizes.mockImplementation(async () => {
-      order.push("retry-prizes");
-      return { checked: 0, ...ZERO };
-    });
-    mockFundingSweep.mockImplementation(async () => {
-      order.push("funding");
-      return { tournaments: 2, linked: 1, unlinked: 0, released: 1 };
-    });
-    setRpcs([]);
-
-    const res = await authed();
-    expect(res.status).toBe(200);
-    expect((await res.json()).data.prizeFunding).toEqual({
-      tournaments: 2,
-      linked: 1,
-      unlinked: 0,
-      released: 1,
-    });
-    expect(order).toEqual(["retry-prizes", "funding"]);
-  });
-
-  it("queues prize pool returns after the funding sweep, and reports it", async () => {
-    const order: string[] = [];
-    mockFundingSweep.mockImplementation(async () => {
-      order.push("funding");
-      return { tournaments: 0, linked: 0, unlinked: 0, released: 0 };
-    });
-    mockQueueReturns.mockImplementation(async () => {
-      order.push("returns");
-      return { tournaments: 1, queued: 2, totalCents: 5000, failed: 0 };
-    });
-    setRpcs([]);
-
-    const res = await authed();
-    expect(res.status).toBe(200);
-    expect((await res.json()).data.prizeReturns).toEqual({
-      tournaments: 1,
-      queued: 2,
-      totalCents: 5000,
-      failed: 0,
-    });
-    expect(order).toEqual(["funding", "returns"]);
-  });
-
-  it("500s when the prize return pass can't load its work", async () => {
-    mockQueueReturns.mockRejectedValue(new Error("failed to list prize pools to return"));
-    setRpcs([]);
-    const res = await authed();
-    expect(res.status).toBe(500);
-    expect((await res.json()).data.prizeReturns).toBeNull();
-  });
-
-  it("500s when the funding pass can't load its work", async () => {
-    mockFundingSweep.mockRejectedValue(new Error("failed to list tournaments pending funding"));
-    setRpcs([]);
-    const res = await authed();
-    expect(res.status).toBe(500);
-    expect((await res.json()).data.prizeFunding).toBeNull();
-  });
-
-  it("reminds organizers to enter winners after the funding sweep, and reports it", async () => {
-    const order: string[] = [];
-    mockFundingSweep.mockImplementation(async () => {
-      order.push("funding");
-      return { tournaments: 0, linked: 0, unlinked: 0, released: 0 };
-    });
-    mockWinnerReminders.mockImplementation(async () => {
-      order.push("winners");
-      return { reminders: 2, emailed: 3, failed: 0 };
-    });
+  it("reminds organizers to enter winners after the payout sweep, and reports it", async () => {
+    mockWinnerReminders.mockResolvedValue({ reminders: 2, emailed: 3, failed: 0 });
     setRpcs([]);
 
     const res = await authed();
     expect(res.status).toBe(200);
     expect((await res.json()).data.winnerReminders).toEqual({ reminders: 2, emailed: 3, failed: 0 });
-    expect(order).toEqual(["funding", "winners"]);
   });
 
   it("500s when the winner reminder pass can't run, after running everything else", async () => {
-    mockWinnerReminders.mockRejectedValue(new Error("claim_winner_reminders failed"));
+    mockWinnerReminders.mockRejectedValue(new Error("claim_winner_entry_reminders failed"));
     setRpcs([]);
     const res = await authed();
     expect(res.status).toBe(500);
     const body = await res.json();
     expect(body.data.winnerReminders).toBeNull();
-    expect(body.data.prizeFunding).toEqual({ tournaments: 0, linked: 0, unlinked: 0, released: 0 });
-  });
-
-  it("500s when a prize pass can't load its work, after running everything else", async () => {
-    mockRetryPrizes.mockRejectedValue(new Error("failed to load pending prize awards"));
-    setRpcs(["t1"]);
-
-    const res = await authed();
-    expect(res.status).toBe(500);
-    const body = await res.json();
-    expect(body.data.retriedPrizes).toBeNull();
-    expect(body.data.sweep).toEqual({ ...ZERO, swept: 1, queued: 1, sent: 1 });
-    expect(body.data.stuckPrizes).toEqual({ ...ZERO, checked: 0 });
+    expect(body.data.bankAccounts).toEqual(BANK_ZERO);
   });
 });

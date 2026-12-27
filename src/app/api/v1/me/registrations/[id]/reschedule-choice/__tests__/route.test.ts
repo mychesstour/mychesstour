@@ -192,6 +192,28 @@ describe("POST /api/v1/me/registrations/[id]/reschedule-choice", () => {
 
     mockAdminRpc.mockResolvedValueOnce({
       data: null,
+      error: {
+        code: "P0001",
+        message: "RESCHEDULE_CHOICE_CLOSED: nothing_to_refund",
+      },
+    });
+    expect(
+      (await (await choose({ choice: "refund" })).json()).error.message,
+    ).toMatch(/entry was free/);
+
+    mockAdminRpc.mockResolvedValueOnce({
+      data: null,
+      error: {
+        code: "P0001",
+        message: "RESCHEDULE_CHOICE_CLOSED: charged_back",
+      },
+    });
+    expect(
+      (await (await choose({ choice: "refund" })).json()).error.message,
+    ).toMatch(/disputed with the bank/);
+
+    mockAdminRpc.mockResolvedValueOnce({
+      data: null,
       error: { code: "XX000", message: "boom" },
     });
     expect((await choose({ choice: "keep" })).status).toBe(500);

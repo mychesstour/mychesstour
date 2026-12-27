@@ -7,8 +7,11 @@ import {
   describeRecipientProblem,
 } from "@/services/payouts/recipient-problem";
 import { formatRinggit, parseSentinel } from "@/services/payouts/format";
-import { MIN_PAYOUT_CENTS } from "@/services/payouts/constants";
-import { notifyAdminsOfPayout } from "@/services/payouts/notify";
+import {
+  EARLY_PAYOUT_CLOSED_NOTE,
+  MIN_PAYOUT_CENTS,
+} from "@/services/payouts/constants";
+import { notifyAdminsOfEarlyRequest } from "@/services/payouts/notify";
 import { validateEarlyPayoutRequest } from "./validators";
 import { NextRequest, NextResponse } from "next/server";
 import { internalErrorResponse } from "@/lib/http/internal-error";
@@ -37,30 +40,13 @@ interface OverviewRow {
   early_payout_problem: string | null;
 }
 
-interface PayoutHistoryRow {
-  id: string;
-  tournament_id: string;
-  kind: string;
-  amount_cents: number;
-  settled_amount_cents: number | null;
-  status: string;
-  approval: string;
-  reason: string | null;
-  rejection_reason: string | null;
-  failure_reason: string | null;
-  chip_receipt_url: string | null;
-  created_at: string;
-  processed_at: string | null;
-  organization_id: string;
-  recipient_organization_id: string;
-}
 
 /**
  * An organization's payout position: per-tournament figures plus history, covering
  * tournaments it organized and those it accepted as beneficiary.
  *
  * Gated on payout.view, which org admins hold. Bank details are deliberately absent:
- * where the money lands is bank_account.manage, owner only.
+ * where the money lands is bank_account.read, owner only.
  *
  * `early_payout` says how much could be requested early and, if nothing can, why.
  * `can_request_early_payout` is whether this viewer holds payout.request (owners).
@@ -71,22 +57,37 @@ async function handleGet(
 ): Promise<NextResponse> {
   const { orgId } = await params;
 
-  const auth = await authorizeOrgPermission(orgId, "payout.view");
+  const auth = await authorizeOrgPermission(orgId, "payout.read");
   if (!auth.ok) return auth.response;
 
-  const [overview, history, canRequest] = await Promise.all([
+  const [overview, canRequest] = await Promise.all([
     supabaseAdmin.rpc("list_organization_payout_overview", { p_org_id: orgId }),
+    hasOrgPermission(orgId, "payout.request"),
+  ]);
+  if (overview.error) {
+    return internalErrorResponse(
+      `Organization ${orgId} payouts: failed to load`,
+      overview.error,
+    );
+  }
+  const overviewRows = (overview.data ?? []) as OverviewRow[];
+  const tournamentIds = overviewRows.map((row) => row.tournament_id);
+
+  const [transfers, requests] = await Promise.all([
     supabaseAdmin
       .from("payouts")
       .select(
-        "id, tournament_id, kind, amount_cents, settled_amount_cents, status, approval, reason, rejection_reason, failure_reason, chip_receipt_url, created_at, processed_at, organization_id, recipient_organization_id",
+        "id, tournament_id, early_payout_request_id, amount_cents, status, failure_reason, chip_receipt_url, created_at, processed_at, request:early_payout_requests!payouts_early_payout_request_id_tournament_id_fkey(reason), entries:ledger!ledger_payout_id_fkey(type, amount_cents)",
       )
-      .or(`organization_id.eq.${orgId},recipient_organization_id.eq.${orgId}`)
+      .in("tournament_id", tournamentIds)
       .order("created_at", { ascending: false }),
-    hasOrgPermission(orgId, "payout.request"),
+    supabaseAdmin
+      .from("early_payout_requests")
+      .select("id, tournament_id, amount_cents, status, reason, review_note, requested_at")
+      .in("tournament_id", tournamentIds)
+      .neq("status", "approved"),
   ]);
-
-  const error = overview.error ?? history.error;
+  const error = transfers.error ?? requests.error;
   if (error) {
     return internalErrorResponse(
       `Organization ${orgId} payouts: failed to load`,
@@ -94,7 +95,7 @@ async function handleGet(
     );
   }
 
-  const tournaments = ((overview.data ?? []) as OverviewRow[]).map((row) => ({
+  const tournaments = overviewRows.map((row) => ({
     tournament_id: row.tournament_id,
     name: row.tournament_name,
     status: row.tournament_status,
@@ -122,26 +123,60 @@ async function handleGet(
         },
   }));
 
+  const settledCents = (p: {
+    amount_cents: number;
+    entries: { type: string; amount_cents: number }[] | null;
+  }) => {
+    const booked = p.entries?.find((e) => e.type === "payout");
+    return booked ? -booked.amount_cents : p.amount_cents;
+  };
   const names = new Map(tournaments.map((t) => [t.tournament_id, t.name]));
+  const beneficiaryOf = new Set(
+    overviewRows
+      .filter((row) => row.organizing_organization_id !== orgId)
+      .map((row) => row.tournament_id),
+  );
 
-  const payouts = ((history.data ?? []) as PayoutHistoryRow[]).map((p) => ({
+  const sent = (transfers.data ?? []).map((p) => ({
     id: p.id,
     tournament_id: p.tournament_id,
     tournament_name: names.get(p.tournament_id) ?? null,
-    kind: p.kind,
-    amount_cents: p.settled_amount_cents ?? p.amount_cents,
+    kind: p.early_payout_request_id === null ? "automatic" : "early",
+    amount_cents: settledCents(p),
     status: p.status,
-    approval: p.approval,
-    reason: p.kind === "early" ? p.reason : null,
-    rejection_reason: p.approval === "rejected" ? p.rejection_reason : null,
+    request_status: "approved",
+    reason: p.request?.reason ?? null,
+    review_note: null,
     // In words: the stored value can hold CHIP's raw response.
     failure_reason:
       p.status === "failed" ? describePayoutFailure(p.failure_reason) : null,
-    receipt_url: p.chip_receipt_url,
+    chip_receipt_url: p.chip_receipt_url,
     created_at: p.created_at,
     processed_at: p.processed_at,
-    is_beneficiary: p.organization_id !== orgId,
+    is_beneficiary: beneficiaryOf.has(p.tournament_id),
   }));
+  const isClosed = (r: { status: string; review_note: string | null }) =>
+    r.status === "rejected" && r.review_note === EARLY_PAYOUT_CLOSED_NOTE;
+  const unsent = (requests.data ?? []).map((r) => ({
+    id: `request-${r.id}`,
+    tournament_id: r.tournament_id,
+    tournament_name: names.get(r.tournament_id) ?? null,
+    kind: "early",
+    amount_cents: r.amount_cents,
+    status: "pending",
+    request_status: isClosed(r) ? "closed" : r.status,
+    reason: r.reason,
+    review_note:
+      r.status === "rejected" && !isClosed(r) ? r.review_note : null,
+    failure_reason: null,
+    chip_receipt_url: null,
+    created_at: r.requested_at,
+    processed_at: null,
+    is_beneficiary: false,
+  }));
+  const payouts = [...sent, ...unsent].sort((a, b) =>
+    b.created_at.localeCompare(a.created_at),
+  );
 
   return NextResponse.json(
     { data: { tournaments, payouts, can_request_early_payout: canRequest } },
@@ -169,14 +204,14 @@ function requestErrorResponse(error: {
   }
   // The indexes behind the function's own checks: two requests racing past them.
   if (error.code === "23505") {
-    if (error.message.includes("uniq_live_early_payout_per_tournament")) {
+    if (error.message.includes("uq_early_payout_requests_one_pending")) {
       return errorResponse(
         "PAYOUT_IN_FLIGHT",
         describeEarlyPayoutProblem("early_payout_in_flight"),
         409,
       );
     }
-    if (error.message.includes("uniq_early_payout_seq_per_tournament")) {
+    if (error.message.includes("uq_early_payout_requests_seq")) {
       return errorResponse(
         "PAYOUT_LIMIT_REACHED",
         describeEarlyPayoutProblem("early_payout_limit_reached"),
@@ -274,7 +309,7 @@ async function handlePost(
     return errorResponse("NOT_FOUND", errorText("tournamentNotFound"), 404);
   }
 
-  const { data: payoutId, error } = await supabaseAdmin.rpc("request_early_payout", {
+  const { data: requestId, error } = await supabaseAdmin.rpc("request_early_payout", {
     p_tournament_id: tournament_id,
     p_user_id: auth.userId,
     p_amount_cents: amount_cents,
@@ -297,13 +332,13 @@ async function handlePost(
   }
 
   console.info(
-    `Early payout: user ${auth.userId} requested ${amount_cents} cents for tournament ${tournament_id} (payout ${payoutId})`,
+    `Early payout: user ${auth.userId} requested ${amount_cents} cents for tournament ${tournament_id} (request ${requestId})`,
   );
 
   // The admin queue would otherwise be the only way anyone finds out.
-  afterResponse(() => notifyAdminsOfPayout(payoutId as string, "early_request"));
+  afterResponse(() => notifyAdminsOfEarlyRequest(requestId));
 
-  return NextResponse.json({ data: { payout_id: payoutId } }, { status: 201 });
+  return NextResponse.json({ data: { request_id: requestId } }, { status: 201 });
 }
 
 export const POST = withRequestLocale(withAuditContext("payout.request-early", handlePost));

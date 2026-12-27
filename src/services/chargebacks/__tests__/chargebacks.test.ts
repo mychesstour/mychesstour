@@ -36,13 +36,13 @@ import {
   loadChargebacks,
   recordChargeback,
   recordChargebackReversal,
+  remindAdminsOfOpenChargebacks,
 } from "../chargebacks";
 
 const RECORDED = {
   recorded: true,
-  chargeback_id: "cb-1",
+  chargeback_id: 1,
   tournament_id: "t-1",
-  kind: "registration",
   booked_cents: 10000,
   organizer_loss_cents: 9200,
   registration_ids: ["reg-1"],
@@ -108,25 +108,6 @@ describe("recordChargeback", () => {
     );
   });
 
-  it("names a prize funding chargeback as such", async () => {
-    mockRpc.mockResolvedValue({
-      data: {
-        ...RECORDED,
-        kind: "prize_funding",
-        organizer_loss_cents: 0,
-        registration_ids: [],
-      },
-      error: null,
-    });
-
-    await recordChargeback("cb-pay-1", "purchase-1", 10000, null);
-    await runAfterCallbacks();
-
-    expect(mockSendAlert.mock.calls[0][1].detail).toBe(
-      "CHIP payment cb-pay-1 on purchase purchase-1, booked against a sponsor's prize funding.",
-    );
-  });
-
   it("alerts an unbooked chargeback separately", async () => {
     mockRpc.mockResolvedValue({
       data: {
@@ -178,10 +159,10 @@ describe("recordChargebackReversal", () => {
     mockRpc.mockResolvedValue({
       data: {
         recorded: true,
-        chargeback_id: "cb-1",
+        chargeback_id: 1,
         tournament_id: "t-1",
-        kind: "registration",
         restored_cents: 10000,
+        refund_by_hand_cents: 0,
       },
       error: null,
     });
@@ -199,6 +180,26 @@ describe("recordChargebackReversal", () => {
     });
   });
 
+  it("says when a cancelled tournament now owes the payer", async () => {
+    mockRpc.mockResolvedValue({
+      data: {
+        recorded: true,
+        chargeback_id: 1,
+        tournament_id: "t-1",
+        restored_cents: 10000,
+        refund_by_hand_cents: 10000,
+      },
+      error: null,
+    });
+
+    await recordChargebackReversal("cb-pay-1", "purchase-1");
+    await runAfterCallbacks();
+
+    expect(JSON.stringify(mockSendAlert.mock.calls[0][1])).toMatch(
+      /cancelled, so RM 100\.00 is now owed to the payer/,
+    );
+  });
+
   it("alerts nobody when there is nothing to reverse", async () => {
     mockRpc.mockResolvedValue({
       data: { recorded: false, reason: "unknown_chargeback" },
@@ -209,6 +210,97 @@ describe("recordChargebackReversal", () => {
     await runAfterCallbacks();
 
     expect(mockSendAlert).not.toHaveBeenCalled();
+  });
+});
+
+describe("remindAdminsOfOpenChargebacks", () => {
+  const OPEN = {
+    id: 1,
+    status: "open",
+    tournament_id: "t-1",
+    tournament_name: "KL Open",
+    organization_name: "KL Club",
+    payer_name: "Pat Payer",
+    player_names: ["Kai Kid"],
+    amount_cents: 10000,
+    booked_cents: 10000,
+    opened_at: "2026-12-05T17:00:00Z",
+  };
+
+  it("emails every admin about each open chargeback, and no resolved one", async () => {
+    mockAdmins.mockResolvedValue(
+      new Map([
+        ["a-1", { email: "ops@mct.test", name: "Ops", locale: "en" }],
+        ["a-2", { email: "two@mct.test", name: "Two", locale: "en" }],
+      ]),
+    );
+    mockRpc.mockResolvedValue({
+      data: [
+        OPEN,
+        { ...OPEN, id: 2, tournament_name: "Ipoh Open", booked_cents: 0 },
+        { ...OPEN, id: 3, status: "lost" },
+        { ...OPEN, id: 4, status: "reversed" },
+      ],
+      error: null,
+    });
+
+    expect(await remindAdminsOfOpenChargebacks()).toEqual({
+      open: 2,
+      recipients: 2,
+    });
+
+    expect(mockAdmins).toHaveBeenCalledWith("platform.chargeback.read");
+    expect(mockSendAlert).toHaveBeenCalledTimes(4);
+    expect(mockSendAlert).toHaveBeenCalledWith("two@mct.test", {
+      alert: "chargeback_still_open",
+      recipientName: "Two",
+      tournamentName: "KL Open",
+      organizationName: "KL Club",
+      amountCents: 10000,
+      detail: "Open since 6 Dec 2026.",
+      path: "/admin/chargebacks",
+    });
+    expect(mockSendAlert.mock.calls[2][1]).toMatchObject({
+      tournamentName: "Ipoh Open",
+      detail: expect.stringMatching(/correct the ledger by hand/),
+    });
+  });
+
+  it("emails nobody when none is open", async () => {
+    mockRpc.mockResolvedValue({
+      data: [{ ...OPEN, status: "lost" }],
+      error: null,
+    });
+
+    expect(await remindAdminsOfOpenChargebacks()).toEqual({
+      open: 0,
+      recipients: 0,
+    });
+    expect(mockSendAlert).not.toHaveBeenCalled();
+  });
+
+  it("carries on when one email fails", async () => {
+    mockRpc.mockResolvedValue({
+      data: [OPEN, { ...OPEN, id: 2 }],
+      error: null,
+    });
+    mockSendAlert.mockRejectedValueOnce(new Error("bounced"));
+
+    await remindAdminsOfOpenChargebacks();
+
+    expect(mockSendAlert).toHaveBeenCalledTimes(2);
+  });
+
+  it("fails when the chargebacks can't be read or nobody can be reminded", async () => {
+    const error = { message: "db down" };
+    mockRpc.mockResolvedValueOnce({ data: null, error });
+    await expect(remindAdminsOfOpenChargebacks()).rejects.toBe(error);
+
+    mockRpc.mockResolvedValue({ data: [OPEN], error: null });
+    mockAdmins.mockResolvedValue(new Map());
+    await expect(remindAdminsOfOpenChargebacks()).rejects.toThrow(
+      /No platform admins/,
+    );
   });
 });
 

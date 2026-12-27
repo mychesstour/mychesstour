@@ -156,7 +156,7 @@ export default function HelperInvitationClient({
     try {
       sessionStorage.setItem(
         SIGNUP_FORM_STORAGE_KEY,
-        JSON.stringify({ email: invitation!.email }),
+        JSON.stringify({ email: invitation!.targetEmail }),
       );
     } catch {}
     rememberSignupReturnTo(`/helper-invitations/${token}`);
@@ -173,7 +173,7 @@ export default function HelperInvitationClient({
     <Card heading={t("heading")}>
       <Message>{t.rich("intro", { player, role, strong })}</Message>
       <p className="font-lato text-text-muted mb-6 text-center text-xs">
-        {tInvite("sentTo", { email: invitation.email, expiry })}
+        {tInvite("sentTo", { email: invitation.targetEmail, expiry })}
       </p>
 
       {error && (

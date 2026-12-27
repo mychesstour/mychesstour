@@ -7,6 +7,7 @@ import {
 } from "@/lib/tournaments/datetime";
 import {
   groupScheduleByDay,
+  wallClock,
   type ScheduleItem,
 } from "@/lib/tournaments/schedule";
 
@@ -26,11 +27,14 @@ export default function ScheduleList({
 }) {
   const t = useTranslations("TournamentDetail");
   const locale = useLocale() as Locale;
-  const time = (iso: string) => formatInstantTime(iso, timeZone, locale);
+  const time = (value: string) => {
+    const local = wallClock(value);
+    return local ? formatInstantTime(`${local}Z`, "UTC", locale) : value;
+  };
 
   return (
     <div className="flex flex-col gap-4">
-      {groupScheduleByDay(items, timeZone).map((day) => (
+      {groupScheduleByDay(items).map((day) => (
         <div key={day.date}>
           <h3 className="font-cinzel text-text-muted mb-1.5 text-xs font-semibold tracking-widest uppercase">
             {formatCalendarDate(day.date, DAY_HEADING, locale)}

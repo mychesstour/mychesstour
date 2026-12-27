@@ -26,6 +26,7 @@ const RESCHEDULE = {
   choice_deadline: "2099-01-17T04:00:00Z",
   choice: null,
   open: true,
+  refundable: true,
 } as const;
 
 function jsonResponse(status: number, body: unknown): Response {

@@ -76,7 +76,7 @@ Then `source chip_send.sh`, enter the sandbox key, secret and staging's proxy to
 
 ## Run it
 
-- **Uptime:** point a monitor at `/healthz` (#572). While the proxy is down no money goes out. Payouts and prizes whose balance check fails stay pending for the next daily run.
+- **Uptime:** point a monitor at `/healthz` (#572). While the proxy is down no money goes out. Payouts whose balance check fails stay pending for the next daily run.
 - **Changes** reach staging and production together, so deploy them outside the daily payout run (09:00 MYT), then repeat the checks above. The IP address survives deploys and restarts.
 - **Changing a token:** set the new one with `fly secrets set`, which restarts the proxy, then on the Worker. That environment's calls get a 401 in between, which the app retries later.
 - **At launch,** add a second machine so that one failing doesn't stop payouts: `fly scale count 2 --region sin`. It shares the IP address.

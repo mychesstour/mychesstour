@@ -41,7 +41,7 @@ END $$;
 
 CREATE FUNCTION pg_temp.dob_turning_18_in(p_days integer) RETURNS date
 LANGUAGE sql AS $$
-  SELECT (((now() AT TIME ZONE 'Asia/Kuala_Lumpur')::date + p_days) - interval '18 years')::date;
+  SELECT ((current_date + p_days) - interval '18 years')::date;
 $$;
 
 CREATE FUNCTION pg_temp.dependent(p_name text, p_dob date) RETURNS uuid
@@ -50,9 +50,8 @@ DECLARE
   v_id uuid;
 BEGIN
   v_id := test.dependent(p_name, 'Dependent');
-  UPDATE player_profiles SET
-      date_of_birth = p_dob
-    WHERE id = test.pid(v_id);
+  UPDATE player_details SET date_of_birth = p_dob
+    WHERE player_id = test.pid(v_id);
   RETURN v_id;
 END $$;
 
@@ -63,8 +62,8 @@ DECLARE
   v_id uuid;
 BEGIN
   INSERT INTO guardianships (guardian_user_id, dependent_player_id, relationship,
-                             basis, authorisation_method, terms_version, terms_accepted_at)
-    VALUES (p_guardian, test.pid(p_dependent), CASE WHEN p_basis = 'minor' THEN 'parent' ELSE 'carer' END::guardianship_relationship, p_basis, CASE WHEN p_basis = 'minor' THEN NULL ELSE 'guardian_attestation' END::guardianship_authorisation_method, '2026-11-24', now())
+                             basis, authorisation_method)
+    VALUES (p_guardian, test.pid(p_dependent), CASE WHEN p_basis = 'minor' THEN 'parent' ELSE 'carer' END::guardianship_relationship, p_basis, CASE WHEN p_basis = 'minor' THEN NULL ELSE 'guardian_attestation' END::guardianship_authorisation_method)
     RETURNING id INTO v_id;
   RETURN v_id;
 END $$;
@@ -95,7 +94,7 @@ DECLARE
   v_err       text;
   v_count     integer;
   v_row       record;
-  v_today     date := (now() AT TIME ZONE 'Asia/Kuala_Lumpur')::date;
+  v_today     date := current_date;
 BEGIN
   -- ---- fixtures -----------------------------------------------------------
   v_guardian := test.account('mt18-guardian@test.local', 'Gwen', 'Guardian', gen_random_uuid());
@@ -128,21 +127,21 @@ BEGIN
      SET status = 'revoked', created_at = now() - interval '400 days', revoked_at = now() - interval '60 days'
    WHERE dependent_player_id = test.pid(v_handoff);
 
-  INSERT INTO account_claims (dependent_player_id, guardian_user_id, email, token_hash, created_at, expires_at)
+  INSERT INTO account_handover (dependent_player_id, guardian_user_id, target_email, token_hash, sent_at, expires_at)
   VALUES (test.pid(v_claiming), v_guardian, 'cali@test.local', md5('cali') || md5('cali-2'), now(), now() + interval '2 days'),
     (test.pid(v_lapsed), v_guardian, 'lina@test.local', md5('lina') || md5('lina-2'), now() - interval '8 days', now() - interval '1 day');
 
-  INSERT INTO organizations (name, entity_type) VALUES ('MT18 ORG', 'individual') RETURNING id INTO v_org;
+  v_org := test.organization('MT18 ORG');
+  INSERT INTO organization_pricing_plans (organization_id, plan) VALUES (v_org, 'standard');
   INSERT INTO tournaments (
-    organization_id, name, venue_name, venue_state, venue_address,
+    organization_id, name, venue_name, venue_state, venue_city,
     start_date, end_date, registration_deadline,
-    format_type, rounds, pairing_system, base_minutes, increment_seconds, entry_fees, max_participants, status, slug, published_at, registration_closed_at
+    time_control_category, rounds, format, base_minutes, increment_seconds, max_participants, status, slug, published_at, registration_closed_at
   ) VALUES (
     v_org, 'MT18 T', 'Venue', 'Selangor', 'Address',
     current_date + 30, current_date + 31, now() + interval '20 days',
     'classical', 9, 'swiss',
     90, 30,
-    '{"standard": {"amount_cents": 4000}}',
     100, 'published', 't-' || gen_random_uuid(), LEAST(now(), (now() + interval '20 days') - interval '1 day'), (now() + interval '20 days')
   ) RETURNING id INTO v_t;
 
@@ -174,8 +173,8 @@ BEGIN
 
   PERFORM test.create_registration_with_payment(test.pid(v_seventeen), v_t, 'standard', 4000, p_payer_user_id => v_guardian);
 
-  INSERT INTO registrations (player_id, tournament_id, fee_tier, status)
-    VALUES (test.pid(v_grace), v_t, 'standard', 'failed_payment')
+  INSERT INTO registrations (player_id, tournament_id, entry_fee_id, status, cancelled_at, cancellation_reason)
+    VALUES (test.pid(v_grace), v_t, 1, 'cancelled', now(), 'payment_failed')
     RETURNING id INTO v_reg;
   v_err := pg_temp.error_of(format(
     $q$SELECT test.start_new_payment_attempt(%L, 'standard', 4000, %L)$q$, v_reg, v_guardian));
@@ -195,8 +194,8 @@ BEGIN
     RAISE EXCEPTION 'A3 FAIL: a guardian''s grant for an 18-year-old gave %', COALESCE(v_err, 'no error');
   END IF;
 
-  INSERT INTO sensitive_data_consents (player_id, category, granted, version, granted_by, on_behalf_basis)
-    VALUES (test.pid(v_adult18), 'health', true, '2026-11-24', v_guardian, 'minor');
+  INSERT INTO sensitive_data_consents (player_id, category, version, granted_by, on_behalf_basis)
+    VALUES (test.pid(v_adult18), 'health', '2026-11-24', v_guardian, 'minor');
   IF NOT record_sensitive_data_consent(test.pid(v_adult18), 'health', false, NULL, v_guardian) THEN
     RAISE EXCEPTION 'A3 FAIL: the guardian''s withdrawal was not recorded';
   END IF;

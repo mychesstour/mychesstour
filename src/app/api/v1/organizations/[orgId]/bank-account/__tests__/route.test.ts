@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { appIdFor } from "@/test/identity";
 import { NextRequest } from "next/server";
 import { runAfterCallbacks } from "@/test/after";
@@ -25,13 +25,21 @@ const { mockFrom, mockRpc, mockGetClaims, mockPermissionRpc, builder } =
     };
   });
 
+const { mockAdminFrom } = vi.hoisted(() => ({ mockAdminFrom: vi.fn() }));
+
 vi.mock("@/services/supabase/admin", () => ({
-  supabaseAdmin: { from: mockFrom, rpc: mockRpc },
+  supabaseAdmin: {
+    from: mockAdminFrom.mockImplementation((table: string) =>
+      (mockFrom as (table: string) => unknown)(table),
+    ),
+    rpc: mockRpc,
+  },
 }));
 
 vi.mock("@/services/supabase/server", () => ({
   createClient: vi.fn().mockResolvedValue({
     auth: { getClaims: mockGetClaims },
+    from: mockFrom,
     rpc: mockPermissionRpc,
   }),
 }));
@@ -50,6 +58,12 @@ vi.mock("@/services/payouts/bank-account", () => ({
 }));
 
 import { GET, PUT } from "../route";
+
+afterEach(() => {
+  expect(mockAdminFrom).not.toHaveBeenCalledWith(
+    "organization_bank_accounts",
+  );
+});
 
 // ---------------------------------------------------------------------------
 // Fixtures
@@ -92,7 +106,7 @@ beforeEach(() => {
     data: { claims: { sub: USER_ID } },
     error: null,
   });
-  // Org exists; caller holds bank_account.manage.
+  // Org exists; caller holds the bank account permissions.
   single().mockResolvedValue({ data: { id: ORG_ID }, error: null });
   mockPermissionRpc.mockResolvedValue({ data: true, error: null });
   maybeSingle().mockResolvedValue({ data: null, error: null });
@@ -145,18 +159,18 @@ describe.each([
 
   // Owner-only: a delegated org `admin` has no business reading or redirecting
   // where the organization's money lands.
-  it("403 without bank_account.manage", async () => {
+  it("403 without the bank account permission", async () => {
     mockPermissionRpc.mockResolvedValue({ data: false, error: null });
     const res = await call();
     expect(res.status).toBe(403);
     expect(mockRpc).not.toHaveBeenCalled();
   });
 
-  it("checks bank_account.manage, not org.manage", async () => {
+  it("checks bank_account.read for GET and bank_account.replace for PUT", async () => {
     await call();
     expect(mockPermissionRpc).toHaveBeenCalledWith("has_org_permission", {
       p_org_id: ORG_ID,
-      p_permission: "bank_account.manage",
+      p_permission: _verb === "GET" ? "bank_account.read" : "bank_account.replace",
     });
   });
 });
@@ -181,7 +195,8 @@ describe("GET /api/v1/organizations/[orgId]/bank-account", () => {
         account_number: "514012345678",
         status: "verified",
         rejection_reason: null,
-        verified_at: "2026-03-01T00:00:00Z",
+        checked_at: "2026-03-01T00:00:00Z",
+        chip_bank_holder_name: "KL CHESS ASSOCIATION",
       },
       error: null,
     });
@@ -196,6 +211,30 @@ describe("GET /api/v1/organizations/[orgId]/bank-account", () => {
     const { data } = JSON.parse(body);
     expect(data.account_number_last4).toBe("5678");
     expect(data).not.toHaveProperty("account_number");
+    expect(data.verified_at).toBe("2026-03-01T00:00:00Z");
+    expect(data).not.toHaveProperty("checked_at");
+  });
+
+  it("gives a verified_at only for a verified account, though CHIP checked a rejected one too", async () => {
+    maybeSingle().mockResolvedValue({
+      data: {
+        bank_name: "Maybank",
+        bank_code: "MBBEMYKL",
+        account_holder: "KL Chess Association",
+        account_number: "514012345678",
+        status: "rejected",
+        rejection_reason: "Non-Active Status",
+        checked_at: "2026-03-01T00:00:00Z",
+        chip_bank_holder_name: null,
+      },
+      error: null,
+    });
+
+    const { data } = await (await GET(makeGet(), params())).json();
+    expect(data.verified_at).toBeNull();
+    expect(builder.select).toHaveBeenCalledWith(
+      expect.stringContaining("chip_bank_holder_name"),
+    );
   });
 
   it("reads only the active row", async () => {
@@ -328,7 +367,10 @@ describe("PUT /api/v1/organizations/[orgId]/bank-account — CHIP Send registrat
 
   function asApproved(status = "approved") {
     single().mockResolvedValue({
-      data: { id: ORG_ID, approval_status: status },
+      data: {
+        id: ORG_ID,
+        approved_at: status === "approved" ? "2026-01-01T00:00:00Z" : null,
+      },
       error: null,
     });
   }

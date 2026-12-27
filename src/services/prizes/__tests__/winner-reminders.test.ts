@@ -37,7 +37,7 @@ const row = (over: Record<string, unknown> = {}) => ({
   organization_id: "org-1",
   name: "Merdeka Open",
   end_date: "2026-12-06",
-  distribution: "organizer",
+  winners_missing: 3,
   ...over,
 });
 
@@ -65,7 +65,6 @@ describe("sendWinnerReminders", () => {
         row({
           tournament_id: "t-2",
           stage: "second",
-          distribution: "platform",
         }),
       ],
       error: null,
@@ -79,9 +78,7 @@ describe("sendWinnerReminders", () => {
       emailed: 4,
       failed: 0,
     });
-    expect(mockRpc).toHaveBeenCalledWith("claim_winner_reminders", {
-      p_second_after_days: 7,
-    });
+    expect(mockRpc).toHaveBeenCalledWith("claim_winner_entry_reminders");
     expect(mockRecipients).toHaveBeenCalledWith(["org-1"]);
     expect(mockSend).toHaveBeenCalledWith(
       "owner@kl.test",
@@ -90,9 +87,9 @@ describe("sendWinnerReminders", () => {
         orgName: "KL Chess",
         tournamentName: "Merdeka Open",
         endDate: "2026-12-06",
-        finalAfter: "2027-01-05",
+        finalAfter: "2026-12-08",
+        winnersMissing: 3,
         stage: "first",
-        platformPrizes: false,
         manageUrl:
           "https://mychesstour.com/en/my/organizations/org-1/tournaments/t-1#winners",
       },
@@ -100,7 +97,7 @@ describe("sendWinnerReminders", () => {
     );
     expect(mockSend).toHaveBeenCalledWith(
       "admin@kl.test",
-      expect.objectContaining({ stage: "second", platformPrizes: true }),
+      expect.objectContaining({ stage: "second" }),
       "en",
     );
   });
@@ -146,7 +143,7 @@ describe("sendWinnerReminders", () => {
   it("throws when the reminders can't be claimed", async () => {
     mockRpc.mockResolvedValue({ data: null, error: { message: "boom" } });
     await expect(sendWinnerReminders()).rejects.toThrow(
-      "claim_winner_reminders failed: boom",
+      "claim_winner_entry_reminders failed: boom",
     );
   });
 });

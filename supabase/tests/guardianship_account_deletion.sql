@@ -3,18 +3,17 @@
 -- Walks docs/wiki/account-deletion.md step 5 for each kind of account.
 --
 -- Covers:
---   D1  deleting the account or player is refused while it is a guardian, a
---       dependent, a claim's either side, a helper invitation's player, or the
---       grantor of someone else's consent
+--   D1  nothing refuses the delete any more: since #1100 the guardianship
+--       tables cascade from the account or player, and a consent's granted_by
+--       is set null
 --   D2  a helper invited by address: the account deletes, and the audit rows
---       of invitations that reached its mailbox lose the address
---   D3  a dependent: once its claim, ended guardianship and the invitations
---       on it are deleted, its player row deletes; its consents go by cascade,
---       and the claim and guardianship audit rows lose the address and the
---       relationship, keeping ids, states and the Terms version
---   D4  the guardian deletes once the dependent is settled; a player who sent
---       a helper invitation deletes once it is deleted, and its audit rows go
---       anonymous by the player's id
+--       of invitations that reached its mailbox go with it
+--   D3  a dependent: its player row deletes with its handover, ended
+--       guardianship and consents, and the handover and guardianship audit
+--       rows go with it
+--   D4  the guardian and a player who sent a helper invitation delete, and
+--       nothing about them is left in the guardianship audit rows; another
+--       guardian's stay
 --
 -- HOW TO RUN: paste into the Supabase SQL editor (service role) AFTER applying
 -- the current migrations. Runs inside a transaction that ROLLBACKs and keeps
@@ -23,22 +22,6 @@
 -- =============================================================================
 
 BEGIN;
-
--- p_id is an account or a player with no account.
-CREATE FUNCTION pg_temp.delete_refused(p_id uuid) RETURNS boolean
-LANGUAGE plpgsql AS $$
-BEGIN
-  BEGIN
-    DELETE FROM users WHERE id = p_id;
-    DELETE FROM player_profiles WHERE id = p_id;
-  EXCEPTION WHEN foreign_key_violation THEN
-    RETURN true;
-  END;
-  RAISE EXCEPTION 'deleted %', p_id USING ERRCODE = 'P0001';
-EXCEPTION WHEN SQLSTATE 'P0001' THEN
-  RETURN false;
-END;
-$$;
 
 DO $$
 DECLARE
@@ -50,6 +33,7 @@ DECLARE
   v_claim    integer;
   v_invite   uuid;
   v_res      record;
+  v_other    uuid;
 BEGIN
   v_guardian := test.account('gd-guardian@test.local', 'Gina', 'Guardian', gen_random_uuid());
   v_dependent := test.dependent('Dina', 'Dependent');
@@ -57,78 +41,73 @@ BEGIN
   v_player := test.account('gd-player@test.local', 'Pia', 'Player', gen_random_uuid());
 
   INSERT INTO guardianships (guardian_user_id, dependent_player_id, relationship,
-                             basis, authorisation_method, terms_version, terms_accepted_at)
-    VALUES (v_guardian, test.pid(v_dependent), 'carer', 'authorised', 'guardian_attestation', '2026-11-24', now())
+                             basis, authorisation_method)
+    VALUES (v_guardian, test.pid(v_dependent), 'carer', 'authorised', 'guardian_attestation')
     RETURNING id INTO v_g;
-  INSERT INTO account_claims (dependent_player_id, guardian_user_id, email, token_hash, expires_at)
+  INSERT INTO account_handover (dependent_player_id, guardian_user_id, target_email, token_hash, expires_at)
     VALUES (test.pid(v_dependent), v_guardian, 'dina.dependent@test.local', md5('d1') || md5('d2'), now() + interval '2 days')
     RETURNING id INTO v_claim;
-  INSERT INTO sensitive_data_consents (player_id, category, granted, version, granted_by, on_behalf_basis)
-    VALUES (test.pid(v_dependent), 'health', true, '2026-11-19', v_guardian, 'authorised');
-  INSERT INTO helper_invitations (player_user_id, email, relationship, token_hash, expires_at)
+  INSERT INTO sensitive_data_consents (player_id, category, version, granted_by, on_behalf_basis)
+    VALUES (test.pid(v_dependent), 'health', '2026-11-19', v_guardian, 'authorised');
+  INSERT INTO helper_invitations (player_user_id, target_email, relationship, token_hash, expires_at)
     VALUES (v_player, 'helper.gd@gmail.com', 'carer', repeat('5', 64), now() + interval '1 day')
     RETURNING id INTO v_invite;
 
-  -- ===== D1 ===============================================================
-  IF NOT pg_temp.delete_refused(v_guardian) OR NOT pg_temp.delete_refused(v_dependent)
-     OR NOT pg_temp.delete_refused(v_player) THEN
-    RAISE EXCEPTION 'D1 FAIL: a guardian, dependent or inviting player was deleted';
-  END IF;
-  RAISE NOTICE 'D1 PASS — the guardianship tables refuse the delete';
+  INSERT INTO guardianships (guardian_user_id, dependent_player_id, relationship, basis)
+    VALUES (test.account('gd-other@test.local', 'Oli', 'Other', gen_random_uuid()),
+            test.dependent('Olga', 'Other'), 'parent', 'minor')
+    RETURNING id INTO v_other;
 
   -- ===== D2 ===============================================================
-  DELETE FROM helper_invitations WHERE canonical_email(email) = canonical_email('helpergd@gmail.com');
+  DELETE FROM helper_invitations WHERE canonical_email(target_email) = canonical_email('helpergd@gmail.com');
   DELETE FROM users WHERE id = v_helper;
-  SELECT * INTO v_res FROM anonymise_user_audit_logs(v_helper);
-  IF EXISTS (SELECT 1 FROM audit_logs WHERE table_name = 'helper_invitations' AND record_id = v_invite::text
-              AND concat(old_data::text, new_data::text) ILIKE '%helper.gd@gmail.com%') THEN
-    RAISE EXCEPTION 'D2 FAIL: the helper''s address survives in the invitation audit rows';
+  SELECT * INTO v_res FROM purge_account_audit_logs(v_helper);
+  IF v_res.rows_deleted = 0
+     OR EXISTS (SELECT 1 FROM audit_logs WHERE table_name = 'helper_invitations' AND record_id = v_invite::text) THEN
+    RAISE EXCEPTION 'D2 FAIL: the audit rows of an invitation that reached the helper''s mailbox survive';
   END IF;
-  IF NOT EXISTS (SELECT 1 FROM audit_logs WHERE table_name = 'helper_invitations' AND record_id = v_invite::text
-                  AND old_data ->> 'player_user_id' = v_player::text AND old_data ->> 'status' = 'pending') THEN
-    RAISE EXCEPTION 'D2 FAIL: the invitation audit rows lost their ids or state';
-  END IF;
-  RAISE NOTICE 'D2 PASS — an invitation that reached the helper''s mailbox loses the address';
+  RAISE NOTICE 'D2 PASS — an invitation that reached the helper''s mailbox leaves no history';
 
   -- ===== D3 ===============================================================
   UPDATE guardianships SET status = 'revoked', revoked_at = now() WHERE id = v_g;
-  DELETE FROM helper_invitations WHERE guardianship_id IN (
-    SELECT id FROM guardianships WHERE v_dependent IN (guardian_user_id, dependent_player_id));
-  DELETE FROM account_claims WHERE v_dependent IN (dependent_player_id, guardian_user_id);
-  DELETE FROM guardianships WHERE v_dependent IN (guardian_user_id, dependent_player_id) AND status <> 'active';
-  DELETE FROM player_profiles WHERE id = v_dependent;
-  SELECT * INTO v_res FROM anonymise_user_audit_logs(v_dependent);
+  DELETE FROM players WHERE id = v_dependent;
+  IF EXISTS (SELECT 1 FROM guardianships WHERE id = v_g)
+     OR EXISTS (SELECT 1 FROM account_handover WHERE id = v_claim) THEN
+    RAISE EXCEPTION 'D1 FAIL: the dependent''s guardianship or handover outlived it';
+  END IF;
+  SELECT * INTO v_res FROM purge_account_audit_logs(v_dependent);
   IF EXISTS (SELECT 1 FROM sensitive_data_consents WHERE player_id = v_dependent) THEN
     RAISE EXCEPTION 'D3 FAIL: the dependent''s consents survived';
   END IF;
-  IF EXISTS (SELECT 1 FROM audit_logs WHERE table_name = 'account_claims' AND record_id = v_claim::text
-              AND concat(old_data::text, new_data::text) ILIKE '%dina.dependent@test.local%')
-     OR EXISTS (SELECT 1 FROM audit_logs WHERE table_name IN ('account_claims', 'helper_invitations')
-              AND concat(old_data::text, new_data::text) LIKE '%' || md5('d1') || '%') THEN
-    RAISE EXCEPTION 'D3 FAIL: the claim''s address or token hash survives';
+  IF EXISTS (SELECT 1 FROM audit_logs
+              WHERE (table_name = 'account_handover' AND record_id = v_claim::text)
+                 OR (table_name = 'guardianships' AND record_id = v_g::text)
+                 OR (table_name IN ('players', 'player_details') AND record_id = v_dependent::text)) THEN
+    RAISE EXCEPTION 'D3 FAIL: the dependent''s player, handover or guardianship audit rows survive';
   END IF;
-  IF EXISTS (SELECT 1 FROM audit_logs WHERE table_name = 'guardianships' AND record_id = v_g::text
-              AND concat(old_data::text, new_data::text) ~ '"(carer|authorised|guardian_attestation)"') THEN
-    RAISE EXCEPTION 'D3 FAIL: the guardianship''s relationship survives';
+  IF NOT EXISTS (SELECT 1 FROM audit_logs WHERE table_name = 'guardianships' AND record_id = v_other::text) THEN
+    RAISE EXCEPTION 'D3 FAIL: another guardianship''s history went too';
   END IF;
-  IF NOT EXISTS (SELECT 1 FROM audit_logs WHERE table_name = 'guardianships' AND record_id = v_g::text
-                  AND action = 'DELETE' AND old_data ->> 'terms_version' = '2026-11-24'
-                  AND old_data ->> 'status' = 'revoked' AND old_data ->> 'guardian_user_id' = v_guardian::text) THEN
-    RAISE EXCEPTION 'D3 FAIL: the guardianship audit rows lost their ids, state or Terms version';
-  END IF;
-  RAISE NOTICE 'D3 PASS — a dependent deletes once settled, and its links go anonymous';
+  RAISE NOTICE 'D3 PASS — a dependent''s history goes with it, and nobody else''s';
 
   -- ===== D4 ===============================================================
   DELETE FROM users WHERE id = v_guardian;
-  SELECT * INTO v_res FROM anonymise_user_audit_logs(v_guardian);
-  DELETE FROM helper_invitations WHERE player_user_id = v_player;
+  SELECT * INTO v_res FROM purge_account_audit_logs(v_guardian);
   DELETE FROM users WHERE id = v_player;
-  SELECT * INTO v_res FROM anonymise_user_audit_logs(v_player);
-  IF EXISTS (SELECT 1 FROM audit_logs WHERE table_name = 'helper_invitations' AND record_id = v_invite::text
-              AND (old_data ->> 'relationship' = 'carer' OR new_data ->> 'relationship' = 'carer')) THEN
-    RAISE EXCEPTION 'D4 FAIL: the player''s invitation still says what the helper was for';
+  IF EXISTS (SELECT 1 FROM helper_invitations WHERE id = v_invite) THEN
+    RAISE EXCEPTION 'D1 FAIL: the player''s helper invitation outlived the account';
   END IF;
-  RAISE NOTICE 'D4 PASS — the guardian and the inviting player delete once settled';
+  SELECT * INTO v_res FROM purge_account_audit_logs(v_player);
+  IF EXISTS (SELECT 1 FROM audit_logs
+              WHERE table_name IN ('guardianships', 'account_handover', 'helper_invitations')
+                AND concat(old_data::text, new_data::text) LIKE ANY
+                    (ARRAY['%' || v_guardian || '%', '%' || v_player || '%'])) THEN
+    RAISE EXCEPTION 'D4 FAIL: the guardian or the inviting player is still named in the audit rows';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM audit_logs WHERE table_name = 'guardianships' AND record_id = v_other::text) THEN
+    RAISE EXCEPTION 'D4 FAIL: another guardianship''s history went too';
+  END IF;
+  RAISE NOTICE 'D1/D4 PASS — the guardian and the inviting player delete, and their links go with them';
 
   RAISE NOTICE 'ALL SCENARIOS PASSED';
 END $$;

@@ -7,9 +7,6 @@ import {
 import { settleBankAccountVerification } from "@/services/payouts/bank-account";
 import { settlePayout } from "@/services/payouts/settle";
 import { redactDigits } from "@/services/payouts/send-errors";
-import { settlePrizeAward } from "@/services/prizes/settle";
-import { onPlayerBankVerdict } from "@/services/prizes/execute";
-import { afterResponse } from "@/lib/http/after-response";
 import { normalizePublicKey } from "@/services/chip/public-key";
 import { NextRequest, NextResponse } from "next/server";
 import crypto from "node:crypto";
@@ -110,7 +107,6 @@ function toChipId(id: unknown): number | null {
 
 const BANK_ACCOUNT_TABLES = [
   "organization_bank_accounts",
-  "player_bank_accounts",
 ] as const;
 
 async function findBankAccount(
@@ -189,7 +185,7 @@ async function handleBankAccountEvent(
     return ack();
   }
 
-  const { error, playerVerdict } = await settleBankAccountVerification({
+  const { error } = await settleBankAccountVerification({
     bankAccountId,
     chipBankAccountId: chipId,
     verified: outcome === "verified",
@@ -205,81 +201,11 @@ async function handleBankAccountEvent(
     );
   }
 
-  if (playerVerdict) {
-    afterResponse(() =>
-      onPlayerBankVerdict(playerVerdict.playerId, playerVerdict.verified),
-    );
-  }
-
   return ack();
-}
-
-async function findPrizeAward(
-  reference: string | null | undefined,
-  chipId: number | null,
-): Promise<{ id: string | null } | { error: NextResponse }> {
-  if (reference && UUID_RE.test(reference)) {
-    const { data, error } = await supabaseAdmin
-      .from("prize_awards")
-      .select("id")
-      .eq("id", reference)
-      .maybeSingle();
-    if (error) {
-      return {
-        error: internalErrorResponse(
-          `CHIP Send webhook: failed to look up prize award ${reference}; asking CHIP to redeliver`,
-          error,
-        ),
-      };
-    }
-    const id = (data as { id: string } | null)?.id ?? null;
-    if (id) return { id };
-  }
-  if (chipId !== null) {
-    const { data, error } = await supabaseAdmin
-      .from("prize_awards")
-      .select("id")
-      .eq("chip_send_instruction_id", chipId)
-      .maybeSingle();
-    if (error) {
-      return {
-        error: internalErrorResponse(
-          `CHIP Send webhook: failed to look up the prize award for instruction ${chipId}; asking CHIP to redeliver`,
-          error,
-        ),
-      };
-    }
-    return { id: (data as { id: string } | null)?.id ?? null };
-  }
-  return { id: null };
 }
 
 function failureReasonOf(obj: ChipSendInstructionObject): string {
   return `send_instruction_${(obj.state ?? "failed").toLowerCase()}`;
-}
-
-async function settleAwardFromWebhook(
-  awardId: string,
-  obj: ChipSendInstructionObject,
-  chipId: number | null,
-  paid: boolean,
-): Promise<NextResponse> {
-  const { error } = await settlePrizeAward({
-    awardId,
-    chipSendInstructionId: chipId,
-    paid,
-    amountCents: paid ? chipSendAmountToCents(obj.amount) : null,
-    receiptUrl: paid ? obj.receipt_url : null,
-    failureReason: paid ? null : failureReasonOf(obj),
-  });
-  if (error) {
-    if (error.code === "P0002") return ack();
-    return internalErrorResponse(
-      `CHIP Send webhook: settle_prize_award failed for award ${awardId} (${paid ? "paid" : "failed"}); asking CHIP to redeliver`,
-      error,
-    );
-  }
-  return ack();
 }
 
 async function handleSendInstructionEvent(
@@ -335,11 +261,7 @@ async function handleSendInstructionEvent(
   const paid = outcome === "completed";
 
   if (!payoutId) {
-    const award = await findPrizeAward(obj.reference, chipId);
-    if ("error" in award) return award.error;
-    if (award.id) return settleAwardFromWebhook(award.id, obj, chipId, paid);
-
-    console.warn("CHIP Send webhook: send instruction event with no matching payout or prize award", {
+    console.warn("CHIP Send webhook: send instruction event with no matching payout", {
       chipId,
       reference: obj.reference ?? null,
     });

@@ -1,5 +1,5 @@
-const FORMAT_TYPES = ["classical", "rapid", "blitz"] as const;
-type FormatType = (typeof FORMAT_TYPES)[number];
+const TIME_CONTROL_CATEGORIES = ["classical", "rapid", "blitz"] as const;
+type TimeControlCategory = (typeof TIME_CONTROL_CATEGORIES)[number];
 
 const PAIRING_SYSTEMS = ["swiss", "round_robin", "knockout"] as const;
 type PairingSystem = (typeof PAIRING_SYSTEMS)[number];
@@ -10,11 +10,7 @@ const PAIRING_SYSTEM_LABELS: Record<PairingSystem, string> = {
   knockout: "Knockout",
 };
 
-export const FORMAT_COLUMN_KEYS = [
-  "format_type",
-  "rounds",
-  "pairing_system",
-] as const;
+export const FORMAT_COLUMN_KEYS = ["time_control_category", "format"] as const;
 export const TIME_CONTROL_COLUMN_KEYS = [
   "base_minutes",
   "increment_seconds",
@@ -22,9 +18,8 @@ export const TIME_CONTROL_COLUMN_KEYS = [
 ] as const;
 
 export interface FormatColumns {
-  format_type: FormatType | null;
-  rounds: number | null;
-  pairing_system: PairingSystem | null;
+  time_control_category: TimeControlCategory | null;
+  format: PairingSystem | null;
 }
 
 export interface TimeControlColumns {
@@ -34,17 +29,17 @@ export interface TimeControlColumns {
 }
 
 export function formatOf(row: {
-  format_type: string | null;
+  time_control_category: string | null;
   rounds: number | null;
-  pairing_system: string | null;
+  format: string | null;
 }): {
   type: string;
   system: string;
   rounds: number;
 } {
   return {
-    type: row.format_type ?? "",
-    system: row.pairing_system ?? "",
+    type: row.time_control_category ?? "",
+    system: row.format ?? "",
     rounds: row.rounds ?? 0,
   };
 }
@@ -55,6 +50,19 @@ export function timeControlOf(row: TimeControlColumns): TimeControlColumns {
     increment_seconds: row.increment_seconds,
     delay_seconds: row.delay_seconds,
   };
+}
+
+export function timeControlFitsCategory(
+  category: string | null | undefined,
+  baseMinutes: number,
+  incrementSeconds: number,
+): boolean {
+  if (!category || baseMinutes === 0) return true;
+  const total = baseMinutes + incrementSeconds;
+  if (category === "blitz") return total <= 10;
+  if (category === "rapid") return total > 10 && total < 60;
+  if (category === "classical") return total >= 60;
+  return true;
 }
 
 export function pairingSystemLabel(system: string | null | undefined): string {
@@ -82,19 +90,23 @@ function smallint(raw: unknown, min: number): number | null | undefined {
 export function formatColumnsFromInput(input: {
   type?: unknown;
   system?: unknown;
-  rounds?: unknown;
 }): FormatColumns | null {
-  const format_type = enumValue(FORMAT_TYPES, input.type);
-  const pairing_system = enumValue(PAIRING_SYSTEMS, input.system);
-  const rounds = input.rounds === 0 ? null : smallint(input.rounds, 1);
-  if (
-    format_type === undefined ||
-    pairing_system === undefined ||
-    rounds === undefined
-  ) {
+  const time_control_category = enumValue(TIME_CONTROL_CATEGORIES, input.type);
+  const format = enumValue(PAIRING_SYSTEMS, input.system);
+  if (time_control_category === undefined || format === undefined) {
     return null;
   }
-  return { format_type, rounds, pairing_system };
+  return { time_control_category, format };
+}
+
+export function roundsFromInput(raw: unknown): number | null | undefined {
+  return raw === 0 ? null : smallint(raw, 1);
+}
+
+export function maxParticipantsFromInput(
+  raw: unknown,
+): number | null | undefined {
+  return smallint(raw, 2);
 }
 
 export function timeControlColumnsFromInput(input: {

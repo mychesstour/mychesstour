@@ -18,11 +18,11 @@ export async function loadUnverifiedBankAccounts(): Promise<
   const { data, error } = await supabaseAdmin
     .from("organization_bank_accounts")
     .select(
-      "id, organization_id, bank_name, account_number, status, rejection_reason, chip_bank_account_id, created_at, organization:organizations!inner(name, approval_status, deleted_at)",
+      "id, organization_id, bank_name, account_number, status, rejection_reason, chip_bank_account_id, created_at, organization:organizations!inner(name, approved_at, deleted_at)",
     )
     .eq("is_active", true)
     .neq("status", "verified")
-    .eq("organization.approval_status", "approved")
+    .not("organization.approved_at", "is", null)
     .is("organization.deleted_at", null)
     .order("created_at", { ascending: true });
   if (error) return { data: null, error: error.message };

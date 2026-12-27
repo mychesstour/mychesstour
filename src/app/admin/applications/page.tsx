@@ -5,6 +5,10 @@ import { createClient } from "@/services/supabase/server";
 import { getAuthClaims } from "@/services/supabase/permission";
 import { supabaseAdmin } from "@/services/supabase/admin";
 import ApplicationsClient from "./_components/ApplicationsClient";
+import {
+  APPLICATIONS_EMBED,
+  toApplicationSummary,
+} from "@/services/organizations/application";
 
 export const metadata: Metadata = {
   title: "Organizer Applications",
@@ -19,8 +23,8 @@ export interface Application {
   description: string | null;
   email: string | null;
   phone: string | null;
-  approval_status: ApprovalStatus;
-  rejection_reason: string | null;
+  status: ApprovalStatus;
+  review_note: string | null;
   created_at: string;
   reviewed_at: string | null;
 }
@@ -47,7 +51,7 @@ export default async function AdminApplicationsPage() {
   const supabase = await createClient();
   const { data: isAdmin, error: permissionError } = await supabase.rpc(
     "has_global_permission",
-    { p_permission: "platform.manage" },
+    { p_permission: "platform.org_application.read" },
   );
 
   if (permissionError || !isAdmin) {
@@ -56,9 +60,7 @@ export default async function AdminApplicationsPage() {
 
   const { data: rows, error } = await supabaseAdmin
     .from("organizations")
-    .select(
-      "id, name, description, email, phone, approval_status, rejection_reason, created_at, reviewed_at",
-    )
+    .select(`id, name, description, email, phone, created_at, ${APPLICATIONS_EMBED}`)
     .is("deleted_at", null)
     .order("created_at", { ascending: false });
 
@@ -66,13 +68,18 @@ export default async function AdminApplicationsPage() {
     redirect("/");
   }
 
-  const applications = (rows ?? []) as Application[];
+  const applications: Application[] = (rows ?? []).map((row) => ({
+    ...toApplicationSummary(row),
+    description: row.description,
+    email: row.email,
+    phone: row.phone,
+  }));
 
   const data: ApplicationsData = {
     counts: {
-      pending: applications.filter((a) => a.approval_status === "pending").length,
-      approved: applications.filter((a) => a.approval_status === "approved").length,
-      rejected: applications.filter((a) => a.approval_status === "rejected").length,
+      pending: applications.filter((a) => a.status === "pending").length,
+      approved: applications.filter((a) => a.status === "approved").length,
+      rejected: applications.filter((a) => a.status === "rejected").length,
       total: applications.length,
     },
     applications,

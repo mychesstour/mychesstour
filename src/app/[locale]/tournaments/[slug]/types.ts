@@ -1,47 +1,10 @@
-import type {
-  EntryFees,
-  TournamentFormat,
-  TimeControl,
-  ChessTitle,
-} from "../types";
+import type { AgeCutoff } from "@/lib/tournaments/age-cutoff";
+import type { EntryFee } from "@/lib/tournaments/entry-fees";
+import type { TournamentFormat, TimeControl, ChessTitle } from "../types";
 import type { ScheduleItem } from "@/lib/tournaments/schedule";
-
-const enum NonMonetaryPrize {
-  Trophy = "Trophy",
-  Medal = "Medal",
-  Certificate = "Certificate",
-}
-
-interface PrizeEntry {
-  place: string;
-  amount_cents: number;
-  non_monetary_prize?: NonMonetaryPrize | null;
-}
-
-interface PrizeCategory {
-  name: string;
-  entries: PrizeEntry[];
-}
-
-interface SpecialPrize {
-  name: string;
-  amount_cents?: number;
-}
-
-interface PrizesData {
-  categories: PrizeCategory[];
-  /**
-   * Flat one-off prizes, the counterpart of `categories`. Named `special` to
-   * match PrizesJson (src/lib/tournaments/prize-funding.ts) — the key the wizard writes and
-   * publish validation reads.
-   */
-  special?: SpecialPrize[] | null;
-  /** Who pays the winners: the organizer (default) or MY Chess Tour (#523). */
-  distribution?: "organizer" | "platform";
-}
+import type { PrizeCategoryRow } from "@/lib/tournaments/prizes";
 
 export interface Restrictions {
-  min_rating?: number | null;
   max_rating?: number | null;
   min_age?: number | null;
   max_age?: number | null;
@@ -68,7 +31,7 @@ export interface StartingRankPlayer {
   fide_rating: number | null;
   national_rating: number | null;
   nationality: string | null;
-  mcf_id: number | null;
+  national_rating_id: number | null;
   gender: "male" | "female" | null;
 }
 
@@ -80,7 +43,7 @@ export interface TournamentDetail {
   venue: {
     name: string;
     state: string;
-    address?: string | null;
+    city?: string | null;
   };
   /** IANA timezone of the venue — the zone the dates below are read in. */
   timezone: string;
@@ -91,12 +54,13 @@ export interface TournamentDetail {
   format: TournamentFormat;
   time_control?: TimeControl;
   is_fide_rated: boolean;
-  is_mcf_rated: boolean;
-  entry_fees: EntryFees;
-  prizes?: PrizesData | null;
+  is_national_rated: boolean;
+  entry_fees: EntryFee[];
+  age_cutoff: AgeCutoff | null;
+  prizes?: PrizeCategoryRow[];
   restrictions?: Restrictions | null;
   schedule?: ScheduleItem[];
-  max_participants: number;
+  max_participants: number | null;
   current_participants: number;
   status: string;
   organization: OrganizerDetail | null;

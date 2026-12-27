@@ -12,6 +12,11 @@ import type {
 } from "@/lib/guardianship/dependent-options";
 import { errorText } from "@/i18n/api-locale";
 import { ratingColumnsOf, type RatedProfile } from "@/lib/fide/rating";
+import {
+  okuReviewNoteOf,
+  okuStatusOf,
+  type OkuVerificationRow,
+} from "@/lib/oku/status";
 
 const MAX_ACTIVE_DEPENDENTS = 10;
 
@@ -22,11 +27,11 @@ interface DependentProfile {
   gender: Gender | null;
   nationality: string | null;
   fide_id: number | null;
-  mcf_id: number | null;
+  national_rating_id: number | null;
   title: ChessTitle | null;
   national_rating: number | null;
   oku_status: OkuStatus;
-  oku_rejection_reason: string | null;
+  oku_review_note: string | null;
 }
 
 export interface DependentView extends DependentProfile {
@@ -39,9 +44,7 @@ export interface DependentView extends DependentProfile {
   relationship: GuardianshipRelationship;
   basis: GuardianshipBasis;
   authorisation_method: AuthorisationMethod | null;
-  terms_version: string;
-  terms_accepted_at: string;
-  added_at: string;
+  created_at: string;
 }
 
 interface DependentRow {
@@ -49,12 +52,14 @@ interface DependentRow {
   relationship: GuardianshipRelationship;
   basis: GuardianshipBasis;
   authorisation_method: AuthorisationMethod | null;
-  terms_version: string;
-  terms_accepted_at: string;
   created_at: string;
   dependent:
-    | (Omit<DependentProfile, "title" | "national_rating"> &
+    | (Omit<
+        DependentProfile,
+        "title" | "national_rating" | "oku_status" | "oku_review_note"
+      > &
         RatedProfile & {
+          oku: OkuVerificationRow | null;
           id: string;
           first_name: string;
           last_name: string;
@@ -65,10 +70,10 @@ interface DependentRow {
 }
 
 const DEPENDENT_SELECT = `id, relationship, basis, authorisation_method,
-  terms_version, terms_accepted_at, created_at,
-  dependent:player_profiles!dependent_player_id(id, first_name, last_name, user_id, contact_email,
-    date_of_birth, gender, nationality, fide_id, mcf_id, oku_status, oku_rejection_reason,
-    fide_name_verified, fide:current_fide_rating(standard_rating, rapid_rating, blitz_rating, title), mcf:current_mcf_rating(rating))`;
+  created_at,
+  dependent:players!dependent_player_id(id, first_name, last_name, user_id,
+    ...player_details(contact_email, date_of_birth), gender, nationality, fide_id, national_rating_id, oku:oku_verifications(status, review_note),
+    fide:current_fide_rating(standard, rapid, blitz), fide_player:fide_players!fide_id(name, title), mcf:current_mcf_rating(rating))`;
 
 function toDependentView(row: DependentRow): DependentView | null {
   if (!row.dependent) return null;
@@ -84,18 +89,16 @@ function toDependentView(row: DependentRow): DependentView | null {
     relationship: row.relationship,
     basis: row.basis,
     authorisation_method: row.authorisation_method,
-    terms_version: row.terms_version,
-    terms_accepted_at: row.terms_accepted_at,
-    added_at: row.created_at,
+    created_at: row.created_at,
     date_of_birth: profile.date_of_birth ?? null,
     gender: profile.gender ?? null,
     nationality: profile.nationality ?? null,
     fide_id: profile.fide_id ?? null,
-    mcf_id: profile.mcf_id ?? null,
+    national_rating_id: profile.national_rating_id ?? null,
     title: ratings.title,
     national_rating: ratings.national_rating,
-    oku_status: profile.oku_status ?? "none",
-    oku_rejection_reason: profile.oku_rejection_reason ?? null,
+    oku_status: okuStatusOf(profile.oku),
+    oku_review_note: okuReviewNoteOf(profile.oku),
   };
 }
 

@@ -61,7 +61,9 @@ export async function respondToOwnInvitation(
     already_declined?: boolean;
   };
   if (!(accept ? result.already_accepted : result.already_declined)) {
-    afterResponse(() => notifyInvitationResponded(result.invitation_id));
+    afterResponse(() =>
+      notifyInvitationResponded(result.invitation_id, claims.id),
+    );
   }
 
   return NextResponse.json({ data }, { status: 200 });

@@ -20,7 +20,7 @@ interface ArchivedTournament {
   format: unknown;
   time_control: unknown;
   is_fide_rated: boolean;
-  is_mcf_rated: boolean;
+  is_national_rated: boolean;
   organization_name: string | null;
 }
 

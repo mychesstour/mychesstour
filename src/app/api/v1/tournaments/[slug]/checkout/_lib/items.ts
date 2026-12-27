@@ -5,27 +5,37 @@ export const MAX_CHECKOUT_ITEMS = 10;
 
 export interface RequestedItem {
   participantId: string | null;
-  feeTier: string;
+  entryFeeId: number;
 }
 
+const MAX_ENTRY_FEE_ID = 32767;
+const MAX_TOTAL_CENTS = 2_147_483_647;
+
 export type ItemsParse =
-  | { ok: true; items: RequestedItem[] }
+  | { ok: true; items: RequestedItem[]; shownTotalCents: number }
   | { ok: false; message: string };
 
 function parseItem(entry: unknown): RequestedItem | string {
-  if (!entry || typeof entry !== "object") return "fee_tier is required";
-  const { fee_tier: feeTier, participant_id: participantId } = entry as {
-    fee_tier?: unknown;
+  if (!entry || typeof entry !== "object") return "entry_fee_id is required";
+  const { entry_fee_id: entryFeeId, participant_id: participantId } = entry as {
+    entry_fee_id?: unknown;
     participant_id?: unknown;
   };
-  if (!feeTier || typeof feeTier !== "string") return "fee_tier is required";
+  if (
+    typeof entryFeeId !== "number" ||
+    !Number.isInteger(entryFeeId) ||
+    entryFeeId < 1 ||
+    entryFeeId > MAX_ENTRY_FEE_ID
+  ) {
+    return "entry_fee_id is required";
+  }
   if (participantId === undefined || participantId === null) {
-    return { participantId: null, feeTier };
+    return { participantId: null, entryFeeId };
   }
   if (typeof participantId !== "string" || !UUID_RE.test(participantId)) {
     return "participant_id must be a player id";
   }
-  return { participantId, feeTier };
+  return { participantId, entryFeeId };
 }
 
 export function parseCheckoutItems(body: unknown): ItemsParse {
@@ -50,5 +60,15 @@ export function parseCheckoutItems(body: unknown): ItemsParse {
     if (typeof parsed === "string") return { ok: false, message: parsed };
     items.push(parsed);
   }
-  return { ok: true, items };
+
+  const { total_cents: total } = body as { total_cents?: unknown };
+  if (
+    typeof total !== "number" ||
+    !Number.isInteger(total) ||
+    total < 0 ||
+    total > MAX_TOTAL_CENTS
+  ) {
+    return { ok: false, message: "total_cents is required" };
+  }
+  return { ok: true, items, shownTotalCents: total };
 }

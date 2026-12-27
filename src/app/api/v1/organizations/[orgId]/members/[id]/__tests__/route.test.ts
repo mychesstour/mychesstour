@@ -62,7 +62,7 @@ const {
   const mockFrom = vi.fn((table: string) => {
     if (table === "organizations") return mockOrgBuilder;
     if (table === "roles") return mockRoleBuilder;
-    if (table === "organization_memberships") {
+    if (table === "organization_staff") {
       const idx = membershipCallIndex++;
       if (idx === 0) return mockCallerMembershipCheckBuilder;
       if (idx === 1) return mockTargetMembershipBuilder;
@@ -105,13 +105,20 @@ const {
   };
 });
 
+const { mockAdminFrom } = vi.hoisted(() => ({ mockAdminFrom: vi.fn() }));
+
 vi.mock("@/services/supabase/admin", () => ({
-  supabaseAdmin: { from: mockFrom },
+  supabaseAdmin: {
+    from: mockAdminFrom.mockImplementation((table: string) =>
+      (mockFrom as (table: string) => unknown)(table),
+    ),
+  },
 }));
 
 vi.mock("@/services/supabase/server", () => ({
   createClient: vi.fn().mockResolvedValue({
     auth: { getClaims: mockGetClaims },
+    from: mockFrom,
   }),
 }));
 
@@ -129,6 +136,13 @@ vi.mock("next/headers", () => ({
 
 import { PATCH, DELETE } from "../route";
 
+afterEach(() => {
+  const staffWrites = mockAdminFrom.mock.calls.filter(
+    ([table]) => table === "organization_staff",
+  );
+  expect(staffWrites.length).toBeLessThanOrEqual(1);
+});
+
 // ---------------------------------------------------------------------------
 // Fixtures
 // ---------------------------------------------------------------------------
@@ -140,7 +154,7 @@ const ROLE_ID = "cccccccc-0000-0000-0000-000000000001";
 
 const APPROVED_ORG = {
   id: ORG_ID,
-  approval_status: "approved",
+  approved_at: "2026-01-01T00:00:00Z",
   created_by: CALLER_ID,
 };
 
@@ -357,7 +371,7 @@ describe("PATCH /api/v1/organizations/:orgId/members/:id", () => {
     });
 
     it("returns 403 when org is not approved", async () => {
-      setOrgResult({ ...APPROVED_ORG, approval_status: "pending" });
+      setOrgResult({ ...APPROVED_ORG, approved_at: null });
       const res = await PATCH(makePatchRequest(), {
         params: Promise.resolve({ orgId: ORG_ID, id: TARGET_ID }),
       });
@@ -379,7 +393,7 @@ describe("PATCH /api/v1/organizations/:orgId/members/:id", () => {
       expect(json.error.message).toMatch(/access denied/i);
     });
 
-    it("returns 403 when caller lacks org.manage permission", async () => {
+    it("returns 403 when caller lacks staff.role.update", async () => {
       setOrgResult({ ...APPROVED_ORG, created_by: TARGET_ID });
       setCallerMembershipCheck(1);
       mockHasOrgPermission.mockResolvedValue(false);
@@ -392,13 +406,13 @@ describe("PATCH /api/v1/organizations/:orgId/members/:id", () => {
       expect(json.error.message).toMatch(/insufficient permissions/i);
     });
 
-    it("checks org.manage permission for the org creator", async () => {
+    it("checks staff.role.update for the org creator", async () => {
       const res = await PATCH(makePatchRequest(), {
         params: Promise.resolve({ orgId: ORG_ID, id: TARGET_ID }),
       });
       expect(res.status).toBe(200);
       expect(mockHasOrgPermission).toHaveBeenCalledWith(
-        ORG_ID, "org.manage",
+        ORG_ID, "staff.role.update",
       );
     });
 
@@ -440,14 +454,13 @@ describe("PATCH /api/v1/organizations/:orgId/members/:id", () => {
       expect(json.data).toMatchObject({ user_id: TARGET_ID, role: "admin" });
     });
 
-    it("accepts 'member' as a valid role", async () => {
+    it("rejects 'member', which no longer exists", async () => {
       const res = await PATCH(
         makePatchRequest(ORG_ID, TARGET_ID, { role: "member" }),
         { params: Promise.resolve({ orgId: ORG_ID, id: TARGET_ID }) },
       );
-      expect(res.status).toBe(200);
-      const json = await res.json();
-      expect(json.data.role).toBe("member");
+      expect(res.status).toBe(400);
+      expect((await res.json()).error.code).toBe("VALIDATION_ERROR");
     });
 
     it("returns 500 when role lookup fails", async () => {
@@ -571,7 +584,7 @@ describe("DELETE /api/v1/organizations/:orgId/members/:id", () => {
     });
 
     it("returns 403 when org is not approved", async () => {
-      setOrgResult({ ...APPROVED_ORG, approval_status: "pending" });
+      setOrgResult({ ...APPROVED_ORG, approved_at: null });
       const res = await DELETE(makeDeleteRequest(), {
         params: Promise.resolve({ orgId: ORG_ID, id: TARGET_ID }),
       });
@@ -590,7 +603,7 @@ describe("DELETE /api/v1/organizations/:orgId/members/:id", () => {
       expect(json.error.message).toMatch(/access denied/i);
     });
 
-    it("returns 403 when caller lacks org.manage permission", async () => {
+    it("returns 403 when caller lacks staff.remove", async () => {
       setOrgResult({ ...APPROVED_ORG, created_by: TARGET_ID });
       setCallerMembershipCheck(1);
       mockHasOrgPermission.mockResolvedValue(false);
@@ -603,13 +616,13 @@ describe("DELETE /api/v1/organizations/:orgId/members/:id", () => {
       expect(json.error.message).toMatch(/insufficient permissions/i);
     });
 
-    it("checks org.manage permission for the org creator", async () => {
+    it("checks staff.remove for the org creator", async () => {
       const res = await DELETE(makeDeleteRequest(), {
         params: Promise.resolve({ orgId: ORG_ID, id: TARGET_ID }),
       });
       expect(res.status).toBe(204);
       expect(mockHasOrgPermission).toHaveBeenCalledWith(
-        ORG_ID, "org.manage",
+        ORG_ID, "staff.remove",
       );
     });
 

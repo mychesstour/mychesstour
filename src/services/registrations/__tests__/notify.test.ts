@@ -211,7 +211,7 @@ describe("notifyRegistrationConfirmed", () => {
   });
 
   it("sends nothing unless the registration is confirmed", async () => {
-    givenRegistration({ status: "cancelled_payment" });
+    givenRegistration({ status: "cancelled" });
     await notifyRegistrationConfirmed(REG);
     expect(mockConfirm).not.toHaveBeenCalled();
   });

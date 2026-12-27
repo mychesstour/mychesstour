@@ -5,11 +5,10 @@ import type {
 } from "@/app/[locale]/profile/types";
 import {
   fetchFidePlayer,
-  fideNameCheck,
-  matchesFideName,
   saveFideRatings,
   type FidePlayer,
 } from "@/services/fide/fide";
+import { matchesFideName } from "@/lib/fide/name";
 import { enforceRateLimit } from "@/services/rate-limit/limiter";
 import { SUPPORT_EMAIL } from "@/lib/reference/contact";
 import { supabaseAdmin } from "@/services/supabase/admin";
@@ -22,14 +21,16 @@ const VALID_GENDERS = new Set<string>(["male", "female"]);
 const MAX_DB_INTEGER = 2147483647;
 
 export const PROFILE_FIELDS_SELECT =
-  "date_of_birth, gender, nationality, fide_id, mcf_id";
+  "gender, nationality, fide_id, national_rating_id, ...player_details(date_of_birth)";
+
+export const MCF_COUNTRY = "MY";
 
 export interface ExistingProfileFields {
   date_of_birth: string | null;
   gender: Gender | null;
   nationality: string | null;
   fide_id: number | null;
-  mcf_id: number | null;
+  national_rating_id: number | null;
 }
 
 export interface ProfileFieldsResult {
@@ -56,7 +57,7 @@ function setOnceError(field: string): string {
 
 function readPositiveInteger(
   body: Record<string, unknown>,
-  field: "fide_id" | "mcf_id",
+  field: "fide_id" | "national_rating_id",
   existing: number | null | undefined,
   update: UpdateProfilePayload,
   errors: string[],
@@ -118,21 +119,23 @@ export function validateProfileFields(
   }
 
   readPositiveInteger(body, "fide_id", existing?.fide_id, update, errors);
-  readPositiveInteger(body, "mcf_id", existing?.mcf_id, update, errors);
+  readPositiveInteger(
+    body,
+    "national_rating_id",
+    existing?.national_rating_id,
+    update,
+    errors,
+  );
 
   if ("national_rating" in body) {
     errors.push("national_rating is read from MCF and cannot be edited");
   }
 
   if ("date_of_birth" in body) {
-    if (body.date_of_birth === null) {
-      update.date_of_birth = null;
-    } else if (isCalendarDate(body.date_of_birth)) {
+    if (isCalendarDate(body.date_of_birth)) {
       update.date_of_birth = body.date_of_birth;
     } else {
-      errors.push(
-        "date_of_birth must be a valid calendar date (YYYY-MM-DD) or null",
-      );
+      errors.push("date_of_birth must be a valid calendar date (YYYY-MM-DD)");
     }
     if (
       update.date_of_birth !== undefined &&
@@ -165,7 +168,7 @@ export function validateProfileFields(
 }
 
 export type FideFieldsResult =
-  | { ok: true; fields: ReturnType<typeof fideNameCheck> }
+  | { ok: true }
   | { ok: false; response: NextResponse };
 
 export async function resolveNewFideId(
@@ -250,24 +253,76 @@ export async function resolveNewFideId(
     };
   }
 
-  return {
-    ok: true,
-    fields: fideNameCheck(player, firstName, lastName, syncedAt),
-  };
+  return { ok: true };
 }
 
-type PlayerIdField = "fide_id" | "mcf_id";
+export function splitProfileUpdate(update: UpdateProfilePayload) {
+  const { national_rating_id, date_of_birth, ...rest } = update;
+  const players =
+    national_rating_id === undefined
+      ? rest
+      : {
+          ...rest,
+          national_rating_id,
+          national_rating_country:
+            national_rating_id === null ? null : MCF_COUNTRY,
+        };
+  const details = date_of_birth == null ? {} : { date_of_birth };
+  return { players, details };
+}
 
-const PLAYER_ID_FIELDS: readonly PlayerIdField[] = ["fide_id", "mcf_id"];
+export async function checkNationalIdListed(
+  update: UpdateProfilePayload,
+  existing: Partial<ExistingProfileFields> | null,
+  context: string,
+): Promise<NextResponse | null> {
+  if (
+    update.national_rating_id == null ||
+    update.national_rating_id === existing?.national_rating_id
+  )
+    return null;
+  const { data, error } = await supabaseAdmin
+    .from("national_players")
+    .select("id")
+    .eq("id", update.national_rating_id)
+    .eq("country", MCF_COUNTRY)
+    .maybeSingle();
+  if (error) {
+    return internalErrorResponse(`${context}: national id check failed`, error);
+  }
+  if (data) return null;
+  return NextResponse.json(
+    {
+      error: {
+        code: "VALIDATION_ERROR",
+        message: errorText("mcfNotFound", { id: update.national_rating_id }),
+      },
+    },
+    { status: 400 },
+  );
+}
+
+type PlayerIdField = "fide_id" | "national_rating_id";
+
+const PLAYER_ID_FIELDS: readonly PlayerIdField[] = [
+  "fide_id",
+  "national_rating_id",
+];
 
 const PLAYER_ID_LABELS: Record<PlayerIdField, string> = {
   fide_id: "FIDE ID",
-  mcf_id: "MCF ID",
+  national_rating_id: "MCF ID",
 };
 
 const PLAYER_ID_INDEXES: Record<PlayerIdField, string> = {
-  fide_id: "player_profiles_fide_id_key",
-  mcf_id: "player_profiles_mcf_id_key",
+  fide_id: "uq_players_fide_id",
+  national_rating_id: "uq_players_national_rating",
+};
+
+const PLAYER_ID_FILTERS: Record<PlayerIdField, (value: number) => string> = {
+  fide_id: (value) => `fide_id.eq.${value}`,
+  national_rating_id: (value) =>
+    `and(national_rating_country.eq.${MCF_COUNTRY},national_rating_id.eq.${value})`,
 };
 
 function playerIdTakenResponse(
@@ -302,10 +357,14 @@ export async function checkPlayerIdsAvailable(
   if (changed.length === 0) return null;
 
   const { data, error } = await supabaseAdmin
-    .from("player_profiles")
-    .select("fide_id, mcf_id")
+    .from("players")
+    .select("fide_id, national_rating_id")
     .neq("id", playerId)
-    .or(changed.map((field) => `${field}.eq.${update[field]}`).join(","));
+    .or(
+      changed
+        .map((field) => PLAYER_ID_FILTERS[field](update[field] as number))
+        .join(","),
+    );
   if (error) {
     return internalErrorResponse(`${context}: player ID check failed`, error);
   }

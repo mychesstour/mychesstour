@@ -22,7 +22,7 @@ What the HTTP API under `src/app/api/v1` actually is: every route, who may call 
 
 - **Sessions** are Supabase Auth cookies (`sb-*`), email + password only. The proxy (`src/proxy.ts`) verifies and refreshes the JWT on every matched request, including `/api`. Routes read the caller with `getAuthClaims()`, which returns the `public.users.id` as `id`. The one exception is checkout, which also calls `getUser()` for an immediate revocation check before taking money.
 - **Sign-in, sign-out and password reset are server actions, not API routes:** `src/app/[locale]/auth/login/_actions/login.ts`, `logout/_actions/logout.ts`, `forgot-password/_actions/forgotPassword.ts` and `update-password/_actions/updatePassword.ts`. Only signup (three steps) and the email-link callback are routes.
-- **Authorization** is data-driven: roles map to permission keys (`roles`, `permissions`, `role_permissions`), checked with `has_org_permission` / `has_global_permission`. In a route that is `hasOrgPermission`, `authorizeOrgPermission`, or `hasGlobalPermission("platform.manage")`. RLS enforces the same keys underneath, and a database function that acts for a user checks that user's permission again (#1002, [roles-and-permissions.md](./roles-and-permissions.md) §5.1).
+- **Authorization** is data-driven: roles map to permission keys (`roles`, `permissions`, `role_permissions`), checked with `has_org_permission` / `has_global_permission`. In a route that is `hasOrgPermission`, `authorizeOrgPermission`, or `hasGlobalPermission` with a `platform.*` key. RLS enforces the same keys underneath, and a database function that acts for a user checks that user's permission again (#1002, [roles-and-permissions.md](./roles-and-permissions.md) §5.1).
 - **Some organizer routes check the role name**, not a key: tournament create, edit, publish, close registration, cancel and participant export require an `owner` or `admin` membership of an **approved** organization (`authorizeTournamentManager` in `organizations/[orgId]/tournaments/[id]/_lib/authorize.ts`, or the same check inline). See the warning in [roles-and-permissions.md](./roles-and-permissions.md) §5.2.
 - **Machine callers:** the CHIP webhooks verify an RSA signature, and the cron routes require `Authorization: Bearer $CRON_SECRET`.
 
@@ -66,7 +66,7 @@ Paths are relative to `/api/v1`. "Signed in" means any authenticated user; a key
 
 | Method | Path | Who | What |
 | -- | -- | -- | -- |
-| POST | `/auth/signup/create-account` | Public | Create the account (`handle_new_user` creates `users` + `player_profiles`) and email a 6-character code. Rolls the account back if the code can't be stored or sent. |
+| POST | `/auth/signup/create-account` | Public | Create the account (`handle_new_user` creates `users` + `players`) and email a 6-character code. Rolls the account back if the code can't be stored or sent. |
 | POST | `/auth/signup/verify-code` | Public | Check the code (15-minute TTL, attempt-limited), mark the account verified and sign in. |
 | POST | `/auth/signup/request-code` | Public | Send a new code. Always a generic 200, so it can't be used to find accounts. |
 | GET | `/auth/callback` | Public | Email-link landing: `verifyOtp` on `token_hash` + `type` (password recovery), then redirect to `next`. |
@@ -77,10 +77,9 @@ The verify step is gated by the `SIGNUP_STEP_COOKIE`. Details in [authentication
 
 | Method | Path | Who | What |
 | -- | -- | -- | -- |
-| GET, PATCH | `/profile` | Signed in | Read or update the player profile. DOB, gender, nationality, `fide_id` and `mcf_id` are set-once. Nationality is an ISO 3166-1 alpha-2 code from the country list (#954); a name or alpha-3 code is a `VALIDATION_ERROR`. A new `fide_id` is checked against FIDE and stores this month's ratings and title in `fide_ratings` (#1005). |
-| PATCH | `/profile/banking` | Signed in | Save or remove the player's bank account (prize payouts). Needs a current financial-data consent (`409 CONSENT_REQUIRED`). The full number is never returned. |
-| POST | `/profile/consents` | Signed in | Record a grant of health or financial data consent (#451). Called before the OKU upload or a bank save. |
-| POST, DELETE | `/profile/oku` | Signed in | Submit the uploaded OKU card for review (`oku_status = 'pending'`), or withdraw it, which deletes the files. |
+| GET, PATCH | `/profile` | Signed in | Read or update the player profile. DOB, gender, nationality, `fide_id` and `national_rating_id` are set-once. Nationality is an ISO 3166-1 alpha-2 code from the country list (#954); a name or alpha-3 code is a `VALIDATION_ERROR`. A new `fide_id` is checked against FIDE and stores FIDE's name and title in `fide_players` and this month's ratings in `fide_ratings` (#1005). `national_rating_id` is saved as `players.national_rating_id` with country `MY`, and only an id on MCF's imported list (`national_players`) is accepted (#1082). `avatar_path` is a file in `players/<player id>/`. |
+| POST | `/profile/consents` | Signed in | Record a grant of health data consent (#451). Called before the OKU upload. |
+| POST, DELETE | `/profile/oku` | Signed in | Submit the uploaded OKU card for review (upserts the `oku_verifications` row as `pending` and deletes a replaced card), or withdraw it, which deletes the row and the files. |
 | GET | `/me/registrations` | Signed in | The player's registrations with tournament, payment and live refund state. Runs the lazy payment-expiry sweep first. |
 | POST | `/me/invitations/:id/accept` | Signed in (invitee) | Accept one of your own organization invitations, by id. |
 | POST | `/me/invitations/:id/decline` | Signed in (invitee) | Decline one, by id. |
@@ -91,8 +90,8 @@ The verify step is gated by the `SIGNUP_STEP_COOKIE`. Details in [authentication
 | -- | -- | -- | -- |
 | GET | `/tournaments` | Public | Every published tournament with participant counts (`get_participant_counts`). |
 | GET | `/tournaments/:slug` | Public | One published tournament's details. |
-| GET | `/tournaments/name-check` | Public | `?name=…&excludeId=…`: whether a tournament name is free (wizard). |
-| POST | `/tournaments/:slug/checkout` | Signed in | **The only register-and-pay entry point.** Checks deadline, eligibility, fee tier, capacity and the prize-pool gate; creates or resumes the registration and its payment attempt; returns `{ data: { checkout_url, items: [{ registration_id }] } }`. A zero-fee tier confirms without CHIP and returns `redirect_url` (the confirmation page) in place of `checkout_url`. `items` holds one entry per registration in the purchase; today that is always one (#513). See [payment-flow.md](./payment-flow.md). |
+| GET | `/tournaments/name-check` | Public | `?name=…&excludeId=…`: whether a tournament name is free (wizard): no published tournament has it, past ones included, case ignored. Drafts and cancelled tournaments don't count. |
+| POST | `/tournaments/:slug/checkout` | Signed in | **The only register-and-pay entry point.** Checks deadline, eligibility, fee tier, and capacity; creates or resumes the registration and its payment attempt; returns `{ data: { checkout_url, items: [{ registration_id }] } }`. A zero-fee tier confirms without CHIP and returns `redirect_url` (the confirmation page) in place of `checkout_url`. `items` holds one entry per registration in the purchase; today that is always one (#513). See [payment-flow.md](./payment-flow.md). |
 
 There is no player cancellation route yet (#509).
 
@@ -109,58 +108,54 @@ Only the token's SHA-256 is stored. Invitations expire 30 days after they were s
 
 | Method | Path | Who | What |
 | -- | -- | -- | -- |
-| GET, POST | `/organizations/applications` | Signed in | List your own applications, or apply. Apply creates the organization (pending), its KYB documents and agreement stamp in one transaction (`create_organization_application`). No bank account: an approved organization adds one with `PUT /organizations/[orgId]/bank-account` (#671). |
+| GET, POST | `/organizations/applications` | Signed in | List your own applications, or apply. Apply creates the organization, its first application (pending), its KYB documents and its agreement acceptance in one transaction (`create_organization_application`). Documents carry no type: the entity rule is a registration number where the entity has one and at least one document, and the reviewer reads the files. No bank account: an approved organization adds one with `PUT /organizations/[orgId]/bank-account` (#671). |
 | GET | `/organizations/search` | Signed in | Approved organizations by name (id + name), for picking a payout beneficiary. |
-| PATCH | `/organizations/:orgId` | `org.manage` | Edit the organization profile. |
+| PATCH | `/organizations/:orgId` | `org.update` | Edit the organization profile. |
 | GET | `/organizations/:orgId/dashboard` | Member of an approved org | Dashboard stats, tournaments, agreement and bank-account notices. |
-| POST | `/organizations/:orgId/agreement` | `org.manage` | Accept the current Organizer Agreement version. |
-| GET, PUT | `/organizations/:orgId/bank-account` | `bank_account.manage` | Masked payout account, or replace it (supersedes the row; re-verified with CHIP Send). |
+| POST | `/organizations/:orgId/agreement` | `org.agreement.accept` | Accept the current Organizer Agreement version. |
+| GET, PUT | `/organizations/:orgId/bank-account` | `bank_account.read` / `bank_account.replace` | Masked payout account, or replace it (supersedes the row; re-verified with CHIP Send). |
 | GET | `/organizations/:orgId/members` | Member of an approved org | Members with roles. |
-| POST | `/organizations/:orgId/members/invite` | `org.invite` | Invite by email with a role (`admin`/`member`). Creates an invitation, grants nothing. |
-| PATCH, DELETE | `/organizations/:orgId/members/:id` | `org.manage` | Change a member's role, or remove them. Not yourself, never `owner`. |
-| GET | `/organizations/:orgId/invitations` | `org.invite` | Pending and unanswered expired invitations. |
-| DELETE | `/organizations/:orgId/invitations/:id` | `org.invite` | Revoke one. Re-inviting the address resends it. |
+| POST | `/organizations/:orgId/members/invite` | `staff.invite` | Invite by email as `admin`. Creates an invitation, grants nothing. |
+| PATCH, DELETE | `/organizations/:orgId/members/:id` | `staff.role.update` / `staff.remove` | Change a member's role, or remove them. Not yourself, never `owner`. |
+| GET | `/organizations/:orgId/invitations` | `staff.invite` | Pending and unanswered expired invitations. |
+| DELETE | `/organizations/:orgId/invitations/:id` | `staff.invite` | Revoke one. Re-inviting the address resends it. |
 
 ### Organizer tournaments
 
 | Method | Path | Who | What |
 | -- | -- | -- | -- |
-| POST | `/organizations/:orgId/tournaments` | Owner/admin | Create a draft. A nationality restriction must be an ISO 3166-1 alpha-2 code from the country list (#954), on create and on PATCH. |
-| GET, PATCH | `/organizations/:orgId/tournaments/:id` | Owner/admin | Read for editing, or update. What may change depends on the stage: [tournament-editing.md](./tournament-editing.md). |
-| POST | `/organizations/:orgId/tournaments/:id/publish` | Owner/admin | Validate and publish a draft (slug on first publish). A platform-distributed prize pool goes to `pending_funding` instead. |
-| POST | `/organizations/:orgId/tournaments/:id/close-registration` | Owner/admin | Close registration now. Irreversible. |
-| POST | `/organizations/:orgId/tournaments/:id/cancel` | Owner/admin | File a cancellation request with a reason. A platform admin approves it. |
-| GET | `/organizations/:orgId/tournaments/:id/participants/export` | Owner/admin | `?format=csv\|xlsx`: the roster for pairing software (#90). |
-| PUT | `/organizations/:orgId/tournaments/:id/beneficiary` | `payout.request` | Nominate another organization to receive the payout, or withdraw (`null`). |
-| GET, PUT | `/organizations/:orgId/tournaments/:id/prize-funder-contacts` | `tournament.view` / `tournament.edit` | Sponsors' email addresses for a platform-distributed pool (kept out of the public `prizes` document). |
-| GET, POST | `/organizations/:orgId/tournaments/:id/prize-funding` | `payout.view` / `payout.request` | The pool's funding position, or retry the sponsor links. |
-| GET, POST | `/organizations/:orgId/tournaments/:id/prize-awards` | `payout.view` / `payout.request` | List awards, or enter a winner (from the last day of play). |
+| POST | `/organizations/:orgId/tournaments` | `tournament.create` | Create a draft. A nationality restriction must be an ISO 3166-1 alpha-2 code from the country list (#954), on create and on PATCH. |
+| GET, PATCH | `/organizations/:orgId/tournaments/:id` | `tournament.read` / `tournament.update` | Read for editing, or update. What may change depends on the stage: [tournament-editing.md](./tournament-editing.md). |
+| POST | `/organizations/:orgId/tournaments/:id/publish` | `tournament.publish` | Validate and publish a draft (slug on first publish). |
+| POST | `/organizations/:orgId/tournaments/:id/close-registration` | `tournament.registration.close` | Close registration now. Irreversible. |
+| POST | `/organizations/:orgId/tournaments/:id/cancel` | `tournament.cancel` | File a cancellation request with a reason. A platform admin approves it. |
+| GET | `/organizations/:orgId/tournaments/:id/participants/export` | `registration.export` | `?format=csv\|xlsx`: the roster for pairing software (#90). |
+| PUT | `/organizations/:orgId/tournaments/:id/beneficiary` | `payout.beneficiary.nominate` | Nominate another organization to receive the payout, or withdraw (`null`). |
 
 ### Organizer payouts
 
 | Method | Path | Who | What |
 | -- | -- | -- | -- |
-| GET, POST | `/organizations/:orgId/payouts` | `payout.view` / `payout.request` | Per-tournament payout position and history (including as beneficiary), or request an early payout. |
-| GET | `/organizations/:orgId/nominations` | `payout.request` | Payout nominations waiting on this organization. |
-| POST, DELETE | `/organizations/:orgId/nominations/:tournamentId` | `payout.request` | Accept or decline a nomination. |
+| GET, POST | `/organizations/:orgId/payouts` | `payout.read` / `payout.request` | Per-tournament payout position and history (including as beneficiary), or request an early payout. |
+| GET | `/organizations/:orgId/nominations` | `payout.beneficiary.respond` | Payout nominations waiting on this organization. |
+| POST, DELETE | `/organizations/:orgId/nominations/:tournamentId` | `payout.beneficiary.respond` | Accept or decline a nomination. |
 
-### Admin (`platform.manage`)
+### Admin
 
-| Method | Path | What |
-| -- | -- | -- |
-| GET | `/admin/dashboard` | Platform stats (users, organizations, tournaments, registrations, platform fees), recent tournaments, and the stuck-refund count. |
-| GET | `/admin/applications` | Organizer applications. |
-| GET, PATCH | `/admin/applications/:id` | One application (last 4 of the account, signed document URLs), or approve/reject it. Approval creates the owner membership. |
-| PATCH | `/admin/oku/:playerId` | Approve or reject a pending OKU verification. |
-| PATCH | `/admin/tournament-cancellations/:id` | Approve (cancels, queues a refund per paid player) or reject a cancellation request. |
-| GET | `/admin/refunds` | Refunds stuck in `pending`. |
-| POST | `/admin/refunds/:id/refire` | Retry one, reconciling with CHIP first. |
-| GET, POST | `/admin/payouts` | The payout queue and what could be paid now, or queue and send a payout. |
-| PATCH | `/admin/payouts/:id` | Approve or reject an early payout request. |
-| POST | `/admin/payouts/:id/send` | Retry sending an approved payout. |
-| GET | `/admin/prize-awards` | Prize awards across tournaments. |
-| PATCH | `/admin/prize-awards/:id` | Approve or reject an award. |
-| POST | `/admin/prize-awards/:id/send` | Retry sending an approved award. |
+Each route checks the `platform.*` key of its action ([roles-and-permissions.md](./roles-and-permissions.md#41-platform-platform_admin)).
+
+| Method | Path | Key | What |
+| -- | -- | -- | -- |
+| GET | `/admin/dashboard` | every read key it shows | Platform stats (users, organizations, tournaments, registrations, platform fees), recent tournaments, and the stuck-refund count. |
+| GET | `/admin/applications` | `platform.org_application.read` | Organizer applications. |
+| GET, PATCH | `/admin/applications/:id` | `platform.org_application.read` / `.review` | One application (last 4 of the account, signed document URLs), or approve/reject it. Approval creates the owner membership. |
+| PATCH | `/admin/oku/:playerId` | `platform.oku.review` | Approve or reject a pending OKU verification. |
+| PATCH | `/admin/tournament-cancellations/:id` | `platform.tournament_cancellation.review` | Approve (cancels, queues a refund per paid player) or reject a cancellation request. |
+| GET | `/admin/refunds` | `platform.refund.read` | Refunds stuck in `pending`. |
+| POST | `/admin/refunds/:id/refire` | `platform.refund.refire` | Retry one, reconciling with CHIP first. |
+| GET, POST | `/admin/payouts` | `platform.payout.read` / `.queue` | The payout queue and what could be paid now, or queue and send a payout. |
+| PATCH | `/admin/payouts/:id` | `platform.payout.review` | Approve or reject an early payout request. |
+| POST | `/admin/payouts/:id/send` | `platform.payout.send` | Retry sending an approved payout. |
 
 Admin **pages** with no route of their own read through the server (e.g. `/admin/tournaments/[id]`, the read-only manage view, #557). There is no tournaments list, transactions or users API (#110).
 
@@ -180,14 +175,16 @@ Admin **pages** with no route of their own read through the server (e.g. `/admin
 
 | Method | Path | Auth | What |
 | -- | -- | -- | -- |
-| POST | `/webhooks/chip` | RSA-SHA256 `X-Signature` (`CHIP_WEBHOOK_PUBLIC_KEY`) | CHIP Collect: registration payments, sponsor prize-pool payments, refunds. |
+| POST | `/webhooks/chip` | RSA-SHA256 `X-Signature` (`CHIP_WEBHOOK_PUBLIC_KEY`) | CHIP Collect: registration payments and refunds. |
 | POST | `/webhooks/chip/send` | RSA-SHA512 `X-Signature` (`CHIP_SEND_WEBHOOK_PUBLIC_KEY`) | CHIP Send: bank account verdicts, budget allocations, payout and prize-award transfers. |
 | POST | `/webhooks/github` | HMAC-SHA256 `X-Hub-Signature-256` (`GITHUB_WEBHOOK_SECRET`) | GitHub release events: invalidate the cached changelog (#640). |
 | POST | `/cron/refunds` | `CRON_SECRET` | Fire queued cancellation refunds. Every 5 minutes (`.github/workflows/cancellation-refunds.yml`). |
 | POST | `/cron/payouts` | `CRON_SECRET` | Bank registrations, payout and prize sweeps. Daily at 01:00 UTC (`organizer-payouts.yml`). |
-| POST | `/cron/fide-ratings` | `CRON_SECRET` | Store every player's FIDE ratings for the month in `fide_ratings`, and re-check the name. Monthly (`fide-ratings.yml`). |
+| POST | `/cron/chargebacks` | `CRON_SECRET` | Remind platform admins of every open chargeback. Mondays at 01:30 UTC (`chargeback-reminders.yml`). |
+| POST | `/cron/fide-ratings` | `CRON_SECRET` | Store every player's FIDE record in `fide_players` and the month's ratings in `fide_ratings`. Monthly (`fide-ratings.yml`). |
+| POST | `/cron/guardianships` | `CRON_SECRET` | End the minor guardianships whose dependent has aged out and send the age-out notices (`guardianship_age_out_notices`). A player counts as 18 from 00:00 UTC on their 18th birthday (`current_date`). Daily at 03:00 UTC (`guardianship-age-outs.yml`). |
 | POST | `/cron/audit-logs` | `CRON_SECRET` | Prune audit rows past retention; a dry run unless `AUDIT_LOG_PRUNE=delete`. Daily at 02:30 UTC (`audit-log-retention.yml`). |
-| POST | `/cron/organization-documents` | `CRON_SECRET` | Remove business verification documents (files, then rows) a year after the organiser partnership ended. Daily at 03:30 UTC (`organization-document-retention.yml`, [organization-offboarding.md](./organization-offboarding.md)). |
+| POST | `/cron/organization-documents` | `CRON_SECRET` | Remove business verification documents (files, then rows) 6 months after the organization was deleted (30 days if it never published a tournament), or 30 days after its application was rejected. Daily at 03:30 UTC (`organization-document-retention.yml`, [organization-offboarding.md](./organization-offboarding.md)). |
 
 ---
 
@@ -237,7 +234,6 @@ The message is written for the user and the UI shows it as is.
 | `api` (baseline)       | every `/api` route, in `src/proxy.ts`, signed-in only                                   | 1 min  | 120      | —                   |
 | `signup`               | `POST /auth/signup/create-account`, `/request-code`                                     | 10 min | —        | 30                  |
 | `memberInvite`         | `POST /organizations/:orgId/members/invite`                                             | 1 h    | 30       | 60                  |
-| `funderLinks`          | `PUT .../prize-funder-contacts` (only when it sends links), `POST .../prize-funding`    | 1 h    | 30       | 60                  |
 | `payoutNomination`     | `PUT .../tournaments/:id/beneficiary`                                                   | 1 h    | 20       | 40                  |
 | `checkout`             | `POST /tournaments/:slug/checkout`                                                      | 10 min | 10       | 30                  |
 | `fideLookup`           | `PATCH /profile` with a new `fide_id`                                                   | 1 h    | 10       | —                   |

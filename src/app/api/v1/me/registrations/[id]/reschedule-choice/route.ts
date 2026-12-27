@@ -24,6 +24,8 @@ const CLOSED_KEYS: Record<string, ErrorKey> = {
   already_refunded: "rescheduleChoiceRefunded",
   tournament_cancelled: "rescheduleChoiceCancelled",
   registration_not_confirmed: "rescheduleChoiceNotConfirmed",
+  nothing_to_refund: "rescheduleChoiceFree",
+  charged_back: "rescheduleChoiceChargedBack",
 };
 
 function failure(code: string, key: ErrorKey, status: number) {

@@ -20,7 +20,7 @@ async function checkAdminAccess(
   if (!claims) return { user: null, isAdmin: false, error: null };
 
   const { data: isAdmin, error } = await supabase.rpc("has_global_permission", {
-    p_permission: "platform.manage",
+    p_permission: "platform.oku.review",
   });
 
   return { user: claims, isAdmin: !!isAdmin, error };
@@ -65,7 +65,7 @@ async function handlePatch(
     );
   }
 
-  let body: { action?: string; rejection_reason?: string };
+  let body: { action?: string; review_note?: string };
   try {
     body = await request.json();
   } catch {
@@ -75,7 +75,7 @@ async function handlePatch(
     );
   }
 
-  const { action, rejection_reason } = body;
+  const { action, review_note } = body;
   if (action !== "approve" && action !== "reject") {
     return NextResponse.json(
       {
@@ -89,13 +89,13 @@ async function handlePatch(
   }
   if (
     action === "reject" &&
-    (typeof rejection_reason !== "string" || !rejection_reason.trim())
+    (typeof review_note !== "string" || !review_note.trim())
   ) {
     return NextResponse.json(
       {
         error: {
           code: "VALIDATION_ERROR",
-          message: "rejection_reason must be a non-empty string when rejecting",
+          message: "review_note must be a non-empty string when rejecting",
         },
       },
       { status: 400 },
@@ -104,17 +104,16 @@ async function handlePatch(
 
   // Guard on the row still being 'pending' so two admins can't double-review.
   const { data, error } = await supabaseAdmin
-    .from("player_profiles")
+    .from("oku_verifications")
     .update({
-      oku_status: action === "approve" ? "verified" : "rejected",
-      oku_reviewed_by: user.id,
-      oku_reviewed_at: new Date().toISOString(),
-      oku_rejection_reason:
-        action === "reject" ? rejection_reason!.trim() : null,
+      status: action === "approve" ? "approved" : "rejected",
+      reviewed_by: user.id,
+      reviewed_at: new Date().toISOString(),
+      review_note: action === "reject" ? review_note!.trim() : null,
     })
-    .eq("id", playerId)
-    .eq("oku_status", "pending")
-    .select("id, oku_status")
+    .eq("player_id", playerId)
+    .eq("status", "pending")
+    .select("player_id, status")
     .maybeSingle();
 
   if (error) {

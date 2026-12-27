@@ -174,6 +174,9 @@ describe("RescheduleTournament", () => {
     expect(
       screen.getByText(/3 keeping their place, 1 refunded, 2 not answered yet/),
     ).toBeTruthy();
+    expect(
+      screen.queryByRole("button", { name: "Request New Dates" }),
+    ).toBeNull();
     vi.useRealTimers();
   });
 

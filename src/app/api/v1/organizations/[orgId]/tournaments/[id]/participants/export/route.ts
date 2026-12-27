@@ -8,6 +8,7 @@ import {
   timeZoneAbbreviation,
   toLocalDateTimeInput,
 } from "@/lib/tournaments/datetime";
+import { feeTierName } from "@/app/[locale]/tournaments/utils";
 import { countryName } from "@/lib/reference/countries";
 import { internalErrorResponse } from "@/lib/http/internal-error";
 import { NextRequest, NextResponse } from "next/server";
@@ -79,10 +80,12 @@ function rosterRows(entries: RosterEntry[], timeZone: string): Row[] {
         e.is_oku ? "Yes" : "No",
         e.fide_id,
         e.fide_rating,
-        e.mcf_id,
+        e.national_rating_id,
         e.national_rating,
-        toTitleCase(e.fee_tier),
-        STATUS_LABELS[e.status] ?? toTitleCase(e.status),
+        feeTierName(e.tier),
+        e.charged_back
+          ? "Not eligible (chargeback)"
+          : (STATUS_LABELS[e.status] ?? toTitleCase(e.status)),
         toLocalDateTimeInput(e.registered_at, timeZone).replace("T", " "),
       ],
     ),
@@ -120,13 +123,14 @@ async function handleGet(
   const auth = await authorizeTournamentManager(
     orgId,
     id,
+    "registration.export",
     "export participants",
   );
   if (!auth.ok) return auth.response;
 
   const { data: tournament, error: tErr } = await supabaseAdmin
     .from("tournaments")
-    .select("id, name, slug, timezone, format_type")
+    .select("id, name, slug, timezone, time_control_category")
     .eq("id", id)
     .eq("organization_id", orgId)
     .single();
@@ -149,7 +153,7 @@ async function handleGet(
     );
   }
 
-  const roster = await loadRoster(id, tournament.format_type);
+  const roster = await loadRoster(id, tournament.time_control_category);
   if (!roster.ok) {
     return internalErrorResponse(
       `GET /api/v1/organizations/[orgId]/tournaments/[id]/participants/export: ${roster.context}`,

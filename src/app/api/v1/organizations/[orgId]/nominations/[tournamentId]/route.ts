@@ -1,10 +1,8 @@
 import { supabaseAdmin } from "@/services/supabase/admin";
+import { createClient } from "@/services/supabase/server";
 import { authorizeOrgPermission, UUID_RE } from "@/app/api/v1/organizations/_lib/authorize-org";
 import { nominationErrorResponse } from "@/app/api/v1/organizations/_lib/nomination-errors";
-import {
-  BENEFICIARY_LOCK_COLUMNS,
-  beneficiaryLockResponse,
-} from "@/app/api/v1/organizations/_lib/beneficiary-lock";
+import { beneficiaryLockResponse } from "@/app/api/v1/organizations/_lib/beneficiary-lock";
 import { notifyNominationResponded } from "@/services/payouts/notify";
 import { NextRequest, NextResponse } from "next/server";
 import { internalErrorResponse } from "@/lib/http/internal-error";
@@ -19,13 +17,13 @@ type Params = { params: Promise<{ orgId: string; tournamentId: string }> };
 
 /**
  * The shared front half of accepting and declining: the caller must hold
- * payout.request on this organization, the tournament must nominate it, and
+ * payout.beneficiary.respond on this organization, the tournament must nominate it, and
  * the beneficiary must still be changeable.
  *
  * Both are refused once the tournament starts. Accepting moves the payout and
  * declining clears the nomination, so each changes the beneficiary, which the
  * edit policy locks from the start date (src/lib/tournaments/edit-policy.ts).
- * That is the same answer the paid-fields trigger already gives for both once
+ * That is the same answer the beneficiary trigger already gives for both once
  * a player has paid, and it means a nomination can't take effect after the
  * event.
  *
@@ -36,7 +34,7 @@ async function authorizeNominee(
   tournamentId: string,
   action: string,
 ): Promise<{ ok: true; userId: string } | { ok: false; response: NextResponse }> {
-  const auth = await authorizeOrgPermission(orgId, "payout.request");
+  const auth = await authorizeOrgPermission(orgId, "payout.beneficiary.respond");
   if (!auth.ok) return auth;
 
   if (!UUID_RE.test(tournamentId)) {
@@ -51,11 +49,10 @@ async function authorizeNominee(
 
   // The RPCs check the permission against the org the tournament actually names,
   // which may not be the one in this URL.
-  const { data: nominated, error: lookupError } = await supabaseAdmin
-    .from("tournaments")
-    .select(`id, ${BENEFICIARY_LOCK_COLUMNS}`)
-    .eq("id", tournamentId)
-    .eq("beneficiary_organization_id", orgId)
+  const supabase = await createClient();
+  const { data: nominated, error: lookupError } = await supabase
+    .rpc("list_payout_nominations", { p_org_id: orgId })
+    .eq("tournament_id", tournamentId)
     .maybeSingle();
 
   if (lookupError) {

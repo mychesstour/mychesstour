@@ -7,11 +7,6 @@ import {
   chipChargebackEvent,
 } from "@/services/chip/chip";
 import {
-  PURGE_PROFILE,
-  TOURNAMENTS_LIST_TAG,
-  tournamentTag,
-} from "@/lib/tournaments/cache-tags";
-import {
   findCheckoutAttempt,
   settleCheckoutAttempt,
 } from "@/services/checkout/settle";
@@ -26,16 +21,7 @@ import {
   notifyRefundSettlement,
   type SettleRefundResult,
 } from "@/services/refunds/notify";
-import {
-  findPrizeFundingForPurchase,
-  settlePrizeFunding,
-} from "@/services/prizes/funding";
-import { onTournamentListed } from "@/services/prizes/funding-requests";
-import {
-  findPrizeReturnForPurchase,
-  settlePrizeReturn,
-} from "@/services/prizes/returns";
-import { revalidateTag } from "next/cache";
+import { purgeTournamentPages } from "@/services/tournaments/purge-pages";
 import { NextRequest, NextResponse } from "next/server";
 import crypto from "node:crypto";
 import type { RelatedObject } from "@/services/chip/interfaces/common";
@@ -95,7 +81,6 @@ async function handleOutOfBandRefund(
     originalPurchaseId,
     chipRefundId,
     payload.payment?.amount ?? null,
-    payload.transaction_data?.payment_method ?? null,
   );
   if ("error" in result) {
     return internalErrorResponse(
@@ -163,6 +148,9 @@ async function handleChargebackEvent(
       chargebackId: result.chargeback_id,
       tournamentId: result.tournament_id,
     });
+    if (event === "chargeback_reversed") {
+      await purgeTournamentPages(result.tournament_id);
+    }
   } else if (result.reason === "already_recorded") {
     console.info(`CHIP webhook: ${event} already recorded`, {
       chipPaymentId,
@@ -202,21 +190,6 @@ async function handleRefundEvent(
     return ack();
   }
 
-  const prizeReturn = await findPrizeReturnForPurchase(
-    originalPurchaseId,
-    paid ? (payload.id ?? null) : null,
-    paid ? (payload.payment?.amount ?? null) : null,
-  );
-  if ("error" in prizeReturn) {
-    return internalErrorResponse(
-      `CHIP webhook: failed to look up a prize return for refunded purchase ${originalPurchaseId}; asking CHIP to redeliver`,
-      prizeReturn.error,
-    );
-  }
-  if (prizeReturn.isPrizeFunding) {
-    return handlePrizeReturnEvent(payload, originalPurchaseId, prizeReturn.returnId, paid);
-  }
-
   const match = await findRefundForPurchase(
     originalPurchaseId,
     paid ? (payload.id ?? null) : null,
@@ -248,7 +221,6 @@ async function handleRefundEvent(
     p_refund_id: refund.id,
     p_chip_refund_id: chipRefundId,
     p_paid: paid,
-    p_payment_method: payload.transaction_data?.payment_method ?? null,
   });
   if (rpcErr) {
     return internalErrorResponse(
@@ -273,41 +245,6 @@ async function handleRefundEvent(
     notifyRefundSettlement(refund.id, settled as SettleRefundResult | null),
   );
 
-  return ack();
-}
-
-async function handlePrizeReturnEvent(
-  payload: ChipCallbackPayload,
-  originalPurchaseId: string,
-  returnId: string | null,
-  paid: boolean,
-): Promise<NextResponse> {
-  if (!returnId) {
-    console.warn("CHIP webhook: refund event on a prize funding purchase, no matching prize return", {
-      originalPurchaseId,
-      event: payload.event_type,
-    });
-    return ack();
-  }
-  const settled = await settlePrizeReturn(
-    returnId,
-    paid ? (payload.id ?? null) : null,
-    paid,
-    payload.transaction_data?.payment_method ?? null,
-  );
-  if ("error" in settled) {
-    return internalErrorResponse(
-      `CHIP webhook: settle_prize_return failed for return ${returnId} (${paid ? "refunded" : "failed"}); asking CHIP to redeliver`,
-      settled.error,
-    );
-  }
-  if (!paid) {
-    console.error("CHIP webhook: prize return failed", {
-      returnId,
-      originalPurchaseId,
-      event: payload.event_type,
-    });
-  }
   return ack();
 }
 
@@ -390,40 +327,6 @@ async function handlePost(request: NextRequest): Promise<NextResponse> {
   }
   const paid = outcome === "paid";
 
-  // A sponsor paying into a platform-distributed prize pool (#523) uses this
-  // same webhook. Its purchase is a prize_fundings row, not a registration
-  // payment, and must never reach settle_checkout_attempt: routed out
-  // first, the way refunds are.
-  const funding = await findPrizeFundingForPurchase(purchaseId, reference);
-  if ("error" in funding) {
-    return internalErrorResponse(
-      `CHIP webhook: failed to look up a prize funding for purchase ${purchaseId ?? reference}; asking CHIP to redeliver`,
-      funding.error,
-    );
-  }
-  if (funding.id) {
-    const {
-      error: fundingError,
-      wentLive,
-      tournamentId,
-    } = await settlePrizeFunding({
-      fundingId: funding.id,
-      paid,
-      amountCents: payload.purchase?.total ?? null,
-      paymentMethod: payload.transaction_data?.payment_method ?? null,
-    });
-    if (fundingError) {
-      return internalErrorResponse(
-        `CHIP webhook: settle_prize_funding failed for funding ${funding.id} (${paid ? "paid" : "failed"}); asking CHIP to redeliver`,
-        fundingError,
-      );
-    }
-    // The payment that completed the pool listed the tournament: show it now
-    // and tell the organizer.
-    if (wentLive && tournamentId) await onTournamentListed(tournamentId);
-    return ack();
-  }
-
   const found = await findCheckoutAttempt(purchaseId, reference);
   if ("error" in found) {
     return internalErrorResponse(
@@ -461,16 +364,7 @@ async function handlePost(request: NextRequest): Promise<NextResponse> {
       paidAmount: payload.purchase?.total,
     });
   } else if (paid) {
-    const { data: tournament } = await supabaseAdmin
-      .from("tournaments")
-      .select("slug")
-      .eq("id", attempt.tournament_id)
-      .maybeSingle();
-
-    revalidateTag(TOURNAMENTS_LIST_TAG, PURGE_PROFILE);
-    if (tournament?.slug) {
-      revalidateTag(tournamentTag(tournament.slug), PURGE_PROFILE);
-    }
+    await purgeTournamentPages(attempt.tournament_id);
 
     followUpCheckoutSettlement(
       attempt.tournament_id,

@@ -5,8 +5,8 @@ import type { DependentView } from "@/services/guardianship/dependents";
 const {
   mockRpc,
   mockUpsert,
-  mockUpdate,
-  mockUpdateEq,
+  mockDelete,
+  mockDeleteEq,
   mockFrom,
   mockGetClaims,
   mockGetDependent,
@@ -14,20 +14,21 @@ const {
   mockRemoveAllUnder,
 } = vi.hoisted(() => {
   const mockUpsert = vi.fn();
-  const mockUpdateEq = vi.fn();
-  const mockUpdate = vi.fn((_payload: Record<string, unknown>) => ({
-    eq: mockUpdateEq,
-  }));
+  const mockDeleteEq = vi.fn();
+  const mockDelete = vi.fn(() => ({ eq: mockDeleteEq }));
   return {
     mockRpc: vi.fn(),
     mockUpsert,
-    mockUpdate,
-    mockUpdateEq,
+    mockDelete,
+    mockDeleteEq,
     mockFrom: vi.fn(() => ({
-      update: (payload: Record<string, unknown>) =>
-        payload.oku_status === "pending"
-          ? { eq: vi.fn(() => mockUpsert(payload)) }
-          : mockUpdate(payload),
+      select: () => ({
+        eq: () => ({
+          maybeSingle: () => Promise.resolve({ data: null, error: null }),
+        }),
+      }),
+      upsert: mockUpsert,
+      delete: mockDelete,
     })),
     mockGetClaims: vi.fn(),
     mockGetDependent: vi.fn(),
@@ -79,18 +80,16 @@ function view(overrides: Partial<DependentView> = {}): DependentView {
     relationship: "parent",
     basis: "minor",
     authorisation_method: null,
-    terms_version: "2026-11-24",
-    terms_accepted_at: "2026-11-24T00:00:00Z",
-    added_at: "2026-11-24T00:00:00Z",
+    created_at: "2026-11-24T00:00:00Z",
     date_of_birth: "2016-05-01",
     gender: null,
     nationality: null,
     fide_id: null,
-    mcf_id: null,
+    national_rating_id: null,
     title: null,
     national_rating: null,
     oku_status: "none",
-    oku_rejection_reason: null,
+    oku_review_note: null,
     ...overrides,
   };
 }
@@ -114,7 +113,7 @@ beforeEach(() => {
   mockGetDependent.mockResolvedValue({ ok: true, data: view() });
   mockRpc.mockResolvedValue({ data: true, error: null });
   mockUpsert.mockResolvedValue({ error: null });
-  mockUpdateEq.mockResolvedValue({ error: null });
+  mockDeleteEq.mockResolvedValue({ error: null });
   mockAssertUploaded.mockResolvedValue({ ok: true });
   mockRemoveAllUnder.mockResolvedValue(null);
   vi.spyOn(console, "error").mockImplementation(() => {});
@@ -165,12 +164,12 @@ describe("POST /api/v1/me/dependents/[id]/consents", () => {
       data: view({ basis: "authorised", relationship: "carer" }),
     });
     const res = await grantConsent(
-      post("consents", { category: "financial" }),
+      post("consents", { category: "health" }),
       params(),
     );
 
     expect((await res.json()).data.statement).toBe(
-      onBehalfConsent("financial", "authorised").statement.en,
+      onBehalfConsent("health", "authorised").statement.en,
     );
   });
 
@@ -256,9 +255,12 @@ describe("POST /api/v1/me/dependents/[id]/oku", () => {
     );
     expect(mockUpsert).toHaveBeenCalledWith(
       expect.objectContaining({
-        oku_status: "pending",
-        oku_document_path: PATH,
+        player_id: CHILD_ID,
+        status: "pending",
+        document_path: PATH,
+        submitted_by: GUARDIAN,
       }),
+      { onConflict: "player_id" },
     );
   });
 
@@ -314,10 +316,8 @@ describe("DELETE /api/v1/me/dependents/[id]/oku", () => {
       "oku-documents",
       `players/${CHILD_ID}`,
     );
-    expect(mockUpdate).toHaveBeenCalledWith(
-      expect.objectContaining({ oku_status: "none" }),
-    );
-    expect(mockUpdateEq).toHaveBeenCalledWith("id", CHILD_ID);
+    expect(mockFrom).toHaveBeenCalledWith("oku_verifications");
+    expect(mockDeleteEq).toHaveBeenCalledWith("player_id", CHILD_ID);
     expect(mockRpc).toHaveBeenCalledWith("record_sensitive_data_consent", {
       p_player_id: CHILD_ID,
       p_category: "health",
@@ -331,7 +331,7 @@ describe("DELETE /api/v1/me/dependents/[id]/oku", () => {
     const res = await del();
 
     expect(res.status).toBe(500);
-    expect(mockUpdate).not.toHaveBeenCalled();
+    expect(mockDelete).not.toHaveBeenCalled();
     expect(mockRpc).not.toHaveBeenCalled();
   });
 

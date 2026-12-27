@@ -27,7 +27,7 @@ async function handlePut(
 ): Promise<NextResponse> {
   const { orgId, id } = await params;
 
-  const auth = await authorizeOrgPermission(orgId, "payout.request");
+  const auth = await authorizeOrgPermission(orgId, "payout.beneficiary.nominate");
   if (!auth.ok) return auth.response;
 
   // A nomination emails the nominee organization's owners.
@@ -90,7 +90,7 @@ async function handlePut(
     );
   }
 
-  // Locked once the tournament starts. The RPC and the paid-fields trigger
+  // Locked once the tournament starts. The RPC and the beneficiary trigger
   // cover cancellation and payment, but not the dates.
   const locked = beneficiaryLockResponse(tournament);
   if (locked) return locked;

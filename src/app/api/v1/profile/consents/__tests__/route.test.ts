@@ -62,7 +62,13 @@ describe("POST /api/v1/profile/consents", () => {
     expect(mockRpc).not.toHaveBeenCalled();
   });
 
-  it.each(["health", "financial"] as const)(
+  it("400 for financial, which the database no longer has", async () => {
+    const res = await POST(makeReq({ category: "financial" }));
+    expect(res.status).toBe(400);
+    expect(mockRpc).not.toHaveBeenCalled();
+  });
+
+  it.each(["health"] as const)(
     "records a %s grant at the server's current version",
     async (category) => {
       const res = await POST(makeReq({ category }));
@@ -92,7 +98,7 @@ describe("POST /api/v1/profile/consents", () => {
 
   it("reports changed: false when the same version was already granted", async () => {
     mockRpc.mockResolvedValue({ data: false, error: null });
-    const res = await POST(makeReq({ category: "financial" }));
+    const res = await POST(makeReq({ category: "health" }));
     expect(res.status).toBe(200);
     expect((await res.json()).data.changed).toBe(false);
   });

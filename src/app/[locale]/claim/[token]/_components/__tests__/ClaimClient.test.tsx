@@ -17,7 +17,7 @@ const GOOD = "Password1!";
 function claim(overrides: Partial<ClaimSummary> = {}): ClaimSummary {
   return {
     state: "pending",
-    email: "ada@example.com",
+    targetEmail: "ada@example.com",
     playerFirstName: "Ada",
     guardianName: "Gwen Guardian",
     ...overrides,

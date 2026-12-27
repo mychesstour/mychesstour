@@ -39,7 +39,6 @@ DECLARE
     'record_sensitive_data_consent',
     'create_organization_application',
     'resubmit_organization_application',
-    'set_organization_registered_name',
     'assert_org_name_available',
     'assert_org_entity_documents',
     'review_organization_application',
@@ -51,20 +50,22 @@ DECLARE
     'assert_payer_acts_for',
     'create_helper_invitation',
     'accept_helper_invitation',
+    'accept_account_handover',
+    'start_account_handover',
     'decline_helper_invitation',
     'revoke_helper_invitation',
     'end_helper_guardianship',
     'create_dependent',
     'revoke_dependent',
-    'create_account_claim',
-    'cancel_account_claim',
-    'link_claimed_account',
     'start_checkout',
     'settle_checkout_attempt',
     'expire_stale_pending_payments',
     'list_unfired_cancellation_refunds',
     'review_tournament_reschedule',
     'choose_reschedule_option',
+    'replace_tournament_entry_fees',
+    'replace_tournament_prizes',
+    'update_tournament',
     'replace_tournament_schedule',
     'settle_refund',
     'claim_refund_fire',
@@ -72,6 +73,7 @@ DECLARE
     'settle_bank_account_verification',
     'review_bank_account_name',
     'payout_recipient_problem',
+    'payout_failures_in_a_row',
     'nominate_payout_beneficiary',
     'accept_payout_nomination',
     'decline_payout_nomination',
@@ -86,56 +88,45 @@ DECLARE
     'queue_payout',
     'settle_payout',
     'list_organization_payout_overview',
-    'list_pending_payout_nominations',
     'list_admin_payout_candidates',
     'list_payable_tournaments',
-    'withdraw_prize_award',
-    'prize_payees',
     'minor_guardianship_aged_out',
     'claim_guardianship_age_out_notices',
     'end_aged_out_minor_guardianships',
-    'anonymise_user_audit_logs',
+    'purge_account_audit_logs',
+    'registration_was_paid',
     'schedule_commission_change',
     'cancel_commission_change',
     'record_tournament_winner',
     'remove_tournament_winner',
     'tournaments_awaiting_winners',
-    'claim_winner_reminders',
-    'prize_returns_in_flight_cents',
-    'prize_pool_returnable',
-    'queue_prize_pool_return',
-    'list_prize_pool_return_candidates',
-    'list_unfired_prize_returns',
-    'claim_prize_return_fire',
-    'book_prize_return',
-    'settle_prize_return',
-    'record_manual_prize_return',
-    'list_prize_returns',
-    'claim_funding_reminder',
-    'cancel_unfunded_tournament',
+    'claim_winner_entry_reminders',
     'record_out_of_band_refund',
-    'prize_funding_charged_back_cents',
     'record_chargeback',
     'record_chargeback_reversal',
     'close_chargeback',
     'record_payout_adjustment',
+    'charged_back_registrations',
+    'is_payment_charged_back',
     'list_chargebacks',
     'has_global_permission_for_user',
     'has_org_permission_for_user',
-    'assert_platform_permission',
+    'assert_global_permission',
     'assert_org_permission'
   ];
   -- SECURITY DEFINER functions clients may call. Adding to this list is a
   -- security decision: the function must check the caller itself or expose
   -- nothing sensitive.
   v_client_callable text[] := ARRAY[
-    'app_user_id',
     'app_player_id',
+    'player_account_is_deleted',
     'can_act_for',
     'has_global_permission',
     'has_org_permission',
     'is_org_member',
-    'get_participant_counts'
+    'list_payout_nominations',
+    'get_participant_counts',
+    'oku_verified'
   ];
   v_name    text;
   v_role    text;
@@ -251,7 +242,7 @@ BEGIN
            OR has_function_privilege('authenticated', p.oid, 'EXECUTE'))
       AND p.proargnames && ARRAY['p_user_id', 'p_admin_id', 'p_actor_id']::text[];
   IF v_leaks IS NOT NULL THEN
-    RAISE EXCEPTION 'P6 FAIL: client-callable functions that take a user id: %. Check app_user_id() instead.', v_leaks;
+    RAISE EXCEPTION 'P6 FAIL: client-callable functions that take a user id: %. Check auth.uid() instead.', v_leaks;
   END IF;
   IF has_function_privilege('authenticated', 'has_global_permission_for_user(uuid, varchar)', 'EXECUTE')
      OR has_function_privilege('anon', 'has_org_permission_for_user(uuid, uuid, text)', 'EXECUTE') THEN

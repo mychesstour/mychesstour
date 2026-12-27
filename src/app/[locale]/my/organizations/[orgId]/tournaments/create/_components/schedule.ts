@@ -1,10 +1,6 @@
 import type messages from "@/i18n/messages/en.json";
-import {
-  addCalendarDays,
-  toInstantInTimeZone,
-  toLocalDateTimeInput,
-} from "@/lib/tournaments/datetime";
-import type { ScheduleItem } from "@/lib/tournaments/schedule";
+import { addCalendarDays } from "@/lib/tournaments/datetime";
+import { wallClock, type ScheduleItem } from "@/lib/tournaments/schedule";
 import type { ScheduleRow } from "../types";
 
 type ScheduleErrorKey = Extract<
@@ -27,13 +23,28 @@ export function tournamentDays(startDate: string, endDate: string): string[] {
   return days;
 }
 
-export function toScheduleRows(
-  items: ScheduleItem[],
-  timeZone: string,
-): ScheduleRow[] {
+const HOUR_MS = 3_600_000;
+
+function firstStart(rows: ScheduleRow[]): string | null {
+  const starts = rows
+    .filter((row) => row.date && row.startTime)
+    .map((row) => `${row.date}T${row.startTime}`)
+    .sort();
+  return starts[0] ?? null;
+}
+
+export function latestDeadline(rows: ScheduleRow[]): string | null {
+  const first = firstStart(rows);
+  if (!first) return null;
+  return new Date(Date.parse(`${first}:00Z`) - HOUR_MS)
+    .toISOString()
+    .slice(0, 16);
+}
+
+export function toScheduleRows(items: ScheduleItem[]): ScheduleRow[] {
   return items.map((item, index) => {
-    const start = toLocalDateTimeInput(item.starts_at, timeZone);
-    const end = toLocalDateTimeInput(item.ends_at, timeZone);
+    const start = wallClock(item.starts_at) ?? "";
+    const end = wallClock(item.ends_at) ?? "";
     return {
       id: `schedule-${index}`,
       title: item.title,
@@ -45,14 +56,11 @@ export function toScheduleRows(
   });
 }
 
-export function toScheduleItems(
-  rows: ScheduleRow[],
-  timeZone: string,
-): ScheduleItem[] {
+export function toScheduleItems(rows: ScheduleRow[]): ScheduleItem[] {
   return rows.map((row) => ({
     title: row.title.trim(),
-    starts_at: toInstantInTimeZone(`${row.date}T${row.startTime}`, timeZone),
-    ends_at: toInstantInTimeZone(`${row.date}T${row.endTime}`, timeZone),
+    starts_at: `${row.date}T${row.startTime}:00`,
+    ends_at: `${row.date}T${row.endTime}:00`,
   }));
 }
 

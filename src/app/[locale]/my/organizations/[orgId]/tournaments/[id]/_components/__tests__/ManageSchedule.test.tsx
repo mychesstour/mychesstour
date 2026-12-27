@@ -24,18 +24,18 @@ describe("ManageSchedule", () => {
         items={[
           {
             title: "Round 2",
-            starts_at: "2099-03-06T06:00:00Z",
-            ends_at: "2099-03-06T10:00:00Z",
+            starts_at: "2099-03-06T14:00:00",
+            ends_at: "2099-03-06T18:00:00",
           },
           {
             title: "Round 1",
-            starts_at: "2099-03-06T01:00:00Z",
-            ends_at: "2099-03-06T05:00:00Z",
+            starts_at: "2099-03-06T09:00:00",
+            ends_at: "2099-03-06T13:00:00",
           },
           {
             title: "Prize giving",
-            starts_at: "2099-03-07T10:00:00Z",
-            ends_at: "2099-03-07T10:00:00Z",
+            starts_at: "2099-03-07T18:00:00",
+            ends_at: "2099-03-07T18:00:00",
           },
         ]}
         {...props}
@@ -58,8 +58,8 @@ describe("ManageSchedule", () => {
         items={[
           {
             title: "Round 5",
-            starts_at: "2099-03-08T01:00:00Z",
-            ends_at: "2099-03-08T05:00:00Z",
+            starts_at: "2099-03-08T09:00:00",
+            ends_at: "2099-03-08T13:00:00",
           },
         ]}
         {...props}

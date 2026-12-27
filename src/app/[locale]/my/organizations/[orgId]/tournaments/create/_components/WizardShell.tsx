@@ -4,10 +4,10 @@ import { useTranslations } from "next-intl";
 import { useRouter } from "@/i18n/navigation";
 import { useState } from "react";
 import { WIZARD_STEPS, useTournamentWizard } from "./TournamentWizardContext";
-import { formFunders } from "./steps/PrizesStep";
 import WizardProgressBar from "./WizardProgressBar";
 import { toPersistedRestrictions } from "./restrictions";
-import { toPersistedEntryFees } from "./entryFees";
+import { toEntryFees } from "./entryFees";
+import { toPrizeCategories } from "./prizes";
 import { toScheduleItems } from "./schedule";
 import { toInstantInTimeZone } from "@/lib/tournaments/datetime";
 import { timeZoneForRegion } from "@/lib/tournaments/venues";
@@ -64,6 +64,7 @@ export default function WizardShell({
     setPayoutData,
     canNominate,
     editStage,
+    deadlineFloor,
     isLocked,
     tournamentId,
     setTournamentId,
@@ -105,56 +106,31 @@ export default function WizardShell({
       basicInfoData.venueCountry,
       basicInfoData.venueState,
     );
-    const entryFees = toPersistedEntryFees(feesData, timeZone);
+    const entryFees = toEntryFees(feesData, {
+      timeZone,
+      registrationDeadline: formatData.registrationDeadline
+        ? toInstantInTimeZone(formatData.registrationDeadline, timeZone)
+        : null,
+    });
 
-    // Funding is persisted as a nested object (matching PrizesJson) rather than
-    // flat columns, and omitted entirely when the source hasn't been chosen —
-    // an absent `funding` is what publish validation reports on.
-    const funding = (source: string, funderName: string) =>
-      source ? { source, funder_name: funderName.trim() } : undefined;
-
-    const prizes =
-      prizesData.categories.length > 0 || prizesData.specialPrizes.length > 0
-        ? {
-            categories: prizesData.categories.map((cat) => ({
-              name: cat.name,
-              funding: funding(cat.fundingSource, cat.funderName),
-              entries: cat.prizes.map((p) => ({
-                place: p.placement,
-                amount_cents:
-                  p.amount === "" ? 0 : Math.round(Number(p.amount) * 100),
-              })),
-            })),
-            special: prizesData.specialPrizes.map((sp) => ({
-              name: sp.name,
-              funding: funding(sp.fundingSource, sp.funderName),
-              amount_cents:
-                sp.amount === "" ? 0 : Math.round(Number(sp.amount) * 100),
-            })),
-            distribution: prizesData.distribution,
-          }
-        : undefined;
+    const prizes = toPrizeCategories(prizesData);
 
     const body: Record<string, unknown> = {
       name: basicInfoData.name,
       description: basicInfoData.description || undefined,
       venue_name: basicInfoData.venueName || undefined,
       venue_state: basicInfoData.venueState || undefined,
-      venue_address: basicInfoData.venueAddress || undefined,
+      venue_city: basicInfoData.venueCity || undefined,
       venue_country: basicInfoData.venueCountry || undefined,
     };
 
-    if (
-      formatData.formatType ||
-      formatData.system ||
-      formatData.rounds !== ""
-    ) {
+    if (formatData.formatType || formatData.system) {
       body.format = {
         type: formatData.formatType,
         system: formatData.system,
-        rounds: formatData.rounds === "" ? 0 : formatData.rounds,
       };
     }
+    body.rounds = formatData.rounds === "" ? 0 : formatData.rounds;
 
     if (formatData.baseTime !== "") {
       body.time_control = {
@@ -174,23 +150,27 @@ export default function WizardShell({
         formatData.registrationDeadline,
         timeZone,
       );
-    if (formatData.maxParticipants !== "")
-      body.max_participants = formatData.maxParticipants;
+    body.max_participants =
+      formatData.maxParticipants === "" ? null : formatData.maxParticipants;
 
     body.is_fide_rated = formatData.fideRated;
-    body.is_mcf_rated = formatData.mcfRated;
+    body.is_national_rated = formatData.mcfRated;
 
-    if (formatData.restrictions.length > 0) {
-      body.restrictions = toPersistedRestrictions(formatData.restrictions);
-    }
+    body.restrictions = toPersistedRestrictions(formatData.restrictions);
+
+    if (!isLocked("restrictions")) body.age_cutoff = formatData.ageCutoff;
 
     body.entry_fees = entryFees;
-    if (prizes) body.prizes = prizes;
+    body.schedule = toScheduleItems(formatData.schedule ?? []);
+    body.prizes = prizes;
 
     // Locked fields are left out rather than resent. The route would accept
     // an unchanged value, but "unchanged" means byte-for-byte after a round
     // trip through the wizard's state, and not sending them can't go wrong.
     for (const field of lockedFields(editStage)) delete body[field];
+    if (formatData.registrationDeadline === deadlineFloor) {
+      delete body.registration_deadline;
+    }
 
     return body;
   }
@@ -225,9 +205,8 @@ export default function WizardShell({
   async function saveDraftToApi(): Promise<SaveResult> {
     const body = buildDraftBody();
 
-    // Once a tournament has started, the description may be all that's left
-    // to send. With nothing editable changed there's nothing to save, and the
-    // route would answer an empty patch with a 400.
+    // With nothing editable there's nothing to save, and the route would
+    // answer an empty patch with a 400.
     // (An undefined value is dropped by JSON.stringify, so it's nothing too.)
     if (tournamentId && Object.values(body).every((v) => v === undefined)) {
       return { ok: true, id: tournamentId };
@@ -303,77 +282,12 @@ export default function WizardShell({
     return { ok: true, id };
   }
 
-  /**
-   * Saves where each funder's payment link goes. Its own private route, never
-   * part of the tournament body: the prizes are public once listed, sponsors'
-   * addresses aren't. Only a platform-distributed pool keeps any; switching to
-   * paying the winners yourself clears them.
-   */
-  async function syncFunderContacts(id: string): Promise<SaveResult> {
-    if (isLocked("prizes")) return { ok: true, id };
-    const emails = prizesData.funderEmails ?? {};
-    const contacts =
-      prizesData.distribution === "platform"
-        ? formFunders(prizesData)
-            .map((f) => ({
-              funder_name: f.name,
-              funder_email: (emails[f.key] ?? "").trim(),
-            }))
-            .filter((c) => c.funder_email)
-        : [];
-
-    const res = await fetch(
-      `/api/v1/organizations/${orgId}/tournaments/${id}/prize-funder-contacts`,
-      {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ contacts }),
-      },
-    );
-    if (!res.ok) {
-      return {
-        ok: false,
-        message: await errorMessageFrom(res, t("fundersFailed")),
-      };
-    }
-    return { ok: true, id };
-  }
-
   // Remembers the id before nominating: if the nomination fails on a new tournament,
   // the next attempt must update that tournament rather than create a second one.
-  async function syncSchedule(id: string): Promise<SaveResult> {
-    if (isLocked("schedule")) return { ok: true, id };
-    const timeZone = timeZoneForRegion(
-      basicInfoData.venueCountry,
-      basicInfoData.venueState,
-    );
-    const res = await fetch(
-      `/api/v1/organizations/${orgId}/tournaments/${id}/schedule`,
-      {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          items: toScheduleItems(formatData.schedule ?? [], timeZone),
-        }),
-      },
-    );
-    if (!res.ok) {
-      return {
-        ok: false,
-        message: await errorMessageFrom(res, t("scheduleFailed")),
-      };
-    }
-    return { ok: true, id };
-  }
-
   async function saveAll(): Promise<SaveResult> {
     const saved = await saveDraftToApi();
     if (!saved.ok) return saved;
     setTournamentId(saved.id);
-    const contacts = await syncFunderContacts(saved.id);
-    if (!contacts.ok) return contacts;
-    const schedule = await syncSchedule(saved.id);
-    if (!schedule.ok) return schedule;
     return syncBeneficiary(saved.id);
   }
 

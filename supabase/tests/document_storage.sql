@@ -15,6 +15,9 @@
 --   D2  each bucket still has its INSERT (upload) and SELECT (read) policy
 --   D3  each bucket is private, capped at 5MB, and limited to
 --       png/jpeg/webp/pdf, matching the API routes' constants
+--   D4  organization documents (#1098): the upload and read policies check
+--       both folders (users/<auth uid>), and admins read on
+--       platform.org_application.read
 --
 -- HOW TO RUN: paste into the Supabase SQL editor AFTER applying the current
 -- migrations. Read-only, inside a transaction that ROLLBACKs. A failing
@@ -89,6 +92,22 @@ BEGIN
     END IF;
   END LOOP;
   RAISE NOTICE 'D3 PASS — both buckets private, 5MB, png/jpeg/webp/pdf';
+
+  -- ===== D4 ===============================================================
+  FOREACH v_cmd IN ARRAY ARRAY['INSERT', 'SELECT'] LOOP
+    SELECT coalesce(qual, '') || coalesce(with_check, '') INTO v_offending
+      FROM pg_policies
+      WHERE schemaname = 'storage' AND tablename = 'objects' AND cmd = v_cmd
+        AND (coalesce(qual, '') || coalesce(with_check, '')) LIKE '%organization-documents%';
+    IF v_offending NOT LIKE '%''users''%' OR v_offending NOT LIKE '%auth.uid()%' THEN
+      RAISE EXCEPTION 'D4 FAIL: the organization-documents % policy skips a folder check: %',
+        v_cmd, v_offending;
+    END IF;
+    IF v_cmd = 'SELECT' AND v_offending NOT LIKE '%platform.org_application.read%' THEN
+      RAISE EXCEPTION 'D4 FAIL: admins read organization documents without platform.org_application.read';
+    END IF;
+  END LOOP;
+  RAISE NOTICE 'D4 PASS — organization documents stay in the uploader''s folder';
 
   RAISE NOTICE 'ALL SCENARIOS PASSED';
 END $$;

@@ -7,7 +7,14 @@ import { INTERNAL_ERROR_MESSAGE } from "@/lib/http/internal-error";
 // Mocks
 // ---------------------------------------------------------------------------
 
-const { mockBuilder, mockFrom, mockGetClaims, mockRpc, mockInfo } = vi.hoisted(
+const {
+  mockBuilder,
+  mockFrom,
+  mockSessionFrom,
+  mockGetClaims,
+  mockRpc,
+  mockInfo,
+} = vi.hoisted(
   () => {
     function makeBuilder(finalResult: { data?: unknown; error?: unknown }) {
       const b: Record<string, unknown> = {};
@@ -34,11 +41,19 @@ const { mockBuilder, mockFrom, mockGetClaims, mockRpc, mockInfo } = vi.hoisted(
     // A single configurable builder used by all queries in a given test
     const mockBuilder = makeBuilder({ data: null, error: null });
     const mockFrom = vi.fn(() => mockBuilder);
+    const mockSessionFrom = vi.fn(() => mockBuilder);
     const mockGetClaims = vi.fn();
     const mockRpc = vi.fn();
     const mockInfo = vi.fn();
 
-    return { mockBuilder, mockFrom, mockGetClaims, mockRpc, mockInfo };
+    return {
+      mockBuilder,
+      mockFrom,
+      mockSessionFrom,
+      mockGetClaims,
+      mockRpc,
+      mockInfo,
+    };
   },
 );
 
@@ -53,6 +68,7 @@ vi.mock("@/services/supabase/admin", () => ({
 vi.mock("@/services/supabase/server", () => ({
   createClient: vi.fn().mockResolvedValue({
     auth: { getClaims: mockGetClaims },
+    from: mockSessionFrom,
   }),
 }));
 
@@ -85,7 +101,7 @@ const VALID_BODY = {
   registration_number: "PPM-001-14-01012020",
   registered_name: "Persatuan Catur Kuala Lumpur",
   documents: [
-    { doc_type: "ros", storage_path: DOC_PATH, original_filename: "ros.pdf" },
+    { storage_path: DOC_PATH, original_filename: "ros.pdf" },
   ],
 };
 
@@ -98,8 +114,8 @@ function makeOrg(overrides: Record<string, unknown> = {}) {
     email: "chess@klca.com",
     phone: null,
     past_tournament_refs: null,
-    approval_status: "pending",
-    rejection_reason: null,
+    status: "pending",
+    review_note: null,
     created_by: USER_ID,
     created_at: "2026-01-01T00:00:00Z",
     updated_at: "2026-01-01T00:00:00Z",
@@ -169,6 +185,12 @@ describe("GET /api/v1/organizations/applications", () => {
       expect(json.error.code).toBe("UNAUTHORIZED");
     });
 
+    it("reads with the caller's own access, not the server key", async () => {
+      await GET(makeGetRequest());
+      expect(mockSessionFrom).toHaveBeenCalledWith("organizations");
+      expect(mockFrom).not.toHaveBeenCalledWith("organizations");
+    });
+
     it("queries only applications belonging to the authenticated user", async () => {
       setQueryResult([]);
       await GET(makeGetRequest());
@@ -184,10 +206,10 @@ describe("GET /api/v1/organizations/applications", () => {
         {
           id: org.id,
           name: org.name,
-          approval_status: org.approval_status,
-          rejection_reason: org.rejection_reason,
           created_at: org.created_at,
-          reviewed_at: org.reviewed_at,
+          applications: [
+            { id: 1, status: "pending", review_note: null, reviewed_at: null },
+          ],
         },
       ]);
 
@@ -197,7 +219,7 @@ describe("GET /api/v1/organizations/applications", () => {
       expect(Array.isArray(json.data)).toBe(true);
       expect(json.data).toHaveLength(1);
       expect(json.data[0].id).toBe(ORG_ID);
-      expect(json.data[0].approval_status).toBe("pending");
+      expect(json.data[0].status).toBe("pending");
     });
 
     it("returns empty array when user has no applications", async () => {
@@ -213,18 +235,29 @@ describe("GET /api/v1/organizations/applications", () => {
         {
           id: "bbbbbbbb-0000-0000-0000-000000000002",
           name: "Penang Chess Club",
-          approval_status: "rejected",
-          rejection_reason: "Insufficient history",
           created_at: "2026-02-01T00:00:00Z",
-          reviewed_at: "2026-02-03T00:00:00Z",
+          applications: [
+            {
+              id: 3,
+              status: "rejected",
+              review_note: "Insufficient history",
+              reviewed_at: "2026-02-03T00:00:00Z",
+            },
+          ],
         },
         {
           id: ORG_ID,
           name: "KL Chess Association",
-          approval_status: "pending",
-          rejection_reason: null,
           created_at: "2026-01-01T00:00:00Z",
-          reviewed_at: null,
+          applications: [
+            {
+              id: 1,
+              status: "rejected",
+              review_note: "Missing SSM",
+              reviewed_at: "2026-01-02T00:00:00Z",
+            },
+            { id: 2, status: "pending", review_note: null, reviewed_at: null },
+          ],
         },
       ];
       setQueryResult(orgs);
@@ -232,7 +265,24 @@ describe("GET /api/v1/organizations/applications", () => {
       const res = await GET(makeGetRequest());
       expect(res.status).toBe(200);
       const json = await res.json();
-      expect(json.data).toHaveLength(2);
+      expect(json.data).toEqual([
+        {
+          id: "bbbbbbbb-0000-0000-0000-000000000002",
+          name: "Penang Chess Club",
+          status: "rejected",
+          review_note: "Insufficient history",
+          created_at: "2026-02-01T00:00:00Z",
+          reviewed_at: "2026-02-03T00:00:00Z",
+        },
+        {
+          id: ORG_ID,
+          name: "KL Chess Association",
+          status: "pending",
+          review_note: null,
+          created_at: "2026-01-01T00:00:00Z",
+          reviewed_at: null,
+        },
+      ]);
     });
 
     it("excludes soft-deleted organizations", async () => {
@@ -446,75 +496,32 @@ describe("POST /api/v1/organizations/applications", () => {
       expect(json.error.message).toMatch(/ROS registration number/i);
     });
 
-    it("returns 400 when a company supplies no SSM document", async () => {
-      const res = await POST(
-        makePostRequest({
-          ...VALID_BODY,
-          entity_type: "company",
-          documents: [
-            {
-              doc_type: "other",
-              storage_path: DOC_PATH,
-              original_filename: "misc.pdf",
-            },
-          ],
-        }),
-      );
-      expect(res.status).toBe(400);
-      const json = await res.json();
-      expect(json.error.message).toMatch(/SSM document/i);
-    });
-
-    it("returns 400 when a company supplies only an ROS document", async () => {
+    it("accepts any document for a company: documents carry no type", async () => {
       const res = await POST(
         makePostRequest({
           ...VALID_BODY,
           entity_type: "company",
           registration_number: "202001234567",
-          documents: [
-            {
-              doc_type: "ros",
-              storage_path: DOC_PATH,
-              original_filename: "ros.pdf",
-            },
-          ],
+          documents: [{ storage_path: DOC_PATH, original_filename: "misc.pdf" }],
         }),
       );
-      expect(res.status).toBe(400);
-      const json = await res.json();
-      expect(json.error.message).toMatch(/SSM document/i);
-      expect(mockRpc).not.toHaveBeenCalled();
-    });
-
-    it("returns 400 when a society supplies only an SSM document", async () => {
-      const res = await POST(
-        makePostRequest({
-          ...VALID_BODY,
-          entity_type: "society",
-          documents: [
-            {
-              doc_type: "ssm",
-              storage_path: DOC_PATH,
-              original_filename: "ssm.pdf",
-            },
-          ],
+      expect(res.status).not.toBe(400);
+      expect(mockRpc).toHaveBeenCalledWith(
+        "create_organization_application",
+        expect.objectContaining({
+          p_documents: [{ storage_path: DOC_PATH, original_filename: "misc.pdf" }],
         }),
       );
-      expect(res.status).toBe(400);
-      const json = await res.json();
-      expect(json.error.message).toMatch(/ROS document/i);
-      expect(mockRpc).not.toHaveBeenCalled();
     });
 
-    it("drops a registration number for an individual organizer", async () => {
+    it("drops a registration number for an independent organizer", async () => {
       await POST(
         makePostRequest({
           ...VALID_BODY,
-          entity_type: "individual",
+          entity_type: "independent",
           registration_number: "PPM-999",
           documents: [
             {
-              doc_type: "identity_document",
               storage_path: DOC_PATH,
               original_filename: "mykad.pdf",
             },
@@ -525,6 +532,53 @@ describe("POST /api/v1/organizations/applications", () => {
         "create_organization_application",
         expect.objectContaining({ p_registration_number: null }),
       );
+    });
+
+    it("accepts an institution with no registration number", async () => {
+      const res = await POST(
+        makePostRequest({
+          ...VALID_BODY,
+          entity_type: "institution",
+          registration_number: "",
+          documents: [
+            {
+              storage_path: DOC_PATH,
+              original_filename: "letter.pdf",
+            },
+          ],
+        }),
+      );
+      expect(res.status).not.toBe(400);
+      expect(mockRpc).toHaveBeenCalledWith(
+        "create_organization_application",
+        expect.objectContaining({
+          p_entity_type: "institution",
+          p_registration_number: null,
+        }),
+      );
+    });
+
+    it("requires a registration number from a sports body", async () => {
+      const res = await POST(
+        makePostRequest({
+          ...VALID_BODY,
+          entity_type: "sports_body",
+          registration_number: "  ",
+        }),
+      );
+      expect(res.status).toBe(400);
+      expect((await res.json()).error.message).toMatch(
+        /Sports Commissioner registration number/,
+      );
+      expect(mockRpc).not.toHaveBeenCalled();
+    });
+
+    it("rejects the retired individual entity type", async () => {
+      const res = await POST(
+        makePostRequest({ ...VALID_BODY, entity_type: "individual" }),
+      );
+      expect(res.status).toBe(400);
+      expect(mockRpc).not.toHaveBeenCalled();
     });
 
     it("sends the registered name, trimmed and with single spaces", async () => {
@@ -543,7 +597,9 @@ describe("POST /api/v1/organizations/applications", () => {
     it.each([
       ["society", undefined, /ROS registration/],
       ["company", "  ", /SSM registration/],
-      ["individual", "", /identity document/],
+      ["independent", "", /identity document/],
+      ["institution", "", /institution's name/],
+      ["sports_body", "", /Sports Commissioner registration/],
     ])(
       "returns 400 when a %s gives no registered name",
       async (entityType, registeredName, message) => {
@@ -586,7 +642,6 @@ describe("POST /api/v1/organizations/applications", () => {
           ...VALID_BODY,
           documents: [
             {
-              doc_type: "ros",
               storage_path:
                 "users/cccccccc-0000-0000-0000-000000000009/org-kyb/1.pdf",
               original_filename: "theirs.pdf",
@@ -604,7 +659,6 @@ describe("POST /api/v1/organizations/applications", () => {
           ...VALID_BODY,
           documents: [
             {
-              doc_type: "ros",
               storage_path: `users/${appIdFor(USER_ID)}/org-kyb/../../secret.pdf`,
               original_filename: "x.pdf",
             },
@@ -656,7 +710,7 @@ describe("POST /api/v1/organizations/applications", () => {
       expect(res.status).toBe(201);
       const json = await res.json();
       expect(json.data.id).toBe(ORG_ID);
-      expect(json.data.approval_status).toBe("pending");
+      expect(json.data.status).toBe("pending");
     });
 
     it("returns 201 when optional fields are provided", async () => {
@@ -738,7 +792,7 @@ describe("POST /api/v1/organizations/applications", () => {
         error: {
           code: "P0001",
           message:
-            "ENTITY_DOCS_REQUIRED: a company must supply an SSM document",
+            "ENTITY_DOCS_REQUIRED: a company must supply its registration number",
         },
       });
       const res = await POST(makePostRequest());

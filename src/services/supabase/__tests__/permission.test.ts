@@ -30,11 +30,13 @@ import { supabaseAdmin } from "@/services/supabase/admin";
 const createClient = vi.mocked(supabaseServer.createClient);
 const mockAdmin = vi.mocked(supabaseAdmin);
 
+const sessionFrom = vi.fn();
+
 function mockAdminNavQueries(
   avatarData: { avatar_path?: string } | null,
   orgRows: unknown[] = [],
 ) {
-  const usersChain = {
+  const playersChain = {
     select: vi.fn().mockReturnValue({
       eq: vi.fn().mockReturnValue({
         maybeSingle: vi.fn().mockResolvedValue({ data: avatarData }),
@@ -44,7 +46,7 @@ function mockAdminNavQueries(
   const membershipsChain = {
     select: vi.fn().mockReturnValue({
       eq: vi.fn().mockReturnValue({
-        eq: vi.fn().mockReturnValue({
+        not: vi.fn().mockReturnValue({
           is: vi.fn().mockReturnValue({
             order: vi.fn().mockResolvedValue({ data: orgRows }),
           }),
@@ -52,9 +54,16 @@ function mockAdminNavQueries(
       }),
     }),
   };
-  mockAdmin.from.mockImplementation((table: string) =>
-    (table === "users" ? usersChain : membershipsChain) as never,
-  );
+  mockAdmin.from.mockImplementation((table: string) => {
+    if (table !== "players") throw new Error(`admin read of ${table}`);
+    return playersChain as never;
+  });
+  sessionFrom.mockImplementation((table: string) => {
+    if (table !== "organization_staff") {
+      throw new Error(`session read of ${table}`);
+    }
+    return membershipsChain;
+  });
 }
 
 function makeClient({
@@ -63,6 +72,7 @@ function makeClient({
 } = {}) {
   return {
     rpc: vi.fn().mockResolvedValue({ data: rpcResult }),
+    from: sessionFrom,
     auth: {
       getClaims: vi.fn().mockResolvedValue({ data: { claims } }),
     },
@@ -85,7 +95,7 @@ describe("getNavUser", () => {
       role: "authenticated",
     };
     createClient.mockResolvedValue(makeClient({ claims }) as never);
-    mockAdminNavQueries({ avatar_path: "users/u1/avatar.png" });
+    mockAdminNavQueries({ avatar_path: "players/p1/avatar.png" });
 
     const result = await getNavUser();
 
@@ -97,7 +107,7 @@ describe("getNavUser", () => {
         userMetadata: { first_name: "Alice" },
         role: "authenticated",
       },
-      avatarUrl: `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/avatars/users/u1/avatar.png`,
+      avatarUrl: `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/avatars/players/p1/avatar.png`,
       organizations: [],
     });
   });
@@ -167,15 +177,15 @@ describe("hasGlobalPermission", () => {
     const client = makeClient({ rpcResult: true });
     createClient.mockResolvedValue(client as never);
 
-    expect(await hasGlobalPermission("platform.manage")).toBe(true);
+    expect(await hasGlobalPermission("platform.user.read")).toBe(true);
     expect(client.rpc).toHaveBeenCalledWith("has_global_permission", {
-      p_permission: "platform.manage",
+      p_permission: "platform.user.read",
     });
   });
 
   it("returns false for non-admin user", async () => {
     createClient.mockResolvedValue(makeClient({ rpcResult: false }) as never);
-    expect(await hasGlobalPermission("platform.manage")).toBe(false);
+    expect(await hasGlobalPermission("platform.user.read")).toBe(false);
   });
 });
 
@@ -203,14 +213,14 @@ describe("requireGlobalPermission", () => {
   it("does not throw when user has the permission", async () => {
     createClient.mockResolvedValue(makeClient({ rpcResult: true }) as never);
     await expect(
-      requireGlobalPermission("platform.manage"),
+      requireGlobalPermission("platform.user.read"),
     ).resolves.toBeUndefined();
   });
 
   it("throws when user lacks the permission", async () => {
     createClient.mockResolvedValue(makeClient({ rpcResult: false }) as never);
     await expect(
-      requireGlobalPermission("platform.manage"),
+      requireGlobalPermission("platform.user.read"),
     ).rejects.toThrow("Insufficient permissions");
   });
 });

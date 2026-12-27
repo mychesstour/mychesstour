@@ -1,5 +1,9 @@
+import { DEFAULT_AGE_CUTOFF, isAgeCutoff } from "@/lib/tournaments/age-cutoff";
 import { supabaseAdmin } from "@/services/supabase/admin";
-import { getAuthClaims } from "@/services/supabase/permission";
+import {
+  getAuthClaims,
+  hasOrgPermission,
+} from "@/services/supabase/permission";
 import {
   DEFAULT_COUNTRY_CODE,
   findCountry,
@@ -10,12 +14,26 @@ import { optionalText } from "@/lib/text/optional-text";
 import { NextRequest, NextResponse } from "next/server";
 import { internalErrorResponse } from "@/lib/http/internal-error";
 import { withAuditContext } from "@/services/supabase/audit-context";
-import type { Json } from "@/services/supabase/database";
 import { errorText, withRequestLocale } from "@/i18n/api-locale";
-import { normalizeRestrictions } from "@/lib/tournaments/restrictions";
+import { restrictionColumnsFromInput } from "@/lib/tournaments/restrictions";
+import {
+  parseEntryFees,
+  replaceEntryFees,
+} from "@/app/api/v1/organizations/_lib/entry-fees";
+import {
+  parseSchedule,
+  replaceSchedule,
+} from "@/app/api/v1/organizations/_lib/schedule";
+import {
+  parsePrizes,
+  replacePrizes,
+} from "@/app/api/v1/organizations/_lib/prizes";
 import {
   formatColumnsFromInput,
+  maxParticipantsFromInput,
+  roundsFromInput,
   timeControlColumnsFromInput,
+  timeControlFitsCategory,
 } from "@/lib/tournaments/format";
 
 const UUID_RE =
@@ -24,7 +42,6 @@ const UUID_RE =
 interface FormatInput {
   type?: string;
   system?: string;
-  rounds?: number;
 }
 
 interface TimeControlInput {
@@ -33,11 +50,6 @@ interface TimeControlInput {
   delay_seconds?: number;
 }
 
-type EntryFeesInput = {
-  standard?: { amount_cents?: number };
-  additional?: Json[];
-};
-
 type Restriction = {
   type: string;
   value?: string;
@@ -45,30 +57,28 @@ type Restriction = {
   max?: number | null;
 };
 
-type PrizesInput = {
-  categories?: Json[];
-  special?: Json[];
-};
-
 interface CreateTournamentBody {
   name?: unknown;
   description?: unknown;
   venue_name?: unknown;
   venue_state?: unknown;
-  venue_address?: unknown;
+  venue_city?: unknown;
   venue_country?: unknown;
   // No `timezone`: it is derived from venue_country + venue_state, not accepted.
   format?: FormatInput;
+  rounds?: unknown;
   time_control?: TimeControlInput;
   start_date?: unknown;
   end_date?: unknown;
   registration_deadline?: unknown;
   max_participants?: unknown;
   is_fide_rated?: unknown;
-  is_mcf_rated?: unknown;
-  entry_fees?: EntryFeesInput;
-  prizes?: PrizesInput;
+  is_national_rated?: unknown;
+  entry_fees?: unknown;
+  prizes?: unknown;
   restrictions?: Restriction[];
+  age_cutoff?: unknown;
+  schedule?: unknown;
 }
 
 async function handlePost(
@@ -100,7 +110,7 @@ async function handlePost(
 
   const { data: org, error: orgError } = await supabaseAdmin
     .from("organizations")
-    .select("id, approval_status")
+    .select("id, approved_at")
     .eq("id", orgId)
     .is("deleted_at", null)
     .single();
@@ -118,7 +128,7 @@ async function handlePost(
     );
   }
 
-  if (org.approval_status !== "approved") {
+  if (org.approved_at === null) {
     return NextResponse.json(
       {
         error: {
@@ -130,22 +140,7 @@ async function handlePost(
     );
   }
 
-  const { data: membership, error: memberError } = await supabaseAdmin
-    .from("organization_memberships")
-    .select("roles!inner(name)")
-    .eq("organization_id", orgId)
-    .eq("user_id", claims.id)
-    .single();
-
-  if (memberError || !membership) {
-    return NextResponse.json(
-      { error: { code: "FORBIDDEN", message: errorText("accessDenied") } },
-      { status: 403 },
-    );
-  }
-
-  const roleName = membership.roles?.name;
-  if (roleName !== "owner" && roleName !== "admin") {
+  if (!(await hasOrgPermission(orgId, "tournament.create"))) {
     return NextResponse.json(
       {
         error: {
@@ -189,7 +184,7 @@ async function handlePost(
 
   const venue_name = optionalText(body.venue_name);
   const venue_state = optionalText(body.venue_state);
-  const venue_address = optionalText(body.venue_address);
+  const venue_city = optionalText(body.venue_city);
 
   // Anything off the supported picklist — including a non-string, which a
   // hand-rolled client can send — falls back to the platform default rather
@@ -224,19 +219,30 @@ async function handlePost(
   const end_date = optionalText(body.end_date);
   const registration_deadline = optionalText(body.registration_deadline);
 
-  const max_participants =
-    typeof body.max_participants === "number" && body.max_participants >= 2
-      ? body.max_participants
-      : null;
+  const max_participants = maxParticipantsFromInput(body.max_participants);
+  if (max_participants === undefined) {
+    return NextResponse.json(
+      {
+        error: {
+          code: "VALIDATION_ERROR",
+          message: errorText("maxParticipantsInvalid"),
+        },
+      },
+      { status: 400 },
+    );
+  }
 
   const is_fide_rated =
     typeof body.is_fide_rated === "boolean" ? body.is_fide_rated : false;
-  const is_mcf_rated =
-    typeof body.is_mcf_rated === "boolean" ? body.is_mcf_rated : false;
+  const is_national_rated =
+    typeof body.is_national_rated === "boolean"
+      ? body.is_national_rated
+      : false;
 
   const format = formatColumnsFromInput(body.format ?? {});
+  const rounds = roundsFromInput(body.rounds);
   const time_control = timeControlColumnsFromInput(body.time_control ?? {});
-  if (!format || !time_control) {
+  if (!format || rounds === undefined || !time_control) {
     return NextResponse.json(
       {
         error: {
@@ -247,38 +253,67 @@ async function handlePost(
       { status: 400 },
     );
   }
-
-  const entry_fees: EntryFeesInput = body.entry_fees ?? {
-    standard: { amount_cents: 0 },
-    additional: [],
-  };
-  if (!entry_fees.standard) {
-    entry_fees.standard = { amount_cents: 0 };
-  }
-  if (!entry_fees.additional) {
-    entry_fees.additional = [];
-  }
-
-  const prizes =
-    body.prizes &&
-    (Array.isArray(body.prizes.categories) ||
-      Array.isArray(body.prizes.special))
-      ? body.prizes
-      : null;
-
-  const normalized = normalizeRestrictions(body.restrictions);
-  if (!normalized.ok) {
+  if (
+    !timeControlFitsCategory(
+      format.time_control_category,
+      time_control.base_minutes,
+      time_control.increment_seconds,
+    )
+  ) {
     return NextResponse.json(
       {
         error: {
           code: "VALIDATION_ERROR",
-          message: errorText("invalidNationalityRestriction"),
+          message: errorText("timeControlCategory"),
         },
       },
       { status: 400 },
     );
   }
-  const restrictions = normalized.restrictions;
+
+  const entryFees = parseEntryFees(body.entry_fees ?? []);
+  if (!entryFees.ok) return entryFees.response;
+
+  const schedule = parseSchedule(body.schedule ?? [], { start_date, end_date });
+  if (!schedule.ok) return schedule.response;
+
+  const prizes = parsePrizes(body.prizes ?? []);
+  if (!prizes.ok) return prizes.response;
+
+  const ageCutoff = body.age_cutoff ?? DEFAULT_AGE_CUTOFF;
+  if (!isAgeCutoff(ageCutoff)) {
+    return NextResponse.json(
+      {
+        error: {
+          code: "VALIDATION_ERROR",
+          message: errorText("invalidRestrictions"),
+        },
+      },
+      { status: 400 },
+    );
+  }
+  const restricted = restrictionColumnsFromInput(body.restrictions, ageCutoff);
+  if (!restricted.ok) {
+    return NextResponse.json(
+      {
+        error: {
+          code: "VALIDATION_ERROR",
+          message: errorText(
+            restricted.reason === "nationality"
+              ? "invalidNationalityRestriction"
+              : "invalidRestrictions",
+          ),
+        },
+      },
+      { status: 400 },
+    );
+  }
+  if (
+    restricted.columns.age_cutoff === null &&
+    entryFees.fees.some((f) => f.tier === "age_based")
+  ) {
+    restricted.columns.age_cutoff = ageCutoff;
+  }
 
   const { data: tournament, error: insertError } = await supabaseAdmin
     .from("tournaments")
@@ -288,19 +323,18 @@ async function handlePost(
       description,
       venue_name,
       venue_state,
-      venue_address,
+      venue_city,
       venue_country,
       timezone,
       start_date,
       end_date,
       registration_deadline,
       ...format,
+      rounds,
       ...time_control,
       is_fide_rated,
-      is_mcf_rated,
-      entry_fees,
-      prizes,
-      restrictions,
+      is_national_rated,
+      ...restricted.columns,
       max_participants,
       status: "draft",
     })
@@ -312,6 +346,45 @@ async function handlePost(
       "POST /api/v1/organizations/[orgId]/tournaments: insertError",
       insertError,
     );
+  }
+
+  if (entryFees.fees.length > 0) {
+    const feesError = await replaceEntryFees(
+      tournament.id,
+      claims.id,
+      entryFees.fees,
+      "POST /api/v1/organizations/[orgId]/tournaments: entryFeesError",
+    );
+    if (feesError) {
+      await supabaseAdmin.from("tournaments").delete().eq("id", tournament.id);
+      return feesError;
+    }
+  }
+
+  if (schedule.items.length > 0) {
+    const scheduleError = await replaceSchedule(
+      tournament.id,
+      claims.id,
+      schedule.items,
+      "POST /api/v1/organizations/[orgId]/tournaments: scheduleError",
+    );
+    if (scheduleError) {
+      await supabaseAdmin.from("tournaments").delete().eq("id", tournament.id);
+      return scheduleError;
+    }
+  }
+
+  if (prizes.categories.length > 0) {
+    const prizesError = await replacePrizes(
+      tournament.id,
+      claims.id,
+      prizes.categories,
+      "POST /api/v1/organizations/[orgId]/tournaments: prizesError",
+    );
+    if (prizesError) {
+      await supabaseAdmin.from("tournaments").delete().eq("id", tournament.id);
+      return prizesError;
+    }
   }
 
   return NextResponse.json({ data: tournament }, { status: 201 });

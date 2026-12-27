@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
 // ---------------------------------------------------------------------------
@@ -20,7 +20,7 @@ const {
     error?: unknown;
   }) {
     const b: Record<string, unknown> = {};
-    for (const m of ["select", "eq", "is", "single", "maybeSingle", "update"]) {
+    for (const m of ["select", "eq", "is", "single", "maybeSingle", "insert"]) {
       b[m] = vi.fn(() => b);
     }
     b.then = (
@@ -34,14 +34,11 @@ const {
   const mockUpdateBuilder = makeBuilder({ data: null, error: null });
   const mockMembershipBuilder = makeBuilder({ count: 1, error: null });
 
-  // The route reads the org and then updates it; route update() to its own
-  // builder so the read result and the write result can be set independently.
-  (mockOrgBuilder as Record<string, unknown>).update = vi.fn(
-    () => mockUpdateBuilder,
-  );
-
+  // The route reads the org and then inserts an acceptance; each table has its
+  // own builder so the read result and the write result can be set independently.
   const mockFrom = vi.fn((table: string) => {
-    if (table === "organization_memberships") return mockMembershipBuilder;
+    if (table === "organization_staff") return mockMembershipBuilder;
+    if (table === "organizer_agreement_acceptances") return mockUpdateBuilder;
     return mockOrgBuilder;
   });
 
@@ -70,13 +67,20 @@ const {
   };
 });
 
+const { mockAdminFrom } = vi.hoisted(() => ({ mockAdminFrom: vi.fn() }));
+
 vi.mock("@/services/supabase/admin", () => ({
-  supabaseAdmin: { from: mockFrom },
+  supabaseAdmin: {
+    from: mockAdminFrom.mockImplementation((table: string) =>
+      (mockFrom as (table: string) => unknown)(table),
+    ),
+  },
 }));
 
 vi.mock("@/services/supabase/server", () => ({
   createClient: vi.fn().mockResolvedValue({
     auth: { getClaims: mockGetClaims },
+    from: mockFrom,
   }),
 }));
 
@@ -93,6 +97,10 @@ vi.mock("next/headers", () => ({
 }));
 
 import { POST } from "../route";
+
+afterEach(() => {
+  expect(mockAdminFrom).not.toHaveBeenCalledWith("organization_staff");
+});
 import { ORGANIZER_AGREEMENT_VERSION } from "@/lib/reference/legal";
 
 // ---------------------------------------------------------------------------
@@ -165,12 +173,13 @@ describe("POST /api/v1/organizations/[orgId]/agreement", () => {
     mockHasOrgPermission.mockResolvedValue(true);
     setOrgResult({
       id: ORG_ID,
-      agreement_version: STALE_VERSION,
-      agreement_accepted_at: "2025-01-01T00:00:00Z",
+      agreements: [
+        { version: STALE_VERSION, accepted_at: "2025-01-01T00:00:00Z" },
+      ],
     });
     setUpdateResult({
-      agreement_version: ORGANIZER_AGREEMENT_VERSION,
-      agreement_accepted_at: "2026-08-02T00:00:00Z",
+      version: ORGANIZER_AGREEMENT_VERSION,
+      accepted_at: "2026-08-02T00:00:00Z",
     });
   });
 
@@ -227,21 +236,25 @@ describe("POST /api/v1/organizations/[orgId]/agreement", () => {
     expect((await res.json()).error.message).toMatch(/access denied/i);
   });
 
-  it("returns 403 without the org.manage permission", async () => {
+  it("returns 403 without the org.agreement.accept permission", async () => {
     mockHasOrgPermission.mockResolvedValue(false);
     const res = await POST(makeRequest(), params());
     expect(res.status).toBe(403);
-    expect(mockHasOrgPermission).toHaveBeenCalledWith(ORG_ID, "org.manage");
+    expect(mockHasOrgPermission).toHaveBeenCalledWith(
+      ORG_ID,
+      "org.agreement.accept",
+    );
   });
 
   it("lets a pending organization accept a new version", async () => {
     // A version bump must not strand an org that has not been approved yet —
-    // there is deliberately no approval_status gate on this route.
+    // there is deliberately no approved_at gate on this route.
     setOrgResult({
       id: ORG_ID,
-      approval_status: "pending",
-      agreement_version: STALE_VERSION,
-      agreement_accepted_at: "2025-01-01T00:00:00Z",
+      approved_at: null,
+      agreements: [
+        { version: STALE_VERSION, accepted_at: "2025-01-01T00:00:00Z" },
+      ],
     });
 
     const res = await POST(makeRequest(), params());
@@ -254,17 +267,18 @@ describe("POST /api/v1/organizations/[orgId]/agreement", () => {
     const res = await POST(makeRequest(), params());
     expect(res.status).toBe(200);
 
-    const updateMock = mockOrgBuilder.update as ReturnType<typeof vi.fn>;
-    expect(updateMock).toHaveBeenCalledWith(
-      expect.objectContaining({
-        agreement_version: ORGANIZER_AGREEMENT_VERSION,
-        agreement_accepted_by: USER_ID,
-        agreement_accepted_at: expect.any(String),
-      }),
-    );
+    const insertMock = mockUpdateBuilder.insert as ReturnType<typeof vi.fn>;
+    expect(insertMock).toHaveBeenCalledWith({
+      organization_id: ORG_ID,
+      version: ORGANIZER_AGREEMENT_VERSION,
+      accepted_by: USER_ID,
+    });
 
     const json = await res.json();
-    expect(json.data.agreement_version).toBe(ORGANIZER_AGREEMENT_VERSION);
+    expect(json.data).toEqual({
+      version: ORGANIZER_AGREEMENT_VERSION,
+      accepted_at: "2026-08-02T00:00:00Z",
+    });
   });
 
   it("ignores an agreement version supplied in the request body", async () => {
@@ -277,10 +291,10 @@ describe("POST /api/v1/organizations/[orgId]/agreement", () => {
       params(),
     );
 
-    const updateMock = mockOrgBuilder.update as ReturnType<typeof vi.fn>;
-    const written = updateMock.mock.calls[0][0];
-    expect(written.agreement_version).toBe(ORGANIZER_AGREEMENT_VERSION);
-    expect(written.agreement_accepted_by).toBe(USER_ID);
+    const insertMock = mockUpdateBuilder.insert as ReturnType<typeof vi.fn>;
+    const written = insertMock.mock.calls[0][0];
+    expect(written.version).toBe(ORGANIZER_AGREEMENT_VERSION);
+    expect(written.accepted_by).toBe(USER_ID);
     expect(JSON.stringify(written)).not.toContain("1999-01-01");
   });
 
@@ -289,19 +303,24 @@ describe("POST /api/v1/organizations/[orgId]/agreement", () => {
     // evidence of when THIS version was agreed to.
     setOrgResult({
       id: ORG_ID,
-      agreement_version: ORGANIZER_AGREEMENT_VERSION,
-      agreement_accepted_at: "2026-08-02T09:00:00Z",
+      agreements: [
+        { version: STALE_VERSION, accepted_at: "2025-01-01T00:00:00Z" },
+        {
+          version: ORGANIZER_AGREEMENT_VERSION,
+          accepted_at: "2026-08-02T09:00:00Z",
+        },
+      ],
     });
 
     const res = await POST(makeRequest(), params());
     const json = await res.json();
 
     expect(res.status).toBe(200);
-    expect(json.data.agreement_accepted_at).toBe("2026-08-02T09:00:00Z");
-    expect(mockOrgBuilder.update).not.toHaveBeenCalled();
+    expect(json.data.accepted_at).toBe("2026-08-02T09:00:00Z");
+    expect(mockUpdateBuilder.insert).not.toHaveBeenCalled();
   });
 
-  it("returns 500 when the update fails", async () => {
+  it("returns 500 when the insert fails", async () => {
     setUpdateResult(null, { message: "DB down" });
     const res = await POST(makeRequest(), params());
     expect(res.status).toBe(500);

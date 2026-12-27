@@ -17,7 +17,7 @@ function player(id: string, firstName: string, isSelf: boolean): ReturnPlayer {
     id,
     firstName,
     isSelf,
-    registration: { id: `reg-${id}`, fee_tier: "standard" } as never,
+    registration: { id: `reg-${id}`, tier: "standard" } as never,
   };
 }
 

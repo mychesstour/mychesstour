@@ -6,7 +6,7 @@ import {
   authorizePlatformAdmin,
   errorResponse,
   UUID_RE,
-} from "@/app/api/v1/admin/prize-awards/authorize";
+} from "@/app/api/v1/admin/_lib/authorize";
 import { withAuditContext } from "@/services/supabase/audit-context";
 
 export const runtime = "nodejs";
@@ -19,14 +19,15 @@ async function handlePost(
   if (!UUID_RE.test(id))
     return errorResponse("VALIDATION_ERROR", "Invalid bank account ID", 400);
 
-  const auth = await authorizePlatformAdmin("Admin bank account register");
+  const auth = await authorizePlatformAdmin(
+    "Admin bank account register",
+    "platform.bank_account.register",
+  );
   if (!auth.ok) return auth.response;
 
   const { data: row, error } = await supabaseAdmin
     .from("organization_bank_accounts")
-    .select(
-      "id, status, is_active, organization:organizations(approval_status)",
-    )
+    .select("id, status, is_active, organization:organizations(approved_at)")
     .eq("id", id)
     .maybeSingle();
   if (error) {
@@ -36,7 +37,7 @@ async function handlePost(
     );
   }
   if (!row) return errorResponse("NOT_FOUND", "Bank account not found", 404);
-  if (row.organization?.approval_status !== "approved") {
+  if (!row.organization?.approved_at) {
     return errorResponse(
       "NOT_APPROVED",
       "The organization isn't approved, so its account isn't registered yet.",

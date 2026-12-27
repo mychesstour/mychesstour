@@ -4,12 +4,12 @@ How schema changes reach staging and production (#631). The Supabase CLI applies
 
 ## Layout
 
-| Path                                    | What                                                                                                                                                                                                                                         |
-| --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `supabase/migrations/001`–`007`         | The schema, flattened in #696 and again since: tables and enums (001), indexes (002), functions and triggers (003), row-level security (004), storage buckets and policies (005), payment functions (006), RBAC roles and permissions (007). |
-| `supabase/migrations/<14 digits>_*.sql` | Every change since the last flatten, one file each, applied in filename order.                                                                                                                                                               |
-| `supabase/staging/`                     | Staging-only scripts, run by hand: `seed.sql` (test data), `drop_all.sql` (local teardown), and the QA access scripts ([staging-db-access.md](staging-db-access.md)). Never run on production.                                               |
-| `supabase/tests/`                       | SQL regression suites, run by CI on every PR ([Tests](#tests)). Each prints `ALL SCENARIOS PASSED`.                                                                                                                                          |
+| Path                                    | What                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `supabase/migrations/010`–`495`         | The schema, rebuilt one table at a time in #1072 ([database-schema-revised.md](database-schema-revised.md#migrating-to-this-schema)). `010_privileges.sql` comes first, then each table in dependency order as `<NN><S>_<table>_<step>.sql`: S is 1 table (with its constraints and the enums it first uses), 2 indexes, 3 functions with their grants, 4 triggers, 5 RLS and policies, 6 storage, 7 views. A step with nothing in it has no file. |
+| `supabase/migrations/<14 digits>_*.sql` | Every change since the last flatten, one file each, applied in filename order.                                                                                                                                                                                                                                                                                                                                                                     |
+| `supabase/staging/`                     | Staging-only scripts, run by hand: `seed.sql` (test data), `drop_all.sql` (local teardown), and the QA access scripts ([staging-db-access.md](staging-db-access.md)). Never run on production.                                                                                                                                                                                                                                                     |
+| `supabase/tests/`                       | SQL regression suites, run by CI on every PR ([Tests](#tests)). Each prints `ALL SCENARIOS PASSED`.                                                                                                                                                                                                                                                                                                                                                |
 
 `supabase/migrations` is where the CLI looks by default, so it runs from the repo root with no extra setup.
 
@@ -23,13 +23,13 @@ touch "supabase/migrations/$(date -u +%Y%m%d%H%M%S)_short_description.sql"
 
 (`npx supabase migration new short_description` does the same.)
 
-- **Write it against the current schema:** `ALTER TABLE … ADD COLUMN`, not an edit to the `CREATE TABLE` in `001`. To change a function, copy its whole current definition into the new file as `CREATE OR REPLACE FUNCTION` and change it there, with its `REVOKE`/`GRANT` lines.
+- **Write it against the current schema:** `ALTER TABLE … ADD COLUMN`, not an edit to the `CREATE TABLE` in the table's `<NN>1_<table>_table.sql`. To change a function, copy its whole current definition into the new file as `CREATE OR REPLACE FUNCTION` and change it there, with its `REVOKE`/`GRANT` lines.
 - **No `BEGIN`, `COMMIT` or `ROLLBACK`.** The CLI runs each file in its own transaction. A file that ends it early is no longer all-or-nothing. (So no `CREATE INDEX CONCURRENTLY` either.)
 - **No psql meta-commands** (`\i`, `\set`, …). The CLI isn't psql.
 - **Guards fail loudly.** A check that must pass first is a `DO` block that `RAISE EXCEPTION`s, which fails the file.
 - **Hot tables:** start with `SET LOCAL lock_timeout = '10s';` so a migration that can't get its lock fails instead of stalling the live app.
 - **Regenerate the app's database types** when the migration changes the public schema (#677). The Supabase clients are typed from `src/services/supabase/database.types.ts`, generated by the CLI and never edited by hand. With a database built from `supabase/migrations` (`npx supabase db start`), run `npm run db:types` and commit the result with the migration. The `db-test` job regenerates the file from the migrations and fails if the committed one differs. Its `database-types` artifact is the file it expected, so you can also download that instead of building locally. `src/services/supabase/database.ts` wraps the generated `Database` for the clients: it makes every function argument accept `null`, because a SQL function takes NULL for any argument, which the generator can't express.
-- **Update [database-schema.md](database-schema.md)** for every table, column or constraint the migration adds, changes or drops.
+- **Update [database-schema-revised.md](database-schema-revised.md)** for every table, column or constraint the migration adds, changes or drops.
 
 ### Ordering against the deploy
 
@@ -53,9 +53,9 @@ The #861 review settled these for every table, new ones included:
 - **Fixed-shape jsonb becomes columns.** jsonb is for open-ended lists and maps (entry fees, prizes, restrictions, links).
 - **A boolean that only means "this timestamp is set" goes**; keep the timestamp.
 - **Every function pins `search_path`,** and a helper a client can call checks only the caller.
-- **A function checks the user it acts for.** A server-only function that takes the acting user's id calls `assert_platform_permission` or `assert_org_permission` with the permission its route checks (#1002). Only a system caller (cron, webhook) passes no actor.
+- **A function checks the user it acts for.** A server-only function that takes the acting user's id calls `assert_global_permission` or `assert_org_permission` with the permission its route checks (#1002). Only a system caller (cron, webhook) passes no actor.
 - **No `WHEN OTHERS` re-raise.** A function or trigger lets an error reach the caller with its own SQLSTATE (23505, 40001, 40P01 …). Callers match on a code prefix at the start of the message (`UNDER_18: …`), so a handler that wraps every error as P0001 only hides the cause.
-- **Shared rules live in one function.** Today's date in Malaysia is `malaysia_today()`, the day a person turns 18 is `eighteenth_birthday(dob)` (a 29 February birth turns 18 on 1 March, as in `isUnderAdultAge`), the end of the winners window is `results_final_on(end_date)`, and an address is checked with `assert_email_shaped`. A date about a tournament is the venue's date.
+- **Shared rules live in one function.** An age check compares with `current_date` (UTC, as `isUnderAdultAge` does), the day a person turns 18 is `eighteenth_birthday(dob)` (a 29 February birth turns 18 on 1 March, as in `isUnderAdultAge`), the end of the winners window is `results_final_on(end_date)`, and an address is checked with `assert_email_shaped`. A date about a tournament is the venue's date.
 
 ## The workflow
 
@@ -126,8 +126,8 @@ To migrate by hand (Actions is down, or the job must be bypassed), run the same 
 
 Until its first push, production's database holds only the coming-soon site's `waitlist` table and `waitlist_user_type` enum, created outside the CLI, with no migration history. No migration creates them: the waitlist exists only in production, so the migrations stopped creating it when the schema fixes of #861 were folded into `001`–`007`. `db push` leaves both in place, apart from the client grants in step 2.
 
-1. Push by hand from the repo root, as above (`--dry-run` first, then without). It applies every migration from `001`.
-2. In the production SQL editor, give the client roles back their INSERT on the waitlist. `004_rls.sql` revokes every client write privilege on every table in `public`, and that includes the INSERT master's coming-soon form relies on (it inserts with the publishable key, #949). RLS and the "Anyone can join the waitlist" INSERT policy are untouched, so this restores the table as #949 left it: clients can add a sign-up and nothing else.
+1. Push by hand from the repo root, as above (`--dry-run` first, then without). It applies every migration from `010`.
+2. In the production SQL editor, give the client roles back their INSERT on the waitlist. `010_privileges.sql` revokes every client write privilege on every table in `public`, and that includes the INSERT master's coming-soon form relies on (it inserts with the publishable key, #949). RLS and the "Anyone can join the waitlist" INSERT policy are untouched, so this restores the table as #949 left it: clients can add a sign-up and nothing else.
 
    ```sql
    GRANT INSERT ON public.waitlist TO anon, authenticated;
@@ -139,7 +139,7 @@ The first full release afterwards then finds nothing to apply, or only what's ne
 
 ## Resetting a database
 
-Only when the migration history itself is rewritten, as in #696, #851, after the #861 schema fixes (#951–#968), after the second schema review (#988–#992) and after the third (#1000–#1005), each of which folded every timestamped migration into `001`–`007`. A database that recorded the old files can't take `db push` afterwards: the CLI refuses a history that names versions the folder no longer has. Rebuild it instead.
+Only when the migration history itself is rewritten, as in #696, #851, after the #861 schema fixes (#951–#968), after the second schema review (#988–#992) and after the third (#1000–#1005), each of which folded every timestamped migration into `001`–`007`, and #1072, which replaced `001`–`007` with the per-table files. A database that recorded the old files can't take `db push` afterwards: the CLI refuses a history that names versions the folder no longer has. Rebuild it instead.
 
 Staging:
 

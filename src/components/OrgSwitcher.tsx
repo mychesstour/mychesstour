@@ -146,7 +146,7 @@ export default function OrgSwitcher() {
                 ? tRole(
                     activeOrg.role in ROLE_CONFIG
                       ? (activeOrg.role as Role)
-                      : "member",
+                      : "admin",
                   )
                 : t("personal")}
             </span>

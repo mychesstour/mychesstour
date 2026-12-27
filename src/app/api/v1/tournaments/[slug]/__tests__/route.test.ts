@@ -1,41 +1,39 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { feeRow } from "@/test/entry-fees";
 import { GET } from "../route";
 import { NextRequest } from "next/server";
 import { INTERNAL_ERROR_MESSAGE } from "@/lib/http/internal-error";
+import { prizeCategory, prizeRow } from "@/test/prizes";
 
 // ---------------------------------------------------------------------------
 // Mock Supabase
 // ---------------------------------------------------------------------------
 
-const { mockTournamentBuilder, mockRegistrationsBuilder, mockFrom } =
-  vi.hoisted(() => {
-    function makeBuilder(finalResult: {
-      data?: unknown;
-      count?: unknown;
-      error: unknown;
-    }) {
-      const chain: Record<string, unknown> = {};
-      const methods = ["select", "eq", "single", "in"];
-      for (const m of methods) {
-        chain[m] = vi.fn(() => chain);
-      }
-      chain.then = (
-        onfulfilled: (v: unknown) => unknown,
-        onrejected?: (r: unknown) => unknown,
-      ) => Promise.resolve(finalResult).then(onfulfilled, onrejected);
-      return chain;
+const { mockTournamentBuilder, mockRpc, mockFrom } = vi.hoisted(() => {
+  function makeBuilder(finalResult: {
+    data?: unknown;
+    count?: unknown;
+    error: unknown;
+  }) {
+    const chain: Record<string, unknown> = {};
+    const methods = ["select", "eq", "single", "in"];
+    for (const m of methods) {
+      chain[m] = vi.fn(() => chain);
     }
-    const mockTournamentBuilder = makeBuilder({ data: null, error: null });
-    const mockRegistrationsBuilder = makeBuilder({ count: 0, error: null });
-    const mockFrom = vi.fn((table: string) => {
-      if (table === "registrations") return mockRegistrationsBuilder;
-      return mockTournamentBuilder;
-    });
-    return { mockTournamentBuilder, mockRegistrationsBuilder, mockFrom };
-  });
+    chain.then = (
+      onfulfilled: (v: unknown) => unknown,
+      onrejected?: (r: unknown) => unknown,
+    ) => Promise.resolve(finalResult).then(onfulfilled, onrejected);
+    return chain;
+  }
+  const mockTournamentBuilder = makeBuilder({ data: null, error: null });
+  const mockRpc = vi.fn();
+  const mockFrom = vi.fn(() => mockTournamentBuilder);
+  return { mockTournamentBuilder, mockRpc, mockFrom };
+});
 
 vi.mock("@/services/supabase/admin", () => ({
-  supabaseAdmin: { from: mockFrom },
+  supabaseAdmin: { from: mockFrom, rpc: mockRpc },
 }));
 
 // ---------------------------------------------------------------------------
@@ -63,21 +61,30 @@ function makeTournament(overrides: Record<string, unknown> = {}) {
     description: "Annual rapid chess championship",
     venue_name: "Kuala Lumpur Convention Centre",
     venue_state: "Kuala Lumpur",
-    venue_address: "Jalan Pinang, 50450 Kuala Lumpur",
+    venue_city: "Jalan Pinang, 50450 Kuala Lumpur",
     start_date: "2026-03-15",
     end_date: "2026-03-16",
     registration_deadline: "2026-03-10T23:59:59Z",
-    format_type: "rapid",
+    time_control_category: "rapid",
     rounds: 7,
-    pairing_system: "swiss",
+    format: "swiss",
     base_minutes: 15,
     increment_seconds: 10,
     delay_seconds: 0,
     is_fide_rated: true,
-    is_mcf_rated: false,
-    entry_fees: { standard: { amount_cents: 5000 }, additional: [] },
-    prizes: { first: 2000, second: 1000, third: 500 },
-    restrictions: [{ type: "rating", max: 2200 }],
+    is_national_rated: false,
+    entry_fees: [feeRow()],
+    prizes: [
+      prizeCategory({
+        prizes: [prizeRow({ id: "p2", placement: 2 }), prizeRow()],
+      }),
+    ],
+    max_rating: 2200,
+    min_age: null,
+    max_age: null,
+    age_cutoff: null,
+    nationality: null,
+    gender: null,
     max_participants: 120,
     status: "published",
     published_at: "2026-03-01T00:00:00Z",
@@ -104,11 +111,10 @@ function setTournamentResult(data: unknown, error: unknown = null) {
 }
 
 function setRegistrationsCount(count: number | null, error: unknown = null) {
-  const result = { count, error };
-  (mockRegistrationsBuilder as Record<string, unknown>).then = (
-    onfulfilled: (v: unknown) => unknown,
-    onrejected?: (r: unknown) => unknown,
-  ) => Promise.resolve(result).then(onfulfilled, onrejected);
+  mockRpc.mockResolvedValue({
+    data: count ? [{ tournament_id: VALID_UUID, count }] : [],
+    error,
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -160,7 +166,7 @@ describe("GET /api/v1/tournaments/:slug", () => {
       expect(item.venue).toEqual({
         name: "Kuala Lumpur Convention Centre",
         state: "Kuala Lumpur",
-        address: "Jalan Pinang, 50450 Kuala Lumpur",
+        city: "Jalan Pinang, 50450 Kuala Lumpur",
       });
       expect(item.start_date).toBe("2026-03-15");
       expect(item.end_date).toBe("2026-03-16");
@@ -176,12 +182,14 @@ describe("GET /api/v1/tournaments/:slug", () => {
         delay_seconds: 0,
       });
       expect(item.is_fide_rated).toBe(true);
-      expect(item.is_mcf_rated).toBe(false);
-      expect(item.entry_fees).toEqual({
-        standard: { amount_cents: 5000 },
-        additional: [],
-      });
-      expect(item.prizes).toEqual({ first: 2000, second: 1000, third: 500 });
+      expect(item.is_national_rated).toBe(false);
+      expect(item.entry_fees).toEqual([feeRow()]);
+      expect(item).toHaveProperty("age_cutoff");
+      expect(item.prizes).toEqual([
+        prizeCategory({
+          prizes: [prizeRow(), prizeRow({ id: "p2", placement: 2 })],
+        }),
+      ]);
       expect(item.restrictions).toEqual({
         max_rating: 2200,
       });
@@ -235,15 +243,15 @@ describe("GET /api/v1/tournaments/:slug", () => {
       expect(json.data.organization).toBeNull();
     });
 
-    it("sets prizes to null when prizes is null", async () => {
-      setTournamentResult(makeTournament({ prizes: null }));
+    it("returns no prizes when the tournament has none", async () => {
+      setTournamentResult(makeTournament({ prizes: [] }));
 
       const res = await GET(makeRequest(SLUG), {
         params: Promise.resolve({ slug: SLUG }),
       });
       const json = await res.json();
 
-      expect(json.data.prizes).toBeNull();
+      expect(json.data.prizes).toEqual([]);
     });
 
     it("returns the schedule in its stored order, and an empty one when there is none", async () => {
@@ -270,8 +278,8 @@ describe("GET /api/v1/tournaments/:slug", () => {
       expect((await empty.json()).data.schedule).toEqual([]);
     });
 
-    it("sets restrictions to null when restrictions is null", async () => {
-      setTournamentResult(makeTournament({ restrictions: null }));
+    it("sets restrictions to null when no restriction is set", async () => {
+      setTournamentResult(makeTournament({ max_rating: null }));
 
       const res = await GET(makeRequest(SLUG), {
         params: Promise.resolve({ slug: SLUG }),
@@ -311,7 +319,7 @@ describe("GET /api/v1/tournaments/:slug", () => {
       expect(json.data.current_participants).toBe(0);
     });
 
-    it("queries registrations filtered by tournament_id and status=confirmed", async () => {
+    it("counts this tournament's seats in the database", async () => {
       setTournamentResult(makeTournament());
       setRegistrationsCount(0);
 
@@ -319,9 +327,9 @@ describe("GET /api/v1/tournaments/:slug", () => {
         params: Promise.resolve({ slug: SLUG }),
       });
 
-      const eqMock = mockRegistrationsBuilder.eq as ReturnType<typeof vi.fn>;
-      expect(eqMock).toHaveBeenCalledWith("tournament_id", VALID_UUID);
-      expect(eqMock).toHaveBeenCalledWith("status", "confirmed");
+      expect(mockRpc).toHaveBeenCalledWith("get_participant_counts", {
+        tournament_ids: [VALID_UUID],
+      });
     });
   });
 

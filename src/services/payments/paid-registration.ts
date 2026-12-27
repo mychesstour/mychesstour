@@ -8,10 +8,9 @@ export async function hasPaidRegistration(
   tournamentId: string,
 ): Promise<PaidRegistrationResult> {
   const { count, error } = await supabaseAdmin
-    .from("payments")
+    .from("checkout_attempts")
     .select("id", { count: "exact", head: true })
     .eq("tournament_id", tournamentId)
-    .eq("type", "registration")
     .eq("status", "paid")
     .limit(1);
 

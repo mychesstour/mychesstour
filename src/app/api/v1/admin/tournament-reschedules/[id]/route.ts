@@ -2,10 +2,9 @@ import { NextRequest, NextResponse } from "next/server";
 import { revalidateTag } from "next/cache";
 import { supabaseAdmin } from "@/services/supabase/admin";
 import {
-  UUID_RE,
   authorizePlatformAdmin,
   errorResponse,
-} from "@/app/api/v1/admin/prize-awards/authorize";
+} from "@/app/api/v1/admin/_lib/authorize";
 import { internalErrorResponse } from "@/lib/http/internal-error";
 import { afterResponse } from "@/lib/http/after-response";
 import { withAuditContext } from "@/services/supabase/audit-context";
@@ -22,6 +21,8 @@ import {
 } from "@/services/reschedules/notify";
 
 const CONTEXT = "PATCH /api/v1/admin/tournament-reschedules/[id]";
+const ID_RE = /^[1-9]\d{0,9}$/;
+const MAX_ID = 2_147_483_647;
 
 const NOT_ALLOWED_MESSAGES: Record<string, string> = {
   tournament_not_published:
@@ -34,10 +35,12 @@ const NOT_ALLOWED_MESSAGES: Record<string, string> = {
     "The requested start date has already passed. Reject the request so the organizer can choose new dates.",
   new_start_too_late:
     "The requested start date is more than 6 months after the original start.",
+  schedule_outside_dates:
+    "The tournament's schedule has items that don't fit in the new dates. Reject the request and ask the organizer to change the schedule first.",
 };
 
 interface ReviewResult {
-  id: string;
+  id: number;
   tournament_id: string;
   status: "approved" | "rejected";
   choice_deadline?: string;
@@ -49,14 +52,18 @@ async function handlePatch(
 ): Promise<NextResponse> {
   const { id } = await params;
 
-  if (!UUID_RE.test(id)) {
+  if (!ID_RE.test(id) || Number(id) > MAX_ID) {
     return errorResponse("VALIDATION_ERROR", "Invalid request ID", 400);
   }
+  const requestId = Number(id);
 
-  const auth = await authorizePlatformAdmin(CONTEXT);
+  const auth = await authorizePlatformAdmin(
+    CONTEXT,
+    "platform.tournament_reschedule.review",
+  );
   if (!auth.ok) return auth.response;
 
-  let body: { action?: unknown; rejection_reason?: unknown };
+  let body: { action?: unknown; review_note?: unknown };
   try {
     body = await request.json();
   } catch {
@@ -72,13 +79,11 @@ async function handlePatch(
     );
   }
   const rejectionReason =
-    typeof body.rejection_reason === "string"
-      ? body.rejection_reason.trim()
-      : "";
+    typeof body.review_note === "string" ? body.review_note.trim() : "";
   if (action === "reject" && !rejectionReason) {
     return errorResponse(
       "VALIDATION_ERROR",
-      "rejection_reason must be a non-empty string when rejecting",
+      "review_note must be a non-empty string when rejecting",
       400,
     );
   }
@@ -88,7 +93,7 @@ async function handlePatch(
     .select(
       "reason, old_start_date, old_end_date, new_start_date, new_end_date, tournament:tournaments!inner(id, slug, name, timezone, organization_id)",
     )
-    .eq("id", id)
+    .eq("id", requestId)
     .maybeSingle();
 
   if (loadError) return internalErrorResponse(`${CONTEXT}: load`, loadError);
@@ -99,10 +104,10 @@ async function handlePatch(
   const { data, error } = await supabaseAdmin.rpc(
     "review_tournament_reschedule",
     {
-      p_request_id: id,
+      p_request_id: requestId,
       p_reviewer_id: auth.userId,
       p_action: action,
-      p_rejection_reason: action === "reject" ? rejectionReason : null,
+      p_review_note: action === "reject" ? rejectionReason : null,
     },
   );
 
@@ -158,7 +163,7 @@ async function handlePatch(
       revalidateTag(tournamentTag(tournament.slug), PURGE_PROFILE);
     const choiceDeadline = result.choice_deadline ?? "";
     afterResponse(() =>
-      notifyRescheduledPlayers(id, {
+      notifyRescheduledPlayers(requestId, {
         tournamentName: tournament.name,
         dates,
         choiceDeadline,

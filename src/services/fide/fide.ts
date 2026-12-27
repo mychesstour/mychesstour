@@ -37,8 +37,11 @@ export interface LichessFidePlayer {
   gender?: "M" | "F";
 }
 
+export type FidePlayerStatus = "active" | "inactive";
+
 export interface FidePlayer {
   name: string;
+  status: FidePlayerStatus;
   standard: number | null;
   rapid: number | null;
   blitz: number | null;
@@ -63,27 +66,6 @@ function isLichessFidePlayer(body: unknown): body is LichessFidePlayer {
     body !== null &&
     typeof (body as { name?: unknown }).name === "string"
   );
-}
-
-function nameTokens(value: string): string[] {
-  return value
-    .normalize("NFD")
-    .replace(/\p{Diacritic}/gu, "")
-    .toLowerCase()
-    .split(/[^a-z0-9]+/)
-    .filter(Boolean);
-}
-
-export function matchesFideName(
-  firstName: string,
-  lastName: string,
-  fideName: string,
-): boolean {
-  const fideSet = new Set(nameTokens(fideName));
-  if (fideSet.size === 0) return false;
-  const stored = [...nameTokens(firstName), ...nameTokens(lastName)];
-  if (stored.length === 0) return false;
-  return stored.every((token) => fideSet.has(token));
 }
 
 export async function fetchFidePlayer(
@@ -115,6 +97,7 @@ export async function fetchFidePlayer(
 
   return {
     name,
+    status: player.inactive ? "inactive" : "active",
     standard: rating(player.standard),
     rapid: rating(player.rapid),
     blitz: rating(player.blitz),
@@ -127,8 +110,6 @@ export type FideSyncResult = "updated" | "not_found" | "failed";
 export async function syncFidePlayer(
   playerId: string,
   fideId: number,
-  firstName: string,
-  lastName: string,
   syncedAt: string,
 ): Promise<FideSyncResult> {
   let player: FidePlayer | null;
@@ -152,20 +133,23 @@ export async function syncFidePlayer(
     );
     return "failed";
   }
-
-  const { error } = await supabaseAdmin
-    .from("player_profiles")
-    .update(fideNameCheck(player, firstName, lastName, syncedAt))
-    .eq("id", playerId);
-
-  if (error) {
-    console.error(
-      `FIDE sync write failed for player ${playerId}:`,
-      error.message,
-    );
-    return "failed";
-  }
   return "updated";
+}
+
+export async function saveFidePlayer(
+  fideId: number,
+  player: FidePlayer,
+): Promise<{ message: string } | null> {
+  const { error } = await supabaseAdmin.from("fide_players").upsert(
+    {
+      id: fideId,
+      name: player.name,
+      title: player.title,
+      status: player.status,
+    },
+    { onConflict: "id" },
+  );
+  return error;
 }
 
 export async function saveFideRatings(
@@ -173,29 +157,17 @@ export async function saveFideRatings(
   syncedAt: string,
   player: FidePlayer,
 ): Promise<{ message: string } | null> {
+  const playerError = await saveFidePlayer(fideId, player);
+  if (playerError) return playerError;
   const { error } = await supabaseAdmin.from("fide_ratings").upsert(
     {
-      fide_id: fideId,
+      id: fideId,
       month: startOfMonth(toCalendarDateInTimeZone(syncedAt)),
-      standard_rating: player.standard,
-      rapid_rating: player.rapid,
-      blitz_rating: player.blitz,
-      title: player.title,
+      standard: player.standard,
+      rapid: player.rapid,
+      blitz: player.blitz,
     },
-    { onConflict: "fide_id,month" },
+    { onConflict: "id,month" },
   );
   return error;
-}
-
-export function fideNameCheck(
-  player: FidePlayer,
-  firstName: string,
-  lastName: string,
-  syncedAt: string,
-) {
-  return {
-    fide_rating_synced_at: syncedAt,
-    fide_name_verified: matchesFideName(firstName, lastName, player.name),
-    fide_verified_name: player.name,
-  };
 }

@@ -26,7 +26,7 @@ function row(overrides: Record<string, unknown> = {}) {
     format: { type: "rapid" },
     time_control: { base_minutes: 15 },
     is_fide_rated: false,
-    is_mcf_rated: true,
+    is_national_rated: true,
     organization_name: "Penang Chess Club",
     total_count: 30,
     ...overrides,

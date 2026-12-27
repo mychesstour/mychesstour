@@ -44,7 +44,8 @@ vi.mock("@/services/supabase/admin", () => ({
 import { ORGANIZER_AGREEMENT_VERSION } from "@/lib/reference/legal";
 import { DOCUMENT_URL_TTL_SECONDS, loadPayoutReview } from "../review";
 
-const ID = "11111111-1111-1111-1111-111111111111";
+const ID = 7;
+const PAYOUT = "11111111-1111-1111-1111-111111111111";
 const ORG = "22222222-2222-2222-2222-222222222222";
 const T = "33333333-3333-3333-3333-333333333333";
 
@@ -59,26 +60,42 @@ const CAP = {
   cap_cents: 500000,
 };
 
-function givenPayout(overrides: Record<string, unknown> = {}) {
-  tables.payouts = [
+function transfer(overrides: Record<string, unknown> = {}) {
+  return {
+    id: PAYOUT,
+    status: "pending",
+    failure_reason: null,
+    processed_at: null,
+    chip_send_instruction_id: null,
+    superseded_by: null,
+    created_at: "2026-11-02T00:00:00Z",
+    bank: {
+      bank_name: "Old Bank",
+      account_holder: "KL Chess",
+      account_number: "514100009999",
+      status: "verified",
+      is_active: false,
+    },
+    ...overrides,
+  };
+}
+
+function givenPayout(
+  overrides: Record<string, unknown> = {},
+  organization: Record<string, unknown> = ORGANIZATION,
+) {
+  tables.early_payout_requests = [
     {
       data: {
         id: ID,
-        kind: "early",
-        approval: "pending",
-        status: "pending",
-        amount_cents: 400000,
-        settled_amount_cents: null,
-        request_seq: 1,
-        reason: "Venue deposit",
-        rejection_reason: null,
-        failure_reason: null,
-        created_at: "2026-11-01T00:00:00Z",
-        reviewed_at: null,
-        processed_at: null,
-        chip_send_instruction_id: null,
         tournament_id: T,
-        recipient_organization_id: ORG,
+        request_seq: 1,
+        amount_cents: 400000,
+        reason: "Venue deposit",
+        status: "pending",
+        requested_at: "2026-11-01T00:00:00Z",
+        reviewed_at: null,
+        review_note: null,
         requester: { first_name: "Olivia", last_name: "Tan", email: "o@x.test" },
         reviewer: null,
         tournament: {
@@ -88,29 +105,43 @@ function givenPayout(overrides: Record<string, unknown> = {}) {
           start_date: "2026-12-01",
           end_date: "2026-12-02",
           registration_closed_at: "2026-11-01T00:00:00Z",
+          organization,
         },
-        recipient: {
-          id: ORG,
-          name: "KL Chess",
-          approval_status: "approved",
-          entity_type: "company",
-          registration_number: "202601000001",
-          agreement_version: ORGANIZER_AGREEMENT_VERSION,
-          agreement_accepted_at: "2026-08-03T00:00:00Z",
-        },
-        bank: {
-          bank_name: "Old Bank",
-          account_holder: "KL Chess",
-          account_number: "514100009999",
-          status: "verified",
-          is_active: false,
-        },
+        transfers: [],
         ...overrides,
       },
       error: null,
     },
   ];
 }
+
+const ORGANIZATION = {
+          id: ORG,
+          name: "KL Chess",
+          applications: [
+            {
+              id: 1,
+              status: "rejected",
+              entity_type: "society",
+              registration_number: "PPM-001",
+              registered_name: "Old Name",
+            },
+            {
+              id: 2,
+              status: "approved",
+              entity_type: "company",
+              registration_number: "202601000001",
+              registered_name: null,
+            },
+          ],
+          agreements: [
+            { version: "2020-01-01", accepted_at: "2020-01-02T00:00:00Z" },
+            {
+              version: ORGANIZER_AGREEMENT_VERSION,
+              accepted_at: "2026-08-03T00:00:00Z",
+            },
+          ],
+};
 
 function givenRpc({ cap = CAP, problem = null as string | null } = {}) {
   mockRpc.mockImplementation((name: string) =>
@@ -143,8 +174,8 @@ beforeEach(() => {
   tables.organization_documents = [
     {
       data: [
-        { id: "d1", doc_type: "ssm", storage_path: `${ORG}/ssm.pdf`, original_filename: "ssm.pdf" },
-        { id: "d2", doc_type: "other", storage_path: `${ORG}/x.pdf`, original_filename: null },
+        { id: "d1", storage_path: `${ORG}/ssm.pdf`, original_filename: "ssm.pdf" },
+        { id: "d2", storage_path: `${ORG}/x.pdf`, original_filename: null },
       ],
       error: null,
     },
@@ -155,13 +186,13 @@ beforeEach(() => {
 });
 
 describe("loadPayoutReview", () => {
-  it("returns null data for a payout that doesn't exist", async () => {
-    tables.payouts = [{ data: null, error: null }];
+  it("returns null data for a request that doesn't exist", async () => {
+    tables.early_payout_requests = [{ data: null, error: null }];
     expect(await loadPayoutReview(ID)).toEqual({ data: null, error: null });
   });
 
   it("reports a failed load", async () => {
-    tables.payouts = [{ data: null, error: { message: "db down" } }];
+    tables.early_payout_requests = [{ data: null, error: { message: "db down" } }];
     expect(await loadPayoutReview(ID)).toEqual({ data: null, error: "db down" });
   });
 
@@ -169,11 +200,11 @@ describe("loadPayoutReview", () => {
     await loadPayoutReview(ID);
     expect(mockRpc).toHaveBeenCalledWith("early_payout_cap", {
       p_tournament_id: T,
-      p_exclude_payout_id: ID,
+      p_exclude_request_id: ID,
     });
     expect(mockRpc).toHaveBeenCalledWith("early_payout_problem", {
       p_tournament_id: T,
-      p_exclude_payout_id: ID,
+      p_exclude_request_id: ID,
     });
   });
 
@@ -185,7 +216,7 @@ describe("loadPayoutReview", () => {
       account_number_last4: "1234",
       status: "verified",
       is_active: true,
-      bank_holder_name: null,
+      chip_bank_holder_name: null,
       name_check: "not_recorded",
     });
     expect(JSON.stringify(data)).not.toContain("514100001234");
@@ -201,20 +232,31 @@ describe("loadPayoutReview", () => {
           account_number: "514100001234",
           status: "name_mismatch",
           is_active: true,
-          bank_holder_name: "KL CHESS",
+          chip_bank_holder_name: "KL CHESS",
         },
         error: null,
       },
     ];
-    tables.organization_registered_names = [
-      { data: { registered_name: "KL Chess Sdn Bhd" }, error: null },
-    ];
+    givenPayout({}, {
+      id: ORG,
+      name: "KL Chess",
+      applications: [
+        {
+          id: 3,
+          status: "approved",
+          entity_type: "company",
+          registration_number: "202601000001",
+          registered_name: "KL Chess Sdn Bhd",
+        },
+      ],
+      agreements: [],
+    });
 
     const { data } = await loadPayoutReview(ID);
 
     expect(data?.organization.registered_name).toBe("KL Chess Sdn Bhd");
     expect(data?.bank_account).toMatchObject({
-      bank_holder_name: "KL CHESS",
+      chip_bank_holder_name: "KL CHESS",
       name_check: "mismatch",
       status: "name_mismatch",
     });
@@ -229,7 +271,7 @@ describe("loadPayoutReview", () => {
           account_number: "514100001234",
           status: "verified",
           is_active: true,
-          bank_holder_name: "KL CHESS",
+          chip_bank_holder_name: "KL CHESS",
         },
         error: null,
       },
@@ -241,8 +283,12 @@ describe("loadPayoutReview", () => {
     expect(data?.bank_account?.name_check).toBe("match");
   });
 
-  it("shows a reviewed request's recorded account instead", async () => {
-    givenPayout({ approval: "approved", reviewed_at: "2026-11-02T00:00:00Z" });
+  it("shows a reviewed request's transfer account instead", async () => {
+    givenPayout({
+      status: "approved",
+      reviewed_at: "2026-11-02T00:00:00Z",
+      transfers: [transfer()],
+    });
     const { data } = await loadPayoutReview(ID);
     expect(data?.bank_account).toMatchObject({ bank_name: "Old Bank", account_number_last4: "9999" });
     expect(JSON.stringify(data)).not.toContain("514100009999");
@@ -254,23 +300,28 @@ describe("loadPayoutReview", () => {
     const { data } = await loadPayoutReview(ID);
     expect(mockSign).toHaveBeenCalledWith(`${ORG}/ssm.pdf`, DOCUMENT_URL_TTL_SECONDS);
     expect(data?.documents).toEqual([
-      { id: "d1", doc_type: "ssm", original_filename: "ssm.pdf", url: "https://signed.test/ssm" },
-      { id: "d2", doc_type: "other", original_filename: null, url: null },
+      { id: "d1", original_filename: "ssm.pdf", url: "https://signed.test/ssm" },
+      { id: "d2", original_filename: null, url: null },
     ]);
   });
 
   it("says whether the agreement is current", async () => {
-    expect((await loadPayoutReview(ID)).data?.organization.agreement_current).toBe(true);
-    givenPayout({
-      recipient: {
-        id: ORG,
-        name: "KL Chess",
-        approval_status: "approved",
-        entity_type: "company",
-        registration_number: null,
-        agreement_version: "2020-01-01",
-        agreement_accepted_at: null,
-      },
+    const current = (await loadPayoutReview(ID)).data?.organization;
+    expect(current?.agreement_current).toBe(true);
+    expect(current?.agreement_version).toBe(ORGANIZER_AGREEMENT_VERSION);
+    expect(current?.agreement_accepted_at).toBe("2026-08-03T00:00:00Z");
+    expect(current).not.toHaveProperty("agreements");
+    expect(current).not.toHaveProperty("applications");
+    expect(current).toMatchObject({
+      application_status: "approved",
+      entity_type: "company",
+      registration_number: "202601000001",
+    });
+    givenPayout({}, {
+      id: ORG,
+      name: "KL Chess",
+      applications: [],
+      agreements: [{ version: "2020-01-01", accepted_at: "2020-01-02T00:00:00Z" }],
     });
     tables.organization_documents = [{ data: [], error: null }];
     expect((await loadPayoutReview(ID)).data?.organization.agreement_current).toBe(false);
@@ -288,16 +339,65 @@ describe("loadPayoutReview", () => {
     expect(data?.approval_blocked).toMatch(/more than can be paid early/);
   });
 
-  it("offers a re-send once approved, until the payout is out with CHIP", async () => {
-    expect((await loadPayoutReview(ID)).data?.can_resend).toBe(false);
+  it("offers a re-send of the transfer until it is out with CHIP", async () => {
+    const first = (await loadPayoutReview(ID)).data;
+    expect(first?.can_resend).toBe(false);
+    expect(first?.payout_id).toBeNull();
 
-    givenPayout({ approval: "approved", reviewed_at: "2026-11-02T00:00:00Z" });
+    const approved = { status: "approved", reviewed_at: "2026-11-02T00:00:00Z" };
+    givenPayout({ ...approved, transfers: [transfer()] });
     tables.organization_documents = [{ data: [], error: null }];
-    expect((await loadPayoutReview(ID)).data?.can_resend).toBe(true);
+    const pending = (await loadPayoutReview(ID)).data;
+    expect(pending?.can_resend).toBe(true);
+    expect(pending?.payout_id).toBe(PAYOUT);
 
-    givenPayout({ approval: "approved", status: "processing", chip_send_instruction_id: 8 });
+    givenPayout({
+      ...approved,
+      transfers: [transfer({ status: "processing", chip_send_instruction_id: 8 })],
+    });
     tables.organization_documents = [{ data: [], error: null }];
     expect((await loadPayoutReview(ID)).data?.can_resend).toBe(false);
+  });
+
+  it("reads the latest transfer, and offers a retry once it has failed", async () => {
+    givenPayout({
+      status: "approved",
+      reviewed_at: "2026-11-02T00:00:00Z",
+      transfers: [
+        transfer({ id: "old", status: "failed", failure_reason: "x", superseded_by: PAYOUT }),
+        transfer({ status: "failed", failure_reason: "x", created_at: "2026-11-03T00:00:00Z" }),
+      ],
+    });
+    const { data } = await loadPayoutReview(ID);
+    expect(data?.payout_id).toBe(PAYOUT);
+    expect(data?.status).toBe("failed");
+    expect(data?.can_retry).toBe(true);
+  });
+
+  it("reads the transfer that completed after all, not its stopped retry", async () => {
+    givenPayout({
+      status: "approved",
+      reviewed_at: "2026-11-02T00:00:00Z",
+      transfers: [
+        transfer({ status: "paid" }),
+        transfer({ id: "retry", status: "failed", failure_reason: "superseded_by_late_paid", created_at: "2026-11-03T00:00:00Z" }),
+      ],
+    });
+    const { data } = await loadPayoutReview(ID);
+    expect(data?.payout_id).toBe(PAYOUT);
+    expect(data?.status).toBe("paid");
+    expect(data?.can_retry).toBe(false);
+  });
+
+  it("gives a rejection's note as its reason", async () => {
+    givenPayout({
+      status: "rejected",
+      reviewed_at: "2026-11-02T00:00:00Z",
+      review_note: "Send the invoice first",
+    });
+    const { data } = await loadPayoutReview(ID);
+    expect(data?.request_status).toBe("rejected");
+    expect(data?.review_note).toBe("Send the invoice first");
   });
 
   it("names the requester", async () => {
@@ -307,10 +407,14 @@ describe("loadPayoutReview", () => {
 
   it("gives a failure in words, with the stored reason behind it for admins", async () => {
     givenPayout({
-      approval: "approved",
-      status: "failed",
+      status: "approved",
       reviewed_at: "2026-11-02T00:00:00Z",
-      failure_reason: 'chip_send_422: {"message":"bank account rejected"}',
+      transfers: [
+        transfer({
+          status: "failed",
+          failure_reason: 'chip_send_422: {"message":"bank account rejected"}',
+        }),
+      ],
     });
     const { data } = await loadPayoutReview(ID);
     expect(data?.failure_reason).toBe("The transfer could not be completed.");

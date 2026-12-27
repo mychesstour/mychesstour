@@ -28,13 +28,12 @@ beforeEach(() => {
 });
 
 describe("hasPaidRegistration", () => {
-  it("asks for a paid registration payment, the trigger's test", async () => {
+  it("asks for a paid checkout attempt, the trigger's test", async () => {
     await hasPaidRegistration(TOUR_ID);
-    expect(mockFrom).toHaveBeenCalledWith("payments");
+    expect(mockFrom).toHaveBeenCalledWith("checkout_attempts");
     const eqs = (builder.eq as ReturnType<typeof vi.fn>).mock.calls;
     expect(eqs).toEqual([
       ["tournament_id", TOUR_ID],
-      ["type", "registration"],
       ["status", "paid"],
     ]);
   });

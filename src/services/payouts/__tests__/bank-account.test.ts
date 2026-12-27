@@ -8,7 +8,7 @@ const { mockFrom, mockRpc, tables, updates, mockRegister, mockSendEmail } =
 
     function makeBuilder(table: string) {
       const b: Record<string, unknown> = {};
-      for (const m of ["select", "eq", "is", "lt", "order", "maybeSingle", "single"]) {
+      for (const m of ["select", "eq", "not", "is", "lt", "order", "limit", "maybeSingle", "single"]) {
         b[m] = vi.fn(() => b);
       }
       b.update = vi.fn((values: unknown) => {
@@ -93,7 +93,7 @@ function queueExpectedName(registeredName: string | null = null) {
     data: { account_holder: "KL Chess Club", organization_id: ORG_ID },
     error: null,
   });
-  queue("organization_registered_names", {
+  queue("organization_applications", {
     data: registeredName ? { registered_name: registeredName } : null,
     error: null,
   });
@@ -103,7 +103,7 @@ function queueNotifyData(
   status: "verified" | "rejected" | "name_mismatch",
   reason: string | null = null,
 ) {
-  queue("organization_memberships", {
+  queue("organization_staff", {
     data: [
       { user: { email: "Owner@x.com", first_name: "Olivia" }, roles: { name: "owner" } },
       { user: { email: "admin@x.com", first_name: "Adam" }, roles: { name: "admin" } },
@@ -456,11 +456,11 @@ describe("registerPendingBankAccounts", () => {
 
     const builder = mockFrom.mock.results[0].value as Record<string, ReturnType<typeof vi.fn>>;
     expect(mockFrom).toHaveBeenCalledWith("organization_bank_accounts");
-    expect(builder.select).toHaveBeenCalledWith("id, organizations!inner(approval_status)");
+    expect(builder.select).toHaveBeenCalledWith("id, organizations!inner(approved_at)");
     expect(builder.eq).toHaveBeenCalledWith("is_active", true);
     expect(builder.eq).toHaveBeenCalledWith("status", "pending");
     expect(builder.is).not.toHaveBeenCalled();
-    expect(builder.eq).toHaveBeenCalledWith("organizations.approval_status", "approved");
+    expect(builder.not).toHaveBeenCalledWith("organizations.approved_at", "is", null);
     expect(builder.lt).toHaveBeenCalledWith("created_at", "2026-11-17T00:45:00.000Z");
   });
 
@@ -574,108 +574,6 @@ describe("settleBankAccountVerification", () => {
     );
   });
 
-  it("checks a helper-entered account against the player's name, never the helper's (#718)", async () => {
-    queue("organization_bank_accounts", { data: null, error: null });
-    queue("player_bank_accounts", {
-      data: {
-        account_holder: "Hana Helper",
-        entered_by: "helper-1",
-        user: { first_name: "Aziz", last_name: "Adult" },
-      },
-      error: null,
-    });
-    mockRpc.mockResolvedValue({
-      data: {
-        owner: "player",
-        organization_id: null,
-        player_id: "u-1",
-        already_processed: false,
-        is_active: true,
-        status: "name_mismatch",
-      },
-      error: null,
-    });
-
-    await settleBankAccountVerification({
-      bankAccountId: BANK_ID,
-      chipBankAccountId: 85,
-      verified: true,
-      bankHolderName: "HANA HELPER",
-    });
-
-    expect(mockRpc).toHaveBeenCalledWith(
-      "settle_bank_account_verification",
-      expect.objectContaining({ p_name_matched: false }),
-    );
-  });
-
-  it("matches a helper-entered account held in the player's name (#718)", async () => {
-    queue("organization_bank_accounts", { data: null, error: null });
-    queue("player_bank_accounts", {
-      data: {
-        account_holder: "Aziz Adult",
-        entered_by: "helper-1",
-        user: { first_name: "Aziz", last_name: "Adult" },
-      },
-      error: null,
-    });
-    mockRpc.mockResolvedValue({
-      data: {
-        owner: "player",
-        organization_id: null,
-        player_id: "u-1",
-        already_processed: false,
-        is_active: true,
-        status: "verified",
-      },
-      error: null,
-    });
-
-    await settleBankAccountVerification({
-      bankAccountId: BANK_ID,
-      chipBankAccountId: 86,
-      verified: true,
-      bankHolderName: "AZIZ BIN ADULT",
-    });
-
-    expect(mockRpc).toHaveBeenCalledWith(
-      "settle_bank_account_verification",
-      expect.objectContaining({ p_name_matched: true }),
-    );
-  });
-
-  it("matches a player's account against the holder they submitted", async () => {
-    queue("organization_bank_accounts", { data: null, error: null });
-    queue("player_bank_accounts", {
-      data: { account_holder: "Ahmad bin Ali" },
-      error: null,
-    });
-    mockRpc.mockResolvedValue({
-      data: {
-        owner: "player",
-        organization_id: null,
-        player_id: "u-1",
-        already_processed: false,
-        is_active: true,
-        status: "verified",
-      },
-      error: null,
-    });
-
-    const res = await settleBankAccountVerification({
-      bankAccountId: BANK_ID,
-      chipBankAccountId: 84,
-      verified: true,
-      bankHolderName: "AHMAD B ALI",
-    });
-
-    expect(mockRpc).toHaveBeenCalledWith(
-      "settle_bank_account_verification",
-      expect.objectContaining({ p_name_matched: true, p_bank_holder_name: "AHMAD B ALI" }),
-    );
-    expect(res.playerVerdict).toEqual({ playerId: "u-1", verified: true });
-  });
-
   it("treats a verified answer with no name as a mismatch", async () => {
     queueExpectedName();
     await settleBankAccountVerification({
@@ -696,7 +594,7 @@ describe("settleBankAccountVerification", () => {
       verified: false,
       reason: "Non-Active Status",
     });
-    expect(mockFrom).not.toHaveBeenCalledWith("organization_registered_names");
+    expect(mockFrom).not.toHaveBeenCalledWith("organization_applications");
     expect(mockRpc).toHaveBeenCalledWith(
       "settle_bank_account_verification",
       expect.objectContaining({ p_verified: false, p_name_matched: false }),
@@ -716,29 +614,6 @@ describe("settleBankAccountVerification", () => {
     });
     expect(res).toEqual({ error: { code: "XX000", message: "db down" }, settled: false });
     expect(mockRpc).not.toHaveBeenCalled();
-  });
-
-  it("gives no player verdict while the account is under review", async () => {
-    queue("organization_bank_accounts", { data: null, error: null });
-    queue("player_bank_accounts", { data: { account_holder: "Ahmad" }, error: null });
-    mockRpc.mockResolvedValue({
-      data: {
-        owner: "player",
-        organization_id: null,
-        player_id: "u-1",
-        already_processed: false,
-        is_active: true,
-        status: "name_mismatch",
-      },
-      error: null,
-    });
-    const res = await settleBankAccountVerification({
-      bankAccountId: BANK_ID,
-      chipBankAccountId: 84,
-      verified: true,
-      bankHolderName: "SOMEONE ELSE",
-    });
-    expect(res).toEqual({ error: null, settled: true, status: "name_mismatch" });
   });
 
   it("returns the RPC error without emailing", async () => {
@@ -831,29 +706,6 @@ describe("reviewBankAccountName", () => {
     expect(mockSendEmail).toHaveBeenCalled();
   });
 
-  it("returns a player verdict for a player account", async () => {
-    mockRpc.mockResolvedValue({
-      data: {
-        owner: "player",
-        organization_id: null,
-        player_id: "u-1",
-        already_processed: false,
-        is_active: true,
-        status: "rejected",
-      },
-      error: null,
-    });
-
-    const res = await reviewBankAccountName({
-      bankAccountId: BANK_ID,
-      reviewerId: REVIEWER,
-      action: "reject",
-      note: "Not the player's account",
-    });
-
-    expect(res.playerVerdict).toEqual({ playerId: "u-1", verified: false });
-  });
-
   it("returns the RPC error", async () => {
     mockRpc.mockResolvedValue({
       data: null,
@@ -900,7 +752,7 @@ describe("notifyBankVerification", () => {
   });
 
   it("does nothing when member loading fails", async () => {
-    queue("organization_memberships", { data: null, error: { message: "x" } });
+    queue("organization_staff", { data: null, error: { message: "x" } });
     queue("organizations", { data: null, error: null });
     queue("organization_bank_accounts", { data: null, error: null });
     await notifyBankVerification(ORG_ID, BANK_ID);

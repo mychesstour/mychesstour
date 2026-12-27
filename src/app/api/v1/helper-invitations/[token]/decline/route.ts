@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/services/supabase/admin";
-import { getAuthClaims } from "@/services/supabase/permission";
 import { withAuditContext } from "@/services/supabase/audit-context";
 import {
   INVITATION_TOKEN_RE,
@@ -26,11 +25,8 @@ async function handlePost(
     );
   }
 
-  const claims = await getAuthClaims();
-
   const { data, error } = await supabaseAdmin.rpc("decline_helper_invitation", {
     p_token_hash: hashInvitationToken(token),
-    p_user_id: claims?.id ?? null,
   });
   if (error) return helperErrorResponse(error, "declining a helper invitation");
 

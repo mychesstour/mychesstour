@@ -35,10 +35,12 @@ vi.mock("@/services/commission/schedule", () => ({
 import { POST } from "../route";
 
 const ADMIN_USER_ID = "aaaaaaaa-0000-0000-0000-000000000001";
-const CHANGE_ID = "cccccccc-0000-0000-0000-000000000001";
+const CHANGE_ID = "4";
 
 const CANCELLED = {
-  id: CHANGE_ID,
+  id: 4,
+  plan: "standard",
+  min_cents: 200,
   rate: 9,
   effective_at: "2027-01-05T00:00:00+08:00",
   created_at: "2026-12-07T07:00:00Z",
@@ -72,8 +74,14 @@ beforeEach(() => {
 });
 
 describe("POST /api/v1/admin/commission-changes/[id]/cancel", () => {
-  it("rejects a malformed id", async () => {
-    expect((await cancel("nope")).status).toBe(400);
+  it.each([
+    "nope",
+    "0",
+    "1.5",
+    "32768",
+    "cccccccc-0000-0000-0000-000000000001",
+  ])("rejects the malformed id %s", async (id) => {
+    expect((await cancel(id)).status).toBe(400);
     expect(mockCancel).not.toHaveBeenCalled();
   });
 
@@ -93,7 +101,7 @@ describe("POST /api/v1/admin/commission-changes/[id]/cancel", () => {
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ data: CANCELLED });
     expect(mockCancel).toHaveBeenCalledWith({
-      changeId: CHANGE_ID,
+      changeId: 4,
       adminId: appIdFor(ADMIN_USER_ID),
     });
     expect(mockNotify).not.toHaveBeenCalled();

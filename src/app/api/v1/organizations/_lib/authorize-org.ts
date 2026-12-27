@@ -38,7 +38,7 @@ export async function authorizeOrgPermission(
 
   const { data: org, error } = await supabaseAdmin
     .from("organizations")
-    .select("id, approval_status")
+    .select("id, approved_at")
     .eq("id", orgId)
     .is("deleted_at", null)
     .maybeSingle();
@@ -53,7 +53,7 @@ export async function authorizeOrgPermission(
     };
   }
   if (!org) return fail("NOT_FOUND", errorText("orgNotFound"), 404);
-  if ((org as { approval_status: string }).approval_status !== "approved") {
+  if (org.approved_at === null) {
     return fail("FORBIDDEN", errorText("orgNotApproved"), 403);
   }
 

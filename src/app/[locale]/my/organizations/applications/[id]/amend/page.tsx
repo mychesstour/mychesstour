@@ -4,7 +4,12 @@ import { redirect } from "next/navigation";
 import { localePath } from "@/i18n/server";
 import NavBar from "@/components/NavBar";
 import { getAuthClaims } from "@/services/supabase/permission";
-import { supabaseAdmin } from "@/services/supabase/admin";
+import { createClient } from "@/services/supabase/server";
+import {
+  APPLICATIONS_EMBED,
+  latestApplication,
+} from "@/services/organizations/application";
+import { rejectedDocumentsDeletedAt } from "@/lib/organizations/document-retention";
 import ApplyForm, {
   type AmendApplication,
 } from "@/app/[locale]/organizations/apply/_components/ApplyForm";
@@ -46,52 +51,43 @@ export default async function AmendApplicationPage({
     redirect(await localePath(APPLICATIONS_PATH));
   }
 
-  const { data: org } = await supabaseAdmin
+  const supabase = await createClient();
+  const { data: org } = await supabase
     .from("organizations")
-    .select(
-      `id, name, description, links, email, phone, past_tournament_refs,
-       entity_type, registration_number, approval_status, rejection_reason`,
-    )
+    .select(`id, name, description, links, email, phone, ${APPLICATIONS_EMBED}`)
     .eq("id", id)
     .eq("created_by", claims.id)
     .is("deleted_at", null)
     .maybeSingle();
 
-  if (!org || org.approval_status !== "rejected") {
+  const application = latestApplication(org?.applications);
+  if (!org || application?.status !== "rejected") {
     redirect(await localePath(APPLICATIONS_PATH));
   }
 
-  const [{ data: documentRows }, { data: registeredNameRow }] =
-    await Promise.all([
-      supabaseAdmin
-        .from("organization_documents")
-        .select("id, doc_type, original_filename")
-        .eq("organization_id", id)
-        .order("created_at", { ascending: true }),
-      supabaseAdmin
-        .from("organization_registered_names")
-        .select("registered_name")
-        .eq("organization_id", id)
-        .maybeSingle(),
-    ]);
+  const { data: documentRows } = await supabase
+    .from("organization_documents")
+    .select("id, original_filename")
+    .eq("organization_id", id)
+    .order("created_at", { ascending: true });
 
   const amend: AmendApplication = {
     id: org.id,
-    rejectionReason: org.rejection_reason,
+    rejectionReason: application.review_note,
     name: org.name,
     description: org.description,
     links: org.links as AmendApplication["links"],
     email: org.email,
     phone: org.phone,
-    pastTournamentRefs: org.past_tournament_refs,
-    entityType: org.entity_type,
-    registrationNumber: org.registration_number,
-    registeredName:
-      (registeredNameRow as { registered_name: string } | null)
-        ?.registered_name ?? null,
+    pastTournamentRefs: application.past_tournament_refs,
+    entityType: application.entity_type,
+    registrationNumber: application.registration_number,
+    registeredName: application.registered_name,
+    documentsDeletedAt: application.reviewed_at
+      ? rejectedDocumentsDeletedAt(application.reviewed_at)
+      : null,
     documents: (documentRows ?? []).map((doc) => ({
       id: doc.id as string,
-      docType: doc.doc_type as string,
       originalFilename: doc.original_filename as string | null,
     })),
   };

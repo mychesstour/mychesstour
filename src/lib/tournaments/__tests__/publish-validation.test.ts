@@ -11,16 +11,16 @@ const COMPLETE: PublishableTournament = {
   name: "KL Open",
   venue_name: "Dewan",
   venue_state: "Selangor",
-  venue_address: "1 Jalan",
+  venue_city: "1 Jalan",
   start_date: "2026-12-01",
   end_date: "2026-12-02",
   registration_deadline: "2026-11-30T15:59:00+00:00",
-  format_type: "rapid",
+  time_control_category: "rapid",
   rounds: 7,
-  pairing_system: "swiss",
+  format: "swiss",
   base_minutes: 15,
   max_participants: 64,
-  entry_fees: { standard: { amount_cents: 5000 } },
+  entry_fees: [{ tier: "standard" }],
   prizes: null,
 };
 
@@ -31,39 +31,13 @@ describe("validatePublishable", () => {
     expect(validatePublishable(COMPLETE, opts)).toEqual([]);
   });
 
-  it("needs every funder's address for a platform pool, when contacts are given", () => {
-    const platform: PublishableTournament = {
-      ...COMPLETE,
-      prizes: {
-        categories: [
-          {
-            name: "Open",
-            funding: { source: "sponsor", funder_name: "ACME" },
-            entries: [{ place: "1st", amount_cents: 10000 }],
-          },
-        ],
-        distribution: "platform",
-      },
-    };
-    expect(validatePublishable(platform, opts)).toEqual([]);
-    expect(validatePublishable(platform, { ...opts, funderContacts: [] })).toEqual([
-      "ACME: add the email address their payment link is sent to",
-    ]);
-    expect(
-      validatePublishable(platform, {
-        ...opts,
-        funderContacts: [{ funder_name: "ACME", funder_email: "pay@acme.test" }],
-      }),
-    ).toEqual([]);
-  });
-
   it("reports blanked required fields", () => {
     expect(
-      validatePublishable({ ...COMPLETE, venue_address: "  " }, opts),
-    ).toEqual(["Venue address is required"]);
+      validatePublishable({ ...COMPLETE, venue_city: "  " }, opts),
+    ).toEqual(["Venue city is required"]);
   });
 
-  it("refuses a draft's unset dates, venue and capacity", () => {
+  it("refuses a draft's unset dates and venue, but not an unset limit", () => {
     expect(
       validatePublishable(
         {
@@ -81,7 +55,25 @@ describe("validatePublishable", () => {
       "Start date must be a future date",
       "End date is required",
       "Registration deadline must be a future date",
-      "Maximum participants must be at least 2",
+    ]);
+  });
+
+  it("refuses schedule items outside the dates", () => {
+    const item = {
+      title: "Round 1",
+      starts_at: "2026-12-02T09:00:00",
+      ends_at: "2026-12-02T13:00:00",
+    };
+    expect(
+      validatePublishable({ ...COMPLETE, schedule: [item] }, opts),
+    ).toEqual([]);
+    expect(
+      validatePublishable(
+        { ...COMPLETE, end_date: "2026-12-01", schedule: [item] },
+        opts,
+      ),
+    ).toEqual([
+      "Some schedule items fall outside the tournament's dates. Change the schedule or the dates.",
     ]);
   });
 

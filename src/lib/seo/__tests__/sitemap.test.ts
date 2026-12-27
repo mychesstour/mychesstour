@@ -38,12 +38,9 @@ describe("isInSitemap", () => {
     expect(isInSitemap(t, NOW)).toBe(true);
   });
 
-  it.each(["draft", "pending_funding", "cancelled"])(
-    "excludes a %s tournament",
-    (status) => {
-      expect(isInSitemap(tournament({ status }), NOW)).toBe(false);
-    },
-  );
+  it.each(["draft", "cancelled"])("excludes a %s tournament", (status) => {
+    expect(isInSitemap(tournament({ status }), NOW)).toBe(false);
+  });
 
   it("excludes a tournament with no slug", () => {
     expect(isInSitemap(tournament({ slug: null }), NOW)).toBe(false);

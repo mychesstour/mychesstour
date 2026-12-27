@@ -18,7 +18,7 @@ const { builders, mockFrom, mockRpc } = vi.hoisted(() => {
   const builders = {
     registrations: makeBuilder(),
     users: makeBuilder(),
-    player_profiles: makeBuilder(),
+    players: makeBuilder(),
   };
 
   return {
@@ -108,53 +108,82 @@ describe("loadRoster", () => {
       "confirmed",
       "pending_payment",
     ]);
-    expect(builders.registrations.order).toHaveBeenCalledWith("registered_at", {
-      ascending: true,
-    });
+    expect(
+      (builders.registrations.order as ReturnType<typeof vi.fn>).mock.calls,
+    ).toEqual([
+      ["confirmed_at", { ascending: true, nullsFirst: false }],
+      ["created_at", { ascending: true }],
+      ["id", { ascending: true }],
+    ]);
   });
 
   it("still loads when the sweep fails", async () => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
-    mockRpc.mockResolvedValue({ data: null, error: { message: "boom" } });
+    mockRpc.mockResolvedValueOnce({ data: null, error: { message: "boom" } });
 
     const result = await loadRoster(TOUR_ID, "rapid");
     expect(result).toEqual({ ok: true, entries: [] });
   });
 
-  it("joins each registration to its player, in registration order", async () => {
+  it("fails rather than list charged-back players as eligible", async () => {
+    mockRpc.mockImplementation((fn: string) =>
+      Promise.resolve(
+        fn === "charged_back_registrations"
+          ? { data: null, error: { message: "boom" } }
+          : { data: null, error: null },
+      ),
+    );
+    expect(await loadRoster(TOUR_ID, "rapid")).toEqual({
+      ok: false,
+      context: "charged_back_registrations",
+      error: { message: "boom" },
+    });
+  });
+
+  it("joins each registration to its player, dated by payment or, until paid, by checkout", async () => {
+    mockRpc.mockImplementation((fn: string) =>
+      Promise.resolve({
+        data:
+          fn === "charged_back_registrations"
+            ? [{ registration_id: "r1", dispute_lost: true }]
+            : null,
+        error: null,
+      }),
+    );
     builders.registrations.result = {
       data: [
         {
           id: "r1",
           player_id: ALICE,
-          fee_tier: "standard",
+          fee: { tier: "standard" },
           status: "confirmed",
-          registered_at: "2026-11-01T02:00:00+00:00",
+          created_at: "2026-11-01T02:00:00+00:00",
+          confirmed_at: "2026-11-05T02:00:00+00:00",
           player: {
             first_name: "Alice",
             last_name: "Tan",
             gender: "female",
             date_of_birth: "2008-03-14",
             nationality: "MY",
-            oku_status: "verified",
+            oku_verified: true,
             fide_id: 5701234,
-            mcf_id: 1234,
-            fide_name_verified: true,
+            national_rating_id: 1234,
             fide: {
-              standard_rating: 1800,
-              rapid_rating: 1750,
-              blitz_rating: null,
-              title: "WFM",
+              standard: 1800,
+              rapid: 1750,
+              blitz: null,
             },
+            fide_player: { name: "Tan, Alice", title: "WFM" },
             mcf: { rating: 1690 },
           },
         },
         {
           id: "r2",
           player_id: BOB,
-          fee_tier: "junior",
+          fee: { tier: "age_based" },
           status: "pending_payment",
-          registered_at: "2026-11-02T02:00:00+00:00",
+          created_at: "2026-11-02T02:00:00+00:00",
+          confirmed_at: null,
           player: { first_name: "Bob", last_name: "Lim" },
         },
       ],
@@ -179,11 +208,13 @@ describe("loadRoster", () => {
           is_oku: true,
           fide_id: 5701234,
           fide_rating: 1750,
-          mcf_id: 1234,
+          national_rating_id: 1234,
           national_rating: 1690,
-          fee_tier: "standard",
+          tier: "standard",
           status: "confirmed",
-          registered_at: "2026-11-01T02:00:00+00:00",
+          charged_back: true,
+          dispute_lost: true,
+          registered_at: "2026-11-05T02:00:00+00:00",
         },
         {
           index: 2,
@@ -198,28 +229,30 @@ describe("loadRoster", () => {
           is_oku: false,
           fide_id: null,
           fide_rating: null,
-          mcf_id: null,
+          national_rating_id: null,
           national_rating: null,
-          fee_tier: "junior",
+          tier: "age_based",
           status: "pending_payment",
+          charged_back: false,
+          dispute_lost: false,
           registered_at: "2026-11-02T02:00:00+00:00",
         },
       ],
     });
   });
 
-  it.each(["none", "pending", "rejected"])(
-    "only a verified OKU status counts, not %s",
-    async (okuStatus) => {
+  it.each([null, false])(
+    "only an approved OKU card counts, not oku_verified = %s",
+    async (okuVerified) => {
       builders.registrations.result = {
         data: [
           {
             id: "r1",
             player_id: ALICE,
-            fee_tier: "standard",
+            fee: { tier: "standard" },
             status: "confirmed",
-            registered_at: "2026-11-01T02:00:00+00:00",
-            player: { oku_status: okuStatus },
+            created_at: "2026-11-01T02:00:00+00:00",
+            player: { oku_verified: okuVerified },
           },
         ],
         error: null,
@@ -236,9 +269,9 @@ describe("loadRoster", () => {
         {
           id: "r1",
           player_id: ALICE,
-          fee_tier: "standard",
+          fee: { tier: "standard" },
           status: "confirmed",
-          registered_at: "2026-11-01T02:00:00+00:00",
+          created_at: "2026-11-01T02:00:00+00:00",
         },
       ],
       error: null,
@@ -249,14 +282,14 @@ describe("loadRoster", () => {
       builders.registrations.select as ReturnType<typeof vi.fn>
     ).mock.calls.join(",");
     expect(columns).not.toMatch(
-      /oku_document|oku_rejection|oku_review|email|bank|avatar/,
+      /oku_verifications|document_path|review_note|email|bank|avatar/,
     );
   });
 
   it("reads the players through the registrations, in one query", async () => {
     await loadRoster(TOUR_ID, "rapid");
     expect(mockFrom).not.toHaveBeenCalledWith("users");
-    expect(mockFrom).not.toHaveBeenCalledWith("player_profiles");
+    expect(mockFrom).not.toHaveBeenCalledWith("players");
   });
 
   it.each(["registrations"] as const)(
@@ -267,9 +300,9 @@ describe("loadRoster", () => {
           {
             id: "r1",
             player_id: ALICE,
-            fee_tier: "standard",
+            fee: { tier: "standard" },
             status: "confirmed",
-            registered_at: "2026-11-01T02:00:00+00:00",
+            created_at: "2026-11-01T02:00:00+00:00",
           },
         ],
         error: null,
@@ -286,7 +319,7 @@ describe("loadRoster", () => {
 describe("loadRoster audit scope (#470)", () => {
   it("expires stale payments as housekeeping: its own label, no actor", async () => {
     let headers: Headers | undefined;
-    mockRpc.mockImplementation(async () => {
+    mockRpc.mockImplementationOnce(async () => {
       headers = new Headers(withAuditHeaders()?.headers);
       return { data: null, error: null };
     });

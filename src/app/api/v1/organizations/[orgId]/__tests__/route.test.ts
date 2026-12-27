@@ -136,18 +136,18 @@ describe("PATCH /api/v1/organizations/[orgId]", () => {
       expect(res.status).toBe(404);
     });
 
-    it("403 without org.manage", async () => {
+    it("403 without org.update", async () => {
       mockPermissionRpc.mockResolvedValue({ data: false, error: null });
       const res = await PATCH(makePatch({ name: "X" }), params());
       expect(res.status).toBe(403);
       expect(builder.update).not.toHaveBeenCalled();
     });
 
-    it("checks org.manage for this organization", async () => {
+    it("checks org.update for this organization", async () => {
       await PATCH(makePatch({ name: "X" }), params());
       expect(mockPermissionRpc).toHaveBeenCalledWith("has_org_permission", {
         p_org_id: ORG_ID,
-        p_permission: "org.manage",
+        p_permission: "org.update",
       });
     });
   });
@@ -195,9 +195,11 @@ describe("PATCH /api/v1/organizations/[orgId]", () => {
     // Changing these after approval would silently invalidate the admin's KYB
     // decision, so the shape simply has no room for them.
     it.each([
-      ["entity_type", "individual"],
+      ["entity_type", "independent"],
       ["registration_number", "PPM-999"],
-      ["approval_status", "approved"],
+      ["past_tournament_refs", "KL Open 2025"],
+      ["approved_at", "2026-01-01T00:00:00Z"],
+      ["slug", "kl-chess"],
       ["agreement_version", "1999-01-01"],
     ])("never writes %s", async (field, value) => {
       await PATCH(makePatch({ name: "X", [field]: value }), params());

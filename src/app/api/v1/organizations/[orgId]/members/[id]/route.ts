@@ -1,4 +1,5 @@
 import { supabaseAdmin } from "@/services/supabase/admin";
+import { createClient } from "@/services/supabase/server";
 import {
   hasOrgPermission,
   getAuthClaims,
@@ -11,25 +12,26 @@ import { errorText, withRequestLocale } from "@/i18n/api-locale";
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-const VALID_ROLES = ["admin", "member"] as const;
+const VALID_ROLES = ["admin"] as const;
 type MemberRole = (typeof VALID_ROLES)[number];
 
 async function resolveOrgAccess(
   orgId: string,
   userId: string,
 ): Promise<NextResponse | null> {
+  const supabase = await createClient();
   const [
     { data: org, error: orgError },
     { count: memberCount, error: memberError },
   ] = await Promise.all([
     supabaseAdmin
       .from("organizations")
-      .select("id, approval_status")
+      .select("id, approved_at")
       .eq("id", orgId)
       .is("deleted_at", null)
       .single(),
-    supabaseAdmin
-      .from("organization_memberships")
+    supabase
+      .from("organization_staff")
       .select("*", { count: "exact", head: true })
       .eq("organization_id", orgId)
       .eq("user_id", userId),
@@ -55,7 +57,7 @@ async function resolveOrgAccess(
     );
   }
 
-  if (org.approval_status !== "approved") {
+  if (org.approved_at === null) {
     return NextResponse.json(
       {
         error: {
@@ -131,7 +133,7 @@ async function handlePatch(
   const accessResult = await resolveOrgAccess(orgId, claims.id);
   if (accessResult instanceof NextResponse) return accessResult;
 
-  const allowed = await hasOrgPermission(orgId, "org.manage");
+  const allowed = await hasOrgPermission(orgId, "staff.role.update");
   if (!allowed) {
     return NextResponse.json(
       {
@@ -177,7 +179,7 @@ async function handlePatch(
       {
         error: {
           code: "VALIDATION_ERROR",
-          message: errorText("roleAdminOrMember"),
+          message: errorText("roleMustBeAdmin"),
         },
       },
       { status: 400 },
@@ -186,8 +188,9 @@ async function handlePatch(
 
   const role = b.role as MemberRole;
 
-  const { data: membership, error: membershipError } = await supabaseAdmin
-    .from("organization_memberships")
+  const supabase = await createClient();
+  const { data: membership, error: membershipError } = await supabase
+    .from("organization_staff")
     .select("user_id")
     .eq("organization_id", orgId)
     .eq("user_id", id)
@@ -227,7 +230,7 @@ async function handlePatch(
   }
 
   const { error: updateError } = await supabaseAdmin
-    .from("organization_memberships")
+    .from("organization_staff")
     .update({ role_id: roleData.id })
     .eq("organization_id", orgId)
     .eq("user_id", id);
@@ -306,7 +309,7 @@ async function handleDelete(
   const accessResult = await resolveOrgAccess(orgId, claims.id);
   if (accessResult instanceof NextResponse) return accessResult;
 
-  const allowed = await hasOrgPermission(orgId, "org.manage");
+  const allowed = await hasOrgPermission(orgId, "staff.remove");
   if (!allowed) {
     return NextResponse.json(
       {
@@ -319,8 +322,9 @@ async function handleDelete(
     );
   }
 
-  const { data: membership, error: membershipError } = await supabaseAdmin
-    .from("organization_memberships")
+  const supabase = await createClient();
+  const { data: membership, error: membershipError } = await supabase
+    .from("organization_staff")
     .select("user_id")
     .eq("organization_id", orgId)
     .eq("user_id", id)
@@ -347,7 +351,7 @@ async function handleDelete(
   }
 
   const { error: deleteError } = await supabaseAdmin
-    .from("organization_memberships")
+    .from("organization_staff")
     .delete()
     .eq("organization_id", orgId)
     .eq("user_id", id);

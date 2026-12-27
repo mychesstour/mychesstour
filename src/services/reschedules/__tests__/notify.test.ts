@@ -6,6 +6,7 @@ const {
   mockSendRescheduled,
   mockSendReview,
   mockLoadContacts,
+  mockChargedBack,
 } = vi.hoisted(() => {
   const results: Record<string, { data: unknown; error: unknown }> = {};
   function builder(table: string) {
@@ -21,11 +22,15 @@ const {
     mockSendRescheduled: vi.fn(),
     mockSendReview: vi.fn(),
     mockLoadContacts: vi.fn(),
+    mockChargedBack: vi.fn(),
   };
 });
 
 vi.mock("@/services/supabase/admin", () => ({
   supabaseAdmin: { from: mockFrom },
+}));
+vi.mock("@/services/registrations/charged-back", () => ({
+  loadChargedBackIds: mockChargedBack,
 }));
 vi.mock("@/services/email/email", () => ({
   sendTournamentRescheduledEmail: mockSendRescheduled,
@@ -56,7 +61,8 @@ beforeEach(() => {
   vi.clearAllMocks();
   mockSendRescheduled.mockResolvedValue(undefined);
   mockSendReview.mockResolvedValue(undefined);
-  results.organization_memberships = {
+  mockChargedBack.mockResolvedValue({ ids: new Set(), error: null });
+  results.organization_staff = {
     data: [
       {
         user: { email: "Owner@x.com", first_name: "Olivia", locale: "ms" },
@@ -102,7 +108,7 @@ describe("loadOrgManagerRecipients", () => {
   });
 
   it("is null when the members can't be loaded", async () => {
-    results.organization_memberships = {
+    results.organization_staff = {
       data: null,
       error: { message: "boom" },
     };
@@ -141,7 +147,7 @@ describe("notifyRescheduleReviewers", () => {
   });
 
   it("sends nothing when managers can't be loaded", async () => {
-    results.organization_memberships = {
+    results.organization_staff = {
       data: null,
       error: { message: "boom" },
     };
@@ -182,7 +188,7 @@ describe("notifyRescheduledPlayers", () => {
   }
 
   it("emails each participant, their guardian and the payer once", async () => {
-    results.tournament_reschedule_choices = {
+    results.tournament_reschedule_responses = {
       data: [
         {
           registration: {
@@ -211,7 +217,7 @@ describe("notifyRescheduledPlayers", () => {
       ]),
     );
 
-    await notifyRescheduledPlayers("req-1", params);
+    await notifyRescheduledPlayers(4, params);
 
     expect(mockLoadContacts).toHaveBeenCalledWith(["u1", "u2"]);
     expect(mockSendRescheduled.mock.calls.map((c) => c[0])).toEqual([
@@ -241,23 +247,61 @@ describe("notifyRescheduledPlayers", () => {
     );
   });
 
+  it("says which players have no refund to choose", async () => {
+    const entry = (id: string, player: string, cents: number) => ({
+      registration: {
+        id,
+        tournament_id: "t1",
+        player_id: player,
+        payment: { gross_amount_cents: cents, payer: null },
+      },
+    });
+    results.tournament_reschedule_responses = {
+      data: [
+        entry("r1", "u1", 5000),
+        entry("r2", "u2", 0),
+        entry("r3", "u3", 5000),
+      ],
+      error: null,
+    };
+    mockChargedBack.mockResolvedValue({ ids: new Set(["r3"]), error: null });
+    mockLoadContacts.mockResolvedValue(
+      new Map([
+        ["u1", contacts("paid@x.com", "Pia")],
+        ["u2", contacts("free@x.com", "Fay")],
+        ["u3", contacts("disputed@x.com", "Dee")],
+      ]),
+    );
+
+    await notifyRescheduledPlayers(4, params);
+
+    expect(mockChargedBack).toHaveBeenCalledWith(["t1"]);
+    expect(
+      mockSendRescheduled.mock.calls.map((c) => [c[0], c[1].refund]),
+    ).toEqual([
+      ["paid@x.com", "available"],
+      ["free@x.com", "free"],
+      ["disputed@x.com", "charged_back"],
+    ]);
+  });
+
   it("sends nothing when the choices can't be loaded", async () => {
-    results.tournament_reschedule_choices = {
+    results.tournament_reschedule_responses = {
       data: null,
       error: { message: "boom" },
     };
-    await notifyRescheduledPlayers("req-1", params);
+    await notifyRescheduledPlayers(4, params);
     expect(mockLoadContacts).not.toHaveBeenCalled();
     expect(mockSendRescheduled).not.toHaveBeenCalled();
   });
 
   it("sends nothing when contacts can't be loaded", async () => {
-    results.tournament_reschedule_choices = {
+    results.tournament_reschedule_responses = {
       data: [{ registration: { player_id: "u1", payment: null } }],
       error: null,
     };
     mockLoadContacts.mockResolvedValue(null);
-    await notifyRescheduledPlayers("req-1", params);
+    await notifyRescheduledPlayers(4, params);
     expect(mockSendRescheduled).not.toHaveBeenCalled();
   });
 });

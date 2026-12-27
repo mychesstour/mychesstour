@@ -17,7 +17,7 @@ const SHORT_DATE: Intl.DateTimeFormatOptions = {
 };
 
 function knownRole(role: string): Role {
-  return role in ROLE_CONFIG ? (role as Role) : "member";
+  return role in ROLE_CONFIG ? (role as Role) : "admin";
 }
 
 interface Member {
@@ -34,7 +34,7 @@ export interface PendingInvitation {
   id: string;
   email: string;
   role: string;
-  invited_at: string;
+  sent_at: string;
   expires_at: string;
   days_left: number;
   expired: boolean;
@@ -47,6 +47,8 @@ interface Props {
   members: Member[];
   invitations?: PendingInvitation[];
   currentUserId: string;
+  canInvite?: boolean;
+  canRemove?: boolean;
 }
 
 // The shape POST .../members/invite answers with.
@@ -54,7 +56,7 @@ interface InviteResponse {
   id: string;
   email: string;
   role: string;
-  invited_at: string;
+  sent_at: string;
   expires_at: string;
   days_left: number;
   resent: boolean;
@@ -87,7 +89,7 @@ function toPending(data: InviteResponse, invitedBy: string | null): PendingInvit
     id: data.id,
     email: data.email,
     role: data.role,
-    invited_at: data.invited_at,
+    sent_at: data.sent_at,
     expires_at: data.expires_at,
     days_left: data.days_left,
     expired: false,
@@ -111,7 +113,7 @@ function PendingInvitationRow({
     null,
   );
   const roleConfig = getRoleConfig(invitation.role);
-  const invitedDate = new Date(invitation.invited_at).toLocaleDateString(
+  const invitedDate = new Date(invitation.sent_at).toLocaleDateString(
     locale,
     SHORT_DATE,
   );
@@ -187,19 +189,15 @@ function MemberCard({
   member,
   isCurrentUser,
   canManage,
-  onRoleChange,
   onRemove,
 }: {
   member: Member;
   isCurrentUser: boolean;
   canManage: boolean;
-  onRoleChange: (userId: string, newRole: "admin" | "member") => Promise<void>;
   onRemove: (userId: string) => void;
 }) {
   const t = useTranslations("OrgMembers");
   const locale = intlLocale(useLocale());
-  const [roleLoading, setRoleLoading] = useState(false);
-  const [roleError, setRoleError] = useState<string | null>(null);
 
   const fullName = [member.first_name, member.last_name]
     .filter(Boolean)
@@ -215,23 +213,6 @@ function MemberCard({
   );
 
   const roleConfig = getRoleConfig(member.role);
-
-  async function handleRoleSelect(newRole: "admin" | "member") {
-    if (newRole === member.role) return;
-    setRoleLoading(true);
-    setRoleError(null);
-    try {
-      await onRoleChange(member.user_id, newRole);
-    } catch (err) {
-      setRoleError(
-        err instanceof Error && err.message
-          ? err.message
-          : t("updateRoleFailed"),
-      );
-    } finally {
-      setRoleLoading(false);
-    }
-  }
 
   return (
     <div className="card flex flex-wrap items-center gap-4 px-5 py-4">
@@ -256,39 +237,23 @@ function MemberCard({
         <p className="font-lato text-text-disabled mt-0.5 text-xs">
           {t("joined", { date: joinedDate })}
         </p>
-        {roleError && (
-          <p className="font-lato mt-1 text-xs text-red-400">{roleError}</p>
-        )}
       </div>
 
-      {canManage ? (
-        <div className="flex shrink-0 items-center gap-2">
-          <select
-            value={member.role as "admin" | "member"}
-            onChange={(e) =>
-              handleRoleSelect(e.target.value as "admin" | "member")
-            }
-            disabled={roleLoading}
-            className="border-border bg-bg-base font-cinzel text-text-secondary focus:border-gold-dim rounded-md border px-2 py-1 text-xs font-bold tracking-widest uppercase focus:outline-none disabled:opacity-50"
-          >
-            <option value="admin">{t("roles.admin")}</option>
-            <option value="member">{t("roles.member")}</option>
-          </select>
-          <button
-            onClick={() => onRemove(member.user_id)}
-            disabled={roleLoading}
-            className="font-lato rounded-md border border-red-900/40 px-2 py-1 text-xs text-red-400 transition-colors duration-150 hover:border-red-400/60 hover:text-red-300 disabled:cursor-not-allowed disabled:opacity-40"
-          >
-            {t("remove")}
-          </button>
-        </div>
-      ) : (
+      <div className="flex shrink-0 items-center gap-2">
         <span
           className={`font-cinzel rounded-md px-2.5 py-1 text-xs font-bold tracking-widest whitespace-nowrap uppercase ${roleConfig.className}`}
         >
           {t(`roles.${knownRole(member.role)}`)}
         </span>
-      )}
+        {canManage && (
+          <button
+            onClick={() => onRemove(member.user_id)}
+            className="font-lato rounded-md border border-red-900/40 px-2 py-1 text-xs text-red-400 transition-colors duration-150 hover:border-red-400/60 hover:text-red-300 disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            {t("remove")}
+          </button>
+        )}
+      </div>
     </div>
   );
 }
@@ -302,7 +267,6 @@ function InviteBar({
 }) {
   const t = useTranslations("OrgMembers");
   const [email, setEmail] = useState("");
-  const [role, setRole] = useState<"admin" | "member">("member");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
@@ -315,7 +279,7 @@ function InviteBar({
     setSuccessMsg(null);
     setWarningMsg(null);
 
-    const result = await sendInvite(orgId, email, role);
+    const result = await sendInvite(orgId, email, "admin");
     if (!result.ok) {
       setError(result.message ?? t("sendFailed"));
     } else {
@@ -331,7 +295,6 @@ function InviteBar({
         );
       }
       setEmail("");
-      setRole("member");
     }
     setLoading(false);
   }
@@ -364,25 +327,6 @@ function InviteBar({
           />
         </div>
 
-        <div className="sm:w-36">
-          <label
-            htmlFor="invite-role"
-            className="font-lato text-text-muted mb-1 block text-xs"
-          >
-            {t("role")}
-          </label>
-          <select
-            id="invite-role"
-            value={role}
-            onChange={(e) => setRole(e.target.value as "admin" | "member")}
-            disabled={loading}
-            className="border-border bg-bg-base font-lato text-text-primary focus:border-gold-dim w-full rounded-md border px-3 py-2 text-sm focus:outline-none disabled:opacity-50"
-          >
-            <option value="admin">{t("roles.admin")}</option>
-            <option value="member">{t("roles.member")}</option>
-          </select>
-        </div>
-
         <button
           type="submit"
           disabled={loading || !email.trim()}
@@ -411,6 +355,8 @@ export default function MembersClient({
   members,
   invitations = [],
   currentUserId,
+  canInvite = false,
+  canRemove = false,
 }: Props) {
   const t = useTranslations("OrgMembers");
   const [memberList, setMemberList] = useState<Member[]>(members);
@@ -419,7 +365,6 @@ export default function MembersClient({
   const [removeError, setRemoveError] = useState<string | null>(null);
 
   const currentMember = memberList.find((m) => m.user_id === currentUserId);
-  const isOwner = currentMember?.role === "owner";
   const currentUserName = currentMember
     ? [currentMember.first_name, currentMember.last_name].filter(Boolean).join(" ") ||
       null
@@ -456,26 +401,6 @@ export default function MembersClient({
     } catch {
       return t("unexpected");
     }
-  }
-
-  async function handleRoleChange(userId: string, newRole: "admin" | "member") {
-    const res = await fetch(
-      `/api/v1/organizations/${orgId}/members/${userId}`,
-      {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ role: newRole }),
-      },
-    );
-
-    const json = await res.json();
-    if (!res.ok) {
-      throw new Error(json.error?.message ?? t("updateRoleFailed"));
-    }
-
-    setMemberList((prev) =>
-      prev.map((m) => (m.user_id === userId ? { ...m, role: newRole } : m)),
-    );
   }
 
   function handleRemove(userId: string) {
@@ -522,9 +447,9 @@ export default function MembersClient({
         </p>
       </div>
 
-      {isOwner && <InviteBar orgId={orgId} onInvited={upsertInvitation} />}
+      {canInvite && <InviteBar orgId={orgId} onInvited={upsertInvitation} />}
 
-      {isOwner && invitationList.length > 0 && (
+      {canInvite && invitationList.length > 0 && (
         <div className="mb-6">
           <p className="font-cinzel text-gold-muted mb-3 text-xs font-bold tracking-widest uppercase">
             {t("pending", { count: invitationList.length })}
@@ -554,7 +479,7 @@ export default function MembersClient({
           {t("permissions")}
         </p>
         <div className="flex flex-col gap-1.5">
-          {(["owner", "admin", "member"] as Role[]).map((role) => {
+          {(["owner", "admin"] as Role[]).map((role) => {
             const config = ROLE_CONFIG[role];
             return (
               <div key={role} className="flex items-start gap-2">
@@ -585,14 +510,13 @@ export default function MembersClient({
           {memberList.map((member) => {
             const isCurrentUser = member.user_id === currentUserId;
             const canManage =
-              isOwner && !isCurrentUser && member.role !== "owner";
+              canRemove && !isCurrentUser && member.role !== "owner";
             return (
               <MemberCard
                 key={member.user_id}
                 member={member}
                 isCurrentUser={isCurrentUser}
                 canManage={canManage}
-                onRoleChange={handleRoleChange}
                 onRemove={handleRemove}
               />
             );

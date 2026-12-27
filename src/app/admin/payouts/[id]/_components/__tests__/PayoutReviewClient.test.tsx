@@ -14,22 +14,22 @@ vi.mock("next/navigation", () => ({
 const mockFetch = vi.fn();
 vi.stubGlobal("fetch", mockFetch);
 
-const ID = "bbbbbbbb-0000-0000-0000-000000000001";
+const ID = 7;
+const PAYOUT = "bbbbbbbb-0000-0000-0000-000000000001";
 
 function makeReview(overrides: Partial<PayoutReview> = {}): PayoutReview {
   return {
     id: ID,
-    kind: "early",
-    approval: "pending",
+    payout_id: null,
+    request_status: "pending",
     status: "pending",
     amount_cents: 400000,
-    settled_amount_cents: null,
     request_seq: 1,
     reason: "Venue deposit",
-    rejection_reason: null,
+    review_note: null,
     failure_reason: null,
     failure_detail: null,
-    created_at: "2026-11-01T02:00:00Z",
+    requested_at: "2026-11-01T02:00:00Z",
     reviewed_at: null,
     requested_by: { name: "Olivia Tan", email: "olivia@club.test" },
     reviewed_by: null,
@@ -44,7 +44,7 @@ function makeReview(overrides: Partial<PayoutReview> = {}): PayoutReview {
     organization: {
       id: "o1",
       name: "Selangor Chess",
-      approval_status: "approved",
+      application_status: "approved",
       entity_type: "society",
       registration_number: "PPM-001",
       agreement_version: "2026-08-02",
@@ -58,11 +58,11 @@ function makeReview(overrides: Partial<PayoutReview> = {}): PayoutReview {
       account_number_last4: "1234",
       status: "verified",
       is_active: true,
-      bank_holder_name: "PERSATUAN CATUR SELANGOR",
+      chip_bank_holder_name: "PERSATUAN CATUR SELANGOR",
       name_check: "match",
     },
     documents: [
-      { id: "d1", doc_type: "ros", original_filename: "ros.pdf", url: "https://signed.test/ros" },
+      { id: "d1", original_filename: "ros.pdf", url: "https://signed.test/ros" },
     ],
     cap: {
       net_revenue_cents: 1000000,
@@ -76,6 +76,7 @@ function makeReview(overrides: Partial<PayoutReview> = {}): PayoutReview {
     },
     approval_blocked: null,
     can_resend: false,
+    can_retry: false,
     ...overrides,
   };
 }
@@ -83,7 +84,7 @@ function makeReview(overrides: Partial<PayoutReview> = {}): PayoutReview {
 beforeEach(() => {
   mockFetch.mockResolvedValue({
     ok: true,
-    json: async () => ({ data: { approval: "approved", outcome: "sent" } }),
+    json: async () => ({ data: { request_status: "approved", outcome: "sent" } }),
   });
 });
 
@@ -100,16 +101,36 @@ describe("PayoutReviewClient", () => {
     });
     render(
       <PayoutReviewClient
-        review={makeReview({ approval: "approved", can_resend: true })}
+        review={makeReview({ request_status: "approved", payout_id: PAYOUT, can_resend: true })}
       />,
     );
     fireEvent.click(screen.getByRole("button", { name: "Retry send" }));
     await waitFor(() => expect(screen.getByRole("status")).toBeTruthy());
-    expect(mockFetch).toHaveBeenCalledWith(`/api/v1/admin/payouts/${ID}/send`, {
+    expect(mockFetch).toHaveBeenCalledWith(`/api/v1/admin/payouts/${PAYOUT}/send`, {
       method: "POST",
     });
     expect(screen.getByRole("status").textContent).toMatch(/Sent to CHIP/);
     expect(mockRefresh).toHaveBeenCalled();
+  });
+
+  it("retries a failed transfer by queueing the request again", async () => {
+    render(
+      <PayoutReviewClient
+        review={makeReview({
+          request_status: "approved",
+          status: "failed",
+          payout_id: PAYOUT,
+          can_retry: true,
+        })}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Retry send" }));
+    await waitFor(() => expect(mockFetch).toHaveBeenCalled());
+    expect(mockFetch).toHaveBeenCalledWith("/api/v1/admin/payouts", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ tournament_id: "t1", early_payout_request_id: ID }),
+    });
   });
 
   it("offers no retry for a payout that can't be re-sent", () => {
@@ -177,7 +198,7 @@ describe("PayoutReviewClient", () => {
           bank_account: {
             ...makeReview().bank_account!,
             status: "name_mismatch",
-            bank_holder_name: "SOMEONE ELSE",
+            chip_bank_holder_name: "SOMEONE ELSE",
             name_check: "mismatch",
           },
         })}
@@ -243,7 +264,7 @@ describe("PayoutReviewClient", () => {
     await waitFor(() => expect(mockFetch).toHaveBeenCalled());
     expect(JSON.parse(mockFetch.mock.calls[0][1].body)).toEqual({
       action: "reject",
-      rejection_reason: "Send the invoice",
+      review_note: "Send the invoice",
     });
   });
 
@@ -263,8 +284,8 @@ describe("PayoutReviewClient", () => {
     render(
       <PayoutReviewClient
         review={makeReview({
-          approval: "rejected",
-          rejection_reason: "Send the invoice",
+          request_status: "rejected",
+          review_note: "Send the invoice",
           reviewed_at: "2026-11-02T00:00:00Z",
           reviewed_by: { name: "Hafiz" },
         })}
@@ -282,7 +303,7 @@ describe("PayoutReviewClient", () => {
     render(
       <PayoutReviewClient
         review={makeReview({
-          approval: "approved",
+          request_status: "approved",
           status: "failed",
           reviewed_at: "2026-11-02T00:00:00Z",
           failure_reason: "The transfer was rejected during processing.",

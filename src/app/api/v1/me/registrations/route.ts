@@ -3,8 +3,8 @@ import {
   getAuthClaims,
 } from "@/services/supabase/permission";
 import { supabaseAdmin } from "@/services/supabase/admin";
+import { loadChargedBackIds } from "@/services/registrations/charged-back";
 import { NextRequest, NextResponse } from "next/server";
-import type { EntryFees } from "@/app/[locale]/tournaments/types";
 import { internalErrorResponse } from "@/lib/http/internal-error";
 import { registrationRefund, refundState } from "@/lib/refunds/state";
 import { resolveTimeZone } from "@/lib/tournaments/datetime";
@@ -12,7 +12,10 @@ import { withAuditContext } from "@/services/supabase/audit-context";
 import { listDependents } from "@/services/guardianship/dependents";
 import { Constants, type Enums } from "@/services/supabase/database";
 import { errorText, withRequestLocale } from "@/i18n/api-locale";
-import { reschedulesFor } from "@/services/reschedules/registrations";
+import {
+  reschedulesFor,
+  type RegistrationReschedule,
+} from "@/services/reschedules/registrations";
 import { formatOf, timeControlOf } from "@/lib/tournaments/format";
 
 type RegistrationStatus = Enums<"registration_status">;
@@ -24,7 +27,7 @@ const VALID_STATUSES: ReadonlySet<string> = new Set(
 function isRegistrationStatus(value: string): value is RegistrationStatus {
   return VALID_STATUSES.has(value);
 }
-const VALID_SORT = new Set(["start_date", "registered_at", "confirmed_at"]);
+const VALID_SORT = new Set(["start_date", "created_at", "confirmed_at"]);
 const VALID_ORDER = new Set(["asc", "desc"]);
 
 type TournamentRow = {
@@ -36,19 +39,19 @@ type TournamentRow = {
   timezone: string;
   venue_name: string;
   venue_state: string;
-  format_type: string | null;
+  time_control_category: string | null;
   rounds: number | null;
-  pairing_system: string | null;
+  format: string | null;
   base_minutes: number;
   increment_seconds: number;
   delay_seconds: number;
-  entry_fees: EntryFees;
   status: string;
 };
 
 type RefundRow = {
-  refund_amount_cents: number;
-  requested_at: string;
+  payment_id: number;
+  created_at: string;
+  payment: { gross_amount_cents: number };
   processed_at: string | null;
   failed_at: string | null;
 };
@@ -56,14 +59,23 @@ type RefundRow = {
 type RegistrationRow = {
   id: string;
   player_id: string | null;
-  fee_tier: string;
+  fee: { tier: string; amount_cents: number };
   status: string;
-  registered_at: string;
+  cancellation_reason: string | null;
+  created_at: string;
   confirmed_at: string | null;
-  current_payment_id: string | null;
+  current_payment_id: number | null;
+  current_payment: { gross_amount_cents: number } | null;
   tournaments: TournamentRow;
   refunds: RefundRow[] | null;
 };
+
+function withRefundable(
+  reschedule: RegistrationReschedule | null,
+  refundable: boolean,
+): (RegistrationReschedule & { refundable: boolean }) | null {
+  return reschedule ? { ...reschedule, refundable } : null;
+}
 
 async function paidTogether(
   rows: RegistrationRow[],
@@ -72,7 +84,7 @@ async function paidTogether(
 ): Promise<Map<string, string[]>> {
   const paymentIds = rows
     .map((r) => r.current_payment_id)
-    .filter((id): id is string => !!id);
+    .filter((id): id is number => id !== null);
   if (paymentIds.length === 0) return new Map();
 
   const { data } = await supabaseAdmin
@@ -80,9 +92,7 @@ async function paidTogether(
     .select("id, checkout_attempt_id")
     .in("id", paymentIds);
   const attemptOf = new Map(
-    ((data ?? []) as { id: string; checkout_attempt_id: string | null }[])
-      .filter((p) => p.checkout_attempt_id)
-      .map((p) => [p.id, p.checkout_attempt_id as string]),
+    (data ?? []).map((p) => [p.id, p.checkout_attempt_id]),
   );
 
   const byAttempt = new Map<string, RegistrationRow[]>();
@@ -212,18 +222,20 @@ async function handleGet(request: NextRequest): Promise<NextResponse> {
   let query = supabaseAdmin
     .from("registrations")
     .select(
-      `id, player_id, fee_tier, status, registered_at, confirmed_at, current_payment_id,
+      `id, player_id, status, cancellation_reason, created_at, confirmed_at, current_payment_id,
+      fee:tournament_entry_fees!registrations_tournament_id_entry_fee_id_fkey(tier, amount_cents),
+      current_payment:payments!current_payment_id(gross_amount_cents),
       tournaments!inner (
-        id, slug, name, start_date, end_date, timezone, venue_name, venue_state, format_type, rounds, pairing_system, base_minutes, increment_seconds, delay_seconds, entry_fees, status
+        id, slug, name, start_date, end_date, timezone, venue_name, venue_state, time_control_category, rounds, format, base_minutes, increment_seconds, delay_seconds, status
       ),
-      refunds (refund_amount_cents, requested_at, processed_at, failed_at)`,
+      refunds!refunds_registration_id_fkey (payment_id, created_at, processed_at, failed_at, payment:payments!refunds_payment_id_registration_id_fkey(gross_amount_cents))`,
     )
     .in("player_id", playerIds)
     // Deterministic base order so equal sort keys (e.g. same start_date) resolve
     // to a stable "most recently registered first" tiebreak. The requested sort
     // is applied in-memory below because `start_date` lives on the joined
     // tournaments table, which PostgREST cannot use to order the parent rows.
-    .order("registered_at", { ascending: false });
+    .order("created_at", { ascending: false });
 
   if (statuses) {
     query = query.in("status", statuses);
@@ -239,8 +251,9 @@ async function handleGet(request: NextRequest): Promise<NextResponse> {
   }
 
   const rows = (data ?? []) as RegistrationRow[];
-  const [paidWith, reschedules] = await Promise.all([
+  const [paidWith, chargedBack, reschedules] = await Promise.all([
     paidTogether(rows, selfPlayerId, dependentNames),
+    loadChargedBackIds([...new Set(rows.map((r) => r.tournaments.id))]),
     reschedulesFor(
       rows.map((r) => ({
         id: r.id,
@@ -251,21 +264,17 @@ async function handleGet(request: NextRequest): Promise<NextResponse> {
     ),
   ]);
 
-  const formatted = rows.map((row) => {
-    const fees = row.tournaments.entry_fees;
-    let entry_fee_cents: number | null = null;
-    if (fees) {
-      if (row.fee_tier === "standard") {
-        entry_fee_cents = fees.standard?.amount_cents ?? null;
-      } else {
-        const tier = fees.additional?.find((t) => t.type === row.fee_tier);
-        entry_fee_cents = tier?.amount_cents ?? null;
-      }
-    }
+  if (chargedBack.error) {
+    console.error(
+      "GET /api/v1/me/registrations: failed to check chargebacks (continuing)",
+      chargedBack.error,
+    );
+  }
 
-    // Today only a tournament cancellation creates a refund (#477), so this is
-    // how a player follows the money the cancellation email promised (#511).
-    const refund = registrationRefund(row.refunds);
+  const formatted = rows.map((row) => {
+    // The refund of the entry itself: how a player follows the money the
+    // cancellation email promised (#511). An extra payment's refund isn't shown.
+    const refund = registrationRefund(row.refunds, row.current_payment_id);
 
     const dependentName = dependentNames.get(row.player_id ?? "");
 
@@ -290,18 +299,24 @@ async function handleGet(request: NextRequest): Promise<NextResponse> {
         time_control: timeControlOf(row.tournaments),
         status: row.tournaments.status,
       },
-      fee_tier: row.fee_tier,
-      entry_fee_cents,
+      tier: row.fee.tier,
+      entry_fee_cents:
+        row.current_payment?.gross_amount_cents ?? row.fee.amount_cents,
       status: row.status,
-      registered_at: row.registered_at,
+      cancellation_reason: row.cancellation_reason,
+      created_at: row.created_at,
       confirmed_at: row.confirmed_at,
       paid_with: paidWith.get(row.id) ?? [],
-      reschedule: reschedules.get(row.id) ?? null,
-      refund: refund
+      reschedule: withRefundable(
+        reschedules.get(row.id) ?? null,
+        (row.current_payment?.gross_amount_cents ?? 0) > 0 &&
+          !chargedBack.ids.has(row.id),
+      ),
+      refund: refund && (refund.processed_at || !chargedBack.ids.has(row.id))
         ? {
             state: refundState(refund),
-            amount_cents: refund.refund_amount_cents,
-            requested_at: refund.requested_at,
+            amount_cents: refund.payment.gross_amount_cents,
+            created_at: refund.created_at,
             processed_at: refund.processed_at,
           }
         : null,
@@ -311,7 +326,7 @@ async function handleGet(request: NextRequest): Promise<NextResponse> {
   const sortKey = (item: (typeof formatted)[number]): string => {
     if (sort === "start_date") return item.tournament.start_date;
     if (sort === "confirmed_at") return item.confirmed_at ?? "";
-    return item.registered_at;
+    return item.created_at;
   };
   const direction = order === "asc" ? 1 : -1;
   // Stable sort (V8) keeps the DB tiebreak order for equal keys.

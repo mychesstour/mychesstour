@@ -13,20 +13,9 @@ import type {
   OrgLinks,
   PlayerProfile,
 } from "../page";
+import { ORG_ENTITY_LABELS } from "@/lib/reference/org-entity";
 
-const ENTITY_LABELS: Record<string, string> = {
-  company: "Company (Sdn Bhd / Enterprise)",
-  society: "Society / Association",
-  individual: "Individual organizer",
-};
-
-const DOC_LABELS: Record<string, string> = {
-  ssm: "SSM registration",
-  ros: "ROS registration",
-  authorization_letter: "Authorization letter",
-  identity_document: "Identity document",
-  other: "Other supporting document",
-};
+const ENTITY_LABELS: Record<string, string> = ORG_ENTITY_LABELS;
 
 const BANK_STATUS_LABELS: Record<string, string> = {
   pending: "Awaiting verification",
@@ -62,8 +51,8 @@ const EVENT_LABELS: Record<ApplicationEvent["event"], string> = {
 
 /**
  * Every submission and decision on the application, oldest first (#582). A
- * resubmission clears the rejection on the application itself, so this is
- * where the reviewer sees what was asked for last time.
+ * resubmission is a new application row (#1095), so this is where the
+ * reviewer sees what was asked for last time.
  */
 function ApplicationHistory({ history }: { history: ApplicationEvent[] }) {
   return (
@@ -90,10 +79,10 @@ function ApplicationHistory({ history }: { history: ApplicationEvent[] }) {
                 minute: "2-digit",
               })}
               {entry.actor &&
-                ` · ${entry.actor.first_name} ${entry.actor.last_name}`}
+                ` · ${[entry.actor.first_name, entry.actor.last_name].filter(Boolean).join(" ")}`}
             </span>
-            {entry.reason && (
-              <p className="text-text-secondary mt-0.5">{entry.reason}</p>
+            {entry.review_note && (
+              <p className="text-text-secondary mt-0.5">{entry.review_note}</p>
             )}
           </li>
         ))}
@@ -168,6 +157,7 @@ export default function ApplicationDetailClient({ application }: Props) {
   const [isPending, startTransition] = useTransition();
   const [showRejectForm, setShowRejectForm] = useState(false);
   const [rejectionReason, setRejectionReason] = useState("");
+  const [sportsBodyVerified, setSportsBodyVerified] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
 
   const appliedDate = new Date(application.created_at).toLocaleDateString(
@@ -181,7 +171,7 @@ export default function ApplicationDetailClient({ application }: Props) {
   );
 
   const applicant = application.applicant;
-  const profile = getPlayerProfile(applicant?.player_profiles);
+  const profile = getPlayerProfile(applicant?.players);
 
   async function handleApprove() {
     setActionError(null);
@@ -189,7 +179,10 @@ export default function ApplicationDetailClient({ application }: Props) {
       const res = await fetch(`/api/v1/admin/applications/${application.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "approve" }),
+        body: JSON.stringify({
+          action: "approve",
+          sports_body_verified: sportsBodyVerified,
+        }),
       });
       if (!res.ok) {
         const json = await res.json().catch(() => ({}));
@@ -213,7 +206,7 @@ export default function ApplicationDetailClient({ application }: Props) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           action: "reject",
-          rejection_reason: rejectionReason.trim(),
+          review_note: rejectionReason.trim(),
         }),
       });
       if (!res.ok) {
@@ -239,11 +232,11 @@ export default function ApplicationDetailClient({ application }: Props) {
         <h1 className="font-cinzel text-text-primary text-2xl font-bold tracking-wide">
           {application.name}
         </h1>
-        <StatusBadge status={application.approval_status} />
+        <StatusBadge status={application.status} />
       </div>
 
       {/* Action bar */}
-      {application.approval_status === "pending" && (
+      {application.status === "pending" && (
         <div className="card mb-4 flex flex-wrap items-center gap-3 px-5 py-4">
           <span className="font-lato text-text-muted text-sm">
             Applied on {appliedDate} at {appliedTime}
@@ -257,6 +250,17 @@ export default function ApplicationDetailClient({ application }: Props) {
               </>
             )}
           </span>
+          {application.entity_type === "sports_body" && (
+            <label className="font-lato text-text-secondary flex items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                checked={sportsBodyVerified}
+                onChange={(e) => setSportsBodyVerified(e.target.checked)}
+                disabled={isPending}
+              />
+              Verified national or state sports body (sports body pricing)
+            </label>
+          )}
           <div className="ml-auto flex gap-2">
             <button
               type="button"
@@ -282,7 +286,7 @@ export default function ApplicationDetailClient({ application }: Props) {
       )}
 
       {/* Rejection reason form */}
-      {showRejectForm && application.approval_status === "pending" && (
+      {showRejectForm && application.status === "pending" && (
         <div className="bg-danger/10 border-danger/20 mb-4 rounded-lg border p-4">
           <p className="font-lato text-danger mb-3 text-sm font-semibold">
             Rejection Reason
@@ -327,17 +331,16 @@ export default function ApplicationDetailClient({ application }: Props) {
       )}
 
       {/* Rejection reason display (already rejected) */}
-      {application.approval_status === "rejected" &&
-        application.rejection_reason && (
-          <div className="bg-danger/10 border-danger/20 mb-4 rounded-lg border p-4">
-            <p className="font-lato text-danger mb-1 text-xs font-semibold tracking-wide uppercase">
-              Rejection Reason
-            </p>
-            <p className="font-lato text-text-primary text-sm">
-              {application.rejection_reason}
-            </p>
-          </div>
-        )}
+      {application.status === "rejected" && application.review_note && (
+        <div className="bg-danger/10 border-danger/20 mb-4 rounded-lg border p-4">
+          <p className="font-lato text-danger mb-1 text-xs font-semibold tracking-wide uppercase">
+            Rejection Reason
+          </p>
+          <p className="font-lato text-text-primary text-sm">
+            {application.review_note}
+          </p>
+        </div>
+      )}
 
       {application.history.length > 0 && (
         <ApplicationHistory history={application.history} />
@@ -390,7 +393,9 @@ export default function ApplicationDetailClient({ application }: Props) {
               </DetailRow>
               <DetailRow label="Bank's Holder Name">
                 <BankHolderNameCheck
-                  bankHolderName={application.bank_account.bank_holder_name}
+                  bankHolderName={
+                    application.bank_account.chip_bank_holder_name
+                  }
                   check={application.bank_account.name_check}
                   underReview={
                     application.bank_account.status === "name_mismatch"
@@ -435,7 +440,7 @@ export default function ApplicationDetailClient({ application }: Props) {
                 </DetailRow>
               )}
               {application.bank_account.waiting &&
-                application.approval_status === "approved" && (
+                application.status === "approved" && (
                   <div className="pt-2">
                     <RetryRegistrationButton
                       bankAccountId={application.bank_account.id}
@@ -488,9 +493,6 @@ export default function ApplicationDetailClient({ application }: Props) {
               <div className="flex flex-col gap-1">
                 {application.documents.map((doc) => (
                   <span key={doc.id}>
-                    <span className="text-text-muted">
-                      {DOC_LABELS[doc.doc_type] ?? doc.doc_type}:
-                    </span>{" "}
                     {doc.url ? (
                       <a
                         href={doc.url}
@@ -587,8 +589,8 @@ export default function ApplicationDetailClient({ application }: Props) {
                       <span
                         className="ml-2 rounded bg-amber-500/15 px-1.5 py-0.5 text-xs font-semibold text-amber-500"
                         title={
-                          profile.fide_verified_name
-                            ? `FIDE lists this ID as "${profile.fide_verified_name}"`
+                          profile.fide_name
+                            ? `FIDE lists this ID as "${profile.fide_name}"`
                             : undefined
                         }
                       >

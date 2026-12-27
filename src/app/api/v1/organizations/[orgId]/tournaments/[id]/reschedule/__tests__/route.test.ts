@@ -3,10 +3,10 @@ import { NextRequest, NextResponse } from "next/server";
 
 const { builders, mockFrom, mockAuthorize, mockHasPaid } = vi.hoisted(() => {
   function makeBuilder() {
-    const b: Record<string, unknown> & {
-      result: { data?: unknown; error?: unknown; count?: number };
-    } = {
+    type Result = { data?: unknown; error?: unknown; count?: number };
+    const b: Record<string, unknown> & { result: Result; queue: Result[] } = {
       result: { data: null, error: null },
+      queue: [],
     };
     for (const m of ["select", "eq", "insert", "single"]) {
       b[m] = vi.fn(() => b);
@@ -14,7 +14,11 @@ const { builders, mockFrom, mockAuthorize, mockHasPaid } = vi.hoisted(() => {
     b.then = (
       onfulfilled: (v: unknown) => unknown,
       onrejected?: (r: unknown) => unknown,
-    ) => Promise.resolve(b.result).then(onfulfilled, onrejected);
+    ) =>
+      Promise.resolve(b.queue.shift() ?? b.result).then(
+        onfulfilled,
+        onrejected,
+      );
     return b;
   }
   const builders = {
@@ -79,6 +83,18 @@ beforeEach(() => {
       start_date: "2026-08-01",
       end_date: "2026-08-02",
       timezone: "Asia/Kuala_Lumpur",
+      schedule: [
+        {
+          title: "Round 1",
+          starts_at: "2026-08-01T09:00:00",
+          ends_at: "2026-08-01T13:00:00",
+        },
+        {
+          title: "Round 2",
+          starts_at: "2026-08-02T09:00:00",
+          ends_at: "2026-08-02T13:00:00",
+        },
+      ],
     },
     error: null,
   };
@@ -88,9 +104,10 @@ beforeEach(() => {
     count: 0,
   };
   builders.tournament_reschedule_requests.result = {
-    data: { id: "dddddddd-0000-0000-0000-000000000001", status: "pending" },
+    data: { id: 1, status: "pending" },
     error: null,
   };
+  builders.tournament_reschedule_requests.queue = [];
   vi.spyOn(console, "error").mockImplementation(() => {});
 });
 
@@ -113,6 +130,31 @@ describe("POST .../tournaments/[id]/reschedule", () => {
         new_end_date: "2026-09-06",
       },
     );
+  });
+
+  it("refuses fewer days than the schedule needs", async () => {
+    const res = await post({ ...VALID, end_date: VALID.start_date });
+    expect(res.status).toBe(422);
+    expect((await res.json()).error.message).toMatch(/schedule has items/i);
+    expect(
+      builders.tournament_reschedule_requests.insert,
+    ).not.toHaveBeenCalled();
+  });
+
+  it("refuses a tournament that was already rescheduled once", async () => {
+    builders.tournament_reschedule_requests.result = {
+      data: null,
+      error: null,
+      count: 1,
+    };
+    const res = await post(VALID);
+    expect(res.status).toBe(409);
+    expect((await res.json()).error.message).toBe(
+      "This tournament has already been rescheduled once, so it can't be moved again",
+    );
+    expect(
+      builders.tournament_reschedule_requests.insert,
+    ).not.toHaveBeenCalled();
   });
 
   it("passes on the authorization failure", async () => {
@@ -235,6 +277,9 @@ describe("POST .../tournaments/[id]/reschedule", () => {
   });
 
   it("refuses a second pending request", async () => {
+    builders.tournament_reschedule_requests.queue = [
+      { data: null, error: null, count: 0 },
+    ];
     builders.tournament_reschedule_requests.result = {
       data: null,
       error: { code: "23505" },
@@ -245,6 +290,9 @@ describe("POST .../tournaments/[id]/reschedule", () => {
   });
 
   it("is a 500 when the insert fails otherwise", async () => {
+    builders.tournament_reschedule_requests.queue = [
+      { data: null, error: null, count: 0 },
+    ];
     builders.tournament_reschedule_requests.result = {
       data: null,
       error: { code: "XX000" },

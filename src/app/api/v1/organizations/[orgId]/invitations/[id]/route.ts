@@ -18,7 +18,7 @@ async function handleDelete(
 ): Promise<NextResponse> {
   const { orgId, id } = await params;
 
-  const auth = await authorizeOrgPermission(orgId, "org.invite");
+  const auth = await authorizeOrgPermission(orgId, "staff.invite");
   if (!auth.ok) return auth.response;
 
   if (!UUID_RE.test(id)) {

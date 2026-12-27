@@ -26,9 +26,8 @@ afterEach(() => {
 
 function row(overrides: Partial<ChargebackRow> = {}): ChargebackRow {
   return {
-    id: "cccccccc-0000-0000-0000-000000000001",
+    id: 1,
     status: "open",
-    kind: "registration",
     tournament_id: "t-1",
     tournament_name: "KL Open",
     organization_name: "KL Club",
@@ -52,7 +51,7 @@ describe("ChargebacksClient", () => {
         chargebacks={[
           row(),
           row({
-            id: "cccccccc-0000-0000-0000-000000000002",
+            id: 2,
             status: "reversed",
             payer_name: "Siti Rahman",
             player_names: ["Siti Rahman"],
@@ -80,15 +79,8 @@ describe("ChargebacksClient", () => {
         chargebacks={[
           row({ booked_cents: 0, organizer_loss_cents: 0, player_names: [] }),
           row({
-            id: "cccccccc-0000-0000-0000-000000000003",
+            id: 3,
             shortfall_cents: 9200,
-          }),
-          row({
-            id: "cccccccc-0000-0000-0000-000000000004",
-            kind: "prize_funding",
-            payer_name: "Acme Sdn Bhd",
-            organizer_loss_cents: 0,
-            player_names: [],
           }),
         ]}
       />,
@@ -96,7 +88,6 @@ describe("ChargebacksClient", () => {
 
     expect(screen.getByText(/nothing was booked/)).toBeTruthy();
     expect(screen.getByText(/owes it back/).textContent).toMatch(/RM 92\.00/);
-    expect(screen.getByText("RM 200.00 came off the prize pool.")).toBeTruthy();
   });
 
   it("closes a chargeback as lost and refreshes", async () => {
@@ -111,7 +102,7 @@ describe("ChargebacksClient", () => {
 
     await waitFor(() => expect(mockRefresh).toHaveBeenCalled());
     expect(mockFetch).toHaveBeenCalledWith(
-      "/api/v1/admin/chargebacks/cccccccc-0000-0000-0000-000000000001/close",
+      "/api/v1/admin/chargebacks/1/close",
       { method: "POST" },
     );
   });

@@ -12,6 +12,8 @@ import {
   sendToAll,
 } from "@/services/email/recipients";
 import { invitationUrl, personName } from "./invitations";
+import { latestApplication } from "./application";
+import { rejectedDocumentsDeletedAt } from "@/lib/organizations/document-retention";
 import { translatorFor } from "@/i18n/translator";
 import type { Locale } from "@/i18n/locales";
 
@@ -20,8 +22,9 @@ export async function notifyApplicationReviewed(orgId: string): Promise<void> {
     const { data, error } = await supabaseAdmin
       .from("organizations")
       .select(
-        `id, name, email, approval_status, rejection_reason,
-         applicant:users!created_by(email, locale, ...player_profiles!user_id(first_name))`,
+        `id, name, email,
+         applications:organization_applications(id, status, review_note, reviewed_at),
+         applicant:users!created_by(email, locale, ...players!user_id(first_name))`,
       )
       .eq("id", orgId)
       .single();
@@ -33,14 +36,15 @@ export async function notifyApplicationReviewed(orgId: string): Promise<void> {
       return;
     }
     const org = data;
-    if (org.approval_status === "pending") {
+    const application = latestApplication(org.applications);
+    if (!application || application.status === "pending") {
       console.error(
         `Organization ${orgId}: review email requested for an unreviewed application`,
       );
       return;
     }
 
-    const approved = org.approval_status === "approved";
+    const approved = application.status === "approved";
     const recipients = new Map<string, EmailRecipient>();
     const applicantLocale = org.applicant?.locale;
     addRecipient(
@@ -65,7 +69,11 @@ export async function notifyApplicationReviewed(orgId: string): Promise<void> {
             organizationName: org.name ?? "",
             orgId: org.id,
             approved,
-            rejectionReason: org.rejection_reason ?? undefined,
+            rejectionReason: application.review_note ?? undefined,
+            documentsDeletedAt:
+              !approved && application.reviewed_at
+                ? rejectedDocumentsDeletedAt(application.reviewed_at)
+                : undefined,
           },
           r.locale,
         ),
@@ -96,13 +104,13 @@ export async function notifyMemberInvited(params: {
     ] = await Promise.all([
       supabaseAdmin.from("organizations").select("name").eq("id", orgId).single(),
       supabaseAdmin
-        .from("player_profiles")
+        .from("players")
         .select("first_name, last_name")
         .eq("user_id", inviterId)
         .maybeSingle(),
       supabaseAdmin
         .from("users")
-        .select("locale, ...player_profiles!user_id(first_name)")
+        .select("locale, ...players!user_id(first_name)")
         .eq("email", email)
         .is("deleted_at", null)
         .maybeSingle(),
@@ -143,7 +151,10 @@ export async function notifyMemberInvited(params: {
   }
 }
 
-export async function notifyInvitationResponded(invitationId: string): Promise<void> {
+export async function notifyInvitationResponded(
+  invitationId: string,
+  responderId: string | null,
+): Promise<void> {
   try {
     const { data, error } = await supabaseAdmin
       .from("organization_invitations")
@@ -151,8 +162,7 @@ export async function notifyInvitationResponded(invitationId: string): Promise<v
         `id, email, status, organization_id,
          roles(name),
          organizations(name),
-         inviter:users!invited_by(email, deleted_at, locale, ...player_profiles!user_id(first_name)),
-         responder:users!responded_by(...player_profiles!user_id(first_name, last_name))`,
+         inviter:users!invited_by(email, deleted_at, locale, ...players!user_id(first_name))`,
       )
       .eq("id", invitationId)
       .single();
@@ -173,15 +183,23 @@ export async function notifyInvitationResponded(invitationId: string): Promise<v
     }
     if (!inv.inviter?.email || inv.inviter.deleted_at) return;
 
+    const { data: responder } = responderId
+      ? await supabaseAdmin
+          .from("users")
+          .select("...players!user_id(first_name, last_name)")
+          .eq("id", responderId)
+          .maybeSingle()
+      : { data: null };
+
     await sendInvitationResponseEmail(
       inv.inviter.email,
       {
         recipientName: inv.inviter.first_name?.trim() ?? "",
-        inviteeName: personName(inv.responder) ?? inv.email,
+        inviteeName: personName(responder) ?? inv.email,
         inviteeEmail: inv.email,
         organizationName: inv.organizations?.name ?? "",
         orgId: inv.organization_id,
-        role: (inv.roles?.name ?? "member") as MemberInvitationRole,
+        role: (inv.roles?.name ?? "admin") as MemberInvitationRole,
         accepted: inv.status === "accepted",
       },
       recipientLocale(inv.inviter.locale),

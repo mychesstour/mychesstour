@@ -24,8 +24,6 @@ const ROW = {
   relationship: "carer",
   basis: "authorised",
   authorisation_method: "guardian_attestation",
-  terms_version: "2026-11-24",
-  terms_accepted_at: "2026-11-24T01:00:00Z",
   created_at: "2026-11-24T01:00:00Z",
   dependent: {
     id: "u1",
@@ -37,11 +35,10 @@ const ROW = {
     gender: "female",
     nationality: "MY",
     fide_id: null,
-    mcf_id: 7,
+    national_rating_id: 7,
     title: null,
     national_rating: null,
-    oku_status: "verified",
-    oku_rejection_reason: null,
+    oku: { status: "approved", review_note: null },
   },
 };
 
@@ -70,18 +67,16 @@ describe("listDependents", () => {
           relationship: "carer",
           basis: "authorised",
           authorisation_method: "guardian_attestation",
-          terms_version: "2026-11-24",
-          terms_accepted_at: "2026-11-24T01:00:00Z",
-          added_at: "2026-11-24T01:00:00Z",
+          created_at: "2026-11-24T01:00:00Z",
           date_of_birth: "1980-01-01",
           gender: "female",
           nationality: "MY",
           fide_id: null,
-          mcf_id: 7,
+          national_rating_id: 7,
           title: null,
           national_rating: null,
           oku_status: "verified",
-          oku_rejection_reason: null,
+          oku_review_note: null,
         },
       ],
     });
@@ -97,9 +92,9 @@ describe("listDependents", () => {
     chain.order.mockResolvedValue({ data: [], error: null });
     await listDependents("guardian");
     const select = String(chain.select.mock.calls[0][0]);
-    expect(select).toContain("player_profiles!dependent_player_id(");
-    expect(select).not.toMatch(/player_profiles\(/);
-    expect(select).toContain("oku_rejection_reason");
+    expect(select).toContain("players!dependent_player_id(");
+    expect(select).not.toMatch(/players\(/);
+    expect(select).toContain("oku:oku_verifications(status, review_note)");
   });
 });
 

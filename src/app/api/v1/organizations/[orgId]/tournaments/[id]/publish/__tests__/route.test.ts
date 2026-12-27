@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
+import { appIdFor } from "@/test/identity";
 
 // ---------------------------------------------------------------------------
 // Mocks
@@ -7,10 +8,9 @@ import { NextRequest } from "next/server";
 
 const {
   mockOrgBuilder,
-  mockMembershipBuilder,
   mockTournamentFetchBuilder,
   mockTournamentUpdateBuilder,
-  mockContactsBuilder,
+  mockDetailsBuilder,
   mockFrom,
   mockGetClaims,
 } = vi.hoisted(() => {
@@ -43,18 +43,16 @@ const {
   }
 
   const mockOrgBuilder = makeBuilder({ data: null, error: null });
-  const mockMembershipBuilder = makeBuilder({ data: null, error: null });
   const mockTournamentFetchBuilder = makeBuilder({ data: null, error: null });
   const mockTournamentUpdateBuilder = makeBuilder({ data: null, error: null });
-  const mockContactsBuilder = makeBuilder({ data: [], error: null });
+  const mockDetailsBuilder = makeBuilder({ data: null, error: null });
 
   // Track tournament table calls: first is fetch, second is update
   let tournamentCallIndex = 0;
 
   const mockFrom = vi.fn((table: string) => {
     if (table === "organizations") return mockOrgBuilder;
-    if (table === "organization_memberships") return mockMembershipBuilder;
-    if (table === "prize_funder_contacts") return mockContactsBuilder;
+    if (table === "tournament_details") return mockDetailsBuilder;
     if (table === "tournaments") {
       const builder =
         tournamentCallIndex === 0
@@ -77,19 +75,13 @@ const {
 
   return {
     mockOrgBuilder,
-    mockMembershipBuilder,
-    mockTournamentFetchBuilder,
+      mockTournamentFetchBuilder,
     mockTournamentUpdateBuilder,
-    mockContactsBuilder,
+    mockDetailsBuilder,
     mockFrom,
     mockGetClaims,
   };
 });
-
-const { mockSync } = vi.hoisted(() => ({ mockSync: vi.fn() }));
-vi.mock("@/services/prizes/funding-requests", () => ({
-  syncPrizeFundingRequests: mockSync,
-}));
 
 vi.mock("@/services/supabase/admin", () => ({
   supabaseAdmin: { from: mockFrom },
@@ -99,6 +91,15 @@ vi.mock("@/services/supabase/server", () => ({
   createClient: vi.fn().mockResolvedValue({
     auth: { getClaims: mockGetClaims },
   }),
+}));
+
+const { mockHasOrgPermission } = vi.hoisted(() => ({
+  mockHasOrgPermission: vi.fn(),
+}));
+
+vi.mock("@/services/supabase/permission", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/services/supabase/permission")>()),
+  hasOrgPermission: mockHasOrgPermission,
 }));
 
 vi.mock("next/headers", () => ({
@@ -113,8 +114,6 @@ vi.mock("next/cache", () => ({
 }));
 
 import { POST } from "../route";
-import { revalidateTag } from "next/cache";
-import { appIdFor } from "@/test/identity";
 
 // ---------------------------------------------------------------------------
 // Fixtures
@@ -127,7 +126,7 @@ const MEMBER_USER_ID = "aaaaaaaa-0000-0000-0000-000000000002";
 
 const APPROVED_ORG = {
   id: ORG_ID,
-  approval_status: "approved",
+  approved_at: "2026-01-01T00:00:00Z",
   created_by: USER_ID,
 };
 
@@ -138,18 +137,25 @@ const VALID_DRAFT_TOURNAMENT = {
   name: "KL Open Rapid 2026",
   venue_name: "KLCC",
   venue_state: "Kuala Lumpur",
-  venue_address: "Jalan Pinang, 50088 KL",
+  venue_city: "Jalan Pinang, 50088 KL",
   start_date: "2099-01-15",
   end_date: "2099-01-16",
   registration_deadline: "2099-01-10T23:59:59Z",
-  format_type: "rapid",
+  time_control_category: "rapid",
   rounds: 7,
-  pairing_system: "swiss",
+  format: "swiss",
   base_minutes: 10,
   max_participants: 50,
   increment_seconds: 5,
   delay_seconds: 0,
-  entry_fees: { standard: { amount_cents: 5000 }, additional: [] },
+  entry_fees: [{ tier: "standard" }],
+  schedule: [
+    {
+      title: "Round 1",
+      starts_at: "2099-01-15T09:00:00",
+      ends_at: "2099-01-15T13:00:00",
+    },
+  ],
   status: "draft",
 };
 
@@ -197,13 +203,6 @@ function setOrgResult(data: unknown, error: unknown = null) {
   ) => Promise.resolve({ data, error }).then(onfulfilled, onrejected);
 }
 
-function setMembershipResult(data: unknown, error: unknown = null) {
-  (mockMembershipBuilder as Record<string, unknown>).then = (
-    onfulfilled: (v: unknown) => unknown,
-    onrejected?: (r: unknown) => unknown,
-  ) => Promise.resolve({ data, error }).then(onfulfilled, onrejected);
-}
-
 function setTournamentFetchResult(data: unknown, error: unknown = null) {
   (mockTournamentFetchBuilder as Record<string, unknown>).then = (
     onfulfilled: (v: unknown) => unknown,
@@ -226,7 +225,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   resetTournamentCalls();
   setOrgResult(APPROVED_ORG);
-  setMembershipResult({ roles: { name: "owner" } });
+  mockHasOrgPermission.mockResolvedValue(true);
   setTournamentFetchResult(VALID_DRAFT_TOURNAMENT);
   setTournamentUpdateResult(PUBLISHED_RESULT);
 });
@@ -285,7 +284,7 @@ describe("POST /api/v1/organizations/[orgId]/tournaments/[id]/publish", () => {
 
     it("returns 403 when organization is not approved", async () => {
       setUser();
-      setOrgResult({ ...APPROVED_ORG, approval_status: "pending" });
+      setOrgResult({ ...APPROVED_ORG, approved_at: null });
       const res = await POST(makeRequest(), {
         params: Promise.resolve({ orgId: ORG_ID, id: TOUR_ID }),
       });
@@ -308,34 +307,25 @@ describe("POST /api/v1/organizations/[orgId]/tournaments/[id]/publish", () => {
     it("allows an org admin member to publish", async () => {
       setUser(MEMBER_USER_ID);
       setOrgResult({ ...APPROVED_ORG, created_by: USER_ID });
-      setMembershipResult({ roles: { name: "admin" } });
       const res = await POST(makeRequest(), {
         params: Promise.resolve({ orgId: ORG_ID, id: TOUR_ID }),
       });
       expect(res.status).toBe(200);
     });
 
-    it("returns 403 for a member-role user", async () => {
+    it("returns 403 without tournament.publish", async () => {
       setUser(MEMBER_USER_ID);
       setOrgResult({ ...APPROVED_ORG, created_by: USER_ID });
-      setMembershipResult({ roles: { name: "member" } });
+      mockHasOrgPermission.mockResolvedValue(false);
       const res = await POST(makeRequest(), {
         params: Promise.resolve({ orgId: ORG_ID, id: TOUR_ID }),
       });
       expect(res.status).toBe(403);
+      expect(mockHasOrgPermission).toHaveBeenCalledWith(ORG_ID, "tournament.publish");
       const body = await res.json();
       expect(body.error.code).toBe("FORBIDDEN");
     });
 
-    it("returns 403 for a non-member user", async () => {
-      setUser(MEMBER_USER_ID);
-      setOrgResult({ ...APPROVED_ORG, created_by: USER_ID });
-      setMembershipResult(null, { code: "PGRST116", message: "Not found" });
-      const res = await POST(makeRequest(), {
-        params: Promise.resolve({ orgId: ORG_ID, id: TOUR_ID }),
-      });
-      expect(res.status).toBe(403);
-    });
   });
 
   describe("tournament state checks", () => {
@@ -394,21 +384,14 @@ describe("POST /api/v1/organizations/[orgId]/tournaments/[id]/publish", () => {
       expect(body.error.code).toBe("VALIDATION_ERROR");
     });
 
+    const CASH = { placement: 1, cash_cents: 20000, items: [], description: null };
+
     // Special prizes attach to a placed result, so they cannot stand alone.
     it("returns 422 when special prizes are the only prizes declared", async () => {
       setUser();
       setTournamentFetchResult({
         ...VALID_DRAFT_TOURNAMENT,
-        prizes: {
-          categories: [],
-          special: [
-            {
-              name: "Best Female Player",
-              funding: { source: "sponsor", funder_name: "ACME Sdn Bhd" },
-              amount_cents: 20000,
-            },
-          ],
-        },
+        prizes: [{ prizes: [{ ...CASH, placement: null }] }],
       });
       const res = await POST(makeRequest(), {
         params: Promise.resolve({ orgId: ORG_ID, id: TOUR_ID }),
@@ -423,17 +406,12 @@ describe("POST /api/v1/organizations/[orgId]/tournaments/[id]/publish", () => {
 
     it("publishes when special prizes sit alongside a filled category", async () => {
       setUser();
-      const funding = { source: "sponsor", funder_name: "ACME Sdn Bhd" };
       setTournamentFetchResult({
         ...VALID_DRAFT_TOURNAMENT,
-        prizes: {
-          categories: [
-            { name: "Open", funding, entries: [{ amount_cents: 50000 }] },
-          ],
-          special: [
-            { name: "Best Female Player", funding, amount_cents: 20000 },
-          ],
-        },
+        prizes: [
+          { prizes: [CASH] },
+          { prizes: [{ ...CASH, placement: null }] },
+        ],
       });
       setTournamentUpdateResult(PUBLISHED_RESULT);
       const res = await POST(makeRequest(), {
@@ -458,13 +436,74 @@ describe("POST /api/v1/organizations/[orgId]/tournaments/[id]/publish", () => {
       expect(body.error.code).toBe("VALIDATION_ERROR");
     });
 
+    it("returns 422 when there is no schedule", async () => {
+      setUser();
+      setOrgResult(APPROVED_ORG);
+      setTournamentFetchResult({ ...VALID_DRAFT_TOURNAMENT, schedule: [] });
+      const res = await POST(makeRequest(), {
+        params: Promise.resolve({ orgId: ORG_ID, id: TOUR_ID }),
+      });
+      expect(res.status).toBe(422);
+      expect((await res.json()).error.details).toEqual([
+        "Add at least one item to the schedule",
+      ]);
+    });
+
+    it("publishes without prizes or a player limit", async () => {
+      setUser();
+      setOrgResult(APPROVED_ORG);
+      setTournamentFetchResult({
+        ...VALID_DRAFT_TOURNAMENT,
+        prizes: [],
+        max_participants: null,
+      });
+      setTournamentUpdateResult(PUBLISHED_RESULT);
+      const res = await POST(makeRequest(), {
+        params: Promise.resolve({ orgId: ORG_ID, id: TOUR_ID }),
+      });
+      expect(res.status).toBe(200);
+    });
+
+    it("returns 409 when another published tournament has the name", async () => {
+      setUser();
+      setOrgResult(APPROVED_ORG);
+      setTournamentFetchResult(VALID_DRAFT_TOURNAMENT);
+      setTournamentUpdateResult(null, {
+        code: "23505",
+        message:
+          'duplicate key value violates unique constraint "uq_tournaments_name_published"',
+      });
+      const res = await POST(makeRequest(), {
+        params: Promise.resolve({ orgId: ORG_ID, id: TOUR_ID }),
+      });
+      expect(res.status).toBe(409);
+      expect((await res.json()).error.code).toBe("NAME_TAKEN");
+    });
+
+    it("returns 422 when registration closes too close to the first item", async () => {
+      setUser();
+      setOrgResult(APPROVED_ORG);
+      setTournamentFetchResult(VALID_DRAFT_TOURNAMENT);
+      setTournamentUpdateResult(null, {
+        code: "23514",
+        message: "REGISTRATION_DEADLINE_LATE: registration must close earlier",
+      });
+      const res = await POST(makeRequest(), {
+        params: Promise.resolve({ orgId: ORG_ID, id: TOUR_ID }),
+      });
+      expect(res.status).toBe(422);
+      expect((await res.json()).error.message).toBe(
+        "Registration must close at least 1 hour before the first schedule item.",
+      );
+    });
+
     it("returns 422 when format type is empty", async () => {
       setUser();
       setTournamentFetchResult({
         ...VALID_DRAFT_TOURNAMENT,
-        format_type: null,
+        time_control_category: null,
         rounds: 7,
-        pairing_system: "swiss",
+        format: "swiss",
       });
       const res = await POST(makeRequest(), {
         params: Promise.resolve({ orgId: ORG_ID, id: TOUR_ID }),
@@ -494,7 +533,7 @@ describe("POST /api/v1/organizations/[orgId]/tournaments/[id]/publish", () => {
       setUser();
       setTournamentFetchResult({
         ...VALID_DRAFT_TOURNAMENT,
-        entry_fees: { additional: [] },
+        entry_fees: [{ tier: "titled_players" }],
       });
       const res = await POST(makeRequest(), {
         params: Promise.resolve({ orgId: ORG_ID, id: TOUR_ID }),
@@ -510,9 +549,9 @@ describe("POST /api/v1/organizations/[orgId]/tournaments/[id]/publish", () => {
         ...VALID_DRAFT_TOURNAMENT,
         venue_name: "",
         venue_state: "",
-        format_type: null,
+        time_control_category: null,
         rounds: null,
-        pairing_system: null,
+        format: null,
       });
       const res = await POST(makeRequest(), {
         params: Promise.resolve({ orgId: ORG_ID, id: TOUR_ID }),
@@ -549,108 +588,78 @@ describe("POST /api/v1/organizations/[orgId]/tournaments/[id]/publish", () => {
         }),
       );
     });
-  });
 
-  describe("platform-distributed prizes", () => {
-    const PLATFORM_DRAFT = {
-      ...VALID_DRAFT_TOURNAMENT,
-      prizes: {
-        categories: [
-          {
-            name: "Open",
-            funding: { source: "sponsor", funder_name: "ACME" },
-            entries: [{ place: "1st", amount_cents: 30000 }],
-          },
-        ],
-        distribution: "platform",
-      },
-    };
-
-    function setContacts(data: unknown, error: unknown = null) {
-      (mockContactsBuilder as Record<string, unknown>).then = (
-        onfulfilled: (v: unknown) => unknown,
-        onrejected?: (r: unknown) => unknown,
-      ) => Promise.resolve({ data, error }).then(onfulfilled, onrejected);
-    }
-
-    beforeEach(() => {
-      setTournamentFetchResult(PLATFORM_DRAFT);
-      setTournamentUpdateResult({ ...PUBLISHED_RESULT, status: "pending_funding" });
-      setContacts([{ funder_name: "ACME", funder_email: "pay@acme.test" }]);
-      mockSync.mockResolvedValue({
-        error: null,
-        released: false,
-        linked: 1,
-        unlinked: 0,
-        missingContacts: [],
+    it("records who published on the tournament's details row", async () => {
+      setUser();
+      await POST(makeRequest(), {
+        params: Promise.resolve({ orgId: ORG_ID, id: TOUR_ID }),
       });
+      expect(mockTournamentUpdateBuilder.update).toHaveBeenCalledWith(
+        expect.not.objectContaining({ published_by: expect.anything() }),
+      );
+      expect(mockDetailsBuilder.update).toHaveBeenCalledWith({
+        published_by: appIdFor(USER_ID),
+      });
+      expect(mockDetailsBuilder.eq).toHaveBeenCalledWith(
+        "tournament_id",
+        TOUR_ID,
+      );
     });
 
-    it("refuses to publish without every funder's address", async () => {
+    it("still reports the publish when the publisher can't be recorded", async () => {
       setUser();
-      setContacts([]);
+      const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+      (mockDetailsBuilder as Record<string, unknown>).then = (
+        onfulfilled: (v: unknown) => unknown,
+      ) =>
+        Promise.resolve({ data: null, error: { message: "boom" } }).then(
+          onfulfilled,
+        );
+      const res = await POST(makeRequest(), {
+        params: Promise.resolve({ orgId: ORG_ID, id: TOUR_ID }),
+      });
+      expect(res.status).toBe(200);
+      expect(errorSpy).toHaveBeenCalled();
+      (mockDetailsBuilder as Record<string, unknown>).then = (
+        onfulfilled: (v: unknown) => unknown,
+      ) => Promise.resolve({ data: null, error: null }).then(onfulfilled);
+      errorSpy.mockRestore();
+    });
+  });
+
+  describe("schedule", () => {
+    it("422s when an item falls outside the dates", async () => {
+      setUser();
+      setTournamentFetchResult({
+        ...VALID_DRAFT_TOURNAMENT,
+        schedule: [
+          {
+            title: "Round 1",
+            starts_at: "2000-01-01T09:00:00",
+            ends_at: "2000-01-01T13:00:00",
+          },
+        ],
+      });
       const res = await POST(makeRequest(), {
         params: Promise.resolve({ orgId: ORG_ID, id: TOUR_ID }),
       });
       expect(res.status).toBe(422);
-      const body = await res.json();
-      expect(body.error.message).toBe(
-        "ACME: add the email address their payment link is sent to",
-      );
+      expect((await res.json()).error.details).toEqual([
+        "Some schedule items fall outside the tournament's dates. Change the schedule or the dates.",
+      ]);
       expect(mockTournamentUpdateBuilder.update).not.toHaveBeenCalled();
-      expect(mockSync).not.toHaveBeenCalled();
     });
 
-    it("publishes into pending_funding, unlisted, and sends the payment links", async () => {
+    it("422s when the database finds one", async () => {
       setUser();
-      const res = await POST(makeRequest(), {
-        params: Promise.resolve({ orgId: ORG_ID, id: TOUR_ID }),
-      });
-      expect(res.status).toBe(200);
-      expect(mockTournamentUpdateBuilder.update).toHaveBeenCalledWith(
-        expect.objectContaining({ status: "pending_funding" }),
-      );
-      expect(mockSync).toHaveBeenCalledWith(TOUR_ID, appIdFor(USER_ID));
-      const body = await res.json();
-      expect(body.data.status).toBe("pending_funding");
-      expect(body.data.funding).toEqual({ linked: 1, unlinked: 0, missing_contacts: [] });
-      // Nothing public changed.
-      expect(revalidateTag).not.toHaveBeenCalled();
-    });
-
-    it("still publishes when CHIP is down, leaving the links to be retried", async () => {
-      setUser();
-      mockSync.mockResolvedValue({
-        error: null,
-        released: false,
-        linked: 0,
-        unlinked: 1,
-        missingContacts: [],
+      setTournamentUpdateResult(null, {
+        code: "23514",
+        message: "SCHEDULE_OUTSIDE_DATES: tournament x",
       });
       const res = await POST(makeRequest(), {
         params: Promise.resolve({ orgId: ORG_ID, id: TOUR_ID }),
       });
-      expect(res.status).toBe(200);
-      expect((await res.json()).data.funding.unlinked).toBe(1);
-    });
-
-    it("lists straight away when the organizer pays the winners", async () => {
-      setUser();
-      setTournamentFetchResult({
-        ...PLATFORM_DRAFT,
-        prizes: { ...PLATFORM_DRAFT.prizes, distribution: "organizer" },
-      });
-      setTournamentUpdateResult(PUBLISHED_RESULT);
-      const res = await POST(makeRequest(), {
-        params: Promise.resolve({ orgId: ORG_ID, id: TOUR_ID }),
-      });
-      expect(res.status).toBe(200);
-      expect(mockTournamentUpdateBuilder.update).toHaveBeenCalledWith(
-        expect.objectContaining({ status: "published" }),
-      );
-      expect(mockContactsBuilder.select).not.toHaveBeenCalled();
-      expect(mockSync).not.toHaveBeenCalled();
-      expect(revalidateTag).toHaveBeenCalled();
+      expect(res.status).toBe(422);
     });
   });
 

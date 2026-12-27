@@ -13,6 +13,7 @@ import { formatRinggit } from "@/services/payouts/format";
 import { pageUrl } from "@/i18n/urls";
 import { intlLocale, type Locale } from "@/i18n/locales";
 import { MESSAGES } from "@/i18n/messages";
+import type { RefundOption } from "@/services/reschedules/refund-option";
 
 function emailCopy(locale: Locale) {
   return createTranslator({
@@ -89,12 +90,18 @@ export async function sendTournamentCancellationEmail(
     recipientName: string;
     tournamentName: string;
     aboutPlayer?: string | null;
+    refundDue?: boolean;
   },
   locale: Locale,
 ) {
   const t = emailCopy(locale);
   const about = params.aboutPlayer ?? null;
-  const html = loadTemplate("tournament-cancellation.html", locale)
+  const template = loadTemplate("tournament-cancellation.html", locale);
+  const html = (
+    params.refundDue === false
+      ? template.replace(/<div class="notice">[\s\S]*?<\/div>/, "")
+      : template
+  )
     .replace(
       /\{\{lead\}\}/g,
       escapeHtml(t("tournamentCancellation.lead", whom(about))),
@@ -180,9 +187,31 @@ export interface RescheduleDates {
   timeZone: string;
 }
 
+function rescheduleChoice(
+  t: ReturnType<typeof emailCopy>,
+  refund: RefundOption,
+  about: string | null,
+): string {
+  if (refund !== "available") {
+    return escapeHtml(
+      t(
+        refund === "free"
+          ? "tournamentRescheduled.freeEntry"
+          : "tournamentRescheduled.chargedBack",
+        whom(about),
+      ),
+    );
+  }
+  const chooseBy = escapeHtml(
+    t("tournamentRescheduled.chooseBy", { deadline: "{{choiceDeadline}}" }),
+  ).replace("{{choiceDeadline}}", "<strong>{{choiceDeadline}}</strong>");
+  return `<strong>${escapeHtml(t("tournamentRescheduled.choiceLabel"))}</strong> ${escapeHtml(t("tournamentRescheduled.choice", whom(about)))} ${chooseBy}`;
+}
+
 export async function sendTournamentRescheduledEmail(
   email: string,
   params: {
+    refund: RefundOption;
     recipientName: string;
     tournamentName: string;
     aboutPlayer?: string | null;
@@ -197,7 +226,17 @@ export async function sendTournamentRescheduledEmail(
   const { dates } = params;
   const html = loadTemplate("tournament-rescheduled.html", locale)
     .replace(/\{\{lead\}\}/g, escapeHtml(t("tournamentRescheduled.lead", whom(about))))
-    .replace(/\{\{choice\}\}/g, escapeHtml(t("tournamentRescheduled.choice", whom(about))))
+    .replace(/\{\{choice\}\}/g, rescheduleChoice(t, params.refund, about))
+    .replace(
+      /\{\{ctaLabel\}\}/g,
+      escapeHtml(
+        t(
+          params.refund === "available"
+            ? "tournamentRescheduled.choose"
+            : "tournamentRescheduled.view",
+        ),
+      ),
+    )
     .replace(
       /\{\{footerReason\}\}/g,
       escapeHtml(t("tournamentRescheduled.footerReason", whom(about))),
@@ -427,356 +466,6 @@ export async function sendPayoutFailedEmail(
   }
 }
 
-export async function sendPrizeAwardedEmail(
-  email: string,
-  params: {
-    recipientName: string;
-    tournamentName: string;
-    prizeName: string;
-    amountCents: number;
-    accountLast4: string | null;
-    accountRejected?: boolean;
-    aboutPlayer?: string | null;
-    canActInSettings?: boolean;
-    paidToRecipientAsGuardian?: boolean;
-  },
-  locale: Locale,
-) {
-  const t = emailCopy(locale);
-  const settingsUrl = pageUrl("/settings", locale);
-  const last4 = params.accountLast4?.replace(/\D/g, "").slice(-4) || null;
-  const about = params.aboutPlayer ?? null;
-  const guardianPayee =
-    !!about &&
-    params.paidToRecipientAsGuardian === true &&
-    params.canActInSettings !== false;
-  const selfService =
-    guardianPayee || (!about && params.canActInSettings !== false);
-
-  const bankValues = { player: about ?? "", last4: last4 ?? "" };
-  const bankLine = t(
-    guardianPayee
-      ? params.accountRejected
-        ? "prizeAwarded.bankGuardianRejected"
-        : last4
-          ? "prizeAwarded.bankGuardianAccount"
-          : "prizeAwarded.bankGuardianMissing"
-      : !selfService
-        ? last4
-          ? "prizeAwarded.bankOtherAccount"
-          : "prizeAwarded.bankOtherMissing"
-        : params.accountRejected
-          ? "prizeAwarded.bankSelfRejected"
-          : last4
-            ? "prizeAwarded.bankSelfAccount"
-            : "prizeAwarded.bankSelfMissing",
-    bankValues,
-  );
-  const needsAction = selfService && (params.accountRejected || !last4);
-
-  const html = loadTemplate("prize-awarded.html", locale)
-    .replace(
-      /\{\{lead\}\}/g,
-      escapeHtml(t("prizeAwarded.lead", whom(about))),
-    )
-    .replace(
-      /\{\{footerReason\}\}/g,
-      escapeHtml(t("prize.footerReason", whom(about))),
-    )
-    .replace(/\{\{recipientName\}\}/g, escapeHtml(greeting(params.recipientName, t)))
-    .replace(/\{\{tournamentName\}\}/g, escapeHtml(params.tournamentName))
-    .replace(/\{\{prizeName\}\}/g, escapeHtml(params.prizeName))
-    .replace(/\{\{amount\}\}/g, formatRinggit(params.amountCents, locale))
-    .replace(/\{\{bankLine\}\}/g, escapeHtml(bankLine))
-    .replace(/\{\{ctaUrl\}\}/g, escapeHtml(settingsUrl))
-    .replace(
-      /\{\{ctaLabel\}\}/g,
-      t(needsAction ? "cta.addBankDetails" : "cta.viewSettings"),
-    )
-    .replace(/\{\{settingsUrl\}\}/g, settingsUrl);
-
-  const subject = t(
-    about
-      ? "prizeAwarded.subjectPlayer"
-      : needsAction
-        ? "prizeAwarded.subjectNeedsBank"
-        : "prizeAwarded.subjectSelf",
-    { player: about ?? "", tournament: params.tournamentName },
-  );
-
-  const { error } = await deliverEmail({
-    to: email,
-    subject,
-    html,
-  });
-
-  if (error) {
-    console.error("Failed to send prize awarded email:", error);
-    throw new Error(`Failed to send prize awarded email: ${error.message}`);
-  }
-}
-
-export async function sendPrizePaidEmail(
-  email: string,
-  params: {
-    recipientName: string;
-    tournamentName: string;
-    prizeName: string;
-    amountCents: number;
-    accountLast4: string;
-    receiptUrl?: string | null;
-    aboutPlayer?: string | null;
-  },
-  locale: Locale,
-) {
-  const t = emailCopy(locale);
-  const settingsUrl = pageUrl("/settings", locale);
-  const receiptUrl = safeHttpsUrl(params.receiptUrl);
-  const last4 = params.accountLast4.replace(/\D/g, "").slice(-4);
-  const about = params.aboutPlayer ?? null;
-
-  const html = loadTemplate("prize-paid.html", locale)
-    .replace(/\{\{lead\}\}/g, escapeHtml(t("prizePaid.lead", whom(about))))
-    .replace(
-      /\{\{footerReason\}\}/g,
-      escapeHtml(t("prize.footerReason", whom(about))),
-    )
-    .replace(/\{\{recipientName\}\}/g, escapeHtml(greeting(params.recipientName, t)))
-    .replace(/\{\{tournamentName\}\}/g, escapeHtml(params.tournamentName))
-    .replace(/\{\{prizeName\}\}/g, escapeHtml(params.prizeName))
-    .replace(/\{\{amount\}\}/g, formatRinggit(params.amountCents, locale))
-    .replace(/\{\{accountLast4\}\}/g, last4)
-    .replace(/\{\{ctaUrl\}\}/g, escapeHtml(receiptUrl ?? settingsUrl))
-    .replace(
-      /\{\{ctaLabel\}\}/g,
-      t(receiptUrl ? "cta.viewReceipt" : "cta.viewSettings"),
-    )
-    .replace(/\{\{settingsUrl\}\}/g, settingsUrl);
-
-  const { error } = await deliverEmail({
-    to: email,
-    subject: t("prizePaid.subject", {
-      ...whom(about),
-      tournament: params.tournamentName,
-    }),
-    html,
-  });
-
-  if (error) {
-    console.error("Failed to send prize paid email:", error);
-    throw new Error(`Failed to send prize paid email: ${error.message}`);
-  }
-}
-
-export async function sendPrizeFundingRequestEmail(
-  email: string,
-  params: {
-    funderName: string;
-    organizerName: string;
-    tournamentName: string;
-    amountCents: number;
-    prizeList: string;
-    checkoutUrl: string;
-  },
-  locale: Locale,
-) {
-  const t = emailCopy(locale);
-  const checkoutUrl = safeHttpsUrl(params.checkoutUrl);
-  if (!checkoutUrl) {
-    throw new Error("Prize funding request email: the checkout link is not an https URL");
-  }
-  const siteUrl = pageUrl("/", locale);
-
-  const html = loadTemplate("prize-funding-request.html", locale)
-    .replace(/\{\{funderName\}\}/g, escapeHtml(params.funderName))
-    .replace(/\{\{organizerName\}\}/g, escapeHtml(params.organizerName))
-    .replace(/\{\{tournamentName\}\}/g, escapeHtml(params.tournamentName))
-    .replace(/\{\{amount\}\}/g, formatRinggit(params.amountCents, locale))
-    .replace(/\{\{prizeList\}\}/g, escapeHtml(params.prizeList))
-    .replace(/\{\{checkoutUrl\}\}/g, escapeHtml(checkoutUrl))
-    .replace(/\{\{siteUrl\}\}/g, siteUrl);
-
-  const { error } = await deliverEmail({
-    to: email,
-    subject: t("prizeFundingRequest.subject", {
-      tournament: params.tournamentName,
-    }),
-    html,
-  });
-
-  if (error) {
-    console.error("Failed to send prize funding request email:", error);
-    throw new Error(`Failed to send prize funding request email: ${error.message}`);
-  }
-}
-
-export async function sendPrizeReturnedEmail(
-  email: string,
-  params: {
-    funderName: string;
-    organizerName: string;
-    tournamentName: string;
-    amountCents: number;
-    reason: "tournament_cancelled" | "not_awarded";
-    paymentMethod: string | null;
-  },
-  locale: Locale,
-) {
-  const t = emailCopy(locale);
-  const siteUrl = pageUrl("/", locale);
-  const reasonText = t("prizeReturned.reason", {
-    reason: params.reason,
-    tournament: params.tournamentName,
-  });
-  const methodText = params.paymentMethod
-    ? t("prizeReturned.method", { method: params.paymentMethod })
-    : t("prizeReturned.manual");
-
-  const html = loadTemplate("prize-pool-returned.html", locale)
-    .replace(/\{\{funderName\}\}/g, escapeHtml(params.funderName))
-    .replace(/\{\{reasonText\}\}/g, escapeHtml(reasonText))
-    .replace(/\{\{organizerName\}\}/g, escapeHtml(params.organizerName))
-    .replace(/\{\{tournamentName\}\}/g, escapeHtml(params.tournamentName))
-    .replace(/\{\{amount\}\}/g, formatRinggit(params.amountCents, locale))
-    .replace(/\{\{methodText\}\}/g, escapeHtml(methodText))
-    .replace(/\{\{siteUrl\}\}/g, siteUrl);
-
-  const { error } = await deliverEmail({
-    to: email,
-    subject: t("prizeReturned.subject", { tournament: params.tournamentName }),
-    html,
-  });
-
-  if (error) {
-    console.error("Failed to send prize returned email:", error);
-    throw new Error(`Failed to send prize returned email: ${error.message}`);
-  }
-}
-
-export async function sendTournamentListedEmail(
-  email: string,
-  params: {
-    recipientName: string;
-    orgName: string;
-    tournamentName: string;
-    tournamentUrl: string | null;
-    fundedCents: number;
-  },
-  locale: Locale,
-) {
-  const t = emailCopy(locale);
-  const siteUrl = pageUrl("/", locale);
-
-  const html = loadTemplate("tournament-listed.html", locale)
-    .replace(/\{\{recipientName\}\}/g, escapeHtml(greeting(params.recipientName, t)))
-    .replace(/\{\{orgName\}\}/g, escapeHtml(params.orgName))
-    .replace(/\{\{tournamentName\}\}/g, escapeHtml(params.tournamentName))
-    .replace(/\{\{amount\}\}/g, formatRinggit(params.fundedCents, locale))
-    .replace(/\{\{ctaUrl\}\}/g, escapeHtml(params.tournamentUrl ?? pageUrl("/my/organizations", locale)))
-    .replace(/\{\{siteUrl\}\}/g, siteUrl);
-
-  const { error } = await deliverEmail({
-    to: email,
-    subject: t("tournamentListed.subject", {
-      tournament: params.tournamentName,
-    }),
-    html,
-  });
-
-  if (error) {
-    console.error("Failed to send tournament listed email:", error);
-    throw new Error(`Failed to send tournament listed email: ${error.message}`);
-  }
-}
-
-export async function sendFundingDeadlineReminderEmail(
-  email: string,
-  params: {
-    recipientName: string;
-    orgName: string;
-    tournamentName: string;
-    stage: "deadline_near" | "deadline_passed";
-    unfundedCents: number;
-    registrationDeadline: string;
-    startDate: string;
-    timeZone: string;
-    manageUrl: string;
-  },
-  locale: Locale,
-) {
-  const t = emailCopy(locale);
-  const siteUrl = pageUrl("/", locale);
-
-  const html = loadTemplate("funding-deadline-reminder.html", locale)
-    .replace(/\{\{recipientName\}\}/g, escapeHtml(greeting(params.recipientName, t)))
-    .replace(/\{\{orgName\}\}/g, escapeHtml(params.orgName))
-    .replace(
-      /\{\{intro\}\}/g,
-      escapeHtml(
-        t("fundingReminder.intro", { stage: params.stage, tournament: params.tournamentName }),
-      ),
-    )
-    .replace(/\{\{amount\}\}/g, formatRinggit(params.unfundedCents, locale))
-    .replace(
-      /\{\{deadline\}\}/g,
-      escapeHtml(formatInstantDate(params.registrationDeadline, params.timeZone, { locale })),
-    )
-    .replace(/\{\{startDate\}\}/g, escapeHtml(formatCalendarDate(params.startDate, undefined, locale)))
-    .replace(/\{\{ctaUrl\}\}/g, escapeHtml(params.manageUrl))
-    .replace(/\{\{siteUrl\}\}/g, siteUrl);
-
-  const { error } = await deliverEmail({
-    to: email,
-    subject: t("fundingReminder.subject", { tournament: params.tournamentName }),
-    html,
-  });
-
-  if (error) {
-    console.error("Failed to send funding deadline reminder email:", error);
-    throw new Error(`Failed to send funding deadline reminder email: ${error.message}`);
-  }
-}
-
-export async function sendUnfundedTournamentCancelledEmail(
-  email: string,
-  params: {
-    recipientName: string;
-    orgName: string;
-    tournamentName: string;
-    startDate: string;
-    fundedCents: number;
-    tournamentsUrl: string;
-  },
-  locale: Locale,
-) {
-  const t = emailCopy(locale);
-  const siteUrl = pageUrl("/", locale);
-  const moneyText =
-    params.fundedCents > 0
-      ? t("unfundedCancelled.returned", { amount: formatRinggit(params.fundedCents, locale) })
-      : t("unfundedCancelled.nothingPaid");
-
-  const html = loadTemplate("unfunded-tournament-cancelled.html", locale)
-    .replace(/\{\{recipientName\}\}/g, escapeHtml(greeting(params.recipientName, t)))
-    .replace(/\{\{orgName\}\}/g, escapeHtml(params.orgName))
-    .replace(/\{\{tournamentName\}\}/g, escapeHtml(params.tournamentName))
-    .replace(/\{\{startDate\}\}/g, escapeHtml(formatCalendarDate(params.startDate, undefined, locale)))
-    .replace(/\{\{moneyText\}\}/g, escapeHtml(moneyText))
-    .replace(/\{\{ctaUrl\}\}/g, escapeHtml(params.tournamentsUrl))
-    .replace(/\{\{siteUrl\}\}/g, siteUrl);
-
-  const { error } = await deliverEmail({
-    to: email,
-    subject: t("unfundedCancelled.subject", { tournament: params.tournamentName }),
-    html,
-  });
-
-  if (error) {
-    console.error("Failed to send unfunded tournament cancelled email:", error);
-    throw new Error(`Failed to send unfunded tournament cancelled email: ${error.message}`);
-  }
-}
-
 export async function sendWinnersReminderEmail(
   email: string,
   params: {
@@ -785,8 +474,8 @@ export async function sendWinnersReminderEmail(
     tournamentName: string;
     endDate: string;
     finalAfter: string;
+    winnersMissing: number;
     stage: "first" | "second";
-    platformPrizes: boolean;
     manageUrl: string;
   },
   locale: Locale,
@@ -817,24 +506,16 @@ export async function sendWinnersReminderEmail(
         params.stage === "first"
           ? "winnersReminder.introFirst"
           : "winnersReminder.introSecond",
+        { count: params.winnersMissing },
       ),
     )
     .replace(
       /\{\{noticeLabel\}\}/g,
-      t(
-        params.platformPrizes
-          ? "winnersReminder.noticeLabelPrize"
-          : "winnersReminder.noticeLabelFinal",
-      ),
+      t("winnersReminder.noticeLabelFinal"),
     )
     .replace(
       /\{\{notice\}\}/g,
-      t(
-        params.platformPrizes
-          ? "winnersReminder.noticePrize"
-          : "winnersReminder.noticeFinal",
-        { date: finalDate },
-      ),
+      t("winnersReminder.noticeFinal", { date: finalDate }),
     )
     .replace(/\{\{ctaUrl\}\}/g, escapeHtml(params.manageUrl))
     .replace(/\{\{siteUrl\}\}/g, siteUrl);
@@ -852,30 +533,34 @@ export async function sendWinnersReminderEmail(
   }
 }
 
+export type PayoutReviewOutcome = "approved" | "declined" | "closed";
+
+const PAYOUT_REVIEW_TEMPLATES: Record<PayoutReviewOutcome, string> = {
+  approved: "payout-request-approved.html",
+  declined: "payout-request-rejected.html",
+  closed: "payout-request-closed.html",
+};
+
 export async function sendPayoutReviewEmail(
   email: string,
   params: {
     recipientName: string;
     tournamentName: string;
     amountCents: number;
-    approved: boolean;
+    outcome: PayoutReviewOutcome;
     rejectionReason?: string;
   },
   locale: Locale,
 ) {
   const t = emailCopy(locale);
 
-  const template = params.approved
-    ? "payout-request-approved.html"
-    : "payout-request-rejected.html";
-
-  let html = loadTemplate(template, locale)
+  let html = loadTemplate(PAYOUT_REVIEW_TEMPLATES[params.outcome], locale)
     .replace(/\{\{recipientName\}\}/g, escapeHtml(greeting(params.recipientName, t)))
     .replace(/\{\{tournamentName\}\}/g, escapeHtml(params.tournamentName))
     .replace(/\{\{amount\}\}/g, formatRinggit(params.amountCents, locale))
     .replace(/\{\{dashboardUrl\}\}/g, pageUrl("/my/organizations", locale));
 
-  if (!params.approved) {
+  if (params.outcome === "declined") {
     html = html.replace(
       /\{\{rejectionReason\}\}/g,
       escapeHtml(params.rejectionReason ?? ""),
@@ -883,7 +568,7 @@ export async function sendPayoutReviewEmail(
   }
 
   const subject = t("payoutReview.subject", {
-    approved: yesNo(params.approved),
+    outcome: params.outcome,
     tournament: params.tournamentName,
   });
 
@@ -902,18 +587,15 @@ export async function sendPayoutReviewEmail(
 export type AdminPayoutAlert =
   | "early_request"
   | "awaiting_budget"
-  | "prize_review"
-  | "prizes_forfeited"
-  | "prize_return_failed"
-  | "unfunded_cancelled"
   | "out_of_band_refund"
   | "out_of_band_refund_unmatched"
   | "chargeback_opened"
   | "chargeback_unmatched"
   | "chargeback_reversed"
+  | "chargeback_still_open"
   | "duplicate_payment"
+  | "payout_failed"
   | "payout_paid_after_failed"
-  | "prize_paid_after_failed"
   | "send_balance_low"
   | "send_balance_empty";
 
@@ -928,39 +610,11 @@ const ADMIN_ALERTS: Record<
     ctaLabel: "Review Request",
   },
   awaiting_budget: {
-    headline: "Payout Awaiting Budget",
+    headline: "Payouts Awaiting Budget",
     intro:
-      "A payout could not be sent because the CHIP Send balance is too low. A budget increase has been requested; the payout goes out on the next run once it is approved.",
-    subject: "Payout waiting on CHIP Send budget",
+      "The CHIP Send balance is too low to send every payout. A budget increase has been requested for all of the payouts waiting; they go out on the next run once it is approved.",
+    subject: "Payouts waiting on CHIP Send budget",
     ctaLabel: "View Payouts",
-  },
-  prize_review: {
-    headline: "Prize Winners to Review",
-    intro:
-      "An organizer has entered prize winners for a tournament whose prizes MY Chess Tour distributes. No money moves until you approve each award.",
-    subject: "Prize winners to review",
-    ctaLabel: "Review Prizes",
-  },
-  prizes_forfeited: {
-    headline: "Unclaimed Prizes Forfeited",
-    intro:
-      "Prize money MY Chess Tour was holding for winners went unclaimed for three months after the tournament ended, so it has been forfeited. The daily run returns it to the funders, pro rata to what each paid in. Returns that CHIP can't make are listed on the Prize returns page.",
-    subject: "Unclaimed prizes forfeited",
-    ctaLabel: "View Prizes",
-  },
-  prize_return_failed: {
-    headline: "Prize Fund Return Failed",
-    intro:
-      "CHIP couldn't refund a funder's share of a prize pool. The money is still owed to them. Retry the return, or return it another way and record it.",
-    subject: "Prize fund return failed",
-    ctaLabel: "View Prize Returns",
-  },
-  unfunded_cancelled: {
-    headline: "Unfunded Tournament Cancelled",
-    intro:
-      "A tournament reached its first day before its prize pool was paid in full, so the daily run cancelled it and withdrew the sponsors' payment links. Anything already paid in is being returned to the sponsors.",
-    subject: "Unfunded tournament cancelled",
-    ctaLabel: "View Prize Returns",
   },
   out_of_band_refund: {
     headline: "Refund Made in the CHIP Dashboard",
@@ -979,7 +633,7 @@ const ADMIN_ALERTS: Record<
   chargeback_opened: {
     headline: "Payment Charged Back",
     intro:
-      "A payer disputed a payment with their card issuer or e-wallet, and CHIP has taken the money back out of the account. It has been booked against the purchase below. A chargeback on a registration comes off the organizer's payout, and payouts for the tournament are held until it is resolved; one on a sponsor's prize funding comes off the prize pool. Send CHIP your evidence before its deadline, then close the chargeback as lost if the dispute fails.",
+      "A payer disputed a payment with their card issuer or e-wallet, and CHIP has taken the money back out of the account. It has been booked against the purchase below. It comes off the organizer's payout, and payouts for the tournament are held until it is resolved. Send CHIP your evidence before its deadline, then close the chargeback as lost if the dispute fails.",
     subject: "Payment charged back",
     ctaLabel: "View Chargebacks",
   },
@@ -993,16 +647,30 @@ const ADMIN_ALERTS: Record<
   chargeback_reversed: {
     headline: "Chargeback Reversed",
     intro:
-      "CHIP has reversed a chargeback: the dispute was decided for MY Chess Tour and the money is back in the account. The booking has been undone, and the tournament's figures count the money again.",
+      "CHIP has reversed a chargeback: the dispute was decided for MY Chess Tour and the money is back in the account. The booking has been undone, and the tournament's figures count the money again. The player is eligible to play again.",
     subject: "Chargeback reversed",
+    ctaLabel: "View Chargebacks",
+  },
+  chargeback_still_open: {
+    headline: "Chargeback Still Open",
+    intro:
+      "This chargeback hasn't been closed. While it is open, payouts for the tournament are held and the player's seat stays taken. CHIP doesn't say when a dispute is lost, so check it in the CHIP dashboard: close it as lost if the dispute has failed. If CHIP reverses it, it closes on its own. You'll get this reminder every week until it is closed.",
+    subject: "Chargeback still open",
     ctaLabel: "View Chargebacks",
   },
   duplicate_payment: {
     headline: "Registration Paid Twice",
     intro:
-      "A payer completed a second checkout for a registration that was already confirmed, so the money came in twice. The registration stays confirmed on the first payment. The second payment needs refunding, which MY Chess Tour can't do on its own yet: check the purchase below and handle it by hand.",
+      "A payer completed a second checkout for a registration that was already confirmed, so the money came in twice. The registration stays confirmed on the first payment, and the second one is refunded in full automatically. There is nothing to do unless that refund fails: it then shows on the Stuck refunds page.",
     subject: "Registration paid twice",
     ctaLabel: "View Tournament",
+  },
+  payout_failed: {
+    headline: "Payout Failed",
+    intro:
+      "A payout to an organizer didn't go through. No money has left, and the organization has been emailed.",
+    subject: "Payout failed",
+    ctaLabel: "View Payouts",
   },
   payout_paid_after_failed: {
     headline: "Failed Payout Paid After All",
@@ -1010,13 +678,6 @@ const ADMIN_ALERTS: Record<
       "CHIP reported a payout that had been marked failed as completed after all. It is now booked as paid. A retry of it that hadn't gone out has been stopped; one already being sent can't be, so if the details below say so, check it in CHIP and recover the second transfer if it completes.",
     subject: "Failed payout paid after all",
     ctaLabel: "View Payouts",
-  },
-  prize_paid_after_failed: {
-    headline: "Failed Prize Paid After All",
-    intro:
-      "CHIP reported a prize transfer that had been marked failed as completed after all. Normally it is now booked as paid, and the winner's award entered again since, if it hadn't gone out, has been stopped. If the details below say it wasn't booked, the winner's new award was already being sent or paid: reconcile the two transfers by hand.",
-    subject: "Failed prize paid after all",
-    ctaLabel: "View Prizes",
   },
   send_balance_low: {
     headline: "CHIP Send Balance Low",
@@ -1128,6 +789,7 @@ export async function sendOrganizerApplicationReviewEmail(
     orgId: string;
     approved: boolean;
     rejectionReason?: string;
+    documentsDeletedAt?: string;
   },
   locale: Locale,
 ) {
@@ -1149,10 +811,24 @@ export async function sendOrganizerApplicationReviewEmail(
     .replace(/\{\{siteUrl\}\}/g, siteUrl);
 
   if (!params.approved) {
-    html = html.replace(
-      /\{\{rejectionReason\}\}/g,
-      escapeHtml(params.rejectionReason ?? ""),
-    );
+    html = html
+      .replace(
+        /\{\{rejectionReason\}\}/g,
+        escapeHtml(params.rejectionReason ?? ""),
+      )
+      .replace(
+        /\{\{documentsNote\}\}/g,
+        params.documentsDeletedAt
+          ? escapeHtml(
+              t("applicationReview.documentsNote", {
+                date: formatInstantDate(params.documentsDeletedAt, "UTC", {
+                  withZone: false,
+                  locale,
+                }),
+              }),
+            )
+          : "",
+      );
   }
 
   const subject = t("applicationReview.subject", {
@@ -1174,14 +850,10 @@ export async function sendOrganizerApplicationReviewEmail(
   }
 }
 
-export type MemberInvitationRole = "admin" | "member";
+export type MemberInvitationRole = "admin";
 
 const MEMBER_ROLE_COPY = {
   admin: { label: "memberRole.adminLabel", summary: "memberRole.adminSummary" },
-  member: {
-    label: "memberRole.memberLabel",
-    summary: "memberRole.memberSummary",
-  },
 } as const satisfies Record<
   MemberInvitationRole,
   { label: string; summary: string }
@@ -1603,6 +1275,7 @@ export async function sendRefundOutcomeEmail(
     amountCents: number;
     paymentMethod: string;
     completed: boolean;
+    duplicate?: boolean;
     aboutPlayer?: string | null;
   },
   locale: Locale,
@@ -1618,7 +1291,9 @@ export async function sendRefundOutcomeEmail(
     amount,
     tournament: params.tournamentName,
   };
-  const lead = t("refund.lead", refundValues);
+  const lead = params.duplicate
+    ? `${t("refund.duplicate", refundValues)} ${t("refund.lead", refundValues)}`
+    : t("refund.lead", refundValues);
 
   const html = loadTemplate(
     params.completed ? "refund-completed.html" : "refund-failed.html", locale
@@ -1713,19 +1388,31 @@ export async function sendCommissionChangeEmail(
     kind: CommissionChangeEmailKind;
     currentRate: number;
     newRate: number;
+    currentMinCents?: number;
+    newMinCents?: number;
     effectiveAt: string;
   },
   locale: Locale,
 ) {
   const t = emailCopy(locale);
   const siteUrl = pageUrl("/", locale);
-  const currentRate = formatRate(params.currentRate);
-  const newRate = formatRate(params.newRate);
+  const currentMinCents = params.currentMinCents ?? 0;
+  const newMinCents = params.newMinCents ?? 0;
+  const terms = (rate: number, minCents: number) =>
+    minCents > 0
+      ? t("commission.rateWithMinimum", {
+          rate: formatRate(rate),
+          min: formatRinggit(minCents, locale),
+        })
+      : formatRate(rate);
+  const currentRate = terms(params.currentRate, currentMinCents);
+  const newRate = terms(params.newRate, newMinCents);
   const effectiveDate = formatInstantDate(params.effectiveAt, "Asia/Kuala_Lumpur", {
     withZone: false,
     locale,
   });
-  const increase = params.newRate > params.currentRate;
+  const increase =
+    params.newRate > params.currentRate || newMinCents > currentMinCents;
   const cancelled = params.kind === "cancelled";
 
   const html = loadTemplate(

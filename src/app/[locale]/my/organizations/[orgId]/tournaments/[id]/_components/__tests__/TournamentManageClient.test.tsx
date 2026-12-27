@@ -2,6 +2,7 @@
 import React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
+import { prizeCategory } from "@/test/prizes";
 import TournamentManageClient from "../TournamentManageClient";
 import {
   addCalendarDays,
@@ -43,8 +44,9 @@ const PARTICIPANTS = [
     name: "Ahmad Ali",
     fide_id: 123456,
     rating: 1800,
-    fee_tier: "standard",
+    tier: "standard",
     status: "confirmed",
+    charged_back: false,
     registered_at: "2099-08-01T02:00:00Z",
   },
 ];
@@ -89,6 +91,7 @@ describe("TournamentManageClient", () => {
     ).toBe("/admin/dashboard");
     expect(screen.getByText("Organized by KL Chess Club")).toBeTruthy();
     expect(screen.getByText("Ahmad Ali")).toBeTruthy();
+    expect(screen.getByText(/1 Aug 2099/)).toBeTruthy();
     expect(screen.queryByText("Edit Tournament")).toBeNull();
     expect(screen.queryByRole("button")).toBeNull();
   });
@@ -123,8 +126,7 @@ describe("TournamentManageClient", () => {
     expect(screen.queryByRole("link", { name: /export/i })).toBeNull();
   });
 
-  // The edit policy leaves the description editable while a tournament runs.
-  it("offers Edit while a published tournament is under way", () => {
+  it("hides Edit while a published tournament is under way", () => {
     const today = getTodayInTimeZone(TOURNAMENT.timezone);
     renderClient("organizer", {
       ...TOURNAMENT,
@@ -132,7 +134,7 @@ describe("TournamentManageClient", () => {
       start_date: today,
       end_date: today,
     });
-    expect(screen.getByText("Edit Tournament")).toBeTruthy();
+    expect(screen.queryByText("Edit Tournament")).toBeNull();
   });
 
   it("hides Edit once the tournament has ended", () => {
@@ -149,6 +151,39 @@ describe("TournamentManageClient", () => {
     renderClient("organizer", { ...TOURNAMENT, status: "cancelled" });
     expect(screen.queryByText("Edit Tournament")).toBeNull();
   });
+});
+
+describe("TournamentManageClient charged-back players", () => {
+  it.each(["organizer", "admin"] as const)(
+    "marks them as not eligible for the %s",
+    (viewer) => {
+      render(
+        <TournamentManageClient
+          orgId={ORG_ID}
+          tournament={TOURNAMENT}
+          stats={{ total: 2, confirmed: 1, pending: 0 }}
+          participants={[
+            ...PARTICIPANTS,
+            {
+              ...PARTICIPANTS[0],
+              index: 2,
+              id: "reg-2",
+              name: "Siti Aminah",
+              charged_back: true,
+            },
+          ]}
+          cancellationPending={false}
+          viewer={viewer}
+        />,
+      );
+      const siti = screen.getByText("Siti Aminah").closest("tr");
+      const ahmad = screen.getByText("Ahmad Ali").closest("tr");
+      expect(siti?.textContent).toContain("Not eligible");
+      expect(siti?.textContent).not.toContain("Confirmed");
+      expect(ahmad?.textContent).toContain("Confirmed");
+      expect(screen.getByText(/1 player isn't eligible to play/)).toBeTruthy();
+    },
+  );
 });
 
 describe("TournamentManageClient chargebacks", () => {
@@ -172,7 +207,7 @@ describe("TournamentManageClient chargebacks", () => {
   it("lists each chargeback with its players, amount, state and date", () => {
     renderWithChargebacks([
       {
-        id: "cb-1",
+        id: 1,
         player_names: ["Ahmad Ali", "Siti Aminah"],
         amount_cents: 20000,
         status: "open",
@@ -180,7 +215,7 @@ describe("TournamentManageClient chargebacks", () => {
         shortfall_cents: 0,
       },
       {
-        id: "cb-2",
+        id: 2,
         player_names: ["Lim Wei"],
         amount_cents: 10000,
         status: "reversed",
@@ -202,7 +237,7 @@ describe("TournamentManageClient chargebacks", () => {
   it("says what the organizer owes back after a payout", () => {
     renderWithChargebacks([
       {
-        id: "cb-1",
+        id: 1,
         player_names: ["Ahmad Ali"],
         amount_cents: 10000,
         status: "lost",
@@ -244,25 +279,28 @@ describe("TournamentManageClient refunds", () => {
   it("lists each refund with its amount, state and date, and totals by state", () => {
     renderWithRefunds([
       {
-        id: "rf-1",
+        id: 1,
         player_name: "Ahmad Ali",
         amount_cents: 5500,
         state: "refunded",
-        requested_at: "2099-08-10T00:00:00Z",
+        paid_twice: false,
+        created_at: "2099-08-10T00:00:00Z",
         processed_at: "2099-08-11T02:00:00Z",
       },
       {
-        id: "rf-2",
+        id: 2,
         player_name: "Siti Aminah",
         amount_cents: 4000,
         state: "failed",
-        requested_at: "2099-08-10T00:00:00Z",
+        paid_twice: true,
+        created_at: "2099-08-10T00:00:00Z",
         processed_at: null,
       },
     ]);
 
     expect(screen.getByText("Refunds (2)")).toBeTruthy();
     expect(screen.getByText("Siti Aminah")).toBeTruthy();
+    expect(screen.getAllByText("Paid twice. The entry stays.")).toHaveLength(1);
     expect(screen.getByText("RM 55.00")).toBeTruthy();
     expect(screen.getByText("Refunded")).toBeTruthy();
     expect(screen.getByText("Failed")).toBeTruthy();
@@ -308,7 +346,7 @@ describe("TournamentManageClient refunds", () => {
       status: "published" as const,
       start_date: addCalendarDays(today, endOffset - 1),
       end_date: addCalendarDays(today, endOffset),
-      prizes: { categories: [{ name: "Open", entries: [{ place: "1st" }] }] },
+      prizes: [prizeCategory()],
       ...over,
     });
 
@@ -318,13 +356,13 @@ describe("TournamentManageClient refunds", () => {
     });
 
     it("stays read-only once the results are final", () => {
-      renderClient("organizer", ended(-31));
+      renderClient("organizer", ended(-3));
       expect(screen.getByText("Winners panel (final)")).toBeTruthy();
     });
 
     it.each([
       ["before the last day of play", ended(1)],
-      ["without declared prizes", ended(-1, { prizes: null })],
+      ["without declared prizes", ended(-1, { prizes: [] })],
       ["on a cancelled tournament", ended(-1, { status: "cancelled" })],
     ])("is hidden %s", (_label, tournament) => {
       renderClient("organizer", tournament);
@@ -334,48 +372,6 @@ describe("TournamentManageClient refunds", () => {
     it("is not part of the admin's read-only view", () => {
       renderClient("admin", ended(-1));
       expect(screen.queryByText(/Winners panel/)).toBeNull();
-    });
-  });
-
-  describe("prize fund deadline banner", () => {
-    const today = getTodayInTimeZone("Asia/Kuala_Lumpur");
-    const awaiting = (deadlineOffset: number, startOffset: number, over = {}) => ({
-      ...TOURNAMENT,
-      status: "pending_funding" as const,
-      start_date: addCalendarDays(today, startOffset),
-      end_date: addCalendarDays(today, startOffset + 1),
-      registration_deadline: `${addCalendarDays(today, deadlineOffset)}T15:59:00Z`,
-      ...over,
-    });
-
-    it("isn't shown more than a week before the deadline", () => {
-      renderClient("organizer", awaiting(10, 12));
-      expect(screen.queryByRole("status")).toBeNull();
-    });
-
-    it("warns within a week of the deadline and lists what the organizer can do", () => {
-      renderClient("organizer", awaiting(3, 5));
-      const banner = screen.getByRole("status");
-      expect(banner.textContent).toMatch(/still waiting for its prize fund, and registration closes on/);
-      expect(banner.textContent).toMatch(/move the registration deadline, lower the prizes/);
-    });
-
-    it("says registration has closed once the deadline has passed", () => {
-      renderClient("organizer", awaiting(-2, 3));
-      expect(screen.getByRole("status").textContent).toMatch(/Registration closed on/);
-    });
-
-    it("says the tournament is about to be cancelled once its first day has come", () => {
-      renderClient("organizer", awaiting(-1, 0));
-      expect(screen.getByRole("status").textContent).toMatch(/cancelled in the next daily run/);
-    });
-
-    it("isn't shown on a listed tournament or to an admin", () => {
-      renderClient("organizer", awaiting(3, 5, { status: "published" }));
-      expect(screen.queryByRole("status")).toBeNull();
-      cleanup();
-      renderClient("admin", awaiting(3, 5));
-      expect(screen.queryByRole("status")).toBeNull();
     });
   });
 });

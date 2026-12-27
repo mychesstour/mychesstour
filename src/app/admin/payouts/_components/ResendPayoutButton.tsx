@@ -20,7 +20,14 @@ const OUTCOME_MESSAGES: Record<string, string> = {
  * Re-runs the send of an approved payout that hasn't gone out. Safe to press
  * repeatedly: the server re-checks everything and CHIP dedupes on the payout id.
  */
-export default function ResendPayoutButton({ payoutId }: { payoutId: string }) {
+export default function ResendPayoutButton(
+  props:
+    | { payoutId: string; retry?: undefined }
+    | {
+        payoutId?: undefined;
+        retry: { tournamentId: string; requestId: number };
+      },
+) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [message, setMessage] = useState<string | null>(null);
@@ -30,9 +37,18 @@ export default function ResendPayoutButton({ payoutId }: { payoutId: string }) {
     setMessage(null);
     setError(null);
     startTransition(async () => {
-      const res = await fetch(`/api/v1/admin/payouts/${payoutId}/send`, {
-        method: "POST",
-      });
+      const res = props.retry
+        ? await fetch("/api/v1/admin/payouts", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              tournament_id: props.retry.tournamentId,
+              early_payout_request_id: props.retry.requestId,
+            }),
+          })
+        : await fetch(`/api/v1/admin/payouts/${props.payoutId}/send`, {
+            method: "POST",
+          });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) {
         setError(json.error?.message ?? "Failed to send the payout.");

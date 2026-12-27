@@ -4,16 +4,17 @@ import { sendToAll } from "@/services/email/recipients";
 import { loadPlatformAdminRecipients } from "@/services/payouts/recipients";
 import { afterResponse } from "@/lib/http/after-response";
 import { formatRinggit } from "@/services/payouts/format";
+import {
+  DEFAULT_TIME_ZONE,
+  formatInstantDate,
+} from "@/lib/tournaments/datetime";
 import type { Database } from "@/services/supabase/database.types";
-
-type ChargebackKind = "registration" | "prize_funding";
 
 type RecordChargebackResult =
   | {
       recorded: true;
-      chargeback_id: string;
+      chargeback_id: number;
       tournament_id: string;
-      kind: ChargebackKind;
       booked_cents: number;
       organizer_loss_cents: number;
       registration_ids: string[];
@@ -22,22 +23,22 @@ type RecordChargebackResult =
   | {
       recorded: false;
       reason: "unknown_purchase" | "already_recorded";
-      chargeback_id?: string;
+      chargeback_id?: number;
       tournament_id?: string;
     };
 
 type ReverseChargebackResult =
   | {
       recorded: true;
-      chargeback_id: string;
+      chargeback_id: number;
       tournament_id: string;
-      kind: ChargebackKind;
       restored_cents: number;
+      refund_by_hand_cents: number;
     }
   | {
       recorded: false;
       reason: "unknown_chargeback" | "already_recorded";
-      chargeback_id?: string;
+      chargeback_id?: number;
       tournament_id?: string;
     };
 
@@ -65,13 +66,10 @@ export async function recordChargeback(
   const result = data as unknown as RecordChargebackResult;
 
   if (result.recorded) {
-    const what =
-      result.kind === "prize_funding"
-        ? "a sponsor's prize funding"
-        : `${result.registration_ids.length} registration(s), ${formatRinggit(result.organizer_loss_cents)} off the organizer's revenue`;
+    const what = `${result.registration_ids.length} registration(s), ${formatRinggit(result.organizer_loss_cents)} off the organizer's revenue`;
     const shortfall =
       result.shortfall_cents > 0
-        ? ` ${formatRinggit(result.shortfall_cents)} has already been paid out beyond what is left${result.kind === "registration" ? ": the organizer owes it back" : ""}.`
+        ? ` ${formatRinggit(result.shortfall_cents)} has already been paid out beyond what is left: the organizer owes it back.`
         : "";
     afterResponse(() =>
       notifyAdminsOfChargeback(
@@ -99,12 +97,16 @@ export async function recordChargebackReversal(
   const result = data as unknown as ReverseChargebackResult;
 
   if (result.recorded) {
+    const byHand =
+      result.refund_by_hand_cents > 0
+        ? ` The tournament was cancelled, so ${formatRinggit(result.refund_by_hand_cents)} is now owed to the payer: refund it from the CHIP dashboard.`
+        : "";
     afterResponse(() =>
       notifyAdminsOfChargeback(
         result.tournament_id,
         "chargeback_reversed",
         result.restored_cents,
-        `CHIP payment ${chipPaymentId} on purchase ${purchaseId}.`,
+        `CHIP payment ${chipPaymentId} on purchase ${purchaseId}.${byHand}`,
       ),
     );
   }
@@ -122,6 +124,53 @@ export async function loadChargebacks(
   );
   if (error) return { data: null, error };
   return { data: data ?? [], error: null };
+}
+
+export interface ChargebackReminderStats {
+  open: number;
+  recipients: number;
+}
+
+export async function remindAdminsOfOpenChargebacks(): Promise<ChargebackReminderStats> {
+  const { data, error } = await loadChargebacks();
+  if (error) throw error;
+  const open = (data ?? []).filter((c) => c.status === "open");
+  if (open.length === 0) return { open: 0, recipients: 0 };
+
+  const recipients = await loadPlatformAdminRecipients(
+    "platform.chargeback.read",
+  );
+  if (recipients.size === 0) {
+    throw new Error(
+      `No platform admins to remind of ${open.length} open chargeback(s)`,
+    );
+  }
+
+  for (const chargeback of open) {
+    const opened = formatInstantDate(chargeback.opened_at, DEFAULT_TIME_ZONE, {
+      withZone: false,
+    });
+    const unbooked =
+      chargeback.booked_cents === 0
+        ? " Its amount matched no whole registrations, so correct the ledger by hand before closing it."
+        : "";
+    await sendToAll(
+      recipients,
+      (r) =>
+        sendAdminPayoutAlertEmail(r.email, {
+          alert: "chargeback_still_open",
+          recipientName: r.name,
+          tournamentName: chargeback.tournament_name,
+          organizationName:
+            chargeback.organization_name ?? "Unknown organization",
+          amountCents: chargeback.amount_cents,
+          detail: `Open since ${opened}.${unbooked}`,
+          path: "/admin/chargebacks",
+        }),
+      `reminder(s) for open chargeback ${chargeback.id}`,
+    );
+  }
+  return { open: open.length, recipients: recipients.size };
 }
 
 async function notifyAdminsOfChargeback(
@@ -143,7 +192,9 @@ async function notifyAdminsOfChargeback(
       );
       return;
     }
-    const recipients = await loadPlatformAdminRecipients();
+    const recipients = await loadPlatformAdminRecipients(
+      "platform.chargeback.read",
+    );
     if (recipients.size === 0) {
       console.error(
         `Tournament ${tournamentId}: no platform admins to alert (${alert})`,

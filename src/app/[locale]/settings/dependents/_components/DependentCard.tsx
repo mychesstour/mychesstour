@@ -96,7 +96,7 @@ function EditForm({
       body.nationality = nationality;
     for (const [key, raw, label] of [
       ["fide_id", fideId, t("fideId")],
-      ["mcf_id", mcfId, t("mcfId")],
+      ["national_rating_id", mcfId, t("mcfId")],
     ] as const) {
       if (dependent[key] != null) continue;
       const parsed = parseId(raw);
@@ -223,7 +223,7 @@ function EditForm({
           <LockedValue label={t("fideId")} value={String(dependent.fide_id)} />
         )}
 
-        {dependent.mcf_id == null ? (
+        {dependent.national_rating_id == null ? (
           <div className="form-group">
             <label
               className="input-label mb-1.5 block"
@@ -240,7 +240,10 @@ function EditForm({
             />
           </div>
         ) : (
-          <LockedValue label={t("mcfId")} value={String(dependent.mcf_id)} />
+          <LockedValue
+            label={t("mcfId")}
+            value={String(dependent.national_rating_id)}
+          />
         )}
       </div>
 
@@ -443,7 +446,11 @@ export default function DependentCard({
           />
           <Detail
             label={t("mcfId")}
-            value={dependent.mcf_id != null ? String(dependent.mcf_id) : ""}
+            value={
+              dependent.national_rating_id != null
+                ? String(dependent.national_rating_id)
+                : ""
+            }
           />
           {!isMinor && (
             <Detail
@@ -456,16 +463,16 @@ export default function DependentCard({
 
       {mode === "view" && (
         <OkuVerificationCard
-          key={`${dependent.oku_status}-${dependent.oku_rejection_reason ?? ""}`}
+          key={`${dependent.oku_status}-${dependent.oku_review_note ?? ""}`}
           playerId={dependent.id}
           status={dependent.oku_status}
-          rejectionReason={dependent.oku_rejection_reason}
+          rejectionReason={dependent.oku_review_note}
           dependent={{
             firstName: dependent.first_name,
             basis: dependent.basis,
           }}
           onStatusChange={(oku_status) =>
-            onUpdated({ ...dependent, oku_status, oku_rejection_reason: null })
+            onUpdated({ ...dependent, oku_status, oku_review_note: null })
           }
         />
       )}

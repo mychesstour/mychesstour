@@ -1,4 +1,5 @@
 import type { Database } from "@/services/supabase/database.types";
+import { matchesFideName } from "@/lib/fide/name";
 
 type ChessTitle = Database["public"]["Enums"]["chess_title"];
 
@@ -14,13 +15,14 @@ export interface RatingColumns extends FideRatingColumns {
 }
 
 export interface RatedProfile {
-  fide_name_verified?: boolean | null;
+  first_name?: string | null;
+  last_name?: string | null;
   fide?: {
-    standard_rating?: number | null;
-    rapid_rating?: number | null;
-    blitz_rating?: number | null;
-    title?: ChessTitle | null;
+    standard?: number | null;
+    rapid?: number | null;
+    blitz?: number | null;
   } | null;
+  fide_player?: { name?: string | null; title?: ChessTitle | null } | null;
   mcf?: { rating?: number | null } | null;
 }
 
@@ -30,15 +32,28 @@ export interface FideRatings {
   blitz: number | null;
 }
 
+export function fideNameVerified(
+  profile: RatedProfile | null | undefined,
+): boolean | null {
+  const fideName = profile?.fide_player?.name;
+  if (!fideName) return null;
+  return matchesFideName(
+    profile.first_name ?? "",
+    profile.last_name ?? "",
+    fideName,
+  );
+}
+
 export function ratingColumnsOf(
   profile: RatedProfile | null | undefined,
 ): RatingColumns {
-  const fide = profile?.fide_name_verified === true ? profile.fide : null;
+  const verified = fideNameVerified(profile) === true;
+  const fide = verified ? profile?.fide : null;
   return {
-    title: fide?.title ?? null,
-    fide_standard_rating: fide?.standard_rating ?? null,
-    fide_rapid_rating: fide?.rapid_rating ?? null,
-    fide_blitz_rating: fide?.blitz_rating ?? null,
+    title: (verified ? profile?.fide_player?.title : null) ?? null,
+    fide_standard_rating: fide?.standard ?? null,
+    fide_rapid_rating: fide?.rapid ?? null,
+    fide_blitz_rating: fide?.blitz ?? null,
     national_rating: profile?.mcf?.rating ?? null,
   };
 }

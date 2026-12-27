@@ -329,28 +329,26 @@ describe("sensitive data consent statements", () => {
     expect(currentConsent("health")).toBe(
       SENSITIVE_DATA_CONSENT_HISTORY.health[0],
     );
-    expect(currentConsent("financial")).toBe(
-      SENSITIVE_DATA_CONSENT_HISTORY.financial[0],
-    );
   });
 
   it("each statement says how to withdraw", () => {
     expect(currentConsent("health").statement.en).toMatch(/withdraw/i);
-    expect(currentConsent("financial").statement.en).toMatch(/withdraw/i);
     expect(currentConsent("health").statement.ms).toMatch(/menarik balik/);
-    expect(currentConsent("financial").statement.ms).toMatch(/menarik balik/);
   });
 
   it("isSensitiveDataCategory accepts exactly the database enum values", () => {
     expect(isSensitiveDataCategory("health")).toBe(true);
-    expect(isSensitiveDataCategory("financial")).toBe(true);
+    expect(isSensitiveDataCategory("financial")).toBe(false);
     expect(isSensitiveDataCategory("terms")).toBe(false);
     expect(isSensitiveDataCategory(undefined)).toBe(false);
   });
 
   it("categories match the sensitive_data_category enum", () => {
     const sql = fs.readFileSync(
-      path.join(process.cwd(), "supabase/migrations/001_tables.sql"),
+      path.join(
+        process.cwd(),
+        "supabase/migrations/141_sensitive_data_consents_table.sql",
+      ),
       "utf-8",
     );
     const match = sql.match(
@@ -364,7 +362,7 @@ describe("sensitive data consent statements", () => {
 });
 
 describe("consent recorded on a player's behalf (#717)", () => {
-  const cases = (["health", "financial"] as const).flatMap((category) =>
+  const cases = (["health"] as const).flatMap((category) =>
     (["minor", "authorised"] as const).map(
       (basis) => [category, basis] as const,
     ),
@@ -387,7 +385,7 @@ describe("consent recorded on a player's behalf (#717)", () => {
     },
   );
 
-  it.each(["health", "financial"] as const)(
+  it.each(["health"] as const)(
     "a guardian of a minor consents on the child's behalf, a helper records the player's agreement (%s)",
     (category) => {
       expect(onBehalfConsent(category, "minor").statement.en).toMatch(

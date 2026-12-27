@@ -9,6 +9,22 @@
   have shown money figures to a role without `platform.payment.read` or
   `platform.refund.read`. Each dashboard card checks its own resource's read
   key instead, and `/admin` opens for anyone holding a `platform.*` key.
+- Update (2026-12-22): #1072 rebuilds the migrations on the revised schema.
+  `member` is gone, leaving `platform_admin`, `owner` and `admin`
+  (`011_roles_table.sql`). The policy called a security bug below is not
+  carried over: `players` is public by design and `player_details` has no
+  organization-member read.
+- Update (2026-12-22): the platform prize pool is dropped with the revised
+  schema (organizers pay their winners), and its code with it. The prize
+  award, prize return, prize funding and funder contact rows of the matrices
+  below have nothing left to guard.
+- Update (2026-12-22): #1099 renames `organization_memberships` to
+  `organization_staff` (`joined_at`, no `role_scope`), so the database no
+  longer refuses a global role on a staff row or invitation; the routes offer
+  organization roles only. Approving an application
+  (`review_organization_application`) takes `p_sports_body_verified`: the
+  first `organization_pricing_plans` row is `sports_body` only when the
+  applicant chose that entity type and the reviewer ticked it.
 
 ## Context
 

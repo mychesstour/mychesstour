@@ -33,10 +33,11 @@ function registration(
       time_control: { base_minutes: 10, increment_seconds: 5 } as PlayerRegistration["tournament"]["time_control"],
       status: tournamentStatus,
     },
-    fee_tier: "standard",
+    tier: "standard",
     entry_fee_cents: 5000,
     status: "confirmed",
-    registered_at: "2026-02-22T12:00:00Z",
+    cancellation_reason: null,
+    created_at: "2026-02-22T12:00:00Z",
     confirmed_at: "2026-02-22T12:01:30Z",
     paid_with: [],
     refund: null,
@@ -63,6 +64,30 @@ describe("RegistrationsClient", () => {
     expect(screen.queryByText("Confirmed")).toBeNull();
   });
 
+  it("labels a registration cancelled for a failed payment as Payment Failed", () => {
+    render(
+      <RegistrationsClient
+        registrations={[
+          registration({
+            status: "cancelled",
+            cancellation_reason: "payment_failed",
+          }),
+          registration({
+            id: "reg-2",
+            status: "cancelled",
+            cancellation_reason: "payment_expired",
+            tournament: { ...registration().tournament, name: "Penang Open" },
+          }),
+        ]}
+      />,
+    );
+
+    openCancelledTab();
+    expect(screen.getByText("Payment Failed")).toBeTruthy();
+    expect(screen.getByText("Penang Open")).toBeTruthy();
+    expect(screen.queryAllByText("Payment Failed")).toHaveLength(1);
+  });
+
   it("shows a refund that is still processing", () => {
     render(
       <RegistrationsClient
@@ -72,7 +97,7 @@ describe("RegistrationsClient", () => {
             refund: {
               state: "processing",
               amount_cents: 5500,
-              requested_at: "2026-03-10T00:00:00Z",
+              created_at: "2026-03-10T00:00:00Z",
               processed_at: null,
             },
           }),
@@ -93,7 +118,7 @@ describe("RegistrationsClient", () => {
             refund: {
               state: "refunded",
               amount_cents: 5500,
-              requested_at: "2026-03-10T00:00:00Z",
+              created_at: "2026-03-10T00:00:00Z",
               processed_at: "2026-03-11T02:00:00Z",
             },
           }),
@@ -114,7 +139,7 @@ describe("RegistrationsClient", () => {
             refund: {
               state: "failed",
               amount_cents: 5500,
-              requested_at: "2026-03-10T00:00:00Z",
+              created_at: "2026-03-10T00:00:00Z",
               processed_at: null,
             },
           }),
@@ -248,6 +273,7 @@ describe("RegistrationsClient reschedules", () => {
     new_end_date: "2099-03-15",
     choice_deadline: "2099-01-17T04:00:00Z",
     choice: null,
+    refundable: true,
   };
 
   it("asks for a choice while the window is open", () => {
@@ -266,6 +292,20 @@ describe("RegistrationsClient reschedules", () => {
       />,
     );
     expect(screen.queryByRole("button", { name: "Keep My Place" })).toBeNull();
+    expect(screen.getByText(/^Moved from 1 Feb 2099/)).toBeTruthy();
+  });
+
+  it("offers no choice on a free entry, just notes the move", () => {
+    render(
+      <RegistrationsClient
+        registrations={[
+          registration({
+            reschedule: { ...reschedule, open: true, refundable: false },
+          }),
+        ]}
+      />,
+    );
+    expect(screen.queryByRole("button", { name: "Take a Refund" })).toBeNull();
     expect(screen.getByText(/^Moved from 1 Feb 2099/)).toBeTruthy();
   });
 });

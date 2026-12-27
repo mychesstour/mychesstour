@@ -7,14 +7,15 @@
 --       the dependent, granted_by the guardian, on_behalf_basis 'minor'
 --   O2  a helper records consent for the self-managed adult they help, under
 --       'authorised'
---   O3  the player's own consent leaves granted_by and on_behalf_basis NULL;
---       passing the player as p_recorded_by is the same as passing nothing
+--   O3  the player's own consent names their own account as granted_by with
+--       on_behalf_basis NULL; passing the player as p_recorded_by is the same
+--       as passing nothing (#1086)
 --   O4  a stranger and a revoked guardian are refused with NOT_GUARDIAN
 --       (42501), and nothing is written
---   O5  a withdrawal by the guardian names them; withdrawing again is still a
---       no-op
---   O6  the log refuses granted_by without a basis; record_sensitive_data_consent
---       stores a player's own account as no grantor
+--   O5  a withdrawal by the helper stamps the grant with withdrawn_by and
+--       withdrawn_on_behalf_basis; withdrawing again is still a no-op
+--   O6  the basis trigger refuses granted_by without a basis
+--       (CONSENT_BASIS_MISMATCH); a player's own withdrawal has no basis
 --   O7  has_sensitive_data_consent in a guardian's session answers for their
 --       dependent; in a stranger's session it answers false
 --   O8  OKU upload: a guardian can upload into the dependent's folder once
@@ -59,19 +60,19 @@ BEGIN
   v_former := test.dependent('Fred', 'Former');
 
   INSERT INTO guardianships (guardian_user_id, dependent_player_id, relationship,
-                             basis, authorisation_method, terms_version, terms_accepted_at)
-  VALUES (v_guardian, test.pid(v_child), 'parent', 'minor', NULL, '2026-11-24', now()),
-    (v_guardian, test.pid(v_former), 'parent', 'minor', NULL, '2026-11-24', now()),
-    (v_helper, test.pid(v_adult), 'carer', 'authorised', 'player_invite', '2026-11-24', now());
+                             basis, authorisation_method)
+  VALUES (v_guardian, test.pid(v_child), 'parent', 'minor', NULL),
+    (v_guardian, test.pid(v_former), 'parent', 'minor', NULL),
+    (v_helper, test.pid(v_adult), 'carer', 'authorised', 'player_invite');
   UPDATE guardianships SET status = 'revoked', revoked_at = now()
     WHERE dependent_player_id = test.pid(v_former);
 
   -- ===== O1 ===============================================================
   v_changed := record_sensitive_data_consent(test.pid(v_child), 'health', true, '2026-11-24', v_guardian);
-  SELECT player_id, granted, version, granted_by, on_behalf_basis INTO v_row
+  SELECT player_id, withdrawn_at, version, granted_by, on_behalf_basis INTO v_row
     FROM sensitive_data_consents WHERE player_id = test.pid(v_child) ORDER BY id DESC LIMIT 1;
   IF NOT v_changed OR v_row.granted_by IS DISTINCT FROM v_guardian
-     OR v_row.on_behalf_basis IS DISTINCT FROM 'minor' OR NOT v_row.granted
+     OR v_row.on_behalf_basis IS DISTINCT FROM 'minor' OR v_row.withdrawn_at IS NOT NULL
      OR v_row.version <> '2026-11-24' THEN
     RAISE EXCEPTION 'O1 FAIL: row is %', row_to_json(v_row);
   END IF;
@@ -93,20 +94,21 @@ BEGIN
   RAISE NOTICE 'O2 PASS — a helper records the player''s consent under ''authorised''';
 
   -- ===== O3 ===============================================================
-  PERFORM record_sensitive_data_consent(test.pid(v_adult), 'financial', true, '2026-11-19');
-  PERFORM record_sensitive_data_consent(test.pid(v_stranger), 'financial', true, '2026-11-19', v_stranger);
-  SELECT count(*) INTO v_count FROM sensitive_data_consents
-    WHERE player_id IN (test.pid(v_adult), test.pid(v_stranger)) AND category = 'financial'
-      AND granted_by IS NULL AND on_behalf_basis IS NULL;
+  PERFORM record_sensitive_data_consent(test.pid(v_adult), 'health', true, '2026-11-24');
+  PERFORM record_sensitive_data_consent(test.pid(v_stranger), 'health', true, '2026-11-24', v_stranger);
+  SELECT count(*) INTO v_count FROM sensitive_data_consents c
+    JOIN players p ON p.id = c.player_id
+    WHERE c.player_id IN (test.pid(v_adult), test.pid(v_stranger))
+      AND c.granted_by = p.user_id AND c.on_behalf_basis IS NULL;
   IF v_count <> 2 THEN
-    RAISE EXCEPTION 'O3 FAIL: % self-recorded rows have granted_by NULL (expected 2)', v_count;
+    RAISE EXCEPTION 'O3 FAIL: % self-recorded rows name the player''s account (expected 2)', v_count;
   END IF;
-  RAISE NOTICE 'O3 PASS — the player''s own consent names nobody else';
+  RAISE NOTICE 'O3 PASS — the player''s own consent names their own account';
 
   -- ===== O4 ===============================================================
   SELECT count(*) INTO v_count FROM sensitive_data_consents;
   BEGIN
-    PERFORM record_sensitive_data_consent(test.pid(v_child), 'financial', true, '2026-11-19', v_stranger);
+    PERFORM record_sensitive_data_consent(test.pid(v_child), 'health', true, '2026-11-19', v_stranger);
     RAISE EXCEPTION 'O4 FAIL: a stranger recorded a dependent''s consent';
   EXCEPTION WHEN SQLSTATE '42501' THEN
     GET STACKED DIAGNOSTICS v_state = MESSAGE_TEXT;
@@ -126,33 +128,40 @@ BEGIN
   RAISE NOTICE 'O4 PASS — only someone acting for the player can record their consent';
 
   -- ===== O5 ===============================================================
+  SELECT count(*) INTO v_count FROM sensitive_data_consents WHERE player_id = test.pid(v_adult);
   PERFORM record_sensitive_data_consent(test.pid(v_adult), 'health', false, NULL, v_helper);
-  SELECT granted, version, granted_by INTO v_row
+  SELECT withdrawn_at, withdrawn_by, withdrawn_on_behalf_basis INTO v_row
     FROM sensitive_data_consents WHERE player_id = test.pid(v_adult) AND category = 'health'
     ORDER BY id DESC LIMIT 1;
-  IF v_row.granted OR v_row.version IS NOT NULL OR v_row.granted_by IS DISTINCT FROM v_helper THEN
-    RAISE EXCEPTION 'O5 FAIL: withdrawal row is %', row_to_json(v_row);
+  IF v_row.withdrawn_at IS NULL OR v_row.withdrawn_by IS DISTINCT FROM v_helper
+     OR v_row.withdrawn_on_behalf_basis IS DISTINCT FROM 'authorised' THEN
+    RAISE EXCEPTION 'O5 FAIL: the withdrawn grant is %', row_to_json(v_row);
+  END IF;
+  IF (SELECT count(*) FROM sensitive_data_consents WHERE player_id = test.pid(v_adult)) <> v_count THEN
+    RAISE EXCEPTION 'O5 FAIL: the withdrawal wrote a row';
   END IF;
   IF record_sensitive_data_consent(test.pid(v_adult), 'health', false, NULL, v_helper) THEN
-    RAISE EXCEPTION 'O5 FAIL: withdrawing again wrote a row';
+    RAISE EXCEPTION 'O5 FAIL: withdrawing again changed something';
   END IF;
-  RAISE NOTICE 'O5 PASS — a withdrawal by the helper names them';
+  RAISE NOTICE 'O5 PASS — a withdrawal by the helper names them on the grant';
 
   -- ===== O6 ===============================================================
   BEGIN
-    INSERT INTO sensitive_data_consents (player_id, category, granted, version, granted_by)
-      VALUES (test.pid(v_child), 'financial', true, '2026-11-19', v_guardian);
+    INSERT INTO sensitive_data_consents (player_id, category, version, granted_by)
+      VALUES (test.pid(v_child), 'health', '2026-11-19', v_guardian);
     RAISE EXCEPTION 'O6 FAIL: granted_by without a basis was stored';
   EXCEPTION WHEN check_violation THEN
     NULL;
   END;
-  PERFORM record_sensitive_data_consent(test.pid(v_adult), 'financial', false, NULL, v_adult);
-  IF (SELECT granted_by FROM sensitive_data_consents
-      WHERE player_id = test.pid(v_adult) AND category = 'financial'
-      ORDER BY id DESC LIMIT 1) IS NOT NULL THEN
-    RAISE EXCEPTION 'O6 FAIL: a player''s own account was stored as the grantor';
+  PERFORM record_sensitive_data_consent(test.pid(v_adult), 'health', true, '2026-11-24');
+  PERFORM record_sensitive_data_consent(test.pid(v_adult), 'health', false, NULL, v_adult);
+  SELECT withdrawn_by, withdrawn_on_behalf_basis INTO v_row
+    FROM sensitive_data_consents WHERE player_id = test.pid(v_adult) AND category = 'health'
+    ORDER BY id DESC LIMIT 1;
+  IF v_row.withdrawn_by IS DISTINCT FROM v_adult OR v_row.withdrawn_on_behalf_basis IS NOT NULL THEN
+    RAISE EXCEPTION 'O6 FAIL: the player''s own withdrawal is %', row_to_json(v_row);
   END IF;
-  RAISE NOTICE 'O6 PASS — the log''s shape is enforced';
+  RAISE NOTICE 'O6 PASS — the basis rule is enforced';
 
   -- ===== O7 ===============================================================
   PERFORM set_config('request.jwt.claims',

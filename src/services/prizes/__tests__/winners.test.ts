@@ -5,7 +5,8 @@ const { mockFrom, result } = vi.hoisted(() => {
     value: { data: [], error: null },
   };
   const builder: Record<string, unknown> = {};
-  for (const m of ["select", "eq", "order"]) builder[m] = vi.fn(() => builder);
+  for (const m of ["select", "eq", "not", "order"])
+    builder[m] = vi.fn(() => builder);
   builder.then = (onfulfilled: (v: unknown) => unknown) =>
     Promise.resolve(result.value).then(onfulfilled);
   return { result, mockFrom: vi.fn(() => builder) };
@@ -31,12 +32,10 @@ describe("listTournamentWinners", () => {
     result.value = {
       data: [
         {
-          id: "w-1",
-          category: "Open",
-          place: "1st",
-          player_id: "u1",
-          entered_at: "2026-12-07T00:00:00Z",
-          winner: { first_name: "Aisyah", last_name: "Rahman" },
+          id: "p-1",
+          winner: "u1",
+          winner_entered_at: "2026-12-07T00:00:00Z",
+          player: { first_name: "Aisyah", last_name: "Rahman" },
         },
       ],
       error: null,
@@ -45,16 +44,14 @@ describe("listTournamentWinners", () => {
       ok: true,
       winners: [
         {
-          id: "w-1",
-          category: "Open",
-          place: "1st",
+          prize_id: "p-1",
           player_id: "u1",
           winner_name: "Aisyah Rahman",
-          entered_at: "2026-12-07T00:00:00Z",
+          winner_entered_at: "2026-12-07T00:00:00Z",
         },
       ],
     });
-    expect(mockFrom).toHaveBeenCalledWith("tournament_winners");
+    expect(mockFrom).toHaveBeenCalledWith("tournament_prizes");
   });
 
   it("passes a database error on", async () => {
@@ -88,6 +85,11 @@ describe("describeWinnerRefusal", () => {
         "TOURNAMENT_WINNER_NOT_ALLOWED: winner_not_registered",
       ),
     ).toBe("The winner must be a confirmed participant of this tournament.");
+    expect(
+      describeWinnerRefusal(
+        "TOURNAMENT_WINNER_NOT_ALLOWED: winner_charged_back",
+      ),
+    ).toMatch(/charged back, so they aren't eligible/);
     expect(
       describeWinnerRefusal("TOURNAMENT_WINNER_NOT_ALLOWED: something_new"),
     ).toBe("This winner can't be entered now.");

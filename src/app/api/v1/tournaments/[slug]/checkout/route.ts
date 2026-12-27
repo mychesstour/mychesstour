@@ -5,7 +5,6 @@ import {
   lookupAppUserId,
 } from "@/services/supabase/identity";
 import { NextRequest, NextResponse } from "next/server";
-import type { EntryFees } from "@/app/[locale]/tournaments/types";
 import type {
   EligibilityProfile,
   PlayerSubject,
@@ -34,20 +33,18 @@ import { requestLocale } from "@/i18n/request-locale";
 import { apiLocale, errorText, withRequestLocale } from "@/i18n/api-locale";
 import { hasDates, hasDeadline } from "@/lib/tournaments/scheduled";
 import { ratingColumnsOf } from "@/lib/fide/rating";
+import { restrictionsOf } from "@/lib/tournaments/restrictions";
+import { formatRmExact } from "@/app/[locale]/tournaments/utils";
 
 const PROFILE_COLUMNS =
-  "id, user_id, first_name, last_name, date_of_birth, gender, oku_status, fide_id, mcf_id, nationality, fide_name_verified, fide:current_fide_rating(standard_rating, rapid_rating, blitz_rating, title), mcf:current_mcf_rating(rating)";
+  "id, user_id, first_name, last_name, ...player_details(date_of_birth), gender, oku_verified, fide_id, national_rating_id, nationality, fide:current_fide_rating(standard, rapid, blitz), fide_player:fide_players!fide_id(name, title), mcf:current_mcf_rating(rating)";
 
-const RESUMABLE = new Set([
-  "pending_payment",
-  "failed_payment",
-  "cancelled_payment",
-]);
+const RESUMABLE = new Set(["pending_payment", "cancelled"]);
 
 interface CartItem {
   participantId: string;
+  entryFeeId: number;
   feeTier: string;
-  amountCents: number;
   participant: CheckoutParticipant;
   name: string | null;
 }
@@ -56,8 +53,7 @@ interface ExistingRegistration {
   id: string;
   player_id: string;
   status: string;
-  fee_tier: string;
-  current_payment_id: string | null;
+  current_payment_id: number | null;
 }
 
 interface ItemProblem {
@@ -95,14 +91,19 @@ const agedOutResponse = () =>
   errorResponse("AGED_OUT", errorText("playerTurned18"), 403);
 const capacityFullResponse = () =>
   errorResponse("CAPACITY_FULL", errorText("tournamentFull"), 422);
-const prizePoolNotFundedResponse = () =>
-  errorResponse(
-    "PRIZE_POOL_NOT_FUNDED",
-    errorText("awaitingPrizeFunding"),
-    422,
-  );
 const raceResponse = () =>
   errorResponse("ALREADY_REGISTERED", errorText("registrationChanged"), 409);
+const feeNotEligibleResponse = () =>
+  errorResponse("FEE_NOT_ELIGIBLE", errorText("feeNotEligible"), 422);
+const priceChangedResponse = (totalCents: number) =>
+  errorResponse(
+    "PRICE_CHANGED",
+    errorText("priceChanged", {
+      price: formatRmExact(totalCents, apiLocale()),
+    }),
+    409,
+    { total_cents: totalCents, now: new Date().toISOString() },
+  );
 
 function alreadyRegisteredMessage(subject: PlayerSubject | null): string {
   return subject
@@ -197,7 +198,7 @@ async function loadParticipants(
   | { ok: false; response: NextResponse }
 > {
   const profiles = await supabaseAdmin
-    .from("player_profiles")
+    .from("players")
     .select(PROFILE_COLUMNS)
     .in("id", [...new Set([selfPlayerId, ...ids])]);
   const lookupError = profiles.error;
@@ -214,8 +215,8 @@ async function loadParticipants(
   const profileById = new Map(
     (profiles.data ?? []).map(
       ({
-        fide_name_verified,
         fide,
+        fide_player,
         mcf,
         ...p
       }): [
@@ -228,7 +229,7 @@ async function loadParticipants(
         },
       ] => [
         p.id,
-        { ...p, ...ratingColumnsOf({ fide_name_verified, fide, mcf }) },
+        { ...p, ...ratingColumnsOf({ ...p, fide, fide_player, mcf }) },
       ],
     ),
   );
@@ -262,7 +263,7 @@ async function loadExisting(
 ): Promise<ExistingRegistration[]> {
   const { data } = await supabaseAdmin
     .from("registrations")
-    .select("id, player_id, status, fee_tier, current_payment_id")
+    .select("id, player_id, status, current_payment_id")
     .eq("tournament_id", tournamentId)
     .in("player_id", ids);
   return (data ?? []) as ExistingRegistration[];
@@ -273,7 +274,12 @@ interface LiveAttempt {
   payerUserId: string | null;
   checkoutUrl: string | null;
   unlockAt: string;
-  lines: { registrationId: string; playerId: string; feeTier: string }[];
+  lines: {
+    registrationId: string;
+    playerId: string;
+    entryFeeId: number;
+    feeTier: string;
+  }[];
 }
 
 async function loadLiveAttempts(
@@ -289,7 +295,7 @@ async function loadLiveAttempts(
     .select("id, checkout_attempt_id")
     .in(
       "id",
-      live.map((r) => r.current_payment_id as string),
+      live.map((r) => r.current_payment_id as number),
     );
   const attemptOfPayment = new Map(
     (current ?? []).flatMap((p) =>
@@ -307,7 +313,7 @@ async function loadLiveAttempts(
     supabaseAdmin
       .from("payments")
       .select(
-        "checkout_attempt_id, registration_id, fee_tier, registration:registrations!registration_id(player_id)",
+        "checkout_attempt_id, registration_id, registration:registrations!registration_id(player_id, entry_fee_id, fee:tournament_entry_fees!registrations_tournament_id_entry_fee_id_fkey(tier))",
       )
       .in("checkout_attempt_id", attemptIds),
   ]);
@@ -329,7 +335,8 @@ async function loadLiveAttempts(
                 {
                   registrationId: l.registration_id,
                   playerId: l.registration?.player_id ?? "",
-                  feeTier: l.fee_tier ?? "standard",
+                  entryFeeId: l.registration?.entry_fee_id ?? 0,
+                  feeTier: l.registration?.fee?.tier ?? "standard",
                 },
               ]
             : [],
@@ -343,7 +350,8 @@ function sameCart(attempt: LiveAttempt, cart: CartItem[]): boolean {
     attempt.lines.length === cart.length &&
     cart.every((item) =>
       attempt.lines.some(
-        (l) => l.playerId === item.participantId && l.feeTier === item.feeTier,
+        (l) =>
+          l.playerId === item.participantId && l.entryFeeId === item.entryFeeId,
       ),
     )
   );
@@ -420,7 +428,11 @@ type StartResult =
   | { ok: true; checkout: StartedCheckout; superseded: string[] }
   | { ok: false; retry: boolean; response: NextResponse };
 
-function startError(error: { code?: string; message?: string }): StartResult {
+function startError(error: {
+  code?: string;
+  message?: string;
+  details?: string | null;
+}): StartResult {
   const message = error.message ?? "";
   const fail = (response: NextResponse): StartResult => ({
     ok: false,
@@ -439,14 +451,15 @@ function startError(error: { code?: string; message?: string }): StartResult {
       ),
     );
   }
-  if (message.startsWith("PRIZE_POOL_NOT_FUNDED")) {
-    return fail(prizePoolNotFundedResponse());
-  }
   if (message.startsWith("UNDER_18")) return fail(under18Response());
   if (message.startsWith("NOT_GUARDIAN")) return fail(notYourPlayerResponse());
   if (message.startsWith("AGED_OUT")) return fail(agedOutResponse());
   if (message.startsWith("ALREADY_REGISTERED")) return fail(raceResponse());
-  if (message.includes(errorText("tournamentFull"))) {
+  if (message.startsWith("FEE_NOT_ELIGIBLE"))
+    return fail(feeNotEligibleResponse());
+  if (message.startsWith("PRICE_CHANGED"))
+    return fail(priceChangedResponse(Number(error.details)));
+  if (message.startsWith("Tournament is full")) {
     return fail(capacityFullResponse());
   }
   if (message.startsWith("INVALID_CART")) {
@@ -464,15 +477,16 @@ async function startCheckout(
   payerId: string,
   tournamentId: string,
   cart: CartItem[],
+  shownTotalCents: number,
 ): Promise<StartResult> {
   const { data, error } = await supabaseAdmin.rpc("start_checkout", {
     p_payer_user_id: payerId,
     p_tournament_id: tournamentId,
     p_items: cart.map((item) => ({
       player_id: item.participantId,
-      fee_tier: item.feeTier,
-      amount_cents: item.amountCents,
+      entry_fee_id: item.entryFeeId,
     })),
+    p_shown_total_cents: shownTotalCents,
   });
   if (error) return startError(error);
 
@@ -484,16 +498,16 @@ async function startCheckout(
     items: {
       player_id: string;
       registration_id: string;
-      fee_tier: string;
+      entry_fee_id: number;
       gross_amount_cents: number;
     }[];
   };
-  const nameById = new Map(cart.map((item) => [item.participantId, item.name]));
+  const itemById = new Map(cart.map((item) => [item.participantId, item]));
   const lines: CheckoutLine[] = result.items.map((item) => ({
     registrationId: item.registration_id,
     participantId: item.player_id,
-    participantName: nameById.get(item.player_id) ?? null,
-    feeTier: item.fee_tier,
+    participantName: itemById.get(item.player_id)?.name ?? null,
+    feeTier: itemById.get(item.player_id)?.feeTier ?? "standard",
     grossCents: item.gross_amount_cents,
   }));
   return {
@@ -579,7 +593,7 @@ async function handlePost(
   const { data: tournament, error: tErr } = await supabaseAdmin
     .from("tournaments")
     .select(
-      "id, name, entry_fees, prizes, max_participants, registration_deadline, registration_closed_at, start_date, end_date, timezone, venue_name, venue_address, venue_state, restrictions, format_type, is_fide_rated, is_mcf_rated",
+      "id, name, registration_deadline, registration_closed_at, start_date, end_date, timezone, venue_name, venue_city, venue_state, max_rating, min_age, max_age, age_cutoff, nationality, gender, time_control_category, is_fide_rated, is_national_rated, entry_fees:tournament_entry_fees(*)",
     )
     .eq("slug", slug)
     .eq("status", "published")
@@ -595,11 +609,7 @@ async function handlePost(
     );
   }
 
-  if (
-    !hasDates(tournament) ||
-    !hasDeadline(tournament) ||
-    tournament.max_participants === null
-  ) {
+  if (!hasDates(tournament) || !hasDeadline(tournament)) {
     return errorResponse("NOT_FOUND", errorText("tournamentNotFound"), 404);
   }
 
@@ -621,45 +631,33 @@ async function handlePost(
     );
   }
 
-  if (
-    (tournament.prizes as { distribution?: string } | null)?.distribution ===
-    "platform"
-  ) {
-    const { data: blocked, error: poolError } = await supabaseAdmin.rpc(
-      "prize_pool_blocks_registration",
-      { p_tournament_id: tournamentId },
-    );
-    if (poolError) {
-      return internalErrorResponse(
-        "POST /api/v1/tournaments/[slug]/checkout: prize pool check failed",
-        poolError,
-      );
-    }
-    if (blocked === true) return prizePoolNotFundedResponse();
-  }
-
   const loaded = await loadParticipants(selfPlayerId, resolved.ids);
   if (!loaded.ok) return loaded.response;
 
   const checkoutTournament = {
     ...tournament,
-    max_participants: tournament.max_participants,
-    entry_fees: tournament.entry_fees as EntryFees,
+    entry_fees: tournament.entry_fees,
+    restrictions: restrictionsOf(tournament),
   };
   const cart: CartItem[] = [];
   const problems: ItemProblem[] = [];
   for (const [index, item] of parsed.items.entries()) {
     const participantId = resolved.ids[index];
     const { participant, name } = loaded.byId.get(participantId)!;
-    const check = checkItem(checkoutTournament, item.feeTier, participant, now);
+    const check = checkItem(
+      checkoutTournament,
+      item.entryFeeId,
+      participant,
+      now,
+    );
     if (!check.ok) {
       problems.push(await problemFrom(participantId, check.response));
       continue;
     }
     cart.push({
       participantId,
-      feeTier: item.feeTier,
-      amountCents: check.amountCents,
+      entryFeeId: item.entryFeeId,
+      feeTier: check.feeTier,
       participant,
       name,
     });
@@ -694,7 +692,12 @@ async function handlePost(
     );
     if (live) return live;
 
-    const started = await startCheckout(userId, tournamentId, cart);
+    const started = await startCheckout(
+      userId,
+      tournamentId,
+      cart,
+      parsed.shownTotalCents,
+    );
     if (!started.ok) {
       lastResponse = started.response;
       if (started.retry) continue;

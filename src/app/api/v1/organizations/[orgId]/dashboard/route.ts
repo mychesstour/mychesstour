@@ -1,8 +1,14 @@
 import { supabaseAdmin } from "@/services/supabase/admin";
+import { loadParticipantCounts } from "@/services/registrations/participant-counts";
+import { createClient } from "@/services/supabase/server";
 import { getAuthClaims } from "@/services/supabase/permission";
 import { NextRequest, NextResponse } from "next/server";
 import { internalErrorResponse } from "@/lib/http/internal-error";
 import { errorText, withRequestLocale } from "@/i18n/api-locale";
+import {
+  AGREEMENT_ACCEPTANCES_EMBED,
+  latestAgreement,
+} from "@/services/organizations/agreement";
 
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -11,17 +17,13 @@ type TournamentRow = {
   id: string;
   name: string;
   start_date: string;
-  max_participants: number;
+  max_participants: number | null;
   status: string;
 };
 
 type PayoutSummaryRow = {
   net_revenue_cents: number;
   net_payout_cents: number;
-};
-
-type RegistrationRow = {
-  tournament_id: string;
 };
 
 async function handleGet(
@@ -51,18 +53,19 @@ async function handleGet(
     );
   }
 
+  const supabase = await createClient();
   const [
     { data: org, error: orgError },
     { count: memberCount, error: memberError },
   ] = await Promise.all([
     supabaseAdmin
       .from("organizations")
-      .select("id, name, approval_status, agreement_version")
+      .select(`id, name, approved_at, ${AGREEMENT_ACCEPTANCES_EMBED}`)
       .eq("id", orgId)
       .is("deleted_at", null)
       .single(),
-    supabaseAdmin
-      .from("organization_memberships")
+    supabase
+      .from("organization_staff")
       .select("*", { count: "exact", head: true })
       .eq("organization_id", orgId)
       .eq("user_id", claims.id),
@@ -88,7 +91,7 @@ async function handleGet(
     );
   }
 
-  if (org.approval_status !== "approved") {
+  if (org.approved_at === null) {
     return NextResponse.json(
       {
         error: {
@@ -123,7 +126,7 @@ async function handleGet(
       .eq("organization_id", orgId),
     // Status only — the dashboard needs to know whether payouts can land, not
     // where. The masked details are served by the bank-account route, which is
-    // gated on bank_account.manage; this endpoint is open to any member.
+    // gated on bank_account.read; this endpoint is open to any member.
     supabaseAdmin
       .from("organization_bank_accounts")
       .select("status, rejection_reason")
@@ -160,7 +163,6 @@ async function handleGet(
   const allTournaments = (tournaments ?? []) as TournamentRow[];
   const allIds = allTournaments.map((t) => t.id);
   const recentTournaments = allTournaments.slice(0, 5);
-  const recentIds = recentTournaments.map((t) => t.id);
 
   const payout = (payoutRows ?? []) as PayoutSummaryRow[];
   const totalRevenueCents = payout.reduce(
@@ -177,23 +179,22 @@ async function handleGet(
   ).length;
 
   let totalRegistrations = 0;
-  const participantCounts: Record<string, number> = {};
+  let participantCounts: Record<string, number> = {};
 
   if (allIds.length > 0) {
     const [
       { count: regCount, error: regCountError },
-      { data: recentRegs, error: recentRegsError },
+      { counts, error: countsError },
     ] = await Promise.all([
       supabaseAdmin
-        .from("registrations")
+        .from("active_registrations")
         .select("*", { count: "exact", head: true })
-        .in("tournament_id", allIds)
-        .eq("status", "confirmed"),
-      supabaseAdmin
-        .from("registrations")
-        .select("tournament_id")
-        .in("tournament_id", recentIds)
-        .eq("status", "confirmed"),
+        .in("tournament_id", allIds),
+      loadParticipantCounts(
+        recentTournaments
+          .filter((t) => t.status !== "cancelled")
+          .map((t) => t.id),
+      ),
     ]);
 
     if (regCountError) {
@@ -203,20 +204,16 @@ async function handleGet(
       );
     }
 
-    if (recentRegsError) {
+    if (countsError) {
       return internalErrorResponse(
-        "GET /api/v1/organizations/[orgId]/dashboard: recentRegsError",
-        recentRegsError,
+        "GET /api/v1/organizations/[orgId]/dashboard: countsError",
+        countsError,
       );
     }
 
     totalRegistrations = regCount ?? 0;
 
-    const regs = (recentRegs ?? []) as RegistrationRow[];
-    for (const reg of regs) {
-      participantCounts[reg.tournament_id] =
-        (participantCounts[reg.tournament_id] ?? 0) + 1;
-    }
+    participantCounts = counts;
   }
 
   return NextResponse.json(
@@ -225,11 +222,10 @@ async function handleGet(
         organization: {
           id: org.id,
           name: org.name,
-          approval_status: org.approval_status,
           // Drives the re-acceptance gate on the dashboard. NULL for
           // organizations created before the agreement existed, which the gate
           // treats the same as a stale version.
-          agreement_version: org.agreement_version,
+          agreement_version: latestAgreement(org.agreements)?.version ?? null,
         },
         // NULL means no active account at all, which the banner reports
         // differently from one that is merely awaiting verification.

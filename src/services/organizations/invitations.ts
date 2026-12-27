@@ -45,7 +45,7 @@ interface InvitationRow {
   organizations: {
     id: string;
     name: string;
-    approval_status: string;
+    approved_at: string | null;
     deleted_at: string | null;
   } | null;
   inviter: { first_name: string | null; last_name: string | null } | null;
@@ -78,8 +78,8 @@ export function personName(
 
 const INVITATION_VIEW_SELECT = `id, email, status, expires_at,
   roles(name),
-  organizations(id, name, approval_status, deleted_at),
-  inviter:users!invited_by(...player_profiles!user_id(first_name, last_name))`;
+  organizations(id, name, approved_at, deleted_at),
+  inviter:users!invited_by(...players!user_id(first_name, last_name))`;
 
 function toInvitationView(row: InvitationRow): InvitationView | null {
   if (!row.organizations || !row.roles) return null;
@@ -95,7 +95,7 @@ function toInvitationView(row: InvitationRow): InvitationView | null {
       id: row.organizations.id,
       name: row.organizations.name,
       available:
-        row.organizations.approval_status === "approved" &&
+        row.organizations.approved_at !== null &&
         row.organizations.deleted_at === null,
     },
     inviterName: personName(row.inviter),
@@ -127,7 +127,7 @@ export async function listInvitationsForUser(
   const { data, error } = await supabaseAdmin
     .rpc("pending_organization_invitations_for_user", { p_user_id: userId })
     .select(INVITATION_VIEW_SELECT)
-    .order("last_sent_at", { ascending: false });
+    .order("sent_at", { ascending: false });
 
   if (error) {
     throw new Error(`Failed to load invitations: ${error.message}`);

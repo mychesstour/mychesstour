@@ -49,7 +49,7 @@ function givenRow(overrides: Record<string, unknown> = {}) {
     organizations: {
       id: "org-1",
       name: "KL Chess Club",
-      approval_status: "approved",
+      approved_at: "2026-01-01T00:00:00Z",
       deleted_at: null,
     },
     inviter: { first_name: "Aisha", last_name: "Rahman" },
@@ -148,12 +148,25 @@ describe("getInvitationByToken", () => {
       organizations: {
         id: "org-1",
         name: "KL Chess Club",
-        approval_status: "approved",
+        approved_at: "2026-01-01T00:00:00Z",
         deleted_at: "2026-01-01T00:00:00Z",
       },
     });
     const view = await getInvitationByToken(TOKEN);
     expect(view?.state).toBe("expired");
+    expect(view?.organization.available).toBe(false);
+  });
+
+  it("marks an organization that isn't approved as unavailable", async () => {
+    givenRow({
+      organizations: {
+        id: "org-1",
+        name: "KL Chess Club",
+        approved_at: null,
+        deleted_at: null,
+      },
+    });
+    const view = await getInvitationByToken(TOKEN);
     expect(view?.organization.available).toBe(false);
   });
 
@@ -169,11 +182,11 @@ describe("listInvitationsForUser", () => {
     email: "farid@example.com",
     status: "pending",
     expires_at: FUTURE,
-    roles: { name: "member" },
+    roles: { name: "admin" },
     organizations: {
       id: "org-1",
       name: "KL Chess Club",
-      approval_status: "approved",
+      approved_at: "2026-01-01T00:00:00Z",
       deleted_at: null,
     },
     inviter: { first_name: "Aisha", last_name: null },
@@ -188,13 +201,13 @@ describe("listInvitationsForUser", () => {
       "pending_organization_invitations_for_user",
       { p_user_id: "user-1" },
     );
-    expect(builder.order).toHaveBeenCalledWith("last_sent_at", {
+    expect(builder.order).toHaveBeenCalledWith("sent_at", {
       ascending: false,
     });
     expect(list).toHaveLength(1);
     expect(list[0]).toMatchObject({
       id: "inv-1",
-      role: "member",
+      role: "admin",
       inviterName: "Aisha",
     });
   });
@@ -208,7 +221,7 @@ describe("listInvitationsForUser", () => {
           organizations: {
             id: "org-2",
             name: "Gone",
-            approval_status: "approved",
+            approved_at: "2026-01-01T00:00:00Z",
             deleted_at: "2026-01-01T00:00:00Z",
           },
         }),

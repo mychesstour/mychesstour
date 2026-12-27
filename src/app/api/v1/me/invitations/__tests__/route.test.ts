@@ -52,7 +52,7 @@ describe("POST /api/v1/me/invitations/:id/accept", () => {
     });
     expect((await res.json()).data.organization_id).toBe(ORG_ID);
     await runAfterCallbacks();
-    expect(mockNotify).toHaveBeenCalledWith(INV_ID);
+    expect(mockNotify).toHaveBeenCalledWith(INV_ID, USER_ID);
   });
 
   it("doesn't tell the inviter twice about a repeated accept", async () => {
@@ -106,7 +106,7 @@ describe("POST /api/v1/me/invitations/:id/decline", () => {
       p_user_id: USER_ID,
     });
     await runAfterCallbacks();
-    expect(mockNotify).toHaveBeenCalledWith(INV_ID);
+    expect(mockNotify).toHaveBeenCalledWith(INV_ID, USER_ID);
   });
 
   it("requires a session, unlike declining from the link", async () => {

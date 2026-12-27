@@ -12,9 +12,9 @@ export async function loadOrganizationRecipients(
 ): Promise<Map<string, EmailRecipient>> {
   const [membersRes, orgsRes] = await Promise.all([
     supabaseAdmin
-      .from("organization_memberships")
+      .from("organization_staff")
       .select(
-        "organization_id, user:users(email, locale, ...player_profiles!user_id(first_name)), roles!inner(name)",
+        "organization_id, user:users(email, locale, ...players!user_id(first_name)), roles!inner(name)",
       )
       .in("organization_id", organizationIds),
     supabaseAdmin
@@ -60,9 +60,11 @@ export async function loadOrganizationRecipients(
   return recipients;
 }
 
-export async function loadPlatformAdminRecipients(): Promise<Map<string, EmailRecipient>> {
+export async function loadPlatformAdminRecipients(
+  permission: string,
+): Promise<Map<string, EmailRecipient>> {
   const { data, error } = await supabaseAdmin.rpc("list_global_permission_holders", {
-    p_permission: "platform.manage",
+    p_permission: permission,
   });
   if (error) throw new Error(error.message);
 

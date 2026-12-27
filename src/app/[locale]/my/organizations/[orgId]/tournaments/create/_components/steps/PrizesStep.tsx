@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
-import type messages from "@/i18n/messages/en.json";
 import type {
   PrizeCategory,
   PrizeRow,
@@ -12,120 +11,16 @@ import type {
 import { useTournamentWizard } from "../TournamentWizardContext";
 import LockedFieldset from "../LockedFieldset";
 import { newRowId } from "../rowId";
+import PrizeItemsFields from "../PrizeItemsFields";
 import {
-  FUNDER_EMAIL_RE,
-  PRIZE_FUNDING_SOURCES,
-  funderKey,
-  type PrizeDistribution,
-  type PrizeFundingSource,
-} from "@/lib/tournaments/prize-funding";
-
-type ErrorKey = keyof (typeof messages)["Wizard"]["prizes"]["errors"];
-
-type PrizeRowErrors = Partial<{ placement: ErrorKey; amount: ErrorKey }>;
-type CategoryErrors = Partial<{
-  name: ErrorKey;
-  prizes: Record<string, PrizeRowErrors>;
-}>;
-type SpecialPrizeErrors = Partial<{ name: ErrorKey; amount: ErrorKey }>;
-
-type PrizesErrors = {
-  categories: Record<string, CategoryErrors>;
-  specialPrizes: Record<string, SpecialPrizeErrors>;
-  /** A funder's address that isn't one, keyed by funderKey. */
-  contacts?: Record<string, ErrorKey>;
-  /** Step-level error: special prizes declared with no category to attach to. */
-  structure?: ErrorKey;
-};
+  hasPrizesErrors,
+  savedPrizeRows,
+  validatePrizes,
+  type CategoryErrors,
+  type PrizesErrors,
+} from "../prizesValidation";
 
 const NO_ERRORS: PrizesErrors = { categories: {}, specialPrizes: {} };
-
-/**
- * The funders the form names on prizes with money, in order of appearance:
- * the people a platform-distributed pool will email. Mirrors declaredFunders
- * (src/lib/tournaments/prize-funding.ts) on the wizard's own shape.
- */
-export function formFunders(data: PrizesData): { key: string; name: string }[] {
-  const seen = new Map<string, string>();
-  const add = (name: string, hasMoney: boolean) => {
-    const trimmed = name.trim();
-    if (!trimmed || !hasMoney) return;
-    const key = funderKey(trimmed);
-    if (!seen.has(key)) seen.set(key, trimmed);
-  };
-  for (const cat of data.categories) {
-    add(
-      cat.funderName,
-      cat.prizes.some((p) => p.amount !== "" && Number(p.amount) > 0),
-    );
-  }
-  for (const sp of data.specialPrizes) {
-    add(sp.funderName, sp.amount !== "" && Number(sp.amount) > 0);
-  }
-  return [...seen].map(([key, name]) => ({ key, name }));
-}
-
-function validate(data: PrizesData): PrizesErrors {
-  const errors: PrizesErrors = { categories: {}, specialPrizes: {} };
-
-  for (const cat of data.categories) {
-    const ce: CategoryErrors = {};
-    if (!cat.name.trim()) ce.name = "categoryNameRequired";
-
-    const prizeErrors: Record<string, PrizeRowErrors> = {};
-    for (const row of cat.prizes) {
-      const re: PrizeRowErrors = {};
-      if (!row.placement.trim()) re.placement = "placementRequired";
-      if (row.amount === "") re.amount = "amountRequired";
-      else if (Number(row.amount) < 0) re.amount = "amountNegative";
-      if (Object.keys(re).length > 0) prizeErrors[row.id] = re;
-    }
-    if (Object.keys(prizeErrors).length > 0) ce.prizes = prizeErrors;
-    if (Object.keys(ce).length > 0) errors.categories[cat.id] = ce;
-  }
-
-  for (const sp of data.specialPrizes) {
-    const se: SpecialPrizeErrors = {};
-    if (!sp.name.trim()) se.name = "prizeNameRequired";
-    if (sp.amount === "") se.amount = "amountRequired";
-    else if (Number(sp.amount) < 0) se.amount = "amountNegative";
-    if (Object.keys(se).length > 0) errors.specialPrizes[sp.id] = se;
-  }
-
-  // A special prize qualifies a placed result, so it cannot be a tournament's
-  // only prize. Mirrors validatePrizeStructure (src/lib/tournaments/prize-funding.ts),
-  // which blocks publish on the same rule.
-  if (
-    data.specialPrizes.length > 0 &&
-    !data.categories.some((cat) => cat.prizes.length > 0)
-  ) {
-    errors.structure = "structure";
-  }
-
-  // A blank address is left for publish to report (a draft may not have it
-  // yet); one that isn't an address is caught here.
-  if (data.distribution === "platform") {
-    const contacts: Record<string, ErrorKey> = {};
-    for (const f of formFunders(data)) {
-      const email = (data.funderEmails?.[f.key] ?? "").trim();
-      if (email && !FUNDER_EMAIL_RE.test(email)) {
-        contacts[f.key] = "email";
-      }
-    }
-    if (Object.keys(contacts).length > 0) errors.contacts = contacts;
-  }
-
-  return errors;
-}
-
-function hasErrors(errors: PrizesErrors): boolean {
-  return (
-    Object.keys(errors.categories).length > 0 ||
-    Object.keys(errors.specialPrizes).length > 0 ||
-    Object.keys(errors.contacts ?? {}).length > 0 ||
-    errors.structure !== undefined
-  );
-}
 
 function RemoveButton({
   onClick,
@@ -169,25 +64,24 @@ function PrizeCategoryBlock({
   category,
   catErrors,
   showErrors,
+  kept,
+  savedRows,
   onUpdateName,
   onRemoveCategory,
   onAddPrize,
   onUpdatePrize,
   onRemovePrize,
-  onUpdateFunding,
 }: {
   category: PrizeCategory;
   catErrors: CategoryErrors;
   showErrors: boolean;
+  kept: boolean;
+  savedRows: ReturnType<typeof savedPrizeRows>;
   onUpdateName: (name: string) => void;
   onRemoveCategory: () => void;
   onAddPrize: () => void;
   onUpdatePrize: (id: string, changes: Partial<PrizeRow>) => void;
   onRemovePrize: (id: string) => void;
-  onUpdateFunding: (changes: {
-    fundingSource?: PrizeFundingSource | "";
-    funderName?: string;
-  }) => void;
 }) {
   const t = useTranslations("Wizard.prizes");
   const prizeErrors = catErrors.prizes ?? {};
@@ -202,6 +96,7 @@ function PrizeCategoryBlock({
             style={{ width: "200px", maxWidth: "100%" }}
             placeholder={t("categoryName")}
             value={category.name}
+            disabled={kept}
             onChange={(e) => onUpdateName(e.target.value)}
           />
           {showErrors && catErrors.name && (
@@ -210,197 +105,112 @@ function PrizeCategoryBlock({
             </p>
           )}
         </div>
-        <button
-          type="button"
-          className="font-lato border-border text-text-muted hover:text-danger hover:border-danger-border shrink-0 cursor-pointer rounded-md border bg-transparent px-3 py-1 text-xs transition duration-200"
-          onClick={onRemoveCategory}
-        >
-          {t("remove")}
-        </button>
+        {!kept && (
+          <button
+            type="button"
+            className="font-lato border-border text-text-muted hover:text-danger hover:border-danger-border shrink-0 cursor-pointer rounded-md border bg-transparent px-3 py-1 text-xs transition duration-200"
+            onClick={onRemoveCategory}
+          >
+            {t("remove")}
+          </button>
+        )}
       </div>
 
       <div className="mb-3 flex flex-col gap-2">
         {category.prizes.map((row) => {
           const re = prizeErrors[row.id] ?? {};
+          const kept = savedRows.get(row.id);
           return (
-            <div key={row.id} className="flex items-start gap-2">
-              <div className="min-w-0 flex-1">
-                <input
-                  type="text"
-                  className={`input w-full ${showErrors && re.placement ? "input-error" : ""}`}
-                  placeholder={t("placement")}
-                  value={row.placement}
-                  onChange={(e) =>
-                    onUpdatePrize(row.id, { placement: e.target.value })
-                  }
-                />
-                {showErrors && re.placement && (
-                  <p className="input-hint error mt-0.5">
-                    {t(`errors.${re.placement}`)}
-                  </p>
-                )}
-              </div>
-              <div style={{ width: "130px", flexShrink: 0 }}>
-                <div className="flex items-center gap-1.5">
-                  <span className="font-lato text-text-muted shrink-0 text-sm">
-                    RM
-                  </span>
+            <div key={row.id}>
+              <div className="flex items-start gap-2">
+                <div className="min-w-0 flex-1">
                   <input
                     type="number"
-                    className={`input w-full text-right tabular-nums ${showErrors && re.amount ? "input-error" : ""}`}
-                    placeholder="0"
-                    min={0}
-                    value={row.amount === "" ? "" : String(row.amount)}
+                    className={`input w-full ${showErrors && re.placement ? "input-error" : ""}`}
+                    placeholder={t("placement")}
+                    min={1}
+                    step={1}
+                    value={row.placement === "" ? "" : String(row.placement)}
+                    disabled={Boolean(kept)}
                     onChange={(e) => {
                       const raw = e.target.value;
                       onUpdatePrize(row.id, {
-                        amount: raw === "" ? "" : Number(raw),
+                        placement: raw === "" ? "" : Number(raw),
                       });
                     }}
                   />
+                  {showErrors && re.placement && (
+                    <p className="input-hint error mt-0.5">
+                      {t(`errors.${re.placement}`)}
+                    </p>
+                  )}
                 </div>
-                {showErrors && re.amount && (
-                  <p className="input-hint error mt-0.5">
-                    {t(`errors.${re.amount}`)}
-                  </p>
+                <div style={{ width: "130px", flexShrink: 0 }}>
+                  <div className="flex items-center gap-1.5">
+                    <span className="font-lato text-text-muted shrink-0 text-sm">
+                      RM
+                    </span>
+                    <input
+                      type="number"
+                      className={`input w-full text-right tabular-nums ${showErrors && re.amount ? "input-error" : ""}`}
+                      placeholder="0"
+                      min={Number(kept?.amount ?? 0)}
+                      value={row.amount === "" ? "" : String(row.amount)}
+                      onChange={(e) => {
+                        const raw = e.target.value;
+                        onUpdatePrize(row.id, {
+                          amount: raw === "" ? "" : Number(raw),
+                        });
+                      }}
+                    />
+                  </div>
+                  {showErrors && re.amount && (
+                    <p className="input-hint error mt-0.5">
+                      {t(`errors.${re.amount}`)}
+                    </p>
+                  )}
+                </div>
+                {!kept && (
+                  <RemoveButton
+                    onClick={() => onRemovePrize(row.id)}
+                    label={t("removePrizeRow")}
+                  />
                 )}
               </div>
-              <RemoveButton
-                onClick={() => onRemovePrize(row.id)}
-                label={t("removePrizeRow")}
+              <PrizeItemsFields
+                items={row.items}
+                description={row.description}
+                keptItems={kept?.items}
+                error={showErrors ? re.description : undefined}
+                onChange={(changes) => onUpdatePrize(row.id, changes)}
               />
             </div>
           );
         })}
       </div>
 
-      <AddRowButton onClick={onAddPrize}>{t("addPrize")}</AddRowButton>
-
-      <PrizeFundingFields
-        idPrefix={`cat-${category.id}`}
-        source={category.fundingSource}
-        funderName={category.funderName}
-        onChange={onUpdateFunding}
-      />
-    </div>
-  );
-}
-
-// Entry fees pay for running the event; prize money has to come from somewhere
-// else. Asking per category (rather than once per tournament) is deliberate —
-// a sponsored Open section alongside grant-funded age groups is the common case.
-function PrizeFundingFields({
-  idPrefix,
-  source,
-  funderName,
-  onChange,
-}: {
-  idPrefix: string;
-  source: PrizeFundingSource | "";
-  funderName: string;
-  onChange: (changes: {
-    fundingSource?: PrizeFundingSource | "";
-    funderName?: string;
-  }) => void;
-}) {
-  const t = useTranslations("Wizard.prizes");
-  return (
-    <div className="border-border mt-3 grid grid-cols-1 gap-2 border-t pt-3 sm:grid-cols-2">
-      <div>
-        <label className="input-label" htmlFor={`${idPrefix}-source`}>
-          {t("fundedBy")}
-        </label>
-        <select
-          id={`${idPrefix}-source`}
-          className="input w-full"
-          value={source}
-          onChange={(e) =>
-            onChange({
-              fundingSource: e.target.value as PrizeFundingSource | "",
-            })
-          }
-        >
-          <option value="">{t("selectSource")}</option>
-          {PRIZE_FUNDING_SOURCES.map((s) => (
-            <option key={s} value={s}>
-              {t(`sources.${s}`)}
-            </option>
-          ))}
-        </select>
-      </div>
-      <div>
-        <label className="input-label" htmlFor={`${idPrefix}-funder`}>
-          {t("funderName")}
-        </label>
-        <input
-          id={`${idPrefix}-funder`}
-          type="text"
-          className="input w-full"
-          placeholder={t("funderPlaceholder")}
-          value={funderName}
-          onChange={(e) => onChange({ funderName: e.target.value })}
-        />
-      </div>
-    </div>
-  );
-}
-
-// Publishing a platform-distributed tournament emails each funder a payment
-// link for their share, and the tournament stays unlisted until they have all
-// paid. The addresses are private: they never appear on the public page.
-function FunderContactsFields({
-  funders,
-  emails,
-  errors,
-  onChange,
-}: {
-  funders: { key: string; name: string }[];
-  emails: Record<string, string>;
-  errors: Record<string, ErrorKey>;
-  onChange: (key: string, email: string) => void;
-}) {
-  const t = useTranslations("Wizard.prizes");
-  return (
-    <div className="mt-4">
-      <h3 className="font-cinzel text-gold-muted mb-2 text-xs font-bold tracking-widest uppercase">
-        {t("sponsorLinks")}
-      </h3>
-      <p className="font-lato text-text-muted mb-3 text-xs">
-        {t("sponsorLinksHint")}
-      </p>
-      {funders.length === 0 ? (
-        <p className="font-lato text-text-muted text-xs">{t("noFunders")}</p>
-      ) : (
-        <div className="flex flex-col gap-2">
-          {funders.map((f) => (
-            <div key={f.key}>
-              <label className="input-label" htmlFor={`funder-email-${f.key}`}>
-                {t("funderEmail", { name: f.name })}
-              </label>
-              <input
-                id={`funder-email-${f.key}`}
-                type="email"
-                className={`input w-full ${errors[f.key] ? "input-error" : ""}`}
-                placeholder="finance@sponsor.com"
-                value={emails[f.key] ?? ""}
-                onChange={(e) => onChange(f.key, e.target.value)}
-              />
-              {errors[f.key] && (
-                <p className="input-hint error mt-0.5">
-                  {t(`errors.${errors[f.key]}`)}
-                </p>
-              )}
-            </div>
-          ))}
-        </div>
+      {showErrors && catErrors.empty && (
+        <p className="input-hint error mb-2">
+          {t(`errors.${catErrors.empty}`)}
+        </p>
       )}
+      <AddRowButton onClick={onAddPrize}>{t("addPrize")}</AddRowButton>
     </div>
   );
 }
 
 export default function PrizesStep() {
-  const { prizesData, setPrizesData, goNext, registerStepHandler, isLocked } =
-    useTournamentWizard();
+  const {
+    prizesData,
+    setPrizesData,
+    goNext,
+    registerStepHandler,
+    isLocked,
+    savedPrizes,
+  } = useTournamentWizard();
+  const savedRows = savedPrizeRows(savedPrizes);
+  const isKeptCategory = (id: string) =>
+    savedPrizes?.categories.some((c) => c.id === id) ?? false;
   const t = useTranslations("Wizard.prizes");
   const locked = isLocked("prizes");
 
@@ -410,7 +220,7 @@ export default function PrizesStep() {
   const [showErrors, setShowErrors] = useState(false);
 
   // Errors are derived from the form — no need to mirror them into state.
-  const errors = showErrors ? validate(form) : NO_ERRORS;
+  const errors = showErrors ? validatePrizes(form, savedPrizes) : NO_ERRORS;
 
   // ── Category helpers ──────────────────────────────────────
 
@@ -418,23 +228,9 @@ export default function PrizesStep() {
     const newCat: PrizeCategory = {
       id: newRowId(),
       name: "",
-      prizes: [{ id: newRowId(), placement: "", amount: "" }],
-      fundingSource: "",
-      funderName: "",
+      prizes: [{ id: newRowId(), placement: 1, amount: "" }],
     };
     setForm((f) => ({ ...f, categories: [...f.categories, newCat] }));
-  };
-
-  const updateCategoryFunding = (
-    catId: string,
-    changes: Partial<Pick<PrizeCategory, "fundingSource" | "funderName">>,
-  ) => {
-    setForm((f) => ({
-      ...f,
-      categories: f.categories.map((c) =>
-        c.id === catId ? { ...c, ...changes } : c,
-      ),
-    }));
   };
 
   const removeCategory = (catId: string) => {
@@ -454,12 +250,22 @@ export default function PrizesStep() {
   };
 
   const addPrize = (catId: string) => {
-    const newRow: PrizeRow = { id: newRowId(), placement: "", amount: "" };
     setForm((f) => ({
       ...f,
-      categories: f.categories.map((c) =>
-        c.id === catId ? { ...c, prizes: [...c.prizes, newRow] } : c,
-      ),
+      categories: f.categories.map((c) => {
+        if (c.id !== catId) return c;
+        const next =
+          Math.max(
+            0,
+            ...c.prizes.map((r) => (r.placement === "" ? 0 : r.placement)),
+          ) + 1;
+        const newRow: PrizeRow = {
+          id: newRowId(),
+          placement: next,
+          amount: "",
+        };
+        return { ...c, prizes: [...c.prizes, newRow] };
+      }),
     }));
   };
 
@@ -501,8 +307,6 @@ export default function PrizesStep() {
       id: newRowId(),
       name: "",
       amount: "",
-      fundingSource: "",
-      funderName: "",
     };
     setForm((f) => ({ ...f, specialPrizes: [...f.specialPrizes, newSp] }));
   };
@@ -532,11 +336,11 @@ export default function PrizesStep() {
       return;
     }
     setShowErrors(true);
-    const fieldErrors = validate(form);
-    if (hasErrors(fieldErrors)) return;
+    const fieldErrors = validatePrizes(form, savedPrizes);
+    if (hasPrizesErrors(fieldErrors)) return;
     setPrizesData(form);
     goNext();
-  }, [form, locked, setPrizesData, goNext]);
+  }, [form, savedPrizes, locked, setPrizesData, goNext]);
 
   useEffect(() => {
     registerStepHandler(3, attemptNext);
@@ -549,7 +353,9 @@ export default function PrizesStep() {
       <h2 className="font-cinzel text-text-primary mb-1 text-lg font-bold tracking-wide">
         {t("heading")}
       </h2>
-      <p className="font-lato text-text-muted mb-6 text-sm">{t("intro")}</p>
+      <p className="font-lato text-text-muted mb-6 text-sm">
+        {t(savedPrizes ? "introPaid" : "intro")}
+      </p>
 
       {/* Prize Categories */}
       {form.categories.map((cat) => {
@@ -560,6 +366,8 @@ export default function PrizesStep() {
             category={cat}
             catErrors={catErrors}
             showErrors={showErrors}
+            kept={isKeptCategory(cat.id)}
+            savedRows={savedRows}
             onUpdateName={(name) => updateCategoryName(cat.id, name)}
             onRemoveCategory={() => removeCategory(cat.id)}
             onAddPrize={() => addPrize(cat.id)}
@@ -567,9 +375,6 @@ export default function PrizesStep() {
               updatePrize(cat.id, rowId, changes)
             }
             onRemovePrize={(rowId) => removePrize(cat.id, rowId)}
-            onUpdateFunding={(changes) =>
-              updateCategoryFunding(cat.id, changes)
-            }
           />
         );
       })}
@@ -594,6 +399,7 @@ export default function PrizesStep() {
         <div className="mb-4 flex flex-col gap-2">
           {form.specialPrizes.map((sp) => {
             const se = errors.specialPrizes[sp.id] ?? {};
+            const kept = savedRows.get(sp.id);
             return (
               <div
                 key={sp.id}
@@ -606,6 +412,7 @@ export default function PrizesStep() {
                       className={`input w-full ${showErrors && se.name ? "input-error" : ""}`}
                       placeholder={t("specialName")}
                       value={sp.name}
+                      disabled={Boolean(kept)}
                       onChange={(e) =>
                         updateSpecialPrize(sp.id, { name: e.target.value })
                       }
@@ -625,7 +432,7 @@ export default function PrizesStep() {
                         type="number"
                         className={`input w-full text-right tabular-nums ${showErrors && se.amount ? "input-error" : ""}`}
                         placeholder="0"
-                        min={0}
+                        min={Number(kept?.amount ?? 0)}
                         value={sp.amount === "" ? "" : String(sp.amount)}
                         onChange={(e) => {
                           const raw = e.target.value;
@@ -641,15 +448,18 @@ export default function PrizesStep() {
                       </p>
                     )}
                   </div>
-                  <RemoveButton
-                    onClick={() => removeSpecialPrize(sp.id)}
-                    label={t("removeSpecial")}
-                  />
+                  {!kept && (
+                    <RemoveButton
+                      onClick={() => removeSpecialPrize(sp.id)}
+                      label={t("removeSpecial")}
+                    />
+                  )}
                 </div>
-                <PrizeFundingFields
-                  idPrefix={`sp-${sp.id}`}
-                  source={sp.fundingSource}
-                  funderName={sp.funderName}
+                <PrizeItemsFields
+                  items={sp.items}
+                  description={sp.description}
+                  keptItems={kept?.items}
+                  error={showErrors ? se.description : undefined}
                   onChange={(changes) => updateSpecialPrize(sp.id, changes)}
                 />
               </div>
@@ -659,71 +469,6 @@ export default function PrizesStep() {
       )}
 
       <AddRowButton onClick={addSpecialPrize}>{t("addSpecial")}</AddRowButton>
-
-      {/* Distribution */}
-      <h3 className="font-cinzel text-gold-muted border-border mt-6 mb-3 border-t pt-4 text-xs font-bold tracking-widest uppercase">
-        {t("distribution")}
-      </h3>
-      <p className="font-lato text-text-muted mb-3 text-xs">
-        {t("distributionHint")}
-      </p>
-      <div className="flex flex-col gap-2">
-        {(
-          [
-            [
-              "organizer",
-              t("distributionOrganizer"),
-              t("distributionOrganizerHint"),
-            ],
-            [
-              "platform",
-              t("distributionPlatform"),
-              t("distributionPlatformHint"),
-            ],
-          ] as const
-        ).map(([value, label, hint]) => (
-          <label
-            key={value}
-            className="border-border hover:border-gold-muted flex cursor-pointer gap-3 rounded-lg border p-3 transition duration-200"
-          >
-            <input
-              type="radio"
-              name="prize-distribution"
-              className="mt-1 shrink-0"
-              value={value}
-              checked={form.distribution === value}
-              onChange={() =>
-                setForm((f) => ({
-                  ...f,
-                  distribution: value as PrizeDistribution,
-                }))
-              }
-            />
-            <span>
-              <span className="font-lato text-text-primary block text-sm">
-                {label}
-              </span>
-              <span className="font-lato text-text-muted block text-xs">
-                {hint}
-              </span>
-            </span>
-          </label>
-        ))}
-      </div>
-
-      {form.distribution === "platform" && (
-        <FunderContactsFields
-          funders={formFunders(form)}
-          emails={form.funderEmails ?? {}}
-          errors={errors.contacts ?? {}}
-          onChange={(key, email) =>
-            setForm((f) => ({
-              ...f,
-              funderEmails: { ...(f.funderEmails ?? {}), [key]: email },
-            }))
-          }
-        />
-      )}
     </LockedFieldset>
   );
 }

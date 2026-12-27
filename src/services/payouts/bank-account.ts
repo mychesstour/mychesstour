@@ -14,15 +14,13 @@ import { afterResponse } from "@/lib/http/after-response";
 import { BANK_REGISTRATION_GRACE_MINUTES, PAYOUT_CONCURRENCY } from "./constants";
 import { holderNamesMatch } from "./holder-name";
 import { alertVerificationRefusedForBalance } from "./balance";
-import { expectedPlayerHolderName } from "./player-holder";
 
 const NOTIFY_ROLES = ["owner", "admin"];
 
-export type BankAccountOwner = "organization" | "player";
+export type BankAccountOwner = "organization";
 
 const BANK_ACCOUNT_TABLE = {
   organization: "organization_bank_accounts",
-  player: "player_bank_accounts",
 } as const satisfies Record<BankAccountOwner, string>;
 
 export type BankAccountStatus = "pending" | "verified" | "rejected" | "name_mismatch";
@@ -52,13 +50,10 @@ export interface SettleBankAccountResult {
   error: DbError | null;
   settled: boolean;
   status?: BankAccountStatus;
-  playerVerdict?: { playerId: string; verified: boolean };
 }
 
 type BankVerdictRow = {
-  owner?: BankAccountOwner;
   organization_id: string | null;
-  player_id?: string | null;
   already_processed: boolean;
   is_active: boolean;
   status?: BankAccountStatus;
@@ -82,30 +77,18 @@ async function expectedHolderName(
   if (org.data) {
     const row = org.data as { account_holder: string; organization_id: string };
     const registered = await supabaseAdmin
-      .from("organization_registered_names")
+      .from("organization_applications")
       .select("registered_name")
       .eq("organization_id", row.organization_id)
+      .order("id", { ascending: false })
+      .limit(1)
       .maybeSingle();
     if (registered.error) return { name: null, error: toDbError(registered.error) };
     const name = (registered.data as { registered_name: string } | null)?.registered_name;
     return { name: name ?? row.account_holder, error: null };
   }
 
-  const player = await supabaseAdmin
-    .from("player_bank_accounts")
-    .select("account_holder, entered_by, user:player_profiles!player_id(first_name, last_name)")
-    .eq("id", bankAccountId)
-    .maybeSingle();
-  if (player.error) return { name: null, error: toDbError(player.error) };
-  const row = player.data as {
-    account_holder: string;
-    entered_by: string | null;
-    user: { first_name: string | null; last_name: string | null } | null;
-  } | null;
-  return {
-    name: row ? expectedPlayerHolderName(row, row.user) : null,
-    error: null,
-  };
+  return { name: null, error: null };
 }
 
 function afterBankVerdict(
@@ -118,7 +101,7 @@ function afterBankVerdict(
     return { error: null, settled: true, status };
   }
 
-  if (result.is_active && result.owner !== "player" && result.organization_id) {
+  if (result.is_active && result.organization_id) {
     const organizationId = result.organization_id;
     afterResponse(async () => {
       try {
@@ -132,14 +115,6 @@ function afterBankVerdict(
     });
   }
 
-  if (result.owner === "player" && result.is_active && result.player_id) {
-    return {
-      error: null,
-      settled: true,
-      status,
-      playerVerdict: { playerId: result.player_id, verified: status === "verified" },
-    };
-  }
   return { error: null, settled: true, status };
 }
 
@@ -201,8 +176,8 @@ export async function notifyBankVerification(
 ): Promise<void> {
   const [membersRes, orgRes, bankRes] = await Promise.all([
     supabaseAdmin
-      .from("organization_memberships")
-      .select("user:users(email, locale, ...player_profiles!user_id(first_name)), roles!inner(name)")
+      .from("organization_staff")
+      .select("user:users(email, locale, ...players!user_id(first_name)), roles!inner(name)")
       .eq("organization_id", organizationId),
     supabaseAdmin
       .from("organizations")
@@ -300,12 +275,6 @@ export async function registerOrganizationBankAccount(
     await alertVerificationRefusedForBalance(bankAccountId);
   }
   return outcome;
-}
-
-export function registerPlayerBankAccount(
-  bankAccountId: string,
-): Promise<BankRegistrationOutcome> {
-  return registerBankAccount("player", bankAccountId);
 }
 
 async function registerBankAccount(
@@ -463,10 +432,10 @@ export async function registerPendingBankAccounts(
   const cutoff = new Date(now.getTime() - BANK_REGISTRATION_GRACE_MINUTES * 60_000);
   const { data, error } = await supabaseAdmin
     .from("organization_bank_accounts")
-    .select("id, organizations!inner(approval_status)")
+    .select("id, organizations!inner(approved_at)")
     .eq("is_active", true)
     .eq("status", "pending")
-    .eq("organizations.approval_status", "approved")
+    .not("organizations.approved_at", "is", null)
     .lt("created_at", cutoff.toISOString())
     .order("created_at", { ascending: true });
   if (error) {

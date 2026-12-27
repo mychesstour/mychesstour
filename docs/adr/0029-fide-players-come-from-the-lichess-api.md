@@ -6,6 +6,10 @@
 - Update (2026-12-10): the app has run on Cloudflare Workers since #800.
   Whether ratings.fide.com answers requests from Workers hasn't been checked;
   the Lichess source stays either way.
+- Update (2026-12-22): since #1078 every lookup first upserts FIDE's record
+  for the id into `fide_players` (name, title, and `inactive` as `status`),
+  the parent of `players.fide_id` and `fide_ratings`, before a rating month is
+  written or a player claims the id.
 
 ## Context
 

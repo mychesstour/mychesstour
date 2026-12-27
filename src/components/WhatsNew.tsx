@@ -21,11 +21,7 @@ import { formatLegalVersion } from "@/lib/reference/legal";
 
 export const LAST_SEEN_KEY = "mct:lastSeenVersion";
 
-const QUIET_PATHS = [
-  /^\/tournaments\/[^/]+\/register(\/|$)/,
-  /^\/auth(\/|$)/,
-  /^\/prize-funding(\/|$)/,
-];
+const QUIET_PATHS = [/^\/tournaments\/[^/]+\/register(\/|$)/, /^\/auth(\/|$)/];
 
 export function isQuietPath(pathname: string): boolean {
   return QUIET_PATHS.some((pattern) => pattern.test(pathname));

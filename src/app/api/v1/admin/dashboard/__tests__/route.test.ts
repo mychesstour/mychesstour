@@ -16,6 +16,7 @@ const {
   mockRecentRegsBuilder,
   mockOrgNamesBuilder,
   mockFrom,
+  mockAdminRpc,
   mockGetClaims,
   mockRpc,
 } = vi.hoisted(() => {
@@ -58,8 +59,6 @@ const {
   let orgCallIndex = 0;
   // Track which "tournaments" call this is — first for status, second for recent
   let tourCallIndex = 0;
-  // Track registrations calls — first for count, second for recent regs list
-  let regCallIndex = 0;
 
   const mockFrom = vi.fn((table: string) => {
     if (table === "users") return mockUsersBuilder;
@@ -75,22 +74,18 @@ const {
       if (idx === 0) return mockTourStatusBuilder;
       return mockRecentToursBuilder;
     }
-    if (table === "registrations") {
-      const idx = regCallIndex++;
-      if (idx === 0) return mockRegCountBuilder;
-      return mockRecentRegsBuilder;
-    }
+    if (table === "active_registrations") return mockRegCountBuilder;
     return mockUsersBuilder;
   });
 
   (mockFrom as unknown as { _reset: () => void })._reset = () => {
     orgCallIndex = 0;
     tourCallIndex = 0;
-    regCallIndex = 0;
   };
 
   const mockGetClaims = vi.fn();
   const mockRpc = vi.fn();
+  const mockAdminRpc = vi.fn(() => mockRecentRegsBuilder);
 
   return {
     mockUsersBuilder,
@@ -105,11 +100,12 @@ const {
     mockFrom,
     mockGetClaims,
     mockRpc,
+    mockAdminRpc,
   };
 });
 
 vi.mock("@/services/supabase/admin", () => ({
-  supabaseAdmin: { from: mockFrom },
+  supabaseAdmin: { from: mockFrom, rpc: mockAdminRpc },
 }));
 
 const { mockLoadStuckRefunds } = vi.hoisted(() => ({
@@ -147,9 +143,14 @@ const ORG_ID_2 = "bbbbbbbb-0000-0000-0000-000000000002";
 const TOUR_ID_1 = "cccccccc-0000-0000-0000-000000000001";
 const TOUR_ID_2 = "cccccccc-0000-0000-0000-000000000002";
 
-const APPROVED_ORG_STATUS = { approval_status: "approved" };
-const PENDING_ORG_STATUS = { approval_status: "pending" };
-const REJECTED_ORG_STATUS = { approval_status: "rejected" };
+const APPROVED_ORG_STATUS = {
+  applications: [
+    { id: 1, status: "rejected" },
+    { id: 2, status: "approved" },
+  ],
+};
+const PENDING_ORG_STATUS = { applications: [{ id: 3, status: "pending" }] };
+const REJECTED_ORG_STATUS = { applications: [{ id: 4, status: "rejected" }] };
 
 const PUBLISHED_TOUR_STATUS = { status: "published" };
 const DRAFT_TOUR_STATUS = { status: "draft" };
@@ -280,7 +281,7 @@ describe("GET /api/v1/admin/dashboard", () => {
   // -------------------------------------------------------------------------
 
   describe("authorization", () => {
-    it("returns 403 when user does not have platform.manage permission", async () => {
+    it("returns 403 without the platform read permissions", async () => {
       setAdminPermission(false);
       const res = await GET(makeRequest());
       expect(res.status).toBe(403);
@@ -289,11 +290,31 @@ describe("GET /api/v1/admin/dashboard", () => {
       expect(json.error.message).toMatch(/admin access required/i);
     });
 
-    it("checks the platform.manage permission with the correct user id", async () => {
+    it("checks the read permission of every resource the dashboard shows", async () => {
       await GET(makeRequest());
-      expect(mockRpc).toHaveBeenCalledWith("has_global_permission", {
-        p_permission: "platform.manage",
-      });
+      for (const permission of [
+        "platform.user.read",
+        "platform.organization.read",
+        "platform.tournament.read",
+        "platform.payment.read",
+        "platform.payout.read",
+        "platform.refund.read",
+      ]) {
+        expect(mockRpc).toHaveBeenCalledWith("has_global_permission", {
+          p_permission: permission,
+        });
+      }
+    });
+
+    it("returns 403 when one of the read permissions is missing", async () => {
+      mockRpc.mockImplementation((_fn: string, args: { p_permission: string }) =>
+        Promise.resolve({
+          data: args.p_permission !== "platform.refund.read",
+          error: null,
+        }),
+      );
+      const res = await GET(makeRequest());
+      expect(res.status).toBe(403);
     });
   });
 
@@ -349,6 +370,15 @@ describe("GET /api/v1/admin/dashboard", () => {
       expect(org).toHaveProperty("name");
       expect(org).toHaveProperty("email");
       expect(org).toHaveProperty("created_at");
+      expect(org).not.toHaveProperty("pending");
+    });
+
+    it("lists organizations whose application is pending", async () => {
+      await GET(makeRequest());
+      expect(mockPendingOrgsBuilder.eq).toHaveBeenCalledWith(
+        "pending.status",
+        "pending",
+      );
     });
 
     it("shapes each recent_tournament correctly", async () => {
@@ -497,9 +527,7 @@ describe("GET /api/v1/admin/dashboard", () => {
     it("counts current_participants for recent tournaments", async () => {
       setResult(mockRecentRegsBuilder, {
         data: [
-          { tournament_id: TOUR_ID_1 },
-          { tournament_id: TOUR_ID_1 },
-          { tournament_id: TOUR_ID_1 },
+          { tournament_id: TOUR_ID_1, count: 3 },
         ],
         error: null,
       });
@@ -661,8 +689,7 @@ describe("GET /api/v1/admin/dashboard", () => {
       setResult(mockPendingOrgsBuilder, { data: [], error: null });
       setResult(mockRecentToursBuilder, { data: [], error: null });
       await GET(makeRequest());
-      const regInMock = mockRecentRegsBuilder.in as ReturnType<typeof vi.fn>;
-      expect(regInMock).not.toHaveBeenCalled();
+      expect(mockAdminRpc).not.toHaveBeenCalled();
     });
   });
 });

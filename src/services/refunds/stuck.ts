@@ -2,14 +2,14 @@ import { supabaseAdmin } from "@/services/supabase/admin";
 import { REFUND_STUCK_AFTER_INTERVAL } from "@/lib/refunds/stuck-after";
 
 export interface StuckRefund {
-  refund_id: string;
+  refund_id: number;
   registration_id: string;
   tournament_id: string;
   tournament_name: string;
   payer_name: string | null;
   payer_email: string | null;
   amount_cents: number;
-  requested_at: string;
+  created_at: string;
   last_fired_at: string | null;
   failed_at: string | null;
   original_chip_purchase_id: string | null;

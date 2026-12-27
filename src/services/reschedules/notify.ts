@@ -1,4 +1,6 @@
 import { supabaseAdmin } from "@/services/supabase/admin";
+import { loadChargedBackIds } from "@/services/registrations/charged-back";
+import { refundOption } from "./refund-option";
 import { resolveTimeZone } from "@/lib/tournaments/datetime";
 import {
   sendRescheduleReviewEmail,
@@ -33,9 +35,9 @@ export async function loadOrgManagerRecipients(
 ): Promise<EmailRecipient[] | null> {
   const [membersRes, orgRes] = await Promise.all([
     supabaseAdmin
-      .from("organization_memberships")
+      .from("organization_staff")
       .select(
-        "user:users(email, locale, ...player_profiles!user_id(first_name)), roles!inner(name)",
+        "user:users(email, locale, ...players!user_id(first_name)), roles!inner(name)",
       )
       .eq("organization_id", organizationId),
     supabaseAdmin
@@ -105,7 +107,7 @@ export async function notifyRescheduleReviewers(
 }
 
 export async function notifyRescheduledPlayers(
-  requestId: string,
+  requestId: number,
   params: {
     tournamentName: string;
     dates: RescheduleDates;
@@ -115,9 +117,9 @@ export async function notifyRescheduledPlayers(
   registrationIds?: string[],
 ): Promise<void> {
   let query = supabaseAdmin
-    .from("tournament_reschedule_choices")
+    .from("tournament_reschedule_responses")
     .select(
-      "registration:registrations!inner(player_id, payment:payments!current_payment_id(payer:users!user_id(email, locale, ...player_profiles!user_id(first_name))))",
+      "registration:registrations!inner(id, tournament_id, player_id, payment:payments!current_payment_id(gross_amount_cents, ...checkout_attempts!checkout_attempt_id(payer:users!payer_user_id(email, locale, ...players!user_id(first_name)))))",
     )
     .eq("request_id", requestId);
   if (registrationIds) query = query.in("registration_id", registrationIds);
@@ -137,6 +139,16 @@ export async function notifyRescheduledPlayers(
   );
   if (!contactsById) return;
 
+  const chargedBack = await loadChargedBackIds([
+    ...new Set(registrations.map((r) => r.tournament_id)),
+  ]);
+  if (chargedBack.error) {
+    console.error(
+      `Failed to check chargebacks for reschedule request ${requestId} (continuing):`,
+      chargedBack.error,
+    );
+  }
+
   const sends: Promise<unknown>[] = [];
   for (const registration of registrations) {
     const contacts = registration.player_id
@@ -154,6 +166,7 @@ export async function notifyRescheduledPlayers(
             ...params,
             recipientName: recipient.name,
             aboutPlayer: nameForRecipient(contacts, recipient),
+            refund: refundOption(registration, chargedBack.ids),
           },
           recipient.locale,
         ),
@@ -165,7 +178,7 @@ export async function notifyRescheduledPlayers(
 }
 
 export async function notifyLateRescheduleChoices(
-  requestId: string,
+  requestId: number,
   registrationIds: string[],
 ): Promise<void> {
   const { data: request, error } = await supabaseAdmin

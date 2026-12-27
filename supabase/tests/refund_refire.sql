@@ -28,18 +28,19 @@ DECLARE
   v_admin      uuid;
   v_user_a uuid; v_user_b uuid; v_user_c uuid;
   v_reg_a  uuid; v_reg_b  uuid; v_reg_c  uuid;
-  v_pay_a  uuid; v_pay_b  uuid; v_pay_c  uuid;
-  v_refund_a uuid; v_refund_b uuid; v_refund_c uuid;
+  v_pay_a  bigint; v_pay_b  bigint; v_pay_c  bigint;
+  v_refund_a integer; v_refund_b integer; v_refund_c integer;
   v_res     jsonb;
   v_gross   integer;
-  v_request uuid;
+  v_request integer;
   v_fired   timestamptz;
   v_count   integer;
   v_row     record;
   c_age     constant interval := interval '15 minutes';
 BEGIN
   -- ---- fixtures -----------------------------------------------------------
-  INSERT INTO organizations (name, entity_type) VALUES ('REFIRE ORG', 'individual') RETURNING id INTO v_org;
+  v_org := test.organization('REFIRE ORG');
+  INSERT INTO organization_pricing_plans (organization_id, plan) VALUES (v_org, 'standard');
   v_admin := test.account('refire-admin@test.local', 'Ad', 'T');
   PERFORM test.grant(v_admin, 'platform_admin');
   v_user_a := test.account('refire-a@test.local', 'Aina', 'Tan');
@@ -47,22 +48,21 @@ BEGIN
   v_user_c := test.account('refire-c@test.local', 'Chen', 'T');
 
   INSERT INTO tournaments (
-    organization_id, name, venue_name, venue_state, venue_address,
+    organization_id, name, venue_name, venue_state, venue_city,
     start_date, end_date, registration_deadline,
-    format_type, rounds, pairing_system, base_minutes, increment_seconds, entry_fees, max_participants, status, slug, published_at, registration_closed_at
+    time_control_category, rounds, format, base_minutes, increment_seconds, max_participants, status, slug, published_at, registration_closed_at
   ) VALUES (
     v_org, 'REFIRE T', 'Venue', 'Selangor', 'Address',
     current_date + 30, current_date + 31, now() + interval '20 days',
     'classical', 9, 'swiss',
     90, 30,
-    '{"standard": {"amount_cents": 10000}}',
     100, 'published', 't-' || gen_random_uuid(), LEAST(now(), (now() + interval '20 days') - interval '1 day'), (now() + interval '20 days')
   ) RETURNING id INTO v_tournament;
 
   -- A, B, C all paid. C's payment lost its CHIP purchase id (the no_purchase case).
   v_res := test.create_registration_with_payment(test.pid(v_user_a), v_tournament, 'standard', 10000);
   v_reg_a := (v_res->>'registration_id')::uuid;
-  v_pay_a := (v_res->>'payment_id')::uuid;
+  v_pay_a := (v_res->>'payment_id')::bigint;
   SELECT gross_amount_cents INTO v_gross FROM payments WHERE id = v_pay_a;
   PERFORM test.settle_registration_payment(v_pay_a, true, v_gross, 'fpx_b2c');
   UPDATE checkout_attempts SET chip_purchase_id = 'refire-purchase-a'
@@ -70,14 +70,14 @@ BEGIN
 
   v_res := test.create_registration_with_payment(test.pid(v_user_b), v_tournament, 'standard', 10000);
   v_reg_b := (v_res->>'registration_id')::uuid;
-  v_pay_b := (v_res->>'payment_id')::uuid;
+  v_pay_b := (v_res->>'payment_id')::bigint;
   PERFORM test.settle_registration_payment(v_pay_b, true, v_gross, 'visa');
   UPDATE checkout_attempts SET chip_purchase_id = 'refire-purchase-b'
     WHERE id = (SELECT checkout_attempt_id FROM payments WHERE id = v_pay_b);
 
   v_res := test.create_registration_with_payment(test.pid(v_user_c), v_tournament, 'standard', 10000);
   v_reg_c := (v_res->>'registration_id')::uuid;
-  v_pay_c := (v_res->>'payment_id')::uuid;
+  v_pay_c := (v_res->>'payment_id')::bigint;
   PERFORM test.settle_registration_payment(v_pay_c, true, v_gross, 'visa');
   UPDATE checkout_attempts SET chip_purchase_id = NULL
     WHERE id = (SELECT checkout_attempt_id FROM payments WHERE id = v_pay_c);
@@ -104,7 +104,7 @@ BEGIN
   RAISE NOTICE 'F0 PASS — an unfired refund queued moments ago is not stuck';
 
   -- Age the queue past the threshold: from here on the sweep has had its chance.
-  UPDATE refunds SET requested_at = now() - interval '20 minutes'
+  UPDATE refunds SET created_at = now() - interval '20 minutes'
     WHERE id IN (v_refund_a, v_refund_b, v_refund_c);
 
   -- ===== F1: a never-fired refund is stuck and listed with its details =======
@@ -165,7 +165,7 @@ BEGIN
   -- a fire may belong to an earlier one. It must not let a second claim through
   -- while the latest fire is still in flight (PR #602 review).
   UPDATE refunds SET last_fired_at = now() - interval '2 minutes' WHERE id = v_refund_a;
-  PERFORM settle_refund(v_refund_a, NULL, false, NULL);   -- failed_at := now()
+  PERFORM settle_refund(v_refund_a, NULL, false);   -- failed_at := now()
   IF EXISTS (SELECT 1 FROM list_stuck_refunds(c_age) WHERE refund_id = v_refund_a) THEN
     RAISE EXCEPTION 'F5 FAIL: a refund that failed 2 minutes after its fire is listed';
   END IF;
@@ -186,7 +186,7 @@ BEGIN
   RAISE NOTICE 'F5 PASS — a failure waits out the age rule like everything else';
 
   -- ===== F6: a settled refund is never re-fired ==============================
-  PERFORM settle_refund(v_refund_b, 'refire-refund-pay-b', true, 'visa');
+  PERFORM settle_refund(v_refund_b, 'refire-refund-pay-b', true);
   v_res := claim_refund_fire(v_refund_b, c_age);
   IF (v_res->>'claimed')::boolean OR v_res->>'reason' <> 'settled' THEN
     RAISE EXCEPTION 'F6 FAIL: claim of a settled refund returned %', v_res;
@@ -224,7 +224,7 @@ BEGIN
   RAISE NOTICE 'F7 PASS — a refund with nothing to refund against stays on the list for a hand';
 
   -- ===== F8: missing refunds =================================================
-  v_res := claim_refund_fire(gen_random_uuid(), c_age);
+  v_res := claim_refund_fire(2147483647, c_age);
   IF v_res->>'reason' IS DISTINCT FROM 'not_found' THEN
     RAISE EXCEPTION 'F8 FAIL: claim of a missing refund returned %', v_res;
   END IF;

@@ -1,4 +1,5 @@
 import { supabaseAdmin } from "@/services/supabase/admin";
+import { createClient } from "@/services/supabase/server";
 import { getAuthClaims } from "@/services/supabase/permission";
 import { enforceRateLimit } from "@/services/rate-limit/limiter";
 import { NextRequest, NextResponse } from "next/server";
@@ -11,6 +12,10 @@ import {
   checkUploadedDocuments,
 } from "./application-rpc";
 import { errorText, withRequestLocale } from "@/i18n/api-locale";
+import {
+  APPLICATIONS_EMBED,
+  toApplicationSummary,
+} from "@/services/organizations/application";
 
 async function handleGet(_request: NextRequest): Promise<NextResponse> {
   const claims = await getAuthClaims();
@@ -22,11 +27,10 @@ async function handleGet(_request: NextRequest): Promise<NextResponse> {
     );
   }
 
-  const { data, error } = await supabaseAdmin
+  const supabase = await createClient();
+  const { data, error } = await supabase
     .from("organizations")
-    .select(
-      "id, name, approval_status, rejection_reason, created_at, reviewed_at",
-    )
+    .select(`id, name, created_at, ${APPLICATIONS_EMBED}`)
     .eq("created_by", claims.id)
     .is("deleted_at", null)
     .order("created_at", { ascending: false });
@@ -38,7 +42,10 @@ async function handleGet(_request: NextRequest): Promise<NextResponse> {
     );
   }
 
-  return NextResponse.json({ data: data ?? [] }, { status: 200 });
+  return NextResponse.json(
+    { data: (data ?? []).map(toApplicationSummary) },
+    { status: 200 },
+  );
 }
 
 async function handlePost(request: NextRequest): Promise<NextResponse> {

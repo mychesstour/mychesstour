@@ -59,7 +59,7 @@ describe("InvitationsPanel", () => {
           invitation(),
           invitation({
             id: "inv-2",
-            role: "member",
+            role: "admin",
             daysLeft: 1,
             inviterName: null,
             organization: { id: "org-2", name: "Penang Knights", available: true },
@@ -72,7 +72,7 @@ describe("InvitationsPanel", () => {
       "KL Chess Club as an admin.",
     );
     expect(screen.getByText(/Someone invited you to join/).textContent).toContain(
-      "Penang Knights as a member.",
+      "Penang Knights as an admin.",
     );
     expect(screen.getByText("Expires in 12 days")).toBeTruthy();
     expect(screen.getByText("Expires within a day")).toBeTruthy();

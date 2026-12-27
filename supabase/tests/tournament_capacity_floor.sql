@@ -12,6 +12,8 @@
 --   C1  lowering below the live holds is refused, naming the count
 --   C2  lowering to exactly the seats taken is allowed
 --   C3  raising, or saving capacity unchanged, is always allowed
+--   C3b removing the limit is allowed; setting one again is a decrease, so it
+--       is refused below the live holds
 --   C4  a lapsed hold (older than 10 minutes) doesn't count
 --   C5  cancelled and failed registrations don't count
 --   C6  confirmed registrations count; once one is paid, a decrease reports
@@ -39,23 +41,25 @@ DECLARE
   v_regs  uuid[] := ARRAY[]::uuid[];
   i       integer;
 BEGIN
-  INSERT INTO organizations (name, entity_type) VALUES ('FLOOR ORG', 'individual') RETURNING id INTO v_org;
+  v_org := test.organization('FLOOR ORG');
+  INSERT INTO organization_pricing_plans (organization_id, plan) VALUES (v_org, 'standard');
   FOR i IN 1..8 LOOP
     v_user := test.account(format('floor-%s@test.local', i), 'P' || i, 'T');
     v_users := v_users || v_user;
   END LOOP;
 
   INSERT INTO tournaments (
-    organization_id, name, venue_name, venue_state, venue_address,
+    organization_id, name, venue_name, venue_state, venue_city,
     start_date, end_date, registration_deadline,
-    format_type, rounds, pairing_system, base_minutes, increment_seconds, entry_fees, max_participants, status, slug, published_at, registration_closed_at
+    time_control_category, rounds, format, base_minutes, increment_seconds, max_participants, status, slug, published_at, registration_closed_at
   ) VALUES (
-    v_org, 'FLOOR T', 'Venue', 'Selangor', 'Address',
+    v_org, 'FLOOR T', 'Venue', 'Selangor', 'Shah Alam',
     current_date + 30, current_date + 31, now() + interval '20 days',
     'classical', 9, 'swiss',
     90, 30,
-    '{"standard": {"amount_cents": 4000}}', 32, 'published', 't-' || gen_random_uuid(), LEAST(now(), (now() + interval '20 days') - interval '1 day'), (now() + interval '20 days')
+    32, 'published', 't-' || gen_random_uuid(), LEAST(now(), (now() + interval '20 days') - interval '1 day'), (now() + interval '20 days')
   ) RETURNING id INTO v_t;
+  INSERT INTO tournament_entry_fees (tournament_id, id, tier, amount_cents) VALUES (v_t, 1, 'standard', 4000);
 
   -- Five players mid-checkout: five live holds, nobody paid.
   FOR i IN 1..5 LOOP
@@ -91,15 +95,30 @@ BEGIN
   UPDATE tournaments SET max_participants = 6 WHERE id = v_t;  -- above 5, still a decrease
   RAISE NOTICE 'C3 PASS — raises, unchanged saves and decreases above the floor allowed';
 
+  -- ===== C3b: no limit, and setting one again ===============================
+  UPDATE tournaments SET max_participants = NULL WHERE id = v_t;
+  BEGIN
+    UPDATE tournaments SET max_participants = 3 WHERE id = v_t;
+    RAISE EXCEPTION 'C3b FAIL: a limit of 3 was set over 5 live holds';
+  EXCEPTION WHEN raise_exception THEN
+    IF SQLERRM LIKE 'C3b FAIL%' THEN RAISE; END IF;
+    IF SQLERRM NOT LIKE 'CAPACITY_BELOW_TAKEN: 5 places are already taken%' THEN
+      RAISE EXCEPTION 'C3b FAIL: unexpected error: %', SQLERRM;
+    END IF;
+  END;
+  UPDATE tournaments SET max_participants = 6 WHERE id = v_t;
+  RAISE NOTICE 'C3b PASS — the limit can be removed, and set again only above the live holds';
+
   -- ===== C4: a lapsed hold frees its seat ===================================
   PERFORM test.lapse_hold(v_regs[1]);
   UPDATE tournaments SET max_participants = 4 WHERE id = v_t;
   RAISE NOTICE 'C4 PASS — a hold older than 10 minutes does not count';
 
   -- ===== C5: cancelled and failed registrations don't count =================
-  UPDATE registrations SET status = 'cancelled_payment', cancelled_at = now(),
+  UPDATE registrations SET status = 'cancelled', cancelled_at = now(),
     cancellation_reason = 'payment_expired' WHERE id = v_regs[2];
-  UPDATE registrations SET status = 'failed_payment'    WHERE id = v_regs[3];
+  UPDATE registrations SET status = 'cancelled', cancelled_at = now(),
+    cancellation_reason = 'payment_failed' WHERE id = v_regs[3];
   UPDATE tournaments SET max_participants = 2 WHERE id = v_t;
   IF count_taken_seats(v_t) <> 2 THEN
     RAISE EXCEPTION 'C5 FAIL: expected 2 seats taken, counted %', count_taken_seats(v_t);
@@ -134,16 +153,17 @@ BEGIN
   -- ===== C7: a hold and a decrease, in either order =========================
   -- A fresh, unpaid tournament with capacity 4 and two live holds.
   INSERT INTO tournaments (
-    organization_id, name, venue_name, venue_state, venue_address,
+    organization_id, name, venue_name, venue_state, venue_city,
     start_date, end_date, registration_deadline,
-    format_type, rounds, pairing_system, base_minutes, increment_seconds, entry_fees, max_participants, status, slug, published_at, registration_closed_at
+    time_control_category, rounds, format, base_minutes, increment_seconds, max_participants, status, slug, published_at, registration_closed_at
   ) VALUES (
-    v_org, 'FLOOR T2', 'Venue', 'Selangor', 'Address',
+    v_org, 'FLOOR T2', 'Venue', 'Selangor', 'Shah Alam',
     current_date + 30, current_date + 31, now() + interval '20 days',
     'classical', 9, 'swiss',
     90, 30,
-    '{"standard": {"amount_cents": 4000}}', 4, 'published', 't-' || gen_random_uuid(), LEAST(now(), (now() + interval '20 days') - interval '1 day'), (now() + interval '20 days')
+    4, 'published', 't-' || gen_random_uuid(), LEAST(now(), (now() + interval '20 days') - interval '1 day'), (now() + interval '20 days')
   ) RETURNING id INTO v_t;
+  INSERT INTO tournament_entry_fees (tournament_id, id, tier, amount_cents) VALUES (v_t, 1, 'standard', 4000);
   PERFORM test.create_registration_with_payment(test.pid(v_users[5]), v_t, 'standard', 4000);
   PERFORM test.create_registration_with_payment(test.pid(v_users[6]), v_t, 'standard', 4000);
 

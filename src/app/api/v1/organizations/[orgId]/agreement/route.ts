@@ -1,4 +1,5 @@
 import { supabaseAdmin } from "@/services/supabase/admin";
+import { createClient } from "@/services/supabase/server";
 import {
   hasOrgPermission,
   getAuthClaims,
@@ -8,6 +9,7 @@ import { ORGANIZER_AGREEMENT_VERSION } from "@/lib/reference/legal";
 import { internalErrorResponse } from "@/lib/http/internal-error";
 import { withAuditContext } from "@/services/supabase/audit-context";
 import { errorText, withRequestLocale } from "@/i18n/api-locale";
+import { AGREEMENT_ACCEPTANCES_EMBED } from "@/services/organizations/agreement";
 
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -79,18 +81,19 @@ async function handlePost(
     );
   }
 
+  const supabase = await createClient();
   const [
     { data: org, error: orgError },
     { count: memberCount, error: memberError },
   ] = await Promise.all([
     supabaseAdmin
       .from("organizations")
-      .select("id, agreement_version, agreement_accepted_at")
+      .select(`id, ${AGREEMENT_ACCEPTANCES_EMBED}`)
       .eq("id", orgId)
       .is("deleted_at", null)
       .single(),
-    supabaseAdmin
-      .from("organization_memberships")
+    supabase
+      .from("organization_staff")
       .select("*", { count: "exact", head: true })
       .eq("organization_id", orgId)
       .eq("user_id", claims.id),
@@ -123,10 +126,10 @@ async function handlePost(
     );
   }
 
-  // Deliberately no approval_status check, unlike the other org routes: a
+  // Deliberately no approved_at check, unlike the other org routes: a
   // pending or rejected organization must still be able to accept a new version
   // of the agreement, otherwise a version bump would strand it permanently.
-  const allowed = await hasOrgPermission(orgId, "org.manage");
+  const allowed = await hasOrgPermission(orgId, "org.agreement.accept");
   if (!allowed) {
     return NextResponse.json(
       {
@@ -141,37 +144,47 @@ async function handlePost(
 
   // Already on the current version — accepting again would only move the
   // timestamp, and the timestamp is evidence of when this version was accepted.
-  if (org.agreement_version === ORGANIZER_AGREEMENT_VERSION) {
+  const current = org.agreements.find(
+    (row) => row.version === ORGANIZER_AGREEMENT_VERSION,
+  );
+  if (current) {
     return NextResponse.json(
       {
         data: {
-          agreement_version: org.agreement_version,
-          agreement_accepted_at: org.agreement_accepted_at,
+          version: current.version,
+          accepted_at: current.accepted_at,
         },
       },
       { status: 200 },
     );
   }
 
-  const { data: updated, error: updateError } = await supabaseAdmin
-    .from("organizations")
-    .update({
-      agreement_version: ORGANIZER_AGREEMENT_VERSION,
-      agreement_accepted_at: new Date().toISOString(),
-      agreement_accepted_by: claims.id,
+  const { data: accepted, error: insertError } = await supabaseAdmin
+    .from("organizer_agreement_acceptances")
+    .insert({
+      organization_id: orgId,
+      version: ORGANIZER_AGREEMENT_VERSION,
+      accepted_by: claims.id,
     })
-    .eq("id", orgId)
-    .select("agreement_version, agreement_accepted_at")
+    .select("version, accepted_at")
     .single();
 
-  if (updateError) {
+  if (insertError) {
     return internalErrorResponse(
-      "POST /api/v1/organizations/[orgId]/agreement: updateError",
-      updateError,
+      "POST /api/v1/organizations/[orgId]/agreement: insertError",
+      insertError,
     );
   }
 
-  return NextResponse.json({ data: updated }, { status: 200 });
+  return NextResponse.json(
+    {
+      data: {
+        version: accepted.version,
+        accepted_at: accepted.accepted_at,
+      },
+    },
+    { status: 200 },
+  );
 }
 
 export const POST = withRequestLocale(

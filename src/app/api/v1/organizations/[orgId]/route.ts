@@ -22,7 +22,7 @@ const UUID_RE =
  * "Org managers can update org" has always allowed it; nothing called it.
  *
  * Requires `org.manage` (owner only, per the role matrix). Deliberately no
- * approval_status gate: a pending or rejected organization must still be able
+ * approved_at gate: a pending or rejected organization must still be able
  * to correct the details it is being judged on.
  */
 async function handlePatch(
@@ -95,7 +95,7 @@ async function handlePatch(
     );
   }
 
-  const allowed = await hasOrgPermission(orgId, "org.manage");
+  const allowed = await hasOrgPermission(orgId, "org.update");
   if (!allowed) {
     return NextResponse.json(
       {
@@ -112,13 +112,11 @@ async function handlePatch(
     .from("organizations")
     .update(update)
     .eq("id", orgId)
-    .select(
-      "id, name, description, links, email, phone, past_tournament_refs, avatar_path",
-    )
+    .select("id, name, description, links, email, phone, avatar_path")
     .single();
 
   if (updateError) {
-    // idx_organizations_name_active — case-insensitive unique among approved
+    // uq_organizations_name_active — case-insensitive unique among approved
     // organizations; pending and rejected applications don't hold a name (#582).
     if (updateError.code === "23505") {
       return NextResponse.json(

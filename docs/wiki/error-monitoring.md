@@ -189,9 +189,8 @@ If a team chat is used for ops, add it under **Settings → Integrations** and r
   date_of_birth
   dob
   phone
-  oku_status
-  oku_rejection_reason
-  oku_document_path
+  review_note
+  document_path
   ```
 
   This matters because `captureConsoleIntegration` attaches the full logged arguments, and a Postgres error's `details` can quote row values. Scrubbing runs on Sentry's side before storage.

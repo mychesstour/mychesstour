@@ -4,7 +4,6 @@ import Link from "next/link";
 
 type TournamentStatus =
   | "draft"
-  | "pending_funding"
   | "published"
   | "ongoing"
   | "completed"
@@ -24,7 +23,7 @@ interface RecentTournament {
   start_date: string;
   status: string;
   current_participants: number;
-  max_participants: number;
+  max_participants: number | null;
 }
 
 interface AdminDashboardData {
@@ -62,10 +61,6 @@ const TOUR_STATUS_CONFIG: Record<
   draft: {
     label: "Draft",
     className: "bg-bg-raised text-text-muted border border-border",
-  },
-  pending_funding: {
-    label: "Awaiting Prize Funding",
-    className: "bg-warning/15 text-warning border border-warning/20",
   },
   published: {
     label: "Open",
@@ -201,8 +196,9 @@ function TournamentRow({ tournament }: { tournament: RecentTournament }) {
           </p>
         )}
         <p className="font-lato text-text-muted mt-0.5 text-xs">
-          {tournament.current_participants} / {tournament.max_participants}{" "}
-          participants
+          {tournament.max_participants === null
+            ? `${tournament.current_participants} participants, no limit`
+            : `${tournament.current_participants} / ${tournament.max_participants} participants`}
         </p>
       </div>
 
@@ -335,12 +331,6 @@ export default function AdminDashboardClient({ data }: Props) {
           Payouts →
         </Link>
         <Link
-          href="/admin/prizes"
-          className="card hover:border-gold-dim font-lato text-text-primary flex-1 rounded-md px-4 py-3 text-sm font-semibold transition-colors"
-        >
-          Prizes →
-        </Link>
-        <Link
           href="/admin/bank-accounts"
           className="card hover:border-gold-dim font-lato text-text-primary flex-1 rounded-md px-4 py-3 text-sm font-semibold transition-colors"
         >
@@ -351,12 +341,6 @@ export default function AdminDashboardClient({ data }: Props) {
           className="card hover:border-gold-dim font-lato text-text-primary flex-1 rounded-md px-4 py-3 text-sm font-semibold transition-colors"
         >
           Stuck refunds →
-        </Link>
-        <Link
-          href="/admin/prize-returns"
-          className="card hover:border-gold-dim font-lato text-text-primary flex-1 rounded-md px-4 py-3 text-sm font-semibold transition-colors"
-        >
-          Prize returns →
         </Link>
         <Link
           href="/admin/chargebacks"

@@ -37,20 +37,21 @@ DECLARE
   v_former      uuid;
   v_res         jsonb;
   v_reg         uuid;
-  v_pay         uuid;
+  v_pay         bigint;
   v_row         record;
   v_count       integer;
   v_state       text;
 BEGIN
   -- ---- fixtures -----------------------------------------------------------
-  INSERT INTO organizations (name, entity_type) VALUES ('REGISTER DEPENDENT ORG', 'individual') RETURNING id INTO v_org;
+  v_org := test.organization('REGISTER DEPENDENT ORG');
+  INSERT INTO organization_pricing_plans (organization_id, plan) VALUES (v_org, 'standard');
   v_guardian := test.account('regdep-guardian@test.local', 'Gwen', 'Guardian', gen_random_uuid());
   v_stranger := test.account('regdep-stranger@test.local', 'Stan', 'Stranger', gen_random_uuid());
   v_helper := test.account('regdep-helper@test.local', 'Hana', 'Helper', gen_random_uuid());
   v_adult := test.account('regdep-adult@test.local', 'Adam', 'Adult', gen_random_uuid());
   v_child := test.dependent('Cara', 'Child');
   v_former := test.dependent('Fred', 'Former');
-  UPDATE player_profiles p SET date_of_birth = v.date_of_birth
+  UPDATE player_details d SET date_of_birth = v.date_of_birth
     FROM (VALUES
       (v_guardian, NULL),
       (v_stranger, NULL),
@@ -59,37 +60,36 @@ BEGIN
       (v_child, v_child_dob),
       (v_former, v_child_dob)
     ) AS v(user_id, date_of_birth)
-    WHERE p.id = test.pid(v.user_id);
+    WHERE d.player_id = test.pid(v.user_id) AND v.date_of_birth IS NOT NULL;
 
   INSERT INTO guardianships (guardian_user_id, dependent_player_id, relationship,
-                             basis, authorisation_method, terms_version, terms_accepted_at)
-  VALUES (v_guardian, test.pid(v_child), 'parent', 'minor', NULL, '2026-11-24', now()),
-    (v_guardian, test.pid(v_former), 'parent', 'minor', NULL, '2026-11-24', now()),
-    (v_helper, test.pid(v_adult), 'carer', 'authorised', 'player_invite', '2026-11-24', now());
+                             basis, authorisation_method)
+  VALUES (v_guardian, test.pid(v_child), 'parent', 'minor', NULL),
+    (v_guardian, test.pid(v_former), 'parent', 'minor', NULL),
+    (v_helper, test.pid(v_adult), 'carer', 'authorised', 'player_invite');
   UPDATE guardianships SET status = 'revoked', revoked_at = now()
     WHERE dependent_player_id = test.pid(v_former);
 
   INSERT INTO tournaments (
-    organization_id, name, venue_name, venue_state, venue_address,
+    organization_id, name, venue_name, venue_state, venue_city,
     start_date, end_date, registration_deadline,
-    format_type, rounds, pairing_system, base_minutes, increment_seconds, entry_fees, max_participants, status, slug, published_at, registration_closed_at
+    time_control_category, rounds, format, base_minutes, increment_seconds, max_participants, status, slug, published_at, registration_closed_at
   ) VALUES (
     v_org, 'REGISTER DEPENDENT T', 'Venue', 'Selangor', 'Address',
     current_date + 30, current_date + 31, now() + interval '20 days',
     'classical', 9, 'swiss',
     90, 30,
-    '{"standard": {"amount_cents": 4000}}',
     100, 'published', 't-' || gen_random_uuid(), LEAST(now(), (now() + interval '20 days') - interval '1 day'), (now() + interval '20 days')
   ) RETURNING id INTO v_tournament;
 
   -- ===== R1 ===============================================================
   v_res := test.create_registration_with_payment(test.pid(v_child), v_tournament, 'standard', 4000, p_payer_user_id => v_guardian);
   v_reg := (v_res->>'registration_id')::uuid;
-  v_pay := (v_res->>'payment_id')::uuid;
+  v_pay := (v_res->>'payment_id')::bigint;
 
   SELECT r.player_id, p.user_id AS payer
     INTO v_row
-    FROM registrations r JOIN payments p ON p.id = r.current_payment_id
+    FROM registrations r JOIN test.payment_lines p ON p.id = r.current_payment_id
     WHERE r.id = v_reg;
   IF v_row.player_id IS DISTINCT FROM test.pid(v_child)
      OR v_row.payer IS DISTINCT FROM v_guardian
@@ -100,8 +100,8 @@ BEGIN
 
   -- ===== R2 ===============================================================
   v_res := test.create_registration_with_payment(test.pid(v_stranger), v_tournament, 'standard', 4000);
-  SELECT user_id AS payer INTO v_row FROM payments
-    WHERE id = (v_res->>'payment_id')::uuid;
+  SELECT user_id AS payer INTO v_row FROM test.payment_lines
+    WHERE id = (v_res->>'payment_id')::bigint;
   IF v_row.payer IS DISTINCT FROM v_stranger THEN
     RAISE EXCEPTION 'R2 FAIL: a self registration was paid by %', v_row.payer;
   END IF;
@@ -135,26 +135,26 @@ BEGIN
   -- ===== R5 ===============================================================
   v_res := test.create_registration_with_payment(test.pid(v_adult), v_tournament, 'standard', 4000);
   v_reg := (v_res->>'registration_id')::uuid;
-  PERFORM test.settle_registration_payment((v_res->>'payment_id')::uuid, false, NULL);
+  PERFORM test.settle_registration_payment((v_res->>'payment_id')::bigint, false, NULL);
 
   v_res := test.start_new_payment_attempt(v_reg, 'standard', 4000, p_payer_user_id => v_helper);
   SELECT p.user_id AS payer INTO v_row
-    FROM registrations r JOIN payments p ON p.id = r.current_payment_id
+    FROM registrations r JOIN test.payment_lines p ON p.id = r.current_payment_id
     WHERE r.id = v_reg;
   IF v_row.payer IS DISTINCT FROM v_helper THEN
     RAISE EXCEPTION 'R5 FAIL: after the helper''s retry the row is %', row_to_json(v_row);
   END IF;
 
-  PERFORM test.settle_registration_payment((v_res->>'payment_id')::uuid, false, NULL);
+  PERFORM test.settle_registration_payment((v_res->>'payment_id')::bigint, false, NULL);
   v_res := test.start_new_payment_attempt(v_reg, 'standard', 4000, p_payer_user_id => v_adult);
   SELECT p.user_id AS payer INTO v_row
-    FROM registrations r JOIN payments p ON p.id = r.current_payment_id
+    FROM registrations r JOIN test.payment_lines p ON p.id = r.current_payment_id
     WHERE r.id = v_reg;
   IF v_row.payer IS DISTINCT FROM v_adult THEN
     RAISE EXCEPTION 'R5 FAIL: after the player''s own retry the row is %', row_to_json(v_row);
   END IF;
 
-  PERFORM test.settle_registration_payment((v_res->>'payment_id')::uuid, false, NULL);
+  PERFORM test.settle_registration_payment((v_res->>'payment_id')::bigint, false, NULL);
   SELECT current_payment_id::text INTO v_state FROM registrations WHERE id = v_reg;
   BEGIN
     PERFORM test.start_new_payment_attempt(v_reg, 'standard', 4000, p_payer_user_id => v_stranger);

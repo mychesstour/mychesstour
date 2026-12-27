@@ -18,13 +18,11 @@ describe("WinnersDue", () => {
             tournament_id: "t-1",
             name: "Merdeka Open",
             end_date: "2026-12-06",
-            platform_prizes: false,
           },
           {
             tournament_id: "t-2",
             name: "KL Rapid",
             end_date: "2026-12-01",
-            platform_prizes: true,
           },
         ]}
       />,
@@ -34,11 +32,7 @@ describe("WinnersDue", () => {
     ).toBeTruthy();
     expect(screen.getByText("Enter the winners of Merdeka Open")).toBeTruthy();
     expect(screen.getByText("Finished 6 Dec 2026")).toBeTruthy();
-    expect(
-      screen.getByText(
-        "Finished 1 Dec 2026 · the prize money is waiting for these entries",
-      ),
-    ).toBeTruthy();
+    expect(screen.getByText("Finished 1 Dec 2026")).toBeTruthy();
     const links = screen.getAllByRole("link", { name: "Enter Winners" });
     expect(links.map((l) => l.getAttribute("href"))).toEqual([
       `/my/organizations/${ORG_ID}/tournaments/t-1#winners`,

@@ -10,12 +10,20 @@
 --       account is refused by the unique index
 --   E4  signing up through auth.users with a variant fails in handle_new_user,
 --       and leaves no auth row
---   E5  a soft-deleted account's mailbox can be used again
+--   E5  a deactivated account keeps its mailbox: a variant can't sign up
+--       while the account exists
 --   E6  email_canonical is a generated column that refuses writes (#1001);
 --       changing the email recomputes it, so an account can't move onto a
 --       taken mailbox; the email is stored lower-cased
---   E7  email_registered() answers for variants, ignores deleted accounts, and
---       is executable by service_role only
+--   E7  email_registered() answers for variants and for deactivated accounts,
+--       and is executable by service_role only
+--   E8  signing in to a deactivated account brings it back (#1051): a new
+--       auth.users.last_sign_in_at clears deleted_at; another change to the
+--       auth user doesn't, and no one else's account moves
+--   E9  reads: a user sees their own account, but not once it is
+--       deactivated; a deactivated account's player is hidden from the
+--       public and from its owner; an admin holding platform.user.read sees
+--       both of each
 --
 -- HOW TO RUN: paste into the Supabase SQL editor AFTER applying the current
 -- migrations. Runs inside a transaction that ROLLBACKs. A failing assertion
@@ -28,9 +36,14 @@ DO $$
 DECLARE
   v_a      uuid;
   v_b      uuid;
+  v_mailbox uuid;
   v_auth   uuid := gen_random_uuid();
   v_canon  text;
   v_raised boolean;
+  v_admin  uuid;
+  v_dependent uuid;
+  v_count  integer;
+  v_hidden integer;
 BEGIN
   -- ---- E1 ------------------------------------------------------------------
   IF canonical_email('  Test@Gmail.com ') <> 'test@gmail.com' THEN
@@ -106,7 +119,7 @@ BEGIN
   BEGIN
     INSERT INTO auth.users (id, email, raw_user_meta_data)
       VALUES (v_auth, 'm.a.i.l.b.o.x.o.n.e+signup@gmail.com',
-              '{"first_name":"Mail","last_name":"Box"}'::jsonb);
+              '{"first_name":"Mail","last_name":"Box","date_of_birth":"1990-01-01"}'::jsonb);
   EXCEPTION WHEN unique_violation THEN
     v_raised := true;
   END;
@@ -118,11 +131,18 @@ BEGIN
   END IF;
 
   -- ---- E5 ------------------------------------------------------------------
-  UPDATE users SET deleted_at = now() WHERE id = v_a;
-  v_b := test.account('mailboxone+back@gmail.com', 'Mail', 'Box', gen_random_uuid());
-  IF (SELECT email_canonical FROM users WHERE id = v_b) <> 'mailboxone@gmail.com' THEN
-    RAISE EXCEPTION 'E5 FAILED: the reused mailbox has no canonical address';
+  v_mailbox := v_a;
+  UPDATE users SET deleted_at = now() WHERE id = v_mailbox;
+  v_raised := false;
+  BEGIN
+    PERFORM test.account('mailboxone+back@gmail.com', 'Mail', 'Box', gen_random_uuid());
+  EXCEPTION WHEN unique_violation THEN
+    v_raised := true;
+  END;
+  IF NOT v_raised THEN
+    RAISE EXCEPTION 'E5 FAILED: a deactivated account''s mailbox signed up again';
   END IF;
+  UPDATE users SET deleted_at = NULL WHERE id = v_mailbox;
 
   -- ---- E6 ------------------------------------------------------------------
   v_a := test.account('grandfathered@club.my', 'Grand', 'Father', gen_random_uuid());
@@ -162,9 +182,9 @@ BEGIN
   IF email_registered('someone-new@gmail.com') THEN
     RAISE EXCEPTION 'E7 FAILED: an unused mailbox is reported';
   END IF;
-  UPDATE users SET deleted_at = now() WHERE id = v_b;
-  IF email_registered('mailboxone@gmail.com') THEN
-    RAISE EXCEPTION 'E7 FAILED: a deleted account is reported';
+  UPDATE users SET deleted_at = now() WHERE id = v_mailbox;
+  IF NOT email_registered('mailboxone@gmail.com') THEN
+    RAISE EXCEPTION 'E7 FAILED: a deactivated account is not reported';
   END IF;
 
   IF has_function_privilege('anon', 'email_registered(text)', 'EXECUTE')
@@ -174,6 +194,64 @@ BEGIN
   IF NOT has_function_privilege('service_role', 'email_registered(text)', 'EXECUTE') THEN
     RAISE EXCEPTION 'E7 FAILED: email_registered is not executable by service_role';
   END IF;
+
+  -- ---- E8 ------------------------------------------------------------------
+  -- v_mailbox is deactivated by E7; so is v_b, whose sign-in doesn't happen.
+  UPDATE users SET deleted_at = now() WHERE id = v_b;
+  UPDATE auth.users SET raw_user_meta_data = '{"note":"edited"}'::jsonb WHERE id = v_mailbox;
+  IF (SELECT deleted_at FROM users WHERE id = v_mailbox) IS NULL THEN
+    RAISE EXCEPTION 'E8 FAILED: a change other than a sign-in reactivated the account';
+  END IF;
+  UPDATE auth.users SET last_sign_in_at = now() WHERE id = v_mailbox;
+  IF (SELECT deleted_at FROM users WHERE id = v_mailbox) IS NOT NULL THEN
+    RAISE EXCEPTION 'E8 FAILED: signing in did not reactivate the account';
+  END IF;
+  IF (SELECT deleted_at FROM users WHERE id = v_b) IS NULL THEN
+    RAISE EXCEPTION 'E8 FAILED: another user''s account was reactivated';
+  END IF;
+  IF has_function_privilege('anon', 'reactivate_account_on_sign_in()', 'EXECUTE')
+     OR has_function_privilege('authenticated', 'reactivate_account_on_sign_in()', 'EXECUTE') THEN
+    RAISE EXCEPTION 'E8 FAILED: the trigger function is executable by a client role';
+  END IF;
+
+  -- ---- E9 ------------------------------------------------------------------
+  -- v_mailbox is live again after E8; v_b is still deactivated.
+  v_admin := test.admin();
+  INSERT INTO players (first_name, last_name) VALUES ('No', 'Account') RETURNING id INTO v_dependent;
+  SET LOCAL ROLE anon;
+  SELECT count(*), count(*) FILTER (WHERE user_id = v_b) INTO v_count, v_hidden
+    FROM players WHERE user_id IN (v_mailbox, v_b) OR id = v_dependent;
+  RESET ROLE;
+  IF v_count <> 2 OR v_hidden <> 0 THEN
+    RAISE EXCEPTION 'E9 FAILED: the public reads % players, % of a deactivated account', v_count, v_hidden;
+  END IF;
+  PERFORM set_config('request.jwt.claims',
+    json_build_object('sub', v_mailbox, 'role', 'authenticated')::text, true);
+  SET LOCAL ROLE authenticated;
+  SELECT count(*) INTO v_count FROM users WHERE id IN (v_mailbox, v_b);
+  RESET ROLE;
+  IF v_count <> 1 THEN
+    RAISE EXCEPTION 'E9 FAILED: a live account reads % rows, not its own', v_count;
+  END IF;
+  PERFORM set_config('request.jwt.claims',
+    json_build_object('sub', v_b, 'role', 'authenticated')::text, true);
+  SET LOCAL ROLE authenticated;
+  SELECT (SELECT count(*) FROM users WHERE id IN (v_mailbox, v_b))
+       + (SELECT count(*) FROM players WHERE user_id = v_b) INTO v_count;
+  RESET ROLE;
+  IF v_count <> 0 THEN
+    RAISE EXCEPTION 'E9 FAILED: a deactivated account reads % rows', v_count;
+  END IF;
+  PERFORM set_config('request.jwt.claims',
+    json_build_object('sub', v_admin, 'role', 'authenticated')::text, true);
+  SET LOCAL ROLE authenticated;
+  SELECT (SELECT count(*) FROM users WHERE id IN (v_mailbox, v_b))
+       + (SELECT count(*) FROM players WHERE user_id IN (v_mailbox, v_b)) INTO v_count;
+  RESET ROLE;
+  IF v_count <> 4 THEN
+    RAISE EXCEPTION 'E9 FAILED: the admin reads % of the 2 accounts and 2 players', v_count;
+  END IF;
+  PERFORM set_config('request.jwt.claims', '{}', true);
 
   RAISE NOTICE 'ALL SCENARIOS PASSED';
 END;

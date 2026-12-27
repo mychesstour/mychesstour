@@ -1,9 +1,20 @@
 import { supabaseAdmin } from "@/services/supabase/admin";
+import { loadParticipantCounts } from "@/services/registrations/participant-counts";
 import { createClient } from "@/services/supabase/server";
 import { getAuthClaims } from "@/services/supabase/permission";
 import { NextRequest, NextResponse } from "next/server";
 import { internalErrorResponse } from "@/lib/http/internal-error";
 import { loadStuckRefunds } from "@/services/refunds/stuck";
+import { latestApplication } from "@/services/organizations/application";
+
+const DASHBOARD_PERMISSIONS = [
+  "platform.user.read",
+  "platform.organization.read",
+  "platform.tournament.read",
+  "platform.payment.read",
+  "platform.payout.read",
+  "platform.refund.read",
+] as const;
 
 export async function GET(_request: NextRequest): Promise<NextResponse> {
   const claims = await getAuthClaims();
@@ -16,10 +27,13 @@ export async function GET(_request: NextRequest): Promise<NextResponse> {
   }
 
   const supabase = await createClient();
-  const { data: isAdmin, error: permissionError } = await supabase.rpc(
-    "has_global_permission",
-    { p_permission: "platform.manage" },
+  const checks = await Promise.all(
+    DASHBOARD_PERMISSIONS.map((permission) =>
+      supabase.rpc("has_global_permission", { p_permission: permission }),
+    ),
   );
+  const permissionError = checks.find((check) => check.error)?.error ?? null;
+  const isAdmin = checks.every((check) => check.data === true);
 
   if (permissionError) {
     return internalErrorResponse(
@@ -51,20 +65,19 @@ export async function GET(_request: NextRequest): Promise<NextResponse> {
       .is("deleted_at", null),
     supabaseAdmin
       .from("organizations")
-      .select("approval_status")
+      .select("applications:organization_applications(id, status)")
       .is("deleted_at", null),
     supabaseAdmin.from("tournaments").select("status"),
     supabaseAdmin
-      .from("registrations")
-      .select("*", { count: "exact", head: true })
-      .eq("status", "confirmed"),
+      .from("active_registrations")
+      .select("*", { count: "exact", head: true }),
     supabaseAdmin
       .from("tournament_payout_summary")
       .select("effective_platform_fee_cents"),
     supabaseAdmin
       .from("organizations")
-      .select("id, name, email, created_at")
-      .eq("approval_status", "pending")
+      .select("id, name, email, created_at, pending:organization_applications!inner(id)")
+      .eq("pending.status", "pending")
       .is("deleted_at", null)
       .order("created_at", { ascending: true })
       .limit(5),
@@ -128,16 +141,12 @@ export async function GET(_request: NextRequest): Promise<NextResponse> {
     );
   }
 
-  const allOrgStatuses = orgStatusRows ?? [];
-  const pendingOrgCount = allOrgStatuses.filter(
-    (o) => o.approval_status === "pending",
-  ).length;
-  const approvedOrgCount = allOrgStatuses.filter(
-    (o) => o.approval_status === "approved",
-  ).length;
-  const rejectedOrgCount = allOrgStatuses.filter(
-    (o) => o.approval_status === "rejected",
-  ).length;
+  const allOrgStatuses = (orgStatusRows ?? []).map(
+    (o) => latestApplication(o.applications)?.status,
+  );
+  const pendingOrgCount = allOrgStatuses.filter((s) => s === "pending").length;
+  const approvedOrgCount = allOrgStatuses.filter((s) => s === "approved").length;
+  const rejectedOrgCount = allOrgStatuses.filter((s) => s === "rejected").length;
 
   const allTournamentStatuses = tournamentStatusRows ?? [];
   const publishedCount = allTournamentStatuses.filter(
@@ -166,17 +175,15 @@ export async function GET(_request: NextRequest): Promise<NextResponse> {
     ),
   ];
 
-  const participantCounts: Record<string, number> = {};
+  let participantCounts: Record<string, number> = {};
   const orgNameMap: Record<string, string> = {};
 
   if (recentIds.length > 0) {
-    const [{ data: recentRegs, error: recentRegsError }, { data: orgs, error: orgsError }] =
+    const [{ counts, error: countsError }, { data: orgs, error: orgsError }] =
       await Promise.all([
-        supabaseAdmin
-          .from("registrations")
-          .select("tournament_id")
-          .in("tournament_id", recentIds)
-          .eq("status", "confirmed"),
+        loadParticipantCounts(
+          recentTours.filter((t) => t.status !== "cancelled").map((t) => t.id),
+        ),
         orgIds.length > 0
           ? supabaseAdmin
               .from("organizations")
@@ -185,10 +192,10 @@ export async function GET(_request: NextRequest): Promise<NextResponse> {
           : Promise.resolve({ data: [], error: null }),
       ]);
 
-    if (recentRegsError) {
+    if (countsError) {
       return internalErrorResponse(
-        "GET /api/v1/admin/dashboard: recentRegsError",
-        recentRegsError,
+        "GET /api/v1/admin/dashboard: countsError",
+        countsError,
       );
     }
     if (orgsError) {
@@ -198,10 +205,7 @@ export async function GET(_request: NextRequest): Promise<NextResponse> {
       );
     }
 
-    for (const reg of recentRegs ?? []) {
-      participantCounts[reg.tournament_id] =
-        (participantCounts[reg.tournament_id] ?? 0) + 1;
-    }
+    participantCounts = counts;
 
     for (const org of orgs ?? []) {
       orgNameMap[org.id] = org.name;

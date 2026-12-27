@@ -22,7 +22,7 @@ const INITIAL = {
     venueName: "Dewan",
     venueCountry: "MY",
     venueState: "Selangor",
-    venueAddress: "1 Jalan",
+    venueCity: "1 Jalan",
   },
   formatData: {
     formatType: "Rapid",
@@ -38,16 +38,29 @@ const INITIAL = {
     fideRated: false,
     mcfRated: true,
     restrictions: [],
+    ageCutoff: "january_1",
     schedule: [],
   },
-  feesData: { standardFee: 22, tiers: [], preservedTiers: [] },
-  prizesData: { categories: [], specialPrizes: [], distribution: "organizer" },
+  feesData: {
+    standardFee: 22,
+    tiers: [],
+    earlyBird: null,
+    late: null,
+    sameOffsets: true,
+    preservedFees: [],
+  },
+  prizesData: { categories: [], specialPrizes: [] },
   tournamentId: "t1",
   currentStepIndex: 0,
   completedSteps: [],
 } satisfies PersistedState;
 
-const NOW_EIGHT: CommissionTerms = { rate: 8, fixed: false, next: null };
+const NOW_EIGHT: CommissionTerms = {
+  rate: 8,
+  minCents: 0,
+  fixed: false,
+  next: null,
+};
 
 function Hydrated({ children }: { children: React.ReactNode }) {
   return useTournamentWizard().isHydrated ? children : null;
@@ -108,8 +121,13 @@ describe("FeesStep commission", () => {
   it("names a scheduled change", () => {
     const { container } = renderStep(<FeesStep />, {
       rate: 8,
+      minCents: 0,
       fixed: false,
-      next: { rate: 10, effectiveAt: "2027-03-01T00:00:00+08:00" },
+      next: {
+        rate: 10,
+        minCents: 0,
+        effectiveAt: "2027-03-01T00:00:00+08:00",
+      },
     });
     expect(container.textContent).toContain(
       "8% now. 10% for tournaments published from 1 Mar 2027.",
@@ -119,6 +137,7 @@ describe("FeesStep commission", () => {
   it("uses a published tournament's own rate", () => {
     const { container } = renderStep(<FeesStep />, {
       rate: 7.5,
+      minCents: 0,
       fixed: true,
       next: null,
     });

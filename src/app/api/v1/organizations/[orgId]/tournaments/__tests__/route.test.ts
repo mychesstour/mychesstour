@@ -5,69 +5,73 @@ import { NextRequest } from "next/server";
 // Mocks
 // ---------------------------------------------------------------------------
 
-const {
-  mockOrgBuilder,
-  mockMembershipBuilder,
-  mockInsertBuilder,
-  mockFrom,
-  mockGetClaims,
-} = vi.hoisted(() => {
-  function makeBuilder(finalResult: {
-    data?: unknown;
-    count?: unknown;
-    error?: unknown;
-  }) {
-    const b: Record<string, unknown> = {};
-    for (const m of [
-      "select",
-      "eq",
-      "in",
-      "is",
-      "order",
-      "limit",
-      "single",
-      "maybeSingle",
-      "insert",
-    ]) {
-      b[m] = vi.fn(() => b);
+const { mockOrgBuilder, mockInsertBuilder, mockFrom, mockGetClaims, mockRpc } =
+  vi.hoisted(() => {
+    function makeBuilder(finalResult: {
+      data?: unknown;
+      count?: unknown;
+      error?: unknown;
+    }) {
+      const b: Record<string, unknown> = {};
+      for (const m of [
+        "select",
+        "eq",
+        "in",
+        "is",
+        "order",
+        "limit",
+        "single",
+        "maybeSingle",
+        "insert",
+        "delete",
+      ]) {
+        b[m] = vi.fn(() => b);
+      }
+      b.then = (
+        onfulfilled: (v: unknown) => unknown,
+        onrejected?: (r: unknown) => unknown,
+      ) => Promise.resolve(finalResult).then(onfulfilled, onrejected);
+      return b;
     }
-    b.then = (
-      onfulfilled: (v: unknown) => unknown,
-      onrejected?: (r: unknown) => unknown,
-    ) => Promise.resolve(finalResult).then(onfulfilled, onrejected);
-    return b;
-  }
 
-  const mockOrgBuilder = makeBuilder({ data: null, error: null });
-  const mockMembershipBuilder = makeBuilder({ data: null, error: null });
-  const mockInsertBuilder = makeBuilder({ data: null, error: null });
+    const mockOrgBuilder = makeBuilder({ data: null, error: null });
+    const mockInsertBuilder = makeBuilder({ data: null, error: null });
 
-  const mockFrom = vi.fn((table: string) => {
-    if (table === "organizations") return mockOrgBuilder;
-    if (table === "organization_memberships") return mockMembershipBuilder;
-    if (table === "tournaments") return mockInsertBuilder;
-    return mockOrgBuilder;
+    const mockFrom = vi.fn((table: string) => {
+      if (table === "organizations") return mockOrgBuilder;
+      if (table === "tournaments") return mockInsertBuilder;
+      return mockOrgBuilder;
+    });
+
+    const mockGetClaims = vi.fn();
+    const mockRpc = vi.fn();
+
+    return {
+      mockOrgBuilder,
+      mockInsertBuilder,
+      mockFrom,
+      mockGetClaims,
+      mockRpc,
+    };
   });
 
-  const mockGetClaims = vi.fn();
-
-  return {
-    mockOrgBuilder,
-    mockMembershipBuilder,
-    mockInsertBuilder,
-    mockFrom,
-    mockGetClaims,
-  };
-});
-
 vi.mock("@/services/supabase/admin", () => ({
-  supabaseAdmin: { from: mockFrom },
+  supabaseAdmin: { from: mockFrom, rpc: mockRpc },
 }));
 
 vi.mock("@/services/supabase/server", () => ({
   createClient: vi.fn().mockResolvedValue({
     auth: { getClaims: mockGetClaims },
   }),
+}));
+
+const { mockHasOrgPermission } = vi.hoisted(() => ({
+  mockHasOrgPermission: vi.fn(),
+}));
+
+vi.mock("@/services/supabase/permission", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/services/supabase/permission")>()),
+  hasOrgPermission: mockHasOrgPermission,
 }));
 
 vi.mock("next/headers", () => ({
@@ -78,6 +82,7 @@ vi.mock("next/headers", () => ({
 }));
 
 import { POST } from "../route";
+import { appIdFor } from "@/test/identity";
 
 // ---------------------------------------------------------------------------
 // Fixtures
@@ -90,7 +95,7 @@ const MEMBER_USER_ID = "aaaaaaaa-0000-0000-0000-000000000002";
 
 const APPROVED_ORG = {
   id: ORG_ID,
-  approval_status: "approved",
+  approved_at: "2026-01-01T00:00:00Z",
   created_by: USER_ID,
 };
 
@@ -107,19 +112,17 @@ const VALID_BODY = {
   // A real region name — the route validates it against venue_country and
   // derives the timezone from it, so "Kuala Lumpur" is not a state.
   venue_state: "W.P. Kuala Lumpur",
-  venue_address: "Jalan Pinang, 50088 KL",
-  format: { type: "rapid", system: "swiss", rounds: 7 },
+  venue_city: "Jalan Pinang, 50088 KL",
+  format: { type: "rapid", system: "swiss" },
+  rounds: 7,
   time_control: { base_minutes: 10, increment_seconds: 5, delay_seconds: 0 },
   start_date: "2026-08-15",
   end_date: "2026-08-16",
   registration_deadline: "2026-08-10T23:59:59Z",
   max_participants: 120,
   is_fide_rated: true,
-  is_mcf_rated: false,
-  entry_fees: {
-    standard: { amount_cents: 5000 },
-    additional: [],
-  },
+  is_national_rated: false,
+  entry_fees: [{ tier: "standard", amount_cents: 5000 }],
 };
 
 function makeRequest(
@@ -158,13 +161,6 @@ function setOrgResult(data: unknown, error: unknown = null) {
   ) => Promise.resolve({ data, error }).then(onfulfilled, onrejected);
 }
 
-function setMembershipResult(data: unknown, error: unknown = null) {
-  (mockMembershipBuilder as Record<string, unknown>).then = (
-    onfulfilled: (v: unknown) => unknown,
-    onrejected?: (r: unknown) => unknown,
-  ) => Promise.resolve({ data, error }).then(onfulfilled, onrejected);
-}
-
 function setInsertResult(data: unknown, error: unknown = null) {
   (mockInsertBuilder as Record<string, unknown>).then = (
     onfulfilled: (v: unknown) => unknown,
@@ -178,8 +174,9 @@ function setInsertResult(data: unknown, error: unknown = null) {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  mockRpc.mockResolvedValue({ data: [], error: null });
   setOrgResult(APPROVED_ORG);
-  setMembershipResult({ roles: { name: "owner" } });
+  mockHasOrgPermission.mockResolvedValue(true);
   setInsertResult(CREATED_TOURNAMENT);
 });
 
@@ -235,12 +232,50 @@ describe("POST /api/v1/organizations/[orgId]/tournaments", () => {
       expect((await res.json()).error.code).toBe("VALIDATION_ERROR");
     });
 
+    it("returns 400 when the time control doesn't fit the category", async () => {
+      setUser();
+      const res = await POST(
+        makeRequest(ORG_ID, {
+          ...VALID_BODY,
+          format: { type: "classical", system: "swiss" },
+          rounds: 7,
+        }),
+        { params: Promise.resolve({ orgId: ORG_ID }) },
+      );
+      expect(res.status).toBe(400);
+      expect(mockInsertBuilder.insert).not.toHaveBeenCalled();
+    });
+
+    it("inserts restrictions as columns", async () => {
+      setUser();
+      const res = await POST(
+        makeRequest(ORG_ID, {
+          ...VALID_BODY,
+          restrictions: [
+            { type: "rating", max: 1600 },
+            { type: "gender", value: "female" },
+          ],
+        }),
+        { params: Promise.resolve({ orgId: ORG_ID }) },
+      );
+      expect(res.status).toBe(201);
+      expect(mockInsertBuilder.insert).toHaveBeenCalledWith(
+        expect.objectContaining({
+          max_rating: 1600,
+          gender: "female",
+          max_age: null,
+          age_cutoff: null,
+        }),
+      );
+    });
+
     it("returns 400 for a format type outside the list", async () => {
       setUser();
       const res = await POST(
         makeRequest(ORG_ID, {
           ...VALID_BODY,
-          format: { type: "bullet", system: "swiss", rounds: 7 },
+          format: { type: "bullet", system: "swiss" },
+          rounds: 7,
         }),
         { params: Promise.resolve({ orgId: ORG_ID }) },
       );
@@ -280,7 +315,7 @@ describe("POST /api/v1/organizations/[orgId]/tournaments", () => {
 
     it("returns 403 when organization is not approved", async () => {
       setUser();
-      setOrgResult({ ...APPROVED_ORG, approval_status: "pending" });
+      setOrgResult({ ...APPROVED_ORG, approved_at: null });
       const res = await POST(makeRequest(), {
         params: Promise.resolve({ orgId: ORG_ID }),
       });
@@ -303,33 +338,26 @@ describe("POST /api/v1/organizations/[orgId]/tournaments", () => {
     it("allows an org admin member to create a tournament", async () => {
       setUser(MEMBER_USER_ID);
       setOrgResult({ ...APPROVED_ORG, created_by: USER_ID });
-      setMembershipResult({ roles: { name: "admin" } });
       const res = await POST(makeRequest(), {
         params: Promise.resolve({ orgId: ORG_ID }),
       });
       expect(res.status).toBe(201);
     });
 
-    it("returns 403 for a member-role user", async () => {
+    it("returns 403 without tournament.create", async () => {
       setUser(MEMBER_USER_ID);
       setOrgResult({ ...APPROVED_ORG, created_by: USER_ID });
-      setMembershipResult({ roles: { name: "member" } });
+      mockHasOrgPermission.mockResolvedValue(false);
       const res = await POST(makeRequest(), {
         params: Promise.resolve({ orgId: ORG_ID }),
       });
       expect(res.status).toBe(403);
+      expect(mockHasOrgPermission).toHaveBeenCalledWith(
+        ORG_ID,
+        "tournament.create",
+      );
       const body = await res.json();
       expect(body.error.code).toBe("FORBIDDEN");
-    });
-
-    it("returns 403 for a non-member user", async () => {
-      setUser(MEMBER_USER_ID);
-      setOrgResult({ ...APPROVED_ORG, created_by: USER_ID });
-      setMembershipResult(null, { code: "PGRST116", message: "Not found" });
-      const res = await POST(makeRequest(), {
-        params: Promise.resolve({ orgId: ORG_ID }),
-      });
-      expect(res.status).toBe(403);
     });
   });
 
@@ -354,9 +382,9 @@ describe("POST /api/v1/organizations/[orgId]/tournaments", () => {
       expect(res.status).toBe(201);
       expect(mockInsertBuilder.insert).toHaveBeenCalledWith(
         expect.objectContaining({
-          format_type: null,
+          time_control_category: null,
           rounds: null,
-          pairing_system: null,
+          format: null,
           base_minutes: 0,
           increment_seconds: 0,
           delay_seconds: 0,
@@ -365,11 +393,24 @@ describe("POST /api/v1/organizations/[orgId]/tournaments", () => {
           registration_deadline: null,
           venue_name: null,
           venue_state: null,
-          venue_address: null,
+          venue_city: null,
           max_participants: null,
         }),
       );
     });
+
+    it.each([1, 0, 2.5, "50", 40000])(
+      "refuses a maximum of %s instead of storing no limit",
+      async (max_participants) => {
+        setUser();
+        const res = await POST(
+          makeRequest(ORG_ID, { name: "My Draft", max_participants }),
+          { params: Promise.resolve({ orgId: ORG_ID }) },
+        );
+        expect(res.status).toBe(400);
+        expect(mockInsertBuilder.insert).not.toHaveBeenCalled();
+      },
+    );
 
     it("stores blank venue text as unset, not as an empty string", async () => {
       setUser();
@@ -377,12 +418,12 @@ describe("POST /api/v1/organizations/[orgId]/tournaments", () => {
         makeRequest(ORG_ID, {
           name: "My Draft",
           venue_name: "  ",
-          venue_address: "",
+          venue_city: "",
         }),
         { params: Promise.resolve({ orgId: ORG_ID }) },
       );
       expect(mockInsertBuilder.insert).toHaveBeenCalledWith(
-        expect.objectContaining({ venue_name: null, venue_address: null }),
+        expect.objectContaining({ venue_name: null, venue_city: null }),
       );
     });
 
@@ -394,9 +435,9 @@ describe("POST /api/v1/organizations/[orgId]/tournaments", () => {
       expect(res.status).toBe(201);
       expect(mockInsertBuilder.insert).toHaveBeenCalledWith(
         expect.objectContaining({
-          format_type: "rapid",
+          time_control_category: "rapid",
           rounds: 7,
-          pairing_system: "swiss",
+          format: "swiss",
           base_minutes: 10,
           increment_seconds: 5,
           delay_seconds: 0,
@@ -437,6 +478,247 @@ describe("POST /api/v1/organizations/[orgId]/tournaments", () => {
       expect(res.status).toBe(400);
       const body = await res.json();
       expect(body.error.code).toBe("VALIDATION_ERROR");
+    });
+  });
+
+  describe("entry fees", () => {
+    it("saves the fees through replace_tournament_entry_fees as the caller", async () => {
+      setUser();
+      const res = await POST(makeRequest(), {
+        params: Promise.resolve({ orgId: ORG_ID }),
+      });
+      expect(res.status).toBe(201);
+      expect(mockInsertBuilder.insert).toHaveBeenCalledWith(
+        expect.not.objectContaining({ entry_fees: expect.anything() }),
+      );
+      expect(mockRpc).toHaveBeenCalledWith("replace_tournament_entry_fees", {
+        p_tournament_id: TOUR_ID,
+        p_user_id: appIdFor(USER_ID),
+        p_fees: [
+          expect.objectContaining({ tier: "standard", amount_cents: 5000 }),
+        ],
+      });
+    });
+
+    it("skips the call for a draft with no fees yet", async () => {
+      setUser();
+      await POST(makeRequest(ORG_ID, { name: "My Draft" }), {
+        params: Promise.resolve({ orgId: ORG_ID }),
+      });
+      expect(mockRpc).not.toHaveBeenCalled();
+    });
+
+    it("400s on fees in the old shape, before inserting anything", async () => {
+      setUser();
+      const res = await POST(
+        makeRequest(ORG_ID, {
+          ...VALID_BODY,
+          entry_fees: { standard: { amount_cents: 5000 }, additional: [] },
+        }),
+        { params: Promise.resolve({ orgId: ORG_ID }) },
+      );
+      expect(res.status).toBe(400);
+      expect(mockInsertBuilder.insert).not.toHaveBeenCalled();
+    });
+
+    it("400s on a paid fee under RM5", async () => {
+      setUser();
+      const res = await POST(
+        makeRequest(ORG_ID, {
+          ...VALID_BODY,
+          entry_fees: [{ tier: "standard", amount_cents: 300 }],
+        }),
+        { params: Promise.resolve({ orgId: ORG_ID }) },
+      );
+      expect(res.status).toBe(400);
+      expect(mockInsertBuilder.insert).not.toHaveBeenCalled();
+    });
+
+    it("gives a tournament with an age-based fee an age cutoff", async () => {
+      setUser();
+      await POST(
+        makeRequest(ORG_ID, {
+          ...VALID_BODY,
+          entry_fees: [
+            { tier: "standard", amount_cents: 5000 },
+            { tier: "age_based", amount_cents: 2000, max_age: 12 },
+          ],
+        }),
+        { params: Promise.resolve({ orgId: ORG_ID }) },
+      );
+      expect(mockInsertBuilder.insert).toHaveBeenCalledWith(
+        expect.objectContaining({ age_cutoff: "january_1" }),
+      );
+    });
+
+    it.each(["january_1", "birthday", "december_31"])(
+      "counts ages on the organizer's choice: %s",
+      async (age_cutoff) => {
+        setUser();
+        const res = await POST(
+          makeRequest(ORG_ID, {
+            ...VALID_BODY,
+            age_cutoff,
+            restrictions: [{ type: "age", max: 12 }],
+          }),
+          { params: Promise.resolve({ orgId: ORG_ID }) },
+        );
+        expect(res.status).toBe(201);
+        expect(mockInsertBuilder.insert).toHaveBeenCalledWith(
+          expect.objectContaining({ max_age: 12, age_cutoff }),
+        );
+      },
+    );
+
+    it("returns 400 for an age cutoff outside the list", async () => {
+      setUser();
+      const res = await POST(
+        makeRequest(ORG_ID, { ...VALID_BODY, age_cutoff: "easter" }),
+        { params: Promise.resolve({ orgId: ORG_ID }) },
+      );
+      expect(res.status).toBe(400);
+      expect(mockInsertBuilder.insert).not.toHaveBeenCalled();
+    });
+
+    it("removes the new draft when the fees are refused", async () => {
+      setUser();
+      mockRpc.mockResolvedValue({
+        data: null,
+        error: { code: "23514", message: "chk_tournament_entry_fees_amount" },
+      });
+      const res = await POST(makeRequest(), {
+        params: Promise.resolve({ orgId: ORG_ID }),
+      });
+      expect(res.status).toBe(400);
+      expect(mockInsertBuilder.delete).toHaveBeenCalled();
+      expect(mockInsertBuilder.eq).toHaveBeenCalledWith("id", TOUR_ID);
+    });
+  });
+
+  describe("schedule", () => {
+    const ROUND_1 = {
+      title: "Round 1",
+      starts_at: "2026-08-15T09:00:00",
+      ends_at: "2026-08-15T13:00:00",
+    };
+
+    it("saves the items with the new draft", async () => {
+      setUser();
+      const res = await POST(
+        makeRequest(ORG_ID, { ...VALID_BODY, schedule: [ROUND_1] }),
+        { params: Promise.resolve({ orgId: ORG_ID }) },
+      );
+      expect(res.status).toBe(201);
+      expect(mockRpc).toHaveBeenCalledWith("replace_tournament_schedule", {
+        p_tournament_id: TOUR_ID,
+        p_user_id: appIdFor(USER_ID),
+        p_items: [ROUND_1],
+      });
+    });
+
+    it("422s on an item outside the dates, before creating anything", async () => {
+      setUser();
+      const res = await POST(
+        makeRequest(ORG_ID, {
+          ...VALID_BODY,
+          schedule: [{ ...ROUND_1, ends_at: "2026-08-17T09:00:00" }],
+        }),
+        { params: Promise.resolve({ orgId: ORG_ID }) },
+      );
+      expect(res.status).toBe(422);
+      expect(mockInsertBuilder.insert).not.toHaveBeenCalled();
+    });
+
+    it("removes the new draft when the schedule is refused", async () => {
+      setUser();
+      mockRpc.mockImplementation(async (name: string) =>
+        name === "replace_tournament_schedule"
+          ? { data: null, error: { message: "SCHEDULE_INVALID: times" } }
+          : { data: 1, error: null },
+      );
+      const res = await POST(
+        makeRequest(ORG_ID, { ...VALID_BODY, schedule: [ROUND_1] }),
+        { params: Promise.resolve({ orgId: ORG_ID }) },
+      );
+      expect(res.status).toBe(422);
+      expect(mockInsertBuilder.delete).toHaveBeenCalled();
+    });
+  });
+
+  describe("prizes", () => {
+    const PRIZES = [
+      { name: "Open", prizes: [{ placement: 1, cash_cents: 50000 }] },
+    ];
+
+    it("saves the prizes through replace_tournament_prizes as the caller", async () => {
+      setUser();
+      const res = await POST(
+        makeRequest(ORG_ID, { ...VALID_BODY, prizes: PRIZES }),
+        {
+          params: Promise.resolve({ orgId: ORG_ID }),
+        },
+      );
+      expect(res.status).toBe(201);
+      expect(mockInsertBuilder.insert).toHaveBeenCalledWith(
+        expect.not.objectContaining({ prizes: expect.anything() }),
+      );
+      expect(mockRpc).toHaveBeenCalledWith("replace_tournament_prizes", {
+        p_tournament_id: TOUR_ID,
+        p_user_id: expect.any(String),
+        p_categories: [
+          {
+            name: "Open",
+            prizes: [
+              { placement: 1, cash_cents: 50000, items: [], description: null },
+            ],
+          },
+        ],
+      });
+    });
+
+    it("skips the call for a draft with no prizes yet", async () => {
+      setUser();
+      await POST(makeRequest(), { params: Promise.resolve({ orgId: ORG_ID }) });
+      expect(mockRpc).not.toHaveBeenCalledWith(
+        "replace_tournament_prizes",
+        expect.anything(),
+      );
+    });
+
+    it("400s on prizes in the old shape, before inserting anything", async () => {
+      setUser();
+      const res = await POST(
+        makeRequest(ORG_ID, {
+          ...VALID_BODY,
+          prizes: { categories: [], special: [] },
+        }),
+        { params: Promise.resolve({ orgId: ORG_ID }) },
+      );
+      expect(res.status).toBe(400);
+      expect(mockInsertBuilder.insert).not.toHaveBeenCalled();
+    });
+
+    it("removes the new draft when the prizes are refused", async () => {
+      setUser();
+      mockRpc.mockImplementation(async (name: string) =>
+        name === "replace_tournament_prizes"
+          ? {
+              data: null,
+              error: {
+                code: "23505",
+                message: "uq_tournament_prizes_placement",
+              },
+            }
+          : { data: 1, error: null },
+      );
+      const res = await POST(
+        makeRequest(ORG_ID, { ...VALID_BODY, prizes: PRIZES }),
+        {
+          params: Promise.resolve({ orgId: ORG_ID }),
+        },
+      );
+      expect(res.status).toBe(400);
+      expect(mockInsertBuilder.delete).toHaveBeenCalled();
     });
   });
 

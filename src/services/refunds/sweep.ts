@@ -3,7 +3,7 @@ import { fireRefund, type RefundFireOutcome } from "@/services/refunds/fire";
 
 export const REFUND_SWEEP_GRACE_INTERVAL = "1 minute";
 
-export const REFUND_SWEEP_BUDGET_MS = 6_000;
+const REFUND_SWEEP_BUDGET_MS = 6_000;
 
 const REFUND_CONCURRENCY = 5;
 
@@ -33,7 +33,7 @@ export async function sweepUnfiredRefunds({
     );
   }
 
-  const refunds = (data as { refund_id: string }[] | null) ?? [];
+  const refunds = data ?? [];
   const stats: RefundSweepStats = { fired: 0, outcomes: {}, more: false };
 
   for (let i = 0; i < refunds.length; i += REFUND_CONCURRENCY) {

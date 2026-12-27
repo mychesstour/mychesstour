@@ -1,4 +1,5 @@
 import { supabaseAdmin } from "@/services/supabase/admin";
+import { loadChargedBackIds } from "./charged-back";
 import { runWithAuditContext } from "@/services/supabase/audit-context";
 import {
   fideRatingOf,
@@ -19,10 +20,12 @@ export interface RosterEntry {
   is_oku: boolean;
   fide_id: number | null;
   fide_rating: number | null;
-  mcf_id: number | null;
+  national_rating_id: number | null;
   national_rating: number | null;
-  fee_tier: string;
+  tier: string;
   status: string;
+  charged_back: boolean;
+  dispute_lost: boolean;
   registered_at: string;
 }
 
@@ -64,14 +67,25 @@ export async function loadRoster(
     );
   }
 
+  const chargedBack = await loadChargedBackIds([tournamentId]);
+  if (chargedBack.error) {
+    return {
+      ok: false,
+      context: "charged_back_registrations",
+      error: chargedBack.error,
+    };
+  }
+
   const { data: regs, error: regErr } = await supabaseAdmin
     .from("registrations")
     .select(
-      "id, player_id, fee_tier, status, registered_at, player:player_profiles!player_id(first_name, last_name, gender, date_of_birth, nationality, oku_status, fide_id, mcf_id, fide_name_verified, fide:current_fide_rating(standard_rating, rapid_rating, blitz_rating, title), mcf:current_mcf_rating(rating))",
+      "id, player_id, status, created_at, confirmed_at, fee:tournament_entry_fees!registrations_tournament_id_entry_fee_id_fkey(tier), player:players!player_id(first_name, last_name, gender, ...player_details(date_of_birth), nationality, oku_verified, fide_id, national_rating_id, fide:current_fide_rating(standard, rapid, blitz), fide_player:fide_players!fide_id(name, title), mcf:current_mcf_rating(rating))",
     )
     .eq("tournament_id", tournamentId)
     .in("status", [...ROSTER_STATUSES])
-    .order("registered_at", { ascending: true });
+    .order("confirmed_at", { ascending: true, nullsFirst: false })
+    .order("created_at", { ascending: true })
+    .order("id", { ascending: true });
 
   if (regErr) {
     return { ok: false, context: "registrations", error: regErr };
@@ -90,14 +104,16 @@ export async function loadRoster(
       gender: p?.gender ?? null,
       date_of_birth: p?.date_of_birth ?? null,
       nationality: p?.nationality ?? null,
-      is_oku: p?.oku_status === "verified",
+      is_oku: p?.oku_verified === true,
       fide_id: p?.fide_id ?? null,
       fide_rating: pickFideRating(fideRatingOf(ratings), formatType),
-      mcf_id: p?.mcf_id ?? null,
+      national_rating_id: p?.national_rating_id ?? null,
       national_rating: ratings.national_rating,
-      fee_tier: reg.fee_tier,
+      tier: reg.fee.tier,
       status: reg.status,
-      registered_at: reg.registered_at,
+      charged_back: chargedBack.ids.has(reg.id),
+      dispute_lost: chargedBack.lostIds.has(reg.id),
+      registered_at: reg.confirmed_at ?? reg.created_at,
     };
   });
 

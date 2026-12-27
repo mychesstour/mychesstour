@@ -1,16 +1,16 @@
 # Database schema
 
-The proposed `public` schema from the #861 schema review: every table as it should look once the review's changes are made. This is a design document, not the database as it is today; [database-schema.md](database-schema.md) describes what migrations 001–007 (`supabase/migrations/`) create now.
+The `public` schema that `supabase/migrations/` creates. It was designed in the #861 schema review and built one table at a time in #1072.
 
 - **Required / optional** is the column's `NOT NULL`. A column a draft leaves empty is optional here even when publishing needs it; the table's CHECK constraints say when.
-- **Constraints** are the ones Postgres enforces on the table: primary and foreign keys, unique constraints and unique indexes, CHECKs, and constraint triggers. Rules enforced by ordinary triggers and functions (`003_functions_triggers.sql`, `006_payment_functions.sql`) and by RLS (`004_rls.sql`) aren't listed.
+- **Constraints** are the ones Postgres enforces on the table: primary and foreign keys, unique constraints and unique indexes, CHECKs, and constraint triggers. Rules enforced by ordinary triggers and functions (the `_functions` and `_triggers` files) and by RLS (the `_rls` files) aren't listed.
 - **Constraint names** follow one pattern, `<prefix>_<table>_<rule>`, with the table's full name: `uq_` for unique constraints and unique indexes, `chk_` for CHECKs, `trg_` for constraint triggers, and `idx_` for a non-unique index added for performance. Primary and foreign keys keep Postgres's default names (`<table>_pkey`, `<table>_<column>_fkey`).
-- **Visibility** says who can read the column today, by the RLS policies in `004_rls.sql` and what public pages show:
+- **Visibility** says who can read the column today, by the RLS policies in the `_rls` files and what public pages show:
   - `public`: anyone. Either the table's RLS lets anyone read the row (approved organizations, published tournaments and their schedules, ratings; roles and permissions need a sign-in), or a public page shows the value (participant lists, winners, player profiles).
   - `private`: only the person it's about, whoever acts for them, their organization's staff with the right permission, platform admins, or the server.
   - `leaked`: should be private but is readable more widely today; the cell says by whom. A new table that has no policies yet is marked by its intended visibility.
 - Enum types are listed [at the end](#enum-types). Views are under [Views](#views).
-- The schema changes through migrations ([database-migrations.md](database-migrations.md)). When a PR ships part of this design, it updates [database-schema.md](database-schema.md) to match.
+- The schema changes through migrations ([database-migrations.md](database-migrations.md)). A PR that changes a table updates this page to match.
 
 ## Contents
 
@@ -129,7 +129,7 @@ Constraints on `role_permissions`:
 | Tournaments | read, incl. drafts | `tournament.read` | ✅ | ✅ | RLS |
 | | create a draft | `tournament.create` | ✅ | ✅ | route `POST /api/v1/organizations/[orgId]/tournaments` |
 | | delete a draft | `tournament.delete` | ✅ | ✅ | not built yet |
-| | edit details and schedule | `tournament.update` | ✅ | ✅ | routes `PATCH /api/v1/organizations/[orgId]/tournaments/[id]` and `PUT /api/v1/organizations/[orgId]/tournaments/[id]/schedule` |
+| | edit details and schedule | `tournament.update` | ✅ | ✅ | route `PATCH /api/v1/organizations/[orgId]/tournaments/[id]` |
 | | publish | `tournament.publish` | ✅ | ✅ | route `POST /api/v1/organizations/[orgId]/tournaments/[id]/publish` |
 | | close registration | `tournament.registration.close` | ✅ | ✅ | route `POST /api/v1/organizations/[orgId]/tournaments/[id]/close-registration` |
 | | request reschedule | `tournament.reschedule` | ✅ | ✅ | route `POST /api/v1/organizations/[orgId]/tournaments/[id]/reschedule` |
@@ -154,23 +154,24 @@ An account on the platform (#1000). The password lives in Supabase Auth; a perso
 | ------------------- | -------------- | ------------------------- | --------------------------------------------------------------------------------------------------------- | --- |
 | `id`                | `uuid`         | required                  | The Supabase Auth user id (`auth.users.id`); deleting the auth user deletes the row.                      | private |
 | `email`             | `varchar(255)` | required                  | Sign-in and mail address, stored lower-cased.                                                             | private |
-| `email_canonical`   | `varchar(255)` | generated                 | The mailbox the address reaches (lower-cased, `+tag` and Gmail dots dropped); unique among active users.  | private |
+| `email_canonical`   | `varchar(255)` | generated                 | The mailbox the address reaches (lower-cased, `+tag` and Gmail dots dropped); unique across all accounts. | private |
 | `locale`            | `app_locale`   | required, default `'en'`  | Language the person reads the site in; emails go out in it.                                               | private |
 | `verified_at`       | `timestamptz`  | optional                  | When the email address was confirmed.                                                                     | private |
 | `created_at`        | `timestamptz`  | required, default `now()` | When the account was created.                                                                             | private |
 | `updated_at`        | `timestamptz`  | required, default `now()` | Last update.                                                                                              | private |
-| `deleted_at`        | `timestamptz`  | optional                  | When the user asked to delete the account; the account is hard-deleted (auth user and this row) 30 days later, or, for a payer with a `paid` checkout attempt, 7 years after their latest paid attempt's `paid_at` (see below). | private |
+| `deleted_at`        | `timestamptz`  | optional                  | When the user asked to delete the account, which deactivates it; signing in before the purge clears it (#1051). The account is hard-deleted (auth user and this row) 30 days later, or, for a payer with a `paid` checkout attempt, 7 years after their latest paid attempt's `paid_at` (see below). | private |
 
 Constraints on `users`:
 
 - Primary key: `(id)`
 - Foreign key `id` → `auth.users(id)`, on delete cascade
-- Unique `(email)` where `deleted_at IS NULL` (index `uq_users_email_active`)
-- Unique `(email_canonical)` where `deleted_at IS NULL` (index `uq_users_email_canonical_active`)
+- Unique `(email)` (index `uq_users_email`)
+- Unique `(email_canonical)` (index `uq_users_email_canonical`)
+- A deactivated account (`deleted_at` set) keeps its address: its owner can sign in to bring it back (#1051), so nobody else signs up with that mailbox until the purge (#1050) deletes the account.
 - `chk_users_email_lower`: `email = lower(email)`
 - Not a CHECK (it needs to read `guardianships`): `deleted_at` can't be set while the user is the guardian on an `active` guardianship (#1040); they revoke or hand over first. Enforced by a trigger.
 - Setting `deleted_at` revokes, in the same transaction, every `active` guardianship where the user's player is the dependent: a helper's access ends when deletion starts, not 30 days later.
-- **A payer's account is closed, not deleted, until their records' retention ends.** Transaction records are kept for 7 years from the latest paid attempt, and `checkout_attempts.payer_user_id` restricts the delete. 30 days after `deleted_at`, the deletion first sets `payer_user_id` NULL on the user's attempts that were never paid (`pending` or `failed`: no money moved, so no record to keep). An account left with no attempts is hard-deleted as usual. One with a `paid` attempt is closed instead: sign-in is disabled (the auth user is banned; deleting it would cascade to this row) and everything not needed to say who paid is deleted, as for any account; the row, with `email`, stays. Once their latest paid attempt's `paid_at` is 7 years old, the retention purge sets `payer_user_id` NULL on their paid attempts and hard-deletes the account.
+- **A payer's account is closed, not deleted, until their records' retention ends.** Transaction records are kept for 7 years from the latest paid attempt, and `checkout_attempts.payer_user_id` restricts the delete. 30 days after `deleted_at`, the deletion first sets `payer_user_id` NULL on the user's attempts that were never paid (`pending` or `failed`: no money moved, so no record to keep). An account left with no attempts is hard-deleted as usual. One with a `paid` attempt is closed instead: sign-in is disabled (the auth user is banned; deleting it would cascade to this row) and everything not needed to say who paid is deleted, as for any account; the row, with `email`, stays. Closing has to free the address for a new signup: the unique indexes cover every row, so a closed row that kept its `email` would block that mailbox for up to 7 years (#1050). Once their latest paid attempt's `paid_at` is 7 years old, the retention purge sets `payer_user_id` NULL on their paid attempts and hard-deletes the account.
 
 ### user_global_roles
 
@@ -210,6 +211,7 @@ Constraints on `terms_acceptances`:
 - Foreign key `on_behalf` → `players(id)`, on delete cascade
 - Unique `(on_behalf, accepted_by, version)` (`uq_terms_acceptances_version`): each version is accepted once per account for itself, and once per guardian for each dependent; leading with `on_behalf` lets it also serve the newest-row-per-player lookup
 - `chk_terms_acceptances_version_iso`: `version ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'`
+- Append-only trigger: no UPDATE or DELETE, except `accepted_by` set NULL with its account, the rows deleted with their player, and a retention purge's deletes
 - Not a CHECK (it needs to read `players`): `on_behalf_basis IS NULL` exactly when `on_behalf` is the player whose `user_id = accepted_by`; enforced by a trigger on insert only (the table is append-only), so the `accepted_by` set to NULL by an account deletion doesn't fail it
 
 ## Players
@@ -453,6 +455,7 @@ Constraints on `account_handover`:
 - `chk_account_handover_email_lower`: `target_email = lower(target_email)`
 - `chk_account_handover_expires_after_sent`: `expires_at > sent_at`
 - `chk_account_handover_revoked`: `(status = 'revoked') = (revoked_at IS NOT NULL)`
+- Started or renewed only through `start_account_handover`, and accepted only through `accept_account_handover`, which does every write in one transaction (`183_account_handover_functions.sql`). The login itself is made first, through Supabase Auth; the route deletes it when the function refuses.
 
 ### profile_claim_requests
 
@@ -595,10 +598,11 @@ Constraints on `organizer_agreement_acceptances`:
 - Foreign key `accepted_by` → `users(id)`, on delete set null
 - Unique `(organization_id, version)` (`uq_organizer_agreement_acceptances_version`)
 - `chk_organizer_agreement_acceptances_version_iso`: `version ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'`
+- Append-only trigger: no UPDATE or DELETE, except `accepted_by` set NULL with its account, the rows deleted with their organization, and a retention purge's deletes
 
 ### organization_applications
 
-History of an organizer application (#582). Append-only: every submission is a new row and is never overwritten; a resubmission after a rejection adds another row. The only change a row takes is its review, `pending` → `approved` or `rejected`. Written server-side only; platform admins with `platform.org_application.read` can read it.
+History of an organizer application (#582). Append-only: every submission is a new row and is never overwritten; a resubmission after a rejection adds another row. The only change a row takes is its review, `pending` → `approved` or `rejected`. Written server-side only; the applicant (`submitted_by`) can read their own submissions, and platform admins with `platform.org_application.read` can read them all.
 
 | column                 | data_type         | required / optional       | usage / purpose                                                                                                                   | visibility |
 | ---------------------- | ----------------- | ------------------------- | --------------------------------------------------------------------------------------------------------------------------------- | --- |
@@ -695,7 +699,7 @@ Constraints on `organization_bank_accounts`:
 
 ### organization_documents
 
-Business verification uploads (SSM/ROS extracts, letters, ID). Files live in the private `organization-documents` bucket. When the organization is soft-deleted (`deleted_at`), its files and rows are purged 30 days later, like a deleted account.
+Business verification uploads (SSM/ROS extracts, letters, ID). Files live in the private `organization-documents` bucket. Files and rows are purged **6 months** after the organization is soft-deleted (`deleted_at`), or **30 days** after if it never published a tournament, or **30 days** after its latest application is rejected (`reviewed_at`), whichever comes first. Sending the application again stops the 30 days.
 
 | column              | data_type           | required / optional                   | usage / purpose                                                       | visibility |
 | ------------------- | ------------------- | ------------------------------------- | --------------------------------------------------------------------- | --- |
@@ -773,7 +777,8 @@ Constraints on `organization_invitations`:
 Platform commission schedule (#856), one per pricing plan (#1058). A plan's terms at a moment, a rate and a minimum, come from the latest uncancelled change for that plan effective by then.
 
 - **Commission on a paid entry** is `max(min_cents, floor(amount × rate / 100))`. A free entry pays nothing (`compute_registration_amounts`).
-- **Increases need notice.** An increase raises the plan's rate **or** its minimum above the terms in effect now, and must take effect at least 28 days after it's scheduled.
+- **Increases need notice.** An increase raises the plan's rate **or** its minimum above the terms in effect now, and must take effect at least 90 days after it's scheduled.
+- **A minimum can't be above the lowest paid entry**, `min_paid_entry_cents()` (RM5), so commission never exceeds the fee. `schedule_commission_change` refuses it, and the entry fee CHECKs use the same function.
 - **One pending change per plan.** This is enforced by `schedule_commission_change`: "pending" depends on `now()`, so an index can't enforce it.
 - **Seed:** `standard` 7% with a 200 sen minimum, and `sports_body` 5% with a 200 sen minimum.
 - **The launch promotion is two changes on `standard`:** a reduction to 5% effective at launch, then the increase back to 7% at the promotion's end. Every tournament published before then keeps 5%.
@@ -803,7 +808,15 @@ Constraints on `commission_rates`:
 
 A tournament run by an organization. Drafts may leave fields empty; publishing requires them. Holds only what anyone may read once the tournament is published; the commission terms, who published it, and the payout beneficiary are in [tournament_details](#tournament_details). Entry fees are in [tournament_entry_fees](#tournament_entry_fees).
 
-**Age rules.** Every age rule, the `min_age` and `max_age` restrictions here and the `age_based` fees, counts a player's whole-year age on `age_cutoff_date`. Organizers choose it: 1 January of the year of `start_date` (the FIDE and MCF standard, the wizard's default) or `start_date` (age at the tournament). `min_age` is inclusive and `max_age` exclusive, as categories are named: with a 1 January 2026 cutoff, `max_age` 12 (U12) admits a player born 1 Feb 2014 (11 on the cutoff) and refuses one born 31 Dec 2013 (12 on the cutoff); `min_age` 50 (50+) admits a player who is 50 on the cutoff. An approved reschedule moves `age_cutoff_date` with the dates only when it was the old `start_date`; a 1 January cutoff stays.
+**Age rules.** The `min_age` and `max_age` restrictions here and the `age_based` fees judge a player's age by `age_cutoff`, which the organizer picks. The date itself isn't stored; it comes from `start_date`. For a U12 event (`max_age` 12) starting 15 July 2026:
+
+| `age_cutoff` | age is judged on | born on or after | meaning |
+| --- | --- | --- | --- |
+| `january_1` (the FIDE and MCF standard, the wizard's default) | 1 Jan 2026 | 1 Jan 2014 | may turn 12 during the year |
+| `birthday` | 15 Jul 2026, the start date | 16 Jul 2014 | under 12 on the tournament's first day |
+| `december_31` | 31 Dec 2026 | 1 Jan 2015 | under 12 all year |
+
+`min_age` is inclusive: with 50 (50+), a player who is 50 on that date may enter. `max_age` is exclusive, as categories are named, with one exception: on `january_1`, a player who reaches the age that very day still counts as under it, since FIDE asks who reached it *before* 1 January. `meets_age_rule` is the rule. Because the date follows `start_date`, a tournament rescheduled into another year is judged by its new year; players already registered keep their place.
 
 | column                        | data_type                | required / optional                     | usage / purpose                                                                               | visibility |
 | ----------------------------- | ------------------------ | --------------------------------------- | --------------------------------------------------------------------------------------------- | --- |
@@ -821,7 +834,7 @@ A tournament run by an organization. Drafts may leave fields empty; publishing r
 | `end_date`                    | `date`                   | optional                                | Last day of play.                                                                             | public |
 | `registration_deadline`       | `timestamptz`            | optional                                | When registration is due to close.                                                            | public |
 | `format`                      | `tournament_format`      | optional                                | How players are paired: `swiss`, `round_robin` or `knockout`.                                 | public |
-| `rounds`                      | `smallint`               | optional                                | Number of rounds.                                                                             | public |
+| `rounds`                      | `smallint`               | optional                                | Number of rounds. Unlike `format`, it doesn't lock at the first payment, so an organizer can set it to the turnout. | public |
 | `time_control_category`       | `time_control_category`  | optional                                | FIDE rate of play: `classical` (FIDE "standard"), `rapid` or `blitz`; must match the time control (`chk_tournaments_time_control_category`). | public |
 | `base_minutes`                | `smallint`               | required, default `0`                   | Time control: base minutes; 0 only while a draft has no time control yet.                     | public |
 | `increment_seconds`           | `smallint`               | required, default `0`                   | Time control: increment per move.                                                             | public |
@@ -829,12 +842,12 @@ A tournament run by an organization. Drafts may leave fields empty; publishing r
 | `is_fide_rated`               | `boolean`                | required, default `false`               | Whether the tournament is FIDE rated.                                                         | public |
 | `is_national_rated`           | `boolean`                | required, default `false`               | Whether it is rated by the national federation of `venue_country` (MCF in Malaysia).          | public |
 | `max_rating`                  | `smallint`               | optional                                | Rating cap: a player rated above it can't register. The rating is the one the tournament is rated on (FIDE list for `time_control_category` if `is_fide_rated`, else national if `is_national_rated`, else FIDE then national); an unrated player may register. NULL = no cap. | public |
-| `min_age`                     | `smallint`               | optional                                | Senior events (50+, 65+): a player must be at least this age on `age_cutoff_date`. NULL = no floor. | public |
-| `max_age`                     | `smallint`               | optional                                | Junior events (U12, U18, …): a player must be under this age on `age_cutoff_date`, so a U12 event sets 12. NULL = no cap. | public |
-| `age_cutoff_date`             | `date`                   | optional                                | The date every age rule counts age on (see Age rules above): 1 January of the start year (FIDE) or `start_date`. Required once the tournament or one of its fees has an age rule. | public |
+| `min_age`                     | `smallint`               | optional                                | Senior events (50+, 65+): a player must be at least this age by `age_cutoff`. NULL = no floor. | public |
+| `max_age`                     | `smallint`               | optional                                | Junior events (U12, U18, …): a player must be under this age by `age_cutoff`, so a U12 event sets 12. NULL = no cap. | public |
+| `age_cutoff` | `age_cutoff` | optional | Which date the age rules judge age on: `january_1`, `birthday` or `december_31` (see Age rules above). Required once the tournament or one of its fees has an age rule. | public |
 | `nationality`                 | `char(2)`                | optional                                | ISO 3166-1 alpha-2 country a player's nationality must match. NULL = open to all.             | public |
 | `gender`                      | `gender`                 | optional                                | Gender a player must be (e.g. `female` for a women's event). NULL = open to all.              | public |
-| `max_participants`            | `smallint`               | optional                                | Capacity.                                                                                     | public |
+| `max_participants`            | `smallint`               | optional                                | Capacity; `NULL` is no limit.                                                                 | public |
 | `status`                      | `tournament_status`      | required, default `'draft'`             | `draft`, `published` or `cancelled`.                                                          | public |
 | `published_at`                | `timestamptz`            | optional                                | When it was published.                                                                        | public |
 | `registration_closed_at`      | `timestamptz`            | optional                                | Effective registration close; moved earlier when the organizer closes early.                  | public |
@@ -846,17 +859,18 @@ Constraints on `tournaments`:
 - Primary key: `(id)`
 - Foreign key `organization_id` → `organizations(id)`, on delete cascade
 - Unique `(slug)` (index `uq_tournaments_slug`)
+- Unique `(lower(name))` where `status = 'published'` (index `uq_tournaments_name_published`): a published name is taken for good, past tournaments included; drafts and cancelled tournaments don't hold one
 - `chk_tournaments_dates_order`: `end_date >= start_date`
 - `chk_tournaments_published_at`: `(published_at IS NULL) OR ((published_at <= registration_deadline) AND (published_at <= ((start_date)::timestamp AT TIME ZONE timezone)))`
 - `chk_tournaments_registration_closed_at`: `(registration_closed_at IS NULL) OR (registration_closed_at <= registration_deadline)`
-- `chk_tournaments_registration_deadline`: `registration_deadline <= ((start_date)::timestamp AT TIME ZONE timezone)`
+- `chk_tournaments_registration_deadline`: `registration_deadline < ((start_date + 1)::timestamp AT TIME ZONE timezone)`, so it can fall on the first day
+- `trg_tournaments_deadline_before_schedule`: constraint trigger on `tournament_schedules` and `tournaments.registration_deadline`, `start_date`, `timezone` and `status`, checked at commit: a published tournament's `registration_deadline` is at least 1 hour before its first `tournament_schedules.starts_at`, read at the venue
 - `chk_tournaments_dates_set`: `(status = 'draft') OR ((start_date IS NOT NULL) AND (end_date IS NOT NULL) AND (registration_deadline IS NOT NULL))`
 - `chk_tournaments_draft_published_at`: `(status = 'draft') = (published_at IS NULL)`
 - `chk_tournaments_draft_registration_closed_at`: `(status = 'draft') = (registration_closed_at IS NULL)`
 - `chk_tournaments_draft_slug`: `(status = 'draft') = (slug IS NULL)`
 - `chk_tournaments_format_set`: `(status = 'draft') OR ((format IS NOT NULL) AND (rounds IS NOT NULL) AND (time_control_category IS NOT NULL) AND (base_minutes > 0))`
 - `chk_tournaments_max_participants`: `max_participants > 0`
-- `chk_tournaments_max_participants_set`: `(status = 'draft') OR (max_participants IS NOT NULL)`
 - `chk_tournaments_venue_not_blank`: `((venue_name IS NULL) OR (btrim(venue_name) <> '')) AND ((venue_city IS NULL) OR (btrim(venue_city) <> '')) AND ((venue_state IS NULL) OR (btrim(venue_state) <> ''))`
 - `chk_tournaments_venue_set`: `(status = 'draft') OR ((venue_name IS NOT NULL) AND (venue_city IS NOT NULL) AND (venue_state IS NOT NULL))`
 - `chk_tournaments_base_minutes`: `base_minutes >= 0`
@@ -868,7 +882,7 @@ Constraints on `tournaments`:
 - `chk_tournaments_max_age`: `max_age > 0`
 - `chk_tournaments_min_age`: `min_age > 0`
 - `chk_tournaments_age_range`: `min_age < max_age`
-- `chk_tournaments_age_cutoff_set`: `((min_age IS NULL) AND (max_age IS NULL)) OR (age_cutoff_date IS NOT NULL)`; an `age_based` fee needs it too (`trg_tournament_entry_fees_age_cutoff`)
+- `chk_tournaments_age_cutoff_set`: `((min_age IS NULL) AND (max_age IS NULL)) OR (age_cutoff IS NOT NULL)`; an `age_based` fee needs it too (`trg_tournament_entry_fees_age_cutoff`)
 - `chk_tournaments_nationality_iso`: `nationality ~ '^[A-Z]{2}$'`
 - `chk_tournaments_venue_country_iso`: `venue_country ~ '^[A-Z]{2}$'`
 - `trg_tournaments_has_details`: constraint trigger, checked at commit: every tournament has a `tournament_details` row
@@ -901,55 +915,58 @@ Constraints on `tournament_details`:
 
 ### tournament_entry_fees
 
-A tournament's entry fees, one row per fee: the `standard` fee anyone eligible pays, plus optional fees with their own price for the players who qualify (titled players, a rating band, unrated players, an age band). Replaces the `tournaments.entry_fees` jsonb. Several fees may share a tier with different conditions, e.g. `titled_players` GM and IM free plus `titled_players` FM and CM RM5, or `age_based` U12 RM20 plus U18 RM30; only `standard` and `unrated`, which have no conditions, are one per tournament. A fee's conditions are its columns and apply to that fee only; conditions may overlap between fees. A player pays one fee they qualify for, on top of meeting the tournament's restrictions (`tournaments.max_rating`, `min_age`, `max_age`, `nationality`, `gender`).
+A tournament's entry fees, one row per fee: the `standard` fee anyone eligible pays, plus optional fees with their own price for the players who qualify (titled players, a rating band, an age band, a nationality, OKU players). A fee has one kind of condition, its tier's; kinds aren't combined. Replaces the `tournaments.entry_fees` jsonb. Several fees may share a tier with different conditions, e.g. `titled_players` GM and IM free plus `titled_players` FM and CM RM5, or `age_based` U12 RM20 plus U18 RM30; only `standard` and `oku`, which have no condition columns, are one per tournament. A fee's conditions are its columns and apply to that fee only; conditions may overlap between fees. A player pays one fee they qualify for, on top of meeting the tournament's restrictions (`tournaments.max_rating`, `min_age`, `max_age`, `nationality`, `gender`).
 
 - **Written only by `replace_tournament_entry_fees`**, which saves the whole set at once (like `replace_tournament_schedule`). It numbers the fees 1, 2, 3, … in the order given, so a fee's `id` is its number within the tournament, and it refuses once any registration references one of the tournament's fees; from then on they don't change, except that an approved reschedule moves every `early_bird_until` and `late_from` by the shift (`review_tournament_reschedule`, was `shift_entry_fee_validity`).
 - **Checkout prices from this table.** `start_checkout` takes each participant's fee id (with the tournament, the fee's key), reads `amount_cents` here and checks the fee's conditions itself, instead of trusting the amount and tier the route sends (today it only checks the tier is an enum value).
 - **Each tier has its own early bird and late fee**, both optional. The price of a tier is its `amount_cents`, minus its `early_bird_discount_cents` before its `early_bird_until`, or plus its `late_fee_cents` from its `late_from` until registration closes; in between it is `amount_cents`. A free tier has neither, so it stays free in every period. The price is fixed when the checkout starts. So a payment's period follows from its `gross_amount_cents` against the tier's `amount_cents` (lower = early bird, higher = late), with no column for it.
-- **Rating and age are judged as for the restrictions:** the rating the tournament is rated on, age on `tournaments.age_cutoff_date`, `min_age` inclusive and `max_age` exclusive (see Age rules under [tournaments](#tournaments)). An unrated player (no rating on that list) qualifies for `unrated` and for a `rating_based` tier with only `max_rating`, not for one with `min_rating`. `unrated` has no condition columns.
+- **Rating and age are judged as for the restrictions:** the rating the tournament is rated on, age by `tournaments.age_cutoff`, `min_age` inclusive and `max_age` exclusive (see Age rules under [tournaments](#tournaments)). An unrated player (no rating on that list) qualifies for a `rating_based` tier with only `max_rating`, not for one with `min_rating`. `oku` has no condition columns: it is for a player whose OKU card is approved (`oku_verified`). There is no fee for unrated players; the standard fee is what a player who qualifies for nothing else pays.
 - **Conditions are checked on drafts too**, like the RM5 minimum: a tier can't be saved without the condition that defines it.
 
 | column          | data_type               | required / optional       | usage / purpose                                                                                 | visibility |
 | --------------- | ----------------------- | ------------------------- | ----------------------------------------------------------------------------------------------- | --- |
 | `id`            | `smallint`              | required                  | Fee number within the tournament, from 1, set by `replace_tournament_entry_fees`; per tournament, so it reveals nothing about other tournaments, and not a `uuid`. | public |
 | `tournament_id` | `uuid`                  | required                  | The tournament.                                                                                 | public |
-| `tier`          | `entry_fee_tier`        | required                  | `standard`, `titled_players`, `rating_based`, `unrated` or `age_based`.                         | public |
+| `tier`          | `entry_fee_tier`        | required                  | `standard`, `titled_players`, `rating_based`, `age_based`, `nationality` or `oku`.                         | public |
 | `amount_cents`  | `integer`               | required                  | The fee in sen: free (0) or at least RM5 (500).                                                 | public |
 | `titles`        | `chess_title[]`         | optional                  | `titled_players` only: the titles that qualify.                                                 | public |
 | `min_rating`    | `smallint`              | optional                  | `rating_based` only: lowest rating that qualifies.                                              | public |
 | `max_rating`    | `smallint`              | optional                  | `rating_based` only: highest rating that qualifies.                                             | public |
-| `min_age`       | `smallint`              | optional                  | `age_based` only: the player is at least this age on `tournaments.age_cutoff_date`.             | public |
-| `max_age`       | `smallint`              | optional                  | `age_based` only: the player is under this age on `tournaments.age_cutoff_date` (12 = U12).     | public |
-| `early_bird_until`          | `timestamptz` | optional | End of this tier's early-bird period (the end of the chosen day at the venue); NULL = no early bird. | public |
+| `min_age`       | `smallint`              | optional                  | `age_based` only: the player is at least this age by `tournaments.age_cutoff`.             | public |
+| `max_age`       | `smallint`              | optional                  | `age_based` only: the player is under this age by `tournaments.age_cutoff` (12 = U12).     | public |
+| `nationality`   | `char(2)`               | optional                  | `nationality` only: the ISO alpha-2 country the player holds.                                   | public |
+| `early_bird_until`          | `timestamptz` | optional | End of this tier's early-bird period (the date and time the organizer sets, at the venue); NULL = no early bird. | public |
 | `early_bird_discount_cents` | `integer`     | optional | Early-bird discount in sen, taken off `amount_cents` until `early_bird_until`.                        | public |
-| `late_from`                 | `timestamptz` | optional | Start of this tier's late period, 24 to 48 hours before round 1; NULL = no late fee.                 | public |
+| `late_from`                 | `timestamptz` | optional | Start of this tier's late period, 24 to 72 hours before the registration deadline (further once it has started and the deadline moved); NULL = no late fee.                 | public |
 | `late_fee_cents`            | `integer`     | optional | Late fee in sen, added to `amount_cents` from `late_from` until registration closes.                 | public |
 | `created_at`    | `timestamptz`           | required, default `now()` | When it was saved.                                                                              | public |
 
 Constraints on `tournament_entry_fees`:
 
 - Primary key: `(tournament_id, id)`: the target of the fee foreign keys from `registrations` and `payments`
-- Unique `(tournament_id, tier)` where `tier IN ('standard', 'unrated')` (index `uq_tournament_entry_fees_one_unconditioned`): one `standard` and at most one `unrated` fee per tournament
+- Unique `(tournament_id, tier)` where `tier IN ('standard', 'oku')` (index `uq_tournament_entry_fees_one_unconditioned`): one `standard` and at most one `oku` fee per tournament
 - Foreign key `tournament_id` → `tournaments(id)`, on delete cascade
 - `chk_tournament_entry_fees_id`: `id >= 1`
-- `chk_tournament_entry_fees_amount`: `(amount_cents = 0) OR (amount_cents >= 500)`; replaces the jsonpath `chk_tournaments_entry_fee_minimum`
+- `chk_tournament_entry_fees_amount`: `(amount_cents = 0) OR (amount_cents >= min_paid_entry_cents())`; replaces the jsonpath `chk_tournaments_entry_fee_minimum`
 - `chk_tournament_entry_fees_titles`: `(tier = 'titled_players') = (COALESCE(cardinality(titles), 0) > 0)`
 - `chk_tournament_entry_fees_rating`: `(tier = 'rating_based') = ((min_rating IS NOT NULL) OR (max_rating IS NOT NULL))`
 - `chk_tournament_entry_fees_rating_range`: `(min_rating > 0) AND (max_rating > 0) AND (min_rating <= max_rating)`
 - `chk_tournament_entry_fees_age`: `(tier = 'age_based') = ((min_age IS NOT NULL) OR (max_age IS NOT NULL))`
 - `chk_tournament_entry_fees_age_range`: `(min_age >= 0) AND (max_age > 0) AND (min_age < max_age)`
+- `chk_tournament_entry_fees_nationality`: `(tier = 'nationality') = (nationality IS NOT NULL)`
+- `chk_tournament_entry_fees_nationality_iso`: `nationality ~ '^[A-Z]{2}$'`
 - `chk_tournament_entry_fees_early_bird_shape`: `(early_bird_until IS NULL) = (early_bird_discount_cents IS NULL)`
-- `chk_tournament_entry_fees_early_bird_discount`: `(early_bird_discount_cents IS NULL) OR ((early_bird_discount_cents > 0) AND (amount_cents - early_bird_discount_cents >= 500))`; the discounted fee is still at least RM5, so a free tier has no early bird
+- `chk_tournament_entry_fees_early_bird_discount`: `(early_bird_discount_cents IS NULL) OR ((early_bird_discount_cents > 0) AND (amount_cents - early_bird_discount_cents >= min_paid_entry_cents()))`; the discounted fee is still at least RM5, so a free tier has no early bird
 - `chk_tournament_entry_fees_late_fee_shape`: `(late_from IS NULL) = (late_fee_cents IS NULL)`
 - `chk_tournament_entry_fees_late_fee`: `(late_fee_cents IS NULL) OR ((late_fee_cents > 0) AND (amount_cents > 0))`; a free tier has no late fee
 - `chk_tournament_entry_fees_periods_order`: `early_bird_until <= late_from`
 - `trg_tournament_entry_fees_standard`: constraint trigger on `tournament_entry_fees` and `tournaments.status`, checked at commit: every tournament that isn't a draft has a `standard` fee
-- `trg_tournament_entry_fees_periods`: constraint trigger on `tournament_entry_fees` and `tournaments.registration_deadline`, `start_date` and `timezone`, checked at commit: `early_bird_until <= registration_deadline`, `late_from < registration_deadline`, and `late_from` is 24 to 48 hours before round 1, between `(start_date)::timestamp AT TIME ZONE timezone - interval '48 hours'` and `- interval '24 hours'`. Round 1 is the start of `start_date` at the venue for now; it could later be the first `tournament_schedules.starts_at AT TIME ZONE tournaments.timezone`. Not CHECKs, because they read `tournaments`
-- `trg_tournament_entry_fees_age_cutoff`: constraint trigger on `tournament_entry_fees` and `tournaments.age_cutoff_date`, checked at commit: a tournament with an `age_based` fee has an `age_cutoff_date`
+- `trg_tournament_entry_fees_periods`: constraint trigger on `tournament_entry_fees` and `tournaments.registration_deadline`, checked at commit: `early_bird_until <= registration_deadline`, and `late_from` is 24 to 72 hours before `registration_deadline`. Not CHECKs, because they read `tournaments`. Moving the deadline moves every `late_from` by the same amount (`shift_tournament_late_fees`), except one that has started on a published tournament, which stays and may then be over 72 hours before the deadline
+- `trg_tournament_entry_fees_age_cutoff`: constraint trigger on `tournament_entry_fees` and `tournaments.age_cutoff`, checked at commit: a tournament with an `age_based` fee has an `age_cutoff`
 
 ### tournament_schedules
 
-A tournament's agenda (#524), one row per item (was `tournament_schedule_items`). Times are wall-clock times at the venue (`timestamp`, was `timestamptz`), read in `tournaments.timezone`: "Round 1 at 09:00" stays 09:00 if the tournament's timezone is corrected, and an instant, where one is needed (reminders, comparisons with `now()`), is `starts_at AT TIME ZONE tournaments.timezone`. Written only by `replace_tournament_schedule`.
+A tournament's agenda (#524), one row per item (was `tournament_schedule_items`). Times are wall-clock times at the venue (`timestamp`, was `timestamptz`), read in `tournaments.timezone`: "Round 1 at 09:00" stays 09:00 if the tournament's timezone is corrected, and an instant, where one is needed (reminders, comparisons with `now()`), is `starts_at AT TIME ZONE tournaments.timezone`. Written only by `replace_tournament_schedule`, which the edit route calls through `update_tournament`.
 
 | column          | data_type      | required / optional       | usage / purpose             | visibility |
 | --------------- | -------------- | ------------------------- | --------------------------- | --- |
@@ -967,6 +984,7 @@ Constraints on `tournament_schedules`:
 - `chk_tournament_schedules_order`: `ends_at >= starts_at`
 - `chk_tournament_schedules_sort_order`: `sort_order >= 0`
 - `chk_tournament_schedules_title`: `btrim(title) <> ''`
+- `trg_tournament_schedules_dates`: constraint trigger on `tournament_schedules` and on `tournaments.start_date`, `end_date` and `status`, checked at commit: every item of a published tournament is inside its dates (`SCHEDULE_OUTSIDE_DATES`). A draft is checked when it is published
 
 ### tournament_cancellation_requests
 
@@ -1068,8 +1086,8 @@ A player's place in a tournament, and its payment state.
   - `confirmed`: paid. It stays `confirmed` if the tournament is cancelled; the money going back is on `refunds`.
   - `cancelled`: the payment didn't complete, for the reason in `cancellation_reason` (was `failed_payment` and `cancelled_payment`). It holds no seat. A new checkout reuses the row and moves it back to `pending_payment`; after `payment_expired` the payment is left pending, so a late `paid` webhook can still confirm it.
   - `withdrawn`: the player took the refund after a reschedule. Final: `guard_withdrawn_registration` refuses any change, so the player can't register again.
-- **Entry order is `confirmed_at`, earliest first.** The organizer's roster, the public participant list and the participant export list confirmed registrations by when they were paid, not by `created_at` (today they sort by `registered_at`, the first checkout attempt, so a player who gave up and paid days later came before players who paid earlier). One checkout confirms its whole cart in one transaction, so its lines share a `confirmed_at`; ties break by `created_at`, then `id`, so the order is stable.
-- **`confirmed` means paid, not "will play".** A tournament's cancellation is recorded once, on `tournaments.status`, not copied onto its registrations; a player's own withdrawal is on the registration. So whether a player will play also depends on `tournaments.status`: a read that means "will play" (reminders, upcoming lists, pairings, exports) goes through the `active_registrations` view, or checks the tournament itself.
+- **Entry order is `confirmed_at`, earliest first.** The organizer's roster, the public participant list and the participant export list confirmed registrations by when they were paid, not by `created_at` (today they sort by `registered_at`, the first checkout attempt, so a player who gave up and paid days later came before players who paid earlier). One checkout confirms its whole cart in one transaction, so its lines share a `confirmed_at`; ties break by `created_at`, then `id`, so the order is stable. The roster and the export show `confirmed_at` as the registration date, and `created_at` until the player has paid.
+- **`confirmed` means paid, not "will play".** A tournament's cancellation is recorded once, on `tournaments.status`, not copied onto its registrations; a player's own withdrawal is on the registration. So whether a player will play also depends on `tournaments.status`: a read that means "will play" (reminders, upcoming lists, pairings, exports) goes through the `active_registrations` view, or checks the tournament itself. A player whose fee was charged back also stays `confirmed` but isn't eligible to play: `charged_back_registrations` lists them.
 
 | column                | data_type                          | required / optional                   | usage / purpose                                                                       | visibility |
 | --------------------- | ---------------------------------- | ------------------------------------- | ------------------------------------------------------------------------------------- | --- |
@@ -1169,7 +1187,7 @@ A refund of a registration (cancellation, reschedule, or done in the CHIP dashbo
 | `id`                  | `integer`       | generated (identity)                  | Refund id; only in platform admins' refund URL (CHIP has its own `chip_refund_id`), so not a `uuid`. | private |
 | `registration_id`     | `uuid`          | required                              | The refunded registration.                                            | private |
 | `payment_id`          | `bigint`        | required                              | The entry-fee line refunded (`payments`), fixed when the refund is queued; its `gross_amount_cents` is the amount refunded (replaces `refund_amount_cents`). Was the mirrored `type='refund'` `payments` row, set at settlement. | private |
-| `reason`              | `refund_reason` | required                              | `tournament_cancelled`, `tournament_rescheduled` or `chip_dashboard`. | private |
+| `reason`              | `refund_reason` | required                              | `tournament_cancelled`, `tournament_rescheduled`, `chip_dashboard` or `duplicate_payment` (#1006). | private |
 | `created_at`          | `timestamptz`   | required, default `now()`             | When the refund was queued (was `requested_at`).                      | private |
 | `chip_refund_id`      | `varchar(255)`  | optional                              | CHIP refund id.                                                       | private |
 | `processed_at`        | `timestamptz`   | optional                              | When the money went back (settled); the same instant as its `refund` entry's `ledger.created_at`, kept here so "still owed" reads don't join `ledger`. | private |
@@ -1181,7 +1199,7 @@ Constraints on `refunds`:
 - Primary key: `(id)`
 - Foreign key `registration_id` → `registrations(id)`, on delete restrict
 - Foreign key `(payment_id, registration_id)` → `payments(id, registration_id)`, on delete restrict: the line must be the refunded registration's
-- Unique `(registration_id)` (index `uq_refunds_per_registration`)
+- Unique `(payment_id)` (index `uq_refunds_per_payment`): a line is refunded once; a registration paid for twice can have a refund of each line
 - `trg_refunds_line`: trigger on insert and on update of `payment_id`: the line's checkout attempt is `paid` and its `gross_amount_cents > 0`, so a refund only returns money that came in; replaces `chk_refunds_amount_positive` (dropped with `refund_amount_cents`)
 - `trg_refunds_booked`: constraint trigger on `refunds` and `ledger`, checked at commit: `processed_at` is set exactly when a `refund` entry on `ledger` points at the refund, and that entry's `payment_id` is the refund's `payment_id` and its `created_at` equals `processed_at` (both are when the money went back, so they can't drift); replaces `chk_refunds_settled_shape` (the ledger entry points at the refund now, not the refund at a mirrored `payments` row)
 
@@ -1260,7 +1278,7 @@ Constraints on `payouts`:
 - Foreign key `superseded_by` → `payouts(id)`, on delete set null
 - Foreign key `tournament_id` → `tournaments(id)`, on delete restrict
 - Unique `(tournament_id)` where `(early_payout_request_id IS NULL) AND (status IN ('pending', 'processing'))` (index `uq_payouts_automatic_per_tournament`)
-- Unique `(early_payout_request_id)` where `status <> 'failed'` (index `uq_payouts_per_early_request`): a request is paid by one transfer; only a failed one may be retried
+- Unique `(early_payout_request_id)` where `(status <> 'failed') AND (superseded_by IS NULL)` (index `uq_payouts_per_early_request`): a request is paid by one transfer; only a failed one may be retried. One that was retried and then completed after all isn't counted, so it can be booked beside its retry
 - Unique `(tournament_id)` where `(early_payout_request_id IS NOT NULL) AND (status IN ('pending', 'processing'))` (index `uq_payouts_live_early_per_tournament`): one early payout in flight per tournament
 - Unique `(chip_send_instruction_id)` where `chip_send_instruction_id IS NOT NULL` (index `uq_payouts_chip_send_instruction`)
 - `chk_payouts_amount_positive`: `amount_cents > 0`
@@ -1276,7 +1294,7 @@ Constraints on `payouts`:
 
 A request to move money from the platform's CHIP Collect settlement into its CHIP Send balance (CHIP calls it a send limit), so payouts can be sent. CHIP emails the account's approvers, and one of them approves it in CHIP before the 12:00 PM (MYT) cut-off. It tops up the platform's balance, not one payout's, so it is its own row; was `payouts.chip_send_limit_id`, which kept only the latest request and lost an expired one when it was replaced.
 
-- **Requested when a payout comes up short.** `executePayout` finds the Send balance below the payout plus the RM1 transfer fee (or CHIP refuses the send for want of balance), creates the request, points the payout at it (`payouts.send_budget_request_id`) and leaves the payout `pending`. A payout is awaiting budget while its request is neither approved nor expired.
+- **Requested when a payout comes up short.** `executePayout` finds the Send balance below the payout plus the RM1 transfer fee (or CHIP refuses the send for want of balance) and leaves the payout `pending`. The daily run then makes one request for every payout that came up short, fees included, less the balance, and points them at it (`payouts.send_budget_request_id`); a payout an admin sends by hand asks straight away. A payout is awaiting budget while its request is neither approved nor expired.
 - **One pending at a time, platform-wide.** Every approval request emails every approver, so a payout that comes up short while a request is pending points at that one and waits, instead of asking again. Once it is approved, the next run sends what the balance covers, and a payout still short asks again. Today each short payout requests its own allocation.
 - **Each run reads CHIP and records the outcome once**: `approved_at` when CHIP reports it approved, or `expired_at` and CHIP's `expiry_reason` (the settlement no longer covered it, the cut-off passed, a newer request superseded it, or the settlement is on hold). An expired request is replaced by a new row, and the payouts waiting on it move to the new one; the expired row stays as history.
 - **Read by platform admins only**, for the payout queue's "awaiting budget"; written only by the payout run through server-only functions.
@@ -1384,6 +1402,7 @@ Constraints on `ledger`:
 - `chk_ledger_gateway_fee`: `(type <> 'gateway_fee') OR (num_nonnulls(checkout_attempt_id, refund_id, payout_id, chargeback_id) = 1)`: a fee has exactly one source
 - `chk_ledger_manual_reference`: `(type = 'adjustment') = (manual_reference IS NOT NULL)`
 - `chk_ledger_manual_reference_not_blank`: `(manual_reference IS NULL) OR (btrim(manual_reference) <> '')`
+- Append-only trigger: no UPDATE or DELETE, except a retention purge's deletes
 
 ## Prizes
 
@@ -1413,7 +1432,7 @@ Constraints on `tournament_prize_categories`:
 
 One prize within a category, and who won it: a placement (1st, 2nd, …) or the single prize of a special category. A prize can be cash, items (trophy, medal, certificate, other) or both. "Top 10 get RM50 each" is saved as ten rows, so each row has at most one winner. Organizers hand over prizes themselves, cash included: the platform records who won (#831, shown on the winners tab) and moves no prize money. Merges the old `tournament_winners` into the prize it records.
 
-Two writers: `replace_tournament_prizes` saves the prize set while no prize has a winner (it refuses once one does); `record_tournament_winner` and `remove_tournament_winner` set and clear `winner`, `winner_entered_at` and `winner_entered_by`, from the tournament's last day of play through 2 days after it (venue date); from the 3rd day after it the results are final (`results_final_on(end_date)` = `end_date + 3`, was `+ 31`). Who entered a winner is `winner_entered_by`; earlier changes to a prize's winner stay in `audit_logs` (the `audit_trail` trigger).
+Two writers: `replace_tournament_prizes` saves the prize set while no prize has a winner (it refuses once one does), and from the first payment only lets it grow; `record_tournament_winner` and `remove_tournament_winner` set and clear `winner`, `winner_entered_at` and `winner_entered_by`, from the tournament's last day of play through 2 days after it (venue date); from the 3rd day after it the results are final (`results_final_on(end_date)` = `end_date + 3`, was `+ 31`). Who entered a winner is `winner_entered_by`; earlier changes to a prize's winner stay in `audit_logs` (the `audit_trail` trigger).
 
 | column              | data_type      | required / optional                   | usage / purpose                                                                                       | visibility |
 | ------------------- | -------------- | ------------------------------------- | ----------------------------------------------------------------------------------------------------- | --- |
@@ -1444,11 +1463,11 @@ Constraints on `tournament_prizes`:
 - `chk_tournament_prizes_other_described`: `(NOT ('other' = ANY (items))) OR (description IS NOT NULL)`
 - `chk_tournament_prizes_placement_positive`: `placement > 0`
 - `chk_tournament_prizes_winner_entered_at`: `(winner IS NULL) OR (winner_entered_at IS NOT NULL)`
-- `chk_tournament_prizes_winner_entered_by`: `(winner_entered_by IS NULL) OR (winner IS NOT NULL)`: cleared with the winner
+- `chk_tournament_prizes_winner_entered_by`: `(winner_entered_by IS NULL) OR (winner IS NOT NULL)`: cleared with the winner, by a trigger when the player is deleted
 
 ### winner_entry_reminders
 
-Reminder emails asking organizers to enter their winners (#832; was `winner_reminders`, which read as reminders sent to winners), one row per tournament and stage, while a tournament with prizes has no winner entered. `first` goes out the day after the last day of play; `second` the day after the first (was 7 days), by venue date, so both land before the results are final on the 3rd day after the tournament. No third stage.
+Reminder emails asking organizers to enter their winners (#832; was `winner_reminders`, which read as reminders sent to winners), one row per tournament and stage, while a tournament has winners still to enter (`tournaments_awaiting_winners`). `first` goes out the day after the last day of play; `second` the day after the first (was 7 days), by venue date, so both land before the results are final on the 3rd day after the tournament. No third stage.
 
 | column          | data_type               | required / optional       | usage / purpose               | visibility |
 | --------------- | ----------------------- | ------------------------- | ----------------------------- | --- |
@@ -1475,8 +1494,9 @@ Trigger-based audit trail of regulated tables (PDPA): before/after row snapshots
   - Money: `checkout_attempts`, `payments`, `refunds`, `early_payout_requests`, `payouts`, `chargebacks`
   - Prizes: `tournament_prizes`
 - **Not audited:** tables whose rows are never edited, which are their own history (`ledger`, `terms_acceptances`, `organizer_agreement_acceptances`, `sensitive_data_consents`); reference data changed only by migrations, whose history is git (`roles`, `permissions`, `role_permissions`); imported public ratings (`fide_players`, `fide_ratings`, `national_players`, `national_ratings`); public detail with nothing riding on its changes (`tournament_schedules`, `tournament_prize_categories`); rows only the system stamps, which CHIP also records (`send_budget_requests`); housekeeping (`guardianship_age_out_notices`, `winner_entry_reminders`, `bug_reports`); and `audit_logs` itself.
-- **Sensitive columns are masked in the snapshots.** `audit_trigger_func` writes `organization_bank_accounts.account_number` as `****` and its last four digits, as the row's own redaction does, and leaves out `oku_verifications.document_path`; otherwise masking a replaced account, or deleting an account, would leave the full value in `old_data` for good.
-- **Kept 7 years.** A daily purge deletes entries older than 7 years, the same period as the financial records, so personal data in snapshots isn't kept longer than it is needed.
+- **Sensitive columns are masked in the snapshots.** `audit_trigger_func` writes `organization_bank_accounts.account_number` as `****` and its last four digits, as the row's own redaction does, masks `token_hash` on `organization_invitations`, `helper_invitations` and `account_handover` the same way, keeps only the file extension of `organization_documents.storage_path` and `original_filename`, and leaves out `oku_verifications.document_path`; otherwise masking a replaced account, or deleting an account, would leave the full value in `old_data` for good.
+- **Kept 1 year, money included.** A daily purge (`prune_audit_logs`) deletes older entries. The money records themselves stay at least 7 years in their own tables.
+- **Deleting an account deletes its history too.** When the account is purged, 30 days after `deleted_at`, `purge_account_audit_logs` deletes the person's entries that aren't about money at once. Their money entries stay until they are 1 year old, with personal data replaced by `[anonymised]`; ids, amounts, states and times survive.
 
 | column            | data_type      | required / optional           | usage / purpose                                   | visibility |
 | ----------------- | -------------- | ----------------------------- | ------------------------------------------------- | --- |
@@ -1538,19 +1558,21 @@ Constraints on `bug_reports`:
 
 | type                                | values                                                                                                                    |
 | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `age_cutoff`                        | `january_1`, `birthday`, `december_31`                                                                                    |
 | `app_locale`                        | `en`, `ms`                                                                                                                |
 | `approval_status`                   | `pending`, `approved`, `rejected`                                                                                         |
 | `audit_action`                      | `INSERT`, `UPDATE`, `DELETE`                                                                                              |
 | `bank_account_status`               | `pending`, `verified`, `rejected`, `name_mismatch`                                                                        |
 | `chargeback_status`                 | `open`, `reversed`, `lost`                                                                                                |
 | `chess_title`                       | `GM`, `WGM`, `IM`, `WIM`, `FM`, `WFM`, `CM`, `WCM`                                                                        |
-| `entry_fee_tier`                    | `standard`, `titled_players`, `rating_based`, `unrated`, `age_based` (was `registration_fee_tier`)                        |
+| `entry_fee_tier`                    | `standard`, `titled_players`, `rating_based`, `age_based`, `nationality`, `oku` (was `registration_fee_tier`)                        |
 | `gender`                            | `male`, `female`                                                                                                          |
 | `guardianship_age_out_stage`        | `upcoming`, `turned_18`, `ended`                                                                                          |
 | `guardianship_authorisation_method` | `player_invite`, `guardian_attestation`                                                                                   |
 | `guardianship_basis`                | `minor`, `authorised`                                                                                                     |
 | `guardianship_relationship`         | `parent`, `legal_guardian`, `carer`, `coach`, `other`                                                                     |
 | `guardianship_status`               | `active`, `revoked`, `claimed`                                                                                            |
+| `id_type`                           | `nric`, `passport`                                                                                                        |
 | `invitation_status`                 | `pending`, `accepted`, `declined`, `revoked`                                                                              |
 | `ledger_entry_type`                 | `checkout`, `refund`, `payout`, `chargeback`, `chargeback_reversal`, `adjustment`, `gateway_fee` (replaces `payment_type`: `registration` → `checkout`, `organizer_payout` → `payout`, `chargeback_reversal` and `gateway_fee` added) |
 | `org_entity_type`                   | `sports_body`, `company`, `society`, `institution`, `independent`                                                                |
@@ -1559,7 +1581,7 @@ Constraints on `bug_reports`:
 | `player_status`                     | `active`, `inactive`                                                                                                      |
 | `pricing_plan`                      | `standard`, `sports_body`                                                                                                 |
 | `prize_item`                        | `trophy`, `medal`, `certificate`, `other`                                                                                 |
-| `refund_reason`                     | `tournament_cancelled`, `tournament_rescheduled`, `chip_dashboard`                                                        |
+| `refund_reason`                     | `tournament_cancelled`, `tournament_rescheduled`, `chip_dashboard`, `duplicate_payment`                                   |
 | `registration_cancellation_reason`  | `payment_failed`, `payment_expired`, `checkout_superseded` (`payment_failed` added for the old `failed_payment` status; `rescheduled_refund` dropped, `withdrawn` says it) |
 | `registration_status`               | `pending_payment`, `confirmed`, `cancelled`, `withdrawn` (`failed_payment` and `cancelled_payment` merged into `cancelled`) |
 | `reschedule_choice`                 | `keep`, `refund`                                                                                                          |
@@ -1602,8 +1624,8 @@ Every index in `002_indexes.sql`, in file order, and what happens to it:
 | --- | --- | --- | --- |
 | `role_permissions` | `idx_role_permissions_permission` | drop | Tens of rows; the primary key `(role_id, permission_id)` serves the per-role lookup the permission checks make |
 | `user_global_roles` | `idx_user_global_roles_role` | drop | A few rows; the primary key `(user_id, role_id)` serves the per-user check |
-| `users` | `idx_users_email_active` | keep as `uq_users_email_active` | An address belongs to one live account and can be reused after a soft delete |
-| `users` | `idx_users_email_canonical_active` | keep as `uq_users_email_canonical_active` | One live account per mailbox (#286) |
+| `users` | `idx_users_email_active` | replace with `uq_users_email` | One account per address; a deactivated account keeps its address until it is purged, so its owner can sign in to bring it back (#1051) |
+| `users` | `idx_users_email_canonical_active` | replace with `uq_users_email_canonical` | One account per mailbox (#286), deactivated accounts included |
 | `player_profiles` → `players` / `player_details` | `player_profiles_fide_id_key` | replace with `uq_players_fide_id` | `fide_id` moves to `players`; a plain unique constraint already lets any number of rows leave it NULL, so the partial index isn't needed |
 | `player_profiles` → `players` / `player_details` | `player_profiles_mcf_id_key` | replace with `uq_players_national_rating` | `mcf_id` becomes `(national_rating_country, national_rating_id)`: a national id is unique within its federation |
 | `guardianships` | `idx_guardianships_dependent` | drop | `uq_guardianships_one_active` finds a player's active guardianship and `uq_guardianships_pair` serves the acts-for check; revoked rows are read rarely |
@@ -1630,6 +1652,7 @@ Every index in `002_indexes.sql`, in file order, and what happens to it:
 | `tournaments` | `idx_tournaments_status_end` | drop | Read by the daily payout run, which can afford a scan |
 | `tournaments` | `idx_tournaments_beneficiary` | drop | `beneficiary_organization_id` moves to `tournament_details`, and nominations are rare |
 | `tournaments` | `tournaments_slug_key` | keep as `uq_tournaments_slug` | Public URL slug; NULL while a draft, so drafts don't collide |
+| `tournaments` | `uq_tournaments_name_published` | add | No two published tournaments share a name, case ignored, past ones included |
 | `registrations` | `idx_registrations_player` | drop | `uq_registrations_player_tournament` leads with `player_id`, so it serves a player's registrations |
 | `registrations` | `idx_registrations_tournament_status` | drop | Volumes don't need it yet; the participant list and capacity count read it, so it is the likeliest to come back |
 | `tournament_cancellation_requests` | `uniq_pending_cancellation_per_tournament` | replace with `uq_tournament_cancellation_requests_not_rejected` | Widens to pending or approved: no new request while one is pending or once one is approved |
@@ -1651,8 +1674,8 @@ Every index in `002_indexes.sql`, in file order, and what happens to it:
 | `payments` | `idx_payments_checkout_attempt` | drop | Settling a purchase reads its lines once per webhook; a scan is fine while payments are few |
 | `payments` | `idx_payments_payout_summary` | drop | Its columns are gone: `payments` has no `status`, `type` or `organization_id`, and what an organizer is owed is summed from `ledger` |
 | `payments` | `idx_payments_chargeback` | drop | Column removed: a chargeback points at its purchase (`chargebacks.checkout_attempt_id`) and its lines are on `ledger` |
-| `payments` | `uniq_paid_refund_per_registration` | replace with `uq_refunds_per_registration` | Refunds aren't `payments` rows any more; one refund per registration is enforced on `refunds` |
-| `refunds` | `uniq_refund_per_registration` | keep as `uq_refunds_per_registration` | A registration is refunded at most once (#989); refund creation's `ON CONFLICT` targets it |
+| `payments` | `uniq_paid_refund_per_registration` | replace with `uq_refunds_per_payment` | Refunds aren't `payments` rows any more; one refund per line is enforced on `refunds` |
+| `refunds` | `uniq_refund_per_registration` | replace with `uq_refunds_per_payment` | Each line is refunded at most once (#989), and an entry paid for twice gets its second line back (#1006); refund creation's `ON CONFLICT` targets it |
 | `refunds` | `idx_refunds_chip_refund_id` | drop | Refunds happen only on a cancellation or a date change, so the table stays small |
 | `payouts` | `uniq_payouts_chip_send_instruction` | keep as `uq_payouts_chip_send_instruction` | One payout per CHIP Send instruction, so a webhook settles exactly one |
 | `payouts` | `uniq_early_payout_seq_per_tournament` | replace with `uq_early_payout_requests_seq` | Early requests move to `early_payout_requests`, and the two-slot cap goes with them |
@@ -1692,20 +1715,26 @@ Every index in `002_indexes.sql`, in file order, and what happens to it:
 | `users` | `eighteenth_birthday` | `003_functions_triggers.sql` | The date a person turns 18 (a 29 February birth turns 18 on 1 March). Callers compare it with `current_date`, the server's date (UTC), so a person counts as 18 from 00:00 UTC that day | keep | Date arithmetic on its argument, with no clock or timezone: the age-18 rule and the 29 February case stay. Only its callers change, from `malaysia_today` to `current_date`; the app's copy (`isUnderAdultAge` in `src`) must compare in UTC too |
 | `users` | `handle_new_user` | `003_functions_triggers.sql` | Auth signup trigger: creates the `users` row and the player profile | rewrite | `player_profiles` is now `players` / `player_details`; `account_claims` is removed; `users` loses `terms_version` and `terms_accepted_at`; calls `link_claimed_account`, which is dropped; uses `current_date` instead of `malaysia_today`, which is dropped |
 | `users` | `lower_users_email` | `003_functions_triggers.sql` | Trigger: lower-cases `users.email` on every write | keep | Reads `users` (`email`), and every column it uses stays |
-| `users` | `email_registered` | `003_functions_triggers.sql` | Whether a live account already uses the mailbox an address reaches; asked by signup | keep | Reads `users` (`deleted_at`, `email_canonical`), and every column it uses stays; calls `canonical_email`, which is kept |
+| `users` | `email_registered` | `003_functions_triggers.sql` | Whether an account, live or deactivated, already uses the mailbox an address reaches; asked by signup | rewrite | Counts deactivated accounts too, as the unique indexes do: their owner signs in rather than signing up again. Calls `canonical_email`, which is kept |
+| `users` | `reactivate_account_on_sign_in` | — | Trigger: a sign-in (a new `auth.users.last_sign_in_at`) clears the account's `deleted_at` | new | Cancelling a deletion by signing in (#1051), in the database so every sign-in method is covered |
 | `users` | `app_user_id` | `003_functions_triggers.sql` | The caller's `users.id`, or NULL; used in policies | drop | `users.id` is the Supabase Auth id (#1000), so it is `auth.uid()` behind an extra lookup on `users` (#1049). Every caller compares it with a column that references `users(id)`, which only matches an existing account anyway, and it doesn't check `deleted_at`. Callers use `(select auth.uid())`, which Postgres evaluates once per statement |
+| `users` | `end_guardianships_on_account_deletion` | – | Trigger: on an account's first `deleted_at`, refuses while its owner is the guardian of an active dependent, and otherwise revokes the guardianships over their own player | new | A dependent isn't left without a guardian, and a helper's access ends when the deletion starts, not 30 days later (#1040) |
 | `user_global_roles` | `assert_platform_permission` → `assert_global_permission` | `003_functions_triggers.sql` | Raises unless the acting user (passed in by a server-only function) holds a platform permission | rename | Matches the other global-permission functions (`has_global_permission`, `has_global_permission_for_user`); the body stays: passes the acting user and the key to `has_global_permission_for_user`, which is kept, and raises on false; the key is an argument, so the new single-action keys need no change here |
 | `user_global_roles` | `has_global_permission_for_user` | `003_functions_triggers.sql` | Whether a given user holds a platform permission (server-only) | keep | Reads `permissions` (`id`, `key`), `role_permissions` (`role_id`, `permission_id`) and `user_global_roles` (`user_id`, `role_id`), and every column it uses stays; the permission key is an argument, so the new keys need no change here |
 | `user_global_roles` | `has_global_permission` | `003_functions_triggers.sql` | Whether the caller holds a platform permission; used in policies | rewrite | Calls `app_user_id`, which is dropped: passes `(select auth.uid())` and the key to `has_global_permission_for_user`, which is kept; the key is an argument, so the new single-action keys need no change here |
 | `user_global_roles` | `list_global_permission_holders` | `003_functions_triggers.sql` | Every live account holding a platform permission, to alert when something needs an admin | rewrite | `player_profiles` is now `players` / `player_details` |
 | `fide_ratings` | `current_fide_rating` | `003_functions_triggers.sql` | A player's latest FIDE rating month, as a PostgREST computed relationship | rewrite | `player_profiles` is now `players` / `player_details`; `fide_ratings` loses `fide_id` |
 | `national_ratings` | `current_mcf_rating` | `003_functions_triggers.sql` | A player's latest MCF rating month, as a PostgREST computed relationship | rewrite | `player_profiles` is now `players` / `player_details`; `mcf_ratings` is now `national_ratings` / `national_players` |
+| `players` | `player_account_is_deleted` | — | Whether the account behind a player is soft-deleted; used by the `players` policy, since visitors can't read `users` | new | Only platform admins see the player of a soft-deleted account |
 | `players` | `app_player_id` | `003_functions_triggers.sql` | The caller's own player id, or NULL | rewrite | `player_profiles` is now `players` / `player_details` |
 | `players` | `self_managed_minor` | `006_payment_functions.sql` | Whether a player with their own account is under 18 (#711) | rewrite | `player_profiles` is now `players` / `player_details`; uses `current_date` instead of `malaysia_today`, which is dropped |
+| `player_details` | `check_player_has_details` | – | Constraint trigger (`trg_players_has_details`): every player has a `player_details` row, checked at commit | new | The profile is split in two, and the two rows are written together |
+| `player_details` | `guard_player_details_contact_email` | – | Trigger: `contact_email` is set only while the player has no account | new | The rule spans `players` and `player_details`, so it can't be a CHECK (#712) |
 | `oku_verifications` | `oku_verified` | — | Whether a player's OKU card is `approved`, for the public badge; a PostgREST computed field on `players` | new | Returns only the boolean, never the row. `SECURITY DEFINER` and `LANGUAGE sql`, so it reads `oku_verifications` past its RLS; granted to `anon` and `authenticated` |
 | `sensitive_data_consents` | `has_sensitive_data_consent` | `003_functions_triggers.sql` | Whether consent to hold a category of sensitive data is in force for a player (#451) | rewrite | `sensitive_data_consents` loses `granted` |
 | `sensitive_data_consents` | `record_sensitive_data_consent` | `003_functions_triggers.sql` | Records a grant or withdrawal of sensitive-data consent | rewrite | `player_profiles` is now `players` / `player_details`; `sensitive_data_consents` loses `granted` |
 | `sensitive_data_consents` | `guard_consent_immutable` | `003_functions_triggers.sql` | Trigger: refuses changes to a consent row | rewrite | Withdrawing sets `withdrawn_at`, `withdrawn_by` and `withdrawn_on_behalf_basis` on the grant, so the guard lets that one update through |
+| `sensitive_data_consents` | `check_sensitive_data_consent_basis` | – | Trigger: the on-behalf basis is NULL exactly when someone consents, or withdraws, for their own player | new | Checked when it's recorded; deleting either account later doesn't recheck it |
 | `guardianships` | `can_act_for` | `003_functions_triggers.sql` | Whether the caller is the player or holds an active guardianship of them; used by policies and checks | rewrite | Calls `app_user_id`, which is dropped, so it compares `guardian_user_id` with `(select auth.uid())`; reads `guardianships` (`guardian_user_id`, `dependent_player_id`, `status`), and every column it uses stays; calls `app_player_id`, which is rewritten but keeps its signature |
 | `guardianships` | `enforce_guardianship_limit` | `003_functions_triggers.sql` | Trigger: a guardian holds at most 10 active guardianships | keep | Reads `users` and `guardianships` (`id`, `guardian_user_id`, `status`), and every column it uses stays |
 | `guardianships` | `enforce_helper_guardian_exclusive` | `003_functions_triggers.sql` | Trigger: someone who has a helper cannot act for others (#834) | rewrite | `player_profiles` is now `players` / `player_details` |
@@ -1720,28 +1749,34 @@ Every index in `002_indexes.sql`, in file order, and what happens to it:
 | `helper_invitations` | `accept_helper_invitation` | `003_functions_triggers.sql` | The helper accepts and the guardianship is created | rewrite | `player_profiles` is now `players` / `player_details`; `helper_invitations` loses `responded_by` |
 | `helper_invitations` | `decline_helper_invitation` | `003_functions_triggers.sql` | Anyone with the token declines a helper invitation | rewrite | `helper_invitations` loses `responded_by` |
 | `helper_invitations` | `revoke_helper_invitation` | `003_functions_triggers.sql` | The player withdraws a pending helper invitation | rewrite | `helper_invitations` loses `responded_by` |
+| `account_handover` | `start_account_handover` | — | A guardian starts handing a dependent's record over to the player (#720), or renews the pending handover | new | One transaction, so the pending link still works when a new one can't be started. The same mailbox renews the row (new token, 72 more hours); another revokes it and starts a new one. Server-only; replaces `create_account_claim` |
+| `account_handover` | `accept_account_handover` | — | The player accepts a handover: their record moves onto the login just made for them, the guardianship becomes `claimed` and the Terms are recorded | new | One transaction, so a failure leaves nothing half-moved. Repeating it for the same login is a no-op. Server-only; takes the emailed token's hash, the login and the Terms version |
 | `organizations` | `assert_org_name_available` | `003_functions_triggers.sql` | Raises `NAME_TAKEN` when an approved organization already uses the name | rewrite | `organizations` loses `approval_status` |
-| `organizations` | `track_organization_partnership_end` | `003_functions_triggers.sql` | Trigger: keeps an organization's partnership end date in step (#669) | drop | `organizations` loses `partnership_ended_at`: an organization's documents are purged 30 days after its `deleted_at`, so ending a partnership is a soft delete |
-| `organizations` | `end_organization_partnership` | `003_functions_triggers.sql` | Records the end of an organization's partnership | drop | `organizations` loses `partnership_ended_at`: an organization's documents are purged 30 days after its `deleted_at`, so ending a partnership is a soft delete |
+| `organizations` | `track_organization_partnership_end` | `003_functions_triggers.sql` | Trigger: keeps an organization's partnership end date in step (#669) | drop | `organizations` loses `partnership_ended_at`: an organization's documents are purged 6 months after its `deleted_at` (30 days if it never published a tournament), so ending a partnership is a soft delete |
+| `organizations` | `end_organization_partnership` | `003_functions_triggers.sql` | Records the end of an organization's partnership | drop | `organizations` loses `partnership_ended_at`: an organization's documents are purged 6 months after its `deleted_at` (30 days if it never published a tournament), so ending a partnership is a soft delete |
 | `audit_logs` | `redact_jsonb_columns` | `003_functions_triggers.sql` | Masks listed keys of an audit snapshot down to their last 4 characters | keep | Masks whatever keys it is given; which tables and columns are masked is decided by `redact_audit_snapshot`, which is rewritten |
 | `audit_logs` | `redact_jsonb_filenames` | `003_functions_triggers.sql` | Masks file names and storage paths in an audit snapshot | keep | Masks whatever keys it is given; which columns are paths is decided by `redact_audit_snapshot`, which is rewritten |
 | `audit_logs` | `redact_audit_snapshot` | `003_functions_triggers.sql` | Decides which columns of each audited table are masked in its snapshot | rewrite | `player_profiles` is now `players` / `player_details`; `account_claims` is removed; `player_bank_accounts` is removed |
 | `audit_logs` | `audit_trigger_func` | `003_functions_triggers.sql` | Trigger: writes the before/after snapshot of an audited row to `audit_logs` | rewrite | Masks sensitive columns in `old_data` and `new_data` (see [audit_logs](#audit_logs)) |
-| `audit_logs` | `anonymise_jsonb_except` | `003_functions_triggers.sql` | Strips every key of a snapshot except the listed ones | keep | Keeps whatever keys it is given; which keys survive is decided by `anonymise_user_audit_logs`, which is rewritten |
-| `audit_logs` | `anonymise_user_audit_logs` | `003_functions_triggers.sql` | Strips a deleted account's personal data from its audit history (#503) | rewrite | `player_profiles` is now `players` / `player_details`; `account_claims` is removed; `player_bank_accounts` is removed; `prize_fundings` is removed; `prize_awards` is removed; `prize_returns` is removed; `organization_invitations` loses `role_scope` |
-| `audit_logs` | `audit_log_retention` | `003_functions_triggers.sql` | How long audit rows of each table are kept (#507) | rewrite | `player_profiles` is now `players` / `player_details`; `organization_memberships` is now `organization_staff` |
-| `audit_logs` | `prune_audit_logs` | `003_functions_triggers.sql` | Deletes audit rows past retention in batches, dry run by default (cron) | rewrite | `player_bank_accounts` is removed; `prize_fundings` is removed; `prize_awards` is removed; `payments` loses `status` |
+| `audit_logs` | `anonymise_jsonb_except` | `003_functions_triggers.sql` | Strips every key of a snapshot except the listed ones | keep | Keeps whatever keys it is given; which keys survive is decided by `purge_account_audit_logs` |
+| `audit_logs` | `anonymise_user_audit_logs` → `purge_account_audit_logs` | `003_functions_triggers.sql` | Deletes a purged account's audit history, except money records, which it anonymises (#503) | rewrite | Used to anonymise everything and delete nothing. In the files of `payments`: it needs to know which registrations were paid |
+| `audit_logs` | `audit_log_retention` | `003_functions_triggers.sql` | How long audit rows of each table are kept (#507) | drop | One period for every table, so `prune_audit_logs` holds it |
+| `audit_logs` | `prune_audit_logs` | `003_functions_triggers.sql` | Deletes audit rows past retention in batches, dry run by default (cron) | rewrite | Every row goes after 1 year; money rows were never deleted |
+| `payments` | `registration_was_paid` | — | Whether a registration was ever confirmed; decides whether deleting an account deletes its audit rows | new | A line on a `paid` checkout attempt. A free entry settles as `paid` too |
 | `audit_logs` | `audit_logs_storage` | `003_functions_triggers.sql` | The size of `audit_logs`, for monitoring | keep | Reads only the size of `audit_logs`, which stays |
 | `organizer_agreement_acceptances` | `current_organizer_agreement_version` | `003_functions_triggers.sql` | The current Organizer Agreement version (SQL twin of the app constant) | keep | Returns the agreement version date, which changes with the agreement, not with the schema |
+| `terms_acceptances` | `guard_append_only` | — | Trigger: refuses UPDATE and DELETE on an append-only table, except by a foreign key action, or a DELETE by a purge that sets `app.append_only_purge` for its transaction | new | Shared by `terms_acceptances`, `organizer_agreement_acceptances`, `organization_pricing_plans` and `ledger` |
+| `terms_acceptances` | `check_terms_acceptance_basis` | – | Trigger: `on_behalf_basis` is NULL exactly when someone accepts for their own player | new | Checked on insert only, as the table is append-only |
 | `organization_applications` | `create_organization_application` | `003_functions_triggers.sql` | Creates the organization, its documents and its agreement acceptance in one transaction | rewrite | `organization_application_events` is now `organization_applications`; `organizations` loses `agreement_version`, `agreement_accepted_at`, `agreement_accepted_by` and `approval_status`; `past_tournament_refs`, `entity_type` and `registration_number` move from `organizations` to `organization_applications`; `organization_documents` loses `doc_type`; type `org_document_type` is gone; enum value `'submitted'` is gone; calls `set_organization_registered_name`, which is dropped |
 | `organization_applications` | `resubmit_organization_application` | `003_functions_triggers.sql` | Amends a rejected application and sends it back for review (#582) | rewrite | `organization_application_events` is now `organization_applications`; `organizations` loses `agreement_version`, `agreement_accepted_at`, `agreement_accepted_by`, `approval_status` and `rejection_reason`; `past_tournament_refs`, `entity_type`, `registration_number`, `reviewed_by` and `reviewed_at` move from `organizations` to `organization_applications`; `organization_documents` loses `doc_type`; type `org_document_type` is gone; enum value `'resubmitted'` is gone; calls `set_organization_registered_name`, which is dropped |
 | `organization_applications` | `review_organization_application` | `003_functions_triggers.sql` | Approves or rejects an application; approval makes the applicant owner | rewrite | `organization_application_events` is now `organization_applications`; `organization_memberships` is now `organization_staff`; `organizations` loses `approval_status`; `reviewed_by` and `reviewed_at` move from `organizations` to `organization_applications`; type `org_application_event` is gone; checks `platform.manage`, now `platform.org_application.review`; calls `assert_global_permission`, the new name of `assert_platform_permission` |
+| `organization_applications` | `guard_organization_application_review` | – | Trigger: refuses DELETE, and any UPDATE except a pending application's review columns | new | One row per submission, so a reviewed one is evidence. Foreign key actions still pass |
 | `organization_pricing_plans` | `set_organization_pricing_plan` | — | Changes an approved organization's pricing plan, to correct a review or to grant or withdraw the sports-body plan | new | Appends an `organization_pricing_plans` row; checks `platform.org_pricing_plan.update` on the acting admin (`assert_global_permission`) |
 | `organization_bank_accounts` | `set_organization_bank_account` | `003_functions_triggers.sql` | The only write path for an organization's payout account: supersedes the active row, forcing a new check | rewrite | `organization_bank_accounts` loses `verified_at`; checks `bank_account.manage`, now `bank_account.replace` |
 | `organization_bank_accounts` | `settle_bank_account_verification` | `006_payment_functions.sql` | Records CHIP Send's verdict on a registered payout account | rewrite | `player_bank_accounts` is removed |
 | `organization_bank_accounts` | `review_bank_account_name` | `006_payment_functions.sql` | An admin confirms or rejects a bank account whose holder name mismatched (#374) | rewrite | `player_bank_accounts` is removed; checks `platform.manage`, now `platform.bank_account.review`; calls `assert_global_permission`, the new name of `assert_platform_permission` |
 | `organization_documents` | `assert_org_entity_documents` | `003_functions_triggers.sql` | Checks an application's documents match its entity type | rewrite | Enum values `'authorization_letter'`, `'identity_document'`, `'ros'` and `'ssm'` are gone |
-| `organization_documents` | `organization_documents_due_for_purge` | `003_functions_triggers.sql` | Business documents past their retention, to delete | rewrite | Due 30 days after the organization's `deleted_at` instead of a year after `partnership_ended_at`, which is gone; `organization_document_holds` is removed; `payouts` loses `organization_id`, `recipient_organization_id` and `approval` |
+| `organization_documents` | `organization_documents_due_for_purge` | `003_functions_triggers.sql` | Business documents past their retention, to delete | rewrite | Due 6 months after the organization's `deleted_at` (30 days if it never published), or 30 days after its latest application was rejected, instead of a year after `partnership_ended_at`; no holds, but an unsettled payout or an open chargeback still keeps them |
 | `organization_staff` | `assert_org_permission` | `003_functions_triggers.sql` | Raises unless the acting user holds a permission in an organization | keep | Passes the acting user, the organization and the key to `has_org_permission_for_user`, which is rewritten for `organization_staff` but keeps its signature; the key is an argument, so the new single-action keys need no change here |
 | `organization_staff` | `has_org_permission_for_user` | `003_functions_triggers.sql` | Whether a given user holds a permission in an organization (server-only) | rewrite | `organization_memberships` is now `organization_staff` |
 | `organization_staff` | `has_org_permission` | `003_functions_triggers.sql` | Whether the caller holds a permission in an organization; used in policies | rewrite | Calls `app_user_id`, which is dropped: passes `(select auth.uid())`, the organization and the key to `has_org_permission_for_user`, which is rewritten for `organization_staff` but keeps its signature; the key is an argument, so the new single-action keys need no change here |
@@ -1756,50 +1791,67 @@ Every index in `002_indexes.sql`, in file order, and what happens to it:
 | `organization_invitations` | `revoke_organization_invitation` | `003_functions_triggers.sql` | The inviter withdraws a pending invitation | rewrite | `organization_invitations` loses `responded_by`; checks `org.invite`, now `staff.invite` |
 | `organization_invitations` | `pending_organization_invitations_for_user` | `003_functions_triggers.sql` | Pending invitations sent to any address reaching the user's mailbox (#961) | keep | Reads `users` (`id`, `deleted_at`, `email_canonical`) and `organization_invitations` (`email`, `status`, `expires_at`), and every column it uses stays; calls `canonical_email`, which is kept |
 | `commission_rates` | `commission_rate_at` | `006_payment_functions.sql` | The commission rate in effect at a moment | rewrite | Rates are per pricing plan and carry a minimum (`plan`, `min_cents`) |
-| `commission_rates` | `schedule_commission_change` | `006_payment_functions.sql` | An admin schedules a commission change (#856) | rewrite | A change sets one plan's rate and minimum; checks `platform.manage`, now `platform.commission.schedule`; calls `assert_global_permission`, the new name of `assert_platform_permission` |
+| `commission_rates` | `min_paid_entry_cents` | — | The lowest a paid entry can cost | new | RM5: the floor for a paid entry fee and its early-bird price, and the ceiling for a plan's minimum commission |
+| `commission_rates` | `schedule_commission_change` | `006_payment_functions.sql` | An admin schedules a commission change (#856) | rewrite | A change sets one plan's rate and minimum, the minimum at most `min_paid_entry_cents`; checks `platform.manage`, now `platform.commission.schedule`; calls `assert_global_permission`, the new name of `assert_platform_permission` |
 | `commission_rates` | `cancel_commission_change` | `006_payment_functions.sql` | An admin cancels a scheduled commission change | rewrite | Checks `platform.manage`, now `platform.commission.cancel`; calls `assert_global_permission`, the new name of `assert_platform_permission` |
+| `tournaments` | `meets_age_rule` | — | Whether a birth date meets a minimum and maximum age by the tournament's `age_cutoff`; used by `start_checkout` | new | One place for the age rule |
 | `tournaments` | `guard_tournament_paid_fields` | `003_functions_triggers.sql` | Trigger: freezes the fields that define what players paid for once anyone has paid | rewrite | No `entry_fees` column; `replace_tournament_entry_fees` freezes the fees, early-bird and late columns included |
-| `tournaments` | `count_taken_seats` | `003_functions_triggers.sql` | A tournament's taken seats: confirmed registrations plus live checkout holds | keep | Reads `registrations` (`id`, `tournament_id`, `status`, `current_payment_id`), `checkout_attempts` (`id`, `status`, `due_at`) and `payments` (`id`, `checkout_attempt_id`), and every column it uses stays |
-| `tournaments` | `assert_tournament_capacity` | `003_functions_triggers.sql` | Locks the tournament and raises when it is full | keep | Reads `tournaments` (`id`, `max_participants`), and every column it uses stays; calls `count_taken_seats`, which is kept |
-| `tournaments` | `guard_tournament_seats_taken` | `003_functions_triggers.sql` | Trigger: stops capacity dropping below the seats already taken | keep | Reads `tournaments` (`id`, `max_participants`), and every column it uses stays; calls `count_taken_seats`, which is kept |
+| `tournaments` | `count_taken_seats` | `003_functions_triggers.sql` | A tournament's taken seats: confirmed registrations plus live checkout holds, without those whose chargeback was closed as lost | rewrite | Reads `registrations` (`id`, `tournament_id`, `status`, `current_payment_id`), `checkout_attempts` (`id`, `status`, `due_at`) and `payments` (`id`, `checkout_attempt_id`), and every column it uses stays |
+| `tournaments` | `assert_tournament_capacity` | `003_functions_triggers.sql` | Locks the tournament and raises when it is full | rewrite | No `max_participants` now means no limit, so it returns instead of refusing |
+| `tournaments` | `guard_tournament_deadline_later` | – | Trigger: a published tournament's registration deadline only moves later, unless an approved reschedule moves it | new | Reads `status` and `registration_deadline` |
+| `tournaments` | `guard_tournament_seats_taken` | `003_functions_triggers.sql` | Trigger: stops capacity dropping below the seats already taken | rewrite | Clearing `max_participants` removes the limit, so it is let through |
 | `tournaments` | `guard_tournament_prizes_in_checkout` | `003_functions_triggers.sql` | Trigger: stops prize changes while checkouts are live on a platform-funded prize pool | drop | Organizers pay winners directly, no prize money through the platform |
 | `tournaments` | `tournament_start_instant` | `003_functions_triggers.sql` | Midnight at the venue on the start date, as an instant | drop | Its only callers, `release_funded_tournament` and `cancel_unfunded_tournament`, are dropped with prize funding |
 | `tournaments` | `tournament_is_archived` | `003_functions_triggers.sql` | Whether a tournament ended more than 30 days ago at its venue (#620) | keep | Date arithmetic on its arguments and the clock; the 30-day rule stays |
 | `tournaments` | `search_archived_tournaments` | `003_functions_triggers.sql` | One page of archived tournaments, with filters and a total count | rewrite | `tournaments` loses `format_type`, `pairing_system` and `is_mcf_rated`; type `pairing_system` is gone; type `tournament_format_type` is gone |
 | `tournaments` | `tournament_end_instant` | `006_payment_functions.sql` | Midnight at the venue after the end date, as an instant | rewrite | `tournament_schedule_items` is now `tournament_schedules`; `tournament_schedules.ends_at` is now a wall-clock `timestamp`, so it is read `AT TIME ZONE tournaments.timezone` before it is compared with instants |
+| `tournament_details` | `create_tournament_details` | – | Trigger: a new tournament gets its `tournament_details` row in the same statement | new | Clients can't write `tournament_details` |
+| `tournament_details` | `check_tournament_has_details` | – | Constraint trigger (`trg_tournaments_has_details`): every tournament has a `tournament_details` row, checked at commit | new | Catches one whose row is missing anyway |
+| `tournament_details` | `check_tournament_details_state` | – | Constraint trigger (`trg_tournament_details_commission_fixed`, `trg_tournament_details_published_by`): commission terms are set exactly when the tournament isn't a draft, and `published_by` only once `published_at` is | new | The rule spans `tournaments` and `tournament_details` |
 | `tournament_details` | `guard_tournament_beneficiary_columns` | `003_functions_triggers.sql` | Trigger: stops a client write from setting the payout beneficiary | rewrite | `beneficiary_organization_id` and `beneficiary_accepted_at` move from `tournaments` to `tournament_details` |
 | `tournament_details` | `nominate_payout_beneficiary` | `003_functions_triggers.sql` | Nominates another organization to receive a tournament's payout | rewrite | `beneficiary_organization_id` and `beneficiary_accepted_at` move from `tournaments` to `tournament_details`; checks `payout.request`, now `payout.beneficiary.nominate` |
 | `tournament_details` | `accept_payout_nomination` | `003_functions_triggers.sql` | The nominee accepts a payout nomination | rewrite | `beneficiary_organization_id` and `beneficiary_accepted_at` move from `tournaments` to `tournament_details`; checks `payout.request`, now `payout.beneficiary.respond` |
 | `tournament_details` | `decline_payout_nomination` | `003_functions_triggers.sql` | The nominee declines a payout nomination | rewrite | `beneficiary_organization_id` and `beneficiary_accepted_at` move from `tournaments` to `tournament_details`; checks `payout.request`, now `payout.beneficiary.respond` |
-| `tournament_details` | `list_pending_payout_nominations` | `006_payment_functions.sql` | Payout nominations an organization can still accept | rewrite | `beneficiary_organization_id` and `beneficiary_accepted_at` move from `tournaments` to `tournament_details`; `payments` loses `status`; `type` moves from `payments` to `ledger` |
+| `tournament_details` | `list_pending_payout_nominations` → `list_payout_nominations` | `006_payment_functions.sql` | Payout nominations of an organization, and whether each can still be accepted | rewrite | `beneficiary_organization_id` and `beneficiary_accepted_at` move from `tournaments` to `tournament_details`; `payments` loses `status`; `type` moves from `payments` to `ledger`; now `list_payout_nominations`, which signed-in users call directly: it checks `payout.beneficiary.respond` itself and also returns the status, the dates and the accepted nominations |
 | `tournament_details` | `fix_tournament_commission_rate` | `006_payment_functions.sql` | Trigger: fixes a tournament's commission terms when it leaves draft | rewrite | `commission_rate` moves from `tournaments` to `tournament_details`; fixes the rate and minimum from the organization's pricing plan |
+| `tournament_entry_fees` | `update_tournament` | — | The edit route's save when the fees, schedule or prizes change: the tournament's columns, `replace_tournament_entry_fees`, `replace_tournament_schedule` and `replace_tournament_prizes` in one transaction | new | Saved apart, a valid edit could be refused halfway, or half saved |
+| `tournament_entry_fees` | `replace_tournament_entry_fees` | – | Replaces a tournament's entry fees with the list given, until its first registration | new | Fees are rows now, not a JSON column; checks `tournament.update` |
+| `tournament_entry_fees` | `check_tournament_entry_fees` | – | Constraint trigger (`trg_tournament_entry_fees_standard`, `trg_tournament_entry_fees_age_cutoff`): a tournament that isn't a draft has a standard fee, and one with an age-based fee has an `age_cutoff` | new | The rule spans `tournaments` and `tournament_entry_fees` |
+| `tournament_entry_fees` | `check_tournament_entry_fee_periods` | – | Constraint trigger (`trg_tournament_entry_fees_periods`): the early-bird price ends by the registration deadline, and the late price starts 24 to 72 hours before it, unless a published tournament's has already started | new | The rule spans `tournaments` and `tournament_entry_fees` |
+| `tournament_entry_fees` | `shift_tournament_late_fees` | – | Trigger: moving the registration deadline moves the late price's start by the same amount, unless a published tournament's has already started | new | The deadline can still move after the fees are frozen |
 | `tournament_entry_fees` | `entry_fees_without_validity` | `006_payment_functions.sql` | Entry fees with tier validity dates removed, for the reschedule guard | drop | Fees are `tournament_entry_fees` rows, frozen by `replace_tournament_entry_fees` |
 | `tournament_entry_fees` | `shift_entry_fee_validity` | `006_payment_functions.sql` | Moves entry-fee tier validity dates by a number of days | drop | `review_tournament_reschedule` moves `tournament_entry_fees.early_bird_until` and `late_from` with the dates |
-| `tournament_schedules` | `replace_tournament_schedule` | `003_functions_triggers.sql` | Replaces a tournament's whole schedule in one transaction (#524) | rewrite | `tournament_schedule_items` is now `tournament_schedules` |
+| `tournament_schedules` | `replace_tournament_schedule` | `003_functions_triggers.sql` | Replaces a tournament's whole schedule in one transaction (#524) | rewrite | `tournament_schedule_items` is now `tournament_schedules`; checks that the user has `tournament.update` |
+| `tournament_schedules` | `check_tournament_schedule_dates` | — | Trigger: a published tournament's items stay inside its dates | new | Nothing checked a schedule against dates changed later |
+| `tournament_schedules` | `check_tournament_deadline_before_schedule` | – | Constraint trigger (`trg_tournaments_deadline_before_schedule`): a published tournament's registration closes at least 1 hour before its first schedule item | new | The deadline may fall on the first day; the rule spans `tournaments` and `tournament_schedules` |
 | `tournament_schedules` | `shift_tournament_schedule` | `003_functions_triggers.sql` | Trigger: moves the schedule with the start date | rewrite | `tournament_schedule_items` is now `tournament_schedules` |
 | `tournament_prizes` | `results_final_on` | `003_functions_triggers.sql` | The first day a tournament's winners can no longer be corrected | rewrite | `end_date + 3`, so results are final from the 3rd day after the last day of play (was `+ 31`) |
+| `tournament_prizes` | `replace_tournament_prizes` | – | Replaces a tournament's prizes with the list given. After the first payment they can only grow, and once a prize has a winner they're frozen | new | Prizes are rows now, not JSON; checks `tournament.update` |
 | `tournament_prizes` | `is_declared_prize` | `003_functions_triggers.sql` | Whether a tournament declares a given prize | drop | The `prize_id` foreign keys replace it |
 | `tournament_prizes` | `record_tournament_winner` | `003_functions_triggers.sql` | An organizer records the winner of a prize (#831) | rewrite | `tournament_winners` is now `tournament_prizes`; `tournaments` loses `prizes`; calls `is_declared_prize`, which is dropped; calls `declared_prize_amount_cents`, which is dropped; checks `tournament.edit`, now `winner.update` |
 | `tournament_prizes` | `remove_tournament_winner` | `003_functions_triggers.sql` | An organizer takes a recorded winner back | rewrite | `tournament_winners` is now `tournament_prizes`; checks `tournament.edit`, now `winner.update` |
 | `tournament_prizes` | `declares_prizes` | `003_functions_triggers.sql` | Whether a prizes document declares any prize | rewrite | Prizes are `tournament_prizes` rows, not the `tournaments.prizes` jsonb it reads |
+| `tournament_prizes` | `clear_prize_winner_entered_by` | — | Trigger: clears `winner_entered_by` when `winner` is cleared | new | Deleting a player clears only `winner`, which `chk_tournament_prizes_winner_entered_by` would refuse |
 | `tournament_prizes` | `tournaments_awaiting_winners` | `003_functions_triggers.sql` | Published tournaments with prizes still waiting for winners (#832) | rewrite | `prize_awards` is removed; `tournament_winners` is now `tournament_prizes`; `tournaments` loses `prizes` |
 | `tournament_prizes` | `declared_prize_total_cents` | `006_payment_functions.sql` | Total prize money in a prizes document | drop | Organizers pay winners directly, no prize money through the platform |
 | `tournament_prizes` | `declared_prize_amount_cents` | `006_payment_functions.sql` | The declared amount of one prize | drop | Organizers pay winners directly, no prize money through the platform |
 | `tournament_cancellation_requests` | `review_tournament_cancellation` | `003_functions_triggers.sql` | Approves or rejects a cancellation request; approval cancels and queues every refund | rewrite | Queues each refund with its line (`refunds.payment_id`) instead of an amount; checks `platform.manage`, now `platform.tournament_cancellation.review`; calls `assert_global_permission`, the new name of `assert_platform_permission` |
 | `tournament_reschedule_requests` | `review_tournament_reschedule` | `006_payment_functions.sql` | An admin approves or rejects a reschedule request (#592) | rewrite | `tournament_reschedule_choices` is now `tournament_reschedule_responses`; `tournaments` loses `entry_fees`; `payments` loses `status`; `type` moves from `payments` to `ledger`; calls `shift_entry_fee_validity`, which is dropped; checks `platform.manage`, now `platform.tournament_reschedule.review`; calls `assert_global_permission`, the new name of `assert_platform_permission` |
 | `registrations` | `check_tournament_capacity` | `003_functions_triggers.sql` | Trigger: runs the capacity check when a registration is inserted | keep | Reads `registrations` (`tournament_id`), and every column it uses stays; calls `assert_tournament_capacity`, which is kept |
-| `registrations` | `get_participant_counts` | `003_functions_triggers.sql` | Participant counts for many tournaments at once (tournament list API) | keep | Reads `registrations` (`tournament_id`, `status`), and every column it uses stays |
+| `registrations` | `get_participant_counts` | `003_functions_triggers.sql` | Participant counts for many tournaments at once, without those whose chargeback was closed as lost (tournament list API) | rewrite | Reads `registrations` (`tournament_id`, `status`), and every column it uses stays |
 | `registrations` | `guard_withdrawn_registration` | `003_functions_triggers.sql` | Trigger: a withdrawn registration is final (#592) | keep | Reads `registrations` (`player_id`, `status`, `current_payment_id`), and every column it uses stays |
 | `checkout_attempts` | `checkout_hold_interval` | `003_functions_triggers.sql` | How long a checkout holds its seats (#1003) | keep | Returns the 10-minute hold, which stays |
 | `checkout_attempts` | `assert_participant_not_self_managed_minor` | `006_payment_functions.sql` | Raises `UNDER_18` for a self-managed minor at checkout | keep | Raises when `self_managed_minor` says so; that function is rewritten for `players` but keeps its signature |
 | `checkout_attempts` | `assert_payer_acts_for` | `006_payment_functions.sql` | Raises unless the payer is the participant or acts for them | rewrite | `player_profiles` is now `players` / `player_details` |
-| `checkout_attempts` | `start_checkout` | `006_payment_functions.sql` | Creates a checkout attempt with one line per participant and holds their seats | rewrite | Prices each participant from `tournament_entry_fees` and checks the tier's conditions |
+| `checkout_attempts` | `start_checkout` | `006_payment_functions.sql` | Creates a checkout attempt with one line per participant and holds their seats | rewrite | Prices each participant from `tournament_entry_fees` and checks the tier's conditions; refuses a total above the one the payer was shown (`PRICE_CHANGED`) |
 | `checkout_attempts` | `settle_checkout_attempt` | `006_payment_functions.sql` | Settles a checkout attempt from CHIP's answer, confirming or cancelling its registrations | rewrite | Books the paid purchase as one `checkout` entry on `ledger`; on a cancelled tournament, queues each refund with its line (`refunds.payment_id`) instead of an amount |
 | `checkout_attempts` | `expire_stale_pending_payments` | `006_payment_functions.sql` | Cancels pending registrations whose checkout hold has lapsed | keep | Reads `registrations` (`id`, `player_id`, `tournament_id`, `status`, `cancelled_at`, `cancellation_reason`, `current_payment_id`), `checkout_attempts` (`id`, `due_at`) and `payments` (`id`, `registration_id`, `checkout_attempt_id`), and every column it uses stays |
 | `payments` | `compute_registration_amounts` | `006_payment_functions.sql` | An entry's gross, commission and organizer share | rewrite | Commission is `max(min_cents, floor(amount × rate / 100))`, and a free entry pays nothing |
 | `chargebacks` | `record_chargeback` | `006_payment_functions.sql` | Records a CHIP chargeback (#916) | rewrite | Books a `chargeback` entry on `ledger` per line covered, instead of `payments` rows |
 | `chargebacks` | `record_chargeback_reversal` | `006_payment_functions.sql` | Records a chargeback reversed in our favour | rewrite | Adds a `chargeback_reversal` entry on `ledger` per booked line, instead of flipping the chargeback rows to `failed` |
 | `chargebacks` | `close_chargeback` | `006_payment_functions.sql` | An admin closes an open chargeback as lost | rewrite | Checks `platform.manage`, now `platform.chargeback.close`; calls `assert_global_permission`, the new name of `assert_platform_permission` |
+| `chargebacks` | `charged_back_registrations` | – | A tournament's registrations whose fee was charged back and hasn't come back: still confirmed, but not eligible to play; `dispute_lost` frees the seat | new | Reads `ledger` and `registrations`; service role only |
+| `chargebacks` | `is_payment_charged_back` | – | Whether a line's money went back through a chargeback that hasn't been reversed, so no refund is queued or sent for it | new | Reads `ledger` and `chargebacks`; service role only |
 | `chargebacks` | `list_chargebacks` | `006_payment_functions.sql` | Chargebacks for the admin page or a tournament | rewrite | `player_profiles` is now `players` / `player_details`; `prize_fundings` is removed; `payments` loses `created_at`; `chargeback_id` moves from `payments` to `ledger`; `chargebacks` loses `prize_funding_id`; enum value `'prize_funding'` is gone; calls `prize_pool_position`, which is dropped |
 | `refunds` | `list_unfired_cancellation_refunds` | `006_payment_functions.sql` | Cancellation refunds not yet sent to CHIP (refund cron) | rewrite | `payments` loses `status`; `type` moves from `payments` to `ledger`; `refunds` loses `requested_at` |
 | `refunds` | `refund_fire_due` | `006_payment_functions.sql` | Whether an unsettled refund may be sent to CHIP again | keep | Compares its arguments with the clock; the re-fire rule stays |
@@ -1807,21 +1859,28 @@ Every index in `002_indexes.sql`, in file order, and what happens to it:
 | `refunds` | `list_stuck_refunds` | `006_payment_functions.sql` | Owed refunds due a re-fire, for the admin page | rewrite | `player_profiles` is now `players` / `player_details`; `payments` loses `user_id` and `status`; `type` moves from `payments` to `ledger`; `refunds` loses `refund_amount_cents` and `requested_at` |
 | `refunds` | `settle_refund` | `006_payment_functions.sql` | Settles a refund from CHIP's answer | rewrite | Books a `refund` entry on `ledger` against the refund's line (`refunds.payment_id`) instead of a `payments` row |
 | `refunds` | `record_out_of_band_refund` | `006_payment_functions.sql` | Records a refund made in the CHIP dashboard (#498) | rewrite | Queues each refund with its line (`refunds.payment_id`) and books a `refund` entry on `ledger` against it instead of a `payments` row |
+| `refunds` | `check_refund_line` | – | Constraint trigger (`trg_refunds_line`): a refund's line was paid for and charged something | new | The amount is read from the line, not stored on the refund |
 | `tournament_reschedule_responses` | `choose_reschedule_option` | `006_payment_functions.sql` | A player keeps their place or takes a refund after a reschedule | rewrite | Queues the refund with its line (`refunds.payment_id`) instead of an amount |
 | `early_payout_requests` | `early_payout_cap` | `006_payment_functions.sql` | How much may be paid early for a tournament, with the arithmetic | rewrite | Counts `pending` and `approved` `early_payout_requests` (an approved one's paid transfer at its `ledger` amount) against the ceiling |
 | `early_payout_requests` | `early_payout_problem` | `006_payment_functions.sql` | Why an early payout cannot be requested or approved now, or NULL | rewrite | Slots and liveness from `early_payout_requests` and their transfers |
 | `early_payout_requests` | `request_early_payout` | `006_payment_functions.sql` | An organizer requests part of the net revenue early | rewrite | Inserts an `early_payout_requests` row, not a `payouts` row; `payout.request` now covers only this action |
 | `early_payout_requests` | `review_payout_request` | `006_payment_functions.sql` | An admin approves or rejects an early payout request | rewrite | Reviews an `early_payout_requests` row; approval creates its `payouts` row; checks `platform.manage`, now `platform.payout.review`; calls `assert_global_permission`, the new name of `assert_platform_permission` |
+| `early_payout_requests` | `close_unreviewed_early_payout_requests` | – | Closes requests not reviewed before their tournament ended (daily payout run) | new | Sets them `rejected` with a fixed note and no reviewer, so their amount goes into the automatic payout; service role only |
 | `payouts` | `payout_recipient_problem` | `003_functions_triggers.sql` | Why money cannot be sent to an organization right now, or NULL | rewrite | `organizations` loses `agreement_version` and `approval_status` |
 | `payouts` | `available_payout_cents` | `006_payment_functions.sql` | How much may be paid out for a tournament right now | rewrite | Reserves `pending` `early_payout_requests` along with live payouts |
-| `payouts` | `tournament_payout_block_reason` | `006_payment_functions.sql` | Why no money may leave for a tournament right now, or NULL | keep | Reads `tournaments` (`id`, `status`), `tournament_cancellation_requests` (`tournament_id`, `status`), `tournament_reschedule_requests` (`tournament_id`, `status`, `choice_deadline`), `registrations` (`id`, `tournament_id`), `refunds` (`registration_id`, `processed_at`) and `chargebacks` (`tournament_id`, `checkout_attempt_id`, `status`), and every column it uses stays |
+| `payouts` | `tournament_payout_block_reason` | `006_payment_functions.sql` | Why no money may leave for a tournament right now, or NULL | rewrite | A refund still to be sent no longer blocks once the payment was charged back: the money is already with the payer, so that refund is never sent (`is_payment_charged_back`). The other reasons are unchanged |
+| `payouts` | `tournament_payout_recipient` | – | Who a tournament's payout goes to: its accepted beneficiary, or the organizer | new | One place for the rule |
+| `payouts` | `check_payout_early_request` | – | Constraint trigger (`trg_payouts_early_request`): an early payout's request is approved, and the transfer is no more than the amount requested | new | The rule spans `payouts` and `early_payout_requests` |
 | `payouts` | `queue_payout` | `006_payment_functions.sql` | Creates the payout row that reserves the money before it is sent | rewrite | Queues the automatic payout (`early_payout_request_id` NULL), or the retry of a failed early payout under its request (re-running `early_payout_problem` and the cap, at most the request's amount); checks `platform.manage`, now `platform.payout.queue`; calls `assert_global_permission`, the new name of `assert_platform_permission` |
 | `payouts` | `claim_payout_send` | `006_payment_functions.sql` | Re-checks the blocks and marks a payout processing right before it is sent | rewrite | `payouts` loses `approval` |
 | `payouts` | `settle_payout` | `006_payment_functions.sql` | Settles a payout from CHIP Send's answer | rewrite | Books a `payout` entry on `ledger` for CHIP's settled amount instead of an `organizer_payout` `payments` row and `settled_amount_cents` |
 | `payouts` | `list_organization_payout_overview` | `006_payment_functions.sql` | Each tournament's payout position for one organization | rewrite | `beneficiary_organization_id` and `beneficiary_accepted_at` move from `tournaments` to `tournament_details`; `payouts` loses `recipient_organization_id`, `kind` and `approval`; `request_seq` moves from `payouts` to `early_payout_requests`; enum value `'early'` is gone |
 | `payouts` | `list_admin_payout_candidates` | `006_payment_functions.sql` | Tournaments an admin could pay out by hand, with what is in the way | rewrite | `beneficiary_organization_id` and `beneficiary_accepted_at` move from `tournaments` to `tournament_details`; `payouts` loses `recipient_organization_id` and `kind`; enum value `'automatic'` is gone |
-| `payouts` | `list_payable_tournaments` | `006_payment_functions.sql` | Tournaments due their automatic payout (payout cron) | rewrite | `beneficiary_organization_id` and `beneficiary_accepted_at` move from `tournaments` to `tournament_details`; `payouts` loses `recipient_organization_id` and `approval` |
+| `payouts` | `payout_failures_in_a_row` | – | How many automatic payouts of a tournament have failed in a row at one bank account | new | – |
+| `payouts` | `list_payable_tournaments` | `006_payment_functions.sql` | Tournaments due their automatic payout (payout cron) | rewrite | Leaves out a tournament with 3 failures in a row at the current bank account; `beneficiary_organization_id` and `beneficiary_accepted_at` move from `tournaments` to `tournament_details`; `payouts` loses `recipient_organization_id` and `approval` |
 | `ledger` | `record_payout_adjustment` | `006_payment_functions.sql` | Records money an organizer paid back (#991) | rewrite | Books an `adjustment` entry on `ledger` instead of a `payments` row; checks `platform.manage`, now `platform.payout.adjust`; calls `assert_global_permission`, the new name of `assert_platform_permission` |
+| `ledger` | `check_payout_booked` | – | Constraint trigger (`trg_payouts_booked`): a payout is `paid` exactly when a ledger entry points at it, checked at commit | new | Keeps `payouts` and `ledger` in step |
+| `ledger` | `check_refund_booked` | – | Constraint trigger (`trg_refunds_booked`): a refund's `processed_at` is set exactly when a ledger entry for its line points at it, checked at commit | new | Keeps `refunds` and `ledger` in step |
 | `winner_entry_reminders` | `claim_winner_reminders` → `claim_winner_entry_reminders` | `003_functions_triggers.sql` | Records and returns the winner-entry reminders due, once each | rewrite | Second reminder 1 day after the first (was 7), compared by venue date |
 | `player_bank_accounts` (table removed) | `set_player_bank_account` | `003_functions_triggers.sql` | The only write path for a player's prize payout account | drop | Organizers pay winners directly, no prize money through the platform |
 | `organization_registered_names` (table removed) | `set_organization_registered_name` | `003_functions_triggers.sql` | Records an organization's registered name | drop | `organization_registered_names` is removed |
@@ -1861,12 +1920,16 @@ Every index in `002_indexes.sql`, in file order, and what happens to it:
 
 ### Triggers
 
+Constraint triggers (`trg_`) are listed with each table's constraints, not here, unless they replace a trigger from `003_functions_triggers.sql`.
+
 | table | trigger | function | action | why |
 | --- | --- | --- | --- | --- |
 | `users` | `set_updated_at` | `update_updated_at_column` | keep | Same table; `update_updated_at_column` is kept |
 | `auth.users` | `on_auth_user_created` | `handle_new_user` | keep | Same table; only `handle_new_user` is rewritten |
 | `users` | `lower_email` | `lower_users_email` | keep | Same table; `lower_users_email` is kept |
+| `auth.users` | `on_auth_user_signed_in` | `reactivate_account_on_sign_in` | new | Signing in cancels a pending deletion (#1051) |
 | `users` | `audit_trail` | `audit_trigger_func` | keep | Same table; only `audit_trigger_func` is rewritten |
+| `users` | `end_guardianships_on_deletion` | `end_guardianships_on_account_deletion` | new | Fires when `deleted_at` changes (#1040) |
 | `auth.users` | `on_auth_user_confirmed` | `handle_claimed_user_confirmed` | drop | `handle_claimed_user_confirmed` is dropped |
 | `user_global_roles` | `audit_trail` | `audit_trigger_func` | keep | Same table; only `audit_trigger_func` is rewritten |
 | `fide_players` | `set_updated_at` | `update_updated_at_column` | new | New table with `updated_at` |
@@ -1874,8 +1937,10 @@ Every index in `002_indexes.sql`, in file order, and what happens to it:
 | `mcf_ratings` → `national_ratings` | `set_updated_at` | `update_updated_at_column` | rewrite | Goes on `national_ratings` and `national_players`, which both have `updated_at` |
 | `player_profiles` → `players` / `player_details` | `set_updated_at` | `update_updated_at_column` | rewrite | Goes on `players` and `player_details`, which both have `updated_at` |
 | `player_profiles` → `players` / `player_details` | `audit_trail` | `audit_trigger_func` | rewrite | Goes on `players` and `player_details` |
+| `player_details` | `guard_contact_email` | `guard_player_details_contact_email` | new | Notification address of a player with no login |
 | `oku_verifications` | `audit_trail` | `audit_trigger_func` | new | Sensitive health data and an admin decision |
 | `sensitive_data_consents` | `guard_consent_immutable` | `guard_consent_immutable` | keep | Same table; only `guard_consent_immutable` is rewritten |
+| `sensitive_data_consents` | `check_on_behalf_basis` | `check_sensitive_data_consent_basis` | new | Who consented, and on what basis |
 | `guardianships` | `audit_trail` | `audit_trigger_func` | keep | Same table; only `audit_trigger_func` is rewritten |
 | `guardianships` | `enforce_guardianship_limit` | `enforce_guardianship_limit` | keep | Same table; `enforce_guardianship_limit` is kept |
 | `guardianships` | `enforce_helper_guardian_exclusive` | `enforce_helper_guardian_exclusive` | keep | Same table; only `enforce_helper_guardian_exclusive` is rewritten |
@@ -1885,26 +1950,36 @@ Every index in `002_indexes.sql`, in file order, and what happens to it:
 | `organizations` | `set_updated_at` | `update_updated_at_column` | keep | Same table; `update_updated_at_column` is kept |
 | `organizations` | `audit_trail` | `audit_trigger_func` | keep | Same table; only `audit_trigger_func` is rewritten |
 | `organizations` | `track_partnership_end` | `track_organization_partnership_end` | drop | `track_organization_partnership_end` is dropped |
-| `organization_applications` | `audit_trail` | `audit_trigger_func` | new | Business verification; a rejected application is amended in place, so earlier versions survive only here |
+| `terms_acceptances` | `guard_append_only` | `guard_append_only` | new | Evidence of which wording a player accepted |
+| `terms_acceptances` | `check_on_behalf_basis` | `check_terms_acceptance_basis` | new | Who accepted, and on what basis |
+| `organizer_agreement_acceptances` | `guard_append_only` | `guard_append_only` | new | The version in force for a past payout must stay answerable |
+| `organization_applications` | `audit_trail` | `audit_trigger_func` | new | Business verification; the rows are append-only, and the log records each review as it happened |
+| `organization_applications` | `guard_review` | `guard_organization_application_review` | new | A submission changes only through its review |
 | `organization_pricing_plans` | `audit_trail` | `audit_trigger_func` | new | Sets an organization's commission tier |
+| `organization_pricing_plans` | `guard_append_only` | `guard_append_only` | new | The plan a past tournament was published under must stay answerable |
 | `organization_bank_accounts` | `set_updated_at` | `update_updated_at_column` | drop | `updated_at` removed |
 | `organization_bank_accounts` | `audit_trail` | `audit_trigger_func` | keep | Same table; only `audit_trigger_func` is rewritten |
 | `organization_documents` | `audit_trail` | `audit_trigger_func` | keep | Same table; only `audit_trigger_func` is rewritten |
 | `organization_memberships` → `organization_staff` | `audit_trail` | `audit_trigger_func` | rewrite | Goes on `organization_staff` |
-| `organization_memberships` → `organization_staff` | `enforce_single_owner` | `check_organization_single_owner` | rewrite | Goes on `organization_staff` |
+| `organization_memberships` → `organization_staff` | `enforce_single_owner` → `trg_organization_staff_single_owner` | `check_organization_single_owner` | rewrite | Goes on `organization_staff` |
 | `organization_invitations` | `audit_trail` | `audit_trigger_func` | keep | Same table; only `audit_trigger_func` is rewritten |
 | `commission_rates` | `audit_trail` | `audit_trigger_func` | keep | Same table; only `audit_trigger_func` is rewritten |
 | `tournaments` | `set_updated_at` | `update_updated_at_column` | keep | Same table; `update_updated_at_column` is kept |
 | `tournaments` → `tournaments` / `tournament_details` / `tournament_entry_fees` | `audit_trail` | `audit_trigger_func` | rewrite | Stays on `tournaments` and is added on `tournament_details` and `tournament_entry_fees` |
 | `tournaments` | `guard_paid_fields` | `guard_tournament_paid_fields` | keep | Same table; only `guard_tournament_paid_fields` is rewritten |
-| `tournaments` | `guard_seats_taken` | `guard_tournament_seats_taken` | keep | Same table; `guard_tournament_seats_taken` is kept |
+| `tournaments` | `guard_deadline_later` | `guard_tournament_deadline_later` | new | Fires only on a published tournament's earlier deadline |
+| `tournaments` | `guard_seats_taken` | `guard_tournament_seats_taken` | keep | Same table; only `guard_tournament_seats_taken` is rewritten |
 | `tournaments` | `guard_prizes_in_checkout` | `guard_tournament_prizes_in_checkout` | drop | No prize money through the platform |
 | `tournaments` | `shift_tournament_schedule` | `shift_tournament_schedule` | keep | Same table; only `shift_tournament_schedule` is rewritten |
+| `tournaments` | `shift_tournament_late_fees` | `shift_tournament_late_fees` | new | Fires when `registration_deadline` changes |
+| `tournaments` | `create_details` | `create_tournament_details` | new | Every tournament has a details row |
 | `tournaments` | `fix_commission_rate` | `fix_tournament_commission_rate` | keep | Same table; only `fix_tournament_commission_rate` is rewritten |
+| `tournament_details` | `fix_commission_rate` | `fix_tournament_commission_rate` | new | The terms live here now; refuses a change once they're fixed |
 | `tournaments` → `tournament_details` | `guard_beneficiary_columns` | `guard_tournament_beneficiary_columns` | rewrite | Moves to `tournament_details`, where its columns now are |
 | `tournament_schedule_items` → `tournament_schedules` | `set_updated_at` | `update_updated_at_column` | drop | `updated_at` removed |
 | `tournament_schedule_items` → `tournament_schedules` | `audit_trail` | `audit_trigger_func` | drop | A public schedule with nothing riding on its changes, so not audited |
 | `tournament_winners` → `tournament_prizes` | `audit_trail` | `audit_trigger_func` | rewrite | Goes on `tournament_prizes` |
+| `tournament_prizes` | `clear_winner_entered_by` | `clear_prize_winner_entered_by` | new | A deleted player's prize keeps only when the winner was entered |
 | `tournament_cancellation_requests` | `set_updated_at` | `update_updated_at_column` | drop | `updated_at` removed |
 | `tournament_cancellation_requests` | `audit_trail` | `audit_trigger_func` | keep | Same table; only `audit_trigger_func` is rewritten |
 | `tournament_reschedule_requests` | `set_updated_at` | `update_updated_at_column` | drop | `updated_at` removed |
@@ -1919,6 +1994,7 @@ Every index in `002_indexes.sql`, in file order, and what happens to it:
 | `tournament_reschedule_choices` → `tournament_reschedule_responses` | `audit_trail` | `audit_trigger_func` | rewrite | Goes on `tournament_reschedule_responses` |
 | `payouts` | `set_updated_at` | `update_updated_at_column` | drop | `updated_at` removed |
 | `payouts` → `payouts` / `early_payout_requests` | `audit_trail` | `audit_trigger_func` | rewrite | Stays on `payouts` and is added on `early_payout_requests` |
+| `ledger` | `guard_append_only` | `guard_append_only` | new | An entry is money that has already moved; a correction is a new entry |
 | `player_bank_accounts` (table removed) | `set_updated_at` | `update_updated_at_column` | drop | Table removed |
 | `player_bank_accounts` (table removed) | `audit_trail` | `audit_trigger_func` | drop | Table removed |
 | `organization_registered_names` (table removed) | `set_updated_at` | `update_updated_at_column` | drop | Table removed |
@@ -2000,7 +2076,7 @@ Every policy once the rewrite is done, by table in table order, with what happen
 | `roles` | public | Signed-in users can read roles | SELECT | any signed-in user | rename | Was "Anyone can read roles". Same table and rule. It is granted only to `authenticated`, so the name says signed-in users, not anyone |
 | `permissions` | public | Signed-in users can read permissions | SELECT | any signed-in user | rename | Was "Anyone can read permissions". Same table and rule. It is granted only to `authenticated`, so the name says signed-in users, not anyone |
 | `role_permissions` | public | Signed-in users can read role_permissions | SELECT | any signed-in user | rename | Was "Anyone can read role_permissions". Same table and rule. It is granted only to `authenticated`, so the name says signed-in users, not anyone |
-| `users` | private | Users can view own profile | SELECT | the account holder | rewrite | Same rule, but calls `app_user_id`, which is dropped, so it compares with `(select auth.uid())` |
+| `users` | private | Users can view own profile | SELECT | the account holder, unless the account is soft-deleted | rewrite | Calls `app_user_id`, which is dropped, so it compares with `(select auth.uid())`. Now needs `deleted_at IS NULL`: only platform admins see soft-deleted accounts |
 | `users` | private | Platform admins can view all users | SELECT | `platform_admin` (`platform.user.read`) | rewrite | Checks `platform.manage`, now `platform.user.read` |
 | `user_global_roles` | private | Users can view own global roles | SELECT | the account holder | rewrite | Same rule, but calls `app_user_id`, which is dropped, so it compares with `(select auth.uid())` |
 | `user_global_roles` | private | Platform admins can view global roles | SELECT | `platform_admin` (`platform.role.read`) | rewrite | Checks `platform.manage`, now `platform.role.read` |
@@ -2008,7 +2084,8 @@ Every policy once the rewrite is done, by table in table order, with what happen
 | `fide_ratings` | public | Anyone can view FIDE ratings | SELECT | anyone | keep | Same table and rule |
 | `national_players` | public | Anyone can view national players | SELECT | anyone | new | Public data from the federations, read like `national_ratings` |
 | `national_ratings` | public | Anyone can view MCF ratings | SELECT | anyone | rewrite | `mcf_ratings` is now `national_ratings` / `national_players` |
-| `players` | public | Anyone can view players | SELECT | anyone | new | `players` holds only what a public profile shows; public pages read it with the session client |
+| `players` | public | Public can view players | SELECT | anyone, unless the player's account is soft-deleted (`player_account_is_deleted`) | new | `players` holds only what a public profile shows; public pages read it with the session client. A player with no account (a dependent) is always visible |
+| `players` | public | Platform admins can view players | SELECT | `platform_admin` (`platform.user.read`) | new | Includes players of soft-deleted accounts |
 | `player_details` | private | Players can view own profile | SELECT | the player, guardian or helper (`can_act_for`) | rewrite | `player_profiles` is now `players` / `player_details`; `players` is public, so this covers `player_details`: the player and whoever acts for them (`can_act_for`) |
 | `player_details` | private | Platform admins can view player profiles | SELECT | `platform_admin` (`platform.user.read`) | rewrite | `players` is public, so this covers `player_details`; checks `platform.manage`, now `platform.user.read` |
 | `player_profiles` → `players` / `player_details` | — | Org members can view player profiles | — | — | drop | It let any organization's staff read every profile. `players` is public, and `player_details` has no organizer policy: organizers get a registrant's date of birth through the roster function |
@@ -2026,8 +2103,9 @@ Every policy once the rewrite is done, by table in table order, with what happen
 | `helper_invitations` | private | Players can view their own helper invitations | SELECT | the player who invited (`player_user_id`) | rewrite | Same rule, but calls `app_user_id`, which is dropped, so it compares with `(select auth.uid())` |
 | `profile_claim_requests` | private | Users can view own profile claim requests | SELECT | the account holder who asked | new | `user_id = (select auth.uid())` |
 | `profile_claim_requests` | private | Platform admins can view profile claim requests | SELECT | `platform_admin` (`platform.profile_claim.read`) | new | Checks `platform.profile_claim.read` |
-| `organizations` | public | Public can view approved organizations | SELECT | anyone | rewrite | `organizations` loses `approval_status` |
-| `organizations` | private | Staff can view own org | SELECT | `owner`, `admin` (`is_org_member`) | rename | Was "Members can view own org". Same table and rule. There is no `member` role, so the name says staff |
+| `organizations` | public | Public can view approved organizations | SELECT | anyone | rewrite | `organizations` loses `approval_status`. Now needs `deleted_at IS NULL` too: only platform admins see soft-deleted organizations |
+| `organizations` | private | Applicants can view own organization | SELECT | the account holder who applied (`created_by`) | new | An organization under review has no staff yet, and the public can't see it. Needs `deleted_at IS NULL` |
+| `organizations` | private | Staff can view own org | SELECT | `owner`, `admin` (`is_org_member`) | rewrite | Was "Members can view own org". There is no `member` role, so the name says staff. Now needs `deleted_at IS NULL`: only platform admins see soft-deleted organizations |
 | `organizations` | private | Platform admins can view organizations | SELECT | `platform_admin` (`platform.organization.read`) | rewrite | Checks `platform.manage`, now `platform.organization.read` |
 | `storage.objects` (`avatars`) | private | Org managers can manage org avatar | INSERT | `owner` (`org.update`) | rewrite | Checks `org.manage`, now `org.update` |
 | `storage.objects` (`avatars`) | private | Org managers can delete org avatar | DELETE | `owner` (`org.update`) | rewrite | Checks `org.manage`, now `org.update` |
@@ -2035,12 +2113,14 @@ Every policy once the rewrite is done, by table in table order, with what happen
 | `audit_logs` | private | Org admins can view org-scoped audit logs | SELECT | `owner` (`org.audit_log.read`) | rewrite | Checks `org.manage`, now `org.audit_log.read` |
 | `audit_logs` | private | Users can view own account audit logs | SELECT | the account holder, for their own account and player rows | rewrite | `player_profiles` is now `players` / `player_details`; calls `app_user_id`, which is dropped, so it compares with `(select auth.uid())` |
 | `organizer_agreement_acceptances` | private | Platform admins can view organizer agreement acceptances | SELECT | `platform_admin` (`platform.org_application.read`) | new | Checks `platform.org_application.read`: the agreement is first accepted in the application |
+| `organization_applications` | private | Applicants can view own applications | SELECT | the account holder who submitted it (`submitted_by`) | new | `submitted_by = (select auth.uid())`, so an applicant sees each of their submissions and its review |
 | `organization_applications` | private | Platform admins can view organization applications | SELECT | `platform_admin` (`platform.org_application.read`) | new | Checks `platform.org_application.read` |
 | `organization_pricing_plans` | private | Org staff can view their pricing plans | SELECT | `owner`, `admin` (`pricing_plan.read`) | new | Checks `pricing_plan.read` in the organization |
 | `organization_pricing_plans` | private | Platform admins can view pricing plans | SELECT | `platform_admin` (`platform.org_pricing_plan.read`) | new | Checks `platform.org_pricing_plan.read` |
 | `organization_bank_accounts` | private | Org bank managers can view own bank accounts | SELECT | `owner` (`bank_account.read`) | rewrite | Checks `bank_account.manage`, now `bank_account.read` |
 | `organization_bank_accounts` | private | Platform admins can view bank accounts | SELECT | `platform_admin` (`platform.bank_account.read`) | rewrite | Checks `platform.manage`, now `platform.bank_account.read` |
 | `organization_documents` | private | Org managers can view own documents | SELECT | `owner` (`org.document.read`) | rewrite | Checks `org.manage`, now `org.document.read` |
+| `organization_documents` | private | Uploaders can view own org documents | SELECT | the account holder who uploaded it (`uploaded_by`) | new | An applicant amending an application isn't staff yet. Matches the storage policy, which lets the uploader open the file |
 | `organization_documents` | private | Platform admins can view org documents | SELECT | `platform_admin` (`platform.org_application.read`) | rewrite | Checks `platform.manage`, now `platform.org_application.read` |
 | `storage.objects` (`organization-documents`) | private | Users can upload own org document | INSERT | the account holder, in their own folder | rewrite | Same rule, but calls `app_user_id`, which is dropped, so it compares the folder with `(select auth.uid())::text` |
 | `storage.objects` (`organization-documents`) | private | Org documents readable by uploader or admin | SELECT | the uploader; `platform_admin` (`platform.org_application.read`) | rewrite | Checks `platform.manage`, now `platform.org_application.read`; calls `app_user_id`, which is dropped, so it compares the folder with `(select auth.uid())::text` |
@@ -2052,6 +2132,7 @@ Every policy once the rewrite is done, by table in table order, with what happen
 | `tournaments` | private | Platform admins can view tournaments | SELECT | `platform_admin` (`platform.tournament.read`) | rewrite | Checks `platform.manage`, now `platform.tournament.read`; also needed on `tournament_details` and `tournament_entry_fees` |
 | `tournament_details` | private | Org members can view own tournaments | SELECT | `owner`, `admin` (`tournament.read`) | rewrite | Checks `tournament.view`, now `tournament.read`; also needed on `tournament_details` and `tournament_entry_fees` |
 | `tournament_details` | private | Platform admins can view tournaments | SELECT | `platform_admin` (`platform.tournament.read`) | rewrite | Checks `platform.manage`, now `platform.tournament.read`; also needed on `tournament_details` and `tournament_entry_fees` |
+| `tournament_details` | private | Nominated beneficiaries can view tournament details | SELECT | `owner` of the nominated organization (`payout.beneficiary.respond`) | new | The nominee answers the nomination knowing the commission terms; a withdrawn or declined nomination ends it |
 | `tournament_entry_fees` | public | Public can view published tournaments | SELECT | anyone, once published | rewrite | Also needed on `tournament_entry_fees` |
 | `tournament_entry_fees` | private | Org members can view own tournaments | SELECT | `owner`, `admin` (`tournament.read`) | rewrite | Checks `tournament.view`, now `tournament.read`; also needed on `tournament_details` and `tournament_entry_fees` |
 | `tournament_entry_fees` | private | Platform admins can view tournaments | SELECT | `platform_admin` (`platform.tournament.read`) | rewrite | Checks `platform.manage`, now `platform.tournament.read`; also needed on `tournament_details` and `tournament_entry_fees` |

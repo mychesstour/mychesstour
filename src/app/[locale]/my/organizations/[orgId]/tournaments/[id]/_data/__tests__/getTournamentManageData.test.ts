@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const {
   builders,
   mockFrom,
+  mockUserFrom,
   mockRpc,
   mockGetAuthClaims,
   mockHasGlobal,
@@ -28,19 +29,20 @@ const {
 
     const builders = {
       organizations: makeBuilder(),
-      organization_memberships: makeBuilder(),
+      organization_staff: makeBuilder(),
       tournaments: makeBuilder(),
       registrations: makeBuilder(),
       users: makeBuilder(),
-      player_profiles: makeBuilder(),
+      players: makeBuilder(),
       tournament_cancellation_requests: makeBuilder(),
-      payments: makeBuilder(),
+      checkout_attempts: makeBuilder(),
       refunds: makeBuilder(),
     };
 
     return {
       builders,
       mockFrom: vi.fn((table: keyof typeof builders) => builders[table]),
+      mockUserFrom: vi.fn((table: keyof typeof builders) => builders[table]),
       mockRpc: vi.fn().mockResolvedValue({ data: [], error: null }),
       mockGetAuthClaims: vi.fn(),
       mockHasGlobal: vi.fn(),
@@ -56,6 +58,10 @@ vi.mock("@/services/reschedules/manage", () => ({
 
 vi.mock("@/services/supabase/admin", () => ({
   supabaseAdmin: { from: mockFrom, rpc: mockRpc },
+}));
+
+vi.mock("@/services/supabase/server", () => ({
+  createClient: vi.fn(async () => ({ from: mockUserFrom })),
 }));
 
 vi.mock("@/services/supabase/permission", () => ({
@@ -88,23 +94,31 @@ const DRAFT_TOURNAMENT = {
   registration_closed_at: null,
   venue_name: "KL Convention Centre",
   venue_state: "W.P. Kuala Lumpur",
-  venue_address: null,
+  venue_city: null,
   venue_country: "MY",
   timezone: "Asia/Kuala_Lumpur",
   format: { type: "rapid", system: "swiss", rounds: 7 },
   time_control: null,
   is_fide_rated: false,
-  is_mcf_rated: false,
+  is_national_rated: false,
   max_participants: 64,
-  commission_rate: null,
   entry_fees: null,
   prizes: null,
-  restrictions: null,
+  max_rating: null,
+  min_age: null,
+  max_age: null,
+  age_cutoff: null,
+  nationality: null,
+  gender: null,
   organization_id: ORG_ID,
   organization: { name: "KL Chess Club" },
-  beneficiary_organization_id: null,
-  beneficiary_accepted_at: null,
-  beneficiary: null,
+  details: {
+    commission_rate: null,
+    commission_min_cents: null,
+    beneficiary_organization_id: null,
+    beneficiary_accepted_at: null,
+    beneficiary: null,
+  },
 };
 
 function eqCalls(table: keyof typeof builders) {
@@ -123,7 +137,7 @@ beforeEach(() => {
     error: null,
     count: 0,
   };
-  builders.payments.result = { data: null, error: null, count: 0 };
+  builders.checkout_attempts.result = { data: null, error: null, count: 0 };
   builders.refunds.result = { data: [], error: null };
   mockGetAuthClaims.mockResolvedValue({ id: USER_ID });
   mockHasGlobal.mockResolvedValue(true);
@@ -132,10 +146,10 @@ beforeEach(() => {
 
 function asOrgOwner() {
   builders.organizations.result = {
-    data: { id: ORG_ID, approval_status: "approved" },
+    data: { id: ORG_ID, approved_at: "2026-01-01T00:00:00Z" },
     error: null,
   };
-  builders.organization_memberships.result = {
+  builders.organization_staff.result = {
     data: { roles: { name: "owner" } },
     error: null,
   };
@@ -159,10 +173,10 @@ describe("getAdminTournamentManageData", () => {
     expect(mockFrom).not.toHaveBeenCalled();
   });
 
-  it("refuses a user without platform.manage before reading anything", async () => {
+  it("refuses a user without platform.tournament.read before reading anything", async () => {
     mockHasGlobal.mockResolvedValue(false);
     const result = await getAdminTournamentManageData(TOUR_ID);
-    expect(mockHasGlobal).toHaveBeenCalledWith("platform.manage");
+    expect(mockHasGlobal).toHaveBeenCalledWith("platform.tournament.read");
     expect(result).toMatchObject({ ok: false, status: 403 });
     expect(mockFrom).not.toHaveBeenCalled();
   });
@@ -177,7 +191,7 @@ describe("getAdminTournamentManageData", () => {
       id: ORG_ID,
       name: "KL Chess Club",
     });
-    expect(mockFrom).not.toHaveBeenCalledWith("organization_memberships");
+    expect(mockFrom).not.toHaveBeenCalledWith("organization_staff");
     expect(eqCalls("tournaments")).toEqual([["id", TOUR_ID]]);
   });
 
@@ -191,19 +205,64 @@ describe("getAdminTournamentManageData", () => {
   });
 });
 
+describe("the tournament and its private details", () => {
+  it.each([
+    ["organizer", () => getTournamentManageData(ORG_ID, TOUR_ID)],
+    ["platform admin", () => getAdminTournamentManageData(TOUR_ID)],
+  ])("are read with the %s's own access", async (_label, load) => {
+    builders.organizations.result = {
+      data: { id: ORG_ID, approved_at: "2026-01-01T00:00:00Z" },
+      error: null,
+    };
+    expect((await load()).ok).toBe(true);
+    expect(mockUserFrom).toHaveBeenCalledWith("tournaments");
+    expect(mockFrom).not.toHaveBeenCalledWith("tournaments");
+  });
+});
+
 describe("commission_rate", () => {
   it("is null on a draft, whose rate isn't fixed yet", async () => {
     const result = await getAdminTournamentManageData(TOUR_ID);
     expect(result.ok && result.data.tournament.commission_rate).toBeNull();
   });
 
-  it("is the rate fixed when the tournament was published, as a number", async () => {
+  it("is the rate fixed when the tournament was published, as a number, with its minimum", async () => {
     builders.tournaments.result = {
-      data: { ...DRAFT_TOURNAMENT, status: "published", commission_rate: "7.50" },
+      data: {
+        ...DRAFT_TOURNAMENT,
+        status: "published",
+        details: {
+          ...DRAFT_TOURNAMENT.details,
+          commission_rate: "7.50",
+          commission_min_cents: 200,
+        },
+      },
       error: null,
     };
     const result = await getAdminTournamentManageData(TOUR_ID);
     expect(result.ok && result.data.tournament.commission_rate).toBe(7.5);
+    expect(result.ok && result.data.tournament.commission_min_cents).toBe(200);
+  });
+
+  it("reads the nominated beneficiary from the details row", async () => {
+    builders.tournaments.result = {
+      data: {
+        ...DRAFT_TOURNAMENT,
+        details: {
+          ...DRAFT_TOURNAMENT.details,
+          beneficiary_organization_id: "dddddddd-0000-0000-0000-000000000001",
+          beneficiary_accepted_at: "2026-12-01T00:00:00Z",
+          beneficiary: { name: "State Association" },
+        },
+      },
+      error: null,
+    };
+    const result = await getAdminTournamentManageData(TOUR_ID);
+    expect(result.ok && result.data.tournament.beneficiary).toEqual({
+      organization_id: "dddddddd-0000-0000-0000-000000000001",
+      name: "State Association",
+      accepted: true,
+    });
   });
 
   it("returns the schedule in its stored order", async () => {
@@ -233,10 +292,10 @@ describe("commission_rate", () => {
 describe("getTournamentManageData", () => {
   it("still scopes the tournament read to the manager's organization", async () => {
     builders.organizations.result = {
-      data: { id: ORG_ID, approval_status: "approved" },
+      data: { id: ORG_ID, approved_at: "2026-01-01T00:00:00Z" },
       error: null,
     };
-    builders.organization_memberships.result = {
+    builders.organization_staff.result = {
       data: { roles: { name: "owner" } },
       error: null,
     };
@@ -259,10 +318,10 @@ describe("hasPaidRegistration", () => {
   });
 
   // A refunded registration is forfeited, so nobody is confirmed, but its
-  // payment row stays 'paid' and the API still locks the paid-stage fields.
+  // checkout attempt stays 'paid' and the API still locks the paid-stage fields.
   it("is true for a paid registration that is no longer confirmed", async () => {
     builders.registrations.result = { data: [], error: null };
-    builders.payments.result = { data: null, error: null, count: 1 };
+    builders.checkout_attempts.result = { data: null, error: null, count: 1 };
 
     const result = await getAdminTournamentManageData(TOUR_ID);
 
@@ -270,15 +329,14 @@ describe("hasPaidRegistration", () => {
     if (!result.ok) return;
     expect(result.data.stats.confirmed).toBe(0);
     expect(result.data.hasPaidRegistration).toBe(true);
-    expect(eqCalls("payments")).toEqual([
+    expect(eqCalls("checkout_attempts")).toEqual([
       ["tournament_id", TOUR_ID],
-      ["type", "registration"],
       ["status", "paid"],
     ]);
   });
 
   it("fails the load rather than guess when the check fails", async () => {
-    builders.payments.result = {
+    builders.checkout_attempts.result = {
       data: null,
       error: { message: "db down" },
     };
@@ -297,9 +355,9 @@ describe("refunds", () => {
         {
           id: REG_ID,
           user_id: USER_ID,
-          fee_tier: "standard",
+          fee: { tier: "standard" },
           status: "confirmed",
-          registered_at: "2026-11-01T00:00:00Z",
+          created_at: "2026-11-01T00:00:00Z",
         },
       ],
       error: null,
@@ -311,18 +369,18 @@ describe("refunds", () => {
     builders.refunds.result = {
       data: [
         {
-          id: "rf-1",
+          id: 1,
           registration_id: REG_ID,
-          refund_amount_cents: 5500,
-          requested_at: "2026-11-10T00:00:00Z",
+          payment: { gross_amount_cents: 5500 },
+          created_at: "2026-11-10T00:00:00Z",
           processed_at: null,
           failed_at: "2026-11-10T01:00:00Z",
         },
         {
-          id: "rf-2",
+          id: 2,
           registration_id: "dddddddd-0000-0000-0000-00000000dead",
-          refund_amount_cents: 4000,
-          requested_at: "2026-11-10T00:00:00Z",
+          payment: { gross_amount_cents: 4000 },
+          created_at: "2026-11-10T00:00:00Z",
           processed_at: "2026-11-11T00:00:00Z",
           failed_at: null,
         },
@@ -332,20 +390,22 @@ describe("refunds", () => {
 
     const result = await getTournamentManageData(ORG_ID, TOUR_ID);
 
-    expect(mockHasOrg).toHaveBeenCalledWith(ORG_ID, "refund.manage");
+    expect(mockHasOrg).toHaveBeenCalledWith(ORG_ID, "refund.read");
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.data.refunds).toEqual([
-      expect.objectContaining({ id: "rf-1", amount_cents: 5500, state: "failed" }),
+      expect.objectContaining({ id: 1, amount_cents: 5500, state: "failed" }),
       // Not on the roster: shown, with a placeholder name.
-      expect.objectContaining({ id: "rf-2", player_name: "Player", state: "refunded" }),
+      expect.objectContaining({ id: 2, player_name: "Player", state: "refunded" }),
     ]);
     expect(eqCalls("refunds")).toEqual([["registration.tournament_id", TOUR_ID]]);
   });
 
-  it("hides refunds from a manager without refund.manage", async () => {
+  it("hides refunds from a manager without refund.read", async () => {
     asOrgOwner();
-    mockHasOrg.mockResolvedValue(false);
+    mockHasOrg.mockImplementation((_org: string, key: string) =>
+      Promise.resolve(key !== "refund.read"),
+    );
 
     const result = await getTournamentManageData(ORG_ID, TOUR_ID);
 
@@ -372,9 +432,8 @@ describe("refunds", () => {
 
 describe("chargebacks", () => {
   const CHARGEBACK = {
-    id: "cb-1",
+    id: 1,
     status: "open",
-    kind: "registration",
     tournament_id: TOUR_ID,
     tournament_name: "T",
     organization_name: "O",
@@ -404,8 +463,7 @@ describe("chargebacks", () => {
     answerChargebacks({
       data: [
         CHARGEBACK,
-        { ...CHARGEBACK, id: "cb-2", booked_cents: 0, amount_cents: 4500 },
-        { ...CHARGEBACK, id: "cb-3", kind: "prize_funding" },
+        { ...CHARGEBACK, id: 2, booked_cents: 0, amount_cents: 4500 },
       ],
       error: null,
     });
@@ -417,7 +475,7 @@ describe("chargebacks", () => {
     });
     expect(result.ok && result.data.chargebacks).toEqual([
       {
-        id: "cb-1",
+        id: 1,
         player_names: ["Ahmad Ali"],
         amount_cents: 10000,
         status: "open",
@@ -425,7 +483,7 @@ describe("chargebacks", () => {
         shortfall_cents: 0,
       },
       {
-        id: "cb-2",
+        id: 2,
         player_names: ["Ahmad Ali"],
         amount_cents: 4500,
         status: "open",
@@ -435,14 +493,38 @@ describe("chargebacks", () => {
     ]);
   });
 
-  it("hides them from a manager without refund.manage", async () => {
+  it("hides them from a manager without chargeback.read", async () => {
     asOrgOwner();
-    mockHasOrg.mockResolvedValue(false);
+    mockHasOrg.mockImplementation((_org: string, key: string) =>
+      Promise.resolve(key !== "chargeback.read"),
+    );
 
     const result = await getTournamentManageData(ORG_ID, TOUR_ID);
 
     expect(result.ok && result.data.chargebacks).toBeNull();
+    expect(result.ok && result.data.refunds).not.toBeNull();
     expect(mockRpc).not.toHaveBeenCalledWith("list_chargebacks", expect.anything());
+  });
+
+  it("shows them to a manager with chargeback.read but not refund.read", async () => {
+    asOrgOwner();
+    mockHasOrg.mockImplementation((_org: string, key: string) =>
+      Promise.resolve(key !== "refund.read"),
+    );
+
+    const result = await getTournamentManageData(ORG_ID, TOUR_ID);
+
+    expect(mockHasOrg).toHaveBeenCalledWith(ORG_ID, "chargeback.read");
+    expect(result.ok && result.data.refunds).toBeNull();
+    expect(mockRpc).toHaveBeenCalledWith("list_chargebacks", {
+      p_tournament_id: TOUR_ID,
+    });
+  });
+
+  it("asks the admin's platform.chargeback.read", async () => {
+    await getAdminTournamentManageData(TOUR_ID);
+
+    expect(mockHasGlobal).toHaveBeenCalledWith("platform.chargeback.read");
   });
 
   it("fails the load when they can't be read", async () => {

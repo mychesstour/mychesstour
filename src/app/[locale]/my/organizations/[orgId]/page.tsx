@@ -22,7 +22,6 @@ interface DashboardData {
   organization: {
     id: string;
     name: string;
-    approval_status: string;
     agreement_version: string | null;
   };
   // NULL when the organization has no active bank account. Typed here as well
@@ -43,14 +42,8 @@ interface DashboardData {
     name: string;
     start_date: string;
     current_participants: number;
-    max_participants: number;
-    status:
-      | "draft"
-      | "pending_funding"
-      | "published"
-      | "ongoing"
-      | "completed"
-      | "cancelled";
+    max_participants: number | null;
+    status: "draft" | "published" | "ongoing" | "completed" | "cancelled";
   }[];
 }
 

@@ -60,7 +60,7 @@ function given(
     locale?: string;
   }> = [],
 ) {
-  tables.player_profiles = {
+  tables.players = {
     data: participant ? [{ id: PLAYER, ...asPlayerRow(participant) }] : [],
     error: null,
   };
@@ -268,7 +268,7 @@ describe("loadParticipantRecipientsFor", () => {
   const OTHER = "dddddddd-0000-4000-8000-000000000002";
 
   it("loads many players in two queries, each with their own guardians", async () => {
-    tables.player_profiles = {
+    tables.players = {
       data: [
         {
           id: PLAYER,
@@ -300,7 +300,7 @@ describe("loadParticipantRecipientsFor", () => {
     const all = await loadParticipantRecipientsFor([PLAYER, OTHER, PLAYER]);
 
     expect(mockFrom).toHaveBeenCalledTimes(2);
-    expect(eqCalls).toContainEqual(["player_profiles", "id", [PLAYER, OTHER]]);
+    expect(eqCalls).toContainEqual(["players", "id", [PLAYER, OTHER]]);
     expect([...all!.get(PLAYER)!.recipients.keys()]).toEqual([
       "mum@example.com",
     ]);

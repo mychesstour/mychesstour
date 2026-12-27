@@ -37,7 +37,7 @@ DECLARE
   v_other      uuid;
   v_res        jsonb;
   v_reg        uuid;
-  v_pay        uuid;
+  v_pay        bigint;
   v_gross      integer;
   v_status     text;
   v_seen       integer;
@@ -45,20 +45,20 @@ DECLARE
   v_priv       text;
 BEGIN
   -- ---- fixtures -----------------------------------------------------------
-  INSERT INTO organizations (name, entity_type) VALUES ('REGWRITE ORG', 'individual') RETURNING id INTO v_org;
+  v_org := test.organization('REGWRITE ORG');
+  INSERT INTO organization_pricing_plans (organization_id, plan) VALUES (v_org, 'standard');
   v_player := test.account('regwrite-player@test.local', 'Reg', 'Player', v_player_auth);
   v_other := test.account('regwrite-other@test.local', 'Reg', 'Other');
 
   INSERT INTO tournaments (
-    organization_id, name, venue_name, venue_state, venue_address,
+    organization_id, name, venue_name, venue_state, venue_city,
     start_date, end_date, registration_deadline,
-    format_type, rounds, pairing_system, base_minutes, increment_seconds, entry_fees, max_participants, status, slug, published_at, registration_closed_at
+    time_control_category, rounds, format, base_minutes, increment_seconds, max_participants, status, slug, published_at, registration_closed_at
   ) VALUES (
     v_org, 'REGWRITE T', 'Venue', 'Selangor', 'Address',
     current_date + 30, current_date + 31, now() + interval '20 days',
     'classical', 9, 'swiss',
     90, 30,
-    '{"standard": {"amount_cents": 4000}}',
     100, 'published', 't-' || gen_random_uuid(), LEAST(now(), (now() + interval '20 days') - interval '1 day'), (now() + interval '20 days')
   ) RETURNING id INTO v_tournament;
 
@@ -86,8 +86,8 @@ BEGIN
   -- ===== R2 ===============================================================
   BEGIN
     SET LOCAL ROLE authenticated;
-    INSERT INTO registrations (player_id, tournament_id, fee_tier, status)
-      VALUES (test.pid(v_player), v_tournament, 'standard', 'confirmed');
+    INSERT INTO registrations (player_id, tournament_id, entry_fee_id, status, confirmed_at)
+      VALUES (test.pid(v_player), v_tournament, 1, 'confirmed', now());
     RAISE EXCEPTION 'R2 FAIL: player inserted a confirmed registration directly';
   EXCEPTION WHEN insufficient_privilege THEN
     NULL;
@@ -122,7 +122,7 @@ BEGIN
   -- ===== R5 ===============================================================
   SET LOCAL ROLE service_role;
   v_res := test.create_registration_with_payment(test.pid(v_other), v_tournament, 'standard', 4000);
-  v_pay := (v_res->>'payment_id')::uuid;
+  v_pay := (v_res->>'payment_id')::bigint;
   RESET ROLE;
   SELECT gross_amount_cents INTO v_gross FROM payments WHERE id = v_pay;
 

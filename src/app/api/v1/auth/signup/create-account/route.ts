@@ -16,7 +16,7 @@ import {
   SIGNUP_STEP_COOKIE,
   SIGNUP_STEP_MAX_AGE,
 } from "@/lib/auth/signup-cookie";
-import { TERMS_VERSION } from "@/lib/reference/legal";
+import { recordOwnTermsAcceptance } from "@/services/legal/terms-acceptance";
 import { generateCode } from "@/services/auth/verification-code";
 import { internalErrorResponse } from "@/lib/http/internal-error";
 import { withAuditContext } from "@/services/supabase/audit-context";
@@ -25,7 +25,7 @@ import { apiLocale, errorText, withRequestLocale } from "@/i18n/api-locale";
 // Undo a freshly-created account when a post-creation step (storing/sending the
 // verification code) fails — otherwise the half-provisioned account would block
 // the user from ever retrying signup (the email already exists).
-// Deleting the auth user removes the users and player_profiles rows by cascade.
+// Deleting the auth user removes the users and players rows by cascade.
 async function rollbackAccount(authUserId: string): Promise<void> {
   const { error: authDeleteError } =
     await supabaseAdmin.auth.admin.deleteUser(authUserId);
@@ -254,12 +254,6 @@ async function handlePost(request: NextRequest) {
       user_metadata: {
         first_name: firstName,
         last_name: lastName,
-        // handle_new_user copies this onto users.terms_version and stamps
-        // terms_accepted_at, so the record of WHICH terms were accepted is
-        // written in the same statement that creates the row. The value is the
-        // server's constant — a client-supplied version would be evidence of
-        // nothing.
-        terms_version: TERMS_VERSION,
         date_of_birth: dob,
         locale: apiLocale(),
       },
@@ -284,6 +278,16 @@ async function handlePost(request: NextRequest) {
   }
 
   const userId = created.user?.id;
+  if (userId) {
+    const termsError = await recordOwnTermsAcceptance(userId);
+    if (termsError) {
+      await rollbackAccount(userId);
+      return internalErrorResponse(
+        "Failed to record the Terms acceptance",
+        termsError,
+      );
+    }
+  }
   const code = generateCode();
 
   try {

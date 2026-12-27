@@ -8,7 +8,6 @@ import { NextRequest } from "next/server";
 
 const {
   mockOrgBuilder,
-  mockMembershipBuilder,
   mockTournamentFetchBuilder,
   mockCancellationInsertBuilder,
   mockFrom,
@@ -27,13 +26,11 @@ const {
   }
 
   const mockOrgBuilder = makeBuilder({ data: null, error: null });
-  const mockMembershipBuilder = makeBuilder({ data: null, error: null });
   const mockTournamentFetchBuilder = makeBuilder({ data: null, error: null });
   const mockCancellationInsertBuilder = makeBuilder({ data: null, error: null });
 
   const mockFrom = vi.fn((table: string) => {
     if (table === "organizations") return mockOrgBuilder;
-    if (table === "organization_memberships") return mockMembershipBuilder;
     if (table === "tournaments") return mockTournamentFetchBuilder;
     if (table === "tournament_cancellation_requests")
       return mockCancellationInsertBuilder;
@@ -44,8 +41,7 @@ const {
 
   return {
     mockOrgBuilder,
-    mockMembershipBuilder,
-    mockTournamentFetchBuilder,
+      mockTournamentFetchBuilder,
     mockCancellationInsertBuilder,
     mockFrom,
     mockGetClaims,
@@ -60,6 +56,15 @@ vi.mock("@/services/supabase/server", () => ({
   createClient: vi.fn().mockResolvedValue({
     auth: { getClaims: mockGetClaims },
   }),
+}));
+
+const { mockHasOrgPermission } = vi.hoisted(() => ({
+  mockHasOrgPermission: vi.fn(),
+}));
+
+vi.mock("@/services/supabase/permission", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/services/supabase/permission")>()),
+  hasOrgPermission: mockHasOrgPermission,
 }));
 
 vi.mock("next/headers", () => ({
@@ -79,7 +84,7 @@ const USER_ID = "aaaaaaaa-0000-0000-0000-000000000001";
 const ORG_ID = "bbbbbbbb-0000-0000-0000-000000000001";
 const TOUR_ID = "cccccccc-0000-0000-0000-000000000001";
 
-const APPROVED_ORG = { id: ORG_ID, approval_status: "approved" };
+const APPROVED_ORG = { id: ORG_ID, approved_at: "2026-01-01T00:00:00Z" };
 
 function makeRequest(body: unknown, orgId = ORG_ID, id = TOUR_ID): NextRequest {
   return new NextRequest(
@@ -124,7 +129,7 @@ beforeEach(() => {
   vi.setSystemTime(TODAY);
   setUser();
   setThen(mockOrgBuilder, APPROVED_ORG);
-  setThen(mockMembershipBuilder, { roles: { name: "admin" } });
+  mockHasOrgPermission.mockResolvedValue(true);
   setThen(mockTournamentFetchBuilder, {
     id: TOUR_ID,
     status: "published",
@@ -136,7 +141,7 @@ beforeEach(() => {
     tournament_id: TOUR_ID,
     status: "pending",
     reason: "Venue fell through",
-    created_at: "2026-06-01T00:00:00Z",
+    requested_at: "2026-06-01T00:00:00Z",
   });
 });
 
@@ -152,6 +157,15 @@ describe("POST .../tournaments/[id]/cancel", () => {
       params: Promise.resolve({ orgId: ORG_ID, id: TOUR_ID }),
     });
     expect(res.status).toBe(401);
+  });
+
+  it("returns 403 without tournament.cancel", async () => {
+    mockHasOrgPermission.mockResolvedValue(false);
+    const res = await POST(makeRequest({ reason: "Venue unavailable" }), {
+      params: Promise.resolve({ orgId: ORG_ID, id: TOUR_ID }),
+    });
+    expect(res.status).toBe(403);
+    expect(mockHasOrgPermission).toHaveBeenCalledWith(ORG_ID, "tournament.cancel");
   });
 
   it("returns 400 when reason is missing/blank", async () => {
@@ -175,19 +189,6 @@ describe("POST .../tournaments/[id]/cancel", () => {
         reason: "Venue fell through",
       }),
     );
-  });
-
-  it("lets a tournament still waiting for its prize pool be cancelled", async () => {
-    setThen(mockTournamentFetchBuilder, {
-      id: TOUR_ID,
-      status: "pending_funding",
-      start_date: "2026-08-01",
-      end_date: "2026-08-03",
-    });
-    const res = await POST(makeRequest({ reason: "Sponsor pulled out" }), {
-      params: Promise.resolve({ orgId: ORG_ID, id: TOUR_ID }),
-    });
-    expect(res.status).toBe(201);
   });
 
   it("returns 409 when the tournament is not published", async () => {

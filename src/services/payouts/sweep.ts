@@ -9,6 +9,7 @@ import {
   MIN_PAYOUT_CENTS,
   PAYOUT_CONCURRENCY,
   PAYOUT_HOLD_DAYS,
+  PAYOUT_MAX_FAILURES,
   PAYOUT_STUCK_HOURS,
 } from "./constants";
 import { type ExecutePayoutResult, executePayout } from "./execute";
@@ -37,7 +38,7 @@ function emptyTally(): OutcomeTally {
   };
 }
 
-export class PayoutPassError extends Error {
+class PayoutPassError extends Error {
   constructor(message: string, cause: unknown) {
     super(message, { cause });
     this.name = "PayoutPassError";
@@ -131,6 +132,7 @@ async function reconcileFromChip(
 }
 
 export async function reconcileStuckPayouts(
+  short: string[],
   now: Date = new Date(),
 ): Promise<PassStats> {
   const cutoff = new Date(now.getTime() - PAYOUT_STUCK_HOURS * 3_600_000);
@@ -139,8 +141,8 @@ export async function reconcileStuckPayouts(
     .select("id, chip_send_instruction_id")
     .eq("status", "processing")
     .is("processed_at", null)
-    .lt("updated_at", cutoff.toISOString())
-    .order("updated_at", { ascending: true });
+    .lt("sent_at", cutoff.toISOString())
+    .order("sent_at", { ascending: true });
   if (error) {
     throw new PayoutPassError("failed to load stuck payouts", error);
   }
@@ -152,19 +154,20 @@ export async function reconcileStuckPayouts(
     (row) => `stuck payout ${row.id}`,
     (row) =>
       row.chip_send_instruction_id === null
-        ? executePayout(row.id)
+        ? executePayout(row.id, { short })
         : reconcileFromChip(row.id, row.chip_send_instruction_id),
     stats,
   );
   return stats;
 }
 
-export async function retryPendingPayouts(): Promise<PassStats> {
+export async function retryPendingPayouts(
+  short: string[],
+): Promise<PassStats> {
   const { data, error } = await supabaseAdmin
     .from("payouts")
     .select("id")
     .eq("status", "pending")
-    .eq("approval", "approved")
     .is("processed_at", null)
     .order("created_at", { ascending: true });
   if (error) {
@@ -176,7 +179,7 @@ export async function retryPendingPayouts(): Promise<PassStats> {
   await tallyInBatches(
     rows,
     (row) => `pending payout ${row.id}`,
-    (row) => executePayout(row.id),
+    (row) => executePayout(row.id, { short }),
     stats,
   );
   return stats;
@@ -190,6 +193,7 @@ interface PayableTournament {
 async function payTournament(
   tournament: PayableTournament,
   counters: { queued: number },
+  short: string[],
 ): Promise<ExecutePayoutResult> {
   const tournamentId = tournament.tournament_id;
   const { data: payoutId, error } = await supabaseAdmin.rpc("queue_payout", {
@@ -219,17 +223,20 @@ async function payTournament(
   }
 
   counters.queued++;
-  const outcome = await executePayout(payoutId as string);
+  const outcome = await executePayout(payoutId as string, { short });
   console.info(
     `Payout sweep: queued payout ${String(payoutId)} for tournament ${tournamentId} (${tournament.available_cents} cents available): ${outcome}`,
   );
   return outcome;
 }
 
-export async function sweepPayableTournaments(): Promise<SweepStats> {
+export async function sweepPayableTournaments(
+  short: string[],
+): Promise<SweepStats> {
   const { data, error } = await supabaseAdmin.rpc("list_payable_tournaments", {
     p_hold_days: PAYOUT_HOLD_DAYS,
     p_min_cents: MIN_PAYOUT_CENTS,
+    p_max_failures: PAYOUT_MAX_FAILURES,
   });
   if (error) {
     throw new PayoutPassError("list_payable_tournaments failed", error);
@@ -241,7 +248,7 @@ export async function sweepPayableTournaments(): Promise<SweepStats> {
   await tallyInBatches(
     tournaments,
     (t) => `tournament ${t.tournament_id}`,
-    (t) => payTournament(t, counters),
+    (t) => payTournament(t, counters, short),
     tally,
   );
   return { swept: tournaments.length, queued: counters.queued, ...tally };

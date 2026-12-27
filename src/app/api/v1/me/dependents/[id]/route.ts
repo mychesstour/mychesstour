@@ -7,7 +7,9 @@ import { withAuditContext } from "@/services/supabase/audit-context";
 import { internalErrorResponse } from "@/lib/http/internal-error";
 import { isUnderAdultAge } from "@/lib/auth/adult-age";
 import {
+  checkNationalIdListed,
   checkPlayerIdsAvailable,
+  splitProfileUpdate,
   playerIdConflictResponse,
   resolveNewFideId,
   validateProfileFields,
@@ -142,7 +144,13 @@ async function handlePatch(
   );
   if (idTaken) return idTaken;
 
-  let fideFields = {};
+  const unlisted = await checkNationalIdListed(
+    update,
+    dependent,
+    "PATCH /api/v1/me/dependents/[id]",
+  );
+  if (unlisted) return unlisted;
+
   if (update.fide_id != null && update.fide_id !== dependent.fide_id) {
     const fide = await resolveNewFideId(
       request,
@@ -151,13 +159,13 @@ async function handlePatch(
       async () => dependent,
     );
     if (!fide.ok) return fide.response;
-    fideFields = fide.fields;
   }
 
-  if (Object.keys(update).length > 0) {
+  const { players: playerUpdate, details } = splitProfileUpdate(update);
+  if (Object.keys(playerUpdate).length > 0) {
     const { error } = await supabaseAdmin
-      .from("player_profiles")
-      .update({ ...update, ...fideFields })
+      .from("players")
+      .update(playerUpdate)
       .eq("id", dependent.id);
     if (error) {
       return (
@@ -170,15 +178,18 @@ async function handlePatch(
     }
   }
 
-  if (contactEmailUpdate !== null) {
+  const detailsUpdate =
+    contactEmailUpdate === null
+      ? details
+      : { ...details, contact_email: contactEmailUpdate.value };
+  if (Object.keys(detailsUpdate).length > 0) {
     const { error } = await supabaseAdmin
-      .from("player_profiles")
-      .update({ contact_email: contactEmailUpdate.value })
-      .eq("id", dependent.id)
-      .is("user_id", null);
+      .from("player_details")
+      .update(detailsUpdate)
+      .eq("player_id", dependent.id);
     if (error) {
       return internalErrorResponse(
-        "PATCH /api/v1/me/dependents/[id]: contact email update failed",
+        "PATCH /api/v1/me/dependents/[id]: details update failed",
         error,
       );
     }

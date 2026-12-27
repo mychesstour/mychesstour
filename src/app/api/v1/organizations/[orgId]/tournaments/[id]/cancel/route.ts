@@ -26,6 +26,7 @@ async function handlePost(
   const auth = await authorizeTournamentManager(
     orgId,
     id,
+    "tournament.cancel",
     "cancel tournaments",
   );
   if (!auth.ok) return auth.response;
@@ -73,13 +74,7 @@ async function handlePost(
     );
   }
 
-  // A tournament waiting for its prize pool (pending_funding) is published as
-  // far as the organizer is concerned, and may need cancelling just the same:
-  // a sponsor who never pays is the usual reason.
-  if (
-    (tournament.status !== "published" && tournament.status !== "pending_funding") ||
-    !hasDates(tournament)
-  ) {
+  if (tournament.status !== "published" || !hasDates(tournament)) {
     return NextResponse.json(
       {
         error: {
@@ -119,11 +114,11 @@ async function handlePost(
       requested_by: auth.userId,
       reason,
     })
-    .select("id, tournament_id, status, reason, created_at")
+    .select("id, tournament_id, status, reason, requested_at")
     .single();
 
   if (insertError) {
-    // Partial unique index (one pending request per tournament) → 23505.
+    // Partial unique index (one request per tournament not rejected) → 23505.
     if (insertError.code === "23505") {
       return NextResponse.json(
         {

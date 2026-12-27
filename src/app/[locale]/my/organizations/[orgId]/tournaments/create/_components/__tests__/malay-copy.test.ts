@@ -23,8 +23,13 @@ describe("organizer tournament wizard in Bahasa Malaysia", () => {
     expect(
       describeTerms({
         rate: 8,
+        minCents: 0,
         fixed: false,
-        next: { rate: 10, effectiveAt: "2027-03-01T00:00:00+08:00" },
+        next: {
+          rate: 10,
+          minCents: 0,
+          effectiveAt: "2027-03-01T00:00:00+08:00",
+        },
       }),
     ).toEqual([
       "8% sekarang. 10% untuk kejohanan yang diterbitkan mulai 1 Mac 2027.",
@@ -35,19 +40,15 @@ describe("organizer tournament wizard in Bahasa Malaysia", () => {
   it("explains why the wizard is locked", () => {
     const t = malayTranslator("Wizard.lockReason");
     expect(t("ongoing")).toBe(
-      "Kejohanan ini telah bermula. Hanya penerangan masih boleh disunting.",
+      "Kejohanan ini telah bermula dan tidak boleh disunting lagi.",
     );
   });
 
   it("names fee tiers and restriction kinds", () => {
     const t = malayTranslator("Wizard");
-    expect(t("tierTypes.early_bird")).toBe("Awal");
+    expect(t("tierTypes.nationality")).toBe("Kewarganegaraan");
+    expect(t("fees.period.early")).toBe("Awal");
     expect(t("restrictionKinds.max_rating")).toBe("Rating Maksimum");
-  });
-
-  it("counts payment links sent to sponsors", () => {
-    const t = malayTranslator("OrgPrizePool");
-    expect(t("sent", { count: 2 })).toBe("2 pautan pembayaran dihantar.");
   });
 
   it("states the capacity floor once a player has paid", () => {

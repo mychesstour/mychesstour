@@ -91,18 +91,30 @@ const FULL_APPLICATION = {
   links: { website: "https://penangchess.org", facebook: "fb.com/penang" },
   email: "penang@chess.my",
   phone: "+60123456789",
-  past_tournament_refs: "Penang Open 2025 — 80 participants",
-  approval_status: "pending",
-  rejection_reason: null,
   created_at: "2026-02-22T10:00:00Z",
-  reviewed_at: null,
+  applications: [
+    {
+      id: 1,
+      status: "rejected",
+      review_note: "Missing SSM",
+      reviewed_at: "2026-02-20T10:00:00Z",
+      past_tournament_refs: null,
+    },
+    {
+      id: 2,
+      status: "pending",
+      review_note: null,
+      reviewed_at: null,
+      past_tournament_refs: "Penang Open 2025 — 80 participants",
+    },
+  ],
   applicant: {
     id: "cccccccc-0000-0000-0000-000000000001",
     first_name: "Lee",
     last_name: "Wei Hao",
     email: "weihao@gmail.com",
     created_at: "2026-01-15T00:00:00Z",
-    player_profiles: {
+    players: {
       fide_id: 5834567,
       fide_rating: { standard: 1923, rapid: 1900 },
       title: "FM",
@@ -182,6 +194,20 @@ describe("GET /api/v1/admin/applications/:id", () => {
       const json = await res.json();
       expect(json.error.code).toBe("VALIDATION_ERROR");
     });
+  });
+
+  it("answers with the latest application's status and references", async () => {
+    const res = await GET(makeGetRequest(), {
+      params: Promise.resolve({ id: APP_ID }),
+    });
+    const { data } = await res.json();
+    expect(data).toMatchObject({
+      status: "pending",
+      review_note: null,
+      reviewed_at: null,
+      past_tournament_refs: "Penang Open 2025 — 80 participants",
+    });
+    expect(data).not.toHaveProperty("applications");
   });
 
   // ── Authentication ────────────────────────────────────────────────────────
@@ -282,7 +308,7 @@ describe("PATCH /api/v1/admin/applications/:id", () => {
       data: {
         id: APP_ID,
         name: "Penang Chess Club",
-        approval_status: "approved",
+        status: "approved",
         reviewed_at: "2026-05-01T00:00:00Z",
       },
       error: null,
@@ -321,25 +347,74 @@ describe("PATCH /api/v1/admin/applications/:id", () => {
       expect(json.error.code).toBe("VALIDATION_ERROR");
     });
 
-    it("returns 400 when rejection_reason is blank", async () => {
+    it("returns 400 when review_note is blank on a rejection", async () => {
       const res = await PATCH(
-        makePatchRequest(APP_ID, { action: "reject", rejection_reason: "   " }),
+        makePatchRequest(APP_ID, { action: "reject", review_note: "   " }),
         { params: Promise.resolve({ id: APP_ID }) },
       );
       expect(res.status).toBe(400);
     });
 
-    it("returns 400 when rejection_reason is a non-string type", async () => {
+    it("returns 400 when review_note is a non-string type", async () => {
       const res = await PATCH(
         makePatchRequest(APP_ID, {
           action: "reject",
-          rejection_reason: {} as unknown as string,
+          review_note: {} as unknown as string,
         }),
         { params: Promise.resolve({ id: APP_ID }) },
       );
       expect(res.status).toBe(400);
       const json = await res.json();
       expect(json.error.code).toBe("VALIDATION_ERROR");
+    });
+
+    it("returns 400 when sports_body_verified isn't a boolean", async () => {
+      const res = await PATCH(
+        makePatchRequest(APP_ID, {
+          action: "approve",
+          sports_body_verified: "yes",
+        }),
+        { params: Promise.resolve({ id: APP_ID }) },
+      );
+      expect(res.status).toBe(400);
+      expect(mockAdminRpc).not.toHaveBeenCalled();
+    });
+
+    it("passes the review note and the sports-body answer on approval", async () => {
+      await PATCH(
+        makePatchRequest(APP_ID, {
+          action: "approve",
+          review_note: " Checked the MSN letter ",
+          sports_body_verified: true,
+        }),
+        { params: Promise.resolve({ id: APP_ID }) },
+      );
+      expect(mockAdminRpc).toHaveBeenCalledWith(
+        "review_organization_application",
+        expect.objectContaining({
+          p_action: "approve",
+          p_review_note: "Checked the MSN letter",
+          p_sports_body_verified: true,
+        }),
+      );
+    });
+
+    it("never marks a rejection as a verified sports body", async () => {
+      await PATCH(
+        makePatchRequest(APP_ID, {
+          action: "reject",
+          review_note: "Not a sports body",
+          sports_body_verified: true,
+        }),
+        { params: Promise.resolve({ id: APP_ID }) },
+      );
+      expect(mockAdminRpc).toHaveBeenCalledWith(
+        "review_organization_application",
+        expect.objectContaining({
+          p_review_note: "Not a sports body",
+          p_sports_body_verified: false,
+        }),
+      );
     });
   });
 
@@ -376,7 +451,7 @@ describe("PATCH /api/v1/admin/applications/:id", () => {
       });
       expect(res.status).toBe(200);
       const json = await res.json();
-      expect(json.data.approval_status).toBe("approved");
+      expect(json.data.status).toBe("approved");
     });
 
     it("registers the payout bank account with CHIP Send after the response", async () => {
@@ -454,7 +529,7 @@ describe("PATCH /api/v1/admin/applications/:id", () => {
         data: {
           id: APP_ID,
           name: "Penang Chess Club",
-          approval_status: "rejected",
+          status: "rejected",
           reviewed_at: "2026-05-01T00:00:00Z",
         },
         error: null,
@@ -462,20 +537,20 @@ describe("PATCH /api/v1/admin/applications/:id", () => {
       const res = await PATCH(
         makePatchRequest(APP_ID, {
           action: "reject",
-          rejection_reason: "Insufficient information",
+          review_note: "Insufficient information",
         }),
         { params: Promise.resolve({ id: APP_ID }) },
       );
       expect(res.status).toBe(200);
       const json = await res.json();
-      expect(json.data.approval_status).toBe("rejected");
+      expect(json.data.status).toBe("rejected");
     });
 
     it("does not register a bank account for a rejected application", async () => {
       await PATCH(
         makePatchRequest(APP_ID, {
           action: "reject",
-          rejection_reason: "Insufficient information",
+          review_note: "Insufficient information",
         }),
         { params: Promise.resolve({ id: APP_ID }) },
       );
@@ -487,7 +562,7 @@ describe("PATCH /api/v1/admin/applications/:id", () => {
       await PATCH(
         makePatchRequest(APP_ID, {
           action: "reject",
-          rejection_reason: "Insufficient information",
+          review_note: "Insufficient information",
         }),
         { params: Promise.resolve({ id: APP_ID }) },
       );
@@ -510,15 +585,15 @@ describe("PATCH /api/v1/admin/applications/:id", () => {
       expect(res.status).toBe(404);
     });
 
-    it("returns 409 when approving an application that was already rejected", async () => {
-      // It goes back to review only when the applicant amends and resubmits
-      // it (#582).
+    it("returns 409 when the applicant's account is gone", async () => {
+      // There is no one to make owner, so the admin rejects it instead of
+      // approving an organization without staff.
       mockAdminRpc.mockResolvedValue({
         data: null,
         error: {
           code: "P0001",
           message:
-            "APPLICATION_REJECTED: a rejected application cannot be approved; the applicant must amend and resubmit it",
+            "APPLICANT_GONE: the applicant's account no longer exists",
         },
       });
       const res = await PATCH(makePatchRequest(), {
@@ -526,7 +601,7 @@ describe("PATCH /api/v1/admin/applications/:id", () => {
       });
       expect(res.status).toBe(409);
       const json = await res.json();
-      expect(json.error.code).toBe("APPLICATION_REJECTED");
+      expect(json.error.code).toBe("APPLICANT_GONE");
       await runAfterCallbacks();
       expect(mockRegisterBank).not.toHaveBeenCalled();
       expect(mockNotifyReviewed).not.toHaveBeenCalled();
@@ -554,7 +629,7 @@ describe("PATCH /api/v1/admin/applications/:id", () => {
 
     it("sends nothing again when an approved application is approved twice", async () => {
       mockAdminRpc.mockResolvedValue({
-        data: { id: APP_ID, approval_status: "approved", already_reviewed: true },
+        data: { id: APP_ID, status: "approved", already_reviewed: true },
         error: null,
       });
       const res = await PATCH(makePatchRequest(), {

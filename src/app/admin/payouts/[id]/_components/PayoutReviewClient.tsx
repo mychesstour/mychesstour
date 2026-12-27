@@ -9,20 +9,9 @@ import BankHolderNameCheck from "@/components/BankHolderNameCheck";
 import { formatRinggit } from "@/services/payouts/format";
 import type { PayoutReview } from "@/services/payouts/review";
 import ResendPayoutButton from "../../_components/ResendPayoutButton";
+import { ORG_ENTITY_LABELS } from "@/lib/reference/org-entity";
 
-const ENTITY_LABELS: Record<string, string> = {
-  company: "Company (Sdn Bhd / Enterprise)",
-  society: "Society / Association",
-  individual: "Individual organizer",
-};
-
-const DOC_LABELS: Record<string, string> = {
-  ssm: "SSM registration",
-  ros: "ROS registration",
-  authorization_letter: "Authorization letter",
-  identity_document: "Identity document",
-  other: "Other supporting document",
-};
+const ENTITY_LABELS: Record<string, string> = ORG_ENTITY_LABELS;
 
 const BANK_STATUS_LABELS: Record<string, string> = {
   pending: "Awaiting verification",
@@ -32,7 +21,7 @@ const BANK_STATUS_LABELS: Record<string, string> = {
 };
 
 const APPROVAL_CONFIG: Record<
-  PayoutReview["approval"],
+  PayoutReview["request_status"],
   { label: string; className: string }
 > = {
   pending: {
@@ -152,10 +141,10 @@ export default function PayoutReviewClient({ review }: { review: PayoutReview })
 
   const { cap, organization: org, tournament } = review;
   const remainingEarly = Math.max(0, cap.ceiling_cents - cap.early_committed_cents);
-  const isPendingReview = review.approval === "pending";
-  const approval = APPROVAL_CONFIG[review.approval];
+  const isPendingReview = review.request_status === "pending";
+  const approval = APPROVAL_CONFIG[review.request_status];
 
-  function submit(body: { action: "approve" | "reject"; rejection_reason?: string }) {
+  function submit(body: { action: "approve" | "reject"; review_note?: string }) {
     setActionError(null);
     setMessage(null);
     startTransition(async () => {
@@ -189,7 +178,7 @@ export default function PayoutReviewClient({ review }: { review: PayoutReview })
       setActionError("Please provide a rejection reason.");
       return;
     }
-    submit({ action: "reject", rejection_reason: rejectionReason.trim() });
+    submit({ action: "reject", review_note: rejectionReason.trim() });
   }
 
   return (
@@ -203,7 +192,7 @@ export default function PayoutReviewClient({ review }: { review: PayoutReview })
           ← Back
         </Link>
         <h1 className="font-cinzel text-text-primary text-2xl font-bold tracking-wide">
-          {review.kind === "early" ? "Early payout" : "Payout"}: {tournament.name}
+          Early payout: {tournament.name}
         </h1>
         <span
           className={`font-cinzel rounded-md px-2.5 py-1 text-xs font-bold tracking-widest whitespace-nowrap uppercase ${approval.className}`}
@@ -220,7 +209,7 @@ export default function PayoutReviewClient({ review }: { review: PayoutReview })
               <strong className="text-text-primary">
                 {formatRinggit(review.amount_cents)}
               </strong>{" "}
-              requested {formatInstant(review.created_at)}
+              requested {formatInstant(review.requested_at)}
               {review.requested_by && (
                 <>
                   {" "}
@@ -320,26 +309,36 @@ export default function PayoutReviewClient({ review }: { review: PayoutReview })
           <p className="font-lato text-text-muted text-sm">
             Approved, but not out with CHIP yet. Retrying re-checks everything first.
           </p>
-          <ResendPayoutButton payoutId={review.id} />
+          {review.payout_id && <ResendPayoutButton payoutId={review.payout_id} />}
         </div>
       )}
 
-      {review.approval === "rejected" && review.rejection_reason && (
+      {review.can_retry && (
+        <div className="card mb-4 flex flex-wrap items-center justify-between gap-3 px-5 py-4">
+          <p className="font-lato text-text-muted text-sm">
+            The transfer failed. Retrying sends this request again without a new
+            review, after re-checking what can be paid early.
+          </p>
+          <ResendPayoutButton
+            retry={{ tournamentId: review.tournament.id, requestId: review.id }}
+          />
+        </div>
+      )}
+
+      {review.request_status === "rejected" && review.review_note && (
         <div className="bg-danger/10 border-danger/20 mb-4 rounded-lg border p-4">
           <p className="font-lato text-danger mb-1 text-xs font-semibold tracking-wide uppercase">
             Rejection Reason
           </p>
-          <p className="font-lato text-text-primary text-sm">{review.rejection_reason}</p>
+          <p className="font-lato text-text-primary text-sm">{review.review_note}</p>
         </div>
       )}
 
       <Section title="Request">
         <DetailRow label="Amount">
-          {formatRinggit(review.settled_amount_cents ?? review.amount_cents)}
+          {formatRinggit(review.amount_cents)}
         </DetailRow>
-        {review.request_seq !== null && (
-          <DetailRow label="Request">{review.request_seq} of 2</DetailRow>
-        )}
+        <DetailRow label="Request">{review.request_seq} of 2</DetailRow>
         <DetailRow label="Reason">
           {review.reason ? (
             <span className="whitespace-pre-wrap">{review.reason}</span>
@@ -348,7 +347,7 @@ export default function PayoutReviewClient({ review }: { review: PayoutReview })
           )}
         </DetailRow>
         <DetailRow label="Requested">
-          {formatInstant(review.created_at)}
+          {formatInstant(review.requested_at)}
           {review.requested_by && (
             <span className="text-text-muted">
               {" "}
@@ -439,7 +438,7 @@ export default function PayoutReviewClient({ review }: { review: PayoutReview })
       <Section title="Recipient">
         <DetailRow label="Organization">
           {org.name}{" "}
-          <span className="text-text-muted">({org.approval_status})</span>
+          <span className="text-text-muted">({org.application_status})</span>
         </DetailRow>
         <DetailRow label="Entity Type">
           {org.entity_type ? (
@@ -472,7 +471,7 @@ export default function PayoutReviewClient({ review }: { review: PayoutReview })
             <DetailRow label="Account Holder">{review.bank_account.account_holder}</DetailRow>
             <DetailRow label="Bank's Holder Name">
               <BankHolderNameCheck
-                bankHolderName={review.bank_account.bank_holder_name}
+                bankHolderName={review.bank_account.chip_bank_holder_name}
                 check={review.bank_account.name_check}
                 underReview={review.bank_account.status === "name_mismatch"}
               />
@@ -508,9 +507,6 @@ export default function PayoutReviewClient({ review }: { review: PayoutReview })
           <div className="flex flex-col gap-1">
             {review.documents.map((doc) => (
               <span key={doc.id} className="font-lato text-sm">
-                <span className="text-text-muted">
-                  {DOC_LABELS[doc.doc_type] ?? doc.doc_type}:
-                </span>{" "}
                 {doc.url ? (
                   <a
                     href={doc.url}
