@@ -57,6 +57,14 @@ export function lateFrom(
   return new Date(Math.round(deadline - hoursBefore * HOUR_MS)).toISOString();
 }
 
+export function lateStartOf(
+  late: FeesData["late"],
+  registrationDeadline: string | null,
+): string | null {
+  if (!late) return null;
+  return late.startedAt ?? lateFrom(registrationDeadline, late.hoursBefore);
+}
+
 export function hoursBeforeDeadline(
   registrationDeadline: string | null,
   start: string,
@@ -125,9 +133,7 @@ export function toEntryFees(
   const early = data.earlyBird
     ? earlyBirdUntil(data.earlyBird, timeZone)
     : null;
-  const late = data.late
-    ? lateFrom(registrationDeadline, data.late.hoursBefore)
-    : null;
+  const late = lateStartOf(data.late, registrationDeadline);
 
   const feeOf = (tier: FeeTier | null): EntryFeeInput => {
     const { earlyBirdDiscountCents, lateFeeCents } = offsetsOf(data, tier);
@@ -165,6 +171,7 @@ export function fromEntryFees(
   rows: readonly EntryFee[] | null | undefined,
   timeZone: string = DEFAULT_TIME_ZONE,
   registrationDeadline: string | null = null,
+  publishedAsOf: Date | null = null,
 ): FeesData {
   const fees = sortedEntryFees(rows).map(entryFeeInputOf);
   const paid = fees.filter((fee) => fee.amount_cents > 0);
@@ -203,6 +210,10 @@ export function fromEntryFees(
               registrationDeadline,
               late.late_from,
             ),
+            ...(publishedAsOf &&
+              publishedAsOf >= new Date(late.late_from) && {
+                startedAt: late.late_from,
+              }),
           }
         : null,
     tiers: [],

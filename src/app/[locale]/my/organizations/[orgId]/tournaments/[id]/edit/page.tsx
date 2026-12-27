@@ -170,6 +170,7 @@ function buildInitialData(t: TournamentForEdit): PersistedState {
     t.entry_fees,
     timeZone,
     t.registration_deadline,
+    t.status === "published" ? new Date() : null,
   );
 
   const prizesData = fromPrizeCategories(t.prizes);

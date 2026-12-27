@@ -56,6 +56,18 @@ describe("validateFees", () => {
     expect(start(24 - 1 / 60)).toBe("lateStartWindow");
   });
 
+  it("lets a late price that has started be further from the deadline", () => {
+    const late = {
+      ...LATE,
+      hoursBefore: 288,
+      startedAt: "2098-12-28T04:00:00.000Z",
+    };
+    expect(check({ late })).toEqual({ tiers: {} });
+    expect(check({ earlyBird: EARLY, late }).earlyBirdEnd).toBe(
+      "earlyBirdAfterLate",
+    );
+  });
+
   it("needs the late fee, and a deadline to count it back from", () => {
     expect(check({ late: { ...LATE, fee: "" } }).lateFee).toBe(
       "lateFeeRequired",

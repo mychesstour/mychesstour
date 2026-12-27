@@ -190,7 +190,9 @@ REVOKE EXECUTE ON FUNCTION check_tournament_schedule_dates() FROM PUBLIC, anon, 
 -- registration_deadline), every fee's periods fit the tournament
 -- (trg_tournament_entry_fees_periods):
 --   early_bird_until <= registration_deadline,
---   late_from 24 to 72 hours before registration_deadline.
+--   late_from 24 to 72 hours before registration_deadline; a late price a
+--   published tournament has already started may be further from it, because
+--   the deadline can move later after that (shift_tournament_late_fees).
 -- A draft without a deadline yet skips the comparisons it can't make.
 CREATE FUNCTION check_tournament_entry_fee_periods()
 RETURNS trigger
@@ -200,15 +202,17 @@ AS $$
 DECLARE
   v_id       uuid := (to_jsonb(NEW) ->> CASE WHEN TG_TABLE_NAME = 'tournaments' THEN 'id' ELSE 'tournament_id' END)::uuid;
   v_deadline timestamptz;
+  v_status   tournament_status;
   v_fee      smallint;
 BEGIN
-  SELECT registration_deadline INTO v_deadline FROM tournaments WHERE id = v_id;
+  SELECT registration_deadline, status INTO v_deadline, v_status FROM tournaments WHERE id = v_id;
 
   SELECT f.id INTO v_fee
   FROM tournament_entry_fees f
   WHERE f.tournament_id = v_id
     AND (f.early_bird_until > v_deadline
-         OR f.late_from < v_deadline - interval '72 hours'
+         OR (f.late_from < v_deadline - interval '72 hours'
+             AND NOT (v_status = 'published' AND f.late_from <= now()))
          OR f.late_from > v_deadline - interval '24 hours')
   ORDER BY f.id
   LIMIT 1;
@@ -228,7 +232,9 @@ REVOKE EXECUTE ON FUNCTION check_tournament_entry_fee_periods() FROM PUBLIC, ano
 -- The late price keeps its distance from the registration deadline: moving
 -- the deadline moves every fee's late_from by the same amount, also once the
 -- fees are frozen (#1104), because the deadline stays editable until the
--- start. An approved reschedule moves the fees itself.
+-- start. Once a published tournament's late price has started it stays on:
+-- players have paid it, and moving it would let later ones pay less. An
+-- approved reschedule moves the fees itself.
 CREATE FUNCTION shift_tournament_late_fees()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -236,7 +242,9 @@ SECURITY DEFINER
 SET search_path = public
 AS $$
 DECLARE
-  v_shift interval := NEW.registration_deadline - OLD.registration_deadline;
+  v_shift   interval := NEW.registration_deadline - OLD.registration_deadline;
+  -- Fees whose late price started by then keep it.
+  v_started timestamptz := CASE WHEN OLD.status = 'published' THEN now() ELSE '-infinity' END;
 BEGIN
   IF v_shift IS NULL
      OR COALESCE(current_setting('app.reschedule_tournament_id', true), '') = NEW.id::text THEN
@@ -245,7 +253,7 @@ BEGIN
 
   IF EXISTS (
     SELECT 1 FROM tournament_entry_fees
-    WHERE tournament_id = NEW.id AND early_bird_until > late_from + v_shift
+    WHERE tournament_id = NEW.id AND late_from > v_started AND early_bird_until > late_from + v_shift
   ) THEN
     RAISE EXCEPTION 'ENTRY_FEE_PERIODS: the new deadline of tournament % starts the late price before the early bird ends', NEW.id
       USING ERRCODE = '23514';
@@ -253,7 +261,7 @@ BEGIN
 
   UPDATE tournament_entry_fees
   SET late_from = late_from + v_shift
-  WHERE tournament_id = NEW.id AND late_from IS NOT NULL;
+  WHERE tournament_id = NEW.id AND late_from > v_started;
   RETURN NULL;
 END;
 $$;

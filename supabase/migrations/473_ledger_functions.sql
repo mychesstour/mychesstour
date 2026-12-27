@@ -192,8 +192,16 @@ BEGIN
   END IF;
 
   UPDATE tournament_entry_fees
-  SET early_bird_until = LEAST(early_bird_until + make_interval(days => v_shift), v_new_deadline),
-      late_from        = late_from + (v_new_deadline - v_tournament.registration_deadline)
+  -- LEAST and GREATEST skip NULLs, which would give a period to a fee without one.
+  SET early_bird_until = CASE WHEN early_bird_until IS NOT NULL THEN
+                           LEAST(early_bird_until + make_interval(days => v_shift), v_new_deadline)
+                         END,
+      -- A late price kept on while the deadline moved may be over 72 hours
+      -- from it; it starts again within the 72 hours.
+      late_from        = CASE WHEN late_from IS NOT NULL THEN
+                           GREATEST(late_from + (v_new_deadline - v_tournament.registration_deadline),
+                                    v_new_deadline - interval '72 hours')
+                         END
   WHERE tournament_id = v_tournament.id
     AND (early_bird_until IS NOT NULL OR late_from IS NOT NULL);
 

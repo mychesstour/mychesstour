@@ -125,7 +125,11 @@ export interface FeesData {
     until: string;
     source?: string;
   } | null;
-  late: { fee: number | ""; hoursBefore: number | null } | null;
+  late: {
+    fee: number | "";
+    hoursBefore: number | null;
+    startedAt?: string;
+  } | null;
   sameOffsets: boolean;
   tiers: FeeTier[];
   preservedFees: EntryFeeInput[];

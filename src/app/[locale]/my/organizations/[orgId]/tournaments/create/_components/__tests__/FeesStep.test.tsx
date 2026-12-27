@@ -13,27 +13,36 @@ import {
   TournamentWizardProvider,
   useTournamentWizard,
 } from "../TournamentWizardContext";
+import { NO_FEES } from "../entryFees";
+import type { FeesData } from "../../types";
 
 const DATES = {
   startDate: "2099-09-10",
   registrationDeadline: "2099-09-09T12:00",
 };
 
-function Ready({ children }: { children: React.ReactNode }) {
+function Ready({
+  children,
+  fees,
+}: {
+  children: React.ReactNode;
+  fees?: FeesData;
+}) {
   const wizard = useTournamentWizard();
-  const { isHydrated, formatData, setFormatData } = wizard;
+  const { isHydrated, formatData, setFormatData, setFeesData } = wizard;
   React.useEffect(() => {
     if (isHydrated && !formatData.startDate) {
       setFormatData((f) => ({ ...f, ...DATES }));
+      if (fees) setFeesData(fees);
     }
-  }, [isHydrated, formatData.startDate, setFormatData]);
+  }, [isHydrated, formatData.startDate, setFormatData, setFeesData, fees]);
   return isHydrated && formatData.startDate ? children : null;
 }
 
-function renderFees() {
+function renderFees(fees?: FeesData) {
   render(
     <TournamentWizardProvider orgId="org-1" commission={null}>
-      <Ready>
+      <Ready fees={fees}>
         <FeesStep />
       </Ready>
     </TournamentWizardProvider>,
@@ -125,6 +134,27 @@ describe("FeesStep", () => {
       screen.getByRole("button", { name: "Remove Age-Based 1 fee" }),
     );
     expect(screen.queryByText("Age-Based 2")).toBeNull();
+  });
+
+  it("shows a late price that has started, and doesn't let its start change", () => {
+    renderFees({
+      ...NO_FEES,
+      standardFee: 50,
+      late: {
+        fee: 20,
+        hoursBefore: 288,
+        startedAt: "2099-08-28T04:00:00.000Z",
+      },
+    });
+    const start = screen.getByLabelText("Starts");
+    expect(start).toHaveProperty("value", "2099-08-28T12:00");
+    expect(start).toHaveProperty("disabled", true);
+    expect(
+      screen.getByText(
+        "The late price has started. It stays on, even if you move the registration deadline.",
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByText(/It moves with the deadline/)).toBeNull();
   });
 
   it("hides the checkbox until there is an early bird or a late fee", () => {

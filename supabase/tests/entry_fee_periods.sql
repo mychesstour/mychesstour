@@ -13,6 +13,11 @@
 --       and the next one fix the fee
 --   P5  a draft without a deadline yet skips the comparisons it can't make
 --   P6  update_tournament moves the deadline and the fees' periods in one edit
+--   P7  a published tournament's late price stays on once it has started: the
+--       deadline moves without it, the fees can be saved with it, and no other
+--       start in the past is accepted; a draft's still moves
+--   P8  approved new dates start a late price kept on again, within 72 hours
+--       of the new deadline, and a fee without an early bird gets none
 --
 -- The check is deferred to commit and this suite ROLLBACKs, so each scenario
 -- forces it with SET CONSTRAINTS ... IMMEDIATE.
@@ -70,6 +75,14 @@ DECLARE
   v_start    date := current_date + 30;
   v_round1   timestamptz;
   v_deadline timestamptz;
+  v_admin    uuid := test.account('periods-admin@test.local', 'Per', 'Admin');
+  v_payer    uuid := test.account('periods-payer@test.local', 'Per', 'Payer');
+  v_other    uuid := test.account('periods-other@test.local', 'Per', 'Other');
+  v_live     uuid;
+  v_soon     timestamptz := now() + interval '40 hours';
+  v_late     timestamptz := now() - interval '20 hours';
+  v_fee      jsonb;
+  v_request  integer;
 BEGIN
   PERFORM test.grant(v_owner, 'owner', v_org);
   v_round1   := v_start::timestamp AT TIME ZONE 'Asia/Kuala_Lumpur';
@@ -173,6 +186,66 @@ BEGIN
     RAISE EXCEPTION 'P6 FAIL: the deadline and the fee dates should be saved as sent';
   END IF;
   RAISE NOTICE 'P6 PASS — one edit moves the deadline, the early bird and the late price together';
+
+  -- ===== P7 ================================================================
+  INSERT INTO organization_pricing_plans (organization_id, plan) VALUES (v_org, 'standard');
+  INSERT INTO tournaments (
+    organization_id, name, venue_name, venue_state, venue_city,
+    start_date, end_date, registration_deadline, registration_closed_at,
+    time_control_category, rounds, format, base_minutes, increment_seconds,
+    status, slug, published_at
+  ) VALUES (
+    v_org, 'PERIODS LIVE', 'Venue', 'Selangor', 'Shah Alam',
+    v_start, v_start, v_soon, v_soon,
+    'rapid', 5, 'swiss', 20, 5,
+    'published', 'periods-live', now()
+  ) RETURNING id INTO v_live;
+  v_fee := jsonb_build_object('tier', 'standard', 'amount_cents', 5000,
+                              'late_from', v_late, 'late_fee_cents', 2000);
+  PERFORM pg_temp.accept(pg_temp.fee_sql(v_live, v_owner, v_fee));
+  PERFORM pg_temp.accept(format('SELECT update_tournament(%L, %L, %L, %L)', v_live, v_owner,
+    jsonb_build_object('registration_deadline', v_soon + interval '10 days',
+                       'registration_closed_at', v_soon + interval '10 days'),
+    jsonb_build_array(v_fee || jsonb_build_object('amount_cents', 6000))));
+  IF (SELECT late_from FROM tournament_entry_fees WHERE tournament_id = v_live) <> v_late THEN
+    RAISE EXCEPTION 'P7 FAIL: a late price that has started should stay on when the deadline moves';
+  END IF;
+  PERFORM pg_temp.expect_periods_error(format('SELECT update_tournament(%L, %L, ''{}'', %L)', v_live, v_owner,
+    jsonb_build_array(v_fee || jsonb_build_object('late_from', v_late - interval '1 hour'))), 'P7 another start in the past');
+  PERFORM pg_temp.expect_periods_error(pg_temp.fee_sql(v_live, v_owner,
+    v_fee || jsonb_build_object('late_from', now() + interval '1 hour')), 'P7 a start still to come, too early');
+  PERFORM start_checkout(v_payer, v_live, jsonb_build_array(jsonb_build_object('player_id', test.player_of(v_payer), 'entry_fee_id', 1)));
+  PERFORM pg_temp.accept(format(
+    'UPDATE tournaments SET registration_deadline = registration_deadline + interval ''5 days'', registration_closed_at = registration_deadline + interval ''5 days'' WHERE id = %L', v_live));
+  PERFORM start_checkout(v_other, v_live, jsonb_build_array(jsonb_build_object('player_id', test.player_of(v_other), 'entry_fee_id', 1)));
+  IF (SELECT array_agg(DISTINCT total_gross_cents) FROM checkout_attempts WHERE tournament_id = v_live) <> ARRAY[8000] THEN
+    RAISE EXCEPTION 'P7 FAIL: both players should pay the late price, before and after the deadline moved';
+  END IF;
+  UPDATE tournaments SET registration_deadline = v_soon WHERE id = v_draft;
+  PERFORM pg_temp.accept(pg_temp.fee_sql(v_draft, v_owner, v_fee));
+  PERFORM pg_temp.accept(format(
+    'UPDATE tournaments SET registration_deadline = registration_deadline + interval ''1 day'' WHERE id = %L', v_draft));
+  IF (SELECT late_from FROM tournament_entry_fees WHERE tournament_id = v_draft) <> v_late + interval '1 day' THEN
+    RAISE EXCEPTION 'P7 FAIL: a draft''s late price should move with the deadline, even from the past';
+  END IF;
+  RAISE NOTICE 'P7 PASS — a late price that has started stays on when the deadline moves';
+
+  -- ===== P8 ================================================================
+  PERFORM test.grant(v_admin, 'platform_admin');
+  PERFORM settle_checkout_attempt((SELECT id FROM checkout_attempts WHERE tournament_id = v_live AND payer_user_id = v_payer), true, 8000, 'fpx');
+  INSERT INTO tournament_reschedule_requests
+    (tournament_id, requested_by, reason, old_start_date, old_end_date, new_start_date, new_end_date)
+  VALUES (v_live, v_owner, 'Hall closed', v_start, v_start, v_start + 14, v_start + 14)
+  RETURNING id INTO v_request;
+  PERFORM pg_temp.accept(format('SELECT review_tournament_reschedule(%s, %L, %L, NULL)', v_request, v_admin, 'approve'));
+  IF NOT EXISTS (
+    SELECT 1 FROM tournament_entry_fees f JOIN tournaments t ON t.id = f.tournament_id
+    WHERE t.id = v_live AND f.early_bird_until IS NULL
+      AND f.late_from > now() AND f.late_from = t.registration_deadline - interval '72 hours'
+  ) THEN
+    RAISE EXCEPTION 'P8 FAIL: the late price should start again 72 hours before the new deadline';
+  END IF;
+  RAISE NOTICE 'P8 PASS — new dates start the late price again, within 72 hours of the new deadline';
 
   RAISE NOTICE 'ALL SCENARIOS PASSED';
 END $$;

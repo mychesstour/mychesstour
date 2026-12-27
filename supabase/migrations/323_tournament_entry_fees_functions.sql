@@ -96,6 +96,10 @@ GRANT EXECUTE ON FUNCTION replace_tournament_entry_fees(uuid, uuid, jsonb) TO se
 --   (P0002)                            no such tournament
 --   INVALID_TOURNAMENT_COLUMNS (22023) p_columns isn't a JSON object, or names
 --                                      a column an edit can't change
+--   ENTRY_FEE_PERIODS (23514)          a published tournament's late price
+--                                      would start in the past, over 72 hours
+--                                      before the deadline, and isn't one that
+--                                      has started already
 --   and whatever the update or the replace functions refuse with
 CREATE FUNCTION update_tournament(
   p_tournament_id uuid,
@@ -141,6 +145,27 @@ BEGIN
   IF v_unknown IS NOT NULL THEN
     RAISE EXCEPTION 'INVALID_TOURNAMENT_COLUMNS: % cannot be changed by an edit', v_unknown
       USING ERRCODE = '22023';
+  END IF;
+
+  -- A late price that has started stays on when the deadline moves, but no
+  -- other may start over 72 hours before it: the periods check at commit
+  -- can't tell them apart.
+  IF jsonb_typeof(p_fees) = 'array' AND EXISTS (
+    SELECT 1
+    FROM tournaments t
+    CROSS JOIN LATERAL jsonb_array_elements(p_fees) AS f(fee)
+    WHERE t.id = p_tournament_id
+      AND t.status = 'published'
+      AND (f.fee ->> 'late_from')::timestamptz <= now()
+      AND NOT EXISTS (
+        SELECT 1 FROM tournament_entry_fees old
+        WHERE old.tournament_id = t.id AND old.late_from = (f.fee ->> 'late_from')::timestamptz
+      )
+      AND (f.fee ->> 'late_from')::timestamptz
+          < COALESCE((p_columns ->> 'registration_deadline')::timestamptz, t.registration_deadline) - interval '72 hours'
+  ) THEN
+    RAISE EXCEPTION 'ENTRY_FEE_PERIODS: the late price of tournament % must start 24 to 72 hours before the registration deadline', p_tournament_id
+      USING ERRCODE = '23514';
   END IF;
 
   -- The old fees go first, so no check on the update compares the new values

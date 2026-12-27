@@ -8,7 +8,7 @@ import type { FeesData, FeeTier } from "../types";
 import {
   LATE_START_WINDOW_HOURS,
   earlyBirdUntil,
-  lateFrom,
+  lateStartOf,
   offsetsOf,
   toCents,
 } from "./entryFees";
@@ -113,9 +113,7 @@ export function validateFees(
   const deadline = registrationDeadline
     ? toInstantInTimeZone(registrationDeadline, timeZone)
     : null;
-  const lateStart = data.late
-    ? lateFrom(deadline, data.late.hoursBefore)
-    : null;
+  const lateStart = lateStartOf(data.late, deadline);
 
   set("standardFee", amountError(data.standardFee, "standardRequired"));
 
@@ -144,7 +142,10 @@ export function validateFees(
       "lateFee",
       offsetError(data.late.fee, data.sameOffsets, "lateFeeRequired"),
     );
-    set("lateStart", lateStartError(deadline, data.late.hoursBefore));
+    set(
+      "lateStart",
+      !data.late.startedAt && lateStartError(deadline, data.late.hoursBefore),
+    );
   }
 
   for (const tier of data.tiers) {

@@ -12,6 +12,7 @@ import {
   blankTier,
   hoursBeforeDeadline,
   lateFrom,
+  lateStartOf,
   offsetsOf,
   toCents,
 } from "../entryFees";
@@ -635,7 +636,7 @@ export default function FeesStep() {
                     value={
                       lateStartInput ??
                       toLocalDateTimeInput(
-                        lateFrom(deadline, late.hoursBefore),
+                        lateStartOf(late, deadline),
                         timeZone,
                       )
                     }
@@ -646,11 +647,16 @@ export default function FeesStep() {
                     max={
                       toLocalDateTimeInput(lateWindow.to, timeZone) || undefined
                     }
-                    disabled={deadline === null}
+                    disabled={deadline === null || !!late.startedAt}
                     onChange={(e) => setLateStart(e.target.value)}
                   />
                 </label>
-                {lateWindow.from && lateWindow.to && (
+                {late.startedAt && (
+                  <p className="font-lato text-text-disabled mt-1 text-xs">
+                    {t("lateStarted")}
+                  </p>
+                )}
+                {!late.startedAt && lateWindow.from && lateWindow.to && (
                   <p className="font-lato text-text-disabled mt-1 text-xs">
                     {t("lateStartHint", {
                       from: formatInstantDateTime(

@@ -157,6 +157,20 @@ describe("toEntryFees", () => {
     expect(from("2026-03-10T16:00:00.000Z")).toBe("2026-03-08T13:07:00.000Z");
   });
 
+  it("keeps a late price that has started when the deadline moves", () => {
+    const stored = rows(fee({ amount_cents: 5000, ...late(1000) }));
+    const moved = "2026-03-19T16:00:00.000Z";
+    const from = (publishedAsOf: Date | null) =>
+      toEntryFees(fromEntryFees(stored, undefined, DEADLINE, publishedAsOf), {
+        registrationDeadline: moved,
+      })[0].late_from;
+    expect(from(new Date(LATE))).toBe(LATE);
+    expect(from(new Date("2026-03-07T15:59:59.000Z"))).toBe(
+      "2026-03-17T16:00:00.000Z",
+    );
+    expect(from(null)).toBe("2026-03-17T16:00:00.000Z");
+  });
+
   it("leaves out a zero lower bound, which every rating and age meets", () => {
     const [, rating, age] = toEntryFees(
       data({
