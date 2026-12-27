@@ -2367,6 +2367,7 @@
     "organizerFallback": "The organizer",
     "tournamentFallback": "your tournament",
     "organizationFallback": "your organization",
+    "requestClosedAtStart": "Nobody reviewed it before the tournament started, so it was closed automatically and the tournament goes ahead.",
     "anOrganizationFallback": "An organization",
     "aTournamentFallback": "a tournament",
     "nomineeFallback": "The nominated organization",

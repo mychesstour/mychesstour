@@ -2367,6 +2367,7 @@
     "organizerFallback": "Penganjur",
     "tournamentFallback": "kejohanan anda",
     "organizationFallback": "organisasi anda",
+    "requestClosedAtStart": "Permohonan ini tidak disemak sebelum kejohanan bermula, jadi ia ditutup secara automatik dan kejohanan diteruskan.",
     "anOrganizationFallback": "Sebuah organisasi",
     "aTournamentFallback": "sebuah kejohanan",
     "nomineeFallback": "Organisasi yang dicalonkan",

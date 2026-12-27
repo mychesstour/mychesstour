@@ -5,6 +5,7 @@ const {
   mockFrom,
   mockSendRescheduled,
   mockSendReview,
+  mockSendCancellation,
   mockLoadContacts,
   mockChargedBack,
 } = vi.hoisted(() => {
@@ -21,6 +22,7 @@ const {
     mockFrom: vi.fn((table: string) => builder(table)),
     mockSendRescheduled: vi.fn(),
     mockSendReview: vi.fn(),
+    mockSendCancellation: vi.fn(),
     mockLoadContacts: vi.fn(),
     mockChargedBack: vi.fn(),
   };
@@ -35,6 +37,7 @@ vi.mock("@/services/registrations/charged-back", () => ({
 vi.mock("@/services/email/email", () => ({
   sendTournamentRescheduledEmail: mockSendRescheduled,
   sendRescheduleReviewEmail: mockSendReview,
+  sendCancellationReviewEmail: mockSendCancellation,
 }));
 vi.mock("@/services/email/participant-recipients", async (importOriginal) => ({
   ...(await importOriginal<
@@ -43,6 +46,7 @@ vi.mock("@/services/email/participant-recipients", async (importOriginal) => ({
   loadParticipantRecipientsFor: mockLoadContacts,
 }));
 
+import { notifyCancellationReviewers } from "@/services/cancellations/notify";
 import {
   loadOrgManagerRecipients,
   notifyRescheduledPlayers,
@@ -61,6 +65,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   mockSendRescheduled.mockResolvedValue(undefined);
   mockSendReview.mockResolvedValue(undefined);
+  mockSendCancellation.mockResolvedValue(undefined);
   mockChargedBack.mockResolvedValue({ ids: new Set(), error: null });
   results.organization_staff = {
     data: [
@@ -113,6 +118,43 @@ describe("loadOrgManagerRecipients", () => {
       error: { message: "boom" },
     };
     expect(await loadOrgManagerRecipients("org-1")).toBeNull();
+  });
+});
+
+describe("requests closed at the start", () => {
+  it.each([
+    [
+      "a cancellation",
+      () =>
+        notifyCancellationReviewers("org-1", {
+          tournamentName: "KL Open",
+          approved: false,
+          closedAtStart: true,
+        }),
+      mockSendCancellation,
+    ],
+    [
+      "new dates",
+      () =>
+        notifyRescheduleReviewers("org-1", {
+          tournamentName: "KL Open",
+          approved: false,
+          dates: DATES,
+          closedAtStart: true,
+        }),
+      mockSendReview,
+    ],
+  ])("says so in each manager's language, for %s", async (_kind, run, send) => {
+    await run();
+
+    const reasons = new Map(
+      send.mock.calls.map(([, params, locale]) => [
+        locale,
+        params.rejectionReason,
+      ]),
+    );
+    expect(reasons.get("en")).toMatch(/^Nobody reviewed it before/);
+    expect(reasons.get("ms")).toMatch(/^Permohonan ini tidak disemak/);
   });
 });
 

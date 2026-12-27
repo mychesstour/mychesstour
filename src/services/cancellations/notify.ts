@@ -1,12 +1,17 @@
+import { translatorFor } from "@/i18n/translator";
 import { sendCancellationReviewEmail } from "@/services/email/email";
 import { loadOrgManagerRecipients } from "@/services/reschedules/notify";
 
 export async function notifyCancellationReviewers(
   organizationId: string,
-  params: {
+  {
+    closedAtStart,
+    ...params
+  }: {
     tournamentName: string;
     approved: boolean;
     rejectionReason?: string;
+    closedAtStart?: boolean;
   },
 ): Promise<void> {
   const recipients = await loadOrgManagerRecipients(organizationId);
@@ -16,7 +21,13 @@ export async function notifyCancellationReviewers(
     recipients.map((r) =>
       sendCancellationReviewEmail(
         r.email,
-        { ...params, recipientName: r.name },
+        {
+          ...params,
+          recipientName: r.name,
+          rejectionReason: closedAtStart
+            ? translatorFor(r.locale)("Emails.requestClosedAtStart")
+            : params.rejectionReason,
+        },
         r.locale,
       ),
     ),
