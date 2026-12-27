@@ -15,7 +15,7 @@ Decided on 2026-12-26, but not built yet:
 - **Every player is deleted completely**, as below, with or without a FIDE ID or a national rating ID. Their entries stay without a name. Our copy of their FIDE or national rating record goes too.
 - **An organization's owner can't delete their account** until they transfer ownership (#959) or delete the organization (#676).
 
-The steps below don't delete our copy of the FIDE or national rating record yet. When a national record is deleted, its hash has to go into `removed_national_players`, or the next daily import brings it back ([ADR 0040](../adr/0040-mcf-ratings-are-imported-from-its-published-list.md)).
+The steps below don't delete our copy of the FIDE or national rating record yet. When a national record is deleted, its hash has to go into `removed_national_players`, or the next monthly import brings it back ([ADR 0040](../adr/0040-mcf-ratings-are-imported-from-its-published-list.md)).
 
 ## What goes and what stays
 

@@ -1,4 +1,4 @@
-# 0040. MCF ratings are imported daily from its published list
+# 0040. MCF ratings are imported monthly from its published list
 
 - Status: Accepted
 - Date: 2026-12-27
@@ -20,10 +20,10 @@ file from `api/mcfratinglist.ashx`, the page's download link, and stores it.
 The **Import MCF ratings** workflow calls it through
 `/api/v1/cron/national-ratings`.
 
-- **Daily, not monthly.** A new member can use their ID the day after MCF lists
-  them. `national_ratings` still has one row per month: the file doesn't name
-  its month, so it's the Malaysian month the import runs in, and a later import
-  in the same month wins.
+- **Once a month, on the 2nd,** at the same time as the FIDE refresh. It can
+  also be run by hand from the Actions tab. `national_ratings` has one row per
+  month: the file doesn't name its month, so it's the Malaysian month the import
+  runs in, and a later import in the same month wins.
 - **What's kept:** the ID, the name and the national rating. A rating of 0
   means unrated and is stored as `NULL`. MCF's birth years, clubs and FIDE
   columns are dropped.
@@ -48,6 +48,8 @@ The **Import MCF ratings** workflow calls it through
 
 ## Consequences
 
+- A member MCF lists after the 2nd isn't in `national_players` until the next
+  month's import, unless someone runs it by hand.
 - If MCF moves the file, renames the `ID_No`, `Name` or `rtg_nat` column or
   changes the format, the workflow fails and the last list stays in use.
 - A name MCF spells differently, for example `Mohd` against `Muhammad`, is

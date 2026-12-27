@@ -1,14 +1,12 @@
 name: Import MCF ratings
 
 # Imports MCF's rating list (src/app/api/v1/cron/national-ratings/route.ts,
-# #1007). MCF builds the file on each download and new members are on it before
-# the month's ratings change, so this runs daily: a new member can use their
-# MCF ID the day after they are listed. Importing the same list again changes
-# nothing. Daily at 22:00 UTC (06:00 MYT). Also runnable on demand from the
-# Actions tab.
+# #1007) once a month, on the 2nd like the FIDE refresh (fide-ratings.yml).
+# Also runnable on demand from the Actions tab: importing the same list again
+# changes nothing.
 on:
   schedule:
-    - cron: "0 22 * * *"
+    - cron: "0 0 2 * *"
   workflow_dispatch:
 
 permissions: {}

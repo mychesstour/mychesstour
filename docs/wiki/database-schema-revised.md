@@ -344,7 +344,7 @@ Constraints on `fide_ratings`:
 
 ### national_players
 
-A national federation's record for each of its player ids, one row per `(id, country)`, filled by the daily rating-list import (#1007, [ADR 0040](../adr/0040-mcf-ratings-are-imported-from-its-published-list.md)). MCF publishes its list as an Excel file; only `id_no` and `name` are kept from it, plus the rating in `national_ratings` (the FIDE columns come from Lichess instead, and the rest is already on `players` or unused). Public data, written only by the service role, and not audited. It is the parent of `players.(national_rating_id, national_rating_country)` and `national_ratings.(id, country)`. The import never deletes a row; one goes only with its player's account (#1050). A player can only claim an id that has a row here, so only federations with an import can be chosen.
+A national federation's record for each of its player ids, one row per `(id, country)`, filled by the monthly rating-list import (#1007, [ADR 0040](../adr/0040-mcf-ratings-are-imported-from-its-published-list.md)). MCF publishes its list as an Excel file; only `id_no` and `name` are kept from it, plus the rating in `national_ratings` (the FIDE columns come from Lichess instead, and the rest is already on `players` or unused). Public data, written only by the service role, and not audited. It is the parent of `players.(national_rating_id, national_rating_country)` and `national_ratings.(id, country)`. The import never deletes a row; one goes only with its player's account (#1050). A player can only claim an id that has a row here, so only federations with an import can be chosen.
 
 | column       | data_type             | required / optional          | usage / purpose                                                                                         | visibility |
 | ------------ | --------------------- | ---------------------------- | ------------------------------------------------------------------------------------------------------- | --- |
@@ -383,7 +383,7 @@ Constraints on `national_ratings`:
 
 ### removed_national_players
 
-National records deleted with their player's account (#1050), so the daily import doesn't bring them back (#1007). Holds a hash instead of the id, because the federation publishes the name behind every id. Read and written only by the service role: RLS is on with no policy. Not audited.
+National records deleted with their player's account (#1050), so the monthly import doesn't bring them back (#1007). Holds a hash instead of the id, because the federation publishes the name behind every id. Read and written only by the service role: RLS is on with no policy. Not audited.
 
 | column       | data_type     | required / optional       | usage / purpose                                                                                   | visibility |
 | ------------ | ------------- | ------------------------- | ------------------------------------------------------------------------------------------------- | --- |

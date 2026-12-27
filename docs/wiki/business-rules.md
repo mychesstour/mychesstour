@@ -99,7 +99,7 @@ See [ADR 0028](../adr/0028-a-fide-id-must-carry-the-players-name.md) and [ADR 00
 - A FIDE ID or a national (MCF) ID belongs to one player only.
 - The name on the FIDE profile must match the player's name. So must the name on MCF's rating list, except that words such as bin, binti, a/l and a/p don't count.
 - FIDE ratings and titles come from FIDE and refresh every month. Nobody can type them in.
-- MCF ratings come from MCF's published rating list, imported every day. Nobody can type them in.
+- MCF ratings come from MCF's published rating list, imported once a month. Nobody can type them in.
 - A player can only add an MCF ID that is on that list.
 
 ## Organizations and staff
