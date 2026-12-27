@@ -26,7 +26,7 @@ vi.mock("@/services/supabase/permission", () => ({
   getAuthClaims: mockGetAuthClaims,
 }));
 vi.mock("@/services/organizations/invitations", () => ({
-  listInvitationsForUser: mockListInvitations,
+  listMyInvitations: mockListInvitations,
 }));
 vi.mock("../_components/PlayerDashboardShell", () => ({
   default: ({ children }: { children: React.ReactNode }) => <>{children}</>,

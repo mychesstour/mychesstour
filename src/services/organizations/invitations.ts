@@ -1,6 +1,8 @@
+import { createClient } from "@/services/supabase/server";
 import type { Locale } from "@/i18n/locales";
 import { createHash, randomBytes } from "crypto";
 import { supabaseAdmin } from "@/services/supabase/admin";
+import { loadPeople } from "@/services/profile/people";
 import type { MemberInvitationRole } from "@/services/email/email";
 import { pageUrl } from "@/i18n/urls";
 
@@ -76,10 +78,11 @@ export function personName(
   return name || null;
 }
 
-const INVITATION_VIEW_SELECT = `id, email, status, expires_at,
-  roles(name),
-  organizations(id, name, approved_at, deleted_at),
-  inviter:users!invited_by(...players!user_id(first_name, last_name))`;
+const INVITATION_COLUMNS =
+  "id, email, status, expires_at, roles(name), organizations(id, name, approved_at, deleted_at)";
+
+const INVITATION_VIEW_SELECT = `${INVITATION_COLUMNS},
+  inviter:users!invited_by(...players!user_id(first_name, last_name))` as const;
 
 function toInvitationView(row: InvitationRow): InvitationView | null {
   if (!row.organizations || !row.roles) return null;
@@ -121,20 +124,32 @@ export async function getInvitationByToken(
   return toInvitationView(data);
 }
 
-export async function listInvitationsForUser(
-  userId: string,
-): Promise<InvitationView[]> {
-  const { data, error } = await supabaseAdmin
-    .rpc("pending_organization_invitations_for_user", { p_user_id: userId })
-    .select(INVITATION_VIEW_SELECT)
+export async function listMyInvitations(): Promise<InvitationView[]> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("organization_invitations")
+    .select(`${INVITATION_COLUMNS}, invited_by`)
     .order("sent_at", { ascending: false });
 
   if (error) {
     throw new Error(`Failed to load invitations: ${error.message}`);
   }
 
-  return (data)
-    .map(toInvitationView)
+  const people = await loadPeople(
+    supabase,
+    data.flatMap((row) => row.invited_by ?? []),
+  );
+  if (!people.ok) {
+    throw new Error("Failed to load the inviters", { cause: people.error });
+  }
+
+  return data
+    .map(({ invited_by, ...row }) =>
+      toInvitationView({
+        ...row,
+        inviter: people.byUserId.get(invited_by ?? "") ?? null,
+      }),
+    )
     .filter(
       (view): view is InvitationView =>
         view !== null && view.state === "pending" && view.organization.available,

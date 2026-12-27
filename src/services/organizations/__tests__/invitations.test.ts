@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { mockFrom, mockRpc, result, builder, queue } = vi.hoisted(() => {
+const { mockFrom, mockSessionFrom, result, builder, queue } = vi.hoisted(() => {
   const result: { data: unknown; error: unknown } = { data: null, error: null };
   const queue: Array<{ data: unknown; error: unknown }> = [];
   const builder: Record<string, unknown> = {};
-  for (const m of ["select", "eq", "is", "gt", "order", "maybeSingle"]) {
+  for (const m of ["select", "eq", "in", "order", "maybeSingle"]) {
     builder[m] = vi.fn(() => builder);
   }
   builder.then = (
@@ -13,7 +13,7 @@ const { mockFrom, mockRpc, result, builder, queue } = vi.hoisted(() => {
   ) => Promise.resolve(queue.shift() ?? result).then(onfulfilled, onrejected);
   return {
     mockFrom: vi.fn(() => builder),
-    mockRpc: vi.fn(() => builder),
+    mockSessionFrom: vi.fn((_table: string) => builder),
     result,
     builder,
     queue,
@@ -21,7 +21,10 @@ const { mockFrom, mockRpc, result, builder, queue } = vi.hoisted(() => {
 });
 
 vi.mock("@/services/supabase/admin", () => ({
-  supabaseAdmin: { from: mockFrom, rpc: mockRpc },
+  supabaseAdmin: { from: mockFrom },
+}));
+vi.mock("@/services/supabase/server", () => ({
+  createClient: vi.fn(async () => ({ from: mockSessionFrom })),
 }));
 
 import {
@@ -32,7 +35,7 @@ import {
   INVITATION_TOKEN_RE,
   invitationState,
   invitationUrl,
-  listInvitationsForUser,
+  listMyInvitations,
 } from "../invitations";
 
 const TOKEN = "a".repeat(43);
@@ -176,7 +179,7 @@ describe("getInvitationByToken", () => {
   });
 });
 
-describe("listInvitationsForUser", () => {
+describe("listMyInvitations", () => {
   const row = (overrides: Record<string, unknown> = {}) => ({
     id: "inv-1",
     email: "farid@example.com",
@@ -189,18 +192,28 @@ describe("listInvitationsForUser", () => {
       approved_at: "2026-01-01T00:00:00Z",
       deleted_at: null,
     },
-    inviter: { first_name: "Aisha", last_name: null },
+    invited_by: "user-aisha",
     ...overrides,
   });
 
   it("lists the open invitations that reach the user's mailbox", async () => {
-    queue.push({ data: [row()], error: null });
-    const list = await listInvitationsForUser("user-1");
-
-    expect(mockRpc).toHaveBeenCalledWith(
-      "pending_organization_invitations_for_user",
-      { p_user_id: "user-1" },
+    queue.push(
+      { data: [row()], error: null },
+      {
+        data: [
+          { user_id: "user-aisha", first_name: "Aisha", last_name: "Rahman" },
+        ],
+        error: null,
+      },
     );
+    const list = await listMyInvitations();
+
+    expect(mockSessionFrom.mock.calls.flat()).toEqual([
+      "organization_invitations",
+      "players",
+    ]);
+    expect(builder.in).toHaveBeenCalledWith("user_id", ["user-aisha"]);
+    expect(mockFrom).not.toHaveBeenCalled();
     expect(builder.order).toHaveBeenCalledWith("sent_at", {
       ascending: false,
     });
@@ -208,11 +221,12 @@ describe("listInvitationsForUser", () => {
     expect(list[0]).toMatchObject({
       id: "inv-1",
       role: "admin",
-      inviterName: "Aisha",
+      inviterName: "Aisha Rahman",
     });
   });
 
   it("leaves out organizations that can't take members", async () => {
+    result.data = [];
     queue.push({
       data: [
         row(),
@@ -228,17 +242,25 @@ describe("listInvitationsForUser", () => {
       ],
       error: null,
     });
-    const list = await listInvitationsForUser("user-1");
+    const list = await listMyInvitations();
     expect(list.map((i) => i.id)).toEqual(["inv-1"]);
   });
 
   it("is empty when nothing reaches the user's mailbox", async () => {
     queue.push({ data: [], error: null });
-    expect(await listInvitationsForUser("user-1")).toEqual([]);
+    expect(await listMyInvitations()).toEqual([]);
+  });
+
+  it("throws when the inviters can't be read", async () => {
+    queue.push(
+      { data: [row()], error: null },
+      { data: null, error: { message: "boom" } },
+    );
+    await expect(listMyInvitations()).rejects.toThrow(/inviters/);
   });
 
   it("throws on a database error", async () => {
     queue.push({ data: null, error: { message: "boom" } });
-    await expect(listInvitationsForUser("user-1")).rejects.toThrow(/boom/);
+    await expect(listMyInvitations()).rejects.toThrow(/boom/);
   });
 });
