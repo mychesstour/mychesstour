@@ -49,13 +49,20 @@ export default function OkuReviewClient({ review }: Props) {
       const res = await fetch(`/api/v1/admin/oku/${review.player_id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(
-          action === "reject" ? { action, review_note: reason } : { action },
-        ),
+        body: JSON.stringify({
+          action,
+          document_path: review.document_path,
+          ...(action === "reject" && { review_note: reason }),
+        }),
       });
       if (!res.ok) {
         const json = await res.json().catch(() => ({}));
         setActionError(json.error?.message ?? `Failed to ${action}.`);
+        if (json.error?.code === "OKU_DOCUMENT_CHANGED") {
+          setShowRejectForm(false);
+          setRejectionReason("");
+          router.refresh();
+        }
         return;
       }
       router.push("/admin/oku");

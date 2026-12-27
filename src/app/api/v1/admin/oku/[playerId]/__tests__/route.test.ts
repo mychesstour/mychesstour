@@ -43,12 +43,13 @@ import { PATCH } from "../route";
 
 const ADMIN = "aaaaaaaa-0000-0000-0000-000000000001";
 const USER = "bbbbbbbb-0000-0000-0000-000000000001";
+const CARD = `players/${USER}/oku/1.png`;
 
 function makeReq(playerId = USER, body: object = { action: "approve" }) {
   return new NextRequest(`http://localhost/api/v1/admin/oku/${playerId}`, {
     method: "PATCH",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
+    body: JSON.stringify({ document_path: CARD, ...body }),
   });
 }
 function setBuilder(result: { data?: unknown; error?: unknown }) {
@@ -56,6 +57,13 @@ function setBuilder(result: { data?: unknown; error?: unknown }) {
     onfulfilled: (v: unknown) => unknown,
     onrejected?: (r: unknown) => unknown,
   ) => Promise.resolve(result).then(onfulfilled, onrejected);
+}
+
+function queueResults(...results: { data?: unknown; error?: unknown }[]) {
+  mockBuilder.then = (
+    onfulfilled: (v: unknown) => unknown,
+    onrejected?: (r: unknown) => unknown,
+  ) => Promise.resolve(results.shift()).then(onfulfilled, onrejected);
 }
 
 describe("PATCH /api/v1/admin/oku/:playerId", () => {
@@ -119,6 +127,8 @@ describe("PATCH /api/v1/admin/oku/:playerId", () => {
     const json = await res.json();
     expect(json.data.status).toBe("approved");
     expect(mockFrom).toHaveBeenCalledWith("oku_verifications");
+    expect(mockBuilder.eq).toHaveBeenCalledWith("status", "pending");
+    expect(mockBuilder.eq).toHaveBeenCalledWith("document_path", CARD);
     // Sent after the response, not before it.
     expect(mockNotifyOku).not.toHaveBeenCalled();
     await runAfterCallbacks();
@@ -138,6 +148,46 @@ describe("PATCH /api/v1/admin/oku/:playerId", () => {
     expect(res.status).toBe(200);
     await runAfterCallbacks();
     expect(mockNotifyOku).toHaveBeenCalledWith(USER);
+  });
+
+  it.each([undefined, "", 7])(
+    "400 when document_path is %s",
+    async (document_path) => {
+      const res = await PATCH(
+        makeReq(USER, { action: "approve", document_path }),
+        { params: Promise.resolve({ playerId: USER }) },
+      );
+      expect(res.status).toBe(400);
+      expect(mockFrom).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([
+    { action: "approve" },
+    { action: "reject", review_note: "Blurry scan" },
+  ])("409 on $action when the card has been replaced", async (body) => {
+    queueResults(
+      { data: null, error: null },
+      { data: { status: "pending" }, error: null },
+    );
+    const res = await PATCH(makeReq(USER, body), {
+      params: Promise.resolve({ playerId: USER }),
+    });
+    expect(res.status).toBe(409);
+    expect((await res.json()).error.code).toBe("OKU_DOCUMENT_CHANGED");
+    await runAfterCallbacks();
+    expect(mockNotifyOku).not.toHaveBeenCalled();
+  });
+
+  it("404 when another admin has already reviewed the card", async () => {
+    queueResults(
+      { data: null, error: null },
+      { data: { status: "approved" }, error: null },
+    );
+    const res = await PATCH(makeReq(), {
+      params: Promise.resolve({ playerId: USER }),
+    });
+    expect(res.status).toBe(404);
   });
 
   it("404 when there is no pending submission to review", async () => {

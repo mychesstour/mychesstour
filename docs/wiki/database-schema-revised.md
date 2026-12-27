@@ -280,7 +280,7 @@ Constraints on `player_details`:
 
 ### oku_verifications
 
-A player's OKU card and its review. One row per player, overwritten rather than appended because the card is sensitive: a new upload replaces `document_path`, `submitted_by` and `submitted_at`, deletes the old file from the `oku-documents` bucket, sets `status` back to `pending` and clears the review columns. No history of earlier cards is kept.
+A player's OKU card and its review. One row per player, overwritten rather than appended because the card is sensitive: a new upload replaces `document_path`, `submitted_by` and `submitted_at`, deletes the old file from the `oku-documents` bucket, sets `status` back to `pending` and clears the review columns. No history of earlier cards is kept. Each upload has its own file name, so `document_path` also says which card a review is for: the review route only updates the row while `document_path` is still the one the admin saw (#1053).
 
 **The public badge** is `oku_verified(players)`, a PostgREST computed field: `players?select=first_name,oku_verified` returns `true` when the player's card is `approved`. The table itself has no public policy, because a row policy would show `document_path` and the review along with `status`.
 

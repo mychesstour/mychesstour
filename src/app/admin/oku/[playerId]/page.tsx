@@ -25,6 +25,7 @@ export interface OkuReview {
   oku_review_note: string | null;
   submitted_at: string;
   reviewed_at: string | null;
+  document_path: string;
   document_url: string | null;
 }
 
@@ -70,6 +71,7 @@ export default async function AdminOkuDetailPage({
     oku_review_note: okuReviewNoteOf(verification),
     submitted_at: verification.submitted_at,
     reviewed_at: verification.reviewed_at,
+    document_path: verification.document_path,
     document_url: documentUrl,
   };
 
