@@ -970,6 +970,20 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"removed_national_players": {
+                  Row: {
+                    "country": string,"id_hash": string,"removed_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "country": string,"id_hash": string,"removed_at"?: string
+                  }
+                  Update: {
+                    "country"?: string,"id_hash"?: string,"removed_at"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"role_permissions": {
                   Row: {
                     "permission_id": number,"role_id": number
@@ -1763,6 +1777,11 @@ isOneToOne: false
                            },
 "has_sensitive_data_consent":
 { Args: { "p_category": Database["public"]['Enums']["sensitive_data_category"],"p_player_id": string }; Returns: boolean
+                           },
+"import_national_ratings":
+{ Args: { "p_country": string,"p_month": string,"p_players": Json }; Returns: {
+              "added": number,"dropped": number,"listed": number,"rated": number
+            }[]
                            },
 "is_org_member":
 { Args: { "p_org_id": string }; Returns: boolean

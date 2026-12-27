@@ -15,7 +15,7 @@ The `public` schema that `supabase/migrations/` creates. It was designed in the 
 ## Contents
 
 - **Accounts and roles:** [roles](#roles), [permissions](#permissions), [role_permissions](#role_permissions), [users](#users), [user_global_roles](#user_global_roles), [terms_acceptances](#terms_acceptances)
-- **Players:** [players](#players), [player_details](#player_details), [oku_verifications](#oku_verifications), [fide_players](#fide_players), [fide_ratings](#fide_ratings), [national_players](#national_players), [national_ratings](#national_ratings), [guardianships](#guardianships), [guardianship_age_out_notices](#guardianship_age_out_notices), [account_handover](#account_handover), [profile_claim_requests](#profile_claim_requests), [helper_invitations](#helper_invitations), [sensitive_data_consents](#sensitive_data_consents)
+- **Players:** [players](#players), [player_details](#player_details), [oku_verifications](#oku_verifications), [fide_players](#fide_players), [fide_ratings](#fide_ratings), [national_players](#national_players), [national_ratings](#national_ratings), [removed_national_players](#removed_national_players), [guardianships](#guardianships), [guardianship_age_out_notices](#guardianship_age_out_notices), [account_handover](#account_handover), [profile_claim_requests](#profile_claim_requests), [helper_invitations](#helper_invitations), [sensitive_data_consents](#sensitive_data_consents)
 - **Organizations:** [organizations](#organizations), [organizer_agreement_acceptances](#organizer_agreement_acceptances), [organization_applications](#organization_applications), [organization_pricing_plans](#organization_pricing_plans), [organization_bank_accounts](#organization_bank_accounts), [organization_documents](#organization_documents), [organization_staff](#organization_staff), [organization_invitations](#organization_invitations)
 - **Tournaments:** [commission_rates](#commission_rates), [tournaments](#tournaments), [tournament_details](#tournament_details), [tournament_entry_fees](#tournament_entry_fees), [tournament_schedules](#tournament_schedules), [tournament_cancellation_requests](#tournament_cancellation_requests), [tournament_reschedule_requests](#tournament_reschedule_requests), [tournament_reschedule_responses](#tournament_reschedule_responses), [registrations](#registrations)
 - **Money:** [checkout_attempts](#checkout_attempts), [payments](#payments), [refunds](#refunds), [early_payout_requests](#early_payout_requests), [payouts](#payouts), [send_budget_requests](#send_budget_requests), [chargebacks](#chargebacks), [ledger](#ledger)
@@ -344,7 +344,7 @@ Constraints on `fide_ratings`:
 
 ### national_players
 
-A national federation's record for each of its player ids, one row per `(id, country)`, filled by the monthly rating-list import (#1007). MCF publishes its list as an Excel file every month; only `id_no` and `name` are kept from it, plus the rating in `national_ratings` (the FIDE columns come from Lichess instead, and the rest is already on `players` or unused). Public data, written only by the service role, and not audited. It is the parent of `players.(national_rating_id, national_rating_country)` and `national_ratings.(id, country)`, and rows are never deleted. A player can only claim an id that has a row here, so only federations with an import can be chosen.
+A national federation's record for each of its player ids, one row per `(id, country)`, filled by the daily rating-list import (#1007, [ADR 0040](../adr/0040-mcf-ratings-are-imported-from-its-published-list.md)). MCF publishes its list as an Excel file; only `id_no` and `name` are kept from it, plus the rating in `national_ratings` (the FIDE columns come from Lichess instead, and the rest is already on `players` or unused). Public data, written only by the service role, and not audited. It is the parent of `players.(national_rating_id, national_rating_country)` and `national_ratings.(id, country)`. The import never deletes a row; one goes only with its player's account (#1050). A player can only claim an id that has a row here, so only federations with an import can be chosen.
 
 | column       | data_type             | required / optional          | usage / purpose                                                                                         | visibility |
 | ------------ | --------------------- | ---------------------------- | ------------------------------------------------------------------------------------------------------- | --- |
@@ -380,6 +380,22 @@ Constraints on `national_ratings`:
 - Foreign key `(id, country)` → `national_players(id, country)`, on delete cascade
 - `chk_national_ratings_month_first_day`: `month = (date_trunc('month', (month)::timestamp))::date`
 - `chk_national_ratings_positive`: `rating > 0`
+
+### removed_national_players
+
+National records deleted with their player's account (#1050), so the daily import doesn't bring them back (#1007). Holds a hash instead of the id, because the federation publishes the name behind every id. Read and written only by the service role: RLS is on with no policy. Not audited.
+
+| column       | data_type     | required / optional       | usage / purpose                                                                                   | visibility |
+| ------------ | ------------- | ------------------------- | ------------------------------------------------------------------------------------------------- | --- |
+| `country`    | `char(2)`     | required                  | ISO 3166-1 alpha-2 country of the federation.                                                     | private |
+| `id_hash`    | `char(64)`    | required                  | HMAC-SHA256 of `<country>:<id>` with a server secret, in hex (`nationalIdHash`).                  | private |
+| `removed_at` | `timestamptz` | required, default `now()` | When the record was deleted.                                                                      | private |
+
+Constraints on `removed_national_players`:
+
+- Primary key: `(country, id_hash)`
+- `chk_removed_national_players_country_iso`: `country ~ '^[A-Z]{2}$'`
+- `chk_removed_national_players_id_hash_hex`: `id_hash ~ '^[0-9a-f]{64}$'`
 
 ### guardianships
 
@@ -1493,7 +1509,7 @@ Trigger-based audit trail of regulated tables (PDPA): before/after row snapshots
   - Tournaments: `commission_rates`, `tournaments`, `tournament_details`, `tournament_entry_fees`, `tournament_cancellation_requests`, `tournament_reschedule_requests`, `tournament_reschedule_responses`, `registrations`
   - Money: `checkout_attempts`, `payments`, `refunds`, `early_payout_requests`, `payouts`, `chargebacks`
   - Prizes: `tournament_prizes`
-- **Not audited:** tables whose rows are never edited, which are their own history (`ledger`, `terms_acceptances`, `organizer_agreement_acceptances`, `sensitive_data_consents`); reference data changed only by migrations, whose history is git (`roles`, `permissions`, `role_permissions`); imported public ratings (`fide_players`, `fide_ratings`, `national_players`, `national_ratings`); public detail with nothing riding on its changes (`tournament_schedules`, `tournament_prize_categories`); rows only the system stamps, which CHIP also records (`send_budget_requests`); housekeeping (`guardianship_age_out_notices`, `winner_entry_reminders`, `bug_reports`); and `audit_logs` itself.
+- **Not audited:** tables whose rows are never edited, which are their own history (`ledger`, `terms_acceptances`, `organizer_agreement_acceptances`, `sensitive_data_consents`); reference data changed only by migrations, whose history is git (`roles`, `permissions`, `role_permissions`); imported public ratings (`fide_players`, `fide_ratings`, `national_players`, `national_ratings`); the hashes of removed ones (`removed_national_players`); public detail with nothing riding on its changes (`tournament_schedules`, `tournament_prize_categories`); rows only the system stamps, which CHIP also records (`send_budget_requests`); housekeeping (`guardianship_age_out_notices`, `winner_entry_reminders`, `bug_reports`); and `audit_logs` itself.
 - **Sensitive columns are masked in the snapshots.** `audit_trigger_func` writes `organization_bank_accounts.account_number` as `****` and its last four digits, as the row's own redaction does, masks `token_hash` on `organization_invitations`, `helper_invitations` and `account_handover` the same way, keeps only the file extension of `organization_documents.storage_path` and `original_filename`, and leaves out `oku_verifications.document_path`; otherwise masking a replaced account, or deleting an account, would leave the full value in `old_data` for good.
 - **Kept 1 year, money included.** A daily purge (`prune_audit_logs`) deletes older entries. The money records themselves stay at least 7 years in their own tables.
 - **Deleting an account deletes its history too.** When the account is purged, 30 days after `deleted_at`, `purge_account_audit_logs` deletes the person's entries that aren't about money at once. Their money entries stay until they are 1 year old, with personal data replaced by `[anonymised]`; ids, amounts, states and times survive.

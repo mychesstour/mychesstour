@@ -178,7 +178,10 @@ beforeEach(() => {
   mockRatingUpsert.mockResolvedValue({ error: null });
   mockUpdateEq.mockResolvedValue({ error: null });
   mockOr.mockResolvedValue({ data: [], error: null });
-  mockNationalPlayer.mockResolvedValue({ data: { id: 4242 }, error: null });
+  mockNationalPlayer.mockResolvedValue({
+    data: { name: "KAI CHILD" },
+    error: null,
+  });
 });
 
 describe("GET /api/v1/me/dependents", () => {

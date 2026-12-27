@@ -97,6 +97,7 @@ DECLARE
     'claim_guardianship_age_out_notices',
     'end_aged_out_minor_guardianships',
     'purge_account_audit_logs',
+    'import_national_ratings',
     'registration_was_paid',
     'schedule_commission_change',
     'cancel_commission_change',

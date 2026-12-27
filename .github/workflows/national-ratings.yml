@@ -1,0 +1,28 @@
+name: Import MCF ratings
+
+# Imports MCF's rating list (src/app/api/v1/cron/national-ratings/route.ts,
+# #1007). MCF builds the file on each download and new members are on it before
+# the month's ratings change, so this runs daily: a new member can use their
+# MCF ID the day after they are listed. Importing the same list again changes
+# nothing. Daily at 22:00 UTC (06:00 MYT). Also runnable on demand from the
+# Actions tab.
+on:
+  schedule:
+    - cron: "0 22 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: national-ratings
+  cancel-in-progress: false
+
+jobs:
+  import:
+    name: Import MCF's rating list
+    uses: ./.github/workflows/cron-call.yml
+    secrets: inherit
+    with:
+      route: national-ratings
+      # The route can take up to its 120s maxDuration.
+      max-time: 140

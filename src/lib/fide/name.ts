@@ -7,6 +7,21 @@ function nameTokens(value: string): string[] {
     .filter(Boolean);
 }
 
+const NAME_CONNECTORS =
+  /(?<![\p{L}\p{N}])(?:bin|binti|bte?|binte|anak|[asd]\/[lpo])(?![\p{L}\p{N}])/giu;
+
+export function matchesNationalName(
+  firstName: string,
+  lastName: string,
+  listedName: string,
+): boolean {
+  return matchesFideName(
+    firstName.replace(NAME_CONNECTORS, " "),
+    lastName.replace(NAME_CONNECTORS, " "),
+    listedName,
+  );
+}
+
 export function matchesFideName(
   firstName: string,
   lastName: string,

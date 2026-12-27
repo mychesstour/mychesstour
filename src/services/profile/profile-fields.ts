@@ -9,7 +9,8 @@ import {
   saveFideRatings,
   type FidePlayer,
 } from "@/services/fide/fide";
-import { matchesFideName } from "@/lib/fide/name";
+import { matchesFideName, matchesNationalName } from "@/lib/fide/name";
+import { MCF_COUNTRY } from "@/lib/reference/mcf";
 import { enforceRateLimit } from "@/services/rate-limit/limiter";
 import { SUPPORT_EMAIL } from "@/lib/reference/contact";
 import { supabaseAdmin } from "@/services/supabase/admin";
@@ -23,8 +24,6 @@ const MAX_DB_INTEGER = 2147483647;
 
 export const PROFILE_FIELDS_SELECT =
   "gender, nationality, fide_id, national_rating_id, ...player_details(date_of_birth)";
-
-export const MCF_COUNTRY = "MY";
 
 export interface ExistingProfileFields {
   date_of_birth: string | null;
@@ -272,34 +271,53 @@ export function splitProfileUpdate(update: UpdateProfilePayload) {
   return { players, details };
 }
 
-export async function checkNationalIdListed(
+export async function checkNationalId(
   update: UpdateProfilePayload,
-  existing: Partial<ExistingProfileFields> | null,
+  existing: Partial<ExistingProfileFields> & {
+    first_name: string;
+    last_name: string;
+  },
   context: string,
 ): Promise<NextResponse | null> {
   if (
     update.national_rating_id == null ||
-    update.national_rating_id === existing?.national_rating_id
+    update.national_rating_id === existing.national_rating_id
   )
     return null;
   const { data, error } = await createAnonClient()
     .from("national_players")
-    .select("id")
+    .select("name")
     .eq("id", update.national_rating_id)
     .eq("country", MCF_COUNTRY)
     .maybeSingle();
   if (error) {
     return internalErrorResponse(`${context}: national id check failed`, error);
   }
-  if (data) return null;
+  if (!data) {
+    return NextResponse.json(
+      {
+        error: {
+          code: "VALIDATION_ERROR",
+          message: errorText("mcfNotFound", { id: update.national_rating_id }),
+        },
+      },
+      { status: 400 },
+    );
+  }
+  if (matchesNationalName(existing.first_name, existing.last_name, data.name))
+    return null;
   return NextResponse.json(
     {
       error: {
-        code: "VALIDATION_ERROR",
-        message: errorText("mcfNotFound", { id: update.national_rating_id }),
+        code: "MCF_NAME_MISMATCH",
+        message: errorText("mcfNameMismatch", {
+          id: update.national_rating_id,
+          name: data.name,
+          email: SUPPORT_EMAIL,
+        }),
       },
     },
-    { status: 400 },
+    { status: 422 },
   );
 }
 

@@ -7,7 +7,7 @@ import { enforceRateLimit } from "@/services/rate-limit/limiter";
 import { NextRequest, NextResponse } from "next/server";
 import {
   PROFILE_FIELDS_SELECT,
-  checkNationalIdListed,
+  checkNationalId,
   checkPlayerIdsAvailable,
   splitProfileUpdate,
   playerIdConflictResponse,
@@ -208,12 +208,12 @@ async function handlePatch(request: NextRequest): Promise<NextResponse> {
   );
   if (idTaken) return idTaken;
 
-  const unlisted = await checkNationalIdListed(
+  const nationalIdRefused = await checkNationalId(
     update,
     existing,
     "PATCH /api/v1/profile",
   );
-  if (unlisted) return unlisted;
+  if (nationalIdRefused) return nationalIdRefused;
 
   if (update.fide_id != null && update.fide_id !== existing?.fide_id) {
     const fide = await resolveNewFideId(
