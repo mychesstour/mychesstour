@@ -233,7 +233,7 @@ export default function TermsMs({ variant }: LegalContentProps) {
         <p>
           MY Chess Tour menyediakan platformnya atas dasar &quot;sebagaimana
           adanya&quot;. Setakat yang dibenarkan sepenuhnya oleh undang-undang
-          Malaysia, kami tidak bertanggungan atas sebarang kerosakan tidak
+          Malaysia, kami tidak bertanggungan atas sebarang kerugian tidak
           langsung, sampingan atau berbangkit yang timbul daripada penggunaan
           platform oleh anda atau penyertaan anda dalam mana-mana acara.
         </p>

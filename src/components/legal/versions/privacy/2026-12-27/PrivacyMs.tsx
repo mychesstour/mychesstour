@@ -242,7 +242,7 @@ export default function PrivacyMs({ variant }: LegalContentProps) {
               <tr>
                 <td>Keputusan, pasangan dan rekod pendaftaran kejohanan</td>
                 <td>
-                  Disimpan selama-lamanya. Selepas akaun dipadamkan, rekod ini
+                  Disimpan tanpa had masa. Selepas akaun dipadamkan, rekod ini
                   tidak lagi memaparkan nama anda
                 </td>
               </tr>
