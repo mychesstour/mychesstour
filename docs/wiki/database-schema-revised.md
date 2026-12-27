@@ -631,6 +631,7 @@ Constraints on `organization_applications`:
 - Foreign key `reviewed_by` → `users(id)`, on delete set null
 - Unique `(organization_id)` where `status IN ('pending', 'approved')` (index `uq_organization_applications_one_active`); one open submission at a time, an organization is approved once, and no new submission after approval
 - `chk_organization_applications_registration_number`: `(entity_type IN ('independent', 'institution')) OR (registration_number IS NOT NULL)`
+- `chk_organization_applications_company_registration_number`: `(entity_type <> 'company') OR (registration_number ~ '^[0-9]{12}$')`; the new SSM number, without the old one (#1174)
 - `chk_organization_applications_review_note`: `((status <> 'rejected') OR (review_note IS NOT NULL)) AND ((status <> 'pending') OR (review_note IS NULL))`
 - `chk_organization_applications_reviewed_at`: `(status <> 'pending') = (reviewed_at IS NOT NULL)`
 - `chk_organization_applications_reviewed_by`: `(reviewed_by IS NULL) OR (reviewed_at IS NOT NULL)`

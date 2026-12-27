@@ -4,6 +4,7 @@ import { validateOrgLinks, type OrgLink } from "../_lib/org-fields";
 import { normalizePhone } from "@/lib/contact/phone";
 import { errorText } from "@/i18n/api-locale";
 import {
+  companyRegistrationNumber,
   isOrgEntityType,
   needsRegistrationNumber,
   type OrgEntityType,
@@ -123,7 +124,7 @@ function validateOrgFields(b: Record<string, unknown>): Validated<OrgFields> {
   }
   const entityType = b.entity_type;
 
-  const registrationNumber =
+  let registrationNumber =
     typeof b.registration_number === "string"
       ? b.registration_number.trim() || null
       : null;
@@ -136,6 +137,13 @@ function validateOrgFields(b: Record<string, unknown>): Validated<OrgFields> {
           ? "An ROS registration number is required"
           : "A Sports Commissioner registration number is required",
     );
+  }
+
+  if (entityType === "company" && registrationNumber) {
+    registrationNumber = companyRegistrationNumber(registrationNumber);
+    if (!registrationNumber) {
+      return invalid(errorText("companyRegistrationNumber"));
+    }
   }
 
   if (registrationNumber && registrationNumber.length > 100) {

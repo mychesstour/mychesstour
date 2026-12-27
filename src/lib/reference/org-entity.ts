@@ -25,6 +25,11 @@ export function needsRegistrationNumber(entityType: OrgEntityType): boolean {
   return entityType !== "independent" && entityType !== "institution";
 }
 
+export function companyRegistrationNumber(value: string): string | null {
+  const number = value.replace(/[\s\-–—]/g, "");
+  return /^[0-9]{12}$/.test(number) ? number : null;
+}
+
 export function isOrgEntityType(value: unknown): value is OrgEntityType {
   return (
     typeof value === "string" &&

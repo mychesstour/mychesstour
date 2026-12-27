@@ -496,6 +496,40 @@ describe("POST /api/v1/organizations/applications", () => {
       expect(json.error.message).toMatch(/ROS registration number/i);
     });
 
+    it.each(["1234567-X", "20200101234", "2020010123456", "20200101234A"])(
+      "returns 400 for the company number %s",
+      async (registration_number) => {
+        const res = await POST(
+          makePostRequest({
+            ...VALID_BODY,
+            entity_type: "company",
+            registration_number,
+          }),
+        );
+        expect(res.status).toBe(400);
+        expect((await res.json()).error.message).toMatch(/12-digit SSM/);
+        expect(mockRpc).not.toHaveBeenCalled();
+      },
+    );
+
+    it.each([
+      ["company", "2020 0101 2345", "202001012345"],
+      ["company", "202001-012345", "202001012345"],
+      ["society", " PPM-001 14 ", "PPM-001 14"],
+    ])(
+      "stores a %s number written %j as %j",
+      async (entity_type, registration_number, stored) => {
+        const res = await POST(
+          makePostRequest({ ...VALID_BODY, entity_type, registration_number }),
+        );
+        expect(res.status).toBe(201);
+        expect(mockRpc).toHaveBeenCalledWith(
+          "create_organization_application",
+          expect.objectContaining({ p_registration_number: stored }),
+        );
+      },
+    );
+
     it("accepts any document for a company: documents carry no type", async () => {
       const res = await POST(
         makePostRequest({

@@ -8,7 +8,8 @@
 --   A1  the CHECKs: a registration number from every entity type but an
 --       independent organizer or an institution; a review note on a rejection
 --       and none while pending; reviewed_at exactly when reviewed, never
---       before submission; reviewed_by only with reviewed_at
+--       before submission; reviewed_by only with reviewed_at; a company's
+--       number is 12 digits (#1174)
 --   A2  one active (pending or approved) application per organization; a
 --       rejected one doesn't count, so a resubmission can follow it
 --   A3  guard_review: only a pending row's review columns change; a reviewed
@@ -45,6 +46,7 @@ DECLARE
   v_other      uuid;
   v_other_org  uuid;
   v_type       org_entity_type;
+  v_number     text;
 BEGIN
   -- ---- fixtures ------------------------------------------------------------
   v_owner := test.account('applicant@gmail.com', 'Aisha', 'Applicant', v_owner_auth);
@@ -106,6 +108,15 @@ BEGIN
   EXCEPTION WHEN check_violation THEN
     IF SQLERRM NOT LIKE '%chk_organization_applications_reviewed_after_submitted%' THEN RAISE; END IF;
   END;
+  FOREACH v_number IN ARRAY ARRAY['1234567-X', '20200101234', '2020010123456', '2020 0101 2345'] LOOP
+    BEGIN
+      INSERT INTO organization_applications (organization_id, registered_name, registration_number, entity_type, submitted_by)
+        VALUES (test.organization('NUMBER ORG ' || v_number, false, v_owner), 'Number Sdn Bhd', v_number, 'company', v_owner);
+      RAISE EXCEPTION 'A1 FAIL: a company applied with %', v_number;
+    EXCEPTION WHEN check_violation THEN
+      IF SQLERRM NOT LIKE '%chk_organization_applications_company_registration_number%' THEN RAISE; END IF;
+    END;
+  END LOOP;
   RAISE NOTICE 'A1 PASS — registration numbers, review notes and review stamps are checked';
 
   -- ---- A2: one active application per organization -------------------------
