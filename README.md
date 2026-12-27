@@ -112,7 +112,7 @@ supabase/
   migrations/        Append-only schema history (Supabase CLI)
   tests/             SQL regression suites and run.sh
   staging/           Seed data and staging-only scripts (never run on production)
-docs/wiki/           Design docs and runbooks
+docs/wiki/           Design docs and runbooks (business-rules.md lists every rule)
 docs/adr/            Architecture decision records: the why behind non-obvious code
 .github/workflows/   CI, staging migrations and the scheduled jobs
 ```
