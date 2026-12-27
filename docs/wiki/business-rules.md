@@ -391,6 +391,5 @@ See [account-deletion.md](./account-deletion.md), [organization-offboarding.md](
 
 1. **Accounts that have paid.** An accountant confirms how the 7 years are counted. [database-schema-revised.md](./database-schema-revised.md) still counts from the last payment, and [account-deletion.md](./account-deletion.md) doesn't have the rule.
 2. **The country of an identity document.** #1037 needs it to tell two passports apart, but the revised schema has no column for it.
-3. **Platform-paid prizes.** #1065 and #1066 add rules for them, but the platform no longer pays prizes. They can probably be closed.
-4. **Inactive accounts that can't be deleted (#1182).** An account that acts for a dependent or owns an organization can't be deleted, so what happens to it after 60 months isn't settled.
-5. **The 60 months (#1182).** The Personal Data Protection Standard 2015 asks for a disposal schedule for data inactive for 24 months. A lawyer confirms that 60 is allowed.
+3. **Inactive accounts that can't be deleted (#1182).** An account that acts for a dependent or owns an organization can't be deleted, so what happens to it after 60 months isn't settled.
+4. **The 60 months (#1182).** The Personal Data Protection Standard 2015 asks for a disposal schedule for data inactive for 24 months. A lawyer confirms that 60 is allowed.
