@@ -1,5 +1,5 @@
+import { createClient } from "@/services/supabase/server";
 import { NextRequest, NextResponse } from "next/server";
-import { supabaseAdmin } from "@/services/supabase/admin";
 import { getAuthClaims } from "@/services/supabase/permission";
 import { enforceRateLimit } from "@/services/rate-limit/limiter";
 import { withAuditContext } from "@/services/supabase/audit-context";
@@ -62,7 +62,8 @@ async function resolve(
 }
 
 async function guardianName(guardianId: string): Promise<string> {
-  const { data } = await supabaseAdmin
+  const supabase = await createClient();
+  const { data } = await supabase
     .from("players")
     .select("first_name, last_name")
     .eq("user_id", guardianId)

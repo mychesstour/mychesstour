@@ -8,6 +8,7 @@ const { mockFrom, queues } = vi.hoisted(() => {
     chain.select = vi.fn(() => chain);
     chain.eq = vi.fn(() => chain);
     chain.order = vi.fn(next);
+    chain.in = vi.fn(next);
     chain.maybeSingle = vi.fn(next);
     return chain;
   });
@@ -16,6 +17,9 @@ const { mockFrom, queues } = vi.hoisted(() => {
 
 vi.mock("@/services/supabase/admin", () => ({
   supabaseAdmin: { from: mockFrom },
+}));
+vi.mock("@/services/supabase/server", () => ({
+  createClient: vi.fn(async () => ({ from: mockFrom })),
 }));
 
 import {
@@ -92,7 +96,7 @@ describe("loadHelpersOverview", () => {
             relationship: "carer",
             authorisation_method: "player_invite",
             created_at: "2026-11-01T00:00:00Z",
-            person: { first_name: "Hal", last_name: "Helper" },
+            guardian_user_id: "acc-hal",
           },
         ],
         error: null,
@@ -122,6 +126,12 @@ describe("loadHelpersOverview", () => {
             },
           },
         ],
+        error: null,
+      },
+    ];
+    queues.players = [
+      {
+        data: [{ user_id: "acc-hal", first_name: "Hal", last_name: "Helper" }],
         error: null,
       },
     ];
@@ -192,13 +202,14 @@ describe("loadHelpersOverview", () => {
             relationship: "coach",
             authorisation_method: "guardian_attestation",
             created_at: "2026-11-04T00:00:00Z",
-            person: { first_name: "Gus", last_name: "Guardian" },
+            guardian_user_id: "acc-gus",
           },
         ],
         error: null,
       },
       { data: [], error: null },
     ];
+    queues.players = [{ data: [], error: null }];
     queues.helper_invitations = [{ data: [], error: null }];
     const result = await loadHelpersOverview("player", true);
     expect(result.ok && result.data).toMatchObject({

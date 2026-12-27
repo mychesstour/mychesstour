@@ -1,3 +1,4 @@
+import { createClient } from "@/services/supabase/server";
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/services/supabase/admin";
 import { getAuthClaims } from "@/services/supabase/permission";
@@ -39,7 +40,8 @@ async function handleGet(): Promise<NextResponse> {
   const claims = await getAuthClaims();
   if (!claims) return unauthorized();
 
-  const profileRes = await supabaseAdmin
+  const supabase = await createClient();
+  const profileRes = await supabase
     .from("players")
     .select("...player_details(date_of_birth)")
     .eq("user_id", claims.id)
@@ -119,7 +121,8 @@ async function handlePost(request: NextRequest): Promise<NextResponse> {
     expires_at: string;
   };
 
-  const { data: player } = await supabaseAdmin
+  const supabase = await createClient();
+  const { data: player } = await supabase
     .from("players")
     .select("first_name, last_name")
     .eq("user_id", claims.id)
