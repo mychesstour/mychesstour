@@ -243,8 +243,9 @@ See [refund-flow.md](./refund-flow.md) and [reschedule-flow.md](./reschedule-flo
 **Cancelling a published tournament**
 
 - The owner asks, with a reason. An admin approves or rejects, and a rejection needs a note.
-- **Planned (#1186):** registration is paused while a request is waiting. If it's rejected, registration opens again, unless it has closed in the meantime.
-- **Planned (#1186):** a request can't be approved once the tournament has started. It's closed automatically and the tournament goes ahead. Admins are reminded of a waiting request before the start date.
+- Registration is paused while a request is waiting, for paid and free entries. Players see "Registration is paused", not why. A player who had already started paying can finish. If the request is rejected, registration opens again, unless it has closed in the meantime.
+- A request can't be approved once the tournament has started, in its own time zone. It's closed automatically, the organization is emailed, and the tournament goes ahead.
+- Admins are emailed when a request is filed, and reminded of one still waiting 3 days and 1 day before the start.
 - Every paid player gets back the full entry fee, except one whose bank already returned it (see Chargebacks under [Payouts](#payouts)). The organizer gives back their share and the platform its commission.
 - It's refused while a payout is being sent, or after one was sent until the organizer has paid back enough to cover the refunds.
 
@@ -259,7 +260,7 @@ See [refund-flow.md](./refund-flow.md) and [reschedule-flow.md](./reschedule-flo
 - An organizer asks, with a reason, and an admin decides. Before the first payment the organizer simply edits the dates.
 - The new start must be in the future, and at most 6 months after the original one.
 - A tournament can be moved once. A rejected request doesn't count.
-- **Planned (#1186):** a request still waiting when the tournament starts is closed automatically, and the tournament keeps its dates. Admins are reminded of it 3 days and 1 day before the start. Registration stays open while it waits.
+- A request still waiting when the tournament starts is closed automatically, and the tournament keeps its dates. Admins are emailed and reminded as for a cancellation. Registration stays open while it waits.
 - It's refused once the tournament has started or been cancelled, or once a payout has been sent or is being sent.
 - The deadline, the schedule and the early-bird and late dates move by the same number of days.
 - It's refused when the schedule has items that don't fit in the new dates. The organizer changes the schedule first.

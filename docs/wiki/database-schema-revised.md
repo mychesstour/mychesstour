@@ -17,7 +17,7 @@ The `public` schema that `supabase/migrations/` creates. It was designed in the 
 - **Accounts and roles:** [roles](#roles), [permissions](#permissions), [role_permissions](#role_permissions), [users](#users), [user_global_roles](#user_global_roles), [terms_acceptances](#terms_acceptances)
 - **Players:** [players](#players), [player_details](#player_details), [oku_verifications](#oku_verifications), [fide_players](#fide_players), [fide_ratings](#fide_ratings), [national_players](#national_players), [national_ratings](#national_ratings), [guardianships](#guardianships), [guardianship_age_out_notices](#guardianship_age_out_notices), [account_handover](#account_handover), [profile_claim_requests](#profile_claim_requests), [helper_invitations](#helper_invitations), [sensitive_data_consents](#sensitive_data_consents)
 - **Organizations:** [organizations](#organizations), [organizer_agreement_acceptances](#organizer_agreement_acceptances), [organization_applications](#organization_applications), [organization_pricing_plans](#organization_pricing_plans), [organization_bank_accounts](#organization_bank_accounts), [organization_documents](#organization_documents), [organization_staff](#organization_staff), [organization_invitations](#organization_invitations)
-- **Tournaments:** [commission_rates](#commission_rates), [tournaments](#tournaments), [tournament_details](#tournament_details), [tournament_entry_fees](#tournament_entry_fees), [tournament_schedules](#tournament_schedules), [tournament_cancellation_requests](#tournament_cancellation_requests), [tournament_reschedule_requests](#tournament_reschedule_requests), [tournament_reschedule_responses](#tournament_reschedule_responses), [registrations](#registrations)
+- **Tournaments:** [commission_rates](#commission_rates), [tournaments](#tournaments), [tournament_details](#tournament_details), [tournament_entry_fees](#tournament_entry_fees), [tournament_schedules](#tournament_schedules), [tournament_cancellation_requests](#tournament_cancellation_requests), [tournament_reschedule_requests](#tournament_reschedule_requests), [tournament_request_reminders](#tournament_request_reminders), [tournament_reschedule_responses](#tournament_reschedule_responses), [registrations](#registrations)
 - **Money:** [checkout_attempts](#checkout_attempts), [payments](#payments), [refunds](#refunds), [early_payout_requests](#early_payout_requests), [payouts](#payouts), [send_budget_requests](#send_budget_requests), [chargebacks](#chargebacks), [ledger](#ledger)
 - **Prizes:** [tournament_prize_categories](#tournament_prize_categories), [tournament_prizes](#tournament_prizes), [winner_entry_reminders](#winner_entry_reminders)
 - **Operations:** [audit_logs](#audit_logs), [bug_reports](#bug_reports)
@@ -1059,6 +1059,26 @@ Constraints on `tournament_reschedule_requests`:
 - `chk_tournament_reschedule_requests_reviewed_at`: `(reviewed_at IS NULL) OR (reviewed_at >= requested_at)`
 - `chk_tournament_reschedule_requests_reviewed_by`: `(reviewed_by IS NULL) OR (reviewed_at IS NOT NULL)`
 
+### tournament_request_reminders
+
+Reminder emails to platform admins about a cancellation or new-dates request still waiting for review (#1186), one row per request and reminder, so each goes out once. `three_days` is due from 3 days before the start and `one_day` on the day before, by the date at the venue; a request filed on or after that day skips it. Written only by `claim_tournament_request_reminders`.
+
+| column                    | data_type                           | required / optional       | usage / purpose                       | visibility |
+| ------------------------- | ----------------------------------- | ------------------------- | ------------------------------------- | --- |
+| `id`                      | `integer`                           | generated (identity)      | Reminder id.                          | private |
+| `cancellation_request_id` | `integer`                           | optional                  | The cancellation request.             | private |
+| `reschedule_request_id`   | `integer`                           | optional                  | The new-dates request.                | private |
+| `stage`                   | `tournament_request_reminder_stage` | required                  | `three_days` or `one_day`.            | private |
+| `sent_at`                 | `timestamptz`                       | required, default `now()` | When it was recorded/sent.            | private |
+
+Constraints on `tournament_request_reminders`:
+
+- Primary key: `(id)`
+- Foreign key `cancellation_request_id` → `tournament_cancellation_requests(id)`, on delete cascade
+- Foreign key `reschedule_request_id` → `tournament_reschedule_requests(id)`, on delete cascade
+- Unique `(cancellation_request_id, stage)` (index `uq_tournament_request_reminders_cancellation`) and `(reschedule_request_id, stage)` (index `uq_tournament_request_reminders_reschedule`)
+- `chk_tournament_request_reminders_one_request`: `num_nonnulls(cancellation_request_id, reschedule_request_id) = 1`
+
 ### tournament_reschedule_responses
 
 Each confirmed player's response to an approved reschedule (#592), was `tournament_reschedule_choices`. No answer counts as keep.
@@ -1499,7 +1519,7 @@ Trigger-based audit trail of regulated tables (PDPA): before/after row snapshots
   - Tournaments: `commission_rates`, `tournaments`, `tournament_details`, `tournament_entry_fees`, `tournament_cancellation_requests`, `tournament_reschedule_requests`, `tournament_reschedule_responses`, `registrations`
   - Money: `checkout_attempts`, `payments`, `refunds`, `early_payout_requests`, `payouts`, `chargebacks`
   - Prizes: `tournament_prizes`
-- **Not audited:** tables whose rows are never edited, which are their own history (`ledger`, `terms_acceptances`, `organizer_agreement_acceptances`, `sensitive_data_consents`); reference data changed only by migrations, whose history is git (`roles`, `permissions`, `role_permissions`); imported public ratings (`fide_players`, `fide_ratings`, `national_players`, `national_ratings`); public detail with nothing riding on its changes (`tournament_schedules`, `tournament_prize_categories`); rows only the system stamps, which CHIP also records (`send_budget_requests`); housekeeping (`guardianship_age_out_notices`, `winner_entry_reminders`, `bug_reports`); and `audit_logs` itself.
+- **Not audited:** tables whose rows are never edited, which are their own history (`ledger`, `terms_acceptances`, `organizer_agreement_acceptances`, `sensitive_data_consents`); reference data changed only by migrations, whose history is git (`roles`, `permissions`, `role_permissions`); imported public ratings (`fide_players`, `fide_ratings`, `national_players`, `national_ratings`); public detail with nothing riding on its changes (`tournament_schedules`, `tournament_prize_categories`); rows only the system stamps, which CHIP also records (`send_budget_requests`); housekeeping (`guardianship_age_out_notices`, `winner_entry_reminders`, `tournament_request_reminders`, `bug_reports`); and `audit_logs` itself.
 - **Sensitive columns are masked in the snapshots.** `audit_trigger_func` writes `organization_bank_accounts.account_number` as `****` and its last four digits, as the row's own redaction does, masks `token_hash` on `organization_invitations`, `helper_invitations` and `account_handover` the same way, keeps only the file extension of `organization_documents.storage_path` and `original_filename`, and leaves out `oku_verifications.document_path`; otherwise masking a replaced account, or deleting an account, would leave the full value in `old_data` for good.
 - **Kept 1 year, money included.** A daily purge (`prune_audit_logs`) deletes older entries. The money records themselves stay at least 7 years in their own tables.
 - **Deleting an account deletes its history too.** When the account is purged, 30 days after `deleted_at`, `purge_account_audit_logs` deletes the person's entries that aren't about money at once. Their money entries stay until they are 1 year old, with personal data replaced by `[anonymised]`; ids, amounts, states and times survive.
@@ -1595,6 +1615,8 @@ Constraints on `bug_reports`:
 | `sensitive_data_category`           | `health`                                                                                                                  |
 | `time_control_category`             | `classical`, `rapid`, `blitz`                                                                                             |
 | `tournament_format`                 | `swiss`, `round_robin`, `knockout`                                                                                        |
+| `tournament_request_kind`           | `cancellation`, `reschedule` (function results only)                                                                      |
+| `tournament_request_reminder_stage` | `three_days`, `one_day`                                                                                                   |
 | `tournament_status`                 | `draft`, `published`, `cancelled`                                                                                         |
 | `winner_entry_reminder_stage`       | `first`, `second`                                                                                                         |
 
@@ -1813,6 +1835,7 @@ Every index in `002_indexes.sql`, in file order, and what happens to it:
 | `tournaments` | `tournament_is_archived` | `003_functions_triggers.sql` | Whether a tournament ended more than 30 days ago at its venue (#620) | keep | Date arithmetic on its arguments and the clock; the 30-day rule stays |
 | `tournaments` | `search_archived_tournaments` | `003_functions_triggers.sql` | One page of archived tournaments, with filters and a total count | rewrite | `tournaments` loses `format_type`, `pairing_system` and `is_mcf_rated`; type `pairing_system` is gone; type `tournament_format_type` is gone |
 | `tournaments` | `participates_in_tournament` | – | Whether the caller, or someone they act for, has a registration in a tournament, whatever its status; used in policies | new | Added in #966. SECURITY DEFINER, because the `registrations` policies read `tournaments` |
+| `tournaments` | `registration_paused` | – | PostgREST computed field: whether registration is paused, without saying why | new | Added in #1186. SECURITY DEFINER, because the requests are private |
 | `tournaments` | `tournament_end_instant` | `006_payment_functions.sql` | Midnight at the venue after the end date, as an instant | rewrite | `tournament_schedule_items` is now `tournament_schedules`; `tournament_schedules.ends_at` is now a wall-clock `timestamp`, so it is read `AT TIME ZONE tournaments.timezone` before it is compared with instants |
 | `tournament_details` | `create_tournament_details` | – | Trigger: a new tournament gets its `tournament_details` row in the same statement | new | Clients can't write `tournament_details` |
 | `tournament_details` | `check_tournament_has_details` | – | Constraint trigger (`trg_tournaments_has_details`): every tournament has a `tournament_details` row, checked at commit | new | Catches one whose row is missing anyway |
@@ -1844,7 +1867,9 @@ Every index in `002_indexes.sql`, in file order, and what happens to it:
 | `tournament_prizes` | `tournaments_awaiting_winners` | `003_functions_triggers.sql` | Published tournaments with prizes still waiting for winners (#832) | rewrite | `prize_awards` is removed; `tournament_winners` is now `tournament_prizes`; `tournaments` loses `prizes` |
 | `tournament_prizes` | `declared_prize_total_cents` | `006_payment_functions.sql` | Total prize money in a prizes document | drop | Organizers pay winners directly, no prize money through the platform |
 | `tournament_prizes` | `declared_prize_amount_cents` | `006_payment_functions.sql` | The declared amount of one prize | drop | Organizers pay winners directly, no prize money through the platform |
-| `tournament_cancellation_requests` | `review_tournament_cancellation` | `003_functions_triggers.sql` | Approves or rejects a cancellation request; approval cancels and queues every refund | rewrite | Queues each refund with its line (`refunds.payment_id`) instead of an amount; checks `platform.manage`, now `platform.tournament_cancellation.review`; calls `assert_global_permission`, the new name of `assert_platform_permission` |
+| `tournament_cancellation_requests` | `review_tournament_cancellation` | `003_functions_triggers.sql` | Approves or rejects a cancellation request; approval cancels and queues every refund | rewrite | Queues each refund with its line (`refunds.payment_id`) instead of an amount; checks `platform.manage`, now `platform.tournament_cancellation.review`; calls `assert_global_permission`, the new name of `assert_platform_permission`; refuses to approve once the tournament has started (#1186) |
+| `tournament_cancellation_requests` | `close_started_tournament_requests` | – | Rejects cancellation and new-dates requests still pending when their tournament starts (daily job) | new | Added in #1186. Returns them once each, so each organization gets one email |
+| `tournament_request_reminders` | `claim_tournament_request_reminders` | – | Records and returns the reminders to admins due now, once each | new | Added in #1186 |
 | `tournament_reschedule_requests` | `review_tournament_reschedule` | `006_payment_functions.sql` | An admin approves or rejects a reschedule request (#592) | rewrite | `tournament_reschedule_choices` is now `tournament_reschedule_responses`; `tournaments` loses `entry_fees`; `payments` loses `status`; `type` moves from `payments` to `ledger`; calls `shift_entry_fee_validity`, which is dropped; checks `platform.manage`, now `platform.tournament_reschedule.review`; calls `assert_global_permission`, the new name of `assert_platform_permission` |
 | `registrations` | `check_tournament_capacity` | `003_functions_triggers.sql` | Trigger: runs the capacity check when a registration is inserted | keep | Reads `registrations` (`tournament_id`), and every column it uses stays; calls `assert_tournament_capacity`, which is kept |
 | `registrations` | `get_participant_counts` | `003_functions_triggers.sql` | Participant counts for many tournaments at once, without those whose chargeback was closed as lost (tournament list API) | rewrite | Reads `registrations` (`tournament_id`, `status`), and every column it uses stays |
@@ -1853,6 +1878,7 @@ Every index in `002_indexes.sql`, in file order, and what happens to it:
 | `checkout_attempts` | `assert_participant_not_self_managed_minor` | `006_payment_functions.sql` | Raises `UNDER_18` for a self-managed minor at checkout | keep | Raises when `self_managed_minor` says so; that function is rewritten for `players` but keeps its signature |
 | `checkout_attempts` | `assert_payer_acts_for` | `006_payment_functions.sql` | Raises unless the payer is the participant or acts for them | rewrite | `player_profiles` is now `players` / `player_details` |
 | `checkout_attempts` | `start_checkout` | `006_payment_functions.sql` | Creates a checkout attempt with one line per participant and holds their seats | rewrite | Prices each participant from `tournament_entry_fees` and checks the tier's conditions; refuses a total above the one the payer was shown (`PRICE_CHANGED`) |
+| `checkout_attempts` | `guard_registration_paused` | – | Trigger: refuses a new attempt while a cancellation request is pending | new | Added in #1186. Fires while `start_checkout` holds the tournament's lock |
 | `checkout_attempts` | `settle_checkout_attempt` | `006_payment_functions.sql` | Settles a checkout attempt from CHIP's answer, confirming or cancelling its registrations | rewrite | Books the paid purchase as one `checkout` entry on `ledger`; on a cancelled tournament, queues each refund with its line (`refunds.payment_id`) instead of an amount |
 | `checkout_attempts` | `expire_stale_pending_payments` | `006_payment_functions.sql` | Cancels pending registrations whose checkout hold has lapsed | keep | Reads `registrations` (`id`, `player_id`, `tournament_id`, `status`, `cancelled_at`, `cancellation_reason`, `current_payment_id`), `checkout_attempts` (`id`, `due_at`) and `payments` (`id`, `registration_id`, `checkout_attempt_id`), and every column it uses stays |
 | `payments` | `compute_registration_amounts` | `006_payment_functions.sql` | An entry's gross, commission and organizer share | rewrite | Commission is `max(min_cents, floor(amount × rate / 100))`, and a free entry pays nothing |
@@ -1998,6 +2024,7 @@ Constraint triggers (`trg_`) are listed with each table's constraints, not here,
 | `registrations` | `enforce_tournament_capacity` | `check_tournament_capacity` | keep | Same table; `check_tournament_capacity` is kept |
 | `registrations` | `guard_withdrawn_registration` | `guard_withdrawn_registration` | keep | Same table; `guard_withdrawn_registration` is kept |
 | `checkout_attempts` | `audit_trail` | `audit_trigger_func` | keep | Same table; only `audit_trigger_func` is rewritten |
+| `checkout_attempts` | `guard_registration_paused` | `guard_registration_paused` | new | Before insert (#1186) |
 | `payments` | `audit_trail` | `audit_trigger_func` | keep | Same table; only `audit_trigger_func` is rewritten |
 | `chargebacks` | `audit_trail` | `audit_trigger_func` | new | An admin closing a dispute as `lost` makes the loss final |
 | `refunds` | `audit_trail` | `audit_trigger_func` | keep | Same table; only `audit_trigger_func` is rewritten |
