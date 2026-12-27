@@ -94,12 +94,13 @@ A **guardian** acts for someone under 18. A **helper** acts for an adult. Either
 
 ## Ratings and titles
 
-See [ADR 0028](../adr/0028-a-fide-id-must-carry-the-players-name.md).
+See [ADR 0028](../adr/0028-a-fide-id-must-carry-the-players-name.md) and [ADR 0040](../adr/0040-mcf-ratings-are-imported-from-its-published-list.md).
 
 - A FIDE ID or a national (MCF) ID belongs to one player only.
-- The name on the FIDE profile must match the player's name.
+- The name on the FIDE profile must match the player's name. So must the name on MCF's rating list, except that words such as bin, binti, a/l and a/p don't count.
 - FIDE ratings and titles come from FIDE and refresh every month. Nobody can type them in.
-- **Planned (#1007):** importing MCF ratings.
+- MCF ratings come from MCF's published rating list, imported once a month. Nobody can type them in.
+- A player can only add an MCF ID that is on that list.
 
 ## Organizations and staff
 
@@ -353,7 +354,8 @@ See [account-deletion.md](./account-deletion.md), [organization-offboarding.md](
 
 **Players**
 
-- **Planned (#1050):** a player is deleted completely with their account, whether or not they have a FIDE ID or a national rating ID. Our copy of their FIDE or national rating record goes too.
+- **Planned (#1050):** a player is deleted completely with their account, whether or not they have a FIDE ID or a national rating ID.
+- Our copy of their FIDE and national rating records stays. It is deleted only when someone emails support and asks for that. The MCF record comes back with the next import until MCF takes them off its list.
 - **Planned (#1050):** past entries stay without a name, and a prize they won shows "Deleted player".
 - **Planned (#1039):** the same goes for a dependent with no guardian and no account, after 30 days, or 30 days after their last tournament if that's later.
 

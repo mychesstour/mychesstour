@@ -7,7 +7,7 @@ import { withAuditContext } from "@/services/supabase/audit-context";
 import { internalErrorResponse } from "@/lib/http/internal-error";
 import { isUnderAdultAge } from "@/lib/auth/adult-age";
 import {
-  checkNationalIdListed,
+  checkNationalId,
   checkPlayerIdsAvailable,
   splitProfileUpdate,
   playerIdConflictResponse,
@@ -144,12 +144,12 @@ async function handlePatch(
   );
   if (idTaken) return idTaken;
 
-  const unlisted = await checkNationalIdListed(
+  const nationalIdRefused = await checkNationalId(
     update,
     dependent,
     "PATCH /api/v1/me/dependents/[id]",
   );
-  if (unlisted) return unlisted;
+  if (nationalIdRefused) return nationalIdRefused;
 
   if (update.fide_id != null && update.fide_id !== dependent.fide_id) {
     const fide = await resolveNewFideId(

@@ -87,6 +87,7 @@ const PLAYER_ROW = {
   id: "player-1",
   first_name: "Magnus",
   last_name: "Carlsen",
+  name: "CARLSEN MAGNUS",
 };
 
 const CARLSEN: FidePlayer = {
@@ -366,6 +367,18 @@ describe("PATCH /api/v1/profile — FIDE and MCF IDs held by another player", ()
     const { error } = await res.json();
     expect(error.code).toBe("VALIDATION_ERROR");
     expect(error.message).toContain("4242");
+    expect(mockSaveProfile).not.toHaveBeenCalled();
+  });
+
+  it("refuses an MCF ID listed under another name, saving nothing", async () => {
+    mockMaybeSingle
+      .mockResolvedValueOnce({ data: PLAYER_ROW, error: null })
+      .mockResolvedValueOnce({ data: { name: "CONTOH SATU" }, error: null });
+    const res = await PATCH(makeReq({ national_rating_id: 4242 }));
+    expect(res.status).toBe(422);
+    const { error } = await res.json();
+    expect(error.code).toBe("MCF_NAME_MISMATCH");
+    expect(error.message).toContain("CONTOH SATU");
     expect(mockSaveProfile).not.toHaveBeenCalled();
   });
 

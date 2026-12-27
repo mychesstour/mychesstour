@@ -1,0 +1,26 @@
+name: Import MCF ratings
+
+# Imports MCF's rating list (src/app/api/v1/cron/national-ratings/route.ts,
+# #1007) once a month, on the 2nd like the FIDE refresh (fide-ratings.yml).
+# Also runnable on demand from the Actions tab: importing the same list again
+# changes nothing.
+on:
+  schedule:
+    - cron: "0 0 2 * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: national-ratings
+  cancel-in-progress: false
+
+jobs:
+  import:
+    name: Import MCF's rating list
+    uses: ./.github/workflows/cron-call.yml
+    secrets: inherit
+    with:
+      route: national-ratings
+      # The route can take up to its 120s maxDuration.
+      max-time: 140

@@ -204,7 +204,6 @@ Needed before real money and real users. Staging testing covers some of these al
   squash merges, while `docs/wiki/releases.md` says to use a merge commit. Production deploys from
   release tags, so this doesn't block the launch, but the docs and the rule have to agree (#790).
 - **When the launch promotion ends (#1058).** At least 90 days after launch.
-- **Where MCF ratings come from (#1007).**
 - **Questions for a lawyer and an accountant:** see [compliance](#compliance).
 
 ### Go-live operations

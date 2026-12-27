@@ -12,7 +12,7 @@ vi.mock("@/services/supabase/admin", () => ({
   supabaseAdmin: { from: mockFrom },
 }));
 
-import { matchesFideName } from "@/lib/fide/name";
+import { matchesFideName, matchesNationalName } from "@/lib/fide/name";
 import {
   fetchFidePlayer,
   syncFidePlayer,
@@ -54,6 +54,33 @@ const BLITZ_ONLY: LichessFidePlayer = {
 function okResponse(body: unknown) {
   return { status: 200, ok: true, json: async () => body };
 }
+
+describe("matchesNationalName", () => {
+  it.each([
+    ["Contoh Bin", "Satu", "CONTOH SATU"],
+    ["Contoh", "Binti Satu", "CONTOH BINTI SATU"],
+    ["Contoh", "a/l Satu", "CONTOH A/L SATU"],
+    ["Contoh A/P", "Satu", "CONTOH SATU"],
+    ["Contoh", "Anak Satu", "Contoh Satu Dua"],
+  ])("matches %s %s against %s", (first, last, listed) => {
+    expect(matchesNationalName(first, last, listed)).toBe(true);
+  });
+
+  it("refuses another player's name", () => {
+    expect(matchesNationalName("Contoh", "Bin Satu", "CONTOH BIN DUA")).toBe(
+      false,
+    );
+  });
+
+  it("keeps connecting words that are part of a longer name", () => {
+    expect(matchesNationalName("Robin", "Binod", "SATU DUA")).toBe(false);
+    expect(matchesNationalName("Robin", "Binod", "BINOD ROBIN")).toBe(true);
+  });
+
+  it("refuses a name that is only connecting words", () => {
+    expect(matchesNationalName("Bin", "Binti", "CONTOH SATU")).toBe(false);
+  });
+});
 
 describe("matchesFideName", () => {
   it("matches exact first/last against FIDE 'Last, First'", () => {

@@ -1764,6 +1764,11 @@ isOneToOne: false
 "has_sensitive_data_consent":
 { Args: { "p_category": Database["public"]['Enums']["sensitive_data_category"],"p_player_id": string }; Returns: boolean
                            },
+"import_national_ratings":
+{ Args: { "p_country": string,"p_month": string,"p_players": Json }; Returns: {
+              "added": number,"dropped": number,"listed": number,"rated": number
+            }[]
+                           },
 "is_org_member":
 { Args: { "p_org_id": string }; Returns: boolean
                            },
