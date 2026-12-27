@@ -321,8 +321,8 @@ export default function OrganizerAgreementEn({ variant }: LegalContentProps) {
       <section>
         <Heading>16. Language</Heading>
         <p>
-          This Agreement is available in English and Bahasa Malaysia. If the two
-          versions differ, the English version prevails.
+          This Agreement is available in English and Bahasa Malaysia. Both
+          versions have equal legal effect.
         </p>
       </section>
     </>

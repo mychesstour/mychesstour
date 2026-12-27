@@ -421,8 +421,8 @@ export default function PrivacyEn({ variant }: LegalContentProps) {
       <section>
         <Heading>10. Language</Heading>
         <p>
-          This Privacy Policy is available in English and Bahasa Malaysia. If
-          the two versions differ, the English version prevails.
+          This Privacy Policy is available in English and Bahasa Malaysia. Both
+          versions have equal legal effect.
         </p>
       </section>
 

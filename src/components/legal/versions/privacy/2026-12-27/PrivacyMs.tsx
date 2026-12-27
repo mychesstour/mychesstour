@@ -445,8 +445,7 @@ export default function PrivacyMs({ variant }: LegalContentProps) {
         <Heading>10. Bahasa</Heading>
         <p>
           Dasar Privasi ini disediakan dalam bahasa Inggeris dan Bahasa
-          Malaysia. Jika terdapat perbezaan antara kedua-dua versi, versi bahasa
-          Inggeris hendaklah diguna pakai.
+          Malaysia. Kedua-dua versi mempunyai kesan undang-undang yang sama.
         </p>
       </section>
 

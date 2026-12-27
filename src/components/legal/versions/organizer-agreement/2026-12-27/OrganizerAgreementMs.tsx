@@ -349,8 +349,7 @@ export default function OrganizerAgreementMs({ variant }: LegalContentProps) {
         <Heading>16. Bahasa</Heading>
         <p>
           Perjanjian ini disediakan dalam bahasa Inggeris dan Bahasa Malaysia.
-          Jika terdapat perbezaan antara kedua-dua versi, versi bahasa Inggeris
-          hendaklah diguna pakai.
+          Kedua-dua versi mempunyai kesan undang-undang yang sama.
         </p>
       </section>
     </>

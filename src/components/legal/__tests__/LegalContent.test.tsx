@@ -37,10 +37,12 @@ describe("LegalContent", () => {
     },
   );
 
-  it.each(DOCUMENTS)("%s says the English version prevails", (document) => {
-    expect(outline(document, "en").text).toMatch(/English version prevails/);
+  it.each(DOCUMENTS)("%s says both language versions are equal", (document) => {
+    expect(outline(document, "en").text).toMatch(
+      /Both versions have equal legal effect/,
+    );
     expect(outline(document, "ms").text).toMatch(
-      /versi bahasa Inggeris hendaklah diguna pakai/,
+      /Kedua-dua versi mempunyai kesan undang-undang yang sama/,
     );
   });
 

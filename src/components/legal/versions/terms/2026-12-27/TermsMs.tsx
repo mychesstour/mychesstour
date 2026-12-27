@@ -261,9 +261,8 @@ export default function TermsMs({ variant }: LegalContentProps) {
       <section>
         <Heading>12. Bahasa</Heading>
         <p>
-          Terma ini disediakan dalam bahasa Inggeris dan Bahasa Malaysia. Jika
-          terdapat perbezaan antara kedua-dua versi, versi bahasa Inggeris
-          hendaklah diguna pakai.
+          Terma ini disediakan dalam bahasa Inggeris dan Bahasa Malaysia.
+          Kedua-dua versi mempunyai kesan undang-undang yang sama.
         </p>
       </section>
 
