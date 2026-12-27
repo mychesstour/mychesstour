@@ -1,3 +1,4 @@
+import { createClient } from "@/services/supabase/server";
 import { supabaseAdmin } from "@/services/supabase/admin";
 import {
   hasOrgPermission,
@@ -75,7 +76,8 @@ async function handlePatch(
   if ("error" in validated) return validated.error;
   const update = validated.data;
 
-  const { data: existing, error: readError } = await supabaseAdmin
+  const supabase = await createClient();
+  const { data: existing, error: readError } = await supabase
     .from("organizations")
     .select("id, avatar_path")
     .eq("id", orgId)

@@ -122,6 +122,10 @@ vi.mock("@/services/supabase/server", () => ({
   }),
 }));
 
+vi.mock("@/services/supabase/anon", () => ({
+  createAnonClient: () => ({ rpc: mockAdminRpc }),
+}));
+
 vi.mock("next/headers", () => ({
   cookies: vi.fn().mockResolvedValue({
     getAll: vi.fn().mockReturnValue([]),

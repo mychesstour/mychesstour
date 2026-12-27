@@ -16,6 +16,9 @@ const { builder, mockChargedBack } = vi.hoisted(() => {
 vi.mock("@/services/supabase/admin", () => ({
   supabaseAdmin: { from: vi.fn(() => builder) },
 }));
+vi.mock("@/services/supabase/server", () => ({
+  createClient: vi.fn(async () => ({ from: vi.fn(() => builder) })),
+}));
 
 vi.mock("@/services/registrations/charged-back", () => ({
   loadChargedBackIds: mockChargedBack,

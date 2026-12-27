@@ -47,13 +47,14 @@
 JWTs are signed with **asymmetric keys**, which is what makes local
 verification (`getClaims()`) possible.
 
-There are **three** Supabase clients — pick the right one:
+There are **four** Supabase clients — pick the right one:
 
 | Client | File | Auth context | Use for |
 | --- | --- | --- | --- |
 | **Browser** | `src/services/supabase/client.ts` | Live browser session | Client components, `onAuthStateChange` |
 | **Server** | `src/services/supabase/server.ts` | Reads/writes `sb-*` cookies | Server components, route handlers, server actions — RLS-scoped queries & `getClaims()` |
-| **Admin** | `src/services/supabase/admin.ts` | **None** (service-role key, **bypasses RLS**) | Trusted server-only data access (webhooks, admin ops). **Never** for auth. |
+| **Anon** | `src/services/supabase/anon.ts` | **None** (publishable key, reads what a visitor may) | Public pages and routes, including inside `unstable_cache`, where cookies can't be read |
+| **Admin** | `src/services/supabase/admin.ts` | **None** (service-role key, **bypasses RLS**) | Writes, and the few reads [ADR 0039](../adr/0039-user-scoped-reads-go-through-the-session-client.md) lists (platform admin, cron, webhooks, token links). **Never** for auth. |
 
 Relevant env vars: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLIC_KEY`
 (publishable/anon key), `SUPABASE_SECRET_KEY` (service-role — secret, server-only).
@@ -225,9 +226,10 @@ if (!claims) return unauthorized();
 const canReadPayouts = await hasGlobalPermission("platform.payout.read");
 ```
 
-RLS-scoped reads (where the policy keys off the signed-in user) use the **server**
-client. Trusted cross-user reads use `supabaseAdmin` **after** the permission
-check has passed.
+Reads use the **server** client, or the **anon** client on public pages, so RLS
+decides what they return. `supabaseAdmin` reads only what
+[ADR 0039](../adr/0039-user-scoped-reads-go-through-the-session-client.md) lists,
+**after** the permission check has passed.
 
 ---
 
@@ -315,6 +317,7 @@ await supabase.rpc("has_global_permission", { p_permission: "platform.payout.rea
 **Do / Don't**
 - ✅ Default to `getAuthClaims()` server-side. ❌ Don't add `getUser()` "just to be safe".
 - ✅ Use `claims.id`. ❌ Don't read `claims.sub` directly.
+- ✅ Read through the server or anon client. ❌ Don't reach for `supabaseAdmin` because a policy is missing: add the policy.
 - ✅ Use `supabaseAdmin` only *after* an explicit permission check. ❌ Never to authenticate.
 - ✅ Reserve `getUser()` for payment / takeover-sensitive immediate-revocation needs.
 - ✅ Trust that middleware already refreshed/verified the session for matched routes.
@@ -322,7 +325,7 @@ await supabase.rpc("has_global_permission", { p_permission: "platform.payout.rea
 **Key files**
 - `src/proxy.ts` — middleware: session refresh + route protection
 - `src/services/supabase/permission.ts` — `getAuthClaims`, `getNavUser`, RBAC helpers
-- `src/services/supabase/{server,client,admin}.ts` — the three clients
+- `src/services/supabase/{server,client,anon,admin}.ts` — the four clients
 - `src/lib/auth/session-cookie.ts` — "Keep me signed in" persistence
 - `src/lib/auth/auth-user.ts` — claims/session → store identity
 - `src/components/AuthProvider.tsx` — client auth state

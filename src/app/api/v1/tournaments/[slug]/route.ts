@@ -1,9 +1,9 @@
+import { createAnonClient } from "@/services/supabase/anon";
 import {
   ENTRY_FEE_COLUMNS,
   sortedEntryFees,
 } from "@/lib/tournaments/entry-fees";
 import { sortedPrizeCategories } from "@/lib/tournaments/prizes";
-import { supabaseAdmin } from "@/services/supabase/admin";
 import { loadParticipantCounts } from "@/services/registrations/participant-counts";
 import { NextRequest, NextResponse } from "next/server";
 import { resolveTimeZone } from "@/lib/tournaments/datetime";
@@ -21,7 +21,7 @@ async function handleGet(
 
   // The participant count keys off the tournament UUID, which we don't have
   // until the slug resolves, so the lookup is sequential rather than parallel.
-  const { data: row, error } = await supabaseAdmin
+  const { data: row, error } = await createAnonClient()
     .from("tournaments")
     .select(
       `id, slug, name, description, venue_name, venue_state, venue_city,

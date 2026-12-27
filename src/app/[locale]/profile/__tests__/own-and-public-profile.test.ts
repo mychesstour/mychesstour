@@ -1,7 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const { player, eq, getAppPlayerId, redirect } = vi.hoisted(() => ({
-  player: { data: null as Record<string, unknown> | null },
+  player: {
+    data: null as Record<string, unknown> | null,
+    facts: null as Record<string, unknown> | null,
+  },
   eq: vi.fn(),
   getAppPlayerId: vi.fn(),
   redirect: vi.fn((to: string) => {
@@ -17,46 +20,46 @@ vi.mock("@/app/[locale]/my/_components/PlayerDashboardShell", () => ({
 }));
 vi.mock("../_components/PublicProfile", () => ({ default: () => null }));
 vi.mock("@/services/supabase/permission", () => ({ getAppPlayerId }));
-vi.mock("@/services/supabase/admin", () => ({
-  supabaseAdmin: {
+vi.mock("@/services/supabase/anon", () => ({
+  createAnonClient: () => ({
     from: (table: string) => ({
       select: () => ({
         eq: (column: string, value: string) => {
           eq(table, column, value);
-          return table === "players"
-            ? { maybeSingle: async () => ({ data: player.data, error: null }) }
-            : Promise.resolve({ count: 3 });
+          return {
+            maybeSingle: async () => ({ data: player.data, error: null }),
+          };
         },
       }),
     }),
-  },
+    rpc: () => ({ maybeSingle: async () => ({ data: player.facts }) }),
+  }),
 }));
 
 import ProfilePage from "../page";
 import { getPublicProfile } from "../_data/getPublicProfile";
 
-const row = (deleted_at: string | null) => ({
+const ROW = {
   id: "player-1",
   first_name: "Ann",
   last_name: "Tan",
-  account: { deleted_at },
-});
+};
 
 beforeEach(() => vi.clearAllMocks());
 
 describe("getPublicProfile", () => {
-  it("returns a live player's profile, and a dependent's", async () => {
-    player.data = row(null);
+  it("returns a player's profile with their public facts", async () => {
+    player.data = ROW;
+    player.facts = { age: 26, tournaments_joined: 3 };
     expect(await getPublicProfile("player-1")).toMatchObject({
       first_name: "Ann",
+      age: 26,
       tournaments_joined: 3,
     });
-    player.data = { ...row(null), account: null };
-    expect(await getPublicProfile("player-1")).not.toBeNull();
   });
 
-  it("returns nothing once the account is soft-deleted", async () => {
-    player.data = row("2026-12-01T00:00:00Z");
+  it("returns nothing for a player the public can't see", async () => {
+    player.data = null;
     expect(await getPublicProfile("player-1")).toBeNull();
   });
 });
@@ -64,7 +67,7 @@ describe("getPublicProfile", () => {
 describe("own profile page", () => {
   it("loads the profile by the caller's player id, not their account id", async () => {
     getAppPlayerId.mockResolvedValue("player-1");
-    player.data = row(null);
+    player.data = ROW;
     await ProfilePage();
     expect(eq).toHaveBeenCalledWith("players", "id", "player-1");
     expect(redirect).not.toHaveBeenCalled();

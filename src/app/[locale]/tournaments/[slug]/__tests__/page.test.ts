@@ -1,13 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { prizeCategory } from "@/test/prizes";
+import { createClient } from "@/services/supabase/server";
 
 // ── Mocks ─────────────────────────────────────────────────────
 
 const mockNotFound = vi.hoisted(() => vi.fn());
-
-const mockChargedBack = vi.hoisted(() =>
-  vi.fn(async () => ({ ids: new Set<string>(), error: null })),
-);
 
 vi.mock("next/navigation", () => ({
   notFound: mockNotFound,
@@ -28,33 +25,38 @@ vi.mock("@/components/NavBar", () => ({
   default: vi.fn().mockReturnValue(null),
 }));
 
-vi.mock("@/services/supabase/server", () => ({
-  createClient: vi.fn().mockResolvedValue({
-    auth: {
-      getClaims: vi.fn().mockResolvedValue({ data: { claims: null } }),
-    },
-  }),
-}));
-
-const mockSelect = vi.hoisted(() =>
-  vi.fn().mockReturnValue({
-    eq: vi.fn().mockReturnThis(),
-    in: vi.fn().mockResolvedValue({ count: 0 }),
-    maybeSingle: vi.fn().mockResolvedValue({ data: null, error: null }),
-  }),
-);
-
-vi.mock("@/services/registrations/charged-back", () => ({
-  loadChargedBackIds: mockChargedBack,
+const { sessionFrom, sessionRpc } = vi.hoisted(() => ({
+  sessionFrom: vi.fn(),
+  sessionRpc: vi.fn(),
 }));
 
 vi.mock("@/services/supabase/admin", () => ({
-  supabaseAdmin: {
-    from: vi.fn().mockReturnValue({
-      select: mockSelect,
-    }),
-  },
+  supabaseAdmin: {},
 }));
+
+function sessionClient(userId: string | null) {
+  return {
+    auth: {
+      getClaims: vi.fn().mockResolvedValue({
+        data: { claims: userId ? { sub: userId } : null },
+      }),
+    },
+    from: sessionFrom,
+    rpc: sessionRpc,
+  } as unknown as Awaited<ReturnType<typeof createClient>>;
+}
+
+vi.mock("@/services/supabase/server", () => ({ createClient: vi.fn() }));
+
+beforeEach(() => {
+  vi.mocked(createClient).mockResolvedValue(sessionClient(null));
+  sessionFrom.mockImplementation(() => ({
+    select: vi.fn(() => makeChain({ data: null, error: null })),
+  }));
+  sessionRpc.mockImplementation(() => ({
+    select: vi.fn(async () => ({ data: [], error: null })),
+  }));
+});
 
 const mockLoadParticipants = vi.hoisted(() =>
   vi.fn().mockResolvedValue({ ok: true, participants: [], selected: null }),
@@ -400,17 +402,6 @@ describe("generateMetadata", () => {
   });
 });
 
-// ── fetchStartingRank coverage ────────────────────────────────
-//
-// The default payload's registration_deadline is in the past, so
-// registrationClosed=true and canViewStartingRank=true, which causes
-// fetchStartingRank to be called. With user=null the isConfirmed auth
-// check is skipped, so fetchStartingRank makes the only call to
-// from("active_registrations") — no counter needed.
-//
-// makeChain: thenable object so `await chain.eq().eq()` resolves with the
-// wrapped value, while chain.in() is overridable for the .in()-terminated paths.
-
 function makeChain(resolveWith: unknown) {
   const chain = {
     then: (r: (v: unknown) => unknown) => Promise.resolve(resolveWith).then(r),
@@ -426,44 +417,24 @@ function makeChain(resolveWith: unknown) {
   return chain;
 }
 
-// Builds a from() implementation for fetchStartingRank tests (user=null).
-// registrations → resolved data chain, each row embedding its player built
-// from the name rows and profile rows given here.
-function makeFromMock(
-  registrationFetchData: { data: unknown; error: unknown },
+function startingList(
+  players: { data: unknown; error: unknown },
   usersData: { id: string; first_name: string; last_name: string }[],
   profilesData: ({ player_id: string } & Record<string, unknown>)[],
 ) {
-  const rows = Array.isArray(registrationFetchData.data)
-    ? (registrationFetchData.data as { player_id: string | null }[]).map(
-        (row) => {
-          const name = usersData.find((u) => u.id === row.player_id);
-          const profile = profilesData.find(
-            (pr) => pr.player_id === row.player_id,
-          );
-          return {
-            ...row,
-            player: name || profile ? { ...name, ...profile } : null,
-          };
-        },
-      )
-    : registrationFetchData.data;
-  const withPlayers = { ...registrationFetchData, data: rows };
-  return (t: string) => {
-    if (t === "active_registrations") {
-      return { select: vi.fn(() => makeChain(withPlayers)) };
-    }
-    return { select: vi.fn(() => makeChain({ data: null, error: null })) };
-  };
+  const data = Array.isArray(players.data)
+    ? (players.data as { player_id: string }[]).map(({ player_id }) => ({
+        ...profilesData.find((row) => row.player_id === player_id),
+        ...usersData.find((user) => user.id === player_id),
+        id: player_id,
+      }))
+    : players.data;
+  return () => ({ select: vi.fn(async () => ({ ...players, data })) });
 }
 
 describe("fetchStartingRank coverage", () => {
-  let mockFrom: ReturnType<typeof vi.fn>;
-
-  beforeEach(async () => {
+  beforeEach(() => {
     vi.clearAllMocks();
-    const mod = await import("@/services/supabase/admin");
-    mockFrom = vi.mocked(mod.supabaseAdmin.from);
     mockCallRoute.mockResolvedValue({
       ok: true,
       json: async () =>
@@ -475,89 +446,42 @@ describe("fetchStartingRank coverage", () => {
   });
 
   it("returns empty array when registrations result is empty", async () => {
-    mockFrom.mockImplementation(
-      makeFromMock({ data: [], error: null }, [], []),
+    sessionRpc.mockImplementation(
+      startingList({ data: [], error: null }, [], []),
     );
     const { TournamentDetailData } = await import("../page");
     expect(await TournamentDetailData({ slug: SLUG })).toBeDefined();
   });
 
   it("returns empty array when registrations query errors", async () => {
-    mockFrom.mockImplementation(
-      makeFromMock({ data: null, error: { message: "DB error" } }, [], []),
+    sessionRpc.mockImplementation(
+      startingList({ data: null, error: { message: "DB error" } }, [], []),
     );
     const { TournamentDetailData } = await import("../page");
     expect(await TournamentDetailData({ slug: SLUG })).toBeDefined();
   });
 
-  it("returns empty array when all player_ids are null", async () => {
-    mockFrom.mockImplementation(
-      makeFromMock({ data: [{ player_id: null }], error: null }, [], []),
-    );
-    const { TournamentDetailData } = await import("../page");
-    expect(await TournamentDetailData({ slug: SLUG })).toBeDefined();
-  });
-
-  it("leaves out a player whose account is soft-deleted", async () => {
-    mockFrom.mockImplementation(
-      makeFromMock(
-        { data: [{ player_id: "u1" }, { player_id: "u2" }], error: null },
-        [
-          { id: "u1", first_name: "Alice", last_name: "Wong" },
-          { id: "u2", first_name: "Ben", last_name: "Lim" },
-        ],
-        [
-          { player_id: "u1", account: { deleted_at: null } },
-          {
-            player_id: "u2",
-            account: { deleted_at: "2026-12-01T00:00:00Z" },
-          },
-        ],
+  it("ranks the players the session client's starting list returns", async () => {
+    sessionRpc.mockImplementation(
+      startingList(
+        { data: [{ player_id: "u1" }], error: null },
+        [{ id: "u1", first_name: "Alice", last_name: "Wong" }],
+        [],
       ),
     );
     const { TournamentDetailData } = await import("../page");
     const page = await TournamentDetailData({ slug: SLUG });
-    const listed = (
-      page.props as { startingRank: { name: string; rank: number }[] }
-    ).startingRank;
-    expect(listed.map(({ name, rank }) => ({ name, rank }))).toEqual([
-      { name: "Alice Wong", rank: 1 },
-    ]);
-  });
-
-  it("leaves out a charged-back player", async () => {
-    mockChargedBack.mockResolvedValueOnce({
-      ids: new Set(["r2"]),
-      error: null,
+    expect(sessionRpc).toHaveBeenCalledWith("tournament_starting_list", {
+      p_tournament_id: "t1",
     });
-    mockFrom.mockImplementation(
-      makeFromMock(
-        {
-          data: [
-            { id: "r1", player_id: "u1" },
-            { id: "r2", player_id: "u2" },
-          ],
-          error: null,
-        },
-        [
-          { id: "u1", first_name: "Alice", last_name: "Wong" },
-          { id: "u2", first_name: "Ben", last_name: "Lim" },
-        ],
-        [{ player_id: "u1" }, { player_id: "u2" }],
-      ),
-    );
-    const { TournamentDetailData } = await import("../page");
-    const page = await TournamentDetailData({ slug: SLUG });
     expect(
-      (page.props as { startingRank: { name: string }[] }).startingRank.map(
-        ({ name }) => name,
-      ),
-    ).toEqual(["Alice Wong"]);
+      (page.props as { startingRank: unknown[] }).startingRank,
+    ).toMatchObject([{ player_id: "u1", name: "Alice Wong", rank: 1 }]);
   });
 
   it("covers rapid format: uses rapid fide_rating field", async () => {
-    mockFrom.mockImplementation(
-      makeFromMock(
+    sessionRpc.mockImplementation(
+      startingList(
         { data: [{ player_id: "u1" }], error: null },
         [{ id: "u1", first_name: "Alice", last_name: "Wong" }],
         [
@@ -588,8 +512,8 @@ describe("fetchStartingRank coverage", () => {
           format: { type: "blitz", system: "swiss", rounds: 9 },
         }),
     });
-    mockFrom.mockImplementation(
-      makeFromMock(
+    sessionRpc.mockImplementation(
+      startingList(
         { data: [{ player_id: "u1" }], error: null },
         [{ id: "u1", first_name: "Bob", last_name: "Lee" }],
         [
@@ -620,8 +544,8 @@ describe("fetchStartingRank coverage", () => {
           format: { type: "classical", system: "swiss", rounds: 9 },
         }),
     });
-    mockFrom.mockImplementation(
-      makeFromMock(
+    sessionRpc.mockImplementation(
+      startingList(
         { data: [{ player_id: "u1" }], error: null },
         [{ id: "u1", first_name: "Carol", last_name: "Chan" }],
         [
@@ -642,21 +566,9 @@ describe("fetchStartingRank coverage", () => {
     expect(await TournamentDetailData({ slug: SLUG })).toBeDefined();
   });
 
-  it("filters null player_ids and handles missing user in map", async () => {
-    mockFrom.mockImplementation(
-      makeFromMock(
-        { data: [{ player_id: "u1" }, { player_id: null }], error: null },
-        [],
-        [],
-      ),
-    );
-    const { TournamentDetailData } = await import("../page");
-    expect(await TournamentDetailData({ slug: SLUG })).toBeDefined();
-  });
-
   it("sorts FIDE-rated players first, MCF-only second, then unrated alphabetically", async () => {
-    mockFrom.mockImplementation(
-      makeFromMock(
+    sessionRpc.mockImplementation(
+      startingList(
         {
           data: [{ player_id: "u1" }, { player_id: "u2" }, { player_id: "u3" }],
           error: null,
@@ -714,8 +626,8 @@ describe("fetchStartingRank coverage", () => {
           format: { type: "classical", system: "swiss", rounds: 9 },
         }),
     });
-    mockFrom.mockImplementation(
-      makeFromMock(
+    sessionRpc.mockImplementation(
+      startingList(
         { data: [{ player_id: "u1" }], error: null },
         [{ id: "u1", first_name: "Diana", last_name: "Tan" }],
         [
@@ -737,8 +649,8 @@ describe("fetchStartingRank coverage", () => {
   });
 
   it("sorts MCF-only player above unrated player", async () => {
-    mockFrom.mockImplementation(
-      makeFromMock(
+    sessionRpc.mockImplementation(
+      startingList(
         { data: [{ player_id: "u1" }, { player_id: "u2" }], error: null },
         [
           { id: "u1", first_name: "Unrated", last_name: "Player" },
@@ -775,8 +687,8 @@ describe("fetchStartingRank coverage", () => {
   it("covers sort branch: unrated player compared against MCF-rated player", async () => {
     // Array order [FIDE, unrated, MCF] forces the sort to compare (unrated, MCF),
     // which hits the `if (hasMcfB) return 1` branch (line 141).
-    mockFrom.mockImplementation(
-      makeFromMock(
+    sessionRpc.mockImplementation(
+      startingList(
         {
           data: [{ player_id: "u1" }, { player_id: "u2" }, { player_id: "u3" }],
           error: null,
@@ -827,8 +739,8 @@ describe("fetchStartingRank coverage", () => {
   it("covers sort branch: two unrated players sorted alphabetically", async () => {
     // Both players have no FIDE or MCF rating, so they are sorted alphabetically,
     // hitting the `return a.name.localeCompare(b.name)` branch (line 142).
-    mockFrom.mockImplementation(
-      makeFromMock(
+    sessionRpc.mockImplementation(
+      startingList(
         { data: [{ player_id: "u1" }, { player_id: "u2" }], error: null },
         [
           { id: "u1", first_name: "Zara", last_name: "Ahmad" },
@@ -863,14 +775,7 @@ describe("fetchStartingRank coverage", () => {
   });
 
   it("covers the logged-in user path: registration status check then fetchStartingRank", async () => {
-    const serverModule = await import("@/services/supabase/server");
-    vi.mocked(serverModule.createClient).mockResolvedValueOnce({
-      auth: {
-        getClaims: vi
-          .fn()
-          .mockResolvedValue({ data: { claims: { sub: "user-1" } } }),
-      },
-    } as unknown as Awaited<ReturnType<typeof serverModule.createClient>>);
+    vi.mocked(createClient).mockResolvedValue(sessionClient("user-1"));
 
     mockCallRoute.mockResolvedValue({
       ok: true,
@@ -882,22 +787,12 @@ describe("fetchStartingRank coverage", () => {
         }),
     });
 
-    // With a logged-in user, the registration status check reads
-    // from("registrations") and fetchStartingRank reads
-    // from("active_registrations").
-    const views: string[] = [];
-    mockFrom.mockImplementation((t: string) => {
-      views.push(t);
-      if (t === "registrations" || t === "active_registrations") {
-        return { select: vi.fn(() => makeChain({ data: null, error: null })) };
-      }
-      return { select: vi.fn(() => makeChain({ data: null, error: null })) };
-    });
-
     const { TournamentDetailData } = await import("../page");
     expect(await TournamentDetailData({ slug: SLUG })).toBeDefined();
-    expect(views).toEqual(
-      expect.arrayContaining(["registrations", "active_registrations"]),
+    expect(sessionFrom).toHaveBeenCalledWith("registrations");
+    expect(sessionRpc).toHaveBeenCalledWith(
+      "tournament_starting_list",
+      expect.anything(),
     );
   });
 });
@@ -911,12 +806,8 @@ describe("fetchStartingRank coverage", () => {
 // only reached by fetchStartingRank when canViewStartingRank is true.
 
 describe("starting rank visibility rules", () => {
-  let mockFrom: ReturnType<typeof vi.fn>;
-
-  beforeEach(async () => {
+  beforeEach(() => {
     vi.clearAllMocks();
-    const mod = await import("@/services/supabase/admin");
-    mockFrom = vi.mocked(mod.supabaseAdmin.from);
   });
 
   function canViewProp(element: unknown) {
@@ -945,8 +836,8 @@ describe("starting rank visibility rules", () => {
   });
 
   it("shows starting rank once registration has closed", async () => {
-    mockFrom.mockImplementation(
-      makeFromMock({ data: [], error: null }, [], []),
+    sessionRpc.mockImplementation(
+      startingList({ data: [], error: null }, [], []),
     );
     mockCallRoute.mockResolvedValue({
       ok: true,
@@ -967,8 +858,8 @@ describe("starting rank visibility rules", () => {
   });
 
   it("shows starting rank once the tournament is at full capacity", async () => {
-    mockFrom.mockImplementation(
-      makeFromMock({ data: [], error: null }, [], []),
+    sessionRpc.mockImplementation(
+      startingList({ data: [], error: null }, [], []),
     );
     mockCallRoute.mockResolvedValue({
       ok: true,
@@ -1009,7 +900,6 @@ describe("starting rank visibility rules", () => {
 });
 
 describe("dependent to register (#774)", () => {
-  let mockFrom: ReturnType<typeof vi.fn>;
   let dependentsQuery: ReturnType<typeof makeChain>;
 
   const self = {
@@ -1042,16 +932,7 @@ describe("dependent to register (#774)", () => {
           registration_deadline: "2999-01-01T00:00:00Z",
         }),
     });
-    const serverModule = await import("@/services/supabase/server");
-    vi.mocked(serverModule.createClient).mockResolvedValue({
-      auth: {
-        getClaims: vi
-          .fn()
-          .mockResolvedValue({ data: { claims: { sub: "auth-1" } } }),
-      },
-    } as unknown as Awaited<ReturnType<typeof serverModule.createClient>>);
-    const mod = await import("@/services/supabase/admin");
-    mockFrom = vi.mocked(mod.supabaseAdmin.from);
+    vi.mocked(createClient).mockResolvedValue(sessionClient("auth-1"));
   });
 
   function stubRegistrations(
@@ -1066,7 +947,7 @@ describe("dependent to register (#774)", () => {
       }),
     );
     let regCallIdx = 0;
-    mockFrom.mockImplementation((t: string) => {
+    sessionFrom.mockImplementation((t: string) => {
       if (t === "registrations") {
         regCallIdx++;
         if (regCallIdx === 1) {

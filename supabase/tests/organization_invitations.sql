@@ -22,7 +22,8 @@
 --   I10 declining needs no account; accepting afterwards is refused
 --   I11 revoking needs staff.invite; a revoked link can't be accepted
 --   I12 a closed invitation frees the address for a fresh one
---   I13 clients read no invitation and write none (RLS with no policy)
+--   I13 clients write no invitation, and read none that isn't a pending one of
+--       their own (what an invitee reads is in session_client_reads.sql)
 --   I14 from the invitee's own list (by id), only the invitee can decline
 --   I15 from the invitee's own list (by id), only the invitee can accept
 --   I16 the link-based functions report which invitation they answered
@@ -267,23 +268,23 @@ BEGIN
   END IF;
   RAISE NOTICE 'I12 PASS — declined and revoked rows stay as history; a new invitation is a new row';
 
-  -- ---- I13: no client access -----------------------------------------------
-  -- RLS is on with no policy (#1100), so a client reads no row even as the
-  -- invitee, and writes none.
+  -- ---- I13: client access --------------------------------------------------
+  -- The invitee has answered theirs, so the invitee policy (#966) shows them
+  -- none; a visitor has no SELECT at all, and no client writes.
   PERFORM set_config('request.jwt.claims',
     json_build_object('sub', v_invitee, 'role', 'authenticated')::text, true);
   SET LOCAL ROLE authenticated;
-  SELECT count(*) INTO v_count FROM organization_invitations;
+  SELECT count(id) INTO v_count FROM organization_invitations;
   RESET ROLE;
   IF v_count <> 0 THEN
     RAISE EXCEPTION 'I13 FAIL: authenticated reads % invitations', v_count;
   END IF;
-  SET LOCAL ROLE anon;
-  SELECT count(*) INTO v_count FROM organization_invitations;
-  RESET ROLE;
-  IF v_count <> 0 THEN
-    RAISE EXCEPTION 'I13 FAIL: anon reads % invitations', v_count;
-  END IF;
+  BEGIN
+    SET LOCAL ROLE anon;
+    PERFORM id FROM organization_invitations;
+    RAISE EXCEPTION 'I13 FAIL: anon reads invitations';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
   BEGIN
     SET LOCAL ROLE authenticated;
     INSERT INTO organization_invitations (organization_id, email, role_id, token_hash, expires_at)
@@ -293,7 +294,7 @@ BEGIN
   END;
   RESET ROLE;
   PERFORM set_config('request.jwt.claims', '{}', true);
-  RAISE NOTICE 'I13 PASS — clients have no access to invitations';
+  RAISE NOTICE 'I13 PASS — clients read no answered invitation and write none';
 
   -- ---- I14: decline by id -------------------------------------------------
   -- I12 left the stranger one pending invitation.

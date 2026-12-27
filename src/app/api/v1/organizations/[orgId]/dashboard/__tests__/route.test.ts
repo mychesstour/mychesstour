@@ -55,7 +55,6 @@ const {
     if (table === "organization_staff") return mockMemberBuilder;
     if (table === "tournaments") return mockTournamentsBuilder;
     if (table === "tournament_payout_summary") return mockPayoutBuilder;
-    if (table === "organization_bank_accounts") return mockBankBuilder;
     if (table === "active_registrations") return mockRegistrationsCountBuilder;
     return mockOrgBuilder;
   });
@@ -76,20 +75,25 @@ const {
 });
 
 const { mockAdminFrom } = vi.hoisted(() => ({ mockAdminFrom: vi.fn() }));
+const mockBankRpc = vi.fn((_name: string, _args: unknown) => mockBankBuilder);
 
 vi.mock("@/services/supabase/admin", () => ({
   supabaseAdmin: {
     from: mockAdminFrom.mockImplementation((table: string) =>
       (mockFrom as (table: string) => unknown)(table),
     ),
-    rpc: () => mockRegistrationsListBuilder,
   },
+}));
+
+vi.mock("@/services/supabase/anon", () => ({
+  createAnonClient: () => ({ rpc: () => mockRegistrationsListBuilder }),
 }));
 
 vi.mock("@/services/supabase/server", () => ({
   createClient: vi.fn().mockResolvedValue({
     auth: { getClaims: mockGetClaims },
     from: mockFrom,
+    rpc: (name: string, args: unknown) => mockBankRpc(name, args),
   }),
 }));
 
@@ -656,13 +660,14 @@ describe("GET /api/v1/organizations/:orgId/dashboard", () => {
       expect(data.bank_account).toBeNull();
     });
 
-    it("scopes the lookup to the organization's active account", async () => {
+    it("asks only for the status of the organization's active account", async () => {
       await GET(makeRequest(), {
         params: Promise.resolve({ orgId: ORG_ID }),
       });
-      const eqMock = mockBankBuilder.eq as ReturnType<typeof vi.fn>;
-      expect(eqMock).toHaveBeenCalledWith("organization_id", ORG_ID);
-      expect(eqMock).toHaveBeenCalledWith("is_active", true);
+      expect(mockBankRpc).toHaveBeenCalledWith(
+        "organization_bank_account_status",
+        { p_org_id: ORG_ID },
+      );
     });
 
     it("never exposes the account number or holder to a non-managing member", async () => {
@@ -672,8 +677,7 @@ describe("GET /api/v1/organizations/:orgId/dashboard", () => {
       const { data } = await res.json();
       expect(data.bank_account).not.toHaveProperty("account_number");
       expect(data.bank_account).not.toHaveProperty("account_holder");
-      const selectMock = mockBankBuilder.select as ReturnType<typeof vi.fn>;
-      expect(selectMock).toHaveBeenCalledWith("status, rejection_reason");
+      expect(mockFrom).not.toHaveBeenCalledWith("organization_bank_accounts");
     });
   });
 

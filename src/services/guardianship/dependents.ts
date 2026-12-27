@@ -1,5 +1,5 @@
+import { createClient } from "@/services/supabase/server";
 import { NextResponse } from "next/server";
-import { supabaseAdmin } from "@/services/supabase/admin";
 import { internalErrorResponse } from "@/lib/http/internal-error";
 import type {
   ChessTitle,
@@ -109,7 +109,8 @@ export type LoadResult<T> =
 export async function listDependents(
   guardianId: string,
 ): Promise<LoadResult<DependentView[]>> {
-  const { data, error } = await supabaseAdmin
+  const supabase = await createClient();
+  const { data, error } = await supabase
     .from("guardianships")
     .select(DEPENDENT_SELECT)
     .eq("guardian_user_id", guardianId)
@@ -128,7 +129,8 @@ export async function getDependent(
   guardianId: string,
   dependentId: string,
 ): Promise<LoadResult<DependentView | null>> {
-  const { data, error } = await supabaseAdmin
+  const supabase = await createClient();
+  const { data, error } = await supabase
     .from("guardianships")
     .select(DEPENDENT_SELECT)
     .eq("guardian_user_id", guardianId)

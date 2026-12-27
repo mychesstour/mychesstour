@@ -1,3 +1,4 @@
+import { createAnonClient } from "@/services/supabase/anon";
 import { NextResponse, type NextRequest } from "next/server";
 import type {
   Gender,
@@ -281,7 +282,7 @@ export async function checkNationalIdListed(
     update.national_rating_id === existing?.national_rating_id
   )
     return null;
-  const { data, error } = await supabaseAdmin
+  const { data, error } = await createAnonClient()
     .from("national_players")
     .select("id")
     .eq("id", update.national_rating_id)

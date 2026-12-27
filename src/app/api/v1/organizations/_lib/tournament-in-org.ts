@@ -1,5 +1,5 @@
+import { createClient } from "@/services/supabase/server";
 import { NextResponse } from "next/server";
-import { supabaseAdmin } from "@/services/supabase/admin";
 import { UUID_RE } from "./authorize-org";
 import { internalErrorResponse } from "@/lib/http/internal-error";
 import { errorText } from "@/i18n/api-locale";
@@ -20,7 +20,8 @@ export async function tournamentInOrg(
       { status: 400 },
     );
   }
-  const { data, error } = await supabaseAdmin
+  const supabase = await createClient();
+  const { data, error } = await supabase
     .from("tournaments")
     .select("id")
     .eq("id", id)

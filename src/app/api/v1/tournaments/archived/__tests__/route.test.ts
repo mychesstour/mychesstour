@@ -3,8 +3,8 @@ import { NextRequest } from "next/server";
 
 const { mockRpc } = vi.hoisted(() => ({ mockRpc: vi.fn() }));
 
-vi.mock("@/services/supabase/admin", () => ({
-  supabaseAdmin: { rpc: mockRpc },
+vi.mock("@/services/supabase/anon", () => ({
+  createAnonClient: () => ({ rpc: mockRpc }),
 }));
 
 import { GET } from "../route";

@@ -7,7 +7,7 @@ import { getAuthClaims } from "@/services/supabase/permission";
 import { GET as listRegistrations } from "@/app/api/v1/me/registrations/route";
 import { callRoute } from "@/lib/http/call-route";
 import {
-  listInvitationsForUser,
+  listMyInvitations,
   type InvitationView,
 } from "@/services/organizations/invitations";
 import PlayerDashboardShell from "./_components/PlayerDashboardShell";
@@ -42,9 +42,9 @@ async function fetchRegistrations(): Promise<PlayerRegistration[] | null> {
 }
 
 // A failure to load invitations only hides the panel; the dashboard still renders.
-async function fetchInvitations(userId: string): Promise<InvitationView[]> {
+async function fetchInvitations(): Promise<InvitationView[]> {
   try {
-    return await listInvitationsForUser(userId);
+    return await listMyInvitations();
   } catch (err) {
     console.error("My dashboard: failed to load invitations", err);
     return [];
@@ -62,7 +62,7 @@ export default async function MyDashboardPage() {
 
   const [registrations, invitations] = await Promise.all([
     fetchRegistrations(),
-    fetchInvitations(claims.id),
+    fetchInvitations(),
   ]);
 
   return (

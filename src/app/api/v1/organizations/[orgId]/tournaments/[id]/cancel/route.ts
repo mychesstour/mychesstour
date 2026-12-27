@@ -1,3 +1,4 @@
+import { createClient } from "@/services/supabase/server";
 import { supabaseAdmin } from "@/services/supabase/admin";
 import { getTournamentDateState } from "@/app/[locale]/tournaments/utils";
 import { getTodayInTimeZone, resolveTimeZone } from "@/lib/tournaments/datetime";
@@ -54,7 +55,8 @@ async function handlePost(
     );
   }
 
-  const { data: tournament, error: tErr } = await supabaseAdmin
+  const supabase = await createClient();
+  const { data: tournament, error: tErr } = await supabase
     .from("tournaments")
     .select("id, status, start_date, end_date, timezone")
     .eq("id", id)

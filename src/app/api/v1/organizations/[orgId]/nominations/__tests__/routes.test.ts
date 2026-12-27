@@ -70,7 +70,7 @@ vi.mock("@/services/supabase/admin", () => ({
   supabaseAdmin: { from: mockFrom, rpc: mockRpc },
 }));
 vi.mock("@/services/supabase/server", () => ({
-  createClient: vi.fn(async () => ({ rpc: mockUserRpc })),
+  createClient: vi.fn(async () => ({ from: mockFrom, rpc: mockUserRpc })),
 }));
 vi.mock("@/services/supabase/permission", () => ({
   getAuthClaims: mockGetClaims,

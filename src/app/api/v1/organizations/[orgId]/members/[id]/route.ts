@@ -24,7 +24,7 @@ async function resolveOrgAccess(
     { data: org, error: orgError },
     { count: memberCount, error: memberError },
   ] = await Promise.all([
-    supabaseAdmin
+    supabase
       .from("organizations")
       .select("id, approved_at")
       .eq("id", orgId)
@@ -216,7 +216,7 @@ async function handlePatch(
     );
   }
 
-  const { data: roleData, error: roleError } = await supabaseAdmin
+  const { data: roleData, error: roleError } = await supabase
     .from("roles")
     .select("id")
     .eq("name", role)

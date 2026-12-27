@@ -1,3 +1,4 @@
+import { createClient } from "@/services/supabase/server";
 import {
   DEFAULT_AGE_CUTOFF,
   isAgeCutoff,
@@ -152,7 +153,8 @@ interface UpdateTournamentBody {
 async function resolvePermission(
   orgId: string,
 ): Promise<NextResponse | null> {
-  const { data: org, error: orgError } = await supabaseAdmin
+  const supabase = await createClient();
+  const { data: org, error: orgError } = await supabase
     .from("organizations")
     .select("id, approved_at")
     .eq("id", orgId)
@@ -499,7 +501,8 @@ async function handlePatch(
   const permissionError = await resolvePermission(orgId);
   if (permissionError) return permissionError;
 
-  const { data: existing, error: tournamentError } = await supabaseAdmin
+  const supabase = await createClient();
+  const { data: existing, error: tournamentError } = await supabase
     .from("tournaments")
     .select(
       // Every editable column: checkEditFreeze refuses an edit only when a

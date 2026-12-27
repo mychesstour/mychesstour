@@ -1,4 +1,4 @@
-import { supabaseAdmin } from "@/services/supabase/admin";
+import { createAnonClient } from "@/services/supabase/anon";
 import { NextRequest, NextResponse } from "next/server";
 import { internalErrorResponse } from "@/lib/http/internal-error";
 import { withRequestLocale } from "@/i18n/api-locale";
@@ -18,7 +18,7 @@ async function handleGet(request: NextRequest): Promise<NextResponse> {
     );
   }
 
-  let query = supabaseAdmin
+  let query = createAnonClient()
     .from("tournaments")
     .select("id", { count: "exact", head: true })
     .eq("status", "published")

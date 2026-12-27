@@ -20,8 +20,9 @@ const { mockFrom, results } = vi.hoisted(() => {
   return { results, calls, mockFrom: vi.fn((t: string) => builder(t)) };
 });
 
-vi.mock("@/services/supabase/admin", () => ({
-  supabaseAdmin: { from: mockFrom },
+vi.mock("@/services/supabase/admin", () => ({ supabaseAdmin: {} }));
+vi.mock("@/services/supabase/anon", () => ({
+  createAnonClient: () => ({ from: mockFrom }),
 }));
 
 import { loadPublicWinners } from "../public-winners";
@@ -107,16 +108,7 @@ describe("loadPublicWinners", () => {
     const live = row("p-1st", "u1", "Ann");
     const deleted = row("p-2nd", "u2", "Ben");
     results.tournament_prizes = {
-      data: [
-        { ...live, player: { ...live.player, account: { deleted_at: null } } },
-        {
-          ...deleted,
-          player: {
-            ...deleted.player,
-            account: { deleted_at: "2026-12-01T00:00:00Z" },
-          },
-        },
-      ],
+      data: [live, { ...deleted, player: null }],
       error: null,
     };
 

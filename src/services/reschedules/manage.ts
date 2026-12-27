@@ -1,4 +1,4 @@
-import { supabaseAdmin } from "@/services/supabase/admin";
+import { createClient } from "@/services/supabase/server";
 import { loadChargedBackIds } from "@/services/registrations/charged-back";
 import { openToChoice } from "./refund-option";
 
@@ -37,7 +37,8 @@ type RequestRow = {
 export async function loadManageReschedule(
   tournamentId: string,
 ): Promise<{ data: ManageReschedule } | { error: unknown }> {
-  const { data, error } = await supabaseAdmin
+  const supabase = await createClient();
+  const { data, error } = await supabase
     .from("tournament_reschedule_requests")
     .select(
       "status, old_start_date, old_end_date, new_start_date, new_end_date, choice_deadline, choices:tournament_reschedule_responses(choice, registration:registrations(id, payment:payments!current_payment_id(gross_amount_cents)))",

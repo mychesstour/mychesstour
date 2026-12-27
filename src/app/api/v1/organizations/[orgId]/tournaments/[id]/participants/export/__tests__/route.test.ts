@@ -26,6 +26,9 @@ const { tournamentBuilder, mockFrom, mockAuthorize, mockLoadRoster } =
 vi.mock("@/services/supabase/admin", () => ({
   supabaseAdmin: { from: mockFrom },
 }));
+vi.mock("@/services/supabase/server", () => ({
+  createClient: vi.fn(async () => ({ from: mockFrom })),
+}));
 
 vi.mock("../../../_lib/authorize", () => ({
   authorizeTournamentManager: mockAuthorize,

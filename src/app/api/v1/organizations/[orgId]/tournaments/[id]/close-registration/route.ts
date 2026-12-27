@@ -1,3 +1,4 @@
+import { createClient } from "@/services/supabase/server";
 import { supabaseAdmin } from "@/services/supabase/admin";
 import { authorizeTournamentManager } from "../_lib/authorize";
 import {
@@ -31,7 +32,8 @@ async function handlePost(
   );
   if (!auth.ok) return auth.response;
 
-  const { data: tournament, error: tErr } = await supabaseAdmin
+  const supabase = await createClient();
+  const { data: tournament, error: tErr } = await supabase
     .from("tournaments")
     .select("id, slug, status, registration_deadline, registration_closed_at")
     .eq("id", id)

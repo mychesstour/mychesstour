@@ -38,6 +38,7 @@ vi.mock("@/services/guardianship/account-claims", async (importOriginal) => ({
 }));
 vi.mock("@/services/supabase/server", () => ({
   createClient: vi.fn().mockResolvedValue({
+    from: mockFrom,
     auth: { getClaims: mockGetClaims },
   }),
 }));

@@ -1825,10 +1825,18 @@ isOneToOne: false
 "oku_verified":
 { Args: { "": Database["public"]['Tables']["players"]['Row'] }; Returns: { error: true } & "the function public.oku_verified with parameter or with a single unnamed json/jsonb parameter, but no matches were found in the schema cache"
                            },
+"organization_bank_account_status":
+{ Args: { "p_org_id": string }; Returns: {
+              "rejection_reason": string,"status": Database["public"]['Enums']["bank_account_status"]
+            }[]
+                           },
 "organization_documents_due_for_purge":
 { Args: { "p_limit"?: number,"p_now"?: string }; Returns: {
               "document_id": string,"organization_id": string,"storage_path": string
             }[]
+                           },
+"participates_in_tournament":
+{ Args: { "p_tournament_id": string }; Returns: boolean
                            },
 "payout_failures_in_a_row":
 { Args: { "p_bank_acc_id": string,"p_tournament_id": string }; Returns: number
@@ -1863,6 +1871,11 @@ isOneToOne: false
 "prune_audit_logs":
 { Args: { "p_dry_run"?: boolean,"p_limit"?: number }; Returns: {
               "audited_table": string,"deleted": number,"eligible": number
+            }[]
+                           },
+"public_player_facts":
+{ Args: { "p_player_id": string }; Returns: {
+              "age": number,"tournaments_joined": number
             }[]
                            },
 "purge_account_audit_logs":
@@ -2034,6 +2047,27 @@ isOneToOne: false
 "tournament_payout_recipient":
 { Args: { "p_tournament_id": string }; Returns: string
                            },
+"tournament_starting_list":
+{ Args: { "p_tournament_id": string }; Returns: {
+              "avatar_path": string | null,
+"created_at": string,
+"fide_id": number | null,
+"first_name": string,
+"gender": Database["public"]['Enums']["gender"] | null,
+"id": string,
+"last_name": string,
+"national_rating_country": string | null,
+"national_rating_id": number | null,
+"nationality": string | null,
+"updated_at": string,
+"user_id": string | null
+            }[]
+                          SetofOptions: {
+        from: "*"
+        to: "players"
+        isOneToOne: false
+        isSetofReturn: true
+      } },
 "tournaments_awaiting_winners":
 { Args: { "p_organization_id": string }; Returns: {
               "end_date": string,"name": string,"organization_id": string,"tournament_id": string,"venue_today": string,"winners_missing": number

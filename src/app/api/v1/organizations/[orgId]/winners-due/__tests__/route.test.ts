@@ -24,6 +24,9 @@ const { mockFrom, mockRpc, mockGetClaims, mockHasPermission } = vi.hoisted(
 vi.mock("@/services/supabase/admin", () => ({
   supabaseAdmin: { from: mockFrom, rpc: mockRpc },
 }));
+vi.mock("@/services/supabase/server", () => ({
+  createClient: vi.fn(async () => ({ from: mockFrom })),
+}));
 vi.mock("@/services/supabase/permission", () => ({
   getAuthClaims: mockGetClaims,
   hasOrgPermission: mockHasPermission,

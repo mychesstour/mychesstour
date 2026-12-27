@@ -20,19 +20,13 @@ vi.mock("next/headers", () => ({
 
 vi.mock("@/services/supabase/server");
 
-vi.mock("@/services/supabase/admin", () => ({
-  supabaseAdmin: { from: vi.fn() },
-}));
-
 import * as supabaseServer from "@/services/supabase/server";
-import { supabaseAdmin } from "@/services/supabase/admin";
 
 const createClient = vi.mocked(supabaseServer.createClient);
-const mockAdmin = vi.mocked(supabaseAdmin);
 
 const sessionFrom = vi.fn();
 
-function mockAdminNavQueries(
+function mockNavQueries(
   avatarData: { avatar_path?: string } | null,
   orgRows: unknown[] = [],
 ) {
@@ -54,15 +48,10 @@ function mockAdminNavQueries(
       }),
     }),
   };
-  mockAdmin.from.mockImplementation((table: string) => {
-    if (table !== "players") throw new Error(`admin read of ${table}`);
-    return playersChain as never;
-  });
   sessionFrom.mockImplementation((table: string) => {
-    if (table !== "organization_staff") {
-      throw new Error(`session read of ${table}`);
-    }
-    return membershipsChain;
+    if (table === "players") return playersChain;
+    if (table === "organization_staff") return membershipsChain;
+    throw new Error(`session read of ${table}`);
   });
 }
 
@@ -95,7 +84,7 @@ describe("getNavUser", () => {
       role: "authenticated",
     };
     createClient.mockResolvedValue(makeClient({ claims }) as never);
-    mockAdminNavQueries({ avatar_path: "players/p1/avatar.png" });
+    mockNavQueries({ avatar_path: "players/p1/avatar.png" });
 
     const result = await getNavUser();
 
@@ -120,7 +109,7 @@ describe("getNavUser", () => {
       role: "authenticated",
     };
     createClient.mockResolvedValue(makeClient({ claims }) as never);
-    mockAdminNavQueries(null);
+    mockNavQueries(null);
 
     const result = await getNavUser();
 
@@ -135,7 +124,7 @@ describe("getNavUser", () => {
       role: "authenticated",
     };
     createClient.mockResolvedValue(makeClient({ claims }) as never);
-    mockAdminNavQueries(null, [
+    mockNavQueries(null, [
       {
         organizations: { id: "o1", name: "KL Chess Club", avatar_path: null },
         roles: { name: "owner" },

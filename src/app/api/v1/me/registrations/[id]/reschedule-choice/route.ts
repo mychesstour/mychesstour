@@ -59,7 +59,8 @@ async function handlePost(
   }
   const choice = body.choice;
 
-  const { data: registration, error: regError } = await supabaseAdmin
+  const supabase = await createClient();
+  const { data: registration, error: regError } = await supabase
     .from("registrations")
     .select("player_id, tournament:tournaments!inner(slug)")
     .eq("id", id)
@@ -70,7 +71,6 @@ async function handlePost(
     return failure("NOT_FOUND", "rescheduleChoiceNotFound", 404);
   }
 
-  const supabase = await createClient();
   const { data: allowed, error: actError } = await supabase.rpc("can_act_for", {
     p_player_id: registration.player_id,
   });

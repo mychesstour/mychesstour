@@ -5,7 +5,6 @@ import { getTranslations } from "next-intl/server";
 import NavBar from "@/components/NavBar";
 import { createClient } from "@/services/supabase/server";
 import { getAuthClaims } from "@/services/supabase/permission";
-import { supabaseAdmin } from "@/services/supabase/admin";
 import OrgSettingsClient from "./_components/OrgSettingsClient";
 import { avatarUrl } from "@/lib/storage/avatar";
 import {
@@ -95,7 +94,7 @@ export default async function OrganizationSettingsPage({
     p_permission: "bank_account.read",
   });
 
-  const { data: org } = await supabaseAdmin
+  const { data: org } = await supabase
     .from("organizations")
     .select(
       `id, name, description, links, email, phone, avatar_path,

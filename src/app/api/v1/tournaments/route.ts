@@ -1,10 +1,11 @@
+import { createAnonClient } from "@/services/supabase/anon";
 import type { AgeCutoff } from "@/lib/tournaments/age-cutoff";
 import {
   ENTRY_FEE_COLUMNS,
   sortedEntryFees,
   type EntryFee,
 } from "@/lib/tournaments/entry-fees";
-import { supabaseAdmin } from "@/services/supabase/admin";
+import { loadParticipantCounts } from "@/services/registrations/participant-counts";
 import { resolveTimeZone } from "@/lib/tournaments/datetime";
 import { isArchived, listedEndDateFloor } from "@/lib/tournaments/listing";
 import { NextResponse } from "next/server";
@@ -42,14 +43,9 @@ interface TournamentRow {
   status: string;
 }
 
-interface ParticipantCount {
-  tournament_id: string;
-  count: number;
-}
-
 async function handleGet() {
   const now = new Date();
-  const { data: found, error } = await supabaseAdmin
+  const { data: found, error } = await createAnonClient()
     .from("tournaments")
     .select(
       `id, slug, organization_id, name, venue_name, venue_state, timezone,
@@ -70,20 +66,9 @@ async function handleGet() {
 
   const rows = (found as TournamentRow[]).filter((t) => !isArchived(t, now));
 
-  const participantCounts: Record<string, number> = {};
-  const ids = rows.map((t) => t.id);
-
-  if (ids.length > 0) {
-    const { data: countsData } = await supabaseAdmin.rpc(
-      "get_participant_counts",
-      { tournament_ids: ids },
-    );
-    if (countsData) {
-      for (const row of countsData as ParticipantCount[]) {
-        participantCounts[row.tournament_id] = row.count;
-      }
-    }
-  }
+  const { counts: participantCounts } = await loadParticipantCounts(
+    rows.map((t) => t.id),
+  );
 
   const data = rows.map((t) => {
     return {

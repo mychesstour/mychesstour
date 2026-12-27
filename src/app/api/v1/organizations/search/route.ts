@@ -1,4 +1,4 @@
-import { supabaseAdmin } from "@/services/supabase/admin";
+import { createClient } from "@/services/supabase/server";
 import { getAuthClaims } from "@/services/supabase/permission";
 import { NextRequest, NextResponse } from "next/server";
 import { internalErrorResponse } from "@/lib/http/internal-error";
@@ -27,7 +27,8 @@ async function handleGet(request: NextRequest): Promise<NextResponse> {
     return NextResponse.json({ data: [] }, { status: 200 });
   }
 
-  const { data, error } = await supabaseAdmin
+  const supabase = await createClient();
+  const { data, error } = await supabase
     .from("organizations")
     .select("id, name")
     .not("approved_at", "is", null)

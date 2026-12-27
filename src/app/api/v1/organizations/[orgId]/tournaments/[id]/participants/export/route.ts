@@ -1,4 +1,4 @@
-import { supabaseAdmin } from "@/services/supabase/admin";
+import { createClient } from "@/services/supabase/server";
 import { loadRoster, type RosterEntry } from "@/services/registrations/roster";
 import { authorizeTournamentManager } from "../../_lib/authorize";
 import { toCsv, toXlsx, type Row } from "@/lib/export/spreadsheet";
@@ -128,7 +128,8 @@ async function handleGet(
   );
   if (!auth.ok) return auth.response;
 
-  const { data: tournament, error: tErr } = await supabaseAdmin
+  const supabase = await createClient();
+  const { data: tournament, error: tErr } = await supabase
     .from("tournaments")
     .select("id, name, slug, timezone, time_control_category")
     .eq("id", id)

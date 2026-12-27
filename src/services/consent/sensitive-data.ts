@@ -1,3 +1,4 @@
+import { createClient } from "@/services/supabase/server";
 import { supabaseAdmin } from "@/services/supabase/admin";
 import {
   currentConsent,
@@ -65,10 +66,11 @@ export async function hasSensitiveDataConsent(
   playerId: string,
   category: SensitiveDataCategory,
 ): Promise<{ ok: true; granted: boolean } | { ok: false; error: unknown }> {
-  const { data, error } = await supabaseAdmin.rpc(
-    "has_sensitive_data_consent",
-    { p_player_id: playerId, p_category: category },
-  );
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("has_sensitive_data_consent", {
+    p_player_id: playerId,
+    p_category: category,
+  });
   if (error) return { ok: false, error };
   return { ok: true, granted: data === true };
 }

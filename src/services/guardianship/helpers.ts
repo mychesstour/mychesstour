@@ -1,3 +1,4 @@
+import { createClient } from "@/services/supabase/server";
 import type { Locale } from "@/i18n/locales";
 import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/services/supabase/admin";
@@ -9,6 +10,7 @@ import {
   personName,
   type InvitationState,
 } from "@/services/organizations/invitations";
+import { loadPeople } from "@/services/profile/people";
 import type { HelperRelationship } from "@/lib/guardianship/helper-relationships";
 import { pageUrl } from "@/i18n/urls";
 import { errorText } from "@/i18n/api-locale";
@@ -126,22 +128,23 @@ export async function loadHelpersOverview(
 ): Promise<
   { ok: true; data: HelpersOverview } | { ok: false; error: unknown }
 > {
+  const supabase = await createClient();
   const [helpersRes, invitationsRes, helpingRes] = await Promise.all([
-    supabaseAdmin
+    supabase
       .from("guardianships")
       .select(
-        "id, relationship, authorisation_method, created_at, person:users!guardian_user_id(...players!user_id(first_name, last_name)), dependent:players!dependent_player_id!inner(user_id)",
+        "id, relationship, authorisation_method, created_at, guardian_user_id, dependent:players!dependent_player_id!inner(user_id)",
       )
       .eq("dependent.user_id", userId)
       .eq("status", "active")
       .order("created_at", { ascending: true }),
-    supabaseAdmin
+    supabase
       .from("helper_invitations")
       .select("id, target_email, relationship, status, expires_at")
       .eq("player_user_id", userId)
       .eq("status", "pending")
       .order("sent_at", { ascending: false }),
-    supabaseAdmin
+    supabase
       .from("guardianships")
       .select(
         "id, relationship, authorisation_method, created_at, person:players!dependent_player_id(first_name, last_name, user_id)",
@@ -153,6 +156,13 @@ export async function loadHelpersOverview(
 
   const error = helpersRes.error ?? invitationsRes.error ?? helpingRes.error;
   if (error) return { ok: false, error };
+
+  const helperRows = helpersRes.data ?? [];
+  const people = await loadPeople(
+    supabase,
+    helperRows.map((row) => row.guardian_user_id),
+  );
+  if (!people.ok) return people;
 
   const invitations = (
     (invitationsRes.data ?? []) as HelperInvitationRow[]
@@ -167,7 +177,6 @@ export async function loadHelpersOverview(
         : ("pending" as const),
   }));
 
-  const helperRows = helpersRes.data ?? [];
   const helpingRows = helpingRes.data ?? [];
   const actsForOthers = helpingRows.length > 0;
 
@@ -179,7 +188,12 @@ export async function loadHelpersOverview(
       has_helper: helperRows.some(
         (row) => row.authorisation_method === "player_invite",
       ),
-      helpers: helperRows.map(toHelperView),
+      helpers: helperRows.map((row) =>
+        toHelperView({
+          ...row,
+          person: people.byUserId.get(row.guardian_user_id) ?? null,
+        }),
+      ),
       invitations,
       helping: helpingRows
         .filter((row) => row.person?.user_id != null)

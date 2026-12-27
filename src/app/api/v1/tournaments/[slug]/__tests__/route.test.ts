@@ -32,8 +32,8 @@ const { mockTournamentBuilder, mockRpc, mockFrom } = vi.hoisted(() => {
   return { mockTournamentBuilder, mockRpc, mockFrom };
 });
 
-vi.mock("@/services/supabase/admin", () => ({
-  supabaseAdmin: { from: mockFrom, rpc: mockRpc },
+vi.mock("@/services/supabase/anon", () => ({
+  createAnonClient: () => ({ from: mockFrom, rpc: mockRpc }),
 }));
 
 // ---------------------------------------------------------------------------

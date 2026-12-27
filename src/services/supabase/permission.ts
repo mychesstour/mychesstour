@@ -1,6 +1,5 @@
 import { cache } from "react";
 import { createClient } from "@/services/supabase/server";
-import { supabaseAdmin } from "@/services/supabase/admin";
 import {
   lookupAppPlayerId,
   lookupAppUserId,
@@ -88,8 +87,9 @@ const getUserOrganizations = cache(
 export const getNavUser = cache(async (): Promise<NavUser | null> => {
   const claims = await getAuthClaims();
   if (!claims) return null;
+  const supabase = await createClient();
   const [{ data }, organizations] = await Promise.all([
-    supabaseAdmin
+    supabase
       .from("players")
       .select("avatar_path")
       .eq("user_id", claims.id)

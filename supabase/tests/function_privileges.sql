@@ -126,7 +126,11 @@ DECLARE
     'is_org_member',
     'list_payout_nominations',
     'get_participant_counts',
-    'oku_verified'
+    'oku_verified',
+    'participates_in_tournament',
+    'organization_bank_account_status',
+    'public_player_facts',
+    'tournament_starting_list'
   ];
   v_name    text;
   v_role    text;

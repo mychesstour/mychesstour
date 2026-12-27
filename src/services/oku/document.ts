@@ -1,3 +1,4 @@
+import { createClient } from "@/services/supabase/server";
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/services/supabase/admin";
 import {
@@ -102,7 +103,8 @@ export async function submitOkuDocument(
     );
   }
 
-  const { data: previous, error: previousError } = await supabaseAdmin
+  const supabase = await createClient();
+  const { data: previous, error: previousError } = await supabase
     .from("oku_verifications")
     .select("document_path")
     .eq("player_id", subjectId)
