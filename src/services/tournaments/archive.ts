@@ -1,4 +1,4 @@
-import { supabaseAdmin } from "@/services/supabase/admin";
+import { createAnonClient } from "@/services/supabase/anon";
 import { resolveTimeZone } from "@/lib/tournaments/datetime";
 import {
   ARCHIVE_PAGE_SIZE,
@@ -10,7 +10,7 @@ import { formatOf, timeControlOf } from "@/lib/tournaments/format";
 export async function searchArchivedTournaments(
   filters: ArchiveFilters,
 ): Promise<{ data: ArchivePage } | { error: unknown }> {
-  const { data, error } = await supabaseAdmin.rpc(
+  const { data, error } = await createAnonClient().rpc(
     "search_archived_tournaments",
     {
       p_query: filters.q || undefined,

@@ -12,8 +12,8 @@ const { builder } = vi.hoisted(() => {
   return { builder };
 });
 
-vi.mock("@/services/supabase/admin", () => ({
-  supabaseAdmin: { from: vi.fn(() => builder) },
+vi.mock("@/services/supabase/anon", () => ({
+  createAnonClient: () => ({ from: vi.fn(() => builder) }),
 }));
 
 import { GET } from "../route";

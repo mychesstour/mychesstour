@@ -1,3 +1,4 @@
+import { createClient } from "@/services/supabase/server";
 import { Suspense } from "react";
 import { unstable_cache } from "next/cache";
 import { notFound } from "next/navigation";
@@ -13,8 +14,6 @@ import type {
   StartingRankPlayer,
 } from "./types";
 import { getAuthClaims } from "@/services/supabase/permission";
-import { supabaseAdmin } from "@/services/supabase/admin";
-import { loadChargedBackIds } from "@/services/registrations/charged-back";
 import { GET as getTournament } from "@/app/api/v1/tournaments/[slug]/route";
 import { callRoute } from "@/lib/http/call-route";
 import { loadRegisterParticipants } from "./register/_lib/participant";
@@ -31,7 +30,6 @@ import {
   tournamentTag,
 } from "@/lib/tournaments/cache-tags";
 import { ratingColumnsOf } from "@/lib/fide/rating";
-import { hasDeletedAccount } from "@/lib/profile/deleted-account";
 
 // Must be a literal — Next statically analyzes this export. Mirrors ONE_DAY_SECONDS (86400).
 export const revalidate = 86400;
@@ -67,49 +65,45 @@ async function fetchStartingRank(
   tournamentId: string,
   formatType: string,
 ): Promise<StartingRankPlayer[]> {
-  const chargedBack = await loadChargedBackIds([tournamentId]);
-  if (chargedBack.error) return [];
-
-  const { data: registrations, error: regError } = await supabaseAdmin
-    .from("active_registrations")
+  const supabase = await createClient();
+  const { data: profiles, error } = await supabase
+    .rpc("tournament_starting_list", { p_tournament_id: tournamentId })
     .select(
-      "id, player_id, player:players!player_id(first_name, last_name, account:users!user_id(deleted_at), fide_id, nationality, national_rating_id, gender, fide:current_fide_rating(standard, rapid, blitz), fide_player:fide_players!fide_id(name, title), mcf:current_mcf_rating(rating))",
-    )
-    .eq("tournament_id", tournamentId);
+      "id, first_name, last_name, fide_id, nationality, national_rating_id, gender, fide:current_fide_rating(standard, rapid, blitz), fide_player:fide_players!fide_id(name, title), mcf:current_mcf_rating(rating)",
+    );
 
-  if (regError || !registrations || registrations.length === 0) {
+  if (error) {
+    console.error(
+      `Tournament ${tournamentId}: failed to load its starting rank`,
+      error.message,
+    );
     return [];
   }
 
-  const players = registrations
-    .map(({ id, player_id: playerId, player: profile }) => {
-      if (!playerId || !profile || hasDeletedAccount(profile)) return null;
-      if (id && chargedBack.ids.has(id)) return null;
+  const players = profiles.map((profile) => {
+    const ratings = ratingColumnsOf(profile);
+    const standard = ratings.fide_standard_rating;
+    const rapid = ratings.fide_rapid_rating;
+    const blitz = ratings.fide_blitz_rating;
+    const fide_rating =
+      formatType === "blitz"
+        ? (blitz ?? rapid ?? standard)
+        : formatType === "rapid"
+          ? (rapid ?? standard)
+          : standard;
 
-      const ratings = ratingColumnsOf(profile);
-      const standard = ratings.fide_standard_rating;
-      const rapid = ratings.fide_rapid_rating;
-      const blitz = ratings.fide_blitz_rating;
-      const fide_rating =
-        formatType === "blitz"
-          ? (blitz ?? rapid ?? standard)
-          : formatType === "rapid"
-            ? (rapid ?? standard)
-            : standard;
-
-      return {
-        player_id: playerId,
-        name: `${profile.first_name} ${profile.last_name}`,
-        title: ratings.title,
-        fide_id: profile?.fide_id ?? null,
-        fide_rating,
-        national_rating: ratings.national_rating,
-        nationality: profile?.nationality ?? null,
-        national_rating_id: profile?.national_rating_id ?? null,
-        gender: profile?.gender ?? null,
-      };
-    })
-    .filter((p): p is NonNullable<typeof p> => p !== null);
+    return {
+      player_id: profile.id,
+      name: `${profile.first_name} ${profile.last_name}`,
+      title: ratings.title,
+      fide_id: profile?.fide_id ?? null,
+      fide_rating,
+      national_rating: ratings.national_rating,
+      nationality: profile?.nationality ?? null,
+      national_rating_id: profile?.national_rating_id ?? null,
+      gender: profile?.gender ?? null,
+    };
+  });
 
   players.sort((a, b) => {
     const hasFideA = a.fide_rating != null;
@@ -217,7 +211,8 @@ async function findDependentToRegister(
     .map((p) => p.id);
   if (dependentIds.length === 0) return null;
 
-  const { data, error } = await supabaseAdmin
+  const supabase = await createClient();
+  const { data, error } = await supabase
     .from("registrations")
     .select("player_id")
     .eq("tournament_id", tournamentId)
@@ -248,7 +243,8 @@ export async function TournamentDetailData({ slug }: { slug: string }) {
 
   let registrationStatus: string | null = null;
   if (claims) {
-    const { data: registration } = await supabaseAdmin
+    const supabase = await createClient();
+    const { data: registration } = await supabase
       .from("registrations")
       .select("status, player:players!player_id!inner(user_id)")
       .eq("player.user_id", claims.id)

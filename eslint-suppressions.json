@@ -434,11 +434,6 @@
       "count": 2
     }
   },
-  "src/app/[locale]/profile/_data/getPublicProfile.ts": {
-    "local/no-comments": {
-      "count": 7
-    }
-  },
   "src/app/[locale]/profile/types.ts": {
     "local/no-comments": {
       "count": 8
@@ -461,7 +456,7 @@
   },
   "src/app/[locale]/tournaments/[slug]/__tests__/page.test.ts": {
     "local/no-comments": {
-      "count": 32
+      "count": 16
     }
   },
   "src/app/[locale]/tournaments/[slug]/_components/DetailSkeleton.tsx": {
