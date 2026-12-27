@@ -135,6 +135,7 @@ DECLARE
     'participates_in_tournament',
     'organization_bank_account_status',
     'public_player_facts',
+    'registration_paused',
     'tournament_starting_list'
   ];
   v_name    text;

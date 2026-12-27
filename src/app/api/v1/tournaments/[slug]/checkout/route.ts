@@ -93,6 +93,8 @@ const capacityFullResponse = () =>
   errorResponse("CAPACITY_FULL", errorText("tournamentFull"), 422);
 const raceResponse = () =>
   errorResponse("ALREADY_REGISTERED", errorText("registrationChanged"), 409);
+const registrationPausedResponse = () =>
+  errorResponse("REGISTRATION_PAUSED", errorText("registrationPaused"), 422);
 const feeNotEligibleResponse = () =>
   errorResponse("FEE_NOT_ELIGIBLE", errorText("feeNotEligible"), 422);
 const priceChangedResponse = (totalCents: number) =>
@@ -453,6 +455,8 @@ function startError(error: {
       ),
     );
   }
+  if (message.startsWith("REGISTRATION_PAUSED"))
+    return fail(registrationPausedResponse());
   if (message.startsWith("UNDER_18")) return fail(under18Response());
   if (message.startsWith("NOT_GUARDIAN")) return fail(notYourPlayerResponse());
   if (message.startsWith("AGED_OUT")) return fail(agedOutResponse());
@@ -595,7 +599,7 @@ async function handlePost(
   const { data: tournament, error: tErr } = await supabase
     .from("tournaments")
     .select(
-      "id, name, registration_deadline, registration_closed_at, start_date, end_date, timezone, venue_name, venue_city, venue_state, max_rating, min_age, max_age, age_cutoff, nationality, gender, time_control_category, is_fide_rated, is_national_rated, entry_fees:tournament_entry_fees(*)",
+      "id, name, registration_deadline, registration_closed_at, registration_paused, start_date, end_date, timezone, venue_name, venue_city, venue_state, max_rating, min_age, max_age, age_cutoff, nationality, gender, time_control_category, is_fide_rated, is_national_rated, entry_fees:tournament_entry_fees(*)",
     )
     .eq("slug", slug)
     .eq("status", "published")
@@ -693,6 +697,8 @@ async function handlePost(
       userId,
     );
     if (live) return live;
+
+    if (tournament.registration_paused) return registrationPausedResponse();
 
     const started = await startCheckout(
       userId,

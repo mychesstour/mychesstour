@@ -126,6 +126,7 @@ function makeTournament(overrides: Record<string, unknown> = {}) {
     max_participants: 100,
     registration_deadline: "2099-12-31T23:59:59Z",
     registration_closed_at: null,
+    registration_paused: false,
     start_date: "2027-06-01",
     end_date: "2027-06-02",
     timezone: "Asia/Kuala_Lumpur",
@@ -552,6 +553,32 @@ describe("checkout — one player", () => {
     expect((await res.json()).error.message).toBe("Registration has been closed by the organizer");
   });
 
+  it("refuses a new entry while registration is paused", async () => {
+    tournament = makeTournament({ registration_paused: true });
+
+    const res = await checkout();
+
+    expect(res.status).toBe(422);
+    expect((await res.json()).error).toEqual({
+      code: "REGISTRATION_PAUSED",
+      message: "Registration is paused",
+    });
+    expect(rpcCalls("start_checkout")).toHaveLength(0);
+  });
+
+  it("still points to a payment started before registration was paused", async () => {
+    tournament = makeTournament({ registration_paused: true });
+    liveAttempt({
+      participants: [KAI],
+      payer: "someone-else",
+      url: "https://pay.example/theirs",
+    });
+
+    const res = await checkout({ entry_fee_id: 2, participant_id: KAI });
+
+    expect(res.status).toBe(409);
+  });
+
   it("refuses after the deadline", async () => {
     tournament = makeTournament({ registration_deadline: OLD, registration_closed_at: OLD });
 
@@ -679,6 +706,7 @@ describe("checkout — existing registrations", () => {
 describe("checkout — database refusals", () => {
   it.each([
     ["Tournament is full (100 / 100 participants)", "P0001", 422, "CAPACITY_FULL"],
+    ["REGISTRATION_PAUSED: registration for tournament x is paused", "P0001", 422, "REGISTRATION_PAUSED"],
     ["TOURNAMENT_NOT_OPEN: registration for tournament x is not open", "P0001", 422, "REGISTRATION_CLOSED"],
     ["UNDER_18: a self-managed account holder under 18 can't register", "P0001", 422, "UNDER_18"],
     ["NOT_GUARDIAN: the payer can't register this participant", "42501", 403, "FORBIDDEN"],
